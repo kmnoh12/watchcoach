@@ -119,7 +119,6 @@ def check(view, baseline):
     assert set(spec) - passed == {
         "standing_calf",
         "standing_leg_curl",
-        "torso_rotation_machine",
     }
     m0, m1 = (load(d / "wgm_manifest.json") for d in (old, data))
     f0, f1 = files(baseline), files(view)

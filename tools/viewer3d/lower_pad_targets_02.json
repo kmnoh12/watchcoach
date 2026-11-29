@@ -27,28 +27,6 @@
       "thigh_pad__004"
     ]
   },
-  "torso_rotation_machine": {
-    "lumbar_pad": [
-      5,
-      "back_pad__018"
-    ],
-    "elbow_pad": [
-      7,
-      "elbow_pad__002"
-    ],
-    "seat_column": [
-      21,
-      "seat_post__008"
-    ],
-    "seat_cushion": [
-      22,
-      "seat_pad__025"
-    ],
-    "seat_mount": [
-      23,
-      "pad_mount__015"
-    ]
-  },
   "hack_squat": {
     "back.004": [
       11,

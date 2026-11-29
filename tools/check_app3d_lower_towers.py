@@ -157,9 +157,19 @@ def check(view):
             assert (Rotation.from_quat(row["quat"]).inv() * Rotation.from_quat(built["quats"])).magnitude().max() < 0.00008
             assert np.array_equal(row["faces"].ravel(), built["tris"])
             mesh = row["world"][0] - row["pos"][0]
-            assert np.allclose(row["quat"], row["quat"][0]) and np.allclose(row["scale"], row["scale"][0])
-            lo = mesh.min(0) + row["pos"].min(0)
-            hi = mesh.max(0) + row["pos"].max(0)
+            assert np.allclose(row["scale"], row["scale"][0])
+            sheave = key == "torso_rotation_machine" and built["name"] == "pulley_wheel"
+            if sheave:
+                # Both deflectors spin about stationary axles. Bound the entire
+                # arc by its circumscribed sphere, not just the first key's AABB.
+                assert row["nf"] == len(acts) and np.allclose(row["pos"], row["pos"][0])
+                radius = np.linalg.norm(mesh, axis=1).max()
+                lo, hi = row["pos"][0] - radius, row["pos"][0] + radius
+                assert ((skin_hi < lo) | (hi < skin_lo)).any(), (key, objects[i]["name"])
+            else:
+                assert np.allclose(row["quat"], row["quat"][0])
+                lo = mesh.min(0) + row["pos"].min(0)
+                hi = mesh.max(0) + row["pos"].max(0)
             near = ((skin_hi >= lo) & (skin_lo <= hi)).all()
             # Decal layers are planar and covered by the casting's conservative envelope.
             if near and not (layer and built["name"].endswith("stack_plate")):

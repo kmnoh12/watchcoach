@@ -122,6 +122,9 @@ def assemble(key, raw, slots, source):
             # Align the panel's thickness with the original face normal.
             panel_rotation = (Rotation.from_euler("z", 90) if size.argmin() == 0 else
                               Rotation.from_euler("x", 90) if size.argmin() == 2 else Rotation.identity())
+            if key == "torso_rotation_machine" and size.argmin() == 0:
+                # Keep this rear guard square to the tower, outside the stack and sheave.
+                panel_rotation = Rotation.from_euler("z", 90, degrees=True)
             factor = abs(panel_rotation.inv().apply(size)) / np.ptp(mesh["v"], axis=0)
             is_cap = role == "shroud_cap" and size.argmin() == 2
             material = MAT_FRAME if is_cap else MAT_SELECTOR_WINDOW

@@ -27,6 +27,8 @@ PANEL_TURN = Rotation.from_euler('z', 90, degrees=True)
 PLATE_TURN = Rotation.from_euler('x', 90, degrees=True)
 X_TO_Z = Rotation.from_euler('y', 90, degrees=True)
 IDENTITY = Rotation.identity()
+TORSO_WELDS = {'base_spine', 'front_cross', 'rear_cross', 'left_handle_arm', 'lumbar_post',
+               'handle_bracket', 'hub_arm', 'pad_bracket', 'right_upright'}
 
 
 def stock_planes(v):
@@ -168,8 +170,13 @@ def upgrade(view):
             linear = r.as_matrix() * s[:, None, :]
             if not np.allclose(linear, np.asarray(obj['m'][:len(p)]).reshape(-1, 4, 4)[:, :3, :3].transpose(0, 2, 1), atol=2e-5):
                 raise ValueError(f'{name}: incompatible original transform')
-            rot, c, scale, layers, locked = component(obj, group, shared, shells)
             old = vertices(obj)
+            if key == 'torso_rotation_machine' and name in TORSO_WELDS:
+                # A shared inset shell cuts these welded ends short of their mating tubes.
+                rot, c, scale, locked = IDENTITY, np.zeros(3), np.ones(3), True
+                layers = [(old, obj['tris'], False, infer_metal_preset(obj['color']), obj['color'])]
+            else:
+                rot, c, scale, layers, locked = component(obj, group, shared, shells)
             fitted = rot.apply(np.vstack([v * scale for v, *_ in layers])) + c
             outward = outline(fitted, stock_planes(old))
             inward = outline(old, stock_planes(fitted)) if locked else 0

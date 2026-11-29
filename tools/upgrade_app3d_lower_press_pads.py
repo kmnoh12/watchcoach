@@ -32,10 +32,9 @@ I = Rotation.identity()
 POST = {
     "leg_press_45": "mopt_seat_stem",
     "leg_press_calf": "seat_support",
-    "torso_rotation_machine": "seat_column",
     "leg_press_horizontal": "seat_post.008",
 }
-SUPPORT = {"torso_rotation_machine": "seat_mount", "leg_press_horizontal": "seat_frame"}
+SUPPORT = {"leg_press_horizontal": "seat_frame"}
 
 
 def world(o):
@@ -270,12 +269,6 @@ def upgrade(view):
             if carrier:
                 plate = world(objs[carrier]) + shift
                 tip = plate[:, 2].min() + 0.003
-            if key == "torso_rotation_machine":
-                top = world(objs["hub_disc"])[:, 2].max()
-                if pan < top:
-                    raise ValueError(
-                        f"seat Z {1000 * shift[2]:.2f} mm: pan enters rotating hub by {1000 * (top - pan):.2f} mm"
-                    )
             pin = "seat_adjuster.001" if key == "leg_press_horizontal" else post
             lock[2] = (
                 center(world(objs[pin]))[2]
