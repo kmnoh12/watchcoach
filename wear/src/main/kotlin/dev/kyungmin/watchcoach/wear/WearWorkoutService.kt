@@ -157,6 +157,11 @@ class WearWorkoutService : Service(), SensorEventListener {
     private var finalizingCaptureId: String? = null
     private var captureLimitLogged = false
     private var restTicker: Runnable? = null
+    private val restWake by lazy {
+        RestDeadlineWake(getSystemService(android.app.AlarmManager::class.java),
+            getSystemService(android.os.PowerManager::class.java), handler)
+    }
+    private var restMaySleep = false
     private var lastRestCueSecond = -1L
     private var phoneWatchdog: Runnable? = null
     private var calibrationStage: CalibrationStage? = null
@@ -894,6 +899,7 @@ class WearWorkoutService : Service(), SensorEventListener {
                 if (adjusting) {
                     if (resting) {
                         restTicker?.let(handler::removeCallbacks)
+                        armRestWake()
                         if (end <= now) {
                             // Publish the accepted deadline before the zero tick transitions to READY.
                             sendLiveState("RESTING", false, force = true, restTelemetry = true)
@@ -1138,6 +1144,7 @@ class WearWorkoutService : Service(), SensorEventListener {
             }
             if (running && !countingPaused && reps >= targetReps && trackingProfile.mode != TrackingMode.MANUAL_REQUIRED &&
                 dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId).stopAtTarget) completeSet() else if (running) registerSensors()
+            if (resting) startRestClock()
             scheduleSetClockTicker()
             LocalExitDiagnostics.event("recovery-restored", sessionId, currentPhase(), lastCaptureTimestampNs)
             // Recovery is an interruption. No samples are invented for the process downtime.
@@ -1344,7 +1351,10 @@ class WearWorkoutService : Service(), SensorEventListener {
             oldCapture?.let(::sendCaptureToPhone)
             resetCaptureBuffer(deleteChunks = true)
         }
-        stopRestTicker()
+        val followsRest = resting || lastRestCueSecond == 0L && incomingSessionId == sessionId
+        stopRestTicker(keepHandoff = followsRest)
+        if (followsRest) restWake.holdForSetStart()
+        lastRestCueSecond = -1L
         cancelMeasurementPreparation()
         resting = false
         paused = false
@@ -1622,9 +1632,19 @@ class WearWorkoutService : Service(), SensorEventListener {
         }
         stopRestTicker()
         if (!wasResting) lastRestCueSecond = -1L
-        if (announce) {
-            restTicker = Runnable { updateRestClock(immediate = false) }
-            updateRestClock(immediate = true)
+        if (announce) startRestClock()
+    }
+
+    private fun startRestClock() {
+        restTicker = Runnable { updateRestClock(immediate = false) }
+        armRestWake()
+        updateRestClock(immediate = true)
+    }
+
+    private fun armRestWake() {
+        restMaySleep = restWake.arm(restEndAtMs) {
+            restTicker?.let(handler::removeCallbacks)
+            updateRestClock(immediate = false)
         }
     }
 
@@ -1641,6 +1661,8 @@ class WearWorkoutService : Service(), SensorEventListener {
             if (left == 0L) {
                 resting = false
                 restEndAtMs = 0L
+                restWake.cancel(keepHandoff = true)
+                restMaySleep = false
                 check(persistRuntime()) { "Rest completion checkpoint failed" }
                 sendLiveState("REST_COMPLETE", false, force = true, restTelemetry = true)
                 broadcastState(force = true)
@@ -1978,7 +2000,9 @@ class WearWorkoutService : Service(), SensorEventListener {
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 
-    private fun stopRestTicker() {
+    private fun stopRestTicker(keepHandoff: Boolean = false) {
+        restWake.cancel(keepHandoff)
+        restMaySleep = false
         restTicker?.let(handler::removeCallbacks)
         restTicker = null
         synchronized(outboundQueue) {
@@ -2668,6 +2692,7 @@ class WearWorkoutService : Service(), SensorEventListener {
             putExtra("restRev", phoneRev)
             putExtra("watchRestSeq", mySeq)
             putExtra("restEndAtMs", restEndAtMs)
+            putExtra("restMaySleep", restMaySleep)
             // A rest paused from the phone keeps the rest screen, frozen at the time that was left.
             putExtra("restPaused", paused && pausedRestRemainingMs > 0L)
             putExtra("pausedRestRemainingMs", pausedRestRemainingMs)
