@@ -170,15 +170,17 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
     override fun onDetachedFromWindow() { clearSetRestMorph(); super.onDetachedFromWindow() }
 
     /**
-     * Rest power saver: the big remaining time is drawn at [REST_DIM_VALUE_ALPHA] and every other element at
-     * [REST_DIM_ALPHA], so the time leads without glaring alone. A layer per child leaves their own alpha animations (rest morph, pills) untouched.
+     * Power saver for the rest and the opposite-arm screens: the views in [dimLead] (the remaining time, or the
+     * opposite arm's set line) are drawn at [REST_DIM_VALUE_ALPHA] and every other element at [REST_DIM_ALPHA]. A layer per child leaves their own alpha animations (rest morph, pills) untouched.
      */
     var restDim = false
+        set(value) { if (field != value) { field = value; invalidate() } }
+    var dimLead: List<View> = emptyList()
         set(value) { if (field != value) { field = value; invalidate() } }
 
     override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
         if (!restDim || child.visibility != VISIBLE) return super.drawChild(canvas, child, drawingTime)
-        val alpha = if (child === value || child === valueGhost) REST_DIM_VALUE_ALPHA else REST_DIM_ALPHA
+        val alpha = if (dimLead.any { it === child }) REST_DIM_VALUE_ALPHA else REST_DIM_ALPHA
         val saved = canvas.saveLayerAlpha(child.left.toFloat(), child.top.toFloat(), child.right.toFloat(), child.bottom.toFloat(), (255 * alpha).toInt())
         try { return super.drawChild(canvas, child, drawingTime) } finally { canvas.restoreToCount(saved) }
     }

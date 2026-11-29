@@ -59,6 +59,7 @@ class MainActivity : Activity() {
     private var restPaused = false
     /** A touch or bezel turn lights the whole rest screen until then; otherwise only the time stays bright. */
     private var restWakeUntilMs = 0L
+    private var otherSideShown = false
     private var pausedRestRemainingMs = 0L
     private var paused = false
     private var screenDimmed = false
@@ -561,7 +562,8 @@ class MainActivity : Activity() {
         updateUi()
     }
 
-    private fun setRestDim(dim: Boolean) {
+    private fun setRestDim(dim: Boolean, lead: List<View> = listOf(face.value, face.valueGhost)) {
+        face.dimLead = lead
         face.restDim = dim
         restRing.alpha = if (dim) WatchWorkoutFace.REST_DIM_ALPHA else 1f
     }
@@ -572,14 +574,14 @@ class MainActivity : Activity() {
     }
 
     override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
-        // Any touch lights the whole rest screen and still does what it touched (pause, resume, skip work first time).
-        if (resting) wakeRestScreen()
+        // Any touch lights the whole rest (or opposite-arm) screen and still does what it touched (pause, resume, skip work first time).
+        if (resting || otherSideShown) wakeRestScreen()
         return super.dispatchTouchEvent(event)
     }
 
     override fun onGenericMotionEvent(event: android.view.MotionEvent): Boolean {
         if (event.action == android.view.MotionEvent.ACTION_SCROLL && event.isFromSource(android.view.InputDevice.SOURCE_ROTARY_ENCODER)) {
-            if (resting) wakeRestScreen()
+            if (resting || otherSideShown) wakeRestScreen()
             // Clockwise reports a negative scroll; one detent is one ten-second step on the rest screen, nothing elsewhere.
             rotaryRemainder += -event.getAxisValue(android.view.MotionEvent.AXIS_SCROLL)
             val steps = rotaryRemainder.toInt()
@@ -846,6 +848,9 @@ class MainActivity : Activity() {
                 face.applyRestMorph()
             }
             if (paused && !restPaused) face.hint.text = "폰에서 계속 가능"
+            // Opposite arm: only its set line stays at 60 %, the rest at 20 %, like the rest screen; a touch lights it all.
+            otherSideShown = otherSideWorking || setTiming && runtimePhase == "OTHER_SIDE_WORKING"
+            if (otherSideShown) setRestDim(pager.page == 0 && now >= restWakeUntilMs, if (setTiming) listOf(face.goal) else listOf(face.value, face.valueGhost))
             face.layoutCount(); face.layoutMetrics()
         } else if (complete) {
             face.title.text = "운동 완료"; face.setSubtitle("수고하셨습니다", WatchWorkoutFace.MUTED)
