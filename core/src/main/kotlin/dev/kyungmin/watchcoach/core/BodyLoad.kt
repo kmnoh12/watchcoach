@@ -128,8 +128,11 @@ object BodyLoad {
         else -> if (body in RECOVERY_DAYS) mapOf(body to 1.0) else emptyMap()
     }
 
-    /** This many un-recovered sets on one part paint it at full strength. */
+    /** This many un-recovered sets on one part paint it at full strength; small parts (shoulders, arms) fill at [SMALL_FULL_FATIGUE_SETS]. */
     const val FULL_FATIGUE_SETS = 15
+    const val SMALL_FULL_FATIGUE_SETS = 12
+    private val SMALL_FATIGUE_PARTS = setOf("전면어깨", "측면어깨", "후면어깨", "이두", "삼두")
+    fun fullFatigueSets(part: String): Int = if (part in SMALL_FATIGUE_PARTS) SMALL_FULL_FATIGUE_SETS else FULL_FATIGUE_SETS
 
     /** Session time, with local noon for legacy records that only have a date. */
     fun startedAtMs(log: ExerciseLog, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Long =
@@ -159,6 +162,6 @@ object BodyLoad {
                 if (left > 0.0 && weight > 0) units.merge(part, sets * weight * left, Double::plus)
             }
         }
-        return units.mapValues { (it.value / FULL_FATIGUE_SETS).coerceIn(0.0, 1.0) }
+        return units.mapValues { (part, value) -> (value / fullFatigueSets(part)).coerceIn(0.0, 1.0) }
     }
 }

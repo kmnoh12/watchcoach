@@ -37,11 +37,11 @@ class BodyLoadTest {
     fun fatigueBuildsUpAcrossDaysAndFadesWithTime() {
         val weights = { id: String -> if (id == "curl") mapOf("이두" to 1.0) else null }  // recovers in 3 days
         val once = BodyLoad.fatigueByPart(listOf(log("curl", 100, 5)), weights, 100)["이두"]!!
-        assertEquals(5.0 / 15, once, 1e-9)
+        assertEquals(5.0 / 12, once, 1e-9)
         val twice = BodyLoad.fatigueByPart(listOf(log("curl", 100, 5), log("curl", 101, 5)), weights, 101)["이두"]!!
         // A day later the first session is still at full strength, so the two add up.
-        assertEquals((5 * BodyLoad.recoveryLeft("이두", 24.0) + 5) / 15, twice, 1e-9)
-        assertEquals(10.0 / 15, twice, 1e-9)
+        assertEquals((5 * BodyLoad.recoveryLeft("이두", 24.0) + 5) / 12, twice, 1e-9)
+        assertEquals(10.0 / 12, twice, 1e-9)
         assertEquals(true, twice > once)
         assertEquals(true, BodyLoad.fatigueByPart(listOf(log("curl", 100, 5)), weights, 102)["이두"]!! < once)
         assertEquals(emptyMap(), BodyLoad.fatigueByPart(listOf(log("curl", 100, 5)), weights, 103))
@@ -86,13 +86,14 @@ class BodyLoadTest {
     }
 
     @Test
-    fun aTenSetSideDeltDayPaintsTwoThirdsAndEndsInThreeDays() {
+    fun aTenSetSideDeltDayPaintsFiveSixthsAndEndsInThreeDays() {
         val weights = { id: String -> if (id == "lat") mapOf("측면어깨" to 1.0) else null }
         val start = 1_800_000_000_000L
         val row = log("lat", 100, 10).copy(startedAtMs = start)
         fun at(hours: Int) = BodyLoad.fatigueByPartAt(listOf(row), weights, start + hours * 3_600_000L)["측면어깨"]
-        assertEquals(10.0 / 15, at(0)!!, 1e-9); assertEquals(10.0 / 15, at(24)!!, 1e-9)
-        assertEquals(10.0 / 15 * 0.55, at(48)!!, 1e-9)
+        // Shoulders and arms fill at 12 sets, large parts at 15.
+        assertEquals(10.0 / 12, at(0)!!, 1e-9); assertEquals(10.0 / 12, at(24)!!, 1e-9)
+        assertEquals(10.0 / 12 * 0.55, at(48)!!, 1e-9)
         assertEquals(null, at(72))
     }
 
