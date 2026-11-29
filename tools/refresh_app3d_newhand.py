@@ -128,6 +128,8 @@ def main():
     subprocess.run([sys.executable, str(REPO / "tools/check_app3d_gc.py"), "--viewer-dir", str(stage)], check=True)
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_ga.py"), "--viewer-dir", str(stage)], check=True)
     subprocess.run([sys.executable, str(REPO / "tools/check_app3d_ga.py"), "--viewer-dir", str(stage)], check=True)
+    subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_gd.py"), "--viewer-dir", str(stage)], check=True)
+    subprocess.run([sys.executable, str(REPO / "tools/check_app3d_gd.py"), "--viewer-dir", str(stage)], check=True)
     report = json.loads((old / "v5_bundle_report.json").read_text())
     manifest = json.loads((stage / "human_v5/manifest.json").read_text())
     manifest["revision"] = report["revision"] + "+newhand"
