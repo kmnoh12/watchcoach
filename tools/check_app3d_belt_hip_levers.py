@@ -31,7 +31,7 @@ def sampled(vertices, trs, keys, times):
     return (vertices * s[:, None, :]) @ rot.transpose(0, 2, 1) + p[:, None, :]
 
 
-def playback(view, key, catalog):
+def playback(view, key, catalog, stages=None):
     data = view / "data"
     clip = read(data / (key + ".json"))
     keys, rows = read_clip(data / (key + ".wgm"), catalog)
@@ -64,11 +64,14 @@ def playback(view, key, catalog):
 
     for name in manifest["plateOverlays"][key].values():
         take(name, 2)
-    for file in (["lower_pad_fit_02.json"] if key == "hip_thrust_machine" else []) + ["lower_sled_fit.json"]:
+    if stages is None:
+        stages = [("lower_pad_fit_02.json", "records")] if key == "hip_thrust_machine" else []
+        stages.append(("lower_sled_fit.json", "records"))
+    for file, count_field in stages:
         fit = read(data / file)[key]
         assert fit["preceding"] == offset
         for name, row in fit["pads"].items():
-            take(name, row["records"])
+            take(name, row[count_field])
     assert offset == len(rows) and shapes.keys() == {o["name"] for o in clip["objects"]}
     return times, shapes, skin
 
