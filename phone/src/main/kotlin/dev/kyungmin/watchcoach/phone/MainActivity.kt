@@ -3055,8 +3055,14 @@ class MainActivity : ComponentActivity() {
      * on the model's current exercise, so a page of the swipeable list may hold it for a moment.
      */
     private fun workoutViewer(exercise: ExerciseDefinition, loadKg: Double?): View {
-        val shown = workoutViewerExercise
+        // A page torn down with the previous workout screen is replaced, not revived.
+        val stale = workoutViewer?.takeIf { !it.isAttachedToWindow }
+        if (stale != null) {
+            stale.destroyNow()
+            workoutViewer = null
+        }
         val shared = workoutViewer
+        val shown = workoutViewerExercise
         // A page for another exercise leaving its place changes nothing about the morph.
         if (shared != null && shown != null && shown.id != exercise.id && shared.exerciseId != exercise.id) return shared
         workoutViewerExercise = exercise
@@ -3097,6 +3103,7 @@ class MainActivity : ComponentActivity() {
                 outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
                 clipToOutline = true
                 contentDescription = "${exercise.name} 3D 동작"
+                if (keepAlive) onAbandoned = { if (workoutViewer === it) workoutViewer = null }
             }
         }
         val resName = "exercise_${exercise.id}"

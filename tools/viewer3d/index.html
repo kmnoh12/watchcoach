@@ -2170,6 +2170,11 @@ async function start() {
     parent.postMessage({ id: EX, png: window.__snap(+SNAP, "image/jpeg") }, "*");
   }
 }
+// Saved by the WebView mid-morph (leaving the screen) and restored on return: the snapshot holds only the
+// exercise this page URL was opened with, so reload once and let transitionTo morph from it again.
+window.addEventListener("pageshow", event => {
+  if (event.persisted) location.replace(location.href.replace(/([?&])__restore=\d+/, "$1__restore=" + Date.now()));
+});
 if (EX) start().catch(error => {
   console.error(error);
   const empty = document.getElementById("empty"); empty.textContent = "운동 동작을 불러오지 못했어요";

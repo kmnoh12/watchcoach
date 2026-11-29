@@ -1,7 +1,9 @@
 package dev.kyungmin.watchcoach.phone
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.graphics.Color
 import android.graphics.Rect
 import android.view.HapticFeedbackConstants
@@ -33,6 +35,8 @@ class Exercise3DView(
     private val web = WebView(context)
     private var fatigueJson: String? = null
     private var currentExerciseId = initialExerciseId
+    // The id the page's URL carries and starts from; after a refusal a morph back to it needs a real call.
+    private var pageExerciseId = initialExerciseId
     private var loadKg = validLoad(initialLoadKg)
     private var pageReady = false
     private var destroyed = false
@@ -64,7 +68,9 @@ class Exercise3DView(
      * Rapid calls keep only the latest target; calls before the page finishes loading wait until ready.
      */
     fun transitionTo(exerciseId: String) {
-        if (page != null || destroyed || exerciseId == currentExerciseId) return
+        if (page != null || destroyed) return
+        // The page's own exercise is reached by not morphing, unless a refused morph left it elsewhere.
+        if (exerciseId == currentExerciseId && exerciseId != pageExerciseId) return
         currentExerciseId = exerciseId
         paintTransition()
     }
@@ -95,7 +101,7 @@ class Exercise3DView(
         } else {
             web.onResume()
             // A move made while the screen was paused still has to show when the app comes back.
-            if (currentExerciseId != initialExerciseId) paintTransition()
+            if (currentExerciseId != pageExerciseId) paintTransition()
             paintLoad(animate = false)
         }
     }
@@ -114,7 +120,10 @@ class Exercise3DView(
         if (pageReady && !destroyed && page == null) {
             web.evaluateJavascript(transitionScript(currentExerciseId)) { settled ->
                 // The page could not morph (no human clip): the owner then swaps in a fresh viewer.
-                if (settled == "false") web.post { onMorphRejected?.invoke(currentExerciseId) }
+                // Back to the page's own exercise the page keeps drawing it, so there is nothing to fix.
+                if (settled == "false" && currentExerciseId != pageExerciseId) {
+                    web.post { onMorphRejected?.invoke(currentExerciseId) }
+                }
             }
         }
     }
@@ -146,7 +155,7 @@ class Exercise3DView(
                 pageReady = true
                 paintFatigue()
                 paintLoad(animate = false)
-                if (currentExerciseId != initialExerciseId) paintTransition()
+                if (currentExerciseId != pageExerciseId) paintTransition()
             }
 
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
@@ -180,9 +189,21 @@ class Exercise3DView(
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
-        if (keepAlive) { if (!destroyed) web.onPause(); return }
-        destroyNow()
+        if (keepAlive) {
+            if (!destroyed) web.onPause()
+            return
+        }
+        // A page that left its place as another takes over is still attached in the new place by the next layout
+        // pass; destroying it right here makes Android detach its WebView again and that throws in the app.
+        post {
+            if (isAttachedToWindow) return@post
+            destroyNow()
+            onAbandoned?.invoke(this)
+        }
     }
+
+    /** Called after an ownerless view finally tore itself down, so its owner can forget it. */
+    internal var onAbandoned: ((Exercise3DView) -> Unit)? = null
 
     /**
      * Tears the page down once. Rapid tab switching used to create and destroy a WebView several times a second, and a
@@ -190,6 +211,7 @@ class Exercise3DView(
      */
     fun destroyNow() {
         if (destroyed) return
+        if (activityDestroyed(context)) return
         destroyed = true
         if (page == null) web.removeJavascriptInterface("WatchCoachHaptics")
         web.stopLoading()
@@ -203,6 +225,9 @@ class Exercise3DView(
         private const val HOST = "app3d.local"
 
         private fun validLoad(kg: Double?) = kg?.takeIf { it.isFinite() && it >= 0.0 }
+
+        private fun activityDestroyed(context: Context): Boolean = generateSequence(context) { (it as? ContextWrapper)?.baseContext }
+            .any { it is Activity && it.isDestroyed }
 
         /**
          * A JS string literal for [exerciseId], escaped the way JSON does but written here so a plain unit test
