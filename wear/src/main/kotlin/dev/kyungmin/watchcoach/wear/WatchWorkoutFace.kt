@@ -52,7 +52,7 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
     val chevronDown = ChevronView(context, false).also { positions[it] = android.graphics.Rect(199, 398, 233, 415); addView(it, LayoutParams(1, 1)); it.visibility = GONE }
     val valueGhost = label(88f, SAGE, 50, 140, 270, 320, false).apply { alpha = 0f; isClickable = false; importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
     val value = label(88f, SAGE, 50, 140, 270, 320, false)
-    val target = label(15f, SOFT, 270, 232, 382, 292)
+    val target = label(15f, WHITE, 270, 232, 382, 292)   // "/ 12회" beside the live count: bright enough to read mid-set
     val heart = HeartView(context).also { positions[it] = android.graphics.Rect(232, 340, 266, 374); addView(it, LayoutParams(1, 1)) }
     /** Design 1-B: the only thing below the divider is the heart, its rate at 37.4 units and a small muted "bpm". */
     val heartRate = label(18.7f, WHITE, 180, 336, 260, 378, false)
