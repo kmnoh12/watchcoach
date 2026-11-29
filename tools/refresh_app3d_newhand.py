@@ -48,6 +48,7 @@ def main():
     shutil.copyfile(REPO / "tools/viewer3d/index.html", stage / "index.html")
     subprocess.run([sys.executable, str(REPO / "tools/retarget_app3d_cable_hands.py"), "--stage", str(stage)], check=True)
     subprocess.run([sys.executable, str(REPO / "tools/retarget_app3d_cable_paths.py"), str(stage)], check=True)
+    subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_belt_hip_levers.py"), str(stage)], check=True)
     subprocess.run([sys.executable, str(REPO / "tools/upgrade_app3d_machines.py"),
                     "--viewer-dir", str(stage), "--stage1", "--plates"], check=True)
     subprocess.run([sys.executable, str(REPO / "tools/upgrade_app3d_cable_towers.py"), str(stage)], check=True)
