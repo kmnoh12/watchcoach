@@ -108,10 +108,16 @@ def check_viewer_dir(viewer_dir: Path) -> int:
                 errors.append(f"{key}: loaded_plate rise too small ({lp_rise:.3f}m)")
             if not cfg["single_arm"] and "loaded_plate.001" not in by_name:
                 errors.append(f"{key}: missing loaded_plate.001")
+            stored_plates = [o for o in clip["objects"] if o["name"].startswith("stored_plate_")]
+            if len(stored_plates) < 12:
+                errors.append(f"{key}: expected >=12 stored plates, got {len(stored_plates)}")
+            for sp in stored_plates:
+                if "kg_" not in sp["name"] or len(sp["m"]) != 1:
+                    errors.append(f"{key}: stored plate {sp['name']} must declare weight and be static")
             if cfg["single_arm"]:
-                idle_p = by_name.get("stored_plate_idle")
+                idle_p = by_name.get("stored_plate_20kg_idle")
                 if idle_p is None or len(idle_p["m"]) != 1:
-                    errors.append(f"{key}: stored_plate_idle missing or not static")
+                    errors.append(f"{key}: stored_plate_20kg_idle missing or not static")
             print(f"OK {key}: pull_dz={pull_dz:.3f}m, plate_rise={lp_rise:.3f}m")
 
     if errors:

@@ -34,6 +34,17 @@ PLATE_DARK = [0.15, 0.16, 0.18]
 PIN_RED = [0.82, 0.16, 0.16]
 CW_DARK = [0.20, 0.22, 0.25]
 
+# Matches discSpecs in tools/viewer3d/index.html: kg -> (diameter_m, thickness_m)
+DISC_SPECS = {
+    20: (0.450, 0.042),
+    15: (0.400, 0.036),
+    10: (0.325, 0.027),
+    5: (0.230, 0.019),
+    2.5: (0.190, 0.015),
+    1.25: (0.160, 0.012),
+    1: (0.150, 0.010),
+}
+
 TARGET_KEYS = [
     "lever_pulldown~m=pin",
     "lever_pulldown~m=pin_single",
@@ -817,20 +828,51 @@ def build_plate_pulldown(clip, cfg):
                 bevel=0.008,
             )
         )
-        # Spare plate storage horns (2 heights per side) + dark spare plates (named stored_plate_* so plateLoadPlan skips them)
-        for h_idx, (hz, hy, plate_r) in enumerate([(0.44, tower_y_back - 0.02, 0.205), (0.86, tower_y_back - 0.09, 0.165)]):
+        # Spare plate storage horns (2 heights per side) with fixed colorful bumper plates
+        # Named stored_plate_<kg>kg_<n> so viewer3d paints them with real discSpecs & printed faces while excluding them from setLoad.
+        storage_mix = {
+            ("l", 0): [20, 20, 15],
+            ("r", 0): [20, 15, 15],
+            ("l", 1): [10, 10, 5],
+            ("r", 1): [10, 5, 2.5],
+        }
+        for h_idx, (hz, hy) in enumerate([(0.44, tower_y_back - 0.02), (0.88, tower_y_back - 0.09)]):
             hx = s * (0.44 - (0.44 - tower_x) * (hz / top_z))
-            horn_end_x = hx + s * 0.24
+            horn_end_x = hx + s * 0.25
             objs.append(make_rod_obj(f"storage_horn_{tag}_{h_idx}", [hx, hy, hz], [horn_end_x, hy, hz], 0.024, CHROME))
-            # Spare stored plate on the storage horn
-            px = hx + s * 0.085
-            p_prof = [
-                (0.026, -0.020),
-                (plate_r, -0.020),
-                (plate_r, 0.020),
-                (0.026, 0.020),
-            ]
-            objs.append(make_cyl_obj(f"stored_plate_{tag}_{h_idx}", p_prof, [px, hy, hz], PLATE_DARK, axis=0, sides=28))
+            objs.append(
+                make_cyl_obj(
+                    f"storage_flange_{tag}_{h_idx}",
+                    [(0.042, -0.006), (0.042, 0.006)],
+                    [hx + s * 0.038, hy, hz],
+                    RUBBER,
+                    axis=0,
+                    sides=20,
+                )
+            )
+            offset = 0.046
+            for p_idx, kg in enumerate(storage_mix[(tag, h_idx)]):
+                diam, thick = DISC_SPECS[kg]
+                plate_r = diam * 0.5
+                px = hx + s * (offset + thick * 0.5)
+                p_prof = [
+                    (0.026, -thick * 0.5),
+                    (plate_r, -thick * 0.5),
+                    (plate_r, thick * 0.5),
+                    (0.026, thick * 0.5),
+                ]
+                kg_str = f"{kg:g}"
+                objs.append(
+                    make_cyl_obj(
+                        f"stored_plate_{kg_str}kg_{tag}_{h_idx}_{p_idx}",
+                        p_prof,
+                        [px, hy, hz],
+                        PLATE_DARK,
+                        axis=0,
+                        sides=28,
+                    )
+                )
+                offset += thick + 0.003
 
     # Ladder crossbeams joining left and right rear A-frame legs flush
     for idx, cz in enumerate([0.44, 0.90, top_z - 0.08]):
@@ -911,7 +953,7 @@ def build_plate_pulldown(clip, cfg):
             (0.060, 0.021),
             (0.026, 0.021),
         ]
-        plate_name = ("loaded_plate" + suffix) if is_active else "stored_plate_idle"
+        plate_name = ("loaded_plate" + suffix) if is_active else "stored_plate_20kg_idle"
         loaded_plate = make_cyl_obj(plate_name, plate_prof, [plate_x, tail_y, tail_z], PLATE_DARK, axis=0, sides=32)
 
         # Locking collar just outboard of the plate

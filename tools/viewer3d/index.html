@@ -477,15 +477,21 @@ function mergeStaticNonIndexed(items, atlasUV = false) {
 
 function parse(d) {
   validatePhases(d.acts);
-  const objs = d.objects.map(o => {
+  const objs = [];
+  for (const o of d.objects) {
     if (!o.m.length) throw Error("invalid equipment frame count");
+    const stored = o.m.length === 1 && plateMap && storedPlateWeight.exec(partBase(o));
+    if (stored) {
+      const built = storedPlateParts(o, Number(stored[1]));
+      if (built) { objs.push(...built); continue; }
+    }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(o.verts, 3));
     g.setIndex(o.tris);
     const ng = g.toNonIndexed(); ng.computeVertexNormals();
     const steps = o.m.map(a => { const m = new THREE.Matrix4().fromArray(a); const p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(); m.decompose(p, q, s); return { p, q, s }; });
-    return { geom: ng, smooth: false, color: o.color, mat: 0, steps, source: o };
-  });
+    objs.push({ geom: ng, smooth: false, color: o.color, mat: 0, steps, source: o });
+  }
   return { ...d, parsed: objs };
 }
 
@@ -505,11 +511,15 @@ function mergePlateOverlay(raw, overlay, targets, count = Object.keys(targets).l
 async function fetchModel(name) {
   let rawPromise;
   const raw = () => rawPromise ||= fetch(`data/${name}.json`).then(r => r.ok ? r.json() : null);
+  const ensureStoredPlateMap = async d => {
+    if (d?.objects?.some(o => o.m.length === 1 && storedPlateWeight.test(partBase(o)))) plateMap = await loadPlateMap();
+  };
   if (!LEGACY && wgmClips.has(name)) {
     try {
       if (plateOverlays[name] || machineOverlays[name]) {
         const [original, overlay] = await Promise.all([raw(), fetchWgmModel(name)]);
         if (original && overlay) {
+          await ensureStoredPlateMap(original);
           const batch = machineOverlays[name];
           return mergePlateOverlay(original, overlay, batch ? batch.targets : plateOverlays[name], batch?.count, batch?.covered);
         }
@@ -520,6 +530,7 @@ async function fetchModel(name) {
     } catch (e) { console.warn('Using original equipment:', name, e); }
   }
   const d = await raw();
+  await ensureStoredPlateMap(d);
   return d && parse(d);
 }
 
@@ -578,6 +589,7 @@ const stackRod = /^(?:selector_(?:rod|stem|lift_rod)|rod)$/;
 const sleeveName = /^(?:sleeve|horn|loading_sleeve|load_sleeve|horn_sleeve|plate_sleeve|loading_horn(?:_-?1)?|load_horn|plate_horn|pendulum_loading_horn)$/;
 const collarName = /^(?:collar|plate_collar|sleeve_collar|locking_collar|pendulum_plate_collar)$/;
 const freePlate = /^(?:plate|bumper(?:_plate)?|light_plate|weight_plate|loaded_plate(?:_-?1)?|loaded_45lb_plate|light_back_plate|plate_\d+kg|pendulum_loading_plate)$/;
+const storedPlateWeight = /^stored_plate_(\d+(?:\.\d+)?)kg(?:_|$)/;
 const barClip = /^(?:smith_|ez_|barbell_|.*_barbell(?:_|$)|(?:flat|close_grip)_bench_press$|(?:conventional|sumo|trap_bar|stiff_leg)_deadlift$|(?:box|front|overhead|zercher)_squat$|(?:drag|reverse|wrist|reverse_wrist)_curl$|bradford_press$|rack_pull$|good_morning$|guillotine_press$|jm_press$|push_press$|thruster$|power_clean$|hang_clean$|snatch$|seal_row$|(?:single_arm_)?landmine_(?:shoulder_)?press$)/;
 const discSpecs = [
   { kg: 20, diameter: .450, thick: .042 },
@@ -770,6 +782,59 @@ function ringGeometry(inner, outer, width) {
   const profile = [[inner, -.5], [outer - .002, -.5], [outer, -.44], [outer, .44],
     [outer - .002, .5], [inner, .5], [inner, -.5]].map(([r, h]) => new THREE.Vector2(r, h * width));
   return new THREE.LatheGeometry(profile, 36).rotateX(Math.PI / 2);
+}
+
+const storedPlateCache = new Map();
+function bumperDiscGeometry(inner, outer, width, kg) {
+  const key = `${inner.toFixed(4)}|${outer.toFixed(4)}|${width.toFixed(4)}|${kg}`;
+  if (storedPlateCache.has(key)) return storedPlateCache.get(key);
+  const target = bumperPlateCells[kg];
+  const cell = target ?? extraBumperCells[kg];
+  if (cell === undefined) return null;
+  const col = cell % 4, row = Math.floor(cell / 4);
+  const g = ringGeometry(inner, outer, width).toNonIndexed();
+  g.computeVertexNormals();
+  const pos = g.getAttribute('position'), norm = g.getAttribute('normal');
+  const uv = new Float32Array(2 * pos.count);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), nz = norm.getZ(i);
+    let uLocal, vLocal;
+    if (nz > 0.5) { uLocal = 0.5 + 0.49 * x / outer; vLocal = 0.5 + 0.49 * y / outer; }
+    else if (nz < -0.5) { uLocal = 0.5 - 0.49 * x / outer; vLocal = 0.5 + 0.49 * y / outer; }
+    else { uLocal = 0.04; vLocal = 0.04; }
+    uv[2 * i] = (col + uLocal) / 4;
+    uv[2 * i + 1] = (row + vLocal) / 2;
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  const entry = { geom: g, texture: target === undefined ? smallPlateMap : undefined };
+  storedPlateCache.set(key, entry);
+  return entry;
+}
+
+function storedPlateParts(o, kg) {
+  const spec = discSpecs.find(s => s.kg === kg);
+  if (!spec) return null;
+  const disc = rawCylinder({ source: o }, true);
+  const normal = disc.axis.clone().normalize();
+  const up = UP.clone().addScaledVector(normal, -UP.dot(normal));
+  if (up.lengthSq() < 1e-6) up.set(0, 1, 0);
+  up.normalize();
+  const right = new THREE.Vector3().crossVectors(up, normal).normalize();
+  const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, normal));
+  const steps = [{ p: disc.center, q, s: new THREE.Vector3(1, 1, 1) }];
+  const bore = 0.026, hubR = Math.min(0.050, spec.diameter * 0.25);
+  const body = bumperDiscGeometry(hubR, spec.diameter / 2, spec.thick, spec.kg);
+  if (!body) return null;
+  const hubKey = `hub|${bore}|${hubR.toFixed(4)}|${spec.thick.toFixed(4)}`;
+  let hubGeom = storedPlateCache.get(hubKey);
+  if (!hubGeom) {
+    hubGeom = ringGeometry(bore, hubR, spec.thick * 1.06);
+    storedPlateCache.set(hubKey, hubGeom);
+  }
+  return [
+    { geom: body.geom, smooth: true, color: [1, 1, 1], mat: PLATE_FACE, texture: body.texture, steps, source: o },
+    { geom: hubGeom, smooth: true, color: [.86, .87, .88], mat: 3, steps, source: o },
+  ];
 }
 
 const standWidth = .064, standTipGap = .006, standHardwareGap = .012;
