@@ -10,7 +10,7 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.hardware.Sensor
 import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
+import android.hardware.SensorEventListener2
 import android.hardware.SensorManager
 import android.os.Build
 import android.os.Handler
@@ -63,7 +63,7 @@ import java.util.UUID
  * broadcast by this service; sensors and timers must survive a round-display
  * transition or screen-off event.
  */
-class WearWorkoutService : Service(), SensorEventListener {
+class WearWorkoutService : Service(), SensorEventListener2 {
     private enum class CalibrationStage {
         BASELINE,
         CONTROLLED_REPS,
@@ -75,6 +75,16 @@ class WearWorkoutService : Service(), SensorEventListener {
     private var accelerometer: Sensor? = null
     private var gyroscope: Sensor? = null
     private var heartRateSensor: Sensor? = null
+
+    private data class MotionEvent(val type: Int, val timestampNs: Long, val accuracy: Int, val values: FloatArray)
+    private var batchMotion = false
+    private var motionRegistrationNs = 0L
+    private val motionOrder = dev.kyungmin.watchcoach.core.MotionBatchOrder<MotionEvent>()
+    private val motionDrain = Runnable { drainMotion() }
+    private var flushingMotion = false
+    private val flushedMotionSensors = mutableSetOf<Int>()
+    private val deferredWorkCommands = java.util.ArrayDeque<Triple<Intent, Int, Int>>()
+    private val finishMotionFlush = Runnable { finishMotionFlush() }
 
     private val calibrationCameraState by lazy { CalibrationWatchStateStore(this) }
     private var paired = false
@@ -102,12 +112,14 @@ class WearWorkoutService : Service(), SensorEventListener {
         if (activeDetector != null) learnedRepWaitNs else 3_000_000_000L)
     private val setEndTicker = object : Runnable {
         override fun run() {
-            if (running && measurementReady && calibrationStage == null &&
+            if (running && measurementReady && !flushingMotion && calibrationStage == null &&
                 trackingProfile.mode != TrackingMode.MANUAL_REQUIRED && !paused && !countingPaused &&
                 dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId) == dev.kyungmin.watchcoach.core.CapturePurpose.WORKOUT) {
                 val candidate = forearmRotationDetector?.candidateStartNs ?: profiledMotionDetector?.candidateStartNs
                 val lastMotion = forearmRotationDetector?.lastMotionNs ?: profiledMotionDetector?.lastMotionNs
-                if (setEndGate.shouldEnd(android.os.SystemClock.elapsedRealtimeNanos(), candidate,
+                val nowNs = android.os.SystemClock.elapsedRealtimeNanos()
+                // A stillness deadline cannot race ahead of motion still inside the hardware FIFO.
+                if (setEndGate.shouldEnd(nowNs - if (batchMotion) MOTION_DELIVERY_NS else 0L, candidate,
                         profiledMotionDetector?.maximumCycleNs ?: (trackingProfile.maximumRepMs * 1_000_000L),
                         setEndWaitNs(), lastMotion)) {
                     try { completeSet() } catch (error: Exception) { runtimeFailure("set-timer", error) }
@@ -384,13 +396,28 @@ class WearWorkoutService : Service(), SensorEventListener {
             return START_NOT_STICKY
         }
         if (phoneWatchdog == null) startPhoneWatchdog()
-        return try { handleStartCommand(intent, flags, startId) }
+        val type = intent?.getStringExtra(EXTRA_COMMAND)
+        if (intent != null && running && batchMotion && type in MOTION_BOUNDARY_COMMANDS) {
+            deferredWorkCommands.add(Triple(Intent(intent), flags, startId))
+            if (!flushingMotion) {
+                flushingMotion = true
+                flushedMotionSensors.clear()
+                if (runCatching { sensorManager.flush(this) }.getOrDefault(false))
+                    handler.postDelayed(finishMotionFlush, MOTION_FLUSH_TIMEOUT_MS)
+                else finishMotionFlush()
+            }
+            return restartMode()
+        }
+        return applyRuntimeCommand(intent, flags, startId)
+    }
+
+    private fun applyRuntimeCommand(intent: Intent?, flags: Int, startId: Int): Int =
+        try { handleStartCommand(intent, flags, startId) }
         catch (error: Exception) {
             LocalExitDiagnostics.event("command-deferred", sessionId, currentPhase(), lastCaptureTimestampNs, error)
             Log.e(TAG, "Command deferred; no application acknowledgement", error)
             restartMode()
         }
-    }
 
     private fun handleStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val type = intent?.getStringExtra(EXTRA_COMMAND)
@@ -599,6 +626,9 @@ class WearWorkoutService : Service(), SensorEventListener {
         handler.removeCallbacks(completionRetry)
         handler.removeCallbacks(manualRetry)
         handler.removeCallbacks(workoutControlRetry)
+        clearMotionDelivery()
+        handler.removeCallbacks(finishMotionFlush)
+        deferredWorkCommands.clear()
         if (::sensorManager.isInitialized) runCatching { sensorManager.unregisterListener(this) }
         emulatorBridge.stop()
         outboundExecutor.shutdown()
@@ -1711,6 +1741,7 @@ class WearWorkoutService : Service(), SensorEventListener {
         paused = true
         stopRestTicker()
         cancelMeasurementPreparation()
+        clearMotionDelivery()
         sensorManager.unregisterListener(this)
         heartRate = 0; heartGuard.reset(); lastHeartSentNs = 0L
         sendLiveState("PAUSED", false, force = true, restTelemetry = wasResting)
@@ -1778,6 +1809,7 @@ class WearWorkoutService : Service(), SensorEventListener {
         paused = false
         stopRestTicker()
         cancelMeasurementPreparation()
+        clearMotionDelivery()
         sensorManager.unregisterListener(this)
         val savedCapture = saveCapture()
         check(captureSampleCount == 0 || savedCapture != null) { "Session end deferred; original capture retained" }
@@ -1809,25 +1841,78 @@ class WearWorkoutService : Service(), SensorEventListener {
 
     private fun registerSensors() {
         if (hasBodySensorPermission()) {
-            accelerometer?.let { registerSensor(it, SensorManager.SENSOR_DELAY_GAME) }
-            gyroscope?.let { registerSensor(it, SensorManager.SENSOR_DELAY_GAME) }
+            val auto = trackingProfile.mode != TrackingMode.MANUAL_REQUIRED && calibrationStage == null &&
+                dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId) == dev.kyungmin.watchcoach.core.CapturePurpose.WORKOUT
+            val acceleration = accelerometer
+            val rotation = gyroscope
+            if (batchMotion) unregisterMotionSensors() else clearMotionDelivery()
+            motionRegistrationNs = android.os.SystemClock.elapsedRealtimeNanos()
+            batchMotion = auto && acceleration != null && rotation != null &&
+                (acceleration.fifoMaxEventCount > 0 || rotation.fifoMaxEventCount > 0)
+            val latency = if (auto) MOTION_LATENCY_US else 0
+            acceleration?.let { registerSensor(it, SensorManager.SENSOR_DELAY_GAME, latency) }
+            rotation?.let { registerSensor(it, SensorManager.SENSOR_DELAY_GAME, latency) }
             heartRateSensor?.let { registerSensor(it, SensorManager.SENSOR_DELAY_NORMAL) }
         }
     }
 
-    private fun registerSensor(sensor: Sensor, delay: Int) {
-        try { sensorManager.registerListener(this, sensor, delay) }
+    private fun registerSensor(sensor: Sensor, delay: Int, latencyUs: Int = 0) {
+        try { sensorManager.registerListener(this, sensor, delay, latencyUs) }
         catch (error: RuntimeException) { runtimeFailure("sensor-register", error); throw error }
     }
 
+    private fun clearMotionDelivery() {
+        batchMotion = false
+        motionOrder.clear()
+        handler.removeCallbacks(motionDrain)
+    }
+
     private fun unregisterMotionSensors() {
+        clearMotionDelivery()
         accelerometer?.let { sensorManager.unregisterListener(this, it) }
         gyroscope?.let { sensorManager.unregisterListener(this, it) }
     }
 
     override fun onSensorChanged(event: SensorEvent) {
-        try { processSensorEvent(event) }
-        catch (error: Exception) { runtimeFailure("sensor", error) }
+        try {
+            val type = event.sensor.type
+            if (batchMotion && (type == Sensor.TYPE_ACCELEROMETER || type == Sensor.TYPE_GYROSCOPE)) {
+                if (event.timestamp < motionRegistrationNs) return
+                val added = motionOrder.add(event.timestamp, type == Sensor.TYPE_ACCELEROMETER,
+                    MotionEvent(type, event.timestamp, event.accuracy, event.values.copyOf()))
+                if (added) drainMotion()
+                else Log.w(TAG, "out-of-order motion after FIFO deadline type=$type")
+            } else processSensorEvent(type, event.timestamp, event.accuracy, event.values)
+        } catch (error: Exception) { runtimeFailure("sensor", error) }
+    }
+
+    private fun drainMotion(flush: Boolean = false) {
+        handler.removeCallbacks(motionDrain)
+        val now = android.os.SystemClock.elapsedRealtimeNanos()
+        val through = if (flush) Long.MAX_VALUE else now - MOTION_DELIVERY_NS
+        try {
+            motionOrder.drain(through) { processSensorEvent(it.type, it.timestampNs, it.accuracy, it.values) }
+            motionOrder.firstPendingNs()?.let { next ->
+                val delay = ((next + MOTION_DELIVERY_NS - now + 999_999L) / 1_000_000L).coerceAtLeast(1L)
+                handler.postDelayed(motionDrain, delay)
+            }
+        } catch (error: Exception) { runtimeFailure("sensor-batch", error) }
+    }
+
+    override fun onFlushCompleted(sensor: Sensor) {
+        if (!flushingMotion || sensor.type != Sensor.TYPE_ACCELEROMETER && sensor.type != Sensor.TYPE_GYROSCOPE) return
+        flushedMotionSensors.add(sensor.type)
+        if (flushedMotionSensors.size == 2) finishMotionFlush()
+    }
+
+    private fun finishMotionFlush() {
+        handler.removeCallbacks(finishMotionFlush)
+        drainMotion(flush = true)
+        flushingMotion = false
+        while (deferredWorkCommands.isNotEmpty()) {
+            val (intent, flags, startId) = deferredWorkCommands.removeFirst()
+            applyRuntimeCommand(intent, flags, startId)
+        }
     }
 
     private fun runtimeFailure(boundary: String, error: Throwable) {
@@ -1838,6 +1923,7 @@ class WearWorkoutService : Service(), SensorEventListener {
         handler.removeCallbacks(setClockTicker)
         stopRestTicker()
         cancelMeasurementPreparation()
+        clearMotionDelivery()
         runCatching { sensorManager.unregisterListener(this) }
         // Keep the original clocks and identifiers; do not emit a completion or an applied ACK.
         runCatching { checkpoint() }
@@ -1845,45 +1931,45 @@ class WearWorkoutService : Service(), SensorEventListener {
         broadcastState(force = true)
     }
 
-    private fun processSensorEvent(event: SensorEvent) {
+    private fun processSensorEvent(type: Int, timestampNs: Long, accuracy: Int, values: FloatArray) {
         if (captureRecoveryError != null) return
         sensorEventCount += 1
-        when (event.sensor.type) {
+        when (type) {
             Sensor.TYPE_ACCELEROMETER -> {
-                lastAccel = event.values.copyOf()
-                lastAccelerometerNs = event.timestamp
-                lastAccelerometerAccuracy = event.accuracy.takeIf { it >= 0 }
+                lastAccel = values.copyOf()
+                lastAccelerometerNs = timestampNs
+                lastAccelerometerAccuracy = accuracy.takeIf { it >= 0 }
             }
             Sensor.TYPE_GYROSCOPE -> {
                 if (sensorClockNeedsCheck && running) {
-                    if (event.timestamp < lastCaptureTimestampNs && !separateSensorBoot(currentBootCount())) return
+                    if (timestampNs < lastCaptureTimestampNs && !separateSensorBoot(currentBootCount())) return
                     sensorClockNeedsCheck = false
                 }
-                lastGyro = event.values.copyOf()
+                lastGyro = values.copyOf()
                 val accelerationFault = dev.kyungmin.watchcoach.core.SensorRecordQuality.hasAccelerationFault(
-                    lastAccelerometerAccuracy, lastAccelerometerNs, event.timestamp)
-                if (running && !countingPaused && event.timestamp > countingResetAfterNs) observeShadow(SensorSample(event.timestamp, lastAccel[0], lastAccel[1], lastAccel[2],
-                    lastGyro[0], lastGyro[1], lastGyro[2], sensorAccuracy = if (accelerationFault) 0 else event.accuracy))
+                    lastAccelerometerAccuracy, lastAccelerometerNs, timestampNs)
+                if (running && !countingPaused && timestampNs > countingResetAfterNs) observeShadow(SensorSample(timestampNs, lastAccel[0], lastAccel[1], lastAccel[2],
+                    lastGyro[0], lastGyro[1], lastGyro[2], sensorAccuracy = if (accelerationFault) 0 else accuracy))
                 if (running && (dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId).preservePreparation || startDirectionSnapshot.isNotEmpty())) {
-                    captureSensorSample(SensorSample(event.timestamp, lastAccel[0], lastAccel[1], lastAccel[2],
-                        lastGyro[0], lastGyro[1], lastGyro[2], sensorAccuracy = event.accuracy))
+                    captureSensorSample(SensorSample(timestampNs, lastAccel[0], lastAccel[1], lastAccel[2],
+                        lastGyro[0], lastGyro[1], lastGyro[2], sensorAccuracy = accuracy))
                 }
-                if (running && (countingPaused || event.timestamp <= countingResetAfterNs)) {
-                    captureSensorSample(SensorSample(event.timestamp, lastAccel[0], lastAccel[1], lastAccel[2],
-                        lastGyro[0], lastGyro[1], lastGyro[2], sensorAccuracy = event.accuracy))
+                if (running && (countingPaused || timestampNs <= countingResetAfterNs)) {
+                    captureSensorSample(SensorSample(timestampNs, lastAccel[0], lastAccel[1], lastAccel[2],
+                        lastGyro[0], lastGyro[1], lastGyro[2], sensorAccuracy = accuracy))
                     broadcastState()
                     return
                 }
                 if (running && trackingProfile.mode != TrackingMode.MANUAL_REQUIRED) {
                     val sensorSample = SensorSample(
-                        timestampNs = event.timestamp,
+                        timestampNs = timestampNs,
                         accelerationX = lastAccel[0],
                         accelerationY = lastAccel[1],
                         accelerationZ = lastAccel[2],
                         gyroscopeX = lastGyro[0],
                         gyroscopeY = lastGyro[1],
                         gyroscopeZ = lastGyro[2],
-                        sensorAccuracy = event.accuracy,
+                        sensorAccuracy = accuracy,
                     )
                     if (!measurementReady) {
                         val gate = startPoseGate?.observe(sensorSample, lastAccelerometerNs, lastAccelerometerAccuracy)
@@ -1969,7 +2055,7 @@ class WearWorkoutService : Service(), SensorEventListener {
                 }
             }
             Sensor.TYPE_HEART_RATE -> {
-                val reading = event.values.firstOrNull()
+                val reading = values.firstOrNull()
                 val raw = reading?.takeIf { it.isFinite() && it in 20f..240f }?.toInt() ?: 0
                 var accepted = false
                 if (raw == 0) {
@@ -1977,27 +2063,27 @@ class WearWorkoutService : Service(), SensorEventListener {
                 } else {
                     // The optical sensor sometimes locks onto half the real rate; hold the last good value and, if it persists,
                     // restart the sensor (what pause/resume does).
-                    val guarded = heartGuard.offer(event.timestamp, raw)
+                    val guarded = heartGuard.offer(timestampNs, raw)
                     heartRate = guarded.stableBpm
                     if (guarded.verdict == dev.kyungmin.watchcoach.core.HeartRateGuard.Verdict.ACCEPTED) {
-                        lastHeartRateNs = event.timestamp; accepted = true
+                        lastHeartRateNs = timestampNs; accepted = true
                     } else if (guarded.verdict == dev.kyungmin.watchcoach.core.HeartRateGuard.Verdict.RESTART_SENSOR) restartHeartSensor()
                 }
-                val ageMs = (android.os.SystemClock.elapsedRealtimeNanos() - event.timestamp) / 1_000_000L
+                val ageMs = (android.os.SystemClock.elapsedRealtimeNanos() - timestampNs) / 1_000_000L
                 val phaseLabel = if (paused) "PAUSED" else if (resting) "RESTING" else "WORKING"
                 // One sample every few seconds is plenty for the phone's summary (it tolerates gaps up to 15 s) and saves the radio.
-                val due = event.timestamp - lastHeartSentNs >= HEART_SAMPLE_SEND_INTERVAL_NS || phaseLabel != lastHeartSentPhase
-                if (accepted && heartRate > 0 && event.accuracy in 1..3 && ageMs in 0..10_000 && sessionId.isNotBlank() && due) {
-                    lastHeartSentNs = event.timestamp; lastHeartSentPhase = phaseLabel
-                    sendToPhone(WearSync.PATH_HEART_RATE_SAMPLE, listOf("1", sessionId, event.timestamp, heartRate, ageMs, event.accuracy,
+                val due = timestampNs - lastHeartSentNs >= HEART_SAMPLE_SEND_INTERVAL_NS || phaseLabel != lastHeartSentPhase
+                if (accepted && heartRate > 0 && accuracy in 1..3 && ageMs in 0..10_000 && sessionId.isNotBlank() && due) {
+                    lastHeartSentNs = timestampNs; lastHeartSentPhase = phaseLabel
+                    sendToPhone(WearSync.PATH_HEART_RATE_SAMPLE, listOf("1", sessionId, timestampNs, heartRate, ageMs, accuracy,
                         phaseLabel).joinToString("|"))
                 }
             }
         }
-        lastSensorAccuracy = event.accuracy
-        if (running && measurementReady && event.sensor.type == Sensor.TYPE_GYROSCOPE) {
+        lastSensorAccuracy = accuracy
+        if (running && measurementReady && type == Sensor.TYPE_GYROSCOPE) {
             captureSensorSample(SensorSample(
-                timestampNs = event.timestamp,
+                timestampNs = timestampNs,
                 accelerationX = lastAccel[0], accelerationY = lastAccel[1], accelerationZ = lastAccel[2],
                 gyroscopeX = lastGyro[0], gyroscopeY = lastGyro[1], gyroscopeZ = lastGyro[2],
                 sensorAccuracy = lastSensorAccuracy.takeIf { it >= 0 },
@@ -2880,6 +2966,11 @@ class WearWorkoutService : Service(), SensorEventListener {
         private const val REP_TICK_MS = 100L
         /** Lands the rest tick just past a whole second so the countdown has already changed. */
         private const val REST_TICK_SLACK_MS = 5L
+        private const val MOTION_LATENCY_US = 100_000
+        private const val MOTION_DELIVERY_NS = 125_000_000L
+        private const val MOTION_FLUSH_TIMEOUT_MS = 200L
+        private val MOTION_BOUNDARY_COMMANDS = setOf("START", "SET", "REST", "PAUSE", "SYNC", "STOP", "END",
+            "COMPLETE", "SET_COMPLETE", "MANUAL_SUBMIT", "COUNTING_PAUSE", "COUNTING_RESUME", "START_DIRECTION_BYPASS")
         private const val PHONE_HEARTBEAT_TIMEOUT_MS = 12_000L
         private const val PHONE_WATCHDOG_INTERVAL_MS = 3_000L
         private const val CAPTURE_PREFS = "capture-outbox"
