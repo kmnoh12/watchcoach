@@ -35,9 +35,11 @@ class ExerciseHistoryStore(context: Context) {
 
     /** What next-time targets and "last time" read: everything except sessions the user chose not to carry over. */
     fun loadForCarry(): ExerciseHistory {
-        val all = load()
         val skipped = carryOver.excluded()
-        return if (skipped.isEmpty()) all else ExerciseHistory(all.all.filterNot { it.sessionId in skipped })
+        return ExerciseHistory(load().all.asSequence().filterNot { it.sessionId in skipped }.map { log ->
+            val equipment = targetHistoryEquipment(log.exerciseId, log.equipment)
+            if (equipment == log.equipment) log else log.copy(equipment = equipment)
+        }.toList())
     }
 
     fun add(log: ExerciseLog): ExerciseHistory = synchronized(lock) {
@@ -58,4 +60,12 @@ class ExerciseHistoryStore(context: Context) {
         const val KEY = "logs"
         const val UNIFIED_5KG = "unified-5kg-v1"
     }
+}
+
+/** Old records can recover equipment only from a definition for their own ID. */
+internal fun targetHistoryEquipment(exerciseId: String, equipment: String, definition: ExerciseDefinition? = null): String = when {
+    equipment == "맨몸" && exerciseId in setOf("weighted_dip", "weighted_pull_up") -> "기타"
+    equipment.isEmpty() -> WorkoutData.catalog.firstOrNull { it.id == exerciseId }?.equipment
+        ?: definition?.takeIf { it.id == exerciseId }?.equipment.orEmpty()
+    else -> equipment
 }

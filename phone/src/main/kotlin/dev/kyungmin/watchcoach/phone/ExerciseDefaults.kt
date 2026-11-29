@@ -1,5 +1,6 @@
 package dev.kyungmin.watchcoach.phone
 
+import dev.kyungmin.watchcoach.core.ExerciseHistoryCodec
 import dev.kyungmin.watchcoach.core.ExerciseLog
 import dev.kyungmin.watchcoach.core.ProgressionDefaults
 
@@ -84,23 +85,12 @@ internal object ExerciseDefaults {
         val rest = if (hasCompletedSet) restSeconds(exercise) else firstWorkoutRestSeconds
         if (exercise.kind == dev.kyungmin.watchcoach.core.ExerciseKind.HOLD) return RoutineExercise(exercise,
             MutableList(3) { PlannedSet(startingWeight(exercise, profile), 0, targetDurationSeconds = 30) }, rest)
-        val recent = history.sortedWith(compareByDescending<ExerciseLog> { it.epochDay }.thenByDescending { it.startedAtMs }
-            .thenByDescending { it.sessionId.orEmpty() }.thenByDescending { it.exerciseIndex }
-            .thenByDescending { it.exerciseId }.thenByDescending { it.routineId.orEmpty() }
-            .thenByDescending { dev.kyungmin.watchcoach.core.ExerciseHistoryCodec.encode(listOf(it)) })
-        fun workingSets(log: ExerciseLog) = log.sets.filter { it.completed && it.repsEntered && !it.isWarmup && it.reps >= 0 &&
-            it.weightKg?.let { kg -> kg.isFinite() && kg >= 0 } != false }
-        val exact = recent.firstOrNull { it.exerciseId == exercise.id && (it.equipment == exercise.equipment || it.equipment.isEmpty() ||
-            (exercise.id in setOf("weighted_dip", "weighted_pull_up") && it.equipment == "맨몸"))
-            && workingSets(it).isNotEmpty() }
-        val similar = if (exact == null && exerciseHistory.isEmpty() && exercise.pattern.isNotBlank()) recent.firstOrNull { log ->
-            val definition = WorkoutData.catalog.firstOrNull { it.id == log.exerciseId }
-            definition != null && definition.pattern == exercise.pattern && workingSets(log).isNotEmpty()
-        } else null
-        val source = exact ?: similar
+        val source = exerciseHistory.filter { targetHistoryEquipment(it.exerciseId, it.equipment, exercise) == exercise.equipment && workingSets(it).isNotEmpty() }
+            .maxWithOrNull(compareBy<ExerciseLog> { it.epochDay }.thenBy { it.startedAtMs }
+                .thenBy { it.sessionId.orEmpty() }.thenBy { it.exerciseIndex }
+                .thenBy { it.routineId.orEmpty() }.thenBy { ExerciseHistoryCodec.encode(listOf(it)) })
         if (source != null) return RoutineExercise(exercise, workingSets(source).map { set ->
-            val weight = if (exact != null) set.weightKg else relatedWeight(set.weightKg, source.equipment, exercise, profile)
-            PlannedSet(weight, set.reps)
+            PlannedSet(set.weightKg, set.reps)
         }.toMutableList(), rest)
         val starting = startingWeight(exercise, profile)
         val fractions = listOf(0.5, 0.7, 0.85, 1.0)
@@ -111,11 +101,17 @@ internal object ExerciseDefaults {
         }.toMutableList(), rest)
     }
 
+    internal fun workingSets(log: ExerciseLog) = log.sets.filter { set ->
+        set.completed && set.repsEntered && !set.isWarmup && set.reps >= 0 &&
+            set.weightKg?.let { it.isFinite() && it >= 0 } != false
+    }
+
     private fun roundGeneratedWeight(weightKg: Double, equipment: String): Double =
         if (equipment == "덤벨") kotlin.math.floor(weightKg + 0.5).coerceAtLeast(1.0)
         else ProgressionDefaults.roundWeight(weightKg, equipment)
 
-    private fun relatedWeight(weightKg: Double?, sourceEquipment: String, exercise: ExerciseDefinition, profile: WorkoutProfile?): Double? {
+    /** Previous seeding rule, used only to recognize a copied target in an old routine. */
+    internal fun legacyRelatedWeight(weightKg: Double?, sourceEquipment: String, exercise: ExerciseDefinition): Double? {
         if (weightKg == null || weightKg == 0.0) return weightKg
         val converted = when {
             sourceEquipment == exercise.equipment -> weightKg
@@ -125,6 +121,6 @@ internal object ExerciseDefaults {
         }
         // Related shoulder work must not seed a cable lateral raise above its fixed starting load.
         return if (exercise.equipment == "케이블" && exercise.pattern == "lateral_raise")
-            minOf(converted, requireNotNull(startingWeight(exercise, profile))) else converted
+            minOf(converted, requireNotNull(startingWeight(exercise))) else converted
     }
 }

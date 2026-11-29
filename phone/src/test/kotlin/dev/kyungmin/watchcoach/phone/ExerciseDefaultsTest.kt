@@ -148,31 +148,25 @@ class ExerciseDefaultsTest {
         assertEquals(listOf(27.0, 35.0), legacy.sets.map { it.weightKg })
     }
 
-    @Test fun similarExerciseCopiesLayoutAndConvertsDumbbellWeightPerHand() {
+    @Test fun similarCurlOnTheSameOrDifferentEquipmentUsesStartingTargets() {
         val barbell = WorkoutData.catalog.single { it.id == "barbell_biceps_curl" }
-        val ez = WorkoutData.catalog.single { it.id == "ez_biceps_curl" }
-        val dumbbell = WorkoutData.catalog.single { it.id == "dumbbell_curl" }
         val history = listOf(ExerciseLog(barbell.id, 1, listOf(
             LoggedSet(10.0, 20, isWarmup = true), LoggedSet(30.0, 12), LoggedSet(25.0, 9)), equipment = barbell.equipment))
-        val same = ExerciseDefaults.newExercise(ez, history = history)
-        assertEquals(listOf(30.0, 25.0), same.sets.map { it.weightKg })
-        assertEquals(listOf(12, 9), same.sets.map { it.targetReps })
-        val different = ExerciseDefaults.newExercise(dumbbell, history = history)
-        assertEquals(listOf(12, 9), different.sets.map { it.targetReps })
-        assertEquals(listOf(10.0, 8.0), different.sets.map { it.weightKg })
+        for (id in listOf("ez_biceps_curl", "dumbbell_curl")) {
+            assertStartingTargets(WorkoutData.catalog.single { it.id == id }, history)
+        }
     }
 
-    @Test fun similarHistoryUsesLatestPatternRegardlessOfBodyLabelAndDeterministicTies() {
+    @Test fun tiesBetweenExactSessionsAreDeterministicAndNewerOtherExercisesDoNotWin() {
         val target = WorkoutData.catalog.single { it.id == "dumbbell_curl" }
-        val a = ExerciseLog("barbell_biceps_curl", 1, listOf(LoggedSet(30.0, 9)), sessionId = "a", startedAtMs = 1, equipment = "바벨")
-        val b = a.copy(sessionId = "b", exerciseId = "ez_biceps_curl", sets = listOf(LoggedSet(25.0, 11), LoggedSet(20.0, 8)))
-        val irrelevant = b.copy(epochDay = 3, exerciseId = "flat_bench")
-        val first = ExerciseDefaults.newExercise(target, history = listOf(a, b, irrelevant))
-        val reversed = ExerciseDefaults.newExercise(target, history = listOf(irrelevant, b, a))
-        assertEquals(first.sets.map { it.targetReps }, reversed.sets.map { it.targetReps })
-        assertEquals(listOf(11, 8), first.sets.map { it.targetReps })
-        val differentBodyLabel = target.copy(bodyCategory = "팔, 이두")
-        assertEquals(9, ExerciseDefaults.newExercise(differentBodyLabel, history = listOf(a)).sets.single().targetReps)
+        val a = ExerciseLog(target.id, 1, listOf(LoggedSet(10.0, 9)), sessionId = "a", startedAtMs = 1, equipment = target.equipment)
+        val b = a.copy(sessionId = "b", sets = listOf(LoggedSet(8.0, 11), LoggedSet(6.0, 8)))
+        val irrelevant = b.copy(epochDay = 3, exerciseId = "hammer_curl")
+        for (history in listOf(listOf(a, b, irrelevant), listOf(irrelevant, b, a))) {
+            val sets = ExerciseDefaults.newExercise(target, history = history).sets
+            assertEquals(listOf(8.0, 6.0), sets.map { it.weightKg })
+            assertEquals(listOf(11, 8), sets.map { it.targetReps })
+        }
     }
 
     @Test fun exactHistoryWinsAndUnknownOrUnusableHistoryUsesRampFallback() {
@@ -193,54 +187,46 @@ class ExerciseDefaultsTest {
         assertEquals(listOf(15, 12, 10, 8), ExerciseDefaults.newExercise(target, history = listOf(unusable)).sets.map { it.targetReps })
     }
 
-    @Test fun relatedCableLateralRaiseWeightIsClampedToTheStartingEstimate() {
+    @Test fun cableLateralRaiseStartsAtFiveKilosWithOnlyDumbbellHistory() {
         val target = WorkoutData.catalog.single { it.id == "one_arm_cable_lateral" }
         val history = listOf(ExerciseLog("dumbbell_lateral_raise", 1,
             listOf(LoggedSet(20.0, 12), LoggedSet(18.0, 10)), equipment = "덤벨"))
-        val item = ExerciseDefaults.newExercise(target, history = history)
-        assertEquals(listOf(12, 10), item.sets.map { it.targetReps })
-        assertEquals(listOf(5.0, 5.0), item.sets.map { it.weightKg })
+        val sets = ExerciseDefaults.newExercise(target, history = history).sets
+        assertEquals(listOf(15, 12, 10, 8), sets.map { it.targetReps })
+        assertEquals(List(4) { 5.0 }, sets.map { it.weightKg })
+        assertEquals(SetType.WARMUP, sets.first().setType)
     }
 
-    @Test fun barbellBenchCarriesAllWorkingSetsToEveryRelatedMachineAndDumbbellBench() {
+    @Test fun barbellBenchHistoryDoesNotSetMachineOrDumbbellBenchTargets() {
         val history = listOf(ExerciseLog("flat_bench", 1, listOf(
             LoggedSet(20.0, 15, isWarmup = true), LoggedSet(60.0, 12), LoggedSet(60.0, 10), LoggedSet(60.0, 8)), equipment = "바벨"))
         for (id in listOf("flat_machine_bench_press", "chest_press", "incline_machine_chest_press_plate", "dumbbell_bench")) {
-            val target = WorkoutData.catalog.single { it.id == id }.copy(bodyCategory = "가슴, 삼두")
-            val item = ExerciseDefaults.newExercise(target, history = history)
-            val expectedWeight = if (target.equipment == "덤벨") 20.0 else 60.0
-            assertEquals(id, List(3) { expectedWeight }, item.sets.map { it.weightKg })
-            assertEquals(id, listOf(12, 10, 8), item.sets.map { it.targetReps })
-            assertTrue(item.sets.all { it.setType == SetType.NORMAL && !it.completed })
+            assertStartingTargets(WorkoutData.catalog.single { it.id == id }, history)
         }
     }
 
-    @Test fun dumbbellConversionWorksInBothDirectionsWithEquipmentRoundingAndMinimums() {
+    @Test fun barbellAndDumbbellNumbersNeverConvertIntoAnotherExercisesTargets() {
         val dumbbell = WorkoutData.catalog.single { it.id == "dumbbell_bench" }
         val barbell = WorkoutData.catalog.single { it.id == "flat_bench" }
         val machine = WorkoutData.catalog.single { it.id == "chest_press" }
         val barbellHistory = listOf(ExerciseLog(barbell.id, 1,
-            listOf(LoggedSet(30.0, 10), LoggedSet(31.5, 9), LoggedSet(0.3, 8), LoggedSet(0.0, 7), LoggedSet(null, 6)), equipment = "바벨"))
-        assertEquals(listOf(10.0, 11.0, 1.0, 0.0, null),
-            ExerciseDefaults.newExercise(dumbbell, history = barbellHistory).sets.map { it.weightKg })
+            listOf(LoggedSet(30.0, 10), LoggedSet(31.5, 9), LoggedSet(0.3, 8), LoggedSet(0.0, 7), LoggedSet(null, 6)), equipment = barbell.equipment))
         val dumbbellHistory = listOf(ExerciseLog(dumbbell.id, 1,
-            listOf(LoggedSet(10.0, 10), LoggedSet(10.5, 9), LoggedSet(0.0, 8), LoggedSet(null, 7)), equipment = "덤벨"))
-        assertEquals(listOf(30.0, 32.0, 0.0, null),
-            ExerciseDefaults.newExercise(barbell, history = dumbbellHistory).sets.map { it.weightKg })
-        assertEquals(listOf(30.0, 30.0, 0.0, null),
-            ExerciseDefaults.newExercise(machine, history = dumbbellHistory).sets.map { it.weightKg })
+            listOf(LoggedSet(10.0, 10), LoggedSet(10.5, 9), LoggedSet(0.0, 8), LoggedSet(null, 7)), equipment = dumbbell.equipment))
+        assertStartingTargets(dumbbell, barbellHistory)
+        assertStartingTargets(barbell, dumbbellHistory)
+        assertStartingTargets(machine, dumbbellHistory)
     }
 
-    @Test fun latestMachineHistoryCarriesUnroundedWeightsToInclineAndOtherNonDumbbellEquipment() {
-        val older = ExerciseLog("flat_bench", 1, listOf(LoggedSet(60.0, 10)), equipment = "바벨")
-        val latest = older.copy(exerciseId = "chest_press", epochDay = 2, equipment = "머신",
-            sets = listOf(LoggedSet(63.2, 12), LoggedSet(54.0, 10)))
-        val incline = WorkoutData.catalog.single { it.id == "incline_machine_chest_press_plate" }
-        for (target in listOf(incline, incline.copy(equipment = "스미스"), incline.copy(equipment = "케이블"))) {
-            val item = ExerciseDefaults.newExercise(target, history = listOf(latest, older))
-            assertEquals(listOf(63.2, 54.0), item.sets.map { it.weightKg })
-            assertEquals(listOf(12, 10), item.sets.map { it.targetReps })
-        }
+    @Test fun inclineBenchRequiresBothItsOwnIdAndItsOwnEquipment() {
+        val target = WorkoutData.catalog.single { it.id == "incline_machine_chest_press_plate" }
+        val own = ExerciseLog(target.id, 1, listOf(LoggedSet(63.2, 12), LoggedSet(54.0, 10)), equipment = target.equipment)
+        val otherId = own.copy(exerciseId = "chest_press", epochDay = 2)
+        val otherEquipment = own.copy(equipment = "덤벨", epochDay = 3)
+        assertStartingTargets(target, listOf(otherId, otherEquipment))
+        val sets = ExerciseDefaults.newExercise(target, history = listOf(own, otherId, otherEquipment)).sets
+        assertEquals(listOf(63.2, 54.0), sets.map { it.weightKg })
+        assertEquals(listOf(12, 10), sets.map { it.targetReps })
     }
 
     @Test fun noRelatedHistoryCreatesFourRoundedRampSetsWithWarmupFirst() {
@@ -258,12 +244,19 @@ class ExerciseDefaultsTest {
         assertEquals(listOf(3.0, 4.0, 5.0, 6.0), female.sets.map { it.weightKg })
     }
 
-    @Test fun cableLateralClampKeepsLowerOrBlankWeightsAndOwnHistoryStillWins() {
+    @Test fun cableLateralRaiseKeepsItsOwnLowZeroAndBlankWeights() {
         val target = WorkoutData.catalog.single { it.id == "one_arm_cable_lateral" }
-        val related = ExerciseLog("dumbbell_lateral_raise", 1,
-            listOf(LoggedSet(1.0, 12), LoggedSet(0.0, 10), LoggedSet(null, 8)), equipment = "덤벨")
-        assertEquals(listOf(5.0, 0.0, null), ExerciseDefaults.newExercise(target, history = listOf(related)).sets.map { it.weightKg })
-        val own = related.copy(exerciseId = target.id, equipment = target.equipment, sets = listOf(LoggedSet(7.5, 9)))
-        assertEquals(7.5, ExerciseDefaults.newExercise(target, history = listOf(own, related.copy(epochDay = 2))).sets.single().weightKg!!, 0.0)
+        val work = listOf(LoggedSet(1.0, 12), LoggedSet(0.0, 10), LoggedSet(null, 8))
+        val own = ExerciseLog(target.id, 1, work, equipment = target.equipment)
+        val related = own.copy(exerciseId = "dumbbell_lateral_raise", equipment = "덤벨", epochDay = 2)
+        val sets = ExerciseDefaults.newExercise(target, history = listOf(own, related)).sets
+        assertEquals(listOf(1.0, 0.0, null), sets.map { it.weightKg })
+        assertEquals(listOf(12, 10, 8), sets.map { it.targetReps })
+    }
+
+    private fun assertStartingTargets(target: ExerciseDefinition, history: List<ExerciseLog>) {
+        val expected = ExerciseDefaults.newExercise(target).sets.map { Triple(it.weightKg, it.targetReps, it.setType) }
+        val actual = ExerciseDefaults.newExercise(target, history = history).sets.map { Triple(it.weightKg, it.targetReps, it.setType) }
+        assertEquals(target.id, expected, actual)
     }
 }

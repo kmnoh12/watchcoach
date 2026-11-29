@@ -1152,6 +1152,9 @@ class MainActivity : ComponentActivity() {
         }
         val exercises = evidence.snapshot.plannedSets.filter { it.completed }.groupBy { it.exerciseIndex }.toSortedMap().values.mapNotNull { sets ->
             val definition = WorkoutData.catalog.firstOrNull { it.id == sets.first().exerciseId } ?: return@mapNotNull null
+            if (sets.any { targetHistoryEquipment(it.exerciseId, it.equipment) != definition.equipment }) {
+                return@mapNotNull newRoutineExercise(definition)
+            }
             RoutineExercise(
                 definition,
                 sets.sortedBy { it.setIndex }.map {
@@ -3308,30 +3311,45 @@ class MainActivity : ComponentActivity() {
         showPopup { dismiss ->
             PickDialog("운동 대체\n${current.name}", labels, dismiss) { which ->
                 if (which !in alternatives.indices || index !in routine.exercises.indices) { dismiss(); return@PickDialog }
-                val running = activeWorkout?.takeIf { it.routine === routine }
-                if (running != null) {
-                    if (routine.exercises[index].sets.any { it.completed }) {
-                        return@PickDialog Toast.makeText(this, "완료한 세트가 있는 운동은 대체할 수 없습니다", Toast.LENGTH_SHORT).show()
-                    }
-                    beginWorkoutEdit(running)
-                    // A swapped exercise starts fresh; partial unilateral results belong to the old exercise.
-                    routine.exercises[index].sets.forEachIndexed { setIndex, set ->
-                        running.analyses.remove(SetIdentity.key(current.id, setIndex, set.setId, set.attemptId))
-                        set.attemptId = java.util.UUID.randomUUID().toString()
-                        set.identityRequired = true
-                        set.performedReps = null
-                        set.repSource = null
-                        set.rpe = null
-                        set.unilateral = dev.kyungmin.watchcoach.core.UnilateralExercises.initial(alternatives[which].id)
-                    }
+                val replacement = alternatives[which]
+                if (routine.exercises[index].exercise == current && substituteRoutineExercise(routine, index, replacement)) {
+                    Toast.makeText(this, "${replacement.name}(으)로 변경 완료", Toast.LENGTH_SHORT).show()
                 }
-                routine.exercises[index] = routine.exercises[index].copy(exercise = alternatives[which])
-                if (routines.any { it === routine }) saveRoutineLibrary()
-                if (!commitRunningRoutineEdit(routine)) { onReturn(); return@PickDialog }
-                Toast.makeText(this, "${alternatives[which].name}(으)로 변경 완료", Toast.LENGTH_SHORT).show()
                 onReturn()
             }
         }
+    }
+
+    internal fun substituteRoutineExercise(routine: WorkoutRoutine, index: Int, replacement: ExerciseDefinition): Boolean {
+        val previous = routine.exercises.getOrNull(index) ?: return false
+        val running = activeWorkout?.takeIf { it.routine === routine }
+        if (running != null && previous.sets.any { it.completed }) {
+            Toast.makeText(this, "완료한 세트가 있는 운동은 대체할 수 없습니다", Toast.LENGTH_SHORT).show()
+            return false
+        }
+        val next = newRoutineExercise(replacement).copy(restSeconds = previous.restSeconds)
+        if (running != null) {
+            beginWorkoutEdit(running)
+            previous.sets.forEachIndexed { setIndex, set ->
+                running.analyses.remove(SetIdentity.key(previous.exercise.id, setIndex, set.setId, set.attemptId))
+            }
+            val key = workoutExerciseKey(previous)
+            running.setIndexByExercise.remove(key)
+            running.selectedSetIndexByExercise.remove(key)
+            running.scrollYByExercise.remove(key)
+            if (running.exerciseIndex == index) {
+                running.setIndex = 0
+                running.selectedEditSetIndex = 0
+                running.scrollY = 0
+            }
+        }
+        routine.exercises[index] = next
+        if (running != null) return commitRunningRoutineEdit(routine)
+        if (routines.any { it === routine } && !saveRoutineLibrary()) {
+            routine.exercises[index] = previous
+            return false
+        }
+        return true
     }
 
     private fun showAddSheet() {
@@ -3358,7 +3376,7 @@ class MainActivity : ComponentActivity() {
                     routine.exercises.replaceAll { item ->
                         WorkoutData.retiredExerciseReplacements[item.exercise.id]
                             ?.let { id -> WorkoutData.catalog.firstOrNull { it.id == id } }
-                            ?.let { item.copy(exercise = it) } ?: item
+                            ?.let { newRoutineExercise(it).copy(restSeconds = item.restSeconds) } ?: item
                     }
                 }
                 WorkoutData.catalog.removeAll { it.id !in WorkoutData.builtInExerciseIds }
