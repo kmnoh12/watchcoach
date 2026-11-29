@@ -1316,7 +1316,7 @@ class MainActivity : Activity() {
         }
 }
 
-private const val WORKING_BRIGHTNESS = 0.02f
+private const val WORKING_BRIGHTNESS = 0.1f   // 2% was too dark to read the count mid-set
 /** How long a touch keeps the whole rest screen lit. */
 private const val REST_WAKE_MS = 5_000L
 /** The rest screen is fully lit for its last seconds. */
