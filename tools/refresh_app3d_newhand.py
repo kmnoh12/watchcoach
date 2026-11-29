@@ -51,6 +51,7 @@ def main():
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_belt_hip_levers.py"), str(stage)], check=True)
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_chest_tbar.py"), str(stage)], check=True)
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_pullover_shrug.py"), str(stage)], check=True)
+    subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_decline_flat_presses.py"), str(stage)], check=True)
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_rotary_torso.py"), str(stage)], check=True)
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_pendulum_pec.py"), str(stage)], check=True)
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_smith_decline.py"), str(stage)], check=True)
@@ -119,6 +120,10 @@ def main():
     subprocess.run([sys.executable, str(REPO / "tools/upgrade_app3d_arm_extension.py"), str(stage)], check=True)
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_pulldowns.py"), "--viewer-dir", str(stage)], check=True)
     subprocess.run([sys.executable, str(REPO / "tools/check_app3d_pulldowns.py"), "--viewer-dir", str(stage)], check=True)
+    subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_ge.py"), "--viewer-dir", str(stage)], check=True)
+    subprocess.run([sys.executable, str(REPO / "tools/check_app3d_ge.py"), "--viewer-dir", str(stage)], check=True)
+    subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_gc.py"), "--viewer-dir", str(stage)], check=True)
+    subprocess.run([sys.executable, str(REPO / "tools/check_app3d_gc.py"), "--viewer-dir", str(stage)], check=True)
     report = json.loads((old / "v5_bundle_report.json").read_text())
     manifest = json.loads((stage / "human_v5/manifest.json").read_text())
     manifest["revision"] = report["revision"] + "+newhand"
