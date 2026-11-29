@@ -192,11 +192,13 @@ class WearWorkoutService : Service(), SensorEventListener {
         { runnable -> Thread(runnable, "watchcoach-capture-upload").apply { isDaemon = true } },
         ThreadPoolExecutor.AbortPolicy(),
     )
-    private var serviceDestroyed = false
+    @Volatile private var serviceDestroyed = false
     private val runtimePrefs by lazy { getSharedPreferences("workout-runtime", MODE_PRIVATE) }
     private var pendingCompletion: String? = null
     private var lastAppliedCommand = ""
     private var lastCommandRevision = 0L
+    private val completionBackoff = DeliveryBackoff()
+    private val pendingDeliveryKeys = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val completionRetry = Runnable { replayCompletion() }
     private var holdExercise = false
     private var holdTargetSeconds = 30
@@ -316,6 +318,7 @@ class WearWorkoutService : Service(), SensorEventListener {
     private val manualRetry = Runnable { replayManualSets() }
     private val workoutControls by lazy { WatchWorkoutOutbox(this) }
     private val workoutControlRetry = Runnable { replayWorkoutControls() }
+    private val captureBackoff = DeliveryBackoff()
     private val pendingCaptureRetry = Runnable { retryPendingCaptures() }
 
     private var startupFailed = false
@@ -344,7 +347,7 @@ class WearWorkoutService : Service(), SensorEventListener {
         retryDataCleanup()
         writeStorageReport()
         startPhoneWatchdog()
-        schedulePendingCaptureRetry(1_500L)
+        retryPendingCaptures()
         broadcastState(force = true)
         if (pendingCompletion != null) replayCompletion()
         replayManualSets()
@@ -522,7 +525,10 @@ class WearWorkoutService : Service(), SensorEventListener {
                     stopRuntimeService(startId)
                 }
             }
-            "REST_LINK_READY" -> sendRestStateOnReconnect()
+            "REST_LINK_READY" -> {
+                retryDeliveryOnReconnect()
+                sendRestStateOnReconnect()
+            }
             "HELLO" -> markPhoneAlive()
             "START", "SET" -> startSession(intent)
             "REST" -> startRest(intent)
@@ -799,8 +805,11 @@ class WearWorkoutService : Service(), SensorEventListener {
     private fun replayCompletion() {
         handler.removeCallbacks(completionRetry)
         val payload = pendingCompletion ?: return
-        if (captureRecoveryError == null && checkpoint()) sendToPhone(WearSync.PATH_LIVE, payload, coalescible = false)
-        if (!serviceDestroyed) handler.postDelayed(completionRetry, 3_000L)
+        if (captureRecoveryError == null) {
+            // Completion is checkpointed before its first send. Retries reuse the same durable payload.
+            sendToPhone(WearSync.PATH_LIVE, payload, coalescible = false, deliveryKey = payload)
+        }
+        if (!serviceDestroyed) handler.postDelayed(completionRetry, completionBackoff.next(paired))
     }
 
     private fun submitManualSet(payload: String) {
@@ -927,14 +936,15 @@ class WearWorkoutService : Service(), SensorEventListener {
         handler.removeCallbacks(manualRetry)
         val pending = manualOutbox.pending()
         pending.forEach { command -> sendToPhone(WearSync.PATH_MANUAL_SET,
-            WireCodec.encode(command.toEnvelope(android.os.SystemClock.elapsedRealtime(), System.currentTimeMillis())), coalescible = false) }
+            WireCodec.encode(command.toEnvelope(android.os.SystemClock.elapsedRealtime(), System.currentTimeMillis())),
+            coalescible = false, deliveryKey = command.commandId) }
         if (!serviceDestroyed && pending.isNotEmpty()) handler.postDelayed(manualRetry, 3_000L)
     }
 
     private fun replayWorkoutControls() {
         handler.removeCallbacks(workoutControlRetry)
         val pending = workoutControls.pending()
-        pending.forEach { sendToPhone(WearSync.PATH_WORKOUT_CONTROL, it.encode(), coalescible = false) }
+        pending.forEach { sendToPhone(WearSync.PATH_WORKOUT_CONTROL, it.encode(), coalescible = false, deliveryKey = it.commandId) }
         if (!serviceDestroyed && pending.isNotEmpty()) handler.postDelayed(workoutControlRetry, 3_000L)
     }
 
@@ -950,8 +960,9 @@ class WearWorkoutService : Service(), SensorEventListener {
             return
         }
         handler.removeCallbacks(completionRetry)
+        completionBackoff.reset()
         sendToPhone(WearSync.PATH_RECONNECT, WearSync.watchUiReady(sessionId), coalescible = false)
-        if (sessionId.isBlank() && capturePrefs.getStringSet(KEY_PENDING_CAPTURE_IDS, emptySet()).orEmpty().isEmpty()) stopRuntimeService()
+        if (restartMode() == START_NOT_STICKY) stopRuntimeService()
     }
 
     private fun closeSessionId(id: String) {
@@ -1278,13 +1289,20 @@ class WearWorkoutService : Service(), SensorEventListener {
         if (reconnected) {
             // A crash report that found no phone at launch goes out as soon as one is reachable.
             Thread({ runCatching { CrashReportRelay.relayIfUndelivered(applicationContext) } }, "crash-report-retry").start()
-            retryDataCleanup()
-            replayCompletion()
+            retryDeliveryOnReconnect()
             replayManualSets()
-            retryPendingCaptures()
             sendToPhone(WearSync.PATH_RECONNECT, WearSync.watchUiReady(sessionId), coalescible = false)
             sendRestStateOnReconnect()
         }
+    }
+
+    private fun retryDeliveryOnReconnect() {
+        completionBackoff.reset()
+        captureBackoff.reset()
+        handler.removeCallbacks(pendingCaptureRetry)
+        retryDataCleanup()
+        replayCompletion()
+        retryPendingCaptures()
     }
 
     private fun sendRestStateOnReconnect() {
@@ -1777,8 +1795,7 @@ class WearWorkoutService : Service(), SensorEventListener {
         resetSessionFields()
         check(persistRuntime()) { "Session closure checkpoint failed" }
         broadcastState(force = true)
-        val pendingCaptures = capturePrefs.getStringSet(KEY_PENDING_CAPTURE_IDS, emptySet()).orEmpty()
-        if (pendingCaptures.isEmpty() && pendingCompletion == null) stopRuntimeService(startId)
+        if (restartMode() == START_NOT_STICKY) stopRuntimeService(startId)
         Log.i(TAG, "finishSession end phase=$phase")
     }
 
@@ -2216,24 +2233,31 @@ class WearWorkoutService : Service(), SensorEventListener {
         }
     }
 
-    private fun sendToPhone(path: String, payload: String, coalescible: Boolean = true) {
+    private fun sendToPhone(path: String, payload: String, coalescible: Boolean = true, deliveryKey: String? = null) {
+        val key = deliveryKey?.let { "$path:$it" }
+        if (key != null && !pendingDeliveryKeys.add(key)) return
         val priority = when {
             !coalescible -> PRIORITY_CONTROL
             path == WearSync.PATH_LIVE || path == WearSync.PATH_STATE || path == WearSync.PATH_SAMPLE -> PRIORITY_LIVE
             path == WearSync.PATH_CAPTURE_MANIFEST_V3 -> PRIORITY_CAPTURE
             else -> PRIORITY_CONTROL
         }
-        enqueueOutbound(path, priority, coalescible) {
-            runCatching {
-                Tasks.await(Wearable.getNodeClient(this).connectedNodes, 2, TimeUnit.SECONDS).forEach { node ->
-                    Tasks.await(Wearable.getMessageClient(this).sendMessage(node.id, path, payload.toByteArray()), 2, TimeUnit.SECONDS)
+        val queued = enqueueOutbound(path, priority, coalescible) {
+            try {
+                runCatching {
+                    Tasks.await(Wearable.getNodeClient(this).connectedNodes, 2, TimeUnit.SECONDS).forEach { node ->
+                        Tasks.await(Wearable.getMessageClient(this).sendMessage(node.id, path, payload.toByteArray()), 2, TimeUnit.SECONDS)
+                    }
                 }
+                if (isEmulator) emulatorBridge.send(path, payload)
+            } finally {
+                if (key != null) pendingDeliveryKeys.remove(key)
             }
-            if (isEmulator) emulatorBridge.send(path, payload)
         }
+        if (!queued && key != null) pendingDeliveryKeys.remove(key)
     }
 
-    private fun enqueueOutbound(path: String, priority: Int, coalescible: Boolean, action: () -> Unit) {
+    private fun enqueueOutbound(path: String, priority: Int, coalescible: Boolean, action: () -> Unit): Boolean {
         val task = OutboundTask(path, priority, outboundSequence.incrementAndGet(), action)
         synchronized(outboundQueue) {
             if (path == IMMEDIATE_REST_TASK || path == TERMINAL_REST_TASK) {
@@ -2243,18 +2267,23 @@ class WearWorkoutService : Service(), SensorEventListener {
                 outboundQueue.removeIf { queued -> queued is OutboundTask && queued.path == path }
             }
             if (outboundQueue.size >= MAX_OUTBOUND_QUEUE) {
-                if (priority == PRIORITY_LIVE) return
+                if (priority == PRIORITY_LIVE) return false
                 val disposable = outboundQueue
                     .filterIsInstance<OutboundTask>()
                     .filter { it.priority > priority }
                     .maxByOrNull { it.sequence }
                 if (disposable != null) outboundQueue.remove(disposable) else {
                     Log.w(TAG, "outbound queue full path=$path")
-                    return
+                    return false
                 }
             }
-            outboundExecutor.execute(task)
+            try {
+                outboundExecutor.execute(task)
+            } catch (_: RejectedExecutionException) {
+                return false
+            }
             maxObservedOutboundQueue = maxOf(maxObservedOutboundQueue, outboundQueue.size)
+            return true
         }
     }
 
@@ -2462,6 +2491,9 @@ class WearWorkoutService : Service(), SensorEventListener {
             var missingOriginal = false
             runCatching {
                 val capture = load()
+                check(captureId in capturePrefs.getStringSet(KEY_PENDING_CAPTURE_IDS, emptySet()).orEmpty()) {
+                    "Capture already acknowledged"
+                }
                 if (emulator) {
                     // Base64 is only the emulator relay format. Physical watches send the original Asset bytes.
                     val payload = listOf(captureId,
@@ -2495,7 +2527,7 @@ class WearWorkoutService : Service(), SensorEventListener {
                         if (capturePrefs.edit().putStringSet(KEY_PENDING_DATA_CLEANUP, cleanup).commit()) retryDataCleanup()
                     }
                 }
-                if (emulator) handler.postDelayed(settle, CAPTURE_RETRY_DELAY_MS) else settle.run()
+                settle.run()
             }
         }
     }
@@ -2510,10 +2542,9 @@ class WearWorkoutService : Service(), SensorEventListener {
         }
     }
 
-    private fun schedulePendingCaptureRetry(delayMs: Long = CAPTURE_RETRY_DELAY_MS) {
-        if (serviceDestroyed) return
-        handler.removeCallbacks(pendingCaptureRetry)
-        handler.postDelayed(pendingCaptureRetry, delayMs)
+    private fun schedulePendingCaptureRetry() {
+        if (serviceDestroyed || handler.hasCallbacks(pendingCaptureRetry)) return
+        handler.postDelayed(pendingCaptureRetry, captureBackoff.next(paired))
     }
 
     private fun acknowledgeCapture(captureId: String) {
@@ -2528,7 +2559,11 @@ class WearWorkoutService : Service(), SensorEventListener {
         deleteFile("$captureId.kcs"); deleteFile("$captureId.manifest")
         captureSendInFlight.remove(captureId)
         retryDataCleanup(); writeStorageReport()
-        if (sessionId.isBlank() && pendingCompletion == null && pending.isEmpty()) stopRuntimeService()
+        if (pending.isEmpty()) {
+            handler.removeCallbacks(pendingCaptureRetry)
+            captureBackoff.reset()
+        }
+        if (restartMode() == START_NOT_STICKY) stopRuntimeService()
     }
 
     /** Only transport copies with a durable phone ACK may be removed. Failed removals stay queued. */
@@ -2851,7 +2886,6 @@ class WearWorkoutService : Service(), SensorEventListener {
         private const val KEY_PENDING_CAPTURE_IDS = "pendingCaptureIds"
         private const val KEY_PENDING_DATA_CLEANUP = "pendingDataCleanup"
         private const val KEY_ACKED_CAPTURE_IDS = "ackedCaptureIds"
-        private const val CAPTURE_RETRY_DELAY_MS = 5_000L
         private const val CAPTURE_TRANSFER_TIMEOUT_MS = 12_000L
         private const val CAPTURE_CHUNK_SAMPLES = 250
         private const val MAX_CAPTURE_SAMPLES = 60_000
