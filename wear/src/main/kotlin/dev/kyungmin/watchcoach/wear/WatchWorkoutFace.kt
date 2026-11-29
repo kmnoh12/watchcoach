@@ -382,7 +382,7 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
     }
     companion object {
         /** Light left on everything except the remaining time while a rest runs untouched. */
-        const val REST_DIM_ALPHA = .2f
+        const val REST_DIM_ALPHA = .35f
         const val REST_DIM_VALUE_ALPHA = .6f
         val BONE = Color.rgb(237, 232, 220)
         val SAGE = Color.rgb(99, 214, 222)
