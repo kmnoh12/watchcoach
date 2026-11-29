@@ -75,6 +75,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private var accelerometer: Sensor? = null
     private var gyroscope: Sensor? = null
     private var heartRateSensor: Sensor? = null
+    private var registeredHeartPeriod: Int? = null
 
     private data class MotionEvent(val type: Int, val timestampNs: Long, val accuracy: Int, val values: FloatArray)
     private var batchMotion = false
@@ -629,7 +630,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         clearMotionDelivery()
         handler.removeCallbacks(finishMotionFlush)
         deferredWorkCommands.clear()
-        if (::sensorManager.isInitialized) runCatching { sensorManager.unregisterListener(this) }
+        if (::sensorManager.isInitialized) runCatching { unregisterAllSensors() }
         emulatorBridge.stop()
         outboundExecutor.shutdown()
         captureTransferExecutor.shutdown()
@@ -825,8 +826,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         restEndAtMs = 0; pausedRestRemainingMs = 0
         measurementReady = false; measurementArmed = false; countingPaused = false
         preparationPrimeSamples.clear()
-        if (paused) sensorManager.unregisterListener(this)
-        else if (hasBodySensorPermission()) heartRateSensor?.let { registerSensor(it, SensorManager.SENSOR_DELAY_NORMAL) }
+        if (paused) unregisterAllSensors()
+        else registerHeartSensor()
         check(checkpoint())
         sendLiveState(currentPhase(), false, force = true)
         broadcastState(force = true)
@@ -1185,7 +1186,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             }
             if (running && !countingPaused && reps >= targetReps && trackingProfile.mode != TrackingMode.MANUAL_REQUIRED &&
                 dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId).stopAtTarget) completeSet() else if (running) registerSensors()
-            if (resting) startRestClock()
+            if (resting) {
+                registerHeartSensor()
+                startRestClock()
+            }
             scheduleSetClockTicker()
             LocalExitDiagnostics.event("recovery-restored", sessionId, currentPhase(), lastCaptureTimestampNs)
             // Recovery is an interruption. No samples are invented for the process downtime.
@@ -1274,7 +1278,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         captureRecoveryError = recovered.exceptionOrNull()?.message ?: "Capture recovery failed"
         running = false; resting = false; paused = true
         stopRestTicker()
-        sensorManager.unregisterListener(this)
+        unregisterAllSensors()
         persistRuntime()
         Log.e(TAG, "capture recovery blocked; every original reference retained", recovered.exceptionOrNull())
         return false
@@ -1675,9 +1679,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         attemptId = intent.getStringExtra("attemptId").orEmpty()
         targetReps = intent.getIntExtra("targetReps", targetReps).coerceAtLeast(0)
         weightKg = intent.getDoubleExtra("weightKg", Double.NaN).takeUnless { it.isNaN() }
-        heartRateSensor?.let { sensor ->
-            if (hasBodySensorPermission()) registerSensor(sensor, SensorManager.SENSOR_DELAY_NORMAL)
-        }
+        registerHeartSensor()
         stopRestTicker()
         if (!wasResting) lastRestCueSecond = -1L
         if (announce) startRestClock()
@@ -1742,7 +1744,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         stopRestTicker()
         cancelMeasurementPreparation()
         clearMotionDelivery()
-        sensorManager.unregisterListener(this)
+        unregisterAllSensors()
         heartRate = 0; heartGuard.reset(); lastHeartSentNs = 0L
         sendLiveState("PAUSED", false, force = true, restTelemetry = wasResting)
         broadcastState(force = true)
@@ -1753,7 +1755,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         if (!paused) return
         if (unilateralProgress?.holdsRest == true) {
             paused = false
-            if (hasBodySensorPermission()) heartRateSensor?.let { registerSensor(it, SensorManager.SENSOR_DELAY_NORMAL) }
+            registerHeartSensor()
             sendLiveState(currentPhase(), false, force = true)
             broadcastState(force = true)
             return
@@ -1810,7 +1812,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         stopRestTicker()
         cancelMeasurementPreparation()
         clearMotionDelivery()
-        sensorManager.unregisterListener(this)
+        unregisterAllSensors()
         val savedCapture = saveCapture()
         check(captureSampleCount == 0 || savedCapture != null) { "Session end deferred; original capture retained" }
         savedCapture?.let(::sendCaptureToPhone)
@@ -1836,7 +1838,29 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         if (!hasBodySensorPermission() || paused) return
         Log.i(TAG, "heart-rate sensor restart: implausibly low readings persisted")
         runCatching { sensorManager.unregisterListener(this, sensor) }
-        registerSensor(sensor, SensorManager.SENSOR_DELAY_NORMAL)
+        registeredHeartPeriod = null
+        registerHeartSensor()
+    }
+
+    private fun registerHeartSensor() {
+        val sensor = heartRateSensor ?: return
+        if (!hasBodySensorPermission()) return
+        val maximum = sensor.maxDelay.takeIf { it > 0 } ?: REST_HEART_PERIOD_US
+        val requested = if (resting) minOf(REST_HEART_PERIOD_US, maximum).coerceAtLeast(ACTIVE_HEART_PERIOD_US)
+            else ACTIVE_HEART_PERIOD_US
+        if (registeredHeartPeriod == requested) return
+        if (registeredHeartPeriod != null) sensorManager.unregisterListener(this, sensor)
+        registeredHeartPeriod = null
+        if (requested > ACTIVE_HEART_PERIOD_US && registerSensor(sensor, requested)) {
+            registeredHeartPeriod = requested
+        } else if (registerSensor(sensor, SensorManager.SENSOR_DELAY_NORMAL)) {
+            registeredHeartPeriod = ACTIVE_HEART_PERIOD_US
+        }
+    }
+
+    private fun unregisterAllSensors() {
+        registeredHeartPeriod = null
+        sensorManager.unregisterListener(this)
     }
 
     private fun registerSensors() {
@@ -1852,14 +1876,13 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             val latency = if (auto) MOTION_LATENCY_US else 0
             acceleration?.let { registerSensor(it, SensorManager.SENSOR_DELAY_GAME, latency) }
             rotation?.let { registerSensor(it, SensorManager.SENSOR_DELAY_GAME, latency) }
-            heartRateSensor?.let { registerSensor(it, SensorManager.SENSOR_DELAY_NORMAL) }
+            registerHeartSensor()
         }
     }
 
-    private fun registerSensor(sensor: Sensor, delay: Int, latencyUs: Int = 0) {
+    private fun registerSensor(sensor: Sensor, delay: Int, latencyUs: Int = 0): Boolean =
         try { sensorManager.registerListener(this, sensor, delay, latencyUs) }
         catch (error: RuntimeException) { runtimeFailure("sensor-register", error); throw error }
-    }
 
     private fun clearMotionDelivery() {
         batchMotion = false
@@ -1924,7 +1947,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         stopRestTicker()
         cancelMeasurementPreparation()
         clearMotionDelivery()
-        runCatching { sensorManager.unregisterListener(this) }
+        runCatching { unregisterAllSensors() }
         // Keep the original clocks and identifiers; do not emit a completion or an applied ACK.
         runCatching { checkpoint() }
         LocalExitDiagnostics.event("runtime-interrupted-$boundary", sessionId, currentPhase(), lastCaptureTimestampNs, error)
@@ -2761,7 +2784,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         stopRestTicker()
         phoneWatchdog?.let(handler::removeCallbacks)
         phoneWatchdog = null
-        if (::sensorManager.isInitialized) sensorManager.unregisterListener(this)
+        if (::sensorManager.isInitialized) unregisterAllSensors()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             stopForeground(STOP_FOREGROUND_REMOVE)
         } else {
@@ -2966,6 +2989,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         private const val REP_TICK_MS = 100L
         /** Lands the rest tick just past a whole second so the countdown has already changed. */
         private const val REST_TICK_SLACK_MS = 5L
+        // Keep rest samples well inside the phone's 15-second summary gap threshold.
+        private const val REST_HEART_PERIOD_US = 2_000_000
+        private const val ACTIVE_HEART_PERIOD_US = 200_000
         private const val MOTION_LATENCY_US = 100_000
         private const val MOTION_DELIVERY_NS = 125_000_000L
         private const val MOTION_FLUSH_TIMEOUT_MS = 200L
