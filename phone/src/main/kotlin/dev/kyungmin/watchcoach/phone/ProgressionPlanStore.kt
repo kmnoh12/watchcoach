@@ -54,7 +54,8 @@ internal class ProgressionPlanStore(private val context: Context) {
             val plan = ProgressionPlan(ProgressionKey(routine.id, item.exercise.id, index, item.exercise.equipment), sets, item.exercise.pattern, load(item))
             val increment = ProgressionIncrementStore(context).candidate(item.exercise.id, item.exercise.equipment,
                 history.filter { it.exerciseId == item.exercise.id && it.equipment == item.exercise.equipment }.flatMap { it.sets }.mapNotNull { it.weightKg }).getOrThrow()
-            val token = "$evidenceToken/${settings.speed.name}/${increment.kg}/${increment.needsConfirmation}/${increment.observedSteps}/${increment.confirmed}"
+            // ENGINE_RULES changes whenever engine rules change, so targets saved by an older rule are recomputed once.
+            val token = "$ENGINE_RULES/$evidenceToken/${settings.speed.name}/${increment.kg}/${increment.needsConfirmation}/${increment.observedSteps}/${increment.confirmed}"
             val previousPositions = saved?.optString("layout").orEmpty().split('|').map { it.substringBefore(':') }.toSet()
             val changedExistingLayout = saved != null && !sameLayout && item.sets.any { it.setId in previousPositions }
             val output = if ((sameLayout && saved?.optString("source") == token) || changedExistingLayout) null
@@ -118,7 +119,11 @@ internal class ProgressionPlanStore(private val context: Context) {
 
     private fun load(item: RoutineExercise) = progressionLoad(item.exercise.id, item.exercise.name, item.exercise.pattern, item.exercise.equipment, item.sets.map { it.weightKg })
     private fun JSONObject.nullableDouble(key: String): Double? = if (isNull(key)) null else getDouble(key)
-    companion object { private val lock = Any() }
+    companion object {
+        private val lock = Any()
+        /** 2: small-shoulder cable/machine guard (no 5 -> 10 kg jumps). */
+        private const val ENGINE_RULES = "rules2"
+    }
 }
 
 internal fun progressionLoad(id: String, name: String, pattern: String, equipment: String, weights: List<Double?>): ProgressionLoad = when {

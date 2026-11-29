@@ -260,4 +260,24 @@ class ProgressionPlanStoreTest {
         store.prefill(r).getOrThrow()
         assertEquals(listOf(15, 12, 10, 9), item.sets.map { it.targetReps })
     }
+
+    @Test fun targetSavedByAnOlderRuleIsRecomputedWithoutNewEvidence() {
+        val ex = WorkoutData.catalog.first { it.id == "single_arm_cable_external_rotation" }
+        val r = WorkoutRoutine("r", "루틴", "", "", mutableListOf(RoutineExercise(ex,
+            mutableListOf(PlannedSet(5.0, 20, setId = "a"), PlannedSet(5.0, 20, setId = "b")))))
+        record(r, "one", 1)
+        record(r, "two", 2)
+        ProgressionPlanStore(context).prefill(r).getOrThrow()
+        // An older build (before the shoulder guard) jumped to 10 kg x 14 and saved it under the same evidence.
+        val prefs = context.getSharedPreferences("progression-plans", 0)
+        val key = "plan:r:0:${ex.id}"
+        val saved = org.json.JSONObject(prefs.getString(key, null)!!)
+        saved.put("source", saved.getString("source").substringAfter('/'))
+        saved.put("targets", org.json.JSONArray(List(2) { org.json.JSONObject().put("weight", 10.0).put("reps", 14) }))
+        prefs.edit().putString(key, saved.toString()).commit()
+        r.exercises[0].sets.forEach { it.weightKg = 10.0; it.targetReps = 14 }
+        ProgressionPlanStore(context).prefill(r).getOrThrow()
+        assertEquals(listOf(5.0, 5.0), r.exercises[0].sets.map { it.weightKg })
+        assertEquals(listOf(20, 20), r.exercises[0].sets.map { it.targetReps })
+    }
 }
