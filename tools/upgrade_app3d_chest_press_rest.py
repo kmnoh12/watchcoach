@@ -106,7 +106,13 @@ def upgrade(view):
     lower = load(HERE / 'scene_lower_iso_source.json')
     shared = {**pulls, **load(HERE / SOURCE), 'hand_grip': lower['hand_grip'],
               'cable_segment': cable['cable_segment']}
-    shapes = shared_shapes(models, targets, shared)
+    # The flat bench now shows its full stock uprights, not inset shells. Keep
+    # their sloped profile as a fit constraint for the other benches' shared posts.
+    flat = 'chest_press_variants~m=flat_bench'
+    name = 'pad_upright.002'
+    index = next(i for i, obj in enumerate(models[flat]['objects']) if obj['name'] == name)
+    profiles = {**targets, flat: {**targets[flat], name: (index, 'pad_post__001')}}
+    shapes = shared_shapes(models, profiles, shared)
 
     def build(key, raw, mapping, source, frames, base):
         if frames is None or frames.shape[1:] != (1401, 3) or not np.isfinite(frames).all():

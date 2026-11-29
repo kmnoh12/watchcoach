@@ -1,9 +1,6 @@
 {
   "chest_press_variants~m=decline": {
-    "back.006": [
-      2,
-      "back_pad__003"
-    ]
+    "back.006": [0, "back_pad__003"]
   },
   "chest_press_variants~m=flat_bench": {
     "back": [
