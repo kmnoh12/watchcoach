@@ -134,6 +134,7 @@ def belt(w, skin, base):
         residual = center(piece) - (top + (low - top) * ((i + 0.5) / 14))
         assert norm(residual).max() < 0.001
         assert np.max(abs(piece[:, :, 0])) < 0.050  # within the split deck
+    assert np.max(abs(w["belt_strap_main"][:, :, 0])) < 0.045
     err = np.max(errors)
     assert err < 0.001 and np.ptp(length) < 0.001
     seated(w, pivot, "central_lever", "lever_axle")
@@ -162,7 +163,7 @@ def belt(w, skin, base):
         assert np.array_equal(w[n][0], w[n][-1])
     for s, suffix, offset in [(-1, "", 0), (1, ".001", 2)]:
         rail = "base.001" if s < 0 else "base.002"
-        seated(w, [s * 0.21, -0.70, 0.245], "pivot_pedestal_" + str(s), "lever_axle")
+        seated(w, [s * 0.47, -0.70, 0.245], "pivot_pedestal_" + str(s), "lever_axle")
         for i, y in enumerate((-0.85, 0.50)):
             shoe = f"rail_shoe_{s}_{i}"
             assert abs(w[shoe][0, :, 2].min()) < 1e-6
@@ -192,7 +193,7 @@ def hip(w, skin, base):
     soles(w, skin, base)
     grip = center(w["belt_grip"])
     roller = center(w["pelvic_roller"])
-    assert np.max(abs(norm((roller - grip)[:, 1:]) - 0.102)) < 0.0003
+    assert np.max(abs(norm((roller - grip)[:, 1:]) - 0.118)) < 0.0003
     for s, suffix, idx in [(-1, "", 0), (1, ".001", 2)]:
         arm1 = "belt_arm" + (f".{idx:03}" if idx else "")
         arm2 = f"belt_arm.{idx + 1:03}"
@@ -202,12 +203,12 @@ def hip(w, skin, base):
         assert np.max(abs(norm(grip[:, 1:] - bearing[1:]) - 0.620)) < 0.0003
         seated(w, [s * 0.65, *bearing[1:]], arm1, "bearing" + suffix, "post.00" + str(7 + idx // 2))
         elbow = p.copy()
-        elbow[:, 0] = s * 0.535
+        elbow[:, 0] = s * 0.540
         seated(w, elbow, arm1, arm2, horn)
         for x, c, names in [
             (s * 0.44, grip, [arm2, "belt_grip"]),
-            (s * 0.237, grip, ["grip_post" + suffix, "belt_grip"]),
-            (s * 0.237, roller, ["grip_post" + suffix, "roller_spindle"]),
+            (s * 0.435, grip, ["grip_post" + suffix, "belt_grip"]),
+            (s * 0.435, roller, ["grip_post" + suffix, "roller_spindle"]),
         ]:
             point = c.copy()
             point[:, 0] = x
@@ -224,14 +225,14 @@ def hip(w, skin, base):
         seated(w, [s * 0.44, -0.62, 0.015], "footplate_wing" + suffix, "foot_mat")
         seated(w, [s * 0.65, -0.62, 0.022], "footplate_wing" + suffix, "floor_rail" + suffix)
         seated(w, [s * 0.20, 0.265, 0.426], "back_pad", "pad_arm.00" + str(1 + idx))
-        assert p[-1, 2] - p[0, 2] > 0.10 and np.min(np.diff(p[:, 2])) > -0.0002
+        assert p[-1, 2] - p[0, 2] > 0.20 and np.min(np.diff(p[:, 2])) > -0.0002
     pelvis = faces_for(base, ["pelvis", "spine_01", "spine_02", "thigh_l", "thigh_r"])
     back = faces_for(base, ["spine_01", "spine_02", "spine_03", "clavicle_l", "clavicle_r"])
     gap = []
     shoulder = []
     for pad, rest, body in zip(w["pelvic_roller"], w["back_pad"], skin):
         tris = body[pelvis]
-        core = tris[np.max(abs(tris[:, :, 0]), axis=1) < 0.205]
+        core = tris[np.max(abs(tris[:, :, 0]), axis=1) < 0.248]
         # Lower bound from the infinite-axis silhouette, upper bound from skin
         # wholly inside the foam's full-radius region (not its tapered ends).
         gap.append((section_gap(profile(pad), tris[:, :, 1:]), section_gap(profile(pad), core[:, :, 1:])))
