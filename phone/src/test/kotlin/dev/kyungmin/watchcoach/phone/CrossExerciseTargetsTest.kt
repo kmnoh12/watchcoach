@@ -6,6 +6,7 @@ import dev.kyungmin.watchcoach.core.ProgressionSettings
 import dev.kyungmin.watchcoach.core.PlannedSetSnapshot
 import dev.kyungmin.watchcoach.core.WorkoutPhase
 import dev.kyungmin.watchcoach.core.WorkoutSnapshot
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -34,17 +35,16 @@ class CrossExerciseTargetsTest {
 
     private fun targets(item: RoutineExercise) = item.sets.map { it.weightKg to it.targetReps }
 
-    @Test fun addingDumbbellLateralRaiseWithOnlyMachineHistoryUsesStartingTargets() {
+    @Test fun addingDumbbellLateralRaiseWithOnlyMachineHistoryBorrowsConvertedTargets() {
         log("machine_lateral_raise", 1, machineSets, "머신")
 
-        val expected = ExerciseDefaults.newExercise(dumbbell)
         val actual = ExerciseDefaults.newExercise(dumbbell, history = history.loadForCarry().all)
 
-        assertEquals(targets(expected), targets(actual))
-        assertEquals(expected.sets.map { it.setType }, actual.sets.map { it.setType })
+        assertEquals(listOf(15.0 to 12, 10.0 to 20, 7.0 to 25, 3.0 to 30, 2.0 to 30), targets(actual))
+        assertTrue(actual.sets.all { it.setType == SetType.NORMAL })
     }
 
-    @Test fun onlyTheSameIdAndEquipmentSeedTargetsIncludingKnownLegacyEquipment() {
+    @Test fun ownTargetsWinOverNewerRelatedRecordsIncludingKnownLegacyEquipment() {
         log(dumbbell.id, 1, dumbbellSets, "")
         log(dumbbell.id, 2, machineSets, "머신")
         log("single_arm_dumbbell_lateral_raise", 3, machineSets, "덤벨")
@@ -56,17 +56,31 @@ class CrossExerciseTargetsTest {
         assertEquals(dumbbellSets.map { it.first }, targets(routine.exercises.single()).map { it.first })
     }
 
-    @Test fun savedMachineTargetsRecoverOwnDumbbellTargetsAndLaterManualEditsStay() {
-        val routine = routine(machineSets)
+    @Test fun oldSubstituteRoundTripCannotKeepNewerMachineTargetsOverOwnDumbbellHistory() {
+        log(dumbbell.id, 1, dumbbellSets, dumbbell.equipment)
+        val machine = WorkoutData.catalog.single { it.id == "machine_lateral_raise" }
+        history.add(ExerciseLog(machine.id, 2, machineSets.map { (kg, reps) ->
+            LoggedSet(kg, reps, targetReps = reps, progressionEligible = false)
+        }, equipment = machine.equipment))
+        val routine = routine(dumbbellSets)
         val store = ProgressionPlanStore(context)
         store.prefill(routine).getOrThrow()
+
+        // The old substitute screen replaced the definition and kept the old sets, including their IDs.
+        routine.exercises[0] = routine.exercises.single().copy(exercise = machine)
+        store.prefill(routine).getOrThrow()
+        assertEquals(machineSets, targets(routine.exercises.single()))
+        routine.exercises[0] = routine.exercises.single().copy(exercise = dumbbell)
+
         val prefs = context.getSharedPreferences("progression-plans", 0)
         val key = "plan:r:0:${dumbbell.id}"
         val saved = JSONObject(prefs.getString(key, null)!!)
-        saved.put("source", "rules2/${saved.getString("source").substringAfter('/')}")
-        prefs.edit().putString(key, saved.toString()).commit()
-        log(dumbbell.id, 1, dumbbellSets, "덤벨")
-        log("machine_lateral_raise", 2, machineSets, "머신")
+        val token = saved.getString("source")
+        if (token.startsWith("rules4/")) saved.put("source", "rules3/${token.substringAfter('/')}")
+        // An earlier reopen also persisted the foreign values as manual edits against the original dumbbell plan.
+        saved.put("manual", JSONArray(List(machineSets.size) { true }))
+        saved.put("targets", JSONArray(machineSets.map { (kg, reps) -> JSONObject().put("weight", kg).put("reps", reps) }))
+        assertTrue(prefs.edit().putString(key, saved.toString()).commit())
         val library = RoutineLibraryStore(context)
         library.load().getOrThrow()
         library.save(RoutineLibrary(listOf(routine), emptyList())).getOrThrow()
@@ -74,26 +88,46 @@ class CrossExerciseTargetsTest {
         val restored = library.load().getOrThrow()!!.routines.single()
         store.prefill(restored).getOrThrow()
         assertEquals(dumbbellSets, targets(restored.exercises.single()))
+
         val stillOnDisk = library.load().getOrThrow()!!.routines.single()
         store.prefill(stillOnDisk).getOrThrow()
         assertEquals(dumbbellSets, targets(stillOnDisk.exercises.single()))
 
-        val item = restored.exercises.single()
-        item.sets[1].weightKg = 7.0
+        restored.exercises.single().sets[1].weightKg = 7.0
         store.prefill(restored).getOrThrow()
-        assertEquals(listOf(10.0, 7.0, 4.0, 8.0, 4.0), item.sets.map { it.weightKg })
-        assertEquals(dumbbellSets.map { it.second }, item.sets.map { it.targetReps })
+        assertEquals(listOf(10.0, 7.0, 4.0, 8.0, 4.0), restored.exercises.single().sets.map { it.weightKg })
     }
 
-    @Test fun savedConvertedMachineTargetsFallBackToDefaultEvenWithProgressionDisabled() {
+    @Test fun repairLeavesTheFirstBorrowAloneEvenIfTheSameMachineTargetsWereLoggedAgainLater() {
         log("machine_lateral_raise", 1, machineSets.take(2), "머신")
-        val routine = routine(listOf(15.0 to 12, 10.0 to 20))
+        val borrowed = listOf(15.0 to 12, 10.0 to 20)
+        val routine = routine(borrowed)
         ProgressionSettingsStore(context).save(ProgressionSettings(false)).getOrThrow()
+        val store = ProgressionPlanStore(context)
 
-        ProgressionPlanStore(context).prefill(routine).getOrThrow()
+        store.prefill(routine).getOrThrow()
+        assertEquals(borrowed, targets(routine.exercises.single()))
+        log(dumbbell.id, 2, dumbbellSets, dumbbell.equipment)
+        log("machine_lateral_raise", 3, machineSets.take(2), "머신")
 
-        assertEquals(targets(ExerciseDefaults.newExercise(dumbbell)), targets(routine.exercises.single()))
-        assertEquals(SetType.WARMUP, routine.exercises.single().sets.first().setType)
+        store.prefill(routine).getOrThrow()
+
+        assertEquals(borrowed, targets(routine.exercises.single()))
+    }
+
+    @Test fun replacingWithAnUntriedExerciseCanBorrowItsRelatedTargets() {
+        val machine = WorkoutData.catalog.single { it.id == "machine_lateral_raise" }
+        log(machine.id, 1, machineSets, machine.equipment)
+        val routine = routine(listOf(85.0 to 3))
+        routine.exercises[0] = routine.exercises.single().copy(exercise = machine)
+        val controller = Robolectric.buildActivity(MainActivity::class.java).create()
+        try {
+            assertTrue(controller.get().substituteRoutineExercise(routine, 0, dumbbell))
+
+            assertEquals(listOf(15.0 to 12, 10.0 to 20, 7.0 to 25, 3.0 to 30, 2.0 to 30), targets(routine.exercises.single()))
+        } finally {
+            controller.destroy()
+        }
     }
 
     @Test fun replacingAnActiveMachineExercisePersistsOnlyTheDumbbellTargets() {

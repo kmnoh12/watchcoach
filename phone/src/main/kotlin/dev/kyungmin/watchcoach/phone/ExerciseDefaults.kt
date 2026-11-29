@@ -85,12 +85,17 @@ internal object ExerciseDefaults {
         val rest = if (hasCompletedSet) restSeconds(exercise) else firstWorkoutRestSeconds
         if (exercise.kind == dev.kyungmin.watchcoach.core.ExerciseKind.HOLD) return RoutineExercise(exercise,
             MutableList(3) { PlannedSet(startingWeight(exercise, profile), 0, targetDurationSeconds = 30) }, rest)
-        val source = exerciseHistory.filter { targetHistoryEquipment(it.exerciseId, it.equipment, exercise) == exercise.equipment && workingSets(it).isNotEmpty() }
-            .maxWithOrNull(compareBy<ExerciseLog> { it.epochDay }.thenBy { it.startedAtMs }
-                .thenBy { it.sessionId.orEmpty() }.thenBy { it.exerciseIndex }
-                .thenBy { it.routineId.orEmpty() }.thenBy { ExerciseHistoryCodec.encode(listOf(it)) })
+        val ownHistory = exerciseHistory.filter { targetHistoryEquipment(it.exerciseId, it.equipment, exercise) == exercise.equipment }
+        val own = latestWithWorkingSets(ownHistory)
+        // Any matching history rules out borrowing, even if none of its sets is usable.
+        val similar = if (ownHistory.isEmpty() && exercise.pattern.isNotBlank()) {
+            val relatedIds = WorkoutData.catalog.filter { it.id != exercise.id && it.pattern == exercise.pattern }.map { it.id }.toSet()
+            latestWithWorkingSets(history.filter { it.exerciseId in relatedIds })
+        } else null
+        val source = own ?: similar
         if (source != null) return RoutineExercise(exercise, workingSets(source).map { set ->
-            PlannedSet(set.weightKg, set.reps)
+            val equipment = targetHistoryEquipment(source.exerciseId, source.equipment)
+            PlannedSet(if (own != null) set.weightKg else relatedWeight(set.weightKg, equipment, exercise), set.reps)
         }.toMutableList(), rest)
         val starting = startingWeight(exercise, profile)
         val fractions = listOf(0.5, 0.7, 0.85, 1.0)
@@ -101,6 +106,12 @@ internal object ExerciseDefaults {
         }.toMutableList(), rest)
     }
 
+    private fun latestWithWorkingSets(history: List<ExerciseLog>): ExerciseLog? =
+        history.filter { workingSets(it).isNotEmpty() }
+            .maxWithOrNull(compareBy<ExerciseLog> { it.epochDay }.thenBy { it.startedAtMs }
+                .thenBy { it.sessionId.orEmpty() }.thenBy { it.exerciseIndex }.thenBy { it.exerciseId }
+                .thenBy { it.routineId.orEmpty() }.thenBy { ExerciseHistoryCodec.encode(listOf(it)) })
+
     internal fun workingSets(log: ExerciseLog) = log.sets.filter { set ->
         set.completed && set.repsEntered && !set.isWarmup && set.reps >= 0 &&
             set.weightKg?.let { it.isFinite() && it >= 0 } != false
@@ -110,8 +121,8 @@ internal object ExerciseDefaults {
         if (equipment == "덤벨") kotlin.math.floor(weightKg + 0.5).coerceAtLeast(1.0)
         else ProgressionDefaults.roundWeight(weightKg, equipment)
 
-    /** Previous seeding rule, used only to recognize a copied target in an old routine. */
-    internal fun legacyRelatedWeight(weightKg: Double?, sourceEquipment: String, exercise: ExerciseDefinition): Double? {
+    /** Starting estimate for a different exercise in the same movement pattern. */
+    internal fun relatedWeight(weightKg: Double?, sourceEquipment: String, exercise: ExerciseDefinition): Double? {
         if (weightKg == null || weightKg == 0.0) return weightKg
         val converted = when {
             sourceEquipment == exercise.equipment -> weightKg

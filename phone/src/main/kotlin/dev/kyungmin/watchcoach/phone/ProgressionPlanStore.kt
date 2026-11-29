@@ -22,12 +22,15 @@ internal class ProgressionPlanStore(private val context: Context) {
                 ?.takeIf { it.optString("equipment", definition.equipment) == definition.equipment }
             val beforeRepair = original.sets.joinToString("|") { "${it.weightKg}:${it.targetReps}:${it.setType}" }
             val legacyPlan = saved?.optString("source").orEmpty().substringBefore('/') != ENGINE_RULES
-            val manualTargets = saved?.optJSONArray("manual")?.let { flags -> (0 until flags.length()).any { flags.optBoolean(it) } } == true
-            // Routine targets and plan metadata are saved separately. Retry if the previous routine write failed.
-            val retryRepair = beforeRepair.isNotEmpty() && saved?.optString("repairFrom") == beforeRepair
-            val repaired = if (definition.kind != ExerciseKind.HOLD &&
-                (retryRepair || (legacyPlan && !manualTargets && copiedTargets(original, history, ownHistory)))
-            ) repairedSets(original, ownHistory) else null
+            // Only trust retries recorded by the current repair, which requires preexisting own history.
+            val retryRepair = !legacyPlan && beforeRepair.isNotEmpty() && saved?.optString("repairFrom") == beforeRepair
+            val repairNeeded = when {
+                definition.kind == ExerciseKind.HOLD -> false
+                retryRepair -> ownHistory.any { ExerciseDefaults.workingSets(it).isNotEmpty() }
+                legacyPlan -> copiedTargets(routine.id, index, original, history, ownHistory, saved)
+                else -> false
+            }
+            val repaired = if (repairNeeded) repairedSets(original, ownHistory) else null
             if (!settings.enabled && repaired == null) return@forEachIndexed
             val item = if (repaired == null) original else original.copy(sets = repaired)
             if (item.exercise.kind == ExerciseKind.HOLD) {
@@ -46,7 +49,7 @@ internal class ProgressionPlanStore(private val context: Context) {
                 }
                 return@forEachIndexed
             }
-            val signature = item.sets.joinToString("|") { "${it.setId}:${it.setType}:${it.gripType}" }
+            val signature = layout(item)
             val source = ownHistory
                 .maxWithOrNull(compareBy<ExerciseLog> { it.epochDay }.thenBy { it.startedAtMs }
                     .thenBy { it.sessionId.orEmpty() }.thenBy { it.exerciseIndex }.thenBy { it.routineId.orEmpty() })
@@ -113,7 +116,7 @@ internal class ProgressionPlanStore(private val context: Context) {
         val rows = routine.exercises.flatMapIndexed { index, item ->
             val saved = prefs.getString("plan:${routine.id}:$index:${item.exercise.id}", null)?.let(::JSONObject)
                 ?.takeIf { it.optString("equipment", item.exercise.equipment) == item.exercise.equipment &&
-                    it.optString("layout") == item.sets.joinToString("|") { set -> "${set.setId}:${set.setType}:${set.gripType}" } }
+                    it.optString("layout") == layout(item) }
             item.sets.mapIndexed { i, set -> JSONObject().put("exerciseIndex", index).put("setIndex", i)
                 .put("sessionSetId", sessionSets[offset++]).put("bodyWeight", bodyWeight ?: JSONObject.NULL)
                 .put("position", "${set.setId}:${set.setType}:${set.gripType}")
@@ -141,9 +144,15 @@ internal class ProgressionPlanStore(private val context: Context) {
         }
     }
 
-    /** Old routines have no target provenance. Require a distinctive full match before changing saved inputs. */
-    private fun copiedTargets(item: RoutineExercise, history: List<ExerciseLog>, ownHistory: List<ExerciseLog>): Boolean {
-        if (item.sets.any { it.completed } || item.sets.map { it.weightKg to it.targetReps }.distinct().size < 2) return false
+    /** Legacy plans have no copy date. Leave a potential first-time borrow alone if any matching log is old enough. */
+    private fun copiedTargets(
+        routineId: String, index: Int, item: RoutineExercise, history: List<ExerciseLog>,
+        ownHistory: List<ExerciseLog>, saved: JSONObject?,
+    ): Boolean {
+        val ownWork = ownHistory.filter { ExerciseDefaults.workingSets(it).isNotEmpty() }
+        if (ownWork.isEmpty() || item.sets.any { it.completed } ||
+            item.sets.map { it.weightKg to it.targetReps }.distinct().size < 2
+        ) return false
         val targets = item.sets.map { it.targetReps }
         fun matches(rows: List<LoggedSet>, weight: (Double?) -> Double? = { it }): Boolean =
             rows.size == item.sets.size && rows.indices.all { i ->
@@ -153,13 +162,45 @@ internal class ProgressionPlanStore(private val context: Context) {
             } && (rows.map { it.reps } == targets || rows.map { it.targetReps } == targets)
         fun matchesLog(log: ExerciseLog) = matches(log.sets) || matches(ExerciseDefaults.workingSets(log))
         if (ownHistory.any(::matchesLog)) return false
-        return history.any { log ->
-            if (log.exerciseId == item.exercise.id && log.equipment == item.exercise.equipment) return@any false
-            val source = WorkoutData.catalog.firstOrNull { it.id == log.exerciseId }
-            matchesLog(log) || (source != null && source.pattern.isNotBlank() && source.pattern == item.exercise.pattern &&
-                matches(ExerciseDefaults.workingSets(log)) { ExerciseDefaults.legacyRelatedWeight(it, log.equipment, item.exercise) })
+        val donors = history.mapNotNull { log ->
+            if (log.exerciseId == item.exercise.id && log.equipment == item.exercise.equipment) return@mapNotNull null
+            val raw = matchesLog(log)
+            val shared = raw && sharesSavedTargets(routineId, index, item, log)
+            val related = item.exercise.pattern.isNotBlank() &&
+                WorkoutData.catalog.any { it.id == log.exerciseId && it.pattern == item.exercise.pattern }
+            val copied = shared || (related && (raw || matches(ExerciseDefaults.workingSets(log)) {
+                ExerciseDefaults.relatedWeight(it, log.equipment, item.exercise)
+            }))
+            (log to shared).takeIf { copied }
+        }
+        if (donors.isEmpty() || donors.any { (donor, _) -> ownWork.none { own -> recordedBefore(own, donor) } }) return false
+        val manualTargets = saved?.optJSONArray("manual")?.let { flags -> (0 until flags.length()).any { flags.optBoolean(it) } } == true
+        // An old round trip reused the IDs and could mark the copied numbers as manual. Require both saved plans to match.
+        return !manualTargets || (saved != null && savedTargetsMatch(saved, item) && donors.any { (_, shared) -> shared })
+    }
+
+    private fun recordedBefore(own: ExerciseLog, donor: ExerciseLog): Boolean =
+        own.epochDay < donor.epochDay ||
+            (own.epochDay == donor.epochDay && own.startedAtMs > 0 && own.startedAtMs < donor.startedAtMs)
+
+    private fun sharesSavedTargets(routineId: String, index: Int, item: RoutineExercise, donor: ExerciseLog): Boolean {
+        if (donor.exerciseId == item.exercise.id) return false
+        val other = prefs.getString("plan:$routineId:$index:${donor.exerciseId}", null)?.let(::JSONObject) ?: return false
+        return other.optString("equipment", donor.equipment) == donor.equipment && savedTargetsMatch(other, item)
+    }
+
+    private fun savedTargetsMatch(saved: JSONObject, item: RoutineExercise): Boolean {
+        if (saved.optString("layout") != layout(item)) return false
+        val rows = saved.optJSONArray("targets") ?: return false
+        return rows.length() == item.sets.size && item.sets.indices.all { i ->
+            val set = item.sets[i]
+            val row = rows.optJSONObject(i) ?: return@all false
+            row.nullableDouble("weight") == set.weightKg && row.optInt("reps", -1) == set.targetReps
         }
     }
+
+    private fun layout(item: RoutineExercise): String =
+        item.sets.joinToString("|") { "${it.setId}:${it.setType}:${it.gripType}" }
 
     private fun repairedSets(item: RoutineExercise, history: List<ExerciseLog>): MutableList<PlannedSet> {
         val fresh = ExerciseDefaults.newExercise(item.exercise, UserProfileStore(context).deviceProfile()?.profile, history)
@@ -173,8 +214,8 @@ internal class ProgressionPlanStore(private val context: Context) {
     private fun JSONObject.nullableDouble(key: String): Double? = if (isNull(key)) null else getDouble(key)
     companion object {
         private val lock = Any()
-        /** 3: identify and repair targets copied across exercise/equipment boundaries. */
-        private const val ENGINE_RULES = "rules3"
+        /** 4: repair copied targets only when the destination already had usable history. */
+        private const val ENGINE_RULES = "rules4"
     }
 }
 
