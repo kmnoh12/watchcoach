@@ -256,6 +256,9 @@ class MainActivity : ComponentActivity() {
     private var detailTransitionRunning = false
     private var workoutComposeView: ComposeView? = null
     private var workoutComposeWorkout: ActiveWorkout? = null
+    /** The workout screen's one 3D viewer; it morphs into the next exercise instead of being rebuilt per page. */
+    private var workoutViewer: Exercise3DView? = null
+    private var workoutViewerExercise: ExerciseDefinition? = null
     private val workoutVersion = mutableIntStateOf(0)
     private var removedPlanSet: Pair<String, PlannedSetSnapshot>? = null
     private var lastRemovedSet: Triple<RoutineExercise, Int, PlannedSet>? = null
@@ -671,6 +674,9 @@ class MainActivity : ComponentActivity() {
         if (::otaCoordinator.isInitialized) otaCoordinator.detach(this)
         statsFigureView?.destroyNow()
         statsFigureView = null
+        workoutViewer?.destroyNow()
+        workoutViewer = null
+        workoutViewerExercise = null
         calibrationSaveTimeoutTask?.let(handler::removeCallbacks)
         calibrationSaveTimeoutTask = null
         super.onDestroy()
@@ -1684,9 +1690,10 @@ class MainActivity : ComponentActivity() {
                         actions = workoutActions,
                         liveTitle = liveTitle,
                         liveTelemetry = liveTelemetry,
+                        has3DModel = { id -> Exercise3DView.has(this@MainActivity, id) },
                         animationView = { index ->
                             current.routine.exercises.getOrNull(index)?.let {
-                                exerciseAnimationView(it.exercise, 190, loadKg = model.exercises.getOrNull(index)?.viewerLoadKg)
+                                workoutViewer(it.exercise, model.exercises.getOrNull(index)?.viewerLoadKg)
                             }
                                 ?: android.view.View(this@MainActivity)
                         },
@@ -3042,17 +3049,49 @@ class MainActivity : ComponentActivity() {
         clipToOutline = true
     }
 
+    /**
+     * The workout screen's one viewer. A changed exercise morphs it in place ([Exercise3DView.transitionTo]);
+     * only an exercise with no 3D model, or a page that refuses to morph, gets a fresh view. The view works
+     * on the model's current exercise, so a page of the swipeable list may hold it for a moment.
+     */
+    private fun workoutViewer(exercise: ExerciseDefinition, loadKg: Double?): View {
+        val shown = workoutViewerExercise
+        val shared = workoutViewer
+        // A page for another exercise leaving its place changes nothing about the morph.
+        if (shared != null && shown != null && shown.id != exercise.id && shared.exerciseId != exercise.id) return shared
+        workoutViewerExercise = exercise
+        if (shared != null && shared.exerciseId == exercise.id) {
+            shared.setLoad(loadKg)
+            return shared
+        }
+        if (shared != null && Exercise3DView.has(this, exercise.id)) {
+            shared.onMorphRejected = { rejected -> if (rejected == exercise.id) bumpWorkoutUi() }
+            shared.showExercise(exercise.id, loadKg) { bumpWorkoutUi() }
+            return shared
+        }
+        // A text or animated preview is not a morph target: a later 3D exercise starts from a fresh page.
+        if (shared != null) {
+            shared.destroyNow()
+            workoutViewer = null
+        }
+        // Kept for this screen and torn down by [Exercise3DView.destroyNow] when the workout screen leaves.
+        val fresh = exerciseAnimationView(exercise, 190, keepAlive = true, loadKg = loadKg)
+        workoutViewer = fresh as? Exercise3DView
+        return fresh
+    }
+
     private fun exerciseAnimationView(
         exercise: ExerciseDefinition,
         heightDp: Int,
         compact: Boolean = false,
         loadKg: Double? = null,
+        keepAlive: Boolean = false,
     ): View {
         // Lists only ever get the light preview; a live 3D view per row is what made scrolling break.
         if (compact && ExercisePreviews.has(this, exercise.id)) return ExercisePreviewView(this, exercise.id)
         if (!compact && Exercise3DView.has(this, exercise.id)) {
             val radiusDp = if (compact) 12 else 10 // same as the sticky viewer clip (KShape.Panel, 10dp)
-            return Exercise3DView(this, exercise.id, initialLoadKg = loadKg).apply {
+            return Exercise3DView(this, exercise.id, keepAlive = keepAlive, initialLoadKg = loadKg).apply {
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(heightDp))
                 background = rounded(Color.rgb(52, 50, 46), radiusDp)
                 outlineProvider = android.view.ViewOutlineProvider.BACKGROUND

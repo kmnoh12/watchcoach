@@ -5,20 +5,19 @@ import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.requiredHeight
-import androidx.compose.foundation.layout.requiredWidth
-import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,6 +28,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
@@ -42,8 +43,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -53,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
@@ -60,6 +64,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.kyungmin.watchcoach.phone.Exercise3DView
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -67,6 +74,7 @@ import kotlinx.coroutines.launch
 /**
  * Active workout screen. The model is rebuilt whenever the activity mutates
  * the workout; only the parts that changed animate, so nothing jumps.
+ * One shared [Exercise3DView] stays alive above the pager so exercise switches morph smoothly.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -75,6 +83,7 @@ fun ActiveWorkoutScreen(
     actions: WorkoutActions,
     liveTitle: LiveLine,
     liveTelemetry: LiveLine,
+    has3DModel: (exerciseId: String) -> Boolean = { false },
     animationView: (exerciseIndex: Int) -> View,
 ) {
     val scope = rememberCoroutineScope()
@@ -82,6 +91,27 @@ fun ActiveWorkoutScreen(
     var editValue by remember { mutableStateOf(TextFieldValue()) }
     var lastEdit by remember { mutableStateOf<EditTarget?>(null) }
     var restExpanded by remember { mutableStateOf(false) }
+
+    // One shared 3D WebView for the entire workout screen; destroyed once when leaving the screen.
+    var shared3D by remember { mutableStateOf<Exercise3DView?>(null) }
+    DisposableEffect(Unit) {
+        onDispose {
+            shared3D?.destroyNow()
+            shared3D = null
+        }
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> shared3D?.setPaused(true)
+                Lifecycle.Event.ON_RESUME -> shared3D?.setPaused(false)
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val now by produceState(System.currentTimeMillis(), model.restEndAtMs, model.paused, model.isPreview) {
         // Browsing a routine is not a running workout. No clock ticks until it starts.
@@ -95,10 +125,10 @@ fun ActiveWorkoutScreen(
         }
     }
     val rest = RestClock.of(model, now)
-    val current = model.exercises.getOrNull(model.exerciseIndex)
+    val activeIndex = model.exerciseIndex.coerceIn(0, model.exercises.lastIndex.coerceAtLeast(0))
+    val current = model.exercises.getOrNull(activeIndex)
 
-    val initialPage = model.exerciseIndex.coerceIn(0, model.exercises.lastIndex.coerceAtLeast(0))
-    val pager = rememberPagerState(initialPage = initialPage) { model.exercises.size }
+    val pager = rememberPagerState(initialPage = activeIndex) { model.exercises.size }
     // A running set owns the screen: paging is ignored so its count and the rest timer carry on untouched.
     val setRunning = !model.isPreview &&
         (model.setClockEndAtMs != null || model.pausedSetClockMs != null || model.holdElapsedMs != null)
@@ -153,6 +183,73 @@ fun ActiveWorkoutScreen(
 
     BackHandler(enabled = editing != null || restExpanded) {
         if (restExpanded) restExpanded = false else closeEditor()
+    }
+
+    val pageScrolls = remember { mutableStateMapOf<Int, ScrollState>() }
+
+    // Name, muscles, info button and the live watch panel drawn over the shared viewer.
+    val viewerOverlay: @Composable BoxScope.(() -> Float) -> Unit = { collapse ->
+        current?.let { exercise ->
+            Column(Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = 10.dp, end = 54.dp)) {
+                Text(exercise.name, color = KColors.White, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                Text(
+                    exercise.muscles, color = KColors.Soft, fontSize = 12.sp, maxLines = 1,
+                    modifier = Modifier.graphicsLayer { alpha = 1f - collapse() },
+                )
+            }
+            Box(Modifier.align(Alignment.TopEnd).size(44.dp).tapClickable { actions.onExerciseInfo(activeIndex) }, contentAlignment = Alignment.Center) {
+                KIcon(KIcon.Info, KColors.Soft, size = 20.dp)
+            }
+            if (!model.isPreview) {
+                LivePanel(
+                    liveTitle, liveTelemetry,
+                    Modifier.align(Alignment.BottomEnd).padding(12.dp).graphicsLayer {
+                        val k = 1f - 0.3f * collapse()
+                        scaleX = k; scaleY = k
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 1f)
+                    },
+                )
+            }
+        }
+    }
+
+    val sharedViewer: @Composable (Modifier) -> Unit = { viewerModifier ->
+        val exercise = current
+        if (exercise != null && has3DModel(exercise.id)) {
+            AndroidView(
+                factory = {
+                    val existing = shared3D
+                    if (existing != null) {
+                        (existing.parent as? ViewGroup)?.removeView(existing)
+                        existing
+                    } else {
+                        animationView(activeIndex).also { created ->
+                            if (created is Exercise3DView) shared3D = created
+                        }
+                    }
+                },
+                modifier = viewerModifier,
+                update = { view ->
+                    if (view is Exercise3DView) {
+                        view.contentDescription = "${exercise.name} 3D 동작"
+                        view.showExercise(exercise.id, exercise.viewerLoadKg)
+                    }
+                },
+            )
+        } else if (exercise != null) {
+            androidx.compose.runtime.key(exercise.id, activeIndex) {
+                AndroidView(
+                    factory = { animationView(activeIndex) },
+                    modifier = viewerModifier,
+                    onRelease = ::stopAnimatedImages,
+                    update = { view ->
+                        if (view is Exercise3DView) {
+                            view.showExercise(exercise.id, exercise.viewerLoadKg)
+                        }
+                    },
+                )
+            }
+        }
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(KColors.Bg)) {
@@ -221,7 +318,7 @@ fun ActiveWorkoutScreen(
                 },
             )
         }
-        val pagerContent: @Composable () -> Unit = {
+        val pagerContent: @Composable (Dp) -> Unit = { topSpacerHeight ->
             HorizontalPager(
                 state = pager,
                 beyondViewportPageCount = 1,
@@ -240,9 +337,6 @@ fun ActiveWorkoutScreen(
                         push(SetValueEdit.accept(editValue, incoming, decimals = editing?.field == SetField.WEIGHT))
                     },
                     keypadOpen = editing != null,
-                    animationView = animationView,
-                    liveTitle = liveTitle,
-                    liveTelemetry = liveTelemetry,
                     actions = actions,
                     onOpenEditor = { target -> if (closeEditor()) openEditor(target) },
                     onRemoveSet = { setIndex ->
@@ -254,16 +348,38 @@ fun ActiveWorkoutScreen(
                         }
                     },
                     landscape = landscape,
-                    bottomBars = bars,
+                    topSpacerHeight = topSpacerHeight,
+                    onRegisterScroll = { scroll -> pageScrolls[page] = scroll },
                 )
             }
         }
         if (landscape) {
-            // Wide and short: viewer and stats on the left, set list and rest bar on the right, keypad as a side panel.
+            // Wide and short: shared viewer and stats on the left, swipable set list and rest bar on the right, keypad as a side panel.
             Row(Modifier.fillMaxSize()) {
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     TopBar(model, now, actions)
-                    Box(Modifier.weight(1f)) { pagerContent() }
+                    Row(
+                        Modifier.weight(1f).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        if (editing == null) Column(Modifier.weight(0.44f).fillMaxHeight()) {
+                            Box(Modifier.weight(1f).fillMaxWidth().clip(KShape.Panel)) {
+                                sharedViewer(Modifier.fillMaxSize())
+                                viewerOverlay { 0f }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Column(Modifier.verticalScroll(rememberScrollState()).heightIn(max = 150.dp)) {
+                                current?.let { ExerciseStats(it, activeIndex, actions) }
+                            }
+                        }
+                        Column(Modifier.weight(0.56f).fillMaxHeight()) {
+                            if (editing != null && current != null) {
+                                Text(current.name, color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
+                            }
+                            Box(Modifier.weight(1f)) { pagerContent(0.dp) }
+                            bars()
+                        }
+                    }
                 }
                 AnimatedVisibility(
                     visible = editing != null,
@@ -295,7 +411,36 @@ fun ActiveWorkoutScreen(
             Column(Modifier.fillMaxSize()) {
                 TopBar(model, now, actions)
                 Spacer(Modifier.height(8.dp))
-                Box(Modifier.weight(1f)) { pagerContent() }
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                    val viewerHeight = minOf(if (editing != null) 92.dp else 190.dp, maxHeight * 0.4f)
+                    val imageHeight by animateDpAsState(viewerHeight, Motion.panel(), label = "image")
+                    val density = androidx.compose.ui.platform.LocalDensity.current
+                    // 0 = full viewer, 1 = flattened to half height while the active page's list scrolls under it.
+                    // Collapsed viewer is a 19.5:9 (width:height) strip.
+                    val flatHeight = minOf(imageHeight, (maxWidth - 32.dp) * 9f / 19.5f)
+                    val shrinkBy = (imageHeight - flatHeight).coerceAtLeast(0.dp)
+                    val collapse: () -> Float = {
+                        val room = with(density) { shrinkBy.toPx() }.coerceAtLeast(1f)
+                        val scrollPx = pageScrolls[activeIndex]?.value ?: 0
+                        (scrollPx / room).coerceIn(0f, 1f)
+                    }
+                    pagerContent(imageHeight + 16.dp)
+                    // Shared sticky viewer above the pager: the list scrolls under it and it flattens to half height.
+                    Box(
+                        Modifier.fillMaxWidth().background(KColors.Bg).padding(horizontal = 16.dp)
+                            .layout { measurable, constraints ->
+                                val full = imageHeight.roundToPx()
+                                val h = full - (shrinkBy.roundToPx() * collapse()).toInt()
+                                val placeable = measurable.measure(constraints.copy(minHeight = h, maxHeight = h))
+                                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                            },
+                    ) {
+                        Box(Modifier.fillMaxSize().clip(KShape.Panel)) {
+                            sharedViewer(Modifier.align(Alignment.Center).fillMaxWidth().requiredHeight(imageHeight))
+                            viewerOverlay(collapse)
+                        }
+                    }
+                }
                 bars()
                 AnimatedVisibility(
                     visible = editing != null,
@@ -368,6 +513,31 @@ private fun TopBar(model: WorkoutUiModel, now: Long, actions: WorkoutActions) {
 /** Wide and short windows (a phone on its side, a tablet) get the two-pane workout layout. */
 internal fun isLandscapeWorkout(width: Dp, height: Dp): Boolean = width >= 600.dp && width > height * 1.3f
 
+@Composable
+private fun ExerciseStats(exercise: ExerciseUi, exerciseIndex: Int, actions: WorkoutActions) {
+    Row(verticalAlignment = Alignment.Bottom) {
+        Text("목표 ", color = KColors.Accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        FlipText(exercise.targetReps.toString(), 14.sp, KColors.Accent)
+        Text(if (exercise.hold) "초" else "회", color = KColors.Accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.weight(1f))
+        Text("수행 ", color = if (exercise.performedReps > 0) KColors.Sage else KColors.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        FlipText(exercise.performedReps.toString(), 14.sp, if (exercise.performedReps > 0) KColors.Sage else KColors.Muted)
+        Text(if (exercise.hold) "초" else "회", color = if (exercise.performedReps > 0) KColors.Sage else KColors.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+    }
+    if (exercise.volumeTarget > 0) {
+        Spacer(Modifier.height(10.dp))
+        VolumeBar(exercise.volumeDone, exercise.volumeTarget, if (exercise.usePounds) "lb" else "kg", exercise.history?.lastVolume)
+    }
+    exercise.history?.let { history ->
+        Spacer(Modifier.height(6.dp))
+        Text(history.lastLine, color = KColors.Muted, fontSize = 12.sp)
+        if (history.suggestion != null && exercise.completedWorkSets == 0) {
+            Spacer(Modifier.height(8.dp))
+            NextTargetRow(history.suggestion, history.reason, history.applicable) { actions.onApplySuggestion(exerciseIndex) }
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun ExercisePage(
@@ -378,43 +548,17 @@ private fun ExercisePage(
     editValue: TextFieldValue,
     onEditValueChange: (TextFieldValue) -> Unit,
     keypadOpen: Boolean,
-    animationView: (Int) -> View,
-    liveTitle: LiveLine,
-    liveTelemetry: LiveLine,
     actions: WorkoutActions,
     onOpenEditor: (EditTarget) -> Unit,
     onRemoveSet: (Int) -> Unit,
     onNextExercise: () -> Unit,
     landscape: Boolean = false,
-    bottomBars: @Composable () -> Unit = {},
+    topSpacerHeight: Dp = 0.dp,
+    onRegisterScroll: (ScrollState) -> Unit = {},
 ) {
     val exercise = model.exercises.getOrNull(exerciseIndex) ?: return
     val restingSetIndex = model.restingSet?.takeIf { it.first == exerciseIndex }?.second
 
-    // Target, done, volume and last-time lines.
-    val stats: @Composable () -> Unit = {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text("목표 ", color = KColors.Accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            FlipText(exercise.targetReps.toString(), 14.sp, KColors.Accent)
-            Text(if (exercise.hold) "초" else "회", color = KColors.Accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            Spacer(Modifier.weight(1f))
-            Text("수행 ", color = if (exercise.performedReps > 0) KColors.Sage else KColors.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            FlipText(exercise.performedReps.toString(), 14.sp, if (exercise.performedReps > 0) KColors.Sage else KColors.Muted)
-            Text(if (exercise.hold) "초" else "회", color = if (exercise.performedReps > 0) KColors.Sage else KColors.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-        }
-        if (exercise.volumeTarget > 0) {
-            Spacer(Modifier.height(10.dp))
-            VolumeBar(exercise.volumeDone, exercise.volumeTarget, if (exercise.usePounds) "lb" else "kg", exercise.history?.lastVolume)
-        }
-        exercise.history?.let { history ->
-            Spacer(Modifier.height(6.dp))
-            Text(history.lastLine, color = KColors.Muted, fontSize = 12.sp)
-            if (history.suggestion != null && exercise.completedWorkSets == 0) {
-                Spacer(Modifier.height(8.dp))
-                NextTargetRow(history.suggestion, history.reason, history.applicable) { actions.onApplySuggestion(exerciseIndex) }
-            }
-        }
-    }
     // Set table and the actions under it.
     val table: @Composable (Boolean) -> Unit = { withHeader ->
         if (withHeader) SetHeader(exercise.weighted, exercise.usePounds, exercise.hold)
@@ -478,110 +622,30 @@ private fun ExercisePage(
         )
         Spacer(Modifier.height(if (keypadOpen) 24.dp else 40.dp))
     }
-    // Name, muscles, info button and the live watch panel drawn over the viewer.
-    val viewerOverlay: @Composable androidx.compose.foundation.layout.BoxScope.(() -> Float) -> Unit = { collapse ->
-        Column(Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = 10.dp, end = 54.dp)) {
-            Text(exercise.name, color = KColors.White, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-            Text(
-                exercise.muscles, color = KColors.Soft, fontSize = 12.sp, maxLines = 1,
-                modifier = Modifier.graphicsLayer { alpha = 1f - collapse() },
-            )
-        }
-        Box(Modifier.align(Alignment.TopEnd).size(44.dp).tapClickable { actions.onExerciseInfo(exerciseIndex) }, contentAlignment = Alignment.Center) {
-            KIcon(KIcon.Info, KColors.Soft, size = 20.dp)
-        }
-        if (!model.isPreview && exerciseIndex == model.exerciseIndex) {
-            LivePanel(
-                liveTitle, liveTelemetry,
-                Modifier.align(Alignment.BottomEnd).padding(12.dp).graphicsLayer {
-                    val k = 1f - 0.3f * collapse()
-                    scaleX = k; scaleY = k
-                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 1f)
-                },
-            )
-        }
-    }
 
     if (landscape) {
-        Row(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            // Left: the viewer takes the height that is left, the stats sit under it. While the keypad is open the
-            // pane steps aside so the set list and the keypad get the room.
-            if (!keypadOpen) Column(Modifier.weight(0.44f).fillMaxHeight()) {
-                Box(Modifier.weight(1f).fillMaxWidth().clip(KShape.Panel)) {
-                    AndroidView(
-                        factory = { animationView(exerciseIndex) },
-                        modifier = Modifier.fillMaxSize(),
-                        onRelease = ::stopAnimatedImages,
-                        update = { (it as? Exercise3DView)?.setLoad(exercise.viewerLoadKg) },
-                    )
-                    viewerOverlay { 0f }
-                }
-                Spacer(Modifier.height(8.dp))
-                Column(Modifier.verticalScroll(rememberScrollState()).heightIn(max = 150.dp)) { stats() }
+        Column(Modifier.fillMaxSize()) {
+            SetHeader(exercise.weighted, exercise.usePounds, exercise.hold)
+            val listScroll = rememberScrollState()
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            val workingIndex = if (model.isPreview) 0 else exercise.currentSetIndex.coerceAtLeast(0)
+            LaunchedEffect(workingIndex, exerciseIndex == model.exerciseIndex) {
+                // One finished set stays above the working set for context; each row is 44dp plus a 14dp rest line.
+                val target = with(density) { ((workingIndex - 1).coerceAtLeast(0) * 58).dp.roundToPx() }
+                listScroll.animateScrollTo(target, Motion.panel())
             }
-            // Right: the header stays put, the set list scrolls under it and keeps the working set in view; the rest bar stays below.
-            Column(Modifier.weight(0.56f).fillMaxHeight()) {
-                if (keypadOpen) {
-                    Text(exercise.name, color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
-                }
-                SetHeader(exercise.weighted, exercise.usePounds, exercise.hold)
-                val listScroll = rememberScrollState()
-                val density = androidx.compose.ui.platform.LocalDensity.current
-                val workingIndex = if (model.isPreview) 0 else exercise.currentSetIndex.coerceAtLeast(0)
-                LaunchedEffect(workingIndex, exerciseIndex == model.exerciseIndex) {
-                    // One finished set stays above the working set for context; each row is 44dp plus a 14dp rest line.
-                    val target = with(density) { ((workingIndex - 1).coerceAtLeast(0) * 58).dp.roundToPx() }
-                    listScroll.animateScrollTo(target, Motion.panel())
-                }
-                Column(Modifier.weight(1f).verticalScroll(listScroll)) { table(false) }
-                bottomBars()
-            }
+            Column(Modifier.weight(1f).verticalScroll(listScroll)) { table(false) }
         }
         return
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val scroll = rememberScrollState()
-        val viewerHeight = minOf(if (keypadOpen) 92.dp else 190.dp, maxHeight * 0.4f)
-        val imageHeight by animateDpAsState(viewerHeight, Motion.panel(), label = "image")
-        val density = androidx.compose.ui.platform.LocalDensity.current
-        // 0 = full viewer, 1 = flattened to half height while the list scrolls under it.
-        // Collapsed viewer is a 19.5:9 (width:height) strip.
-        val flatHeight = minOf(imageHeight, (maxWidth - 32.dp) * 9f / 19.5f)
-        val shrinkBy = (imageHeight - flatHeight).coerceAtLeast(0.dp)
-        val collapse: () -> Float = {
-            val room = with(density) { shrinkBy.toPx() }.coerceAtLeast(1f)
-            (scroll.value / room).coerceIn(0f, 1f)
-        }
-        Box(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp)) {
-                Spacer(Modifier.height(imageHeight + 10.dp))
-                Spacer(Modifier.height(6.dp))
-                stats()
-                Spacer(Modifier.height(12.dp))
-                table(true)
-            }
-            // Sticky viewer: the list scrolls under it and it flattens to half height; the model keeps its size.
-            Box(
-                Modifier.fillMaxWidth().background(KColors.Bg).padding(horizontal = 16.dp)
-                    .layout { measurable, constraints ->
-                        val full = imageHeight.roundToPx()
-                        val h = full - (shrinkBy.roundToPx() * collapse()).toInt()
-                        val placeable = measurable.measure(constraints.copy(minHeight = h, maxHeight = h))
-                        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-                    },
-            ) {
-                Box(Modifier.fillMaxSize().clip(KShape.Panel)) {
-                    AndroidView(
-                        factory = { animationView(exerciseIndex) },
-                        modifier = Modifier.align(Alignment.Center).fillMaxWidth().requiredHeight(imageHeight),
-                        onRelease = ::stopAnimatedImages,
-                        update = { (it as? Exercise3DView)?.setLoad(exercise.viewerLoadKg) },
-                    )
-                    viewerOverlay(collapse)
-                }
-            }
-        }
+    val scroll = rememberScrollState()
+    onRegisterScroll(scroll)
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp)) {
+        Spacer(Modifier.height(topSpacerHeight))
+        ExerciseStats(exercise, exerciseIndex, actions)
+        Spacer(Modifier.height(12.dp))
+        table(true)
     }
 }
 

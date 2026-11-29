@@ -22,16 +22,23 @@ import kotlin.math.abs
  */
 @SuppressLint("SetJavaScriptEnabled", "ViewConstructor")
 class Exercise3DView(
-    context: Context, exerciseId: String, private val page: String? = null, background: Int = Color.rgb(52, 50, 46),
+    context: Context,
+    private val initialExerciseId: String,
+    private val page: String? = null,
+    background: Int = Color.rgb(52, 50, 46),
     /** A kept view is reused by its owner across screens: leaving the window only pauses it, [destroyNow] ends it. */
     private val keepAlive: Boolean = false,
     initialLoadKg: Double? = null,
 ) : FrameLayout(context) {
     private val web = WebView(context)
     private var fatigueJson: String? = null
+    private var currentExerciseId = initialExerciseId
     private var loadKg = validLoad(initialLoadKg)
     private var pageReady = false
     private var destroyed = false
+    private var paused = false
+
+    val exerciseId: String get() = currentExerciseId
 
     /** Keep the latest value even when Compose updates before the page finishes loading. */
     fun setFatigue(fatigue: Map<String, Double>) {
@@ -45,11 +52,52 @@ class Exercise3DView(
         if (pageReady && !destroyed) fatigueJson?.let { web.evaluateJavascript("window.setFatigue && window.setFatigue($it)", null) }
     }
 
-    fun setLoad(kg: Double?) {
+    fun setLoad(kg: Double?, animate: Boolean = true) {
         val load = validLoad(kg)
         if (loadKg == load) return
         loadKg = load
-        paintLoad()
+        paintLoad(animate = animate && viewerVisible())
+    }
+
+    /**
+     * Morphs the shared workout viewer to [exerciseId] at the end of the current rep.
+     * Rapid calls keep only the latest target; calls before the page finishes loading wait until ready.
+     */
+    fun transitionTo(exerciseId: String) {
+        if (page != null || destroyed || exerciseId == currentExerciseId) return
+        currentExerciseId = exerciseId
+        paintTransition()
+    }
+
+    /** Told when the page refuses to morph into an id, so the owner can replace this viewer instead. */
+    var onMorphRejected: ((exerciseId: String) -> Unit)? = null
+
+    /**
+     * Updates the shared workout viewer's exercise and load together without a spurious plate tick on switch,
+     * and tells the owner when the page cannot morph into [exerciseId] so it can be replaced after the morph.
+     */
+    fun showExercise(exerciseId: String, kg: Double?, onCannotTransition: () -> Unit = {}) {
+        if (page != null || destroyed) return
+        if (exerciseId != currentExerciseId) {
+            if (!Exercise3DView.has(context, exerciseId)) { onCannotTransition(); return }
+            setLoad(kg, animate = false)
+            transitionTo(exerciseId)
+        } else {
+            setLoad(kg)
+        }
+    }
+
+    fun setPaused(paused: Boolean) {
+        if (destroyed || this.paused == paused) return
+        this.paused = paused
+        if (paused) {
+            web.onPause()
+        } else {
+            web.onResume()
+            // A move made while the screen was paused still has to show when the app comes back.
+            if (currentExerciseId != initialExerciseId) paintTransition()
+            paintLoad(animate = false)
+        }
     }
 
     private val visibleRect = Rect()
@@ -59,6 +107,15 @@ class Exercise3DView(
     private fun paintLoad(animate: Boolean = viewerVisible()) {
         if (pageReady && !destroyed && page == null) {
             web.evaluateJavascript("window.setLoad && window.setLoad($loadKg, $animate)", null)
+        }
+    }
+
+    private fun paintTransition() {
+        if (pageReady && !destroyed && page == null) {
+            web.evaluateJavascript(transitionScript(currentExerciseId)) { settled ->
+                // The page could not morph (no human clip): the owner then swaps in a fresh viewer.
+                if (settled == "false") web.post { onMorphRejected?.invoke(currentExerciseId) }
+            }
         }
     }
 
@@ -89,6 +146,7 @@ class Exercise3DView(
                 pageReady = true
                 paintFatigue()
                 paintLoad(animate = false)
+                if (currentExerciseId != initialExerciseId) paintTransition()
             }
 
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
@@ -108,13 +166,14 @@ class Exercise3DView(
         }
         addView(web, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         val loadQuery = loadKg?.let { "&kg=$it" }.orEmpty()
-        web.loadUrl(if (page != null) "https://$HOST/$page" else "https://$HOST/index.html?ex=$exerciseId$loadQuery")
+        web.loadUrl(if (page != null) "https://$HOST/$page" else "https://$HOST/index.html?ex=$initialExerciseId$loadQuery")
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        if (keepAlive && !destroyed) {
+        if (keepAlive && !destroyed && !paused) {
             web.onResume()
+            if (currentExerciseId != initialExerciseId) paintTransition() // A move made while detached still shows.
             paintLoad(animate = false) // A resumed preview must not replay a hidden edit or tick.
         }
     }
@@ -144,6 +203,43 @@ class Exercise3DView(
         private const val HOST = "app3d.local"
 
         private fun validLoad(kg: Double?) = kg?.takeIf { it.isFinite() && it >= 0.0 }
+
+        /**
+         * A JS string literal for [exerciseId], escaped the way JSON does but written here so a plain unit test
+         * can check it without the Android runtime. Non-ASCII stays as is.
+         */
+        internal fun quoteForScript(text: String): String = buildString {
+            append('"')
+            for (c in text) {
+                when {
+                    c == '"' || c == '\\' -> append('\\').append(c)
+                    c == '\n' -> append("\\n")
+                    c == '\r' -> append("\\r")
+                    c == '\t' -> append("\\t")
+                    c == '\b' -> append("\\b")
+                    c == '\u000C' -> append("\\f")
+                    c < ' ' || c == '<' || c == '>' || c == '&' || c == '\'' || c == '\u2028' || c == '\u2029' ->
+                        append("\\u").append(c.code.toString(16).padStart(4, '0'))
+                    else -> append(c)
+                }
+            }
+            append('"')
+        }
+
+        internal fun transitionScript(exerciseId: String): String {
+            val quoted = quoteForScript(exerciseId)
+            return "(function(id){" +
+                "if(window.__ready&&window.transitionTo){return window.transitionTo(id);}" +
+                "window.__pendingTransition=id;" +
+                "if(!window.__pendingTransitionPoll){" +
+                "window.__pendingTransitionPoll=setInterval(function(){" +
+                "if(window.__ready&&window.transitionTo){" +
+                "clearInterval(window.__pendingTransitionPoll);window.__pendingTransitionPoll=0;" +
+                "var next=window.__pendingTransition;window.__pendingTransition=null;" +
+                "if(next)return window.transitionTo(next);" +
+                "}},50);}" +
+                "})($quoted)"
+        }
 
         private fun mimeOf(path: String) = when (path.substringAfterLast('.', "")) {
             "html" -> "text/html"
