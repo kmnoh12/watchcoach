@@ -25,7 +25,11 @@ internal object ExerciseDefaults {
         "barbell_overhead_press", "seated_barbell_overhead_press",
     )
 
+    /** Full deadlifts rest longest; RDL, stiff-leg and rack pulls stay with the other heavy compounds. */
+    private val deadliftIds = setOf("conventional_deadlift", "sumo_deadlift", "trap_bar_deadlift")
+
     fun restGroup(exercise: ExerciseDefinition): RestMuscleGroup = when {
+        exercise.id in deadliftIds -> RestMuscleGroup.DEADLIFT
         exercise.id in heavyCompoundIds -> RestMuscleGroup.HEAVY
         exercise.bodyCategory in largeMuscleGroups -> RestMuscleGroup.LARGE
         else -> RestMuscleGroup.SMALL

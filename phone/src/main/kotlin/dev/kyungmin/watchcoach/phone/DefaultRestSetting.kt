@@ -2,9 +2,10 @@ package dev.kyungmin.watchcoach.phone
 
 import android.content.Context
 
-/** Three rest tiers. LARGE and SMALL keep their old preference keys, so a rest time the user already chose survives. */
+/** Rest tiers. LARGE and SMALL keep their old preference keys, so a rest time the user already chose survives. */
 internal enum class RestMuscleGroup(val label: String, val hint: String, val defaultSeconds: Int, val preferenceKey: String) {
-    HEAVY("고중량 복합", "벤치·T바 로우·스쿼트·레그 프레스 등", 180, "heavyCompoundRestSeconds"),
+    DEADLIFT("데드리프트", "컨벤셔널·스모·트랩바 데드리프트", 180, "deadliftRestSeconds"),
+    HEAVY("고중량 복합", "벤치·T바 로우·스쿼트·레그 프레스 등", 150, "heavyCompoundRestSeconds"),
     LARGE("대근육", "그 외 가슴·등·하체 (체스트 프레스, 풀다운 등)", 120, "largeMuscleRestSeconds"),
     SMALL("소근육", "팔·어깨·복근 등", 90, "smallMuscleRestSeconds"),
 }
@@ -33,6 +34,32 @@ internal object DefaultRestSetting {
             if (exercise.pattern == "rotation") ExerciseDefaults.restSeconds(exercise) else seconds(context, ExerciseDefaults.restGroup(exercise))
         }
         if (!changed || save()) prefs.edit().putBoolean(TIERS_APPLIED_KEY, true).commit()
+        lowerOldHeavyDefault(context, routines, save)
+    }
+
+    private const val HEAVY_150_APPLIED_KEY = "heavyRest150AppliedV1"
+
+    /**
+     * One time: the heavy-compound default went from 180 s to 150 s (deadlifts keep 180 s). Saved heavy
+     * exercises still on the old 180 s default move to the current heavy setting; other values stay.
+     */
+    private fun lowerOldHeavyDefault(context: Context, routines: List<WorkoutRoutine>, save: () -> Boolean) {
+        val prefs = context.getSharedPreferences("ui-settings", Context.MODE_PRIVATE)
+        if (prefs.getBoolean(HEAVY_150_APPLIED_KEY, false)) return
+        val changed = lowerRests(routines, from = 180) { exercise ->
+            if (ExerciseDefaults.restGroup(exercise) == RestMuscleGroup.HEAVY) seconds(context, RestMuscleGroup.HEAVY) else null
+        }
+        if (!changed || save()) prefs.edit().putBoolean(HEAVY_150_APPLIED_KEY, true).commit()
+    }
+
+    /** Sets each rest that equals [from] to [target] when [target] gives a lower value; returns whether anything changed. */
+    internal fun lowerRests(routines: List<WorkoutRoutine>, from: Int, target: (ExerciseDefinition) -> Int?): Boolean {
+        var changed = false
+        routines.forEach { routine -> routine.exercises.forEach { item ->
+            val to = target(item.exercise)
+            if (item.restSeconds == from && to != null && to < from) { item.restSeconds = to; changed = true }
+        } }
+        return changed
     }
 
     /**

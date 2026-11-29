@@ -887,7 +887,7 @@ object WorkoutData {
             ),
         ),
     ).also { routines -> routines.flatMap { it.exercises }.forEach {
-        // Starter routines rest at least their tier's time (heavy 180, large 120, small 90); a longer written value stays.
+        // Starter routines rest at least their tier's time (deadlift 180, heavy 150, large 120, small 90); a longer written value stays.
         if (it.restSeconds < ExerciseDefaults.restSeconds(it.exercise)) it.restSeconds = ExerciseDefaults.restSeconds(it.exercise)
     } }
 }

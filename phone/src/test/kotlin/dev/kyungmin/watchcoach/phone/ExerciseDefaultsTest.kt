@@ -11,12 +11,15 @@ class ExerciseDefaultsTest {
 
     @Test fun defaultRestFollowsBodyCategory() {
         val expectedByExercise = mapOf(
+            "conventional_deadlift" to 180,
+            "sumo_deadlift" to 180,
+            "romanian_deadlift_barbell" to 150,
             "leg_extension" to 120,
-            "flat_bench" to 180,
-            "flat_machine_bench_press" to 180,
-            "lying_tbar_row" to 180,
-            "barbell_squat" to 180,
-            "leg_press" to 180,
+            "flat_bench" to 150,
+            "flat_machine_bench_press" to 150,
+            "lying_tbar_row" to 150,
+            "barbell_squat" to 150,
+            "leg_press" to 150,
             "machine_chest_press_plate" to 120,
             "lat_pull_down" to 120,
             "pull_up" to 120,
@@ -32,13 +35,23 @@ class ExerciseDefaultsTest {
         assertEquals(90, ExerciseDefaults.restSeconds(exercise("unknown")))
     }
 
+    @Test fun oldHeavyDefaultMovesTo150ButDeadliftsAndCustomValuesStay() {
+        fun item(id: String, rest: Int) = RoutineExercise(WorkoutData.catalog.single { it.id == id }, mutableListOf(), rest)
+        val r = WorkoutRoutine("r", "루틴", "", "", mutableListOf(
+            item("flat_bench", 180), item("conventional_deadlift", 180), item("barbell_squat", 200), item("lat_pull_down", 180)))
+        val changed = DefaultRestSetting.lowerRests(listOf(r), from = 180) { e ->
+            if (ExerciseDefaults.restGroup(e) == RestMuscleGroup.HEAVY) 150 else null }
+        assertTrue(changed)
+        assertEquals(listOf(150, 180, 200, 180), r.exercises.map { it.restSeconds })
+    }
+
     @Test fun liftRaisesRestsToTheTierFloorAndNeverLowersThem() {
         fun routine(vararg rests: Pair<String, Int>) = WorkoutRoutine("r", "루틴", "", "", rests.map { (id, rest) ->
             RoutineExercise(WorkoutData.catalog.single { it.id == id }, mutableListOf(), rest) }.toMutableList())
         val r = routine("flat_bench" to 150, "machine_chest_press_plate" to 90, "cable_pushdown" to 75, "dumbbell_lateral_raise" to 240)
         val changed = DefaultRestSetting.liftRests(listOf(r)) { ExerciseDefaults.restSeconds(it) }
         assertTrue(changed)
-        assertEquals(listOf(180, 120, 90, 240), r.exercises.map { it.restSeconds })
+        assertEquals(listOf(150, 120, 90, 240), r.exercises.map { it.restSeconds })
         assertFalse(DefaultRestSetting.liftRests(listOf(r)) { ExerciseDefaults.restSeconds(it) })
     }
 
@@ -110,7 +123,7 @@ class ExerciseDefaultsTest {
             assertTrue(item.exercise.id, item.restSeconds >= ExerciseDefaults.restSeconds(item.exercise))
             if (item.exercise.pattern == "rotation") assertEquals(item.exercise.id, 60, ExerciseDefaults.restSeconds(item.exercise))
         }
-        assertEquals(180, routines.first { it.id == "chest_triceps" }.exercises.first { it.exercise.id == "flat_bench" }.restSeconds)
+        assertEquals(150, routines.first { it.id == "chest_triceps" }.exercises.first { it.exercise.id == "flat_bench" }.restSeconds)
     }
 
     @Test fun latestSessionCopiesEveryCompletedWorkingSetWithActualReps() {
