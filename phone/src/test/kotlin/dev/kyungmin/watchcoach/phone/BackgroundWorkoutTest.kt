@@ -22,6 +22,19 @@ class BackgroundWorkoutTest {
         paused = false, startedAtMs = 1, pausedSinceMs = 0, totalPausedMs = 0, lastSequence = 0,
         lastCompletedSetKey = null, captureStates = emptyMap(),
     )
+    @Test fun fastBackgroundChecksOnlyRunForAnActiveDeadline() {
+        val initial = snapshot()
+        assertEquals(3_000L, restWatchIntervalMs(initial, 1_000L, holdWaiting = false, manualAutoFinish = true))
+        assertEquals(250L, restWatchIntervalMs(initial, 1_000L, holdWaiting = true, manualAutoFinish = true))
+        assertEquals(3_000L, restWatchIntervalMs(initial.copy(paused = true), 1_000L, holdWaiting = true, manualAutoFinish = true))
+        val rest = initial.copy(phase = WorkoutPhase.RESTING, restEndAtMs = 60_000L)
+        assertEquals(250L, restWatchIntervalMs(rest, 1_000L, holdWaiting = false, manualAutoFinish = true))
+        val set = initial.plannedSets.first().copy(exerciseId = "leg_press", workingStartedAtMs = 1_000L, setTimerLimitMs = 30_000L)
+        val timed = initial.copy(plannedSets = listOf(set))
+        assertEquals(250L, restWatchIntervalMs(timed, 1_000L, holdWaiting = false, manualAutoFinish = true))
+        assertEquals(3_000L, restWatchIntervalMs(timed, 1_000L, holdWaiting = false, manualAutoFinish = false))
+    }
+
     private fun deliver(listener: PhoneWearListenerService, payload: String) {
         PhoneWearListenerService::class.java.getDeclaredMethod("handlePayload", String::class.java, String::class.java)
             .apply { isAccessible = true }.invoke(listener, WearSync.PATH_LIVE, payload)

@@ -1,0 +1,119 @@
+package dev.kyungmin.watchcoach.wear
+
+import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import android.os.Vibrator
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.time.Duration
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class WatchBatteryServiceTest {
+    private fun setTime(service: WearWorkoutService, field: String, time: Long) {
+        service.javaClass.getDeclaredField(field).apply { isAccessible = true }.setLong(service, time)
+    }
+
+    private fun field(service: WearWorkoutService, name: String) =
+        service.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(service)
+
+    private fun cmd(type: String, revision: Long = 0, exercise: String = "barbell_biceps_curl") = Intent()
+        .putExtra("command", type).putExtra("commandRevision", revision).putExtra("session", "battery-session")
+        .putExtra("exerciseId", exercise).putExtra("setId", "set").putExtra("attemptId", "attempt")
+        .putExtra("targetReps", 8).putExtra("restSeconds", 60)
+
+    private fun state() = shadowOf(RuntimeEnvironment.getApplication()).broadcastIntents
+        .last { it.action == WearWorkoutService.ACTION_STATE }
+
+    @Test fun shorteningRestIntoLastSecondsVibratesImmediatelyAndKeepsTheSharedDeadline() {
+        val owner = Robolectric.buildService(WearWorkoutService::class.java).create()
+        try {
+            val service = owner.get()
+            service.onStartCommand(cmd("START", 1), 0, 1)
+            val deadline = System.currentTimeMillis() + 22_000L
+            service.onStartCommand(cmd("REST", 2).putExtra("restEndAtMs", deadline), 0, 2)
+            assertEquals(22L, field(service, "lastRestCueSecond"))
+            service.onStartCommand(cmd("REST_ADJUST").putExtra("deltaSeconds", -20), 0, 3)
+            assertEquals(deadline - 20_000L, state().getLongExtra("restEndAtMs", 0))
+            assertEquals(2L, field(service, "lastRestCueSecond"))
+            assertEquals(70L, shadowOf(service.getSystemService(Vibrator::class.java)).milliseconds)
+            val tick = field(service, "restTicker") as Runnable
+            val handler = field(service, "handler") as Handler
+            assertTrue(handler.hasCallbacks(tick))
+            setTime(service, "restEndAtMs", System.currentTimeMillis() + 1_000L)
+            handler.removeCallbacks(tick)
+            tick.run()
+            assertEquals(1L, field(service, "lastRestCueSecond"))
+            setTime(service, "restEndAtMs", System.currentTimeMillis())
+            handler.removeCallbacks(tick)
+            tick.run()
+            assertEquals(0L, field(service, "lastRestCueSecond"))
+            assertFalse(handler.hasCallbacks(tick))
+            assertFalse(state().getBooleanExtra("resting", true))
+        } finally { owner.destroy() }
+    }
+
+    @Test fun reconnectRefreshesRestEvenBeforeTheHeartbeatWatchdogExpires() {
+        val owner = Robolectric.buildService(WearWorkoutService::class.java).create()
+        try {
+            val service = owner.get()
+            service.onStartCommand(cmd("START", 1), 0, 1)
+            service.onStartCommand(cmd("REST", 2).putExtra("restEndAtMs", System.currentTimeMillis() + 60_000L), 0, 2)
+            assertEquals(true, field(service, "paired"))
+            val before = field(service, "liveStateCount") as Int
+            service.onStartCommand(cmd("REST_LINK_READY"), 0, 3)
+            assertEquals(before + 1, field(service, "liveStateCount"))
+        } finally { owner.destroy() }
+    }
+
+    @Test fun pausedAutomaticEndHasNoPendingChecksAndResumeRestartsIt() {
+        val owner = Robolectric.buildService(WearWorkoutService::class.java).create()
+        try {
+            val service = owner.get()
+            val handler = field(service, "handler") as Handler
+            val tick = field(service, "setEndTicker") as Runnable
+            service.onStartCommand(cmd("START", 1), 0, 1)
+            assertTrue(handler.hasCallbacks(tick))
+            service.javaClass.getDeclaredField("measurementReady").apply { isAccessible = true }.setBoolean(service, true)
+            service.onStartCommand(cmd("PAUSE", 2), 0, 2)
+            assertFalse(handler.hasCallbacks(tick))
+            tick.run()
+            assertFalse(handler.hasCallbacks(tick))
+            service.onStartCommand(cmd("RESUME", 3), 0, 3)
+            assertTrue(state().getBooleanExtra("running", false))
+            assertTrue(handler.hasCallbacks(tick))
+        } finally { owner.destroy() }
+    }
+
+    @Test fun finishedTimedSetAndReachedHoldStopTheirServiceTicker() {
+        val owner = Robolectric.buildService(WearWorkoutService::class.java).create()
+        try {
+            val service = owner.get()
+            val handler = field(service, "handler") as Handler
+            val tick = field(service, "setClockTicker") as Runnable
+            service.onStartCommand(cmd("START", 1, "leg_press")
+                .putExtra("setClockValue", System.currentTimeMillis() + 500L), 0, 1)
+            assertTrue(handler.hasCallbacks(tick))
+            setTime(service, "setClockValue", System.currentTimeMillis())
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(true, field(service, "setClockFinished"))
+            assertFalse(handler.hasCallbacks(tick))
+            service.onStartCommand(cmd("SET", 2, "custom_hold").putExtra("setId", "hold")
+                .putExtra("holdExercise", true).putExtra("holdTargetSeconds", 1)
+                .putExtra("holdClockValue", System.currentTimeMillis()), 0, 2)
+            assertTrue(handler.hasCallbacks(tick))
+            setTime(service, "holdClockValue", System.currentTimeMillis() - 1_000L)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+            assertEquals(true, field(service, "setClockFinished"))
+            assertFalse(handler.hasCallbacks(tick))
+            assertTrue(state().getBooleanExtra("running", false))
+        } finally { owner.destroy() }
+    }
+}

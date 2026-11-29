@@ -11,7 +11,9 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import dev.kyungmin.watchcoach.core.SetClock
 import dev.kyungmin.watchcoach.core.WearSync
+import dev.kyungmin.watchcoach.core.WorkoutSnapshot
 import dev.kyungmin.watchcoach.core.WorkoutPhase
 import dev.kyungmin.watchcoach.core.WorkoutSessionReducer
 
@@ -22,6 +24,13 @@ internal fun promoteForegroundSafely(start: () -> Unit): Boolean = try {
 } catch (error: RuntimeException) {
     Log.e("WatchCoachEvent", "foreground promotion refused; durable work retained", error)
     false
+}
+
+internal fun restWatchIntervalMs(snapshot: WorkoutSnapshot?, nowMs: Long, holdWaiting: Boolean, manualAutoFinish: Boolean): Long {
+    val active = snapshot?.takeUnless { it.paused }
+    val hasDeadline = active != null && (holdWaiting || active.phase == WorkoutPhase.RESTING ||
+        SetClock.remainingMs(active, nowMs, manualAutoFinish) != null)
+    return if (hasDeadline) 250L else PhoneWorkoutService.HEARTBEAT_INTERVAL_MS
 }
 
 /**
@@ -150,22 +159,27 @@ class PhoneWorkoutService : Service() {
         val tick = object : Runnable {
             override fun run() {
                 if (stopIfIdle(SystemClock.elapsedRealtime())) return
-                sessionController.advanceRest(System.currentTimeMillis())
+                val now = System.currentTimeMillis()
+                sessionController.advanceRest(now)
                     .onSuccess { if (it != null) publishSessionChanged(this@PhoneWorkoutService) }
                     .onFailure { Log.e("WatchCoachEvent", "background rest transition failed", it) }
                 val snapshot = sessionStore.loadActive().getOrNull()
-                val elapsed = snapshot?.let { dev.kyungmin.watchcoach.core.SetClock.holdElapsedMs(it, System.currentTimeMillis()) }
-                if (elapsed != null && !snapshot.paused) {
+                val elapsed = snapshot?.takeUnless { it.paused }?.let { SetClock.holdElapsedMs(it, now) }
+                var holdWaiting = false
+                if (elapsed != null) {
                     val set = dev.kyungmin.watchcoach.core.WorkoutSessionReducer.nextPendingSet(snapshot)!!
                     val key = "${snapshot.sessionId}:${set.setId}:${set.attemptId}"
                     val buzz = getSharedPreferences("hold-target-haptic", MODE_PRIVATE)
-                    if (elapsed >= (set.targetDurationSeconds ?: 30) * 1000L && buzz.getString("attempt", "") != key) {
-                        buzz.edit().putString("attempt", key).apply()
-                        getSystemService(android.os.Vibrator::class.java)?.vibrate(android.os.VibrationEffect.createOneShot(120, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+                    if (buzz.getString("attempt", "") != key) {
+                        holdWaiting = elapsed < (set.targetDurationSeconds ?: 30) * 1000L
+                        if (!holdWaiting) {
+                            buzz.edit().putString("attempt", key).apply()
+                            getSystemService(android.os.Vibrator::class.java)?.vibrate(android.os.VibrationEffect.createOneShot(120, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+                        }
                     }
                 }
-                val resting = snapshot?.phase == WorkoutPhase.RESTING && !snapshot.paused
-                handler.postDelayed(this, if (elapsed != null || resting || snapshot?.let { dev.kyungmin.watchcoach.core.SetClock.remainingMs(it, System.currentTimeMillis()) != null } == true || snapshot?.plannedSets?.any { it.unilateral?.holdsRest == true } == true) 250L else HEARTBEAT_INTERVAL_MS)
+                handler.postDelayed(this, restWatchIntervalMs(snapshot, now, holdWaiting,
+                    ManualAutoFinishSetting.isEnabled(this@PhoneWorkoutService)))
             }
         }
         restTicker = tick
@@ -249,7 +263,7 @@ class PhoneWorkoutService : Service() {
         const val ACTION_SESSION_CHANGED = "dev.kyungmin.watchcoach.phone.SESSION_CHANGED"
         private const val CHANNEL_ID = "watchcoach_workout"
         private const val NOTIFICATION_ID = 4101
-        private const val HEARTBEAT_INTERVAL_MS = 3_000L
+        internal const val HEARTBEAT_INTERVAL_MS = 3_000L
         private const val IDLE_DELIVERY_GRACE_MS = 30_000L
 
         fun retryPending(context: android.content.Context) {

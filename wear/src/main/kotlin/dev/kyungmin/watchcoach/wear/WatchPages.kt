@@ -151,6 +151,12 @@ internal class JogBar(context: Context) : View(context) {
     private var armed = true
     private var back: ValueAnimator? = null
 
+    fun stopUiAnimation() {
+        back?.cancel()
+        offset = 0f
+        invalidate()
+    }
+
     private fun u() = width / 336f // the bar is 336 design units wide (design 4a)
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -279,8 +285,10 @@ internal class ZoneBar(context: Context) : View(context) {
         }
         canvas.restore()
     }
+    fun stopUiAnimation() { transition?.end(); transition = null }
+
     override fun onDetachedFromWindow() {
-        transition?.end(); transition = null
+        stopUiAnimation()
         super.onDetachedFromWindow()
     }
     private companion object { val ZONE_SAMPLE_BPM = intArrayOf(100, 120, 140, 160, 180) }
@@ -332,6 +340,10 @@ internal class EditPageView(context: Context) : Grid432(context) {
     }
 
     /** A long press keeps repeating the step, quickly enough to cover a large change. */
+    fun stopUiAnimations() {
+        handler.removeCallbacksAndMessages(null)
+    }
+
     private fun holdToRepeat(view: View, step: () -> Unit) {
         var repeating = false
         val tick = object : Runnable { override fun run() { repeating = true; step(); handler.postDelayed(this, 90) } }
@@ -433,8 +445,14 @@ internal class AuxPageView(context: Context) : Grid432(context) {
     val chevronUp = place(ChevronView(context, true), 199, 14, 233, 31)
     private var colorTransition: ValueAnimator? = null
     init { setBackgroundColor(Color.BLACK) }
-    override fun onDetachedFromWindow() {
+    fun stopUiAnimations() {
         colorTransition?.end(); colorTransition = null
+        zoneBar.stopUiAnimation()
+        heart.show(0)
+    }
+
+    override fun onDetachedFromWindow() {
+        stopUiAnimations()
         super.onDetachedFromWindow()
     }
 

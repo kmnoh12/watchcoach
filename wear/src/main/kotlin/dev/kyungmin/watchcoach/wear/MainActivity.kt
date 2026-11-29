@@ -151,21 +151,30 @@ class MainActivity : Activity() {
     private val workoutControls by lazy { WatchWorkoutOutbox(this) }
     private var tempoEnabled = false
     private var tempoHint = ""
-    private val restUiTicker = object : Runnable {
-        override fun run() {
-            if (!resting) return
-            if (updateUi()) handler.postDelayed(this, 250L)
+    private var uiVisible = true
+    private val restUiTicker = Runnable { updateUi() }
+
+    private fun scheduleClockUi() {
+        handler.removeCallbacks(restUiTicker)
+        if (!uiVisible || paused) return
+        val now = System.currentTimeMillis()
+        val left = clockLeft(now)
+        val timingSet = running || runtimePhase == "OTHER_SIDE_WORKING"
+        val delay = when {
+            resting && restEndAtMs > now -> countdownBoundary(restEndAtMs - now)
+            timingSet && holdExercise && holdElapsedMs >= 0 -> 1_000L - holdTime(now) % 1_000L
+            timingSet && left > 0 -> countdownBoundary(left)
+            else -> return
         }
+        handler.postDelayed(restUiTicker, delay)
     }
+
+    private fun countdownBoundary(leftMs: Long) = (leftMs % 1_000L).takeIf { it > 0L } ?: 1_000L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         otaCoordinator = dev.kyungmin.watchcoach.updates.OtaCoordinator.get(this)
         setContentView(buildUi())
-        unsubscribeUpdates = otaCoordinator.observe { state ->
-            updateStateText?.text = state.message
-            updateStateText?.visibility = if (otaCoordinator.store.local()?.phase == dev.kyungmin.watchcoach.updates.OtaPhase.USER_ACTION_REQUIRED) View.VISIBLE else View.GONE
-        }
         emulatorBridge.start()
         startServiceSafely(Intent(this, WearCommandService::class.java))
         startServiceSafely(Intent(this, WearWorkoutService::class.java))
@@ -259,13 +268,18 @@ class MainActivity : Activity() {
         }
         updateScreenPolicy()
         if (updateUi() && ::failureNotice.isInitialized) failureNotice.visibility = View.GONE
-        handler.removeCallbacks(restUiTicker)
-        if (resting) handler.post(restUiTicker)
     }
 
     override fun onResume() {
         super.onResume()
+        uiVisible = true
         sideDecisionVisible = true
+        unsubscribeUpdates = otaCoordinator.observe { state ->
+            if (uiVisible) {
+                updateStateText?.text = state.message
+                updateStateText?.visibility = if (otaCoordinator.store.local()?.phase == dev.kyungmin.watchcoach.updates.OtaPhase.USER_ACTION_REQUIRED) View.VISIBLE else View.GONE
+            }
+        }
         // Refresh the live workout phase after returning to the screen.
         startServiceSafely(Intent(this, WearWorkoutService::class.java).putExtra(WearWorkoutService.EXTRA_COMMAND, "QUERY"))
         updateScreenPolicy()
@@ -276,18 +290,36 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        uiVisible = false
         sideDecisionVisible = false
         handler.removeCallbacks(sideDecisionTimeout)
-        otaCoordinator.detach(this)
         handler.removeCallbacks(clockTicker)
+        handler.removeCallbacks(restUiTicker)
+        handler.removeCallbacks(preparationFlashEnd)
+        handler.removeCallbacks(calibrationDoneEnd)
+        unsubscribeUpdates?.invoke()
+        unsubscribeUpdates = null
+        otaCoordinator.detach(this)
+        hideSetDone(immediate = true)
+        setDone.check.finish()
+        setDone.seekEntrance(1f)
+        calibrationView.stopUiAnimations()
+        restMorphAnimator?.end()
+        face.clearSetRestMorph()
+        face.heart.show(0)
+        face.value.animate().cancel()
+        face.value.translationY = 0f
+        face.valueGhost.animate().cancel()
+        face.valueGhost.alpha = 0f
+        lastCountShown = ""
+        restRing.stopUiAnimations()
+        pager.show(pager.page)
+        face.jog.stopUiAnimation()
+        face.restPause.stopUiAnimation()
+        face.restSkip.stopUiAnimation()
+        editPage.stopUiAnimations()
+        auxPage.stopUiAnimations()
         super.onPause()
-    }
-
-    override fun onStop() {
-        // The host relay and timers are intentionally kept alive across the
-        // screen-off/launcher transition. A real session must not stop merely
-        // because the round display is no longer foregrounded.
-        super.onStop()
     }
 
     override fun onDestroy() {
@@ -421,7 +453,7 @@ class MainActivity : Activity() {
             else -> return
         }
         lastFinishedSetNumber = finished.setNumber
-        if ((finished.reps ?: 0) <= 0) return
+        if ((finished.reps ?: 0) <= 0 || !uiVisible) return
         val record = SetRecord.from(intent, finished.setId)
         if (record != null) tally.noteRecord(finished.sessionId, finished.exerciseId)
         showSetDone(finished.copy(record = record), switching = false)
@@ -671,9 +703,10 @@ class MainActivity : Activity() {
     }
 
     private fun updateScreenPolicy() {
-        // The open app must remain visible while waiting for the phone too.
-        // This window flag only keeps the display awake while this activity is foregrounded.
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // Keep the workout and rest screens awake. A paused rest still displays its rest controls.
+        val keepOn = resting || restPaused || !paused && (running || sessionId.isNotBlank() && setId.isNotBlank())
+        if (keepOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // Dim only while a set is actively being measured; rest, pause and idle use the normal brightness.
         val dim = running && !resting && !paused
         if (dim != screenDimmed) {
@@ -702,7 +735,13 @@ class MainActivity : Activity() {
         checkNotNull(startService(request)) { "Service was not found" }
     }
 
-    private fun updateUi(): Boolean = uiBoundary("render") { renderUi() }
+    private fun updateUi(): Boolean {
+        if (!uiVisible) return true
+        return uiBoundary("render") {
+            renderUi()
+            scheduleClockUi()
+        }
+    }
 
     private fun renderUi() {
         if (!::face.isInitialized) return
@@ -728,7 +767,8 @@ class MainActivity : Activity() {
         val leavingSetClock = face.setTiming && resting
         if (leavingSetClock) face.prepareSetRestMorph()
         else if (!resting) face.clearSetRestMorph()
-        val setTiming = active && !resting && (setClockRemaining >= 0 || holdExercise && holdElapsedMs >= 0)
+        val setTiming = active && !resting && (running || paused || runtimePhase == "OTHER_SIDE_WORKING") &&
+            (setClockRemaining >= 0 || holdExercise && holdElapsedMs >= 0)
         face.setTiming = setTiming
         face.jog.accent = if (setTiming) WatchWorkoutFace.SAGE else WatchWorkoutFace.YELLOW
         face.primary(if (resting || setTiming) 2 else if (active) 0 else 1)
@@ -925,12 +965,14 @@ class MainActivity : Activity() {
         if (!active) face.heart.show(0)
         restRing.timerColor = if (setTiming) WatchWorkoutFace.SAGE else WatchWorkoutFace.YELLOW
         if (setTiming && holdExercise) {
-            restRing.setProgress((holdTime(now).toFloat() / (holdTargetSeconds.coerceAtLeast(1) * 1000L)).coerceIn(0f, 1f)); restRing.visibility = View.VISIBLE
+            restRing.setTimedProgress((holdTime(now) / 1_000L).toFloat() / holdTargetSeconds.coerceAtLeast(1))
+            restRing.visibility = View.VISIBLE
         } else if (setTiming) {
-            val end = now + clockLeft(now)
-            restRing.setWindow(end - setClockTotal, end); restRing.visibility = View.VISIBLE
+            restRing.setCountdown(clockLeft(now), setClockTotal)
+            restRing.visibility = View.VISIBLE
         } else if (resting && restEnd(now) > now) {
-            restRing.setWindow(restEnd(now) - restSeconds.coerceAtLeast(1) * 1_000L, restEnd(now)); restRing.visibility = View.VISIBLE
+            restRing.setCountdown(restEnd(now) - now, restSeconds.coerceAtLeast(1) * 1_000L)
+            restRing.visibility = View.VISIBLE
         } else if (active && !resting && !paused && count != null && targetReps > 0) {
             restRing.setProgress(count.toFloat() / targetReps); restRing.visibility = View.VISIBLE
         } else restRing.visibility = View.GONE
@@ -1187,17 +1229,23 @@ class MainActivity : Activity() {
             color = WatchWorkoutFace.YELLOW
         }
         var timerColor = WatchWorkoutFace.YELLOW
-        private var startAtMs = 0L
-        private var endAtMs = 0L
+            set(value) { if (field != value) { field = value; invalidate() } }
         private var progress: Float? = null
+        private var timedProgress = 0f
         /** 0 while the rest runs, 1 when it is paused: the yellow arc drops to 35 % (design 4-1), the rim behind it stays. */
         var fade = 0f
             set(value) { if (field != value) { field = value; invalidate() } }
 
-        fun setWindow(startAtMs: Long, endAtMs: Long) {
-            this.startAtMs = startAtMs
-            this.endAtMs = endAtMs
+        fun setCountdown(leftMs: Long, totalMs: Long) {
+            val displayedMs = (leftMs.coerceAtLeast(0L) + 999L) / 1_000L * 1_000L
+            setTimedProgress(displayedMs.toFloat() / totalMs.coerceAtLeast(1))
+        }
+
+        fun setTimedProgress(fraction: Float) {
+            val clamped = fraction.coerceIn(0f, 1f)
+            if (progress == null && timedProgress == clamped) return
             progress = null
+            timedProgress = clamped
             invalidate()
         }
 
@@ -1238,16 +1286,14 @@ class MainActivity : Activity() {
                 start()
             }
         }
-        override fun onDetachedFromWindow() { sweepAnimator?.cancel(); lapAnimator?.cancel(); super.onDetachedFromWindow() }
+        fun stopUiAnimations() { sweepAnimator?.end(); lapAnimator?.end() }
+        override fun onDetachedFromWindow() { stopUiAnimations(); super.onDetachedFromWindow() }
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
-            val now = System.currentTimeMillis()
-            val total = endAtMs - startAtMs
-            val remaining = (endAtMs - now).coerceAtLeast(0L)
             val measured = progress
-            if (measured == null && (total <= 0L || remaining <= 0L)) return
-            val fraction = if (measured != null) measured.coerceIn(0f, 1f) else (remaining.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+            if (measured == null && timedProgress <= 0f) return
+            val fraction = measured?.coerceIn(0f, 1f) ?: timedProgress
             // A real round Wear display is normally square. Some emulator profiles
             // expose a tall canvas, so use the top square display region instead of
             // centering the ring in the entire scrollable-height surface.
@@ -1292,7 +1338,6 @@ class MainActivity : Activity() {
             paint.alpha = (255 * (1f - .65f * fade)).toInt()
             canvas.drawArc(oval, -90f, 360f * fraction, false, paint)
             paint.alpha = 255
-            postInvalidateOnAnimation()
         }
     }
 

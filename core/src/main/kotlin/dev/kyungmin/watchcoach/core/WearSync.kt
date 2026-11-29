@@ -180,8 +180,15 @@ object WearSync {
 
     fun hello(device: String): String = listOf("1", device, System.currentTimeMillis()).joinToString("|")
 
-    fun heartbeat(device: String): String =
-        listOf("1", device, System.currentTimeMillis()).joinToString("|")
+    fun heartbeat(device: String, compactRest: Boolean = false): String =
+        listOf("1", device, System.currentTimeMillis()).joinToString("|") +
+            if (compactRest) "|COMPACT_REST_V1" else ""
+
+    fun supportsCompactRest(heartbeat: String): Boolean {
+        val fields = parse(heartbeat)
+        return fields.getOrNull(0) == "1" && fields.getOrNull(1) == "phone" &&
+            fields.getOrNull(3) == "COMPACT_REST_V1"
+    }
 
     fun watchUiReady(sessionId: String = ""): String = listOf("1", sessionId, System.currentTimeMillis()).joinToString("|")
 

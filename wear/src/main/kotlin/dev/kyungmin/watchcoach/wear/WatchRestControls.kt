@@ -93,7 +93,8 @@ internal class RestPill(context: Context, private val skip: Boolean) : View(cont
         info.className = "android.widget.Button"
     }
 
-    override fun onDetachedFromWindow() { pressAnimator?.cancel(); super.onDetachedFromWindow() }
+    fun stopUiAnimation() { pressAnimator?.end() }
+    override fun onDetachedFromWindow() { stopUiAnimation(); super.onDetachedFromWindow() }
 
     override fun onDraw(canvas: Canvas) {
         val sign = caption in setOf("−", "+")

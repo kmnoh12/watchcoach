@@ -219,7 +219,8 @@ internal class RollingNumberView(context: Context, private val windowUnits: Floa
     }
 
     fun setColor(color: Int) { if (paint.color != color) { paint.color = color; invalidate() } }
-    override fun onDetachedFromWindow() { animator?.cancel(); progress = 1f; super.onDetachedFromWindow() }
+    fun stopUiAnimation() { animator?.end() }
+    override fun onDetachedFromWindow() { stopUiAnimation(); super.onDetachedFromWindow() }
 
     override fun onDraw(canvas: Canvas) {
         val k = height / windowUnits

@@ -87,6 +87,14 @@ internal class CalibrationView(context: Context) : Grid432(context) {
     private var litSegments = 0
     private var pendingLit: Runnable? = null
 
+    fun stopUiAnimations() {
+        fillAnimator?.end()
+        pendingLit?.let { removeCallbacks(it); it.run() }
+        check.finish()
+        countdown.stopUiAnimation()
+        count.stopUiAnimation()
+    }
+
     init {
         setBackgroundColor(Color.BLACK); setWillNotDraw(false)
         placeText(clock, 116, 316, 63.9f)

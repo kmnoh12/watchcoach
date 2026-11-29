@@ -21,7 +21,10 @@ class WearCommandService : WearableListenerService() {
     override fun onCreate() {
         super.onCreate()
         dev.kyungmin.watchcoach.updates.OtaCoordinator.get(this).recover()
-        if (Build.FINGERPRINT.contains("generic", true) || Build.MODEL.contains("sdk_gwear", true)) emulatorBridge = EmulatorBridgeClient(::handlePayload).also { it.start() }
+        if (Build.FINGERPRINT.contains("generic", true) || Build.MODEL.contains("sdk_gwear", true)) emulatorBridge = EmulatorBridgeClient { path, payload ->
+            observeRestHeartbeat(path, payload, RestTelemetry.EMULATOR_PEER)
+            handlePayload(path, payload)
+        }.also { it.start() }
         sendPairHello()
     }
 
@@ -37,7 +40,9 @@ class WearCommandService : WearableListenerService() {
             receivePatternProfile(String(event.data), event.sourceNodeId)
             return
         }
-        handlePayload(event.path, String(event.data))
+        val payload = String(event.data)
+        observeRestHeartbeat(event.path, payload, event.sourceNodeId)
+        handlePayload(event.path, payload)
     }
 
     override fun onDataChanged(events: com.google.android.gms.wearable.DataEventBuffer) {
@@ -47,6 +52,16 @@ class WearCommandService : WearableListenerService() {
     override fun onPeerConnected(peer: com.google.android.gms.wearable.Node) {
         super.onPeerConnected(peer)
         dev.kyungmin.watchcoach.updates.OtaCoordinator.get(this).recover()
+        if (hasPendingWorkout()) dispatchCommand("REST_LINK_READY", emptyList())
+    }
+
+    override fun onPeerDisconnected(peer: com.google.android.gms.wearable.Node) {
+        super.onPeerDisconnected(peer)
+        RestTelemetry.peers.forget(peer.id)
+    }
+
+    private fun observeRestHeartbeat(path: String, payload: String, nodeId: String) {
+        if (path == WearSync.PATH_HEARTBEAT) RestTelemetry.peers.onHeartbeat(nodeId, payload, android.os.SystemClock.elapsedRealtime())
     }
 
     private fun handlePayload(path: String, payload: String) {
