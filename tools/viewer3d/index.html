@@ -1229,7 +1229,8 @@ function qViewDir(human, spec, view, models, keep) {
   for (const m of models) m.group.traverseVisible(o => { if (o.isMesh && o !== human.mesh) blockers.push(o); });
   const ray = new THREE.Raycaster(); let best = null;
   const turns = spec.lockYaw ? [0] : [0, 20, -20, 40, -40];
-  for (const sign of [1, -1]) for (const turn of turns) {
+  const signs = spec.side ? [Math.sign(spec.side)] : [1, -1];   // side: pin the camera to one side of the body
+  for (const sign of signs) for (const turn of turns) {
     const d = sideDir(sign, turn); if (!d) continue;
     const eye = view.center.clone().addScaledVector(d, view.distance);
     let hidden = 0;
@@ -1330,6 +1331,7 @@ function camSpec(id, overrides) {
   if (q.has("zoom")) spec.zoom = +q.get("zoom");
   if (q.has("focus")) spec.focus = q.get("focus");
   if (q.has("lockYaw")) spec.lockYaw = q.get("lockYaw") !== "0";
+  if (q.has("side")) spec.side = +q.get("side");
   return spec;
 }
 function exerciseView(id, models, a, overrides = false) {

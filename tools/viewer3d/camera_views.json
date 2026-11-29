@@ -1018,8 +1018,10 @@
   "elev": 0
  },
  "single_arm_cable_reverse_fly": {
-  "yaw": 120,
-  "elev": 12
+  "yaw": 125,
+  "elev": 15,
+  "side": -1,
+  "lockYaw": true
  },
  "single_arm_cable_seated_row": {
   "yaw": 90,
