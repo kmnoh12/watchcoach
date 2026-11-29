@@ -65,6 +65,14 @@ def verify_skin(rows, clock, skin, acts, faces, *, surface_seat=False):
     static = SkinSweep(skin, faces)
     for row in rows:
         q, sc, pos = row["quats"], row["sc"], row["pos"]
+        if row["name"].split(".")[0] == "pulley" and not np.allclose(q, q[0], atol=3e-5):
+            # The assist sheaves spin on fixed bearings. Enclose every intermediate
+            # rotation, not just the poses at which the wheel was exported.
+            if np.allclose(pos, pos[0], atol=1e-8) and np.allclose(sc, sc[0], atol=1e-8):
+                radius = np.linalg.norm(row["verts"] * sc[0], axis=1).max()
+                corners = np.array(np.meshgrid(*[[-radius, radius]] * 3)).reshape(3, -1).T
+                if static.clear(corners + pos[0], margin=.0001):
+                    continue
         if not np.allclose(q, q[0], atol=3e-5) or not np.allclose(sc, sc[0], atol=3e-5):
             raise ValueError(f"{row['name']}: tower part has a non-translational track")
         mesh = Rotation.from_quat(q[0]).apply(row["verts"]*sc[0])

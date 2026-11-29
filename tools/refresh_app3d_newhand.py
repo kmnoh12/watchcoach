@@ -54,6 +54,7 @@ def main():
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_rotary_torso.py"), str(stage)], check=True)
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_pendulum_pec.py"), str(stage)], check=True)
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_smith_decline.py"), str(stage)], check=True)
+    subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_assist_stations.py"), str(stage)], check=True)
     subprocess.run([sys.executable, str(REPO / "tools/upgrade_app3d_machines.py"),
                     "--viewer-dir", str(stage), "--stage1", "--plates"], check=True)
     subprocess.run([sys.executable, str(REPO / "tools/upgrade_app3d_cable_towers.py"), str(stage)], check=True)
