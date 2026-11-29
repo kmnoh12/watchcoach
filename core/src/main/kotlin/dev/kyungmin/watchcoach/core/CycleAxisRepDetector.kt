@@ -32,6 +32,8 @@ class CycleAxisRepDetector(
     private val phaseKernel: Boolean = true,
     /** When true, skip the gyroscope candidate so forearm pitch wiggle cannot mask a clean linear rowing stroke. */
     private val dynOnly: Boolean = false,
+    /** A primed lateral raise must show real angular travel before a gyro peak can count as its first return. */
+    private val requireOpeningRotation: Boolean = false,
 ) {
     companion object {
         private const val MIN_SAMPLE_GAP_NS = 38_000_000L
@@ -56,6 +58,9 @@ class CycleAxisRepDetector(
         private const val MAX_MEDIAN_S = 7.0
         private const val GYRO_AMPLITUDE_FLOOR = 0.4 // rad/s
         private const val DYN_AMPLITUDE_FLOOR = 1.5 // m/s^2
+
+        private const val MIN_OPENING_ROTATION_RAD = 0.20
+        private const val MAX_ROTATION_SAMPLE_GAP_NS = 100_000_000L
 
         /** How long the first report waits for the return lobe before falling back to the lift peak. */
         private const val RETURN_WAIT_NS = 3_000_000_000L
@@ -93,7 +98,9 @@ class CycleAxisRepDetector(
 
     private data class KernelLock(val gyroSource: Boolean, val sign: Int)
     private data class PhaseEvent(val event: ProfiledMotionRepEvent, val emittedNs: Long, val lock: KernelLock?)
-    private val phases = if (phaseKernel) emptyList() else List(4) { CycleAxisRepDetector(countOnReturn, true, dynOnly) }
+    private val phases = if (phaseKernel) emptyList() else List(4) {
+        CycleAxisRepDetector(countOnReturn, true, dynOnly, requireOpeningRotation)
+    }
     private val phaseEvents = Array(4) { ArrayDeque<PhaseEvent>() }
     private val phaseLocks = arrayOfNulls<KernelLock>(4)
     private var phaseSamples = 0
@@ -379,6 +386,9 @@ class CycleAxisRepDetector(
         for (peak in chosen.peaksNs) {
             if (peak > nowNs - confirmNs) break
             val delivered = lastPeakNs
+            if (delivered == null && requireOpeningRotation && primeEndNs != Long.MIN_VALUE && chosen.gyroSource &&
+                !hasOpeningRotationAt(peak)
+            ) continue
             // The pull and return lobes of the very first rep can both stand out; a real second rep is never that close.
             val separation = if (delivered != null && !secondDelivered) FIRST_PAIR_SEPARATION_NS else MIN_SEPARATION_NS
             if (delivered != null && peak - delivered < separation) continue
@@ -389,6 +399,30 @@ class CycleAxisRepDetector(
             lastPeakNs = peak
             if (!locked) { locked = true; lockedGyro = chosen.gyroSource; lockedSign = chosen.sign }
         }
+    }
+
+    /**
+     * Opposite projected peaks can come from a short wrist adjustment after the ready buzz. Check
+     * the angular travel in the uncentered gyro samples before allowing those peaks to lock the phase.
+     */
+    private fun hasOpeningRotationAt(peakNs: Long): Boolean {
+        val rotation = DoubleArray(3)
+        var previousNs = primeEndNs
+        for (i in 0 until count) {
+            val t = times[i]
+            if (t <= primeEndNs) continue
+            if (t > peakNs) break
+            val gapNs = t - previousNs
+            previousNs = t
+            if (gapNs > MAX_ROTATION_SAMPLE_GAP_NS) {
+                rotation.fill(0.0)
+                continue
+            }
+            val seconds = gapNs / 1e9
+            for (axis in rotation.indices) rotation[axis] += gyro[axis].data[i] * seconds
+            if (rotation.sumOf { it * it } >= MIN_OPENING_ROTATION_RAD * MIN_OPENING_ROTATION_RAD) return true
+        }
+        return false
     }
 
     private fun learnedReturnNs(chosen: Candidate, peakNs: Long): Long {

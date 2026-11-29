@@ -138,10 +138,11 @@ class ProfiledMotionRepDetector(
         )
     }
 
+    private val measurementRecipe = ExerciseMeasurementContracts.resolve(profile.exerciseId).recipe
     private val legacyLobes = profile.id.substringBefore('+') == profile.family.legacyAlgorithmId
     private val press = if (!legacyLobes &&
         profile.family in setOf(MotionFamily.PRESS_RETURN, MotionFamily.TRANSLATION_PRESS_RETURN) &&
-        ExerciseMeasurementContracts.resolve(profile.exerciseId).recipe == MeasurementRecipe.CHEST_PRESS
+        measurementRecipe == MeasurementRecipe.CHEST_PRESS
     ) AdaptivePressDetector(profile.family == MotionFamily.TRANSLATION_PRESS_RETURN) else null
     val rackSettled: Boolean get() = press?.rackSettled == true
 
@@ -158,8 +159,7 @@ class ProfiledMotionRepDetector(
     ) RowReturnStopDetector(dynOnly = profile.exerciseId in DYN_ONLY_ROWS) else null
     private val cycleCountOnReturn = profile.family == MotionFamily.CYCLE_AXIS_RETURN &&
         hingeCounter == null && rowReturnStopCounter == null && (
-        ExerciseMeasurementContracts.resolve(profile.exerciseId).recipe in
-            setOf(MeasurementRecipe.LATERAL_RAISE, MeasurementRecipe.ROW) ||
+        measurementRecipe in setOf(MeasurementRecipe.LATERAL_RAISE, MeasurementRecipe.ROW) ||
             profile.exerciseId in SEATED_ROWS || profile.exerciseId in RETURN_COUNTED
     )
     private val cycleCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN &&
@@ -168,6 +168,7 @@ class ProfiledMotionRepDetector(
         countOnReturn = cycleCountOnReturn,
         phaseKernel = false,
         dynOnly = profile.exerciseId in DYN_ONLY_ROWS,
+        requireOpeningRotation = measurementRecipe == MeasurementRecipe.LATERAL_RAISE,
     ) else null
     private val arcCounter = if (profile.family == MotionFamily.ARC_RETURN) ForearmRotationRepDetector(profile) else null
     private val excursionCounter = if (press == null && !legacyLobes &&
