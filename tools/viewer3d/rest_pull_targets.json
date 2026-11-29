@@ -149,30 +149,7 @@
     "side_skid.001": [72, "base_runner__002"]
   },
   "pullover_machine": {
-    "cable": [2, "cable_segment__001"],
-    "cable.001": [3, "cable_segment__001"],
-    "cable.002": [4, "cable_segment__001"],
-    "floor_rail": [5, "base_runner__001"],
-    "floor_rail.001": [6, "base_runner__001"],
-    "foot": [7, "frame_foot__002"],
-    "foot.001": [8, "frame_foot__002"],
-    "foot.002": [9, "frame_foot__002"],
-    "foot.003": [10, "frame_foot__002"],
-    "front_upright": [11, "frame_post__003"],
-    "front_upright.001": [12, "frame_post__003"],
-    "grip_bar": [18, "hand_grip__012"],
-    "rounded_lever": [21, "lever_arm__011"],
-    "rounded_lever.001": [22, "lever_arm__012"],
-    "pivot_axle_support": [31, "bearing_mount__006"],
-    "pivot_axle_support.001": [32, "bearing_mount__006"],
-    "pivot_brace": [35, "frame_brace__002"],
-    "pivot_brace.001": [36, "frame_brace__002"],
-    "rear_crossbar": [41, "frame_crossbeam__004"],
-    "rear_crossbar.001": [42, "frame_crossbeam__004"],
-    "rear_upright": [43, "frame_post__003"],
-    "rear_upright.001": [44, "frame_post__003"],
-    "top_rail": [50, "frame_rail__003"],
-    "top_rail.001": [51, "frame_rail__003"]
+    "grip_bar": [3, "hand_grip__012"]
   },
   "seated_row_machine": {
     "base.001": [3, "base_beam__010"],
@@ -220,9 +197,6 @@
     "tower_foot.001": [57, "frame_foot__002"]
   },
   "shrug_machine": {
-    "back_stay": [1, "frame_brace__001"],
-    "crossmember": [4, "frame_crossbeam__001"],
-    "crossmember.001": [5, "frame_crossbeam__001"],
     "foot": [6, "frame_foot__001"],
     "foot.001": [7, "frame_foot__001"],
     "grip": [8, "hand_grip__001"],

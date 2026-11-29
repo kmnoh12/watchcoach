@@ -170,26 +170,6 @@
     "thigh_roller": [105, "leg_roller__001"],
     "thigh_roller.001": [106, "leg_roller__001"]
   },
-  "pullover_machine": {
-    "guide_rod": [13, "weight_guide__005"],
-    "guide_rod.001": [14, "weight_guide__005"],
-    "lead_pulley_bracket": [17, "pulley_bracket__001"],
-    "selector_pin": [26, "selector_pin__007"],
-    "weight_plate.005": [27, "selected_stack_plate__001"],
-    "weight_plate.006": [28, "selected_stack_plate__001"],
-    "weight_plate.007": [29, "selected_stack_plate__001"],
-    "weight_plate.008": [30, "selected_stack_plate__001"],
-    "pulley": [37, "pulley_wheel__002"],
-    "pulley.001": [38, "pulley_wheel__002"],
-    "pulley_hub": [39, "pulley_hub__002"],
-    "pulley_hub.001": [40, "pulley_hub__007"],
-    "stack_cap": [47, "shroud_cap__001"],
-    "weight_plate": [53, "rest_stack_plate__001"],
-    "weight_plate.001": [54, "rest_stack_plate__001"],
-    "weight_plate.002": [55, "rest_stack_plate__001"],
-    "weight_plate.003": [56, "rest_stack_plate__001"],
-    "weight_plate.004": [57, "rest_stack_plate__001"]
-  },
   "seated_row_machine": {
     "chest_pad": [6, "chest_pad__008"],
     "mopt_seat_stem": [15, "seat_post__007"],

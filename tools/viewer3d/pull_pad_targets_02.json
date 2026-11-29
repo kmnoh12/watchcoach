@@ -109,19 +109,11 @@
       "back_pad__003"
     ],
     "headrest": [
-      15,
+      1,
       "head_pad__001"
     ],
-    "triceps_cushion": [
-      23,
-      "arm_pad__003"
-    ],
-    "triceps_cushion.001": [
-      24,
-      "arm_pad__003"
-    ],
     "seat": [
-      45,
+      2,
       "seat_pad__002"
     ]
   },

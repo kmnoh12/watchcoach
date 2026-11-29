@@ -46,6 +46,7 @@
   "plate_front_raise": {"0":"plate_face"},
   "plate_pinch": {"0":"bumper_with_bore","1":"bumper_with_bore.001"},
   "plate_row": {"23":"plate.016","24":"plate.017","33":"plate.018","34":"plate.019"},
+  "pullover_machine": {"20":"plate","34":"plate.001"},
   "plate_row~m=single": {"23":"plate.016","24":"plate.017"},
   "power_clean": {"3":"plate","4":"plate.001"},
   "pulldown_machine~m=plate": {"22":"loaded_plate","23":"loaded_plate.001","24":"loaded_plate.002","34":"loaded_plate.003","35":"loaded_plate.004","36":"loaded_plate.005"},

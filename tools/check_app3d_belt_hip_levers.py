@@ -31,7 +31,7 @@ def sampled(vertices, trs, keys, times):
     return (vertices * s[:, None, :]) @ rot.transpose(0, 2, 1) + p[:, None, :]
 
 
-def playback(view, key, catalog, stages=None):
+def playback(view, key, catalog, stages=None, hardware=None):
     data = view / "data"
     clip = read(data / (key + ".json"))
     keys, rows = read_clip(data / (key + ".wgm"), catalog)
@@ -72,6 +72,8 @@ def playback(view, key, catalog, stages=None):
         assert fit["preceding"] == offset
         for name, row in fit["pads"].items():
             take(name, row[count_field])
+        for name, count in (hardware or {}).get(file, ()):
+            take(name, count)
     assert offset == len(rows) and shapes.keys() == {o["name"] for o in clip["objects"]}
     return times, shapes, skin
 
