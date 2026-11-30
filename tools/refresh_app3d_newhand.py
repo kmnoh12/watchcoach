@@ -148,6 +148,9 @@ def main():
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_cable_detail.py"), str(stage)], check=True)
     # Standalone pin machines get premium hardware details (caps, bolts, welts, dials, placard), additive only.
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_pin_details.py"), str(stage)], check=True)
+    # One palette everywhere: off-palette leftovers (lemon/mint pins, blue-gray and satin-silver tubes) in the
+    # lat station's kit finish, stale tinted windows around kit towers deleted (header bytes only, no geometry).
+    subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_unify_finish.py"), str(stage)], check=True)
     report = json.loads((old / "v5_bundle_report.json").read_text())
     manifest = json.loads((stage / "human_v5/manifest.json").read_text())
     manifest["revision"] = report["revision"] + "+newhand"

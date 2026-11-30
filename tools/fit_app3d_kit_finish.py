@@ -19,8 +19,7 @@ at sharp edges, so round tubes shade smooth and boxes stay crisp.
 
 Objects the viewer drives by name (stack plates and pin, plate horns, collars, loose plates) and parts
 that ride on the selector stroke next to the pin stay as they are. Never touched: the lateral raise machines and
-machine fly (not pin machines here), the plate-loaded machines (no kit tower), lat_pulldown~g=mag and
-standing_calf (another worker's).
+machine fly (not pin machines here), the plate-loaded machines (no kit tower) and lat_pulldown~g=mag (a lat reference station).
 """
 from __future__ import annotations
 
@@ -44,7 +43,7 @@ from selector_tower import CHARCOAL, COAT, RUBBER, STEEL, YELLOW  # noqa: E402
 from upgrade_app3d_adjust_bench import catalog_records  # noqa: E402
 from upgrade_app3d_machines import PartCatalogPacker, decompose_frames, pack_clip, strip_fake_animation  # noqa: E402
 
-SKIP = {"lat_pulldown~g=mag", "standing_calf",
+SKIP = {"lat_pulldown~g=mag",
         "lateral_raise_machine", "lateral_raise_machine~m=single", "pec_deck~m=fly"}
 PAD_COLOR = tuple(palette()["pad"])
 RED = tuple(palette()["lower_red"])
