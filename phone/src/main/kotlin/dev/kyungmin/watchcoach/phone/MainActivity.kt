@@ -259,6 +259,12 @@ class MainActivity : ComponentActivity() {
     /** The workout screen's one 3D viewer; it morphs into the next exercise instead of being rebuilt per page. */
     private var workoutViewer: Exercise3DView? = null
     private var workoutViewerExercise: ExerciseDefinition? = null
+    /**
+     * The exercise record and info screens' one 3D viewer. Hopping record -> info -> record (or reopening the same
+     * exercise) reuses the running page; another exercise reloads it in place. Off screen it is paused and, after
+     * [DETAIL_VIEWER_IDLE_MS], torn down, so a warm WebView never lingers.
+     */
+    private var detailViewer: Exercise3DView? = null
     private val workoutVersion = mutableIntStateOf(0)
     private var removedPlanSet: Pair<String, PlannedSetSnapshot>? = null
     private var lastRemovedSet: Triple<RoutineExercise, Int, PlannedSet>? = null
@@ -677,6 +683,8 @@ class MainActivity : ComponentActivity() {
         workoutViewer?.destroyNow()
         workoutViewer = null
         workoutViewerExercise = null
+        detailViewer?.destroyNow()
+        detailViewer = null
         calibrationSaveTimeoutTask?.let(handler::removeCallbacks)
         calibrationSaveTimeoutTask = null
         super.onDestroy()
@@ -685,6 +693,17 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         otaCoordinator.attach(this)
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        // Hidden or short of memory: a parked detail viewer and the inflated viewer assets are only a speed-up.
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN ||
+            level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
+            level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) {
+            detailViewer?.takeIf { !it.isAttachedToWindow }?.let { it.destroyNow(); if (it.isDestroyed) detailViewer = null }
+            Exercise3DView.trimAssetCache()
+        }
     }
 
     override fun onPause() {
@@ -3096,6 +3115,20 @@ class MainActivity : ComponentActivity() {
         return fresh
     }
 
+    /** The kept detail viewer showing [exerciseId], taken from the screen that last held it. */
+    private fun detailViewer(exerciseId: String): Exercise3DView {
+        val kept = detailViewer?.takeIf { !it.isDestroyed && !it.isAttachedToWindow }
+        // Still on screen (two detail screens at once) or gone: this screen gets its own viewer, as before.
+        if (kept == null && detailViewer?.isAttachedToWindow == true) return Exercise3DView(this, exerciseId)
+        val view = kept ?: Exercise3DView(this, exerciseId, keepAlive = true, releaseWhenDetachedMs = DETAIL_VIEWER_IDLE_MS).also { created ->
+            detailViewer = created
+            created.onAbandoned = { if (detailViewer === it) detailViewer = null }
+        }
+        if (view.exerciseId != exerciseId) view.reload(exerciseId)
+        (view.parent as? ViewGroup)?.removeView(view)
+        return view
+    }
+
     private fun exerciseAnimationView(
         exercise: ExerciseDefinition,
         heightDp: Int,
@@ -3107,7 +3140,9 @@ class MainActivity : ComponentActivity() {
         if (compact && ExercisePreviews.has(this, exercise.id)) return ExercisePreviewView(this, exercise.id)
         if (!compact && Exercise3DView.has(this, exercise.id)) {
             val radiusDp = if (compact) 12 else 10 // same as the sticky viewer clip (KShape.Panel, 10dp)
-            return Exercise3DView(this, exercise.id, keepAlive = keepAlive, initialLoadKg = loadKg).apply {
+            val view = if (keepAlive) Exercise3DView(this, exercise.id, keepAlive = true, initialLoadKg = loadKg)
+                else detailViewer(exercise.id)
+            return view.apply {
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(heightDp))
                 background = rounded(Color.rgb(52, 50, 46), radiusDp)
                 outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
@@ -3959,6 +3994,8 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val EVENT_TAG = "WatchCoachEvent"
+        /** How long the parked detail viewer waits off screen before it is torn down. */
+        private const val DETAIL_VIEWER_IDLE_MS = 30_000L
         private const val RECORD_BANNER_MODEL_MS = 6_000L
         private const val SPLASH_MIN_MS = 300L
         private const val SPLASH_AFTER_UPDATE_MS = 1_200L

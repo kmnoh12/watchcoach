@@ -471,8 +471,11 @@ class StatsUi(
     val weights: Map<String, Map<String, Double>> = emptyMap(),
     val names: Map<String, String> = emptyMap(),
     val nowMs: Long = System.currentTimeMillis(),
-    /** The body figure view. The app hands in one kept view so switching tabs quickly never builds and destroys a WebView each time. */
-    val figure: (android.content.Context) -> dev.kyungmin.watchcoach.phone.Exercise3DView = { dev.kyungmin.watchcoach.phone.Exercise3DView(it, "", "human_stats.html", android.graphics.Color.BLACK) },
+    /**
+     * The body figure view. The app hands in its one kept view so switching tabs never builds and destroys a WebView;
+     * without one (previews, tests) the figure area stays empty rather than loading a second copy of the page.
+     */
+    val figure: ((android.content.Context) -> dev.kyungmin.watchcoach.phone.Exercise3DView)? = null,
 )
 
 @Composable

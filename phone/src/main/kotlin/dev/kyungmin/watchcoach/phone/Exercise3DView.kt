@@ -6,8 +6,11 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.graphics.Color
 import android.graphics.Rect
+import android.os.Handler
+import android.os.Looper
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
@@ -16,6 +19,8 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import org.json.JSONObject
+import java.io.ByteArrayInputStream
+import java.io.InputStream
 import kotlin.math.abs
 
 /**
@@ -31,8 +36,18 @@ class Exercise3DView(
     /** A kept view is reused by its owner across screens: leaving the window only pauses it, [destroyNow] ends it. */
     private val keepAlive: Boolean = false,
     initialLoadKg: Double? = null,
+    /** A kept view left off screen this long tears itself down (0 = never), so a warm viewer cannot linger. */
+    private val releaseWhenDetachedMs: Long = 0,
 ) : FrameLayout(context) {
     private val web = WebView(context)
+    // Hides the previous exercise's last frame while [reload] brings up the next page in the same WebView.
+    private val cover = View(context).apply { setBackgroundColor(background); visibility = GONE }
+    private val handler = Handler(Looper.getMainLooper())
+    private val release = Runnable {
+        if (isAttachedToWindow || destroyed) return@Runnable
+        destroyNow()
+        if (destroyed) onAbandoned?.invoke(this)
+    }
     private var fatigueJson: String? = null
     private var currentExerciseId = initialExerciseId
     // The id the page's URL carries and starts from; after a refusal a morph back to it needs a real call.
@@ -43,6 +58,25 @@ class Exercise3DView(
     private var paused = false
 
     val exerciseId: String get() = currentExerciseId
+    val isDestroyed: Boolean get() = destroyed
+
+    /**
+     * Shows [exerciseId] from a fresh page in this same WebView: the same cold open as a new viewer (no morph),
+     * minus building a WebView. Meant for a kept viewer reused across detail screens.
+     */
+    fun reload(exerciseId: String) {
+        if (page != null || destroyed) return
+        currentExerciseId = exerciseId
+        pageExerciseId = exerciseId
+        pageReady = false
+        cover.visibility = VISIBLE
+        web.loadUrl(viewerUrl(exerciseId))
+    }
+
+    private fun viewerUrl(exerciseId: String): String {
+        val loadQuery = loadKg?.let { "&kg=$it" }.orEmpty()
+        return if (page != null) "https://$HOST/$page" else "https://$HOST/index.html?ex=$exerciseId$loadQuery"
+    }
 
     /** Keep the latest value even when Compose updates before the page finishes loading. */
     fun setFatigue(fatigue: Map<String, Double>) {
@@ -152,6 +186,12 @@ class Exercise3DView(
 
             override fun onPageFinished(view: WebView, url: String) {
                 if (destroyed) return
+                if (cover.visibility != GONE) {
+                    // An older page still finishing after [reload] must not lift the cover or take the bridge.
+                    if (android.net.Uri.parse(url).getQueryParameter("ex") != pageExerciseId) return
+                    cover.visibility = GONE
+                    web.clearHistory() // reloads never build a back stack of old viewer pages
+                }
                 pageReady = true
                 paintFatigue()
                 paintLoad(animate = false)
@@ -162,7 +202,7 @@ class Exercise3DView(
                 if (request.url.host != HOST) return null
                 val path = request.url.path.orEmpty().trimStart('/')
                 return runCatching {
-                    WebResourceResponse(mimeOf(path), null, context.assets.open("viewer3d/$path"))
+                    WebResourceResponse(mimeOf(path), null, openAsset(context, "viewer3d/$path"))
                 }.getOrElse { WebResourceResponse("text/plain", null, 404, "Not Found", emptyMap(), "".byteInputStream()) }
             }
         }
@@ -174,15 +214,16 @@ class Exercise3DView(
             false
         }
         addView(web, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        val loadQuery = loadKg?.let { "&kg=$it" }.orEmpty()
-        web.loadUrl(if (page != null) "https://$HOST/$page" else "https://$HOST/index.html?ex=$initialExerciseId$loadQuery")
+        addView(cover, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        web.loadUrl(viewerUrl(initialExerciseId))
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        handler.removeCallbacks(release)
         if (keepAlive && !destroyed && !paused) {
             web.onResume()
-            if (currentExerciseId != initialExerciseId) paintTransition() // A move made while detached still shows.
+            if (currentExerciseId != pageExerciseId) paintTransition() // A move made while detached still shows.
             paintLoad(animate = false) // A resumed preview must not replay a hidden edit or tick.
         }
     }
@@ -191,6 +232,7 @@ class Exercise3DView(
         super.onDetachedFromWindow()
         if (keepAlive) {
             if (!destroyed) web.onPause()
+            if (releaseWhenDetachedMs > 0 && !destroyed) handler.postDelayed(release, releaseWhenDetachedMs)
             return
         }
         // A page that left its place as another takes over is still attached in the new place by the next layout
@@ -212,6 +254,7 @@ class Exercise3DView(
     fun destroyNow() {
         if (destroyed) return
         if (activityDestroyed(context)) return
+        handler.removeCallbacks(release)
         destroyed = true
         if (page == null) web.removeJavascriptInterface("WatchCoachHaptics")
         web.stopLoading()
@@ -265,6 +308,44 @@ class Exercise3DView(
                 "}},50);}" +
                 "})($quoted)"
         }
+
+        /** Largest asset kept in memory, and the whole cache's budget (inflated bytes). */
+        private const val CACHE_ENTRY_MAX = 4L shl 20
+        private const val CACHE_BUDGET = 12L shl 20
+        private val assetCache = object : LinkedHashMap<String, ByteArray>(32, 0.75f, true) {}
+        private var assetCacheBytes = 0L
+
+        /**
+         * Bundled viewer assets, kept inflated in memory (LRU, [CACHE_BUDGET]) so the next viewer page skips re-reading
+         * and re-inflating three.js, the manifests and parts.bin from the APK. Assets only change with an app update,
+         * which restarts the process, so this cache can never serve a stale file. Bigger files stream as before.
+         */
+        internal fun openAsset(context: Context, path: String): InputStream {
+            synchronized(assetCache) { assetCache[path] }?.let { return ByteArrayInputStream(it) }
+            val stream = context.assets.open(path)
+            // AssetInputStream.available() is the inflated size left, so a big file is never read into memory.
+            if (stream.available() > CACHE_ENTRY_MAX) return stream
+            val bytes = stream.use { it.readBytes() }
+            synchronized(assetCache) {
+                assetCacheBytes += bytes.size - (assetCache.put(path, bytes)?.size ?: 0)
+                val eldest = assetCache.entries.iterator()
+                while (assetCacheBytes > CACHE_BUDGET && eldest.hasNext()) {
+                    val entry = eldest.next()
+                    if (entry.key == path) continue
+                    assetCacheBytes -= entry.value.size
+                    eldest.remove()
+                }
+            }
+            return ByteArrayInputStream(bytes)
+        }
+
+        /** Drops the in-memory assets (memory pressure); the next page reads them from the APK again. */
+        fun trimAssetCache() = synchronized(assetCache) {
+            assetCache.clear()
+            assetCacheBytes = 0
+        }
+
+        internal fun assetCacheSize(): Long = synchronized(assetCache) { assetCacheBytes }
 
         private fun mimeOf(path: String) = when (path.substringAfterLast('.', "")) {
             "html" -> "text/html"

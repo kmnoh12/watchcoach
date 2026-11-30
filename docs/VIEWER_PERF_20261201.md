@@ -176,3 +176,48 @@ time to first frame median **386 -> 369 ms** (per-exercise gain -2 to +20 ms, ab
 `human_stats.html` to painted figure, median of 5: **200 -> 192 ms**. On this desktop V8 the gain is
 much smaller than the ~230 ms parse estimate (lazy parsing already skips most function bodies); a phone
 WebView without code cache may gain more but was not measured.
+
+## Android host (2026-12-01, S1a)
+Scope: `phone/.../Exercise3DView.kt`, `MainActivity.kt` (detail viewer, `onTrimMemory`), `ui/TabScreens.kt` +
+`ui/StatsCharts.kt` (stats figure). No page/asset change. Verified by Robolectric/unit tests and debug builds
+only; **no device or emulator run, so no on-device timing**.
+
+1. **Detail screens cold-loaded a new WebView on every open** (confirmed). The non-workout callers of
+   `exerciseAnimationView` are the exercise record screen and the exercise info screen (the routine list rows only
+   ever use the light `ExercisePreviewView`). Record -> info -> back to record built three WebViews for one exercise.
+   Now both screens share one activity-owned kept viewer (`MainActivity.detailViewer`):
+   - same exercise again (record <-> info hops, reopening it): the running page is moved to the new screen as is
+     (no WebView, no page load, no three.js parse, no shader compile);
+   - another exercise: `Exercise3DView.reload(id)` loads the page fresh **in the same WebView** (the same cold open
+     as before, so the same first frame; only WebView construction is saved). A cover in the viewer background
+     colour hides the previous exercise's last frame until the new page finishes loading, and the old page is
+     dropped from history. A morph (`transitionTo`) was not used here because it animates from the old exercise and
+     would change what the screen shows.
+   - Lifecycle/memory: off screen the kept viewer is paused (as every kept viewer), and it tears itself down after
+     30 s off screen (`releaseWhenDetachedMs`, main-thread Handler, cancelled on re-attach), on
+     `onTrimMemory` (UI hidden / running low) and in `onDestroy`. If the kept viewer is still on screen when another
+     detail view is asked for, that screen gets its own throwaway viewer as before. The workout screen's viewer is
+     unchanged.
+2. **Assets were re-read and re-inflated from the APK for every page** (confirmed). `shouldInterceptRequest` now
+   serves from an in-process LRU of inflated bytes (`Exercise3DView.openAsset`: files up to 4 MB, 12 MB budget,
+   larger files stream as before; cleared by `trimAssetCache()` on memory pressure). It cannot serve a stale file:
+   bundled assets only change with an app update, which restarts the process. No HTTP cache headers were added:
+   intercepted responses do not go through the WebView HTTP/code cache, and a URL-keyed disk cache would be the one
+   thing that could outlive an update. V8 still re-parses three.js on each new page (that is what the minified build
+   from round 3 reduces).
+3. **Stats figure loaded twice?** Not in the app: the only `StatsUi` built in production passes `statsFigure()`
+   (the one kept `human_stats.html` view), and the AndroidView factory reuses and re-parents it. The second path was
+   `StatsUi.figure`'s default, which built a new non-kept viewer for any caller that did not pass one (used by the
+   screenshot tests). The default is now `null` and the stats chart draws an empty black panel instead, so no caller
+   can load the page a second time by omission.
+
+Tests: `ExerciseViewerHostTest` (6): cached bytes equal the APK bytes and each request gets its own stream; the
+cache stays within budget over 40 motion files; `reload` switches a kept viewer and a destroyed one ignores it; a
+parked viewer survives 10 s off screen and a re-attach cancels the countdown, then is torn down 30 s after leaving
+(abandon callback once); a viewer without release stays parked; `StatsUi` builds no figure of its own. Full runs:
+phone 472 passed / 1 skipped (`CameraEndFieldReplayTest`, needs field data), wear 206 passed, phone and wear
+`assembleDebug` OK (built over Codex's uncommitted `core/` edits in the same tree).
+
+Not measured / left: the actual time saved per detail open on a phone (WebView construction and APK inflate are
+not reproducible on the desktop harness); whether the same-WebView reload also lets V8 reuse its in-isolate
+compilation for three.js was not checked.

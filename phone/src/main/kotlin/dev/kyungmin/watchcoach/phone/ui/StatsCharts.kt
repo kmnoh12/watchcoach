@@ -93,10 +93,12 @@ internal fun StatsFatigue(ui: StatsUi) {
             else HapticFeedbackConstants.CLOCK_TICK)
     }
     Spacer(Modifier.height(6.dp))
-    AndroidView(factory = { context -> ui.figure(context).also { (it.parent as? android.view.ViewGroup)?.removeView(it) } },
+    val figure = ui.figure
+    if (figure != null) AndroidView(factory = { context -> figure(context).also { (it.parent as? android.view.ViewGroup)?.removeView(it) } },
         update = { it.setFatigue(fatigue) },
         modifier = Modifier.fillMaxWidth().aspectRatio(1.43f).clip(KShape.Panel)
             .semantics { contentDescription = "근육 피로도 3D 인체, 두 모델을 각각 좌우로 회전" })
+    else Box(Modifier.fillMaxWidth().aspectRatio(1.43f).clip(KShape.Panel).background(Color.Black))
     Text(if (top.isEmpty()) "모두 회복" else (if (step > 0) "회복 중 · " else "") + top,
         color = KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
