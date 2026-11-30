@@ -72,6 +72,15 @@ FILL = [
     "shrug_machine",
     "tbar_row_landmine",
     "wide_pulldown_machine",
+    "smith_decline_close_grip_bench_press",
+    "smith_flat_bench_press",
+    "smith_jm_press",
+    "smith_seated_shoulder_press",
+    "smith_shoulder_press",
+    "smith_squat",
+    "landmine_press",
+    "landmine_shoulder_press",
+    "single_arm_landmine_press",
 ]
 FREE_PLATE = re.compile(r"^(?:plate|bumper(?:_plate)?|light_plate|weight_plate|loaded_plate(?:_-?1)?|loaded_45lb_plate|"
                         r"light_back_plate|plate_\d+kg|pendulum_loading_plate)$")
