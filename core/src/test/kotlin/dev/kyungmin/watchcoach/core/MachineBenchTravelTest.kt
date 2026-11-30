@@ -71,6 +71,7 @@ class MachineBenchTravelTest {
         assertTrue(old.first() > samples[150 + 2 * half].timestampNs + 250_000_000L)
         val current = replay(samples)
         assertEquals(12, current.size)
+        assertEquals(replay(samples, version = 3), current, "flat machine bench keeps its quiet start")
         assertEquals(current, replay(samples, prep = 0), "a quiet start delivered live also establishes gravity")
         current.forEachIndexed { i, emitted ->
             val turn = samples[150 + (2 * i + 1) * half].timestampNs
@@ -114,6 +115,44 @@ class MachineBenchTravelTest {
                 }
             }
         }
+    }
+
+    @Test fun preparedBenchesCountEachReturnEvenWhenTheWristTilts() {
+        val half = 65
+        val reps = 12
+        val exercises = listOf("smith_flat_bench_press", "smith_close_grip_bench_press",
+            "smith_decline_close_grip_bench_press", "incline_dumbbell_bench_press",
+            "single_arm_dumbbell_bench_press", "guillotine_press")
+        for (pitch in listOf(-60.0, 60.0)) {
+            val samples = rail(half, pitch, reps, travel = .36, slope = 30.0)
+            for (exercise in exercises) {
+                val events = replay(samples, exercise = exercise)
+                assertEquals(reps, events.size, exercise)
+                events.forEachIndexed { index, emitted ->
+                    val turn = samples[150 + (2 * index + 1) * half].timestampNs
+                    val end = samples[150 + (2 * index + 2) * half].timestampNs
+                    assertTrue(emitted in turn..end + 250_000_000L, "$exercise missed the return of rep ${index + 1}")
+                }
+            }
+        }
+        val samples = rail(half, -60.0, reps, travel = .36, slope = 30.0)
+        val previous = replay(samples, version = 3, exercise = "smith_flat_bench_press")
+        assertEquals(reps, previous.size)
+        assertTrue(previous.first() > samples[150 + 2 * half].timestampNs + 250_000_000L)
+    }
+
+    @Test fun benchPreparationIsRequiredAndRotationAloneIsInsufficient() {
+        val exercise = "smith_flat_bench_press"
+        val samples = rail(65, -60.0, 6, travel = .36, slope = 30.0)
+        for (start in listOf(0, 180)) {
+            val live = samples.drop(start)
+            assertEquals(replay(live, version = 3, prep = 0, exercise = exercise),
+                replay(live, prep = 0, exercise = exercise))
+        }
+        val wristOnly = rail(65, -60.0, 6, travel = 0.0)
+        val frozen = wristOnly.map { it.copy(accelerationX = 0f, accelerationZ = 9.80665f) }
+        assertTrue(replay(wristOnly, exercise = exercise).isEmpty())
+        assertTrue(replay(frozen, exercise = exercise).isEmpty())
     }
 
     @Test fun machinePressOpeningAccelerationIsNotPartOfTheQuietReference() {

@@ -23,7 +23,7 @@ enum class MotionFamily {
             FLEXION_EXTENSION -> "flexion-extension-pose-v4"
             PRESS_RETURN -> "press-return-family-v5"
             VERTICAL_PRESS_RETURN -> "vertical-press-return-family-v2"
-            TRANSLATION_PRESS_RETURN -> "translation-press-return-family-v3"
+            TRANSLATION_PRESS_RETURN -> "translation-press-return-family-v4"
             PULL_RETURN -> "pull-return-family-v4"
             MULTI_AXIS_RETURN -> "multi-axis-return-family-v4"
             ARC_RETURN -> "arc-return-family-v1"
@@ -44,7 +44,8 @@ enum class MotionFamily {
     fun supportsAlgorithm(id: String): Boolean = id == sharedAlgorithmId || id == legacyAlgorithmId ||
         (this == VERTICAL_PRESS_RETURN && id == "vertical-press-return-family-v1") ||
         (this == PRESS_RETURN && id == "press-return-family-v4") ||
-        (this == TRANSLATION_PRESS_RETURN && id in setOf("translation-press-return-family-v1", "translation-press-return-family-v2")) ||
+        (this == TRANSLATION_PRESS_RETURN && id in setOf("translation-press-return-family-v1",
+            "translation-press-return-family-v2", "translation-press-return-family-v3")) ||
         (this == CYCLE_AXIS_RETURN && id in setOf("cycle-axis-return-family-v2", "cycle-axis-return-family-v3", "cycle-axis-return-family-v4", "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7"))
 
     val displayLabel: String
@@ -137,6 +138,11 @@ class ProfiledMotionRepDetector(
         private val MACHINE_CHEST_PRESSES = setOf("chest_press", "machine_chest_press_plate",
             "incline_machine_chest_press_pin", "incline_machine_chest_press_plate", "decline_machine_chest_press")
 
+        private val PREPARED_BENCH_PRESSES = setOf(
+            "smith_flat_bench_press", "smith_close_grip_bench_press", "smith_decline_close_grip_bench_press",
+            "incline_dumbbell_bench_press", "single_arm_dumbbell_bench_press", "guillotine_press",
+        )
+
         /**
          * Rowing exercises routed to direct causal return-stop detection ([RowReturnStopDetector]).
          * Scoped strictly to rows so lateral/front raises, straight-arm pulldowns, face pulls,
@@ -167,8 +173,11 @@ class ProfiledMotionRepDetector(
         rejectMidStrokePlacement = profile.exerciseId == "flat_machine_bench_press" &&
             algorithmId != "translation-press-return-family-v1",
         gravityMode = when {
-            profile.exerciseId == "flat_machine_bench_press" && algorithmId == "translation-press-return-family-v3" ->
+            profile.exerciseId == "flat_machine_bench_press" &&
+                algorithmId in setOf("translation-press-return-family-v3", "translation-press-return-family-v4") ->
                 AdaptivePressDetector.GravityMode.QUIET_START
+            algorithmId == "translation-press-return-family-v4" && profile.exerciseId in PREPARED_BENCH_PRESSES ->
+                AdaptivePressDetector.GravityMode.PREPARED
             algorithmId == "press-return-family-v5" && profile.exerciseId in MACHINE_CHEST_PRESSES ->
                 AdaptivePressDetector.GravityMode.PREPARED
             else -> AdaptivePressDetector.GravityMode.NONE
