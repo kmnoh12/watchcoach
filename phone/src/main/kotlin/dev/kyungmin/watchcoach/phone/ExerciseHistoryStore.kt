@@ -28,10 +28,21 @@ class ExerciseHistoryStore(context: Context) {
                 set.copy(weightKg = set.weightKg?.let { ProgressionDefaults.unifiedRecordWeight(it, equipment) })
             })
         })
-        check(prefs.edit().putString(KEY, ExerciseHistoryCodec.encode(updated.all)).putBoolean(UNIFIED_5KG, true).commit()) {
+        check(prefs.edit().putString(KEY, ExerciseHistoryCodec.encode(updated.all)).putBoolean(UNIFIED_5KG, true)
+            .putLong(UNIFIED_5KG_AT, System.currentTimeMillis()).commit()) {
             "Failed to save exercise history"
         }
         return updated
+    }
+
+    internal fun isUnified(): Boolean = prefs.getBoolean(UNIFIED_5KG, false)
+
+    /** When the one-time 5 kg move ran; finished sessions up to then are read with the moved numbers. */
+    internal fun unifiedAtMs(): Long? = prefs.getLong(UNIFIED_5KG_AT, Long.MIN_VALUE).takeIf { prefs.contains(UNIFIED_5KG_AT) }
+
+    /** Keeps a time derived for installs that moved before the time was saved (Long.MIN_VALUE: nothing moved). */
+    internal fun rememberUnifiedAt(atMs: Long) {
+        if (isUnified()) prefs.edit().putLong(UNIFIED_5KG_AT, atMs).commit()
     }
 
     private val carryOver = CarryOverStore(context)
@@ -62,6 +73,7 @@ class ExerciseHistoryStore(context: Context) {
         val lock = Any()
         const val KEY = "logs"
         const val UNIFIED_5KG = "unified-5kg-v1"
+        const val UNIFIED_5KG_AT = "unified-5kg-v1-at"
     }
 }
 

@@ -51,6 +51,7 @@ class ExerciseHistoryUnifyTest {
                 private val inner = real.edit()
                 override fun putString(key: String?, value: String?) = apply { inner.putString(key, value) }
                 override fun putBoolean(key: String?, value: Boolean) = apply { inner.putBoolean(key, value) }
+                override fun putLong(key: String?, value: Long) = apply { inner.putLong(key, value) }
                 override fun commit(): Boolean = if (failures-- > 0) false else inner.commit()
             }
         }

@@ -2035,7 +2035,11 @@ class MainActivity : ComponentActivity() {
         return StatsUi(
             monthLabel = "${month.monthValue}월",
             workouts = logs,
-            history = history.all,
+            // Whole owned history: the fast cache keeps 20 sessions per routine slot, so 90-day/all-time volume came out
+            // short and an evicted best let a lower lift show as a new record.
+            history = runCatching { FinishedWorkoutStore(this).historyForRecords().all }.getOrElse {
+                Log.w(EVENT_TAG, "stats history fell back to the cache", it); history.all
+            },
             bodies = catalog.associate { it.id to it.bodyCategory },
             weights = catalog.associate { it.id to BodyLoad.partWeights(it.bodyCategory, it.pattern, it.id) },
             names = catalog.associate { it.id to it.name },
@@ -3045,6 +3049,8 @@ class MainActivity : ComponentActivity() {
         val routineExercise = routine.exercises.getOrNull(index) ?: return
         stopTicker()
         currentScreen = Screen.EXERCISE_RECORD
+        // Same whole history as the exercise info card; the cache drops old bests and still holds skipped "0회" days.
+        val history = runCatching { FinishedWorkoutStore(this).historyForRecords() }.getOrElse { history }
         returnFromExerciseRecord = onReturn
 
         val record = ExerciseRecordUi(

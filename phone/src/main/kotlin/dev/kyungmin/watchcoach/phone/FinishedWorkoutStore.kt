@@ -10,7 +10,9 @@ import java.time.ZoneId
 internal class FinishedWorkoutStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("finished-workouts", Context.MODE_PRIVATE)
 
-    internal data class Evidence(val snapshot: WorkoutSnapshot, val title: String, val minutes: Int, val analysisRevision: Long, val finishedAtMs: Long = snapshot.startedAtMs + minutes * 60_000L + snapshot.totalPausedMs)
+    internal data class Evidence(val snapshot: WorkoutSnapshot, val title: String, val minutes: Int, val analysisRevision: Long, val finishedAtMs: Long = snapshot.startedAtMs + minutes * 60_000L + snapshot.totalPausedMs,
+        /** The day the finish filed it under (log row and history), kept through later time-zone changes. */
+        val epochDay: Long? = null)
 
     /** Read current snapshots, rather than stale projected totals, for a bounded AI context. */
     fun recentEvidence(limit: Int = 30, sessionIds: Set<String>? = null): List<Evidence> = synchronized(lock) {
@@ -18,27 +20,33 @@ internal class FinishedWorkoutStore(private val context: Context) {
         readEvidence(sessionIds).take(limit)
     }
 
+    /** A finish was recorded for this session (its "운동 완료" ran), whether or not the active session was closed after. */
+    fun has(sessionId: String): Boolean = synchronized(lock) { prefs.contains("session:$sessionId") }
+
     fun allEvidence(): List<Evidence> = synchronized(lock) { readEvidence(null) }
 
     /** Personal summaries and routine baselines use the whole owned history, not a recent window. */
     fun evidenceForSessions(sessionIds: Set<String>): List<Evidence> = synchronized(lock) { readEvidence(sessionIds) }
 
-    private fun readEvidence(sessionIds: Set<String>?): List<Evidence> =
-        prefs.all.filterKeys { it.startsWith("session:") && (sessionIds == null || it.removePrefix("session:") in sessionIds) }.mapNotNull { (key, value) ->
+    private fun readEvidence(sessionIds: Set<String>?): List<Evidence> {
+        val until = unifiedUntilMs()
+        return prefs.all.filterKeys { it.startsWith("session:") && (sessionIds == null || it.removePrefix("session:") in sessionIds) }.mapNotNull { (key, value) ->
             runCatching {
                 val record = JSONObject(value as String)
-                val snapshot = WorkoutSnapshotCodec.decode(record.getString("snapshot"))
+                val snapshot = decode(record, until)
                 require(key == "session:${snapshot.sessionId}")
                 Evidence(snapshot, record.getString("title"),
-                    record.getInt("minutes"), record.optLong("analysisRevision", 0L), record.optLong("finishedAtMs", snapshot.startedAtMs + record.getInt("minutes") * 60_000L + snapshot.totalPausedMs))
+                    record.getInt("minutes"), record.optLong("analysisRevision", 0L), record.optLong("finishedAtMs", snapshot.startedAtMs + record.getInt("minutes") * 60_000L + snapshot.totalPausedMs),
+                    record.optLong("epochDay", Long.MIN_VALUE).takeIf { it != Long.MIN_VALUE })
             }.getOrNull()
         }.sortedWith(compareByDescending<Evidence> { it.snapshot.startedAtMs }.thenBy { it.snapshot.sessionId })
+    }
 
     fun confirmOther(sessionId: String, setId: String, attemptId: String, reps: Int): Boolean = synchronized(lock) {
         if (reps !in 0..9_999) return@synchronized false
         val key = "session:$sessionId"
         val record = prefs.getString(key, null)?.let(::JSONObject) ?: return@synchronized false
-        val snapshot = WorkoutSnapshotCodec.decode(record.getString("snapshot"))
+        val snapshot = decode(record)
         val set = snapshot.plannedSets.singleOrNull { it.setId == setId && it.attemptId == attemptId }
             ?.takeIf { it.completed && (it.unilateral?.stage == UnilateralStage.BOTH_COMPLETE || it.repSource == SetRepSource.ESTIMATED) } ?: return@synchronized false
         val corrected = snapshot.copy(plannedSets = snapshot.plannedSets.map {
@@ -62,7 +70,7 @@ internal class FinishedWorkoutStore(private val context: Context) {
             .put("epochDay", Instant.ofEpochMilli(snapshot.startedAtMs).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay())
             .put("projected", false).put("finishedAtMs", System.currentTimeMillis())
         val read = SetAnalysisStore(context).readForSession(snapshot.sessionId)
-        val corrected = applyAnalyses(WorkoutSnapshotCodec.decode(record.getString("snapshot")), read.rows)
+        val corrected = applyAnalyses(decode(record), read.rows)
         if (record.getString("snapshot") != WorkoutSnapshotCodec.encode(corrected)) record.put("projected", false)
         record.put("snapshot", WorkoutSnapshotCodec.encode(corrected)).put("analysisRevision", read.revision)
         check(prefs.edit().putString(key, record.toString()).commit()) { "Failed to save finished session" }
@@ -83,7 +91,7 @@ internal class FinishedWorkoutStore(private val context: Context) {
     fun editSets(sessionId: String, edits: Map<Pair<Int, Int>, Pair<Double?, Int>>): Boolean = synchronized(lock) {
         val key = "session:$sessionId"
         val record = prefs.getString(key, null)?.let(::JSONObject) ?: return@synchronized false
-        val snapshot = WorkoutSnapshotCodec.decode(record.getString("snapshot"))
+        val snapshot = decode(record)
         val sets = snapshot.plannedSets.map {
             val edit = edits[it.exerciseIndex to it.setIndex]
             if (edit != null && it.completed) it.copy(weightKg = edit.first, performedReps = edit.second, repSource = SetRepSource.MANUAL) else it
@@ -104,7 +112,7 @@ internal class FinishedWorkoutStore(private val context: Context) {
         val key = "session:$sessionId"
         val record = prefs.getString(key, null)?.let(::JSONObject) ?: return@synchronized
         val previous = record.getString("snapshot")
-        val snapshot = applyAnalyses(WorkoutSnapshotCodec.decode(previous), read.rows)
+        val snapshot = applyAnalyses(decode(record), read.rows)
         val encoded = WorkoutSnapshotCodec.encode(snapshot)
         if (encoded != previous) record.put("snapshot", encoded).put("projected", false)
         record.put("analysisRevision", read.revision)
@@ -125,7 +133,7 @@ internal class FinishedWorkoutStore(private val context: Context) {
                     val record = JSONObject(value as String)
                     val session = key.removePrefix("session:")
                     if (!record.optBoolean("projected") || record.optLong("analysisRevision", -1L) != analyses.revision(session)) {
-                        val snapshot = WorkoutSnapshotCodec.decode(record.getString("snapshot"))
+                        val snapshot = decode(record)
                         val read = analyses.readForSession(session, allowLegacyScan = false, savedSnapshot = snapshot)
                         val corrected = applyAnalyses(snapshot, read.rows)
                         if (record.optBoolean("projected") && corrected == snapshot) {
@@ -146,7 +154,7 @@ internal class FinishedWorkoutStore(private val context: Context) {
     fun recordHits(sessionId: String): List<Pair<String, RecordHit>> = synchronized(lock) {
         runCatching {
             val record = prefs.getString("session:$sessionId", null)?.let(::JSONObject) ?: return@synchronized emptyList()
-            val snapshot = WorkoutSnapshotCodec.decode(record.getString("snapshot"))
+            val snapshot = decode(record)
             val history = historyForRecords()
             ProgressionPlanStore(context).logs(snapshot, record.getLong("epochDay")).flatMap { log ->
                 val name = snapshot.plannedSets.firstOrNull { it.exerciseIndex == log.exerciseIndex }?.exerciseName?.ifBlank { log.exerciseId }
@@ -164,13 +172,70 @@ internal class FinishedWorkoutStore(private val context: Context) {
         // Finished evidence is unbounded; the fast history cache keeps a bounded comparison window.
         val legacy = ExerciseHistoryStore(context).load().all
         val full = readEvidence(null).flatMap { evidence ->
-            val day = Instant.ofEpochMilli(evidence.snapshot.startedAtMs).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
+            val day = evidence.epochDay ?: Instant.ofEpochMilli(evidence.snapshot.startedAtMs).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
             ProgressionPlanStore(context).logs(evidence.snapshot, day)
         }
         // Prefer complete owned sessions over their cached projections, once per exercise.
         val owned = full.map { it.sessionId to it.exerciseId }.toSet()
-        ExerciseHistory(legacy.filterNot { it.sessionId != null && (it.sessionId to it.exerciseId) in owned } + full)
+        ExerciseHistory((legacy.filterNot { it.sessionId != null && (it.sessionId to it.exerciseId) in owned } + full).filter(::hasDoneSet))
     }
+
+    /**
+     * The one-time 5 kg move (ExerciseHistoryStore) rewrote only the history cache. Sessions finished before it are read
+     * here with the same rule, so re-projecting an old session (an edit, a late analysis) or comparing records against
+     * it does not bring the old pound-stack numbers back. The stored snapshot itself is left as recorded.
+     */
+    private fun decode(record: JSONObject, unifiedUntil: Long? = unifiedUntilMs()): WorkoutSnapshot {
+        val raw = WorkoutSnapshotCodec.decode(record.getString("snapshot"))
+        val until = unifiedUntil ?: return raw
+        if (record.optLong("finishedAtMs", raw.startedAtMs) > until) return raw
+        return unifyWeights(raw)
+    }
+
+    private fun unifyWeights(snapshot: WorkoutSnapshot): WorkoutSnapshot {
+        val sets = snapshot.plannedSets.map { set ->
+            val equipment = set.equipment.ifEmpty { equipmentById[set.exerciseId].orEmpty() }
+            val weight = set.weightKg?.let { ProgressionDefaults.unifiedRecordWeight(it, equipment) }
+            if (weight == set.weightKg) set else set.copy(weightKg = weight)
+        }
+        return if (sets == snapshot.plannedSets) snapshot else snapshot.copy(plannedSets = sets)
+    }
+
+    /** Finished sessions up to this time belong to the 5 kg move; null when nothing was moved. */
+    private fun unifiedUntilMs(): Long? = runCatching {
+        val history = ExerciseHistoryStore(context)
+        if (!history.isUnified()) history.load() // runs the one-time move first on an install that has not done it yet
+        if (!history.isUnified()) return@runCatching null // the move failed (storage); try again on a later read
+        val value = history.unifiedAtMs() ?: derivedUnifiedUntil(history).also { history.rememberUnifiedAt(it) }
+        value.takeIf { it != Long.MIN_VALUE }
+    }.getOrNull() // never blocks reading records; they are then read as recorded
+
+    /**
+     * Installs that moved before the time was kept: the latest finished session whose cached history holds the moved
+     * number (differs from the recorded one) marks the move. Later sessions were saved after it and keep their numbers.
+     */
+    private fun derivedUnifiedUntil(history: ExerciseHistoryStore): Long {
+        val cached = history.load().all.filter { it.sessionId != null }.groupBy { it.sessionId }
+        var latest = Long.MIN_VALUE
+        prefs.all.filterKeys { it.startsWith("session:") }.forEach { (_, value) ->
+            runCatching {
+                val record = JSONObject(value as String)
+                val raw = WorkoutSnapshotCodec.decode(record.getString("snapshot"))
+                val moved = unifyWeights(raw)
+                if (moved == raw) return@runCatching
+                val logs = cached[raw.sessionId].orEmpty()
+                val confirmed = raw.plannedSets.indices.any { i ->
+                    val before = raw.plannedSets[i]; val after = moved.plannedSets[i]
+                    before.weightKg != after.weightKg && logs.any { log -> log.exerciseIndex == before.exerciseIndex &&
+                        log.sets.getOrNull(before.setIndex)?.weightKg == after.weightKg }
+                }
+                if (confirmed) latest = maxOf(latest, record.optLong("finishedAtMs", raw.startedAtMs))
+            }
+        }
+        return latest
+    }
+
+    private fun hasDoneSet(log: ExerciseLog) = log.sets.any { it.completed && it.repsEntered }
 
     fun usePounds(sessionId: String): Boolean = synchronized(lock) {
         runCatching {
@@ -188,11 +253,13 @@ internal class FinishedWorkoutStore(private val context: Context) {
 
     private fun project(key: String, record: JSONObject) {
         if (record.optBoolean("projected")) return
-        val snapshot = WorkoutSnapshotCodec.decode(record.getString("snapshot"))
+        val snapshot = decode(record)
         val done = snapshot.plannedSets.filter { it.completed }
         val day = record.getLong("epochDay")
         val analyses = SetAnalysisStore(context).readForSession(snapshot.sessionId, allowLegacyScan = false, savedSnapshot = snapshot).rows
-        ProgressionPlanStore(context).logs(snapshot, day, analyses).forEach { log ->
+        // An exercise the session skipped is not history: it would show as a "0회" day and push real sessions
+        // out of the bounded history window. The live finish path (MainActivity.recordHistory) skips it the same way.
+        ProgressionPlanStore(context).logs(snapshot, day, analyses).filter(::hasDoneSet).forEach { log ->
             ExerciseHistoryStore(context).add(log)
         }
         WorkoutLogStore(context).add(WorkoutLog(day, record.getString("title"), record.getInt("minutes"), done.size,
@@ -201,5 +268,8 @@ internal class FinishedWorkoutStore(private val context: Context) {
         check(prefs.edit().putString(key, record.toString()).commit()) { "Failed to confirm workout projections" }
     }
 
-    companion object { private val lock = Any() }
+    companion object {
+        private val lock = Any()
+        private val equipmentById by lazy { WorkoutData.catalog.associate { it.id to it.equipment } }
+    }
 }

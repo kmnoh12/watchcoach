@@ -16,7 +16,11 @@ internal class WorkoutLaunchRecovery(
         val termination = WorkoutTermination(context)
         val prefs = context.getSharedPreferences("workout-launch-recovery", Context.MODE_PRIVATE)
         val snapshot = SessionStore(context).loadActive().getOrThrow()
-        if (snapshot != null) {
+        if (snapshot != null && !termination.pending() && FinishedWorkoutStore(context).has(snapshot.sessionId)) {
+            // "운동 완료" saved the record but the process died (or storage refused) before the session closed.
+            // Close it now from that record; resuming it would let a second finish drop the sets done after.
+            termination.stop(saveCompleted = true).getOrThrow()
+        } else if (snapshot != null) {
             // Only the latest main-process death matters. An older user stop must never
             // override a newer crash or discard a workout started after that stop.
             val exit = runCatching { exits().filter { it.processName == context.packageName }.maxByOrNull { it.atMs } }
