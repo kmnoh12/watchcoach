@@ -28,7 +28,7 @@ enum class MotionFamily {
             MULTI_AXIS_RETURN -> "multi-axis-return-family-v4"
             ARC_RETURN -> "arc-return-family-v1"
             FOREARM_ROTATION -> "forearm-rotation-family-v4"
-            CYCLE_AXIS_RETURN -> "cycle-axis-return-family-v10"
+            CYCLE_AXIS_RETURN -> "cycle-axis-return-family-v11"
             UNOBSERVABLE_MANUAL -> "manual-required-v3"
         }
 
@@ -46,7 +46,7 @@ enum class MotionFamily {
         (this == PRESS_RETURN && id == "press-return-family-v4") ||
         (this == TRANSLATION_PRESS_RETURN && id in setOf("translation-press-return-family-v1",
             "translation-press-return-family-v2", "translation-press-return-family-v3")) ||
-        (this == CYCLE_AXIS_RETURN && id in setOf("cycle-axis-return-family-v2", "cycle-axis-return-family-v3", "cycle-axis-return-family-v4", "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7", "cycle-axis-return-family-v8", "cycle-axis-return-family-v9"))
+        (this == CYCLE_AXIS_RETURN && id in setOf("cycle-axis-return-family-v2", "cycle-axis-return-family-v3", "cycle-axis-return-family-v4", "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7", "cycle-axis-return-family-v8", "cycle-axis-return-family-v9", "cycle-axis-return-family-v10"))
 
     val displayLabel: String
         get() = when (this) {
@@ -202,11 +202,16 @@ class ProfiledMotionRepDetector(
         profile.exerciseId in setOf("chin_up", "assisted_chin_up")) ChinUpReturnDetector(profile) else null
     private val preparedWristReturn = (cycleVersion >= 8 && profile.exerciseId in TRUNK_RETURNS) ||
         (cycleVersion >= 9 && profile.exerciseId in FIXED_HAND_PRESS_RETURNS)
+    private val mixedTrunkMotion = cycleVersion >= 11 && profile.exerciseId in setOf(
+        "pallof_press", "cable_crunch", "cable_seated_crunch", "cable_standing_crunch", "ab_wheel_rollout",
+    )
+    private var fallbackPausedForRotation = false
     private var hasWristPreparation = false
     private var fallbackCommitted = false
     private val barCounter = if (preparedWristReturn) BarGripReturnDetector(
             profile, requireDeparture = true,
             countThroughCenter = cycleVersion >= 10 && profile.exerciseId == "russian_twist",
+            requireCompletedReturn = mixedTrunkMotion,
         )
         else if (cycleVersion >= 3 &&
         profile.exerciseId in setOf("pull_up", "weighted_pull_up", "neutral_grip_pull_up", "assisted_pull_up"))
@@ -297,6 +302,13 @@ class ProfiledMotionRepDetector(
             if (it.anchored) {
                 val event = it.add(sample)
                 if (it.ownsSignal) return event // Observed return; no additional cue delay or peak flush.
+                if (it.provisionalRotation) {
+                    // Do not learn a translation cycle from the gravity change of an unconfirmed turn.
+                    if (!fallbackPausedForRotation) cycleCounter?.beginCounting()
+                    fallbackPausedForRotation = true
+                    return null
+                }
+                fallbackPausedForRotation = false
             }
         }
         cueScheduler.observe(sample)
@@ -390,7 +402,7 @@ class ProfiledMotionRepDetector(
         gobletCounter?.reset()
         chinCounter?.beginCounting()
         barCounter?.reset()
-        hasWristPreparation = false; fallbackCommitted = false
+        hasWristPreparation = false; fallbackCommitted = false; fallbackPausedForRotation = false
         rowReturnStopCounter?.beginCounting()
         cycleCounter?.beginCounting()
         poseCounter?.reset()

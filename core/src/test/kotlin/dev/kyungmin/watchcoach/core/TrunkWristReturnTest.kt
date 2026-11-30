@@ -109,6 +109,28 @@ class TrunkWristReturnTest {
         }
     }
 
+    @Test fun anIncidentalWristTurnCannotTakeOverARepeatingTranslation() {
+        val translationExercises = listOf(
+            "pallof_press", "cable_crunch", "cable_seated_crunch", "cable_standing_crunch", "ab_wheel_rollout",
+        )
+        val expected = mutableMapOf<String, Pair<Int, Int>>()
+        val actual = mutableMapOf<String, Pair<Int, Int>>()
+        for (id in translationExercises) for (yaw in listOf(false, true)) {
+            val translation = Rail(id, legacyVersion = 7, yaw = yaw)
+            translation.slide()
+            assertTrue(translation.emissions.isNotEmpty(), "$id translation witness")
+
+            val adjusted = Rail(id, yaw = yaw)
+            adjusted.leg(.35, 36) // 20 degrees of non-retraced wrist rotation before the first rep.
+            adjusted.pause(20)
+            assertTrue(adjusted.emissions.isEmpty(), "$id grip adjustment")
+            adjusted.slide()
+            expected["$id yaw=$yaw"] = translation.emissions.size to translation.detector.finishAll().size
+            actual["$id yaw=$yaw"] = adjusted.emissions.size to adjusted.detector.finishAll().size
+        }
+        assertEquals(expected, actual, "live and end-of-stream translation counts")
+    }
+
     @Test fun noPrepAndAlreadyCountedTranslationCannotSwitchToTheAngularCounterMidSet() {
         for (prepare in listOf(true, false)) {
             val current = Rail("pallof_press", prepare = prepare)

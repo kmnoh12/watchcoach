@@ -10,7 +10,8 @@ import kotlin.math.sqrt
  */
 internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfile, useNeutralTilt: Boolean = false,
                                      recoverTiltPhase: Boolean = false, private val requireDeparture: Boolean = false,
-                                     private val countThroughCenter: Boolean = false) {
+                                     private val countThroughCenter: Boolean = false,
+                                     private val requireCompletedReturn: Boolean = false) {
     private companion object {
         const val QUIET = 0.16 // rad/s; below this, do not integrate stationary bias/noise
         const val MIN_LEG = 0.23 // radians of observable one-way wrist travel
@@ -34,7 +35,11 @@ internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfil
     private var departure: Point? = null
     private var quietAtOrigin = false
     private var incomingArc = 0.0
-    val ownsSignal: Boolean get() = anchored && (!requireDeparture || departure != null)
+    private var confirmedReturn = false
+    private var rotating = false
+    val provisionalRotation: Boolean get() = requireCompletedReturn && !confirmedReturn && departure != null && rotating
+    val ownsSignal: Boolean get() =
+        anchored && (!requireDeparture || departure != null && (!requireCompletedReturn || confirmedReturn))
 
     private data class Point(val arc: Double, val x: Double, val y: Double, val z: Double, val t: Long)
     private val trace = ArrayList<Point>()
@@ -51,6 +56,7 @@ internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfil
         setup.reset(); anchored = false; unanchoredStart = false; lost = false; lastNs = 0L; n = 0
         tilt?.reset(); gyroChosen = false; needsHandoffHold = false
         departure = null; quietAtOrigin = false; incomingArc = 0.0
+        confirmedReturn = false; rotating = false
         bias.fill(0.0); hang.fill(0.0); clearStroke()
     }
 
@@ -78,6 +84,7 @@ internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfil
         val gap = t - lastNs; lastNs = t
         val x = s.gyroscopeX - bias[0]; val y = s.gyroscopeY - bias[1]; val z = s.gyroscopeZ - bias[2]
         val rate = sqrt(x * x + y * y + z * z)
+        rotating = false
         if (s.sensorAccuracy == 0 || !rate.isFinite() || gap > MAX_GAP ||
             trace.isNotEmpty() && t - trace.first().t > profile.maximumRepMs * 1_000_000L) {
             clearStroke(); lost = true
@@ -96,6 +103,7 @@ internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfil
             if (needsHandoffHold) { setup.reset(); lost = true }
             gyroChosen = true; tilt.reset()
         }
+        rotating = rate >= QUIET
         if (lost) {
             val a = s.accelerationX.toDouble(); val b = s.accelerationY.toDouble(); val c = s.accelerationZ.toDouble()
             val magnitude = sqrt(a * a + b * b + c * c)
@@ -117,7 +125,7 @@ internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfil
                 return null
             }
         }
-        val quiet = rate < QUIET
+        val quiet = !rotating
         val reversed = lastRate > 0 && x * lastX + y * lastY + z * lastZ < -0.5 * rate * lastRate
         var event = if (quiet || reversed) completedReturn() else null
         if (event != null) clearStroke()
@@ -133,6 +141,7 @@ internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfil
             if (countThroughCenter && event == null) event = splitAtCenter(p, trace.last(), rate)
             lastX = x; lastY = y; lastZ = z; lastRate = rate
         }
+        if (event != null) confirmedReturn = true
         return event
     }
 
