@@ -511,15 +511,17 @@ function mergePlateOverlay(raw, overlay, targets, count = Object.keys(targets).l
 async function fetchModel(name) {
   let rawPromise;
   const raw = () => rawPromise ||= fetch(`data/${name}.json`).then(r => r.ok ? r.json() : null);
-  const ensureStoredPlateMap = async d => {
-    if (d?.objects?.some(o => o.m.length === 1 && storedPlateWeight.test(partBase(o)))) plateMap = await loadPlateMap();
+  // Fixed storage plates and live loaded plates are both drawn as the app's printed bumpers.
+  const ensurePlateMap = async d => {
+    if (d?.objects?.some(o => o.m.length === 1 ? storedPlateWeight.test(partBase(o)) : freePlate.test(partBase(o))))
+      plateMap = await loadPlateMap();
   };
   if (!LEGACY && wgmClips.has(name)) {
     try {
       if (plateOverlays[name] || machineOverlays[name]) {
         const [original, overlay] = await Promise.all([raw(), fetchWgmModel(name)]);
         if (original && overlay) {
-          await ensureStoredPlateMap(original);
+          await ensurePlateMap(original);
           const batch = machineOverlays[name];
           return mergePlateOverlay(original, overlay, batch ? batch.targets : plateOverlays[name], batch?.count, batch?.covered);
         }
@@ -530,7 +532,7 @@ async function fetchModel(name) {
     } catch (e) { console.warn('Using original equipment:', name, e); }
   }
   const d = await raw();
-  await ensureStoredPlateMap(d);
+  await ensurePlateMap(d);
   return d && parse(d);
 }
 
@@ -811,6 +813,24 @@ function bumperDiscGeometry(inner, outer, width, kg) {
   return entry;
 }
 
+// The app's printed bumper (rubber face + steel hub) around a bore, in its own frame:
+// axis +Z, printed "up" +Y.
+function bumperPlateParts(spec, bore) {
+  const hubR = Math.min(0.050, spec.diameter * 0.25);
+  const body = bumperDiscGeometry(hubR, spec.diameter / 2, spec.thick, spec.kg);
+  if (!body) return null;
+  const hubKey = `hub|${bore.toFixed(4)}|${hubR.toFixed(4)}|${spec.thick.toFixed(4)}`;
+  let hubGeom = storedPlateCache.get(hubKey);
+  if (!hubGeom) {
+    hubGeom = ringGeometry(bore, hubR, spec.thick * 1.06);
+    storedPlateCache.set(hubKey, hubGeom);
+  }
+  return [
+    { geom: body.geom, smooth: true, color: [1, 1, 1], mat: PLATE_FACE, texture: body.texture },
+    { geom: hubGeom, smooth: true, color: [.86, .87, .88], mat: 3 },
+  ];
+}
+
 function storedPlateParts(o, kg) {
   const spec = discSpecs.find(s => s.kg === kg);
   if (!spec) return null;
@@ -822,19 +842,7 @@ function storedPlateParts(o, kg) {
   const right = new THREE.Vector3().crossVectors(up, normal).normalize();
   const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, normal));
   const steps = [{ p: disc.center, q, s: new THREE.Vector3(1, 1, 1) }];
-  const bore = 0.026, hubR = Math.min(0.050, spec.diameter * 0.25);
-  const body = bumperDiscGeometry(hubR, spec.diameter / 2, spec.thick, spec.kg);
-  if (!body) return null;
-  const hubKey = `hub|${bore}|${hubR.toFixed(4)}|${spec.thick.toFixed(4)}`;
-  let hubGeom = storedPlateCache.get(hubKey);
-  if (!hubGeom) {
-    hubGeom = ringGeometry(bore, hubR, spec.thick * 1.06);
-    storedPlateCache.set(hubKey, hubGeom);
-  }
-  return [
-    { geom: body.geom, smooth: true, color: [1, 1, 1], mat: PLATE_FACE, texture: body.texture, steps, source: o },
-    { geom: hubGeom, smooth: true, color: [.86, .87, .88], mat: 3, steps, source: o },
-  ];
+  return bumperPlateParts(spec, 0.026)?.map(part => ({ ...part, steps, source: o })) || null;
 }
 
 const standWidth = .064, standTipGap = .006, standHardwareGap = .012;
@@ -912,6 +920,12 @@ function plateLoadPlan(name, d, raw, parts) {
       p: boxCenter(geometryBox(source.geom)).multiply(s).applyQuaternion(q).add(p),
       q: q.clone().multiply(new THREE.Quaternion().setFromUnitVectors(UP, fallbackAxis)),
     }));
+    if (!existing) {
+      // Plain modelled plates are replaced by printed bumpers: turn the print upright at rest.
+      const up = UP.clone().applyQuaternion(base[0].q.clone().invert());
+      const roll = new THREE.Quaternion().setFromAxisAngle(UP, Math.hypot(up.x, up.y) > .1 ? Math.atan2(-up.x, up.y) : 0);
+      for (const step of base) step.q.multiply(roll);
+    }
     const out = UP.clone().applyQuaternion(base[0].q);
     const sign = Math.sign(out.dot(axis)) * direction;
     const across = base[0].p.clone().sub(center);
@@ -1028,11 +1042,11 @@ function makeTower(group, tower, acts) {
 
 function plateBody(g,spec) {
   const {existing,source,bore}=g, r=spec.diameter/2;
-  const axial=existing ? spec.thick/boxSize(geometryBox(existing[1].geom)).z : 1;
-  const face=existing ? fitDiscGeometry(source,r,bore,axial,false) : ringGeometry(bore,r,spec.thick);
-  const parts=[{...source,geom:face,texture:existing ? finishPlateFace(face,spec.kg) : undefined}];
-  if (existing) parts.push({...existing[1],geom:fitDiscGeometry(existing[1],r,bore,axial,true)});
-  return parts;
+  if (!existing) return bumperPlateParts(spec,bore);
+  const axial=spec.thick/boxSize(geometryBox(existing[1].geom)).z;
+  const face=fitDiscGeometry(source,r,bore,axial,false);
+  return [{...source,geom:face,texture:finishPlateFace(face,spec.kg)},
+    {...existing[1],geom:fitDiscGeometry(existing[1],r,bore,axial,true)}];
 }
 function makeSleeve(group, g, acts) {
   const {base,sign,delta,run}=g, tip=delta+run+.055;
