@@ -2188,6 +2188,8 @@ function advanceViewer(now) {
     advanceLoad(m.loadRig, now);
     if (!anim) m.loadRig.pose(act);
   }
+  // A requested exercise morphs from the current pose at once instead of waiting for the rep to finish.
+  if (anim && pendingExercise?.model) anim = null;
   if (anim) {
     const t = Math.max(0,(now - anim.t0) / repMs());
     const [start,end] = repRange();
