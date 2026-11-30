@@ -22,7 +22,7 @@ enum class MotionFamily {
         get() = when (this) {
             FLEXION_EXTENSION -> "flexion-extension-pose-v4"
             PRESS_RETURN -> "press-return-family-v5"
-            VERTICAL_PRESS_RETURN -> "vertical-press-return-family-v1"
+            VERTICAL_PRESS_RETURN -> "vertical-press-return-family-v2"
             TRANSLATION_PRESS_RETURN -> "translation-press-return-family-v3"
             PULL_RETURN -> "pull-return-family-v4"
             MULTI_AXIS_RETURN -> "multi-axis-return-family-v4"
@@ -42,6 +42,7 @@ enum class MotionFamily {
         }
 
     fun supportsAlgorithm(id: String): Boolean = id == sharedAlgorithmId || id == legacyAlgorithmId ||
+        (this == VERTICAL_PRESS_RETURN && id == "vertical-press-return-family-v1") ||
         (this == PRESS_RETURN && id == "press-return-family-v4") ||
         (this == TRANSLATION_PRESS_RETURN && id in setOf("translation-press-return-family-v1", "translation-press-return-family-v2")) ||
         (this == CYCLE_AXIS_RETURN && id in setOf("cycle-axis-return-family-v2", "cycle-axis-return-family-v3", "cycle-axis-return-family-v4", "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7"))
