@@ -62,3 +62,21 @@ internal class WorkoutTermination(private val context: Context) {
         check(prefs.edit().remove("session").remove("saveCompleted").commit())
     }
 }
+
+/**
+ * Closes a finished session whose records are already saved, so the finish button never stalls.
+ * The close is retried; a session that someone else already closed counts as closed. If storage still
+ * refuses, the close is journalled and launch recovery finishes it from the saved records.
+ * Returns false only when not even the journal could be written (the records stay saved either way).
+ */
+internal fun closeFinishedSession(context: Context, store: SessionStore, sessionId: String): Boolean {
+    fun closedElsewhere() = store.loadActive().let { it.isSuccess && it.getOrNull()?.sessionId != sessionId }
+    repeat(2) {
+        if (store.clearActive(sessionId) || closedElsewhere()) return true
+    }
+    val termination = WorkoutTermination(context)
+    termination.stop(saveCompleted = true).onFailure {
+        android.util.Log.w("WatchCoachEvent", "finished session close journalled for launch recovery", it)
+    }
+    return termination.pending() || closedElsewhere()
+}

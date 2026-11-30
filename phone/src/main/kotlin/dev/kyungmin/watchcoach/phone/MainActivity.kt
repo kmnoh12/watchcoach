@@ -2969,16 +2969,21 @@ class MainActivity : ComponentActivity() {
         }
         lastWorkoutResult?.let(::persistLastWorkoutResult)
         if (completedWorkout != null) {
-            if (!persistActiveWorkout(completedWorkout)) return
-            if (!runCatching {
-                    recordHistory(completedWorkout)
-                    recordWorkoutLog(completedWorkout)
-                }.onFailure {
+            // A failed save reloads the stored snapshot into the workout, so one retry runs on fresh state.
+            // If it still fails, the workout already mirrors the store and is recorded as is.
+            if (!persistActiveWorkout(completedWorkout) && !persistActiveWorkout(completedWorkout)) {
+                Log.w(EVENT_TAG, "finish: snapshot save failed twice; recording the stored state")
+            }
+            // Recording is idempotent per session, so a second attempt cannot duplicate logs.
+            val record = { runCatching { recordHistory(completedWorkout); recordWorkoutLog(completedWorkout) } }
+            if (!record().recoverCatching { record().getOrThrow() }.onFailure {
                     Log.e(EVENT_TAG, "workout recording failed; active session retained", it)
                     Toast.makeText(this, "운동 기록 저장 실패 · 앱을 다시 열어 주세요", Toast.LENGTH_LONG).show()
                 }.isSuccess) return
             sendWear(WearSync.PATH_COMMAND, WearSync.command("COMPLETE", completedWorkout.sessionId, "", 0, 0))
-            if (!sessionStore.clearActive(completedWorkout.sessionId)) return
+            if (!closeFinishedSession(this, sessionStore, completedWorkout.sessionId)) {
+                Toast.makeText(this, "운동 기록은 저장됨 · 앱을 다시 열면 종료가 마무리돼요", Toast.LENGTH_LONG).show()
+            }
         }
         activeWorkout = null
         activeRestStartAtMs = 0L
@@ -3510,10 +3515,18 @@ class MainActivity : ComponentActivity() {
     private fun endWorkout(save: Boolean) {
         val stoppedWorkout = activeWorkout
         if (stoppedWorkout != null) {
-            if (save && !persistActiveWorkout(stoppedWorkout)) return
-            if (WorkoutTermination(this).stop(saveCompleted = save).onFailure {
+            // The stop saves the stored snapshot; a failed save has already reloaded it, so one retry suffices
+            // and a second failure still stops with what the store holds instead of leaving the button dead.
+            if (save && !persistActiveWorkout(stoppedWorkout) && !persistActiveWorkout(stoppedWorkout)) {
+                Log.w(EVENT_TAG, "stop: snapshot save failed twice; stopping with the stored state")
+            }
+            val termination = WorkoutTermination(this)
+            if (termination.stop(saveCompleted = save).onFailure {
                     Log.e(EVENT_TAG, "workout stop failed; journal retained", it)
-                }.isFailure) return
+                }.isFailure && !termination.pending()) {
+                Toast.makeText(this, "운동 종료 저장 실패 · 다시 눌러 주세요", Toast.LENGTH_LONG).show()
+                return
+            }
             PhoneWorkoutService.retryPending(this)
         }
         activeWorkout = null
