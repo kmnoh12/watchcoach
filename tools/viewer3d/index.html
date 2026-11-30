@@ -705,9 +705,9 @@ function stackLoadPlan(d, raw, parts) {
     }
     // Pull straight through the casting face on which the actual grip is mounted.
     const axis = Math.abs((pin.center.x-center.x)/anchor.size.x) > Math.abs((pin.center.y-center.y)/anchor.size.y) ? 'x' : 'y';
-    // Printed baked numbers describe the original plate weights (one kg sticker, about 2 cm wide). Their flat overlays
+    // Printed baked numbers describe the original plate weights (one kg sticker; a lone "5" glyph is under 2 cm). Their flat overlays
     // must go with the original castings when the live 5 kg stack replaces them.
-    const printed = (r, p, face, across) => r.size[face] < .004 && r.size[across] > .015 && r.size[across] < p.size[across] &&
+    const printed = (r, p, face, across) => r.size[face] < .004 && r.size[across] > .003 && r.size[across] < p.size[across] &&
       r.size.z < p.size.z && Math.abs(r.center[across] - p.center[across]) < p.size[across] * .35 &&
       Math.abs(r.center.z - p.center.z) < .019 &&
       Math.min(Math.abs(r.center[face] - p.box.min[face]), Math.abs(r.center[face] - p.box.max[face])) < .014;
@@ -717,9 +717,9 @@ function stackLoadPlan(d, raw, parts) {
     }
     const rod = linked.find(r => r.part.source && stackRod.test(partBase(r.part.source)) &&
       xyDistance(r.center, center) < .043);
-    const count = Math.max(20, plates.length);
-    // An older tower can only fit 20 castings if the row pitch is reduced.
-    // Keep both ends inside its original envelope, including throughout the lift.
+    // One live 5 kg row per casting the machine actually has, at its own pitch and thickness, so the
+    // loaded stack looks exactly like the unloaded one (squeezing short stacks to 20 rows made thin slices).
+    const count = plates.length;
     const rowPitch = Math.min(pitch, (topZ - bottom.center.z) / (count - 1));
     if (rowPitch < .014) return null;
     const outward = new THREE.Vector3();
