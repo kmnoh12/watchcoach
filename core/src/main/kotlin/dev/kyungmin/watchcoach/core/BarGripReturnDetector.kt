@@ -9,7 +9,8 @@ import kotlin.math.sqrt
  * Signed gyro integrals describe a local wrist trace, not the height of the lifter or a 3D pose.
  */
 internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfile, useNeutralTilt: Boolean = false,
-                                     recoverTiltPhase: Boolean = false, private val requireDeparture: Boolean = false) {
+                                     recoverTiltPhase: Boolean = false, private val requireDeparture: Boolean = false,
+                                     private val countThroughCenter: Boolean = false) {
     private companion object {
         const val QUIET = 0.16 // rad/s; below this, do not integrate stationary bias/noise
         const val MIN_LEG = 0.23 // radians of observable one-way wrist travel
@@ -118,7 +119,7 @@ internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfil
         }
         val quiet = rate < QUIET
         val reversed = lastRate > 0 && x * lastX + y * lastY + z * lastZ < -0.5 * rate * lastRate
-        val event = if (quiet || reversed) completedReturn() else null
+        var event = if (quiet || reversed) completedReturn() else null
         if (event != null) clearStroke()
         if (!quiet) {
             if (trace.isEmpty()) trace.add(Point(0.0, 0.0, 0.0, 0.0, t - gap))
@@ -128,8 +129,33 @@ internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfil
                 val tip = trace.last()
                 if (tip.x * tip.x + tip.y * tip.y + tip.z * tip.z >= MIN_LEG * MIN_LEG) departure = tip
             }
-            peak = maxOf(peak, rate); lastX = x; lastY = y; lastZ = z; lastRate = rate
+            peak = maxOf(peak, rate)
+            if (countThroughCenter && event == null) event = splitAtCenter(p, trace.last(), rate)
+            lastX = x; lastY = y; lastZ = z; lastRate = rate
         }
+        return event
+    }
+
+    // A twist can return through center at full speed. Split the sample at that crossing
+    // so its remaining travel starts the opposite excursion without an artificial pause.
+    private fun splitAtCenter(previous: Point, next: Point, rate: Double): ProfiledMotionRepEvent? {
+        val axis = trace.firstOrNull { it.arc >= MIN_LEG } ?: return null
+        val before = previous.x * axis.x + previous.y * axis.y + previous.z * axis.z
+        val after = next.x * axis.x + next.y * axis.y + next.z * axis.z
+        if (before <= 0.0 || after > 0.0) return null
+        val center = pointAt(previous.arc + (next.arc - previous.arc) * (before / (before - after)))
+        trace[trace.lastIndex] = center
+        val event = completedReturn()
+        if (event == null) {
+            trace[trace.lastIndex] = next
+            return null
+        }
+        clearStroke()
+        trace.add(Point(0.0, 0.0, 0.0, 0.0, center.t))
+        if (next.arc > center.arc) {
+            trace.add(Point(next.arc - center.arc, next.x - center.x, next.y - center.y, next.z - center.z, next.t))
+        }
+        peak = rate
         return event
     }
 

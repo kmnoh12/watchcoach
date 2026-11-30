@@ -28,7 +28,7 @@ enum class MotionFamily {
             MULTI_AXIS_RETURN -> "multi-axis-return-family-v4"
             ARC_RETURN -> "arc-return-family-v1"
             FOREARM_ROTATION -> "forearm-rotation-family-v4"
-            CYCLE_AXIS_RETURN -> "cycle-axis-return-family-v9"
+            CYCLE_AXIS_RETURN -> "cycle-axis-return-family-v10"
             UNOBSERVABLE_MANUAL -> "manual-required-v3"
         }
 
@@ -46,7 +46,7 @@ enum class MotionFamily {
         (this == PRESS_RETURN && id == "press-return-family-v4") ||
         (this == TRANSLATION_PRESS_RETURN && id in setOf("translation-press-return-family-v1",
             "translation-press-return-family-v2", "translation-press-return-family-v3")) ||
-        (this == CYCLE_AXIS_RETURN && id in setOf("cycle-axis-return-family-v2", "cycle-axis-return-family-v3", "cycle-axis-return-family-v4", "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7", "cycle-axis-return-family-v8"))
+        (this == CYCLE_AXIS_RETURN && id in setOf("cycle-axis-return-family-v2", "cycle-axis-return-family-v3", "cycle-axis-return-family-v4", "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7", "cycle-axis-return-family-v8", "cycle-axis-return-family-v9"))
 
     val displayLabel: String
         get() = when (this) {
@@ -204,7 +204,10 @@ class ProfiledMotionRepDetector(
         (cycleVersion >= 9 && profile.exerciseId in FIXED_HAND_PRESS_RETURNS)
     private var hasWristPreparation = false
     private var fallbackCommitted = false
-    private val barCounter = if (preparedWristReturn) BarGripReturnDetector(profile, requireDeparture = true)
+    private val barCounter = if (preparedWristReturn) BarGripReturnDetector(
+            profile, requireDeparture = true,
+            countThroughCenter = cycleVersion >= 10 && profile.exerciseId == "russian_twist",
+        )
         else if (cycleVersion >= 3 &&
         profile.exerciseId in setOf("pull_up", "weighted_pull_up", "neutral_grip_pull_up", "assisted_pull_up"))
         BarGripReturnDetector(profile, useNeutralTilt = cycleVersion >= 5 && profile.exerciseId == "neutral_grip_pull_up",

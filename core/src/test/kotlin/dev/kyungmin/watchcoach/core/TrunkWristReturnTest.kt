@@ -57,6 +57,31 @@ class TrunkWristReturnTest {
         }
     }
 
+    @Test fun russianTwistCountsEachSideWhenCrossingCenterWithoutStopping() {
+        for (firstSide in listOf(-1.0, 1.0)) {
+            val rail = Rail("russian_twist", yaw = true)
+            rail.leg(firstSide * .95)
+            assertTrue(rail.emissions.isEmpty())
+            repeat(19) { index ->
+                val side = if (index % 2 == 0) -firstSide else firstSide
+                rail.leg(side * .95, 126)
+                assertEquals(index + 1, rail.emissions.size, "center crossing ${index + 1}")
+            }
+            rail.leg(0.0)
+            rail.pause(10)
+            assertEquals(20, rail.emissions.size)
+            assertTrue(rail.detector.finishAll().isEmpty())
+        }
+
+        val singleSide = Rail("russian_twist", yaw = true)
+        repeat(10) {
+            singleSide.leg(.95)
+            singleSide.leg(0.0)
+            singleSide.pause(8)
+        }
+        assertEquals(10, singleSide.emissions.size)
+    }
+
     @Test fun interruptionAtTheFarEndOfAYawStrokeCannotSwapTheTwoEnds() {
         val r = Rail("russian_twist", yaw = true)
         r.leg(.95); r.t += 500_000_000; r.pause(18) // gravity at both ends is identical
