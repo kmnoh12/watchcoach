@@ -158,7 +158,7 @@ def rides_pin(obj, track, pin):
     return near and np.abs(d[:, 2]).max() > .01 and np.abs(d - track).max() < .002
 
 
-def record(obj, role):
+def record(obj, role, tol=2e-4):
     """WGM2 row with the object's exact geometry and transforms, in the kit finish of `role`."""
     local = np.asarray(obj["verts"], float).reshape(-1, 3)
     tris = np.asarray(obj["tris"], int).reshape(-1, 3)
@@ -178,7 +178,7 @@ def record(obj, role):
         want = src @ ref[f, :3, :3] + ref[f, 3, :3]
         got = Rotation.from_quat(quats[f]).apply(local * sc[f]) + pos[f]
         err = np.abs(want - got).max()
-        assert err < 2e-4, f"{obj['name']}: transform is not rigid+scale ({err * 1000:.2f} mm)"
+        assert err < tol, f"{obj['name']}: transform is not rigid+scale ({err * 1000:.2f} mm)"
     verts, tri = split_sharp(local, tris)
     color, mat = FINISH[role]
     return dict(name=obj["name"], verts=verts, tris=tri, smooth=True, mat=mat, color=list(color),
