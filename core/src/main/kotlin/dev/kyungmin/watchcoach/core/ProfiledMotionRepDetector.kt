@@ -28,7 +28,7 @@ enum class MotionFamily {
             MULTI_AXIS_RETURN -> "multi-axis-return-family-v4"
             ARC_RETURN -> "arc-return-family-v1"
             FOREARM_ROTATION -> "forearm-rotation-family-v4"
-            CYCLE_AXIS_RETURN -> "cycle-axis-return-family-v5"
+            CYCLE_AXIS_RETURN -> "cycle-axis-return-family-v6"
             UNOBSERVABLE_MANUAL -> "manual-required-v3"
         }
 
@@ -42,7 +42,7 @@ enum class MotionFamily {
 
     fun supportsAlgorithm(id: String): Boolean = id == sharedAlgorithmId || id == legacyAlgorithmId ||
         (this == TRANSLATION_PRESS_RETURN && id in setOf("translation-press-return-family-v1", "translation-press-return-family-v2")) ||
-        (this == CYCLE_AXIS_RETURN && id in setOf("cycle-axis-return-family-v2", "cycle-axis-return-family-v3", "cycle-axis-return-family-v4"))
+        (this == CYCLE_AXIS_RETURN && id in setOf("cycle-axis-return-family-v2", "cycle-axis-return-family-v3", "cycle-axis-return-family-v4", "cycle-axis-return-family-v5"))
 
     val displayLabel: String
         get() = when (this) {
@@ -167,6 +167,7 @@ class ProfiledMotionRepDetector(
         TranslationPressRepDetector(profile, rotateGravityByGyro = profile.exerciseId in GYRO_GRAVITY_PUSHDOWNS) else null
     private val hingeCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN && profile.exerciseId in HINGE_DISPLACEMENT)
         HingeDisplacementRepDetector() else null
+    private val gobletCounter = if (cycleVersion >= 6 && profile.exerciseId == "goblet_squat") GobletSquatReturnDetector(profile) else null
     // Other pull-up grips have different within-stroke reversals. Frozen v1 keeps its peak detector.
     private val chinCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN && !legacyLobes &&
         profile.exerciseId in setOf("chin_up", "assisted_chin_up")) ChinUpReturnDetector(profile) else null
@@ -187,7 +188,7 @@ class ProfiledMotionRepDetector(
             profile.exerciseId in SEATED_ROWS || profile.exerciseId in RETURN_COUNTED
     )
     private val cycleCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN &&
-        hingeCounter == null && rowReturnStopCounter == null && chinCounter == null
+        hingeCounter == null && rowReturnStopCounter == null && chinCounter == null && gobletCounter == null
     ) CycleAxisRepDetector(
         countOnReturn = cycleCountOnReturn,
         phaseKernel = false,
@@ -239,17 +240,18 @@ class ProfiledMotionRepDetector(
 
     // Pose counting previously allowed long top holds without a maximum duration.
     // Bound set-end grace at 12s, preserving slow returns; this policy still needs Watch8 validation.
-    val maximumCycleNs: Long get() = translationCounter?.maximumCycleNs ?: verticalCounter?.maximumCycleNs ?: hingeCounter?.maximumCycleNs ?: rowReturnStopCounter?.maximumCycleNs ?: cycleCounter?.maximumCycleNs ?: if (poseCounter != null) 12_000_000_000L else profile.maximumRepMs * 1_000_000L
+    val maximumCycleNs: Long get() = gobletCounter?.maximumCycleNs ?: translationCounter?.maximumCycleNs ?: verticalCounter?.maximumCycleNs ?: hingeCounter?.maximumCycleNs ?: rowReturnStopCounter?.maximumCycleNs ?: cycleCounter?.maximumCycleNs ?: if (poseCounter != null) 12_000_000_000L else profile.maximumRepMs * 1_000_000L
 
     /** Latest sample that looked like working motion, even when no complete rep was accepted. */
     var lastMotionNs: Long = 0L
         private set
 
-    val candidateStartNs: Long? get() = if (barCounter?.anchored == true) barCounter.candidateStartNs else if (chinCounter != null) chinCounter.candidateStartNs else arcCounter?.candidateStartNs ?: if (press != null || rowReturnStopCounter != null || cycleCounter != null || hingeCounter != null || excursionCounter != null) null else translationCounter?.candidateStartNs ?: verticalCounter?.candidateStartNs ?: poseCounter?.candidateStartNs ?: pendingStartNs.takeIf { it > 0L }
+    val candidateStartNs: Long? get() = if (gobletCounter != null) gobletCounter.candidateStartNs else if (barCounter?.anchored == true) barCounter.candidateStartNs else if (chinCounter != null) chinCounter.candidateStartNs else arcCounter?.candidateStartNs ?: if (press != null || rowReturnStopCounter != null || cycleCounter != null || hingeCounter != null || excursionCounter != null) null else translationCounter?.candidateStartNs ?: verticalCounter?.candidateStartNs ?: poseCounter?.candidateStartNs ?: pendingStartNs.takeIf { it > 0L }
         ?: lobeStartNs.takeIf { it > 0L && lobeDisplacement >= profile.minimumLobeDisplacement }
 
     fun add(sample: SensorSample): ProfiledMotionRepEvent? {
         if (press == null) trackMotion(sample)
+        gobletCounter?.let { return it.add(sample) } // Standing is already observed. No predictive cue delay.
         chinCounter?.let { return it.add(sample) } // Already at the observed return; no predictive cue delay.
         barCounter?.let { it.observeSetup(sample); if (it.anchored) return it.add(sample) }
         cueScheduler.observe(sample)
@@ -317,7 +319,7 @@ class ProfiledMotionRepDetector(
 
     fun finish(): ProfiledMotionRepEvent? {
         arcCounter?.let { return it.finish()?.asProfiledEvent() }
-        if (press != null || translationCounter != null || verticalCounter != null || rowReturnStopCounter != null || cycleCounter != null || hingeCounter != null || chinCounter != null || excursionCounter != null) return null
+        if (press != null || translationCounter != null || verticalCounter != null || rowReturnStopCounter != null || cycleCounter != null || hingeCounter != null || chinCounter != null || gobletCounter != null || excursionCounter != null) return null
         if (poseCounter != null) return null // A partial return never becomes a rep when the set ends.
         if (!legacyLobes) { resetAll(); return null } // Only observed quiet/reversal closes a new-engine lobe.
         if (direction == 0 || lastTimestampNs == 0L) return null
@@ -339,6 +341,7 @@ class ProfiledMotionRepDetector(
         translationCounter?.beginCounting()
         verticalCounter?.beginCounting()
         hingeCounter?.beginCounting()
+        gobletCounter?.reset()
         chinCounter?.beginCounting()
         barCounter?.reset()
         rowReturnStopCounter?.beginCounting()
@@ -379,6 +382,7 @@ class ProfiledMotionRepDetector(
                 verticalCounter.beginCounting()
             }
             hingeCounter != null -> hingeCounter.prime(samples)
+            gobletCounter != null -> gobletCounter.prime(samples)
             chinCounter != null -> chinCounter.prime(samples)
             barCounter != null -> {
                 for (s in samples) barCounter.observeSetup(s, preparing = true)
