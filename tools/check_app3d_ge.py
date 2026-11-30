@@ -1,4 +1,4 @@
-"""Verify geometry, kinematics, and manifest hygiene for the 4 group-ge clips."""
+"""Verify geometry, kinematics, and manifest hygiene for the 3 group-ge clips."""
 
 from __future__ import annotations
 
@@ -61,22 +61,6 @@ def check_viewer_dir(viewer_dir: Path) -> int:
                     errors.append(f"{key}: {pn} rise too small ({pN[2]-p0[2]:.3f}m)")
             print(f"OK {key}: grip_dz={arc_dz:.3f}m, stack_rise={pN[2]-p0[2]:.3f}m")
 
-        elif key == "lat_pulldown~g=mag":
-            _, _, g0 = _world_box(by["grip_mainl"], 0)
-            _, _, gN = _world_box(by["grip_mainl"], n - 1)
-            pull_dz = g0[2] - gN[2]
-            if pull_dz < 0.45:
-                errors.append(f"{key}: MAG grip pull travel too small ({pull_dz:.3f}m)")
-            for pn in ("selected_plate_0", "selector_pin", "selector_rod"):
-                _, _, p0 = _world_box(by[pn], 0)
-                _, _, pN = _world_box(by[pn], n - 1)
-                if pN[2] - p0[2] < 0.45:
-                    errors.append(f"{key}: {pn} rise too small ({pN[2]-p0[2]:.3f}m)")
-            for req in ("mag_outer_wing_l", "mag_outer_wing_r", "mag_palm_lip_l", "mag_palm_lip_r"):
-                if req not in by:
-                    errors.append(f"{key}: missing MAG grip part {req}")
-            print(f"OK {key}: pull_dz={pull_dz:.3f}m, stack_rise={pN[2]-p0[2]:.3f}m")
-
         else:
             # Smith machines
             _, _, b0 = _world_box(by["bar"], 0)
@@ -105,12 +89,12 @@ def check_viewer_dir(viewer_dir: Path) -> int:
         for e in errors:
             print("  -", e)
         return 1
-    print("ALL 4 GROUP-GE CHECKS PASSED.")
+    print("ALL 3 GROUP-GE CHECKS PASSED.")
     return 0
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Check the 4 group-ge machine clips.")
+    parser = argparse.ArgumentParser(description="Check the 3 group-ge machine clips.")
     parser.add_argument(
         "--viewer-dir",
         type=Path,

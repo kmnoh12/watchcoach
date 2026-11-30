@@ -40,7 +40,7 @@ MARGIN = .13                    # old tower parts lie within this of the old pla
 SKIP = {
     # the reference lat stations (lat_station kit with the atlas labels)
     "lat_pulldown~g=lat", "lat_pulldown~g=d", "lat_pulldown~g=neutral", "lat_pulldown~g=rope",
-    "lat_pulldown~g=straight", "lat_pulldown~m=behind_neck",
+    "lat_pulldown~g=straight", "lat_pulldown~m=behind_neck", "lat_pulldown~g=mag",
     # own step (fit_app3d_seated_row_tower.py)
     "seated_row_machine", "seated_row_machine~m=single",
     # never touched: machine_lateral_raise, single_arm_machine_lateral_raise, machine_fly

@@ -1,12 +1,13 @@
-"""Rebuild the 4 group-ge clips:
+"""Rebuild the 3 group-ge clips:
   - preacher_machine (preacher_curl)
-  - lat_pulldown~g=mag (mag_grip_lat_pulldown)
   - smith_close_grip_bench_press
   - smith_incline_bench_press
 
 Replaces old equipment geometry in-place with reference-matched commercial machines
 while keeping exact human trajectories and grip/pad contacts, and cleans stale
-WGM / overlay entries for these 4 keys from data/wgm_manifest.json.
+WGM / overlay entries for these 3 keys from data/wgm_manifest.json.
+lat_pulldown~g=mag (mag_grip_lat_pulldown) is no longer rebuilt here: it keeps the before lat station
+(upgrade_app3d_machines STAGE1), the reference design for every pin tower.
 """
 
 from __future__ import annotations
@@ -37,11 +38,9 @@ PAD_COLOR = [0.16, 0.17, 0.20]
 STACK_IRON = [0.15, 0.16, 0.18]
 PLATE_DARK = [0.14, 0.15, 0.17]
 PIN_RED = [0.84, 0.16, 0.16]
-MAG_COAT = [0.10, 0.11, 0.13]
 
 TARGET_KEYS = [
     "preacher_machine",
-    "lat_pulldown~g=mag",
     "smith_close_grip_bench_press",
     "smith_incline_bench_press",
 ]
@@ -632,234 +631,6 @@ def build_preacher_machine(clip):
 # ==============================================================================
 # 2. MAG GRIP LAT PULLDOWN (Commercial Black Tower + Authentic MAG Grip Blade)
 # ==============================================================================
-def build_mag_grip_lat_pulldown(clip):
-    by_name = {o["name"]: o for o in clip["objects"]}
-    n = len(clip["acts"])
-
-    bar_c = _world_centers(by_name["bar_main_center"])
-    grip_l = _world_centers(by_name["grip_mainl"])
-    grip_r = _world_centers(by_name["grip_mainr"])
-
-    # Vertical travel of the bar (dz = -0.550m) drives the weight stack upward
-    bar_offsets = bar_c - bar_c[0]
-    lift_seq = np.maximum(0.0, bar_c[0, 2] - bar_c[:, 2])
-
-    objs = []
-
-    # 1. Commercial Black Lat Pulldown Base Frame
-    y_stack = 0.58
-    y_seat = -0.66
-    objs.append(make_tube_obj("base_spine", [0.0, -1.00, 0.045], [0.0, y_stack + 0.18, 0.045], 0.072, FRAME_BLACK))
-    objs.append(make_tube_obj("base_front_foot", [-0.38, -0.98, 0.045], [0.38, -0.98, 0.045], 0.060, FRAME_BLACK))
-    objs.append(make_tube_obj("base_mid_foot", [-0.34, -0.45, 0.045], [0.34, -0.45, 0.045], 0.056, FRAME_BLACK))
-    add_foot_pad(objs, "fl", -0.38, -0.98, w=0.10, d=0.12)
-    add_foot_pad(objs, "fr", 0.38, -0.98, w=0.10, d=0.12)
-    add_foot_pad(objs, "ml", -0.34, -0.45, w=0.09, d=0.11)
-    add_foot_pad(objs, "mr", 0.34, -0.45, w=0.09, d=0.11)
-
-    # 2. Seat & Twin Thigh Rollers (butt min z = 0.4356, thigh max z = 0.6314)
-    seat_top = 0.432
-    seat_bot = 0.362
-    objs.append(make_tube_obj("seat_post", [0.0, y_seat, 0.045], [0.0, y_seat, seat_bot + 0.01], 0.064, FRAME_BLACK))
-    objs.append(
-        make_box_obj(
-            "seat_mount_plate",
-            [-0.14, y_seat - 0.14, seat_bot - 0.014],
-            [0.14, y_seat + 0.14, seat_bot + 0.004],
-            FRAME_DARK,
-            bevel=0.003,
-        )
-    )
-    objs.append(
-        make_box_obj(
-            "seat_pad",
-            [-0.19, y_seat - 0.19, seat_bot],
-            [0.19, y_seat + 0.19, seat_top],
-            PAD_COLOR,
-            bevel=0.014,
-        )
-    )
-
-    # Thigh-hold upright & twin foam rollers sitting cleanly above thigh_max_z = 0.6314
-    roller_r = 0.052
-    roller_z = 0.688  # bottom = 0.636 (+4.6mm above thigh)
-    thigh_y = -0.44
-    post_y = -0.18
-    objs.append(make_tube_obj("thigh_post_outer", [0.0, post_y, 0.045], [0.0, post_y, 0.50], 0.060, FRAME_BLACK))
-    objs.append(make_tube_obj("thigh_post_inner", [0.0, post_y, 0.46], [0.0, post_y, roller_z + 0.02], 0.042, CHROME))
-    objs.append(
-        make_cyl_obj(
-            "thigh_adjust_pin",
-            [(0.008, 0.0), (0.008, 0.032), (0.018, 0.034), (0.018, 0.054)],
-            [0.030, post_y, 0.46],
-            PIN_RED,
-            axis=0,
-            sides=16,
-        )
-    )
-    objs.append(make_tube_obj("thigh_arm", [0.0, post_y, roller_z], [0.0, thigh_y, roller_z], 0.046, FRAME_BLACK))
-    objs.append(
-        make_cyl_obj(
-            "thigh_axle",
-            [(0.015, -0.24), (0.015, 0.24)],
-            [0.0, thigh_y, roller_z],
-            CHROME,
-            axis=0,
-            sides=16,
-        )
-    )
-    for s, tag in ((-1, "l"), (1, "r")):
-        x0, x1 = s * 0.038, s * 0.232
-        lo, hi = min(x0, x1), max(x0, x1)
-        prof = [
-            (0.018, lo),
-            (roller_r * 0.92, lo + 0.010),
-            (roller_r, lo + 0.022),
-            (roller_r, hi - 0.022),
-            (roller_r * 0.92, hi - 0.010),
-            (0.018, hi),
-        ]
-        objs.append(make_cyl_obj(f"thigh_roller_{tag}", prof, [0.0, thigh_y, roller_z], PAD_COLOR, axis=0, sides=24))
-
-    # 3. Weight Stack Tower (height 2.18m to accommodate 0.550m lift cleanly)
-    rod_top_z0 = add_weight_stack_tower(
-        objs,
-        x_stack=0.0,
-        y_stack=y_stack,
-        lift_seq=lift_seq,
-        tower_h=2.18,
-        pin_side_y=-1.0,
-        n_total=18,
-        n_selected=8,
-        pitch=0.050,
-        bottom_z=0.14,
-        outer_shroud_side=None,
-    )
-
-    # 4. Overhead Boom, Pulleys & Live Cable Path
-    y_pulley_front = float(bar_c[0, 1])
-    z_boom = 2.15
-    objs.append(make_tube_obj("overhead_boom", [0.0, y_stack, z_boom], [0.0, y_pulley_front - 0.04, z_boom], 0.072, FRAME_BLACK, depth=0.088))
-    for s, tag in ((-1, "l"), (1, "r")):
-        objs.append(make_tube_obj(f"overhead_gusset_{tag}", [s * 0.198, y_stack, 1.84], [0.0, 0.08, z_boom - 0.02], 0.044, FRAME_BLACK))
-    # Front pulley housing plates
-    for s, tag in ((-1, "l"), (1, "r")):
-        objs.append(
-            make_box_obj(
-                f"front_pulley_guard_{tag}",
-                [s * 0.026 - 0.006, y_pulley_front - 0.065, z_boom - 0.11],
-                [s * 0.026 + 0.006, y_pulley_front + 0.065, z_boom + 0.01],
-                FRAME_DARK,
-                bevel=0.002,
-            )
-        )
-
-    p_top_back = np.array([0.0, y_stack, z_boom - 0.07], dtype=float)
-    p_top_front = np.array([0.0, y_pulley_front, z_boom - 0.07], dtype=float)
-    add_pulley(objs, "pulley_stack_top", p_top_back, radius=0.056, axis=0)
-    add_pulley(objs, "pulley_front_top", p_top_front, radius=0.060, axis=0)
-
-    rod_top_seq = np.column_stack([np.zeros(n), np.full(n, y_stack), rod_top_z0 + lift_seq])
-    # Top of MAG grip swivel eye
-    eye_z0 = float(bar_c[0, 2]) + 0.085
-    eye_seq = np.column_stack([bar_c[:, 0], bar_c[:, 1], eye_z0 + bar_offsets[:, 2]])
-
-    objs.append(make_rod_obj("cable_overhead_run", p_top_back + [0, 0, 0.056], p_top_front + [0, 0, 0.060], 0.0055, RUBBER))
-    objs.append(make_dynamic_rod_obj("cable_stack_drop", np.repeat(p_top_back[None, :], n, axis=0), rod_top_seq, 0.0055, RUBBER))
-    objs.append(make_dynamic_rod_obj("cable_front_drop", np.repeat(p_top_front[None, :], n, axis=0), eye_seq, 0.0055, RUBBER))
-
-    # 5. Authentic Matte-Black MAG Grip (Maximum Advantage Grip) Medium-Wide Bar
-    # Built at frame 0 around exact bar_c[0], grip_l[0], grip_r[0], then translated by bar_offsets
-    cx0, cy0, cz0 = float(bar_c[0, 0]), float(bar_c[0, 1]), float(bar_c[0, 2])
-    gl0 = grip_l[0]
-    gr0 = grip_r[0]
-    gz0 = 0.5 * (float(gl0[2]) + float(gr0[2]))  # ~1.623
-
-    mag_parts = []
-    # Central steel mounting tab & chrome carabiner/swivel eye
-    mag_parts.append(
-        make_box_obj(
-            "mag_center_tab",
-            [cx0 - 0.032, cy0 - 0.008, cz0 - 0.018],
-            [cx0 + 0.032, cy0 + 0.008, cz0 + 0.058],
-            MAG_COAT,
-            bevel=0.003,
-        )
-    )
-    mag_parts.append(
-        make_cyl_obj(
-            "mag_swivel_eye",
-            [(0.014, -0.010), (0.022, -0.010), (0.022, 0.010), (0.014, 0.010)],
-            [cx0, cy0, cz0 + 0.072],
-            CHROME,
-            axis=1,
-            sides=18,
-        )
-    )
-    # Flat laser-cut gull-wing steel blade sweeping smoothly from center to both MAG paddles
-    # (thin in Y = 0.014m, tall in Z = 0.044m)
-    for s, tag, gx in ((-1, "l", float(gl0[0])), (1, "r", float(gr0[0]))):
-        p_mid = [s * 0.16, cy0, cz0 + 0.008]
-        p_sh = [s * 0.34, cy0, gz0 + 0.014]
-        p_out = [gx + s * 0.052, cy0, gz0 + 0.014]
-        mag_parts.append(make_tube_obj(f"mag_blade_in_{tag}", [cx0, cy0, cz0], p_mid, 0.016, MAG_COAT, bevel=0.003, depth=0.044))
-        mag_parts.append(make_tube_obj(f"mag_blade_mid_{tag}", p_mid, p_sh, 0.016, MAG_COAT, bevel=0.003, depth=0.044))
-        mag_parts.append(make_tube_obj(f"mag_blade_top_{tag}", p_sh, p_out, 0.016, MAG_COAT, bevel=0.003, depth=0.034))
-
-        # Signature MAG Grip outer pinky hook / cupped palm cradle curving outside the hand
-        # Outer vertical cheek at x = gx + s * 0.056 (clears hand outer edge cleanly)
-        ox = gx + s * 0.056
-        mag_parts.append(
-            make_box_obj(
-                f"mag_outer_wing_{tag}",
-                [ox - 0.009, cy0 - 0.044, gz0 - 0.036],
-                [ox + 0.009, cy0 + 0.044, gz0 + 0.026],
-                MAG_COAT,
-                bevel=0.004,
-            )
-        )
-        # Flared upper-back palm rest lip characteristic of MAG Grip (behind knuckles, +Y side)
-        mag_parts.append(
-            make_box_obj(
-                f"mag_palm_lip_{tag}",
-                [min(gx - s * 0.035, ox), cy0 + 0.024, gz0 + 0.004],
-                [max(gx - s * 0.035, ox), cy0 + 0.046, gz0 + 0.030],
-                MAG_COAT,
-                bevel=0.004,
-            )
-        )
-        # Lower pinky-side hook return
-        mag_parts.append(
-            make_box_obj(
-                f"mag_pinky_hook_{tag}",
-                [min(gx + s * 0.012, ox), cy0 - 0.040, gz0 - 0.040],
-                [max(gx + s * 0.012, ox), cy0 + 0.040, gz0 - 0.022],
-                MAG_COAT,
-                bevel=0.004,
-            )
-        )
-        # Contoured ergonomic grip core centered on exact hand grip point
-        g_name = "grip_mainl" if s < 0 else "grip_mainr"
-        mag_parts.append(
-            make_cyl_obj(
-                g_name,
-                [(0.016, -0.052), (0.020, -0.044), (0.020, 0.044), (0.016, 0.052)],
-                [gx, cy0, gz0],
-                RUBBER,
-                axis=0,
-                sides=20,
-            )
-        )
-
-    for part in mag_parts:
-        objs.append(translate_obj(part, bar_offsets))
-
-    return objs
-
-
-# ==============================================================================
-# 3 & 4. COMMERCIAL SMITH MACHINE (Matrix / DRAX / Precor DPL0802 style)
-# ==============================================================================
 def build_smith_machine(clip, incline=False):
     by_name = {o["name"]: o for o in clip["objects"]}
     n = len(clip["acts"])
@@ -1171,7 +942,6 @@ def build_smith_machine(clip, incline=False):
 
 BUILDERS = {
     "preacher_machine": build_preacher_machine,
-    "lat_pulldown~g=mag": build_mag_grip_lat_pulldown,
     "smith_close_grip_bench_press": lambda clip: build_smith_machine(clip, incline=False),
     "smith_incline_bench_press": lambda clip: build_smith_machine(clip, incline=True),
 }
@@ -1211,11 +981,11 @@ def process_viewer_dir(viewer_dir: Path):
                         changed = True
         if changed:
             manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-            print("Updated data/wgm_manifest.json (removed 4 group-ge keys)")
+            print("Updated data/wgm_manifest.json (removed 3 group-ge keys)")
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Rebuild the 4 group-ge machine clips.")
+    parser = argparse.ArgumentParser(description="Rebuild the 3 group-ge machine clips.")
     parser.add_argument(
         "--viewer-dir",
         type=Path,
