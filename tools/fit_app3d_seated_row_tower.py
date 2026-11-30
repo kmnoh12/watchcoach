@@ -20,16 +20,18 @@ from app3d_tower_kit import (
     TowerBundle, block_row, check_tower, pin_stack_tower, place_tower, segment_row, socket_top, stroke,
     final_facing, measured_window, world,
 )
+from lat_stack_labels import WIDTH, DEPTH, PITCH
 
 KEYS = ("seated_row_machine", "seated_row_machine~m=single")
 OLD_TOWER = re.compile(
     r"^(guide(\.001)?|mopt_tower_crown|mopt_stack_support|stack_base|tower_side(\.001)?|"
     r"selector_(pin|rod)|mopt_(fixed|selected)_plate_\d+|(selected|rest)_plate(\.\d+)?|"
     r"shroud_(back|panel|top)|cable)$")
-# The stack front (window, numbers, pin) faces the rider. Its axis sits 86 mm further from the
-# rider than before so the pin knob clears the foot plates; plates are about as wide as before.
-AXIS = np.array([0.0, -1.17, 0.0])
-WIDTH, DEPTH, HEIGHT, PITCH, BED, FIXED, LIFT = .30, .20, 1.80, .042, .115, 12, 8
+# The stack front (window, numbers, pin) faces the rider. Same castings as every other pin machine
+# (lat_stack_labels: 380 x 310 mm at 39 mm pitch, 20 plates = 100 kg); the axis sits far enough from
+# the rider that the pin knob clears the foot plates.
+AXIS = np.array([0.0, -1.225, 0.0])
+HEIGHT, BED, FIXED, LIFT = 1.80, .115, 12, 8
 FIXTURES = ("foot_plate_low", "foot_plate_low.001", "peg_arm_low", "peg_arm_low.001", "foot_plate_high",
             "foot_plate_high.001", "column", "pad_post", "chest_pad")
 
@@ -70,7 +72,8 @@ def apply(view: Path):
         raw = json.loads((view / "data" / f"{key}.json").read_text())
         window = window_for(view, key, raw)
         rows, twins = build(raw, window)
-        bundle.attach(key, raw, rows, twins, OLD_TOWER)
+        bundle.attach(key, raw, rows, twins, OLD_TOWER, towers=[dict(
+            axis=AXIS[:2].tolist(), window=window, before="+y", facing="rider", height=HEIGHT, lift_rows=LIFT)])
         check_tower(view, key, raw, rows, FIXTURES, window_top=HEIGHT - .172)
     bundle.save()
 

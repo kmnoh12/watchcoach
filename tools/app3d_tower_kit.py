@@ -1,8 +1,9 @@
 """Shared before-style selector tower for the app's pin machines.
 
 The look is the lat station's tower (tools/viewer3d/selector_tower.py): charcoal folded skins,
-translucent MAT_SELECTOR_WINDOW leaves, scene castings with printed kg/lb numbers, chrome guide
-rods and the yellow selector pin. A machine step uses it in four calls:
+translucent MAT_SELECTOR_WINDOW leaves, scene castings with printed 5 kg numbers, chrome guide
+rods and the yellow selector pin. fit_app3d_kit_towers.py puts it on every pin machine (lat-size
+castings, 20 plates); a machine step can also use it directly in four calls:
 
     kit, pin_z = pin_stack_tower(WIDTH, DEPTH, HEIGHT, PITCH, BED, FIXED, LIFT)
     rows, twins = place_tower(kit, axis_xyz, "+x", lift)        # window side in world axes
@@ -14,8 +15,9 @@ KIT_RECIPE.md (work/seated_row_restore_20261130) walks a worker through converti
 `rows` become WGM2 records (data/<key>.wgm + parts.bin + manifest machineOverlays); `twins`
 are JSON boxes named selected_plate_*/rest_plate_*/selector_pin that the overlay covers, so the
 viewer's stackPlate/stackPin rules find the stack and the live 5 kg plates and pin follow the set
-weight. attach() deletes the replaced JSON objects (never hides them) and renumbers overlay slots.
-check_app3d_kit_towers.py proves every machine in KIT_TOWERS still carries this tower.
+weight. attach()/replace() delete the replaced JSON objects and WGM records (never hide them),
+renumber overlay slots and record each tower under machineOverlays[key]["kitTowers"];
+check_app3d_kit_towers.py proves every pin machine carries this tower, facing the right way.
 """
 
 from __future__ import annotations
@@ -40,18 +42,7 @@ from selector_tower import COAT, block, cylinder, pin_stack_tower  # noqa: E402,
 from upgrade_app3d_adjust_bench import catalog_records  # noqa: E402
 from upgrade_app3d_machines import PartCatalogPacker, load_wgp2_human_frames, pack_clip  # noqa: E402
 
-# Clips converted to the kit tower: the world side its window/pin faces, and the facing the checker
-# proves numerically ("rider" = toward the rider's pelvis at the start frame; seated rows).
-# Per-id facing comes from GEMINI_AUDIT_AU2.md's pin table.
-KIT_TOWERS = {
-    "seated_row_machine": "+y",
-    "seated_row_machine~m=single": "+y",
-}
-FACING = {"seated_row_machine": "rider", "seated_row_machine~m=single": "rider"}
-FACING_TOLERANCE_DEG = 20
 # Facing decided from the real machine photos (table: "id" or "model key" column, "pin faces" column).
-# "toward_user" means the pin points at the rider; "+x"/"-x"/"+y"/"-y" are world sides. Listed values win
-# over KIT_TOWERS/FACING.
 PIN_FACING_FINAL = TOOLS.parent / "work/equipment_fix_20261129/PIN_FACING_FINAL.md"
 PHOTO_FACING = {"toward_user": "rider", "user": "rider", "rider": "rider",
                 "+x": "+x", "-x": "-x", "+y": "+y", "-y": "-y"}
@@ -77,8 +68,6 @@ def final_facing(view: Path, key: str):
     return None
 
 
-def expected_facing(view: Path, key: str):
-    return final_facing(view, key) or FACING.get(key) or KIT_TOWERS[key]
 # The plain Gemini tower (fit_app3d_ga/gc/gd/ge/pulldowns add_weight_stack_tower) must be gone.
 GRAY_TOWER = re.compile(r"^(stack_(col|shroud|top_cap|base)\w*|guide_rod_\w+|selector_(pin_knob|rod)|st_\w+_(fl|fr|bl|br))$")
 WINDOW_YAW = {"-y": 0, "+x": 90, "+y": 180, "-x": -90}  # turns the kit's local -Y window to that side
@@ -218,7 +207,7 @@ class TowerBundle:
         self.indices = {p: i for i, p in enumerate(catalog_records(self.stock))}
         self.extra, self.writes = [], {}
 
-    def attach(self, key, raw, rows, twins, drop=None):
+    def attach(self, key, raw, rows, twins, drop=None, towers=None):
         """Delete JSON objects whose names match `drop` (if any), add the twins, append `rows` to the overlay.
 
         A builder that never made the old tower passes drop=None; a later step that replaces one passes a regex.
@@ -257,11 +246,60 @@ class TowerBundle:
                 and prev[8:off] == blob[8:off], f"{key}: overlay out of step with its .wgm"
             blob = prev[:6] + struct.pack("<H", overlay["count"] + len(rows)) + prev[8:] + blob[off:]
         overlay["count"] += len(rows)
+        if towers is not None:
+            overlay["kitTowers"] = towers
         overlays[key] = overlay
         self.manifest["clips"] = sorted(set(self.manifest["clips"]) | {key})
         self.writes[wgm] = blob
         self.writes[self.data / f"{key}.json"] = json.dumps(raw, separators=(",", ":")).encode()
         print(f"{key}: removed {len(old)} objects, +{len(rows)} tower records ({tris} tris)")
+
+    def replace(self, key, raw, drop, records, rows, twins, towers):
+        """Swap whole old towers: delete JSON objects `drop` (indices) and WGM records `records` (indices
+        into the clip's record list), then add the kit `rows`/`twins`. `towers` (axis, window, facing,
+        before per tower) is stored on the overlay so check_app3d_kit_towers can prove each one."""
+        names = [o["name"] for o in raw["objects"]]
+        overlays = self.manifest.setdefault("machineOverlays", {})
+        overlay = overlays.get(key, {"targets": {}, "count": 0})
+        wgm = self.data / f"{key}.wgm"
+        if key not in overlays and key in self.manifest["clips"] and wgm.exists():
+            # A whole-machine WGM clip (no JSON drawn): keep it as an overlay that replaces every JSON object.
+            overlay = {"targets": {str(i): nm for i, nm in enumerate(names)}, "count": len(record_spans(wgm.read_bytes()))}
+        keep = [i for i in range(len(names)) if i not in drop]
+        renum = {o: k for k, o in enumerate(keep)}
+        raw["objects"] = [raw["objects"][i] for i in keep] + twins
+        overlay["targets"] = {str(renum[int(i)]): nm for i, nm in overlay["targets"].items() if int(i) in renum}
+        covered = {str(renum[int(i)]): nm for i, nm in overlay.get("covered", {}).items() if int(i) in renum}
+        covered.update({str(len(keep) + j): t["name"] for j, t in enumerate(twins)})
+        overlay["covered"] = covered
+        assert all(raw["objects"][int(i)]["name"] == nm for i, nm in {**overlay["targets"], **covered}.items())
+        for r in rows:
+            packer = PartCatalogPacker()
+            packer.add(r["verts"], r["tris"], r["smooth"])
+            part = packer.build_bytes()[8:]
+            if part not in self.indices:
+                self.indices[part] = self.count + len(self.extra)
+                self.extra.append(part)
+            r["part_id"] = self.indices[part]
+        blob, tris, _ = pack_clip(key, raw["acts"], rows)
+        off = 8 + 4 * len(raw["acts"])
+        kept = b""
+        if overlay["count"]:
+            prev = wgm.read_bytes()
+            spans = record_spans(prev)
+            assert len(spans) == overlay["count"] and prev[8:off] == blob[8:off], f"{key}: overlay out of step"
+            kept = b"".join(prev[a:b] for i, (a, b) in enumerate(spans) if i not in records)
+            overlay["count"] -= len(records)
+        else:
+            assert not records
+        blob = blob[:6] + struct.pack("<H", overlay["count"] + len(rows)) + blob[8:off] + kept + blob[off:]
+        overlay["count"] += len(rows)
+        overlay["kitTowers"] = towers
+        overlays[key] = overlay
+        self.manifest["clips"] = sorted(set(self.manifest["clips"]) | {key})
+        self.writes[wgm] = blob
+        self.writes[self.data / f"{key}.json"] = json.dumps(raw, separators=(",", ":")).encode()
+        print(f"{key}: removed {len(drop)} objects + {len(records)} records, +{len(rows)} tower records ({tris} tris)")
 
     def save(self):
         for target, payload in self.writes.items():
@@ -269,6 +307,22 @@ class TowerBundle:
         (self.data / "parts.bin").write_bytes(
             struct.pack("<4sI", self.magic, self.count + len(self.extra)) + self.stock[8:] + b"".join(self.extra))
         (self.data / "wgm_manifest.json").write_text(json.dumps(self.manifest, separators=(",", ":")))
+
+
+def record_spans(blob: bytes):
+    """Byte span of every record in a WGM2 clip."""
+    magic, frames, count = struct.unpack_from("<4sHH", blob)
+    assert magic == b"WGM2"
+    off, spans = 8 + 4 * frames, []
+    for _ in range(count):
+        _, _, _, _, mat, flags, nf = struct.unpack_from("<H3BBBxH", blob, off)
+        end = off + 10 + 40
+        if nf > 1:
+            end += (nf - 1) * (6 + (0 if flags & 2 else 8) + (0 if flags & 1 else 6))
+        spans.append((off, end))
+        off = end
+    assert off == len(blob), "unreadable WGM2"
+    return spans
 
 
 def wgm_materials(path: Path):
@@ -285,44 +339,3 @@ def wgm_materials(path: Path):
         mats.append(mat)
     assert off == len(blob), f"{path.name}: unreadable WGM2"
     return mats
-
-
-def facing_error(view: Path, key: str, raw: dict, facing: str):
-    """Angle (deg) between the selector pin's outward axis and the required facing, or None if no pin."""
-    by = {o["name"]: o for o in raw["objects"]}
-    if "selector_pin" not in by or "selected_plate_0" not in by:
-        return None
-    stack = world(by["selected_plate_0"]).mean(0)
-    out = (world(by["selector_pin"]).mean(0) - stack)[:2]
-    if facing == "rider":
-        human = load_wgp2_human_frames(view / "human_v5" / f"{key}.bin")
-        lo, hi = human[0].min(0), human[0].max(0)
-        pelvis = human[0][human[0][:, 2] < lo[2] + .55 * (hi[2] - lo[2])].mean(0)  # lower body centroid
-        want = (pelvis - stack)[:2]
-    else:
-        want = {"+x": (1, 0), "-x": (-1, 0), "+y": (0, 1), "-y": (0, -1)}[facing]
-    cos = np.dot(out, want) / np.linalg.norm(out) / np.linalg.norm(want)
-    return float(np.degrees(np.arccos(np.clip(cos, -1, 1))))
-
-
-def kit_tower_errors(view: Path, key: str, window: str):
-    """Why `key` does not (or no longer) carries the kit tower; empty when it does."""
-    data = view / "data"
-    raw = json.loads((data / f"{key}.json").read_text())
-    names = [o["name"] for o in raw["objects"]]
-    overlay = json.loads((data / "wgm_manifest.json").read_text()).get("machineOverlays", {}).get(key)
-    errors = [f"old gray tower part {n}" for n in names if GRAY_TOWER.match(n)]
-    if overlay is None or not (data / f"{key}.wgm").exists():
-        return errors + ["no WGM overlay (flat gray fallback)"]
-    covered = set(overlay.get("covered", {}).values())
-    plates = [n for n in names if TWIN.fullmatch(n)]
-    if len(plates) < 12 or not set(plates) <= covered or "selector_pin" not in covered:
-        errors.append("numbered stack twins missing or not under the overlay")
-    mats = wgm_materials(data / f"{key}.wgm")
-    if mats.count(MAT_SELECTOR_WINDOW) < 2:
-        errors.append("no translucent selector window")
-    facing = expected_facing(view, key)
-    error = facing_error(view, key, raw, facing)
-    if error is not None and error > FACING_TOLERANCE_DEG:
-        errors.append(f"pin faces {error:.0f} deg away from {facing}")
-    return errors
