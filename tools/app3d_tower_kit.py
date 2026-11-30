@@ -441,6 +441,8 @@ def kit_roller_parts(lo, hi, axis, outer_sign):
 PLATE_KIT_PAD = re.compile(r"(?:^|_)(?:pad|roller)(?:_|$)")
 PLATE_KIT_NOT_PAD = re.compile(r"foot_pad|rubber_pad|roller_(?:arm|axle)|pad_(?:carrier|arm|cross)")
 PLATE_KIT_FLANGE = re.compile(r"flange")
+PLATE_KIT_CHROME = re.compile(r"(?:^|_)(?:sleeve|horn|axle|spindle|pin|rod|collar|inner|slide|guide)(?:_|$)")
+PLATE_KIT_HARDWARE = re.compile(r"bearing|flange|hub|swivel|mount|bracket|clevis|link|stem|yoke|catch|release|socket")
 
 
 def plate_kit_role(obj):
@@ -459,14 +461,18 @@ def plate_kit_role(obj):
     if lum > .65:
         return "chrome", STEEL, MAT_CHROME
     if lum > .45:
-        return "satin", PLATE_KIT_SATIN, MAT_SILVER
+        # Earlier builders painted frames, sleeves and bearings alike in light satin gray. In the kit,
+        # chrome is for turned rods, sleeves and pins; links and bearings are charcoal; members are coat.
+        if PLATE_KIT_CHROME.search(name) and not PLATE_KIT_HARDWARE.search(name):
+            return "chrome", STEEL, MAT_CHROME
     if PLATE_KIT_FLANGE.search(name):
         return "frame", CHARCOAL, MAT_FRAME
     if lum < .115:
         return "rubber", RUBBER, MAT_RUBBER
-    if lum < .18:
-        return "frame", COAT, MAT_FRAME
-    return "frame", CHARCOAL, MAT_FRAME
+    # Structural members in the tower's black coat; links, bearings and small brackets in charcoal.
+    if PLATE_KIT_HARDWARE.search(name) or np.sort(np.ptp(np.asarray(obj["verts"]).reshape(-1, 3), 0))[0] < .045:
+        return "frame", CHARCOAL, MAT_FRAME
+    return "frame", COAT, MAT_FRAME
 
 
 def restyle_part(obj, pos, quats, sc, toward=None, outer=None):

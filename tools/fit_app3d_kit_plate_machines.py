@@ -11,7 +11,8 @@ inside the part's own local box, so pivots, motion, contact faces and the human 
 the JSON stays as it is (hands, live-plate and grip tools keep reading it).
 
 Loaded plates become the first records (two per plate, plateOverlays order) so the viewer's live
-plate load keeps working. Stored plates the viewer already prints (stored_plate_<kg>kg_*) are left alone.
+plate load keeps working. FILL machines already carry an earlier upgrade's overlay (printed plates,
+some pads); only the parts it left as flat gray JSON are appended to it, in the same finish. Stored plates the viewer already prints (stored_plate_<kg>kg_*) are left alone.
 check_app3d_kit_plate_machines.py proves the result.
 """
 from __future__ import annotations
@@ -53,6 +54,24 @@ TARGETS = [
     "shoulder_press_machine",
     "tbar_row_machine",
     "viking_press",
+    "smith_close_grip_bench_press",
+    "smith_incline_bench_press",
+]
+# Plate machines an earlier upgrade already overlays in part (printed plates, some frame and pads):
+# the parts it left as flat gray JSON are appended to that overlay in the same kit finish.
+FILL = [
+    "chest_press_variants~m=decline",
+    "chest_press_variants~m=flat_bench",
+    "chest_press_variants~m=lying_decline",
+    "chest_supported_tbar",
+    "hip_thrust_machine",
+    "leg_press_calf",
+    "meadows_row",
+    "pendulum_squat",
+    "pullover_machine",
+    "shrug_machine",
+    "tbar_row_landmine",
+    "wide_pulldown_machine",
 ]
 FREE_PLATE = re.compile(r"^(?:plate|bumper(?:_plate)?|light_plate|weight_plate|loaded_plate(?:_-?1)?|loaded_45lb_plate|"
                         r"light_back_plate|plate_\d+kg|pendulum_loading_plate)$")
@@ -80,13 +99,15 @@ def plate_rows(obj, source):
             for slot, part in enumerate(source[key])]
 
 
-def build(view: Path, key: str, source):
+def build(view: Path, key: str, source, done=frozenset()):
+    """Rows for every part of `key` except the indices in `done` (already overlaid by an earlier step).
+    Loaded plates lead (two rows each) only on a fresh clip; in fill mode they are already printed."""
     raw = json.loads((view / "data" / f"{key}.json").read_text())
     human = load_wgp2_human_frames(view / "human_v5" / f"{key}.bin")
     assert human is not None, f"{key}: no posed body"
     body = human[0]
     objs = raw["objects"]
-    loaded = [i for i, o in enumerate(objs) if FREE_PLATE.match(base(o)) and len(o["m"]) > 1]
+    loaded = [] if done else [i for i, o in enumerate(objs) if FREE_PLATE.match(base(o)) and len(o["m"]) > 1]
     rows, spans, targets = [], [], {}
     for i in loaded:
         r = plate_rows(objs[i], source)
@@ -95,8 +116,10 @@ def build(view: Path, key: str, source):
         targets[str(i)] = objs[i]["name"]
     roles = {}
     for i, o in enumerate(objs):
-        if i in loaded or VIEWER_STORED.match(base(o)):
+        if i in loaded or i in done or VIEWER_STORED.match(base(o)):
             continue
+        if FREE_PLATE.match(base(o)) and len(o["m"]) > 1:
+            raise SystemExit(f"{key}: loaded plate {o['name']} is not in the earlier plate overlay")
         if STORED.match(base(o)) or FREE_PLATE.match(base(o)):
             r, role = plate_rows(o, source), "plate"
         else:
@@ -117,7 +140,7 @@ def build(view: Path, key: str, source):
         spans.append([i, len(r)])
         targets[str(i)] = o["name"]
     plates = {str(i): objs[i]["name"] for i in loaded}
-    print(f"{key}: {len(targets)}/{len(objs)} parts -> {len(rows)} records "
+    print(f"{key}: {len(targets)}/{len(objs) - len(done)} parts -> {len(rows)} records "
           + ", ".join(f"{k} {v}" for k, v in sorted(roles.items())) + f", {len(loaded)} loaded plates")
     return raw, rows, dict(targets=targets, count=len(rows), plateKit=spans), plates
 
@@ -134,14 +157,7 @@ def main():
     magic, count = struct.unpack_from("<4sI", stock)
     indices = {p: i for i, p in enumerate(catalog_records(stock))}
     extra, writes = [], {}
-    for key in args.only or TARGETS:
-        if not (data / f"{key}.json").exists():
-            raise SystemExit(f"{key}: clip missing from {view}")
-        for section in ("machineOverlays", "plateOverlays"):
-            if key in manifest.get(section, {}):
-                raise SystemExit(f"{key}: already has {section}; this step expects the plain builder output")
-        assert key not in manifest["clips"] and not (data / f"{key}.wgm").exists(), f"{key}: stale .wgm"
-        raw, rows, overlay, plates = build(view, key, source)
+    def pack(key, raw, rows):
         for r in rows:
             packer = PartCatalogPacker()
             packer.add(r["verts"], r["tris"], r["smooth"], uv=r.get("uv"))
@@ -150,12 +166,36 @@ def main():
                 indices[part] = count + len(extra)
                 extra.append(part)
             r["part_id"] = indices[part]
-        blob, _, _ = pack_clip(key, raw["acts"], rows)
-        writes[data / f"{key}.wgm"] = blob
+        return pack_clip(key, raw["acts"], rows)[0]
+
+    for key in [k for k in TARGETS if not args.only or k in args.only]:
+        if not (data / f"{key}.json").exists():
+            raise SystemExit(f"{key}: clip missing from {view}")
+        for section in ("machineOverlays", "plateOverlays"):
+            if key in manifest.get(section, {}):
+                raise SystemExit(f"{key}: already has {section}; this step expects the plain builder output")
+        assert key not in manifest["clips"] and not (data / f"{key}.wgm").exists(), f"{key}: stale .wgm"
+        raw, rows, overlay, plates = build(view, key, source)
+        writes[data / f"{key}.wgm"] = pack(key, raw, rows)
         manifest.setdefault("machineOverlays", {})[key] = overlay
         if plates:
             manifest.setdefault("plateOverlays", {})[key] = plates
         manifest["clips"] = sorted(set(manifest["clips"]) | {key})
+    for key in [k for k in FILL if not args.only or k in args.only]:
+        old = manifest.get("machineOverlays", {}).get(key)
+        assert old and "plateKit" not in old and "plateKitFill" not in old and key in manifest["clips"], \
+            f"{key}: expected the earlier upgrade's overlay"
+        done = frozenset(int(i) for i in [*old["targets"], *old.get("covered", {})])
+        raw, rows, overlay, _ = build(view, key, source, done)
+        prev = (data / f"{key}.wgm").read_bytes()
+        assert struct.unpack_from("<H", prev, 6)[0] == old["count"], f"{key}: overlay out of step with its .wgm"
+        blob = pack(key, raw, rows)
+        off = 8 + 4 * len(raw["acts"])
+        assert prev[:6] == blob[:6] and prev[8:off] == blob[8:off], f"{key}: overlay timeline differs"
+        writes[data / f"{key}.wgm"] = prev[:6] + struct.pack("<H", old["count"] + len(rows)) + prev[8:] + blob[off:]
+        old["plateKitFill"] = [old["count"], overlay["plateKit"]]
+        old["targets"].update(overlay["targets"])
+        old["count"] += len(rows)
     for target, payload in writes.items():
         target.write_bytes(payload)
     (data / "parts.bin").write_bytes(struct.pack("<4sI", magic, count + len(extra)) + stock[8:] + b"".join(extra))

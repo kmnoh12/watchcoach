@@ -26,7 +26,7 @@ TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
 sys.path.insert(0, str(TOOLS / "viewer3d"))
 
-from fit_app3d_kit_plate_machines import TARGETS, VIEWER_STORED, base  # noqa: E402
+from fit_app3d_kit_plate_machines import FILL, FREE_PLATE, TARGETS, VIEWER_STORED, base  # noqa: E402
 from app3d_tower_kit import plate_kit_role, record_spans  # noqa: E402
 from part_registry import MAT_LEGACY, MAT_PAD, MAT_PLATE_FACE  # noqa: E402
 
@@ -86,16 +86,18 @@ def check(view: Path):
     manifest = json.loads((data / "wgm_manifest.json").read_text())
     table = parts_table(data / "parts.bin")
     errors, tol = [], .0015
-    for key in TARGETS:
+    for key in TARGETS + FILL:
         raw = json.loads((data / f"{key}.json").read_text())
         objs = raw["objects"]
         overlay = manifest.get("machineOverlays", {}).get(key)
-        if not overlay or "plateKit" not in overlay or key not in manifest["clips"]:
+        fill = key in FILL
+        if not overlay or ("plateKitFill" if fill else "plateKit") not in overlay or key not in manifest["clips"]:
             errors.append(f"{key}: no plate-kit overlay")
             continue
         recs = records(data / f"{key}.wgm")
-        targets = overlay["targets"]
-        if overlay["count"] != len(recs) or sum(n for _, n in overlay["plateKit"]) != len(recs):
+        targets = {**overlay["targets"], **overlay.get("covered", {})}
+        start, spans = overlay["plateKitFill"] if fill else (0, overlay["plateKit"])
+        if overlay["count"] != len(recs) or start + sum(n for _, n in spans) != len(recs):
             errors.append(f"{key}: overlay count {overlay['count']} != {len(recs)} records")
             continue
         missing = [o["name"] for i, o in enumerate(objs) if str(i) not in targets and not VIEWER_STORED.match(base(o))]
@@ -105,15 +107,14 @@ def check(view: Path):
             errors.append(f"{key}: target names out of step")
         plates = manifest.get("plateOverlays", {}).get(key, {})
         order = sorted(plates, key=int)
-        if [str(i) for i, _ in overlay["plateKit"][:len(order)]] != order or \
+        if not fill and [str(i) for i, _ in spans[:len(order)]] != order or \
                 any(r["mat"] != MAT_PLATE_FACE for r in recs[:2 * len(order):2]):
             errors.append(f"{key}: loaded plates are not the overlay's leading pairs")
-        if any(r["mat"] == MAT_LEGACY for r in recs):
+        if any(r["mat"] == MAT_LEGACY for r in recs[start:]):
             errors.append(f"{key}: flat gray record")
         sleeves = [o for o in objs if SLEEVE.match(base(o))]
-        at = 0
-        n = len(raw["acts"])
-        for i, count in overlay["plateKit"]:
+        at = start
+        for i, count in spans:
             obj, mine = objs[i], recs[at:at + count]
             at += count
             frames = len(obj["m"])
@@ -147,7 +148,8 @@ def check(view: Path):
                 got = table[mine[0]["pid"]]
                 if len(mine) != 1 or got.shape != v.shape or np.abs(got - v).max() > 5e-4:
                     errors.append(f"{key}: {role} {obj['name']} mesh changed")
-        for i in order:
+        live = [i for i in order if FREE_PLATE.match(base(objs[int(i)])) and len(objs[int(i)]["m"]) > 1]
+        for i in live:
             plate = objs[int(i)]
             for f in range(len(plate["m"])):
                 c = json_world(plate, f)
@@ -172,11 +174,12 @@ def check(view: Path):
                 if not ok:
                     errors.append(f"{key}: loaded plate {plate['name']} off its sleeve at frame {f}")
                     break
-        print(f"  {key}: {len(targets)} parts, {len(recs)} records, {len(order)} loaded plates on sleeves")
+        print(f"  {key}: {len(spans)} parts in kit finish ({len(recs) - start} records), "
+              f"{len(live)} loaded plates on sleeves")
     if errors:
         print("\n".join(errors))
         raise SystemExit(f"plate kit check failed ({len(errors)})")
-    print(f"plate kit check OK: {len(TARGETS)} machines")
+    print(f"plate kit check OK: {len(TARGETS)} machines + {len(FILL)} filled in")
 
 
 if __name__ == "__main__":
