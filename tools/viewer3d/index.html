@@ -1377,15 +1377,51 @@ function rayHits(raycaster, o) {
   const P = pos.array, index = g.index?.array, back = mat.side === THREE.BackSide, cull = mat.side === THREE.FrontSide;
   const start = Math.max(0, g.drawRange.start);
   const end = Math.min(index ? g.index.count : pos.count, g.drawRange.start + g.drawRange.count);
-  for (let i = start; i < end; i += 3) {
-    const a = index ? index[i] : i, b = index ? index[i + 1] : i + 1, c = index ? index[i + 2] : i + 2;
-    rhA.set(P[3 * a], P[3 * a + 1], P[3 * a + 2]); rhB.set(P[3 * b], P[3 * b + 1], P[3 * b + 2]); rhC.set(P[3 * c], P[3 * c + 1], P[3 * c + 2]);
-    const hit = back ? rhRay.intersectTriangle(rhC, rhB, rhA, true, rhP) : rhRay.intersectTriangle(rhA, rhB, rhC, cull, rhP);
-    if (hit === null) continue;
-    const d = raycaster.ray.origin.distanceTo(rhP.applyMatrix4(o.matrixWorld));
-    if (d >= raycaster.near && d <= raycaster.far) return true;
+  const chunks = triangleChunks(g, P, index, start, end), box = chunks.boxes;
+  const { origin: ro, direction: rd } = rhRay;
+  for (let k = 0, i0 = start; i0 < end; k++, i0 += RH_CHUNK * 3) {
+    // Skip a run of triangles only when the ray misses their padded box (never drops a triangle it could hit).
+    let t0 = -Infinity, t1 = Infinity;
+    for (let ax = 0; ax < 3 && t0 <= t1; ax++) {
+      const org = ax ? (ax > 1 ? ro.z : ro.y) : ro.x, dd = ax ? (ax > 1 ? rd.z : rd.y) : rd.x;
+      const lo = box[6 * k + ax], hi = box[6 * k + 3 + ax];
+      if (dd === 0) { if (org < lo || org > hi) t0 = Infinity; continue; }
+      let ta = (lo - org) / dd, tb = (hi - org) / dd;
+      if (ta > tb) { const t = ta; ta = tb; tb = t; }
+      if (ta > t0) t0 = ta; if (tb < t1) t1 = tb;
+    }
+    if (!(t0 <= t1 && t1 >= 0)) continue;
+    for (let i = i0, iEnd = Math.min(end, i0 + RH_CHUNK * 3); i < iEnd; i += 3) {
+      const a = index ? index[i] : i, b = index ? index[i + 1] : i + 1, c = index ? index[i + 2] : i + 2;
+      rhA.set(P[3 * a], P[3 * a + 1], P[3 * a + 2]); rhB.set(P[3 * b], P[3 * b + 1], P[3 * b + 2]); rhC.set(P[3 * c], P[3 * c + 1], P[3 * c + 2]);
+      const hit = back ? rhRay.intersectTriangle(rhC, rhB, rhA, true, rhP) : rhRay.intersectTriangle(rhA, rhB, rhC, cull, rhP);
+      if (hit === null) continue;
+      const d = raycaster.ray.origin.distanceTo(rhP.applyMatrix4(o.matrixWorld));
+      if (d >= raycaster.near && d <= raycaster.far) return true;
+    }
   }
   return false;
+}
+// Boxes around runs of RH_CHUNK consecutive triangles (a merged machine keeps each part's triangles together),
+// padded well past float rounding so a ray that touches a triangle always passes its box.
+const RH_CHUNK = 32, rhChunkCache = new WeakMap();
+function triangleChunks(g, P, index, start, end) {
+  const pos = g.attributes.position;
+  let c = rhChunkCache.get(g);
+  if (c && c.version === pos.version && c.start === start && c.end === end && c.index === index) return c;
+  const n = Math.ceil((end - start) / (RH_CHUNK * 3)), boxes = new Float64Array(6 * Math.max(n, 0));
+  for (let k = 0; k < n; k++) {
+    const b = boxes.subarray(6 * k, 6 * k + 6); b.set([Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]);
+    for (let i = start + k * RH_CHUNK * 3, iEnd = Math.min(end, i + RH_CHUNK * 3); i < iEnd; i++) {
+      const v = 3 * (index ? index[i] : i);
+      for (let ax = 0; ax < 3; ax++) { const x = P[v + ax]; if (x < b[ax]) b[ax] = x; if (x > b[3 + ax]) b[3 + ax] = x; }
+    }
+    const pad = 1e-4 + 1e-4 * Math.max(b[3] - b[0], b[4] - b[1], b[5] - b[2]);
+    for (let ax = 0; ax < 3; ax++) { b[ax] -= pad; b[3 + ax] += pad; }
+  }
+  c = { version: pos.version, start, end, index, boxes };
+  rhChunkCache.set(g, c);
+  return c;
 }
 function qViewDir(human, spec, view, models, keep) {
   const facing = human && facingOf(human.human); if (!facing) return null;
@@ -2203,15 +2239,22 @@ function requestExercise(id) {
   const request = {id};
   request.promise = new Promise(resolve => { request.resolve = resolve; });
   pendingExercise = request;
-  prepareModels(exerciseModels[id]).then(models => {
+  prepareModels(exerciseModels[id]).then(async models => {
     const model = models[0];
     if (!model?.human) {
       models.forEach(disposeModel);
       throw Error("Transition target has no character");
     }
     if (pendingExercise !== request) { disposeModel(model); return; }
+    // Compile the new machine's shaders off the main thread while the current rep keeps playing.
+    const compiled = renderer.compileAsync(model.group, camera, scene).catch(() => {});
+    let view;
+    try { view = exerciseView(id, models, model.human.acts[0]); }
+    catch (error) { disposeModel(model); throw error; }
+    await compiled;
+    if (pendingExercise !== request) { disposeModel(model); return; }
     request.model = model;
-    request.view = exerciseView(id, models, model.human.acts[0]);
+    request.view = view;
     request.loadRevision = loadRevision;
   }).catch(error => {
     if (pendingExercise !== request) return;
@@ -2339,9 +2382,13 @@ async function start() {
   exerciseModels = map;
   const [models] = await Promise.all([prepareModels(map[EX] || []), cameraReady]);
   showModels(EX,models);
+  // Shaders compile on the GPU (KHR_parallel_shader_compile) while the first view is worked out, instead of
+  // blocking the first render. Same programs, so the same pixels.
+  const compiled = renderer.compileAsync(world, camera, scene).catch(() => {});
   defaultView = exerciseView(EX,models,act);
   setView(params.has("yaw") || params.has("elev") || params.has("zoom") || params.has("lockYaw") || params.has("focus")
     ? exerciseView(EX,models,act,true) : defaultView);
+  await compiled;
   resize();
   if (!params.has("next") || SNAP) playRep();
   renderer.render(scene, camera);
