@@ -1206,8 +1206,10 @@
   "elev": 5
  },
  "standing_calf_raise": {
-  "yaw": 90,
-  "elev": 0
+  "yaw": 160,
+  "elev": 8,
+  "focus": "machine",
+  "lockYaw": true
  },
  "standing_leg_curl": {
   "yaw": 28,

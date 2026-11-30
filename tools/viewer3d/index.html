@@ -1280,7 +1280,8 @@ function bounds(models, keep, spec) {
   if (person.isEmpty()) return {box:full, framedPerson:false};
   // The person is the subject. A machine that dwarfs them is cropped to the area around the person instead of shrinking them.
   const fullSize = full.getSize(new THREE.Vector3()).length(), personSize = person.getSize(new THREE.Vector3()).length();
-  const framedPerson = spec.focus === "person" || fullSize > personSize * FRAME_MACHINE_RATIO;
+  // focus "machine": frame the whole machine (a stack standing well off to the side stays in view).
+  const framedPerson = spec.focus !== "machine" && (spec.focus === "person" || fullSize > personSize * FRAME_MACHINE_RATIO);
   const box = framedPerson ? person.expandByVector(person.getSize(new THREE.Vector3()).multiplyScalar(spec.pad ?? FRAME_PERSON_PAD)) : full;
   return {box, framedPerson};
 }
