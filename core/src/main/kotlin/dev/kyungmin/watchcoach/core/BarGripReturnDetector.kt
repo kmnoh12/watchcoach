@@ -1,0 +1,114 @@
+package dev.kyungmin.watchcoach.core
+
+import kotlin.math.sqrt
+
+/**
+ * An overhand/neutral bar stroke may fold back along its strongest wrist axis on the way up.
+ * Even its endpoint can be close to the hang at the top. Compare both *paths* at equal angular
+ * distances, not equal times: an eccentric leg may be much slower or interrupted by a hold.
+ * Signed gyro integrals describe a local wrist trace, not the height of the lifter or a 3D pose.
+ */
+internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfile) {
+    private companion object {
+        const val QUIET = 0.16 // rad/s; below this, do not integrate stationary bias/noise
+        const val MIN_LEG = 0.23 // radians of observable one-way wrist travel
+        const val PATH_TOLERANCE = 0.14 // fraction of one-way travel, including endpoint misclosure
+        const val MAX_GAP = 450_000_000L
+        const val HANG_COS = 0.992546 // within 7 degrees of observed preparation gravity after loss
+    }
+
+    private val setup = StartPoseStabilityGate(StartPoseGateConfig(stableDurationMs = StartPoseGateConfig.WORKOUT_HOLD_MS,
+        requireSetupMotion = false, maxGyroMagnitude = QUIET, maxSampleGapMs = 150))
+    private val bias = DoubleArray(3)
+    private val hang = DoubleArray(3)
+    private var n = 0
+    var anchored = false
+        private set
+    private var unanchoredStart = false
+    private var lastNs = 0L
+    private var lost = false
+
+    private data class Point(val arc: Double, val x: Double, val y: Double, val z: Double, val t: Long)
+    private val trace = ArrayList<Point>()
+    private var peak = 0.0
+    private var lastX = 0.0; private var lastY = 0.0; private var lastZ = 0.0
+    private var lastRate = 0.0
+    val candidateStartNs: Long? get() = trace.firstOrNull()?.t?.takeIf { trace.last().arc >= MIN_LEG }
+
+    fun reset() {
+        setup.reset(); anchored = false; unanchoredStart = false; lost = false; lastNs = 0L; n = 0
+        bias.fill(0.0); hang.fill(0.0); clearStroke()
+    }
+
+    // No start pose can be inferred from a stream opened mid-stroke. Keep its original peak
+    // detector; never switch half way through a set. Prep and ordinary sample delivery both qualify.
+    fun observeSetup(s: SensorSample, preparing: Boolean = false) {
+        if (!preparing && (anchored || unanchoredStart)) return
+        val observation = setup.observe(s)
+        if (!observation.stable) {
+            n = 0; anchored = false
+            if (!preparing) unanchoredStart = true
+            return
+        }
+        n++
+        val g = doubleArrayOf(s.gyroscopeX.toDouble(), s.gyroscopeY.toDouble(), s.gyroscopeZ.toDouble())
+        val a = doubleArrayOf(s.accelerationX.toDouble(), s.accelerationY.toDouble(), s.accelerationZ.toDouble())
+        for (i in 0..2) { bias[i] += (g[i] - bias[i]) / n; hang[i] += (a[i] - hang[i]) / n }
+        anchored = observation.ready
+        lastNs = s.timestampNs
+    }
+
+    fun add(s: SensorSample): ProfiledMotionRepEvent? {
+        val t = s.timestampNs
+        if (t <= lastNs) return null
+        val gap = t - lastNs; lastNs = t
+        val x = s.gyroscopeX - bias[0]; val y = s.gyroscopeY - bias[1]; val z = s.gyroscopeZ - bias[2]
+        val rate = sqrt(x * x + y * y + z * z)
+        if (s.sensorAccuracy == 0 || !rate.isFinite() || gap > MAX_GAP ||
+            trace.isNotEmpty() && t - trace.first().t > profile.maximumRepMs * 1_000_000L) {
+            clearStroke(); lost = true
+            return null
+        }
+        if (lost) {
+            val a = s.accelerationX.toDouble(); val b = s.accelerationY.toDouble(); val c = s.accelerationZ.toDouble()
+            val magnitude = sqrt(a * a + b * b + c * c)
+            if (rate < QUIET && magnitude in 6.0..14.0 &&
+                a * hang[0] + b * hang[1] + c * hang[2] >= HANG_COS * magnitude * sqrt(hang.sumOf { it * it })) lost = false
+            return null
+        }
+        val quiet = rate < QUIET
+        val reversed = lastRate > 0 && x * lastX + y * lastY + z * lastZ < -0.5 * rate * lastRate
+        val event = if (quiet || reversed) completedReturn() else null
+        if (event != null) clearStroke()
+        if (!quiet) {
+            if (trace.isEmpty()) trace.add(Point(0.0, 0.0, 0.0, 0.0, t - gap))
+            val p = trace.last(); val dt = gap / 1e9
+            trace.add(Point(p.arc + rate * dt, p.x + x * dt, p.y + y * dt, p.z + z * dt, t))
+            peak = maxOf(peak, rate); lastX = x; lastY = y; lastZ = z; lastRate = rate
+        }
+        return event
+    }
+
+    private fun pointAt(arc: Double): Point {
+        val i = trace.binarySearchBy(arc) { it.arc }
+        if (i >= 0) return trace[i]
+        val b = trace[-i - 1]; val a = trace[-i - 2]; val f = (arc - a.arc) / (b.arc - a.arc)
+        return Point(arc, a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f, a.t + ((b.t - a.t) * f).toLong())
+    }
+
+    private fun completedReturn(): ProfiledMotionRepEvent? {
+        val end = trace.lastOrNull() ?: return null
+        val start = trace.first().t; val ms = (end.t - start) / 1_000_000L; val leg = end.arc / 2
+        if (leg < MIN_LEG || ms !in profile.minimumRepMs..profile.maximumRepMs) return null
+        var worst = 0.0
+        for (i in 0..3) {
+            val d = leg * i / 4; val a = pointAt(d); val b = pointAt(end.arc - d)
+            val x = b.x - a.x; val y = b.y - a.y; val z = b.z - a.z
+            worst = maxOf(worst, sqrt(x * x + y * y + z * z) / leg)
+            if (worst > PATH_TOLERANCE) return null
+        }
+        return ProfiledMotionRepEvent(start, pointAt(leg).t, end.t, ms, peak, end.arc, 0.0, 1.0 - worst)
+    }
+
+    private fun clearStroke() { trace.clear(); peak = 0.0; lastRate = 0.0 }
+}

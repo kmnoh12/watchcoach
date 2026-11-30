@@ -28,7 +28,7 @@ enum class MotionFamily {
             MULTI_AXIS_RETURN -> "multi-axis-return-family-v4"
             ARC_RETURN -> "arc-return-family-v1"
             FOREARM_ROTATION -> "forearm-rotation-family-v4"
-            CYCLE_AXIS_RETURN -> "cycle-axis-return-family-v2"
+            CYCLE_AXIS_RETURN -> "cycle-axis-return-family-v3"
             UNOBSERVABLE_MANUAL -> "manual-required-v3"
         }
 
@@ -39,6 +39,9 @@ enum class MotionFamily {
             CYCLE_AXIS_RETURN -> "cycle-axis-return-family-v1"
             else -> null
         }
+
+    fun supportsAlgorithm(id: String): Boolean = id == sharedAlgorithmId || id == legacyAlgorithmId ||
+        (this == CYCLE_AXIS_RETURN && id == "cycle-axis-return-family-v2")
 
     val displayLabel: String
         get() = when (this) {
@@ -157,6 +160,10 @@ class ProfiledMotionRepDetector(
     // Other pull-up grips have different within-stroke reversals. Frozen v1 keeps its peak detector.
     private val chinCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN && !legacyLobes &&
         profile.exerciseId in setOf("chin_up", "assisted_chin_up")) ChinUpReturnDetector(profile) else null
+    private val barCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN &&
+        profile.id.substringBefore('+') == profile.family.sharedAlgorithmId &&
+        profile.exerciseId in setOf("pull_up", "weighted_pull_up", "neutral_grip_pull_up", "assisted_pull_up"))
+        BarGripReturnDetector(profile) else null
     private val rowReturnStopCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN &&
         hingeCounter == null &&
         profile.exerciseId in ROW_RETURN_STOP_EXERCISES
@@ -225,12 +232,13 @@ class ProfiledMotionRepDetector(
     var lastMotionNs: Long = 0L
         private set
 
-    val candidateStartNs: Long? get() = if (chinCounter != null) chinCounter.candidateStartNs else arcCounter?.candidateStartNs ?: if (press != null || rowReturnStopCounter != null || cycleCounter != null || hingeCounter != null || excursionCounter != null) null else translationCounter?.candidateStartNs ?: verticalCounter?.candidateStartNs ?: poseCounter?.candidateStartNs ?: pendingStartNs.takeIf { it > 0L }
+    val candidateStartNs: Long? get() = if (barCounter?.anchored == true) barCounter.candidateStartNs else if (chinCounter != null) chinCounter.candidateStartNs else arcCounter?.candidateStartNs ?: if (press != null || rowReturnStopCounter != null || cycleCounter != null || hingeCounter != null || excursionCounter != null) null else translationCounter?.candidateStartNs ?: verticalCounter?.candidateStartNs ?: poseCounter?.candidateStartNs ?: pendingStartNs.takeIf { it > 0L }
         ?: lobeStartNs.takeIf { it > 0L && lobeDisplacement >= profile.minimumLobeDisplacement }
 
     fun add(sample: SensorSample): ProfiledMotionRepEvent? {
         if (press == null) trackMotion(sample)
         chinCounter?.let { return it.add(sample) } // Already at the observed return; no predictive cue delay.
+        barCounter?.let { it.observeSetup(sample); if (it.anchored) return it.add(sample) }
         cueScheduler.observe(sample)
         val event = detectSample(sample) ?: return null
         return event.copy(cueDelayMs = cueScheduler.schedule(event, sample.timestampNs))
@@ -310,7 +318,7 @@ class ProfiledMotionRepDetector(
      * estimate learned from the user's real starting pose.
      */
     /** Offline end of stream: every rep still undelivered (the cycle engine confirms reps with a delay). */
-    fun finishAll(): List<ProfiledMotionRepEvent> = translationCounter?.finishAll() ?: hingeCounter?.finishAll() ?: rowReturnStopCounter?.finishAll() ?: cycleCounter?.finishAll() ?: listOfNotNull(finish())
+    fun finishAll(): List<ProfiledMotionRepEvent> = if (barCounter?.anchored == true) emptyList() else translationCounter?.finishAll() ?: hingeCounter?.finishAll() ?: rowReturnStopCounter?.finishAll() ?: cycleCounter?.finishAll() ?: listOfNotNull(finish())
 
     fun beginCounting() {
         press?.reset()
@@ -319,6 +327,7 @@ class ProfiledMotionRepDetector(
         verticalCounter?.beginCounting()
         hingeCounter?.beginCounting()
         chinCounter?.beginCounting()
+        barCounter?.reset()
         rowReturnStopCounter?.beginCounting()
         cycleCounter?.beginCounting()
         poseCounter?.reset()
@@ -358,6 +367,10 @@ class ProfiledMotionRepDetector(
             }
             hingeCounter != null -> hingeCounter.prime(samples)
             chinCounter != null -> chinCounter.prime(samples)
+            barCounter != null -> {
+                for (s in samples) barCounter.observeSetup(s, preparing = true)
+                if (!barCounter.anchored) cycleCounter?.prime(samples)
+            }
             rowReturnStopCounter != null -> rowReturnStopCounter.prime(samples)
             cycleCounter != null -> cycleCounter.prime(samples)
             poseCounter != null -> while (iterator.hasNext()) poseCounter.add(iterator.next())

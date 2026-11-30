@@ -24,8 +24,7 @@ object TrackingProfileSnapshot {
             preferredDirection = f[20].takeIf(String::isNotEmpty)?.toInt(), gyroNoiseFloor = f[21].toDouble(),
             calibrationProfileVersion = f[22].takeIf(String::isNotEmpty)?.toInt(),
         ).also { p ->
-            require(p.exerciseId.isNotBlank() && p.id.substringBefore('+') in
-                listOfNotNull(p.family.sharedAlgorithmId, p.family.legacyAlgorithmId)) {
+            require(p.exerciseId.isNotBlank() && p.family.supportsAlgorithm(p.id.substringBefore('+'))) {
                 "unsupported recorded detector version"
             }
             val generic = ExerciseTrackingProfiles.resolve(p.exerciseId, p.label)
