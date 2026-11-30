@@ -28,7 +28,7 @@ enum class MotionFamily {
             MULTI_AXIS_RETURN -> "multi-axis-return-family-v4"
             ARC_RETURN -> "arc-return-family-v1"
             FOREARM_ROTATION -> "forearm-rotation-family-v4"
-            CYCLE_AXIS_RETURN -> "cycle-axis-return-family-v8"
+            CYCLE_AXIS_RETURN -> "cycle-axis-return-family-v9"
             UNOBSERVABLE_MANUAL -> "manual-required-v3"
         }
 
@@ -46,7 +46,7 @@ enum class MotionFamily {
         (this == PRESS_RETURN && id == "press-return-family-v4") ||
         (this == TRANSLATION_PRESS_RETURN && id in setOf("translation-press-return-family-v1",
             "translation-press-return-family-v2", "translation-press-return-family-v3")) ||
-        (this == CYCLE_AXIS_RETURN && id in setOf("cycle-axis-return-family-v2", "cycle-axis-return-family-v3", "cycle-axis-return-family-v4", "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7"))
+        (this == CYCLE_AXIS_RETURN && id in setOf("cycle-axis-return-family-v2", "cycle-axis-return-family-v3", "cycle-axis-return-family-v4", "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7", "cycle-axis-return-family-v8"))
 
     val displayLabel: String
         get() = when (this) {
@@ -134,6 +134,10 @@ class ProfiledMotionRepDetector(
         private val TRUNK_RETURNS = setOf("sit_up", "decline_sit_up", "crunch", "cable_crunch", "cable_seated_crunch",
             "cable_standing_crunch", "russian_twist", "woodchopper_cable", "ab_wheel_rollout", "pallof_press")
 
+        private val FIXED_HAND_PRESS_RETURNS = setOf(
+            "decline_push_up", "diamond_push_up", "chest_dip", "weighted_dip", "assisted_dip",
+        )
+
         /** These guided presses use an explicit quiet preparation to separate wrist pitch from travel. */
         private val MACHINE_CHEST_PRESSES = setOf("chest_press", "machine_chest_press_plate",
             "incline_machine_chest_press_pin", "incline_machine_chest_press_plate", "decline_machine_chest_press")
@@ -196,10 +200,11 @@ class ProfiledMotionRepDetector(
     // Other pull-up grips have different within-stroke reversals. Frozen v1 keeps its peak detector.
     private val chinCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN && !legacyLobes &&
         profile.exerciseId in setOf("chin_up", "assisted_chin_up")) ChinUpReturnDetector(profile) else null
-    private val trunkReturn = cycleVersion >= 8 && profile.exerciseId in TRUNK_RETURNS
-    private var trunkPrepared = false
-    private var trunkTranslationCommitted = false
-    private val barCounter = if (trunkReturn) BarGripReturnDetector(profile, requireDeparture = true)
+    private val preparedWristReturn = (cycleVersion >= 8 && profile.exerciseId in TRUNK_RETURNS) ||
+        (cycleVersion >= 9 && profile.exerciseId in FIXED_HAND_PRESS_RETURNS)
+    private var hasWristPreparation = false
+    private var fallbackCommitted = false
+    private val barCounter = if (preparedWristReturn) BarGripReturnDetector(profile, requireDeparture = true)
         else if (cycleVersion >= 3 &&
         profile.exerciseId in setOf("pull_up", "weighted_pull_up", "neutral_grip_pull_up", "assisted_pull_up"))
         BarGripReturnDetector(profile, useNeutralTilt = cycleVersion >= 5 && profile.exerciseId == "neutral_grip_pull_up",
@@ -271,7 +276,7 @@ class ProfiledMotionRepDetector(
 
     // Pose counting previously allowed long top holds without a maximum duration.
     // Bound set-end grace at 12s, preserving slow returns; this policy still needs Watch8 validation.
-    val maximumCycleNs: Long get() = if (trunkReturn) profile.maximumRepMs * 1_000_000L else gobletCounter?.maximumCycleNs ?: translationCounter?.maximumCycleNs ?: verticalCounter?.maximumCycleNs ?: hingeCounter?.maximumCycleNs ?: rowReturnStopCounter?.maximumCycleNs ?: cycleCounter?.maximumCycleNs ?: if (poseCounter != null) 12_000_000_000L else profile.maximumRepMs * 1_000_000L
+    val maximumCycleNs: Long get() = if (preparedWristReturn) profile.maximumRepMs * 1_000_000L else gobletCounter?.maximumCycleNs ?: translationCounter?.maximumCycleNs ?: verticalCounter?.maximumCycleNs ?: hingeCounter?.maximumCycleNs ?: rowReturnStopCounter?.maximumCycleNs ?: cycleCounter?.maximumCycleNs ?: if (poseCounter != null) 12_000_000_000L else profile.maximumRepMs * 1_000_000L
 
     /** Latest sample that looked like working motion, even when no complete rep was accepted. */
     var lastMotionNs: Long = 0L
@@ -284,7 +289,7 @@ class ProfiledMotionRepDetector(
         if (press == null) trackMotion(sample)
         gobletCounter?.let { return it.add(sample) } // Standing is already observed. No predictive cue delay.
         chinCounter?.let { return it.add(sample) } // Already at the observed return; no predictive cue delay.
-        if (!trunkReturn || trunkPrepared && !trunkTranslationCommitted) barCounter?.let {
+        if (!preparedWristReturn || hasWristPreparation && !fallbackCommitted) barCounter?.let {
             it.observeSetup(sample)
             if (it.anchored) {
                 val event = it.add(sample)
@@ -293,7 +298,7 @@ class ProfiledMotionRepDetector(
         }
         cueScheduler.observe(sample)
         val event = detectSample(sample) ?: return null
-        if (trunkReturn) trunkTranslationCommitted = true // Never hand off a partially counted set.
+        if (preparedWristReturn) fallbackCommitted = true // Never hand off a partially counted set.
         return event.copy(cueDelayMs = cueScheduler.schedule(event, sample.timestampNs))
     }
 
@@ -382,7 +387,7 @@ class ProfiledMotionRepDetector(
         gobletCounter?.reset()
         chinCounter?.beginCounting()
         barCounter?.reset()
-        trunkPrepared = false; trunkTranslationCommitted = false
+        hasWristPreparation = false; fallbackCommitted = false
         rowReturnStopCounter?.beginCounting()
         cycleCounter?.beginCounting()
         poseCounter?.reset()
@@ -425,8 +430,8 @@ class ProfiledMotionRepDetector(
             chinCounter != null -> chinCounter.prime(samples)
             barCounter != null -> {
                 for (s in samples) barCounter.observeSetup(s, preparing = true)
-                trunkPrepared = trunkReturn
-                if (trunkReturn || !barCounter.anchored) cycleCounter?.prime(samples)
+                hasWristPreparation = preparedWristReturn
+                if (preparedWristReturn || !barCounter.anchored) cycleCounter?.prime(samples)
             }
             rowReturnStopCounter != null -> rowReturnStopCounter.prime(samples)
             cycleCounter != null -> cycleCounter.prime(samples)

@@ -12,10 +12,10 @@ class TrunkWristReturnTest {
         "cable_standing_crunch", "ab_wheel_rollout", "russian_twist", "woodchopper_cable", "pallof_press")
 
     /** Independent smooth angular excursion. Timings are measured at add(), not the event's backdated end. */
-    private class Rail(id: String, legacy: Boolean = false, val yaw: Boolean = false, prepare: Boolean = true) {
+    private class Rail(id: String, legacyVersion: Int? = null, val yaw: Boolean = false, prepare: Boolean = true) {
         private val profile = ExerciseTrackingProfiles.resolve(id)
-        val detector = ProfiledMotionRepDetector(if (legacy) TrackingProfileSnapshot.decode(
-            TrackingProfileSnapshot.encode(profile.copy(id = "cycle-axis-return-family-v7"))) else profile)
+        val detector = ProfiledMotionRepDetector(if (legacyVersion != null) TrackingProfileSnapshot.decode(
+            TrackingProfileSnapshot.encode(profile.copy(id = "cycle-axis-return-family-v$legacyVersion"))) else profile)
         val emissions = mutableListOf<Long>()
         var t = 0L
         var angle = 0.0
@@ -69,7 +69,7 @@ class TrunkWristReturnTest {
     }
 
     @Test fun stationaryGyroLeavesAnObservableTranslationOnItsOriginalPath() {
-        val current = Rail("pallof_press"); val frozen = Rail("pallof_press", legacy = true)
+        val current = Rail("pallof_press"); val frozen = Rail("pallof_press", legacyVersion = 7)
         for (r in listOf(current, frozen)) r.slide()
         assertTrue(frozen.emissions.isNotEmpty()); assertEquals(frozen.emissions, current.emissions)
     }
@@ -87,7 +87,7 @@ class TrunkWristReturnTest {
     @Test fun noPrepAndAlreadyCountedTranslationCannotSwitchToTheAngularCounterMidSet() {
         for (prepare in listOf(true, false)) {
             val current = Rail("pallof_press", prepare = prepare)
-            val frozen = Rail("pallof_press", legacy = true, prepare = prepare)
+            val frozen = Rail("pallof_press", legacyVersion = 7, prepare = prepare)
             for (r in listOf(current, frozen)) {
                 if (prepare) r.slide()
                 repeat(5) { r.leg(.9); r.pause(5); r.leg(0.0); r.pause(5) }
@@ -98,8 +98,51 @@ class TrunkWristReturnTest {
         }
     }
 
+    @Test fun fixedHandPressWaitsForTheReturnDespiteAnOutwardFoldOrBottomHold() {
+        for (id in listOf("decline_push_up", "diamond_push_up", "chest_dip", "weighted_dip", "assisted_dip")) {
+            val rail = Rail(id)
+            repeat(12) { index ->
+                // The wrist can flex, extend a little and flex further while the body is still descending.
+                rail.leg(-.07, 12)
+                rail.leg(.02, 12)
+                rail.leg(-.37, if (index % 2 == 0) 28 else 40)
+                rail.pause(18)
+                assertEquals(index, rail.emissions.size, "$id going down or staying down")
+                rail.leg(.02, 36)
+                rail.leg(-.07, 12)
+                rail.leg(0.0, 12)
+                rail.pause(6)
+                assertEquals(index + 1, rail.emissions.size, "$id own return")
+            }
+            rail.leg(-.55, 45)
+            rail.leg(-.31, 30)
+            rail.pause(60)
+            assertEquals(12, rail.emissions.size)
+            assertTrue(rail.detector.finishAll().isEmpty())
+        }
+    }
+
+    @Test fun fixedHandPressWithoutPreparationOrWithOnlyTranslationRetainsV8() {
+        for (prepared in listOf(true, false)) {
+            val current = Rail("diamond_push_up", prepare = prepared)
+            val old = Rail("diamond_push_up", prepare = prepared, legacyVersion = 8)
+            for (rail in listOf(current, old)) {
+                rail.slide()
+                repeat(4) {
+                    rail.leg(.9)
+                    rail.pause(5)
+                    rail.leg(0.0)
+                    rail.pause(5)
+                }
+            }
+            assertTrue(old.emissions.isNotEmpty())
+            assertEquals(old.emissions, current.emissions)
+            assertEquals(old.detector.finishAll(), current.detector.finishAll())
+        }
+    }
+
     @Test fun frozenPeaksStillReportTheOutwardHalf() {
-        val r = Rail("sit_up", legacy = true); r.leg(1.1); r.pause(50)
+        val r = Rail("sit_up", legacyVersion = 7); r.leg(1.1); r.pause(50)
         assertTrue(r.emissions.isNotEmpty())
     }
 }
