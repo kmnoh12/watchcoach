@@ -11,9 +11,12 @@ class ExerciseHistoryStore(context: Context) {
     private val prefs = context.getSharedPreferences("exercise-history", Context.MODE_PRIVATE)
 
     fun load(): ExerciseHistory = synchronized(lock) {
-        runCatching { ExerciseHistory(ExerciseHistoryCodec.decode(prefs.getString(KEY, "").orEmpty())) }
-            .map { if (prefs.getBoolean(UNIFIED_5KG, false)) it else unifyOnce(it) }
-            .getOrDefault(ExerciseHistory())
+        val stored = runCatching { ExerciseHistory(ExerciseHistoryCodec.decode(prefs.getString(KEY, "").orEmpty())) }
+            .getOrElse { return@synchronized ExerciseHistory() }
+        if (prefs.getBoolean(UNIFIED_5KG, false)) stored
+        // Result.map does not catch: a failed rewrite (full disk) used to throw out of every history read.
+        // Keep the stored records; the rewrite runs again on the next read.
+        else runCatching { unifyOnce(stored) }.getOrDefault(stored)
     }
 
     /** One-time: machine/cable weights typed from pound stacks move to the nearest 5 kg number. */
