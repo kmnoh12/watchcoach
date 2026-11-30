@@ -288,7 +288,8 @@ def check(view):
         if any(struct.unpack_from("<3B", blob, a + 2) in SILVER and blob[a + 5] in (MAT_FRAME, 2) for a, _ in spans):
             bad.append(f"{key}: old satin-silver frame record left")
         n = overlay.get("kitFinish", 0)
-        for a, _ in spans[len(spans) - n:]:
+        end = len(spans) - overlay.get("pinDetails", 0)   # fit_app3d_pin_details.py appends after the finish
+        for a, _ in spans[end - n:end]:
             r, g, b, mat = struct.unpack_from("<3BB", blob, a + 2)
             if not any((round(c[0] * 255), round(c[1] * 255), round(c[2] * 255)) == (r, g, b) and m == mat
                        for c, m in KIT_COLORS):

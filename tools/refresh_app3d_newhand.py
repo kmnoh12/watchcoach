@@ -144,6 +144,8 @@ def main():
     subprocess.run([sys.executable, str(REPO / "tools/check_app3d_kit_plate_machines.py"), str(stage)], check=True)
     # The pin machines' own frames, arms and pads get the kit finish (no flat gray JSON parts left).
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_kit_finish.py"), str(stage)], check=True)
+    # Standalone pin machines get premium hardware details (caps, bolts, welts, dials, placard), additive only.
+    subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_pin_details.py"), str(stage)], check=True)
     report = json.loads((old / "v5_bundle_report.json").read_text())
     manifest = json.loads((stage / "human_v5/manifest.json").read_text())
     manifest["revision"] = report["revision"] + "+newhand"
