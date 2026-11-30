@@ -28,7 +28,7 @@ enum class MotionFamily {
             MULTI_AXIS_RETURN -> "multi-axis-return-family-v4"
             ARC_RETURN -> "arc-return-family-v1"
             FOREARM_ROTATION -> "forearm-rotation-family-v4"
-            CYCLE_AXIS_RETURN -> "cycle-axis-return-family-v4"
+            CYCLE_AXIS_RETURN -> "cycle-axis-return-family-v5"
             UNOBSERVABLE_MANUAL -> "manual-required-v3"
         }
 
@@ -42,7 +42,7 @@ enum class MotionFamily {
 
     fun supportsAlgorithm(id: String): Boolean = id == sharedAlgorithmId || id == legacyAlgorithmId ||
         (this == TRANSLATION_PRESS_RETURN && id in setOf("translation-press-return-family-v1", "translation-press-return-family-v2")) ||
-        (this == CYCLE_AXIS_RETURN && (id == "cycle-axis-return-family-v2" || id == "cycle-axis-return-family-v3"))
+        (this == CYCLE_AXIS_RETURN && id in setOf("cycle-axis-return-family-v2", "cycle-axis-return-family-v3", "cycle-axis-return-family-v4"))
 
     val displayLabel: String
         get() = when (this) {
@@ -145,6 +145,9 @@ class ProfiledMotionRepDetector(
 
     private val measurementRecipe = ExerciseMeasurementContracts.resolve(profile.exerciseId).recipe
     private val algorithmId = profile.id.substringBefore('+')
+    // Saved snapshots select the behavior that existed at that revision, including the v4 row guard.
+    private val cycleVersion = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN && profile.family.supportsAlgorithm(algorithmId))
+        algorithmId.substringAfterLast('v').toInt() else 0
     private val legacyLobes = algorithmId == profile.family.legacyAlgorithmId
     private val press = if (!legacyLobes &&
         profile.family in setOf(MotionFamily.PRESS_RETURN, MotionFamily.TRANSLATION_PRESS_RETURN) &&
@@ -167,16 +170,15 @@ class ProfiledMotionRepDetector(
     // Other pull-up grips have different within-stroke reversals. Frozen v1 keeps its peak detector.
     private val chinCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN && !legacyLobes &&
         profile.exerciseId in setOf("chin_up", "assisted_chin_up")) ChinUpReturnDetector(profile) else null
-    private val barCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN &&
-        (algorithmId == "cycle-axis-return-family-v3" || algorithmId == profile.family.sharedAlgorithmId) &&
+    private val barCounter = if (cycleVersion >= 3 &&
         profile.exerciseId in setOf("pull_up", "weighted_pull_up", "neutral_grip_pull_up", "assisted_pull_up"))
-        BarGripReturnDetector(profile) else null
+        BarGripReturnDetector(profile, useNeutralTilt = cycleVersion >= 5 && profile.exerciseId == "neutral_grip_pull_up") else null
     private val rowReturnStopCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN &&
         hingeCounter == null &&
         profile.exerciseId in ROW_RETURN_STOP_EXERCISES
     ) RowReturnStopDetector(
         dynOnly = profile.exerciseId in DYN_ONLY_ROWS,
-        requireMeasuredStroke = algorithmId == profile.family.sharedAlgorithmId &&
+        requireMeasuredStroke = cycleVersion >= 4 &&
             (profile.exerciseId == "seated_row" || profile.exerciseId == "cable_seated_row"),
     ) else null
     private val cycleCountOnReturn = profile.family == MotionFamily.CYCLE_AXIS_RETURN &&

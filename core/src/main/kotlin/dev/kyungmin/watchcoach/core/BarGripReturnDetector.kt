@@ -8,7 +8,7 @@ import kotlin.math.sqrt
  * distances, not equal times: an eccentric leg may be much slower or interrupted by a hold.
  * Signed gyro integrals describe a local wrist trace, not the height of the lifter or a 3D pose.
  */
-internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfile) {
+internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfile, useNeutralTilt: Boolean = false) {
     private companion object {
         const val QUIET = 0.16 // rad/s; below this, do not integrate stationary bias/noise
         const val MIN_LEG = 0.23 // radians of observable one-way wrist travel
@@ -33,10 +33,15 @@ internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfil
     private var peak = 0.0
     private var lastX = 0.0; private var lastY = 0.0; private var lastZ = 0.0
     private var lastRate = 0.0
-    val candidateStartNs: Long? get() = trace.firstOrNull()?.t?.takeIf { trace.last().arc >= MIN_LEG }
+    private val tilt = if (useNeutralTilt) NeutralTiltReturnDetector(profile) else null
+    private var gyroChosen = false
+    private var needsHandoffHold = false
+    val candidateStartNs: Long? get() = if (tilt != null && !gyroChosen) tilt.candidateStartNs
+        else trace.firstOrNull()?.t?.takeIf { trace.last().arc >= MIN_LEG }
 
     fun reset() {
         setup.reset(); anchored = false; unanchoredStart = false; lost = false; lastNs = 0L; n = 0
+        tilt?.reset(); gyroChosen = false; needsHandoffHold = false
         bias.fill(0.0); hang.fill(0.0); clearStroke()
     }
 
@@ -66,14 +71,26 @@ internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfil
         val rate = sqrt(x * x + y * y + z * z)
         if (s.sensorAccuracy == 0 || !rate.isFinite() || gap > MAX_GAP ||
             trace.isNotEmpty() && t - trace.first().t > profile.maximumRepMs * 1_000_000L) {
-            clearStroke(); lost = true
+            clearStroke(); lost = true; tilt?.lose(); if (needsHandoffHold) setup.reset()
             return null
+        }
+        if (tilt != null && !gyroChosen) {
+            if (rate < QUIET) {
+                lost = false // The tilt path has its own, stricter continuous-hang reacquisition after a gap.
+                return tilt.add(s, gap, hang)
+            }
+            // Give the gyro exclusive ownership. Never splice half a tilt stroke into a gyro stroke.
+            needsHandoffHold = tilt.inProgressOrLost
+            if (needsHandoffHold) { setup.reset(); lost = true }
+            gyroChosen = true; tilt.reset()
         }
         if (lost) {
             val a = s.accelerationX.toDouble(); val b = s.accelerationY.toDouble(); val c = s.accelerationZ.toDouble()
             val magnitude = sqrt(a * a + b * b + c * c)
-            if (rate < QUIET && magnitude in 6.0..14.0 &&
-                a * hang[0] + b * hang[1] + c * hang[2] >= HANG_COS * magnitude * sqrt(hang.sumOf { it * it })) lost = false
+            val atHang = rate < QUIET && magnitude in 6.0..14.0 &&
+                a * hang[0] + b * hang[1] + c * hang[2] >= HANG_COS * magnitude * sqrt(hang.sumOf { it * it })
+            if (atHang && (!needsHandoffHold || setup.observe(s).ready)) { lost = false; needsHandoffHold = false }
+            else if (needsHandoffHold && !atHang) setup.reset()
             return null
         }
         val quiet = rate < QUIET

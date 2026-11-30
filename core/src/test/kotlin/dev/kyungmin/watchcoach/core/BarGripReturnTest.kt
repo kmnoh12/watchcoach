@@ -77,10 +77,12 @@ class BarGripReturnTest {
             repeat(10) { set.leg(true); set.leg(false) }; set.hold(200)
             assertTrue(set.events.size > 10, "$id frozen")
             val v3 = Replay(id, version = 3)
+            val v4 = Replay(id, version = 4)
             val current = Replay(id)
-            for (r in listOf(v3, current)) { repeat(10) { r.leg(true); r.leg(false) }; r.hold(200) }
+            for (r in listOf(v3, v4, current)) { repeat(10) { r.leg(true); r.leg(false) }; r.hold(200) }
             assertEquals(10, v3.events.size, "$id frozen retraced strokes")
             assertEquals(v3.events, current.events)
+            assertEquals(v3.events, v4.events)
         }
     }
 }

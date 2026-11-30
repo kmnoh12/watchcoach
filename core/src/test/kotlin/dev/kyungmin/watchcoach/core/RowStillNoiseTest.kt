@@ -43,6 +43,7 @@ class RowStillNoiseTest {
             assertEquals(List(seeds.size) { 0 }, noBias, "zero offset ablation")
             assertEquals(List(seeds.size) { 0 }, still, "$id stationary vs frozen $old")
             val samples = stationary(seeds.first(), 1.0)
+            assertTrue(replay(id, samples, version = 4).isEmpty(), "$id frozen measured-stroke guard")
             for (v in 1..2) assertEquals(replay(id, samples, version = 3), replay(id, samples, version = v), "$id v$v")
         }
     }
