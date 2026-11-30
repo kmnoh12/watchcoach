@@ -23,7 +23,7 @@ enum class MotionFamily {
             FLEXION_EXTENSION -> "flexion-extension-pose-v4"
             PRESS_RETURN -> "press-return-family-v4"
             VERTICAL_PRESS_RETURN -> "vertical-press-return-family-v1"
-            TRANSLATION_PRESS_RETURN -> "translation-press-return-family-v1"
+            TRANSLATION_PRESS_RETURN -> "translation-press-return-family-v2"
             PULL_RETURN -> "pull-return-family-v4"
             MULTI_AXIS_RETURN -> "multi-axis-return-family-v4"
             ARC_RETURN -> "arc-return-family-v1"
@@ -41,6 +41,7 @@ enum class MotionFamily {
         }
 
     fun supportsAlgorithm(id: String): Boolean = id == sharedAlgorithmId || id == legacyAlgorithmId ||
+        (this == TRANSLATION_PRESS_RETURN && id == "translation-press-return-family-v1") ||
         (this == CYCLE_AXIS_RETURN && (id == "cycle-axis-return-family-v2" || id == "cycle-axis-return-family-v3"))
 
     val displayLabel: String
@@ -148,7 +149,11 @@ class ProfiledMotionRepDetector(
     private val press = if (!legacyLobes &&
         profile.family in setOf(MotionFamily.PRESS_RETURN, MotionFamily.TRANSLATION_PRESS_RETURN) &&
         measurementRecipe == MeasurementRecipe.CHEST_PRESS
-    ) AdaptivePressDetector(profile.family == MotionFamily.TRANSLATION_PRESS_RETURN) else null
+    ) AdaptivePressDetector(
+        bench = profile.family == MotionFamily.TRANSLATION_PRESS_RETURN,
+        rejectMidStrokePlacement = profile.exerciseId == "flat_machine_bench_press" &&
+            algorithmId == "translation-press-return-family-v2",
+    ) else null
     val rackSettled: Boolean get() = press?.rackSettled == true
 
     private val poseCounter = if (profile.family == MotionFamily.FLEXION_EXTENSION)

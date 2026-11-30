@@ -167,4 +167,21 @@ class AdaptivePressDetectorTest {
             assertEquals(5, events.size); assertTrue(fast.isEmpty()); assertNull(closed)
         }
     }
+
+    @Test fun flatMachineStillRejectsPartialPressAndShortPlacementAndRecognizesRackContact() {
+        val id = "flat_machine_bench_press"
+        BenchSim(id).apply {
+            start(); still(35); half(-0.30, 55); still(80)
+            assertEquals(4, events.size); assertTrue(fast.isEmpty()); assertNull(closed)
+        }
+        BenchSim(id, target = 4).apply {
+            start(); still(25); half(-0.025, 17); val contact = time; still(90)
+            assertEquals(4, events.size); assertTrue(assertNotNull(closed) in contact..contact + 1.5)
+        }
+        BenchSim(id).apply {
+            start(); sample(15.0); sample(-15.0); still(8); sample(15.0); sample(-15.0)
+            val contact = time; still(50)
+            assertEquals(4, events.size); assertTrue(fast.isNotEmpty()); assertTrue(assertNotNull(closed) in contact..contact + 1.0)
+        }
+    }
 }

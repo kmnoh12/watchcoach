@@ -8,6 +8,7 @@ internal class AdaptivePressDetector(
     private val transitionBlend: Double = 0.0,
     private val recoverRapid: Boolean = true,
     private val helper: Boolean = false,
+    private val rejectMidStrokePlacement: Boolean = false,
 ) {
     companion object {
         const val ID = "adaptive-press-return-v1"
@@ -27,6 +28,7 @@ internal class AdaptivePressDetector(
         transitionBlend = 5.0,
         recoverRapid = false,
         helper = true,
+        rejectMidStrokePlacement = rejectMidStrokePlacement,
     )
     private var latestQuick: ProfiledMotionRepEvent? = null
     private var latestReported: Long = -1L
@@ -70,6 +72,15 @@ internal class AdaptivePressDetector(
     private val stroke = ArrayList<Stroke>()
     private var pulseTail = -1L
 
+    // A quiet acceleration sample need not mean the handle stopped. If the rack window
+    // cuts into an existing press and the opposite half is under way, its suffix cannot
+    // establish a stationary endpoint. Keep the recoil veto until fresh motion is observed.
+    private fun overlapsPressReturn(): Boolean {
+        if (!rejectMidStrokePlacement) return false
+        val out = first ?: return false
+        return out.start in lastRep until burst && sign == -out.sign && start - out.end < MAX_FIRST_LOBE_LAG_NS
+    }
+
     // Capture the entire post-lockout stroke, bridging the quiet instant between push and braking.
     // Zero endpoint velocity removes constant gravity and bias. Signed net travel distinguishes a descent from an upstroke.
     private fun watchPlacement(t: Long, dt: Double, a: DoubleArray, moving: Boolean) {
@@ -108,7 +119,9 @@ internal class AdaptivePressDetector(
                 val outgoing = net * direction
                 if (outgoing > 0.006 && outgoing > 0.72 * path) {
                     recoilBlocked = true
-                    if (pulseTail - burst in 60_000_000L..590_000_000L && outgoing < min(0.075, typical * 0.32)) {
+                    if (pulseTail - burst in 60_000_000L..590_000_000L && outgoing < min(0.075, typical * 0.32) &&
+                        !overlapsPressReturn()
+                    ) {
                         // This was a short one-way approach, not a complete return. At its
                         // stationary endpoint forget the integrator tail, not the exercise cadence.
                         pulseEnd = pulseTail
