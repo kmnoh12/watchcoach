@@ -209,14 +209,23 @@ async function loadWgmManifest() {
   } catch {}
 }
 function fetchWgmParts() {
+  // The catalog holds every part of every machine; a clip uses a few dozen. Index the part offsets once and
+  // decode a part (same math as before) only when a clip first asks for it.
   if (!wgmPartsPromise) wgmPartsPromise = (async () => {
     const r = await fetch("data/parts.bin");
     if (!r.ok) throw Error("WGC2 parts.bin missing");
     const a = await r.arrayBuffer(), d = new DataView(a);
     if (a.byteLength < 8 || d.getUint32(0, true) !== 0x32434757) throw Error("invalid WGC2 catalog");
-    const count = d.getUint32(4, true), parts = new Array(count);
+    const count = d.getUint32(4, true), offsets = new Uint32Array(count), parts = new Array(count);
     let off = 8;
     for (let p = 0; p < count; p++) {
+      offsets[p] = off;
+      const nv = d.getUint16(off, true), nt = d.getUint16(off + 2, true), flags = d.getUint8(off + 4);
+      off += 32 + nv * 6 + nt * 6 + (flags & 2 ? nv * 4 : 0);
+    }
+    if (off > a.byteLength) throw Error("invalid WGC2 catalog size");
+    const decode = p => {
+      let off = offsets[p];
       const nv = d.getUint16(off, true), nt = d.getUint16(off + 2, true), flags = d.getUint8(off + 4);
       const mn0 = d.getFloat32(off + 8, true), mn1 = d.getFloat32(off + 12, true), mn2 = d.getFloat32(off + 16, true);
       const sc0 = d.getFloat32(off + 20, true), sc1 = d.getFloat32(off + 24, true), sc2 = d.getFloat32(off + 28, true);
@@ -241,18 +250,31 @@ function fetchWgmParts() {
       const smooth = !!(flags & 1);
       const out = smooth ? g : g.toNonIndexed();
       out.computeVertexNormals();
-      parts[p] = { geom: out, smooth };
-    }
-    return parts;
+      return { geom: out, smooth };
+    };
+    return { count, get: p => parts[p] ||= decode(p) };
   })();
   return wgmPartsPromise;
 }
 const LAT_STACK_LABEL = 9, PLATE_FACE = 10, PLYO_WOOD = 12;
 let plateMapPromise, plateMap, smallPlateMap;
+// Decode an image texture off the main thread (an <img> decodes on the first GPU upload, stalling the rep). The
+// bitmap is flipped while decoding instead of at upload and keeps straight alpha, so the texels are unchanged.
+async function loadImageTexture(url) {
+  if (typeof createImageBitmap === 'function') try {
+    const r = await fetch(url);
+    if (r.ok) {
+      const bitmap = await createImageBitmap(await r.blob(), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'default' });
+      const map = new THREE.Texture(bitmap);
+      map.flipY = false; map.needsUpdate = true;
+      return map;
+    }
+  } catch (e) { console.warn('Bitmap decode failed, using <img>:', url, e); }
+  return new THREE.TextureLoader().loadAsync(url);
+}
 function loadPlateMap() {
   if (!plateMapPromise) {
-    const loader = new THREE.TextureLoader();
-    plateMapPromise = Promise.all(['plate_faces', 'plate_faces_extra'].map(name => loader.loadAsync('data/' + name + '.webp')))
+    plateMapPromise = Promise.all(['plate_faces', 'plate_faces_extra'].map(name => loadImageTexture('data/' + name + '.webp')))
       .then(([base, extra]) => {
         base.colorSpace = extra.colorSpace = THREE.SRGBColorSpace;
         // Upload the printed tiles once at load, never read pixels or rasterize fonts in a rep.
@@ -264,7 +286,7 @@ function loadPlateMap() {
 }
 let plyoWoodPromise, plyoWood;
 function loadPlyoWood() {
-  if (!plyoWoodPromise) plyoWoodPromise = new THREE.TextureLoader().loadAsync('data/plyo_wood.jpg').then(map => {
+  if (!plyoWoodPromise) plyoWoodPromise = loadImageTexture('data/plyo_wood.jpg').then(map => {
     map.colorSpace = THREE.SRGBColorSpace;
     map.wrapS = map.wrapT = THREE.RepeatWrapping;
     return map;
@@ -346,7 +368,8 @@ async function fetchWgmModel(name) {
         steps[f] = { p: new THREE.Vector3(px, py, pz), q: new THREE.Quaternion(qx, qy, qz, qw).normalize(), s: new THREE.Vector3(sx, sy, sz) };
       }
     }
-    const { geom, smooth } = parts[pid];
+    if (pid >= parts.count) throw Error("invalid WGM2 part");
+    const { geom, smooth } = parts.get(pid);
     if (mat === LAT_STACK_LABEL) {
       try { latStackTexture = await loadLatStackTexture(); }
       catch (e) { console.warn(e); return null; }
@@ -1328,6 +1351,42 @@ function machineBehindPenalty(d, human, models) {
   centre.divideScalar(P.length / 3); human.mesh.localToWorld(centre);
   return d.x * (c.x - centre.x) + d.y * (c.y - centre.y);
 }
+// Does the ray hit this object at all? The same test as raycaster.intersectObject(o, false).length > 0 (same
+// bounding sphere/box early-outs, triangle test, face culling and near/far window as three.js Mesh.raycast),
+// but it stops at the first accepted triangle and builds no hit records. The first view runs ~1000 of these.
+const rhSphere = new THREE.Sphere(), rhRay = new THREE.Ray(), rhAt = new THREE.Vector3(), rhInv = new THREE.Matrix4();
+const rhA = new THREE.Vector3(), rhB = new THREE.Vector3(), rhC = new THREE.Vector3(), rhP = new THREE.Vector3();
+function rayHits(raycaster, o) {
+  if (!o.layers.test(raycaster.layers)) return false;
+  const g = o.geometry, mat = o.material, pos = g?.attributes.position;
+  if (o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(mat) || !pos || pos.isInterleavedBufferAttribute || pos.normalized ||
+      !(pos.array instanceof Float32Array) || g.morphAttributes.position || !o.isMesh) {
+    const hits = []; o.raycast(raycaster, hits); return hits.length > 0;
+  }
+  if (mat === undefined) return false;
+  if (g.boundingSphere === null) g.computeBoundingSphere();
+  rhSphere.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);
+  rhRay.copy(raycaster.ray).recast(raycaster.near);
+  if (!rhSphere.containsPoint(rhRay.origin)) {
+    if (rhRay.intersectSphere(rhSphere, rhAt) === null) return false;
+    if (rhRay.origin.distanceToSquared(rhAt) > (raycaster.far - raycaster.near) ** 2) return false;
+  }
+  rhInv.copy(o.matrixWorld).invert();
+  rhRay.copy(raycaster.ray).applyMatrix4(rhInv);
+  if (g.boundingBox !== null && !rhRay.intersectsBox(g.boundingBox)) return false;
+  const P = pos.array, index = g.index?.array, back = mat.side === THREE.BackSide, cull = mat.side === THREE.FrontSide;
+  const start = Math.max(0, g.drawRange.start);
+  const end = Math.min(index ? g.index.count : pos.count, g.drawRange.start + g.drawRange.count);
+  for (let i = start; i < end; i += 3) {
+    const a = index ? index[i] : i, b = index ? index[i + 1] : i + 1, c = index ? index[i + 2] : i + 2;
+    rhA.set(P[3 * a], P[3 * a + 1], P[3 * a + 2]); rhB.set(P[3 * b], P[3 * b + 1], P[3 * b + 2]); rhC.set(P[3 * c], P[3 * c + 1], P[3 * c + 2]);
+    const hit = back ? rhRay.intersectTriangle(rhC, rhB, rhA, true, rhP) : rhRay.intersectTriangle(rhA, rhB, rhC, cull, rhP);
+    if (hit === null) continue;
+    const d = raycaster.ray.origin.distanceTo(rhP.applyMatrix4(o.matrixWorld));
+    if (d >= raycaster.near && d <= raycaster.far) return true;
+  }
+  return false;
+}
 function qViewDir(human, spec, view, models, keep) {
   const facing = human && facingOf(human.human); if (!facing) return null;
   const sideDir = (sign, turn = 0) => {
@@ -1349,6 +1408,7 @@ function qViewDir(human, spec, view, models, keep) {
   const points = personPoints(models[0], keep), blockers = [];
   for (const m of models) m.group.traverseVisible(o => { if (o.isMesh && o !== human.mesh) blockers.push(o); });
   const ray = new THREE.Raycaster(); let best = null;
+  const order = [...blockers];   // a blocker that just hid a point is tried first for the next one (same answer, fewer tests)
   const turns = spec.lockYaw ? [0] : [0, 20, -20, 40, -40];
   const signs = spec.side ? [Math.sign(spec.side)] : [1, -1];   // side: pin the camera to one side of the body
   for (const sign of signs) for (const turn of turns) {
@@ -1358,7 +1418,8 @@ function qViewDir(human, spec, view, models, keep) {
     for (const q of points) {
       const to = q.clone().sub(eye), len = to.length();
       ray.set(eye, to.normalize()); ray.far = len - 0.03;
-      if (ray.intersectObjects(blockers, false).length) hidden++;
+      const k = order.findIndex(o => rayHits(ray, o));
+      if (k >= 0) { hidden++; if (k) order.unshift(...order.splice(k, 1)); }
     }
     const score = hidden / points.length * 100 + Math.abs(turn) * 0.05 + Math.max(0, machineBehindPenalty(d, human, models)) * 0.01;
     if (!best || score < best.score) best = { score, d };
