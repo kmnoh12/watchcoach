@@ -98,7 +98,8 @@ def check(view: Path):
         recs = records(data / f"{key}.wgm")
         targets = {**overlay["targets"], **overlay.get("covered", {})}
         start, spans = overlay["plateKitFill"] if fill else (0, overlay["plateKit"])
-        if overlay["count"] != len(recs) or start + sum(n for _, n in spans) != len(recs):
+        recs = recs[:len(recs) - overlay.get("plateDetails", 0)]   # fit_app3d_plate_details.py appends after the kit
+        if overlay["count"] - overlay.get("plateDetails", 0) != len(recs) or start + sum(n for _, n in spans) != len(recs):
             errors.append(f"{key}: overlay count {overlay['count']} != {len(recs)} records")
             continue
         missing = [o["name"] for i, o in enumerate(objs) if str(i) not in targets and not VIEWER_STORED.match(base(o))]
