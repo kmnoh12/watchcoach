@@ -67,7 +67,7 @@
 | 3 | 아쿠아 속마음 (Koda) | 아… 환불해야 하나.. | 21.45–23.10 (+리버브 꼬리) | **1.65초** | `03_aqua_inner.wav` | 평범한 톤 그대로. 작게 + 리버브는 Edits 후편집에서 걸어 |
 
 - 주인공 목소리는 **Koda**로 확정(2026-11-30 경민 청취). 스타일 지시는 "Ordinary young Korean guy in his twenties, plain natural everyday voice, normal pace" 하나만 써. 망설임·쭈뼛 같은 연기 지시를 넣으면 느끼해지고 억양이 오르락내리락해서 뺐어.
-- 비교용으로 뽑은 Finn·Elio 테이크는 `tts/voices/`에 남겨뒀어.
+- 비교용 테이크는 `tts/voices/`에 있어. Finn은 숨소리·신음이 섞여서 탈락시키고 지웠어.
 - TTS 파일은 전부 원본(드라이) 그대로야. 속마음 리버브 같은 효과는 TTS 단계가 아니라 Edits 후편집에서 걸어.
 - 다른 테이크를 고르면 컷 8A~8C 길이만 그 길이에 맞춰 바꾸면 돼.
 
