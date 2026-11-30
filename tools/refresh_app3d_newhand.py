@@ -139,6 +139,9 @@ def main():
     # Every pin machine (cable stations and standalone machines) gets the lat station's tower.
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_kit_towers.py"), str(stage)], check=True)
     subprocess.run([sys.executable, str(REPO / "tools/check_app3d_kit_towers.py"), str(stage)], check=True)
+    # Plate-loaded machines get the same finish (kit frame, chrome, lat cushions, printed plates).
+    subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_kit_plate_machines.py"), str(stage)], check=True)
+    subprocess.run([sys.executable, str(REPO / "tools/check_app3d_kit_plate_machines.py"), str(stage)], check=True)
     # The pin machines' own frames, arms and pads get the kit finish (no flat gray JSON parts left).
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_kit_finish.py"), str(stage)], check=True)
     report = json.loads((old / "v5_bundle_report.json").read_text())

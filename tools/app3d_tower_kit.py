@@ -339,3 +339,173 @@ def wgm_materials(path: Path):
         mats.append(mat)
     assert off == len(blob), f"{path.name}: unreadable WGM2"
     return mats
+
+
+# ---------------------------------------------------------------------------------------------
+# Plate-loaded machine parts: the same finish as the tower above (charcoal powder coat, chrome,
+# the lat station's stitched cushion and roller, yellow adjust pins, the lat's lower red for
+# lever arms), fitted INSIDE each original part's own local box so pivots, tracks and contact
+# faces never move. fit_app3d_kit_plate_machines.py applies them; restyle_part() picks one.
+# ---------------------------------------------------------------------------------------------
+from part_registry import MAT_ACCENT, MAT_CHROME, MAT_PAD, MAT_PLATE_FACE, MAT_SILVER, is_grip_locked  # noqa: E402
+from selector_tower import CHARCOAL, RUBBER, STEEL, YELLOW  # noqa: E402
+from part_catalog import make_revolved_profile  # noqa: E402
+
+PLATE_KIT_SATIN = (.30, .31, .32)
+
+
+def local_box(obj):
+    v = np.asarray(obj["verts"]).reshape(-1, 3)
+    return v.min(0), v.max(0)
+
+
+def round_axis(obj):
+    """Axis (0/1/2) of a turned part (tube, hub, horn), or None for a box-section part."""
+    v = np.asarray(obj["verts"]).reshape(-1, 3)
+    lo, hi = local_box(obj)
+    ext, c = hi - lo, (lo + hi) / 2
+    for k in np.argsort(-np.abs(ext - np.median(ext))):
+        a, b = [i for i in range(3) if i != k]
+        if abs(ext[a] - ext[b]) > .03 * max(ext[a], ext[b]):
+            continue
+        r = np.hypot(v[:, a] - c[a], v[:, b] - c[b])
+        r = r[r > .5 * r.max()]
+        if (r.max() - r.min()) < .04 * r.max():
+            return int(k)
+    return None
+
+
+def kit_tube(lo, hi):
+    """Box-section frame member with the tower's long rolled highlight edges."""
+    size = np.asarray(hi) - np.asarray(lo)
+    cross = np.sort(size)[:2].min()
+    return block(size, float(np.clip(.12 * cross, .002, .008)), (np.asarray(lo) + hi) / 2)
+
+
+def kit_turned(lo, hi, axis, segments=20):
+    """Turned part (rod, sleeve, hub, axle) with small chamfers so smooth shading stays crisp."""
+    lo, hi = np.asarray(lo, float), np.asarray(hi, float)
+    c, ext = (lo + hi) / 2, hi - lo
+    r = min(ext[i] for i in range(3) if i != axis) / 2
+    h = ext[axis] / 2
+    k = min(.12 * r, .25 * h, .004)
+    v, t = make_revolved_profile([(r - k, -h), (r, -h + k), (r, h - k), (r - k, h)], segments, axis)
+    return v + c, t
+
+
+def kit_pad_parts(lo, hi, top_axis, top_sign):
+    """The lat station's stitched cushion (cushion + stitch) filling lo..hi, its top toward top_sign*axis.
+
+    Returns [(verts, tris, color)], or None when the box is too thin for the cushion's seams."""
+    from scene_lat_parts import build_seat
+
+    lo, hi = np.asarray(lo, float), np.asarray(hi, float)
+    a, b = [i for i in range(3) if i != top_axis]
+    ext = hi - lo
+    basis = np.zeros((3, 3))
+    basis[0, a], basis[1, b], basis[2, top_axis] = 1, 1, top_sign
+    flip = np.linalg.det(basis) < 0
+    if flip:
+        basis[1, b] = -1
+    half = np.array([ext[a], ext[b], ext[top_axis]]) / 2
+    try:
+        parts = build_seat(-half, half)
+    except ValueError:
+        return None
+    out = []
+    for p in parts:
+        v = np.asarray(p.verts) @ basis + (lo + hi) / 2
+        out.append((v, np.asarray(p.tris).reshape(-1, 3), p.color))
+    return out
+
+
+def kit_roller_parts(lo, hi, axis, outer_sign):
+    """The lat station's foam roller with rubber caps filling lo..hi; outer_sign picks the capped end."""
+    from scene_lat_parts import build_roller
+
+    lo, hi = np.asarray(lo, float), np.asarray(hi, float)
+    a, b = [i for i in range(3) if i != axis]
+    basis = np.zeros((3, 3))
+    basis[0, a], basis[1, b], basis[2, axis] = 1, 1, 1
+    if np.linalg.det(basis) < 0:
+        basis[1, b] = -1
+    half = np.array([(hi - lo)[a], (hi - lo)[b], (hi - lo)[axis]]) / 2
+    try:
+        parts = build_roller(-half, half, outer_sign)
+    except ValueError:
+        return None
+    return [(np.asarray(p.verts) @ basis + (lo + hi) / 2, np.asarray(p.tris).reshape(-1, 3), p.color, p.mat_preset)
+            for p in parts]
+
+
+PLATE_KIT_PAD = re.compile(r"(?:^|_)(?:pad|roller)(?:_|$)")
+PLATE_KIT_NOT_PAD = re.compile(r"foot_pad|rubber_pad|roller_(?:arm|axle)|pad_(?:carrier|arm|cross)")
+PLATE_KIT_FLANGE = re.compile(r"flange")
+
+
+def plate_kit_role(obj):
+    """(role, color, mat) for a plate-machine part, read from its name and the builder's colour code."""
+    name = re.sub(r"\.\d+$", "", obj["name"])
+    r, g, b = obj["color"][:3]
+    lum = .299 * r + .587 * g + .114 * b
+    if PLATE_KIT_PAD.search(name) and not PLATE_KIT_NOT_PAD.search(name) and lum < .3:
+        return ("roller" if "roller" in name else "pad"), palette()["pad"], MAT_PAD
+    if re.search(r"pin|knob", name) and r > .6 and b < .3:  # red pop pins, yellow knob: the selector yellow
+        return "pin", YELLOW, MAT_ACCENT
+    if r > .5 and g < .25:  # Gemini lever arms (.72, .14, .15): the lat's lower red powder coat
+        return "lever", palette()["lower_red"], MAT_FRAME
+    if is_grip_locked(name) and lum < .3:
+        return "grip", palette()["grip"], MAT_RUBBER
+    if lum > .65:
+        return "chrome", STEEL, MAT_CHROME
+    if lum > .45:
+        return "satin", PLATE_KIT_SATIN, MAT_SILVER
+    if PLATE_KIT_FLANGE.search(name):
+        return "frame", CHARCOAL, MAT_FRAME
+    if lum < .115:
+        return "rubber", RUBBER, MAT_RUBBER
+    if lum < .18:
+        return "frame", COAT, MAT_FRAME
+    return "frame", CHARCOAL, MAT_FRAME
+
+
+def restyle_part(obj, pos, quats, sc, toward=None, outer=None):
+    """WGM rows that redraw one JSON part in the kit finish on its own track (pos/quats/sc).
+
+    The new mesh stays inside the part's local box. `toward` (local unit vector) points at the
+    rider for cushions so the stitched top faces the body; `outer` (+1/-1) is a roller's capped
+    end along its local axle. Grips, pins, scaled links and odd
+    shapes keep their exact mesh and only take the kit material."""
+    role, color, mat = plate_kit_role(obj)
+    name = obj["name"]
+    v0 = np.asarray(obj["verts"]).reshape(-1, 3)
+    t0 = np.asarray(obj["tris"]).reshape(-1, 3)
+    lo, hi = local_box(obj)
+    unscaled = np.abs(np.asarray(sc) - 1).max() < 1e-3
+    axis = round_axis(obj)
+    keep = [row(name, v0, t0, color, mat, role in ("grip", "pin"), pos, quats, sc)]
+    if not unscaled or role in ("grip", "pin"):
+        return role, keep
+    if role in ("pad", "roller"):
+        if role == "roller" and axis is not None:
+            parts = kit_roller_parts(lo, hi, axis, outer or 1)
+            if parts:
+                return role, [row(name, v, t, c, m, True, pos, quats, sc) for v, t, c, m in parts]
+        thin = int(np.argmin(hi - lo))
+        sign = 1 if toward is None or toward[thin] >= 0 else -1
+        parts = kit_pad_parts(lo, hi, thin, sign)
+        if parts:
+            return "pad", [row(name, v, t, c, MAT_PAD, True, pos, quats, sc) for v, t, c in parts]
+        return "pad", [row(name, *kit_tube(lo, hi), color, MAT_PAD, False, pos, quats, sc)]
+    ext = hi - lo
+    if axis is not None:
+        return role, [row(name, *kit_turned(lo, hi, axis), color, mat, True, pos, quats, sc)]
+    if role == "chrome":  # polished chrome is for turned rods and sleeves; flat racks/slides are satin steel
+        role, color, mat = "satin", PLATE_KIT_SATIN, MAT_SILVER
+        keep = [row(name, v0, t0, color, mat, False, pos, quats, sc)]
+    # Box-section member: only when the original really fills its box (rounded-rect prisms do).
+    tv = v0[t0]
+    vol = abs(np.einsum("ij,ij->i", tv[:, 0], np.cross(tv[:, 1], tv[:, 2])).sum()) / 6
+    if vol > .8 * np.prod(ext):
+        return role, [row(name, *kit_tube(lo, hi), color, mat, False, pos, quats, sc)]
+    return role, keep
