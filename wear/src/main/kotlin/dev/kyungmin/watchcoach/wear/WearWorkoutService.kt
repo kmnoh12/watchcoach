@@ -290,6 +290,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     }
 
     private var unilateralProgress: dev.kyungmin.watchcoach.core.UnilateralProgress? = null
+    /** The set whose end this service already announced with the long pattern; the screen must not buzz over it. */
+    private var setEndCueKey = ""
     private val manualOutbox by lazy { ManualSetOutbox(this) }
     private val patternProfiles by lazy { PatternProfileStore(this) }
     private var patternShadowCommandId = ""
@@ -616,6 +618,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
 
     override fun onDestroy() {
         handler.removeCallbacks(setClockTicker)
+        cancelRepCues()
         serviceDestroyed = true
         handler.removeCallbacks(setEndTicker)
         if (!startupFailed) checkpoint() // A failed startup has not restored the original owner yet.
@@ -790,6 +793,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private fun applyUnilateralHold(intent: Intent, progress: dev.kyungmin.watchcoach.core.UnilateralProgress) {
         markPhoneAlive()
         running = false
+        cancelRepCues()
         stopRestTicker()
         handler.removeCallbacks(setEndTicker)
         cancelMeasurementPreparation()
@@ -852,6 +856,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         setClockValue = -1L; holdClockValue = -1L; handler.removeCallbacks(setClockTicker)
         countingPaused = false
         running = false
+        cancelRepCues()
         reps = command.performedReps
         unregisterMotionSensors()
         cancelMeasurementPreparation()
@@ -1352,11 +1357,26 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                     try { resetForPhoneDisconnect() }
                     catch (error: Exception) { runtimeFailure("phone-watchdog", error) }
                 }
+                releaseHeartWhilePhoneAway()
                 handler.postDelayed(this, PHONE_WATCHDOG_INTERVAL_MS)
             }
         }
         phoneWatchdog = tick
         handler.post(tick)
+    }
+
+    /**
+     * Between sets the heart reading is only shown, and only the phone's next REST/SET/SYNC moves the watch on. If the
+     * phone is gone, the optical sensor would otherwise stay on for as long as the workout owner lives. A running set
+     * and a rest keep measuring offline; the phone's next command re-registers the sensor.
+     */
+    private fun releaseHeartWhilePhoneAway() {
+        if (paired || running || resting || registeredHeartPeriod == null) return
+        val sensor = heartRateSensor ?: return
+        runCatching { sensorManager.unregisterListener(this, sensor) }
+        registeredHeartPeriod = null
+        heartRate = 0; heartGuard.reset(); lastHeartSentNs = 0L
+        broadcastState(force = true)
     }
 
     private fun resetForPhoneDisconnect() {
@@ -1663,6 +1683,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             sessionId = it
         }
         running = false
+        cancelRepCues()
         resting = true
         paused = false
         pausedRestRemainingMs = 0L
@@ -1728,6 +1749,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     }
 
     private fun pauseSession() {
+        cancelRepCues()
         freezeFirstSideClock()
         countingPaused = false
         setEndGate.reset(); postTargetGuard.reset()
@@ -1807,6 +1829,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         if (measurementReady) flushForearmRotation()
         countingPaused = false
         running = false
+        cancelRepCues()
         resting = false
         paused = false
         stopRestTicker()
@@ -1941,6 +1964,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private fun runtimeFailure(boundary: String, error: Throwable) {
         if (running && captureSampleCount > 0) captureAttemptInterrupted = true
         running = false; resting = false; paused = true
+        cancelRepCues()
         captureRecoveryError = "Runtime interrupted at $boundary"
         handler.removeCallbacks(setEndTicker)
         handler.removeCallbacks(setClockTicker)
@@ -2147,6 +2171,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         val rotationDiagnostics = forearmRotationDetector?.diagnostics()
         val wasCalibration = calibrationStage != null || sessionId.startsWith("calibration-")
         running = false
+        cancelRepCues()
         unregisterMotionSensors()
         cancelMeasurementPreparation()
         val hadFirstSideClock = firstSideActiveSinceMs != null || firstSideActiveMs > 0
@@ -2170,7 +2195,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             Log.i(CALIBRATION_TAG, "stage=CALIBRATION_RESULT session=$sessionId exerciseId=$exerciseId reps=$reps")
         }
         if (wasCalibration) sendLiveState("CALIBRATION_RESULT", false, force = true) else replayCompletion()
-        if (wasCalibration) vibrateCompleted() else vibrateSetComplete()
+        if (wasCalibration) vibrateCompleted() else { vibrateSetComplete(); setEndCueKey = setCueKey() }
         calibrationStage = null
         measurementReady = false
         measurementArmed = false
@@ -2233,11 +2258,13 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             else -> 0L
         }
         val atTarget = reps == targetReps
-        if (cueDelayMs > 0L) handler.postDelayed({ if (atTarget) vibrateTargetReached(force = true) else vibrateShort(force = true) }, cueDelayMs)
+        // A held-back cue belongs to this working set only: cancelRepCues drops it when the set ends or pauses, so it
+        // can never replace the set-complete pattern (a newer vibrate() call cuts the one still playing).
+        if (cueDelayMs > 0L) handler.postDelayed({ if (atTarget) vibrateTargetReached(force = true) else vibrateShort(force = true) }, REP_CUE_TOKEN, cueDelayMs)
         else if (atTarget) vibrateTargetReached() else vibrateShort()
         val vibratedNs = android.os.SystemClock.elapsedRealtimeNanos()
         // The phone's rep number follows the buzz: a new rep skips the 1 s live-state throttle (one message per rep).
-        if (cueDelayMs > 0L) handler.postDelayed({ if (running) sendLiveState(currentWorkingPhase(), true, force = true) }, cueDelayMs)
+        if (cueDelayMs > 0L) handler.postDelayed({ if (running) sendLiveState(currentWorkingPhase(), true, force = true) }, REP_CUE_TOKEN, cueDelayMs)
         else sendLiveState(currentWorkingPhase(), true, force = true)
         checkpoint()
         Log.i(TAG, "rep=$reps profile=${trackingProfile.id} eventNs=$endNs detectLagMs=${(callbackNs - endNs) / 1_000_000} " +
@@ -2245,7 +2272,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         if (reps >= targetReps && dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId).stopAtTarget) completeSet()
     }
 
-    private fun observeTempo(detection: dev.kyungmin.watchcoach.core.ReviewedPatternDetection, sample: SensorSample) {
+    private fun cancelRepCues() = handler.removeCallbacksAndMessages(REP_CUE_TOKEN)
+    private fun setCueKey() = if (setId.isBlank()) "" else "$sessionId|$setId|$attemptId"
+
+    private fun observeTempo(detection:dev.kyungmin.watchcoach.core.ReviewedPatternDetection, sample: SensorSample) {
         if (tempoSettings.isEmpty() || tempoMuted) return
         val settings = dev.kyungmin.watchcoach.core.WorkoutTempoSettingsCodec.decode(tempoSettings)
         val cycle = detection.cycle
@@ -2816,6 +2846,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             putExtra("setId", setId)
             putExtra("attemptId", attemptId)
             putExtra("unilateralProgress", unilateralProgress?.encode().orEmpty())
+            putExtra("setEndCued", setEndCueKey.isNotEmpty() && setEndCueKey == setCueKey())
             putExtra("holdExercise", holdExercise)
             putExtra("holdTargetSeconds", holdTargetSeconds)
             putExtra("holdElapsedMs", holdElapsed())
@@ -2964,13 +2995,33 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         )
     }
 
-    private fun buildNotification(): Notification = NotificationCompat.Builder(this, CHANNEL_ID)
-        .setSmallIcon(android.R.drawable.ic_media_play)
-        .setContentTitle("워치코치")
-        .setContentText("워치 센서 세션을 유지하는 중")
-        .setOngoing(true)
-        .setCategory(NotificationCompat.CATEGORY_SERVICE)
-        .build()
+    /**
+     * WEAR-001: when the watch falls back to the watch face, a plain service notification leaves no way back to the
+     * running workout. As an Ongoing Activity it shows on the watch face / recents and one tap reopens the workout.
+     */
+    private val foregroundNotification: Notification by lazy {
+        val open = android.app.PendingIntent.getActivity(this, 0,
+            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setContentTitle("워치코치")
+            .setContentText("운동 중")
+            .setOngoing(true)
+            .setCategory(NotificationCompat.CATEGORY_WORKOUT)
+            .setContentIntent(open)
+        runCatching {
+            androidx.wear.ongoing.OngoingActivity.Builder(applicationContext, NOTIFICATION_ID, builder)
+                .setStaticIcon(android.R.drawable.ic_media_play)
+                .setTouchIntent(open)
+                .setStatus(androidx.wear.ongoing.Status.Builder().addTemplate("워치코치 운동 중").build())
+                .build()
+                .apply(applicationContext)
+        }.onFailure { Log.w(TAG, "Ongoing activity unavailable; plain foreground notification kept", it) }
+        builder.build()
+    }
+
+    private fun buildNotification(): Notification = foregroundNotification
 
     private val isEmulator: Boolean
         get() = Build.FINGERPRINT.contains("generic", ignoreCase = true) || Build.MODEL.contains("sdk_gwear", ignoreCase = true)
@@ -2987,6 +3038,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         private const val NOTIFICATION_ID = 4102
         private const val REP_TICK_AMPLITUDE = 255
         private const val REP_TICK_MS = 100L
+        private val REP_CUE_TOKEN = Any()
         /** Lands the rest tick just past a whole second so the countdown has already changed. */
         private const val REST_TICK_SLACK_MS = 5L
         // Keep rest samples well inside the phone's 15-second summary gap threshold.

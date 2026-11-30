@@ -468,10 +468,11 @@ class MainActivity : Activity() {
         if ((finished.reps ?: 0) <= 0 || !uiVisible) return
         val record = SetRecord.from(intent, finished.setId)
         if (record != null) tally.noteRecord(finished.sessionId, finished.exerciseId)
-        showSetDone(finished.copy(record = record), switching = false)
+        // The service already played its long set-complete pattern for a set it ended; a new buzz would cut it short.
+        showSetDone(finished.copy(record = record), switching = false, buzz = !intent.getBooleanExtra("setEndCued", false))
     }
 
-    private fun showSetDone(moment: SetMoment, switching: Boolean) {
+    private fun showSetDone(moment: SetMoment, switching: Boolean, buzz: Boolean = true) {
         val quiet = Moment.reducedMotion(this)
         // The window runs on the monotonic clock the handler uses, so a wall-clock change cannot stretch it.
         val now = android.os.SystemClock.uptimeMillis()
@@ -499,7 +500,7 @@ class MainActivity : Activity() {
             }
             if (setDone.look == SetDoneView.Look.DONE) setDone.check.play()
             else setDone.playEntrance()
-            buzzOnce()
+            if (buzz) buzzOnce()
         }
         handler.removeCallbacks(setDoneEnd)
         handler.postDelayed(setDoneEnd, (setDoneUntilMs - now).coerceAtLeast(0L))
