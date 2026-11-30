@@ -14,6 +14,8 @@ import kotlin.test.assertTrue
  * Only runs when WATCHCOACH_TIER12_INDEX is configured.
  */
 class VirtualWatchTier12ReplayTest {
+    private val baseHeader = "case_id\texercise_id\tprep_end_ns\tkcs_path\toutput_path"
+
     private data class Observed(
         val channel: String,
         val accepted: Boolean,
@@ -28,10 +30,15 @@ class VirtualWatchTier12ReplayTest {
         val index = File(configured!!)
         require(index.isFile) { "Configured index is missing: $index" }
         val lines = index.readLines().filter { it.isNotBlank() }
-        require(lines.first() == "case_id\texercise_id\tprep_end_ns\tkcs_path\toutput_path")
+        val nFields = when (lines.first()) {
+            baseHeader -> 5
+            "$baseHeader\tside" -> 6
+            "$baseHeader\tside\ttarget_reps" -> 7
+            else -> error("Invalid replay index header")
+        }
         lines.drop(1).forEach { line ->
             val fields = line.split('\t')
-            require(fields.size == 5) { "Bad index row: $line" }
+            require(fields.size == nFields) { "Bad index row: $line" }
             val caseId = fields[0]
             val exerciseId = fields[1]
             val prepEndNs = fields[2].toLong()
@@ -40,7 +47,8 @@ class VirtualWatchTier12ReplayTest {
             outputDir.mkdirs()
 
             val profile = ExerciseTrackingProfiles.resolve(exerciseId)
-            val document = SensorCaptureFormat.read(kcsFile.inputStream())
+            val handwardX = ForearmAxis.handwardX(fields.getOrNull(5)?.uppercase(), displayRotatedHalfTurn = false)
+            val document = kcsFile.inputStream().use(SensorCaptureFormat::read)
             assertTrue(document.validateTimestamps().isEmpty(), "Invalid timestamps for $caseId")
 
             if (profile.mode == TrackingMode.MANUAL_REQUIRED) {
@@ -57,7 +65,7 @@ class VirtualWatchTier12ReplayTest {
                     ).joinToString("\n", postfix = "\n") { "${it.first}\t${it.second}" }
                 )
                 File(outputDir, "events.tsv").writeText(
-                    "channel\taccepted\temitted_at_ns\tstart_ns\tturnaround_ns\tend_ns\tduration_ms\tpeak_motion_rate\tmotion_displacement\ttrajectory_spread\tconfidence\n"
+                    "channel\taccepted\temitted_at_ns\tstart_ns\tturnaround_ns\tend_ns\tduration_ms\tpeak_motion_rate\tmotion_displacement\ttrajectory_spread\tconfidence\tcue_delay_ms\n"
                 )
                 return@forEach
             }
@@ -91,7 +99,7 @@ class VirtualWatchTier12ReplayTest {
                     events += Observed("offline_flush", true, workSamples.last().timestampNs, pe)
                 }
             } else {
-                val detector = ProfiledMotionRepDetector(profile)
+                val detector = ProfiledMotionRepDetector(profile, handwardX)
                 detector.beginCounting()
                 if (prepSamples.isNotEmpty()) {
                     detector.prime(prepSamples)
@@ -121,19 +129,92 @@ class VirtualWatchTier12ReplayTest {
                 ).joinToString("\n", postfix = "\n") { "${it.first}\t${it.second}" }
             )
             File(outputDir, "events.tsv").bufferedWriter().use { writer ->
-                writer.appendLine("channel\taccepted\temitted_at_ns\tstart_ns\tturnaround_ns\tend_ns\tduration_ms\tpeak_motion_rate\tmotion_displacement\ttrajectory_spread\tconfidence")
+                writer.appendLine("channel\taccepted\temitted_at_ns\tstart_ns\tturnaround_ns\tend_ns\tduration_ms\tpeak_motion_rate\tmotion_displacement\ttrajectory_spread\tconfidence\tcue_delay_ms")
                 events.forEach { observed ->
                     val e = observed.event
                     writer.appendLine(
                         listOf(
                             observed.channel, observed.accepted, observed.emittedAtNs,
                             e.startTimestampNs, e.turnaroundTimestampNs, e.endTimestampNs, e.durationMs,
-                            e.peakMotionRate, e.motionDisplacement, e.trajectorySpread, e.confidence
+                            e.peakMotionRate, e.motionDisplacement, e.trajectorySpread, e.confidence, e.cueDelayMs
                         ).joinToString("\t")
                     )
                 }
             }
+            fields.getOrNull(6)?.toInt()?.let { replayWorkout(document, profile, handwardX, it, outputDir) }
         }
+    }
+
+    /** Uncalibrated workout on the sensor callback path. Android timer and vibration delivery are external. */
+    private fun replayWorkout(document: SensorCaptureDocument, profile: ExerciseTrackingProfile,
+        handwardX: Int, targetReps: Int, outputDir: File) {
+        val start = StartPoseStabilityGate(StartPoseGateConfig.forProfile(profile).copy(
+            requireSetupMotion = false, stableDurationMs = StartPoseGateConfig.WORKOUT_HOLD_MS,
+        ))
+        val end = SetEndGate()
+        val guard = PostTargetTempoGuard()
+        val forearm = if (profile.signal == TrackingSignal.FOREARM_ROTATION) ForearmRotationRepDetector(profile) else null
+        val motion = if (forearm == null) ProfiledMotionRepDetector(profile, handwardX) else null
+        val maximumCycleNs = motion?.maximumCycleNs ?: profile.maximumRepMs * 1_000_000L
+        val prep = ArrayDeque<SensorSample>(61)
+        var readyNs = 0L
+        var endedNs = 0L
+        var count = 0
+        var rejectedAfterTarget = 0
+
+        File(outputDir, "workout-events.tsv").bufferedWriter().use { events ->
+            events.appendLine("channel\taccepted\temitted_at_ns\tstart_ns\tturnaround_ns\tend_ns\treceived_at_ns\tcue_delay_ms\tscheduled_at_ns\tpulses")
+            for (record in document.records) {
+                val sample = record.sample
+                val t = sample.timestampNs
+                if (readyNs == 0L) {
+                    val setup = start.observe(sample, record.accelerationTimestampNs ?: t, record.accelerationAccuracy)
+                    if (setup.stable) {
+                        prep.addLast(sample)
+                        while (prep.size > 150 || t - prep.first().timestampNs > 1_200_000_000L) prep.removeFirst()
+                    } else prep.clear()
+                    if (setup.ready) {
+                        readyNs = t
+                        forearm?.beginCounting()
+                        motion?.beginCounting()
+                        motion?.prime(prep)
+                    }
+                    continue
+                }
+                val waitNs = if (motion?.rackSettled == true) 0L else SetEndGate.waitNs(count, targetReps, 3_000_000_000L)
+                if (end.shouldEnd(t, forearm?.candidateStartNs ?: motion?.candidateStartNs, maximumCycleNs,
+                        waitNs, forearm?.lastMotionNs ?: motion?.lastMotionNs)) {
+                    endedNs = t
+                    break
+                }
+                val countingSample = SensorRecordQuality.forCounting(record)
+                val rotation = forearm?.add(countingSample)
+                val event = motion?.add(countingSample) ?: rotation?.let {
+                    ProfiledMotionRepEvent(it.startTimestampNs, it.turnaroundTimestampNs, it.endTimestampNs, it.durationMs,
+                        it.peakAngularVelocity, it.angularDisplacement, 0.0, it.confidence)
+                } ?: continue
+                val amplitudeOk = profile.family != MotionFamily.VERTICAL_PRESS_RETURN || VerticalRepAmplitude.accepts(event)
+                val tempoOk = amplitudeOk && guard.accept(event.endTimestampNs, count, targetReps)
+                if (amplitudeOk && !tempoOk) rejectedAfterTarget++
+                val accepted = tempoOk && end.rep(event.endTimestampNs)
+                if (accepted) count++
+                val delay = when {
+                    event.cueDelayMs > 0L -> event.cueDelayMs
+                    profile.family == MotionFamily.VERTICAL_PRESS_RETURN ->
+                        RepCueDelay.delayMs(event.turnaroundTimestampNs, event.endTimestampNs)
+                    else -> 0L
+                }
+                val received = record.receivedElapsedNs ?: t
+                val cueNs = if (accepted) received + delay * 1_000_000L else -1L
+                val pulses = if (!accepted) 0 else if (count == targetReps) 2 else 1
+                events.appendLine(listOf("live", accepted, t, event.startTimestampNs, event.turnaroundTimestampNs,
+                    event.endTimestampNs, received, delay, cueNs, pulses).joinToString("\t"))
+            }
+        }
+        File(outputDir, "workout-state.tsv").writeText(listOf(
+            "ready_ns" to readyNs, "end_ns" to endedNs, "count" to count, "target" to targetReps,
+            "rejected_after_target" to rejectedAfterTarget, "end_pulses" to if (endedNs > 0L) 3 else 0,
+        ).joinToString("\n", postfix = "\n") { "${it.first}\t${it.second}" })
     }
 
     @Test

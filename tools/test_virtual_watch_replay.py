@@ -6,6 +6,7 @@ from pathlib import Path
 
 import gen_virtual_watch_pilot as watch
 import replay_virtual_watch_pilot as replay
+from virtual_watch_tier12_sweep import compare_workout_events
 
 
 class ReplayAccountingTest(unittest.TestCase):
@@ -56,6 +57,20 @@ class ReplayAccountingTest(unittest.TestCase):
         failures = replay.exact_cycle_timing_failures(report)
         self.assertTrue(any("before cycle end" in failure for failure in failures))
         self.assertTrue(any("offline flush" in failure for failure in failures))
+
+    def test_workout_matches_live_returns_and_keeps_cue_clock_separate(self):
+        first = self.event(1, emitted=5_800_000_000)
+        first.update(end_ns=5_600_000_000, scheduled_at_ns=6_040_000_000)
+        second = self.event(2, emitted=8_120_000_000)
+        second.update(scheduled_at_ns=8_240_000_000)
+        report = compare_workout_events(self.truth, [first, second])
+        self.assertTrue(report["one_to_one_return_windows"])
+        self.assertEqual(report["matches"][0], dict(truth_index=1, event_end_offset_ms=-400,
+                                                    emission_offset_ms=-200, cue_offset_ms=40))
+        early = dict(second, emitted_at_ns=6_900_000_000)
+        duplicate = dict(first, emitted_at_ns=5_900_000_000)
+        for bad in (early, duplicate, dict(second, channel="offline_flush")):
+            self.assertFalse(compare_workout_events(self.truth, [first, bad])["one_to_one_return_windows"])
 
     def test_exact_cycle_timing_accepts_one_event_at_each_completed_return(self):
         report = replay.compare_events(self.truth, [self.event(1), self.event(2)])

@@ -93,6 +93,12 @@ class VirtualWatchTest(unittest.TestCase):
         self.assertAlmostEqual(record[3], 9.80665, places=5)
         self.assertEqual(record[7:], (-1, -1, 1_000_000_000, 1_000_000_000, -1, -1, -1))
 
+    def test_kcs_v2_keeps_sensor_phase_and_callback_delay_separate(self):
+        data = watch.encode_capture([1_000_000_000], [[0, 0, 9.80665]], [[0, 0, 0]],
+                                    acceleration_ns=[980_000_000], received_ns=[1_120_000_000])
+        record = struct.unpack(">q6fiiqqqiq", data[20:96])
+        self.assertEqual(record[9:12], (980_000_000, 1_000_000_000, 1_120_000_000))
+
     def test_pose_interpolation_keeps_linear_motion_and_source_knots(self):
         phases = np.array([0.0, 0.5, 1.0])
         poses = np.tile(np.eye(4), (3, 1, 1))

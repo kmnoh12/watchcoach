@@ -15,6 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
+from build_v5_hand_viewer_copy import decode as decode_wgp2
 from gen_virtual_watch_pilot import (
     DESIGN, GRAVITY, HZ, NS0, PREP_S, REPO, TAIL_S,
     PoseCurve, digest, encode_capture, json_bytes, left_dorsal_watch,
@@ -34,16 +35,24 @@ VARIANT_DEFS = {
     "noise_hi": {"an": 0.15, "gn": 0.03, "ab": (0.12, -0.09, 0.15), "gb": (0.024, -0.018, 0.03)},
     "tilt_x+15": {"tilt": ("x", 15)}, "tilt_x-15": {"tilt": ("x", -15)},
     "tilt_z+15": {"tilt": ("z", 15)}, "tilt_z-15": {"tilt": ("z", -15)},
+    "accel_only": {"gyro_off": True}, "gyro_only": {"accel_static": True},
+    "callback_0ms": {"callback_ms": 0}, "callback_40ms": {"callback_ms": 40},
+    "callback_120ms": {"callback_ms": 120}, "accel_phase_20ms": {"accel_age_ms": 20},
+    "accel_phase_60ms": {"accel_age_ms": 60}, "drop_1": {"missing": 1},
+    "drop_3": {"missing": 3}, "gap_500ms": {"missing": 24},
     "still": {"still": True},
     "still_noise": {"still": True, "an": 0.15, "gn": 0.03, "ab": (0.12, -0.09, 0.15), "gb": (0.024, -0.018, 0.03)},
     "sway": {"still": True, "sway_m": 0.04},
 }
+for accel_sd, gyro_sd in ((0.03, 0.005), (0.10, 0.02)):
+    for seed in (11, 29, 47, 101, 307):
+        VARIANT_DEFS[f"noise_{accel_sd:g}_{seed}"] = {"an": accel_sd, "gn": gyro_sd, "seed": seed}
 
 
 def apply_variant(name, stamps, acc, gyr, truth):
     cfg = VARIANT_DEFS[name]
     acc, gyr, truth = acc.copy(), gyr.copy(), dict(truth)
-    rng = np.random.default_rng(int(hashlib.sha1(name.encode()).hexdigest()[:8], 16))
+    rng = np.random.default_rng(cfg.get("seed", int(hashlib.sha1(name.encode()).hexdigest()[:8], 16)))
     t = (stamps - stamps[0]) / 1e9
     if cfg.get("still"):
         acc[:] = acc[0]; gyr[:] = 0.0
@@ -55,11 +64,32 @@ def apply_variant(name, stamps, acc, gyr, truth):
     if cfg.get("tilt"):
         axis, deg = cfg["tilt"]; c, s_ = np.cos(np.radians(deg)), np.sin(np.radians(deg))
         R = np.array({"x": [[1, 0, 0], [0, c, -s_], [0, s_, c]], "z": [[c, -s_, 0], [s_, c, 0], [0, 0, 1]]}[axis])
-        acc, gyr = acc @ R.T, gyr @ R.T
+        acc, gyr = np.einsum("ij,nj->ni", R, acc), np.einsum("ij,nj->ni", R, gyr)
+    if cfg.get("gyro_off"):
+        gyr.fill(0)
+    if cfg.get("accel_static"):
+        acc[:] = acc[0]
     if cfg.get("an"):
-        acc = acc + rng.normal(0, cfg["an"], acc.shape) + np.array(cfg["ab"])
-        gyr = gyr + rng.normal(0, cfg["gn"], gyr.shape) + np.array(cfg["gb"])
+        acc = acc + rng.normal(0, cfg["an"], acc.shape) + np.array(cfg.get("ab", (0, 0, 0)))
+        gyr = gyr + rng.normal(0, cfg["gn"], gyr.shape) + np.array(cfg.get("gb", (0, 0, 0)))
     return acc, gyr, truth
+
+
+def encode_variant(name, stamps, acc, gyr, truth):
+    cfg = VARIANT_DEFS[name]
+    if "missing" in cfg:
+        middle = np.searchsorted(stamps, truth["repetitions"][0]["turnaround_ns"])
+        missing = cfg["missing"]
+        first = middle - missing // 2
+        keep = np.ones(len(stamps), dtype=bool)
+        keep[first:first + missing] = False
+        stamps, acc, gyr = stamps[keep], acc[keep], gyr[keep]
+    acceleration_ns = None
+    if "accel_age_ms" in cfg:
+        acceleration_ns = np.maximum(stamps - cfg["accel_age_ms"] * 1_000_000, stamps[0])
+        acc = np.column_stack([np.interp(acceleration_ns, stamps, values) for values in acc.T])
+    received_ns = stamps + cfg["callback_ms"] * 1_000_000 if "callback_ms" in cfg else None
+    return encode_capture(stamps, acc, gyr, acceleration_ns=acceleration_ns, received_ns=received_ns)
 
 
 TEMPO_SCALE = 1.0  # --tempo-scale: >1 makes every rep proportionally slower
@@ -198,6 +228,73 @@ def pose_kinematics(poses):
     return disp_mm, ang_deg
 
 
+def anchor_basis(points):
+    first = points[..., 1, :] - points[..., 0, :]
+    second = points[..., 2, :] - points[..., 0, :]
+    x = first / np.linalg.norm(first, axis=-1, keepdims=True)
+    cross = np.cross(x, second)
+    z = cross / np.linalg.norm(cross, axis=-1, keepdims=True)
+    return np.stack((x, np.cross(z, x), z), axis=-1)
+
+
+def app_watch_mounts(app_human, bind):
+    """Use the viewer's three anchor vertices; sample the right forearm independently."""
+    assets = {name: (app_human / name).read_bytes() for name in ("base.json", "watch.json")}
+    base = json.loads(assets["base.json"])
+    watch = json.loads(assets["watch.json"])
+    rest = np.asarray(base["rest"]).reshape(-1, 3)
+    names = base["bone_names"]
+    if len(names) != len(bind):
+        raise ValueError("App body and anatomical bind have different bone counts")
+    joints, weights = np.asarray(base["joints"]), np.asarray(base["weights"])
+    left = np.asarray(watch["anchors"])
+    left_rest = np.asarray(watch["anchor_rest"]).reshape(3, 3)
+    if not np.allclose(left_rest, rest[left], rtol=0, atol=1e-6):
+        raise ValueError("Watch anchor coordinates disagree with the app mesh")
+    case = next(p for p in watch["parts"] if p["name"] == "Watch_Case")
+    center = np.asarray(case["verts"]).reshape(-1, 3).mean(axis=0)
+    reflect = np.array([-1, 1, 1])
+    reflected = left_rest * reflect
+    distances = np.linalg.norm(rest[None, :, :] - reflected[:, None, :], axis=-1)
+    right = distances.argmin(axis=1)
+    if len(set(right)) != 3 or distances[np.arange(3), right].max() > 1e-5:
+        raise ValueError("Right forearm anchors are missing from the app mesh")
+
+    mounts = {}
+    for side, suffix, anchors, points, origin, dorsal in (
+        ("left", "l", left, left_rest, center, left_dorsal_watch),
+        ("right", "r", right, rest[right], center * reflect, right_dorsal_watch),
+    ):
+        lowerarm = names.index(f"lowerarm_{suffix}")
+        forearm_weight = np.where(joints == lowerarm, weights, 0.0).sum(axis=1)
+        near = np.flatnonzero((forearm_weight >= .95) & (forearm_weight < .995) &
+                              (np.linalg.norm(rest - origin, axis=1) < .055))
+        holdout = np.setdiff1d(near, anchors)
+        if len(holdout) < 3:
+            raise ValueError(f"Insufficient held-out {side} forearm points")
+        landmark = [bind[names.index(f"{name}_{suffix}"), :3, 3] for name in ("hand", "middle_01", "thumb_01")]
+        mounts[side] = (anchors, points, origin, dorsal(*landmark)[:3, :3], holdout)
+    hashes = {name: hashlib.sha256(data).hexdigest() for name, data in assets.items()}
+    return rest, mounts, hashes
+
+
+def app_watch_side(frames, rest, mount, offset_mm=0):
+    anchors, points, center, device_axes, holdout = mount
+    posed_anchors = frames[:, anchors]
+    rotation = anchor_basis(posed_anchors) @ anchor_basis(points).T
+    if not np.isfinite(rotation).all() or not np.allclose(np.linalg.det(rotation), 1, atol=1e-5):
+        raise ValueError("App watch anchors do not define proper rotations")
+    translation = posed_anchors[:, 0] - rotation @ points[0]
+    error_mm = np.linalg.norm(rest[holdout] @ rotation.transpose(0, 2, 1) + translation[:, None, :] - frames[:, holdout], axis=-1) * 1000
+    poses = np.tile(np.eye(4), (len(frames), 1, 1))
+    poses[:, :3, :3] = rotation @ device_axes
+    # Shift along the mount's proximal axis while retaining the same wrist motion.
+    poses[:, :3, 3] = rotation @ (center + device_axes[:, 1] * offset_mm / 1000) + translation
+    disp, ang = pose_kinematics(poses)
+    return poses, {"disp_mm": disp, "ang_deg": ang, "heldout_max_mm": float(error_mm.max()),
+                   "heldout_rms_mm": float(np.sqrt(np.mean(error_mm**2))), "heldout_vertices": len(holdout)}
+
+
 def parse_tier12():
     text = (REPO / "work/virtual-watch-tier12.md").read_text()
     items = []
@@ -251,6 +348,28 @@ def compare_return_end(truth, events, tol_ms=250.0):
         return False
     tol_ns = int(tol_ms * 1e6)
     return all(r["start_ns"] <= e["end_ns"] <= r["end_ns"] + tol_ns for r, e in zip(reps, live))
+
+
+def compare_workout_events(truth, events):
+    """Match live emissions in the authored return intervals with 250 ms of replay slack."""
+    live = [e for e in events if e["channel"] == "live" and e["accepted"]]
+    reps = truth["repetitions"]
+    windows = [[i for i, e in enumerate(live) if r["turnaround_ns"] <= e["emitted_at_ns"] <= r["end_ns"] + 250_000_000]
+               for r in reps]
+    one_to_one = (len(live) == len(reps) and all(len(w) == 1 for w in windows)
+                  and len({w[0] for w in windows}) == len(live))
+    matches = []
+    if one_to_one:
+        for rep, (i,) in zip(reps, windows):
+            event = live[i]
+            matches.append({
+                "truth_index": rep["index"],
+                "event_end_offset_ms": (event["end_ns"] - rep["end_ns"]) / 1e6,
+                "emission_offset_ms": (event["emitted_at_ns"] - rep["end_ns"]) / 1e6,
+                "cue_offset_ms": (event["scheduled_at_ns"] - rep["end_ns"]) / 1e6,
+            })
+    return {"accepted_live_count": len(live), "expected_reps": truth["expected_reps"],
+            "one_to_one_return_windows": one_to_one, "matches": matches}
 
 
 def playback_override_for(mid, acts, poses, metadata):
@@ -343,15 +462,53 @@ def synthesize_stream(poses, acts, metadata, reps=REPS, playback_override=None):
     }
 
 
+def store_cases(cases, tier, group, exercise_id, model_id, acts, metadata, carriers, args, source_hashes=None):
+    playback = playback_override_for(model_id, acts, carriers[0][2], metadata)
+    if playback and args.reps != REPS:
+        raise ValueError(f"Custom repetition count requires an ordinary clip: {model_id}")
+    for carrier, side, poses, qa in carriers:
+        case_id = f"{exercise_id}__{carrier}_{side}"
+        stamps, acc0, gyr0, truth0, sig_qa = synthesize_stream(poses, acts, metadata, args.reps, playback)
+        for variant in args.variants.split(","):
+            acc, gyr, truth = apply_variant(variant, stamps, acc0, gyr0, truth0)
+            name = case_id if variant == "clean" else f"{case_id}__{variant}"
+            truth.update(case_id=name, exercise_id=exercise_id)
+            directory = WORK / name
+            directory.mkdir(parents=True, exist_ok=True)
+            capture = directory / "capture.kcs"
+            capture.write_bytes(encode_variant(variant, stamps, acc, gyr, truth))
+            (directory / "truth.json").write_bytes(json_bytes(truth))
+            cases.append(dict(tier=tier, group=group, exercise_id=exercise_id, model_id=model_id,
+                              case_id=name, variant=variant, carrier_kind=carrier, side=side, qa=qa, sig_qa=sig_qa,
+                              source_hashes=source_hashes, playback_override=playback, range_fraction=args.range_fraction,
+                              prep_end_ns=truth["preparation"]["end_ns"], kcs_path=str(capture)))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--replay-only", action="store_true", help="Reuse existing generated KCS cases")
+    parser.add_argument("--generate-only", action="store_true", help="Write captures and truth without running Gradle")
+    parser.add_argument("--both-wrists", action="store_true", help="Also extract the other wrist independently")
+    parser.add_argument("--app-assets", action="store_true", help="Decode WGP2 from the phone app and follow its watch anchors")
+    parser.add_argument("--mount-offset-mm", type=float, default=0, help="Signed proximal offset for --app-assets")
+    parser.add_argument("--range-fraction", type=float, default=1, help="Fraction of the authored motion for ping-pong clips")
+    parser.add_argument("--workout", action="store_true", help="Also replay the uncalibrated workout")
+    parser.add_argument("--target-reps", type=int, default=10, help="Workout target independently of the capture")
+    parser.add_argument("--reps", type=int, default=REPS, help="Number of authored cycles to generate")
     parser.add_argument("--only", nargs="+", help="Filter exercise IDs")
     parser.add_argument("--list-file", help="Alternate id list file (replaces work/virtual-watch-tier12.md)")
     parser.add_argument("--tempo-scale", type=float, default=1.0, help="Stretch every rep period (1.25 = 25%% slower)")
     parser.add_argument("--variants", default="clean", help="Comma list of VARIANT_DEFS names")
     parser.add_argument("--work-dir", help="Output dir under repo (default work/virtual-watch/tier12)")
     args = parser.parse_args()
+    if args.replay_only and args.generate_only:
+        parser.error("--generate-only and --replay-only are mutually exclusive")
+    if args.reps < 1 or args.target_reps < 0:
+        parser.error("--reps must be positive and --target-reps nonnegative")
+    if not 0 < args.range_fraction <= 1 or args.range_fraction < 1 and not args.app_assets:
+        parser.error("--range-fraction must be in (0, 1] and requires --app-assets for reduced travel")
+    if args.mount_offset_mm and (not args.app_assets or not np.isfinite(args.mount_offset_mm)):
+        parser.error("--mount-offset-mm requires --app-assets and a finite offset")
     global WORK, TEMPO_SCALE
     TEMPO_SCALE = args.tempo_scale
     if args.work_dir:
@@ -360,31 +517,62 @@ def main():
     candidates = [Path.home() / "Library/Application Support" / n / "v5-catalog"
                   for n in ("__PROTECTED_WATCHCOACH_VIEWER__", "WatchGymViewer")]
     viewer_root = next((p for p in candidates if (p / "manifest.json").is_file()), None)
-    assert viewer_root is not None, "Viewer root missing"
     app_dir = REPO / "phone/src/main/assets/viewer3d"
-    mapping = json.loads((app_dir / "exercise_models.json").read_text())
-    base = json.loads((viewer_root / "base.json").read_text())
-    pc_clips = {c["id"]: c for c in json.loads((viewer_root / "manifest.json").read_text())["clips"]}
-    app_clips = {c["id"]: c for c in json.loads((app_dir / "human_v5/manifest.json").read_text())["clips"]}
-    bind = np.asarray(json.loads((DESIGN / "anatomical_rest.json").read_text())["rest_matrices"])
-    names = base["bone_names"]
-    rest = np.asarray(base["rest"]).reshape(-1, 3)
-
-    items = parse_id_list(args.list_file) if args.list_file else parse_tier12()
-    if args.only:
-        only = set(args.only)
-        items = [x for x in items if x[2] in only]
+    app_human = app_dir / "human_v5"
+    if not args.replay_only:
+        mapping_bytes = (app_dir / "exercise_models.json").read_bytes()
+        manifest_bytes = (app_human / "manifest.json").read_bytes()
+        mapping = json.loads(mapping_bytes)
+        app_clips = {c["id"]: c for c in json.loads(manifest_bytes)["clips"]}
+        bind = np.asarray(json.loads((DESIGN / "anatomical_rest.json").read_text())["rest_matrices"])
+        if args.app_assets:
+            rest, mounts, app_hashes = app_watch_mounts(app_human, bind)
+            app_hashes.update({"manifest.json": hashlib.sha256(manifest_bytes).hexdigest(),
+                               "exercise_models.json": hashlib.sha256(mapping_bytes).hexdigest()})
+        else:
+            assert viewer_root is not None, "Viewer root missing"
+            base = json.loads((viewer_root / "base.json").read_text())
+            pc_clips = {c["id"]: c for c in json.loads((viewer_root / "manifest.json").read_text())["clips"]}
+            names = base["bone_names"]
+            rest = np.asarray(base["rest"]).reshape(-1, 3)
 
     WORK.mkdir(parents=True, exist_ok=True)
     cases_meta = []
 
     if not args.replay_only:
+        items = parse_id_list(args.list_file) if args.list_file else parse_tier12()
+        if args.only:
+            only = set(args.only)
+            items = [x for x in items if x[2] in only]
         for sec, grp, eid in items:
             mids = mapping.get(eid, [])
             if not mids:
                 cases_meta.append({"tier": sec, "group": grp, "exercise_id": eid, "model_id": None, "source_error": "no_model_mapping"})
                 continue
             mid = mids[0]
+            if args.app_assets:
+                blob = app_human / (mid + ".bin")
+                meta = app_clips.get(mid)
+                if not blob.is_file() or not meta:
+                    cases_meta.append({"tier": sec, "group": grp, "exercise_id": eid, "model_id": mid, "source_error": "missing_app_clip_or_meta"})
+                    continue
+                clip_bytes = blob.read_bytes()
+                acts, frames = decode_wgp2(clip_bytes)
+                if len(acts) != len(frames) or frames.shape[1] != len(rest) or not np.all(np.diff(acts) > 0):
+                    raise ValueError(f"Invalid app point cache for {mid}")
+                variants = []
+                for side in ("left", "right") if args.both_wrists else ("left",):
+                    poses, qa = app_watch_side(frames, rest, mounts[side], args.mount_offset_mm)
+                    qa["mount_offset_mm"] = args.mount_offset_mm
+                    variants.append(("app_anchor", side, poses, qa))
+                if args.range_fraction < 1:
+                    if meta.get("playback_mode", "pingpong") != "pingpong" or playback_override_for(mid, acts, variants[0][2], meta):
+                        raise ValueError(f"Reduced travel requires a single ping-pong cycle: {mid}")
+                    start, end = meta.get("playback_range") or [0, 1]
+                    meta = dict(meta, playback_range=[start, start + (end - start) * args.range_fraction])
+                store_cases(cases_meta, sec, grp, eid, mid, acts, meta, variants, args,
+                            dict(app_hashes, clip=hashlib.sha256(clip_bytes).hexdigest()))
+                continue
             mpath, spath = find_sources(mid, viewer_root)
             meta = pc_clips.get(mid) or app_clips.get(mid)
             if not mpath or not meta:
@@ -433,28 +621,16 @@ def main():
                     d, a = pose_kinematics(poses_ring)
                     variants.append(("wrist_ring", side, poses_ring, dict(qa_ring, disp_mm=d, ang_deg=a, note="left_palm_zero_rot_ring_alt")))
 
-            pb_override = playback_override_for(mid, acts, variants[0][2], meta)
-            for carrier_kind, side, poses, qa in variants:
-                case_id = f"{eid}__{carrier_kind}_{side}"
-                stamps, acc0, gyr0, truth0, sig_qa = synthesize_stream(poses, acts, meta, REPS, pb_override)
-                for vname in args.variants.split(","):
-                    acc, gyr, truth = apply_variant(vname, stamps, acc0, gyr0, truth0)
-                    vcase = case_id if vname == "clean" else f"{case_id}__{vname}"
-                    truth["case_id"] = vcase
-                    truth["exercise_id"] = eid
-                    cdir = WORK / vcase
-                    cdir.mkdir(parents=True, exist_ok=True)
-                    (cdir / "capture.kcs").write_bytes(encode_capture(stamps, acc, gyr))
-                    (cdir / "truth.json").write_bytes(json_bytes(truth))
-                    cases_meta.append({
-                        "tier": sec, "group": grp, "exercise_id": eid, "model_id": mid,
-                        "case_id": vcase, "variant": vname, "carrier_kind": carrier_kind, "side": side,
-                        "qa": qa, "sig_qa": sig_qa,
-                        "playback_override": pb_override,
-                        "prep_end_ns": truth["preparation"]["end_ns"],
-                        "kcs_path": str(cdir / "capture.kcs"),
-                    })
+            if args.both_wrists:
+                other = "right" if variants[0][1] == "left" else "left"
+                poses, qa = surface_watch_side(base, frames, rest, bind, names, other)
+                disp, ang = pose_kinematics(poses)
+                variants.append(("wrist_ring", other, poses, dict(qa, disp_mm=disp, ang_deg=ang)))
+            store_cases(cases_meta, sec, grp, eid, mid, acts, meta, variants, args)
         (WORK / "cases_meta.json").write_bytes(json_bytes(cases_meta))
+        if args.generate_only:
+            print(f"Generated {sum('case_id' in c for c in cases_meta)} of {len(cases_meta)} cases in {WORK}")
+            return
     else:
         cases_meta = json.loads((WORK / "cases_meta.json").read_text())
         if args.only:
@@ -463,6 +639,7 @@ def main():
 
     # Write Kotlin replay index
     runnable = [c for c in cases_meta if "case_id" in c]
+    include_side = args.workout or args.both_wrists or any(c["carrier_kind"] == "app_anchor" for c in runnable)
     toolchain = REPO.parent / "안드로이드-에뮬레이터"
     gradle = toolchain / "gradle-8.11.1/bin/gradle"
     java_home = toolchain / "jdk17/Contents/Home"
@@ -472,15 +649,17 @@ def main():
         idx = staging / "index.tsv"
         with idx.open("w") as f:
             w = csv.writer(f, delimiter="\t", lineterminator="\n")
-            w.writerow(["case_id", "exercise_id", "prep_end_ns", "kcs_path", "output_path"])
+            header = ["case_id", "exercise_id", "prep_end_ns", "kcs_path", "output_path"]
+            w.writerow(header + (["side"] if include_side else []) + (["target_reps"] if args.workout else []))
             for c in runnable:
-                w.writerow([c["case_id"], c["exercise_id"], c["prep_end_ns"], c["kcs_path"], staging / c["case_id"]])
+                row = [c["case_id"], c["exercise_id"], c["prep_end_ns"], c["kcs_path"], staging / c["case_id"]]
+                w.writerow(row + ([c["side"]] if include_side else []) + ([args.target_reps] if args.workout else []))
         env = dict(os.environ, JAVA_HOME=str(java_home), WATCHCOACH_TIER12_INDEX=str(idx))
         sdk = java_home.parent.parent.parent / "android-sdk"
         if sdk.is_dir():
             env.setdefault("ANDROID_SDK_ROOT", str(sdk))
         log = WORK / "replay.log"
-        cmd = [str(gradle), ":core:test", "--tests", "dev.kyungmin.watchcoach.core.VirtualWatchTier12ReplayTest", "--rerun", "--console=plain", "-PcoreOnly", "-Pkotlin.compiler.execution.strategy=in-process", "-Pkotlin.incremental=false"]
+        cmd = [str(gradle), ":core:test", "--tests", "dev.kyungmin.watchcoach.core.VirtualWatchTier12ReplayTest", "--rerun", "--console=plain", "-PcoreOnly", "-Pkotlin.compiler.execution.strategy=in-process"]
         with log.open("w") as h:
             proc = subprocess.run(cmd, cwd=os.environ.get("WATCHCOACH_GRADLE_PROJECT", REPO), env=env, stdout=h, stderr=subprocess.STDOUT)
         if proc.returncode != 0:
@@ -498,7 +677,13 @@ def main():
             truth = json.loads((WORK / cid / "truth.json").read_text())
             comp = compare_events(truth, events)
             comp["return_end_1to1"] = compare_return_end(truth, events)
-            results.append(dict(c, stats=stats, comparison=comp, events=events))
+            row = dict(c, stats=stats, comparison=comp, events=events)
+            if args.workout and stats["mode"] != "MANUAL_REQUIRED":
+                state = dict(csv.reader((out / "workout-state.tsv").read_text().splitlines(), delimiter="\t"))
+                workout_events = read_events(out / "workout-events.tsv")
+                row["workout"] = dict(state=state, events=workout_events,
+                                      comparison=compare_workout_events(truth, workout_events))
+            results.append(row)
 
     (WORK / "sweep_results.json").write_bytes(json_bytes(results))
     # Print concise summary
@@ -508,9 +693,16 @@ def main():
             continue
         c = r["comparison"]
         st = r["stats"]
+        if st["mode"] == "MANUAL_REQUIRED":
+            print(f"[{r['tier']:8s}] {r['case_id']:55s} MANUAL_REQUIRED")
+            continue
         ok = (c["accepted_live_count"] == c["expected_reps"] and c["one_to_one_coverage"] and c["offline_flush_count"] == 0)
         ret_ok = (not ok and st["family"] == "CYCLE_AXIS_RETURN" and c["return_end_1to1"] and c["offline_flush_count"] == 0)
         tag = "PASS" if ok else ("PASS(ret_end)" if ret_ok else f"FAIL({c['accepted_live_count']}/{c['expected_reps']},1to1={c['one_to_one_coverage']},flush={c['offline_flush_count']})")
+        if "workout" in r:
+            w = r["workout"]["comparison"]
+            match = "1:1" if w["one_to_one_return_windows"] else "review"
+            tag = f"detector={tag}, workout={w['accepted_live_count']}/{w['expected_reps']} ({match})"
         print(f"[{r['tier']:8s}] {r['exercise_id']:30s} {r.get('variant', 'clean'):11s} {r['carrier_kind']:10s}({r['side']:5s}) {st['family']:25s} disp={r['qa']['disp_mm']:5.1f}mm ang={r['qa']['ang_deg']:5.1f}d gyr={r['sig_qa']['max_gyro_radps']:5.2f} | {tag}")
 
 

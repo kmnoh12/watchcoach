@@ -134,7 +134,8 @@ def engine_sources():
 
 
 def read_events(path):
-    integer = {"emitted_at_ns", "start_ns", "turnaround_ns", "end_ns", "duration_ms"}
+    integer = {"emitted_at_ns", "start_ns", "turnaround_ns", "end_ns", "duration_ms",
+               "received_at_ns", "cue_delay_ms", "scheduled_at_ns", "pulses"}
     floating = {"peak_motion_rate", "motion_displacement", "trajectory_spread", "confidence"}
     with path.open() as handle:
         rows = list(csv.DictReader(handle, delimiter="\t"))

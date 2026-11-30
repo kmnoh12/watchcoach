@@ -55,7 +55,7 @@ def motion_provenance():
     }
 
 
-def encode_capture(timestamps_ns, acceleration, gyro):
+def encode_capture(timestamps_ns, acceleration, gyro, *, acceleration_ns=None, received_ns=None):
     """KCS v2, matching Java DataOutputStream's big-endian wire format."""
     t = np.asarray(timestamps_ns)
     a, g = np.asarray(acceleration), np.asarray(gyro)
@@ -64,12 +64,17 @@ def encode_capture(timestamps_ns, acceleration, gyro):
             or not np.isfinite(a).all() or not np.isfinite(g).all()):
         raise ValueError("Invalid capture samples or timestamps")
     data = bytearray(struct.pack(">4siid", b"KCS1", 2, len(t), float(HZ)))
-    for stamp, av, gv in zip(t, a, g):
-        # No real accuracy, HR, callback arrival clock, or device identity. The app's SensorCaptureFormat V2 record
-        # layout keeps six per-axis floats (SensorSample is float); pandas "/" division was producing doubles and
-        # the original three-long v2 tail never matched the 76-byte reader.
+    accel_times = t if acceleration_ns is None else np.asarray(acceleration_ns)
+    callback_times = np.full(t.shape, -1) if received_ns is None else np.asarray(received_ns)
+    if accel_times.shape != t.shape or callback_times.shape != t.shape:
+        raise ValueError("Sensor clocks must match the sample grid")
+    if (acceleration_ns is not None and (np.any(accel_times < 0) or np.any(accel_times > t))
+            or received_ns is not None and np.any(callback_times < t)):
+        raise ValueError("Invalid synthetic sensor or callback clock")
+    for stamp, av, gv, at, rt in zip(t, a, g, accel_times, callback_times):
+        # V2 preserves the optional sensor and callback clocks without inventing accuracy or heart rate.
         data.extend(struct.pack(">qffffff", int(stamp), *av, *gv))
-        data.extend(struct.pack(">iiqqqiq", -1, -1, -1, -1, -1, -1, -1))
+        data.extend(struct.pack(">iiqqqiq", -1, -1, int(at), int(stamp), int(rt), -1, -1))
     return bytes(data)
 
 
