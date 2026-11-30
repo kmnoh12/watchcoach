@@ -2168,9 +2168,12 @@ class MainActivity : ComponentActivity() {
 
     // Keep the pre-edit state until the whole edit has been durably accepted.
     private var pendingWorkoutRollback: Pair<ActiveWorkout, () -> Unit>? = null
+    // The same pre-edit state as a snapshot, so a refused final save can lay the edit over the reloaded store.
+    private var pendingWorkoutBase: WorkoutSnapshot? = null
 
     private fun beginWorkoutEdit(workout: ActiveWorkout) {
         if (pendingWorkoutRollback?.first === workout) return
+        pendingWorkoutBase = runCatching { workoutSnapshot(workout) }.getOrNull()
         val exercises = workout.routine.exercises.map { item ->
             item to item.copy(sets = item.sets.map { it.copy() }.toMutableList())
         }
@@ -2222,12 +2225,33 @@ class MainActivity : ComponentActivity() {
     private fun finishWorkoutEdit(workout: ActiveWorkout, saved: Boolean) {
         val rollback = pendingWorkoutRollback?.takeIf { it.first === workout }?.second
         if (saved) {
-            if (rollback != null) pendingWorkoutRollback = null
+            if (rollback != null) { pendingWorkoutRollback = null; pendingWorkoutBase = null }
             return
         }
         rollback?.invoke()
         pendingWorkoutRollback = null
+        pendingWorkoutBase = null
         bumpWorkoutUi()
+    }
+
+    /**
+     * Saves the final state when the workout ends, retrying once on the reloaded store. A refused save rolls the
+     * unsaved edit back and reloads the store; the edit is laid over the reload each time, so the record keeps the
+     * user's last number even when both saves fail. Returns whether the store accepted it.
+     */
+    private fun persistFinalWorkout(workout: ActiveWorkout): Boolean {
+        val base = pendingWorkoutBase?.takeIf { pendingWorkoutRollback?.first === workout }
+        val edited = base?.let { runCatching { workoutSnapshot(workout) }.getOrNull() }
+        fun reapplyEdit() {
+            if (base == null || edited == null) return
+            runCatching { applySnapshotToWorkout(workout, reapplyUnsavedSetEdits(workoutSnapshot(workout), base, edited)) }
+                .onFailure { Log.e(EVENT_TAG, "final edit could not be laid over the reloaded workout", it) }
+        }
+        if (persistActiveWorkout(workout)) return true
+        reapplyEdit()
+        if (persistActiveWorkout(workout)) return true
+        reapplyEdit()
+        return false
     }
 
     private fun savePendingWorkoutEdit(workout: ActiveWorkout): Boolean =
@@ -2988,10 +3012,10 @@ class MainActivity : ComponentActivity() {
         }
         lastWorkoutResult?.let(::persistLastWorkoutResult)
         if (completedWorkout != null) {
-            // A failed save reloads the stored snapshot into the workout, so one retry runs on fresh state.
-            // If it still fails, the workout already mirrors the store and is recorded as is.
-            if (!persistActiveWorkout(completedWorkout) && !persistActiveWorkout(completedWorkout)) {
-                Log.w(EVENT_TAG, "finish: snapshot save failed twice; recording the stored state")
+            // If the store refuses twice, the records below still carry the user's last edit (kept in memory),
+            // and FinishedWorkoutStore keeps that first record against a later recovery close.
+            if (!persistFinalWorkout(completedWorkout)) {
+                Log.w(EVENT_TAG, "finish: snapshot save failed twice; recording the screen state with the last edit")
             }
             // Recording is idempotent per session, so a second attempt cannot duplicate logs.
             val record = { runCatching { recordHistory(completedWorkout); recordWorkoutLog(completedWorkout) } }
@@ -3550,13 +3574,14 @@ class MainActivity : ComponentActivity() {
     private fun endWorkout(save: Boolean) {
         val stoppedWorkout = activeWorkout
         if (stoppedWorkout != null) {
-            // The stop saves the stored snapshot; a failed save has already reloaded it, so one retry suffices
-            // and a second failure still stops with what the store holds instead of leaving the button dead.
-            if (save && !persistActiveWorkout(stoppedWorkout) && !persistActiveWorkout(stoppedWorkout)) {
-                Log.w(EVENT_TAG, "stop: snapshot save failed twice; stopping with the stored state")
-            }
+            // A second refused save still stops; the termination journal carries the screen state with the
+            // user's last edit, so the saved record does not fall back to the older stored snapshot.
+            val finalSnapshot = if (save && !persistFinalWorkout(stoppedWorkout)) {
+                Log.w(EVENT_TAG, "stop: snapshot save failed twice; journalling the screen state with the last edit")
+                runCatching { workoutSnapshot(stoppedWorkout) }.getOrNull()
+            } else null
             val termination = WorkoutTermination(this)
-            if (termination.stop(saveCompleted = save).onFailure {
+            if (termination.stop(saveCompleted = save, finalSnapshot = finalSnapshot).onFailure {
                     Log.e(EVENT_TAG, "workout stop failed; journal retained", it)
                 }.isFailure && !termination.pending()) {
                 Toast.makeText(this, "운동 종료 저장 실패 · 다시 눌러 주세요", Toast.LENGTH_LONG).show()

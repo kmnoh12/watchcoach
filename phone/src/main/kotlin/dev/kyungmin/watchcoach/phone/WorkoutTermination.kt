@@ -1,7 +1,10 @@
 package dev.kyungmin.watchcoach.phone
 
 import android.content.Context
+import dev.kyungmin.watchcoach.core.PlannedSetSnapshot
 import dev.kyungmin.watchcoach.core.WearSync
+import dev.kyungmin.watchcoach.core.WorkoutSnapshot
+import dev.kyungmin.watchcoach.core.WorkoutSnapshotCodec
 
 /** Journal the chosen policy before I/O; retry it before any session restoration. */
 internal class WorkoutTermination(private val context: Context) {
@@ -19,12 +22,19 @@ internal class WorkoutTermination(private val context: Context) {
         return reset
     }
 
-    fun stop(saveCompleted: Boolean = true, nowMs: Long = System.currentTimeMillis()): Result<Unit> = synchronized(WorkoutRuntimeLock.monitor) {
+    /**
+     * [finalSnapshot] is the screen's state when the store refused it (the user's last edit); it is journalled
+     * and recorded instead of the stored snapshot, so a refused save cannot drop that edit from the record.
+     */
+    fun stop(saveCompleted: Boolean = true, nowMs: Long = System.currentTimeMillis(), finalSnapshot: WorkoutSnapshot? = null): Result<Unit> = synchronized(WorkoutRuntimeLock.monitor) {
         runCatching {
             if (!pending()) {
                 val snapshot = SessionStore(context).loadActive().getOrThrow() ?: return@runCatching
-                check(prefs.edit().putString("session", snapshot.sessionId).putBoolean("homeReset", true)
-                    .putBoolean("saveCompleted", saveCompleted).commit())
+                val edit = prefs.edit().putString("session", snapshot.sessionId).putBoolean("homeReset", true)
+                    .putBoolean("saveCompleted", saveCompleted)
+                finalSnapshot?.takeIf { saveCompleted && it.sessionId == snapshot.sessionId }
+                    ?.let { edit.putString("snapshot", WorkoutSnapshotCodec.encode(it)) }
+                check(edit.commit())
             } else if (!saveCompleted) {
                 // A later explicit discard (including a hard exit) cancels an unfinished save.
                 check(prefs.edit().putBoolean("saveCompleted", false).putBoolean("homeReset", true).commit())
@@ -45,7 +55,9 @@ internal class WorkoutTermination(private val context: Context) {
         }
         val store = SessionStore(context)
         val saveCompleted = prefs.getBoolean("saveCompleted", true)
-        val snapshot = store.loadActive().getOrThrow()
+        val stored = store.loadActive().getOrThrow()
+        val journalled = prefs.getString("snapshot", null)?.let { runCatching { WorkoutSnapshotCodec.decode(it) }.getOrNull() }
+        val snapshot = journalled?.takeIf { it.sessionId == id && stored?.sessionId == id } ?: stored
         if (snapshot?.sessionId == id) {
             if (saveCompleted) {
                 val pausedMs = snapshot.totalPausedMs + if (snapshot.pausedSinceMs > 0)
@@ -59,7 +71,7 @@ internal class WorkoutTermination(private val context: Context) {
         }
         if (!saveCompleted || snapshot?.plannedSets?.none { it.completed } == true) WorkoutTimeStore(context).discard(id)
         queued.getOrThrow() // Leave the journal for durable STOP retry if enqueue failed.
-        check(prefs.edit().remove("session").remove("saveCompleted").commit())
+        check(prefs.edit().remove("session").remove("saveCompleted").remove("snapshot").commit())
     }
 }
 
@@ -79,4 +91,29 @@ internal fun closeFinishedSession(context: Context, store: SessionStore, session
         android.util.Log.w("WatchCoachEvent", "finished session close journalled for launch recovery", it)
     }
     return termination.pending() || closedElsewhere()
+}
+
+/**
+ * Lays the user's unsaved set edits ([base] -> [edited]) over the snapshot the store reloaded after a refused save.
+ * Only the fields the user changed are taken, matched by set id, so a service commit that raced the save (a watch
+ * completion, a rest change) is kept alongside the edit. Sets the store no longer has are left out.
+ */
+internal fun reapplyUnsavedSetEdits(stored: WorkoutSnapshot, base: WorkoutSnapshot, edited: WorkoutSnapshot): WorkoutSnapshot {
+    val before = base.plannedSets.filter { it.setId.isNotBlank() }.associateBy { it.setId }
+    val after = edited.plannedSets.filter { it.setId.isNotBlank() }.associateBy { it.setId }
+    val sets = stored.plannedSets.map { s ->
+        val b = before[s.setId] ?: return@map s
+        val e = after[s.setId]?.takeIf { it != b } ?: return@map s
+        fun <T> pick(field: (PlannedSetSnapshot) -> T): T = if (field(e) != field(b)) field(e) else field(s)
+        s.copy(
+            targetReps = pick { it.targetReps }, weightKg = pick { it.weightKg }, completed = pick { it.completed },
+            performedReps = pick { it.performedReps }, repSource = pick { it.repSource }, setType = pick { it.setType },
+            restSeconds = pick { it.restSeconds }, restOverrideSeconds = pick { it.restOverrideSeconds },
+            gripType = pick { it.gripType }, rpe = pick { it.rpe }, unilateral = pick { it.unilateral },
+            targetDurationSeconds = pick { it.targetDurationSeconds }, durationSeconds = pick { it.durationSeconds },
+        )
+    }
+    if (sets == stored.plannedSets) return stored
+    return stored.copy(plannedSets = sets, performedReps = sets.filter { it.completed }.groupBy { it.exerciseId }
+        .mapValues { (_, done) -> done.sumOf { it.performedReps ?: 0 } })
 }

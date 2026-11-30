@@ -51,16 +51,18 @@ addEventListener("resize", resize); resize();
 const cache = {};      // name -> parsed data
 // Parsed clips and decoded human motion are kept only for the last few exercises, so switching through a whole
 // workout does not keep every machine it ever showed. A model on screen holds its own references.
-const KEEP_CLIPS = 4, recentClips = [];
-function touchClip(name) {
-  const i = recentClips.indexOf(name);
-  if (i >= 0) recentClips.splice(i, 1);
-  recentClips.push(name);
-  while (recentClips.length > KEEP_CLIPS) {
-    const old = recentClips.shift();
-    delete cache[old];
-    delete humanCache[old];
-  }
+// Counted per exercise (its clips + its motion key), and an entry goes only when no kept exercise still uses it.
+const KEEP_CLIPS = 4, recentExercises = [];   // [{key, clips, humans}], oldest first
+function touchExercise(models) {
+  const key = models.join("\n");
+  const i = recentExercises.findIndex(e => e.key === key);
+  if (i >= 0) recentExercises.splice(i, 1);
+  recentExercises.push({ key, clips: models.slice(), humans: models.map(humanKey).filter(Boolean) });
+  if (recentExercises.length <= KEEP_CLIPS) return;
+  recentExercises.splice(0, recentExercises.length - KEEP_CLIPS);
+  const clips = new Set(recentExercises.flatMap(e => e.clips)), humans = new Set(recentExercises.flatMap(e => e.humans));
+  for (const name of Object.keys(cache)) if (!clips.has(name)) delete cache[name];
+  for (const name of Object.keys(humanCache)) if (!humans.has(name)) delete humanCache[name];
 }
 let shown = [];        // [{name, group, objs:[{mesh, steps:[{p,q,s}]}], n}]
 let exerciseModels, activeExercise = EX, defaultView;
@@ -1506,7 +1508,7 @@ async function prepareModels(models) {
     models.length === 1 ? humanForModel(models[0]) : null,
     fetchWatch()
   ]);
-  for (const name of models) { touchClip(name); const key = humanKey(name); if (key) touchClip(key); }
+  touchExercise(models);
   const loaded = equipment.filter(name => fetched[name]);
   const h = loaded.length === 1 ? (models.length === 1 ? earlyHuman : await humanForModel(loaded[0])) : null;
   const prepared = [];
