@@ -6,6 +6,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** Analytic height cycles (down and back up) fed through the production routing of the hinge lifts. */
 class HingeDisplacementRepDetectorTest {
@@ -75,5 +76,18 @@ class HingeDisplacementRepDetectorTest {
             val (prep2, sway) = stream(2.5, 10, 0.0, accelNoise = 0.05, swayOnly = true)
             assertEquals(0, count(prep2, sway, id), "$id sway")
         }
+    }
+
+    @Test fun aMissingTurnaroundDoesNotKeepThePreGapHingeCandidate() {
+        val (prep, work) = stream(periodS = 2.6, reps = 10, travelM = 0.4)
+        val firstAfterGap = work[77].timestampNs
+        val detector = ProfiledMotionRepDetector(ExerciseTrackingProfiles.resolve("romanian_deadlift_dumbbell"))
+        detector.beginCounting()
+        detector.prime(prep)
+        // 24 missing 50 Hz samples around the first turnaround give a 500 ms gap.
+        val live = work.filterIndexed { i, _ -> i !in 53..76 }.mapNotNull(detector::add)
+        assertTrue(live.isNotEmpty(), "Later fully observed repetitions should recover")
+        assertTrue(live.all { it.startTimestampNs >= firstAfterGap },
+            "The interrupted repetition must not bridge the gap: " + live.firstOrNull())
     }
 }

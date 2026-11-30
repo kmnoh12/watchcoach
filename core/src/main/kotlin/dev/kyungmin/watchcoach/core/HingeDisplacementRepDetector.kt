@@ -24,7 +24,8 @@ class HingeDisplacementRepDetector {
     companion object {
         private const val MIN_DT_S = 0.015
         private const val MAX_DT_S = 0.12
-        private const val RESET_GAP_NS = 1_500_000_000L
+        // A missing stretch can contain the turnaround and makes the integrated height untrustworthy.
+        private const val RESET_GAP_NS = 450_000_000L
         private const val INIT_SAMPLES = 40
         private const val GRAVITY_TAU_S = 3.0
         private const val BASELINE_TAU_S = 8.0
