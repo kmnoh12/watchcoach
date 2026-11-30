@@ -499,7 +499,8 @@
   "elev": 18,
   "lockYaw": true,
   "focus": "person",
-  "zoom": 1.25
+  "zoom": 1.25,
+  "side": -1
  },
  "hip_abduction": {
   "yaw": 15,
@@ -1095,7 +1096,8 @@
   "yaw": 30,
   "elev": 5,
   "focus": "person",
-  "zoom": 1.18
+  "zoom": 1.18,
+  "side": 1
  },
  "single_arm_machine_seated_row": {
   "yaw": 90,

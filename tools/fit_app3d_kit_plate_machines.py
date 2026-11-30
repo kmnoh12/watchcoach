@@ -30,7 +30,9 @@ TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
 sys.path.insert(0, str(TOOLS / "viewer3d"))
 
-from app3d_tower_kit import row, restyle_part, MAT_CHROME, MAT_PLATE_FACE  # noqa: E402
+from app3d_tower_kit import record_spans, row, restyle_part, MAT_CHROME, MAT_PLATE_FACE  # noqa: E402
+from part_registry import MAT_FRAME  # noqa: E402
+from selector_tower import CHARCOAL, COAT  # noqa: E402
 from scene_plates import fit as fit_plate  # noqa: E402
 from upgrade_app3d_adjust_bench import catalog_records  # noqa: E402
 from upgrade_app3d_machines import PartCatalogPacker, decompose_frames, load_wgp2_human_frames, pack_clip  # noqa: E402
@@ -82,6 +84,10 @@ FILL = [
     "landmine_shoulder_press",
     "single_arm_landmine_press",
 ]
+# The older Smith machines' earlier overlay paints the whole frame in the lat's lower red; the two
+# rebuilt Smith presses are charcoal and coat. Those red frame records get the kit colours here
+# (header bytes only: same parts, tracks and material).
+SMITH_RED_FRAMES = [k for k in FILL if k.startswith("smith_")]
 FREE_PLATE = re.compile(r"^(?:plate|bumper(?:_plate)?|light_plate|weight_plate|loaded_plate(?:_-?1)?|loaded_45lb_plate|"
                         r"light_back_plate|plate_\d+kg|pendulum_loading_plate)$")
 VIEWER_STORED = re.compile(r"^stored_plate_\d+(?:\.\d+)?kg(?:_|$)")  # the viewer prints these itself
@@ -106,6 +112,39 @@ def plate_rows(obj, source):
                      MAT_CHROME if slot else MAT_PLATE_FACE, True, pos, quats, sc),
                  uv=part["uv"] if slot == 0 else None)
             for slot, part in enumerate(source[key])]
+
+
+def rgb8(c):
+    return bytes(min(255, max(0, round(x * 255))) for x in c)
+
+
+def part_extents(stock: bytes):
+    """Local box size of every part in parts.bin (WGC2)."""
+    _, n = struct.unpack_from("<4sI", stock)
+    off, out = 8, []
+    for _ in range(n):
+        nv, nt, flags, *f = struct.unpack_from("<HHB3x6f", stock, off)
+        off += 32
+        q = np.frombuffer(stock, "<u2", nv * 3, off).reshape(nv, 3).astype(float)
+        off += nv * 6 + nt * 6 + (nv * 4 if flags & 2 else 0)
+        out.append(np.ptp(q, 0) * np.asarray(f[3:]))
+    return out
+
+
+def recolor_red_frames(blob: bytes, upto: int, extents) -> tuple[bytes, int]:
+    """Kit colours for the first `upto` records' red frame paint: thin brackets charcoal, members coat
+    (the plate_kit_role rule). Only rgb bytes change."""
+    out, n = bytearray(blob), 0
+    for k, (a, _) in enumerate(record_spans(blob)):
+        if k >= upto:
+            break
+        pid, r, g, b, mat = struct.unpack_from("<H3BB", blob, a)
+        if mat != MAT_FRAME or not (r > 100 and g < 40 and b < 40):
+            continue
+        sc = np.abs(struct.unpack_from("<3f", blob, a + 10 + 28))
+        out[a + 2:a + 5] = rgb8(CHARCOAL if np.sort(extents[pid] * sc)[0] < .045 else COAT)
+        n += 1
+    return bytes(out), n
 
 
 def build(view: Path, key: str, source, done=frozenset()):
@@ -166,6 +205,7 @@ def main():
     magic, count = struct.unpack_from("<4sI", stock)
     indices = {p: i for i, p in enumerate(catalog_records(stock))}
     extra, writes = [], {}
+    extents = part_extents(stock)
     def pack(key, raw, rows):
         for r in rows:
             packer = PartCatalogPacker()
@@ -198,6 +238,9 @@ def main():
         raw, rows, overlay, _ = build(view, key, source, done)
         prev = (data / f"{key}.wgm").read_bytes()
         assert struct.unpack_from("<H", prev, 6)[0] == old["count"], f"{key}: overlay out of step with its .wgm"
+        if key in SMITH_RED_FRAMES:
+            prev, n = recolor_red_frames(prev, old["count"], extents)
+            print(f"{key}: {n} red frame records -> kit charcoal/coat")
         blob = pack(key, raw, rows)
         off = 8 + 4 * len(raw["acts"])
         assert prev[:6] == blob[:6] and prev[8:off] == blob[8:off], f"{key}: overlay timeline differs"

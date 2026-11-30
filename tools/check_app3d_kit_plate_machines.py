@@ -9,7 +9,8 @@ For each machine in TARGETS it decodes the WGM2 overlay and parts.bin and checks
     through the part's own matrix, stays inside the part's local box (+1.5 mm) -- so pivots, tracks, contact faces and body clearance cannot change;
     cushions and rollers fill that box (contact face within 1.5 mm);
   * grips and adjust pins keep their exact mesh;
-  * loaded plates sit on a loading sleeve's axis (the viewer's 18 mm rule) at every frame.
+  * loaded plates sit on a loading sleeve's axis (the viewer's 18 mm rule) at every frame;
+  * the older Smith machines keep no red frame paint from their earlier overlay (kit charcoal/coat).
 """
 from __future__ import annotations
 
@@ -26,9 +27,9 @@ TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
 sys.path.insert(0, str(TOOLS / "viewer3d"))
 
-from fit_app3d_kit_plate_machines import FILL, FREE_PLATE, TARGETS, VIEWER_STORED, base  # noqa: E402
+from fit_app3d_kit_plate_machines import FILL, FREE_PLATE, SMITH_RED_FRAMES, TARGETS, VIEWER_STORED, base  # noqa: E402
 from app3d_tower_kit import plate_kit_role, record_spans  # noqa: E402
-from part_registry import MAT_LEGACY, MAT_PAD, MAT_PLATE_FACE  # noqa: E402
+from part_registry import MAT_FRAME, MAT_LEGACY, MAT_PAD, MAT_PLATE_FACE  # noqa: E402
 
 SLEEVE = re.compile(r"^(?:sleeve|horn|loading_sleeve|load_sleeve|horn_sleeve|plate_sleeve|loading_horn(?:_-?1)?|"
                     r"load_horn|plate_horn|pendulum_loading_horn)$")
@@ -67,7 +68,7 @@ def records(path: Path):
                 off += 8 * k
             if not flags & 1:
                 sc[1:] += np.cumsum(np.frombuffer(blob, "<i2", 3 * k, off).reshape(k, 3), 0) / 1e4
-        out.append(dict(pid=pid, mat=mat, pos=pos, quat=quat, sc=sc))
+        out.append(dict(pid=pid, mat=mat, rgb=(r, g, b), pos=pos, quat=quat, sc=sc))
     return out
 
 
@@ -112,6 +113,10 @@ def check(view: Path):
             errors.append(f"{key}: loaded plates are not the overlay's leading pairs")
         if any(r["mat"] == MAT_LEGACY for r in recs[start:]):
             errors.append(f"{key}: flat gray record")
+        if key in SMITH_RED_FRAMES:
+            red = sum(r["mat"] == MAT_FRAME and r["rgb"][0] > 100 and r["rgb"][1] < 40 for r in recs)
+            if red:
+                errors.append(f"{key}: {red} red frame records left")
         sleeves = [o for o in objs if SLEEVE.match(base(o))]
         at = start
         for i, count in spans:
