@@ -224,10 +224,10 @@ def pin_stack_tower(width, depth, height, pitch, bed_top, fixed_rows, lift_rows,
     for row in range(-fixed_rows, lift_rows):
         lift = row >= 0
         name = f'selected_plate_{lift_rows-1-row}' if lift else f'rest_plate_{-row-1}'
-        kg = 2.5 + 5*(lift_rows-1-row)
+        kg = 5*(lift_rows-row)
         at = (0, 0, pin_z+row*pitch)
         kit.append(Placed(name, casting, at, lift))
-        for layer in build_stickers(width, depth, pitch-.004, kg, round(kg*2.20462262)):
+        for layer in build_stickers(width, depth, pitch-.004, kg):
             kit.append(Placed(name+'_label', layer, at, lift))
     top = height-.172
     for s in (-1, 1):

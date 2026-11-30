@@ -9,11 +9,11 @@ import numpy as np
 WIDTH, DEPTH, PITCH, FIXED_ROWS, LIFT_ROWS = .380, .310, .039, 14, 14
 
 
-def load_numbers(row: int) -> tuple[str, str]:
+def load_numbers(row: int) -> tuple[str]:
     # Scene convention (vendor/equipment_machines.py::_plate_stack), extended to
     # the app's 28 physical slots. Visual markings only, not measured resistance.
-    kg = 2.5 + (LIFT_ROWS - 1 - row) * 5
-    return f'{kg:g}', str(round(kg * 2.20462262))
+    # App machine steps are 5 kg: the top casting reads 5, each row below adds 5 (kg only).
+    return (str(5 * (LIFT_ROWS - row)),)
 
 
 def _srgb_hex(linear):

@@ -141,12 +141,13 @@ def sticker_layout(width,depth,height):
     return result
 
 
-def build_stickers(width,depth,height,kg,lb):
+def build_stickers(width,depth,height,kg,lb=None):
     """Two reusable triangle layers [dark backing, light ink], drawn toward -Y, for atlas baking.
     Numbers only, exactly as on the saved source. The caller owns row order, units and tracks.
+    The app prints kg only (5 kg steps); pass lb to add the source's second, lb sticker.
     """
     layouts=sticker_layout(width,depth,height); backgrounds=[]; labels=[]
-    for unit,val in [('kg',kg),('lb',lb)]:
+    for unit,val in [('kg',kg)] + ([('lb',lb)] if lb is not None else []):
         txt=f'{val:g}' if isinstance(val,float) else str(val)
         if not txt or any(c not in _source()['glyphs'] for c in txt): raise ValueError('Not a numerical label: '+txt)
         g=layouts[unit]; center=g['center']; q=g['outline_xz']; n=len(q)

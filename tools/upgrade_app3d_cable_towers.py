@@ -110,8 +110,8 @@ def assemble(raw, targets, source, batch=1):
                 assert front != 0
                 label_q = np.broadcast_to([0, 0, 0, 1] if front < 0 else [0, 0, 1, 0], q.shape)
                 label_offset = [0, -front * (0.28 - size[1]) / 2, 0]
-            kg = 2.5 + 5 * plate_rows[idx]
-            for sp in build_stickers(0.34, 0.28, 0.075, kg, round(kg * 2.20462262)):
+            kg = 5 + 5 * plate_rows[idx]
+            for sp in build_stickers(0.34, 0.28, 0.075, kg):
                 vv = sp.verts.copy()
                 # Leave the largest pin socket clear. Plate depth is an instance offset,
                 # not another copy of each number in the shared geometry catalogue.

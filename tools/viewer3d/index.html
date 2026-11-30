@@ -705,9 +705,9 @@ function stackLoadPlan(d, raw, parts) {
     }
     // Pull straight through the casting face on which the actual grip is mounted.
     const axis = Math.abs((pin.center.x-center.x)/anchor.size.x) > Math.abs((pin.center.y-center.y)/anchor.size.y) ? 'x' : 'y';
-    // Printed baked numbers describe the original plate weights. Their flat overlays
+    // Printed baked numbers describe the original plate weights (one kg sticker, about 2 cm wide). Their flat overlays
     // must go with the original castings when the live 5 kg stack replaces them.
-    const printed = (r, p, face, across) => r.size[face] < .004 && r.size[across] > .045 && r.size[across] < p.size[across] &&
+    const printed = (r, p, face, across) => r.size[face] < .004 && r.size[across] > .015 && r.size[across] < p.size[across] &&
       r.size.z < p.size.z && Math.abs(r.center[across] - p.center[across]) < p.size[across] * .35 &&
       Math.abs(r.center.z - p.center.z) < .019 &&
       Math.min(Math.abs(r.center[face] - p.box.min[face]), Math.abs(r.center[face] - p.box.max[face])) < .014;
@@ -994,6 +994,40 @@ function loadCursor(track, acts) {
   }};
   return c;
 }
+// Printed kg stickers (5, 10 ... like the baked stacks) for the live 5 kg rows, on the casting face
+// the pin enters, upright and unmirrored for someone standing at that face, right of the pin slot.
+const STACK_MARK=.28, stackLabelTextures=new Map();
+function stackLabelTexture(text) {
+  if (stackLabelTextures.has(text)) return stackLabelTextures.get(text);
+  const c=document.createElement('canvas'); c.width=128; c.height=64;
+  const g=c.getContext('2d');
+  g.fillStyle='#0b0b0c'; g.beginPath(); g.roundRect(2,6,124,52,10); g.fill();
+  g.fillStyle='#e6e6e6'; g.font='600 40px Helvetica, Arial, sans-serif';
+  g.textAlign='center'; g.textBaseline='middle'; g.fillText(text,64,33);
+  const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=4;
+  stackLabelTextures.set(text,tex);
+  return tex;
+}
+function stackRowLabels(group, tower, i, z) {
+  const {plates, rowPitch, outward} = tower, anchor = plates[0];
+  const axis = Math.abs(outward.x) > Math.abs(outward.y) ? 'x' : 'y', n = outward.clone().normalize();
+  const right = new THREE.Vector3().crossVectors(UP, n);  // viewer's right when facing the casting face
+  const across = Math.abs(right.x) > Math.abs(right.y) ? 'x' : 'y', width = anchor.size[across];
+  const h = Math.min(rowPitch*.72, .03), w = Math.min(h*2, width*.3);
+  const face = anchor.center.clone();
+  face[axis] = anchor.center[axis] + n[axis]*(anchor.size[axis]/2 + .0015);
+  face.z = z;
+  const kg = 5*(i+1), basis = new THREE.Matrix4().makeBasis(right, UP, n);
+  return [[String(kg), 1]].map(([text, side]) => {
+    const mat = new THREE.MeshStandardMaterial({map:stackLabelTexture(text), transparent:true, roughness:.85, metalness:0});
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+    mesh.quaternion.setFromRotationMatrix(basis);
+    const rest = face.clone().addScaledVector(right, side*(.024 + w/2));
+    mesh.position.copy(rest); mesh.renderOrder = 1; group.add(mesh);
+    return {mesh, rest};
+  });
+}
+
 function makeTower(group, tower, acts) {
   const {plates, count, track, pitch, rowPitch, topZ, lowestLift, pin, pinParts, insertion, rod, outward} = tower;
   const lift = new THREE.Vector3(), cur = loadCursor(track, acts);
@@ -1003,7 +1037,7 @@ function makeTower(group, tower, acts) {
     mesh.quaternion.copy(first.q); mesh.scale.copy(first.s); mesh.scale.z *= rowPitch/pitch;
     rest.z += topZ-i*rowPitch-plate.center.z + (first.p.z-plate.center.z)*(rowPitch/pitch-1);
     mesh.material.emissive.setHex(0x63d6de); mesh.material.emissiveIntensity=0;
-    return {mesh,rest,weight:0,from:0,glowFrom:0};
+    return {mesh,rest,weight:0,from:0,glowFrom:0,labels:stackRowLabels(group,tower,i,rest.z-first.p.z+plate.center.z)};
   });
   const pins = pinParts.map(part => {
     const mesh = loadMesh(group, part.part), first = part.part.steps[0];
@@ -1025,11 +1059,17 @@ function makeTower(group, tower, acts) {
     for (let i=0; i<count; i++) {
       const row=rows[i]; row.weight=mix(row.from,+(i<k),travel);
       const sweep=ramp(t,510+110*i/k,634+110*i/k);
-      row.mesh.material.emissiveIntensity=row.glowFrom*(1-ramp(t,0,105)) + (i<k && sweep<1 ? .8*Math.sin(Math.PI*sweep)**2 : 0);
+      // Selected castings keep a steady mark; the sweep still flashes them once on a change.
+      row.mesh.material.emissiveIntensity=Math.max(STACK_MARK*row.weight,
+        row.glowFrom*(1-ramp(t,0,105)) + (i<k && sweep<1 ? .8*Math.sin(Math.PI*sweep)**2 : 0));
     }
   }, pose(a) {
     cur.sample(a); lift.lerpVectors(track[cur.i].p,track[cur.j].p,cur.t).sub(track[0].p); lift.z-=lowestLift;
-    for (let i=0; i<count; i++) rows[i].mesh.position.copy(rows[i].rest).addScaledVector(lift,rows[i].weight);
+    for (let i=0; i<count; i++) {
+      const row=rows[i];
+      row.mesh.position.copy(row.rest).addScaledVector(lift,row.weight);
+      for (const l of row.labels) l.mesh.position.copy(l.rest).addScaledVector(lift,row.weight);
+    }
     const z=topZ-hole*rowPitch;
     for (let i=0; i<pins.length; i++) { const p=pins[i]; p.mesh.position.copy(p.rest).add(lift).addScaledVector(outward,pull); p.mesh.position.z+=z-pin.center.z; }
     if (extension) {

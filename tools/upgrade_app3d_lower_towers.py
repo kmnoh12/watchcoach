@@ -110,8 +110,8 @@ def assemble(key, raw, slots, source):
             (mesh,) = source["stack_casting"]
             result.append(entry(i, role, mesh["v"], mesh["t"], pos, rot, scale * factor,
                                 MAT_FRAME, colors["casting"]))
-            kg = 2.5 + 5 * numbers[i]
-            for decal in build_stickers(0.34, 0.28, 0.075, kg, round(kg * 2.20462262)):
+            kg = 5 + 5 * numbers[i]
+            for decal in build_stickers(0.34, 0.28, 0.075, kg):
                 vv = decal.verts.copy()
                 vv[:, 0] += 0.023 * np.sign(vv[:, 0])
                 result.append(entry(i, role, vv, decal.tris, pos, rot, scale * factor,

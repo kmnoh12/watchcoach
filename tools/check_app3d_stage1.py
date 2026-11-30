@@ -90,7 +90,7 @@ def check(directory):
     manifest = json.loads((data/'wgm_manifest.json').read_text())
     assert set(manifest['clips']) - set(manifest.get('plateOverlays', {})) - set(manifest.get('machineOverlays', {})) == set(build.STAGE1)
     assert (data/'lat_stack_labels.svg').read_text() == atlas()[0]
-    assert load_numbers(13) == ('2.5', '6') and load_numbers(-14) == ('137.5', '303')
+    assert load_numbers(13) == ('5',) and load_numbers(-14) == ('140',)
     parts = read_parts(data/'parts.bin'); names = build.PartCatalogPacker(); common = None
     base = json.loads((humans/'base.json').read_text()); assert base['vertices'] == 1401
     human_faces = np.asarray(base['triangles']).reshape(-1,3)

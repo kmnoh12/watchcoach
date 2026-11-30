@@ -355,12 +355,12 @@ def assemble(key, raw, mapping, source, human, base, *, fit_layers=fitted_layers
                 check_passages(row["verts"]*row["sc"][0]+pos[0], row["tris"].reshape(-1, 3), pos, obstacles)
             except ValueError as exc:
                 raise ValueError(f"{name}: {exc}") from exc
-            kg = 2.5 + 5 * plates.index(name)
+            kg = 5 + 5 * plates.index(name)
             pin = next(o for _, o, is_pin in obstacles if is_pin)
             side = -1 if pin[0, :, 1].mean() <= matrix[3, 1] else 1
             facing = Rotation.from_quat([0, 0, 1, 0]) if side > 0 else None
             # Offset paired labels around the socket; carry them on their own plate's original track.
-            for p in build_stickers(*PLATE_SIZE, kg, round(kg * 2.20462262)):
+            for p in build_stickers(*PLATE_SIZE, kg):
                 vv = p.verts.copy()
                 vv[:, 0] += .013*np.sign(vv[:, 0])
                 shift = center + np.array([0, side*(size[1] - PLATE_SIZE[1])/2, 0])

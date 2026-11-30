@@ -251,8 +251,8 @@ def assemble(raw, mapping, source, human, avatar):
             check_casting(row["verts"]*row["sc"][0]+row["pos"][0],
                           row["tris"].reshape(-1, 3), row["pos"], obstacles)
             # Same scene numbers as the cable stations, sized to fit the shorter plate.
-            kg = 2.5 + 5*plates.index(name)
-            for label in build_stickers(.34, .28, .032 if lateral else .075, kg, round(kg*2.20462262)):
+            kg = 5 + 5*plates.index(name)
+            for label in build_stickers(.34, .28, .032 if lateral else .075, kg):
                 vv = label.verts.copy()
                 vv[:, 0] += .022 * np.sign(vv[:, 0])
                 emit(name, vv, label.tris, label.mat_preset, label.color,
