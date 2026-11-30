@@ -104,6 +104,60 @@ plays: before 71-1,052 ms (cable fly 989, shoulder press 1,052, smith bench 973,
   because it swaps vendor files the pipeline copies.
 - 238 clips still fetch and `JSON.parse` their raw equipment JSON (up to 0.8 MB) for the plate/machine
   overlay merge. Moving those parts into the binary .wgm is an asset-pipeline change (outside this stream).
-- JS heap grows across a long chain of transitions (about 21 -> 68 MB over 9 morphs) before and after this
-  work; not investigated whether that is a leak or uncollected garbage.
+- JS heap growth across transitions: investigated and fixed in round 2 (below).
 - Not verified on a physical phone; the Android host (`Exercise3DView`) was left unchanged.
+
+## Round 2 (2026-12-01): memory across exercise switches
+Measured in one page morphing through exercises (`transitionTo`), heap read after two forced GCs, GPU
+geometry count from `renderer.info.memory` (debug copy only). Same frozen bundle for before and after.
+
+What was growing:
+- **Real GPU leak**: with a set load (`?kg=`, as the workout screen uses) every morph left the old model's
+  load-rig geometries, instanced-track buffers and the morph's per-part pieces uploaded. 10 exercises x 3
+  rounds: GPU geometries 31 -> 707 and still rising on revisits.
+- **Unbounded caches**: every exercise ever shown kept its parsed machine and decoded human motion
+  (`cache`, `humanCache`), about 1 MB heap each. The earlier "21 -> 68 MB" was mostly this plus garbage not
+  yet collected (no forced GC in that run).
+
+Fix (`tools/viewer3d/index.html`, runtime only):
+- `disposeModel` now frees the GPU buffers of everything the leaving model drew (machine parts, load rig,
+  instanced meshes, parts drawn alone during the morph), skipping any geometry another live model or the
+  screen still draws. A cached/shared geometry drawn again later is simply re-uploaded by three.js.
+- Parsed clips and human motion are kept for the last 4 exercises only (`KEEP_CLIPS`); older ones are
+  refetched if shown again.
+
+| run | before (heap MB / GPU geometries) | after |
+|---|---|---|
+| 40 distinct exercises, step 0 | 10.1 / 11 | 10.1 / 11 |
+| step 10 | 23.3 / 218 | 17.0 / 26 |
+| step 20 | 34.4 / 411 | 17.3 / 24 |
+| step 30 | 43.0 / 490 | 16.7 / 10 |
+| step 40 | 54.0 / 586 | **18.9 / 11** |
+| 10 exercises x 3 rounds with kg=40, last step | 27.8 / 707 | **18.5 / 39** |
+
+After the fix both heap and GPU geometry count plateau (per-exercise counts are identical on every
+revisit). All 70 morphs returned true; no console errors besides a favicon 404 from the test server.
+Cold-open pixels: `?snap=` frames (0, 0.5, 1) of the 10-exercise list, before vs after: 30/30 identical.
+Not done: the full 251-exercise pixel rerun for this change (the change only touches disposal and cache
+eviction, which a cold open never reaches), and no pixel comparison of frames after a morph.
+
+## Left after round 2 (quota stop)
+- **Minified three.js not switched yet.** Prepared and checked: the shipped `three.core.js`,
+  `three.module.js` and `OrbitControls.js` are byte-identical to npm `three@0.184.0` (in the local npm
+  cache), whose `build/three.module.min.js` (365 KB) imports `three.core.min.js` (384 KB). Remaining work:
+  vendor those two files (e.g. `tools/viewer3d/three/`), copy them into the stage in
+  `tools/build_v5_hand_viewer_copy.py` and `tools/build_app3d_v5.py` (refresh lock), point the importmap at
+  `three.module.min.js` in the same commit, then rerun the 251-exercise pixel check and timing sweep. The
+  importmap must not change before the copy step exists, or the app page fails to load three.js.
+  `human_stats.html` has its own importmap and would need the same switch.
+- Android host (`Exercise3DView`, not edited), from reading the code:
+  - Routine and exercise-info screens (`MainActivity.exerciseAnimationView` without `keepAlive`) build a new
+    `WebView` and cold-load the whole viewer on every open; only the workout screen keeps and morphs one
+    viewer. Reusing a kept viewer there (morph via `transitionTo`) would skip WebView creation, three.js parse
+    and shader compile.
+  - `shouldInterceptRequest` serves every asset from `context.assets` with no cache: each new viewer re-reads
+    and re-inflates three.js and parts.bin, and V8 keeps no code cache for intercepted responses, so three.js
+    is parsed again every time (the reason the minified build matters).
+  - `TabScreens.kt` creates its own stats-figure viewer while `MainActivity` keeps `statsFigureView`; if both
+    paths are reachable the stats page is loaded twice.
+  - Not measured on a device.

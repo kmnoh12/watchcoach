@@ -49,6 +49,19 @@ addEventListener("resize", resize); resize();
 
 // ---------- models ----------
 const cache = {};      // name -> parsed data
+// Parsed clips and decoded human motion are kept only for the last few exercises, so switching through a whole
+// workout does not keep every machine it ever showed. A model on screen holds its own references.
+const KEEP_CLIPS = 4, recentClips = [];
+function touchClip(name) {
+  const i = recentClips.indexOf(name);
+  if (i >= 0) recentClips.splice(i, 1);
+  recentClips.push(name);
+  while (recentClips.length > KEEP_CLIPS) {
+    const old = recentClips.shift();
+    delete cache[old];
+    delete humanCache[old];
+  }
+}
 let shown = [];        // [{name, group, objs:[{mesh, steps:[{p,q,s}]}], n}]
 let exerciseModels, activeExercise = EX, defaultView;
 let act = 0;
@@ -1474,26 +1487,32 @@ function personPoints(m, keep) {
   return out;
 }
 
-function humanForModel(name) {
+function humanKey(name) {
   const key = humanList.has(name) ? name : (name.includes("~") ? null : baseOf(name));
-  return key && humanList.has(key) ? fetchHuman(key) : null;
+  return key && humanList.has(key) ? key : null;
+}
+function humanForModel(name) {
+  const key = humanKey(name);
+  return key ? fetchHuman(key) : null;
 }
 
 async function prepareModels(models) {
+  const fetched = {};
   const [equipment, earlyHuman, watch] = await Promise.all([
     Promise.all(models.map(async name => {
-      cache[name] = cache[name] || await fetchModel(name);
+      fetched[name] = cache[name] = cache[name] || await fetchModel(name);
       return name;
     })),
     models.length === 1 ? humanForModel(models[0]) : null,
     fetchWatch()
   ]);
-  const loaded = equipment.filter(name => cache[name]);
+  for (const name of models) { touchClip(name); const key = humanKey(name); if (key) touchClip(key); }
+  const loaded = equipment.filter(name => fetched[name]);
   const h = loaded.length === 1 ? (models.length === 1 ? earlyHuman : await humanForModel(loaded[0])) : null;
   const prepared = [];
   let x = 0;
   loaded.forEach((n, i) => {
-    const data = cache[n];
+    const data = fetched[n];
     const m = { name: n, data, group: new THREE.Group(), acts: data.acts, repMeta:v5Manifest?.clips.find(c=>c.id===n) };
     applyEquipmentLoad(m, loadKg);
     pose(m, 0);
@@ -1537,7 +1556,21 @@ function disposeModel(m) {
     });
   }
   for (const material of materials) material.dispose();
-  for (const geom of geometry) geom?.dispose();
+  // GPU buffers of everything this model drew (machine parts, load rig, instanced tracks, morph pieces), except geometry another
+  // live model or the screen still draws. A shared or cached geometry that is drawn again later is re-uploaded.
+  const live = new Set(), collect = (root, into) => root?.traverse(o => { if (o.isMesh) into.add(o.geometry); });
+  collect(world, live);
+  for (const other of new Set([...shown, pendingExercise?.model, transition?.from, transition?.to])) {
+    if (!other || other === m) continue;
+    for (const root of [other.group, other.originalEquipment?.group, other.fixedEquipment?.group]) collect(root, live);
+  }
+  for (const root of [m.group, ...equipment.map(e => e.group)]) root?.traverse(o => {
+    if (!o.isMesh) return;
+    geometry.add(o.geometry);
+    if (o.isInstancedMesh) o.dispose();
+  });
+  for (const part of m.data?.parsed || []) geometry.add(part.geom);   // also drawn on their own during a morph
+  for (const geom of geometry) if (geom && !live.has(geom)) geom.dispose();
 }
 
 let camViews = {};   // exercise id -> { yaw, elev } from camera_views.json
