@@ -23,7 +23,9 @@ class SetEndGate(private val silenceNs: Long = 3_000_000_000L) {
         val anchor = maxOf(last, lastMotionNs ?: 0L)
         val deadline = anchor + minimumWaitNs
         if (nowNs < deadline) return false
-        if (candidateStartNs != null && candidateStartNs > anchor && candidateStartNs < deadline &&
+        // Working motion advances the silence deadline and can belong to this very candidate.
+        // Use the last committed rep to distinguish a new departure from a stale candidate.
+        if (minimumWaitNs > 0L && candidateStartNs != null && candidateStartNs > last && candidateStartNs < deadline &&
             nowNs - candidateStartNs < maximumRepNs) return false
         closed = true
         return true

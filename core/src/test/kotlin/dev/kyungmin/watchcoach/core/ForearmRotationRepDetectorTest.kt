@@ -8,6 +8,30 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ForearmRotationRepDetectorTest {
+    @Test fun missingTurnaroundOver450msInvalidatesBothRotationFamilies() {
+        for (id in listOf("external_rotation", "dumbbell_pullover")) {
+            for (sign in listOf(1.0, -1.0)) {
+                fun replay(intervalNs: Long): Int {
+                    val detector = ForearmRotationRepDetector(ExerciseTrackingProfiles.resolve(id))
+                    var t = 1_000_000_000L
+                    var events = 0
+                    fun feed(n: Int, rate: Double) = repeat(n) {
+                        if (detector.add(vectorSample(t, 0.0, 0.0, sign * rate)) != null) events++
+                        t += 20_000_000L
+                    }
+                    feed(35, 1.45)
+                    t += intervalNs - 20_000_000L
+                    feed(35, -1.45)
+                    feed(12, 0.0)
+                    return events
+                }
+                assertEquals(1, replay(20_000_000L), "$id sign=$sign continuous")
+                assertEquals(1, replay(450_000_000L), "$id sign=$sign at the gap boundary")
+                assertEquals(0, replay(450_000_001L), "$id sign=$sign missing turnaround")
+            }
+        }
+    }
+
     @Test fun explicitlyFrozenV3ReplaysItsHistoricalStopBoundary() {
         val profile = ExerciseTrackingProfiles.resolve("external_rotation")
             .copy(id = requireNotNull(MotionFamily.FOREARM_ROTATION.legacyAlgorithmId))

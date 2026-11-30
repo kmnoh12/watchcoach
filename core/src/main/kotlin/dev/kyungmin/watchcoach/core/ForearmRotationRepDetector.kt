@@ -107,13 +107,13 @@ class ForearmRotationRepDetector(
         }
         val timestampNs = sample.timestampNs
         if (lastTimestampNs > 0L && timestampNs <= lastTimestampNs) return null
-        val dtMs = if (lastTimestampNs > 0L) {
-            ((timestampNs - lastTimestampNs) / 1_000_000L).coerceAtLeast(0L)
-        } else {
-            0L
-        }
+        val elapsedNs = if (lastTimestampNs > 0L) timestampNs - lastTimestampNs else 0L
+        val elapsedMs = elapsedNs / 1_000_000L
+        // A saved legacy profile keeps its historical millisecond boundary.
+        val gap = if (legacyLobes) elapsedMs > MAX_SAMPLE_GAP_MS else elapsedNs > MAX_SAMPLE_GAP_MS * 1_000_000L
+        val dtMs = if (gap) 0L else elapsedMs
         lastTimestampNs = timestampNs
-        if (dtMs > MAX_SAMPLE_GAP_MS) resetMotion(releaseAxis = preferredAxis == null)
+        if (gap) resetMotion(releaseAxis = preferredAxis == null)
 
         val vector = doubleArrayOf(
             sample.gyroscopeX.toDouble(),

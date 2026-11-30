@@ -33,6 +33,29 @@ class SetEndGateTest {
         val gate = SetEndGate(); gate.rep(ns(1000))
         assertTrue(gate.shouldEnd(ns(8000), ns(2000), ns(6000)))
     }
+
+    @Test fun candidateKeepsItsBoundedReturnWindowAfterItsOwnMotion() {
+        val gate = SetEndGate()
+        gate.rep(ns(1000))
+        val wait = SetEndGate.waitNs(reps = 10, targetReps = 10, baseWaitNs = ns(3000))
+        // The 11th rep departs before the 1 s target deadline and pauses at the turn.
+        // The last working sample has already advanced past that departure.
+        assertFalse(gate.shouldEnd(ns(3100), ns(1600), ns(6000), wait, ns(2100)))
+        assertFalse(gate.shouldEnd(ns(7599), ns(1600), ns(6000), wait, ns(2100)))
+        assertTrue(gate.shouldEnd(ns(7600), ns(1600), ns(6000), wait, ns(2100)))
+    }
+
+    @Test fun candidateFromThePreviousRepDoesNotExtendTheSet() {
+        val gate = SetEndGate()
+        gate.rep(ns(2000))
+        assertTrue(gate.shouldEnd(ns(3200), ns(1500), ns(6000), ns(1000), ns(2200)))
+    }
+
+    @Test fun immediateRackCompletionDoesNotGrantAnotherReturnWindow() {
+        val gate = SetEndGate()
+        gate.rep(ns(2000))
+        assertTrue(gate.shouldEnd(ns(2300), ns(2100), ns(6000), 0L, ns(2200)))
+    }
     @Test fun lateDepartureDoesNotReopenSetAndNoRepDoesNotAutoFinish() {
         val gate = SetEndGate()
         assertFalse(gate.shouldEnd(ns(99999), null, ns(6000)))
@@ -66,6 +89,27 @@ class SetEndGateTest {
         assertEquals(12, replay(CurlCycleRegressionTest.curlSamples(12, 1.0, 1.0)))
         assertEquals(12, replay(CurlCycleRegressionTest.curlSamples(12, 1.0, 3.0)))
         assertEquals(12, replay(CurlCycleRegressionTest.curlSamples(12, 1.0, 3.0, topHoldSeconds = 2.5)))
+    }
+
+    @Test fun actualDetectorContinuesAfterAPauseAtTheEleventhTurn() {
+        val detector = ProfiledMotionRepDetector(ExerciseTrackingProfiles.resolve("barbell_biceps_curl"))
+        val gate = SetEndGate()
+        val guard = PostTargetTempoGuard()
+        val target = 10
+        val firstTen = CurlCycleRegressionTest.curlSamples(10, 1.0, 1.0).dropLast(25)
+        val pausedRep = CurlCycleRegressionTest.curlSamples(1, 1.0, 1.0, topHoldSeconds = 2.0).drop(25).dropLast(25)
+        val lastRep = CurlCycleRegressionTest.curlSamples(1, 1.0, 1.0).drop(25)
+        var count = 0
+        var t = firstTen.first().timestampNs
+        detector.beginCounting()
+        for (sample in firstTen + pausedRep + lastRep) {
+            val wait = SetEndGate.waitNs(count, target, ns(3000))
+            if (gate.shouldEnd(t, detector.candidateStartNs, detector.maximumCycleNs, wait, detector.lastMotionNs)) break
+            val event = detector.add(sample.copy(timestampNs = t))
+            if (event != null && guard.accept(event.endTimestampNs, count, target) && gate.rep(event.endTimestampNs)) count++
+            t += ns(20)
+        }
+        assertEquals(12, count)
     }
 
     @Test fun rejectedRepetitionsStillKeepTheSetOpenWhileTheWristIsWorking() {
