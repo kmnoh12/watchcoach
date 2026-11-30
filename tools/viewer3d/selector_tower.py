@@ -171,12 +171,15 @@ class Kit(list):
         _, fixed_decal, lift_decal = atlas()
         for name, mesh, move in [('fixed_stack_labels',fixed_decal,False), ('lift_stack_labels',lift_decal,True)]:
             self.put(name, mesh, (0,0,selected_z), (1.,1.,1.), MAT_LAT_STACK_LABEL, lift=move)
-        face=-depth/2
+        self.selector(-depth/2, selected_z, selected_z+(lift_rows-1)*pitch+(pitch-.004)/2-.002)
+
+    def selector(self, face, pin_z, socket_z):
+        """Yellow pin through the service-face pocket and the load socket on the top casting."""
         knob=make_revolved_profile([(.015,-.062),(.023,-.058),(.023,-.044),(.015,-.038),(.013,-.034)],12,1)
-        self.put('selector_knob',knob,(0,face,selected_z),YELLOW,MAT_ACCENT,lift=True,smooth=True)
-        self.put('selector_shank',cylinder(.0058,.044,1), (0,face-.019,selected_z),STEEL,MAT_CHROME,lift=True,smooth=True)
+        self.put('selector_knob',knob,(0,face,pin_z),YELLOW,MAT_ACCENT,lift=True,smooth=True)
+        self.put('selector_shank',cylinder(.0058,.044,1), (0,face-.019,pin_z),STEEL,MAT_CHROME,lift=True,smooth=True)
         self.put('load_socket',make_revolved_profile([(.027,0),(.024,.010),(.010,.022)],12,2),
-                 (0,0,selected_z+(lift_rows-1)*pitch+(pitch-.004)/2-.002),CHARCOAL,lift=True)
+                 (0,0,socket_z),CHARCOAL,lift=True)
 
 
 def lat_station(head, crown, outlet, pin_z, thigh, foot, guide='lat_pulldown'):
@@ -201,6 +204,37 @@ def lat_station(head, crown, outlet, pin_z, thigh, foot, guide='lat_pulldown'):
     kit.sheave(tip,r2,r2+.066)
     kit.put('boom',beam((0,mid[1]+.052,mid[2]+r1+.072), (0,tip[1]-.054,tip[2]+r2+.060),.064,.084))
     return kit
+
+
+def pin_stack_tower(width, depth, height, pitch, bed_top, fixed_rows, lift_rows, guide=None):
+    """The lat station's closed housing around a numbered pin stack with chrome guide rods.
+
+    Same parts and finish as lat_station's tower (charcoal skins, translucent window leaves,
+    scene castings, yellow selector), sized by the caller instead of the lat atlas. Local frame:
+    stack axis at the origin, floor Z=0, service window toward -Y. Plates are named
+    rest_plate_<i> (bottom up) and selected_plate_<i> (top down) so a JSON twin can carry the
+    viewer's live-stack names. Returns (kit, pin_z); lift=True parts ride the selector stroke.
+    """
+    from scene_lat_parts import build_plate, build_stickers
+
+    kit = Kit()
+    kit.housing(height, width, depth, bed_top, guide)
+    casting, = build_plate(width, depth, pitch-.004)
+    pin_z = bed_top + fixed_rows*pitch + (pitch-.004)/2
+    for row in range(-fixed_rows, lift_rows):
+        lift = row >= 0
+        name = f'selected_plate_{lift_rows-1-row}' if lift else f'rest_plate_{-row-1}'
+        kg = 2.5 + 5*(lift_rows-1-row)
+        at = (0, 0, pin_z+row*pitch)
+        kit.append(Placed(name, casting, at, lift))
+        for layer in build_stickers(width, depth, pitch-.004, kg, round(kg*2.20462262)):
+            kit.append(Placed(name+'_label', layer, at, lift))
+    top = height-.172
+    for s in (-1, 1):
+        kit.put('guide_rod', cylinder(.0095, top-bed_top, 2, 12), (s*(width/2-.032), 0, (top+bed_top)/2),
+                STEEL, MAT_CHROME, smooth=True)
+    kit.selector(-depth/2, pin_z, pin_z+(lift_rows-1)*pitch+(pitch-.004)/2-.002)
+    return kit, pin_z
 
 
 def drilled_slider():

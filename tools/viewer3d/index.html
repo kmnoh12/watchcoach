@@ -703,14 +703,17 @@ function stackLoadPlan(d, raw, parts) {
         Math.max(pinBox.min[axis], anchor.box.min[axis]);
       if (depth < .003) insertion[axis] = Math.sign(center[axis] - pin.center[axis]) * (.003 - depth);
     }
+    // Pull straight through the casting face on which the actual grip is mounted.
+    const axis = Math.abs((pin.center.x-center.x)/anchor.size.x) > Math.abs((pin.center.y-center.y)/anchor.size.y) ? 'x' : 'y';
     // Printed baked numbers describe the original plate weights. Their flat overlays
     // must go with the original castings when the live 5 kg stack replaces them.
+    const printed = (r, p, face, across) => r.size[face] < .004 && r.size[across] > .045 && r.size[across] < p.size[across] &&
+      r.size.z < p.size.z && Math.abs(r.center[across] - p.center[across]) < p.size[across] * .35 &&
+      Math.abs(r.center.z - p.center.z) < .019 &&
+      Math.min(Math.abs(r.center[face] - p.box.min[face]), Math.abs(r.center[face] - p.box.max[face])) < .014;
     for (const r of parts) {
       if (plates.includes(r) || pinParts.includes(r) || sorted.some(p =>
-        r.size.y < .004 && r.size.x > .045 && r.size.x < p.size.x &&
-        r.size.z < p.size.z && Math.abs(r.center.x - p.center.x) < p.size.x * .35 &&
-        Math.abs(r.center.z - p.center.z) < .019 &&
-        Math.min(Math.abs(r.center.y - p.box.min.y), Math.abs(r.center.y - p.box.max.y)) < .014)) remove.add(r.part);
+        printed(r, p, 'y', 'x') || axis === 'x' && printed(r, p, 'x', 'y'))) remove.add(r.part);
     }
     const rod = linked.find(r => r.part.source && stackRod.test(partBase(r.part.source)) &&
       xyDistance(r.center, center) < .043);
@@ -719,8 +722,6 @@ function stackLoadPlan(d, raw, parts) {
     // Keep both ends inside its original envelope, including throughout the lift.
     const rowPitch = Math.min(pitch, (topZ - bottom.center.z) / (count - 1));
     if (rowPitch < .014) return null;
-    // Pull straight through the casting face on which the actual grip is mounted.
-    const axis = Math.abs((pin.center.x-center.x)/anchor.size.x) > Math.abs((pin.center.y-center.y)/anchor.size.y) ? 'x' : 'y';
     const outward = new THREE.Vector3();
     outward[axis] = Math.sign(pin.center[axis] - center[axis]) || 1;
     const penetration = outward[axis] > 0 ? anchor.box.max[axis] - pinBox.min[axis] - insertion[axis]

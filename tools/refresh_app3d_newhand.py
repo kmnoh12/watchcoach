@@ -124,6 +124,7 @@ def main():
     subprocess.run([sys.executable, str(REPO / "tools/check_app3d_pulldowns.py"), "--viewer-dir", str(stage)], check=True)
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_gb.py"), "--viewer-dir", str(stage)], check=True)
     subprocess.run([sys.executable, str(REPO / "tools/check_app3d_gb.py"), "--viewer-dir", str(stage)], check=True)
+    subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_seated_row_tower.py"), str(stage)], check=True)
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_ge.py"), "--viewer-dir", str(stage)], check=True)
     subprocess.run([sys.executable, str(REPO / "tools/check_app3d_ge.py"), "--viewer-dir", str(stage)], check=True)
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_gc.py"), "--viewer-dir", str(stage)], check=True)

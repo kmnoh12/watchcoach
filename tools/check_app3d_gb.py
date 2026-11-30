@@ -1,4 +1,4 @@
-"""Verify geometry, kinematics, and manifest hygiene for the 7 rebuilt group-gb row clips."""
+"""Verify geometry, kinematics, and manifest hygiene for the rebuilt group-gb plate-loaded row clips."""
 
 from __future__ import annotations
 
@@ -100,29 +100,6 @@ def check_viewer_dir(viewer_dir: Path) -> int:
                 errors.append(f"{key}: missing loaded_plate.001")
             print(f"OK {key}: pull_dy={pull_dy:.3f}m, plate_rise={lp_rise:.3f}m")
 
-        elif kind == "pin_seated_row":
-            _, seat_mx, _ = _world_box(by_name["seat_pad"], 0)
-            if abs((cfg["butt_z"] - seat_mx[2]) - 0.004) > 0.015:
-                errors.append(f"{key}: seat_pad top mismatch")
-            _, _, g0 = _world_box(by_name["grip_neutral_underhand.001"], 0)
-            _, _, gN = _world_box(by_name["grip_neutral_underhand.001"], n - 1)
-            pull_dy = gN[1] - g0[1]
-            if pull_dy < 0.35:
-                errors.append(f"{key}: pull dy too small ({pull_dy:.3f}m)")
-            for part_name in ("selected_plate_0", "selector_pin", "selector_rod"):
-                if part_name not in by_name:
-                    errors.append(f"{key}: missing {part_name}")
-                    continue
-                _, _, p0 = _world_box(by_name[part_name], 0)
-                _, _, pN = _world_box(by_name[part_name], n - 1)
-                rise = pN[2] - p0[2]
-                if rise < 0.10:
-                    errors.append(f"{key}: {part_name} rise too small ({rise:.3f}m)")
-            if cfg["single_arm"]:
-                if by_name.get("idle_grip_bar") is None or len(by_name["idle_grip_bar"]["m"]) != 1:
-                    errors.append(f"{key}: idle_grip_bar missing or not static")
-            print(f"OK {key}: pull_dy={pull_dy:.3f}m, stack_rise={pN[2]-p0[2]:.3f}m")
-
         elif kind == "tbar_row":
             _, deck_mx, _ = _world_box(by_name["foot_deck_r"], 0)
             if abs((cfg["foot_z"] - deck_mx[2]) - 0.004) > 0.015:
@@ -139,12 +116,12 @@ def check_viewer_dir(viewer_dir: Path) -> int:
         for e in errors:
             print("  -", e)
         return 1
-    print("ALL 7 GROUP-GB ROW CHECKS PASSED.")
+    print(f"ALL {len(TARGET_KEYS)} GROUP-GB ROW CHECKS PASSED.")
     return 0
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Check the 7 rebuilt group-gb row machine clips.")
+    parser = argparse.ArgumentParser(description="Check the rebuilt group-gb plate-loaded row machine clips.")
     parser.add_argument(
         "--viewer-dir",
         type=Path,

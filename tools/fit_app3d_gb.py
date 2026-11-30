@@ -1,14 +1,13 @@
-"""Rebuild the 7 group-gb row machine clips to match real gym equipment references.
+"""Rebuild the 5 group-gb plate-loaded row machine clips to match real gym equipment references.
 
 Targets:
   - high_row_plate, high_row_plate~m=single (Hammer Strength Iso-Lateral High Row)
   - plate_row, plate_row~m=single (Hammer Strength Iso-Lateral Row)
-  - seated_row_machine, seated_row_machine~m=single (Life Fitness Insignia / gym80 Pin Seated Row)
   - tbar_row_machine (Hammer Strength Plate-Loaded T-Bar Row)
 
 Replaces all old equipment objects in-place with reference-matched geometry whose
 grips stay locked to the exact hand trajectories across all frames, and removes
-stale WGM/overlay entries for these 7 keys from data/wgm_manifest.json.
+stale WGM/overlay entries for these keys from data/wgm_manifest.json.
 """
 
 from __future__ import annotations
@@ -37,7 +36,6 @@ CHROME = [0.76, 0.79, 0.83]
 STEEL = [0.54, 0.57, 0.61]
 RUBBER = [0.09, 0.10, 0.11]
 PAD_COLOR = [0.17, 0.18, 0.21]
-STACK_IRON = [0.16, 0.17, 0.19]
 PLATE_DARK = [0.15, 0.16, 0.18]
 PIN_RED = [0.82, 0.16, 0.16]
 
@@ -46,8 +44,6 @@ TARGET_KEYS = [
     "high_row_plate~m=single",
     "plate_row",
     "plate_row~m=single",
-    "seated_row_machine",
-    "seated_row_machine~m=single",
     "tbar_row_machine",
 ]
 
@@ -290,20 +286,6 @@ def add_foot_pad(objs, prefix, x, y, w=0.10, d=0.14, h=0.024):
             bevel=0.004,
         )
     )
-
-
-def add_pulley(objs, name, center, radius=0.052, thick=0.020, axis=0):
-    half = thick * 0.5
-    prof = [
-        (0.010, -half),
-        (radius, -half),
-        (radius, -half * 0.45),
-        (radius * 0.84, 0.0),
-        (radius, half * 0.45),
-        (radius, half),
-        (0.010, half),
-    ]
-    objs.append(make_cyl_obj(name, prof, center, STEEL, axis=axis, sides=24))
 
 
 def _olympic_plate_profile(radius=0.225, thick=0.042):
@@ -634,242 +616,7 @@ def build_plate_row(clip, cfg):
 
 
 # ============================================================================
-# 3. PIN-LOADED SEATED ROW (seated_row_machine / ~m=single)
-#    Life Fitness Insignia / gym80 Dual Seated Row (low front pivot + compact open front stack)
-# ============================================================================
-def _add_front_weight_stack(objs, y_stack, lift_seq, tower_h=1.56):
-    """Build compact open-side front weight stack tower so both left & right cameras see plates clearly."""
-    n = len(lift_seq)
-    w_x = 0.36
-    d_y = 0.21
-
-    # Base & top cap
-    objs.append(make_box_obj("stack_base", [-w_x * 0.5 - 0.04, y_stack - d_y * 0.5 - 0.04, 0.02], [w_x * 0.5 + 0.04, y_stack + d_y * 0.5 + 0.04, 0.07], FRAME_BLACK, bevel=0.004))
-    objs.append(make_box_obj("stack_top_cap", [-w_x * 0.5 - 0.04, y_stack - d_y * 0.5 - 0.04, tower_h - 0.055], [w_x * 0.5 + 0.04, y_stack + d_y * 0.5 + 0.04, tower_h], FRAME_BLACK, bevel=0.004))
-    add_foot_pad(objs, "stack_l", -w_x * 0.5 - 0.02, y_stack, w=0.09, d=0.22)
-    add_foot_pad(objs, "stack_r", w_x * 0.5 + 0.02, y_stack, w=0.09, d=0.22)
-
-    # 2 side upright columns (open sides -> plates and selector pin clearly visible from ±X cameras!)
-    for s, tag in ((-1, "l"), (1, "r")):
-        cx = s * (w_x * 0.5 + 0.016)
-        objs.append(make_tube_obj(f"stack_col_{tag}", [cx, y_stack, 0.05], [cx, y_stack, tower_h - 0.04], 0.052, FRAME_SILVER))
-
-    # Front-only shroud panel (on -Y outer face, never obstructing side camera views)
-    objs.append(
-        make_box_obj(
-            "stack_shroud_front",
-            [-w_x * 0.5 - 0.01, y_stack - d_y * 0.5 - 0.024, 0.075],
-            [w_x * 0.5 + 0.01, y_stack - d_y * 0.5 - 0.010, tower_h - 0.06],
-            FRAME_DARK,
-            bevel=0.002,
-        )
-    )
-
-    # 2 chrome guide rods
-    for s, tag in ((-1, "l"), (1, "r")):
-        gx = s * 0.115
-        objs.append(make_rod_obj(f"guide_rod_{tag}", [gx, y_stack, 0.07], [gx, y_stack, tower_h - 0.05], 0.012, CHROME))
-
-    # 16 weight stack plates (top 7 moving = selected_plate_0..6, bottom 9 resting = rest_plate_0..8)
-    n_total = 16
-    n_selected = 7
-    pitch = 0.048
-    thick = 0.041
-    pw = 0.30
-    pd = 0.165
-    bottom_z = 0.12
-    top_plate_z0 = bottom_z + (n_total - 1) * pitch  # 0.84 m (plenty of lift room up to 1.45 m)
-
-    for i in range(n_total):
-        zc = top_plate_z0 - i * pitch
-        if i < n_selected:
-            pos_seq = np.column_stack([np.zeros(n), np.full(n, y_stack), zc + lift_seq])
-            objs.append(
-                make_box_obj(
-                    f"selected_plate_{i}",
-                    [-pw * 0.5, -pd * 0.5, -thick * 0.5],
-                    [pw * 0.5, pd * 0.5, thick * 0.5],
-                    STACK_IRON,
-                    bevel=0.003,
-                    mats=_track_mats(pos_seq),
-                )
-            )
-        else:
-            r_idx = i - n_selected
-            objs.append(
-                make_box_obj(
-                    f"rest_plate_{r_idx}",
-                    [-pw * 0.5, y_stack - pd * 0.5, zc - thick * 0.5],
-                    [pw * 0.5, y_stack + pd * 0.5, zc + thick * 0.5],
-                    STACK_IRON,
-                    bevel=0.003,
-                )
-            )
-
-    # Selector pin sticking toward user (+Y) from bottom selected plate
-    pin_z0 = top_plate_z0 - (n_selected - 1) * pitch
-    pin_y0 = y_stack + pd * 0.5
-    pin_pos = np.column_stack([np.zeros(n), np.full(n, pin_y0), pin_z0 + lift_seq])
-    objs.append(make_cyl_obj("selector_pin", [(0.006, -0.045), (0.006, 0.045)], [0, 0, 0], CHROME, axis=1, sides=16, mats=_track_mats(pin_pos)))
-    objs.append(make_cyl_obj("selector_pin_knob", [(0.017, 0.038), (0.017, 0.070)], [0, 0, 0], PIN_RED, axis=1, sides=16, mats=_track_mats(pin_pos)))
-
-    # Selector rod
-    rod_bot = pin_z0 - 0.04
-    rod_top = top_plate_z0 + 0.09
-    rod_len = rod_top - rod_bot
-    rod_mid = 0.5 * (rod_bot + rod_top)
-    rod_pos = np.column_stack([np.zeros(n), np.full(n, y_stack), rod_mid + lift_seq])
-    objs.append(make_cyl_obj("selector_rod", [(0.012, -rod_len * 0.5), (0.012, rod_len * 0.5)], [0, 0, 0], CHROME, axis=2, sides=16, mats=_track_mats(rod_pos)))
-    return top_plate_z0 + 0.09
-
-
-def build_pin_seated_row(clip, cfg):
-    n = len(clip["acts"])
-    single = cfg["single_arm"]
-    grip_l, grip_r = _extract_grips(clip, "grip_neutral_underhand", single_arm=single)
-    pivot_y, pivot_z = cfg["pivot_yz"]
-    l_arm = cfg["l_arm"]
-    l_clevis = cfg["l_clevis"]
-
-    tips_r_yz, ang_r = solve_lever_kinematics((pivot_y, pivot_z), grip_r[:, 1:], l_arm, l_clevis, pick="lower")
-    rot_r = Rotation.from_euler("x", ang_r)
-    if single:
-        tips_l_yz = np.repeat(tips_r_yz[:1], n, axis=0)
-        rot_l = Rotation.from_euler("x", np.zeros(n, dtype=float))
-    else:
-        tips_l_yz, ang_l = solve_lever_kinematics((pivot_y, pivot_z), grip_l[:, 1:], l_arm, l_clevis, pick="lower")
-        rot_l = Rotation.from_euler("x", ang_l)
-
-    objs = []
-
-    # 1. Clean low-profile floor base frame (Life Fitness Insignia / gym80 style)
-    y_stack = -1.12
-    y_back = 0.22
-    objs.append(make_tube_obj("base_spine", [0.0, y_stack, 0.04], [0.0, y_back, 0.04], 0.062, FRAME_BLACK))
-    objs.append(make_tube_obj("base_back_cross", [-0.32, y_back, 0.04], [0.32, y_back, 0.04], 0.056, FRAME_BLACK))
-    objs.append(make_tube_obj("base_pivot_cross", [-0.36, pivot_y, 0.04], [0.36, pivot_y, 0.04], 0.056, FRAME_BLACK))
-    add_foot_pad(objs, "back_l", -0.32, y_back)
-    add_foot_pad(objs, "back_r", 0.32, y_back)
-    add_foot_pad(objs, "piv_l", -0.36, pivot_y)
-    add_foot_pad(objs, "piv_r", 0.36, pivot_y)
-
-    # 2. Seat post & contoured seat pad (butt_z = 0.476 -> seat_top = 0.472)
-    seat_y = -0.05
-    seat_top = cfg["butt_z"] - 0.004
-    seat_bot = seat_top - 0.068
-    objs.append(make_tube_obj("seat_post_outer", [0.0, seat_y, 0.04], [0.0, seat_y, seat_bot - 0.08], 0.058, FRAME_DARK))
-    objs.append(make_tube_obj("seat_post_inner", [0.0, seat_y, seat_bot - 0.10], [0.0, seat_y, seat_bot + 0.01], 0.040, CHROME))
-    objs.append(make_cyl_obj("seat_pop_pin", [(0.007, 0.0), (0.007, 0.03), (0.016, 0.032), (0.016, 0.050)], [0.029, seat_y, seat_bot - 0.12], PIN_RED, axis=0, sides=16))
-    objs.append(make_box_obj("seat_pad", [-0.18, seat_y - 0.165, seat_bot], [0.18, seat_y + 0.165, seat_top], PAD_COLOR, bevel=0.014))
-
-    # 3. Central chest-pad upright mast + horizontal adjuster + vertical chest pad (NO tall overhead mast!)
-    chest_back_y = cfg["chest_front_y"] - 0.004  # -0.182
-    mast_y = -0.46
-    objs.append(make_tube_obj("chest_mast", [0.0, mast_y, 0.04], [0.0, mast_y, 1.03], 0.058, FRAME_SILVER))
-    objs.append(make_tube_obj("chest_mast_gusset", [0.0, -0.32, 0.04], [0.0, mast_y, 0.36], 0.046, FRAME_DARK))
-    objs.append(make_tube_obj("chest_adjust_bar", [0.0, mast_y, 0.98], [0.0, chest_back_y - 0.055, 0.98], 0.038, CHROME))
-    objs.append(make_cyl_obj("chest_pop_pin", [(0.007, 0.0), (0.007, 0.03), (0.015, 0.032), (0.015, 0.048)], [0.028, mast_y, 0.94], PIN_RED, axis=0, sides=16))
-    objs.append(make_box_obj("chest_pad_backer", [-0.125, chest_back_y - 0.075, 0.84], [0.125, chest_back_y - 0.055, 1.14], FRAME_BLACK, bevel=0.004))
-    objs.append(make_box_obj("chest_pad", [-0.12, chest_back_y - 0.058, 0.85], [0.12, chest_back_y, 1.13], PAD_COLOR, bevel=0.014))
-
-    # 4. Dual angled footplates supporting user's feet (feet x=±0.18, y=-0.873..-0.589, z_min=0.198)
-    tilt_foot = Rotation.from_euler("x", np.radians(38.0)).as_matrix()
-    for s, tag in ((-1, "l"), (1, "r")):
-        fx = s * 0.145
-        objs.append(make_tube_obj(f"foot_stay_{tag}", [0.0, -0.84, 0.04], [fx, -0.82, 0.21], 0.040, FRAME_DARK))
-        objs.append(make_box_obj(f"foot_plate_{tag}", [fx - 0.072, -0.89, 0.204], [fx + 0.072, -0.73, 0.236], RUBBER, bevel=0.005, rot_mat=tilt_foot))
-
-    # 5. Low front pivot brackets & horizontal tie frame to stack tower
-    piv_x = 0.30
-    for s, tag in ((-1, "l"), (1, "r")):
-        px = s * piv_x
-        objs.append(make_tube_obj(f"pivot_post_{tag}", [px, pivot_y, 0.04], [px, pivot_y, pivot_z], 0.054, FRAME_SILVER))
-        objs.append(make_tube_obj(f"pivot_tie_{tag}", [px, pivot_y, pivot_z], [s * 0.20, y_stack + 0.10, 0.22], 0.046, FRAME_DARK))
-        objs.append(
-            make_box_obj(
-                f"pivot_bearing_{tag}",
-                [px - 0.040, pivot_y - 0.045, pivot_z - 0.045],
-                [px + 0.040, pivot_y + 0.045, pivot_z + 0.045],
-                FRAME_BLACK,
-                bevel=0.006,
-            )
-        )
-    objs.append(make_cyl_obj("pivot_axle", [(0.020, -0.38), (0.020, 0.38)], [0.0, pivot_y, pivot_z], CHROME, axis=0, sides=20))
-
-    # 6. Cable drive from lower lever cam/lug -> lower pulley -> stack top pulley -> weight stack
-    # Lug on front side of active lever swings UP as handle pulls back (ang_r < 0)
-    lug_rel = np.array([0.0, -0.24, 0.02], dtype=float)
-    piv_center = np.array([0.0, pivot_y, pivot_z], dtype=float)
-    lug_seq = piv_center[None, :] + rot_r.apply(lug_rel)
-    low_pulley_1 = np.array([0.0, pivot_y - 0.24, 0.11], dtype=float)
-    low_pulley_2 = np.array([0.0, y_stack, 0.11], dtype=float)
-    top_pulley = np.array([0.0, y_stack, 1.49], dtype=float)
-
-    seg_lens = np.linalg.norm(lug_seq - low_pulley_1[None, :], axis=1)
-    lift_seq = np.maximum(0.0, seg_lens - seg_lens[0])
-
-    # Build compact open-side front weight stack tower driven by lift_seq
-    stack_attach_z0 = _add_front_weight_stack(objs, y_stack, lift_seq, tower_h=1.56)
-
-    # Pulleys & cables
-    add_pulley(objs, "pulley_front_low", low_pulley_1, radius=0.048, axis=0)
-    add_pulley(objs, "pulley_stack_low", low_pulley_2, radius=0.048, axis=0)
-    add_pulley(objs, "pulley_stack_top", top_pulley, radius=0.052, axis=0)
-    objs.append(make_box_obj("pulley_bracket_low", [-0.024, low_pulley_1[1] - 0.03, 0.04], [0.024, low_pulley_1[1] + 0.03, 0.13], FRAME_DARK))
-
-    stack_top_seq = np.column_stack([np.zeros(n), np.full(n, y_stack), stack_attach_z0 + lift_seq])
-    objs.append(make_dynamic_rod_obj("cable_lever_drop", lug_seq, np.repeat(low_pulley_1[None, :], n, axis=0), 0.005, RUBBER))
-    objs.append(make_rod_obj("cable_base_run", low_pulley_1, low_pulley_2, 0.005, RUBBER))
-    objs.append(make_rod_obj("cable_stack_rise", low_pulley_2, top_pulley, 0.005, RUBBER))
-    objs.append(make_dynamic_rod_obj("cable_stack_drop", np.repeat(top_pulley[None, :], n, axis=0), stack_top_seq, 0.005, RUBBER))
-
-    # Central cam arm connecting pivot axle to cable lug (rotates with active arm)
-    cam_arm = make_tube_obj("cable_cam_arm", [0.0, pivot_y, pivot_z], [0.0, pivot_y - 0.24, pivot_z + 0.02], 0.036, FRAME_DARK)
-    objs.append(swing_obj(cam_arm, piv_center, rot_r))
-
-    # 7. Twin independent low-pivot curved lever arms + dual grips
-    for side, g_seq, t_yz, r_side, is_active, suffix, g_name in (
-        (-1, grip_l, tips_l_yz, rot_l, not single, ".001" if not single else "_idle", "grip_neutral_underhand" if not single else "idle_grip_bar"),
-        (1, grip_r, tips_r_yz, rot_r, True, "", "grip_neutral_underhand.001"),
-    ):
-        tag = "r" if side > 0 else "l"
-        arm_x = side * (piv_x + 0.058)
-        gx = float(g_seq[0, 0])
-        piv_s = np.array([arm_x, pivot_y, pivot_z], dtype=float)
-        tip0_y, tip0_z = float(t_yz[0, 0]), float(t_yz[0, 1])
-        knee_y = pivot_y + 0.50 * (tip0_y - pivot_y) - 0.07
-        knee_z = pivot_z + 0.50 * (tip0_z - pivot_z)
-
-        arm_hub = make_cyl_obj(f"arm_hub_{tag}", [(0.042, -0.036), (0.042, 0.036)], piv_s, LEVER_RED, axis=0, sides=22)
-        arm_lower = make_tube_obj(f"arm_lower_{tag}", piv_s, [arm_x, knee_y, knee_z], 0.052, LEVER_RED, depth=0.062)
-        arm_knee = make_cyl_obj(f"arm_knee_{tag}", [(0.028, -0.028), (0.028, 0.028)], [arm_x, knee_y, knee_z], LEVER_RED, axis=0, sides=18)
-        arm_upper = make_tube_obj(f"arm_upper_{tag}", [arm_x, knee_y, knee_z], [arm_x, tip0_y, tip0_z], 0.046, LEVER_RED, depth=0.056)
-        arm_bridge = make_tube_obj(f"arm_bridge_{tag}", [arm_x, tip0_y, tip0_z], [gx, tip0_y, tip0_z], 0.034, FRAME_DARK)
-
-        moving_parts = [arm_hub, arm_lower, arm_knee, arm_upper, arm_bridge]
-        if is_active:
-            for part in moving_parts:
-                objs.append(swing_obj(part, piv_s, r_side))
-            tip_seq = np.column_stack([np.full(n, gx), t_yz[:, 0], t_yz[:, 1]])
-            objs.append(make_dynamic_rod_obj(f"handle_clevis_{tag}", tip_seq, g_seq, 0.013, STEEL))
-            g_mats = _track_mats(g_seq)
-            top_mats = _track_mats(g_seq + np.array([side * 0.045, 0.0, 0.165]))
-        else:
-            objs.extend(moving_parts)
-            objs.append(make_rod_obj(f"handle_clevis_{tag}", [gx, tip0_y, tip0_z], g_seq[0], 0.013, STEEL))
-            g_mats = [_mat_identity(g_seq[0])]
-            top_mats = [_mat_identity(g_seq[0] + np.array([side * 0.045, 0.0, 0.165]))]
-
-        # Vertical neutral grip spanning the exact hand height + upper pronated grip bar
-        g_prof = [(0.015, -0.105), (0.021, -0.095), (0.021, 0.160), (0.015, 0.170)]
-        objs.append(make_cyl_obj(g_name, g_prof, [0, 0, 0], RUBBER, axis=2, sides=20, mats=g_mats))
-        objs.append(make_cyl_obj(f"grip_high_{tag}", [(0.014, -0.068), (0.019, -0.058), (0.019, 0.058), (0.014, 0.068)], [0, 0, 0], RUBBER, axis=0, sides=16, mats=top_mats))
-
-    return objs
-
-
-# ============================================================================
-# 4. HAMMER STRENGTH PLATE-LOADED T-BAR ROW (tbar_row_machine)
+# 3. HAMMER STRENGTH PLATE-LOADED T-BAR ROW (tbar_row_machine)
 # ============================================================================
 def build_tbar_row(clip, cfg):
     n = len(clip["acts"])
@@ -994,24 +741,6 @@ CONFIGS = {
         l_arm=0.65,
         l_clevis=0.14,
     ),
-    "seated_row_machine": dict(
-        kind="pin_seated_row",
-        single_arm=False,
-        butt_z=0.476,
-        chest_front_y=-0.178,
-        pivot_yz=(-0.52, 0.30),
-        l_arm=0.56,
-        l_clevis=0.14,
-    ),
-    "seated_row_machine~m=single": dict(
-        kind="pin_seated_row",
-        single_arm=True,
-        butt_z=0.476,
-        chest_front_y=-0.178,
-        pivot_yz=(-0.52, 0.30),
-        l_arm=0.56,
-        l_clevis=0.14,
-    ),
     "tbar_row_machine": dict(
         kind="tbar_row",
         single_arm=False,
@@ -1026,7 +755,6 @@ def process_viewer_dir(viewer_dir: Path):
     builders = {
         "high_row": build_high_row,
         "plate_row": build_plate_row,
-        "pin_seated_row": build_pin_seated_row,
         "tbar_row": build_tbar_row,
     }
     for key in TARGET_KEYS:
@@ -1062,11 +790,11 @@ def process_viewer_dir(viewer_dir: Path):
                         changed = True
         if changed:
             manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-            print("Updated data/wgm_manifest.json (removed 7 gb row keys)")
+            print("Updated data/wgm_manifest.json (removed gb row keys)")
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Rebuild the 7 group-gb row machine clips.")
+    parser = argparse.ArgumentParser(description="Rebuild the group-gb plate-loaded row machine clips.")
     parser.add_argument(
         "--viewer-dir",
         type=Path,

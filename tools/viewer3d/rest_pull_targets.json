@@ -153,7 +153,6 @@
   },
   "seated_row_machine": {
     "base.001": [3, "base_beam__010"],
-    "cable": [4, "cable_segment__001"],
     "cable.001": [5, "cable_segment__001"],
     "column": [7, "frame_post__008"],
     "foot_plate_high": [8, "footplate__001"],
@@ -178,7 +177,6 @@
   },
   "seated_row_machine~m=single": {
     "base.001": [3, "base_beam__004"],
-    "cable": [4, "cable_segment__001"],
     "cable.001": [5, "cable_segment__001"],
     "column": [7, "frame_post__002"],
     "foot_plate_high": [8, "footplate__001"],
