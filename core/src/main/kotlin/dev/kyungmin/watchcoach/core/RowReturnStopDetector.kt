@@ -33,6 +33,7 @@ import kotlin.math.sqrt
  */
 class RowReturnStopDetector(
     private val dynOnly: Boolean = false,
+    private val requireMeasuredStroke: Boolean = false,
 ) {
     companion object {
         private const val MIN_DT_S = 0.008
@@ -126,6 +127,8 @@ class RowReturnStopDetector(
     private var retPeak = 0.0
     private var retDisp = 0.0
     private var stopCandNs = -1L
+    private var lastBodyMotionNs = Long.MIN_VALUE
+    private var measuredReturnAtStop = false
     private var prevStopNs = Long.MIN_VALUE
 
     private val recentPeaks = ArrayDeque<Double>()
@@ -168,6 +171,8 @@ class RowReturnStopDetector(
         retPeak = 0.0
         retDisp = 0.0
         stopCandNs = -1L
+        lastBodyMotionNs = Long.MIN_VALUE
+        measuredReturnAtStop = false
         prevStopNs = Long.MIN_VALUE
         recentPeaks.clear()
         recentDisps.clear()
@@ -339,6 +344,12 @@ class RowReturnStopDetector(
         aFastLpf[0] += (ax - aFastLpf[0]) * alphaFast
         aFastLpf[1] += (ay - aFastLpf[1]) * alphaFast
         aFastLpf[2] += (az - aFastLpf[2]) * alphaFast
+        if (requireMeasuredStroke) {
+            // Unlike integrated world velocity, this cannot build up from gyro bias alone.
+            // Use two existing body-frame averages: a raw accelerometer noise spike is not a stroke.
+            val x = aFastLpf[0] - bodyAccLpf[0]; val y = aFastLpf[1] - bodyAccLpf[1]; val z = aFastLpf[2] - bodyAccLpf[2]
+            if (x*x + y*y + z*z >= BODY_DYN_ACTIVATE_FLOOR * BODY_DYN_ACTIVATE_FLOOR) lastBodyMotionNs = t
+        }
         val devx = ax - aFastLpf[0]; val devy = ay - aFastLpf[1]; val devz = az - aFastLpf[2]
         val fastDev = sqrt(devx * devx + devy * devy + devz * devz)
         val gyroMag = sqrt(
@@ -433,7 +444,7 @@ class RowReturnStopDetector(
                     if (-vs > pullPeak) pullPeak = -vs
                     pullDisp += -vs * step
                 } else {
-                    if (pullPeak >= effV && pullDisp >= effD) {
+                    if (pullPeak >= effV && pullDisp >= effD && (!requireMeasuredStroke || lastBodyMotionNs >= pullStartNs)) {
                         state = State.WAIT_RETURN
                         turnNs = t
                         retPeak = vs
@@ -471,7 +482,11 @@ class RowReturnStopDetector(
                 }
                 val stopThr = STOP_VEL_FRAC * retPeak
                 if (vs <= stopThr && retPeak >= 0.50 * effV && retDisp >= 0.40 * effD) {
-                    if (stopCandNs < 0L) stopCandNs = t
+                    if (stopCandNs < 0L) {
+                        stopCandNs = t
+                        // Freeze here: motion during stop confirmation must not validate a preceding return.
+                        measuredReturnAtStop = lastBodyMotionNs > turnNs
+                    }
                     val reversedIntoNextPull = vs <= REVERSAL_VEL_FRAC * retPeak
                     val settledAtStop = t - stopCandNs >= STOP_CONFIRM_NS
                     if (reversedIntoNextPull || settledAtStop) {
@@ -496,6 +511,7 @@ class RowReturnStopDetector(
     }
 
     private fun tryEmitRep(stopNs: Long, emittedNs: Long): ProfiledMotionRepEvent? {
+        if (requireMeasuredStroke && !measuredReturnAtStop) return null
         var minSepNs = MIN_REP_SEP_NS
         if (recentPeriods.isNotEmpty()) {
             val med = medianLong(recentPeriods)

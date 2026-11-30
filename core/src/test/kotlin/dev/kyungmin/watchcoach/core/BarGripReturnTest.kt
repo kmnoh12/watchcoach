@@ -10,10 +10,10 @@ import org.junit.jupiter.api.Test
 class BarGripReturnTest {
     private val grips = listOf("pull_up", "neutral_grip_pull_up", "weighted_pull_up", "assisted_pull_up")
 
-    private class Replay(id: String, frozen: Boolean = false, primed: Boolean = true) {
+    private class Replay(id: String, version: Int? = null, primed: Boolean = true) {
         private val p = ExerciseTrackingProfiles.resolve(id)
-        val counter = ProfiledMotionRepDetector(if (frozen) TrackingProfileSnapshot.decode(
-            TrackingProfileSnapshot.encode(p.copy(id = "cycle-axis-return-family-v2"))) else p)
+        val counter = ProfiledMotionRepDetector(if (version != null) TrackingProfileSnapshot.decode(
+            TrackingProfileSnapshot.encode(p.copy(id = "cycle-axis-return-family-v$version"))) else p)
         var now = 0L
         val events = mutableListOf<Long>()
         // Two different angular directions on the way up; the return retraces BOTH.
@@ -73,9 +73,14 @@ class BarGripReturnTest {
 
     @Test fun frozenPeaksAreNotReinterpretedAsReturns() {
         for (id in grips) {
-            val set = Replay(id, frozen = true)
+            val set = Replay(id, version = 2)
             repeat(10) { set.leg(true); set.leg(false) }; set.hold(200)
             assertTrue(set.events.size > 10, "$id frozen")
+            val v3 = Replay(id, version = 3)
+            val current = Replay(id)
+            for (r in listOf(v3, current)) { repeat(10) { r.leg(true); r.leg(false) }; r.hold(200) }
+            assertEquals(10, v3.events.size, "$id frozen retraced strokes")
+            assertEquals(v3.events, current.events)
         }
     }
 }

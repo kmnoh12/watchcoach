@@ -28,7 +28,7 @@ enum class MotionFamily {
             MULTI_AXIS_RETURN -> "multi-axis-return-family-v4"
             ARC_RETURN -> "arc-return-family-v1"
             FOREARM_ROTATION -> "forearm-rotation-family-v4"
-            CYCLE_AXIS_RETURN -> "cycle-axis-return-family-v3"
+            CYCLE_AXIS_RETURN -> "cycle-axis-return-family-v4"
             UNOBSERVABLE_MANUAL -> "manual-required-v3"
         }
 
@@ -41,7 +41,7 @@ enum class MotionFamily {
         }
 
     fun supportsAlgorithm(id: String): Boolean = id == sharedAlgorithmId || id == legacyAlgorithmId ||
-        (this == CYCLE_AXIS_RETURN && id == "cycle-axis-return-family-v2")
+        (this == CYCLE_AXIS_RETURN && (id == "cycle-axis-return-family-v2" || id == "cycle-axis-return-family-v3"))
 
     val displayLabel: String
         get() = when (this) {
@@ -143,7 +143,8 @@ class ProfiledMotionRepDetector(
     }
 
     private val measurementRecipe = ExerciseMeasurementContracts.resolve(profile.exerciseId).recipe
-    private val legacyLobes = profile.id.substringBefore('+') == profile.family.legacyAlgorithmId
+    private val algorithmId = profile.id.substringBefore('+')
+    private val legacyLobes = algorithmId == profile.family.legacyAlgorithmId
     private val press = if (!legacyLobes &&
         profile.family in setOf(MotionFamily.PRESS_RETURN, MotionFamily.TRANSLATION_PRESS_RETURN) &&
         measurementRecipe == MeasurementRecipe.CHEST_PRESS
@@ -161,13 +162,17 @@ class ProfiledMotionRepDetector(
     private val chinCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN && !legacyLobes &&
         profile.exerciseId in setOf("chin_up", "assisted_chin_up")) ChinUpReturnDetector(profile) else null
     private val barCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN &&
-        profile.id.substringBefore('+') == profile.family.sharedAlgorithmId &&
+        (algorithmId == "cycle-axis-return-family-v3" || algorithmId == profile.family.sharedAlgorithmId) &&
         profile.exerciseId in setOf("pull_up", "weighted_pull_up", "neutral_grip_pull_up", "assisted_pull_up"))
         BarGripReturnDetector(profile) else null
     private val rowReturnStopCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN &&
         hingeCounter == null &&
         profile.exerciseId in ROW_RETURN_STOP_EXERCISES
-    ) RowReturnStopDetector(dynOnly = profile.exerciseId in DYN_ONLY_ROWS) else null
+    ) RowReturnStopDetector(
+        dynOnly = profile.exerciseId in DYN_ONLY_ROWS,
+        requireMeasuredStroke = algorithmId == profile.family.sharedAlgorithmId &&
+            (profile.exerciseId == "seated_row" || profile.exerciseId == "cable_seated_row"),
+    ) else null
     private val cycleCountOnReturn = profile.family == MotionFamily.CYCLE_AXIS_RETURN &&
         hingeCounter == null && rowReturnStopCounter == null && (
         measurementRecipe in setOf(MeasurementRecipe.LATERAL_RAISE, MeasurementRecipe.ROW) ||
