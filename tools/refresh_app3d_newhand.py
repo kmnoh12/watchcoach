@@ -153,6 +153,8 @@ def main():
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_unify_finish.py"), str(stage)], check=True)
     # Plate-loaded machines get the pin machines' hardware details (caps, nuts, bolts, gussets, ROM dials), additive only.
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_plate_details.py"), str(stage)], check=True)
+    # Smith machines: generic details plus bearing caps, carriage bolts, hooks, safety bumpers/pins, J-hooks, collars.
+    subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_plate_details.py"), str(stage), "--smith"], check=True)
     report = json.loads((old / "v5_bundle_report.json").read_text())
     manifest = json.loads((stage / "human_v5/manifest.json").read_text())
     manifest["revision"] = report["revision"] + "+newhand"
