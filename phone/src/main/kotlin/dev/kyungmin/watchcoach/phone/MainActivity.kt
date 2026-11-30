@@ -2652,7 +2652,9 @@ class MainActivity : ComponentActivity() {
             dev.kyungmin.watchcoach.phone.ui.ManualCountSheet("모든 세트 완료", remaining.map { it.value.targetReps }, remaining.map { it.index + 1 }) { counts ->
                 dismiss()
                 val current = sessionStore.loadActive().getOrNull()
-                if (activeWorkout !== workout || current != before || remaining.map { it.value.setId to it.value.attemptId } != identities) {
+                // A rest ending or a watch rest change while the counts are typed must not throw the counts away.
+                if (activeWorkout !== workout || current == null || !bulkTargetsStillOpen(current, before.sessionId, identities) ||
+                    remaining.map { it.value.setId to it.value.attemptId } != identities) {
                     Toast.makeText(this, "세트가 변경되었습니다. 최신 횟수를 확인해 주세요.", Toast.LENGTH_LONG).show()
                     refreshActiveSession()
                     return@ManualCountSheet
@@ -3957,3 +3959,9 @@ class MainActivity : ComponentActivity() {
         private const val CALIBRATION_SAVE_TIMEOUT_MS = 20_000L
     }
 }
+
+/** Bulk completion applies typed counts while every chosen set is still open in the same session; other snapshot changes don't matter. */
+internal fun bulkTargetsStillOpen(current: WorkoutSnapshot, sessionId: String, identities: List<Pair<String, String>>): Boolean =
+    current.sessionId == sessionId && identities.all { (setId, attemptId) ->
+        current.plannedSets.singleOrNull { it.setId == setId && it.attemptId == attemptId }?.completed == false
+    }
