@@ -9,7 +9,7 @@ import kotlin.math.sqrt
  * Signed gyro integrals describe a local wrist trace, not the height of the lifter or a 3D pose.
  */
 internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfile, useNeutralTilt: Boolean = false,
-                                     recoverTiltPhase: Boolean = false) {
+                                     recoverTiltPhase: Boolean = false, private val requireDeparture: Boolean = false) {
     private companion object {
         const val QUIET = 0.16 // rad/s; below this, do not integrate stationary bias/noise
         const val MIN_LEG = 0.23 // radians of observable one-way wrist travel
@@ -28,6 +28,12 @@ internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfil
     private var unanchoredStart = false
     private var lastNs = 0L
     private var lost = false
+    // Trunk work may instead be observable in translation. Claim it only after a measured angular
+    // excursion from the prepared pose. Keep that direction: gravity cannot distinguish yaw endpoints.
+    private var departure: Point? = null
+    private var quietAtOrigin = false
+    private var incomingArc = 0.0
+    val ownsSignal: Boolean get() = anchored && (!requireDeparture || departure != null)
 
     private data class Point(val arc: Double, val x: Double, val y: Double, val z: Double, val t: Long)
     private val trace = ArrayList<Point>()
@@ -43,6 +49,7 @@ internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfil
     fun reset() {
         setup.reset(); anchored = false; unanchoredStart = false; lost = false; lastNs = 0L; n = 0
         tilt?.reset(); gyroChosen = false; needsHandoffHold = false
+        departure = null; quietAtOrigin = false; incomingArc = 0.0
         bias.fill(0.0); hang.fill(0.0); clearStroke()
     }
 
@@ -73,6 +80,7 @@ internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfil
         if (s.sensorAccuracy == 0 || !rate.isFinite() || gap > MAX_GAP ||
             trace.isNotEmpty() && t - trace.first().t > profile.maximumRepMs * 1_000_000L) {
             clearStroke(); lost = true
+            quietAtOrigin = false; incomingArc = 0.0
             tilt?.lose(sensorGap = gap > MAX_GAP && s.sensorAccuracy != 0 && rate < QUIET)
             if (needsHandoffHold) setup.reset()
             return null
@@ -92,9 +100,21 @@ internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfil
             val magnitude = sqrt(a * a + b * b + c * c)
             val atHang = rate < QUIET && magnitude in 6.0..14.0 &&
                 a * hang[0] + b * hang[1] + c * hang[2] >= HANG_COS * magnitude * sqrt(hang.sumOf { it * it })
-            if (atHang && (!needsHandoffHold || setup.observe(s).ready)) { lost = false; needsHandoffHold = false }
-            else if (needsHandoffHold && !atHang) setup.reset()
-            return null
+            if (requireDeparture) {
+                // At a fast reversal the accelerometer includes braking, not just gravity.
+                // When no quiet origin is visible, require a measured incoming leg followed by
+                // a fresh launch in the original direction. Never integrate across the loss.
+                val out = departure ?: return null
+                if (rate < QUIET) { quietAtOrigin = atHang; return null }
+                val signed = (x * out.x + y * out.y + z * out.z) / sqrt(out.x*out.x + out.y*out.y + out.z*out.z)
+                if (signed <= 0.0) { incomingArc -= signed * gap / 1e9; quietAtOrigin = false; return null }
+                if (!quietAtOrigin && incomingArc < MIN_LEG) { incomingArc = 0.0; return null }
+                lost = false
+            } else {
+                if (atHang && (!needsHandoffHold || setup.observe(s).ready)) { lost = false; needsHandoffHold = false }
+                else if (needsHandoffHold && !atHang) setup.reset()
+                return null
+            }
         }
         val quiet = rate < QUIET
         val reversed = lastRate > 0 && x * lastX + y * lastY + z * lastZ < -0.5 * rate * lastRate
@@ -104,6 +124,10 @@ internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfil
             if (trace.isEmpty()) trace.add(Point(0.0, 0.0, 0.0, 0.0, t - gap))
             val p = trace.last(); val dt = gap / 1e9
             trace.add(Point(p.arc + rate * dt, p.x + x * dt, p.y + y * dt, p.z + z * dt, t))
+            if (requireDeparture && departure == null) {
+                val tip = trace.last()
+                if (tip.x * tip.x + tip.y * tip.y + tip.z * tip.z >= MIN_LEG * MIN_LEG) departure = tip
+            }
             peak = maxOf(peak, rate); lastX = x; lastY = y; lastZ = z; lastRate = rate
         }
         return event
