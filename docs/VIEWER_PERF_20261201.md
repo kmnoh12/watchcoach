@@ -142,14 +142,7 @@ Not done: the full 251-exercise pixel rerun for this change (the change only tou
 eviction, which a cold open never reaches), and no pixel comparison of frames after a morph.
 
 ## Left after round 2 (quota stop)
-- **Minified three.js not switched yet.** Prepared and checked: the shipped `three.core.js`,
-  `three.module.js` and `OrbitControls.js` are byte-identical to npm `three@0.184.0` (in the local npm
-  cache), whose `build/three.module.min.js` (365 KB) imports `three.core.min.js` (384 KB). Remaining work:
-  vendor those two files (e.g. `tools/viewer3d/three/`), copy them into the stage in
-  `tools/build_v5_hand_viewer_copy.py` and `tools/build_app3d_v5.py` (refresh lock), point the importmap at
-  `three.module.min.js` in the same commit, then rerun the 251-exercise pixel check and timing sweep. The
-  importmap must not change before the copy step exists, or the app page fails to load three.js.
-  `human_stats.html` has its own importmap and would need the same switch.
+- ~~Minified three.js not switched yet.~~ Done in round 3 (below).
 - Android host (`Exercise3DView`, not edited), from reading the code:
   - Routine and exercise-info screens (`MainActivity.exerciseAnimationView` without `keepAlive`) build a new
     `WebView` and cold-load the whole viewer on every open; only the workout screen keeps and morphs one
@@ -161,3 +154,25 @@ eviction, which a cold open never reaches), and no pixel comparison of frames af
   - `TabScreens.kt` creates its own stats-figure viewer while `MainActivity` keeps `statsFigureView`; if both
     paths are reachable the stats page is loaded twice.
   - Not measured on a device.
+
+## Round 3 (2026-12-01): minified three.js
+- Same three.js release (r184, npm `three@0.184.0`; the shipped unminified files were byte-identical to it).
+  `three.module.min.js` (365 KB) and `three.core.min.js` (384 KB) are vendored in `tools/viewer3d/three/`;
+  `tools/build_app3d_v5.py` and `tools/build_v5_hand_viewer_copy.py` copy them into the bundle's `three/`;
+  the importmaps of `index.html` and `human_stats.html` point `three` at `three.module.min.js`.
+  `OrbitControls.js` (addons) is unchanged and resolves `three` through the importmap, so it uses the
+  minified build too. The unminified files stay in the bundle (unused, nothing else references them).
+- The phone bundle and `work/viewer3d-oldhand` got the two files and the importmap line only (the rest of
+  their html was left as it was; the next refresh copies the current pages anyway).
+- Bytes read per open for three.js: 2.08 MB -> 0.75 MB.
+
+Proof of no visual change (same harness as above, page served from the phone bundle, before/after html
+differing only in the importmap): `__snap` frames 0, 0.5, 1 of 26 exercises (every 10th of the 251) =
+**78/78 identical**, plus the `human_stats.html` page screenshot identical. Network check: before loaded
+`three.module.js`, after `three.module.min.js` on every page. No console errors or page errors.
+
+Cold open, 4x CPU throttle, median of 3 per exercise (10 exercises of the table above, alternated):
+time to first frame median **386 -> 369 ms** (per-exercise gain -2 to +20 ms, about one frame).
+`human_stats.html` to painted figure, median of 5: **200 -> 192 ms**. On this desktop V8 the gain is
+much smaller than the ~230 ms parse estimate (lazy parsing already skips most function bodies); a phone
+WebView without code cache may gain more but was not measured.

@@ -59,6 +59,9 @@ def main():
     (stage/'human_v5').mkdir(parents=True)
     (stage/'data').mkdir()
     shutil.copytree(args.output/'three', stage/'three')
+    # Minified three.js (same r184 build) is vendored in the repo; index.html and human_stats.html import it.
+    for name in ('three.module.min.js', 'three.core.min.js'):
+        shutil.copy2(REPO/'tools/viewer3d/three'/name, stage/'three'/name)
     (stage/'index.html').write_text((REPO/'tools/viewer3d/index.html').read_text())
     (stage/'human_stats.html').write_text((REPO/'tools/viewer3d/human_stats.html').read_text())
     (stage/'camera_views.json').write_text((REPO/'tools/viewer3d/camera_views.json').read_text())

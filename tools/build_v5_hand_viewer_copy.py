@@ -672,6 +672,11 @@ def main():
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 if not name.endswith("/"):
                     dst.write_bytes(z.read(name))
+        # Minified three.js (same r184 build) is vendored in the repo; the copied pages import it.
+        for name in ("three.module.min.js", "three.core.min.js"):
+            (outdir / "three" / name).write_bytes(
+                (REPO / "tools/viewer3d/three" / name).read_bytes()
+            )
 
         def write(path, obj):
             (outdir / path).write_text(
