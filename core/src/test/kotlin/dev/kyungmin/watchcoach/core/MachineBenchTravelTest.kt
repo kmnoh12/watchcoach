@@ -30,10 +30,11 @@ class MachineBenchTravelTest {
         }
     }
 
-    private fun replay(samples: List<SensorSample>, version: Int? = null, prep: Int = 150): List<Long> {
-        val p = ExerciseTrackingProfiles.resolve("flat_machine_bench_press")
+    private fun replay(samples: List<SensorSample>, version: Int? = null, prep: Int = 150,
+        exercise: String = "flat_machine_bench_press"): List<Long> {
+        val p = ExerciseTrackingProfiles.resolve(exercise)
         val d = ProfiledMotionRepDetector(if (version == null) p else TrackingProfileSnapshot.decode(
-            TrackingProfileSnapshot.encode(p.copy(id = "translation-press-return-family-v$version"))))
+            TrackingProfileSnapshot.encode(p.copy(id = p.family.sharedAlgorithmId.substringBeforeLast('v') + "v$version"))))
         d.beginCounting(); if (prep > 0) d.prime(samples.take(prep))
         val events = samples.drop(prep).mapNotNull { s ->
             val event = d.add(s)
@@ -91,5 +92,121 @@ class MachineBenchTravelTest {
         assertEquals(expected, replay(bad))
         val moving = samples.drop(150 + 32)
         assertEquals(replay(moving, version = 2, prep = 0), replay(moving, prep = 0), "no invented opening pose mid-stroke")
+    }
+
+    @Test fun rotatingMachineChestPressCountsEachReturnNotTheNextPush() {
+        val half = 65
+        val reps = 12
+        for (pitch in listOf(-60.0, 60.0)) {
+            val samples = rail(half, pitch, reps, travel = .36, slope = 30.0)
+            for (exercise in listOf("chest_press", "machine_chest_press_plate", "incline_machine_chest_press_pin",
+                "incline_machine_chest_press_plate", "decline_machine_chest_press")) {
+                val old = replay(samples, version = 4, exercise = exercise)
+                assertEquals(reps, old.size)
+                assertTrue(old.first() > samples[150 + 2 * half].timestampNs + 250_000_000L)
+                val current = replay(samples, exercise = exercise)
+                assertEquals(reps, current.size, exercise)
+                current.forEachIndexed { i, emitted ->
+                    val turn = samples[150 + (2 * i + 1) * half].timestampNs
+                    val end = samples[150 + (2 * i + 2) * half].timestampNs
+                    assertTrue(emitted in turn..(end + 250_000_000L),
+                        "$exercise rep ${i + 1} emitted ${(emitted - end) / 1_000_000} ms from return")
+                }
+            }
+        }
+    }
+
+    @Test fun machinePressOpeningAccelerationIsNotPartOfTheQuietReference() {
+        val half = 65
+        val samples = rail(half, -60.0, 6, travel = .36, slope = 30.0).toMutableList()
+        // Same valid motion trigger, placed at either edge of the caller's preparation buffer.
+        samples[150] = samples[150].copy(accelerationZ = 10.8f)
+        for (prep in listOf(150, 151)) {
+            val out = replay(samples, prep = prep, exercise = "incline_machine_chest_press_pin")
+            assertEquals(6, out.size)
+            out.forEachIndexed { i, t ->
+                val end = samples[150 + (2 * i + 2) * half].timestampNs
+                assertTrue(t in end - half * 20_000_000L..end + 250_000_000L, "prep=$prep, rep=$i, t=$t")
+            }
+        }
+    }
+
+    @Test fun gyroscopeAloneCannotSupplyChestPressTravel() {
+        val exercise = "chest_press"
+        val samples = rail(65, -60.0, 6, travel = 0.0)
+        val frozen = samples.map { it.copy(accelerationX = 0f, accelerationY = 0f, accelerationZ = 9.80665f) }
+        fun counts(xs: List<SensorSample>) = replay(xs, exercise = exercise).size
+        val noisy = frozen.mapIndexed { i, s -> s.copy(accelerationX = (.04 * sin(i * .19)).toFloat(),
+            accelerationY = (.03 * cos(i * .71)).toFloat(), accelerationZ = s.accelerationZ + (.02 * sin(i * .43)).toFloat()) }
+        assertEquals(listOf(0, 0, 0), listOf(counts(frozen), counts(noisy), counts(samples)),
+            "fixed accelerometer, fixed plus noise, and actual tilt about the sensor without translation")
+    }
+
+    @Test fun uncorroboratedGyroCannotPrimeTheNextRealPress() {
+        val half = 81
+        for (pitch in listOf(-60.0, 60.0)) {
+            val samples = rail(half, pitch, 10, travel = .36, slope = 30.0)
+            val realStart = 150 + 6 * 2 * half
+            val mixed = samples.mapIndexed { i, s -> if (i !in 150 until realStart) s else s.copy(
+                accelerationX = (.02 * sin(i * .19)).toFloat(), accelerationY = (.03 * cos(i * .71)).toFloat(),
+                accelerationZ = 9.80665f) }
+            val out = replay(mixed, exercise = "chest_press")
+            assertEquals(4, out.size, "only the last four cycles actually travel; pitch=$pitch")
+            out.forEachIndexed { i, t ->
+                val turn = samples[realStart + (2 * i + 1) * half].timestampNs
+                val end = samples[realStart + (2 * i + 2) * half].timestampNs
+                assertTrue(t in turn..end + 250_000_000L, "press $i borrowed unobserved travel or ran late")
+            }
+        }
+    }
+
+    @Test fun onlyTheSamePreparedHoldMayFinishOnLiveSamples() {
+        val exercise = "incline_machine_chest_press_pin"
+        val rail = rail(65, -60.0, 6, travel = .36, slope = 30.0)
+        val quiet = rail.first()
+        // The watch retains at most 1.2 s, not a fixed sample count: 60 readings here span 1.186 s.
+        val prep = (0 until 60).map { quiet.copy(timestampNs = 1_000_000_000L + it * 20_100_000L) }
+        val live = rail.drop(150).map { it.copy(timestampNs = it.timestampNs + prep.last().timestampNs + 20_000_000L - rail[150].timestampNs) }
+        val first = live.first().timestampNs
+        val expected = replay(rail, exercise = exercise).map { it + first - rail[150].timestampNs }
+        assertEquals(6, expected.size)
+        assertEquals(expected, replay(prep + live, prep = prep.size, exercise = exercise), "the next quiet sample completes the hold")
+    }
+
+    @Test fun brokenOrUnpreparedHoldDoesNotAuthorizeGravityLater() {
+        val exercise = "incline_machine_chest_press_pin"
+        val samples = rail(65, 60.0, 6, travel = .36, slope = 30.0)
+        fun unchanged(xs: List<SensorSample>, prep: Int, why: String) {
+            assertEquals(replay(xs, version = 4, prep = prep, exercise = exercise),
+                replay(xs, prep = prep, exercise = exercise), why)
+        }
+        unchanged(samples, 0, "no explicit preparation, even with a long quiet opening")
+        unchanged(samples.drop(180), 0, "recording opened mid-stroke")
+        val prep = samples.take(60) // 1.18 s, then enough live rest to tempt an incorrect restart.
+        val live = samples.drop(60)
+        fun seam(s: SensorSample) = unchanged(prep + s + live, prep.size, "interrupted at $s")
+        seam(prep.last().copy(timestampNs = prep.last().timestampNs - 5_000_000L))
+        seam(live.first().copy(sensorAccuracy = 0))
+        seam(live.first().copy(gyroscopeY = 1f))
+        unchanged(prep + live.map { it.copy(timestampNs = it.timestampNs + 200_000_000L) }, prep.size, "gap across boundary")
+        unchanged(prep + live.map { it.copy(timestampNs = it.timestampNs + 600_000_000L) }, prep.size, "detector reset")
+        unchanged(prep.dropLast(1) + prep.last().copy(sensorAccuracy = 0) + live, prep.size, "invalid end of preparation")
+        unchanged(prep.take(30) + prep.drop(30).map { it.copy(timestampNs = it.timestampNs + 200_000_000L) } +
+            live.map { it.copy(timestampNs = it.timestampNs + 200_000_000L) }, prep.size, "gap inside the preparation buffer")
+    }
+
+    @Test fun savedChestPressAndDipDetectorsKeepTheirReleaseTimes() {
+        val samples = rail(65, -60.0, 10, travel = .36, slope = 30.0)
+        // Release offsets on this independent rail, measured on e0885e5 (before press-family v5).
+        fun offsets(id: String, version: Int?) = replay(samples, version, exercise = id)
+            .map { (it - samples[150].timestampNs) / 1_000_000L }
+        val legacy = (0 until 10).map { 2500L + it * 2600 }
+        assertEquals(legacy, offsets("chest_press", 3))
+        assertEquals(legacy, offsets("machine_dip", 3))
+        assertEquals(listOf(3420L, 6000, 8600, 11200, 13800, 16400, 19000, 21600, 24200, 27160),
+            offsets("chest_press", 4))
+        val dip = (0 until 8).map { 6500L + it * 2600 }
+        assertEquals(dip, offsets("machine_dip", 4))
+        assertEquals(dip, offsets("machine_dip", null), "the machine dip is not a guided chest press")
     }
 }

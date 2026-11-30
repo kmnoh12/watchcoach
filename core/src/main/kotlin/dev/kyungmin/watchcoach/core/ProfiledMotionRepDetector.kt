@@ -21,7 +21,7 @@ enum class MotionFamily {
     val sharedAlgorithmId: String
         get() = when (this) {
             FLEXION_EXTENSION -> "flexion-extension-pose-v4"
-            PRESS_RETURN -> "press-return-family-v4"
+            PRESS_RETURN -> "press-return-family-v5"
             VERTICAL_PRESS_RETURN -> "vertical-press-return-family-v1"
             TRANSLATION_PRESS_RETURN -> "translation-press-return-family-v3"
             PULL_RETURN -> "pull-return-family-v4"
@@ -35,12 +35,14 @@ enum class MotionFamily {
     /** Accepted only to replay an explicitly frozen historical detector. */
     val legacyAlgorithmId: String?
         get() = when (this) {
-            PRESS_RETURN, PULL_RETURN, MULTI_AXIS_RETURN, FOREARM_ROTATION -> sharedAlgorithmId.removeSuffix("v4") + "v3"
+            PRESS_RETURN -> "press-return-family-v3"
+            PULL_RETURN, MULTI_AXIS_RETURN, FOREARM_ROTATION -> sharedAlgorithmId.removeSuffix("v4") + "v3"
             CYCLE_AXIS_RETURN -> "cycle-axis-return-family-v1"
             else -> null
         }
 
     fun supportsAlgorithm(id: String): Boolean = id == sharedAlgorithmId || id == legacyAlgorithmId ||
+        (this == PRESS_RETURN && id == "press-return-family-v4") ||
         (this == TRANSLATION_PRESS_RETURN && id in setOf("translation-press-return-family-v1", "translation-press-return-family-v2")) ||
         (this == CYCLE_AXIS_RETURN && id in setOf("cycle-axis-return-family-v2", "cycle-axis-return-family-v3", "cycle-axis-return-family-v4", "cycle-axis-return-family-v5", "cycle-axis-return-family-v6"))
 
@@ -127,6 +129,10 @@ class ProfiledMotionRepDetector(
         /** Rowing strokes with strong linear travel whose minor forearm pitch wiggle double-peaks in gyro. */
         private val DYN_ONLY_ROWS = setOf("one_arm_dumbbell_row")
 
+        /** These guided presses use an explicit quiet preparation to separate wrist pitch from travel. */
+        private val MACHINE_CHEST_PRESSES = setOf("chest_press", "machine_chest_press_plate",
+            "incline_machine_chest_press_pin", "incline_machine_chest_press_plate", "decline_machine_chest_press")
+
         /**
          * Rowing exercises routed to direct causal return-stop detection ([RowReturnStopDetector]).
          * Scoped strictly to rows so lateral/front raises, straight-arm pulldowns, face pulls,
@@ -156,7 +162,13 @@ class ProfiledMotionRepDetector(
         bench = profile.family == MotionFamily.TRANSLATION_PRESS_RETURN,
         rejectMidStrokePlacement = profile.exerciseId == "flat_machine_bench_press" &&
             algorithmId != "translation-press-return-family-v1",
-        followGravity = profile.exerciseId == "flat_machine_bench_press" && algorithmId == profile.family.sharedAlgorithmId,
+        gravityMode = when {
+            profile.exerciseId == "flat_machine_bench_press" && algorithmId == "translation-press-return-family-v3" ->
+                AdaptivePressDetector.GravityMode.QUIET_START
+            algorithmId == "press-return-family-v5" && profile.exerciseId in MACHINE_CHEST_PRESSES ->
+                AdaptivePressDetector.GravityMode.PREPARED
+            else -> AdaptivePressDetector.GravityMode.NONE
+        },
     ) else null
     val rackSettled: Boolean get() = press?.rackSettled == true
 
@@ -198,7 +210,8 @@ class ProfiledMotionRepDetector(
     ) else null
     private val arcCounter = if (profile.family == MotionFamily.ARC_RETURN) ForearmRotationRepDetector(profile) else null
     private val excursionCounter = if (press == null && !legacyLobes &&
-        profile.id.substringBefore('+') == profile.family.sharedAlgorithmId &&
+        (algorithmId == profile.family.sharedAlgorithmId ||
+            profile.family == MotionFamily.PRESS_RETURN && algorithmId == "press-return-family-v4") &&
         profile.family in setOf(MotionFamily.PULL_RETURN, MotionFamily.MULTI_AXIS_RETURN, MotionFamily.PRESS_RETURN)
     ) ExcursionRepDetector(profile, handwardX) else null
     private val cueScheduler = UnifiedCueScheduler(

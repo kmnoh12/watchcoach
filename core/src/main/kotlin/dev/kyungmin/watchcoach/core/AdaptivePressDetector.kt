@@ -9,8 +9,10 @@ internal class AdaptivePressDetector(
     private val recoverRapid: Boolean = true,
     private val helper: Boolean = false,
     private val rejectMidStrokePlacement: Boolean = false,
-    private val followGravity: Boolean = false,
+    private val gravityMode: GravityMode = GravityMode.NONE,
 ) {
+    enum class GravityMode { NONE, QUIET_START, PREPARED }
+
     companion object {
         const val ID = "adaptive-press-return-v1"
         private const val BASE_TAU = 0.52
@@ -22,6 +24,9 @@ internal class AdaptivePressDetector(
         private const val INITIAL_BALANCE = 0.18
         private const val RELATIVE_LOBE = 0.16
         private const val MAX_FIRST_LOBE_LAG_NS = 1_500_000_000L
+        private const val REST_GAP_MS = 150L
+        private const val RETURN_ACCEL_CAP = 0.10
+        private const val RETURN_ACCEL_FRACTION = 0.25
     }
 
     private val quick = if (helper || !recoverRapid) null else AdaptivePressDetector(
@@ -30,19 +35,21 @@ internal class AdaptivePressDetector(
         recoverRapid = false,
         helper = true,
         rejectMidStrokePlacement = rejectMidStrokePlacement,
-        followGravity = followGravity,
+        gravityMode = gravityMode,
     )
     // Only a quiet start can establish gravity and gyro bias. A recording opened mid-stroke
     // keeps the original travel estimate rather than treating its first acceleration as gravity.
-    private val rest = if (followGravity) StartPoseStabilityGate(StartPoseGateConfig(
+    private val rest = if (gravityMode != GravityMode.NONE) StartPoseStabilityGate(StartPoseGateConfig(
         stableDurationMs = StartPoseGateConfig.WORKOUT_HOLD_MS, maxGyroMagnitude = 0.16,
-        maxGravityMagnitudeError = 0.65, maxSampleGapMs = 150, requireSetupMotion = false,
+        maxGravityMagnitudeError = 0.65, maxSampleGapMs = REST_GAP_MS, requireSetupMotion = false,
     )) else null
     private val restMean = DoubleArray(3)
     private val gyroBias = DoubleArray(3)
+    private val rawBase = DoubleArray(3)
+    private var rawRadiusSq = 0.0
     private var restSamples = 0
     private var hasGravity = false
-    private var opening = true
+    private var opening = gravityMode == GravityMode.QUIET_START
     private fun observeRest(s: SensorSample): Boolean {
         val obs = rest?.observe(s) ?: return false
         if (!obs.stable) { restSamples = 0; return false }
@@ -67,6 +74,34 @@ internal class AdaptivePressDetector(
         base[0] = c*bx - k*(y*bz - z*by) + d*x
         base[1] = c*by - k*(z*bx - x*bz) + d*y
         base[2] = c*bz - k*(x*by - y*bx) + d*z
+    }
+
+    private fun useRestGravity() {
+        restMean.copyInto(base)
+        restMean.copyInto(rawBase)
+        rawRadiusSq = 0.0
+        hasGravity = true
+    }
+
+    // Apply the detector's independent return-evidence rule before a gyro correction can
+    // train the travel axis. Use smoothed, unrotated acceleration so sensor noise is not travel.
+    // Above the existing evidence floor the accelerometer need not match the size of the
+    // correction: real linear acceleration can oppose the changing gravity projection.
+    private fun constrainToMeasuredTravel(a: DoubleArray, blend: Double, fastBlend: Double) {
+        var excursionSq = 0.0
+        var correctionSq = 0.0
+        for (i in 0..2) {
+            val excursion = fast[i] + fastBlend * (a[i] - fast[i]) - rawBase[i]; excursionSq += excursion * excursion
+            val correction = base[i] - rawBase[i]; correctionSq += correction * correction
+        }
+        val radiusSq = max(rawRadiusSq, excursionSq)
+        if (radiusSq < RETURN_ACCEL_CAP * RETURN_ACCEL_CAP &&
+            radiusSq < RETURN_ACCEL_FRACTION * RETURN_ACCEL_FRACTION * correctionSq) {
+            val scale = sqrt(radiusSq / correctionSq) / RETURN_ACCEL_FRACTION
+            for (i in 0..2) base[i] = rawBase[i] + scale * (base[i] - rawBase[i])
+        }
+        for (i in 0..2) rawBase[i] += blend * (a[i] - rawBase[i])
+        rawRadiusSq = radiusSq * (1 - blend) * (1 - blend)
     }
     private var latestQuick: ProfiledMotionRepEvent? = null
     private var latestReported: Long = -1L
@@ -206,7 +241,7 @@ internal class AdaptivePressDetector(
 
         val pose = DoubleArray(3) { c -> arc.sumOf { it.acc[c] } / arc.size }
         val rms = sqrt(arc.sumOf { f -> (0..2).sumOf { (f.acc[it] - pose[it]).pow(2) } } / arc.size)
-        val returnFloor = min(0.10, 0.25 * rms).pow(2)
+        val returnFloor = min(RETURN_ACCEL_CAP, RETURN_ACCEL_FRACTION * rms).pow(2)
         if (tail.sumOf { f -> (0..2).sumOf { (f.acc[it] - avg[it]).pow(2) } } / tail.size < returnFloor) return false
         // Once tilt is compensated the velocity may ring after the last return. Random raw noise
         // is not an independent return: the same motion floor must survive short acceleration averaging.
@@ -431,7 +466,7 @@ internal class AdaptivePressDetector(
     }
 
     fun reset() {
-        rest?.reset(); restSamples = 0; hasGravity = false; opening = true
+        rest?.reset(); restSamples = 0; hasGravity = false; opening = gravityMode == GravityMode.QUIET_START
         resetShapes()
         latestQuick = null
         latestReported = -1L
@@ -475,12 +510,35 @@ internal class AdaptivePressDetector(
     fun prime(samples: Iterable<SensorSample>) {
         quick?.prime(samples)
         val s = samples.lastOrNull() ?: return
+        if (gravityMode == GravityMode.PREPARED && !usable(s)) return
         seed(s)
-        if (rest != null) {
-            for (sample in samples) hasGravity = observeRest(sample)
-            if (hasGravity) restMean.copyInto(base)
+        if (rest == null) return
+        var readyNs = -1L
+        var stepFromRest = 0L
+        var count = 0
+        for (sample in samples) {
+            count++
+            stepFromRest = if (readyNs >= 0) sample.timestampNs - readyNs else 0L
+            hasGravity = observeRest(sample)
+            readyNs = if (hasGravity) sample.timestampNs else -1L
+        }
+        if (hasGravity) useRestGravity()
+        if (gravityMode == GravityMode.PREPARED) {
+            // An age-bounded watch buffer can end one sample short. Only the same uninterrupted
+            // explicit hold may finish live; a later quiet period is not a preparation pose.
+            opening = !hasGravity && restSamples == count
+            if (!hasGravity && stepFromRest in 1..REST_GAP_MS * 1_000_000L) {
+                // The final preparation sample can already be the start trigger. Transport the
+                // immediately preceding confirmed rest; never seed gravity from its acceleration.
+                useRestGravity()
+                advanceBaseline(s, stepFromRest / 1e9)
+            }
         }
     }
+
+    private fun usable(s: SensorSample) = s.timestampNs > 0 && s.sensorAccuracy != 0 &&
+        s.accelerationX.isFinite() && s.accelerationY.isFinite() && s.accelerationZ.isFinite() &&
+        s.gyroscopeX.isFinite() && s.gyroscopeY.isFinite() && s.gyroscopeZ.isFinite()
 
     private fun seed(s: SensorSample) {
         base[0] = s.accelerationX.toDouble()
@@ -538,6 +596,7 @@ internal class AdaptivePressDetector(
             reset()
             return null
         }
+        if (gravityMode == GravityMode.PREPARED && t - tLast !in 1..REST_GAP_MS * 1_000_000L) opening = false
         if (t <= tLast) return null
         if (tLast < 0 || t - tLast > 450_000_000L) {
             reset()
@@ -553,11 +612,12 @@ internal class AdaptivePressDetector(
         val decay = exp(-dt / DECAY_TAU)
         val m = alpha(CENTER_TAU)
         val lp = alpha(SMOOTHING_TAU)
-        if (rest != null && !hasGravity && opening) {
-            if (observeRest(s)) { hasGravity = true; restMean.copyInto(base) }
+        if (!hasGravity && opening) {
+            if (observeRest(s)) useRestGravity()
             else if (restSamples == 0 || sign != 0) opening = false
         }
         if (hasGravity) advanceBaseline(s, dt)
+        if (hasGravity && gravityMode == GravityMode.PREPARED) constrainToMeasuredTravel(a, b, f)
         for (i in 0..2) {
             val hi = a[i] - fast[i]
             hi2 += hi * hi
