@@ -155,6 +155,8 @@ def main():
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_plate_details.py"), str(stage)], check=True)
     # Smith machines: generic details plus bearing caps, carriage bolts, hooks, safety bumpers/pins, J-hooks, collars.
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_plate_details.py"), str(stage), "--smith"], check=True)
+    # Contained clash fixes found by tools/sweep_app3d_clashes.py (Smith plates off the rails, hooks clear of the rack teeth).
+    subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_clash_fixes.py"), str(stage)], check=True)
     report = json.loads((old / "v5_bundle_report.json").read_text())
     manifest = json.loads((stage / "human_v5/manifest.json").read_text())
     manifest["revision"] = report["revision"] + "+newhand"
