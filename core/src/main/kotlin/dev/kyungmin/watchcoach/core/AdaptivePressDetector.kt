@@ -9,6 +9,7 @@ internal class AdaptivePressDetector(
     private val recoverRapid: Boolean = true,
     private val helper: Boolean = false,
     private val rejectMidStrokePlacement: Boolean = false,
+    private val followGravity: Boolean = false,
 ) {
     companion object {
         const val ID = "adaptive-press-return-v1"
@@ -29,7 +30,44 @@ internal class AdaptivePressDetector(
         recoverRapid = false,
         helper = true,
         rejectMidStrokePlacement = rejectMidStrokePlacement,
+        followGravity = followGravity,
     )
+    // Only a quiet start can establish gravity and gyro bias. A recording opened mid-stroke
+    // keeps the original travel estimate rather than treating its first acceleration as gravity.
+    private val rest = if (followGravity) StartPoseStabilityGate(StartPoseGateConfig(
+        stableDurationMs = StartPoseGateConfig.WORKOUT_HOLD_MS, maxGyroMagnitude = 0.16,
+        maxGravityMagnitudeError = 0.65, maxSampleGapMs = 150, requireSetupMotion = false,
+    )) else null
+    private val restMean = DoubleArray(3)
+    private val gyroBias = DoubleArray(3)
+    private var restSamples = 0
+    private var hasGravity = false
+    private var opening = true
+    private fun observeRest(s: SensorSample): Boolean {
+        val obs = rest?.observe(s) ?: return false
+        if (!obs.stable) { restSamples = 0; return false }
+        // The gate starts a new interval on a timestamp gap, even if this sample is quiet.
+        if (obs.stableDurationMs == 0L) restSamples = 0
+        val n = ++restSamples
+        fun mean(v: DoubleArray, i: Int, value: Float) { v[i] += (value - v[i]) / n }
+        mean(restMean, 0, s.accelerationX); mean(restMean, 1, s.accelerationY); mean(restMean, 2, s.accelerationZ)
+        mean(gyroBias, 0, s.gyroscopeX); mean(gyroBias, 1, s.gyroscopeY); mean(gyroBias, 2, s.gyroscopeZ)
+        return obs.ready
+    }
+
+    // Predict the slow gravity baseline in the new device frame before its usual correction.
+    // A tilt is not lateral translation. Leave the raw contact and quiet signals untouched.
+    private fun advanceBaseline(s: SensorSample, dt: Double) {
+        val x = s.gyroscopeX - gyroBias[0]; val y = s.gyroscopeY - gyroBias[1]; val z = s.gyroscopeZ - gyroBias[2]
+        val rate = sqrt(x*x + y*y + z*z)
+        if (rate < 1e-8) return
+        val angle = rate * dt; val c = cos(angle); val k = sin(angle) / rate
+        val bx = base[0]; val by = base[1]; val bz = base[2]
+        val d = (1 - c) * (x*bx + y*by + z*bz) / (rate*rate)
+        base[0] = c*bx - k*(y*bz - z*by) + d*x
+        base[1] = c*by - k*(z*bx - x*bz) + d*y
+        base[2] = c*bz - k*(x*by - y*bx) + d*z
+    }
     private var latestQuick: ProfiledMotionRepEvent? = null
     private var latestReported: Long = -1L
     private var latestNormalExtent = 0.0
@@ -143,7 +181,8 @@ internal class AdaptivePressDetector(
 
     // The two halves of a completed candidate are compared at the same phase, not the same tempo.
     // Per-channel normalization removes intensity; vectors stay in 3D so a global rotation cancels in the dot product.
-    private data class Frame(val t: Long, val v: DoubleArray, val gyro: DoubleArray, val acc: DoubleArray)
+    private data class Frame(val t: Long, val v: DoubleArray, val gyro: DoubleArray, val acc: DoubleArray,
+        val smoothAcc: DoubleArray?)
     private val history = ArrayDeque<Frame>()
     private var template: DoubleArray? = null
     private val intervals = ArrayDeque<Long>()
@@ -167,7 +206,16 @@ internal class AdaptivePressDetector(
 
         val pose = DoubleArray(3) { c -> arc.sumOf { it.acc[c] } / arc.size }
         val rms = sqrt(arc.sumOf { f -> (0..2).sumOf { (f.acc[it] - pose[it]).pow(2) } } / arc.size)
-        if (tail.sumOf { f -> (0..2).sumOf { (f.acc[it] - avg[it]).pow(2) } } / tail.size < min(0.10, 0.25 * rms).pow(2)) return false
+        val returnFloor = min(0.10, 0.25 * rms).pow(2)
+        if (tail.sumOf { f -> (0..2).sumOf { (f.acc[it] - avg[it]).pow(2) } } / tail.size < returnFloor) return false
+        // Once tilt is compensated the velocity may ring after the last return. Random raw noise
+        // is not an independent return: the same motion floor must survive short acceleration averaging.
+        if (hasGravity) {
+            val measured = tail.mapNotNull { it.smoothAcc }
+            if (measured.size < 2) return false
+            val center = DoubleArray(3) { c -> measured.sumOf { it[c] } / measured.size }
+            if (measured.sumOf { a -> (0..2).sumOf { (a[it] - center[it]).pow(2) } } / measured.size < returnFloor) return false
+        }
         fun median(xs: Collection<Double>) = xs.sorted()[xs.size / 2]
         val dist = if (poses.isEmpty()) 0.0 else sqrt((0..2).sumOf { c -> (pose[c] - poses.map { it[c] }.average()).pow(2) })
         val localDist = poses.lastOrNull()?.let { prev -> sqrt((0..2).sumOf { (pose[it] - prev[it]).pow(2) }) } ?: dist
@@ -383,6 +431,7 @@ internal class AdaptivePressDetector(
     }
 
     fun reset() {
+        rest?.reset(); restSamples = 0; hasGravity = false; opening = true
         resetShapes()
         latestQuick = null
         latestReported = -1L
@@ -427,6 +476,10 @@ internal class AdaptivePressDetector(
         quick?.prime(samples)
         val s = samples.lastOrNull() ?: return
         seed(s)
+        if (rest != null) {
+            for (sample in samples) hasGravity = observeRest(sample)
+            if (hasGravity) restMean.copyInto(base)
+        }
     }
 
     private fun seed(s: SensorSample) {
@@ -500,6 +553,11 @@ internal class AdaptivePressDetector(
         val decay = exp(-dt / DECAY_TAU)
         val m = alpha(CENTER_TAU)
         val lp = alpha(SMOOTHING_TAU)
+        if (rest != null && !hasGravity && opening) {
+            if (observeRest(s)) { hasGravity = true; restMean.copyInto(base) }
+            else if (restSamples == 0 || sign != 0) opening = false
+        }
+        if (hasGravity) advanceBaseline(s, dt)
         for (i in 0..2) {
             val hi = a[i] - fast[i]
             hi2 += hi * hi
@@ -518,6 +576,7 @@ internal class AdaptivePressDetector(
                 smooth.copyOf(),
                 doubleArrayOf(s.gyroscopeX.toDouble(), s.gyroscopeY.toDouble(), s.gyroscopeZ.toDouble()),
                 a,
+                if (hasGravity) fast.copyOf() else null,
             ),
         )
         while (history.size > 1000 || t - history.first().t > 8_100_000_000L) history.removeFirst()
