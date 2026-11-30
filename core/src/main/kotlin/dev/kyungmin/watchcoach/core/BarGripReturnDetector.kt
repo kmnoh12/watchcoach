@@ -8,7 +8,8 @@ import kotlin.math.sqrt
  * distances, not equal times: an eccentric leg may be much slower or interrupted by a hold.
  * Signed gyro integrals describe a local wrist trace, not the height of the lifter or a 3D pose.
  */
-internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfile, useNeutralTilt: Boolean = false) {
+internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfile, useNeutralTilt: Boolean = false,
+                                     recoverTiltPhase: Boolean = false) {
     private companion object {
         const val QUIET = 0.16 // rad/s; below this, do not integrate stationary bias/noise
         const val MIN_LEG = 0.23 // radians of observable one-way wrist travel
@@ -33,7 +34,7 @@ internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfil
     private var peak = 0.0
     private var lastX = 0.0; private var lastY = 0.0; private var lastZ = 0.0
     private var lastRate = 0.0
-    private val tilt = if (useNeutralTilt) NeutralTiltReturnDetector(profile) else null
+    private val tilt = if (useNeutralTilt) NeutralTiltReturnDetector(profile, recoverTiltPhase) else null
     private var gyroChosen = false
     private var needsHandoffHold = false
     val candidateStartNs: Long? get() = if (tilt != null && !gyroChosen) tilt.candidateStartNs
@@ -71,12 +72,14 @@ internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfil
         val rate = sqrt(x * x + y * y + z * z)
         if (s.sensorAccuracy == 0 || !rate.isFinite() || gap > MAX_GAP ||
             trace.isNotEmpty() && t - trace.first().t > profile.maximumRepMs * 1_000_000L) {
-            clearStroke(); lost = true; tilt?.lose(); if (needsHandoffHold) setup.reset()
+            clearStroke(); lost = true
+            tilt?.lose(sensorGap = gap > MAX_GAP && s.sensorAccuracy != 0 && rate < QUIET)
+            if (needsHandoffHold) setup.reset()
             return null
         }
         if (tilt != null && !gyroChosen) {
             if (rate < QUIET) {
-                lost = false // The tilt path has its own, stricter continuous-hang reacquisition after a gap.
+                lost = false // The tilt path owns its hang and lift-phase checks after loss.
                 return tilt.add(s, gap, hang)
             }
             // Give the gyro exclusive ownership. Never splice half a tilt stroke into a gyro stroke.

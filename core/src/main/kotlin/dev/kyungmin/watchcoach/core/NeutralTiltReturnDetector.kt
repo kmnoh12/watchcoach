@@ -6,7 +6,7 @@ import kotlin.math.exp
 /** A quiet-gyro neutral grip can describe a *loop* of acceleration directions on the lift alone.
  * Accept two curved excursions only if the second winds the other way and retraces the first.
  * Specific force is not a measurement of body height, nor proof that the wrist actually rotated. */
-internal class NeutralTiltReturnDetector(private val profile: ExerciseTrackingProfile) {
+internal class NeutralTiltReturnDetector(private val profile: ExerciseTrackingProfile, private val recoverPhase: Boolean) {
     private companion object {
         const val HANG_RADIUS = .1221 // unit-vector chord for 7 degrees from the observed hang
         const val MIN_EXCURSION = .23
@@ -41,12 +41,32 @@ internal class NeutralTiltReturnDetector(private val profile: ExerciseTrackingPr
     private var outward: Leg? = null
     private var recovering = false
     private var nearSince = 0L
+    // A direction at a fixed radius, never a pre-gap leg, time, or displacement. Hang and top
+    // can coincide, but closed lifts and descents can leave that neighbourhood on different paths.
+    private var lastLiftExit: Vec3? = null
+    private var phaseWitness: Vec3? = null
     val candidateStartNs: Long? get() = outward?.start ?: start.takeIf { extent >= MIN_EXCURSION }
-    val inProgressOrLost get() = recovering || outward != null || points.isNotEmpty()
+    val inProgressOrLost get() = recovering || phaseWitness != null || outward != null || points.isNotEmpty()
 
     private fun clearLeg() { points.clear(); extent = 0.0; winding = 0.0; peakRate = 0.0 }
-    fun reset() { clearLeg(); reference = null; previous = null; smooth = null; outward = null; recovering = false; nearSince = 0L }
-    fun lose() { reset(); recovering = true }
+    fun reset() { clearLeg(); reference = null; previous = null; smooth = null; outward = null; recovering = false; nearSince = 0L; lastLiftExit = null; phaseWitness = null }
+    fun lose(sensorGap: Boolean = false) {
+        val witness = if (sensorGap && recoverPhase) phaseWitness ?: reference?.let { h ->
+            exitAtRadius(outward?.points ?: points, h) ?: lastLiftExit
+        } else null
+        reset(); recovering = true; phaseWitness = witness
+    }
+
+    private fun exitAtRadius(path: List<Point>, h: Vec3): Vec3? {
+        for (i in 1 until path.size) {
+            val b = path[i].direction; val rb = (b - h).length()
+            if (rb < MIN_EXCURSION) continue
+            val a = path[i-1].direction; val ra = (a - h).length()
+            if (ra >= MIN_EXCURSION) return null // No observed departure from inside this radius.
+            return a + (b - a) * ((MIN_EXCURSION - ra) / (rb - ra))
+        }
+        return null
+    }
 
     fun add(s: SensorSample, gap: Long, hang: DoubleArray): ProfiledMotionRepEvent? {
         val t = s.timestampNs
@@ -60,7 +80,8 @@ internal class NeutralTiltReturnDetector(private val profile: ExerciseTrackingPr
         val p = filtered * (1 / norm); val old = previous ?: h; previous = p
         val radius = (p - h).length(); val near = radius <= HANG_RADIUS
         if (recovering) {
-            if (!near) nearSince = 0L else if (nearSince == 0L) nearSince = t
+            if (phaseWitness != null && near) recovering = false // Observe from here; not proof this is the bottom.
+            else if (!near) nearSince = 0L else if (nearSince == 0L) nearSince = t
             else if (t - nearSince >= StartPoseGateConfig.WORKOUT_HOLD_MS * 1_000_000L) recovering = false
             return null
         }
@@ -82,20 +103,32 @@ internal class NeutralTiltReturnDetector(private val profile: ExerciseTrackingPr
         if (!near) return null
         if (extent < MIN_EXCURSION) { clearLeg(); return null }
         val leg = Leg(start, t, points.toList(), extent, winding, peakRate); clearLeg()
-        if (abs(leg.winding) < 2 * MIN_BEND * leg.extent * leg.extent) {
+        val exit = if (recoverPhase && first == null) exitAtRadius(leg.points, h) else null
+        val witness = phaseWitness
+        val hasWinding = abs(leg.winding) >= 2 * MIN_BEND * leg.extent * leg.extent
+        if (first == null && witness != null) {
+            val forwardError = ((exit ?: return null) - witness).length()
+            if (forwardError > HANG_RADIUS) return null
+            if (hasWinding) {
+                val reverse = exitAtRadius(leg.points.asReversed(), h) ?: return null
+                // Do not arm on a descent, or on a loop whose two exits look the same.
+                if (forwardError + POINT_SPACING >= (reverse - witness).length()) return null
+            }
+        }
+        if (!hasWinding) {
             // When the top is away from hang, a single excursion contains both legs. A curved
             // outbound and its reverse have near-zero total area; so does a straight translation.
             // Require a real bend on BOTH halves as well as reverse path agreement.
-            if (first == null) openArcReturn(leg, h)?.let { return it }
+            if (first == null) openArcReturn(leg, h)?.let { lastLiftExit = exit; phaseWitness = null; return it }
             lose(); return null
         }
-        if (first == null) { outward = leg; return null }
+        if (first == null) { lastLiftExit = exit; outward = leg; return null }
         val duration = (t - first.start) / 1_000_000L
         val error = (0..8).maxOf { i -> (first.at(i / 8.0).direction - leg.at((8 - i) / 8.0).direction).length() } / minOf(first.length, leg.length)
         if (duration !in profile.minimumRepMs..profile.maximumRepMs || first.winding * leg.winding >= 0 || error > MATCH_ERROR) {
             lose(); return null
         }
-        outward = null
+        outward = null; phaseWitness = null
         return ProfiledMotionRepEvent(first.start, first.end, t, duration, maxOf(first.peakRate, leg.peakRate),
             first.length + leg.length, 0.0, 1.0 - error)
     }

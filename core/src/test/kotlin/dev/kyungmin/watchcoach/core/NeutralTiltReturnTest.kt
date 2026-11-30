@@ -12,22 +12,26 @@ class NeutralTiltReturnTest {
             TrackingProfileSnapshot.encode(profile.copy(id = "cycle-axis-return-family-v$version"))))
         var now = 0L
         val hits = mutableListOf<Long>()
+        val starts = mutableListOf<Long>()
+        var omit: LongRange = LongRange.EMPTY
         private var last = doubleArrayOf(0.0, 0.0, 9.81)
         init { detector.beginCounting(); hold(100) }
         private fun sample(x: Double, y: Double, z: Double, stale: Boolean = false, rate: Double = 0.0) {
             last = doubleArrayOf(x, y, z)
             now += 20_000_000L
+            if (now in omit) return
             val s = SensorSample(now, (cos(mount)*x - sin(mount)*z).toFloat(), y.toFloat(),
                 (sin(mount)*x + cos(mount)*z).toFloat(), (.008 + rate).toFloat(), 0f, 0f, 3)
             val input = if (!stale) s else SensorRecordQuality.forCounting(SensorCaptureRecord(s, accelerationTimestampNs = now - 60_000_000L))
-            detector.add(input)?.let { assertEquals(0L, it.cueDelayMs); hits += now }
+            detector.add(input)?.let { assertEquals(0L, it.cueDelayMs); hits += now; starts += it.startTimestampNs }
         }
         fun hold(n: Int) { repeat(n) { sample(last[0], last[1], last[2]) } }
         fun leg(up: Boolean, n: Int = 65, fraction: Double = 1.0, stale: Boolean = false,
-                gyro: Boolean = false, extent: Double = .60) {
+                gyro: Boolean = false, extent: Double = .60, sharedStem: Boolean = false) {
             for (i in 1..(n * fraction).toInt()) {
                 val u = if (up) i.toDouble()/n else 1.0-i.toDouble()/n
-                val x = extent * sin(PI*u).pow(2); val y = .16 * sin(2*PI*u)
+                val x = extent * sin(PI*u).pow(2)
+                val y = .16 * sin(2*PI*u) * (if (sharedStem) ((x-.30)/.12).coerceIn(0.0, 1.0) else 1.0)
                 val scale = 9.81 / sqrt(x*x+y*y+1)
                 sample(scale*x, scale*y, scale, stale, if (gyro) (if (up) 1 else -1)*sin(PI*u) else 0.0)
             }
@@ -90,5 +94,52 @@ class NeutralTiltReturnTest {
             s.openArc(true, 55); s.hold(18); assertEquals(i, s.hits.size)
             s.openArc(false, 77); s.hold(18); assertEquals(i+1, s.hits.size)
         }
+    }
+
+    @Test fun afterAGapACompleteNewLiftAndDescentNeedNoSecondSetupHold() {
+        // The top has exactly the same gravity direction as the hang. In particular, a gap on
+        // the lift can make the *descent* the first complete loop observed after reconnecting.
+        for (mount in listOf(-.55, .8)) for (offsetMs in listOf(640, 1100, 1480, 1840)) {
+            val s = Set(mount = mount); val gap = s.now + offsetMs * 1_000_000L
+            s.omit = gap until gap + 500_000_000L
+            s.leg(true); s.leg(false); assertTrue(s.hits.isEmpty(), "counted the interrupted stroke")
+            repeat(5) { i ->
+                s.leg(true, if (i % 2 == 0) 70 else 57); s.hold(4)
+                assertEquals(i, s.hits.size, "counted at the top: mount=$mount gap=$offsetMs rep=$i")
+                val turn = s.now; s.leg(false, 68); val end = s.now; s.hold(5)
+                assertEquals(i+1, s.hits.size, "lost clean return: mount=$mount gap=$offsetMs rep=$i")
+                assertTrue(s.hits.last() in turn..end+250_000_000L)
+                assertTrue(s.starts.last() > s.omit.last)
+            }
+            assertTrue(s.detector.finishAll().isEmpty())
+        }
+    }
+
+    @Test fun reconnectDoesNotInventPhaseFromAnUnseenLiftOrReuseAFrozenVersion() {
+        for (v in listOf(null, 5, 6)) {
+            val s = Set(v); val before = s.now
+            // No pre-gap lift seen for the current version. Historical tilt revisions always
+            // needed a continuous hang after loss, even if the first lift was observable.
+            val offset = if (v == null) 60_000_000L else 900_000_000L
+            s.omit = before + offset until before + offset + 500_000_000L
+            repeat(5) { s.leg(true); s.leg(false) }; s.hold(5)
+            assertTrue(s.hits.isEmpty(), "ambiguous start or frozen v$v must wait for setup")
+            s.hold(100); s.leg(true); s.leg(false); s.hold(5); assertEquals(1, s.hits.size)
+        }
+    }
+
+    @Test fun ambiguousExitsAndAnotherLossCannotSupplyTheMissingHalf() {
+        val alias = Set(); alias.leg(true, sharedStem = true); alias.leg(false, sharedStem = true); alias.hold(8)
+        assertEquals(1, alias.hits.size, "the continuous path is observable from a known hang")
+        alias.omit = alias.now + 900_000_000L until alias.now + 1_400_000_000L
+        repeat(4) { alias.leg(true, sharedStem = true); alias.leg(false, sharedStem = true) }
+        assertEquals(1, alias.hits.size, "identical departures at the hang and top do not establish phase")
+
+        val s = Set(); s.omit = s.now + 800_000_000L until s.now + 1_300_000_000L
+        s.leg(true); s.leg(false); s.leg(true)
+        s.omit = s.now + 240_000_000L until s.now + 740_000_000L; s.leg(false)
+        assertTrue(s.hits.isEmpty(), "the second gap interrupted the first fully observed lift")
+        s.leg(true); s.hold(80); assertTrue(s.hits.isEmpty(), "a long pause at the top is not a return")
+        s.leg(false); s.hold(10); assertEquals(1, s.hits.size); assertTrue(s.starts.single() > s.omit.last)
     }
 }
