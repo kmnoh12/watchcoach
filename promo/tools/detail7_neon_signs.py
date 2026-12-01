@@ -2226,13 +2226,112 @@ def _build_left_wall_sign(coll: bpy.types.Collection, mats: dict[str, bpy.types.
     }
 
 
+def _catmull_rom_2d(
+    ctrl: list[tuple[float, float]], steps_per_seg: int = 8
+) -> list[tuple[float, float]]:
+    if len(ctrl) <= 2:
+        return list(ctrl)
+    pts = [ctrl[0]] + list(ctrl) + [ctrl[-1]]
+    out: list[tuple[float, float]] = []
+    for i in range(1, len(pts) - 2):
+        p0, p1, p2, p3 = pts[i - 1], pts[i], pts[i + 1], pts[i + 2]
+        for s in range(steps_per_seg):
+            t = s / steps_per_seg
+            t2 = t * t
+            t3 = t2 * t
+            u = 0.5 * (
+                (2.0 * p1[0])
+                + (-p0[0] + p2[0]) * t
+                + (2.0 * p0[0] - 5.0 * p1[0] + 4.0 * p2[0] - p3[0]) * t2
+                + (-p0[0] + 3.0 * p1[0] - 3.0 * p2[0] + p3[0]) * t3
+            )
+            v = 0.5 * (
+                (2.0 * p1[1])
+                + (-p0[1] + p2[1]) * t
+                + (2.0 * p0[1] - 5.0 * p1[1] + 4.0 * p2[1] - p3[1]) * t2
+                + (-p0[1] + 3.0 * p1[1] - 3.0 * p2[1] + p3[1]) * t3
+            )
+            out.append((u, v))
+    out.append(ctrl[-1])
+    return out
+
+
+# Authentic back-wall neon strokes traced directly from real gym photo
+# (work/refs/neon_signs_20261125/20261125_132755.jpg, aspect 1.802) with
+# "워치코치" matched to the exact same slanted hand-bent Korean neon calligraphy.
+_BACK_TOP_NORM: list[list[tuple[float, float]]] = [
+    # 운
+    [(0.141, 0.678), (0.145, 0.726), (0.163, 0.752), (0.177, 0.735), (0.169, 0.700), (0.156, 0.676)],
+    [(0.112, 0.594), (0.155, 0.618), (0.195, 0.631), (0.214, 0.630), (0.222, 0.620)],
+    [(0.188, 0.602), (0.174, 0.558), (0.163, 0.512)],
+    [(0.135, 0.514), (0.123, 0.478), (0.124, 0.453), (0.142, 0.443), (0.182, 0.458), (0.221, 0.476)],
+    # 동
+    [(0.237, 0.736), (0.268, 0.759), (0.296, 0.767), (0.304, 0.761)],
+    [(0.262, 0.730), (0.258, 0.700), (0.264, 0.684), (0.290, 0.695), (0.317, 0.703)],
+    [(0.300, 0.654), (0.292, 0.625), (0.282, 0.596)],
+    [(0.240, 0.562), (0.278, 0.576), (0.318, 0.587), (0.348, 0.589)],
+    [(0.318, 0.542), (0.301, 0.514), (0.290, 0.474), (0.298, 0.445), (0.314, 0.456), (0.324, 0.495), (0.324, 0.524)],
+    # 은
+    [(0.404, 0.668), (0.412, 0.715), (0.427, 0.738), (0.438, 0.725), (0.432, 0.690), (0.418, 0.662)],
+    [(0.363, 0.580), (0.398, 0.606), (0.438, 0.616), (0.483, 0.610)],
+    [(0.433, 0.580), (0.422, 0.546), (0.413, 0.516), (0.424, 0.502), (0.452, 0.515), (0.476, 0.527)],
+    # !
+    [(0.522, 0.771), (0.519, 0.705), (0.516, 0.635), (0.514, 0.572)],
+    [(0.519, 0.524), (0.519, 0.496), (0.518, 0.472)],
+]
+
+_BACK_BICEP_NORM: list[list[tuple[float, float]]] = [
+    # Main outer contour (inner forearm -> fist -> outer forearm -> elbow -> flat bottom -> shoulder -> shoulder dip)
+    [(0.822, 0.668), (0.802, 0.742), (0.790, 0.815), (0.772, 0.865), (0.742, 0.875),
+     (0.705, 0.878), (0.680, 0.876), (0.665, 0.896), (0.666, 0.930), (0.692, 0.953),
+     (0.745, 0.947), (0.785, 0.925), (0.835, 0.840), (0.892, 0.752), (0.938, 0.672),
+     (0.942, 0.625), (0.916, 0.562), (0.865, 0.502), (0.790, 0.468), (0.700, 0.461),
+     (0.638, 0.475), (0.603, 0.530), (0.597, 0.610), (0.622, 0.688), (0.662, 0.720),
+     (0.698, 0.696), (0.712, 0.674)],
+    # Bicep peak arch
+    [(0.714, 0.638), (0.730, 0.682), (0.762, 0.698), (0.792, 0.686), (0.806, 0.672)],
+    # Lower inner contour arc
+    [(0.758, 0.500), (0.795, 0.505), (0.830, 0.525), (0.860, 0.556)],
+]
+
+_BACK_BOT_NORM: list[list[tuple[float, float]]] = [
+    # 워 (matched to 운 + 어 handwriting)
+    [(0.044, 0.238), (0.049, 0.276), (0.065, 0.298), (0.077, 0.282), (0.071, 0.254), (0.059, 0.236)],
+    [(0.012, 0.174), (0.048, 0.194), (0.084, 0.206), (0.102, 0.200)],
+    [(0.073, 0.180), (0.063, 0.138), (0.052, 0.094)],
+    [(0.088, 0.144), (0.108, 0.155), (0.125, 0.163)],
+    [(0.152, 0.310), (0.140, 0.236), (0.132, 0.154), (0.134, 0.068)],
+    # 치 (matched to 시 / 짐 / 서 handwriting)
+    [(0.214, 0.304), (0.232, 0.312), (0.246, 0.310)],
+    [(0.182, 0.256), (0.214, 0.268), (0.246, 0.272), (0.236, 0.232), (0.210, 0.178), (0.184, 0.118)],
+    [(0.224, 0.194), (0.245, 0.160), (0.268, 0.130)],
+    [(0.306, 0.292), (0.295, 0.212), (0.292, 0.120)],
+    # 코 (matched to 동 handwriting)
+    [(0.352, 0.292), (0.390, 0.310), (0.426, 0.312), (0.430, 0.284), (0.418, 0.232), (0.408, 0.190)],
+    [(0.356, 0.236), (0.388, 0.248), (0.416, 0.254)],
+    [(0.396, 0.172), (0.388, 0.134)],
+    [(0.336, 0.100), (0.376, 0.116), (0.422, 0.128), (0.464, 0.132)],
+    # 치
+    [(0.526, 0.300), (0.544, 0.310), (0.558, 0.308)],
+    [(0.494, 0.252), (0.526, 0.266), (0.558, 0.270), (0.546, 0.228), (0.520, 0.175), (0.496, 0.116)],
+    [(0.534, 0.192), (0.556, 0.156), (0.580, 0.126)],
+    [(0.618, 0.296), (0.608, 0.210), (0.606, 0.114)],
+    # 에 (exact trace from real photo)
+    [(0.715, 0.228), (0.703, 0.195), (0.706, 0.160), (0.722, 0.146), (0.736, 0.165), (0.730, 0.196)],
+    [(0.738, 0.175), (0.760, 0.190), (0.780, 0.198)],
+    [(0.807, 0.275), (0.792, 0.215), (0.785, 0.155), (0.798, 0.088)],
+    [(0.840, 0.258), (0.828, 0.200), (0.823, 0.142), (0.831, 0.095)],
+    # 서 (exact trace from real photo)
+    [(0.916, 0.268), (0.895, 0.220), (0.874, 0.165), (0.860, 0.122)],
+    [(0.892, 0.192), (0.905, 0.155), (0.922, 0.105)],
+    [(0.930, 0.196), (0.955, 0.210), (0.976, 0.220)],
+    [(0.996, 0.264), (0.985, 0.210), (0.978, 0.155), (0.985, 0.110)],
+]
+
+
 def _build_back_wall_sign(coll: bpy.types.Collection, mats: dict[str, bpy.types.Material]) -> dict:
     """Detail up Sign 2: Back Mirror Wall ("운동은! / 워치코치에서" + blue bicep)."""
     src_names = ("Neon_HandwrittenTop", "Neon_HandwrittenBottom", "Neon_RoundedBicep")
-    src_objs = [bpy.data.objects.get(n) for n in src_names]
-    if any(o is None for o in src_objs):
-        missing = [n for n, o in zip(src_names, src_objs) if o is None]
-        raise RuntimeError(f"Missing back-wall neon objects: {missing}")
 
     wall_lo, _ = _wall_bbox("Wall_Back")
     wall_y = wall_lo.y  # inner face of Wall_Back (~ +5.000)
@@ -2253,7 +2352,7 @@ def _build_back_wall_sign(coll: bpy.types.Collection, mats: dict[str, bpy.types.
         p_lo, _ = _wall_bbox("Pipe_Back")
         pipe_bot_z = p_lo.z
 
-    # Hide original raw back-wall neon curves & point lights
+    # Remove or hide any legacy raw back-wall neon curves & point lights if still present
     hidden_names: list[str] = []
     for n in (*src_names, "NeonGlow_PinkLeft", "NeonGlow_PinkRight", "NeonGlow_Blue"):
         ob = bpy.data.objects.get(n)
@@ -2262,22 +2361,24 @@ def _build_back_wall_sign(coll: bpy.types.Collection, mats: dict[str, bpy.types.
             ob.hide_render = True
             hidden_names.append(n)
 
-    def extract_strokes(ob: bpy.types.Object, ckey: str, open_gap: float, pref_deg: float) -> list[Stroke2D]:
+    # Authentic real-photo proportions (aspect 1.802) centered at x=+0.074 between MirrorFrame+TX and Pipe_Back
+    sign_h = 0.495
+    sign_w = sign_h * 1.802  # 0.892 m
+    sign_u0 = 0.074 - sign_w * 0.5
+    sign_v0 = 2.606
+
+    def map_norm(norm_list: list[list[tuple[float, float]]], ckey: str) -> list[Stroke2D]:
         out: list[Stroke2D] = []
-        for sp in ob.data.splines:
-            w_pts, is_cyc = _sample_spline_world(ob, sp, steps_per_seg=8)
-            if len(w_pts) < 2:
-                continue
-            pts2 = [(frame.local(p)[0], frame.local(p)[1]) for p in w_pts]
-            if is_cyc:
-                pts2 = _open_cyclic_loop_2d(pts2, gap=open_gap, preferred_angle_deg=pref_deg)
+        for ctrl in norm_list:
+            dense = _catmull_rom_2d(ctrl, steps_per_seg=8)
+            pts2 = [(sign_u0 + u * sign_w, sign_v0 + v * sign_h) for (u, v) in dense]
             out.append(Stroke2D(pts=pts2, color_key=ckey, cyclic=False))
         return out
 
     r_tube = 0.0066
-    strokes_top = extract_strokes(src_objs[0], "pink", open_gap=0.011, pref_deg=-35.0)
-    strokes_bot = extract_strokes(src_objs[1], "pink", open_gap=0.011, pref_deg=-35.0)
-    strokes_bicep = extract_strokes(src_objs[2], "blue", open_gap=0.015, pref_deg=-120.0)
+    strokes_top = map_norm(_BACK_TOP_NORM, "pink")
+    strokes_bot = map_norm(_BACK_BOT_NORM, "pink")
+    strokes_bicep = map_norm(_BACK_BICEP_NORM, "blue")
     all_strokes = strokes_top + strokes_bot + strokes_bicep
 
     # Depth layers from Wall_Back face (matches original Sign 2 front depth y=4.946 -> d=0.054!)
@@ -2523,11 +2624,13 @@ def _build_back_wall_sign(coll: bpy.types.Collection, mats: dict[str, bpy.types.
 # Idempotent collection cleanup & public entry point
 # ---------------------------------------------------------------------------
 
-def _reset_collection() -> bpy.types.Collection:
+def _reset_collection(prefixes: tuple[str, ...] = (PFX,)) -> bpy.types.Collection:
     parent = bpy.data.collections.get("SET") or bpy.context.scene.collection
     c = bpy.data.collections.get(COLL)
     if c is not None:
         for ob in list(c.objects):
+            if not any(ob.name.startswith(pr) for pr in prefixes):
+                continue
             data = ob.data
             bpy.data.objects.remove(ob, do_unlink=True)
             if data is not None and data.users == 0:
@@ -2552,9 +2655,13 @@ def _reset_collection() -> bpy.types.Collection:
 
 
 def apply() -> dict:
-    c = _reset_collection()
+    left_coll = bpy.data.collections.get("Left Wall Handwriting")
+    has_left_src = left_coll is not None and any(
+        o.type == "CURVE" and o.name.startswith("Bent neon glass") for o in left_coll.objects
+    )
+    c = _reset_collection((PFX,) if has_left_src else (PFX + "Back_",))
     mats = _build_materials()
-    left_info = _build_left_wall_sign(c, mats)
+    left_info = _build_left_wall_sign(c, mats) if has_left_src else {"sign": "Left Wall preserved (source already cleaned)"}
     back_info = _build_back_wall_sign(c, mats)
     bpy.context.view_layer.update()
 
