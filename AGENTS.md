@@ -12,6 +12,7 @@
 4. **항상 마지막에** 새 손 변환: `python3 tools/refresh_app3d_newhand.py` (Blender 5.2, numpy, scipy 필요, 맥 약 3분). 원본 묶음 247개를 새 손으로 바꾸고 손가락을 손잡이에 맞춘 뒤 워치(`tools/viewer3d/watch_v5.json`)를 넣어 폰 폴더를 교체한다. 손가락이 손잡이를 1mm 넘게 파고드는 운동이 있으면 WARNING을 띄우니, 그 운동은 카탈로그에서 동작을 고친다. 손잡이가 손바닥에 살짝 박힌 경우만 손잡이를 최대 8mm 비키고, 결과는 `hand_fit_report.json`에 남는다.
 5. `work/viewer3d-oldhand`가 없는 PC에서는 3번(전체 재생성)부터 한다. `tools/sync_v5_to_app.sh`도 3번→4번 순서로 돈다.
 6. 반영 확인 후 앱을 빌드한다. 4번까지가 "내 폰에 반영"이고, 폰 배포(`tools/release.sh`)는 사용자가 말할 때만 한다.
+- **최신 폰 번들 다중 운동 웹뷰어(기본 확인용)**: `python3 tools/serve_phone_viewer.py --daemon` 실행 후 `http://127.0.0.1:8766/` (또는 `?ex=<운동id>`). `phone/src/main/assets/viewer3d/`를 실시간(no-store)으로 읽어 251개 운동을 한글·ID 검색/부위 필터로 전환하며 볼 수 있다. 사용자가 웹뷰어를 요청하면 구버전 `8765/v5-catalog`나 단건 링크 대신 이 주소를 띄워준다.
 - 새 손 모델 자체를 다시 만들 때: `promo/models/fix_v5_hands.py`(옛 손 blend에만 적용), 워치 위치는 `promo/models/build_v5_with_watch.py`, 워치 묶음 파일은 `python3 tools/build_v5_watch_asset.py`.
 - 폰 뷰어는 기구 움직임을 사람과 같은 시간축(`acts`)으로 재생한다. 사람 프레임마다 저장한 기구는 그 시각에 맞고, 다른 개수로 저장한 기구만 균등 간격으로 재생한다.
 - 운동을 앱 목록에서 빼면: `WorkoutData.kt`(목록) + `WorkoutDataTest.kt`(개수) + `tools/viewer3d/camera_views.json` + `phone/src/main/assets/previews/<id>.webp` + 위 `--remove`.
