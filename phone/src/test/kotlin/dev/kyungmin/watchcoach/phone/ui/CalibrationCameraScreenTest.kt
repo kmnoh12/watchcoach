@@ -39,7 +39,8 @@ class CalibrationCameraScreenTest {
     @Test fun phoneAsksNothingAndHasNoStartButton() {
         var settings = false
         show(waiting) { settings = true }
-        compose.onNodeWithText("왼쪽 측면 · 상체와 왼팔이 보이게").assertExists()
+        // The wording comes from the core guide; the screen must show it verbatim.
+        compose.onNodeWithText(guide.headline).assertExists()
         compose.onNodeWithText("워치 왼손 · 손등 쪽").assertExists()
         assertTrue(compose.onAllNodesWithTextCount("촬영 시작") == 0)
         compose.onNodeWithText("설정에서 변경  ›").performClick()

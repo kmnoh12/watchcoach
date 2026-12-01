@@ -24,22 +24,23 @@ class WorkoutProfileUiTest {
         compose.onNodeWithText("여성").performScrollTo().performClick()
         compose.onNodeWithText("골격근량 (kg, 선택)").performScrollTo().assertExists()
         compose.onNodeWithText("오른손").performScrollTo().performClick()
-        compose.onNodeWithText("손바닥 쪽").performScrollTo().performClick()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/device-workout-profile-wearing.png")
         compose.onNodeWithText("저장").performClick()
         assertNotNull(saved)
         assertEquals("FEMALE", saved!!.profile.gender)
         assertNull(saved!!.profile.heightCm); assertNull(saved!!.profile.ageYears)
         assertNull(saved!!.profile.weightKg); assertNull(saved!!.profile.skeletalMuscleKg)
-        assertEquals(WorkoutWearingSelection("RIGHT", "INSIDE"), saved!!.wearing)
+        assertEquals(WorkoutWearingSelection("RIGHT", "OUTSIDE"), saved!!.wearing)
     }
 
-    @Test fun incompleteWearingCannotBeSavedAndClearReallyMeansUnknown() {
+    // The palm-side question was removed on purpose (watch is always worn on the back of the wrist), so a side alone saves.
+    @Test fun sideAloneSavesAndClearReallyMeansUnknown() {
         var saved: DeviceWorkoutProfile? = null
         compose.setContent { WorkoutProfileTheme { WorkoutProfileEditor(WorkoutProfile(), null, {}, { saved = it }) } }
         compose.onNodeWithText("왼손").performScrollTo().performClick()
         compose.onNodeWithText("저장").performClick()
-        assertNull(saved)
+        assertEquals(WorkoutWearingSelection("LEFT", "OUTSIDE"), saved!!.wearing)
+        saved = null
         compose.onNodeWithText("착용 상태 미설정").performScrollTo().performClick()
         compose.onNodeWithText("저장").performClick()
         assertNotNull(saved); assertNull(saved!!.wearing)

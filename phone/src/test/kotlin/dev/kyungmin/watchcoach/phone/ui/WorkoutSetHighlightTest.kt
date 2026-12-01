@@ -68,8 +68,8 @@ class WorkoutSetHighlightTest {
                 val red = (color shr 16) and 255
                 val green = (color shr 8) and 255
                 val blue = color and 255
-                // The current-set marker is the bone accent (about 237, 232, 220); plain text is a cooler white.
-                if (red >= 225 && green >= 215 && blue <= 228 && red - blue >= 14) mint++
+                // The current-set marker is the app accent (KColors.Sage = Accent, 0x63D6DE); text and the neutral check are grey or white.
+                if (red <= 150 && green >= 170 && blue >= 175 && blue - red >= 50) mint++
             }
         }
         pixels.recycle()

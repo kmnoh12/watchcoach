@@ -35,6 +35,14 @@ class SettingsProgressionTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/settings-progression-on.png")
     }
 
+    // QA2-05: every settings switch tells TalkBack its own name instead of all saying "점진적 과부하 사용".
+    @Test fun eachSwitchHasItsOwnSpokenName() {
+        show()
+        for (name in listOf("점진적 과부하 사용", "측정 보정 적용", "원암 운동 한 손만 하기", "수동 운동 자동 종료")) {
+            compose.onAllNodesWithContentDescription(name).assertCountEquals(1)
+        }
+    }
+
     @Test fun theSwitchSavesAndTheSliderStopsReactingWhileOff() {
         show()
         compose.onNodeWithContentDescription("점진적 과부하 사용").performClick()

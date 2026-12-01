@@ -142,7 +142,7 @@ private fun PersonalizationSection(enabled: Boolean, onChange: (Boolean) -> Unit
             Text("보정한 운동은 내 기준으로 횟수 측정, 끄면 일반 기준 적용", color = KColors.Soft, fontSize = 12.sp)
         }
         Spacer(Modifier.width(12.dp))
-        SquareSwitch(on) { on = it; onChange(it) }
+        SquareSwitch(on, "측정 보정 적용") { on = it; onChange(it) }
     }
 }
 
@@ -157,7 +157,7 @@ private fun OneArmSection(enabled: Boolean, onChange: (Boolean) -> Unit) {
             Text("끄면 첫 손 완료 후 반대손 직접 기록", color = KColors.Soft, fontSize = 12.sp)
         }
         Spacer(Modifier.width(12.dp))
-        SquareSwitch(on) { on = it; onChange(it) }
+        SquareSwitch(on, "원암 운동 한 손만 하기") { on = it; onChange(it) }
     }
 }
 
@@ -172,7 +172,7 @@ private fun ManualAutoFinishSection(enabled: Boolean, onChange: (Boolean) -> Uni
             Text("직전 세트 시간 +10초 후 추정 횟수로 자동 완료", color = KColors.Soft, fontSize = 12.sp)
         }
         Spacer(Modifier.width(12.dp))
-        SquareSwitch(on) { on = it; onChange(it) }
+        SquareSwitch(on, "수동 운동 자동 종료") { on = it; onChange(it) }
     }
 }
 
@@ -195,7 +195,7 @@ private fun ProgressionSection(settings: ProgressionSettings, onChange: (Progres
                 Text("운동 결과에 맞춰 다음 목표 자동 입력", color = KColors.Soft, fontSize = 12.sp)
             }
             Spacer(Modifier.width(12.dp))
-            SquareSwitch(current.enabled) { update(current.copy(enabled = it)) }
+            SquareSwitch(current.enabled, "점진적 과부하 사용") { update(current.copy(enabled = it)) }
         }
         Column(Modifier.alpha(if (current.enabled) 1f else .35f)) {
             Spacer(Modifier.height(14.dp))
@@ -217,7 +217,7 @@ private fun ProgressionSection(settings: ProgressionSettings, onChange: (Progres
 
 /** The app's one switch: the settings rows and the result screen's "루틴 저장" both draw it. */
 @Composable
-internal fun SquareSwitch(on: Boolean, description: String = "점진적 과부하 사용", onChange: (Boolean) -> Unit) {
+internal fun SquareSwitch(on: Boolean, description: String, onChange: (Boolean) -> Unit) {
     val position by animateFloatAsState(if (on) 1f else 0f, tween(200), label = "switch")
     Box(
         Modifier.size(width = 44.dp, height = 26.dp).clip(KShape.Control)

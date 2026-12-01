@@ -11,6 +11,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.Assert.assertEquals
+import androidx.compose.ui.unit.dp
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,8 +60,8 @@ class LiquidControlsTest {
             assertEquals(calibrationWidth, width(3), 1f)
         }
         compose.runOnIdle { assertEquals(4, selected.intValue) }
-        val height = compose.onNodeWithTag("nav-item-4").fetchSemanticsNode().boundsInRoot.height
-        assertEquals(2f, width(4) / height, .03f)
+        // The selected pill is a fixed 86.2dp wide (RootScreens TabBarBody), whatever the phone width.
+        assertEquals(with(compose.density) { 86.2.dp.toPx() }, width(4), 1.5f)
     }
 
     @Test fun swipeBothDirectionsAndTapEmitHaptics() {
@@ -69,6 +70,9 @@ class LiquidControlsTest {
         val feedback = object : HapticFeedback {
             override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) { pulses++ }
         }
+        // The tab bar uses the real vibrator when there is one; without one it falls back to the haptic channel counted here.
+        val vibrator = org.robolectric.RuntimeEnvironment.getApplication().getSystemService(android.os.Vibrator::class.java)
+        org.robolectric.Shadows.shadowOf(vibrator).setHasVibrator(false)
         compose.setContent {
             CompositionLocalProvider(LocalHapticFeedback provides feedback) {
                 FloatingTabBar(selected.intValue, true) { selected.intValue = it }
@@ -93,8 +97,8 @@ class LiquidControlsTest {
             FloatingTabBar(selected.intValue, true) { selected.intValue = it; callbackGeneration = captured }
         }
         compose.runOnIdle { generation.intValue = 9 }
-        // Home occupies 96dp of the bar, including this point; equal-width hit testing picked Records.
-        compose.onNodeWithTag("nav-gesture").performTouchInput { click(Offset(width * .28f, height / 2f)) }
+        // Home occupies 86.2dp of the 324dp bar, including this point (78dp); equal-width hit testing (64.8dp) picked Records.
+        compose.onNodeWithTag("nav-gesture").performTouchInput { click(Offset(width * .24f, height / 2f)) }
         compose.runOnIdle { assertEquals(0, selected.intValue) }
         compose.onNodeWithTag("nav-gesture").performTouchInput { click(Offset(width * .94f, height / 2f)) }
         compose.runOnIdle { assertEquals(4, selected.intValue); assertEquals(9, callbackGeneration) }

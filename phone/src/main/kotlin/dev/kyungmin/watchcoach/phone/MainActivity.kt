@@ -13,6 +13,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import dev.kyungmin.watchcoach.phone.ui.CalibrationActions
 import dev.kyungmin.watchcoach.phone.ui.RecordEditRow
+import dev.kyungmin.watchcoach.phone.ui.cleanWeightText
+import dev.kyungmin.watchcoach.phone.ui.freeWorkoutTitle
 import dev.kyungmin.watchcoach.phone.ui.RecordEditSheet
 import dev.kyungmin.watchcoach.phone.ui.RecordMenuItem
 import dev.kyungmin.watchcoach.phone.ui.RecordMenuSheet
@@ -510,6 +512,8 @@ class MainActivity : ComponentActivity() {
             field = value
             LocalExitDiagnostics.state(value.name, activeWorkout?.phase?.name ?: "IDLE")
         }
+    /** Which routine / free-workout / exercise-list screen is open, kept across a rebuilt Activity. */
+    private var restorablePlace: String? = null
     private var selectedRoutine: WorkoutRoutine? = null
     private var activeWorkout: ActiveWorkout? = null
     private var previewWorkout: ActiveWorkout? = null
@@ -605,7 +609,9 @@ class MainActivity : ComponentActivity() {
                 RootTab.MENU -> showMenu()
             }
         }
-        val screenRestored = resultShown || restoredTab != null
+        val placeRestored = !resultShown && restoredTab == null && restorationState?.getString(STATE_PLACE)
+            ?.let { restorePlace(it, restorationState.getStringArrayList(STATE_FREE_EXERCISES).orEmpty()) } == true
+        val screenRestored = resultShown || restoredTab != null || placeRestored
         activeWorkout?.let { workout ->
             lastCompletedLiveKey = workout.lastCompletedSetKey
             if (!screenRestored) {
@@ -627,6 +633,10 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putStringArrayList(STATE_HANDLED_RESULT_REQUESTS, ArrayList(handledResultRequests))
         if (currentScreen == Screen.ROOT) outState.putString(STATE_ROOT_TAB, currentTab.name)
+        restorablePlace?.takeIf { currentScreen == Screen.ROUTINE || currentScreen == Screen.FREE || currentScreen == Screen.LIBRARY }?.let {
+            outState.putString(STATE_PLACE, it)
+            outState.putStringArrayList(STATE_FREE_EXERCISES, ArrayList(freeExercises.map { item -> item.exercise.id }))
+        }
         outState.putString(STATE_CALIBRATION_EXERCISE, selectedCalibrationExerciseId)
         if (currentScreen == Screen.ROOT && currentTab == RootTab.RECORDS) {
             visibleWorkoutResultSessionId?.let { outState.putString(STATE_VISIBLE_RESULT, it) }
@@ -834,6 +844,7 @@ class MainActivity : ComponentActivity() {
         stopTicker()
         currentScreen = Screen.ROUTINE
         selectedRoutine = routine
+        restorablePlace = if (active != null) PLACE_RUNNING else PLACE_ROUTINE + routine.id
         updateWearConnectionStatus()
         if (active == null && activeWorkout == null) prepareRoutineForWatch(routine)
 
@@ -860,16 +871,7 @@ class MainActivity : ComponentActivity() {
             move = { from, to -> moveRoutineExercise(routine, from, to, active, announce = false) },
             moveFinished = { finishRoutineMove(routine) },
             primary = { if (active != null) finishWorkout() else startWorkout(routine) },
-            addExercise = {
-                openLibrary(
-                    onSelect = {
-                        routine.exercises += newRoutineExercise(it)
-                        if (routines.any { saved -> saved === routine }) saveRoutineLibrary()
-                        commitRunningRoutineEdit(routine)
-                    },
-                    onReturn = { showRoutine(routine, active = active) },
-                )
-            },
+            addExercise = { openRoutineLibrary(routine, active) },
         )
         val body = ComposeView(this).apply {
             setContent {
@@ -890,11 +892,66 @@ class MainActivity : ComponentActivity() {
         showDetail(body, null, animateFromRight = animateIn, animateFromBottom = animateFromBottom)
     }
 
+    /** The exercise list for adding to [routine]; also what a rebuilt screen reopens (see [restorePlace]). */
+    private fun openRoutineLibrary(routine: WorkoutRoutine, active: ActiveWorkout?) {
+        openLibrary(
+            onSelect = {
+                routine.exercises += newRoutineExercise(it)
+                if (routines.any { saved -> saved === routine }) saveRoutineLibrary()
+                commitRunningRoutineEdit(routine)
+            },
+            onReturn = { showRoutine(routine, active = active) },
+        )
+        restorablePlace = PLACE_ROUTINE_LIBRARY + routine.id
+    }
+
+    private fun openFreeLibrary() {
+        openLibrary(
+            onSelect = {
+                if (freeExercises.none { row -> row.exercise.id == it.id }) {
+                    freeExercises += newRoutineExercise(it)
+                }
+            },
+            onReturn = { showFreeWorkout() },
+        )
+        restorablePlace = PLACE_FREE_LIBRARY
+    }
+
+    /**
+     * Reopens the routine, free-workout or exercise-list screen after the Activity was rebuilt (theme or font size
+     * change) or the app was reclaimed. A running workout still owns the screen unless the place belongs to it.
+     */
+    private fun restorePlace(place: String, freeIds: List<String>): Boolean {
+        val running = activeWorkout
+        fun routineFor(id: String): Pair<WorkoutRoutine, ActiveWorkout?>? = when {
+            running != null -> running.takeIf { it.routine.id == id }?.let { it.routine to it }
+            else -> routines.firstOrNull { it.id == id }?.let { it to null }
+        }
+        fun restoreFree(): Boolean {
+            if (running != null) return false
+            freeExercises.clear()
+            freeIds.mapNotNull { id -> WorkoutData.catalog.firstOrNull { it.id == id } }.forEach { freeExercises += newRoutineExercise(it) }
+            return true
+        }
+        when {
+            place == PLACE_RUNNING -> running?.let { showRoutine(it.routine, active = it) } ?: return false
+            place.startsWith(PLACE_ROUTINE_LIBRARY) ->
+                routineFor(place.removePrefix(PLACE_ROUTINE_LIBRARY))?.let { (routine, active) -> openRoutineLibrary(routine, active) } ?: return false
+            place.startsWith(PLACE_ROUTINE) ->
+                routineFor(place.removePrefix(PLACE_ROUTINE))?.let { (routine, active) -> showRoutine(routine, active = active) } ?: return false
+            place == PLACE_FREE_LIBRARY -> if (restoreFree()) openFreeLibrary() else return false
+            place == PLACE_FREE -> if (restoreFree()) showFreeWorkout() else return false
+            else -> return false
+        }
+        return true
+    }
+
     private fun freeRoutine() = WorkoutRoutine("free", "자유운동", "선택 운동", "오늘", freeExercises)
 
     private fun showFreeWorkout() {
         stopTicker()
         currentScreen = Screen.FREE
+        restorablePlace = PLACE_FREE
         updateWearConnectionStatus()
         val reload = { showFreeWorkout() }
         val rows = freeExercises.mapIndexed { index, item ->
@@ -913,21 +970,12 @@ class MainActivity : ComponentActivity() {
             move = { from, to -> freeExercises.add(to, freeExercises.removeAt(from)) },
             moveFinished = { Toast.makeText(this, "순서 변경 완료", Toast.LENGTH_SHORT).show() },
             primary = { startWorkout(freeRoutine()) },
-            addExercise = {
-                openLibrary(
-                    onSelect = {
-                        if (freeExercises.none { row -> row.exercise.id == it.id }) {
-                            freeExercises += newRoutineExercise(it)
-                        }
-                    },
-                    onReturn = reload,
-                )
-            },
+            addExercise = { openFreeLibrary() },
         )
         val body = ComposeView(this).apply {
             setContent {
                 RoutineDetailScreen(
-                    title = "7월 27일, 밤 운동",
+                    title = freeWorkoutTitle(java.time.LocalDateTime.now()),
                     rows = rows,
                     primaryLabel = if (freeExercises.isNotEmpty()) "시작" else null,
                     primaryIcon = KIcon.Play,
@@ -944,6 +992,7 @@ class MainActivity : ComponentActivity() {
     private fun openLibrary(onSelect: (ExerciseDefinition) -> Unit, onReturn: () -> Unit) {
         stopTicker()
         currentScreen = Screen.LIBRARY
+        restorablePlace = null
         returnFromLibrary = onReturn
         val actions = LibraryActions(
             back = onReturn,
@@ -1216,7 +1265,7 @@ class MainActivity : ComponentActivity() {
             RecordEditRow(
                 it.exerciseIndex, it.setIndex, it.exerciseName.ifBlank { it.exerciseId }, "${it.setIndex + 1}세트",
                 showsWeight = it.weightKg != null,
-                weight = it.weightKg?.let { w -> if (w % 1.0 == 0.0) w.toInt().toString() else w.toString() }.orEmpty(),
+                weight = it.weightKg?.let(::cleanWeight).orEmpty(),
                 reps = (it.performedReps ?: 0).toString(),
             )
         }
@@ -1226,7 +1275,8 @@ class MainActivity : ComponentActivity() {
                 val edits = HashMap<Pair<Int, Int>, Pair<Double?, Int>>()
                 for (row in rows) {
                     val reps = row.reps.toIntOrNull()
-                    val weight = if (row.showsWeight) row.weight.toDoubleOrNull() else null
+                    val stored = editable.first { it.exerciseIndex == row.exerciseIndex && it.setIndex == row.setIndex }.weightKg
+                    val weight = row.weightToSave(stored)
                     if (reps == null || reps !in 0..9_999 || (row.showsWeight && (weight == null || weight < 0.0))) {
                         Toast.makeText(this, "입력값을 확인해 주세요", Toast.LENGTH_SHORT).show()
                         return@RecordEditSheet
@@ -3557,13 +3607,7 @@ class MainActivity : ComponentActivity() {
                     SheetItem(KIcon.Menu, "상세 보기", featured = true) { dismiss(); showRoutine(routine) },
                     SheetItem(KIcon.Plus, "운동 추가", featured = true) {
                         dismiss()
-                        openLibrary(
-                            onSelect = {
-                                routine.exercises += newRoutineExercise(it)
-                                if (routines.any { saved -> saved === routine }) saveRoutineLibrary()
-                            },
-                            onReturn = { showRoutine(routine) },
-                        )
+                        openRoutineLibrary(routine, null)
                     },
                 ),
             )
@@ -3812,8 +3856,7 @@ class MainActivity : ComponentActivity() {
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
-    private fun cleanWeight(value: Double): String =
-        if (value % 1.0 == 0.0) value.toInt().toString() else String.format(Locale.US, "%.1f", value)
+    private fun cleanWeight(value: Double): String = cleanWeightText(value)
 
     private fun timeText(totalSeconds: Long): String =
         "%02d:%02d".format(totalSeconds / 60, totalSeconds % 60)
@@ -4041,6 +4084,13 @@ class MainActivity : ComponentActivity() {
         private const val UPDATE_NOTICE_MAX_AGE_MS = 24 * 60 * 60 * 1_000L
         private const val STATE_VISIBLE_RESULT = "visibleFinishedWorkoutResult"
         private const val STATE_ROOT_TAB = "visibleRootTab"
+        private const val STATE_PLACE = "visiblePlace"
+        private const val STATE_FREE_EXERCISES = "freeWorkoutExercises"
+        private const val PLACE_RUNNING = "running"
+        private const val PLACE_ROUTINE = "routine:"
+        private const val PLACE_ROUTINE_LIBRARY = "routineLibrary:"
+        private const val PLACE_FREE = "free"
+        private const val PLACE_FREE_LIBRARY = "freeLibrary"
         private const val STATE_CALIBRATION_EXERCISE = "selectedCalibrationExercise"
         private const val STATE_HANDLED_RESULT_REQUESTS = "handledWorkoutResultRequests"
         private const val WATCH_PANEL_CONNECTION = "watch-panel-connection"

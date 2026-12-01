@@ -49,4 +49,48 @@ class MainTabRestorationTest {
             controller.pause().stop().destroy()
         }
     }
+
+    private fun field(activity: MainActivity, name: String): Any? =
+        MainActivity::class.java.getDeclaredField(name).apply { isAccessible = true }.get(activity)
+    private fun call(activity: MainActivity, name: String, vararg args: Any?) =
+        MainActivity::class.java.declaredMethods.first { it.name == name && it.parameterCount == args.size }
+            .apply { isAccessible = true }.invoke(activity, *args)
+
+    // QA2-08: a theme or font-size change rebuilds the Activity; routine, free-workout and exercise-list screens came back as home.
+    @Test fun routineFreeAndLibraryScreensSurviveRecreationAndProcessDeath() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).create().start().resume().visible()
+        try {
+            @Suppress("UNCHECKED_CAST")
+            val routine = (field(controller.get(), "routines") as List<WorkoutRoutine>)[1]
+            call(controller.get(), "showRoutine", routine, false, null, null, false, false)
+            controller.recreate()
+            assertEquals("ROUTINE", field(controller.get(), "currentScreen").toString())
+            assertEquals(routine.id, (field(controller.get(), "selectedRoutine") as WorkoutRoutine).id)
+
+            call(controller.get(), "openRoutineLibrary", field(controller.get(), "selectedRoutine"), null)
+            controller.recreate()
+            assertEquals("LIBRARY", field(controller.get(), "currentScreen").toString())
+            // Backing out of the restored list returns to the same routine.
+            (field(controller.get(), "returnFromLibrary") as () -> Unit).invoke()
+            assertEquals("ROUTINE", field(controller.get(), "currentScreen").toString())
+            assertEquals(routine.id, (field(controller.get(), "selectedRoutine") as WorkoutRoutine).id)
+
+            @Suppress("UNCHECKED_CAST")
+            val free = field(controller.get(), "freeExercises") as MutableList<RoutineExercise>
+            free += call(controller.get(), "newRoutineExercise", WorkoutData.catalog.first { it.id == "dumbbell_curl" }) as RoutineExercise
+            call(controller.get(), "showFreeWorkout")
+            // Process death: a new Activity gets only the saved bundle.
+            val saved = android.os.Bundle()
+            controller.saveInstanceState(saved)
+            controller.pause().stop().destroy()
+            val reborn = Robolectric.buildActivity(MainActivity::class.java).create(saved).start().resume().visible()
+            try {
+                assertEquals("FREE", field(reborn.get(), "currentScreen").toString())
+                @Suppress("UNCHECKED_CAST")
+                assertEquals(listOf("dumbbell_curl"), (field(reborn.get(), "freeExercises") as List<RoutineExercise>).map { it.exercise.id })
+            } finally { reborn.pause().stop().destroy() }
+        } finally {
+            if (!controller.get().isDestroyed) controller.pause().stop().destroy()
+        }
+    }
 }

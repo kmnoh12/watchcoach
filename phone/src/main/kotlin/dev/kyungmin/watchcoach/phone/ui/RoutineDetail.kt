@@ -298,3 +298,14 @@ private fun RoutineButton(
         }
     }
 }
+
+/** Title of the free-workout screen: today's date and the part of the day, e.g. "12월 1일, 오후 운동". */
+internal fun freeWorkoutTitle(now: java.time.LocalDateTime): String {
+    val part = when (now.hour) {
+        in 5..10 -> "아침"
+        in 11..16 -> "오후"
+        in 17..20 -> "저녁"
+        else -> "밤"
+    }
+    return "${now.monthValue}월 ${now.dayOfMonth}일, $part 운동"
+}

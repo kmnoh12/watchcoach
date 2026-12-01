@@ -99,6 +99,7 @@ class SetValueFieldTest {
                 "hashCode" -> System.identityHashCode(proxy)
                 "toString" -> "Actions"
                 "onEditValue" -> { edits += args!![3] as String; null }
+                "onEditFinished" -> true
                 else -> null
             }
         } as WorkoutActions

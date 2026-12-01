@@ -65,7 +65,19 @@ class RecordEditRow(
 ) {
     var weight by mutableStateOfText(weight)
     var reps by mutableStateOfText(reps)
+    private val shownWeight = weight
+
+    /**
+     * The weight to save. The sheet shows the stored kg rounded the app's way (a 50 lb machine stack is 22.6796 kg,
+     * shown as 22.7); an untouched field keeps the stored value so opening and saving never shifts a record.
+     */
+    fun weightToSave(storedKg: Double?): Double? =
+        if (!showsWeight) null else if (weight == shownWeight) storedKg else weight.toDoubleOrNull()
 }
+
+/** Weight text used across the app: whole numbers as is, otherwise one decimal place. */
+internal fun cleanWeightText(value: Double): String =
+    if (value % 1.0 == 0.0) value.toInt().toString() else String.format(java.util.Locale.US, "%.1f", value)
 
 private fun mutableStateOfText(initial: String) = androidx.compose.runtime.mutableStateOf(initial)
 
