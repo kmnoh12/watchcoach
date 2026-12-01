@@ -4,13 +4,18 @@ import json
 import struct
 from pathlib import Path
 
+import numpy as np
+from scipy.spatial.transform import Rotation
+
+from app3d_tower_kit import TWIN
 from fit_app3d_clash_fixes import Catalog, Clip
-from fit_app3d_gc import make_rod_obj
-from fit_app3d_structural import _object, _pack, _with_track
+from fit_app3d_gc import make_box_obj, make_rod_obj, make_tube_obj
+from fit_app3d_structural import _object, _pack, _record, _with_track
 
 FRAME = (65, 68, 70)
 GRIP = (46, 47, 49)
 CHROME = (172, 176, 179)
+IDENTITY = np.eye(4).ravel().tolist()
 
 
 def add_record(clip, overlay, blob):
@@ -34,6 +39,63 @@ def rod(name, start, end, radius):
     return make_rod_obj(name, start, end, radius, [0, 0, 0])
 
 
+def tower(clip, overlay):
+    # The tower kit precedes the covered frame records. Duplicate its lettering
+    # by translation, leaving the numerals readable and the selector facing -Y.
+    kit, = overlay["kitTowers"]
+    axis, y = kit["axis"]
+    kit_end = _record(clip, _object(clip, "base_spine"))
+    if kit_end < 10 or kit["window"] != "-y":
+        raise ValueError(f"{clip.key}: unexpected tower layout")
+    for i in range(kit_end):
+        off, _, _, _, pose = clip.rec(i)
+        # Keep frame zero for the parked stack. The final seven records before
+        # the central drop are the off-axis return pulleys, brackets and rope.
+        lo, hi = clip.rec_box0(i)
+        center = (lo + hi) / 2
+        copy = bytearray(clip.blob[off:off + 50])
+        struct.pack_into("<H", copy, 8, 1)
+        if center[0] < axis - .26 and center[2] > .10 and i >= kit_end - 8:
+            # Route across the opposite side of the arch. Both diagonal rope
+            # segments are horizontal, so this half-turn reflects their run.
+            pos = pose[:3].copy()
+            pos[0] = -pos[0]
+            if (hi - lo)[0] > .20:
+                turn = Rotation.from_rotvec([0, np.pi, 0])
+                pos = turn.apply(pose[:3] - center) + center * [-1, 1, 1]
+                struct.pack_into("<4f", copy, 22, *(turn * Rotation.from_quat(pose[3:7])).as_quat())
+        else:
+            pos = pose[:3] - [2 * axis, 0, 0]
+        struct.pack_into("<3f", copy, 10, *pos)
+        add_record(clip, overlay, copy)
+    # Idle side of the common pivot arch has its own low sheave and drop.
+    for name in ("pulley_arch_low", "pulley_arch_bracket", "cable_lever_drop"):
+        obj = _object(clip, name)
+        source = _record(clip, obj)
+        off, _, _, _, pose = clip.rec(source)
+        copy = bytearray(clip.blob[off:off + 50])
+        struct.pack_into("<H", copy, 8, 1)
+        struct.pack_into("<f", copy, 10, -pose[0])
+        add_record(clip, overlay, copy)
+    # The live weight planner groups numbered castings by XY, then keeps
+    # towers without a moving leader in their baked state.
+    covered = overlay["covered"]
+    for i, obj in enumerate(clip.raw["objects"][:]):
+        name = obj["name"]
+        if str(i) not in covered or not (TWIN.fullmatch(name) or name == "selector_pin"):
+            continue
+        matrix = obj["m"][0][:]
+        matrix[12] -= 2 * axis
+        twin = dict(obj, m=[matrix])
+        covered[str(len(clip.raw["objects"]))] = name
+        clip.raw["objects"].append(twin)
+    # Bridge the exposed end of the floor cross to the left tower plinth.
+    tie = make_tube_obj("idle_stack_base_tie", [-.459, .200, .040],
+                        [-axis, y, .040], .052, [0, 0, 0])
+    add_shape(clip, overlay, tie, 1, FRAME)
+    overlay["kitTowers"].append(dict(kit, axis=[-axis, y], lift_rows=0))
+
+
 def tbar(clip, overlay):
     # Second loading station between the foot decks and the rear pivot. Both
     # sleeves weld to the moving centre beam at the same lever radius.
@@ -54,6 +116,7 @@ def viking(clip, overlay):
 
 
 FIXES = {
+    "lever_pulldown~m=pin_single": tower,
     "tbar_row_machine": tbar,
     "viking_press": viking,
 }

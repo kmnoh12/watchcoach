@@ -157,7 +157,7 @@ def main():
     # Contained clash fixes found by tools/sweep_app3d_clashes.py (Smith plates off the rails, hooks clear of the rack teeth).
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_clash_fixes.py"), str(stage)], check=True)
     # Real-machine deviations (docs/research/equipment_refs_202612/DEVIATIONS.md): T-bar mid load horns, Viking
-    # crosswise grips, then the two-arm pin pulldowns' towers moved to the user's left like the HS-FPD.
+    # crosswise grips, the single-arm pin pulldown's second (left) weight tower, then the two-arm pin pulldowns' towers moved to the user's left like the HS-FPD.
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_deviations_p1.py"), str(stage)], check=True)
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_deviations_p2.py"), str(stage)], check=True)
     subprocess.run([sys.executable, str(REPO / "tools/check_app3d_pec_deck.py"), str(stage),
