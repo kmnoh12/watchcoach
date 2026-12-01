@@ -21,7 +21,7 @@ enum class MotionFamily {
     val sharedAlgorithmId: String
         get() = when (this) {
             FLEXION_EXTENSION -> "flexion-extension-pose-v4"
-            PRESS_RETURN -> "press-return-family-v5"
+            PRESS_RETURN -> "press-return-family-v6"
             VERTICAL_PRESS_RETURN -> "vertical-press-return-family-v2"
             TRANSLATION_PRESS_RETURN -> "translation-press-return-family-v4"
             PULL_RETURN -> "pull-return-family-v4"
@@ -43,7 +43,7 @@ enum class MotionFamily {
 
     fun supportsAlgorithm(id: String): Boolean = id == sharedAlgorithmId || id == legacyAlgorithmId ||
         (this == VERTICAL_PRESS_RETURN && id == "vertical-press-return-family-v1") ||
-        (this == PRESS_RETURN && id == "press-return-family-v4") ||
+        (this == PRESS_RETURN && id in setOf("press-return-family-v4", "press-return-family-v5")) ||
         (this == TRANSLATION_PRESS_RETURN && id in setOf("translation-press-return-family-v1",
             "translation-press-return-family-v2", "translation-press-return-family-v3")) ||
         (this == CYCLE_AXIS_RETURN && id in setOf(
@@ -193,7 +193,8 @@ class ProfiledMotionRepDetector(
                 AdaptivePressDetector.GravityMode.QUIET_START
             algorithmId == "translation-press-return-family-v4" && profile.exerciseId in PREPARED_BENCH_PRESSES ->
                 AdaptivePressDetector.GravityMode.PREPARED
-            algorithmId == "press-return-family-v5" && profile.exerciseId in MACHINE_CHEST_PRESSES ->
+            algorithmId in setOf("press-return-family-v5", "press-return-family-v6") &&
+                profile.exerciseId in MACHINE_CHEST_PRESSES ->
                 AdaptivePressDetector.GravityMode.PREPARED
             else -> AdaptivePressDetector.GravityMode.NONE
         },
@@ -213,9 +214,10 @@ class ProfiledMotionRepDetector(
     // Other pull-up grips have different within-stroke reversals. Frozen v1 keeps its peak detector.
     private val chinCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN && !legacyLobes &&
         profile.exerciseId in setOf("chin_up", "assisted_chin_up")) ChinUpReturnDetector(profile, learnPreparedHang = cycleVersion >= 12) else null
-    private val preparedWristReturn = (cycleVersion >= 8 && profile.exerciseId in TRUNK_RETURNS) ||
+    private val preparedMachineDip = algorithmId == "press-return-family-v6" && profile.exerciseId == "machine_dip"
+    private val preparedWristReturn = preparedMachineDip || (cycleVersion >= 8 && profile.exerciseId in TRUNK_RETURNS) ||
         (cycleVersion >= 9 && profile.exerciseId in FIXED_HAND_PRESS_RETURNS)
-    private val mixedTrunkMotion = cycleVersion >= 11 && profile.exerciseId in setOf(
+    private val requireCompletedWristReturn = preparedMachineDip || cycleVersion >= 11 && profile.exerciseId in setOf(
         "pallof_press", "cable_crunch", "cable_seated_crunch", "cable_standing_crunch", "ab_wheel_rollout",
     )
     private var fallbackPausedForRotation = false
@@ -224,7 +226,7 @@ class ProfiledMotionRepDetector(
     private val barCounter = if (preparedWristReturn) BarGripReturnDetector(
             profile, requireDeparture = true,
             countThroughCenter = cycleVersion >= 10 && profile.exerciseId == "russian_twist",
-            requireCompletedReturn = mixedTrunkMotion,
+            requireCompletedReturn = requireCompletedWristReturn,
         )
         else if (cycleVersion >= 3 &&
         profile.exerciseId in setOf("pull_up", "weighted_pull_up", "neutral_grip_pull_up", "assisted_pull_up"))
@@ -254,7 +256,7 @@ class ProfiledMotionRepDetector(
     private val arcCounter = if (profile.family == MotionFamily.ARC_RETURN) ForearmRotationRepDetector(profile) else null
     private val excursionCounter = if (press == null && !legacyLobes &&
         (algorithmId == profile.family.sharedAlgorithmId ||
-            profile.family == MotionFamily.PRESS_RETURN && algorithmId == "press-return-family-v4") &&
+            profile.family == MotionFamily.PRESS_RETURN && algorithmId in setOf("press-return-family-v4", "press-return-family-v5")) &&
         profile.family in setOf(MotionFamily.PULL_RETURN, MotionFamily.MULTI_AXIS_RETURN, MotionFamily.PRESS_RETURN)
     ) ExcursionRepDetector(profile, handwardX) else null
     private val cueScheduler = UnifiedCueScheduler(
@@ -317,7 +319,10 @@ class ProfiledMotionRepDetector(
                 if (it.ownsSignal) return event // Observed return; no additional cue delay or peak flush.
                 if (it.provisionalRotation) {
                     // Do not learn a translation cycle from the gravity change of an unconfirmed turn.
-                    if (!fallbackPausedForRotation) cycleCounter?.beginCounting()
+                    if (!fallbackPausedForRotation) {
+                        cycleCounter?.beginCounting()
+                        excursionCounter?.reset()
+                    }
                     fallbackPausedForRotation = true
                     return null
                 }
@@ -460,6 +465,7 @@ class ProfiledMotionRepDetector(
                 for (s in samples) barCounter.observeSetup(s, preparing = true)
                 hasWristPreparation = preparedWristReturn
                 if (preparedWristReturn || !barCounter.anchored) cycleCounter?.prime(samples)
+                if (preparedMachineDip) excursionCounter?.prime(samples)
             }
             rowReturnStopCounter != null -> rowReturnStopCounter.prime(samples)
             cycleCounter != null -> cycleCounter.prime(samples)

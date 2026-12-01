@@ -246,6 +246,6 @@ class MachineBenchTravelTest {
             offsets("chest_press", 4))
         val dip = (0 until 8).map { 6500L + it * 2600 }
         assertEquals(dip, offsets("machine_dip", 4))
-        assertEquals(dip, offsets("machine_dip", null), "the machine dip is not a guided chest press")
+        assertEquals(dip, offsets("machine_dip", 5))
     }
 }

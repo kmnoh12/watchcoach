@@ -169,6 +169,64 @@ class TrunkWristReturnTest {
         }
     }
 
+    @Test fun preparedMachineDipCountsItsOwnAngularReturn() {
+        val current = Rail("machine_dip")
+        repeat(12) { index ->
+            current.leg(.41, 54)
+            current.pause(17)
+            assertEquals(index, current.emissions.size, "descent or bottom hold")
+            current.leg(0.0, 63)
+            current.pause(8)
+            assertEquals(index + 1, current.emissions.size, "observed return")
+        }
+        current.leg(.41)
+        current.leg(.23, 46)
+        current.pause(70)
+        assertEquals(12, current.emissions.size, "incomplete return")
+        assertTrue(current.detector.finishAll().isEmpty())
+    }
+
+    @Test fun preparedMachineDipWithTravelCountsTheFirstReturn() {
+        val profile = ExerciseTrackingProfiles.resolve("machine_dip")
+        val frozen = profile.copy(id = "press-return-family-v5")
+        val halfSamples = 65
+        val halfSeconds = halfSamples * .02
+        val cycleSamples = 2 * halfSamples
+        val reps = 6
+        fun sample(index: Int, position: Double, velocity: Double, acceleration: Double): SensorSample {
+            val pitch = 1.2 + .41 * position * (1 + position) / 2
+            val pitchRate = .41 * (.5 + position) * velocity
+            val vertical = 9.81 - .18 * acceleration
+            return SensorSample(index * 20_000_000L, (-vertical * sin(pitch)).toFloat(), 0f,
+                (vertical * cos(pitch)).toFloat(), 0f, pitchRate.toFloat(), 0f, 3)
+        }
+        val prep = List(81) { sample(it + 1, 0.0, 0.0, 0.0) }
+        fun replay(replayProfile: ExerciseTrackingProfile, prepare: Boolean, gyro: Boolean): List<Int> {
+            val detector = ProfiledMotionRepDetector(replayProfile)
+            detector.beginCounting()
+            if (prepare) detector.prime(prep)
+            return (0 until reps * cycleSamples + 150).filter { index ->
+                val phase = index % cycleSamples
+                val back = phase >= halfSamples
+                val u = if (index >= reps * cycleSamples) 0.0 else
+                    (if (back) cycleSamples - phase else phase).toDouble() / halfSamples
+                val position = u * u * u * (10 + u * (-15 + 6 * u))
+                val velocity = 30 * u * u * (1 - u) * (1 - u) / halfSeconds
+                val acceleration = 60 * u * (1 - u) * (1 - 2 * u) / (halfSeconds * halfSeconds)
+                val pitchVelocity = when { !gyro -> 0.0; back -> -velocity; else -> velocity }
+                detector.add(sample(82 + index, position, pitchVelocity, acceleration)) != null
+            }
+        }
+        val observed = replay(profile, prepare = true, gyro = true)
+        assertEquals(reps, observed.size)
+        repeat(reps) { rep ->
+            assertTrue(observed[rep] in rep * cycleSamples + halfSamples..(rep + 1) * cycleSamples + 12)
+        }
+        assertEquals(5, replay(frozen, prepare = true, gyro = true).size, "frozen excursion path misses a return")
+        assertEquals(replay(frozen, prepare = false, gyro = true), replay(profile, prepare = false, gyro = true))
+        assertEquals(replay(frozen, prepare = true, gyro = false), replay(profile, prepare = true, gyro = false))
+    }
+
     @Test fun fixedHandPressWithoutPreparationOrWithOnlyTranslationRetainsV8() {
         for (prepared in listOf(true, false)) {
             val current = Rail("diamond_push_up", prepare = prepared)
