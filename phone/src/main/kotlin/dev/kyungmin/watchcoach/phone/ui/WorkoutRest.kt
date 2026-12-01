@@ -2,7 +2,10 @@ package dev.kyungmin.watchcoach.phone.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,6 +25,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
@@ -148,7 +159,7 @@ fun ExpandedRestPanel(
     onSkip: () -> Unit,
 ) {
     val active = rest.resting || rest.pausedRest
-    BoxWithConstraints(Modifier.fillMaxSize().background(KColors.Bg)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(KColors.Bg).pullDownToClose(onClose)) {
     if (isLandscapeWorkout(maxWidth, maxHeight)) {
         // Wide and short: the ring on the left, the controls beside it, nothing to scroll.
         val ringSize = minOf(300.dp, maxHeight - 48.dp)
@@ -241,6 +252,60 @@ fun ExpandedRestPanel(
 }
     }
     }
+}
+
+/**
+ * A downward drag anywhere on the panel closes it, like the grab handle does. Scrolling content
+ * scrolls first and only hands over the leftover pull once it is at the top; areas that do not
+ * scroll (the landscape ring, empty space) close it directly. Taps never move, so buttons keep working.
+ */
+@Composable
+private fun Modifier.pullDownToClose(onClose: () -> Unit): Modifier {
+    val close = rememberUpdatedState(onClose)
+    val density = LocalDensity.current
+    val closeDistance = with(density) { 24.dp.toPx() }
+    val closeVelocity = with(density) { 600.dp.toPx() }
+    val tracker = remember {
+        object : NestedScrollConnection {
+            var pulled = 0f
+            var closed = false
+
+            fun pull(dy: Float) {
+                pulled = if (dy > 0f) pulled + dy else 0f
+                if (!closed && pulled > closeDistance) { closed = true; close.value() }
+            }
+
+            fun end(velocity: Float) {
+                if (!closed && pulled > 0f && velocity > closeVelocity) close.value()
+                pulled = 0f
+                closed = false
+            }
+
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                // Scrolling back up (content moving) cancels a pull that has not reached the distance yet.
+                if (available.y < 0f) pulled = 0f
+                return Offset.Zero
+            }
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && available.y > 0f) {
+                    pull(available.y)
+                    return Offset(0f, available.y)
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                end(available.y)
+                return Velocity.Zero
+            }
+        }
+    }
+    return nestedScroll(tracker).draggable(
+        orientation = Orientation.Vertical,
+        state = rememberDraggableState { delta -> tracker.pull(delta) },
+        onDragStopped = { velocity -> tracker.end(velocity) },
+    )
 }
 
 /** Banner that drops in during the last seconds of rest: what's next, a 0.1s countdown and skip. */
