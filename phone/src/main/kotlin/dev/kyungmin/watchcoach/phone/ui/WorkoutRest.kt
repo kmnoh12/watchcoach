@@ -24,6 +24,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -92,7 +94,8 @@ fun RestBar(
             if (active) Box(Modifier.fillMaxWidth(rest.fraction).fillMaxHeight().background(KColors.Sage))
         }
         Box(Modifier.fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.Center) {
-            Box(Modifier.width(34.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(KColors.Faint).tapClickable { onExpand() })
+            Box(Modifier.width(34.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(KColors.Faint)
+                .semantics { contentDescription = "휴식 펼치기" }.tapClickable { onExpand() })
         }
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -269,6 +272,14 @@ fun RoundButton(icon: KIcon, fill: Color, sizeDp: Int = 38, enabled: Boolean = t
         Modifier.size(sizeDp.dp).clip(KShape.Control).background(fill).tapClickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        KIcon(icon, KColors.White, size = (sizeDp * 0.52).dp)
+        KIcon(icon, KColors.White, size = (sizeDp * 0.52).dp, contentDescription = when (icon) {
+            KIcon.Minus -> "10초 줄이기"
+            KIcon.Plus -> "10초 늘리기"
+            KIcon.Play -> "다시 시작"
+            KIcon.Pause -> "일시정지"
+            KIcon.Stop -> "정지"
+            KIcon.Skip -> "휴식 건너뛰기"
+            else -> null
+        })
     }
 }

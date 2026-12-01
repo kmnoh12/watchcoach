@@ -671,6 +671,10 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        // A keypad number applies in memory and is saved when the keypad closes. Leaving with it open (home,
+        // a theme or font-size change that rebuilds the screen, the system reclaiming the app) saves it here.
+        pendingWorkoutRollback?.first?.takeIf { it === activeWorkout || it === previewWorkout }
+            ?.let(::savePendingWorkoutEdit)
         stopTicker()
         unregisterReceiver(wearReceiver)
         super.onStop()
@@ -2328,7 +2332,8 @@ class MainActivity : ComponentActivity() {
             val routineExercise = exercise(exerciseIndex) ?: return
             val targets = listOfNotNull(routineExercise.sets.getOrNull(setIndex))
             val weight = if (field == SetField.WEIGHT) {
-                val parsed = if (value.isBlank()) 0.0 else value.toDoubleOrNull()
+                // A lone "." is the start of ".5", not a mistake; it counts as 0 like an empty field.
+                val parsed = if (value.isBlank() || value == ".") 0.0 else value.toDoubleOrNull()
                 if (parsed == null || !parsed.isFinite() || parsed < 0.0) {
                     Log.w(EVENT_TAG, "invalid workout weight rejected")
                     Toast.makeText(this@MainActivity, "무게는 0 이상의 숫자로 입력해 주세요", Toast.LENGTH_SHORT).show()
@@ -2607,7 +2612,9 @@ class MainActivity : ComponentActivity() {
         if (phase != "SET_COMPLETE") {
             val target = nextWorkoutTarget(workout) ?: return
             if (fields[2] != target.exerciseId || observed.setId != target.setId || observed.attemptId != target.attemptId) return
-            if (sequence > 0L && sequence < telemetrySequence) return
+            // The order key is the watch's wall clock. A small step back is a late message; a big one is the
+            // watch clock being set back, and waiting for it to catch up would freeze the live count.
+            if (sequence > 0L && sequence < telemetrySequence && telemetrySequence - sequence < TELEMETRY_CLOCK_JUMP_MS) return
             telemetrySequence = sequence
         }
 
@@ -4024,6 +4031,7 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val TELEMETRY_CLOCK_JUMP_MS = 60_000L
         private const val EVENT_TAG = "WatchCoachEvent"
         /** How long the parked detail viewer waits off screen before it is torn down. */
         private const val DETAIL_VIEWER_IDLE_MS = 30_000L

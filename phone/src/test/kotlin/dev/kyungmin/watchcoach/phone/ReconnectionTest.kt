@@ -143,6 +143,32 @@ class ReconnectionTest {
         receive.invoke(activity, WearSync.liveState("reconnect-session", "external_rotation", "외회전", 1, 2, 8, 7.5, 100, "WORKING", true))
         assertEquals(prior, line.text)
     }
+    // QA2-03: the live order key is the watch's wall clock. When the watch clock is set back (network time
+    // correction, manual change), the phone must not freeze the live count until the clock catches up again.
+    @Test fun watchClockSetBackDoesNotFreezeTheLiveCount() {
+        val store = SessionStore(app); store.saveActive(plan())
+        val activity = Robolectric.buildActivity(MainActivity::class.java).get()
+        MainActivity::class.java.getDeclaredField("sessionStore").apply { isAccessible = true }.set(activity, store)
+        val workout = MainActivity::class.java.getDeclaredMethod("restoreActiveWorkout").apply { isAccessible = true }.invoke(activity)
+        MainActivity::class.java.getDeclaredField("activeWorkout").apply { isAccessible = true }.set(activity, workout)
+        val line = dev.kyungmin.watchcoach.phone.ui.LiveLine("", "test")
+        MainActivity::class.java.getDeclaredField("wearLiveStatus").apply { isAccessible = true }.set(activity, line)
+        val receive = MainActivity::class.java.getDeclaredMethod("handleLivePayload", String::class.java).apply { isAccessible = true }
+        fun live(reps: Int, watchClockMs: Long) = WearSync.liveState("reconnect-session", "external_rotation", "외회전", 0, reps, 10,
+            5.0, 100, "WORKING", true).split('|').toMutableList().also { it[11] = watchClockMs.toString() }.joinToString("|")
+        val t = 1_800_000_000_000L
+        receive.invoke(activity, live(5, t))
+        receive.invoke(activity, live(6, t + 1_000))
+        assertEquals("6", line.text)
+        // A message delivered a moment out of order is still ignored.
+        receive.invoke(activity, live(5, t + 500))
+        assertEquals("6", line.text)
+        // The watch clock jumps back an hour mid-set: newer counts keep arriving and must show.
+        receive.invoke(activity, live(7, t + 1_000 - 3_600_000))
+        assertEquals("7", line.text)
+        receive.invoke(activity, live(8, t + 2_000 - 3_600_000))
+        assertEquals("8", line.text)
+    }
     @Test fun completionDelayedDuringPauseCannotResumeTheWorkout() {
         val store = SessionStore(app); store.saveActive(plan().copy(paused = true, phase = WorkoutPhase.PAUSED, pausedSinceMs = 500))
         val commands = mutableListOf<Pair<String, String>>()

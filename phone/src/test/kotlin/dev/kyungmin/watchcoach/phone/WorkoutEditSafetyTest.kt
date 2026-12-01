@@ -313,4 +313,36 @@ class WorkoutEditSafetyTest {
         } finally { controller.destroy() }
     }
 
+    // QA2-01: a keypad number lives in memory until the keypad closes. Leaving the app (home, a theme or
+    // font-size change that recreates the screen, the system reclaiming the app) must not drop it.
+    @Test fun keypadEditSurvivesLeavingTheScreenWithoutClosingTheKeypad() {
+        seed()
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        try {
+            actions(controller.get()).onEditValue(0, 0, SetField.WEIGHT, "25")
+            actions(controller.get()).onEditValue(0, 0, SetField.REPS, "12")
+            controller.pause().stop()
+            val saved = SessionStore(app).loadActive().getOrThrow()!!.plannedSets[0]
+            assertEquals(25.0, saved.weightKg!!, 0.0)
+            assertEquals(12, saved.targetReps)
+            controller.recreate()
+            assertEquals(25.0, routine(controller.get()).exercises[0].sets[0].weightKg!!, 0.0)
+            assertEquals(12, routine(controller.get()).exercises[0].sets[0].targetReps)
+        } finally { controller.pause().stop().destroy() }
+    }
+
+    // QA2-02: typing "." first on the weight keypad (on the way to ".5") is a number in progress, not an error.
+    @Test fun leadingDecimalPointIsAnUnfinishedNumberNotAnError() {
+        seed()
+        val controller = Robolectric.buildActivity(MainActivity::class.java).create()
+        val activity = controller.get()
+        try {
+            actions(activity).onEditValue(0, 0, SetField.WEIGHT, ".")
+            assertNull(ShadowToast.getTextOfLatestToast())
+            actions(activity).onEditValue(0, 0, SetField.WEIGHT, ".5")
+            assertTrue(actions(activity).onEditFinished())
+            assertEquals(0.5, SessionStore(app).loadActive().getOrThrow()!!.plannedSets[0].weightKg!!, 0.0)
+            assertNull(ShadowToast.getTextOfLatestToast())
+        } finally { controller.destroy() }
+    }
 }

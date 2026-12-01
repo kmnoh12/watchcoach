@@ -4,6 +4,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -26,8 +28,14 @@ enum class KIcon {
 }
 
 @Composable
-fun KIcon(icon: KIcon, tint: Color, modifier: Modifier = Modifier, size: Dp = 24.dp, filled: Boolean = false) {
-    Canvas(modifier.size(size)) { drawKIcon(icon, tint, filled) }
+fun KIcon(
+    icon: KIcon, tint: Color, modifier: Modifier = Modifier, size: Dp = 24.dp, filled: Boolean = false,
+    /** Spoken name when the icon is the whole button (TalkBack); null for icons next to their own text. */
+    contentDescription: String? = null,
+) {
+    val spoken = if (contentDescription == null) Modifier
+        else Modifier.semantics { this.contentDescription = contentDescription }
+    Canvas(modifier.size(size).then(spoken)) { drawKIcon(icon, tint, filled) }
 }
 
 private fun DrawScope.drawKIcon(icon: KIcon, tint: Color, filled: Boolean) {

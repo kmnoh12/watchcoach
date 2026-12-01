@@ -54,6 +54,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
@@ -198,7 +200,7 @@ fun ActiveWorkoutScreen(
                 )
             }
             Box(Modifier.align(Alignment.TopEnd).size(44.dp).tapClickable { actions.onExerciseInfo(activeIndex) }, contentAlignment = Alignment.Center) {
-                KIcon(KIcon.Info, KColors.Soft, size = 20.dp)
+                KIcon(KIcon.Info, KColors.Soft, size = 20.dp, contentDescription = "${exercise.name} 정보")
             }
             if (!model.isPreview) {
                 LivePanel(
@@ -492,7 +494,7 @@ private fun TopBar(model: WorkoutUiModel, now: Long, actions: WorkoutActions) {
     val elapsed = if (model.isPreview) 0L else
         ((now - model.startedAtMs - model.totalPausedMs - pausedNow) / 1000L).coerceAtLeast(0L)
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(44.dp).tapClickable { actions.onBack() }, contentAlignment = Alignment.Center) { KIcon(KIcon.Back, KColors.White, size = 26.dp) }
+        Box(Modifier.size(44.dp).tapClickable { actions.onBack() }, contentAlignment = Alignment.Center) { KIcon(KIcon.Back, KColors.White, size = 26.dp, contentDescription = "뒤로") }
         Column(Modifier.weight(1f)) {
             Text(model.routineName, color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             PageDots(model.exercises.size, model.exerciseIndex, Modifier.padding(top = 5.dp))
@@ -506,7 +508,7 @@ private fun TopBar(model: WorkoutUiModel, now: Long, actions: WorkoutActions) {
             fontWeight = FontWeight.Medium,
             modifier = Modifier.tapCombinedClickable(hapticOnClick = false, onClick = {}, enabled = !model.isPreview, onLongClick = { actions.onTogglePause() }).padding(horizontal = 8.dp),
         )
-        Box(Modifier.size(44.dp).tapClickable { actions.onMenu() }, contentAlignment = Alignment.Center) { KIcon(KIcon.Dots, KColors.Muted, size = 22.dp) }
+        Box(Modifier.size(44.dp).tapClickable { actions.onMenu() }, contentAlignment = Alignment.Center) { KIcon(KIcon.Dots, KColors.Muted, size = 22.dp, contentDescription = "운동 메뉴") }
     }
 }
 
@@ -694,8 +696,9 @@ private fun SetRow(
             Cell(set.label, Modifier.weight(SetWeights[0]), if (isCurrent) KColors.Sage else KColors.Muted, null, onLabel, sub = set.previous, grow = grow)
             if (weighted) Cell(set.weightText, Modifier.weight(SetWeights[1]), KColors.White, editingField == SetField.WEIGHT, onWeight, editValue = editValue, onEditValueChange = onEditValueChange, grow = grow)
             Cell(set.reps?.let { if (set.hold) dev.kyungmin.watchcoach.core.HoldExercise.time(it) else it.toString() } ?: "—", Modifier.weight(SetWeights[2]), KColors.White, editingField == SetField.REPS, onReps, sub = if (set.estimated) "추정" else null, editValue = editValue, onEditValueChange = onEditValueChange, grow = grow)
-            CheckCell(set.completed, half = set.halfDone, modifier = Modifier.weight(SetWeights[3]).padding(horizontal = 4.dp).height(40.dp * grow).tapClickable { onCheck() }, highlighted = isCurrent, grow = grow)
-            Box(Modifier.weight(SetWeights[4]).tapClickable { onMore() }, contentAlignment = Alignment.Center) { KIcon(KIcon.Dots, KColors.Muted, size = 18.dp) }
+            CheckCell(set.completed, half = set.halfDone, modifier = Modifier.weight(SetWeights[3]).padding(horizontal = 4.dp).height(40.dp * grow)
+                .semantics { contentDescription = "${if (set.label == "W") "웜업" else "${set.label}세트"} ${if (set.completed) "완료됨" else "완료"}" }.tapClickable { onCheck() }, highlighted = isCurrent, grow = grow)
+            Box(Modifier.weight(SetWeights[4]).tapClickable { onMore() }, contentAlignment = Alignment.Center) { KIcon(KIcon.Dots, KColors.Muted, size = 18.dp, contentDescription = "${if (set.label == "W") "웜업" else "${set.label}세트"} 메뉴") }
         }
         if (isCurrent) {
             Box(Modifier.align(Alignment.CenterStart).width(2.dp).height(20.dp * grow)

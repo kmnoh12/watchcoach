@@ -109,13 +109,13 @@ fun RoutineDetailScreen(
                 Column {
                     Row(Modifier.fillMaxWidth().height(58.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(54.dp, 58.dp).pressable(actions.back), contentAlignment = Alignment.Center) {
-                            KIcon(KIcon.Back, KColors.White, size = 28.dp)
+                            KIcon(KIcon.Back, KColors.White, size = 28.dp, contentDescription = "뒤로")
                         }
                         Text(title, color = KColors.White, fontSize = 28.sp, fontWeight = FontWeight.Medium, maxLines = 1,
                             overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         if (onRename != null) {
                             Box(Modifier.size(44.dp, 58.dp).pressable(onRename), contentAlignment = Alignment.Center) {
-                                KIcon(KIcon.Edit, KColors.Muted, size = 20.dp)
+                                KIcon(KIcon.Edit, KColors.Muted, size = 20.dp, contentDescription = "루틴 이름 바꾸기")
                             }
                         }
                         Spacer(Modifier.weight(1f))
@@ -265,10 +265,10 @@ private fun ExerciseRow(
             )
         }
         Box(Modifier.size(38.dp, 48.dp).tapClickable(onInfo), contentAlignment = Alignment.Center) {
-            KIcon(KIcon.Info, KColors.Muted, size = 20.dp)
+            KIcon(KIcon.Info, KColors.Muted, size = 20.dp, contentDescription = "${row.name} 정보")
         }
         Box(Modifier.size(40.dp, 48.dp).tapClickable(onMenu), contentAlignment = Alignment.Center) {
-            KIcon(KIcon.Dots, if (showHandle) KColors.Accent else KColors.Muted, size = 22.dp)
+            KIcon(KIcon.Dots, if (showHandle) KColors.Accent else KColors.Muted, size = 22.dp, contentDescription = "${row.name} 메뉴")
         }
     }
 }
