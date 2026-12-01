@@ -659,18 +659,20 @@ def build_leg_press_45(clip):
     moving.append(make_tube_obj("sled_cross_top", [-0.40, -0.35, 0.89], [0.40, -0.35, 0.89], 0.060, FRAME_BLACK))
     for s, tag in ((-1, "l"), (1, "r")):
         moving.append(make_tube_obj(f"sled_brace_{tag}", [s * 0.42, -0.18, 0.69], [s * 0.34, -0.34, 0.88], 0.056, FRAME_BLACK))
-    # Wide textured dark footplate (exact existing contact surface at foot_surface: c0=(0, -0.133, +0.736))
-    fp_rot = Rotation.from_euler("x", np.radians(45.0)).as_matrix()
-    fp_c = np.array([0.0, -0.212, 0.815])
+    # Wide textured dark footplate facing the user's soles (normal along (0, +0.707, -0.707), contact face at n45=-0.600)
+    fp_rot = Rotation.from_euler("x", np.radians(-45.0)).as_matrix()
+    fp_c = np.array([0.0, -0.151, 0.754])
     moving.append(make_oriented_box("footplate", fp_c, [0.80, 0.060, 0.62], fp_rot, FRAME_BLACK, bevel=0.008))
-    moving.append(make_oriented_box("foot_surface", fp_c + np.array([0.0, 0.032, -0.032]), [0.74, 0.014, 0.56], fp_rot, FOOT_TREAD, bevel=0.003))
+    moving.append(make_oriented_box("foot_surface", fp_c + fp_rot @ np.array([0.0, 0.030, 0.0]), [0.74, 0.014, 0.56], fp_rot, FOOT_TREAD, bevel=0.003))
     for k in range(-3, 4):
-        p_rib = fp_c + fp_rot @ np.array([0.0, 0.040, k * 0.075])
+        p_rib = fp_c + fp_rot @ np.array([0.0, 0.037, k * 0.075])
         moving.append(make_oriented_box(f"foot_rib_{k+3}", p_rib, [0.70, 0.006, 0.012], fp_rot, FRAME_DARK, bevel=0.001))
     # Top grab handle bar above footplate (DRAX/Bolt detail)
-    moving.append(make_tube_obj("footplate_top_bar", [-0.26, -0.40, 1.03], [0.26, -0.40, 1.03], 0.030, CHROME))
+    bar_c = fp_c + fp_rot @ np.array([0.0, 0.0, 0.37])
+    stem_bot = fp_c + fp_rot @ np.array([0.0, 0.0, 0.30])
+    moving.append(make_tube_obj("footplate_top_bar", [-0.26, bar_c[1], bar_c[2]], [0.26, bar_c[1], bar_c[2]], 0.030, CHROME))
     for s, tag in ((-1, "l"), (1, "r")):
-        moving.append(make_tube_obj(f"footplate_bar_stem_{tag}", [s * 0.24, -0.36, 0.96], [s * 0.24, -0.40, 1.03], 0.028, FRAME_DARK))
+        moving.append(make_tube_obj(f"footplate_bar_stem_{tag}", [s * 0.24, stem_bot[1], stem_bot[2]], [s * 0.24, bar_c[1], bar_c[2]], 0.028, FRAME_DARK))
 
     # Twin outward chrome plate loading horns + 20kg loaded_plate + collar
     for s in (-1, 1):
