@@ -90,4 +90,29 @@ class WorkoutUnitTest {
             assertTrue(line(0, hold), line(0, hold).startsWith("지난번 50lb × "))
         } finally { controller.pause().stop().destroy() }
     }
+
+    // Night review 2026-12-02: a record broken on a kg exercise was worded in lb once any other exercise was in lb.
+    @Test fun recordOfAKgExerciseStaysInKgWhileAnotherExerciseIsInPounds() {
+        ExerciseHistoryStore(app).add(ExerciseLog("seated_row", 0, listOf(LoggedSet(30.0, 10)), "older", 0))
+        seed()
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            actions(activity).onToggleUnit(0) // lat pulldown -> lb; seated row stays kg
+            val routine = field(workout(activity), "routine") as WorkoutRoutine
+            routine.exercises[1].sets[0].apply { completed = true; performedReps = 10 }
+            // The live banner and the result screen right after finishing both word it per exercise.
+            MainActivity::class.java.declaredMethods.single { it.name == "recordHistory" }.apply { isAccessible = true }
+                .invoke(activity, workout(activity))
+            @Suppress("UNCHECKED_CAST")
+            val live = field(activity, "lastWorkoutRecords") as List<dev.kyungmin.watchcoach.phone.ui.RecordUi>
+            assertTrue(live.toString(), live.first { it.name == "시티드 로우" }.headline.endsWith("kg"))
+            MainActivity::class.java.declaredMethods.single { it.name == "finishWorkout" }.apply { isAccessible = true }
+                .invoke(activity)
+            @Suppress("UNCHECKED_CAST")
+            val records = field(activity, "lastWorkoutRecords") as List<dev.kyungmin.watchcoach.phone.ui.RecordUi>
+            val row = records.first { it.name == "시티드 로우" }
+            assertTrue(row.toString(), row.headline.endsWith("kg"))
+        } finally { controller.pause().stop().destroy() }
+    }
 }

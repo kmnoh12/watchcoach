@@ -1427,8 +1427,10 @@ class MainActivity : ComponentActivity() {
             lastWorkoutResult = result
             val store = FinishedWorkoutStore(this)
             val pounds = store.usePounds(result.sessionId)
+            // The session flag only says "some exercise in lb"; the latest workout still has its per-exercise choice.
+            val poundExercises = runCatching { WorkoutUnitStore(this).poundExercises(result.sessionId) }.getOrDefault(emptySet())
             lastWorkoutRecords = store.recordHits(result.sessionId).map { (name, hit) ->
-                recordDisplay(name, hit, pounds)
+                recordDisplay(name, hit, if (poundExercises.isEmpty()) pounds else hit.exerciseId in poundExercises)
             }
         }
         if (lastWorkoutResult?.sessionId == result.sessionId) persistLastWorkoutResult(result)
@@ -2064,7 +2066,8 @@ class MainActivity : ComponentActivity() {
         val base = recordBase ?: FinishedWorkoutStore(this).historyForRecords().also { recordBase = it }
         val hit = recordTracker.pick(PersonalRecords.detect(base, log)) ?: return
         recordBannerState = RecordBannerUi(++recordBannerSeq,
-            RecordPresentation.record(workout.routine.exercises[exerciseIndex].exercise.name, hit, workout.usePounds))
+            RecordPresentation.record(workout.routine.exercises[exerciseIndex].exercise.name, hit,
+                usesPounds(workout, workout.routine.exercises[exerciseIndex].exercise.id)))
         recordBannerAtMs = System.currentTimeMillis()
         val snapshot = workoutSnapshot(workout)
         snapshot.plannedSets.firstOrNull { SetIdentity.completionKey(snapshot.sessionId, it) == key }
@@ -2082,7 +2085,7 @@ class MainActivity : ComponentActivity() {
             if (log.sets.none { it.completed && it.repsEntered }) return@forEach
             val item = workout.routine.exercises[log.exerciseIndex]
             PersonalRecords.detect(previous, log).forEach { hit ->
-                newRecords += recordDisplay(item.exercise.name, hit, workout.usePounds)
+                newRecords += recordDisplay(item.exercise.name, hit, usesPounds(workout, item.exercise.id))
             }
             historyCache = historyStore.add(log)
         }
