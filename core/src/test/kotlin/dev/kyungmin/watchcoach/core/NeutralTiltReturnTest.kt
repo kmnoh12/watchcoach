@@ -6,7 +6,7 @@ import kotlin.test.*
 class NeutralTiltReturnTest {
     // Independent wrist fixture: one lift moves around a curved loop of gravity directions. Its
     // top and hang coincide exactly. Only the descent traces the same loop backwards.
-    private class Set(version: Int? = null, private val mount: Double = 0.0) {
+    private class Set(version: Int? = null, private val mount: Double = 0.0, standing: Boolean = false) {
         private val profile = ExerciseTrackingProfiles.resolve("neutral_grip_pull_up")
         val detector = ProfiledMotionRepDetector(if (version == null) profile else TrackingProfileSnapshot.decode(
             TrackingProfileSnapshot.encode(profile.copy(id = "cycle-axis-return-family-v$version"))))
@@ -15,7 +15,15 @@ class NeutralTiltReturnTest {
         val starts = mutableListOf<Long>()
         var omit: LongRange = LongRange.EMPTY
         private var last = doubleArrayOf(0.0, 0.0, 9.81)
-        init { detector.beginCounting(); hold(100) }
+        init {
+            detector.beginCounting()
+            if (standing) {
+                detector.prime(List(85) {
+                    now += 20_000_000
+                    SensorSample(now, 0f, 0f, 9.81f, 0f, 0f, 0f, 3)
+                })
+            } else hold(100)
+        }
         private fun sample(x: Double, y: Double, z: Double, stale: Boolean = false, rate: Double = 0.0) {
             last = doubleArrayOf(x, y, z)
             now += 20_000_000L
@@ -112,6 +120,22 @@ class NeutralTiltReturnTest {
                 assertTrue(s.starts.last() > s.omit.last)
             }
             assertTrue(s.detector.finishAll().isEmpty())
+        }
+    }
+
+    @Test fun standingPreparationDoesNotBlockTiltRecoveryAtTheHang() {
+        for (mount in listOf(-.55, .8)) {
+            val s = Set(mount = mount, standing = true)
+            s.now += 500_000_000L
+            s.hold(12)
+            repeat(3) { i ->
+                s.leg(true)
+                s.hold(10)
+                assertEquals(i, s.hits.size, "lift at mount $mount")
+                s.leg(false)
+                s.hold(12)
+                assertEquals(i + 1, s.hits.size, "return at mount $mount")
+            }
         }
     }
 

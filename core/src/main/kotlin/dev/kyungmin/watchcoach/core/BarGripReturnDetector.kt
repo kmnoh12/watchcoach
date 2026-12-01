@@ -11,17 +11,18 @@ import kotlin.math.sqrt
 internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfile, useNeutralTilt: Boolean = false,
                                      recoverTiltPhase: Boolean = false, private val requireDeparture: Boolean = false,
                                      private val countThroughCenter: Boolean = false,
-                                     private val requireCompletedReturn: Boolean = false) {
+                                     private val requireCompletedReturn: Boolean = false, learnPreparedHang: Boolean = false) {
     private companion object {
         const val QUIET = 0.16 // rad/s; below this, do not integrate stationary bias/noise
         const val MIN_LEG = 0.23 // radians of observable one-way wrist travel
         const val PATH_TOLERANCE = 0.14 // fraction of one-way travel, including endpoint misclosure
         const val MAX_GAP = 450_000_000L
-        const val HANG_COS = 0.992546 // within 7 degrees of observed preparation gravity after loss
+        const val HANG_COS = 0.992546 // within 7 degrees of known hang gravity after loss
     }
 
     private val setup = StartPoseStabilityGate(StartPoseGateConfig(stableDurationMs = StartPoseGateConfig.WORKOUT_HOLD_MS,
         requireSetupMotion = false, maxGyroMagnitude = QUIET, maxSampleGapMs = 150))
+    private val workingHang = if (learnPreparedHang) PreparedPullUpHang(QUIET) else null
     private val bias = DoubleArray(3)
     private val hang = DoubleArray(3)
     private var n = 0
@@ -29,6 +30,7 @@ internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfil
         private set
     private var unanchoredStart = false
     private var lastNs = 0L
+    private var previousSample: SensorSample? = null
     private var lost = false
     // Trunk work may instead be observable in translation. Claim it only after a measured angular
     // excursion from the prepared pose. Keep that direction: gravity cannot distinguish yaw endpoints.
@@ -53,6 +55,8 @@ internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfil
         else trace.firstOrNull()?.t?.takeIf { trace.last().arc >= MIN_LEG }
 
     fun reset() {
+        workingHang?.reset()
+        previousSample = null
         setup.reset(); anchored = false; unanchoredStart = false; lost = false; lastNs = 0L; n = 0
         tilt?.reset(); gyroChosen = false; needsHandoffHold = false
         departure = null; quietAtOrigin = false; incomingArc = 0.0
@@ -75,6 +79,7 @@ internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfil
         val a = doubleArrayOf(s.accelerationX.toDouble(), s.accelerationY.toDouble(), s.accelerationZ.toDouble())
         for (i in 0..2) { bias[i] += (g[i] - bias[i]) / n; hang[i] += (a[i] - hang[i]) / n }
         anchored = observation.ready
+        if (anchored && preparing) workingHang?.prepare()
         lastNs = s.timestampNs
     }
 
@@ -87,16 +92,32 @@ internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfil
         rotating = false
         if (s.sensorAccuracy == 0 || !rate.isFinite() || gap > MAX_GAP ||
             trace.isNotEmpty() && t - trace.first().t > profile.maximumRepMs * 1_000_000L) {
+            previousSample = null
+            workingHang?.interrupt(strokeInProgress())
             clearStroke(); lost = true
             quietAtOrigin = false; incomingArc = 0.0
             tilt?.lose(sensorGap = gap > MAX_GAP && s.sensorAccuracy != 0 && rate < QUIET)
             if (needsHandoffHold) setup.reset()
             return null
         }
+        val previous = previousSample
+        if (workingHang != null) previousSample = s
+        when (workingHang?.observe(s, hang, trace.isNotEmpty() || (!lost && tilt?.inProgressOrLost == true))) {
+            PreparedPullUpHang.Observation.SETTLING -> return null
+            PreparedPullUpHang.Observation.ANCHORED -> {
+                clearStroke()
+                tilt?.reset()
+                gyroChosen = false
+                lost = false
+                needsHandoffHold = false
+                return null
+            }
+            else -> Unit
+        }
         if (tilt != null && !gyroChosen) {
             if (rate < QUIET) {
                 lost = false // The tilt path owns its hang and lift-phase checks after loss.
-                return tilt.add(s, gap, hang)
+                return tilt.add(s, gap, hang)?.also { workingHang?.reset() }
             }
             // Give the gyro exclusive ownership. Never splice half a tilt stroke into a gyro stroke.
             needsHandoffHold = tilt.inProgressOrLost
@@ -141,9 +162,14 @@ internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfil
             if (countThroughCenter && event == null) event = splitAtCenter(p, trace.last(), rate)
             lastX = x; lastY = y; lastZ = z; lastRate = rate
         }
-        if (event != null) confirmedReturn = true
+        if (event != null) {
+            confirmedReturn = true
+            workingHang?.rememberReturn(if (quiet) s else previous, hang)
+        }
         return event
     }
+
+    private fun strokeInProgress(): Boolean = trace.isNotEmpty() || tilt?.inProgressOrLost == true
 
     // A twist can return through center at full speed. Split the sample at that crossing
     // so its remaining travel starts the opposite excursion without an artificial pause.

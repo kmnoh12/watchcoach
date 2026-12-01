@@ -9,8 +9,10 @@ import kotlin.math.sqrt
  * residual across all axes are evidence of a return, not just two equal-sized peaks.
  * The signed integrals cancel on a retraced path; they are not a reconstructed body pose.
  */
-internal class ChinUpReturnDetector(private val profile: ExerciseTrackingProfile) {
+internal class ChinUpReturnDetector(private val profile: ExerciseTrackingProfile, learnPreparedHang: Boolean = false) {
+    private val workingHang = if (learnPreparedHang) PreparedPullUpHang(ACTIVE_RAD_S) else null
     private var lastNs = 0L
+    private var previousSample: SensorSample? = null
     private var startNs = 0L
     private var turnNs = 0L
     private var lastActiveNs = 0L
@@ -27,6 +29,8 @@ internal class ChinUpReturnDetector(private val profile: ExerciseTrackingProfile
     val candidateStartNs: Long? get() = startNs.takeIf { outward >= MIN_STROKE_RAD }
 
     fun beginCounting() {
+        workingHang?.reset()
+        previousSample = null
         clearStroke()
         lastNs = 0L
         waitForHang = false
@@ -35,7 +39,7 @@ internal class ChinUpReturnDetector(private val profile: ExerciseTrackingProfile
     }
 
     fun prime(samples: Iterable<SensorSample>) {
-        // Only the stationary preparation window establishes bias and the hang direction.
+        // Stationary preparation supplies gyro bias and the initial gravity reference.
         var n = 0
         for (s in samples) {
             if (s.sensorAccuracy == 0 || s.timestampNs <= lastNs) continue
@@ -49,6 +53,7 @@ internal class ChinUpReturnDetector(private val profile: ExerciseTrackingProfile
             }
             lastNs = s.timestampNs
         }
+        if (n > 0) workingHang?.prepare()
     }
 
     fun add(s: SensorSample): ProfiledMotionRepEvent? {
@@ -61,9 +66,22 @@ internal class ChinUpReturnDetector(private val profile: ExerciseTrackingProfile
         val rate = norm(g)
         if (s.sensorAccuracy == 0 || !rate.isFinite() || gap > MAX_GAP_NS ||
             startNs > 0L && t - startNs > profile.maximumRepMs * 1_000_000L) {
+            previousSample = null
+            workingHang?.interrupt(startNs > 0L)
             clearStroke()
             waitForHang = true
             return null
+        }
+        val previous = previousSample
+        if (workingHang != null) previousSample = s
+        when (workingHang?.observe(s, hang, startNs > 0L)) {
+            PreparedPullUpHang.Observation.SETTLING -> return null
+            PreparedPullUpHang.Observation.ANCHORED -> {
+                clearStroke()
+                waitForHang = false
+                return null
+            }
+            else -> Unit
         }
         if (waitForHang) {
             // A descent immediately after a dropout is not the start of a new ascent.
@@ -78,7 +96,11 @@ internal class ChinUpReturnDetector(private val profile: ExerciseTrackingProfile
                 if (norm(a) in 6.0..14.0) a.copyInto(hang)
             }
             if (turnNs != 0L && t - lastActiveNs >= SETTLED_NS) {
-                completedReturn()?.let { clearStroke(); return it }
+                completedReturn()?.let {
+                    workingHang?.rememberReturn(s, hang)
+                    clearStroke()
+                    return it
+                }
             }
             return null
         }
@@ -88,6 +110,7 @@ internal class ChinUpReturnDetector(private val profile: ExerciseTrackingProfile
             if (turnNs != 0L) {
                 // No bottom pause: this sample opens the next stroke, not the preceding one.
                 event = completedReturn()
+                if (event != null) workingHang?.rememberReturn(previous, hang)
                 clearStroke()
             } else if (outward >= MIN_STROKE_RAD) {
                 turnNs = lastActiveNs
@@ -133,7 +156,7 @@ internal class ChinUpReturnDetector(private val profile: ExerciseTrackingProfile
         const val MATCH_FRACTION = 0.8
         const val RESIDUAL_FRACTION = 0.15
         const val CLOSURE_RAD = 0.07
-        const val HANG_COS = 0.992546 // within 7 degrees of preparation gravity, after a gap only
+        const val HANG_COS = 0.992546 // within 7 degrees of known hang gravity, after a gap only
         const val SETTLED_NS = 80_000_000L
         const val MAX_GAP_NS = 450_000_000L
     }

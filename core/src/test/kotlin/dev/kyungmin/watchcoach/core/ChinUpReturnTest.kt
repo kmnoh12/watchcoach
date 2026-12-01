@@ -110,6 +110,43 @@ class ChinUpReturnTest {
         assertEquals(1, set.live.size)
     }
 
+    @Test fun standingPreparationDoesNotBlockRecoveryAtTheHang() {
+        for (id in listOf("chin_up", "assisted_chin_up")) {
+            val set = SetReplay(id)
+            set.tilt = .7
+            set.hold(12)
+            set.t += 500_000_000L
+            set.hold(8)
+            repeat(3) { i ->
+                set.stroke(up = true)
+                set.hold(10)
+                assertEquals(i, set.live.size, "$id lift")
+                set.stroke(up = false)
+                set.hold(12)
+                assertEquals(i + 1, set.live.size, "$id return")
+            }
+        }
+    }
+
+    @Test fun aLongTopHoldAcrossTheFirstGapCannotBecomeTheHang() {
+        val set = SetReplay("chin_up")
+        set.stroke(up = true)
+        set.tilt = .7
+        set.hold(70)
+        set.t += 500_000_000L
+        set.hold(70)
+        set.stroke(up = false)
+        set.tilt = 0.0
+        set.hold(12)
+        assertTrue(set.live.isEmpty())
+        set.stroke(up = true)
+        set.hold(12)
+        assertTrue(set.live.isEmpty(), "the new lift cannot complete the interrupted descent")
+        set.stroke(up = false)
+        set.hold(12)
+        assertEquals(1, set.live.size)
+    }
+
     @Test fun frozenV1ChinUpSnapshotStillReplaysItsOriginalPeaks() {
         val set = SetReplay("chin_up", frozen = true)
         repeat(12) { set.stroke(up = true); set.stroke(up = false) }

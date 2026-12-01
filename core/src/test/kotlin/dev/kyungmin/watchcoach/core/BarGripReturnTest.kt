@@ -15,12 +15,13 @@ class BarGripReturnTest {
         val counter = ProfiledMotionRepDetector(if (version != null) TrackingProfileSnapshot.decode(
             TrackingProfileSnapshot.encode(p.copy(id = "cycle-axis-return-family-v$version"))) else p)
         var now = 0L
+        var hangTilt = 0.0
         val events = mutableListOf<Long>()
         // Two different angular directions on the way up; the return retraces BOTH.
         // The first direction reverses before the top. Durations need not match on the way down.
         private fun sample(gx: Double, gy: Double): SensorSample {
             now += 20_000_000L
-            return SensorSample(now, 0f, -9.81f, 0f, gx.toFloat(), gy.toFloat(), 0f, 3)
+            return SensorSample(now, (9.81 * sin(hangTilt)).toFloat(), (-9.81 * cos(hangTilt)).toFloat(), 0f, gx.toFloat(), gy.toFloat(), 0f, 3)
         }
         init {
             counter.beginCounting()
@@ -69,6 +70,43 @@ class BarGripReturnTest {
         assertTrue(set.events.isEmpty())
         set.leg(true); set.leg(false); set.hold(15)
         assertEquals(1, set.events.size)
+    }
+
+    @Test fun standingPreparationDoesNotBlockRecoveryAtTheHang() {
+        for (id in grips) for (hangSamplesBeforeGap in listOf(0, 12)) {
+            val set = Replay(id)
+            set.hangTilt = .7
+            set.hold(hangSamplesBeforeGap)
+            set.now += 500_000_000L
+            // The quiet-gyro neutral path has no lift-direction witness before its first rep.
+            set.hold(if (id == "neutral_grip_pull_up" && hangSamplesBeforeGap > 0) 70 else 10)
+            repeat(3) { i ->
+                set.leg(true)
+                set.hold(10)
+                assertEquals(i, set.events.size, "$id lift")
+                set.leg(false)
+                set.hold(12)
+                assertEquals(i + 1, set.events.size, "$id return")
+            }
+        }
+    }
+
+    @Test fun aContinuousFirstReturnSuppliesTheHangForTheNextGap() {
+        val set = Replay("pull_up")
+        set.hangTilt = .7
+        set.leg(true, loop = true)
+        set.leg(false, loop = true)
+        set.leg(true, fraction = .05, loop = true)
+        assertEquals(1, set.events.size)
+
+        set.now += 500_000_000L
+        set.hold(10)
+        set.leg(true, loop = true)
+        set.hold(10)
+        assertEquals(1, set.events.size)
+        set.leg(false, loop = true)
+        set.hold(10)
+        assertEquals(2, set.events.size)
     }
 
     @Test fun frozenPeaksAreNotReinterpretedAsReturns() {
