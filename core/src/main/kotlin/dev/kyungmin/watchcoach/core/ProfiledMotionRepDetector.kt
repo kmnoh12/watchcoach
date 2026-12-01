@@ -28,7 +28,7 @@ enum class MotionFamily {
             MULTI_AXIS_RETURN -> "multi-axis-return-family-v4"
             ARC_RETURN -> "arc-return-family-v1"
             FOREARM_ROTATION -> "forearm-rotation-family-v4"
-            CYCLE_AXIS_RETURN -> "cycle-axis-return-family-v12"
+            CYCLE_AXIS_RETURN -> "cycle-axis-return-family-v13"
             UNOBSERVABLE_MANUAL -> "manual-required-v3"
         }
 
@@ -50,7 +50,7 @@ enum class MotionFamily {
             "cycle-axis-return-family-v2", "cycle-axis-return-family-v3", "cycle-axis-return-family-v4",
             "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7",
             "cycle-axis-return-family-v8", "cycle-axis-return-family-v9", "cycle-axis-return-family-v10",
-            "cycle-axis-return-family-v11",
+            "cycle-axis-return-family-v11", "cycle-axis-return-family-v12",
         ))
 
     val displayLabel: String
@@ -139,6 +139,12 @@ class ProfiledMotionRepDetector(
         private val TRUNK_RETURNS = setOf("sit_up", "decline_sit_up", "crunch", "cable_crunch", "cable_seated_crunch",
             "cable_standing_crunch", "russian_twist", "woodchopper_cable", "ab_wheel_rollout", "pallof_press")
 
+        /** The load rides on the torso (back, front rack, overhead, elbows, chest), so the wrist rises and
+         * falls with the body and tilts with the trunk. Hanging-dumbbell squats tilt the wrist ~3 deg and stay
+         * on the cycle-axis path; plain and front squat already count on their returns there. */
+        private val TORSO_LOADED_SQUATS = setOf("barbell_squat", "box_squat", "dumbbell_goblet_squat",
+            "overhead_squat", "smith_squat", "zercher_squat")
+
         private val FIXED_HAND_PRESS_RETURNS = setOf(
             "decline_push_up", "diamond_push_up", "chest_dip", "weighted_dip", "assisted_dip",
         )
@@ -201,7 +207,9 @@ class ProfiledMotionRepDetector(
         TranslationPressRepDetector(profile, rotateGravityByGyro = profile.exerciseId in GYRO_GRAVITY_PUSHDOWNS) else null
     private val hingeCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN && profile.exerciseId in HINGE_DISPLACEMENT)
         HingeDisplacementRepDetector() else null
-    private val gobletCounter = if (cycleVersion >= 6 && profile.exerciseId == "goblet_squat") GobletSquatReturnDetector(profile) else null
+    private val gobletCounter = if (cycleVersion >= 6 && profile.exerciseId == "goblet_squat" ||
+        cycleVersion >= 13 && profile.exerciseId in TORSO_LOADED_SQUATS) GobletSquatReturnDetector(profile,
+        settleOnSpin = cycleVersion >= 13, chainRejectedReturn = cycleVersion >= 13) else null
     // Other pull-up grips have different within-stroke reversals. Frozen v1 keeps its peak detector.
     private val chinCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN && !legacyLobes &&
         profile.exerciseId in setOf("chin_up", "assisted_chin_up")) ChinUpReturnDetector(profile, learnPreparedHang = cycleVersion >= 12) else null

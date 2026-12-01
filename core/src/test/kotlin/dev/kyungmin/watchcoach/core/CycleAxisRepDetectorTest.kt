@@ -127,7 +127,7 @@ class CycleAxisRepDetectorTest {
             "chin_up", "one_arm_cable_row", "machine_lateral_raise", "conventional_deadlift", "goblet_squat", "crunch")) {
             val profile = ExerciseTrackingProfiles.resolve(id)
             assertEquals(MotionFamily.CYCLE_AXIS_RETURN, profile.family, id)
-            assertEquals("cycle-axis-return-family-v12", profile.id, id)
+            assertEquals("cycle-axis-return-family-v13", profile.id, id)
         }
         assertEquals(MotionFamily.PULL_RETURN, ExerciseTrackingProfiles.resolve("lat_pull_down").family)
     }

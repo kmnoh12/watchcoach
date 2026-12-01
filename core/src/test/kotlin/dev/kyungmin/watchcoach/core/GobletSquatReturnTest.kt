@@ -8,17 +8,19 @@ import kotlin.test.*
 /** A vertical rail with an analytic acceleration, unrelated to the app clip. Negative travel goes down.
  * Change depth, speed, grip angle, and holds independently; the detector gets no height or timing labels. */
 class GobletSquatReturnTest {
-    private class Rail(version: Int? = null, val mount: Double = .6, setupNoise: Double = 0.0) {
-        val profile = ExerciseTrackingProfiles.resolve("goblet_squat")
+    private class Rail(version: Int? = null, val mount: Double = .6, setupNoise: Double = 0.0, id: String = "goblet_squat") {
+        val profile = ExerciseTrackingProfiles.resolve(id)
         val detector = ProfiledMotionRepDetector(if (version == null) profile else TrackingProfileSnapshot.decode(
             TrackingProfileSnapshot.encode(profile.copy(id = "cycle-axis-return-family-v$version"))))
         val hits = mutableListOf<Pair<Long, ProfiledMotionRepEvent>>()
         var now = 1_000_000_000L
         var gap = LongRange.EMPTY
+        /** Deterministic force disturbance added on top of the motion, e.g. a sensor noise sequence. */
+        var forceNoise: (Long) -> Double = { 0.0 }
         fun sample(az: Double, horizontal: Double = 0.0, pitch: Double = mount, gyro: Double = 0.0, accuracy: Int = 3) {
             now += 20_000_000L
             if (now in gap) return
-            val f = 9.80665 + az
+            val f = 9.80665 + az + forceNoise(now)
             detector.add(SensorSample(now, (cos(pitch)*horizontal - sin(pitch)*f).toFloat(), 0f,
                 (sin(pitch)*horizontal + cos(pitch)*f).toFloat(), 0f, gyro.toFloat(), 0f, accuracy))?.let { hits += now to it }
         }
@@ -184,6 +186,57 @@ class GobletSquatReturnTest {
         r.hold(80); r.leg(-.48, 72); r.leg(.19, 54)
         assertTrue(r.hits.isEmpty()); assertNull(r.detector.finish())
         assertTrue(r.detector.finishAll().isEmpty())
+    }
+
+    private val torsoLoaded = listOf("barbell_squat", "box_squat", "dumbbell_goblet_squat", "overhead_squat", "smith_squat", "zercher_squat")
+
+    @Test fun torsoLoadedSquatsCountEachStandingReturnFromV13Only() {
+        for (id in torsoLoaded) {
+            val r = Rail(id = id)
+            val windows = (0 until 6).map {
+                r.leg(-.46, 65) { _, speed -> .28*speed }; val turn = r.now
+                r.leg(.46, 65) { _, speed -> -.28*speed }; turn..r.now + 250_000_000L
+            }
+            r.hold(120)
+            assertEquals(List(6) { 1 }, windows.map { w -> r.hits.count { it.first in w } }, id)
+            assertEquals(6, r.hits.size, id); assertTrue(r.detector.finishAll().isEmpty())
+        }
+        // Saved v12 keeps the cycle-axis path for these exercises, and hanging dumbbells keep it at v13.
+        for ((id, version) in torsoLoaded.map { it to 12 } + torsoLoaded.map { it to null } + listOf("dumbbell_squat" to null)) {
+            val g = Rail(version, id = id); g.leg(-.46, 65) { _, speed -> .28*speed }
+            val goblet = version == null && id in torsoLoaded
+            assertEquals(goblet, g.detector.candidateStartNs != null, "$id v$version: an observed descent candidate")
+        }
+    }
+
+    @Test fun aWristThatStoppedRotatingFinishesTheLastRepThroughForceNoise() {
+        // After the last standing return the wrist is still, but the force sequence keeps crossing the quiet
+        // threshold. v13 finishes on the stopped rotation; v12 waits for force quiet and misses the window.
+        val hits = listOf(13, 12).map { version ->
+            val r = Rail(version)
+            var standing = Long.MAX_VALUE
+            r.forceNoise = { t -> if (t <= standing) 0.0 else if ((t / 20_000_000L) % 4 == 0L) .5 else 0.0 }
+            repeat(4) { r.leg(-.46, 65) { _, speed -> .28*speed }; r.leg(.46, 65) { _, speed -> -.28*speed } }
+            standing = r.now; r.hold(150)
+            r.hits.count { it.first in standing - 1_300_000_000L..standing + 250_000_000L } to r.hits.map { (it.first - standing)/1_000_000L }
+        }
+        assertEquals(listOf(1, 0), hits.map { it.first }, hits.toString())
+    }
+
+    @Test fun aRejectedStrokeHandsItsWristReversalToTheNextDescent() {
+        // Rep 3 rises only 34 of 46 cm and goes straight back down. It is never counted, and neither is the
+        // rep that started part-way up. v12 then stayed disarmed for the rest of the continuous set.
+        val counts = listOf(13, 12).map { version ->
+            val r = Rail(version)
+            val windows = (0 until 6).map { rep ->
+                r.leg(if (rep == 3) -.34 else -.46, 65) { _, speed -> .28*speed }; val turn = r.now
+                r.leg(if (rep == 2) .34 else .46, 65) { _, speed -> -.28*speed }; turn..r.now + 250_000_000L
+            }
+            r.hold(120); assertTrue(r.detector.finishAll().isEmpty())
+            windows.map { w -> r.hits.count { it.first in w } } to r.hits.size
+        }
+        assertEquals(listOf(1, 1, 0, 0, 1, 1) to 4, counts[0])
+        assertEquals(listOf(1, 1, 0, 0, 0, 0) to 2, counts[1])
     }
 
     @Test fun savedV5RetainsTheSlowRailMiss() {

@@ -6,8 +6,20 @@ import kotlin.math.sqrt
 
 /** Kettlebell held at the chest: look for a descent and a matching rise, not an acceleration peak.
  * Specific-force magnitude minus its standing value approximates vertical acceleration for this
- * largely vertical movement. It is not a world-space position or a squat-form measurement. */
-internal class GobletSquatReturnDetector(profile: ExerciseTrackingProfile) {
+ * largely vertical movement. It is not a world-space position or a squat-form measurement.
+ *
+ * [settleOnSpin]: once the return angle has stayed the lowest for 85 ms and the wrist stopped
+ * rotating, the angular return is finished even while sensor noise keeps the force from reading
+ * quiet. Slow-rotation squats pass under the spin threshold mid-set, so spin alone is not enough.
+ * The distance check is unchanged.
+ * [chainRejectedReturn]: a stroke whose distances disagree is still not counted, but the observed
+ * wrist reversal that ended it starts the next stroke, as after a counted rep. Without it a single
+ * rejected stroke in continuous reps disarmed counting until 400 ms of quiet. */
+internal class GobletSquatReturnDetector(
+    profile: ExerciseTrackingProfile,
+    private val settleOnSpin: Boolean = false,
+    private val chainRejectedReturn: Boolean = false,
+) {
     private companion object {
         const val GAP_NS = 450_000_000L
         const val HISTORY_NS = 3_000_000_000L
@@ -35,6 +47,7 @@ internal class GobletSquatReturnDetector(profile: ExerciseTrackingProfile) {
     private var filtered = 0.0
     private var gx = 0.0; private var gy = 0.0; private var gz = 0.0
     private var quietNs = 0L
+    private var spinQuietNs = 0L
 
     private data class Reading(val from: Long, val t: Long, val force: Double, val x: Double, val y: Double, val z: Double)
     private val past = ArrayDeque<Reading>()
@@ -42,7 +55,7 @@ internal class GobletSquatReturnDetector(profile: ExerciseTrackingProfile) {
 
     private data class Tick(val from: Long, val t: Long, val a: Double, val raw: Double,
                             val x: Double, val y: Double, val z: Double,
-                            val wx: Double, val wy: Double, val wz: Double, val quiet: Long) {
+                            val wx: Double, val wy: Double, val wz: Double, val quiet: Long, val spinQuiet: Long = 0L) {
         val dt = (t-from) / 1e9
     }
     private data class Mark(val t: Long, val v: Double, val h: Double) {
@@ -55,7 +68,7 @@ internal class GobletSquatReturnDetector(profile: ExerciseTrackingProfile) {
         fun project(gx: Double, gy: Double, gz: Double) = x*gx + y*gy + z*gz
     }
     private data class Launch(val axis: Axis?)
-    private class Stroke(val start: Long) {
+    private class Stroke(val start: Long, val settleOnSpin: Boolean = false) {
         var v = 0.0; var h = 0.0; var low = 0.0; var lowNs = start
         var fall = 0.0; var rise = 0.0; var rising = false; var braking = false
         var launch: Launch? = null
@@ -63,7 +76,10 @@ internal class GobletSquatReturnDetector(profile: ExerciseTrackingProfile) {
         private var rawV = 0.0; private var rawH = 0.0
         private var peak = 0.0; private var minAfterPeak = 0.0
         private var bottom: Mark? = null; private var standing: Mark? = null
+        private var lowestNs = start // when the return angle last went lower, not merely equal
         var rejected = false
+        /** The observed wrist reversal at which a rejected stroke handed over to the next descent. */
+        var reversalNs: Long? = null; private set
 
         fun step(s: Tick, observedQuiet: Long = s.quiet): ProfiledMotionRepEvent? {
             val prevV = v; v += s.a*s.dt; h += .5*(prevV+v)*s.dt
@@ -90,16 +106,20 @@ internal class GobletSquatReturnDetector(profile: ExerciseTrackingProfile) {
                 if (angle >= peak) {
                     peak = angle; minAfterPeak = angle; bottom = Mark(s.t, rawV, rawH); standing = null
                 } else if (peak-angle > .04 && angle <= minAfterPeak) {
+                    if (angle < minAfterPeak || standing == null) lowestNs = s.t
                     minAfterPeak = angle; standing = Mark(s.t, rawV, rawH)
                 }
                 val turn = bottom; val back = standing
-                if (braking && turn != null && back != null && minAfterPeak < .22*peak && (rate > .012 || observedQuiet >= 85_000_000L)) {
+                // The return angle has held as the minimum while the wrist stopped rotating.
+                val settled = settleOnSpin && back != null && s.t-lowestNs >= 85_000_000L && s.spinQuiet >= 85_000_000L
+                if (braking && turn != null && back != null && minAfterPeak < .22*peak && (rate > .012 || observedQuiet >= 85_000_000L || settled)) {
                     val end = if (observedQuiet >= 85_000_000L) Mark(s.t, rawV, rawH) else back
                     val top = Mark(start, 0.0, 0.0)
                     val down = -top.travelTo(turn); val up = turn.travelTo(end)
                     if (s.t-end.t <= GAP_NS && top.plausibleAt(turn) && turn.plausibleAt(end) &&
                         minOf(down, up) > MIN_DEPTH && up in .80*down..1.25*down) return event(turn.t, end.t, minOf(down, up))
                     if (s.quiet >= 130_000_000L || rate > .075) rejected = true
+                    if (rate > .075) reversalNs = back.t
                 }
             } else {
                 // No reliable rotating landmark. Require observed fall, rise, braking and
@@ -143,7 +163,7 @@ internal class GobletSquatReturnDetector(profile: ExerciseTrackingProfile) {
         stroke = null; recent.clear(); armed = false; lastLaunch = null; resumeLaunch = reference
         past.clear(); pending.clear()
         sawPositive = false; negativeFrom = -1L; fromQuiet = false
-        filtered = 0.0; gx = 0.0; gy = 0.0; gz = 0.0; quietNs = 0L; initialRise = 0.0
+        filtered = 0.0; gx = 0.0; gy = 0.0; gz = 0.0; quietNs = 0L; spinQuietNs = 0L; initialRise = 0.0
     }
     private fun force(s: SensorSample) = magnitude(s.accelerationX.toDouble(), s.accelerationY.toDouble(), s.accelerationZ.toDouble())
     private fun stableSetup(s: SensorSample, f: Double) {
@@ -215,7 +235,8 @@ internal class GobletSquatReturnDetector(profile: ExerciseTrackingProfile) {
         filtered += alpha*(mid.force-filtered)
         gx += alpha*(mid.x-gx); gy += alpha*(mid.y-gy); gz += alpha*(mid.z-gz)
         quietNs = if (abs(filtered) < STILL_FORCE && magnitude(gx, gy, gz) < STILL_SPIN) quietNs + (t-from) else 0L
-        val tick = Tick(from, t, filtered, mid.force, gx, gy, gz, wx, wy, wz, quietNs)
+        spinQuietNs = if (magnitude(gx, gy, gz) < STILL_SPIN) spinQuietNs + (t-from) else 0L
+        val tick = Tick(from, t, filtered, mid.force, gx, gy, gz, wx, wy, wz, quietNs, spinQuietNs)
         val retainNs = if (resumeLaunch != null || fromQuiet) HISTORY_NS else GAP_NS
         while (recent.isNotEmpty() && (t-recent.first().from > retainNs || recent.size >= 384)) recent.removeFirst()
         recent.addLast(tick)
@@ -232,7 +253,7 @@ internal class GobletSquatReturnDetector(profile: ExerciseTrackingProfile) {
             if (initialRise > MIN_LAUNCH_SPEED) { armed = false; fromQuiet = false; initialRise = 0.0; return null }
             if (filtered >= -FORCE_ONSET) return null
             initialRise = 0.0
-            Stroke(from).also { stroke = it }
+            Stroke(from, settleOnSpin).also { stroke = it }
         }
         val event = if (t-current.start <= maximumCycleNs) {
             val quiet = if (current.braking && current.launch?.axis != null && quietNs > 0L) quietThroughWindow(t) else quietNs
@@ -249,19 +270,30 @@ internal class GobletSquatReturnDetector(profile: ExerciseTrackingProfile) {
                 } else emptyList()
         }
         if (t-current.start > maximumCycleNs || current.rejected) {
-            stroke = null; lastLaunch = null; fromQuiet = false; armed = quietNs >= 150_000_000L; return null
+            stroke = null; lastLaunch = null; fromQuiet = false; armed = quietNs >= 150_000_000L
+            val reversal = current.reversalNs
+            if (chainRejectedReturn && current.rejected && reversal != null && recent.first().from <= reversal) {
+                // Not a count. The next descent began at this observed reversal; integrate it from there.
+                armed = true; lastLaunch = current.launch
+                replayFrom(reversal)
+            }
+            return null
         }
         if (event == null) return null
         if (event.endTimestampNs-current.start < minimumCycleNs) { stroke = null; armed = false; return null }
         lastLaunch = current.launch; stroke = null
         // The standing boundary can precede its confirmation. Do NOT delay the next
         // integration until this callback, and do NOT emit an event from the buffered tail.
-        if (event.endTimestampNs < t) for (sample in recent) {
-            if (sample.from < event.endTimestampNs) continue
-            if (stroke == null && sample.a < -FORCE_ONSET) stroke = Stroke(sample.from)
+        if (event.endTimestampNs < t) replayFrom(event.endTimestampNs)
+        return event
+    }
+
+    private fun replayFrom(boundary: Long) {
+        for (sample in recent) {
+            if (sample.from < boundary) continue
+            if (stroke == null && sample.a < -FORCE_ONSET) stroke = Stroke(sample.from, settleOnSpin)
             stroke?.step(sample)
         }
-        return event
     }
 
     // The samples used to centre the angular estimate have already arrived. If the
@@ -297,7 +329,7 @@ internal class GobletSquatReturnDetector(profile: ExerciseTrackingProfile) {
             afterLow.takeIf { -low > MIN_AXIS_ANGLE && angle-low > MIN_AXIS_ANGLE }
         } ?: return null
         if (first !in 1 until lobe.lastIndex) return null
-        val next = Stroke(lobe[first].from)
+        val next = Stroke(lobe[first].from, settleOnSpin)
         var fresh = 0.0
         for (i in first..lobe.lastIndex) {
             val p = lobe[i]
