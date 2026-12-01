@@ -536,7 +536,7 @@ fun StopWorkoutDialog(
 }
 
 @Composable
-fun InputDialog(title: String, hint: String, dismiss: () -> Unit, initial: String = "", onSubmit: (String) -> Unit) {
+fun InputDialog(title: String, hint: String, dismiss: () -> Unit, initial: String = "", confirm: String = "추가", onSubmit: (String) -> Unit) {
     var text by remember { mutableStateOf(initial) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -555,7 +555,7 @@ fun InputDialog(title: String, hint: String, dismiss: () -> Unit, initial: Strin
     }
     DialogButtons {
         TextAction("취소", KColors.Muted, dismiss)
-        TextAction("추가") {
+        TextAction(confirm) {
             dismiss()
             onSubmit(text.trim())
         }

@@ -66,6 +66,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kyungmin.watchcoach.phone.WorkoutRoutine
+import dev.kyungmin.watchcoach.phone.muscleSummary
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -485,8 +487,8 @@ private fun RestHero(row: RoutineRowUi2, onClick: () -> Unit) {
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f).padding(bottom = 2.dp)) {
             Text("일째 쉬는 루틴", color = KColors.Muted, fontSize = 11.sp)
-            Text(row.routine.name, color = KColors.White, fontSize = 19.sp, fontWeight = FontWeight.Medium)
-            Text("${row.routine.muscles} · ${row.routine.exercises.size}종목", color = KColors.Soft, fontSize = 12.sp)
+            Text(row.routine.name, color = KColors.White, fontSize = 19.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text("${row.routine.muscleSummary()} · ${row.routine.exercises.size}종목", color = KColors.Soft, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         KIcon(KIcon.Forward, KColors.Muted, Modifier.padding(end = 6.dp, bottom = 4.dp), 20.dp)
     }
@@ -500,9 +502,10 @@ private fun RoutineRow(row: RoutineRowUi2, onClick: () -> Unit, onMenu: () -> Un
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(row.routine.name, color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                // A name typed in the app has no length limit; keep the row to two lines.
+                Text(row.routine.name, color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(2.dp))
-                Text("${row.routine.muscles} · ${row.routine.exercises.size}종목", color = KColors.Soft, fontSize = 12.sp)
+                Text("${row.routine.muscleSummary()} · ${row.routine.exercises.size}종목", color = KColors.Soft, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (row.daysAgo != null) {
                 Column(horizontalAlignment = Alignment.End) {
@@ -513,7 +516,7 @@ private fun RoutineRow(row: RoutineRowUi2, onClick: () -> Unit, onMenu: () -> Un
                 Text(row.routine.lastPerformed, color = KColors.Muted, fontSize = 12.sp)
             }
             Box(Modifier.size(48.dp).tapClickable(onClick = onMenu), contentAlignment = Alignment.Center) {
-                KIcon(KIcon.DotsVertical, KColors.Faint, size = 20.dp)
+                KIcon(KIcon.DotsVertical, KColors.Faint, size = 20.dp, contentDescription = "${row.routine.name} 메뉴")
             }
         }
         Box(Modifier.fillMaxWidth().height(1.5.dp).background(ROUTINE_DIVIDER))

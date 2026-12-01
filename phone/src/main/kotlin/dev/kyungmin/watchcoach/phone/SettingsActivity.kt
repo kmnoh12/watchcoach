@@ -55,6 +55,8 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
+    private fun saveFailed() = Toast.makeText(this, "설정 저장 실패. 다시 시도해 주세요.", Toast.LENGTH_LONG).show()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val actions = SettingsActions(back = ::finish,
@@ -79,16 +81,14 @@ class SettingsActivity : ComponentActivity() {
                     progression = progression,
                     personalization = PersonalizationSetting.isEnabled(this@SettingsActivity),
                     onPersonalizationChange = { on ->
-                        if (PersonalizationSetting.setEnabled(this@SettingsActivity, on)) PersonalizationSetting.pushToWatch(this@SettingsActivity)
-                        else Toast.makeText(this@SettingsActivity, "설정 저장 실패. 다시 시도해 주세요.", Toast.LENGTH_LONG).show()
+                        PersonalizationSetting.setEnabled(this@SettingsActivity, on).also { saved ->
+                            if (saved) PersonalizationSetting.pushToWatch(this@SettingsActivity) else saveFailed()
+                        }
                     },
                     oneArmOnly = OneArmSetting.isEnabled(this@SettingsActivity),
-                    onOneArmOnlyChange = { on ->
-                        if (!OneArmSetting.setEnabled(this@SettingsActivity, on))
-                            Toast.makeText(this@SettingsActivity, "설정 저장 실패. 다시 시도해 주세요.", Toast.LENGTH_LONG).show()
-                    },
+                    onOneArmOnlyChange = { on -> OneArmSetting.setEnabled(this@SettingsActivity, on).also { if (!it) saveFailed() } },
                     manualAutoFinish = ManualAutoFinishSetting.isEnabled(this@SettingsActivity),
-                    onManualAutoFinishChange = { on -> ManualAutoFinishSetting.setEnabled(this@SettingsActivity, on) },
+                    onManualAutoFinishChange = { on -> ManualAutoFinishSetting.setEnabled(this@SettingsActivity, on).also { if (!it) saveFailed() } },
                     restSeconds = restSeconds,
                     onRestClick = { group ->
                         overlays.show(Overlay(true) { dismiss ->
@@ -102,13 +102,16 @@ class SettingsActivity : ComponentActivity() {
                                     restSeconds = restSeconds + (group to seconds)
                                     dismiss()
                                 } else {
-                                    Toast.makeText(this@SettingsActivity, "설정 저장 실패. 다시 시도해 주세요.", Toast.LENGTH_LONG).show()
+                                    saveFailed()
                                 }
                             }
                         })
                     },
                     onProgressionChange = { next ->
-                        store.save(next).onFailure { Log.e("WatchCoachEvent", "progression settings not saved", it) }
+                        store.save(next).onFailure {
+                            Log.e("WatchCoachEvent", "progression settings not saved", it)
+                            saveFailed()
+                        }.isSuccess
                     },
                 )
                 OverlayHost(overlays)

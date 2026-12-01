@@ -901,3 +901,15 @@ internal fun WorkoutRoutine.lastPerformedLabel(today: java.time.LocalDate): Stri
         else -> "${days}일 전"
     }
 }
+
+internal const val EMPTY_ROUTINE_MUSCLES = "운동을 추가해 주세요"
+
+/**
+ * The muscle line under a routine name. A routine made in the app is saved with only the empty-routine hint, so once it
+ * has exercises the line follows their body parts instead of asking to add exercises forever.
+ */
+internal fun WorkoutRoutine.muscleSummary(): String = when {
+    exercises.isEmpty() -> EMPTY_ROUTINE_MUSCLES
+    muscles.isBlank() || muscles == EMPTY_ROUTINE_MUSCLES -> exercises.map { it.exercise.bodyCategory }.distinct().joinToString(", ")
+    else -> muscles
+}

@@ -745,7 +745,8 @@ class MainActivity : ComponentActivity() {
             Screen.LIBRARY -> returnFromLibrary?.invoke() ?: showHome()
             Screen.EXERCISE_INFO -> returnFromExerciseInfo?.invoke() ?: showHome()
             Screen.EXERCISE_RECORD -> returnFromExerciseRecord?.invoke() ?: showHome()
-            Screen.ACTIVE, Screen.REST -> leaveActiveWorkoutPage()
+            // Same as the screen's own back arrow: a preview opened from a routine goes back to that routine, not home.
+            Screen.ACTIVE, Screen.REST -> workoutActions.onBack()
         }
     }
 
@@ -895,14 +896,21 @@ class MainActivity : ComponentActivity() {
     /** The exercise list for adding to [routine]; also what a rebuilt screen reopens (see [restorePlace]). */
     private fun openRoutineLibrary(routine: WorkoutRoutine, active: ActiveWorkout?) {
         openLibrary(
-            onSelect = {
-                routine.exercises += newRoutineExercise(it)
-                if (routines.any { saved -> saved === routine }) saveRoutineLibrary()
-                commitRunningRoutineEdit(routine)
-            },
+            onSelect = { addRoutineExercise(routine, it) },
             onReturn = { showRoutine(routine, active = active) },
         )
         restorablePlace = PLACE_ROUTINE_LIBRARY + routine.id
+    }
+
+    private fun addRoutineExercise(routine: WorkoutRoutine, exercise: ExerciseDefinition): Boolean {
+        routine.exercises += newRoutineExercise(exercise)
+        if (routines.any { saved -> saved === routine } && !saveRoutineLibrary()) {
+            // Not saved: keep the list as stored instead of showing an exercise the next save would slip in.
+            routine.exercises.removeAt(routine.exercises.lastIndex)
+            return false
+        }
+        commitRunningRoutineEdit(routine)
+        return true
     }
 
     private fun openFreeLibrary() {
@@ -911,6 +919,7 @@ class MainActivity : ComponentActivity() {
                 if (freeExercises.none { row -> row.exercise.id == it.id }) {
                     freeExercises += newRoutineExercise(it)
                 }
+                true
             },
             onReturn = { showFreeWorkout() },
         )
@@ -989,7 +998,8 @@ class MainActivity : ComponentActivity() {
         showDetail(body, null)
     }
 
-    private fun openLibrary(onSelect: (ExerciseDefinition) -> Unit, onReturn: () -> Unit) {
+    /** [onSelect] returns whether the exercise was added; a refused save already told the user why. */
+    private fun openLibrary(onSelect: (ExerciseDefinition) -> Boolean, onReturn: () -> Unit) {
         stopTicker()
         currentScreen = Screen.LIBRARY
         restorablePlace = null
@@ -998,8 +1008,7 @@ class MainActivity : ComponentActivity() {
             back = onReturn,
             custom = { showCustomExerciseDialog(onSelect, onReturn) },
             add = {
-                onSelect(it)
-                Toast.makeText(this, "${it.name} 추가됨", Toast.LENGTH_SHORT).show()
+                if (onSelect(it)) Toast.makeText(this, "${it.name} 추가됨", Toast.LENGTH_SHORT).show()
             },
         )
         val frequent = setOf(
@@ -1295,9 +1304,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Removes one record and everything that points at it; false when nothing could be removed. */
-    private fun deleteRecordNow(record: WorkoutRecord): Boolean {
+    /**
+     * Removes one record and everything that points at it; false when nothing could be removed. The removed session's
+     * routine and day go into [removedDays] so [afterRecordsDeleted] can move that routine's "N일 전" back.
+     */
+    private fun deleteRecordNow(record: WorkoutRecord, removedDays: MutableMap<String, MutableSet<Long>>): Boolean {
         val sessionId = record.sessionId ?: recordEvidence(record)?.snapshot?.sessionId
+        val evidence = sessionId?.let { id -> runCatching { FinishedWorkoutStore(this).evidenceForSessions(setOf(id)).singleOrNull() }.getOrNull() }
         val removed = if (sessionId != null) FinishedWorkoutStore(this).delete(sessionId)
         else runCatching {
             // Logs from before sessions were stored: remove the matching row only.
@@ -1310,8 +1323,37 @@ class MainActivity : ComponentActivity() {
                 getSharedPreferences("workout_results", MODE_PRIVATE).edit().remove("last").apply()
             }
             historyCache = null
+            evidence?.let {
+                val day = it.epochDay ?: Instant.ofEpochMilli(it.snapshot.startedAtMs).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
+                removedDays.getOrPut(it.snapshot.routineId) { mutableSetOf() } += day
+            }
         }
         return removed
+    }
+
+    /**
+     * After records were deleted: a routine whose last workout was one of them shows its newest remaining workout
+     * (or "기록 없음") instead of a day that no longer has a record, and the watch's idle summary drops them too.
+     */
+    private fun afterRecordsDeleted(removedDays: Map<String, Set<Long>>) {
+        WatchOverviewPublisher.publish(this)
+        if (removedDays.isEmpty()) return
+        val remaining = runCatching { FinishedWorkoutStore(this).allEvidence() }.getOrElse {
+            Log.w(EVENT_TAG, "routine last day not refreshed after record delete", it); return
+        }
+        val candidate = routines.toMutableList()
+        var changed = false
+        candidate.forEachIndexed { index, routine ->
+            val current = routine.lastPerformedEpochDay ?: return@forEachIndexed
+            if (current !in removedDays[routine.id].orEmpty()) return@forEachIndexed
+            val latest = remaining.filter { it.snapshot.routineId == routine.id }.maxOfOrNull {
+                it.epochDay ?: Instant.ofEpochMilli(it.snapshot.startedAtMs).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
+            }
+            if (latest == current) return@forEachIndexed
+            candidate[index] = routine.copy(lastPerformedEpochDay = latest)
+            changed = true
+        }
+        if (changed && saveRoutineLibrary(candidate)) candidate.forEachIndexed { index, routine -> routines[index] = routine }
     }
 
     private fun confirmDeleteRecords(records: List<WorkoutRecord>, all: Boolean, afterChange: () -> Unit) {
@@ -1325,7 +1367,9 @@ class MainActivity : ComponentActivity() {
                 positive = "삭제",
                 dismiss = dismiss,
             ) {
-                val failed = records.count { !deleteRecordNow(it) }
+                val removedDays = mutableMapOf<String, MutableSet<Long>>()
+                val failed = records.count { !deleteRecordNow(it, removedDays) }
+                afterRecordsDeleted(removedDays)
                 Toast.makeText(this, if (failed == 0) "운동 기록 ${records.size}개 삭제 완료" else "${failed}개는 삭제하지 못했습니다", Toast.LENGTH_SHORT).show()
                 afterChange()
             }
@@ -1341,7 +1385,9 @@ class MainActivity : ComponentActivity() {
                 positive = "삭제",
                 dismiss = dismiss,
             ) {
-                if (deleteRecordNow(record)) {
+                val removedDays = mutableMapOf<String, MutableSet<Long>>()
+                if (deleteRecordNow(record, removedDays)) {
+                    afterRecordsDeleted(removedDays)
                     Toast.makeText(this, "운동 기록 삭제 완료", Toast.LENGTH_SHORT).show()
                     afterChange()
                 } else {
@@ -3411,7 +3457,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        if (routines.any { it === routine }) saveRoutineLibrary()
+        if (routines.any { it === routine } && !saveRoutineLibrary()) {
+            // Not saved: put it back rather than offer an undo for a removal the file never got.
+            routine.exercises.add(index, removed)
+            onReturn(); return
+        }
         if (!commitRunningRoutineEdit(routine)) { onReturn(); return }
         overlays.showUndo(UndoNotice("${exercise.name} 삭제 완료") {
             if (routine.exercises.any { item -> item.sets.any { set -> removed.sets.any { it.setId == set.setId } } }) return@UndoNotice
@@ -3538,7 +3588,7 @@ class MainActivity : ComponentActivity() {
 
     private fun showRenameRoutineDialog(routine: WorkoutRoutine, onDone: () -> Unit) {
         showPopup { dismiss ->
-            InputDialog("루틴 이름 수정", "루틴 이름", dismiss, initial = routine.name) { typed ->
+            InputDialog("루틴 이름 수정", "루틴 이름", dismiss, initial = routine.name, confirm = "저장") { typed ->
                 val name = typed.trim()
                 if (name.isEmpty() || name == routine.name) return@InputDialog
                 // The running workout works on a copy of the saved routine; keep both names in step.
@@ -3563,7 +3613,7 @@ class MainActivity : ComponentActivity() {
                 val routine = WorkoutRoutine(
                     id = "custom_${System.currentTimeMillis()}",
                     name = typed.ifBlank { "새 루틴" },
-                    muscles = "운동을 추가해 주세요",
+                    muscles = EMPTY_ROUTINE_MUSCLES,
                     lastPerformed = "기록 없음",
                     exercises = mutableListOf(),
                 )
@@ -3575,7 +3625,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun showCustomExerciseDialog(onSelect: (ExerciseDefinition) -> Unit, onReturn: () -> Unit) {
+    private fun showCustomExerciseDialog(onSelect: (ExerciseDefinition) -> Boolean, onReturn: () -> Unit) {
         showSheet { dismiss ->
             SheetOptions("기록 방식", listOf(
                 SheetItem(KIcon.Plus, "횟수 운동") { dismiss(); showCustomExerciseName(ExerciseKind.RESISTANCE, onSelect, onReturn) },
@@ -3584,7 +3634,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun showCustomExerciseName(kind: ExerciseKind, onSelect: (ExerciseDefinition) -> Unit, onReturn: () -> Unit) {
+    private fun showCustomExerciseName(kind: ExerciseKind, onSelect: (ExerciseDefinition) -> Boolean, onReturn: () -> Unit) {
         showPopup { dismiss ->
             InputDialog("커스텀 운동 추가", "운동 이름", dismiss) { name ->
                 if (name.isNotEmpty()) {

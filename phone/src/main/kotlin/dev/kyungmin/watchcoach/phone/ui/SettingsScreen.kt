@@ -62,14 +62,15 @@ internal fun SettingsScreen(
     actions: SettingsActions,
     progression: ProgressionSettings = ProgressionSettings(),
     personalization: Boolean = true,
-    onPersonalizationChange: (Boolean) -> Unit = {},
+    onPersonalizationChange: (Boolean) -> Boolean = { true },
     oneArmOnly: Boolean = false,
-    onOneArmOnlyChange: (Boolean) -> Unit = {},
+    onOneArmOnlyChange: (Boolean) -> Boolean = { true },
     manualAutoFinish: Boolean = true,
-    onManualAutoFinishChange: (Boolean) -> Unit = {},
+    onManualAutoFinishChange: (Boolean) -> Boolean = { true },
     restSeconds: Map<RestMuscleGroup, Int> = emptyMap(),
     onRestClick: (RestMuscleGroup) -> Unit = {},
-    onProgressionChange: (ProgressionSettings) -> Unit = {},
+    /** Each change callback returns whether the setting was saved; a refused save leaves the control where it was. */
+    onProgressionChange: (ProgressionSettings) -> Boolean = { true },
 ) {
     MaterialTheme(colorScheme = darkColorScheme(primary = KColors.Accent, onPrimary = KColors.OnAccent,
         background = KColors.Bg, surface = KColors.Surface, onSurface = KColors.White, outline = KColors.Hairline)) {
@@ -132,7 +133,7 @@ private fun DefaultRestSection(seconds: Map<RestMuscleGroup, Int>, onClick: (Res
 }
 
 @Composable
-private fun PersonalizationSection(enabled: Boolean, onChange: (Boolean) -> Unit) {
+private fun PersonalizationSection(enabled: Boolean, onChange: (Boolean) -> Boolean) {
     var on by remember { mutableStateOf(enabled) }
     Row(Modifier.fillMaxWidth().clip(KShape.Panel).border(0.5.dp, GROUP_BORDER, KShape.Panel).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically) {
@@ -142,12 +143,12 @@ private fun PersonalizationSection(enabled: Boolean, onChange: (Boolean) -> Unit
             Text("보정한 운동은 내 기준으로 횟수 측정, 끄면 일반 기준 적용", color = KColors.Soft, fontSize = 12.sp)
         }
         Spacer(Modifier.width(12.dp))
-        SquareSwitch(on, "측정 보정 적용") { on = it; onChange(it) }
+        SquareSwitch(on, "측정 보정 적용") { if (onChange(it)) on = it }
     }
 }
 
 @Composable
-private fun OneArmSection(enabled: Boolean, onChange: (Boolean) -> Unit) {
+private fun OneArmSection(enabled: Boolean, onChange: (Boolean) -> Boolean) {
     var on by remember { mutableStateOf(enabled) }
     Row(Modifier.fillMaxWidth().clip(KShape.Panel).border(0.5.dp, GROUP_BORDER, KShape.Panel).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically) {
@@ -157,12 +158,12 @@ private fun OneArmSection(enabled: Boolean, onChange: (Boolean) -> Unit) {
             Text("끄면 첫 손 완료 후 반대손 직접 기록", color = KColors.Soft, fontSize = 12.sp)
         }
         Spacer(Modifier.width(12.dp))
-        SquareSwitch(on, "원암 운동 한 손만 하기") { on = it; onChange(it) }
+        SquareSwitch(on, "원암 운동 한 손만 하기") { if (onChange(it)) on = it }
     }
 }
 
 @Composable
-private fun ManualAutoFinishSection(enabled: Boolean, onChange: (Boolean) -> Unit) {
+private fun ManualAutoFinishSection(enabled: Boolean, onChange: (Boolean) -> Boolean) {
     var on by remember { mutableStateOf(enabled) }
     Row(Modifier.fillMaxWidth().clip(KShape.Panel).border(0.5.dp, GROUP_BORDER, KShape.Panel).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically) {
@@ -172,20 +173,20 @@ private fun ManualAutoFinishSection(enabled: Boolean, onChange: (Boolean) -> Uni
             Text("직전 세트 시간 +10초 후 추정 횟수로 자동 완료", color = KColors.Soft, fontSize = 12.sp)
         }
         Spacer(Modifier.width(12.dp))
-        SquareSwitch(on, "수동 운동 자동 종료") { on = it; onChange(it) }
+        SquareSwitch(on, "수동 운동 자동 종료") { if (onChange(it)) on = it }
     }
 }
 
 /** One switch for the whole app; the speed controls underneath dim while it is off. */
 @Composable
-private fun ProgressionSection(settings: ProgressionSettings, onChange: (ProgressionSettings) -> Unit) {
+private fun ProgressionSection(settings: ProgressionSettings, onChange: (ProgressionSettings) -> Boolean) {
     var current by remember { mutableStateOf(settings) }
     val haptic = LocalHapticFeedback.current
     fun update(next: ProgressionSettings) {
         if (next == current) return // a drag repeats the same detent; buzz and save only on a real change
+        if (!onChange(next)) return // not saved: the switch and slider keep showing what is stored
         if (next.speed != current.speed) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         current = next
-        onChange(next)
     }
     Column(Modifier.fillMaxWidth().clip(KShape.Panel).border(0.5.dp, GROUP_BORDER, KShape.Panel).padding(16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
