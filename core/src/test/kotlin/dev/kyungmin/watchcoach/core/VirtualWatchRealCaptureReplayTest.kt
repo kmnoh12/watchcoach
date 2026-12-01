@@ -1,0 +1,102 @@
+package dev.kyungmin.watchcoach.core
+
+import java.io.File
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.Test
+
+/**
+ * Replays real Watch captures (exported from the phone's settings) through the production profile resolver and
+ * ProfiledMotionRepDetector. Optional: set WATCHCOACH_REAL_CAPTURE_INDEX to a TSV with the header
+ * `kcs_path\texercise_id\tcounting_start_ns\toutput_path`. Only the raw detector runs (no start gate, target guard or
+ * cue delay), so event times are detection times, not what the watch buzzed.
+ *
+ * Optional columns after output_path:
+ * 5. `legacy` replays without return counting (what a watch app older than 0.2.25 does for rows).
+ * 6. `hold` primes the detector with a preparation hold the way the watch does since the still-start gate
+ *    (WearWorkoutService.beginMeasurementCounting: the last 1.2 s / 150 gate-stable samples go to prime()).
+ *    Workout captures do not store that hold (only paired-reference/start-direction captures do), so it is
+ *    rebuilt from the capture's own leading gate-stable samples, mirrored back in time to end one sample period
+ *    before the first counted sample. Every capture sample is still counted as before. Empty = no prime.
+ * 7. A tracking profile id (e.g. `cycle-axis-return-family-v13`) replays a saved version instead of the current one.
+ */
+class VirtualWatchRealCaptureReplayTest {
+    @Test fun replayRealCapturesWithProductionDetector() {
+        val index = System.getenv("WATCHCOACH_REAL_CAPTURE_INDEX")?.takeIf { it.isNotBlank() }
+        assumeTrue(index != null, "Optional real capture index not configured")
+        val lines = File(index!!).readLines()
+        require(lines.first().startsWith("kcs_path\texercise_id\tcounting_start_ns\toutput_path"))
+        lines.drop(1).filter { it.isNotBlank() }.groupBy { it.substringBefore('\t') }.forEach { (path, entries) ->
+            val records = SensorCaptureFormat.read(File(path).inputStream()).records
+            val first = records.first().sample.timestampNs
+            entries.forEach { line ->
+                val fields = line.split('\t'); val (_, exercise, startText, out) = fields
+                // Optional 5th column: `legacy` replays without return counting (what a watch app older than 0.2.25 does for rows).
+                val resolved = ExerciseTrackingProfiles.resolve(exercise)
+                val legacy = if (fields.getOrNull(4) == "legacy") resolved.copy(exerciseId = "legacy_probe") else resolved
+                val prepare = fields.getOrNull(5).orEmpty()
+                require(prepare.isEmpty() || prepare == "hold") { "Unknown prepare mode $prepare" }
+                val profile = fields.getOrNull(6)?.takeIf { it.isNotBlank() }?.let { legacy.copy(id = it) } ?: legacy
+                val detector = ProfiledMotionRepDetector(profile)
+                val countingStart = startText.toLongOrNull() ?: 0L
+                val text = StringBuilder("end_s\tturnaround_s\tstart_s\tduration_ms\temitted_s\tcue_delay_ms\n")
+                var started = false
+                fun emit(e: ProfiledMotionRepEvent, emittedNs: Long) {
+                    text.appendLine("${(e.endTimestampNs - first) / 1e9}\t${(e.turnaroundTimestampNs - first) / 1e9}\t${(e.startTimestampNs - first) / 1e9}\t${e.durationMs}\t${(emittedNs - first) / 1e9}\t${e.cueDelayMs}")
+                }
+                // 실시간 검출기는 시작 게이트가 통과된 표본(캡처의 첫 표본)을 받지 않는다.
+                val counted = records.drop(if (countingStart == 0L) 1 else 0).map(SensorRecordQuality::forCounting)
+                    .filter { countingStart <= 0L || it.timestampNs >= countingStart }
+                var holdInfo = ""
+                counted.forEach { sample ->
+                    if (!started) {
+                        detector.beginCounting(); started = true
+                        if (prepare == "hold") {
+                            val hold = preparationHold(profile, counted)
+                            detector.prime(hold.samples)
+                            holdInfo = " hold=${hold.samples.size} lead=${hold.leadSamples}"
+                        }
+                    }
+                    val event = detector.add(sample) ?: return@forEach
+                    val accepted = profile.family != MotionFamily.VERTICAL_PRESS_RETURN || VerticalRepAmplitude.accepts(event)
+                    if (accepted) emit(event, sample.timestampNs)
+                }
+                val lastNs = records.last().sample.timestampNs
+                detector.finishAll().forEach { emit(it, lastNs) }
+                File(out).also { it.parentFile.mkdirs() }.writeText(text.toString())
+                val live = text.lines().count { it.isNotBlank() } - 1
+                println("REAL $exercise ${File(path).parentFile.name} reps=$live last=${lastNs - first}$holdInfo")
+            }
+        }
+    }
+
+    private class PreparationHold(val samples: List<SensorSample>, val leadSamples: Int)
+
+    /** The watch's still-start gate config for a workout set and its 1.2 s / 150-sample prime window. */
+    private fun preparationHold(profile: ExerciseTrackingProfile, counted: List<SensorSample>): PreparationHold {
+        val gate = StartPoseStabilityGate(StartPoseGateConfig.forProfile(profile).copy(
+            requireSetupMotion = false, stableDurationMs = StartPoseGateConfig.WORKOUT_HOLD_MS))
+        val lead = mutableListOf<SensorSample>()
+        for (sample in counted) {
+            if (!gate.observe(sample).stable) break
+            lead += sample
+            if (lead.size >= MAX_PRIME_SAMPLES) break
+        }
+        val pattern = lead.ifEmpty { listOf(counted.first()) }
+        val intervals = counted.take(51).zipWithNext { a, b -> b.timestampNs - a.timestampNs }.sorted()
+        val periodNs = intervals.getOrNull(intervals.size / 2)?.takeIf { it > 0L } ?: 20_000_000L
+        val size = minOf(MAX_PRIME_SAMPLES, (PRIME_WINDOW_NS / periodNs).toInt() + 1)
+        val firstNs = counted.first().timestampNs
+        // Mirror the lead back in time (ping-pong) so the hold joins the first counted sample without a jump.
+        val cycle = maxOf(1, 2 * pattern.size - 2)
+        val samples = List(size) { i ->
+            val m = (size - 1 - i) % cycle
+            pattern[if (m < pattern.size) m else cycle - m].copy(timestampNs = firstNs - (size - i) * periodNs)
+        }
+        return PreparationHold(samples, lead.size)
+    }
+
+    private companion object {
+        const val PRIME_WINDOW_NS = 1_200_000_000L
+        const val MAX_PRIME_SAMPLES = 150
+    }
+}
