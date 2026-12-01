@@ -28,7 +28,7 @@ enum class MotionFamily {
             MULTI_AXIS_RETURN -> "multi-axis-return-family-v4"
             ARC_RETURN -> "arc-return-family-v1"
             FOREARM_ROTATION -> "forearm-rotation-family-v4"
-            CYCLE_AXIS_RETURN -> "cycle-axis-return-family-v13"
+            CYCLE_AXIS_RETURN -> "cycle-axis-return-family-v14"
             UNOBSERVABLE_MANUAL -> "manual-required-v3"
         }
 
@@ -50,7 +50,7 @@ enum class MotionFamily {
             "cycle-axis-return-family-v2", "cycle-axis-return-family-v3", "cycle-axis-return-family-v4",
             "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7",
             "cycle-axis-return-family-v8", "cycle-axis-return-family-v9", "cycle-axis-return-family-v10",
-            "cycle-axis-return-family-v11", "cycle-axis-return-family-v12",
+            "cycle-axis-return-family-v11", "cycle-axis-return-family-v12", "cycle-axis-return-family-v13",
         ))
 
     val displayLabel: String
@@ -149,6 +149,11 @@ class ProfiledMotionRepDetector(
             "decline_push_up", "diamond_push_up", "chest_dip", "weighted_dip", "assisted_dip",
         )
 
+        private val PREPARED_PULL_AND_RAISE_RETURNS = setOf(
+            "inverted_row", "lying_tbar_row", "cable_upright_row", "straight_arm_pulldown",
+            "cable_front_raise", "single_arm_cable_front_raise",
+        )
+
         /** These guided presses use an explicit quiet preparation to separate wrist pitch from travel. */
         private val MACHINE_CHEST_PRESSES = setOf("chest_press", "machine_chest_press_plate",
             "incline_machine_chest_press_pin", "incline_machine_chest_press_plate", "decline_machine_chest_press")
@@ -215,9 +220,10 @@ class ProfiledMotionRepDetector(
     private val chinCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN && !legacyLobes &&
         profile.exerciseId in setOf("chin_up", "assisted_chin_up")) ChinUpReturnDetector(profile, learnPreparedHang = cycleVersion >= 12) else null
     private val preparedMachineDip = algorithmId == "press-return-family-v6" && profile.exerciseId == "machine_dip"
-    private val preparedWristReturn = preparedMachineDip || (cycleVersion >= 8 && profile.exerciseId in TRUNK_RETURNS) ||
-        (cycleVersion >= 9 && profile.exerciseId in FIXED_HAND_PRESS_RETURNS)
-    private val requireCompletedWristReturn = preparedMachineDip || cycleVersion >= 11 && profile.exerciseId in setOf(
+    private val preparedPullOrRaise = cycleVersion >= 14 && profile.exerciseId in PREPARED_PULL_AND_RAISE_RETURNS
+    private val preparedWristReturn = preparedMachineDip || preparedPullOrRaise ||
+        (cycleVersion >= 8 && profile.exerciseId in TRUNK_RETURNS) || (cycleVersion >= 9 && profile.exerciseId in FIXED_HAND_PRESS_RETURNS)
+    private val requireCompletedWristReturn = preparedMachineDip || preparedPullOrRaise || cycleVersion >= 11 && profile.exerciseId in setOf(
         "pallof_press", "cable_crunch", "cable_seated_crunch", "cable_standing_crunch", "ab_wheel_rollout",
     )
     private var fallbackPausedForRotation = false
@@ -317,7 +323,9 @@ class ProfiledMotionRepDetector(
             if (it.anchored) {
                 val event = it.add(sample)
                 if (it.ownsSignal) return event // Observed return; no additional cue delay or peak flush.
-                if (it.provisionalRotation) {
+                // Pulls and raises can also have an observable linear stroke during wrist adjustment.
+                // Keep their existing detector active until either path returns a complete event.
+                if (it.provisionalRotation && !preparedPullOrRaise) {
                     // Do not learn a translation cycle from the gravity change of an unconfirmed turn.
                     if (!fallbackPausedForRotation) {
                         cycleCounter?.beginCounting()
@@ -465,6 +473,7 @@ class ProfiledMotionRepDetector(
                 for (s in samples) barCounter.observeSetup(s, preparing = true)
                 hasWristPreparation = preparedWristReturn
                 if (preparedWristReturn || !barCounter.anchored) cycleCounter?.prime(samples)
+                if (preparedPullOrRaise) rowReturnStopCounter?.prime(samples)
                 if (preparedMachineDip) excursionCounter?.prime(samples)
             }
             rowReturnStopCounter != null -> rowReturnStopCounter.prime(samples)

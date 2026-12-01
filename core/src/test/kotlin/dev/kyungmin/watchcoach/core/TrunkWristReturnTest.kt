@@ -227,6 +227,46 @@ class TrunkWristReturnTest {
         assertEquals(replay(frozen, prepare = true, gyro = false), replay(profile, prepare = true, gyro = false))
     }
 
+    @Test fun preparedPullsAndRaisesFollowTheObservedReturnOnARotatingRail() {
+        val exercises = listOf("lying_tbar_row", "cable_upright_row", "straight_arm_pulldown",
+            "cable_front_raise", "single_arm_cable_front_raise", "inverted_row")
+        val period = 130
+        val repeats = 12
+        val frequency = 2 * PI / (period * .02)
+        fun sample(tick: Int, phase: Double, moving: Boolean): SensorSample {
+            val pitch = .6 * (1 - cos(phase))
+            val velocity = .6 * frequency * sin(phase)
+            val acceleration = if (moving) .6 * frequency * frequency * cos(phase) else 0.0
+            return SensorSample(tick * 20_000_000L, (-9.81 * sin(pitch) + .4 * acceleration).toFloat(), 0f,
+                (9.81 * cos(pitch) - .4 * velocity * velocity).toFloat(), 0f, velocity.toFloat(), 0f, 3)
+        }
+        fun replay(profile: ExerciseTrackingProfile): List<Int> {
+            val detector = ProfiledMotionRepDetector(profile)
+            detector.beginCounting()
+            detector.prime(List(200) { sample(it + 1, 0.0, false) })
+            val count = repeats * period
+            val emissions = (1..count + 150).filter { tick ->
+                val moving = tick <= count
+                detector.add(sample(200 + tick, if (moving) frequency * .02 * tick else 0.0, moving)) != null
+            }
+            assertTrue(detector.finishAll().isEmpty(), profile.exerciseId)
+            return emissions
+        }
+        for (id in exercises) {
+            val profile = ExerciseTrackingProfiles.resolve(id)
+            val current = replay(profile)
+            assertEquals(repeats, current.size, id)
+            for (rep in 0 until repeats) {
+                assertTrue(current[rep] in rep * period + period / 2..(rep + 1) * period + 12, id)
+            }
+            val frozen = TrackingProfileSnapshot.decode(
+                TrackingProfileSnapshot.encode(profile.copy(id = "cycle-axis-return-family-v13")),
+            )
+            assertEquals("cycle-axis-return-family-v13", frozen.id)
+            assertTrue(replay(frozen) != current, id)
+        }
+    }
+
     @Test fun fixedHandPressWithoutPreparationOrWithOnlyTranslationRetainsV8() {
         for (prepared in listOf(true, false)) {
             val current = Rail("diamond_push_up", prepare = prepared)
