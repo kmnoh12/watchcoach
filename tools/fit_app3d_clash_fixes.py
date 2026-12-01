@@ -27,6 +27,7 @@ matches overlay records to JSON plates, collars and sleeves) and the later tools
   * FIXES below: clips whose loaded plates or small parts cross a frame member, same operations.
   * STRUCTURAL_FIXES (fit_app3d_structural.py, flag overlay["structuralClashFix"]): incline_pin top beam, standing
     calf carriage top, viking press rest post, seated calf lever, hip adductor floor runners (frame redesigns).
+  * SEAT_DROPS (fit_app3d_seats.py, flag manifest["seatDrops"]): seats lowered to the seated body, nordic rollers up.
 """
 from __future__ import annotations
 
@@ -44,6 +45,7 @@ TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
 sys.path.insert(0, str(TOOLS / "viewer3d"))
 
+from fit_app3d_seats import SEAT_DROPS, apply as apply_seat  # noqa: E402
 from fit_app3d_structural import STRUCTURAL_FIXES  # noqa: E402
 from app3d_tower_kit import record_spans  # noqa: E402
 from upgrade_app3d_adjust_bench import catalog_records  # noqa: E402
@@ -523,11 +525,13 @@ def convert(view: Path, keys):
     manifest_path = view / "data" / "wgm_manifest.json"
     manifest = json.loads(manifest_path.read_text())
     cat = Catalog(view / "data" / "parts.bin")
+    seats = manifest.setdefault("seatDrops", {})
     for key in keys:
         overlay = manifest["machineOverlays"].get(key, {})
         simple = key in FIXES and not overlay.get("clashFixes")
         structural = key in STRUCTURAL_FIXES and not overlay.get("structuralClashFix")
-        if not (simple or structural):
+        seat = key in SEAT_DROPS and key not in seats
+        if not (simple or structural or seat):
             print(f"{key}: clash fixes already applied")
             continue
         c = Clip(view, key, cat)
@@ -541,7 +545,10 @@ def convert(view: Path, keys):
             STRUCTURAL_FIXES[key](c, overlay)
             overlay["structuralClashFix"] = True
             print(f"{key}: structural clash fix applied")
-        if structural or done:
+        if seat:
+            print(f"{key}: " + "; ".join(apply_seat(c, key)))
+            seats[key] = round(SEAT_DROPS[key]["drop"] * 1000)
+        if structural or done or seat:
             c.save()
     cat.save()
     manifest_path.write_text(json.dumps(manifest, separators=(",", ":")))
@@ -594,7 +601,7 @@ def main():
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--only", nargs="*")
     args = ap.parse_args()
-    keys = [k for k in dict.fromkeys((*FIXES, *STRUCTURAL_FIXES)) if not args.only or k in args.only]
+    keys = [k for k in dict.fromkeys((*FIXES, *STRUCTURAL_FIXES, *SEAT_DROPS)) if not args.only or k in args.only]
     if not args.check:
         convert(args.view, keys)
     check(args.view, keys)
