@@ -59,9 +59,6 @@ class MainActivity : Activity() {
     private var restPaused = false
     /** A touch or bezel turn lights the whole rest screen until then; otherwise only the time stays bright. */
     private var restWakeUntilMs = 0L
-    private var restScreenUntilMs = 0L
-    private var restMaySleep = false
-    private val restScreenTimeout = Runnable { updateScreenPolicy() }
     private var otherSideShown = false
     private var pausedRestRemainingMs = 0L
     private var paused = false
@@ -226,9 +223,6 @@ class MainActivity : Activity() {
     }
 
     private fun applyRuntimeState(intent: Intent) {
-        val previousRest = resting
-        val previousSetId = setId
-        val previousAttemptId = attemptId
         paired = intent.getBooleanExtra("paired", paired)
         running = intent.getBooleanExtra("running", running)
         restPaused = intent.getBooleanExtra("restPaused", false)
@@ -267,9 +261,6 @@ class MainActivity : Activity() {
         preparationHoldTargetMs = intent.getLongExtra("preparationHoldTargetMs", -1L)
         phoneCameraRecording = intent.getBooleanExtra("phoneCameraRecording", false)
         calibrationConfirmedReps = intent.getIntExtra("calibrationConfirmedReps", -1).takeIf { it >= 0 }
-        restMaySleep = intent.getBooleanExtra("restMaySleep", false)
-        if (resting && (!previousRest || previousSetId != setId || previousAttemptId != attemptId)) extendRestScreen()
-        if (!resting) restScreenUntilMs = 0L
         trackSetEnd(intent)
         releaseOrphanedCountingPause(intent.getBooleanExtra("countingPaused", false))
         if (running || resting || paused || sessionId.isNotBlank()) {
@@ -284,7 +275,6 @@ class MainActivity : Activity() {
         super.onResume()
         uiVisible = true
         sideDecisionVisible = true
-        if (resting) extendRestScreen()
         unsubscribeUpdates = otaCoordinator.observe { state ->
             if (uiVisible) {
                 updateStateText?.text = state.message
@@ -306,7 +296,6 @@ class MainActivity : Activity() {
         handler.removeCallbacks(sideDecisionTimeout)
         handler.removeCallbacks(clockTicker)
         handler.removeCallbacks(restUiTicker)
-        handler.removeCallbacks(restScreenTimeout)
         handler.removeCallbacks(preparationFlashEnd)
         handler.removeCallbacks(calibrationDoneEnd)
         unsubscribeUpdates?.invoke()
@@ -339,7 +328,6 @@ class MainActivity : Activity() {
         handler.removeCallbacks(clockTicker)
         unsubscribeUpdates?.invoke()
         handler.removeCallbacks(restUiTicker)
-        handler.removeCallbacks(restScreenTimeout)
         handler.removeCallbacks(sideDecisionTimeout)
         runCatching { unregisterReceiver(runtimeStateReceiver) }
         emulatorBridge.stop()
@@ -625,15 +613,7 @@ class MainActivity : Activity() {
         restRing.alpha = if (dim) WatchWorkoutFace.REST_DIM_ALPHA else 1f
     }
 
-    private fun extendRestScreen() {
-        restScreenUntilMs = android.os.SystemClock.uptimeMillis() + REST_SCREEN_ON_MS
-    }
-
     private fun wakeRestScreen() {
-        if (resting) {
-            extendRestScreen()
-            updateScreenPolicy()
-        }
         restWakeUntilMs = System.currentTimeMillis() + REST_WAKE_MS
         setRestDim(false)
     }
@@ -736,14 +716,9 @@ class MainActivity : Activity() {
     }
 
     private fun updateScreenPolicy() {
-        handler.removeCallbacks(restScreenTimeout)
-        val restWindow = restScreenUntilMs - android.os.SystemClock.uptimeMillis()
-        val restScreen = resting || restPaused
-        val keepOn = if (restScreen) {
-            // If the service cannot arm its wakeup, keep the previous rest display policy.
-            if (uiVisible && restWindow > 0L) handler.postDelayed(restScreenTimeout, restWindow)
-            restWindow > 0L || !restPaused && !restMaySleep
-        } else !paused && (running || sessionId.isNotBlank() && setId.isNotBlank())
+        // Keep the workout and rest screens awake for the whole rest; letting rest sleep sent the watch
+        // back to the watch face mid-workout and saved little battery (rolled back 2026-12-02).
+        val keepOn = resting || restPaused || !paused && (running || sessionId.isNotBlank() && setId.isNotBlank())
         if (keepOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // Dim only while a set is actively being measured; rest, pause and idle use the normal brightness.
@@ -1402,7 +1377,6 @@ class MainActivity : Activity() {
 
 private const val WORKING_BRIGHTNESS = 0.1f   // 2% was too dark to read the count mid-set
 /** How long a touch keeps the whole rest screen lit. */
-private const val REST_SCREEN_ON_MS = 15_000L
 private const val REST_WAKE_MS = 5_000L
 /** The rest screen is fully lit for its last seconds. */
 private const val REST_BRIGHT_LAST_SECONDS = 5

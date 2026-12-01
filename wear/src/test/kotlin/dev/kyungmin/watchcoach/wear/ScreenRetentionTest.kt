@@ -53,18 +53,16 @@ class ScreenRetentionTest {
         state(activity, paused = true, restPaused = true)
         assertTrue(isKeptOn(activity))
     }
-    @Test fun runningRestReleasesKeepAwakeAndTouchRearmsIt() {
+    @Test fun aLongRestKeepsTheDisplayOnWithoutATouch() {
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         try {
             val activity = controller.get()
+            // Even when the service could arm its rest-end wakeup, the rest screen never times out on its own.
             state(activity, resting = true, maySleep = true)
             assertTrue(isKeptOn(activity))
-            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(15))
-            assertFalse(isKeptOn(activity))
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMinutes(3))
+            assertTrue(isKeptOn(activity))
             state(activity, resting = true, maySleep = true)
-            assertFalse(isKeptOn(activity))
-            val touch = android.view.MotionEvent.obtain(0L, 0L, android.view.MotionEvent.ACTION_DOWN, 4f, 4f, 0)
-            try { activity.dispatchTouchEvent(touch) } finally { touch.recycle() }
             assertTrue(isKeptOn(activity))
         } finally { controller.destroy() }
     }
