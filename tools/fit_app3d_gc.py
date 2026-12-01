@@ -1,9 +1,8 @@
-"""Rebuild the 5 group-GC shoulder machine clips:
+"""Rebuild the 4 group-GC shoulder machine clips:
   1. machine_shoulder_press       -> shoulder_press_machine~m=pin (Precor Vitality pin-loaded)
   2. machine_shoulder_press_plate -> shoulder_press_machine       (Hammer Strength Iso-Lateral plate-loaded)
-  3. machine_reverse_fly          -> pec_deck~m=reverse           (DRAX Pec & Rear Deltoid)
-  4. viking_press                 -> viking_press                 (Gymleco Viking Press)
-  5. smith_seated_shoulder_press  -> smith_seated_shoulder_press  (surgical unlatched hooks + grounded shoes)
+  3. viking_press                 -> viking_press                 (Gymleco Viking Press)
+  4. smith_seated_shoulder_press  -> smith_seated_shoulder_press  (surgical unlatched hooks + grounded shoes)
 
 Replaces wrong equipment objects in-place (never hides originals), locks grips to exact
 original hand trajectories across all frames, and cleans stale WGM/overlay entries for
@@ -46,7 +45,6 @@ CW_DARK = [0.20, 0.22, 0.25]
 REBUILT_KEYS = [
     "shoulder_press_machine~m=pin",
     "shoulder_press_machine",
-    "pec_deck~m=reverse",
     "viking_press",
 ]
 SMITH_KEY = "smith_seated_shoulder_press"
@@ -669,134 +667,6 @@ def build_shoulder_press_plate(src_clip):
     return objs
 
 
-def build_reverse_fly(src_clip):
-    """Build DRAX Pec & Rear Deltoid machine (pec_deck~m=reverse)."""
-    n = len(src_clip["acts"])
-    by_name = {o["name"]: o for o in src_clip["objects"]}
-    knuckle_l = _world_centers(by_name["grip_knuckle"])      # x=-0.155 -> -0.810
-    knuckle_r = _world_centers(by_name["grip_knuckle.001"])  # x=+0.155 -> +0.810
-    hgrip_l = _world_centers(by_name["horizontal_grip"])
-    hgrip_r = _world_centers(by_name["horizontal_grip.001"])
-
-    piv_x = 0.155
-    piv_y = -0.210
-    piv_z = 1.76
-    y_tower = 0.59
-
-    # Exact yaw angle for left (-X) and right (+X) arms about vertical Z-axis
-    ang_l = np.unwrap(np.arctan2(knuckle_l[:, 1] - piv_y, knuckle_l[:, 0] - (-piv_x)))
-    yaw_l = ang_l - ang_l[0]  # 0 -> +pi/2
-    ang_r = np.unwrap(np.arctan2(knuckle_r[:, 1] - piv_y, knuckle_r[:, 0] - (+piv_x)))
-    yaw_r = ang_r - ang_r[0]  # 0 -> -pi/2
-    rot_l = Rotation.from_euler("z", yaw_l)
-    rot_r = Rotation.from_euler("z", yaw_r)
-
-    # Weight stack lift proportional to arm sweep (0 -> 0.165 m)
-    cam_r = 0.105
-    lift_seq = np.abs(yaw_r) * cam_r  # 1.5708 * 0.105 = 0.165 m
-
-    objs = []
-
-    # 1. Central DRAX shrouded weight-stack tower at (0, +0.59)
-    stack_top_attach_z0 = add_weight_stack_tower(
-        objs, 0.0, y_tower, lift_seq, tower_h=1.82, pin_side_y=-1.0, shroud_sides=("back", "both_sides", "front_slotted")
-    )
-
-    # Clean grounded DRAX A-frame rear stabilizer legs behind tower
-    for s, tag in ((-1, "l"), (1, "r")):
-        objs.append(make_tube_obj(f"rear_leg_diag_{tag}", [s * 0.21, y_tower + 0.08, 0.56], [s * 0.44, y_tower + 0.34, 0.04], 0.052, FRAME_BLACK))
-        objs.append(make_tube_obj(f"rear_leg_base_{tag}", [s * 0.20, y_tower + 0.04, 0.04], [s * 0.44, y_tower + 0.34, 0.04], 0.052, FRAME_BLACK))
-        add_foot_pad(objs, f"rear_a_{tag}", s * 0.44, y_tower + 0.34, w=0.09, d=0.12)
-
-    # 2. Central base spine, front cross-foot, seat, and chest pad
-    objs.append(make_tube_obj("base_spine", [0.0, -0.72, 0.04], [0.0, y_tower, 0.04], 0.064, FRAME_BLACK))
-    objs.append(make_tube_obj("base_front_cross", [-0.34, -0.70, 0.04], [0.34, -0.70, 0.04], 0.056, FRAME_BLACK))
-    add_foot_pad(objs, "front_l", -0.34, -0.70)
-    add_foot_pad(objs, "front_r", 0.34, -0.70)
-
-    # Seat (human butt_z = 0.487, pelvis y = -0.336)
-    seat_y = -0.336
-    seat_top = 0.483
-    seat_bot = seat_top - 0.066
-    objs.append(make_tube_obj("seat_post_outer", [0.0, seat_y, 0.04], [0.0, seat_y, 0.31], 0.056, FRAME_BLACK))
-    objs.append(make_tube_obj("seat_post_inner", [0.0, seat_y, 0.28], [0.0, seat_y, seat_bot + 0.01], 0.040, CHROME))
-    objs.append(
-        make_cyl_obj(
-            "seat_adjust_knob",
-            [(0.008, 0.0), (0.008, 0.038), (0.018, 0.040), (0.018, 0.066)],
-            [0.028, seat_y, 0.29],
-            ACCENT_YELLOW,
-            axis=0,
-            sides=16,
-        )
-    )
-    objs.append(make_box_obj("seat_mount_plate", [-0.12, seat_y - 0.12, seat_bot - 0.015], [0.12, seat_y + 0.12, seat_bot + 0.004], FRAME_DARK, bevel=0.003))
-    objs.append(make_box_obj("seat_pad", [-0.165, seat_y - 0.165, seat_bot], [0.165, seat_y + 0.165, seat_top], PAD_COLOR, bevel=0.014))
-
-    # Chest support upright & pad (matching original back pad bounds: x=±0.11, y=-0.145..-0.025, z=0.71..1.20)
-    objs.append(make_tube_obj("chest_post", [0.0, 0.03, 0.04], [0.0, 0.03, 1.24], 0.058, FRAME_BLACK))
-    objs.append(make_tube_obj("chest_post_tie", [0.0, 0.03, 1.22], [0.0, y_tower - 0.13, 1.22], 0.048, FRAME_BLACK))
-    objs.append(make_box_obj("chest_pad_back", [-0.09, -0.035, 0.74], [0.09, 0.01, 1.18], FRAME_DARK, bevel=0.004))
-    objs.append(make_box_obj("chest_pad", [-0.112, -0.142, 0.71], [0.112, -0.028, 1.20], PAD_COLOR, bevel=0.014))
-
-    # 3. Overhead cam bridge from tower top forward to twin vertical pivots
-    bridge_z = 1.78
-    for s, tag in ((-1, "l"), (1, "r")):
-        objs.append(make_tube_obj(f"overhead_rail_{tag}", [s * piv_x, y_tower - 0.02, bridge_z], [s * piv_x, piv_y, bridge_z], 0.054, FRAME_BLACK))
-        objs.append(make_cyl_obj(f"pivot_housing_{tag}", [(0.046, -0.055), (0.046, 0.055)], [s * piv_x, piv_y, bridge_z], FRAME_DARK, axis=2, sides=20))
-        objs.append(make_cyl_obj(f"pivot_shaft_{tag}", [(0.022, -0.11), (0.022, 0.11)], [s * piv_x, piv_y, bridge_z], CHROME, axis=2, sides=20))
-    objs.append(make_tube_obj("overhead_cross_front", [-piv_x - 0.03, piv_y, bridge_z], [piv_x + 0.03, piv_y, bridge_z], 0.048, FRAME_BLACK))
-
-    # Top tower guide pulleys & cables from twin cams to weight stack
-    stack_rod_top_seq = np.column_stack([np.zeros(n), np.full(n, y_tower), stack_top_attach_z0 + lift_seq])
-    for s, tag in ((-1, "l"), (1, "r")):
-        p_top = np.array([s * 0.10, y_tower, 1.76])
-        add_pulley(objs, f"pulley_top_{tag}", p_top, radius=0.050, axis=0)
-        cam_tangent = np.array([s * (piv_x + cam_r * 0.55), piv_y + cam_r * 0.45, 1.845])
-        objs.append(make_rod_obj(f"cable_overhead_{tag}", cam_tangent, [p_top[0], p_top[1], 1.81], 0.005, RUBBER))
-    objs.append(make_dynamic_rod_obj("cable_stack_drop", np.repeat(np.array([[0.0, y_tower, 1.76]]), n, axis=0), stack_rod_top_seq, 0.0055, RUBBER))
-
-    # 4. Two DRAX overhead horizontal booms + long vertical drop arms + twin cams + dual handles
-    boom_z = 1.70
-    for side, k_seq, hg_seq, rot_s, tag, suffix in (
-        (-1, knuckle_l, hgrip_l, rot_l, "l", ""),
-        (1, knuckle_r, hgrip_r, rot_r, "r", ".001"),
-    ):
-        px = side * piv_x
-        piv_s = np.array([px, piv_y, piv_z], dtype=float)
-        k0 = k_seq[0]  # (±0.155, +0.445, 1.200)
-        elbow0 = np.array([k0[0], k0[1], boom_z])
-
-        # Overhead circular cam disc + yellow ROM adjustment pin
-        cam_prof = [(0.025, -0.014), (cam_r, -0.014), (cam_r, -0.005), (cam_r * 0.90, 0.0), (cam_r, 0.005), (cam_r, 0.014), (0.025, 0.014)]
-        cam = make_cyl_obj(f"cam_disc_{tag}", cam_prof, [px, piv_y, 1.845], STEEL, axis=2, sides=28)
-        rom_pin = make_cyl_obj(f"rom_pin_{tag}", [(0.008, -0.040), (0.008, 0.0), (0.018, -0.042), (0.018, -0.064)], [px, piv_y + 0.075, 1.81], ACCENT_YELLOW, axis=2, sides=16)
-
-        # Horizontal overhead boom + elbow joint + long vertical drop arm (DRAX signature!)
-        hub = make_cyl_obj(f"arm_hub_{tag}", [(0.042, -0.036), (0.042, 0.036)], [px, piv_y, boom_z], FRAME_DARK, axis=2, sides=20)
-        boom = make_tube_obj(f"overhead_boom_{tag}", [px, piv_y, boom_z], elbow0, 0.052, FRAME_BLACK, depth=0.058)
-        elbow_cap = make_box_obj(f"elbow_joint_{tag}", elbow0 - [0.032, 0.032, 0.035], elbow0 + [0.032, 0.032, 0.035], FRAME_DARK, bevel=0.005)
-        drop_arm = make_tube_obj(f"vertical_drop_arm_{tag}", elbow0, k0, 0.046, FRAME_BLACK, depth=0.052)
-        knuckle = make_box_obj(f"grip_knuckle{suffix}", k0 - [0.032, 0.032, 0.032], k0 + [0.032, 0.032, 0.032], FRAME_DARK, bevel=0.005)
-
-        # Secondary vertical neutral grip bar hanging below knuckle
-        vg_top = np.array([k0[0], k0[1], k0[2] - 0.03])
-        vg_bot = np.array([k0[0], k0[1], k0[2] - 0.34])
-        v_grip = make_rod_obj(f"vertical_grip{suffix}", vg_top, vg_bot, 0.020, RUBBER, sides=18)
-        v_cap = make_cyl_obj(f"vertical_grip_cap_{tag}", [(0.021, -0.008), (0.021, 0.008)], vg_bot, CHROME, axis=2, sides=16)
-
-        # Horizontal parallel grip (the grip the hands hold!)
-        hg0 = hg_seq[0]  # (±0.045, +0.445, 1.120)
-        h_stem = make_tube_obj(f"hbar_stem{suffix}", k0, [k0[0], k0[1], hg0[2]], 0.026, STEEL)
-        h_arm = make_rod_obj(f"hbar_arm_{tag}", [k0[0], k0[1], hg0[2]], hg0, 0.015, STEEL)
-        h_grip = make_cyl_obj(f"horizontal_grip{suffix}", [(0.016, -0.078), (0.021, -0.070), (0.021, 0.070), (0.016, 0.078)], hg0, RUBBER, axis=0, sides=20)
-
-        for part in (cam, rom_pin, hub, boom, elbow_cap, drop_arm, knuckle, v_grip, v_cap, h_stem, h_arm, h_grip):
-            objs.append(swing_obj(part, piv_s, rot_s))
-
-    return objs
-
-
 def build_viking_press(src_clip):
     """Build Gymleco compact A-frame Viking Press (viking_press)."""
     n = len(src_clip["acts"])
@@ -998,15 +868,7 @@ def process_viewer_dir(viewer_dir: Path):
     # Sync human_v5 + exercise_models.json for the split pin clip
     _sync_pin_shoulder_press_assets(viewer_dir)
 
-    # 2. Build DRAX reverse fly (pec_deck~m=reverse)
-    rf_path = data_dir / "pec_deck~m=reverse.json"
-    rf_clip = json.loads(rf_path.read_text(encoding="utf-8"))
-    rf_clip["objects"] = build_reverse_fly(rf_clip)
-    rf_clip["faces"] = sum(len(o["tris"]) // 3 for o in rf_clip["objects"])
-    rf_path.write_text(json.dumps(rf_clip, separators=(",", ":")), encoding="utf-8")
-    print(f"Rebuilt pec_deck~m=reverse: {len(rf_clip['objects'])} objects")
-
-    # 3. Build Gymleco Viking Press (viking_press)
+    # 2. Build Gymleco Viking Press (viking_press)
     vp_path = data_dir / "viking_press.json"
     vp_clip = json.loads(vp_path.read_text(encoding="utf-8"))
     vp_clip["objects"] = build_viking_press(vp_clip)
@@ -1014,7 +876,7 @@ def process_viewer_dir(viewer_dir: Path):
     vp_path.write_text(json.dumps(vp_clip, separators=(",", ":")), encoding="utf-8")
     print(f"Rebuilt viking_press: {len(vp_clip['objects'])} objects")
 
-    # 4. Surgical fix for smith_seated_shoulder_press (keeps existing WGM overlays intact)
+    # 3. Surgical fix for smith_seated_shoulder_press (keeps existing WGM overlays intact)
     sm_path = data_dir / f"{SMITH_KEY}.json"
     sm_clip = json.loads(sm_path.read_text(encoding="utf-8"))
     fix_smith_seated_shoulder_press(sm_clip)
@@ -1022,7 +884,7 @@ def process_viewer_dir(viewer_dir: Path):
     sm_path.write_text(json.dumps(sm_clip, separators=(",", ":")), encoding="utf-8")
     print(f"Updated {SMITH_KEY}: {len(sm_clip['objects'])} objects")
 
-    # Delete stale .wgm and clean wgm_manifest.json for the 4 fully rebuilt clips
+    # Delete stale .wgm and clean wgm_manifest.json for the 3 fully rebuilt clips
     for key in REBUILT_KEYS:
         wgm_path = data_dir / f"{key}.wgm"
         if wgm_path.exists():
@@ -1050,7 +912,7 @@ def process_viewer_dir(viewer_dir: Path):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Rebuild the 5 group-GC shoulder machine clips.")
+    parser = argparse.ArgumentParser(description="Rebuild the 4 group-GC shoulder machine clips.")
     parser.add_argument(
         "--viewer-dir",
         type=Path,

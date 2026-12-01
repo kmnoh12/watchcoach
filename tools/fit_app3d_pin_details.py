@@ -50,7 +50,7 @@ MACHINES = (
     "chest_press_variants~m=incline_pin", "chest_press_variants~m=pin", "dip_machine",
     "glute_kickback_machine", "hip_abductor", "hip_adductor", "leg_extension", "leg_press_horizontal",
     "lever_pulldown~m=pin", "lever_pulldown~m=pin_single", "lying_leg_curl", "machine_triceps_extension",
-    "pec_deck~m=reverse", "pec_deck~m=reverse_single", "preacher_machine", "pulldown_machine~m=pin",
+    "pec_deck~m=reverse_single", "preacher_machine", "pulldown_machine~m=pin",
     "seated_leg_curl", "shoulder_press_machine~m=pin", "torso_rotation_machine",
     "seated_row_machine", "seated_row_machine~m=single",
 )

@@ -1,4 +1,4 @@
-"""Verify geometry, kinematics, load-rig naming, and manifest hygiene for the 5 group-GC clips."""
+"""Verify geometry, kinematics, load-rig naming, and manifest hygiene for the 4 group-GC clips."""
 
 from __future__ import annotations
 
@@ -84,24 +84,7 @@ def check_viewer_dir(viewer_dir: Path) -> int:
             errors.append(f"shoulder_press_machine: {nm} rise too small ({rise:.3f}m)")
     print(f"OK shoulder_press_machine: grip_dz={gN[2]-g0[2]:.3f}m, plate_rise={pN[2]-p0[2]:.3f}m")
 
-    # 5. Check pec_deck~m=reverse (DRAX)
-    clip = json.loads((data_dir / "pec_deck~m=reverse.json").read_text(encoding="utf-8"))
-    n = len(clip["acts"])
-    by_name = {o["name"]: o for o in clip["objects"]}
-    _, _, k0 = _world_box(by_name["grip_knuckle.001"], 0)
-    _, _, kN = _world_box(by_name["grip_knuckle.001"], n - 1)
-    sweep_dx = kN[0] - k0[0]
-    if sweep_dx < 0.55:
-        errors.append(f"pec_deck~m=reverse: arm sweep dx too small ({sweep_dx:.3f}m)")
-    for nm in ("selected_plate_0", "selector_pin", "selector_rod"):
-        _, _, p0 = _world_box(by_name[nm], 0)
-        _, _, pN = _world_box(by_name[nm], n - 1)
-        rise = pN[2] - p0[2]
-        if rise < 0.12:
-            errors.append(f"pec_deck~m=reverse: {nm} rise too small ({rise:.3f}m)")
-    print(f"OK pec_deck~m=reverse: sweep_dx={sweep_dx:.3f}m, stack_rise={pN[2]-p0[2]:.3f}m")
-
-    # 6. Check viking_press (Gymleco)
+    # 5. Check viking_press (Gymleco)
     clip = json.loads((data_dir / "viking_press.json").read_text(encoding="utf-8"))
     n = len(clip["acts"])
     by_name = {o["name"]: o for o in clip["objects"]}
@@ -122,7 +105,7 @@ def check_viewer_dir(viewer_dir: Path) -> int:
         errors.append(f"viking_press: base_cross_front encroaches on lifter feet (y_max={mx_base[1]:.3f}m)")
     print(f"OK viking_press: grip_dz={grip_dz:.3f}m, plate_rise={pN[2]-p0[2]:.3f}m")
 
-    # 7. Check smith_seated_shoulder_press (unlatched hook clearance + grounded shoes)
+    # 6. Check smith_seated_shoulder_press (unlatched hook clearance + grounded shoes)
     clip = json.loads((data_dir / f"{SMITH_KEY}.json").read_text(encoding="utf-8"))
     n = len(clip["acts"])
     by_name = {o["name"]: o for o in clip["objects"]}
@@ -142,12 +125,12 @@ def check_viewer_dir(viewer_dir: Path) -> int:
         for e in errors:
             print("  -", e)
         return 1
-    print("ALL 5 GROUP-GC CHECKS PASSED.")
+    print("ALL 4 GROUP-GC CHECKS PASSED.")
     return 0
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Check the 5 group-GC shoulder machine clips.")
+    parser = argparse.ArgumentParser(description="Check the 4 group-GC shoulder machine clips.")
     parser.add_argument(
         "--viewer-dir",
         type=Path,

@@ -37,9 +37,6 @@ def main():
         shutil.rmtree(stage)
     subprocess.run([sys.executable, str(REPO / "tools/build_v5_hand_viewer_copy.py"), str(old), str(stage),
                     "--blender", args.blender, "--workers", str(args.workers)], check=True)
-    fit = json.loads((stage / "hand_fit_report.json").read_text())
-    worst = min((min(p[0] for p in g["pad_mm"].values()), key, side)
-                for key, row in fit.items() for side, g in row["grips"].items())
     watch = REPO / "tools/viewer3d/watch_v5.json"
     if watch.exists():
         shutil.copyfile(watch, stage / "human_v5/watch.json")
@@ -136,6 +133,8 @@ def main():
     subprocess.run([sys.executable, str(REPO / "tools/check_app3d_gd.py"), "--viewer-dir", str(stage)], check=True)
     subprocess.run([sys.executable, str(REPO / "tools/check_app3d_gg.py"), str(stage)], check=True)
     subprocess.run([sys.executable, str(REPO / "tools/check_app3d_gf.py"), str(stage)], check=True)
+    subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_pec_deck.py"), str(stage)], check=True)
+    subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_lateral_towers.py"), str(stage)], check=True)
     # Every pin machine (cable stations and standalone machines) gets the lat station's tower.
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_kit_towers.py"), str(stage)], check=True)
     subprocess.run([sys.executable, str(REPO / "tools/check_app3d_kit_towers.py"), str(stage)], check=True)
@@ -157,6 +156,11 @@ def main():
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_plate_details.py"), str(stage), "--smith"], check=True)
     # Contained clash fixes found by tools/sweep_app3d_clashes.py (Smith plates off the rails, hooks clear of the rack teeth).
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_clash_fixes.py"), str(stage)], check=True)
+    subprocess.run([sys.executable, str(REPO / "tools/check_app3d_pec_deck.py"), str(stage),
+                    "--write-hand-fit"], check=True)
+    fit = json.loads((stage / "hand_fit_report.json").read_text())
+    worst = min((min(p[0] for p in g["pad_mm"].values()), key, side)
+                for key, row in fit.items() for side, g in row["grips"].items())
     report = json.loads((old / "v5_bundle_report.json").read_text())
     manifest = json.loads((stage / "human_v5/manifest.json").read_text())
     manifest["revision"] = report["revision"] + "+newhand"

@@ -2,8 +2,8 @@
 
   python3 tools/check_app3d_kit_towers.py <viewer3d stage>
 
-For every clip with a pin stack (fit_app3d_kit_towers.pin_keys, plus the two seated rows; the lat
-reference stations and the three untouched machines excepted) it requires:
+For every clip with a pin stack (including the dedicated tower builders, except the lat reference
+stations) it requires:
   * machineOverlays[key]["kitTowers"] and a WGM2 overlay with the translucent selector window;
   * no old gray-tower part (stack_col_*, stack_shroud_*, guide_rod_*, selector_rod ...) and no old
     plate left in the JSON besides the kit's twins;
@@ -22,12 +22,14 @@ import sys
 import numpy as np
 
 from app3d_tower_kit import GRAY_TOWER, PIN_FACING_FINAL, wgm_materials, world
-from fit_app3d_kit_towers import CABLE_KEYS_PREFIX, FACING_CHANGES, PLATE, ROWS, SKIP, base, facing_side, pin_keys
+from fit_app3d_kit_towers import CABLE_KEYS_PREFIX, FACING_CHANGES, PLATE, ROWS, SIDES, SKIP, base, facing_side, pin_keys
 from part_registry import MAT_SELECTOR_WINDOW
 
 SEATED_ROWS = {"seated_row_machine": "rider", "seated_row_machine~m=single": "rider"}
+CUSTOM = {"pec_deck~m=fly": "+x", "pec_deck~m=reverse": "user_right",
+          "lateral_raise_machine": "-y", "lateral_raise_machine~m=single": "-y"}
 HOLD = re.compile(r"보류|잠정|미뤄|돌리지 마|유지|확인한 뒤|필요 없어|그대로 둬")
-PHOTO = {"toward_user": "rider", "user_right": "user_right"}
+PHOTO = {"toward_user": "rider", "user_right": "user_right", **{s: s for s in SIDES}}
 TWIN = re.compile(r"(selected|rest)_plate_\d+")
 
 
@@ -35,7 +37,7 @@ def table(view):
     """(app id, model key, pin faces, matches, change note) rows of PIN_FACING_FINAL.md."""
     models = json.loads((view / "exercise_models.json").read_text())
     out = []
-    for line in PIN_FACING_FINAL.read_text().splitlines():
+    for line in (PIN_FACING_FINAL.read_text().splitlines() if PIN_FACING_FINAL.exists() else []):
         c = [x.strip().strip("`") for x in line.strip().strip("|").split("|")]
         if len(c) < 9 or c[0] in ("id", "---") or set(c[0]) <= {"-"}:
             continue
@@ -69,7 +71,7 @@ def tower_errors(view, key, decisions):
             errors.append(f"tower at {t['axis']}: numbered plates/pin missing or not under the overlay")
             continue
         out = world(pin[0][1]).mean(0)[:2] - axis
-        want = {"+x": (1, 0), "-x": (-1, 0), "+y": (0, 1), "-y": (0, -1)}[t["window"]]
+        want = SIDES[t["window"]]
         angle = np.degrees(np.arccos(np.clip(np.dot(out, want) / np.linalg.norm(out), -1, 1)))
         if angle > 20:
             errors.append(f"pin {angle:.0f} deg off its {t['window']} window")
@@ -77,7 +79,7 @@ def tower_errors(view, key, decisions):
         if facing == "keep":
             if t["window"] != t["before"]:
                 errors.append(f"window {t['window']} but the old pin side {t['before']} must stay")
-        elif t["window"] != facing_side(view, key, np.r_[axis, 0.], facing):
+        elif t["window"] != (facing if facing in SIDES else facing_side(view, key, np.r_[axis, 0.], facing)):
             errors.append(f"window {t['window']} does not face the {facing}")
         notes.append(f"{t['window']} ({facing}, pin {angle:.1f} deg)")
     return errors, notes
@@ -89,10 +91,10 @@ def main():
     parser.add_argument("--batch", choices=("cable", "machine"), help="only this rollout batch (plus the seated rows)")
     args = parser.parse_args()
     view = args.view
-    decisions = {**FACING_CHANGES, **SEATED_ROWS}
+    decisions = {**FACING_CHANGES, **SEATED_ROWS, **CUSTOM}
     bad = []
     for app_id, key, faces, matches, note in table(view):
-        if key in SKIP - set(SEATED_ROWS) or args.batch and key not in SEATED_ROWS and \
+        if key in SKIP - (SEATED_ROWS.keys() | CUSTOM.keys()) or args.batch and key not in SEATED_ROWS and \
                 key.startswith(CABLE_KEYS_PREFIX) != (args.batch == "cable"):
             continue
         if key in decisions:
@@ -100,8 +102,8 @@ def main():
                 bad.append(f"{app_id}: photo says {faces}, the tower uses {decisions[key]}")
         elif matches == "no" and not HOLD.search(note):
             bad.append(f"{app_id} ({key}): PIN_FACING_FINAL asks for a change that is not applied")
-    keys = [k for k in pin_keys(view) if not args.batch or k.startswith(CABLE_KEYS_PREFIX) == (args.batch == "cable")]
-    keys = sorted(set(keys) | set(SEATED_ROWS))
+    keys = set(pin_keys(view)) | CUSTOM.keys()
+    keys = sorted({k for k in keys if not args.batch or k.startswith(CABLE_KEYS_PREFIX) == (args.batch == "cable")} | SEATED_ROWS.keys())
     for key in keys:
         errors, notes = tower_errors(view, key, decisions)
         print(("FAIL " if errors else "OK   ") + key + (": " + "; ".join(errors) if errors else "  " + ", ".join(notes)))

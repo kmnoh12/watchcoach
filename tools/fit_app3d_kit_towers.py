@@ -13,8 +13,8 @@ new pair of crown sheaves on top of the housing, with the low run turned up outs
 skin (never through the plates).
 
 Window side: PIN_FACING_FINAL.md where its row asks for a definite change (FACING_CHANGES below),
-otherwise the old pin's side. The lat stations (the reference), the seated rows (own step) and the
-three machines that must not be touched are skipped.
+otherwise the old pin's side. The lat reference, seated rows, dual pec deck and lateral raises
+already have dedicated tower builders and are not converted by this pass.
 """
 
 from __future__ import annotations
@@ -43,8 +43,8 @@ SKIP = {
     "lat_pulldown~g=straight", "lat_pulldown~m=behind_neck", "lat_pulldown~g=mag",
     # own step (fit_app3d_seated_row_tower.py)
     "seated_row_machine", "seated_row_machine~m=single",
-    # never touched: machine_lateral_raise, single_arm_machine_lateral_raise, machine_fly
-    "lateral_raise_machine", "lateral_raise_machine~m=single", "pec_deck~m=fly",
+    # integrated by fit_app3d_pec_deck.py and fit_app3d_lateral_towers.py
+    "lateral_raise_machine", "lateral_raise_machine~m=single", "pec_deck~m=fly", "pec_deck~m=reverse",
 }
 # PIN_FACING_FINAL.md rows that ask for a definite rotation (current model "no", no hold/provisional note).
 # Every other row (matches, or 보류/잠정/미뤄/돌리지 마/유지) keeps the old pin side.
@@ -52,7 +52,7 @@ FACING_CHANGES = {
     "chest_press_variants~m=pin": "rider", "preacher_machine": "rider", "shoulder_press_machine~m=pin": "rider",
     "leg_extension": "rider", "leg_press_horizontal": "rider", "hip_abductor": "rider", "hip_adductor": "rider",
     "glute_kickback_machine": "rider", "pulldown_machine~m=pin": "rider", "dip_machine": "rider",
-    "lever_pulldown~m=pin": "rider", "pec_deck~m=reverse": "user_right", "pec_deck~m=reverse_single": "user_right",
+    "lever_pulldown~m=pin": "rider", "pec_deck~m=reverse_single": "user_right",
 }
 # (outward along x, +y) moves for machines whose arms hug the old, slimmer tower
 MOVE = {"chest_press_variants~m=incline_pin": (.09, .15)}

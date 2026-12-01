@@ -27,7 +27,7 @@ Old tinted shroud windows (an earlier lower-tower upgrade) that still stand arou
 deleted: the kit tower replaced them.
 
 No geometry, motion, pin facing, stack or camera changes. Never touched: the lat reference stations
-(lat_pulldown~*), the lateral raise machines and machine fly (intended designs).
+(lat_pulldown~*).
 """
 from __future__ import annotations
 
@@ -55,7 +55,7 @@ from upgrade_app3d_adjust_bench import catalog_records  # noqa: E402
 from part_registry import MAT_ACCENT, MAT_CHROME, MAT_FRAME, MAT_RUBBER, MAT_SELECTOR_WINDOW  # noqa: E402
 from selector_tower import CHARCOAL, COAT, RUBBER, STEEL, YELLOW  # noqa: E402
 
-UNTOUCHED = ("lat_pulldown~", "lateral_raise_machine", "pec_deck~m=fly")
+UNTOUCHED = ("lat_pulldown~",)
 ACCENT_FROM = {(242, 184, 10), (76, 199, 158)}            # lemon and mint pins -> kit amber
 FRAME_FROM = {(27, 38, 46), (56, 59, 66), (158, 163, 173), (107, 110, 117), (133, 140, 153)}
 KIT_WINDOW = (94, 94, 94)
@@ -398,7 +398,7 @@ def check(view):
         print("FAIL", line)
     if bad:
         raise SystemExit(f"unify check failed on {len(bad)} issue(s)")
-    print(f"unify check: {len(manifest['clips'])} clips on the kit palette (lat references and intended designs untouched)")
+    print(f"unify check: {len(manifest['clips'])} clips on the kit palette (lat references untouched)")
 
 
 def main():
