@@ -21,7 +21,8 @@ internal class ProgressionPlanStore(private val context: Context) {
             val saved = prefs.getString(key, null)?.let(::JSONObject)
                 ?.takeIf { it.optString("equipment", definition.equipment) == definition.equipment }
             val beforeRepair = original.sets.joinToString("|") { "${it.weightKg}:${it.targetReps}:${it.setType}" }
-            val legacyPlan = saved?.optString("source").orEmpty().substringBefore('/') != ENGINE_RULES
+            // Plans saved before rules4 predate the copied-target repair; later rule bumps only recompute targets.
+            val legacyPlan = (saved?.optString("source").orEmpty().substringBefore('/').removePrefix("rules").toIntOrNull() ?: 0) < 4
             // Only trust retries recorded by the current repair, which requires preexisting own history.
             val retryRepair = !legacyPlan && beforeRepair.isNotEmpty() && saved?.optString("repairFrom") == beforeRepair
             val repairNeeded = when {
@@ -72,10 +73,16 @@ internal class ProgressionPlanStore(private val context: Context) {
             // ENGINE_RULES changes whenever engine rules change, so targets saved by an older rule are recomputed once.
             val token = "$ENGINE_RULES/$evidenceToken/${settings.speed.name}/${increment.kg}/${increment.needsConfirmation}/${increment.observedSteps}/${increment.confirmed}"
             val previousPositions = saved?.optString("layout").orEmpty().split('|').map { it.substringBefore(':') }.toSet()
-            val changedExistingLayout = saved != null && !sameLayout && item.sets.any { it.setId in previousPositions }
+            // "루틴 저장" carries sets added that day; their positions were never registered, so the latest record
+            // lines up with the new layout only by order. Such a layout came from that record, not from an edit.
+            val dayLayout = source?.let { dayLayout(it, sets) }
+            val changedExistingLayout = saved != null && !sameLayout && item.sets.any { it.setId in previousPositions } &&
+                (dayLayout == null || saved.optString("sessionSource") == sessionSource)
             val output = if (repaired != null || !settings.enabled ||
                 (sameLayout && saved?.optString("source") == token) || changedExistingLayout
             ) null else ProgressionEngine().nextTargets(plan, ownHistory, settings, increment)
+                // Never keep an older plan the latest record cannot explain: compare against that record set by set.
+                ?: dayLayout?.let { ProgressionEngine().nextTargets(plan, listOf(it), settings, increment) }
             val manual = sets.mapIndexed { i, target ->
                 val old = oldTargets?.optJSONObject(i)
                 val edited = old != null && (target.weightKg != old.nullableDouble("weight") || target.targetReps != old.getInt("reps"))
@@ -199,6 +206,20 @@ internal class ProgressionPlanStore(private val context: Context) {
         }
     }
 
+    /**
+     * The latest record re-keyed to this plan when it has the same shape and every set either kept its registered
+     * position or had none (added during that workout). Any known but different position means a real reorder.
+     */
+    private fun dayLayout(log: ExerciseLog, plan: List<ProgressionSetTarget>): ExerciseLog? {
+        val ids = plan.map { it.positionKey.substringBefore(':') }.toSet()
+        if (log.sets.size != plan.size || ExerciseDefaults.workingSets(log).isEmpty()) return null
+        val fits = log.sets.zip(plan).all { (old, target) ->
+            old.isWarmup == target.isWarmup && (old.positionKey == target.positionKey ||
+                old.positionKey.isEmpty() || old.positionKey.substringBefore(':') !in ids)
+        }
+        return if (fits) log.copy(sets = log.sets.zip(plan).map { (old, target) -> old.copy(positionKey = target.positionKey) }) else null
+    }
+
     private fun layout(item: RoutineExercise): String =
         item.sets.joinToString("|") { "${it.setId}:${it.setType}:${it.gripType}" }
 
@@ -214,8 +235,11 @@ internal class ProgressionPlanStore(private val context: Context) {
     private fun JSONObject.nullableDouble(key: String): Double? = if (isNull(key)) null else getDouble(key)
     companion object {
         private val lock = Any()
-        /** 4: repair copied targets only when the destination already had usable history. */
-        private const val ENGINE_RULES = "rules4"
+        /**
+         * 4: repair copied targets only when the destination already had usable history.
+         * 5: a plan the latest record cannot explain (sets added that day) is rebuilt from that record (#41).
+         */
+        private const val ENGINE_RULES = "rules5"
     }
 }
 

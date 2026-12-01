@@ -76,7 +76,7 @@ class CrossExerciseTargetsTest {
         val key = "plan:r:0:${dumbbell.id}"
         val saved = JSONObject(prefs.getString(key, null)!!)
         val token = saved.getString("source")
-        if (token.startsWith("rules4/")) saved.put("source", "rules3/${token.substringAfter('/')}")
+        saved.put("source", "rules3/${token.substringAfter('/')}")
         // An earlier reopen also persisted the foreign values as manual edits against the original dumbbell plan.
         saved.put("manual", JSONArray(List(machineSets.size) { true }))
         saved.put("targets", JSONArray(machineSets.map { (kg, reps) -> JSONObject().put("weight", kg).put("reps", reps) }))

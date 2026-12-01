@@ -280,4 +280,64 @@ class ProgressionPlanStoreTest {
         assertEquals(listOf(5.0, 5.0), r.exercises[0].sets.map { it.weightKg })
         assertEquals(listOf(20, 20), r.exercises[0].sets.map { it.targetReps })
     }
+
+    /** #41: the default seated row (50x12, 60x10, 68x10), a set added that day and "루틴 저장" left on. */
+    private fun seatedRowAfterAddedSetDay(): WorkoutRoutine {
+        val base = WorkoutData.defaultRoutines().single { it.id == "back_biceps" }
+        val r = base.copy(exercises = mutableListOf(base.exercises.single { it.exercise.id == "seated_row" }))
+        val store = ProgressionPlanStore(context)
+        store.prefill(r).getOrThrow()
+        assertEquals(listOf(50.0, 60.0, 68.0), r.exercises[0].sets.map { it.weightKg })
+        // The day starts from the routine's three sets, the lifter adds a fourth and lifts lighter than planned.
+        val day = r.copy(exercises = r.exercises.map { item -> item.copy(sets = item.sets.map { it.copy() }.toMutableList()) }.toMutableList())
+        day.exercises[0].sets.add(PlannedSet(60.0, 8, setId = "added-that-day"))
+        listOf(40.0 to 12, 40.0 to 12, 50.0 to 10, 60.0 to 8).forEachIndexed { i, (kg, reps) ->
+            day.exercises[0].sets[i].weightKg = kg; day.exercises[0].sets[i].targetReps = reps }
+        val snapshot = completed(day, "row-day", 1000)
+        // Registered at start: only the three routine sets have a saved position.
+        store.register("row-day", r, snapshot.plannedSets.take(3).map { it.setId }).getOrThrow()
+        store.logs(snapshot, 1).forEach { ExerciseHistoryStore(context).add(it) }
+        val last = ExerciseHistoryStore(context).load().all.single().sets
+        assertEquals(listOf(40.0, 40.0, 50.0, 60.0), last.map { it.weightKg })
+        assertEquals(listOf(12, 12, 10, 8), last.map { it.reps })
+        // "루틴 저장" carries the day's shape (the fourth set) back; weights stay for progression to set.
+        val carried = RoutineDayStructure.carried(r.exercises, day.exercises)!!
+        r.exercises.clear(); r.exercises.addAll(carried)
+        assertEquals(listOf(50.0, 60.0, 68.0, 60.0), r.exercises[0].sets.map { it.weightKg })
+        return r
+    }
+
+    @Test fun planFollowsLastTimeAfterTheDayAddedASet() {
+        val r = seatedRowAfterAddedSetDay()
+        val store = ProgressionPlanStore(context)
+        store.prefill(r).getOrThrow()
+        // Last time 40x12, 40x12, 50x10, 60x8: same weights, one more rep on the top set. Never the old 50/60/68.
+        assertEquals(listOf(40.0, 40.0, 50.0, 60.0), r.exercises[0].sets.map { it.weightKg })
+        assertEquals(listOf(12, 12, 10, 9), r.exercises[0].sets.map { it.targetReps })
+        store.prefill(r).getOrThrow()
+        assertEquals(listOf(12, 12, 10, 9), r.exercises[0].sets.map { it.targetReps })
+        // A hand edit after that still wins.
+        r.exercises[0].sets[2].weightKg = 55.0
+        store.prefill(r).getOrThrow()
+        assertEquals(listOf(40.0, 40.0, 55.0, 60.0), r.exercises[0].sets.map { it.weightKg })
+    }
+
+    @Test fun stalePlanAlreadySavedByTheOlderRuleIsReplacedFromLastTime() {
+        val r = seatedRowAfterAddedSetDay()
+        val store = ProgressionPlanStore(context)
+        store.prefill(r).getOrThrow()
+        // What phones already hold: the older rule kept 50/60/68/60 and saved it against the latest record.
+        val prefs = context.getSharedPreferences("progression-plans", 0)
+        val key = "plan:${r.id}:0:seated_row"
+        val saved = org.json.JSONObject(prefs.getString(key, null)!!)
+        val stale = listOf(50.0 to 12, 60.0 to 10, 68.0 to 10, 60.0 to 8)
+        saved.put("source", "rules4/${saved.getString("source").substringAfter('/')}")
+        saved.put("manual", org.json.JSONArray(List(4) { false }))
+        saved.put("targets", org.json.JSONArray(stale.map { (kg, reps) -> org.json.JSONObject().put("weight", kg).put("reps", reps) }))
+        prefs.edit().putString(key, saved.toString()).commit()
+        stale.forEachIndexed { i, (kg, reps) -> r.exercises[0].sets[i].weightKg = kg; r.exercises[0].sets[i].targetReps = reps }
+        store.prefill(r).getOrThrow()
+        assertEquals(listOf(40.0, 40.0, 50.0, 60.0), r.exercises[0].sets.map { it.weightKg })
+        assertEquals(listOf(12, 12, 10, 9), r.exercises[0].sets.map { it.targetReps })
+    }
 }
