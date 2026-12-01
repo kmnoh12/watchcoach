@@ -25,6 +25,8 @@ matches overlay records to JSON plates, collars and sleeves) and the later tools
     rest pad stepped back (and 12 mm lower, so the bar sits on it instead of in it), safety handles shortened,
     pivot post re-aimed forward. A re-aim swings one end of a straight member (the other end fixed).
   * FIXES below: clips whose loaded plates or small parts cross a frame member, same operations.
+  * STRUCTURAL_FIXES (fit_app3d_structural.py, flag overlay["structuralClashFix"]): incline_pin top beam, standing
+    calf carriage top, viking press rest post, seated calf lever, hip adductor floor runners (frame redesigns).
 """
 from __future__ import annotations
 
@@ -42,6 +44,7 @@ TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
 sys.path.insert(0, str(TOOLS / "viewer3d"))
 
+from fit_app3d_structural import STRUCTURAL_FIXES  # noqa: E402
 from app3d_tower_kit import record_spans  # noqa: E402
 from upgrade_app3d_adjust_bench import catalog_records  # noqa: E402
 
@@ -63,6 +66,8 @@ def _axis(axis):
 
 
 class Clip:
+    record_spans = staticmethod(record_spans)
+
     def __init__(self, view: Path, key: str, parts: "Catalog"):
         self.view, self.key, self.cat = view, key, parts
         self.jpath, self.wpath = view / "data" / f"{key}.json", view / "data" / f"{key}.wgm"
@@ -519,18 +524,25 @@ def convert(view: Path, keys):
     manifest = json.loads(manifest_path.read_text())
     cat = Catalog(view / "data" / "parts.bin")
     for key in keys:
-        overlay = manifest["machineOverlays"][key]
-        if overlay.get("clashFixes"):
+        overlay = manifest["machineOverlays"].get(key, {})
+        simple = key in FIXES and not overlay.get("clashFixes")
+        structural = key in STRUCTURAL_FIXES and not overlay.get("structuralClashFix")
+        if not (simple or structural):
             print(f"{key}: clash fixes already applied")
             continue
         c = Clip(view, key, cat)
-        done = FIXES[key](c)
-        if not done:
-            print(f"{key}: nothing to fix")
-            continue
-        c.save()
-        overlay["clashFixes"] = len(done)
-        print(f"{key}: " + "; ".join(done))
+        done = []
+        if simple:
+            done = FIXES[key](c)
+            if done:
+                overlay["clashFixes"] = len(done)
+                print(f"{key}: " + "; ".join(done))
+        if structural:
+            STRUCTURAL_FIXES[key](c, overlay)
+            overlay["structuralClashFix"] = True
+            print(f"{key}: structural clash fix applied")
+        if structural or done:
+            c.save()
     cat.save()
     manifest_path.write_text(json.dumps(manifest, separators=(",", ":")))
 
@@ -582,7 +594,7 @@ def main():
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--only", nargs="*")
     args = ap.parse_args()
-    keys = [k for k in FIXES if not args.only or k in args.only]
+    keys = [k for k in dict.fromkeys((*FIXES, *STRUCTURAL_FIXES)) if not args.only or k in args.only]
     if not args.check:
         convert(args.view, keys)
     check(args.view, keys)
