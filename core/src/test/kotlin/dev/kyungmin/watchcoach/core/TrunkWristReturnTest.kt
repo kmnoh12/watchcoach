@@ -227,6 +227,68 @@ class TrunkWristReturnTest {
         assertEquals(replay(frozen, prepare = true, gyro = false), replay(profile, prepare = true, gyro = false))
     }
 
+    /**
+     * Real 2026-10-20 dip set 2, replayed with a preparation hold: the wrist held still in another pose (standing),
+     * then rolled about 60 degrees onto the handles. That turn never returns, so v6 kept the excursion counter paused
+     * for the whole set (2 of 10 visible cycles). v7 hands the set back after one maximum rep without a return.
+     */
+    @Test fun machineDipPreparedAwayFromTheHandlesStillCountsItsReps() {
+        val profile = ExerciseTrackingProfiles.resolve("machine_dip")
+        assertEquals("press-return-family-v7", profile.id)
+        val v6 = profile.copy(id = "press-return-family-v6")
+        val v5 = profile.copy(id = "press-return-family-v5")
+        val halfSamples = 65
+        val halfSeconds = halfSamples * .02
+        val cycleSamples = 2 * halfSamples
+        val reps = 6
+        val setupSamples = 60
+        val settleSamples = 50
+        fun sample(index: Int, roll: Double, rollRate: Double, position: Double, velocity: Double, acceleration: Double): SensorSample {
+            val pitch = 1.2 + .41 * position * (1 + position) / 2
+            val pitchRate = .41 * (.5 + position) * velocity
+            val vertical = 9.81 - .18 * acceleration
+            return SensorSample(index * 20_000_000L, (-vertical * sin(pitch)).toFloat(),
+                (vertical * cos(pitch) * sin(roll)).toFloat(), (vertical * cos(pitch) * cos(roll)).toFloat(),
+                rollRate.toFloat(), pitchRate.toFloat(), 0f, 3)
+        }
+        fun replay(replayProfile: ExerciseTrackingProfile, standingRoll: Double): List<Int> {
+            val detector = ProfiledMotionRepDetector(replayProfile)
+            detector.beginCounting()
+            detector.prime(List(81) { sample(it + 1, standingRoll, 0.0, 0.0, 0.0, 0.0) })
+            val lead = setupSamples + settleSamples
+            return (0 until lead + reps * cycleSamples + 150).filter { index ->
+                val s = if (index < setupSamples) {
+                    val u = (index + 1).toDouble() / setupSamples
+                    sample(82 + index, standingRoll * (1 + cos(PI * u)) / 2,
+                        -standingRoll * PI * sin(PI * u) / (2 * setupSamples * .02), 0.0, 0.0, 0.0)
+                } else if (index < lead) sample(82 + index, 0.0, 0.0, 0.0, 0.0, 0.0) else {
+                    val i = index - lead
+                    val phase = i % cycleSamples
+                    val back = phase >= halfSamples
+                    val u = if (i >= reps * cycleSamples) 0.0 else
+                        (if (back) cycleSamples - phase else phase).toDouble() / halfSamples
+                    val position = u * u * u * (10 + u * (-15 + 6 * u))
+                    val velocity = 30 * u * u * (1 - u) * (1 - u) / halfSeconds
+                    val acceleration = 60 * u * (1 - u) * (1 - 2 * u) / (halfSeconds * halfSeconds)
+                    sample(82 + index, 0.0, 0.0, position, if (back) -velocity else velocity, acceleration)
+                }
+                detector.add(s) != null
+            }.map { it - setupSamples - settleSamples }
+        }
+        val standing = -1.05
+        assertTrue(replay(v6, standing).size <= 1, "v6 stays paused behind the unreturned setup turn")
+        assertEquals(6, replay(v5, standing).size)
+        // The first rep falls inside the one-rep wait for a return; every later rep is counted on its own return.
+        val observed = replay(profile, standing)
+        assertEquals(reps - 1, observed.size, "$observed")
+        observed.forEachIndexed { k, at ->
+            assertTrue(at in (k + 1) * cycleSamples + halfSamples..(k + 2) * cycleSamples + 12, "$observed")
+        }
+        // Prepared on the handles, the wrist path still owns the set exactly as in v6.
+        assertEquals(replay(v6, 0.0), replay(profile, 0.0))
+        assertEquals(reps, replay(profile, 0.0).size)
+    }
+
     @Test fun preparedPullsAndRaisesFollowTheObservedReturnOnARotatingRail() {
         val exercises = listOf("lying_tbar_row", "cable_upright_row", "straight_arm_pulldown",
             "cable_front_raise", "single_arm_cable_front_raise", "inverted_row")

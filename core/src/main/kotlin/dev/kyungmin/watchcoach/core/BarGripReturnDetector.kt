@@ -40,6 +40,8 @@ internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfil
     private var confirmedReturn = false
     private var rotating = false
     val provisionalRotation: Boolean get() = requireCompletedReturn && !confirmedReturn && departure != null && rotating
+    /** When the first measured excursion from the prepared pose was seen, while no return has closed yet. */
+    val departureNs: Long? get() = departure?.t?.takeIf { !confirmedReturn }
     val ownsSignal: Boolean get() =
         anchored && (!requireDeparture || departure != null && (!requireCompletedReturn || confirmedReturn))
 

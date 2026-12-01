@@ -21,7 +21,7 @@ enum class MotionFamily {
     val sharedAlgorithmId: String
         get() = when (this) {
             FLEXION_EXTENSION -> "flexion-extension-pose-v4"
-            PRESS_RETURN -> "press-return-family-v6"
+            PRESS_RETURN -> "press-return-family-v7"
             VERTICAL_PRESS_RETURN -> "vertical-press-return-family-v2"
             TRANSLATION_PRESS_RETURN -> "translation-press-return-family-v4"
             PULL_RETURN -> "pull-return-family-v4"
@@ -43,7 +43,7 @@ enum class MotionFamily {
 
     fun supportsAlgorithm(id: String): Boolean = id == sharedAlgorithmId || id == legacyAlgorithmId ||
         (this == VERTICAL_PRESS_RETURN && id == "vertical-press-return-family-v1") ||
-        (this == PRESS_RETURN && id in setOf("press-return-family-v4", "press-return-family-v5")) ||
+        (this == PRESS_RETURN && id in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6")) ||
         (this == TRANSLATION_PRESS_RETURN && id in setOf("translation-press-return-family-v1",
             "translation-press-return-family-v2", "translation-press-return-family-v3")) ||
         (this == CYCLE_AXIS_RETURN && id in setOf(
@@ -198,7 +198,7 @@ class ProfiledMotionRepDetector(
                 AdaptivePressDetector.GravityMode.QUIET_START
             algorithmId == "translation-press-return-family-v4" && profile.exerciseId in PREPARED_BENCH_PRESSES ->
                 AdaptivePressDetector.GravityMode.PREPARED
-            algorithmId in setOf("press-return-family-v5", "press-return-family-v6") &&
+            algorithmId in setOf("press-return-family-v5", "press-return-family-v6", "press-return-family-v7") &&
                 profile.exerciseId in MACHINE_CHEST_PRESSES ->
                 AdaptivePressDetector.GravityMode.PREPARED
             else -> AdaptivePressDetector.GravityMode.NONE
@@ -219,7 +219,12 @@ class ProfiledMotionRepDetector(
     // Other pull-up grips have different within-stroke reversals. Frozen v1 keeps its peak detector.
     private val chinCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN && !legacyLobes &&
         profile.exerciseId in setOf("chin_up", "assisted_chin_up")) ChinUpReturnDetector(profile, learnPreparedHang = cycleVersion >= 12) else null
-    private val preparedMachineDip = algorithmId == "press-return-family-v6" && profile.exerciseId == "machine_dip"
+    private val preparedMachineDip = algorithmId in setOf("press-return-family-v6", "press-return-family-v7") &&
+        profile.exerciseId == "machine_dip"
+    // v6 kept the dip's excursion counter paused through every unconfirmed wrist turn for the whole set. When the
+    // prepared hold was not the working pose (e.g. ready while standing, then gripping the handles), no return to it
+    // ever closes and the set loses most of its reps. v7 hands the set back after one maximum rep without a return.
+    private val releaseUnconfirmedDip = algorithmId == "press-return-family-v7" && profile.exerciseId == "machine_dip"
     private val preparedPullOrRaise = cycleVersion >= 14 && profile.exerciseId in PREPARED_PULL_AND_RAISE_RETURNS
     private val preparedWristReturn = preparedMachineDip || preparedPullOrRaise ||
         (cycleVersion >= 8 && profile.exerciseId in TRUNK_RETURNS) || (cycleVersion >= 9 && profile.exerciseId in FIXED_HAND_PRESS_RETURNS)
@@ -262,7 +267,7 @@ class ProfiledMotionRepDetector(
     private val arcCounter = if (profile.family == MotionFamily.ARC_RETURN) ForearmRotationRepDetector(profile) else null
     private val excursionCounter = if (press == null && !legacyLobes &&
         (algorithmId == profile.family.sharedAlgorithmId ||
-            profile.family == MotionFamily.PRESS_RETURN && algorithmId in setOf("press-return-family-v4", "press-return-family-v5")) &&
+            profile.family == MotionFamily.PRESS_RETURN && algorithmId in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6")) &&
         profile.family in setOf(MotionFamily.PULL_RETURN, MotionFamily.MULTI_AXIS_RETURN, MotionFamily.PRESS_RETURN)
     ) ExcursionRepDetector(profile, handwardX) else null
     private val cueScheduler = UnifiedCueScheduler(
@@ -323,9 +328,15 @@ class ProfiledMotionRepDetector(
             if (it.anchored) {
                 val event = it.add(sample)
                 if (it.ownsSignal) return event // Observed return; no additional cue delay or peak flush.
-                // Pulls and raises can also have an observable linear stroke during wrist adjustment.
-                // Keep their existing detector active until either path returns a complete event.
-                if (it.provisionalRotation && !preparedPullOrRaise) {
+                val unconfirmedSinceNs = it.departureNs
+                if (releaseUnconfirmedDip && it.provisionalRotation && unconfirmedSinceNs != null &&
+                    sample.timestampNs - unconfirmedSinceNs > profile.maximumRepMs * 1_000_000L) {
+                    // No return to the prepared pose within a rep: the excursion counter (as in v5) owns the rest.
+                    hasWristPreparation = false
+                    fallbackPausedForRotation = false
+                } else if (it.provisionalRotation && !preparedPullOrRaise) {
+                    // Pulls and raises can also have an observable linear stroke during wrist adjustment;
+                    // they keep their existing detector active until either path returns a complete event.
                     // Do not learn a translation cycle from the gravity change of an unconfirmed turn.
                     if (!fallbackPausedForRotation) {
                         cycleCounter?.beginCounting()
