@@ -271,6 +271,7 @@ class MainActivity : Activity() {
         if (resting && (!previousRest || previousSetId != setId || previousAttemptId != attemptId)) extendRestScreen()
         if (!resting) restScreenUntilMs = 0L
         trackSetEnd(intent)
+        releaseOrphanedCountingPause(intent.getBooleanExtra("countingPaused", false))
         if (running || resting || paused || sessionId.isNotBlank()) {
             homeStore.leaveCompletion()
             resultGeneration += 1; phoneResultPending = false; phoneResultStatus = ""
@@ -575,6 +576,17 @@ class MainActivity : Activity() {
             if (sendWorkoutCommand(if (editing) "COUNTING_PAUSE" else "COUNTING_RESUME")) countingPausedForEdit = editing
         }
         updateUi()
+    }
+
+    /**
+     * Only the open editor page may hold counting paused. The service keeps that pause across a process restart, but a
+     * recreated screen starts on the main page and never saw it, so without this the set would stop counting and never
+     * end on its own until the phone moved on.
+     */
+    private fun releaseOrphanedCountingPause(serviceCountingPaused: Boolean) {
+        if (!::pager.isInitialized || pager.page == -1) return
+        countingPausedForEdit = false
+        if (serviceCountingPaused && running && !resting && !paused) sendWorkoutCommand("COUNTING_RESUME")
     }
 
     private fun sendWorkoutCommand(command: String, configure: Intent.() -> Unit = {}): Boolean {
