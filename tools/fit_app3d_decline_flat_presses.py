@@ -94,7 +94,9 @@ def decline(raw, templates):
         # horn. Nothing spans the seat or head at either independent axle.
         stand = np.array([0.67, 0.099])
         rod("rear_column", 0.495, stand, high, 0.072)
-        rod("front_stay", 0.495, (-0.56, 0.099), high, 0.062)
+        # Foot at y -0.25 (was -0.56): the stay stands behind the handle spindle's whole arc instead of
+        # crossing it at frames 0-6 (30 mm, 2026-12-01 clash sweep).
+        rod("front_stay", 0.495, (-0.25, 0.099), high, 0.062)
         rod("guide_pedestal", 0.495, (low[0], 0.099), low, 0.072)
         pin("guide_bearing", low, (0.418, 0.535), 0.046)
         pin("upper_bearing", high, (0.45, 0.605), 0.059)

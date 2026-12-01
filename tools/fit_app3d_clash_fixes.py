@@ -20,7 +20,11 @@ matches overlay records to JSON plates, collars and sleeves) and the later tools
   * incline_pin chest press, both seated cable rows, the pin shoulder press and the dip machine: a frame tie laid out
     for the old stack position ran into the kit tower's moving plates. Its tower end is pulled back along the tie
     into the tower's inner side panel, or to 8 mm off the stack face where the tower is open on that side.
-  * FIXES below: clips whose loaded plates or small parts cross a frame member, same two operations.
+  * leg_press_horizontal, chest_press plate/incline_plate, tbar_row_machine, smith close-grip/incline bench,
+    standing_leg_curl (2026-12-01 S4): front end stepped forward, slanted columns re-aimed behind the arm swing,
+    rest pad stepped back (and 12 mm lower, so the bar sits on it instead of in it), safety handles shortened,
+    pivot post re-aimed forward. A re-aim swings one end of a straight member (the other end fixed).
+  * FIXES below: clips whose loaded plates or small parts cross a frame member, same operations.
 """
 from __future__ import annotations
 
@@ -143,6 +147,47 @@ class Clip:
         v = v.copy()
         v[far] += rot.inv().apply(step) / s
         struct.pack_into("<H", self.blob, off, self.cat.add_like(pid, v))
+
+    def rec_reaim(self, k, axis, end, vec):
+        """Swing the record's end at world +axis (end=1) / -axis (end=-1) by world `vec`, the other end fixed
+        (a straight member re-aimed: each vertex moves by vec times its fraction along the axis)."""
+        off, pid, mat, nf, b0 = self.rec(k)
+        rot, s = Rotation.from_quat(b0[3:7]), b0[7:]
+        v = self.cat.verts(pid)
+        u = _axis(axis)
+        c = rot.apply(v * s) @ u * end
+        t = ((c - c.min()) / max(np.ptp(c), 1e-9))[:, None]
+        v = v + rot.inv().apply(t * np.asarray(vec, float)) / s
+        struct.pack_into("<H", self.blob, off, self.cat.add_like(pid, v))
+
+    @staticmethod
+    def obj_reaim(o, axis, end, vec):
+        v = np.asarray(o["verts"], float).reshape(-1, 3)
+        M3 = np.asarray(o["m"][0], float).reshape(4, 4)[:3, :3]
+        c = (v @ M3) @ _axis(axis) * end
+        t = ((c - c.min()) / max(np.ptp(c), 1e-9))[:, None]
+        v = v + (t * np.asarray(vec, float)) @ np.linalg.inv(M3)
+        o["verts"] = np.round(v, 6).ravel().tolist()
+
+    def static_in(self, lo, hi):
+        """Static records lying wholly inside the world box."""
+        return [k for k in self.records_in(np.asarray(lo, float), np.asarray(hi, float), 0.) if self.rec(k)[3] <= 1]
+
+    def static_objs_in(self, lo, hi):
+        lo, hi = np.asarray(lo, float), np.asarray(hi, float)
+        return [o for o in self.raw["objects"] if o.get("verts") and len(o["m"]) == 1 and
+                np.all(self.obj_box(o)[0] > lo) and np.all(self.obj_box(o)[1] < hi)]
+
+    def member(self, pattern):
+        """(JSON object, its redrawing records, world long axis) for each object matching `pattern`."""
+        out = []
+        for _, o in self.objects(pattern):
+            recs = self.records_like(*self.obj_box(o))
+            assert recs, f"{self.key}: no overlay record for {o['name']}"
+            w = np.asarray(o["verts"], float).reshape(-1, 3) @ np.asarray(o["m"][0], float).reshape(4, 4)[:3, :3]
+            u = np.linalg.svd(w - w.mean(0))[2][0]
+            out.append((o, recs, u * np.sign(u[np.argmax(np.abs(u))])))
+        return out
 
     def save(self):
         record_spans(bytes(self.blob))
@@ -325,6 +370,130 @@ def tie_clears_stack(c: Clip, beam=r"mid_cross_beam|tower_tie_mid|tower_mid_tie|
     return done
 
 
+def shift_box(c: Clip, lo, hi, d):
+    """Static records and JSON objects wholly inside the box move by d."""
+    d = np.asarray(d, float)
+    recs, objs = c.static_in(lo, hi), c.static_objs_in(lo, hi)
+    for k in recs:
+        c.rec_shift(k, d)
+    for o in objs:
+        c.obj_shift(o, d)
+    return recs, objs
+
+
+def stretch(c: Clip, pattern, axis, end, delta):
+    """Members matching `pattern`: the end at world axis*end grows by delta (negative: shrinks)."""
+    done = []
+    for o, recs, _ in c.member(pattern):
+        for k in recs:
+            c.rec_trim(k, axis, end, -delta)
+        c.obj_trim(o, axis, end, -delta)
+        done.append(f"{o['name']} {'+' if delta > 0 else ''}{delta * 1000:.0f} mm")
+    return done
+
+
+def reaim_foot(c: Clip, pattern, vec):
+    """Members matching `pattern`: the low (floor) end swings by vec, the top end stays."""
+    done = []
+    for o, recs, u in c.member(pattern):
+        end = -1 if u[2] > 0 else 1                       # the end with the lower z
+        for k in recs:
+            c.rec_reaim(k, u, end, vec)
+        c.obj_reaim(o, u, end, vec)
+        done.append(f"{o['name']} foot {np.round(np.asarray(vec) * 1000).astype(int).tolist()} mm")
+    return done
+
+
+def leg_press_front_stop(c: Clip, dy=-.045):
+    """leg_press_horizontal: the rail sleeves ran 38 mm into the front posts / stops / cross at full extension.
+    The whole front end (posts, stops, rail cross, base cross, feet, caps, bolts) steps 45 mm forward; the base
+    rails, guide rails and spine grow by the same at their front ends."""
+    recs, objs = shift_box(c, (-.6, -1.26, -.01), (.6, -1.05, .40), (0, dy, 0))
+    done = [f"front end {len(recs)} records / {len(objs)} objects {dy * 1000:+.0f} mm y"]
+    done += stretch(c, r"base_rail_[lr]|guide_rail_[lr]|base_spine", 1, -1, -dy)
+    return done
+
+
+def plate_press_columns(c: Clip):
+    """chest_press plate / incline_plate: the slanted front column crossed the arm's swing (28-31 mm). Its foot
+    moves back along the base side rail (top at the bearing stays) until the column clears the arm's rest
+    position; the foot gussets follow and the mid side rail's front stub (with its cap) is cut back to it."""
+    done = []
+    foot_y = {"chest_press_variants~m=plate": .30, "chest_press_variants~m=incline_plate": .42}[c.key]
+    for o, recs, u in c.member(r"tower_front_[lr]"):
+        lo, hi = c.obj_box(o)
+        w = np.asarray(o["verts"], float).reshape(-1, 3) @ np.asarray(o["m"][0], float).reshape(4, 4)[:3, :3] + \
+            np.asarray(o["m"][0], float).reshape(4, 4)[3, :3]
+        foot = w[w[:, 2] < lo[2] + .02].mean(0)
+        top = w[w[:, 2] > hi[2] - .02].mean(0)
+        dy = foot_y - foot[1]
+        side = np.sign(foot[0])
+        # gussets around the old foot ride along
+        g_lo, g_hi = (min(side * .47, side * .61), foot[1] - .15, .06), (max(side * .47, side * .61), foot[1] + .15, .175)
+        g = c.static_in(g_lo, g_hi)
+        g = [k for k in g if k not in recs]
+        for k in g:
+            c.rec_shift(k, np.array([0, dy, 0]))
+        done += reaim_foot(c, re.escape(o["name"]), (0, dy, 0))
+        done.append(f"{len(g)} foot gusset records {dy * 1000:+.0f} mm y")
+        # the mid side rail at this side: front end back to 45 mm in front of the column's new centre line
+        for m, mrecs, mu in c.member(r"tower_mid_side_[lr]"):
+            mlo, mhi = c.obj_box(m)
+            if np.sign(mlo[0] + mhi[0]) != side:
+                continue
+            zc = (mlo[2] + mhi[2]) / 2
+            f = (top[2] - zc) / (top[2] - foot[2])
+            col_y = top[1] + f * (foot_y - top[1])
+            cut = col_y - .045 - mlo[1]
+            if cut <= 0:
+                continue
+            cap = [k for k in c.static_in((mlo[0] - .03, mlo[1] - .02, mlo[2] - .01), (mhi[0] + .03, mlo[1] + .02, mhi[2] + .01))
+                   if k not in mrecs]
+            for k in cap:
+                c.rec_shift(k, np.array([0, cut, 0]))
+            done += stretch(c, re.escape(m["name"]), 1, -1, -cut)
+            done.append(f"{len(cap)} end cap records {cut * 1000:+.0f} mm y")
+    return done
+
+
+def tbar_rest_back(c: Clip, dy=.05):
+    """tbar_row_machine: the loaded plate passed through the rest pad's front edge (25 mm). Pedestal and pad step
+    back 50 mm under the bar (the bar still lies on the pad)."""
+    recs, objs = shift_box(c, (-.09, -.93, .03), (.09, -.74, .49), (0, dy, 0))
+    done = [f"rest pedestal + pad {len(recs)} records / {len(objs)} objects {dy * 1000:+.0f} mm y"]
+    # further back the resting bar sits lower: pad down 12 mm, pedestal top with it
+    for o, prs, _ in c.member(r"rest_rubber_pad"):
+        for k in prs:
+            c.rec_shift(k, np.array([0, 0, -.012]))
+        c.obj_shift(o, np.array([0, 0, -.012]))
+    done += stretch(c, r"rest_pedestal", 2, 1, -.012)
+    return done
+
+
+def smith_safety_handles(c: Clip, cut=.020):
+    """smith close-grip / incline bench: the safety-stop handles stuck out into the loaded plates (14 mm)."""
+    done = []
+    for o, recs, _ in c.member(r"safety_handle_[lr]"):
+        lo, hi = c.obj_box(o)
+        out = 1 if lo[0] + hi[0] > 0 else -1
+        for k in recs:
+            c.rec_trim(k, 0, out, cut)
+        c.obj_trim(o, 0, out, cut)
+        done.append(f"{o['name']} -{cut * 1000:.0f} mm")
+    return done
+
+
+def leg_curl_post(c: Clip):
+    """standing_leg_curl: the pivot post leaned back through the shin lever and roller axle (38 mm). Its foot
+    moves forward onto the front crossmember (y -0.34); the top at the pivot stays."""
+    (o, recs, u), = c.member(r"pivot_post")
+    lo, hi = c.obj_box(o)
+    w = np.asarray(o["verts"], float).reshape(-1, 3) @ np.asarray(o["m"][0], float).reshape(4, 4)[:3, :3] + \
+        np.asarray(o["m"][0], float).reshape(4, 4)[3, :3]
+    foot = w[w[:, 2] < lo[2] + .02].mean(0)
+    return reaim_foot(c, "pivot_post", (0, -.34 - foot[1], 0))
+
+
 FIXES = {
     "smith_shoulder_press": seat_plates_outboard,
     "smith_squat": smith_squat_hooks,
@@ -335,6 +504,13 @@ FIXES = {
     "dip_machine": tie_clears_stack,
     "smith_jm_press": smith_squat_hooks,
     "smith_flat_bench_press": smith_squat_hooks,
+    "leg_press_horizontal": leg_press_front_stop,
+    "chest_press_variants~m=plate": plate_press_columns,
+    "chest_press_variants~m=incline_plate": plate_press_columns,
+    "tbar_row_machine": tbar_rest_back,
+    "smith_close_grip_bench_press": smith_safety_handles,
+    "smith_incline_bench_press": smith_safety_handles,
+    "standing_leg_curl": leg_curl_post,
 }
 
 
@@ -370,6 +546,13 @@ MUST_CLEAR = {
     "dip_machine": [(r"selected_plate_\d+", r"tower_mid_tie")],
     "smith_jm_press": [(r"hook_arm|hook_tip|bearing_sleeve", r"rack_tooth")],
     "smith_flat_bench_press": [(r"hook_arm|hook_tip|bearing_sleeve", r"rack_tooth")],
+    "leg_press_horizontal": [(r"rail_sleeve_[lr]", r"rail_post_f_[lr]|rail_stop_f_[lr]|rail_cross_f")],
+    "chest_press_variants~m=plate": [(r"tower_front_[lr]", r"arm_lower_[lr]|handle_yoke_a_[lr]")],
+    "chest_press_variants~m=incline_plate": [(r"tower_front_[lr]", r"arm_lower_[lr]|handle_yoke_a_[lr]")],
+    "tbar_row_machine": [(r"loaded_plate", r"rest_rubber_pad")],
+    "smith_close_grip_bench_press": [(r"plate", r"safety_handle_[lr]")],
+    "smith_incline_bench_press": [(r"plate", r"safety_handle_[lr]")],
+    "standing_leg_curl": [(r"pivot_post", r"roller_axle|shin_lever|roller_pin|ankle_roller")],
 }
 
 

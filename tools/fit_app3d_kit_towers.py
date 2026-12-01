@@ -55,7 +55,13 @@ FACING_CHANGES = {
     "lever_pulldown~m=pin": "rider", "pec_deck~m=reverse_single": "user_right",
 }
 # (outward along x, +y) moves for machines whose arms hug the old, slimmer tower
-MOVE = {"chest_press_variants~m=incline_pin": (.09, .15)}
+# incline_pin: +6 cm more than first fitted (2026-12-01 clash sweep): the arm counterweight blocks (x +-0.458..0.542)
+# swung through the housing's inner panel and top (37 mm); the housing now starts 12 mm outside them.
+MOVE = {"chest_press_variants~m=incline_pin": (.15, .15)}
+# Seated cable rows: the outlet cable drops inside the pulley post to the floor, runs under the stack along the floor,
+# turns to the back skin and rises there to the crown, like a real low-row tower (not up a side skin at plate height).
+UNDER_STACK = {"seated_cable_row~m=fix3", "seated_cable_row_neutral15"}
+FLOOR_Z, FLOOR_R = .05, .035
 CABLE_KEYS_PREFIX = ("cable", "crossover", "pallof", "woodchopper", "seated_cable_row", "single_arm_cable", "reverse_grip",
                      "rope_overhead")
 
@@ -151,7 +157,7 @@ def facing_side(view, key, axis, facing):
 def sheave_rows(at, radius, along):
     """A rubber sheave with charcoal cheeks whose axle runs along world `along` ('x' or 'y')."""
     from scipy.spatial.transform import Rotation
-    ax = 0 if along == "x" else 1
+    ax = {"x": 0, "y": 1, "z": 2}[along]
     v, t = make_revolved_profile([(radius, -.016), (radius * .82, -.002), (radius * .82, .002), (radius, .016)], 16, ax)
     out = [row("crown_sheave", v, t, RUBBER, MAT_RUBBER, True, at, [0, 0, 0, 1])]
     v, t = cylinder(.017, .068, ax, 6)
@@ -350,6 +356,25 @@ def convert(view, key, records):
             t_rows += sheave_rows(above, r, "x" if abs(rot.apply([0, 1, 0])[0]) < .5 else "y")
             for i, k, e in low:
                 far = e[:, 1 - k]
+                if key in UNDER_STACK:
+                    off = faces["back"]
+                    drop_pt = np.r_[far[0, :2], FLOOR_Z]               # inside the pulley post
+                    under = np.r_[axis[:2], FLOOR_Z]                    # below the stack's middle
+                    foot = axis + off + [0, 0, FLOOR_Z]
+                    up = axis + off + [0, 0, crown_z]
+                    run = "x" if abs(under[0] - drop_pt[0]) < abs(under[1] - drop_pt[1]) else "y"
+                    rise = "x" if abs(off[0]) < abs(off[1]) else "y"
+                    t_rows += (sheave_rows(drop_pt + [0, 0, FLOOR_R - .015], FLOOR_R, run) +
+                               sheave_rows(under, FLOOR_R, "z") + sheave_rows(foot + [0, 0, FLOOR_R - .015], FLOOR_R, rise) +
+                               sheave_rows(up, r, rise))
+                    c = objs[i]["color"]
+                    t_rows.append(segment_row("stack_cable_drop", far, drop_pt, .0048, c))
+                    t_rows.append(segment_row("stack_cable_floor", drop_pt, under, .0048, c))
+                    t_rows.append(segment_row("stack_cable_run", under, foot, .0048, c))
+                    t_rows.append(segment_row("stack_cable_rise", foot, up, .0048, c))
+                    t_rows.append(segment_row("stack_cable_over", up + [0, 0, r], above + [0, 0, r], .0048, c))
+                    drop.add(i)
+                    continue
                 d = (far[0] - e[0, k])[:2]
                 name, off = max(faces.items(), key=lambda kv: np.dot(kv[1][:2], d) / np.linalg.norm(kv[1][:2]))
                 foot = axis + off + [0, 0, far[0, 2]]
