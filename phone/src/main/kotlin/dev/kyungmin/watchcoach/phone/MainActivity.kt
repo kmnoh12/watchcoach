@@ -1963,6 +1963,9 @@ class MainActivity : ComponentActivity() {
 
     private fun toggleExerciseUnit(workout: ActiveWorkout, exerciseId: String) {
         if (!workout.poundExercises.remove(exerciseId)) workout.poundExercises += exerciseId
+        // Survives a recreated screen; otherwise a theme change or the system reclaiming the app flips it back to kg.
+        runCatching { WorkoutUnitStore(this).save(workout.sessionId, workout.poundExercises) }
+            .onFailure { Log.w(EVENT_TAG, "unit choice not saved", it) }
     }
 
     private fun volumeUnit(workout: ActiveWorkout, exerciseId: String) = if (usesPounds(workout, exerciseId)) 2.20462 else 1.0
@@ -2124,7 +2127,10 @@ class MainActivity : ComponentActivity() {
         val performed = last.sets.filter { it.completed && it.repsEntered }
         if (performed.isEmpty()) return null
         val lastLine = "지난번 " + performed.take(4).joinToString(" · ") { set ->
-            if (set.durationSeconds != null) (set.weightKg?.let { "${formatActiveWeight(it, usesPounds(workout, item.exercise.id))}kg × " }.orEmpty() + HoldExercise.time(requireNotNull(set.durationSeconds))) else if (set.weightKg == null) "${set.reps}회" else "${formatActiveWeight(set.weightKg, workout.usePounds)}×${set.reps}"
+            // This exercise's own unit (the rest of the card shows it), not "any exercise in pounds".
+            val pounds = usesPounds(workout, item.exercise.id)
+            val unit = if (pounds) "lb" else "kg"
+            if (set.durationSeconds != null) (set.weightKg?.let { "${formatActiveWeight(it, pounds)}$unit × " }.orEmpty() + HoldExercise.time(requireNotNull(set.durationSeconds))) else if (set.weightKg == null) "${set.reps}회" else "${formatActiveWeight(set.weightKg, pounds)}×${set.reps}"
         } + if (performed.size > 4) " …" else ""
         return HistoryUi(lastLine, (last.volumeKg * volumeUnit(workout, item.exercise.id)).toInt(), null, null, false)
     }
@@ -3998,6 +4004,7 @@ class MainActivity : ComponentActivity() {
             lastCompletedSetKey = snapshot.lastCompletedSetKey,
             captureStates = snapshot.captureStates.toMutableMap(),
             analyses = SetAnalysisStore(this).loadForSession(snapshot.sessionId).toMutableMap(),
+            poundExercises = runCatching { WorkoutUnitStore(this).poundExercises(snapshot.sessionId) }.getOrDefault(emptySet()).toMutableSet(),
         )
     }
 
