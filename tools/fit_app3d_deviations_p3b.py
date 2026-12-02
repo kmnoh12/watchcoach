@@ -326,11 +326,56 @@ def hip_front_tower(clip: Clip, overlay: dict) -> None:
     tower["axis"] = [0.0, round(float(old_axis[1]), 4)]
 
 
+def flat_bench_incline(clip: Clip, overlay: dict) -> None:
+    """Incline the flat_machine_bench_press back pad assembly 5 deg (head +Y higher) per IL-HBP spec.
+
+    Pivots rigidly about (0, 0.27, 0.489) so the tilted pad clears the posed supine torso/head in every
+    frame (zero body clash) and leaves the press arms and grips completely untouched.
+    """
+    pivot = np.array([0.0, 0.27, 0.489])
+    rot = Rotation.from_euler("x", 5.0, degrees=True)
+
+    # Identify back pad assembly WGM records: back cushion/stitch/board/welt/backing (y in [-0.21, 0.62], z in [0.39, 0.50])
+    # plus back_mount, back_mount.001, back_rail (z in [0.31, 0.41], y in [-0.18, 0.59]).
+    back_recs = []
+    for i in range(len(clip.spans)):
+        if clip.rec(i)[3] != 1:
+            continue
+        lo, hi = clip.rec_box0(i)
+        if lo[0] > -0.16 and hi[0] < 0.16 and lo[1] > -0.21 and hi[1] < 0.62 and lo[2] > 0.30 and hi[2] < 0.50:
+            back_recs.append(i)
+    if len(back_recs) < 5:
+        raise ValueError(f"{clip.key}: unexpected back pad record count {len(back_recs)}")
+    for i in back_recs:
+        rigid_record(clip, i, pivot, pivot, rot)
+
+    for nm in ("back", "back_mount", "back_mount.001", "back_rail"):
+        rigid_object(clip, object_named(clip, nm), pivot, pivot, rot)
+
+    # Adjust the two back pad uprights (pad_upright.002 near y=-0.08, pad_upright.003 near y=+0.49)
+    # vertically so their tops stay seated inside the tilted back_rail.
+    rail_lo, rail_hi = clip.obj_box(object_named(clip, "back_rail"))
+    tan5 = np.tan(np.radians(5.0))
+    for nm, y_nom in (("pad_upright.002", -0.08), ("pad_upright.003", 0.49)):
+        obj = object_named(clip, nm)
+        recs = clip.records_like(*clip.obj_box(obj), tol=0.015)
+        if len(recs) != 1:
+            raise ValueError(f"{clip.key}: expected 1 record for {nm}, got {recs}")
+        # Original rail center z=0.354, top of upright z=0.337 (17 mm below rail center).
+        dz = (y_nom - pivot[1]) * tan5
+        target_top = 0.337 + dz
+        lo, hi = clip.rec_box0(recs[0])
+        delta = hi[2] - target_top  # positive trims down, negative extends up
+        clip.rec_trim(recs[0], 2, 1, delta)
+        clip.obj_trim(obj, 2, 1, delta)
+
+
 FIXES = {
     "leg_extension": leg_extension,
     "seated_leg_curl": seated_leg_curl,
     "hip_adductor": hip_front_tower,
     "hip_abductor": hip_front_tower,
+    "chest_press_variants~m=flat_bench": flat_bench_incline,
 }
 
 
