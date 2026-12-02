@@ -15,8 +15,9 @@ class AdaptivePressDetectorTest {
         exerciseId: String = "incline_bench",
         val target: Int = 9,
         val angle: Double = 30.0,
+        algorithmId: String? = null,
     ) {
-        val d = ProfiledMotionRepDetector(ExerciseTrackingProfiles.resolve(exerciseId))
+        val d = ProfiledMotionRepDetector(ExerciseTrackingProfiles.resolve(exerciseId).let { if (algorithmId == null) it else it.copy(id = algorithmId) })
         val guard = PostTargetTempoGuard()
         val gate = SetEndGate()
         var k = 50
@@ -170,18 +171,41 @@ class AdaptivePressDetectorTest {
 
     @Test fun flatMachineStillRejectsPartialPressAndShortPlacementAndRecognizesRackContact() {
         val id = "flat_machine_bench_press"
-        BenchSim(id).apply {
+        val v6 = "translation-press-return-family-v6"
+        BenchSim(id, algorithmId = v6).apply {
             start(); still(35); half(-0.30, 55); still(80)
             assertEquals(4, events.size); assertTrue(fast.isEmpty()); assertNull(closed)
+        }
+        BenchSim(id, target = 4, algorithmId = v6).apply {
+            start(); still(25); half(-0.025, 17); val contact = time; still(90)
+            assertEquals(4, events.size); assertTrue(assertNotNull(closed) in contact..contact + 1.5)
+        }
+        BenchSim(id, algorithmId = v6).apply {
+            start(); sample(15.0); sample(-15.0); still(8); sample(15.0); sample(-15.0)
+            val contact = time; still(50)
+            assertEquals(4, events.size); assertTrue(fast.isNotEmpty()); assertTrue(assertNotNull(closed) in contact..contact + 1.0)
+        }
+    }
+
+    /**
+     * The same top-start sets (each rep lowers first) under machine bench v1, which counts a press followed by a
+     * lowering because all 31 recorded machine bench sets start at the chest: the opening lowering is not a rep, so
+     * each set counts from the first press. The lone late lowering is still not a rep; a short drop after the last
+     * press releases that press; a rack contact 1.7 s after the last counted rep does not close the set early.
+     */
+    @Test fun machineBenchV1CountsFromTheFirstPressOnTopStartSets() {
+        val id = "flat_machine_bench_press"
+        BenchSim(id).apply {
+            start(); still(35); half(-0.30, 55); still(80)
+            assertEquals(3, events.size); assertTrue(fast.isEmpty()); assertNull(closed)
         }
         BenchSim(id, target = 4).apply {
             start(); still(25); half(-0.025, 17); val contact = time; still(90)
             assertEquals(4, events.size); assertTrue(assertNotNull(closed) in contact..contact + 1.5)
         }
         BenchSim(id).apply {
-            start(); sample(15.0); sample(-15.0); still(8); sample(15.0); sample(-15.0)
-            val contact = time; still(50)
-            assertEquals(4, events.size); assertTrue(fast.isNotEmpty()); assertTrue(assertNotNull(closed) in contact..contact + 1.0)
+            start(); sample(15.0); sample(-15.0); still(8); sample(15.0); sample(-15.0); still(50)
+            assertEquals(3, events.size); assertTrue(fast.isEmpty()); assertNull(closed)
         }
     }
 }

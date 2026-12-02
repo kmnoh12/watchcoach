@@ -48,7 +48,7 @@ enum class MotionFamily {
         (this == PRESS_RETURN && id in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6",
             "press-return-family-v7")) ||
         (this == PULL_RETURN && id == "pull-return-family-v4") ||
-        (this == TRANSLATION_PRESS_RETURN && id in setOf("translation-press-return-family-v1",
+        (this == TRANSLATION_PRESS_RETURN && id in setOf(MachineBenchPressPath.ID, "translation-press-return-family-v1",
             "translation-press-return-family-v2", "translation-press-return-family-v3", "translation-press-return-family-v4",
             "translation-press-return-family-v5")) ||
         (this == CYCLE_AXIS_RETURN && id in setOf(
@@ -220,6 +220,7 @@ class ProfiledMotionRepDetector(
     // for the stop. Machine benches take their cue from their own path.
     private val machineBenchStopCue = if (press != null && algorithmId != "press-return-family-v8") machineBench?.stopCue() else null
     private val pressStopCue = if (press != null && algorithmId == "press-return-family-v8") PressReturnStopCue() else machineBenchStopCue
+    private val machineBenchTempoCue = if (press != null && pressStopCue == null) machineBench?.tempoCue() else null
 
     private val poseCounter = if (profile.family == MotionFamily.FLEXION_EXTENSION)
         ReturnToPoseRepDetector(profile.minimumRepMs, pronationInvariant = profile.exerciseId in PRONATION_INVARIANT_POSES) else null
@@ -409,6 +410,7 @@ class ProfiledMotionRepDetector(
         val event = detectSample(sample) ?: return null
         pressStopCue?.takeIf { it !== machineBenchStopCue || press != null && machineBench?.cueAtStop(press) == true }
             ?.let { return event.copy(cueDelayMs = it.onRelease(sample.timestampNs)) }
+        machineBenchTempoCue?.let { return event.copy(cueDelayMs = it.onRelease(sample.timestampNs)) }
         if (boundOverheadCandidate) {
             poseRepMs.addLast(event.durationMs); while (poseRepMs.size > 5) poseRepMs.removeFirst()
             poseRepPeakGyro.addLast(event.peakMotionRate); while (poseRepPeakGyro.size > 5) poseRepPeakGyro.removeFirst()
@@ -508,6 +510,7 @@ class ProfiledMotionRepDetector(
     fun beginCounting() {
         press?.reset()
         pressStopCue?.reset()
+        machineBenchTempoCue?.reset()
         poseRepMs.clear(); poseRepPeakGyro.clear()
         arcCounter?.beginCounting()
         translationCounter?.beginCounting()

@@ -14,6 +14,8 @@ internal class AdaptivePressDetector(
     // start-gate window (up to 0.9 rad/s) as the gravity reference, count a rep only as a press
     // against gravity followed by its lowering, and not a press answered by only part of a return.
     private val watchPrime: Boolean = false,
+    // machine bench v1: gravity and the travel axis come from the counted samples, never from the prime window.
+    private val streamGravity: Boolean = false,
 ) {
     enum class GravityMode { NONE, QUIET_START, PREPARED }
 
@@ -37,6 +39,10 @@ internal class AdaptivePressDetector(
         private const val WATCH_PRIME_MAX_SPREAD = 1.5
         private const val STALL_RETURN_FRACTION = 0.5
         private const val UPWARD_PRESS = 0.3
+        private const val GRAVITY = 9.80665
+        /** Machine bench v1: gravity's direction is averaged over the first quiet 0.2 s of counting. */
+        private const val SETTLE_NS = 200_000_000L
+        private const val SETTLE_MAX_GYRO = 0.5
     }
 
     private val quick = if (helper || !recoverRapid) null else AdaptivePressDetector(
@@ -47,6 +53,7 @@ internal class AdaptivePressDetector(
         rejectMidStrokePlacement = rejectMidStrokePlacement,
         gravityMode = gravityMode,
         watchPrime = watchPrime,
+        streamGravity = streamGravity,
     )
     // Only a quiet start can establish gravity and gyro bias. A recording opened mid-stroke
     // keeps the original travel estimate rather than treating its first acceleration as gravity.
@@ -121,6 +128,8 @@ internal class AdaptivePressDetector(
     private var latestNormalExtent = 0.0
     private val quickVelocity = DoubleArray(3)
     private var readyAt = -1L
+    private var settleUntil = -1L
+    private val settleSum = DoubleArray(3)
     private var highRatio = 0.0
     private val base = DoubleArray(3)
     private val fast = DoubleArray(3)
@@ -504,6 +513,8 @@ internal class AdaptivePressDetector(
         listOf(base, fast, vel, mean, smooth, cov, axis).forEach { it.fill(0.0) }
         quickVelocity.fill(0.0)
         readyAt = -1
+        settleUntil = -1L
+        settleSum.fill(0.0)
         highRatio = 0.0
         tLast = -1
         lastMotionNs = 0
@@ -521,6 +532,7 @@ internal class AdaptivePressDetector(
     }
 
     fun prime(samples: Iterable<SensorSample>) {
+        if (streamGravity) return
         quick?.prime(samples)
         val s = samples.lastOrNull() ?: return
         if (gravityMode == GravityMode.PREPARED && !usable(s)) return
@@ -661,7 +673,29 @@ internal class AdaptivePressDetector(
         if (tLast < 0 || t - tLast > 450_000_000L) {
             reset()
             seed(s)
+            // Machine bench: the first counted sample is the hand on the handles at the chest. Carry it with the gyro
+            // as gravity and start the travel axis along it, so the first press reads as up whatever the prime held.
+            val n = sqrt(a.sumOf { it * it })
+            if (streamGravity && n > 1e-6) {
+                // Gravity's size is known; one sample's is not (±0.4 m/s^2 on the 10/24-11/10 sets), and that error lies
+                // along the seeded axis: starting 20-500 ms later changed the count on 16 of 196 shifted starts of the
+                // 28 real machine bench sets (0 with the size fixed and the direction averaged below).
+                for (i in 0..2) { restMean[i] = a[i] * GRAVITY / n; axis[i] = a[i] / n; settleSum[i] = a[i] / n }
+                gyroBias.fill(0.0)
+                useRestGravity()
+                settleUntil = t + SETTLE_NS
+            }
             return null
+        }
+        // While the hand stays quiet over the first 0.2 s, gravity's direction is the mean of the samples' directions.
+        if (settleUntil >= 0) {
+            if (t <= settleUntil && g < SETTLE_MAX_GYRO) {
+                val n = sqrt(a.sumOf { it * it })
+                for (i in 0..2) settleSum[i] += a[i] / n
+                val m = sqrt(settleSum.sumOf { it * it })
+                for (i in 0..2) { restMean[i] = settleSum[i] * GRAVITY / m; axis[i] = settleSum[i] / m }
+                useRestGravity()
+            } else settleUntil = -1L
         }
         val dt = (t - tLast) / 1e9
         tLast = t
@@ -758,17 +792,23 @@ internal class AdaptivePressDetector(
                 val p = first
                 // A press answered by only a fraction of a return is a sticking point mid-press, or the hand
                 // leaving the handles after the set. The resumed press pairs with its own lowering instead.
-                val partialReturn = p != null && watchPrime && bench && hasGravity && repCount >= 2 &&
-                    direction == p.sign && l.sign != p.sign && l.area < STALL_RETURN_FRACTION * p.area
+                // Machine bench v1 also measures the return against the set's typical half-stroke.
+                val partialReturn = p != null && (watchPrime || streamGravity) && bench && hasGravity && repCount >= 2 &&
+                    direction == p.sign && l.sign != p.sign &&
+                    l.area < STALL_RETURN_FRACTION * (if (streamGravity) max(p.area, typical) else p.area)
                 if (direction == 0 || l.sign == direction) first = l
+                // Machine bench v1: once gravity shows the first pair is a press then a lowering, it needs only the
+                // usual balance; a press from rest is attenuated by the high-pass below.
                 if (p != null && !partialReturn && p.sign != l.sign && l.start - p.end < MAX_FIRST_LOBE_LAG_NS &&
                     l.end - p.start in 650_000_000L..8_000_000_000L &&
-                    min(l.area, p.area) >= (if (repCount == 0) INITIAL_BALANCE else 0.13) * max(l.area, p.area) &&
+                    min(l.area, p.area) >= (if (repCount == 0 && !(streamGravity && hasGravity && p.sign * upness() > UPWARD_PRESS)) INITIAL_BALANCE else 0.13) * max(l.area, p.area) &&
                     l.area + p.area >= 0.13 && (direction == 0 || direction == p.sign) &&
-                    !(watchPrime && bench && direction == 0 && hasGravity && p.sign * upness() < -UPWARD_PRESS)
+                    !((watchPrime || streamGravity) && bench && direction == 0 && hasGravity && p.sign * upness() < -UPWARD_PRESS)
                 ) {
                     first = null
-                    if ((shockNs >= 0 && p.start < shockNs && shockNs < l.start && lastRep < shockNs && shockNs - lastRep < 650_000_000L) ||
+                    // Machine bench v1: a jolt right after a release is the stack reaching its stops at the bottom of
+                    // that lowering, not a placement, so it does not veto the next rep.
+                    if ((!streamGravity && shockNs >= 0 && p.start < shockNs && shockNs < l.start && lastRep < shockNs && shockNs - lastRep < 650_000_000L) ||
                         recoilBlocked || !consistent(p, l)
                     ) return null
                     direction = p.sign

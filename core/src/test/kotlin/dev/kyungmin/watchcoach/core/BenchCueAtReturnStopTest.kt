@@ -11,6 +11,10 @@ import kotlin.test.assertTrue
  *
  * The lowering stops are independent of the detector: world-vertical velocity from gyro-carried gravity
  * (work/virtual-watch/s2-round17/vz.py), the time the lowering falls below 10% of its peak speed.
+ *
+ * Saved v6 only. That causal velocity ends the lowering ~0.26 s before the bottom-contact jolt (zero-phase velocity:
+ * 0.04 s, work/virtual-watch/s2-round18/zp.py), so v6's 280 ms hold still buzzed a median ~0.26 s before the bar
+ * stopped. Machine-bench v1 replaces it (MachineBenchRealSetsTest).
  */
 class BenchCueAtReturnStopTest {
     private class Set(val resource: String, val reps: Int, val stops: List<Double>)
@@ -39,9 +43,9 @@ class BenchCueAtReturnStopTest {
         }
     }
 
-    @Test fun benchCuesLandWhenTheLoweringStops() {
+    @Test fun savedV6BenchCuesLandWhenTheCausalLoweringStops() {
         for (set in sets) {
-            val cues = replay(set)
+            val cues = replay(set, "translation-press-return-family-v6")
             assertEquals(set.reps, cues.size, set.resource)
             val early = cues.zip(set.stops).map { (c, stop) -> ((stop - c.cueS) * 1000).toLong() }
             val sorted = early.sorted()
@@ -56,7 +60,7 @@ class BenchCueAtReturnStopTest {
         for (set in sets) {
             val saved = replay(set, "translation-press-return-family-v5")
             assertTrue(saved.all { it.delayMs == 0L }, set.resource)
-            assertEquals(saved.map { it.emittedS }, replay(set).map { it.emittedS }, set.resource)
+            assertEquals(saved.map { it.emittedS }, replay(set, "translation-press-return-family-v6").map { it.emittedS }, set.resource)
         }
     }
 

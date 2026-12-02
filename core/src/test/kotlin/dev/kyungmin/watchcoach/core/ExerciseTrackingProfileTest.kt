@@ -20,7 +20,7 @@ class ExerciseTrackingProfileTest {
         assertEquals(44, profiles.count { it.mode == TrackingMode.MANUAL_REQUIRED })
         profiles.filter { it.mode != TrackingMode.MANUAL_REQUIRED }.forEach { profile ->
             assertNotEquals(MotionFamily.UNOBSERVABLE_MANUAL, profile.family)
-            assertEquals(profile.family.sharedAlgorithmId, profile.id,
+            assertEquals(MachineBenchPressPath.currentAlgorithmId(profile.exerciseId, profile.family) ?: profile.family.sharedAlgorithmId, profile.id,
                 "Stored algorithm version must describe the detector actually used for ${profile.exerciseId}")
         }
     }
@@ -28,7 +28,8 @@ class ExerciseTrackingProfileTest {
     @Test
     fun sameMotionFamilyUsesOneSharedDetectorConfiguration() {
         ExerciseMotionCatalog.explicitBindings
-            .filter { it.family != MotionFamily.UNOBSERVABLE_MANUAL }
+            // Machine benches have their own path and id (MachineBenchPressPath).
+            .filter { it.family != MotionFamily.UNOBSERVABLE_MANUAL && it.exerciseId !in MachineBenchPressPath.EXERCISES }
             .groupBy { it.family }
             .forEach { (family, bindings) ->
                 val fingerprints = bindings.map { binding ->

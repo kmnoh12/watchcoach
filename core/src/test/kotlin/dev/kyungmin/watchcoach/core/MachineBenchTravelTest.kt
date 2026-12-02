@@ -1,6 +1,7 @@
 package dev.kyungmin.watchcoach.core
 
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.test.Test
@@ -71,8 +72,12 @@ class MachineBenchTravelTest {
         assertTrue(old.first() > samples[150 + 2 * half].timestampNs + 250_000_000L)
         val current = replay(samples)
         assertEquals(12, current.size)
-        assertEquals(replay(samples, version = 3), current, "flat machine bench keeps its quiet start")
-        assertEquals(current, replay(samples, prep = 0), "a quiet start delivered live also establishes gravity")
+        // Machine bench v1 averages gravity over the first 0.2 s instead of taking v3's quiet start: same reps, released
+        // at most one sample apart.
+        replay(samples, version = 3).also { v3 -> assertEquals(v3.size, current.size)
+            v3.zip(current).forEach { (a, b) -> assertTrue(abs(a - b) <= 20_000_000L, "flat machine bench keeps its quiet start") } }
+        replay(samples, prep = 0).also { live -> assertEquals(current.size, live.size)
+            live.zip(current).forEach { (a, b) -> assertTrue(abs(a - b) <= 20_000_000L, "a quiet start delivered live also establishes gravity") } }
         current.forEachIndexed { i, emitted ->
             val turn = samples[150 + (2 * i + 1) * half].timestampNs
             val end = samples[150 + (2 * i + 2) * half].timestampNs
@@ -92,7 +97,17 @@ class MachineBenchTravelTest {
         val bad = other.dropLast(1) + other.last().copy(sensorAccuracy = 0) + last
         assertEquals(expected, replay(bad))
         val moving = samples.drop(150 + 32)
-        assertEquals(replay(moving, version = 2, prep = 0), replay(moving, prep = 0), "no invented opening pose mid-stroke")
+        assertEquals(replay(moving, version = 2, prep = 0), replay(moving, version = 6, prep = 0), "no invented opening pose mid-stroke")
+        // Machine-bench v1 takes gravity from the first counted sample, so a set picked up mid-press keeps its phase:
+        // the five complete reps each count in their own lowering, the cut-off first one does not. Saved v2-v6 count
+        // six, each one 0.7 s into the following press.
+        val current = replay(moving, prep = 0)
+        assertEquals(5, current.size)
+        current.forEachIndexed { i, emitted ->
+            val turn = samples[150 + (2 * (i + 1) + 1) * 65].timestampNs
+            val end = samples[150 + (2 * (i + 1) + 2) * 65].timestampNs
+            assertTrue(emitted in turn..end, "mid-stroke start, rep ${i + 2} emitted outside its lowering")
+        }
     }
 
     @Test fun rotatingMachineChestPressCountsEachReturnNotTheNextPush() {
@@ -286,9 +301,16 @@ class MachineBenchTravelTest {
                 val end = samples[150 + (2 * i + 2) * half].timestampNs
                 assertTrue(emitted in turn..(end + 250_000_000L), "$exercise rep ${i + 1} emitted ${(emitted - end) / 1_000_000} ms from return")
             }
-            // A still hold keeps its previous result exactly.
             val still = rail(half, pitch, 12, travel = .368, slope = 30.0)
-            assertEquals(replay(still, version = 4, exercise = exercise), replay(still, exercise = exercise), exercise)
+            // A still hold counts the same reps as v4, each in its own return (v1 averages gravity over the first 0.2 s
+            // instead of taking v4's quiet start, so release times may differ slightly).
+            val now = replay(still, exercise = exercise)
+            assertEquals(replay(still, version = 4, exercise = exercise).size, now.size, exercise)
+            now.forEachIndexed { i, emitted ->
+                val turn = still[150 + (2 * i + 1) * half].timestampNs
+                val end = still[150 + (2 * i + 2) * half].timestampNs
+                assertTrue(emitted in turn..(end + 250_000_000L), "$exercise still rep ${i + 1} emitted ${(emitted - end) / 1_000_000} ms from return")
+            }
         }
     }
 

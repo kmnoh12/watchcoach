@@ -134,7 +134,7 @@ class ProfiledMotionRepDetectorTest {
         assertEquals(207, profiles.count { it.family != MotionFamily.UNOBSERVABLE_MANUAL })
         assertEquals(44, profiles.count { it.mode == TrackingMode.MANUAL_REQUIRED })
         assertTrue(profiles.filter { it.mode != TrackingMode.MANUAL_REQUIRED }.all {
-            it.id == it.family.sharedAlgorithmId
+            it.id == (MachineBenchPressPath.currentAlgorithmId(it.exerciseId, it.family) ?: it.family.sharedAlgorithmId)
         })
     }
 
