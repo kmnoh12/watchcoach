@@ -160,6 +160,7 @@ def main():
     # crosswise grips, the single-arm pin pulldown's second (left) weight tower, then the two-arm pin pulldowns' towers moved to the user's left like the HS-FPD.
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_deviations_p1.py"), str(stage)], check=True)
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_deviations_p2.py"), str(stage)], check=True)
+    subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_deviations_p3a.py"), str(stage)], check=True)
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_deviations_p3c.py"), str(stage)], check=True)
     subprocess.run([sys.executable, str(REPO / "tools/check_app3d_pec_deck.py"), str(stage),
                     "--write-hand-fit"], check=True)
