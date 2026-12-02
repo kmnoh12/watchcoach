@@ -104,3 +104,100 @@ def apply(c, key):
         done.append(f"post {len(trecs)} records / {len(tobjs)} objects top {d[2] * 1000:+.0f} mm "
                     f"({', '.join(o['name'] for o in tobjs)})")
     return done
+
+
+# 3D pad/backrest/bench shifts (2026-12-02, docs/CLASH_PROPOSALS_20261201.md B1-B3).
+# Each entry: shift=(dx, dy, dz) in metres, move=(regex list, world boxes),
+# optional trim=[(box, axis, end, delta), ...], optional reaim=[(box, axis, end, vec), ...].
+PAD_SHIFTS = {
+    "flat_bench_press": dict(
+        shift=(0.0, 0.0, -0.020),
+        move=([], [((-0.145, -0.145, 0.290), (0.145, 0.640, 0.450))]),
+        trim=[(((-0.045, 0.435, 0.095), (0.045, 0.525, 0.325)), 2, 1, 0.020)],
+    ),
+    "incline_dumbbell_bench_press": dict(
+        shift=(0.0, 0.0, -0.025),
+        move=([], [((-0.145, -0.140, 0.355), (0.145, 0.575, 0.850))]),
+        trim=[(((-0.045, 0.435, 0.095), (0.045, 0.525, 0.720)), 2, 1, 0.025)],
+        reaim=[(((-0.035, 0.120, 0.105), (0.035, 0.520, 0.735)), 2, 1, (0.0, 0.0, -0.025))],
+    ),
+    "incline_barbell_bench_press": dict(
+        shift=(0.0, 0.0, -0.027),
+        move=([], [((-0.145, -0.140, 0.355), (0.145, 0.575, 0.850))]),
+        trim=[(((-0.045, 0.435, 0.095), (0.045, 0.525, 0.720)), 2, 1, 0.027)],
+        reaim=[(((-0.035, 0.120, 0.105), (0.035, 0.520, 0.735)), 2, 1, (0.0, 0.0, -0.027))],
+    ),
+    "smith_incline_bench_press": dict(
+        shift=(0.0, 0.0, -0.025),
+        move=([], [((-0.145, -0.140, 0.375), (0.145, 0.560, 0.855))]),
+        trim=[(((-0.036, 0.445, 0.080), (0.036, 0.515, 0.710)), 2, 1, 0.025)],
+        reaim=[(((-0.030, 0.095, 0.070), (0.030, 0.505, 0.700)), 2, 1, (0.0, 0.0, -0.025))],
+    ),
+    "decline_barbell_bench_press": dict(
+        shift=(0.0, 0.0, -0.025),
+        move=([r"back_pad_mount", r"back_pad_rail"], [((-0.140, -0.445, 0.104), (0.140, 0.590, 0.510))]),
+        trim=[(((-0.045, -0.315, 0.095), (0.045, -0.225, 0.325)), 2, 1, 0.025)],
+    ),
+    "arnold_press": dict(
+        shift=(0.0, 0.068, 0.0),
+        move=([r"back", r"back_mount", r"back_rail"], []),
+        reaim=[(((-0.035, 0.065, 0.085), (0.035, 0.575, 0.870)), 2, 1, (0.0, 0.068, 0.0))],
+    ),
+    "dumbbell_shoulder_press": dict(
+        shift=(0.0, 0.069, 0.0),
+        move=([r"back", r"back_mount", r"back_rail"], []),
+        reaim=[(((-0.035, 0.065, 0.085), (0.035, 0.575, 0.870)), 2, 1, (0.0, 0.069, 0.0))],
+    ),
+    "hip_thrust_barbell": dict(
+        shift=(0.0, 0.125, 0.0),
+        move=([], [((-0.500, -0.100, -0.005), (0.500, 0.460, 0.460))]),
+    ),
+    "hip_adductor": dict(
+        shift=(0.0, 0.0, -0.046),
+        move=([r"seat"], [((-0.195, -0.185, 0.428), (0.195, 0.265, 0.525))]),
+    ),
+}
+
+
+def apply_pad_shift(c, key):
+    """Apply a 3D pad/backrest/bench shift with matching support trim/reaim."""
+    spec = PAD_SHIFTS[key]
+    d = np.asarray(spec["shift"], float)
+    names, boxes = spec["move"]
+    recs, objs = set(), {}
+    for pat in names:
+        found = c.member(pat)
+        assert found, f"{key}: nothing named {pat}"
+        for o, rs, _ in found:
+            objs[id(o)] = o
+            recs.update(rs)
+    for lo, hi in boxes:
+        recs.update(c.static_in(lo, hi))
+        for o in _static_objs_in(c, lo, hi):
+            objs[id(o)] = o
+    assert recs, f"{key}: no pad records"
+    for k in sorted(recs):
+        c.rec_shift(k, d)
+    for o in objs.values():
+        c.obj_shift(o, d)
+    moved = ", ".join(sorted({re.sub(r"(\.\d+)$", "", o["name"]) for o in objs.values()}))
+    done = [f"pad {len(recs)} records / {len(objs)} objects shift {np.round(d * 1000, 1).tolist()} mm ({moved})"]
+    for (lo, hi), axis, end, delta in spec.get("trim", []):
+        trecs = [k for k in c.static_in(lo, hi) if k not in recs]
+        tobjs = [o for o in _static_objs_in(c, lo, hi) if id(o) not in objs]
+        assert trecs, f"{key}: no trim records in {lo} {hi}"
+        for k in trecs:
+            c.rec_trim(k, axis, end, delta)
+        for o in tobjs:
+            c.obj_trim(o, axis, end, delta)
+        done.append(f"trim {len(trecs)} records / {len(tobjs)} objects ({', '.join(o['name'] for o in tobjs)})")
+    for (lo, hi), axis, end, vec in spec.get("reaim", []):
+        rrecs = [k for k in c.static_in(lo, hi) if k not in recs]
+        robjs = [o for o in _static_objs_in(c, lo, hi) if id(o) not in objs]
+        assert rrecs, f"{key}: no reaim records in {lo} {hi}"
+        for k in rrecs:
+            c.rec_reaim(k, axis, end, vec)
+        for o in robjs:
+            c.obj_reaim(o, axis, end, vec)
+        done.append(f"reaim {len(rrecs)} records / {len(robjs)} objects ({', '.join(o['name'] for o in robjs)})")
+    return done
