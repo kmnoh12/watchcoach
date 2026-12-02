@@ -2199,6 +2199,42 @@ function equipmentTimeline(from,to,route,phaseA,phaseB) {
       group.traverse(o => { if (o.isMesh) o.material.dispose(); });
       shiftGroup(loadingB,1,0);
       to.equipment.group.visible = true;
+    },
+    // A newer exercise was asked for mid-morph: freeze what is on screen now so the restarted morph can fade it out
+    // from exactly this state. Weights held in a hand keep riding that wrist of the live pose (`nodes`) while they fade.
+    ghost() {
+      const held = new Map(), inv = new THREE.Quaternion();
+      for (const item of [...outgoing,...incoming]) if (item.hand !== null) held.set(item.mesh,item.hand);
+      for (const pair of pairs) if (pair.hand !== null) held.set(pair.a.mesh,pair.hand);
+      const meshes = group.children.map(mesh => {
+        const m = mesh.material, hand = held.get(mesh) ?? null, node = hand === null ? null : route.world[hand];
+        if (node) inv.copy(node.q).invert();
+        return {mesh, visible:mesh.visible, opacity:m.opacity, transparent:m.transparent, depthWrite:m.depthWrite, hand,
+          p:node && mesh.position.clone().sub(node.p).applyQuaternion(inv), q:node && inv.clone().multiply(mesh.quaternion)};
+      });
+      const loads = [...loadingA,...loadingB].map(({group:g}) => ({group:g, visible:g.visible,
+        materials:g.children.filter(o => o.isMesh).map(o => [o.material,o.material.opacity,o.material.transparent,o.material.depthWrite])}));
+      return {
+        draw(alpha,nodes) {
+          for (const {mesh,visible,opacity:base,transparent,depthWrite,hand,p,q} of meshes) {
+            mesh.visible = visible && alpha > .001;
+            opacity(mesh.material,alpha,base,transparent,depthWrite);
+            if (hand !== null) {
+              mesh.position.copy(p).applyQuaternion(nodes[hand].q).add(nodes[hand].p);
+              mesh.quaternion.copy(nodes[hand].q).multiply(q);
+            }
+          }
+          for (const item of loads) {
+            item.group.visible = item.visible && alpha > .001;
+            for (const [m,base,transparent,depthWrite] of item.materials) opacity(m,alpha,base,transparent,depthWrite);
+          }
+        },
+        dispose() {
+          world.remove(group);
+          group.traverse(o => { if (o.isMesh) o.material.dispose(); });
+          for (const item of loads) item.group.visible = false;
+        }
+      };
     }
   };
 }
@@ -2302,10 +2338,18 @@ function requestExercise(id) {
   return request.promise;
 }
 
+// Fade time of the machine and weights left on screen when a morph restarts toward a newer exercise.
+const GHOST_MS = 350;
+// A newer request restarts a running morph at once, except in its short closing bridge (at most 160 ms), which ends first.
+function canRestartMorph(s, now) { return now - s.t0 < MORPH_MS - s.bridge; }
+
 function beginExerciseMorph(now) {
   const request = pendingExercise;
   if (!request?.model) return;
-  const from = shown[0], to = request.model;
+  // Mid-morph: restart from the in-between state on screen. The same character mesh keeps morphing, the camera
+  // continues from where it is, and the equipment of the abandoned target fades out from its current look.
+  const prior = transition;
+  const from = prior ? prior.from : shown[0], to = request.model;
   pendingExercise = null;
   if (request.loadRevision !== loadRevision) {
     applyEquipmentLoad(to,loadKg);
@@ -2313,18 +2357,25 @@ function beginExerciseMorph(now) {
     request.loadRevision = loadRevision;
   }
   const rig = morphRig(from.human.base);
-  const startA = clipMorphPose(rig,from,act);
+  // The live joints (route.world, floor-corrected) with the current surface: offsets are measured against them, so
+  // the restarted route reproduces this frame exactly at t = 0 and the held weights keep their wrists.
+  const startA = prior
+    ? morphPose(rig,prior.route.world.map(({p,q}) => ({p:p.clone(),q:q.clone()})),from.human.geom.attributes.position.array.slice())
+    : clipMorphPose(rig,from,act);
   const first = to.human.acts[0], startB = clipMorphPose(rig,to,first);
   const entry = to.repMeta?.playback_range?.[0] ?? 0;
   // Some exercises intentionally omit their setup in the ordinary repeat loop.
   // Land on their stored frame zero, then bridge to the unchanged loop entry.
   const bridge = entry > first ? 160 : 0;
-  const hasA = from.equipment.parts.length > 0;
-  const keepDumbbells = from.name.includes("dumbbell") && to.name.includes("dumbbell");
+  const hasA = prior ? true : from.equipment.parts.length > 0;
+  const keepDumbbells = !prior && from.name.includes("dumbbell") && to.name.includes("dumbbell");
   const route = makeMorphRoute(rig,startA,startB,from.name,hasA,keepDumbbells);
-  const equipment = equipmentTimeline(from,to,route,act,first);
-  const resumeControls = controls.enabled;
-  const damping = controls.enableDamping;
+  const ghosts = prior ? [...prior.ghosts, {...prior.equipment.ghost(), model:prior.to, t0:now}] : [];
+  // After a restart nothing on screen is handed over: the new target's equipment only comes in.
+  const source = prior ? {name:from.name, equipment:{parts:[], group:{}}} : from;
+  const equipment = equipmentTimeline(source,to,route,act,first);
+  const resumeControls = prior ? prior.resumeControls : controls.enabled;
+  const damping = prior ? prior.damping : controls.enableDamping;
   const fromView = viewOrbit({target:controls.target.clone(),offset:camera.position.clone().sub(controls.target)});
   const toView = viewOrbit(request.view), normalRadius = defaultView.offset.length();
   const close = fromView.radius < normalRadius*.79;
@@ -2335,7 +2386,8 @@ function beginExerciseMorph(now) {
   to.humanMesh.visible = false;
   if (to.watch) to.watch.group.visible = false;
   world.add(to.group);
-  transition = { ...request, from, to, equipment, entry, first, bridge, t0:now,
+  if (prior) prior.resolve(false);
+  transition = { ...request, from, to, equipment, ghosts, entry, first, bridge, t0:now,
     route, resumeControls, damping, fromView, toView, close, retreat,
     target:new THREE.Vector3(), offset:new THREE.Vector3(),
     right:new THREE.Vector3(), up:new THREE.Vector3(), sample:new THREE.Vector3() };
@@ -2347,6 +2399,7 @@ function advanceExerciseMorph(now) {
   const elapsed = now - s.t0;
   const t = unit(elapsed / (MORPH_MS-s.bridge));
   if (elapsed >= MORPH_MS) {
+    for (const g of s.ghosts.splice(0)) dropGhost(g);
     s.equipment.finish();
     s.to.humanMesh.visible = humanOn;
     if (s.to.watch) s.to.watch.group.visible = humanOn;
@@ -2373,11 +2426,26 @@ function advanceExerciseMorph(now) {
   }
   if (s.from.watch) placeWatch(s.from.watch,attribute.array);
   if (t < 1 || !s.bridge) s.equipment.draw(t);
+  for (const g of s.ghosts.slice()) {
+    const alpha = 1-smooth(unit((now-g.t0)/GHOST_MS));
+    if (alpha > 0) g.draw(alpha,s.route.world);
+    else { s.ghosts.splice(s.ghosts.indexOf(g),1); dropGhost(g); }
+  }
   morphCamera(s,t,attribute.array);
 }
 
+function dropGhost(g) {
+  g.dispose();
+  world.remove(g.model.group);
+  disposeModel(g.model);
+}
+
 function advanceViewer(now) {
-  if (transition) { advanceExerciseMorph(now); return; }
+  if (transition) {
+    if (pendingExercise?.model && canRestartMorph(transition,now)) beginExerciseMorph(now);
+    else advanceExerciseMorph(now);
+    return;
+  }
   for (const m of shown) {
     if (!m.loadRig?.moving) continue;
     advanceLoad(m.loadRig, now);
