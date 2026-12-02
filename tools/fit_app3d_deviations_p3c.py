@@ -109,8 +109,46 @@ def smith_shoulder_press(clip, overlay):
         add_shape(clip, overlay, tip, 1, CHARCOAL, bearing_name)
 
 
+def single_arm_lateral_raise(clip, overlay):
+    # Gymleco 334 keeps both left and right handles/levers on the frame even
+    # when used single-arm. Append the parked (-x) handle/lever/cam/bearing
+    # assembly from the dual lateral_raise_machine as new static records without
+    # modifying the active (+x) arm, mechanism, or kit tower.
+    dual = Clip(clip.view, "lateral_raise_machine", clip.cat)
+    parts = [
+        ("bearing", 0.012),          # clear the user's left shoulder/chest (y <= 0.197)
+        ("bearing_axle", 0.008),     # keep rear seated inside bearing_backbar (y <= 0.530)
+        ("bearing_support", 0.0),
+        ("drive_cam", 0.0),
+        ("lever", 0.0),
+        ("lever.001", 0.0),
+        ("handle_link", 0.0),
+        ("grip", 0.0),
+        ("grip_end", 0.0),
+    ]
+    for name, dy in parts:
+        obj = _object(dual, name)
+        lo, hi = dual.obj_box(obj)
+        recs = dual.records_like(lo, hi, tol=0.015)
+        if not recs:
+            raise ValueError(f"{clip.key}: missing dual record for {name}")
+        for idx in recs:
+            off, _, _, _, pose = dual.rec(idx)
+            copy = bytearray(dual.blob[off:off + 50])
+            struct.pack_into("<H", copy, 8, 1)
+            if dy:
+                struct.pack_into("<f", copy, 14, float(pose[1] + dy))
+            add_record(clip, overlay, copy)
+        twin = dict(obj, name=f"idle_{name}", m=[obj["m"][0][:]])
+        if dy:
+            twin["m"][0][13] = round(twin["m"][0][13] + dy, 6)
+        overlay.setdefault("covered", {})[str(len(clip.raw["objects"]))] = twin["name"]
+        clip.raw["objects"].append(twin)
+
+
 FIXES = {
     "smith_shoulder_press": smith_shoulder_press,
+    "lateral_raise_machine~m=single": single_arm_lateral_raise,
 }
 
 
