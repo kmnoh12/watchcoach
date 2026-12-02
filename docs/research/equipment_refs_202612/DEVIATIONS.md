@@ -33,7 +33,7 @@
 
 ## 배치 4 · 13개 운동
 
-- **P2 · 레그 익스텐션·시티드 레그 컬 — 무게를 고르는 쪽이 반대.** [`leg_extension`](REFERENCES.md#ref-leg_extension), [`seated_leg_curl`](REFERENCES.md#ref-seated_leg_curl) · DRAX의 두 단독 기종은 각각 자기 좌판 **오른쪽**에 타워가 있다. 앱은 좌판 중심선에서 각각 **왼쪽 90 cm·78 cm**다. 익스텐션 선택면은 이미 좌석 쪽이다. 컬은 실물의 허벅지 고정대가 핀 머리를 가려, 타워 위치 차이와 별개로 핀 회전은 보류한다.
+- ✅ **완료 2026-12-02 (group b, `fit_app3d_deviations_p3b.py`): 레그 익스텐션·시티드 레그 컬 타워와 구동 암·도르래·케이블을 착석자 오른쪽(-X)으로 옮김(익스텐션 핀 면 +X 좌석 쪽, 컬 핀 면 -Y 보류 유지).** **P2 · 레그 익스텐션·시티드 레그 컬 — 무게를 고르는 쪽이 반대.** [`leg_extension`](REFERENCES.md#ref-leg_extension), [`seated_leg_curl`](REFERENCES.md#ref-seated_leg_curl) · DRAX의 두 단독 기종은 각각 자기 좌판 **오른쪽**에 타워가 있다. 앱은 좌판 중심선에서 각각 **왼쪽 90 cm·78 cm**다. 익스텐션 선택면은 이미 좌석 쪽이다. 컬은 실물의 허벅지 고정대가 핀 머리를 가려, 타워 위치 차이와 별개로 핀 회전은 보류한다.
 - **P2 · 힙 어덕션·어브덕션 — 앞 타워가 중심선에서 벗어남.** [`hip_adduction`](REFERENCES.md#ref-hip_adduction), [`hip_abduction`](REFERENCES.md#ref-hip_abduction) · Welliv Pro 내전기와 외전기의 타워는 각각 좌우 다리 암 사이 앞 중앙이다. 앱의 두 타워는 프레임 중심선에서 사용자 **오른쪽 80 cm**에 있다. 선택면이 좌석을 보게 하는 변경은 이미 반영됐다.
 - **차이 아님 · 숄더 프레스·딥스의 선택면, 스미스의 레일 방향.** [`machine_shoulder_press`](REFERENCES.md#ref-machine_shoulder_press), [`machine_dip`](REFERENCES.md#ref-machine_dip)는 오른쪽에서 좌석 쪽을 보는 선택면이 실물과 맞다. [`smith_seated_shoulder_press`](REFERENCES.md#ref-smith_seated_shoulder_press), [`smith_squat`](REFERENCES.md#ref-smith_squat), [`smith_flat_bench_press`](REFERENCES.md#ref-smith_flat_bench_press), [`smith_incline_bench_press`](REFERENCES.md#ref-smith_incline_bench_press), [`smith_close_grip_bench_press`](REFERENCES.md#ref-smith_close_grip_bench_press), [`smith_decline_close_grip_bench_press`](REFERENCES.md#ref-smith_decline_close_grip_bench_press)의 앱 바는 모두 전후 이동이 0이다. 벤치가 기울어도 G1-FW161의 가이드까지 기울지는 않는다.
 
