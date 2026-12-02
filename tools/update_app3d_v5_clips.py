@@ -6,6 +6,7 @@
 
 --update re-packs the clip from the PC viewer's v5-catalog (the one you review at
 http://127.0.0.1:8765/v5-catalog/?human=v5-guide&front=moderate) with the same packer as build_app3d_v5.py.
+--with-equipment also refreshes the named clips' published equipment beside their motion.
 --remove drops a model key that no exercise uses any more (bundle, report, manifest, equipment).
 Other clips stay byte-identical. It edits the old-hand master bundle (work/viewer3d-oldhand); afterwards run
 tools/refresh_app3d_newhand.py to rebuild the phone's new-hand bundle. Both are gitignored; rebuild/deploy the app separately.
@@ -22,6 +23,7 @@ sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--update', nargs='*', default=[])
+    parser.add_argument('--with-equipment', action='store_true')
     parser.add_argument('--remove', nargs='*', default=[])
     parser.add_argument('--add', nargs='*', default=[], help='model_key:exercise_id for a clip that is not in the bundle yet')
     parser.add_argument('--viewer-root', type=Path, default=Path.home()/'Library/Application Support/__PROTECTED_WATCHCOACH_VIEWER__')
@@ -41,10 +43,21 @@ def main():
         clip = next(c for c in manifest['clips'] if c['id'] == key)
         assert data['machine'] == key and data['tris'] == base['triangles']
         assert data['acts'] == clip['acts'] and len(data['frames']) == clip['frames'], 'frame count changed: run build_app3d_v5.py'
+        equipment = None
+        if args.with_equipment:
+            equipment = (source/'equipment'/f'{key}.json').read_bytes()
+            machine = json.loads(equipment)
+            original = json.loads((bundle/'data'/f'{key}.json').read_bytes())
+            names = [p['name'] for p in machine['objects']]
+            if machine['acts'] != data['acts'] or names[:len(original['objects'])] != [p['name'] for p in original['objects']]:
+                raise ValueError(f'{key}: incompatible equipment timing or part slots')
         blob, error = builder.pack_motion(data, base['vertices'])
         (bundle/'human_v5'/f'{key}.bin').write_bytes(blob)
         row = next(r for r in report['rows'] if r['id'] == key)
         row.update(source_sha256=sha(source/f'{key}.json'), packed_sha256=sha(bundle/'human_v5'/f'{key}.bin'), maximum_error_mm=error)
+        if equipment is not None:
+            (bundle/'data'/f'{key}.json').write_bytes(equipment)
+            row['equipment_sha256'] = hashlib.sha256(equipment).hexdigest()
     source_clips = {c['id']: c for c in json.loads((source/'manifest.json').read_text())['clips']}
     for spec in args.add:
         key, exercise = spec.split(':')
