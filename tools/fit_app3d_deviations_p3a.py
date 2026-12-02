@@ -18,7 +18,69 @@ from fit_app3d_deviations_p2 import (
     world_vertices,
 )
 from fit_app3d_gc import make_tube_obj
-from fit_app3d_structural import _replace_mesh
+from fit_app3d_structural import _part, _replace_mesh
+
+
+def _cat_mesh(cat, pid):
+    """Return (verts (V,3), tris (T,3), smooth) for catalog part pid."""
+    rec = cat.recs[pid] if pid < len(cat.recs) else cat.extra[pid - len(cat.recs)]
+    nv, nt, flags = struct.unpack_from("<HHB", rec, 0)
+    mn = np.array(struct.unpack_from("<3f", rec, 8), dtype=float)
+    sc = np.array(struct.unpack_from("<3f", rec, 20), dtype=float)
+    v = mn + np.frombuffer(rec, "<u2", nv * 3, 32).reshape(-1, 3) * sc
+    t = np.frombuffer(rec, "<u2", nt * 3, 32 + nv * 6).reshape(-1, 3).astype(np.int32)
+    return v, t, bool(flags & 2)
+
+
+def mirror_x_record(clip, index, obj=None):
+    """Reflect a WGM2 record (and optional JSON object) across the X=0 plane."""
+    off = clip.spans[index][0]
+    pid, r, g, b, mat, flags, nf = struct.unpack_from("<H3BBBxH", clip.blob, off)
+    b0 = np.array(struct.unpack_from("<10f", clip.blob, off + 10), dtype=float)
+
+    v, t, smooth = _cat_mesh(clip.cat, pid)
+    v_m = v * np.array([-1.0, 1.0, 1.0])
+    t_m = t[:, [0, 2, 1]].ravel().tolist()
+    new_pid = _part(clip, v_m, t_m, smooth)
+    struct.pack_into("<H", clip.blob, off, new_pid)
+
+    cur = off + 50
+    pos = np.tile(b0[:3], (nf, 1))
+    q = np.tile(b0[3:7], (nf, 1))
+    pos_off = cur
+    if nf > 1:
+        pos[1:] += np.cumsum(np.frombuffer(clip.blob, "<i2", (nf - 1) * 3, cur).reshape(-1, 3), 0) / 1e4
+        cur += (nf - 1) * 6
+        q_off = cur
+        if not (flags & 2):
+            q[1:] += np.cumsum(np.frombuffer(clip.blob, "<i2", (nf - 1) * 4, cur).reshape(-1, 4), 0) / 32767.0
+    q /= np.linalg.norm(q, axis=1, keepdims=True)
+
+    pos_new = pos * np.array([-1.0, 1.0, 1.0])
+    q_new = q * np.array([1.0, -1.0, -1.0, 1.0])
+    for i in range(1, nf):
+        if np.dot(q_new[i], q_new[i - 1]) < 0:
+            q_new[i] = -q_new[i]
+
+    struct.pack_into("<7f", clip.blob, off + 10, *pos_new[0], *q_new[0])
+    if nf > 1:
+        dpos = _pack_deltas(pos_new, 1e4).tobytes()
+        clip.blob[pos_off:pos_off + len(dpos)] = dpos
+        if not (flags & 2):
+            dq = _pack_deltas(q_new, 32767.0).tobytes()
+            clip.blob[q_off:q_off + len(dq)] = dq
+
+    if obj is not None:
+        lv = np.asarray(obj["verts"], float).reshape(-1, 3) * np.array([-1.0, 1.0, 1.0])
+        lt = np.asarray(obj["tris"], int).reshape(-1, 3)[:, [0, 2, 1]]
+        obj["verts"] = np.round(lv, 7).ravel().tolist()
+        obj["tris"] = lt.ravel().tolist()
+        S = np.diag([-1.0, 1.0, 1.0])
+        for values in obj["m"]:
+            m = np.array(values, float).reshape(4, 4)
+            m[:3, :3] = S @ m[:3, :3] @ S
+            m[3, 0] = -m[3, 0]
+            values[:] = np.round(m, 7).ravel().tolist()
 
 
 def _pack_deltas(arr, scale):
@@ -254,9 +316,83 @@ def assisted_dip(clip, overlay):
     add_record(clip, overlay, shoe)
 
 
+def glute_kickback(clip, overlay):
+    """Move Impulse IF9326 tower and kickback drive from user's left (+X) to right (-X), pin facing user (+x)."""
+    # 1. Relocate kit tower (rec[0..96] + placard rec[153..156]) from (+0.78, -0.18) to (-0.78, -0.18)
+    #    with 180 deg Z rotation so window flips -x -> +x (facing the user).
+    relocate_kit(clip, overlay, [-0.78, -0.18], 180, [0.78, -0.18], 0)
+
+    # Crown pulley, hub, vertical stack cable at x=+0.78 -> x=-0.78; top horizontal cable [0.52,0.78] -> [-0.78,-0.52].
+    for idx in (97, 98, 100):
+        clip.rec_shift(idx, np.array([-1.56, 0.0, 0.0]))
+    clip.rec_shift(99, np.array([-1.30, 0.0, 0.0]))
+
+    # 2. Mirror base frame rectangle [-0.36, +0.78] -> [-0.78, +0.36] (keep standing_platform & base_spine untouched).
+    base_shifts = [
+        (101, "base_left", +0.72),
+        (102, "base_right", -1.56),
+        (103, "base_front", -0.42),
+        (104, "base_rear", -0.42),
+        (105, "base_mid_cross", -0.42),
+        (107, "foot_pad_fl", +0.72),
+        (108, "foot_pad_rl", +0.72),
+        (109, "foot_pad_fr", -1.56),
+        (110, "foot_pad_rr", -1.56),
+    ]
+    for idx, name, dx in base_shifts:
+        d = np.array([dx, 0.0, 0.0])
+        clip.rec_shift(idx, d)
+        clip.obj_shift(object_named(clip, name), d)
+    # Floor anchor bolts matching the four foot pads.
+    for idx, dx in ((146, +0.72), (147, +0.72), (148, -1.56), (149, -1.56)):
+        clip.rec_shift(idx, np.array([dx, 0.0, 0.0]))
+
+    # 3. Mirror pivot column, overhead pulley bridge/arm, and kickback arm to the right side (-X).
+    arm_shifts = [
+        (126, "pivot_column", -1.04),
+        (127, "pivot_housing", -1.04),
+        (128, "pivot_axle", -1.00),
+        (129, "pulley_bridge", -1.04),
+        (130, "pulley_top_arm", -1.30),
+        (131, "pulley_piv_top", -1.04),
+        (132, "pulley_stack_top", -1.56),
+        (133, "lever_hub", -0.88),
+        (135, "kick_arm_upper", -0.88),
+        (136, "kick_arm_mid", -0.88),
+        (137, "kick_arm_lower", -0.88),
+        (138, "kick_arm_gusset", -0.88),
+    ]
+    for idx, name, dx in arm_shifts:
+        d = np.array([dx, 0.0, 0.0])
+        clip.rec_shift(idx, d)
+        clip.obj_shift(object_named(clip, name), d)
+
+    # Outer axle cap (rec[145]): rotate 180 deg around Z through (0, -0.179, 1.4) so it sits on x=-0.60..-0.647.
+    rigid_transform_record(
+        clip, 145, [0.0, -0.179, 1.4], [0.0, -0.179, 1.4], Rotation.from_euler("z", 180, degrees=True),
+    )
+
+    # cable_cam_arm (rec[134]) angles outward from lever_hub (0.44) to pivot plane (0.52): mirror cleanly across X=0.
+    mirror_x_record(clip, 134, object_named(clip, "cable_cam_arm"))
+
+    # 4. Extend roller_axle (rec[139]) along its local Z (= world +X) from [-0.06, +0.44] to [-0.44, +0.255]
+    #    so it bridges the right-side kick_arm_lower (-0.44) cleanly through the untouched sole_roller [-0.055, +0.255].
+    off139, pid139, _, _, _ = clip.rec(139)
+    v139 = clip.cat.verts(pid139).copy()
+    zlo, zhi = v139[:, 2].min(), v139[:, 2].max()
+    v139[:, 2] = -0.380 + (v139[:, 2] - zlo) / (zhi - zlo) * 0.695
+    struct.pack_into("<H", clip.blob, off139, clip.cat.add_like(pid139, v139))
+    obj139 = object_named(clip, "roller_axle")
+    lv = np.asarray(obj139["verts"], float).reshape(-1, 3)
+    lz0, lz1 = lv[:, 2].min(), lv[:, 2].max()
+    lv[:, 2] = -0.380 + (lv[:, 2] - lz0) / (lz1 - lz0) * 0.695
+    obj139["verts"] = np.round(lv, 7).ravel().tolist()
+
+
 FIXES = {
     "machine_triceps_extension": triceps_extension,
     "assisted_dip": assisted_dip,
+    "glute_kickback_machine": glute_kickback,
 }
 
 
