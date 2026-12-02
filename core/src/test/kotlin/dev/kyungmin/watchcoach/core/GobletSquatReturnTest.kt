@@ -224,9 +224,8 @@ class GobletSquatReturnTest {
     }
 
     @Test fun aRejectedStrokeHandsItsWristReversalToTheNextDescent() {
-        // Rep 3 rises only 34 of 46 cm and goes straight back down. It is never counted, and neither is the
-        // rep that started part-way up. v12 then stayed disarmed for the rest of the continuous set.
-        val counts = listOf(13, 12).map { version ->
+        // Rep 3 stops short. Rep 4 returns to standing from the next observed descent.
+        val counts = listOf(null, 13, 12).map { version ->
             val r = Rail(version)
             val windows = (0 until 6).map { rep ->
                 r.leg(if (rep == 3) -.34 else -.46, 65) { _, speed -> .28*speed }; val turn = r.now
@@ -235,8 +234,28 @@ class GobletSquatReturnTest {
             r.hold(120); assertTrue(r.detector.finishAll().isEmpty())
             windows.map { w -> r.hits.count { it.first in w } } to r.hits.size
         }
-        assertEquals(listOf(1, 1, 0, 0, 1, 1) to 4, counts[0])
-        assertEquals(listOf(1, 1, 0, 0, 0, 0) to 2, counts[1])
+        assertEquals(listOf(1, 1, 0, 1, 1, 1) to 5, counts[0])
+        assertEquals(listOf(1, 1, 0, 0, 1, 1) to 4, counts[1])
+        assertEquals(listOf(1, 1, 0, 0, 0, 0) to 2, counts[2])
+    }
+
+    @Test fun aGapAtAnObservedStandingStopKeepsTheNextCompleteStroke() {
+        fun replay(version: Int?): List<Int> {
+            val r = Rail(version)
+            return (0 until 4).map { rep ->
+                if (rep == 1) {
+                    r.gap = (r.now + 20_000_000L)..(r.now + 500_000_000L)
+                    r.hold(31)
+                }
+                val before = r.hits.size
+                r.leg(-.46, 56 + 3 * rep) { _, speed -> .28 * speed }
+                r.leg(.46, 62 - 2 * rep) { _, speed -> -.28 * speed }
+                r.hold(14)
+                r.hits.size - before
+            }
+        }
+        assertEquals(listOf(1, 1, 1, 1), replay(null))
+        assertEquals(listOf(1, 0, 0, 0), replay(15))
     }
 
     @Test fun savedV5RetainsTheSlowRailMiss() {

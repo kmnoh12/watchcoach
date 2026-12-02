@@ -19,6 +19,7 @@ internal class GobletSquatReturnDetector(
     profile: ExerciseTrackingProfile,
     private val settleOnSpin: Boolean = false,
     private val chainRejectedReturn: Boolean = false,
+    private val recoverObservedBoundaries: Boolean = false,
 ) {
     private companion object {
         const val GAP_NS = 450_000_000L
@@ -68,7 +69,7 @@ internal class GobletSquatReturnDetector(
         fun project(gx: Double, gy: Double, gz: Double) = x*gx + y*gy + z*gz
     }
     private data class Launch(val axis: Axis?)
-    private class Stroke(val start: Long, val settleOnSpin: Boolean = false) {
+    private class Stroke(val start: Long, val settleOnSpin: Boolean = false, private val standingShortfall: Double = 0.0) {
         var v = 0.0; var h = 0.0; var low = 0.0; var lowNs = start
         var fall = 0.0; var rise = 0.0; var rising = false; var braking = false
         var launch: Launch? = null
@@ -80,6 +81,7 @@ internal class GobletSquatReturnDetector(
         var rejected = false
         /** The observed wrist reversal at which a rejected stroke handed over to the next descent. */
         var reversalNs: Long? = null; private set
+        var shortfall = 0.0; private set
 
         fun step(s: Tick, observedQuiet: Long = s.quiet): ProfiledMotionRepEvent? {
             val prevV = v; v += s.a*s.dt; h += .5*(prevV+v)*s.dt
@@ -116,8 +118,14 @@ internal class GobletSquatReturnDetector(
                     val end = if (observedQuiet >= 85_000_000L) Mark(s.t, rawV, rawH) else back
                     val top = Mark(start, 0.0, 0.0)
                     val down = -top.travelTo(turn); val up = turn.travelTo(end)
-                    if (s.t-end.t <= GAP_NS && top.plausibleAt(turn) && turn.plausibleAt(end) &&
-                        minOf(down, up) > MIN_DEPTH && up in .80*down..1.25*down) return event(turn.t, end.t, minOf(down, up))
+                    if (s.t-end.t <= GAP_NS && top.plausibleAt(turn) && turn.plausibleAt(end) && minOf(down, up) > MIN_DEPTH) {
+                        // A short rise can leave the next departure below the last standing height.
+                        val standingDistance = down + standingShortfall
+                        if (up in .80*down..1.25*down ||
+                            standingShortfall > 0.0 && up > 1.25*down && up in .80*standingDistance..1.25*standingDistance
+                        ) return event(turn.t, end.t, minOf(down, up))
+                        if (up < .80*down) shortfall = down-up
+                    }
                     if (s.quiet >= 130_000_000L || rate > .075) rejected = true
                     if (rate > .075) reversalNs = back.t
                 }
@@ -145,6 +153,7 @@ internal class GobletSquatReturnDetector(
     private var armed = true
     private var initialRise = 0.0
     private var lastLaunch: Launch? = null
+    private var standingBeforeGap = false
     private var resumeLaunch: Launch? = null
     private var sawPositive = false
     private var negativeFrom = -1L
@@ -162,6 +171,7 @@ internal class GobletSquatReturnDetector(
     private fun breakStream(reference: Launch?) {
         stroke = null; recent.clear(); armed = false; lastLaunch = null; resumeLaunch = reference
         past.clear(); pending.clear()
+        standingBeforeGap = false
         sawPositive = false; negativeFrom = -1L; fromQuiet = false
         filtered = 0.0; gx = 0.0; gy = 0.0; gz = 0.0; quietNs = 0L; spinQuietNs = 0L; initialRise = 0.0
     }
@@ -207,7 +217,14 @@ internal class GobletSquatReturnDetector(
         val from = lastNs; lastNs = t
         if (t-from > GAP_NS) {
             if (t-from > maximumCycleNs) { reset(); stableSetup(s, f) }
-            else breakStream(stroke?.launch ?: lastLaunch)
+            else {
+                // A verified standing stop on both sides lets us rearm without integrating across the gap.
+                val stoppedAtReturn = recoverObservedBoundaries && lastLaunch != null && stroke == null &&
+                    quietNs >= 85_000_000L && pending.all { isQuiet(it.force, it.x, it.y, it.z) }
+                breakStream(stroke?.launch ?: lastLaunch)
+                standingBeforeGap = stoppedAtReturn &&
+                    isQuiet(f-restForce, s.gyroscopeX-biasX, s.gyroscopeY-biasY, s.gyroscopeZ-biasZ)
+            }
             return null
         }
         pending.addLast(Reading(from, t, f-restForce, s.gyroscopeX-biasX, s.gyroscopeY-biasY, s.gyroscopeZ-biasZ))
@@ -241,12 +258,17 @@ internal class GobletSquatReturnDetector(
         while (recent.isNotEmpty() && (t-recent.first().from > retainNs || recent.size >= 384)) recent.removeFirst()
         recent.addLast(tick)
         if (!armed) {
-            if (quietNs >= 400_000_000L) { armed = true; fromQuiet = true; resumeLaunch = null; return null }
+            if (standingBeforeGap && !isQuiet(mid.force, mid.x, mid.y, mid.z)) standingBeforeGap = false
+            if ((standingBeforeGap && quietNs >= 85_000_000L) || quietNs >= 400_000_000L) {
+                armed = true; fromQuiet = true; resumeLaunch = null; standingBeforeGap = false
+                return null
+            }
             stroke = resumeLaunch?.let { recoverDeparture(tick, it) } ?: return null
             armed = true; resumeLaunch = null; return null // prefix already replayed, no inferred count
         }
         val current = stroke ?: run {
-            if (quietNs >= 400_000_000L) fromQuiet = true
+            if (standingBeforeGap && !isQuiet(mid.force, mid.x, mid.y, mid.z)) standingBeforeGap = false
+            if (standingBeforeGap && quietNs >= 85_000_000L || quietNs >= 400_000_000L) fromQuiet = true
             // A standalone *rise* (e.g. standing up after an expired bottom hold) brakes
             // with negative force too. Its braking is not the next descent from rest.
             initialRise = if (quietNs >= 120_000_000L) 0.0 else maxOf(0.0, initialRise + filtered*tick.dt)
@@ -275,6 +297,7 @@ internal class GobletSquatReturnDetector(
             if (chainRejectedReturn && current.rejected && reversal != null && recent.first().from <= reversal) {
                 // Not a count. The next descent began at this observed reversal; integrate it from there.
                 armed = true; lastLaunch = current.launch
+                if (recoverObservedBoundaries) return replayRejectedBoundary(reversal, current.shortfall)
                 replayFrom(reversal)
             }
             return null
@@ -295,6 +318,29 @@ internal class GobletSquatReturnDetector(
             stroke?.step(sample)
         }
     }
+
+    private fun replayRejectedBoundary(boundary: Long, shortfall: Double): ProfiledMotionRepEvent? {
+        // The wrist located the reversal, so the next descent starts there even if the
+        // filtered force has not crossed onset. Start the force filter at that boundary.
+        filtered = 0.0
+        val next = Stroke(boundary, settleOnSpin, shortfall)
+        for (sample in recent) {
+            if (sample.from < boundary) continue
+            filtered += (1-exp(-sample.dt/FILTER_S))*(sample.raw-filtered)
+            val event = next.step(sample.copy(a = filtered))
+            if (event != null && event.endTimestampNs-boundary >= minimumCycleNs) {
+                lastLaunch = next.launch
+                replayFrom(event.endTimestampNs)
+                return event
+            }
+            if (next.rejected) { armed = false; return null }
+        }
+        stroke = next
+        return null
+    }
+
+    private fun isQuiet(force: Double, x: Double, y: Double, z: Double): Boolean =
+        abs(force) < STILL_FORCE && magnitude(x, y, z) < STILL_SPIN
 
     // The samples used to centre the angular estimate have already arrived. If the
     // filtered signal is quiet and all these raw inputs are quiet, their weighted mean

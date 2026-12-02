@@ -56,7 +56,7 @@ enum class MotionFamily {
             "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7",
             "cycle-axis-return-family-v8", "cycle-axis-return-family-v9", "cycle-axis-return-family-v10",
             "cycle-axis-return-family-v11", "cycle-axis-return-family-v12", "cycle-axis-return-family-v13",
-            "cycle-axis-return-family-v14",
+            "cycle-axis-return-family-v14", "cycle-axis-return-family-v16",
         ))
 
     val displayLabel: String
@@ -152,6 +152,11 @@ class ProfiledMotionRepDetector(
         private val TORSO_LOADED_SQUATS = setOf("barbell_squat", "box_squat", "dumbbell_goblet_squat",
             "overhead_squat", "smith_squat", "zercher_squat")
 
+        internal fun currentAlgorithmId(exerciseId: String, family: MotionFamily): String =
+            if (family == MotionFamily.CYCLE_AXIS_RETURN && (exerciseId == "goblet_squat" || exerciseId in TORSO_LOADED_SQUATS))
+                "cycle-axis-return-family-v16"
+            else family.sharedAlgorithmId
+
         private val BAR_PULL_UPS = setOf("pull_up", "weighted_pull_up", "neutral_grip_pull_up", "assisted_pull_up")
 
         private val FIXED_HAND_PRESS_RETURNS = setOf(
@@ -231,7 +236,8 @@ class ProfiledMotionRepDetector(
         HingeDisplacementRepDetector() else null
     private val gobletCounter = if (cycleVersion >= 6 && profile.exerciseId == "goblet_squat" ||
         cycleVersion >= 13 && profile.exerciseId in TORSO_LOADED_SQUATS) GobletSquatReturnDetector(profile,
-        settleOnSpin = cycleVersion >= 13, chainRejectedReturn = cycleVersion >= 13) else null
+        settleOnSpin = cycleVersion >= 13, chainRejectedReturn = cycleVersion >= 13,
+        recoverObservedBoundaries = cycleVersion >= 16) else null
     // Other pull-up grips have different within-stroke reversals. Frozen v1 keeps its peak detector.
     private val chinCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN && !legacyLobes &&
         profile.exerciseId in setOf("chin_up", "assisted_chin_up")) ChinUpReturnDetector(profile, learnPreparedHang = cycleVersion >= 12) else null

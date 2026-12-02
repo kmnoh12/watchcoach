@@ -102,7 +102,8 @@ object ExerciseTrackingProfiles {
         val template = MotionFamilyTemplates.get(family)
         return ExerciseTrackingProfile(
             exerciseId = exerciseId,
-            id = MachineBenchPressPath.currentAlgorithmId(exerciseId, family) ?: family.sharedAlgorithmId,
+            id = MachineBenchPressPath.currentAlgorithmId(exerciseId, family)
+                ?: ProfiledMotionRepDetector.currentAlgorithmId(exerciseId, family),
             mode = TrackingMode.WRIST_IMU_CAUTION,
             signal = template.signal,
             minimumRepMs = template.minimumRepMs,
