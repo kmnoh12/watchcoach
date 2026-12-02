@@ -1,0 +1,140 @@
+"""Equipment-only real-machine deviations (group c), applied after the final equipment kit pass."""
+import argparse
+import json
+import struct
+import sys
+from pathlib import Path
+
+import numpy as np
+from scipy.spatial.transform import Rotation
+
+TOOLS = Path(__file__).resolve().parent
+sys.path.insert(0, str(TOOLS))
+sys.path.insert(0, str(TOOLS / "viewer3d"))
+
+from fit_app3d_clash_fixes import Catalog, Clip  # noqa: E402
+from fit_app3d_gc import make_box_obj, make_rod_obj, make_tube_obj  # noqa: E402
+from fit_app3d_structural import _object, _pack, _with_track  # noqa: E402
+from selector_tower import block  # noqa: E402
+
+CHARCOAL = (18, 18, 18)
+COAT = (11, 11, 11)
+PAD = (28, 30, 34)
+FRAME = (65, 68, 70)
+GRIP = (46, 47, 49)
+CHROME = (172, 176, 179)
+RUBBER = (7, 7, 7)
+IDENTITY = np.eye(4).ravel().tolist()
+
+
+def add_record(clip, overlay, blob):
+    start = len(clip.blob)
+    clip.blob.extend(blob)
+    clip.spans.append((start, len(clip.blob)))
+    struct.pack_into("<H", clip.blob, 6, len(clip.spans))
+    overlay["count"] += 1
+
+
+def add_shape(clip, overlay, shape, mat, rgb, track=None, smooth=None):
+    if track:
+        shape = _with_track(clip, _object(clip, track), shape)
+    shape["color"] = [v / 255 for v in rgb]
+    is_smooth = (mat == 3) if smooth is None else smooth
+    add_record(clip, overlay, _pack(clip, shape, mat, rgb, is_smooth))
+    overlay.setdefault("covered", {})[str(len(clip.raw["objects"]))] = shape["name"]
+    clip.raw["objects"].append(shape)
+
+
+def make_chamfered_box(name, center, size, chamfer=0.004, rot=None):
+    verts, tris = block(size, chamfer)
+    if rot is not None:
+        verts = rot.apply(verts)
+    verts = verts + np.asarray(center, float)
+    return {
+        "name": name,
+        "verts": np.round(verts, 6).ravel().tolist(),
+        "tris": tris.tolist(),
+        "m": [IDENTITY[:]],
+    }
+
+
+def smith_shoulder_press(clip, overlay):
+    # Matrix G1-FW161: height-stepped bar-catch ladder on both uprights plus
+    # rear-facing carriage catch hooks that stay clear of the ladder along the
+    # vertical press path (and inboard of the loaded plates at |x| >= 0.769).
+    posts = [("l", _object(clip, "post"), "bearing"),
+             ("r", _object(clip, "post.001"), "bearing.001")]
+    for side, post, bearing_name in posts:
+        plo, phi = clip.obj_box(post)
+        blo, bhi = clip.obj_box(_object(clip, bearing_name))
+        px = float((plo[0] + phi[0]) / 2)
+        post_front = float(plo[1])          # +0.041 (faces the rail at -0.210)
+        bearing_back = float(bhi[1])        # -0.163
+        bz = float((blo[2] + bhi[2]) / 2)   # +1.485 at frame 0
+
+        # 11 rack teeth from z = 0.430 to 2.080 (spacing 0.165 m, below top rail_mount at 2.173)
+        tooth_depth = 0.044
+        tooth_front = post_front - tooth_depth  # -0.003
+        for idx, z in enumerate(np.arange(0.43, 2.10, 0.165)):
+            tooth = make_chamfered_box(
+                f"rack_tooth_{side}_{idx}",
+                center=[px, (tooth_front + post_front + 0.003) / 2, float(z)],
+                size=(0.056, tooth_depth + 0.003, 0.026),
+                chamfer=0.004,
+            )
+            add_shape(clip, overlay, tooth, 1, CHARCOAL)
+
+        # Carriage catch arm + upturned hook tip, tracking the bearing's vertical motion
+        # Clears rack tooth front (-0.003) by 17 mm (ends at y = -0.020)
+        arm_y0 = bearing_back - 0.002       # seated 2 mm into bearing rear face
+        arm_y1 = tooth_front - 0.017        # -0.020
+        arm_z0 = bz + 0.010                 # 1.495
+        arm_z1 = bz + 0.040                 # 1.525
+        arm = make_chamfered_box(
+            f"hook_arm_{side}",
+            center=[px, (arm_y0 + arm_y1) / 2, (arm_z0 + arm_z1) / 2],
+            size=(0.036, arm_y1 - arm_y0, arm_z1 - arm_z0),
+            chamfer=0.004,
+        )
+        add_shape(clip, overlay, arm, 1, CHARCOAL, bearing_name)
+
+        tip_depth = 0.028
+        tip_h = 0.046
+        tip = make_chamfered_box(
+            f"hook_tip_{side}",
+            center=[px, arm_y1 - tip_depth / 2, arm_z1 - 0.004 + tip_h / 2],
+            size=(0.036, tip_depth, tip_h),
+            chamfer=0.004,
+        )
+        add_shape(clip, overlay, tip, 1, CHARCOAL, bearing_name)
+
+
+FIXES = {
+    "smith_shoulder_press": smith_shoulder_press,
+}
+
+
+def apply(view, only=None):
+    view = Path(view)
+    manifest_path = view / "data/wgm_manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    cat = Catalog(view / "data/parts.bin")
+    for key in (FIXES if only is None else only):
+        overlay = manifest["machineOverlays"][key]
+        if overlay.get("p3cReferenceFit"):
+            continue
+        clip = Clip(view, key, cat)
+        FIXES[key](clip, overlay)
+        clip.save()
+        overlay["p3cReferenceFit"] = True
+        print(key, flush=True)
+    cat.save()
+    manifest_path.write_text(json.dumps(manifest, separators=(",", ":")))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("view", type=Path)
+    parser.add_argument("--only", nargs="+", choices=list(FIXES))
+    args = parser.parse_args()
+    apply(args.view, args.only)
