@@ -24,3 +24,29 @@ internal data class ExerciseRecordOverview(val records: List<Pair<String, String
         }
     }
 }
+
+/**
+ * Rebuilds a routine from what a finished session actually completed: one entry per exercise, in the order it was
+ * worked, with the logged weight and reps as the new targets. Shared by "기록에서 불러오기" and the record's ⋮ menu.
+ * [defaultExercise] builds the fallback for an exercise the record did not log matching equipment for.
+ */
+internal fun routineExercisesFromSnapshot(
+    snapshot: WorkoutSnapshot,
+    defaultExercise: (ExerciseDefinition) -> RoutineExercise,
+): List<RoutineExercise> = snapshot.plannedSets.filter { it.completed }.groupBy { it.exerciseIndex }.toSortedMap().values.mapNotNull { sets ->
+    val definition = WorkoutData.catalog.firstOrNull { it.id == sets.first().exerciseId } ?: return@mapNotNull null
+    if (sets.any { targetHistoryEquipment(it.exerciseId, it.equipment) != definition.equipment }) {
+        return@mapNotNull defaultExercise(definition)
+    }
+    RoutineExercise(
+        definition,
+        sets.sortedBy { it.setIndex }.map {
+            PlannedSet(
+                it.weightKg, it.performedReps ?: it.targetReps,
+                setType = SetType.fromStorage(it.setType),
+                gripType = it.gripType, targetDurationSeconds = it.targetDurationSeconds,
+            )
+        }.toMutableList(),
+        sets.first().exerciseRestSeconds,
+    )
+}

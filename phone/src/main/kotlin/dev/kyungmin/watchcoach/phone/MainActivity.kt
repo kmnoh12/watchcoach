@@ -1224,17 +1224,44 @@ class MainActivity : ComponentActivity() {
         showSheet { dismiss ->
             RecordMenuSheet(
                 "${record.title} · ${record.date.replace("-", ".")}",
-                listOf(RecordMenuItem("이 기록으로 운동 시작"), RecordMenuItem("운동 기록 수정"), RecordMenuItem("센서 기록 ZIP 저장"), RecordMenuItem("운동 기록 삭제", destructive = true)),
+                listOf(RecordMenuItem("이 기록으로 운동 시작"), RecordMenuItem("이 기록으로 루틴 만들기"), RecordMenuItem("운동 기록 수정"), RecordMenuItem("센서 기록 ZIP 저장"), RecordMenuItem("운동 기록 삭제", destructive = true)),
             ) { index ->
                 dismiss()
                 when (index) {
                     0 -> startWorkoutFromRecord(record)
-                    1 -> showRecordEditor(record, afterChange)
-                    2 -> exportSessionSensorLogs(recordEvidence(record)?.snapshot?.sessionId, record.title)
+                    1 -> createRoutineFromRecord(record)
+                    2 -> showRecordEditor(record, afterChange)
+                    3 -> exportSessionSensorLogs(recordEvidence(record)?.snapshot?.sessionId, record.title)
                     else -> confirmDeleteRecord(record, afterChange)
                 }
             }
         }
+    }
+
+    /** Same conversion as "기록에서 불러오기", but saved right away as a new routine and opened. */
+    private fun createRoutineFromRecord(record: WorkoutRecord) {
+        val evidence = recordEvidence(record)
+        if (evidence == null) {
+            Toast.makeText(this, "이 기록의 세트 정보를 찾지 못했습니다", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val exercises = routineExercisesFromSnapshot(evidence.snapshot, ::newRoutineExercise)
+        if (exercises.isEmpty()) {
+            Toast.makeText(this, "이 기록으로 만들 루틴을 찾지 못했습니다", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val routine = WorkoutRoutine(
+            id = "custom_${System.currentTimeMillis()}",
+            name = record.title,
+            muscles = exercises.map { it.exercise.muscles }.distinct().joinToString("·"),
+            lastPerformed = "기록 없음",
+            exercises = exercises.toMutableList(),
+        )
+        if (!saveRoutineLibrary(routines + routine)) return
+        routines += routine
+        selectedRoutine = routine
+        Toast.makeText(this, "루틴을 만들었습니다", Toast.LENGTH_SHORT).show()
+        showRoutine(routine)
     }
 
     private fun startWorkoutFromRecord(record: WorkoutRecord) {
@@ -1243,23 +1270,7 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, "이 기록의 세트 정보를 찾지 못했습니다", Toast.LENGTH_SHORT).show()
             return
         }
-        val exercises = evidence.snapshot.plannedSets.filter { it.completed }.groupBy { it.exerciseIndex }.toSortedMap().values.mapNotNull { sets ->
-            val definition = WorkoutData.catalog.firstOrNull { it.id == sets.first().exerciseId } ?: return@mapNotNull null
-            if (sets.any { targetHistoryEquipment(it.exerciseId, it.equipment) != definition.equipment }) {
-                return@mapNotNull newRoutineExercise(definition)
-            }
-            RoutineExercise(
-                definition,
-                sets.sortedBy { it.setIndex }.map {
-                    PlannedSet(
-                        it.weightKg, it.performedReps ?: it.targetReps,
-                        setType = SetType.entries.firstOrNull { type -> type.storageValue == it.setType || type.name == it.setType } ?: SetType.NORMAL,
-                        gripType = it.gripType, targetDurationSeconds = it.targetDurationSeconds,
-                    )
-                }.toMutableList(),
-                sets.first().exerciseRestSeconds,
-            )
-        }
+        val exercises = routineExercisesFromSnapshot(evidence.snapshot, ::newRoutineExercise)
         if (exercises.isEmpty()) {
             Toast.makeText(this, "이 기록으로 시작할 운동을 찾지 못했습니다", Toast.LENGTH_SHORT).show()
             return
@@ -3566,7 +3577,6 @@ class MainActivity : ComponentActivity() {
                 listOf(
                     SheetItem(KIcon.Plus, "나만의 루틴 추가") { dismiss(); showNewRoutineDialog() },
                     SheetItem(KIcon.Reload, "기록에서 불러오기") { dismiss(); showRecords() },
-                    SheetItem(KIcon.Records, "운동 계획 추가") { dismiss(); showNewRoutineDialog() },
                 ),
             )
         }
