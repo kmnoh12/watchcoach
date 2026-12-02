@@ -48,7 +48,7 @@ enum class MotionFamily {
         (this == PRESS_RETURN && id in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6",
             "press-return-family-v7")) ||
         (this == PULL_RETURN && id == "pull-return-family-v4") ||
-        (this == TRANSLATION_PRESS_RETURN && id in setOf(MachineBenchPressPath.ID, "translation-press-return-family-v1",
+        (this == TRANSLATION_PRESS_RETURN && id in setOf(MachineBenchPressPath.ID, MachineBenchPressPath.LEGACY_ID, "translation-press-return-family-v1",
             "translation-press-return-family-v2", "translation-press-return-family-v3", "translation-press-return-family-v4",
             "translation-press-return-family-v5")) ||
         (this == CYCLE_AXIS_RETURN && id in setOf(

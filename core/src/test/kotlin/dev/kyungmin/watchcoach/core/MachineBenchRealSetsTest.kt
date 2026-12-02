@@ -87,10 +87,10 @@ class MachineBenchRealSetsTest {
         "short 0.6 s" to { s -> prime(s, 600, 0.5) },
     )
 
-    private fun replay(set: RealSet, prime: (SensorSample) -> List<SensorSample>, id: String? = null, skip: Int = 0): List<Cue> {
+    private fun replay(set: RealSet, prime: (SensorSample) -> List<SensorSample>, id: String? = null, skip: Int = 0, exerciseId: String = "flat_machine_bench_press"): List<Cue> {
         val (firstNs, all) = samples(set)
         val counted = all.drop(skip)
-        val profile = ExerciseTrackingProfiles.resolve("flat_machine_bench_press").let { if (id == null) it else it.copy(id = id) }
+        val profile = ExerciseTrackingProfiles.resolve(exerciseId).let { if (id == null) it else it.copy(id = id) }
         val d = ProfiledMotionRepDetector(profile)
         d.beginCounting()
         prime(counted.first()).takeIf { it.isNotEmpty() }?.let(d::prime)
@@ -141,13 +141,38 @@ class MachineBenchRealSetsTest {
         }
     }
 
-    @Test fun machineBenchHasItsOwnIdAndFreeBenchesKeepTheShared() {
+    @Test fun setupMotionDoesNotCountAndSavedV1RetainsItsCounts() {
+        val idle = mapOf("20261024-194754" to 2, "20261028-122034" to 2, "20261028-122334" to 0)
+        for ((capture, legacyCount) in idle) {
+            val set = RealSet("bench-$capture.kcs", emptyList(), emptyList(), emptyList())
+            assertEquals(legacyCount, replay(set, primes.getValue("none"), "machine-bench-press-v1").size, capture)
+            for ((name, prime) in primes) {
+                assertEquals(emptyList(), replay(set, prime), "$capture $name")
+            }
+        }
+    }
+
+    @Test fun lyingInclineAndDeclineShareTheMachineBenchPath() {
+        // Real flat motion is a routing probe. The catalog replays cover the actual incline and decline motions.
+        val set = sets.first()
+        val prime = primes.getValue("wobble 0.5")
+        val expected = replay(set, prime)
+        for (id in listOf("incline_machine_bench_press_plate", "decline_machine_bench_press_plate")) {
+            assertEquals(expected, replay(set, prime, exerciseId = id), id)
+            assertEquals("machine-bench-press-v2", ExerciseTrackingProfiles.resolve(id).id)
+        }
+    }
+
+    @Test fun machineBenchHasItsOwnIdAndOtherPressesKeepTheSharedIds() {
         val machine = ExerciseTrackingProfiles.resolve("flat_machine_bench_press")
-        assertEquals(MachineBenchPressPath.ID, machine.id)
+        assertEquals("machine-bench-press-v2", machine.id)
         assertEquals(machine, TrackingProfileSnapshot.decode(TrackingProfileSnapshot.encode(machine)))
-        for (id in listOf("flat_bench", "smith_flat_bench_press", "dumbbell_bench", "incline_machine_bench_press_plate",
-            "decline_machine_bench_press_plate")) {
+        for (id in listOf("flat_bench", "smith_flat_bench_press", "dumbbell_bench")) {
             assertEquals(MotionFamily.TRANSLATION_PRESS_RETURN.sharedAlgorithmId, ExerciseTrackingProfiles.resolve(id).id, id)
+        }
+        for (id in listOf("chest_press", "machine_chest_press_plate", "incline_machine_chest_press_plate",
+            "incline_machine_chest_press_pin", "decline_machine_chest_press")) {
+            assertEquals(MotionFamily.PRESS_RETURN.sharedAlgorithmId, ExerciseTrackingProfiles.resolve(id).id, id)
         }
     }
 

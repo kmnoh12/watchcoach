@@ -16,6 +16,7 @@ internal class AdaptivePressDetector(
     private val watchPrime: Boolean = false,
     // machine bench v1: gravity and the travel axis come from the counted samples, never from the prime window.
     private val streamGravity: Boolean = false,
+    private val checkBenchOpeningReturn: Boolean = false,
 ) {
     enum class GravityMode { NONE, QUIET_START, PREPARED }
 
@@ -39,6 +40,11 @@ internal class AdaptivePressDetector(
         private const val WATCH_PRIME_MAX_SPREAD = 1.5
         private const val STALL_RETURN_FRACTION = 0.5
         private const val UPWARD_PRESS = 0.3
+        private const val BENCH_OPENING_TRAVEL = 0.10
+        // Allow wrist roll on a moving handle. Large setup turns can also create apparent vertical travel.
+        private const val BENCH_OPENING_MAX_GYRO_RMS = 1.6
+        // The adaptive travel axis is smoothed, so its boundaries follow the raw vertical motion.
+        private const val BENCH_OPENING_FILTER_LAG_NS = 300_000_000L
         private const val GRAVITY = 9.80665
         /** Machine bench v1: gravity's direction is averaged over the first quiet 0.2 s of counting. */
         private const val SETTLE_NS = 200_000_000L
@@ -54,6 +60,7 @@ internal class AdaptivePressDetector(
         gravityMode = gravityMode,
         watchPrime = watchPrime,
         streamGravity = streamGravity,
+        checkBenchOpeningReturn = checkBenchOpeningReturn,
     )
     // Only a quiet start can establish gravity and gyro bias. A recording opened mid-stroke
     // keeps the original travel estimate rather than treating its first acceleration as gravity.
@@ -131,6 +138,8 @@ internal class AdaptivePressDetector(
     private var settleUntil = -1L
     private val settleSum = DoubleArray(3)
     private var highRatio = 0.0
+    private var openingVerticalBias = 0.0
+    private var openingVerticalVelocity = 0.0
     private val base = DoubleArray(3)
     private val fast = DoubleArray(3)
     private val vel = DoubleArray(3)
@@ -239,7 +248,7 @@ internal class AdaptivePressDetector(
     // The two halves of a completed candidate are compared at the same phase, not the same tempo.
     // Per-channel normalization removes intensity; vectors stay in 3D so a global rotation cancels in the dot product.
     private data class Frame(val t: Long, val v: DoubleArray, val gyro: DoubleArray, val acc: DoubleArray,
-        val smoothAcc: DoubleArray?)
+        val smoothAcc: DoubleArray?, val openingVerticalVelocity: Double)
     private val history = ArrayDeque<Frame>()
     private var template: DoubleArray? = null
     private val intervals = ArrayDeque<Long>()
@@ -516,6 +525,8 @@ internal class AdaptivePressDetector(
         settleUntil = -1L
         settleSum.fill(0.0)
         highRatio = 0.0
+        openingVerticalBias = 0.0
+        openingVerticalVelocity = 0.0
         tLast = -1
         lastMotionNs = 0
         lastRep = -1
@@ -606,6 +617,29 @@ internal class AdaptivePressDetector(
     private fun upness(): Double {
         val n = sqrt(base.sumOf { it * it })
         return if (n > 1e-6) (0..2).sumOf { axis[it] * base[it] } / n else 0.0
+    }
+
+    // Look for a true rise and fall in gravity coordinates. The adaptive axis is estimated in the
+    // changing watch frame, so its angle at release can underestimate travel on a shallow rail.
+    private fun hasBenchOpeningReturn(out: Lobe, back: Lobe): Boolean {
+        val start = out.start - BENCH_OPENING_FILTER_LAG_NS
+        val turn = back.start - BENCH_OPENING_FILTER_LAG_NS
+        var last = history.firstOrNull()?.t ?: return false
+        var duration = 0.0
+        var rise = 0.0
+        var fall = 0.0
+        var rotationEnergy = 0.0
+        for (frame in history) {
+            val dt = (frame.t - max(start, last)) / 1e9
+            last = frame.t
+            if (dt <= 0.0) continue
+            if (frame.t <= back.start) rise += max(0.0, frame.openingVerticalVelocity) * dt
+            if (frame.t >= turn) fall += max(0.0, -frame.openingVerticalVelocity) * dt
+            rotationEnergy += frame.gyro.sumOf { it * it } * dt
+            duration += dt
+        }
+        return rise >= BENCH_OPENING_TRAVEL && fall >= BENCH_OPENING_TRAVEL &&
+            rotationEnergy <= BENCH_OPENING_MAX_GYRO_RMS.pow(2) * duration
     }
 
     private fun usable(s: SensorSample) = s.timestampNs > 0 && s.sensorAccuracy != 0 &&
@@ -723,6 +757,17 @@ internal class AdaptivePressDetector(
             smooth[i] += lp * (filter[i] - smooth[i])
             quickVelocity[i] += alpha(0.055) * (vel[i] - mean[i] - quickVelocity[i])
         }
+        if (checkBenchOpeningReturn && direction == 0 && hasGravity) {
+            // Project acceleration into the gyro-carried vertical before integrating. Leaks keep sensor
+            // offset and old setup motion from accumulating into a long apparent stroke.
+            val gravitySize = sqrt(base.sumOf { it * it })
+            if (gravitySize > 1e-6) {
+                val verticalAcceleration = a.indices.sumOf { a[it] * base[it] } / gravitySize - GRAVITY
+                openingVerticalBias += alpha(1.5) * (verticalAcceleration - openingVerticalBias)
+                openingVerticalVelocity = exp(-dt / 2.0) * openingVerticalVelocity +
+                    (verticalAcceleration - openingVerticalBias) * dt
+            }
+        }
         observeShapeFrame(s, t)
         history.addLast(
             Frame(
@@ -731,6 +776,7 @@ internal class AdaptivePressDetector(
                 doubleArrayOf(s.gyroscopeX.toDouble(), s.gyroscopeY.toDouble(), s.gyroscopeZ.toDouble()),
                 a,
                 if (hasGravity) fast.copyOf() else null,
+                openingVerticalVelocity,
             ),
         )
         while (history.size > 1000 || t - history.first().t > 8_100_000_000L) history.removeFirst()
@@ -808,7 +854,12 @@ internal class AdaptivePressDetector(
                     first = null
                     // Machine bench v1: a jolt right after a release is the stack reaching its stops at the bottom of
                     // that lowering, not a placement, so it does not veto the next rep.
-                    if ((!streamGravity && shockNs >= 0 && p.start < shockNs && shockNs < l.start && lastRep < shockNs && shockNs - lastRep < 650_000_000L) ||
+                    // A tilt or a fast grip change can create a plausible pair on the learned axis.
+                    // Check independent vertical travel before a pair can establish the phase.
+                    val setupMotion = checkBenchOpeningReturn && direction == 0 && hasGravity &&
+                        !hasBenchOpeningReturn(p, l)
+                    if (setupMotion ||
+                        (!streamGravity && shockNs >= 0 && p.start < shockNs && shockNs < l.start && lastRep < shockNs && shockNs - lastRep < 650_000_000L) ||
                         recoilBlocked || !consistent(p, l)
                     ) return null
                     direction = p.sign

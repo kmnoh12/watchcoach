@@ -26,20 +26,24 @@ package dev.kyungmin.watchcoach.core
  * - Conservative where the start is unseen: a set that starts at the top counts from its first press (the opening
  *   lowering is not a rep; all 31 recorded sets start at the chest), and counting begun mid-press drops that cut rep
  *   rather than counting every later rep in the next press.
+ * v2 requires evidence of vertical travel in both halves of the opening pair. It also rejects large
+ * wrist turns that can distort that evidence while the lifter is getting set up.
  */
 internal class MachineBenchPressPath private constructor(private val algorithmId: String) {
     companion object {
-        val EXERCISES = setOf("flat_machine_bench_press")
-        /** Current machine bench detector. */
-        const val ID = "machine-bench-press-v1"
+        private const val FLAT = "flat_machine_bench_press"
+        val EXERCISES = setOf(FLAT, "incline_machine_bench_press_plate", "decline_machine_bench_press_plate")
+        const val LEGACY_ID = "machine-bench-press-v1"
+        const val ID = "machine-bench-press-v2"
 
         /** Current detector id of a machine bench; other exercises keep their family's shared id. */
         fun currentAlgorithmId(exerciseId: String, family: MotionFamily): String? =
             if (family == MotionFamily.TRANSLATION_PRESS_RETURN && exerciseId in EXERCISES) ID else null
 
-        /** The machine-bench path for this profile, or null when it keeps the shared press path. */
+        /** Flat also used this path for its older saved ids. Incline and decline only join at v2. */
         fun forProfile(profile: ExerciseTrackingProfile, algorithmId: String): MachineBenchPressPath? =
-            if (profile.family == MotionFamily.TRANSLATION_PRESS_RETURN && profile.exerciseId in EXERCISES)
+            if (profile.family == MotionFamily.TRANSLATION_PRESS_RETURN &&
+                (profile.exerciseId == FLAT || algorithmId == ID && profile.exerciseId in EXERCISES))
                 MachineBenchPressPath(algorithmId) else null
 
         /** 26 recorded machine bench sets (wobbling watch prime): the lowering stopped a median 281 ms after release. */
@@ -51,6 +55,8 @@ internal class MachineBenchPressPath private constructor(private val algorithmId
         private const val V6 = "translation-press-return-family-v6"
     }
 
+    private val usesStreamGravity = algorithmId == LEGACY_ID || algorithmId == ID
+
     fun pressDetector(): AdaptivePressDetector = AdaptivePressDetector(
         bench = true,
         rejectMidStrokePlacement = algorithmId != V1,
@@ -58,7 +64,8 @@ internal class MachineBenchPressPath private constructor(private val algorithmId
             else AdaptivePressDetector.GravityMode.NONE,
         // Handles start at the chest, so a set opens with a press and ends after a lowering.
         watchPrime = algorithmId in WATCH_PRIME,
-        streamGravity = algorithmId == ID,
+        streamGravity = usesStreamGravity,
+        checkBenchOpeningReturn = algorithmId == ID,
     )
 
     /**
@@ -70,8 +77,8 @@ internal class MachineBenchPressPath private constructor(private val algorithmId
     /** Whether the stop cue applies to this release. */
     fun cueAtStop(press: AdaptivePressDetector): Boolean = press.knowsUp
 
-    /** machine-bench v1: the cue waits a share of this set's own rep period (see [BenchTempoCue]). */
-    fun tempoCue(): BenchTempoCue? = if (algorithmId == ID) BenchTempoCue() else null
+    /** The cue waits a share of this set's own rep period (see [BenchTempoCue]). */
+    fun tempoCue(): BenchTempoCue? = if (usesStreamGravity) BenchTempoCue() else null
 }
 
 /**
