@@ -30,12 +30,18 @@ SINGLE_ROW_R = (
     "rubber_hex_head",
     "rubber_hex_head.001",
 )
+STANDING_HAMMER = {
+    "hammer_curl",
+    "alternating_hammer_curl",
+    "single_arm_hammer_curl",
+}
 CLIPS = {
     "curtsy_lunge",
     "dumbbell_squat",
     "lateral_lunge",
     "incline_hammer_curl",
     "single_arm_chest_supported_dumbbell_row",
+    *STANDING_HAMMER,
 }
 
 
@@ -216,12 +222,68 @@ def _correct_single_arm_row(machine, acts, tr, skin):
     return {}
 
 
+def _correct_standing_hammer_curl(key, machine, acts, tr, skin, q, t, grips):
+    """Abduct the shoulder 3 deg in the arm-down zone so rear dumbbell heads clear the thighs.
+
+    Blends smoothly to 0 deg over the middle of the lift so the upper half of the curl is
+    unchanged. Each rotated arm and its dumbbell share the same rigid transform around the
+    shoulder, preserving elbow flexion and the fitted finger-to-handle contact exactly.
+    """
+    objects = {o["name"]: o for o in machine["objects"]}
+    if set(objects) != set(PAIRED + OTHER) or not np.array_equal(acts, machine["acts"]):
+        raise ValueError(f"{key}: unexpected dumbbell assembly or key times")
+    if any(len(objects[n]["m"]) != len(acts) for n in PAIRED):
+        raise ValueError(f"{key}: expected moving left dumbbell")
+    other_len = len(acts) if key == "hammer_curl" else 1
+    if any(len(objects[n]["m"]) != other_len for n in OTHER):
+        raise ValueError(f"{key}: unexpected right dumbbell frame count")
+    if {s: g["part"] for s, g in grips.items()} != {"l": PAIRED[2], "r": OTHER[2]}:
+        raise ValueError(f"{key}: expected both fitted hands")
+
+    # Curl progress u: 0 at arm-down, 1 at top of curl.
+    u = 1.0 - np.abs(2.0 * acts - 1.0) if key == "alternating_hammer_curl" else acts
+    # Flat 3.0 deg through the thigh-clearance zone (u <= 0.26, C1 at u=0), smoothstep to 0 by u=0.56.
+    deg = 3.0 * (1.0 - ease((u - 0.26) / 0.30))
+
+    # hammer_curl curls both arms; alternating_hammer_curl mirrors left<->right at t=0.5 in
+    # index.html (ALT_MIRROR), so its resting right arm gets the matching frame-0 angle to keep
+    # the mirror seam seamless and clear of the thigh; single_arm leaves the resting right arm alone.
+    side_specs = [("l", PAIRED, 1, deg)]
+    if key == "hammer_curl":
+        side_specs.append(("r", OTHER, -1, deg))
+    elif key == "alternating_hammer_curl":
+        side_specs.append(("r", OTHER, -1, np.full_like(deg, deg[0])))
+
+    before = skin.copy()
+    for side, group, sign, d_arr in side_specs:
+        shoulder, _, _, weights = arm(tr, before, side, q, t)
+        rot = Rotation.from_euler("y", -sign * d_arr, degrees=True).as_matrix()
+        skin += (swing(before, shoulder, rot, shoulder) - before) * sum(weights)[
+            None, :, None
+        ]
+        for name in group:
+            mats = np.asarray(objects[name]["m"], float).reshape(-1, 4, 4)
+            r = rot[:1] if len(mats) == 1 else rot
+            s = shoulder[:1] if len(mats) == 1 else shoulder
+            mats[:, 3, :3] = (r @ (mats[:, 3, :3] - s)[:, :, None])[:, :, 0] + s
+            mats[:, :3, :3] = mats[:, :3, :3] @ r.transpose(0, 2, 1)
+            objects[name]["m"] = mats.reshape(-1, 16).tolist()
+
+    if not np.isfinite(skin).all() or not all(
+        np.isfinite(o["m"]).all() for o in objects.values()
+    ):
+        raise ValueError(f"{key}: non-finite corrected pose")
+    return {}
+
+
 def correct(key, machine, acts, tr, skin, q, t, grips):
     """Mutate only the selected pose and equipment tracks. Return separate support metadata."""
     if key == "incline_hammer_curl":
         return _correct_incline_hammer_curl(machine, acts, tr, skin, grips)
     if key == "single_arm_chest_supported_dumbbell_row":
         return _correct_single_arm_row(machine, acts, tr, skin)
+    if key in STANDING_HAMMER:
+        return _correct_standing_hammer_curl(key, machine, acts, tr, skin, q, t, grips)
     goblet = key == "lateral_lunge"
     objects = {o["name"]: o for o in machine["objects"]}
     if (
