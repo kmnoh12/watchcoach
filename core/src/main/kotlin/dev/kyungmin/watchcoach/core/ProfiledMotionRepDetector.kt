@@ -56,7 +56,7 @@ enum class MotionFamily {
             "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7",
             "cycle-axis-return-family-v8", "cycle-axis-return-family-v9", "cycle-axis-return-family-v10",
             "cycle-axis-return-family-v11", "cycle-axis-return-family-v12", "cycle-axis-return-family-v13",
-            "cycle-axis-return-family-v14", "cycle-axis-return-family-v16", "cycle-axis-return-family-v17",
+            "cycle-axis-return-family-v14", "cycle-axis-return-family-v16", "cycle-axis-return-family-v17", "cycle-axis-return-family-v18",
         ))
 
     val displayLabel: String
@@ -157,6 +157,8 @@ class ProfiledMotionRepDetector(
                 "cycle-axis-return-family-v16"
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in PREPARED_PULL_AND_RAISE_RETURNS ->
                 "cycle-axis-return-family-v17"
+            family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId == "incline_push_up" ->
+                "cycle-axis-return-family-v18"
             family == MotionFamily.PRESS_RETURN && exerciseId == "machine_dip" ->
                 "press-return-family-v9"
             else -> family.sharedAlgorithmId
@@ -254,13 +256,15 @@ class ProfiledMotionRepDetector(
     private val releaseUnconfirmedDip = algorithmId in setOf("press-return-family-v7", "press-return-family-v8") && profile.exerciseId == "machine_dip"
     private val preparedPullOrRaise = cycleVersion >= 14 && profile.exerciseId in PREPARED_PULL_AND_RAISE_RETURNS
     private val preparedWristReturn = preparedMachineDip || preparedPullOrRaise ||
-        (cycleVersion >= 8 && profile.exerciseId in TRUNK_RETURNS) || (cycleVersion >= 9 && profile.exerciseId in FIXED_HAND_PRESS_RETURNS)
+        (cycleVersion >= 8 && profile.exerciseId in TRUNK_RETURNS) || (cycleVersion >= 9 && profile.exerciseId in FIXED_HAND_PRESS_RETURNS) ||
+        (cycleVersion >= 18 && profile.exerciseId == "incline_push_up")
     private val requireCompletedWristReturn = preparedMachineDip || preparedPullOrRaise || cycleVersion >= 11 && profile.exerciseId in setOf(
         "pallof_press", "cable_crunch", "cable_seated_crunch", "cable_standing_crunch", "ab_wheel_rollout",
     )
     private val keepWristFallback = preparedMachineDip && algorithmId == "press-return-family-v9" ||
         preparedPullOrRaise && cycleVersion >= 17
     private var lastWristReturn: ProfiledMotionRepEvent? = null
+    private var lastWristEmissionNs = 0L
     private var wristPeriodNs = 0L
     private val wristFallbackEvents = ArrayDeque<Pair<ProfiledMotionRepEvent, Long>>()
     private var fallbackPausedForRotation = false
@@ -463,10 +467,11 @@ class ProfiledMotionRepDetector(
 
         if (rotation != null) {
             // The first wrist trace excludes the quiet ends of the stroke, so it cannot set cadence.
-            wristPeriodNs = lastWristReturn?.let {
-                (rotation.endTimestampNs - it.endTimestampNs).coerceIn(profile.minimumRepMs * 1_000_000L, maximumCycleNs)
-            } ?: maximumCycleNs
+            wristPeriodNs = if (lastWristReturn != null)
+                (now - lastWristEmissionNs).coerceIn(profile.minimumRepMs * 1_000_000L, maximumCycleNs)
+            else maximumCycleNs
             lastWristReturn = rotation
+            lastWristEmissionNs = now
             wristFallbackEvents.clear()
             return rotation
         }
@@ -482,7 +487,8 @@ class ProfiledMotionRepDetector(
             ) queueWristFallback(fallback, now)
         }
         if (wristFallbackEvents.isEmpty()) return null
-        if (last != null && now - last.endTimestampNs < wristPeriodNs) return null
+        // Wrist confirmation can arrive after its backdated end, on the cadence boundary itself.
+        if (last != null && now - lastWristEmissionNs <= wristPeriodNs) return null
         if (departure != null) return null
 
         fallbackCommitted = true
@@ -610,7 +616,7 @@ class ProfiledMotionRepDetector(
         chinCounter?.beginCounting()
         barCounter?.reset()
         hasWristPreparation = false; fallbackCommitted = false; fallbackPausedForRotation = false
-        lastWristReturn = null; wristPeriodNs = 0L; wristFallbackEvents.clear()
+        lastWristReturn = null; lastWristEmissionNs = 0L; wristPeriodNs = 0L; wristFallbackEvents.clear()
         barCounted = false; pullUpHandedBack = false; shadowEvents.clear()
         rowReturnStopCounter?.beginCounting()
         cycleCounter?.beginCounting()

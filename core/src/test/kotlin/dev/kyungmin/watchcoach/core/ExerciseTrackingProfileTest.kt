@@ -7,6 +7,15 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ExerciseTrackingProfileTest {
+    private val versionedPaths = mapOf(
+        "cycle-axis-return-family-v16" to setOf("goblet_squat", "barbell_squat", "box_squat",
+            "dumbbell_goblet_squat", "overhead_squat", "smith_squat", "zercher_squat"),
+        "cycle-axis-return-family-v17" to setOf("inverted_row", "lying_tbar_row", "cable_upright_row",
+            "straight_arm_pulldown", "cable_front_raise", "single_arm_cable_front_raise"),
+        "cycle-axis-return-family-v18" to setOf("incline_push_up"),
+        "press-return-family-v9" to setOf("machine_dip"),
+    )
+
     @Test
     fun everyCatalogExerciseResolvesToAnExplicitMotionContract() {
         val ids = ExerciseCapabilityMatrix.standardExerciseIds()
@@ -20,13 +29,15 @@ class ExerciseTrackingProfileTest {
         assertEquals(44, profiles.count { it.mode == TrackingMode.MANUAL_REQUIRED })
         profiles.filter { it.mode != TrackingMode.MANUAL_REQUIRED }.forEach { profile ->
             assertNotEquals(MotionFamily.UNOBSERVABLE_MANUAL, profile.family)
-            assertEquals(MachineBenchPressPath.currentAlgorithmId(profile.exerciseId, profile.family) ?: profile.family.sharedAlgorithmId, profile.id,
-                "Stored algorithm version must describe the detector actually used for ${profile.exerciseId}")
+            val expectedId = MachineBenchPressPath.currentAlgorithmId(profile.exerciseId, profile.family)
+                ?: versionedPaths.entries.singleOrNull { profile.exerciseId in it.value }?.key
+                ?: profile.family.sharedAlgorithmId
+            assertEquals(expectedId, profile.id, "Algorithm version for ${profile.exerciseId}")
         }
     }
 
     @Test
-    fun sameMotionFamilyUsesOneSharedDetectorConfiguration() {
+    fun sameMotionFamilyUsesOneSharedDetectorConfigurationPerAlgorithm() {
         ExerciseMotionCatalog.explicitBindings
             // Machine benches have their own path and id (MachineBenchPressPath).
             .filter { it.family != MotionFamily.UNOBSERVABLE_MANUAL && it.exerciseId !in MachineBenchPressPath.EXERCISES }
@@ -35,8 +46,9 @@ class ExerciseTrackingProfileTest {
                 val fingerprints = bindings.map { binding ->
                     ExerciseTrackingProfiles.resolve(binding.exerciseId).detectorFingerprint()
                 }.toSet()
-                assertEquals(1, fingerprints.size, family.name)
-                assertEquals(family.sharedAlgorithmId, fingerprints.single().algorithmId, family.name)
+                fingerprints.groupBy { it.algorithmId }.forEach { (algorithm, configs) ->
+                    assertEquals(1, configs.size, "${family.name}: $algorithm")
+                }
             }
     }
 

@@ -133,9 +133,10 @@ class ProfiledMotionRepDetectorTest {
         assertEquals(251, profiles.map { it.exerciseId }.toSet().size)
         assertEquals(207, profiles.count { it.family != MotionFamily.UNOBSERVABLE_MANUAL })
         assertEquals(44, profiles.count { it.mode == TrackingMode.MANUAL_REQUIRED })
-        assertTrue(profiles.filter { it.mode != TrackingMode.MANUAL_REQUIRED }.all {
-            it.id == (MachineBenchPressPath.currentAlgorithmId(it.exerciseId, it.family) ?: it.family.sharedAlgorithmId)
-        })
+        for (profile in profiles) {
+            assertTrue(profile.family.supportsAlgorithm(profile.id), profile.exerciseId)
+            assertEquals(profile, TrackingProfileSnapshot.decode(TrackingProfileSnapshot.encode(profile)), profile.exerciseId)
+        }
     }
 
     private fun testProfile(family: MotionFamily, signal: TrackingSignal) = ExerciseTrackingProfile(

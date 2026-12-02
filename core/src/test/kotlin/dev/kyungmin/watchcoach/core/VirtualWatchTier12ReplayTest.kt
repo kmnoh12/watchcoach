@@ -6,6 +6,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -146,6 +147,32 @@ class VirtualWatchTier12ReplayTest {
     }
 
     /** Uncalibrated workout on the sensor callback path. Android timer and vibration delivery are external. */
+    @Test fun inclinePushUpCountsInEachCatalogReturnWindow(@TempDir output: File) {
+        assertCatalogReturnWindows("incline_push_up", 5_300_000_000L, 1_550_000_000L, output)
+    }
+
+    @Test fun machineDipWristConfirmationWinsAtTheCadenceBoundary(@TempDir output: File) {
+        assertCatalogReturnWindows("machine_dip", 6_320_000_000L, 250_000_000L, output)
+    }
+
+    private fun assertCatalogReturnWindows(exercise: String, firstReturn: Long, window: Long, output: File) {
+        val inputs = File("../work/virtual-watch/s2/app-1.0")
+        val profile = ExerciseTrackingProfiles.resolve(exercise)
+        val inputsBySide = listOf("left", "right").map { File(inputs, "${exercise}__app_anchor_$it/capture.kcs") }
+        assumeTrue(inputsBySide.all(File::isFile), "Local $exercise catalog captures are required")
+        for ((side, capture) in inputsBySide.withIndex()) {
+            val document = capture.inputStream().use(SensorCaptureFormat::read)
+            replayWorkout(document, profile, if (side == 0) 1 else -1, 10, output)
+            val hits = File(output, "workout-events.tsv").readLines().drop(1).map { it.split('	') }
+                .filter { it[1] == "true" }.map { it[2].toLong() }
+            assertEquals(10, hits.size, capture.parentFile.name)
+            hits.forEachIndexed { rep, event ->
+                val start = firstReturn + rep * 2_600_000_000L
+                assertTrue(event in start..start + window, "${capture.parentFile.name}: $hits")
+            }
+        }
+    }
+
     private fun replayWorkout(document: SensorCaptureDocument, profile: ExerciseTrackingProfile,
         handwardX: Int, targetReps: Int, outputDir: File) {
         val start = StartPoseStabilityGate(StartPoseGateConfig.forProfile(profile).copy(

@@ -124,10 +124,17 @@ class CycleAxisRepDetectorTest {
     fun rowsLateralRaisesAndTricepsUseTheCycleAxisEngine() {
         for (id in listOf("seated_row", "cable_seated_row", "barbell_row", "one_arm_dumbbell_row", "lying_tbar_row",
             "dumbbell_lateral_raise", "one_arm_cable_lateral", "dumbbell_triceps_extension", "pull_up",
-            "chin_up", "one_arm_cable_row", "machine_lateral_raise", "conventional_deadlift", "goblet_squat", "crunch")) {
+            "chin_up", "one_arm_cable_row", "machine_lateral_raise", "conventional_deadlift", "goblet_squat", "crunch",
+            "incline_push_up")) {
             val profile = ExerciseTrackingProfiles.resolve(id)
             assertEquals(MotionFamily.CYCLE_AXIS_RETURN, profile.family, id)
-            assertEquals("cycle-axis-return-family-v15", profile.id, id)
+            val version = when (id) {
+                "goblet_squat" -> 16
+                "lying_tbar_row" -> 17
+                "incline_push_up" -> 18
+                else -> 15
+            }
+            assertEquals("cycle-axis-return-family-v$version", profile.id, id)
         }
         assertEquals(MotionFamily.PULL_RETURN, ExerciseTrackingProfiles.resolve("lat_pull_down").family)
     }
