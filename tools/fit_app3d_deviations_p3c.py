@@ -245,11 +245,53 @@ def pulldown_front_plate(clip, overlay):
     add_shape(clip, overlay, brace, 1, COAT)
 
 
+def belt_squat(clip, overlay):
+    # Newtech Torture Belt Squat (NT-T-BSQ): add the second pair of working
+    # load horns (shorter lever arm along outside_yoke for a second resistance
+    # ratio, clearing the loaded plates at y >= -0.335 by 90 mm) plus rear
+    # counterweight tail extensions and counterweight horns behind lever_axle
+    # (starting behind lever_axle at y = -0.738 so static axle never clashes).
+    horn_chrome = (194, 201, 214)
+    yoke_dark = (6, 6, 7)
+    for side, sign, track in (("l", -1.0, "outside_yoke"), ("r", 1.0, "outside_yoke.001")):
+        # Second working load horn pair at y = -0.450, z = 0.245
+        y_mid = -0.450
+        stop_mid = make_rod_obj(f"mid_horn_stop_{side}",
+                                [sign * 0.562, y_mid, 0.245],
+                                [sign * 0.584, y_mid, 0.245], 0.042, [0, 0, 0])
+        add_shape(clip, overlay, stop_mid, 1, CHARCOAL, track)
+        horn_mid = make_rod_obj(f"mid_load_horn_{side}",
+                                [sign * 0.584, y_mid, 0.245],
+                                [sign * 0.850, y_mid, 0.245], 0.025, [0, 0, 0])
+        add_shape(clip, overlay, horn_mid, 3, horn_chrome, track)
+
+        # Rear counterweight tail extension behind lever_pivot_collar (y = -0.742)
+        # Clear of static lever_axle (y >= -0.732) and floor/rail_shoe across all 17 frames
+        tail = make_chamfered_box(
+            f"cw_tail_{side}",
+            center=[sign * 0.540, (-0.885 + (-0.738)) / 2, 0.245],
+            size=(0.054, -0.738 - (-0.885), 0.054),
+            chamfer=0.004,
+        )
+        add_shape(clip, overlay, tail, 2, yoke_dark, track)
+
+        y_cw = -0.850
+        stop_cw = make_rod_obj(f"cw_horn_stop_{side}",
+                               [sign * 0.562, y_cw, 0.245],
+                               [sign * 0.584, y_cw, 0.245], 0.042, [0, 0, 0])
+        add_shape(clip, overlay, stop_cw, 1, CHARCOAL, track)
+        horn_cw = make_rod_obj(f"cw_load_horn_{side}",
+                               [sign * 0.584, y_cw, 0.245],
+                               [sign * 0.815, y_cw, 0.245], 0.025, [0, 0, 0])
+        add_shape(clip, overlay, horn_cw, 3, horn_chrome, track)
+
+
 FIXES = {
     "smith_shoulder_press": smith_shoulder_press,
     "lateral_raise_machine": lateral_raise_dual,
     "lateral_raise_machine~m=single": single_arm_lateral_raise,
     "pulldown_machine~m=plate": pulldown_front_plate,
+    "belt_squat": belt_squat,
 }
 
 
