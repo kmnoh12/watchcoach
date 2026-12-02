@@ -816,12 +816,12 @@ def build_seated_calf(clip):
     objs.append(make_tube_obj("base_rear_tie", [-0.38, 0.68, 0.055], [0.38, 0.68, 0.055], 0.066, FRAME_BLACK))
     objs.append(make_tube_obj("base_center_tie", [0.0, -0.62, 0.055], [0.0, 0.68, 0.055], 0.056, FRAME_BLACK))
 
-    # 2. Fixed raised non-slip toe block under balls of feet (open behind y=-0.24 so heels drop freely)
-    objs.append(make_tube_obj("foot_block_post_l", [-0.22, -0.35, 0.055], [-0.22, -0.35, 0.21], 0.054, FRAME_BLACK))
-    objs.append(make_tube_obj("foot_block_post_r", [0.22, -0.35, 0.055], [0.22, -0.35, 0.21], 0.054, FRAME_BLACK))
-    tb_rot = Rotation.from_euler("x", np.radians(10.0)).as_matrix()
-    objs.append(make_oriented_box("foot_block", [0.0, -0.35, 0.236], [0.52, 0.21, 0.048], tb_rot, FRAME_BLACK, bevel=0.006))
-    objs.append(make_oriented_box("foot_block_tread", [0.0, -0.35, 0.262], [0.48, 0.18, 0.010], tb_rot, FOOT_TREAD, bevel=0.003))
+    # 2. Fixed compact horizontal non-slip toe block under balls of feet (open behind y=-0.330 so heels/arches drop freely, matching PL-CALF)
+    objs.append(make_tube_obj("foot_block_tie", [-0.38, -0.39, 0.055], [0.38, -0.39, 0.055], 0.054, FRAME_BLACK))
+    objs.append(make_tube_obj("foot_block_post_l", [-0.22, -0.39, 0.055], [-0.22, -0.39, 0.205], 0.054, FRAME_BLACK))
+    objs.append(make_tube_obj("foot_block_post_r", [0.22, -0.39, 0.055], [0.22, -0.39, 0.205], 0.054, FRAME_BLACK))
+    objs.append(make_box_obj("foot_block", [-0.26, -0.450, 0.200], [0.26, -0.330, 0.248], FRAME_BLACK, bevel=0.006))
+    objs.append(make_box_obj("foot_block_tread", [-0.25, -0.445, 0.247], [0.25, -0.332, 0.257], FOOT_TREAD, bevel=0.002))
 
     # 3. Fixed seat assembly + sturdy side grip handles locked to hand positions (x=±0.30, y=+0.02..+0.40, z=+0.80)
     for s, tag in ((-1, "l"), (1, "r")):
@@ -853,15 +853,15 @@ def build_seated_calf(clip):
     # Chrome height-adjustment bar + red pop-pin
     moving.append(make_tube_obj("knee_adjust_bar", [0.0, -0.620, 0.68], [0.0, -0.620, 0.92], 0.044, CHROME))
     moving.append(make_cyl_obj("height_pin", [(0.015, -0.065), (0.015, 0.065)], [0.0, -0.620, 0.72], PIN_RED, axis=0, sides=16))
-    # Knee pad crossbeam, twin horizontal carrier arms, and contoured knee pads (exact existing knee position!)
-    moving.append(make_tube_obj("knee_cross", [-0.26, -0.620, 0.870], [0.26, -0.620, 0.870], 0.054, FRAME_BLACK))
+    # Knee pad crossbeam, twin horizontal carrier arms, and contoured knee pads (-3 mm Z for snug 1.6-3 mm thigh contact)
+    moving.append(make_tube_obj("knee_cross", [-0.26, -0.620, 0.867], [0.26, -0.620, 0.867], 0.054, FRAME_BLACK))
     for s, tag in ((-1, "l"), (1, "r")):
         kx = s * 0.150
-        moving.append(make_tube_obj(f"pad_carrier_{tag}", [kx, -0.620, 0.870], [kx, -0.140, 0.870], 0.044, FRAME_BLACK))
-        moving.append(make_box_obj(f"knee_pad_{tag}", [kx - 0.110, -0.490, 0.732], [kx + 0.110, -0.110, 0.848], PAD_COLOR, bevel=0.022))
-    # Classic curved safety release handle bar on right side
-    moving.append(make_rod_obj("safety_handle_bar", [0.04, -0.58, 0.42], [0.24, -0.18, 0.66], 0.014, CHROME, sides=14))
-    moving.append(make_rod_obj("safety_handle_grip", [0.24, -0.18, 0.66], [0.24, -0.12, 0.76], 0.018, RUBBER, sides=14))
+        moving.append(make_tube_obj(f"pad_carrier_{tag}", [kx, -0.620, 0.867], [kx, -0.140, 0.867], 0.044, FRAME_BLACK))
+        moving.append(make_box_obj(f"knee_pad_{tag}", [kx - 0.110, -0.490, 0.729], [kx + 0.110, -0.110, 0.845], PAD_COLOR, bevel=0.022))
+    # Classic curved safety release handle bar on right side, anchored behind loaded_plate (y=-0.39) so it clears both plate and leg
+    moving.append(make_rod_obj("safety_handle_bar", [0.036, -0.39, 0.39], [0.26, -0.18, 0.66], 0.014, CHROME, sides=14))
+    moving.append(make_rod_obj("safety_handle_grip", [0.26, -0.18, 0.66], [0.26, -0.12, 0.76], 0.018, RUBBER, sides=14))
     # Twin outward chrome plate loading horns + 20kg loaded_plate + collar
     for s in (-1, 1):
         add_loading_horn_set(moving, s, s * 0.045, -0.640, 0.490, "" if s > 0 else ".001", horn_len=0.38, n_plates=1, plate_r=0.205)
