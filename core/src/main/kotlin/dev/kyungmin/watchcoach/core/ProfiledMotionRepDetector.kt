@@ -20,8 +20,8 @@ enum class MotionFamily {
 
     val sharedAlgorithmId: String
         get() = when (this) {
-            FLEXION_EXTENSION -> "flexion-extension-pose-v4"
-            PRESS_RETURN -> "press-return-family-v7"
+            FLEXION_EXTENSION -> "flexion-extension-pose-v5"
+            PRESS_RETURN -> "press-return-family-v8"
             VERTICAL_PRESS_RETURN -> "vertical-press-return-family-v2"
             TRANSLATION_PRESS_RETURN -> "translation-press-return-family-v4"
             PULL_RETURN -> "pull-return-family-v5"
@@ -44,7 +44,9 @@ enum class MotionFamily {
 
     fun supportsAlgorithm(id: String): Boolean = id == sharedAlgorithmId || id == legacyAlgorithmId ||
         (this == VERTICAL_PRESS_RETURN && id == "vertical-press-return-family-v1") ||
-        (this == PRESS_RETURN && id in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6")) ||
+        (this == FLEXION_EXTENSION && id == "flexion-extension-pose-v4") ||
+        (this == PRESS_RETURN && id in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6",
+            "press-return-family-v7")) ||
         (this == PULL_RETURN && id == "pull-return-family-v4") ||
         (this == TRANSLATION_PRESS_RETURN && id in setOf("translation-press-return-family-v1",
             "translation-press-return-family-v2", "translation-press-return-family-v3")) ||
@@ -104,6 +106,7 @@ class ProfiledMotionRepDetector(
         private const val MOTION_ACCELERATION_FLOOR = 0.25
         private const val MOTION_BASELINE_TAU_S = 1.5
         private const val MOTION_SMOOTHING_TAU_S = 0.15
+        private const val OVERHEAD_SET_END_MOTION_FRACTION = 0.30
 
         /** Provisional (no plate-press capture yet): a lobe this large that failed validation still shows which way the press goes. */
         private const val PHASE_LOBE_MIN_MS = 30L
@@ -150,6 +153,10 @@ class ProfiledMotionRepDetector(
         private val FIXED_HAND_PRESS_RETURNS = setOf(
             "decline_push_up", "diamond_push_up", "chest_dip", "weighted_dip", "assisted_dip",
         )
+
+        /** Note #45: after the last rep the arms come down from overhead, a departure that never returns. */
+        private val OVERHEAD_EXTENSIONS = setOf("cable_overhead_extension", "single_arm_cable_overhead_extension",
+            "rope_overhead_extension")
 
         private val PREPARED_PULL_AND_RAISE_RETURNS = setOf(
             "inverted_row", "lying_tbar_row", "cable_upright_row", "straight_arm_pulldown",
@@ -200,13 +207,16 @@ class ProfiledMotionRepDetector(
                 AdaptivePressDetector.GravityMode.QUIET_START
             algorithmId == "translation-press-return-family-v4" && profile.exerciseId in PREPARED_BENCH_PRESSES ->
                 AdaptivePressDetector.GravityMode.PREPARED
-            algorithmId in setOf("press-return-family-v5", "press-return-family-v6", "press-return-family-v7") &&
+            algorithmId in setOf("press-return-family-v5", "press-return-family-v6", "press-return-family-v7", "press-return-family-v8") &&
                 profile.exerciseId in MACHINE_CHEST_PRESSES ->
                 AdaptivePressDetector.GravityMode.PREPARED
             else -> AdaptivePressDetector.GravityMode.NONE
         },
     ) else null
     val rackSettled: Boolean get() = press?.rackSettled == true
+    // Note #43: machine chest presses release a rep while the handles are still braking; from press v8 the cue waits
+    // for the stop. Benches (translation press) are left out until their start phase is reliable (notes #46, #47).
+    private val pressStopCue = if (press != null && algorithmId == "press-return-family-v8") PressReturnStopCue() else null
 
     private val poseCounter = if (profile.family == MotionFamily.FLEXION_EXTENSION)
         ReturnToPoseRepDetector(profile.minimumRepMs, pronationInvariant = profile.exerciseId in PRONATION_INVARIANT_POSES) else null
@@ -221,12 +231,12 @@ class ProfiledMotionRepDetector(
     // Other pull-up grips have different within-stroke reversals. Frozen v1 keeps its peak detector.
     private val chinCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN && !legacyLobes &&
         profile.exerciseId in setOf("chin_up", "assisted_chin_up")) ChinUpReturnDetector(profile, learnPreparedHang = cycleVersion >= 12) else null
-    private val preparedMachineDip = algorithmId in setOf("press-return-family-v6", "press-return-family-v7") &&
+    private val preparedMachineDip = algorithmId in setOf("press-return-family-v6", "press-return-family-v7", "press-return-family-v8") &&
         profile.exerciseId == "machine_dip"
     // v6 kept the dip's excursion counter paused through every unconfirmed wrist turn for the whole set. When the
     // prepared hold was not the working pose (e.g. ready while standing, then gripping the handles), no return to it
     // ever closes and the set loses most of its reps. v7 hands the set back after one maximum rep without a return.
-    private val releaseUnconfirmedDip = algorithmId == "press-return-family-v7" && profile.exerciseId == "machine_dip"
+    private val releaseUnconfirmedDip = algorithmId in setOf("press-return-family-v7", "press-return-family-v8") && profile.exerciseId == "machine_dip"
     private val preparedPullOrRaise = cycleVersion >= 14 && profile.exerciseId in PREPARED_PULL_AND_RAISE_RETURNS
     private val preparedWristReturn = preparedMachineDip || preparedPullOrRaise ||
         (cycleVersion >= 8 && profile.exerciseId in TRUNK_RETURNS) || (cycleVersion >= 9 && profile.exerciseId in FIXED_HAND_PRESS_RETURNS)
@@ -269,7 +279,7 @@ class ProfiledMotionRepDetector(
     private val arcCounter = if (profile.family == MotionFamily.ARC_RETURN) ForearmRotationRepDetector(profile) else null
     private val excursionCounter = if (press == null && !legacyLobes &&
         (algorithmId == profile.family.sharedAlgorithmId ||
-            profile.family == MotionFamily.PRESS_RETURN && algorithmId in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6") ||
+            profile.family == MotionFamily.PRESS_RETURN && algorithmId in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6", "press-return-family-v7") ||
             profile.family == MotionFamily.PULL_RETURN && algorithmId == "pull-return-family-v4") &&
         profile.family in setOf(MotionFamily.PULL_RETURN, MotionFamily.MULTI_AXIS_RETURN, MotionFamily.PRESS_RETURN)
     ) ExcursionRepDetector(profile, handwardX,
@@ -316,7 +326,29 @@ class ProfiledMotionRepDetector(
 
     // Pose counting previously allowed long top holds without a maximum duration.
     // Bound set-end grace at 12s, preserving slow returns; this policy still needs Watch8 validation.
-    val maximumCycleNs: Long get() = if (preparedWristReturn) profile.maximumRepMs * 1_000_000L else gobletCounter?.maximumCycleNs ?: translationCounter?.maximumCycleNs ?: verticalCounter?.maximumCycleNs ?: hingeCounter?.maximumCycleNs ?: rowReturnStopCounter?.maximumCycleNs ?: cycleCounter?.maximumCycleNs ?: if (poseCounter != null) 12_000_000_000L else profile.maximumRepMs * 1_000_000L
+    val maximumCycleNs: Long get() = if (preparedWristReturn) profile.maximumRepMs * 1_000_000L else gobletCounter?.maximumCycleNs ?: translationCounter?.maximumCycleNs ?: verticalCounter?.maximumCycleNs ?: hingeCounter?.maximumCycleNs ?: rowReturnStopCounter?.maximumCycleNs ?: cycleCounter?.maximumCycleNs ?: if (poseCounter != null) poseCandidateBoundNs() else profile.maximumRepMs * 1_000_000L
+
+    // flexion-extension v5, overhead extensions only: an open departure holds the set open for 2.5 of this set's own
+    // reps (3-12 s) instead of always 12 s. Lowering the bar after the last rep is such a departure, so with the 12 s
+    // bound and the small motion of holding a cable overhead the set waited 10-19 s (2026-12-02 sets) to end.
+    private val boundOverheadCandidate = algorithmId == "flexion-extension-pose-v5" && profile.exerciseId in OVERHEAD_EXTENSIONS
+    private val poseRepMs = ArrayDeque<Long>()
+    private val poseRepPeakGyro = ArrayDeque<Double>()
+    // Holding a cable overhead (or racking it) after the set keeps the wrist at a few tenths of rad/s, far below the
+    // reps (2026-12-02: 0.4-1.0 rad/s after the set against 3+ rad/s peaks), which kept refreshing the motion clock.
+    // Once two reps are seen, set-end motion has to reach 30% of this set's median rep peak.
+    private fun motionScale(): Double {
+        if (!boundOverheadCandidate || poseRepPeakGyro.size < 2) return 1.0
+        val sorted = poseRepPeakGyro.sorted()
+        val median = if (sorted.size % 2 == 1) sorted[sorted.size / 2] else (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2
+        return (OVERHEAD_SET_END_MOTION_FRACTION * median / MOTION_GYRO_FLOOR).coerceAtLeast(1.0)
+    }
+    private fun poseCandidateBoundNs(): Long {
+        if (!boundOverheadCandidate || poseRepMs.size < 2) return 12_000_000_000L
+        val sorted = poseRepMs.sorted()
+        val median = if (sorted.size % 2 == 1) sorted[sorted.size / 2] else (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2
+        return (median * 5 / 2 * 1_000_000L).coerceIn(3_000_000_000L, 12_000_000_000L)
+    }
 
     /** Latest sample that looked like working motion, even when no complete rep was accepted. */
     var lastMotionNs: Long = 0L
@@ -355,7 +387,13 @@ class ProfiledMotionRepDetector(
             }
         }
         cueScheduler.observe(sample)
+        pressStopCue?.observe(sample)
         val event = detectSample(sample) ?: return null
+        pressStopCue?.let { return event.copy(cueDelayMs = it.onRelease(sample.timestampNs)) }
+        if (boundOverheadCandidate) {
+            poseRepMs.addLast(event.durationMs); while (poseRepMs.size > 5) poseRepMs.removeFirst()
+            poseRepPeakGyro.addLast(event.peakMotionRate); while (poseRepPeakGyro.size > 5) poseRepPeakGyro.removeFirst()
+        }
         if (preparedWristReturn) fallbackCommitted = true // Never hand off a partially counted set.
         return event.copy(cueDelayMs = cueScheduler.schedule(event, sample.timestampNs))
     }
@@ -439,6 +477,8 @@ class ProfiledMotionRepDetector(
 
     fun beginCounting() {
         press?.reset()
+        pressStopCue?.reset()
+        poseRepMs.clear(); poseRepPeakGyro.clear()
         arcCounter?.beginCounting()
         translationCounter?.beginCounting()
         verticalCounter?.beginCounting()
@@ -544,10 +584,10 @@ class ProfiledMotionRepDetector(
             else accelerationBaseline += (acceleration - accelerationBaseline) * (1.0 - exp(-dtS / MOTION_BASELINE_TAU_S))
             accelerationDeviation += (abs(acceleration - accelerationBaseline) - accelerationDeviation) *
                 (1.0 - exp(-dtS / MOTION_SMOOTHING_TAU_S))
-            accelerationMoving = accelerationDeviation >= MOTION_ACCELERATION_FLOOR
+            accelerationMoving = accelerationDeviation >= MOTION_ACCELERATION_FLOOR * motionScale()
         }
         motionSampleNs = t
-        if (gyro.isFinite() && gyro >= MOTION_GYRO_FLOOR || accelerationMoving) lastMotionNs = t
+        if (gyro.isFinite() && gyro >= MOTION_GYRO_FLOOR * motionScale() || accelerationMoving) lastMotionNs = t
     }
 
     private fun featureVector(sample: SensorSample): DoubleArray {

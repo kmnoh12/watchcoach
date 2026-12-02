@@ -234,7 +234,7 @@ class TrunkWristReturnTest {
      */
     @Test fun machineDipPreparedAwayFromTheHandlesStillCountsItsReps() {
         val profile = ExerciseTrackingProfiles.resolve("machine_dip")
-        assertEquals("press-return-family-v7", profile.id)
+        assertEquals("press-return-family-v8", profile.id) // v8 changes only chest press cue timing; the dip is v7
         val v6 = profile.copy(id = "press-return-family-v6")
         val v5 = profile.copy(id = "press-return-family-v5")
         val halfSamples = 65
