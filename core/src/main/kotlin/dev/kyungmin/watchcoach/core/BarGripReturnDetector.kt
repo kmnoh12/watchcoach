@@ -11,13 +11,17 @@ import kotlin.math.sqrt
 internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfile, useNeutralTilt: Boolean = false,
                                      recoverTiltPhase: Boolean = false, private val requireDeparture: Boolean = false,
                                      private val countThroughCenter: Boolean = false,
-                                     private val requireCompletedReturn: Boolean = false, learnPreparedHang: Boolean = false) {
+                                     private val requireCompletedReturn: Boolean = false, learnPreparedHang: Boolean = false,
+                                     private val reportMissedReturn: Boolean = false) {
     private companion object {
         const val QUIET = 0.16 // rad/s; below this, do not integrate stationary bias/noise
         const val MIN_LEG = 0.23 // radians of observable one-way wrist travel
         const val PATH_TOLERANCE = 0.14 // fraction of one-way travel, including endpoint misclosure
         const val MAX_GAP = 450_000_000L
         const val HANG_COS = 0.992546 // within 7 degrees of known hang gravity after loss
+        // A real Watch8 pull-up (2026-11-03) stopped at the hang with its stroke retraced to 0.17-0.20 of a leg; a top hold
+        // or a lift that loops back to the start stays far above this.
+        const val NEAR_RETRACE = 0.30
     }
 
     private val setup = StartPoseStabilityGate(StartPoseGateConfig(stableDurationMs = StartPoseGateConfig.WORKOUT_HOLD_MS,
@@ -39,6 +43,9 @@ internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfil
     private var incomingArc = 0.0
     private var confirmedReturn = false
     private var rotating = false
+    /** A whole stroke stopped quietly on a nearly retraced path the return check refused: this path missed a rep. */
+    var missedReturn = false
+        private set
     val provisionalRotation: Boolean get() = requireCompletedReturn && !confirmedReturn && departure != null && rotating
     /** When the first measured excursion from the prepared pose was seen, while no return has closed yet. */
     val departureNs: Long? get() = departure?.t?.takeIf { !confirmedReturn }
@@ -62,7 +69,7 @@ internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfil
         setup.reset(); anchored = false; unanchoredStart = false; lost = false; lastNs = 0L; n = 0
         tilt?.reset(); gyroChosen = false; needsHandoffHold = false
         departure = null; quietAtOrigin = false; incomingArc = 0.0
-        confirmedReturn = false; rotating = false
+        confirmedReturn = false; rotating = false; missedReturn = false
         bias.fill(0.0); hang.fill(0.0); clearStroke()
     }
 
@@ -151,6 +158,7 @@ internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfil
         val quiet = !rotating
         val reversed = lastRate > 0 && x * lastX + y * lastY + z * lastZ < -0.5 * rate * lastRate
         var event = if (quiet || reversed) completedReturn() else null
+        if (reportMissedReturn && quiet && event == null && (misclosure() ?: 1.0) <= NEAR_RETRACE) missedReturn = true
         if (event != null) clearStroke()
         if (!quiet) {
             if (trace.isEmpty()) trace.add(Point(0.0, 0.0, 0.0, 0.0, t - gap))
@@ -204,17 +212,23 @@ internal class BarGripReturnDetector(private val profile: ExerciseTrackingProfil
     }
 
     private fun completedReturn(): ProfiledMotionRepEvent? {
+        val worst = misclosure()?.takeIf { it <= PATH_TOLERANCE } ?: return null
+        val end = trace.last(); val start = trace.first().t
+        return ProfiledMotionRepEvent(start, pointAt(end.arc / 2).t, end.t, (end.t - start) / 1_000_000L, peak, end.arc, 0.0, 1.0 - worst)
+    }
+
+    /** Worst distance between the way out and the way back at equal arc, per leg; null if not a whole stroke. */
+    private fun misclosure(): Double? {
         val end = trace.lastOrNull() ?: return null
-        val start = trace.first().t; val ms = (end.t - start) / 1_000_000L; val leg = end.arc / 2
+        val ms = (end.t - trace.first().t) / 1_000_000L; val leg = end.arc / 2
         if (leg < MIN_LEG || ms !in profile.minimumRepMs..profile.maximumRepMs) return null
         var worst = 0.0
         for (i in 0..3) {
             val d = leg * i / 4; val a = pointAt(d); val b = pointAt(end.arc - d)
             val x = b.x - a.x; val y = b.y - a.y; val z = b.z - a.z
             worst = maxOf(worst, sqrt(x * x + y * y + z * z) / leg)
-            if (worst > PATH_TOLERANCE) return null
         }
-        return ProfiledMotionRepEvent(start, pointAt(leg).t, end.t, ms, peak, end.arc, 0.0, 1.0 - worst)
+        return worst
     }
 
     private fun clearStroke() { trace.clear(); peak = 0.0; lastRate = 0.0 }

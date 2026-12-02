@@ -28,7 +28,7 @@ enum class MotionFamily {
             MULTI_AXIS_RETURN -> "multi-axis-return-family-v4"
             ARC_RETURN -> "arc-return-family-v1"
             FOREARM_ROTATION -> "forearm-rotation-family-v4"
-            CYCLE_AXIS_RETURN -> "cycle-axis-return-family-v14"
+            CYCLE_AXIS_RETURN -> "cycle-axis-return-family-v15"
             UNOBSERVABLE_MANUAL -> "manual-required-v3"
         }
 
@@ -56,6 +56,7 @@ enum class MotionFamily {
             "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7",
             "cycle-axis-return-family-v8", "cycle-axis-return-family-v9", "cycle-axis-return-family-v10",
             "cycle-axis-return-family-v11", "cycle-axis-return-family-v12", "cycle-axis-return-family-v13",
+            "cycle-axis-return-family-v14",
         ))
 
     val displayLabel: String
@@ -152,6 +153,8 @@ class ProfiledMotionRepDetector(
          * on the cycle-axis path; plain and front squat already count on their returns there. */
         private val TORSO_LOADED_SQUATS = setOf("barbell_squat", "box_squat", "dumbbell_goblet_squat",
             "overhead_squat", "smith_squat", "zercher_squat")
+
+        private val BAR_PULL_UPS = setOf("pull_up", "weighted_pull_up", "neutral_grip_pull_up", "assisted_pull_up")
 
         private val FIXED_HAND_PRESS_RETURNS = setOf(
             "decline_push_up", "diamond_push_up", "chest_dip", "weighted_dip", "assisted_dip",
@@ -257,15 +260,24 @@ class ProfiledMotionRepDetector(
     private var fallbackPausedForRotation = false
     private var hasWristPreparation = false
     private var fallbackCommitted = false
+    // A pull-up that starts from a still hang hands the set to the bar path. On a real Watch8 set (2026-11-03, 10 saved)
+    // the hang-to-hang strokes retraced only to 0.17-0.20 of a leg, so the bar path merged reps (1 of 10 primed at the
+    // hang). The unanchored cycle counter counts that set 10/10. From v15 the cycle counter keeps running unprimed in
+    // the shadow until the bar path counts; if the bar path first refuses a nearly retraced stroke that stopped at the
+    // hang, the set goes to the cycle counter with the reps it already found. Clean retraced strokes keep the bar path.
+    // The neutral grip counts quiet-gyro strokes on its tilt path, where a refused gyro stroke is no such evidence.
+    private val shadowBarPullUp = cycleVersion >= 15 && profile.exerciseId in BAR_PULL_UPS && profile.exerciseId != "neutral_grip_pull_up"
+    private var barCounted = false
+    private var pullUpHandedBack = false
+    private val shadowEvents = ArrayDeque<Pair<ProfiledMotionRepEvent, Long>>() // event, cue time
     private val barCounter = if (preparedWristReturn) BarGripReturnDetector(
             profile, requireDeparture = true,
             countThroughCenter = cycleVersion >= 10 && profile.exerciseId == "russian_twist",
             requireCompletedReturn = requireCompletedWristReturn,
         )
-        else if (cycleVersion >= 3 &&
-        profile.exerciseId in setOf("pull_up", "weighted_pull_up", "neutral_grip_pull_up", "assisted_pull_up"))
+        else if (cycleVersion >= 3 && profile.exerciseId in BAR_PULL_UPS)
         BarGripReturnDetector(profile, useNeutralTilt = cycleVersion >= 5 && profile.exerciseId == "neutral_grip_pull_up",
-            recoverTiltPhase = cycleVersion >= 7, learnPreparedHang = cycleVersion >= 12) else null
+            recoverTiltPhase = cycleVersion >= 7, learnPreparedHang = cycleVersion >= 12, reportMissedReturn = shadowBarPullUp) else null
     private val rowReturnStopCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN &&
         hingeCounter == null &&
         profile.exerciseId in ROW_RETURN_STOP_EXERCISES
@@ -365,17 +377,23 @@ class ProfiledMotionRepDetector(
     var lastMotionNs: Long = 0L
         private set
 
-    val candidateStartNs: Long? get() = if (gobletCounter != null) gobletCounter.candidateStartNs else if (barCounter?.ownsSignal == true) barCounter.candidateStartNs else if (chinCounter != null) chinCounter.candidateStartNs else arcCounter?.candidateStartNs ?: if (press != null || rowReturnStopCounter != null || cycleCounter != null || hingeCounter != null || excursionCounter != null) null else translationCounter?.candidateStartNs ?: verticalCounter?.candidateStartNs ?: poseCounter?.candidateStartNs ?: pendingStartNs.takeIf { it > 0L }
+    val candidateStartNs: Long? get() = if (gobletCounter != null) gobletCounter.candidateStartNs else if (barCounter?.ownsSignal == true && !pullUpHandedBack) barCounter.candidateStartNs else if (chinCounter != null) chinCounter.candidateStartNs else arcCounter?.candidateStartNs ?: if (press != null || rowReturnStopCounter != null || cycleCounter != null || hingeCounter != null || excursionCounter != null) null else translationCounter?.candidateStartNs ?: verticalCounter?.candidateStartNs ?: poseCounter?.candidateStartNs ?: pendingStartNs.takeIf { it > 0L }
         ?: lobeStartNs.takeIf { it > 0L && lobeDisplacement >= profile.minimumLobeDisplacement }
 
     fun add(sample: SensorSample): ProfiledMotionRepEvent? {
         if (press == null) trackMotion(sample)
         gobletCounter?.let { return it.add(sample) } // Standing is already observed. No predictive cue delay.
         chinCounter?.let { return it.add(sample) } // Already at the observed return; no predictive cue delay.
+        if (pullUpHandedBack) return shadowPullUp(sample)
         if (!preparedWristReturn || hasWristPreparation && !fallbackCommitted) barCounter?.let {
             it.observeSetup(sample)
             if (it.anchored) {
                 val event = it.add(sample)
+                if (it.ownsSignal && shadowBarPullUp && !barCounted) {
+                    if (event != null) { barCounted = true; shadowEvents.clear(); return event }
+                    if (it.missedReturn) pullUpHandedBack = true
+                    return shadowPullUp(sample)
+                }
                 if (it.ownsSignal) return event // Observed return; no additional cue delay or peak flush.
                 val unconfirmedSinceNs = it.departureNs
                 if (releaseUnconfirmedDip && it.provisionalRotation && unconfirmedSinceNs != null &&
@@ -408,6 +426,16 @@ class ProfiledMotionRepDetector(
         }
         if (preparedWristReturn) fallbackCommitted = true // Never hand off a partially counted set.
         return event.copy(cueDelayMs = cueScheduler.schedule(event, sample.timestampNs))
+    }
+
+    private fun shadowPullUp(sample: SensorSample): ProfiledMotionRepEvent? {
+        cueScheduler.observe(sample)
+        val now = sample.timestampNs
+        detectSample(sample)?.let { shadowEvents.addLast(it to now + cueScheduler.schedule(it, now) * 1_000_000L) }
+        if (!pullUpHandedBack) return null
+        // Reps found before the hand-back go out one per sample; their cue keeps what is left of its delay.
+        val (event, cueNs) = shadowEvents.removeFirstOrNull() ?: return null
+        return event.copy(cueDelayMs = ((cueNs - now) / 1_000_000L).coerceAtLeast(0L))
     }
 
     private fun detectSample(sample: SensorSample): ProfiledMotionRepEvent? {
@@ -485,7 +513,8 @@ class ProfiledMotionRepDetector(
      * estimate learned from the user's real starting pose.
      */
     /** Offline end of stream: every rep still undelivered (the cycle engine confirms reps with a delay). */
-    fun finishAll(): List<ProfiledMotionRepEvent> = if (barCounter?.ownsSignal == true) emptyList() else translationCounter?.finishAll() ?: hingeCounter?.finishAll() ?: rowReturnStopCounter?.finishAll() ?: cycleCounter?.finishAll() ?: listOfNotNull(finish())
+    fun finishAll(): List<ProfiledMotionRepEvent> = if (pullUpHandedBack) shadowEvents.map { it.first.copy(cueDelayMs = 0L) }.also { shadowEvents.clear() } + (cycleCounter?.finishAll() ?: emptyList())
+        else if (barCounter?.ownsSignal == true) emptyList() else translationCounter?.finishAll() ?: hingeCounter?.finishAll() ?: rowReturnStopCounter?.finishAll() ?: cycleCounter?.finishAll() ?: listOfNotNull(finish())
 
     fun beginCounting() {
         press?.reset()
@@ -499,6 +528,7 @@ class ProfiledMotionRepDetector(
         chinCounter?.beginCounting()
         barCounter?.reset()
         hasWristPreparation = false; fallbackCommitted = false; fallbackPausedForRotation = false
+        barCounted = false; pullUpHandedBack = false; shadowEvents.clear()
         rowReturnStopCounter?.beginCounting()
         cycleCounter?.beginCounting()
         poseCounter?.reset()
@@ -542,7 +572,9 @@ class ProfiledMotionRepDetector(
             barCounter != null -> {
                 for (s in samples) barCounter.observeSetup(s, preparing = true)
                 hasWristPreparation = preparedWristReturn
-                if (preparedWristReturn || !barCounter.anchored) cycleCounter?.prime(samples)
+                // v15 pull-ups: the shadow/fallback cycle counter stays unprimed, as on the real sets it counts right.
+                // A swaying hang in its 20 s window added half-cycle peaks (2026-11-03: 10 -> 13 reps).
+                if (preparedWristReturn || !barCounter.anchored && !shadowBarPullUp) cycleCounter?.prime(samples)
                 if (preparedPullOrRaise) rowReturnStopCounter?.prime(samples)
                 if (preparedMachineDip) excursionCounter?.prime(samples)
             }
