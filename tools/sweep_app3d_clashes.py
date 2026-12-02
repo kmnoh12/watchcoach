@@ -284,7 +284,9 @@ def body_regions(view):
     return np.asarray(reg), np.asarray(b["triangles"]).reshape(-1, 3)
 
 
-def sweep_clip(args):
+def sweep_clip(args, pair_filter=None, body=True):
+    """pair_filter(name_a, name_b) -> bool limits the part-vs-part pairs tested; body=False skips body vs part.
+    Both only drop findings the caller ignores; every pair that is tested gives the same finding as before."""
     view, key = args
     view = Path(view)
     manifest = json.loads((view / "data/wgm_manifest.json").read_text())
@@ -296,6 +298,8 @@ def sweep_clip(args):
     for i, a in enumerate(parts):
         for j in range(i + 1, len(parts)):
             b = parts[j]
+            if pair_filter is not None and not pair_filter(a.name, b.name):
+                continue
             sm = same_motion(a, b, n)
             if sm and not (a.plate or b.plate):
                 continue
@@ -330,7 +334,7 @@ def sweep_clip(args):
                                 frames=len(frames), persistent=hits == len(frames),
                                 hidden_mm=round(hidden * 1000, 1)))
     # --- body vs part -------------------------------------------------------
-    human = load_wgp2_human_frames(view / "human_v5" / f"{key}.bin")
+    human = load_wgp2_human_frames(view / "human_v5" / f"{key}.bin") if body else None
     if human is not None:
         reg, btri = body_regions(view)
         h = len(human)

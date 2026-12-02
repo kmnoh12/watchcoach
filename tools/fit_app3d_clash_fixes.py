@@ -579,7 +579,17 @@ def check(view: Path, keys):
     import sweep_app3d_clashes as sweep
     bad = []
     for key in keys:
-        _, res = sweep.sweep_clip((str(view), key))
+        rules = MUST_CLEAR.get(key, [])
+        if not rules:
+            continue  # nothing to hold this clip to: sweeping it could not fail the check
+
+        def wanted(na, nb, rules=rules):
+            a, b = (base(x.split("#")[0]) for x in (na, nb))
+            return any((re.fullmatch(pa, a) and re.fullmatch(pb, b)) or (re.fullmatch(pa, b) and re.fullmatch(pb, a))
+                       for pa, pb in rules)
+        # Only the MUST_CLEAR pairs and no body sweep: the findings below are exactly the ones the full sweep
+        # gives for those pairs (same order after the depth sort), the rest were never looked at.
+        _, res = sweep.sweep_clip((str(view), key), pair_filter=wanted, body=False)
         for f in res["findings"]:
             if f["kind"] != "part":
                 continue
