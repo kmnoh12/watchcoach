@@ -193,11 +193,8 @@ class MainActivity : ComponentActivity() {
         }
     }
     private val handledResultRequests = mutableSetOf<String>()
-    /** Plain system prompt (Android 13+); a person who answered is not asked again on the next launch. */
-    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        RequestedPermissionPrefs.record(this, android.Manifest.permission.POST_NOTIFICATIONS, granted,
-            shouldShowRequestPermissionRationale(android.Manifest.permission.POST_NOTIFICATIONS))
-    }
+    /** Plain system prompt (Android 13+), asked once; the answer needs no handling here. */
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     private data class WorkoutResultUi(
         val sessionId: String,
@@ -733,7 +730,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        // The prompt waits for a focused window instead of interrupting the splash. An answered person is not asked again.
+        // The prompt waits for a focused window instead of interrupting the splash; it is asked only once.
         if (hasFocus) runCatching { requestNotificationsIfNeeded(this, notificationPermission) }
     }
 
@@ -3697,6 +3694,7 @@ class MainActivity : ComponentActivity() {
                         dismiss()
                         openRoutineLibrary(routine, null)
                     },
+                ) + if (activeWorkout?.routine === routine) emptyList<SheetItem>() else listOf(
                     SheetItem(KIcon.Trash, "삭제", destructive = true) {
                         dismiss()
                         deleteRoutineWithUndo(routine)

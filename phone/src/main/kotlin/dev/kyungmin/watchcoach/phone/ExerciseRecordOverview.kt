@@ -43,7 +43,7 @@ internal fun routineExercisesFromSnapshot(
         sets.sortedBy { it.setIndex }.map {
             PlannedSet(
                 it.weightKg, it.performedReps ?: it.targetReps,
-                setType = SetType.fromStorage(it.setType),
+                setType = SetType.entries.firstOrNull { type -> type.storageValue == it.setType || type.name == it.setType } ?: SetType.NORMAL,
                 gripType = it.gripType, targetDurationSeconds = it.targetDurationSeconds,
             )
         }.toMutableList(),
