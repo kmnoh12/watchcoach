@@ -314,7 +314,8 @@ class MainActivity : Activity() {
         face.valueGhost.alpha = 0f
         lastCountShown = ""
         restRing.stopUiAnimations()
-        pager.show(pager.page)
+        // Leaving the editor page (e.g. the side button) sends the same resume closing it does, and the app comes back on the counter.
+        pager.show(0)
         face.jog.stopUiAnimation()
         face.restPause.stopUiAnimation()
         face.restSkip.stopUiAnimation()

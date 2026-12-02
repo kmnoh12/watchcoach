@@ -49,6 +49,21 @@ class OrphanedCountingPauseTest {
         } finally { controller.pause().stop().destroy() }
     }
 
+    @Test fun leavingWhileTheEditorIsOpenResumesCountingAndReturnsToTheCounter() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).create()
+        try {
+            val activity = controller.get()
+            state(countingPaused = false)
+            val pager = MainActivity::class.java.getDeclaredField("pager").apply { isAccessible = true }.get(activity) as WatchPager
+            pager.show(-1)
+            assertEquals(true, MainActivity::class.java.getDeclaredField("countingPausedForEdit").apply { isAccessible = true }.get(activity))
+            sentCommands()
+            controller.resume().pause()
+            assertTrue(sentCommands().contains("COUNTING_RESUME"))
+            assertEquals(0, pager.page)
+        } finally { controller.stop().destroy() }
+    }
+
     @Test fun nothingIsSentWhileCountingRunsOrDuringRest() {
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         try {
