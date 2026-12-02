@@ -26,7 +26,6 @@ internal enum class WorkoutNotificationAction(val label: String) {
 internal data class WorkoutNotificationContent(
     val title: String,
     val text: String,
-    val chipText: String?,
     val deadline: Long?,
     val segments: List<Int>,
     val progress: Int,
@@ -92,11 +91,6 @@ internal data class WorkoutControlState(
         }
         return WorkoutNotificationContent(
             if (resting) restTitle else setTitle, text,
-            when {
-                countdown != null -> null // A short text would take precedence over the system chronometer.
-                workout.paused && resting -> "정지"
-                else -> repChip
-            },
             countdown, List(sets.size) { SET_PROGRESS }, progress, actions, key,
         )
     }
@@ -114,8 +108,6 @@ internal fun NotificationCompat.Builder.applyWorkoutContent(context: Context, da
     setContentText(data.text)
     setColor(WORKOUT_AQUA)
     setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-    setRequestPromotedOngoing(true)
-    setShortCriticalText(data.chipText)
     val style = NotificationCompat.ProgressStyle()
         .setProgressSegments(data.segments.map { NotificationCompat.ProgressStyle.Segment(it).setColor(WORKOUT_AQUA) })
         .setProgress(data.progress)
