@@ -46,7 +46,7 @@ enum class MotionFamily {
         (this == VERTICAL_PRESS_RETURN && id == "vertical-press-return-family-v1") ||
         (this == FLEXION_EXTENSION && id == "flexion-extension-pose-v4") ||
         (this == PRESS_RETURN && id in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6",
-            "press-return-family-v7")) ||
+            "press-return-family-v7", "press-return-family-v9")) ||
         (this == PULL_RETURN && id == "pull-return-family-v4") ||
         (this == TRANSLATION_PRESS_RETURN && id in setOf(MachineBenchPressPath.ID, MachineBenchPressPath.LEGACY_ID, "translation-press-return-family-v1",
             "translation-press-return-family-v2", "translation-press-return-family-v3", "translation-press-return-family-v4",
@@ -56,7 +56,7 @@ enum class MotionFamily {
             "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7",
             "cycle-axis-return-family-v8", "cycle-axis-return-family-v9", "cycle-axis-return-family-v10",
             "cycle-axis-return-family-v11", "cycle-axis-return-family-v12", "cycle-axis-return-family-v13",
-            "cycle-axis-return-family-v14", "cycle-axis-return-family-v16",
+            "cycle-axis-return-family-v14", "cycle-axis-return-family-v16", "cycle-axis-return-family-v17",
         ))
 
     val displayLabel: String
@@ -152,10 +152,15 @@ class ProfiledMotionRepDetector(
         private val TORSO_LOADED_SQUATS = setOf("barbell_squat", "box_squat", "dumbbell_goblet_squat",
             "overhead_squat", "smith_squat", "zercher_squat")
 
-        internal fun currentAlgorithmId(exerciseId: String, family: MotionFamily): String =
-            if (family == MotionFamily.CYCLE_AXIS_RETURN && (exerciseId == "goblet_squat" || exerciseId in TORSO_LOADED_SQUATS))
+        internal fun currentAlgorithmId(exerciseId: String, family: MotionFamily): String = when {
+            family == MotionFamily.CYCLE_AXIS_RETURN && (exerciseId == "goblet_squat" || exerciseId in TORSO_LOADED_SQUATS) ->
                 "cycle-axis-return-family-v16"
-            else family.sharedAlgorithmId
+            family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in PREPARED_PULL_AND_RAISE_RETURNS ->
+                "cycle-axis-return-family-v17"
+            family == MotionFamily.PRESS_RETURN && exerciseId == "machine_dip" ->
+                "press-return-family-v9"
+            else -> family.sharedAlgorithmId
+        }
 
         private val BAR_PULL_UPS = setOf("pull_up", "weighted_pull_up", "neutral_grip_pull_up", "assisted_pull_up")
 
@@ -241,7 +246,7 @@ class ProfiledMotionRepDetector(
     // Other pull-up grips have different within-stroke reversals. Frozen v1 keeps its peak detector.
     private val chinCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN && !legacyLobes &&
         profile.exerciseId in setOf("chin_up", "assisted_chin_up")) ChinUpReturnDetector(profile, learnPreparedHang = cycleVersion >= 12) else null
-    private val preparedMachineDip = algorithmId in setOf("press-return-family-v6", "press-return-family-v7", "press-return-family-v8") &&
+    private val preparedMachineDip = algorithmId in setOf("press-return-family-v6", "press-return-family-v7", "press-return-family-v8", "press-return-family-v9") &&
         profile.exerciseId == "machine_dip"
     // v6 kept the dip's excursion counter paused through every unconfirmed wrist turn for the whole set. When the
     // prepared hold was not the working pose (e.g. ready while standing, then gripping the handles), no return to it
@@ -253,6 +258,11 @@ class ProfiledMotionRepDetector(
     private val requireCompletedWristReturn = preparedMachineDip || preparedPullOrRaise || cycleVersion >= 11 && profile.exerciseId in setOf(
         "pallof_press", "cable_crunch", "cable_seated_crunch", "cable_standing_crunch", "ab_wheel_rollout",
     )
+    private val keepWristFallback = preparedMachineDip && algorithmId == "press-return-family-v9" ||
+        preparedPullOrRaise && cycleVersion >= 17
+    private var lastWristReturn: ProfiledMotionRepEvent? = null
+    private var wristPeriodNs = 0L
+    private val wristFallbackEvents = ArrayDeque<Pair<ProfiledMotionRepEvent, Long>>()
     private var fallbackPausedForRotation = false
     private var hasWristPreparation = false
     private var fallbackCommitted = false
@@ -298,7 +308,7 @@ class ProfiledMotionRepDetector(
     private val arcCounter = if (profile.family == MotionFamily.ARC_RETURN) ForearmRotationRepDetector(profile) else null
     private val excursionCounter = if (press == null && !legacyLobes &&
         (algorithmId == profile.family.sharedAlgorithmId ||
-            profile.family == MotionFamily.PRESS_RETURN && algorithmId in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6", "press-return-family-v7") ||
+            profile.family == MotionFamily.PRESS_RETURN && algorithmId in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6", "press-return-family-v7", "press-return-family-v9") ||
             profile.family == MotionFamily.PULL_RETURN && algorithmId == "pull-return-family-v4") &&
         profile.family in setOf(MotionFamily.PULL_RETURN, MotionFamily.MULTI_AXIS_RETURN, MotionFamily.PRESS_RETURN)
     ) ExcursionRepDetector(profile, handwardX,
@@ -373,7 +383,7 @@ class ProfiledMotionRepDetector(
     var lastMotionNs: Long = 0L
         private set
 
-    val candidateStartNs: Long? get() = if (gobletCounter != null) gobletCounter.candidateStartNs else if (barCounter?.ownsSignal == true && !pullUpHandedBack) barCounter.candidateStartNs else if (chinCounter != null) chinCounter.candidateStartNs else arcCounter?.candidateStartNs ?: if (press != null || rowReturnStopCounter != null || cycleCounter != null || hingeCounter != null || excursionCounter != null) null else translationCounter?.candidateStartNs ?: verticalCounter?.candidateStartNs ?: poseCounter?.candidateStartNs ?: pendingStartNs.takeIf { it > 0L }
+    val candidateStartNs: Long? get() = if (gobletCounter != null) gobletCounter.candidateStartNs else if (barCounter?.ownsSignal == true && !pullUpHandedBack && !fallbackCommitted) barCounter.candidateStartNs else if (chinCounter != null) chinCounter.candidateStartNs else arcCounter?.candidateStartNs ?: if (press != null || rowReturnStopCounter != null || cycleCounter != null || hingeCounter != null || excursionCounter != null) null else translationCounter?.candidateStartNs ?: verticalCounter?.candidateStartNs ?: poseCounter?.candidateStartNs ?: pendingStartNs.takeIf { it > 0L }
         ?: lobeStartNs.takeIf { it > 0L && lobeDisplacement >= profile.minimumLobeDisplacement }
 
     fun add(sample: SensorSample): ProfiledMotionRepEvent? {
@@ -381,6 +391,12 @@ class ProfiledMotionRepDetector(
         gobletCounter?.let { return it.add(sample) } // Standing is already observed. No predictive cue delay.
         chinCounter?.let { return it.add(sample) } // Already at the observed return; no predictive cue delay.
         if (pullUpHandedBack) return shadowPullUp(sample)
+        if (keepWristFallback && hasWristPreparation && !fallbackCommitted) return addPreparedWristSample(sample)
+        if (wristFallbackEvents.isNotEmpty()) {
+            cueScheduler.observe(sample)
+            detectSample(sample)?.let { queueWristFallback(it, sample.timestampNs) }
+            return releaseWristFallback(sample.timestampNs)
+        }
         if (!preparedWristReturn || hasWristPreparation && !fallbackCommitted) barCounter?.let {
             it.observeSetup(sample)
             if (it.anchored) {
@@ -423,6 +439,64 @@ class ProfiledMotionRepDetector(
         }
         if (preparedWristReturn) fallbackCommitted = true // Never hand off a partially counted set.
         return event.copy(cueDelayMs = cueScheduler.schedule(event, sample.timestampNs))
+    }
+
+    private fun addPreparedWristSample(sample: SensorSample): ProfiledMotionRepEvent? {
+        val wrist = requireNotNull(barCounter)
+        val now = sample.timestampNs
+        wrist.observeSetup(sample)
+        val rotation = if (wrist.anchored) wrist.add(sample) else null
+        cueScheduler.observe(sample)
+        val departure = if (preparedMachineDip) wrist.departureNs else null
+        if (rotation == null && departure != null && now - departure > maximumCycleNs) {
+            // The initial rotation never returned to the prepared pose. Keep completed working strokes
+            // found after it, and drop excursion state learned while moving onto the handles.
+            fallbackCommitted = true
+            excursionCounter?.reset()
+            if (wristFallbackEvents.isNotEmpty()) {
+                detectSample(sample)
+                return releaseWristFallback(now)
+            }
+            return detectSample(sample)?.let { it.copy(cueDelayMs = cueScheduler.schedule(it, now)) }
+        }
+        val fallback = detectSample(sample)
+
+        if (rotation != null) {
+            // The first wrist trace excludes the quiet ends of the stroke, so it cannot set cadence.
+            wristPeriodNs = lastWristReturn?.let {
+                (rotation.endTimestampNs - it.endTimestampNs).coerceIn(profile.minimumRepMs * 1_000_000L, maximumCycleNs)
+            } ?: maximumCycleNs
+            lastWristReturn = rotation
+            wristFallbackEvents.clear()
+            return rotation
+        }
+
+        val last = lastWristReturn
+        // A cycle-axis peak is reported slightly after the physical return and has no separate turnaround.
+        // Compare the middle of its measured cycle (or the observed turn) to the already accepted return.
+        if (fallback != null) {
+            val turn = if (fallback.turnaroundTimestampNs < fallback.endTimestampNs) fallback.turnaroundTimestampNs
+                else fallback.startTimestampNs + (fallback.endTimestampNs - fallback.startTimestampNs) / 2
+            if ((last == null || turn > last.endTimestampNs) &&
+                (departure == null || fallback.startTimestampNs > departure)
+            ) queueWristFallback(fallback, now)
+        }
+        if (wristFallbackEvents.isEmpty()) return null
+        if (last != null && now - last.endTimestampNs < wristPeriodNs) return null
+        if (departure != null) return null
+
+        fallbackCommitted = true
+        return releaseWristFallback(now)
+    }
+
+    private fun queueWristFallback(event: ProfiledMotionRepEvent, now: Long) {
+        val cueNs = now + cueScheduler.schedule(event, now) * 1_000_000L
+        wristFallbackEvents.addLast(event to cueNs)
+    }
+
+    private fun releaseWristFallback(now: Long): ProfiledMotionRepEvent? {
+        val (event, cueNs) = wristFallbackEvents.removeFirstOrNull() ?: return null
+        return event.copy(cueDelayMs = ((cueNs - now) / 1_000_000L).coerceAtLeast(0L))
     }
 
     private fun shadowPullUp(sample: SensorSample): ProfiledMotionRepEvent? {
@@ -510,8 +584,18 @@ class ProfiledMotionRepDetector(
      * estimate learned from the user's real starting pose.
      */
     /** Offline end of stream: every rep still undelivered (the cycle engine confirms reps with a delay). */
-    fun finishAll(): List<ProfiledMotionRepEvent> = if (pullUpHandedBack) shadowEvents.map { it.first.copy(cueDelayMs = 0L) }.also { shadowEvents.clear() } + (cycleCounter?.finishAll() ?: emptyList())
-        else if (barCounter?.ownsSignal == true) emptyList() else translationCounter?.finishAll() ?: hingeCounter?.finishAll() ?: rowReturnStopCounter?.finishAll() ?: cycleCounter?.finishAll() ?: listOfNotNull(finish())
+    fun finishAll(): List<ProfiledMotionRepEvent> {
+        if (pullUpHandedBack) {
+            val completed = shadowEvents.map { it.first.copy(cueDelayMs = 0L) }
+            shadowEvents.clear()
+            return completed + cycleCounter?.finishAll().orEmpty()
+        }
+        if (barCounter?.ownsSignal == true && !fallbackCommitted) return emptyList()
+        val queued = if (fallbackCommitted) wristFallbackEvents.map { it.first.copy(cueDelayMs = 0L) } else emptyList()
+        wristFallbackEvents.clear()
+        return queued + (translationCounter?.finishAll() ?: hingeCounter?.finishAll() ?: rowReturnStopCounter?.finishAll()
+            ?: cycleCounter?.finishAll() ?: listOfNotNull(finish()))
+    }
 
     fun beginCounting() {
         press?.reset()
@@ -526,6 +610,7 @@ class ProfiledMotionRepDetector(
         chinCounter?.beginCounting()
         barCounter?.reset()
         hasWristPreparation = false; fallbackCommitted = false; fallbackPausedForRotation = false
+        lastWristReturn = null; wristPeriodNs = 0L; wristFallbackEvents.clear()
         barCounted = false; pullUpHandedBack = false; shadowEvents.clear()
         rowReturnStopCounter?.beginCounting()
         cycleCounter?.beginCounting()

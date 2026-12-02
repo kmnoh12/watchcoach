@@ -234,15 +234,11 @@ class TrunkWristReturnTest {
      */
     @Test fun machineDipPreparedAwayFromTheHandlesStillCountsItsReps() {
         val profile = ExerciseTrackingProfiles.resolve("machine_dip")
-        assertEquals("press-return-family-v8", profile.id) // v8 changes only chest press cue timing; the dip is v7
+        val v8 = profile.copy(id = "press-return-family-v8")
         val v6 = profile.copy(id = "press-return-family-v6")
         val v5 = profile.copy(id = "press-return-family-v5")
-        val halfSamples = 65
-        val halfSeconds = halfSamples * .02
-        val cycleSamples = 2 * halfSamples
         val reps = 6
         val setupSamples = 60
-        val settleSamples = 50
         fun sample(index: Int, roll: Double, rollRate: Double, position: Double, velocity: Double, acceleration: Double): SensorSample {
             val pitch = 1.2 + .41 * position * (1 + position) / 2
             val pitchRate = .41 * (.5 + position) * velocity
@@ -251,7 +247,9 @@ class TrunkWristReturnTest {
                 (vertical * cos(pitch) * sin(roll)).toFloat(), (vertical * cos(pitch) * cos(roll)).toFloat(),
                 rollRate.toFloat(), pitchRate.toFloat(), 0f, 3)
         }
-        fun replay(replayProfile: ExerciseTrackingProfile, standingRoll: Double): List<Int> {
+        fun replay(replayProfile: ExerciseTrackingProfile, standingRoll: Double, halfSamples: Int = 65, settleSamples: Int = 50): List<Int> {
+            val halfSeconds = halfSamples * .02
+            val cycleSamples = 2 * halfSamples
             val detector = ProfiledMotionRepDetector(replayProfile)
             detector.beginCounting()
             detector.prime(List(81) { sample(it + 1, standingRoll, 0.0, 0.0, 0.0, 0.0) })
@@ -278,15 +276,21 @@ class TrunkWristReturnTest {
         val standing = -1.05
         assertTrue(replay(v6, standing).size <= 1, "v6 stays paused behind the unreturned setup turn")
         assertEquals(6, replay(v5, standing).size)
-        // The first rep falls inside the one-rep wait for a return; every later rep is counted on its own return.
+        assertEquals(reps - 1, replay(v8, standing).size)
         val observed = replay(profile, standing)
-        assertEquals(reps - 1, observed.size, "$observed")
-        observed.forEachIndexed { k, at ->
-            assertTrue(at in (k + 1) * cycleSamples + halfSamples..(k + 2) * cycleSamples + 12, "$observed")
-        }
+        assertEquals(replay(v8, standing), observed, "the setup roll must not become a rep")
         // Prepared on the handles, the wrist path still owns the set exactly as in v6.
         assertEquals(replay(v6, 0.0), replay(profile, 0.0))
         assertEquals(reps, replay(profile, 0.0).size)
+        // With a faster start the legacy path completes a working stroke during the unreturned
+        // setup rotation. It is emitted at handback and is not counted again by the restarted path.
+        for ((half, settle) in listOf(50 to 30, 56 to 15)) {
+            val before = replay(v8, standing, half, settle)
+            val after = replay(profile, standing, half, settle)
+            assertEquals(4, before.size)
+            assertEquals(5, after.size)
+            assertEquals(before, after.drop(1))
+        }
     }
 
     @Test fun preparedPullsAndRaisesFollowTheObservedReturnOnARotatingRail() {
@@ -295,21 +299,22 @@ class TrunkWristReturnTest {
         val period = 130
         val repeats = 12
         val frequency = 2 * PI / (period * .02)
-        fun sample(tick: Int, phase: Double, moving: Boolean): SensorSample {
-            val pitch = .6 * (1 - cos(phase))
-            val velocity = .6 * frequency * sin(phase)
+        fun sample(tick: Int, phase: Double, moving: Boolean, amplitude: Double = .6, lateralTravel: Double = 0.0): SensorSample {
+            val pitch = amplitude * (1 - cos(phase))
+            val velocity = amplitude * frequency * sin(phase)
             val acceleration = if (moving) .6 * frequency * frequency * cos(phase) else 0.0
-            return SensorSample(tick * 20_000_000L, (-9.81 * sin(pitch) + .4 * acceleration).toFloat(), 0f,
+            return SensorSample(tick * 20_000_000L, (-9.81 * sin(pitch) + .4 * acceleration).toFloat(), (lateralTravel * acceleration).toFloat(),
                 (9.81 * cos(pitch) - .4 * velocity * velocity).toFloat(), 0f, velocity.toFloat(), 0f, 3)
         }
-        fun replay(profile: ExerciseTrackingProfile): List<Int> {
+        fun replay(profile: ExerciseTrackingProfile, tailAmplitude: Double = .6, travel: Double = 0.0, ramp: Int = 130): List<Int> {
             val detector = ProfiledMotionRepDetector(profile)
             detector.beginCounting()
             detector.prime(List(200) { sample(it + 1, 0.0, false) })
             val count = repeats * period
             val emissions = (1..count + 150).filter { tick ->
                 val moving = tick <= count
-                detector.add(sample(200 + tick, if (moving) frequency * .02 * tick else 0.0, moving)) != null
+                val amplitude = if (tick <= 8 * period) .6 else tailAmplitude
+                detector.add(sample(200 + tick, if (moving) frequency * .02 * tick else 0.0, moving, amplitude, if (tick > ramp) travel else 0.0)) != null
             }
             assertTrue(detector.finishAll().isEmpty(), profile.exerciseId)
             return emissions
@@ -326,6 +331,16 @@ class TrunkWristReturnTest {
             )
             assertEquals("cycle-axis-return-family-v13", frozen.id)
             assertTrue(replay(frozen) != current, id)
+        }
+        for (id in exercises) {
+            val profile = ExerciseTrackingProfiles.resolve(id)
+            val old = replay(profile.copy(id = "cycle-axis-return-family-v15"), .12, 1.3, ramp = 128)
+            val current = replay(profile, .12, 1.3, ramp = 128)
+            assertEquals(10, old.size, id)
+            assertEquals(repeats, current.size, "$id: $current")
+            current.forEachIndexed { rep, at ->
+                assertTrue(at in rep * period + period / 2..(rep + 1) * period + 30, "$id: $current")
+            }
         }
     }
 
