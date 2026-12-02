@@ -50,8 +50,9 @@ class Exercise3DView(
     }
     private var fatigueJson: String? = null
     private var currentExerciseId = initialExerciseId
-    // The id the page's URL carries and starts from; after a refusal a morph back to it needs a real call.
+    // The exercise loaded by this page, which may differ from what the renderer currently shows.
     private var pageExerciseId = initialExerciseId
+    private var transitionRequest = 0
     private var loadKg = validLoad(initialLoadKg)
     private var pageReady = false
     private var destroyed = false
@@ -66,6 +67,7 @@ class Exercise3DView(
      */
     fun reload(exerciseId: String) {
         if (page != null || destroyed) return
+        transitionRequest++
         currentExerciseId = exerciseId
         pageExerciseId = exerciseId
         pageReady = false
@@ -98,23 +100,19 @@ class Exercise3DView(
     }
 
     /**
-     * Morphs the shared workout viewer to [exerciseId] at the end of the current rep.
-     * Rapid calls keep only the latest target; calls before the page finishes loading wait until ready.
+     * Sends [exerciseId] to the shared viewer immediately. The page starts a new two-second morph from the
+     * displayed frame as soon as the target is ready, even during another morph.
      */
     fun transitionTo(exerciseId: String) {
         if (page != null || destroyed) return
-        // The page's own exercise is reached by not morphing, unless a refused morph left it elsewhere.
-        if (exerciseId == currentExerciseId && exerciseId != pageExerciseId) return
+        if (exerciseId == currentExerciseId) return
         currentExerciseId = exerciseId
         paintTransition()
     }
 
-    /** Told when the page refuses to morph into an id, so the owner can replace this viewer instead. */
-    var onMorphRejected: ((exerciseId: String) -> Unit)? = null
-
     /**
      * Updates the shared workout viewer's exercise and load together without a spurious plate tick on switch,
-     * and tells the owner when the page cannot morph into [exerciseId] so it can be replaced after the morph.
+     * and tells the owner when [exerciseId] has no bundled model.
      */
     fun showExercise(exerciseId: String, kg: Double?, onCannotTransition: () -> Unit = {}) {
         if (page != null || destroyed) return
@@ -152,12 +150,15 @@ class Exercise3DView(
 
     private fun paintTransition() {
         if (pageReady && !destroyed && page == null) {
-            web.evaluateJavascript(transitionScript(currentExerciseId)) { settled ->
-                // The page could not morph (no human clip): the owner then swaps in a fresh viewer.
-                // Back to the page's own exercise the page keeps drawing it, so there is nothing to fix.
-                if (settled == "false" && currentExerciseId != pageExerciseId) {
-                    web.post { onMorphRejected?.invoke(currentExerciseId) }
-                }
+            web.evaluateJavascript(transitionScript(currentExerciseId, ++transitionRequest), null)
+        }
+    }
+
+    private val transitionBridge = object {
+        @JavascriptInterface fun rejected(request: Int) {
+            handler.post {
+                // A superseded Promise also resolves false. Only the latest request can reload the page.
+                if (request == transitionRequest) reload(currentExerciseId)
             }
         }
     }
@@ -175,6 +176,7 @@ class Exercise3DView(
         }
         web.isVerticalScrollBarEnabled = false
         web.isHorizontalScrollBarEnabled = false
+        if (page == null) web.addJavascriptInterface(transitionBridge, "WatchCoachTransitions")
         if (page == null) web.addJavascriptInterface(object {
             @JavascriptInterface fun tick() {
                 web.post { if (viewerVisible()) web.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
@@ -256,7 +258,10 @@ class Exercise3DView(
         if (activityDestroyed(context)) return
         handler.removeCallbacks(release)
         destroyed = true
-        if (page == null) web.removeJavascriptInterface("WatchCoachHaptics")
+        if (page == null) {
+            web.removeJavascriptInterface("WatchCoachTransitions")
+            web.removeJavascriptInterface("WatchCoachHaptics")
+        }
         web.stopLoading()
         web.webViewClient = WebViewClient()
         web.setOnTouchListener(null)
@@ -294,19 +299,18 @@ class Exercise3DView(
             append('"')
         }
 
-        internal fun transitionScript(exerciseId: String): String {
+        internal fun transitionScript(exerciseId: String, request: Int): String {
             val quoted = quoteForScript(exerciseId)
-            return "(function(id){" +
-                "if(window.__ready&&window.transitionTo){return window.transitionTo(id);}" +
-                "window.__pendingTransition=id;" +
-                "if(!window.__pendingTransitionPoll){" +
-                "window.__pendingTransitionPoll=setInterval(function(){" +
-                "if(window.__ready&&window.transitionTo){" +
-                "clearInterval(window.__pendingTransitionPoll);window.__pendingTransitionPoll=0;" +
-                "var next=window.__pendingTransition;window.__pendingTransition=null;" +
-                "if(next)return window.transitionTo(next);" +
-                "}},50);}" +
-                "})($quoted)"
+            return """
+                (function(id, request) {
+                    function send() {
+                        function rejected() { window.WatchCoachTransitions.rejected(request); }
+                        window.transitionTo(id).then(function(ok) { if (!ok) rejected(); }, rejected);
+                    }
+                    if (window.__ready) send();
+                    else window.__pendingTransition = send;
+                })($quoted, $request)
+            """.trimIndent()
         }
 
         /** Largest asset kept in memory, and the whole cache's budget (inflated bytes). */

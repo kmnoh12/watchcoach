@@ -1,6 +1,8 @@
 package dev.kyungmin.watchcoach.phone
 
 import android.content.Context
+import android.os.Looper
+import android.webkit.WebView
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -9,6 +11,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
@@ -49,11 +52,35 @@ class ExerciseViewerSharedTest {
 
     @Test
     fun theMorphScriptIsQuotedAndWaitsForThePage() {
-        val script = Exercise3DView.transitionScript("ex'\"id</script>")
+        val script = Exercise3DView.transitionScript("ex'\"id</script>", 7)
         assertTrue(script.contains("ex\\u0027\\\"id\\u003c/script\\u003e"))
         assertTrue(script.contains("window.__ready"))
-        // The page's answer tells the owner whether to keep this viewer.
-        assertTrue(script.contains("return window.transitionTo(id)"))
+        assertTrue(script.contains("window.transitionTo(id).then"))
+        assertTrue(script.contains("WatchCoachTransitions.rejected(request)"))
+    }
+
+    @Test
+    fun onlyTheLatestRejectionReloadsEvenWhenReturningToAnInterruptedTarget() {
+        val viewer = Exercise3DView(app, "flat_bench", keepAlive = true)
+        val web = viewer.getChildAt(0) as WebView
+        val shadow = shadowOf(web)
+        val initialUrl = shadow.lastLoadedUrl
+        shadow.webViewClient.onPageFinished(web, initialUrl)
+        val bridge = shadow.getJavascriptInterface("WatchCoachTransitions")
+        val reject = bridge.javaClass.getMethod("rejected", Int::class.javaPrimitiveType).apply { isAccessible = true }
+
+        viewer.transitionTo("lat_pull_down")
+        viewer.transitionTo("seated_row")
+        viewer.transitionTo("lat_pull_down")
+        reject.invoke(bridge, 1)
+        reject.invoke(bridge, 2)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(initialUrl, shadow.lastLoadedUrl)
+
+        reject.invoke(bridge, 3)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(shadow.lastLoadedUrl.endsWith("ex=lat_pull_down"))
+        viewer.destroyNow()
     }
 
     @Test

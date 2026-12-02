@@ -263,7 +263,6 @@ class MainActivity : ComponentActivity() {
     private var workoutComposeWorkout: ActiveWorkout? = null
     /** The workout screen's one 3D viewer; it morphs into the next exercise instead of being rebuilt per page. */
     private var workoutViewer: Exercise3DView? = null
-    private var workoutViewerExercise: ExerciseDefinition? = null
     /**
      * The exercise record and info screens' one 3D viewer. Hopping record -> info -> record (or reopening the same
      * exercise) reuses the running page; another exercise reloads it in place. Off screen it is paused and, after
@@ -699,7 +698,6 @@ class MainActivity : ComponentActivity() {
         statsFigureView = null
         workoutViewer?.destroyNow()
         workoutViewer = null
-        workoutViewerExercise = null
         detailViewer?.destroyNow()
         detailViewer = null
         calibrationSaveTimeoutTask?.let(handler::removeCallbacks)
@@ -3247,41 +3245,11 @@ class MainActivity : ComponentActivity() {
         clipToOutline = true
     }
 
-    /**
-     * The workout screen's one viewer. A changed exercise morphs it in place ([Exercise3DView.transitionTo]);
-     * only an exercise with no 3D model, or a page that refuses to morph, gets a fresh view. The view works
-     * on the model's current exercise, so a page of the swipeable list may hold it for a moment.
-     */
+    /** ActiveWorkoutScreen creates its shared viewer once and forwards exercise changes in place. */
     private fun workoutViewer(exercise: ExerciseDefinition, loadKg: Double?): View {
-        // A page torn down with the previous workout screen is replaced, not revived.
-        val stale = workoutViewer?.takeIf { !it.isAttachedToWindow }
-        if (stale != null) {
-            stale.destroyNow()
-            workoutViewer = null
+        return exerciseAnimationView(exercise, 190, keepAlive = true, loadKg = loadKg).also { view ->
+            if (view is Exercise3DView) workoutViewer = view
         }
-        val shared = workoutViewer
-        val shown = workoutViewerExercise
-        // A page for another exercise leaving its place changes nothing about the morph.
-        if (shared != null && shown != null && shown.id != exercise.id && shared.exerciseId != exercise.id) return shared
-        workoutViewerExercise = exercise
-        if (shared != null && shared.exerciseId == exercise.id) {
-            shared.setLoad(loadKg)
-            return shared
-        }
-        if (shared != null && Exercise3DView.has(this, exercise.id)) {
-            shared.onMorphRejected = { rejected -> if (rejected == exercise.id) bumpWorkoutUi() }
-            shared.showExercise(exercise.id, loadKg) { bumpWorkoutUi() }
-            return shared
-        }
-        // A text or animated preview is not a morph target: a later 3D exercise starts from a fresh page.
-        if (shared != null) {
-            shared.destroyNow()
-            workoutViewer = null
-        }
-        // Kept for this screen and torn down by [Exercise3DView.destroyNow] when the workout screen leaves.
-        val fresh = exerciseAnimationView(exercise, 190, keepAlive = true, loadKg = loadKg)
-        workoutViewer = fresh as? Exercise3DView
-        return fresh
     }
 
     /** The kept detail viewer showing [exerciseId], taken from the screen that last held it. */

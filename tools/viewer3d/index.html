@@ -2297,15 +2297,15 @@ function requestExercise(id) {
     return Promise.resolve(false);
   }
   if (pendingExercise?.id === id) return pendingExercise.promise;
+  if (!pendingExercise && id === transition?.id) return transition.promise;
   if (pendingExercise) {
     pendingExercise.resolve(false);
     if (pendingExercise.model) disposeModel(pendingExercise.model);
     pendingExercise = null;
   }
-  if (id === transition?.id) return transition.promise;
   if (!transition && id === activeExercise) {
     if (!anim) playRep();
-    return Promise.resolve(false);
+    return Promise.resolve(true);
   }
   const request = {id};
   request.promise = new Promise(resolve => { request.resolve = resolve; });
@@ -2340,8 +2340,6 @@ function requestExercise(id) {
 
 // Fade time of the machine and weights left on screen when a morph restarts toward a newer exercise.
 const GHOST_MS = 350;
-// A newer request restarts a running morph at once, except in its short closing bridge (at most 160 ms), which ends first.
-function canRestartMorph(s, now) { return now - s.t0 < MORPH_MS - s.bridge; }
 
 function beginExerciseMorph(now) {
   const request = pendingExercise;
@@ -2349,7 +2347,18 @@ function beginExerciseMorph(now) {
   // Mid-morph: restart from the in-between state on screen. The same character mesh keeps morphing, the camera
   // continues from where it is, and the equipment of the abandoned target fades out from its current look.
   const prior = transition;
-  const from = prior ? prior.from : shown[0], to = request.model;
+  const midRoute = prior && prior.bridgeAct === undefined;
+  const from = prior ? (midRoute ? prior.from : prior.to) : shown[0], to = request.model;
+  const sourceAct = prior?.bridgeAct ?? act;
+  if (prior && !midRoute) {
+    // The timeline meshes have been disposed. The real target already holds the displayed
+    // bridge frame, including its equipment. Hand that model directly to the new route.
+    from.humanMesh.visible = humanOn;
+    if (from.watch) from.watch.group.visible = humanOn;
+    showModels(prior.id,[from]);
+    defaultView = prior.view;
+    disposeModel(prior.from);
+  }
   pendingExercise = null;
   if (request.loadRevision !== loadRevision) {
     applyEquipmentLoad(to,loadKg);
@@ -2359,21 +2368,21 @@ function beginExerciseMorph(now) {
   const rig = morphRig(from.human.base);
   // The live joints (route.world, floor-corrected) with the current surface: offsets are measured against them, so
   // the restarted route reproduces this frame exactly at t = 0 and the held weights keep their wrists.
-  const startA = prior
+  const startA = midRoute
     ? morphPose(rig,prior.route.world.map(({p,q}) => ({p:p.clone(),q:q.clone()})),from.human.geom.attributes.position.array.slice())
-    : clipMorphPose(rig,from,act);
+    : clipMorphPose(rig,from,sourceAct);
   const first = to.human.acts[0], startB = clipMorphPose(rig,to,first);
   const entry = to.repMeta?.playback_range?.[0] ?? 0;
   // Some exercises intentionally omit their setup in the ordinary repeat loop.
   // Land on their stored frame zero, then bridge to the unchanged loop entry.
   const bridge = entry > first ? 160 : 0;
-  const hasA = prior ? true : from.equipment.parts.length > 0;
-  const keepDumbbells = !prior && from.name.includes("dumbbell") && to.name.includes("dumbbell");
+  const hasA = midRoute ? true : from.equipment.parts.length > 0;
+  const keepDumbbells = !midRoute && from.name.includes("dumbbell") && to.name.includes("dumbbell");
   const route = makeMorphRoute(rig,startA,startB,from.name,hasA,keepDumbbells);
-  const ghosts = prior ? [...prior.ghosts, {...prior.equipment.ghost(), model:prior.to, t0:now}] : [];
-  // After a restart nothing on screen is handed over: the new target's equipment only comes in.
-  const source = prior ? {name:from.name, equipment:{parts:[], group:{}}} : from;
-  const equipment = equipmentTimeline(source,to,route,act,first);
+  const ghosts = midRoute ? [...prior.ghosts, {...prior.equipment.ghost(), model:prior.to, t0:now}] : [];
+  // Before the closing bridge, the equipment on screen belongs to the ghosts.
+  const source = midRoute ? {name:from.name, equipment:{parts:[], group:{}}} : from;
+  const equipment = equipmentTimeline(source,to,route,sourceAct,first);
   const resumeControls = prior ? prior.resumeControls : controls.enabled;
   const damping = prior ? prior.damping : controls.enableDamping;
   const fromView = viewOrbit({target:controls.target.clone(),offset:camera.position.clone().sub(controls.target)});
@@ -2419,7 +2428,8 @@ function advanceExerciseMorph(now) {
   if (t < 1 || !s.bridge) drawMorph(s.route,t,attribute);
   else {
     const a = mix(s.first,s.entry,smooth(unit((elapsed-MORPH_MS+s.bridge)/s.bridge)));
-    if (s.to.equipment.group.visible === false) s.equipment.finish();
+    if (s.bridgeAct === undefined) s.equipment.finish();
+    s.bridgeAct = a;
     restingModel(s.to,a);
     attribute.array.set(s.to.human.geom.attributes.position.array);
     attribute.needsUpdate = true;
@@ -2431,7 +2441,7 @@ function advanceExerciseMorph(now) {
     if (alpha > 0) g.draw(alpha,s.route.world);
     else { s.ghosts.splice(s.ghosts.indexOf(g),1); dropGhost(g); }
   }
-  morphCamera(s,t,attribute.array);
+  morphCamera(s,unit(elapsed/MORPH_MS),attribute.array);
 }
 
 function dropGhost(g) {
@@ -2442,7 +2452,7 @@ function dropGhost(g) {
 
 function advanceViewer(now) {
   if (transition) {
-    if (pendingExercise?.model && canRestartMorph(transition,now)) beginExerciseMorph(now);
+    if (pendingExercise?.model) beginExerciseMorph(now);
     else advanceExerciseMorph(now);
     return;
   }
@@ -2496,6 +2506,8 @@ async function start() {
   if (!params.has("next") || SNAP) playRep();
   renderer.render(scene, camera);
   window.__ready = true;
+  window.__pendingTransition?.();
+  window.__pendingTransition = null;
   if (params.has("next") && !SNAP) {
     requestExercise(params.get("next")).then(ok => { if (!ok && !anim && !transition && !pendingExercise) playRep(); });
   }

@@ -1,6 +1,7 @@
 package dev.kyungmin.watchcoach.phone.ui
 
 import android.view.View
+import android.webkit.WebView
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertIsDisplayed
@@ -13,6 +14,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
@@ -44,15 +46,6 @@ class ExerciseTransitionWiringTest {
         }
     } as WorkoutActions
 
-    @Test fun transitionScriptQuotesIdAndWaitsForReady() {
-        val script = Exercise3DView.transitionScript("lat_pull_down")
-        assertTrue(script.contains("\"lat_pull_down\""))
-        assertTrue(script.contains("window.transitionTo(id)"))
-        assertTrue(script.contains("window.__ready"))
-        val escaped = Exercise3DView.transitionScript("ex'\"id")
-        assertTrue(escaped.contains("\\\""))
-    }
-
     @Test fun switchingExercisesReusesOneShared3DViewerAndUpdatesTarget() {
         val items = listOf(
             exercise("flat_bench", "플랫 벤치프레스", 60.0),
@@ -77,19 +70,21 @@ class ExerciseTransitionWiringTest {
         compose.onNodeWithText("플랫 벤치프레스").assertIsDisplayed()
         assertEquals(1, created.size)
         assertEquals("flat_bench", created.single().exerciseId)
+        val web = created.single().getChildAt(0) as WebView
+        val shadow = shadowOf(web)
+        compose.runOnIdle { shadow.webViewClient.onPageFinished(web, shadow.lastLoadedUrl) }
 
-        // Rapid switches: only the one shared viewer is ever created and its target tracks the last exercise.
-        compose.runOnIdle { state.value = model(1, items) }
-        compose.waitForIdle()
-        compose.onNodeWithText("랫 풀다운").assertIsDisplayed()
-        assertEquals(1, created.size)
-        assertEquals("lat_pull_down", created.single().exerciseId)
-
-        compose.runOnIdle { state.value = model(2, items) }
-        compose.waitForIdle()
-        compose.onNodeWithText("시티드 로우").assertIsDisplayed()
-        assertEquals(1, created.size)
-        assertEquals("seated_row", created.single().exerciseId)
+        // Leave every morph unresolved, revisit an interrupted target, then return to the original exercise.
+        for ((request, index) in listOf(1, 2, 1, 0).withIndex()) {
+            compose.runOnIdle { state.value = model(index, items) }
+            compose.runOnIdle {
+                val id = items[index].id
+                assertEquals(1, created.size)
+                assertEquals(id, created.single().exerciseId)
+                assertEquals(Exercise3DView.transitionScript(id, request + 1), shadow.lastEvaluatedJavascript)
+            }
+        }
+        assertTrue(shadow.lastLoadedUrl.endsWith("ex=flat_bench&kg=60.0"))
     }
 
     @Test fun mixed3DAndFallbackExercisesReuseSame3DViewerWhenReturning() {

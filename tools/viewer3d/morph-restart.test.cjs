@@ -58,6 +58,10 @@ window.morphQA = {
     return shot ? { out, png } : out;
   },
   human() { return Array.from((transition ? transition.from : shown[0]).human.geom.attributes.position.array); },
+  rotateAndZoom() {
+    const offset = camera.position.clone().sub(controls.target).applyAxisAngle(UP, .85).multiplyScalar(.62);
+    setView({ target: controls.target, offset });
+  },
   state() {
     return { active: activeExercise, transition: transition?.id ?? null, pending: pendingExercise?.id ?? null,
       controls: controls.enabled, damping: controls.enableDamping, worldChildren: world.children.length,
@@ -219,6 +223,7 @@ async function main() {
       fiveApart: [[T0, 'barbell_squat'], [T0 + 300, 'dumbbell_lateral_raise'], [T0 + 600, 'leg_press'],
         [T0 + 900, 'conventional_deadlift'], [T0 + 1200, 'seated_row']],
       heldDumbbells: [[T0, 'dumbbell_shoulder_press'], [T0 + 1100, 'cable_curl']],
+      backToMorphing: [[T0, 'flat_bench'], [T0 + 400, 'leg_press'], [T0 + 400, 'flat_bench']],
     };
     for (const [name, schedule] of Object.entries(scenarios)) {
       if (process.env.SCENARIO && process.env.SCENARIO !== name) continue;
@@ -232,6 +237,9 @@ async function main() {
       assert.equal(r.state.active, last[1], name + ' final exercise');
       assert.equal(r.state.transition, null);
       assert.equal(r.state.pending, null);
+      assert.equal(r.frames.find(f => f.now >= T0).transition, schedule[0][1], name + ' starts during the rep');
+      assert.equal(r.frames.find(f => f.now >= last[0] + 1950).transition, last[1], name + ' gives the latest request two seconds');
+      assert.equal(r.frames.find(f => f.now >= last[0] + 2000).transition, null, name + ' ends after two seconds');
       assert.equal(r.state.controls, true, name + ' controls back on');
       assert.equal(r.state.damping, true);
       assert.ok(close(r.state.view.t, want.state.view.t, 1e-6) && close(r.state.view.o, want.state.view.o, 1e-6), name + ' default view');
@@ -250,6 +258,51 @@ async function main() {
       report[name] = { final: last[1], restarts: schedule.length - 1, worstAtRestart: worst,
         geometries: [r.state.geometries, want.state.geometries], created: r.state.created, disposed: r.state.disposed };
     }
+
+    // The trimmed Arnold press plays a short closing bridge. A switch in that bridge must start from the exact
+    // frame and camera already on screen, just as the first switch starts from the camera the user moved.
+    const lateAt = T0 + 1900;
+    async function lateSwitch(page) {
+      const { tab, errors } = await open(START, page);
+      const sample = () => tab.evaluate(() => ({ state: morphQA.state(), human: morphQA.human() }));
+      const requestAt = async (id, time) => {
+        await tab.evaluate(id => morphQA.request(id), id);
+        await tab.waitForFunction(() => morphQA.ready(), null, { timeout: 60000, polling: 20 });
+        await tab.evaluate(time => morphQA.step(time), time);
+        return sample();
+      };
+      await tab.evaluate(time => { morphQA.step(time); morphQA.rotateAndZoom(); }, T0 - DT);
+      const adjusted = await sample();
+      const first = await requestAt('arnold_press', T0);
+      assert.ok(close(first.state.pos, adjusted.state.pos, 1e-7), 'initial morph starts at the rotated, zoomed camera');
+      await tab.evaluate(time => morphQA.step(time), lateAt - DT);
+      const bridge = await sample();
+      assert.equal(bridge.state.transition, 'arnold_press');
+      const restart = await requestAt('seated_row', lateAt);
+      let time = lateAt;
+      let state = restart.state;
+      while (state.transition !== 'seated_row' && time < lateAt + 200) {
+        time += 10;
+        state = await tab.evaluate(time => { morphQA.step(time); return morphQA.state(); }, time);
+      }
+      if (page === 'new') {
+        assert.equal(time, lateAt, 'restart takes the first frame of the new request');
+        assert.ok(close(restart.state.pos, bridge.state.pos, 1e-7), 'closing bridge preserves the current camera');
+        assert.ok(close(restart.state.target, bridge.state.target, 1e-7), 'closing bridge preserves the current aim');
+        assert.deepEqual(restart.human, bridge.human, 'closing bridge preserves the current pose');
+        assert.equal((await tab.evaluate(time => morphQA.step(time), lateAt + 1999)).transition, 'seated_row');
+        assert.equal((await tab.evaluate(time => morphQA.step(time), lateAt + 2000)).transition, null);
+        const end = await sample();
+        assert.equal(end.state.active, 'seated_row');
+        assert.equal(end.state.created - end.state.disposed, 1);
+        assert.ok(close(end.state.pos, end.state.view.t.map((v, i) => v + end.state.view.o[i]), 1e-7));
+      }
+      assert.deepEqual(errors, []);
+      await tab.close();
+      return time - lateAt;
+    }
+    report.closingBridge = { delayMs: await lateSwitch('new') };
+    if (pages.old) report.closingBridge.previousDelayMs = await lateSwitch('old');
 
     // Real time with the page's own loop: a burst inside one prepare (superseded while loading) plus restarts.
     const { tab, errors } = await open(START);
