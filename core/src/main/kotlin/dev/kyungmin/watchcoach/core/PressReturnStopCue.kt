@@ -14,8 +14,13 @@ import kotlin.math.sqrt
  * records when the braking ends, i.e. the handles have stopped. The next cues are held back by the median of the
  * last three such intervals. Counting, event times and set-end decisions are unchanged. Integrating to a velocity
  * is avoided on purpose: its drift and filter lag moved the measured stop by hundreds of milliseconds.
+ *
+ * [benchHoldMs] (translation press v6, flat machine bench): the bar is lowered straight into the next press, so the
+ * braking of a lowering runs on into the press and never ends on its own (measured 56-1,061 ms after release on 26
+ * real sets, which put cues inside the next press). Only the hold-back is used there: on 26 recorded machine bench
+ * sets the lowering stopped a median 281 ms (p10 160, p90 420) after the release, so every cue waits that long.
  */
-internal class PressReturnStopCue {
+internal class PressReturnStopCue(private val benchHoldMs: Long? = null) {
     private companion object {
         const val GRAVITY_TAU_S = 4.0
         const val SMOOTH_TAU_S = 0.06
@@ -84,6 +89,7 @@ internal class PressReturnStopCue {
 
     /** Called with the sample that released a rep; returns how long to hold its cue back. */
     fun onRelease(emittedNs: Long): Long {
+        benchHoldMs?.let { return it }
         // Until three stops are measured the first, often slower or set-up reps would set the cue alone
         // (2026-12-02 set 1: the first two stops read 600 ms, the rest 20-160 ms), so keep the fixed hold-back.
         val delay = if (measured.size < RECENT) FIRST_REP_DELAY_MS else {

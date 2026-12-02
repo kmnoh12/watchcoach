@@ -72,8 +72,9 @@ class PressCueAtReturnStopTest {
 
     @Test fun benchesKeepTheirCueTimes() {
         val (samples, _) = rail(half = 65, dwell = 30, reps = 6, pitch = 40.0)
-        for (exercise in listOf("flat_machine_bench_press", "smith_flat_bench_press")) {
-            val p = ExerciseTrackingProfiles.resolve(exercise)
+        // The flat machine bench holds its cue back from translation press v6 (BenchCueAtReturnStopTest); saved v5 does not.
+        for ((exercise, id) in listOf("flat_machine_bench_press" to "translation-press-return-family-v5", "smith_flat_bench_press" to null)) {
+            val p = ExerciseTrackingProfiles.resolve(exercise).let { if (id == null) it else it.copy(id = id) }
             val d = ProfiledMotionRepDetector(p); d.beginCounting(); d.prime(samples.take(150))
             assertTrue(samples.drop(150).mapNotNull { d.add(it)?.cueDelayMs }.all { it == 0L }, exercise)
         }

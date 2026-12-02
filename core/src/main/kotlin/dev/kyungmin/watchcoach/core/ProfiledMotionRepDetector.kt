@@ -23,7 +23,7 @@ enum class MotionFamily {
             FLEXION_EXTENSION -> "flexion-extension-pose-v5"
             PRESS_RETURN -> "press-return-family-v8"
             VERTICAL_PRESS_RETURN -> "vertical-press-return-family-v2"
-            TRANSLATION_PRESS_RETURN -> "translation-press-return-family-v5"
+            TRANSLATION_PRESS_RETURN -> "translation-press-return-family-v6"
             PULL_RETURN -> "pull-return-family-v5"
             MULTI_AXIS_RETURN -> "multi-axis-return-family-v4"
             ARC_RETURN -> "arc-return-family-v1"
@@ -49,7 +49,8 @@ enum class MotionFamily {
             "press-return-family-v7")) ||
         (this == PULL_RETURN && id == "pull-return-family-v4") ||
         (this == TRANSLATION_PRESS_RETURN && id in setOf("translation-press-return-family-v1",
-            "translation-press-return-family-v2", "translation-press-return-family-v3", "translation-press-return-family-v4")) ||
+            "translation-press-return-family-v2", "translation-press-return-family-v3", "translation-press-return-family-v4",
+            "translation-press-return-family-v5")) ||
         (this == CYCLE_AXIS_RETURN && id in setOf(
             "cycle-axis-return-family-v2", "cycle-axis-return-family-v3", "cycle-axis-return-family-v4",
             "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7",
@@ -107,6 +108,8 @@ class ProfiledMotionRepDetector(
         private const val MOTION_BASELINE_TAU_S = 1.5
         private const val MOTION_SMOOTHING_TAU_S = 0.15
         private const val OVERHEAD_SET_END_MOTION_FRACTION = 0.30
+        /** 26 recorded machine bench sets (wobbling watch prime): the lowering stopped a median 281 ms after release. */
+        private const val BENCH_RETURN_STOP_HOLD_MS = 280L
 
         /** Provisional (no plate-press capture yet): a lobe this large that failed validation still shows which way the press goes. */
         private const val PHASE_LOBE_MIN_MS = 30L
@@ -204,10 +207,10 @@ class ProfiledMotionRepDetector(
         gravityMode = when {
             profile.exerciseId == "flat_machine_bench_press" &&
                 algorithmId in setOf("translation-press-return-family-v3", "translation-press-return-family-v4",
-                    "translation-press-return-family-v5") ->
+                    "translation-press-return-family-v5", "translation-press-return-family-v6") ->
                 AdaptivePressDetector.GravityMode.QUIET_START
-            algorithmId in setOf("translation-press-return-family-v4", "translation-press-return-family-v5") &&
-                profile.exerciseId in PREPARED_BENCH_PRESSES ->
+            algorithmId in setOf("translation-press-return-family-v4", "translation-press-return-family-v5",
+                "translation-press-return-family-v6") && profile.exerciseId in PREPARED_BENCH_PRESSES ->
                 AdaptivePressDetector.GravityMode.PREPARED
             algorithmId in setOf("press-return-family-v5", "press-return-family-v6", "press-return-family-v7", "press-return-family-v8") &&
                 profile.exerciseId in MACHINE_CHEST_PRESSES ->
@@ -215,12 +218,16 @@ class ProfiledMotionRepDetector(
             else -> AdaptivePressDetector.GravityMode.NONE
         },
         // Handles start at the chest, so a set opens with a press and ends after a lowering.
-        watchPrime = algorithmId == "translation-press-return-family-v5" && profile.exerciseId == "flat_machine_bench_press",
+        watchPrime = algorithmId in setOf("translation-press-return-family-v5", "translation-press-return-family-v6") &&
+            profile.exerciseId == "flat_machine_bench_press",
     ) else null
     val rackSettled: Boolean get() = press?.rackSettled == true
     // Note #43: machine chest presses release a rep while the handles are still braking; from press v8 the cue waits
-    // for the stop. Benches (translation press) are left out until their start phase is reliable (notes #46, #47).
-    private val pressStopCue = if (press != null && algorithmId == "press-return-family-v8") PressReturnStopCue() else null
+    // for the stop. Translation press v6 does the same for the flat machine bench, whose start phase v5 fixed (#46, #47):
+    // its reps were released 0.2-0.5 s before the bar stopped at the chest. Other benches can still start at the top.
+    private val benchStopCue = algorithmId == "translation-press-return-family-v6" && profile.exerciseId == "flat_machine_bench_press"
+    private val pressStopCue = if (press != null && algorithmId == "press-return-family-v8") PressReturnStopCue()
+        else if (press != null && benchStopCue) PressReturnStopCue(benchHoldMs = BENCH_RETURN_STOP_HOLD_MS) else null
 
     private val poseCounter = if (profile.family == MotionFamily.FLEXION_EXTENSION)
         ReturnToPoseRepDetector(profile.minimumRepMs, pronationInvariant = profile.exerciseId in PRONATION_INVARIANT_POSES) else null
@@ -393,7 +400,8 @@ class ProfiledMotionRepDetector(
         cueScheduler.observe(sample)
         pressStopCue?.observe(sample)
         val event = detectSample(sample) ?: return null
-        pressStopCue?.let { return event.copy(cueDelayMs = it.onRelease(sample.timestampNs)) }
+        // Without gravity a bench set can still take its phase from the press (cue already late): leave that cue alone.
+        pressStopCue?.takeIf { !benchStopCue || press?.knowsUp == true }?.let { return event.copy(cueDelayMs = it.onRelease(sample.timestampNs)) }
         if (boundOverheadCandidate) {
             poseRepMs.addLast(event.durationMs); while (poseRepMs.size > 5) poseRepMs.removeFirst()
             poseRepPeakGyro.addLast(event.peakMotionRate); while (poseRepPeakGyro.size > 5) poseRepPeakGyro.removeFirst()

@@ -60,6 +60,8 @@ internal class AdaptivePressDetector(
     private var rawRadiusSq = 0.0
     private var restSamples = 0
     private var hasGravity = false
+    /** Gravity is known, so a bench set's first rep is the upward press and each release is in a lowering. */
+    val knowsUp: Boolean get() = hasGravity
     private var opening = gravityMode == GravityMode.QUIET_START
     private fun observeRest(s: SensorSample): Boolean {
         val obs = rest?.observe(s) ?: return false
