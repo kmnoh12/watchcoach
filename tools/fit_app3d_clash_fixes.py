@@ -552,7 +552,8 @@ def convert(view: Path, keys):
             seats[key] = round(SEAT_DROPS[key]["drop"] * 1000)
         if pad:
             print(f"{key}: " + "; ".join(apply_pad_shift(c, key)))
-            pads[key] = [round(x * 1000, 1) for x in PAD_SHIFTS[key]["shift"]]
+            sp = PAD_SHIFTS[key]
+            pads[key] = [round(x * 1000, 1) for x in (sp[0] if isinstance(sp, list) else sp)["shift"]]
         if structural or done or seat or pad:
             c.save()
     cat.save()

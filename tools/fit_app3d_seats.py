@@ -156,48 +156,141 @@ PAD_SHIFTS = {
         shift=(0.0, 0.0, -0.046),
         move=([r"seat"], [((-0.195, -0.185, 0.428), (0.195, 0.265, 0.525))]),
     ),
+    # Batch 4 complex pad/bench geometry fixes (paired with pose fixes where needed).
+    "incline_curl": [
+        dict(
+            shift=(0.0, 0.012, -0.010),
+            move=([r"back", r"back_mount", r"back_rail"], []),
+            reaim=[
+                (((-0.035, 0.380, 0.110), (0.035, 0.470, 0.725)), 2, 1, (0.0, 0.012, -0.010)),
+                (((-0.025, -0.012, 0.400), (0.025, 0.172, 0.485)), 1, 1, (0.0, 0.012, -0.010)),
+            ],
+        ),
+        dict(
+            shift=(0.0, 0.0, 0.0),
+            move=([r"back"], []),
+            self_trim=[(0, 1, 0.016), (0, -1, 0.016)],
+        ),
+    ],
+    "single_arm_dumbbell_bench_press": dict(
+        shift=(0.0, 0.0, -0.022),
+        move=([], [((-0.145, -0.145, 0.290), (0.145, 0.640, 0.450))]),
+        trim=[(((-0.045, 0.435, 0.095), (0.045, 0.525, 0.325)), 2, 1, 0.022)],
+    ),
+    "rdf_incline": dict(
+        shift=(0.0, 0.0, -0.115),
+        move=([r"seat", r"seat_mount", r"seat_rail"], []),
+        trim=[(((-0.030, -0.120, 0.085), (0.030, -0.060, 0.348)), 2, 1, 0.115)],
+    ),
+    "nordic_curl": dict(
+        shift=(0.0, 0.0, -0.032),
+        move=([], [((-0.265, -0.560, 0.175), (0.265, 0.075, 0.275))]),
+    ),
+    "decline_sit_up": dict(
+        shift=(0.0, 0.0, -0.036),
+        move=([r"rounded_decline_back", r"pad_pan", r"board_spine", r"board_pivot", r"angle_pin"], []),
+        trim=[
+            (((-0.042, -0.460, 0.085), (0.042, -0.210, 0.660)), 2, 1, 0.036),
+            (((-0.035, 0.575, 0.075), (0.035, 0.695, 0.265)), 2, 1, 0.036),
+        ],
+    ),
+    "single_arm_cable_seated_row": [
+        dict(
+            shift=(0.0, 0.0, -0.022),
+            move=([r"bench_spine"], [((-0.190, -1.425, 0.355), (0.190, -0.740, 0.450))]),
+            trim=[
+                (((-0.045, -1.425, 0.040), (0.045, -1.335, 0.330)), 2, 1, 0.022),
+                (((-0.045, -1.025, 0.040), (0.045, -0.935, 0.330)), 2, 1, 0.022),
+            ],
+            reaim=[(((-0.045, -0.670, 0.030), (0.045, 0.070, 0.355)), 1, -1, (0.0, 0.0, -0.022))],
+        ),
+        dict(
+            shift=(0.0, 0.0, 0.0),
+            move=([], [((-0.190, -1.425, 0.330), (0.190, -0.740, 0.425))]),
+            self_trim=[(1, 1, 0.205)],
+        ),
+    ],
+    "seated_leg_curl": [
+        dict(
+            shift=(0.0, 0.020, 0.0),
+            move=([r"back"], [((-0.155, 0.220, 0.745), (0.155, 0.565, 1.595))]),
+        ),
+        dict(
+            shift=(0.0, 0.0, -0.020),
+            move=([r"seat"], []),
+            self_trim=[(1, -1, 0.110)],
+            trim=[(((-0.045, -0.005, 0.135), (0.045, 0.085, 0.650)), 2, 1, 0.020)],
+        ),
+        dict(
+            shift=(0.0, 0.0, 0.0),
+            move=([r"knee_axle"], []),
+            self_trim=[(0, 1, 0.620)],
+        ),
+    ],
+    "hyperextension": [
+        dict(
+            shift=(0.0, 0.0, -0.011),
+            move=([r"hip_pad", r"hip_pad_wrap", r"pad_arm", r"pad_bracket", r"pad_crossbar", r"locking_pin"], []),
+        ),
+        dict(
+            shift=(0.0, 0.0, 0.0),
+            move=([r"hip_pad", r"hip_pad_wrap"], []),
+            self_trim=[((0.0, -0.7071, 0.7071), 1, 0.085)],
+        ),
+    ],
 }
 
 
 def apply_pad_shift(c, key):
-    """Apply a 3D pad/backrest/bench shift with matching support trim/reaim."""
-    spec = PAD_SHIFTS[key]
-    d = np.asarray(spec["shift"], float)
-    names, boxes = spec["move"]
-    recs, objs = set(), {}
-    for pat in names:
-        found = c.member(pat)
-        assert found, f"{key}: nothing named {pat}"
-        for o, rs, _ in found:
-            objs[id(o)] = o
-            recs.update(rs)
-    for lo, hi in boxes:
-        recs.update(c.static_in(lo, hi))
-        for o in _static_objs_in(c, lo, hi):
-            objs[id(o)] = o
-    assert recs, f"{key}: no pad records"
-    for k in sorted(recs):
-        c.rec_shift(k, d)
-    for o in objs.values():
-        c.obj_shift(o, d)
-    moved = ", ".join(sorted({re.sub(r"(\.\d+)$", "", o["name"]) for o in objs.values()}))
-    done = [f"pad {len(recs)} records / {len(objs)} objects shift {np.round(d * 1000, 1).tolist()} mm ({moved})"]
-    for (lo, hi), axis, end, delta in spec.get("trim", []):
-        trecs = [k for k in c.static_in(lo, hi) if k not in recs]
-        tobjs = [o for o in _static_objs_in(c, lo, hi) if id(o) not in objs]
-        assert trecs, f"{key}: no trim records in {lo} {hi}"
-        for k in trecs:
-            c.rec_trim(k, axis, end, delta)
-        for o in tobjs:
-            c.obj_trim(o, axis, end, delta)
-        done.append(f"trim {len(trecs)} records / {len(tobjs)} objects ({', '.join(o['name'] for o in tobjs)})")
-    for (lo, hi), axis, end, vec in spec.get("reaim", []):
-        rrecs = [k for k in c.static_in(lo, hi) if k not in recs]
-        robjs = [o for o in _static_objs_in(c, lo, hi) if id(o) not in objs]
-        assert rrecs, f"{key}: no reaim records in {lo} {hi}"
-        for k in rrecs:
-            c.rec_reaim(k, axis, end, vec)
-        for o in robjs:
-            c.obj_reaim(o, axis, end, vec)
-        done.append(f"reaim {len(rrecs)} records / {len(robjs)} objects ({', '.join(o['name'] for o in robjs)})")
+    """Apply one or more 3D pad/backrest/bench shifts, trims, and support re-aims."""
+    specs = PAD_SHIFTS[key]
+    if isinstance(specs, dict):
+        specs = [specs]
+    done = []
+    for spec in specs:
+        d = np.asarray(spec["shift"], float)
+        names, boxes = spec["move"]
+        recs, objs = set(), {}
+        for pat in names:
+            found = c.member(pat)
+            assert found, f"{key}: nothing named {pat}"
+            for o, rs, _ in found:
+                objs[id(o)] = o
+                recs.update(rs)
+        for lo, hi in boxes:
+            recs.update(c.static_in(lo, hi))
+            for o in _static_objs_in(c, lo, hi):
+                objs[id(o)] = o
+        assert recs, f"{key}: no pad records"
+        if np.any(d != 0.0):
+            for k in sorted(recs):
+                c.rec_shift(k, d)
+            for o in objs.values():
+                c.obj_shift(o, d)
+            moved = ", ".join(sorted({re.sub(r"(\.\d+)$", "", o["name"]) for o in objs.values()}))
+            done.append(f"pad {len(recs)} records / {len(objs)} objects shift {np.round(d * 1000, 1).tolist()} mm ({moved})")
+        for axis, end, delta in spec.get("self_trim", []):
+            for k in sorted(recs):
+                c.rec_trim(k, axis, end, delta)
+            for o in objs.values():
+                c.obj_trim(o, axis, end, delta)
+            done.append(f"self_trim {len(recs)} records / {len(objs)} objects axis={axis} end={end} -{delta * 1000:.0f} mm")
+        for (lo, hi), axis, end, delta in spec.get("trim", []):
+            trecs = [k for k in c.static_in(lo, hi) if k not in recs]
+            tobjs = [o for o in _static_objs_in(c, lo, hi) if id(o) not in objs]
+            assert trecs, f"{key}: no trim records in {lo} {hi}"
+            for k in trecs:
+                c.rec_trim(k, axis, end, delta)
+            for o in tobjs:
+                c.obj_trim(o, axis, end, delta)
+            done.append(f"trim {len(trecs)} records / {len(tobjs)} objects ({', '.join(o['name'] for o in tobjs)})")
+        for (lo, hi), axis, end, vec in spec.get("reaim", []):
+            rrecs = [k for k in c.static_in(lo, hi) if k not in recs]
+            robjs = [o for o in _static_objs_in(c, lo, hi) if id(o) not in objs]
+            assert rrecs, f"{key}: no reaim records in {lo} {hi}"
+            for k in rrecs:
+                c.rec_reaim(k, axis, end, vec)
+            for o in robjs:
+                c.obj_reaim(o, axis, end, vec)
+            done.append(f"reaim {len(rrecs)} records / {len(robjs)} objects ({', '.join(o['name'] for o in robjs)})")
     return done

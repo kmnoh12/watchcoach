@@ -84,6 +84,20 @@ BARBELL_HEAD_CLASH = {
     "bradford_press",
     "thruster",
 }
+SINGLE_BENCH_L = (
+    "dumbbell_handle",
+    "dumbbell_head",
+    "dumbbell_head.001",
+    "dumbbell_hub",
+    "dumbbell_hub.001",
+)
+LOWER_LEG_BONES = ("calf_l", "foot_l", "ball_l", "calf_r", "foot_r", "ball_r")
+PAD_POSE_CLASH = {
+    "incline_curl",
+    "single_arm_dumbbell_bench_press",
+    "nordic_curl",
+    "decline_sit_up",
+}
 CLIPS = {
     "curtsy_lunge",
     "dumbbell_squat",
@@ -94,6 +108,7 @@ CLIPS = {
     *STANDING_DUMBBELL_CLASH,
     *BARBELL_THIGH_CLASH,
     *BARBELL_HEAD_CLASH,
+    *PAD_POSE_CLASH,
 }
 
 
@@ -544,6 +559,68 @@ def _correct_barbell_head_clash(key, machine, acts, tr, skin, q, t):
     return {}
 
 
+def _correct_pad_pose_clash(key, machine, acts, tr, skin, q, t):
+    """Minimal pose adjustments paired with pad/bench geometry fixes in fit_app3d_seats.py."""
+    if not np.array_equal(acts, machine["acts"]):
+        raise ValueError(f"{key}: unexpected key times")
+    n = len(acts)
+    objects = {o["name"]: o for o in machine["objects"]}
+    before = skin.copy()
+
+    if key == "incline_curl":
+        needed = set(HAMMER_L + HAMMER_R)
+        if not needed <= set(objects):
+            raise ValueError("incline_curl: unexpected dumbbell assembly")
+        u = ease((acts - 0.15) / 0.85)
+        flex = 14.0 * u
+        abd = 5.0 + 8.0 * u
+        ext = np.full(n, 2.0)
+        for side, group, sign in (("l", HAMMER_L, 1), ("r", HAMMER_R, -1)):
+            shoulder, _, _, weights = arm(tr, before, side, q, t)
+            angles = np.column_stack((-flex, -sign * abd, sign * ext))
+            rot = Rotation.from_euler("xyz", angles, degrees=True).as_matrix()
+            skin += (swing(before, shoulder, rot, shoulder) - before) * sum(weights)[
+                None, :, None
+            ]
+            for name in group:
+                mats = np.asarray(objects[name]["m"], float).reshape(-1, 4, 4)
+                mats[:, 3, :3] = (rot @ (mats[:, 3, :3] - shoulder)[:, :, None])[:, :, 0] + shoulder
+                mats[:, :3, :3] = mats[:, :3, :3] @ rot.transpose(0, 2, 1)
+                objects[name]["m"] = mats.reshape(-1, 16).tolist()
+    elif key == "single_arm_dumbbell_bench_press":
+        needed = set(SINGLE_BENCH_L)
+        if not needed <= set(objects):
+            raise ValueError("single_arm_dumbbell_bench_press: unexpected dumbbell assembly")
+        _, _, _, weights = arm(tr, before, "l", q, t)
+        dz = 0.015 * (1.0 - ease(acts / 0.35))
+        skin[:, :, 2] += dz[:, None] * sum(weights)[None, :]
+        for name in SINGLE_BENCH_L:
+            mats = np.asarray(objects[name]["m"], float).reshape(-1, 4, 4)
+            mats[:, 3, 2] += dz
+            objects[name]["m"] = mats.reshape(-1, 16).tolist()
+    elif key == "nordic_curl":
+        # Lift thigh+pelvis+upper body smoothly as knees dip during lowering; shins/feet stay locked under rollers.
+        lower_cols = [tr.names.index(b) for b in LOWER_LEG_BONES if b in tr.names]
+        w_above = np.clip(1.0 - tr.u[:, lower_cols].sum(1), 0.0, 1.0)
+        dz = 0.025 * ease((acts - 0.25) / 0.75)
+        skin[:, :, 2] += dz[:, None] * w_above[None, :]
+    elif key == "decline_sit_up":
+        # Lift pelvis+upper body+thighs smoothly along bench normal as torso curls up; shins/feet stay locked in rollers.
+        lower_cols = [tr.names.index(b) for b in LOWER_LEG_BONES if b in tr.names]
+        w_above = np.clip(1.0 - tr.u[:, lower_cols].sum(1), 0.0, 1.0)
+        d = 0.036 * ease(acts / 0.85)
+        normal = np.array([0.0, 0.39, 0.92])
+        skin += (d[:, None] * normal[None, :])[:, None, :] * w_above[None, :, None]
+    else:
+        raise ValueError(f"{key}: unhandled pad pose clash")
+
+    if not np.isfinite(skin).all() or not all(
+        np.isfinite(o["m"]).all() for o in machine["objects"]
+    ):
+        raise ValueError(f"{key}: non-finite corrected pose")
+    return {}
+
+
 def correct(key, machine, acts, tr, skin, q, t, grips):
     """Mutate only the selected pose and equipment tracks. Return separate support metadata."""
     if key == "incline_hammer_curl":
@@ -558,6 +635,8 @@ def correct(key, machine, acts, tr, skin, q, t, grips):
         return _correct_barbell_thigh_clash(key, machine, acts, tr, skin, q, t)
     if key in BARBELL_HEAD_CLASH:
         return _correct_barbell_head_clash(key, machine, acts, tr, skin, q, t)
+    if key in PAD_POSE_CLASH:
+        return _correct_pad_pose_clash(key, machine, acts, tr, skin, q, t)
     goblet = key == "lateral_lunge"
     objects = {o["name"]: o for o in machine["objects"]}
     if (
