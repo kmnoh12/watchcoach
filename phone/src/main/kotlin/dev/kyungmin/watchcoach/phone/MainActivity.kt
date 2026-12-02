@@ -193,6 +193,11 @@ class MainActivity : ComponentActivity() {
         }
     }
     private val handledResultRequests = mutableSetOf<String>()
+    /** Plain system prompt (Android 13+); a person who answered is not asked again on the next launch. */
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        RequestedPermissionPrefs.record(this, android.Manifest.permission.POST_NOTIFICATIONS, granted,
+            shouldShowRequestPermissionRationale(android.Manifest.permission.POST_NOTIFICATIONS))
+    }
 
     private data class WorkoutResultUi(
         val sessionId: String,
@@ -724,6 +729,12 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         otaCoordinator.detach(this)
         super.onPause()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // The prompt waits for a focused window instead of interrupting the splash. An answered person is not asked again.
+        if (hasFocus) runCatching { requestNotificationsIfNeeded(this, notificationPermission) }
     }
 
     @Deprecated("Screen stack is managed manually; Compose BackHandlers still get first say.")

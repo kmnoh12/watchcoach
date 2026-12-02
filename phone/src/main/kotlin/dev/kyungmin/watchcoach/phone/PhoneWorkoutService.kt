@@ -1,5 +1,7 @@
 package dev.kyungmin.watchcoach.phone
 
+import android.app.Activity
+import android.app.Application.ActivityLifecycleCallbacks
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -50,9 +52,14 @@ class PhoneWorkoutService : Service() {
     // Newest start request this instance has seen; idle stops are only valid against it.
     private var lastStartId = 0
     private var runtimeInitialized = false
+    private var openTargetTaskId = 0
+    private var mainActivity: MainActivity? = null
 
     override fun onCreate() {
         super.onCreate()
+        application.registerActivityLifecycleCallbacks(openTargetCallbacks)
+        // A notification posted before the first activity resumed follows the task that last showed the app.
+        openTargetTaskId = OpenTaskIds.lastShowingTaskId(this).coerceAtLeast(0)
         // Meet the foreground-start deadline before recovery can touch capture files or locks.
         createNotificationChannel()
         // onCreate has no startId: never cancel a queued foreground start before onStartCommand can acknowledge it.
@@ -228,10 +235,10 @@ class PhoneWorkoutService : Service() {
      * let that exception escape the main looper; durable commands remain in the outbox.
      */
     private fun promoteToForeground(): Boolean {
-        val promoted = promoteForegroundSafely {
-            startForeground(NOTIFICATION_ID, buildNotification())
-        }
-        return promoted
+        // A task assigned after onCreate points the first notification at the real task from its very start.
+        val taskId = currentTaskId()
+        if (taskId > 0) openTargetTaskId = taskId
+        return promoteForegroundSafely { startForeground(NOTIFICATION_ID, buildNotification()) }
     }
 
     private fun createNotificationChannel() {
@@ -245,13 +252,61 @@ class PhoneWorkoutService : Service() {
         )
     }
 
+    private fun currentTaskId(): Int = mainActivity?.taskId ?: 0
+
+    /** A resumed activity may not have its task assigned yet; a later resume or destroy records the real one. */
+    private fun recordAndRefresh() {
+        val taskId = currentTaskId()
+        if (taskId > 0) {
+            // A hidden app keeps this so an early start taps through to the task it last showed.
+            OpenTaskIds.remember(this, taskId)
+            refreshOpenTarget()
+        }
+    }
+
+    private val openTargetCallbacks = object : ActivityLifecycleCallbacks {
+        override fun onActivityCreated(activity: Activity, savedInstanceState: android.os.Bundle?) = Unit
+        override fun onActivityStarted(activity: Activity) = Unit
+        override fun onActivityDestroyed(activity: Activity) {
+            if (activity === mainActivity) mainActivity = null
+            recordAndRefresh()
+        }
+        override fun onActivityResumed(activity: Activity) {
+            if (activity is MainActivity) mainActivity = activity
+            recordAndRefresh()
+        }
+        override fun onActivityPaused(activity: Activity) = Unit
+        override fun onActivityStopped(activity: Activity) = Unit
+        override fun onActivitySaveInstanceState(activity: Activity, outState: android.os.Bundle) = Unit
+    }
+
     private fun buildNotification(): Notification = NotificationCompat.Builder(this, CHANNEL_ID)
         .setSmallIcon(android.R.drawable.ic_media_play)
         .setContentTitle("워치코치")
         .setContentText("워치 연결 상태를 유지하는 중")
         .setOngoing(true)
         .setCategory(NotificationCompat.CATEGORY_SERVICE)
+        .setContentIntent(openAppPendingIntent(this, openTargetTaskId))
         .build()
+
+    /**
+     * Keeps the notification pointed at MainActivity's task: while the app is hidden only its task id is known,
+     * and Android drops a notification whose own task has ended, so a stale task must not outlive the app.
+     */
+    private fun refreshOpenTarget() {
+        val taskId = currentTaskId()
+        if (taskId == openTargetTaskId) return
+        val stillTheSameTask = openTargetTaskId <= 0 || taskId == openTargetTaskId
+        openTargetTaskId = taskId
+        if (stillTheSameTask) {
+            runCatching { getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification()) }
+                .onFailure { Log.w("WatchCoachEvent", "notification open target update deferred", it) }
+            return
+        }
+        // The task it pointed at went away; its service dies with it, so do not leave a tap to a dead task behind.
+        runCatching { stopForStart(lastStartId) }
+            .onFailure { Log.w("WatchCoachEvent", "notification open target retired with the app task", it) }
+    }
 
     companion object {
         const val ACTION_PING = "dev.kyungmin.watchcoach.phone.PING"
