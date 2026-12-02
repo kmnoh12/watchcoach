@@ -195,10 +195,61 @@ def single_arm_lateral_raise(clip, overlay):
     add_lateral_raise_footplates(clip, overlay)
 
 
+def pulldown_front_plate(clip, overlay):
+    # Life Fitness Plate Loaded Pulldown (SPLPD): add the leaning chest pad and
+    # its front support column rising from the thigh-roller post, staying clear
+    # of the torso (min_y >= -0.170 for |x| <= 0.115, z in [0.85, 1.18]) and
+    # moving lever grips (|x| >= 0.212) across all frames.
+    tilt = Rotation.from_euler("x", 10.0, degrees=True)
+    pad_center = np.array([0.0, -0.235, 1.020])
+    pad_size = (0.210, 0.062, 0.300)
+    pad = make_chamfered_box("chest_pad", pad_center, pad_size, chamfer=0.016, rot=tilt)
+    add_shape(clip, overlay, pad, 4, (5, 5, 6), smooth=True)
+
+    # Matching upholstered inner panel (same two-tone kit cushion look as seat_pad)
+    inner_offset = tilt.apply([0.0, 0.004, 0.0])
+    inner = make_chamfered_box("chest_pad_face", pad_center + inner_offset,
+                               (0.194, 0.056, 0.282), chamfer=0.014, rot=tilt)
+    add_shape(clip, overlay, inner, 4, (31, 26, 22), smooth=True)
+
+    # Steel backing plate behind the cushion
+    backer_offset = tilt.apply([0.0, -0.036, 0.0])
+    backer = make_chamfered_box("chest_pad_backer", pad_center + backer_offset,
+                                (0.176, 0.014, 0.256), chamfer=0.003, rot=tilt)
+    add_shape(clip, overlay, backer, 1, CHARCOAL)
+
+    # Support column rising from the top of thigh_post_inner (y = -0.440, z = 0.766)
+    # and horizontal bridge back into chest_pad_backer
+    post_y = -0.440
+    arm_z = 1.025
+    upright = make_chamfered_box(
+        "chest_pad_post",
+        center=[0.0, post_y, (0.760 + arm_z + 0.022) / 2],
+        size=(0.044, 0.044, arm_z + 0.022 - 0.760),
+        chamfer=0.004,
+    )
+    add_shape(clip, overlay, upright, 1, COAT)
+
+    arm_y1 = float((pad_center + backer_offset)[1]) + 0.002
+    arm = make_chamfered_box(
+        "chest_pad_arm",
+        center=[0.0, (post_y + arm_y1) / 2, arm_z],
+        size=(0.042, arm_y1 - post_y, 0.042),
+        chamfer=0.004,
+    )
+    add_shape(clip, overlay, arm, 1, COAT)
+
+    # Diagonal brace under the chest-pad arm for structural stiffness (SPLPD arch feel)
+    brace = make_tube_obj("chest_pad_brace", [0.0, post_y, 0.875],
+                          [0.0, arm_y1 - 0.030, arm_z - 0.010], 0.032, [0, 0, 0])
+    add_shape(clip, overlay, brace, 1, COAT)
+
+
 FIXES = {
     "smith_shoulder_press": smith_shoulder_press,
     "lateral_raise_machine": lateral_raise_dual,
     "lateral_raise_machine~m=single": single_arm_lateral_raise,
+    "pulldown_machine~m=plate": pulldown_front_plate,
 }
 
 
