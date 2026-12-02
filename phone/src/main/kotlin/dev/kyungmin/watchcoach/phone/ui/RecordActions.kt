@@ -53,7 +53,10 @@ fun RecordMenuSheet(title: String, items: List<RecordMenuItem>, onSelect: (Int) 
     }
 }
 
-/** A completed set of a finished record, as typed text so a half-typed number is never rejected. */
+/**
+ * A completed set of a finished record, as typed text so a half-typed number is never rejected. [usePounds] shows and
+ * takes the weight in pounds (the unit the workout was finished in); storage stays in kilograms.
+ */
 class RecordEditRow(
     val exerciseIndex: Int,
     val setIndex: Int,
@@ -62,18 +65,33 @@ class RecordEditRow(
     val showsWeight: Boolean,
     weight: String,
     reps: String,
+    val usePounds: Boolean = false,
 ) {
     var weight by mutableStateOfText(weight)
     var reps by mutableStateOfText(reps)
     private val shownWeight = weight
 
+    val weightUnit: String get() = if (usePounds) "lb" else "kg"
+
     /**
-     * The weight to save. The sheet shows the stored kg rounded the app's way (a 50 lb machine stack is 22.6796 kg,
-     * shown as 22.7); an untouched field keeps the stored value so opening and saving never shifts a record.
+     * The weight to save in kg. The sheet shows the stored value rounded the app's way (a 50 lb machine stack is
+     * 22.6796 kg, shown as 50 lb, or 22.7 kg without pounds); an untouched field keeps the stored value so opening
+     * and saving never shifts a record.
      */
-    fun weightToSave(storedKg: Double?): Double? =
-        if (!showsWeight) null else if (weight == shownWeight) storedKg else weight.toDoubleOrNull()
+    fun weightToSave(storedKg: Double?): Double? = when {
+        !showsWeight -> null
+        weight == shownWeight -> storedKg
+        usePounds -> weight.toDoubleOrNull()?.div(POUNDS_PER_KG)
+        else -> weight.toDoubleOrNull()
+    }
 }
+
+/** 1 kg in pounds, the same factor the rest of the app uses. */
+internal const val POUNDS_PER_KG = 2.20462
+
+/** The weight text a record edit field starts with, in the unit that workout was finished in. */
+internal fun recordEditWeightText(storedKg: Double, usePounds: Boolean): String =
+    cleanWeightText(if (usePounds) storedKg * POUNDS_PER_KG else storedKg)
 
 /** Weight text used across the app: whole numbers as is, otherwise one decimal place. */
 internal fun cleanWeightText(value: Double): String =
@@ -98,7 +116,7 @@ fun RecordEditSheet(title: String, rows: List<RecordEditRow>, note: String?, onS
                     Text(row.label, color = KColors.Muted, fontSize = 14.sp, modifier = Modifier.width(52.dp))
                     if (row.showsWeight) {
                         RecordNumberField(row.weight, KeyboardType.Decimal, Modifier.weight(1f)) { row.weight = it }
-                        Text("kg", color = KColors.Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp, end = 12.dp))
+                        Text(row.weightUnit, color = KColors.Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp, end = 12.dp))
                     } else Spacer(Modifier.weight(1f))
                     RecordNumberField(row.reps, KeyboardType.Number, Modifier.weight(1f)) { row.reps = it }
                     Text("회", color = KColors.Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))

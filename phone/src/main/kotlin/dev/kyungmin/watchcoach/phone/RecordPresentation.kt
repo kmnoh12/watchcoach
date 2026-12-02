@@ -2,13 +2,13 @@ package dev.kyungmin.watchcoach.phone
 
 import dev.kyungmin.watchcoach.core.RecordHit
 import dev.kyungmin.watchcoach.core.RecordKind
+import dev.kyungmin.watchcoach.phone.ui.POUNDS_PER_KG
 import dev.kyungmin.watchcoach.phone.ui.RecordTier
 import dev.kyungmin.watchcoach.phone.ui.RecordUi
 import java.util.Locale
 
 /** Words a broken record for the screen, in the unit the user trains in. */
 object RecordPresentation {
-    private const val POUNDS_PER_KG = 2.20462
 
     fun record(name: String, hit: RecordHit, pounds: Boolean): RecordUi {
         val unit = if (pounds) POUNDS_PER_KG else 1.0

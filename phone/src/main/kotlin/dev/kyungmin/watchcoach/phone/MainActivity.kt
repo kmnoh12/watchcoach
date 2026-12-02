@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import dev.kyungmin.watchcoach.phone.ui.CalibrationActions
 import dev.kyungmin.watchcoach.phone.ui.RecordEditRow
 import dev.kyungmin.watchcoach.phone.ui.cleanWeightText
+import dev.kyungmin.watchcoach.phone.ui.recordEditWeightText
 import dev.kyungmin.watchcoach.phone.ui.freeWorkoutTitle
 import dev.kyungmin.watchcoach.phone.ui.RecordEditSheet
 import dev.kyungmin.watchcoach.phone.ui.RecordMenuItem
@@ -1270,12 +1271,19 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, "수정할 수 있는 세트가 없습니다", Toast.LENGTH_SHORT).show()
             return
         }
+        // The record page shows pounds for any workout with an exercise finished in lb.
+        val pounds = FinishedWorkoutStore(this).usePounds(evidence.snapshot.sessionId)
+        val rowPounds = { exerciseId: String ->
+            pounds || exerciseId in runCatching { WorkoutUnitStore(this).poundExercises(evidence.snapshot.sessionId) }
+                .getOrDefault(emptySet())
+        }
         val rows = editable.map {
             RecordEditRow(
                 it.exerciseIndex, it.setIndex, it.exerciseName.ifBlank { it.exerciseId }, "${it.setIndex + 1}세트",
                 showsWeight = it.weightKg != null,
-                weight = it.weightKg?.let(::cleanWeight).orEmpty(),
+                weight = it.weightKg?.let { kg -> recordEditWeightText(kg, rowPounds(it.exerciseId)) }.orEmpty(),
                 reps = (it.performedReps ?: 0).toString(),
+                usePounds = rowPounds(it.exerciseId),
             )
         }
         val note = if (editable.size < done.size) "원암·시간 운동 세트는 여기서 수정할 수 없습니다" else null
