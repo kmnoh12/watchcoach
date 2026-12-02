@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT))
 
 from fit_app3d_gd import TARGET_KEYS
 
-PLATE_KEYS = {"hack_squat", "leg_press_45", "seated_calf"}
+PLATE_KEYS = {"hack_squat", "leg_press_45", "single_leg_press", "seated_calf"}
 STACK_KEYS = {"leg_press_horizontal", "standing_calf", "glute_kickback_machine"}
 
 
@@ -85,7 +85,7 @@ def check_viewer_dir(viewer_dir: Path) -> int:
         for e in errors:
             print("  -", e)
         return 1
-    print("ALL 6 GROUP-GD CHECKS PASSED.")
+    print(f"ALL {len(TARGET_KEYS)} GROUP-GD CHECKS PASSED.")
     return 0
 
 

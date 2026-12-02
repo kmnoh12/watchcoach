@@ -70,19 +70,23 @@ def resolve_only(old, names):
     return keys
 
 
-def merge_converted(store, tree, tmp, keys):
+def merge_converted(store, tree, tmp, keys, old):
     """Put freshly converted clips (tmp, made with --clips) into the stage tree map."""
     for k in keys:
         for rel in (f"data/{k}.json", f"human_v5/{k}.bin"):
             tree[rel] = store.put((tmp / rel).read_bytes())
     new = {c["id"]: c for c in json.loads((tmp / "human_v5/manifest.json").read_text())["clips"]}
     obj, fmt, tail = json_format(store.get(tree["human_v5/manifest.json"]))
-    obj["clips"] = [new.get(c["id"], c) for c in obj["clips"]]
+    existing = {c["id"]: c for c in obj["clips"]}
+    existing.update(new)
+    order = [c["id"] for c in json.loads((old / "human_v5/manifest.json").read_text())["clips"]]
+    obj["clips"] = [existing[cid] for cid in order if cid in existing]
     tree["human_v5/manifest.json"] = store.put((json.dumps(obj, **fmt) + tail).encode())
     fit = json.loads((tmp / "hand_fit_report.json").read_text())
     obj, fmt, tail = json_format(store.get(tree["hand_fit_report.json"]))
-    obj = {k: fit.get(k, v) for k, v in obj.items()}
+    obj.update(fit)
     tree["hand_fit_report.json"] = store.put((json.dumps(obj, **fmt) + tail).encode())
+    tree["exercise_models.json"] = store.put((old / "exercise_models.json").read_bytes())
 
 
 def main():
@@ -114,6 +118,7 @@ def main():
     keys = list(sigs)
 
     record, why = None, None
+    added = set()
     if args.full:
         why = "--full"
     else:
@@ -122,16 +127,25 @@ def main():
             why = "no step record yet"
         elif not args.output.exists() or hash_tree(args.output) != record["final"]:
             why = "the phone bundle differs from the last recorded refresh"
-        elif set(record["conversion"]["clips"]) != set(keys):
-            why = "clips were added or removed in the master"
-        elif conversion_inputs(old, record["conversion"]["inputs"]["ext"]) != record["conversion"]["inputs"]:
-            if args.only:
-                # Only the named clips get the new converter; the record keeps the old inputs, so the next
-                # plain refresh still rebuilds everything.
-                print("[refresh] WARNING: a shared input of the hand conversion changed; --only reconverts just "
-                      "the named clips with it (run a plain refresh later to rebuild the rest)", flush=True)
-            else:
-                why = "a shared input of the hand conversion changed (rig, hand, base mesh or converter code)"
+        else:
+            old_keys = set(record["conversion"]["clips"])
+            added = set(keys) - old_keys
+            removed = old_keys - set(keys)
+            cur_inputs = conversion_inputs(old, record["conversion"]["inputs"]["ext"])
+            if removed:
+                why = "clips were removed in the master"
+            elif added and args.only and not (added <= resolve_only(old, args.only)):
+                why = "new clips in the master are outside --only"
+            elif cur_inputs != record["conversion"]["inputs"]:
+                if added and cur_inputs["ext"] == record["conversion"]["inputs"]["ext"]:
+                    pass  # master manifest clip_ids changed only because new clips were added
+                elif args.only:
+                    # Only the named clips get the new converter; the record keeps the old inputs, so the next
+                    # plain refresh still rebuilds everything.
+                    print("[refresh] WARNING: a shared input of the hand conversion changed; --only reconverts just "
+                          "the named clips with it (run a plain refresh later to rebuild the rest)", flush=True)
+                else:
+                    why = "a shared input of the hand conversion changed (rig, hand, base mesh or converter code)"
         if why:
             record = None
             if args.strict:
@@ -151,7 +165,7 @@ def main():
             inputs = json.loads((args.output / "v5_bundle_report.json").read_text())["refresh_inputs"]["clips"]
         except (KeyError, ValueError):
             inputs = record["conversion"]["clips"]
-        dirty = resolve_only(old, args.only) if args.only else {k for k in keys if sigs[k] != inputs.get(k)}
+        dirty = resolve_only(old, args.only) if args.only else ({k for k in keys if sigs[k] != inputs.get(k)} | added)
         stage.mkdir(parents=True)
         tree = dict(record["stage0"])
         if dirty:
@@ -160,10 +174,13 @@ def main():
                 sp.run([sys.executable, str(REPO / "tools/build_v5_hand_viewer_copy.py"), str(old), str(tmp),
                         "--blender", args.blender, "--workers", str(args.workers), "--clips", *sorted(dirty)],
                        check=True)
-                merge_converted(store, tree, tmp, dirty)
+                merge_converted(store, tree, tmp, dirty, old)
         clips = dict(record["conversion"]["clips"])
         clips.update({k: sigs[k] for k in dirty})
-        conversion = dict(inputs=record["conversion"]["inputs"], clips=clips)
+        conv_inputs = dict(record["conversion"]["inputs"])
+        if added:
+            conv_inputs["manifest"] = conversion_inputs(old, record["conversion"]["inputs"]["ext"])["manifest"]
+        conversion = dict(inputs=conv_inputs, clips=clips)
         disk.materialize(tree)
         print(f"[refresh] incremental: reconverted {len(dirty)} clip(s) {sorted(dirty)} "
               f"in {time.time() - started:.0f} s", flush=True)

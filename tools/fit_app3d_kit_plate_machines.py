@@ -58,6 +58,7 @@ TARGETS = [
     "viking_press",
     "smith_close_grip_bench_press",
     "smith_incline_bench_press",
+    "single_leg_press",
 ]
 # Plate machines an earlier upgrade already overlays in part (printed plates, some frame and pads):
 # the parts it left as flat gray JSON are appended to that overlay in the same kit finish.

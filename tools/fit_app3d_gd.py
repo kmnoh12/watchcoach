@@ -40,6 +40,7 @@ FOOT_TREAD = [0.11, 0.12, 0.13]
 TARGET_KEYS = [
     "hack_squat",
     "leg_press_45",
+    "single_leg_press",
     "leg_press_horizontal",
     "seated_calf",
     "standing_calf",
@@ -1062,9 +1063,16 @@ def build_glute_kickback(clip):
     return objs
 
 
+def build_single_leg_press(clip):
+    from fit_app3d_single_leg_press import build_equipment
+
+    return build_equipment(clip)
+
+
 BUILDERS = {
     "hack_squat": build_hack_squat,
     "leg_press_45": build_leg_press_45,
+    "single_leg_press": build_single_leg_press,
     "leg_press_horizontal": build_leg_press_horizontal,
     "seated_calf": build_seated_calf,
     "standing_calf": build_standing_calf,
