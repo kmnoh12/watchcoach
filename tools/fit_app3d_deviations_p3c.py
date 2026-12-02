@@ -109,6 +109,54 @@ def smith_shoulder_press(clip, overlay):
         add_shape(clip, overlay, tip, 1, CHARCOAL, bearing_name)
 
 
+def add_lateral_raise_footplates(clip, overlay):
+    # Gymleco 334 Standing Side Lateral: elevated left/right height-stepped
+    # footplates flanking the low central standing deck (|x| <= 0.180 for the
+    # user's feet), clearing rail_socket (y >= 0.217) and keeping the arm look
+    # and kit tower untouched.
+    deck_y0, deck_y1 = -0.470, 0.185
+    deck_z0, deck_z1 = 0.155, 0.185
+    tread_ys = np.linspace(-0.40, 0.12, 5)
+    for side, sign in (("l", -1.0), ("r", 1.0)):
+        cx = sign * 0.320
+        deck = make_chamfered_box(
+            f"step_footplate_{side}",
+            center=[cx, (deck_y0 + deck_y1) / 2, (deck_z0 + deck_z1) / 2],
+            size=(0.180, deck_y1 - deck_y0, deck_z1 - deck_z0),
+            chamfer=0.005,
+        )
+        add_shape(clip, overlay, deck, 2, CHARCOAL)
+        for ti, ty in enumerate(tread_ys):
+            tread = make_chamfered_box(
+                f"step_tread_{side}_{ti}",
+                center=[cx, float(ty), deck_z1 + 0.001],
+                size=(0.156, 0.026, 0.006),
+                chamfer=0.0015,
+            )
+            add_shape(clip, overlay, tread, 6, (4, 4, 5))
+        # Front and rear risers plus under-deck beam aligned over base_rail (|x| = 0.300)
+        rx = sign * 0.300
+        for tag, ry in (("front", -0.410), ("rear", 0.125)):
+            riser = make_chamfered_box(
+                f"step_riser_{side}_{tag}",
+                center=[rx, ry, (0.078 + deck_z0 + 0.002) / 2],
+                size=(0.044, 0.044, deck_z0 + 0.002 - 0.078),
+                chamfer=0.004,
+            )
+            add_shape(clip, overlay, riser, 1, COAT)
+        rail = make_chamfered_box(
+            f"step_beam_{side}",
+            center=[rx, (-0.410 + 0.125) / 2, (0.127 + deck_z0 + 0.002) / 2],
+            size=(0.040, 0.125 - (-0.410), deck_z0 + 0.002 - 0.127),
+            chamfer=0.003,
+        )
+        add_shape(clip, overlay, rail, 1, COAT)
+
+
+def lateral_raise_dual(clip, overlay):
+    add_lateral_raise_footplates(clip, overlay)
+
+
 def single_arm_lateral_raise(clip, overlay):
     # Gymleco 334 keeps both left and right handles/levers on the frame even
     # when used single-arm. Append the parked (-x) handle/lever/cam/bearing
@@ -144,10 +192,12 @@ def single_arm_lateral_raise(clip, overlay):
             twin["m"][0][13] = round(twin["m"][0][13] + dy, 6)
         overlay.setdefault("covered", {})[str(len(clip.raw["objects"]))] = twin["name"]
         clip.raw["objects"].append(twin)
+    add_lateral_raise_footplates(clip, overlay)
 
 
 FIXES = {
     "smith_shoulder_press": smith_shoulder_press,
+    "lateral_raise_machine": lateral_raise_dual,
     "lateral_raise_machine~m=single": single_arm_lateral_raise,
 }
 
