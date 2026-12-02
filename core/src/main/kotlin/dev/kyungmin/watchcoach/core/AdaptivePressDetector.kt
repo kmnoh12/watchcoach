@@ -10,6 +10,10 @@ internal class AdaptivePressDetector(
     private val helper: Boolean = false,
     private val rejectMidStrokePlacement: Boolean = false,
     private val gravityMode: GravityMode = GravityMode.NONE,
+    // translation-press v5, flat machine bench (handles start at the chest): accept the watch's own
+    // start-gate window (up to 0.9 rad/s) as the gravity reference, count a rep only as a press
+    // against gravity followed by its lowering, and not a press answered by only part of a return.
+    private val watchPrime: Boolean = false,
 ) {
     enum class GravityMode { NONE, QUIET_START, PREPARED }
 
@@ -27,6 +31,12 @@ internal class AdaptivePressDetector(
         private const val REST_GAP_MS = 150L
         private const val RETURN_ACCEL_CAP = 0.10
         private const val RETURN_ACCEL_FRACTION = 0.25
+        private const val WATCH_PRIME_MIN_NS = 800_000_000L
+        private const val WATCH_PRIME_MIN_SAMPLES = 20
+        private const val WATCH_PRIME_MAX_GYRO = 1.0
+        private const val WATCH_PRIME_MAX_SPREAD = 1.5
+        private const val STALL_RETURN_FRACTION = 0.5
+        private const val UPWARD_PRESS = 0.3
     }
 
     private val quick = if (helper || !recoverRapid) null else AdaptivePressDetector(
@@ -36,6 +46,7 @@ internal class AdaptivePressDetector(
         helper = true,
         rejectMidStrokePlacement = rejectMidStrokePlacement,
         gravityMode = gravityMode,
+        watchPrime = watchPrime,
     )
     // Only a quiet start can establish gravity and gyro bias. A recording opened mid-stroke
     // keeps the original travel estimate rather than treating its first acceleration as gravity.
@@ -534,6 +545,53 @@ internal class AdaptivePressDetector(
                 advanceBaseline(s, stepFromRest / 1e9)
             }
         }
+        if (watchPrime && !hasGravity && primeFromWatchWindow(samples)) opening = false
+    }
+
+    // The watch's start gate passes a hand that still wobbles. Rotate every accelerometer reading of
+    // the last uninterrupted window into the final sample's frame with the gyro and average: wrist
+    // rotation then cancels, and only gravity plus small linear jitter remains. Bias is left at zero.
+    private fun primeFromWatchWindow(samples: Iterable<SensorSample>): Boolean {
+        val run = ArrayList<SensorSample>()
+        for (x in samples) {
+            if (!usable(x) || sqrt(x.gyroscopeX.toDouble().pow(2) + x.gyroscopeY.toDouble().pow(2) +
+                    x.gyroscopeZ.toDouble().pow(2)) > WATCH_PRIME_MAX_GYRO) { run.clear(); continue }
+            if (run.isNotEmpty() && x.timestampNs - run.last().timestampNs !in 1..REST_GAP_MS * 1_000_000L) run.clear()
+            run.add(x)
+        }
+        if (run.size < WATCH_PRIME_MIN_SAMPLES || run.last().timestampNs - run.first().timestampNs < WATCH_PRIME_MIN_NS) return false
+        val held = ArrayList<DoubleArray>()
+        var prev = run.first().timestampNs
+        for (x in run) {
+            val dt = (x.timestampNs - prev) / 1e9
+            prev = x.timestampNs
+            val wx = x.gyroscopeX.toDouble(); val wy = x.gyroscopeY.toDouble(); val wz = x.gyroscopeZ.toDouble()
+            val rate = sqrt(wx * wx + wy * wy + wz * wz)
+            if (rate > 1e-8 && dt > 0) {
+                val angle = rate * dt; val c = cos(angle); val k = sin(angle) / rate
+                for (v in held) {
+                    val bx = v[0]; val by = v[1]; val bz = v[2]
+                    val d = (1 - c) * (wx * bx + wy * by + wz * bz) / (rate * rate)
+                    v[0] = c * bx - k * (wy * bz - wz * by) + d * wx
+                    v[1] = c * by - k * (wz * bx - wx * bz) + d * wy
+                    v[2] = c * bz - k * (wx * by - wy * bx) + d * wz
+                }
+            }
+            held.add(doubleArrayOf(x.accelerationX.toDouble(), x.accelerationY.toDouble(), x.accelerationZ.toDouble()))
+        }
+        val m = DoubleArray(3) { c -> held.sumOf { it[c] } / held.size }
+        val spread = sqrt(held.sumOf { v -> (0..2).sumOf { (v[it] - m[it]).pow(2) } } / held.size)
+        if (abs(sqrt(m.sumOf { it * it }) - 9.80665) > 0.65 || spread > WATCH_PRIME_MAX_SPREAD) return false
+        m.copyInto(restMean)
+        gyroBias.fill(0.0)
+        useRestGravity()
+        return true
+    }
+
+    /** Component of the learned travel axis along measured up (a resting accelerometer reads up). */
+    private fun upness(): Double {
+        val n = sqrt(base.sumOf { it * it })
+        return if (n > 1e-6) (0..2).sumOf { axis[it] * base[it] } / n else 0.0
     }
 
     private fun usable(s: SensorSample) = s.timestampNs > 0 && s.sensorAccuracy != 0 &&
@@ -696,11 +754,16 @@ internal class AdaptivePressDetector(
             sign = 0
             if (l.end - l.start in 160_000_000L..4_500_000_000L && l.area >= max(0.032, RELATIVE_LOBE * typical)) {
                 val p = first
+                // A press answered by only a fraction of a return is a sticking point mid-press, or the hand
+                // leaving the handles after the set. The resumed press pairs with its own lowering instead.
+                val partialReturn = p != null && watchPrime && bench && hasGravity && repCount >= 2 &&
+                    direction == p.sign && l.sign != p.sign && l.area < STALL_RETURN_FRACTION * p.area
                 if (direction == 0 || l.sign == direction) first = l
-                if (p != null && p.sign != l.sign && l.start - p.end < MAX_FIRST_LOBE_LAG_NS &&
+                if (p != null && !partialReturn && p.sign != l.sign && l.start - p.end < MAX_FIRST_LOBE_LAG_NS &&
                     l.end - p.start in 650_000_000L..8_000_000_000L &&
                     min(l.area, p.area) >= (if (repCount == 0) INITIAL_BALANCE else 0.13) * max(l.area, p.area) &&
-                    l.area + p.area >= 0.13 && (direction == 0 || direction == p.sign)
+                    l.area + p.area >= 0.13 && (direction == 0 || direction == p.sign) &&
+                    !(watchPrime && bench && direction == 0 && hasGravity && p.sign * upness() < -UPWARD_PRESS)
                 ) {
                     first = null
                     if ((shockNs >= 0 && p.start < shockNs && shockNs < l.start && lastRep < shockNs && shockNs - lastRep < 650_000_000L) ||

@@ -17,6 +17,8 @@ import org.junit.jupiter.api.Test
  *    Workout captures do not store that hold (only paired-reference/start-direction captures do), so it is
  *    rebuilt from the capture's own leading gate-stable samples, mirrored back in time to end one sample period
  *    before the first counted sample. Every capture sample is still counted as before. Empty = no prime.
+ *    `wobble` is the same hold rotated ±3° about a horizontal axis at 1.5 Hz (gyro peak 0.5 rad/s, inside the
+ *    watch gate's 0.9 rad/s) with small linear jitter: what a real hand on the handles hands over.
  * 7. A tracking profile id (e.g. `cycle-axis-return-family-v13`) replays a saved version instead of the current one.
  */
 class VirtualWatchRealCaptureReplayTest {
@@ -34,7 +36,7 @@ class VirtualWatchRealCaptureReplayTest {
                 val resolved = ExerciseTrackingProfiles.resolve(exercise)
                 val legacy = if (fields.getOrNull(4) == "legacy") resolved.copy(exerciseId = "legacy_probe") else resolved
                 val prepare = fields.getOrNull(5).orEmpty()
-                require(prepare.isEmpty() || prepare == "hold") { "Unknown prepare mode $prepare" }
+                require(prepare.isEmpty() || prepare == "hold" || prepare == "wobble") { "Unknown prepare mode $prepare" }
                 val profile = fields.getOrNull(6)?.takeIf { it.isNotBlank() }?.let { legacy.copy(id = it) } ?: legacy
                 val detector = ProfiledMotionRepDetector(profile)
                 val countingStart = startText.toLongOrNull() ?: 0L
@@ -50,9 +52,9 @@ class VirtualWatchRealCaptureReplayTest {
                 counted.forEach { sample ->
                     if (!started) {
                         detector.beginCounting(); started = true
-                        if (prepare == "hold") {
+                        if (prepare == "hold" || prepare == "wobble") {
                             val hold = preparationHold(profile, counted)
-                            detector.prime(hold.samples)
+                            detector.prime(if (prepare == "wobble") wobble(hold.samples) else hold.samples)
                             holdInfo = " hold=${hold.samples.size} lead=${hold.leadSamples}"
                         }
                     }
@@ -93,6 +95,27 @@ class VirtualWatchRealCaptureReplayTest {
             pattern[if (m < pattern.size) m else cycle - m].copy(timestampNs = firstNs - (size - i) * periodNs)
         }
         return PreparationHold(samples, lead.size)
+    }
+
+    private fun wobble(samples: List<SensorSample>): List<SensorSample> {
+        val endNs = samples.last().timestampNs
+        val g = samples.last().let { doubleArrayOf(it.accelerationX.toDouble(), it.accelerationY.toDouble(), it.accelerationZ.toDouble()) }
+        // Horizontal axis: perpendicular to the measured gravity.
+        val e = if (Math.abs(g[0]) < Math.abs(g[1])) doubleArrayOf(1.0, 0.0, 0.0) else doubleArrayOf(0.0, 1.0, 0.0)
+        val u0 = doubleArrayOf(g[1] * e[2] - g[2] * e[1], g[2] * e[0] - g[0] * e[2], g[0] * e[1] - g[1] * e[0])
+        val un = Math.sqrt(u0.sumOf { it * it }); val u = u0.map { it / un }
+        val f = 1.5; val amp = 0.5 / (2 * Math.PI * f)
+        return samples.mapIndexed { i, s ->
+            val t = (s.timestampNs - endNs) / 1e9
+            val th = amp * Math.sin(2 * Math.PI * f * t); val rate = amp * 2 * Math.PI * f * Math.cos(2 * Math.PI * f * t)
+            val a = doubleArrayOf(s.accelerationX.toDouble(), s.accelerationY.toDouble(), s.accelerationZ.toDouble())
+            val c = Math.cos(th); val k = Math.sin(th); val d = (1 - c) * (u[0] * a[0] + u[1] * a[1] + u[2] * a[2])
+            val x = DoubleArray(3) { j -> c * a[j] + k * (u[(j + 1) % 3] * a[(j + 2) % 3] - u[(j + 2) % 3] * a[(j + 1) % 3]) + d * u[j] }
+            val jitter = .08 * Math.sin(i * .37)
+            s.copy(accelerationX = (x[0] + jitter).toFloat(), accelerationY = (x[1] - jitter).toFloat(), accelerationZ = x[2].toFloat(),
+                gyroscopeX = (s.gyroscopeX - rate * u[0]).toFloat(), gyroscopeY = (s.gyroscopeY - rate * u[1]).toFloat(),
+                gyroscopeZ = (s.gyroscopeZ - rate * u[2]).toFloat())
+        }
     }
 
     private companion object {

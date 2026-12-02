@@ -248,4 +248,99 @@ class MachineBenchTravelTest {
         assertEquals(dip, offsets("machine_dip", 4))
         assertEquals(dip, offsets("machine_dip", 5))
     }
+
+    // The watch hands over its last 1.2 s of start-gate samples, which allow up to 0.9 rad/s, not a
+    // still hold. Rotate the preparation about a horizontal axis: gyro and accelerometer stay consistent.
+    private fun wobble(samples: List<SensorSample>, prep: Int = 150, peakGyro: Double = 0.5): List<SensorSample> {
+        val f = 1.5
+        val amp = peakGyro / (2 * PI * f)
+        val ux = 1 / Math.sqrt(2.0); val uy = ux
+        return samples.mapIndexed { i, s ->
+            if (i >= prep) return@mapIndexed s
+            val t = (i - prep) * .02
+            val th = amp * sin(2 * PI * f * t)
+            val rate = amp * 2 * PI * f * cos(2 * PI * f * t)
+            val ax = s.accelerationX.toDouble(); val ay = s.accelerationY.toDouble(); val az = s.accelerationZ.toDouble()
+            val c = cos(th); val k = sin(th); val d = (1 - c) * (ux * ax + uy * ay)
+            // Rodrigues: v cos + (u x v) sin + u (u.v)(1 - cos), u = (ux, uy, 0).
+            val rx = c * ax + k * (uy * az) + d * ux
+            val ry = c * ay + k * (-ux * az) + d * uy
+            val rz = c * az + k * (ux * ay - uy * ax)
+            val jitter = .08 * sin(i * .37)
+            s.copy(accelerationX = (rx + jitter).toFloat(), accelerationY = (ry - jitter).toFloat(), accelerationZ = rz.toFloat(),
+                gyroscopeX = (s.gyroscopeX - rate * ux).toFloat(), gyroscopeY = (s.gyroscopeY - rate * uy).toFloat())
+        }
+    }
+
+    @Test fun watchPreparationWithWristWobbleStillSetsThePressDirection() {
+        val half = 65
+        for ((exercise, pitch) in listOf("flat_machine_bench_press" to -15.0, "flat_machine_bench_press" to -60.0)) {
+            val samples = wobble(rail(half, pitch, 12, travel = .368, slope = 30.0))
+            val old = replay(samples, version = 4, exercise = exercise)
+            assertTrue(old.isEmpty() || old.first() > samples[150 + 2 * half].timestampNs + 250_000_000L,
+                "reproduce v4: a wobbling watch hold gives no gravity, so the first press pairs with the next ($exercise)")
+            val current = replay(samples, exercise = exercise)
+            assertEquals(12, current.size, exercise)
+            current.forEachIndexed { i, emitted ->
+                val turn = samples[150 + (2 * i + 1) * half].timestampNs
+                val end = samples[150 + (2 * i + 2) * half].timestampNs
+                assertTrue(emitted in turn..(end + 250_000_000L), "$exercise rep ${i + 1} emitted ${(emitted - end) / 1_000_000} ms from return")
+            }
+            // A still hold keeps its previous result exactly.
+            val still = rail(half, pitch, 12, travel = .368, slope = 30.0)
+            assertEquals(replay(still, version = 4, exercise = exercise), replay(still, exercise = exercise), exercise)
+        }
+    }
+
+    // Straight moves along a rail (70° default) with a still wrist: each (travel m, steps) leg starts and ends at rest.
+    private fun legs(vararg moves: Pair<Double, Int>, slope: Double = 70.0): List<SensorSample> {
+        val railAngle = Math.toRadians(slope)
+        val accel = ArrayList<Double>()
+        repeat(150) { accel.add(0.0) }
+        for ((travel, steps) in moves) {
+            val seconds = steps * .02
+            for (j in 0 until steps) accel.add(travel * 2 * PI * sin(2 * PI * j / steps) / (seconds * seconds))
+        }
+        repeat(150) { accel.add(0.0) }
+        return accel.mapIndexed { i, a ->
+            SensorSample((i + 1) * 20_000_000L, (cos(railAngle) * a).toFloat(), 0f, (sin(railAngle) * a + 9.80665).toFloat(),
+                0f, 0f, 0f, 3)
+        }
+    }
+
+    @Test fun handLeavingTheBarAfterTheSetAndAStickingPointAreNotExtraReps() {
+        val rep = arrayOf(.36 to 60, -.36 to 62)
+        fun ends(moves: List<Pair<Double, Int>>): List<Long> {
+            var at = 150; val out = ArrayList<Long>()
+            for ((travel, steps) in moves) { at += steps; if (travel < -.2) out.add(at * 20_000_000L) }
+            return out
+        }
+        // Eight reps, then a slow one-way 12 cm lift of the hand off the handles.
+        val set = (1..8).flatMap { rep.toList() } + listOf(.12 to 70)
+        val samples = wobble(legs(*set.toTypedArray()))
+        assertEquals(9, replay(samples, version = 4).size, "reproduce v4: one-way lift after the set counted")
+        val current = replay(samples)
+        assertEquals(8, current.size)
+        ends(set).zip(current).forEach { (end, t) -> assertTrue(t in end - 700_000_000L..end + 250_000_000L, "${t - end}") }
+        // Rep 6 sticks: 14 cm, a 0.26 s stop, then 22 cm more, then the full lowering.
+        val grind = (1..5).flatMap { rep.toList() } + listOf(.14 to 27, 0.0 to 13, .22 to 50, -.36 to 62) +
+            (1..2).flatMap { rep.toList() }
+        val g = replay(wobble(legs(*grind.toTypedArray())))
+        assertEquals(8, g.size, "a sticking point is one rep")
+        ends(grind).zip(g).forEach { (end, t) -> assertTrue(t in end - 700_000_000L..end + 250_000_000L, "${t - end}") }
+    }
+
+    @Test fun aLeaningWatchHoldStillCountsEachLoweringNotTheNextPress() {
+        // The hand leans on the handles during the watch's hold: 1.2 m/s² of steady side load
+        // tilts the averaged gravity by about 7°. The first lowering must not be paired with the next press.
+        val rep = arrayOf(.36 to 60, -.36 to 62)
+        val clean = legs(*(1..8).flatMap { rep.toList() }.toTypedArray(), slope = 30.0)
+        val samples = wobble(clean).mapIndexed { i, s -> if (i >= 150) s else
+            s.copy(accelerationX = s.accelerationX + 1.2f, accelerationZ = s.accelerationZ - .073f) }
+        fun inReturn(t: Long) = (0 until 8).any { r ->
+            t in (150 + 122 * r + 60) * 20_000_000L..(150 + 122 * (r + 1)) * 20_000_000L + 250_000_000L }
+        val current = replay(samples)
+        assertTrue(current.size >= 7, "${current.size}")
+        current.forEach { assertTrue(inReturn(it), "count at ${it / 1_000_000} ms is not in a lowering") }
+    }
 }

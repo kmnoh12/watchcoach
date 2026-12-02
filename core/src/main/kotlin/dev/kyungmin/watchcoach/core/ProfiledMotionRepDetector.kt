@@ -23,7 +23,7 @@ enum class MotionFamily {
             FLEXION_EXTENSION -> "flexion-extension-pose-v5"
             PRESS_RETURN -> "press-return-family-v8"
             VERTICAL_PRESS_RETURN -> "vertical-press-return-family-v2"
-            TRANSLATION_PRESS_RETURN -> "translation-press-return-family-v4"
+            TRANSLATION_PRESS_RETURN -> "translation-press-return-family-v5"
             PULL_RETURN -> "pull-return-family-v5"
             MULTI_AXIS_RETURN -> "multi-axis-return-family-v4"
             ARC_RETURN -> "arc-return-family-v1"
@@ -49,7 +49,7 @@ enum class MotionFamily {
             "press-return-family-v7")) ||
         (this == PULL_RETURN && id == "pull-return-family-v4") ||
         (this == TRANSLATION_PRESS_RETURN && id in setOf("translation-press-return-family-v1",
-            "translation-press-return-family-v2", "translation-press-return-family-v3")) ||
+            "translation-press-return-family-v2", "translation-press-return-family-v3", "translation-press-return-family-v4")) ||
         (this == CYCLE_AXIS_RETURN && id in setOf(
             "cycle-axis-return-family-v2", "cycle-axis-return-family-v3", "cycle-axis-return-family-v4",
             "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7",
@@ -203,15 +203,19 @@ class ProfiledMotionRepDetector(
             algorithmId != "translation-press-return-family-v1",
         gravityMode = when {
             profile.exerciseId == "flat_machine_bench_press" &&
-                algorithmId in setOf("translation-press-return-family-v3", "translation-press-return-family-v4") ->
+                algorithmId in setOf("translation-press-return-family-v3", "translation-press-return-family-v4",
+                    "translation-press-return-family-v5") ->
                 AdaptivePressDetector.GravityMode.QUIET_START
-            algorithmId == "translation-press-return-family-v4" && profile.exerciseId in PREPARED_BENCH_PRESSES ->
+            algorithmId in setOf("translation-press-return-family-v4", "translation-press-return-family-v5") &&
+                profile.exerciseId in PREPARED_BENCH_PRESSES ->
                 AdaptivePressDetector.GravityMode.PREPARED
             algorithmId in setOf("press-return-family-v5", "press-return-family-v6", "press-return-family-v7", "press-return-family-v8") &&
                 profile.exerciseId in MACHINE_CHEST_PRESSES ->
                 AdaptivePressDetector.GravityMode.PREPARED
             else -> AdaptivePressDetector.GravityMode.NONE
         },
+        // Handles start at the chest, so a set opens with a press and ends after a lowering.
+        watchPrime = algorithmId == "translation-press-return-family-v5" && profile.exerciseId == "flat_machine_bench_press",
     ) else null
     val rackSettled: Boolean get() = press?.rackSettled == true
     // Note #43: machine chest presses release a rep while the handles are still braking; from press v8 the cue waits
