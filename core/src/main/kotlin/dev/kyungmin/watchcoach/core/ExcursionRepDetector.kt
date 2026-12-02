@@ -21,6 +21,8 @@ internal class ExcursionRepDetector(
     private val profile: ExerciseTrackingProfile,
     /** Sign of the watch X axis that points from the elbow toward the hand (+1 or -1); see [ForearmAxis]. */
     private val handwardX: Int = ForearmAxis.DEFAULT_HANDWARD_X,
+    /** Pull-return v5: [finishOpenReturn] may count a pulldown whose return was cut off by the end of the set. */
+    private val countSetEndReturn: Boolean = false,
 ) {
     private data class Point(val t: Long, val g: DoubleArray, val a: DoubleArray)
 
@@ -52,6 +54,8 @@ internal class ExcursionRepDetector(
     private var flipGuardNs = Long.MIN_VALUE
     private var lastRepIntervalNs = 0L
     private val pending = ArrayDeque<ProfiledMotionRepEvent>()
+    /** The pulldown still on its way back up at the last analysis, when it already came back at least halfway. */
+    private var openReturn: ProfiledMotionRepEvent? = null
 
     val candidateStartNs: Long? get() = null
 
@@ -60,7 +64,7 @@ internal class ExcursionRepDetector(
         gBias.fill(0.0); gPos.fill(0.0); gSmooth.fill(0.0)
         gravInit = false; grav.fill(0.0); aBias.fill(0.0); aPos.fill(0.0); aSmooth.fill(0.0)
         hasSample = false; lastNs = 0L; analyzedNs = Long.MIN_VALUE; deliveredNs = Long.MIN_VALUE
-        gAxis = null; aAxis = null; maxGyroRate = 0.0; period = 2.5; primeEndNs = Long.MIN_VALUE; flipGuardNs = Long.MIN_VALUE; lastRepIntervalNs = 0L; pending.clear()
+        gAxis = null; aAxis = null; maxGyroRate = 0.0; period = 2.5; primeEndNs = Long.MIN_VALUE; flipGuardNs = Long.MIN_VALUE; lastRepIntervalNs = 0L; pending.clear(); openReturn = null
     }
 
     /**
@@ -78,6 +82,7 @@ internal class ExcursionRepDetector(
         flipGuardNs = Long.MIN_VALUE
         lastRepIntervalNs = 0L
         pending.clear()
+        openReturn = null
     }
 
     fun prime(samples: Iterable<SensorSample>) {
@@ -146,7 +151,20 @@ internal class ExcursionRepDetector(
         return pending.removeFirstOrNull()
     }
 
+    /**
+     * Set end (pulldowns from pull-return v5): the last pull is done and the handle is on its way back up when the
+     * set ends, so the return that would close it never comes (mag-grip lat pulldown 2026-11-21 set 2, note #39).
+     * It counts when the hand already came back at least half of its pull. Called once, on a set the lifter ends.
+     */
+    fun finishOpenReturn(): ProfiledMotionRepEvent? {
+        val open = openReturn?.takeIf { countSetEndReturn && pending.isEmpty() } ?: return null
+        openReturn = null
+        deliveredNs = open.endTimestampNs
+        return open
+    }
+
     private fun analyze() {
+        openReturn = null
         val history = points.toList()
         val n = history.size
         if (n < 10 || maxGyroRate < profile.minimumFeatureRate) return
@@ -371,6 +389,45 @@ internal class ExcursionRepDetector(
                 low = value; high = value; lowIndex = i; highIndex = i; returning = false
             }
         }
+        // Only an upward-oriented pulldown axis says which half is the return (+v up).
+        if (countSetEndReturn && gravityOriented && high - low >= threshold && lowIndex < highIndex) {
+            // The excursion is velocity-like: its negative lobe is the pull, the positive lobe after it the return.
+            var pullStart = lowIndex
+            while (pullStart > scanStart && raw[pullStart - 1] < 0.0) pullStart--
+            var pulled = 0.0
+            var returned = 0.0
+            var crossed = false
+            for (i in pullStart until n) {
+                if (!crossed && raw[i] >= 0.0 && i > lowIndex) crossed = true
+                if (!crossed) pulled -= minOf(raw[i], 0.0) else returned += max(raw[i], 0.0)
+            }
+            val start = history[lowIndex].t
+            val rawTurn = history[highIndex].t
+            val end = history[n - 1].t
+            val minSepNs = (max(minSepS, period * sepFrac) * 1e9).toLong()
+            // A cut-off rep is never longer than one full rep cycle of this set. A slow pull after the last rep
+            // (lowering the stack to re-rack, lat pulldown 2026-11-04 set 4: 3.0 s against a 2.6 s cycle) is not a rep.
+            if (crossed && pulled > 0.0 && returned >= SET_END_RETURN_FRACTION * pulled &&
+                lastRepIntervalNs > 0L && end - start <= lastRepIntervalNs &&
+                start < rawTurn && rawTurn < end && end > primeEndNs &&
+                end - start >= profile.minimumRepMs * 1_000_000L &&
+                end - start <= profile.maximumRepMs * 1_000_000L &&
+                (deliveredNs == Long.MIN_VALUE || start > deliveredNs && end - deliveredNs >= minSepNs) && end >= flipGuardNs
+            ) {
+                val durMs = (end - start) / 1_000_000L
+                val disp = 2.0 * (high - low)
+                openReturn = ProfiledMotionRepEvent(
+                    startTimestampNs = start,
+                    turnaroundTimestampNs = (rawTurn - 220_000_000L).coerceIn(start + 1_000_000L, (start + end) / 2L - 1_000_000L),
+                    endTimestampNs = end,
+                    durationMs = durMs,
+                    peakMotionRate = disp / (durMs / 1000.0).coerceAtLeast(0.2),
+                    motionDisplacement = disp,
+                    trajectorySpread = profile.minimumTrajectorySpread.coerceAtLeast(0.05),
+                    confidence = 0.90,
+                )
+            }
+        }
     }
 
     private companion object {
@@ -394,6 +451,9 @@ internal class ExcursionRepDetector(
 
         /** A cut-short return still counts when it covered this share of its pull before the next pull began. */
         const val SHORT_RETURN_FRACTION = 0.5
+
+        /** A pulldown return cut off by the end of the set counts once it covered this share of its pull. */
+        const val SET_END_RETURN_FRACTION = 0.5
     }
 }
 

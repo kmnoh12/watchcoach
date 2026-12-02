@@ -24,7 +24,7 @@ enum class MotionFamily {
             PRESS_RETURN -> "press-return-family-v7"
             VERTICAL_PRESS_RETURN -> "vertical-press-return-family-v2"
             TRANSLATION_PRESS_RETURN -> "translation-press-return-family-v4"
-            PULL_RETURN -> "pull-return-family-v4"
+            PULL_RETURN -> "pull-return-family-v5"
             MULTI_AXIS_RETURN -> "multi-axis-return-family-v4"
             ARC_RETURN -> "arc-return-family-v1"
             FOREARM_ROTATION -> "forearm-rotation-family-v4"
@@ -36,7 +36,8 @@ enum class MotionFamily {
     val legacyAlgorithmId: String?
         get() = when (this) {
             PRESS_RETURN -> "press-return-family-v3"
-            PULL_RETURN, MULTI_AXIS_RETURN, FOREARM_ROTATION -> sharedAlgorithmId.removeSuffix("v4") + "v3"
+            PULL_RETURN -> "pull-return-family-v3"
+            MULTI_AXIS_RETURN, FOREARM_ROTATION -> sharedAlgorithmId.removeSuffix("v4") + "v3"
             CYCLE_AXIS_RETURN -> "cycle-axis-return-family-v1"
             else -> null
         }
@@ -44,6 +45,7 @@ enum class MotionFamily {
     fun supportsAlgorithm(id: String): Boolean = id == sharedAlgorithmId || id == legacyAlgorithmId ||
         (this == VERTICAL_PRESS_RETURN && id == "vertical-press-return-family-v1") ||
         (this == PRESS_RETURN && id in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6")) ||
+        (this == PULL_RETURN && id == "pull-return-family-v4") ||
         (this == TRANSLATION_PRESS_RETURN && id in setOf("translation-press-return-family-v1",
             "translation-press-return-family-v2", "translation-press-return-family-v3")) ||
         (this == CYCLE_AXIS_RETURN && id in setOf(
@@ -267,9 +269,13 @@ class ProfiledMotionRepDetector(
     private val arcCounter = if (profile.family == MotionFamily.ARC_RETURN) ForearmRotationRepDetector(profile) else null
     private val excursionCounter = if (press == null && !legacyLobes &&
         (algorithmId == profile.family.sharedAlgorithmId ||
-            profile.family == MotionFamily.PRESS_RETURN && algorithmId in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6")) &&
+            profile.family == MotionFamily.PRESS_RETURN && algorithmId in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6") ||
+            profile.family == MotionFamily.PULL_RETURN && algorithmId == "pull-return-family-v4") &&
         profile.family in setOf(MotionFamily.PULL_RETURN, MotionFamily.MULTI_AXIS_RETURN, MotionFamily.PRESS_RETURN)
-    ) ExcursionRepDetector(profile, handwardX) else null
+    ) ExcursionRepDetector(profile, handwardX,
+        // v5: a lifter-ended pulldown set counts the last return already past halfway (ENGINE_COMPLAINTS #3).
+        countSetEndReturn = algorithmId == "pull-return-family-v5" && profile.family == MotionFamily.PULL_RETURN,
+    ) else null
     private val cueScheduler = UnifiedCueScheduler(
         family = profile.family,
         returnScale = RepCueDelay.returnScale(profile.exerciseId),
@@ -414,6 +420,7 @@ class ProfiledMotionRepDetector(
 
     fun finish(): ProfiledMotionRepEvent? {
         arcCounter?.let { return it.finish()?.asProfiledEvent() }
+        excursionCounter?.let { return it.finishOpenReturn() } // null unless a v5 pulldown return was cut off
         if (press != null || translationCounter != null || verticalCounter != null || rowReturnStopCounter != null || cycleCounter != null || hingeCounter != null || chinCounter != null || gobletCounter != null || excursionCounter != null) return null
         if (poseCounter != null) return null // A partial return never becomes a rep when the set ends.
         if (!legacyLobes) { resetAll(); return null } // Only observed quiet/reversal closes a new-engine lobe.
