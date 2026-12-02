@@ -14,6 +14,9 @@ internal data class RoutineLibrary(
 )
 
 /** One transaction for definitions and plans; a failed read never permits a default overwrite. */
+/** A routine taken out of the library, with the list position it held so an undo can put it back there. */
+internal data class RemovedRoutine(val routine: WorkoutRoutine, val index: Int)
+
 internal class RoutineLibraryStore(
     file: File,
     private val write: (FileOutputStream, ByteArray) -> Unit = { stream, bytes -> stream.write(bytes) },
@@ -35,10 +38,49 @@ internal class RoutineLibraryStore(
         }.also { readable = it.isSuccess }
     }
 
-    fun save(library: RoutineLibrary): Result<Unit> = synchronized(lock) { runCatching {
+    fun save(library: RoutineLibrary): Result<Unit> = saveWith { library }
+
+    /**
+     * Saves [edit] applied to the library as stored right now, so the caller's list never needs a second copy
+     * of the routines (which would leave one in the file when its id collides with another).
+     */
+    fun saveEdited(edit: (RoutineLibrary) -> RoutineLibrary): Result<Unit> = saveWith(edit)
+
+    /**
+     * Takes the routine with [routineId] out of the stored library and remembers its position, so [restoreRemoved]
+     * can put the same routine back in the same place (contents included).
+     */
+    fun removeRoutine(routineId: String): Result<RemovedRoutine> = synchronized(lock) { runCatching {
+        check(readable) { "Routine library must be loaded successfully before saving" }
+        val library = load().getOrThrow()!!
+        val index = library.routines.indexOfFirst { it.id == routineId }.also { require(it >= 0) { "No such routine" } }
+        val removed = RemovedRoutine(library.routines[index], index)
+        saveWith { RoutinesWithout(it, removed) }.getOrThrow()
+        removed
+    } }
+
+    /** Puts back a routine from [removeRoutine] at the position it held, unless one with the same id is present. */
+    fun restoreRemoved(removed: RemovedRoutine): Result<Unit> = synchronized(lock) { runCatching {
+        check(readable) { "Routine library must be loaded successfully before saving" }
+        val library = load().getOrThrow()!!
+        require(library.routines.none { it.id == removed.routine.id }) { "Routine already present" }
+        saveWith { WithRestored(it, removed) }.getOrThrow()
+    } }
+
+    private fun saveWith(edit: (RoutineLibrary) -> RoutineLibrary): Result<Unit> = synchronized(lock) { runCatching {
         check(readable) { "Routine library must be loaded successfully before saving" }
         // Also guard against a file that became unreadable since the initial load.
-        load().getOrThrow()
+        val current = load().getOrThrow() ?: RoutineLibrary(WorkoutData.defaultRoutines(), emptyList())
+        writeLibrary(edit(current))
+    } }
+
+    private fun RoutinesWithout(library: RoutineLibrary, removed: RemovedRoutine): RoutineLibrary =
+        library.copy(routines = library.routines.filter { it.id != removed.routine.id })
+
+    private fun WithRestored(library: RoutineLibrary, removed: RemovedRoutine): RoutineLibrary =
+        library.copy(routines = library.routines.toMutableList().apply { add(removed.index.coerceIn(0, size), removed.routine) })
+
+    private fun writeLibrary(library: RoutineLibrary) {
         val bytes = encode(library).toByteArray(Charsets.UTF_8)
         val stream = file.startWrite()
         try {
@@ -49,7 +91,7 @@ internal class RoutineLibraryStore(
             file.failWrite(stream)
             throw error
         }
-    } }
+    }
 
     private fun encode(library: RoutineLibrary): String = JSONObject().apply {
         put("version", 1)

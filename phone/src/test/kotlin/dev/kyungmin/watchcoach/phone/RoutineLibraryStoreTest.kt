@@ -152,6 +152,47 @@ class RoutineLibraryStoreTest {
         assertEquals("original-set", plan.setId)
     }
 
+    @Test fun removedRoutineComesBackWithSameContentsAtSamePosition() {
+        val store = RoutineLibraryStore(file())
+        store.load().getOrThrow()
+        val original = library()
+        val middle = original.routines.single().copy(id = "custom_middle_routine", name = "가운데 루틴")
+        val last = original.routines.single().copy(id = "custom_last_routine", name = "마지막 루틴", exercises = mutableListOf())
+        store.save(original.copy(routines = listOf(original.routines.single(), middle, last))).getOrThrow()
+
+        val removed = store.removeRoutine(middle.id).getOrThrow()
+        assertEquals(middle, removed.routine)
+        assertEquals(1, removed.index)
+        val afterDelete = RoutineLibraryStore(file()).load().getOrThrow()!!
+        assertEquals(listOf(original.routines.single().id, last.id), afterDelete.routines.map { it.id })
+        assertEquals(original.customExercises, afterDelete.customExercises)
+
+        store.restoreRemoved(removed).getOrThrow()
+        val afterUndo = RoutineLibraryStore(file()).load().getOrThrow()!!
+        assertEquals(listOf(original.routines.single(), middle, last), afterUndo.routines)
+        assertEquals(listOf(original.routines.single().id, middle.id, last.id), afterUndo.routines.map { it.id })
+        assertEquals(original.customExercises, afterUndo.customExercises)
+    }
+
+    @Test fun undoAfterOtherEditsKeepsThemAndRefusesADuplicateOrUnknownRoutine() {
+        val store = RoutineLibraryStore(file())
+        store.load().getOrThrow()
+        val original = library()
+        val removedRoutine = original.routines.single()
+        store.save(original).getOrThrow()
+        val removed = store.removeRoutine(removedRoutine.id).getOrThrow()
+        assertEquals(emptyList<WorkoutRoutine>(), RoutineLibraryStore(file()).load().getOrThrow()!!.routines)
+        // A routine made between the delete and the undo stays, and the removed one lands after it.
+        val added = removedRoutine.copy(id = "custom_added_later", name = "새 루틴", exercises = mutableListOf())
+        store.saveEdited { it.copy(routines = listOf(added)) }.getOrThrow()
+        store.restoreRemoved(removed).getOrThrow()
+        assertEquals(listOf(removedRoutine, added), RoutineLibraryStore(file()).load().getOrThrow()!!.routines)
+        assertTrue(store.restoreRemoved(removed).isFailure)
+        assertEquals(listOf(removedRoutine, added), RoutineLibraryStore(file()).load().getOrThrow()!!.routines)
+        assertTrue(store.removeRoutine("missing_routine").isFailure)
+        assertEquals(listOf(removedRoutine, added), RoutineLibraryStore(file()).load().getOrThrow()!!.routines)
+    }
+
     @Test fun relativeDateMovesWithTodayAndUnknownDefaultsHaveNoInventedHistory() {
         val routine = library().routines.single()
         assertEquals("오늘", routine.lastPerformedLabel(LocalDate.of(2026, 10, 15)))

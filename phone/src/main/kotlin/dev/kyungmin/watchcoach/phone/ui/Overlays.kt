@@ -81,7 +81,7 @@ import kotlin.math.roundToInt
 class Overlay(val isSheet: Boolean, val content: @Composable (dismiss: () -> Unit) -> Unit)
 
 /** A short-lived bar at the bottom that lets the user take back something just done, instead of asking first. */
-class UndoNotice(val message: String, val onUndo: () -> Unit)
+class UndoNotice(val message: String, val onUndo: () -> Unit, val actionLabel: String = "취소하기")
 
 class OverlayState {
     var current by mutableStateOf<Overlay?>(null)
@@ -144,11 +144,16 @@ fun OverlayHost(state: OverlayState) {
 }
 
 private const val UNDO_VISIBLE_MS = 2_000L
+private const val UNDO_GRACE_MS = 400L
 
 @Composable
 private fun UndoBar(state: OverlayState) {
     val notice = state.undo
     LaunchedEffect(notice) {
+        if (notice?.actionLabel == "되돌리기") {
+            // Routines are taken back by rebuilding the home screen, which would drop a tap still held down.
+            kotlinx.coroutines.delay(UNDO_GRACE_MS)
+        }
         if (notice != null) {
             kotlinx.coroutines.delay(UNDO_VISIBLE_MS)
             state.clearUndo(notice)
@@ -169,7 +174,7 @@ private fun UndoBar(state: OverlayState) {
             ) {
                 Text(text.message, color = KColors.White, fontSize = 15.sp)
                 Text(
-                    "취소하기", color = KColors.Sage, fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                    text.actionLabel, color = KColors.Sage, fontSize = 15.sp, fontWeight = FontWeight.Medium,
                     modifier = Modifier.tapClickable { state.clearUndo(text); text.onUndo() }.padding(start = 16.dp),
                 )
             }

@@ -3466,7 +3466,7 @@ class MainActivity : ComponentActivity() {
             onReturn(); return
         }
         if (!commitRunningRoutineEdit(routine)) { onReturn(); return }
-        overlays.showUndo(UndoNotice("${exercise.name} 삭제 완료") {
+        overlays.showUndo(UndoNotice("${exercise.name} 삭제 완료", onUndo = {
             if (routine.exercises.any { item -> item.sets.any { set -> removed.sets.any { it.setId == set.setId } } }) return@UndoNotice
             val running = activeWorkout?.takeIf { it.routine === routine }
             val currentExercise = running?.let { routine.exercises.getOrNull(it.exerciseIndex) }
@@ -3482,7 +3482,7 @@ class MainActivity : ComponentActivity() {
             if (routines.any { it === routine }) saveRoutineLibrary()
             commitRunningRoutineEdit(routine)
             onReturn()
-        })
+        }))
         onReturn()
     }
 
@@ -3668,9 +3668,35 @@ class MainActivity : ComponentActivity() {
                         dismiss()
                         openRoutineLibrary(routine, null)
                     },
+                    SheetItem(KIcon.Trash, "삭제", destructive = true) {
+                        dismiss()
+                        deleteRoutineWithUndo(routine)
+                    },
                 ),
             )
         }
+    }
+
+    /** Removes a routine right away (no "are you sure") and leaves a short window to put it back where it was. */
+    private fun deleteRoutineWithUndo(routine: WorkoutRoutine) {
+        val index = routines.indexOfFirst { it === routine || it.id == routine.id }
+        if (index < 0) return
+        val removed = routineLibraryStore.removeRoutine(routines[index].id).onFailure {
+            Log.e(EVENT_TAG, "routine delete failed; previous file retained", it)
+            Toast.makeText(this, "루틴·운동 저장 실패. 이전 저장 데이터는 유지됩니다.", Toast.LENGTH_LONG).show()
+        }.getOrElse { return }
+        routines.removeAt(index)
+        overlays.showUndo(UndoNotice("삭제 완료", onUndo = {
+            if (routineLibraryStore.restoreRemoved(removed).onFailure {
+                    Log.e(EVENT_TAG, "routine restore failed", it)
+                    Toast.makeText(this, "루틴 복구 실패", Toast.LENGTH_SHORT).show()
+                }.isFailure) return@UndoNotice
+            // The list may have changed since the delete; the store put it back at its old place.
+            val at = routines.indexOfFirst { it.id == removed.routine.id }
+            routines.add(if (at >= 0) at else removed.index.coerceAtMost(routines.size), removed.routine)
+            showHome()
+        }, actionLabel = "되돌리기"))
+        showHome()
     }
 
     private fun confirmStopWorkout() {
