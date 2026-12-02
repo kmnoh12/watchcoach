@@ -252,6 +252,8 @@ class MainActivity : Activity() {
         weightKg = intent.getDoubleExtra("weightKg", Double.NaN).takeUnless { it.isNaN() }
         weightUnit = WeightUnit.fromLabel(intent.getStringExtra("weightUnit"))
         previousWeightUnit = WeightUnit.fromLabel(intent.getStringExtra("previousWeightUnit"))
+        val lastSetReps = intent.getIntExtra("lastSetReps", -1)
+        if ((resting || intent.getBooleanExtra("restPaused", false)) && lastSetReps >= 0) lastWorkingReps = lastSetReps
         restSeconds = intent.getIntExtra("restSeconds", restSeconds).coerceAtLeast(0)
         restEndAtMs = intent.getLongExtra("restEndAtMs", restEndAtMs)
         reps = intent.getIntExtra("reps", reps)

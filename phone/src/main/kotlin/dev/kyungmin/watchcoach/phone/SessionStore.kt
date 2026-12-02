@@ -302,7 +302,11 @@ class SessionStore(private val context: Context) {
                 return@runCatching SetCompletionResult.Duplicate(current)
             }
             val restMs = (set?.restSeconds ?: 90) * 1_000L
-            complete(current, event.copy(restEndAtMs = nowMs + restMs, repSource = SetRepSource.WATCH), completionId, if (current.paused) restMs else null)
+            val correction = set?.takeUnless(SetClock::isHold)?.let { WorkoutLiveCount(context).correction(current, it)?.takeUnless { offset -> offset == 0 } }
+            val corrected = event.copy(restEndAtMs = nowMs + restMs,
+                reps = correction?.let { (event.reps + it).coerceIn(0, 9_999) } ?: event.reps,
+                repSource = if (correction == null) SetRepSource.WATCH else SetRepSource.MANUAL)
+            complete(current, corrected, completionId, if (current.paused) restMs else null)
         }
     }
 
@@ -325,9 +329,10 @@ class SessionStore(private val context: Context) {
     }
 
     /** Only one timer can claim a rest transition, including after a service restart. */
-    fun advanceAfterRest(nowMs: Long, skip: Boolean = false): Result<WorkoutSnapshot?> = synchronized(lock) {
+    fun advanceAfterRest(nowMs: Long, skip: Boolean = false, expectedSessionId: String? = null): Result<WorkoutSnapshot?> = synchronized(lock) {
         runCatching {
             val current = read() ?: return@runCatching null
+            if (expectedSessionId != null && current.sessionId != expectedSessionId) return@runCatching null
             val next = WorkoutSessionReducer.advanceAfterRest(current, nowMs, skip) ?: return@runCatching null
             check(commit(next)) { "Failed to commit rest transition" }
             read()
@@ -462,8 +467,8 @@ class SessionStore(private val context: Context) {
 
     companion object {
         private val lock = WorkoutRuntimeLock.monitor
-        private const val PREFS_NAME = "workout-session"
-        private const val KEY_ACTIVE_SNAPSHOT = "activeSnapshot"
+        internal const val PREFS_NAME = "workout-session"
+        internal const val KEY_ACTIVE_SNAPSHOT = "activeSnapshot"
         private const val KEY_REVISION = "revision"
         private const val KEY_RECEIPTS = "completionReceipts"
         private const val KEY_CLOSED_SESSIONS = "closedSessions"

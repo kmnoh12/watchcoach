@@ -178,6 +178,29 @@ object WearSync {
         return fields.joinToString("|")
     }
 
+    private const val REP_ADJUSTMENT_INDEX = 32
+    private const val LAST_SET_REPS_INDEX = 33
+
+    /** Optional display offset for a single identified attempt. Sensor telemetry still reports its raw reps. */
+    fun withRepAdjustment(payload: String, offset: Int): String {
+        return withWorkoutCount(payload, REP_ADJUSTMENT_INDEX, offset)
+    }
+
+    fun repAdjustment(fields: List<String>): Int? =
+        fields.getOrNull(REP_ADJUSTMENT_INDEX)?.toIntOrNull()?.takeIf { it in -9_999..9_999 }
+
+    fun withLastSetReps(payload: String, reps: Int): String = withWorkoutCount(payload, LAST_SET_REPS_INDEX, reps)
+
+    fun lastSetReps(fields: List<String>): Int? =
+        fields.getOrNull(LAST_SET_REPS_INDEX)?.toIntOrNull()?.takeIf { it in 0..9_999 }
+
+    private fun withWorkoutCount(payload: String, index: Int, value: Int): String {
+        val fields = parse(payload).toMutableList()
+        while (fields.size <= index) fields.add(when (fields.size) { 10, 12 -> "0"; else -> "" })
+        fields[index] = value.toString()
+        return fields.joinToString("|")
+    }
+
     private const val WEIGHT_UNITS_INDEX = 31
 
     /** Append display units for the target and previous set. Missing units default to kg. */

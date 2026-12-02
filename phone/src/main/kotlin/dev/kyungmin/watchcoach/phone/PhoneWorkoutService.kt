@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -50,6 +51,14 @@ class PhoneWorkoutService : Service() {
     // Newest start request this instance has seen; idle stops are only valid against it.
     private var lastStartId = 0
     private var runtimeInitialized = false
+    private val workoutControls by lazy { WorkoutControls(this) }
+    private var postedWorkout: WorkoutNotificationContent? = null
+    private val sessionPrefs by lazy { getSharedPreferences(SessionStore.PREFS_NAME, MODE_PRIVATE) }
+    private val liveCountPrefs by lazy { WorkoutLiveCount(this).prefs }
+    private val unitPrefs by lazy { WorkoutUnitStore(this).prefs }
+    private val notificationChanged = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+        if (prefs !== sessionPrefs || key == SessionStore.KEY_ACTIVE_SNAPSHOT) updateWorkoutNotification()
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -57,6 +66,7 @@ class PhoneWorkoutService : Service() {
         createNotificationChannel()
         // onCreate has no startId: never cancel a queued foreground start before onStartCommand can acknowledge it.
         promoteToForeground()
+        listOf(sessionPrefs, liveCountPrefs, unitPrefs).forEach { it.registerOnSharedPreferenceChangeListener(notificationChanged) }
     }
 
     private fun initializeRuntime() {
@@ -131,6 +141,7 @@ class PhoneWorkoutService : Service() {
     }
 
     override fun onDestroy() {
+        listOf(sessionPrefs, liveCountPrefs, unitPrefs).forEach { it.unregisterOnSharedPreferenceChangeListener(notificationChanged) }
         heartbeatTicker?.let(handler::removeCallbacks)
         heartbeatTicker = null
         restTicker?.let(handler::removeCallbacks)
@@ -220,6 +231,8 @@ class PhoneWorkoutService : Service() {
         heartbeatTicker?.let(handler::removeCallbacks)
         restTicker?.let(handler::removeCallbacks)
         stopForeground(STOP_FOREGROUND_REMOVE)
+        notificationForeground = false
+        postedWorkout = null
         return true
     }
 
@@ -228,8 +241,11 @@ class PhoneWorkoutService : Service() {
      * let that exception escape the main looper; durable commands remain in the outbox.
      */
     private fun promoteToForeground(): Boolean {
-        val promoted = promoteForegroundSafely {
-            startForeground(NOTIFICATION_ID, buildNotification())
+        val promoted = promoteForegroundSafely { startForeground(NOTIFICATION_ID, buildNotification(postedWorkout)) }
+        if (promoted) {
+            notificationForeground = true
+            // Read durable workout state only after meeting the foreground-start deadline.
+            updateWorkoutNotification()
         }
         return promoted
     }
@@ -245,13 +261,26 @@ class PhoneWorkoutService : Service() {
         )
     }
 
-    private fun buildNotification(): Notification = NotificationCompat.Builder(this, CHANNEL_ID)
+    private var notificationForeground = false
+
+    private fun updateWorkoutNotification() {
+        if (!notificationForeground) return
+        val content = workoutControls.state()?.notification()
+        if (content == postedWorkout) return
+        runCatching { getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(content)) }
+            .onSuccess { postedWorkout = content }
+            .onFailure { Log.w("WatchCoachEvent", "workout notification update failed", it) }
+    }
+
+    private fun buildNotification(content: WorkoutNotificationContent?): Notification = NotificationCompat.Builder(this, CHANNEL_ID)
         .setSmallIcon(android.R.drawable.ic_media_play)
         .setContentTitle("워치코치")
         .setContentText("워치 연결 상태를 유지하는 중")
         .setOngoing(true)
         .setCategory(NotificationCompat.CATEGORY_SERVICE)
         .setContentIntent(openAppPendingIntent(this))
+        .setOnlyAlertOnce(true)
+        .apply { if (content != null) applyWorkoutContent(this@PhoneWorkoutService, content) }
         .build()
 
     companion object {

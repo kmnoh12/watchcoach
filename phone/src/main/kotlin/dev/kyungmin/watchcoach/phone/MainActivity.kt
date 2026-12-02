@@ -1798,10 +1798,9 @@ class MainActivity : ComponentActivity() {
     private fun adjustRestDuration(workout: ActiveWorkout, deltaSeconds: Int, toSeconds: Int? = null) {
         // Rest changes during a rest are one-off; the exercise's saved rest time is edited only from its menu.
         if (activeWorkout === workout) {
-            val snapshot = sessionStore.adjustRestDuration(workout.sessionId, deltaSeconds, System.currentTimeMillis(), toSeconds)
-                .getOrNull() ?: return
+            val snapshot = PhoneSessionController(sessionStore, ::sendWear)
+                .adjustRest(workout.sessionId, deltaSeconds, System.currentTimeMillis(), toSeconds).getOrNull() ?: return
             applySnapshotToWorkout(workout, snapshot)
-            resyncActiveWorkoutToWatch(workout)
         }
         bumpWorkoutUi()
     }
@@ -2799,11 +2798,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun toggleWorkoutPause(workout: ActiveWorkout) {
-        val snapshot = sessionStore.setPaused(workout.sessionId, !workout.paused, System.currentTimeMillis())
-            .getOrNull() ?: return
+        val snapshot = PhoneSessionController(sessionStore, ::sendWear)
+            .setPaused(workout.sessionId, !workout.paused, System.currentTimeMillis()).getOrNull() ?: return
         applySnapshotToWorkout(workout, snapshot)
-        if (!snapshot.paused && snapshot.phase == WorkoutPhase.WORKING) syncWorkingSet(workout)
-        else resyncActiveWorkoutToWatch(workout)
         showActiveWorkout(forceRebuild = true)
     }
 

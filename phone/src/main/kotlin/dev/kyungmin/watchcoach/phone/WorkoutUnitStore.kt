@@ -8,7 +8,7 @@ import android.content.Context
  * shows the same unit. One workout runs at a time, so a single slot keyed by session is enough.
  */
 internal class WorkoutUnitStore(context: Context) {
-    private val prefs = context.applicationContext.getSharedPreferences("workout-units", Context.MODE_PRIVATE)
+    internal val prefs = context.applicationContext.getSharedPreferences("workout-units", Context.MODE_PRIVATE)
 
     fun poundExercises(sessionId: String): Set<String> =
         if (prefs.getString(KEY_SESSION, null) == sessionId) prefs.getStringSet(KEY_POUNDS, null).orEmpty().toSet() else emptySet()

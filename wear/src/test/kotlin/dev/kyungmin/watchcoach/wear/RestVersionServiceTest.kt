@@ -46,6 +46,32 @@ class RestVersionServiceTest {
         } finally { controller.destroy() }
     }
 
+    @Test fun phoneRepCorrectionsUpdateWearWithoutReplacingTheAttemptOrRestDeadline() {
+        val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+        try {
+            val service = controller.get()
+            service.onStartCommand(command("START").putExtra("commandRevision", 1L), 0, 1)
+            service.onStartCommand(command("SYNC").putExtra("syncPhase", "WORKING").putExtra("restRev", 0L)
+                .putExtra("commandRevision", 2L).putExtra("repAdjustment", 2), 0, 2)
+            assertEquals(2, state().getIntExtra("reps", -1))
+            assertEquals("attempt", state().getStringExtra("attemptId"))
+            // Only the UI count has been adjusted. A SET for the same paused attempt must preserve the raw count too.
+            WearWorkoutService::class.java.getDeclaredField("reps").apply { isAccessible = true }.setInt(service, 5)
+            service.onStartCommand(command("SYNC").putExtra("syncPhase", "PAUSED").putExtra("restRev", 1L)
+                .putExtra("commandRevision", 3L).putExtra("repAdjustment", 2), 0, 3)
+            service.onStartCommand(command("SET").putExtra("restRev", 2L)
+                .putExtra("commandRevision", 4L).putExtra("repAdjustment", 2), 0, 4)
+            assertFalse(state().getBooleanExtra("paused", true))
+            assertEquals(7, state().getIntExtra("reps", -1))
+            val end = System.currentTimeMillis() + 90_000
+            service.onStartCommand(sync(3, 0, end).putExtra("commandRevision", 5L), 0, 5)
+            service.onStartCommand(sync(3, 0, end + 10_000).putExtra("commandRevision", 6L)
+                .putExtra("lastSetReps", 11), 0, 6)
+            assertEquals(11, state().getIntExtra("lastSetReps", -1))
+            assertEquals(end, state().getLongExtra("restEndAtMs", 0))
+        } finally { controller.destroy() }
+    }
+
     @Test fun rapidEditsKeepLocalDeadlineUntilAcknowledgedAndShuffledSyncsConvergeExactly() {
         val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
         try {

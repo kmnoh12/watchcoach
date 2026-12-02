@@ -213,13 +213,26 @@ class PhoneSessionController(private val store: SessionStore, private val send: 
         send(WearSync.PATH_COMMAND, fields.joinToString("|"))
     }
 
-    fun advanceRest(nowMs: Long, skip: Boolean = false): Result<WorkoutSnapshot?> = runCatching {
-        val auto = store.advanceOtherSide(nowMs).getOrThrow()
+    fun adjustRest(sessionId: String, seconds: Int, nowMs: Long, toSeconds: Int? = null): Result<WorkoutSnapshot?> = runCatching {
+        store.adjustRestDuration(sessionId, seconds, nowMs, toSeconds).getOrThrow()?.also(::syncSnapshot)
+    }
+
+    fun setPaused(sessionId: String, paused: Boolean, nowMs: Long): Result<WorkoutSnapshot?> = runCatching {
+        store.setPaused(sessionId, paused, nowMs).getOrThrow()?.also { snapshot ->
+            val target = WorkoutSessionReducer.nextPendingSet(snapshot)
+            if (!snapshot.paused && snapshot.phase == WorkoutPhase.WORKING && target?.unilateral?.holdsRest != true)
+                send(WearSync.PATH_COMMAND, command(snapshot, "SET"))
+            else syncSnapshot(snapshot)
+        }
+    }
+
+    fun advanceRest(nowMs: Long, skip: Boolean = false, expectedSessionId: String? = null): Result<WorkoutSnapshot?> = runCatching {
+        val auto = if (skip) null else store.advanceOtherSide(nowMs).getOrThrow()
         if (auto != null) {
             send(WearSync.PATH_COMMAND, command(auto, "REST"))
             return@runCatching auto
         }
-        val next = store.advanceAfterRest(nowMs, skip).getOrThrow() ?: return@runCatching null
+        val next = store.advanceAfterRest(nowMs, skip, expectedSessionId).getOrThrow() ?: return@runCatching null
         send(WearSync.PATH_COMMAND, command(next, "SET"))
         next
     }

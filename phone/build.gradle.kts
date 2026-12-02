@@ -9,7 +9,7 @@ android {
     // Personal build: the release-time lintVital pass adds minutes and catches nothing the tests do not.
     lint { checkReleaseBuilds = false }
     namespace = "dev.kyungmin.watchcoach.phone"
-    compileSdk = 35
+    compileSdk = 36
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -62,7 +62,7 @@ android {
 dependencies {
     implementation(project(":updates"))
     implementation(project(":core"))
-    implementation("androidx.core:core-ktx:1.16.0")
+    implementation("androidx.core:core-ktx:1.17.0")
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")

@@ -143,6 +143,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private var mySeq = 0L
     private var restEndAtMs = 0L
     private var reps = 0
+    private var repAdjustment = 0
+    private var lastSetReps = -1
     private var heartRate = 0
     private var lastPeakAtMs = 0L
     private var lastStateAtMs = 0L
@@ -432,7 +434,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             val rev = intent.getLongExtra("restRev", 0)
             if (sameSession && rev <= phoneRev) {
                 // A display preference can change without a new rest deadline.
-                if (rev == phoneRev && applyUnitsWithoutChangingRest(intent)) return restartMode()
+                if (rev == phoneRev && applyDisplayWithoutChangingRest(intent)) return restartMode()
                 markPhoneAlive(); acknowledgeCommand(intent, "DUPLICATE"); return restartMode()
             }
             // The watch keeps its own newer rest adjustment only while it is actually resting. Mid-set the phone's
@@ -440,7 +442,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             val holdingOwnRest = resting || paused && pausedRestRemainingMs > 0L
             if (sameSession && holdingOwnRest && intent.getLongExtra("watchRestSeq", 0) < mySeq) {
                 phoneRev = rev
-                if (applyUnitsWithoutChangingRest(intent)) return restartMode()
+                if (applyDisplayWithoutChangingRest(intent)) return restartMode()
                 if (!checkpoint()) {
                     runtimeFailure("command-checkpoint", java.io.IOException("Rest revision checkpoint failed"))
                     return restartMode()
@@ -494,7 +496,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 mySeq = maxOf(mySeq, intent.getLongExtra("watchRestSeq", 0))
             }
         }
-        if (intent != null && type in setOf("START", "SET", "REST", "SYNC")) applyWeightUnits(intent)
+        if (intent != null && type in setOf("START", "SET", "REST", "SYNC")) applyWorkoutDisplay(intent)
         when (type) {
             "SET_RECORD" -> {
                 recordState.receive(intent?.getStringExtra("payload").orEmpty())?.let {
@@ -725,34 +727,40 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         return null
     }
 
-    private fun applyWeightUnits(intent: Intent) {
+    private fun applyWorkoutDisplay(intent: Intent) {
         weightUnit = WeightUnit.fromLabel(intent.getStringExtra("weightUnit"))
         previousWeightUnit = WeightUnit.fromLabel(intent.getStringExtra("previousWeightUnit"))
+        repAdjustment = intent.getIntExtra("repAdjustment", 0)
+        lastSetReps = intent.getIntExtra("lastSetReps", -1)
     }
 
-    private fun applyUnitsWithoutChangingRest(intent: Intent): Boolean {
+    private fun applyDisplayWithoutChangingRest(intent: Intent): Boolean {
         val revision = intent.getLongExtra("commandRevision", 0L)
-        if (!intent.hasExtra("weightUnit") || revision <= lastCommandRevision ||
-            !sameSet(intent) || intent.getStringExtra("exerciseId") != exerciseId) return false
+        if (revision <= lastCommandRevision || !sameSet(intent) || intent.getStringExtra("exerciseId") != exerciseId ||
+            !(intent.hasExtra("weightUnit") || intent.hasExtra("repAdjustment") || intent.hasExtra("lastSetReps"))) return false
 
         val oldUnit = weightUnit
         val oldPreviousUnit = previousWeightUnit
+        val oldRepAdjustment = repAdjustment
+        val oldLastSetReps = lastSetReps
         val oldRevision = lastCommandRevision
         val oldCommand = lastAppliedCommand
-        applyWeightUnits(intent)
-        // Record even a matching unit so a delayed, older command cannot undo a switch back to kg.
+        applyWorkoutDisplay(intent)
         lastCommandRevision = revision
         lastAppliedCommand = commandFingerprint(intent)
         if (persistRuntime()) {
             markPhoneAlive()
-            if (oldUnit != weightUnit || oldPreviousUnit != previousWeightUnit) broadcastState(force = true)
+            if (oldUnit != weightUnit || oldPreviousUnit != previousWeightUnit ||
+                oldRepAdjustment != repAdjustment || oldLastSetReps != lastSetReps) broadcastState(force = true)
             acknowledgeCommand(intent, "APPLIED")
         } else {
             weightUnit = oldUnit
             previousWeightUnit = oldPreviousUnit
+            repAdjustment = oldRepAdjustment
+            lastSetReps = oldLastSetReps
             lastCommandRevision = oldRevision
             lastAppliedCommand = oldCommand
-            runtimeFailure("command-checkpoint", java.io.IOException("Weight unit checkpoint failed"))
+            runtimeFailure("command-checkpoint", java.io.IOException("Workout display checkpoint failed"))
         }
         return true
     }
@@ -783,6 +791,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         val targetUnit = WeightUnit.fromLabel(intent.getStringExtra("weightUnit"))
         val previousUnit = WeightUnit.fromLabel(intent.getStringExtra("previousWeightUnit"))
         if (targetUnit != WeightUnit.KG || previousUnit != WeightUnit.KG) boundFields = boundFields + listOf(targetUnit.label, previousUnit.label)
+        if (intent.hasExtra("lastSetReps")) boundFields = boundFields + intent.getIntExtra("lastSetReps", -1).toString()
+        if (intent.hasExtra("repAdjustment")) boundFields = boundFields + intent.getIntExtra("repAdjustment", 0).toString()
         return SensorCaptureFormat.sha256(JSONArray(boundFields).toString().toByteArray(Charsets.UTF_8))
     }
 
@@ -1059,6 +1069,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             .put("weightUnit", weightUnit.label).put("previousWeightUnit", previousWeightUnit.label)
             .put("phoneRev", phoneRev).put("mySeq", mySeq)
             .put("unilateralProgress", unilateralProgress?.encode().orEmpty())
+            .put("repAdjustment", repAdjustment).put("lastSetReps", lastSetReps)
             .put("setClockValue", setClockValue).put("setClockTotal", setClockTotal).put("setClockPaused", setClockPaused)
             .put("holdExercise", holdExercise).put("holdTargetSeconds", holdTargetSeconds).put("holdClockValue", holdClockValue)
             .put("setClockKey", setClockKey).put("setClockWarned", setClockWarned).put("setClockFinished", setClockFinished)
@@ -1124,6 +1135,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             holdExercise = state.optBoolean("holdExercise"); holdTargetSeconds = state.optInt("holdTargetSeconds", 30)
             holdClockValue = state.optLong("holdClockValue", -1L)
             setClockValue = state.optLong("setClockValue", -1L); setClockTotal = state.optLong("setClockTotal", 1L)
+            repAdjustment = state.optInt("repAdjustment")
+            lastSetReps = state.optInt("lastSetReps", -1)
             setClockPaused = state.optBoolean("setClockPaused"); setClockKey = state.optString("setClockKey")
             setClockWarned = state.optBoolean("setClockWarned"); setClockFinished = state.optBoolean("setClockFinished")
             firstSideActiveMs = state.optLong("firstSideActiveMs", 0L)
@@ -1449,14 +1462,19 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         val incomingSessionId = intent.getStringExtra("session").orEmpty().ifBlank { sessionId }
         val incomingExerciseId = intent.getStringExtra("exerciseId").orEmpty()
         val incomingSetIndex = intent.getIntExtra("setIndex", 0)
+        val resuming = intent.getStringExtra(EXTRA_COMMAND) == "SET" && paused && pausedRestRemainingMs == 0L
         if (
-            running && incomingSessionId == sessionId && incomingExerciseId == exerciseId &&
+            (running || resuming) && incomingSessionId == sessionId && incomingExerciseId == exerciseId &&
             sameSet(intent)
         ) {
             setIndex = incomingSetIndex
             targetReps = intent.getIntExtra("targetReps", targetReps).coerceAtLeast(0)
             weightKg = intent.getDoubleExtra("weightKg", Double.NaN).takeUnless { it.isNaN() }
             restSeconds = intent.getIntExtra("restSeconds", restSeconds).coerceAtLeast(0)
+            if (resuming) {
+                resumeSession()
+                return
+            }
             Log.i(TAG, "ignored duplicate active-set command session=$sessionId exercise=$exerciseId set=$setIndex")
             sendLiveState(currentWorkingPhase(), true, force = true)
             broadcastState(force = true)
@@ -2839,6 +2857,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         exerciseName = "운동 대기 중"
         setIndex = 0
         reps = 0
+        repAdjustment = 0
+        lastSetReps = -1
         heartRate = 0; heartGuard.reset(); lastHeartSentNs = 0L
         // A failed finalization must not erase the only durable raw chunks.
         resetCaptureBuffer(deleteChunks = false)
@@ -2919,7 +2939,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             // A rest paused from the phone keeps the rest screen, frozen at the time that was left.
             putExtra("restPaused", paused && pausedRestRemainingMs > 0L)
             putExtra("pausedRestRemainingMs", pausedRestRemainingMs)
-            putExtra("reps", reps)
+            putExtra("lastSetReps", lastSetReps)
+            putExtra("reps", if (repAdjustment == 0 || resting || pausedRestRemainingMs > 0L) reps else (reps + repAdjustment).coerceIn(0, 9_999))
             putExtra("heartRate", heartRate)
             putExtra("captureSampleCount", captureSampleCount.coerceAtMost(MAX_CAPTURE_SAMPLES))
             putExtra("phase", currentPhase())

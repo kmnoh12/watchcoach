@@ -23,28 +23,29 @@ class PhoneCommandOutbox(private val context: Context) {
         }
         val revision = Math.addExact(prefs.getLong("revision", 0), 1L)
         if (rich.size == 10) rich.add(revision.toString()) else rich[10] = revision.toString()
-        val stamped = withWorkoutWeightUnits(rich)
+        val stamped = WorkoutLiveCount(context).decorateCommand(withWorkoutDisplay(rich))
         check(prefs.edit().putLong("revision", revision).putString("pending", stamped).remove("ackStatus").remove("deliveryBlocked").commit()) { "Failed to persist watch command" }
         stamped
     }
 
-    private fun withWorkoutWeightUnits(fields: List<String>): String {
+    private fun withWorkoutDisplay(fields: List<String>): String {
         val payload = fields.joinToString("|")
         if (fields[1] !in setOf("START", "SET", "REST", "SYNC")) return payload
         val sessionId = fields[2]
         val poundExercises = WorkoutUnitStore(context).poundExercises(sessionId)
-        if (poundExercises.isEmpty()) return payload
         val resting = fields[1] == "REST" || fields.getOrNull(11) == "RESTING" ||
             (fields.getOrNull(12)?.toLongOrNull() ?: 0L) > 0L
-        val previousExerciseId = if (resting) {
+        val previous = if (resting) {
             SessionStore(context).loadActive().getOrNull()?.takeIf { it.sessionId == sessionId }?.let { snapshot ->
                 snapshot.plannedSets.firstOrNull {
                     SetIdentity.completionKey(sessionId, it) == snapshot.lastCompletedSetKey
-                }?.exerciseId
+                }
             }
         } else null
         fun unit(exerciseId: String?) = if (exerciseId in poundExercises) WeightUnit.LB else WeightUnit.KG
-        return WearSync.withWeightUnits(payload, unit(fields[3]), unit(previousExerciseId))
+        val weighted = if (poundExercises.isEmpty()) payload else WearSync.withWeightUnits(payload, unit(fields[3]), unit(previous?.exerciseId))
+        return previous?.performedReps?.takeIf { previous.repSource == dev.kyungmin.watchcoach.core.SetRepSource.MANUAL }
+            ?.let { WearSync.withLastSetReps(weighted, it) } ?: weighted
     }
 
     fun pending(): String? = synchronized(lock) { prefs.getString("pending", null) }

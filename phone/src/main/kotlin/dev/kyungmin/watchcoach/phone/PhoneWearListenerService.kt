@@ -37,6 +37,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /** Receives both small messages and large set capture Assets from Wear OS. */
 class PhoneWearListenerService : WearableListenerService() {
     private val prefs by lazy { getSharedPreferences("wear-sync", MODE_PRIVATE) }
+    private val liveCount by lazy { WorkoutLiveCount(this) }
     private val commandOutbox by lazy { PhoneCommandOutbox(this) }
     private val sessionController by lazy {
         PhoneSessionController(SessionStore(this)) { path, payload -> PhoneWorkoutService.send(this, path, payload) }
@@ -660,6 +661,7 @@ class PhoneWearListenerService : WearableListenerService() {
             WearSync.PATH_STATE, WearSync.PATH_LIVE -> {
                 prefs.edit().putString("state", payload).putLong("stateAt", System.currentTimeMillis()).apply()
                 if (path == WearSync.PATH_LIVE) {
+                    liveCount.receive(payload)
                     val fields = WearSync.parse(payload)
                     if (fields.getOrNull(9) == "SET_COMPLETE" && !fields.getOrNull(1).orEmpty().startsWith("calibration-")) {
                         sessionController.receiveCompletion(payload, System.currentTimeMillis())
