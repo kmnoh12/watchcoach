@@ -724,16 +724,19 @@ def build_leg_press_horizontal(clip):
 
     # 3. Fixed seat pad, reclining backrest pad & frame, and twin side grip handles
     objs.append(make_tube_obj("seat_post", [0.0, 0.17, 0.055], [0.0, 0.17, 0.24], 0.066, FRAME_BLACK))
-    objs.append(make_box_obj("seat_frame", [-0.22, 0.01, 0.22], [0.22, 0.33, 0.248], FRAME_DARK, bevel=0.004))
-    objs.append(make_box_obj("seat_pad", [-0.24, -0.01, 0.242], [0.24, 0.35, 0.340], PAD_COLOR, bevel=0.016))
+    objs.append(make_box_obj("seat_frame", [-0.22, 0.035, 0.22], [0.22, 0.33, 0.248], FRAME_DARK, bevel=0.004))
+    objs.append(make_box_obj("seat_pad", [-0.24, 0.020, 0.242], [0.24, 0.35, 0.340], PAD_COLOR, bevel=0.016))
 
-    # Reclining backrest (exact existing back.006: c0=(0, +0.470, +0.700), ~50 deg from horiz)
+    # Reclining backrest (~50 deg from horiz), torso-width (280 mm) and stepped 12 mm back along normal
+    # so the scapulae rest flush while hanging upper arms clear the pad sides cleanly.
     back_rot = Rotation.from_euler("x", np.radians(50.0)).as_matrix()
-    objs.append(make_oriented_box("back_pad", [0.0, 0.470, 0.700], [0.46, 0.80, 0.082], back_rot, PAD_COLOR, bevel=0.016))
-    objs.append(make_oriented_box("back_plate", [0.0, 0.505, 0.672], [0.40, 0.74, 0.026], back_rot, FRAME_DARK, bevel=0.004))
+    back_n = back_rot @ np.array([0.0, 0.0, 1.0])
+    back_shift = -0.012 * back_n
+    objs.append(make_oriented_box("back_pad", np.array([0.0, 0.470, 0.700]) + back_shift, [0.28, 0.80, 0.082], back_rot, PAD_COLOR, bevel=0.016))
+    objs.append(make_oriented_box("back_plate", np.array([0.0, 0.505, 0.672]) + back_shift, [0.24, 0.74, 0.026], back_rot, FRAME_DARK, bevel=0.004))
     for s, tag in ((-1, "l"), (1, "r")):
-        objs.append(make_tube_obj(f"back_post_{tag}", [s * 0.20, 0.34, 0.22], [s * 0.20, 0.72, 0.94], 0.052, FRAME_BLACK))
-        objs.append(make_tube_obj(f"back_rear_strut_{tag}", [s * 0.20, 0.84, 0.055], [s * 0.20, 0.64, 0.78], 0.054, FRAME_BLACK))
+        objs.append(make_tube_obj(f"back_post_{tag}", [s * 0.105, 0.33, 0.22], np.array([s * 0.105, 0.72, 0.94]) + back_shift, 0.052, FRAME_BLACK))
+        objs.append(make_tube_obj(f"back_rear_strut_{tag}", [s * 0.105, 0.84, 0.055], np.array([s * 0.105, 0.64, 0.78]) + back_shift, 0.054, FRAME_BLACK))
 
     # Side grip handles locked to exact hand positions (x=±0.315, y=+0.072, z=+0.47..+0.75)
     for s, tag in ((-1, "l"), (1, "r")):
@@ -761,23 +764,25 @@ def build_leg_press_horizontal(clip):
     objs.append(make_rod_obj("cable_tower_rise", p_stack_low, p_stack_top, 0.0055, RUBBER))
     objs.append(make_dynamic_rod_obj("cable_stack_drop", np.repeat(p_stack_top[None, :], n, axis=0), rod_top_seq, 0.0055, RUBBER))
 
-    # 5. Moving horizontal footplate sled (25 frames, exact contact face at y=-0.622..-0.768)
+    # 5. Moving horizontal footplate sled (25 frames, tilted +10 deg away at top to match sole & Matrix GO-S70)
     moving = []
+    fp_rot = Rotation.from_euler("x", np.radians(10.0)).as_matrix()
+    fp_c = np.array([0.0, -0.710, 0.660])
     for s, tag in ((-1, "l"), (1, "r")):
         rx = s * 0.32
+        rib_bot = fp_c + fp_rot @ np.array([s * 0.24, -0.048, -0.24])
+        rib_top = fp_c + fp_rot @ np.array([s * 0.24, -0.048, 0.24])
         moving.append(make_box_obj(f"rail_sleeve_{tag}", [rx - 0.052, -0.92, 0.24], [rx + 0.052, -0.72, 0.36], FRAME_DARK, bevel=0.006))
-        moving.append(make_tube_obj(f"plate_arm_{tag}", [rx, -0.82, 0.30], [s * 0.24, -0.74, 0.44], 0.054, FRAME_BLACK))
-        moving.append(make_tube_obj(f"plate_rib_back_{tag}", [s * 0.24, -0.75, 0.40], [s * 0.24, -0.75, 0.90], 0.048, FRAME_DARK))
+        moving.append(make_tube_obj(f"plate_arm_{tag}", [rx, -0.82, 0.30], rib_bot, 0.054, FRAME_BLACK))
+        moving.append(make_tube_obj(f"plate_rib_back_{tag}", rib_bot, rib_top, 0.048, FRAME_DARK))
     moving.append(make_tube_obj("carriage_cross", [-0.36, -0.82, 0.30], [0.36, -0.82, 0.30], 0.062, FRAME_BLACK))
     moving.append(make_tube_obj("cable_clevis_drop", [0.0, -0.80, 0.30], [0.0, -0.78, 0.16], 0.040, FRAME_DARK))
     # Contoured matte-black footplate with subtle anti-slip tread ribs
-    fp_rot = Rotation.from_euler("x", np.radians(-10.0)).as_matrix()
-    fp_c = np.array([0.0, -0.700, 0.660])
     moving.append(make_oriented_box("foot_plate", fp_c, [0.58, 0.056, 0.58], fp_rot, FRAME_BLACK, bevel=0.008))
-    moving.append(make_oriented_box("foot_tread", fp_c + np.array([0.0, 0.032, 0.005]), [0.52, 0.012, 0.52], fp_rot, FOOT_TREAD, bevel=0.003))
+    moving.append(make_oriented_box("foot_tread", fp_c + fp_rot @ np.array([0.0, 0.032, 0.0]), [0.52, 0.012, 0.52], fp_rot, FOOT_TREAD, bevel=0.003))
     for k in range(-3, 4):
-        p_rib = fp_c + fp_rot @ np.array([0.0, 0.038, k * 0.068])
-        moving.append(make_oriented_box(f"foot_rib_{k+3}", p_rib, [0.48, 0.006, 0.012], fp_rot, FRAME_DARK, bevel=0.001))
+        p_rib = fp_c + fp_rot @ np.array([0.0, 0.039, k * 0.068])
+        moving.append(make_oriented_box(f"foot_rib_{k+3}", p_rib, [0.48, 0.003, 0.012], fp_rot, FRAME_DARK, bevel=0.0008))
 
     for part in moving:
         objs.append(translate_obj(part, delta_seq))
