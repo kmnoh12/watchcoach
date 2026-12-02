@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test
  *    before the first counted sample. Every capture sample is still counted as before. Empty = no prime.
  *    `wobble` is the same hold rotated ±3° about a horizontal axis at 1.5 Hz (gyro peak 0.5 rad/s, inside the
  *    watch gate's 0.9 rad/s) with small linear jitter: what a real hand on the handles hands over.
+ *    `hold:<ms>` and `wobble:<gyro peak>:<Hz>:<ms>[:<lean deg>[:<jitter>]]` are robustness variants of these.
  * 7. A tracking profile id (e.g. `cycle-axis-return-family-v13`) replays a saved version instead of the current one.
  */
 class VirtualWatchRealCaptureReplayTest {
@@ -36,7 +37,7 @@ class VirtualWatchRealCaptureReplayTest {
                 val resolved = ExerciseTrackingProfiles.resolve(exercise)
                 val legacy = if (fields.getOrNull(4) == "legacy") resolved.copy(exerciseId = "legacy_probe") else resolved
                 val prepare = fields.getOrNull(5).orEmpty()
-                require(prepare.isEmpty() || prepare == "hold" || prepare == "wobble") { "Unknown prepare mode $prepare" }
+                val variant = PrimeVariant.parse(prepare)
                 val profile = fields.getOrNull(6)?.takeIf { it.isNotBlank() }?.let { legacy.copy(id = it) } ?: legacy
                 val detector = ProfiledMotionRepDetector(profile)
                 val countingStart = startText.toLongOrNull() ?: 0L
@@ -52,9 +53,14 @@ class VirtualWatchRealCaptureReplayTest {
                 counted.forEach { sample ->
                     if (!started) {
                         detector.beginCounting(); started = true
-                        if (prepare == "hold" || prepare == "wobble") {
-                            val hold = preparationHold(profile, counted)
-                            detector.prime(if (prepare == "wobble") wobble(hold.samples) else hold.samples)
+                        if (variant != null) {
+                            val hold = preparationHold(profile, counted, variant.windowNs)
+                            detector.prime(when {
+                                prepare == "wobble" -> wobble(hold.samples)
+                                variant.gyroPeak > 0.0 || variant.leanDeg != 0.0 || variant.jitter > 0.0 -> wobble(hold.samples,
+                                    variant.gyroPeak, variant.hz, variant.leanDeg, variant.jitter)
+                                else -> hold.samples
+                            })
                             holdInfo = " hold=${hold.samples.size} lead=${hold.leadSamples}"
                         }
                     }
@@ -74,7 +80,8 @@ class VirtualWatchRealCaptureReplayTest {
     private class PreparationHold(val samples: List<SensorSample>, val leadSamples: Int)
 
     /** The watch's still-start gate config for a workout set and its 1.2 s / 150-sample prime window. */
-    private fun preparationHold(profile: ExerciseTrackingProfile, counted: List<SensorSample>): PreparationHold {
+    private fun preparationHold(profile: ExerciseTrackingProfile, counted: List<SensorSample>,
+        windowNs: Long = PRIME_WINDOW_NS): PreparationHold {
         val gate = StartPoseStabilityGate(StartPoseGateConfig.forProfile(profile).copy(
             requireSetupMotion = false, stableDurationMs = StartPoseGateConfig.WORKOUT_HOLD_MS))
         val lead = mutableListOf<SensorSample>()
@@ -86,7 +93,7 @@ class VirtualWatchRealCaptureReplayTest {
         val pattern = lead.ifEmpty { listOf(counted.first()) }
         val intervals = counted.take(51).zipWithNext { a, b -> b.timestampNs - a.timestampNs }.sorted()
         val periodNs = intervals.getOrNull(intervals.size / 2)?.takeIf { it > 0L } ?: 20_000_000L
-        val size = minOf(MAX_PRIME_SAMPLES, (PRIME_WINDOW_NS / periodNs).toInt() + 1)
+        val size = minOf(MAX_PRIME_SAMPLES, (windowNs / periodNs).toInt() + 1)
         val firstNs = counted.first().timestampNs
         // Mirror the lead back in time (ping-pong) so the hold joins the first counted sample without a jump.
         val cycle = maxOf(1, 2 * pattern.size - 2)
@@ -95,6 +102,51 @@ class VirtualWatchRealCaptureReplayTest {
             pattern[if (m < pattern.size) m else cycle - m].copy(timestampNs = firstNs - (size - i) * periodNs)
         }
         return PreparationHold(samples, lead.size)
+    }
+
+    /**
+     * Prime-robustness variants (`wobble:<gyro peak rad/s>:<Hz>:<window ms>[:<lean deg>[:<jitter m/s^2>]]`, `hold:<window ms>`):
+     * the same mirrored hold, rotated about a horizontal axis by a sine wobble plus a steady lean that ends at the first
+     * counted sample's orientation (gyro consistent with both), with linear jitter. The watch gate passes up to 0.9 rad/s
+     * and 0.20 (about 11 deg) orientation drift within its 1.2 s window.
+     */
+    private class PrimeVariant(val windowNs: Long, val gyroPeak: Double, val hz: Double, val leanDeg: Double, val jitter: Double) {
+        companion object {
+            fun parse(mode: String): PrimeVariant? {
+                if (mode.isEmpty()) return null
+                val f = mode.split(':')
+                return when (f[0]) {
+                    "hold" -> PrimeVariant(f.getOrNull(1)?.toLong()?.times(1_000_000L) ?: PRIME_WINDOW_NS, 0.0, 0.0, 0.0, 0.0)
+                    "wobble" -> if (f.size == 1) PrimeVariant(PRIME_WINDOW_NS, 0.5, 1.5, 0.0, 0.08) else PrimeVariant(
+                        f[3].toLong() * 1_000_000L, f[1].toDouble(), f[2].toDouble(),
+                        f.getOrNull(4)?.toDouble() ?: 0.0, f.getOrNull(5)?.toDouble() ?: 0.08)
+                    else -> throw IllegalArgumentException("Unknown prepare mode $mode")
+                }
+            }
+        }
+    }
+
+    private fun wobble(samples: List<SensorSample>, gyroPeak: Double, hz: Double, leanDeg: Double, jitterAmp: Double): List<SensorSample> {
+        val endNs = samples.last().timestampNs
+        val spanS = maxOf(1e-3, (endNs - samples.first().timestampNs) / 1e9)
+        val g = samples.last().let { doubleArrayOf(it.accelerationX.toDouble(), it.accelerationY.toDouble(), it.accelerationZ.toDouble()) }
+        val e = if (Math.abs(g[0]) < Math.abs(g[1])) doubleArrayOf(1.0, 0.0, 0.0) else doubleArrayOf(0.0, 1.0, 0.0)
+        val u0 = doubleArrayOf(g[1] * e[2] - g[2] * e[1], g[2] * e[0] - g[0] * e[2], g[0] * e[1] - g[1] * e[0])
+        val un = Math.sqrt(u0.sumOf { it * it }); val u = u0.map { it / un }
+        val amp = if (hz > 0) gyroPeak / (2 * Math.PI * hz) else 0.0
+        val lean = Math.toRadians(leanDeg); val leanRate = lean / spanS
+        return samples.mapIndexed { i, s ->
+            val t = (s.timestampNs - endNs) / 1e9
+            val th = amp * Math.sin(2 * Math.PI * hz * t) + lean * t / spanS
+            val rate = amp * 2 * Math.PI * hz * Math.cos(2 * Math.PI * hz * t) + leanRate
+            val a = doubleArrayOf(s.accelerationX.toDouble(), s.accelerationY.toDouble(), s.accelerationZ.toDouble())
+            val c = Math.cos(th); val k = Math.sin(th); val d = (1 - c) * (u[0] * a[0] + u[1] * a[1] + u[2] * a[2])
+            val x = DoubleArray(3) { j -> c * a[j] + k * (u[(j + 1) % 3] * a[(j + 2) % 3] - u[(j + 2) % 3] * a[(j + 1) % 3]) + d * u[j] }
+            val jitter = jitterAmp * Math.sin(i * .37)
+            s.copy(accelerationX = (x[0] + jitter).toFloat(), accelerationY = (x[1] - jitter).toFloat(), accelerationZ = x[2].toFloat(),
+                gyroscopeX = (s.gyroscopeX - rate * u[0]).toFloat(), gyroscopeY = (s.gyroscopeY - rate * u[1]).toFloat(),
+                gyroscopeZ = (s.gyroscopeZ - rate * u[2]).toFloat())
+        }
     }
 
     private fun wobble(samples: List<SensorSample>): List<SensorSample> {
