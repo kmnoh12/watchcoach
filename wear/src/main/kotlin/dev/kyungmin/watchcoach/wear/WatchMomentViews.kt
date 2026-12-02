@@ -1,5 +1,7 @@
 package dev.kyungmin.watchcoach.wear
 
+import dev.kyungmin.watchcoach.core.WeightUnit
+
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
@@ -48,10 +50,6 @@ internal object Moment {
     /** Accessibility "remove animations": every moment appears in its finished state. */
     fun reducedMotion(context: Context): Boolean =
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-
-    /** 60 -> "60", 62.5 -> "62.5", 61.25 -> "61.25"; plates never need more than two decimals. */
-    fun kg(value: Double): String = java.math.BigDecimal.valueOf(value).setScale(2, java.math.RoundingMode.HALF_UP)
-        .stripTrailingZeros().toPlainString()
 
     /** Draws the rim ring of the design (radius 209, stroke 7 on the 432 grid), clockwise from 12 o'clock. */
     fun drawRim(canvas: Canvas, view: View, paint: Paint, track: Int?, color: Int, fraction: Float) {
@@ -269,7 +267,7 @@ internal data class SetRecord(val kind: String, val weightKg: Double?, val previ
 
 /** A finished set as the watch saw it. */
 internal data class SetMoment(val sessionId: String, val setId: String, val exerciseId: String, val exerciseName: String,
-    val setNumber: Int, val reps: Int?, val weightKg: Double?, val record: SetRecord? = null)
+    val setNumber: Int, val reps: Int?, val weightKg: Double?, val record: SetRecord? = null, val weightUnit: WeightUnit = WeightUnit.KG)
 
 /**
  * Screens 3, 7 and 8: shown for 3.5 seconds the moment a set ends. The plain screen draws a check; a heavier
@@ -360,7 +358,7 @@ internal class SetDoneView(context: Context) : Grid432(context) {
                         setSpan(ForegroundColorSpan(WatchWorkoutFace.SOFT), s, length, flags); setSpan(TypefaceSpanCompat(Typeface.DEFAULT), s, length, flags)
                     }
                     moment.reps?.let { value("${it}회") }
-                    moment.weightKg?.let { if (isNotEmpty()) dot(); value("${Moment.kg(it)}kg") }
+                    moment.weightKg?.let { if (isNotEmpty()) dot(); value("${watchWeightText(it, moment.weightUnit)}${moment.weightUnit.label}") }
                 }
                 detail.visibility = if (detail.text.isEmpty()) GONE else VISIBLE
                 recordLine.text = record?.line.orEmpty()
@@ -372,17 +370,17 @@ internal class SetDoneView(context: Context) : Grid432(context) {
                 placeText(label, 60, 372, 102.5f); label.text = "최고 중량 갱신"
                 previousBar = barFor(today, before)
                 placeText(previousValue, 106, 206, 300f - previousBar - 28.5f)
-                previousValue.text = Moment.kg(before)
-                todayValue.text = Moment.valueWithUnit(Moment.kg(today), "kg", 18f / 40f, WatchWorkoutFace.SOFT, gapEm = 3f / 40f)
+                previousValue.text = watchWeightText(before, moment.weightUnit)
+                todayValue.text = Moment.valueWithUnit(watchWeightText(today, moment.weightUnit), moment.weightUnit.label, 18f / 40f, WatchWorkoutFace.SOFT, gapEm = 3f / 40f)
                 previousLabel.text = "이전"; todayLabel.text = "오늘"
-                delta.text = Moment.withIcon(IconSpan.Kind.UP, "+${Moment.kg(today - before)}kg", 1f, 6f / 26f, WatchWorkoutFace.SAGE)
+                delta.text = Moment.withIcon(IconSpan.Kind.UP, "+${watchWeightText(today - before, moment.weightUnit)}${moment.weightUnit.label}", 1f, 6f / 26f, WatchWorkoutFace.SAGE)
                 placeText(exercise, 108, 324, 393.1f, fit = true); sizeUnits(exercise, 18f); exercise.text = finished
-                contentDescription = "최고 중량 갱신, 이전 ${Moment.kg(before)}kg, 오늘 ${Moment.kg(today)}kg, $finished"
+                contentDescription = "최고 중량 갱신, 이전 ${watchWeightText(before, moment.weightUnit)}${moment.weightUnit.label}, 오늘 ${watchWeightText(today, moment.weightUnit)}${moment.weightUnit.label}, $finished"
             }
             Look.REPS -> {
                 val today = requireNotNull(record?.reps); val before = requireNotNull(record?.previousReps)
                 placeText(label, 60, 372, 100.5f); label.text = "횟수 갱신"
-                load.text = record?.weightKg?.let { "${Moment.kg(it)}kg" }.orEmpty()
+                load.text = record?.weightKg?.let { "${watchWeightText(it, moment.weightUnit)}${moment.weightUnit.label}" }.orEmpty()
                 load.visibility = if (load.text.isEmpty()) GONE else VISIBLE
                 count.text = Moment.valueWithUnit(today.toString(), "회", 34f / 112f, WatchWorkoutFace.SOFT, gapEm = 6f / 112f)
                 dots = today; litFrom = before

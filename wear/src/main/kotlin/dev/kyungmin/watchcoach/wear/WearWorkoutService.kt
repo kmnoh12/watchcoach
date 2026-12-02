@@ -38,6 +38,7 @@ import dev.kyungmin.watchcoach.core.StartPoseStabilityGate
 import dev.kyungmin.watchcoach.core.TrackingSignal
 import dev.kyungmin.watchcoach.core.TrackingMode
 import dev.kyungmin.watchcoach.core.WearSync
+import dev.kyungmin.watchcoach.core.WeightUnit
 import dev.kyungmin.watchcoach.core.WireCodec
 import dev.kyungmin.watchcoach.core.WireMessages
 import dev.kyungmin.watchcoach.core.WatchCoachEventMarker
@@ -135,6 +136,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private var forearmRotationDetector: ForearmRotationRepDetector? = null
     private var profiledMotionDetector: ProfiledMotionRepDetector? = null
     private var weightKg: Double? = null
+    private var weightUnit = WeightUnit.KG
+    private var previousWeightUnit = WeightUnit.KG
     private var restSeconds = 60
     private var phoneRev = 0L
     private var mySeq = 0L
@@ -428,6 +431,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             val sameSession = intent.getStringExtra("session") == sessionId
             val rev = intent.getLongExtra("restRev", 0)
             if (sameSession && rev <= phoneRev) {
+                // A display preference can change without a new rest deadline.
+                if (rev == phoneRev && applyUnitsWithoutChangingRest(intent)) return restartMode()
                 markPhoneAlive(); acknowledgeCommand(intent, "DUPLICATE"); return restartMode()
             }
             // The watch keeps its own newer rest adjustment only while it is actually resting. Mid-set the phone's
@@ -435,6 +440,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             val holdingOwnRest = resting || paused && pausedRestRemainingMs > 0L
             if (sameSession && holdingOwnRest && intent.getLongExtra("watchRestSeq", 0) < mySeq) {
                 phoneRev = rev
+                if (applyUnitsWithoutChangingRest(intent)) return restartMode()
                 if (!checkpoint()) {
                     runtimeFailure("command-checkpoint", java.io.IOException("Rest revision checkpoint failed"))
                     return restartMode()
@@ -488,6 +494,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 mySeq = maxOf(mySeq, intent.getLongExtra("watchRestSeq", 0))
             }
         }
+        if (intent != null && type in setOf("START", "SET", "REST", "SYNC")) applyWeightUnits(intent)
         when (type) {
             "SET_RECORD" -> {
                 recordState.receive(intent?.getStringExtra("payload").orEmpty())?.let {
@@ -718,6 +725,38 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         return null
     }
 
+    private fun applyWeightUnits(intent: Intent) {
+        weightUnit = WeightUnit.fromLabel(intent.getStringExtra("weightUnit"))
+        previousWeightUnit = WeightUnit.fromLabel(intent.getStringExtra("previousWeightUnit"))
+    }
+
+    private fun applyUnitsWithoutChangingRest(intent: Intent): Boolean {
+        val revision = intent.getLongExtra("commandRevision", 0L)
+        if (!intent.hasExtra("weightUnit") || revision <= lastCommandRevision ||
+            !sameSet(intent) || intent.getStringExtra("exerciseId") != exerciseId) return false
+
+        val oldUnit = weightUnit
+        val oldPreviousUnit = previousWeightUnit
+        val oldRevision = lastCommandRevision
+        val oldCommand = lastAppliedCommand
+        applyWeightUnits(intent)
+        // Record even a matching unit so a delayed, older command cannot undo a switch back to kg.
+        lastCommandRevision = revision
+        lastAppliedCommand = commandFingerprint(intent)
+        if (persistRuntime()) {
+            markPhoneAlive()
+            if (oldUnit != weightUnit || oldPreviousUnit != previousWeightUnit) broadcastState(force = true)
+            acknowledgeCommand(intent, "APPLIED")
+        } else {
+            weightUnit = oldUnit
+            previousWeightUnit = oldPreviousUnit
+            lastCommandRevision = oldRevision
+            lastAppliedCommand = oldCommand
+            runtimeFailure("command-checkpoint", java.io.IOException("Weight unit checkpoint failed"))
+        }
+        return true
+    }
+
     private fun commandFingerprint(intent: Intent): String {
         val fields = listOf(
             intent.getStringExtra(EXTRA_COMMAND).orEmpty(), intent.getStringExtra("session").orEmpty(),
@@ -741,6 +780,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         intent.getStringExtra("tempoSettings")?.takeIf { it.isNotEmpty() }?.let { boundFields = boundFields + it }
         if (intent.hasExtra("restRev")) boundFields = boundFields + intent.getLongExtra("restRev", 0).toString() +
             intent.getLongExtra("watchRestSeq", 0).toString()
+        val targetUnit = WeightUnit.fromLabel(intent.getStringExtra("weightUnit"))
+        val previousUnit = WeightUnit.fromLabel(intent.getStringExtra("previousWeightUnit"))
+        if (targetUnit != WeightUnit.KG || previousUnit != WeightUnit.KG) boundFields = boundFields + listOf(targetUnit.label, previousUnit.label)
         return SensorCaptureFormat.sha256(JSONArray(boundFields).toString().toByteArray(Charsets.UTF_8))
     }
 
@@ -1014,6 +1056,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
 
     private fun runtimeState(): JSONObject = JSONObject().put("session", sessionId).put("exerciseId", exerciseId).put("exerciseName", exerciseName)
             .put("setIndex", setIndex).put("setId", setId).put("attemptId", attemptId).put("targetReps", targetReps).put("weightKg", weightKg ?: JSONObject.NULL)
+            .put("weightUnit", weightUnit.label).put("previousWeightUnit", previousWeightUnit.label)
             .put("phoneRev", phoneRev).put("mySeq", mySeq)
             .put("unilateralProgress", unilateralProgress?.encode().orEmpty())
             .put("setClockValue", setClockValue).put("setClockTotal", setClockTotal).put("setClockPaused", setClockPaused)
@@ -1071,6 +1114,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             sessionId = state.getString("session"); exerciseId = state.getString("exerciseId"); exerciseName = state.getString("exerciseName")
             setIndex = state.getInt("setIndex"); setId = state.optString("setId"); attemptId = state.optString("attemptId"); targetReps = state.getInt("targetReps")
             weightKg = if (state.isNull("weightKg")) null else state.getDouble("weightKg")
+            weightUnit = WeightUnit.fromLabel(state.optString("weightUnit"))
+            previousWeightUnit = WeightUnit.fromLabel(state.optString("previousWeightUnit"))
             phoneRev = state.optLong("phoneRev", 0); mySeq = state.optLong("mySeq", 0)
             restSeconds = state.getInt("restSeconds"); restEndAtMs = state.getLong("restEndAtMs")
             pausedRestRemainingMs = state.getLong("pausedRestRemainingMs")
@@ -2788,6 +2833,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         tempoSettings = ""; tempoMuted = false; tempoHint = ""; lastTempoAlertNs = 0L
         tempoPolicy = dev.kyungmin.watchcoach.core.TempoFeedbackPolicy()
         sessionId = ""
+        weightUnit = WeightUnit.KG; previousWeightUnit = WeightUnit.KG
         setId = ""; attemptId = ""
         exerciseId = ""
         exerciseName = "운동 대기 중"
@@ -2863,6 +2909,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             } })
             putExtra("targetReps", targetReps)
             putExtra("weightKg", weightKg ?: Double.NaN)
+            putExtra("weightUnit", weightUnit.label)
+            putExtra("previousWeightUnit", previousWeightUnit.label)
             putExtra("restSeconds", restSeconds)
             putExtra("restRev", phoneRev)
             putExtra("watchRestSeq", mySeq)

@@ -27,6 +27,25 @@ class RestVersionServiceTest {
         return end
     }
 
+    @Test fun unitChangeAtTheSameRestRevisionKeepsTheDeadlineAndSurvivesRecreation() {
+        var controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+        try {
+            val end = start(controller.get())
+            controller.get().onStartCommand(sync(1, 0, end + 10_000).putExtra("commandRevision", 3L)
+                .putExtra("weightUnit", "lb").putExtra("previousWeightUnit", "kg"), 0, 3)
+            assertEquals(end, state().getLongExtra("restEndAtMs", 0))
+            assertEquals("lb", state().getStringExtra("weightUnit"))
+            assertEquals("kg", state().getStringExtra("previousWeightUnit"))
+            controller.destroy()
+            controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+            assertEquals("lb", state().getStringExtra("weightUnit"))
+            controller.get().onStartCommand(sync(1, 0, end).putExtra("commandRevision", 5L).putExtra("weightUnit", "kg"), 0, 4)
+            controller.get().onStartCommand(sync(1, 0, end).putExtra("commandRevision", 4L).putExtra("weightUnit", "lb"), 0, 5)
+            assertEquals("kg", state().getStringExtra("weightUnit"))
+            assertEquals(end, state().getLongExtra("restEndAtMs", 0))
+        } finally { controller.destroy() }
+    }
+
     @Test fun rapidEditsKeepLocalDeadlineUntilAcknowledgedAndShuffledSyncsConvergeExactly() {
         val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
         try {

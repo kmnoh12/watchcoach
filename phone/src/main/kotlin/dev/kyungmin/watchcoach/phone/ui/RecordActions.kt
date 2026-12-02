@@ -1,5 +1,7 @@
 package dev.kyungmin.watchcoach.phone.ui
 
+import dev.kyungmin.watchcoach.core.WeightUnit
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -71,7 +73,8 @@ class RecordEditRow(
     var reps by mutableStateOfText(reps)
     private val shownWeight = weight
 
-    val weightUnit: String get() = if (usePounds) "lb" else "kg"
+    private val unit = if (usePounds) WeightUnit.LB else WeightUnit.KG
+    val weightUnit: String get() = unit.label
 
     /**
      * The weight to save in kg. The sheet shows the stored value rounded the app's way (a 50 lb machine stack is
@@ -81,21 +84,13 @@ class RecordEditRow(
     fun weightToSave(storedKg: Double?): Double? = when {
         !showsWeight -> null
         weight == shownWeight -> storedKg
-        usePounds -> weight.toDoubleOrNull()?.div(POUNDS_PER_KG)
-        else -> weight.toDoubleOrNull()
+        else -> weight.toDoubleOrNull()?.let(unit::toKg)
     }
 }
 
-/** 1 kg in pounds, the same factor the rest of the app uses. */
-internal const val POUNDS_PER_KG = 2.20462
-
 /** The weight text a record edit field starts with, in the unit that workout was finished in. */
 internal fun recordEditWeightText(storedKg: Double, usePounds: Boolean): String =
-    cleanWeightText(if (usePounds) storedKg * POUNDS_PER_KG else storedKg)
-
-/** Weight text used across the app: whole numbers as is, otherwise one decimal place. */
-internal fun cleanWeightText(value: Double): String =
-    if (value % 1.0 == 0.0) value.toInt().toString() else String.format(java.util.Locale.US, "%.1f", value)
+    (if (usePounds) WeightUnit.LB else WeightUnit.KG).text(storedKg)
 
 private fun mutableStateOfText(initial: String) = androidx.compose.runtime.mutableStateOf(initial)
 

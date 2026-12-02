@@ -1,12 +1,14 @@
 package dev.kyungmin.watchcoach.phone
 
 import android.content.Context
+import dev.kyungmin.watchcoach.core.SetIdentity
 import dev.kyungmin.watchcoach.core.WearSync
+import dev.kyungmin.watchcoach.core.WeightUnit
 
 /** The latest desired command stays durable until the watch commits and acknowledges it. */
 internal enum class CommandAckResult { IGNORED, APPLIED, RETRY, RESYNC, BLOCKED, ALREADY_CLOSED }
 
-class PhoneCommandOutbox(context: Context) {
+class PhoneCommandOutbox(private val context: Context) {
     private val prefs = context.getSharedPreferences("wear-command-outbox", Context.MODE_PRIVATE)
 
     fun enqueue(payload: String): String = synchronized(lock) {
@@ -21,9 +23,28 @@ class PhoneCommandOutbox(context: Context) {
         }
         val revision = Math.addExact(prefs.getLong("revision", 0), 1L)
         if (rich.size == 10) rich.add(revision.toString()) else rich[10] = revision.toString()
-        val stamped = rich.joinToString("|")
+        val stamped = withWorkoutWeightUnits(rich)
         check(prefs.edit().putLong("revision", revision).putString("pending", stamped).remove("ackStatus").remove("deliveryBlocked").commit()) { "Failed to persist watch command" }
         stamped
+    }
+
+    private fun withWorkoutWeightUnits(fields: List<String>): String {
+        val payload = fields.joinToString("|")
+        if (fields[1] !in setOf("START", "SET", "REST", "SYNC")) return payload
+        val sessionId = fields[2]
+        val poundExercises = WorkoutUnitStore(context).poundExercises(sessionId)
+        if (poundExercises.isEmpty()) return payload
+        val resting = fields[1] == "REST" || fields.getOrNull(11) == "RESTING" ||
+            (fields.getOrNull(12)?.toLongOrNull() ?: 0L) > 0L
+        val previousExerciseId = if (resting) {
+            SessionStore(context).loadActive().getOrNull()?.takeIf { it.sessionId == sessionId }?.let { snapshot ->
+                snapshot.plannedSets.firstOrNull {
+                    SetIdentity.completionKey(sessionId, it) == snapshot.lastCompletedSetKey
+                }?.exerciseId
+            }
+        } else null
+        fun unit(exerciseId: String?) = if (exerciseId in poundExercises) WeightUnit.LB else WeightUnit.KG
+        return WearSync.withWeightUnits(payload, unit(fields[3]), unit(previousExerciseId))
     }
 
     fun pending(): String? = synchronized(lock) { prefs.getString("pending", null) }

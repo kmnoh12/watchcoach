@@ -408,13 +408,13 @@ internal class EditPageView(context: Context) : Grid432(context) {
         }
     }
 
-    fun bindMeasure(exercise: String, setNumber: Int, reps: String, weight: String, finishText: String, canFinish: Boolean) {
+    fun bindMeasure(exercise: String, setNumber: Int, reps: String, weight: String, finishText: String, canFinish: Boolean, weightUnit: String = "kg") {
         name.text = exercise; sub.text = "${setNumber}세트 편집"; sub.setTextColor(WatchWorkoutFace.MUTED)
-        show(repsRow.value, reps, "회"); show(weightRow.value, weight, "kg")
+        show(repsRow.value, reps, "회"); show(weightRow.value, weight, weightUnit)
         finish.text = finishText; finish.alpha = if (canFinish) 1f else .4f; finish.isEnabled = canFinish
     }
 
-    fun bindRest(left: String, clockText: String, previousLabel: String, nextLabel: String, selected: Int, reps: String, weight: String) {
+    fun bindRest(left: String, clockText: String, previousLabel: String, nextLabel: String, selected: Int, reps: String, weight: String, weightUnit: String = "kg") {
         clock.text = clockText
         sub.text = left; sub.setTextColor(WatchWorkoutFace.YELLOW)
         segPrevious.text = previousLabel; segNext.text = nextLabel
@@ -425,7 +425,7 @@ internal class EditPageView(context: Context) : Grid432(context) {
         segNext.typeface = Typeface.create(Typeface.DEFAULT, if (onFirst) 500 else 700, false)
         segPrevious.background = if (onFirst) round(WatchWorkoutFace.PREVIOUS_SELECTED, 9) else null
         segNext.background = if (onFirst) null else round(WatchWorkoutFace.SAGE_WASH, 9)
-        show(repsRow.value, reps, "회"); show(weightRow.value, weight, "kg")
+        show(repsRow.value, reps, "회"); show(weightRow.value, weight, weightUnit)
     }
 }
 

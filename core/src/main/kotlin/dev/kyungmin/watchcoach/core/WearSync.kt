@@ -178,6 +178,23 @@ object WearSync {
         return fields.joinToString("|")
     }
 
+    private const val WEIGHT_UNITS_INDEX = 31
+
+    /** Append display units for the target and previous set. Missing units default to kg. */
+    fun withWeightUnits(payload: String, target: WeightUnit, previous: WeightUnit = WeightUnit.KG): String {
+        if (target == WeightUnit.KG && previous == WeightUnit.KG) return payload
+        val fields = parse(payload).toMutableList()
+        require(fields.firstOrNull() == "2")
+        while (fields.size <= WEIGHT_UNITS_INDEX) fields.add(when (fields.size) { 10, 12 -> "0"; else -> "" })
+        fields[WEIGHT_UNITS_INDEX] = "${target.label},${previous.label}"
+        return fields.joinToString("|")
+    }
+
+    fun weightUnits(fields: List<String>): Pair<WeightUnit, WeightUnit> {
+        val units = fields.getOrNull(WEIGHT_UNITS_INDEX)?.split(',', limit = 2)
+        return WeightUnit.fromLabel(units?.getOrNull(0)) to WeightUnit.fromLabel(units?.getOrNull(1))
+    }
+
     fun hello(device: String): String = listOf("1", device, System.currentTimeMillis()).joinToString("|")
 
     fun heartbeat(device: String, compactRest: Boolean = false): String =

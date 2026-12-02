@@ -13,7 +13,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import dev.kyungmin.watchcoach.phone.ui.CalibrationActions
 import dev.kyungmin.watchcoach.phone.ui.RecordEditRow
-import dev.kyungmin.watchcoach.phone.ui.cleanWeightText
+import dev.kyungmin.watchcoach.core.cleanWeightText
+import dev.kyungmin.watchcoach.core.POUNDS_PER_KG
+import dev.kyungmin.watchcoach.core.WeightUnit
 import dev.kyungmin.watchcoach.phone.ui.recordEditWeightText
 import dev.kyungmin.watchcoach.phone.ui.freeWorkoutTitle
 import dev.kyungmin.watchcoach.phone.ui.RecordEditSheet
@@ -2038,10 +2040,11 @@ class MainActivity : ComponentActivity() {
         if (!workout.poundExercises.remove(exerciseId)) workout.poundExercises += exerciseId
         // Survives a recreated screen; otherwise a theme change or the system reclaiming the app flips it back to kg.
         runCatching { WorkoutUnitStore(this).save(workout.sessionId, workout.poundExercises) }
+            .onSuccess { if (activeWorkout === workout) resyncActiveWorkoutToWatch(workout) }
             .onFailure { Log.w(EVENT_TAG, "unit choice not saved", it) }
     }
 
-    private fun volumeUnit(workout: ActiveWorkout, exerciseId: String) = if (usesPounds(workout, exerciseId)) 2.20462 else 1.0
+    private fun volumeUnit(workout: ActiveWorkout, exerciseId: String) = if (usesPounds(workout, exerciseId)) POUNDS_PER_KG else 1.0
 
     /** Remembers what was really done today, so the next session can compare and build on it. */
     private var newRecords = mutableListOf<RecordUi>()
@@ -2469,7 +2472,7 @@ class MainActivity : ComponentActivity() {
                     Toast.makeText(this@MainActivity, "무게는 0 이상의 숫자로 입력해 주세요", Toast.LENGTH_SHORT).show()
                     return
                 }
-                if (usesPounds(workout, routineExercise.exercise.id)) parsed / 2.20462 else parsed
+                if (usesPounds(workout, routineExercise.exercise.id)) parsed / POUNDS_PER_KG else parsed
             } else null
             beginWorkoutEdit(workout)
             targets.forEach { set ->
@@ -2806,8 +2809,7 @@ class MainActivity : ComponentActivity() {
 
     private fun formatActiveWeight(weightKg: Double?, usePounds: Boolean): String {
         if (weightKg == null) return "-"
-        val value = if (usePounds) weightKg * 2.20462 else weightKg
-        return cleanWeight(value)
+        return (if (usePounds) WeightUnit.LB else WeightUnit.KG).text(weightKg)
     }
 
     private fun requestSetCompletion(workout: ActiveWorkout, exercise: RoutineExercise, setIndex: Int, set: PlannedSet) {

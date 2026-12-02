@@ -238,6 +238,9 @@ class WearCommandService : WearableListenerService() {
                 putExtra("holdExercise", fields.getOrNull(28) == "HOLD")
                 putExtra("holdTargetSeconds", fields.getOrNull(29)?.toIntOrNull() ?: 30)
                 putExtra("holdClockValue", fields.getOrNull(30)?.toLongOrNull() ?: -1L)
+                val (targetUnit, previousUnit) = WearSync.weightUnits(fields)
+                putExtra("weightUnit", targetUnit.label)
+                putExtra("previousWeightUnit", previousUnit.label)
                 if (fields.getOrNull(22)?.toLongOrNull() != null) putExtra("restRev", fields[22].toLong())
                 putExtra("watchRestSeq", fields.getOrNull(23)?.toLongOrNull() ?: 0L)
             } else {

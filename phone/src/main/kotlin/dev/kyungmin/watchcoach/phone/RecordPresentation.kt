@@ -2,7 +2,7 @@ package dev.kyungmin.watchcoach.phone
 
 import dev.kyungmin.watchcoach.core.RecordHit
 import dev.kyungmin.watchcoach.core.RecordKind
-import dev.kyungmin.watchcoach.phone.ui.POUNDS_PER_KG
+import dev.kyungmin.watchcoach.core.POUNDS_PER_KG
 import dev.kyungmin.watchcoach.phone.ui.RecordTier
 import dev.kyungmin.watchcoach.phone.ui.RecordUi
 import java.util.Locale

@@ -25,6 +25,29 @@ class WorkoutPresentationTest {
         lastCompletedSetKey = null, captureStates = emptyMap(),
     )
 
+    @Test fun watchSyncCarriesEachRestSetUnitInTheDurableCommand() {
+        val previous = plan().plannedSets.single().copy(completed = true, performedReps = 10)
+        val next = previous.copy(exerciseIndex = 1, exerciseId = "flat_bench", weightKg = 12.5,
+            completed = false, performedReps = null, setId = "next-set", attemptId = "next-attempt")
+        val resting = plan().copy(phase = WorkoutPhase.RESTING, restEndAtMs = System.currentTimeMillis() + 90_000,
+            plannedSets = listOf(previous, next), lastCompletedSetKey = SetIdentity.completionKey(plan().sessionId, previous))
+        val store = SessionStore(app)
+        assertTrue(store.saveActive(resting))
+        val units = WorkoutUnitStore(app)
+        val outbox = PhoneCommandOutbox(app)
+        val controller = PhoneSessionController(store) { _, payload -> outbox.enqueue(payload) }
+        units.save(resting.sessionId, setOf(previous.exerciseId))
+        controller.resync().getOrThrow()
+        val first = WearSync.parse(requireNotNull(outbox.pending()))
+        assertEquals("SYNC", first[1])
+        assertEquals(next.exerciseId, first[3])
+        assertEquals(12.5, first[7].toDouble(), 0.0)
+        assertEquals(WeightUnit.KG to WeightUnit.LB, WearSync.weightUnits(first))
+        units.save(resting.sessionId, setOf(next.exerciseId))
+        controller.resync().getOrThrow()
+        assertEquals(WeightUnit.LB to WeightUnit.KG, WearSync.weightUnits(WearSync.parse(requireNotNull(outbox.pending()))))
+    }
+
     @Test fun reopeningTheWorkoutScreenDoesNotSaveOrReplaceAnUnacknowledgedCommand() {
         SessionStore(app).saveActive(plan())
         val outbox = PhoneCommandOutbox(app)

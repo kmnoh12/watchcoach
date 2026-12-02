@@ -5,6 +5,29 @@ import kotlin.test.assertEquals
 
 class WearSyncTest {
     @Test
+    fun `new watch decodes old phone messages as kg`() {
+        val legacy = "2|REST|session|bench|Bench|1|8|22.6796|90|12345|12||||||||||||5|1|||||||"
+        val fields = WearSync.parse(legacy)
+        assertEquals(31, fields.size)
+        assertEquals(WeightUnit.KG to WeightUnit.KG, WearSync.weightUnits(fields))
+        assertEquals(WeightUnit.KG to WeightUnit.KG, WearSync.weightUnits(WearSync.parse("1|SET|session|bench|1|8")))
+        assertEquals(legacy, WearSync.withWeightUnits(legacy, WeightUnit.KG))
+    }
+
+    @Test
+    fun `old watch reads the same command and kg weight from a new phone`() {
+        val oldPhone = "2|REST|session|bench|Bench|1|8|22.6796|90|12345|12||||||||||||5|1|||||||"
+        val fields = WearSync.parse(WearSync.withWeightUnits(oldPhone, WeightUnit.LB, WeightUnit.KG))
+        // The released reader consumes positional fields 0 through 30 and ignores remaining fields.
+        assertEquals(WearSync.parse(oldPhone), fields.take(31))
+        assertEquals("REST", fields[1])
+        assertEquals(22.6796, fields[7].toDouble())
+        assertEquals(WeightUnit.LB to WeightUnit.KG, WearSync.weightUnits(fields))
+        assertEquals(WeightUnit.KG to WeightUnit.LB,
+            WearSync.weightUnits(WearSync.parse(WearSync.withWeightUnits(oldPhone, WeightUnit.KG, WeightUnit.LB))))
+    }
+
+    @Test
     fun `heartbeat contains only connection fields`() {
         val fields = WearSync.parse(WearSync.heartbeat("phone"))
         assertEquals(3, fields.size)

@@ -37,6 +37,7 @@ import com.google.android.gms.wearable.Wearable
 import dev.kyungmin.watchcoach.core.EmulatorBridgeClient
 import dev.kyungmin.watchcoach.core.RestCountdownCalculator
 import dev.kyungmin.watchcoach.core.WearSync
+import dev.kyungmin.watchcoach.core.WeightUnit
 import dev.kyungmin.watchcoach.core.ManualSetCommand
 import dev.kyungmin.watchcoach.core.ManualSetOperation
 import dev.kyungmin.watchcoach.core.ManualSetStatus
@@ -73,6 +74,8 @@ class MainActivity : Activity() {
     private var setIndex = 0
     private var targetReps = 10
     private var weightKg: Double? = null
+    private var weightUnit = WeightUnit.KG
+    private var previousWeightUnit = WeightUnit.KG
     private var restSeconds = 60
     private var restEndAtMs = 0L
     private var reps = 0
@@ -247,6 +250,8 @@ class MainActivity : Activity() {
         setIndex = intent.getIntExtra("setIndex", setIndex)
         targetReps = intent.getIntExtra("targetReps", targetReps).coerceAtLeast(1)
         weightKg = intent.getDoubleExtra("weightKg", Double.NaN).takeUnless { it.isNaN() }
+        weightUnit = WeightUnit.fromLabel(intent.getStringExtra("weightUnit"))
+        previousWeightUnit = WeightUnit.fromLabel(intent.getStringExtra("previousWeightUnit"))
         restSeconds = intent.getIntExtra("restSeconds", restSeconds).coerceAtLeast(0)
         restEndAtMs = intent.getLongExtra("restEndAtMs", restEndAtMs)
         reps = intent.getIntExtra("reps", reps)
@@ -434,7 +439,7 @@ class MainActivity : Activity() {
         val calibration = sessionId.startsWith("calibration-")
         val previous = workingSet
         if (running && !resting && !paused && !calibration && setId.isNotBlank()) {
-            workingSet = SetMoment(sessionId, setId, exerciseId, exerciseName, setIndex + 1, displayedCount() ?: reps, weightKg)
+            workingSet = SetMoment(sessionId, setId, exerciseId, exerciseName, setIndex + 1, displayedCount() ?: reps, weightKg, weightUnit = weightUnit)
             // The next set has started: the moment of the previous one is over.
             shownSet?.let { if (it.setId != setId || it.sessionId != sessionId) hideSetDone(immediate = true) }
             return
@@ -450,7 +455,7 @@ class MainActivity : Activity() {
         workingSet = null
         if (previous == null || previous.sessionId != sessionId) return
         val finished = when {
-            setId == previous.setId && !running && !resting -> previous.copy(reps = displayedCount() ?: reps, weightKg = weightKg)
+            setId == previous.setId && !running && !resting -> previous.copy(reps = displayedCount() ?: reps, weightKg = weightKg, weightUnit = weightUnit)
             resting -> previous
             else -> return
         }
@@ -653,7 +658,7 @@ class MainActivity : Activity() {
                 sendWorkoutCommand("EDIT_SET") { putExtra("which", which); putExtra("reps", next); putExtra("weightKg", Double.NaN) }
             } else {
                 val current = (if (restEditSegment == 0) lastWorkingWeight else weightKg) ?: 0.0
-                val next = (current + delta).coerceIn(0.0, 999.0)
+                val next = stepWatchWeight(current, delta, if (restEditSegment == 0) previousWeightUnit else weightUnit)
                 if (restEditSegment == 0) { lastWorkingWeight = next; tally.editLast(weightKg = next) } else weightKg = next
                 sendWorkoutCommand("EDIT_SET") { putExtra("which", which); putExtra("reps", -1); putExtra("weightKg", next) }
             }
@@ -661,7 +666,7 @@ class MainActivity : Activity() {
             val next = ((displayedCount() ?: reps) + delta).coerceIn(0, 9_999)
             getSharedPreferences("manual-count-drafts", MODE_PRIVATE).edit().putString(draftKey(), next.toString()).apply()
         } else {
-            val next = ((weightKg ?: 0.0) + delta).coerceIn(0.0, 999.0)
+            val next = stepWatchWeight(weightKg ?: 0.0, delta, weightUnit)
             weightKg = next
             sendWorkoutCommand("EDIT_SET") { putExtra("which", "CURRENT"); putExtra("reps", -1); putExtra("weightKg", next) }
         }
@@ -672,36 +677,45 @@ class MainActivity : Activity() {
     private fun keypadFor(field: EditPageView.Field) {
         if (field == EditPageView.Field.REPS && !resting) { showManualCount(editOnly = true); return }
         val reps = field == EditPageView.Field.REPS
+        val previous = resting && restEditSegment == 0
+        val unit = if (previous) previousWeightUnit else weightUnit
+        val storedKg = if (previous) lastWorkingWeight else weightKg
+        val shownSessionId = sessionId
+        val shownSetId = setId
+        val shownAttemptId = attemptId
+        val shownResting = resting
         val initial = when {
             reps && resting -> (if (restEditSegment == 0) lastWorkingReps else targetReps).toString()
             reps -> (displayedCount() ?: this.reps).toString()
-            else -> (if (resting && restEditSegment == 0) lastWorkingWeight else weightKg)?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() }.orEmpty()
+            else -> storedKg?.let { watchWeightInputText(it, unit) }.orEmpty()
         }
         val input = EditText(this).apply {
             inputType = if (reps) InputType.TYPE_CLASS_NUMBER else InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
-            filters = arrayOf(InputFilter.LengthFilter(5)); setText(initial); setSelection(initial.length)
+            val limit = if (reps) 5 else maxOf(if (unit == WeightUnit.LB) 6 else 5, initial.length)
+            filters = arrayOf(InputFilter.LengthFilter(limit)); setText(initial); setSelection(text.length)
         }
-        AlertDialog.Builder(this).setTitle(if (reps) "횟수" else "무게 (kg)").setView(input).setNegativeButton("취소", null)
+        AlertDialog.Builder(this).setTitle(if (reps) "횟수" else "무게 (${unit.label})").setView(input).setNegativeButton("취소", null)
             .setPositiveButton("적용") { _, _ ->
-                val value = input.text.toString().toDoubleOrNull() ?: return@setPositiveButton
-                val delta = if (reps) (value.toInt() - (initial.toIntOrNull() ?: 0)) else 0
-                if (reps) editValue(field, delta)
-                else {
-                    val current = (if (resting && restEditSegment == 0) lastWorkingWeight else weightKg) ?: 0.0
-                    // The step helper works in whole kilograms; the keypad can set any value, so apply the difference.
-                    val difference = value - current
-                    if (resting) {
-                        val which = if (restEditSegment == 0) "PREVIOUS" else "NEXT"
-                        if (restEditSegment == 0) { lastWorkingWeight = value; tally.editLast(weightKg = value) } else weightKg = value
-                        sendWorkoutCommand("EDIT_SET") { putExtra("which", which); putExtra("reps", -1); putExtra("weightKg", value) }
-                    } else {
-                        weightKg = value
-                        sendWorkoutCommand("EDIT_SET") { putExtra("which", "CURRENT"); putExtra("reps", -1); putExtra("weightKg", value) }
-                    }
-                    if (difference != 0.0) updateUi()
+                val text = input.text.toString()
+                if (reps) {
+                    val value = text.toDoubleOrNull() ?: return@setPositiveButton
+                    editValue(field, value.toInt() - (initial.toIntOrNull() ?: 0))
+                } else {
+                    if (sessionId != shownSessionId || setId != shownSetId || attemptId != shownAttemptId ||
+                        resting != shownResting || (resting && restEditSegment == 0) != previous) return@setPositiveButton
+                    val value = watchWeightToSave(text, initial, storedKg, unit) ?: return@setPositiveButton
+                    if (text == initial) return@setPositiveButton
+                    val which = if (previous) "PREVIOUS" else if (resting) "NEXT" else "CURRENT"
+                    if (previous) { lastWorkingWeight = value; tally.editLast(weightKg = value) } else weightKg = value
+                    sendWorkoutCommand("EDIT_SET") { putExtra("which", which); putExtra("reps", -1); putExtra("weightKg", value) }
+                    updateUi()
                 }
             }.show()
     }
+
+    private fun editWeightText(weightKg: Double, unit: WeightUnit): String =
+        if (unit == WeightUnit.LB) unit.text(weightKg)
+        else if (weightKg % 1.0 == 0.0) weightKg.toInt().toString() else "%.1f".format(weightKg)
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
@@ -819,7 +833,7 @@ class MainActivity : Activity() {
         if (active) {
             face.title.text = exerciseName
             if (paused) face.setSubtitle("일시정지", WatchWorkoutFace.MUTED)
-            else face.setStatusLine("${setIndex + 1}세트", weightKg?.let { "${Moment.kg(it)}kg" }, if (manualRequired) "직접 기록" else "자동 측정",
+            else face.setStatusLine("${setIndex + 1}세트", weightKg?.let { "${watchWeightText(it, weightUnit)}${weightUnit.label}" }, if (manualRequired) "직접 기록" else "자동 측정",
                 dot = if (!manualRequired && running) WatchWorkoutFace.SAGE else null)
             face.target.text = "/ ${targetReps}회"
             face.value.text = count?.toString() ?: "—"
@@ -882,7 +896,7 @@ class MainActivity : Activity() {
                 val left = if (holdExercise) holdTime(now) / 1000 else (clockLeft(now) + 999) / 1000
                 face.value.text = "%d:%02d".format(left / 60, left % 60); face.size(face.value, 18f)
                 face.value.setTextColor(WatchWorkoutFace.SAGE)
-                face.goal.text = (weightKg?.takeIf { it > 0 }?.let { "${Moment.kg(it)}kg × " } ?: "") + if (holdExercise) dev.kyungmin.watchcoach.core.HoldExercise.time(holdTargetSeconds) else "${targetReps}회"
+                face.goal.text = (weightKg?.takeIf { it > 0 }?.let { "${watchWeightText(it, weightUnit)}${weightUnit.label} × " } ?: "") + if (holdExercise) dev.kyungmin.watchcoach.core.HoldExercise.time(holdTargetSeconds) else "${targetReps}회"
                 face.goal.visibility = View.VISIBLE
                 face.target.visibility = View.GONE
                 face.setSubtitle("", WatchWorkoutFace.SOFT, medium = true)
@@ -957,10 +971,11 @@ class MainActivity : Activity() {
                 val previous = restEditSegment == 0
                 val repsShown = if (previous) lastWorkingReps else targetReps
                 val weightShown = if (previous) lastWorkingWeight else weightKg
+                val unit = if (previous) previousWeightUnit else weightUnit
                 val left = RestCountdownCalculator.calculate(now, restEnd(now), restSeconds).remainingSeconds
                 editPage.bindRest("휴식 ${left / 60}:${"%02d".format(left % 60)}", clockText,
                     if (lastFinishedSetNumber > 0) "방금 ${lastFinishedSetNumber}세트" else "방금 세트", "다음 ${setIndex + 1}세트", restEditSegment,
-                    repsShown.toString(), weightShown?.let { if (it % 1.0 == 0.0) it.toInt().toString() else "%.1f".format(it) } ?: "—")
+                    repsShown.toString(), weightShown?.let { editWeightText(it, unit) } ?: "—", unit.label)
             } else {
                 editPage.applyMode(EditPageView.Mode.MEASURE)
                 val finishText = when (manualStatus) {
@@ -971,7 +986,7 @@ class MainActivity : Activity() {
                     else -> if (count == null) "횟수 입력" else "${count}회로 세트 마치기"
                 }
                 editPage.bindMeasure(exerciseName, setIndex + 1, (count ?: reps).toString(),
-                    weightKg?.let { if (it % 1.0 == 0.0) it.toInt().toString() else "%.1f".format(it) } ?: "—", finishText, !pending && !paused)
+                    weightKg?.let { editWeightText(it, weightUnit) } ?: "—", finishText, !pending && !paused, weightUnit.label)
             }
             val started = sessionStartedAt()
             val elapsed = ((now - started) / 1_000L).coerceAtLeast(0L)
