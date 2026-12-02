@@ -10,6 +10,8 @@
 2. 고친 운동 몇 개만 옛 손 원본 묶음에 반영: `python3 tools/update_app3d_v5_clips.py --update <운동id> ...` (앱에서 빠진 운동은 `--remove <id>`). 기본 대상이 `work/viewer3d-oldhand`다. 새 손 묶음(폰 폴더)에 직접 돌리면 삼각형 검사에서 멈추는 게 정상이다.
 3. 전체를 처음부터 다시 만들 때만: `python3 tools/build_app3d_v5.py --extra design/exercise-figure/lowpoly-remake/gemini_job/v5_arm_rebuild/app_rollout_20261109/rolling_trial --output work/viewer3d-oldhand`
 4. **항상 마지막에** 새 손 변환: `python3 tools/refresh_app3d_newhand.py` (Blender 5.2, numpy, scipy 필요, 맥 약 3분). 원본 묶음 247개를 새 손으로 바꾸고 손가락을 손잡이에 맞춘 뒤 워치(`tools/viewer3d/watch_v5.json`)를 넣어 폰 폴더를 교체한다. 손가락이 손잡이를 1mm 넘게 파고드는 운동이 있으면 WARNING을 띄우니, 그 운동은 카탈로그에서 동작을 고친다. 손잡이가 손바닥에 살짝 박힌 경우만 손잡이를 최대 8mm 비키고, 결과는 `hand_fit_report.json`에 남는다.
+   - **기본은 바뀐 것만 다시 한다.** 그냥 실행하면 원본 묶음에서 바뀐 클립만 새 손으로 다시 바꾸고, 파이프라인 단계마다 읽는 파일이 지난번과 똑같으면 기록(`work/viewer3d-refresh-record`)에서 결과를 그대로 꺼내 쓰고 달라진 단계만 실제로 돌린다. 결과는 전체 재생성과 바이트까지 같다(`tools/check_app3d_incremental.py`로 증명). 특정 운동만: `--only hammer_curl alternating_hammer_curl` (운동id나 클립 키). 처음부터 전부: `--full`. 기록이 없거나, 폰 폴더가 기록과 다르거나, 손·리그·기본 몸·변환 코드가 바뀌면 알아서 전체로 돈다(`--only`일 때는 경고만 하고 그 운동만 바꾼다).
+   - 워커(Neon 등)는 운동 몇 개를 고쳤으면 `--full` 말고 `--only <운동id>`나 그냥 실행을 쓴다. refresh 잠금(`work/app_machine_plan/rollout_chain/locks/refresh`) 규칙은 그대로다.
 5. `work/viewer3d-oldhand`가 없는 PC에서는 3번(전체 재생성)부터 한다. `tools/sync_v5_to_app.sh`도 3번→4번 순서로 돈다.
 6. 반영 확인 후 앱을 빌드한다. 4번까지가 "내 폰에 반영"이고, 폰 배포(`tools/release.sh`)는 사용자가 말할 때만 한다.
 - **최신 폰 번들 다중 운동 웹뷰어(기본 확인용)**: `python3 tools/serve_phone_viewer.py --daemon` 실행 후 `http://127.0.0.1:8766/` (또는 `?ex=<운동id>`). `phone/src/main/assets/viewer3d/`를 실시간(no-store)으로 읽어 251개 운동을 한글·ID 검색/부위 필터로 전환하며 볼 수 있다. 사용자가 웹뷰어를 요청하면 구버전 `8765/v5-catalog`나 단건 링크 대신 이 주소를 띄워준다.

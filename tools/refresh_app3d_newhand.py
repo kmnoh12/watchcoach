@@ -1,11 +1,20 @@
 """Turn the old-hand V5 bundle into the phone's new-hand bundle (plus the left-wrist watch).
 
-  python3 tools/refresh_app3d_newhand.py
+  python3 tools/refresh_app3d_newhand.py                       # redo only what changed (default)
+  python3 tools/refresh_app3d_newhand.py --only hammer_curl ...  # reconvert just these exercises/clips
+  python3 tools/refresh_app3d_newhand.py --full                 # everything from scratch (~30 min)
 
 The PC catalog and the clip tools (build_app3d_v5.py, update_app3d_v5_clips.py) still work on the
 old 893-vertex hand. They write the old-hand master bundle in work/viewer3d-oldhand. This script
 converts that master with tools/build_v5_hand_viewer_copy.py, adds human_v5/watch.json, checks the
 grip report and only then replaces phone/src/main/assets/viewer3d. Both folders are regenerable and gitignored.
+
+Every refresh leaves a step record (work/viewer3d-refresh-record, see tools/app3d_refresh_cache.py).
+The default run reconverts only the clips whose master files changed since the phone bundle was built
+(v5_bundle_report.json "refresh_inputs"), replays every pipeline step whose inputs are byte-identical
+and runs the rest for real, so the result is the same bundle a full refresh makes. It falls back to a
+full refresh by itself when there is no record, the phone bundle no longer matches it, or a shared
+input of the hand conversion changed (rig/hand model, master base mesh, converter code).
 """
 import argparse
 import json
@@ -13,30 +22,151 @@ from pathlib import Path
 import platform
 import shutil
 import subprocess
+import subprocess as sp
 import sys
+import tempfile
+import time
+
+from app3d_refresh_cache import (Disk, Runner, Store, clip_sigs, external_sig, hash_tree, json_format,
+                                 load_record, save_record)
 
 REPO = Path(__file__).resolve().parents[1]
 BLENDER = {
     "Darwin": "/Applications/Blender.app/Contents/MacOS/Blender",
     "Windows": r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe",
 }.get(platform.system(), "blender")
+PHONE = REPO / "phone/src/main/assets/viewer3d"
+RIG = REPO / "promo/cast/src_v5_rig.blend"
+
+
+def conversion_inputs(old, ext_paths):
+    """Shared inputs of the hand conversion: everything it read except the per-clip master files."""
+    _, manifest_shared = clip_sigs(old)
+    ext = {p: external_sig(p) for p in sorted(set(ext_paths) | {str(RIG.resolve())})}
+    return dict(ext=ext, manifest=manifest_shared)
+
+
+def shared_conversion_paths(old, ext):
+    own = (str((old / "data").resolve()) + "/", str((old / "human_v5").resolve()) + "/")
+    keep = []
+    for p in ext:
+        if p.startswith(own) and not p.endswith(("/base.json",)):
+            continue  # per-clip master files and the master manifest: covered by clip_sigs
+        keep.append(p)
+    return keep
+
+
+def resolve_only(old, names):
+    models = json.loads((old / "exercise_models.json").read_text())
+    ids = {c["id"] for c in json.loads((old / "human_v5/manifest.json").read_text())["clips"]}
+    keys = set()
+    for n in names:
+        if n in ids:
+            keys.add(n)
+        elif n in models:
+            keys |= set(models[n] if isinstance(models[n], list) else [models[n]])
+        else:
+            raise SystemExit(f"--only: {n} is neither an exercise in exercise_models.json nor a clip id")
+    return keys
+
+
+def merge_converted(store, tree, tmp, keys):
+    """Put freshly converted clips (tmp, made with --clips) into the stage tree map."""
+    for k in keys:
+        for rel in (f"data/{k}.json", f"human_v5/{k}.bin"):
+            tree[rel] = store.put((tmp / rel).read_bytes())
+    new = {c["id"]: c for c in json.loads((tmp / "human_v5/manifest.json").read_text())["clips"]}
+    obj, fmt, tail = json_format(store.get(tree["human_v5/manifest.json"]))
+    obj["clips"] = [new.get(c["id"], c) for c in obj["clips"]]
+    tree["human_v5/manifest.json"] = store.put((json.dumps(obj, **fmt) + tail).encode())
+    fit = json.loads((tmp / "hand_fit_report.json").read_text())
+    obj, fmt, tail = json_format(store.get(tree["hand_fit_report.json"]))
+    obj = {k: fit.get(k, v) for k, v in obj.items()}
+    tree["hand_fit_report.json"] = store.put((json.dumps(obj, **fmt) + tail).encode())
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--oldhand", type=Path, default=REPO / "work/viewer3d-oldhand")
-    parser.add_argument("--output", type=Path, default=REPO / "phone/src/main/assets/viewer3d")
+    parser.add_argument("--output", type=Path, default=PHONE)
     parser.add_argument("--blender", default=BLENDER)
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--full", action="store_true", help="rebuild everything (also refreshes the step record)")
+    parser.add_argument("--only", nargs="+", metavar="ID", help="reconvert only these exercises or clip ids")
+    parser.add_argument("--changed", action="store_true", help="reconvert the clips whose master changed (default)")
+    parser.add_argument("--record", type=Path, help="step record folder (default: work/viewer3d-refresh-record "
+                                                     "for the phone bundle, <output>.refresh-record otherwise)")
+    parser.add_argument("--strict", action="store_true", help="fail instead of falling back to a full refresh")
     args = parser.parse_args()
-    old = args.oldhand
+    started = time.time()
+    old = args.oldhand.resolve()
+    args.output = args.output.resolve()
     assert (old / "human_v5/base.json").exists(), f"old-hand master missing: {old}"
     assert json.loads((old / "human_v5/base.json").read_text())["vertices"] == 893, "master is not the old-hand bundle"
     stage = args.output.with_name("viewer3d-newhand-building")
     if stage.exists():
         shutil.rmtree(stage)
-    subprocess.run([sys.executable, str(REPO / "tools/build_v5_hand_viewer_copy.py"), str(old), str(stage),
-                    "--blender", args.blender, "--workers", str(args.workers)], check=True)
+    root = args.record or (REPO / "work/viewer3d-refresh-record" if args.output == PHONE.resolve()
+                           else args.output.with_name(args.output.name + ".refresh-record"))
+    root.mkdir(parents=True, exist_ok=True)
+    store = Store(root)
+    sigs, _ = clip_sigs(old)
+    keys = list(sigs)
+
+    record, why = None, None
+    if args.full:
+        why = "--full"
+    else:
+        record = load_record(root)
+        if record is None:
+            why = "no step record yet"
+        elif not args.output.exists() or hash_tree(args.output) != record["final"]:
+            why = "the phone bundle differs from the last recorded refresh"
+        elif set(record["conversion"]["clips"]) != set(keys):
+            why = "clips were added or removed in the master"
+        elif conversion_inputs(old, record["conversion"]["inputs"]["ext"]) != record["conversion"]["inputs"]:
+            if args.only:
+                # Only the named clips get the new converter; the record keeps the old inputs, so the next
+                # plain refresh still rebuilds everything.
+                print("[refresh] WARNING: a shared input of the hand conversion changed; --only reconverts just "
+                      "the named clips with it (run a plain refresh later to rebuild the rest)", flush=True)
+            else:
+                why = "a shared input of the hand conversion changed (rig, hand, base mesh or converter code)"
+        if why:
+            record = None
+            if args.strict:
+                raise SystemExit(f"incremental refresh impossible: {why}")
+    if record is None:
+        print(f"[refresh] full refresh: {why}", flush=True)
+    disk = Disk(stage, store)  # the converter makes the stage folder itself
+    if record is None:
+        conv = Runner(stage, REPO, store, disk, {}, keys)
+        reads = conv.traced([sys.executable, str(REPO / "tools/build_v5_hand_viewer_copy.py"), str(old), str(stage),
+                             "--blender", args.blender, "--workers", str(args.workers)])
+        conv.finish()
+        conversion = dict(inputs=conversion_inputs(old, shared_conversion_paths(old, reads["ext"])), clips=sigs)
+        dirty = set(keys)
+    else:
+        try:
+            inputs = json.loads((args.output / "v5_bundle_report.json").read_text())["refresh_inputs"]["clips"]
+        except (KeyError, ValueError):
+            inputs = record["conversion"]["clips"]
+        dirty = resolve_only(old, args.only) if args.only else {k for k in keys if sigs[k] != inputs.get(k)}
+        stage.mkdir(parents=True)
+        tree = dict(record["stage0"])
+        if dirty:
+            with tempfile.TemporaryDirectory() as tmp:
+                tmp = Path(tmp) / "conv"
+                sp.run([sys.executable, str(REPO / "tools/build_v5_hand_viewer_copy.py"), str(old), str(tmp),
+                        "--blender", args.blender, "--workers", str(args.workers), "--clips", *sorted(dirty)],
+                       check=True)
+                merge_converted(store, tree, tmp, dirty)
+        clips = dict(record["conversion"]["clips"])
+        clips.update({k: sigs[k] for k in dirty})
+        conversion = dict(inputs=record["conversion"]["inputs"], clips=clips)
+        disk.materialize(tree)
+        print(f"[refresh] incremental: reconverted {len(dirty)} clip(s) {sorted(dirty)} "
+              f"in {time.time() - started:.0f} s", flush=True)
     watch = REPO / "tools/viewer3d/watch_v5.json"
     if watch.exists():
         shutil.copyfile(watch, stage / "human_v5/watch.json")
@@ -44,6 +174,11 @@ def main():
     # the shared machine catalogue against the final hand-adjusted grips before replacing anything.
     shutil.copyfile(REPO / "tools/viewer3d/index.html", stage / "index.html")
     shutil.copyfile(REPO / "tools/viewer3d/camera_views.json", stage / "camera_views.json")
+    stage0 = disk.scan()
+    runner = Runner(stage, REPO, store, disk, stage0, keys,
+                    old_steps=record and record["steps"], old_stage0=record and record["stage0"], dirty=dirty)
+    # Pipeline steps: `subprocess` is the runner from here on (runs a step, or replays it when its inputs are unchanged).
+    subprocess = runner
     subprocess.run([sys.executable, str(REPO / "tools/retarget_app3d_cable_hands.py"), "--stage", str(stage)], check=True)
     subprocess.run([sys.executable, str(REPO / "tools/retarget_app3d_cable_paths.py"), str(stage)], check=True)
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_belt_hip_levers.py"), str(stage)], check=True)
@@ -165,6 +300,7 @@ def main():
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_deviations_p3c.py"), str(stage)], check=True)
     subprocess.run([sys.executable, str(REPO / "tools/check_app3d_pec_deck.py"), str(stage),
                     "--write-hand-fit"], check=True)
+    runner.finish()
     fit = json.loads((stage / "hand_fit_report.json").read_text())
     worst = min((min(p[0] for p in g["pad_mm"].values()), key, side)
                 for key, row in fit.items() for side, g in row["grips"].items())
@@ -178,15 +314,29 @@ def main():
         worst_finger_gap_mm=dict(gap=worst[0], clip=worst[1], side=worst[2]),
         watch=watch.exists(),
         bytes=sum(p.stat().st_size for p in stage.rglob("*") if p.is_file()),
+        refresh_inputs=dict(clips=conversion["clips"]),
     )
     (stage / "v5_bundle_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
     if worst[0] < -1:
         print(f"WARNING: fingers cut {-worst[0]:.1f} mm into {worst[1]} ({worst[2]}); fix that motion in the catalog")
     # The stats figure finds its muscle faces by position on this body; refuse to replace the phone bundle if they no longer fit.
     shutil.copyfile(REPO / "tools/viewer3d/human_stats.html", stage / "human_stats.html")
-    subprocess.run([sys.executable, str(REPO / "tools/check_stats_faces.py"), str(stage)], check=True)
-    shutil.rmtree(args.output)
+    sp.run([sys.executable, str(REPO / "tools/check_stats_faces.py"), str(stage)], check=True)
+    final = hash_tree(stage)
+    # Swap folders so the phone bundle is never half written.
+    previous = args.output.with_name(args.output.name + ".previous")
+    if previous.exists():
+        shutil.rmtree(previous)
+    if args.output.exists():
+        args.output.rename(previous)
     stage.rename(args.output)
+    shutil.rmtree(previous, ignore_errors=True)
+    removed = save_record(root, store, dict(stage0=stage0, conversion=conversion, steps=runner.steps, final=final))
+    for note in runner.notes:
+        print("[refresh]", note)
+    print(f"[refresh] {'full' if record is None else 'incremental'}: {runner.real} steps run "
+          f"({runner.real_seconds:.0f} s), {runner.replayed} replayed, total {time.time() - started:.0f} s; "
+          f"record {root} ({removed} stale objects removed)", flush=True)
     print(json.dumps({k: v for k, v in report.items() if k != "rows"}, ensure_ascii=False))
 
 
