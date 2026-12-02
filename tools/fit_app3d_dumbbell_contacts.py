@@ -30,10 +30,44 @@ SINGLE_ROW_R = (
     "rubber_hex_head",
     "rubber_hex_head.001",
 )
+FARMERS_L = SINGLE_ROW_R
+FARMERS_R = (
+    "contoured_chrome_grip.001",
+    "neck.002",
+    "neck.003",
+    "rubber_hex_head.002",
+    "rubber_hex_head.003",
+)
+DRC_L = (
+    "drc_end",
+    "drc_end.001",
+    "drc_handle",
+    "drc_hex_head",
+    "drc_hex_head.001",
+)
+DRC_R = (
+    "drc_end.002",
+    "drc_end.003",
+    "drc_handle.001",
+    "drc_hex_head.002",
+    "drc_hex_head.003",
+)
 STANDING_HAMMER = {
     "hammer_curl",
     "alternating_hammer_curl",
     "single_arm_hammer_curl",
+}
+STANDING_DUMBBELL_CLASH = {
+    "dumbbell_curl",
+    "single_arm_dumbbell_curl",
+    "alternating_dumbbell_curl",
+    "zottman_curl",
+    "dumbbell_reverse_curl",
+    "dumbbell_front_raise",
+    "dumbbell_shrug",
+    "farmers_carry",
+    "bulgarian_split_squat",
+    "upright_row_dumbbell",
 }
 CLIPS = {
     "curtsy_lunge",
@@ -42,6 +76,7 @@ CLIPS = {
     "incline_hammer_curl",
     "single_arm_chest_supported_dumbbell_row",
     *STANDING_HAMMER,
+    *STANDING_DUMBBELL_CLASH,
 }
 
 
@@ -276,6 +311,97 @@ def _correct_standing_hammer_curl(key, machine, acts, tr, skin, q, t, grips):
     return {}
 
 
+def _correct_standing_dumbbell_clash(key, machine, acts, tr, skin, q, t, grips):
+    """Rigidly rotate each shoulder (arm + held dumbbell) clear of thighs and torso.
+
+    Every arm and its rigid dumbbell assembly share the exact same shoulder-centered
+    rotation per frame, preserving elbow flexion and fitted finger-to-handle contact.
+    """
+    objects = {o["name"]: o for o in machine["objects"]}
+    if key == "dumbbell_reverse_curl":
+        grp_l, grp_r = DRC_L, DRC_R
+    elif key == "farmers_carry":
+        grp_l, grp_r = FARMERS_L, FARMERS_R
+    else:
+        grp_l, grp_r = PAIRED, OTHER
+    needed = set(grp_l + grp_r)
+    if not needed <= set(objects) or not np.array_equal(acts, machine["acts"]):
+        raise ValueError(f"{key}: unexpected dumbbell assembly or key times")
+
+    n = len(acts)
+    zeros = np.zeros(n, float)
+    u_alt = 1.0 - np.abs(2.0 * acts - 1.0)
+
+    if key == "dumbbell_curl":
+        abd = 9.5 * (1.0 - ease((acts - 0.22) / 0.35))
+        ext = 3.5 * ease((acts - 0.55) / 0.35)
+        specs = [("l", grp_l, 1, zeros, abd, ext), ("r", grp_r, -1, zeros, abd, ext)]
+    elif key == "single_arm_dumbbell_curl":
+        abd = 9.5 * (1.0 - ease((acts - 0.22) / 0.35))
+        ext = 3.5 * ease((acts - 0.55) / 0.35)
+        specs = [
+            ("l", grp_l, 1, zeros, abd, ext),
+            ("r", grp_r, -1, zeros, np.full(n, 9.5), zeros),
+        ]
+    elif key == "alternating_dumbbell_curl":
+        abd = 9.5 * (1.0 - ease((u_alt - 0.22) / 0.35))
+        ext = 3.5 * ease((u_alt - 0.55) / 0.35)
+        specs = [
+            ("l", grp_l, 1, zeros, abd, ext),
+            ("r", grp_r, -1, zeros, np.full(n, abd[0]), zeros),
+        ]
+    elif key == "zottman_curl":
+        abd = 10.5 * (1.0 - ease((u_alt - 0.22) / 0.35))
+        top = ease((u_alt - 0.55) / 0.35)
+        specs = [
+            ("l", grp_l, 1, 9.0 * top, abd, 12.0 * top),
+            ("r", grp_r, -1, 9.0 * top, abd, 12.0 * top),
+        ]
+    elif key == "dumbbell_reverse_curl":
+        abd = 9.5 * (1.0 - ease((acts - 0.22) / 0.35))
+        specs = [("l", grp_l, 1, zeros, abd, zeros), ("r", grp_r, -1, zeros, abd, zeros)]
+    elif key == "dumbbell_front_raise":
+        abd = 9.0 * (1.0 - ease((acts - 0.20) / 0.30))
+        specs = [("l", grp_l, 1, zeros, abd, zeros), ("r", grp_r, -1, zeros, abd, zeros)]
+    elif key == "dumbbell_shrug":
+        abd = np.full(n, 6.5)
+        specs = [("l", grp_l, 1, zeros, abd, zeros), ("r", grp_r, -1, zeros, abd, zeros)]
+    elif key == "farmers_carry":
+        abd = np.full(n, 6.0)
+        specs = [("l", grp_l, 1, zeros, abd, zeros), ("r", grp_r, -1, zeros, abd, zeros)]
+    elif key == "bulgarian_split_squat":
+        abd_l = 3.5 + 7.0 * ease((acts - 0.05) / 0.80)
+        abd_r = np.full(n, 2.5)
+        specs = [("l", grp_l, 1, zeros, abd_l, zeros), ("r", grp_r, -1, zeros, abd_r, zeros)]
+    elif key == "upright_row_dumbbell":
+        flex = 4.0 + 7.0 * acts
+        specs = [("l", grp_l, 1, flex, zeros, zeros), ("r", grp_r, -1, flex, zeros, zeros)]
+    else:
+        raise ValueError(f"{key}: unhandled standing dumbbell clash")
+
+    before = skin.copy()
+    for side, group, sign, flex_deg, abd_deg, ext_deg in specs:
+        shoulder, _, _, weights = arm(tr, before, side, q, t)
+        angles = np.column_stack((-flex_deg, -sign * abd_deg, sign * ext_deg))
+        rot = Rotation.from_euler("xyz", angles, degrees=True).as_matrix()
+        skin += (swing(before, shoulder, rot, shoulder) - before) * sum(weights)[
+            None, :, None
+        ]
+        for name in group:
+            mats = np.asarray(objects[name]["m"], float).reshape(-1, 4, 4)
+            r = rot[:1] if len(mats) == 1 else rot
+            s = shoulder[:1] if len(mats) == 1 else shoulder
+            mats[:, 3, :3] = (r @ (mats[:, 3, :3] - s)[:, :, None])[:, :, 0] + s
+            mats[:, :3, :3] = mats[:, :3, :3] @ r.transpose(0, 2, 1)
+            objects[name]["m"] = mats.reshape(-1, 16).tolist()
+
+    if not np.isfinite(skin).all() or not all(
+        np.isfinite(o["m"]).all() for o in objects.values()
+    ):
+        raise ValueError(f"{key}: non-finite corrected pose")
+    return {}
+
+
 def correct(key, machine, acts, tr, skin, q, t, grips):
     """Mutate only the selected pose and equipment tracks. Return separate support metadata."""
     if key == "incline_hammer_curl":
@@ -284,6 +410,8 @@ def correct(key, machine, acts, tr, skin, q, t, grips):
         return _correct_single_arm_row(machine, acts, tr, skin)
     if key in STANDING_HAMMER:
         return _correct_standing_hammer_curl(key, machine, acts, tr, skin, q, t, grips)
+    if key in STANDING_DUMBBELL_CLASH:
+        return _correct_standing_dumbbell_clash(key, machine, acts, tr, skin, q, t, grips)
     goblet = key == "lateral_lunge"
     objects = {o["name"]: o for o in machine["objects"]}
     if (
