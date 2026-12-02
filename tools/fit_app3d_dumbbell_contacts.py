@@ -69,6 +69,21 @@ STANDING_DUMBBELL_CLASH = {
     "bulgarian_split_squat",
     "upright_row_dumbbell",
 }
+BARBELL_THIGH_CLASH = {
+    "barbell_biceps_curl",
+    "ez_biceps_curl",
+    "reverse_curl",
+    "conventional_deadlift",
+    "rack_pull",
+    "romanian_deadlift_barbell",
+    "barbell_shrug",
+}
+BARBELL_HEAD_CLASH = {
+    "smith_shoulder_press",
+    "push_press",
+    "bradford_press",
+    "thruster",
+}
 CLIPS = {
     "curtsy_lunge",
     "dumbbell_squat",
@@ -77,6 +92,8 @@ CLIPS = {
     "single_arm_chest_supported_dumbbell_row",
     *STANDING_HAMMER,
     *STANDING_DUMBBELL_CLASH,
+    *BARBELL_THIGH_CLASH,
+    *BARBELL_HEAD_CLASH,
 }
 
 
@@ -402,6 +419,131 @@ def _correct_standing_dumbbell_clash(key, machine, acts, tr, skin, q, t, grips):
     return {}
 
 
+def _correct_barbell_thigh_clash(key, machine, acts, tr, skin, q, t):
+    """Flex both shoulders forward with the held bar so barbell/EZ shafts clear the thighs.
+
+    Both arms and every moving bar object share the same X-axis rotation around the
+    midpoint of the shoulders, keeping both fitted grips locked to the shaft.
+    """
+    if not np.array_equal(acts, machine["acts"]):
+        raise ValueError(f"{key}: unexpected key times")
+    n = len(acts)
+    if key == "barbell_biceps_curl":
+        flex = 4.5 * (1.0 - ease((acts - 0.08) / 0.25))
+    elif key == "ez_biceps_curl":
+        flex = 7.5 * (1.0 - ease((acts - 0.12) / 0.28))
+    elif key == "reverse_curl":
+        flex = 8.5 * (1.0 - ease((acts - 0.12) / 0.28))
+    elif key == "conventional_deadlift":
+        flex = 3.0 * ease((acts - 0.65) / 0.25)
+    elif key == "rack_pull":
+        flex = 1.8 + 3.2 * ease((acts - 0.15) / 0.65)
+    elif key == "romanian_deadlift_barbell":
+        flex = 9.0 * (1.0 - ease((acts - 0.12) / 0.38))
+    elif key == "barbell_shrug":
+        flex = np.full(n, 14.5)
+    else:
+        raise ValueError(f"{key}: unhandled barbell thigh clash")
+
+    before = skin.copy()
+    sh_l, _, _, w_l = arm(tr, before, "l", q, t)
+    sh_r, _, _, w_r = arm(tr, before, "r", q, t)
+    pivot = 0.5 * (sh_l + sh_r)
+    rot = Rotation.from_euler("x", -flex, degrees=True).as_matrix()
+    w_both = sum(w_l) + sum(w_r)
+    skin += (swing(before, pivot, rot, pivot) - before) * w_both[None, :, None]
+
+    for obj in machine["objects"]:
+        if len(obj["m"]) != n:
+            continue
+        mats = np.asarray(obj["m"], float).reshape(-1, 4, 4)
+        mats[:, 3, :3] = (rot @ (mats[:, 3, :3] - pivot)[:, :, None])[:, :, 0] + pivot
+        mats[:, :3, :3] = mats[:, :3, :3] @ rot.transpose(0, 2, 1)
+        obj["m"] = mats.reshape(-1, 16).tolist()
+
+    if not np.isfinite(skin).all() or not all(
+        np.isfinite(o["m"]).all() for o in machine["objects"]
+    ):
+        raise ValueError(f"{key}: non-finite corrected pose")
+    return {}
+
+
+def _correct_barbell_head_clash(key, machine, acts, tr, skin, q, t):
+    """Clear overhead/front-rack bars from face and neck via natural head tilt and/or bar IK.
+
+    Head extension rotates neck_01+head weighted vertices backward around the neck_01 base.
+    Bar forward arc translates the bar and both hands rigidly by the same offset while solving
+    two-link arm IK (reach) so shoulders stay fixed and finger-to-shaft contact stays exact.
+    """
+    from build_v5_hand_viewer_copy import rigid
+
+    if not np.array_equal(acts, machine["acts"]):
+        raise ValueError(f"{key}: unexpected key times")
+    n = len(acts)
+    zeros = np.zeros(n, float)
+
+    if key == "smith_shoulder_press":
+        tilt = 15.0 * ease(acts / 0.07) * (1.0 - ease((acts - 0.41) / 0.18))
+        bar_fwd = zeros
+    elif key == "push_press":
+        w = ease((acts - 0.16) / 0.12) * (1.0 - ease((acts - 0.52) / 0.16))
+        tilt = 16.0 * w
+        bar_fwd = 0.025 * w
+    elif key == "bradford_press":
+        w = 1.0 - ease((acts - 0.26) / 0.18)
+        tilt = 16.0 * w
+        bar_fwd = 0.030 * w
+    elif key == "thruster":
+        w_bar = 1.0 - ease((acts - 0.57) / 0.18)
+        w_head = ease((acts - 0.40) / 0.10) * (1.0 - ease((acts - 0.57) / 0.15))
+        tilt = 10.0 * w_head
+        bar_fwd = 0.060 * w_bar
+    else:
+        raise ValueError(f"{key}: unhandled barbell head clash")
+
+    before = skin.copy()
+    if np.any(tilt != 0.0):
+        hi = tr.names.index("head")
+        ni = tr.names.index("neck_01")
+        pure_head = tr.u[:, hi] > 0.99
+        hr, ht = rigid(tr.n[pure_head], before[:, pure_head])
+        neck_pivot = tr.heads["neck_01"] @ hr + ht
+        rot_h = Rotation.from_euler("x", -tilt, degrees=True).as_matrix()
+        w_hn = tr.u[:, ni] + tr.u[:, hi]
+        skin += (swing(before, neck_pivot, rot_h, neck_pivot) - before) * w_hn[
+            None, :, None
+        ]
+
+    if np.any(bar_fwd != 0.0):
+        delta = np.zeros((n, 3), float)
+        delta[:, 1] = -bar_fwd
+        for side in ("l", "r"):
+            shoulder, elbow, wrist, weights = arm(tr, before, side, q, t)
+            target = wrist + delta
+            joint, ru, rl = reach(shoulder, elbow, wrist, target)
+            for posed, w in zip(
+                (
+                    swing(before, shoulder, ru, shoulder),
+                    swing(before, elbow, rl, joint),
+                    before + delta[:, None, :],
+                ),
+                weights,
+            ):
+                skin += (posed - before) * w[None, :, None]
+        for obj in machine["objects"]:
+            if len(obj["m"]) != n:
+                continue
+            mats = np.asarray(obj["m"], float).reshape(-1, 4, 4)
+            mats[:, 3, :3] += delta
+            obj["m"] = mats.reshape(-1, 16).tolist()
+
+    if not np.isfinite(skin).all() or not all(
+        np.isfinite(o["m"]).all() for o in machine["objects"]
+    ):
+        raise ValueError(f"{key}: non-finite corrected pose")
+    return {}
+
+
 def correct(key, machine, acts, tr, skin, q, t, grips):
     """Mutate only the selected pose and equipment tracks. Return separate support metadata."""
     if key == "incline_hammer_curl":
@@ -412,6 +554,10 @@ def correct(key, machine, acts, tr, skin, q, t, grips):
         return _correct_standing_hammer_curl(key, machine, acts, tr, skin, q, t, grips)
     if key in STANDING_DUMBBELL_CLASH:
         return _correct_standing_dumbbell_clash(key, machine, acts, tr, skin, q, t, grips)
+    if key in BARBELL_THIGH_CLASH:
+        return _correct_barbell_thigh_clash(key, machine, acts, tr, skin, q, t)
+    if key in BARBELL_HEAD_CLASH:
+        return _correct_barbell_head_clash(key, machine, acts, tr, skin, q, t)
     goblet = key == "lateral_lunge"
     objects = {o["name"]: o for o in machine["objects"]}
     if (
