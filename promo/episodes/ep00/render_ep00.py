@@ -148,7 +148,7 @@ def render_v4(spot=False, batch=None, assemble=False):
             samples.update((shot_images[0], shot_images[len(shot_images) // 2], shot_images[-1]))
         else:
             samples.update(shot_images)
-    assert len(images) == 555 and len(set(images)) == 347
+    assert len(images) == 555
     if batch:
         scene.frame_start, scene.frame_end = batch
         samples = {p for p in samples if batch[0] <= int(p.stem[-4:]) <= batch[1]}
@@ -162,13 +162,13 @@ def render_v4(spot=False, batch=None, assemble=False):
         for path in samples:
             if not path.is_file() or not path.stat().st_size or path.stat().st_mtime < changed:
                 raise FileNotFoundError(f"Missing current v4 render: {path}")
-        encode(images, 4)
+        encode(images, 5)
 
 
 def encode(images, version):
     images = list(images)
-    ffmpeg = shutil.which("ffmpeg")
-    if not ffmpeg:
+    ffmpeg = shutil.which("ffmpeg") or str(Path.home() / ".hermes/node/bin/ffmpeg")
+    if not Path(ffmpeg).is_file():
         raise RuntimeError("ffmpeg is needed to assemble the animatic")
     output = HERE / f"render/ep00_animatic_v{version}.mp4"
     output.parent.mkdir(exist_ok=True)

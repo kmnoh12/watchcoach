@@ -22,8 +22,8 @@ MOTION = PROMO.parent / "design/exercise-figure/lowpoly-remake/gemini_job"
 CUTS = (
     ("1", 1, 30, 1), ("2", 31, 60, 4), ("3", 61, 108, 1),
     ("4", 109, 156, 1), ("5A", 157, 192, 1), ("5B", 193, 216, 2),
-    ("6", 217, 252, 4), ("7A", 253, 264, 12), ("7B", 265, 288, 1),
-    ("8A", 289, 387, 2), ("8B", 388, 471, 2), ("8C", 472, 531, 4),
+    ("6", 217, 252, 2), ("7A", 253, 264, 12), ("7B", 265, 288, 1),
+    ("8A", 289, 387, 2), ("8B", 388, 471, 2), ("8C", 472, 531, 2),
 )
 HOLD_ADDED = 24
 BRACE_FIRST, BRACE_LAST = next((first, last) for shot, first, last, _ in CUTS if shot == "5A")
@@ -50,12 +50,18 @@ def matrix(q, p):
     return result
 
 
-def pitch_subtree(arm, pose, root_name, angle):
+def rotate_subtree(arm, pose, root_name, angle, axis="X"):
+    if abs(angle) < 1e-6:
+        return
     pivot = pose[root_name].translation.copy()
-    turn = Matrix.Translation(pivot) @ Matrix.Rotation(angle, 4, "X") @ Matrix.Translation(-pivot)
+    turn = Matrix.Translation(pivot) @ Matrix.Rotation(angle, 4, axis) @ Matrix.Translation(-pivot)
     bone = arm.data.bones[root_name]
     for target in (bone, *bone.children_recursive):
         pose[target.name] = turn @ pose[target.name]
+
+
+def pitch_subtree(arm, pose, root_name, angle):
+    rotate_subtree(arm, pose, root_name, angle, "X")
 
 
 def translate_pose(pose, offset):
@@ -625,7 +631,10 @@ def build():
             tuck = Vector((0, (.019 - .009 * brace - .008 * unrack) * back_fit,
                            (.027 - .006 * unrack - .011 * brace) * back_fit))
             pose = translate_pose(pose, tuck)
-            pitch_subtree(hero, pose, "head", .068 * brace + .026 * strict_hold)
+            pitch_subtree(hero, pose, "head", .068 * brace + .026 * strict_hold
+                          - .065 * (ramp(f, 217, 220) - ramp(f, 220, 226)))
+            rotate_subtree(hero, pose, "head",
+                           -.055 * (ramp(f, 217, 223) - ramp(f, 264, 272)), "Z")
             ankles = {}
             for side_name in "lr":
                 foot = feet_on_rack(f, side_name, seated_bar.x, rack_y, ready_y, floor_z, platform_z)
@@ -659,20 +668,31 @@ def build():
         else:
             yaw = 0.
             step = ramp(f, 289, 309)
-            ask = (ramp(f, 298, 321) - ramp(f, 355, 379))
+            talk_env = ramp(f, 298, 314) - ramp(f, 368, 384)
+            talk_wave = math.sin((f - 302) * .24)
+            talk_wave2 = math.sin((f - 302) * .13)
             hesitate = (ramp(f, 293, 303) - ramp(f, 315, 333))
             breath = (ramp(f, 327, 346) - ramp(f, 353, 365))
-            sink = ramp(f, 472, 489)
+            sink = ramp(f, 472, 496)
             root = Vector((-5.89, -4.51 - .34 * step, info_z))
             bar.location = seated_bar
-            pose = translate_pose(stand, Vector((0, 0, -.012 - .013 * sink)))
-            pitch_subtree(hero, pose, "spine_03", .09 * ask + .035 * breath)
-            pitch_subtree(hero, pose, "head", .10 * hesitate - .045 * ask + .079 * sink)
+            pose = translate_pose(stand, Vector((0, 0, -.012 - .030 * sink)))
+            pitch_subtree(hero, pose, "spine_02", .055 * talk_env + .090 * sink)
+            pitch_subtree(hero, pose, "spine_03", .085 * talk_env + .030 * breath + .080 * sink)
+            pitch_subtree(hero, pose, "head",
+                          .10 * hesitate - .040 * talk_env + .025 * talk_env * talk_wave2 + .21 * sink)
+            rotate_subtree(hero, pose, "head", .11 * talk_env, "Z")
+            rotate_subtree(hero, pose, "head", .065 * talk_env + .055 * sink, "Y")
             for s, sign in zip("lr", (1, -1)):
                 wrist = pose[f"hand_{s}"].translation.copy()
-                wrist.x = .205 * sign + (.015 * breath if s == "r" else 0)
-                wrist.y -= (.19 * ask if s == "r" else .024 * ask)
-                wrist.z += (.18 * ask if s == "r" else .020 * breath)
+                if s == "r":
+                    wrist.x = .205 * sign - .035 * talk_env + .018 * talk_env * talk_wave2
+                    wrist.y -= .23 * talk_env + .026 * talk_env * talk_wave2 + .020 * sink
+                    wrist.z += .22 * talk_env + .034 * talk_env * talk_wave - .020 * sink
+                else:
+                    wrist.x = .205 * sign + .015 * sink
+                    wrist.y -= .035 * talk_env + .020 * sink
+                    wrist.z += .030 * breath - .020 * sink
                 pole = Vector((sign * .25, .04, .98))
                 solve_limb(hero, pose, rest, [f"{p}_{s}" for p in ("upperarm", "lowerarm", "hand")],
                            wrist, pole, end_rotation=None, twist_share=0.0)
@@ -700,9 +720,11 @@ def build():
         if f >= 289 or f == 1:
             clerk_pose = translate_pose(clerk_stand, chair_drop)
             pitch_subtree(clerk, clerk_pose, "spine_02", math.radians(4.0))
-            reply = ramp(f, 393, 407) - ramp(f, 414, 424)
-            dismissal = ramp(f, 435, 446) - ramp(f, 452, 462)
-            pitch_subtree(clerk, clerk_pose, "head", .14 - .22 * reply + .10 * dismissal)
+            glance = ramp(f, 394, 404) - ramp(f, 434, 442)
+            typing = (1.0 - glance) if f >= 289 else 0.0
+            pitch_subtree(clerk, clerk_pose, "head",
+                          .16 - .24 * glance + .012 * typing * math.sin(f * .18))
+            rotate_subtree(clerk, clerk_pose, "head", .30 * glance, "Z")
             # Keyboard keys sit at world X in [-5.805, -5.455], Y in [-5.918, -5.803], Z = 0.7785.
             # With clerk at (-5.63, -6.345, info_z) facing +Y (rot_z = pi),
             # local (-Y) = world (+Y) - (-6.345), so keyboard near edge Y=-5.92 -> local Y=-0.425,
@@ -713,7 +735,11 @@ def build():
                 fit_leg(clerk, clerk_pose, clerk_rest, s, ankle, clerk_rest[f"foot_{s}"].to_quaternion())
                 # Upper arm hangs naturally near ribs, elbow bent ~92-100 deg right at desk level,
                 # forearm nearly level onto the keyboard, curled fingertips resting cleanly on keys.
-                target = Vector((sign * .095, -.400, wrist_z))
+                phase = 0.0 if s == "l" else 2.5
+                tap_z = .013 * typing * max(0.0, math.sin(f * .95 + phase))
+                tap_x = .018 * typing * math.sin(f * .33 + phase)
+                lift_r = .024 * glance if s == "r" else 0.0
+                target = Vector((sign * .095 + tap_x, -.400, wrist_z + tap_z + lift_r))
                 pole = Vector((sign * .215, .020, .775))
                 solve_limb(clerk, clerk_pose, clerk_rest,
                            [f"{p}_{s}" for p in ("upperarm", "lowerarm", "hand")],
@@ -759,12 +785,19 @@ def build():
         "5B": [(193, (x, py+1.66, 1.575), (x, py+.02, 1.54), 85),
                (204, (x, py+1.66, 1.575), (x, py+.02, 1.54), 85),
                (205, (x, py+1.66, 1.575), (x, py+.02, 1.54), 102)],
-        "6": [(217, *macro_end)],
+        "6": [(217, *macro_end),
+              (219, macro_end[0], macro_end[1], 80),
+              (224, macro_end[0], macro_end[1], 84)],
         "7A": [(253, (speaker_center.x-.13, speaker_center.y-.50, 2.78), speaker_center, 35)],
         "7B": [(265, side, (x, py, 1.07), 35), (285, side, (x, rack_y, 1.07), 35)],
-        "8A": [(289, (-3.15, -3.12, 1.50), (-5.88, -5.52, 1.18), 50)],
-        "8B": [(388, (-4.46, -5.17, 1.52), (-5.63, -6.13, .97), 50)],
-        "8C": [(472, (-5.62, -6.16, 1.54), (-5.89, -4.87, 1.515), 50)],
+        "8A": [(289, (-3.15, -3.12, 1.50), (-5.88, -5.52, 1.18), 50),
+               (387, (-3.15, -3.12, 1.50), (-5.88, -5.52, 1.21), 56)],
+        "8B": [(388, (-4.46, -5.17, 1.52), (-5.63, -6.13, .97), 50),
+               (432, (-4.46, -5.17, 1.52), (-5.63, -6.13, .98), 52),
+               (442, (-4.46, -5.17, 1.52), (-5.63, -6.13, .99), 60),
+               (471, (-4.46, -5.17, 1.52), (-5.63, -6.13, .99), 62)],
+        "8C": [(472, (-5.62, -6.16, 1.54), (-5.89, -4.87, 1.515), 50),
+               (531, (-5.62, -6.16, 1.54), (-5.89, -4.87, 1.485), 68)],
     }
     for marker in list(SCENE.timeline_markers):
         SCENE.timeline_markers.remove(marker)
