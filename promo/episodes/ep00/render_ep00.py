@@ -1,10 +1,12 @@
 """Render the unique EP00 frames in EEVEE and assemble held frames at 24 fps.
 
-Run with ep00.blend open in background Blender. This renders v3 by default
+Run with ep00.blend open in background Blender. This renders v4 by default
 from the current scene. Pass --spot after Blender's argument separator
 to render three review frames per cut where available.
+Use --batch START END to render a frame range, then --assemble when complete.
 Pass --v2 with the original untimed blend to reproduce the previous edit.
 """
+import argparse
 import shutil
 import subprocess
 import sys
@@ -20,38 +22,27 @@ V1_CACHE = HERE.parents[2] / "work/sol_20261203/ep00_frames_eevee_light"
 
 
 def prepare_preview(scene):
-    # Keep the actual set pieces the cameras use. The saved episode retains the
-    # entire gym, including the annex meshes, mirror probes and shop interiors.
-    roots = ("P_power_rack", "P_barbell", "Gym_InfoDesk", "EP00 Aqua", "EP00 Clerk",
-             "P_flat_bench", "P_plate_tree", "P_shoulder_press_machine")
-    keep = set()
-    for name in roots:
-        root = scene.objects[name]
-        keep.update((root, *root.children_recursive))
-    for name in ("EP00", "DETAIL_gym_wall_graphics"):
-        keep.update(bpy.data.collections[name].all_objects)
-    structure = ("FloorBacking", "RubberFloorTiles", "Wall_Back", "Wall_Front",
-                 "Wall_Left", "Wall_Right", "Platform_", "Wainscot_", "Mirror",
-                 "CeilingStrip_", "Dgym_ceiling_Speaker", "Dgym_ceiling_Devices", "Dgym_ceiling_LED")
-    lighting = ("StripArea_", "StripWash_", "InfoLogo_MainSign_LEDWash", "Daylight room fill")
-    for obj in scene.objects:
-        if obj.name == "Ceiling" or obj.name.startswith(structure + lighting):
-            if obj.type != "LIGHT_PROBE":
-                keep.add(obj)
-    bpy.data.batch_remove(set(scene.objects) - keep)
-    print(f"EP00 EEVEE preview: {len(keep)} gym/cast objects", flush=True)
-
-    for light in bpy.data.lights:
-        light.use_shadow = False
-    for obj in scene.objects:
-        for modifier in obj.modifiers:
-            if modifier.type not in {"ARMATURE", "ARRAY"} and modifier.name != "EP00 Clerk joint smoothing":
-                modifier.show_render = False
-                modifier.show_viewport = False
+    scene.render.engine = "BLENDER_EEVEE"
+    scene.render.resolution_x = 1080
+    scene.render.resolution_y = 1920
+    scene.render.resolution_percentage = 50
+    scene.render.use_motion_blur = False
     scene.render.use_persistent_data = True
     scene.render.use_simplify = True
-    scene.render.simplify_subdivision = 0
+    scene.render.simplify_subdivision_render = 0
+    scene.eevee.use_raytracing = False
     scene.eevee.taa_render_samples = 1
+    scene.eevee.shadow_resolution_scale = 0.0625
+    scene.eevee.shadow_pool_size = "512"
+    scene.eevee.gi_cubemap_resolution = "128"
+    if scene.world:
+        scene.world.probe_resolution = "128"
+    # Kyungmin: previews stay light; the final EEVEE render happens on his desktop.
+    # Keep every gym object, but drop shadows for speed.
+    for light in bpy.data.lights:
+        light.use_shadow = False
+    shadow_lights = sum(obj.type == "LIGHT" and obj.data.use_shadow for obj in scene.objects)
+    print(f"EP00 full set: {len(scene.objects)} objects, {shadow_lights} shadow-enabled lights", flush=True)
 
 
 def main(spot=False):
@@ -139,20 +130,13 @@ def render_v2():
     encode(shots, 2)
 
 
-def render_v3(spot=False):
+def render_v4(spot=False, batch=None, assemble=False):
     scene = bpy.context.scene
     assert scene.frame_start == 1 and scene.frame_end == 555
-    scratch = V1_CACHE.with_name("ep00_frames_v3")
+    scratch = V1_CACHE.with_name("ep00_frames_v4")
     scratch.mkdir(parents=True, exist_ok=True)
     images, samples = [], set()
     for name, first, last, stride in CUTS:
-        if name == "7A":
-            # The ceiling-speaker insert is the only shot without either actor.
-            previous = V1_CACHE / f"image_{first:04d}.jpg"
-            if not previous.is_file() or not previous.stat().st_size:
-                raise FileNotFoundError(previous)
-            images.extend([previous] * (last - first + 1))
-            continue
         if first > BRACE_LAST:
             first += HOLD_ADDED
             last += HOLD_ADDED
@@ -165,13 +149,20 @@ def render_v3(spot=False):
         else:
             samples.update(shot_images)
     assert len(images) == 555 and len(set(images)) == 347
-    prepare_preview(scene)
-    scene.render.image_settings.file_format = "JPEG"
-    scene.render.image_settings.quality = 93
-    render_missing(scene, scratch, samples)
-    if not spot:
-        assert len(samples) == 346
-        encode(images, 3)
+    if batch:
+        scene.frame_start, scene.frame_end = batch
+        samples = {p for p in samples if batch[0] <= int(p.stem[-4:]) <= batch[1]}
+    if not assemble:
+        prepare_preview(scene)
+        scene.render.image_settings.file_format = "JPEG"
+        scene.render.image_settings.quality = 93
+        render_missing(scene, scratch, samples)
+    if not spot and not batch:
+        changed = Path(bpy.data.filepath).stat().st_mtime
+        for path in samples:
+            if not path.is_file() or not path.stat().st_size or path.stat().st_mtime < changed:
+                raise FileNotFoundError(f"Missing current v4 render: {path}")
+        encode(images, 4)
 
 
 def encode(images, version):
@@ -197,10 +188,22 @@ def encode(images, version):
 
 
 if __name__ == "__main__":
-    if "--v2" in sys.argv:
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--spot", action="store_true")
+    mode.add_argument("--batch", nargs=2, type=int, metavar=("START", "END"))
+    mode.add_argument("--assemble", action="store_true")
+    mode.add_argument("--v2", action="store_true")
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    args = parser.parse_args(argv)
+    if args.batch and not (1 <= args.batch[0] <= args.batch[1] <= 555):
+        parser.error("--batch must be within F001–F555")
+    if args.v2:
         render_v2()
-    elif "--v3" in sys.argv or bpy.context.scene.frame_end == 555:
-        render_v3(spot="--spot" in sys.argv)
-    else:
+    elif bpy.context.scene.frame_end == 555:
+        render_v4(spot=args.spot, batch=args.batch, assemble=args.assemble)
+    elif not (args.batch or args.assemble):
         assert bpy.context.scene.frame_end == 531
-        main(spot="--spot" in sys.argv)
+        main(spot=args.spot)
+    else:
+        parser.error("--batch and --assemble require the current EP00 scene")
