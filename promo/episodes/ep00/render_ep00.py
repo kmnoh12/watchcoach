@@ -130,6 +130,16 @@ def render_v2():
     encode(shots, 2)
 
 
+FINAL_SHADOW_LIGHTS = {
+    "StripArea_Back",
+    "StripArea_Front",
+    "RecessedSpot.011",
+    "RecessedSpot.024",
+    "RecessedSpot",
+    "Dgym_ceiling_LEDFrame0_0",
+}
+
+
 def prepare_final(scene):
     scene.render.engine = "BLENDER_EEVEE"
     scene.render.resolution_x = 1080
@@ -137,10 +147,17 @@ def prepare_final(scene):
     scene.render.resolution_percentage = 100
     scene.render.use_motion_blur = False
     scene.render.use_persistent_data = True
-    scene.render.use_simplify = False
+    scene.render.use_simplify = True
+    scene.render.simplify_subdivision_render = 0
     scene.eevee.use_raytracing = False
-    scene.eevee.taa_render_samples = 16
-    scene.eevee.shadow_resolution_scale = 1.0
+    scene.eevee.taa_render_samples = 8
+    scene.eevee.shadow_resolution_scale = 0.5
+    scene.eevee.shadow_pool_size = "512"
+    # Keep all 193 lights shining, but only rasterize shadows for the 6 key lights
+    # covering the squat rack and info desk (avoids 104 shadow maps per frame).
+    for obj in scene.objects:
+        if obj.type == "LIGHT":
+            obj.data.use_shadow = obj.name in FINAL_SHADOW_LIGHTS
     shadow_lights = sum(obj.type == "LIGHT" and obj.data.use_shadow for obj in scene.objects)
     print(f"EP00 final 1080p: {len(scene.objects)} objects, {shadow_lights} shadow-enabled lights, TAA={scene.eevee.taa_render_samples}", flush=True)
 
