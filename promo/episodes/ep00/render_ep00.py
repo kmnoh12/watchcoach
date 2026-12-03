@@ -130,10 +130,25 @@ def render_v2():
     encode(shots, 2)
 
 
-def render_v4(spot=False, batch=None, assemble=False):
+def prepare_final(scene):
+    scene.render.engine = "BLENDER_EEVEE"
+    scene.render.resolution_x = 1080
+    scene.render.resolution_y = 1920
+    scene.render.resolution_percentage = 100
+    scene.render.use_motion_blur = False
+    scene.render.use_persistent_data = True
+    scene.render.use_simplify = False
+    scene.eevee.use_raytracing = False
+    scene.eevee.taa_render_samples = 16
+    scene.eevee.shadow_resolution_scale = 1.0
+    shadow_lights = sum(obj.type == "LIGHT" and obj.data.use_shadow for obj in scene.objects)
+    print(f"EP00 final 1080p: {len(scene.objects)} objects, {shadow_lights} shadow-enabled lights, TAA={scene.eevee.taa_render_samples}", flush=True)
+
+
+def render_v4(spot=False, batch=None, assemble=False, final=False):
     scene = bpy.context.scene
     assert scene.frame_start == 1 and scene.frame_end == 555
-    scratch = V1_CACHE.with_name("ep00_frames_v4")
+    scratch = (HERE.parents[2] / "work/ep00_frames_final_1080p") if final else V1_CACHE.with_name("ep00_frames_v4")
     scratch.mkdir(parents=True, exist_ok=True)
     images, samples = [], set()
     for name, first, last, stride in CUTS:
@@ -153,29 +168,35 @@ def render_v4(spot=False, batch=None, assemble=False):
         scene.frame_start, scene.frame_end = batch
         samples = {p for p in samples if batch[0] <= int(p.stem[-4:]) <= batch[1]}
     if not assemble:
-        prepare_preview(scene)
-        scene.render.image_settings.file_format = "JPEG"
-        scene.render.image_settings.quality = 93
+        if final:
+            prepare_final(scene)
+            scene.render.image_settings.file_format = "JPEG"
+            scene.render.image_settings.quality = 98
+        else:
+            prepare_preview(scene)
+            scene.render.image_settings.file_format = "JPEG"
+            scene.render.image_settings.quality = 93
         render_missing(scene, scratch, samples)
     if not spot and not batch:
         changed = Path(bpy.data.filepath).stat().st_mtime
         for path in samples:
             if not path.is_file() or not path.stat().st_size or path.stat().st_mtime < changed:
-                raise FileNotFoundError(f"Missing current v4 render: {path}")
-        encode(images, 5)
+                raise FileNotFoundError(f"Missing current render: {path}")
+        encode(images, "final_1080p" if final else 5, final=final)
 
 
-def encode(images, version):
+def encode(images, version, final=False):
     images = list(images)
     ffmpeg = shutil.which("ffmpeg") or str(Path.home() / ".hermes/node/bin/ffmpeg")
     if not Path(ffmpeg).is_file():
         raise RuntimeError("ffmpeg is needed to assemble the animatic")
-    output = HERE / f"render/ep00_animatic_v{version}.mp4"
+    output = HERE / (f"render/ep00_{version}.mp4" if final else f"render/ep00_animatic_v{version}.mp4")
     output.parent.mkdir(exist_ok=True)
     temporary = output.with_suffix(".tmp.mp4")
+    encode_args = (["-crf", "16", "-preset", "medium"] if final else ["-preset", "fast"])
     process = subprocess.Popen([ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
                                 "-f", "image2pipe", "-framerate", "24", "-c:v", "mjpeg", "-i", "pipe:0",
-                                "-frames:v", str(len(images)), "-an", "-c:v", "libx264", "-preset", "fast",
+                                "-frames:v", str(len(images)), "-an", "-c:v", "libx264", *encode_args,
                                 "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(temporary)],
                                stdin=subprocess.PIPE)
     with process.stdin:
@@ -194,6 +215,7 @@ if __name__ == "__main__":
     mode.add_argument("--batch", nargs=2, type=int, metavar=("START", "END"))
     mode.add_argument("--assemble", action="store_true")
     mode.add_argument("--v2", action="store_true")
+    parser.add_argument("--final", action="store_true", help="Render 1080x1920 100% high-res EEVEE (desktop GPU)")
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     args = parser.parse_args(argv)
     if args.batch and not (1 <= args.batch[0] <= args.batch[1] <= 555):
@@ -201,7 +223,7 @@ if __name__ == "__main__":
     if args.v2:
         render_v2()
     elif bpy.context.scene.frame_end == 555:
-        render_v4(spot=args.spot, batch=args.batch, assemble=args.assemble)
+        render_v4(spot=args.spot, batch=args.batch, assemble=args.assemble, final=args.final)
     elif not (args.batch or args.assemble):
         assert bpy.context.scene.frame_end == 531
         main(spot=args.spot)
