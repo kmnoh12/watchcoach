@@ -2,6 +2,7 @@
 
 Run with ep00.blend open in background Blender. Pass --spot after Blender's
 argument separator to render three review frames per cut where available.
+Pass --v2 to extend 5A and assemble the revised cut from the v1 JPEG cache.
 """
 import shutil
 import subprocess
@@ -13,6 +14,11 @@ import bpy
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from build_ep00 import CUTS
+from wc_lib import anim_fcurves
+
+V1_CACHE = HERE.parents[2] / "work/sol_20261203/ep00_frames_eevee_light"
+HOLD_ADDED = 24
+BRACE_FIRST, BRACE_LAST = next((first, last) for shot, first, last, _ in CUTS if shot == "5A")
 
 
 def prepare_preview(scene):
@@ -52,7 +58,7 @@ def prepare_preview(scene):
 
 def main(spot=False):
     scene = bpy.context.scene
-    scratch = HERE.parents[2] / "work/sol_20261203/ep00_frames_eevee_light"
+    scratch = V1_CACHE
     scratch.mkdir(parents=True, exist_ok=True)
     prepare_preview(scene)
     scene.render.image_settings.file_format = "JPEG"
@@ -95,25 +101,97 @@ def main(spot=False):
     if spot:
         return
     assert list(instances) == list(range(1, 532))
+    encode(instances.values(), 1)
+
+
+def retime_brace(scene):
+    # Remap the scene in memory. Stretch both the push-in and the brace
+    # within 5A, with the same endpoints and camera handoff.
+    def shifted(frame):
+        if frame <= BRACE_FIRST:
+            return frame
+        if frame >= BRACE_LAST:
+            return frame + HOLD_ADDED
+        progress = (frame - BRACE_FIRST) / (BRACE_LAST - BRACE_FIRST)
+        return frame + progress * HOLD_ADDED
+
+    seen = set()
+    for obj in scene.objects:
+        for datablock in (obj, obj.data):
+            if datablock is None:
+                continue
+            for curve in anim_fcurves(datablock):
+                if curve.as_pointer() in seen:
+                    continue
+                seen.add(curve.as_pointer())
+                for key in curve.keyframe_points:
+                    left = shifted(key.handle_left.x)
+                    right = shifted(key.handle_right.x)
+                    key.co.x = shifted(key.co.x)
+                    key.handle_left.x = left
+                    key.handle_right.x = right
+                curve.update()
+    for marker in scene.timeline_markers:
+        marker.frame = round(shifted(marker.frame))
+
+
+def render_v2():
+    scene = bpy.context.scene
+    scratch = V1_CACHE.with_name("ep00_frames_v2_5a")
+    shots = []
+    for shot, first, last, stride in CUTS:
+        if shot == "5A":
+            new_last = last + HOLD_ADDED
+            shots.extend(scratch / f"image_{f:04d}.jpg" for f in range(first, new_last + 1))
+        else:
+            for frame in range(first, last + 1):
+                source = first + ((frame - first) // stride) * stride
+                path = V1_CACHE / f"image_{source:04d}.jpg"
+                if not path.is_file() or not path.stat().st_size:
+                    raise FileNotFoundError(f"Missing v1 render to reuse: {path}")
+                shots.append(path)
+
+    assert len(shots) == 555 and len(set(shots)) == 347
+    scratch.mkdir(parents=True, exist_ok=True)
+    prepare_preview(scene)
+    retime_brace(scene)
+    scene.frame_start = BRACE_FIRST
+    scene.frame_end = BRACE_LAST + HOLD_ADDED
+    scene.frame_step = 1
+    scene.render.image_settings.file_format = "JPEG"
+    scene.render.image_settings.quality = 93
+    scene.render.filepath = str(scratch / "image_")
+    scene.render.use_overwrite = True
+    scene.frame_set(BRACE_FIRST)
+    assert scene.camera.name == "EP00 5A"
+    bpy.ops.render.render(animation=True)
+    encode(shots, 2)
+
+
+def encode(images, version):
+    images = list(images)
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
         raise RuntimeError("ffmpeg is needed to assemble the animatic")
-    output = HERE / "render/ep00_animatic_v1.mp4"
+    output = HERE / f"render/ep00_animatic_v{version}.mp4"
     output.parent.mkdir(exist_ok=True)
     temporary = output.with_suffix(".tmp.mp4")
     process = subprocess.Popen([ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
                                 "-f", "image2pipe", "-framerate", "24", "-c:v", "mjpeg", "-i", "pipe:0",
-                                "-frames:v", "531", "-an", "-c:v", "libx264", "-preset", "fast",
+                                "-frames:v", str(len(images)), "-an", "-c:v", "libx264", "-preset", "fast",
                                 "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(temporary)],
                                stdin=subprocess.PIPE)
     with process.stdin:
-        for image in instances.values():
+        for image in images:
             process.stdin.write(image.read_bytes())
     if process.wait():
         raise RuntimeError("ffmpeg could not assemble the animatic")
     temporary.replace(output)
-    print(f"{len(unique)} unique images, {len(instances)} output frames: {output}", flush=True)
+    print(f"{len(set(images))} unique images, {len(images)} output frames: {output}", flush=True)
 
 
 if __name__ == "__main__":
-    main(spot="--spot" in sys.argv)
+    if "--v2" in sys.argv:
+        render_v2()
+    else:
+        main(spot="--spot" in sys.argv)
