@@ -8,7 +8,6 @@ import math
 import sys
 from pathlib import Path
 
-import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
@@ -26,6 +25,8 @@ CUTS = (
     ("6", 217, 252, 4), ("7A", 253, 264, 12), ("7B", 265, 288, 1),
     ("8A", 289, 387, 2), ("8B", 388, 471, 2), ("8C", 472, 531, 4),
 )
+HOLD_ADDED = 24
+BRACE_FIRST, BRACE_LAST = next((first, last) for shot, first, last, _ in CUTS if shot == "5A")
 SCENE = bpy.context.scene
 AXIS_X = Vector((1, 0, 0))
 AXIS_Z = Vector((0, 0, 1))
@@ -178,6 +179,107 @@ def evaluate_vertices(obj):
         evaluated.to_mesh_clear()
 
 
+def retime_brace(scene):
+    # Remap the scene in memory. Stretch both the push-in and the brace
+    # within 5A, with the same endpoints and camera handoff.
+    def shifted(frame):
+        if frame <= BRACE_FIRST:
+            return frame
+        if frame >= BRACE_LAST:
+            return frame + HOLD_ADDED
+        progress = (frame - BRACE_FIRST) / (BRACE_LAST - BRACE_FIRST)
+        return frame + progress * HOLD_ADDED
+
+    seen = set()
+    for obj in scene.objects:
+        for datablock in (obj, obj.data):
+            if datablock is None:
+                continue
+            for curve in W.anim_fcurves(datablock):
+                if curve.as_pointer() in seen:
+                    continue
+                seen.add(curve.as_pointer())
+                for key in curve.keyframe_points:
+                    left = shifted(key.handle_left.x)
+                    right = shifted(key.handle_right.x)
+                    key.co.x = shifted(key.co.x)
+                    key.handle_left.x = left
+                    key.handle_right.x = right
+                curve.update()
+    for marker in scene.timeline_markers:
+        marker.frame = round(shifted(marker.frame))
+
+
+def enable_world_space_pose(arm):
+    # Imported rigs use connected edit bones. EP00 keys solved joint
+    # positions in each chain, so Blender must honor local translations.
+    view = bpy.context.view_layer
+    previous = view.objects.active
+    view.objects.active = arm
+    with bpy.context.temp_override(object=arm, active_object=arm):
+        bpy.ops.object.mode_set(mode="EDIT")
+        for bone in arm.data.edit_bones:
+            bone.use_connect = False
+        bpy.ops.object.mode_set(mode="OBJECT")
+    view.objects.active = previous
+
+
+def clerk_hand_rotation(rest, side):
+    wrist = rest[f"hand_{side}"]
+    middle = rest[f"middle_02_{side}"].translation - wrist.translation
+    cross_palm = rest[f"index_01_{side}"].translation - rest[f"pinky_01_{side}"].translation
+    aim = Vector((0, -1, .035)).normalized()
+    turn = middle.rotation_difference(aim)
+    current = turn @ cross_palm
+    current = (current - aim * current.dot(aim)).normalized()
+    desired = Vector((-1 if side == "l" else 1, 0, 0))
+    angle = math.atan2(aim.dot(current.cross(desired)), current.dot(desired))
+    return Quaternion(aim, angle) @ turn @ wrist.to_quaternion()
+
+
+def clerk_arm(pose, rest, side, target, pole, wrist_rotation):
+    upper, lower, hand = [f"{part}_{side}" for part in ("upperarm", "lowerarm", "hand")]
+    solve_limb(pose, rest, (upper, lower, hand), target, pole, wrist_rotation)
+    rest_upper = rest[lower].translation - rest[upper].translation
+    rest_lower = rest[hand].translation - rest[lower].translation
+    posed_upper = pose[lower].translation - pose[upper].translation
+    posed_lower = pose[hand].translation - pose[lower].translation
+    rest_plane = rest_upper.cross(rest_lower).normalized()
+    posed_plane = posed_upper.cross(posed_lower).normalized()
+
+    def hinge_frame(direction, normal):
+        along = direction.normalized()
+        return Matrix((along.cross(normal), along, normal)).transposed()
+
+    for bone, initial, bent in ((upper, rest_upper, posed_upper), (lower, rest_lower, posed_lower)):
+        swing = (hinge_frame(bent, posed_plane) @ hinge_frame(initial, rest_plane).transposed()).to_quaternion()
+        if bone == lower:
+            # Share the palm's twist with the forearm without twisting the elbow.
+            palm = wrist_rotation @ rest[hand].to_quaternion().inverted()
+            aim = (palm @ initial).rotation_difference(bent) @ palm
+            swing = swing.slerp(aim, .38)
+        pose[bone] = matrix(swing @ rest[bone].to_quaternion(), pose[bone].translation)
+
+
+def smooth_clerk_joints(body, rest):
+    # Soften only the two joints on each arm on the episode copy. The fingers
+    # and the desk contact points stay outside the falloff.
+    arm_groups = {group.index for group in body.vertex_groups
+                  if group.name.startswith(("upperarm_", "lowerarm_", "hand_"))}
+    weights = body.vertex_groups.new(name="EP00 Arm joints")
+    joints = [rest[f"{name}_{side}"].translation for side in "lr" for name in ("lowerarm", "hand")]
+    for vertex in body.data.vertices:
+        influence = sum(group.weight for group in vertex.groups if group.group in arm_groups)
+        distance = min((vertex.co - joint).length for joint in joints)
+        weight = influence * (1 - ramp(distance, .042, .095))
+        if weight > 0:
+            weights.add([vertex.index], weight, "REPLACE")
+    smooth = body.modifiers.new("EP00 Clerk joint smoothing", "SMOOTH")
+    smooth.vertex_group = weights.name
+    smooth.factor = .75
+    smooth.iterations = 5
+
+
 def add_camera(collection, shot, first, keys):
     data = bpy.data.cameras.new("EP00 " + shot)
     ob = bpy.data.objects.new(data.name, data)
@@ -224,26 +326,28 @@ def build():
             bpy.data.objects.remove(child, do_unlink=True)
         bpy.data.objects.remove(actor, do_unlink=True)
 
-    hero = W.add_hero("EP00 Aqua")
-    body = bpy.data.objects["EP00 Aqua_Body"]
+    with bpy.data.libraries.load(str(PROMO / "models/hero_rookie.blend"), link=False) as (source, cast):
+        cast.objects = source.objects
+    for obj in cast.objects:
+        W.link(obj, episode)
+    hero = next(obj for obj in cast.objects if obj.type == "ARMATURE")
+    body = next(obj for obj in cast.objects if obj.name == "Hero_Rookie_Body")
+    hero.name = "EP00 Aqua"
+    body.name = "EP00 Aqua_Body"
     hero.animation_data_clear()
+    enable_world_space_pose(hero)
     W.rest(hero)
     bpy.context.view_layer.update()
     hero_sole = min(v.z for v in evaluate_vertices(body))
     rest, high, low, source_bar, source_grips, grip_offsets = load_squat(hero)
-    gear = hero_gear.attach_gear(hero, include_cap=False, collection=episode)
-    headset = gear["headset_root"]
-    # Correct the closed, mirrored hardware shells in this episode instance.
-    hardware = ("Swivel_R", "MicSlot_R", "DigitalCrown", "NoiseButton", "Arm_R", "Stem_R")
-    for part in gear["headset_objects"]:
-        if part.name.endswith(hardware):
-            mesh = bmesh.new()
-            mesh.from_mesh(part.data)
-            bmesh.ops.recalc_face_normals(mesh, faces=list(mesh.faces))
-            mesh.to_mesh(part.data)
-            mesh.free()
+    gear = hero_gear.get_gear_roots(hero)
+    assert gear["cap"] and gear["headset"]
+    headset = gear["headset"]
+    cup = next(obj for obj in headset.children if obj.name.endswith("AirPodsMax_Cup_L"))
     headset.rotation_mode = "QUATERNION"
-    pivot = Vector((0, -.095, 1.607))
+    ear_box = [cup.matrix_world @ Vector(corner) for corner in cup.bound_box]
+    pivot = sum(ear_box, Vector()) / 8
+    pivot.x = 0.
     neck = Vector((0, -.277, 1.405))
     head_to_neck = Matrix.Translation(neck) @ Matrix.Rotation(-math.radians(76), 4, "X") @ Matrix.Translation(-pivot)
 
@@ -252,20 +356,27 @@ def build():
     for obj in cast:
         W.link(obj, episode)
     clerk = next(obj for obj in cast if obj.type == "ARMATURE")
+    clerk_body = next(obj for obj in cast if obj.name == "Extra_female_Body")
+    for modifier in clerk_body.modifiers:
+        if modifier.type == "ARMATURE":
+            modifier.use_deform_preserve_volume = True
     clerk.animation_data_clear()
     clerk.name = "EP00 Clerk"
-    clerk.location = (-5.85, -6.48, info_z)
+    enable_world_space_pose(clerk)
+    clerk.location = (-5.63, -6.405, info_z)
     clerk.rotation_euler.z = math.pi
     bpy.context.view_layer.update()
     upholstery = W.mat("EP00 Clerk stool", (.042, .045, .051), rough=.75)
-    W.cyl("EP00 Clerk stool base", .16, .032, upholstery, episode, (-5.85, -6.51, info_z+.016), seg=32)
-    W.cyl("EP00 Clerk stool column", .032, .406, upholstery, episode, (-5.85, -6.51, info_z+.22), seg=24)
-    seat = W.cyl("EP00 Clerk stool seat", .17, .057, upholstery, episode, (-5.85, -6.51, info_z+.436), seg=40)
+    W.cyl("EP00 Clerk stool base", .16, .032, upholstery, episode, (-5.63, -6.435, info_z+.016), seg=32)
+    W.cyl("EP00 Clerk stool column", .032, .406, upholstery, episode, (-5.63, -6.435, info_z+.22), seg=24)
+    seat = W.cyl("EP00 Clerk stool seat", .17, .057, upholstery, episode, (-5.63, -6.435, info_z+.436), seg=40)
 
     stand = library_pose(hero, "stand")
     clerk_rest = {b.name: b.matrix_local.copy() for b in clerk.data.bones}
     clerk_stand = library_pose(clerk, "stand")
     chair_drop = Vector((0, .008, -.395))
+    clerk_wrist_rotations = {side: clerk_hand_rotation(clerk_rest, side) for side in "lr"}
+    smooth_clerk_joints(clerk_body, clerk_rest)
 
     stats = {"grip_mm": [], "foot_target_error_mm": [], "shaft_torso_signed_clearance_mm": [],
              "rack_floor_sole_mm": [], "counter_floor_sole_mm": [],
@@ -279,7 +390,7 @@ def build():
             retreat = ramp(f, 66, 104)
             return_to_rack = ramp(f, 265, 283)
             unrack = ramp(f, 60, 67) - ramp(f, 283, 288)
-            breathing = .010 * math.sin((f - 109) * .21) * (ramp(f, 109, 117) - ramp(f, 147, 156))
+            breathing = .0045 * math.sin((f - 109) * .21) * (ramp(f, 109, 117) - ramp(f, 147, 156))
             brace = (ramp(f, 157, 179) - ramp(f, 266, 272))
             strict_hold = ramp(f, 216, 224) - ramp(f, 264, 272)
             y = rack_y - .460 * (1 - approach) - .63 * (retreat - return_to_rack)
@@ -298,7 +409,7 @@ def build():
             # Tuck the bar into the upper back. The forearms are solved after
             # this upper-body adjustment, using the shaft as their fixed anchor.
             back_fit = approach * (1 - duck / .29)
-            tuck = Vector((0, (.023 - .009 * brace - .008 * unrack) * back_fit,
+            tuck = Vector((0, (.019 - .009 * brace - .008 * unrack) * back_fit,
                            (.027 - .006 * unrack - .011 * brace) * back_fit))
             for name in pose:
                 if not name.startswith(("pelvis", "thigh_", "calf_", "foot_", "ball_")):
@@ -386,20 +497,16 @@ def build():
                                head.translation)
             clerk_pose["head"] = look_down @ Matrix.Translation(-head.translation) @ head
             for s, sign in zip("lr", (1, -1)):
-                ankle = Vector((sign * .13, -.343, .083))
+                ankle = Vector((sign * .13, -.300, .083))
                 fit_leg(clerk_pose, clerk_rest, s, ankle, clerk_rest[f"foot_{s}"].to_quaternion())
-                # Hands hover directly at the keyboard/mouse height, from behind the desk.
-                target = Vector((sign*.145, -.417 + .032*dismissal,
-                                 desk_top-info_z+.077 + .022*reply))
-                palm = clerk_rest[f"middle_02_{s}"].translation - clerk_rest[f"hand_{s}"].translation
-                forward = Vector((0, -1, -.28))
-                wrist_rotation = palm.rotation_difference(forward) @ clerk_rest[f"hand_{s}"].to_quaternion()
-                solve_limb(clerk_pose, clerk_rest, [f"{p}_{s}" for p in ("upperarm", "lowerarm", "hand")],
-                           target, Vector((sign*.23, -.19, .74)), wrist_rotation)
+                # Separate targets over the staff side of the keyboard,
+                # with the elbows below and outside the ribs.
+                target = Vector((sign*.105, -.403, desk_top-info_z+.0471))
+                clerk_arm(clerk_pose, clerk_rest, s, target, Vector((sign*.215, -.145, .675)),
+                          clerk_wrist_rotations[s])
             write_pose(clerk, clerk_pose, f)
 
     SCENE.frame_set(289)
-    clerk_body = next(obj for obj in cast if obj.name == "Extra_female_Body")
     cushion_height = .057
     contact = min(v.z for v in evaluate_vertices(clerk_body)
                   if .33 < v.z < .65 and math.hypot(v.x-seat.location.x, v.y-seat.location.y) < .15)
@@ -409,10 +516,9 @@ def build():
     x, ry, py, bz = seated_bar.x, seated_bar.y, ready_y, seated_bar.z
     side = (x - 2.19, ry + 1.16, 1.36)
     SCENE.frame_set(156)
-    cup = bpy.data.objects["EP00 Aqua_AirPodsMax_Cup_L"]
     ear = sum((cup.matrix_world @ Vector(corner) for corner in cup.bound_box), Vector()) / 8
     macro_start = (ear + Vector((-.276, .063, .03)), ear + Vector((0, -.008, -.010)), 85)
-    macro_end = (ear + Vector((-.433, .389, .061)), ear + Vector((.064, .026, -.035)), 85)
+    macro_end = (ear + Vector((-.433, .389, .061)), ear + Vector((.066, .036, -.024)), 85)
     light = bpy.data.lights.new("EP00 Grille fill", "AREA")
     light.energy = 48
     light.size = .45
@@ -430,17 +536,17 @@ def build():
         "3": [(61, side, (x, rack_y, 1.07), 35), (108, side, (x, py, 1.07), 35)],
         "4": [(109, *macro_start),
               (156, *macro_end)],
-        "5A": [(157, (x, py+1.96, .83), (x, py+.02, 1.39), 50),
-               (192, (x, py+1.66, .88), (x, py+.02, 1.41), 50)],
-        "5B": [(193, (x, py+1.60, 1.55), (x, py+.02, 1.495), 85),
-               (204, (x, py+1.60, 1.55), (x, py+.02, 1.495), 85),
-               (205, (x, py+1.60, 1.55), (x, py+.02, 1.495), 102)],
+        "5A": [(157, (x, py+1.96, .83), (x, py+.02, 1.415), 50),
+               (192, (x, py+1.66, .88), (x, py+.02, 1.435), 50)],
+        "5B": [(193, (x, py+1.66, 1.575), (x, py+.02, 1.54), 85),
+               (204, (x, py+1.66, 1.575), (x, py+.02, 1.54), 85),
+               (205, (x, py+1.66, 1.575), (x, py+.02, 1.54), 102)],
         "6": [(217, *macro_end)],
         "7A": [(253, (speaker_center.x-.13, speaker_center.y-.50, 2.78), speaker_center, 35)],
         "7B": [(265, side, (x, py, 1.07), 35), (285, side, (x, rack_y, 1.07), 35)],
         "8A": [(289, (-3.15, -3.12, 1.50), (-5.88, -5.52, 1.18), 50)],
-        "8B": [(388, (-4.71, -5.18, 1.51), (-5.85, -6.40, 1.03), 50)],
-        "8C": [(472, (-5.62, -6.05, 1.52), (-5.89, -4.87, 1.48), 50)],
+        "8B": [(388, (-4.46, -5.17, 1.52), (-5.63, -6.13, .97), 50)],
+        "8C": [(472, (-5.62, -6.16, 1.54), (-5.89, -4.87, 1.515), 50)],
     }
     for marker in list(SCENE.timeline_markers):
         SCENE.timeline_markers.remove(marker)
@@ -466,6 +572,8 @@ def build():
     SCENE.eevee.volumetric_samples = 8
     SCENE.frame_start, SCENE.frame_end = 1, 531
     check_contacts(hero, body, bar, stats, grip_offsets, floor_z, info_z)
+    retime_brace(SCENE)
+    SCENE.frame_end += HOLD_ADDED
     SCENE.frame_set(1)
     output = PROMO / "scenes/reels/ep00.blend"
     bpy.context.preferences.filepaths.save_version = 0

@@ -1,8 +1,9 @@
 """Render the unique EP00 frames in EEVEE and assemble held frames at 24 fps.
 
-Run with ep00.blend open in background Blender. Pass --spot after Blender's
-argument separator to render three review frames per cut where available.
-Pass --v2 to extend 5A and assemble the revised cut from the v1 JPEG cache.
+Run with ep00.blend open in background Blender. This renders v3 by default
+from the current scene. Pass --spot after Blender's argument separator
+to render three review frames per cut where available.
+Pass --v2 with the original untimed blend to reproduce the previous edit.
 """
 import shutil
 import subprocess
@@ -13,12 +14,9 @@ import bpy
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from build_ep00 import CUTS
-from wc_lib import anim_fcurves
+from build_ep00 import BRACE_FIRST, BRACE_LAST, CUTS, HOLD_ADDED, retime_brace
 
 V1_CACHE = HERE.parents[2] / "work/sol_20261203/ep00_frames_eevee_light"
-HOLD_ADDED = 24
-BRACE_FIRST, BRACE_LAST = next((first, last) for shot, first, last, _ in CUTS if shot == "5A")
 
 
 def prepare_preview(scene):
@@ -47,7 +45,7 @@ def prepare_preview(scene):
         light.use_shadow = False
     for obj in scene.objects:
         for modifier in obj.modifiers:
-            if modifier.type not in {"ARMATURE", "ARRAY"}:
+            if modifier.type not in {"ARMATURE", "ARRAY"} and modifier.name != "EP00 Clerk joint smoothing":
                 modifier.show_render = False
                 modifier.show_viewport = False
     scene.render.use_persistent_data = True
@@ -77,7 +75,14 @@ def main(spot=False):
             for frame in range(first, last+1):
                 instances[frame] = scratch / f"image_{first + ((frame-first)//stride)*stride:04d}.jpg"
     assert len(unique) == 323
-    samples = set(instances.values())
+    render_missing(scene, scratch, set(instances.values()))
+    if spot:
+        return
+    assert list(instances) == list(range(1, 532))
+    encode(instances.values(), 1)
+
+
+def render_missing(scene, scratch, samples):
     changed = Path(bpy.data.filepath).stat().st_mtime
     scene.render.use_overwrite = False
     scene.render.use_placeholder = False
@@ -85,7 +90,7 @@ def main(spot=False):
     # One animation render keeps its render dependency graph across frames.
     # Empty files tell Blender where it should skip a render entirely.
     placeholders = []
-    for frame in range(1, 532):
+    for frame in range(scene.frame_start, scene.frame_end + 1):
         path = scratch / f"image_{frame:04d}.jpg"
         if path.exists() and (path.stat().st_size == 0 or path.stat().st_mtime < changed):
             path.unlink()
@@ -98,45 +103,11 @@ def main(spot=False):
         for path in placeholders:
             path.unlink(missing_ok=True)
     assert all(p.is_file() and p.stat().st_size for p in samples)
-    if spot:
-        return
-    assert list(instances) == list(range(1, 532))
-    encode(instances.values(), 1)
-
-
-def retime_brace(scene):
-    # Remap the scene in memory. Stretch both the push-in and the brace
-    # within 5A, with the same endpoints and camera handoff.
-    def shifted(frame):
-        if frame <= BRACE_FIRST:
-            return frame
-        if frame >= BRACE_LAST:
-            return frame + HOLD_ADDED
-        progress = (frame - BRACE_FIRST) / (BRACE_LAST - BRACE_FIRST)
-        return frame + progress * HOLD_ADDED
-
-    seen = set()
-    for obj in scene.objects:
-        for datablock in (obj, obj.data):
-            if datablock is None:
-                continue
-            for curve in anim_fcurves(datablock):
-                if curve.as_pointer() in seen:
-                    continue
-                seen.add(curve.as_pointer())
-                for key in curve.keyframe_points:
-                    left = shifted(key.handle_left.x)
-                    right = shifted(key.handle_right.x)
-                    key.co.x = shifted(key.co.x)
-                    key.handle_left.x = left
-                    key.handle_right.x = right
-                curve.update()
-    for marker in scene.timeline_markers:
-        marker.frame = round(shifted(marker.frame))
 
 
 def render_v2():
     scene = bpy.context.scene
+    assert scene.frame_end == 531, "--v2 requires the original, untimed scene"
     scratch = V1_CACHE.with_name("ep00_frames_v2_5a")
     shots = []
     for shot, first, last, stride in CUTS:
@@ -168,6 +139,41 @@ def render_v2():
     encode(shots, 2)
 
 
+def render_v3(spot=False):
+    scene = bpy.context.scene
+    assert scene.frame_start == 1 and scene.frame_end == 555
+    scratch = V1_CACHE.with_name("ep00_frames_v3")
+    scratch.mkdir(parents=True, exist_ok=True)
+    images, samples = [], set()
+    for name, first, last, stride in CUTS:
+        if name == "7A":
+            # The ceiling-speaker insert is the only shot without either actor.
+            previous = V1_CACHE / f"image_{first:04d}.jpg"
+            if not previous.is_file() or not previous.stat().st_size:
+                raise FileNotFoundError(previous)
+            images.extend([previous] * (last - first + 1))
+            continue
+        if first > BRACE_LAST:
+            first += HOLD_ADDED
+            last += HOLD_ADDED
+        elif name == "5A":
+            last += HOLD_ADDED
+        shot_images = [scratch / f"image_{f:04d}.jpg" for f in range(first, last + 1, stride)]
+        images.extend(shot_images[(f - first) // stride] for f in range(first, last + 1))
+        if spot:
+            samples.update((shot_images[0], shot_images[len(shot_images) // 2], shot_images[-1]))
+        else:
+            samples.update(shot_images)
+    assert len(images) == 555 and len(set(images)) == 347
+    prepare_preview(scene)
+    scene.render.image_settings.file_format = "JPEG"
+    scene.render.image_settings.quality = 93
+    render_missing(scene, scratch, samples)
+    if not spot:
+        assert len(samples) == 346
+        encode(images, 3)
+
+
 def encode(images, version):
     images = list(images)
     ffmpeg = shutil.which("ffmpeg")
@@ -193,5 +199,8 @@ def encode(images, version):
 if __name__ == "__main__":
     if "--v2" in sys.argv:
         render_v2()
+    elif "--v3" in sys.argv or bpy.context.scene.frame_end == 555:
+        render_v3(spot="--spot" in sys.argv)
     else:
+        assert bpy.context.scene.frame_end == 531
         main(spot="--spot" in sys.argv)
