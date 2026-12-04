@@ -34,6 +34,10 @@ CUTS = [
 ]
 
 
+# Grandma remains visible behind Grandpa in the lat-pulldown cut.
+GRANDMA_SWING_END = next(last for name, _, last, _ in CUTS if name == "3_grandpa")
+
+
 def cut_frames(first, last, stride):
     if stride == 1:
         return list(range(first, last + 1))
@@ -437,7 +441,7 @@ def animate_grandma_swing(arm, bar, cable):
     pulley = Vector((-3.735, 1.40, 0.96))
     rotations = {bone.name: bone.rotation_quaternion.copy() for bone in arm.pose.bones}
 
-    for frame in range(1, 91):
+    for frame in range(1, GRANDMA_SWING_END + 1):
         phase = math.tau * 2.2 * (frame - 1) / 30
         # Each end of the bar alternately leads. Both hands share the same rigid motion.
         turn = Quaternion((0.0, 0.0, 1.0), math.radians(23.0) * math.sin(phase))
@@ -465,7 +469,7 @@ def setup_grandma(scene):
     if head_plate is not None:
         head_plate.driver_remove("location")
         base = head_plate.location.copy()
-        for frame in range(1, 91):
+        for frame in range(1, GRANDMA_SWING_END + 1):
             sway = math.sin(2 * math.pi * 2.2 * (frame - 1) / 30)
             head_plate.location = (base.x, base.y, base.z + 0.08 + 0.06 * abs(sway))
             head_plate.keyframe_insert("location", frame=frame)
