@@ -29,7 +29,7 @@ import tempfile
 import time
 import zlib
 
-VERSION = 1
+VERSION = 2  # 2: module sources count as step reads
 SITE = """import os, sys
 _log = os.environ.get("APP3D_TRACE")
 if _log:
@@ -57,6 +57,15 @@ if _log:
         finally:
             _busy[0] = False
     sys.addaudithook(_app3d_hook)
+    # A module imported from a valid .pyc never opens its .py, so an edited helper module (say
+    # viewer3d/scene_plates.py) would look unchanged. Log every loaded module's source at exit.
+    import atexit
+    def _app3d_modules():
+        for m in list(sys.modules.values()):
+            f = getattr(m, "__file__", None)
+            if isinstance(f, str) and f.endswith(".py"):
+                _app3d_hook("open", (f,))
+    atexit.register(_app3d_modules)
 """
 SKIP_PREFIXES = tuple(
     p for p in {sys.prefix, sys.base_prefix, sysconfig.get_paths()["stdlib"], "/System/", "/usr/",

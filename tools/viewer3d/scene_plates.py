@@ -31,9 +31,11 @@ def fit(obj, source):
         v, hub = source[key]
         dia = np.ptp(v['v'], axis=0)[0]; width = np.ptp(hub['v'], axis=0)[2]
         return (round(abs(dia - diameter), 4), abs(width * diameter / dia - thick))
-    keys = source.keys()
+    # Every app plate is a coloured rubber bumper (one plate family, weight by colour); the black iron
+    # castings stay in the atlas only. Picking iron by size made some machines draw a black 20 kg.
+    keys = [k for k in source if k.startswith('b')]
     if '20kg' in obj['name'] or '45lb' in obj['name']:
-        keys = ['b20','i20']
+        keys = ['b20']
     elif 'with_bore' in obj['name']:
         # This is a pinch grip on two touching thin plates. Use the narrow bumper,
         # not the smaller-diameter but proportionally much thicker iron casting.
