@@ -607,7 +607,8 @@ class MainActivity : Activity() {
                 .putExtra("payload", request.encode()))
             return
         }
-        if (!resting || paused) return
+        // A paused rest takes ten-second steps too: it changes the remaining time the rest resumes with.
+        if (!resting && !restPaused || paused && !restPaused) return
         val now = System.currentTimeMillis()
         val applied = delta
         if (applied == 0) return
@@ -773,10 +774,9 @@ class MainActivity : Activity() {
     }
 
     private fun updateScreenPolicy() {
-        // Only the set screen is held awake. A rest or a pause lets the watch's own wrist-down sleep run, like
-        // the paused screen always did (Kyungmin, 2026-12-04); a raised wrist brings the screen back and the
-        // service still wakes the watch when the rest ends.
-        val keepOn = !resting && !restPaused && !paused && (running || sessionId.isNotBlank() && setId.isNotBlank())
+        // The whole routine stays awake (set, rest, pause): those screens are already dimmed to the key number, so the
+        // watch's own sleep adds nothing but a screen to wake (Kyungmin, 2026-12-04). Home and finished time out.
+        val keepOn = resting || restPaused || running || sessionId.isNotBlank() && setId.isNotBlank()
         if (keepOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // Dim only while a set is actively being measured; rest, pause and idle use the normal brightness.

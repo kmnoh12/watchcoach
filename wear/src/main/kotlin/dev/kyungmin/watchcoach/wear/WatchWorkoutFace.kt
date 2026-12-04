@@ -218,7 +218,7 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
             if (it.width > 0) { it.pivotX = offsetX + 216f * scale - it.left; it.pivotY = offsetY + 126f * scale - it.top }
         }
         subtitle.alpha = if (setTiming) 1f else p; subtitle.translationY = if (setTiming) 0f else 6f * scale * (1f - p)
-        jog.alpha = 1f - .65f * p; jog.isEnabled = p < .5f
+        jog.alpha = 1f - .65f * p; jog.isEnabled = true // dimmed when paused, never switched off
         jog.translationY = 0f; jog.labelOpacity = 1f
         chevronDown.alpha = 1f - p
         restPause.resume = p

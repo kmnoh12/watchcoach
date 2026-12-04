@@ -161,7 +161,6 @@ internal class JogBar(context: Context) : View(context) {
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (stopwatch) return false
-        // A paused rest does not take ten-second steps.
         if (!isEnabled) return false
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> { back?.cancel(); startX = e.x; moved = false; armed = true; parent?.requestDisallowInterceptTouchEvent(true); return true }

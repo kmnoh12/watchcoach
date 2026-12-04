@@ -32,28 +32,25 @@ class ScreenRetentionTest {
         assertEquals(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE, activity.window.attributes.screenBrightness)
     }
 
-    @Test fun anActiveSetKeepsTenPercentAndSessionPauseReturnsToSystemPolicy() {
+    @Test fun anActiveSetKeepsTenPercentAndAPauseStaysAwakeAtSystemBrightness() {
         val activity = Robolectric.buildActivity(MainActivity::class.java).get()
         state(activity, running = true)
         assertTrue(isKeptOn(activity))
         assertEquals(0.1f, activity.window.attributes.screenBrightness)
         state(activity, paused = true)
-        assertFalse(isKeptOn(activity))
+        assertTrue(isKeptOn(activity))
         assertEquals(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE, activity.window.attributes.screenBrightness)
         state(activity, running = true)
         assertTrue(isKeptOn(activity))
         assertEquals(0.1f, activity.window.attributes.screenBrightness)
     }
 
-    // Rest and a paused rest sleep on wrist-down like a paused set (2026-12-04); the service wakes the watch at the rest end.
-    @Test fun countingDownAndFrozenRestUseTheSystemPolicy() {
+    @Test fun countingDownAndFrozenRestKeepTheDisplayOnAtSystemBrightness() {
         val activity = Robolectric.buildActivity(MainActivity::class.java).get()
         state(activity, resting = true)
-        assertFalse(isKeptOn(activity))
+        assertTrue(isKeptOn(activity))
         assertEquals(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE, activity.window.attributes.screenBrightness)
         state(activity, paused = true, restPaused = true)
-        assertFalse(isKeptOn(activity))
-        state(activity, running = true)
         assertTrue(isKeptOn(activity))
     }
 }
