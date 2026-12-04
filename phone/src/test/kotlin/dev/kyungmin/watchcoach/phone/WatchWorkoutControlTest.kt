@@ -72,6 +72,28 @@ class WatchWorkoutControlTest {
         assertEquals(WatchWorkoutControlStatus.REJECTED, controller.receive(next.copy(action = WatchWorkoutAction.NEXT_SET,
             setId = "set-0", attemptId = "attempt-0").encode(), 700).getOrThrow().ack.status)
     }
+    @Test fun watchLongPressPausesAndResumesTheSetButNeverARest() {
+        val app = RuntimeEnvironment.getApplication(); val store = SessionStore(app)
+        val offer = store.prepareForWatch(snapshot(), 100).getOrThrow()
+        val sent = mutableListOf<Pair<String, String>>()
+        val controller = WatchWorkoutController(app) { path, value -> sent += path to value }
+        controller.receive(WatchWorkoutControl("start", WatchWorkoutAction.START_PREPARED, offer.sessionId,
+            offer.setId, offer.attemptId, offer.planHash).encode(), 200).getOrThrow()
+        fun control(id: String, action: WatchWorkoutAction, set: Int = 0) =
+            WatchWorkoutControl(id, action, offer.sessionId, "set-$set", "attempt-$set").encode()
+        assertEquals(WatchWorkoutControlStatus.STALE, controller.receive(control("early", WatchWorkoutAction.WORKOUT_RESUME), 250).getOrThrow().ack.status)
+        assertEquals(WatchWorkoutControlStatus.APPLIED, controller.receive(control("pause", WatchWorkoutAction.WORKOUT_PAUSE), 300).getOrThrow().ack.status)
+        store.loadActive().getOrThrow()!!.let { assertTrue(it.paused); assertEquals(WorkoutPhase.PAUSED, it.phase); assertEquals(300L, it.pausedSinceMs) }
+        sent.clear()
+        assertEquals(WatchWorkoutControlStatus.APPLIED, controller.receive(control("resume", WatchWorkoutAction.WORKOUT_RESUME), 1_300).getOrThrow().ack.status)
+        store.loadActive().getOrThrow()!!.let { assertFalse(it.paused); assertEquals(WorkoutPhase.WORKING, it.phase); assertEquals(1_000L, it.totalPausedMs) }
+        assertEquals("SET", WearSync.parse(sent.first { it.first == WearSync.PATH_COMMAND }.second)[1])
+        store.applyManualSet(ManualSetCommand("count", offer.sessionId, "leg_press", 0, "set-0", "attempt-0", 5,
+            0, ManualSetOperation.COMPLETE), 1_400).getOrThrow()
+        assertEquals(WorkoutPhase.RESTING, store.loadActive().getOrThrow()!!.phase)
+        assertEquals(WatchWorkoutControlStatus.STALE, controller.receive(control("rest", WatchWorkoutAction.WORKOUT_PAUSE, 1), 1_500).getOrThrow().ack.status)
+        assertFalse(store.loadActive().getOrThrow()!!.paused)
+    }
     @Test fun restAndSetEditsPersistResyncAndRejectOtherSessionsOrAttempts() {
         val app = RuntimeEnvironment.getApplication(); val store = SessionStore(app)
         val offer = store.prepareForWatch(snapshot(), 100).getOrThrow()

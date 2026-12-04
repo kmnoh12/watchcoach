@@ -1,6 +1,8 @@
 package dev.kyungmin.watchcoach.core
 
-enum class WatchWorkoutAction { START_PREPARED, NEXT_SET, COMPLETE_MANUAL_SET, SET_ADJUST, REST_ADJUST, REST_PAUSE, REST_RESUME, EDIT_SET, START_OTHER_SIDE, FINISH_WATCH_SIDE_ONLY, COMPLETE_OTHER_SIDE }
+enum class WatchWorkoutAction { START_PREPARED, NEXT_SET, COMPLETE_MANUAL_SET, SET_ADJUST, REST_ADJUST, REST_PAUSE, REST_RESUME, EDIT_SET, START_OTHER_SIDE, FINISH_WATCH_SIDE_ONLY, COMPLETE_OTHER_SIDE,
+    /** Long-press on the watch's set screen (not a rest): pause or resume the whole workout like the phone's pause. */
+    WORKOUT_PAUSE, WORKOUT_RESUME }
 enum class WatchWorkoutControlStatus { APPLIED, DUPLICATE, STALE, BUSY, NO_PLAN, REJECTED }
 
 data class WatchWorkoutOffer(val sessionId: String, val routineName: String, val exerciseName: String,

@@ -21,6 +21,10 @@ class WatchWorkoutController(private val context: Context, private val send: (St
         if (result.snapshot != null) {
             if (command.action == WatchWorkoutAction.START_PREPARED && result.ack.status == WatchWorkoutControlStatus.APPLIED)
                 send(WearSync.PATH_COMMAND, WorkoutWearingStore(context).bind(PhoneSessionController.command(result.snapshot, "START")).getOrThrow())
+            // A resume restarts the set like the phone's own resume (PhoneSessionController.setPaused).
+            else if (command.action == WatchWorkoutAction.WORKOUT_RESUME && result.ack.status == WatchWorkoutControlStatus.APPLIED &&
+                result.snapshot.phase == WorkoutPhase.WORKING && WorkoutSessionReducer.nextPendingSet(result.snapshot)?.unilateral?.holdsRest != true)
+                send(WearSync.PATH_COMMAND, WorkoutWearingStore(context).bind(PhoneSessionController.command(result.snapshot, "SET")).getOrThrow())
             else PhoneSessionController(store) { path, value ->
                 send(path, if (path == WearSync.PATH_COMMAND) WorkoutWearingStore(context).bind(value).getOrThrow() else value)
             }.resync().getOrThrow()

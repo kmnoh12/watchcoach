@@ -176,6 +176,19 @@ class SessionStore(private val context: Context) {
                         is SetCompletionResult.Rejected -> return@runCatching rejected(WatchWorkoutControlStatus.REJECTED)
                     }
                 }
+                WatchWorkoutAction.WORKOUT_PAUSE, WatchWorkoutAction.WORKOUT_RESUME -> {
+                    if (current?.sessionId != command.sessionId) return@runCatching rejected(WatchWorkoutControlStatus.STALE)
+                    val target = WorkoutSessionReducer.nextPendingSet(current)
+                    val pause = command.action == WatchWorkoutAction.WORKOUT_PAUSE
+                    // Only the set screen: a rest has its own pause, and a paused rest resumes through REST_RESUME.
+                    val allowed = if (pause) !current.paused && current.phase == WorkoutPhase.WORKING
+                        else current.paused && current.pausedRestRemainingMs == 0L
+                    if (target?.setId != command.setId || target.attemptId != command.attemptId || !allowed)
+                        return@runCatching rejected(WatchWorkoutControlStatus.STALE)
+                    current.copy(paused = pause, phase = if (pause) WorkoutPhase.PAUSED else WorkoutPhase.WORKING,
+                        restEndAtMs = 0, pausedRestRemainingMs = 0, pausedSinceMs = if (pause) nowMs else 0,
+                        totalPausedMs = current.totalPausedMs + if (pause) 0 else (nowMs - current.pausedSinceMs).coerceAtLeast(0))
+                }
                 WatchWorkoutAction.NEXT_SET -> {
                     if (current?.sessionId != command.sessionId) return@runCatching rejected(WatchWorkoutControlStatus.STALE)
                     val target = WorkoutSessionReducer.nextPendingSet(current)

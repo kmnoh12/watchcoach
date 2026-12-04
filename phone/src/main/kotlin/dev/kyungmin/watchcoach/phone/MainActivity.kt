@@ -1868,6 +1868,7 @@ class MainActivity : ComponentActivity() {
                     if (activeRestEndAtMs > 0L) {
                         val leftMs = activeRestEndAtMs - System.currentTimeMillis()
                         restCue(leftMs)
+                        showNextExerciseMidRest(workout)
                         if (leftMs <= 0L) {
                             restCue(0L)
                             // PhoneWorkoutService advances the durable session, even without this screen.
@@ -2001,6 +2002,32 @@ class MainActivity : ComponentActivity() {
             showRoutine(workout.routine, active = workout)
         }
         else if (currentScreen == Screen.ROOT && currentTab == RootTab.HOME) showHome()
+    }
+
+    private var midRestStartAtMs = 0L
+    private var midRestTotalMs = 0L
+    private var midRestShown = false
+
+    /**
+     * After an exercise's last set, the page moves to the next exercise once half of the rest has passed, so the
+     * second half is spent looking at what comes next. Half of the rest as it started: +/- changes do not move it.
+     * Once per rest, and never while the user is browsing another page; the rest itself is untouched.
+     */
+    private fun showNextExerciseMidRest(workout: ActiveWorkout) {
+        if (activeRestStartAtMs <= 0L) return
+        if (midRestStartAtMs != activeRestStartAtMs) {
+            midRestStartAtMs = activeRestStartAtMs
+            midRestTotalMs = (activeRestEndAtMs - activeRestStartAtMs).coerceAtLeast(0L)
+            midRestShown = false
+        }
+        if (midRestShown || workout.restingPageIndex != null || System.currentTimeMillis() < activeRestStartAtMs + midRestTotalMs / 2) return
+        midRestShown = true
+        val exercises = workout.routine.exercises
+        val current = exercises.getOrNull(workout.exerciseIndex) ?: return
+        if (current.sets.any { !it.completed }) return
+        val next = (workout.exerciseIndex + 1 until exercises.size).firstOrNull { i -> exercises[i].sets.any { !it.completed } } ?: return
+        workout.restingPageIndex = next
+        bumpWorkoutUi()
     }
 
     /** 3·2·1 short cues and a longer one at zero, once each per rest. */

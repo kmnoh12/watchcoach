@@ -45,25 +45,15 @@ class ScreenRetentionTest {
         assertEquals(0.1f, activity.window.attributes.screenBrightness)
     }
 
-    @Test fun countingDownAndFrozenRestKeepTheDisplayOnAtSystemBrightness() {
+    // Rest and a paused rest sleep on wrist-down like a paused set (2026-12-04); the service wakes the watch at the rest end.
+    @Test fun countingDownAndFrozenRestUseTheSystemPolicy() {
         val activity = Robolectric.buildActivity(MainActivity::class.java).get()
         state(activity, resting = true)
-        assertTrue(isKeptOn(activity))
+        assertFalse(isKeptOn(activity))
         assertEquals(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE, activity.window.attributes.screenBrightness)
         state(activity, paused = true, restPaused = true)
+        assertFalse(isKeptOn(activity))
+        state(activity, running = true)
         assertTrue(isKeptOn(activity))
-    }
-    @Test fun aLongRestKeepsTheDisplayOnWithoutATouch() {
-        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
-        try {
-            val activity = controller.get()
-            // Even when the service could arm its rest-end wakeup, the rest screen never times out on its own.
-            state(activity, resting = true, maySleep = true)
-            assertTrue(isKeptOn(activity))
-            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMinutes(3))
-            assertTrue(isKeptOn(activity))
-            state(activity, resting = true, maySleep = true)
-            assertTrue(isKeptOn(activity))
-        } finally { controller.destroy() }
     }
 }

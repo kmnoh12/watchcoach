@@ -629,7 +629,47 @@ class MainActivity : Activity() {
     override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
         // Any touch lights the whole rest (or opposite-arm) screen and still does what it touched (pause, resume, skip work first time).
         if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN && (resting || otherSideShown)) wakeRestScreen()
+        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) longPressFired = false
+        workoutPauseGesture.onTouchEvent(event)
+        if (longPressFired) {
+            // The long-press owns the rest of this touch: children see one cancel instead of a click.
+            if (!longPressCancelled) {
+                longPressCancelled = true
+                super.dispatchTouchEvent(android.view.MotionEvent.obtain(event).apply { action = android.view.MotionEvent.ACTION_CANCEL })
+            }
+            return true
+        }
         return super.dispatchTouchEvent(event)
+    }
+
+    private var longPressFired = false
+    private var longPressCancelled = false
+    private val workoutPauseGesture by lazy {
+        android.view.GestureDetector(this, object : android.view.GestureDetector.SimpleOnGestureListener() {
+            override fun onLongPress(e: android.view.MotionEvent) {
+                val action = workoutPauseAction() ?: return
+                longPressFired = true; longPressCancelled = false
+                face.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                val request = dev.kyungmin.watchcoach.core.WatchWorkoutControl(java.util.UUID.randomUUID().toString(), action, sessionId, setId, attemptId)
+                startServiceSafely(Intent(this@MainActivity, WearWorkoutService::class.java).putExtra(WearWorkoutService.EXTRA_COMMAND, "WORKOUT_CONTROL_SUBMIT")
+                    .putExtra("payload", request.encode()))
+            }
+        })
+    }
+
+    /**
+     * Long-press anywhere on the set screen: pauses a set that has not counted a rep yet, and resumes a
+     * paused set (never a rest, which has its own buttons, nor the timed-set and opposite-arm screens).
+     */
+    private fun workoutPauseAction(): dev.kyungmin.watchcoach.core.WatchWorkoutAction? {
+        if (pager.page != 0 || resting || restPaused || face.setTiming || otherSideShown || runtimePhase == SIDE_PHASE) return null
+        if (!paired || sessionId.isBlank() || setId.isBlank() || attemptId.isBlank() ||
+            !workoutControls.supportsControls() || workoutControls.pending().isNotEmpty()) return null
+        return when {
+            paused -> dev.kyungmin.watchcoach.core.WatchWorkoutAction.WORKOUT_RESUME
+            (displayedCount() ?: 0) == 0 -> dev.kyungmin.watchcoach.core.WatchWorkoutAction.WORKOUT_PAUSE
+            else -> null
+        }
     }
 
     override fun onGenericMotionEvent(event: android.view.MotionEvent): Boolean {
@@ -733,9 +773,10 @@ class MainActivity : Activity() {
     }
 
     private fun updateScreenPolicy() {
-        // Keep the workout and rest screens awake for the whole rest; letting rest sleep sent the watch
-        // back to the watch face mid-workout and saved little battery (rolled back 2026-12-02).
-        val keepOn = resting || restPaused || !paused && (running || sessionId.isNotBlank() && setId.isNotBlank())
+        // Only the set screen is held awake. A rest or a pause lets the watch's own wrist-down sleep run, like
+        // the paused screen always did (Kyungmin, 2026-12-04); a raised wrist brings the screen back and the
+        // service still wakes the watch when the rest ends.
+        val keepOn = !resting && !restPaused && !paused && (running || sessionId.isNotBlank() && setId.isNotBlank())
         if (keepOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // Dim only while a set is actively being measured; rest, pause and idle use the normal brightness.
@@ -918,7 +959,7 @@ class MainActivity : Activity() {
                 face.heart.show(0); face.heartRate.visibility = View.GONE; face.bpm.visibility = View.GONE
                 face.applyRestMorph()
             }
-            if (paused && !restPaused) face.hint.text = "폰에서 계속 가능"
+            if (paused && !restPaused) face.hint.text = if (workoutPauseAction() != null) "길게 눌러 계속" else "폰에서 계속 가능"
             // Opposite arm: only its set line stays at 60 %, the rest at 20 %, like the rest screen; a touch lights it all.
             otherSideShown = otherSideWorking || setTiming && runtimePhase == "OTHER_SIDE_WORKING"
             if (otherSideShown) setRestDim(pager.page == 0 && now >= restWakeUntilMs, if (setTiming) listOf(face.goal) else listOf(face.value, face.valueGhost))
