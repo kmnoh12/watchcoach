@@ -64,6 +64,7 @@ def main():
         shutil.copy2(REPO/'tools/viewer3d/three'/name, stage/'three'/name)
     (stage/'index.html').write_text((REPO/'tools/viewer3d/index.html').read_text())
     (stage/'human_stats.html').write_text((REPO/'tools/viewer3d/human_stats.html').read_text())
+    (stage/'muscle_targets.json').write_text((REPO/'tools/viewer3d/muscle_targets.json').read_text())
     (stage/'camera_views.json').write_text((REPO/'tools/viewer3d/camera_views.json').read_text())
     (stage/'exercise_models.json').write_text(json.dumps(models, ensure_ascii=False, separators=(',', ':')))
     (stage/'human_v5/base.json').write_text(json.dumps(base, separators=(',', ':')))

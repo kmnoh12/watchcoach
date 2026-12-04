@@ -338,6 +338,7 @@ def main():
         print(f"WARNING: fingers cut {-worst[0]:.1f} mm into {worst[1]} ({worst[2]}); fix that motion in the catalog")
     # The stats figure finds its muscle faces by position on this body; refuse to replace the phone bundle if they no longer fit.
     shutil.copyfile(REPO / "tools/viewer3d/human_stats.html", stage / "human_stats.html")
+    shutil.copyfile(REPO / "tools/viewer3d/muscle_targets.json", stage / "muscle_targets.json")
     sp.run([sys.executable, str(REPO / "tools/check_stats_faces.py"), str(stage)], check=True)
     final = hash_tree(stage)
     # Swap folders so the phone bundle is never half written.

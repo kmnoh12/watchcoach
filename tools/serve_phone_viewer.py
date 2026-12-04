@@ -168,6 +168,7 @@ BROWSER_HTML = r"""<!doctype html>
         <label style="font-size:12px;color:var(--muted);">무게(kg)</label>
         <input class="kg-input" id="kgInput" type="number" min="0" step="2.5" placeholder="기본">
         <button class="btn" id="kgClear">초기화</button>
+        <button class="btn active" id="muscleToggle" title="회색 몸에 이 운동이 쓰는 근육만 아쿠아로 칠하기 (시제품)">자극 부위</button>
         <button class="btn active" id="morphToggle" title="부드러운 전환(transitionTo) 사용">전환 모션</button>
         <button class="btn" id="reloadBtn" title="최신 번들에서 다시 불러오기">새로고침</button>
         <a class="btn" id="directLink" target="_blank" style="text-decoration:none;">단건 열기</a>
@@ -186,6 +187,7 @@ let filtered = [];
 let activeId = null;
 let selectedBody = "전체";
 let useMorph = true;
+let showMuscles = true;
 let loadedOnce = false;
 
 function getUrlEx() {
@@ -196,6 +198,7 @@ function buildViewerUrl(exId) {
   const p = new URLSearchParams({ ex: exId, _t: Date.now() });
   const kg = $("kgInput").value.trim();
   if (kg !== "") p.set("kg", kg);
+  if (showMuscles) p.set("muscles", "1");
   return "index.html?" + p.toString();
 }
 
@@ -211,7 +214,7 @@ function selectExercise(exId, forceReload = false) {
 
   $("curName").textContent = item.name;
   $("curSub").textContent = `${item.id}  ·  ${item.models.join(", ")}  ·  ${item.body} / ${item.equipment}`;
-  $("directLink").href = `index.html?ex=${encodeURIComponent(item.id)}`;
+  $("directLink").href = `index.html?ex=${encodeURIComponent(item.id)}${showMuscles ? "&muscles=1" : ""}`;
 
   renderListActive();
 
@@ -313,6 +316,11 @@ $("search").addEventListener("input", applyFilter);
 $("toggleSb").addEventListener("click", () => $("sidebar").classList.toggle("hidden"));
 $("prevBtn").addEventListener("click", () => step(-1));
 $("nextBtn").addEventListener("click", () => step(1));
+$("muscleToggle").addEventListener("click", () => {
+  showMuscles = !showMuscles;
+  $("muscleToggle").classList.toggle("active", showMuscles);
+  if (activeId) selectExercise(activeId, true);
+});
 $("morphToggle").addEventListener("click", () => {
   useMorph = !useMorph;
   $("morphToggle").classList.toggle("active", useMorph);

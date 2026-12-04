@@ -172,6 +172,64 @@ function poseHuman(m, a) {
   if (m.watch) placeWatch(m.watch, P);
 }
 
+// ---------- worked muscles (prototype, ?muscles=1): grey body, the exercise's muscles in aqua ----------
+// muscle_targets.json gives each exercise's muscles with their share of a set (BodyLoad.partWeights in the app, the same
+// numbers the fatigue map uses). The muscle faces are the stats figure's (#muscle-faces in human_stats.html, stored by
+// rest-pose face centre and mirrored to the right side), so both screens paint the same patches. The body's index buffer
+// is regrouped by muscle and each group gets its own material; positions are untouched, so playback and morphs are unchanged.
+const MUSCLES = params.get("muscles") === "1";
+const BODY_GREY = new THREE.Color(0xb4b8bc), MUSCLE_AQUA = new THREE.Color(0x63d6de);
+let musclePromise = null;
+function fetchMuscles() {
+  if (!musclePromise) musclePromise = (async () => {
+    const [targets, page, base] = await Promise.all([
+      fetch("muscle_targets.json").then(r => r.ok ? r.json() : {}),
+      fetch("human_stats.html").then(r => r.ok ? r.text() : ""),
+      fetchHumanBase()]);
+    const block = page.match(/<script type="application\/json" id="muscle-faces">([\s\S]*?)<\/script>/);
+    if (!block) return null;
+    const data = JSON.parse(block[1]), P = base.points, T = base.tris, faces = T.length / 3;
+    const at = (x, y, z) => [x, y, z].map(c => Math.round(c * 1e4)).join();
+    const vertexAt = new Map(); for (let v = 0; v < P.length / 3; v++) vertexAt.set(at(P[v*3], P[v*3+1], P[v*3+2]), v);
+    const faceOf = new Map(); for (let f = 0; f < faces; f++) faceOf.set([T[f*3], T[f*3+1], T[f*3+2]].sort((a, b) => a - b).join(), f);
+    const mirror = f => faceOf.get([0, 1, 2].map(k => { const v = T[f*3+k]; return vertexAt.get(at(-P[v*3] || 0, P[v*3+1], P[v*3+2])); }).sort((a, b) => a - b).join());
+    const centres = new Float32Array(faces * 3);
+    for (let f = 0; f < faces; f++) for (let k = 0; k < 3; k++) for (let i = 0; i < 3; i++) centres[f*3+i] += P[T[f*3+k]*3+i] / 3;
+    const nearest = p => { let best = -1, bestD = 0.002; for (let f = 0; f < faces; f++) { const d = Math.hypot(centres[f*3]-p[0], centres[f*3+1]-p[1], centres[f*3+2]-p[2]); if (d < bestD) { bestD = d; best = f; } } return best; };
+    const partOf = new Array(faces).fill(null), cutOf = new Map();
+    const mark = (p, value, into) => { const f = nearest(p); if (f < 0) return; for (const g of [f, mirror(f)]) if (g !== undefined) into(g, value); };
+    for (const [name, list] of Object.entries(data.muscles)) for (const p of list) mark(p, name, (g, v) => partOf[g] = v);
+    // A face the stats page cuts in two goes whole to whichever side this exercise works more.
+    for (const cut of data.cuts) for (const p of cut.faces) mark(p, cut, (g, v) => cutOf.set(g, v));
+    return { targets, partOf, cutOf };
+  })().catch(error => { console.warn("muscle paint off:", error); return null; });
+  return musclePromise;
+}
+function paintMuscles(model, id, muscles) {
+  const mesh = model?.humanMesh; if (!mesh || !muscles) return;
+  const weights = muscles.targets[id] || {}, T = model.human.base.tris, faces = T.length / 3;
+  const classOf = f => {
+    const cut = muscles.cutOf.get(f);
+    const part = cut ? ((weights[cut.above] || 0) >= (weights[cut.below] || 0) ? cut.above : cut.below) : muscles.partOf[f];
+    return part && weights[part] > 0 ? part : "";
+  };
+  const groups = new Map([["", []]]);
+  for (let f = 0; f < faces; f++) { const c = classOf(f); if (!groups.has(c)) groups.set(c, []); groups.get(c).push(f); }
+  const index = new Uint16Array(T.length), geom = mesh.geometry, materials = [];
+  let at = 0;
+  geom.clearGroups();
+  for (const [part, list] of groups) {
+    geom.addGroup(at, list.length * 3, materials.length);
+    for (const f of list) { index[at++] = T[f*3]; index[at++] = T[f*3+1]; index[at++] = T[f*3+2]; }
+    // The main muscle (share 1) is the full brand aqua; helpers are lighter, from 35% of the way at small shares.
+    const color = part ? BODY_GREY.clone().lerp(MUSCLE_AQUA, Math.max(0.35, Math.min(1, weights[part]))) : BODY_GREY;
+    materials.push(new THREE.MeshLambertMaterial({ color, flatShading: true }));
+  }
+  geom.setIndex(new THREE.BufferAttribute(index, 1));
+  [].concat(mesh.material).forEach(m => m.dispose());
+  mesh.material = materials;
+}
+
 // ---------- left-wrist watch (human_v5/watch.json): a rigid part that follows three forearm vertices ----------
 let watchPromise = null;
 function fetchWatch() {
@@ -1554,7 +1612,7 @@ function disposeModel(m) {
   for (const o of [m.humanMesh, m.watch?.group, m.loadRig?.group, m.loadRig?.stands]) {
     o?.traverse(mesh => {
       if (!mesh.isMesh) return;
-      materials.add(mesh.material);
+      [].concat(mesh.material).forEach(m => materials.add(m));
     });
   }
   for (const material of materials) material.dispose();
@@ -2310,8 +2368,9 @@ function requestExercise(id) {
   const request = {id};
   request.promise = new Promise(resolve => { request.resolve = resolve; });
   pendingExercise = request;
-  prepareModels(exerciseModels[id]).then(async models => {
+  Promise.all([prepareModels(exerciseModels[id]), MUSCLES ? fetchMuscles() : null]).then(async ([models, muscles]) => {
     const model = models[0];
+    if (MUSCLES) paintMuscles(model, id, muscles);
     if (!model?.human) {
       models.forEach(disposeModel);
       throw Error("Transition target has no character");
@@ -2493,7 +2552,8 @@ async function start() {
     loadWgmManifest()
   ]);
   exerciseModels = map;
-  const [models] = await Promise.all([prepareModels(map[EX] || []), cameraReady]);
+  const [models, , muscles] = await Promise.all([prepareModels(map[EX] || []), cameraReady, MUSCLES ? fetchMuscles() : null]);
+  if (MUSCLES && models.length === 1) paintMuscles(models[0], EX, muscles);
   showModels(EX,models);
   // Shaders compile on the GPU (KHR_parallel_shader_compile) while the first view is worked out, instead of
   // blocking the first render. Same programs, so the same pixels.
