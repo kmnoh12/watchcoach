@@ -59,7 +59,8 @@ class MuscleProgressTest {
         val rows = compare(now, prior)
         assertEquals("가슴 세트 2→4 · 강도 0% (2/3종목) · 새 종목 1개", rows.getValue("가슴").summaryLine())
         assertEquals("어깨 세트 0.5→1.5 · 강도 +10% (1/2종목) · 새 종목 1개", rows.getValue("어깨").summaryLine())
-        assertEquals(0.8, rows.getValue("팔").sets, 0.001)
+        // Triceps: 0.8 from the dip plus 0.5 from each of the two chest-press sets.
+        assertEquals(1.8, rows.getValue("팔").sets, 0.001)
     }
 
     @Test fun gymSeparatesIntensityNotRegionalVolumeAndMissingLocationUsesId() {

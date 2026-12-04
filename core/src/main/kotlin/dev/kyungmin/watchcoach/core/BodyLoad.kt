@@ -90,8 +90,8 @@ object BodyLoad {
 
     /**
      * The parts a set of this exercise tires, each with the share of the set it counts for. The shoulder is split into
-     * front, side and rear: presses mainly hit the front and a fifth on the side, raises and rows their own head.
-     * Chest presses add front-shoulder load too (0.5 a set, incline 0.8, decline 0.2). Shrugs load the trapezius.
+     * front, side and rear: presses mainly hit the front and a fifth on the side (triceps 0.4 a set), raises and rows their own head.
+     * Chest presses add front-shoulder load too (0.5 a set, incline 0.8, decline 0.2) and triceps 0.5. Shrugs load the trapezius.
      */
     fun partWeights(body: String, pattern: String, exerciseId: String = ""): Map<String, Double> = when {
         // Whole-body lifts and swings are spread over the big movers.
@@ -105,7 +105,7 @@ object BodyLoad {
 
     private fun partWeightsOf(body: String, pattern: String, exerciseId: String): Map<String, Double> = when (body) {
         "어깨" -> when (pattern) {
-            "shoulder_press" -> mapOf("전면어깨" to 1.0, "측면어깨" to 0.2)
+            "shoulder_press" -> mapOf("전면어깨" to 1.0, "측면어깨" to 0.2, "삼두" to 0.4)
             "front_raise" -> mapOf("전면어깨" to 1.0)
             "lateral_raise" -> mapOf("측면어깨" to 1.0)
             "row" -> mapOf("측면어깨" to 1.0, "승모" to 0.5)
@@ -121,7 +121,7 @@ object BodyLoad {
             else -> mapOf("등" to 1.0, "이두" to 0.6, "후면어깨" to 0.4, "승모" to 0.2)
         }
         "가슴" -> if (pattern == "push_up") mapOf("가슴" to 1.0, "삼두" to 0.5, "전면어깨" to 0.5)
-        else if (pattern == "chest_press") mapOf("가슴" to 1.0, "전면어깨" to when { "incline" in exerciseId -> 0.8; "decline" in exerciseId -> 0.2; else -> 0.5 }) else mapOf("가슴" to 1.0)
+        else if (pattern == "chest_press") mapOf("가슴" to 1.0, "전면어깨" to when { "incline" in exerciseId -> 0.8; "decline" in exerciseId -> 0.2; else -> 0.5 }, "삼두" to 0.5) else mapOf("가슴" to 1.0)
         // Push-ups and close-grip presses work chest, triceps and front shoulder together, in a different mix.
         "삼두" -> when (pattern) {
             "chest_press" -> mapOf("삼두" to 1.0, "가슴" to 0.5, "전면어깨" to 0.3)

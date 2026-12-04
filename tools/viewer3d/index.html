@@ -221,8 +221,11 @@ function paintMuscles(model, id, muscles) {
   for (const [part, list] of groups) {
     geom.addGroup(at, list.length * 3, materials.length);
     for (const f of list) { index[at++] = T[f*3]; index[at++] = T[f*3+1]; index[at++] = T[f*3+2]; }
-    // The main muscle (share 1) is the full brand aqua; helpers are lighter, from 35% of the way at small shares.
-    const color = part ? BODY_GREY.clone().lerp(MUSCLE_AQUA, Math.max(0.35, Math.min(1, weights[part]))) : BODY_GREY;
+    // The main muscle (share 1) is the full brand aqua; helpers are clearly aqua too, a little paler the smaller
+    // their share (share 0.2 still 70% of the way from the grey body), so they read on the grey body without
+    // outshouting the main one.
+    const share = Math.min(1, weights[part] || 0);
+    const color = part ? BODY_GREY.clone().lerp(MUSCLE_AQUA, share >= 1 ? 1 : 0.62 + 0.3 * share) : BODY_GREY;
     materials.push(new THREE.MeshLambertMaterial({ color, flatShading: true }));
   }
   geom.setIndex(new THREE.BufferAttribute(index, 1));
