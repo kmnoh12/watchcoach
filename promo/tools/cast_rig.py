@@ -247,7 +247,61 @@ class CastRig:
 
 
 def set_limb_target(arm, end_name, target_world, pole_world=None, rotation_world=None):
-    """Place a hand or foot with two rigid segments, or report an unreachable target."""
+    """Place a hand or foot, checking the skin before accepting shoulder assistance."""
+    args = (arm, end_name, target_world, pole_world, rotation_world)
+    if end_name not in {"hand_l", "hand_r"}:
+        return _solve_limb(*args)
+
+    bpy.context.view_layer.update()
+    end = arm.pose.bones[end_name]
+    lower, upper = end.parent, end.parent.parent
+    chest_up = (arm.pose.bones["neck_01"].head - arm.pose.bones["spine_02"].head).normalized()
+    reach = arm.matrix_world.inverted() @ Vector(target_world) - upper.head
+    if not reach.length or reach.normalized().dot(chest_up) <= 0.12:
+        return _solve_limb(*args)
+
+    bones = (upper.parent, upper, lower, end)
+    start = [bone.matrix_basis.copy() for bone in bones]
+
+    def restore(basis):
+        for bone, matrix in zip(bones, basis):
+            bone.matrix_basis = matrix
+        bpy.context.view_layer.update()
+
+    body = body_for(arm)
+    points = arm_vertices(arm, body)
+    edges = topology(body.data)
+    a, b = edges.T
+    rest_vertices = vertices(body.data)
+    lengths = np.linalg.norm(rest_vertices[a] - rest_vertices[b], axis=1)
+    distance = np.linalg.norm((points[a] + points[b]) * .5 - np.array(upper.bone.head_local), axis=1)
+    region = (lengths > .012) & (distance < upper.bone.length * .47)
+    if not region.any():
+        return _solve_limb(*args)
+
+    def shoulder_deformation():
+        evaluated = vertices(body.evaluated_get(bpy.context.evaluated_depsgraph_get()).data)
+        ratios = np.linalg.norm(evaluated[a[region]] - evaluated[b[region]], axis=1) / lengths[region]
+        return np.percentile(ratios, (0, 5, 100))
+
+    normal_error = _solve_limb(*args)
+    normal = shoulder_deformation()
+    normal_basis = [bone.matrix_basis.copy() for bone in bones]
+    restore(start)
+    try:
+        assisted_error = _solve_limb(*args, shoulder_assist=True)
+    except ValueError:
+        restore(normal_basis)
+        return normal_error
+    assisted = shoulder_deformation()
+    if assisted[0] >= normal[0] and assisted[1] > normal[1] + .015 and assisted[2] < normal[2] + .15:
+        return assisted_error
+    restore(normal_basis)
+    return normal_error
+
+
+def _solve_limb(arm, end_name, target_world, pole_world, rotation_world, shoulder_assist=False):
+    """Solve two fixed-length segments and optionally coordinate an elevated shoulder."""
     if end_name not in {"hand_l", "hand_r", "foot_l", "foot_r"}:
         raise ValueError("Expected hand_l, hand_r, foot_l or foot_r")
     bpy.context.view_layer.update()
@@ -264,6 +318,38 @@ def set_limb_target(arm, end_name, target_world, pole_world=None, rotation_world
     distance = offset.length
     if not abs(first - second) + 1e-6 < distance < first + second - 1e-6:
         raise ValueError(f"{arm.name}/{end_name}: unreachable without changing limb length")
+    lift = 0.0
+    if shoulder_assist:
+        sign = 1 if end_name.endswith("_l") else -1
+        # A high reach elevates the shoulder girdle before the elbow is solved.
+        # The clavicle stays the same length and the wrist target stays fixed.
+        clavicle = upper.parent
+        chest_up = (arm.pose.bones["neck_01"].head - arm.pose.bones["spine_02"].head).normalized()
+        elevation = offset.normalized().dot(chest_up)
+        lift = min(1.0, max(0.0, (elevation - 0.12) / 0.8))
+        if lift > 0:
+            old_clavicle = clavicle.matrix.copy()
+            shoulder_direction = (start - clavicle.head).normalized()
+            raised = shoulder_direction + lift * lift * (3 - 2 * lift) * (
+                .52 * chest_up + .13 * offset.normalized()
+            )
+            turn = shoulder_direction.rotation_difference(raised)
+            external_roll = Quaternion(raised.normalized(), math.radians(-35 * lift * sign))
+            matrix = (external_roll @ turn @ clavicle.matrix.to_quaternion()).to_matrix().to_4x4()
+            matrix.translation = clavicle.head
+            clavicle.matrix = matrix
+            bpy.context.view_layer.update()
+            shifted_start = upper.head.copy()
+            shifted_distance = (target - shifted_start).length
+            if abs(first - second) + 1e-6 < shifted_distance < first + second - 1e-6:
+                start = shifted_start
+                offset = target - start
+                distance = shifted_distance
+                current_elbow = lower.head.copy()
+            else:
+                clavicle.matrix = old_clavicle
+                lift = 0.0
+                bpy.context.view_layer.update()
     axis = offset / distance
     pole = (inverse @ Vector(pole_world)) if pole_world is not None else current_elbow
     perpendicular = pole - start - axis * (pole - start).dot(axis)
@@ -281,6 +367,13 @@ def set_limb_target(arm, end_name, target_world, pole_world=None, rotation_world
         bpy.context.view_layer.update()
 
     aim(upper, lower, elbow)
+    if lift > 0:
+        # Rotate the upper arm outward while keeping the elbow point fixed.
+        external_roll = Quaternion((elbow - start).normalized(), math.radians(-35 * lift * sign))
+        matrix = (external_roll @ upper.matrix.to_quaternion()).to_matrix().to_4x4()
+        matrix.translation = upper.head
+        upper.matrix = matrix
+        bpy.context.view_layer.update()
     aim(lower, end, target)
     if rotation_world is not None:
         orientation = (world.to_quaternion().inverted() @ rotation_world).to_matrix().to_4x4()
