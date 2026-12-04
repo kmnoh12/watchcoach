@@ -216,6 +216,7 @@ def step_cast():
         a = W.add_extra(r, None, (x, 0.3, 0), 0, heights[r], girth[r])
         if r in morphs:
             _morph_extra_body(a, morphs[r])
+            W.cast_rig().bind(a)
         if r == "red":
             _apply_compression_top(a)
         W.apply_pose(a, poses[r])

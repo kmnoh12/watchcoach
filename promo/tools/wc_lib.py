@@ -26,6 +26,8 @@ sys.path.insert(0, os.path.join(TOOLS, "vendor"))
 PARTS = os.path.join(ROOT, "parts")
 HERO_SRC = os.path.join(ROOT, "models", "v6.blend")  # V6 base model: V5 body, new hands, left-wrist watch
 EXTRA_SRC = os.path.join(ROOT, "cast", "src_figure_copy.blend")  # original low-poly man (figure.blend copy)
+from cast_rig import CastRig, SCHEMA
+
 POSE_LIB = os.path.join(ROOT, "poses", "pose_library.json")
 KFONT = os.path.join(PARTS, "fonts", "NanumGothic-Bold.ttf")
 OUNWAN_FONT = os.path.join(PARTS, "fonts", "Cafe24Ssurround.ttf")
@@ -1660,9 +1662,18 @@ def add_hero(name="Guy", loc=(0, 0, 0), face_deg=0.0):
     return arm
 
 
+_CAST_RIG = None
+
+
+def cast_rig():
+    global _CAST_RIG
+    if _CAST_RIG is None:
+        _CAST_RIG = CastRig()
+    return _CAST_RIG
+
+
 def add_extra(role="red", name=None, loc=(0, 0, 0), face_deg=0.0, height=1.0, girth=1.0):
-    """The ORIGINAL low-poly man (figure.blend 'BASE_Low Poly Man' + Fig.rig, copied) covered in ONE flat colour per role.
-    Same 52-bone rig as the hero, so every pose in the library works on him. Returns the armature."""
+    """Create one role-colored extra with the shared 52-bone motion controls."""
     c = coll("CAST")
     r = ROLES[role]
     name = name or ("Extra_" + role)
@@ -1681,7 +1692,15 @@ def add_extra(role="red", name=None, loc=(0, 0, 0), face_deg=0.0, height=1.0, gi
         p.material_index = 0
     arm.location = loc
     arm.rotation_euler.z = math.radians(face_deg)
-    arm.scale = (girth, girth, height)
+    if height <= 0 or girth <= 0:
+        raise ValueError("Extra height and girth must be positive")
+    # Bake the proportions into the body before fitting its joints. The armature
+    # keeps a uniform scale so a rotation never stretches the limbs in world space.
+    width = girth / height
+    if abs(width - 1.0) > 1e-6:
+        body.data.transform(Matrix.Diagonal((width, width, 1.0, 1.0)))
+    arm.scale = (height, height, height)
+    cast_rig().bind(arm, body)
     arm["wc_kind"] = "extra"
     arm["wc_role"] = role
     return arm
@@ -1710,6 +1729,10 @@ def apply_pose(arm, pose_name):
     """Set a library pose (local transforms per bone, identical rest on hero and extras)."""
     lib = pose_lib()
     data = lib["poses"][pose_name]["bones"]
+    if arm.get("cast_rig_schema") == SCHEMA:
+        cast_rig().apply_pose(arm, data)
+        bpy.context.view_layer.update()
+        return
     rest(arm)
     for bn, (loc, q) in data.items():
         pb = arm.pose.bones.get(bn)

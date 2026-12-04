@@ -28,6 +28,9 @@ import bpy
 from mathutils import Euler, Matrix, Vector
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+sys.path.insert(0, os.path.join(REPO_ROOT, "promo", "tools"))
+from cast_rig import CastRig
+
 SRC_FIG = os.path.join(REPO_ROOT, "promo", "cast", "src_figure_copy.blend")
 EXTRA_FEMALE_BLEND = os.path.join(REPO_ROOT, "promo", "models", "extra_female.blend")
 OUT_AJUMMA = os.path.join(REPO_ROOT, "promo", "models", "extra_ajumma.blend")
@@ -922,6 +925,7 @@ def build_character_blend(profile, out_blend, rgba):
     body.data.materials.append(mat)
 
     reshape_body(arm, body, profile)
+    CastRig().bind(arm, body)
 
     if profile == "ajumma":
         hair = build_ajumma_bob_hair(arm, body)

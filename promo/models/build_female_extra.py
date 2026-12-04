@@ -14,11 +14,15 @@ Outputs:
 
 import math
 import os
+import sys
 import bpy
 import bmesh
 from mathutils import Vector, Matrix
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+sys.path.insert(0, os.path.join(REPO_ROOT, "promo", "tools"))
+from cast_rig import CastRig
+
 SRC_FIG = os.path.join(REPO_ROOT, "promo", "cast", "src_figure_copy.blend")
 OUT_BLEND = os.path.join(REPO_ROOT, "promo", "models", "extra_female.blend")
 RENDER_DIR = os.path.join(REPO_ROOT, "promo", "models", "renders_female_extra")
@@ -550,6 +554,7 @@ def main():
     female_body.data.materials.append(f_mat)
 
     reshape_female(female_arm, female_body)
+    CastRig().bind(female_arm, female_body)
     hair_obj = build_lowpoly_ponytail(female_arm, female_body)
 
     # Save clean standalone blend containing ONLY Extra_female + Extra_female_Body + Extra_female_Hair

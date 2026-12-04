@@ -425,6 +425,7 @@ def build_grandpa_blend():
     body.data.materials.append(mat)
 
     reshape_grandpa(arm, body)
+    SF.CastRig().bind(arm, body)
 
     SF.clear_pose(arm)
     os.makedirs(os.path.dirname(OUT_GRANDPA), exist_ok=True)
