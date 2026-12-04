@@ -2,6 +2,7 @@
 
 ## 이 폴더 하나에서 전부 한다 (브랜치 `main`)
 - 예전에 나뉘어 있던 3D 설계 작업장(`design/`)과 폰·워치 앱 빌드·배포(`core/`, `phone/`, `wear/`, `updates/`, `tools/`)를 이 `워치코치` 폴더 하나로 합쳤다.
+- 홍보 릴스 제작·자동화 작업(`promo/`)은 반드시 `promo/AGENTS.md`(최우선 연출·렌더·Edits 수칙)와 `promo/REELS_AUTOMATION_GUIDE.md`(EP00 버전별 실수·체크리스트)를 먼저 따른다.
 - 다만 3D 설계물(`design/`)이나 PC 뷰어에서 고친 결과가 **저절로 폰 앱에 들어가지는 않는다.** 아래 절차로 앱 묶음(`phone/src/main/assets/viewer3d/`)에 반영해야 폰에 들어간다.
 
 ## 3D 모델/동작을 고친 뒤 폰에 반영하는 법
