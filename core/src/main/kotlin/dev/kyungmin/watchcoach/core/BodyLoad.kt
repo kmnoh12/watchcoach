@@ -21,9 +21,13 @@ object BodyLoad {
      * (rule-of-thumb gym convention, not a measured value).
      */
     val RECOVERY_DAYS = mapOf(
-        "가슴" to 4.0, "등" to 4.0, "하체" to 5.0, "이두" to 3.0, "삼두" to 3.0,
+        "가슴" to 4.0, "등" to 4.0, "이두" to 3.0, "삼두" to 3.0,
         "전면어깨" to 3.0, "측면어깨" to 3.0, "후면어깨" to 3.0, "코어" to 3.0, "승모" to 3.0,
+        "대퇴사두" to 5.0, "햄스트링" to 5.0, "둔근" to 5.0, "내전근" to 3.0, "종아리" to 3.0, "전완" to 3.0,
     )
+
+    /** The legs are split into these parts; [StatsAnalytics.muscleGroup] folds them back into "하체". */
+    val LEG_PARTS = listOf("대퇴사두", "햄스트링", "둔근", "내전근", "종아리")
 
     /**
      * How much of a session's fatigue is left, by hours since it started: it stays at full strength for the first day
@@ -37,7 +41,7 @@ object BodyLoad {
     /** Share of fatigue left on [part] [ageHours] after a session (1 at the start, 0 once recovered). */
     fun recoveryLeft(part: String, ageHours: Double): Double = when (part) {
         "가슴", "등" -> CURVE_BIG
-        "하체" -> CURVE_LEGS
+        "하체", "대퇴사두", "햄스트링", "둔근" -> CURVE_LEGS
         else -> CURVE_SMALL
     }.at(ageHours)
 
@@ -91,8 +95,8 @@ object BodyLoad {
      */
     fun partWeights(body: String, pattern: String, exerciseId: String = ""): Map<String, Double> = when {
         // Whole-body lifts and swings are spread over the big movers.
-        body == "전신" -> if (pattern == "hinge") mapOf("하체" to 0.8, "등" to 0.5, "후면어깨" to 0.3, "코어" to 0.4)
-            else mapOf("하체" to 0.8, "등" to 0.6, "전면어깨" to 0.5, "코어" to 0.4)
+        body == "전신" -> if (pattern == "hinge") mapOf("둔근" to 0.4, "햄스트링" to 0.4, "등" to 0.5, "후면어깨" to 0.3, "코어" to 0.4)
+            else mapOf("대퇴사두" to 0.4, "둔근" to 0.4, "등" to 0.6, "전면어깨" to 0.5, "코어" to 0.4)
         // Movements listed under two body parts load both, whichever list they sit in.
         pattern == "pullover" -> mapOf("가슴" to 0.7, "등" to 0.5)
         pattern == "dip" -> mapOf("가슴" to 1.0, "삼두" to 0.8, "전면어깨" to 0.5)
@@ -112,7 +116,7 @@ object BodyLoad {
         // Chest presses also load the front shoulder, incline ones the most, decline ones the least.
         // Back work also pulls with the biceps, the rear shoulder and the trapezius (most in rows); hinges (deadlifts) also drive the legs.
         "등" -> when (pattern) {
-            "hinge" -> mapOf("등" to 1.0, "하체" to 0.8, "승모" to 0.3)
+            "hinge" -> mapOf("등" to 1.0, "햄스트링" to 0.4, "둔근" to 0.4, "승모" to 0.3)
             "row" -> mapOf("등" to 1.0, "이두" to 0.6, "후면어깨" to 0.4, "승모" to 0.5)
             else -> mapOf("등" to 1.0, "이두" to 0.6, "후면어깨" to 0.4, "승모" to 0.2)
         }
@@ -125,7 +129,35 @@ object BodyLoad {
             else -> mapOf("삼두" to 1.0)
         }
         "코어" -> mapOf(body to 1.0)
+        "하체" -> legWeights(pattern, exerciseId)
         else -> if (body in RECOVERY_DAYS) mapOf(body to 1.0) else emptyMap()
+    }
+
+    /**
+     * The legs by movement: squats, presses and lunges drive the quads with the glutes and adductors, hinges the hamstrings
+     * and glutes (full deadlifts also the quads and the back), curls the hamstrings, hip work its own muscle, calf raises the calves.
+     */
+    private fun legWeights(pattern: String, exerciseId: String): Map<String, Double> = when (pattern) {
+        "squat" -> if (exerciseId == "sissy_squat") mapOf("대퇴사두" to 1.0)
+            else mapOf("대퇴사두" to 1.0, "둔근" to 0.7, "내전근" to if (exerciseId == "cossack_squat") 0.8 else 0.5)
+        "leg_press" -> mapOf("대퇴사두" to 1.0, "둔근" to 0.5, "내전근" to 0.3)
+        "lunge" -> mapOf("대퇴사두" to 1.0, "둔근" to 0.8, "내전근" to if (exerciseId == "lateral_lunge") 0.8 else 0.3)
+        "leg_extension" -> mapOf("대퇴사두" to 1.0)
+        "leg_curl" -> mapOf("햄스트링" to 1.0)
+        "hip" -> when (exerciseId) {
+            "hip_adduction" -> mapOf("내전근" to 1.0)
+            "hip_abduction" -> mapOf("둔근" to 1.0)
+            "hip_thrust_barbell", "hip_thrust_machine", "glute_bridge" -> mapOf("둔근" to 1.0, "햄스트링" to 0.4)
+            else -> mapOf("둔근" to 1.0)
+        }
+        "hinge" -> when (exerciseId) {
+            "romanian_deadlift_barbell", "romanian_deadlift_dumbbell", "stiff_leg_deadlift" -> mapOf("햄스트링" to 1.0, "둔근" to 0.8, "등" to 0.3)
+            "sumo_deadlift" -> mapOf("둔근" to 1.0, "햄스트링" to 0.6, "대퇴사두" to 0.5, "내전근" to 0.6, "등" to 0.5, "승모" to 0.3)
+            "trap_bar_deadlift" -> mapOf("둔근" to 1.0, "대퇴사두" to 0.7, "햄스트링" to 0.6, "등" to 0.5, "승모" to 0.3)
+            else -> mapOf("둔근" to 1.0, "햄스트링" to 0.8, "대퇴사두" to 0.4, "등" to 0.5, "승모" to 0.3)
+        }
+        "calf" -> mapOf("종아리" to 1.0)
+        else -> mapOf("대퇴사두" to 1.0, "둔근" to 0.5)
     }
 
     /** This many un-recovered sets on one part paint it at full strength. */

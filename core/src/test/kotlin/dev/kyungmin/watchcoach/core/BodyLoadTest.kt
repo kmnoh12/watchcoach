@@ -58,11 +58,11 @@ class BodyLoadTest {
         }
         // Legs (5 days).
         listOf(0 to 1.0, 24 to 1.0, 48 to 0.9, 72 to 0.6, 96 to 0.3, 120 to 0.0)
-            .forEach { (h, v) -> assertEquals(v, left("하체", h), 1e-9) }
+            .forEach { (h, v) -> listOf("대퇴사두", "햄스트링", "둔근").forEach { assertEquals(v, left(it, h), 1e-9) } }
         // Smaller muscles (3 days).
         listOf(0 to 1.0, 24 to 1.0, 48 to 0.55, 72 to 0.0).forEach { (h, v) -> assertEquals(v, left("측면어깨", h), 1e-9) }
         // Never rises again, always within 0..1, and the drop speeds up after the first day.
-        for (part in listOf("가슴", "하체", "이두")) {
+        for (part in listOf("가슴", "대퇴사두", "이두")) {
             var prev = 1.0
             for (tenth in 0..1300) {
                 val v = BodyLoad.recoveryLeft(part, tenth / 10.0)
@@ -118,10 +118,20 @@ class BodyLoadTest {
         assertEquals(mapOf("가슴" to 1.0, "삼두" to 0.8, "전면어깨" to 0.5), BodyLoad.partWeights("삼두", "dip"))
         assertEquals(mapOf("가슴" to 1.0), BodyLoad.partWeights("가슴", "chest_fly", "incline_dumbbell_fly"))
         assertEquals(mapOf("코어" to 1.0), BodyLoad.partWeights("코어", "sit_up"))
-        assertEquals(emptyMap(), BodyLoad.partWeights("전완", "forearm"))
+        assertEquals(mapOf("전완" to 1.0), BodyLoad.partWeights("전완", "forearm"))
         assertEquals(mapOf("등" to 1.0, "이두" to 0.6, "후면어깨" to 0.4, "승모" to 0.5), BodyLoad.partWeights("등", "row"))
-        assertEquals(mapOf("등" to 1.0, "하체" to 0.8, "승모" to 0.3), BodyLoad.partWeights("등", "hinge"))
-        assertEquals(mapOf("하체" to 0.8, "등" to 0.6, "전면어깨" to 0.5, "코어" to 0.4), BodyLoad.partWeights("전신", "full_body"))
+        assertEquals(mapOf("등" to 1.0, "햄스트링" to 0.4, "둔근" to 0.4, "승모" to 0.3), BodyLoad.partWeights("등", "hinge"))
+        assertEquals(mapOf("대퇴사두" to 0.4, "둔근" to 0.4, "등" to 0.6, "전면어깨" to 0.5, "코어" to 0.4), BodyLoad.partWeights("전신", "full_body"))
+        assertEquals(mapOf("대퇴사두" to 1.0, "둔근" to 0.7, "내전근" to 0.5), BodyLoad.partWeights("하체", "squat", "barbell_squat"))
+        assertEquals(mapOf("대퇴사두" to 1.0), BodyLoad.partWeights("하체", "leg_extension", "leg_extension"))
+        assertEquals(mapOf("햄스트링" to 1.0), BodyLoad.partWeights("하체", "leg_curl", "lying_leg_curl"))
+        assertEquals(mapOf("내전근" to 1.0), BodyLoad.partWeights("하체", "hip", "hip_adduction"))
+        assertEquals(mapOf("둔근" to 1.0, "햄스트링" to 0.4), BodyLoad.partWeights("하체", "hip", "hip_thrust_barbell"))
+        assertEquals(mapOf("햄스트링" to 1.0, "둔근" to 0.8, "등" to 0.3), BodyLoad.partWeights("하체", "hinge", "romanian_deadlift_barbell"))
+        assertEquals(mapOf("종아리" to 1.0), BodyLoad.partWeights("하체", "calf", "standing_calf_raise"))
+        // Every part a weight names has a recovery time, so none is dropped from the fatigue map.
+        assertEquals(true, BodyLoad.LEG_PARTS.all { it in BodyLoad.RECOVERY_DAYS })
+        assertEquals(true, BodyLoad.LEG_PARTS.all { StatsAnalytics.muscleGroup(it) == "하체" })
     }
 
     @Test fun arbitraryTimeExcludesFutureSessionsAndDecaysWithinADay() {

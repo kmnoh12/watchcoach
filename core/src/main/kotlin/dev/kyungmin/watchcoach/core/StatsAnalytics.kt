@@ -30,6 +30,7 @@ object StatsAnalytics {
         "전면어깨", "측면어깨", "후면어깨" -> "어깨"
         "이두", "삼두" -> "팔"
         "승모" -> "등"
+        in BodyLoad.LEG_PARTS -> "하체"
         else -> part
     }
 
