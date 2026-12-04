@@ -53,6 +53,8 @@ FACING_CHANGES = {
     "leg_extension": "rider", "leg_press_horizontal": "rider", "hip_abductor": "rider", "hip_adductor": "rider",
     "glute_kickback_machine": "rider", "pulldown_machine~m=pin": "rider", "dip_machine": "rider",
     "lever_pulldown~m=pin": "rider", "pec_deck~m=reverse_single": "user_right",
+    # Kyungmin, 2026-12-04: the low-row selector pin must face the seated lifter, not away from the seat.
+    "seated_cable_row_neutral15": "rider", "seated_cable_row~m=fix3": "rider",
 }
 # (outward along x, +y) moves for machines whose arms hug the old, slimmer tower
 # incline_pin: +6 cm more than first fitted (2026-12-01 clash sweep): the arm counterweight blocks (x +-0.458..0.542)
