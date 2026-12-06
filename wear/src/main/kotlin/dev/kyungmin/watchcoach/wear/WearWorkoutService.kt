@@ -212,6 +212,20 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     )
     @Volatile private var serviceDestroyed = false
     private val runtimePrefs by lazy { getSharedPreferences("workout-runtime", MODE_PRIVATE) }
+    // This lifter's return timing per exercise and counter version, so rep 1 of the next set buzzes on their beat.
+    private val cueTimingPrefs by lazy { getSharedPreferences("cue-timing", MODE_PRIVATE) }
+    private var savedCueTiming: String? = null
+    private fun cueTimingKey() = "${trackingProfile.exerciseId}|${trackingProfile.id}"
+    private fun cueSeed(): dev.kyungmin.watchcoach.core.CueTiming? = runCatching {
+        dev.kyungmin.watchcoach.core.CueTiming.decode(cueTimingPrefs.getString(cueTimingKey(), null))
+    }.getOrNull()
+    private fun rememberCueTiming() {
+        val text = runCatching { profiledMotionDetector?.cueTiming?.encode() }.getOrNull() ?: return
+        val key = cueTimingKey()
+        if (savedCueTiming == "$key=$text") return
+        savedCueTiming = "$key=$text"
+        cueTimingPrefs.edit().putString(key, text).apply()
+    }
     private var pendingCompletion: String? = null
     private var lastAppliedCommand = ""
     private var lastCommandRevision = 0L
@@ -1013,7 +1027,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private fun resetCountingWindow() {
         setEndGate.reset(); postTargetGuard.reset()
         forearmRotationDetector = forearmRotationDetector?.let { ForearmRotationRepDetector(trackingProfile).also { it.beginCounting() } }
-        profiledMotionDetector = profiledMotionDetector?.let { ProfiledMotionRepDetector(trackingProfile, forearmHandwardX).also { it.beginCounting() } }
+        profiledMotionDetector = profiledMotionDetector?.let { ProfiledMotionRepDetector(trackingProfile, forearmHandwardX, cueSeed()).also { it.beginCounting() } }
         frozenActive?.let { activeDetector = dev.kyungmin.watchcoach.core.ReviewedPatternDetector(exerciseId, it.runtime.compatibility, it.runtime) }
         frozenShadow?.let { shadowDetector = dev.kyungmin.watchcoach.core.ReviewedPatternDetector(exerciseId, it.runtime.compatibility, it.runtime) }
         startPoseGate?.reset()
@@ -1702,7 +1716,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             trackingProfile.mode != TrackingMode.MANUAL_REQUIRED &&
             trackingProfile.signal != TrackingSignal.FOREARM_ROTATION
         ) {
-            ProfiledMotionRepDetector(trackingProfile, forearmHandwardX)
+            ProfiledMotionRepDetector(trackingProfile, forearmHandwardX, cueSeed())
         } else {
             null
         }
@@ -2157,6 +2171,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                             }
                             val motionEvent = marker as? dev.kyungmin.watchcoach.core.ProfiledMotionRepEvent
                             recordDetectedRepAt(repEndNs, motionEvent?.turnaroundTimestampNs, motionEvent?.cueDelayMs ?: 0L)
+                            if (motionEvent != null && activeDetector == null && forearmRotationDetector == null) rememberCueTiming()
                             if (activeDetector != null && marker is dev.kyungmin.watchcoach.core.ReviewedPatternDetection)
                                 observeTempo(marker, countingSample)
                             if (!running) return

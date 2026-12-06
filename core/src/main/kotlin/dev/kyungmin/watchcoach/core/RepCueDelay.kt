@@ -93,6 +93,11 @@ class UnifiedCueScheduler(
      * `MULTI_AXIS_RETURN` (`machine_fly` with `returnScale = 1.22`), and `PULL_RETURN` stay unchanged.
      */
     private val suppressReturnDelay: Boolean = false,
+    /**
+     * This lifter's return timing from an earlier set of the same exercise. Used only until this set has measured a
+     * rep of its own, in place of the family ratio, so rep 1 buzzes on the same beat as reps 2+. Counting never moves.
+     */
+    private val seed: CueTiming? = null,
 ) {
     private data class Point(val t: Long, val theta: DoubleArray, val gPos: DoubleArray)
     private data class PendingReturn(
@@ -130,6 +135,15 @@ class UnifiedCueScheduler(
     private var repCount = 0
 
     val measuredCount: Int get() = learnedReturns.size
+
+    /** The timing this set has measured so far, to seed the next set of the same exercise; null before any measurement. */
+    fun timing(): CueTiming? {
+        val ret = learnedReturnNs()
+        val ratios = recentValues(learnedRatios, 4).sorted()
+        val ratio = if (ratios.isEmpty()) null else if (ratios.size % 2 == 1) ratios[ratios.size / 2]
+            else (ratios[ratios.size / 2 - 1] + ratios[ratios.size / 2]) / 2.0
+        return CueTiming(ret, ratio).takeIf { it.isUsable }
+    }
 
     fun reset() {
         lastNs = 0L
@@ -228,6 +242,10 @@ class UnifiedCueScheduler(
             return (sinceTurnNs * medRatio).roundToLong()
         }
         learnedReturnNs()?.let { return it }
+        seed?.takeIf { it.isUsable }?.let { s ->
+            if (!isCycle && s.ratio != null) return (sinceTurnNs * s.ratio).roundToLong()
+            if (s.returnNs != null) return s.returnNs
+        }
         return (sinceTurnNs * RepCueDelay.fallbackRatio(family)).roundToLong()
     }
 
@@ -440,5 +458,27 @@ class UnifiedCueScheduler(
             MotionFamily.ARC_RETURN,
             MotionFamily.FOREARM_ROTATION,
         )
+    }
+}
+
+/**
+ * A lifter's measured return timing for one exercise ([UnifiedCueScheduler.timing]): the turnaround-to-return duration
+ * and its ratio to the time from turnaround to the count. Carried to the next set so rep 1 does not wait on a family guess.
+ */
+data class CueTiming(val returnNs: Long?, val ratio: Double?) {
+    val isUsable: Boolean get() =
+        (returnNs != null && returnNs in RepCueDelay.MIN_LEARNED_RETURN_NS..RepCueDelay.MAX_LEARNED_RETURN_NS) ||
+            (ratio != null && ratio.isFinite() && ratio in 0.3..3.0)
+
+    fun encode(): String = "1|${returnNs ?: ""}|${ratio ?: ""}"
+
+    companion object {
+        fun decode(text: String?): CueTiming? {
+            val parts = text?.split('|') ?: return null
+            if (parts.size != 3 || parts[0] != "1") return null
+            val ret = parts[1].toLongOrNull()?.takeIf { it in RepCueDelay.MIN_LEARNED_RETURN_NS..RepCueDelay.MAX_LEARNED_RETURN_NS }
+            val ratio = parts[2].toDoubleOrNull()?.takeIf { it.isFinite() && it in 0.3..3.0 }
+            return CueTiming(ret, ratio).takeIf { it.isUsable }
+        }
     }
 }

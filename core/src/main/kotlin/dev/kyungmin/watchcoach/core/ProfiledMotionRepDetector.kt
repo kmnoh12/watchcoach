@@ -100,6 +100,8 @@ class ProfiledMotionRepDetector(
     private val profile: ExerciseTrackingProfile,
     /** Watch X axis sign toward the hand ([ForearmAxis]); fixes when a press counts. */
     private val handwardX: Int = ForearmAxis.DEFAULT_HANDWARD_X,
+    /** Return timing from an earlier set of this exercise: rep 1's buzz uses it instead of a family guess. */
+    private val cueSeed: CueTiming? = null,
 ) {
     companion object {
         private const val GRAVITY_FILTER_ALPHA = 0.10
@@ -323,7 +325,11 @@ class ProfiledMotionRepDetector(
         family = profile.family,
         returnScale = RepCueDelay.returnScale(profile.exerciseId),
         suppressReturnDelay = rowReturnStopCounter != null,
+        seed = cueSeed,
     )
+
+    /** Return timing this set measured, for [cueSeed] of the next set of this exercise; null before any measurement. */
+    val cueTiming: CueTiming? get() = cueScheduler.timing()
 
     private var lastTimestampNs = 0L
     private var motionSampleNs = 0L
