@@ -207,6 +207,9 @@ internal class ExcursionRepDetector(
         // window holds a few seconds of reps and its axis is clearly vertical, point +v up (the accelerometer reads +g
         // upward at rest) so the scan counts when the upward return stops. Earlier windows mix in the set-up motion and
         // keep the vote: oriented from the first window, synthetic pulldowns counted their first reps at the bottom.
+        // The wait was 3 s, so on 9 of 26 real lat pulldown sets rep 1 still counted at the vote's end of the stroke, off
+        // the beat of reps 2+ (2026-12-06 note: rep 1 "a little slow"). 1.75 s moves 5 of them onto the return with every
+        // saved pull set's count unchanged; 1.25 s and below started changing counts.
         val motionStartNs = if (primeEndNs == Long.MIN_VALUE) history.first().t else max(primeEndNs, history.first().t)
         val gravityOriented = useAccel && isVerticalPull && history.last().t - motionStartNs >= GRAVITY_ORIENT_AFTER_NS && run {
             val gNorm = sqrt(grav.sumOf { it * it })
@@ -441,7 +444,7 @@ internal class ExcursionRepDetector(
         const val VERTICAL_AXIS_MIN_DOT = 0.5
 
         /** Seconds of post-preparation history a pulldown window needs before gravity, not the opening vote, sets the sign. */
-        const val GRAVITY_ORIENT_AFTER_NS = 3_000_000_000L
+        const val GRAVITY_ORIENT_AFTER_NS = 1_750_000_000L
 
         /** After a mid-set sign flip, the next count must come at least this many periods after the last one. */
         const val FLIP_GUARD_PERIODS = 0.9

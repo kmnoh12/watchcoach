@@ -273,7 +273,7 @@ class PhoneWorkoutService : Service() {
     }
 
     private fun buildNotification(content: WorkoutNotificationContent?): Notification = NotificationCompat.Builder(this, CHANNEL_ID)
-        .setSmallIcon(android.R.drawable.ic_media_play)
+        .setSmallIcon(R.drawable.ic_workout_notification)
         .setContentTitle("워치코치")
         .setContentText("워치 연결 상태를 유지하는 중")
         .setOngoing(true)
