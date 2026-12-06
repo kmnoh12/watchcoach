@@ -19,6 +19,12 @@
 - 운동을 앱 목록에서 빼면: `WorkoutData.kt`(목록) + `WorkoutDataTest.kt`(개수) + `tools/viewer3d/camera_views.json` + `phone/src/main/assets/previews/<id>.webp` + 위 `--remove`.
 - 구도 `tools/gen_camera_views.py`, 썸네일 촬영 `tools/preview_capture.py`.
 
+## 새 소품·가구·기구 제작 분업 (Forma → Blender)
+- 릴스 배경 소품·가구·가전이나 앱 뷰어용 기구 부품처럼 **각지고 딱딱한 하드서페이스 모델**을 새로 만들거나 치수를 고칠 때는 블렌더 파이썬(`bpy`)으로 맨땅에서 깎지 않는다.
+- **1단계(Forma)**: `forma-props` 스킬대로 `forma-3d`(`PATH="$HOME/.local/bin:$PATH" forma-3d eval --scene --strict --critique --out <이름>.glb --render <이름>.png`)로 원형·치수·기본 색을 빠르게 뽑고, 4면 프리뷰 PNG를 눈으로 검수해 형태를 확정한다. (임시·보조 도형 변수는 반드시 `_` 접두어 사용.)
+- **2단계(Blender)**: 확정된 `.glb`를 블렌더로 불러와 **배치·재질/질감·한글 안내문/화면 텍스처·간단한 잔디테일(스티커, 전선 등) 마무리**만 맡긴다.
+- **금지/경계**: CAD 불리언으로 만든 메시를 블렌더에서 크게 뜯어고치거나 변형하지 않는다(모양·치수 수정은 `.forma` 스크립트를 고쳐 `.glb` 재출력). 캐릭터·조연·리깅·모션·최종 EEVEE 렌더는 기존대로 블렌더 전용이다.
+
 ## 작업 시작 전 GitHub 최신화
 - 워치코치 작업이나 확인(최신 버전 조회, 렌더, 코드·씬 수정 등)을 시작하기 전에 먼저 `git fetch origin main`으로 원격 상태를 확인한다.
 - 로컬 `main`이 `origin/main`보다 뒤처져 있고 워킹 트리가 깨끗하면 `git pull --ff-only origin main`으로 최신본을 먼저 내려받은 뒤 진행한다.
