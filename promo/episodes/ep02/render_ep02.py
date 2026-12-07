@@ -176,25 +176,27 @@ def write_fx_track(path):
     ffmpeg = shutil.which("ffmpeg") or str(Path.home() / ".hermes/node/bin/ffmpeg")
     total_sec = CUTS[-1][2] / FPS
 
-    # (file, frame, trim_sec, volume)
+    # (file, frame, start_sec, end_sec, volume) — trimmed around each clip's actual audio peak
     events = [
-        (sfx_dir / "whoosh_01.mp3", SNAP_STARTS[0], 0.40, 0.35),
-        (sfx_dir / "whoosh_02.mp3", SNAP_STARTS[1], 0.40, 0.35),
-        (sfx_dir / "whoosh_03.mp3", SNAP_STARTS[2], 0.40, 0.35),
-        (sfx_dir / "timer_tick_single_03.mp3", revised_frame(207), 0.35, 0.30),
-        (sfx_dir / "ui_tap_01.mp3", revised_frame(APP_REVEAL), 0.25, 0.35),
+        (sfx_dir / "whoosh_01.mp3", SNAP_STARTS[0], 0.50, 0.95, 0.85),
+        (sfx_dir / "whoosh_02.mp3", SNAP_STARTS[1], 0.70, 1.20, 0.80),
+        (sfx_dir / "whoosh_03.mp3", SNAP_STARTS[2], 0.58, 1.08, 0.85),
+        (sfx_dir / "timer_tick_single_03.mp3", revised_frame(207), 0.05, 0.80, 2.20),
+        (sfx_dir / "notification_03.mp3", revised_frame(APP_REVEAL), 0.00, 0.38, 0.90),
     ]
     cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
            "-f", "lavfi", "-t", f"{total_sec:.3f}", "-i", "anullsrc=r=24000:cl=mono"]
     filters = []
     mix_inputs = ["[0:a]"]
-    for idx, (clip, frame, trim_s, vol) in enumerate(events, start=1):
+    for idx, (clip, frame, start_s, end_s, vol) in enumerate(events, start=1):
         cmd.extend(["-i", str(clip)])
         delay_ms = max(0, round((frame - 1) * 1000 / FPS))
-        fade_start = max(0.05, trim_s - 0.08)
+        dur = max(0.10, end_s - start_s)
+        fade_start = max(0.04, dur - 0.06)
         filters.append(
             f"[{idx}:a]aformat=sample_rates=24000:channel_layouts=mono,"
-            f"atrim=0:{trim_s:.2f},afade=t=out:st={fade_start:.2f}:d=0.08,"
+            f"atrim=start={start_s:.2f}:end={end_s:.2f},asetpts=PTS-STARTPTS,"
+            f"afade=t=out:st={fade_start:.2f}:d=0.06,"
             f"volume={vol:.2f},adelay={delay_ms}|{delay_ms}[s{idx}]"
         )
         mix_inputs.append(f"[s{idx}]")
