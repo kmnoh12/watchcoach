@@ -94,11 +94,13 @@ def build_extended_sfx(path, total_frames):
     total_sec = total_frames / FPS
 
     # Shifted by WATCH1_HOLD (+9) for snaps & watch tick, and WATCH1_HOLD + WATCH2_HOLD (+18) for app pop!
+    # Angry walk (raw 264..316) starts at final frame 282 (9.37s..11.13s) -> rhythmic steam-train puffs!
     events = [
         (sfx_dir / "whoosh_03.mp3", r.SNAP_STARTS[0] + WATCH1_HOLD, 0.58, 1.08, 0.85),
         (sfx_dir / "whoosh_03.mp3", r.SNAP_STARTS[1] + WATCH1_HOLD, 0.58, 1.08, 0.85),
         (sfx_dir / "whoosh_03.mp3", r.SNAP_STARTS[2] + WATCH1_HOLD, 0.58, 1.08, 0.85),
         (sfx_dir / "timer_tick_single_03.mp3", r.revised_frame(207) + WATCH1_HOLD, 0.05, 0.80, 2.20),
+        (sfx_dir / "steam_train_chug_01.mp3", 282, 4.70, 6.55, 1.35),
         (sfx_dir / "notification_03.mp3", r.revised_frame(r.APP_REVEAL) + WATCH1_HOLD + WATCH2_HOLD, 0.00, 0.38, 0.90),
     ]
     cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
@@ -132,6 +134,10 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--out", default=str(HERE / "render/ep02_eevee_1080p_subbed.mp4"))
     p.add_argument("--no-text", action="store_true")
+    p.add_argument("--bgm", default=None, help="Optional BGM audio file to process through gym-speaker filter")
+    p.add_argument("--bgm-start", type=float, default=0.0, help="Start offset (seconds) inside BGM file")
+    p.add_argument("--bgm-vol", type=float, default=0.22, help="Gym-speaker BGM volume")
+    p.add_argument("--remux-audio", action="store_true", help="Keep existing video stream (-c:v copy) and only rebuild audio")
     args = p.parse_args()
 
     scratch = REPO / "work/ep02_eevee_v8"
@@ -164,56 +170,57 @@ def main():
             return coords[str(best)]
         return None
 
-    card_1080 = Image.open(HERE / "screens/time_jump.png").convert("RGB").resize((1080, 1920), Image.Resampling.LANCZOS)
     ext_tl = build_extended_timeline()
 
-    # Pre-fit fonts once for 1080x1920
-    dummy = ImageDraw.Draw(Image.new("RGBA", (1080, 1920)))
-    title_font = fit_single_line_font(dummy, TITLE_TEXT, max_width=980, start_size=80, stroke_w=5)
-    upper_font = load_font(58)
-    lower_font = load_font(52)
+    if not args.remux_audio:
+        card_1080 = Image.open(HERE / "screens/time_jump.png").convert("RGB").resize((1080, 1920), Image.Resampling.LANCZOS)
+        # Pre-fit fonts once for 1080x1920
+        dummy = ImageDraw.Draw(Image.new("RGBA", (1080, 1920)))
+        title_font = fit_single_line_font(dummy, TITLE_TEXT, max_width=980, start_size=80, stroke_w=5)
+        upper_font = load_font(58)
+        lower_font = load_font(52)
 
-    for out_f, raw_f, src in ext_tl:
-        out_jpg = post_dir / f"frame_{out_f:04d}.jpg"
-        is_title_card = (r.TITLE_START <= raw_f <= r.TITLE_END)
-        if is_title_card:
-            im = card_1080.convert("RGBA")
-        else:
-            use_src = resolve_raw(src)
-            im = Image.open(raw_dir / f"raw_{use_src:04d}.png").convert("RGBA")
+        for out_f, raw_f, src in ext_tl:
+            out_jpg = post_dir / f"frame_{out_f:04d}.jpg"
+            is_title_card = (r.TITLE_START <= raw_f <= r.TITLE_END)
+            if is_title_card:
+                im = card_1080.convert("RGBA")
+            else:
+                use_src = resolve_raw(src)
+                im = Image.open(raw_dir / f"raw_{use_src:04d}.png").convert("RGBA")
 
-        width, height = im.size
-        layer = Image.new("RGBA", im.size, (0, 0, 0, 0))
-        draw = ImageDraw.Draw(layer)
+            width, height = im.size
+            layer = Image.new("RGBA", im.size, (0, 0, 0, 0))
+            draw = ImageDraw.Draw(layer)
 
-        if not is_title_card:
-            if any(first + 6 <= raw_f <= first + 14 for first in r.SNAP_STARTS):
-                r.draw_speedlines(draw, width, height, raw_f)
-            anger_xy = resolve_anger(src)
-            if anger_xy is not None:
-                r.draw_anger_mark(layer, (width * anger_xy[0], height * anger_xy[1]), raw_f)
+            if not is_title_card:
+                if any(first + 6 <= raw_f <= first + 14 for first in r.SNAP_STARTS):
+                    r.draw_speedlines(draw, width, height, raw_f)
+                anger_xy = resolve_anger(src)
+                if anger_xy is not None:
+                    r.draw_anger_mark(layer, (width * anger_xy[0], height * anger_xy[1]), raw_f)
 
-        if not args.no_text:
-            # 1. Top 1-line yellow title at Y=18% ONLY before the "15분 후" title card (hidden from 15분 후 onward)
-            if raw_f < r.TITLE_START:
-                draw_outlined_centered(draw, width // 2, int(height * 0.18), TITLE_TEXT,
-                                       title_font, (255, 225, 53, 255), stroke_w=5)
-            # 2. Upper-center context/machine caption at Y=33%
-            for a, b, txt in UPPER_CAPS:
-                if a <= out_f <= b:
-                    draw_outlined_centered(draw, width // 2, int(height * 0.33), txt,
-                                           upper_font, (255, 255, 255, 255), stroke_w=3)
-                    break
-            # 3. Lower-center dialogue at Y=64% (Aqua=Sage Mint, Trio=White + thin black outline, no box)
-            for a, b, txt, col in LOWER_DIALOGUE:
-                if a <= out_f <= b:
-                    fnt = fit_single_line_font(draw, txt, max_width=980, start_size=52, stroke_w=4)
-                    draw_outlined_centered(draw, width // 2, int(height * 0.64), txt,
-                                           fnt, col, stroke_w=4)
-                    break
+            if not args.no_text:
+                # 1. Top 1-line yellow title at Y=18% ONLY before the "15분 후" title card (hidden from 15분 후 onward)
+                if raw_f < r.TITLE_START:
+                    draw_outlined_centered(draw, width // 2, int(height * 0.18), TITLE_TEXT,
+                                           title_font, (255, 225, 53, 255), stroke_w=5)
+                # 2. Upper-center context/machine caption at Y=33%
+                for a, b, txt in UPPER_CAPS:
+                    if a <= out_f <= b:
+                        draw_outlined_centered(draw, width // 2, int(height * 0.33), txt,
+                                               upper_font, (255, 255, 255, 255), stroke_w=3)
+                        break
+                # 3. Lower-center dialogue at Y=64% (Aqua=Bright Aqua, Trio=White + thin black outline, no box)
+                for a, b, txt, col in LOWER_DIALOGUE:
+                    if a <= out_f <= b:
+                        fnt = fit_single_line_font(draw, txt, max_width=980, start_size=52, stroke_w=4)
+                        draw_outlined_centered(draw, width // 2, int(height * 0.64), txt,
+                                               fnt, col, stroke_w=4)
+                        break
 
-        im.alpha_composite(layer)
-        im.convert("RGB").save(out_jpg, quality=94)
+            im.alpha_composite(layer)
+            im.convert("RGB").save(out_jpg, quality=94)
 
     sfx_path = scratch / "sfx_v8_ext.wav"
     build_extended_sfx(sfx_path, len(ext_tl))
@@ -223,21 +230,42 @@ def main():
     output.parent.mkdir(parents=True, exist_ok=True)
     delay = (r.DIALOGUE_SHIFT + 3 * r.MACHINE_EXTRA - r.WALK_TRIM + r.TRIO_INTRO_EXTRA + WATCH1_HOLD + WATCH2_HOLD) * 24000 // FPS
     crazy_delay = (r.revised_frame(661) + WATCH1_HOLD + WATCH2_HOLD - 1) * 24000 // FPS
-    mix = (
-        f"[1:a]adelay={delay}S:all=1,volume=0.90[dialogue];"
-        f"[3:a]aresample=24000,aformat=channel_layouts=mono,adelay={crazy_delay}S:all=1,volume=0.95[crazy];"
-        f"[dialogue][2:a][crazy]amix=inputs=3:normalize=0[audio]"
+
+    total_sec = len(ext_tl) / FPS
+    inputs = (
+        ["-i", str(output)] if args.remux_audio
+        else ["-framerate", str(FPS), "-i", str(post_dir / "frame_%04d.jpg")]
     )
+    inputs += ["-i", str(HERE / "tts/ep02_master_v2.wav"), "-i", str(sfx_path), "-i", str(HERE / "tts/05_aqua_crazy.wav")]
+    if args.bgm:
+        inputs += ["-ss", f"{args.bgm_start:.2f}", "-i", str(args.bgm)]
+        mix = (
+            f"[1:a]adelay={delay}S:all=1,volume=0.90[dialogue];"
+            f"[3:a]aresample=24000,aformat=channel_layouts=mono,adelay={crazy_delay}S:all=1,volume=0.95[crazy];"
+            f"[4:a]aresample=24000,pan=mono|c0=0.5*c0+0.5*c1,highpass=f=220,lowpass=f=3800,"
+            f"equalizer=f=1500:t=q:w=1.2:g=3,aecho=0.8:0.75:35|75:0.35|0.22,"
+            f"afade=t=in:st=0:d=0.4,afade=t=out:st={total_sec-0.8:.2f}:d=0.8,"
+            f"volume='{args.bgm_vol:.3f}*if(between(t,12.8,24.2),0.55,1.0)':eval=frame[bgm];"
+            f"[dialogue][2:a][crazy][bgm]amix=inputs=4:normalize=0[audio]"
+        )
+    else:
+        mix = (
+            f"[1:a]adelay={delay}S:all=1,volume=0.90[dialogue];"
+            f"[3:a]aresample=24000,aformat=channel_layouts=mono,adelay={crazy_delay}S:all=1,volume=0.95[crazy];"
+            f"[dialogue][2:a][crazy]amix=inputs=3:normalize=0[audio]"
+        )
+
+    tmp_out = output.with_suffix(".tmp.mp4") if args.remux_audio else output
+    vcodec = ["-c:v", "copy"] if args.remux_audio else ["-frames:v", str(len(ext_tl)), "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p"]
     subprocess.run([
         ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
-        "-framerate", str(FPS), "-i", str(post_dir / "frame_%04d.jpg"),
-        "-i", str(HERE / "tts/ep02_master_v2.wav"), "-i", str(sfx_path),
-        "-i", str(HERE / "tts/05_aqua_crazy.wav"),
+        *inputs,
         "-filter_complex", mix, "-map", "0:v", "-map", "[audio]",
-        "-frames:v", str(len(ext_tl)), "-c:v", "libx264", "-preset", "fast",
-        "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "192k",
-        "-shortest", "-movflags", "+faststart", str(output),
+        *vcodec, "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "192k",
+        "-shortest", "-movflags", "+faststart", str(tmp_out),
     ], check=True)
+    if args.remux_audio:
+        shutil.move(str(tmp_out), str(output))
     print(f"POST_COMPOSITE_OK: {output} frames={len(ext_tl)} avail_raw={len(avail)} size={output.stat().st_size}")
 
 
