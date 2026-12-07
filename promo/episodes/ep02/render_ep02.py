@@ -18,6 +18,7 @@ DIALOGUE_SHIFT = 61
 WALK_TRIM = 12
 MACHINE_EXTRA = 11
 MACHINE_WIDE_EXTRA = 5
+TRIO_INTRO_EXTRA = 36  # v7: extend spot_the_trio from 0.6s (18f) to 1.8s (54f)
 
 # Ranges include both endpoints. Motion is sampled before post-processing.
 BASE_CUTS = [
@@ -55,7 +56,8 @@ APP_REVEAL = 629
 
 def revised_frame(frame):
     added = sum(MACHINE_EXTRA for following_cut in (105, 139, 173) if frame >= following_cut)
-    return frame + added - (WALK_TRIM if frame >= 296 else 0)
+    trio_added = TRIO_INTRO_EXTRA if frame >= 314 else 0
+    return frame + added - (WALK_TRIM if frame >= 296 else 0) + trio_added
 
 
 CUTS = []
@@ -72,6 +74,8 @@ for name, first, last, rate in BASE_CUTS:
             new_last += MACHINE_EXTRA
     if name == "lower_and_walk":
         new_last -= WALK_TRIM
+    if name == "spot_the_trio":
+        new_last += TRIO_INTRO_EXTRA
     CUTS.append((name, new_first, new_last, rate))
 
 TITLE_START, TITLE_END = revised_frame(173), revised_frame(202)
@@ -167,30 +171,37 @@ def apply_overlays(src_path, out_path, frame, anger_xy):
 
 
 def write_fx_track(path):
-    """Keep the three snap sounds and footfalls separate from dialogue."""
-    rate = 24000
-    samples = [0.0] * (CUTS[-1][2] * rate // FPS)
-    rng = random.Random(2)
+    """Build SFX mix from real Mixkit MP3s in promo/sfx (no synthetic Python beeps)."""
+    sfx_dir = REPO / "promo/sfx"
+    ffmpeg = shutil.which("ffmpeg") or str(Path.home() / ".hermes/node/bin/ffmpeg")
+    total_sec = CUTS[-1][2] / FPS
 
-    def add(frame, seconds, level, start_hz, end_hz, noise):
-        offset = (frame - 1) * rate // FPS
-        phase, filtered = 0.0, 0.0
-        for i in range(int(seconds * rate)):
-            progress = i / (seconds * rate)
-            phase += 2 * math.pi * (start_hz + (end_hz - start_hz) * progress) / rate
-            filtered = 0.72 * filtered + 0.28 * rng.uniform(-1, 1)
-            envelope = min(1, progress * 22) * (1 - progress) ** 1.6
-            samples[offset + i] += level * envelope * ((1 - noise) * math.sin(phase) + noise * filtered)
-
-    for frame, pitch in zip(SNAP_STARTS, (190, 230, 270)):
-        add(frame, .24, .14, pitch, pitch * 2.2, .78)
-    add(revised_frame(207), .16, .12, 730, 470, .15)
-    for frame in (247, 267):
-        add(revised_frame(frame), .10, .11, 155, 58, .72)
-    add(revised_frame(APP_REVEAL), .15, .07, 540, 820, .1)
-    with wave.open(str(path), "wb") as wav:
-        wav.setparams((1, 2, rate, 0, "NONE", "not compressed"))
-        wav.writeframes(array("h", (round(v * 32767) for v in samples)).tobytes())
+    # (file, frame, trim_sec, volume)
+    events = [
+        (sfx_dir / "whoosh_01.mp3", SNAP_STARTS[0], 0.40, 0.35),
+        (sfx_dir / "whoosh_02.mp3", SNAP_STARTS[1], 0.40, 0.35),
+        (sfx_dir / "whoosh_03.mp3", SNAP_STARTS[2], 0.40, 0.35),
+        (sfx_dir / "timer_tick_single_03.mp3", revised_frame(207), 0.35, 0.30),
+        (sfx_dir / "ui_tap_01.mp3", revised_frame(APP_REVEAL), 0.25, 0.35),
+    ]
+    cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
+           "-f", "lavfi", "-t", f"{total_sec:.3f}", "-i", "anullsrc=r=24000:cl=mono"]
+    filters = []
+    mix_inputs = ["[0:a]"]
+    for idx, (clip, frame, trim_s, vol) in enumerate(events, start=1):
+        cmd.extend(["-i", str(clip)])
+        delay_ms = max(0, round((frame - 1) * 1000 / FPS))
+        fade_start = max(0.05, trim_s - 0.08)
+        filters.append(
+            f"[{idx}:a]aformat=sample_rates=24000:channel_layouts=mono,"
+            f"atrim=0:{trim_s:.2f},afade=t=out:st={fade_start:.2f}:d=0.08,"
+            f"volume={vol:.2f},adelay={delay_ms}|{delay_ms}[s{idx}]"
+        )
+        mix_inputs.append(f"[s{idx}]")
+    filters.append(f"{''.join(mix_inputs)}amix=inputs={len(mix_inputs)}:normalize=0[out]")
+    cmd.extend(["-filter_complex", ";".join(filters), "-map", "[out]",
+                "-t", f"{total_sec:.3f}", "-ar", "24000", "-ac", "1", str(path)])
+    subprocess.run(cmd, check=True)
 
 
 def main():
@@ -199,8 +210,8 @@ def main():
 
     scene = bpy.context.scene
     timeline, unique = build_frame_plan()
-    if scene.frame_end != timeline[-1][0] or scene.get("ep02_revision") != 6:
-        raise RuntimeError("Open the revised EP02 scene before running this preview")
+    if scene.frame_end != timeline[-1][0] or scene.get("ep02_revision") != 7:
+        raise RuntimeError("Open the revised EP02 v7 scene before running this preview")
     scene.render.engine = "BLENDER_WORKBENCH"
     scene.render.resolution_x = 540
     scene.render.resolution_y = 960
@@ -215,12 +226,12 @@ def main():
     scene.render.image_settings.file_format = "JPEG"
     scene.render.image_settings.quality = 90
 
-    scratch = REPO / "work/ep02_wb_v6"
+    scratch = REPO / "work/ep02_wb_v7"
     fx_dir = scratch / "fx"
     fx_dir.mkdir(parents=True, exist_ok=True)
     anchor = bpy.data.objects["EP02_ForeheadTrack"]
     coords = {}
-    print(f"EP02 v6: {len(unique)} renders, {len(timeline)} output frames", flush=True)
+    print(f"EP02 v7: {len(unique)} renders, {len(timeline)} output frames", flush=True)
     for frame in unique:
         scene.frame_set(frame)
         if FAST_MARK_START <= frame <= revised_frame(388) or revised_frame(474) <= frame <= revised_frame(550):
@@ -251,9 +262,9 @@ write_fx_track(scratch / 'sfx.wav')
     subprocess.run(cmd, check=True)
 
     ffmpeg = shutil.which("ffmpeg") or str(Path.home() / ".hermes/node/bin/ffmpeg")
-    output = HERE / "render/ep02_workbench_v6.mp4"
+    output = HERE / "render/ep02_workbench_v7.mp4"
     output.parent.mkdir(parents=True, exist_ok=True)
-    delay = (DIALOGUE_SHIFT + 3 * MACHINE_EXTRA - WALK_TRIM) * 24000 // FPS
+    delay = (DIALOGUE_SHIFT + 3 * MACHINE_EXTRA - WALK_TRIM + TRIO_INTRO_EXTRA) * 24000 // FPS
     mix = f"[1:a]adelay={delay}S:all=1,volume=0.90[dialogue];[dialogue][2:a]amix=inputs=2:normalize=0[audio]"
     subprocess.run([
         ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
