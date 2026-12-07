@@ -178,8 +178,8 @@ def write_fx_track(path):
 
     # (file, frame, start_sec, end_sec, volume) — trimmed around each clip's actual audio peak
     events = [
-        (sfx_dir / "whoosh_01.mp3", SNAP_STARTS[0], 0.50, 0.95, 0.85),
-        (sfx_dir / "whoosh_02.mp3", SNAP_STARTS[1], 0.70, 1.20, 0.80),
+        (sfx_dir / "whoosh_03.mp3", SNAP_STARTS[0], 0.58, 1.08, 0.85),
+        (sfx_dir / "whoosh_03.mp3", SNAP_STARTS[1], 0.58, 1.08, 0.85),
         (sfx_dir / "whoosh_03.mp3", SNAP_STARTS[2], 0.58, 1.08, 0.85),
         (sfx_dir / "timer_tick_single_03.mp3", revised_frame(207), 0.05, 0.80, 2.20),
         (sfx_dir / "notification_03.mp3", revised_frame(APP_REVEAL), 0.00, 0.38, 0.90),
