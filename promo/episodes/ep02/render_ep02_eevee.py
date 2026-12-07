@@ -43,9 +43,11 @@ def optimize_scene_for_ep02(scene):
             culled += 1
 
     # 2. Hide lights in sealed off-screen rooms (prevents light bleed through walls!)
-    #    Keep main gym lights ON, with shadows ONLY on the 8 key lights nearest the EP02 zone.
+    #    Keep shadows ON for the 4 primary high-energy gym lights (StripArea_*, Window daylight)
+    #    plus the 4 nearest ceiling lights — NEVER turn off shadows on 1250W+ area lights!
     focus_pts = [Vector((6.9, 1.5, 2.8)), Vector((5.0, -5.0, 2.8))]
     main_lights = []
+    always_shadow_names = {"StripArea_Back", "StripArea_Front", "StripArea_Locker", "Window daylight"}
     for l in bpy.data.objects:
         if l.type != "LIGHT":
             continue
@@ -58,9 +60,22 @@ def optimize_scene_for_ep02(scene):
             dist = min((loc - p).length for p in focus_pts)
             main_lights.append((dist, l))
     main_lights.sort(key=lambda x: x[0])
-    shadow_on = set(id(l) for _, l in main_lights[:8])
+    shadow_on = {id(l) for _, l in main_lights if l.name in always_shadow_names}
     for _, l in main_lights:
-        l.data.use_shadow = (id(l) in shadow_on)
+        if len(shadow_on) >= 8:
+            break
+        shadow_on.add(id(l))
+    for _, l in main_lights:
+        if id(l) in shadow_on:
+            l.data.use_shadow = True
+        else:
+            # Reduce energy on shadowless secondary fill lights so they don't wash out characters
+            if l.data.use_shadow:
+                l.data.energy *= 0.45
+            l.data.use_shadow = False
+
+    # Balanced AgX exposure so bright characters, white walls, and silver AirPods Max never blow out
+    scene.view_settings.exposure = -0.45
 
     # 3. Disable all 22 off-screen light probes; keep ONLY MirrorProbe (toggled per batch!)
     for o in bpy.data.objects:
