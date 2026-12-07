@@ -161,13 +161,7 @@ def apply_overlays(src_path, out_path, frame, anger_xy):
     if anger_xy is not None:
         draw_anger_mark(layer, (width * anger_xy[0], height * anger_xy[1]), frame)
 
-    for first, last, caption, color in SUBS:
-        if revised_frame(first + DIALOGUE_SHIFT) <= frame <= revised_frame(last + DIALOGUE_SHIFT):
-            font = load_ko_font(25)
-            y = height - 145
-            draw.rounded_rectangle([20, y - 32, width - 20, y + 32], radius=14, fill=(10, 12, 16, 205))
-            draw.text((width // 2, y), caption, fill=(*color, 255), font=font, anchor="mm")
-            break
+    # Bottom subtitles are intentionally omitted from the render (edited in Edits on Mac using SUBTITLE_SYNC.md)
     im.alpha_composite(layer)
     im.convert("RGB").save(out_path, quality=90)
 
@@ -282,7 +276,7 @@ write_fx_track(scratch / 'sfx.wav')
         "-i", str(HERE / "tts/05_aqua_crazy.wav"),
         "-filter_complex", mix, "-map", "0:v", "-map", "[audio]",
         "-frames:v", str(len(timeline)), "-c:v", "libx264", "-preset", "fast",
-        "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
+        "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "192k",
         "-shortest", "-movflags", "+faststart", str(output),
     ], check=True)
     print(f"ENCODED_V8_OK: {output}", flush=True)
