@@ -52,56 +52,61 @@ def fix_gray_phone_hold(scene):
     left_bones = ("clavicle_l", "upperarm_l", "lowerarm_l", "hand_l")
     clear_bone_keys(gray, left_bones, show_start, end_f)
 
-    # Smoothly extend Extra_gray's left arm forward toward the camera (+Y in world = -Y in Gray's armature space)
-    # Gray is at (4.90, -5.42, 0.0), rot_z = 3.14 (facing +Y).
-    # In Gray's armature space: -Y is forward (+Y world), +X is Gray's left (-X world).
+    # Smoothly extend Extra_gray's left arm forward toward the camera (+Y world = -Y armature)
+    # Use forearm_roll = -80 deg + hand_pitch = -35 deg so the PALM faces forward (+Y world, toward camera),
+    # cradling the BACK of the phone directly in his palm with fingers supporting from behind!
     arm_poses = [
-        # f=608: raising arm forward
-        (show_start,     (0.18, -0.58, -0.79), (0.04, -0.92,  0.38),  4.0,  6.0,  25.0),
+        # f=608: raising arm forward with palm upright behind phone
+        (show_start,      (0.14, -0.62, -0.77), (-0.02, -0.94,  0.34),  4.0,  6.0, 100.0, -55.0),
         # f=624: fully extended forward holding phone to camera!
-        (show_start + 16, (0.08, -0.94, -0.33), (-0.08, -0.97, 0.22), 10.0, 12.0,  35.0),
+        (show_start + 16, (0.06, -0.94, -0.33), (-0.06, -0.98,  0.18), 10.0, 12.0, 100.0, -65.0),
         # f=636..715: steady extended arm showing phone screen
-        (hold_start,     (0.08, -0.95, -0.30), (-0.08, -0.98, 0.18), 10.0, 12.0,  35.0),
-        (app_start,      (0.08, -0.95, -0.30), (-0.08, -0.98, 0.18), 10.0, 12.0,  35.0),
-        (end_f,          (0.08, -0.95, -0.30), (-0.08, -0.98, 0.18), 10.0, 12.0,  35.0),
+        (hold_start,      (0.06, -0.95, -0.30), (-0.06, -0.99,  0.14), 10.0, 12.0, 100.0, -65.0),
+        (app_start,       (0.06, -0.95, -0.30), (-0.06, -0.99,  0.14), 10.0, 12.0, 100.0, -65.0),
+        (end_f,           (0.06, -0.95, -0.30), (-0.06, -0.99,  0.14), 10.0, 12.0, 100.0, -65.0),
     ]
     hand_positions = {}
-    for f, lu, ll, cl_lift, cl_fwd, roll in arm_poses:
+    for f, lu, ll, cl_lift, cl_fwd, roll, hpitch in arm_poses:
         scene.frame_set(f)
-        pose_arm_clean(gray, "l", lu, ll, clav_lift=cl_lift, clav_fwd=cl_fwd, forearm_roll=roll)
+        pose_arm_clean(gray, "l", lu, ll, clav_lift=cl_lift, clav_fwd=cl_fwd, forearm_roll=roll, hand_pitch=hpitch)
         key_bones(gray, f, left_bones)
         bpy.context.view_layer.update()
-        # Measure left palm world position (slightly beyond hand_l head toward tail)
         pb = gray.pose.bones["hand_l"]
         palm = gray.matrix_world @ pb.head.lerp(pb.tail, 0.55)
         hand_positions[f] = palm
         print(f"GRAY_HAND_L f={f}: palm={tuple(round(v,3) for v in palm)}")
 
-    # Position EP02_HeroS25Root right in Extra_gray's extended left hand, screen facing camera (+Y)!
-    # Keep phone's existing upright screen-facing orientation, update its location to follow Gray's left hand.
+    # Phone back glass sits flush against the upright palm/fingers (+Y=0.048, +Z=0.062)
     scene.frame_set(hold_start)
     phone_rot = phone.rotation_euler.copy()
     clear_object_loc_rot_keys(phone, show_start, end_f)
     for f in (show_start, show_start + 16, hold_start, app_start, end_f):
         palm = hand_positions[f]
-        # Place phone slightly right (-X in world = right in camera) & higher (+Z) so fingertips grip the left bezel cleanly without blocking text
-        p_loc = palm + Vector((-0.026, 0.082, 0.072))
+        p_loc = palm + Vector((0.0, 0.048, 0.062))
         phone.location = p_loc
         phone.rotation_euler = phone_rot
         phone.keyframe_insert("location", frame=f)
         phone.keyframe_insert("rotation_euler", frame=f)
 
-    # Aim Cam_9_S25OneTake cleanly at the held phone: medium shot at 608 -> push-in close-up on screen at 636..715
-    p_hold = hand_positions[hold_start] + Vector((-0.026, 0.082, 0.072))
+    # Lock Cam_9_S25OneTake to exact level Euler (90, 0, 180) so there is ZERO gimbal flip / camera shake!
+    p_hold = hand_positions[hold_start] + Vector((0.0, 0.048, 0.062))
     cam.animation_data_clear()
     cam.data.animation_data_clear()
-    # f=608: medium shot showing Gray extending his arm with the phone
-    key_camera(cam, show_start, (p_hold.x + 0.02, p_hold.y + 1.25, p_hold.z + 0.04), (p_hold.x, p_hold.y, p_hold.z - 0.04), 26.0)
-    # f=636: pushed in closer — Gray's extended arm + hand clearly holding the phone, screen big and readable
-    key_camera(cam, hold_start, (p_hold.x + 0.01, p_hold.y + 0.56, p_hold.z + 0.01), p_hold, 36.0)
-    # f=686: tight hero close-up on the WatchCoach app screen (hand still visible gripping edges)
-    key_camera(cam, app_start, (p_hold.x, p_hold.y + 0.34, p_hold.z), p_hold, 46.0)
-    key_camera(cam, end_f, (p_hold.x, p_hold.y + 0.32, p_hold.z), p_hold, 48.0)
+    cam.rotation_mode = "XYZ"
+    level_rot = Euler((math.radians(90.0), 0.0, math.radians(180.0)), "XYZ")
+    cam_keys = [
+        (show_start, (p_hold.x, p_hold.y + 1.25, p_hold.z - 0.04), 26.0),
+        (hold_start, (p_hold.x, p_hold.y + 0.56, p_hold.z),        36.0),
+        (app_start,  (p_hold.x, p_hold.y + 0.34, p_hold.z),        46.0),
+        (end_f,      (p_hold.x, p_hold.y + 0.32, p_hold.z),        48.0),
+    ]
+    for f, loc, lens in cam_keys:
+        cam.location = Vector(loc)
+        cam.rotation_euler = level_rot
+        cam.data.lens = lens
+        cam.keyframe_insert("location", frame=f)
+        cam.keyframe_insert("rotation_euler", frame=f)
+        cam.data.keyframe_insert("lens", frame=f)
 
 
 def main():
