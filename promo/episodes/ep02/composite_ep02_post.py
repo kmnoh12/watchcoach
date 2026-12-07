@@ -94,13 +94,11 @@ def build_extended_sfx(path, total_frames):
     total_sec = total_frames / FPS
 
     # Shifted by WATCH1_HOLD (+9) for snaps & watch tick, and WATCH1_HOLD + WATCH2_HOLD (+18) for app pop!
-    # Angry walk (raw 264..316) starts at final frame 282 (9.37s..11.13s) -> rhythmic steam-train puffs!
     events = [
         (sfx_dir / "whoosh_03.mp3", r.SNAP_STARTS[0] + WATCH1_HOLD, 0.58, 1.08, 0.85),
         (sfx_dir / "whoosh_03.mp3", r.SNAP_STARTS[1] + WATCH1_HOLD, 0.58, 1.08, 0.85),
         (sfx_dir / "whoosh_03.mp3", r.SNAP_STARTS[2] + WATCH1_HOLD, 0.58, 1.08, 0.85),
         (sfx_dir / "timer_tick_single_03.mp3", r.revised_frame(207) + WATCH1_HOLD, 0.05, 0.80, 2.20),
-        (sfx_dir / "steam_train_chug_01.mp3", 282, 4.70, 6.55, 1.35),
         (sfx_dir / "notification_03.mp3", r.revised_frame(r.APP_REVEAL) + WATCH1_HOLD + WATCH2_HOLD, 0.00, 0.38, 0.90),
     ]
     cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
@@ -238,15 +236,26 @@ def main():
     )
     inputs += ["-i", str(HERE / "tts/ep02_master_v2.wav"), "-i", str(sfx_path), "-i", str(HERE / "tts/05_aqua_crazy.wav")]
     if args.bgm:
-        inputs += ["-ss", f"{args.bgm_start:.2f}", "-i", str(args.bgm)]
+        card_out = [o for o, rf, _ in ext_tl if r.TITLE_START <= rf <= r.TITLE_END]
+        card_start_s = (card_out[0] - 1) / FPS   # 7.133s
+        card_end_s = card_out[-1] / FPS          # 8.133s
+        card_end_ms = round(card_end_s * 1000)
+        post_bgm_start = args.bgm_start + card_start_s + 15.0  # skip +15s ahead in the song after "15분 후..."
+        post_dur = max(0.5, total_sec - card_end_s)
+        gym_fx = "aresample=24000,pan=mono|c0=0.5*c0+0.5*c1,highpass=f=220,lowpass=f=3800,equalizer=f=1500:t=q:w=1.2:g=3,aecho=0.8:0.75:35|75:0.35|0.22"
+        inputs += [
+            "-ss", f"{args.bgm_start:.3f}", "-t", f"{card_start_s:.3f}", "-i", str(args.bgm),
+            "-ss", f"{post_bgm_start:.3f}", "-t", f"{post_dur:.3f}", "-i", str(args.bgm),
+        ]
         mix = (
             f"[1:a]adelay={delay}S:all=1,volume=0.90[dialogue];"
             f"[3:a]aresample=24000,aformat=channel_layouts=mono,adelay={crazy_delay}S:all=1,volume=0.95[crazy];"
-            f"[4:a]aresample=24000,pan=mono|c0=0.5*c0+0.5*c1,highpass=f=220,lowpass=f=3800,"
-            f"equalizer=f=1500:t=q:w=1.2:g=3,aecho=0.8:0.75:35|75:0.35|0.22,"
-            f"afade=t=in:st=0:d=0.4,afade=t=out:st={total_sec-0.8:.2f}:d=0.8,"
-            f"volume='{args.bgm_vol:.3f}*if(between(t,12.8,24.2),0.55,1.0)':eval=frame[bgm];"
-            f"[dialogue][2:a][crazy][bgm]amix=inputs=4:normalize=0[audio]"
+            f"[4:a]{gym_fx},afade=t=in:st=0:d=0.35,afade=t=out:st={max(0.1, card_start_s-0.08):.3f}:d=0.08,"
+            f"volume={args.bgm_vol:.3f}[bgm_pre];"
+            f"[5:a]{gym_fx},afade=t=in:st=0:d=0.08,afade=t=out:st={max(0.1, post_dur-0.8):.3f}:d=0.8,"
+            f"adelay={card_end_ms}|{card_end_ms},"
+            f"volume='{args.bgm_vol:.3f}*if(between(t,12.8,24.2),0.55,1.0)':eval=frame[bgm_post];"
+            f"[dialogue][2:a][crazy][bgm_pre][bgm_post]amix=inputs=5:normalize=0[audio]"
         )
     else:
         mix = (
