@@ -44,12 +44,14 @@ BASE_CUTS = [
     ("show_phone", 551, 578, 30),
     ("hold_phone", 579, 628, 12),
     ("show_app", 629, 658, 12),
+    ("aqua_crazy", 659, 706, 12),
 ]
 SUBS = [
     (255, 325, "여기요… 여기 기구 언제까지 쓰세요?", (255, 255, 255)),
     (329, 410, "예에? 저희 기구 3개 슈퍼세트 하는 중인데요?", (255, 232, 120)),
     (415, 487, "아니, 누가 슈퍼세트를 3개씩 해요?", (255, 255, 255)),
     (491, 579, "워치코치에선 슈퍼세트 몇 개든 지원한다고요!", (99, 214, 222)),
+    (600, 643, "미친 놈인가…", (255, 255, 255)),
 ]
 APP_REVEAL = 629
 
@@ -212,8 +214,8 @@ def main():
 
     scene = bpy.context.scene
     timeline, unique = build_frame_plan()
-    if scene.frame_end != timeline[-1][0] or scene.get("ep02_revision") != 7:
-        raise RuntimeError("Open the revised EP02 v7 scene before running this preview")
+    if scene.frame_end != timeline[-1][0] or scene.get("ep02_revision") != 8:
+        raise RuntimeError("Open the revised EP02 v8 scene before running this preview")
     scene.render.engine = "BLENDER_WORKBENCH"
     scene.render.resolution_x = 540
     scene.render.resolution_y = 960
@@ -264,20 +266,26 @@ write_fx_track(scratch / 'sfx.wav')
     subprocess.run(cmd, check=True)
 
     ffmpeg = shutil.which("ffmpeg") or str(Path.home() / ".hermes/node/bin/ffmpeg")
-    output = HERE / "render/ep02_workbench_v7.mp4"
+    output = HERE / "render/ep02_workbench_v8.mp4"
     output.parent.mkdir(parents=True, exist_ok=True)
     delay = (DIALOGUE_SHIFT + 3 * MACHINE_EXTRA - WALK_TRIM + TRIO_INTRO_EXTRA) * 24000 // FPS
-    mix = f"[1:a]adelay={delay}S:all=1,volume=0.90[dialogue];[dialogue][2:a]amix=inputs=2:normalize=0[audio]"
+    crazy_delay = (revised_frame(661) - 1) * 24000 // FPS
+    mix = (
+        f"[1:a]adelay={delay}S:all=1,volume=0.90[dialogue];"
+        f"[3:a]aresample=24000,aformat=channel_layouts=mono,adelay={crazy_delay}S:all=1,volume=0.95[crazy];"
+        f"[dialogue][2:a][crazy]amix=inputs=3:normalize=0[audio]"
+    )
     subprocess.run([
         ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
         "-framerate", str(FPS), "-i", str(fx_dir / "frame_%04d.jpg"),
         "-i", str(HERE / "tts/ep02_master_v2.wav"), "-i", str(scratch / "sfx.wav"),
+        "-i", str(HERE / "tts/05_aqua_crazy.wav"),
         "-filter_complex", mix, "-map", "0:v", "-map", "[audio]",
         "-frames:v", str(len(timeline)), "-c:v", "libx264", "-preset", "fast",
         "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
         "-shortest", "-movflags", "+faststart", str(output),
     ], check=True)
-    print(f"ENCODED_V6_OK: {output}", flush=True)
+    print(f"ENCODED_V8_OK: {output}", flush=True)
 
 
 if __name__ == "__main__":
