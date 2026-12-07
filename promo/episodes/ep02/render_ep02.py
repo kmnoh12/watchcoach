@@ -12,6 +12,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 F_KO = "/System/Library/Fonts/AppleSDGothicNeo.ttc"
+F_KO_WIN = "C:/Windows/Fonts/malgunbd.ttf"
 FPS = 30
 DIALOGUE_SHIFT = 61
 WALK_TRIM = 12
@@ -127,8 +128,18 @@ def draw_speedlines(draw, width, height, frame):
                   fill=(255, 255, 255, 205), width=2 if i % 3 else 3)
 
 
+def load_ko_font(size):
+    from PIL import ImageFont
+
+    if Path(F_KO).exists():
+        return ImageFont.truetype(F_KO, size, index=7)
+    if Path(F_KO_WIN).exists():
+        return ImageFont.truetype(F_KO_WIN, size)
+    return ImageFont.load_default()
+
+
 def apply_overlays(src_path, out_path, frame, anger_xy):
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageDraw
 
     if TITLE_START <= frame <= TITLE_END:
         with Image.open(HERE / "screens/time_jump.png") as card:
@@ -146,7 +157,7 @@ def apply_overlays(src_path, out_path, frame, anger_xy):
 
     for first, last, caption, color in SUBS:
         if revised_frame(first + DIALOGUE_SHIFT) <= frame <= revised_frame(last + DIALOGUE_SHIFT):
-            font = ImageFont.truetype(F_KO, 25, index=7)
+            font = load_ko_font(25)
             y = height - 145
             draw.rounded_rectangle([20, y - 32, width - 20, y + 32], radius=14, fill=(10, 12, 16, 205))
             draw.text((width // 2, y), caption, fill=(*color, 255), font=font, anchor="mm")
@@ -231,7 +242,13 @@ for f, src in json.loads({json.dumps(timeline)!r}):
                    scratch / 'fx' / f'frame_{{f:04d}}.jpg', f, coords.get(str(src)))
 write_fx_track(scratch / 'sfx.wav')
 """
-    subprocess.run([str(Path.home() / ".venvs/pdf/bin/python"), "-I", "-c", helper], check=True)
+    mac_py = Path.home() / ".venvs/pdf/bin/python"
+    if mac_py.exists():
+        cmd = [str(mac_py), "-I", "-c", helper]
+    else:
+        py_exe = shutil.which("python") or shutil.which("python3") or sys.executable
+        cmd = [py_exe, "-c", helper]
+    subprocess.run(cmd, check=True)
 
     ffmpeg = shutil.which("ffmpeg") or str(Path.home() / ".hermes/node/bin/ffmpeg")
     output = HERE / "render/ep02_workbench_v6.mp4"
