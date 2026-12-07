@@ -14,9 +14,12 @@ REPO = HERE.parents[2]
 F_KO = "/System/Library/Fonts/AppleSDGothicNeo.ttc"
 FPS = 30
 DIALOGUE_SHIFT = 61
+WALK_TRIM = 12
+MACHINE_EXTRA = 11
+MACHINE_WIDE_EXTRA = 5
 
 # Ranges include both endpoints. Motion is sampled before post-processing.
-CUTS = [
+BASE_CUTS = [
     ("lift_wrist", 1, 25, 30),
     ("rest_watch", 26, 53, 30),
     ("look_at_machines", 54, 70, 12),
@@ -46,9 +49,33 @@ SUBS = [
     (415, 487, "아니, 누가 슈퍼세트를 3개씩 해요?", (255, 255, 255)),
     (491, 579, "워치코치에선 슈퍼세트 몇 개든 지원한다고요!", (99, 214, 222)),
 ]
-TITLE_START, TITLE_END = 173, 202
-FAST_MARK_START = 231
 APP_REVEAL = 629
+
+
+def revised_frame(frame):
+    added = sum(MACHINE_EXTRA for following_cut in (105, 139, 173) if frame >= following_cut)
+    return frame + added - (WALK_TRIM if frame >= 296 else 0)
+
+
+CUTS = []
+for name, first, last, rate in BASE_CUTS:
+    new_first, new_last = revised_frame(first), revised_frame(last)
+    if 71 <= first < 173:
+        if name.endswith("_wide"):
+            new_last += MACHINE_WIDE_EXTRA
+        elif name.endswith("_snap"):
+            new_first += MACHINE_WIDE_EXTRA
+            new_last += MACHINE_WIDE_EXTRA
+        else:
+            new_first += MACHINE_WIDE_EXTRA
+            new_last += MACHINE_EXTRA
+    if name == "lower_and_walk":
+        new_last -= WALK_TRIM
+    CUTS.append((name, new_first, new_last, rate))
+
+TITLE_START, TITLE_END = revised_frame(173), revised_frame(202)
+FAST_MARK_START = revised_frame(231)
+SNAP_STARTS = [first for name, first, _, _ in CUTS if name.endswith("_snap")]
 
 
 def build_frame_plan():
@@ -112,13 +139,13 @@ def apply_overlays(src_path, out_path, frame, anger_xy):
     width, height = im.size
     layer = Image.new("RGBA", im.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(layer)
-    if any(first <= frame <= first + 8 for first in (88, 122, 156)):
+    if any(first + 6 <= frame <= first + 14 for first in SNAP_STARTS):
         draw_speedlines(draw, width, height, frame)
     if anger_xy is not None:
         draw_anger_mark(layer, (width * anger_xy[0], height * anger_xy[1]), frame)
 
     for first, last, caption, color in SUBS:
-        if first + DIALOGUE_SHIFT <= frame <= last + DIALOGUE_SHIFT:
+        if revised_frame(first + DIALOGUE_SHIFT) <= frame <= revised_frame(last + DIALOGUE_SHIFT):
             font = ImageFont.truetype(F_KO, 25, index=7)
             y = height - 145
             draw.rounded_rectangle([20, y - 32, width - 20, y + 32], radius=14, fill=(10, 12, 16, 205))
@@ -144,12 +171,12 @@ def write_fx_track(path):
             envelope = min(1, progress * 22) * (1 - progress) ** 1.6
             samples[offset + i] += level * envelope * ((1 - noise) * math.sin(phase) + noise * filtered)
 
-    for frame, pitch in ((82, 190), (116, 230), (150, 270)):
+    for frame, pitch in zip(SNAP_STARTS, (190, 230, 270)):
         add(frame, .24, .14, pitch, pitch * 2.2, .78)
-    add(207, .16, .12, 730, 470, .15)
-    for frame in (255, 262, 272, 282, 292, 323, 332):
-        add(frame, .10, .11, 155, 58, .72)
-    add(APP_REVEAL, .15, .07, 540, 820, .1)
+    add(revised_frame(207), .16, .12, 730, 470, .15)
+    for frame in (247, 267):
+        add(revised_frame(frame), .10, .11, 155, 58, .72)
+    add(revised_frame(APP_REVEAL), .15, .07, 540, 820, .1)
     with wave.open(str(path), "wb") as wav:
         wav.setparams((1, 2, rate, 0, "NONE", "not compressed"))
         wav.writeframes(array("h", (round(v * 32767) for v in samples)).tobytes())
@@ -161,7 +188,7 @@ def main():
 
     scene = bpy.context.scene
     timeline, unique = build_frame_plan()
-    if scene.frame_end != timeline[-1][0] or scene.get("ep02_revision") != 5:
+    if scene.frame_end != timeline[-1][0] or scene.get("ep02_revision") != 6:
         raise RuntimeError("Open the revised EP02 scene before running this preview")
     scene.render.engine = "BLENDER_WORKBENCH"
     scene.render.resolution_x = 540
@@ -177,15 +204,15 @@ def main():
     scene.render.image_settings.file_format = "JPEG"
     scene.render.image_settings.quality = 90
 
-    scratch = REPO / "work/ep02_wb_v5"
+    scratch = REPO / "work/ep02_wb_v6"
     fx_dir = scratch / "fx"
     fx_dir.mkdir(parents=True, exist_ok=True)
     anchor = bpy.data.objects["EP02_ForeheadTrack"]
     coords = {}
-    print(f"EP02 v5: {len(unique)} renders, {len(timeline)} output frames", flush=True)
+    print(f"EP02 v6: {len(unique)} renders, {len(timeline)} output frames", flush=True)
     for frame in unique:
         scene.frame_set(frame)
-        if 231 <= frame <= 388 or 474 <= frame <= 550:
+        if FAST_MARK_START <= frame <= revised_frame(388) or revised_frame(474) <= frame <= revised_frame(550):
             p = world_to_camera_view(scene, scene.camera, anchor.matrix_world.translation)
             if p.z > 0 and 0.03 < p.x < 0.97 and 0.07 < p.y < 0.94:
                 coords[frame] = [p.x, 1 - p.y]
@@ -207,9 +234,9 @@ write_fx_track(scratch / 'sfx.wav')
     subprocess.run([str(Path.home() / ".venvs/pdf/bin/python"), "-I", "-c", helper], check=True)
 
     ffmpeg = shutil.which("ffmpeg") or str(Path.home() / ".hermes/node/bin/ffmpeg")
-    output = HERE / "render/ep02_workbench_v5.mp4"
+    output = HERE / "render/ep02_workbench_v6.mp4"
     output.parent.mkdir(parents=True, exist_ok=True)
-    delay = DIALOGUE_SHIFT * 24000 // FPS
+    delay = (DIALOGUE_SHIFT + 3 * MACHINE_EXTRA - WALK_TRIM) * 24000 // FPS
     mix = f"[1:a]adelay={delay}S:all=1,volume=0.90[dialogue];[dialogue][2:a]amix=inputs=2:normalize=0[audio]"
     subprocess.run([
         ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
@@ -220,7 +247,7 @@ write_fx_track(scratch / 'sfx.wav')
         "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
         "-shortest", "-movflags", "+faststart", str(output),
     ], check=True)
-    print(f"ENCODED_V5_OK: {output}", flush=True)
+    print(f"ENCODED_V6_OK: {output}", flush=True)
 
 
 if __name__ == "__main__":

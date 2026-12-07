@@ -12,7 +12,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[1] / "tools"))
 from cast_rig import body_for, set_limb_target
-from render_ep02 import APP_REVEAL, CUTS, DIALOGUE_SHIFT
+from render_ep02 import APP_REVEAL, BASE_CUTS, DIALOGUE_SHIFT
 
 Z = Vector((0, 0, 1))
 RIGHT = Vector((1, 0, 0))
@@ -595,7 +595,7 @@ def revise(scene):
     scene.render.resolution_y = 1920
     scene.render.resolution_percentage = 100
     scene.render.fps = 30
-    scene.frame_end = CUTS[-1][2]
+    scene.frame_end = BASE_CUTS[-1][2]
     scene["ep02_revision"] = 5
     finish_blocking(scene)
 
