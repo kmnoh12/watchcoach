@@ -214,36 +214,36 @@ def gym_sky_material():
     bsdf.inputs["Base Color"].default_value=(0.0,0.0,0.0,1.0)
     bsdf.inputs["Roughness"].default_value=1.0
     bsdf.inputs["Specular IOR Level"].default_value=0.0
-    bsdf.inputs["Emission Strength"].default_value=1.85
+    bsdf.inputs["Emission Strength"].default_value=1.15
     geom=tree.nodes.new("ShaderNodeNewGeometry")
     sep=tree.nodes.new("ShaderNodeSeparateXYZ")
     mr_z=tree.nodes.new("ShaderNodeMapRange")
-    mr_z.inputs["From Min"].default_value=-5.0
-    mr_z.inputs["From Max"].default_value=2.5
+    mr_z.inputs["From Min"].default_value=-3.5
+    mr_z.inputs["From Max"].default_value=5.0
     mr_z.inputs["To Min"].default_value=0.0
     mr_z.inputs["To Max"].default_value=1.0
     ramp=tree.nodes.new("ShaderNodeValToRGB")
     ramp.color_ramp.elements[0].position=0.0
-    ramp.color_ramp.elements[0].color=(0.91,0.94,0.97,1.0)
+    ramp.color_ramp.elements[0].color=(0.45,0.74,0.98,1.0)
     ramp.color_ramp.elements[1].position=1.0
-    ramp.color_ramp.elements[1].color=(0.48,0.70,0.94,1.0)
-    mid=ramp.color_ramp.elements.new(0.38)
-    mid.color=(0.70,0.83,0.96,1.0)
+    ramp.color_ramp.elements[1].color=(0.09,0.36,0.84,1.0)
+    mid=ramp.color_ramp.elements.new(0.42)
+    mid.color=(0.22,0.56,0.94,1.0)
     vmul=tree.nodes.new("ShaderNodeVectorMath")
     vmul.operation="MULTIPLY"
-    vmul.inputs[1].default_value=(0.12,0.022,0.38)
+    vmul.inputs[1].default_value=(0.24,0.08,0.58)
     noise=tree.nodes.new("ShaderNodeTexNoise")
-    noise.inputs["Scale"].default_value=1.05
-    noise.inputs["Detail"].default_value=5.0
-    noise.inputs["Roughness"].default_value=0.56
+    noise.inputs["Scale"].default_value=1.9
+    noise.inputs["Detail"].default_value=6.0
+    noise.inputs["Roughness"].default_value=0.58
     mr_c=tree.nodes.new("ShaderNodeMapRange")
-    mr_c.inputs["From Min"].default_value=0.44
+    mr_c.inputs["From Min"].default_value=0.54
     mr_c.inputs["From Max"].default_value=0.72
     mr_c.inputs["To Min"].default_value=0.0
-    mr_c.inputs["To Max"].default_value=0.72
+    mr_c.inputs["To Max"].default_value=0.92
     mix=tree.nodes.new("ShaderNodeMix")
     mix.data_type="RGBA"
-    mix.inputs[7].default_value=(0.98,0.99,1.0,1.0)
+    mix.inputs[7].default_value=(1.0,1.0,1.0,1.0)
     tree.links.new(geom.outputs["Position"],sep.inputs["Vector"])
     tree.links.new(sep.outputs["Z"],mr_z.inputs["Value"])
     tree.links.new(mr_z.outputs["Result"],ramp.inputs["Fac"])
@@ -258,10 +258,10 @@ def gym_sky_material():
 gym_sky=gym_sky_material()
 box("D4win_SkyBackdrop",(-0.3,26.0,9.5),(80.0,0.2,36.0),gym_sky)
 for x,y in [(-.815,2.595),(.175,2.55)]:
-    glass=paint("Clear float glass","e0e9eb",.14,.18)
+    glass=paint("Clear float glass","eef6fa",.08,0.0)
     tree=glass.node_tree
     mix=tree.nodes.new("ShaderNodeMixShader")
-    mix.inputs[0].default_value=.065
+    mix.inputs[0].default_value=.03
     transparent=tree.nodes.new("ShaderNodeBsdfTransparent")
     tree.links.new(transparent.outputs[0],mix.inputs[1])
     tree.links.new(tree.nodes.get("Principled BSDF").outputs[0],mix.inputs[2])
