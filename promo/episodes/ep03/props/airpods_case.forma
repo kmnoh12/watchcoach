@@ -1,0 +1,42 @@
+units("m")
+
+# Wireless Earbuds / AirPods Charging Case (0.060 x 0.022 x 0.045 m)
+_L = 0.060
+_W = 0.022
+_H = 0.045
+_split_z = 0.032
+
+# Smooth pebble-box silhouette
+_case_raw = box(_L, _W, _H) | align_z0(0) \
+  | bevel("vertical", 0.0085, segs=4) \
+  | bevel("top_rim", 0.0055, segs=3) \
+  | bevel("bottom_rim", 0.0055, segs=3)
+
+# Crisp lid split groove wrapping cleanly around rounded corners
+_groove_outer = box(_L + 0.004, _W + 0.004, 0.0009) | align_z0(_split_z - 0.00045)
+_groove_inner = box(_L - 0.0024, _W - 0.0024, 0.0024) | bevel("vertical", 0.0073, segs=4) | align_z0(_split_z - 0.0012)
+_groove_cut = _groove_outer | cut(_groove_inner)
+
+# Bottom charging port recess (USB-C / Lightning)
+_port_cut = box(0.0085, 0.0032, 0.004) | align_z0(-0.001)
+
+# Front status LED recess on -Y face
+_led_cut = cyl(0.0013, 0.003, segs=16, axis="y") | move(0, -_W/2 + 0.0005, 0.024)
+
+case_body = _case_raw | cut(_groove_cut) | cut(_port_cut) | cut(_led_cut) \
+  | smooth(angle=40) | mat("ceramic_white", color=(0.97, 0.97, 0.98), roughness=0.10)
+
+# Rear metallic silver hinge flush on +Y face centered at split line
+rear_hinge = box(0.026, 0.0024, 0.0052) | bevel("vertical", 0.0008, segs=2) \
+  | move(0, _W/2 - 0.0008, _split_z) \
+  | mat("silver_hinge", color=(0.84, 0.85, 0.88), metallic=0.95, roughness=0.16)
+
+# Bottom metallic port trim ring
+_ring_out = box(0.0102, 0.0046, 0.0012) | align_z0(0.0001)
+_ring_in = box(0.0082, 0.0028, 0.0025) | align_z0(-0.0005)
+port_ring = _ring_out | cut(_ring_in) \
+  | mat("silver_hinge", color=(0.80, 0.81, 0.84), metallic=0.92, roughness=0.22)
+
+# Front glowing green status LED dot
+status_led = cyl(0.0011, 0.0012, segs=16, axis="y") | move(0, -_W/2 + 0.0006, 0.024) \
+  | mat("led_green", color=(0.15, 0.95, 0.25), roughness=0.12, emissive=(0.15, 1.0, 0.25))

@@ -1,0 +1,45 @@
+units("m")
+
+# Slim 10000mAh Power Bank (0.135 x 0.068 x 0.016 m)
+_L = 0.135
+_W = 0.068
+_H = 0.016
+
+_body_raw = box(_L, _W, _H) | align_z0(0) \
+  | bevel("vertical", 0.010, segs=4) \
+  | bevel("top_rim", 0.0035, segs=2) \
+  | bevel("bottom_rim", 0.0035, segs=2)
+
+# USB-C and USB-A port recesses on +X short edge
+_usbc_cut = box(0.008, 0.0095, 0.0036) | move(_L/2 - 0.002, -0.012, _H/2)
+_usba_cut = box(0.008, 0.0145, 0.0062) | move(_L/2 - 0.002, 0.010, _H/2)
+
+# 4 LED indicator dot recesses on top near +X end
+_lx = 0.048
+_l1 = cyl(0.0017, 0.003, segs=16) | align_z0(_H - 0.0015) | move(_lx, -0.012, 0)
+_l2 = cyl(0.0017, 0.003, segs=16) | align_z0(_H - 0.0015) | move(_lx, -0.004, 0)
+_l3 = cyl(0.0017, 0.003, segs=16) | align_z0(_H - 0.0015) | move(_lx,  0.004, 0)
+_l4 = cyl(0.0017, 0.003, segs=16) | align_z0(_H - 0.0015) | move(_lx,  0.012, 0)
+
+pb_body = _body_raw \
+  | cut(_usbc_cut) | cut(_usba_cut) \
+  | cut(_l1) | cut(_l2) | cut(_l3) | cut(_l4) \
+  | mat("pb_slate", color=(0.13, 0.16, 0.21), metallic=0.55, roughness=0.38)
+
+# Inner port tongues
+_t_usbc = box(0.004, 0.0065, 0.0012) | move(_L/2 - 0.0035, -0.012, _H/2)
+_t_usba = box(0.004, 0.011, 0.0020) | move(_L/2 - 0.0035, 0.010, _H/2 + 0.0012)
+port_inserts = _t_usbc | add(_t_usba) | mat("port_dark", color=(0.05, 0.05, 0.06), roughness=0.4)
+
+# Side power button on -Y edge
+power_btn = box(0.012, 0.0026, 0.0046) | bevel("vertical", 0.0008, segs=2) \
+  | move(0.036, -_W/2 - 0.0004, _H/2) \
+  | mat("pb_btn", color=(0.22, 0.25, 0.30), metallic=0.6, roughness=0.32)
+
+# 4 glowing LED dots seated in recesses (3 lit cyan/green, 1 dim or all 4 lit)
+_d1 = cyl(0.0014, 0.0012, segs=16) | align_z0(_H - 0.0014) | move(_lx, -0.012, 0)
+_d2 = cyl(0.0014, 0.0012, segs=16) | align_z0(_H - 0.0014) | move(_lx, -0.004, 0)
+_d3 = cyl(0.0014, 0.0012, segs=16) | align_z0(_H - 0.0014) | move(_lx,  0.004, 0)
+_d4 = cyl(0.0014, 0.0012, segs=16) | align_z0(_H - 0.0014) | move(_lx,  0.012, 0)
+led_dots = _d1 | add(_d2) | add(_d3) | add(_d4) \
+  | mat("pb_led", color=(0.15, 0.95, 0.78), roughness=0.15, emissive=(0.2, 1.0, 0.8))

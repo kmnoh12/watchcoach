@@ -1,0 +1,84 @@
+units("m")
+
+# Korean 4-outlet individual-switch power strip (0.24 x 0.065 x 0.038 m) + 3 USB adapters
+_L = 0.240
+_W = 0.065
+_H = 0.038
+
+_body_raw = box(_L, _W, _H) | align_z0(0) | bevel("vertical", 0.006, segs=3) | bevel("top_rim", 0.003, segs=2)
+
+# 4 circular Schuko socket recesses along X (shifted slightly toward +Y)
+_sock_y = 0.008
+_sock_r = 0.0205
+_sock_d = 0.014
+_sx1 = -0.064
+_sx2 = -0.016
+_sx3 = 0.032
+_sx4 = 0.080
+
+_c1 = cyl(_sock_r, _sock_d + 0.004, segs=32) | align_z0(_H - _sock_d) | move(_sx1, _sock_y, 0)
+_c2 = cyl(_sock_r, _sock_d + 0.004, segs=32) | align_z0(_H - _sock_d) | move(_sx2, _sock_y, 0)
+_c3 = cyl(_sock_r, _sock_d + 0.004, segs=32) | align_z0(_H - _sock_d) | move(_sx3, _sock_y, 0)
+_c4 = cyl(_sock_r, _sock_d + 0.004, segs=32) | align_z0(_H - _sock_d) | move(_sx4, _sock_y, 0)
+
+# Switch bezel recesses
+_sw_y = -0.021
+_sw_c1 = box(0.015, 0.010, 0.005) | align_z0(_H - 0.003) | move(_sx1, _sw_y, 0)
+_sw_c2 = box(0.015, 0.010, 0.005) | align_z0(_H - 0.003) | move(_sx2, _sw_y, 0)
+_sw_c3 = box(0.015, 0.010, 0.005) | align_z0(_H - 0.003) | move(_sx3, _sw_y, 0)
+_sw_c4 = box(0.015, 0.010, 0.005) | align_z0(_H - 0.003) | move(_sx4, _sw_y, 0)
+_sw_cm = box(0.016, 0.022, 0.005) | align_z0(_H - 0.003) | move(-0.103, 0.0, 0)
+
+# Empty socket 4 pin holes
+_pin_l = cyl(0.0024, 0.008, segs=12) | align_z0(_H - _sock_d - 0.005) | move(_sx4 - 0.0095, _sock_y, 0)
+_pin_r = cyl(0.0024, 0.008, segs=12) | align_z0(_H - _sock_d - 0.005) | move(_sx4 + 0.0095, _sock_y, 0)
+
+strip_body = _body_raw \
+  | cut(_c1) | cut(_c2) | cut(_c3) | cut(_c4) \
+  | cut(_sw_c1) | cut(_sw_c2) | cut(_sw_c3) | cut(_sw_c4) | cut(_sw_cm) \
+  | cut(_pin_l) | cut(_pin_r) \
+  | mat("strip_white", color=(0.91, 0.91, 0.90), roughness=0.35)
+
+# Cord strain relief boot at +X end
+cord_boot = cyl(0.0075, 0.022, segs=16, axis="x") | move(0.128, 0.0, 0.016) \
+  | mat("strip_white", color=(0.88, 0.88, 0.87), roughness=0.45)
+
+# Empty socket 4 metallic grounding clips (top and bottom of circle)
+_clip_a = box(0.004, 0.0025, 0.010) | align_z0(_H - _sock_d + 0.001) | move(_sx4, _sock_y + 0.0185, 0)
+_clip_b = box(0.004, 0.0025, 0.010) | align_z0(_H - _sock_d + 0.001) | move(_sx4, _sock_y - 0.0185, 0)
+ground_clips = _clip_a | add(_clip_b) | mat("chrome", color=(0.82, 0.83, 0.85), metallic=0.9, roughness=0.25)
+
+# 4 individual rocker switches (glowing orange-red on 1-3, off/dark on 4)
+_r1 = box(0.0125, 0.0075, 0.006) | bevel("top_rim", 0.0012, segs=1) | rot(8, 0, 0) | align_z0(_H - 0.002) | move(_sx1, _sw_y, 0)
+_r2 = box(0.0125, 0.0075, 0.006) | bevel("top_rim", 0.0012, segs=1) | rot(8, 0, 0) | align_z0(_H - 0.002) | move(_sx2, _sw_y, 0)
+_r3 = box(0.0125, 0.0075, 0.006) | bevel("top_rim", 0.0012, segs=1) | rot(8, 0, 0) | align_z0(_H - 0.002) | move(_sx3, _sw_y, 0)
+switches_on = _r1 | add(_r2) | add(_r3) \
+  | mat("switch_glow", color=(0.95, 0.22, 0.08), roughness=0.25, emissive=(1.0, 0.25, 0.05))
+
+switch_off = box(0.0125, 0.0075, 0.006) | bevel("top_rim", 0.0012, segs=1) | rot(-8, 0, 0) | align_z0(_H - 0.002) | move(_sx4, _sw_y, 0) \
+  | mat("switch_dark", color=(0.55, 0.14, 0.10), roughness=0.35)
+
+# Main power switch (glowing orange-red)
+switch_main = box(0.013, 0.019, 0.007) | bevel("top_rim", 0.0015, segs=1) | rot(0, 7, 0) | align_z0(_H - 0.002) | move(-0.103, 0.0, 0) \
+  | mat("switch_glow", color=(0.95, 0.22, 0.08), roughness=0.25, emissive=(1.0, 0.25, 0.05))
+
+# Adapter 1 (Outlet 1: compact white GaN USB-C charger)
+_a1_plug = cyl(0.0185, 0.016, segs=24) | align_z0(_H - _sock_d + 0.001)
+_a1_brick = box(0.032, 0.030, 0.036) | bevel("vertical", 0.004, segs=2) | bevel("top_rim", 0.002, segs=1) | align_z0(_H + 0.001)
+_a1_port = box(0.009, 0.0032, 0.005) | align_z0(_H + 0.034)
+adapter_1 = _a1_plug | add(_a1_brick) | cut(_a1_port) | move(_sx1, _sock_y, 0) \
+  | mat("adapter_white", color=(0.95, 0.95, 0.96), roughness=0.25)
+
+# Adapter 2 (Outlet 2: compact dark charcoal GaN charger)
+_a2_plug = cyl(0.0185, 0.016, segs=24) | align_z0(_H - _sock_d + 0.001)
+_a2_brick = box(0.034, 0.032, 0.042) | bevel("vertical", 0.005, segs=2) | bevel("top_rim", 0.0025, segs=1) | align_z0(_H + 0.001)
+_a2_port = box(0.009, 0.0032, 0.005) | align_z0(_H + 0.040)
+adapter_2 = _a2_plug | add(_a2_brick) | cut(_a2_port) | move(_sx2, _sock_y, 0) \
+  | mat("adapter_dark", color=(0.16, 0.17, 0.19), roughness=0.38)
+
+# Adapter 3 (Outlet 3: slim white USB charger)
+_a3_plug = cyl(0.0185, 0.016, segs=24) | align_z0(_H - _sock_d + 0.001)
+_a3_brick = box(0.030, 0.026, 0.033) | bevel("vertical", 0.004, segs=2) | bevel("top_rim", 0.002, segs=1) | align_z0(_H + 0.001)
+_a3_port = box(0.009, 0.0032, 0.005) | align_z0(_H + 0.031)
+adapter_3 = _a3_plug | add(_a3_brick) | cut(_a3_port) | move(_sx3, _sock_y, 0) \
+  | mat("adapter_white", color=(0.94, 0.94, 0.95), roughness=0.28)

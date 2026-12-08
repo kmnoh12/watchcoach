@@ -1,0 +1,77 @@
+units("m")
+
+# Korean 2L PET Water Bottle (~0.095 x 0.095 x 0.305 m)
+# Superellipse |x|^4 + |y|^4 = r^4 (classic rounded-square 2L water bottle)
+def _rsq(r, n=32) = [
+  (
+    r * cos(2*pi*i/n) / sqrt(sqrt(cos(2*pi*i/n)*cos(2*pi*i/n)*cos(2*pi*i/n)*cos(2*pi*i/n) + sin(2*pi*i/n)*sin(2*pi*i/n)*sin(2*pi*i/n)*sin(2*pi*i/n))),
+    r * sin(2*pi*i/n) / sqrt(sqrt(cos(2*pi*i/n)*cos(2*pi*i/n)*cos(2*pi*i/n)*cos(2*pi*i/n) + sin(2*pi*i/n)*sin(2*pi*i/n)*sin(2*pi*i/n)*sin(2*pi*i/n)))
+  )
+  for i in range(n)
+]
+
+def _circ(r, n=32) = [
+  (r * cos(2*pi*i/n), r * sin(2*pi*i/n))
+  for i in range(n)
+]
+
+# Outer PET bottle silhouette via loft: base -> lower ribs -> smooth label waist -> upper ribs -> tapered shoulder -> neck
+bottle_body = loft([
+  (0.000, _rsq(0.041)),
+  (0.008, _rsq(0.0475)),
+  (0.032, _rsq(0.0475)),
+  # Lower grip rib 1
+  (0.038, _rsq(0.0442)),
+  (0.044, _rsq(0.0475)),
+  # Lower grip rib 2
+  (0.058, _rsq(0.0475)),
+  (0.064, _rsq(0.0442)),
+  (0.070, _rsq(0.0475)),
+  # Lower grip rib 3
+  (0.084, _rsq(0.0475)),
+  (0.090, _rsq(0.0445)),
+  (0.096, _rsq(0.0470)),
+  # Smooth center label zone (0.100 .. 0.190)
+  (0.100, _rsq(0.0468)),
+  (0.190, _rsq(0.0468)),
+  # Upper shoulder ribs
+  (0.196, _rsq(0.0445)),
+  (0.202, _rsq(0.0472)),
+  (0.214, _rsq(0.0470)),
+  # Tapered shoulder to circular neck
+  (0.236, _rsq(0.0385)),
+  (0.256, _circ(0.0265)),
+  (0.270, _circ(0.0170)),
+  (0.289, _circ(0.0158))
+]) | smooth(angle=45) | mat("pet_clear", color=(0.88, 0.95, 0.99), roughness=0.06, transmission=0.92, alpha=0.35)
+
+# Inner water volume (slightly inset from bottle wall, filled to z=0.252)
+water_inner = loft([
+  (0.006, _rsq(0.038)),
+  (0.012, _rsq(0.0435)),
+  (0.096, _rsq(0.0435)),
+  (0.190, _rsq(0.0435)),
+  (0.214, _rsq(0.0435)),
+  (0.236, _rsq(0.0355)),
+  (0.252, _circ(0.0250))
+]) | smooth(angle=45) | mat("water_vol", color=(0.78, 0.92, 0.99), roughness=0.04, transmission=0.95, alpha=0.45)
+
+# Wrap-around label band (sits cleanly on the smooth waist 0.105 .. 0.185)
+_lbl_out = loft([
+  (0.105, _rsq(0.0476)),
+  (0.185, _rsq(0.0476))
+])
+_lbl_in = loft([
+  (0.103, _rsq(0.0468)),
+  (0.187, _rsq(0.0468))
+])
+label_band = _lbl_out | cut(_lbl_in) | smooth(angle=45) \
+  | mat("bottle_label", color=(0.12, 0.52, 0.88), roughness=0.28)
+
+# Neck tamper collar ring
+neck_ring = cyl(0.0185, 0.0035, segs=28) | align_z0(0.282) \
+  | mat("cap_blue", color=(0.08, 0.36, 0.82), roughness=0.30)
+
+# Screw cap (z = 0.286 .. 0.305)
+bottle_cap = cyl(0.0178, 0.019, segs=32) | bevel("top_rim", 0.0022, segs=2) | align_z0(0.286) \
+  | mat("cap_blue", color=(0.07, 0.34, 0.80), roughness=0.28)
