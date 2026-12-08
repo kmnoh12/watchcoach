@@ -1,15 +1,14 @@
-"""Build EP03 cast character: Extra_yellow wearing an all-black Korean polyester gym uniform (no cap/headset).
+"""Build EP03 cast character: Extra_yellow wearing a realistic all-black Korean polyester gym uniform.
 
-Matches the uploaded reference:
-- All-black functional polyester crewneck short-sleeve T-shirt (clean relaxed straight drape,
-  ribbed crewneck collar, loose open sleeves, crisp white WATCH COACH chest logo extracted from
-  promo/parts/detail_info_main_sign/sign.json.gz)
-- All-black functional polyester relaxed 5-bu gym shorts (elastic waistband, wide loose legs
-  above the knee, small mint woven side tab, crisp white WATCH COACH logo on left lower hem)
-- 52-bone weights transferred cleanly from Extra_yellow_Body.
+Proper seamless garment pipeline (no blocky stacked cylinders!):
+- Extracts continuous manifold T-shirt (torso + shoulders + short sleeves) and continuous
+  manifold 5-bu shorts (waist + natural Y-crotch + wide relaxed legs) from Extra_yellow_Body.
+- Subdivides + relaxes/smooths into natural draped polyester silhouettes (U-shaped crewneck
+  with ribbed collar, smooth sloped shoulders, relaxed straight hem, wide above-knee shorts).
+- Deep matte-satin black polyester material matching reference photo (#16171a).
+- Subdivided WATCH COACH logo decals shrinkwrapped flush onto center chest & left shorts hem
+  (extracted from promo/parts/detail_info_main_sign/sign.json.gz).
 """
-import gzip
-import json
 import math
 import os
 import subprocess
@@ -30,16 +29,15 @@ def extract_watchcoach_sign_logo():
     """Rasterize the exact WATCH COACH info-sign lettering (material slot 5) from sign.json.gz."""
     os.makedirs(TEX_DIR, exist_ok=True)
     path = os.path.join(TEX_DIR, "watchcoach_sign_logo.png")
+    if os.path.exists(path):
+        return path
     code = f"""
 import gzip, json
 from PIL import Image, ImageDraw
 with gzip.open(r"{SIGN_SRC}", "rt", encoding="utf-8") as f:
     data = json.load(f)
-verts = data["vertices"]
-faces = data["faces"]
-mats = data["material"]
-front_tris = []
-xs, ys = [], []
+verts, faces, mats = data["vertices"], data["faces"], data["material"]
+front_tris, xs, ys = [], [], []
 for tri, m in zip(faces, mats):
     if m == 5:
         pts = [verts[i] for i in tri]
@@ -47,250 +45,279 @@ for tri, m in zip(faces, mats):
             front_tris.append([(p[0], p[1]) for p in pts])
             for p in pts:
                 xs.append(p[0]); ys.append(p[1])
-x0, x1 = min(xs), max(xs)
-y0, y1 = min(ys), max(ys)
+x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
 pad = 22.0
-w_mm = (x1 - x0) + 2 * pad
-h_mm = (y1 - y0) + 2 * pad
+w_mm, h_mm = (x1 - x0) + 2 * pad, (y1 - y0) + 2 * pad
 W = 1024
 H = max(64, int(round(W * h_mm / w_mm)))
 im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
 d = ImageDraw.Draw(im)
-sx = (W - 1) / w_mm
-sy = (H - 1) / h_mm
+sx, sy = (W - 1) / w_mm, (H - 1) / h_mm
 for t in front_tris:
     poly = [((px - (x0 - pad)) * sx, (H - 1) - (py - (y0 - pad)) * sy) for px, py in t]
-    d.polygon(poly, fill=(245, 247, 250, 255))
+    d.polygon(poly, fill=(246, 248, 250, 255))
 im.save(r"{path}")
-print("Extracted logo:", im.size, "tris:", len(front_tris))
 """
     subprocess.run(["python", "-c", code], check=True)
     return path
 
 
-def make_polyester_mat(name, base_rgb=(0.028, 0.030, 0.034), rough=0.72, sheen=0.18):
-    """Smooth matte-satin Korean functional polyester gym-uniform fabric."""
+def make_deep_polyester_mat(name, base_rgb=(0.011, 0.012, 0.014), rough=0.78, sheen=0.14):
+    """Deep black functional Korean polyester fabric with subtle knit micro-bump."""
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nt = mat.node_tree
     bsdf = nt.nodes.get("Principled BSDF")
+    bsdf.inputs["Base Color"].default_value = (*base_rgb, 1.0)
     bsdf.inputs["Roughness"].default_value = rough
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = 0.14
     if "Sheen Weight" in bsdf.inputs:
         bsdf.inputs["Sheen Weight"].default_value = sheen
-    if "Specular IOR Level" in bsdf.inputs:
-        bsdf.inputs["Specular IOR Level"].default_value = 0.28
 
     tc = nt.nodes.new("ShaderNodeTexCoord")
     noise = nt.nodes.new("ShaderNodeTexNoise")
-    noise.inputs["Scale"].default_value = 320.0
+    noise.inputs["Scale"].default_value = 420.0
     noise.inputs["Detail"].default_value = 6.0
-    noise.inputs["Roughness"].default_value = 0.6
+    noise.inputs["Roughness"].default_value = 0.65
 
-    mr = nt.nodes.new("ShaderNodeMapRange")
-    mr.inputs["From Min"].default_value = 0.35
-    mr.inputs["From Max"].default_value = 0.65
-    mr.inputs["To Min"].default_value = 0.0
-    mr.inputs["To Max"].default_value = 0.22
-
-    mix = nt.nodes.new("ShaderNodeMix")
-    mix.data_type = 'RGBA'
-    mix.inputs[6].default_value = (*base_rgb, 1.0)
-    mix.inputs[7].default_value = (base_rgb[0] * 1.45, base_rgb[1] * 1.45, base_rgb[2] * 1.45, 1.0)
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.045
+    bump.inputs["Distance"].default_value = 0.002
 
     nt.links.new(tc.outputs["Object"], noise.inputs["Vector"])
-    nt.links.new(noise.outputs["Fac"], mr.inputs["Value"])
-    nt.links.new(mr.outputs["Result"], mix.inputs[0])
-    nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
+    nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
     return mat
 
 
-def _ellipse_ring(bm, cx, cy, z, rx, ry, segs=28, sq=0.15):
-    """Soft superellipse ring (slightly boxy/natural like a real T-shirt drape)."""
-    verts = []
-    for i in range(segs):
-        a = 2.0 * math.pi * i / segs
-        ca, sa = math.cos(a), math.sin(a)
-        # Mild squircle blend for natural flat front/back chest drape
-        p = 2.0 + sq * 2.0
-        sx = math.copysign(abs(ca) ** (2.0 / p), ca)
-        sy = math.copysign(abs(sa) ** (2.0 / p), sa)
-        verts.append(bm.verts.new((cx + rx * sx, cy + ry * sy, z)))
-    return verts
+def build_seamless_garment(body_obj, arm_obj, name, cut_planes, post_deform_fn, col,
+                           subdiv_levels=2, smooth_iters=14, thick_m=0.0032):
+    """Create a seamless, draped garment from body_obj via planar bisects + Subsurf + Smooth + custom drape."""
+    g = body_obj.copy()
+    g.data = body_obj.data.copy()
+    g.name = name
+    g.data.name = name + "_Mesh"
+    col.objects.link(g)
 
+    for mod in list(g.modifiers):
+        g.modifiers.remove(mod)
 
-def _loft_rings(bm, rings):
-    n = len(rings[0])
-    for r0, r1 in zip(rings[:-1], rings[1:]):
-        for i in range(n):
-            j = (i + 1) % n
-            bm.faces.new((r0[i], r0[j], r1[j], r1[i]))
-
-
-def build_polyester_tshirt(arm_obj, col):
-    """Build a clean relaxed all-black Korean polyester crewneck T-shirt centered on Extra_yellow's real torso."""
     bm = bmesh.new()
-    segs = 32
+    bm.from_mesh(g.data)
+    mw = g.matrix_world
+    mw_inv = mw.inverted()
 
-    # Measured Extra_yellow_Body torso cy: -0.108 (waist) .. -0.100 (chest) .. -0.066 (neck)
-    # y front reaches -0.229 at chest, back reaches +0.039 -> ry ~ 0.148 around cy=-0.102 gives clean clearance!
-    torso_spec = [
-        # (z, rx, ry, cy, sq)
-        (0.915, 0.218, 0.148, -0.108, 0.18),  # hangs cleanly OVER shorts waistband
-        (0.995, 0.214, 0.146, -0.109, 0.18),  # hip level
-        (1.095, 0.210, 0.144, -0.112, 0.18),  # waist (straight relaxed fit)
-        (1.205, 0.214, 0.148, -0.108, 0.20),  # lower chest
-        (1.315, 0.222, 0.152, -0.100, 0.22),  # full chest
-        (1.415, 0.232, 0.148, -0.092, 0.18),  # upper chest / shoulder line
-        (1.482, 0.216, 0.130, -0.078, 0.12),  # full shoulder coverage
-        (1.522, 0.104, 0.092, -0.066, 0.05),  # crewneck opening
-    ]
-    rings = [_ellipse_ring(bm, 0.0, cy, z, rx, ry, segs, sq) for (z, rx, ry, cy, sq) in torso_spec]
-    _loft_rings(bm, rings)
+    for p_co, p_no, clear_in, clear_out, region_fn in cut_planes:
+        l_co = mw_inv @ Vector(p_co)
+        l_no = (mw_inv.to_3x3() @ Vector(p_no)).normalized()
+        if region_fn is None:
+            geom = list(bm.verts) + list(bm.edges) + list(bm.faces)
+        else:
+            sel_v = {v for v in bm.verts if region_fn(mw @ v.co)}
+            sel_f = [f for f in bm.faces if any(v in sel_v for v in f.verts)]
+            sel_e = {e for f in sel_f for e in f.edges}
+            sel_v2 = {v for f in sel_f for v in f.verts}
+            geom = list(sel_v2) + list(sel_e) + sel_f
+        if geom:
+            bmesh.ops.bisect_plane(
+                bm, geom=geom, plane_co=l_co, plane_no=l_no,
+                clear_inner=clear_in, clear_outer=clear_out
+            )
 
-    # Ribbed crewneck collar rim
-    collar_spec = [
-        (1.512, 0.108, 0.095, -0.066),
-        (1.534, 0.100, 0.088, -0.066),
-        (1.536, 0.087, 0.077, -0.066),
-        (1.515, 0.085, 0.075, -0.066),
-    ]
-    c_rings = [_ellipse_ring(bm, 0.0, cy, z, rx, ry, segs, 0.04) for (z, rx, ry, cy) in collar_spec]
-    _loft_rings(bm, c_rings)
+    loose = [v for v in bm.verts if not v.link_faces]
+    if loose:
+        bmesh.ops.delete(bm, geom=loose, context='VERTS')
 
-    # Smooth set-in short sleeves following upperarm_l/r cleanly (tucked flush into shoulder!)
-    for side in ("l", "r"):
+    # Keep only the largest connected island (removes any tiny chin/neck stray speck)
+    visited = set()
+    islands = []
+    for v in bm.verts:
+        if v in visited:
+            continue
+        stack, comp = [v], []
+        visited.add(v)
+        while stack:
+            cur = stack.pop()
+            comp.append(cur)
+            for e in cur.link_edges:
+                ov = e.other_vert(cur)
+                if ov not in visited:
+                    visited.add(ov)
+                    stack.append(ov)
+        islands.append(comp)
+    if len(islands) > 1:
+        islands.sort(key=len, reverse=True)
+        drop_v = [v for isl in islands[1:] for v in isl]
+        bmesh.ops.delete(bm, geom=drop_v, context='VERTS')
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(g.data)
+    bm.free()
+
+    # Subdivide + smooth to convert faceted body into smooth, natural draped fabric!
+    bpy.context.view_layer.objects.active = g
+    g.select_set(True)
+
+    sub = g.modifiers.new("Subsurf", 'SUBSURF')
+    sub.levels = subdiv_levels
+    sub.render_levels = subdiv_levels
+    bpy.ops.object.modifier_apply(modifier=sub.name)
+
+    sm = g.modifiers.new("SmoothDrape", 'SMOOTH')
+    sm.factor = 0.5
+    sm.iterations = smooth_iters
+    sm.use_z = False
+    bpy.ops.object.modifier_apply(modifier=sm.name)
+
+    # Apply custom garment shaping (relaxed drape, U-neckline dip, loose hem/sleeves/legs)
+    bm = bmesh.new()
+    bm.from_mesh(g.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    post_deform_fn(bm, mw, mw_inv)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(g.data)
+    bm.free()
+
+    # Light final smooth pass after drape shaping
+    sm2 = g.modifiers.new("SmoothFinal", 'SMOOTH')
+    sm2.factor = 0.45
+    sm2.iterations = 5
+    sm2.use_z = False
+    bpy.ops.object.modifier_apply(modifier=sm2.name)
+
+    # Smooth shading
+    for p in g.data.polygons:
+        p.use_smooth = True
+
+    # Transfer clean 52-bone weights from body_obj
+    g.vertex_groups.clear()
+    for vg in body_obj.vertex_groups:
+        g.vertex_groups.new(name=vg.name)
+    dt = g.modifiers.new("Weights", 'DATA_TRANSFER')
+    dt.object = body_obj
+    dt.use_vert_data = True
+    dt.data_types_verts = {'VGROUP_WEIGHTS'}
+    dt.vert_mapping = 'POLYINTERP_NEAREST'
+    bpy.ops.object.modifier_apply(modifier=dt.name)
+    g.select_set(False)
+
+    # Bind armature + thin fabric solidify
+    arm_mod = g.modifiers.new("Armature", 'ARMATURE')
+    arm_mod.object = arm_obj
+
+    sol = g.modifiers.new("FabricThickness", 'SOLIDIFY')
+    sol.thickness = thick_m / max(arm_obj.scale.x, 1e-4)
+    sol.offset = 1.0
+    sol.use_rim = True
+
+    g.data.materials.clear()
+    return g
+
+
+def build_tshirt(body_obj, arm_obj, col):
+    """Seamless relaxed black polyester crewneck T-shirt with U-neck & natural loose sleeves."""
+    # Get upperarm bone axes for clean perpendicular sleeve cuts (~17cm down from shoulder)
+    sleeve_planes = []
+    for side, sgn in (("l", 1.0), ("r", -1.0)):
         b = arm_obj.data.bones[f"upperarm_{side}"]
         p_head = arm_obj.matrix_world @ b.head_local
         p_tail = arm_obj.matrix_world @ b.tail_local
         axis = (p_tail - p_head).normalized()
-        ref = Vector((0.0, 0.0, 1.0)) if abs(axis.z) < 0.9 else Vector((0.0, 1.0, 0.0))
-        u_vec = axis.cross(ref).normalized()
-        v_vec = axis.cross(u_vec).normalized()
+        cut_pt = p_head + axis * 0.170
+        # Only bisect arm geometry (never touch torso!)
+        sleeve_planes.append((cut_pt, axis, False, True, lambda p, s=sgn: p.x * s > 0.19))
 
-        s_segs = 24
-        sleeve_stations = [
-            (-0.045, 0.064, 0.066),  # tucked well inside shoulder slope
-            ( 0.010, 0.072, 0.074),  # armhole seam
-            ( 0.080, 0.076, 0.078),  # mid upper arm
-            ( 0.152, 0.076, 0.078),  # relaxed open short-sleeve cuff
-            ( 0.188, 0.077, 0.079),  # sleeve hem
-        ]
-        s_rings = []
-        for dist, ru, rv in sleeve_stations:
-            center = p_head + axis * dist + Vector((0.0, -0.008, -0.016))
-            ring = []
-            for i in range(s_segs):
-                a = 2.0 * math.pi * i / s_segs
-                pt = center + u_vec * (ru * math.cos(a)) + v_vec * (rv * math.sin(a))
-                ring.append(bm.verts.new(pt))
-            s_rings.append(ring)
-        _loft_rings(bm, s_rings)
-
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    mesh = bpy.data.meshes.new("Extra_yellow_Uniform_Tee_Mesh")
-    bm.to_mesh(mesh)
-    bm.free()
-    for p in mesh.polygons:
-        p.use_smooth = True
-
-    obj = bpy.data.objects.new("Extra_yellow_Uniform_Tee", mesh)
-    col.objects.link(obj)
-    sol = obj.modifiers.new("FabricThickness", 'SOLIDIFY')
-    sol.thickness = 0.005
-    sol.offset = -1.0
-    sol.use_rim = True
-    return obj
-
-
-def build_polyester_shorts(arm_obj, col):
-    """Build relaxed all-black Korean polyester 5-bu gym shorts centered on Extra_yellow's real pelvis/thighs."""
-    bm = bmesh.new()
-    segs = 28
-
-    # Hip/waist block centered on Extra_yellow's real pelvis cy ~ -0.100
-    waist_spec = [
-        (1.025, 0.176, 0.122, -0.106),  # tucked cleanly under T-shirt hem
-        (0.985, 0.184, 0.128, -0.106),
-        (0.935, 0.194, 0.134, -0.103),
-        (0.885, 0.202, 0.138, -0.098),
-        (0.835, 0.202, 0.138, -0.096),  # crotch level
+    # Clean crewneck opening + straight bottom hem covering shorts waistband
+    neck_no = Vector((0.0, 0.22, 1.0)).normalized()
+    cut_planes = [
+        ((0.0, 0.0, 0.935), (0.0, 0.0, 1.0), True, False, None),   # straight bottom hem
+        ((0.0, -0.075, 1.508), neck_no, False, True, None),        # natural crewneck opening
+        *sleeve_planes,
     ]
-    w_rings = [_ellipse_ring(bm, 0.0, cy, z, rx, ry, segs, 0.12) for (z, rx, ry, cy) in waist_spec]
-    _loft_rings(bm, w_rings)
-    bm.faces.new(w_rings[-1][::-1])
 
-    # Two wide relaxed leg tubes following thigh_l/r cleanly down above the knee
-    for side in ("l", "r"):
-        b = arm_obj.data.bones[f"thigh_{side}"]
-        p_head = arm_obj.matrix_world @ b.head_local
-        p_tail = arm_obj.matrix_world @ b.tail_local
-        axis = (p_tail - p_head).normalized()
-        ref = Vector((0.0, 1.0, 0.0))
-        u_vec = axis.cross(ref).normalized()
-        v_vec = axis.cross(u_vec).normalized()
+    def drape_tee(bm, mw, mw_inv):
+        # Precompute actual upperarm bone segments so sleeve outward direction is 100% exact!
+        arm_segs = {}
+        for side, sgn in (("l", 1.0), ("r", -1.0)):
+            b = arm_obj.data.bones[f"upperarm_{side}"]
+            arm_segs[sgn] = (arm_obj.matrix_world @ b.head_local, arm_obj.matrix_world @ b.tail_local)
 
-        l_segs = 24
-        leg_stations = [
-            (-0.025, 0.118, 0.128),
-            ( 0.085, 0.116, 0.126),
-            ( 0.215, 0.114, 0.122),
-            ( 0.345, 0.113, 0.120),  # clean wide leg opening above knee
-        ]
-        l_rings = []
-        for dist, ru, rv in leg_stations:
-            center = p_head + axis * dist + Vector((0.0, -0.036, 0.0))
-            ring = []
-            for i in range(l_segs):
-                a = 2.0 * math.pi * i / l_segs
-                pt = center + u_vec * (ru * math.cos(a)) + v_vec * (rv * math.sin(a))
-                ring.append(bm.verts.new(pt))
-            l_rings.append(ring)
-        _loft_rings(bm, l_rings)
+        for v in bm.verts:
+            wp = mw @ v.co
+            wn = (mw.to_3x3() @ v.normal).normalized()
+            if abs(wp.x) > 0.17:
+                p0, p1 = arm_segs[1.0 if wp.x > 0 else -1.0]
+                d = p1 - p0
+                t = max(0.0, min(1.0, (wp - p0).dot(d) / max(d.length_squared, 1e-6)))
+                ref_pt = p0 + d * t
+            else:
+                ref_pt = Vector((0.0, -0.100, wp.z))
+            if (wp - ref_pt).dot(wn) < 0:
+                wn = -wn
+            # Generous base clearance so body never pokes through anywhere
+            push = 0.024
+            # Relax waist & hip (z = 0.935..1.28) into a straight regular-fit T-shirt drape over shorts!
+            if 0.935 <= wp.z <= 1.28 and abs(wp.x) < 0.22:
+                waist_t = 1.0 - abs(wp.z - 1.08) / 0.22
+                waist_t = max(0.0, waist_t)
+                push += 0.032 * waist_t
+                if wp.z < 1.05:
+                    push += 0.016 * (1.05 - wp.z) / 0.115
+            # Loosen short-sleeve cuffs gently around upper arms
+            if abs(wp.x) > 0.18:
+                arm_t = min(1.0, (abs(wp.x) - 0.18) / 0.15)
+                push += 0.022 * arm_t
+                wp.z -= 0.006 * arm_t
+            # Subtle organic fabric drape ripple near lower hem (keeps it looking like real cloth!)
+            if wp.z < 1.15 and abs(wp.x) < 0.22:
+                ang = math.atan2(wp.y + 0.105, wp.x)
+                hem_t = max(0.0, (1.15 - wp.z) / 0.22)
+                push += 0.0028 * hem_t * math.sin(ang * 5.0 + 0.6)
+            wp = wp + wn * push
+            v.co = mw_inv @ wp
 
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    mesh = bpy.data.meshes.new("Extra_yellow_Uniform_Shorts_Mesh")
-    bm.to_mesh(mesh)
-    bm.free()
-    for p in mesh.polygons:
-        p.use_smooth = True
-
-    obj = bpy.data.objects.new("Extra_yellow_Uniform_Shorts", mesh)
-    col.objects.link(obj)
-    sol = obj.modifiers.new("ShortsThickness", 'SOLIDIFY')
-    sol.thickness = 0.005
-    sol.offset = -1.0
-    sol.use_rim = True
-    return obj
-
-
-def add_mint_side_tab(arm_obj, col):
-    """Small mint/aqua woven brand tag on the left hip of the black shorts (matching reference!)."""
-    bm = bmesh.new()
-    bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Diagonal((0.008, 0.014, 0.028, 1.0)))
-    mesh = bpy.data.meshes.new("Shorts_MintTab_Mesh")
-    bm.to_mesh(mesh)
-    bm.free()
-    tab = bpy.data.objects.new("Extra_yellow_Shorts_MintTab", mesh)
-    col.objects.link(tab)
-    mat = make_polyester_mat("Shorts_MintTab_Mat", (0.14, 0.78, 0.64), rough=0.55, sheen=0.1)
-    tab.data.materials.append(mat)
-    tab.parent = arm_obj
-    tab.parent_type = 'BONE'
-    tab.parent_bone = "pelvis"
-    bpy.context.view_layer.update()
-    tab.matrix_world = Matrix.Translation(Vector((0.214, -0.098, 0.900)))
-    return tab
+    return build_seamless_garment(
+        body_obj, arm_obj, "Extra_yellow_Uniform_Tee",
+        cut_planes=cut_planes, post_deform_fn=drape_tee, col=col,
+        subdiv_levels=2, smooth_iters=16, thick_m=0.0032
+    )
 
 
-def add_logo_decal(name, target_obj, arm_obj, parent_bone, ray_origin, width_m, mat_logo, col, rot_z_deg=0.0):
-    """Raycast onto target_obj from front (-Y) and place a flush curved-free logo decal."""
-    bpy.context.view_layer.update()
-    deps = bpy.context.evaluated_depsgraph_get()
-    ev = target_obj.evaluated_get(deps)
-    hit, hit_loc, _, _ = ev.ray_cast(ray_origin, Vector((0.0, 1.0, 0.0)))
-    surf_pt = (ev.matrix_world @ hit_loc) if hit else Vector((ray_origin.x, -0.25, ray_origin.z))
+def build_shorts(body_obj, arm_obj, col):
+    """Seamless relaxed black polyester 5-bu gym shorts with natural Y-inseam & wide legs."""
+    cut_planes = [
+        ((0.0, 0.0, 0.565), (0.0, 0.0, 1.0), True, False, None),   # clean above-knee cuffs
+        ((0.0, 0.0, 1.020), (0.0, 0.0, 1.0), False, True, None),   # elastic waistband top
+        ((0.36, 0.0, 0.80), (1.0, 0.0, 0.0), False, True, None),   # guard against hands/wrists
+        ((-0.36, 0.0, 0.80), (1.0, 0.0, 0.0), True, False, None),
+    ]
 
-    # Read texture aspect ratio
+    def drape_shorts(bm, mw, mw_inv):
+        for v in bm.verts:
+            wp = mw @ v.co
+            wn = (mw.to_3x3() @ v.normal).normalized()
+            # Keep waist tucked under tee, flare leg openings gently outward (relaxed A-line 5-bu!)
+            if wp.z > 0.94:
+                push = 0.018
+            else:
+                leg_t = max(0.0, min(1.0, (0.94 - wp.z) / 0.375))
+                push = 0.022 + 0.026 * leg_t
+                # Subtle natural cloth fold on relaxed thighs
+                ang = math.atan2(wp.y + 0.095, wp.x - (0.11 if wp.x > 0 else -0.11))
+                push += 0.0022 * leg_t * math.sin(ang * 4.0)
+            wp = wp + wn * push
+            v.co = mw_inv @ wp
+
+    return build_seamless_garment(
+        body_obj, arm_obj, "Extra_yellow_Uniform_Shorts",
+        cut_planes=cut_planes, post_deform_fn=drape_shorts, col=col,
+        subdiv_levels=2, smooth_iters=18, thick_m=0.0032
+    )
+
+
+def add_curved_logo(name, target_obj, arm_obj, parent_bone, center_xz, width_m, mat_logo, col):
+    """Create a subdivided quad and Shrinkwrap it cleanly onto target_obj so it hugs curved fabric!"""
     tex_img = None
     for n in mat_logo.node_tree.nodes:
         if n.type == 'TEX_IMAGE' and n.image:
@@ -300,53 +327,65 @@ def add_logo_decal(name, target_obj, arm_obj, parent_bone, ray_origin, width_m, 
     h_m = width_m / aspect
 
     bm = bmesh.new()
-    v1 = bm.verts.new((-width_m / 2, 0.0, -h_m / 2))
-    v2 = bm.verts.new((width_m / 2, 0.0, -h_m / 2))
-    v3 = bm.verts.new((width_m / 2, 0.0, h_m / 2))
-    v4 = bm.verts.new((-width_m / 2, 0.0, h_m / 2))
-    f = bm.faces.new((v1, v2, v3, v4))
+    nx, nz = 16, 4
+    verts = []
+    for iz in range(nz + 1):
+        row = []
+        vz = center_xz[1] + (iz / nz - 0.5) * h_m
+        for ix in range(nx + 1):
+            vx = center_xz[0] + (ix / nx - 0.5) * width_m
+            row.append(bm.verts.new((vx, -0.35, vz)))
+        verts.append(row)
     uv = bm.loops.layers.uv.verify()
-    for loop, co in zip(f.loops, [(0, 0), (1, 0), (1, 1), (0, 1)]):
-        loop[uv].uv = co
+    for iz in range(nz):
+        for ix in range(nx):
+            f = bm.faces.new((verts[iz][ix], verts[iz][ix + 1], verts[iz + 1][ix + 1], verts[iz + 1][ix]))
+            uvs = [
+                (ix / nx, iz / nz),
+                ((ix + 1) / nx, iz / nz),
+                ((ix + 1) / nx, (iz + 1) / nz),
+                (ix / nx, (iz + 1) / nz),
+            ]
+            for loop, co in zip(f.loops, uvs):
+                loop[uv].uv = co
     mesh = bpy.data.meshes.new(name + "_Mesh")
     bm.to_mesh(mesh)
     bm.free()
+    for p in mesh.polygons:
+        p.use_smooth = True
 
     obj = bpy.data.objects.new(name, mesh)
     col.objects.link(obj)
     obj.data.materials.append(mat_logo)
-    obj.parent = arm_obj
-    obj.parent_type = 'BONE'
-    obj.parent_bone = parent_bone
-    bpy.context.view_layer.update()
-    obj.matrix_world = (
-        Matrix.Translation(Vector((surf_pt.x, surf_pt.y - 0.010, surf_pt.z)))
-        @ Matrix.Rotation(math.radians(rot_z_deg), 4, 'Z')
-    )
-    return obj
 
+    # Project along +Y onto the garment surface so it curves 100% flush with zero clipping!
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    sw = obj.modifiers.new("HugFabric", 'SHRINKWRAP')
+    sw.target = target_obj
+    sw.wrap_method = 'PROJECT'
+    sw.use_project_y = True
+    sw.use_positive_direction = True
+    sw.use_negative_direction = False
+    sw.offset = 0.0022
+    bpy.ops.object.modifier_apply(modifier=sw.name)
 
-def transfer_weights_and_bind(garment_obj, body_obj, arm_obj):
-    garment_obj.parent = arm_obj
-    garment_obj.matrix_parent_inverse = arm_obj.matrix_world.inverted()
-    for vg in body_obj.vertex_groups:
-        garment_obj.vertex_groups.new(name=vg.name)
-
-    dt = garment_obj.modifiers.new("WeightTransfer", 'DATA_TRANSFER')
-    dt.object = body_obj
+    # Transfer bone weights from target_obj so logo deforms seamlessly with fabric!
+    for vg in target_obj.vertex_groups:
+        obj.vertex_groups.new(name=vg.name)
+    dt = obj.modifiers.new("Weights", 'DATA_TRANSFER')
+    dt.object = target_obj
     dt.use_vert_data = True
     dt.data_types_verts = {'VGROUP_WEIGHTS'}
     dt.vert_mapping = 'POLYINTERP_NEAREST'
-
-    bpy.context.view_layer.objects.active = garment_obj
-    garment_obj.select_set(True)
     bpy.ops.object.modifier_apply(modifier=dt.name)
-    garment_obj.select_set(False)
+    obj.select_set(False)
 
-    arm_mod = garment_obj.modifiers.new("Armature", 'ARMATURE')
+    obj.parent = arm_obj
+    obj.matrix_parent_inverse = arm_obj.matrix_world.inverted()
+    arm_mod = obj.modifiers.new("Armature", 'ARMATURE')
     arm_mod.object = arm_obj
-    with bpy.context.temp_override(object=garment_obj):
-        bpy.ops.object.modifier_move_to_index(modifier=arm_mod.name, index=0)
+    return obj
 
 
 def main():
@@ -384,19 +423,15 @@ def main():
     body.matrix_parent_inverse.identity()
     bpy.context.view_layer.update()
 
-    # All-black functional polyester top & bottom
-    mat_black_tee = make_polyester_mat("GymUniform_PolyBlack_Tee", (0.032, 0.034, 0.038), rough=0.70, sheen=0.22)
-    mat_black_shorts = make_polyester_mat("GymUniform_PolyBlack_Shorts", (0.026, 0.028, 0.032), rough=0.74, sheen=0.18)
+    # Deep matte-satin black polyester top & bottom
+    mat_black_tee = make_deep_polyester_mat("GymUniform_PolyBlack_Tee", (0.011, 0.012, 0.014), rough=0.76, sheen=0.14)
+    mat_black_shorts = make_deep_polyester_mat("GymUniform_PolyBlack_Shorts", (0.009, 0.010, 0.012), rough=0.80, sheen=0.12)
 
-    tee = build_polyester_tshirt(arm, col)
+    tee = build_tshirt(body, arm, col)
     tee.data.materials.append(mat_black_tee)
-    transfer_weights_and_bind(tee, body, arm)
 
-    shorts = build_polyester_shorts(arm, col)
+    shorts = build_shorts(body, arm, col)
     shorts.data.materials.append(mat_black_shorts)
-    transfer_weights_and_bind(shorts, body, arm)
-
-    add_mint_side_tab(arm, col)
 
     # Crisp white WATCH COACH logo material (exact info-sign lettering!)
     mat_logo = bpy.data.materials.new("GymUniform_WatchCoach_Logo")
@@ -411,16 +446,9 @@ def main():
     nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
     nt.links.new(tex.outputs["Alpha"], bsdf.inputs["Alpha"])
 
-    # 1) Center chest logo (bold, clean — matching reference!)
-    add_logo_decal(
-        "Extra_yellow_Chest_Logo", tee, arm, "spine_02",
-        Vector((0.0, -1.0, 1.315)), width_m=0.215, mat_logo=mat_logo, col=col, rot_z_deg=0.0
-    )
-    # 2) Small left-thigh lower-hem logo on the shorts (matching reference!)
-    add_logo_decal(
-        "Extra_yellow_Shorts_Logo", shorts, arm, "thigh_l",
-        Vector((0.148, -1.0, 0.642)), width_m=0.082, mat_logo=mat_logo, col=col, rot_z_deg=14.0
-    )
+    # Shrinkwrap both logos flush onto curved fabric!
+    add_curved_logo("Extra_yellow_Chest_Logo", tee, arm, "spine_02", (0.0, 1.315), 0.200, mat_logo, col)
+    add_curved_logo("Extra_yellow_Shorts_Logo", shorts, arm, "thigh_l", (0.165, 0.635), 0.068, mat_logo, col)
 
     # Studio floor + lighting + camera
     bm_f = bmesh.new()
@@ -430,7 +458,7 @@ def main():
     bm_f.free()
     floor = bpy.data.objects.new("StudioFloor", fmesh)
     scene.collection.objects.link(floor)
-    floor.data.materials.append(make_polyester_mat("StudioFloor_Mat", (0.34, 0.36, 0.39), rough=0.85, sheen=0.0))
+    floor.data.materials.append(make_deep_polyester_mat("StudioFloor_Mat", (0.36, 0.38, 0.41), rough=0.88, sheen=0.0))
 
     def add_light(name, pos, tgt, energy, size, col_rgb=(1.0, 1.0, 1.0)):
         ld = bpy.data.lights.new(name, 'AREA')
@@ -442,15 +470,15 @@ def main():
         lo.location = pos
         lo.rotation_euler = (Vector(tgt) - lo.location).to_track_quat('-Z', 'Y').to_euler()
 
-    add_light("Key", (1.6, -2.5, 2.4), (0, -0.1, 1.05), 260, 1.4, (1.0, 0.98, 0.95))
-    add_light("Fill", (-1.8, -1.7, 1.6), (0, -0.1, 1.0), 110, 2.0, (0.88, 0.94, 1.0))
-    add_light("Rim", (0.2, 2.2, 2.3), (0, -0.1, 1.15), 180, 1.2, (1.0, 1.0, 1.0))
+    add_light("Key", (1.6, -2.5, 2.4), (0, -0.1, 1.05), 210, 1.4, (1.0, 0.98, 0.95))
+    add_light("Fill", (-1.8, -1.7, 1.6), (0, -0.1, 1.0), 80, 2.0, (0.88, 0.94, 1.0))
+    add_light("Rim", (0.2, 2.2, 2.3), (0, -0.1, 1.15), 160, 1.2, (1.0, 1.0, 1.0))
 
     cam_d = bpy.data.cameras.new("PreviewCam")
     cam_d.lens = 52
     cam = bpy.data.objects.new("PreviewCam", cam_d)
     scene.collection.objects.link(cam)
-    cam.location = (0.72, -2.75, 1.08)
+    cam.location = (0.68, -2.75, 1.08)
     cam.rotation_euler = (Vector((0.0, -0.10, 0.96)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
     scene.camera = cam
 
@@ -458,13 +486,13 @@ def main():
     scene.world = world
     world.use_nodes = True
     bg = world.node_tree.nodes.get("Background")
-    bg.inputs[0].default_value = (0.26, 0.28, 0.31, 1.0)
-    bg.inputs[1].default_value = 0.80
+    bg.inputs[0].default_value = (0.30, 0.32, 0.35, 1.0)
+    bg.inputs[1].default_value = 0.70
 
     scene.render.engine = 'BLENDER_EEVEE'
     scene.eevee.taa_render_samples = 24
     scene.view_settings.view_transform = 'AgX'
-    scene.view_settings.exposure = -0.20
+    scene.view_settings.exposure = -0.25
     scene.render.resolution_x = 768
     scene.render.resolution_y = 1024
     scene.render.filepath = PREVIEW_OUT
