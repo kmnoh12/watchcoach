@@ -206,16 +206,57 @@ group("North • sash and street view")
 for x,z,w,h in [(0,.47,3.3,.94),(0,2.28,3.3,.24),(-1.48,1.55,.34,1.22),(1.16,1.55,.98,1.22)]:
     box("Window reveal",(x,2.65,z),(w,.1,h),paper)
 box("Window board",(-.32,2.54,.94),(2.08,.18,.04),trim)
-box("Outside sky",(-.3,4.7,1.9),(8,.04,6),sky)
-for i in range(9):
-    x=-3+i*.72
-    h=random.uniform(1,2.1)
-    facade=paint("Hazy facade "+str(i),random.choice(["b5c3c3","c4c9bf","bec8c8"]),.8,0,.64)
-    window_tint=paint("Hazy glazing "+str(i),"99b0b7",.48,0,.70)
-    box("Distant apartment",(x,4.1,h/2),(.62,.2,h),facade,.005)
-    for j in range(3):
-        for k in range(4):
-            box("Distant glazing",(x-.19+j*.19,3.994,h-.12-k*.29),(.11,.009,.13),window_tint,.001)
+def gym_sky_material():
+    m=bpy.data.materials.new("D4win_SkyBackdrop")
+    m.use_nodes=True
+    tree=m.node_tree
+    bsdf=tree.nodes.get("Principled BSDF")
+    bsdf.inputs["Base Color"].default_value=(0.0,0.0,0.0,1.0)
+    bsdf.inputs["Roughness"].default_value=1.0
+    bsdf.inputs["Specular IOR Level"].default_value=0.0
+    bsdf.inputs["Emission Strength"].default_value=1.85
+    geom=tree.nodes.new("ShaderNodeNewGeometry")
+    sep=tree.nodes.new("ShaderNodeSeparateXYZ")
+    mr_z=tree.nodes.new("ShaderNodeMapRange")
+    mr_z.inputs["From Min"].default_value=-5.0
+    mr_z.inputs["From Max"].default_value=2.5
+    mr_z.inputs["To Min"].default_value=0.0
+    mr_z.inputs["To Max"].default_value=1.0
+    ramp=tree.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position=0.0
+    ramp.color_ramp.elements[0].color=(0.91,0.94,0.97,1.0)
+    ramp.color_ramp.elements[1].position=1.0
+    ramp.color_ramp.elements[1].color=(0.48,0.70,0.94,1.0)
+    mid=ramp.color_ramp.elements.new(0.38)
+    mid.color=(0.70,0.83,0.96,1.0)
+    vmul=tree.nodes.new("ShaderNodeVectorMath")
+    vmul.operation="MULTIPLY"
+    vmul.inputs[1].default_value=(0.12,0.022,0.38)
+    noise=tree.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value=1.05
+    noise.inputs["Detail"].default_value=5.0
+    noise.inputs["Roughness"].default_value=0.56
+    mr_c=tree.nodes.new("ShaderNodeMapRange")
+    mr_c.inputs["From Min"].default_value=0.44
+    mr_c.inputs["From Max"].default_value=0.72
+    mr_c.inputs["To Min"].default_value=0.0
+    mr_c.inputs["To Max"].default_value=0.72
+    mix=tree.nodes.new("ShaderNodeMix")
+    mix.data_type="RGBA"
+    mix.inputs[7].default_value=(0.98,0.99,1.0,1.0)
+    tree.links.new(geom.outputs["Position"],sep.inputs["Vector"])
+    tree.links.new(sep.outputs["Z"],mr_z.inputs["Value"])
+    tree.links.new(mr_z.outputs["Result"],ramp.inputs["Fac"])
+    tree.links.new(geom.outputs["Position"],vmul.inputs[0])
+    tree.links.new(vmul.outputs["Vector"],noise.inputs["Vector"])
+    tree.links.new(noise.outputs["Fac"],mr_c.inputs["Value"])
+    tree.links.new(mr_c.outputs["Result"],mix.inputs[0])
+    tree.links.new(ramp.outputs["Color"],mix.inputs[6])
+    tree.links.new(mix.outputs[2],bsdf.inputs["Emission Color"])
+    return m
+
+gym_sky=gym_sky_material()
+box("D4win_SkyBackdrop",(-0.3,26.0,9.5),(80.0,0.2,36.0),gym_sky)
 for x,y in [(-.815,2.595),(.175,2.55)]:
     glass=paint("Clear float glass","e0e9eb",.14,.18)
     tree=glass.node_tree
