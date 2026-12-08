@@ -233,7 +233,7 @@ def cylindrical_uv_wrap(mesh_obj):
         for loop in face.loops:
             co = loop.vert.co
             angle = math.atan2(co.y, co.x)
-            u = ((angle + math.pi) / (2.0 * math.pi) + 0.08) % 1.0
+            u = ((angle + math.pi) / (2.0 * math.pi) - 0.085) % 1.0
             v = (co.z - z_min) / z_span
             raw_us.append(u)
             vs.append(v)
