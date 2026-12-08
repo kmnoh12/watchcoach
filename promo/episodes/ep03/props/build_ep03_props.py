@@ -874,6 +874,45 @@ def main():
         mod_bool.solver = 'EXACT'
         mod_bool.object = cutter
 
+        # Dispenser water stream cylinder: same water material, top at nozzle z_nozzle=0.42m,
+        # bottom automatically stops 1mm ABOVE the rising water surface (zero overlap below surface!)
+        z_nozzle = 0.420
+        bm_st = bmesh.new()
+        bmesh.ops.create_cone(
+            bm_st, cap_ends=True, cap_tris=False, segments=20,
+            radius1=0.0042, radius2=0.0048, depth=1.0
+        )
+        # Shift so top is at local z = 0.0 and bottom is at local z = -1.0
+        for v in bm_st.verts:
+            v.co.z -= 0.5
+        st_mesh = bpy.data.meshes.new("Water_Stream_Mesh")
+        bm_st.to_mesh(st_mesh)
+        bm_st.free()
+        for poly in st_mesh.polygons:
+            poly.use_smooth = True
+        stream = bpy.data.objects.new("Water_Stream", st_mesh)
+        col_wb.objects.link(stream)
+        stream.parent = root_wb
+        stream.location = (0.0, 0.0, z_nozzle)
+        stream.data.materials.append(mat_water)
+
+        # Non-scripted driver: scale.z = (z_nozzle - (z_min + 0.001)) - (z_max - z_min) * fill_level
+        fc_st = stream.driver_add("scale", 2)
+        drv_st = fc_st.driver
+        drv_st.type = 'AVERAGE'
+        var_st = drv_st.variables.new()
+        var_st.name = "fill"
+        var_st.targets[0].id = root_wb
+        var_st.targets[0].data_path = '["fill_level"]'
+        fmod_st = fc_st.modifiers.new('GENERATOR')
+        fmod_st.mode = 'POLYNOMIAL'
+        fmod_st.poly_order = 1
+        fmod_st.coefficients = (z_nozzle - (z_min + 0.001), -(z_max - z_min))
+
+        # Hidden by default while cap is on in the prop pack; unhide (+ hide bottle_cap) when pouring!
+        stream.hide_viewport = True
+        stream.hide_render = True
+
     # 3. Build organic Boxer Briefs + Soap Foam prop
     col_uw, root_uw = build_boxer_briefs_and_foam()
 
