@@ -804,8 +804,8 @@ def main():
     ])
 
     # --- 2L Water Bottle ---
-    mat_pet = make_clear_pet_mat("WaterBottle_PET_Clear", tint=(0.90, 0.97, 1.0), base_alpha=0.13, edge_alpha=0.70, roughness=0.04)
-    mat_water = make_clear_pet_mat("WaterBottle_Inner_Water", tint=(0.74, 0.91, 1.0), base_alpha=0.18, edge_alpha=0.48, roughness=0.03)
+    mat_pet = make_clear_pet_mat("WaterBottle_PET_Clear", tint=(0.93, 0.98, 1.0), base_alpha=0.08, edge_alpha=0.56, roughness=0.03)
+    mat_water = make_clear_pet_mat("WaterBottle_Inner_Water", tint=(0.86, 0.96, 1.0), base_alpha=0.055, edge_alpha=0.32, roughness=0.015)
     mat_cap = make_pbr_mat("WaterBottle_Cap_Blue", (0.05, 0.34, 0.82), roughness=0.28, coat=0.25)
     mat_wb_lbl = make_image_decal_mat("WaterBottle_Korean_Label", os.path.join(TEX_DIR, "water_bottle_label.png"), roughness=0.24, use_alpha=False)
 
@@ -822,9 +822,57 @@ def main():
     ])
 
     # Project cylindrical UV onto label_band so '맑은샘물 2L' wraps cleanly facing -Y
+    water_mesh = None
     for m in meshes_wb:
         if "label_band" in m.name.lower():
             cylindrical_uv_wrap(m)
+        if "water_inner" in m.name.lower() or "water_vol" in m.name.lower():
+            water_mesh = m
+
+    # Animatable rising water fill rig: keyframe Root_WaterBottle2L["fill_level"] (0.0 = empty .. 1.0 = full)
+    if water_mesh is not None:
+        z_min, z_max = 0.004, 0.252
+        root_wb["fill_level"] = 0.84
+        ui = root_wb.id_properties_ui("fill_level")
+        ui.update(min=0.0, max=1.0, soft_min=0.0, soft_max=1.0, description="Water fill level (0=empty, 1=full)")
+
+        bm_cut = bmesh.new()
+        bmesh.ops.create_cube(bm_cut, size=1.0)
+        # Scale cutter to 0.16 x 0.16 x 0.32 with its bottom face at local z = 0
+        for v in bm_cut.verts:
+            v.co.x *= 0.16
+            v.co.y *= 0.16
+            v.co.z = (v.co.z + 0.5) * 0.32
+        cut_mesh = bpy.data.meshes.new("Water_Fill_Cutter_Mesh")
+        bm_cut.to_mesh(cut_mesh)
+        bm_cut.free()
+        cutter = bpy.data.objects.new("Water_Fill_Cutter", cut_mesh)
+        col_wb.objects.link(cutter)
+        cutter.parent = root_wb
+        cutter.location = (0.0, 0.0, z_min + 0.84 * (z_max - z_min))
+        cutter.display_type = 'WIRE'
+        cutter.hide_viewport = True
+        cutter.hide_render = True
+
+        # Non-scripted AVERAGE driver + linear GENERATOR modifier (works even without autoexec!)
+        fc_z = cutter.driver_add("location", 2)
+        drv_z = fc_z.driver
+        drv_z.type = 'AVERAGE'
+        var_z = drv_z.variables.new()
+        var_z.name = "fill"
+        var_z.targets[0].id = root_wb
+        var_z.targets[0].data_path = '["fill_level"]'
+        fmod = fc_z.modifiers.new('GENERATOR')
+        fmod.mode = 'POLYNOMIAL'
+        fmod.poly_order = 1
+        fmod.coefficients = (z_min, z_max - z_min)
+
+        # Boolean DIFFERENCE slices water_inner cleanly at a flat horizontal surface
+        # At fill_level=0.0, cutter bottom sits at z=0.004 (< water bottom 0.006), cleanly emptying the bottle.
+        mod_bool = water_mesh.modifiers.new(name="WaterFillSlice", type='BOOLEAN')
+        mod_bool.operation = 'DIFFERENCE'
+        mod_bool.solver = 'EXACT'
+        mod_bool.object = cutter
 
     # 3. Build organic Boxer Briefs + Soap Foam prop
     col_uw, root_uw = build_boxer_briefs_and_foam()
