@@ -69,7 +69,8 @@ for a in (gpa, pt):
 
 with np.load(CLIP, allow_pickle=False) as z:
     NAMES = list(RIG.motion_source["rest"])
-    SEAT_PALETTE = z["palettes"][0].copy()
+    PALETTES, ACTS = z["palettes"].copy(), z["acts"].copy()
+    SEAT_PALETTE = PALETTES[0]
 
 # ---------------------------------------------------------------- machine
 obj = bpy.data.objects
@@ -205,7 +206,8 @@ def hands_to(arm, targets, frame, label, poles=None):
         wrist = want - (palm(arm, side) - wpos(arm, f"hand_{side}"))
         for _ in range(4):
             u, l = arm.pose.bones[f"upperarm_{side}"], arm.pose.bones[f"lowerarm_{side}"]
-            reach = (u.bone.length + l.bone.length) * 0.985
+            hand = arm.pose.bones[f"hand_{side}"]
+            reach = ((l.head - u.head).length + (hand.head - l.head).length) * arm.matrix_world.to_scale().x * 0.995
             v = wrist - wpos(arm, f"upperarm_{side}")
             if v.length > reach:
                 wrist = wpos(arm, f"upperarm_{side}") + v.normalized() * reach
@@ -230,6 +232,35 @@ def seated(arm, theta, frame, label, nod=0.0, yaw=0.0):
     key(arm, frame)
 
 
+def clip_palette(u):
+    """App-viewer clip at u: 0 = handles at the chest, 1 = arms extended."""
+    i = max(0, min(len(ACTS) - 2, int(np.searchsorted(ACTS, u, side="right")) - 1))
+    k = (u - ACTS[i]) / (ACTS[i + 1] - ACTS[i])
+    return PALETTES[i] * (1 - k) + PALETTES[i + 1] * k
+
+
+def demo(arm, u, frame, label):
+    """Full range-of-motion rep: the clip's whole body pose, its elbows as IK poles."""
+    theta = DEMO_LO + (DEMO_HI - DEMO_LO) * u
+    RIG.apply_palette(arm, NAMES, clip_palette(u), None)
+    place(arm, (0, 0, 0))
+    # square the shoulders to the machine (the toe-out of one foot is not the facing direction)
+    across = wpos(arm, "upperarm_r") - wpos(arm, "upperarm_l")
+    arm.rotation_euler.z -= math.atan2(across.y, across.x)
+    upd()
+    arm.location += Vector((AX, BACK[1][1] + 0.12, SEAT[2][1] + 0.11)) - wpos(arm, "pelvis")
+    upd()
+    poles = [wpos(arm, "lowerarm_l"), wpos(arm, "lowerarm_r")]
+    # feet flat on the floor instead of hovering
+    drop = lowest_z(arm)
+    for side in "lr":
+        foot, knee = wpos(arm, f"foot_{side}"), wpos(arm, f"calf_{side}")
+        cast_rig._solve_limb(arm, f"foot_{side}", foot - Vector((0, 0, drop)), knee + Vector((0, 0.3, 0)), None)
+    hands_to(arm, [grip(0, theta), grip(1, theta)], frame, label, poles=poles)
+    key(arm, frame)
+    return theta
+
+
 def standing(arm, xy, yaw, pose="stand"):
     library(arm, pose)
     place(arm, (xy[0], xy[1], 0), yaw)
@@ -250,7 +281,7 @@ def tri(frame, start, period):
 
 EXIT_AZ = -40.0                 # first shot camera azimuth
 SMALL_LO, SMALL = 0.36, 0.11   # ≈5 cm at the handle, near lock-out
-FULL = 0.55
+DEMO_LO, DEMO_HI = -0.34, 1.07  # lever angles that give the trainer the clip's elbow range
 PT_SIDE = (AX - 0.80, 1.34)    # trainer's coaching spot, user's left-front
 GPA_ASIDE = (AX + 0.95, 0.55)  # beside and behind the seat, free of equipment
 
@@ -358,18 +389,16 @@ for f in range(1, TOTAL + 1):
         key(pt, f)
     elif cut == "c2b":
         # cut on action: grandpa already up and stepping aside, trainer already seated
-        set_machine(f, 0.02)
-        seated(pt, 0.02, f, cut, nod=0.12 * (1 - ease(t / 16)))
+        set_machine(f, DEMO_LO)
+        demo(pt, 0.0, f, cut)
         k = ease(t / 22)
         xy = (GPA_ASIDE[0] - 0.18 * (1 - k), GPA_ASIDE[1])
         standing(gpa, xy, yaw_to(xy, (AX, 1.0)))
         key(gpa, f)
     elif cut in ("c2c", "c3"):
-        if cut == "c2c":
-            th = 0.02
-        else:
-            # 3 s per slow rep, ends on a hold at the chest
-            th = 0.02 + FULL * ease(tri(f, start, 90)) if t < 120 else 0.02
+        # one slow full rep: chest -> extended (hold) -> chest
+        u = ease((t - 4) / 52) - ease((t - 72) / 52) if cut == "c3" else 0.0
+        th = DEMO_LO + (DEMO_HI - DEMO_LO) * u
         set_machine(f, th, pin_drop)
         if cut == "c2c":
             # insert shot: only the forearm and hand are in frame
@@ -389,7 +418,7 @@ for f in range(1, TOTAL + 1):
                 fingers = palm(pt, "r") - wpos(pt, "hand_r")
             key(pt, f)
         else:
-            seated(pt, th, f, cut)
+            demo(pt, u, f, cut)
         standing(gpa, GPA_ASIDE, yaw_to(GPA_ASIDE, (AX, 1.2)))
         # watching politely: hands behind the back, small nods
         back = (gpa.matrix_world.to_3x3() @ Vector((0, 1, 0))).normalized()  # rest model looks -Y
