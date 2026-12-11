@@ -1,4 +1,4 @@
-"""EP04 「헬스장 깔짝 어르신」 scene builder (30fps, 606 frames = 20.2s).
+"""EP04 「헬스장 깔짝 어르신」 scene builder (30fps, 548 frames = 18.3s, loops: last shot flows into frame 1).
 
 Body pose comes from the app-viewer machine chest press clip; hands are IK-locked to the
 machine handles every frame, so the grip cannot drift. No sit/stand transitions (cuts only).
@@ -19,9 +19,11 @@ import cast_rig  # noqa: E402
 
 CLIP = REPO / "promo/episodes/ep04/motion/chest_press_pin.input.npz"  # copy of the app-viewer clip
 OUT = REPO / "promo/scenes/reels/ep04_kkaljjak.blend"
-TOTAL = 606
+TOTAL = 548
+EXIT = 444                      # final shot: right after grandpa's line; BGM restarts here
+REP = 8                         # fast 5 cm rep, same at both ends of the loop
 CUTS = [("c1", 1), ("c2a", 106), ("c2b", 148), ("c2c", 175), ("c3", 214),
-        ("c4", 346), ("c5", 442), ("c6", 472), ("c7", 562)]
+        ("c4", 346), ("c6", EXIT)]
 AX = 5.45                       # chest press centre x
 PIVOT_Y, PIVOT_Z = 1.04, 1.38   # lever hub axis (parallel to X)
 FWD = Vector((0, 1, 0))         # direction a seated user faces
@@ -246,6 +248,7 @@ def tri(frame, start, period):
     return ease(1 - abs(2 * t - 1))
 
 
+EXIT_AZ = -40.0                 # first shot camera azimuth
 SMALL_LO, SMALL = 0.36, 0.11   # ≈5 cm at the handle, near lock-out
 FULL = 0.55
 PT_SIDE = (AX - 0.80, 1.34)    # trainer's coaching spot, user's left-front
@@ -259,6 +262,51 @@ def yaw_to(frm, to):
 
 PIN_NEW = 0.12
 
+def walk_pose(arm, phase):
+    """Blend the two library walk poses; phase counts steps."""
+    library(arm, "walk_a")
+    first = {pb.name: pb.rotation_quaternion.copy() for pb in arm.pose.bones}
+    library(arm, "walk_b")
+    k = 0.5 - 0.5 * math.cos(math.pi * phase)
+    for pb in arm.pose.bones:
+        pb.rotation_quaternion = first[pb.name].slerp(pb.rotation_quaternion, k)
+    upd()
+
+
+# proud exit, laid out against the first shot's camera: starts left of the machine,
+# walks toward the lens and leaves frame left, growing on the way
+_az = math.radians(-32.0)       # azimuth the CAM_c1 search settles on
+_cam = Vector((AX + math.sin(_az) * 2.8, 0.98 + math.cos(_az) * 2.8, 0))
+_fwd = Vector((-math.sin(_az), -math.cos(_az), 0))
+_right = Vector((_fwd.y, -_fwd.x, 0))
+
+
+def on_screen(depth, u):
+    """Floor point at this distance from the lens, at screen position u (0 = left edge)."""
+    return _cam + _fwd * depth + _right * ((u - 0.5) * 0.405 * depth)
+
+
+WALK_FROM = on_screen(2.40, 0.07)
+WALK_TO = on_screen(1.45, -0.65)
+
+
+def exit_walk(t, f):
+    go = max(0.0, (t - 8) / 30)  # seconds walking
+    walk_pose(pt, go * 2.2)
+    d = WALK_TO - WALK_FROM
+    pos = WALK_FROM + d.normalized() * min(d.length, go * 0.6)
+    heading = math.atan2(d.y, d.x) - math.pi / 2
+    start = yaw_to((WALK_FROM.x, WALK_FROM.y), (AX, 0.98))  # still facing grandpa
+    turn_by = (heading - start + math.pi) % (2 * math.pi) - math.pi
+    place(pt, (pos.x, pos.y, 0), start + turn_by * ease(t / 12))
+    pt.location.z -= lowest_z(pt)
+    upd()
+    side = (pt.matrix_world.to_3x3() @ Vector((1, 0, 0))).normalized()
+    turn(pt, "spine_02", side, -0.10)  # chest out
+    turn(pt, "head", side, -0.12)      # chin up
+    key(pt, f)
+
+
 # Pose with the rest of the gym switched off, so each depsgraph update stays cheap.
 layers = bpy.context.view_layer.layer_collection.children
 excluded = [lc for lc in layers if lc.collection != col and not lc.exclude]
@@ -271,18 +319,22 @@ upd()
 for f in range(1, TOTAL + 1):
     cut, start = [c for c in CUTS if c[1] <= f][-1]
     t = f - start
-    # down = more plates: heavy 83 kg -> light 39 kg in the insert, back to heavy after "5초 후"
-    pin_drop = PIN_NEW if f >= 442 else PIN_NEW * (1 - 2 * ease((f - 188) / 12))
+    # down = more plates: heavy 83 kg -> light 39 kg in the insert, heavy again in the last shot
+    pin_drop = PIN_NEW if f >= EXIT else PIN_NEW * (1 - 2 * ease((f - 188) / 12))
     if cut in ("c1", "c6"):
-        period = 14 if cut == "c1" else 8
-        th = SMALL_LO + SMALL * tri(f, start, period)
+        # phase is counted from frame 1 (== TOTAL + 1), so the loop point is seamless
+        k = tri(f, 1 if cut == "c1" else TOTAL + 1, REP)
+        th = SMALL_LO + SMALL * k
         set_machine(f, th, pin_drop)
-        seated(gpa, th, f, cut, nod=0.05 * tri(f, start, period))
-        hide_away(pt, f)
+        seated(gpa, th, f, cut, nod=0.05 * k)
+        if cut == "c1":
+            hide_away(pt, f)
+        else:
+            exit_walk(f - start, f)
     elif cut == "c2a":
         # grandpa winds down while the trainer's hand comes in and holds the left lever
         amp = SMALL * (1 - ease((t - 8) / 14))
-        th = SMALL_LO + amp * tri(f, 1, 14)
+        th = SMALL_LO + amp * tri(f, 1, REP)
         set_machine(f, th)
         seated(gpa, th, f, cut, yaw=ease((t - 12) / 12) * 0.75)
         standing(pt, PT_SIDE, yaw_to(PT_SIDE, (AX, 1.36)))
@@ -350,17 +402,16 @@ for f in range(1, TOTAL + 1):
             axis = (gpa.matrix_world.to_3x3() @ Vector((1, 0, 0))).normalized()
             turn(gpa, "head", axis, 0.2 * math.sin(math.pi * (t % 40) / 20))
         key(gpa, f)
-    elif cut in ("c4", "c5"):
+    elif cut == "c4":
         set_machine(f, 0.02, pin_drop)
         a, b = (AX - 0.42, 2.2), (AX + 0.42, 2.2)
         standing(gpa, a, yaw_to(a, b))
         standing(pt, b, yaw_to(b, a))
         # grandpa: two warm bows, hands together in front
         bow = 0.0
-        if cut == "c4":
-            for s in (6, 46):
-                if s <= t < s + 36:
-                    bow = math.sin(math.pi * (t - s) / 36)
+        for s in (6, 46):
+            if s <= t < s + 36:
+                bow = math.sin(math.pi * (t - s) / 36)
         fwd = (Vector((b[0], b[1], 0)) - Vector((a[0], a[1], 0))).normalized()
         axis = UP.cross(fwd)
         turn(gpa, "spine_01", axis, 0.34 * bow)
@@ -373,24 +424,8 @@ for f in range(1, TOTAL + 1):
                  poles=[wpos(gpa, "upperarm_l") + l_is * 0.4 - UP * 0.4,
                         wpos(gpa, "upperarm_r") - l_is * 0.4 - UP * 0.4])
         key(gpa, f)
-        if cut == "c4" and 50 <= t < 74:
+        if 50 <= t < 74:
             turn(pt, "head", -axis, 0.18 * math.sin(math.pi * (t - 50) / 24))
-        key(pt, f)
-    elif cut == "c7":
-        th = SMALL_LO + SMALL * tri(f, 472, 8)
-        set_machine(f, th, pin_drop)
-        seated(gpa, th, f, cut)
-        spot = (AX - 0.78, 1.95)
-        standing(pt, spot, yaw_to(spot, (spot[0] - 0.25, 3.5)))
-        sidev = (pt.matrix_world.to_3x3() @ Vector((1, 0, 0))).normalized()
-        slump = ease((t - 4) / 18) * 1.35
-        turn(pt, "spine_02", sidev, 0.0)
-        shake = math.sin(t / 22 * 2 * math.pi) * math.radians(28) * (1 - ease((t - 30) / 14))
-        face = (pt.matrix_world.to_3x3() @ Vector((0, -1, 0))).normalized()
-        down_axis = UP.cross(face).normalized()
-        turn(pt, "head", UP, shake)
-        turn(pt, "spine_03", down_axis, 0.14 * slump)
-        turn(pt, "head", down_axis, 0.30 * slump)
         key(pt, f)
     if f % 60 == 0:
         print("frame", f, flush=True)
@@ -493,8 +528,8 @@ def push(c, look, f0, f1, amount):
 
 gym_body = ["head", "hand_l", "hand_r", "pelvis", "spine_03", "foot_l"]
 look1 = (AX, 0.98, 0.92)
-c1 = shot("CAM_c1", 8, look1, -40, 2.8, 1.35, 50, lambda: targets_of(gpa, gym_body))
-c6 = c1.copy()
+c1 = shot("CAM_c1", 8, look1, EXIT_AZ, 2.8, 1.35, 50, lambda: targets_of(gpa, gym_body))
+c6 = c1.copy()  # static first-frame framing
 col.objects.link(c6)
 push(c1, look1, 1, 105, 0.07)
 CAMS = {
@@ -508,10 +543,8 @@ CAMS = {
     "c4": shot("CAM_c4", 364, (AX, 2.2, 1.02), 0, 2.15, 1.3, 36,
                lambda: targets_of(gpa, ["head", "hand_l", "spine_03", "pelvis", "calf_l", "foot_l"])
                + targets_of(pt, ["head", "spine_03", "spine_02", "pelvis", "foot_r"]), near=0.9),
-    "c7": shot("CAM_c7", 585, (AX - 0.45, 1.5, 1.25), -25, 3.7, 1.55, 50,
-               lambda: targets_of(pt, ["head", "head", "spine_03", "pelvis"]) + targets_of(gpa, ["head", "hand_l"])),
 }
-scene.frame_set(442)
+scene.frame_set(175)
 upd()
 kb = obj["Selector knob.005"]
 aim = PIN0.to_translation() * 0 + sum((kb.matrix_world @ Vector(v) for v in kb.bound_box), Vector()) / 8 + Vector((0, 0, PIN_NEW))  # pin's rest height
@@ -522,8 +555,6 @@ col.objects.link(CAMS["c2c"])
 CAMS["c2c"].location = aim + Vector((-0.14, 0.34, 0.10))
 CAMS["c2c"].rotation_euler = (aim + Vector((0.05, 0, 0.01)) - CAMS["c2c"].location).to_track_quat("-Z", "Y").to_euler()
 push(CAMS["c3"], look1, 214, 345, 0.12)
-push(CAMS["c7"], (AX - 0.7, 1.85, 1.5), 562, 606, 0.12)
-CAMS["c5"] = CAMS["c4"]
 # conversation shot: switch off the foreground gear crossing the two faces (that shot only)
 scene.frame_set(364)
 upd()
@@ -547,7 +578,7 @@ for arm, bones in ((gpa, ["head", "neck_01", "spine_03", "spine_02", "spine_01",
                 start_at = loc + d.normalized() * 0.02
 print("C4_HIDDEN", sorted(o.name for o in blockers))
 for o in blockers:
-    for frame, hidden in ((1, False), (346, True), (472, False)):
+    for frame, hidden in ((1, False), (346, True), (EXIT, False)):
         o.hide_render = o.hide_viewport = hidden
         o.keyframe_insert("hide_render", frame=frame)
         o.keyframe_insert("hide_viewport", frame=frame)
