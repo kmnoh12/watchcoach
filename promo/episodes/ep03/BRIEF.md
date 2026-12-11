@@ -11,7 +11,7 @@
 7. 원판 대신 덤벨 하나
 
 소재 원문: 디시 보디빌딩 갤러리 2942567. 장면 제작: `build_ep03_scene.py`.
-예전 3화 안(공짜 인바디)은 보류: `../ep81/BRIEF.md`.
+옛 가안(공짜 인바디)은 보류: `../ideas/공짜-인바디의-함정/BRIEF.md`.
 
 ## 제작 노트 (`build_ep03_scene.py` v4 설명에서 옮김)
 캐스팅은 `Extra_yellow`(검은 헬스장 회원복). 동작은 Kimodo 모션 + 소품 접촉 고정. 배경은 `scene_gym.blend`, `scene_oneroom.blend`, 소품 `props/ep03_props.blend`.
