@@ -22,7 +22,7 @@ package dev.kyungmin.watchcoach.core
  *   it no longer vetoes the next rep (10/28 121425 and 121656 each lost a mid-set rep 0.34/0.48 s after a release).
  * - After two reps a lowering shorter than half of the set's typical half-stroke is not a rep (hand leaving the
  *   handles: 11/05 122356 counted one after the set).
- * - The cue is held back a share of the set's own tempo ([PressTempoCue]).
+ * - The cue is held back a share of the set's own tempo ([RepTempoCue]).
  * - Conservative where the start is unseen: a set that starts at the top counts from its first press (the opening
  *   lowering is not a rep; all 31 recorded sets start at the chest), and counting begun mid-press drops that cut rep
  *   rather than counting every later rep in the next press.
@@ -78,14 +78,14 @@ internal class MachineBenchPressPath private constructor(private val algorithmId
     fun cueAtStop(press: AdaptivePressDetector): Boolean = press.knowsUp
 
     /**
-     * The cue waits a share of this set's own rep period (see [PressTempoCue]). The flat bench was retuned on
+     * The cue waits a share of this set's own rep period (see [RepTempoCue]). The flat bench was retuned on
      * 2026-12-13 (buzz still felt ahead of the bar): 205 reps of 24 recorded sets went from a median 170 ms before
      * the stop to 90 ms, the first rep included. Incline and decline have no recordings and keep the v1 values.
      */
-    fun tempoCue(): PressTempoCue? = when {
+    fun tempoCue(): RepTempoCue? = when {
         !usesStreamGravity -> null
-        algorithmId == ID && exerciseId == FLAT -> PressTempoCue(0.19, firstDelayMs = 300L, maxDelayMs = 500L)
-        else -> PressTempoCue(0.16)
+        algorithmId == ID && exerciseId == FLAT -> RepTempoCue(0.19, firstDelayMs = 300L, maxDelayMs = 500L)
+        else -> RepTempoCue(0.16)
     }
 }
 
@@ -105,7 +105,7 @@ internal class MachineBenchPressPath private constructor(private val algorithmId
  * the handles stopped (machine chest press 360 ms, chest press 180 ms). A 0.15 share with a 300 ms first rep puts it
  * a median 70 ms before, with no more cues inside the next press than before (8 of 185).
  */
-internal class PressTempoCue(
+internal class RepTempoCue(
     private val periodShare: Double,
     private val firstDelayMs: Long = 0L,
     /** v1 default: the same ceiling as the press v8 stop cue. */

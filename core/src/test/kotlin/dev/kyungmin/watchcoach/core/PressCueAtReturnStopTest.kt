@@ -11,7 +11,7 @@ import kotlin.test.assertTrue
  * Note #43 (watch 0.2.34): on machine chest presses the buzz came before the handles were back. The press path
  * releases a rep while the handles are still braking. From press v8 the cue waits for the measured stop of the
  * earlier returns in the set; counts and event times do not move. Benches keep their cue for now.
- * Seated chest presses moved to a share of the set's tempo on 2026-12-13 ([PressTempoCue]); inclines and declines
+ * Seated chest presses moved to a share of the set's tempo on 2026-12-13 ([RepTempoCue]); inclines and declines
  * keep the stop measurement. Recorded sets: RecordedPressCueTest.
  */
 class PressCueAtReturnStopTest {
@@ -75,7 +75,7 @@ class PressCueAtReturnStopTest {
     @Test fun benchesKeepTheirCueTimes() {
         val (samples, _) = rail(half = 65, dwell = 30, reps = 6, pitch = 40.0)
         // The flat machine bench holds its cue back from translation press v6 (BenchCueAtReturnStopTest); saved v5 does not.
-        for ((exercise, id) in listOf("flat_machine_bench_press" to "translation-press-return-family-v5", "smith_flat_bench_press" to null)) {
+        for ((exercise, id) in listOf("flat_machine_bench_press" to "translation-press-return-family-v5", "dumbbell_bench" to null)) {
             val p = ExerciseTrackingProfiles.resolve(exercise).let { if (id == null) it else it.copy(id = id) }
             val d = ProfiledMotionRepDetector(p); d.beginCounting(); d.prime(samples.take(150))
             assertTrue(samples.drop(150).mapNotNull { d.add(it)?.cueDelayMs }.all { it == 0L }, exercise)

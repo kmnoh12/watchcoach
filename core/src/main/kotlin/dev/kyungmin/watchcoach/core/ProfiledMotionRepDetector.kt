@@ -235,10 +235,11 @@ class ProfiledMotionRepDetector(
     private val machineBenchStopCue = if (press != null && algorithmId != "press-return-family-v8") machineBench?.stopCue() else null
     // Seated chest presses wait a share of the set's tempo instead; their counting is still press v8.
     private val seatedChestTempoCue = if (press != null && algorithmId == "press-return-family-v8" && profile.isSeatedChestPress)
-        PressTempoCue(0.15, firstDelayMs = 300L, maxDelayMs = 500L) else null
+        RepTempoCue(0.15, firstDelayMs = 300L, maxDelayMs = 500L) else null
     private val pressStopCue = if (press != null && algorithmId == "press-return-family-v8" && seatedChestTempoCue == null)
         PressReturnStopCue() else machineBenchStopCue
     private val tempoCue = if (press != null && pressStopCue == null) seatedChestTempoCue ?: machineBench?.tempoCue() else null
+    private val recordedSetCue = RecordedSetCues.forExercise(profile.exerciseId)
 
     private val poseCounter = if (profile.family == MotionFamily.FLEXION_EXTENSION)
         ReturnToPoseRepDetector(profile.minimumRepMs, pronationInvariant = profile.exerciseId in PRONATION_INVARIANT_POSES) else null
@@ -452,6 +453,8 @@ class ProfiledMotionRepDetector(
             poseRepPeakGyro.addLast(event.peakMotionRate); while (poseRepPeakGyro.size > 5) poseRepPeakGyro.removeFirst()
         }
         if (preparedWristReturn) fallbackCommitted = true // Never hand off a partially counted set.
+        // After the bookkeeping above: overhead extension set-end still needs every rep.
+        recordedSetCue?.let { return event.copy(cueDelayMs = it.onRelease(sample.timestampNs)) }
         return event.copy(cueDelayMs = cueScheduler.schedule(event, sample.timestampNs))
     }
 
@@ -617,6 +620,7 @@ class ProfiledMotionRepDetector(
         press?.reset()
         pressStopCue?.reset()
         tempoCue?.reset()
+        recordedSetCue?.reset()
         poseRepMs.clear(); poseRepPeakGyro.clear()
         arcCounter?.beginCounting()
         translationCounter?.beginCounting()

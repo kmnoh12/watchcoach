@@ -64,9 +64,9 @@ class BenchCueAtReturnStopTest {
         }
     }
 
-    @Test fun smithBenchKeepsItsCueTimes() {
+    @Test fun anUnrecordedBenchKeepsItsCueTimes() {
         val records = SensorCaptureFormat.read(checkNotNull(javaClass.getResourceAsStream("/captures/${sets[1].resource}"))).records
-        val d = ProfiledMotionRepDetector(ExerciseTrackingProfiles.resolve("smith_flat_bench_press")); d.beginCounting()
+        val d = ProfiledMotionRepDetector(ExerciseTrackingProfiles.resolve("dumbbell_bench")); d.beginCounting()
         assertTrue(records.drop(1).map(SensorRecordQuality::forCounting).mapNotNull { d.add(it)?.cueDelayMs }.all { it == 0L })
     }
 }
