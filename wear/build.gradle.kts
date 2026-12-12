@@ -37,8 +37,8 @@ android {
         applicationId = "dev.kyungmin.kcoach"
         minSdk = 30
         targetSdk = 35
-        versionCode = 71
-        versionName = "0.2.35"
+        versionCode = 72
+        versionName = "0.2.36"
         buildConfigField(
             "String",
             "UPDATE_MANIFEST_URL",
