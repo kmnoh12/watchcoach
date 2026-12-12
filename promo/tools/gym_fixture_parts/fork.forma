@@ -1,0 +1,4 @@
+units("m")
+_blank = box(.054,.067,.009) | bevel("vertical",.007,segs=6) | bevel("top_rim",.0012,segs=3) | bevel("bottom_rim",.0012,segs=3)
+_window = box(.040,.040,.026) | bevel("vertical",.005,segs=5) | move(0,.004,0)
+paddle = _blank | cut(_window) | rot(90,0,0) | color(.54,.65,.69)

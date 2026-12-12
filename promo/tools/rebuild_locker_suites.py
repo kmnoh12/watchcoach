@@ -2,7 +2,10 @@
 
 Run headless:
     Blender -b promo/scenes/scene_gym.blend --python promo/tools/rebuild_locker_suites.py [-- --save]
-Without --save nothing is written. Idempotent: it restores what detail_gym_lockers / detail_gym_wet tagged
+Without --save no blend is written. The current gym stores its two public restrooms
+outside the locker rooms. Regenerate its shared fittings in place, keeping the walls,
+pivots, materials, lights, EP03 props and their transforms.
+For legacy files without the new fittings, the original construction pass restores what detail_gym_lockers / detail_gym_wet tagged
 (`detail_pkg`), deletes every object under the "Gym Locker Suites" collection tree (keeping the collections),
 purges the data those objects used, rebuilds the suites under the same parent collection, then re-runs
 detail_gym_lockers.apply() and detail_gym_wet.apply(). No other collection is touched.
@@ -47,7 +50,53 @@ def _clear_suites(root):
                 break
 
 
+def _refresh_fittings(objects):
+    """Replace the CAD geometry once per shared mesh. Leave instance bindings intact."""
+    from collections import defaultdict
+    from pathlib import Path
+    import runpy
+    import tempfile
+
+    targets = {o.data.name: o.data for o in objects}
+    source = Path(HERE) / "gym_suite_fittings.py"
+    work = source.parents[2] / "work"
+    work.mkdir(exist_ok=True)
+    batches = defaultdict(lambda: ([], []))
+    with tempfile.TemporaryDirectory(dir=work, prefix="suite_") as folder:
+        path = Path(folder)
+        items = runpy.run_path(str(source), init_globals={"P": path})["items"]
+        for group in dict.fromkeys(g for g, _, _ in items.values()):
+            names = [key for key, (g, _, _) in items.items() if g == group]
+            if any(key in bpy.data.objects for key in names):
+                raise RuntimeError("Forma object name collision in " + group)
+            bpy.ops.import_scene.gltf(filepath=str(path / (group + ".glb")))
+            for key in names:
+                obj = bpy.data.objects[key]
+                vertices, faces = batches["Kit " + group + " " + items[key][2]]
+                offset = len(vertices)
+                vertices.extend(obj.matrix_world @ v.co for v in obj.data.vertices)
+                faces.extend(tuple(i + offset for i in f.vertices) for f in obj.data.polygons)
+                mesh = obj.data
+                bpy.data.objects.remove(obj, do_unlink=True)
+                if not mesh.users:
+                    bpy.data.meshes.remove(mesh)
+    if targets.keys() != batches.keys():
+        raise RuntimeError("Room fittings do not match this floor plan")
+    for key, (vertices, faces) in batches.items():
+        mesh = targets[key]
+        mesh.clear_geometry()
+        mesh.from_pydata(vertices, [], faces)
+        mesh.update()
+    bpy.context.view_layer.update()
+    return {"meshes": len(targets), "instances": len(objects)}
+
+
 def rebuild() -> dict:
+    fitted = [o for o in bpy.context.scene.objects
+              if o.type == "MESH" and o.get("assembly") and o.data.name.startswith("Kit ")]
+    if fitted:
+        return _refresh_fittings(fitted)
+
     import detail_gym_lockers as DL
     import detail_gym_wet as DW
     import gym_locker_suites as G
@@ -73,5 +122,6 @@ def rebuild() -> dict:
 if __name__ == "__main__":
     print("REBUILD_LOCKER_SUITES", rebuild())
     if "--save" in sys.argv:
+        bpy.context.preferences.filepaths.save_version = 0
         bpy.ops.wm.save_mainfile()
         print("REBUILD_LOCKER_SUITES saved", bpy.data.filepath)

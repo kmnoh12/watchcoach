@@ -1,0 +1,8 @@
+units("m")
+warning = box(.045,.05,.0007) | bevel("vertical",.003,segs=4) | rot(90,0,0) | move(0,-.0672,.817) | color(.92,.91,.85)
+stripe = box(.041,.012,.0005) | rot(90,0,0) | move(0,-.0676,.834) | color(1,.47,.01)
+vent = box(.15,.004,.0016) | bevel("vertical",.0016,segs=4) | rot(90,0,90) | move(.1848,.061,.298) | array(12,(0,0,.010)) | color(.16,.18,.18)
+intake = box(.15,.004,.0016) | bevel("vertical",.0016,segs=4) | rot(90,0,90) | move(.1848,.061,.076) | array(6,(0,0,.010)) | color(.16,.18,.18)
+seam = box(.0016,.0024,.509) | move(.1847,-.145,.302) | color(.3,.32,.33)
+foot = box(.323,.388,.014) | bevel("vertical",.038,segs=6) | move(0,0,.007) | color(.08,.09,.1)
+mount = box(.022,.018,.018) | bevel("vertical",.005,segs=4) | move(-.064,-.154,.960) | array(2,(.128,0,0)) | color(.16,.18,.19)

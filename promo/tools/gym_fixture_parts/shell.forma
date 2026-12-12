@@ -1,0 +1,3 @@
+units("m")
+upper = box(.370,.440,.259) | bevel("vertical",.052,segs=8) | bevel("bottom_rim",.029,segs=7) | bevel("top_rim",.011,segs=4) | move(0,0,1.1085) | color(.76,.78,.77)
+apron = box(.370,.440,.168) | bevel("vertical",.052,segs=8) | bevel("top_rim",.019,segs=5) | bevel("bottom_rim",.006,segs=3) | move(0,0,.663) | color(.76,.78,.77)

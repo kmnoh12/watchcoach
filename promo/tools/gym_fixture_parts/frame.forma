@@ -1,0 +1,6 @@
+units("m")
+_clip = box(.042,.008,.022) | bevel("vertical",.003,segs=3)
+clips = _clip | move(-.198,.017,.308) | array(2,(.396,0,0)) | array(2,(0,0,-.616)) | color(.17,.19,.2)
+studs = cyl(.0055,.004,axis=y,segs=20) | move(-.205,.022,.308) | array(2,(.41,0,0)) | array(2,(0,0,-.616)) | color(.56,.59,.6)
+channel = box(.41,.004,.004) | move(0,.012,-.296) | array(2,(0,0,.592)) | color(.074,.08,.085)
+mounts = box(.033,.013,.56) | move(-.183,-.004,.0) | array(2,(.366,0,0)) | color(.08,.09,.10)

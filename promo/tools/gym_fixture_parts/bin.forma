@@ -1,0 +1,7 @@
+units("m")
+_outer = box(.321,.261,.137) | bevel("vertical",.042,segs=6) | bevel("top_rim",.033,segs=5) | move(0,0,.661)
+_mouth = box(.212,.088,.162) | bevel("vertical",.018,segs=6) | rot(90,0,0) | move(0,-.100,.648)
+hood = _outer | cut(_mouth) | color(.032,.036,.04)
+flap = box(.202,.078,.006) | bevel("vertical",.015,segs=5) | rot(106,0,0) | move(0,-.105,.648) | color(.011,.012,.013)
+hinge = cyl(.004,.218,axis=x) | move(0,-.116,.688) | color(.19,.2,.21)
+lip = box(.147,.009,.005) | bevel("vertical",.002,segs=3) | move(0,-.096,.615) | color(.062,.065,.07)
