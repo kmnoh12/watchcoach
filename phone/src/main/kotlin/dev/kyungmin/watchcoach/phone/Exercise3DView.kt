@@ -118,7 +118,8 @@ class Exercise3DView(
         if (page != null || destroyed) return
         if (exerciseId != currentExerciseId) {
             if (!Exercise3DView.has(context, exerciseId)) { onCannotTransition(); return }
-            setLoad(kg, animate = false)
+            // The visible machine still owns its current load until the morph starts.
+            loadKg = validLoad(kg)
             transitionTo(exerciseId)
         } else {
             setLoad(kg)
@@ -150,7 +151,7 @@ class Exercise3DView(
 
     private fun paintTransition() {
         if (pageReady && !destroyed && page == null) {
-            web.evaluateJavascript(transitionScript(currentExerciseId, ++transitionRequest), null)
+            web.evaluateJavascript(transitionScript(currentExerciseId, ++transitionRequest, loadKg), null)
         }
     }
 
@@ -196,8 +197,8 @@ class Exercise3DView(
                 }
                 pageReady = true
                 paintFatigue()
-                paintLoad(animate = false)
                 if (currentExerciseId != pageExerciseId) paintTransition()
+                else paintLoad(animate = false)
             }
 
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
@@ -299,14 +300,15 @@ class Exercise3DView(
             append('"')
         }
 
-        internal fun transitionScript(exerciseId: String, request: Int): String {
+        internal fun transitionScript(exerciseId: String, request: Int, kg: Double?): String {
             val quoted = quoteForScript(exerciseId)
             return """
                 (function(id, request) {
                     function send() {
                         function rejected() { window.WatchCoachTransitions.rejected(request); }
-                        window.transitionTo(id).then(function(ok) { if (!ok) rejected(); }, rejected);
+                        window.transitionTo(id, send.kg).then(function(ok) { if (!ok) rejected(); }, rejected);
                     }
+                    send.kg = ${validLoad(kg)};
                     if (window.__ready) send();
                     else window.__pendingTransition = send;
                 })($quoted, $request)

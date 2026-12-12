@@ -52,10 +52,13 @@ class ExerciseViewerSharedTest {
 
     @Test
     fun theMorphScriptIsQuotedAndWaitsForThePage() {
-        val script = Exercise3DView.transitionScript("ex'\"id</script>", 7)
+        val script = Exercise3DView.transitionScript("ex'\"id</script>", 7, 40.0)
         assertTrue(script.contains("ex\\u0027\\\"id\\u003c/script\\u003e"))
         assertTrue(script.contains("window.__ready"))
-        assertTrue(script.contains("window.transitionTo(id).then"))
+        assertTrue(script.contains("send.kg = 40.0;"))
+        assertTrue(script.contains("window.transitionTo(id, send.kg).then"))
+        assertFalse(script.contains("window.setLoad"))
+        assertTrue(Exercise3DView.transitionScript("bodyweight", 8, null).contains("send.kg = null;"))
         assertTrue(script.contains("WatchCoachTransitions.rejected(request)"))
     }
 

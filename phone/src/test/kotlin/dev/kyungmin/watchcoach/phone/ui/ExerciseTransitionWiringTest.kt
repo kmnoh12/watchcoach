@@ -81,10 +81,10 @@ class ExerciseTransitionWiringTest {
                 val id = items[index].id
                 assertEquals(1, created.size)
                 assertEquals(id, created.single().exerciseId)
-                assertEquals(Exercise3DView.transitionScript(id, request + 1), shadow.lastEvaluatedJavascript)
+                assertEquals(Exercise3DView.transitionScript(id, request + 1, items[index].viewerLoadKg), shadow.lastEvaluatedJavascript)
             }
         }
-        assertTrue(shadow.lastLoadedUrl.endsWith("ex=flat_bench&kg=60.0"))
+        assertTrue(shadow.lastLoadedUrl.endsWith("ex=flat_bench&muscles=1&kg=60.0"))
     }
 
     @Test fun mixed3DAndFallbackExercisesReuseSame3DViewerWhenReturning() {

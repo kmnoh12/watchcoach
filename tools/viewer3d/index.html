@@ -71,7 +71,7 @@ function validLoad(kg) { return Number.isFinite(kg) && kg >= 0 ? kg : null; }
 const urlKg = params.get("kg");
 let loadKg = urlKg?.trim() ? validLoad(Number(urlKg)) : null;
 let loadTimer, loadRevision = 0, tickedRevision = -1;
-let transition;
+let transition, pendingExercise;
 function commitLoad(animate) {
   clearTimeout(loadTimer);
   loadRevision++;
@@ -81,6 +81,9 @@ function commitLoad(animate) {
 }
 window.setLoad = (kg, animate = true) => {
   const next = validLoad(kg);
+  // Edits follow the latest destination, including while its assets/shaders are loading.
+  const destination = window.__pendingTransition || pendingExercise || transition;
+  if (destination) { destination.kg = next; return; }
   if (next === loadKg && animate) return;
   loadKg = next;
   clearTimeout(loadTimer);
@@ -1559,7 +1562,7 @@ function humanForModel(name) {
   return key ? fetchHuman(key) : null;
 }
 
-async function prepareModels(models) {
+async function prepareModels(models, request = null) {
   const fetched = {};
   const [equipment, earlyHuman, watch] = await Promise.all([
     Promise.all(models.map(async name => {
@@ -1577,7 +1580,7 @@ async function prepareModels(models) {
   loaded.forEach((n, i) => {
     const data = fetched[n];
     const m = { name: n, data, group: new THREE.Group(), acts: data.acts, repMeta:v5Manifest?.clips.find(c=>c.id===n) };
-    applyEquipmentLoad(m, loadKg);
+    applyEquipmentLoad(m, request ? request.preparedKg : loadKg);
     pose(m, 0);
     const b = new THREE.Box3().setFromObject(m.group);
     if (i > 0) x += 0.4 - b.min.x;     // accessories line up to the right of the main machine
@@ -2064,7 +2067,6 @@ function repRange() { return repMeta()?.playback_range || fullRep; }
 function playRep(now = performance.now()) { setAct(repRange()[0]); anim = { t0:now }; }
 
 const MORPH_MS = 2000;
-let pendingExercise;
 
 function transitionEquipment(model, phase) {
   const cursor = {}, matrix = new THREE.Matrix4();
@@ -2352,26 +2354,35 @@ function restingModel(model, a) {
   pose(model,a); poseHuman(model,a);
 }
 
-function requestExercise(id) {
+function requestExercise(id, kg = loadKg) {
   const name = exerciseModels?.[id]?.[0];
   if (!window.__ready || !shown[0]?.human || !humanList.has(name) || exerciseModels[id].length !== 1) {
     return Promise.resolve(false);
   }
-  if (pendingExercise?.id === id) return pendingExercise.promise;
-  if (!pendingExercise && id === transition?.id) return transition.promise;
+  clearTimeout(loadTimer);
+  kg = validLoad(kg);
+  if (pendingExercise?.id === id) {
+    pendingExercise.kg = kg;
+    return pendingExercise.promise;
+  }
   if (pendingExercise) {
     pendingExercise.resolve(false);
     if (pendingExercise.model) disposeModel(pendingExercise.model);
     pendingExercise = null;
   }
+  if (id === transition?.id) {
+    transition.kg = kg;
+    return transition.promise;
+  }
   if (!transition && id === activeExercise) {
+    window.setLoad(kg, false);
     if (!anim) playRep();
     return Promise.resolve(true);
   }
-  const request = {id};
+  const request = {id, kg, preparedKg:kg};
   request.promise = new Promise(resolve => { request.resolve = resolve; });
   pendingExercise = request;
-  Promise.all([prepareModels(exerciseModels[id]), MUSCLES ? fetchMuscles() : null]).then(async ([models, muscles]) => {
+  Promise.all([prepareModels(exerciseModels[id], request), MUSCLES ? fetchMuscles() : null]).then(async ([models, muscles]) => {
     const model = models[0];
     if (MUSCLES) paintMuscles(model, id, muscles);
     if (!model?.human) {
@@ -2388,7 +2399,6 @@ function requestExercise(id) {
     if (pendingExercise !== request) { disposeModel(model); return; }
     request.model = model;
     request.view = view;
-    request.loadRevision = loadRevision;
   }).catch(error => {
     if (pendingExercise !== request) return;
     console.warn("Couldn't prepare exercise transition", error);
@@ -2422,10 +2432,10 @@ function beginExerciseMorph(now) {
     disposeModel(prior.from);
   }
   pendingExercise = null;
-  if (request.loadRevision !== loadRevision) {
-    applyEquipmentLoad(to,loadKg);
+  if (request.preparedKg !== request.kg) {
+    applyEquipmentLoad(to,request.kg);
     request.view = exerciseView(request.id,[to],to.human.acts[0]);
-    request.loadRevision = loadRevision;
+    request.preparedKg = request.kg;
   }
   const rig = morphRig(from.human.base);
   // The live joints (route.world, floor-corrected) with the current surface: offsets are measured against them, so
@@ -2481,7 +2491,8 @@ function advanceExerciseMorph(now) {
     controls.enabled = s.resumeControls;
     transition = null;
     disposeModel(s.from);
-    if (s.loadRevision !== loadRevision) applyEquipmentLoad(s.to,loadKg);
+    loadKg = s.kg;
+    if (s.preparedKg !== loadKg) applyEquipmentLoad(s.to,loadKg);
     playRep(now);
     s.resolve(true);
     return;
