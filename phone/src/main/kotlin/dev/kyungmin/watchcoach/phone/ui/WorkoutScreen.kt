@@ -210,6 +210,11 @@ fun ActiveWorkoutScreen(
                         scaleX = k; scaleY = k
                         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 1f)
                     },
+                    showCount = liveCountVisible(
+                        liveTitle.countSet, activeIndex,
+                        resting = model.restEndAtMs > 0L || model.pausedRestRemainingMs > 0L,
+                        setCompleted = liveTitle.countSet?.let { exercise.sets.getOrNull(it.second)?.completed },
+                    ),
                 )
             }
         }

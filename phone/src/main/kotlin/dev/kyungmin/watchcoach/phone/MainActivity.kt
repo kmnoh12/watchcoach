@@ -2778,6 +2778,7 @@ class MainActivity : ComponentActivity() {
         }
 
         val live = LivePanelText.of(phase, reps, targetReps, heartRate)
+            .copy(set = observed.exerciseIndex to observed.setIndex)
         lastWearLiveSessionId = sessionId
         lastWearLive = live
         activeLiveStatus?.apply {

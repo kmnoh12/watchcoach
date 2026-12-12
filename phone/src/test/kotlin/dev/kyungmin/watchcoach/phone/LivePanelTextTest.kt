@@ -2,6 +2,7 @@ package dev.kyungmin.watchcoach.phone
 
 import dev.kyungmin.watchcoach.phone.ui.LiveLine
 import dev.kyungmin.watchcoach.phone.ui.LivePanelText
+import dev.kyungmin.watchcoach.phone.ui.liveCountVisible
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -20,6 +21,15 @@ class LivePanelTextTest {
 
     @Test fun preparationIsGuidanceWithoutAHeart() {
         assertEquals(LivePanelText("측정 준비 중", "", "흔들림 없이 1.2초 유지", 0), LivePanelText.of("PREPARING", 0, 10, 98))
+    }
+
+    @Test fun theCountShowsOnlyForTheOpenSetOnItsOwnPage() {
+        val read = 1 to 2
+        assertEquals(true, liveCountVisible(read, pageIndex = 1, resting = false, setCompleted = false))
+        assertEquals(false, liveCountVisible(read, pageIndex = 2, resting = false, setCompleted = false))
+        assertEquals(false, liveCountVisible(read, pageIndex = 1, resting = true, setCompleted = false))
+        assertEquals(false, liveCountVisible(read, pageIndex = 1, resting = false, setCompleted = true))
+        assertEquals(false, liveCountVisible(null, pageIndex = 0, resting = false, setCompleted = null))
     }
 
     @Test fun plainStatusClearsTheLiveCount() {

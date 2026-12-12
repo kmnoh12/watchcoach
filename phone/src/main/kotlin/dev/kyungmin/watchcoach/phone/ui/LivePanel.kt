@@ -40,6 +40,9 @@ class LiveLine(text: String, var tag: String?) {
         private set
     var heartRate by mutableIntStateOf(0)
         private set
+    /** (exercise index, set index) the live count was read for. */
+    var countSet by mutableStateOf<Pair<Int, Int>?>(null)
+        private set
 
     /** Plain status text replaces whatever live count the line was showing. */
     var text: String
@@ -48,12 +51,14 @@ class LiveLine(text: String, var tag: String?) {
             line = value
             suffix = ""
             heartRate = 0
+            countSet = null
         }
 
     fun show(live: LivePanelText) {
         line = live.title
         suffix = live.suffix
         heartRate = live.heartRate
+        countSet = live.set
     }
 
     fun setTextColor(argb: Int) {
@@ -62,7 +67,13 @@ class LiveLine(text: String, var tag: String?) {
 }
 
 /** The panel carries only what the set rows don't: the live count and the heart rate. */
-data class LivePanelText(val title: String, val suffix: String, val detail: String, val heartRate: Int) {
+data class LivePanelText(
+    val title: String,
+    val suffix: String,
+    val detail: String,
+    val heartRate: Int,
+    val set: Pair<Int, Int>? = null,
+) {
     companion object {
         fun of(phase: String, reps: Int, targetReps: Int, heartRate: Int): LivePanelText = when (phase) {
             "POSITIONING" -> LivePanelText("측정 준비 중", "", "손목 안정 확인", 0)
@@ -75,12 +86,19 @@ data class LivePanelText(val title: String, val suffix: String, val detail: Stri
     }
 }
 
+/**
+ * The watch's last count stays in the line until the next message, so it is drawn only while the set it was read for
+ * is still open on the exercise page being shown: not after that set, during a rest or on another page.
+ */
+fun liveCountVisible(countSet: Pair<Int, Int>?, pageIndex: Int, resting: Boolean, setCompleted: Boolean?): Boolean =
+    !resting && countSet?.first == pageIndex && setCompleted == false
+
 /** Sits over the exercise viewer: readable from a distance while the phone lies beside you. */
 @Composable
-fun LivePanel(title: LiveLine, telemetry: LiveLine, modifier: Modifier = Modifier) {
+fun LivePanel(title: LiveLine, telemetry: LiveLine, modifier: Modifier = Modifier, showCount: Boolean = true) {
     Column(modifier, horizontalAlignment = Alignment.End) {
         val counting = title.suffix.isNotEmpty()
-        Row(verticalAlignment = Alignment.Bottom) {
+        if (!counting || showCount) Row(verticalAlignment = Alignment.Bottom) {
             Text(
                 title.text,
                 color = title.color,
