@@ -77,7 +77,7 @@ class Exercise3DView(
 
     private fun viewerUrl(exerciseId: String): String {
         val loadQuery = loadKg?.let { "&kg=$it" }.orEmpty()
-        return if (page != null) "https://$HOST/$page" else "https://$HOST/index.html?ex=$exerciseId$loadQuery"
+        return if (page != null) "https://$HOST/$page" else "https://$HOST/index.html?ex=$exerciseId&muscles=1$loadQuery"
     }
 
     /** Keep the latest value even when Compose updates before the page finishes loading. */
