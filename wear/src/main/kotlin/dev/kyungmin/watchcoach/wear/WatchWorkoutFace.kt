@@ -322,11 +322,16 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
         place(bpm, (x - 4).toInt(), 336, (x + unitWidth + 4).toInt(), 378); baseline(bpm, 373f)
     }
 
+    private data class StatusLine(val set: String, val weight: String?, val mode: String, val dot: Int?, val size: Int)
+    private var lastStatus: StatusLine? = null
+
     /**
      * The status line of the measuring screen: "1세트 · 20kg · 자동 측정" where the set and the weight are bright and the
      * rest is muted (design 1); [weight] is left out for body-weight exercises. A dot in front marks a live measurement.
      */
     fun setStatusLine(set: String, weight: String?, mode: String, dot: Int?) {
+        val status = StatusLine(set, weight, mode, dot, minOf(width, height))
+        if (status == lastStatus) return
         subtitle.setTextColor(MUTED); size(subtitle, 11f)
         subtitle.typeface = Typeface.DEFAULT
         subtitle.setCompoundDrawablesRelative(null, null, null, null)
@@ -345,10 +350,12 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
             text.setSpan(DotSpan(dot, (9f * scale).toInt().coerceAtLeast(6), (10f * scale).toInt().coerceAtLeast(6)), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         subtitle.text = text
+        lastStatus = status
     }
 
     /** The status line under the exercise name; a small coloured dot in front of it marks a live measurement. */
     fun setSubtitle(text: String, color: Int, dot: Int? = null, sizeSp: Float = 11f, bold: Boolean = false, medium: Boolean = false) {
+        lastStatus = null
         subtitle.setTextColor(color); size(subtitle, sizeSp)
         subtitle.typeface = when { bold -> Typeface.DEFAULT_BOLD; medium -> this.medium; else -> Typeface.DEFAULT }
         subtitle.setCompoundDrawablesRelative(null, null, null, null)

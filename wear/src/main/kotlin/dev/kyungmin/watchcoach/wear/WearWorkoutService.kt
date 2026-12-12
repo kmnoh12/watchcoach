@@ -154,9 +154,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private var liveStateCount = 0
     private var maxObservedOutboundQueue = 0
     private var lastCaptureTimestampNs = 0L
-    private var lastSensorAccuracy = -1
-    private var lastAccel = FloatArray(3)
-    private var lastGyro = FloatArray(3)
+    private val lastAccel = FloatArray(3)
     private var lastAccelerometerNs: Long? = null
     private var lastAccelerometerAccuracy: Int? = null
     private var lastHeartRateNs: Long? = null
@@ -1523,7 +1521,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         restSeconds = intent.getIntExtra("restSeconds", 60).coerceAtLeast(0)
         running = true
         reps = 0
-        lastAccel = FloatArray(3); lastGyro = FloatArray(3)
+        lastAccel.fill(0f)
         lastAccelerometerNs = null; lastAccelerometerAccuracy = null; lastHeartRateNs = null
         calibrationStage = if (dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId) == dev.kyungmin.watchcoach.core.CapturePurpose.LEGACY_CALIBRATION) CalibrationStage.BASELINE else null
         calibrationCameraState.begin(sessionId, setId, attemptId, exerciseId, exerciseName)
@@ -1555,7 +1553,6 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         uiBroadcastCount = 0
         liveStateCount = 0
         maxObservedOutboundQueue = 0
-        lastSensorAccuracy = -1
         if (sessionId.isBlank()) sessionId = "watch-${System.currentTimeMillis()}"
         registerSensors()
         sendLiveState(currentWorkingPhase(), true, force = true)
@@ -2060,7 +2057,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         sensorEventCount += 1
         when (type) {
             Sensor.TYPE_ACCELEROMETER -> {
-                lastAccel = values.copyOf()
+                values.copyInto(lastAccel, endIndex = 3)
                 lastAccelerometerNs = timestampNs
                 lastAccelerometerAccuracy = accuracy.takeIf { it >= 0 }
             }
@@ -2069,32 +2066,23 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                     if (timestampNs < lastCaptureTimestampNs && !separateSensorBoot(currentBootCount())) return
                     sensorClockNeedsCheck = false
                 }
-                lastGyro = values.copyOf()
                 val accelerationFault = dev.kyungmin.watchcoach.core.SensorRecordQuality.hasAccelerationFault(
                     lastAccelerometerAccuracy, lastAccelerometerNs, timestampNs)
-                if (running && !countingPaused && timestampNs > countingResetAfterNs) observeShadow(SensorSample(timestampNs, lastAccel[0], lastAccel[1], lastAccel[2],
-                    lastGyro[0], lastGyro[1], lastGyro[2], sensorAccuracy = if (accelerationFault) 0 else accuracy))
-                if (running && (dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId).preservePreparation || startDirectionSnapshot.isNotEmpty())) {
-                    captureSensorSample(SensorSample(timestampNs, lastAccel[0], lastAccel[1], lastAccel[2],
-                        lastGyro[0], lastGyro[1], lastGyro[2], sensorAccuracy = accuracy))
+                // Snapshot scalars once. The FIFO still owns a copy of each queued event's values.
+                val sensorSample = SensorSample(timestampNs, lastAccel[0], lastAccel[1], lastAccel[2],
+                    values[0], values[1], values[2], sensorAccuracy = accuracy)
+                val countingSample = if (accelerationFault) sensorSample.copy(sensorAccuracy = 0) else sensorSample
+                val skipCounting = countingPaused || timestampNs <= countingResetAfterNs
+                if (running && !skipCounting) observeShadow(countingSample)
+                if (running && (skipCounting || dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId).preservePreparation ||
+                        startDirectionSnapshot.isNotEmpty())) {
+                    captureSensorSample(sensorSample)
                 }
-                if (running && (countingPaused || timestampNs <= countingResetAfterNs)) {
-                    captureSensorSample(SensorSample(timestampNs, lastAccel[0], lastAccel[1], lastAccel[2],
-                        lastGyro[0], lastGyro[1], lastGyro[2], sensorAccuracy = accuracy))
+                if (running && skipCounting) {
                     broadcastState()
                     return
                 }
                 if (running && trackingProfile.mode != TrackingMode.MANUAL_REQUIRED) {
-                    val sensorSample = SensorSample(
-                        timestampNs = timestampNs,
-                        accelerationX = lastAccel[0],
-                        accelerationY = lastAccel[1],
-                        accelerationZ = lastAccel[2],
-                        gyroscopeX = lastGyro[0],
-                        gyroscopeY = lastGyro[1],
-                        gyroscopeZ = lastGyro[2],
-                        sensorAccuracy = accuracy,
-                    )
                     if (!measurementReady) {
                         val gate = startPoseGate?.observe(sensorSample, lastAccelerometerNs, lastAccelerometerAccuracy)
                         measurementArmed = gate?.armed == true
@@ -2133,7 +2121,6 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                         // Persist the same sample used by the live detector before it can
                         // complete the set. Callback delivery time must not discard a batch.
                         captureSensorSample(sensorSample)
-                        val countingSample = if (accelerationFault) sensorSample.copy(sensorAccuracy = 0) else sensorSample
                         val candidate = forearmRotationDetector?.candidateStartNs ?: profiledMotionDetector?.candidateStartNs
                         val lastMotion = forearmRotationDetector?.lastMotionNs ?: profiledMotionDetector?.lastMotionNs
                         if (calibrationStage == null && dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId) == dev.kyungmin.watchcoach.core.CapturePurpose.WORKOUT &&
@@ -2178,6 +2165,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                         }
                     }
                 }
+                // Manual sets and the first ready sample may not have been captured above.
+                if (running && measurementReady && timestampNs > lastCaptureTimestampNs) {
+                    captureSensorSample(if (accuracy >= 0) sensorSample else sensorSample.copy(sensorAccuracy = null))
+                }
             }
             Sensor.TYPE_HEART_RATE -> {
                 val reading = values.firstOrNull()
@@ -2204,15 +2195,6 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                         phaseLabel).joinToString("|"))
                 }
             }
-        }
-        lastSensorAccuracy = accuracy
-        if (running && measurementReady && type == Sensor.TYPE_GYROSCOPE) {
-            captureSensorSample(SensorSample(
-                timestampNs = timestampNs,
-                accelerationX = lastAccel[0], accelerationY = lastAccel[1], accelerationZ = lastAccel[2],
-                gyroscopeX = lastGyro[0], gyroscopeY = lastGyro[1], gyroscopeZ = lastGyro[2],
-                sensorAccuracy = lastSensorAccuracy.takeIf { it >= 0 },
-            ))
         }
         if (running) sendLiveState(currentWorkingPhase(), true)
         broadcastState()

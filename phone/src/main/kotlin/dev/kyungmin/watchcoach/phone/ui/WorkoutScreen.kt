@@ -45,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -68,6 +69,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.kyungmin.watchcoach.phone.Exercise3DView
 import kotlinx.coroutines.delay
@@ -115,18 +117,42 @@ fun ActiveWorkoutScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val now by produceState(System.currentTimeMillis(), model.restEndAtMs, model.paused, model.isPreview) {
-        // Browsing a routine is not a running workout. No clock ticks until it starts.
+    // Only the progress drawings and final countdown need sub-second rest ticks.
+    val hasSetTimer = model.setClockEndAtMs != null || model.holdElapsedMs != null
+    val now by produceState(System.currentTimeMillis(), lifecycleOwner, model.isPreview, model.restEndAtMs,
+        model.startedAtMs, model.paused, model.totalPausedMs, hasSetTimer) {
         if (model.isPreview) {
             value = model.startedAtMs
             return@produceState
         }
-        while (true) {
-            value = System.currentTimeMillis()
-            delay(if (model.restEndAtMs > 0L) 50L else 500L)
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                val time = System.currentTimeMillis()
+                value = time
+                if (model.paused) break
+                delay(when {
+                    model.restEndAtMs > time -> 50L
+                    hasSetTimer -> 500L
+                    else -> 1000L - Math.floorMod(time - model.startedAtMs - model.totalPausedMs, 1000L)
+                })
+            }
         }
     }
-    val rest = RestClock.of(model, now)
+    val preciseRest by remember(model) { derivedStateOf { RestClock.of(model, now) } }
+    // Whole seconds for labels and layout. Keep the actual deadline for drawing and banner timing.
+    val rest by remember(model) {
+        derivedStateOf {
+            val clock = preciseRest
+            if (clock.resting) clock.copy(leftMs = clock.leftSeconds * 1000L) else clock
+        }
+    }
+    val showNextSet by remember(model) { derivedStateOf { preciseRest.resting && preciseRest.leftMs in 1..5_999 } }
+    val elapsed by remember(model) {
+        derivedStateOf {
+            val time = if (model.paused && model.pausedSinceMs > 0L) model.pausedSinceMs else now
+            if (model.isPreview) 0L else ((time - model.startedAtMs - model.totalPausedMs) / 1000L).coerceAtLeast(0L)
+        }
+    }
     val activeIndex = model.exerciseIndex.coerceIn(0, model.exercises.lastIndex.coerceAtLeast(0))
     val current = model.exercises.getOrNull(activeIndex)
 
@@ -286,6 +312,7 @@ fun ActiveWorkoutScreen(
             } else {
                 RestBar(
                     rest = rest,
+                    progress = { preciseRest.fraction },
                     idleSeconds = current?.restSeconds ?: 0,
                     paused = model.paused,
                     onExpand = { if (closeEditor()) restExpanded = true },
@@ -364,7 +391,7 @@ fun ActiveWorkoutScreen(
             // Wide and short: shared viewer and stats on the left, swipable set list and rest bar on the right, keypad as a side panel.
             Row(Modifier.fillMaxSize()) {
                 Column(Modifier.weight(1f).fillMaxHeight()) {
-                    TopBar(model, now, actions)
+                    TopBar(model, elapsed, actions)
                     Row(
                         Modifier.weight(1f).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -416,7 +443,7 @@ fun ActiveWorkoutScreen(
             }
         } else {
             Column(Modifier.fillMaxSize()) {
-                TopBar(model, now, actions)
+                TopBar(model, elapsed, actions)
                 Spacer(Modifier.height(8.dp))
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                     val viewerHeight = minOf(if (editing != null) 92.dp else 190.dp, maxHeight * 0.4f)
@@ -461,11 +488,11 @@ fun ActiveWorkoutScreen(
 
         // Last seconds of rest: drop in the next-set banner.
         AnimatedVisibility(
-            visible = rest.resting && rest.leftMs in 1..5_999 && model.nextSetText != null && !restExpanded,
+            visible = showNextSet && model.nextSetText != null && !restExpanded,
             enter = slideInVertically(Motion.panel()) { -it },
             exit = slideOutVertically(Motion.panel()) { -it },
         ) {
-            NextSetBanner(model.nextSetText.orEmpty(), rest.leftMs, actions::onSkipRest)
+            NextSetBanner(model.nextSetText.orEmpty(), preciseRest.leftMs, actions::onSkipRest)
         }
 
         AnimatedVisibility(
@@ -476,6 +503,7 @@ fun ActiveWorkoutScreen(
             Box {
                 ExpandedRestPanel(
                     rest = rest,
+                    progress = { preciseRest.fraction },
                     idleSeconds = current?.restSeconds ?: 0,
                     paused = model.paused,
                     onClose = { restExpanded = false },
@@ -494,10 +522,7 @@ fun ActiveWorkoutScreen(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TopBar(model: WorkoutUiModel, now: Long, actions: WorkoutActions) {
-    val pausedNow = if (model.paused && model.pausedSinceMs > 0L) now - model.pausedSinceMs else 0L
-    val elapsed = if (model.isPreview) 0L else
-        ((now - model.startedAtMs - model.totalPausedMs - pausedNow) / 1000L).coerceAtLeast(0L)
+private fun TopBar(model: WorkoutUiModel, elapsed: Long, actions: WorkoutActions) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(44.dp).tapClickable { actions.onBack() }, contentAlignment = Alignment.Center) { KIcon(KIcon.Back, KColors.White, size = 26.dp, contentDescription = "뒤로") }
         Column(Modifier.weight(1f)) {

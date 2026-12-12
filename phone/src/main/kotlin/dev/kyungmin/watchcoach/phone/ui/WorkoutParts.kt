@@ -122,7 +122,7 @@ fun PageDots(count: Int, current: Int, modifier: Modifier = Modifier) {
 
 /** Rest ring: gradient arc that shrinks counter-clockwise, with a fill-in intro. */
 @Composable
-fun RestRing(fraction: Float, diameter: Dp, stroke: Dp, modifier: Modifier = Modifier) {
+fun RestRing(fraction: () -> Float, diameter: Dp, stroke: Dp, modifier: Modifier = Modifier) {
     val intro = remember { Animatable(0f) }
     LaunchedEffect(Unit) { intro.animateTo(1f, tween(Motion.RING_INTRO_MS, easing = Motion.PanelEasing)) }
     Canvas(modifier.size(diameter)) {
@@ -138,7 +138,7 @@ fun RestRing(fraction: Float, diameter: Dp, stroke: Dp, modifier: Modifier = Mod
             size = arcSize,
             style = Stroke(strokePx),
         )
-        val sweep = 360f * fraction.coerceIn(0f, 1f) * intro.value
+        val sweep = 360f * fraction().coerceIn(0f, 1f) * intro.value
         rotate(-90f) {
             drawArc(
                 brush = SolidColor(KColors.Sage),

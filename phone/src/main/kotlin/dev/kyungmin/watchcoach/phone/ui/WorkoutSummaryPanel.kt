@@ -40,14 +40,15 @@ internal fun WorkoutSummaryPanel(sessionId: String) {
     val loaded by produceState<WorkoutSummaryRead?>(null, sessionId) {
         value = withContext(Dispatchers.IO) { runCatching {
             val records = FinishedWorkoutStore(app).allEvidence()
-            val record = FinishedWorkoutStore(app).evidenceForSessions(setOf(sessionId)).single()
+            val record = records.single { it.snapshot.sessionId == sessionId }
+            val snapshots = records.map { it.snapshot }
             val legacyProfile = UserProfileStore(app).profileForSession(sessionId)
             val profile = WorkoutWearingStore(app).frozenBodyProfile(sessionId, legacyProfile).getOrThrow()
-            val previousId = WorkoutComparison.previous(record.snapshot, records.map { it.snapshot })?.sessionId
+            val previousId = WorkoutComparison.previous(record.snapshot, snapshots)?.sessionId
             WorkoutSummaryRead(record, records.firstOrNull { it.snapshot.sessionId == previousId },
                 WorkoutVitalsStore(app).summary(sessionId, record.snapshot.startedAtMs, record.finishedAtMs), WorkoutTimeStore(app).read(sessionId),
                 WorkoutEnergyStore(app).estimate(record, profile), WorkoutCaptureStatus(app).read(record.snapshot),
-                WorkoutComparison.compare(record.snapshot, records.map { it.snapshot }))
+                WorkoutComparison.compare(record.snapshot, snapshots))
         }.getOrNull() }
     }
     loaded?.let { WorkoutSummaryContent(it) }

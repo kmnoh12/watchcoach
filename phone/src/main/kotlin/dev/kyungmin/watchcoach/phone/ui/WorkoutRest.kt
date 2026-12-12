@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clip
@@ -92,6 +93,7 @@ fun RestBar(
     onAdjust: (Int) -> Unit,
     onTogglePause: () -> Unit,
     onStop: () -> Unit,
+    progress: () -> Float = { rest.fraction },
 ) {
     val active = rest.resting || rest.pausedRest
     Column(
@@ -102,7 +104,9 @@ fun RestBar(
     ) {
         // Thin progress line + grab handle.
         Box(Modifier.fillMaxWidth().height(3.dp).background(KColors.SurfaceRaised)) {
-            if (active) Box(Modifier.fillMaxWidth(rest.fraction).fillMaxHeight().background(KColors.Sage))
+            if (active) Box(Modifier.fillMaxSize().drawBehind {
+                drawRect(KColors.Sage, size = size.copy(width = size.width * progress()))
+            })
         }
         Box(Modifier.fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.Center) {
             Box(Modifier.width(34.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(KColors.Faint)
@@ -157,6 +161,7 @@ fun ExpandedRestPanel(
     onPreset: (Int) -> Unit,
     onTogglePause: () -> Unit,
     onSkip: () -> Unit,
+    progress: () -> Float = { rest.fraction },
 ) {
     val active = rest.resting || rest.pausedRest
     BoxWithConstraints(Modifier.fillMaxSize().background(KColors.Bg).pullDownToClose(onClose)) {
@@ -169,7 +174,7 @@ fun ExpandedRestPanel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                RestRing(if (active) rest.fraction else 1f, ringSize, 16.dp)
+                RestRing({ if (active) progress() else 1f }, ringSize, 16.dp)
                 FlipText((if (active) rest.leftSeconds else idleSeconds).toString(), 72.sp, KColors.White)
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
@@ -220,7 +225,7 @@ fun ExpandedRestPanel(
             }
             Spacer(Modifier.height(28.dp))
             Box(contentAlignment = Alignment.Center) {
-                RestRing(if (active) rest.fraction else 1f, ringSize, 16.dp)
+                RestRing({ if (active) progress() else 1f }, ringSize, 16.dp)
                 Row(verticalAlignment = Alignment.Bottom) {
                     FlipText((if (active) rest.leftSeconds else idleSeconds).toString(), 72.sp, KColors.White)
                 }

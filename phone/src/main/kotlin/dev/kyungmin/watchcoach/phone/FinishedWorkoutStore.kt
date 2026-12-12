@@ -30,7 +30,13 @@ internal class FinishedWorkoutStore(private val context: Context) {
 
     private fun readEvidence(sessionIds: Set<String>?): List<Evidence> {
         val until = unifiedUntilMs()
-        return prefs.all.filterKeys { it.startsWith("session:") && (sessionIds == null || it.removePrefix("session:") in sessionIds) }.mapNotNull { (key, value) ->
+        // A single record lookup should not copy the entire preferences map.
+        val records = if (sessionIds == null) prefs.all.filterKeys { it.startsWith("session:") }
+        else sessionIds.associate { id ->
+            val key = "session:$id"
+            key to runCatching { prefs.getString(key, null) }.getOrNull()
+        }
+        return records.mapNotNull { (key, value) ->
             runCatching {
                 val record = JSONObject(value as String)
                 val snapshot = decode(record, until)

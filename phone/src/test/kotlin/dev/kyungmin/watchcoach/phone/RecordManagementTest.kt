@@ -25,6 +25,16 @@ class RecordManagementTest {
         FinishedWorkoutStore(app).finish(snapshot, "팔 루틴", 30)
     }
 
+    @Test fun targetedLookupMatchesFullHistoryOrderAndSkipsMissingSessions() {
+        finish("b"); finish("a"); finish("c")
+        val store = FinishedWorkoutStore(app)
+        val ids = linkedSetOf("c", "missing", "a")
+        val expected = store.allEvidence().filter { it.snapshot.sessionId in ids }
+        assertEquals(listOf("a", "c"), expected.map { it.snapshot.sessionId })
+        assertEquals(expected, store.evidenceForSessions(ids))
+        assertTrue(store.evidenceForSessions(emptySet()).isEmpty())
+    }
+
     @Test fun deleteRemovesTheRecordRowAndItsHistory() {
         finish("a"); finish("b")
         assertEquals(2, WorkoutLogStore(app).load().size)

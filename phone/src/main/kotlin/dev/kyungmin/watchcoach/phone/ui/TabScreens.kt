@@ -151,7 +151,10 @@ fun RecordsScreen(
     var selecting by remember { mutableStateOf(false) }
     // A selection belongs to the visible month and never includes hidden rows.
     var selected by remember(month, records) { mutableStateOf<Set<WorkoutRecord>>(emptySet()) }
-    val monthRecords = records.filter { it.date.startsWith(month.toString()) }
+    val monthRecords = remember(month, records) {
+        val prefix = month.toString()
+        records.filter { it.date.startsWith(prefix) }
+    }
     androidx.activity.compose.BackHandler(selecting) { selecting = false; selected = emptySet() }
     Column(Modifier.fillMaxSize().background(KColors.Bg).centeredContent()
         .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
@@ -508,15 +511,18 @@ fun StatsScreen(ui: StatsUi) {
         StatsHeading("새 기록")
         StatsRecords(records, ui.names, today)
         StatsHeading("누적 기록", cumulativeDays, { cumulativeDays = it })
-        MetricGrid(listOf(
-            "${statsNumber(selected.size.toDouble())}회" to "운동",
-            "${statsNumber(selected.sumOf { it.minutes.toLong() }.toDouble())}분" to "총 시간",
-            "${statsNumber(selected.sumOf { it.sets.toLong() }.toDouble())}세트" to "총 세트",
-            "${statsNumber(selected.sumOf { it.volumeKg.toLong() }.toDouble())}kg" to "총 볼륨",
-        ))
+        val totals = remember(selected) {
+            listOf(
+                "${statsNumber(selected.size.toDouble())}회" to "운동",
+                "${statsNumber(selected.sumOf { it.minutes.toLong() }.toDouble())}분" to "총 시간",
+                "${statsNumber(selected.sumOf { it.sets.toLong() }.toDouble())}세트" to "총 세트",
+                "${statsNumber(selected.sumOf { it.volumeKg.toLong() }.toDouble())}kg" to "총 볼륨",
+            )
+        }
+        MetricGrid(totals)
         HairlineRule()
         StatsHeading("루틴별 세트", trailing = if (cumulativeDays == 0) "전체" else "최근 ${cumulativeDays}일")
-        dev.kyungmin.watchcoach.core.WorkoutStats.byTitle(selected).forEach { (title, sets) ->
+        remember(selected) { dev.kyungmin.watchcoach.core.WorkoutStats.byTitle(selected) }.forEach { (title, sets) ->
             Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, color = KColors.Soft, fontSize = 15.sp, modifier = Modifier.weight(1f))
                 Text("${statsNumber(sets.toDouble())}세트", color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)

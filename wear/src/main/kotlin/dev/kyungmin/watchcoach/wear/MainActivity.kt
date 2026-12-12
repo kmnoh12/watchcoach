@@ -121,7 +121,7 @@ class MainActivity : Activity() {
     private val clockTicker = object : Runnable {
         override fun run() {
             if (::face.isInitialized) {
-                val text = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+                val text = java.time.LocalTime.now().format(clockFormatter)
                 listOf(face.clock, setDone.clock, calibrationView.clock, resultView.clock).forEach { it.text = text }
             }
             handler.postDelayed(this, 30_000)
@@ -474,7 +474,7 @@ class MainActivity : Activity() {
         // The window runs on the monotonic clock the handler uses, so a wall-clock change cannot stretch it.
         val now = android.os.SystemClock.uptimeMillis()
         shownSet = moment
-        val clockText = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+        val clockText = java.time.LocalTime.now().format(clockFormatter)
         setDoneLayer.animate().cancel(); setDone.animate().cancel()
         if (switching) {
             // A record reported a moment later replaces the plain check, with enough time left to read it.
@@ -555,7 +555,7 @@ class MainActivity : Activity() {
             calibrationView.visibility = View.VISIBLE
         } else if (calibrationDone != null && now < calibrationDoneUntilMs && !running && !resting && !paused) {
             // The session already closed; the result stays until it has been on screen for 3.5 s.
-            calibrationView.clock.text = clockText
+            calibrationView.clock.showPlainText(clockText)
             calibrationView.visibility = View.VISIBLE
             handler.removeCallbacks(calibrationDoneEnd)
             handler.postDelayed(calibrationDoneEnd, calibrationDoneUntilMs - now + 20)
@@ -815,6 +815,12 @@ class MainActivity : Activity() {
         }
     }
 
+    private val clockFormatter = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
+
+    private fun android.widget.TextView.showPlainText(value: String) {
+        if (!android.text.TextUtils.equals(text, value)) text = value
+    }
+
     private fun renderUi() {
         if (!::face.isInitialized) return
         updateScreenPolicy()
@@ -823,8 +829,8 @@ class MainActivity : Activity() {
         handler.removeCallbacks(preparationFlashEnd)
         if (holdMs > 0L) { handler.postDelayed(preparationFlashEnd, holdMs); return }
         val now = System.currentTimeMillis()
-        val clockText = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
-        face.clock.text = clockText
+        val clockText = java.time.LocalTime.now().format(clockFormatter)
+        face.clock.showPlainText(clockText)
         val active = running || resting || paused || sessionId.isNotBlank() && setId.isNotBlank()
         val complete = !active && homeStore.showsCompletion()
         if (complete && displayedCompletionSession != homeStore.completion()?.sessionId) {
@@ -858,7 +864,7 @@ class MainActivity : Activity() {
         resultView.visibility = if (complete) View.VISIBLE else View.GONE
         if (complete) resultView.bind(clockText, homeStore.completion()?.summary, phoneResultStatus, phoneResultColor, phoneResultPending)
         updateCalibration(android.os.SystemClock.uptimeMillis(), clockText)
-        setDone.clock.text = clockText
+        setDone.clock.showPlainText(clockText)
         coverPages()
         face.hint.text = ""; face.hint.setTextColor(WatchWorkoutFace.MUTED); face.noticeAction = null
         face.size(face.value, if (active) 88f else 24f)
@@ -874,11 +880,11 @@ class MainActivity : Activity() {
         val restControls = resting && workoutControls.supportsControls() && setId.isNotBlank() && attemptId.isNotBlank()
         if (!resting) { restMorphTarget = 0f; restMorphAnimator?.cancel(); restRing.fade = 0f; setRestDim(false) }
         if (active) {
-            face.title.text = exerciseName
+            face.title.showPlainText(exerciseName)
             if (paused) face.setSubtitle("일시정지", WatchWorkoutFace.MUTED)
             else face.setStatusLine("${setIndex + 1}세트", weightKg?.let { "${watchWeightText(it, weightUnit)}${weightUnit.label}" }, if (manualRequired) "직접 기록" else "자동 측정",
                 dot = if (!manualRequired && running) WatchWorkoutFace.SAGE else null)
-            face.target.text = "/ ${targetReps}회"
+            face.target.showPlainText("/ ${targetReps}회")
             face.value.text = count?.toString() ?: "—"
             face.value.setTextColor(if (count != null && count > targetReps) WatchWorkoutFace.ORANGE else WatchWorkoutFace.SAGE)
             // The face needs a new rate only every 10 s during a set (5 s otherwise); a set also dims everything but the count.
@@ -965,12 +971,12 @@ class MainActivity : Activity() {
             if (otherSideShown) setRestDim(pager.page == 0 && now >= restWakeUntilMs, if (setTiming) listOf(face.goal) else listOf(face.value, face.valueGhost))
             face.layoutCount(); face.layoutMetrics()
         } else if (complete) {
-            face.title.text = "운동 완료"; face.setSubtitle("수고하셨습니다", WatchWorkoutFace.MUTED)
+            face.title.showPlainText("운동 완료"); face.setSubtitle("수고하셨습니다", WatchWorkoutFace.MUTED)
             face.value.text = if (phoneResultStatus.isBlank()) "기록 확인" else phoneResultStatus
             face.size(face.value, 14f); face.value.setTextColor(WatchWorkoutFace.WHITE)
             face.heart.show(0)
         } else {
-            face.title.text = "이번 주 운동"; face.setSubtitle("", WatchWorkoutFace.MUTED)
+            face.title.showPlainText("이번 주 운동"); face.setSubtitle("", WatchWorkoutFace.MUTED)
             face.value.setTextColor(WatchWorkoutFace.BONE)
             face.value.text = homeStore.weekCount()?.let { "${it}회" } ?: "—"
             face.size(face.value, 40f)

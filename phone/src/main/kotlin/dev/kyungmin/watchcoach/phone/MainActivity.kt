@@ -1172,6 +1172,11 @@ class MainActivity : ComponentActivity() {
 
     private fun loadFinishedWorkoutResult(sessionId: String): WorkoutResultUi? {
         val saved = FinishedWorkoutStore(this).evidenceForSessions(setOf(sessionId)).singleOrNull() ?: return null
+        return resultFromEvidence(saved)
+    }
+
+    private fun resultFromEvidence(saved: FinishedWorkoutStore.Evidence): WorkoutResultUi {
+        val sessionId = saved.snapshot.sessionId
         return WorkoutResultUi(sessionId, saved.title, saved.minutes, saved.snapshot.plannedSets.count { it.completed },
             SetAnalysisStore(this).loadForSession(sessionId).toMutableMap())
     }
@@ -1213,7 +1218,7 @@ class MainActivity : ComponentActivity() {
     /** A record row opens the same result screen as the newest workout. */
     private fun loadRecordResult(record: WorkoutRecord): WorkoutResultUi? {
         val evidence = recordEvidence(record) ?: return null
-        return loadFinishedWorkoutResult(evidence.snapshot.sessionId)
+        return resultFromEvidence(evidence)
     }
 
     /** Three-dot menu of a finished record in the records list. */
