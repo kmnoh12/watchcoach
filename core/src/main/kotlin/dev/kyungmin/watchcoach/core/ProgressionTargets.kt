@@ -77,4 +77,9 @@ object ProgressionDefaults {
 object EstimatedOneRepMax {
     fun epley(weightKg: Double?, reps: Int): Double? =
         weightKg?.takeIf { it.isFinite() && it > 0 && reps in 2..10 }?.let { it * (1 + reps / 30.0) }
+
+    /** Brzycki: the reps at [newWeightKg] matching [reps] at [weightKg]. Null where the formula says nothing. */
+    fun repsAt(weightKg: Double, reps: Int, newWeightKg: Double): Int? =
+        if (weightKg <= 0 || reps !in 1..36) null
+        else kotlin.math.floor(37 - newWeightKg * (37 - reps) / weightKg + 1e-9).toInt()
 }

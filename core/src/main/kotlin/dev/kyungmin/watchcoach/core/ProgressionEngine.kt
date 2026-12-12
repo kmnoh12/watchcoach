@@ -49,12 +49,28 @@ class ProgressionEngine {
         }.toMutableList()
         val groups = targets.indices.filter { !targets[it].isWarmup }.groupBy { targets[it].weightKg }
             .entries.sortedByDescending { if (plan.load == ProgressionLoad.ASSISTANCE) -(it.key ?: 0.0) else it.key ?: 0.0 }
-        for ((weight, indices) in groups) {
+        fun stepped(weight: Double?) = weight?.let { ProgressionDefaults.nextWeight(it, increment, plan.load == ProgressionLoad.ASSISTANCE) }
+        // A raise moves one set first. History tells it apart from a planned ramp: these sets last shared the lighter weight.
+        fun splitFrom(heavy: Map.Entry<Double?, List<Int>>, light: Map.Entry<Double?, List<Int>>): Boolean {
+            if (heavy.key == null || light.key == null || heavy.key == light.key || stepped(light.key) != heavy.key) return false
+            val before = comparable.firstOrNull { log -> heavy.value.any { log.sets[it].weightKg != heavy.key } } ?: return false
+            return (heavy.value + light.value).all { before.sets[it].weightKg == light.key }
+        }
+        for (group in groups) {
+            val (weight, indices) = group
+            // Waits until the heavier set it was split from reaches its target.
+            if (groups.any { splitFrom(it, group) }) continue
             val current = indices.map { latest.sets[it] }
             // Missing and unfinished sets are neither success nor a zero-rep failure.
             if (current.any { !it.completed || !it.repsEntered || it.targetReps == null }) continue
             if (current.any { it.reps < it.targetReps!! }) continue
             if (current.any { !it.progressionEligible }) return targets
+            val waiting = groups.filter { splitFrom(group, it) }.flatMap { it.value }
+            if (waiting.isNotEmpty()) {
+                val reps = indices.minOf { targets[it].targetReps }
+                waiting.forEach { targets[it] = targets[it].copy(weightKg = weight, targetReps = reps) }
+                return targets
+            }
             val below = indices.firstOrNull { targets[it].targetReps < targets[it].upperReps!! }
             if (below != null) {
                 targets[below] = targets[below].copy(targetReps = targets[below].targetReps + 1)
@@ -86,8 +102,14 @@ class ProgressionEngine {
             // Cable/machine shoulder isolation is never auto-loaded by a big relative jump (e.g. 5 -> 10 kg); dumbbells keep the normal small step.
             if (plan.pattern in ProgressionDefaults.cautiousPatterns && plan.key.equipment != "덤벨" && plan.load != ProgressionLoad.BODYWEIGHT &&
                 weight > 0.0 && kotlin.math.abs(nextWeight - weight) > weight * 0.15) return targets
-            indices.forEach { i -> targets[i] = targets[i].copy(weightKg = nextWeight,
-                targetReps = targets[i].lowerReps ?: ProgressionDefaults.lower(plan.pattern, targets[i].upperReps!!)) }
+            val first = indices.first()
+            val upper = targets[first].upperReps!!
+            val floor = targets[first].lowerReps ?: ProgressionDefaults.lower(plan.pattern, minOf(upper, defaultUpper))
+            // Added or assisting weight is only part of the load, so there is no estimate to make from it.
+            val reps = if (plan.load == ProgressionLoad.EXTERNAL) {
+                EstimatedOneRepMax.repsAt(weight, upper, nextWeight)?.coerceIn(floor, maxOf(floor, upper)) ?: floor
+            } else floor
+            targets[first] = targets[first].copy(weightKg = nextWeight, targetReps = reps)
             return targets
         }
         return targets

@@ -12,6 +12,29 @@ class ProgressionTargetsTest {
     private fun next(plan: ProgressionPlan, vararg logs: ExerciseLog, speed: ProgressionSpeed = ProgressionSpeed.NORMAL, increment: IncrementCandidate = IncrementCandidate(5.0, false)) =
         engine.nextTargets(plan, logs.toList(), ProgressionSettings(speed = speed), increment)
 
+    @Test fun ropeCurlRaisesOneSetFirstThenTheRest() {
+        val base = plan(25.0 to 15, 25.0 to 15, 35.0 to 12, 35.0 to 12, pattern = "curl")
+        val p = base.copy(key = base.key.copy(equipment = "케이블"))
+        val history = arrayOf(log(p, 1), log(p, 2))
+        val raised = p.copy(sets = next(p, *history)!!)
+        assertEquals(listOf(25.0, 25.0, 40.0, 35.0), raised.sets.map { it.weightKg })
+        assertEquals(listOf(15, 15, 8, 12), raised.sets.map { it.targetReps })
+
+        // A miss at the new weight keeps the other set where it is, however often it succeeds.
+        val missed = log(raised, 3, listOf(15, 15, 7, 12))
+        val missedAgain = log(raised, 4, listOf(15, 15, 7, 12))
+        val held = next(raised, *history, missed, missedAgain)!!.drop(2)
+        assertEquals(listOf(40.0 to 8, 35.0 to 12), held.map { it.weightKg to it.targetReps })
+
+        val moved = next(raised, *history, log(raised, 3))!!
+        assertEquals(listOf(25.0, 25.0, 40.0, 40.0), moved.map { it.weightKg })
+        assertEquals(listOf(15, 15, 8, 8), moved.map { it.targetReps })
+    }
+    @Test fun aPlannedRampIsNotPulledUpToTheTopSet() {
+        val p = plan(30.0 to 12, 35.0 to 12, pattern = "curl")
+        val result = next(p, log(p, 1), log(p, 2))!!
+        assertEquals(listOf(30.0, 40.0), result.map { it.weightKg })
+    }
     @Test fun benchIllustrationWithExplicitFiveToEightRange() {
         var p = plan(80.0 to 5, upper = 8).let { it.copy(sets = it.sets.map { set -> set.copy(lowerReps = 5) }) }
         for (r in 6..8) {
@@ -23,13 +46,13 @@ class ProgressionTargetsTest {
         val raised = next(p, first, log(p, 2))!!.single()
         // Explicit example 5–8 has width 3; production defaults remain 6–10.
         assertEquals(85.0, raised.weightKg)
-        assertEquals(5, raised.targetReps)
+        assertEquals(6, raised.targetReps)
     }
     @Test fun defaultCompoundUsesSixToTen() {
         val p = plan(80.0 to 10)
         val result = next(p, log(p, 1), log(p, 2))!!.single()
         assertEquals(85.0, result.weightKg)
-        assertEquals(6, result.targetReps)
+        assertEquals(8, result.targetReps)
     }
     @Test fun shoulderIsolationDoesNotAutoJumpMoreThanFifteenPercent() {
         val p = plan(5.0 to 20, 5.0 to 20, pattern = "rotation")
@@ -44,20 +67,20 @@ class ProgressionTargetsTest {
         val p = base.copy(key = base.key.copy(equipment = "덤벨"))
         val r = next(p, log(p, 1), log(p, 2), increment = IncrementCandidate(2.0, false))!!.single()
         assertEquals(22.0, r.weightKg)
-        assertEquals(6, r.targetReps)
+        assertEquals(9, r.targetReps)
     }
     @Test fun curlWithSmallStepStillUsesTwelveToSix() {
         val p = plan(40.0 to 12, pattern = "curl")
         val result = next(p, log(p, 1), log(p, 2))!!.single()
         assertEquals(45.0, result.weightKg)
-        assertEquals(6, result.targetReps)
+        assertEquals(8, result.targetReps)
     }
     @Test fun pyramidOnlyRaisesTheHeaviestGroupAndPreservesWarmup() {
         val p = plan(20.0 to 15, 60.0 to 12, 60.0 to 8, 70.0 to 10, 70.0 to 10, warmup = true)
         assertEquals(p.sets.map { it.weightKg }, next(p, log(p))!!.map { it.weightKg })
         val result = next(p, log(p, 1), log(p, 2))!!
-        assertEquals(listOf(20.0, 60.0, 60.0, 75.0, 75.0), result.map { it.weightKg })
-        assertEquals(listOf(15, 12, 8, 6, 6), result.map { it.targetReps })
+        assertEquals(listOf(20.0, 60.0, 60.0, 75.0, 70.0), result.map { it.weightKg })
+        assertEquals(listOf(15, 12, 8, 8, 10), result.map { it.targetReps })
     }
     @Test fun onlyFirstBelowUpperGainsOneRep() {
         var p = plan(70.0 to 8, 70.0 to 4, 70.0 to 10)
@@ -70,15 +93,15 @@ class ProgressionTargetsTest {
         val old = plan(70.0 to 10, 70.0 to 10, 60.0 to 8)
         val current = plan(70.0 to 10, 70.0 to 10, 50.0 to 7)
         val result = next(current, log(old, 1), log(current, 2))!!
-        assertEquals(listOf(75.0, 75.0, 50.0), result.map { it.weightKg })
-        assertEquals(listOf(6, 6, 7), result.map { it.targetReps })
+        assertEquals(listOf(75.0, 70.0, 50.0), result.map { it.weightKg })
+        assertEquals(listOf(8, 10, 7), result.map { it.targetReps })
     }
     @Test fun singleRemainingMainSetUsesAllHistoricalMainSets() {
         val old = plan(70.0 to 10, 70.0 to 10)
         val current = plan(70.0 to 10, 60.0 to 8)
         val result = next(current, log(old, 1), log(current, 2))!!
         assertEquals(listOf(75.0, 60.0), result.map { it.weightKg })
-        assertEquals(listOf(6, 8), result.map { it.targetReps })
+        assertEquals(listOf(8, 8), result.map { it.targetReps })
         val failed = log(old, 1, listOf(10, 9))
         assertEquals(listOf(70.0, 60.0), next(current, failed, log(current, 2))!!.map { it.weightKg })
     }
@@ -168,7 +191,7 @@ class ProgressionTargetsTest {
         val p = plan(70.0 to 14, upper = 14)
         val history = arrayOf(log(p, 1), log(p, 2))
         assertEquals(next(p, *history), next(p, *history))
-        assertEquals(10, next(p, *history)!!.single().targetReps)
+        assertEquals(12, next(p, *history)!!.single().targetReps)
         val lower = plan(70.0 to 4)
         assertEquals(5, next(lower, log(lower))!!.single().targetReps)
     }

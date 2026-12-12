@@ -238,8 +238,9 @@ internal class ProgressionPlanStore(private val context: Context) {
         /**
          * 4: repair copied targets only when the destination already had usable history.
          * 5: a plan the latest record cannot explain (sets added that day) is rebuilt from that record (#41).
+         * 6: a weight raise moves one set first, with reps estimated from the old load.
          */
-        private const val ENGINE_RULES = "rules5"
+        private const val ENGINE_RULES = "rules6"
     }
 }
 
