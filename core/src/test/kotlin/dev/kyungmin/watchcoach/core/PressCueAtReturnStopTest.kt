@@ -11,6 +11,8 @@ import kotlin.test.assertTrue
  * Note #43 (watch 0.2.34): on machine chest presses the buzz came before the handles were back. The press path
  * releases a rep while the handles are still braking. From press v8 the cue waits for the measured stop of the
  * earlier returns in the set; counts and event times do not move. Benches keep their cue for now.
+ * Seated chest presses moved to a share of the set's tempo on 2026-12-13 ([PressTempoCue]); inclines and declines
+ * keep the stop measurement. Recorded sets: RecordedPressCueTest.
  */
 class PressCueAtReturnStopTest {
     private val step = 20_000_000L

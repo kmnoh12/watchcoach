@@ -22,14 +22,14 @@ package dev.kyungmin.watchcoach.core
  *   it no longer vetoes the next rep (10/28 121425 and 121656 each lost a mid-set rep 0.34/0.48 s after a release).
  * - After two reps a lowering shorter than half of the set's typical half-stroke is not a rep (hand leaving the
  *   handles: 11/05 122356 counted one after the set).
- * - The cue is held back a share of the set's own tempo ([BenchTempoCue]).
+ * - The cue is held back a share of the set's own tempo ([PressTempoCue]).
  * - Conservative where the start is unseen: a set that starts at the top counts from its first press (the opening
  *   lowering is not a rep; all 31 recorded sets start at the chest), and counting begun mid-press drops that cut rep
  *   rather than counting every later rep in the next press.
  * v2 requires evidence of vertical travel in both halves of the opening pair. It also rejects large
  * wrist turns that can distort that evidence while the lifter is getting set up.
  */
-internal class MachineBenchPressPath private constructor(private val algorithmId: String) {
+internal class MachineBenchPressPath private constructor(private val algorithmId: String, private val exerciseId: String) {
     companion object {
         private const val FLAT = "flat_machine_bench_press"
         val EXERCISES = setOf(FLAT, "incline_machine_bench_press_plate", "decline_machine_bench_press_plate")
@@ -44,7 +44,7 @@ internal class MachineBenchPressPath private constructor(private val algorithmId
         fun forProfile(profile: ExerciseTrackingProfile, algorithmId: String): MachineBenchPressPath? =
             if (profile.family == MotionFamily.TRANSLATION_PRESS_RETURN &&
                 (profile.exerciseId == FLAT || algorithmId == ID && profile.exerciseId in EXERCISES))
-                MachineBenchPressPath(algorithmId) else null
+                MachineBenchPressPath(algorithmId, profile.exerciseId) else null
 
         /** 26 recorded machine bench sets (wobbling watch prime): the lowering stopped a median 281 ms after release. */
         private const val V6_RETURN_STOP_HOLD_MS = 280L
@@ -77,8 +77,16 @@ internal class MachineBenchPressPath private constructor(private val algorithmId
     /** Whether the stop cue applies to this release. */
     fun cueAtStop(press: AdaptivePressDetector): Boolean = press.knowsUp
 
-    /** The cue waits a share of this set's own rep period (see [BenchTempoCue]). */
-    fun tempoCue(): BenchTempoCue? = if (usesStreamGravity) BenchTempoCue() else null
+    /**
+     * The cue waits a share of this set's own rep period (see [PressTempoCue]). The flat bench was retuned on
+     * 2026-12-13 (buzz still felt ahead of the bar): 205 reps of 24 recorded sets went from a median 170 ms before
+     * the stop to 90 ms, the first rep included. Incline and decline have no recordings and keep the v1 values.
+     */
+    fun tempoCue(): PressTempoCue? = when {
+        !usesStreamGravity -> null
+        algorithmId == ID && exerciseId == FLAT -> PressTempoCue(0.19, firstDelayMs = 300L, maxDelayMs = 500L)
+        else -> PressTempoCue(0.16)
+    }
 }
 
 /**
@@ -87,19 +95,26 @@ internal class MachineBenchPressPath private constructor(private val algorithmId
  * bottom-contact jolt, where present, fell 0.04 s from it) and followed the set's tempo: 0.22 (p10 0.17, p90 0.28) of
  * the release-to-release period. The next press is under way only ~0.14 s after the stop, and the stop of one rep
  * predicts the next only to about +-0.1 s, so the cue cannot sit on the stop without sometimes landing in the next
- * press. The cue is therefore held back [PERIOD_SHARE] of the median of the set's last three release intervals: the
- * largest share with no cue inside a next press and none >150 ms late on the 10-24/10-28/10-30 sessions (chosen there
+ * press. The cue is therefore held back [periodShare] of the median of the set's last three release intervals. The
+ * v1 share, 0.16, was the largest share with no cue inside a next press and none >150 ms late on the 10-24/10-28/10-30 sessions (chosen there
  * only; on the held-out 11-05/11-10/11-18/12-02 sets the cue came a median 200 ms before the stop and never inside the
- * next press). Until two reps give a period the cue is not held (conservative, early).
+ * next press). Until two reps give a period the cue waits [firstDelayMs].
+ *
+ * Seated chest presses use it too (2026-12-13). Their release is in the return as well, and the braking-acceleration
+ * estimate of press v8 ([PressReturnStopCue]) ended early: on 185 recorded reps the buzz came a median 320 ms before
+ * the handles stopped (machine chest press 360 ms, chest press 180 ms). A 0.15 share with a 300 ms first rep puts it
+ * a median 70 ms before, with no more cues inside the next press than before (8 of 185).
  */
-internal class BenchTempoCue {
+internal class PressTempoCue(
+    private val periodShare: Double,
+    private val firstDelayMs: Long = 0L,
+    /** v1 default: the same ceiling as the press v8 stop cue. */
+    private val maxDelayMs: Long = 400L,
+) {
     private companion object {
-        const val PERIOD_SHARE = 0.16
         const val MIN_PERIOD_NS = 650_000_000L
         /** A longer gap is a pause, not the tempo. */
         const val MAX_PERIOD_NS = 4_000_000_000L
-        /** Same ceiling as the machine chest press cue (press v8). */
-        const val MAX_DELAY_MS = 400L
         const val RECENT = 3
     }
 
@@ -114,10 +129,10 @@ internal class BenchTempoCue {
             while (periods.size > RECENT) periods.removeFirst()
         }
         lastReleaseNs = releaseNs
-        if (periods.isEmpty()) return 0L
+        if (periods.isEmpty()) return firstDelayMs
         val sorted = periods.sorted()
         val mid = sorted.size / 2
         val median = if (sorted.size % 2 == 1) sorted[mid] else (sorted[mid - 1] + sorted[mid]) / 2
-        return (PERIOD_SHARE * median / 1_000_000L).toLong().coerceIn(0L, MAX_DELAY_MS)
+        return (periodShare * median / 1_000_000L).toLong().coerceIn(0L, maxDelayMs)
     }
 }

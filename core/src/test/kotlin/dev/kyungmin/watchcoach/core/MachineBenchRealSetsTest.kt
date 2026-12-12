@@ -126,18 +126,21 @@ class MachineBenchRealSetsTest {
     @Test fun theCueWaitsAShareOfTheSetsTempoAndNeverReachesTheNextPress() {
         for (set in sets) {
             val cues = replay(set, primes.getValue("none"))
-            assertEquals(0L, cues.first().delayMs, "${set.resource}: no tempo before the second rep")
+            assertEquals(300L, cues.first().delayMs, "${set.resource}: fixed hold-back before the set has a tempo")
             cues.forEachIndexed { i, c ->
                 set.unders[i]?.let { assertTrue(c.cueS < it, "${set.resource} rep ${i + 1}: cue ${c.cueS} inside the next press ($it)") }
                 if (i > 0) {
                     val periods = (maxOf(1, i - 2)..i).map { j -> cues[j].emittedS - cues[j - 1].emittedS }.filter { it in 0.65..4.0 }.sorted()
                     val median = if (periods.size % 2 == 1) periods[periods.size / 2] else (periods[periods.size / 2 - 1] + periods[periods.size / 2]) / 2
-                    val expected = minOf(160 * median, 400.0)
+                    val expected = minOf(190 * median, 500.0)
                     assertTrue(abs(c.delayMs - expected) <= 2.0, "${set.resource} rep ${i + 1}: delay ${c.delayMs} vs ${expected}")
                 }
             }
-            // Never later than 150 ms past the stop.
-            cues.zip(set.stops).forEach { (c, stop) -> assertTrue(c.cueS - stop <= 0.15, "${set.resource}: cue ${c.cueS} vs stop $stop") }
+            // Never later than 150 ms past the stop; only a last rep, with no press after it, may reach 250 ms.
+            cues.zip(set.stops).forEachIndexed { i, (c, stop) ->
+                val limit = if (i == cues.lastIndex) 0.25 else 0.15
+                assertTrue(c.cueS - stop <= limit, "${set.resource} rep ${i + 1}: cue ${c.cueS} vs stop $stop")
+            }
         }
     }
 
@@ -158,7 +161,8 @@ class MachineBenchRealSetsTest {
         val prime = primes.getValue("wobble 0.5")
         val expected = replay(set, prime)
         for (id in listOf("incline_machine_bench_press_plate", "decline_machine_bench_press_plate")) {
-            assertEquals(expected, replay(set, prime, exerciseId = id), id)
+            // Same counts and releases; only the flat bench, which has recordings, was retuned on 2026-12-13.
+            assertEquals(expected.map { it.emittedS }, replay(set, prime, exerciseId = id).map { it.emittedS }, id)
             assertEquals("machine-bench-press-v2", ExerciseTrackingProfiles.resolve(id).id)
         }
     }
