@@ -891,7 +891,7 @@ class MainActivity : Activity() {
             // Past the target the line under the name says so in the over-target colour (the design's screen 2).
             if (running && !paused && count != null && count > targetReps) face.setSubtitle("목표 초과", WatchWorkoutFace.ORANGE, medium = true)
             if (manualRequired && count == null) face.hint.text = "위로 · 횟수 기록"
-            if (running && runtimePhase in setOf("POSITIONING", "PREPARING", "BASELINE", "START_DIRECTION_WAITING")) {
+            if (running && runtimePhase in GET_READY_PHASES) {
                 face.value.text = "준비"; face.size(face.value, 40f)
                 face.value.setTextColor(WatchWorkoutFace.SAGE)
                 face.hint.text = if (runtimePhase == "START_DIRECTION_WAITING") "손목 방향을 맞춰 주세요 · 눌러서 직접 시작" else "손목을 잠시 멈춰 주세요"
@@ -1047,7 +1047,10 @@ class MainActivity : Activity() {
             restRing.setCountdown(restEnd(now) - now, restSeconds.coerceAtLeast(1) * 1_000L)
             restRing.visibility = View.VISIBLE
         } else if (active && !resting && !paused && count != null && targetReps > 0) {
-            restRing.setProgress(count.toFloat() / targetReps); restRing.visibility = View.VISIBLE
+            // Until the set is being counted the count in memory is the previous set's: the rim stays empty.
+            if (runtimePhase == "READY" || running && runtimePhase in GET_READY_PHASES) restRing.clearProgress()
+            else restRing.setProgress(count.toFloat() / targetReps)
+            restRing.visibility = View.VISIBLE
         } else restRing.visibility = View.GONE
         rollCountIfChanged(measuring && !setTiming)
         val presentation = if (active) "active" else if (complete) "complete" else "home"
@@ -1335,6 +1338,14 @@ class MainActivity : Activity() {
             invalidate()
         }
 
+        /** An empty rim at once, with nothing of an earlier count left to animate away. */
+        fun clearProgress() {
+            sweepAnimator?.cancel(); lapAnimator?.cancel()
+            if (progress == 0f && sweep == 0f && lapShown == 0f) return
+            progress = 0f; sweep = 0f; lapShown = 0f
+            invalidate()
+        }
+
         /** 0 is a plain sage ring, 1 is the whole ring amber; it changes in the same 0.18 s as the number rolls. */
         private var sweep = 0f
         private var lapShown = 0f
@@ -1441,4 +1452,6 @@ private const val REST_WAKE_MS = 5_000L
 private const val REST_BRIGHT_LAST_SECONDS = 5
 
 private const val SIDE_PHASE = "AWAITING_OTHER_SIDE"
+/** Phases of a started set that is not being counted yet. */
+private val GET_READY_PHASES = setOf("POSITIONING", "PREPARING", "BASELINE", "START_DIRECTION_WAITING")
 private const val SIDE_DECISION_MS = 120_000L

@@ -25,6 +25,38 @@ class WatchBatteryUiTest {
         .putExtra("resting", frozen == 0L).putExtra("paused", frozen > 0L).putExtra("restPaused", frozen > 0L)
         .putExtra("restEndAtMs", end).putExtra("pausedRestRemainingMs", frozen).putExtra("restSeconds", 30)
 
+    @Test fun theRepRingIsEmptyUntilTheNewSetIsBeingCounted() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            val ring = field(activity, "restRing") as View
+            val face = field(activity, "face") as WatchWorkoutFace
+            fun set(running: Boolean, phase: String, reps: Int) = Intent().putExtra("session", "session")
+                .putExtra("setId", "set").putExtra("attemptId", "attempt").putExtra("resting", false)
+                .putExtra("running", running).putExtra("phase", phase).putExtra("reps", reps).putExtra("targetReps", 8)
+            fun assertEmpty() {
+                // The preparation flash guard holds the earlier screen briefly.
+                org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+                    .idleFor(java.time.Duration.ofMillis(PreparationFlashGuard.HOLD_MS + 50))
+                assertEquals("준비", face.value.text.toString())
+                assertEquals(0f, field(ring, "progress"))
+                assertEquals(0f, field(ring, "sweep"))
+                assertEquals(0f, field(ring, "lapShown"))
+            }
+            // The previous set went past its target; its count stays in memory until the next set starts.
+            state(activity, set(true, "WORKING", 10))
+            assertEquals(1.25f, field(ring, "progress"))
+            state(activity, set(false, "READY", 10))
+            assertEmpty()
+            state(activity, set(true, "WORKING", 10))
+            state(activity, rest(System.currentTimeMillis() + 20_000))
+            state(activity, set(false, "READY", 10))
+            assertEmpty()
+            state(activity, set(true, "WORKING", 2))
+            assertEquals(.25f, field(ring, "progress"))
+        } finally { controller.pause().stop().destroy() }
+    }
+
     @Test fun restRingTracksSecondsAndImmediatelyReflectsAdjustPauseResumeAndSkip() {
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         try {
