@@ -307,7 +307,7 @@ internal fun ResultButton(label: String, mint: Boolean, modifier: Modifier = Mod
 internal fun MuscleProgressCard(data: ResultPresentation) {
     Column(Modifier.padding(top = 8.dp, bottom = 4.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp))
         .background(Color(0xFF0B2A2D)).padding(13.dp, 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text("부위별 유효 세트 · 같은 루틴 우선", color = ResultMuted, fontSize = 12.sp)
+        Text("부위별 유효 세트 · 종목별 지난 기록과 비교", color = ResultMuted, fontSize = 12.sp)
         data.muscleLines.ifEmpty { listOf("부위 비교 자료 없음") }.forEach { line ->
             Text(line, color = ResultMint, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
@@ -474,6 +474,7 @@ internal fun ExerciseResultCard(exercise: ResultExercise, export: Boolean = fals
             exit = androidx.compose.animation.shrinkVertically(tween(220, easing = FastOutSlowInEasing)) + androidx.compose.animation.fadeOut(tween(120))) {
         Column(Modifier.padding(horizontal = if (export) 11.dp else 14.dp).padding(bottom = if (export) 9.dp else 10.dp)) {
             if (!export) exercise.growth?.let { Text(it, color = ResultMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 9.dp)) }
+            if (!export && exercise.otherRoutine) Text("다른 루틴 기준", color = ResultMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
             if (!export) exercise.sets.chunked(6).forEach { line ->
                 Row(Modifier.fillMaxWidth().padding(top = 9.dp).height(IntrinsicSize.Min)) {
                     for (i in 0 until 6) {

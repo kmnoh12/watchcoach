@@ -19,27 +19,38 @@ class MuscleProgressTest {
     private fun compare(now: WorkoutSnapshot, vararg history: WorkoutSnapshot) =
         muscleProgress(now, history.toList(), catalog).associateBy { it.group }
 
-    @Test fun replacementUsesChestVolumeButOnlyTheFlysOwnPreviousBestForIntensity() {
+    @Test fun replacementComparesOnlyWithTheFlysOwnPreviousRecord() {
         val older = session(1, set(fly, 20.0))
         val before = session(2, set(press, 100.0), set(press, 100.0), set(press, 100.0))
         val now = session(4, set(fly, 19.0), set(fly, 22.0))
         val rows = compare(now, older, before, session(3, set("lat_pull_down", 90.0)), now, session(5, set(fly, 80.0)))
         assertEquals(setOf("가슴"), rows.keys)
-        assertEquals("가슴 세트 3→2 · 강도 +10%", rows.getValue("가슴").summaryLine())
+        assertEquals("가슴 세트 1→2 · 강도 +10%", rows.getValue("가슴").summaryLine())
         val fresh = compare(now, before).getValue("가슴")
         assertNull(fresh.intensityPercent)
-        assertEquals("가슴 세트 3→2 · 새 종목 1개", fresh.summaryLine())
+        assertEquals("가슴 2세트 · 새 종목 1개", fresh.summaryLine())
         assertEquals("가슴 2세트 · 첫 기록 · 새 종목 1개", compare(now).getValue("가슴").summaryLine())
     }
 
-    @Test fun volumePrefersSameRoutineOverIncidentalChestWorkButIntensityUsesLatestSameExercise() {
+    @Test fun volumeAndIntensityFollowEachExercisesBaselineInTheSameRoutineFirst() {
         val chestDay = session(1, set(press, 50.0), set(fly, 20.0)).copy(routineId = "chest")
         val mixed = session(2, set(fly, 40.0))
         val now = session(3, set(fly, 44.0)).copy(routineId = "chest")
-        assertEquals("가슴 세트 2→1 · 강도 +10%", compare(now, chestDay, mixed).getValue("가슴").summaryLine())
-        // Free workouts are not one named routine; use the latest matching region instead.
+        assertEquals("가슴 세트 1→1 · 강도 +120%", compare(now, chestDay, mixed).getValue("가슴").summaryLine())
+        // Free workouts are not one named routine; use the latest record of the exercise.
         val free = now.copy(routineId = "free")
         assertEquals("가슴 세트 1→1 · 강도 +10%", compare(free, chestDay.copy(routineId = "free"), mixed).getValue("가슴").summaryLine())
+    }
+
+    @Test fun startingFromAnOldRecordSumsThatRecordsExercisesNotOtherSessions() {
+        // Today's case: newer, smaller sessions touched the same regions but were not the source.
+        val source = session(1, set(press, 50.0), set(press, 50.0), set("lat_pull_down", 40.0), set("lat_pull_down", 40.0))
+        val incidental = session(2, set("chest_dip", null))
+        val now = session(3, set(press, 50.0), set(press, 50.0), set("lat_pull_down", 40.0), set("lat_pull_down", 40.0))
+            .copy(routineId = "record:s1")
+        val rows = compare(now, source, incidental)
+        rows.values.forEach { assertEquals(it.group, it.sets, it.previousSets!!, 0.001) }
+        assertEquals("가슴 세트 2→2 · 강도 0%", rows.getValue("가슴").summaryLine())
     }
 
     @Test fun explicitAndLikelyWarmupsExcludedButHalfPeakAndMarkedDropSetsCount() {

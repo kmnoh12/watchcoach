@@ -42,16 +42,18 @@ class ResultHistoryCarryoverTest {
         record("current", 4000, listOf(set("press", 9), set("curl", 9, 1), set("new", 8, 2)))
         val rows = loadResultPresentation(context, "current").exercises.associateBy { it.exerciseId }
         assertNotEquals("첫 기록", rows.getValue("press").delta)
-        assertEquals("40kg × 8회", rows.getValue("press").sets.single().previous)
+        assertEquals("40kg × 7회", rows.getValue("press").sets.single().previous)
         assertNotEquals("첫 기록", rows.getValue("curl").delta)
         assertEquals("첫 기록", rows.getValue("new").delta)
-        FinishedWorkoutStore(context).delete("other")
-        assertEquals("40kg × 7회", loadResultPresentation(context, "current").exercises.first().sets.single().previous)
+        FinishedWorkoutStore(context).delete("older")
+        val borrowed = loadResultPresentation(context, "current").exercises.first()
+        assertEquals("40kg × 8회", borrowed.sets.single().previous)
+        assertTrue(borrowed.otherRoutine)
     }
 
     @Test fun ambiguousTimestampsHaveNoComparisonAndDoNotClaimFirstRecord() {
         record("older", 1000, listOf(set("press", 7)))
-        record("tied", 1000, listOf(set("press", 8)), "other")
+        record("tied", 1000, listOf(set("press", 8)))
         record("current", 2000, listOf(set("press", 9)))
         val row = loadResultPresentation(context, "current").exercises.single()
         assertEquals("—", row.delta)
@@ -67,5 +69,26 @@ class ResultHistoryCarryoverTest {
         record("current", 3000, listOf(normal.copy(performedReps = 9), wide.copy(performedReps = 10)))
         val rows = loadResultPresentation(context, "current").exercises.single().sets
         assertEquals(listOf("40kg × 7회", "40kg × 8회"), rows.map { it.previous })
+    }
+
+    @Test fun startingFromARecordNeverShowsDoneExercisesAsFirstAndLabelsBorrowedRoutines() {
+        // Saved routines kept the older catalog labels; a record start rebuilds them from today's catalog.
+        record("source", 1000, listOf(set("press", 7).copy(family = "", equipment = "머신"), set("pull", 8, 1).copy(family = "")))
+        record("newer", 2000, listOf(set("press", 20), set("curl", 8, 1)), "other-routine")
+        record("current", 3000, listOf(set("press", 9), set("pull", 9, 1), set("curl", 9, 2),
+            set("pull2", 8, 3)), "record:source")
+        val rows = loadResultPresentation(context, "current").exercises.associateBy { it.exerciseId }
+        assertEquals("40kg × 7회", rows.getValue("press").sets.single().previous)
+        assertEquals("40kg × 8회", rows.getValue("pull").sets.single().previous)
+        assertFalse(rows.getValue("press").otherRoutine)
+        assertEquals("40kg × 8회", rows.getValue("curl").sets.single().previous)
+        assertTrue(rows.getValue("curl").otherRoutine)
+        assertEquals("첫 기록", rows.getValue("pull2").delta)
+    }
+
+    @Test fun anUntriedGripIsNotAFirstRecord() {
+        record("older", 1000, listOf(set("press", 7)))
+        record("current", 2000, listOf(set("press", 9).copy(gripType = "와이드")))
+        assertEquals("—", loadResultPresentation(context, "current").exercises.single().delta)
     }
 }

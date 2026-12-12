@@ -10,6 +10,12 @@ data class WorkoutCondition(val exerciseId: String, val equipment: String, val g
     }
 }
 
+/** The record one exercise is compared with. [otherRoutine] is set only when a routine workout had to borrow another routine's record. */
+data class ComparisonBaseline(val snapshot: WorkoutSnapshot, val otherRoutine: Boolean)
+
+/** "이 기록으로 운동하기" starts a workout whose routine id names its source session. */
+private const val FROM_RECORD = "record:"
+
 data class WorkoutSetTotals(val sets: Int, val reps: Long?, val volumeKgReps: Double?)
 data class SameWeightComparison(val weightKg: Double, val previousSets: Int, val currentSets: Int,
     val previousReps: Long, val currentReps: Long) {
@@ -35,21 +41,55 @@ object WorkoutComparison {
             ?.sumOf { it.performedReps!! * it.weightKg!! } }?.takeIf { it.isFinite() },
     )
 
-    /** Equal timestamps do not establish order, even when session IDs differ. */
-    fun previous(current: WorkoutSnapshot, records: List<WorkoutSnapshot>): WorkoutSnapshot? {
-        if (records.any { it.sessionId != current.sessionId && it.routineId == current.routineId && it.startedAtMs == current.startedAtMs }) return null
-        val earlier = records.filter { it.sessionId != current.sessionId && it.routineId == current.routineId && it.startedAtMs < current.startedAtMs }
-        val time = earlier.maxOfOrNull { it.startedAtMs } ?: return null
-        return earlier.filter { it.startedAtMs == time }.singleOrNull()
+    /** The session a workout was started from, when it was started from a past record. */
+    fun sourceSessionId(snapshot: WorkoutSnapshot): String? =
+        snapshot.routineId.takeIf { it.startsWith(FROM_RECORD) }?.removePrefix(FROM_RECORD)
+
+    /** A workout started from a record belongs to that record's routine, however long the chain. */
+    fun routineOf(snapshot: WorkoutSnapshot, records: List<WorkoutSnapshot>): String {
+        val byId = records.associateBy { it.sessionId }
+        val seen = mutableSetOf(snapshot.sessionId)
+        var at = snapshot
+        while (true) {
+            val source = sourceSessionId(at)?.takeIf(seen::add)?.let(byId::get) ?: return at.routineId
+            at = source
+        }
     }
 
-    /** Resolve the baseline independently for each completed working condition. */
-    fun previousFor(current: WorkoutSnapshot, records: List<WorkoutSnapshot>, condition: WorkoutCondition): WorkoutSnapshot? {
-        val matching = records.filter { it.sessionId != current.sessionId &&
-            it.startedAtMs <= current.startedAtMs && condition in normalGroups(it) }
-        if (matching.any { it.startedAtMs == current.startedAtMs }) return null
-        val time = matching.maxOfOrNull { it.startedAtMs } ?: return null
-        return matching.filter { it.startedAtMs == time }.singleOrNull()
+    /** Equal timestamps do not establish order, even when session IDs differ. */
+    private fun latest(current: WorkoutSnapshot, earlier: List<WorkoutSnapshot>): WorkoutSnapshot? {
+        if (earlier.any { it.startedAtMs == current.startedAtMs }) return null
+        val time = earlier.maxOfOrNull { it.startedAtMs } ?: return null
+        return earlier.singleOrNull { it.startedAtMs == time }
+    }
+
+    private fun earlierThan(current: WorkoutSnapshot, records: List<WorkoutSnapshot>) =
+        records.filter { it.sessionId != current.sessionId && it.startedAtMs <= current.startedAtMs }
+
+    /** The previous workout as a whole: the source record, otherwise the latest of the same routine. */
+    fun previous(current: WorkoutSnapshot, records: List<WorkoutSnapshot>): WorkoutSnapshot? {
+        val earlier = earlierThan(current, records)
+        earlier.firstOrNull { it.sessionId == sourceSessionId(current) && it.startedAtMs < current.startedAtMs }?.let { return it }
+        val routine = routineOf(current, records)
+        return latest(current, earlier.filter { routineOf(it, records) == routine })
+    }
+
+    /** Working sets of one exercise variant. The grip changes the movement; stored equipment and family
+     *  are catalog labels that differ between a saved routine and today's catalog, so they don't count. */
+    fun matching(snapshot: WorkoutSnapshot, exerciseId: String, grip: String): List<PlannedSetSnapshot> =
+        snapshot.plannedSets.filter { it.completed && it.setType == "NORMAL" && it.exerciseId == exerciseId && it.gripType == grip }
+
+    /** Resolved per exercise: the source record, then the same routine, then anywhere. */
+    fun baseline(current: WorkoutSnapshot, records: List<WorkoutSnapshot>, exerciseId: String, grip: String): ComparisonBaseline? {
+        val earlier = earlierThan(current, records).filter { matching(it, exerciseId, grip).isNotEmpty() }
+        earlier.firstOrNull { it.sessionId == sourceSessionId(current) && it.startedAtMs < current.startedAtMs }
+            ?.let { return ComparisonBaseline(it, false) }
+        val routine = routineOf(current, records)
+        // A free workout, or one whose source record is gone, has no routine to prefer.
+        val named = routine != "free" && !routine.startsWith(FROM_RECORD)
+        val same = if (named) earlier.filter { routineOf(it, records) == routine } else emptyList()
+        if (same.isNotEmpty()) return latest(current, same)?.let { ComparisonBaseline(it, false) }
+        return latest(current, earlier)?.let { ComparisonBaseline(it, named) }
     }
 
     fun compare(current: WorkoutSnapshot, previous: WorkoutSnapshot?): List<WorkoutConditionComparison> =
@@ -57,7 +97,8 @@ object WorkoutComparison {
 
     fun compare(current: WorkoutSnapshot, records: List<WorkoutSnapshot>): List<WorkoutConditionComparison> {
         return normalGroups(current).map { (condition, sets) ->
-            val prior = previousFor(current, records, condition)?.let(::normalGroups)?.get(condition)
+            val prior = baseline(current, records, condition.exerciseId, condition.grip)
+                ?.let { matching(it.snapshot, condition.exerciseId, condition.grip) }
             val oldMeasured = prior.orEmpty().filter { it.performedReps != null && it.weightKg != null }
             val newMeasured = sets.filter { it.performedReps != null && it.weightKg != null }
             // Partial groups cannot establish like-for-like repetition or weight progress.

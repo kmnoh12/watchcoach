@@ -12,7 +12,8 @@ internal fun resultNumber(value: Double): String = java.text.DecimalFormat("#,##
 internal data class ResultSet(val number: Int, val today: String, val previous: String, val record: Boolean)
 /** Average seconds per repetition and how the pace moved through the sets: -1 quickening, 0 steady, 1 slowing, null unknown. */
 internal data class ResultTempo(val average: String, val trend: Int?, val change: String?)
-internal data class ResultExercise(val name: String, val best: String, val delta: String, val direction: Int?, val sets: List<ResultSet>, val tempo: ResultTempo? = null, val growth: String? = null, val exerciseId: String = "")
+internal data class ResultExercise(val name: String, val best: String, val delta: String, val direction: Int?, val sets: List<ResultSet>, val tempo: ResultTempo? = null, val growth: String? = null, val exerciseId: String = "",
+    val otherRoutine: Boolean = false)
 
 /** Wrist-observed repetition times only; the 8% steadiness band matches the in-workout set remarks. */
 internal fun resultTempo(metrics: List<ObservedMotionMetrics>): ResultTempo? {
@@ -28,7 +29,11 @@ internal fun resultTempo(metrics: List<ObservedMotionMetrics>): ResultTempo? {
 internal fun MuscleProgressRow.summaryLine(): String = buildString {
     append(group)
     if (previousSets != null) append(" 세트 ${resultNumber(previousSets)}→${resultNumber(sets)}")
-    else append(" ${resultNumber(sets)}세트 · " + if (first) "첫 기록" else "이전 기록 불명확")
+    else append(" ${resultNumber(sets)}세트" + when {
+        first -> " · 첫 기록"
+        newExercises == exercises -> ""
+        else -> " · 이전 기록 불명확"
+    })
     if (intensityPercent != null) {
         val value = resultNumber(if (kotlin.math.abs(intensityPercent) < 0.05) 0.0 else intensityPercent)
         append(" · 강도 " + (if (intensityPercent > 0 && value != "0") "+" else "") + value + "%")
@@ -62,12 +67,13 @@ internal fun loadResultPresentation(context: Context, sessionId: String): Result
         val sets = group.sortedBy { it.setIndex }
         val first = sets.first()
         val conditions = sets.map(WorkoutCondition::of).toSet()
-        val before = conditions.flatMap { condition ->
-            WorkoutComparison.previousFor(current, records, condition)?.plannedSets.orEmpty()
-                .filter { it.completed && WorkoutCondition.of(it) == condition }
+        val baselines = conditions.map { it.exerciseId to it.grip }.distinct().mapNotNull { (id, grip) ->
+            WorkoutComparison.baseline(current, records, id, grip)?.let { Triple(id, grip, it) }
         }
-        val hasEarlierCondition = records.any { it.sessionId != current.sessionId && it.startedAtMs <= current.startedAtMs &&
-            WorkoutComparison.normalGroups(it).keys.any { condition -> condition in conditions } }
+        val before = baselines.flatMap { (id, grip, found) -> WorkoutComparison.matching(found.snapshot, id, grip) }
+        // "첫 기록" means the exercise was never done, whatever the grip or routine.
+        val doneBefore = records.any { record -> record.sessionId != current.sessionId && record.startedAtMs <= current.startedAtMs &&
+            record.plannedSets.any { it.completed && it.exerciseId == first.exerciseId } }
         val best = sets.maxWith(compareBy<PlannedSetSnapshot> { if (it.exerciseKind == ExerciseKind.HOLD) (it.durationSeconds ?: 0).toDouble() else it.weightKg ?: -1.0 }.thenBy { it.performedReps ?: -1 })
         val changes = comparisons.filter { it.condition in conditions }
         val weights = changes.flatMap { it.sameReps }.map { it.currentWeightsKg.max() - it.previousWeightsKg.max() }.filter { it != 0.0 }
@@ -82,7 +88,7 @@ internal fun loadResultPresentation(context: Context, sessionId: String): Result
         val prevRm = if (hold || changes.any { it.previous == null }) null else oneRm(before)
         val growthRatio = if (nowRm != null && prevRm != null && prevRm > 0) nowRm / prevRm - 1 else null
         val direction = growthRatio?.let { if (it > .005) 1 else if (it < -.005) -1 else 0 } ?: delta?.compareTo(0.0)
-        val label = growthRatio?.let { if (direction == 0) "유지" else "%+.1f%%".format(Locale.KOREA, it * 100) } ?: when { delta == null -> if (before.isEmpty() && !hasEarlierCondition) "첫 기록" else "—"; delta == 0.0 -> "유지"; else ->
+        val label = growthRatio?.let { if (direction == 0) "유지" else "%+.1f%%".format(Locale.KOREA, it * 100) } ?: when { delta == null -> if (doneBefore) "—" else "첫 기록"; delta == 0.0 -> "유지"; else ->
             (if (delta > 0) "+" else "−") + resultNumber(kotlin.math.abs(delta)) + if (hold) "초" else if (weights.isNotEmpty()) "kg" else "회" }
         val hit = hits.firstOrNull { it.exerciseId == first.exerciseId }
         val normal = sets.filter { it.setType == "NORMAL" }
@@ -98,8 +104,9 @@ internal fun loadResultPresentation(context: Context, sessionId: String): Result
         ResultExercise(first.exerciseName.ifBlank { first.exerciseId }, value(best), label, direction, sets.map { s ->
             val isRecord = s === recordSet
             ResultSet(s.setIndex + 1, value(s), before.singleOrNull { it.setIndex == s.setIndex && it.setType == s.setType &&
-                WorkoutCondition.of(it) == WorkoutCondition.of(s) }?.let(::value) ?: "—", isRecord)
-        }, tempo, if (nowRm != null && prevRm != null) (if (resultNumber(prevRm) == resultNumber(nowRm)) "추정 1RM ${resultNumber(nowRm)}kg" else "추정 1RM ${resultNumber(prevRm)} → ${resultNumber(nowRm)}kg") else null, first.exerciseId)
+                it.exerciseId == s.exerciseId && it.gripType == s.gripType }?.let(::value) ?: "—", isRecord)
+        }, tempo, if (nowRm != null && prevRm != null) (if (resultNumber(prevRm) == resultNumber(nowRm)) "추정 1RM ${resultNumber(nowRm)}kg" else "추정 1RM ${resultNumber(prevRm)} → ${resultNumber(nowRm)}kg") else null, first.exerciseId,
+            baselines.any { it.third.otherRoutine })
     }
     val date = Instant.ofEpochMilli(current.startedAtMs).atZone(ZoneId.systemDefault())
     val heart = WorkoutVitalsStore(context).summary(sessionId, current.startedAtMs, evidence.finishedAtMs)
