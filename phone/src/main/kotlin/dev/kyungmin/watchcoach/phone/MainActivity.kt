@@ -89,7 +89,9 @@ import dev.kyungmin.watchcoach.phone.ui.RoutineDetailScreen
 import dev.kyungmin.watchcoach.phone.ui.WorkoutPreparationPanel
 import dev.kyungmin.watchcoach.phone.ui.RoutineRowUi
 import dev.kyungmin.watchcoach.phone.ui.RunningUi
+import dev.kyungmin.watchcoach.phone.ui.MAX_SET_REST_SECONDS
 import dev.kyungmin.watchcoach.phone.ui.SetField
+import dev.kyungmin.watchcoach.phone.ui.SetRestConfig
 import dev.kyungmin.watchcoach.phone.ui.SetUi
 import dev.kyungmin.watchcoach.phone.ui.StatsScreen
 import dev.kyungmin.watchcoach.phone.ui.SetSheet
@@ -2674,23 +2676,21 @@ class MainActivity : ComponentActivity() {
         }
 
         override fun onSetRest(exerciseIndex: Int, setIndex: Int) {
+            val workout = workout() ?: return
             val routineExercise = exercise(exerciseIndex) ?: return
             val set = routineExercise.sets.getOrNull(setIndex) ?: return
+            val sessionId = workout.sessionId
+            val exerciseId = routineExercise.exercise.id
+            val setId = set.setId
             showChoiceSheet(
                 "이 세트 뒤 휴식",
                 selected = set.restSeconds?.let { "${it}초" } ?: "기본값",
                 items = listOf("기본값" to "운동 기본 휴식 ${routineExercise.restSeconds}초") +
                     DefaultRestSetting.choices.map { "${it}초" to "" },
             ) { value ->
-                val workout = workout() ?: return@showChoiceSheet
+                val (currentWorkout, ei, si) = resolveSetLocation(sessionId, exerciseId, setId) ?: return@showChoiceSheet
                 val seconds = value.removeSuffix("초").toIntOrNull()
-                if (activeWorkout === workout) {
-                    editActivePlan(workout, PhonePlanEdit.SetRest(exerciseIndex, setIndex, seconds))
-                    return@showChoiceSheet
-                }
-                set.restSeconds = seconds
-                persistActiveWorkout(workout)
-                bumpWorkoutUi()
+                applySetRest(currentWorkout, ei, si, seconds)
             }
         }
 
@@ -3038,67 +3038,133 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun resolveSetLocation(sessionId: String, exerciseId: String, setId: String): Triple<ActiveWorkout, Int, Int>? {
+        val currentWorkout = (activeWorkout ?: previewWorkout)?.takeIf { it.sessionId == sessionId } ?: return null
+        currentWorkout.routine.exercises.forEachIndexed { ei, item ->
+            if (item.exercise.id != exerciseId) return@forEachIndexed
+            val si = item.sets.indexOfFirst { it.setId == setId }
+            if (si >= 0) return Triple(currentWorkout, ei, si)
+        }
+        return null
+    }
+
+    private fun applySetRest(workout: ActiveWorkout, exerciseIndex: Int, setIndex: Int, seconds: Int?): Boolean {
+        val clean = seconds?.coerceIn(0, MAX_SET_REST_SECONDS)
+        val routineExercise = workout.routine.exercises.getOrNull(exerciseIndex) ?: return false
+        val set = routineExercise.sets.getOrNull(setIndex) ?: return false
+        if (set.restSeconds == clean) return true
+        if (activeWorkout === workout) {
+            return editActivePlan(workout, PhonePlanEdit.SetRest(exerciseIndex, setIndex, clean))
+        }
+        beginWorkoutEdit(workout)
+        set.restSeconds = clean
+        if (!persistActiveWorkout(workout)) return false
+        bumpWorkoutUi()
+        return true
+    }
+
     private fun showSetMenu(workout: ActiveWorkout, routineExercise: RoutineExercise, setIndex: Int) {
         val set = routineExercise.sets.getOrNull(setIndex) ?: return
         val setLabel = routineExercise.sets.workSetLabel(setIndex).let { if (it == "W") "웜업" else "${it}세트" }
-        // Keep Activity-owned edit callbacks outside the composable lambda.
-        val duplicateSet: () -> Unit = duplicate@{
-            val exerciseIndex = workout.routine.exercises.indexOfFirst { it === routineExercise }
-            if (exerciseIndex < 0) return@duplicate
-            if (activeWorkout === workout) {
-                editActivePlan(workout, PhonePlanEdit.DuplicateSet(exerciseIndex, setIndex))
-            } else {
-                beginWorkoutEdit(workout)
-                if (routineExercise.sets.duplicateAfter(setIndex) != null) saveWorkoutChanges(workout)
+        val subtitle = "${routineExercise.exercise.name} · ${if (routineExercise.exercise.kind == ExerciseKind.HOLD) HoldExercise.time(set.targetDurationSeconds ?: 30) else "${set.targetReps}회"}"
+        val sessionId = workout.sessionId
+        val targetExerciseId = routineExercise.exercise.id
+        val targetSetId = set.setId
+        val initialType = set.setType
+        val initialRpe = set.rpe
+        val initialRestOverride = set.restSeconds
+        val defaultRestSeconds = routineExercise.restSeconds
+        // Keep Activity-owned edit callbacks outside the composable lambda and resolve by setId
+        // so snapshot refreshes or undo/reorder never write to a stale or shifted set.
+        val saveRest: (Int?) -> Boolean = { seconds ->
+            val target = resolveSetLocation(sessionId, targetExerciseId, targetSetId)
+            if (target == null) false
+            else applySetRest(target.first, target.second, target.third, seconds)
+        }
+        val saveSetType: (SetType) -> Boolean = { next ->
+            val target = resolveSetLocation(sessionId, targetExerciseId, targetSetId)
+            if (target == null) false
+            else {
+                val (currentWorkout, ei, si) = target
+                val liveSet = currentWorkout.routine.exercises.getOrNull(ei)?.sets?.getOrNull(si)
+                if (liveSet == null) false
+                else {
+                    beginWorkoutEdit(currentWorkout)
+                    liveSet.setType = next
+                    saveWorkoutChanges(currentWorkout)
+                }
             }
         }
-        val removeSet: () -> Unit = {
-            val exerciseIndex = workout.routine.exercises.indexOfFirst { it === routineExercise }
-            if (exerciseIndex >= 0) workoutActions.onRemoveSet(exerciseIndex, setIndex)
+        val saveRpe: (String?) -> Boolean = { next ->
+            val target = resolveSetLocation(sessionId, targetExerciseId, targetSetId)
+            if (target == null) false
+            else {
+                val (currentWorkout, ei, si) = target
+                val liveSet = currentWorkout.routine.exercises.getOrNull(ei)?.sets?.getOrNull(si)
+                if (liveSet == null) false
+                else {
+                    beginWorkoutEdit(currentWorkout)
+                    liveSet.rpe = next
+                    saveWorkoutChanges(currentWorkout)
+                }
+            }
         }
-        val editRest: () -> Unit = {
-            val index = workout.routine.exercises.indexOfFirst { it === routineExercise }
-            if (index >= 0) workoutActions.onSetRest(index, setIndex)
+        val openRpeDetail: (String?) -> Unit = { currentRpe ->
+            showChoiceSheet(
+                "운동 강도 (RPE)",
+                selected = currentRpe ?: "선택 안 함",
+                items = listOf(
+                    "선택 안 함" to "",
+                    "10" to "더는 불가",
+                    "9.5" to "1개 정도 더 가능할 듯",
+                    "9" to "확실히 1개 더 가능",
+                    "8.5" to "아마 2개 더 가능",
+                    "8" to "확실히 2개 더 가능",
+                    "7" to "꽤 할 만함",
+                    "6" to "웜업 수준",
+                ),
+            ) { value ->
+                saveRpe(value.takeUnless { it == "선택 안 함" })
+            }
         }
-        val restLabel = "휴식 ${effectiveRestSeconds(routineExercise, setIndex)}초"
+        val duplicateSet: () -> Unit = duplicate@{
+            val (currentWorkout, exerciseIndex, liveSetIndex) = resolveSetLocation(sessionId, targetExerciseId, targetSetId) ?: return@duplicate
+            if (activeWorkout === currentWorkout) {
+                editActivePlan(currentWorkout, PhonePlanEdit.DuplicateSet(exerciseIndex, liveSetIndex))
+            } else {
+                beginWorkoutEdit(currentWorkout)
+                val liveExercise = currentWorkout.routine.exercises.getOrNull(exerciseIndex) ?: return@duplicate
+                if (liveExercise.sets.duplicateAfter(liveSetIndex) != null) saveWorkoutChanges(currentWorkout)
+            }
+        }
+        val removeSet: () -> Unit = remove@{
+            val (_, exerciseIndex, liveSetIndex) = resolveSetLocation(sessionId, targetExerciseId, targetSetId) ?: return@remove
+            workoutActions.onRemoveSet(exerciseIndex, liveSetIndex)
+        }
+        val restConfig = SetRestConfig(
+            initialOverrideSeconds = initialRestOverride,
+            defaultSeconds = defaultRestSeconds,
+            onCommit = saveRest,
+            key = targetSetId,
+        )
         showSheet { dismiss ->
-            var type by remember { mutableStateOf(set.setType) }
-            var grip by remember { mutableStateOf(set.gripType) }
-            var rpe by remember { mutableStateOf(set.rpe) }
+            var type by remember { mutableStateOf(initialType) }
+            var rpe by remember { mutableStateOf(initialRpe) }
             val quickTypes = listOf("일반", "웜업", "슈퍼", "드랍", "실패", "보조")
-            val quickGrips = listOf("노멀" to "노멀", "오버핸드" to "오버", "언더핸드" to "언더", "뉴트럴" to "뉴트럴")
             val quickRpe = listOf("6", "7", "8", "9", "10")
             val typeNotes = mapOf("일반" to "기본 작업 세트", "웜업" to "근육을 준비하기 위한 워밍업", "슈퍼" to "두 운동을 쉬지 않고 연속으로", "드랍" to "휴식 없이 무게를 낮춰 이어서", "실패" to "실패까지 간 세트", "보조" to "도움을 받아 끝낸 세트")
-            val gripNotes = mapOf("노멀" to "표준 그립", "오버핸드" to "손바닥이 몸 반대쪽을 향하는 그립", "언더핸드" to "손바닥이 몸 쪽을 향하는 그립", "뉴트럴" to "양손이 서로 마주 보는 그립", "와이드" to "어깨 너비보다 넓은 손 배치", "클로즈" to "어깨 너비보다 좁은 손 배치", "얼터네이트" to "한 손은 오버핸드, 다른 한 손은 언더핸드")
             val rpeNotes = mapOf("10" to "더는 불가", "9.5" to "1개 정도 더 가능할 듯", "9" to "확실히 1개 더 가능", "8.5" to "아마 2개 더 가능", "8" to "확실히 2개 더 가능", "7" to "꽤 할 만함", "6" to "웜업 수준")
             SetSheet(
                 title = setLabel,
-                subtitle = "${routineExercise.exercise.name} · ${if (routineExercise.exercise.kind == ExerciseKind.HOLD) HoldExercise.time(set.targetDurationSeconds ?: 30) else "${set.targetReps}회"}",
+                subtitle = subtitle,
                 groups = listOf(
                     SegGroup(
                         "세트 종류",
                         note = typeNotes[type.displayName] ?: "",
                         options = quickTypes.map { name ->
                             SegOption(name, type.displayName == name) {
-                                set.setType = SetType.fromStorage(name)
-                                type = set.setType
-                                saveWorkoutChanges(workout)
-                            }
-                        },
-                    ),
-                    SegGroup(
-                        "그립",
-                        note = gripNotes[grip] ?: "",
-                        options = quickGrips.map { (value, label) ->
-                            SegOption(label, grip == value) {
-                                set.gripType = value
-                                grip = value
-                                saveWorkoutChanges(workout)
-                            }
-                        } + SegOption(if (quickGrips.none { it.first == grip }) grip else "더보기", quickGrips.none { it.first == grip }) {
-                            showChoiceSheet("그립", selected = grip, items = listOf("노멀" to "표준 그립", "오버핸드" to "손바닥이 몸 반대쪽을 향하는 그립", "언더핸드" to "손바닥이 몸 쪽을 향하는 그립", "뉴트럴" to "양손이 서로 마주 보는 그립", "와이드" to "어깨 너비보다 넓은 손 배치", "클로즈" to "어깨 너비보다 좁은 손 배치", "얼터네이트" to "한 손은 오버핸드, 다른 한 손은 언더핸드")) { value ->
-                                set.gripType = value
-                                saveWorkoutChanges(workout)
+                                val next = SetType.fromStorage(name)
+                                if (saveSetType(next)) type = next
                             }
                         },
                     ),
@@ -3106,28 +3172,21 @@ class MainActivity : ComponentActivity() {
                         "운동 강도 (RPE)",
                         note = rpeNotes[rpe] ?: "기록 안 함",
                         options = listOf(SegOption("-", rpe == null) {
-                            set.rpe = null
-                            rpe = null
-                            saveWorkoutChanges(workout)
+                            if (saveRpe(null)) rpe = null
                         }) + quickRpe.map { value ->
                             SegOption(value, rpe == value) {
-                                set.rpe = value
-                                rpe = value
-                                saveWorkoutChanges(workout)
+                                if (saveRpe(value)) rpe = value
                             }
                         } + SegOption(if (rpe != null && rpe !in quickRpe) rpe!! else "상세", rpe != null && rpe !in quickRpe) {
-                            showChoiceSheet("운동 강도 (RPE)", selected = rpe ?: "선택 안 함", items = listOf("선택 안 함" to "", "10" to "더는 불가", "9.5" to "1개 정도 더 가능할 듯", "9" to "확실히 1개 더 가능", "8.5" to "아마 2개 더 가능", "8" to "확실히 2개 더 가능", "7" to "꽤 할 만함", "6" to "웜업 수준")) { value ->
-                                set.rpe = value.takeUnless { it == "선택 안 함" }
-                                saveWorkoutChanges(workout)
-                            }
+                            openRpeDetail(rpe)
                         },
                     ),
                 ),
                 actions = listOf(
-                    SheetAction(restLabel, false) { dismiss(); editRest() },
                     SheetAction("다음 세트로 복제", false) { dismiss(); duplicateSet() },
                     SheetAction("세트 삭제", true) { dismiss(); removeSet() },
                 ),
+                rest = restConfig,
             )
         }
     }

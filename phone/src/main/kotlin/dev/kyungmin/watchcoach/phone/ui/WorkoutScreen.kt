@@ -305,6 +305,7 @@ fun ActiveWorkoutScreen(
         androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(baseDensity.density * scale, baseDensity.fontScale),
     ) {
     BoxWithConstraints(Modifier.fillMaxSize().centeredContent(if (landscape) 1200.dp else 600.dp)) {
+        val screenHeight = maxHeight
         val keypadHeight = (maxHeight - 160.dp).coerceAtLeast(100.dp)
         var portraitTopPx by remember(landscape) { mutableStateOf(0f) }
         var portraitViewerBottomPx by remember(landscape) { mutableStateOf<Float?>(null) }
@@ -461,8 +462,16 @@ fun ActiveWorkoutScreen(
                 TopBar(model, elapsed, actions)
                 Spacer(Modifier.height(8.dp))
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                    val viewerHeight = minOf(if (editing != null) 92.dp else 190.dp, maxHeight * 0.4f)
+                    // Portrait expanded rest grows the real 3D viewer (~254dp on 392x860dp -> ~534dp rest sheet).
+                    val minRestViewer = minOf(190.dp, maxHeight * 0.35f)
+                    val maxRestViewer = minOf(280.dp, maxHeight * 0.42f).coerceAtLeast(minRestViewer)
+                    val viewerHeight = when {
+                        editing != null -> minOf(92.dp, maxHeight * 0.4f)
+                        restExpanded -> (screenHeight - 606.dp).coerceIn(minRestViewer, maxRestViewer)
+                        else -> minOf(190.dp, maxHeight * 0.4f)
+                    }
                     val imageHeight by animateDpAsState(viewerHeight, Motion.panel(), label = "image")
+                    val collapseWeight by animateFloatAsState(if (restExpanded) 0f else 1f, Motion.panel(), label = "restViewerCollapse")
                     val density = androidx.compose.ui.platform.LocalDensity.current
                     // 0 = full viewer, 1 = flattened to half height while the active page's list scrolls under it.
                     // Collapsed viewer is a 19.5:9 (width:height) strip.
@@ -471,7 +480,7 @@ fun ActiveWorkoutScreen(
                     val collapse: () -> Float = {
                         val room = with(density) { shrinkBy.toPx() }.coerceAtLeast(1f)
                         val scrollPx = pageScrolls[activeIndex]?.value ?: 0
-                        (scrollPx / room).coerceIn(0f, 1f)
+                        ((scrollPx / room).coerceIn(0f, 1f) * collapseWeight)
                     }
                     pagerContent(imageHeight + 16.dp)
                     // Shared sticky viewer above the pager: the list scrolls under it and it flattens to half height.

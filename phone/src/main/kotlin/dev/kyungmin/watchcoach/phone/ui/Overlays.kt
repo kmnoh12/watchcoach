@@ -46,6 +46,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -322,19 +323,49 @@ class SheetAction(val label: String, val destructive: Boolean, val onClick: () -
  * then plain text actions underneath.
  */
 @Composable
-fun SetSheet(title: String, subtitle: String, groups: List<SegGroup>, actions: List<SheetAction>) {
+fun SetSheet(
+    title: String,
+    subtitle: String,
+    groups: List<SegGroup>,
+    actions: List<SheetAction>,
+    rest: SetRestConfig? = null,
+) {
+    val restController = rest?.let { config ->
+        remember(config.key) {
+            SetRestController(
+                initialOverrideSeconds = config.initialOverrideSeconds,
+                defaultSeconds = config.defaultSeconds,
+                maxSeconds = config.maxSeconds,
+                commit = config.onCommit,
+            )
+        }.also { it.commit = config.onCommit }
+    }
+    if (restController != null) {
+        DisposableEffect(restController) {
+            onDispose { restController.flushPending() }
+        }
+    }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
         Column(Modifier.padding(start = 22.dp, end = 22.dp, bottom = 14.dp)) {
             Text(title, color = KColors.White, fontSize = 28.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(2.dp))
             Text(subtitle, color = KColors.Muted, fontSize = 13.sp)
         }
+        if (restController != null) {
+            SetRestDialSection(restController)
+        }
         groups.forEach { group ->
             Box(Modifier.padding(horizontal = 22.dp).fillMaxWidth().height(0.5.dp).background(KColors.Hairline))
             Column(Modifier.padding(horizontal = 22.dp, vertical = 12.dp)) {
                 Text(group.label, color = KColors.Muted, fontSize = 12.sp)
                 Spacer(Modifier.height(8.dp))
-                SegmentedBar(group.options, Modifier.testTag("seg-${group.label}"))
+                val options = if (restController == null) group.options else group.options.map { option ->
+                    SegOption(option.label, option.selected) {
+                        restController.flushPending()
+                        option.onClick()
+                    }
+                }
+                SegmentedBar(options, Modifier.testTag("seg-${group.label}"))
                 if (group.note != null) {
                     Spacer(Modifier.height(6.dp))
                     Crossfade(group.note, animationSpec = Motion.ui(), label = "segNote") { note ->
@@ -346,11 +377,23 @@ fun SetSheet(title: String, subtitle: String, groups: List<SegGroup>, actions: L
         Box(Modifier.padding(horizontal = 22.dp).fillMaxWidth().height(0.5.dp).background(KColors.Hairline))
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)) {
             actions.forEach { action ->
-                Box(Modifier.weight(1f).height(52.dp).pressable(action.onClick), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .heightIn(min = 52.dp)
+                        .pressable {
+                            if (action.destructive) restController?.discardPending()
+                            else restController?.flushPending()
+                            action.onClick()
+                        }
+                        .padding(horizontal = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Text(
                         action.label,
                         color = if (action.destructive) KColors.Red else KColors.White,
                         fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                        maxLines = 1,
                     )
                 }
             }
