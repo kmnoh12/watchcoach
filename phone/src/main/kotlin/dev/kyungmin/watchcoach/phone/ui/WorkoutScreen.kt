@@ -60,6 +60,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
@@ -304,6 +306,8 @@ fun ActiveWorkoutScreen(
     ) {
     BoxWithConstraints(Modifier.fillMaxSize().centeredContent(if (landscape) 1200.dp else 600.dp)) {
         val keypadHeight = (maxHeight - 160.dp).coerceAtLeast(100.dp)
+        var portraitTopPx by remember(landscape) { mutableStateOf(0f) }
+        var portraitViewerBottomPx by remember(landscape) { mutableStateOf<Float?>(null) }
         // Banner, running set clock and rest bar. Portrait stacks them under the pager; landscape tucks them under the set list.
         val bars: @Composable () -> Unit = {
             RecordBanner(model.recordBanner)
@@ -453,7 +457,7 @@ fun ActiveWorkoutScreen(
                 }
             }
         } else {
-            Column(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().onGloballyPositioned { portraitTopPx = it.positionInRoot().y }) {
                 TopBar(model, elapsed, actions)
                 Spacer(Modifier.height(8.dp))
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -480,7 +484,10 @@ fun ActiveWorkoutScreen(
                                 layout(placeable.width, placeable.height) { placeable.place(0, 0) }
                             },
                     ) {
-                        Box(Modifier.fillMaxSize().clip(KShape.Panel)) {
+                        Box(
+                            Modifier.fillMaxSize().clip(KShape.Panel)
+                                .onGloballyPositioned { portraitViewerBottomPx = it.positionInRoot().y + it.size.height },
+                        ) {
                             sharedViewer(Modifier.align(Alignment.Center).fillMaxWidth().requiredHeight(imageHeight))
                             viewerOverlay(collapse)
                         }
@@ -511,6 +518,12 @@ fun ActiveWorkoutScreen(
             enter = slideInVertically(Motion.panel()) { it },
             exit = slideOutVertically(Motion.panel()) { it },
         ) {
+            val topClearance = if (!landscape) {
+                val bottom = portraitViewerBottomPx
+                if (bottom != null) with(androidx.compose.ui.platform.LocalDensity.current) {
+                    (bottom - portraitTopPx).coerceAtLeast(0f).toDp()
+                } else null
+            } else null
             Box {
                 ExpandedRestPanel(
                     rest = rest,
@@ -528,6 +541,7 @@ fun ActiveWorkoutScreen(
                             }
                         }
                     },
+                    topClearance = topClearance,
                     paused = model.paused,
                     onClose = { restExpanded = false },
                     onAdjust = actions::onAdjustRest,

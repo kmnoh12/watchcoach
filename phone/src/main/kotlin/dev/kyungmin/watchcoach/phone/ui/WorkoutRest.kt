@@ -2,10 +2,12 @@ package dev.kyungmin.watchcoach.phone.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -42,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
@@ -169,6 +172,7 @@ fun ExpandedRestPanel(
     progress: () -> Float = { rest.fraction },
     nextSetText: String? = null,
     completedSet: String? = null,
+    topClearance: Dp? = null,
 ) {
     val active = rest.resting || rest.pausedRest
     BoxWithConstraints(Modifier.fillMaxSize().pullDownToClose(onClose)) {
@@ -215,66 +219,83 @@ fun ExpandedRestPanel(
             }
         }
     } else {
-        // Keep the viewer visible above the sheet and intercept taps on the table behind it.
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .3f)).tapClickable(onClose))
-        if (active && completedSet != null && maxHeight >= 600.dp) {
-            Box(Modifier.fillMaxWidth().fillMaxHeight(.4f).padding(horizontal = 16.dp, vertical = 8.dp),
-                contentAlignment = Alignment.BottomCenter) {
-                Text(completedSet, color = KColors.White, fontWeight = FontWeight.Medium, fontSize = 14.sp,
-                    modifier = Modifier.fillMaxWidth().clip(KShape.Control).background(KColors.SurfaceRaised).padding(12.dp))
-            }
-        }
+        val topGap = (topClearance ?: (maxHeight * 0.4f)).coerceIn(0.dp, (maxHeight - 200.dp).coerceAtLeast(0.dp))
         val ringSize = minOf(168.dp, (maxWidth - 190.dp).coerceAtLeast(100.dp))
-        Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.6f)
-                .clip(KShape.Sheet).background(KColors.Surface)
-                .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Box(Modifier.width(38.dp).height(4.dp).clip(KShape.Control).background(KColors.Faint))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (active) "휴식 중" else "세트 후 휴식", color = KColors.White, fontSize = 18.sp,
-                    fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Box(Modifier.size(44.dp).tapClickable(onClose), contentAlignment = Alignment.Center) {
-                    KIcon(KIcon.Down, KColors.White, size = 22.dp, contentDescription = "휴식 접기")
-                }
-            }
-            val secondsLeft = if (active) rest.leftSeconds else idleSeconds
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                RestControl("−10초", "10초 줄이기") { onAdjust(-10) }
-                Box(contentAlignment = Alignment.Center) {
-                    RestRing({ if (active) progress() else 1f }, ringSize, 10.dp)
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        FlipText(String.format(Locale.US, "%02d:%02d", secondsLeft / 60, secondsLeft % 60),
-                            if (ringSize < 140.dp) 22.sp else 32.sp, KColors.White)
-                        if (active) Text("총 ${(rest.totalMs + 999) / 1000}초", color = KColors.Soft, fontSize = 12.sp)
+        Column(Modifier.fillMaxSize()) {
+            // Keep the 3D viewer visible above the rest area and close on tap.
+            Box(
+                Modifier.fillMaxWidth().height(topGap)
+                    .background(Color.Black.copy(alpha = .3f))
+                    .tapClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose),
+            )
+            // Opaque rest area below the 3D viewer so set headings and table headers behind never show through.
+            Box(
+                Modifier.fillMaxWidth().weight(1f)
+                    .background(KColors.Bg)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
+            ) {
+                Column(
+                    Modifier.fillMaxSize().padding(top = 8.dp)
+                        .clip(KShape.Sheet).background(KColors.Surface)
+                        .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(Modifier.width(38.dp).height(4.dp).clip(KShape.Control).background(KColors.Faint))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (active) "휴식 중" else "세트 후 휴식", color = KColors.White, fontSize = 18.sp,
+                            fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Box(Modifier.size(44.dp).tapClickable(onClose), contentAlignment = Alignment.Center) {
+                            KIcon(KIcon.Down, KColors.White, size = 22.dp, contentDescription = "휴식 접기")
+                        }
                     }
-                }
-                RestControl("+10초", "10초 늘리기") { onAdjust(10) }
-            }
-            if (active && nextSetText != null) {
-                Text(nextSetText, color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium,
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp).clip(KShape.Control)
-                        .background(KColors.SurfaceRaised).padding(12.dp))
-            }
-            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                val pauseText = if (paused) "재개" else "일시정지"
-                RestControl(pauseText, pauseText, Modifier.weight(1f), onClick = onTogglePause)
-                if (rest.resting) RestControl("휴식 건너뛰기", "휴식 건너뛰기", Modifier.weight(1f), true, onSkip)
-            }
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(30, 60, 90, 120, 150, 180).forEach { seconds ->
-                    Text(
-                        String.format(Locale.US, "%d:%02d", seconds / 60, seconds % 60),
-                        color = if (seconds == idleSeconds) KColors.Accent else KColors.White,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .clip(KShape.Control)
-                            .border(1.dp, if (seconds == idleSeconds) KColors.Accent else KColors.Faint, KShape.Control)
-                            .tapClickable { onPreset(seconds) }
-                            .padding(horizontal = 16.dp, vertical = 9.dp),
-                    )
+                    if (active && completedSet != null) {
+                        Text(
+                            completedSet,
+                            color = KColors.White,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 14.sp,
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
+                                .clip(KShape.Control).background(KColors.SurfaceRaised).padding(12.dp),
+                        )
+                    }
+                    val secondsLeft = if (active) rest.leftSeconds else idleSeconds
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        RestControl("−10초", "10초 줄이기") { onAdjust(-10) }
+                        Box(contentAlignment = Alignment.Center) {
+                            RestRing({ if (active) progress() else 1f }, ringSize, 10.dp)
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                FlipText(String.format(Locale.US, "%02d:%02d", secondsLeft / 60, secondsLeft % 60),
+                                    if (ringSize < 140.dp) 22.sp else 32.sp, KColors.White)
+                                if (active) Text("총 ${(rest.totalMs + 999) / 1000}초", color = KColors.Soft, fontSize = 12.sp)
+                            }
+                        }
+                        RestControl("+10초", "10초 늘리기") { onAdjust(10) }
+                    }
+                    if (active && nextSetText != null) {
+                        Text(nextSetText, color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp).clip(KShape.Control)
+                                .background(KColors.SurfaceRaised).padding(12.dp))
+                    }
+                    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        val pauseText = if (paused) "재개" else "일시정지"
+                        RestControl(pauseText, pauseText, Modifier.weight(1f), onClick = onTogglePause)
+                        if (rest.resting) RestControl("휴식 건너뛰기", "휴식 건너뛰기", Modifier.weight(1f), true, onSkip)
+                    }
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(30, 60, 90, 120, 150, 180).forEach { seconds ->
+                            Text(
+                                String.format(Locale.US, "%d:%02d", seconds / 60, seconds % 60),
+                                color = if (seconds == idleSeconds) KColors.Accent else KColors.White,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier
+                                    .clip(KShape.Control)
+                                    .border(1.dp, if (seconds == idleSeconds) KColors.Accent else KColors.Faint, KShape.Control)
+                                    .tapClickable { onPreset(seconds) }
+                                    .padding(horizontal = 16.dp, vertical = 9.dp),
+                            )
+                        }
+                    }
                 }
             }
         }
