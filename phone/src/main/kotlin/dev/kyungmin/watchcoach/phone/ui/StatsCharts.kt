@@ -29,11 +29,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -131,16 +128,15 @@ internal fun StatsWeekSummary(current: List<Double>, previous: List<Double>) {
     val day = current.lastIndex
     val delta = current.last() - previous[day]
     val weekday = listOf("월", "화", "수", "목", "금", "토", "일")[day]
-    Text(buildAnnotatedString {
-        append("이번 주 ")
-        withStyle(SpanStyle(color = KColors.White, fontWeight = FontWeight.Medium)) { append("${statsNumber(current.last())}kg") }
-        append(", 지난주 ${weekday}요일까지보다 ")
-        withStyle(SpanStyle(color = KColors.Accent, fontWeight = FontWeight.Medium)) {
-            append("${statsNumber(abs(delta))}kg ${if (delta >= 0) "더" else "덜"}")
-        }
-        append(" 들었어요")
-    }, color = KColors.Soft, fontSize = 15.sp, lineHeight = 22.5.sp,
-        modifier = Modifier.padding(top = 12.dp, bottom = 10.dp))
+    Text("${statsNumber(current.last())} kg", color = KColors.White, fontSize = 30.sp,
+        fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+    val comparison = when {
+        delta == 0.0 -> "동일"
+        delta > 0 -> "${statsNumber(delta)} kg 증가"
+        else -> "${statsNumber(abs(delta))} kg 감소"
+    }
+    Text("지난주 ${weekday}요일까지 대비  $comparison", color = KColors.Accent, fontSize = 14.sp,
+        modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
 }
 
 private fun niceMax(value: Double): Double {

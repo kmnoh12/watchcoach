@@ -79,15 +79,14 @@ fun FlipText(
 @Composable
 fun CheckCell(checked: Boolean, modifier: Modifier = Modifier, highlighted: Boolean = true, half: Boolean = false, grow: Float = 1f) {
     val progress by animateFloatAsState(if (checked || half) 1f else 0f, tween(260, easing = Motion.UiEasing), label = "check")
-    val border by animateColorAsState(if (checked && highlighted) KColors.Sage else Color.Transparent, Motion.ui(), label = "checkBorder")
     val checkColor by animateColorAsState(if (highlighted) KColors.Sage else KColors.Soft, Motion.ui(), label = "checkColor")
     Box(
-        modifier
-            .clip(KShape.Control)
-            .background(KColors.SurfaceRaised)
-            .border(1.5.dp, border, KShape.Control),
+        modifier,
         contentAlignment = Alignment.Center,
     ) {
+        if (!checked && !half) {
+            Box(Modifier.size(17.dp * grow).border(1.5.dp, if (highlighted) KColors.Accent else KColors.Muted, RoundedCornerShape(4.dp)))
+        }
         Canvas(Modifier.size(18.dp * grow)) {
             if (progress <= 0f) return@Canvas
             val p1 = Offset(size.width * 0.12f, size.height * 0.55f)

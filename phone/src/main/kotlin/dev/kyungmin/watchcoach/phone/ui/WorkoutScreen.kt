@@ -146,6 +146,10 @@ fun ActiveWorkoutScreen(
             if (clock.resting) clock.copy(leftMs = clock.leftSeconds * 1000L) else clock
         }
     }
+    val inRest = rest.resting || rest.pausedRest
+    LaunchedEffect(inRest) {
+        if (!inRest) restExpanded = false
+    }
     val showNextSet by remember(model) { derivedStateOf { preciseRest.resting && preciseRest.leftMs in 1..5_999 } }
     val elapsed by remember(model) {
         derivedStateOf {
@@ -209,8 +213,13 @@ fun ActiveWorkoutScreen(
         }
     }
 
-    BackHandler(enabled = editing != null || restExpanded) {
-        if (restExpanded) restExpanded = false else closeEditor()
+    var managing by remember(activeIndex, current?.id) { mutableStateOf(false) }
+    BackHandler(enabled = editing != null || restExpanded || managing) {
+        when {
+            restExpanded -> restExpanded = false
+            editing != null -> closeEditor()
+            else -> managing = false
+        }
     }
 
     val pageScrolls = remember { mutableStateMapOf<Int, ScrollState>() }
@@ -371,6 +380,8 @@ fun ActiveWorkoutScreen(
                         push(SetValueEdit.accept(editValue, incoming, decimals = editing?.field == SetField.WEIGHT))
                     },
                     keypadOpen = editing != null,
+                    managing = managing && page == activeIndex,
+                    onManage = { if (closeEditor()) managing = !managing },
                     actions = actions,
                     onOpenEditor = { target -> if (closeEditor()) openEditor(target) },
                     onRemoveSet = { setIndex ->
@@ -505,6 +516,18 @@ fun ActiveWorkoutScreen(
                     rest = rest,
                     progress = { preciseRest.fraction },
                     idleSeconds = current?.restSeconds ?: 0,
+                    nextSetText = model.nextSetText,
+                    completedSet = model.restingSet?.let { (page, index) ->
+                        model.exercises.getOrNull(page)?.let { exercise ->
+                            exercise.sets.getOrNull(index)?.let { set ->
+                                val unit = if (exercise.usePounds) "lb" else "kg"
+                                val weight = if (exercise.weighted) "${set.weightText} $unit × " else ""
+                                val value = set.reps?.let { if (set.hold) dev.kyungmin.watchcoach.core.HoldExercise.time(it) else "${it}회" } ?: "—"
+                                val label = if (set.warmup) "웜업" else "${set.label}세트"
+                                "${exercise.name} · $label 완료   $weight$value"
+                            }
+                        }
+                    },
                     paused = model.paused,
                     onClose = { restExpanded = false },
                     onAdjust = actions::onAdjustRest,
@@ -580,6 +603,8 @@ private fun ExercisePage(
     editValue: TextFieldValue,
     onEditValueChange: (TextFieldValue) -> Unit,
     keypadOpen: Boolean,
+    managing: Boolean,
+    onManage: () -> Unit,
     actions: WorkoutActions,
     onOpenEditor: (EditTarget) -> Unit,
     onRemoveSet: (Int) -> Unit,
@@ -591,79 +616,98 @@ private fun ExercisePage(
     val exercise = model.exercises.getOrNull(exerciseIndex) ?: return
     val restingSetIndex = model.restingSet?.takeIf { it.first == exerciseIndex }?.second
 
-    // Set table and the actions under it.
+    val currentSet = exercise.sets.getOrNull(exercise.currentSetIndex)
+    val heading = when {
+        managing -> "세트 편집"
+        model.isPreview -> "운동 계획 · ${exercise.sets.size}세트"
+        restingSetIndex != null -> "${exercise.sets.getOrNull(restingSetIndex)?.label ?: "-"}세트 후 휴식"
+        currentSet == null || currentSet.completed -> "완료 ${exercise.completedWorkSets} / ${exercise.workSetCount}세트"
+        currentSet.warmup -> "웜업"
+        else -> "${currentSet.label}세트 진행 중"
+    }
+    val tableHeading: @Composable () -> Unit = {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(heading, color = KColors.White, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, modifier = Modifier.weight(1f))
+            TextAction(if (managing) "편집 완료" else "세트 편집", KColors.Accent,
+                Modifier.padding(start = 6.dp), if (managing) KIcon.Check else KIcon.Sliders, onClick = onManage)
+        }
+    }
+
+    // Both modes keep the same column widths and row keys.
     val table: @Composable (Boolean) -> Unit = { withHeader ->
-        if (withHeader) SetHeader(exercise.weighted, exercise.usePounds, exercise.hold)
-        exercise.sets.forEachIndexed { setIndex, set ->
-            androidx.compose.runtime.key(set.uid) {
-                val requester = remember { BringIntoViewRequester() }
-                val focused = editing?.setIndex == setIndex
-                LaunchedEffect(focused, keypadOpen) {
-                    // Keep the edited row above the keypad once it has slid in.
-                    if (focused && keypadOpen) { delay(Motion.PANEL_MS.toLong()); requester.bringIntoView() }
-                }
-                Box(Modifier.bringIntoViewRequester(requester)) {
-                    SetRow(
-                        set = set,
-                        weighted = exercise.weighted,
-                        isCurrent = !model.isPreview && (if (model.restingSet != null) model.restingSet == (exerciseIndex to setIndex)
-                            else exerciseIndex == model.exerciseIndex && setIndex == exercise.currentSetIndex && !set.completed),
-                        active = !model.isPreview && !resting && model.restingSet == null &&
-                            exerciseIndex == model.exerciseIndex && setIndex == exercise.currentSetIndex && !set.completed,
-                        editingField = editing?.takeIf { it.setIndex == setIndex }?.field,
-                        editValue = editValue,
-                        onEditValueChange = onEditValueChange,
-                        onLabel = { actions.onSetMenu(exerciseIndex, setIndex) },
-                        onWeight = { onOpenEditor(EditTarget(exerciseIndex, setIndex, SetField.WEIGHT)) },
-                        onReps = { onOpenEditor(EditTarget(exerciseIndex, setIndex, SetField.REPS)) },
-                        onCheck = { actions.onToggleSet(exerciseIndex, setIndex) },
-                        onMore = { actions.onSetMenu(exerciseIndex, setIndex) },
-                    )
-                }
-                if (set.otherSideWorking && !model.isPreview && !model.paused) {
-                    TextAction("반대손 건너뛰기", KColors.Soft, Modifier.fillMaxWidth()) {
-                        actions.onFinishWatchSideOnly(exerciseIndex, setIndex)
+        if (withHeader) tableHeading()
+        Column(Modifier.fillMaxWidth().clip(KShape.Panel).background(KColors.Surface).padding(6.dp)) {
+            if (withHeader) SetHeader(exercise.weighted, exercise.usePounds, exercise.hold, managing)
+            exercise.sets.forEachIndexed { setIndex, set ->
+                androidx.compose.runtime.key(set.uid) {
+                    val requester = remember { BringIntoViewRequester() }
+                    val focused = editing?.setIndex == setIndex
+                    LaunchedEffect(focused, keypadOpen) {
+                        // Keep the edited row above the keypad once it has slid in.
+                        if (focused && keypadOpen) { delay(Motion.PANEL_MS.toLong()); requester.bringIntoView() }
+                    }
+                    Box(Modifier.bringIntoViewRequester(requester)) {
+                        SetRow(
+                            set = set,
+                            weighted = exercise.weighted,
+                            isCurrent = !model.isPreview && (if (model.restingSet != null) model.restingSet == (exerciseIndex to setIndex)
+                                else exerciseIndex == model.exerciseIndex && setIndex == exercise.currentSetIndex && !set.completed),
+                            active = !model.isPreview && !resting && model.restingSet == null &&
+                                exerciseIndex == model.exerciseIndex && setIndex == exercise.currentSetIndex && !set.completed,
+                            editingField = editing?.takeIf { it.setIndex == setIndex }?.field,
+                            editValue = editValue,
+                            onEditValueChange = onEditValueChange,
+                            onLabel = { actions.onSetMenu(exerciseIndex, setIndex) },
+                            onWeight = { onOpenEditor(EditTarget(exerciseIndex, setIndex, SetField.WEIGHT)) },
+                            onReps = { onOpenEditor(EditTarget(exerciseIndex, setIndex, SetField.REPS)) },
+                            onCheck = { actions.onToggleSet(exerciseIndex, setIndex) },
+                            managing = managing,
+                            canRemove = !set.completed && !set.halfDone && !set.otherSideWorking && exercise.sets.size > 1,
+                            onRemove = { onRemoveSet(setIndex) },
+                        )
+                    }
+                    if (set.otherSideWorking && !model.isPreview && !model.paused) {
+                        TextAction("반대손 건너뛰기", KColors.Soft, Modifier.fillMaxWidth()) {
+                            actions.onFinishWatchSideOnly(exerciseIndex, setIndex)
+                        }
+                    }
+                    if (setIndex < exercise.sets.lastIndex && set.showsRestRow()) {
+                        SetRestRow(set, onClick = { actions.onSetRest(exerciseIndex, setIndex) })
                     }
                 }
-                if (setIndex < exercise.sets.lastIndex) {
-                    SetRestRow(set, onClick = { actions.onSetRest(exerciseIndex, setIndex) })
-                }
             }
         }
-        Spacer(Modifier.height(6.dp))
-        // Removes the last set that is not done yet, so finished work is never deleted from here.
-        val removableSet = exercise.sets.indexOfLast { !it.completed }.takeIf { exercise.sets.size > 1 }
-        Row {
-            TextAction("세트 추가", KColors.Accent, Modifier.weight(1f), KIcon.Plus) { actions.onAddSet(exerciseIndex) }
-            TextAction("세트 삭제", if (removableSet != null) KColors.Soft else KColors.Faint, Modifier.weight(1f), KIcon.Minus, enabled = removableSet != null) {
-                removableSet?.let(onRemoveSet)
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            val button = Modifier.weight(1f).clip(KShape.Control).background(KColors.SurfaceRaised)
+            TextAction("세트 추가", KColors.White, button, KIcon.Plus) { actions.onAddSet(exerciseIndex) }
+            if (managing || exerciseIndex == model.exercises.lastIndex) {
+                TextAction(if (model.isPreview) "시작 후 일괄 완료" else "남은 세트 입력", KColors.White, button,
+                    enabled = exercise.sets.any { !it.completed }) { actions.onAllSetsDone(exerciseIndex) }
+            } else {
+                TextAction("다음 운동", KColors.White, button, KIcon.Forward, iconAfter = true) { onNextExercise() }
             }
         }
-        TextAction("모든 세트 완료", KColors.Accent, Modifier.fillMaxWidth(), KIcon.Check) { actions.onAllSetsDone(exerciseIndex) }
-        if (exerciseIndex < model.exercises.lastIndex) {
-            TextAction("다음 운동", KColors.White, Modifier.fillMaxWidth(), KIcon.Forward, iconAfter = true) { onNextExercise() }
+        if (!landscape) {
+            Spacer(Modifier.height(16.dp))
+            ExerciseStats(exercise, exerciseIndex, actions)
         }
-        Text(
-            if (model.isPreview) "운동 시작 전 · 총 ${exercise.sets.size}세트" else
-                if (restingSetIndex != null) "${exercise.sets.getOrNull(restingSetIndex)?.label ?: "-"}세트 후 휴식 · 완료 ${exercise.completedWorkSets}/${exercise.workSetCount}세트" else
-                "현재 ${exercise.sets.getOrNull(exercise.currentSetIndex)?.label ?: "-"}세트 · 완료 ${exercise.completedWorkSets}/${exercise.workSetCount}세트",
-            color = if (model.isPreview) KColors.Muted else KColors.Sage,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier.padding(top = 8.dp),
-        )
         Spacer(Modifier.height(if (keypadOpen) 24.dp else 40.dp))
     }
 
     if (landscape) {
         Column(Modifier.fillMaxSize()) {
-            SetHeader(exercise.weighted, exercise.usePounds, exercise.hold)
+            tableHeading()
+            Box(Modifier.padding(horizontal = 6.dp)) {
+                SetHeader(exercise.weighted, exercise.usePounds, exercise.hold, managing)
+            }
             val listScroll = rememberScrollState()
             val density = androidx.compose.ui.platform.LocalDensity.current
             val workingIndex = if (model.isPreview) 0 else exercise.currentSetIndex.coerceAtLeast(0)
             LaunchedEffect(workingIndex, exerciseIndex == model.exerciseIndex) {
-                // One finished set stays above the working set for context; each row is 44dp plus a 14dp rest line.
-                val target = with(density) { ((workingIndex - 1).coerceAtLeast(0) * 58).dp.roundToPx() }
+                // One finished set stays above the working set for context; only custom details add a rest line.
+                val before = exercise.sets.take((workingIndex - 1).coerceAtLeast(0))
+                val target = with(density) { (before.size * 44 + before.count { it.showsRestRow() } * 14).dp.roundToPx() }
                 listScroll.animateScrollTo(target, Motion.panel())
             }
             Column(Modifier.weight(1f).verticalScroll(listScroll)) { table(false) }
@@ -675,22 +719,19 @@ private fun ExercisePage(
     onRegisterScroll(scroll)
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp)) {
         Spacer(Modifier.height(topSpacerHeight))
-        ExerciseStats(exercise, exerciseIndex, actions)
-        Spacer(Modifier.height(12.dp))
         table(true)
     }
 }
 
-private val SetWeights = listOf(0.8f, 1.25f, 1.15f, 0.8f, 0.45f)
+private val SetWeights = listOf(0.85f, 1.25f, 1.15f, 0.8f)
 
 @Composable
-private fun SetHeader(weighted: Boolean, usePounds: Boolean, hold: Boolean = false) {
+private fun SetHeader(weighted: Boolean, usePounds: Boolean, hold: Boolean, managing: Boolean) {
     Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically) {
         HeaderCell("세트", SetWeights[0])
         if (weighted) HeaderCell(if (usePounds) "LB" else "KG", SetWeights[1])
         HeaderCell(if (hold) "시간(초)" else "회", SetWeights[2])
-        HeaderCell("완료", SetWeights[3])
-        Spacer(Modifier.weight(SetWeights[4]))
+        HeaderCell(if (managing) "관리" else "완료", SetWeights[3])
     }
 }
 
@@ -714,21 +755,35 @@ private fun SetRow(
     onWeight: () -> Unit,
     onReps: () -> Unit,
     onCheck: () -> Unit,
-    onMore: () -> Unit,
+    managing: Boolean,
+    canRemove: Boolean,
+    onRemove: () -> Unit,
 ) {
     // The set being worked on swells a little, and shrinks back as soon as its rest starts.
     val grow by animateFloatAsState(if (active) ACTIVE_SET_GROW else 1f, Motion.panel(), label = "activeSet")
-    Box(Modifier.fillMaxWidth().height(44.dp * grow).background(KColors.Bg).testTag("setRow-${set.label}")) {
+    Box(Modifier.fillMaxWidth().height(44.dp * grow).testTag("setRow-${set.label}")) {
         Row(
             Modifier.fillMaxSize().padding(vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Cell(set.label, Modifier.weight(SetWeights[0]), if (isCurrent) KColors.Sage else KColors.Muted, null, onLabel, sub = set.previous, grow = grow)
-            if (weighted) Cell(set.weightText, Modifier.weight(SetWeights[1]), KColors.White, editingField == SetField.WEIGHT, onWeight, editValue = editValue, onEditValueChange = onEditValueChange, grow = grow)
-            Cell(set.reps?.let { if (set.hold) dev.kyungmin.watchcoach.core.HoldExercise.time(it) else it.toString() } ?: "—", Modifier.weight(SetWeights[2]), KColors.White, editingField == SetField.REPS, onReps, sub = if (set.estimated) "추정" else null, editValue = editValue, onEditValueChange = onEditValueChange, grow = grow)
-            CheckCell(set.completed, half = set.halfDone, modifier = Modifier.weight(SetWeights[3]).padding(horizontal = 4.dp).height(40.dp * grow)
-                .semantics { contentDescription = "${if (set.label == "W") "웜업" else "${set.label}세트"} ${if (set.completed) "완료됨" else "완료"}" }.tapClickable { onCheck() }, highlighted = isCurrent, grow = grow)
-            Box(Modifier.weight(SetWeights[4]).tapClickable { onMore() }, contentAlignment = Alignment.Center) { KIcon(KIcon.Dots, KColors.Muted, size = 18.dp, contentDescription = "${if (set.label == "W") "웜업" else "${set.label}세트"} 메뉴") }
+            Cell(set.label, Modifier.weight(SetWeights[0]).semantics { contentDescription = "${set.label}세트 메뉴" }, if (isCurrent) KColors.Sage else KColors.Muted, null, onLabel, sub = set.previous, grow = grow)
+            if (weighted) Cell(set.weightText, Modifier.weight(SetWeights[1]), KColors.White, editingField == SetField.WEIGHT, onWeight, highlighted = isCurrent, editValue = editValue, onEditValueChange = onEditValueChange, grow = grow)
+            Cell(set.reps?.let { if (set.hold) dev.kyungmin.watchcoach.core.HoldExercise.time(it) else it.toString() } ?: "—", Modifier.weight(SetWeights[2]), KColors.White, editingField == SetField.REPS, onReps, highlighted = isCurrent, sub = if (set.estimated) "추정" else null, editValue = editValue, onEditValueChange = onEditValueChange, grow = grow)
+            val label = if (set.label == "W") "웜업" else "${set.label}세트"
+            val actionCell = Modifier.weight(SetWeights[3]).height(40.dp * grow)
+            if (managing) {
+                Box(actionCell.tapClickable(if (canRemove) onRemove else onLabel), contentAlignment = Alignment.Center) {
+                    if (canRemove) {
+                        Box(Modifier.size(21.dp).border(1.5.dp, KColors.Red, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
+                            KIcon(KIcon.Minus, KColors.Red, size = 16.dp, contentDescription = "$label 삭제")
+                        }
+                    } else KIcon(KIcon.Dots, KColors.Soft, size = 20.dp, contentDescription = "$label 메뉴")
+                }
+            } else {
+                CheckCell(set.completed, half = set.halfDone, modifier = actionCell
+                    .semantics { contentDescription = "$label ${if (set.completed) "완료됨" else "완료"}" }
+                    .tapClickable(onCheck), highlighted = isCurrent, grow = grow)
+            }
         }
         if (isCurrent) {
             Box(Modifier.align(Alignment.CenterStart).width(2.dp).height(20.dp * grow)
@@ -745,6 +800,7 @@ private fun Cell(
     editing: Boolean?,
     onClick: () -> Unit,
     sub: String? = null,
+    highlighted: Boolean = false,
     editValue: TextFieldValue? = null,
     onEditValueChange: (TextFieldValue) -> Unit = {},
     grow: Float = 1f,
@@ -752,7 +808,7 @@ private fun Cell(
     val fill by animateColorAsState(
         when (editing) {
             true -> KColors.Accent
-            false -> KColors.SurfaceRaised
+            false -> if (highlighted) KColors.AccentWash else KColors.Selected
             null -> androidx.compose.ui.graphics.Color.Transparent
         },
         Motion.ui(),
@@ -762,6 +818,7 @@ private fun Cell(
         modifier.padding(horizontal = 4.dp).height(40.dp * grow)
             .clip(KShape.Control)
             .background(fill)
+            .then(if (highlighted && editing == false) Modifier.border(1.dp, KColors.Accent.copy(alpha = 0.5f), KShape.Control) else Modifier)
             .then(if (editing == true) Modifier else Modifier.tapClickable { onClick() }),
         contentAlignment = Alignment.Center,
     ) {
@@ -769,7 +826,7 @@ private fun Cell(
             SetValueField(editValue, onEditValueChange, SetValueLook.Cell, fontSize = SetValueLook.Cell.fontSize * grow)
         } else {
             Column(Modifier.graphicsLayer { scaleX = grow; scaleY = grow }, horizontalAlignment = Alignment.CenterHorizontally) {
-                FlipText(text, 15.sp, color)
+                FlipText(text, 16.sp, if (highlighted) KColors.Accent else color)
                 if (sub != null) Text(sub, color = KColors.Faint, fontSize = 9.sp, maxLines = 1)
             }
         }
@@ -797,6 +854,8 @@ private fun NextTargetRow(text: String, reason: String?, applicable: Boolean, on
         if (applicable) Text("적용", color = KColors.Accent, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
 }
+
+private fun SetUi.showsRestRow() = customRest || insight != null || (grip.isNotBlank() && grip != "노멀")
 
 @Composable
 private fun SetRestRow(set: SetUi, onClick: () -> Unit) {

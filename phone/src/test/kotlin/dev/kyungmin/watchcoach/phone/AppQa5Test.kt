@@ -44,6 +44,30 @@ class AppQa5Test {
         }
     }
 
+    @Test fun freePreviewReturnsToFreeListWithEditsWithoutStartingOrSavingRoutine() {
+        val controller = launch()
+        try {
+            val activity = controller.get()
+            val librarySize = routines(activity).size
+            val free = call(activity, "freeRoutine") as WorkoutRoutine
+            free.exercises += call(activity, "newRoutineExercise", WorkoutData.catalog.first { it.id == "dumbbell_curl" }) as RoutineExercise
+            call(activity, "showFreeWorkout")
+            call(activity, "showExercisePreview", free, 0)
+            assertEquals("ACTIVE", field(activity, "currentScreen").toString())
+            val actions = field(activity, "workoutActions") as dev.kyungmin.watchcoach.phone.ui.WorkoutActions
+            val count = free.exercises.first().sets.size
+            actions.onAddSet(0)
+            @Suppress("DEPRECATION") activity.onBackPressed()
+            assertEquals("FREE", field(activity, "currentScreen").toString())
+            assertNull(field(activity, "previewWorkout"))
+            assertNull(field(activity, "activeWorkout"))
+            assertEquals(librarySize, routines(activity).size)
+            assertEquals(count + 1, (call(activity, "freeRoutine") as WorkoutRoutine).exercises.first().sets.size)
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
     // QA5-02: a routine made in the app kept "운동을 추가해 주세요" under its name after exercises were added.
     @Test fun aNewRoutinesMuscleLineFollowsItsExercises() {
         val curl = WorkoutData.catalog.first { it.id == "dumbbell_curl" }

@@ -19,6 +19,8 @@ import org.robolectric.annotation.GraphicsMode
 class ActiveSetRowTest {
     @get:Rule val compose = createComposeRule()
 
+    private val calls = mutableListOf<String>()
+
     private fun show(resting: Boolean, preview: Boolean = false) {
         val now = System.currentTimeMillis()
         val sets = listOf(
@@ -28,7 +30,7 @@ class ActiveSetRowTest {
         )
         val model = WorkoutUiModel("등 루틴", preview, false, now, 0, 0, 0,
             listOf(ExerciseUi("lat_pulldown", "랫풀다운", "등", true, 60, 28, 10, 1, 3, 1, sets, 500, 1500, null)),
-            if (resting) now else 0, if (resting) now + 60_000 else 0, 0, null,
+            if (resting) now else 0, if (resting) now + 60_000 else 0, 0, if (resting) "다음: 랫풀다운 2세트 · 55kg × 10회" else null,
             restingSet = if (resting) 0 to 0 else null)
         val actions = java.lang.reflect.Proxy.newProxyInstance(WorkoutActions::class.java.classLoader,
             arrayOf(WorkoutActions::class.java)) { proxy, method, args ->
@@ -36,7 +38,7 @@ class ActiveSetRowTest {
                 "equals" -> proxy === args?.get(0)
                 "hashCode" -> System.identityHashCode(proxy)
                 "toString" -> "NoActions"
-                else -> null
+                else -> { calls += method.name; null }
             }
         } as WorkoutActions
         compose.setContent {
@@ -69,5 +71,35 @@ class ActiveSetRowTest {
     fun browsingARoutineHasNoActiveSet() {
         show(resting = false, preview = true)
         compose.onNodeWithTag("setRow-2").assertHeightIsEqualTo(44.dp)
+    }
+
+    @Test
+    fun editingKeepsRowsAndSeparatesDeleteFromCompletion() {
+        show(resting = false)
+        val before = compose.onNodeWithTag("setRow-2").fetchSemanticsNode().boundsInRoot
+        compose.onNodeWithText("세트 편집").performClick()
+        compose.onNodeWithContentDescription("1세트 삭제").assertDoesNotExist()
+        compose.onNodeWithContentDescription("2세트 완료").assertDoesNotExist()
+        org.junit.Assert.assertEquals(before, compose.onNodeWithTag("setRow-2").fetchSemanticsNode().boundsInRoot)
+        compose.onNodeWithContentDescription("3세트 삭제").performClick()
+        compose.onNodeWithText("편집 완료").performClick()
+        compose.onNodeWithContentDescription("2세트 완료").performClick()
+        compose.runOnIdle {
+            org.junit.Assert.assertEquals(listOf("onRemoveSet", "onToggleSet"),
+                calls.filter { it == "onRemoveSet" || it == "onToggleSet" })
+        }
+    }
+
+    @Test
+    fun restSheetShowsNextTargetAndSkipsWithoutStopping() {
+        show(resting = true)
+        compose.onNodeWithText("휴식 시간").performClick()
+        compose.mainClock.advanceTimeBy(600)
+        compose.onNodeWithText("다음: 랫풀다운 2세트 · 55kg × 10회").assertIsDisplayed()
+        compose.onNodeWithText("휴식 건너뛰기").performScrollTo().performClick()
+        compose.runOnIdle {
+            org.junit.Assert.assertTrue("onSkipRest" in calls)
+            org.junit.Assert.assertFalse("onStop" in calls)
+        }
     }
 }

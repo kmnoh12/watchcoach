@@ -482,6 +482,15 @@ class StatsUi(
 )
 
 @Composable
+private fun StatsPanel(title: String, content: @Composable () -> Unit) {
+    Spacer(Modifier.height(14.dp))
+    Column(Modifier.fillMaxWidth().clip(KShape.Panel).background(KColors.Surface).padding(14.dp)) {
+        Text(title, color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        content()
+    }
+}
+
+@Composable
 fun StatsScreen(ui: StatsUi) {
     val today = remember(ui) { java.time.Instant.ofEpochMilli(ui.nowMs).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay() }
     var radarDays by remember { mutableStateOf(7) }
@@ -499,12 +508,12 @@ fun StatsScreen(ui: StatsUi) {
         ui.workouts.filter { dev.kyungmin.watchcoach.core.StatsAnalytics.inPeriod(it.epochDay, today, cumulativeDays) }
     }
     TabPage("통계", ui.monthLabel) {
-        StatsHeading("근육 피로도")
-        StatsFatigue(ui)
-        StatsHeading("이번 주 볼륨")
-        StatsWeekSummary(week, lastWeek)
-        StatsWeekChart(week, lastWeek)
-        StatsLegend("이번 주", "지난주")
+        StatsPanel("이번 주 볼륨") {
+            StatsWeekSummary(week, lastWeek)
+            StatsWeekChart(week, lastWeek)
+            StatsLegend("이번 주", "지난주")
+        }
+        StatsPanel("근육 피로도") { StatsFatigue(ui) }
         StatsHeading("부위별 볼륨", radarDays, { radarDays = it })
         StatsRadarChart(current, previous, radarDays != 0)
         StatsLegend(if (radarDays == 0) "전체 기간" else "이번 기간", if (radarDays == 0) null else "직전 기간")

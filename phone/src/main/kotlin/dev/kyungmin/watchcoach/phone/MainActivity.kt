@@ -982,7 +982,7 @@ class MainActivity : ComponentActivity() {
         }
         val actions = RoutineDetailActions(
             back = { onBackPressed() },
-            open = { index -> showExerciseRecord(freeRoutine(), index, null, reload) },
+            open = { index -> showExercisePreview(freeRoutine(), index) },
             info = { index -> showExerciseInfo(freeExercises[index].exercise, reload) },
             menu = { index -> showExerciseMenu(freeRoutine(), index, null, reload) },
             move = { from, to -> freeExercises.add(to, freeExercises.removeAt(from)) },
@@ -2471,7 +2471,7 @@ class MainActivity : ComponentActivity() {
             val workout = workout() ?: return showHome()
             if (activeWorkout == null) {
                 previewWorkout = null
-                showRoutine(workout.routine)
+                if (workout.routine.exercises === freeExercises) showFreeWorkout() else showRoutine(workout.routine)
             } else {
                 leaveActiveWorkoutPage()
             }
@@ -3056,6 +3056,11 @@ class MainActivity : ComponentActivity() {
             val exerciseIndex = workout.routine.exercises.indexOfFirst { it === routineExercise }
             if (exerciseIndex >= 0) workoutActions.onRemoveSet(exerciseIndex, setIndex)
         }
+        val editRest: () -> Unit = {
+            val index = workout.routine.exercises.indexOfFirst { it === routineExercise }
+            if (index >= 0) workoutActions.onSetRest(index, setIndex)
+        }
+        val restLabel = "휴식 ${effectiveRestSeconds(routineExercise, setIndex)}초"
         showSheet { dismiss ->
             var type by remember { mutableStateOf(set.setType) }
             var grip by remember { mutableStateOf(set.gripType) }
@@ -3119,6 +3124,7 @@ class MainActivity : ComponentActivity() {
                     ),
                 ),
                 actions = listOf(
+                    SheetAction(restLabel, false) { dismiss(); editRest() },
                     SheetAction("다음 세트로 복제", false) { dismiss(); duplicateSet() },
                     SheetAction("세트 삭제", true) { dismiss(); removeSet() },
                 ),
