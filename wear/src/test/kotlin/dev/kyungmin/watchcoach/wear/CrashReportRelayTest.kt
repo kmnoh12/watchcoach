@@ -40,6 +40,15 @@ class CrashReportRelayTest {
         assertTrue(reports.has("last-state.json"))
         assertTrue("Wear messages cap near 100 KB", payload.toByteArray().size < 90_000)
     }
+
+    @Test fun runtimeEventsAloneAreRelayedForSurvivingProcessDiagnostics() {
+        val runtime = JSONObject().put("events", JSONArray()
+            .put(JSONObject().put("atMs", 999L).put("kind", "ui-stopped").put("detail", "interactive=false"))).toString()
+        val payload = CrashReportRelay.buildPayload(mapOf("runtime-events.json" to runtime))!!
+        val json = JSONObject(payload)
+        assertEquals(999L, json.getLong("atMs"))
+        assertTrue(json.getJSONObject("reports").has("runtime-events.json"))
+    }
     @Test fun accumulatedReportsAreRelayedWithStablePayloadAndBoundedWireBytes() {
         fun history(key: String) = JSONObject().put(key, JSONArray().apply {
             repeat(32) { put(JSONObject().put("index", it).put("detail", "\\".repeat(1800))) }

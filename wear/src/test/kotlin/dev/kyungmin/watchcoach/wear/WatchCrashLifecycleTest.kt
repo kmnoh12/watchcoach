@@ -144,6 +144,20 @@ class WatchCrashLifecycleTest {
         } finally { controller.destroy() }
     }
 
+    @Test fun foregroundTimeoutRecordsDiagnosticEventAndStopsLatestStart() {
+        val app = RuntimeEnvironment.getApplication()
+        LocalExitDiagnostics.install(app)
+        val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+        try {
+            val service = controller.get()
+            service.onStartCommand(start(), 0, 3)
+            service.onTimeout(3, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            assertTrue(shadowOf(service).isStoppedBySelf)
+            val history = LocalExitDiagnostics.readReports().getOrThrow().getValue("event-history.json")
+            assertTrue(history.contains("\"kind\":\"fgs-timeout\""))
+        } finally { controller.destroy() }
+    }
+
     @Test fun captureRetryDefersFileWorkAndDoesNotQueueTheSameCaptureTwice() {
         val service = Robolectric.buildService(WearWorkoutService::class.java).get()
         val queued = mutableListOf<Runnable>()

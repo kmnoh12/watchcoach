@@ -1,11 +1,14 @@
 package dev.kyungmin.watchcoach.wear
 
+import android.Manifest
 import android.app.ActivityManager
 import android.content.Context
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Debug
 import android.os.PowerManager
+import androidx.core.content.ContextCompat
 import org.json.JSONObject
 
 /**
@@ -38,6 +41,13 @@ internal object DeviceFacts {
         val power = context.getSystemService(PowerManager::class.java)
         put("powerSave") { power.isPowerSaveMode }
         put("ignoringBatteryOptimizations") { power.isIgnoringBatteryOptimizations(context.packageName) }
+        fun granted(permission: String) =
+            ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+        put("postNotificationsGranted") {
+            Build.VERSION.SDK_INT < 33 || granted(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        put("bodySensorsGranted") { granted(Manifest.permission.BODY_SENSORS) }
+        put("activityRecognitionGranted") { granted(Manifest.permission.ACTIVITY_RECOGNITION) }
         put("memory") { memory(context) }
         return facts
     }

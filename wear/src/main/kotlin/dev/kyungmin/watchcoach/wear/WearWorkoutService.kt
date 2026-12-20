@@ -160,7 +160,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private var lastAccelerometerNs: Long? = null
     private var lastAccelerometerAccuracy: Int? = null
     private var lastHeartRateNs: Long? = null
+    private var lastValidHeartRateNs: Long? = null
     private val heartGuard = dev.kyungmin.watchcoach.core.HeartRateGuard()
+    private val setHeartDiag = HeartRateDiagnostics()
+    private val sessionHeartDiag = HeartRateDiagnostics()
     private var lastHeartSentNs = 0L
     private var lastHeartSentPhase = ""
     private val captureRecords = ArrayList<SensorCaptureRecord>(CAPTURE_CHUNK_SAMPLES)
@@ -639,6 +642,12 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         return mode
     }
 
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        LocalExitDiagnostics.event("fgs-timeout", "type=$fgsType", startId, sessionId)
+        CrashReportRelay.relayAsyncIfDirty(applicationContext, force = true)
+        stopRuntimeService(startId)
+    }
+
     override fun onDestroy() {
         handler.removeCallbacks(setClockTicker)
         cancelRepCues()
@@ -646,6 +655,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         handler.removeCallbacks(setEndTicker)
         if (!startupFailed) checkpoint() // A failed startup has not restored the original owner yet.
         LocalExitDiagnostics.event("service-destroyed", sessionId, currentPhase(), lastCaptureTimestampNs)
+        CrashReportRelay.relayAsyncIfDirty(applicationContext, force = true)
         stopRestTicker()
         phoneWatchdog?.let(handler::removeCallbacks)
         phoneWatchdog = null
@@ -1413,6 +1423,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             replayManualSets()
             sendToPhone(WearSync.PATH_RECONNECT, WearSync.watchUiReady(sessionId), coalescible = false)
             sendRestStateOnReconnect()
+        } else {
+            CrashReportRelay.relayAsyncIfDirty(applicationContext)
         }
     }
 
@@ -1456,7 +1468,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         val sensor = heartRateSensor ?: return
         runCatching { sensorManager.unregisterListener(this, sensor) }
         registeredHeartPeriod = null
-        heartRate = 0; heartGuard.reset(); lastHeartSentNs = 0L
+        heartRate = 0; lastHeartRateNs = null; lastValidHeartRateNs = null; heartGuard.reset(); lastHeartSentNs = 0L
         broadcastState(force = true)
     }
 
@@ -1517,7 +1529,11 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         resting = false
         paused = false
         pausedRestRemainingMs = 0L
-        if (incomingSessionId != sessionId) { heartRate = 0; heartGuard.reset(); lastHeartSentNs = 0L }
+        if (incomingSessionId != sessionId) {
+            heartRate = 0; lastHeartRateNs = null; lastValidHeartRateNs = null; heartGuard.reset(); lastHeartSentNs = 0L
+            sessionHeartDiag.reset()
+        }
+        setHeartDiag.reset()
         if (sessionId != incomingSessionId) { tempoPolicy = dev.kyungmin.watchcoach.core.TempoFeedbackPolicy(); lastTempoAlertNs = 0L }
         WatchHomeStore(this).leaveCompletion()
         sessionId = incomingSessionId
@@ -1764,7 +1780,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         }
         markPhoneAlive()
         intent.getStringExtra("session")?.takeIf { it.isNotBlank() }?.let {
-            if (it != sessionId) { heartRate = 0; heartGuard.reset(); lastHeartSentNs = 0L }
+            if (it != sessionId) {
+                heartRate = 0; lastHeartRateNs = null; lastValidHeartRateNs = null; heartGuard.reset(); lastHeartSentNs = 0L
+                sessionHeartDiag.reset()
+            }
             sessionId = it
         }
         running = false
@@ -1852,7 +1871,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         cancelMeasurementPreparation()
         clearMotionDelivery()
         unregisterAllSensors()
-        heartRate = 0; heartGuard.reset(); lastHeartSentNs = 0L
+        heartRate = 0; lastHeartRateNs = null; lastValidHeartRateNs = null; heartGuard.reset(); lastHeartSentNs = 0L
         sendLiveState("PAUSED", false, force = true, restTelemetry = wasResting)
         broadcastState(force = true)
     }
@@ -1933,10 +1952,16 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         if (phase == "COMPLETE" && !sessionId.startsWith("calibration-")) WatchHomeStore(this).complete(sessionId)
         else WatchHomeStore(this).leaveCompletion()
         restEndAtMs = 0L
+        if (sessionHeartDiag.total > 0) {
+            val summary = sessionHeartDiag.format()
+            Log.i(TAG, "heart-rate-session session=$sessionId $summary")
+            LocalExitDiagnostics.runtimeNote("heart-rate-session", summary, sessionId, phase, lastCaptureTimestampNs)
+        }
         closeSessionId(sessionId)
         resetSessionFields()
         check(persistRuntime()) { "Session closure checkpoint failed" }
         broadcastState(force = true)
+        CrashReportRelay.relayAsyncIfDirty(applicationContext, force = true)
         if (restartMode() == START_NOT_STICKY) stopRuntimeService(startId)
         Log.i(TAG, "finishSession end phase=$phase")
     }
@@ -1952,16 +1977,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
 
     private fun registerHeartSensor() {
         val sensor = heartRateSensor ?: return
-        if (!hasBodySensorPermission()) return
-        val maximum = sensor.maxDelay.takeIf { it > 0 } ?: REST_HEART_PERIOD_US
-        val requested = if (resting) minOf(REST_HEART_PERIOD_US, maximum).coerceAtLeast(ACTIVE_HEART_PERIOD_US)
-            else ACTIVE_HEART_PERIOD_US
-        if (registeredHeartPeriod == requested) return
-        if (registeredHeartPeriod != null) sensorManager.unregisterListener(this, sensor)
-        registeredHeartPeriod = null
-        if (requested > ACTIVE_HEART_PERIOD_US && registerSensor(sensor, requested)) {
-            registeredHeartPeriod = requested
-        } else if (registerSensor(sensor, SensorManager.SENSOR_DELAY_NORMAL)) {
+        // Keep one continuous registration across set/rest transitions: unregistering on rest->set
+        // cold-restarts the optical PPG pipeline during grip/motion and causes 10-35 s HR dropouts.
+        if (!hasBodySensorPermission() || registeredHeartPeriod != null) return
+        if (registerSensor(sensor, SensorManager.SENSOR_DELAY_NORMAL)) {
             registeredHeartPeriod = ACTIVE_HEART_PERIOD_US
         }
     }
@@ -2184,23 +2203,61 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             Sensor.TYPE_HEART_RATE -> {
                 val reading = values.firstOrNull()
                 val raw = reading?.takeIf { it.isFinite() && it in 20f..240f }?.toInt() ?: 0
-                var accepted = false
-                if (raw == 0) {
-                    heartRate = 0; lastHeartRateNs = null
-                } else {
-                    // The optical sensor sometimes locks onto half the real rate; hold the last good value and, if it persists,
-                    // restart the sensor (what pause/resume does).
-                    val guarded = heartGuard.offer(timestampNs, raw)
-                    heartRate = guarded.stableBpm
-                    if (guarded.verdict == dev.kyungmin.watchcoach.core.HeartRateGuard.Verdict.ACCEPTED) {
-                        lastHeartRateNs = timestampNs; accepted = true
-                    } else if (guarded.verdict == dev.kyungmin.watchcoach.core.HeartRateGuard.Verdict.RESTART_SENSOR) restartHeartSensor()
-                }
                 val ageMs = (android.os.SystemClock.elapsedRealtimeNanos() - timestampNs) / 1_000_000L
+                val staleEvent = timestampNs > 0L && (ageMs > HEART_MAX_EVENT_AGE_MS || ageMs < -1_000L)
+                val reliableAccuracy = accuracy in 1..3
+                var accepted = false
+                when {
+                    raw == 0 -> {
+                        val noContact = accuracy == SensorManager.SENSOR_STATUS_NO_CONTACT
+                        setHeartDiag.noteZero(noContact)
+                        sessionHeartDiag.noteZero(noContact)
+                        heartRate = 0; lastHeartRateNs = null; lastValidHeartRateNs = null
+                    }
+                    staleEvent -> {
+                        setHeartDiag.noteStale(raw)
+                        sessionHeartDiag.noteStale(raw)
+                    }
+                    !reliableAccuracy -> {
+                        val noContact = accuracy == SensorManager.SENSOR_STATUS_NO_CONTACT
+                        setHeartDiag.noteUnreliable(raw, noContact)
+                        sessionHeartDiag.noteUnreliable(raw, noContact)
+                        val lastGood = lastValidHeartRateNs
+                        val expired = noContact || lastGood == null ||
+                            (timestampNs > 0L && timestampNs - lastGood >= HEART_STALE_CLEAR_NS)
+                        if (expired) {
+                            heartRate = 0; lastHeartRateNs = null; lastValidHeartRateNs = null
+                        }
+                    }
+                    else -> {
+                        // The optical sensor sometimes locks onto half the real rate; hold the last good value and, if it persists,
+                        // restart the sensor (what pause/resume does).
+                        val guarded = heartGuard.offer(timestampNs, raw)
+                        heartRate = guarded.stableBpm
+                        when (guarded.verdict) {
+                            dev.kyungmin.watchcoach.core.HeartRateGuard.Verdict.ACCEPTED -> {
+                                setHeartDiag.noteAccepted(raw)
+                                sessionHeartDiag.noteAccepted(raw)
+                                lastHeartRateNs = timestampNs; lastValidHeartRateNs = timestampNs; accepted = true
+                            }
+                            dev.kyungmin.watchcoach.core.HeartRateGuard.Verdict.SUSPECT -> {
+                                setHeartDiag.noteSuspect(raw)
+                                sessionHeartDiag.noteSuspect(raw)
+                            }
+                            dev.kyungmin.watchcoach.core.HeartRateGuard.Verdict.RESTART_SENSOR -> {
+                                setHeartDiag.noteRestart(raw)
+                                sessionHeartDiag.noteRestart(raw)
+                                LocalExitDiagnostics.runtimeNote("heart-rate-restart", "raw=$raw stable=$heartRate",
+                                    sessionId, currentPhase(), lastCaptureTimestampNs)
+                                restartHeartSensor()
+                            }
+                        }
+                    }
+                }
                 val phaseLabel = if (paused) "PAUSED" else if (resting) "RESTING" else "WORKING"
                 // One sample every few seconds is plenty for the phone's summary (it tolerates gaps up to 15 s) and saves the radio.
                 val due = timestampNs - lastHeartSentNs >= HEART_SAMPLE_SEND_INTERVAL_NS || phaseLabel != lastHeartSentPhase
-                if (accepted && heartRate > 0 && accuracy in 1..3 && ageMs in 0..10_000 && sessionId.isNotBlank() && due) {
+                if (accepted && heartRate > 0 && reliableAccuracy && ageMs in 0..HEART_MAX_EVENT_AGE_MS && sessionId.isNotBlank() && due) {
                     lastHeartSentNs = timestampNs; lastHeartSentPhase = phaseLabel
                     sendToPhone(WearSync.PATH_HEART_RATE_SAMPLE, listOf("1", sessionId, timestampNs, heartRate, ageMs, accuracy,
                         phaseLabel).joinToString("|"))
@@ -2237,10 +2294,13 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         handler.removeCallbacks(setClockTicker)
         if (countingPaused) resetCountingWindow()
         countingPaused = false
-        Log.i(TAG, "completeSet begin manual=$manual session=$sessionId set=$setIndex reps=$reps samples=$captureSampleCount")
+        Log.i(TAG, "completeSet begin manual=$manual session=$sessionId set=$setIndex reps=$reps samples=$captureSampleCount hr=[${setHeartDiag.format()}]")
         if (manual && calibrationStage == null && measurementReady) flushForearmRotation()
         val rotationDiagnostics = forearmRotationDetector?.diagnostics()
         val wasCalibration = calibrationStage != null || sessionId.startsWith("calibration-")
+        if (!wasCalibration && setHeartDiag.hasAnomaly) {
+            LocalExitDiagnostics.runtimeNote("heart-rate-set", setHeartDiag.format(), sessionId, "SET_COMPLETE", lastCaptureTimestampNs)
+        }
         running = false
         cancelRepCues()
         unregisterMotionSensors()
@@ -2868,7 +2928,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         reps = 0
         repAdjustment = 0
         lastSetReps = -1
-        heartRate = 0; heartGuard.reset(); lastHeartSentNs = 0L
+        heartRate = 0; lastHeartRateNs = null; lastValidHeartRateNs = null; heartGuard.reset(); lastHeartSentNs = 0L
+        setHeartDiag.reset(); sessionHeartDiag.reset()
         // A failed finalization must not erase the only durable raw chunks.
         resetCaptureBuffer(deleteChunks = false)
         forearmRotationDetector = null
@@ -3104,6 +3165,48 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private val isEmulator: Boolean
         get() = Build.FINGERPRINT.contains("generic", ignoreCase = true) || Build.MODEL.contains("sdk_gwear", ignoreCase = true)
 
+    private class HeartRateDiagnostics {
+        var accepted = 0; private set
+        var unreliable = 0; private set
+        var noContact = 0; private set
+        var zeroOrInvalid = 0; private set
+        var stale = 0; private set
+        var suspect = 0; private set
+        var restarts = 0; private set
+        var rawMin = Int.MAX_VALUE; private set
+        var rawMax = 0; private set
+
+        fun reset() {
+            accepted = 0; unreliable = 0; noContact = 0; zeroOrInvalid = 0
+            stale = 0; suspect = 0; restarts = 0; rawMin = Int.MAX_VALUE; rawMax = 0
+        }
+
+        private fun noteRaw(raw: Int) {
+            if (raw in 20..240) {
+                if (raw < rawMin) rawMin = raw
+                if (raw > rawMax) rawMax = raw
+            }
+        }
+
+        fun noteAccepted(raw: Int) { accepted += 1; noteRaw(raw) }
+        fun noteUnreliable(raw: Int, isNoContact: Boolean) {
+            unreliable += 1; if (isNoContact) noContact += 1; noteRaw(raw)
+        }
+        fun noteZero(isNoContact: Boolean) { zeroOrInvalid += 1; if (isNoContact) noContact += 1 }
+        fun noteStale(raw: Int) { stale += 1; noteRaw(raw) }
+        fun noteSuspect(raw: Int) { suspect += 1; noteRaw(raw) }
+        fun noteRestart(raw: Int) { restarts += 1; noteRaw(raw) }
+
+        val total: Int get() = accepted + unreliable + zeroOrInvalid + stale + suspect + restarts
+        val hasAnomaly: Boolean get() =
+            unreliable > 0 || noContact > 0 || zeroOrInvalid > 0 || stale > 0 || suspect > 0 || restarts > 0 || accepted == 0
+
+        fun format(): String {
+            val range = if (rawMax > 0) "$rawMin..$rawMax" else "none"
+            return "acc=$accepted raw=$range un=$unreliable nc=$noContact z=$zeroOrInvalid st=$stale sus=$suspect rst=$restarts"
+        }
+    }
+
     companion object {
         private val MUTATING_COMMANDS = setOf("START", "SET", "SYNC", "REST", "PAUSE", "RESUME", "STOP", "END", "COMPLETE", "SET_COMPLETE")
         private const val TAG = "WatchCoachCapture"
@@ -3119,9 +3222,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         private val REP_CUE_TOKEN = Any()
         /** Lands the rest tick just past a whole second so the countdown has already changed. */
         private const val REST_TICK_SLACK_MS = 5L
-        // Keep rest samples well inside the phone's 15-second summary gap threshold.
-        private const val REST_HEART_PERIOD_US = 2_000_000
         private const val ACTIVE_HEART_PERIOD_US = 200_000
+        private const val HEART_MAX_EVENT_AGE_MS = 10_000L
+        private const val HEART_STALE_CLEAR_NS = 15_000_000_000L
         private const val MOTION_LATENCY_US = 100_000
         private const val MOTION_DELIVERY_NS = 125_000_000L
         private const val MOTION_FLUSH_TIMEOUT_MS = 200L

@@ -48,19 +48,71 @@ class HeartRateTest {
         val restored = service(); call(restored, "restoreRuntime")
         assertEquals(0, get(restored, "heartRate"))
     }
+    private fun sendHeartEvent(
+        s: WearWorkoutService,
+        value: Float,
+        accuracy: Int = SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM,
+        timestampNs: Long = android.os.SystemClock.elapsedRealtimeNanos(),
+    ) {
+        val sensor = org.robolectric.shadows.ShadowSensor.newInstance(android.hardware.Sensor.TYPE_HEART_RATE)
+        val event = android.hardware.SensorEvent::class.java.getDeclaredConstructor(Int::class.javaPrimitiveType)
+            .apply { isAccessible = true }.newInstance(1)
+        event.sensor = sensor
+        event.values[0] = value
+        event.accuracy = accuracy
+        event.timestamp = timestampNs
+        s.onSensorChanged(event)
+    }
+
     @Test fun invalidReadingsAreUnknownAndValidSensorReadingsArePreserved() {
         val s = service(); start(s)
-        val sensor = org.robolectric.shadows.ShadowSensor.newInstance(android.hardware.Sensor.TYPE_HEART_RATE)
-        fun event(value: Float) {
-            val event = android.hardware.SensorEvent::class.java.getDeclaredConstructor(Int::class.javaPrimitiveType)
-                .apply { isAccessible = true }.newInstance(1)
-            event.sensor = sensor; event.values[0] = value
-            s.onSensorChanged(event)
-        }
-        event(48f); assertEquals(48, get(s, "heartRate"))
+        sendHeartEvent(s, 48f); assertEquals(48, get(s, "heartRate"))
         for (value in listOf(0f, Float.NaN, Float.POSITIVE_INFINITY, 300f, -1f)) {
-            event(value); assertEquals(0, get(s, "heartRate"))
+            sendHeartEvent(s, value); assertEquals(0, get(s, "heartRate"))
         }
+    }
+
+    @Test fun unreliableAndNoContactReadingsDoNotPoisonHeartRateAndClearWhenStale() {
+        val s = service(); start(s)
+        val t0 = android.os.SystemClock.elapsedRealtimeNanos()
+        sendHeartEvent(s, 118f, SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM, t0)
+        assertEquals(118, get(s, "heartRate"))
+        // Brief unreliable reading keeps the last valid BPM instead of poisoning the baseline with 72.
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(2))
+        sendHeartEvent(s, 72f, SensorManager.SENSOR_STATUS_UNRELIABLE, android.os.SystemClock.elapsedRealtimeNanos())
+        assertEquals(118, get(s, "heartRate"))
+        // Prolonged unreliable readings (>= 15 s) clear honestly to unknown.
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(14))
+        sendHeartEvent(s, 72f, SensorManager.SENSOR_STATUS_UNRELIABLE, android.os.SystemClock.elapsedRealtimeNanos())
+        assertEquals(0, get(s, "heartRate"))
+        // Valid reading recovers immediately; NO_CONTACT clears immediately.
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(1))
+        sendHeartEvent(s, 115f, SensorManager.SENSOR_STATUS_ACCURACY_HIGH, android.os.SystemClock.elapsedRealtimeNanos())
+        assertEquals(115, get(s, "heartRate"))
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(1))
+        sendHeartEvent(s, 68f, SensorManager.SENSOR_STATUS_NO_CONTACT, android.os.SystemClock.elapsedRealtimeNanos())
+        assertEquals(0, get(s, "heartRate"))
+    }
+
+    @Test fun staleCachedHeartRateEventIsIgnoredAndSetCompletionLogsBoundedDiagnostics() {
+        val app = RuntimeEnvironment.getApplication()
+        LocalExitDiagnostics.install(app)
+        val s = service(); start(s)
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(30))
+        val nowNs = android.os.SystemClock.elapsedRealtimeNanos()
+        sendHeartEvent(s, 114f, SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM, nowNs)
+        assertEquals(114, get(s, "heartRate"))
+        // 25 s old cached sensor event must not overwrite live heart rate.
+        sendHeartEvent(s, 62f, SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM, nowNs - 25_000_000_000L)
+        assertEquals(114, get(s, "heartRate"))
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(100))
+        sendHeartEvent(s, 70f, SensorManager.SENSOR_STATUS_UNRELIABLE, android.os.SystemClock.elapsedRealtimeNanos())
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod<Any>(s, "completeSet",
+            org.robolectric.util.ReflectionHelpers.ClassParameter.from(Boolean::class.javaPrimitiveType, true))
+        val runtime = LocalExitDiagnostics.readReports().getOrThrow().getValue("runtime-events.json")
+        assertTrue(runtime.contains("\"kind\":\"heart-rate-set\""))
+        assertTrue(runtime.contains("acc=1 raw=62..114 un=1 nc=0 z=0 st=1 sus=0 rst=0"))
+        assertFalse(runtime.contains("external_rotation"))
     }
     @Test fun pauseAndNewSessionWaitForNewHeartRate() {
         val s = service(); start(s); set(s, "heartRate", 120)

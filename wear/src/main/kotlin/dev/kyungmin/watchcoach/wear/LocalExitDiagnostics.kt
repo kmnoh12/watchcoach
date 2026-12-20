@@ -21,15 +21,23 @@ internal object LocalExitDiagnostics {
     private var priorStateAtLaunch: String? = null
     private var sessionToken = ""
     private var lastSampleNs = 0L
+    private var lastWrittenSampleNs = -1L
     private var lastStateAtMs = 0L
     private const val MAX_REPORT_BYTES = 48 * 1024
+    private const val STATE_REFRESH_INTERVAL_MS = 60_000L
+    private val IDLE_PHASES = setOf("IDLE", "UNKNOWN", "COMPLETE")
 
     private const val MAX_ENTRIES = 20
     private const val MAX_ENTRY_BYTES = 2048
     @Volatile internal var lastFailure: String? = null
         private set
+
+    internal fun isInstalled(): Boolean = directory != null
+
     fun install(app: Application) {
         lastFailure = null
+        lastStateAtMs = 0L
+        lastWrittenSampleNs = -1L
         guarded("install") {
             directory = File(app.noBackupFilesDir, "exit-diagnostics").apply { mkdirs() }
             appContext = app.applicationContext
@@ -55,7 +63,15 @@ internal object LocalExitDiagnostics {
             override fun onActivityPaused(activity: Activity) = Unit
             override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
             override fun onActivityStarted(activity: Activity) = Unit
-            override fun onActivityStopped(activity: Activity) = Unit
+            override fun onActivityStopped(activity: Activity) {
+                if (sessionToken.isNotEmpty() && phase !in IDLE_PHASES) {
+                    val interactive = runCatching {
+                        activity.getSystemService(android.os.PowerManager::class.java)?.isInteractive
+                    }.getOrNull()
+                    recordRuntimeNote("ui-stopped",
+                        "screen=${activity.javaClass.simpleName.take(48)} interactive=${interactive ?: "unknown"}")
+                }
+            }
             override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
             override fun onActivityDestroyed(activity: Activity) = Unit
         })
@@ -90,8 +106,10 @@ internal object LocalExitDiagnostics {
         val token = token(sessionId)
         lastSampleNs = sampleNs
         val now = android.os.SystemClock.elapsedRealtime()
-        if (phase == workoutPhase && sessionToken == token && now - lastStateAtMs < 5_000L) return
+        val unchanged = phase == workoutPhase && sessionToken == token
+        if (unchanged && (sampleNs == lastWrittenSampleNs || now - lastStateAtMs < STATE_REFRESH_INTERVAL_MS)) return
         lastStateAtMs = now
+        lastWrittenSampleNs = sampleNs
         phase = workoutPhase; sessionToken = token
         guarded("record") { write("last-state.json", stateJson()) }
     }
@@ -108,6 +126,25 @@ internal object LocalExitDiagnostics {
             append("runtime-events.json", "events", row, limit = 32)
             append("event-history.json", "events", row)
             write("last-state.json", stateJson())
+            lastWrittenSampleNs = sampleNs
+            lastStateAtMs = android.os.SystemClock.elapsedRealtime()
+            if (!kind.startsWith("relay-")) CrashReportRelay.markDirty()
+        }
+    }
+
+    /** Bounded runtime-only note (screen transitions, HR quality summaries) that never evicts lifecycle event-history. */
+    @Synchronized fun runtimeNote(kind: String, detail: String, sessionId: String, workoutPhase: String, sampleNs: Long) {
+        if (directory == null) return
+        sessionToken = token(sessionId); phase = workoutPhase.take(128); lastSampleNs = sampleNs
+        recordRuntimeNote(kind, detail)
+    }
+
+    @Synchronized private fun recordRuntimeNote(kind: String, detail: String) {
+        if (directory == null) return
+        guarded("runtime-note") {
+            val row = stateJson().put("kind", kind.take(64)).put("detail", detail.take(128))
+            append("runtime-events.json", "events", row, limit = 32)
+            CrashReportRelay.markDirty()
         }
     }
 
@@ -117,6 +154,7 @@ internal object LocalExitDiagnostics {
         if (sessionId != null) sessionToken = token(sessionId)
         append("event-history.json", "events", stateJson().put("kind", kind.take(64))
             .put("detail", detail.take(128)).put("startId", startId))
+        if (!kind.startsWith("relay-")) CrashReportRelay.markDirty()
     }
 
     fun state(screenName: String, workoutPhase: String) {
@@ -138,6 +176,7 @@ internal object LocalExitDiagnostics {
             val report = stateJson().put("causes", causes).put("memory", DeviceFacts.memory(appContext))
             append("exception-history.json", "exceptions", report)
             write("last-exception.json", report)
+            CrashReportRelay.markDirty()
         }
     }
 
@@ -155,6 +194,7 @@ internal object LocalExitDiagnostics {
         guarded("memory-event") {
             append("memory-events.json", "events", stateJson().put("kind", kind)
                 .put("memory", DeviceFacts.memory(appContext)))
+            CrashReportRelay.markDirty()
         }
     }
 

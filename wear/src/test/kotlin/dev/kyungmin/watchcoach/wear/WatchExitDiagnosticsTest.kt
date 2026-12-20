@@ -40,4 +40,41 @@ class WatchExitDiagnosticsTest {
         assertEquals(123L, events.getJSONObject(31).getLong("lastSampleNs"))
         assertFalse(events.getJSONObject(31).has("measuredDowntimeMs"))
     }
+
+    @Test fun deviceFactsSnapshotIncludesRuntimePermissions() {
+        val app = RuntimeEnvironment.getApplication()
+        LocalExitDiagnostics.install(app)
+        val deviceInfo = JSONObject(LocalExitDiagnostics.readReports().getOrThrow().getValue("device-info.json"))
+        assertTrue(deviceInfo.has("postNotificationsGranted"))
+        assertTrue(deviceInfo.has("bodySensorsGranted"))
+        assertTrue(deviceInfo.has("activityRecognitionGranted"))
+    }
+
+    @Test fun unchangedWorkoutPhaseAvoidsFiveSecondRewritesWhilePhaseChangesWriteImmediately() {
+        val app = RuntimeEnvironment.getApplication()
+        LocalExitDiagnostics.install(app)
+        LocalExitDiagnostics.workoutPhase("RESTING", "sess-1", 100L)
+        val firstAtMs = JSONObject(LocalExitDiagnostics.readReports().getOrThrow().getValue("last-state.json")).getLong("atMs")
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(10))
+        LocalExitDiagnostics.workoutPhase("RESTING", "sess-1", 100L)
+        val secondAtMs = JSONObject(LocalExitDiagnostics.readReports().getOrThrow().getValue("last-state.json")).getLong("atMs")
+        assertEquals("Unchanged resting phase must not rewrite last-state.json every 5 s", firstAtMs, secondAtMs)
+        LocalExitDiagnostics.workoutPhase("WORKING", "sess-1", 200L)
+        val updated = JSONObject(LocalExitDiagnostics.readReports().getOrThrow().getValue("last-state.json"))
+        assertEquals("WORKING", updated.getString("phase"))
+        assertEquals(200L, updated.getLong("lastSampleNs"))
+    }
+
+    @Test fun activeWorkoutActivityStopRecordsUiStoppedWithoutEvictingEventHistory() {
+        val app = RuntimeEnvironment.getApplication()
+        LocalExitDiagnostics.install(app)
+        val activity = org.robolectric.Robolectric.buildActivity(android.app.Activity::class.java).create().start().resume()
+        LocalExitDiagnostics.workoutPhase("WORKING", "active-session", 500L)
+        activity.pause().stop()
+        val reports = LocalExitDiagnostics.readReports().getOrThrow()
+        val runtime = reports.getValue("runtime-events.json")
+        assertTrue(runtime.contains("\"kind\":\"ui-stopped\""))
+        assertTrue(runtime.contains("interactive="))
+        assertFalse("ui-stopped must not evict event-history.json", reports["event-history.json"].orEmpty().contains("ui-stopped"))
+    }
 }
