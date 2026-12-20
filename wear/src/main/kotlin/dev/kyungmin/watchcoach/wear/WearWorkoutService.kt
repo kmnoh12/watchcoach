@@ -145,6 +145,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private var mySeq = 0L
     private var restEndAtMs = 0L
     private var reps = 0
+    /** Reps already counted in [reps] whose haptic/display announcement is still waiting on cueDelayMs. */
+    private var heldBackReps = 0
+    private fun announcedReps(): Int = (reps - heldBackReps).coerceAtLeast(0)
     private var repAdjustment = 0
     private var lastSetReps = -1
     private var heartRate = 0
@@ -951,6 +954,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 if (!running || resting || paused) return
                 val pause = intent.getStringExtra(EXTRA_COMMAND) == "COUNTING_PAUSE"
                 if (countingPaused != pause) {
+                    val flushedHeldBack = pause && heldBackReps > 0
+                    if (pause) cancelRepCues()
                     freezeFirstSideClock()
                     if (pause) setEndHeld = setEndHeld || setEndGate.armed
                     resetCountingWindow()
@@ -960,6 +965,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                     if (!pause && measurementReady) resumeHeldSetEnd()
                     tempoPolicy.pause()
                     check(checkpoint())
+                    if (flushedHeldBack) sendLiveState(currentWorkingPhase(), true, force = true, repAnnouncement = true)
                 }
             }
             "REST_PAUSE", "REST_RESUME" -> {
@@ -1522,11 +1528,17 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             resetCaptureBuffer(deleteChunks = true)
         }
         val followsRest = resting || lastRestCueSecond == 0L && incomingSessionId == sessionId
+        val missedRestEndCue = resting && incomingSessionId == sessionId &&
+            lastRestCueSecond in 1L..3L && restEndAtMs > 0L &&
+            restEndAtMs - System.currentTimeMillis() <= REST_END_ARRIVAL_TOLERANCE_MS
+        cancelRepCues()
         stopRestTicker(keepHandoff = followsRest)
         if (followsRest) restWake.holdForSetStart()
+        if (missedRestEndCue) vibrateRestEnd()
         lastRestCueSecond = -1L
         cancelMeasurementPreparation()
         resting = false
+        restEndAtMs = 0L
         paused = false
         pausedRestRemainingMs = 0L
         if (incomingSessionId != sessionId) {
@@ -2392,19 +2404,39 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         val atTarget = reps == targetReps
         // A held-back cue belongs to this working set only: cancelRepCues drops it when the set ends or pauses, so it
         // can never replace the set-complete pattern (a newer vibrate() call cuts the one still playing).
-        if (cueDelayMs > 0L) handler.postDelayed({ if (atTarget) vibrateTargetReached(force = true) else vibrateShort(force = true) }, REP_CUE_TOKEN, cueDelayMs)
-        else if (atTarget) vibrateTargetReached() else vibrateShort()
-        val vibratedNs = android.os.SystemClock.elapsedRealtimeNanos()
-        // The phone's rep number follows the buzz: a new rep skips the 1 s live-state throttle (one message per rep).
-        if (cueDelayMs > 0L) handler.postDelayed({ if (running) sendLiveState(currentWorkingPhase(), true, force = true) }, REP_CUE_TOKEN, cueDelayMs)
-        else sendLiveState(currentWorkingPhase(), true, force = true)
+        // Watch display, haptic and phone live-state advance together at the cue instant while real `reps` stays authoritative.
+        val vibratedNs: Long
+        if (cueDelayMs > 0L) {
+            heldBackReps += 1
+            val repSessionId = sessionId
+            val repSetId = setId
+            val repAttemptId = attemptId
+            handler.postDelayed({
+                if (heldBackReps > 0) heldBackReps -= 1
+                if (!running || countingPaused || sessionId != repSessionId || setId != repSetId || attemptId != repAttemptId) return@postDelayed
+                if (atTarget) vibrateTargetReached(force = true) else vibrateShort(force = true)
+                sendLiveState(currentWorkingPhase(), true, force = true, repAnnouncement = true)
+                broadcastState(force = true)
+            }, REP_CUE_TOKEN, cueDelayMs)
+            vibratedNs = android.os.SystemClock.elapsedRealtimeNanos()
+        } else {
+            cancelRepCues()
+            if (atTarget) vibrateTargetReached() else vibrateShort()
+            vibratedNs = android.os.SystemClock.elapsedRealtimeNanos()
+            // The phone's rep number follows the buzz: a new rep skips the 1 s live-state throttle (one message per rep).
+            sendLiveState(currentWorkingPhase(), true, force = true, repAnnouncement = true)
+            broadcastState(force = true)
+        }
         checkpoint()
         Log.i(TAG, "rep=$reps profile=${trackingProfile.id} eventNs=$endNs detectLagMs=${(callbackNs - endNs) / 1_000_000} " +
             "cueDelayMs=$cueDelayMs vibrateCallMs=${(vibratedNs - callbackNs) / 1_000_000} checkpointMs=${(android.os.SystemClock.elapsedRealtimeNanos() - vibratedNs) / 1_000_000}")
         if (reps >= targetReps && dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId).stopAtTarget) completeSet()
     }
 
-    private fun cancelRepCues() = handler.removeCallbacksAndMessages(REP_CUE_TOKEN)
+    private fun cancelRepCues() {
+        handler.removeCallbacksAndMessages(REP_CUE_TOKEN)
+        heldBackReps = 0
+    }
     private fun setCueKey() = if (setId.isBlank()) "" else "$sessionId|$setId|$attemptId"
 
     private fun observeTempo(detection:dev.kyungmin.watchcoach.core.ReviewedPatternDetection, sample: SensorSample) {
@@ -2449,18 +2481,20 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         force: Boolean = false,
         restTelemetry: Boolean = false,
         periodicRest: Boolean = false,
+        repAnnouncement: Boolean = false,
     ) {
         val now = System.currentTimeMillis()
         if (!force && now - lastStateAtMs < LIVE_STATE_MIN_INTERVAL_MS) return
         lastStateAtMs = now
         val critical = phase == "SET_COMPLETE" || phase == "CALIBRATION_RESULT" || phase == "REST_COMPLETE" ||
             restTelemetry && phase in setOf("STOPPED", "COMPLETE")
+        val reportedReps = if (recording && !countingPaused) announcedReps() else reps
         val live = WearSync.liveState(
             sessionId,
             exerciseId,
             exerciseName,
             setIndex,
-            reps,
+            reportedReps,
             targetReps,
             weightKg,
             heartRate,
@@ -2472,11 +2506,11 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             trackingProfile.calibrationProfileVersion != null,
             setId = setId, attemptId = attemptId,
         )
-        val state = WearSync.state(sessionId, exerciseId, setIndex, reps, heartRate, recording)
+        val state = WearSync.state(sessionId, exerciseId, setIndex, reportedReps, heartRate, recording)
         if (restTelemetry) sendRestTelemetry(live, state, periodicRest, critical)
         else {
-            sendToPhone(WearSync.PATH_LIVE, live, coalescible = !critical)
-            sendToPhone(WearSync.PATH_STATE, state)
+            sendToPhone(WearSync.PATH_LIVE, live, coalescible = !critical, repAnnouncement = repAnnouncement)
+            if (!repAnnouncement) sendToPhone(WearSync.PATH_STATE, state)
         }
         liveStateCount += 1
     }
@@ -2504,15 +2538,25 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         }
     }
 
-    private fun sendToPhone(path: String, payload: String, coalescible: Boolean = true, deliveryKey: String? = null) {
+    private fun outboundPriority(path: String, coalescible: Boolean, repAnnouncement: Boolean = false): Int = when {
+        !coalescible -> PRIORITY_CONTROL
+        repAnnouncement && path == WearSync.PATH_LIVE -> PRIORITY_REP_LIVE
+        path == WearSync.PATH_CAPTURE_MANIFEST_V3 -> PRIORITY_CAPTURE
+        path == WearSync.PATH_LIVE || path == WearSync.PATH_STATE || path == WearSync.PATH_SAMPLE ||
+            path == WearSync.PATH_HEART_RATE_SAMPLE -> PRIORITY_LIVE
+        else -> PRIORITY_CONTROL
+    }
+
+    private fun sendToPhone(
+        path: String,
+        payload: String,
+        coalescible: Boolean = true,
+        deliveryKey: String? = null,
+        repAnnouncement: Boolean = false,
+    ) {
         val key = deliveryKey?.let { "$path:$it" }
         if (key != null && !pendingDeliveryKeys.add(key)) return
-        val priority = when {
-            !coalescible -> PRIORITY_CONTROL
-            path == WearSync.PATH_LIVE || path == WearSync.PATH_STATE || path == WearSync.PATH_SAMPLE -> PRIORITY_LIVE
-            path == WearSync.PATH_CAPTURE_MANIFEST_V3 -> PRIORITY_CAPTURE
-            else -> PRIORITY_CONTROL
-        }
+        val priority = outboundPriority(path, coalescible, repAnnouncement)
         val queued = enqueueOutbound(path, priority, coalescible) {
             try {
                 runCatching {
@@ -2534,7 +2578,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             if (path == IMMEDIATE_REST_TASK || path == TERMINAL_REST_TASK) {
                 outboundQueue.removeIf { it is OutboundTask && (it.path == PERIODIC_REST_TASK || it.path == IMMEDIATE_REST_TASK) }
             }
-            if (priority == PRIORITY_LIVE && coalescible) {
+            if ((priority == PRIORITY_LIVE || priority == PRIORITY_REP_LIVE) && coalescible) {
                 outboundQueue.removeIf { queued -> queued is OutboundTask && queued.path == path }
             }
             if (outboundQueue.size >= MAX_OUTBOUND_QUEUE) {
@@ -2925,6 +2969,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         exerciseId = ""
         exerciseName = "운동 대기 중"
         setIndex = 0
+        cancelRepCues()
         reps = 0
         repAdjustment = 0
         lastSetReps = -1
@@ -3010,7 +3055,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             putExtra("restPaused", paused && pausedRestRemainingMs > 0L)
             putExtra("pausedRestRemainingMs", pausedRestRemainingMs)
             putExtra("lastSetReps", lastSetReps)
-            putExtra("reps", if (repAdjustment == 0 || resting || pausedRestRemainingMs > 0L) reps else (reps + repAdjustment).coerceIn(0, 9_999))
+            val visibleReps = if (running && !resting && !paused && !countingPaused) announcedReps() else reps
+            putExtra("reps", if (repAdjustment == 0 || resting || pausedRestRemainingMs > 0L) visibleReps else (visibleReps + repAdjustment).coerceIn(0, 9_999))
             putExtra("heartRate", heartRate)
             putExtra("captureSampleCount", captureSampleCount.coerceAtMost(MAX_CAPTURE_SAMPLES))
             putExtra("phase", currentPhase())
@@ -3222,6 +3268,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         private val REP_CUE_TOKEN = Any()
         /** Lands the rest tick just past a whole second so the countdown has already changed. */
         private const val REST_TICK_SLACK_MS = 5L
+        /** If the phone's SET arrives this close to the watch's deadline, still play the 0 s rest-end buzz. */
+        private const val REST_END_ARRIVAL_TOLERANCE_MS = 750L
         private const val ACTIVE_HEART_PERIOD_US = 200_000
         private const val HEART_MAX_EVENT_AGE_MS = 10_000L
         private const val HEART_STALE_CLEAR_NS = 15_000_000_000L
@@ -3247,8 +3295,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         private const val IMMEDIATE_REST_TASK = "immediate-rest"
         private const val TERMINAL_REST_TASK = "terminal-rest"
         private const val PRIORITY_CONTROL = 0
-        private const val PRIORITY_CAPTURE = 1
-        private const val PRIORITY_LIVE = 2
+        private const val PRIORITY_REP_LIVE = 1
+        private const val PRIORITY_CAPTURE = 2
+        private const val PRIORITY_LIVE = 3
         private const val CALIBRATION_BASELINE_MS = 2_000L
         private const val MEASUREMENT_PREPARATION_MS = 2_000L
         private const val PREPARATION_PRIME_WINDOW_NS = 1_200_000_000L

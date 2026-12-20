@@ -276,7 +276,7 @@ class MainActivity : ComponentActivity() {
     private val workoutVersion = mutableIntStateOf(0)
     private var removedPlanSet: Pair<String, PlannedSetSnapshot>? = null
     private var lastRemovedSet: Triple<RoutineExercise, Int, PlannedSet>? = null
-    private var lastRestCueSecond = -1
+    private val restCueTracker = PhoneRestCueTracker()
     private val restTone by lazy { android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 80) }
     private val wearReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -1867,8 +1867,9 @@ class MainActivity : ComponentActivity() {
                         ticker = null
                         return
                     }
+                    val now = System.currentTimeMillis()
                     if (activeRestEndAtMs > 0L) {
-                        val leftMs = activeRestEndAtMs - System.currentTimeMillis()
+                        val leftMs = activeRestEndAtMs - now
                         restCue(leftMs)
                         showNextExerciseMidRest(workout)
                         if (leftMs <= 0L) {
@@ -1876,7 +1877,7 @@ class MainActivity : ComponentActivity() {
                             // PhoneWorkoutService advances the durable session, even without this screen.
                         }
                     }
-                    handler.postDelayed(this, if (activeRestEndAtMs > 0L) 100 else 1_000)
+                    handler.postDelayed(this, restCueTracker.nextDelayMs(now, activeRestEndAtMs, nextMidRestAtMs(workout)))
                 } catch (error: Exception) {
                     reportWorkoutUiError("active_ticker", error)
                     ticker = null
@@ -2041,11 +2042,21 @@ class MainActivity : ComponentActivity() {
         bumpWorkoutUi()
     }
 
+    private fun nextMidRestAtMs(workout: ActiveWorkout): Long? {
+        if (activeRestStartAtMs <= 0L || activeRestEndAtMs <= 0L || midRestShown || workout.restingPageIndex != null) return null
+        val total = if (midRestStartAtMs == activeRestStartAtMs) midRestTotalMs
+            else (activeRestEndAtMs - activeRestStartAtMs).coerceAtLeast(0L)
+        if (total <= 0L) return null
+        return activeRestStartAtMs + total / 2L
+    }
+
     /** 3·2·1 short cues and a longer one at zero, once each per rest. */
     private fun restCue(leftMs: Long) {
-        val second = if (leftMs <= 0L) 0 else ((leftMs + 999L) / 1000L).toInt()
-        if (second > 3 || second == lastRestCueSecond || activeRestEndAtMs <= 0L && second != 0) return
-        lastRestCueSecond = second
+        val second = restCueTracker.tick(leftMs, activeRestEndAtMs > 0L) ?: return
+        playRestCue(second)
+    }
+
+    private fun playRestCue(second: Int) {
         val vibrator = getSystemService(android.os.Vibrator::class.java)
         if (second == 0) {
             vibrator?.vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 180, 90, 260), -1))
@@ -2588,6 +2599,7 @@ class MainActivity : ComponentActivity() {
                 activeRestStartAtMs = 0L
                 activeRestEndAtMs = 0L
                 pausedRestRemainingMs = 0L
+                restCueTracker.reset()
                 if (workout.lastCompletedSetKey != null) {
                     workout.lastCompletedSetKey = null
                     lastCompletedLiveKey = null
@@ -2733,6 +2745,7 @@ class MainActivity : ComponentActivity() {
         override fun onSkipRest() {
             if (activeWorkout == null) return
             if (activeRestEndAtMs <= 0L) return
+            restCueTracker.markSkipped()
             stopTicker()
             PhoneSessionController(sessionStore, ::sendWear).advanceRest(System.currentTimeMillis(), skip = true)
                 .onSuccess { refreshActiveSession() }
@@ -2974,6 +2987,7 @@ class MainActivity : ComponentActivity() {
         activeRestStartAtMs = 0L
         activeRestEndAtMs = 0L
         pausedRestRemainingMs = 0L
+        restCueTracker.reset()
         return saveWorkoutChanges(workout, forceRebuild = true)
     }
 
@@ -3221,10 +3235,18 @@ class MainActivity : ComponentActivity() {
             ?: (System.currentTimeMillis() + seconds.coerceAtLeast(0) * 1_000L)
         activeRestStartAtMs = activeRestEndAtMs - seconds.coerceAtLeast(0) * 1_000L
         workout.phase = WorkoutPhase.RESTING
-        lastRestCueSecond = -1
+        restCueTracker.onRestState(
+            workout.sessionId,
+            workout.lastCompletedSetKey,
+            WorkoutPhase.RESTING,
+            workout.paused,
+            activeRestEndAtMs,
+            System.currentTimeMillis(),
+        )
         if (!persistActiveWorkout(workout)) return
         try {
             showActiveWorkout(forceRebuild = !wasActiveScreen)
+            rescheduleTicker()
         } catch (error: Exception) {
             reportWorkoutUiError("enter_rest", error)
             // Session/rest state was committed before rendering. A clean rebuild
@@ -3277,6 +3299,7 @@ class MainActivity : ComponentActivity() {
         activeRestStartAtMs = 0L
         activeRestEndAtMs = 0L
         pausedRestRemainingMs = 0L
+        restCueTracker.reset()
         carryChoiceSessionId = completedWorkout?.sessionId   // the switch is offered only on this fresh result
         showWorkoutResult(lastWorkoutResult)
     }
@@ -3834,6 +3857,7 @@ class MainActivity : ComponentActivity() {
         activeRestStartAtMs = 0L
         activeRestEndAtMs = 0L
         pausedRestRemainingMs = 0L
+        restCueTracker.reset()
         showHome()
     }
 
@@ -4050,6 +4074,12 @@ class MainActivity : ComponentActivity() {
         ticker = null
     }
 
+    private fun rescheduleTicker() {
+        val active = ticker ?: return
+        handler.removeCallbacks(active)
+        handler.post(active)
+    }
+
     private fun sendWear(path: String, payload: String) {
         // A rejected binding (e.g. an edit that changed a frozen set) must never take the whole app down mid-workout.
         runCatching { PhoneWorkoutService.send(this, path, payload) }.onFailure {
@@ -4162,6 +4192,14 @@ class MainActivity : ComponentActivity() {
             .getOrElse { Log.e(EVENT_TAG, "active routine recovery failed", it); return null }
         activeRestEndAtMs = snapshot.restEndAtMs
         pausedRestRemainingMs = snapshot.pausedRestRemainingMs
+        restCueTracker.onRestState(
+            snapshot.sessionId,
+            snapshot.lastCompletedSetKey,
+            snapshot.phase,
+            snapshot.paused,
+            snapshot.restEndAtMs,
+            System.currentTimeMillis(),
+        )
         if (snapshot.phase == WorkoutPhase.RESTING && snapshot.restEndAtMs > 0L) {
             val restSeconds = routine.exercises.getOrNull(snapshot.exerciseIndex)?.restSeconds ?: 0
             activeRestStartAtMs = snapshot.restEndAtMs - restSeconds * 1_000L
@@ -4254,8 +4292,24 @@ class MainActivity : ComponentActivity() {
         workout.lastCompletedSetKey = snapshot.lastCompletedSetKey
         workout.captureStates.clear()
         workout.captureStates.putAll(snapshot.captureStates)
+        val previousRestEndAtMs = activeRestEndAtMs
         activeRestEndAtMs = snapshot.restEndAtMs
         pausedRestRemainingMs = snapshot.pausedRestRemainingMs
+        val missedZeroCue = restCueTracker.onRestState(
+            snapshot.sessionId,
+            snapshot.lastCompletedSetKey,
+            snapshot.phase,
+            snapshot.paused,
+            snapshot.restEndAtMs,
+            System.currentTimeMillis(),
+        )
+        if (missedZeroCue != null && activeWorkout === workout && currentScreen == Screen.ACTIVE &&
+            lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+            playRestCue(missedZeroCue)
+        }
+        if (previousRestEndAtMs != activeRestEndAtMs && activeWorkout === workout && currentScreen == Screen.ACTIVE) {
+            rescheduleTicker()
+        }
     }
 
     companion object {
