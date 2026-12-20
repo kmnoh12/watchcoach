@@ -63,4 +63,14 @@ class WearSyncTest {
         assertEquals("external-rotation+personal-1", fields[14])
         assertEquals("true", fields[15])
     }
+
+    @Test
+    fun `rest skipped flag appends additively without shifting legacy fields`() {
+        val base = "2|SET|session|bench|Bench|1|8|22.5|90|0|12||||||||||||5|1|||||||"
+        val flagged = WearSync.withRestSkipped(base)
+        val fields = WearSync.parse(flagged)
+        assertEquals(WearSync.parse(base), fields.take(31))
+        kotlin.test.assertFalse(WearSync.restSkipped(WearSync.parse(base)))
+        kotlin.test.assertTrue(WearSync.restSkipped(fields))
+    }
 }

@@ -199,4 +199,27 @@ class RestCueTimingTest {
         assertEquals(205L, tracker.nextDelayMs(nowMs = 96_650L, restEndAtMs = end, extraWakeAtMs = 96_850L))
         assertEquals(1_000L, tracker.nextDelayMs(nowMs = 96_650L, restEndAtMs = 0L))
     }
+
+    @Test fun phoneAdvanceRestMarksExplicitSkipOnWearCommandButNotNaturalExpiry() {
+        val app = RuntimeEnvironment.getApplication()
+        val store = SessionStore(app)
+        val now = 100_000L
+        val sent = mutableListOf<Pair<String, String>>()
+        val controller = PhoneSessionController(store) { path, payload -> sent += path to payload }
+
+        // Explicit skip marks SET payload with restSkipped=true.
+        assertTrue(store.saveActive(restSnapshot("skip-wire-1", "s1", WorkoutPhase.RESTING, now + 200L)))
+        assertNotNull(controller.advanceRest(now, skip = true).getOrThrow())
+        val skipFields = WearSync.parse(sent.last { it.first == WearSync.PATH_COMMAND }.second)
+        assertEquals("SET", skipFields[1])
+        assertTrue("explicit skip must flag SET command with restSkipped", WearSync.restSkipped(skipFields))
+
+        // Natural expiry leaves restSkipped=false so watch keeps 0s fallback cue.
+        sent.clear()
+        assertTrue(store.saveActive(restSnapshot("skip-wire-2", "s1", WorkoutPhase.RESTING, now)))
+        assertNotNull(controller.advanceRest(now, skip = false).getOrThrow())
+        val naturalFields = WearSync.parse(sent.last { it.first == WearSync.PATH_COMMAND }.second)
+        assertEquals("SET", naturalFields[1])
+        assertFalse("natural rest expiry must not set restSkipped", WearSync.restSkipped(naturalFields))
+    }
 }

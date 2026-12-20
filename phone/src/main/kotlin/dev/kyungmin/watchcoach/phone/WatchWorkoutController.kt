@@ -27,7 +27,8 @@ class WatchWorkoutController(private val context: Context, private val send: (St
                 send(WearSync.PATH_COMMAND, WorkoutWearingStore(context).bind(PhoneSessionController.command(result.snapshot, "SET")).getOrThrow())
             else PhoneSessionController(store) { path, value ->
                 send(path, if (path == WearSync.PATH_COMMAND) WorkoutWearingStore(context).bind(value).getOrThrow() else value)
-            }.resync().getOrThrow()
+            }.resync(restSkipped = command.action == WatchWorkoutAction.NEXT_SET &&
+                result.ack.status == WatchWorkoutControlStatus.APPLIED).getOrThrow()
         }
         send(WearSync.PATH_WORKOUT_CONTROL_ACK, result.ack.encode())
         sendOffer(nowMs)

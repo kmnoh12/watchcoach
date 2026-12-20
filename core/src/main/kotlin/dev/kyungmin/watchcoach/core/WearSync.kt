@@ -180,6 +180,7 @@ object WearSync {
 
     private const val REP_ADJUSTMENT_INDEX = 32
     private const val LAST_SET_REPS_INDEX = 33
+    private const val REST_SKIPPED_INDEX = 34
 
     /** Optional display offset for a single identified attempt. Sensor telemetry still reports its raw reps. */
     fun withRepAdjustment(payload: String, offset: Int): String {
@@ -193,6 +194,17 @@ object WearSync {
 
     fun lastSetReps(fields: List<String>): Int? =
         fields.getOrNull(LAST_SET_REPS_INDEX)?.toIntOrNull()?.takeIf { it in 0..9_999 }
+
+    /** Marks a SET/SYNC transition caused by an explicit rest skip so the watch suppresses the 0 s rest-end cue. */
+    fun withRestSkipped(payload: String): String {
+        val fields = parse(payload).toMutableList()
+        if (fields.firstOrNull() != "2") return payload
+        while (fields.size <= REST_SKIPPED_INDEX) fields.add(when (fields.size) { 10, 12 -> "0"; else -> "" })
+        fields[REST_SKIPPED_INDEX] = "true"
+        return fields.joinToString("|")
+    }
+
+    fun restSkipped(fields: List<String>): Boolean = fields.getOrNull(REST_SKIPPED_INDEX) == "true"
 
     private fun withWorkoutCount(payload: String, index: Int, value: Int): String {
         val fields = parse(payload).toMutableList()

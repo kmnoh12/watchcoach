@@ -264,6 +264,104 @@ class RepCueSyncTest {
         }
     }
 
+    @Test fun explicitRestSkipWithinToleranceDoesNotPlayRestEndVibration() {
+        val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+        val service = controller.get()
+        try {
+            service.onStartCommand(command("START", 1, setId = "s1", attemptId = "a1"), 0, 1)
+            val soon = System.currentTimeMillis() + 200L
+            service.onStartCommand(command("REST", 2, setId = "s2", attemptId = "a2").putExtra("restEndAtMs", soon), 0, 2)
+            idle(0)
+            assertEquals(1L, field("lastRestCueSecond").getLong(service))
+            ShadowVibrator.reset()
+
+            // Explicit phone skip arrives within 750ms of watch deadline: must NOT play 0s rest-end cue.
+            service.onStartCommand(
+                command("SET", 3, setId = "s2", attemptId = "a2").putExtra("restSkipped", true),
+                0, 3,
+            )
+            assertNull("explicit rest skip within 750ms must not vibrate rest-end", vibrator.pattern)
+            assertEquals(0L, vibrator.milliseconds)
+
+            // Same protection applies to SYNC WORKING (e.g. watch NEXT_SET resync) within 750ms of deadline.
+            service.onStartCommand(
+                command("REST", 4, setId = "s3", attemptId = "a3").putExtra("restEndAtMs", System.currentTimeMillis() + 200L),
+                0, 4,
+            )
+            idle(0)
+            assertEquals(1L, field("lastRestCueSecond").getLong(service))
+            ShadowVibrator.reset()
+            service.onStartCommand(
+                command("SYNC", 5, setId = "s3", attemptId = "a3")
+                    .putExtra("syncPhase", "WORKING")
+                    .putExtra("restSkipped", true),
+                0, 5,
+            )
+            assertNull("SYNC WORKING from explicit rest skip within 750ms must not vibrate rest-end", vibrator.pattern)
+            assertEquals(0L, vibrator.milliseconds)
+        } finally {
+            controller.destroy()
+        }
+    }
+
+    @Test fun restExtensionViaWatchAndPhoneResetsCueStateSoCountdownFiresAgain() {
+        val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+        val service = controller.get()
+        try {
+            service.onStartCommand(command("START", 1, setId = "s1", attemptId = "a1"), 0, 1)
+            val now = System.currentTimeMillis()
+            service.onStartCommand(
+                command("REST", 2, setId = "s2", attemptId = "a2")
+                    .putExtra("restEndAtMs", now + 2_500L)
+                    .putExtra("restRev", 1L),
+                0, 2,
+            )
+            idle(0)
+            assertEquals(3L, field("lastRestCueSecond").getLong(service))
+            assertEquals(70L, vibrator.milliseconds)
+            ShadowVibrator.reset()
+
+            // Path A: Watch local +10s extension during rest.
+            service.onStartCommand(
+                command("REST_ADJUST", 0, setId = "s2", attemptId = "a2").putExtra("deltaSeconds", 10),
+                0, 3,
+            )
+            idle(0)
+            assertTrue("watch +10s extension must advance lastRestCueSecond above 3", field("lastRestCueSecond").getLong(service) >= 12L)
+            assertEquals("extending rest above 3s must not vibrate", 0L, vibrator.milliseconds)
+
+            // Counting back down to 3s triggers countdown buzz again.
+            field("restEndAtMs").setLong(service, System.currentTimeMillis() + 2_500L)
+            WearWorkoutService::class.java.getDeclaredMethod("updateRestClock", Boolean::class.javaPrimitiveType)
+                .apply { isAccessible = true }.invoke(service, false)
+            assertEquals(3L, field("lastRestCueSecond").getLong(service))
+            assertEquals("3s countdown must buzz again after watch +10s extension", 70L, vibrator.milliseconds)
+            ShadowVibrator.reset()
+
+            // Path B: Phone SYNC RESTING with +10s extension (newer restRev, matching watchRestSeq).
+            val seq = field("mySeq").getLong(service)
+            service.onStartCommand(
+                command("SYNC", 3, setId = "s2", attemptId = "a2")
+                    .putExtra("syncPhase", "RESTING")
+                    .putExtra("restEndAtMs", System.currentTimeMillis() + 12_500L)
+                    .putExtra("restRev", 2L)
+                    .putExtra("watchRestSeq", seq),
+                0, 4,
+            )
+            idle(0)
+            assertTrue("phone +10s extension must advance lastRestCueSecond above 3", field("lastRestCueSecond").getLong(service) >= 12L)
+            assertEquals("extending rest via phone SYNC must not vibrate", 0L, vibrator.milliseconds)
+
+            field("restEndAtMs").setLong(service, System.currentTimeMillis() + 2_500L)
+            WearWorkoutService::class.java.getDeclaredMethod("updateRestClock", Boolean::class.javaPrimitiveType)
+                .apply { isAccessible = true }.invoke(service, false)
+            assertEquals(3L, field("lastRestCueSecond").getLong(service))
+            assertEquals("3s countdown must buzz again after phone +10s extension", 70L, vibrator.milliseconds)
+        } finally {
+            controller.destroy()
+        }
+    }
+
     @Test fun earlyRestSkipDoesNotPlayRestEndVibration() {
         val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
         val service = controller.get()

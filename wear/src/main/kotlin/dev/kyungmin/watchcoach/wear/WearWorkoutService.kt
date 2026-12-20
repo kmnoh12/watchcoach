@@ -820,6 +820,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         if (targetUnit != WeightUnit.KG || previousUnit != WeightUnit.KG) boundFields = boundFields + listOf(targetUnit.label, previousUnit.label)
         if (intent.hasExtra("lastSetReps")) boundFields = boundFields + intent.getIntExtra("lastSetReps", -1).toString()
         if (intent.hasExtra("repAdjustment")) boundFields = boundFields + intent.getIntExtra("repAdjustment", 0).toString()
+        if (intent.getBooleanExtra("restSkipped", false)) boundFields = boundFields + "restSkipped"
         return SensorCaptureFormat.sha256(JSONArray(boundFields).toString().toByteArray(Charsets.UTF_8))
     }
 
@@ -1528,7 +1529,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             resetCaptureBuffer(deleteChunks = true)
         }
         val followsRest = resting || lastRestCueSecond == 0L && incomingSessionId == sessionId
-        val missedRestEndCue = resting && incomingSessionId == sessionId &&
+        val missedRestEndCue = !intent.getBooleanExtra("restSkipped", false) &&
+            resting && incomingSessionId == sessionId &&
             lastRestCueSecond in 1L..3L && restEndAtMs > 0L &&
             restEndAtMs - System.currentTimeMillis() <= REST_END_ARRIVAL_TOLERANCE_MS
         cancelRepCues()
