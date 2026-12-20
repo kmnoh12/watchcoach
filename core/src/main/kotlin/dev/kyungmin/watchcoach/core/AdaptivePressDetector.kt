@@ -17,6 +17,7 @@ internal class AdaptivePressDetector(
     // machine bench v1: gravity and the travel axis come from the counted samples, never from the prime window.
     private val streamGravity: Boolean = false,
     private val checkBenchOpeningReturn: Boolean = false,
+    private val recoverBenchOpeningBoundary: Boolean = false,
 ) {
     enum class GravityMode { NONE, QUIET_START, PREPARED }
 
@@ -621,9 +622,9 @@ internal class AdaptivePressDetector(
 
     // Look for a true rise and fall in gravity coordinates. The adaptive axis is estimated in the
     // changing watch frame, so its angle at release can underestimate travel on a shallow rail.
-    private fun hasBenchOpeningReturn(out: Lobe, back: Lobe): Boolean {
-        val start = out.start - BENCH_OPENING_FILTER_LAG_NS
-        val turn = back.start - BENCH_OPENING_FILTER_LAG_NS
+    private fun hasBenchOpeningReturn(outStart: Long, backStart: Long): Boolean {
+        val start = outStart - BENCH_OPENING_FILTER_LAG_NS
+        val turn = backStart - BENCH_OPENING_FILTER_LAG_NS
         var last = history.firstOrNull()?.t ?: return false
         var duration = 0.0
         var rise = 0.0
@@ -633,7 +634,7 @@ internal class AdaptivePressDetector(
             val dt = (frame.t - max(start, last)) / 1e9
             last = frame.t
             if (dt <= 0.0) continue
-            if (frame.t <= back.start) rise += max(0.0, frame.openingVerticalVelocity) * dt
+            if (frame.t <= backStart) rise += max(0.0, frame.openingVerticalVelocity) * dt
             if (frame.t >= turn) fall += max(0.0, -frame.openingVerticalVelocity) * dt
             rotationEnergy += frame.gyro.sumOf { it * it } * dt
             duration += dt
@@ -856,8 +857,19 @@ internal class AdaptivePressDetector(
                     // that lowering, not a placement, so it does not veto the next rep.
                     // A tilt or a fast grip change can create a plausible pair on the learned axis.
                     // Check independent vertical travel before a pair can establish the phase.
-                    val setupMotion = checkBenchOpeningReturn && direction == 0 && hasGravity &&
-                        !hasBenchOpeningReturn(p, l)
+                    val invalidOpening = checkBenchOpeningReturn && direction == 0 && hasGravity &&
+                        !hasBenchOpeningReturn(p.start, l.start)
+                    // An early setup lobe can make the slow filter put its turnaround before the actual press.
+                    // Recheck the same vertical travel using the independently validated fast filter's first pair,
+                    // only when its return closes within the slow filter's own return.
+                    val correctedOpening = if (invalidOpening &&
+                        recoverBenchOpeningBoundary && quick?.repCount == 1
+                    ) latestQuick?.takeIf { fast ->
+                        fast.startTimestampNs >= p.start && fast.turnaroundTimestampNs >= l.start &&
+                            fast.endTimestampNs in (l.end - 350_000_000L)..l.end &&
+                            hasBenchOpeningReturn(fast.startTimestampNs, fast.turnaroundTimestampNs)
+                    } else null
+                    val setupMotion = invalidOpening && correctedOpening == null
                     if (setupMotion ||
                         (!streamGravity && shockNs >= 0 && p.start < shockNs && shockNs < l.start && lastRep < shockNs && shockNs - lastRep < 650_000_000L) ||
                         recoilBlocked || !consistent(p, l)
@@ -875,7 +887,9 @@ internal class AdaptivePressDetector(
                     burst = -1
                     pulseEnd = -1
                     rackSettled = false
-                    ev = ProfiledMotionRepEvent(p.start, l.start, t, (t - p.start) / 1_000_000L, max(p.peak, l.peak), extent, 0.0, 0.88)
+                    val repStart = correctedOpening?.startTimestampNs ?: p.start
+                    val repTurn = correctedOpening?.turnaroundTimestampNs ?: l.start
+                    ev = ProfiledMotionRepEvent(repStart, repTurn, t, (t - repStart) / 1_000_000L, max(p.peak, l.peak), extent, 0.0, 0.88)
                 }
             }
         }

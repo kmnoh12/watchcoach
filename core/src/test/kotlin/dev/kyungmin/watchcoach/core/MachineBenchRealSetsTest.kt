@@ -169,7 +169,7 @@ class MachineBenchRealSetsTest {
 
     @Test fun machineBenchHasItsOwnIdAndOtherPressesKeepTheSharedIds() {
         val machine = ExerciseTrackingProfiles.resolve("flat_machine_bench_press")
-        assertEquals("machine-bench-press-v2", machine.id)
+        assertEquals("machine-bench-press-v3", machine.id)
         assertEquals(machine, TrackingProfileSnapshot.decode(TrackingProfileSnapshot.encode(machine)))
         for (id in listOf("flat_bench", "smith_flat_bench_press", "dumbbell_bench")) {
             assertEquals(MotionFamily.TRANSLATION_PRESS_RETURN.sharedAlgorithmId, ExerciseTrackingProfiles.resolve(id).id, id)
@@ -177,6 +177,25 @@ class MachineBenchRealSetsTest {
         for (id in listOf("chest_press", "machine_chest_press_plate", "incline_machine_chest_press_plate",
             "incline_machine_chest_press_pin", "decline_machine_chest_press")) {
             assertEquals(MotionFamily.PRESS_RETURN.sharedAlgorithmId, ExerciseTrackingProfiles.resolve(id).id, id)
+        }
+    }
+
+    @Test fun theFirstLoweringSurvivesAnEarlierSetupLobe() {
+        // Recorded 11/10 16:24:47. Independently integrated vertical velocity gives 12
+        // full rise/lowering pairs. Starting at sample 10 (0.20 s) makes v2 lose the first.
+        val set = RealSet("bench-20261110-162447.kcs",
+            listOf(3.102, 5.402, 7.841, 10.281, 12.761, 15.198, 17.597, 19.976, 22.497, 24.916, 27.433, 29.814),
+            listOf(4.421, 6.802, 9.262, 11.701, 14.160, 16.577, 18.977, 21.417, 23.896, 26.414, 28.813, 30.913),
+            listOf(4.561, 6.902, 9.381, 11.841, 14.259, 16.677, 19.116, 21.557, 24.056, 26.534, 28.913, null))
+        val noPrime = primes.getValue("none")
+        assertEquals(11, replay(set, noPrime, "machine-bench-press-v2", skip = 9).size)
+        for (skip in listOf(0, 1, 2, 4, 9, 24)) {
+            val cues = replay(set, noPrime, skip = skip)
+            assertEquals(12, cues.size, "skip $skip")
+            cues.forEachIndexed { i, cue ->
+                assertTrue(cue.emittedS in set.lowStarts[i]..set.stops[i], "skip $skip rep ${i + 1}: $cue")
+                set.unders[i]?.let { assertTrue(cue.cueS < it, "skip $skip rep ${i + 1}: $cue") }
+            }
         }
     }
 
