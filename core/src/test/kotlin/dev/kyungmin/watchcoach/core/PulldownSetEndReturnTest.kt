@@ -55,6 +55,7 @@ class PulldownSetEndReturnTest {
         val cut = pulldown(reps = 8, lastFraction = 0.7)
         assertEquals(7 to 0, counted(cut, "pull-return-family-v4"))
         assertEquals(7 to 1, counted(cut, "pull-return-family-v5"))
+        assertEquals(7 to 1, counted(cut, "pull-return-family-v6"))
     }
 
     @Test
@@ -77,6 +78,7 @@ class PulldownSetEndReturnTest {
             SensorSample(full.last().timestampNs + (i + 1) * periodNs, 0f, 0.05f, 9.81f, 0f, 0f, 0f)
         }
         assertEquals(8 to 0, counted(samples, "pull-return-family-v5"))
+        assertEquals(8 to 0, counted(samples, "pull-return-family-v6"))
         assertEquals(8 to 0, counted(samples, "pull-return-family-v4"))
     }
 }

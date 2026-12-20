@@ -34,6 +34,7 @@ class CycleAxisRepDetector(
     private val dynOnly: Boolean = false,
     /** A primed lateral raise must show real angular travel before a gyro peak can count as its first return. */
     private val requireOpeningRotation: Boolean = false,
+    private val validateOpeningLift: Boolean = false,
 ) {
     companion object {
         private const val MIN_SAMPLE_GAP_NS = 38_000_000L
@@ -99,7 +100,7 @@ class CycleAxisRepDetector(
     private data class KernelLock(val gyroSource: Boolean, val sign: Int)
     private data class PhaseEvent(val event: ProfiledMotionRepEvent, val emittedNs: Long, val lock: KernelLock?)
     private val phases = if (phaseKernel) emptyList() else List(4) {
-        CycleAxisRepDetector(countOnReturn, true, dynOnly, requireOpeningRotation)
+        CycleAxisRepDetector(countOnReturn, true, dynOnly, requireOpeningRotation, validateOpeningLift)
     }
     private val phaseEvents = Array(4) { ArrayDeque<PhaseEvent>() }
     private val phaseLocks = arrayOfNulls<KernelLock>(4)
@@ -445,14 +446,24 @@ class CycleAxisRepDetector(
      * to keep waiting for it; when it never shows up within [RETURN_WAIT_NS] the one-sided signal is reported as before.
      */
     private fun returnLobeDelivery(chosen: Candidate, nowNs: Long): Candidate? {
-        val sameFirst = chosen.peaksNs.firstOrNull() ?: Long.MAX_VALUE
-        val otherFirst = chosen.oppositeNs.firstOrNull() ?: Long.MAX_VALUE
+        val filterOpening = validateOpeningLift && requireOpeningRotation && primeEndNs != Long.MIN_VALUE && chosen.gyroSource
+        val samePeaks = if (filterOpening) chosen.peaksNs.filter { hasOpeningRotationAt(it) }.toLongArray() else chosen.peaksNs
+        val otherPeaks = if (filterOpening) chosen.oppositeNs.filter { hasOpeningRotationAt(it) }.toLongArray() else chosen.oppositeNs
+        if (samePeaks.isEmpty() && otherPeaks.isEmpty()) return null
+        val sameFirst = samePeaks.firstOrNull() ?: Long.MAX_VALUE
+        val otherFirst = otherPeaks.firstOrNull() ?: Long.MAX_VALUE
         val liftNs = minOf(sameFirst, otherFirst)
-        val returnPeaks = (if (sameFirst <= otherFirst) chosen.oppositeNs else chosen.peaksNs).filter { it > liftNs }.toLongArray()
-        if (returnPeaks.isEmpty()) return if (nowNs - liftNs > RETURN_WAIT_NS) chosen else null
+        val returnPeaks = (if (sameFirst <= otherFirst) otherPeaks else samePeaks).filter { it > liftNs }.toLongArray()
+        if (returnPeaks.isEmpty()) {
+            if (nowNs - liftNs <= RETURN_WAIT_NS) return null
+            if (!filterOpening) return chosen
+            return Candidate(chosen.score, samePeaks, chosen.amplitude, chosen.medianS, chosen.gyroSource, chosen.sign).apply {
+                oppositeNs = otherPeaks
+            }
+        }
         val returnSign = if (sameFirst <= otherFirst) -chosen.sign else chosen.sign
         return Candidate(chosen.score, returnPeaks, chosen.amplitude, chosen.medianS, chosen.gyroSource, returnSign).apply {
-            oppositeNs = if (sameFirst <= otherFirst) chosen.peaksNs else chosen.oppositeNs
+            oppositeNs = if (sameFirst <= otherFirst) samePeaks else otherPeaks
         }
     }
 

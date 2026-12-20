@@ -23,6 +23,8 @@ internal class ExcursionRepDetector(
     private val handwardX: Int = ForearmAxis.DEFAULT_HANDWARD_X,
     /** Pull-return v5: [finishOpenReturn] may count a pulldown whose return was cut off by the end of the set. */
     private val countSetEndReturn: Boolean = false,
+    private val stabilizeReverseFlyStart: Boolean = false,
+    private val requireActiveSetEndReturn: Boolean = false,
 ) {
     private data class Point(val t: Long, val g: DoubleArray, val a: DoubleArray)
 
@@ -53,6 +55,7 @@ internal class ExcursionRepDetector(
     private var primeEndNs = Long.MIN_VALUE
     private var flipGuardNs = Long.MIN_VALUE
     private var lastRepIntervalNs = 0L
+    private var lastActiveMotionNs = Long.MIN_VALUE
     private val pending = ArrayDeque<ProfiledMotionRepEvent>()
     /** The pulldown still on its way back up at the last analysis, when it already came back at least halfway. */
     private var openReturn: ProfiledMotionRepEvent? = null
@@ -64,7 +67,7 @@ internal class ExcursionRepDetector(
         gBias.fill(0.0); gPos.fill(0.0); gSmooth.fill(0.0)
         gravInit = false; grav.fill(0.0); aBias.fill(0.0); aPos.fill(0.0); aSmooth.fill(0.0)
         hasSample = false; lastNs = 0L; analyzedNs = Long.MIN_VALUE; deliveredNs = Long.MIN_VALUE
-        gAxis = null; aAxis = null; maxGyroRate = 0.0; period = 2.5; primeEndNs = Long.MIN_VALUE; flipGuardNs = Long.MIN_VALUE; lastRepIntervalNs = 0L; pending.clear(); openReturn = null
+        gAxis = null; aAxis = null; maxGyroRate = 0.0; period = 2.5; primeEndNs = Long.MIN_VALUE; flipGuardNs = Long.MIN_VALUE; lastRepIntervalNs = 0L; lastActiveMotionNs = Long.MIN_VALUE; pending.clear(); openReturn = null
     }
 
     /**
@@ -81,6 +84,7 @@ internal class ExcursionRepDetector(
         primeEndNs = Long.MIN_VALUE
         flipGuardNs = Long.MIN_VALUE
         lastRepIntervalNs = 0L
+        lastActiveMotionNs = Long.MIN_VALUE
         pending.clear()
         openReturn = null
     }
@@ -116,6 +120,9 @@ internal class ExcursionRepDetector(
         lastNs = t
         val gyroMag = maxOf(abs(g[0]), abs(g[1]), abs(g[2]))
         if (gyroMag > maxGyroRate) maxGyroRate = gyroMag
+        if (requireActiveSetEndReturn &&
+            (gyroMag >= 0.25 || abs(sqrt(a.sumOf { it * it }) - 9.80665) >= 0.50)
+        ) lastActiveMotionNs = t
 
         if (!gravInit) {
             a.copyInto(grav)
@@ -193,7 +200,7 @@ internal class ExcursionRepDetector(
             val norm = sqrt(w.sumOf { it * it }).coerceAtLeast(1e-12)
             v = DoubleArray(3) { w[it] / norm }
         }
-        if (prevAxis != null && useAccel) {
+        if (prevAxis != null && (useAccel || stabilizeReverseFlyStart && primeEndNs != Long.MIN_VALUE)) {
             val dot = (0..2).sumOf { v[it] * prevAxis[it] }
             if (dot < 0.0) for (c in 0..2) v[c] = -v[c]
         }
@@ -264,7 +271,9 @@ internal class ExcursionRepDetector(
         val minSpan = if (useAccel) 0.08 else 0.05
 
         val threshold = max(absThr, span * spanFrac)
-        if (span < minSpan || activeSpan < minSpan) return
+        // Do not lock the initial sign on a small pre-opening settle after the ready buzz.
+        val lockSpan = if (stabilizeReverseFlyStart && !useAccel && prevAxis == null && primeEndNs != Long.MIN_VALUE) 0.25 else minSpan
+        if (span < minSpan || activeSpan < lockSpan) return
         if (useAccel) aAxis = v else gAxis = v
 
         val dt = (history.last().t - history.first().t) / 1e9 / (n - 1)
@@ -411,6 +420,7 @@ internal class ExcursionRepDetector(
             // A cut-off rep is never longer than one full rep cycle of this set. A slow pull after the last rep
             // (lowering the stack to re-rack, lat pulldown 2026-11-04 set 4: 3.0 s against a 2.6 s cycle) is not a rep.
             if (crossed && pulled > 0.0 && returned >= SET_END_RETURN_FRACTION * pulled &&
+                (!requireActiveSetEndReturn || lastActiveMotionNs != Long.MIN_VALUE && end - lastActiveMotionNs <= 500_000_000L) &&
                 lastRepIntervalNs > 0L && end - start <= lastRepIntervalNs &&
                 start < rawTurn && rawTurn < end && end > primeEndNs &&
                 end - start >= profile.minimumRepMs * 1_000_000L &&
