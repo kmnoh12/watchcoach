@@ -26,7 +26,7 @@ enum class MotionFamily {
             TRANSLATION_PRESS_RETURN -> "translation-press-return-family-v6"
             PULL_RETURN -> "pull-return-family-v5"
             MULTI_AXIS_RETURN -> "multi-axis-return-family-v4"
-            ARC_RETURN -> "arc-return-family-v1"
+            ARC_RETURN -> "arc-return-family-v2"
             FOREARM_ROTATION -> "forearm-rotation-family-v4"
             CYCLE_AXIS_RETURN -> "cycle-axis-return-family-v15"
             UNOBSERVABLE_MANUAL -> "manual-required-v3"
@@ -48,6 +48,7 @@ enum class MotionFamily {
         (this == PRESS_RETURN && id in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6",
             "press-return-family-v7", "press-return-family-v9")) ||
         (this == PULL_RETURN && id == "pull-return-family-v4") ||
+        (this == ARC_RETURN && id == "arc-return-family-v1") ||
         (this == TRANSLATION_PRESS_RETURN && id in setOf(MachineBenchPressPath.ID, MachineBenchPressPath.V2_ID, MachineBenchPressPath.LEGACY_ID, "translation-press-return-family-v1",
             "translation-press-return-family-v2", "translation-press-return-family-v3", "translation-press-return-family-v4",
             "translation-press-return-family-v5")) ||
@@ -111,6 +112,7 @@ class ProfiledMotionRepDetector(
         private const val MOTION_BASELINE_TAU_S = 1.5
         private const val MOTION_SMOOTHING_TAU_S = 0.15
         private const val OVERHEAD_SET_END_MOTION_FRACTION = 0.30
+        private const val OVERHEAD_SET_END_MAX_MOTION_SCALE = 5.0
 
         /** Provisional (no plate-press capture yet): a lobe this large that failed validation still shows which way the press goes. */
         private const val PHASE_LOBE_MIN_MS = 30L
@@ -385,7 +387,7 @@ class ProfiledMotionRepDetector(
         if (!boundOverheadCandidate || poseRepPeakGyro.size < 2) return 1.0
         val sorted = poseRepPeakGyro.sorted()
         val median = if (sorted.size % 2 == 1) sorted[sorted.size / 2] else (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2
-        return (OVERHEAD_SET_END_MOTION_FRACTION * median / MOTION_GYRO_FLOOR).coerceAtLeast(1.0)
+        return (OVERHEAD_SET_END_MOTION_FRACTION * median / MOTION_GYRO_FLOOR).coerceIn(1.0, OVERHEAD_SET_END_MAX_MOTION_SCALE)
     }
     private fun poseCandidateBoundNs(): Long {
         if (!boundOverheadCandidate || poseRepMs.size < 2) return 12_000_000_000L
@@ -734,7 +736,11 @@ class ProfiledMotionRepDetector(
             accelerationMoving = accelerationDeviation >= MOTION_ACCELERATION_FLOOR * motionScale()
         }
         motionSampleNs = t
-        if (gyro.isFinite() && gyro >= MOTION_GYRO_FLOOR * motionScale() || accelerationMoving) lastMotionNs = t
+        val abandonedOverheadDeparture = boundOverheadCandidate && poseRepMs.size >= 2 &&
+            poseCounter?.candidateStartNs?.let { t - it >= poseCandidateBoundNs() } == true
+        if (!abandonedOverheadDeparture && (gyro.isFinite() && gyro >= MOTION_GYRO_FLOOR * motionScale() || accelerationMoving)) {
+            lastMotionNs = t
+        }
     }
 
     private fun featureVector(sample: SensorSample): DoubleArray {

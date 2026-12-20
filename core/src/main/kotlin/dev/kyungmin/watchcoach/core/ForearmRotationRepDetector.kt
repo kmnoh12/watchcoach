@@ -46,10 +46,17 @@ class ForearmRotationRepDetector(
         private const val END_SETTLE_MS = 160L
         private const val AXIS_LEARNING_SAMPLES = 4
         private const val AXIS_ADAPT_ALPHA = 0.10
+        private const val ARC_V2_MIN_HISTORY = 2
+        private const val ARC_V2_RECENT_WINDOW = 5
+        private const val ARC_V2_MIN_RELATIVE_DISPLACEMENT = 0.45
+        private const val ARC_V2_MAX_RELATIVE_PEAK_RATE = 2.5
+        private const val ARC_V2_JERK_DISPLACEMENT_CEILING = 0.75
     }
 
     private val preferredAxis = profile?.preferredAxis?.takeIf { it in 0..2 }
-    private val legacyLobes = profile != null && profile.id.substringBefore('+') == MotionFamily.FOREARM_ROTATION.legacyAlgorithmId
+    private val algorithmId = profile?.id?.substringBefore('+')
+    private val legacyLobes = profile != null && algorithmId == MotionFamily.FOREARM_ROTATION.legacyAlgorithmId
+    private val arcV2 = profile?.family == MotionFamily.ARC_RETURN && algorithmId == "arc-return-family-v2"
     private val minimumProjectedRate = max(
         profile?.minimumFeatureRate ?: DEFAULT_MIN_PROJECTED_RATE,
         (profile?.gyroNoiseFloor ?: 0.0) * 2.2,
@@ -81,6 +88,8 @@ class ForearmRotationRepDetector(
     private var firstLobeDirection = 0
     private var lastTimestampNs = 0L
     private var quietSinceNs = 0L
+    private val recentPeakRates = ArrayDeque<Double>()
+    private val recentDisplacements = ArrayDeque<Double>()
     var lastMotionNs: Long = 0L
         private set
 
@@ -189,6 +198,8 @@ class ForearmRotationRepDetector(
     }
 
     fun beginCounting() {
+        recentPeakRates.clear()
+        recentDisplacements.clear()
         resetMotion(releaseAxis = preferredAxis == null)
         lastTimestampNs = 0L
     }
@@ -270,22 +281,50 @@ class ForearmRotationRepDetector(
         }
 
         val repDurationMs = ((endTimestampNs - firstLobeStartNs) / 1_000_000L).coerceAtLeast(0L)
-        val event = if (repDurationMs in minimumRepMs..maximumRepMs) {
+        val peakRate = max(firstLobePeakRate, lobePeakRate)
+        val totalDisplacement = firstLobeAngle + lobeAngle
+        val event = if (repDurationMs in minimumRepMs..maximumRepMs && (!arcV2 || isConsistentArcV2Rep(peakRate, totalDisplacement))) {
             ForearmRotationRepEvent(
                 startTimestampNs = firstLobeStartNs,
                 turnaroundTimestampNs = firstLobeEndNs,
                 endTimestampNs = endTimestampNs,
                 durationMs = repDurationMs,
-                peakAngularVelocity = max(firstLobePeakRate, lobePeakRate),
-                angularDisplacement = firstLobeAngle + lobeAngle,
-                confidence = confidence(repDurationMs, firstLobeAngle + lobeAngle),
-            ).also { detectedReps += 1 }
+                peakAngularVelocity = peakRate,
+                angularDisplacement = totalDisplacement,
+                confidence = confidence(repDurationMs, totalDisplacement),
+            ).also {
+                detectedReps += 1
+                if (arcV2) rememberArcV2Rep(peakRate, totalDisplacement)
+            }
         } else {
-            rejectedRepDurations += 1
+            if (repDurationMs !in minimumRepMs..maximumRepMs) rejectedRepDurations += 1
             null
         }
         clearFirstLobe()
         return event
+    }
+
+    private fun isConsistentArcV2Rep(peakRate: Double, displacement: Double): Boolean {
+        if (recentDisplacements.size < ARC_V2_MIN_HISTORY) return true
+        val medianDisp = medianOf(recentDisplacements)
+        val medianPeak = medianOf(recentPeakRates)
+        if (displacement < medianDisp * ARC_V2_MIN_RELATIVE_DISPLACEMENT) return false
+        if (peakRate > medianPeak * ARC_V2_MAX_RELATIVE_PEAK_RATE &&
+            displacement < medianDisp * ARC_V2_JERK_DISPLACEMENT_CEILING) return false
+        return true
+    }
+
+    private fun rememberArcV2Rep(peakRate: Double, displacement: Double) {
+        recentPeakRates.addLast(peakRate)
+        while (recentPeakRates.size > ARC_V2_RECENT_WINDOW) recentPeakRates.removeFirst()
+        recentDisplacements.addLast(displacement)
+        while (recentDisplacements.size > ARC_V2_RECENT_WINDOW) recentDisplacements.removeFirst()
+    }
+
+    private fun medianOf(values: ArrayDeque<Double>): Double {
+        val sorted = values.sorted()
+        val mid = sorted.size / 2
+        return if (sorted.size % 2 == 1) sorted[mid] else (sorted[mid - 1] + sorted[mid]) / 2.0
     }
 
     private fun observeQuiet(timestampNs: Long, controlled: Boolean): ForearmRotationRepEvent? {

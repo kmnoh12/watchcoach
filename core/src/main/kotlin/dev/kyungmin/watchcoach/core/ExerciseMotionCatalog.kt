@@ -60,11 +60,12 @@ object MotionFamilyTemplates {
             MotionFamily.MULTI_AXIS_RETURN, TrackingSignal.COMBINED_MOTION,
             450L, 5_000L, 550L, 0.14, 0.12, 0.07, 110L, 2_000L, 0.04,
         ),
-        // Lying pullovers sweep the watch through a curved 3D path. Reuse the observed timing/rate
-        // bounds while following a learned gyro vector instead of projecting onto one device axis.
+        // Lying pullovers sweep the watch through a curved 3D path. Real Watch8 sets have 1.6-2.3 s
+        // half-strokes and ~2.5-3.6 rad full arcs; keep lobe bounds wide enough for slow tired reps
+        // while requiring a real arc (>0.45 rad/lobe) to ignore small wrist twists.
         MotionFamilyTemplate(
             MotionFamily.ARC_RETURN, TrackingSignal.ROTATION_ENERGY,
-            450L, 5_000L, 550L, 0.14, 0.12, 0.07, 110L, 2_000L,
+            450L, 6_000L, 550L, 0.14, 0.12, 0.45, 110L, 3_000L,
         ),
         MotionFamilyTemplate(
             MotionFamily.FOREARM_ROTATION, TrackingSignal.FOREARM_ROTATION,

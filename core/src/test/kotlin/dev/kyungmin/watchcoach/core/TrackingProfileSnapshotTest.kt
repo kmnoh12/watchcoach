@@ -67,7 +67,14 @@ class TrackingProfileSnapshotTest {
         for (exerciseId in listOf("dumbbell_pullover", "barbell_pullover")) {
             val current = ExerciseTrackingProfiles.resolve(exerciseId)
             assertEquals(MotionFamily.ARC_RETURN, current.family, exerciseId)
-            assertEquals("arc-return-family-v1", current.id, exerciseId)
+            assertEquals("arc-return-family-v2", current.id, exerciseId)
+            val frozenArcV1 = current.copy(
+                id = "arc-return-family-v1",
+                maximumRepMs = 5_000L,
+                minimumLobeDisplacement = 0.07,
+                maximumLobeMs = 2_000L,
+            )
+            assertEquals(frozenArcV1, TrackingProfileSnapshot.decode(TrackingProfileSnapshot.encode(frozenArcV1)), exerciseId)
             for (version in listOf("v3", "v4")) {
                 val old = current.copy(
                     family = MotionFamily.MULTI_AXIS_RETURN,
