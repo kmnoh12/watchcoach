@@ -141,6 +141,21 @@ class SetEndGateTest {
         assertFalse(gate.shouldEnd(ns(1000) + 6_900_000_000L, null, 4_000_000_000L, SetEndGate.waitNs(7, 20, base)))
         assertTrue(gate.shouldEnd(ns(1000) + 7_000_000_000L, null, 4_000_000_000L, SetEndGate.waitNs(7, 20, base)))
     }
+
+    @Test fun resumingStartsAFullQuietWaitAndStillHonoursMotionAndANewDeparture() {
+        val gate = SetEndGate(); gate.rep(ns(1000))
+        val wait = SetEndGate.waitNs(8, 12, ns(3000))
+        gate.reset()
+        assertFalse(gate.armed)
+        gate.resumeAt(ns(60_000))
+        assertTrue(gate.armed)
+        assertFalse(gate.shouldEnd(ns(66_900), null, ns(6000), wait, null))
+        assertFalse(gate.shouldEnd(ns(67_000), null, ns(6000), wait, ns(62_000)))
+        assertFalse(gate.shouldEnd(ns(69_100), ns(66_000), ns(6000), wait, ns(62_000)))
+        assertTrue(gate.rep(ns(69_500)))
+        assertFalse(gate.shouldEnd(ns(76_400), null, ns(6000), wait, ns(69_500)))
+        assertTrue(gate.shouldEnd(ns(76_500), null, ns(6000), wait, ns(69_500)))
+    }
 }
 
 /** The set-end silence is measured from the last working motion, so a still wrist must not keep refreshing it. */

@@ -12,6 +12,8 @@ data class SetCompletionEvent(
     val attemptId: String = "",
     val firstSideDurationMs: Long? = null,
     val completedAtMs: Long? = null,
+    /** False when nobody counted the set: [reps] is then only a placeholder and the set completes without a count. */
+    val repsKnown: Boolean = true,
 ) {
     val completionKey: String = if (setId.isBlank()) "$sessionId:$exerciseId:$setIndex" else "$sessionId:$setId:$attemptId"
 }
@@ -101,8 +103,8 @@ object WorkoutSessionReducer {
         val updatedSets = snapshot.plannedSets.map { set ->
             if (set === completedSet) {
                 set.copy(
-                    performedReps = if (SetClock.isHold(set)) 0 else event.reps,
-                    repSource = if (SetClock.isHold(set)) SetRepSource.MANUAL else event.repSource,
+                    performedReps = if (SetClock.isHold(set)) 0 else event.reps.takeIf { event.repsKnown },
+                    repSource = if (SetClock.isHold(set)) SetRepSource.MANUAL else event.repSource.takeIf { event.repsKnown },
                     durationSeconds = if (SetClock.isHold(set) && set.workingStartedAtMs > 0) (SetClock.elapsed(snapshot, set,
                         event.completedAtMs ?: (event.restEndAtMs - set.restSeconds * 1000L)) / 1000).toInt() else set.durationSeconds,
                     completed = true,
@@ -115,7 +117,7 @@ object WorkoutSessionReducer {
         }
         val maxSetIndex = matchingSets.maxOf { it.setIndex }
         val updatedReps = snapshot.performedReps.toMutableMap().apply {
-            this[event.exerciseId] = (this[event.exerciseId] ?: 0) + if (SetClock.isHold(completedSet)) 0 else event.reps
+            this[event.exerciseId] = (this[event.exerciseId] ?: 0) + if (SetClock.isHold(completedSet) || !event.repsKnown) 0 else event.reps
         }
         return SetCompletionResult.Applied(
             snapshot.copy(
@@ -138,9 +140,22 @@ object WorkoutSessionReducer {
         val set = SetIdentity.resolve(snapshot, exerciseId, setIndex, setId, attemptId)?.takeIf { it.completed || it.unilateral?.holdsRest == true }
             ?: return snapshot
         if (set.repSource == SetRepSource.ESTIMATED || set.repSource == SetRepSource.MANUAL || set.unilateral?.watchRepSource == SetRepSource.MANUAL) return snapshot
+        return withMeasuredReps(snapshot, set, reps, SetRepSource.PHONE_ANALYSIS)
+    }
+
+    /** A late watch completion fills a set the phone finished without a count. A count that is already known stays. */
+    fun fillUnknownReps(snapshot: WorkoutSnapshot, event: SetCompletionEvent): WorkoutSnapshot {
+        if (event.sessionId != snapshot.sessionId || event.reps !in 1..9_999) return snapshot
+        val set = SetIdentity.resolve(snapshot, event.exerciseId, event.setIndex, event.setId, event.attemptId) ?: return snapshot
+        val unknown = if (set.completed) set.performedReps == null && !SetClock.isHold(set)
+            else set.unilateral?.holdsRest == true && set.unilateral.watchRepSource == SetRepSource.ESTIMATED
+        return if (unknown) withMeasuredReps(snapshot, set, event.reps, event.repSource) else snapshot
+    }
+
+    private fun withMeasuredReps(snapshot: WorkoutSnapshot, set: PlannedSetSnapshot, reps: Int, source: SetRepSource): WorkoutSnapshot {
         val updated = snapshot.plannedSets.map {
-            if (it === set) it.copy(performedReps = if (it.completed) reps else null, repSource = if (it.completed) SetRepSource.PHONE_ANALYSIS else null,
-                unilateral = it.unilateral?.withWatchReps(reps, SetRepSource.PHONE_ANALYSIS)) else it
+            if (it === set) it.copy(performedReps = if (it.completed) reps else null, repSource = if (it.completed) source else null,
+                unilateral = it.unilateral?.withWatchReps(reps, source)) else it
         }
         return snapshot.copy(plannedSets = updated, performedReps = updated.filter { it.completed }
             .groupBy { it.exerciseId }.mapValues { (_, sets) -> sets.sumOf { it.performedReps ?: 0 } })

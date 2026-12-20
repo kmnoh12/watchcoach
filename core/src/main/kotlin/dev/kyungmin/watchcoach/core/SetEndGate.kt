@@ -4,7 +4,11 @@ package dev.kyungmin.watchcoach.core
 class SetEndGate(private val silenceNs: Long = 3_000_000_000L) {
     private var lastRepNs: Long? = null
     private var closed = false
+    /** A rep was counted, so quiet can end the set. */
+    val armed: Boolean get() = lastRepNs != null
     fun reset() { lastRepNs = null; closed = false }
+    /** Counting resumes after a held interruption: the last rep still stands, but its quiet wait starts over at [nowNs]. */
+    fun resumeAt(nowNs: Long) { lastRepNs = nowNs; closed = false }
     fun rep(nowNs: Long): Boolean {
         if (closed) return false
         lastRepNs = nowNs

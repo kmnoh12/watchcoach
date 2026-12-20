@@ -133,4 +133,95 @@ class SetEndServiceTest {
         } finally { controller.destroy() }
     }
 
+    private fun edit(type: String) = Intent().putExtra("command", type).putExtra("session", "set-end-session")
+        .putExtra("setId", "set").putExtra("attemptId", "attempt")
+    private fun idle(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+
+    @Test fun closingTheEditorAfterTheLastRepRestartsTheQuietWaitWithoutCountingTheEdit() {
+        val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+        val service = controller.get()
+        try {
+            start(service)
+            field("setId").set(service, "set"); field("attemptId").set(service, "attempt")
+            repeat(8) { rep(service) }
+            service.onStartCommand(edit("COUNTING_PAUSE"), 0, 2)
+            idle(20_000)
+            assertTrue("an open editor never ends the set", field("running").getBoolean(service))
+            service.onStartCommand(edit("COUNTING_RESUME"), 0, 3)
+            idle(6_500)
+            assertTrue("the edit itself is not part of the quiet wait", field("running").getBoolean(service))
+            idle(1_000)
+            assertFalse(field("running").getBoolean(service))
+            assertEquals("8", WearSync.parse(field("pendingCompletion").get(service) as String)[5])
+        } finally { controller.destroy() }
+    }
+
+    @Test fun aRepAfterTheEditorMovesTheQuietWaitToThatRep() {
+        val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+        val service = controller.get()
+        try {
+            start(service)
+            field("setId").set(service, "set"); field("attemptId").set(service, "attempt")
+            repeat(3) { rep(service) }
+            // Opening the editor twice before another rep keeps the last rep as the basis.
+            repeat(2) { i ->
+                service.onStartCommand(edit("COUNTING_PAUSE"), 0, 2 + i * 2)
+                idle(5_000)
+                service.onStartCommand(edit("COUNTING_RESUME"), 0, 3 + i * 2)
+            }
+            idle(5_000)
+            rep(service)
+            idle(5_000)
+            assertTrue(field("running").getBoolean(service))
+            idle(2_500)
+            assertFalse(field("running").getBoolean(service))
+            assertEquals("4", WearSync.parse(field("pendingCompletion").get(service) as String)[5])
+        } finally { controller.destroy() }
+    }
+
+    @Test fun editingBeforeTheFirstRepNeverEndsTheSet() {
+        val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+        val service = controller.get()
+        try {
+            start(service)
+            field("setId").set(service, "set"); field("attemptId").set(service, "attempt")
+            service.onStartCommand(edit("COUNTING_PAUSE"), 0, 2)
+            idle(3_000)
+            service.onStartCommand(edit("COUNTING_RESUME"), 0, 3)
+            idle(15_000)
+            assertTrue(field("running").getBoolean(service))
+        } finally { controller.destroy() }
+    }
+
+    @Test fun theLastRepBeforeTheEditorSurvivesARestartButNotTheNextSet() {
+        var controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+        var service = controller.get()
+        start(service)
+        field("setId").set(service, "set"); field("attemptId").set(service, "attempt")
+        repeat(8) { rep(service) }
+        service.onStartCommand(edit("COUNTING_PAUSE"), 0, 2)
+        controller.destroy()
+        controller = Robolectric.buildService(WearWorkoutService::class.java).create(); service = controller.get()
+        try {
+            service.onStartCommand(edit("COUNTING_RESUME"), 0, 3)
+            idle(15_000)
+            assertTrue("a restarted set first waits for the still start", field("running").getBoolean(service))
+            val begin = WearWorkoutService::class.java.getDeclaredMethod("beginMeasurementCounting").apply { isAccessible = true }
+            begin.invoke(service)
+            idle(6_500)
+            assertTrue(field("running").getBoolean(service))
+            idle(1_000)
+            assertFalse(field("running").getBoolean(service))
+            assertEquals("8", WearSync.parse(field("pendingCompletion").get(service) as String)[5])
+
+            field("pendingCompletion").set(service, null) // the phone acknowledged the finished set
+            service.onStartCommand(Intent().putExtra("command", "SET").putExtra("session", "set-end-session")
+                .putExtra("exerciseId", "external_rotation").putExtra("targetReps", 10).putExtra("setIndex", 1)
+                .putExtra("setId", "next").putExtra("attemptId", "next-attempt"), 0, 4)
+            assertEquals("next", field("setId").get(service))
+            begin.invoke(service)
+            idle(15_000)
+            assertTrue("the next set has no rep yet", field("running").getBoolean(service))
+        } finally { controller.destroy() }
+    }
 }

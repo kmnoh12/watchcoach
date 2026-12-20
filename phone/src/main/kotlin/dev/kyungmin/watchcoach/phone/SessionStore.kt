@@ -241,8 +241,32 @@ class SessionStore(private val context: Context) {
             ?.singleOrNull { it.setId == setId && it.attemptId == attemptId }?.let(::manualRevision) }
     }
 
-    /** The actual count, revision and receipt are one durable transaction. */
-    fun applyManualSet(command: ManualSetCommand, nowMs: Long): Result<ManualSetApplication> = synchronized(lock) {
+    /**
+     * The phone's check mark. [command] carries the planned target, which is an actual count only for exercises the
+     * watch cannot count. A measured exercise takes this attempt's live watch count (with the user's own correction),
+     * and stays without a count when there is none; a later watch completion, analysis or edit fills it in.
+     */
+    fun completeChecked(command: ManualSetCommand, nowMs: Long): Result<ManualSetApplication> = synchronized(lock) {
+        runCatching {
+            val current = read()?.takeIf { it.sessionId == command.sessionId }
+            val set = current?.let { SetIdentity.resolve(it, command.exerciseId, command.setIndex, command.setId, command.attemptId) }
+            if (current == null || set == null || set.completed || SetClock.isHold(set) ||
+                set.unilateral?.stage == UnilateralStage.OTHER_SIDE_WORKING ||
+                ExerciseTrackingProfiles.resolve(set.exerciseId, set.exerciseName).mode == TrackingMode.MANUAL_REQUIRED)
+                return@runCatching applyManualSet(command, nowMs).getOrThrow()
+            val live = WorkoutLiveCount(context)
+            val corrected = live.correction(current, set)?.let { it != 0 } == true
+            val measured = live.count(current, set)?.takeIf { corrected || it > 0 }
+            applyManualSet(if (measured != null) command.copy(performedReps = measured) else command, nowMs,
+                if (corrected) SetRepSource.MANUAL else if (measured != null) SetRepSource.WATCH else SetRepSource.ESTIMATED).getOrThrow()
+        }
+    }
+
+    /**
+     * The actual count, revision and receipt are one durable transaction. [source] is who counted an open set;
+     * ESTIMATED means nobody did, so the set is completed without a count.
+     */
+    fun applyManualSet(command: ManualSetCommand, nowMs: Long, source: SetRepSource = SetRepSource.MANUAL): Result<ManualSetApplication> = synchronized(lock) {
         runCatching {
             require(nowMs >= 0)
             val current = read()
@@ -287,9 +311,9 @@ class SessionStore(private val context: Context) {
                         UnilateralAction.COMPLETE_OTHER_SIDE, nowMs, command.performedReps)
                 else WorkoutSessionReducer.completeSet(current, SetCompletionEvent(command.sessionId,
                     command.exerciseId, command.setIndex, command.performedReps, Math.addExact(nowMs, restMs), 0,
-                    SetRepSource.MANUAL, command.setId, command.attemptId,
+                    source, command.setId, command.attemptId,
                         firstSideDurationMs = set.takeIf { it.workingStartedAtMs > 0 }?.let { SetClock.elapsed(current, it, nowMs) },
-                        completedAtMs = nowMs), OneArmSetting.policy(context))
+                        completedAtMs = nowMs, repsKnown = source != SetRepSource.ESTIMATED), OneArmSetting.policy(context))
                 if (result !is SetCompletionResult.Applied) return@runCatching answer(ManualSetStatus.REJECTED)
                 next = if (current.paused && result.snapshot.phase == WorkoutPhase.RESTING) result.snapshot.copy(paused = true, phase = WorkoutPhase.PAUSED,
                     restEndAtMs = 0, pausedRestRemainingMs = restMs) else result.snapshot
@@ -310,6 +334,11 @@ class SessionStore(private val context: Context) {
         runCatching {
             val current = read() ?: error("Missing active workout snapshot")
             val set = SetIdentity.resolve(current, event.exerciseId, event.setIndex, event.setId, event.attemptId)
+            val filled = WorkoutSessionReducer.fillUnknownReps(current, event.copy(repSource = SetRepSource.WATCH))
+            if (filled != current) {
+                check(commit(filled, completionId)) { "Failed to fill a late watch count" }
+                return@runCatching SetCompletionResult.Duplicate(requireNotNull(read()))
+            }
             if (event.sessionId == current.sessionId && completionId != null && set?.completed == true) {
                 check(prefs.edit().putString(KEY_RECEIPTS, receiptList(event.sessionId, completionId)).commit())
                 return@runCatching SetCompletionResult.Duplicate(current)

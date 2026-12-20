@@ -6,6 +6,9 @@ import org.json.JSONObject
 import java.time.Instant
 import java.time.ZoneId
 
+/** What the user changed in one recorded set; null leaves that field, and who counted it, as stored. */
+internal data class RecordSetEdit(val weightKg: Double? = null, val reps: Int? = null)
+
 /** Durable finished sessions allow late native analysis and interrupted log writes to be replayed. */
 internal class FinishedWorkoutStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("finished-workouts", Context.MODE_PRIVATE)
@@ -93,14 +96,20 @@ internal class FinishedWorkoutStore(private val context: Context) {
         true
     }
 
-    /** Applies typed weights/reps to completed sets (marked manual so later analysis cannot overwrite them) and projects again. */
-    fun editSets(sessionId: String, edits: Map<Pair<Int, Int>, Pair<Double?, Int>>): Boolean = synchronized(lock) {
+    /**
+     * Applies the fields the user typed to the record as it is stored now, and projects again. Only a typed count
+     * becomes manual (so later analysis cannot overwrite it); untouched fields and sets keep their value and source,
+     * including results that arrived while the editor was open.
+     */
+    fun editSets(sessionId: String, edits: Map<Pair<Int, Int>, RecordSetEdit>): Boolean = synchronized(lock) {
         val key = "session:$sessionId"
         val record = prefs.getString(key, null)?.let(::JSONObject) ?: return@synchronized false
         val snapshot = decode(record)
         val sets = snapshot.plannedSets.map {
             val edit = edits[it.exerciseIndex to it.setIndex]
-            if (edit != null && it.completed) it.copy(weightKg = edit.first, performedReps = edit.second, repSource = SetRepSource.MANUAL) else it
+            if (edit == null || !it.completed) it
+            else it.copy(weightKg = edit.weightKg ?: it.weightKg, performedReps = edit.reps ?: it.performedReps,
+                repSource = if (edit.reps != null) SetRepSource.MANUAL else it.repSource)
         }
         val updated = snapshot.copy(plannedSets = sets, performedReps = sets.filter { it.completed }
             .groupBy { it.exerciseId }.mapValues { (_, list) -> list.sumOf { it.performedReps ?: 0 } })

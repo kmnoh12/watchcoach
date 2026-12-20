@@ -1308,25 +1308,20 @@ class MainActivity : ComponentActivity() {
                 it.exerciseIndex, it.setIndex, it.exerciseName.ifBlank { it.exerciseId }, "${it.setIndex + 1}세트",
                 showsWeight = it.weightKg != null,
                 weight = it.weightKg?.let { kg -> recordEditWeightText(kg, rowPounds(it.exerciseId)) }.orEmpty(),
-                reps = (it.performedReps ?: 0).toString(),
+                reps = it.performedReps?.toString().orEmpty(),
                 usePounds = rowPounds(it.exerciseId),
             )
         }
         val note = if (editable.size < done.size) "원암·시간 운동 세트는 여기서 수정할 수 없습니다" else null
         showSheet { dismiss ->
             RecordEditSheet("운동 기록 수정", rows, note, onCancel = dismiss, onSave = {
-                val edits = HashMap<Pair<Int, Int>, Pair<Double?, Int>>()
-                for (row in rows) {
-                    val reps = row.reps.toIntOrNull()
-                    val stored = editable.first { it.exerciseIndex == row.exerciseIndex && it.setIndex == row.setIndex }.weightKg
-                    val weight = row.weightToSave(stored)
-                    if (reps == null || reps !in 0..9_999 || (row.showsWeight && (weight == null || weight < 0.0))) {
-                        Toast.makeText(this, "입력값을 확인해 주세요", Toast.LENGTH_SHORT).show()
-                        return@RecordEditSheet
-                    }
-                    edits[row.exerciseIndex to row.setIndex] = weight to reps
+                val edits = dev.kyungmin.watchcoach.phone.ui.recordEdits(rows)
+                if (edits == null) {
+                    Toast.makeText(this, "입력값을 확인해 주세요", Toast.LENGTH_SHORT).show()
+                    return@RecordEditSheet
                 }
                 dismiss()
+                if (edits.isEmpty()) return@RecordEditSheet
                 if (FinishedWorkoutStore(this).editSets(evidence.snapshot.sessionId, edits)) {
                     historyCache = null
                     Toast.makeText(this, "운동 기록 수정 완료", Toast.LENGTH_SHORT).show()
@@ -1994,7 +1989,16 @@ class MainActivity : ComponentActivity() {
             return
         } ?: return
         if (snapshot.sessionId != workout.sessionId) return
+        // A commit that arrives while a set is being edited keeps its own fields; the typed ones stay on screen unsaved.
+        val base = pendingWorkoutBase?.takeIf { pendingWorkoutRollback?.first === workout }
+        val edited = base?.let { runCatching { workoutSnapshot(workout) }.getOrNull() }
         applySnapshotToWorkout(workout, snapshot)
+        if (base != null && edited != null) {
+            // The edit now starts from the committed state, so a refused save also returns there.
+            pendingWorkoutRollback = null
+            beginWorkoutEdit(workout)
+            applySnapshotToWorkout(workout, reapplyUnsavedSetEdits(snapshot, base, edited))
+        }
         workout.analyses.clear()
         workout.analyses.putAll(SetAnalysisStore(this).loadForSession(workout.sessionId))
         lastCompletedLiveKey = snapshot.lastCompletedSetKey
@@ -2262,7 +2266,9 @@ class MainActivity : ComponentActivity() {
             "다음: ${target.exerciseName} $setLabel · $weight${if (target.exerciseKind == ExerciseKind.HOLD) HoldExercise.time(target.targetDurationSeconds ?: 30) else "${target.targetReps}회"}"
         }
         val clockNow = System.currentTimeMillis()
-        val clockSnapshot = if (activeWorkout === workout) sessionStore.loadActive().getOrNull()?.takeIf { it.sessionId == workout.sessionId } else null
+        // Read through a separate store: drawing must not mark a service's commit as seen by this screen, or the next
+        // edit would save the older screen state over it instead of being refused.
+        val clockSnapshot = if (activeWorkout === workout) SessionStore(this).loadActive().getOrNull()?.takeIf { it.sessionId == workout.sessionId } else null
         val clockRemaining = clockSnapshot?.let { dev.kyungmin.watchcoach.core.SetClock.remainingMs(it, clockNow, ManualAutoFinishSetting.isEnabled(this)) }
         return WorkoutUiModel(
             routineName = workout.routine.name,
@@ -2329,7 +2335,7 @@ class MainActivity : ComponentActivity() {
                             insight = (workout.analyses[SetIdentity.key(routineExercise.exercise.id, setIndex, set.setId, set.attemptId)]
                                 ?: if (!set.identityRequired) workout.analyses["${routineExercise.exercise.id}:$setIndex"] else null)
                                 ?.let { SetInsight.describe(it.tempoConsistency, it.lateDrift) },
-                            previous = last?.sets?.getOrNull(setIndex)?.let { last ->
+                            previous = last?.sets?.getOrNull(setIndex)?.takeIf { it.durationSeconds != null || it.repsEntered }?.let { last ->
                                 val weight = last.weightKg
                                 if (last.durationSeconds != null) (weight?.let { "${formatActiveWeight(it, usesPounds(workout, routineExercise.exercise.id))}kg × " }.orEmpty() + HoldExercise.time(requireNotNull(last.durationSeconds))) else if (weight == null) "${last.reps}회" else "${formatActiveWeight(weight, usesPounds(workout, routineExercise.exercise.id))}×${last.reps}"
                             },
@@ -2629,7 +2635,7 @@ class MainActivity : ComponentActivity() {
             if (activeWorkout === workout) {
                 val removed = runCatching {
                     val visible = workoutSnapshot(workout).plannedSets.single { it.exerciseIndex == exerciseIndex && it.setIndex == setIndex }
-                    requireNotNull(sessionStore.loadActive().getOrThrow()).plannedSets.single {
+                    requireNotNull(SessionStore(this@MainActivity).loadActive().getOrThrow()).plannedSets.single {
                         it.setId == visible.setId && it.attemptId == visible.attemptId
                     }
                 }.getOrElse {
@@ -2845,7 +2851,8 @@ class MainActivity : ComponentActivity() {
     private fun requestSetCompletion(workout: ActiveWorkout, exercise: RoutineExercise, setIndex: Int, set: PlannedSet) {
         if (exercise.exercise.kind == ExerciseKind.HOLD && workout.paused) return
         val revision = sessionStore.manualSetRevision(workout.sessionId, set.setId, set.attemptId).getOrNull() ?: return
-        // A check tap just completes the set at its target; the actual count is edited in the set row afterwards.
+        // The target is only what the check proposes: the store keeps it for exercises the watch cannot count, and takes
+        // the watch's own count otherwise. No question is asked; the count can be edited in the set row afterwards.
         val count = if (exercise.exercise.kind == ExerciseKind.HOLD) 0 else set.unilateral?.takeIf { it.stage == dev.kyungmin.watchcoach.core.UnilateralStage.OTHER_SIDE_WORKING }?.watchReps ?: set.targetReps
         completeWorkoutSet(workout, exercise, setIndex, set, count, revision)
     }
@@ -2862,7 +2869,7 @@ class MainActivity : ComponentActivity() {
         }
         val remaining = exercise.sets.withIndex().filter { !it.value.completed }
         if (remaining.isEmpty()) return
-        val before = sessionStore.loadActive().getOrNull() ?: return
+        val before = SessionStore(this).loadActive().getOrNull() ?: return
         val identities = remaining.map { it.value.setId to it.value.attemptId }
         showSheet { dismiss ->
             dev.kyungmin.watchcoach.phone.ui.ManualCountSheet("모든 세트 완료", remaining.map { it.value.targetReps }, remaining.map { it.index + 1 }) { counts ->
@@ -2898,7 +2905,7 @@ class MainActivity : ComponentActivity() {
         expectedRevision: Long,
     ) {
         val restSeconds = effectiveRestSeconds(routineExercise, setIndex)
-        val transaction = sessionStore.applyManualSet(
+        val transaction = sessionStore.completeChecked(
             dev.kyungmin.watchcoach.core.ManualSetCommand(java.util.UUID.randomUUID().toString(), workout.sessionId,
                 routineExercise.exercise.id, setIndex, plannedSet.setId, plannedSet.attemptId,
                 performedReps, expectedRevision, dev.kyungmin.watchcoach.core.ManualSetOperation.COMPLETE), System.currentTimeMillis(),

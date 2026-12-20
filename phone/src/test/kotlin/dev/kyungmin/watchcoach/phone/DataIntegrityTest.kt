@@ -101,7 +101,7 @@ class DataIntegrityTest {
         assertEquals(listOf(25.0, 25.0), ExerciseHistoryStore(app).load().all.single().sets.map { it.weightKg })
 
         // A later edit of one set re-projects the session: the other set must stay on the moved number.
-        assertTrue(FinishedWorkoutStore(app).editSets("old", mapOf((0 to 1) to (25.0 to 9))))
+        assertTrue(FinishedWorkoutStore(app).editSets("old", mapOf((0 to 1) to RecordSetEdit(25.0, 9))))
         assertEquals(listOf(25.0, 25.0), ExerciseHistoryStore(app).load().all.single().sets.map { it.weightKg })
         assertEquals(listOf(25.0, 25.0), FinishedWorkoutStore(app).historyForRecords().all.single().sets.map { it.weightKg })
     }

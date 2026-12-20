@@ -1,6 +1,7 @@
 package dev.kyungmin.watchcoach.phone.ui
 
 import dev.kyungmin.watchcoach.core.WeightUnit
+import dev.kyungmin.watchcoach.phone.RecordSetEdit
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -72,6 +73,7 @@ class RecordEditRow(
     var weight by mutableStateOfText(weight)
     var reps by mutableStateOfText(reps)
     private val shownWeight = weight
+    private val shownReps = reps
 
     private val unit = if (usePounds) WeightUnit.LB else WeightUnit.KG
     val weightUnit: String get() = unit.label
@@ -86,6 +88,26 @@ class RecordEditRow(
         weight == shownWeight -> storedKg
         else -> weight.toDoubleOrNull()?.let(unit::toKg)
     }
+
+    /** Only the fields whose text the user changed; null when a changed field cannot be saved. */
+    internal fun edit(): RecordSetEdit? {
+        val weightChanged = showsWeight && weight != shownWeight
+        val repsChanged = reps != shownReps
+        val newWeight = if (weightChanged) weightToSave(null)?.takeIf { it.isFinite() && it >= 0.0 } else null
+        val newReps = if (repsChanged) reps.toIntOrNull()?.takeIf { it in 0..9_999 } else null
+        if (weightChanged && newWeight == null || repsChanged && newReps == null) return null
+        return RecordSetEdit(newWeight, newReps)
+    }
+}
+
+/** The edits to save, without untouched rows; null when any typed value is invalid. */
+internal fun recordEdits(rows: List<RecordEditRow>): Map<Pair<Int, Int>, RecordSetEdit>? {
+    val edits = LinkedHashMap<Pair<Int, Int>, RecordSetEdit>()
+    for (row in rows) {
+        val edit = row.edit() ?: return null
+        if (edit != RecordSetEdit()) edits[row.exerciseIndex to row.setIndex] = edit
+    }
+    return edits
 }
 
 /** The weight text a record edit field starts with, in the unit that workout was finished in. */

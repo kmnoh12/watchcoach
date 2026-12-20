@@ -345,4 +345,39 @@ class WorkoutEditSafetyTest {
             assertNull(ShadowToast.getTextOfLatestToast())
         } finally { controller.destroy() }
     }
+
+    /** Set 0 is done and measured by the watch; set 1 is being edited on screen when the analysis of set 0 is saved. */
+    private fun editWhileAnalysisArrives(refreshed: Boolean): Pair<Boolean, WorkoutSnapshot> {
+        val base = seed()
+        val sets = List(2) { base.plannedSets[0].copy(setIndex = it, setId = "set-$it", attemptId = "attempt-$it",
+            exerciseId = "dumbbell_curl", exerciseName = "덤벨 컬", completed = it == 0,
+            performedReps = if (it == 0) 8 else null, repSource = if (it == 0) SetRepSource.WATCH else null) }
+        check(saveSnapshot(base.copy(setIndex = 1, plannedSets = sets, performedReps = mapOf("dumbbell_curl" to 8))))
+        val controller = Robolectric.buildActivity(MainActivity::class.java).create()
+        val activity = controller.get()
+        try {
+            actions(activity).onEditValue(0, 1, SetField.WEIGHT, "25")
+            val service = SessionStore(app)
+            val current = service.loadActive().getOrThrow()!!
+            check(service.saveActive(WorkoutSessionReducer.confirmReps(current, "dumbbell_curl", 0, 7, "set-0", "attempt-0")))
+            val workout = field(activity, "activeWorkout")!!
+            if (refreshed) MainActivity::class.java.getDeclaredMethod("refreshActiveSession").apply { isAccessible = true }.invoke(activity)
+            else MainActivity::class.java.getDeclaredMethod("buildWorkoutModel", workout.javaClass).apply { isAccessible = true }.invoke(activity, workout)
+            return actions(activity).onEditFinished() to SessionStore(app).loadActive().getOrThrow()!!
+        } finally { controller.destroy() }
+    }
+
+    @Test fun redrawingTheScreenDuringAnEditDoesNotLetItOverwriteAnotherSetsAnalysis() {
+        val (_, saved) = editWhileAnalysisArrives(refreshed = false)
+        assertEquals(7, saved.plannedSets[0].performedReps)
+        assertEquals(SetRepSource.PHONE_ANALYSIS, saved.plannedSets[0].repSource)
+    }
+
+    @Test fun anAnalysisRefreshDuringAnEditKeepsBothTheAnalysisAndTheTypedValue() {
+        val (accepted, saved) = editWhileAnalysisArrives(refreshed = true)
+        assertTrue(accepted)
+        assertEquals(7, saved.plannedSets[0].performedReps)
+        assertEquals(SetRepSource.PHONE_ANALYSIS, saved.plannedSets[0].repSource)
+        assertEquals(25.0, saved.plannedSets[1].weightKg!!, 0.0)
+    }
 }

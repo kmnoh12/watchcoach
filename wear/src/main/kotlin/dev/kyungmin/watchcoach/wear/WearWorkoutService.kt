@@ -94,6 +94,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private var resting = false
     private var countingPaused = false
     private var countingResetAfterNs = 0L
+    /** The editor interrupted a set that already had a rep; its quiet wait restarts when counting does. */
+    private var setEndHeld = false
     private var editStatus = ""
     private var paused = false
     private var pausedRestRemainingMs = 0L
@@ -940,10 +942,12 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 val pause = intent.getStringExtra(EXTRA_COMMAND) == "COUNTING_PAUSE"
                 if (countingPaused != pause) {
                     freezeFirstSideClock()
+                    if (pause) setEndHeld = setEndHeld || setEndGate.armed
                     resetCountingWindow()
                     countingPaused = pause
                     if (!pause && measurementReady) firstSideActiveSinceMs = android.os.SystemClock.elapsedRealtime()
                     countingResetAfterNs = android.os.SystemClock.elapsedRealtimeNanos()
+                    if (!pause && measurementReady) resumeHeldSetEnd()
                     tempoPolicy.pause()
                     check(checkpoint())
                 }
@@ -1021,6 +1025,12 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         broadcastState(force = true)
     }
 
+    /** The time spent in the editor never counts as quiet: the full wait runs again from now. */
+    private fun resumeHeldSetEnd() {
+        if (setEndHeld) setEndGate.resumeAt(android.os.SystemClock.elapsedRealtimeNanos())
+        setEndHeld = false
+    }
+
     // Recreate only the unfinished detector windows; keep reps, frozen profiles and receipts.
     private fun resetCountingWindow() {
         setEndGate.reset(); postTargetGuard.reset()
@@ -1086,7 +1096,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             .put("holdExercise", holdExercise).put("holdTargetSeconds", holdTargetSeconds).put("holdClockValue", holdClockValue)
             .put("setClockKey", setClockKey).put("setClockWarned", setClockWarned).put("setClockFinished", setClockFinished)
             .put("restSeconds", restSeconds).put("restEndAtMs", restEndAtMs).put("pausedRestRemainingMs", pausedRestRemainingMs)
-            .put("countingPaused", countingPaused).put("countingResetAfterNs", countingResetAfterNs).put("editStatus", editStatus)
+            .put("countingPaused", countingPaused).put("setEndHeld", setEndHeld).put("countingResetAfterNs", countingResetAfterNs).put("editStatus", editStatus)
             .put("running", running).put("resting", resting).put("paused", paused).put("reps", reps).put("heartRate", heartRate)
             .put("trackingProfileSnapshot", dev.kyungmin.watchcoach.core.TrackingProfileSnapshot.encode(trackingProfile))
             .put("calibrationStage", calibrationStage?.name ?: JSONObject.NULL).put("pendingCompletion", pendingCompletion ?: JSONObject.NULL)
@@ -1155,6 +1165,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             firstSideActiveSinceMs = null
             countingPaused = state.optBoolean("countingPaused") && running && !resting
             countingResetAfterNs = state.optLong("countingResetAfterNs")
+            setEndHeld = state.optBoolean("setEndHeld") && running && !resting
             editStatus = state.optString("editStatus")
             reps = state.getInt("reps"); heartRate = 0 // A persisted reading is not a new sensor measurement.
             calibrationStage = state.optString("calibrationStage").let { name -> CalibrationStage.entries.firstOrNull { it.name == name } }
@@ -1530,7 +1541,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         // Any unresolved previous chunks stay on disk instead of being erased
         // when a replacement set starts.
         firstSideActiveMs = 0; firstSideActiveSinceMs = null
-        countingPaused = false; countingResetAfterNs = 0L; editStatus = ""
+        countingPaused = false; countingResetAfterNs = 0L; setEndHeld = false; editStatus = ""
         resetCaptureBuffer(deleteChunks = false)
         patternWearing = intent.getStringExtra("patternWearing").orEmpty()
         startWristContext = intent.getStringExtra("startWristContext").orEmpty()
@@ -1825,7 +1836,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private fun pauseSession() {
         cancelRepCues()
         freezeFirstSideClock()
-        countingPaused = false
+        countingPaused = false; setEndHeld = false
         setEndGate.reset(); postTargetGuard.reset()
         tempoPolicy.pause()
         markPhoneAlive()
@@ -2276,6 +2287,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
 
     private fun beginMeasurementCounting() {
         setEndGate.reset(); postTargetGuard.reset()
+        resumeHeldSetEnd()
         // configureActive already chose the frozen profile's wait; preparation must retain it.
         handler.removeCallbacks(setEndTicker)
         handler.post(setEndTicker)
@@ -2839,7 +2851,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private fun resetSessionFields() {
         unilateralProgress = null
         firstSideActiveMs = 0; firstSideActiveSinceMs = null
-        countingPaused = false; countingResetAfterNs = 0L; editStatus = ""
+        countingPaused = false; countingResetAfterNs = 0L; setEndHeld = false; editStatus = ""
         shadowSampleCalls = 0L; shadowProcessingHistogram.fill(0); shadowEvents.clear()
         patternShadowCommandId = ""; frozenShadow = null; shadowDetector = null; shadowUseConfirmed = false; shadowCount = 0; shadowInterrupted = false
         patternBinding = ""; patternWearing = ""; patternSelectionMode = ""; frozenActive = null; activeDetector = null; activeUseConfirmed = false; activeInterrupted = false

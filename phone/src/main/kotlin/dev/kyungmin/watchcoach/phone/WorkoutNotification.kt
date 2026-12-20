@@ -53,7 +53,7 @@ internal data class WorkoutControlState(
     private fun countText(set: PlannedSetSnapshot, completed: Boolean): String =
         if (set.exerciseKind == ExerciseKind.HOLD) {
             HoldExercise.time(if (completed) set.durationSeconds ?: 0 else set.targetDurationSeconds ?: 30)
-        } else if (completed) "${set.performedReps ?: 0}회" else "${set.targetReps}회"
+        } else if (completed) set.performedReps?.let { "${it}회" } ?: "횟수 미입력" else "${set.targetReps}회"
 
     private fun description(set: PlannedSetSnapshot, completed: Boolean): String =
         listOfNotNull(weight(set), countText(set, completed)).joinToString(" × ")
