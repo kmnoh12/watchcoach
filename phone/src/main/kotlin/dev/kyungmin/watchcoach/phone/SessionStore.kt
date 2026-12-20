@@ -256,7 +256,7 @@ class SessionStore(private val context: Context) {
                 return@runCatching applyManualSet(command, nowMs).getOrThrow()
             val live = WorkoutLiveCount(context)
             val corrected = live.correction(current, set)?.let { it != 0 } == true
-            val measured = live.count(current, set)?.takeIf { corrected || it > 0 }
+            val measured = live.measuredCount(current, set)?.takeIf { corrected || it > 0 }
             applyManualSet(if (measured != null) command.copy(performedReps = measured) else command, nowMs,
                 if (corrected) SetRepSource.MANUAL else if (measured != null) SetRepSource.WATCH else SetRepSource.ESTIMATED).getOrThrow()
         }

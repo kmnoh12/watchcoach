@@ -266,11 +266,16 @@ object WearSync {
         setId: String = "",
         attemptId: String = "",
         firstSideDurationMs: Long? = null,
+        measuredReps: Int? = null,
     ): String = listOf(
         "2", sessionId, exerciseId, exerciseName.replace('|', '/'), setIndex, reps,
         targetReps, weightKg ?: "", heartRate, phase, recording, System.currentTimeMillis(),
         restEndAtMs, sampleCount, trackingProfileId.replace('|', '/'), personalized,
-    ).let { if (setId.isNotBlank() || attemptId.isNotBlank()) it + listOf(completionId, setId, attemptId) else if (completionId.isBlank()) it else it + completionId }.let { if (firstSideDurationMs == null) it else it + firstSideDurationMs }.joinToString("|")
+    ).let { if (setId.isNotBlank() || attemptId.isNotBlank()) it + listOf(completionId, setId, attemptId) else if (completionId.isBlank()) it else it + completionId }
+        .let { if (firstSideDurationMs == null) it else it + firstSideDurationMs }
+        // Optional actual count when the announced display is waiting for its haptic. Legacy fields stay in place.
+        .let { fields -> if (measuredReps == null) fields else fields + List((20 - fields.size).coerceAtLeast(0)) { "" } + measuredReps }
+        .joinToString("|")
 
     fun setAck(sessionId: String, exerciseId: String, setIndex: Int, completionId: String, setId: String = "", attemptId: String = ""): String =
         listOf("1", sessionId, exerciseId, setIndex, completionId).let { if (setId.isBlank() && attemptId.isBlank()) it else it + listOf(setId, attemptId) }.joinToString("|")

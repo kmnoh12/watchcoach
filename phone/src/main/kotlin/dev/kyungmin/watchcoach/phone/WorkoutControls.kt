@@ -30,12 +30,15 @@ internal class WorkoutLiveCount(context: Context) {
         prefs.edit().putString(READING, payload).apply()
     }
 
-    private fun raw(snapshot: WorkoutSnapshot, set: PlannedSetSnapshot): Int? {
+    private fun raw(snapshot: WorkoutSnapshot, set: PlannedSetSnapshot, measured: Boolean = false): Int? {
         val fields = WearSync.parse(prefs.getString(READING, "").orEmpty())
         if (fields.size < 12 || fields[1] != snapshot.sessionId) return null
         val resolved = SetIdentity.resolve(snapshot, fields[2], fields[4].toIntOrNull() ?: return null,
             fields.getOrNull(17).orEmpty(), fields.getOrNull(18).orEmpty())
-        return fields[5].toIntOrNull().takeIf { resolved == set }
+        if (resolved != set) return null
+        val announced = fields[5].toIntOrNull() ?: return null
+        return if (measured) fields.getOrNull(20)?.toIntOrNull()?.takeIf { it in announced..9_999 } ?: announced
+            else announced
     }
 
     private fun key(snapshot: WorkoutSnapshot, set: PlannedSetSnapshot) = SetIdentity.completionKey(snapshot.sessionId, set)
@@ -43,9 +46,14 @@ internal class WorkoutLiveCount(context: Context) {
     fun correction(snapshot: WorkoutSnapshot, set: PlannedSetSnapshot): Int? =
         prefs.getInt(OFFSET, 0).takeIf { prefs.getString(ATTEMPT, null) == key(snapshot, set) }
 
-    fun count(snapshot: WorkoutSnapshot, set: PlannedSetSnapshot): Int? {
+    fun count(snapshot: WorkoutSnapshot, set: PlannedSetSnapshot): Int? = correctedCount(snapshot, set, measured = false)
+
+    /** Completion uses the actual watch count even while display and haptic announcement are pending. */
+    fun measuredCount(snapshot: WorkoutSnapshot, set: PlannedSetSnapshot): Int? = correctedCount(snapshot, set, measured = true)
+
+    private fun correctedCount(snapshot: WorkoutSnapshot, set: PlannedSetSnapshot, measured: Boolean): Int? {
         val offset = correction(snapshot, set)
-        val count = raw(snapshot, set) ?: if (offset != null) 0 else return null
+        val count = raw(snapshot, set, measured) ?: if (offset != null) 0 else return null
         return (count + (offset ?: 0)).coerceIn(0, 9_999)
     }
 

@@ -56,6 +56,19 @@ class CheckCompletionSourceTest {
         assertEquals(SetRepSource.PHONE_ANALYSIS, confirmed.plannedSets.first().repSource)
     }
 
+    @Test fun completionUsesMeasuredCountWhileAnnouncementWaitsForHaptic() {
+        val snapshot = seed("dumbbell_curl")
+        val set = snapshot.plannedSets.first()
+        val live = WorkoutLiveCount(app)
+        live.receive(WearSync.liveState(snapshot.sessionId, set.exerciseId, set.exerciseName, 0, 7, 12, 20.0, 110,
+            "WORKING", true, setId = set.setId, attemptId = set.attemptId, measuredReps = 8))
+        assertEquals(7, live.count(snapshot, set))
+        assertEquals(8, live.measuredCount(snapshot, set))
+        tapCheck()
+        assertEquals(8, stored().plannedSets.first().performedReps)
+        assertEquals(SetRepSource.WATCH, stored().plannedSets.first().repSource)
+    }
+
     @Test fun withoutAMeasurementTheCountStaysUnknownUntilOneArrives() {
         seed("dumbbell_curl")
         tapCheck()

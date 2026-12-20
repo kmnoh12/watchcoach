@@ -2505,6 +2505,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             trackingProfile.id,
             trackingProfile.calibrationProfileVersion != null,
             setId = setId, attemptId = attemptId,
+            measuredReps = reps.takeIf { it != reportedReps },
         )
         val state = WearSync.state(sessionId, exerciseId, setIndex, reportedReps, heartRate, recording)
         if (restTelemetry) sendRestTelemetry(live, state, periodicRest, critical)
