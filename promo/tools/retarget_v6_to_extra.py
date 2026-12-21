@@ -32,7 +32,7 @@ from mathutils import Matrix, Quaternion, Vector
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(THIS_DIR, "..", ".."))
-V6_BLEND = os.path.join(REPO_ROOT, "promo", "models", "v6.blend")
+V6_BLEND = os.path.join(REPO_ROOT, "promo", "models", "v6_reel.blend")
 MALE_BLEND = os.path.join(REPO_ROOT, "promo", "cast", "src_figure_copy.blend")
 FEMALE_BLEND = os.path.join(REPO_ROOT, "promo", "models", "extra_female.blend")
 LOCOMOTION_JSON = os.path.join(REPO_ROOT, "promo", "poses", "v6_locomotion.json")

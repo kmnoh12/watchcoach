@@ -234,6 +234,16 @@ def resolve_fit(arm, body=None, profile=None):
     """Return `(profile_name, fit_dict)` for an armature."""
     if isinstance(profile, dict):
         return profile.get("family", "custom"), dict(profile)
+    body = body or find_body_mesh(arm)
+    if body is not None and body.data.get("reels_head"):
+        metrics = measure_head(arm, body)
+        fit = fit_from_head(metrics)
+        # Clear the forehead at the low edge of the bill, not just the band centre.
+        fit["cap_rx"] += .003
+        fit["cap_ry"] += .008
+        fit["cap_p"] = 3.3
+        fit["family"] = "reels_head_v2"
+        return "reels_head_v2", fit
     if isinstance(profile, str) and profile in MODEL_FITS:
         return profile, dict(MODEL_FITS[profile])
 
@@ -465,7 +475,17 @@ def build_cap(collection, head, fit=None, *, prefix="", with_varsity_w=True):
             for i in range(count):
                 j = (i + 1) % count
                 bm.faces.new((a[i], a[j], b[j], b[i]))
-        bm.faces.new(loops[0]).material_index = bottom_index
+        if fit.get("family") == "reels_head_v2" and base_name == "Soft six panel cap":
+            # A closed flat underside would cut straight through the skull.
+            centre = Vector((0, cap_cy, cap_zb))
+            inner = [[bm.verts.new(centre + (pt - centre) * .992) for pt in row] for row in rings]
+            for a, b in zip([loops[0]] + inner, inner):
+                for i in range(count):
+                    j = (i + 1) % count
+                    bm.faces.new((a[i], b[i], b[j], a[j]))
+            bm.faces.new(inner[-1])
+        else:
+            bm.faces.new(loops[0]).material_index = bottom_index
         bm.faces.new(loops[-1])
         _ensure_outward_normals(bm)
         _assign_box_uv(bm)

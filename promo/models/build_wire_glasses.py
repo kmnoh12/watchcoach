@@ -23,7 +23,8 @@ PROMO = MODELS.parent
 ASSET = MODELS / "wire_glasses.blend"
 PREVIEW = PROMO.parent / "work" / "wire_glasses_preview"
 CAST = PROMO / "cast" / "cast_library.blend"
-BRIDGE = Vector((0, -0.197, 1.663))  # Extra_red rig space, rest pose
+BRIDGE = Vector((0, -0.202, 1.663))  # Extra_red rig space, rest pose
+FRAME_WIDTH_SCALE = 1.095  # clear the temples of the reels head
 EYE_Z = 1.646  # Design landmark for a faceless character
 RIM_RADIUS = 0.0013
 RIM_STEPS = 36
@@ -157,6 +158,7 @@ def build(forma, cad_preview):
     root["axis"] = "-Y front, +Z up; collection origin is bridge center"
     root["Extra_red_bridge_rig_space_m"] = list(BRIDGE)
     root["Extra_red_eye_height_m"] = EYE_Z
+    root.scale.x = FRAME_WIDTH_SCALE
 
     silver, _ = material("WireGlass • Satin silver", (0.53, 0.57, 0.62), 0.88, 0.24)
     pads, shader = material("WireGlass • Clear smoke silicone", (0.34, 0.31, 0.30), 0, 0.30)
@@ -244,7 +246,7 @@ def fit_and_render(root, parts):
     bpy.context.view_layer.update()
 
     head = rig.data.bones["head"]
-    bridge_in_rig = Matrix.Translation(BRIDGE)
+    bridge_in_rig = Matrix.Translation(BRIDGE) @ Matrix.Diagonal((FRAME_WIDTH_SCALE, 1, 1, 1))
     root.parent = rig
     root.parent_type = "BONE"
     root.parent_bone = head.name

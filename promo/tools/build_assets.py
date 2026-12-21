@@ -213,9 +213,10 @@ def step_cast():
     xs = [-2.4, -1.45, 1.45, 2.4, 3.35]
     extras = []
     for x, r in zip(xs, roles):
-        a = W.add_extra(r, None, (x, 0.3, 0), 0, heights[r], girth[r])
+        a = W.add_extra(r, None, (x, 0.3, 0), 0, heights[r], girth[r], defer_head=r in morphs)
         if r in morphs:
             _morph_extra_body(a, morphs[r])
+            W.head_v2.apply(bpy.data.objects[a.name + "_Body"])
             W.cast_rig().bind(a)
         if r == "red":
             _apply_compression_top(a)

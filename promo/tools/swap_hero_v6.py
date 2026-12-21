@@ -2,7 +2,7 @@
 
   blender -b <file.blend> --factory-startup -P tools/swap_hero_v6.py
 
-V6 (models/v6.blend) is the V5 body with the rebuilt hands and the left-wrist watch fitted to the new wrist.
+V6 (models/v6_reel.blend) is the V5 body with the rebuilt hands and the left-wrist watch fitted to the new wrist.
 Only the hero's body mesh and the watch meshes change: the rig, its poses and animation, everything parented to it
 (cap, phone, ...), materials, object names and the scene stay as they were. The 52-bone rest pose must match V6;
 the script stops without saving if it does not. It also turns the hero's left-finger curl the right way (see
@@ -13,7 +13,7 @@ import sys
 
 import bpy
 
-V6 = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "models", "v6.blend")
+V6 = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "models", "v6_reel.blend")
 PARTS = ("Watch_Case", "Watch_Strap", "Watch_Display", "Watch_ButtonA", "Watch_ButtonB", "Watch_Buckle")
 
 
@@ -62,7 +62,9 @@ def fix_left_fingers(hero):
 
 
 def main():
-    heroes = [o for o in bpy.data.objects if o.type == "ARMATURE" and o.data.name.startswith("V5_CommonRig")]
+    heroes = [o for o in bpy.data.objects if o.type == "ARMATURE"
+              and o.data.name.startswith("V5_CommonRig")
+              and not o.name.lower().startswith("trainer_188")]
     if not heroes:
         print("SWAP no hero")
         return

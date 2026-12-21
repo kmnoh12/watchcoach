@@ -425,6 +425,8 @@ def build_grandpa_blend():
     body.data.materials.append(mat)
 
     reshape_grandpa(arm, body)
+    import head_v2
+    head_v2.apply(body)
     SF.CastRig().bind(arm, body)
 
     SF.clear_pose(arm)

@@ -24,9 +24,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOLS = os.path.join(ROOT, "tools")
 sys.path.insert(0, os.path.join(TOOLS, "vendor"))
 PARTS = os.path.join(ROOT, "parts")
-HERO_SRC = os.path.join(ROOT, "models", "v6.blend")  # V6 base model: V5 body, new hands, left-wrist watch
+HERO_SRC = os.path.join(ROOT, "models", "v6_reel.blend")  # V6 base model: V5 body, new hands, left-wrist watch
 EXTRA_SRC = os.path.join(ROOT, "cast", "src_figure_copy.blend")  # original low-poly man (figure.blend copy)
 from cast_rig import CastRig, SCHEMA
+import head_v2
 
 POSE_LIB = os.path.join(ROOT, "poses", "pose_library.json")
 KFONT = os.path.join(PARTS, "fonts", "NanumGothic-Bold.ttf")
@@ -1672,7 +1673,7 @@ def cast_rig():
     return _CAST_RIG
 
 
-def add_extra(role="red", name=None, loc=(0, 0, 0), face_deg=0.0, height=1.0, girth=1.0):
+def add_extra(role="red", name=None, loc=(0, 0, 0), face_deg=0.0, height=1.0, girth=1.0, *, defer_head=False):
     """Create one role-colored extra with the shared 52-bone motion controls."""
     c = coll("CAST")
     r = ROLES[role]
@@ -1700,6 +1701,8 @@ def add_extra(role="red", name=None, loc=(0, 0, 0), face_deg=0.0, height=1.0, gi
     if abs(width - 1.0) > 1e-6:
         body.data.transform(Matrix.Diagonal((width, width, 1.0, 1.0)))
     arm.scale = (height, height, height)
+    if not defer_head:
+        head_v2.apply(body)
     cast_rig().bind(arm, body)
     arm["wc_kind"] = "extra"
     arm["wc_role"] = role

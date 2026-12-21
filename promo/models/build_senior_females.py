@@ -925,12 +925,15 @@ def build_character_blend(profile, out_blend, rgba):
     body.data.materials.append(mat)
 
     reshape_body(arm, body, profile)
+    import head_v2
+    head_v2.apply(body)
     CastRig().bind(arm, body)
 
     if profile == "ajumma":
         hair = build_ajumma_bob_hair(arm, body)
     else:
         hair = build_grandma_perm_hair(arm, body)
+    head_v2.seat_hair(body, hair)
 
     clear_pose(arm)
     os.makedirs(os.path.dirname(out_blend), exist_ok=True)

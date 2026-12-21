@@ -338,6 +338,9 @@ def build(out_path=OUT_BLEND):
     # 1. App aqua #63d6de monochrome material matching V6 hero
     for p in body.data.polygons:
         p.use_smooth = False
+    import head_v2
+    head_v2.normalize_rookie(body)
+    head_v2.apply(body)
     W.apply_hero_viewer_material(body, "Hero_Rookie")
     # Clean box UV so asset QA passes cleanly on body too
     bm = bmesh.new()

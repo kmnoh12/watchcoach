@@ -554,8 +554,11 @@ def main():
     female_body.data.materials.append(f_mat)
 
     reshape_female(female_arm, female_body)
+    import head_v2
+    head_v2.apply(female_body)
     CastRig().bind(female_arm, female_body)
     hair_obj = build_lowpoly_ponytail(female_arm, female_body)
+    head_v2.seat_hair(female_body, hair_obj)
 
     # Save clean standalone blend containing ONLY Extra_female + Extra_female_Body + Extra_female_Hair
     scene.collection.objects.unlink(male_arm)
