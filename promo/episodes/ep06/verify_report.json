@@ -1,0 +1,85 @@
+{
+  "max_lean_deg": 54.0,
+  "max_hand_to_cable_mm": {
+    "left": 2.3,
+    "left_frame": 115,
+    "right": 2.3,
+    "right_frame": 44
+  },
+  "cable_span_m": {
+    "left_min": 0.375,
+    "left_max": 0.854,
+    "right_min": 0.375,
+    "right_max": 0.854
+  },
+  "max_loop_matrix_diff": 0.0,
+  "torso_proximity_hits": [],
+  "min_ankle_z_m": 0.0957,
+  "cast_rig_audits": {
+    "1": {
+      "vertices": 2452,
+      "polygons": 2296,
+      "unweighted": 0,
+      "unnormalized": 0,
+      "scaled_bones": 0,
+      "edge_p99": 1.18,
+      "edge_max": 1.431,
+      "worst_edge": [
+        1769,
+        2242
+      ]
+    },
+    "42": {
+      "vertices": 2452,
+      "polygons": 2296,
+      "unweighted": 0,
+      "unnormalized": 0,
+      "scaled_bones": 0,
+      "edge_p99": 1.182,
+      "edge_max": 1.427,
+      "worst_edge": [
+        1769,
+        2242
+      ]
+    },
+    "52": {
+      "vertices": 2452,
+      "polygons": 2296,
+      "unweighted": 0,
+      "unnormalized": 0,
+      "scaled_bones": 0,
+      "edge_p99": 1.182,
+      "edge_max": 1.427,
+      "worst_edge": [
+        1769,
+        2242
+      ]
+    },
+    "74": {
+      "vertices": 2452,
+      "polygons": 2296,
+      "unweighted": 0,
+      "unnormalized": 0,
+      "scaled_bones": 0,
+      "edge_p99": 1.186,
+      "edge_max": 1.431,
+      "worst_edge": [
+        1769,
+        2242
+      ]
+    },
+    "120": {
+      "vertices": 2452,
+      "polygons": 2296,
+      "unweighted": 0,
+      "unnormalized": 0,
+      "scaled_bones": 0,
+      "edge_p99": 1.18,
+      "edge_max": 1.431,
+      "worst_edge": [
+        1769,
+        2242
+      ]
+    }
+  }
+}
