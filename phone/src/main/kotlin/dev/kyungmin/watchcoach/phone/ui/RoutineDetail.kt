@@ -92,6 +92,8 @@ fun RoutineDetailScreen(
     /** Running workout clock shown at the right of the title row; null when no workout runs. */
     elapsedSeconds: (() -> Long)? = null,
     paused: Boolean = false,
+    /** Three-dot menu at the far right of the title row while a workout runs; null hides it. */
+    onMore: (() -> Unit)? = null,
 ) {
     val list = remember { mutableStateListOf<RoutineRowUi>().apply { addAll(rows) } }
     var draggedKey by remember { mutableStateOf<Int?>(null) }
@@ -133,6 +135,11 @@ fun RoutineDetailScreen(
                                 fontSize = 20.sp, fontWeight = FontWeight.Medium,
                                 modifier = Modifier.padding(end = 4.dp),
                             )
+                        }
+                        if (onMore != null) {
+                            Box(Modifier.size(44.dp, 58.dp).pressable(onMore), contentAlignment = Alignment.Center) {
+                                KIcon(KIcon.Dots, KColors.Muted, size = 24.dp, contentDescription = "운동 메뉴")
+                            }
                         }
                     }
                     Spacer(Modifier.height(18.dp))
