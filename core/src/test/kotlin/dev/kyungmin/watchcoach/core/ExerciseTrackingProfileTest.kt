@@ -14,6 +14,7 @@ class ExerciseTrackingProfileTest {
             "straight_arm_pulldown", "cable_front_raise", "single_arm_cable_front_raise"),
         "cycle-axis-return-family-v18" to setOf("incline_push_up"),
         "press-return-family-v9" to setOf("machine_dip"),
+        "pull-return-family-v7" to setOf("lat_pull_down", "one_arm_lat_pull_down"),
     )
 
     @Test
@@ -144,7 +145,7 @@ class ExerciseTrackingProfileTest {
         )
         assertEquals(3, output.result.phoneReanalyzedReps)
         assertEquals(3, output.events.size)
-        assertEquals("pull-return-family-v5", output.result.algorithmVersion)
+        assertEquals("pull-return-family-v7", output.result.algorithmVersion)
         assertEquals(CapabilityTier.B_AUTO_COUNT_LIMITED_METRICS, output.result.capabilityTier)
         assertTrue(output.result.signalQuality != null)
     }

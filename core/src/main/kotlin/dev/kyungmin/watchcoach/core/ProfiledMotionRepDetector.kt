@@ -47,7 +47,7 @@ enum class MotionFamily {
         (this == FLEXION_EXTENSION && id == "flexion-extension-pose-v4") ||
         (this == PRESS_RETURN && id in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6",
             "press-return-family-v7", "press-return-family-v9")) ||
-        (this == PULL_RETURN && id in setOf("pull-return-family-v4", "pull-return-family-v6")) ||
+        (this == PULL_RETURN && id in setOf("pull-return-family-v4", "pull-return-family-v6", "pull-return-family-v7")) ||
         (this == MULTI_AXIS_RETURN && id == "multi-axis-return-family-v5") ||
         (this == ARC_RETURN && id == "arc-return-family-v1") ||
         (this == TRANSLATION_PRESS_RETURN && id in setOf(MachineBenchPressPath.ID, MachineBenchPressPath.V2_ID, MachineBenchPressPath.LEGACY_ID, "translation-press-return-family-v1",
@@ -161,7 +161,7 @@ class ProfiledMotionRepDetector(
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId == "dumbbell_lateral_raise" ->
                 "cycle-axis-return-family-v19"
             family == MotionFamily.MULTI_AXIS_RETURN && exerciseId == "machine_reverse_fly" -> "multi-axis-return-family-v5"
-            family == MotionFamily.PULL_RETURN && exerciseId == "lat_pull_down" -> "pull-return-family-v6"
+            family == MotionFamily.PULL_RETURN && exerciseId in RETURN_POSE_PULLDOWNS -> "pull-return-family-v7"
             family == MotionFamily.CYCLE_AXIS_RETURN && (exerciseId == "goblet_squat" || exerciseId in TORSO_LOADED_SQUATS) ->
                 "cycle-axis-return-family-v16"
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in PREPARED_PULL_AND_RAISE_RETURNS ->
@@ -172,6 +172,9 @@ class ProfiledMotionRepDetector(
                 "press-return-family-v9"
             else -> family.sharedAlgorithmId
         }
+
+        /** Pull v7: a return that does not end in the set's own top-of-rep wrist pose waits for the next rep to count. */
+        private val RETURN_POSE_PULLDOWNS = setOf("lat_pull_down", "one_arm_lat_pull_down")
 
         private val BAR_PULL_UPS = setOf("pull_up", "weighted_pull_up", "neutral_grip_pull_up", "assisted_pull_up")
 
@@ -328,14 +331,16 @@ class ProfiledMotionRepDetector(
     private val excursionCounter = if (press == null && !legacyLobes &&
         (algorithmId == profile.family.sharedAlgorithmId ||
             profile.family == MotionFamily.PRESS_RETURN && algorithmId in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6", "press-return-family-v7", "press-return-family-v9") ||
-            profile.family == MotionFamily.PULL_RETURN && algorithmId in setOf("pull-return-family-v4", "pull-return-family-v6") ||
+            profile.family == MotionFamily.PULL_RETURN && algorithmId in setOf("pull-return-family-v4", "pull-return-family-v6", "pull-return-family-v7") ||
             profile.family == MotionFamily.MULTI_AXIS_RETURN && algorithmId == "multi-axis-return-family-v5") &&
         profile.family in setOf(MotionFamily.PULL_RETURN, MotionFamily.MULTI_AXIS_RETURN, MotionFamily.PRESS_RETURN)
     ) ExcursionRepDetector(profile, handwardX,
         // v5: a lifter-ended pulldown set counts the last return already past halfway (ENGINE_COMPLAINTS #3).
-        countSetEndReturn = algorithmId in setOf("pull-return-family-v5", "pull-return-family-v6") && profile.family == MotionFamily.PULL_RETURN,
+        countSetEndReturn = algorithmId in setOf("pull-return-family-v5", "pull-return-family-v6", "pull-return-family-v7") && profile.family == MotionFamily.PULL_RETURN,
         stabilizeReverseFlyStart = algorithmId == "multi-axis-return-family-v5",
-        requireActiveSetEndReturn = algorithmId == "pull-return-family-v6",
+        requireActiveSetEndReturn = algorithmId in setOf("pull-return-family-v6", "pull-return-family-v7"),
+        // v7: an end-of-set motion that does not finish back in the set's top-of-rep pose is not counted (2026-12-21).
+        requireReturnPose = algorithmId == "pull-return-family-v7",
     ) else null
     private val cueScheduler = UnifiedCueScheduler(
         family = profile.family,
