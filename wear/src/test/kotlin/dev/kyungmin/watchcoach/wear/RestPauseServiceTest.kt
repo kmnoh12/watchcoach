@@ -70,4 +70,22 @@ class RestPauseServiceTest {
         } finally { controller.destroy() }
     }
 
+    /** A workout that opens with the ten-second countdown: nothing is counted until the phone starts the first set. */
+    @Test fun aNewSessionCanOpenWithACountdownAndThenStartItsFirstSet() {
+        val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+        try {
+            val service = controller.get()
+            val end = System.currentTimeMillis() + 10_000L
+            service.onStartCommand(command("SYNC", 1).putExtra("syncPhase", "RESTING").putExtra("restSeconds", 10)
+                .putExtra("restEndAtMs", end), 0, 1)
+            assertTrue(state().getBooleanExtra("resting", false))
+            assertFalse(state().getBooleanExtra("running", true))
+            assertEquals(end, state().getLongExtra("restEndAtMs", 0L))
+            assertEquals("rest-session", state().getStringExtra("session"))
+            service.onStartCommand(command("SET", 2), 0, 2)
+            assertFalse(state().getBooleanExtra("resting", true))
+            assertTrue(state().getBooleanExtra("running", false))
+            assertEquals(0, state().getIntExtra("reps", -1))
+        } finally { controller.destroy() }
+    }
 }

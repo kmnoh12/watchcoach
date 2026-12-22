@@ -445,7 +445,7 @@ fun ActiveWorkoutScreen(
                         ) {
                             // Reads bottom to top, like the label on a book spine.
                             Text(
-                                "휴식 ${if (rest.resting || rest.pausedRest) rest.leftSeconds else idleRestSeconds}초",
+                                "${if (rest.preparing) "준비" else "휴식"} ${if (rest.resting || rest.pausedRest) rest.leftSeconds else idleRestSeconds}초",
                                 color = if (rest.resting) KColors.Sage else KColors.Soft,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
@@ -643,6 +643,7 @@ private fun ExercisePage(
         model.isPreview -> "운동 계획 · ${exercise.sets.size}세트"
         restingSetIndex != null -> "${exercise.sets.getOrNull(restingSetIndex)?.label ?: "-"}세트 후 휴식"
         currentSet == null || currentSet.completed -> "완료 ${exercise.completedWorkSets} / ${exercise.workSetCount}세트"
+        model.preparing -> if (currentSet.warmup) "웜업 준비" else "${currentSet.label}세트 준비"
         currentSet.warmup -> "웜업"
         else -> "${currentSet.label}세트 진행 중"
     }

@@ -28,6 +28,7 @@ import dev.kyungmin.watchcoach.phone.ANALYSIS_ESTIMATE_NOTE
 import dev.kyungmin.watchcoach.phone.WorkoutData
 import dev.kyungmin.watchcoach.phone.WorkoutRecord
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -237,6 +238,25 @@ class ScreenshotTest {
             workoutModel(true), noActions(),
             LiveLine("Watch8 연결됨", "t"), LiveLine("휴식 중 · 10/10회 · 심박 98bpm", "t"),
         ) { android.view.View(context) }
+    }
+
+    /** Ten seconds to get ready before the first set: the rest bar counts down under its own name. */
+    @Test
+    fun workoutStartCountdown() {
+        val now = System.currentTimeMillis()
+        val base = workoutModel(false)
+        val first = base.exercises[0].let { ex -> ex.copy(performedReps = 0, completedWorkSets = 0, currentSetIndex = 0, volumeDone = 0,
+            sets = ex.sets.map { it.copy(completed = false) }) }
+        shot("workout_countdown") {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            ActiveWorkoutScreen(
+                base.copy(startedAtMs = now, exercises = listOf(first), restStartAtMs = now, restEndAtMs = now + 10_000L,
+                    nextSetText = "다음: 랫풀다운 1세트", preparing = true), noActions(),
+                LiveLine("Watch8 연결됨", "t"), LiveLine("심박 98bpm", "t"),
+            ) { android.view.View(context) }
+        }
+        compose.onNodeWithText("시작 준비").assertExists()
+        compose.onNodeWithText("1세트 준비").assertExists()
     }
 
     private fun overlayShot(name: String, sheet: Boolean, content: @androidx.compose.runtime.Composable (() -> Unit) -> Unit) {

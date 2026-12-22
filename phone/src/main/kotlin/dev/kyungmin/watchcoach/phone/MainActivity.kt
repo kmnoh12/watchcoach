@@ -71,6 +71,7 @@ import dev.kyungmin.watchcoach.core.ExerciseSubstitutes
 import dev.kyungmin.watchcoach.core.ExerciseTaxonomy
 import dev.kyungmin.watchcoach.core.SetInsight
 import dev.kyungmin.watchcoach.core.SubstituteCandidate
+import dev.kyungmin.watchcoach.core.StartCountdown
 import dev.kyungmin.watchcoach.core.Supersets
 import dev.kyungmin.watchcoach.phone.ui.HistoryUi
 import dev.kyungmin.watchcoach.phone.ui.RecentLogUi
@@ -1776,9 +1777,26 @@ class MainActivity : ComponentActivity() {
             return
         }
         activeWorkout = workout
+        // Time to get to the machine. Starting by checking off a set needs none: that set is already done.
+        val countdown = onStarted == null
+        if (countdown) {
+            val now = System.currentTimeMillis()
+            workout.phase = WorkoutPhase.RESTING
+            activeRestStartAtMs = now
+            activeRestEndAtMs = now + StartCountdown.SECONDS * 1_000L
+            pausedRestRemainingMs = 0L
+        }
         if (!persistActiveWorkout(workout)) {
             activeWorkout = restoreActiveWorkout()
             if (activeWorkout != null) showActiveWorkout()
+            return
+        }
+        if (countdown) {
+            pendingWatchStartPayload = null
+            restCueTracker.onRestState(workout.sessionId, null, workout.phase, false, activeRestEndAtMs, activeRestStartAtMs)
+            resyncActiveWorkoutToWatch(workout)
+            activeLiveStatus?.text = if (watchUiReady) "워치 앱 준비 완료 · 운동 시작" else "워치 앱을 열어 주세요"
+            showActiveWorkout()
             return
         }
         val first = workout.routine.exercises.getOrNull(safeExerciseIndex)
@@ -2327,6 +2345,8 @@ class MainActivity : ComponentActivity() {
             nextSetText = nextText,
             supersetRestSeconds = supersetRest?.first,
             supersetMove = supersetRest?.second == true,
+            preparing = activeWorkout === workout && workout.lastCompletedSetKey == null &&
+                (activeRestEndAtMs > 0L || pausedRestRemainingMs > 0L),
             recordBanner = recordBannerFor(workout),
             restingSet = if (activeWorkout === workout && (activeRestEndAtMs > 0L || pausedRestRemainingMs > 0L)) {
                 workout.routine.exercises.flatMapIndexed { exerciseIndex, exercise ->
@@ -2610,6 +2630,8 @@ class MainActivity : ComponentActivity() {
                     }
                     return
                 }
+                // Checking the first set off during the countdown means it is done: no need to wait the countdown out.
+                if (sessionStore.loadActive().getOrNull()?.let(StartCountdown::isRunning) == true) onSkipRest()
                 requestSetCompletion(workout, routineExercise, setIndex, plannedSet)
             } else {
                 beginWorkoutEdit(workout)
@@ -2841,6 +2863,7 @@ class MainActivity : ComponentActivity() {
 
         val live = LivePanelText.of(phase, reps, targetReps, heartRate)
             .copy(set = observed.exerciseIndex to observed.setIndex)
+            .let { if (phase == "RESTING" && workout.lastCompletedSetKey == null) it.copy(title = "시작 준비") else it }
         lastWearLiveSessionId = sessionId
         lastWearLive = live
         activeLiveStatus?.apply {
@@ -4304,7 +4327,8 @@ class MainActivity : ComponentActivity() {
             System.currentTimeMillis(),
         )
         if (snapshot.phase == WorkoutPhase.RESTING && snapshot.restEndAtMs > 0L) {
-            val restSeconds = Supersets.restingSet(snapshot)?.takeIf { it.superset != null }?.let { Supersets.restSeconds(snapshot, it) }
+            val restSeconds = if (StartCountdown.isRunning(snapshot)) StartCountdown.SECONDS
+                else Supersets.restingSet(snapshot)?.takeIf { it.superset != null }?.let { Supersets.restSeconds(snapshot, it) }
                 ?: routine.exercises.getOrNull(snapshot.exerciseIndex)?.restSeconds ?: 0
             activeRestStartAtMs = snapshot.restEndAtMs - restSeconds * 1_000L
         }
@@ -4390,7 +4414,7 @@ class MainActivity : ComponentActivity() {
         activeRestStartAtMs = if (snapshot.restEndAtMs > 0L) {
             val completedRest = snapshot.plannedSets.firstOrNull {
                 SetIdentity.completionKey(snapshot.sessionId, it) == snapshot.lastCompletedSetKey
-            }?.let { Supersets.restSeconds(snapshot, it) } ?: 90
+            }?.let { Supersets.restSeconds(snapshot, it) } ?: if (StartCountdown.isRunning(snapshot)) StartCountdown.SECONDS else 90
             snapshot.restEndAtMs - completedRest * 1_000L
         } else 0L
         workout.lastSequence = snapshot.lastSequence

@@ -52,7 +52,9 @@ import androidx.compose.ui.unit.sp
 import java.util.Locale
 
 /** Rest state derived from the model at a given clock time. */
-data class RestClock(val resting: Boolean, val pausedRest: Boolean, val leftMs: Long, val totalMs: Long) {
+data class RestClock(val resting: Boolean, val pausedRest: Boolean, val leftMs: Long, val totalMs: Long,
+    /** Counting down to the first set instead of resting after one. */
+    val preparing: Boolean = false) {
     val leftSeconds: Int get() = ((leftMs + 999L) / 1000L).toInt()
     val fraction: Float get() = if (totalMs <= 0L) 0f else (leftMs.toFloat() / totalMs).coerceIn(0f, 1f)
 
@@ -60,11 +62,11 @@ data class RestClock(val resting: Boolean, val pausedRest: Boolean, val leftMs: 
         fun of(model: WorkoutUiModel, now: Long): RestClock = when {
             model.restEndAtMs > 0L -> {
                 val total = (model.restEndAtMs - model.restStartAtMs).coerceAtLeast(1L)
-                RestClock(true, false, (model.restEndAtMs - now).coerceAtLeast(0L), total)
+                RestClock(true, false, (model.restEndAtMs - now).coerceAtLeast(0L), total, model.preparing)
             }
             model.pausedRestRemainingMs > 0L -> {
-                val total = (model.supersetRestSeconds ?: model.exercises.getOrNull(model.exerciseIndex)?.restSeconds ?: 0) * 1000L
-                RestClock(false, true, model.pausedRestRemainingMs, total.coerceAtLeast(model.pausedRestRemainingMs))
+                val total = (dev.kyungmin.watchcoach.core.StartCountdown.SECONDS.takeIf { model.preparing } ?: model.supersetRestSeconds ?: model.exercises.getOrNull(model.exerciseIndex)?.restSeconds ?: 0) * 1000L
+                RestClock(false, true, model.pausedRestRemainingMs, total.coerceAtLeast(model.pausedRestRemainingMs), model.preparing)
             }
             else -> RestClock(false, false, 0L, 0L)
         }
@@ -79,7 +81,7 @@ fun RestStrip(rest: RestClock, idleSeconds: Int, onExpand: () -> Unit) {
         Modifier.fillMaxWidth().background(KColors.Surface).tapClickable { onExpand() }.padding(horizontal = 14.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("휴식", color = KColors.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Text(if (rest.preparing) "시작 준비" else "휴식", color = KColors.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
         Text(
             "${if (rest.resting || rest.pausedRest) rest.leftSeconds else idleSeconds}초",
             color = if (rest.resting) KColors.Sage else KColors.Soft,
@@ -124,7 +126,7 @@ fun RestBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f).tapClickable { onExpand() }) {
-                Text(if (active) "휴식 시간" else "세트 후 휴식", color = KColors.Soft, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                Text(if (rest.preparing) "시작 준비" else if (active) "휴식 시간" else "세트 후 휴식", color = KColors.Soft, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 Row(verticalAlignment = Alignment.Bottom) {
                     FlipText((if (active) rest.leftSeconds else idleSeconds).toString(), 26.sp, KColors.White)
                     Text(" 초", color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.Medium)
@@ -192,7 +194,7 @@ fun ExpandedRestPanel(
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("휴식", color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    Text(if (rest.preparing) "시작 준비" else "휴식", color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                     Box(Modifier.tapClickable { onClose() }.padding(8.dp)) { KIcon(KIcon.Close, KColors.Muted, size = 22.dp) }
                 }
                 Spacer(Modifier.height(16.dp))
@@ -276,7 +278,7 @@ fun ExpandedRestPanel(
                                 Box(Modifier.width(38.dp).height(4.dp).clip(KShape.Control).background(KColors.Faint))
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        if (active) "휴식 중" else "세트 후 휴식",
+                                        if (rest.preparing) "시작 준비" else if (active) "휴식 중" else "세트 후 휴식",
                                         color = KColors.White,
                                         fontSize = 18.sp,
                                         fontWeight = FontWeight.SemiBold,

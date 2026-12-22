@@ -274,6 +274,40 @@ class SupersetSessionTest {
         return saved
     }
 
+    @Test fun startingOnThePhoneCountsDownTenSecondsThenOpensTheFirstSet() {
+        onScreen { activity ->
+            val saved = openedRoutine(activity)
+            assertNotNull(call(activity, "toggleSupersetChain", saved, 0, null))
+            val before = System.currentTimeMillis()
+            call(activity, "startWorkout", saved, 0, 0, null)
+            val started = stored()
+            assertTrue(StartCountdown.isRunning(started))
+            assertTrue(started.restEndAtMs - before in 10_000L..12_000L)
+            val model = model(activity)
+            assertTrue(model.preparing)
+            assertEquals(10_000L, model.restEndAtMs - model.restStartAtMs)
+            tick(activity)
+            assertEquals("The page stays on the first exercise", 0,
+                model(activity).exerciseIndex)
+            PhoneSessionController(SessionStore(app)) { _, _ -> }.advanceRest(started.restEndAtMs).getOrThrow()
+            call(activity, "refreshActiveSession")
+            assertEquals(WorkoutPhase.WORKING, stored().phase)
+            assertEquals(started.plannedSets[0].setId, WorkoutSessionReducer.nextPendingSet(stored())!!.setId)
+            assertFalse(model(activity).preparing)
+        }
+    }
+
+    @Test fun theFirstSetCanBeCheckedOffDuringTheCountdown() {
+        onScreen { activity ->
+            call(activity, "startWorkout", openedRoutine(activity), 0, 0, null)
+            assertTrue(StartCountdown.isRunning(stored()))
+            actions(activity).onToggleSet(0, 0)
+            assertTrue(stored().plannedSets[0].completed)
+            assertEquals(WorkoutPhase.RESTING, stored().phase)
+            assertFalse(StartCountdown.isRunning(stored()))
+        }
+    }
+
     @Test fun aChainTappedBeforeTheWorkoutIsInThePlanTheWatchStarts() {
         onScreen { activity ->
             val saved = openedRoutine(activity)

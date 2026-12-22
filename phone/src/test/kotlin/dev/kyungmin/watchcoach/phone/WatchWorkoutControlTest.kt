@@ -18,6 +18,10 @@ class WatchWorkoutControlTest {
         paused = false, startedAtMs = 0, pausedSinceMs = 0, totalPausedMs = 0, lastSequence = 0,
         lastCompletedSetKey = null, captureStates = emptyMap())
 
+    private fun WatchWorkoutController.skipCountdown(offer: WatchWorkoutOffer, nowMs: Long) = assertEquals(WatchWorkoutControlStatus.APPLIED,
+        receive(WatchWorkoutControl("skip-countdown", WatchWorkoutAction.NEXT_SET, offer.sessionId, offer.setId, offer.attemptId).encode(), nowMs)
+            .getOrThrow().ack.status)
+
     @Test fun preparationDoesNotStartTheClockAndObservedRequestStartsTheFrozenPlanOnce() {
         val app = RuntimeEnvironment.getApplication(); val store = SessionStore(app)
         val offer = store.prepareForWatch(snapshot(), 100).getOrThrow()
@@ -29,10 +33,39 @@ class WatchWorkoutControlTest {
         assertEquals(WatchWorkoutControlStatus.APPLIED, controller.receive(command.encode(), 200).getOrThrow().ack.status)
         assertEquals(200L, store.loadActive().getOrThrow()!!.startedAtMs)
         assertNull(store.preparedForWatch(201).getOrThrow())
-        assertEquals("VERIFIED_PATTERN", WearSync.parse(sent.single { it.first == WearSync.PATH_COMMAND }.second)[18])
+        assertEquals("RESTING", WearSync.parse(sent.single { it.first == WearSync.PATH_COMMAND }.second)[11])
         assertEquals(WatchWorkoutControlStatus.DUPLICATE, WatchWorkoutController(app) { _, _ -> }
             .receive(command.encode(), 300).getOrThrow().ack.status)
         assertEquals(200L, store.loadActive().getOrThrow()!!.startedAtMs)
+        controller.skipCountdown(offer, 400)
+        assertEquals("VERIFIED_PATTERN", WearSync.parse(sent.last { it.first == WearSync.PATH_COMMAND }.second)[18])
+    }
+
+    @Test fun aWatchStartCountsDownTenSecondsBeforeTheFirstSet() {
+        val app = RuntimeEnvironment.getApplication(); val store = SessionStore(app)
+        val offer = store.prepareForWatch(snapshot(), 100).getOrThrow()
+        val sent = mutableListOf<List<String>>()
+        val controller = WatchWorkoutController(app) { path, value -> if (path == WearSync.PATH_COMMAND) sent += WearSync.parse(value) }
+        controller.receive(WatchWorkoutControl("start", WatchWorkoutAction.START_PREPARED, offer.sessionId, offer.setId,
+            offer.attemptId, offer.planHash).encode(), 200).getOrThrow()
+        val started = store.loadActive().getOrThrow()!!
+        assertTrue(StartCountdown.isRunning(started))
+        assertEquals(10_200L, started.restEndAtMs)
+        sent.single().let { assertEquals("SYNC", it[1]); assertEquals("10", it[8]); assertEquals("10200", it[9])
+            assertEquals("RESTING", it[11]); assertEquals("set-0", it[13]) }
+        // The wrist can hold the countdown and let it go again, like any rest.
+        val pause = WatchWorkoutControl("pause", WatchWorkoutAction.REST_PAUSE, offer.sessionId, "set-0", "attempt-0",
+            deltaSeconds = 0, restSeconds = 10, restEndAtMs = 0, seq = 1, pausedRestRemainingMs = 6_000)
+        assertEquals(WatchWorkoutControlStatus.APPLIED, controller.receive(pause.encode(), 4_200).getOrThrow().ack.status)
+        assertTrue(StartCountdown.isRunning(store.loadActive().getOrThrow()!!))
+        val resume = pause.copy(commandId = "resume", action = WatchWorkoutAction.REST_RESUME, restEndAtMs = 11_200,
+            pausedRestRemainingMs = null, seq = 2)
+        assertEquals(WatchWorkoutControlStatus.APPLIED, controller.receive(resume.encode(), 5_200).getOrThrow().ack.status)
+        assertNull(store.advanceAfterRest(11_199).getOrThrow())
+        val working = store.advanceAfterRest(11_200).getOrThrow()!!
+        assertEquals(WorkoutPhase.WORKING, working.phase)
+        assertEquals("set-0", WorkoutSessionReducer.nextPendingSet(working)!!.setId)
+        assertFalse(StartCountdown.isRunning(working))
     }
 
     @Test fun stalePlanCameraOwnershipAndExpiredOfferDoNotStartAWorkout() {
@@ -56,6 +89,7 @@ class WatchWorkoutControlTest {
         val controller = WatchWorkoutController(app) { _, _ -> }
         controller.receive(WatchWorkoutControl("start", WatchWorkoutAction.START_PREPARED, offer.sessionId,
             offer.setId, offer.attemptId, offer.planHash, "RIGHT", "INSIDE").encode(), 200).getOrThrow()
+        controller.skipCountdown(offer, 210)
         assertEquals(WorkoutWearingSelection("RIGHT", "INSIDE"), WorkoutWearingStore(app).selection(offer.sessionId).getOrThrow())
         store.applyManualSet(ManualSetCommand("count", offer.sessionId, "leg_press", 0, "set-0", "attempt-0", 0,
             0, ManualSetOperation.COMPLETE), 300).getOrThrow()
@@ -81,6 +115,7 @@ class WatchWorkoutControlTest {
             offer.setId, offer.attemptId, offer.planHash).encode(), 200).getOrThrow()
         fun control(id: String, action: WatchWorkoutAction, set: Int = 0) =
             WatchWorkoutControl(id, action, offer.sessionId, "set-$set", "attempt-$set").encode()
+        controller.skipCountdown(offer, 210)
         assertEquals(WatchWorkoutControlStatus.STALE, controller.receive(control("early", WatchWorkoutAction.WORKOUT_RESUME), 250).getOrThrow().ack.status)
         assertEquals(WatchWorkoutControlStatus.APPLIED, controller.receive(control("pause", WatchWorkoutAction.WORKOUT_PAUSE), 300).getOrThrow().ack.status)
         store.loadActive().getOrThrow()!!.let { assertTrue(it.paused); assertEquals(WorkoutPhase.PAUSED, it.phase); assertEquals(300L, it.pausedSinceMs) }
@@ -101,6 +136,7 @@ class WatchWorkoutControlTest {
         val controller = WatchWorkoutController(app) { path, value -> sent += path to value }
         controller.receive(WatchWorkoutControl("start", WatchWorkoutAction.START_PREPARED, offer.sessionId,
             offer.setId, offer.attemptId, offer.planHash).encode(), 200).getOrThrow()
+        controller.skipCountdown(offer, 210)
         store.applyManualSet(ManualSetCommand("count", offer.sessionId, "leg_press", 0, "set-0", "attempt-0", 8,
             0, ManualSetOperation.COMPLETE), 300).getOrThrow()
         val adjust = WatchWorkoutControl("adjust", WatchWorkoutAction.REST_ADJUST, offer.sessionId, "set-1", "attempt-1",
@@ -245,6 +281,7 @@ class WatchWorkoutControlTest {
         val controller = WatchWorkoutController(app) { _, _ -> }
         controller.receive(WatchWorkoutControl("start", WatchWorkoutAction.START_PREPARED, offer.sessionId,
             offer.setId, offer.attemptId, offer.planHash).encode(), 200).getOrThrow()
+        controller.skipCountdown(offer, 210)
         store.applyManualSet(ManualSetCommand("count", offer.sessionId, "leg_press", 0, "set-0", "attempt-0", 8,
             0, ManualSetOperation.COMPLETE), 300).getOrThrow()
         val edit = WatchWorkoutControl("edit", WatchWorkoutAction.EDIT_SET, offer.sessionId, "", "",

@@ -89,7 +89,7 @@ class SessionStore(private val context: Context) {
                     val offer = preparedForWatch(nowMs).getOrThrow() ?: return@runCatching rejected(WatchWorkoutControlStatus.NO_PLAN)
                     if (command.sessionId != offer.sessionId || command.setId != offer.setId || command.attemptId != offer.attemptId ||
                         command.planHash != offer.planHash) return@runCatching rejected(WatchWorkoutControlStatus.STALE)
-                    WorkoutSnapshotCodec.decode(json.getString("snapshot")).copy(startedAtMs = nowMs)
+                    StartCountdown.begin(WorkoutSnapshotCodec.decode(json.getString("snapshot")).copy(startedAtMs = nowMs), nowMs)
                 }
                 WatchWorkoutAction.REST_ADJUST, WatchWorkoutAction.REST_PAUSE, WatchWorkoutAction.REST_RESUME, WatchWorkoutAction.EDIT_SET -> {
                     val editingCurrent = command.action == WatchWorkoutAction.EDIT_SET && command.which == "CURRENT"
@@ -111,9 +111,10 @@ class SessionStore(private val context: Context) {
                     val previous = current.plannedSets.singleOrNull {
                         SetIdentity.completionKey(current.sessionId, it) == current.lastCompletedSetKey && it.completed
                     }
-                    if (!editingCurrent && previous == null) return@runCatching rejected(WatchWorkoutControlStatus.STALE)
+                    // The countdown before the first set has no previous set; its timer and the coming set can still be changed.
+                    val countdown = StartCountdown.isRunning(current) && (restControl || command.which == "NEXT")
+                    if (!editingCurrent && previous == null && !countdown) return@runCatching rejected(WatchWorkoutControlStatus.STALE)
                     if (restControl) {
-                        requireNotNull(previous)
                         val seconds = requireNotNull(command.restSeconds)
                         // Watch rest changes are one-off: only the timer deadline below changes, never the sets' rest values.
                         val sets = current.plannedSets

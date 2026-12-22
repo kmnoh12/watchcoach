@@ -26,6 +26,8 @@ data class WorkoutUiModel(
     val supersetRestSeconds: Int? = null,
     /** The rest running now is only the move to the next exercise of the superset, whose page is already open. */
     val supersetMove: Boolean = false,
+    /** The timer running now is the countdown before the first set, not a rest. */
+    val preparing: Boolean = false,
 )
 
 data class ExerciseUi(

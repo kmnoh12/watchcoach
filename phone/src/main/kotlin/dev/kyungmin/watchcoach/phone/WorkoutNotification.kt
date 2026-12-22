@@ -70,7 +70,7 @@ internal data class WorkoutControlState(
         val countdown = workout.restEndAtMs.takeIf { resting && !workout.paused && it > 0 }
         val repChip = if (SetClock.isHold(set)) countText(set, false) else "$count/${set.targetReps}"
         val setTitle = "$name $number · ${if (SetClock.isHold(set)) repChip else "${repChip}회"}"
-        val restTitle = previous?.let { "$name $number 끝 · ${countText(it, true)}" } ?: "$name $number · 휴식"
+        val restTitle = previous?.let { "$name $number 끝 · ${countText(it, true)}" } ?: "$name $number · 준비"
         val restText = current?.let {
             val nextExercise = if (it.exerciseIndex == set.exerciseIndex) "" else it.exerciseName.ifBlank { it.exerciseId } + " "
             "다음 $nextExercise${it.setIndex + 1}세트 ${description(it, false).removeSuffix("회")}"
@@ -82,7 +82,7 @@ internal data class WorkoutControlState(
             else -> "워치가 세는 중"
         }
         val text = if (resting) {
-            if (workout.paused) "휴식 일시정지 · $restText" else restText
+            if (workout.paused) "${if (previous == null) "준비" else "휴식"} 일시정지 · $restText" else restText
         } else listOfNotNull(weight(set), workText).joinToString(" · ")
         val actions = when {
             workout.paused -> listOf(WorkoutNotificationAction.RESUME, WorkoutNotificationAction.REP_MORE, WorkoutNotificationAction.REP_LESS)

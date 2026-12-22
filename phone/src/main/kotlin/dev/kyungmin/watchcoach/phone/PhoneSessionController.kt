@@ -203,7 +203,8 @@ class PhoneSessionController(private val store: SessionStore, private val send: 
         }
         val restSeconds = snapshot.plannedSets.firstOrNull {
             SetIdentity.completionKey(snapshot.sessionId, it) == snapshot.lastCompletedSetKey
-        }?.let { Supersets.restSeconds(snapshot, it) } ?: target?.restSeconds ?: 90
+        }?.let { Supersets.restSeconds(snapshot, it) }
+            ?: StartCountdown.SECONDS.takeIf { StartCountdown.isRunning(snapshot) } ?: target?.restSeconds ?: 90
         val fields = WearSync.parse(command(snapshot, "SYNC",
             if (snapshot.phase == WorkoutPhase.RESTING || snapshot.pausedRestRemainingMs > 0) restSeconds else target?.let { Supersets.restSeconds(snapshot, it) } ?: 90)).toMutableList()
         while (fields.size < 13) fields.add("")
