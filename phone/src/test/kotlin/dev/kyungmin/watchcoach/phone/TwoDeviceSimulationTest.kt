@@ -78,10 +78,11 @@ class TwoDeviceSimulationTest {
         Do.LINK_OFF to 3, Do.LINK_ON to 5, Do.KILL_WATCH to 3, Do.KILL_PHONE to 3, Do.SETTLE to 9)
 
     private fun plan(seed: Int): List<Step> {
+        val length = if (seed % 5 == 0) 80 else 32
         val random = Random(seed)
         val all = weights.flatMap { (what, weight) -> List(weight) { what } }
         val start = listOf(Do.START, Do.START, Do.START_ON_WATCH, Do.START_BY_CHECK).random(random)
-        return listOf(Step(start, random.nextInt(1000))) + List(32) { Step(all.random(random), random.nextInt(1000)) } +
+        return listOf(Step(start, random.nextInt(1000))) + List(length) { Step(all.random(random), random.nextInt(1000)) } +
             Step(Do.SETTLE, 0) + Step(Do.FINISH, 0) + Step(Do.SETTLE, 0)
     }
 
@@ -106,7 +107,7 @@ class TwoDeviceSimulationTest {
     }
 
     @Test fun bothDevicesAgreeAndNothingIsLostWhateverTheLinkDoes() {
-        val seeds = System.getenv("SIM_SEEDS")?.split('-')?.let { it[0].toInt()..it.last().toInt() } ?: SEEDS
+        val seeds = System.getenv("SIM_SEEDS")?.split('-')?.let { (it[0].toInt()..it.last().toInt()).toList() } ?: SEEDS
         val out = System.getenv("SIM_OUT")?.let(::File)
         val failures = mutableListOf<String>()
         for (seed in seeds) {
@@ -117,11 +118,11 @@ class TwoDeviceSimulationTest {
             failures += "seed $seed: $error\n  $short"
             out?.appendText("=== ${failures.last()}\n${failure(seed, short)?.stackTraceToString()?.lines()?.take(14)?.joinToString("\n")}\n$last\n")
         }
-        out?.appendText("ran $seeds, failed ${failures.size}\n")
+        out?.appendText("ran ${seeds.first()}..${seeds.last()}, failed ${failures.size}\n")
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 
-    private companion object { val SEEDS = 1..12 }
+    private companion object { val SEEDS = (1..24) + listOf(98, 101, 233) }
 }
 
 /** The watch has its own storage although both apps live in one test process. */
@@ -131,7 +132,7 @@ private class WatchContext(base: Context) : ContextWrapper(base) {
     override fun getApplicationContext(): Context = this
 }
 
-private class TwoDevices(seed: Int) {
+private class TwoDevices(private val seed: Int) {
     private val app get() = RuntimeEnvironment.getApplication()
     private val watchContext = WatchContext(app)
     private val random = Random(seed * 31 + 7)
@@ -149,7 +150,10 @@ private class TwoDevices(seed: Int) {
     private val toWatchPaths = setOf(WearSync.PATH_COMMAND, WearSync.PATH_SET_ACK, WearSync.PATH_MANUAL_ACK, WearSync.PATH_WORKOUT_OFFER, WearSync.PATH_WORKOUT_CONTROL_ACK,
         WearSync.PATH_HEARTBEAT, WearSync.PATH_SET_RECORD, WearSync.PATH_PATTERN_PROFILE, WearSync.PATH_ACK_V3, WearSync.PATH_CLOCK_REQUEST, "/watchcoach/watch/overview")
 
+    private val fromThreads = java.util.concurrent.ConcurrentLinkedQueue<Pair<String, String>>()   // crash reports and the like
+
     private fun send(path: String, payload: String) {
+        if (Looper.myLooper() != Looper.getMainLooper()) { fromThreads += path to payload; return }
         val toWatch = path in toWatchPaths || path == WearSync.PATH_PAIR && payload.contains("phone")
         val fields = if (path == WearSync.PATH_LIVE) WearSync.parse(payload) else emptyList()
         if (fields.getOrNull(9) == "SET_COMPLETE") measured(fields)
@@ -280,6 +284,7 @@ private class TwoDevices(seed: Int) {
         while (now < until) {
             val step = (inFlight.minOfOrNull { it.at } ?: Long.MAX_VALUE).coerceIn(now + 10, now + 100).coerceAtMost(until) - now
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(step))
+            while (true) fromThreads.poll()?.let { (path, payload) -> send(path, payload) } ?: break
             startServices(); reapPhoneService(); deliver()
             follow(byUser = null)
         }
@@ -331,12 +336,16 @@ private class TwoDevices(seed: Int) {
         // Choosing another exercise or order may leave sets behind on purpose, also when one of them is deleted and brought back.
         if (before?.sessionId != current.sessionId || byUser?.what in setOf(Do.CHECK, Do.UNCHECK, Do.PAGE, Do.MOVE, Do.ADD, Do.DELETE_EXERCISE)) leftBehind += passedOver(current)
         else {
+            // A set taken back into an exercise that was left behind stays there with the others.
+            if (byUser?.what == Do.UNDO) leftBehind += passedOver(current).filter { id ->
+                current.plannedSets.any { it.setId in leftBehind && it.exerciseIndex == sets.getValue(id).exerciseIndex }
+            }
             val left = passedOver(current) - leftBehind
             if (left.isNotEmpty()) throw Broken("PASSED OVER: $left after $byUser")
         }
     }
     private fun describe(s: WorkoutSnapshot): String = "${s.phase} next=${WorkoutSessionReducer.nextPendingSet(s)?.let { short(it) }} end=${if (s.restEndAtMs > 0) (s.restEndAtMs - began) / 1000.0 else 0} left=${s.pausedRestRemainingMs} rev=${s.restRev}/${s.watchRestSeq} " +
-        s.plannedSets.joinToString(" ") { short(it) + (if (it.completed) "=${it.performedReps}" else "") + (it.superset?.let { g -> "($g)" } ?: "") }
+        s.plannedSets.joinToString(" ") { short(it) + (if (it.completed) "=${it.performedReps}" else if (it.unilateral?.holdsRest == true) "~${it.unilateral?.watchReps}" else "") + (it.superset?.let { g -> "($g)" } ?: "") }
     private fun short(set: PlannedSetSnapshot) = "${set.exerciseIndex}.${set.setIndex}/${set.setId.take(3)}/${set.attemptId.take(3)}"
 
     private fun disagreement(): String? {
@@ -356,6 +365,7 @@ private class TwoDevices(seed: Int) {
             snapshot.paused -> if (of("paused") != true || kotlin.math.abs(left - snapshot.pausedRestRemainingMs) > 1_500) differ("OTHER PHASE") else null
             snapshot.phase == WorkoutPhase.RESTING -> if (of("resting") != true) differ("OTHER PHASE")
                 else if (kotlin.math.abs(of("restEndAtMs") as Long - snapshot.restEndAtMs) > 1_500) differ("OTHER REST") else null
+            next?.unilateral?.holdsRest == true -> if (of("running") == true || (of("unilateralProgress") as UnilateralProgress?)?.stage != next.unilateral?.stage) differ("OTHER ARM") else null
             else -> if (of("running") != true) differ("OTHER PHASE") else null
         }
     }
@@ -372,7 +382,9 @@ private class TwoDevices(seed: Int) {
         val snapshot = saved()
         if (snapshot != null) counted.forEach { (attempt, of) ->
             val set = snapshot.plannedSets.firstOrNull { it.setId == of.first } ?: throw Broken("COUNT LOST: set ${of.first} of a counted attempt vanished")
-            if (!set.completed || set.attemptId != attempt || set.performedReps != of.second && !correcting)
+            // The first arm of a one-arm set is kept while the other one works.
+            val reps = if (set.unilateral?.holdsRest == true) set.unilateral?.watchReps else set.performedReps.takeIf { set.completed }
+            if (reps == null || set.attemptId != attempt || reps != of.second && !correcting)
                 throw Broken("COUNT LOST: watch counted ${of.second} for ${of.first.take(3)}/${attempt.take(3)}, phone has ${short(set)} ${set.completed} ${set.performedReps}")
         }
         counted.clear(); correcting = false
@@ -390,7 +402,7 @@ private class TwoDevices(seed: Int) {
     private fun freshRoutine(): WorkoutRoutine {
         fun item(id: String, sets: Int) = RoutineExercise(WorkoutData.catalog.first { it.id == id }, MutableList(sets) { PlannedSet(20.0, 8) }, 30)
         @Suppress("UNCHECKED_CAST") val routines = field(activity, "routines") as MutableList<WorkoutRoutine>
-        return WorkoutRoutine("sim", "시험", "", "", mutableListOf(item("dumbbell_curl", 3), item("cable_pushdown", 2), item("leg_press", 2)))
+        return WorkoutRoutine("sim", "시험", "", "", mutableListOf(item(if (seed % 3 == 0) "single_arm_dumbbell_curl" else "dumbbell_curl", 3), item(if (seed % 3 == 1) WorkoutData.catalog.first { it.kind == ExerciseKind.HOLD }.id else "cable_pushdown", 2), item("leg_press", 2)))
             .also { fresh -> routines.removeAll { it.id == "sim" }; routines.add(0, fresh) }
     }
 
@@ -448,7 +460,12 @@ private class TwoDevices(seed: Int) {
             }
             Do.REP, Do.SET -> {
                 val service = watch ?: return false
+                if ((field(service, "unilateralProgress") as UnilateralProgress?)?.stage == UnilateralStage.OTHER_SIDE_WORKING) {
+                    if (n % 3 == 0) pass(20_000) else control(if (n % 3 == 1) WatchWorkoutAction.COMPLETE_OTHER_SIDE else WatchWorkoutAction.FINISH_WATCH_SIDE_ONLY)
+                    return false
+                }
                 if (field(service, "running") != true) return false
+                if (field(service, "holdExercise") == true) { pass(n * 20L); control(WatchWorkoutAction.COMPLETE_MANUAL_SET); return false }
                 declared(service, "measurementReady").set(service, true)
                 val rep = WearWorkoutService::class.java.getDeclaredMethod("recordDetectedRep").apply { isAccessible = true }
                 repeat(if (step.what == Do.REP) 1 + n % 3 else 8 - n % 2) { if (watch === service && field(service, "running") == true) { rep.invoke(service); pass(1_200) } }
