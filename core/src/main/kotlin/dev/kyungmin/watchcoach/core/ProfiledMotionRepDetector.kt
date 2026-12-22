@@ -269,7 +269,8 @@ class ProfiledMotionRepDetector(
 
     private val poseCounter = if (profile.family == MotionFamily.FLEXION_EXTENSION)
         ReturnToPoseRepDetector(profile.minimumRepMs, pronationInvariant = profile.exerciseId in PRONATION_INVARIANT_POSES,
-            countShortReturns = algorithmId == "flexion-extension-pose-v6") else null
+            // The pronation-invariant tilt has no swing plane to tell a short return from handling, so it keeps the 20° return.
+            countShortReturns = algorithmId == "flexion-extension-pose-v6" && profile.exerciseId !in PRONATION_INVARIANT_POSES) else null
     private val verticalCounter = if (profile.family == MotionFamily.VERTICAL_PRESS_RETURN) VerticalPressRepDetector(profile) else null
     private val translationCounter = if (press == null && profile.family == MotionFamily.TRANSLATION_PRESS_RETURN)
         TranslationPressRepDetector(profile, rotateGravityByGyro = profile.exerciseId in GYRO_GRAVITY_PUSHDOWNS) else null

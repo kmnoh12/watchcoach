@@ -1,6 +1,7 @@
 package dev.kyungmin.watchcoach.core
 
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.acos
 import kotlin.math.exp
 import kotlin.math.max
@@ -43,6 +44,8 @@ internal class ReturnToPoseRepDetector(
     /** Lowest tilt since the peak (to within [SHORT_RETURN_STILL]), and when it was reached. */
     private var troughTilt = 0.0
     private var troughNs = 0L
+    /** Furthest this cycle's gravity tilt strayed from its projection onto the set's own swing plane. */
+    private var offPlane = 0.0
     /** Tilt where the last short return ended: the next rep is measured from there until the starting pose is reached. */
     private var restTilt = 0.0
 
@@ -137,6 +140,7 @@ internal class ReturnToPoseRepDetector(
                 }
             }
         }
+        var stray = 0.0
         val tilt = if (pronationInvariant) {
             val uY = (filtered[1] / magnitude).coerceIn(-1.0, 1.0)
             val uR = sqrt((1.0 - uY * uY).coerceAtLeast(0.0))
@@ -158,7 +162,7 @@ internal class ReturnToPoseRepDetector(
                 val rpn = sqrt(rpx * rpx + rpy * rpy + rpz * rpz)
                 if (upn >= MIN_PLANE_PROJECTION && rpn >= MIN_PLANE_PROJECTION) {
                     val projTilt = acos(((upx * rpx + upy * rpy + upz * rpz) / (upn * rpn)).coerceIn(-1.0, 1.0))
-                    minOf(projTilt, rawTilt * MAX_PROJECTION_GAIN)
+                    minOf(projTilt, rawTilt * MAX_PROJECTION_GAIN).also { stray = abs(rawTilt - it) }
                 } else {
                     rawTilt
                 }
@@ -174,6 +178,7 @@ internal class ReturnToPoseRepDetector(
         if (tilt > peakTilt) { peakTilt = tilt; peakNs = t; troughTilt = tilt; troughNs = t }
         if (tilt < troughTilt - SHORT_RETURN_STILL) { troughTilt = tilt; troughNs = t }
         peakGyro = max(peakGyro, norm(gyro))
+        if (startNs != 0L) offPlane = max(offPlane, stray)
         if (tilt >= max(DEPARTURE_TILT, restTilt + DEPARTURE_TILT - RETURN_TILT)) departed = true
         if (tilt > RETURN_TILT) return if (countShortReturns) closeShortReturn(t) else null
 
@@ -192,8 +197,13 @@ internal class ReturnToPoseRepDetector(
      * The 60°/20° hysteresis asks the smallest accepted rep to come back two thirds of its swing. A deeper rep that
      * came back the same share and then got no closer for [SHORT_RETURN_SETTLE_NS] (it turned around or it rests
      * there) has ended too. A return still on its way down keeps the ordinary 20° crossing and its timing.
+     *
+     * Putting the handle down or turning the wrist can also come two thirds of the way back, but it leaves the plane the
+     * set swings in. On the recorded sets up to 2026-12-22 the nine real short returns strayed at most 19° from it and
+     * 99% of 922 ordinary reps at most 17°, while every such handling motion strayed 29° or more.
      */
     private fun closeShortReturn(t: Long): ProfiledMotionRepEvent? {
+        if (offPlane > SHORT_RETURN_MAX_OFF_PLANE) return null
         if (!departed || troughTilt > peakTilt * RETURN_TILT / DEPARTURE_TILT || t - troughNs < SHORT_RETURN_SETTLE_NS) return null
         val durationMs = (troughNs - startNs) / 1_000_000L
         if (startNs == 0L || durationMs < minimumRepMs) return null
@@ -207,7 +217,7 @@ internal class ReturnToPoseRepDetector(
     }
 
     private fun resetCycle() {
-        troughTilt = 0.0; troughNs = 0L; restTilt = 0.0
+        troughTilt = 0.0; troughNs = 0L; restTilt = 0.0; offPlane = 0.0
         departed = false; startNs = 0L; peakNs = 0L; peakTilt = 0.0; peakGyro = 0.0
     }
 
@@ -220,6 +230,8 @@ internal class ReturnToPoseRepDetector(
         private const val SHORT_RETURN_SETTLE_NS = 300_000_000L
         /** Getting closer by less than 1° is the filter settling or a resting hand, not the return going on. */
         private const val SHORT_RETURN_STILL = PI / 180
+        /** Midway between the real short returns (19°) and the handling motions (29°). */
+        private const val SHORT_RETURN_MAX_OFF_PLANE = 24.0 * PI / 180
         private const val AXIS_GYRO_FLOOR = 0.25
         private const val AXIS_MEMORY_TAU_S = 3.0
         private const val MIN_PLANE_PROJECTION = 0.40
