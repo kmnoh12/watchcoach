@@ -108,9 +108,13 @@ class PhoneSessionController(private val store: SessionStore, private val send: 
                 require(sets.none { it.setId == edit.set.setId }) { "Set already restored" }
                 val index = edit.set.setIndex.coerceIn(0, group.size)
                 val insertAt = if (index == group.size) sets.indexOf(group.last()) + 1 else sets.indexOf(group[index])
-                sets.add(insertAt, if (edit.wasNext && edit.wasWorking) edit.set.interrupted() else edit.set)
+                // The chain may have been tapped since: a set with an open one beside it belongs where that one is now.
+                val beside = group.lastOrNull { !it.completed && (edit.set.superset == null || it.setId in edit.partners) }
+                val restored = if (beside == null) edit.set
+                    else edit.set.copy(superset = beside.superset.takeIf { !edit.set.completed || it == edit.set.superset })
+                sets.add(insertAt, if (edit.wasNext && edit.wasWorking) restored.interrupted() else restored)
                 if (before.exerciseIndex == edit.set.exerciseIndex && cursor >= index) cursor++
-                if (edit.set.superset != null) sets.replaceAll {
+                if (beside == null && edit.set.superset != null) sets.replaceAll {
                     if (it.superset == null && it.setId in edit.partners) it.copy(superset = edit.set.superset) else it
                 }
             }

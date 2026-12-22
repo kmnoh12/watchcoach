@@ -184,6 +184,23 @@ class InterruptedSetTest {
         }
     }
 
+    @Test fun aSetTakenBackFollowsTheChainThatWasTappedSinceItsDeletion() {
+        seed(curl to 3, press to 2)
+        onScreen { activity ->
+            fun chain() = call(activity, "toggleSupersetChain", (field(activity, "activeWorkout") as Any).let { field(it, "routine") }, 0, field(activity, "activeWorkout"))
+            fun groups() = stored().plannedSets.map { it.superset }.distinct()
+            actions(activity).onRemoveSet(0, 1)
+            chain()
+            actions(activity).onUndoRemoveSet()
+            assertEquals("All sets alternate, or the round would leave it behind", 1, groups().size)
+            assertNotNull(groups().single())
+            actions(activity).onRemoveSet(0, 1)
+            chain()
+            actions(activity).onUndoRemoveSet()
+            assertEquals(listOf<String?>(null), groups())
+        }
+    }
+
     @Test fun aBreakWithoutAFinishedSetOffersNoCountAndIsOnlyCalledPreparationBeforeTheFirstSet() {
         fun notification() = WorkoutControlState.from(stored(), emptySet(), null).notification()!!
         fun pause() = SessionStore(app).setPaused("phone-interrupted", true, System.currentTimeMillis()).getOrThrow()
