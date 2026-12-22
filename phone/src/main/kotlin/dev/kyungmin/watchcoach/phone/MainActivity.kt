@@ -111,9 +111,7 @@ import android.content.BroadcastReceiver
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color
-import android.graphics.ImageDecoder
 import android.graphics.Typeface
-import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -137,7 +135,6 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.HorizontalScrollView
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Space
@@ -3479,40 +3476,7 @@ class MainActivity : ComponentActivity() {
                 if (keepAlive) onAbandoned = { if (workoutViewer === it) workoutViewer = null }
             }
         }
-        val resName = "exercise_${exercise.id}"
-        val animationRes = resources.getIdentifier(resName, "drawable", packageName).takeIf { it != 0 }
-            ?: return anatomyPlaceholder(heightDp)
-        return runCatching {
-            // Decode per view: AnimatedImageDrawables that share a constant state also
-            // share one native decoder, and two running at once (pager neighbours)
-            // abort the process.
-            val drawable = ImageDecoder.decodeDrawable(ImageDecoder.createSource(resources, animationRes))
-            val radiusDp = if (compact) 12 else 10 // same as the sticky viewer clip (KShape.Panel, 10dp)
-            FrameLayout(this).apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    dp(heightDp),
-                )
-                background = rounded(Color.WHITE, radiusDp)
-                outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
-                clipToOutline = true
-                contentDescription = "${exercise.name} 운동 애니메이션"
-                addView(ImageView(this@MainActivity).apply {
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    setImageDrawable(drawable)
-                }, FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                ))
-
-                (drawable as? AnimatedImageDrawable)?.apply {
-                    repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
-                    start()
-                }
-            }
-        }.getOrElse {
-            anatomyPlaceholder(heightDp)
-        }
+        return anatomyPlaceholder(heightDp)
     }
 
     private fun detailTopBar(title: String): View = row().apply {
