@@ -20,7 +20,7 @@ android {
         // Must stay the package the installed apps already have; a different id is a separate app with no data and no OTA path.
         applicationId = "dev.kyungmin.kcoach"
         minSdk = 29
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 91
         versionName = "0.2.52"
         buildConfigField(
