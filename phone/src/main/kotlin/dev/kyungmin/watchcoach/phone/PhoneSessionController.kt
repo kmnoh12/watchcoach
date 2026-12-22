@@ -8,8 +8,12 @@ sealed interface PhonePlanEdit {
     data class AddSet(val exerciseIndex: Int) : PhonePlanEdit
     data class DuplicateSet(val exerciseIndex: Int, val setIndex: Int) : PhonePlanEdit
     data class RemoveSet(val exerciseIndex: Int, val setIndex: Int) : PhonePlanEdit
-    /** [wasNext]: it was the set to do when it was removed. [wasWorking]: and it was already being done, not rested for. */
-    data class RestoreSet(val set: PlannedSetSnapshot, val wasNext: Boolean = false, val wasWorking: Boolean = false) : PhonePlanEdit
+    /**
+     * [wasNext]: it was the set to do when it was removed. [wasWorking]: and it was already being done, not rested for.
+     * [partners]: the sets of its superset then; a group left with one exercise is taken apart, and undo links it again.
+     */
+    data class RestoreSet(val set: PlannedSetSnapshot, val wasNext: Boolean = false, val wasWorking: Boolean = false,
+        val partners: Set<String> = emptySet()) : PhonePlanEdit
     data class SetRest(val exerciseIndex: Int, val setIndex: Int, val seconds: Int?) : PhonePlanEdit
     data class ExerciseRest(val exerciseIndex: Int, val seconds: Int) : PhonePlanEdit
 }
@@ -106,6 +110,9 @@ class PhoneSessionController(private val store: SessionStore, private val send: 
                 val insertAt = if (index == group.size) sets.indexOf(group.last()) + 1 else sets.indexOf(group[index])
                 sets.add(insertAt, if (edit.wasNext && edit.wasWorking) edit.set.interrupted() else edit.set)
                 if (before.exerciseIndex == edit.set.exerciseIndex && cursor >= index) cursor++
+                if (edit.set.superset != null) sets.replaceAll {
+                    if (it.superset == null && it.setId in edit.partners) it.copy(superset = edit.set.superset) else it
+                }
             }
             is PhonePlanEdit.SetRest -> {
                 require(edit.seconds == null || edit.seconds >= 0)

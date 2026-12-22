@@ -159,6 +159,36 @@ class InterruptedSetTest {
         }
     }
 
+    @Test fun undoingTheDeletionOfTheOnlyLinkedSetLinksItsSupersetAgain() {
+        // Linked after the first curl: only the second curl belongs to the group.
+        val before = seed(curl to 2, press to 2, done = 1) { s -> s.copy(plannedSets = s.plannedSets.map {
+            if (it.setId == "$curl-0") it else it.copy(superset = "s1") }) }
+        val groups = before.plannedSets.map { it.superset }
+        onScreen { activity ->
+            actions(activity).onRemoveSet(0, 1)
+            assertTrue(stored().plannedSets.all { it.superset == null })
+            actions(activity).onUndoRemoveSet()
+            assertEquals(groups, stored().plannedSets.map { it.superset })
+            assertEquals("$curl-1", next()!!.setId)
+        }
+    }
+
+    @Test fun aBreakWithoutAFinishedSetOffersNoCountAndIsOnlyCalledPreparationBeforeTheFirstSet() {
+        fun notification() = WorkoutControlState.from(stored(), emptySet(), null).notification()!!
+        fun pause() = SessionStore(app).setPaused("phone-interrupted", true, System.currentTimeMillis()).getOrThrow()
+        seed(curl to 2, change = { StartCountdown.begin(it, System.currentTimeMillis()) })
+        assertTrue(notification().title.endsWith("준비"))
+        pause()
+        assertTrue(notification().text.startsWith("준비 일시정지"))
+        assertEquals(listOf(WorkoutNotificationAction.RESUME), notification().actions)
+        seed(curl to 3, done = 1, change = ::resting)
+        onScreen { activity -> actions(activity).onRemoveSet(0, 0) }
+        assertTrue(notification().title.endsWith("휴식"))
+        pause()
+        assertTrue(notification().text.startsWith("휴식 일시정지"))
+        assertEquals(listOf(WorkoutNotificationAction.RESUME), notification().actions)
+    }
+
     @Test fun openingTheWatchLaterDoesNotStartTheFirstSetAgain() {
         onScreen { activity ->
             @Suppress("UNCHECKED_CAST")

@@ -2696,7 +2696,8 @@ class MainActivity : ComponentActivity() {
                     val saved = requireNotNull(SessionStore(this@MainActivity).loadActive().getOrThrow())
                     val set = saved.plannedSets.single { it.setId == visible.setId && it.attemptId == visible.attemptId }
                     PhonePlanEdit.RestoreSet(set, wasNext = WorkoutSessionReducer.nextPendingSet(saved) === set,
-                        wasWorking = saved.phase != WorkoutPhase.RESTING && saved.pausedRestRemainingMs == 0L)
+                        wasWorking = saved.phase != WorkoutPhase.RESTING && saved.pausedRestRemainingMs == 0L,
+                        partners = saved.plannedSets.filter { it.superset != null && it.superset == set.superset }.map { it.setId }.toSet())
                 }.getOrElse {
                     Log.e(EVENT_TAG, "remove set snapshot failed", it)
                     Toast.makeText(this@MainActivity, "세트 구성을 읽지 못해 삭제하지 않았습니다", Toast.LENGTH_SHORT).show()
