@@ -23,7 +23,7 @@ enum class MotionFamily {
             FLEXION_EXTENSION -> "flexion-extension-pose-v5"
             PRESS_RETURN -> "press-return-family-v8"
             VERTICAL_PRESS_RETURN -> "vertical-press-return-family-v2"
-            TRANSLATION_PRESS_RETURN -> "translation-press-return-family-v6"
+            TRANSLATION_PRESS_RETURN -> "translation-press-return-family-v7"
             PULL_RETURN -> "pull-return-family-v5"
             MULTI_AXIS_RETURN -> "multi-axis-return-family-v4"
             ARC_RETURN -> "arc-return-family-v2"
@@ -52,7 +52,7 @@ enum class MotionFamily {
         (this == ARC_RETURN && id == "arc-return-family-v1") ||
         (this == TRANSLATION_PRESS_RETURN && id in setOf(MachineBenchPressPath.ID, MachineBenchPressPath.V2_ID, MachineBenchPressPath.LEGACY_ID, "translation-press-return-family-v1",
             "translation-press-return-family-v2", "translation-press-return-family-v3", "translation-press-return-family-v4",
-            "translation-press-return-family-v5")) ||
+            "translation-press-return-family-v5", "translation-press-return-family-v6")) ||
         (this == CYCLE_AXIS_RETURN && id in setOf(
             "cycle-axis-return-family-v2", "cycle-axis-return-family-v3", "cycle-axis-return-family-v4",
             "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7",
@@ -201,6 +201,16 @@ class ProfiledMotionRepDetector(
         )
 
         /**
+         * Barbell (and incline smith) bench presses start unracked with arms extended at the top, so each rep
+         * lowers first (DOWN) and finishes on the press-up (UP). Carrying gravity from the stream prevents wrist
+         * tilt during the opening lowering from flipping the detector into machine-bench (UP -> DOWN) phase.
+         */
+        private val BARBELL_TOP_START_BENCHES = setOf(
+            "flat_bench", "incline_bench", "decline_barbell_bench_press",
+            "close_grip_bench_press", "smith_incline_bench_press",
+        )
+
+        /**
          * Rowing exercises routed to direct causal return-stop detection ([RowReturnStopDetector]).
          * Scoped strictly to rows so lateral/front raises, straight-arm pulldowns, face pulls,
          * squats, and pull-ups keep their existing [CycleAxisRepDetector] behavior unchanged.
@@ -224,20 +234,26 @@ class ProfiledMotionRepDetector(
     private val legacyLobes = algorithmId == profile.family.legacyAlgorithmId
     // Machine benches (handles start at the chest) choose their press detector and cue on their own path.
     private val machineBench = MachineBenchPressPath.forProfile(profile, algorithmId)
+    private val barbellTopStartBench = profile.family == MotionFamily.TRANSLATION_PRESS_RETURN &&
+        algorithmId == "translation-press-return-family-v7" && profile.exerciseId in BARBELL_TOP_START_BENCHES
     private val press = if (!legacyLobes &&
         profile.family in setOf(MotionFamily.PRESS_RETURN, MotionFamily.TRANSLATION_PRESS_RETURN) &&
         measurementRecipe == MeasurementRecipe.CHEST_PRESS
     ) machineBench?.pressDetector() ?: AdaptivePressDetector(
         bench = profile.family == MotionFamily.TRANSLATION_PRESS_RETURN,
         gravityMode = when {
+            barbellTopStartBench -> AdaptivePressDetector.GravityMode.NONE
             algorithmId in setOf("translation-press-return-family-v4", "translation-press-return-family-v5",
-                "translation-press-return-family-v6") && profile.exerciseId in PREPARED_BENCH_PRESSES ->
+                "translation-press-return-family-v6", "translation-press-return-family-v7") && profile.exerciseId in PREPARED_BENCH_PRESSES ->
                 AdaptivePressDetector.GravityMode.PREPARED
             algorithmId in setOf("press-return-family-v5", "press-return-family-v6", "press-return-family-v7", "press-return-family-v8") &&
                 profile.exerciseId in MACHINE_CHEST_PRESSES ->
                 AdaptivePressDetector.GravityMode.PREPARED
             else -> AdaptivePressDetector.GravityMode.NONE
         },
+        streamGravity = barbellTopStartBench,
+        openingDirection = if (barbellTopStartBench) AdaptivePressDetector.OpeningDirection.DOWN
+            else AdaptivePressDetector.OpeningDirection.ANY,
     ) else null
     val rackSettled: Boolean get() = press?.rackSettled == true
     // Note #43: machine chest presses release a rep while the handles are still braking; from press v8 the cue waits

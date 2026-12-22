@@ -68,7 +68,8 @@ class AdaptivePressDetectorTest {
 
         fun half(m: Double, n: Int) {
             val sec = 0.02 * n
-            repeat(n) { sample(m * 2 * PI / (sec * sec) * sin(2 * PI * it / n)) }
+            val oriented = if (angle < 0.0) -m else m
+            repeat(n) { sample(oriented * 2 * PI / (sec * sec) * sin(2 * PI * it / n)) }
         }
 
         fun rep() {

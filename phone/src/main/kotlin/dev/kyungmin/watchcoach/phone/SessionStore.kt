@@ -242,25 +242,11 @@ class SessionStore(private val context: Context) {
     }
 
     /**
-     * The phone's check mark. [command] carries the planned target, which is an actual count only for exercises the
-     * watch cannot count. A measured exercise takes this attempt's live watch count (with the user's own correction),
-     * and stays without a count when there is none; a later watch completion, analysis or edit fills it in.
+     * The phone's check mark manually completes the set with the rep count shown in the set row
+     * ([command.performedReps]), even if the watch has a different live auto-count.
      */
-    fun completeChecked(command: ManualSetCommand, nowMs: Long): Result<ManualSetApplication> = synchronized(lock) {
-        runCatching {
-            val current = read()?.takeIf { it.sessionId == command.sessionId }
-            val set = current?.let { SetIdentity.resolve(it, command.exerciseId, command.setIndex, command.setId, command.attemptId) }
-            if (current == null || set == null || set.completed || SetClock.isHold(set) ||
-                set.unilateral?.stage == UnilateralStage.OTHER_SIDE_WORKING ||
-                ExerciseTrackingProfiles.resolve(set.exerciseId, set.exerciseName).mode == TrackingMode.MANUAL_REQUIRED)
-                return@runCatching applyManualSet(command, nowMs).getOrThrow()
-            val live = WorkoutLiveCount(context)
-            val corrected = live.correction(current, set)?.let { it != 0 } == true
-            val measured = live.measuredCount(current, set)?.takeIf { corrected || it > 0 }
-            applyManualSet(if (measured != null) command.copy(performedReps = measured) else command, nowMs,
-                if (corrected) SetRepSource.MANUAL else if (measured != null) SetRepSource.WATCH else SetRepSource.ESTIMATED).getOrThrow()
-        }
-    }
+    fun completeChecked(command: ManualSetCommand, nowMs: Long): Result<ManualSetApplication> =
+        applyManualSet(command, nowMs, SetRepSource.MANUAL)
 
     /**
      * The actual count, revision and receipt are one durable transaction. [source] is who counted an open set;

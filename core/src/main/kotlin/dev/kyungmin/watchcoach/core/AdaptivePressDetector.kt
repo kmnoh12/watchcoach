@@ -18,8 +18,10 @@ internal class AdaptivePressDetector(
     private val streamGravity: Boolean = false,
     private val checkBenchOpeningReturn: Boolean = false,
     private val recoverBenchOpeningBoundary: Boolean = false,
+    private val openingDirection: OpeningDirection = if (watchPrime || streamGravity) OpeningDirection.UP else OpeningDirection.ANY,
 ) {
     enum class GravityMode { NONE, QUIET_START, PREPARED }
+    enum class OpeningDirection { ANY, UP, DOWN }
 
     companion object {
         const val ID = "adaptive-press-return-v1"
@@ -62,6 +64,7 @@ internal class AdaptivePressDetector(
         watchPrime = watchPrime,
         streamGravity = streamGravity,
         checkBenchOpeningReturn = checkBenchOpeningReturn,
+        openingDirection = openingDirection,
     )
     // Only a quiet start can establish gravity and gyro bias. A recording opened mid-stroke
     // keeps the original travel estimate rather than treating its first acceleration as gravity.
@@ -840,17 +843,28 @@ internal class AdaptivePressDetector(
                 // A press answered by only a fraction of a return is a sticking point mid-press, or the hand
                 // leaving the handles after the set. The resumed press pairs with its own lowering instead.
                 // Machine bench v1 also measures the return against the set's typical half-stroke.
-                val partialReturn = p != null && (watchPrime || streamGravity) && bench && hasGravity && repCount >= 2 &&
+                val machineOpening = openingDirection == OpeningDirection.UP
+                val topStartOpening = openingDirection == OpeningDirection.DOWN
+                val partialReturn = p != null && (watchPrime || streamGravity) && machineOpening && bench && hasGravity && repCount >= 2 &&
                     direction == p.sign && l.sign != p.sign &&
                     l.area < STALL_RETURN_FRACTION * (if (streamGravity) max(p.area, typical) else p.area)
                 if (direction == 0 || l.sign == direction) first = l
-                // Machine bench v1: once gravity shows the first pair is a press then a lowering, it needs only the
-                // usual balance; a press from rest is attenuated by the high-pass below.
+                // Once gravity confirms the expected opening direction (press for machine bench, lowering for barbell
+                // bench), the first pair needs only the usual balance because the first half from rest is attenuated
+                // by the high-pass filter.
+                val confirmedOpening = streamGravity && hasGravity && (
+                    machineOpening && p != null && p.sign * upness() > UPWARD_PRESS ||
+                    topStartOpening && p != null && p.sign * upness() < -UPWARD_PRESS
+                )
+                val wrongOpeningDirection = bench && direction == 0 && hasGravity && p != null && (
+                    (watchPrime || streamGravity) && machineOpening && p.sign * upness() < -UPWARD_PRESS ||
+                    topStartOpening && p.sign * upness() > UPWARD_PRESS
+                )
                 if (p != null && !partialReturn && p.sign != l.sign && l.start - p.end < MAX_FIRST_LOBE_LAG_NS &&
                     l.end - p.start in 650_000_000L..8_000_000_000L &&
-                    min(l.area, p.area) >= (if (repCount == 0 && !(streamGravity && hasGravity && p.sign * upness() > UPWARD_PRESS)) INITIAL_BALANCE else 0.13) * max(l.area, p.area) &&
+                    min(l.area, p.area) >= (if (repCount == 0 && !confirmedOpening) INITIAL_BALANCE else 0.13) * max(l.area, p.area) &&
                     l.area + p.area >= 0.13 && (direction == 0 || direction == p.sign) &&
-                    !((watchPrime || streamGravity) && bench && direction == 0 && hasGravity && p.sign * upness() < -UPWARD_PRESS)
+                    !wrongOpeningDirection
                 ) {
                     first = null
                     // Machine bench v1: a jolt right after a release is the stack reaching its stops at the bottom of
@@ -871,7 +885,7 @@ internal class AdaptivePressDetector(
                     } else null
                     val setupMotion = invalidOpening && correctedOpening == null
                     if (setupMotion ||
-                        (!streamGravity && shockNs >= 0 && p.start < shockNs && shockNs < l.start && lastRep < shockNs && shockNs - lastRep < 650_000_000L) ||
+                        (!(streamGravity && machineOpening) && shockNs >= 0 && p.start < shockNs && shockNs < l.start && lastRep < shockNs && shockNs - lastRep < 650_000_000L) ||
                         recoilBlocked || !consistent(p, l)
                     ) return null
                     direction = p.sign
