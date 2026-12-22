@@ -2645,6 +2645,7 @@ class MainActivity : ComponentActivity() {
             val workout = workout() ?: return
             val routineExercise = exercise(exerciseIndex) ?: return
             if (routineExercise.sets.size <= 1 || setIndex !in routineExercise.sets.indices) return
+            val removedLabel = routineExercise.sets.workSetLabel(setIndex).let { if (it == "W") "웜업" else "${it}세트" }
             if (activeWorkout === workout) {
                 val removed = runCatching {
                     val visible = workoutSnapshot(workout).plannedSets.single { it.exerciseIndex == exerciseIndex && it.setIndex == setIndex }
@@ -2659,6 +2660,7 @@ class MainActivity : ComponentActivity() {
                 if (editActivePlan(workout, PhonePlanEdit.RemoveSet(exerciseIndex, setIndex))) {
                     removedPlanSet = workout.sessionId to removed
                     lastRemovedSet = null
+                    offerSetUndo(removedLabel)
                 }
                 return
             }
@@ -2672,7 +2674,11 @@ class MainActivity : ComponentActivity() {
             if (!persistActiveWorkout(workout)) return
             if (activeWorkout === workout) resyncActiveWorkoutToWatch(workout)
             bumpWorkoutUi()
+            offerSetUndo(removedLabel)
         }
+
+        private fun offerSetUndo(label: String) =
+            overlays.showUndo(UndoNotice("$label 삭제됨", onUndo = { onUndoRemoveSet() }, actionLabel = "되돌리기"))
 
         override fun onUndoRemoveSet() {
             val active = activeWorkout

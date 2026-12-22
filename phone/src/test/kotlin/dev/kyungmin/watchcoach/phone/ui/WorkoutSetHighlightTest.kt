@@ -81,8 +81,8 @@ class WorkoutSetHighlightTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/workout-preview-set-highlight.png")
         assertEquals("Browsing a routine has no current workout set", 0, mintPixelsInSetRow("1"))
         assertEquals(0, mintPixelsInSetRow("2"))
-        compose.onNodeWithText("운동 시작 전 · 총 2세트").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("현재 1세트 · 완료 0/2세트").assertDoesNotExist()
+        compose.onNodeWithText("운동 계획 · 2세트").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("1세트 진행 중").assertDoesNotExist()
     }
 
     @Test fun onlyTheWorkingSetIsMintAndPreviousCompletionUsesANeutralCheck() {
@@ -95,8 +95,8 @@ class WorkoutSetHighlightTest {
         show(preview = false, resting = true)
         assertTrue(mintPixelsInSetRow("1") > 0)
         assertEquals(0, mintPixelsInSetRow("2"))
-        compose.onNodeWithText("1세트 후 휴식 · 완료 1/2세트").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("현재 2세트 · 완료 1/2세트").assertDoesNotExist()
+        compose.onNodeWithText("1세트 후 휴식").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("2세트 진행 중").assertDoesNotExist()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/workout-rest-set-highlight.png")
     }
 }
