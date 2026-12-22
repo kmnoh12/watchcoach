@@ -12,7 +12,7 @@ internal object ExerciseDefaults {
 
     /**
      * Heavy compound lifts: barbell, dumbbell, smith and plate-machine bench presses, barbell and T-bar rows,
-     * loaded squats, barbell deadlifts and leg presses, barbell overhead presses. Machine chest presses, pulldowns and
+     * loaded squats, barbell deadlifts and leg presses, barbell overhead presses, whole-body barbell lifts. Machine chest presses, pulldowns and
      * other large-muscle work stay in the middle tier on purpose.
      */
     private val heavyCompoundIds = setOf(
@@ -20,10 +20,11 @@ internal object ExerciseDefaults {
         "decline_dumbbell_bench_press", "smith_flat_bench_press", "smith_incline_bench_press", "flat_machine_bench_press",
         "incline_machine_bench_press_plate", "decline_machine_bench_press_plate", "floor_press_barbell",
         "lying_tbar_row", "machine_tbar_row", "tbar_row_landmine", "barbell_row",
-        "barbell_squat", "front_squat", "smith_squat", "hack_squat", "pendulum_squat", "box_squat", "zercher_squat", "belt_squat",
+        "barbell_squat", "front_squat", "smith_squat", "hack_squat", "pendulum_squat", "box_squat", "zercher_squat", "belt_squat", "overhead_squat",
         "rack_pull", "romanian_deadlift_barbell", "stiff_leg_deadlift", "conventional_deadlift", "sumo_deadlift", "trap_bar_deadlift",
         "leg_press", "leg_press_horizontal",
-        "barbell_overhead_press", "seated_barbell_overhead_press",
+        "barbell_overhead_press", "seated_barbell_overhead_press", "push_press", "close_grip_bench_press",
+        "power_clean", "hang_clean", "snatch", "thruster",
     )
 
     /** Full deadlifts rest longest; RDL, stiff-leg and rack pulls stay with the other heavy compounds. */
@@ -32,6 +33,7 @@ internal object ExerciseDefaults {
     fun restGroup(exercise: ExerciseDefinition): RestMuscleGroup = when {
         exercise.id in deadliftIds -> RestMuscleGroup.DEADLIFT
         exercise.id in heavyCompoundIds -> RestMuscleGroup.HEAVY
+        exercise.pattern == "calf" -> RestMuscleGroup.SMALL
         exercise.bodyCategory in largeMuscleGroups -> RestMuscleGroup.LARGE
         else -> RestMuscleGroup.SMALL
     }

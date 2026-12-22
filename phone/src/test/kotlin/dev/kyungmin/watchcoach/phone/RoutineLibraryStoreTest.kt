@@ -64,6 +64,16 @@ class RoutineLibraryStoreTest {
         assertTrue(original.routines.all { it.lastPerformed == "기록 없음" })
     }
 
+    @Test fun changedRestTiersLeaveSavedRestsAlone() {
+        val saved = listOf("power_clean" to 90, "standing_calf_raise" to 120, "thruster" to 75)
+        val store = RoutineLibraryStore(file())
+        store.load().getOrThrow()
+        store.save(RoutineLibrary(listOf(WorkoutRoutine("r", "루틴", "", "", saved.map { (id, rest) ->
+            RoutineExercise(WorkoutData.catalog.single { it.id == id }, mutableListOf(), rest) }.toMutableList())), emptyList())).getOrThrow()
+        val loaded = RoutineLibraryStore(file()).load().getOrThrow()!!.routines.single().exercises
+        assertEquals(saved, loaded.map { it.exercise.id to it.restSeconds })
+    }
+
     @Test fun savedRestOverridesSurviveRestartAndWeightedDipDefinitionIsCorrected() {
         val store = RoutineLibraryStore(file())
         store.load().getOrThrow()
