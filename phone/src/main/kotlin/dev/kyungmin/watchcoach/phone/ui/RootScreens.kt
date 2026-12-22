@@ -520,8 +520,7 @@ private fun RoutineRow(row: RoutineRowUi2, onClick: () -> Unit, onMenu: () -> Un
             }
             onStart?.let {
                 Box(Modifier.padding(start = 8.dp).size(48.dp).pressable(it), contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).background(KColors.SurfaceRaised))
-                    KIcon(KIcon.Play, KColors.Accent, Modifier.offset(x = 1.dp), 20.dp, contentDescription = "${row.routine.name} 시작")
+                    KIcon(KIcon.Play, KColors.White, size = 24.dp, filled = true, contentDescription = "${row.routine.name} 시작")
                 }
             }
             Box(Modifier.size(48.dp).tapClickable(onClick = onMenu), contentAlignment = Alignment.Center) {

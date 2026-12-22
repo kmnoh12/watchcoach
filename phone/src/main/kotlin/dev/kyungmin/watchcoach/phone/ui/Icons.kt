@@ -47,6 +47,7 @@ private fun DrawScope.drawKIcon(icon: KIcon, tint: Color, filled: Boolean) {
         val path = Path()
         pts.forEachIndexed { i, (x, y) -> if (i == 0) path.moveTo(x * s, y * s) else path.lineTo(x * s, y * s) }
         if (close) path.close()
+        if (filled && close) drawPath(path, tint)
         drawPath(path, tint, style = stroke)
     }
     fun rect(x: Float, y: Float, w: Float, h: Float, r: Float) =
