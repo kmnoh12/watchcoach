@@ -4,8 +4,13 @@ import android.app.Notification
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.hardware.Sensor
+import android.hardware.SensorManager
 import android.os.Looper
 import dev.kyungmin.watchcoach.core.WearSync
+import dev.kyungmin.watchcoach.core.WireCodec
+import dev.kyungmin.watchcoach.core.WireMessages
+import dev.kyungmin.watchcoach.core.WireSource
 import org.junit.Assert.*
 import org.junit.After
 import org.junit.Test
@@ -54,6 +59,49 @@ class WatchCrashLifecycleTest {
     private fun receive(listener: WearCommandService, path: String, payload: String) {
         WearCommandService::class.java.getDeclaredMethod("handlePayload", String::class.java, String::class.java)
             .apply { isAccessible = true }.invoke(listener, path, payload)
+    }
+
+    @Test fun staleCompletionAcknowledgementsDoNotStartAnIdleOwner() {
+        val listener = Robolectric.buildService(WearCommandService::class.java).get()
+        val ack = WearSync.setAck("finished", "leg_press", 1, "already-acked")
+        repeat(3) {
+            receive(listener, WearSync.PATH_SET_ACK, ack)
+            assertNull(shadowOf(RuntimeEnvironment.getApplication()).nextStartedService)
+        }
+    }
+
+    @Test fun captureAckNeedsPendingWorkButStillWakesAnOfflineTransfer() {
+        val listener = Robolectric.buildService(WearCommandService::class.java).get()
+        val app = RuntimeEnvironment.getApplication()
+        val ack = WireCodec.encode(WireMessages.ack(WireSource.PHONE, "finished", "msg", "capture"))
+        receive(listener, WearSync.PATH_ACK_V3, ack)
+        assertNull(shadowOf(app).nextStartedService)
+        app.getSharedPreferences("capture-outbox", 0).edit()
+            .putStringSet("pendingCaptureIds", setOf("capture")).commit()
+        receive(listener, WearSync.PATH_ACK_V3, ack)
+        assertEquals("CAPTURE_ACK", shadowOf(app).nextStartedService?.getStringExtra("command"))
+    }
+
+    @Test fun destroyedOwnerLeavesNoRecurringChecksOrSensorRegistrations() {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(android.Manifest.permission.BODY_SENSORS)
+        val sensors = shadowOf(app.getSystemService(SensorManager::class.java))
+        listOf(Sensor.TYPE_ACCELEROMETER, Sensor.TYPE_GYROSCOPE, Sensor.TYPE_HEART_RATE).forEach {
+            sensors.addSensor(org.robolectric.shadows.ShadowSensor.newInstance(it))
+        }
+        val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+        val service = controller.get()
+        service.onStartCommand(start().putExtra("exerciseId", "barbell_biceps_curl"), 0, 1)
+        val handler = field(service, "handler") as android.os.Handler
+        val checks = listOf("phoneWatchdog", "setEndTicker", "setClockTicker", "completionRetry",
+            "manualRetry", "workoutControlRetry", "pendingCaptureRetry", "motionDrain")
+            .map { field(service, it) as Runnable }
+        assertTrue(sensors.hasListener(service))
+        assertTrue(handler.hasCallbacks(checks.first()))
+        controller.destroy()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(35))
+        assertTrue(checks.none { handler.hasCallbacks(it) })
+        assertFalse(sensors.hasListener(service))
     }
 
     @Test fun foregroundRefusalAfterCreationCannotApplyOrAcknowledgeAWorkout() {

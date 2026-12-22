@@ -124,6 +124,8 @@ class WearCommandService : WearableListenerService() {
             return
         }
         if (path == WearSync.PATH_SET_ACK) {
+            // A delayed duplicate after cleanup has no completion left to acknowledge.
+            if (!hasPendingWorkout()) return
             startWorkoutOwner(Intent(this, WearWorkoutService::class.java)
                 .putExtra(WearWorkoutService.EXTRA_COMMAND, "SET_ACK").putExtra("payload", payload))
             return
@@ -140,6 +142,7 @@ class WearCommandService : WearableListenerService() {
         if (path == WearSync.PATH_ACK_V3) {
             val envelope = runCatching { WireCodec.decode(payload) }.getOrNull() ?: return
             val captureId = envelope.payload[WirePayloadKeys.ACK_CAPTURE_ID] ?: return
+            if (captureId !in pendingCaptureIds()) return
             dispatchCommand("CAPTURE_ACK", listOf(captureId))
             return
         }
@@ -175,13 +178,15 @@ class WearCommandService : WearableListenerService() {
         dispatchCommand(fields[1], fields)
     }
 
+    private fun pendingCaptureIds() = getSharedPreferences("capture-outbox", MODE_PRIVATE)
+        .getStringSet("pendingCaptureIds", emptySet()).orEmpty()
+
     private fun hasPendingWorkout(): Boolean {
         val state = getSharedPreferences("workout-runtime", MODE_PRIVATE).getString("state", null)
             ?.let { runCatching { JSONObject(it) }.getOrNull() }
         val ownsSession = state?.optString("session").orEmpty().isNotBlank()
         val hasCompletion = state != null && !state.isNull("pendingCompletion")
-        val hasCaptures = getSharedPreferences("capture-outbox", MODE_PRIVATE)
-            .getStringSet("pendingCaptureIds", emptySet()).orEmpty().isNotEmpty()
+        val hasCaptures = pendingCaptureIds().isNotEmpty()
         // A chunk journal may be newer than preferences after an interrupted checkpoint.
         return ownsSession || hasCompletion || hasCaptures || java.io.File(filesDir, "capture-checkpoint.json").isFile ||
             ManualSetOutbox(this).pending().isNotEmpty() || WatchWorkoutOutbox(this).pending().isNotEmpty()
