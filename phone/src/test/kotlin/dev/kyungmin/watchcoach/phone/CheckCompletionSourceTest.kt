@@ -59,6 +59,29 @@ class CheckCompletionSourceTest {
         assertEquals(SetRepSource.MANUAL, confirmed.plannedSets.first().repSource)
     }
 
+    @Test fun aCountTheUserCorrectedDuringTheSetIsKeptByTheCheck() {
+        val snapshot = seed("flat_bench", targetReps = 12)
+        watchCounts(snapshot, 8)
+        assertTrue(WorkoutLiveCount(app).adjust(stored(), stored().plannedSets.first(), 1))
+        tapCheck()
+        assertEquals(9, stored().plannedSets.first().performedReps)
+        assertEquals(SetRepSource.MANUAL, stored().plannedSets.first().repSource)
+        assertEquals(9, stored().performedReps["flat_bench"])
+    }
+
+    @Test fun aCorrectionTakenBackOrMadeForAnEarlierAttemptLeavesTheRowCount() {
+        val snapshot = seed("flat_bench", targetReps = 12)
+        watchCounts(snapshot, 8)
+        val counts = WorkoutLiveCount(app)
+        assertTrue(counts.adjust(stored(), stored().plannedSets.first(), 1)); assertTrue(counts.adjust(stored(), stored().plannedSets.first(), -1))
+        tapCheck()
+        assertEquals(12, stored().plannedSets.first().performedReps)
+        assertTrue(counts.adjust(stored(), stored().plannedSets[1].copy(attemptId = "older"), 3))
+        PhoneSessionController(SessionStore(app)) { _, _ -> }.advanceRest(System.currentTimeMillis(), skip = true).getOrThrow()
+        tapCheck(1)
+        assertEquals(12, stored().plannedSets[1].performedReps)
+    }
+
     @Test fun theCheckSavesTheRowCountWhenNoWatchMeasurementArrived() {
         seed("dumbbell_curl", targetReps = 12)
         tapCheck()

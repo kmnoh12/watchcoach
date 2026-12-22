@@ -243,10 +243,20 @@ class SessionStore(private val context: Context) {
 
     /**
      * The phone's check mark manually completes the set with the rep count shown in the set row
-     * ([command.performedReps]), even if the watch has a different live auto-count.
+     * ([command.performedReps]), even if the watch has a different live auto-count. A count the user corrected by hand
+     * during this attempt is not an auto-count, so it wins over the row's target.
      */
-    fun completeChecked(command: ManualSetCommand, nowMs: Long): Result<ManualSetApplication> =
-        applyManualSet(command, nowMs, SetRepSource.MANUAL)
+    fun completeChecked(command: ManualSetCommand, nowMs: Long): Result<ManualSetApplication> = synchronized(lock) {
+        val corrected = runCatching {
+            val current = read()?.takeIf { it.sessionId == command.sessionId } ?: return@runCatching null
+            val set = SetIdentity.resolve(current, command.exerciseId, command.setIndex, command.setId, command.attemptId)
+                ?.takeIf { !it.completed && !SetClock.isHold(it) && it.unilateral?.stage != UnilateralStage.OTHER_SIDE_WORKING }
+                ?: return@runCatching null
+            val live = WorkoutLiveCount(context)
+            if ((live.correction(current, set) ?: 0) != 0) live.measuredCount(current, set) else null
+        }.getOrNull()
+        applyManualSet(if (corrected == null) command else command.copy(performedReps = corrected), nowMs, SetRepSource.MANUAL)
+    }
 
     /**
      * The actual count, revision and receipt are one durable transaction. [source] is who counted an open set;
