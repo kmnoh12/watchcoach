@@ -1948,6 +1948,8 @@ class MainActivity : ComponentActivity() {
                 return
             }
             sendWear(WearSync.PATH_COMMAND, PhoneSessionController.command(workoutSnapshot(workout), "SET"))
+        } else if (activeWorkout === workout && workout.paused && pausedRestRemainingMs <= 0L) {
+            resyncActiveWorkoutToWatch(workout) // A paused set can be swapped for another one too.
         }
     }
 

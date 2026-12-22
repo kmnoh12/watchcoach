@@ -151,6 +151,15 @@ class InterruptedSetTest {
         }
     }
 
+    @Test fun choosingAnotherExerciseWhilePausedReachesTheWatch() {
+        seed(curl to 2, press to 2) { it.copy(paused = true, phase = WorkoutPhase.PAUSED, pausedSinceMs = System.currentTimeMillis()) }
+        onScreen { activity ->
+            actions(activity).onPageSettled(1)
+            assertEquals("$press-0", next()!!.setId)
+            assertEquals(listOf("SYNC", "PAUSED", "$press-0"), command().let { listOf(it[1], it[11], it[13]) })
+        }
+    }
+
     @Test fun aPausedRestCanBeSkippedOnThePhone() {
         seed(curl to 2, done = 1, change = ::resting)
         SessionStore(app).setPaused("phone-interrupted", true, System.currentTimeMillis()).getOrThrow()
