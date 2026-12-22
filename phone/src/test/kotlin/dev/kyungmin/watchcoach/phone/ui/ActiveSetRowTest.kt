@@ -20,6 +20,7 @@ class ActiveSetRowTest {
     @get:Rule val compose = createComposeRule()
 
     private val calls = mutableListOf<String>()
+    private val detailed = mutableListOf<String>()
 
     private fun show(resting: Boolean, preview: Boolean = false) {
         val now = System.currentTimeMillis()
@@ -38,7 +39,7 @@ class ActiveSetRowTest {
                 "equals" -> proxy === args?.get(0)
                 "hashCode" -> System.identityHashCode(proxy)
                 "toString" -> "NoActions"
-                else -> { calls += method.name; null }
+                else -> { calls += method.name; detailed += method.name + ":" + args.orEmpty().joinToString(","); null }
             }
         } as WorkoutActions
         compose.setContent {
@@ -74,19 +75,17 @@ class ActiveSetRowTest {
     }
 
     @Test
-    fun editingKeepsRowsAndSeparatesDeleteFromCompletion() {
+    fun setsAreAddedRemovedAndCompletedWithoutAnEditMode() {
         show(resting = false)
-        val before = compose.onNodeWithTag("setRow-2").fetchSemanticsNode().boundsInRoot
-        compose.onNodeWithText("세트 편집").performClick()
-        compose.onNodeWithContentDescription("1세트 삭제").assertDoesNotExist()
-        compose.onNodeWithContentDescription("2세트 완료").assertDoesNotExist()
-        org.junit.Assert.assertEquals(before, compose.onNodeWithTag("setRow-2").fetchSemanticsNode().boundsInRoot)
-        compose.onNodeWithContentDescription("3세트 삭제").performClick()
-        compose.onNodeWithText("편집 완료").performClick()
+        compose.onNodeWithText("세트 편집").assertDoesNotExist()
+        compose.onNodeWithContentDescription("3세트 삭제").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("세트 추가").performClick()
+        compose.onNodeWithContentDescription("1세트 메뉴").performClick()
         compose.onNodeWithContentDescription("2세트 완료").performClick()
+        compose.onNodeWithText("남은 세트 완료").performClick()
         compose.runOnIdle {
-            org.junit.Assert.assertEquals(listOf("onRemoveSet", "onToggleSet"),
-                calls.filter { it == "onRemoveSet" || it == "onToggleSet" })
+            org.junit.Assert.assertEquals(listOf("onRemoveSet:0,2", "onAddSet:0", "onSetMenu:0,0", "onToggleSet:0,1", "onAllSetsDone:0"),
+                detailed.filter { it.substringBefore(':') in setOf("onRemoveSet", "onAddSet", "onSetMenu", "onToggleSet", "onAllSetsDone") })
         }
     }
 

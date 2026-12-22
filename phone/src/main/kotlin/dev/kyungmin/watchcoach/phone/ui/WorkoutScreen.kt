@@ -215,13 +215,8 @@ fun ActiveWorkoutScreen(
         }
     }
 
-    var managing by remember(activeIndex, current?.id) { mutableStateOf(false) }
-    BackHandler(enabled = editing != null || restExpanded || managing) {
-        when {
-            restExpanded -> restExpanded = false
-            editing != null -> closeEditor()
-            else -> managing = false
-        }
+    BackHandler(enabled = editing != null || restExpanded) {
+        if (restExpanded) restExpanded = false else closeEditor()
     }
 
     val pageScrolls = remember { mutableStateMapOf<Int, ScrollState>() }
@@ -385,8 +380,6 @@ fun ActiveWorkoutScreen(
                         push(SetValueEdit.accept(editValue, incoming, decimals = editing?.field == SetField.WEIGHT))
                     },
                     keypadOpen = editing != null,
-                    managing = managing && page == activeIndex,
-                    onManage = { if (closeEditor()) managing = !managing },
                     actions = actions,
                     onOpenEditor = { target -> if (closeEditor()) openEditor(target) },
                     onRemoveSet = { setIndex ->
@@ -626,8 +619,6 @@ private fun ExercisePage(
     editValue: TextFieldValue,
     onEditValueChange: (TextFieldValue) -> Unit,
     keypadOpen: Boolean,
-    managing: Boolean,
-    onManage: () -> Unit,
     actions: WorkoutActions,
     onOpenEditor: (EditTarget) -> Unit,
     onRemoveSet: (Int) -> Unit,
@@ -641,7 +632,6 @@ private fun ExercisePage(
 
     val currentSet = exercise.sets.getOrNull(exercise.currentSetIndex)
     val heading = when {
-        managing -> "세트 편집"
         model.isPreview -> "운동 계획 · ${exercise.sets.size}세트"
         restingSetIndex != null -> "${exercise.sets.getOrNull(restingSetIndex)?.label ?: "-"}세트 후 휴식"
         currentSet == null || currentSet.completed -> "완료 ${exercise.completedWorkSets} / ${exercise.workSetCount}세트"
@@ -651,16 +641,18 @@ private fun ExercisePage(
     val tableHeading: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(heading, color = KColors.White, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, modifier = Modifier.weight(1f))
-            TextAction(if (managing) "편집 완료" else "세트 편집", KColors.Accent,
-                Modifier.padding(start = 6.dp), if (managing) KIcon.Check else KIcon.Sliders, onClick = onManage)
+            // Timed and one-arm exercises finish set by set, so they never offer this.
+            if (exercise.sets.any { !it.completed } && !exercise.hold && exercise.id !in dev.kyungmin.watchcoach.core.UnilateralExercises.ids) {
+                TextAction(if (model.isPreview) "시작 후 일괄 완료" else "남은 세트 완료", KColors.Soft,
+                    Modifier.padding(start = 6.dp), KIcon.Check) { actions.onAllSetsDone(exerciseIndex) }
+            }
         }
     }
 
-    // Both modes keep the same column widths and row keys.
     val table: @Composable (Boolean) -> Unit = { withHeader ->
         if (withHeader) tableHeading()
         Column(Modifier.fillMaxWidth().clip(KShape.Panel).background(KColors.Surface).padding(6.dp)) {
-            if (withHeader) SetHeader(exercise.weighted, exercise.usePounds, exercise.hold, managing)
+            if (withHeader) SetHeader(exercise.weighted, exercise.usePounds, exercise.hold)
             exercise.sets.forEachIndexed { setIndex, set ->
                 androidx.compose.runtime.key(set.uid) {
                     val requester = remember { BringIntoViewRequester() }
@@ -684,9 +676,6 @@ private fun ExercisePage(
                             onWeight = { onOpenEditor(EditTarget(exerciseIndex, setIndex, SetField.WEIGHT)) },
                             onReps = { onOpenEditor(EditTarget(exerciseIndex, setIndex, SetField.REPS)) },
                             onCheck = { actions.onToggleSet(exerciseIndex, setIndex) },
-                            managing = managing,
-                            canRemove = !set.completed && !set.halfDone && !set.otherSideWorking && exercise.sets.size > 1,
-                            onRemove = { onRemoveSet(setIndex) },
                         )
                     }
                     if (set.otherSideWorking && !model.isPreview && !model.paused) {
@@ -703,11 +692,12 @@ private fun ExercisePage(
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val button = Modifier.weight(1f).clip(KShape.Control).background(KColors.SurfaceRaised)
-            TextAction("세트 추가", KColors.White, button, KIcon.Plus) { actions.onAddSet(exerciseIndex) }
-            if (managing || exerciseIndex == model.exercises.lastIndex) {
-                TextAction(if (model.isPreview) "시작 후 일괄 완료" else "남은 세트 입력", KColors.White, button,
-                    enabled = exercise.sets.any { !it.completed }) { actions.onAllSetsDone(exerciseIndex) }
-            } else {
+            // Minus takes the last set not started yet, so finished work is never deleted from here.
+            val removable = exercise.sets.indexOfLast { !it.completed && !it.halfDone && !it.otherSideWorking }
+                .takeIf { it >= 0 && exercise.sets.size > 1 }
+            SetStepper(exercise.workSetCount, removable?.let { exercise.sets[it].spokenLabel() }, button,
+                onRemove = { removable?.let(onRemoveSet) }, onAdd = { actions.onAddSet(exerciseIndex) })
+            if (exerciseIndex < model.exercises.lastIndex) {
                 TextAction("다음 운동", KColors.White, button, KIcon.Forward, iconAfter = true) { onNextExercise() }
             }
         }
@@ -722,7 +712,7 @@ private fun ExercisePage(
         Column(Modifier.fillMaxSize()) {
             tableHeading()
             Box(Modifier.padding(horizontal = 6.dp)) {
-                SetHeader(exercise.weighted, exercise.usePounds, exercise.hold, managing)
+                SetHeader(exercise.weighted, exercise.usePounds, exercise.hold)
             }
             val listScroll = rememberScrollState()
             val density = androidx.compose.ui.platform.LocalDensity.current
@@ -749,12 +739,12 @@ private fun ExercisePage(
 private val SetWeights = listOf(0.85f, 1.25f, 1.15f, 0.8f)
 
 @Composable
-private fun SetHeader(weighted: Boolean, usePounds: Boolean, hold: Boolean, managing: Boolean) {
+private fun SetHeader(weighted: Boolean, usePounds: Boolean, hold: Boolean) {
     Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically) {
         HeaderCell("세트", SetWeights[0])
         if (weighted) HeaderCell(if (usePounds) "LB" else "KG", SetWeights[1])
         HeaderCell(if (hold) "시간(초)" else "회", SetWeights[2])
-        HeaderCell(if (managing) "관리" else "완료", SetWeights[3])
+        HeaderCell("완료", SetWeights[3])
     }
 }
 
@@ -778,9 +768,6 @@ private fun SetRow(
     onWeight: () -> Unit,
     onReps: () -> Unit,
     onCheck: () -> Unit,
-    managing: Boolean,
-    canRemove: Boolean,
-    onRemove: () -> Unit,
 ) {
     // The set being worked on swells a little, and shrinks back as soon as its rest starts.
     val grow by animateFloatAsState(if (active) ACTIVE_SET_GROW else 1f, Motion.panel(), label = "activeSet")
@@ -789,24 +776,12 @@ private fun SetRow(
             Modifier.fillMaxSize().padding(vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Cell(set.label, Modifier.weight(SetWeights[0]).semantics { contentDescription = "${set.label}세트 메뉴" }, if (isCurrent) KColors.Sage else KColors.Muted, null, onLabel, sub = set.previous, grow = grow)
+            Cell(set.label, Modifier.weight(SetWeights[0]).semantics { contentDescription = "${set.spokenLabel()} 메뉴" }, if (isCurrent) KColors.Sage else KColors.Muted, null, onLabel, sub = set.previous, menu = true, grow = grow)
             if (weighted) Cell(set.weightText, Modifier.weight(SetWeights[1]), KColors.White, editingField == SetField.WEIGHT, onWeight, highlighted = isCurrent, editValue = editValue, onEditValueChange = onEditValueChange, grow = grow)
             Cell(set.reps?.let { if (set.hold) dev.kyungmin.watchcoach.core.HoldExercise.time(it) else it.toString() } ?: "—", Modifier.weight(SetWeights[2]), KColors.White, editingField == SetField.REPS, onReps, highlighted = isCurrent, sub = if (set.estimated) "추정" else null, editValue = editValue, onEditValueChange = onEditValueChange, grow = grow)
-            val label = if (set.label == "W") "웜업" else "${set.label}세트"
-            val actionCell = Modifier.weight(SetWeights[3]).height(40.dp * grow)
-            if (managing) {
-                Box(actionCell.tapClickable(if (canRemove) onRemove else onLabel), contentAlignment = Alignment.Center) {
-                    if (canRemove) {
-                        Box(Modifier.size(21.dp).border(1.5.dp, KColors.Red, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
-                            KIcon(KIcon.Minus, KColors.Red, size = 16.dp, contentDescription = "$label 삭제")
-                        }
-                    } else KIcon(KIcon.Dots, KColors.Soft, size = 20.dp, contentDescription = "$label 메뉴")
-                }
-            } else {
-                CheckCell(set.completed, half = set.halfDone, modifier = actionCell
-                    .semantics { contentDescription = "$label ${if (set.completed) "완료됨" else "완료"}" }
-                    .tapClickable(onCheck), highlighted = isCurrent, grow = grow)
-            }
+            CheckCell(set.completed, half = set.halfDone, modifier = Modifier.weight(SetWeights[3]).height(40.dp * grow)
+                .semantics { contentDescription = "${set.spokenLabel()} ${if (set.completed) "완료됨" else "완료"}" }
+                .tapClickable(onCheck), highlighted = isCurrent, grow = grow)
         }
         if (isCurrent) {
             Box(Modifier.align(Alignment.CenterStart).width(2.dp).height(20.dp * grow)
@@ -824,6 +799,8 @@ private fun Cell(
     onClick: () -> Unit,
     sub: String? = null,
     highlighted: Boolean = false,
+    /** Shows the small arrow that says this cell opens a menu. */
+    menu: Boolean = false,
     editValue: TextFieldValue? = null,
     onEditValueChange: (TextFieldValue) -> Unit = {},
     grow: Float = 1f,
@@ -849,7 +826,12 @@ private fun Cell(
             SetValueField(editValue, onEditValueChange, SetValueLook.Cell, fontSize = SetValueLook.Cell.fontSize * grow)
         } else {
             Column(Modifier.graphicsLayer { scaleX = grow; scaleY = grow }, horizontalAlignment = Alignment.CenterHorizontally) {
-                FlipText(text, 16.sp, if (highlighted) KColors.Accent else color)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Same width on both sides keeps the number centred under its heading.
+                    if (menu) Spacer(Modifier.width(15.dp))
+                    FlipText(text, 16.sp, if (highlighted) KColors.Accent else color)
+                    if (menu) { Spacer(Modifier.width(2.dp)); KIcon(KIcon.Down, KColors.Muted, size = 13.dp) }
+                }
                 if (sub != null) Text(sub, color = KColors.Faint, fontSize = 9.sp, maxLines = 1)
             }
         }
@@ -875,6 +857,24 @@ private fun NextTargetRow(text: String, reason: String?, applicable: Boolean, on
             if (reason != null) Text(reason, color = KColors.Muted, fontSize = 11.sp)
         }
         if (applicable) Text("적용", color = KColors.Accent, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+private fun SetUi.spokenLabel() = if (label == "W") "웜업" else "${label}세트"
+
+/** Adds and removes sets in place: minus drops the last open set, plus copies the last one. */
+@Composable
+private fun SetStepper(count: Int, removeLabel: String?, modifier: Modifier, onRemove: () -> Unit, onAdd: () -> Unit) {
+    Row(modifier.height(46.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(52.dp).fillMaxHeight().tapClickable(enabled = removeLabel != null) { onRemove() }, contentAlignment = Alignment.Center) {
+            KIcon(KIcon.Minus, if (removeLabel != null) KColors.White else KColors.Faint, size = 20.dp,
+                contentDescription = removeLabel?.let { "$it 삭제" } ?: "삭제할 세트 없음")
+        }
+        Text("${count}세트", color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f))
+        Box(Modifier.width(52.dp).fillMaxHeight().tapClickable { onAdd() }, contentAlignment = Alignment.Center) {
+            KIcon(KIcon.Plus, KColors.Accent, size = 20.dp, contentDescription = "세트 추가")
+        }
     }
 }
 
