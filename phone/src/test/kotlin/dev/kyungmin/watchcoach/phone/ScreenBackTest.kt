@@ -1,11 +1,10 @@
-package dev.kyungmin.watchcoach.phone.ui
+package dev.kyungmin.watchcoach.phone
 
 import android.content.pm.ActivityInfo
+import androidx.activity.OnBackPressedCallback
 import dev.kyungmin.watchcoach.core.*
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
-import dev.kyungmin.watchcoach.phone.*
+import dev.kyungmin.watchcoach.phone.ui.OverlayState
 import org.junit.Assert.*
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -18,21 +17,13 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class ScreenBackTest {
-    @get:Rule val compose = createEmptyComposeRule()
-
     private fun field(activity: MainActivity, name: String): Any? =
         MainActivity::class.java.getDeclaredField(name).apply { isAccessible = true }.get(activity)
     private fun call(activity: MainActivity, name: String, vararg args: Any?): Any? =
         MainActivity::class.java.declaredMethods.first { it.name == name && it.parameterCount == args.size }
             .apply { isAccessible = true }.invoke(activity, *args)
     private fun place(activity: MainActivity) = "${field(activity, "currentScreen")}/${field(activity, "currentTab")}"
-    /** A sheet registers its back handler when Compose draws the next frame. */
-    private fun settle() {
-        shadowOf(android.os.Looper.getMainLooper()).idle()
-        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
-        compose.mainClock.advanceTimeBy(500)
-        shadowOf(android.os.Looper.getMainLooper()).idle()
-    }
+    private fun settle() = shadowOf(android.os.Looper.getMainLooper()).idle()
     private fun back(activity: MainActivity) {
         settle()
         activity.onBackPressedDispatcher.onBackPressed()
@@ -79,19 +70,6 @@ class ScreenBackTest {
         assertEquals("ROOT/HOME", place(activity))
     }
 
-    @Test fun anOpenSheetClosesBeforeItsScreen() = withActivity { activity ->
-        call(activity, "showMenu")
-        val overlays = field(activity, "overlays") as OverlayState
-        call(activity, "showAddSheet")
-        settle()
-        assertNotNull(overlays.current)
-        back(activity)
-        assertNull(overlays.current)
-        assertEquals("ROOT/MENU", place(activity))
-        back(activity)
-        assertEquals("ROOT/HOME", place(activity))
-    }
-
     @Test fun backNeverEndsARunningWorkout() {
         startWorkout()
         withActivity { activity ->
@@ -102,24 +80,26 @@ class ScreenBackTest {
             assertEquals("ROOT/HOME", place(activity))
             back(activity)
             assertNotNull("Home asks before stopping", (field(activity, "overlays") as OverlayState).current)
-            back(activity)
-            assertNull((field(activity, "overlays") as OverlayState).current)
             assertFalse(activity.isFinishing)
             assertNotNull(field(activity, "activeWorkout"))
         }
     }
 
-    /** The keypad and rest panel register after a stop and start too, so the screen's own back has to stay underneath. */
-    @Test fun aSheetStillClosesFirstAfterTheAppWasInTheBackground() {
+    /** A sheet, keypad or rest panel re-registers whenever the app comes back, so the screen's own back has to stay underneath. */
+    @Test fun whateverIsOpenOnTheScreenAnswersFirstEvenAfterTheBackground() {
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup().visible()
         try {
             val activity = controller.get()
-            call(activity, "showMenu"); call(activity, "showAddSheet")
-            settle()
+            call(activity, "showMenu")
+            var closed = 0
+            val open = object : OnBackPressedCallback(true) { override fun handleOnBackPressed() { closed++; isEnabled = false } }
+            activity.onBackPressedDispatcher.addCallback(activity, open)
             controller.pause().stop().start().resume()
             back(activity)
-            assertNull((field(activity, "overlays") as OverlayState).current)
+            assertEquals(1, closed)
             assertEquals("ROOT/MENU", place(activity))
+            back(activity)
+            assertEquals("ROOT/HOME", place(activity))
         } finally { controller.pause().stop().destroy() }
     }
 

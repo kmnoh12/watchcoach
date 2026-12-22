@@ -63,4 +63,26 @@ class KeypadBackTest {
         back()
         assertEquals(1, screenBacks)
     }
+
+    @Test fun backClosesASheetBeforeTheScreen() {
+        val overlays = OverlayState()
+        var dispatcher: OnBackPressedDispatcher? = null
+        var screenBacks = 0
+        compose.setContent {
+            val current = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+            if (dispatcher == null) {
+                dispatcher = current
+                current.addCallback(object : OnBackPressedCallback(true) { override fun handleOnBackPressed() { screenBacks++ } })
+            }
+            OverlayHost(overlays)
+        }
+        compose.runOnIdle { overlays.show(Overlay(true) { androidx.compose.material3.Text("시트") }) }
+        compose.onNodeWithText("시트").assertExists()
+        compose.runOnIdle { dispatcher!!.onBackPressed() }
+        compose.waitForIdle()
+        assertEquals(null, overlays.current)
+        assertEquals(0, screenBacks)
+        compose.runOnIdle { dispatcher!!.onBackPressed() }
+        assertEquals(1, screenBacks)
+    }
 }
