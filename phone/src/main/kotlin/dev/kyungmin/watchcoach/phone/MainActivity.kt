@@ -67,10 +67,8 @@ import dev.kyungmin.watchcoach.core.WorkoutLog
 import dev.kyungmin.watchcoach.core.WorkoutStats
 import dev.kyungmin.watchcoach.core.ExerciseHistory
 import dev.kyungmin.watchcoach.core.ExerciseLog
-import dev.kyungmin.watchcoach.core.ExerciseSubstitutes
 import dev.kyungmin.watchcoach.core.ExerciseTaxonomy
 import dev.kyungmin.watchcoach.core.SetInsight
-import dev.kyungmin.watchcoach.core.SubstituteCandidate
 import dev.kyungmin.watchcoach.core.StartCountdown
 import dev.kyungmin.watchcoach.core.Supersets
 import dev.kyungmin.watchcoach.phone.ui.HistoryUi
@@ -3717,13 +3715,7 @@ class MainActivity : ComponentActivity() {
 
     private fun showExerciseAlternatives(routine: WorkoutRoutine, index: Int, onReturn: () -> Unit) {
         val current = routine.exercises.getOrNull(index)?.exercise ?: return
-        fun ExerciseDefinition.candidate() = SubstituteCandidate(
-            id, muscles.split(", "), bodyCategory, equipment, pattern, favorite,
-        )
-        val byId = WorkoutData.catalog.associateBy { it.id }
-        val alternatives = ExerciseSubstitutes
-            .rank(current.candidate(), WorkoutData.catalog.map { it.candidate() })
-            .mapNotNull { byId[it.id] }
+        val alternatives = exerciseAlternatives(current)
         val labels = alternatives.map { "${it.name}\n${it.muscles} · ${it.equipment}" }
         showPopup { dismiss ->
             PickDialog("운동 대체\n${current.name}", labels, dismiss) { which ->
