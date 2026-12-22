@@ -27,6 +27,8 @@ class WearSensorQualityServiceTest {
         val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
         val service = controller.get()
         fun reps(): Int {
+            // The shown count waits for its vibration (507b7afa), which plays on the main looper.
+            shadowOf(android.os.Looper.getMainLooper()).idle()
             service.onStartCommand(Intent().putExtra("command", "QUERY"), 0, 100)
             return shadowOf(app).broadcastIntents.last { it.action == WearWorkoutService.ACTION_STATE }.getIntExtra("reps", -1)
         }
@@ -62,6 +64,8 @@ class WearSensorQualityServiceTest {
             assertEquals("A reliable gyro must not turn bad acceleration into live counts", 0, reps())
             cycles(3)
             assertEquals("Recovery must still count valid complete cycles", 3, reps())
+            assertEquals("The measured count agrees with the shown one", 3,
+                WearWorkoutService::class.java.getDeclaredField("reps").apply { isAccessible = true }.getInt(service))
             service.onStartCommand(Intent().putExtra("command", "STOP").putExtra("session", "quality").putExtra("commandRevision", 2L), 0, 2)
             val document = SensorCaptureFormat.read(app.filesDir.listFiles()!!.single { it.name.endsWith(".kcs") }.inputStream())
             assertTrue(document.records.any { it.accelerationAccuracy == 0 && it.sample.sensorAccuracy == 3 })

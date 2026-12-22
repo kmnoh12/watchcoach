@@ -82,7 +82,7 @@ class ExerciseViewerSharedTest {
 
         reject.invoke(bridge, 3)
         shadowOf(Looper.getMainLooper()).idle()
-        assertTrue(shadow.lastLoadedUrl.endsWith("ex=lat_pull_down"))
+        assertTrue(shadow.lastLoadedUrl.endsWith("ex=lat_pull_down&muscles=1"))
         viewer.destroyNow()
     }
 

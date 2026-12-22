@@ -13,6 +13,9 @@ class ExerciseTrackingProfileTest {
         "cycle-axis-return-family-v17" to setOf("inverted_row", "lying_tbar_row", "cable_upright_row",
             "straight_arm_pulldown", "cable_front_raise", "single_arm_cable_front_raise"),
         "cycle-axis-return-family-v18" to setOf("incline_push_up"),
+        // A small counter-dip or settle after the ready buzz no longer flips the first rep (b1e22600).
+        "cycle-axis-return-family-v19" to setOf("dumbbell_lateral_raise"),
+        "multi-axis-return-family-v5" to setOf("machine_reverse_fly"),
         "press-return-family-v9" to setOf("machine_dip"),
         "pull-return-family-v7" to setOf("lat_pull_down", "one_arm_lat_pull_down"),
     )
