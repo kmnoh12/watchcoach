@@ -55,11 +55,11 @@ class OverheadExtensionSetEndTest {
 
     @Test fun overheadExtensionEndsSoonAfterTheBarComesDown() {
         val (oldCount, oldEnd) = endAfterLastRep("flexion-extension-pose-v4")
-        val (count, end) = endAfterLastRep("flexion-extension-pose-v6")
+        val (count, end) = endAfterLastRep("flexion-extension-pose-v5")
         assertEquals(8, oldCount)
         assertEquals(8, count)
         assertTrue(oldEnd == null || oldEnd > 12_000_000_000L, "v4 replays as before: ${oldEnd?.div(1_000_000)} ms")
-        assertTrue(end != null && end < 7_000_000_000L, "v6 ended ${end?.div(1_000_000)} ms after the last rep")
+        assertTrue(end != null && end < 7_000_000_000L, "v5 ended ${end?.div(1_000_000)} ms after the last rep")
     }
 
     @Test fun otherFlexionExtensionsKeepTheTwelveSecondBound() {

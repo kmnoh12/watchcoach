@@ -28,11 +28,22 @@ class ShortReturnRepTest {
                 emit(span * PI * sin(PI * p) / (2 * seconds))
             }
         }
+        /** The hand turns out of the swing plane while it moves, as when the handle is put down. */
+        fun moveOffPlane(toDeg: Double, sideDeg: Double, seconds: Double) {
+            val from = angle; val fromSide = side; val n = (seconds * 50).toInt()
+            for (i in 1..n) {
+                val p = (1 - cos(PI * i / n)) / 2; val rate = PI * sin(PI * i / n) / (2 * seconds)
+                angle = from + (toDeg - from) * p; side = fromSide + (sideDeg - fromSide) * p
+                emit((toDeg - from) * PI / 180 * rate, (sideDeg - fromSide) * PI / 180 * rate)
+            }
+        }
+        private var side = 0.0
         fun hold(seconds: Double) = repeat((seconds * 50).toInt()) { emit(0.0) }
-        private fun emit(rate: Double) {
-            val a = angle * PI / 180
-            samples += SensorSample(1_000_000_000L + samples.size * step, (9.80665 * cos(a)).toFloat(),
-                (9.80665 * sin(a)).toFloat(), 0f, 0f, 0f, rate.toFloat(), 3)
+        private fun emit(rate: Double, sideRate: Double = 0.0) {
+            val a = angle * PI / 180; val b = side * PI / 180
+            samples += SensorSample(1_000_000_000L + samples.size * step, (9.80665 * cos(b) * cos(a)).toFloat(),
+                (9.80665 * cos(b) * sin(a)).toFloat(), (9.80665 * sin(b)).toFloat(),
+                (sideRate * sin(a)).toFloat(), (-sideRate * cos(a)).toFloat(), rate.toFloat(), 3)
         }
     }
 
@@ -68,7 +79,7 @@ class ShortReturnRepTest {
     }
 
     @Test fun fullReturnsKeepTheirEventsAndTiming() {
-        for (exercise in listOf("machine_triceps_extension", "cable_pushdown", "ez_biceps_curl", "cable_overhead_extension"))
+        for (exercise in listOf("machine_triceps_extension", "cable_pushdown", "rope_extension"))
             for (peak in listOf(70.0, 100.0, 130.0)) {
                 val samples = set(List(8) { peak }, List(8) { 5.0 })
                 val before = events(samples, "flexion-extension-pose-v5", exercise)
@@ -82,6 +93,30 @@ class ShortReturnRepTest {
         assertEquals(1, events(half).size)
         val pause = Motion().apply { hold(0.6); move(130.0, 1.15); move(35.0, 1.4); hold(0.8); move(5.0, 0.6); hold(1.0) }.samples
         assertEquals(1, events(pause).size)
+    }
+
+    /**
+     * The count must not rise while the handle is put down after the last rep, short of the target: the wrist turns
+     * aside, swings out and comes most of the way back (34° off the swing plane, like the recorded put-down at 35°).
+     */
+    @Test fun puttingTheHandleDownOutOfTheSwingPlaneIsNotARep() {
+        for (exercise in listOf("machine_triceps_extension", "cable_pushdown", "rope_extension")) for (side in listOf(-55.0, 55.0)) {
+            val samples = Motion().apply {
+                hold(0.6)
+                repeat(6) { move(130.0, 1.15); move(8.0, 1.6) }
+                hold(1.0)
+                moveOffPlane(8.0, side, 0.5); moveOffPlane(95.0, side, 0.5); moveOffPlane(24.0, side, 0.6); hold(2.0)
+            }.samples
+            assertEquals(6, events(samples, exercise = exercise).size, "$exercise side=$side")
+        }
+    }
+
+    /** Short returns are limited to the exercises whose recordings showed merged reps. */
+    @Test fun otherFlexionExtensionsKeepTheOrdinaryReturn() {
+        for (exercise in listOf("ez_biceps_curl", "preacher_curl", "incline_hammer_curl", "cable_overhead_extension", "zottman_curl"))
+            assertEquals("flexion-extension-pose-v5", ExerciseTrackingProfiles.resolve(exercise).id, exercise)
+        for (exercise in listOf("cable_pushdown", "rope_extension"))
+            assertEquals("flexion-extension-pose-v6", ExerciseTrackingProfiles.resolve(exercise).id, exercise)
     }
 
     /** After a short return a small wobble around its resting angle must not read as the next departure. */

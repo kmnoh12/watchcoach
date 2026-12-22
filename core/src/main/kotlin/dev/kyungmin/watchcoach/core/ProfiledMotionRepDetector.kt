@@ -20,7 +20,7 @@ enum class MotionFamily {
 
     val sharedAlgorithmId: String
         get() = when (this) {
-            FLEXION_EXTENSION -> "flexion-extension-pose-v6"
+            FLEXION_EXTENSION -> "flexion-extension-pose-v5"
             PRESS_RETURN -> "press-return-family-v8"
             VERTICAL_PRESS_RETURN -> "vertical-press-return-family-v2"
             TRANSLATION_PRESS_RETURN -> "translation-press-return-family-v7"
@@ -44,7 +44,7 @@ enum class MotionFamily {
 
     fun supportsAlgorithm(id: String): Boolean = id == sharedAlgorithmId || id == legacyAlgorithmId ||
         (this == VERTICAL_PRESS_RETURN && id == "vertical-press-return-family-v1") ||
-        (this == FLEXION_EXTENSION && id in setOf("flexion-extension-pose-v4", "flexion-extension-pose-v5")) ||
+        (this == FLEXION_EXTENSION && id in setOf("flexion-extension-pose-v4", "flexion-extension-pose-v6")) ||
         (this == PRESS_RETURN && id in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6",
             "press-return-family-v7", "press-return-family-v9")) ||
         (this == PULL_RETURN && id in setOf("pull-return-family-v4", "pull-return-family-v6", "pull-return-family-v7")) ||
@@ -170,11 +170,19 @@ class ProfiledMotionRepDetector(
                 "cycle-axis-return-family-v18"
             family == MotionFamily.PRESS_RETURN && exerciseId == "machine_dip" ->
                 "press-return-family-v9"
+            family == MotionFamily.FLEXION_EXTENSION && exerciseId in SHORT_RETURN_EXTENSIONS -> "flexion-extension-pose-v6"
             else -> family.sharedAlgorithmId
         }
 
         /** Pull v7: a return that does not end in the set's own top-of-rep wrist pose waits for the next rep to count. */
         private val RETURN_POSE_PULLDOWNS = setOf("lat_pull_down", "one_arm_lat_pull_down")
+
+        /**
+         * Flexion-extension v6 also counts a deep rep that turns around short of the start ([ReturnToPoseRepDetector]).
+         * Only where recorded sets showed such reps merging (2026-10-17, 11-03, 12-22): elsewhere it gained no rep in the
+         * recordings, and handling the grip can look the same, so add an exercise only with a recorded set that needs it.
+         */
+        private val SHORT_RETURN_EXTENSIONS = setOf("machine_triceps_extension", "cable_pushdown", "rope_extension")
 
         private val BAR_PULL_UPS = setOf("pull_up", "weighted_pull_up", "neutral_grip_pull_up", "assisted_pull_up")
 
@@ -269,8 +277,7 @@ class ProfiledMotionRepDetector(
 
     private val poseCounter = if (profile.family == MotionFamily.FLEXION_EXTENSION)
         ReturnToPoseRepDetector(profile.minimumRepMs, pronationInvariant = profile.exerciseId in PRONATION_INVARIANT_POSES,
-            // The pronation-invariant tilt has no swing plane to tell a short return from handling, so it keeps the 20° return.
-            countShortReturns = algorithmId == "flexion-extension-pose-v6" && profile.exerciseId !in PRONATION_INVARIANT_POSES) else null
+            countShortReturns = algorithmId == "flexion-extension-pose-v6") else null
     private val verticalCounter = if (profile.family == MotionFamily.VERTICAL_PRESS_RETURN) VerticalPressRepDetector(profile) else null
     private val translationCounter = if (press == null && profile.family == MotionFamily.TRANSLATION_PRESS_RETURN)
         TranslationPressRepDetector(profile, rotateGravityByGyro = profile.exerciseId in GYRO_GRAVITY_PUSHDOWNS) else null
@@ -406,10 +413,10 @@ class ProfiledMotionRepDetector(
     // Bound set-end grace at 12s, preserving slow returns; this policy still needs Watch8 validation.
     val maximumCycleNs: Long get() = if (preparedWristReturn) profile.maximumRepMs * 1_000_000L else gobletCounter?.maximumCycleNs ?: translationCounter?.maximumCycleNs ?: verticalCounter?.maximumCycleNs ?: hingeCounter?.maximumCycleNs ?: rowReturnStopCounter?.maximumCycleNs ?: cycleCounter?.maximumCycleNs ?: if (poseCounter != null) poseCandidateBoundNs() else profile.maximumRepMs * 1_000_000L
 
-    // flexion-extension v5 on, overhead extensions only: an open departure holds the set open for 2.5 of this set's own
+    // flexion-extension v5, overhead extensions only: an open departure holds the set open for 2.5 of this set's own
     // reps (3-12 s) instead of always 12 s. Lowering the bar after the last rep is such a departure, so with the 12 s
     // bound and the small motion of holding a cable overhead the set waited 10-19 s (2026-12-02 sets) to end.
-    private val boundOverheadCandidate = algorithmId in setOf("flexion-extension-pose-v5", "flexion-extension-pose-v6") && profile.exerciseId in OVERHEAD_EXTENSIONS
+    private val boundOverheadCandidate = algorithmId == "flexion-extension-pose-v5" && profile.exerciseId in OVERHEAD_EXTENSIONS
     private val poseRepMs = ArrayDeque<Long>()
     private val poseRepPeakGyro = ArrayDeque<Double>()
     // Holding a cable overhead (or racking it) after the set keeps the wrist at a few tenths of rad/s, far below the

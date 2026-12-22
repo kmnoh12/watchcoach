@@ -199,8 +199,10 @@ internal class ReturnToPoseRepDetector(
      * there) has ended too. A return still on its way down keeps the ordinary 20° crossing and its timing.
      *
      * Putting the handle down or turning the wrist can also come two thirds of the way back, but it leaves the plane the
-     * set swings in. On the recorded sets up to 2026-12-22 the nine real short returns strayed at most 19° from it and
-     * 99% of 922 ordinary reps at most 17°, while every such handling motion strayed 29° or more.
+     * set swings in. On the recorded sets up to 2026-12-22 the real short returns strayed up to 25° from it (all but one
+     * rep at most 21°) and 99% of 922 ordinary reps at most 17°; the handling motions that came back this far strayed
+     * 28° or more, except one slow in-plane one at 17°. The margin is thin, so this guard supports the short exercise
+     * list that uses short returns; it does not replace it. A refused return merges with the next rep, as before v6.
      */
     private fun closeShortReturn(t: Long): ProfiledMotionRepEvent? {
         if (offPlane > SHORT_RETURN_MAX_OFF_PLANE) return null
@@ -230,7 +232,6 @@ internal class ReturnToPoseRepDetector(
         private const val SHORT_RETURN_SETTLE_NS = 300_000_000L
         /** Getting closer by less than 1° is the filter settling or a resting hand, not the return going on. */
         private const val SHORT_RETURN_STILL = PI / 180
-        /** Midway between the real short returns (19°) and the handling motions (29°). */
         private const val SHORT_RETURN_MAX_OFF_PLANE = 24.0 * PI / 180
         private const val AXIS_GYRO_FLOOR = 0.25
         private const val AXIS_MEMORY_TAU_S = 3.0
