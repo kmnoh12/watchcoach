@@ -15,9 +15,9 @@ internal object RecordedSetCues {
 
     /** Exercise to (share of the rep period, hold-back of the first rep in ms). */
     private val TUNED: Map<String, Pair<Double, Long>> = mapOf(
-        "flat_bench" to (0.17 to 340L),
+        "flat_bench" to (0.11 to 300L),
         "smith_flat_bench_press" to (0.15 to 340L),
-        "incline_bench" to (0.15 to 330L),
+        "incline_bench" to (0.11 to 300L),
         "smith_incline_bench_press" to (0.16 to 330L),
         "dumbbell_shoulder_press" to (0.16 to 340L),
         "smith_shoulder_press" to (0.16 to 320L),

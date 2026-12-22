@@ -2871,8 +2871,8 @@ class MainActivity : ComponentActivity() {
     private fun requestSetCompletion(workout: ActiveWorkout, exercise: RoutineExercise, setIndex: Int, set: PlannedSet) {
         if (exercise.exercise.kind == ExerciseKind.HOLD && workout.paused) return
         val revision = sessionStore.manualSetRevision(workout.sessionId, set.setId, set.attemptId).getOrNull() ?: return
-        // The target is only what the check proposes: the store keeps it for exercises the watch cannot count, and takes
-        // the watch's own count otherwise. No question is asked; the count can be edited in the set row afterwards.
+        // Tapping the phone check mark manually completes the set with the row's rep count (or the watch-side count
+        // when finishing the other arm of a unilateral set).
         val count = if (exercise.exercise.kind == ExerciseKind.HOLD) 0 else set.unilateral?.takeIf { it.stage == dev.kyungmin.watchcoach.core.UnilateralStage.OTHER_SIDE_WORKING }?.watchReps ?: set.targetReps
         completeWorkoutSet(workout, exercise, setIndex, set, count, revision)
     }
