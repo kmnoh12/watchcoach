@@ -326,8 +326,9 @@
   "zoom": 0.84
  },
  "dumbbell_drag_curl": {
-  "yaw": 90,
-  "elev": 0,
+  "yaw": 50,
+  "elev": 5,
+  "lockYaw": true,
   "zoom": 0.89
  },
  "dumbbell_front_raise": {
@@ -413,10 +414,12 @@
   "zoom": 1.35
  },
  "flat_machine_bench_press": {
-  "yaw": 25,
-  "elev": 5,
+  "yaw": 130,
+  "elev": 26,
+  "lockYaw": true,
   "focus": "person",
-  "zoom": 1.2
+  "zoom": 1.05,
+  "side": 1
  },
  "floor_press_barbell": {
   "yaw": 58,
@@ -607,8 +610,12 @@
   "elev": 0
  },
  "kickback_cable": {
-  "yaw": 90,
-  "elev": 0
+  "yaw": 78,
+  "elev": 8,
+  "lockYaw": true,
+  "focus": "person",
+  "zoom": 1.02,
+  "side": -1
  },
  "kickback_dumbbell": {
   "yaw": 0,
@@ -782,8 +789,12 @@
   "zoom": 1.25
  },
  "meadows_row": {
-  "yaw": 90,
-  "elev": 0
+  "yaw": 125,
+  "elev": 18,
+  "lockYaw": true,
+  "focus": "person",
+  "zoom": 1.05,
+  "side": -1
  },
  "neutral_grip_pull_up": {
   "yaw": 148,
@@ -1019,10 +1030,12 @@
   "elev": 0
  },
  "single_arm_cable_reverse_fly": {
-  "yaw": 125,
-  "elev": 15,
-  "side": -1,
-  "lockYaw": true
+  "yaw": 25,
+  "elev": 14,
+  "lockYaw": true,
+  "focus": "person",
+  "zoom": 1.08,
+  "side": -1
  },
  "single_arm_cable_seated_row": {
   "yaw": 90,
@@ -1044,8 +1057,10 @@
   "elev": 0
  },
  "single_arm_dumbbell_kickback": {
-  "yaw": 0,
-  "elev": 0
+  "yaw": 18,
+  "elev": 12,
+  "lockYaw": true,
+  "side": -1
  },
  "single_arm_dumbbell_lateral_raise": {
   "yaw": 35,
@@ -1083,8 +1098,12 @@
   "elev": 5
  },
  "single_arm_machine_lateral_raise": {
-  "yaw": 35,
-  "elev": 5
+  "yaw": 145,
+  "elev": 12,
+  "lockYaw": true,
+  "focus": "person",
+  "zoom": 1.15,
+  "side": 1
  },
  "single_arm_machine_pulldown_pin": {
   "yaw": 30,
@@ -1117,10 +1136,12 @@
   "zoom": 1.3
  },
  "single_leg_press": {
-  "yaw": 90,
-  "elev": 0,
+  "yaw": 145,
+  "elev": 28,
+  "lockYaw": true,
   "focus": "person",
-  "zoom": 1.3
+  "zoom": 1.12,
+  "side": -1
  },
  "sissy_squat": {
   "yaw": 90,
@@ -1256,8 +1277,10 @@
   "elev": 0
  },
  "upright_row_dumbbell": {
-  "yaw": 90,
-  "elev": 0
+  "yaw": 25,
+  "elev": 5,
+  "lockYaw": true,
+  "zoom": 0.89
  },
  "v_bar_lat_pulldown": {
   "yaw": 135,
