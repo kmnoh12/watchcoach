@@ -48,6 +48,56 @@ class InterruptedSetTest {
         try { block(controller.get()) } finally { controller.destroy() }
     }
 
+    @Test fun undoingTheDeletionOfTheComingSetDuringRestMakesItTheComingSetAgain() {
+        seed(curl to 3, done = 1, change = ::resting)
+        onScreen { activity ->
+            assertEquals("$curl-1", next()!!.setId)
+            actions(activity).onRemoveSet(0, 1)
+            assertEquals("$curl-2", next()!!.setId)
+            actions(activity).onUndoRemoveSet()
+            assertEquals("$curl-1", next()!!.setId)
+            assertEquals("Its attempt never started", "try-$curl-1", next()!!.attemptId)
+        }
+    }
+
+    @Test fun undoingTheDeletionOfTheSetBeingDoneGoesBackToItAsANewAttempt() {
+        seed(curl to 3, done = 1)
+        onScreen { activity ->
+            actions(activity).onRemoveSet(0, 1)
+            assertEquals("$curl-2", next()!!.setId)
+            actions(activity).onUndoRemoveSet()
+            assertEquals("$curl-1", next()!!.setId)
+            assertNotEquals("The watch counts it from zero, so the first recording must not settle it", "try-$curl-1", next()!!.attemptId)
+            assertNotEquals("try-$curl-2", stored().plannedSets[2].attemptId)
+            assertEquals(listOf("SYNC", "$curl-1", next()!!.attemptId), command().let { listOf(it[1], it[13], it[14]) })
+            actions(activity).onToggleSet(0, 1)
+            assertTrue("The restored set can be checked off", stored().plannedSets[1].completed)
+        }
+    }
+
+    @Test fun undoingTheDeletionOfARunningMachineSetKeepsItsClockAndResetsTheOneThatStartedMeanwhile() {
+        val before = seed(press to 2)
+        assertTrue(before.plannedSets[0].workingStartedAtMs > 0)
+        onScreen { activity ->
+            actions(activity).onRemoveSet(0, 0)
+            assertTrue(next()!!.workingStartedAtMs > 0)
+            actions(activity).onUndoRemoveSet()
+            assertEquals(before.plannedSets[0].let { it.setId to it.workingStartedAtMs }, next()!!.let { it.setId to it.workingStartedAtMs })
+            assertEquals("Its clock must not finish it later", 0L, stored().plannedSets[1].workingStartedAtMs)
+        }
+    }
+
+    @Test fun undoingTheDeletionOfTheExercisesOnlyOpenSetComesBackFromTheNextExercise() {
+        seed(curl to 2, press to 2, done = 1)
+        onScreen { activity ->
+            actions(activity).onRemoveSet(0, 1)
+            assertEquals("$press-0", next()!!.setId)
+            actions(activity).onUndoRemoveSet()
+            assertEquals("$curl-1", next()!!.setId)
+            assertEquals(0L, stored().plannedSets.single { it.setId == "$press-0" }.workingStartedAtMs)
+        }
+    }
+
     @Test fun anEmptiedPlanTellsTheWatchThatTheWorkoutMayStillGoOnButTheFinishDoesNot() {
         seed(curl to 2, done = 1)
         onScreen { activity ->
@@ -59,6 +109,17 @@ class InterruptedSetTest {
             call(activity, "finishWorkout")
             assertEquals("COMPLETE", command()[1])
             assertFalse(WearSync.mayGoOn(command()))
+        }
+    }
+
+    @Test fun undoingTheDeletionOfTheFirstExerciseDuringTheCountdownStartsWithItAgain() {
+        seed(curl to 2, press to 2, change = { StartCountdown.begin(it, System.currentTimeMillis()) })
+        onScreen { activity ->
+            val workout = field(activity, "activeWorkout")!!
+            call(activity, "removeExerciseWithUndo", field(workout, "routine"), 0, workout, {})
+            assertEquals("$press-0", next()!!.setId)
+            requireNotNull((field(activity, "overlays") as dev.kyungmin.watchcoach.phone.ui.OverlayState).undo).onUndo()
+            assertEquals("$curl-0", next()!!.setId)
         }
     }
 }

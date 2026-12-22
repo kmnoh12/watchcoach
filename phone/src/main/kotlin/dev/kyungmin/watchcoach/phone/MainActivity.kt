@@ -277,7 +277,7 @@ class MainActivity : ComponentActivity() {
      */
     private var detailViewer: Exercise3DView? = null
     private val workoutVersion = mutableIntStateOf(0)
-    private var removedPlanSet: Pair<String, PlannedSetSnapshot>? = null
+    private var removedPlanSet: Pair<String, PhonePlanEdit.RestoreSet>? = null
     private var lastRemovedSet: Triple<RoutineExercise, Int, PlannedSet>? = null
     private val restCueTracker = PhoneRestCueTracker()
     private val restTone by lazy { android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 80) }
@@ -2702,9 +2702,10 @@ class MainActivity : ComponentActivity() {
             if (activeWorkout === workout) {
                 val removed = runCatching {
                     val visible = workoutSnapshot(workout).plannedSets.single { it.exerciseIndex == exerciseIndex && it.setIndex == setIndex }
-                    requireNotNull(SessionStore(this@MainActivity).loadActive().getOrThrow()).plannedSets.single {
-                        it.setId == visible.setId && it.attemptId == visible.attemptId
-                    }
+                    val saved = requireNotNull(SessionStore(this@MainActivity).loadActive().getOrThrow())
+                    val set = saved.plannedSets.single { it.setId == visible.setId && it.attemptId == visible.attemptId }
+                    PhonePlanEdit.RestoreSet(set, wasNext = WorkoutSessionReducer.nextPendingSet(saved) === set,
+                        wasWorking = saved.phase != WorkoutPhase.RESTING && saved.pausedRestRemainingMs == 0L)
                 }.getOrElse {
                     Log.e(EVENT_TAG, "remove set snapshot failed", it)
                     Toast.makeText(this@MainActivity, "세트 구성을 읽지 못해 삭제하지 않았습니다", Toast.LENGTH_SHORT).show()
@@ -2737,7 +2738,7 @@ class MainActivity : ComponentActivity() {
             val active = activeWorkout
             val removed = removedPlanSet
             if (active != null && removed?.first == active.sessionId) {
-                if (editActivePlan(active, PhonePlanEdit.RestoreSet(removed.second))) removedPlanSet = null
+                if (editActivePlan(active, removed.second)) removedPlanSet = null
                 return
             }
             val (routineExercise, index, set) = lastRemovedSet ?: return
@@ -3670,6 +3671,7 @@ class MainActivity : ComponentActivity() {
         val partners = routine.exercises.flatMap { it.sets }.filter { removedGroup != null && it.superset == removedGroup }.map { it.setId }.toSet()
         val runningBeforeRemoval = activeWorkout?.takeIf { it.routine === routine }
         val removedBrowsedPage = runningBeforeRemoval?.restingPageIndex == index
+        val removedCurrentSet = runningBeforeRemoval?.takeIf { it.exerciseIndex == index }?.setIndex
         runningBeforeRemoval?.let(::beginWorkoutEdit)
         routine.exercises.removeAt(index)
         active?.let {
@@ -3707,10 +3709,17 @@ class MainActivity : ComponentActivity() {
             val currentExercise = running?.let { routine.exercises.getOrNull(it.exerciseIndex) }
             val currentPage = running?.restingPageIndex?.let { routine.exercises.getOrNull(it) }
             running?.let(::beginWorkoutEdit)
+            val working = activeRestEndAtMs <= 0L && pausedRestRemainingMs <= 0L
+            if (removedCurrentSet != null && working) running?.let(::renewInterruptedAttempt)
             routine.exercises.add(index.coerceAtMost(routine.exercises.size), removed)
             routine.exercises.relink(partners, removedGroup)
             running?.let { workout ->
                 currentExercise?.let { current -> workout.exerciseIndex = routine.exercises.indexOfFirst { it === current } }
+                if (removedCurrentSet != null) {   // It was the one being done, so it is again, from the start of its set.
+                    workout.exerciseIndex = routine.exercises.indexOfFirst { it === removed }
+                    workout.setIndex = removedCurrentSet
+                    if (working) renewInterruptedAttempt(workout)
+                }
                 val page = currentPage ?: removed.takeIf { removedBrowsedPage &&
                     (activeRestEndAtMs > 0L || pausedRestRemainingMs > 0L) }
                 workout.restingPageIndex = page?.let { current -> routine.exercises.indexOfFirst { it === current }.takeIf { it >= 0 } }

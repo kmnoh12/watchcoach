@@ -8,7 +8,8 @@ sealed interface PhonePlanEdit {
     data class AddSet(val exerciseIndex: Int) : PhonePlanEdit
     data class DuplicateSet(val exerciseIndex: Int, val setIndex: Int) : PhonePlanEdit
     data class RemoveSet(val exerciseIndex: Int, val setIndex: Int) : PhonePlanEdit
-    data class RestoreSet(val set: PlannedSetSnapshot) : PhonePlanEdit
+    /** [wasNext]: it was the set to do when it was removed. [wasWorking]: and it was already being done, not rested for. */
+    data class RestoreSet(val set: PlannedSetSnapshot, val wasNext: Boolean = false, val wasWorking: Boolean = false) : PhonePlanEdit
     data class SetRest(val exerciseIndex: Int, val setIndex: Int, val seconds: Int?) : PhonePlanEdit
     data class ExerciseRest(val exerciseIndex: Int, val seconds: Int) : PhonePlanEdit
 }
@@ -103,7 +104,7 @@ class PhoneSessionController(private val store: SessionStore, private val send: 
                 require(sets.none { it.setId == edit.set.setId }) { "Set already restored" }
                 val index = edit.set.setIndex.coerceIn(0, group.size)
                 val insertAt = if (index == group.size) sets.indexOf(group.last()) + 1 else sets.indexOf(group[index])
-                sets.add(insertAt, edit.set)
+                sets.add(insertAt, if (edit.wasNext && edit.wasWorking) edit.set.interrupted() else edit.set)
                 if (before.exerciseIndex == edit.set.exerciseIndex && cursor >= index) cursor++
             }
             is PhonePlanEdit.SetRest -> {
@@ -127,11 +128,30 @@ class PhoneSessionController(private val store: SessionStore, private val send: 
             indices[set.exerciseIndex] = index + 1
             set.copy(setIndex = index, identityRequired = set.identityRequired || layoutChanged)
         }
-        return before.copy(plannedSets = normalized, setIndex = cursor,
+        val result = before.copy(plannedSets = normalized, setIndex = cursor,
             performedReps = normalized.groupBy { it.exerciseId }.mapValues { (_, group) ->
                 group.filter { it.completed }.sumOf { it.performedReps ?: 0 }
             }).withRepairedSupersets()
+        return if (edit is PhonePlanEdit.RestoreSet && edit.wasNext) result.goingBackTo(edit.set.setId, before) else result
     }
+
+    /** The set taken back is the one to do again; an ungrouped workout only goes forward and would leave it behind. */
+    private fun WorkoutSnapshot.goingBackTo(setId: String, before: WorkoutSnapshot): WorkoutSnapshot {
+        val restored = plannedSets.single { it.setId == setId }
+        val back = if (WorkoutSessionReducer.nextPendingSet(this)?.setId == setId) this
+            else copy(exerciseIndex = restored.exerciseIndex, setIndex = restored.setIndex)
+        val meanwhile = WorkoutSessionReducer.nextPendingSet(before) ?: return back
+        if (before.phase == WorkoutPhase.RESTING || before.pausedRestRemainingMs > 0L) return back
+        return back.copy(plannedSets = back.plannedSets.map {
+            if (it.setId == meanwhile.setId && it.attemptId == meanwhile.attemptId) it.interrupted(keepClock = false) else it
+        })
+    }
+
+    /** A set left while being done starts over as a new attempt. Without the watch counting, its own clock can go on. */
+    private fun PlannedSetSnapshot.interrupted(keepClock: Boolean = true): PlannedSetSnapshot =
+        if (completed || unilateral?.holdsRest == true || keepClock && SetClock.isManual(this)) this
+        else copy(attemptId = java.util.UUID.randomUUID().toString(), identityRequired = true, workingStartedAtMs = 0,
+            workingPausedAtStartMs = 0, setTimerLimitMs = null, setTimerAdjustmentMs = 0)
 
     fun receiveManual(payload: String, nowMs: Long): Result<ManualSetApplication> = runCatching {
         val command = ManualSetCommand.fromEnvelope(WireCodec.decode(payload))
