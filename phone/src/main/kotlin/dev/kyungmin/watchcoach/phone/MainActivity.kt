@@ -2624,6 +2624,7 @@ class MainActivity : ComponentActivity() {
                 requestSetCompletion(workout, routineExercise, setIndex, plannedSet)
             } else {
                 beginWorkoutEdit(workout)
+                renewInterruptedAttempt(workout)
                 plannedSet.completed = false
                 plannedSet.unilateral = null
                 val current = workout.performedRepsByExercise[routineExercise.exercise.id] ?: 0
@@ -3000,6 +3001,15 @@ class MainActivity : ComponentActivity() {
 
     private fun workoutExerciseKey(exercise: RoutineExercise): String = exercise.sets.firstOrNull()?.setId ?: exercise.exercise.id
 
+    /** The set being done is left for another one: coming back to it later is a new attempt with its own count and clock. */
+    private fun renewInterruptedAttempt(workout: ActiveWorkout) {
+        val exercise = workout.routine.exercises.getOrNull(workout.exerciseIndex) ?: return
+        val set = exercise.sets.getOrNull(workout.setIndex)?.takeIf { !it.completed } ?: return
+        workout.analyses.remove(SetIdentity.key(exercise.exercise.id, workout.setIndex, set.setId, set.attemptId))
+        set.attemptId = java.util.UUID.randomUUID().toString()
+        set.identityRequired = true
+    }
+
     private fun showWorkoutExercise(workout: ActiveWorkout, index: Int): Boolean {
         if (index !in workout.routine.exercises.indices) return false
         if (activeWorkout === workout && (activeRestEndAtMs > 0L || pausedRestRemainingMs > 0L)) {
@@ -3009,21 +3019,13 @@ class MainActivity : ComponentActivity() {
         }
         beginWorkoutEdit(workout)
         workout.restingPageIndex = null
-        val previousExerciseId = workout.routine.exercises
-            .getOrNull(workout.exerciseIndex)?.exercise?.id
         workout.routine.exercises.getOrNull(workout.exerciseIndex)?.let { previous ->
             val key = workoutExerciseKey(previous)
             workout.setIndexByExercise[key] = workout.setIndex
             workout.selectedSetIndexByExercise[key] = workout.selectedEditSetIndex
             workout.scrollYByExercise[key] = workout.scrollY
         }
-        if (workout.exerciseIndex != index) {
-            workout.routine.exercises.getOrNull(workout.exerciseIndex)?.sets?.getOrNull(workout.setIndex)?.takeIf { !it.completed }?.let { set ->
-                workout.analyses.remove(SetIdentity.key(previousExerciseId.orEmpty(), workout.setIndex, set.setId, set.attemptId))
-                set.attemptId = java.util.UUID.randomUUID().toString()
-                set.identityRequired = true
-            }
-        }
+        if (workout.exerciseIndex != index) renewInterruptedAttempt(workout)
         val targetExercise = workout.routine.exercises[index]
         val targetExerciseKey = workoutExerciseKey(targetExercise)
         workout.exerciseIndex = index

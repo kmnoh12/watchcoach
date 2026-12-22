@@ -348,6 +348,22 @@ class SupersetSessionTest {
         assertNull(ahead.repairAfterMove(0)); assertEquals(listOf(a, c, b), ahead.map { it.exercise.id })
     }
 
+    @Test fun goingBackToAnEarlierSetStartsTheInterruptedTimedSetAfresh() {
+        val manual = "leg_press"
+        seed(a to "s1", manual to "s1", startedAt = System.currentTimeMillis())
+        onScreen { activity ->
+            actions(activity).onToggleSet(0, 0); endRest(activity)
+            val running = WorkoutSessionReducer.nextPendingSet(stored())!!
+            assertEquals("$manual-0", running.setId); assertTrue(running.workingStartedAtMs > 0)
+            actions(activity).onToggleSet(0, 0)      // the first set is opened again while the machine set's clock runs
+            assertEquals("$a-0", next())
+            val interrupted = stored().plannedSets.single { it.setId == "$manual-0" }
+            assertNotEquals(running.attemptId, interrupted.attemptId)
+            assertEquals("Its old start time must not finish it later", 0L, interrupted.workingStartedAtMs)
+            assertEquals("Other sets keep their attempt", "try-$manual-1", stored().plannedSets.single { it.setId == "$manual-1" }.attemptId)
+        }
+    }
+
     // --- Saved routines and records -------------------------------------------------------------------------------------
 
     private fun item(id: String, group: String? = null, sets: Int = 2) = RoutineExercise(WorkoutData.catalog.first { it.id == id },
