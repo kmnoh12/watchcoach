@@ -45,7 +45,8 @@ import dev.kyungmin.watchcoach.core.WireCodec
 
 class MainActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
-    private val emulatorBridge = EmulatorBridgeClient { _, _ -> }
+    // UI-ready is send-only. The emulator listener already owns the relay reader.
+    private val emulatorBridge = if (isEmulator) EmulatorBridgeClient { _, _ -> } else null
     private lateinit var otaCoordinator: dev.kyungmin.watchcoach.updates.OtaCoordinator
     private var unsubscribeUpdates: (() -> Unit)? = null
     private var updateStateText: TextView? = null
@@ -178,9 +179,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         otaCoordinator = dev.kyungmin.watchcoach.updates.OtaCoordinator.get(this)
         setContentView(buildUi())
-        emulatorBridge.start()
         startServiceSafely(Intent(this, WearCommandService::class.java))
-        startServiceSafely(Intent(this, WearWorkoutService::class.java))
         registerReceiver(runtimeStateReceiver, IntentFilter(WearWorkoutService.ACTION_STATE).apply {
             addAction(WearWorkoutService.ACTION_WORKOUT_CONTROL)
             addAction(WatchHomeStore.ACTION_OVERVIEW)
@@ -200,7 +199,7 @@ class MainActivity : Activity() {
                     Tasks.await(Wearable.getMessageClient(this).sendMessage(node.id, WearSync.PATH_WATCH_UI_READY, payload.toByteArray()))
                 }
             }
-            emulatorBridge.send(WearSync.PATH_WATCH_UI_READY, payload)
+            emulatorBridge?.send(WearSync.PATH_WATCH_UI_READY, payload)
         }.start()
     }
 
@@ -280,6 +279,8 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        // Creation already queried the owner. Only a return from pause needs another snapshot.
+        val returning = !uiVisible
         uiVisible = true
         sideDecisionVisible = true
         unsubscribeUpdates = otaCoordinator.observe { state ->
@@ -288,8 +289,7 @@ class MainActivity : Activity() {
                 updateStateText?.visibility = if (otaCoordinator.store.local()?.phase == dev.kyungmin.watchcoach.updates.OtaPhase.USER_ACTION_REQUIRED) View.VISIBLE else View.GONE
             }
         }
-        // Refresh the live workout phase after returning to the screen.
-        startServiceSafely(Intent(this, WearWorkoutService::class.java).putExtra(WearWorkoutService.EXTRA_COMMAND, "QUERY"))
+        if (returning) startServiceSafely(Intent(this, WearWorkoutService::class.java).putExtra(WearWorkoutService.EXTRA_COMMAND, "QUERY"))
         updateScreenPolicy()
         otaCoordinator.attach(this)
         handler.removeCallbacks(clockTicker)
@@ -338,7 +338,6 @@ class MainActivity : Activity() {
         handler.removeCallbacks(restUiTicker)
         handler.removeCallbacks(sideDecisionTimeout)
         runCatching { unregisterReceiver(runtimeStateReceiver) }
-        emulatorBridge.stop()
         super.onDestroy()
     }
 
