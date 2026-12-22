@@ -402,7 +402,7 @@ def nearest_weights(V, F, arm, B, bones, it=60):
     O = np.maximum(smooth(O, edges_of(F), it), 0); return O / O.sum(1, keepdims=True)
 
 
-def mask_skin(B, worn, inset=.032, reach=.16, feet=0, legs=0):
+def mask_skin(B, worn, inset=.032, reach=.16, feet=0, legs=0, ankle=None):
     """hide skin that is always under cloth: a vertex group + Mask modifier, render only (CastRig.audit needs the full body in the viewport).
     A skin point is hidden when one garment surrounds it, it lies well inside that garment's own openings (ob["openings"]) and all its neighbours are covered too. Neck, head, hands and feet stay"""
     M = B.obj; name = "Under clothes"; V = B.V; tri = np.array(B.T); N = np.zeros_like(V); p = V[tri]; n = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
@@ -454,8 +454,20 @@ def mask_skin(B, worn, inset=.032, reach=.16, feet=0, legs=0):
     for o in worn:                                       # the throat gives way inside a standing collar
         if o.get('collar'): T_ = np.array(json.loads(o['collar'])); near = T_[((V[:, None, :2] - T_[None, :, :2]) ** 2).sum(-1).argmin(1)]; low = np.maximum(low, neckw * ss((near[:, 2] - .006 - V[:, 2]) / .014) * (V[:, 2] < near[:, 2]))
     g2 = M.vertex_groups.new(name=tn); tuck = np.where(cov & limb & ~hide & used, ss((dist - .045) / .025), 0); tuck = np.maximum(tuck, low * .75 * ~hide); tuck = np.maximum(tuck, tight * ~hide * used)
+    if any(o.get('round') == 2 for o in worn):           # beside the neckline the neck keeps its shape, or a hollow opens behind the collar
+        nk2 = np.array([p_ for o in worn if o.get('tight') for p_ in json.loads(o['tight'])['neck']]); tuck = tuck * np.where(limb | neckw, ss((np.linalg.norm(V[:, None] - nk2[None], axis=2).min(1) - .008) / .035), 1)
+    for o in worn:                                       # single skin points that need a set tuck: (x, y, z, amount)
+        for x, y, z, k_ in json.loads(o.get('tuck_points', '[]')): tuck[np.linalg.norm(V - [x, y, z], axis=1).argmin()] = k_
     for i in np.flatnonzero(tuck > .01): g2.add([int(i)], float(tuck[i]), "REPLACE")
     m2 = M.modifiers.new(tn, "DISPLACE"); m2.vertex_group = tn; m2.direction = "NORMAL"; m2.mid_level = 0; m2.strength = -.022; m2.show_viewport = False; m2.show_render = True; print("tucked", int((tuck > .01).sum()))
+    an = "Ankle in shoe"; g3, m3 = M.vertex_groups.get(an), M.modifiers.get(an)
+    if g3: M.vertex_groups.remove(g3)
+    if m3: M.modifiers.remove(m3)
+    if ankle:                                            # a low shoe is slimmer than the foot: the ankle points at the rim are drawn in (render only) instead of being cut away
+        g3 = M.vertex_groups.new(name=an); mx = max(ankle.values())
+        for i, d_ in ankle.items():
+            for j in (i, int(np.linalg.norm(V - V[i] * [-1, 1, 1], axis=1).argmin())): hide[j] = False; g2.remove([j]); g3.add([j], d_ / mx, "REPLACE")
+        m3 = M.modifiers.new(an, "DISPLACE"); m3.vertex_group = an; m3.direction = "NORMAL"; m3.mid_level = 0; m3.strength = -mx / 1000; m3.show_viewport = False; m3.show_render = True
     g_ = M.vertex_groups.new(name=name); g_.add([int(i) for i in np.flatnonzero(hide)], 1, "REPLACE"); m = M.modifiers.new("Hide skin under clothes", "MASK"); m.vertex_group = name; m.invert_vertex_group = True; m.show_viewport = False; m.show_render = True
     print("skin hidden under clothes:", int(hide.sum()), "of", len(V)); return hide
 
@@ -472,12 +484,25 @@ def arm_lift(ob, B, lift=.013):
         fc.update()
 
 
-def raised_shoulders(ob, B, nv, F, R, elevs=(66, 92, 130, 170), start=40, reach=(.060, .115), scale_free=False):
+def raised_shoulders(ob, B, nv, F, R, elevs=(66, 92, 130, 170), start=40, reach=(.060, .115), scale_free=False, cuff=0, most=.045, soft=0):
     """a set-in sleeve pinches at its seam when the arm goes up. For a few arm heights the posed shoulder cloth is faired (smooth surface between chest and upper arm), taken back through the skinning
     and stored as a shape key, driven by the distance elbow - pelvis (no Python in the driver), one set per side.
-    scale_free: that distance is divided by hip - pelvis, so the armature may be scaled"""
+    scale_free: that distance is divided by hip - pelvis, so the armature may be scaled. cuff: gap kept between a short sleeve's opening and the arm. soft: rounds the hollow between shoulder and raised arm. most: longest correction"""
     arm = B.arm; pb = arm.pose.bones; me = ob.data; V = np.array([v.co for v in me.vertices]); X0 = V[:nv]; E = edges_of(F); E = E[E[:, 0] != E[:, 1]]; a, e, pel = (np.array(B.bone(n)) for n in ("upperarm_l", "lowerarm_l", "pelvis")); Rm = R[:, 1] > .5; d = seam_distance(X0, F, Rm); p = X0 * np.where(X0[:, :1] > 0, [1., 1, 1], [-1., 1, 1]); ax = (e - a) / np.linalg.norm(e - a); r = p - a; r = r - np.outer(r @ ax, ax); up = np.array([.8, 0, .6]); up -= ax * (up @ ax); up /= np.linalg.norm(up); t = (r @ up) / np.maximum(np.linalg.norm(r, axis=1), 1e-6)
     k = ss((t + .45) / .75); free = (d > -reach[0] * k) & (d < reach[1] * k) & (k > .12); free &= p[:, 2] < B.bone("neck_01")[2] + .012; free &= (p - a) @ ax < (json.loads(ob['tight'])['cuff'] - .011 if ob.get('tight') else 9); w = 1 / np.maximum(np.linalg.norm(X0[E[:, 0]] - X0[E[:, 1]], axis=1), .0015); sw = np.zeros(nv); np.add.at(sw, E[:, 0], w); np.add.at(sw, E[:, 1], w)
+    cz = np.zeros(nv); s_ = (p - a) @ ax
+    if cuff: c0 = json.loads(ob['tight'])['cuff']; cz = ss((s_ - (c0 - .050)) / .030) * Rm; sk = B.obj; aT = np.array(B.T); aT = aT[B.wsum(['upperarm', 'lowerarm'])[aT].mean(1) > .5]
+    fr2 = free | (cz > .01)
+    def close(T, k):                                     # the cuff opening follows the arm when it goes up
+        if not cuff or k <= 0: return T
+        sv = sk.evaluated_get(bpy.context.evaluated_depsgraph_get()).data; Q = np.array([v.co for v in sv.vertices]); tr = BVHTree.FromPolygons(Q.tolist(), aT.tolist()); mv = np.zeros_like(T)
+        for i in np.flatnonzero(cz > .01):
+            h, n_, _, d_ = tr.find_nearest(Vector(T[i]), .08)
+            if h is None: continue
+            u_ = np.array(T[i]) - np.array(h); sg = 1 if u_ @ np.array(n_) >= 0 else -1; g_ = d_ * sg; u_ = u_ / max(d_, 1e-6) * sg if d_ > .002 else np.array(n_)
+            mv[i] = u_ * (max(cuff - g_, 0) - k * max(g_ - cuff, 0)) * cz[i]
+        for _ in range(10): a_ = np.zeros_like(mv); m_ = np.zeros(nv); np.add.at(a_, E[:, 0], mv[E[:, 1]]); np.add.at(a_, E[:, 1], mv[E[:, 0]]); np.add.at(m_, E.ravel(), 1); mv = .5 * mv + .5 * a_ / np.maximum(m_, 1)[:, None]
+        return T + mv
     def Lp(x): y = np.zeros_like(x); np.add.at(y, E[:, 0], x[E[:, 1]] * w[:, None]); np.add.at(y, E[:, 1], x[E[:, 0]] * w[:, None]); return y / sw[:, None] - x
     def Lt(x): q = x / sw[:, None]; y = np.zeros_like(x); np.add.at(y, E[:, 0], q[E[:, 1]] * w[:, None]); np.add.at(y, E[:, 1], q[E[:, 0]] * w[:, None]); return y - x
     def fair(x):                                         # least squares |L x|^2 with everything outside the shoulder held
@@ -499,8 +524,10 @@ def raised_shoulders(ob, B, nv, F, R, elevs=(66, 92, 130, 170), start=40, reach=
     def ev(): o = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()); m = o.data; q = np.empty(len(m.vertices) * 3, np.float32); m.vertices.foreach_get("co", q); return q.reshape(-1, 3).astype(float)[:nv]
     ob.shape_key_add(name="Basis", from_mix=False); d0 = pose(start); D_, dist = [], []
     for el in elevs:
-        dist.append(pose(el)); tmp = ob.shape_key_add(name="tmp", from_mix=False); tmp.value = 1; dl = np.zeros_like(X0); M = np.stack([np.array(pb[b].matrix @ arm.data.bones[b].matrix_local.inverted())[:3, :3] for b in bn]); M = np.einsum("ij,jkl->ikl", W, M); Mi = np.linalg.solve(np.einsum("nji,njk->nik", M, M) + np.eye(3) * .02, np.swapaxes(M, 1, 2)); vl.update(); Y = ev(); T = fair(Y)
-        for _ in range(6): cur = ev(); dl += np.einsum("nij,nj->ni", Mi, (T - cur)) * free[:, None]; ln = np.linalg.norm(dl, axis=1, keepdims=True); dl *= np.minimum(1, .045 / np.maximum(ln, 1e-9)); full = np.vstack([dl, (dl[ni] * nd[..., None]).sum(1)]) if len(ni) else dl; tmp.data.foreach_set("co", (V + full).astype(np.float32).ravel()); me.update(); vl.update()
+        dist.append(pose(el)); tmp = ob.shape_key_add(name="tmp", from_mix=False); tmp.value = 1; dl = np.zeros_like(X0); M = np.stack([np.array(pb[b].matrix @ arm.data.bones[b].matrix_local.inverted())[:3, :3] for b in bn]); M = np.einsum("ij,jkl->ikl", W, M); Mi = np.linalg.solve(np.einsum("nji,njk->nik", M, M) + np.eye(3) * .02, np.swapaxes(M, 1, 2)); vl.update(); Y = ev(); T = fair(Y); sf = soft * float(np.interp(el, [92, 130, 170], [0, .7, 1]))
+        if sf > 0: T = T + sf * (smooth(T, E, 420, .5, free * 1.0) - T)      # the corner between shoulder and raised arm becomes a round hollow
+        T = close(T, float(np.interp(el, [66, 92, 130], [.4, .8, 1])))
+        for _ in range(6): cur = ev(); dl += np.einsum("nij,nj->ni", Mi, (T - cur)) * fr2[:, None]; ln = np.linalg.norm(dl, axis=1, keepdims=True); dl *= np.minimum(1, most / np.maximum(ln, 1e-9)); full = np.vstack([dl, (dl[ni] * nd[..., None]).sum(1)]) if len(ni) else dl; tmp.data.foreach_set("co", (V + full).astype(np.float32).ravel()); me.update(); vl.update()
         print("RAISED", el, "moved max mm %.1f, left %.1f" % (np.linalg.norm(T - Y, axis=1).max() * 1000, np.percentile(np.linalg.norm(T - ev(), axis=1)[free], 98) * 1000)); D_.append(full); ob.shape_key_remove(tmp)
     for s, sg in (("l", 1), ("r", -1)):
         for i, el in enumerate(elevs):

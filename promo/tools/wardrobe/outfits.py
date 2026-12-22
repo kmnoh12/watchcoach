@@ -1,4 +1,4 @@
-"""Outfit of Extra_red, built on the shared garment kit. The outline is read off the reference sheet, metres in rest pose.
+"""Outfits of Extra_red and Trainer_188, built on the shared garment kit. Outlines are read off the reference sheets, metres in rest pose.
 GARMENTS here is the full list (garments.py + this file): the build and wear tools read it from this module."""
 import bpy, os, math
 import numpy as np, garment_kit as g, realcloth as rc
@@ -296,6 +296,7 @@ def trainer_shoe(B, st):
     N = rc.vnormals(W, F if (np.cross(W[F[:, 2]] - W[F[:, 0]], W[F[:, 3]] - W[F[:, 1]]) * (W[F].mean(1) - [*ce, .02])).sum() > 0 else F[:, ::-1]).reshape(n, k, 3)
     e = A[:, -1]; T = np.roll(e, -1, 0) - np.roll(e, 1, 0); dn = A[:, -3] - e; dn /= np.linalg.norm(dn, axis=1, keepdims=True); nn = N[:, -2]
     D.sweep(np.stack([e + dn * a_ + nn * b_ for a_, b_ in [(.010, .0002), (.008, .0018), (.004, .0030), (0, .0026), (-.0022, .0002), (-.0016, -.0026), (.002, -.0040), (.018, -.0036), (.018, -.0018)]], 1), True, 0, e)      # padded collar
+    if st.get("lining"): o_ = e.mean(0); o_[2] = 0; hz = e[:, 2].min() + .0005; loft([np.column_stack([(e * q_ + o_ * (1 - q_))[:, :2], (e[:, 2] - .0045) * w_ + hz * (1 - w_)]) for q_, w_ in ((1.0, 1), (.90, .8), (.78, .45), (.60, .15), (.35, 0), (.05, 0))][::-1], 0)      # soft lining round the ankle
     def line(pts, r=.0008, m_=0, lift=.1):
         pts = np.array(pts, float); u = np.linspace(0, len(pts) - 1, 26); a_ = np.interp(u, range(len(pts)), pts[:, 0]) / 360 * n; b_ = np.interp(u, range(len(pts)), pts[:, 1]) * (k - 1)
         for _ in range(40): a_[1:-1] = (a_[:-2] + 2 * a_[1:-1] + a_[2:]) / 4; b_[1:-1] = (b_[:-2] + 2 * b_[1:-1] + b_[2:]) / 4
@@ -345,10 +346,142 @@ PLAN = [.66, .72, .72, .95, .87, .66, .44]
 RED_SHOE = dict(plan=PLAN, length=.310, width=.107, shift=-.002, ankle_z=.085, spring=.011, sole=[.037, .035, .030, .025, .022, .021, .027], mid=SLIM, throat=.012, collar=[.121, .118, .105, .094, .088, .090, .096, .099], vamp_w=[0, .02, .07, .20, .44, .74, 1], vamp_z=[0, .13, .26, .40, .55, .76, 1], sock=.170, upper=red_upper)
 
 
+# ================================================================ Trainer_188: black crew-neck training tee, charcoal shorts, laced black runners
+MAT.update({"t1_tee": (L(40, 40, 41), "jersey", .28, .78, .22, .10), "t1_seam": (L(24, 24, 25), None, 0, .7, .2, 0), "t1_rib": (L(36, 36, 37), "rib", .5, .8, .2, .08),
+            "t1_short": (L(66, 66, 67), "twill", .30, .72, .25, .08), "t1_trim": (L(44, 44, 45), None, 0, .75, .2, 0), "t1_band": (L(60, 60, 61), "rib", .4, .75, .2, .05),
+            "t1_upper": (L(42, 42, 43), "twill", .8, .72, .22, .05), "t1_over": (L(33, 33, 34), "leather", .35, .62, .28, 0), "t1_sole": (L(56, 56, 57), "leather", .3, .65, .25, 0), "t1_tread": (L(27, 27, 28), "leather", .4, .75, .2, 0), "t1_lace": (L(30, 30, 31), "rib", .5, .75, .2, 0), "t1_eye": (L(20, 20, 21), None, 0, .4, .4, 0)})
+TCY = [[.88, -.099], [.94, -.0985], [1.00, -.107], [1.06, -.114], [1.12, -.1155], [1.18, -.1125], [1.24, -.105], [1.30, -.099], [1.40, -.070]]
+taxis = lambda z: np.interp(z, [a for a, _ in TCY], [b for _, b in TCY])
+TS = tab([(.895, .1945, -.2320, .0355), (.94, .1850, -.2290, .0350), (.97, .1755, -.2275, .0250), (1.00, .1660, -.2265, .0140), (1.03, .1595, -.2270, .0065), (1.06, .1555, -.2280, .0015), (1.09, .1515, -.2295, -.0005), (1.12, .1500, -.2310, .0005), (1.15, .1515, -.2325, .0035), (1.18, .1555, -.2335, .0085), (1.21, .1590, -.2340, .0165), (1.27, .1630, -.2330, .0290), (1.32, .1680, -.2320, .0380)])
+
+
+def tee_cage(B):
+    FORM[0] = B
+    C = g.torso(B, dict(hull_z=(.86, 1.505), hull_x=.205, zs=1.22, d=.006, za=1.262, py=-.090, py_out=-.070, cols=2, under=2, cy=TCY, sag=0,
+        phi=[(0, 0, .140), (22, 0, .146), (42, 0, .155), (58, 0, .164), (74, 0, .168), (79, .027, .170), (84.5, .044, .171), (90, .053, .172), (97, .050, .171), (104, .032, .169), (110, 0, .166), (128, 0, .160), (152, 0, .149), (180, 0, .140)],
+        rows=[1.200, 1.140, 1.080, 1.020, .960, .899], flare=[[.8, 0, 0, 0], [1.5, 0, 0, 0]]))
+    fit_rows(C, len(C.V), taxis, TS, 1.30)
+    g.sleeve(C, B, [(.085, .052, .0035), (.150, .052, .0035), (.222, .052, .0045)])
+    C.mirror(); C.orient(B); C.relax(B.bvh, .005, smooth=1); return C
+
+
+# soft drags of the sheet: from the sides down towards the middle, more of them low on the back
+TEE_FOLDS = [([(-104, 1.075), (-62, 1.040), (-30, 1.012), (-4, 1.000)], .0150, .0042), ([(104, 1.050), (70, 1.010), (38, .984), (10, .976)], .0150, .0050), ([(-100, 1.000), (-66, .968), (-34, .952)], .0140, .0040), ([(98, .985), (70, .952), (44, .940)], .0130, .0034),
+             ([(92, 1.105), (120, 1.066), (150, 1.034), (182, 1.022)], .0150, .0050), ([(-90, 1.080), (-120, 1.036), (-148, 1.000), (-172, .990)], .0150, .0048), ([(100, 1.020), (130, .984), (160, .962)], .0140, .0044), ([(-104, 1.010), (-134, .972), (-160, .952)], .0140, .0036),
+             ([(78, 1.215), (58, 1.246), (40, 1.262)], .0130, .0030), ([(-80, 1.200), (-60, 1.236), (-44, 1.258)], .0130, .0032), ([(104, 1.220), (128, 1.262), (146, 1.290)], .0130, .0034), ([(-102, 1.228), (-126, 1.254), (-150, 1.272)], .0130, .0030)]
+
+
+def snug(V, F, arm, B, gap=.0055, most=.013):
+    """the sleeve head lies on the shoulder instead of standing off it; the armpit side stays free"""
+    from mathutils import Vector
+    E = rc.edges_of(F)
+    for _ in range(3):
+        N = rc.vnormals(V, F); out = ss((N[:, 0] * np.sign(V[:, 0]) + .15) / .5) * arm; q = np.zeros(len(V))
+        for i in np.flatnonzero(out > .02): p, n, _, d = B.bvh.find_nearest(Vector(V[i]), .06); q[i] = 0 if p is None else np.clip((Vector(V[i]) - p).dot(n) - gap, 0, most)
+        V = V - N * (rc.smooth((q * out)[:, None], E, 30)[:, 0] * .6)[:, None]
+    return V
+
+
+def tee_drape(V, F, R, ma, B, form):
+    BVH[0] = B.bvh; ARM[0] = R[:, 1].copy(); tr = 1 - R[:, 1]; V = hang(V, F, B.bvh, .0040, 130, ss((V[:, 2] - .93) / .06) * ss((1.43 - V[:, 2]) / .06) * ss((.160 - np.abs(V[:, 0])) / .035))
+    N = rc.vnormals(V, F); z = V[:, 2]; th, r = polar(V, 0, taxis(z)); h = noise(V, F, 14) * .0022 * tr + tr * 1.55 * (1 - .5 * np.exp(-((np.abs(th) - 92) / 22) ** 2)) * folds(th, z, .160, TEE_FOLDS); V = V + N * (h * ss((z - .915) / .025))[:, None]
+    s = gm.arm_param(V, ma); ta, rr = gm.arm_angle(V, ma); A = np.array(ma["arm"]); X = gm.creases(V, F, s, ta, rr, np.linalg.norm(A[1] - A[0]) + np.linalg.norm(A[2] - A[1]), [(.120, -118, .026, .0130, .0034, 46, 0), (.150, 126, -.024, .0135, .0032, 46, 0)])
+    k = (R[:, 1] * ss((.205 - s) / .015))[:, None]; return V * (1 - k) + X * k
+
+
+NECK = [(0, 1.4570), (30, 1.4600), (55, 1.4730), (80, 1.4960), (105, 1.5130), (130, 1.5210), (155, 1.5230), (180, 1.5230)]      # angle from the front, height of the neckline
+
+
+def neck_ring(V, F, path, gap=.0036, reach=.105):
+    """crew neckline seated where the neck starts: a round level curve just clear of the skin; the cloth beside it follows"""
+    from mathutils import Vector
+    E = rc.edges_of(F); B = BVH[0]; p = V[path].copy(); n = len(p); t = np.linspace(0, 2 * np.pi, 361)[:-1]; a = np.degrees(t); z = np.interp(np.abs((a + 180) % 360 - 180), *np.array(NECK).T)
+    for _ in range(250): z = (np.roll(z, 1) + 2 * z + np.roll(z, -1)) / 4
+    u = np.stack([np.sin(t), -np.cos(t), 0 * t], 1); c = np.stack([0 * z, np.full(360, -.078), z], 1); R = np.array([(lambda h: h[3] if h[0] is not None else .07)(B.ray_cast(Vector(c[i]), Vector(u[i]), .16)) for i in range(360)]); r0 = R + gap; R = r0.copy()
+    for _ in range(500): R = np.maximum((np.roll(R, 1) + 2 * R + np.roll(R, -1)) / 4, r0)          # tight round band over the facets
+    for _ in range(80): R = (np.roll(R, 1) + 2 * R + np.roll(R, -1)) / 4
+    C = c + u * np.maximum(R, r0 - .0012)[:, None]; L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.vstack([C, C[:1]]), axis=0), axis=1))]; g_ = np.vstack([C, C[:1]])
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.vstack([p, p[:1]]), axis=0), axis=1))]; th = np.arctan2(p[:, 0], -(p[:, 1] - p[:, 1].mean())); i0 = int(np.abs(th).argmin()); sg = 1 if np.sin(th[(i0 + 3) % n] - th[i0]) > 0 else -1; q = ((s[:n] - s[i0]) * sg / s[-1]) % 1 * L[-1]; q = np.stack([np.interp(q, L, g_[:, k]) for k in range(3)], 1)
+    mv = q - p; print("NECK moved mm max %.1f mean %.1f, stands off skin mm max %.1f, length %.0f -> %.0f" % (np.linalg.norm(mv, axis=1).max() * 1000, np.linalg.norm(mv, axis=1).mean() * 1000, (R - r0 + gap).max() * 1000, s[-1] * 1000, L[-1] * 1000))
+    D_ = np.linalg.norm(V[:, None] - p[None], axis=2); d = D_.min(1); near = np.argsort(D_, 1)[:, :10]; w = 1 / np.maximum(np.take_along_axis(D_, near, 1), 1e-4) ** 2; w /= w.sum(1, keepdims=True); V = V + (mv[near] * w[..., None]).sum(1) * ss(1 - d / reach)[:, None]; V[path] = q
+    m = ss((.060 - d) / .035); m[path] = 0; band = ss((.036 - d) / .014); band[path] = 0; I = np.flatnonzero(band > .02)
+    for k in range(20):
+        V = rc.smooth(V, E, 8, .5, m * .9); mv = np.zeros((len(V), 1)); nn_ = np.zeros_like(V)
+        for i in I:
+            a_, nn, _, dd = B.find_nearest(Vector(V[i]), .05)
+            if a_ is None: continue
+            x = .0036 * band[i] - (Vector(V[i]) - a_).dot(nn); nn_[i] = nn
+            if x > 0: mv[i] = min(x, .008)
+        V = V + nn_ * mv
+    return V
+
+
+def tee_shape(V, UV, F, P):
+    A_ = [np.array(FORM[0].bone(b)) for b in ('upperarm_l', 'lowerarm_l')]; u_ = (A_[1] - A_[0]) / np.linalg.norm(A_[1] - A_[0]); s_ = (V * np.where(V[:, :1] < 0, [[-1, 1, 1]], [[1, 1, 1]]) - A_[0]) @ u_; o_ = ss((rc.vnormals(V, F)[:, 0] * np.sign(V[:, 0]) + .35) / .55) * ARM[0]; e_ = ss((s_ - .095) / .050); V = close_fit(V, F, P, FORM[0], .0045 + o_ * (-.0110 * np.exp(-((s_ - .045) / .052) ** 2) + .0045 * e_), 1.360, 1.425)
+    E_ = rc.edges_of(F); q_ = ss((np.abs(V[:, 0]) - .105) / .03) * ss((V[:, 2] - 1.180) / .04) * ss((1.330 - V[:, 2]) / .03) * (1 - ARM[0]); V = rc.smooth(V, E_, 40, .5, q_ * .9)
+    V = neck_ring(V, F, P["neck"][0])
+    for k in ("cuff", "cuff_r"): V = rc.fair_edge(V, F, P[k][0], True, .018, 10)
+    V = cuff_clear(V, F, P, .0045); return rc.fair_edge(V, F, P["hem"][0], True, .040, 12)
+
+
+def tee_parts(D, P, gu, gl):
+    pin = D.pins
+    D.binding(P["neck"][0], True, .0180, .0020, .0014, 2, step=.006, sm=1); stitch(D, P, "neck", .0215, 1, .0006, .007)
+    D.binding(P["hem"][0], True, .0200, .0012, .0011, 0, step=.010); stitch(D, P, "hem", .0225, 1, .0008)
+    for k in ("cuff", "cuff_r"): D.binding(P[k][0], True, .0170, .0013, .0011, 0, step=.008); stitch(D, P, k, .0195, 1, .0008)
+    for s in (1, -1):
+        a_, b_ = (f_(rc.curve([(s * x, z) for x, z in c_], .004, 10))[0] for f_, c_ in ((pin.front, ((.167, 1.435), (.165, 1.400), (.159, 1.350), (.154, 1.310), (.153, 1.288))), (pin.back, ((.169, 1.435), (.169, 1.400), (.164, 1.350), (.159, 1.310), (.157, 1.288)))))
+        t_ = np.linspace(0, 1, 34)[1:-1, None]; m_ = a_[0] * (1 - t_) + b_[0] * t_ + np.sin(t_ * np.pi) * [0, 0, .045]; q_ = np.vstack([a_[::-1], m_, b_]); q_, n_ = pin.snap(q_); seam(D, pin.fair(q_, n_, 8), 1, .0011)
+
+
+# shorts: height, half width, front y, back y (hips); width, front y, back y, centre x (legs)
+TH = tab([(.86, .2030, -.2170, .0290), (.89, .1890, -.2200, .0310), (.92, .1700, -.2140, .0320), (.955, .1480, -.2060, .0270), (1.0, .1290, -.2010, .0040)])
+TL = tab([(0.78, 0.224, -0.2100, 0.0230, 0.1000), (0.74, 0.224, -0.2030, 0.0215, 0.1017), (0.70, 0.216, -0.1980, 0.0200, 0.1090), (0.67, 0.207, -0.1930, 0.0190, 0.1158), (0.64, 0.200, -0.1890, 0.0180, 0.1220), (0.60, 0.192, -0.1850, 0.0180, 0.1300)])
+
+
+def shorts_cage(B):
+    m = (B.wsum(["thigh", "calf", "foot"]) > .3) & (B.V[:, 0] > 0); rows, dx, dy = [], [], []
+    for z in (.752, .715, .678, .642, .612):
+        S = B.section(np.array([0, 0, z]), np.array([0, 0, 1.]), m); w, f, b, cx = (float(q) for q in TL(z)); rows.append((z, w / 2, (b - f) / 2, .007)); dy.append([z, (f + b) / 2 - (S[:, 1].min() + S[:, 1].max()) / 2]); dx.append([z, cx - (S[:, 0].min() + S[:, 0].max()) / 2])
+    C = g.pants(B, dict(hull_z=(.80, 1.04), d=.005, half=6, crotch_pts=2, cy=TCY, hip_rows=[1.000, .955, .915, .870, .828], crotch_z=.768, leg_dx=dx[::-1], leg_dy=dy[::-1], leg_rows=rows))
+    fit_rows(C, 5 * 7, taxis, TH, 1.2, 2.2); C.mirror(); C.orient(B); C.relax(B.bvh, .005, smooth=1); return C
+
+
+SHORT_FOLDS = [(1, [(-60, .800), (-25, .778), (12, .748), (40, .722)], .0170, .0050), (-1, [(-62, .790), (-28, .772), (6, .752)], .0170, .0046), (1, [(-40, .706), (0, .692), (36, .670)], .0170, .0030), (-1, [(30, .700), (62, .676), (92, .664)], .0170, .0034),
+               (1, [(262, .806), (226, .780), (186, .752), (150, .738)], .0170, .0052), (-1, [(262, .796), (230, .776), (196, .744)], .0170, .0052), (1, [(196, .690), (160, .672), (128, .666)], .0170, .0030), (-1, [(236, .712), (204, .686), (170, .668)], .0170, .0034)]
+
+
+def shorts_drape(V, F, R, ma, B, form):
+    V = even(V, F, 60, ss((V[:, 2] - .64) / .04) * ss((.98 - V[:, 2]) / .04)); N = rc.vnormals(V, F); z = V[:, 2]; th = leg_polar(V, ma)
+    h = noise(V, F, 21) * .0025 * ss((.93 - z) / .06) + (z < .86) * 1.35 * folds(th, z, .098, SHORT_FOLDS, V, fade=.040); return gathers(V + N * (h * ss((z - .625) / .025))[:, None], F, taxis, .990, .830, .0085, 1.9, 13)
+
+
+def shorts_shape(V, UV, F, P):
+    x, z = np.abs(V[:, 0]), V[:, 2]; zc = float(z[x < .004].min()) if (x < .004).any() else .768; zb = float(V[P["cuff"][0], 2].mean()); lv = np.linspace(zb, zc, 24); xi = np.array([np.percentile(x[np.abs(z - q) < .010], 1) for q in lv])
+    for _ in range(3): xi = (np.r_[xi[:1], xi[:-1]] + 2 * xi + np.r_[xi[1:], xi[-1:]]) / 4
+    e_ = np.interp(z, lv, xi); tg = .0015 + .036 * np.clip((zc - z) / (zc - zb), 0, 1); w_ = ss(1 - (x - e_) / .075) * (z < zc) * ss((zc - z) / .006); V = V + np.stack([np.sign(V[:, 0]) * np.minimum(tg - e_, .004) * w_, 0 * z, 0 * z], 1); print("CROTCH", round(zc, 3), round(zb, 3), np.round(xi[::4], 3)); V = rc.smooth(V, rc.edges_of(F), 6, .5, w_ * ss((zc - z) / .02) * ss((z - zb) / .02) * .8)
+    for k in ("cuff", "cuff_r"): V = rc.fair_edge(V, F, P[k][0], True, .026, 12)
+    return V
+
+
+def shorts_parts(D, P, gu, gl):
+    pin = D.pins; D.binding(P["waist"][0], True, .036, .0018, .0012, 2, step=.012)
+    for k in ("cuff", "cuff_r"): D.binding(P[k][0], True, .0220, .0014, .0013, 0, step=.010); stitch(D, P, k, .0245, 1, .0009); stitch(D, P, k, .0280, 1, .0006)
+    for k in ("side", "side_r"): p, T, N, _ = D.frames(P[k][0], False, .009, 3); p, N = p[2:-2], N[2:-2]; D.cord(p, gm._sm(N), .0012, 1, lift=.15, seg=6)
+    seam(D, pin.front([(.0005, z) for z in np.linspace(.965, .800, 24)]), 1, .0011); seam(D, pin.back([(.0005, z) for z in np.linspace(.965, .800, 24)]), 1, .0011)
+
+
+RUNNER = dict(plan=[.66, .72, .72, .95, .90, .73, .53], lining=1, length=.300, width=.113, shift=-.002, ankle_z=.100, open_shift=-.004, spring=.010, sole=[.033, .031, .026, .022, .020, .019, .025], mid=SLIM, throat=.020, collar=[.126, .121, .107, .096, .091, .093, .098, .101], vamp_w=[0, .02, .07, .20, .44, .74, 1], vamp_z=[0, .13, .26, .40, .55, .76, 1], upper=gm._trek)
+
+
 # ================================================================ garment list
 TORSO = gm.TORSO
 RED = {
     "red_compression": dict(form="extra_red", part="Shirt", round=1, handover=dict(top=(-.090, .030), mid=(-.036, .040), clav=.85, follow=1.0), raised=dict(reach=(.060, .090), scale_free=True), hide_points=[(0.1563, -0.0722, 1.3175), (0.1177, -0.0588, 1.3701), (0.1155, -0.0587, 1.3409)], covers="Pants", cover_margin=.030, cage=red_shirt_cage, levels=3, sim=3, keep=4, sharp="front", drape=red_shirt_drape, shape=red_shirt_shape, parts=red_shirt_parts, mats=["rd_comp", "rd_seam", "rd_band"], after=.0012, clear=.0032, layers=["Pants"], weights=dict(allow=TORSO + ["upperarm", "lowerarm", "thigh"], smooth=6, scale={"thigh": .2})),
     "red_sweatpants": dict(form="extra_red", part="Pants", hide_legs=1.07, hem_foot=(.45, .175, .118), hem_all=1, cage=red_pants_cage, levels=3, sim=3, keep=12, drape=red_pants_drape, shape=red_pants_shape, parts=red_pants_parts, mats=["rd_sweat", "rd_trim", "rd_cord", "rd_tip"], clear=.003, weights=dict(allow=["pelvis", "spine_01", "thigh", "calf"], smooth=1)),
     "red_shoes": dict(form="extra_red", part="Shoes", rigid=lambda B: trainer_shoe(B, RED_SHOE), skin_mat=6, sock_top=.150, soft=[], mats=["rd_upper", "rd_over", "rd_sole", "rd_tread", "rd_cord", "rd_tip", "rd_sock"], weights=dict(allow=["foot", "ball"]))}
-GARMENTS = {**BASE, **RED}
+T188 = {
+    "t188_tee": dict(form="trainer_188", part="Shirt", round=2, handover=dict(top=(-.090, .030), mid=(-.036, .040), clav=.85, follow=1.0), neck_follow=(.012, .050, .75), raised=dict(reach=(.080, .125), cuff=.0038, most=.060, soft=.8, scale_free=True), tuck_points=[(0, -.0020, 1.4590, .6)], covers="Shorts", cover_margin=.030, cage=tee_cage, levels=3, sim=3, keep=4, drape=tee_drape, shape=tee_shape, parts=tee_parts, mats=["t1_tee", "t1_seam", "t1_rib"], after=.0025, clear=.004, layers=["Shorts"], weights=dict(allow=TORSO + ["upperarm", "lowerarm", "thigh"], smooth=6, scale={"thigh": .35})),
+    "t188_shorts": dict(form="trainer_188", part="Shorts", cage=shorts_cage, levels=3, sim=3, keep=12, drape=shorts_drape, shape=shorts_shape, parts=shorts_parts, mats=["t1_short", "t1_trim", "t1_band"], clear=.004, weights=dict(allow=["pelvis", "spine_01", "thigh", "calf"], smooth=4)),
+    "t188_shoes": dict(form="trainer_188", part="Shoes", rigid=lambda B: trainer_shoe(B, RUNNER), sock_top=.083, ankle={160: 11, 161: 13, 163: 40, 167: 9, 172: 40, 173: 14, 181: 40, 182: 10, 188: 40}, flex=(.040, .108, .75), soft=[], mats=["t1_upper", "t1_over", "t1_sole", "t1_tread", "t1_lace", "t1_eye"], weights=dict(allow=["foot", "ball"]))}
+GARMENTS = {**BASE, **RED, **T188}

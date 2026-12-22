@@ -36,9 +36,14 @@ for n in names:
         D = rc.Dense(V, np.array(P["F"]), np.array(P["UV"]), P["M"]); w = rc.rigid_weights(V, B, G["weights"]["allow"], bones); w = rc.skin_weights(V, w, np.unique(np.array(P["F"])[np.array(P["M"]) == G["skin_mat"]]), B, bones) if "skin_mat" in G else w; ak_ = np.unique(np.array(P["F"])[np.array(P["M"]) == G["skin_mat"]]) if G.get("bare") else []
         # a bare ankle goes with the shin inside the cuff and with the foot inside the shoe
         for i_ in ak_: sd = "l" if V[i_, 0] > 0 else "r"; k_ = float(rc.ss((V[i_, 2] / s - .080) / .055)); w[i_] = 0; w[i_, bones.index("calf_" + sd)] = k_; w[i_, bones.index("foot_" + sd)] = 1 - k_
+        if "flex" in G:                    # the padded heel collar gives with the ankle when the foot points
+            z0, z1, k = G["flex"]; fy = B.bone("foot_l")[1]; q_ = k * rc.ss((V[:, 2] - z0) / (z1 - z0)) * rc.ss((V[:, 1] - (fy - .02)) / .05)
+            for s_, sd in (("l", V[:, 0] > 0), ("r", V[:, 0] <= 0)): u = q_ * sd; w = w * (1 - u)[:, None]; w[:, bones.index("calf_" + s_)] += u
     else:
         leg = G["weights"]["allow"][-1] == "calf"; gu = ((q["hip"] + q["thigh"]) / 2 if leg else (q["chest"] + q["waist"] + q["hip"]) / 3) * s; gl = (q["leg_len"] if leg else q["body_len"]) * s; w = np.maximum(T.refine(CW[P["part"]]), 0); w /= w.sum(1, keepdims=True); D, V, R_, w = rc.shell(G, T, np.array(P["V"]), V, RR[n], tex, ma, w, [gu, gl]); G["parts"](D, T.P, gu, gl); (None if G.get('hide_legs') else rc.settle(D, B, free=G.get('free_shoulder', False)))
         if not leg: tl = [bones.index("thigh_l"), bones.index("thigh_r")]; w = rc.cloth_weights(V, D.F[0], R_, B, bones, thigh=w[:, tl], sleeve="cuff" in T.P, **G.get("handover", {}))
+    if "neck_follow" in G:                               # the collar turns with the neck it lies on
+        d0, d1, k_ = G["neck_follow"]; nk_ = V[T.P["neck"][0]]; d_ = np.linalg.norm(V[:, None] - nk_[None], axis=2).min(1); f_ = (k_ * (1 - rc.ss((d_ - d0) / (d1 - d0))))[:, None]; S_ = rc.nearest_weights(V, D.F[0], R_[:, 1] > .5, B, bones, it=25); nh_ = [bones.index(q_) for q_ in ('neck_01', 'head') if q_ in bones]; a_ = S_[:, nh_].sum(1, keepdims=True) * f_; w = w * (1 - a_); w[:, bones.index('neck_01')] += a_[:, 0]
     if "shin_only" in G:                                 # a cuff below the knee turns with the shin alone
         z1, z0 = G["shin_only"]; k_ = rc.ss((z1 * gl - V[:, 2]) / ((z1 - z0) * gl))
         for sd in "lr": i_ = bones.index("thigh_" + sd); t_ = w[:, i_] * k_; w[:, i_] -= t_; w[:, bones.index("calf_" + sd)] += t_
@@ -54,12 +59,13 @@ for n in names:
     if G.get("round"):                                   # tight shirt with a rounded shoulder: neckline, hem and cuff tell mask_skin which skin can never be seen
         ax_ = np.array(mb["arm"]); u_ = (ax_[1] - ax_[0]) / np.linalg.norm(ax_[1] - ax_[0]); ob["round"] = int(G["round"]); ob["tight"] = json.dumps(dict(neck=[[float(x) for x in V[i]] for i in T.P["neck"][0]], hem=float(V[T.P["hem"][0], 2].max()), arm=mb["arm"], cuff=float(((V[T.P["cuff"][0]] - ax_[0]) @ u_).min())), default=float)
     if G.get("hide_points"): ob["hide_points"] = json.dumps([[float(c) for c in rc.map_points(np.array([p_]), rc.onehot([0]), ma, mb, q)[0]] for p_ in G["hide_points"]])
+    if G.get("tuck_points"): ob["tuck_points"] = json.dumps([[float(c) for c in rc.map_points(np.array([p_[:3]]), rc.onehot([0]), ma, mb, q)[0]] + [p_[3]] for p_ in G["tuck_points"]])
     if G.get("raised"): rc.raised_shoulders(ob, B, D.nv, D.F[0], R_, **(G["raised"] if isinstance(G["raised"], dict) else {}))
     if hasattr(D, "collar"): ob["collar"] = json.dumps(D.collar)
     ob["wear_size"] = json.dumps(q); worn.append(ob); print("BUILT", ob.name, "tris", sum(len(f.vertices) - 2 for f in ob.data.polygons))
 for o in W.values(): bpy.data.objects.remove(o)
 if not a.no_mask:
-    rc.mask_skin(B, [o for o in arm.children if o.type == 'MESH' and o.get('garment')], feet=max([GARMENTS[n].get('sock_top', 0) for n in names]), legs=max([GARMENTS[n].get('hide_legs', 0) for n in names]) * mb['hip_z'])
+    rc.mask_skin(B, [o for o in arm.children if o.type == 'MESH' and o.get('garment')], feet=max([GARMENTS[n].get('sock_top', 0) for n in names]), legs=max([GARMENTS[n].get('hide_legs', 0) for n in names]) * mb['hip_z'], ankle=next((GARMENTS[n]['ankle'] for n in names if GARMENTS[n].get('ankle')), None))
     for n in names:
         if 'covers' in GARMENTS[n]: rc.mask_under(bpy.data.objects[f"{arm.name}_{GARMENTS[n]['covers']}"], bpy.data.objects[f"{arm.name}_{pat[n]['part']}"], GARMENTS[n].get('cover_margin', .045))
 json.dump(saved, open(a.sizes, "w"), indent=1)
