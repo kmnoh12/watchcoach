@@ -15,3 +15,6 @@ blender -b --factory-startup --python-exit-code 1 -P promo/tools/cast_rig.py -- 
 ```
 
 `--armature`를 반복해 대상 인물을 고를 수 있어. `--clip`을 빼면 바인딩만 해. `--seconds`를 빼면 원본 샘플을 순서대로 30fps로 배치해. 입력 씬과 다른 이름으로 저장해 검수한 뒤 교체해.
+
+아마추어에 `cast_rig_keep_joints = True` 표시가 있으면 `bind()`와 배치 도구(`--clip` 포함)가 관절을 다시 계산하지 않고 저장된 위치를 지켜. 몸 면이 완전히 평평해서 자동 계산이 척추·어깨 관절을 밀어내는 `Extra_female`에 켜져 있어.
+체형을 다시 바꿀 때는 표시를 지우고 관절을 새로 맞춘 뒤 포즈로 확인하고 다시 켜. 표시가 없는 캐릭터는 기존과 똑같이 동작해.

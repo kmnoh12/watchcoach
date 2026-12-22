@@ -13,6 +13,8 @@ import numpy as np
 
 PROMO = Path(__file__).resolve().parents[1]
 SCHEMA = "watchcoach.cast-rig.v1"
+# Set this armature property to True when its joints were placed deliberately.
+KEEP_JOINTS = "cast_rig_keep_joints"
 SOURCE_ASSETS = (
     PROMO / "cast/src_figure_copy.blend",
     PROMO / "cast/src_v5_rig.blend",
@@ -96,6 +98,9 @@ class CastRig:
         if min(scale) <= 0 or max(scale) - min(scale) > 1e-5:
             raise ValueError(f"{arm.name}: bake non-uniform cast proportions into the body before binding")
         target = arm_vertices(arm, body)
+        if arm.get(KEEP_JOINTS):
+            self.finish_bind(arm, body, target)
+            return 0.0
         reference = source["vertices"]
         # Collapse coincident seam vertices for fitting so UV splits do not bias the local map.
         unique = np.sort(np.unique(np.round(reference, 6), axis=0, return_index=True)[1])
@@ -151,6 +156,11 @@ class CastRig:
         for obj, matrix in accessory_world.items():
             obj.matrix_world = matrix
         arm.data.pose_position = previous_position
+        self.finish_bind(arm, body, target)
+        return max((arm.data.bones[name].head_local - value).length for name, value in heads.items())
+
+    def finish_bind(self, arm, body, target):
+        """Normalize the skin weights and refresh joint support without touching the joints."""
         deform_groups = {group.index for group in body.vertex_groups if group.name in arm.data.bones}
         for vertex in body.data.vertices:
             weights = [(g.group, g.weight) for g in vertex.groups if g.group in deform_groups]
@@ -163,7 +173,6 @@ class CastRig:
         self.add_joint_support(arm, body, target)
         arm["cast_rig_schema"] = SCHEMA
         bpy.context.view_layer.update()
-        return max((arm.data.bones[name].head_local - value).length for name, value in heads.items())
 
     @staticmethod
     def add_joint_support(arm, body, target):
