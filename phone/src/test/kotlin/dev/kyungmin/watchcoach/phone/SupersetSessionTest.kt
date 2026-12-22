@@ -293,6 +293,30 @@ class SupersetSessionTest {
         }
     }
 
+    @Test fun openingAnEarlierSetAgainWhileAnotherIsBeingDoneReachesTheWatch() {
+        seed(a to "s1", b to "s1", startedAt = System.currentTimeMillis())
+        onScreen { activity ->
+            actions(activity).onToggleSet(0, 0); endRest(activity)
+            val working = stored()
+            assertEquals("$b-0", next()); assertEquals(WorkoutPhase.WORKING, working.phase)
+            actions(activity).onToggleSet(0, 0)
+            assertEquals("$a-0", next())
+            assertTrue("The watch drops a SYNC without a newer revision", stored().restRev > working.restRev)
+        }
+    }
+
+    @Test fun completingTheRemainingSetsMidSetReachesTheWatchAndAnUnchangedSetDoesNotLookNew() {
+        val before = seed(a to null, b to null)
+        val store = SessionStore(app).also { it.loadActive() }
+        // An edit that leaves the current set alone.
+        assertTrue(store.saveActive(before.copy(plannedSets = before.plannedSets.map { it.copy(weightKg = 30.0) })))
+        assertEquals(before.restRev, stored().restRev)
+        assertTrue(store.saveActive(stored().let { it.copy(plannedSets = it.plannedSets.map { set ->
+            if (set.exerciseId == a) set.copy(completed = true, performedReps = 10, repSource = SetRepSource.MANUAL) else set }) }))
+        assertEquals("$b-0", next())
+        assertTrue(stored().restRev > before.restRev)
+    }
+
     // --- Saved routines and records -------------------------------------------------------------------------------------
 
     private fun item(id: String, group: String? = null, sets: Int = 2) = RoutineExercise(WorkoutData.catalog.first { it.id == id },

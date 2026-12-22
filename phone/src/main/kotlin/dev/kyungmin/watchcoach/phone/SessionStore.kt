@@ -434,8 +434,9 @@ class SessionStore(private val context: Context) {
         val candidate = SetClock.prepare(incoming, old, System.currentTimeMillis(), ManualAutoFinishSetting.isEnabled(context), ExerciseHistoryStore(context).load())
         val changed = old?.let { it.restEndAtMs != candidate.restEndAtMs || it.paused != candidate.paused ||
             it.pausedRestRemainingMs != candidate.pausedRestRemainingMs || it.watchRestSeq != candidate.watchRestSeq } ?: (candidate.restEndAtMs > 0 || candidate.paused)
-        // A different next set while resting must also bump the revision, or the watch drops the resync as a duplicate.
-        val nextSetChanged = old != null && (candidate.restEndAtMs > 0 || candidate.pausedRestRemainingMs > 0) &&
+        // A different current or next set must also bump the revision, or the watch drops the resync as a duplicate and
+        // goes on counting a set the phone has left. For the same set the watch only refreshes its display.
+        val nextSetChanged = old != null &&
             WorkoutSessionReducer.nextPendingSet(old)?.let { Triple(it.exerciseId, it.setId, it.attemptId) } !=
             WorkoutSessionReducer.nextPendingSet(candidate)?.let { Triple(it.exerciseId, it.setId, it.attemptId) }
         val unilateralChanged = old != null && (old.plannedSets.map { it.unilateral } != candidate.plannedSets.map { it.unilateral } ||

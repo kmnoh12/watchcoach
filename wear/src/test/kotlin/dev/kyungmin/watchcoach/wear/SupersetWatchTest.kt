@@ -154,6 +154,35 @@ class SupersetWatchTest {
         } finally { controller.destroy() }
     }
 
+    /** The phone's resync of a working set, as PhoneSessionController sends it. */
+    private fun sync(service: WearWorkoutService) {
+        val target = WorkoutSessionReducer.nextPendingSet(plan)!!
+        val fields = WearSync.parse(WearSync.withRestVersion(WearSync.richCommand("SYNC", plan.sessionId, target.exerciseId, target.exerciseName,
+            target.setIndex, target.targetReps, target.weightKg, 90, 0, target.setId, target.attemptId), plan.restRev, plan.watchRestSeq)).toMutableList()
+        fields[10] = "0"; fields[11] = plan.phase.name; fields[12] = "0"
+        deliver(service, WearSync.PATH_COMMAND, fields.joinToString("|"))
+    }
+
+    @Test fun aSetChangedOnThePhoneMovesTheRunningWatchAndTheSameSetKeepsItsCount() {
+        val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+        val service = controller.get()
+        try {
+            send(service, "START")
+            field("measurementReady").set(service, true)
+            repeat(4) { rep(service) }
+            // Same set, newer revision (any other phone edit): nothing restarts.
+            plan = plan.copy(restRev = plan.restRev + 1)
+            sync(service)
+            assertEquals(4, field("reps").getInt(service)); assertTrue(field("running").getBoolean(service))
+            assertTrue("Still measuring", field("measurementReady").getBoolean(service))
+            // The user opened the other exercise's set again on the phone.
+            plan = plan.copy(exerciseIndex = 1, restRev = plan.restRev + 1)
+            sync(service)
+            assertEquals(b, field("exerciseId").get(service)); assertEquals("$b-0", field("setId").get(service))
+            assertEquals(0, field("reps").getInt(service)); assertTrue(field("running").getBoolean(service))
+        } finally { controller.destroy() }
+    }
+
     private fun texts(view: View): List<String> = (if (view is ViewGroup) (0 until view.childCount).flatMap { texts(view.getChildAt(it)) } else emptyList()) +
         listOfNotNull((view as? TextView)?.takeIf { it.isShown }?.text?.toString()?.takeIf { it.isNotBlank() })
 
