@@ -64,6 +64,35 @@ class WatchMomentScreensTest {
         measure(root)
         return controller to root
     }
+    /** The notice under the heart row: apart from "bpm", at full light, and inside the ring of the round screen. */
+    private fun assertNoticeIsClear(face: WatchWorkoutFace) {
+        val hint = face.hint
+        fun inked(view: TextView) = android.graphics.Rect().also { view.paint.getTextBounds(view.text.toString(), 0, view.text.length, it); it.offset(0, view.top + view.baseline) }
+        assertTrue("bpm ends above \"${hint.text}\"", inked(face.bpm).bottom < inked(hint).top)
+        assertEquals(1f, hint.alpha, 0f)
+        assertEquals("\"${hint.text}\" is whole", 0, hint.layout.getEllipsisCount(0))
+        val halfText = hint.layout.getLineWidth(0) / 2f
+        val dy = inked(hint).bottom - 216f
+        assertTrue("\"${hint.text}\" stays inside the ring", halfText * halfText + dy * dy < 212f * 212f)
+        assertTrue("\"${hint.text}\" is readable: ${hint.textSize}", hint.textSize >= 15f)
+    }
+
+    @Test fun noticesDuringASetAreReadableAndApartFromTheHeartRate() {
+        val (controller, root) = start()
+        val face = descendants(root).filterIsInstance<WatchWorkoutFace>().single()
+        state(running = true, reps = 4); measure(root)
+        assertEquals("Without a notice the heart row keeps its place", 373f, face.bpm.top + face.bpm.baseline.toFloat(), 1f)
+        listOf("BASELINE", "START_DIRECTION_WAITING", "MANUAL_CONFLICT", "CAPTURE_RECOVERY_REQUIRED", "MANUAL_PENDING").forEach { phase ->
+            state(running = true, reps = 0, phase = phase); idle(1_500); measure(root)
+            if (phase == "BASELINE" || phase == "START_DIRECTION_WAITING") assertEquals("준비", face.value.text.toString())
+            assertNoticeIsClear(face)
+            shot(root, "notice-$phase")
+        }
+        state(running = true, reps = 4) { putExtra("paired", false) }; measure(root)
+        assertNoticeIsClear(face); shot(root, "notice-unpaired")
+        controller.pause().stop().destroy()
+    }
+
     private fun setDone(root: View) = descendants(root).filterIsInstance<SetDoneView>().single()
     private fun layerShown(root: View) = (setDone(root).parent as View).visibility == View.VISIBLE
 
@@ -298,6 +327,7 @@ class WatchMomentScreensTest {
         val textBottom = face.hint.top + face.hint.baseline + face.hint.paint.descent()
         assertTrue("The notice line ends above the bottom arrow", textBottom <= arrow.top + 1 || face.chevronDown.visibility != View.VISIBLE)
         assertTrue(hint.width() > 0)
+        assertNoticeIsClear(face)
         state(name = "덤벨 컬", setId = "set-2", resting = true, setIndex = 1, reps = 12, target = 12, weight = 20.0, phase = "RESTING",
             restEndAtMs = System.currentTimeMillis() + 44_600) { putExtra("restSeconds", 90) }
         idle(4_000); shot(root, "sample-rest")

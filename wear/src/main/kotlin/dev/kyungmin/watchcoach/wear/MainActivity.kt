@@ -900,7 +900,8 @@ class MainActivity : Activity() {
             if (running && runtimePhase in GET_READY_PHASES) {
                 face.value.text = "준비"; face.size(face.value, 40f)
                 face.value.setTextColor(WatchWorkoutFace.SAGE)
-                face.hint.text = if (runtimePhase == "START_DIRECTION_WAITING") "손목 방향을 맞춰 주세요 · 눌러서 직접 시작" else "손목을 잠시 멈춰 주세요"
+                face.hint.text = if (runtimePhase == "START_DIRECTION_WAITING") "손목 방향 확인 · 눌러서 시작" else "손목을 잠시 멈춰 주세요"
+                face.hint.alpha = 1f // an instruction to act on now, unlike the dimmed set details
             } else if (!resting && runtimePhase == "READY") {
                 // Between rest completion and the next SET the previous set's count is still in memory.
                 // Never paint it as the next set's live count.
@@ -969,7 +970,7 @@ class MainActivity : Activity() {
             // Opposite arm: only its set line stays at 60 %, the rest at 20 %, like the rest screen; a touch lights it all.
             otherSideShown = otherSideWorking || setTiming && runtimePhase == "OTHER_SIDE_WORKING"
             if (otherSideShown) setRestDim(pager.page == 0 && now >= restWakeUntilMs, if (setTiming) listOf(face.goal) else listOf(face.value, face.valueGhost))
-            face.layoutCount(); face.layoutMetrics()
+            face.layoutCount()
         } else if (complete) {
             face.title.showPlainText("운동 완료"); face.setSubtitle("수고하셨습니다", WatchWorkoutFace.MUTED)
             face.value.text = if (phoneResultStatus.isBlank()) "기록 확인" else phoneResultStatus
@@ -998,9 +999,10 @@ class MainActivity : Activity() {
             "MANUAL_CONFLICT" -> "폰과 워치의 횟수를 확인해 주세요"
             else -> ""
         }
-        if (active && !resting && phaseMessage.isNotEmpty()) { face.hint.text = phaseMessage; face.hint.setTextColor(WatchWorkoutFace.ORANGE) }
-        else if (active && !paired) { face.hint.text = "폰 연결 끊김 · 기록 보관 중"; face.hint.setTextColor(WatchWorkoutFace.ORANGE) }
+        if (active && !resting && phaseMessage.isNotEmpty()) { face.hint.text = phaseMessage; face.hint.alpha = 1f; face.hint.setTextColor(WatchWorkoutFace.ORANGE) }
+        else if (active && !paired) { face.hint.text = "폰 연결 끊김 · 기록 보관 중"; face.hint.alpha = 1f; face.hint.setTextColor(WatchWorkoutFace.ORANGE) }
         else if (updateWaiting) { face.hint.text = "폰이 요청한 업데이트 계속"; face.hint.setTextColor(WatchWorkoutFace.SAGE); face.noticeAction = { otaCoordinator.confirmInstall(this) } }
+        if (active) face.layoutMetrics() // after the notices: the heart row makes room for them
         face.hint.isClickable = face.noticeAction != null || runtimePhase == "START_DIRECTION_WAITING"
         shadowText.visibility = if (running && shadowCommandId.isNotBlank()) View.VISIBLE else View.GONE
         shadowText.text = "보정 비교 · ${shadowCount}회"; recordShadowFrameCommit()
