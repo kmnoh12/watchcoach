@@ -20,7 +20,7 @@ enum class MotionFamily {
 
     val sharedAlgorithmId: String
         get() = when (this) {
-            FLEXION_EXTENSION -> "flexion-extension-pose-v5"
+            FLEXION_EXTENSION -> "flexion-extension-pose-v6"
             PRESS_RETURN -> "press-return-family-v8"
             VERTICAL_PRESS_RETURN -> "vertical-press-return-family-v2"
             TRANSLATION_PRESS_RETURN -> "translation-press-return-family-v7"
@@ -44,7 +44,7 @@ enum class MotionFamily {
 
     fun supportsAlgorithm(id: String): Boolean = id == sharedAlgorithmId || id == legacyAlgorithmId ||
         (this == VERTICAL_PRESS_RETURN && id == "vertical-press-return-family-v1") ||
-        (this == FLEXION_EXTENSION && id == "flexion-extension-pose-v4") ||
+        (this == FLEXION_EXTENSION && id in setOf("flexion-extension-pose-v4", "flexion-extension-pose-v5")) ||
         (this == PRESS_RETURN && id in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6",
             "press-return-family-v7", "press-return-family-v9")) ||
         (this == PULL_RETURN && id in setOf("pull-return-family-v4", "pull-return-family-v6", "pull-return-family-v7")) ||
@@ -268,7 +268,8 @@ class ProfiledMotionRepDetector(
     private val recordedSetCue = RecordedSetCues.forExercise(profile.exerciseId)
 
     private val poseCounter = if (profile.family == MotionFamily.FLEXION_EXTENSION)
-        ReturnToPoseRepDetector(profile.minimumRepMs, pronationInvariant = profile.exerciseId in PRONATION_INVARIANT_POSES) else null
+        ReturnToPoseRepDetector(profile.minimumRepMs, pronationInvariant = profile.exerciseId in PRONATION_INVARIANT_POSES,
+            countShortReturns = algorithmId == "flexion-extension-pose-v6") else null
     private val verticalCounter = if (profile.family == MotionFamily.VERTICAL_PRESS_RETURN) VerticalPressRepDetector(profile) else null
     private val translationCounter = if (press == null && profile.family == MotionFamily.TRANSLATION_PRESS_RETURN)
         TranslationPressRepDetector(profile, rotateGravityByGyro = profile.exerciseId in GYRO_GRAVITY_PUSHDOWNS) else null
@@ -404,10 +405,10 @@ class ProfiledMotionRepDetector(
     // Bound set-end grace at 12s, preserving slow returns; this policy still needs Watch8 validation.
     val maximumCycleNs: Long get() = if (preparedWristReturn) profile.maximumRepMs * 1_000_000L else gobletCounter?.maximumCycleNs ?: translationCounter?.maximumCycleNs ?: verticalCounter?.maximumCycleNs ?: hingeCounter?.maximumCycleNs ?: rowReturnStopCounter?.maximumCycleNs ?: cycleCounter?.maximumCycleNs ?: if (poseCounter != null) poseCandidateBoundNs() else profile.maximumRepMs * 1_000_000L
 
-    // flexion-extension v5, overhead extensions only: an open departure holds the set open for 2.5 of this set's own
+    // flexion-extension v5 on, overhead extensions only: an open departure holds the set open for 2.5 of this set's own
     // reps (3-12 s) instead of always 12 s. Lowering the bar after the last rep is such a departure, so with the 12 s
     // bound and the small motion of holding a cable overhead the set waited 10-19 s (2026-12-02 sets) to end.
-    private val boundOverheadCandidate = algorithmId == "flexion-extension-pose-v5" && profile.exerciseId in OVERHEAD_EXTENSIONS
+    private val boundOverheadCandidate = algorithmId in setOf("flexion-extension-pose-v5", "flexion-extension-pose-v6") && profile.exerciseId in OVERHEAD_EXTENSIONS
     private val poseRepMs = ArrayDeque<Long>()
     private val poseRepPeakGyro = ArrayDeque<Double>()
     // Holding a cable overhead (or racking it) after the set keeps the wrist at a few tenths of rad/s, far below the
@@ -486,8 +487,9 @@ class ProfiledMotionRepDetector(
         }
         if (preparedWristReturn) fallbackCommitted = true // Never hand off a partially counted set.
         // After the bookkeeping above: overhead extension set-end still needs every rep.
-        recordedSetCue?.let { return event.copy(cueDelayMs = it.onRelease(sample.timestampNs)) }
-        return event.copy(cueDelayMs = cueScheduler.schedule(event, sample.timestampNs))
+        val cueDelayMs = recordedSetCue?.onRelease(sample.timestampNs) ?: cueScheduler.schedule(event, sample.timestampNs)
+        // A short return is reported after its stop: the cue is already due.
+        return event.copy(cueDelayMs = if (poseCounter?.lastReturnWasShort == true) 0L else cueDelayMs)
     }
 
     private fun addPreparedWristSample(sample: SensorSample): ProfiledMotionRepEvent? {
