@@ -250,6 +250,10 @@ internal class FinishedWorkoutStore(private val context: Context) {
         return latest
     }
 
+    /** Volumes of the asked sessions as they are stored now, for log rows written by an older rule. */
+    internal fun volumes(sessionIds: Set<String>): Map<String, WorkoutVolume.Total> =
+        evidenceForSessions(sessionIds).associate { it.snapshot.sessionId to finishedVolume(it.snapshot) }
+
     private fun hasDoneSet(log: ExerciseLog) = log.sets.any { it.completed && it.repsEntered }
 
     fun usePounds(sessionId: String): Boolean = synchronized(lock) {
@@ -277,14 +281,21 @@ internal class FinishedWorkoutStore(private val context: Context) {
         ProgressionPlanStore(context).logs(snapshot, day, analyses).filter(::hasDoneSet).forEach { log ->
             ExerciseHistoryStore(context).add(log)
         }
+        val volume = finishedVolume(snapshot)
         WorkoutLogStore(context).add(WorkoutLog(day, record.getString("title"), record.getInt("minutes"), done.size,
-            done.sumOf { (it.weightKg ?: 0.0) * (it.performedReps ?: 0) }.toInt(), snapshot.sessionId))
+            volume.knownKg, snapshot.sessionId, volume.totalKg != null))
         record.put("projected", true)
         check(prefs.edit().putString(key, record.toString()).commit()) { "Failed to confirm workout projections" }
     }
 
     companion object {
         private val lock = Any()
-        private val equipmentById by lazy { WorkoutData.catalog.associate { it.id to it.equipment } }
+        internal val equipmentById by lazy { WorkoutData.catalog.associate { it.id to it.equipment } }
     }
 }
+
+/** Volume of a finished workout. Old records without equipment take it from their own exercise's definition. */
+internal fun finishedVolume(snapshot: WorkoutSnapshot): WorkoutVolume.Total =
+    WorkoutVolume.of(snapshot.plannedSets.filter { it.completed }) { set ->
+        set.equipment.ifEmpty { FinishedWorkoutStore.equipmentById[set.exerciseId].orEmpty() }
+    }

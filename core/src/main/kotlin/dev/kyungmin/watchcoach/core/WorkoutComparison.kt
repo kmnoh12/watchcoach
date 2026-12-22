@@ -37,8 +37,7 @@ object WorkoutComparison {
 
     fun totals(sets: List<PlannedSetSnapshot>): WorkoutSetTotals = WorkoutSetTotals(sets.size,
         sets.filter { it.exerciseKind != ExerciseKind.HOLD }.let { reps -> reps.takeIf { it.all { set -> set.performedReps != null } }?.sumOf { it.performedReps!!.toLong() } },
-        sets.filter { it.exerciseKind != ExerciseKind.HOLD }.let { reps -> reps.takeIf { it.all { set -> set.performedReps != null && set.weightKg != null } }
-            ?.sumOf { it.performedReps!! * it.weightKg!! } }?.takeIf { it.isFinite() },
+        WorkoutVolume.of(sets).totalKg,
     )
 
     /** The session a workout was started from, when it was started from a past record. */

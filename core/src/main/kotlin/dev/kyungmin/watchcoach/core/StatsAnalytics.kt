@@ -21,7 +21,7 @@ object StatsAnalytics {
         val byDay = logs.groupBy { it.epochDay }
         var total = 0.0
         return List(if (previous) 7 else weekday + 1) { i ->
-            total += byDay[monday + i].orEmpty().sumOf { it.volumeKg.toDouble() }
+            total += byDay[monday + i].orEmpty().sumOf { it.volumeKg }
             total
         }
     }

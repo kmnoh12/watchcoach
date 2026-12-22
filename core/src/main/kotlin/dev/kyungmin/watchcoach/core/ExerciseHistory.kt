@@ -14,7 +14,8 @@ data class LoggedSet(
 
 /** What was actually done for one exercise in one session. */
 data class ExerciseLog(val exerciseId: String, val epochDay: Long, val sets: List<LoggedSet>, val sessionId: String? = null, val startedAtMs: Long = 0, val routineId: String? = null, val exerciseIndex: Int = -1, val equipment: String = "") {
-    val volumeKg: Double get() = sets.filter { it.completed && it.repsEntered && it.durationSeconds == null }.sumOf { (it.weightKg ?: 0.0) * it.reps }
+    val volume: WorkoutVolume.Total get() = WorkoutVolume.of(this)
+    val volumeKg: Double get() = volume.knownKg
     val totalReps: Int get() = sets.filter { it.completed && it.repsEntered && it.durationSeconds == null }.sumOf { it.reps }
     val topWeightKg: Double? get() = sets.filter { it.completed && it.repsEntered && it.durationSeconds == null && it.reps > 0 }.mapNotNull { it.weightKg }.maxOrNull()
 }
@@ -79,7 +80,7 @@ class ExerciseHistory(logs: List<ExerciseLog> = emptyList()) {
 
     fun recent(exerciseId: String, count: Int = 5): List<ExerciseLog> = byExercise[exerciseId].orEmpty().take(count)
 
-    fun bestVolume(exerciseId: String): ExerciseLog? = byExercise[exerciseId]?.maxByOrNull { it.volumeKg }
+    fun bestVolume(exerciseId: String): ExerciseLog? = byExercise[exerciseId]?.filter { it.volume.totalKg != null }?.maxByOrNull { it.volumeKg }
 
     /** The single heaviest set ever logged, with the day it happened. */
     fun heaviestSet(exerciseId: String): Pair<Long, LoggedSet>? =

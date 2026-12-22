@@ -133,7 +133,7 @@ class AppQa5Test {
 
             fun delete(sessionId: String, day: LocalDate) {
                 val removed = mutableMapOf<String, MutableSet<Long>>()
-                assertTrue(call(activity, "deleteRecordNow", WorkoutRecord(day.toString(), routine.name, 40, 1, 100, sessionId), removed) as Boolean)
+                assertTrue(call(activity, "deleteRecordNow", WorkoutRecord(day.toString(), routine.name, 40, 1, 100.0, sessionId), removed) as Boolean)
                 call(activity, "afterRecordsDeleted", removed)
             }
             delete("new", newer)

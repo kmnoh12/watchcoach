@@ -166,6 +166,7 @@ import dev.kyungmin.watchcoach.core.ExerciseMeasurementContracts
 import dev.kyungmin.watchcoach.core.PersonalCalibrationBuilder
 import dev.kyungmin.watchcoach.core.PersonalCalibrationProfileCodec
 import dev.kyungmin.watchcoach.core.TrackingMode
+import dev.kyungmin.watchcoach.core.WorkoutVolume
 import com.google.android.gms.wearable.Wearable
 import java.time.Instant
 import java.time.LocalDate
@@ -772,7 +773,7 @@ class MainActivity : ComponentActivity() {
 
     private fun workoutRecords(): List<WorkoutRecord> =
         workoutLogStore.load().sortedByDescending { it.epochDay }.map {
-            WorkoutRecord(LocalDate.ofEpochDay(it.epochDay).toString(), it.title, it.minutes, it.sets, it.volumeKg, it.sessionId)
+            WorkoutRecord(LocalDate.ofEpochDay(it.epochDay).toString(), it.title, it.minutes, it.sets, it.volumeKg, it.sessionId, it.volumeKnown)
         }
 
     private fun weekRecords(today: LocalDate): List<WorkoutRecord> {
@@ -1499,7 +1500,7 @@ class MainActivity : ComponentActivity() {
                     ui, back = { carryChoiceSessionId = null; onBackPressed() }, toRecords = { recordMonth = YearMonth.now(); showRecords() },
                     onMenu = {
                         val record = workoutRecords().firstOrNull { it.sessionId == result.sessionId }
-                            ?: WorkoutRecord(LocalDate.now().toString(), result.title, result.durationMinutes, result.completedSets, 0, result.sessionId)
+                            ?: WorkoutRecord(LocalDate.now().toString(), result.title, result.durationMinutes, result.completedSets, 0.0, result.sessionId)
                         showSheet { dismiss ->
                             RecordMenuSheet(result.title, listOf(RecordMenuItem("수정하기"), RecordMenuItem("센서 기록 ZIP 저장"))) { index ->
                                 dismiss()
@@ -2277,7 +2278,7 @@ class MainActivity : ComponentActivity() {
             val unit = if (pounds) "lb" else "kg"
             if (set.durationSeconds != null) (set.weightKg?.let { "${formatActiveWeight(it, pounds)}$unit × " }.orEmpty() + HoldExercise.time(requireNotNull(set.durationSeconds))) else if (set.weightKg == null) "${set.reps}회" else "${formatActiveWeight(set.weightKg, pounds)}×${set.reps}"
         } + if (performed.size > 4) " …" else ""
-        return HistoryUi(lastLine, (last.volumeKg * volumeUnit(workout, item.exercise.id)).toInt(), null, null, false)
+        return HistoryUi(lastLine, WorkoutVolume.display(last.volume.totalKg ?: 0.0, volumeUnit(workout, item.exercise.id)), null, null, false)
     }
 
     /** Replaces the not-yet-started sets of an exercise with what was done last time. */
@@ -2359,8 +2360,8 @@ class MainActivity : ComponentActivity() {
                     completedWorkSets = routineExercise.sets.completedWorkSetCount(),
                     workSetCount = routineExercise.sets.workSetCount(),
                     currentSetIndex = currentSet,
-                    volumeDone = (routineExercise.sets.filter { it.completed }.sumOf { (it.weightKg ?: 0.0) * (it.performedReps ?: 0) } * volumeUnit(workout, routineExercise.exercise.id)).toInt(),
-                    volumeTarget = if (routineExercise.exercise.kind == ExerciseKind.HOLD) 0 else (routineExercise.sets.sumOf { (it.weightKg ?: 0.0) * it.targetReps } * volumeUnit(workout, routineExercise.exercise.id)).toInt(),
+                    volumeDone = WorkoutVolume.display(routineExercise.sets.filter { it.completed }.sumOf { (it.weightKg ?: 0.0) * (it.performedReps ?: 0) }, volumeUnit(workout, routineExercise.exercise.id)),
+                    volumeTarget = if (routineExercise.exercise.kind == ExerciseKind.HOLD) 0 else WorkoutVolume.display(routineExercise.sets.sumOf { (it.weightKg ?: 0.0) * it.targetReps }, volumeUnit(workout, routineExercise.exercise.id)),
                     history = historyUi(routineExercise, workout, last),
                     sets = routineExercise.sets.mapIndexed { setIndex, set ->
                         SetUi(
@@ -3386,7 +3387,7 @@ class MainActivity : ComponentActivity() {
                 history.heaviestSet(routineExercise.exercise.id)?.let { (day, set) ->
                     add("최고 중량" to "${cleanWeight(set.weightKg!!)}kg × ${set.reps}회")
                 }
-                history.bestVolume(routineExercise.exercise.id)?.let { add("최고 볼륨" to "%,dkg".format(it.volumeKg.toInt())) }
+                history.bestVolume(routineExercise.exercise.id)?.let { add("최고 볼륨" to "${dev.kyungmin.watchcoach.phone.ui.resultNumber(it.volumeKg)}kg") }
             },
         )
         showStandalone(ComposeView(this).apply {

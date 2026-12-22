@@ -51,10 +51,10 @@ class RecordManagementTest {
     @Test fun editedSetsAreProjectedAgainAndStayManual() {
         finish("a")
         val before = WorkoutLogStore(app).load().single()
-        assertEquals(160, before.volumeKg)
+        assertEquals(160.0, before.volumeKg, 0.0)
         assertTrue(FinishedWorkoutStore(app).editSets("a", mapOf((0 to 0) to RecordSetEdit(20.0, 10), (0 to 1) to RecordSetEdit(20.0, 5))))
         val after = WorkoutLogStore(app).load().single()
-        assertEquals(300, after.volumeKg)
+        assertEquals(300.0, after.volumeKg, 0.0)
         assertEquals(1, ExerciseHistoryStore(app).load().all.count { it.sessionId == "a" })
         val sets = FinishedWorkoutStore(app).evidenceForSessions(setOf("a")).single().snapshot.plannedSets
         assertEquals(listOf(10, 5), sets.map { it.performedReps })
@@ -106,7 +106,7 @@ class RecordManagementTest {
         assertTrue(FinishedWorkoutStore(app).editSets("a", recordEdits(rows)!!))
         assertEquals(listOf(12.5, 10.0, 10.0), sets("a").map { it.weightKg })
         assertTrue(sets("a").all { it.repSource == SetRepSource.WATCH })
-        assertEquals(260, WorkoutLogStore(app).load().single().volumeKg)
+        assertEquals(260.0, WorkoutLogStore(app).load().single().volumeKg, 0.0)
         // The count is still open to a later analysis, and the typed weight stays.
         analysisArrives("a", 0, 9)
         assertEquals(9, sets("a")[0].performedReps)

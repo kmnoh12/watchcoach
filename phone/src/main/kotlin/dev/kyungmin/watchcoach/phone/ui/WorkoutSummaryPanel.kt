@@ -57,14 +57,14 @@ internal fun WorkoutSummaryPanel(sessionId: String) {
 @Composable
 internal fun WorkoutSummaryContent(read: WorkoutSummaryRead) {
     val done = read.record.snapshot.plannedSets.filter { it.completed }
-    val totals = WorkoutComparison.totals(done)
+    val total = finishedVolume(read.record.snapshot)
     var expanded by remember { mutableStateOf<String?>(null) }
     var showDetails by remember { mutableStateOf(false) }
     fun n(value: Double) = String.format(java.util.Locale.KOREA, "%.1f", value)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (showDetails) Text("일시정지 제외 · 일반 ${done.count { it.setType == "NORMAL" }} / 웜업 ${done.count { it.setType == "WARMUP" }}세트", color = KColors.Muted, fontSize = 12.sp)
         if (showDetails) read.times?.let { time -> Text("측정 구간 · 운동 ${time.optLong("working_ms") / 60_000}분 / 휴식 ${time.optLong("resting_ms") / 60_000}분 / 정지 ${time.optLong("paused_ms") / 60_000}분${if (time.getBoolean("partial")) " · 일부 구간" else ""}", color = KColors.Muted, fontSize = 12.sp) }
-        Text("총 볼륨 · ${totals.volumeKgReps?.let { n(it) + " kg" } ?: "중량·반복 미입력 포함"}", color = KColors.White, fontSize = 22.sp)
+        Text("총 볼륨 · ${total.totalKg?.let { n(it) + " kg" } ?: "—"}", color = KColors.White, fontSize = 22.sp)
         if (showDetails) Text("입력 중량 × 수행 반복 합계 · 자중·보조 중량 등 기록의 입력 기준", color = KColors.Muted, fontSize = 12.sp)
         val kcal = read.energy.opt("active_kcal") as? Number
         Text("추정 활동 칼로리 · ${kcal?.let { "약 ${it.toDouble().toInt()} kcal" } ?: read.energy.getString("reason")}", color = KColors.Soft, fontSize = 16.sp)

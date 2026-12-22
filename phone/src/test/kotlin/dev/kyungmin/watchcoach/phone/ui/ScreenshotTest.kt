@@ -68,7 +68,7 @@ class ScreenshotTest {
         StatsScreen(
             StatsUi(
                 monthLabel = "10월",
-                workouts = listOf(dev.kyungmin.watchcoach.core.WorkoutLog(java.time.LocalDate.now().toEpochDay(), "등·이두", 60, 20, 4080)),
+                workouts = listOf(dev.kyungmin.watchcoach.core.WorkoutLog(java.time.LocalDate.now().toEpochDay(), "등·이두", 60, 20, 4080.0)),
                 history = listOf(dev.kyungmin.watchcoach.core.ExerciseLog("bench", java.time.LocalDate.now().toEpochDay(),
                     List(12) { dev.kyungmin.watchcoach.core.LoggedSet(50.0, 10) }, startedAtMs = System.currentTimeMillis() - 3_600_000)),
                 bodies = mapOf("bench" to "가슴"),
@@ -88,9 +88,9 @@ class ScreenshotTest {
     fun records() {
         val month = java.time.YearMonth.now()
         val records = listOf(
-            WorkoutRecord("${month}-03", "어깨전문", 74, 24, 9120),
-            WorkoutRecord("${month}-05", "등·이두", 68, 22, 7840),
-            WorkoutRecord("${month}-09", "가슴·삼두", 81, 26, 10450),
+            WorkoutRecord("${month}-03", "어깨전문", 74, 24, 9120.0),
+            WorkoutRecord("${month}-05", "등·이두", 68, 22, 7840.0),
+            WorkoutRecord("${month}-09", "가슴·삼두", 81, 26, 10450.0),
         )
         shot("records") { RecordsScreen(records, month, "가슴·삼두", RecordsActions({}, {}, {})) }
     }

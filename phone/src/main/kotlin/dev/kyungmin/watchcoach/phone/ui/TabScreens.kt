@@ -322,14 +322,14 @@ private fun recordRingProgress(target: DatedRecord, sameRoutineRecords: List<Dat
     val cohort = sameRoutineRecords.filter { !it.date.isBefore(windowStart) && !it.date.isAfter(target.date) }
     // Ensure target is always part of the normalization cohort even when passed outside allRecords.
     val evalCohort = cohort + target
-    val rawMaxVol = evalCohort.maxOf { it.record.volumeKg.coerceAtLeast(0) }
+    val rawMaxVol = evalCohort.maxOf { it.record.volumeKg.coerceAtLeast(0.0) }
     val maxMin = maxOf(1, evalCohort.maxOf { it.record.minutes.coerceIn(1, 120) })
 
     fun score(record: WorkoutRecord): Float {
         val clampedMinutes = record.minutes.coerceIn(1, 120)
         val minRatio = clampedMinutes.toFloat() / maxMin
-        if (rawMaxVol == 0) return minRatio
-        val volRatio = record.volumeKg.coerceAtLeast(0).toFloat() / rawMaxVol
+        if (rawMaxVol == 0.0) return minRatio
+        val volRatio = (record.volumeKg.coerceAtLeast(0.0) / rawMaxVol).toFloat()
         return 0.7f * volRatio + 0.3f * minRatio
     }
 
@@ -456,7 +456,7 @@ private fun RecordCard(record: WorkoutRecord, selecting: Boolean, checked: Boole
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(androidx.compose.ui.text.buildAnnotatedString {
-                append("%,d".format(java.util.Locale.US, record.volumeKg))
+                append(volumeText(record.volumeKg, record.volumeKnown))
                 withStyle(androidx.compose.ui.text.SpanStyle(color = KColors.Muted, fontSize = 12.sp, fontWeight = FontWeight.Normal)) { append(" kg") }
             }, color = KColors.White, fontSize = 17.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.2).sp, style = RecordNumerals)
             Text("볼륨", color = KColors.Muted, fontSize = 12.sp)
@@ -525,7 +525,7 @@ fun StatsScreen(ui: StatsUi) {
                 "${statsNumber(selected.size.toDouble())}회" to "운동",
                 "${statsNumber(selected.sumOf { it.minutes.toLong() }.toDouble())}분" to "총 시간",
                 "${statsNumber(selected.sumOf { it.sets.toLong() }.toDouble())}세트" to "총 세트",
-                "${statsNumber(selected.sumOf { it.volumeKg.toLong() }.toDouble())}kg" to "총 볼륨",
+                "${statsNumber(selected.sumOf { it.volumeKg })}kg" to "총 볼륨",
             )
         }
         MetricGrid(totals)

@@ -48,7 +48,7 @@ class PerformedRepsTest {
         val exercise = ExerciseHistoryStore(app).load().last("external_rotation")!!
         assertProjectedSixReps(exercise)
         assertEquals(30.0, exercise.volumeKg, 0.001)
-        assertEquals(30, WorkoutLogStore(app).load().single().volumeKg)
+        assertEquals(30.0, WorkoutLogStore(app).load().single().volumeKg, 0.0)
     }
     @Test fun finishingTheSameSessionTwiceDoesNotDuplicateStatistics() {
         val (activity, active) = restoredCompleted(6); record(activity, active); record(activity, active)
@@ -80,26 +80,26 @@ class PerformedRepsTest {
         store.finish(original, "어깨전문", 12); SessionStore(app).apply { loadActive(); clearActive() }
         nativeCount(original.sessionId, 6); store.reconcile(original.sessionId)
         assertProjectedSixReps(ExerciseHistoryStore(app).load().last("external_rotation")!!)
-        assertEquals(30, WorkoutLogStore(app).load().single().volumeKg)
+        assertEquals(30.0, WorkoutLogStore(app).load().single().volumeKg, 0.0)
         store.finish(original, "어깨전문", 99); store.replay()
         assertEquals(1, WorkoutLogStore(app).load().size)
         assertEquals(12, WorkoutLogStore(app).load().single().minutes)
-        assertEquals(30, WorkoutLogStore(app).load().single().volumeKg)
+        assertEquals(30.0, WorkoutLogStore(app).load().single().volumeKg, 0.0)
         assertTrue(NextTargetAdvisor.advise(ExerciseHistoryStore(app).load().last("external_rotation")!!, 10) is NextTarget.Hold)
     }
     @Test fun unknownAnalysisPreservesWatchCountAndConfirmedZeroStaysZero() {
         val original = watchSnapshot(); val store = FinishedWorkoutStore(app); store.finish(original, "어깨전문", 12)
         nativeCount(original.sessionId, null); store.reconcile(original.sessionId)
-        assertEquals(50, WorkoutLogStore(app).load().single().volumeKg)
+        assertEquals(50.0, WorkoutLogStore(app).load().single().volumeKg, 0.0)
         nativeCount(original.sessionId, 0); store.reconcile(original.sessionId)
-        assertEquals(0, WorkoutLogStore(app).load().single().volumeKg)
+        assertEquals(0.0, WorkoutLogStore(app).load().single().volumeKg, 0.0)
         assertEquals(0, SessionStore(app).loadActive().getOrThrow()!!.plannedSets.first().performedReps)
     }
     @Test fun explicitManualEntryIsNotOverwrittenByNativeAnalysis() {
         val (activity, active) = restoredCompleted(6); record(activity, active)
         nativeCount("background-session", 12); FinishedWorkoutStore(app).reconcile("background-session")
         assertProjectedSixReps(ExerciseHistoryStore(app).load().last("external_rotation")!!)
-        assertEquals(30, WorkoutLogStore(app).load().single().volumeKg)
+        assertEquals(30.0, WorkoutLogStore(app).load().single().volumeKg, 0.0)
     }
     @Test fun separateSessionsOnTheSameDayRemainSeparate() {
         val one = watchSnapshot("one"); FinishedWorkoutStore(app).finish(one, "어깨전문", 12)

@@ -18,7 +18,7 @@ class WatchOverviewPublisherTest {
         val now = Instant.parse("2026-10-15T08:00:00Z").toEpochMilli()
         val store = WorkoutLogStore(app)
         for (date in listOf("2026-10-11", "2026-10-12", "2026-10-15", "2026-10-19")) {
-            store.add(WorkoutLog(java.time.LocalDate.parse(date).toEpochDay(), "루틴", 10, 1, 100))
+            store.add(WorkoutLog(java.time.LocalDate.parse(date).toEpochDay(), "루틴", 10, 1, 100.0))
         }
         val overview = WatchOverviewPublisher.snapshot(app, now, ZoneId.of("Asia/Seoul"))
         assertEquals("2026-10-12", overview.getString("weekStartDate"))

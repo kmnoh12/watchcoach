@@ -41,7 +41,7 @@ class RecordsAndResultMenuTest {
     @Test
     fun aRecordRowOpensItsSession() {
         var opened: String? = null
-        val record = WorkoutRecord("2026-10-20", "가슴·삼두", 81, 26, 10450, "session-1")
+        val record = WorkoutRecord("2026-10-20", "가슴·삼두", 81, 26, 10450.0, "session-1")
         compose.setContent {
             RecordsScreen(listOf(record), YearMonth.of(2026, 10), null,
                 RecordsActions(openResult = {}, openRecord = { opened = it.sessionId }, monthChanged = {}))
@@ -51,9 +51,9 @@ class RecordsAndResultMenuTest {
     }
 
     private val records = listOf(
-        WorkoutRecord("2026-10-09", "가슴·삼두", 81, 26, 10450, "s3"),
-        WorkoutRecord("2026-10-05", "등·이두", 68, 22, 7840, "s2"),
-        WorkoutRecord("2026-10-03", "어깨전문", 74, 24, 9120, "s1"),
+        WorkoutRecord("2026-10-09", "가슴·삼두", 81, 26, 10450.0, "s3"),
+        WorkoutRecord("2026-10-05", "등·이두", 68, 22, 7840.0, "s2"),
+        WorkoutRecord("2026-10-03", "어깨전문", 74, 24, 9120.0, "s1"),
     )
 
     private fun renderModes(width: Int, selecting: Boolean) {
@@ -119,7 +119,7 @@ class RecordsAndResultMenuTest {
 
     @Test
     fun longPressSelectsRowsAndDeletesThem() {
-        val outsideMonth = WorkoutRecord("2026-09-30", "하체", 60, 20, 8000, "outside")
+        val outsideMonth = WorkoutRecord("2026-09-30", "하체", 60, 20, 8000.0, "outside")
         var deleted: List<String?> = emptyList(); var all = true; var opened = 0
         compose.setContent {
             RecordsScreen(records + outsideMonth, YearMonth.of(2026, 10), null,
@@ -151,7 +151,7 @@ class RecordsAndResultMenuTest {
 
     @Test
     fun changingMonthClearsSelectionAndSwipeStillNavigates() {
-        val outsideMonth = WorkoutRecord("2026-09-30", "하체", 60, 20, 8000, "outside")
+        val outsideMonth = WorkoutRecord("2026-09-30", "하체", 60, 20, 8000.0, "outside")
         var changed: YearMonth? = null
         compose.setContent {
             RecordsScreen(records + outsideMonth, YearMonth.of(2026, 10), null,

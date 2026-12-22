@@ -123,7 +123,7 @@ class MainResultNavigationTest {
                 .apply { isAccessible = true }
             fun sessionOf(result: Any?): String? = result?.javaClass
                 ?.getDeclaredField("sessionId")?.apply { isAccessible = true }?.get(result) as String?
-            val record = WorkoutRecord("1970-01-01", "팔 루틴", 30, 1, 80, session)
+            val record = WorkoutRecord("1970-01-01", "팔 루틴", 30, 1, 80.0, session)
             assertEquals(session, sessionOf(load.invoke(activity, record)))
             // Logs written before sessions were stored still resolve through the day and title.
             assertEquals(session, sessionOf(load.invoke(activity, record.copy(sessionId = null))))

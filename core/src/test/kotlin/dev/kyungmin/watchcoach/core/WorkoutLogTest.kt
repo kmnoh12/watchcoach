@@ -5,9 +5,9 @@ import kotlin.test.assertEquals
 
 class WorkoutLogTest {
     private val logs = listOf(
-        WorkoutLog(100, "등·이두", 68, 22, 7840),
-        WorkoutLog(101, "가슴·삼두", 81, 26, 10450),
-        WorkoutLog(130, "등·이두", 60, 20, 7000),
+        WorkoutLog(100, "등·이두", 68, 22, 7840.0),
+        WorkoutLog(101, "가슴·삼두", 81, 26, 10450.0),
+        WorkoutLog(130, "등·이두", 60, 20, 7000.0),
     )
 
     @Test
@@ -23,8 +23,8 @@ class WorkoutLogTest {
 
     @Test
     fun periodTotalsOnlyCountDaysInRange() {
-        assertEquals(PeriodStats(2, 149, 48, 18290), WorkoutStats.between(logs, 100, 120))
-        assertEquals(PeriodStats(0, 0, 0, 0), WorkoutStats.between(logs, 200, 210))
+        assertEquals(PeriodStats(2, 149, 48, 18290.0), WorkoutStats.between(logs, 100, 120))
+        assertEquals(PeriodStats(0, 0, 0, 0.0), WorkoutStats.between(logs, 200, 210))
     }
 
     @Test

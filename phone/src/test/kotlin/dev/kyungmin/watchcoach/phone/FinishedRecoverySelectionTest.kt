@@ -37,7 +37,7 @@ class FinishedRecoverySelectionTest {
         SetAnalysisStore(app).persistAnalysis(m, encoded(4)) // Simulate a crash before reconciliation.
         assertEquals(1, finished.replay())
         val logs = WorkoutLogStore(app).load().associateBy { it.sessionId }
-        assertEquals(20, logs["changed"]!!.volumeKg); assertEquals(30, logs["clean"]!!.volumeKg)
+        assertEquals(20.0, logs["changed"]!!.volumeKg, 0.0); assertEquals(30.0, logs["clean"]!!.volumeKg, 0.0)
         assertEquals(0, finished.replay())
     }
     @Test fun startupActivityDoesNotReconcileFinishedSessionsOnItsMainThread() {
@@ -67,6 +67,6 @@ class FinishedRecoverySelectionTest {
             assertTrue("Recovery worker did not finish", replay.isDone)
             assertTrue(replay.get(1, TimeUnit.SECONDS) in 0..1)
         } finally { executor.shutdownNow() }
-        assertEquals(20, WorkoutLogStore(app).load().single().volumeKg)
+        assertEquals(20.0, WorkoutLogStore(app).load().single().volumeKg, 0.0)
     }
 }

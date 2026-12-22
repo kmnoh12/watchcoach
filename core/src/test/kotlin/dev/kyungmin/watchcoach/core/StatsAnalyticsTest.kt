@@ -20,8 +20,8 @@ class StatsAnalyticsTest {
 
     @Test fun weeklyTotalsStopTodayAndCompareTheSameWeekday() {
         val today = LocalDate.of(2026, 11, 12).toEpochDay() // Thursday
-        val logs = listOf(WorkoutLog(today - 3, "A", 1, 1, 100), WorkoutLog(today, "B", 1, 1, 200),
-            WorkoutLog(today + 1, "future", 1, 1, 900), WorkoutLog(today - 10, "last", 1, 1, 50))
+        val logs = listOf(WorkoutLog(today - 3, "A", 1, 1, 100.0), WorkoutLog(today, "B", 1, 1, 200.0),
+            WorkoutLog(today + 1, "future", 1, 1, 900.0), WorkoutLog(today - 10, "last", 1, 1, 50.0))
         assertEquals(listOf(100.0, 100.0, 100.0, 300.0), StatsAnalytics.weekVolumes(logs, today))
         assertEquals(List(7) { 50.0 }, StatsAnalytics.weekVolumes(logs, today, true))
         assertEquals(listOf(0.0), StatsAnalytics.weekVolumes(emptyList(), today - 3))

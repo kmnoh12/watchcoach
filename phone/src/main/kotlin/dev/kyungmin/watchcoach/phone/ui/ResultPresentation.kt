@@ -9,6 +9,8 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 internal fun resultNumber(value: Double): String = java.text.DecimalFormat("#,##0.#").format(value)
+/** One reading of a workout total on the result and in the record list. */
+internal fun volumeText(kg: Double, known: Boolean): String = if (known) resultNumber(kg) else "—"
 internal data class ResultSet(val number: Int, val today: String, val previous: String, val record: Boolean)
 /** Average seconds per repetition and how the pace moved through the sets: -1 quickening, 0 steady, 1 slowing, null unknown. */
 internal data class ResultTempo(val average: String, val trend: Int?, val change: String?)
@@ -120,7 +122,7 @@ internal fun loadResultPresentation(context: Context, sessionId: String): Result
         frozenWeightOf = { wearing.frozenBodyProfile(it, null).getOrNull()?.weightKg }).map { it.summaryLine() }
     return ResultPresentation(evidence.title, date.format(DateTimeFormatter.ofPattern("yyyy년 M월 d일 EEEE · a h:mm", Locale.KOREA)),
         date.format(DateTimeFormatter.ofPattern("MM.dd EEE", Locale.US)).uppercase(Locale.US), evidence.minutes,
-        WorkoutComparison.totals(current.plannedSets.filter { it.completed }).volumeKgReps?.let(::resultNumber) ?: "—", exercises,
+        finishedVolume(current).totalKg.let { volumeText(it ?: 0.0, it != null) }, exercises,
         "평균 심박 ${heart.average?.toInt() ?: "—"} · 최고 ${heart.maximum ?: "—"} · ${kcal?.let { "약 ${it}kcal" } ?: "—kcal"}", hits.size,
         heart.average?.toInt()?.toString() ?: "—", heart.maximum?.toString() ?: "—", kcal?.toString() ?: "—", heart.points.map { it.receivedAtMs to it.bpm }, muscleLines)
 }

@@ -115,9 +115,10 @@ data class WorkoutRecord(
     val title: String,
     val minutes: Int,
     val sets: Int,
-    val volumeKg: Int,
+    val volumeKg: Double,
     /** The finished session behind this row; null on logs written before sessions were stored. */
     val sessionId: String? = null,
+    val volumeKnown: Boolean = true,
 )
 
 object WorkoutData {
