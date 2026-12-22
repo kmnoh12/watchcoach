@@ -117,11 +117,27 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     /** Silence that ends a set: 7 s while reps are still owed (a heavy set pausing mid-way), the usual 3 s once the target is met. */
     private fun setEndWaitNs() = if (activeDetector == null && profiledMotionDetector?.rackSettled == true) 0L else dev.kyungmin.watchcoach.core.SetEndGate.waitNs(reps, targetReps,
         if (activeDetector != null) learnedRepWaitNs else 3_000_000_000L)
-    private val setEndTicker = object : Runnable {
+    // After process loss only fresh sensor time can establish quiet, until the next accepted rep.
+    private var recoveryQuiet: StartPoseStabilityGate? = null
+
+    private fun observeRecoveryQuiet(sample: SensorSample): Boolean {
+        val quiet = recoveryQuiet ?: return true
+        if (!setEndGate.armed) setEndGate.resumeAt(sample.timestampNs)
+        return quiet.observe(sample, lastAccelerometerNs, lastAccelerometerAccuracy).ready
+    }
+
+    private fun scheduleArmedEnd() {
+        if (recoveryQuiet == null && setEndGate.armed && calibrationStage == null &&
+            dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId) == dev.kyungmin.watchcoach.core.CapturePurpose.WORKOUT &&
+            !handler.hasCallbacks(setEndTicker)) handler.postDelayed(setEndTicker, 100L)
+    }
+
+    private val setEndTicker: Runnable = object : Runnable {
         override fun run() {
-            if (running && measurementReady && !flushingMotion && calibrationStage == null &&
-                trackingProfile.mode != TrackingMode.MANUAL_REQUIRED && !paused && !countingPaused &&
-                dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId) == dev.kyungmin.watchcoach.core.CapturePurpose.WORKOUT) {
+            if (recoveryQuiet != null || !setEndGate.armed || calibrationStage != null ||
+                dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId) != dev.kyungmin.watchcoach.core.CapturePurpose.WORKOUT) return
+            if (running && measurementReady && !flushingMotion &&
+                trackingProfile.mode != TrackingMode.MANUAL_REQUIRED && !paused && !countingPaused) {
                 val candidate = forearmRotationDetector?.candidateStartNs ?: profiledMotionDetector?.candidateStartNs
                 val lastMotion = forearmRotationDetector?.lastMotionNs ?: profiledMotionDetector?.lastMotionNs
                 val nowNs = android.os.SystemClock.elapsedRealtimeNanos()
@@ -1067,7 +1083,11 @@ class WearWorkoutService : Service(), SensorEventListener2 {
 
     /** The time spent in the editor never counts as quiet: the full wait runs again from now. */
     private fun resumeHeldSetEnd() {
-        if (setEndHeld) setEndGate.resumeAt(android.os.SystemClock.elapsedRealtimeNanos())
+        if (setEndHeld && recoveryQuiet == null) {
+            setEndGate.resumeAt(android.os.SystemClock.elapsedRealtimeNanos())
+            scheduleArmedEnd()
+        }
+        recoveryQuiet?.reset()
         setEndHeld = false
     }
 
@@ -1329,6 +1349,13 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 running = false
                 handler.removeCallbacks(setEndTicker)
                 cancelMeasurementPreparation()
+            }
+            // An explicit edit/pause already owns a saved deadline that restarts on resume.
+            if (running && !countingPaused && !setEndHeld && reps > 0 && !resting && !bootChanged &&
+                calibrationStage == null && requiresStillStart()) {
+                recoveryQuiet = StartPoseStabilityGate(StartPoseGateConfig.forProfile(trackingProfile).copy(
+                    requireSetupMotion = false, maxSampleGapMs = MOTION_DELIVERY_NS / 1_000_000L,
+                    stableDurationMs = dev.kyungmin.watchcoach.core.SetEndGate.PAUSE_BEFORE_TARGET_NS / 1_000_000L))
             }
             if (running && !countingPaused && reps >= targetReps && trackingProfile.mode != TrackingMode.MANUAL_REQUIRED &&
                 dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId).stopAtTarget) completeSet() else if (running) registerSensors()
@@ -1774,6 +1801,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private fun configureTracking(savedSnapshot: String? = null, savedHandwardX: Int? = null) {
         forearmHandwardX = savedHandwardX ?: currentForearmHandwardX()
         setEndGate.reset(); postTargetGuard.reset()
+        recoveryQuiet = null
         learnedRepWaitNs = 3_000_000_000L
         handler.removeCallbacks(setEndTicker)
         handler.post(setEndTicker)
@@ -2215,6 +2243,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                         val candidate = forearmRotationDetector?.candidateStartNs ?: profiledMotionDetector?.candidateStartNs
                         val lastMotion = forearmRotationDetector?.lastMotionNs ?: profiledMotionDetector?.lastMotionNs
                         if (calibrationStage == null && dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId) == dev.kyungmin.watchcoach.core.CapturePurpose.WORKOUT &&
+                            observeRecoveryQuiet(countingSample) &&
                             setEndGate.shouldEnd(sensorSample.timestampNs, candidate,
                                 profiledMotionDetector?.maximumCycleNs ?: (trackingProfile.maximumRepMs * 1_000_000L),
                                 setEndWaitNs(), lastMotion)) {
@@ -2440,6 +2469,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             return
         }
         if (!setEndGate.rep(endNs)) return
+        recoveryQuiet = null
+        scheduleArmedEnd()
         val callbackNs = android.os.SystemClock.elapsedRealtimeNanos()
         reps += 1
         // Haptic before the synchronous checkpoint writes below. Vertical presses and return-counted rows hold the cue back

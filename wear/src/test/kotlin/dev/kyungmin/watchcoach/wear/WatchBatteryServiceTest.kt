@@ -32,6 +32,62 @@ class WatchBatteryServiceTest {
     private fun state() = shadowOf(RuntimeEnvironment.getApplication()).broadcastIntents
         .last { it.action == WearWorkoutService.ACTION_STATE }
 
+    private fun invoke(service: WearWorkoutService, name: String) {
+        service.javaClass.getDeclaredMethod(name).apply { isAccessible = true }.invoke(service)
+    }
+
+    @Test fun noRecurringEndChecksUntilFirstRep() {
+        val owner = Robolectric.buildService(WearWorkoutService::class.java).create()
+        try {
+            val service = owner.get()
+            service.onStartCommand(cmd("START", 1), 0, 1)
+            invoke(service, "beginMeasurementCounting")
+            val handler = field(service, "handler") as Handler
+            val tick = field(service, "setEndTicker") as Runnable
+            shadowOf(Looper.getMainLooper()).idle()
+            assertFalse(handler.hasCallbacks(tick))
+            invoke(service, "recordDetectedRep")
+            assertTrue(handler.hasCallbacks(tick))
+        } finally { owner.destroy() }
+    }
+
+    @Test fun restoredRepNeedsFreshContinuousQuietButNoFurtherRep() {
+        val first = Robolectric.buildService(WearWorkoutService::class.java).create()
+        try {
+            first.get().onStartCommand(cmd("START", 1), 0, 1)
+            invoke(first.get(), "beginMeasurementCounting")
+            invoke(first.get(), "recordDetectedRep")
+        } finally { first.destroy() }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(20))
+        val second = Robolectric.buildService(WearWorkoutService::class.java).create()
+        try {
+            val service = second.get()
+            assertEquals(1, field(service, "reps"))
+            val event = service.javaClass.getDeclaredMethod("processSensorEvent", Integer.TYPE, java.lang.Long.TYPE,
+                Integer.TYPE, FloatArray::class.java).apply { isAccessible = true }
+            fun sample() {
+                val ns = android.os.SystemClock.elapsedRealtimeNanos()
+                event.invoke(service, android.hardware.Sensor.TYPE_ACCELEROMETER, ns, 3, floatArrayOf(0f, 0f, 9.81f))
+                event.invoke(service, android.hardware.Sensor.TYPE_GYROSCOPE, ns, 3, FloatArray(3))
+            }
+            repeat(80) {
+                sample()
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20))
+            }
+            assertEquals(true, field(service, "measurementReady"))
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(10))
+            assertEquals(true, field(service, "running"))
+            repeat(350) {
+                sample()
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20))
+            }
+            assertEquals(true, field(service, "running"))
+            sample()
+            assertEquals(false, field(service, "running"))
+            assertEquals(1, field(service, "reps"))
+        } finally { second.destroy() }
+    }
+
     @Test fun shorteningRestIntoLastSecondsVibratesImmediatelyAndKeepsTheSharedDeadline() {
         val owner = Robolectric.buildService(WearWorkoutService::class.java).create()
         try {

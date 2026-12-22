@@ -25,6 +25,38 @@ class WatchBatteryUiTest {
         .putExtra("resting", frozen == 0L).putExtra("paused", frozen > 0L).putExtra("restPaused", frozen > 0L)
         .putExtra("restEndAtMs", end).putExtra("pausedRestRemainingMs", frozen).putExtra("restSeconds", 30)
 
+    private fun physicalWatch() {
+        org.robolectric.shadows.ShadowBuild.setFingerprint("samsung/watch8/physical")
+        org.robolectric.shadows.ShadowBuild.setModel("Galaxy Watch8")
+    }
+
+    @Test fun physicalWatchNeverLeavesAnEmulatorConnectionRetryingAfterStop() {
+        physicalWatch()
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        try {
+            controller.pause().stop()
+            val activity = controller.get()
+            val bridge = field(activity, "emulatorBridge")
+            assertFalse(bridge != null && field(bridge, "running") == true)
+            val handler = field(activity, "handler") as Handler
+            assertFalse(handler.hasCallbacks(field(activity, "clockTicker") as Runnable))
+        } finally { controller.destroy() }
+    }
+
+    @Test fun openingAndReturningEachRequestOneWorkoutSnapshot() {
+        physicalWatch()
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        try {
+            val app = org.robolectric.Shadows.shadowOf(controller.get().application)
+            fun requests() = generateSequence { app.nextStartedService }
+                .filter { it.component?.className == WearWorkoutService::class.java.name }
+                .map { it.getStringExtra(WearWorkoutService.EXTRA_COMMAND) }.toList()
+            assertEquals(listOf("QUERY"), requests())
+            controller.pause().stop().restart().start().resume().visible()
+            assertEquals(listOf("QUERY"), requests())
+        } finally { controller.pause().stop().destroy() }
+    }
+
     @Test fun theRepRingIsEmptyUntilTheNewSetIsBeingCounted() {
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         try {
