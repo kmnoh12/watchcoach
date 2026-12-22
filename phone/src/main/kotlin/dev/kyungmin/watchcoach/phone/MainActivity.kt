@@ -618,7 +618,8 @@ class MainActivity : ComponentActivity() {
             }
         }
         val placeRestored = !resultShown && restoredTab == null && restorationState?.getString(STATE_PLACE)
-            ?.let { restorePlace(it, restorationState.getStringArrayList(STATE_FREE_EXERCISES).orEmpty()) } == true
+            ?.let { restorePlace(it, restorationState.getStringArrayList(STATE_FREE_EXERCISES).orEmpty(),
+                restorationState.getStringArrayList(STATE_FREE_SUPERSETS).orEmpty()) } == true
         val screenRestored = resultShown || restoredTab != null || placeRestored
         activeWorkout?.let { workout ->
             lastCompletedLiveKey = workout.lastCompletedSetKey
@@ -644,6 +645,7 @@ class MainActivity : ComponentActivity() {
         restorablePlace?.takeIf { currentScreen == Screen.ROUTINE || currentScreen == Screen.FREE || currentScreen == Screen.LIBRARY }?.let {
             outState.putString(STATE_PLACE, it)
             outState.putStringArrayList(STATE_FREE_EXERCISES, ArrayList(freeExercises.map { item -> item.exercise.id }))
+            outState.putStringArrayList(STATE_FREE_SUPERSETS, ArrayList(freeExercises.map { item -> item.sets.lastOrNull()?.superset.orEmpty() }))
         }
         outState.putString(STATE_CALIBRATION_EXERCISE, selectedCalibrationExerciseId)
         if (currentScreen == Screen.ROOT && currentTab == RootTab.RECORDS) {
@@ -946,7 +948,7 @@ class MainActivity : ComponentActivity() {
      * Reopens the routine, free-workout or exercise-list screen after the Activity was rebuilt (theme or font size
      * change) or the app was reclaimed. A running workout still owns the screen unless the place belongs to it.
      */
-    private fun restorePlace(place: String, freeIds: List<String>): Boolean {
+    private fun restorePlace(place: String, freeIds: List<String>, freeSupersets: List<String>): Boolean {
         val running = activeWorkout
         fun routineFor(id: String): Pair<WorkoutRoutine, ActiveWorkout?>? = when {
             running != null -> running.takeIf { it.routine.id == id }?.let { it.routine to it }
@@ -955,7 +957,12 @@ class MainActivity : ComponentActivity() {
         fun restoreFree(): Boolean {
             if (running != null) return false
             freeExercises.clear()
-            freeIds.mapNotNull { id -> WorkoutData.catalog.firstOrNull { it.id == id } }.forEach { freeExercises += newRoutineExercise(it) }
+            freeIds.forEachIndexed { index, id ->
+                val exercise = WorkoutData.catalog.firstOrNull { it.id == id } ?: return@forEachIndexed
+                val group = freeSupersets.getOrNull(index)?.takeIf { it.isNotEmpty() }
+                freeExercises += newRoutineExercise(exercise).also { item -> item.sets.forEach { it.superset = group } }
+            }
+            freeExercises.repairSupersets()
             return true
         }
         when {
@@ -4433,6 +4440,7 @@ class MainActivity : ComponentActivity() {
         private const val STATE_ROOT_TAB = "visibleRootTab"
         private const val STATE_PLACE = "visiblePlace"
         private const val STATE_FREE_EXERCISES = "freeWorkoutExercises"
+        private const val STATE_FREE_SUPERSETS = "freeWorkoutSupersets"
         private const val PLACE_RUNNING = "running"
         private const val PLACE_ROUTINE = "routine:"
         private const val PLACE_ROUTINE_LIBRARY = "routineLibrary:"

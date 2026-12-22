@@ -56,6 +56,25 @@ class MainTabRestorationTest {
         MainActivity::class.java.declaredMethods.first { it.name == name && it.parameterCount == args.size }
             .apply { isAccessible = true }.invoke(activity, *args)
 
+    @Test fun linksMadeInAFreeWorkoutSurviveRecreationAndProcessDeath() {
+        val ids = listOf("dumbbell_curl", "cable_pushdown", "lat_pull_down")
+        @Suppress("UNCHECKED_CAST")
+        fun free(activity: MainActivity) = field(activity, "freeExercises") as MutableList<RoutineExercise>
+        val controller = Robolectric.buildActivity(MainActivity::class.java).create().start().resume().visible()
+        val saved = android.os.Bundle()
+        try {
+            ids.forEach { id -> free(controller.get()) += call(controller.get(), "newRoutineExercise", WorkoutData.catalog.first { it.id == id }) as RoutineExercise }
+            free(controller.get()).toggleSuperset(1)
+            call(controller.get(), "showFreeWorkout")
+            controller.recreate()
+            assertEquals(ids, free(controller.get()).map { it.exercise.id })
+            assertEquals(listOf(false, true), free(controller.get()).chainStates())
+            controller.saveInstanceState(saved)
+        } finally { controller.pause().stop().destroy() }
+        val reborn = Robolectric.buildActivity(MainActivity::class.java).create(saved).start().resume().visible()
+        try { assertEquals(listOf(false, true), free(reborn.get()).chainStates()) } finally { reborn.pause().stop().destroy() }
+    }
+
     // QA2-08: a theme or font-size change rebuilds the Activity; routine, free-workout and exercise-list screens came back as home.
     @Test fun routineFreeAndLibraryScreensSurviveRecreationAndProcessDeath() {
         val controller = Robolectric.buildActivity(MainActivity::class.java).create().start().resume().visible()
