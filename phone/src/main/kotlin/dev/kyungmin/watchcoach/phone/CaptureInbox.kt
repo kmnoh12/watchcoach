@@ -227,6 +227,24 @@ class CaptureInbox(
             .sortedBy { prefs.getLong(receivedAtKey(it), 0L) }
     }
 
+    /** Removes the original files and metadata of these workouts' captures, except [keep]. Returns the removed ids. */
+    internal fun delete(sessionIds: Set<String>, keep: Set<String>): Set<String> = synchronized(lock) {
+        val directory = File(context.filesDir, "captures")
+        val ids = prefs.all.keys.filter { it.startsWith("capture:") && it.endsWith(":path") }
+            .map { it.removePrefix("capture:").removeSuffix(":path") }
+            .filterTo(mutableSetOf()) { id -> id !in keep && runCatching {
+                WireCodec.decode(prefs.getString(manifestKey(id), null) ?: error("missing manifest")).sessionId in sessionIds
+            }.getOrDefault(false) }
+        ids.forEach { id ->
+            listOf("$id.kcs", "$id.kcs.gz", "$id.kcs.incoming", "$id.kcs.gz.incoming").map { File(directory, it) }
+                .forEach { check(it.delete() || !it.exists()) { "capture file could not be removed" } }
+        }
+        val edit = prefs.edit()
+        prefs.all.keys.filter { it.startsWith("capture:") && it.removePrefix("capture:").substringBefore(':') in ids }.forEach(edit::remove)
+        check(edit.commit()) { "failed to remove capture metadata" }
+        ids
+    }
+
     fun storageReport(): JSONObject = synchronized(lock) {
         val ids = prefs.all.keys.filter { it.startsWith("capture:") && it.endsWith(":path") }
             .map { it.removePrefix("capture:").removeSuffix(":path") }

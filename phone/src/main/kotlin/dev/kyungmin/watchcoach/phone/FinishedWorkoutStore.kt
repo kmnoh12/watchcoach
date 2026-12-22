@@ -85,18 +85,35 @@ internal class FinishedWorkoutStore(private val context: Context) {
         val corrected = applyAnalyses(decode(record), read.rows)
         if (record.getString("snapshot") != WorkoutSnapshotCodec.encode(corrected)) record.put("projected", false)
         record.put("snapshot", WorkoutSnapshotCodec.encode(corrected)).put("analysisRevision", read.revision)
-        check(prefs.edit().putString(key, record.toString()).commit()) { "Failed to save finished session" }
+        check(prefs.edit().putString(key, record.toString()).remove(deletedKey(snapshot.sessionId)).commit()) { "Failed to save finished session" }
         WorkoutTimeStore(context).close(snapshot.sessionId, record.optLong("finishedAtMs", snapshot.startedAtMs + minutes * 60_000L + snapshot.totalPausedMs))
         project(key, record)
     }
 
-    /** Deletes one finished session and everything projected from it (log row, exercise history). */
-    fun delete(sessionId: String): Boolean = synchronized(lock) {
-        if (!prefs.edit().remove("session:$sessionId").commit()) return@synchronized false
+    /**
+     * Deletes one finished session and everything projected from it (log row, exercise history). With [withData], its heart
+     * rate, calories and sensor data are marked for [DeletedWorkoutData] in the same write, so an interruption cannot lose the mark.
+     */
+    fun delete(sessionId: String, withData: Boolean = false): Boolean = synchronized(lock) {
+        val edit = prefs.edit().remove("session:$sessionId")
+        if (withData) edit.putBoolean(deletedKey(sessionId), false)
+        if (!edit.commit()) return@synchronized false
         WorkoutLogStore(context).remove { it.sessionId == sessionId }
         ExerciseHistoryStore(context).removeSession(sessionId)
         CarryOverStore(context).setCarry(sessionId, true)   // forget the choice with the session
         true
+    }
+
+    /** Deleted with its data; the id stays so that anything the watch still sends for it is not stored again. */
+    fun wasDeleted(sessionId: String): Boolean = prefs.contains(deletedKey(sessionId))
+
+    fun pendingDeletions(): Set<String> = prefs.all.filter { it.key.startsWith(DELETED) && it.value == false }
+        .keys.mapTo(mutableSetOf()) { it.removePrefix(DELETED) }
+
+    fun deletionsCompleted(sessionIds: Set<String>) = synchronized(lock) {
+        val edit = prefs.edit()
+        sessionIds.filter(::wasDeleted).forEach { edit.putBoolean(deletedKey(it), true) }
+        check(edit.commit()) { "Failed to record removed workout data" }
     }
 
     /**
@@ -291,6 +308,8 @@ internal class FinishedWorkoutStore(private val context: Context) {
 
     companion object {
         private val lock = Any()
+        private const val DELETED = "deleted:"
+        private fun deletedKey(sessionId: String) = "$DELETED$sessionId"
         /**
          * Decoding is nearly the whole cost of a full read, and finished workouts rarely change. An entry holds everything
          * it was decoded from, so it is valid only while the stored text is the same; nothing has to invalidate it. Guarded by [lock].

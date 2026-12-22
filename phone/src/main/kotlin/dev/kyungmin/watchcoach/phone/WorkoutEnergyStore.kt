@@ -38,4 +38,9 @@ internal class WorkoutEnergyStore(context: Context) {
         if (previous?.toString() != row.toString()) check(prefs.edit().putString(evidence.snapshot.sessionId, row.toString()).commit())
         return row
     }
+    fun discard(sessionIds: Set<String>) {
+        val edit = prefs.edit()
+        sessionIds.forEach(edit::remove)
+        check(edit.commit())
+    }
 }

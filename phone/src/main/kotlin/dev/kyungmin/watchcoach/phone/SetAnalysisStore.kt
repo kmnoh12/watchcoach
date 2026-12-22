@@ -113,6 +113,17 @@ internal class SetAnalysisStore(private val context: Context) {
         check(edit.commit()) { "Failed to persist capture analysis" }
     }
 
+    /** Drops the analysis of removed captures; the index of a session goes with its last capture. */
+    fun forget(sessionIds: Set<String>, captureIds: Set<String>) = synchronized(lock) {
+        val edit = prefs.edit()
+        captureIds.forEach { edit.remove("analysis:$it").remove(fingerprintKey(it)) }
+        sessionIds.forEach { session ->
+            val left = prefs.getStringSet(indexKey(session), emptySet()).orEmpty() - captureIds
+            if (left.isEmpty()) edit.remove(indexKey(session)).remove(revisionKey(session)) else edit.putStringSet(indexKey(session), left)
+        }
+        check(edit.commit()) { "Failed to remove capture analysis" }
+    }
+
     fun revision(sessionId: String): Long = synchronized(lock) { ensureIndex(); prefs.getLong(revisionKey(sessionId), 0L) }
 
     fun loadForSession(sessionId: String): Map<String, SetAnalysisUi> = readForSession(sessionId).rows

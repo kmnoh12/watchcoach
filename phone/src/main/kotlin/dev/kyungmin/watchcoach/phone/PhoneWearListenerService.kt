@@ -73,6 +73,8 @@ class PhoneWearListenerService : WearableListenerService() {
             runCatching { FinishedWorkoutStore(this).replay() }
                 .onSuccess { count -> if (count > 0) sendBroadcast(Intent(PhoneWorkoutService.ACTION_SESSION_CHANGED).setPackage(packageName).putExtra("recordsRecovered", true)) }
                 .onFailure { Log.e(TAG, "workout recording recovery failed", it) }
+            runCatching { DeletedWorkoutData(this).removePending() }
+                .onFailure { Log.w(TAG, "deleted workout data kept until the next start", it) }
             scheduleRecovery()
         }
         recoverCachedAssets()
@@ -317,6 +319,11 @@ class PhoneWearListenerService : WearableListenerService() {
         val captureId = manifest.payload[WirePayloadKeys.CAPTURE_ID].orEmpty()
         val received = captureInbox.receive(manifest, bytes).getOrElse {
             reportCaptureError(manifest, it, "validation")
+            return
+        }
+        // Stored first, then checked: a deletion at any moment is seen either here or by its own pass.
+        if (runCatching { DeletedWorkoutData(this).discardLateCapture(manifest.sessionId) }.getOrDefault(false)) {
+            runCatching(acknowledge).onFailure { reportCaptureError(manifest, it, "ack") }
             return
         }
         if (prefs.getBoolean("capture:$captureId:acked", false) || captureInbox.analysisSucceeded(captureId) ||

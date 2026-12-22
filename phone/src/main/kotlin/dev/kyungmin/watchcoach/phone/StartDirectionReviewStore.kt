@@ -73,6 +73,9 @@ internal class StartDirectionReviewStore(context: Context) {
             StartDirectionCandidateInfo(it.getString("id"), it.getLong("version"))
         }.toList()
     } }
+    /** Captures a saved review, and every candidate built from it, still replays. */
+    fun reviewedCaptureIds(): Result<Set<String>> = synchronized(lock) { runCatching { read().getJSONObject("reviews").keys().asSequence().toSet() } }
+
     private fun reviewId(id: String): String = if (CapturePurpose.forSession(id) == CapturePurpose.PAIRED_REFERENCE)
         CalibrationCaptureStore(app).sensor(id).getOrNull()?.validated?.captureId ?: id else id
     fun reviewRevision(id: String): Result<Long> {

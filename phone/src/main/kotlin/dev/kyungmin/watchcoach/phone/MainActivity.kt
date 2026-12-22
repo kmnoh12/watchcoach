@@ -1365,7 +1365,10 @@ class MainActivity : ComponentActivity() {
     private fun deleteRecordNow(record: WorkoutRecord, removedDays: MutableMap<String, MutableSet<Long>>): Boolean {
         val sessionId = record.sessionId ?: recordEvidence(record)?.snapshot?.sessionId
         val evidence = sessionId?.let { id -> runCatching { FinishedWorkoutStore(this).evidenceForSessions(setOf(id)).singleOrNull() }.getOrNull() }
-        val removed = if (sessionId != null) FinishedWorkoutStore(this).delete(sessionId)
+        val removed = if (sessionId != null)
+            // A row without its own id was matched by day and title; the record goes as before, its other data is not guessed at.
+            // A session that is still open is still collecting, so its data stays too.
+            FinishedWorkoutStore(this).delete(sessionId, withData = record.sessionId != null && activeWorkout?.sessionId != sessionId)
         else runCatching {
             // Logs from before sessions were stored: remove the matching row only.
             val day = LocalDate.parse(record.date).toEpochDay()
@@ -1391,6 +1394,7 @@ class MainActivity : ComponentActivity() {
      */
     private fun afterRecordsDeleted(removedDays: Map<String, Set<Long>>) {
         WatchOverviewPublisher.publish(this)
+        DeletedWorkoutData.removePendingInBackground(this)
         if (removedDays.isEmpty()) return
         val remaining = runCatching { FinishedWorkoutStore(this).allEvidence() }.getOrElse {
             Log.w(EVENT_TAG, "routine last day not refreshed after record delete", it); return
