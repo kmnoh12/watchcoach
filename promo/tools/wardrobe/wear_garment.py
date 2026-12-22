@@ -20,7 +20,7 @@ with bpy.data.libraries.load(os.path.abspath(a.wardrobe)) as (src, dst): dst.obj
 W = {n: o for n, o in zip(names, dst.objects)}; pat = {n: json.loads(W[n]["pattern"]) for n in names}; names.sort(key=lambda n: len(pat[n]["layers"])); cages, st, shells, RR = {}, {}, {}, {}
 for n in names:
     P, G = pat[n], GARMENTS[n]; ma = P["master"]; q = g.auto_size(ma, mb, over.get(n) or (saved.get(arm.name, {}).get(n, {}).get("sizes") if a.use_saved else None)); V = np.array(P["V"]); same = all(abs(v - 1) < 1e-6 for v in q.values())
-    if "cage" not in P: V = rc.map_points(V, rc.onehot([3] * len(V)), ma, mb, q); V[:, 2] = np.maximum(V[:, 2], -.004); st[n] = (V, None, q, None); info = dict(sizes=q)
+    if "cage" not in P: V = rc.map_points(V, rc.onehot([3] * len(V)), ma, mb, q); V[:, 2] = np.maximum(V[:, 2], -.004); st[n] = (V, None, q, None); shells[P['part']] = BVHTree.FromPolygons(V.tolist(), [t for f, m_ in zip(P['F'], P['M']) if m_ not in G.get('soft', []) for t in (f[:3], [f[0], f[2], f[3]]) if len(set(t)) == 3]); info = dict(sizes=q)
     else:
         C = g.Cloth.load(P["cage"]); sh = [C.P[G["sharp"]][0][0]] if "sharp" in G else []; T = rc.Topo(C, G["levels"], sh); R = T.refine(rc.onehot(C.regs()), True); C.V = rc.map_points(C.V, rc.onehot(C.regs()), ma, mb, q); V = rc.map_points(V, R, ma, mb, q); V0 = V.copy()
         tri = np.vstack([T.F[:, [0, 1, 2]], T.F[:, [0, 2, 3]]]).tolist(); ov = len(BVHTree.FromPolygons(V.tolist(), tri).overlap(B.bvh)); left = 0
@@ -31,17 +31,24 @@ for n in names:
     saved.setdefault(arm.name, {})[n] = info; print("WEAR", n, json.dumps(info))
 CW = rc.cage_weights(B, cages, bones); worn = []
 for n in names:
-    P, G = pat[n], GARMENTS[n]; V, T, q, tex = st[n]; s = q["size"]; drop(f"{arm.name}_{P['part']}")
-    if T is None: D = rc.Dense(V, np.array(P["F"]), np.array(P["UV"]), P["M"]); w = rc.rigid_weights(V, B, G["weights"]["allow"], bones)
+    P, G = pat[n], GARMENTS[n]; V, T, q, tex = st[n]; s = q["size"]; ma = P["master"]; drop(f"{arm.name}_{P['part']}")
+    if T is None: D = rc.Dense(V, np.array(P["F"]), np.array(P["UV"]), P["M"]); w = rc.rigid_weights(V, B, G["weights"]["allow"], bones); w = rc.skin_weights(V, w, np.unique(np.array(P["F"])[np.array(P["M"]) == G["skin_mat"]]), B, bones) if "skin_mat" in G else w
     else:
-        leg = G["weights"]["allow"][-1] == "calf"; gu = ((q["hip"] + q["thigh"]) / 2 if leg else (q["chest"] + q["waist"] + q["hip"]) / 3) * s; gl = (q["leg_len"] if leg else q["body_len"]) * s; D = rc.Dense(V, T.F, T.UV * [gu, gl], T.M, tex); G["parts"](D, T.P, gu, gl); rc.settle(D, B); w = np.maximum(T.refine(CW[P["part"]]), 0); w /= w.sum(1, keepdims=True)
-        if not leg: tl = [bones.index("thigh_l"), bones.index("thigh_r")]; w = rc.cloth_weights(V, T.F, RR[n], B, bones, thigh=w[:, tl], sleeve="cuff" in T.P)
+        leg = G["weights"]["allow"][-1] == "calf"; gu = ((q["hip"] + q["thigh"]) / 2 if leg else (q["chest"] + q["waist"] + q["hip"]) / 3) * s; gl = (q["leg_len"] if leg else q["body_len"]) * s; w = np.maximum(T.refine(CW[P["part"]]), 0); w /= w.sum(1, keepdims=True); D, V, R_, w = rc.shell(G, T, np.array(P["V"]), V, RR[n], tex, ma, w, [gu, gl]); G["parts"](D, T.P, gu, gl); (None if G.get('hide_legs') else rc.settle(D, B))
+        if not leg: tl = [bones.index("thigh_l"), bones.index("thigh_r")]; w = rc.cloth_weights(V, D.F[0], R_, B, bones, thigh=w[:, tl], sleeve="cuff" in T.P, **G.get("handover", {}))
+    if "hem_foot" in G:                                  # the front of a long hem rests on the instep and follows the foot, or it stands out as a point when kneeling
+        am, z1, z0 = G["hem_foot"]; cl = [bones.index("calf_l"), bones.index("calf_r")]
+        for s_, sd in ((1, "l"), (-1, "r")): c_ = V[(V[:, 0] * s_ > 0) & (V[:, 2] < z1)].mean(0)[1]; f_ = am * rc.ss((z1 - V[:, 2]) / (z1 - z0)) * rc.ss((c_ + .015 - V[:, 1]) / .05) * (V[:, 0] * s_ > 0); i_ = bones.index("calf_" + sd); t_ = w[:, i_] * f_; w[:, i_] -= t_; w[:, bones.index("foot_" + sd)] += t_
     ob = rc.build_object(f"{arm.name}_{P['part']}", D, list(W[n].data.materials), B, w, bones, G.get("keep", 0)); ob["garment"] = n
     if T is not None: ob["openings"] = json.dumps([[float(x) for x in V[i]] for k in ("neck", "cuff", "cuff_r", "armhole", "armhole_r", "hem", "waist") if k in T.P for i in T.P[k][0]] + [[float(x) for x in q_] for S_ in D.S[1:] if "cuff" in T.P and P["part"] == "Shirt" for q_ in S_[::7]])
     if P["part"] == "Vest": rc.arm_lift(ob, B)
+    if hasattr(D, "collar"): ob["collar"] = json.dumps(D.collar)
     ob["wear_size"] = json.dumps(q); worn.append(ob); print("BUILT", ob.name, "tris", sum(len(f.vertices) - 2 for f in ob.data.polygons))
 for o in W.values(): bpy.data.objects.remove(o)
-if not a.no_mask: rc.mask_skin(B, [o for o in arm.children if o.type == 'MESH' and o.get('garment')])
+if not a.no_mask:
+    rc.mask_skin(B, [o for o in arm.children if o.type == 'MESH' and o.get('garment')], feet=max([GARMENTS[n].get('sock_top', 0) for n in names]), legs=max([GARMENTS[n].get('hide_legs', 0) for n in names]) * mb['hip_z'])
+    for n in names:
+        if 'covers' in GARMENTS[n]: rc.mask_under(bpy.data.objects[f"{arm.name}_{GARMENTS[n]['covers']}"], bpy.data.objects[f"{arm.name}_{pat[n]['part']}"], GARMENTS[n].get('cover_margin', .045))
 json.dump(saved, open(a.sizes, "w"), indent=1)
 if a.audit:
     pr = [(x, y) for i, x in enumerate(worn) for y in worn[i + 1:] if not x.name.endswith("Shoes") and not y.name.endswith("Shoes")]

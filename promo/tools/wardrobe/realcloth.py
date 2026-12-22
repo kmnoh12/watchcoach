@@ -179,7 +179,7 @@ def simulate(V, R, F, pin, colliders, frames=60, tension=12, bending=.15, mass=.
 
 class Dense:
     """finished mesh under construction: shell first, then parts. Every part vertex remembers the shell point it is sewn to"""
-    def __init__(self, V, F, UV, M, tex=None): self.tex = tex; self.V = np.array(V); self.nv = len(V); self.nf = len(F); self.F = [np.asarray(F)]; self.UV = [np.asarray(UV, float).reshape(-1, 4, 2)]; self.M = [np.asarray(M)]; self.S = [self.V]; self.anchor = []; self.N = vnormals(self.V, np.asarray(F)); self.E = edges_of(np.asarray(F)); self.off = self.nv
+    def __init__(self, V, F, UV, M, tex=None): self.tex = tex; self.V = np.array(V); self.nv = len(V); self.nf = len(F); self.F = [np.asarray(F)]; self.UV = [np.asarray(UV, float).reshape(-1, 4, 2)]; self.M = [np.asarray(M)]; self.S = [self.V]; self.anchor = []; self.N = vnormals(self.V, np.asarray(F)); self.E = edges_of(np.asarray(F)); self.off = self.nv; self.extra = []
     def add(self, V, F, UV, m, anchor):
         V = np.asarray(V, float); F = np.asarray(F, int); self.S.append(V); self.F.append(F + self.off); self.UV.append(np.asarray(UV, float).reshape(-1, 4, 2)); self.M.append(np.full(len(F), m)); self.anchor.append(np.broadcast_to(np.asarray(anchor, float), V.shape)); self.off += len(V)
 
@@ -275,6 +275,7 @@ def build_object(name, D, mats, B, Wshell, bones, clear=0):
             for i, a in enumerate(anc):
                 h = kd.find_n(a, 4); d = 1 / np.maximum([x[2] for x in h], 1e-5) ** 2; X[i] = (W[[x[1] for x in h]] * (d / d.sum())[:, None]).sum(0)
             W = np.vstack([W, X])
+            for o0, b, sh in D.extra: k_ = bones.index(b); q_ = slice(o0, o0 + len(sh)); W[q_] *= (1 - sh)[:, None]; W[q_, k_] += sh      # e.g. a standing collar follows the neck
         lim = np.sort(W, 1)[:, -4][:, None]; W = np.where((W >= lim) & (W > .004), W, 0); W /= W.sum(1, keepdims=True)
         for k, b in enumerate(bones):
             idx = np.flatnonzero(W[:, k])
@@ -370,20 +371,20 @@ def spine_profile(B, bones, z):
     return out / out.sum(1, keepdims=True)
 
 
-def cloth_weights(V, F, R, B, bones, thigh=None, sleeve=False, clav=.45):
+def cloth_weights(V, F, R, B, bones, thigh=None, sleeve=False, clav=.45, top=(-.035, .040), mid=(-.024, .042)):
     """trunk garment weights from the garment's own geometry. thigh: (n,2) share for the hem (left, right)"""
     ix = {b: i for i, b in enumerate(bones)}; z = V[:, 2]; W = spine_profile(B, bones, z); sh = B.bone("upperarm_l"); zt = B.bone("neck_01")[2]; z0 = sh[2] - .035; side = ss((np.abs(V[:, 0]) / sh[0] - .25) / .65); c = clav * ss((z - z0) / max(zt - z0, .04)) * side; left = V[:, 0] > 0
     W *= (1 - c)[:, None]; W[left, ix["clavicle_l"]] += c[left]; W[~left, ix["clavicle_r"]] += c[~left]
     if thigh is not None: W *= (1 - thigh.sum(1))[:, None]; W[:, ix["thigh_l"]] += thigh[:, 0]; W[:, ix["thigh_r"]] += thigh[:, 1]
     if sleeve:
         arm = R[:, 1] > .5; d = seam_distance(V, F, arm); a, e = np.array(B.bone("upperarm_l")), np.array(B.bone("lowerarm_l")); p = V * np.where(left, 1, -1)[:, None] ** np.array([1, 0, 0]); ax = (e - a) / np.linalg.norm(e - a); r = p - a; r = r - np.outer(r @ ax, ax); up = np.array([.8, 0, .6]); up -= ax * (up @ ax); up /= np.linalg.norm(up); t = (r @ up) / np.maximum(np.linalg.norm(r, axis=1), 1e-6)      # +1 top of shoulder, -1 armpit
-        lo, hi = np.interp(t, [-1, 0, 1], [-.020, -.024, -.035]), np.interp(t, [-1, 0, 1], [.036, .042, .040]); wa = ss((d - lo) / (hi - lo)); wrist = np.array(B.bone("hand_l")); f = (wrist - e) / np.linalg.norm(wrist - e); m = ax + f; m /= np.linalg.norm(m); wl = ss(((p - e) @ m) / .11 + .5) * (d > .05)
+        lo, hi = np.interp(t, [-1, 0, 1], [-.020, mid[0], top[0]]), np.interp(t, [-1, 0, 1], [.036, mid[1], top[1]]); wa = ss((d - lo) / (hi - lo)); wrist = np.array(B.bone("hand_l")); f = (wrist - e) / np.linalg.norm(wrist - e); m = ax + f; m /= np.linalg.norm(m); wl = ss(((p - e) @ m) / .11 + .5) * (d > .05)
         W *= (1 - wa)[:, None]
         for s, k in (("l", left), ("r", ~left)): W[k, ix["upperarm_" + s]] += (wa * (1 - wl))[k]; W[k, ix["lowerarm_" + s]] += (wa * wl)[k]
     return W / W.sum(1, keepdims=True)
 
 
-def mask_skin(B, worn, inset=.032, reach=.16):
+def mask_skin(B, worn, inset=.032, reach=.16, feet=0, legs=0):
     """hide skin that is always under cloth: a vertex group + Mask modifier, render only (CastRig.audit needs the full body in the viewport).
     A skin point is hidden when one garment surrounds it, it lies well inside that garment's own openings (ob["openings"]) and all its neighbours are covered too. Neck, head, hands and feet stay"""
     M = B.obj; name = "Under clothes"; V = B.V; tri = np.array(B.T); N = np.zeros_like(V); p = V[tri]; n = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
@@ -396,6 +397,8 @@ def mask_skin(B, worn, inset=.032, reach=.16):
             u = Vector(N[i]); a = u.orthogonal().normalized(); b = u.cross(a); q = Vector(q) - u * .001; h = sum(t.ray_cast(q, d, reach)[0] is not None for d in [u] + [u * .5 + (a * math.cos(x) + b * math.sin(x)) * .866 for x in np.arange(8) * math.pi / 4])
             d = kd.find(q)[2]          # armpits and shoulder creases fool the rays (skin faces skin), so deep inside the garment two hits are enough
             if h >= 5 or (h >= 2 and limb[i] and d > .045): cov[i] = True; safe[i] |= d > inset; dist[i] = max(dist[i], d)
+    if any(o.get('collar') for o in worn):               # a rounded shoulder cuts the square corner of the body: that corner gives way
+        s_ = np.array(B.bone('upperarm_l')) + [.022, 0, .025]; k = np.linalg.norm(np.stack([np.abs(V[:, 0]), V[:, 1], V[:, 2]], 1) - s_, axis=1) < .055; cov |= k; dist[k] = np.maximum(dist[k], .09)
     stay = (B.wsum(["neck", "head"]) > .35) | (B.wsum(["hand", "index", "middle", "ring", "pinky", "thumb"]) > .5) | (B.wsum(["foot", "ball"]) > .5); cov &= ~stay; ok = cov & safe; edge = np.zeros(len(V), bool)
     for f in M.data.polygons:
         q = list(f.vertices)
@@ -404,6 +407,8 @@ def mask_skin(B, worn, inset=.032, reach=.16):
     for e in M.data.edges: i, j = e.vertices; nb[i].add(j); nb[j].add(i)
     far = ok | (B.wsum(["clavicle", "upperarm", "spine", "pelvis", "thigh"]) > .6) & ~stay
     for _ in range(4): hide |= far & np.array([len(q) > 0 and sum(hide[k] for k in q) >= .55 * len(q) and not any(stay[k] for k in q) for q in nb])      # stray points enclosed by hidden skin
+    if feet: hide |= (V[:, 2] < feet) & (B.wsum(['foot', 'ball', 'calf']) > .5)       # inside shoe and sock
+    if legs: hide |= (V[:, 2] < legs) & (B.wsum(['thigh', 'calf', 'foot', 'ball']) > .4)        # long trousers over a sock: no leg skin is ever seen
     used = np.zeros(len(V), bool); used[tri.ravel()] = True; hide &= used; g_ = M.vertex_groups.get(name); m = M.modifiers.get("Hide skin under clothes")
     if g_: M.vertex_groups.remove(g_)
     if m: M.modifiers.remove(m)
@@ -411,7 +416,10 @@ def mask_skin(B, worn, inset=.032, reach=.16):
     tn = "Tuck under clothes"; g2, m2 = M.vertex_groups.get(tn), M.modifiers.get(tn)
     if g2: M.vertex_groups.remove(g2)
     if m2: M.modifiers.remove(m2)
-    g2 = M.vertex_groups.new(name=tn); tuck = np.where(cov & limb & ~hide & used, ss((dist - .045) / .025), 0)
+    neckw = B.wsum(['neck', 'head']) > .2; low = np.zeros(len(V))
+    for o in worn:                                       # the throat gives way inside a standing collar
+        if o.get('collar'): T_ = np.array(json.loads(o['collar'])); near = T_[((V[:, None, :2] - T_[None, :, :2]) ** 2).sum(-1).argmin(1)]; low = np.maximum(low, neckw * ss((near[:, 2] - .006 - V[:, 2]) / .014) * (V[:, 2] < near[:, 2]))
+    g2 = M.vertex_groups.new(name=tn); tuck = np.where(cov & limb & ~hide & used, ss((dist - .045) / .025), 0); tuck = np.maximum(tuck, low * .75 * ~hide)
     for i in np.flatnonzero(tuck > .01): g2.add([int(i)], float(tuck[i]), "REPLACE")
     m2 = M.modifiers.new(tn, "DISPLACE"); m2.vertex_group = tn; m2.direction = "NORMAL"; m2.mid_level = 0; m2.strength = -.022; m2.show_viewport = False; m2.show_render = True; print("tucked", int((tuck > .01).sum()))
     g_ = M.vertex_groups.new(name=name); g_.add([int(i) for i in np.flatnonzero(hide)], 1, "REPLACE"); m = M.modifiers.new("Hide skin under clothes", "MASK"); m.vertex_group = name; m.invert_vertex_group = True; m.show_viewport = False; m.show_render = True
@@ -434,3 +442,120 @@ def portable_images():
     """packed images keep a short relative name instead of a path on this computer"""
     for i in bpy.data.images:
         if i.packed_file: i.filepath_raw = "//textures/" + os.path.basename(i.filepath)
+
+
+# ------------------------------------------------------------------ colour panels and trims placed on the master pattern
+class Cut:
+    """splits the shell along panel seams so that colour panels end on real edges. fields: functions of master points -> signed distance (NaN = seam does not reach here)"""
+    def __init__(self, Vm, F, fields, snap=.0009):
+        self.n0 = len(Vm); self.pairs = []; self.src = [(i, [(k, 1.0)]) for i in range(len(F)) for k in ()]; P = [np.asarray(p, float) for p in Vm]
+        polys = [([int(v) for v in f], fi, [np.eye(4)[k] for k in range(4)]) for fi, f in enumerate(F)]      # vertices, source face, corner blend (for per-corner data)
+        for fn in fields:
+            X = np.array(P); f = fn(X); f = np.where(np.abs(f) < snap, 0, f); f = list(f); new = {}; out = []
+            for vs, fi, cb in polys:
+                g_ = [f[v] for v in vs]
+                if any(x != x for x in g_) or not (min(g_) < 0 < max(g_)): out.append((vs, fi, cb)); continue
+                Q, C, Z = [], [], []; n = len(vs)
+                for k in range(n):
+                    a, b = vs[k], vs[(k + 1) % n]; Q.append(a); C.append(cb[k])
+                    if f[a] == 0: Z.append(len(Q) - 1)
+                    if f[a] * f[b] < 0:
+                        key = (min(a, b), max(a, b)); t = f[key[0]] / (f[key[0]] - f[key[1]])
+                        if key not in new: new[key] = len(P); P.append(P[key[0]] * (1 - t) + P[key[1]] * t); f.append(0.0); self.pairs.append((key[0], key[1], t))
+                        tt = t if a == key[0] else 1 - t; Q.append(new[key]); C.append(cb[k] * (1 - tt) + cb[(k + 1) % n] * tt); Z.append(len(Q) - 1)
+                if len(Z) != 2 or (Z[1] - Z[0]) in (1, len(Q) - 1): out.append((Q, fi, C)); continue
+                i, j = Z; out.append((Q[i:j + 1], fi, C[i:j + 1])); out.append((Q[j:] + Q[:i + 1], fi, C[j:] + C[:i + 1]))
+            polys = out
+        FF, SF, CB = [], [], []
+        for vs, fi, cb in polys:
+            while len(vs) > 4: FF.append(vs[:4]); SF.append(fi); CB.append(cb[:4]); vs = [vs[0]] + vs[3:]; cb = [cb[0]] + cb[3:]
+            if len(vs) == 3: vs = vs + [vs[2]]; cb = cb + [cb[2]]
+            FF.append(vs); SF.append(fi); CB.append(cb)
+        self.F, self.sf, self.cb = np.array(FF), np.array(SF), np.array(CB)
+    def verts(self, X):
+        X = list(np.asarray(X, float))
+        for a, b, t in self.pairs: X.append(X[a] * (1 - t) + X[b] * t)
+        return np.array(X)
+    def corners(self, U): return np.einsum("fkc,fcd->fkd", self.cb, np.asarray(U, float)[self.sf])
+
+
+def poly_field(poly, closed=True):
+    """signed distance to a polygon (inside > 0) or, open, to a line (left of its direction > 0)"""
+    A = np.asarray(poly, float); B = np.roll(A, -1, 0) if closed else A[1:]; A = A if closed else A[:-1]
+    def f(p):
+        p = np.asarray(p, float); d = np.full(len(p), 1e9); s = np.ones(len(p)); ins = np.zeros(len(p), bool)
+        for a, b in zip(A, B):
+            e = b - a; t = np.clip(((p - a) @ e) / (e @ e), 0, 1); q = p - a - np.outer(t, e); r = np.hypot(*q.T); cr = e[0] * (p[:, 1] - a[1]) - e[1] * (p[:, 0] - a[0]); s = np.where(r < d - 1e-9, np.sign(cr), s); d = np.minimum(d, r)
+            if closed: up = (a[1] <= p[:, 1]) & (b[1] > p[:, 1]) & (cr > 0); dn = (a[1] > p[:, 1]) & (b[1] <= p[:, 1]) & (cr < 0); ins ^= up | dn
+        return np.where(ins, d, -d) if closed else d * s
+    return f
+
+
+def curve(pts, step=.004, it=30):
+    """smooth, evenly sampled polyline through control points (ends fixed)"""
+    p = np.asarray(pts, float); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]; n = max(int(s[-1] / step), 6); t = np.linspace(0, s[-1], n + 1); q = np.stack([np.interp(t, s, p[:, k]) for k in range(p.shape[1])], 1)
+    for _ in range(it): q[1:-1] = (q[:-2] + 2 * q[1:-1] + q[2:]) / 4
+    return q
+
+
+class Pins:
+    """trims are pinned to the master cloth (face + barycentric) and read back on the sized cloth, so they follow every size"""
+    def __init__(self, D, Vm, R, axis, ma):
+        self.D = D; self.t = np.vstack([D.F[0][:, [0, 1, 2]], D.F[0][:, [0, 2, 3]]]); self.t = self.t[(self.t[:, 0] != self.t[:, 1]) & (self.t[:, 1] != self.t[:, 2]) & (self.t[:, 0] != self.t[:, 2])]; self.Vm = Vm; arm = R[self.t][:, :, 1].mean(1) > .5; mk = lambda m: (BVHTree.FromPolygons(Vm.tolist(), self.t[m].tolist()), np.flatnonzero(m)); self.trunk, self.arm_ = mk(~arm), mk(arm); self.axis = axis; self.ma = ma
+    def _hit(self, bv, o, d):
+        loc, _, i, _ = bv[0].ray_cast(Vector(o), Vector(d).normalized())
+        self.miss.append(loc is None)
+        if loc is None: loc, _, i, _ = bv[0].find_nearest(Vector(o) + Vector(d) * .1)
+        q = self.t[bv[1][i]]; a, b, c = self.Vm[q]; l = np.array(loc); v0, v1, v2 = b - a, c - a, l - a; d00, d01, d11, d20, d21 = v0 @ v0, v0 @ v1, v1 @ v1, v2 @ v0, v2 @ v1; de = d00 * d11 - d01 * d01; v = (d11 * d20 - d01 * d21) / de; w = (d00 * d21 - d01 * d20) / de; k = np.array([1 - v - w, v, w]); n = k @ self.D.N[q]; self.miss[-1] |= bool(n @ np.asarray(d) * (-1 if bv is self.arm_ or self.inside else 1) > 0); return k @ self.D.V[q], n / np.linalg.norm(n), l
+    def many(self, bv, O, D_, inside=False): self.miss = []; self.inside = inside; r = [self._hit(bv, o, d) for o, d in zip(O, D_)]; r = [x for x, m in zip(r, self.miss) if not m] or r; self.master = np.array([x[2] for x in r]); return np.array([x[0] for x in r]), np.array([x[1] for x in r])
+    def snap(self, p):
+        """back onto the sized cloth: nearest point and smooth normal"""
+        if not hasattr(self, "sv"): self.sv = BVHTree.FromPolygons(self.D.V.tolist(), self.t.tolist())
+        X, N = [], []
+        for q in p:
+            loc, _, i, _ = self.sv.find_nearest(Vector(q)); t = self.t[i]; w = 1 / np.maximum(np.linalg.norm(self.D.V[t] - np.array(loc), axis=1), 1e-5); n = w @ self.D.N[t]; X.append(loc); N.append(n / np.linalg.norm(n))
+        return np.array(X), np.array(N)
+    def fair(self, p, n, it=6):
+        """take the small zigzags out of a line that crosses folds, without leaving the cloth"""
+        p = p.copy()
+        for _ in range(it):
+            for _ in range(4): p[1:-1] = (p[:-2] + 2 * p[1:-1] + p[2:]) / 4
+            p, n = self.snap(p)
+        return p, n
+    def belly(self, xz, end):
+        """a line drawn in the front view that turns towards the side: faired in (angle, height), where it is not foreshortened"""
+        self.front(curve(xz, .006, 4)); m = self.master; tz = np.array([(math.atan2(q[0], self.axis(q[2]) - q[1]) * .16, q[2]) for q in m] + [(end[0] * .16, end[1])]); tz = curve(tz, .005, 60); return self.ring([(a / .16, z) for a, z in tz])
+    def front(self, xz): return self.many(self.trunk, [(x, -1, z) for x, z in xz], [(0, 1, 0)] * len(xz))
+    def back(self, xz): return self.many(self.trunk, [(x, 1, z) for x, z in xz], [(0, -1, 0)] * len(xz))
+    def ring(self, tz, sg=1): return self.many(self.trunk, [(0, self.axis(z), z) for _, z in tz], [(sg * math.sin(t), -math.cos(t), 0) for t, _ in tz], True)      # theta 0 = front, pi = back
+    def sleeve(self, st, sg=1):
+        """(s along arm 0..1, angle: 0 outer/top, + towards the back)"""
+        A = np.array(self.ma["arm"]); l1, l2 = np.linalg.norm(A[1] - A[0]), np.linalg.norm(A[2] - A[1]); O, D_ = [], []
+        for s, th in st:
+            d = s * (l1 + l2); k = 0 if d < l1 else 1; x = (A[k + 1] - A[k]) / (l1, l2)[k]; o = A[k] + x * (d - (0, l1)[k]); u = np.array([.8, 0, .6]); u -= x * (u @ x); u /= np.linalg.norm(u); w = np.cross(x, u); w *= np.sign(w[1]); r = u * math.cos(th) + w * math.sin(th); m = np.array([sg, 1, 1]); O.append(o * m); D_.append(r * m)
+        return self.many(self.arm_, O, D_)
+
+
+def shell(G, T, Vm, V, R, tex, ma, W=None, uvs=(1, 1)):
+    """finished cloth shell ready for its trims: cut into colour panels where the pattern asks for it"""
+    F, UV, M = T.F, np.asarray(T.UV), T.M
+    if "cut" in G:
+        C = Cut(Vm, F, G["cut"](Vm)); Vm, V, R = C.verts(Vm), C.verts(V), C.verts(R); W = C.verts(W) if W is not None else None; F, UV, tex = C.F, C.corners(UV), C.corners(tex); M = G["panels"](Vm[F].mean(1), R[F][:, :, 1].mean(1) > .02)
+    D = Dense(V, F, UV * np.asarray(uvs), M, tex); D.pins = Pins(D, Vm, R, lambda z: float(np.interp(z, *zip(*ma["cy"]))), ma); return D, V, R, W
+
+
+def skin_weights(V, W, idx, B, bones):
+    """parts that sit on the skin itself (sock) take the smoothed weights of the skin under them"""
+    kd = KDTree(len(B.V)); [kd.insert(q, i) for i, q in enumerate(B.V)]; kd.balance(); ix = {b: i for i, b in enumerate(bones)}
+    for i in idx:
+        W[i] = 0
+        for _, j, d in kd.find_n(V[i], 6):
+            for b, x in B.W[j].items():
+                if b in ix: W[i, ix[b]] += x / max(d, .004) ** 2
+        W[i] /= W[i].sum()
+    return W
+
+
+def mask_under(ob, over, margin=.045):
+    """render only: drop the part of a garment that is always under the hem of another (trouser waist under a top)"""
+    zh = min(v.co.z for v in over.data.vertices) + margin; name = "Under " + over.name.split("_")[-1]; vg = ob.vertex_groups.new(name=name); vg.add([v.index for v in ob.data.vertices if v.co.z > zh], 1, "REPLACE"); m = ob.modifiers.new("Hide " + name.lower(), "MASK"); m.vertex_group = name; m.invert_vertex_group = True; m.show_viewport = False; m.show_render = True
