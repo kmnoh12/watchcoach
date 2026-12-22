@@ -113,7 +113,7 @@ class CalibrationEvidenceExport(private val context: Context) {
             WirePayloadKeys.END_MONOTONIC_NS, WirePayloadKeys.SHA256, WirePayloadKeys.ASSET_SIZE_BYTES, WirePayloadKeys.WATCH_REPS,
             WirePayloadKeys.TRACKING_PROFILE_ID, WirePayloadKeys.TRACKING_PROFILE_SNAPSHOT,
             "capturePurpose", "watchClockId", "watchDeviceId", "watchEpochVerified", "watchOnLeft", "watchOrientation",
-            "startWristContext", "startWristDeviceId", "startDirectionStatus", "startDirectionCandidate", "startDirectionSnapshot", "countingStartNs",
+            "startWristContext", "startWristDeviceId", "startDirectionStatus", "startDirectionCandidate", "startDirectionSnapshot", "countingStartNs", "countingExclusions",
             "patternBinding", "patternWearing", "forearmHandwardX", "patternSelectionMode", "patternActiveCommandId", "patternActiveCandidateHash",
             "patternActiveSnapshot", "patternActiveUsed", "patternActiveInterrupted", "patternBaselineCount", "patternBaselineSampleCalls",
             "patternShadowSnapshot", "patternShadowCommandId", "patternShadowCount", "patternShadowUsed", "patternShadowInterrupted", "patternShadowTrace")

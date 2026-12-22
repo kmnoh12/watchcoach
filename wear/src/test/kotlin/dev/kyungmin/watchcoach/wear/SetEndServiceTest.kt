@@ -224,4 +224,83 @@ class SetEndServiceTest {
             assertTrue("the next set has no rep yet", field("running").getBoolean(service))
         } finally { controller.destroy() }
     }
+
+    /** Sensor events of one instant; the clock moves on by [advanceMs] first. */
+    private fun sample(service: WearWorkoutService, advanceMs: Long = 20): Long {
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMillis(advanceMs))
+        val now = android.os.SystemClock.elapsedRealtimeNanos()
+        for ((type, z) in listOf(android.hardware.Sensor.TYPE_ACCELEROMETER to 9.8f, android.hardware.Sensor.TYPE_GYROSCOPE to 0f)) {
+            val event = android.hardware.SensorEvent::class.java.getDeclaredConstructor(Int::class.javaPrimitiveType).apply { isAccessible = true }.newInstance(3)
+            event.sensor = org.robolectric.shadows.ShadowSensor.newInstance(type); event.timestamp = now; event.accuracy = 3
+            event.values[2] = z; service.onSensorChanged(event)
+        }
+        return now
+    }
+    private fun manifestMarks(service: WearWorkoutService): Pair<List<CountingExclusion>, SensorCaptureDocument> {
+        val files = service.filesDir.listFiles().orEmpty()
+        val manifest = WireCodec.decode(files.single { it.name.endsWith(".manifest") }.readText())
+        return CountingExclusion.decode(manifest.payload.getValue(CountingExclusion.PAYLOAD_KEY)) to
+            files.single { it.name.startsWith("capture-") && it.name.endsWith(".kcs") }.inputStream().use(SensorCaptureFormat::read)
+    }
+    private fun complete(service: WearWorkoutService) = WearWorkoutService::class.java.getDeclaredMethod("completeSet", Boolean::class.javaPrimitiveType)
+        .apply { isAccessible = true }.invoke(service, true)
+
+    @Test fun theRecordingMarksEveryEditAcrossARestartAndUpToTheEndOfTheSet() {
+        var controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+        var service = controller.get()
+        start(service)
+        field("setId").set(service, "set"); field("attemptId").set(service, "attempt")
+        val counted = mutableListOf<Long>(); val edited = mutableListOf<Long>()
+        repeat(3) { counted += sample(service) }
+        service.onStartCommand(edit("COUNTING_PAUSE"), 0, 2)
+        repeat(3) { edited += sample(service) }
+        controller.destroy()
+        controller = Robolectric.buildService(WearWorkoutService::class.java).create(); service = controller.get()
+        try {
+            repeat(2) { edited += sample(service) }
+            service.onStartCommand(edit("COUNTING_RESUME"), 0, 3)
+            field("measurementReady").set(service, true)
+            repeat(3) { counted += sample(service) }
+            service.onStartCommand(edit("COUNTING_PAUSE"), 0, 4)
+            repeat(2) { edited += sample(service) }
+            complete(service)
+            val (marks, recording) = manifestMarks(service)
+            assertEquals(2, marks.size)
+            val times = recording.records.map { it.sample.timestampNs }
+            assertEquals("the original samples all stay", (counted + edited).sorted(), times)
+            assertEquals(counted, times.filter { t -> marks.none { t in it } })
+            assertEquals("the next recording starts unmarked", 0, (field("countingExclusions").get(service) as List<*>).size)
+            assertNull(field("countingExcludedAfterNs").get(service))
+        } finally { controller.destroy() }
+    }
+
+    @Test fun aSetWithoutAnEditCarriesNoMark() {
+        val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+        val service = controller.get()
+        try {
+            start(service)
+            repeat(4) { sample(service) }
+            complete(service)
+            assertTrue(manifestMarks(service).first.isEmpty())
+        } finally { controller.destroy() }
+    }
+
+    @Test fun pausingTheWorkoutWhileEditingClosesTheMarkThere() {
+        val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+        val service = controller.get()
+        try {
+            start(service)
+            field("setId").set(service, "set"); field("attemptId").set(service, "attempt")
+            val first = sample(service)
+            service.onStartCommand(edit("COUNTING_PAUSE"), 0, 2)
+            sample(service)
+            for (name in listOf("pauseSession", "resumeSession")) WearWorkoutService::class.java.declaredMethods
+                .first { it.name == name }.apply { isAccessible = true }.let { m -> if (m.parameterCount == 0) m.invoke(service) else m.invoke(service, null) }
+            field("measurementReady").set(service, true)
+            val last = sample(service)
+            complete(service)
+            val (marks, recording) = manifestMarks(service)
+            assertEquals(listOf(first, last), recording.records.map { it.sample.timestampNs }.filter { t -> marks.none { t in it } })
+        } finally { controller.destroy() }
+    }
 }

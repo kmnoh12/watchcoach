@@ -94,6 +94,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private var resting = false
     private var countingPaused = false
     private var countingResetAfterNs = 0L
+    /** Set edits inside the current recording, so the phone's replay skips what the watch skipped. The open one ends with the recording. */
+    private val countingExclusions = mutableListOf<dev.kyungmin.watchcoach.core.CountingExclusion>()
+    private var countingExcludedAfterNs: Long? = null
     /** The editor interrupted a set that already had a rep; its quiet wait restarts when counting does. */
     private var setEndHeld = false
     private var editStatus = ""
@@ -963,6 +966,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                     countingPaused = pause
                     if (!pause && measurementReady) firstSideActiveSinceMs = android.os.SystemClock.elapsedRealtime()
                     countingResetAfterNs = android.os.SystemClock.elapsedRealtimeNanos()
+                    // Queued samples from before the tap are skipped too, so the edit starts at the last recorded one.
+                    if (pause) countingExcludedAfterNs = lastCaptureTimestampNs else closeCountingExclusion(countingResetAfterNs)
                     if (!pause && measurementReady) resumeHeldSetEnd()
                     tempoPolicy.pause()
                     check(checkpoint())
@@ -1048,6 +1053,12 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         setEndHeld = false
     }
 
+    private fun closeCountingExclusion(untilNs: Long) {
+        val from = countingExcludedAfterNs ?: return
+        countingExcludedAfterNs = null
+        if (untilNs >= from) countingExclusions += dev.kyungmin.watchcoach.core.CountingExclusion(from, untilNs)
+    }
+
     // Recreate only the unfinished detector windows; keep reps, frozen profiles and receipts.
     private fun resetCountingWindow() {
         setEndGate.reset(); postTargetGuard.reset()
@@ -1114,6 +1125,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             .put("setClockKey", setClockKey).put("setClockWarned", setClockWarned).put("setClockFinished", setClockFinished)
             .put("restSeconds", restSeconds).put("restEndAtMs", restEndAtMs).put("pausedRestRemainingMs", pausedRestRemainingMs)
             .put("countingPaused", countingPaused).put("setEndHeld", setEndHeld).put("countingResetAfterNs", countingResetAfterNs).put("editStatus", editStatus)
+            .put("countingExclusions", dev.kyungmin.watchcoach.core.CountingExclusion.encode(countingExclusions))
+            .put("countingExcludedAfterNs", countingExcludedAfterNs ?: JSONObject.NULL)
             .put("running", running).put("resting", resting).put("paused", paused).put("reps", reps).put("heartRate", heartRate)
             .put("trackingProfileSnapshot", dev.kyungmin.watchcoach.core.TrackingProfileSnapshot.encode(trackingProfile))
             .put("calibrationStage", calibrationStage?.name ?: JSONObject.NULL).put("pendingCompletion", pendingCompletion ?: JSONObject.NULL)
@@ -1182,6 +1195,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             firstSideActiveSinceMs = null
             countingPaused = state.optBoolean("countingPaused") && running && !resting
             countingResetAfterNs = state.optLong("countingResetAfterNs")
+            countingExclusions.clear()
+            countingExclusions += dev.kyungmin.watchcoach.core.CountingExclusion.decode(state.optString("countingExclusions"))
+            countingExcludedAfterNs = if (state.isNull("countingExcludedAfterNs")) null else state.getLong("countingExcludedAfterNs")
             setEndHeld = state.optBoolean("setEndHeld") && running && !resting
             editStatus = state.optString("editStatus")
             reps = state.getInt("reps"); heartRate = 0 // A persisted reading is not a new sensor measurement.
@@ -1870,6 +1886,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         cancelRepCues()
         freezeFirstSideClock()
         countingPaused = false; setEndHeld = false
+        closeCountingExclusion(android.os.SystemClock.elapsedRealtimeNanos())
         setEndGate.reset(); postTargetGuard.reset()
         tempoPolicy.pause()
         markPhoneAlive()
@@ -2694,6 +2711,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                     "startDirectionStatus" to startDirectionStatus,
                     "startDirectionSnapshot" to startDirectionSnapshot,
                     "countingStartNs" to countingStartNs?.toString().orEmpty(),
+                    dev.kyungmin.watchcoach.core.CountingExclusion.PAYLOAD_KEY to dev.kyungmin.watchcoach.core.CountingExclusion.encode(
+                        countingExclusions + listOfNotNull(countingExcludedAfterNs?.takeIf { it <= endNs }
+                            ?.let { dev.kyungmin.watchcoach.core.CountingExclusion(it, endNs) })),
                     "tempoSettings" to tempoSettings, "tempoMuted" to tempoMuted.toString(), "lastTempoHint" to tempoHint,
                     "startDirectionCandidate" to dev.kyungmin.watchcoach.core.StartWristOrientationPolicy.candidate(exerciseId).name,
                     "startWristContext" to startWristContext,
@@ -2796,6 +2816,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         finalizingCaptureId = null
         captureLimitLogged = false
         lastCaptureTimestampNs = 0L
+        countingExclusions.clear()
+        countingExcludedAfterNs = if (countingPaused) 0L else null
     }
 
     private fun sendCaptureToPhone(capture: SavedCapture) = queueCaptureTransfer(capture.captureId) { capture }

@@ -237,4 +237,21 @@ class ReviewedPatternTest {
         assertNull(PhoneRepAnalyzer.analyzePersonal(document, "dumbbell_curl", key, runtime, 2, true, true).result.confirmedReps)
     }
 
+    @Test fun thePersonalPatternReplayLeavesTheEditOut() {
+        val runtime = PatternRuntimeProfile.from(ReviewedPatternBuilder.build(listOf(training()), "candidate-1", 1).getOrThrow())
+        fun cycles(startIndex: Int, n: Int) = (0 until n * 180 + 50).map { i ->
+            val p = (i * .02) % 3.6
+            val phase = if (i >= n * 180) 0.0 else if (p <= 1.2) p / 1.2 * PI else PI + (p - 1.2) / 2.4 * PI
+            SensorCaptureRecord(SensorSample(20_000_000_000L + (startIndex + i) * 20_000_000L,
+                (4 * (1 - cos(phase))).toFloat(), 0f, 9.8f, (1.2 * sin(phase)).toFloat(), 0f, 0f))
+        }
+        val first = cycles(0, 2); val edit = cycles(first.size, 1); val second = cycles(first.size + edit.size, 2)
+        val rows = SensorCaptureDocument(2, 50.0, first + edit + second)
+        fun run(marks: List<CountingExclusion>) = PhoneRepAnalyzer.analyzePersonal(rows, "dumbbell_curl", key, runtime, 4,
+            used = true, interrupted = false, exclusions = marks).result
+        assertEquals(5, run(emptyList()).phoneReanalyzedReps)
+        val result = run(listOf(CountingExclusion(first.last().sample.timestampNs, edit.last().sample.timestampNs)))
+        assertEquals(4, result.phoneReanalyzedReps); assertEquals(4, result.confirmedReps)
+        assertEquals(4, result.motionMetrics?.reps?.size)
+    }
 }

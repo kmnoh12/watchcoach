@@ -420,6 +420,7 @@ class PhoneWearListenerService : WearableListenerService() {
             dev.kyungmin.watchcoach.core.StartDirectionMeasurementWindow.select(rawDocument,
                 boundary.takeIf { status in setOf("CONFIRMED", "BYPASSED") })
         }
+        val exclusions = dev.kyungmin.watchcoach.core.CountingExclusion.decode(manifest.payload[dev.kyungmin.watchcoach.core.CountingExclusion.PAYLOAD_KEY])
         val analysis = if (document == null) {
             PhoneRepAnalyzer.analyze(rawDocument.copy(records = emptyList()), trackingProfile, null).result.copy(
                 trackingStatus = "준비만 기록됨 · 실제 횟수 입력 필요")
@@ -430,13 +431,13 @@ class PhoneWearListenerService : WearableListenerService() {
                 binding.deviceId == manifest.payload["watchDeviceId"]) { "capture personal pattern identity mismatch" }
             PhoneRepAnalyzer.analyzePersonal(document, exerciseId, binding, runtime, watchReps,
                 used = manifest.payload["patternActiveUsed"] == "true", interrupted = manifest.payload["patternActiveInterrupted"] != "false",
-                wristMotionBaseline = ReviewedMotionBaselineStore(this).derive(runtime).getOrNull()).result
+                wristMotionBaseline = ReviewedMotionBaselineStore(this).derive(runtime).getOrNull(), exclusions = exclusions).result
         } else {
             require(manifest.payload["patternActiveCandidateHash"].isNullOrEmpty() && manifest.payload["patternActiveUsed"] != "true") {
                 "capture active pattern snapshot missing"
             }
             PhoneRepAnalyzer.analyze(document, trackingProfile, watchReps,
-                dev.kyungmin.watchcoach.core.ForearmAxis.decode(manifest.payload[dev.kyungmin.watchcoach.core.ForearmAxis.PAYLOAD_KEY])).result
+                dev.kyungmin.watchcoach.core.ForearmAxis.decode(manifest.payload[dev.kyungmin.watchcoach.core.ForearmAxis.PAYLOAD_KEY]), exclusions).result
         }
         logEvent(WatchCoachEventMarker.ANALYSIS_FINISHED, manifest)
         SetAnalysisStore(this).persistAnalysis(manifest, encodeAnalysis(analysis))

@@ -21,7 +21,7 @@ object PhoneRepAnalyzer {
     /** Replays the version frozen on the watch; these outputs never become human training labels. */
     fun analyzePersonal(document: SensorCaptureDocument, exerciseId: String, compatibility: PatternCompatibility,
         runtime: PatternRuntimeProfile, watchDetectedReps: Int?, used: Boolean, interrupted: Boolean,
-        wristMotionBaseline: ReviewedWristMotionBaseline? = null): Output {
+        wristMotionBaseline: ReviewedWristMotionBaseline? = null, exclusions: List<CountingExclusion> = emptyList()): Output {
         val generic = ExerciseTrackingProfiles.resolve(exerciseId)
         val empty = emptyOutput(watchDetectedReps, generic)
         fun refused(reason: String) = sanitizeOutput(empty.copy(result = empty.result.copy(
@@ -29,16 +29,20 @@ object PhoneRepAnalyzer {
         if (generic.mode == TrackingMode.MANUAL_REQUIRED) return refused("수동 입력 필요")
         if (runtime.compatibility != compatibility || compatibility.recipe != ExerciseMeasurementContracts.resolve(exerciseId).recipe)
             return refused("원본의 개인 패턴 착용 조건 불일치 · 횟수 확인 필요")
-        val records = document.records
+        val segments = CountingExclusion.countedSegments(document.records, exclusions)
+        val records = segments.flatten()
         if (records.size !in 10..30_000 || !document.sampleRateRequestedHz.isFinite() || document.sampleRateRequestedHz <= 0 ||
             document.validateTimestamps().isNotEmpty() || records.any { record -> SignalAxis.entries.any { !it.value(record.sample).isFinite() } })
             return refused("센서 기록 부족/오류 · 횟수 확인 필요")
         if (records.all { it.sample.sensorAccuracy == 0 || SensorRecordQuality.hasAccelerationFault(it) })
             return refused("센서 품질 불량 · 횟수 확인 필요")
-        val detector = ReviewedPatternDetector(exerciseId, compatibility, runtime)
-        val detections = records.mapNotNull { detector.add(SensorRecordQuality.forCounting(it)) }
-        var quality = calculateSignalQuality(records, document.sampleRateRequestedHz)
-        if (records.zipWithNext().any { (a, b) -> b.sample.timestampNs - a.sample.timestampNs > 60_000_000 } ||
+        val detections = segments.flatMap { segment ->
+            val detector = ReviewedPatternDetector(exerciseId, compatibility, runtime)
+            segment.mapNotNull { detector.add(SensorRecordQuality.forCounting(it)) }
+        }
+        val continuous = joined(segments, document)
+        var quality = calculateSignalQuality(continuous, document.sampleRateRequestedHz)
+        if (continuous.zipWithNext().any { (a, b) -> b.sample.timestampNs - a.sample.timestampNs > 60_000_000 } ||
             records.any { it.sample.sensorAccuracy == 0 }) quality = quality.coerceAtMost(.70)
         fun angularRate(sample: SensorSample) = sqrt(sample.gyroscopeX.toDouble() * sample.gyroscopeX +
             sample.gyroscopeY.toDouble() * sample.gyroscopeY + sample.gyroscopeZ.toDouble() * sample.gyroscopeZ)
@@ -53,7 +57,7 @@ object PhoneRepAnalyzer {
                 requireNotNull(cycle.concentricMs), requireNotNull(cycle.eccentricMs), angularTravel,
                 window.maxOfOrNull { angularRate(it.sample) } ?: 0.0, quality)
         }
-        val measured = if (used && !interrupted && quality >= .85) ObservedMotionAnalyzer.analyze(document, detections.map { it.cycle }, "PERSONAL_WRIST_CANDIDATE") else null
+        val measured = if (used && !interrupted && quality >= .85) observedMetrics(document, segments, detections.map { it.cycle }, "PERSONAL_WRIST_CANDIDATE") else null
         val metrics = measured?.let { observed -> observed.copy(wristMotionComparison = wristMotionBaseline?.let {
             ReviewedMotionBaseline.compare(observed, it, runtime)
         }) }
@@ -115,24 +119,28 @@ object PhoneRepAnalyzer {
         profile: ExerciseTrackingProfile,
         watchDetectedReps: Int? = null,
         handwardX: Int = ForearmAxis.DEFAULT_HANDWARD_X,
+        exclusions: List<CountingExclusion> = emptyList(),
     ): Output {
         if (profile.mode == TrackingMode.MANUAL_REQUIRED) return sanitizeOutput(emptyOutput(watchDetectedReps, profile))
         if (!document.sampleRateRequestedHz.isFinite() || document.sampleRateRequestedHz <= 0.0 ||
             document.validateTimestamps().isNotEmpty()) return sanitizeOutput(emptyOutput(watchDetectedReps, profile))
-        val records = document.records
+        val segments = CountingExclusion.countedSegments(document.records, exclusions)
+        val records = segments.flatten()
         if (records.size < 3) return sanitizeOutput(emptyOutput(watchDetectedReps, profile))
         if (records.all { it.sample.sensorAccuracy == 0 || SensorRecordQuality.hasAccelerationFault(it) })
             return sanitizeOutput(emptyOutput(watchDetectedReps, profile).let {
                 it.copy(result = it.result.copy(trackingStatus = "센서 품질 불량 · 횟수 확인 필요"))
             })
         if (profile.signal == TrackingSignal.FOREARM_ROTATION) {
-            return analyzeExternalRotation(document, profile, watchDetectedReps)
+            return analyzeExternalRotation(document, segments, CountingExclusion.endsCounting(records, exclusions), profile, watchDetectedReps)
         }
 
-        val detector = ProfiledMotionRepDetector(profile, handwardX)
-        val motionEvents = buildList {
-            records.forEach { record -> detector.add(SensorRecordQuality.forCounting(record))?.let(::add) }
-            detector.finishAll().forEach(::add)
+        // The watch drops an unfinished rep when an edit begins, so only a stretch that ran to the end may finish one.
+        val finishes = CountingExclusion.endsCounting(records, exclusions)
+        val motionEvents = segments.flatMapIndexed { index, segment ->
+            val detector = ProfiledMotionRepDetector(profile, handwardX)
+            segment.mapNotNull { record -> detector.add(SensorRecordQuality.forCounting(record)) } +
+                if (finishes && index == segments.lastIndex) detector.finishAll() else emptyList()
         }
         val events = motionEvents.mapIndexed { index, event ->
             RepEvent(
@@ -149,7 +157,7 @@ object PhoneRepAnalyzer {
             )
         }
 
-        val metrics = observedGenericMetrics(document, events)
+        val metrics = observedGenericMetrics(document, segments, events)
         val durations = events.map { it.durationMs.toDouble() }
         val amplitudes = events.map { it.amplitude }
         val heartRates = records.mapNotNull { it.heartRateBpm }.filter { it in 20..240 }
@@ -158,7 +166,7 @@ object PhoneRepAnalyzer {
         val tempoVariance = variance(durations)
         val amplitudeVariance = variance(amplitudes)
         val rawConfidence = events.map { it.confidence }.average().takeUnless { it.isNaN() } ?: 0.0
-        val signalQuality = calculateSignalQuality(records, document.sampleRateRequestedHz)
+        val signalQuality = calculateSignalQuality(joined(segments, document), document.sampleRateRequestedHz)
         val confidence = (rawConfidence * signalQuality * if (profile.mode == TrackingMode.WRIST_IMU) 0.95 else 0.85)
             .coerceIn(0.0, 1.0)
         val consistency = scoreConsistency(durations, amplitudes)
@@ -205,12 +213,27 @@ object PhoneRepAnalyzer {
         return Output(events, CapabilityOutputPolicy.sanitize(result))
     }
 
-    private fun observedGenericMetrics(document: SensorCaptureDocument, events: List<RepEvent>): ObservedMotionMetrics? {
+    private fun joined(segments: List<List<SensorCaptureRecord>>, document: SensorCaptureDocument) =
+        CountingExclusion.joined(segments, (1_000_000_000.0 / document.sampleRateRequestedHz).toLong())
+
+    /** Every stretch must be measurable on its own; one that is not leaves the whole set without metrics, as a sensor gap does. */
+    private fun observedMetrics(document: SensorCaptureDocument, segments: List<List<SensorCaptureRecord>>, cycles: List<RepCycle>,
+        source: String): ObservedMotionMetrics? {
+        if (segments.size < 2) return ObservedMotionAnalyzer.analyze(document.copy(records = segments.firstOrNull().orEmpty()), cycles, source)
+        val reps = segments.flatMap { segment ->
+            val own = cycles.filter { it.startNs >= segment.first().sample.timestampNs && it.endNs <= segment.last().sample.timestampNs }
+            if (own.isEmpty()) emptyList()
+            else (ObservedMotionAnalyzer.analyze(document.copy(records = segment), own, source) ?: return null).reps
+        }
+        return reps.takeIf { it.isNotEmpty() && it.size == cycles.size && it.size <= 600 }?.let { ObservedMotionMetrics(source, it) }
+    }
+
+    private fun observedGenericMetrics(document: SensorCaptureDocument, segments: List<List<SensorCaptureRecord>>, events: List<RepEvent>): ObservedMotionMetrics? {
         val cycles = events.map { event ->
             if (event.startTimestampNs >= event.turnaroundTimestampNs || event.turnaroundTimestampNs >= event.endTimestampNs) return null
             RepCycle(event.startTimestampNs, event.turnaroundTimestampNs, event.endTimestampNs, MusclePhase.UNKNOWN)
         }
-        return ObservedMotionAnalyzer.analyze(document, cycles, "GENERIC_WRIST_CANDIDATE")
+        return observedMetrics(document, segments, cycles, "GENERIC_WRIST_CANDIDATE")
     }
 
     private fun sanitizeOutput(output: Output): Output =
@@ -218,15 +241,15 @@ object PhoneRepAnalyzer {
 
     private fun analyzeExternalRotation(
         document: SensorCaptureDocument,
+        segments: List<List<SensorCaptureRecord>>,
+        finishes: Boolean,
         profile: ExerciseTrackingProfile,
         watchDetectedReps: Int?,
     ): Output {
-        val detector = ForearmRotationRepDetector(profile)
-        val rotationEvents = buildList {
-            document.records.forEach { record ->
-                detector.add(SensorRecordQuality.forCounting(record))?.let(::add)
-            }
-            detector.finish()?.let(::add)
+        val rotationEvents = segments.flatMapIndexed { index, segment ->
+            val detector = ForearmRotationRepDetector(profile)
+            segment.mapNotNull { record -> detector.add(SensorRecordQuality.forCounting(record)) } +
+                listOfNotNull(if (finishes && index == segments.lastIndex) detector.finish() else null)
         }
         val events = rotationEvents.mapIndexed { index, event ->
             RepEvent(
@@ -242,11 +265,11 @@ object PhoneRepAnalyzer {
                 confidence = event.confidence,
             )
         }
-        val metrics = observedGenericMetrics(document, events)
+        val metrics = observedGenericMetrics(document, segments, events)
         val durations = events.map { it.durationMs.toDouble() }
         val amplitudes = events.map { it.amplitude }
-        val heartRates = document.records.mapNotNull { it.heartRateBpm }.filter { it in 20..240 }
-        val signalQuality = calculateSignalQuality(document.records, document.sampleRateRequestedHz)
+        val heartRates = segments.flatten().mapNotNull { it.heartRateBpm }.filter { it in 20..240 }
+        val signalQuality = calculateSignalQuality(joined(segments, document), document.sampleRateRequestedHz)
         val rawConfidence = events.map { it.confidence }.average().takeUnless { it.isNaN() } ?: 0.0
         val confidence = (rawConfidence * signalQuality * 0.90).coerceIn(0.0, 1.0)
         val trackingStatus = if (signalQuality < 0.85) "센서 기록 품질 부족 · 반복 수 확인 필요" else "손목 관측 외회전 · 회전축 왕복 신호 · 손목 IMU가 팔꿈치 고정/관절 ROM을 확인하지 않음 · Watch8 실물/영상 검증 필요"
