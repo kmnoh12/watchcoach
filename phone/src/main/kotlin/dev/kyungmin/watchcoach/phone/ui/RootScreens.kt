@@ -190,14 +190,14 @@ fun Modifier.pressableLong(onLongClick: () -> Unit, onClick: () -> Unit): Modifi
 @Composable
 fun Modifier.tapCombinedClickable(enabled: Boolean = true, onClickLabel: String? = null, role: Role? = null,
     onLongClickLabel: String? = null, onLongClick: (() -> Unit)? = null, onDoubleClick: (() -> Unit)? = null,
-    hapticOnClick: Boolean = true, onClick: () -> Unit): Modifier {
+    hapticOnClick: Boolean = true, hapticOnLongClick: Boolean = true, onClick: () -> Unit): Modifier {
     val tick = rememberTapHaptic()
     val view = androidx.compose.ui.platform.LocalView.current
     return this.combinedClickable(enabled = enabled, onClickLabel = onClickLabel, role = role,
         onLongClickLabel = onLongClickLabel,
         onLongClick = onLongClick?.let { action ->
             {
-                view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                if (hapticOnLongClick) view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
                 action()
             }
         },

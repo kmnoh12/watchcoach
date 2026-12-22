@@ -12,7 +12,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.kyungmin.watchcoach.core.*
 import dev.kyungmin.watchcoach.phone.*
@@ -72,6 +74,19 @@ class SupersetScreenTest {
         assertTrue("A tap on the chain must not open an exercise", opened.isEmpty())
         compose.onNodeWithText(definition(ids[3]).name).performTouchInput { click() }
         assertEquals(listOf(3), opened)
+    }
+
+    @Test fun holdingTheChainDoesNotLinkAndItsTargetIs48DpWide() {
+        val exercises = ids.map { id -> RoutineExercise(definition(id), MutableList(3) { PlannedSet(20.0, 10) }) }.toMutableList()
+        showList(exercises)
+        tap(ids[0], ids[1], false).performTouchInput { longClick() }
+        assertEquals(listOf(false, false, false, false), exercises.chainStates())
+        assertTrue(opened.isEmpty())
+        // The very sides of the 48 dp target.
+        tap(ids[0], ids[1], false).performTouchInput { click(Offset(centerX - 23.dp.toPx(), centerY)) }
+        assertEquals(listOf(true, false, false, false), exercises.chainStates())
+        tap(ids[0], ids[1], true).performTouchInput { click(Offset(centerX + 23.dp.toPx(), centerY)) }
+        assertEquals(listOf(false, false, false, false), exercises.chainStates())
     }
 
     @Test fun aRowWithNothingBelowHasNoChain() {

@@ -87,7 +87,9 @@ private val RowHeight = 66.dp
 private val RowStride = 74.dp
 /** Middle of the gap between two pictures, measured from the top of the lower row. */
 private val ChainCenter = (-4).dp
-private val ChainTouch = 40.dp
+/** Wide enough for a finger, and so much lower that it takes no more of the two pictures than a 40 dp square. */
+private val ChainTouchWidth = 48.dp
+private val ChainTouchHeight = 35.dp
 
 @Composable
 fun RoutineDetailScreen(
@@ -230,7 +232,7 @@ fun RoutineDetailScreen(
                         Chain(
                             linked = above,
                             description = "${list[index - 1].name}, ${row.name} " + if (above) "묶음 풀기" else "묶기",
-                            modifier = Modifier.align(Alignment.TopStart).offset(x = 33.dp - ChainTouch / 2, y = ChainCenter - ChainTouch / 2),
+                            modifier = Modifier.align(Alignment.TopStart).offset(x = 33.dp - ChainTouchWidth / 2, y = ChainCenter - ChainTouchHeight / 2),
                         ) {
                             val at = list.indexOfFirst { it.key == row.key } - 1
                             actions.toggleChain(at)?.let { order ->
@@ -270,7 +272,9 @@ fun RoutineDetailScreen(
 /** The one-tap link between two neighbouring exercises, sitting between their pictures. */
 @Composable
 private fun Chain(linked: Boolean, description: String, modifier: Modifier, onTap: () -> Unit) {
-    Box(modifier.size(ChainTouch).tapClickable(onTap), contentAlignment = Alignment.Center) {
+    // Holding a row starts a drag, so a hold that lands on the chain must not link anything when it is let go.
+    Box(modifier.size(ChainTouchWidth, ChainTouchHeight).tapCombinedClickable(onLongClick = {}, hapticOnLongClick = false, onClick = onTap),
+        contentAlignment = Alignment.Center) {
         Box(
             Modifier.size(24.dp).clip(KShape.Control).background(if (linked) KColors.AccentWash else KColors.SurfaceRaised)
                 .border(1.dp, if (linked) KColors.Accent else KColors.Bg, KShape.Control),
