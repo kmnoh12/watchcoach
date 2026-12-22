@@ -15,6 +15,29 @@ internal fun List<RoutineExercise>.repairSupersets() {
     if (any { item -> item.sets.any { it.superset != null } }) applySupersets(Supersets.normalized(supersetSets()))
 }
 
+/**
+ * [repairSupersets] after exercises were dragged while the one at [current] is being done. When that takes its group
+ * apart, partners with open sets may stand before it, where an ungrouped workout never returns. As after unlinking,
+ * the current side then comes first and the unfinished exercises from there on follow it in the order they were put.
+ * Returns the new position of the current exercise, or null when the order stays.
+ */
+internal fun MutableList<RoutineExercise>.repairAfterMove(current: Int): Int? {
+    fun group(index: Int) = this[index].sets.lastOrNull()?.superset
+    fun open(index: Int) = this[index].sets.any { !it.completed }
+    val old = getOrNull(current)?.let { group(current) }
+    val partners = if (old == null) emptyList() else indices.filter { group(it) == old }
+    repairSupersets()
+    if (old == null) return null
+    val now = group(current)
+    val side = if (now == null) current..current else indices.filter { group(it) == now }.let { it.first()..it.last() }
+    val stranded = partners.firstOrNull { it < side.first && open(it) } ?: return null
+    val behind = (stranded until side.first).filter(::open)
+    val moved = behind.map { this[it] }
+    addAll(side.last + 1, moved)
+    behind.asReversed().forEach { removeAt(it) }
+    return current - behind.size
+}
+
 /** One entry per gap between two exercises: linked, open, or null when there is nothing to link. */
 internal fun List<RoutineExercise>.chainStates(): List<Boolean?> = supersetSets().let { sets ->
     (0 until sets.lastIndex).map { index -> if (Supersets.canToggle(sets, index)) Supersets.isLinked(sets, index) else null }

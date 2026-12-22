@@ -317,6 +317,37 @@ class SupersetSessionTest {
         assertTrue(stored().restRev > before.restRev)
     }
 
+    @Test fun movingAnExerciseIntoTheRunningGroupKeepsThePartnersOpenSetsAhead() {
+        seed(a to "s1", b to "s1", c to null, startedAt = System.currentTimeMillis())
+        onScreen { activity ->
+            actions(activity).onToggleSet(0, 0); endRest(activity)
+            assertEquals("$b-0", next())
+            call(activity, "moveRoutineExercise", routine(activity), 2, 1, workout(activity), false)
+            call(activity, "finishRoutineMove", routine(activity))
+            assertTrue(groups().flatten().all { it == null })
+            assertEquals(listOf(b, a, c), routine(activity).exercises.map { it.exercise.id })
+            assertEquals("The set being done does not change", "$b-0", next())
+            val done = mutableListOf<String?>()
+            while (next() != null) {
+                done += next()
+                val set = WorkoutSessionReducer.nextPendingSet(stored())!!
+                actions(activity).onToggleSet(set.exerciseIndex, set.setIndex)
+                if (next() != null) endRest(activity)
+            }
+            assertEquals(listOf("$b-0", "$b-1", "$a-1", "$c-0", "$c-1"), done)
+        }
+    }
+
+    @Test fun aMoveThatKeepsTheRunningGroupOrLeavesNothingOpenBehindKeepsTheChosenOrder() {
+        fun order(vararg ids: String) = ids.mapIndexed { i, id -> item(id, "s1".takeIf { id != c }, 1).also { if (id == a) it.sets[0].completed = true } }.toMutableList()
+        val linked = order(c, a, b)
+        assertNull(linked.repairAfterMove(2)); assertEquals(listOf(c, a, b), linked.map { it.exercise.id })
+        val finished = order(a, c, b)
+        assertNull(finished.repairAfterMove(2)); assertEquals(listOf(a, c, b), finished.map { it.exercise.id })
+        val ahead = mutableListOf(item(a, "s1"), item(c), item(b, "s1"))
+        assertNull(ahead.repairAfterMove(0)); assertEquals(listOf(a, c, b), ahead.map { it.exercise.id })
+    }
+
     // --- Saved routines and records -------------------------------------------------------------------------------------
 
     private fun item(id: String, group: String? = null, sets: Int = 2) = RoutineExercise(WorkoutData.catalog.first { it.id == id },

@@ -885,7 +885,7 @@ class MainActivity : ComponentActivity() {
             chains = { routine.exercises.chainStates() },
             toggleChain = { index -> toggleSupersetChain(routine, index, active) },
             move = { from, to -> moveRoutineExercise(routine, from, to, active, announce = false) },
-            moveFinished = { finishRoutineMove(routine) },
+            moveFinished = { if (finishRoutineMove(routine)) reload() },
             primary = { if (active != null) finishWorkout() else startWorkout(routine) },
             addExercise = { openRoutineLibrary(routine, active) },
         )
@@ -3603,11 +3603,20 @@ class MainActivity : ComponentActivity() {
         return order
     }
 
-    private fun finishRoutineMove(routine: WorkoutRoutine) {
-        if (!commitRunningRoutineEdit(routine)) return
-        if (routines.any { it === routine } && !saveRoutineLibrary()) return
+    /** Returns whether the list on screen has to be rebuilt because the workout needed another order. */
+    private fun finishRoutineMove(routine: WorkoutRoutine): Boolean {
+        val workout = activeWorkout?.takeIf { it.routine === routine }
+        val page = workout?.restingPageIndex?.let { routine.exercises.getOrNull(it) }
+        val current = workout?.let { routine.exercises.repairAfterMove(it.exerciseIndex) }
+        if (workout != null && current != null) {
+            workout.exerciseIndex = current
+            workout.restingPageIndex = page?.let { shown -> routine.exercises.indexOfFirst { it === shown } }
+        }
+        if (!commitRunningRoutineEdit(routine)) return current != null
+        if (routines.any { it === routine } && !saveRoutineLibrary()) return current != null
         refreshWatchOffer(routine)
         Toast.makeText(this, "순서 변경 완료", Toast.LENGTH_SHORT).show()
+        return current != null
     }
 
     /** The list was edited in place: a workout started from the watch must use it as it is now, not as it was opened. */
