@@ -64,7 +64,7 @@ class SupersetSessionTest {
         assertEquals("90", sent.last()[8])
     }
 
-    @Test fun aLateWatchResultForTheSetThePhoneCheckedOnlyFillsItsCount() {
+    @Test fun aLateWatchResultForTheSetThePhoneCheckedDoesNotDisturbTheNextExercise() {
         seed(a to "s1", b to "s1")
         val store = SessionStore(app)
         store.completeChecked(ManualSetCommand("check", "phone-superset", a, 0, "$a-0", "try-$a-0", 10, 0, ManualSetOperation.COMPLETE), now).getOrThrow()
@@ -72,7 +72,7 @@ class SupersetSessionTest {
         controller().advanceRest(now + 10_000).getOrThrow()
         watchCompletes(a, 0, reps = 9)
         val after = stored()
-        assertEquals(9, after.plannedSets[0].performedReps)
+        assertEquals("The checked count stays", 10, after.plannedSets[0].performedReps)
         assertEquals("$b-0", WorkoutSessionReducer.nextPendingSet(after)!!.setId)
         assertEquals(WorkoutPhase.WORKING, after.phase)
     }
@@ -232,6 +232,18 @@ class SupersetSessionTest {
             routine(activity).exercises.removeAt(1)  // the coming exercise is deleted during the move
             assertTrue(call(activity, "commitRunningRoutineEdit", routine(activity)) as Boolean)
             assertEquals("$c-0", next())
+        }
+    }
+
+    @Test fun deletingTheExerciseBeingDoneGoesBackToItsPartnerInsteadOfPastIt() {
+        seed(a to "s1", b to "s1", c to null, startedAt = System.currentTimeMillis())
+        onScreen { activity ->
+            actions(activity).onToggleSet(0, 0); endRest(activity)
+            assertEquals("$b-0", next())
+            call(activity, "removeExerciseWithUndo", routine(activity), 1, workout(activity), {})
+            assertEquals(listOf(a, c), routine(activity).exercises.map { it.exercise.id })
+            assertEquals("$a-1", next())
+            assertTrue(groups().flatten().all { it == null })
         }
     }
 

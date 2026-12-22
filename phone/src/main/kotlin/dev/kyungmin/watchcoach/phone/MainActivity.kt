@@ -3640,6 +3640,13 @@ class MainActivity : ComponentActivity() {
                 if (it.exerciseIndex > index) it.exerciseIndex -= 1
                 else if (it.exerciseIndex >= routine.exercises.size) it.exerciseIndex = max(0, routine.exercises.lastIndex)
                 if (removedCurrent) it.setIndex = 0
+                // Its superset partners may stand before it with open sets; going on past the group would leave those behind.
+                if (removedCurrent && routine.exercises.getOrNull(index)?.sets?.none { set -> set.setId in partners } != false) {
+                    routine.exercises.indexOfFirst { item -> item.sets.any { set -> set.setId in partners && !set.completed } }.takeIf { i -> i >= 0 }?.let { i ->
+                        it.exerciseIndex = i
+                        it.setIndex = routine.exercises[i].groupedOpenSet() ?: 0
+                    }
+                }
                 // A removed exercise can be a rest-time page; keep browsing the same one when it was at or after it.
                 val page = it.restingPageIndex ?: return@let
                 it.restingPageIndex = when {
