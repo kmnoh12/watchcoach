@@ -39,14 +39,17 @@ internal class FinishedWorkoutStore(private val context: Context) {
             val key = "session:$id"
             key to runCatching { prefs.getString(key, null) }.getOrNull()
         }
+        val decoded = decodedRecords()
+        if (sessionIds == null) decoded.keys.retainAll(records.keys)
         return records.mapNotNull { (key, value) ->
-            runCatching {
+            decoded[key]?.takeIf { it.text == value && it.unifiedUntil == until }?.evidence ?: runCatching {
                 val record = JSONObject(value as String)
                 val snapshot = decode(record, until)
                 require(key == "session:${snapshot.sessionId}")
                 Evidence(snapshot, record.getString("title"),
                     record.getInt("minutes"), record.optLong("analysisRevision", 0L), record.optLong("finishedAtMs", snapshot.startedAtMs + record.getInt("minutes") * 60_000L + snapshot.totalPausedMs),
                     record.optLong("epochDay", Long.MIN_VALUE).takeIf { it != Long.MIN_VALUE })
+                    .also { decoded[key] = Decoded(value, until, it) }
             }.getOrNull()
         }.sortedWith(compareByDescending<Evidence> { it.snapshot.startedAtMs }.thenBy { it.snapshot.sessionId })
     }
@@ -288,6 +291,14 @@ internal class FinishedWorkoutStore(private val context: Context) {
 
     companion object {
         private val lock = Any()
+        /**
+         * Decoding is nearly the whole cost of a full read, and finished workouts rarely change. An entry holds everything
+         * it was decoded from, so it is valid only while the stored text is the same; nothing has to invalidate it. Guarded by [lock].
+         */
+        private class Decoded(val text: String, val unifiedUntil: Long?, val evidence: Evidence)
+        /** About 17 KB per workout, so it is softly held: the system may drop it and the next read decodes again. */
+        private var decodedRef = java.lang.ref.SoftReference<HashMap<String, Decoded>>(null)
+        private fun decodedRecords() = decodedRef.get() ?: HashMap<String, Decoded>().also { decodedRef = java.lang.ref.SoftReference(it) }
         internal val equipmentById by lazy { WorkoutData.catalog.associate { it.id to it.equipment } }
     }
 }
