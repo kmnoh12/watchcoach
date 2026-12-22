@@ -146,5 +146,68 @@
    "max_move_mm": 4.8,
    "mean_move_mm": 0.01
   }
+ },
+ "Extra_ajumma": {
+  "joggers": {
+   "sizes": {
+    "size": 1.0,
+    "chest": 1.0,
+    "waist": 1.0,
+    "hip": 1.0,
+    "shoulder": 1.0,
+    "body_len": 1.0,
+    "sleeve_len": 1.0,
+    "sleeve_girth": 1.0,
+    "leg_len": 1.0,
+    "thigh": 1.0,
+    "calf": 1.0,
+    "foot_len": 1.0,
+    "foot_width": 1.0
+   },
+   "body_overlap_after_sizing": 338,
+   "cleanup_left": 0,
+   "moved_pct": 0.0,
+   "max_move_mm": 0.0,
+   "mean_move_mm": 0.0
+  },
+  "run_shoes": {
+   "sizes": {
+    "size": 1.0,
+    "chest": 1.0,
+    "waist": 1.0,
+    "hip": 1.0,
+    "shoulder": 1.0,
+    "body_len": 1.0,
+    "sleeve_len": 1.0,
+    "sleeve_girth": 1.0,
+    "leg_len": 1.0,
+    "thigh": 1.0,
+    "calf": 1.0,
+    "foot_len": 1.0,
+    "foot_width": 1.0
+   }
+  },
+  "ajumma_jacket": {
+   "sizes": {
+    "size": 1.0,
+    "chest": 1.0,
+    "waist": 1.0,
+    "hip": 1.0,
+    "shoulder": 1.0,
+    "body_len": 1.0,
+    "sleeve_len": 1.0,
+    "sleeve_girth": 1.0,
+    "leg_len": 1.0,
+    "thigh": 1.0,
+    "calf": 1.0,
+    "foot_len": 1.0,
+    "foot_width": 1.0
+   },
+   "body_overlap_after_sizing": 66,
+   "cleanup_left": 0,
+   "moved_pct": 1.1,
+   "max_move_mm": 9.7,
+   "mean_move_mm": 0.04
+  }
  }
 }

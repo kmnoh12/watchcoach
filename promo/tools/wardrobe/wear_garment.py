@@ -32,16 +32,26 @@ for n in names:
 CW = rc.cage_weights(B, cages, bones); worn = []
 for n in names:
     P, G = pat[n], GARMENTS[n]; V, T, q, tex = st[n]; s = q["size"]; ma = P["master"]; drop(f"{arm.name}_{P['part']}")
-    if T is None: D = rc.Dense(V, np.array(P["F"]), np.array(P["UV"]), P["M"]); w = rc.rigid_weights(V, B, G["weights"]["allow"], bones); w = rc.skin_weights(V, w, np.unique(np.array(P["F"])[np.array(P["M"]) == G["skin_mat"]]), B, bones) if "skin_mat" in G else w
+    if T is None:
+        D = rc.Dense(V, np.array(P["F"]), np.array(P["UV"]), P["M"]); w = rc.rigid_weights(V, B, G["weights"]["allow"], bones); w = rc.skin_weights(V, w, np.unique(np.array(P["F"])[np.array(P["M"]) == G["skin_mat"]]), B, bones) if "skin_mat" in G else w; ak_ = np.unique(np.array(P["F"])[np.array(P["M"]) == G["skin_mat"]]) if G.get("bare") else []
+        # a bare ankle goes with the shin inside the cuff and with the foot inside the shoe
+        for i_ in ak_: sd = "l" if V[i_, 0] > 0 else "r"; k_ = float(rc.ss((V[i_, 2] / s - .080) / .055)); w[i_] = 0; w[i_, bones.index("calf_" + sd)] = k_; w[i_, bones.index("foot_" + sd)] = 1 - k_
     else:
-        leg = G["weights"]["allow"][-1] == "calf"; gu = ((q["hip"] + q["thigh"]) / 2 if leg else (q["chest"] + q["waist"] + q["hip"]) / 3) * s; gl = (q["leg_len"] if leg else q["body_len"]) * s; w = np.maximum(T.refine(CW[P["part"]]), 0); w /= w.sum(1, keepdims=True); D, V, R_, w = rc.shell(G, T, np.array(P["V"]), V, RR[n], tex, ma, w, [gu, gl]); G["parts"](D, T.P, gu, gl); (None if G.get('hide_legs') else rc.settle(D, B))
+        leg = G["weights"]["allow"][-1] == "calf"; gu = ((q["hip"] + q["thigh"]) / 2 if leg else (q["chest"] + q["waist"] + q["hip"]) / 3) * s; gl = (q["leg_len"] if leg else q["body_len"]) * s; w = np.maximum(T.refine(CW[P["part"]]), 0); w /= w.sum(1, keepdims=True); D, V, R_, w = rc.shell(G, T, np.array(P["V"]), V, RR[n], tex, ma, w, [gu, gl]); G["parts"](D, T.P, gu, gl); (None if G.get('hide_legs') else rc.settle(D, B, free=G.get('free_shoulder', False)))
         if not leg: tl = [bones.index("thigh_l"), bones.index("thigh_r")]; w = rc.cloth_weights(V, D.F[0], R_, B, bones, thigh=w[:, tl], sleeve="cuff" in T.P, **G.get("handover", {}))
+    if "shin_only" in G:                                 # a cuff below the knee turns with the shin alone
+        z1, z0 = G["shin_only"]; k_ = rc.ss((z1 * gl - V[:, 2]) / ((z1 - z0) * gl))
+        for sd in "lr": i_ = bones.index("thigh_" + sd); t_ = w[:, i_] * k_; w[:, i_] -= t_; w[:, bones.index("calf_" + sd)] += t_
     if "hem_foot" in G:                                  # the front of a long hem rests on the instep and follows the foot, or it stands out as a point when kneeling
         am, z1, z0 = G["hem_foot"]; cl = [bones.index("calf_l"), bones.index("calf_r")]
         for s_, sd in ((1, "l"), (-1, "r")): c_ = V[(V[:, 0] * s_ > 0) & (V[:, 2] < z1)].mean(0)[1]; f_ = am * rc.ss((z1 - V[:, 2]) / (z1 - z0)) * rc.ss((c_ + .015 - V[:, 1]) / .05) * (V[:, 0] * s_ > 0); i_ = bones.index("calf_" + sd); t_ = w[:, i_] * f_; w[:, i_] -= t_; w[:, bones.index("foot_" + sd)] += t_
     ob = rc.build_object(f"{arm.name}_{P['part']}", D, list(W[n].data.materials), B, w, bones, G.get("keep", 0)); ob["garment"] = n
+    if G.get("bare"):                                    # low shoe on a bare foot: the ankle piece wears the skin material of whoever puts it on, faceted like the body
+        ob.data.materials[G["skin_mat"]] = B.obj.data.materials[0]
+        for f_ in ob.data.polygons: f_.use_smooth = f_.use_smooth and f_.material_index != G["skin_mat"]
     if T is not None: ob["openings"] = json.dumps([[float(x) for x in V[i]] for k in ("neck", "cuff", "cuff_r", "armhole", "armhole_r", "hem", "waist") if k in T.P for i in T.P[k][0]] + [[float(x) for x in q_] for S_ in D.S[1:] if "cuff" in T.P and P["part"] == "Shirt" for q_ in S_[::7]])
     if P["part"] == "Vest": rc.arm_lift(ob, B)
+    if G.get("raised"): rc.raised_shoulders(ob, B, D.nv, D.F[0], R_)
     if hasattr(D, "collar"): ob["collar"] = json.dumps(D.collar)
     ob["wear_size"] = json.dumps(q); worn.append(ob); print("BUILT", ob.name, "tris", sum(len(f.vertices) - 2 for f in ob.data.polygons))
 for o in W.values(): bpy.data.objects.remove(o)

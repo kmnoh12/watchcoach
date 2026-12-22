@@ -26,11 +26,11 @@ for n in only:
     else:
         C = G["cage"](B); n1 = G["levels"]; k = G.get("sim", n1 - 1); T = rc.Topo(C, n1, [C.P[G["sharp"]][0][0]] if "sharp" in G else []); F = T.FL[k]; R = T.refine(rc.onehot(C.regs()), True, 0, k); V, b = rc.push_out(T.refine(C.V, b=k), F, B.bvh, G["clear"]); V0 = V
         V = G["drape"](V, F, R, mm, B, form); mv = np.linalg.norm(V - V0, axis=1) * 1000; free = bool(G.get("hide_legs")); V, b2 = (V, 0) if free else rc.push_out(V, F, B.bvh, G.get("after", G["clear"])); V, b2 = (T.refine(V, a=k), 0) if free else rc.push_out(T.refine(V, a=k), T.F, B.bvh, G.get("after", G["clear"]) * .8); print(n, "drape moved mean/max mm", mv.mean().round(1), mv.max().round(1), "left", b, b2)
-        folds = G.get("folds"); e_ = .955 if folds else .905
+        folds = G.get("folds"); e_ = G.get("cuff_s", .955 if folds else .905)
         if G.get("crease") or folds:
             from garments import arm_param, arm_angle, creases, SLEEVE_FOLDS
             Ra = T.refine(rc.onehot(C.regs()), True)[:, 1]; s_ = arm_param(V, mm); V = rc.taubin(rc.push_out(V if folds else T.refine(C.V), T.F, B.bvh, .006)[0], T.F, 160, rc.ss((s_ - .06) / .10) * rc.ss((e_ - .02 * bool(folds) - s_) / .03) * Ra); V, _ = rc.push_out(V, T.F, B.bvh, .0035, sm=30); s_ = arm_param(V, mm); th, rr = arm_angle(V, mm); A_ = np.array(mm["arm"]); X = creases(V, T.F, s_, th, rr, np.linalg.norm(A_[1] - A_[0]) + np.linalg.norm(A_[2] - A_[1]), folds or SLEEVE_FOLDS); k_ = (rc.ss((Ra - .5) / .5) * rc.ss((s_ - .18) / .08) * rc.ss((e_ - .005 - s_) / .03))[:, None]; V = V * (1 - k_) + X * k_; V, _ = rc.push_out(V, T.F, B.bvh, .003)
-        if "shape" in G: V = G["shape"](V, T.UV, T.F, T.P)
+        if "shape" in G: V = G["shape"](V, T.UV, T.F, T.P); V = (lambda X, k: V * (1 - k) + X * k)(rc.push_out(V, T.F, B.bvh, G["shape_clear"], sm=20)[0], 1 - rc.ss((np.abs(V[:, :1]) - .095) / .03)) if "shape_clear" in G else V
         pat.update(cage=C.dump(), V=V.round(6).tolist()); Rf = T.refine(rc.onehot(C.regs()), True); D, _, _, _ = rc.shell(G, T, V, V, Rf, rc.fabric_uv(T.refine(C.V), T.F, T.UV, Rf[T.F][:, :, 1].mean(1) > .5), mm); G["parts"](D, T.P, 1, 1)
     ob = rc.build_object("WD_" + n, D, mats, B, None, None); ob.parent = None; ob["pattern"] = json.dumps(pat, default=float); made[n] = ob; print(n, "tris", sum(len(p.vertices) - 2 for p in ob.data.polygons), "%.0fs" % (time.time() - t))
 for n, o in made.items(): o.location = (0, 0, 0)

@@ -1,7 +1,7 @@
 """Realistic cloth stage: the sewn cage of garment_kit becomes a dense, simulated, smooth-shaded garment with modelled parts."""
 import bpy, math, json, os
 import numpy as np
-from mathutils import Vector
+from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 import garment_kit as g
@@ -287,10 +287,12 @@ def build_object(name, D, mats, B, Wshell, bones, clear=0):
     return ob
 
 
-def settle(D, B, c=.002):
-    """sewn parts must not dip into the skin"""
+def settle(D, B, c=.002, free=False):
+    """sewn parts must not dip into the skin. free: except at the shoulder corner, which gives way under a rounded shoulder (see mask_skin)"""
+    sh = np.array(B.bone("upperarm_l")) + [.022, 0, .025]
     for S in D.S[1:]:
         for i, p in enumerate(S):
+            if free and np.linalg.norm([abs(p[0]) - sh[0], p[1] - sh[1], p[2] - sh[2]]) < .075: continue
             p = Vector(p); loc, no, _, d = B.bvh.find_nearest(p, .02)
             if loc is None: continue
             ins = (p - loc).dot(no) < 0 and g.inside(B.bvh, p)
@@ -436,6 +438,47 @@ def arm_lift(ob, B, lift=.013):
         fc.keyframe_points.add(2); fc.keyframe_points[0].co = (d0, 0); fc.keyframe_points[1].co = (d1, 1); fc.extrapolation = "CONSTANT"
         for q in fc.keyframe_points: q.interpolation = "LINEAR"
         fc.update()
+
+
+def raised_shoulders(ob, B, nv, F, R, elevs=(66, 92, 130, 170), start=40, reach=(.060, .115)):
+    """a set-in sleeve pinches at its seam when the arm goes up. For a few arm heights the posed shoulder cloth is faired (smooth surface between chest and upper arm), taken back through the skinning
+    and stored as a shape key, driven by the distance elbow - pelvis (no Python in the driver), one set per side"""
+    arm = B.arm; pb = arm.pose.bones; me = ob.data; V = np.array([v.co for v in me.vertices]); X0 = V[:nv]; E = edges_of(F); E = E[E[:, 0] != E[:, 1]]; a, e, pel = (np.array(B.bone(n)) for n in ("upperarm_l", "lowerarm_l", "pelvis")); Rm = R[:, 1] > .5; d = seam_distance(X0, F, Rm); p = X0 * np.where(X0[:, :1] > 0, [1., 1, 1], [-1., 1, 1]); ax = (e - a) / np.linalg.norm(e - a); r = p - a; r = r - np.outer(r @ ax, ax); up = np.array([.8, 0, .6]); up -= ax * (up @ ax); up /= np.linalg.norm(up); t = (r @ up) / np.maximum(np.linalg.norm(r, axis=1), 1e-6)
+    k = ss((t + .45) / .75); free = (d > -reach[0] * k) & (d < reach[1] * k) & (k > .12); free &= p[:, 2] < B.bone("neck_01")[2] + .012; w = 1 / np.maximum(np.linalg.norm(X0[E[:, 0]] - X0[E[:, 1]], axis=1), .0015); sw = np.zeros(nv); np.add.at(sw, E[:, 0], w); np.add.at(sw, E[:, 1], w)
+    def Lp(x): y = np.zeros_like(x); np.add.at(y, E[:, 0], x[E[:, 1]] * w[:, None]); np.add.at(y, E[:, 1], x[E[:, 0]] * w[:, None]); return y / sw[:, None] - x
+    def Lt(x): q = x / sw[:, None]; y = np.zeros_like(x); np.add.at(y, E[:, 0], q[E[:, 1]] * w[:, None]); np.add.at(y, E[:, 1], q[E[:, 0]] * w[:, None]); return y - x
+    def fair(x):                                         # least squares |L x|^2 with everything outside the shoulder held
+        f = free[:, None]; A = lambda q: Lt(Lp(q)) * f; x = x.copy(); r_ = -A(x); q = r_.copy(); g0 = (r_ ** 2).sum(0)
+        for _ in range(900): Aq = A(q); al = g0 / np.maximum((q * Aq).sum(0), 1e-30); x += al * q; r_ -= al * Aq; g1 = (r_ ** 2).sum(0); q = r_ + q * (g1 / np.maximum(g0, 1e-30)); g0 = g1
+        return x
+    gi = {g_.index: g_.name for g_ in ob.vertex_groups}; bn = [b.name for b in arm.data.bones]; W = np.zeros((nv, len(bn)))
+    for i in range(nv):
+        for q in me.vertices[i].groups:
+            if gi[q.group] in bn: W[i, bn.index(gi[q.group])] = q.weight
+    keep = [(b, b.matrix_basis.copy(), b.rotation_mode) for b in pb]; pp = arm.data.pose_position; arm.data.pose_position = "POSE"; vl = bpy.context.view_layer; kd = KDTree(nv); [kd.insert(q, i) for i, q in enumerate(X0)]; kd.balance(); near = [kd.find_n(q, 4) for q in V[nv:]]; ni = np.array([[x[1] for x in h] for h in near]); nd = np.array([[1 / max(x[2], 1e-5) ** 2 for x in h] for h in near]); nd /= nd.sum(1, keepdims=True)
+    def pose(el):
+        for b in pb: b.rotation_mode = "QUATERNION"; b.location = (0, 0, 0); b.rotation_quaternion = (1, 0, 0, 0); b.scale = (1, 1, 1)
+        vl.update(); an, cl = math.radians(el), math.radians(max(0, el - 60) * .28)
+        for s, sg in (("l", 1), ("r", -1)):
+            b = pb["clavicle_" + s]; b.matrix = Matrix.Translation(b.head) @ Matrix.Rotation(-cl * sg, 4, "Y") @ Matrix.Translation(-b.head) @ b.matrix; vl.update()
+            for n_ in ("upperarm_", "lowerarm_"): b = pb[n_ + s]; q = (b.tail - b.head).rotation_difference(Vector((math.sin(an) * sg, 0, -math.cos(an)))); b.matrix = Matrix.Translation(b.head) @ q.to_matrix().to_4x4() @ Matrix.Translation(-b.head) @ b.matrix; vl.update()
+        return float((pb["lowerarm_l"].head - pb["pelvis"].head).length)
+    def ev(): o = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()); m = o.data; q = np.empty(len(m.vertices) * 3, np.float32); m.vertices.foreach_get("co", q); return q.reshape(-1, 3).astype(float)[:nv]
+    ob.shape_key_add(name="Basis", from_mix=False); d0 = pose(start); D_, dist = [], []
+    for el in elevs:
+        dist.append(pose(el)); tmp = ob.shape_key_add(name="tmp", from_mix=False); tmp.value = 1; dl = np.zeros_like(X0); M = np.stack([np.array(pb[b].matrix @ arm.data.bones[b].matrix_local.inverted())[:3, :3] for b in bn]); M = np.einsum("ij,jkl->ikl", W, M); Mi = np.linalg.solve(np.einsum("nji,njk->nik", M, M) + np.eye(3) * .02, np.swapaxes(M, 1, 2)); vl.update(); Y = ev(); T = fair(Y)
+        for _ in range(6): cur = ev(); dl += np.einsum("nij,nj->ni", Mi, (T - cur)) * free[:, None]; ln = np.linalg.norm(dl, axis=1, keepdims=True); dl *= np.minimum(1, .045 / np.maximum(ln, 1e-9)); full = np.vstack([dl, (dl[ni] * nd[..., None]).sum(1)]) if len(ni) else dl; tmp.data.foreach_set("co", (V + full).astype(np.float32).ravel()); me.update(); vl.update()
+        print("RAISED", el, "moved max mm %.1f, left %.1f" % (np.linalg.norm(T - Y, axis=1).max() * 1000, np.percentile(np.linalg.norm(T - ev(), axis=1)[free], 98) * 1000)); D_.append(full); ob.shape_key_remove(tmp)
+    for s, sg in (("l", 1), ("r", -1)):
+        for i, el in enumerate(elevs):
+            key = ob.shape_key_add(name="Arm %d %s" % (el, s), from_mix=False); key.data.foreach_set("co", (V + D_[i] * (V[:, :1] * sg > 0)).astype(np.float32).ravel()); fc = key.driver_add("value"); dr = fc.driver; dr.type = "AVERAGE"; v = dr.variables.new(); v.type = "LOC_DIFF"
+            for t_, b in zip(v.targets, ("lowerarm_" + s, "pelvis")): t_.id = arm; t_.bone_target = b; t_.transform_space = "WORLD_SPACE"
+            for m in list(fc.modifiers): fc.modifiers.remove(m)
+            pts = [((dist[i - 1] if i else d0), 0), (dist[i], 1)] + ([(dist[i + 1], 0)] if i + 1 < len(elevs) else []); fc.keyframe_points.add(len(pts))
+            for q, c in zip(fc.keyframe_points, pts): q.co = c; q.interpolation = "LINEAR"
+            fc.extrapolation = "CONSTANT"; fc.update()
+    for b, m, md in keep: b.rotation_mode = md; b.matrix_basis = m
+    arm.data.pose_position = pp; vl.update()
 
 
 def portable_images():

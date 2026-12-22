@@ -18,3 +18,5 @@ blender -b --factory-startup --python-exit-code 1 -P promo/tools/cast_rig.py -- 
 
 아마추어에 `cast_rig_keep_joints = True` 표시가 있으면 `bind()`와 배치 도구(`--clip` 포함)가 관절을 다시 계산하지 않고 저장된 위치를 지켜. 몸 면이 완전히 평평해서 자동 계산이 척추·어깨 관절을 밀어내는 `Extra_female`에 켜져 있어.
 체형을 다시 바꿀 때는 표시를 지우고 관절을 새로 맞춘 뒤 포즈로 확인하고 다시 켜. 표시가 없는 캐릭터는 기존과 똑같이 동작해.
+
+`Extra_ajumma`는 팔을 내린 자세에서 양쪽 위팔을 바깥으로 8도씩 더 벌리고, 아마추어 배율은 1로 유지해. 이유는 `promo/tools/wardrobe/README.md`에 있어.

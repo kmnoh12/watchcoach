@@ -16,6 +16,10 @@ blender -b promo/models/extra_grandma.blend -P promo/tools/wardrobe/wear_garment
 blender -b promo/models/extra_grandpa.blend -P promo/tools/wardrobe/wear_garment.py -- \
   --garments grandpa_fleece,hiking_pants,trek_shoes --armature Extra_grandpa \
   --remove Top,Pants,Shoes --out work/extra_grandpa_try.blend
+# 할줌마
+blender -b promo/models/extra_ajumma.blend -P promo/tools/wardrobe/wear_garment.py -- \
+  --garments ajumma_jacket,joggers,run_shoes --armature Extra_ajumma \
+  --remove Jacket,Pants,Shoes --out work/extra_ajumma_try.blend
 # 크기 조절: --size grandma_vest:chest=1.05,body_len=.98   저장된 치수 쓰기: --use-saved
 # 원본 다시 만들기 (조끼만)
 blender -b promo/models/extra_grandma.blend -P promo/tools/wardrobe/build_wardrobe.py -- promo/cast/wardrobe.blend grandma_vest
@@ -26,3 +30,6 @@ blender -b promo/models/extra_grandma.blend -P promo/tools/wardrobe/build_wardro
 - 옷에 가려지는 피부는 몸의 `Tuck under clothes`, `Hide skin under clothes` 모디파이어가 렌더에서만 숨겨. 긴 바지 밑의 다리 피부와 상의 밑의 바지 윗부분도 렌더에서 숨겨. 뷰포트에서는 피부가 옷 밖으로 보일 수 있어. 몸 메시와 정점 순서는 그대로야.
 - 조끼의 `Arm up l/r` 셰이프 키는 팔을 들면 조끼를 살짝 올려. 드라이버가 팔꿈치와 골반 사이의 거리로 움직여.
 - `grandma_*`는 `Extra_grandma`, `grandpa_fleece`·`hiking_pants`·`trek_shoes`는 `Extra_grandpa` 몸에 맞춰 만든 옷이야. 다른 몸에 입히면 팔 든 자세와 앉은 자세를 스틸로 꼭 확인해.
+- `ajumma_jacket`·`joggers`·`run_shoes`는 `Extra_ajumma` 몸에 맞춘 옷이야.
+- **할줌마가 팔을 내린 자세**에서는 포즈 라이브러리 자세를 적용한 뒤 양쪽 위팔을 바깥으로 8도씩 더 벌려. 골반이 넓어서 그대로 두면 맨몸끼리도 팔이 엉덩이에 26mm 파고들어. 몸이나 공용 포즈는 고치지 마.
+- **할줌마 아마추어는 배율 1로 유지해.** 재킷의 `Arm 66/92/130/170 l/r` 셰이프 키가 어깨 솔기를 펴 주는데, 드라이버가 팔꿈치와 골반 사이의 월드 거리로 움직여. 배율을 바꾸면 엉뚱한 팔 높이에서 켜져.

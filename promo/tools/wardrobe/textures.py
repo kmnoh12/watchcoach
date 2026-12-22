@@ -2,7 +2,7 @@
 import numpy as np, math, random, os
 from PIL import Image, ImageDraw, ImageFilter
 O = os.path.join(os.path.abspath(__file__).split("/promo/tools/")[0].split("/work/")[0], "work/wardrobe_tex"); os.makedirs(O, exist_ok=True); N = 1024
-SIZE = dict(jersey=.06, rib=.06, twill=.05, fleece=.10, leather=.08, leopard=.215, floral=.40)
+SIZE = dict(jersey=.06, rib=.06, twill=.05, fleece=.10, leather=.08, leopard=.215, floral=.40, melange=.16)
 U, V = np.meshgrid(np.arange(N) / N, np.arange(N) / N); rng = np.random.default_rng(3)
 def fnoise(beta, lo=1, hi=512, seed=0):
     r = np.random.default_rng(seed); f = np.fft.fft2(r.normal(size=(N, N))); k = np.hypot(np.fft.fftfreq(N) [:, None] * N, np.fft.fftfreq(N)[None] * N); k[0, 0] = 1; f *= np.where((k >= lo) & (k <= hi), k ** -beta, 0); h = np.fft.ifft2(f).real; return h / h.std()
@@ -57,3 +57,7 @@ def floral():
         wrap(d, f, x, y, 190)
     a = np.asarray(im.filter(ImageFilter.GaussianBlur(1.8)).resize((N, N), 1), float); a = a * 1.03 + 4; a *= (1 + .05 * fnoise(.5, 40, 500, 12))[..., None]; Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(O + "/floral.png")
 leopard(); floral()
+def melange():                                           # heather grey yarn: short streaks across the piece
+    r = np.random.default_rng(31); f = np.fft.fft2(r.normal(size=(N, N))); kx, ky = np.fft.fftfreq(N)[None] * N, np.fft.fftfreq(N)[:, None] * N; h = np.fft.ifft2(f * np.exp(-(kx / 34) ** 2 - (ky / 190) ** 2) * (np.hypot(kx, ky) > 5)).real; h /= h.std(); g_ = np.fft.ifft2(f * np.exp(-(kx / 160) ** 2 - (ky / 300) ** 2)).real; g_ /= g_.std()
+    v = 1 + .075 * np.clip(h, -2.5, 2.5) + .05 * np.clip(g_, -2, 2); Image.fromarray(np.clip(np.array([84, 84, 87.]) * v[..., None], 0, 255).astype(np.uint8)).resize((512, 512), 3).save(O + "/melange.png")
+melange()
