@@ -31,9 +31,7 @@ class PerformedRepsTest {
         return activity to active
     }
     private fun record(activity: MainActivity, active: Any) {
-        for (method in listOf("recordHistory", "recordWorkoutLog")) {
-            MainActivity::class.java.getDeclaredMethod(method, active.javaClass).apply { isAccessible = true }.invoke(activity, active)
-        }
+        MainActivity::class.java.getDeclaredMethod("recordWorkoutLog", active.javaClass).apply { isAccessible = true }.invoke(activity, active)
     }
     private fun assertProjectedSixReps(log: ExerciseLog) {
         assertEquals(2, log.sets.size)

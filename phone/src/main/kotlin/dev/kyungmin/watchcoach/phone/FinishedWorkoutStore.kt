@@ -277,10 +277,8 @@ internal class FinishedWorkoutStore(private val context: Context) {
         val day = record.getLong("epochDay")
         val analyses = SetAnalysisStore(context).readForSession(snapshot.sessionId, allowLegacyScan = false, savedSnapshot = snapshot).rows
         // An exercise the session skipped is not history: it would show as a "0회" day and push real sessions
-        // out of the bounded history window. The live finish path (MainActivity.recordHistory) skips it the same way.
-        ProgressionPlanStore(context).logs(snapshot, day, analyses).filter(::hasDoneSet).forEach { log ->
-            ExerciseHistoryStore(context).add(log)
-        }
+        // out of the bounded history window.
+        ExerciseHistoryStore(context).addAll(ProgressionPlanStore(context).logs(snapshot, day, analyses).filter(::hasDoneSet))
         val volume = finishedVolume(snapshot)
         WorkoutLogStore(context).add(WorkoutLog(day, record.getString("title"), record.getInt("minutes"), done.size,
             volume.knownKg, snapshot.sessionId, volume.totalKg != null))

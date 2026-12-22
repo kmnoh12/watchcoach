@@ -2123,7 +2123,6 @@ class MainActivity : ComponentActivity() {
     private fun volumeUnit(workout: ActiveWorkout, exerciseId: String) = if (usesPounds(workout, exerciseId)) POUNDS_PER_KG else 1.0
 
     /** Remembers what was really done today, so the next session can compare and build on it. */
-    private var newRecords = mutableListOf<RecordUi>()
     private var lastWorkoutRecords: List<RecordUi> = emptyList()
 
     private fun recordDisplay(name: String, hit: dev.kyungmin.watchcoach.core.RecordHit, pounds: Boolean): RecordUi =
@@ -2181,21 +2180,7 @@ class MainActivity : ComponentActivity() {
             }
     }
 
-    private fun recordHistory(workout: ActiveWorkout) {
-        newRecords = mutableListOf()
-        val today = java.time.Instant.ofEpochMilli(workout.startedAtMs).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()
-        val previous = FinishedWorkoutStore(this).historyForRecords()
-        ProgressionPlanStore(this).logs(workoutSnapshot(workout), today, workout.analyses).forEach { log ->
-            if (log.sets.none { it.completed && it.repsEntered }) return@forEach
-            val item = workout.routine.exercises[log.exerciseIndex]
-            PersonalRecords.detect(previous, log).forEach { hit ->
-                newRecords += recordDisplay(item.exercise.name, hit, usesPounds(workout, item.exercise.id))
-            }
-            historyCache = historyStore.add(log)
-        }
-        lastWorkoutRecords = newRecords.toList()
-    }
-
+    /** The finished store writes the record list and the exercise history; the result screen reads the new bests from it. */
     private fun recordWorkoutLog(workout: ActiveWorkout) {
         FinishedWorkoutStore(this).finish(workoutSnapshot(workout), workout.routine.name,
             (workoutElapsedSeconds(workout) / 60L).toInt(), workout.usePounds)
@@ -3337,7 +3322,7 @@ class MainActivity : ComponentActivity() {
                 Log.w(EVENT_TAG, "finish: snapshot save failed twice; recording the screen state with the last edit")
             }
             // Recording is idempotent per session, so a second attempt cannot duplicate logs.
-            val record = { runCatching { recordHistory(completedWorkout); recordWorkoutLog(completedWorkout) } }
+            val record = { runCatching { recordWorkoutLog(completedWorkout) } }
             if (!record().recoverCatching { record().getOrThrow() }.onFailure {
                     Log.e(EVENT_TAG, "workout recording failed; active session retained", it)
                     Toast.makeText(this, "운동 기록 저장 실패 · 앱을 다시 열어 주세요", Toast.LENGTH_LONG).show()

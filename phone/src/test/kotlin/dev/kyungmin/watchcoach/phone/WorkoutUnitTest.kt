@@ -101,12 +101,7 @@ class WorkoutUnitTest {
             actions(activity).onToggleUnit(0) // lat pulldown -> lb; seated row stays kg
             val routine = field(workout(activity), "routine") as WorkoutRoutine
             routine.exercises[1].sets[0].apply { completed = true; performedReps = 10 }
-            // The live banner and the result screen right after finishing both word it per exercise.
-            MainActivity::class.java.declaredMethods.single { it.name == "recordHistory" }.apply { isAccessible = true }
-                .invoke(activity, workout(activity))
-            @Suppress("UNCHECKED_CAST")
-            val live = field(activity, "lastWorkoutRecords") as List<dev.kyungmin.watchcoach.phone.ui.RecordUi>
-            assertTrue(live.toString(), live.first { it.name == "시티드 로우" }.headline.endsWith("kg"))
+            // The result screen right after finishing words it per exercise.
             MainActivity::class.java.declaredMethods.single { it.name == "finishWorkout" }.apply { isAccessible = true }
                 .invoke(activity)
             @Suppress("UNCHECKED_CAST")

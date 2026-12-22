@@ -56,8 +56,13 @@ class ExerciseHistoryStore(context: Context) {
         }.toList())
     }
 
-    fun add(log: ExerciseLog): ExerciseHistory = synchronized(lock) {
-        val updated = load().with(log)
+    fun add(log: ExerciseLog): ExerciseHistory = addAll(listOf(log))
+
+    /** One write for a whole workout: its exercises are stored together or not at all. */
+    fun addAll(logs: List<ExerciseLog>): ExerciseHistory = synchronized(lock) {
+        val before = load()
+        if (logs.isEmpty()) return@synchronized before
+        val updated = logs.fold(before) { history, log -> history.with(log) }
         check(prefs.edit().putString(KEY, ExerciseHistoryCodec.encode(updated.all)).commit()) { "Failed to save exercise history" }
         updated
     }
