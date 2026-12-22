@@ -3,7 +3,7 @@ blender -b promo/models/extra_grandma.blend -P build_wardrobe.py -- out/wardrobe
 import bpy, sys, os, json, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, garment_kit as g, realcloth as rc
-from garments import GARMENTS, material
+from outfits import GARMENTS, material
 a = sys.argv[sys.argv.index("--") + 1:]; out = os.path.abspath(a[0]); only = a[1].split(",") if len(a) > 1 and a[1] else list(GARMENTS)
 forms, made = {}, {}
 def get_form(f):
@@ -11,7 +11,8 @@ def get_form(f):
     if f not in forms:
         n = f.capitalize(); arm = bpy.data.objects.get(n)
         if arm is None:
-            with bpy.data.libraries.load(os.path.join(g.REPO, "promo/models", f + ".blend")) as (s, d): d.objects = [n, n + "_Body"]
+            own = os.path.join(g.REPO, "promo/models", f + ".blend")
+            with bpy.data.libraries.load(own if os.path.exists(own) else os.path.join(g.REPO, "promo/cast/cast_library.blend")) as (s, d): d.objects = [n, n + "_Body"]
             for o in d.objects: bpy.context.scene.collection.objects.link(o)
             arm = bpy.data.objects[n]
         arm.data.pose_position = "REST"; bpy.context.view_layer.update(); B = g.Body(arm, bpy.data.objects[n + "_Body"]); forms[f] = (B, g.measure(B), rc.clean_collider(B))

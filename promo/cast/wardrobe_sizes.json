@@ -209,5 +209,68 @@
    "max_move_mm": 9.7,
    "mean_move_mm": 0.04
   }
+ },
+ "Extra_red": {
+  "red_sweatpants": {
+   "sizes": {
+    "size": 1.0,
+    "chest": 1.0,
+    "waist": 1.0,
+    "hip": 1.0,
+    "shoulder": 1.0,
+    "body_len": 1.0,
+    "sleeve_len": 1.0,
+    "sleeve_girth": 1.0,
+    "leg_len": 1.0,
+    "thigh": 1.0,
+    "calf": 1.0,
+    "foot_len": 1.0,
+    "foot_width": 1.0
+   },
+   "body_overlap_after_sizing": 33,
+   "cleanup_left": 0,
+   "moved_pct": 0.0,
+   "max_move_mm": 0.0,
+   "mean_move_mm": 0.0
+  },
+  "red_shoes": {
+   "sizes": {
+    "size": 1.0,
+    "chest": 1.0,
+    "waist": 1.0,
+    "hip": 1.0,
+    "shoulder": 1.0,
+    "body_len": 1.0,
+    "sleeve_len": 1.0,
+    "sleeve_girth": 1.0,
+    "leg_len": 1.0,
+    "thigh": 1.0,
+    "calf": 1.0,
+    "foot_len": 1.0,
+    "foot_width": 1.0
+   }
+  },
+  "red_compression": {
+   "sizes": {
+    "size": 1.0,
+    "chest": 1.0,
+    "waist": 1.0,
+    "hip": 1.0,
+    "shoulder": 1.0,
+    "body_len": 1.0,
+    "sleeve_len": 1.0,
+    "sleeve_girth": 1.0,
+    "leg_len": 1.0,
+    "thigh": 1.0,
+    "calf": 1.0,
+    "foot_len": 1.0,
+    "foot_width": 1.0
+   },
+   "body_overlap_after_sizing": 899,
+   "cleanup_left": 0,
+   "moved_pct": 4.6,
+   "max_move_mm": 12.1,
+   "mean_move_mm": 0.18
+  }
  }
 }

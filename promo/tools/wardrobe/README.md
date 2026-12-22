@@ -4,7 +4,7 @@
 
 - `wear_garment.py`: 옷을 캐릭터에 입혀. 크기 맞춤, 몸에 닿는 곳 정리, 단추·지퍼 같은 부속, 스킨 가중치까지 한 번에 해.
 - `build_wardrobe.py`: 옷 원본을 패턴에서 다시 만들어. 옷 모양을 고쳤을 때만 써.
-- `garments.py`: 옷 패턴과 원단. `garment_kit.py`, `realcloth.py`: 위 두 도구가 쓰는 부품.
+- `garments.py`, `outfits.py`: 옷 패턴과 원단. `outfits.py`에는 빨강 멸치 옷이 있고, 도구는 여기서 전체 옷 목록을 읽어. `garment_kit.py`, `realcloth.py`: 위 두 도구가 쓰는 부품.
 - `textures.py`: 원단 타일을 `work/wardrobe_tex`에 만들어(`python3`, numpy, Pillow). `build_wardrobe.py`를 돌릴 때만 필요해.
 
 ```sh
@@ -20,6 +20,10 @@ blender -b promo/models/extra_grandpa.blend -P promo/tools/wardrobe/wear_garment
 blender -b promo/models/extra_ajumma.blend -P promo/tools/wardrobe/wear_garment.py -- \
   --garments ajumma_jacket,joggers,run_shoes --armature Extra_ajumma \
   --remove Jacket,Pants,Shoes --out work/extra_ajumma_try.blend
+# 빨강 멸치 (정본은 cast_library 안에 있어. 결과 파일을 확인한 뒤에만 교체해)
+blender -b promo/cast/cast_library.blend -P promo/tools/wardrobe/wear_garment.py -- \
+  --garments red_compression,red_sweatpants,red_shoes --armature Extra_red \
+  --remove Shirt,Pants,Shoes --out work/cast_library_try.blend
 # 크기 조절: --size grandma_vest:chest=1.05,body_len=.98   저장된 치수 쓰기: --use-saved
 # 원본 다시 만들기 (조끼만)
 blender -b promo/models/extra_grandma.blend -P promo/tools/wardrobe/build_wardrobe.py -- promo/cast/wardrobe.blend grandma_vest
@@ -33,3 +37,5 @@ blender -b promo/models/extra_grandma.blend -P promo/tools/wardrobe/build_wardro
 - `ajumma_jacket`·`joggers`·`run_shoes`는 `Extra_ajumma` 몸에 맞춘 옷이야.
 - **할줌마가 팔을 내린 자세**에서는 포즈 라이브러리 자세를 적용한 뒤 양쪽 위팔을 바깥으로 8도씩 더 벌려. 골반이 넓어서 그대로 두면 맨몸끼리도 팔이 엉덩이에 26mm 파고들어. 몸이나 공용 포즈는 고치지 마.
 - **할줌마 아마추어는 배율 1로 유지해.** 재킷의 `Arm 66/92/130/170 l/r` 셰이프 키가 어깨 솔기를 펴 주는데, 드라이버가 팔꿈치와 골반 사이의 월드 거리로 움직여. 배율을 바꾸면 엉뚱한 팔 높이에서 켜져.
+- `red_compression`·`red_sweatpants`·`red_shoes`는 `Extra_red` 몸에 맞춘 옷이야. 어깨 보정 키는 `scale_free` 방식이라 캐릭터 배율을 바꿔도 맞게 켜져. 할줌마 재킷은 예전 방식(배율 1 전용) 그대로야.
+- `Extra_red`를 다른 장면에 가져올 때는 `Extra_red_Shirt`, `Extra_red_Pants`, `Extra_red_Shoes`도 같이 가져와. 몸만 가져오면 옷에 가려질 피부가 렌더에서 빠져서 몸에 구멍이 보여. 몸만 필요하면 몸의 `Hide skin under clothes`와 `Tuck under clothes` 모디파이어를 꺼.

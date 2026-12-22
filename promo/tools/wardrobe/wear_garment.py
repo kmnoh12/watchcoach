@@ -4,7 +4,7 @@ blender -b TARGET.blend -P wear_garment.py -- --garments grandma_shirt,grandma_v
 import bpy, sys, os, json, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, garment_kit as g, realcloth as rc
-from garments import GARMENTS
+from outfits import GARMENTS
 from mathutils.bvhtree import BVHTree
 p = argparse.ArgumentParser(); p.add_argument("--garments", required=True); p.add_argument("--armature", required=True); p.add_argument("--out", required=True); p.add_argument("--remove", default=""); p.add_argument("--size", action="append", default=[])
 p.add_argument("--wardrobe", default=os.path.join(g.REPO, "promo/cast/wardrobe.blend")); p.add_argument("--sizes", default=os.path.join(g.REPO, "promo/cast/wardrobe_sizes.json")); p.add_argument("--use-saved", action="store_true"); p.add_argument("--audit", action="store_true"); p.add_argument("--ok"); p.add_argument("--no-mask", action="store_true")
@@ -44,14 +44,17 @@ for n in names:
         for sd in "lr": i_ = bones.index("thigh_" + sd); t_ = w[:, i_] * k_; w[:, i_] -= t_; w[:, bones.index("calf_" + sd)] += t_
     if "hem_foot" in G:                                  # the front of a long hem rests on the instep and follows the foot, or it stands out as a point when kneeling
         am, z1, z0 = G["hem_foot"]; cl = [bones.index("calf_l"), bones.index("calf_r")]
-        for s_, sd in ((1, "l"), (-1, "r")): c_ = V[(V[:, 0] * s_ > 0) & (V[:, 2] < z1)].mean(0)[1]; f_ = am * rc.ss((z1 - V[:, 2]) / (z1 - z0)) * rc.ss((c_ + .015 - V[:, 1]) / .05) * (V[:, 0] * s_ > 0); i_ = bones.index("calf_" + sd); t_ = w[:, i_] * f_; w[:, i_] -= t_; w[:, bones.index("foot_" + sd)] += t_
+        for s_, sd in ((1, "l"), (-1, "r")): c_ = V[(V[:, 0] * s_ > 0) & (V[:, 2] < z1)].mean(0)[1]; f_ = am * rc.ss((z1 - V[:, 2]) / (z1 - z0)) * (1 if G.get('hem_all') else rc.ss((c_ + .015 - V[:, 1]) / .05)) * (V[:, 0] * s_ > 0); i_ = bones.index("calf_" + sd); t_ = w[:, i_] * f_; w[:, i_] -= t_; w[:, bones.index("foot_" + sd)] += t_
     ob = rc.build_object(f"{arm.name}_{P['part']}", D, list(W[n].data.materials), B, w, bones, G.get("keep", 0)); ob["garment"] = n
     if G.get("bare"):                                    # low shoe on a bare foot: the ankle piece wears the skin material of whoever puts it on, faceted like the body
         ob.data.materials[G["skin_mat"]] = B.obj.data.materials[0]
         for f_ in ob.data.polygons: f_.use_smooth = f_.use_smooth and f_.material_index != G["skin_mat"]
     if T is not None: ob["openings"] = json.dumps([[float(x) for x in V[i]] for k in ("neck", "cuff", "cuff_r", "armhole", "armhole_r", "hem", "waist") if k in T.P for i in T.P[k][0]] + [[float(x) for x in q_] for S_ in D.S[1:] if "cuff" in T.P and P["part"] == "Shirt" for q_ in S_[::7]])
     if P["part"] == "Vest": rc.arm_lift(ob, B)
-    if G.get("raised"): rc.raised_shoulders(ob, B, D.nv, D.F[0], R_)
+    if G.get("round"):                                   # tight shirt with a rounded shoulder: neckline, hem and cuff tell mask_skin which skin can never be seen
+        ax_ = np.array(mb["arm"]); u_ = (ax_[1] - ax_[0]) / np.linalg.norm(ax_[1] - ax_[0]); ob["round"] = int(G["round"]); ob["tight"] = json.dumps(dict(neck=[[float(x) for x in V[i]] for i in T.P["neck"][0]], hem=float(V[T.P["hem"][0], 2].max()), arm=mb["arm"], cuff=float(((V[T.P["cuff"][0]] - ax_[0]) @ u_).min())), default=float)
+    if G.get("hide_points"): ob["hide_points"] = json.dumps([[float(c) for c in rc.map_points(np.array([p_]), rc.onehot([0]), ma, mb, q)[0]] for p_ in G["hide_points"]])
+    if G.get("raised"): rc.raised_shoulders(ob, B, D.nv, D.F[0], R_, **(G["raised"] if isinstance(G["raised"], dict) else {}))
     if hasattr(D, "collar"): ob["collar"] = json.dumps(D.collar)
     ob["wear_size"] = json.dumps(q); worn.append(ob); print("BUILT", ob.name, "tris", sum(len(f.vertices) - 2 for f in ob.data.polygons))
 for o in W.values(): bpy.data.objects.remove(o)

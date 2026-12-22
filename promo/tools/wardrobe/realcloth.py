@@ -373,7 +373,7 @@ def spine_profile(B, bones, z):
     return out / out.sum(1, keepdims=True)
 
 
-def cloth_weights(V, F, R, B, bones, thigh=None, sleeve=False, clav=.45, top=(-.035, .040), mid=(-.024, .042)):
+def cloth_weights(V, F, R, B, bones, thigh=None, sleeve=False, clav=.45, top=(-.035, .040), mid=(-.024, .042), follow=0):
     """trunk garment weights from the garment's own geometry. thigh: (n,2) share for the hem (left, right)"""
     ix = {b: i for i, b in enumerate(bones)}; z = V[:, 2]; W = spine_profile(B, bones, z); sh = B.bone("upperarm_l"); zt = B.bone("neck_01")[2]; z0 = sh[2] - .035; side = ss((np.abs(V[:, 0]) / sh[0] - .25) / .65); c = clav * ss((z - z0) / max(zt - z0, .04)) * side; left = V[:, 0] > 0
     W *= (1 - c)[:, None]; W[left, ix["clavicle_l"]] += c[left]; W[~left, ix["clavicle_r"]] += c[~left]
@@ -381,9 +381,25 @@ def cloth_weights(V, F, R, B, bones, thigh=None, sleeve=False, clav=.45, top=(-.
     if sleeve:
         arm = R[:, 1] > .5; d = seam_distance(V, F, arm); a, e = np.array(B.bone("upperarm_l")), np.array(B.bone("lowerarm_l")); p = V * np.where(left, 1, -1)[:, None] ** np.array([1, 0, 0]); ax = (e - a) / np.linalg.norm(e - a); r = p - a; r = r - np.outer(r @ ax, ax); up = np.array([.8, 0, .6]); up -= ax * (up @ ax); up /= np.linalg.norm(up); t = (r @ up) / np.maximum(np.linalg.norm(r, axis=1), 1e-6)      # +1 top of shoulder, -1 armpit
         lo, hi = np.interp(t, [-1, 0, 1], [-.020, mid[0], top[0]]), np.interp(t, [-1, 0, 1], [.036, mid[1], top[1]]); wa = ss((d - lo) / (hi - lo)); wrist = np.array(B.bone("hand_l")); f = (wrist - e) / np.linalg.norm(wrist - e); m = ax + f; m /= np.linalg.norm(m); wl = ss(((p - e) @ m) / .11 + .5) * (d > .05)
-        W *= (1 - wa)[:, None]
+        W0 = W.copy(); W *= (1 - wa)[:, None]
         for s, k in (("l", left), ("r", ~left)): W[k, ix["upperarm_" + s]] += (wa * (1 - wl))[k]; W[k, ix["lowerarm_" + s]] += (wa * wl)[k]
+        if follow:                  # a close sleeve moves exactly like the skin under it: weights of the nearest skin, evened out along the cloth, fading in from the trunk
+            S = nearest_weights(V, F, arm, B, bones); k = np.interp(t, [-1, -.2, .4, 1], [0, .3, 1, 1]); lo = -.004 * (1 - k) - .060 * k; hi = .040 * (1 - k) + .015 * k; k = ss((d - lo) / (hi - lo))[:, None]; W = W0 * (1 - k) + S * k
     return W / W.sum(1, keepdims=True)
+
+
+def nearest_weights(V, F, arm, B, bones, it=60):
+    """bone weights of the nearest skin point, smoothed over the cloth; sleeve points only look at the shoulder and arm of their own side"""
+    ix = {b: i for i, b in enumerate(bones)}; A = np.zeros((len(B.V), len(bones)))
+    for i, w in enumerate(B.W):
+        for b, x in w.items():
+            if b in ix: A[i, ix[b]] += x
+    A /= np.maximum(A.sum(1, keepdims=True), 1e-9); T = np.array(B.T); aw = B.wsum(["clavicle", "upperarm", "lowerarm"]); O = np.zeros((len(V), len(bones)))
+    for sel, tri in ((~arm, T), (arm & (V[:, 0] > 0), T[(aw[T].mean(1) > .55) & (B.V[T][:, :, 0].mean(1) > 0)]), (arm & (V[:, 0] <= 0), T[(aw[T].mean(1) > .55) & (B.V[T][:, :, 0].mean(1) < 0)])):
+        bv = BVHTree.FromPolygons(B.V.tolist(), tri.tolist())
+        for i in np.flatnonzero(sel):
+            p, _, f, _ = bv.find_nearest(Vector(V[i])); a, b, c = B.V[tri[f]]; q = np.array(p); v0, v1, v2 = b - a, c - a, q - a; d00, d01, d11, d20, d21 = v0 @ v0, v0 @ v1, v1 @ v1, v2 @ v0, v2 @ v1; dn = max(d00 * d11 - d01 * d01, 1e-14); y, z = (d11 * d20 - d01 * d21) / dn, (d00 * d21 - d01 * d20) / dn; O[i] = np.clip([1 - y - z, y, z], 0, 1) @ A[tri[f]]
+    O = np.maximum(smooth(O, edges_of(F), it), 0); return O / O.sum(1, keepdims=True)
 
 
 def mask_skin(B, worn, inset=.032, reach=.16, feet=0, legs=0):
@@ -399,7 +415,7 @@ def mask_skin(B, worn, inset=.032, reach=.16, feet=0, legs=0):
             u = Vector(N[i]); a = u.orthogonal().normalized(); b = u.cross(a); q = Vector(q) - u * .001; h = sum(t.ray_cast(q, d, reach)[0] is not None for d in [u] + [u * .5 + (a * math.cos(x) + b * math.sin(x)) * .866 for x in np.arange(8) * math.pi / 4])
             d = kd.find(q)[2]          # armpits and shoulder creases fool the rays (skin faces skin), so deep inside the garment two hits are enough
             if h >= 5 or (h >= 2 and limb[i] and d > .045): cov[i] = True; safe[i] |= d > inset; dist[i] = max(dist[i], d)
-    if any(o.get('collar') for o in worn):               # a rounded shoulder cuts the square corner of the body: that corner gives way
+    if any(o.get('collar') or o.get('round') for o in worn):               # a rounded shoulder cuts the square corner of the body: that corner gives way
         s_ = np.array(B.bone('upperarm_l')) + [.022, 0, .025]; k = np.linalg.norm(np.stack([np.abs(V[:, 0]), V[:, 1], V[:, 2]], 1) - s_, axis=1) < .055; cov |= k; dist[k] = np.maximum(dist[k], .09)
     stay = (B.wsum(["neck", "head"]) > .35) | (B.wsum(["hand", "index", "middle", "ring", "pinky", "thumb"]) > .5) | (B.wsum(["foot", "ball"]) > .5); cov &= ~stay; ok = cov & safe; edge = np.zeros(len(V), bool)
     for f in M.data.polygons:
@@ -409,8 +425,24 @@ def mask_skin(B, worn, inset=.032, reach=.16, feet=0, legs=0):
     for e in M.data.edges: i, j = e.vertices; nb[i].add(j); nb[j].add(i)
     far = ok | (B.wsum(["clavicle", "upperarm", "spine", "pelvis", "thigh"]) > .6) & ~stay
     for _ in range(4): hide |= far & np.array([len(q) > 0 and sum(hide[k] for k in q) >= .55 * len(q) and not any(stay[k] for k in q) for q in nb])      # stray points enclosed by hidden skin
+    tight = np.zeros(len(V))
+    if any(o.get('round') for o in worn):                # tight shirt: every skin face that lies completely below the neckline, above the hem and inside the sleeves goes, whatever the rays say
+        und = np.zeros(len(V), bool)
+        for o in worn:
+            if not o.get('tight'): continue
+            T_ = json.loads(o['tight']); nk = np.array(T_['neck']); p_ = V * [1, 1, 1]; k_ = ((V[:, None, :2] - nk[None, :, :2]) ** 2).sum(-1).argmin(1); below = V[:, 2] < nk[k_, 2] - .010; a_ = [np.array(q) for q in T_['arm']]; q_ = np.stack([np.abs(V[:, 0]), V[:, 1], V[:, 2]], 1); ax_ = (a_[1] - a_[0]) / np.linalg.norm(a_[1] - a_[0]); s_ = (q_ - a_[0]) @ ax_; armv = B.wsum(['upperarm', 'lowerarm', 'hand', 'index', 'middle', 'ring', 'pinky', 'thumb']) > .5; out_ = np.linalg.norm(q_[:, :2] - nk[k_, :2] * [np.sign(1), 1], axis=1); und |= np.where(armv, s_ < T_['cuff'] - .010, (V[:, 2] > T_['hem'] + .010) & (below | (np.abs(V[:, 0]) > np.abs(nk[:, 0]).max() + .008))) & ~stay
+            tight = np.maximum(tight, und * np.where(armv, np.clip((T_['cuff'] - .008 - s_) / .032, 0, 1), .85))
+        bad_ = np.zeros(len(V), bool)
+        for f in M.data.polygons:
+            q = list(f.vertices)
+            if not und[q].all(): bad_[q] = True
+        print('tight cover adds', int((und & ~bad_ & ~hide).sum())); hide |= und & ~bad_
+        z_ = B.bone('upperarm_l')[2]; hide |= any(o.get('round') == 1 for o in worn) & und & (V[:, 2] > z_ + .035) & (np.abs(V[:, 0]) > np.abs(nk[:, 0]).max() + .050)      # the top of the shoulder is one big face from the neck to the arm: all of it lies under the shirt
     if feet: hide |= (V[:, 2] < feet) & (B.wsum(['foot', 'ball', 'calf']) > .5)       # inside shoe and sock
-    if legs: hide |= (V[:, 2] < legs) & (B.wsum(['thigh', 'calf', 'foot', 'ball']) > .4)        # long trousers over a sock: no leg skin is ever seen
+    if legs: hide |= (V[:, 2] < legs) & (B.wsum(['thigh', 'calf', 'foot', 'ball'] + ['pelvis', 'spine_01'] * any(o.get('round') for o in worn)) > .4)        # long trousers over a sock: no leg skin is ever seen
+    for o in worn:                                       # skin that shows only in some poses (armpit fold): named points of the left side, both sides go
+        for x, y, z in json.loads(o.get('hide_points', '[]')):
+            for sg in (1, -1): hide[np.linalg.norm(V - [x * sg, y, z], axis=1).argmin()] = True
     used = np.zeros(len(V), bool); used[tri.ravel()] = True; hide &= used; g_ = M.vertex_groups.get(name); m = M.modifiers.get("Hide skin under clothes")
     if g_: M.vertex_groups.remove(g_)
     if m: M.modifiers.remove(m)
@@ -421,7 +453,7 @@ def mask_skin(B, worn, inset=.032, reach=.16, feet=0, legs=0):
     neckw = B.wsum(['neck', 'head']) > .2; low = np.zeros(len(V))
     for o in worn:                                       # the throat gives way inside a standing collar
         if o.get('collar'): T_ = np.array(json.loads(o['collar'])); near = T_[((V[:, None, :2] - T_[None, :, :2]) ** 2).sum(-1).argmin(1)]; low = np.maximum(low, neckw * ss((near[:, 2] - .006 - V[:, 2]) / .014) * (V[:, 2] < near[:, 2]))
-    g2 = M.vertex_groups.new(name=tn); tuck = np.where(cov & limb & ~hide & used, ss((dist - .045) / .025), 0); tuck = np.maximum(tuck, low * .75 * ~hide)
+    g2 = M.vertex_groups.new(name=tn); tuck = np.where(cov & limb & ~hide & used, ss((dist - .045) / .025), 0); tuck = np.maximum(tuck, low * .75 * ~hide); tuck = np.maximum(tuck, tight * ~hide * used)
     for i in np.flatnonzero(tuck > .01): g2.add([int(i)], float(tuck[i]), "REPLACE")
     m2 = M.modifiers.new(tn, "DISPLACE"); m2.vertex_group = tn; m2.direction = "NORMAL"; m2.mid_level = 0; m2.strength = -.022; m2.show_viewport = False; m2.show_render = True; print("tucked", int((tuck > .01).sum()))
     g_ = M.vertex_groups.new(name=name); g_.add([int(i) for i in np.flatnonzero(hide)], 1, "REPLACE"); m = M.modifiers.new("Hide skin under clothes", "MASK"); m.vertex_group = name; m.invert_vertex_group = True; m.show_viewport = False; m.show_render = True
@@ -440,11 +472,12 @@ def arm_lift(ob, B, lift=.013):
         fc.update()
 
 
-def raised_shoulders(ob, B, nv, F, R, elevs=(66, 92, 130, 170), start=40, reach=(.060, .115)):
+def raised_shoulders(ob, B, nv, F, R, elevs=(66, 92, 130, 170), start=40, reach=(.060, .115), scale_free=False):
     """a set-in sleeve pinches at its seam when the arm goes up. For a few arm heights the posed shoulder cloth is faired (smooth surface between chest and upper arm), taken back through the skinning
-    and stored as a shape key, driven by the distance elbow - pelvis (no Python in the driver), one set per side"""
+    and stored as a shape key, driven by the distance elbow - pelvis (no Python in the driver), one set per side.
+    scale_free: that distance is divided by hip - pelvis, so the armature may be scaled"""
     arm = B.arm; pb = arm.pose.bones; me = ob.data; V = np.array([v.co for v in me.vertices]); X0 = V[:nv]; E = edges_of(F); E = E[E[:, 0] != E[:, 1]]; a, e, pel = (np.array(B.bone(n)) for n in ("upperarm_l", "lowerarm_l", "pelvis")); Rm = R[:, 1] > .5; d = seam_distance(X0, F, Rm); p = X0 * np.where(X0[:, :1] > 0, [1., 1, 1], [-1., 1, 1]); ax = (e - a) / np.linalg.norm(e - a); r = p - a; r = r - np.outer(r @ ax, ax); up = np.array([.8, 0, .6]); up -= ax * (up @ ax); up /= np.linalg.norm(up); t = (r @ up) / np.maximum(np.linalg.norm(r, axis=1), 1e-6)
-    k = ss((t + .45) / .75); free = (d > -reach[0] * k) & (d < reach[1] * k) & (k > .12); free &= p[:, 2] < B.bone("neck_01")[2] + .012; w = 1 / np.maximum(np.linalg.norm(X0[E[:, 0]] - X0[E[:, 1]], axis=1), .0015); sw = np.zeros(nv); np.add.at(sw, E[:, 0], w); np.add.at(sw, E[:, 1], w)
+    k = ss((t + .45) / .75); free = (d > -reach[0] * k) & (d < reach[1] * k) & (k > .12); free &= p[:, 2] < B.bone("neck_01")[2] + .012; free &= (p - a) @ ax < (json.loads(ob['tight'])['cuff'] - .011 if ob.get('tight') else 9); w = 1 / np.maximum(np.linalg.norm(X0[E[:, 0]] - X0[E[:, 1]], axis=1), .0015); sw = np.zeros(nv); np.add.at(sw, E[:, 0], w); np.add.at(sw, E[:, 1], w)
     def Lp(x): y = np.zeros_like(x); np.add.at(y, E[:, 0], x[E[:, 1]] * w[:, None]); np.add.at(y, E[:, 1], x[E[:, 0]] * w[:, None]); return y / sw[:, None] - x
     def Lt(x): q = x / sw[:, None]; y = np.zeros_like(x); np.add.at(y, E[:, 0], q[E[:, 1]] * w[:, None]); np.add.at(y, E[:, 1], q[E[:, 0]] * w[:, None]); return y - x
     def fair(x):                                         # least squares |L x|^2 with everything outside the shoulder held
@@ -462,7 +495,7 @@ def raised_shoulders(ob, B, nv, F, R, elevs=(66, 92, 130, 170), start=40, reach=
         for s, sg in (("l", 1), ("r", -1)):
             b = pb["clavicle_" + s]; b.matrix = Matrix.Translation(b.head) @ Matrix.Rotation(-cl * sg, 4, "Y") @ Matrix.Translation(-b.head) @ b.matrix; vl.update()
             for n_ in ("upperarm_", "lowerarm_"): b = pb[n_ + s]; q = (b.tail - b.head).rotation_difference(Vector((math.sin(an) * sg, 0, -math.cos(an)))); b.matrix = Matrix.Translation(b.head) @ q.to_matrix().to_4x4() @ Matrix.Translation(-b.head) @ b.matrix; vl.update()
-        return float((pb["lowerarm_l"].head - pb["pelvis"].head).length)
+        return float((pb["lowerarm_l"].head - pb["pelvis"].head).length / ((pb["thigh_l"].head - pb["pelvis"].head).length if scale_free else 1))
     def ev(): o = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()); m = o.data; q = np.empty(len(m.vertices) * 3, np.float32); m.vertices.foreach_get("co", q); return q.reshape(-1, 3).astype(float)[:nv]
     ob.shape_key_add(name="Basis", from_mix=False); d0 = pose(start); D_, dist = [], []
     for el in elevs:
@@ -471,8 +504,11 @@ def raised_shoulders(ob, B, nv, F, R, elevs=(66, 92, 130, 170), start=40, reach=
         print("RAISED", el, "moved max mm %.1f, left %.1f" % (np.linalg.norm(T - Y, axis=1).max() * 1000, np.percentile(np.linalg.norm(T - ev(), axis=1)[free], 98) * 1000)); D_.append(full); ob.shape_key_remove(tmp)
     for s, sg in (("l", 1), ("r", -1)):
         for i, el in enumerate(elevs):
-            key = ob.shape_key_add(name="Arm %d %s" % (el, s), from_mix=False); key.data.foreach_set("co", (V + D_[i] * (V[:, :1] * sg > 0)).astype(np.float32).ravel()); fc = key.driver_add("value"); dr = fc.driver; dr.type = "AVERAGE"; v = dr.variables.new(); v.type = "LOC_DIFF"
-            for t_, b in zip(v.targets, ("lowerarm_" + s, "pelvis")): t_.id = arm; t_.bone_target = b; t_.transform_space = "WORLD_SPACE"
+            key = ob.shape_key_add(name="Arm %d %s" % (el, s), from_mix=False); key.data.foreach_set("co", (V + D_[i] * (V[:, :1] * sg > 0)).astype(np.float32).ravel()); fc = key.driver_add("value"); dr = fc.driver; dr.type = "SCRIPTED" if scale_free else "AVERAGE"
+            for vn, b0 in (("a", "lowerarm_" + s), ("b", "thigh_" + s))[:1 + scale_free]:
+                v = dr.variables.new(); v.name = vn; v.type = "LOC_DIFF"
+                for t_, b in zip(v.targets, (b0, "pelvis")): t_.id = arm; t_.bone_target = b; t_.transform_space = "WORLD_SPACE"
+            if scale_free: dr.expression = "a / b"       # simple expression: works without allowing scripts
             for m in list(fc.modifiers): fc.modifiers.remove(m)
             pts = [((dist[i - 1] if i else d0), 0), (dist[i], 1)] + ([(dist[i + 1], 0)] if i + 1 < len(elevs) else []); fc.keyframe_points.add(len(pts))
             for q, c in zip(fc.keyframe_points, pts): q.co = c; q.interpolation = "LINEAR"
