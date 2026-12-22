@@ -1026,7 +1026,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 val delta = intent.getIntExtra("deltaSeconds", 0)
                 val now = System.currentTimeMillis()
                 val seconds = restSeconds // one-off change: the configured rest stays as is
-                val remaining = (pausedRestRemainingMs + delta.toLong() * 1000L).coerceIn(0, 1_800_000L)
+                // Like the pause itself: with nothing left it would pass for a paused set, and the phone's next set would be refused.
+                val remaining = (pausedRestRemainingMs + delta.toLong() * 1000L).coerceIn(1, 1_800_000L)
                 val end = if (paused) 0 else (restEndAtMs + delta.toLong() * 1000L).coerceIn(now, now + 1_800_000L)
                 val request = dev.kyungmin.watchcoach.core.WatchWorkoutControl(
                     java.util.UUID.randomUUID().toString(),

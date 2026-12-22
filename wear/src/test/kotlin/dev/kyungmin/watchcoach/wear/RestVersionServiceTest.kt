@@ -110,6 +110,19 @@ class RestVersionServiceTest {
         } finally { controller.destroy() }
     }
 
+    @Test fun aPausedRestShortenedToNothingIsStillAPausedRest() {
+        val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+        try {
+            val service = controller.get(); start(service)
+            service.onStartCommand(sync(2, 0, System.currentTimeMillis() + 5_000).putExtra("commandRevision", 3L), 0, 3)
+            service.onStartCommand(command("REST_PAUSE"), 0, 4)
+            service.onStartCommand(command("REST_ADJUST").putExtra("deltaSeconds", -10), 0, 5)
+            assertTrue(state().getBooleanExtra("restPaused", false))
+            service.onStartCommand(command("REST_RESUME"), 0, 6)
+            assertFalse("The wrist can go on by itself", state().getBooleanExtra("paused", true))
+        } finally { controller.destroy() }
+    }
+
     @Test fun aTwoHundredTapRestAdjustBurstKeepsOneLatestDeadlineAndDoesNotThrow() {
         val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
         try {
