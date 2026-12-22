@@ -24,6 +24,7 @@ from render_ep02 import CUTS, MACHINE_EXTRA, MACHINE_WIDE_EXTRA, WALK_TRIM, revi
 
 PROMO = HERE.parents[1]
 COLORS = ("red", "gray", "blue")
+CLOTHES = ("_Shirt", "_Pants", "_Shoes")
 TRIO_SHIFT = -1.24
 AQUA_SHIFT = -.86
 
@@ -67,7 +68,7 @@ def retarget_keyed_rotations(arm, old):
 def upgrade_cast(scene, hero, trio):
     scene.frame_set(1)
     binding = CastRig()
-    source_names = {actor.name + suffix for actor in trio for suffix in ("", "_Body")}
+    source_names = {actor.name + suffix for actor in trio for suffix in ("", "_Body", *CLOTHES)}
     with bpy.data.libraries.load(str(PROMO / "cast/cast_library.blend"), link=False) as (src, dst):
         selected = tuple(name for name in src.objects if name in source_names)
         dst.objects = list(selected)
@@ -77,13 +78,22 @@ def upgrade_cast(scene, hero, trio):
         previous_body = body_for(actor)
         template_arm = source[actor.name]
         new_body = source[actor.name + "_Body"]
-        for collection in previous_body.users_collection:
-            collection.objects.link(new_body)
-        new_body.parent = actor
-        for modifier in new_body.modifiers:
-            if modifier.type == "ARMATURE":
-                modifier.object = actor
-                modifier.use_deform_preserve_volume = True
+        # A dressed extra's body hides the skin under the clothes in renders, so they come along.
+        clothes = [source[actor.name + suffix] for suffix in CLOTHES if actor.name + suffix in source]
+        for obj in (new_body, *clothes):
+            for collection in previous_body.users_collection:
+                collection.objects.link(obj)
+            obj.parent = actor
+            for modifier in obj.modifiers:
+                if modifier.type == "ARMATURE":
+                    modifier.object = actor
+                    modifier.use_deform_preserve_volume = True
+            keys = obj.data.shape_keys
+            for driver in keys.animation_data.drivers if keys and keys.animation_data else ():
+                for variable in driver.driver.variables:
+                    for target in variable.targets:
+                        if target.id == template_arm:
+                            target.id = actor
         actor.data = template_arm.data
         actor["cast_rig_schema"] = template_arm["cast_rig_schema"]
         bpy.data.objects.remove(previous_body, do_unlink=True)

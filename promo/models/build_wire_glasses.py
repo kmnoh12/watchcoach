@@ -231,9 +231,10 @@ def fit_and_render(root, parts):
     cast = bpy.data.collections.new("Extra_red fitting reference")
     scene.collection.children.link(cast)
     with bpy.data.libraries.load(str(CAST), link=False) as (_, data):
-        data.objects = ["Extra_red", "Extra_red_Body"]
-    rig, body = data.objects
-    for obj in (rig, body):
+        # His body hides the skin under the clothes in renders, so load the clothes too.
+        data.objects = ["Extra_red", "Extra_red_Body", "Extra_red_Shirt", "Extra_red_Pants", "Extra_red_Shoes"]
+    rig, body = data.objects[:2]
+    for obj in data.objects:
         cast.objects.link(obj)
         obj.hide_render = False
         obj.hide_viewport = False
