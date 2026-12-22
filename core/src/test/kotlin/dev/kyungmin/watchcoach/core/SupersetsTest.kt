@@ -2,130 +2,84 @@ package dev.kyungmin.watchcoach.core
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFails
-import kotlin.test.assertNotNull
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
+/** What one tap on a chain does. */
 class SupersetsTest {
-    private fun ex(name: String, sets: Int = 3, done: Int = 0, group: String? = null, type: String = "NORMAL") =
-        SupersetExercise(name, List(sets) { SupersetSet(type, it < done, group?.let { id -> SupersetLink(id) }) })
-
-    private fun List<SupersetExercise>.groups() = joinToString(" ") { exercise ->
-        exercise.name + exercise.sets.joinToString("") { it.link?.groupId ?: "-" }
-    }
-    private fun SupersetEdit.on(exercises: List<SupersetExercise>) = apply(exercises).groups()
-
-    @Test fun `grouping pulls the chosen exercises together and keeps the rest in order`() {
-        val list = listOf(ex("A", 1), ex("X", 1), ex("B", 1), ex("Y", 1), ex("C", 1))
-        val edit = assertNotNull(Supersets.group(list, listOf(4, 0, 2), "g", 15))
-        assertEquals("Ag Bg Cg X- Y-", edit.on(list))
-        assertEquals(listOf(0, 2, 4, 1, 3), edit.order)
-        assertEquals(3, edit.newIndexOf(1))
-        assertEquals(15, edit.links.first().first()?.transitionSeconds)
-        assertEquals(10, Supersets.group(list, listOf(0, 1), "g")?.links?.first()?.first()?.transitionSeconds)
+    /** "A3" = 3 open sets, "A3+1" = the first of 3 is done; ":s1" = grouped. Set marks after a toggle: '.' ungrouped, digit = group. */
+    private fun list(vararg text: String): List<List<SupersetSet>> = text.map { t ->
+        val (body, group) = t.split(':').let { it[0] to it.getOrNull(1) }
+        val (sets, done) = body.drop(1).split('+').let { it[0].toInt() to (it.getOrNull(1)?.toInt() ?: 0) }
+        List(sets) { SupersetSet(completed = it < done, group = group) }
     }
 
-    @Test fun `a group needs two exercises that still have work sets`() {
-        val list = listOf(ex("A"), ex("B", 0), ex("C", type = "WARMUP"), ex("D", done = 1))
-        assertNull(Supersets.group(list, listOf(0), "g")); assertNull(Supersets.group(list, listOf(0, 0), "g"))
-        assertNull(Supersets.group(list, listOf(0, 9), "g"))
-        assertNull(Supersets.refusal(list, 0))
-        assertEquals(SupersetRefusal.NO_SETS_LEFT, Supersets.refusal(list, 1))
-        assertEquals(SupersetRefusal.NO_SETS_LEFT, Supersets.refusal(list, 2))
-        assertEquals(SupersetRefusal.ALREADY_STARTED, Supersets.refusal(list, 3))
-        assertNull(Supersets.group(list, listOf(0, 3), "g"))
+    private fun List<List<String?>>.show(names: List<String>) =
+        zip(names).joinToString(" ") { (sets, name) -> name + sets.joinToString("") { it?.removePrefix("s") ?: "." } }
+
+    private fun tap(index: Int, vararg text: String, current: Int? = null, resting: Boolean = false): String? =
+        Supersets.toggle(list(*text), index, current, resting)?.let { edit -> edit.groups.show(edit.order.map { text[it].take(1) }) }
+
+    @Test fun `one tap links two neighbours and the next chain adds a third`() {
+        assertEquals("A111 B111 C..", tap(0, "A3", "B3", "C2"))
+        assertEquals("A111 B111 C11", tap(1, "A3:s1", "B3:s1", "C2"))
+        assertEquals("Z11 A11 B11", tap(0, "Z2", "A2:s1", "B2:s1"))
+        assertEquals("A1 B1 C2 D2", tap(2, "A1:s1", "B1:s1", "C1", "D1"))
+        assertEquals("A1 B1 C1 D1", tap(1, "A1:s1", "B1:s1", "C1:s2", "D1:s2"))
     }
 
-    @Test fun `during a workout the current exercise joins from its next set and leads`() {
-        val list = listOf(ex("B"), ex("A", 4, done = 1), ex("C", done = 1))
-        assertEquals("A--gg Bggg C---", Supersets.group(list, listOf(0, 1), "g", current = SupersetCurrent(1, 1, working = true))!!.on(list))
-        assertEquals("A-ggg Bggg C---", Supersets.group(list, listOf(0, 1), "g", current = SupersetCurrent(1, 1, working = false))!!.on(list))
-        assertEquals(SupersetRefusal.ALREADY_STARTED, Supersets.refusal(list, 2, SupersetCurrent(1, 1, true)))
-        assertEquals(SupersetRefusal.NO_SETS_LEFT, Supersets.refusal(list, 1, SupersetCurrent(1, 3, true)))
-        // Nothing done yet: even the set under way belongs to round 1.
-        val fresh = listOf(ex("A"), ex("B"))
-        assertEquals("Aggg Bggg", Supersets.group(fresh, listOf(0, 1), "g", current = SupersetCurrent(0, 0, true))!!.on(fresh))
+    @Test fun `tapping again takes that link apart and leaves the others`() {
+        assertEquals("A.. B..", tap(0, "A2:s1", "B2:s1"))
+        assertEquals("A. B2 C2", tap(0, "A1:s1", "B1:s1", "C1:s1"))
+        assertEquals("A1 B1 C.", tap(1, "A1:s1", "B1:s1", "C1:s1"))
+        assertEquals("A1 B1 C2 D2", tap(1, "A1:s1", "B1:s1", "C1:s1", "D1:s1"))
     }
 
-    @Test fun `a running group cannot be regrouped but an untouched one can change members`() {
-        val running = listOf(ex("A", done = 1, group = "g"), ex("B", group = "g"), ex("C"))
-        assertEquals(SupersetRefusal.ALREADY_STARTED, Supersets.refusal(running, 0, SupersetCurrent(0, 1, false)))
-        val idle = listOf(ex("A", 1, group = "g"), ex("B", 1, group = "g"), ex("C", 1))
-        assertEquals("An Bn Cn", Supersets.group(idle, listOf(0, 1, 2), "n")!!.on(idle))
-        // Taking one of a pair into another group leaves no group of one behind.
-        assertEquals("A- Bn Cn", Supersets.group(idle, listOf(1, 2), "n")!!.on(idle))
-        // Same id with fewer members: the one left out is ungrouped.
-        val three = listOf(ex("A", 1, group = "g"), ex("B", 1, group = "g"), ex("C", 1, group = "g"))
-        assertEquals("Ag Bg C-", Supersets.group(three, listOf(0, 1), "g")!!.on(three))
+    @Test fun `a chain needs an exercise on both sides with something left to do`() {
+        val list = list("A3+3", "B3", "C3")
+        assertFalse(Supersets.canToggle(list, 0)); assertTrue(Supersets.canToggle(list, 1))
+        assertFalse(Supersets.canToggle(list, 2)); assertFalse(Supersets.canToggle(list, -1))
+        assertNull(Supersets.toggle(list, 0))
+        // A link that exists can always be taken apart.
+        assertTrue(Supersets.canToggle(list("A1+1:s1", "B1:s1"), 0))
     }
 
-    @Test fun `ungrouping during a workout leaves no sets behind the cursor`() {
-        val list = listOf(ex("X", 1), ex("A", 2, 1, "g"), ex("B", 2, 1, "g"), ex("C", 2, 0, "g"), ex("Y", 1))
-        assertEquals("X- A-- B-- C-- Y-", Supersets.ungroup(list, "g").on(list))
-        assertEquals("X- C-- A-- B-- Y-", Supersets.ungroup(list, "g", currentExerciseIndex = 3).on(list))
-        assertEquals("X- A-- B-- C-- Y-", Supersets.ungroup(list, "g", currentExerciseIndex = 4).on(list))
+    @Test fun `linking during a workout starts with the sets that are left`() {
+        assertEquals("A.11 B111", tap(0, "A3+1", "B3", current = 0))                  // A2 is being done
+        assertEquals("A111 B111", tap(0, "A3+1", "B3", current = 0, resting = true))  // A1 was just done: B1 is its partner
+        assertEquals("A.11 B111", tap(0, "A3+2", "B3", current = 0, resting = true))
     }
 
-    @Test fun `taking one exercise out keeps the group together`() {
-        val list = listOf(ex("A", 1, group = "g"), ex("B", 1, group = "g"), ex("C", 1, group = "g"), ex("Y", 1))
-        assertEquals("Ag Cg B- Y-", Supersets.removeMember(list, 1).on(list))
-        assertEquals("B- Ag Cg Y-", Supersets.removeMember(list, 1, currentExerciseIndex = 1).on(list))
-        assertEquals("A- B- Y-", listOf(list[0], list[1], list[3]).let { Supersets.removeMember(it, 0).on(it) })
-        assertEquals("Ag Bg Cg Y-", Supersets.removeMember(list, 3).on(list))
+    @Test fun `a newcomer starts level with the round the group is in`() {
+        assertEquals("A..11 B..11 C111", tap(1, "A4+2:s1", "B4+2:s1", "C3", current = 1, resting = true))
+        assertEquals("A..11 B..11 C111", tap(1, "A4+3:s1", "B4+2:s1", "C3", current = 1))
+        // A finished member stays in, so the ones around it remain neighbours.
+        assertEquals("A..11 B.1 C..11 D11", tap(2, "A4+2:s1", "B2+2:s1", "C4+2:s1", "D2", current = 2, resting = true))
     }
 
-    @Test fun `moving exercises reorders, leaves or slides past a group but never splits it`() {
-        val list = listOf(ex("X", 1), ex("A", 1, group = "g"), ex("B", 1, group = "g"), ex("C", 1, group = "g"), ex("Y", 1))
-        assertEquals("X- Bg Ag Cg Y-", Supersets.move(list, 1, 2).on(list))
-        assertEquals("X- Ag Cg Y- B-", Supersets.move(list, 2, 4).on(list))
-        assertEquals("Ag Bg Cg X- Y-", Supersets.move(list, 0, 1).on(list))
-        assertEquals("Ag Bg Cg X- Y-", Supersets.move(list, 0, 2).on(list))
-        assertEquals("X- Y- Ag Bg Cg", Supersets.move(list, 4, 2).on(list))
-        assertEquals("X- Ag Bg Cg Y-", Supersets.move(list, 2, 2).on(list))
-        val pair = list.take(3)
-        assertEquals("A- X- B-", Supersets.move(pair, 1, 0).on(pair))
-        // Two neighbouring groups: a member dropped into the other group slides past it and leaves its own.
-        val two = listOf(ex("A", 1, group = "g"), ex("B", 1, group = "g"), ex("C", 1, group = "h"), ex("D", 1, group = "h"))
-        assertEquals("A- Ch Dh B-", Supersets.move(two, 1, 2).on(two))
+    @Test fun `unlinking during a workout leaves no sets behind the current exercise`() {
+        assertEquals("B... A...", tap(0, "A3+1:s1", "B3+1:s1", current = 1))
+        assertEquals("A... B...", tap(0, "A3+1:s1", "B3+1:s1", current = 0))
+        assertEquals("A. B..", tap(0, "A1+1:s1", "B2:s1", current = 1)) // nothing left in A: the list stays as it is
+        assertEquals("B22 C22 A..", tap(0, "A2+1:s1", "B2:s1", "C2:s1", current = 1))
+        assertEquals("C.. A11 B11", tap(1, "A2+1:s1", "B2+1:s1", "C2:s1", current = 2))
+        assertEquals("A.. B..", tap(0, "A2:s1", "B2:s1", current = 5))
     }
 
-    @Test fun `broken links are repaired and valid ones are left alone`() {
-        val valid = listOf(ex("A", 2, group = "g"), ex("B", 1, group = "g"), ex("C", 1))
-        assertEquals(valid.map { e -> e.sets.map { it.link } }, Supersets.normalizedLinks(valid))
-        fun repaired(vararg e: SupersetExercise) = e.toList().let { SupersetEdit(it.indices.toList(), Supersets.normalizedLinks(it)).on(it) }
-        assertEquals("A- X-", repaired(ex("A", 1, group = "g"), ex("X", 1)))
-        assertEquals("A- X- Bg Cg", repaired(ex("A", 1, group = "g"), ex("X", 1), ex("B", 1, group = "g"), ex("C", 1, group = "g")))
-        val mixed = SupersetExercise("A", listOf(SupersetSet(), SupersetSet(link = SupersetLink("g")), SupersetSet(), SupersetSet(link = SupersetLink("g"))))
-        assertEquals("A-ggg Bg", repaired(mixed, ex("B", 1, group = "g")))
-        val slow = SupersetExercise("B", listOf(SupersetSet(link = SupersetLink("g", 30))))
-        assertEquals(listOf(10, 10), Supersets.normalizedLinks(listOf(ex("A", 1, group = "g"), slow)).map { it.single()?.transitionSeconds })
+    @Test fun `groups are repaired after the list changed`() {
+        fun repaired(vararg text: String) = Supersets.normalized(list(*text)).show(text.map { it.take(1) })
+        assertEquals("A. X. B.", repaired("A1:s1", "X1", "B1:s1"))
+        assertEquals("A1 B1 X. C2 D2", repaired("A1:s1", "B1:s1", "X1", "C1:s1", "D1:s1"))
+        assertEquals("A. B1 C1", repaired("A1:s2", "B1:s1", "C1:s1"))
+        assertEquals("A11 B11", repaired("A2:s1", "B2:s1"))
+        // A set put back in the middle of a grouped exercise is grouped too; one before the group is not.
+        val gap = listOf(listOf(SupersetSet(), SupersetSet(group = "s1"), SupersetSet()), listOf(SupersetSet(group = "s1")))
+        assertEquals("A.11 B1", Supersets.normalized(gap).show(listOf("A", "B")))
     }
 
-    @Test fun `the transition is per group and limited`() {
-        val list = listOf(ex("A", 1, group = "g"), ex("B", 1, group = "g"), ex("C", 1, group = "h"), ex("D", 1, group = "h"))
-        assertEquals(listOf(0, 0, 10, 10), Supersets.setTransition(list, "g", 0).map { it.single()?.transitionSeconds })
-        assertFails { Supersets.setTransition(list, "g", 31) }
-        assertFails { SupersetLink("g", -1) }; assertFails { SupersetLink("a b") }
-    }
-
-    @Test fun `a routine made from a record gets whole groups under new ids`() {
-        val midway = SupersetExercise("A", listOf(SupersetSet(completed = true), SupersetSet(completed = true, link = SupersetLink("g", 20))))
-        val record = listOf(midway, ex("B", 1, 1, "g"), ex("C", 1, 1), ex("D", 1, 1, "h"))
-        val links = Supersets.linksForRoutine(record) { "new" }
-        assertEquals(listOf(2, 1, 0, 0), links.map { sets -> sets.count { it?.groupId == "new" } })
-        assertEquals(20, links[0][0]?.transitionSeconds)
-        assertEquals(listOf(null), links[3]) // its partner was never done, so there is nothing to group with
-    }
-
-    @Test fun `the summary counts shared rounds and what one exercise does alone`() {
-        fun summary(vararg sets: Int) = sets.mapIndexed { i, n -> ex("운동${i + 1}", n, group = "g") }.let { Supersets.summary(it, "g") }
-        assertEquals("2라운드 + A 개별 2세트", summary(4, 2).text())
-        assertEquals("2라운드 + 운동2 개별 1세트", summary(2, 3).text { it.name })
-        assertEquals("3라운드", summary(3, 3).text())
-        val three = summary(4, 3, 2)
-        assertEquals("3라운드 + A 개별 1세트", three.text())
-        assertEquals(listOf(listOf(0, 1, 2), listOf(0, 1, 2), listOf(0, 1)), three.roundMembers)
-        assertEquals(SupersetExtra(0, "A", "운동1", 1), three.individual)
-        assertEquals("", Supersets.summary(listOf(ex("A")), "g").text())
+    @Test fun `a routine made from a workout groups whole exercises`() {
+        val day = listOf(listOf(SupersetSet(), SupersetSet(group = "s1")), listOf(SupersetSet(group = "s1")), listOf(SupersetSet()))
+        assertEquals("A11 B1 C.", Supersets.wholeExercises(day).show(listOf("A", "B", "C")))
     }
 }

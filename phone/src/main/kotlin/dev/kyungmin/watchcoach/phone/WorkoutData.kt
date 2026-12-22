@@ -35,6 +35,8 @@ data class PlannedSet(
     var unilateral: dev.kyungmin.watchcoach.core.UnilateralProgress? = null,
     var targetDurationSeconds: Int? = null,
     var durationSeconds: Int? = null,
+    /** Superset group; the exercises on both sides of a closed chain share it. */
+    var superset: String? = null,
 )
 
 fun List<PlannedSet>.workSetLabel(index: Int): String {
@@ -66,6 +68,7 @@ fun MutableList<PlannedSet>.duplicateAfter(index: Int): PlannedSet? {
         gripType = source.gripType,
         restSeconds = source.restSeconds,
         targetDurationSeconds = if (source.completed) source.durationSeconds ?: source.targetDurationSeconds else source.targetDurationSeconds,
+        superset = source.superset,
     )
     add(index + 1, copy)
     return copy

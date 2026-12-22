@@ -30,10 +30,7 @@ sealed interface SetCompletionResult {
 }
 
 object WorkoutSessionReducer {
-    fun nextPendingSet(snapshot: WorkoutSnapshot): PlannedSetSnapshot? = snapshot.plannedSets.firstOrNull {
-        !it.completed && (it.exerciseIndex > snapshot.exerciseIndex ||
-            (it.exerciseIndex == snapshot.exerciseIndex && it.setIndex >= snapshot.setIndex))
-    }
+    fun nextPendingSet(snapshot: WorkoutSnapshot): PlannedSetSnapshot? = Supersets.nextSet(snapshot)
 
     fun advanceAfterRest(snapshot: WorkoutSnapshot, nowMs: Long, skip: Boolean = false): WorkoutSnapshot? {
         // A rest that was paused can still be skipped; skipping also ends the pause.
@@ -106,10 +103,10 @@ object WorkoutSessionReducer {
                     performedReps = if (SetClock.isHold(set)) 0 else event.reps.takeIf { event.repsKnown },
                     repSource = if (SetClock.isHold(set)) SetRepSource.MANUAL else event.repSource.takeIf { event.repsKnown },
                     durationSeconds = if (SetClock.isHold(set) && set.workingStartedAtMs > 0) (SetClock.elapsed(snapshot, set,
-                        event.completedAtMs ?: (event.restEndAtMs - set.restSeconds * 1000L)) / 1000).toInt() else set.durationSeconds,
+                        event.completedAtMs ?: (event.restEndAtMs - Supersets.restSeconds(snapshot, set) * 1000L)) / 1000).toInt() else set.durationSeconds,
                     completed = true,
                     completedDurationMs = if (set.workingStartedAtMs > 0) SetClock.elapsed(snapshot, set,
-                        event.completedAtMs ?: (event.restEndAtMs - set.restSeconds * 1000L)) else set.completedDurationMs,
+                        event.completedAtMs ?: (event.restEndAtMs - Supersets.restSeconds(snapshot, set) * 1000L)) else set.completedDurationMs,
                 )
             } else {
                 set

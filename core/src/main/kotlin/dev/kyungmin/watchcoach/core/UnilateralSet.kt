@@ -140,7 +140,7 @@ object UnilateralSetReducer {
         val candidate = snapshot.copy(plannedSets = snapshot.plannedSets.map { if (it === set) it.copy(unilateral = updated) else it })
         if (action == UnilateralAction.START_OTHER_SIDE) return SetCompletionResult.Applied(candidate)
         return WorkoutSessionReducer.completeSet(candidate, SetCompletionEvent(sessionId, set.exerciseId, set.setIndex,
-            requireNotNull(progress.watchReps), Math.addExact(nowMs, Math.multiplyExact(set.restSeconds.toLong(), 1_000L)), 0,
+            requireNotNull(progress.watchReps), Math.addExact(nowMs, Math.multiplyExact(Supersets.restSeconds(snapshot, set).toLong(), 1_000L)), 0,
             requireNotNull(progress.watchRepSource), setId, attemptId,
             // Without a measurement the arm carries its target only as a placeholder; the set itself stays without a count.
             repsKnown = progress.watchRepSource != SetRepSource.ESTIMATED))

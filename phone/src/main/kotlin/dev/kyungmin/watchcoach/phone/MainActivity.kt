@@ -71,6 +71,7 @@ import dev.kyungmin.watchcoach.core.ExerciseSubstitutes
 import dev.kyungmin.watchcoach.core.ExerciseTaxonomy
 import dev.kyungmin.watchcoach.core.SetInsight
 import dev.kyungmin.watchcoach.core.SubstituteCandidate
+import dev.kyungmin.watchcoach.core.Supersets
 import dev.kyungmin.watchcoach.phone.ui.HistoryUi
 import dev.kyungmin.watchcoach.phone.ui.RecentLogUi
 import dev.kyungmin.watchcoach.phone.ui.HomeActions
@@ -880,6 +881,8 @@ class MainActivity : ComponentActivity() {
             },
             info = { index -> showExerciseInfo(routine.exercises[index].exercise, reload) },
             menu = { index -> showExerciseMenu(routine, index, active, reload) },
+            chains = { routine.exercises.chainStates() },
+            toggleChain = { index -> toggleSupersetChain(routine, index, active) },
             move = { from, to -> moveRoutineExercise(routine, from, to, active, announce = false) },
             moveFinished = { finishRoutineMove(routine) },
             primary = { if (active != null) finishWorkout() else startWorkout(routine) },
@@ -988,8 +991,10 @@ class MainActivity : ComponentActivity() {
             open = { index -> showExercisePreview(freeRoutine(), index) },
             info = { index -> showExerciseInfo(freeExercises[index].exercise, reload) },
             menu = { index -> showExerciseMenu(freeRoutine(), index, null, reload) },
+            chains = { freeExercises.chainStates() },
+            toggleChain = { index -> freeExercises.toggleSuperset(index) },
             move = { from, to -> freeExercises.add(to, freeExercises.removeAt(from)) },
-            moveFinished = { Toast.makeText(this, "순서 변경 완료", Toast.LENGTH_SHORT).show() },
+            moveFinished = { freeExercises.repairSupersets(); Toast.makeText(this, "순서 변경 완료", Toast.LENGTH_SHORT).show() },
             primary = { startWorkout(freeRoutine()) },
             addExercise = { openFreeLibrary() },
         )
@@ -2021,7 +2026,14 @@ class MainActivity : ComponentActivity() {
     private var midRestTotalMs = 0L
     private var midRestShown = false
 
+    /** The next exercise of the running group, when the rest now running leads there. */
+    private fun supersetPageAhead(workout: ActiveWorkout): Int? {
+        val group = workout.routine.exercises.getOrNull(workout.exerciseIndex)?.sets?.lastOrNull()?.superset ?: return null
+        return nextWorkoutTarget(workout)?.takeIf { it.superset == group && it.exerciseIndex != workout.exerciseIndex }?.exerciseIndex
+    }
+
     /**
+     * In a superset the page moves to the next exercise as soon as the rest starts.
      * After an exercise's last set, the page moves to the next exercise once half of the rest has passed, so the
      * second half is spent looking at what comes next. Half of the rest as it started: +/- changes do not move it.
      * Once per rest, and never while the user is browsing another page; the rest itself is untouched.
@@ -2033,8 +2045,15 @@ class MainActivity : ComponentActivity() {
             midRestTotalMs = (activeRestEndAtMs - activeRestStartAtMs).coerceAtLeast(0L)
             midRestShown = false
         }
-        if (midRestShown || workout.restingPageIndex != null || System.currentTimeMillis() < activeRestStartAtMs + midRestTotalMs / 2) return
+        if (midRestShown || workout.restingPageIndex != null) return
+        val ahead = supersetPageAhead(workout)
+        if (ahead == null && System.currentTimeMillis() < activeRestStartAtMs + midRestTotalMs / 2) return
         midRestShown = true
+        if (ahead != null) {
+            workout.restingPageIndex = ahead
+            bumpWorkoutUi()
+            return
+        }
         val exercises = workout.routine.exercises
         val current = exercises.getOrNull(workout.exerciseIndex) ?: return
         if (current.sets.any { !it.completed }) return
@@ -2264,9 +2283,19 @@ class MainActivity : ComponentActivity() {
     /** Replaces the not-yet-started sets of an exercise with what was done last time. */
     private fun loadLastSets(item: RoutineExercise, last: ExerciseLog) {
         if (item.sets.any { it.completed }) return
+        val group = item.sets.lastOrNull()?.superset
         item.sets.clear()
         last.sets.forEach { item.sets += PlannedSet(it.weightKg, it.targetReps ?: it.reps,
-            setType = if (it.isWarmup) SetType.WARMUP else SetType.NORMAL, targetDurationSeconds = it.targetDurationSeconds) }
+            setType = if (it.isWarmup) SetType.WARMUP else SetType.NORMAL, targetDurationSeconds = it.targetDurationSeconds, superset = group) }
+    }
+
+    /** The rest after a grouped set and whether a running one is only a move; null leaves it to the exercise's own rest. */
+    private fun supersetRest(workout: ActiveWorkout): Pair<Int, Boolean>? {
+        if (workout.routine.exercises.none { item -> item.sets.any { it.superset != null } }) return null
+        val snapshot = workoutSnapshot(workout)
+        val resting = activeRestEndAtMs > 0L || pausedRestRemainingMs > 0L
+        val set = if (resting) Supersets.restingSet(snapshot) else WorkoutSessionReducer.nextPendingSet(snapshot)
+        return set?.takeIf { it.superset != null }?.let { Supersets.restSeconds(snapshot, it) to (resting && Supersets.isMove(snapshot, it)) }
     }
 
     private fun buildWorkoutModel(workout: ActiveWorkout): WorkoutUiModel {
@@ -2277,6 +2306,7 @@ class MainActivity : ComponentActivity() {
             val weight = target.weightKg?.let { "${formatActiveWeight(it, usesPounds(workout, target.exerciseId))}${if (usesPounds(workout, target.exerciseId)) "lb" else "kg"} × " }.orEmpty()
             "다음: ${target.exerciseName} $setLabel · $weight${if (target.exerciseKind == ExerciseKind.HOLD) HoldExercise.time(target.targetDurationSeconds ?: 30) else "${target.targetReps}회"}"
         }
+        val supersetRest = if (activeWorkout === workout) supersetRest(workout) else null
         val clockNow = System.currentTimeMillis()
         // Read through a separate store: drawing must not mark a service's commit as seen by this screen, or the next
         // edit would save the older screen state over it instead of being refused.
@@ -2298,6 +2328,8 @@ class MainActivity : ComponentActivity() {
             restEndAtMs = activeRestEndAtMs,
             pausedRestRemainingMs = pausedRestRemainingMs,
             nextSetText = nextText,
+            supersetRestSeconds = supersetRest?.first,
+            supersetMove = supersetRest?.second == true,
             recordBanner = recordBannerFor(workout),
             restingSet = if (activeWorkout === workout && (activeRestEndAtMs > 0L || pausedRestRemainingMs > 0L)) {
                 workout.routine.exercises.flatMapIndexed { exerciseIndex, exercise ->
@@ -2309,7 +2341,7 @@ class MainActivity : ComponentActivity() {
             } else null,
             exercises = workout.routine.exercises.mapIndexed { exerciseIndex, routineExercise ->
                 val currentSet = if (exerciseIndex == workout.exerciseIndex) workout.setIndex
-                else workout.setIndexByExercise[workoutExerciseKey(routineExercise)]
+                else routineExercise.groupedOpenSet() ?: workout.setIndexByExercise[workoutExerciseKey(routineExercise)]
                     ?: routineExercise.sets.indexOfFirst { !it.completed }.coerceAtLeast(0)
                 val last = carryHistory.lastDone(routineExercise.exercise.id, workout.routine.id, exerciseIndex, routineExercise.exercise.equipment)
                 ExerciseUi(
@@ -2318,6 +2350,7 @@ class MainActivity : ComponentActivity() {
                     muscles = routineExercise.exercise.muscles,
                     weighted = routineExercise.exercise.equipment != "맨몸",
                     restSeconds = routineExercise.restSeconds,
+                    superset = routineExercise.sets.lastOrNull()?.superset != null,
                     hold = routineExercise.exercise.kind == ExerciseKind.HOLD,
                     usePounds = usesPounds(workout, routineExercise.exercise.id),
                     viewerLoadKg = routineExercise.sets.getOrNull(currentSet)?.weightKg,
@@ -2635,7 +2668,7 @@ class MainActivity : ComponentActivity() {
             }
             beginWorkoutEdit(workout)
             val source = routineExercise.sets.lastOrNull() ?: newRoutineExercise(routineExercise.exercise).sets.first()
-            routineExercise.sets += PlannedSet(source.weightKg, source.targetReps, gripType = source.gripType, restSeconds = source.restSeconds, targetDurationSeconds = source.targetDurationSeconds)
+            routineExercise.sets += PlannedSet(source.weightKg, source.targetReps, gripType = source.gripType, restSeconds = source.restSeconds, targetDurationSeconds = source.targetDurationSeconds, superset = source.superset)
             if (!persistActiveWorkout(workout)) return
             if (activeWorkout === workout) resyncActiveWorkoutToWatch(workout)
             bumpWorkoutUi()
@@ -2924,7 +2957,6 @@ class MainActivity : ComponentActivity() {
         performedReps: Int,
         expectedRevision: Long,
     ) {
-        val restSeconds = effectiveRestSeconds(routineExercise, setIndex)
         val transaction = sessionStore.completeChecked(
             dev.kyungmin.watchcoach.core.ManualSetCommand(java.util.UUID.randomUUID().toString(), workout.sessionId,
                 routineExercise.exercise.id, setIndex, plannedSet.setId, plannedSet.attemptId,
@@ -2942,6 +2974,8 @@ class MainActivity : ComponentActivity() {
             return
         }
         val saved = requireNotNull(transaction.snapshot)
+        val restSeconds = Supersets.restingSet(saved)?.takeIf { it.superset != null }?.let { Supersets.restSeconds(saved, it) }
+            ?: effectiveRestSeconds(routineExercise, setIndex)
         applySnapshotToWorkout(workout, saved)
         lastCompletedLiveKey = workout.lastCompletedSetKey
         activeRestStartAtMs = if (saved.restEndAtMs > 0) saved.restEndAtMs - restSeconds * 1_000L else 0L
@@ -2985,7 +3019,7 @@ class MainActivity : ComponentActivity() {
         val targetExercise = workout.routine.exercises[index]
         val targetExerciseKey = workoutExerciseKey(targetExercise)
         workout.exerciseIndex = index
-        workout.setIndex = workout.setIndexByExercise[targetExerciseKey]
+        workout.setIndex = (targetExercise.groupedOpenSet() ?: workout.setIndexByExercise[targetExerciseKey])
             ?.coerceIn(0, targetExercise.sets.lastIndex.coerceAtLeast(0)) ?: 0
         workout.selectedEditSetIndex = workout.selectedSetIndexByExercise[targetExerciseKey]
             ?.coerceIn(0, targetExercise.sets.lastIndex.coerceAtLeast(0)) ?: workout.setIndex
@@ -3178,7 +3212,8 @@ class MainActivity : ComponentActivity() {
         showSheet { dismiss ->
             var type by remember { mutableStateOf(initialType) }
             var rpe by remember { mutableStateOf(initialRpe) }
-            val quickTypes = listOf("일반", "웜업", "슈퍼", "드랍", "실패", "보조")
+            // Supersets are made with the chain between exercises; the old label only stays where a set already has it.
+            val quickTypes = listOf("일반", "웜업", "슈퍼", "드랍", "실패", "보조").filter { it != "슈퍼" || initialType == SetType.SUPER }
             val quickRpe = listOf("6", "7", "8", "9", "10")
             val typeNotes = mapOf("일반" to "기본 작업 세트", "웜업" to "근육을 준비하기 위한 워밍업", "슈퍼" to "두 운동을 쉬지 않고 연속으로", "드랍" to "휴식 없이 무게를 낮춰 이어서", "실패" to "실패까지 간 세트", "보조" to "도움을 받아 끝낸 세트")
             val rpeNotes = mapOf("10" to "더는 불가", "9.5" to "1개 정도 더 가능할 듯", "9" to "확실히 1개 더 가능", "8.5" to "아마 2개 더 가능", "8" to "확실히 2개 더 가능", "7" to "꽤 할 만함", "6" to "웜업 수준")
@@ -3542,6 +3577,29 @@ class MainActivity : ComponentActivity() {
         if (announce) Toast.makeText(this, "순서 변경 완료", Toast.LENGTH_SHORT).show()
     }
 
+    /** One tap on the chain between two exercises. Returns the new order of the list, or null when it was not saved. */
+    private fun toggleSupersetChain(routine: WorkoutRoutine, index: Int, active: ActiveWorkout?): List<Int>? {
+        if (routine.exercises.chainStates().getOrNull(index) == null) return null
+        val workout = active?.takeIf { it.routine === routine }
+        workout?.let(::beginWorkoutEdit)
+        val before = routine.exercises.toList()
+        val links = before.supersetSets().map { sets -> sets.map { it.group } }
+        val order = routine.exercises.toggleSuperset(index, workout?.exerciseIndex,
+            resting = workout != null && (activeRestEndAtMs > 0L || pausedRestRemainingMs > 0L)) ?: return null
+        workout?.let {
+            order.indexOf(it.exerciseIndex).takeIf { i -> i >= 0 }?.let { i -> it.exerciseIndex = i }
+            // Let the rest page follow the new next exercise.
+            it.restingPageIndex = null
+            midRestStartAtMs = 0L
+        }
+        if (routines.any { it === routine } && !saveRoutineLibrary()) {
+            before.forEachIndexed { i, item -> routine.exercises[i] = item }
+            before.applySupersets(links)
+            return null
+        }
+        return order.takeIf { commitRunningRoutineEdit(routine) }
+    }
+
     private fun finishRoutineMove(routine: WorkoutRoutine) {
         if (!commitRunningRoutineEdit(routine)) return
         if (routines.any { it === routine } && !saveRoutineLibrary()) return
@@ -3570,6 +3628,8 @@ class MainActivity : ComponentActivity() {
         }
         // No "are you sure": remove right away and leave a short window to take it back.
         val removed = routine.exercises[index]
+        val removedGroup = removed.sets.lastOrNull()?.superset
+        val partners = routine.exercises.flatMap { it.sets }.filter { removedGroup != null && it.superset == removedGroup }.map { it.setId }.toSet()
         val runningBeforeRemoval = activeWorkout?.takeIf { it.routine === routine }
         val removedBrowsedPage = runningBeforeRemoval?.restingPageIndex == index
         runningBeforeRemoval?.let(::beginWorkoutEdit)
@@ -3592,6 +3652,7 @@ class MainActivity : ComponentActivity() {
         if (routines.any { it === routine } && !saveRoutineLibrary()) {
             // Not saved: put it back rather than offer an undo for a removal the file never got.
             routine.exercises.add(index, removed)
+            routine.exercises.relink(partners, removedGroup)
             onReturn(); return
         }
         if (!commitRunningRoutineEdit(routine)) { onReturn(); return }
@@ -3602,6 +3663,7 @@ class MainActivity : ComponentActivity() {
             val currentPage = running?.restingPageIndex?.let { routine.exercises.getOrNull(it) }
             running?.let(::beginWorkoutEdit)
             routine.exercises.add(index.coerceAtMost(routine.exercises.size), removed)
+            routine.exercises.relink(partners, removedGroup)
             running?.let { workout ->
                 currentExercise?.let { current -> workout.exerciseIndex = routine.exercises.indexOfFirst { it === current } }
                 val page = currentPage ?: removed.takeIf { removedBrowsedPage &&
@@ -3644,7 +3706,7 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, "완료한 세트가 있는 운동은 대체할 수 없습니다", Toast.LENGTH_SHORT).show()
             return false
         }
-        val next = newRoutineExercise(replacement).copy(restSeconds = previous.restSeconds)
+        val next = newRoutineExercise(replacement).copy(restSeconds = previous.restSeconds).takingSupersetOf(previous)
         if (running != null) {
             beginWorkoutEdit(running)
             previous.sets.forEachIndexed { setIndex, set ->
@@ -3692,7 +3754,7 @@ class MainActivity : ComponentActivity() {
                     routine.exercises.replaceAll { item ->
                         WorkoutData.retiredExerciseReplacements[item.exercise.id]
                             ?.let { id -> WorkoutData.catalog.firstOrNull { it.id == id } }
-                            ?.let { newRoutineExercise(it).copy(restSeconds = item.restSeconds) } ?: item
+                            ?.let { newRoutineExercise(it).copy(restSeconds = item.restSeconds).takingSupersetOf(item) } ?: item
                     }
                 }
                 WorkoutData.catalog.removeAll { it.id !in WorkoutData.builtInExerciseIds }
@@ -3712,7 +3774,7 @@ class MainActivity : ComponentActivity() {
     private fun saveRoutineLibrary(
         plans: List<WorkoutRoutine> = routines,
         customExercises: List<ExerciseDefinition> = customExercises(),
-    ): Boolean = routineLibraryStore.save(RoutineLibrary(plans, customExercises)).onFailure {
+    ): Boolean = routineLibraryStore.save(RoutineLibrary(plans.onEach { it.exercises.repairSupersets() }, customExercises)).onFailure {
         Log.e(EVENT_TAG, "routine library save failed; previous file retained", it)
         Toast.makeText(this, "루틴·운동 저장 실패. 이전 저장 데이터는 유지됩니다.", Toast.LENGTH_LONG).show()
     }.isSuccess
@@ -4141,6 +4203,7 @@ class MainActivity : ComponentActivity() {
                     attemptId = set.attemptId,
                     identityRequired = set.identityRequired,
                     unilateral = set.unilateral ?: dev.kyungmin.watchcoach.core.UnilateralExercises.initial(exercise.exercise.id, set.completed),
+                    superset = set.superset,
                 )
             }
         },
@@ -4161,6 +4224,7 @@ class MainActivity : ComponentActivity() {
 
     private fun persistActiveWorkout(workout: ActiveWorkout): Boolean {
         val saved = runCatching {
+            workout.routine.exercises.repairSupersets()
             if (previewWorkout === workout && activeWorkout !== workout) {
                 workoutSnapshot(workout) // Validate preview edits before saving the library too.
                 return@runCatching if (routines.any { it === workout.routine }) saveRoutineLibrary() else true
@@ -4218,7 +4282,8 @@ class MainActivity : ComponentActivity() {
             System.currentTimeMillis(),
         )
         if (snapshot.phase == WorkoutPhase.RESTING && snapshot.restEndAtMs > 0L) {
-            val restSeconds = routine.exercises.getOrNull(snapshot.exerciseIndex)?.restSeconds ?: 0
+            val restSeconds = Supersets.restingSet(snapshot)?.takeIf { it.superset != null }?.let { Supersets.restSeconds(snapshot, it) }
+                ?: routine.exercises.getOrNull(snapshot.exerciseIndex)?.restSeconds ?: 0
             activeRestStartAtMs = snapshot.restEndAtMs - restSeconds * 1_000L
         }
         val (restoredExerciseIndex, restoredSetIndex) = restoredCursor(snapshot, routine)
@@ -4285,6 +4350,7 @@ class MainActivity : ComponentActivity() {
                 attemptId = savedSet.attemptId.ifBlank { SetIdentity.migratedId(snapshot.sessionId, savedSet.exerciseIndex, savedSet.setIndex, true) }
                 identityRequired = savedSet.identityRequired
                 setType = SetType.fromStorage(savedSet.setType)
+                superset = savedSet.superset
                 if (savedSet.exerciseName.isNotBlank()) restSeconds = savedSet.restOverrideSeconds
             }
         }
@@ -4302,7 +4368,7 @@ class MainActivity : ComponentActivity() {
         activeRestStartAtMs = if (snapshot.restEndAtMs > 0L) {
             val completedRest = snapshot.plannedSets.firstOrNull {
                 SetIdentity.completionKey(snapshot.sessionId, it) == snapshot.lastCompletedSetKey
-            }?.restSeconds ?: 90
+            }?.let { Supersets.restSeconds(snapshot, it) } ?: 90
             snapshot.restEndAtMs - completedRest * 1_000L
         } else 0L
         workout.lastSequence = snapshot.lastSequence

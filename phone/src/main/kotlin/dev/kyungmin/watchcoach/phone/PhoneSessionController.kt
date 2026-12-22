@@ -130,7 +130,7 @@ class PhoneSessionController(private val store: SessionStore, private val send: 
         return before.copy(plannedSets = normalized, setIndex = cursor,
             performedReps = normalized.groupBy { it.exerciseId }.mapValues { (_, group) ->
                 group.filter { it.completed }.sumOf { it.performedReps ?: 0 }
-            })
+            }).withRepairedSupersets()
     }
 
     fun receiveManual(payload: String, nowMs: Long): Result<ManualSetApplication> = runCatching {
@@ -143,7 +143,7 @@ class PhoneSessionController(private val store: SessionStore, private val send: 
             val snapshot = requireNotNull(applied.snapshot)
             val set = SetIdentity.resolve(snapshot, command.exerciseId, command.setIndex, command.setId, command.attemptId)!!
             if (snapshot.paused) resync().getOrThrow()
-            else send(WearSync.PATH_COMMAND, command(snapshot, "REST", set.restSeconds))
+            else send(WearSync.PATH_COMMAND, command(snapshot, "REST", Supersets.restSeconds(snapshot, set)))
         }
         applied
     }
@@ -165,7 +165,7 @@ class PhoneSessionController(private val store: SessionStore, private val send: 
             Log.i("WatchCoachEvent", WatchCoachEventTrace.format(WatchCoachEventMarker.SNAPSHOT_SAVED, event.sessionId, event.exerciseId, event.setIndex))
             val completed = SetIdentity.resolve(result.snapshot, event.exerciseId, event.setIndex, event.setId, event.attemptId)!!
             if (result.snapshot.paused || result.snapshot.phase != WorkoutPhase.RESTING) resync().getOrThrow()
-            else send(WearSync.PATH_COMMAND, command(result.snapshot, "REST", completed.restSeconds))
+            else send(WearSync.PATH_COMMAND, command(result.snapshot, "REST", Supersets.restSeconds(result.snapshot, completed)))
             Log.i("WatchCoachEvent", WatchCoachEventTrace.format(WatchCoachEventMarker.REST_COMMAND_SENT, event.sessionId, event.exerciseId, event.setIndex,
                 detail = if (result.snapshot.paused) "command=SYNC_PAUSED" else if (result.snapshot.phase != WorkoutPhase.RESTING) "command=SYNC_UNILATERAL" else "command=REST"))
         } else if (result is SetCompletionResult.Rejected) {
@@ -203,9 +203,9 @@ class PhoneSessionController(private val store: SessionStore, private val send: 
         }
         val restSeconds = snapshot.plannedSets.firstOrNull {
             SetIdentity.completionKey(snapshot.sessionId, it) == snapshot.lastCompletedSetKey
-        }?.restSeconds ?: target?.restSeconds ?: 90
+        }?.let { Supersets.restSeconds(snapshot, it) } ?: target?.restSeconds ?: 90
         val fields = WearSync.parse(command(snapshot, "SYNC",
-            if (snapshot.phase == WorkoutPhase.RESTING || snapshot.pausedRestRemainingMs > 0) restSeconds else target?.restSeconds ?: 90)).toMutableList()
+            if (snapshot.phase == WorkoutPhase.RESTING || snapshot.pausedRestRemainingMs > 0) restSeconds else target?.let { Supersets.restSeconds(snapshot, it) } ?: 90)).toMutableList()
         while (fields.size < 13) fields.add("")
         fields[10] = "0"
         fields[11] = snapshot.phase.name
@@ -230,7 +230,8 @@ class PhoneSessionController(private val store: SessionStore, private val send: 
     fun advanceRest(nowMs: Long, skip: Boolean = false, expectedSessionId: String? = null): Result<WorkoutSnapshot?> = runCatching {
         val auto = if (skip) null else store.advanceOtherSide(nowMs).getOrThrow()
         if (auto != null) {
-            send(WearSync.PATH_COMMAND, command(auto, "REST"))
+            send(WearSync.PATH_COMMAND, command(auto, "REST",
+                Supersets.restingSet(auto)?.takeIf { it.superset != null }?.let { Supersets.restSeconds(auto, it) }))
             return@runCatching auto
         }
         val next = store.advanceAfterRest(nowMs, skip, expectedSessionId).getOrThrow() ?: return@runCatching null
@@ -245,7 +246,7 @@ class PhoneSessionController(private val store: SessionStore, private val send: 
             if (target == null && type == "SET") return WearSync.command("COMPLETE", snapshot.sessionId, "", 0, 0)
             return WearSync.withSetClock(WearSync.withUnilateral(WearSync.withRestVersion(WearSync.richCommand(type, snapshot.sessionId, target?.exerciseId.orEmpty(),
                 target?.exerciseName?.ifBlank { target.exerciseId } ?: "운동 완료", target?.setIndex ?: 0,
-                target?.targetReps ?: 1, target?.weightKg, restSeconds ?: target?.restSeconds ?: 0,
+                target?.targetReps ?: 1, target?.weightKg, restSeconds ?: target?.let { Supersets.restSeconds(snapshot, it) } ?: 0,
                 snapshot.restEndAtMs, target?.setId.orEmpty(), target?.attemptId.orEmpty()), snapshot.restRev, snapshot.watchRestSeq), target?.unilateral), snapshot, System.currentTimeMillis())
         }
     }

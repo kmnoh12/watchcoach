@@ -84,7 +84,7 @@ object SetClock {
         val set = WorkoutSessionReducer.nextPendingSet(snapshot) ?: return null
         if (set.unilateral != null) return UnilateralSetReducer.autoComplete(snapshot, nowMs)
         val result = WorkoutSessionReducer.completeSet(snapshot, SetCompletionEvent(snapshot.sessionId, set.exerciseId, set.setIndex,
-            set.targetReps, nowMs + set.restSeconds * 1000L, 0, SetRepSource.ESTIMATED, set.setId, set.attemptId, completedAtMs = nowMs))
+            set.targetReps, nowMs + Supersets.restSeconds(snapshot, set) * 1000L, 0, SetRepSource.ESTIMATED, set.setId, set.attemptId, completedAtMs = nowMs))
         return (result as? SetCompletionResult.Applied)?.snapshot
     }
 }

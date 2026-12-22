@@ -225,7 +225,7 @@ internal class ProgressionPlanStore(private val context: Context) {
 
     private fun repairedSets(item: RoutineExercise, history: List<ExerciseLog>): MutableList<PlannedSet> {
         val fresh = ExerciseDefaults.newExercise(item.exercise, UserProfileStore(context).deviceProfile()?.profile, history)
-        if (fresh.sets.map { it.setType } != item.sets.map { it.setType }) return fresh.sets
+        if (fresh.sets.map { it.setType } != item.sets.map { it.setType }) return fresh.takingSupersetOf(item).sets
         return fresh.sets.zip(item.sets).mapTo(mutableListOf()) { (target, old) ->
             old.copy(weightKg = target.weightKg, targetReps = target.targetReps)
         }

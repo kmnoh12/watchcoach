@@ -161,6 +161,7 @@ fun ActiveWorkoutScreen(
     }
     val activeIndex = model.exerciseIndex.coerceIn(0, model.exercises.lastIndex.coerceAtLeast(0))
     val current = model.exercises.getOrNull(activeIndex)
+    val idleRestSeconds = model.supersetRestSeconds ?: current?.restSeconds ?: 0
 
     val pager = rememberPagerState(initialPage = activeIndex) { model.exercises.size }
     // A running set owns the screen: paging is ignored so its count and the rest timer carry on untouched.
@@ -225,7 +226,14 @@ fun ActiveWorkoutScreen(
     val viewerOverlay: @Composable BoxScope.(() -> Float) -> Unit = { collapse ->
         current?.let { exercise ->
             Column(Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = 10.dp, end = 54.dp)) {
-                Text(exercise.name, color = KColors.White, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(exercise.name, color = KColors.White, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                        modifier = Modifier.weight(1f, fill = false))
+                    if (exercise.superset) {
+                        Spacer(Modifier.width(6.dp))
+                        KIcon(KIcon.Link, KColors.Accent, size = 18.dp, contentDescription = "슈퍼세트")
+                    }
+                }
                 Text(
                     exercise.muscles, color = KColors.Soft, fontSize = 12.sp, maxLines = 1,
                     modifier = Modifier.graphicsLayer { alpha = 1f - collapse() },
@@ -317,12 +325,12 @@ fun ActiveWorkoutScreen(
             if (editing != null && landscape) {
                 // Landscape keypad: the rest strip stands upright between the set list and the keypad instead (see below).
             } else if (editing != null) {
-                RestStrip(rest, current?.restSeconds ?: 0, onExpand = { if (closeEditor()) restExpanded = true })
+                RestStrip(rest, idleRestSeconds, onExpand = { if (closeEditor()) restExpanded = true })
             } else {
                 RestBar(
                     rest = rest,
                     progress = { preciseRest.fraction },
-                    idleSeconds = current?.restSeconds ?: 0,
+                    idleSeconds = idleRestSeconds,
                     paused = model.paused,
                     onExpand = { if (closeEditor()) restExpanded = true },
                     onAdjust = actions::onAdjustRest,
@@ -437,7 +445,7 @@ fun ActiveWorkoutScreen(
                         ) {
                             // Reads bottom to top, like the label on a book spine.
                             Text(
-                                "휴식 ${if (rest.resting || rest.pausedRest) rest.leftSeconds else (current?.restSeconds ?: 0)}초",
+                                "휴식 ${if (rest.resting || rest.pausedRest) rest.leftSeconds else idleRestSeconds}초",
                                 color = if (rest.resting) KColors.Sage else KColors.Soft,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
@@ -508,7 +516,7 @@ fun ActiveWorkoutScreen(
 
         // Last seconds of rest: drop in the next-set banner.
         AnimatedVisibility(
-            visible = showNextSet && model.nextSetText != null && !restExpanded,
+            visible = showNextSet && model.nextSetText != null && !restExpanded && !model.supersetMove,
             enter = slideInVertically(Motion.panel()) { -it },
             exit = slideOutVertically(Motion.panel()) { -it },
         ) {
@@ -530,7 +538,7 @@ fun ActiveWorkoutScreen(
                 ExpandedRestPanel(
                     rest = rest,
                     progress = { preciseRest.fraction },
-                    idleSeconds = current?.restSeconds ?: 0,
+                    idleSeconds = idleRestSeconds,
                     nextSetText = model.nextSetText,
                     completedSet = model.restingSet?.let { (page, index) ->
                         model.exercises.getOrNull(page)?.let { exercise ->

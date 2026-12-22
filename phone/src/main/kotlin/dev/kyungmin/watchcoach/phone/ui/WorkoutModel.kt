@@ -22,6 +22,10 @@ data class WorkoutUiModel(
     val pausedSetClockMs: Long? = null,
     val holdElapsedMs: Long? = null,
     val holdReadAtMs: Long = 0,
+    /** Length of the rest running now, or of the one after the current set, when that set is in a superset. */
+    val supersetRestSeconds: Int? = null,
+    /** The rest running now is only the move to the next exercise of the superset, whose page is already open. */
+    val supersetMove: Boolean = false,
 )
 
 data class ExerciseUi(
@@ -44,6 +48,7 @@ data class ExerciseUi(
     /** This exercise shows and takes weights in pounds; storage stays in kilograms. */
     val usePounds: Boolean = false,
     val viewerLoadKg: Double? = null,
+    val superset: Boolean = false,
 )
 
 /** What last time looked like and what to try next, for one exercise. */

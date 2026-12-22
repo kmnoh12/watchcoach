@@ -108,6 +108,8 @@ internal class RoutineLibraryStore(
                     put("setType", set.setType.storageValue); put("gripType", set.gripType)
                     put("rpe", set.rpe ?: JSONObject.NULL); put("restSeconds", set.restSeconds ?: JSONObject.NULL)
                     put("setId", set.setId); put("attemptId", set.attemptId); put("identityRequired", set.identityRequired)
+                    // Only written for a grouped set: files without groups stay as they were, and an older app ignores it.
+                    set.superset?.let { put("superset", it) }
                     // Routine plans do not carry session completion or measured results.
                 } }))
             } }))
@@ -141,6 +143,7 @@ internal class RoutineLibraryStore(
                                 setId = set.requiredString("setId"), attemptId = set.requiredString("attemptId"),
                                 identityRequired = set.getBoolean("identityRequired"),
                                 targetDurationSeconds = if (set.isNull("targetDurationSeconds")) null else set.getInt("targetDurationSeconds"),
+                                superset = dev.kyungmin.watchcoach.core.Supersets.readId(set.opt("superset") as? String),
                             )
                         }.toMutableList(), item.getInt("restSeconds"))
                 }.toMutableList(),

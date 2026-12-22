@@ -63,7 +63,7 @@ data class RestClock(val resting: Boolean, val pausedRest: Boolean, val leftMs: 
                 RestClock(true, false, (model.restEndAtMs - now).coerceAtLeast(0L), total)
             }
             model.pausedRestRemainingMs > 0L -> {
-                val total = (model.exercises.getOrNull(model.exerciseIndex)?.restSeconds ?: 0) * 1000L
+                val total = (model.supersetRestSeconds ?: model.exercises.getOrNull(model.exerciseIndex)?.restSeconds ?: 0) * 1000L
                 RestClock(false, true, model.pausedRestRemainingMs, total.coerceAtLeast(model.pausedRestRemainingMs))
             }
             else -> RestClock(false, false, 0L, 0L)

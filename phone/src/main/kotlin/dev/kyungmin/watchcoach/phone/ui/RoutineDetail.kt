@@ -34,7 +34,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
@@ -72,10 +77,17 @@ class RoutineDetailActions(
     val moveFinished: () -> Unit,
     val primary: () -> Unit,
     val addExercise: () -> Unit,
+    /** One entry per gap between two rows: linked, open, or null where nothing can be linked. */
+    val chains: () -> List<Boolean?> = { emptyList() },
+    /** Links or unlinks the rows around gap [index]; returns the old positions in their new order, null if refused. */
+    val toggleChain: (index: Int) -> List<Int>? = { null },
 )
 
 private val RowHeight = 66.dp
 private val RowStride = 74.dp
+/** Middle of the gap between two pictures, measured from the top of the lower row. */
+private val ChainCenter = (-4).dp
+private val ChainTouch = 40.dp
 
 @Composable
 fun RoutineDetailScreen(
@@ -96,6 +108,7 @@ fun RoutineDetailScreen(
     onMore: (() -> Unit)? = null,
 ) {
     val list = remember { mutableStateListOf<RoutineRowUi>().apply { addAll(rows) } }
+    var chains by remember { mutableStateOf(actions.chains()) }
     var draggedKey by remember { mutableStateOf<Int?>(null) }
     var dragOffset by remember { mutableFloatStateOf(0f) }
     var moved by remember { mutableStateOf(false) }
@@ -149,6 +162,9 @@ fun RoutineDetailScreen(
             }
             itemsIndexed(list, key = { _, row -> row.key }) { index, row ->
                 val dragging = draggedKey == row.key
+                val above = chains.getOrNull(index - 1)
+                val linkedAbove = above == true
+                val linkedBelow = chains.getOrNull(index) == true
                 val lift by animateFloatAsState(if (dragging) 1.03f else 1f, Motion.ui(), label = "lift")
                 Box(
                     Modifier
@@ -158,7 +174,8 @@ fun RoutineDetailScreen(
                         .graphicsLayer { if (dragging) translationY = dragOffset }
                         .scale(lift)
                         .alpha(if (dragging) 0.85f else 1f)
-                        .drawBehind { if (!dragging) drawLine(KColors.Hairline, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 1f) },
+                        .drawBehind { if (!dragging) drawSupersetPanel(linkedAbove, linkedBelow) }
+                        .drawBehind { if (!dragging && !linkedBelow) drawLine(KColors.Hairline, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 1f) },
                 ) {
                     ExerciseRow(
                         row = row,
@@ -187,6 +204,7 @@ fun RoutineDetailScreen(
                                     if (step != 0 && to in list.indices) {
                                         list.add(to, list.removeAt(from))
                                         actions.move(from, to)
+                                        chains = actions.chains()
                                         dragOffset -= step * stridePx
                                         moved = true
                                     } else if (step != 0 && abs(dragOffset) > stridePx) {
@@ -196,18 +214,32 @@ fun RoutineDetailScreen(
                                 onDragEnd = {
                                     draggedKey = null
                                     dragOffset = 0f
-                                    if (moved) actions.moveFinished()
+                                    if (moved) { actions.moveFinished(); chains = actions.chains() }
                                     moved = false
                                 },
                                 onDragCancel = {
                                     draggedKey = null
                                     dragOffset = 0f
-                                    if (moved) actions.moveFinished()
+                                    if (moved) { actions.moveFinished(); chains = actions.chains() }
                                     moved = false
                                 },
                             )
                         },
                     )
+                    if (above != null && draggedKey == null) {
+                        Chain(
+                            linked = above,
+                            description = "${list[index - 1].name}, ${row.name} " + if (above) "묶음 풀기" else "묶기",
+                            modifier = Modifier.align(Alignment.TopStart).offset(x = 33.dp - ChainTouch / 2, y = ChainCenter - ChainTouch / 2),
+                        ) {
+                            val at = list.indexOfFirst { it.key == row.key } - 1
+                            actions.toggleChain(at)?.let { order ->
+                                val before = list.toList()
+                                order.forEachIndexed { slot, old -> if (list[slot] !== before[old]) list[slot] = before[old] }
+                            }
+                            chains = actions.chains()
+                        }
+                    }
                 }
             }
         }
@@ -232,6 +264,31 @@ fun RoutineDetailScreen(
                 actions.addExercise,
             )
         }
+    }
+}
+
+/** The one-tap link between two neighbouring exercises, sitting between their pictures. */
+@Composable
+private fun Chain(linked: Boolean, description: String, modifier: Modifier, onTap: () -> Unit) {
+    Box(modifier.size(ChainTouch).tapClickable(onTap), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(24.dp).clip(KShape.Control).background(if (linked) KColors.AccentWash else KColors.SurfaceRaised)
+                .border(1.dp, if (linked) KColors.Accent else KColors.Bg, KShape.Control),
+            contentAlignment = Alignment.Center,
+        ) {
+            KIcon(KIcon.Link, if (linked) KColors.Accent else KColors.Soft, size = 16.dp, contentDescription = description)
+        }
+    }
+}
+
+/** One panel behind the rows of a superset: square where it runs on to the next row. */
+private fun DrawScope.drawSupersetPanel(linkedAbove: Boolean, linkedBelow: Boolean) {
+    if (!linkedAbove && !linkedBelow) return
+    val radius = 10.dp.toPx()
+    val top = if (linkedAbove) -radius else 0f
+    val bottom = if (linkedBelow) size.height + radius else RowHeight.toPx()
+    clipRect(top = 0f, bottom = size.height, left = 0f, right = size.width) {
+        drawRoundRect(KColors.Surface, Offset(0f, top), Size(size.width, bottom - top), CornerRadius(radius))
     }
 }
 

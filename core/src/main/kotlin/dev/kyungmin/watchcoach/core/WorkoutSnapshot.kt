@@ -58,7 +58,7 @@ data class PlannedSetSnapshot(
     val targetDurationSeconds: Int? = if (exerciseKind == ExerciseKind.HOLD) 30 else null,
     val durationSeconds: Int? = null,
     /** The superset group this set belongs to; null follows the ordinary exercise order. */
-    val superset: SupersetLink? = null,
+    val superset: String? = null,
 )
 
 data class WorkoutSnapshot(
@@ -168,7 +168,7 @@ object WorkoutSnapshotCodec {
                 data.writeLong(set.setTimerAdjustmentMs)
                 data.writeString(set.exerciseKind.name)
                 data.writeInt(set.targetDurationSeconds ?: -1); data.writeInt(set.durationSeconds ?: -1)
-                if (grouped) data.writeString(set.superset?.encode().orEmpty())
+                if (grouped) data.writeString(set.superset.orEmpty())
             }
             data.writeInt(snapshot.performedReps.size)
             snapshot.performedReps.toSortedMap().forEach { (exerciseId, reps) ->
@@ -242,7 +242,7 @@ object WorkoutSnapshotCodec {
                         setTimerLimitMs = data.readLong().takeIf { it >= 0 }, setTimerAdjustmentMs = data.readLong()) else set }
                     .let { set -> if (schemaVersion >= 10) set.copy(exerciseKind = ExerciseKind.valueOf(data.readString()),
                         targetDurationSeconds = data.readInt().takeIf { it >= 0 }, durationSeconds = data.readInt().takeIf { it >= 0 }) else set.copy(exerciseKind = ExerciseKind.RESISTANCE, targetDurationSeconds = null) }
-                    .let { set -> if (schemaVersion >= 11) set.copy(superset = SupersetLink.decode(data.readString())) else set }
+                    .let { set -> if (schemaVersion >= 11) set.copy(superset = Supersets.readId(data.readString())) else set }
             }
             val performedReps = buildMap {
                 repeat(data.readCount("performed reps")) {
