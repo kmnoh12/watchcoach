@@ -57,6 +57,8 @@ data class PlannedSetSnapshot(
     val exerciseKind: ExerciseKind = HoldExercise.kind(exerciseId),
     val targetDurationSeconds: Int? = if (exerciseKind == ExerciseKind.HOLD) 30 else null,
     val durationSeconds: Int? = null,
+    /** The superset group this set belongs to; null follows the ordinary exercise order. */
+    val superset: SupersetLink? = null,
 )
 
 data class WorkoutSnapshot(
@@ -117,7 +119,7 @@ data class WorkoutSnapshot(
     }
 
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 10
+        const val CURRENT_SCHEMA_VERSION = 11
         internal const val MAX_COLLECTION_SIZE = 10_000
     }
 }
@@ -125,12 +127,15 @@ data class WorkoutSnapshot(
 object WorkoutSnapshotCodec {
     private const val MAGIC = 0x4B435331 // KCS1
     private const val MAX_STRING_BYTES = 64 * 1024
+    private const val UNGROUPED_SCHEMA_VERSION = 10
 
+    /** Only a plan with groups is written in the newer layout; any other stays readable by older app versions. */
     fun encode(snapshot: WorkoutSnapshot): String {
+        val grouped = snapshot.plannedSets.any { it.superset != null }
         val output = ByteArrayOutputStream()
         DataOutputStream(output).use { data ->
             data.writeInt(MAGIC)
-            data.writeInt(snapshot.schemaVersion)
+            data.writeInt(if (grouped) snapshot.schemaVersion else UNGROUPED_SCHEMA_VERSION)
             data.writeString(snapshot.sessionId)
             data.writeString(snapshot.routineId)
             data.writeInt(snapshot.exerciseIndex)
@@ -163,6 +168,7 @@ object WorkoutSnapshotCodec {
                 data.writeLong(set.setTimerAdjustmentMs)
                 data.writeString(set.exerciseKind.name)
                 data.writeInt(set.targetDurationSeconds ?: -1); data.writeInt(set.durationSeconds ?: -1)
+                if (grouped) data.writeString(set.superset?.encode().orEmpty())
             }
             data.writeInt(snapshot.performedReps.size)
             snapshot.performedReps.toSortedMap().forEach { (exerciseId, reps) ->
@@ -236,6 +242,7 @@ object WorkoutSnapshotCodec {
                         setTimerLimitMs = data.readLong().takeIf { it >= 0 }, setTimerAdjustmentMs = data.readLong()) else set }
                     .let { set -> if (schemaVersion >= 10) set.copy(exerciseKind = ExerciseKind.valueOf(data.readString()),
                         targetDurationSeconds = data.readInt().takeIf { it >= 0 }, durationSeconds = data.readInt().takeIf { it >= 0 }) else set.copy(exerciseKind = ExerciseKind.RESISTANCE, targetDurationSeconds = null) }
+                    .let { set -> if (schemaVersion >= 11) set.copy(superset = SupersetLink.decode(data.readString())) else set }
             }
             val performedReps = buildMap {
                 repeat(data.readCount("performed reps")) {
