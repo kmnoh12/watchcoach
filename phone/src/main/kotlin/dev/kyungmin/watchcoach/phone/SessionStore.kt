@@ -99,7 +99,7 @@ class SessionStore(private val context: Context) {
                     // Rest expiry and a wrist pause can cross in transit. Apply that intent to the
                     // same next attempt instead of rejecting it just because the timer won the race.
                     val boundaryPause = restControl && command.action in setOf(WatchWorkoutAction.REST_PAUSE, WatchWorkoutAction.REST_RESUME) &&
-                        current?.lastCompletedSetKey != null && current.restEndAtMs == 0L && current.pausedRestRemainingMs == 0L &&
+                        current != null && current.restEndAtMs == 0L && current.pausedRestRemainingMs == 0L &&
                         current.phase in setOf(WorkoutPhase.WORKING, WorkoutPhase.PAUSED)
                     if (current?.sessionId != command.sessionId || (if (restControl) !resting && !boundaryPause else current.phase != requiredPhase || current.paused))
                         return@runCatching rejected(WatchWorkoutControlStatus.STALE)
@@ -111,9 +111,8 @@ class SessionStore(private val context: Context) {
                     val previous = current.plannedSets.singleOrNull {
                         SetIdentity.completionKey(current.sessionId, it) == current.lastCompletedSetKey && it.completed
                     }
-                    // The countdown before the first set has no previous set; its timer and the coming set can still be changed.
-                    val countdown = StartCountdown.isRunning(current) && (restControl || command.which == "NEXT")
-                    if (!editingCurrent && previous == null && !countdown) return@runCatching rejected(WatchWorkoutControlStatus.STALE)
+                    // There is none in the countdown before the first set, or when it was deleted; the timer and the coming set can still be changed.
+                    if (!restControl && command.which == "PREVIOUS" && previous == null) return@runCatching rejected(WatchWorkoutControlStatus.STALE)
                     if (restControl) {
                         val seconds = requireNotNull(command.restSeconds)
                         // Watch rest changes are one-off: only the timer deadline below changes, never the sets' rest values.

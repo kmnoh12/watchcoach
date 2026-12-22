@@ -112,6 +112,31 @@ class InterruptedSetTest {
         }
     }
 
+    @Test fun theWatchCanStillChangeTheRestAfterTheFinishedSetWasDeleted() {
+        seed(curl to 3, done = 1, change = ::resting)
+        onScreen { activity -> actions(activity).onRemoveSet(0, 0) }
+        val end = stored().restEndAtMs + 10_000
+        fun apply(command: WatchWorkoutControl) = SessionStore(app).applyWatchControl(command, System.currentTimeMillis()).getOrThrow().ack.status
+        assertEquals(WatchWorkoutControlStatus.APPLIED, apply(WatchWorkoutControl("more", WatchWorkoutAction.REST_ADJUST, "phone-interrupted",
+            "$curl-1", "try-$curl-1", deltaSeconds = 10, restSeconds = 90, restEndAtMs = end, seq = 1)))
+        assertEquals(end, stored().restEndAtMs)
+        val edit = WatchWorkoutControl("next", WatchWorkoutAction.EDIT_SET, "phone-interrupted", "$curl-1", "try-$curl-1", which = "NEXT", reps = 8)
+        assertEquals(WatchWorkoutControlStatus.APPLIED, apply(edit))
+        assertEquals(8, next()!!.targetReps)
+        assertEquals(WatchWorkoutControlStatus.STALE, apply(edit.copy(commandId = "previous", which = "PREVIOUS")))
+    }
+
+    @Test fun aWatchPauseThatCrossesTheEndOfTheCountdownPausesTheFirstSet() {
+        seed(curl to 2, change = { StartCountdown.begin(it, 0) })
+        val store = SessionStore(app)
+        assertEquals(WorkoutPhase.WORKING, store.advanceAfterRest(System.currentTimeMillis()).getOrThrow()!!.phase)
+        val status = store.applyWatchControl(WatchWorkoutControl("pause", WatchWorkoutAction.REST_PAUSE, "phone-interrupted", "$curl-0", "try-$curl-0",
+            deltaSeconds = 0, restSeconds = 10, restEndAtMs = 0, seq = 1, pausedRestRemainingMs = 1), System.currentTimeMillis()).getOrThrow().ack.status
+        assertEquals(WatchWorkoutControlStatus.APPLIED, status)
+        assertTrue(stored().paused)
+        assertEquals("$curl-0", next()!!.setId)
+    }
+
     @Test fun undoingTheDeletionOfTheFirstExerciseDuringTheCountdownStartsWithItAgain() {
         seed(curl to 2, press to 2, change = { StartCountdown.begin(it, System.currentTimeMillis()) })
         onScreen { activity ->
