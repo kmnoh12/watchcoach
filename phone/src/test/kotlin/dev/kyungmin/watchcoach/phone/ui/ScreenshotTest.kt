@@ -27,6 +27,9 @@ import dev.kyungmin.watchcoach.phone.resultMetricRows
 import dev.kyungmin.watchcoach.phone.ANALYSIS_ESTIMATE_NOTE
 import dev.kyungmin.watchcoach.phone.WorkoutData
 import dev.kyungmin.watchcoach.phone.WorkoutRecord
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,8 +62,27 @@ class ScreenshotTest {
             ),
             weekCount = 2, rows = rows, longestRest = rows.lastOrNull(),
         )
-        val actions = HomeActions({}, {}, {}, {}, {}, {}, {}, {})
+        val actions = HomeActions({}, {}, {}, {}, {}, {}, {}, {}, {})
         shot("home") { HomeScreen(ui, null, actions) }
+    }
+
+    /** One tap on a routine's play button starts that routine; a running workout hides the buttons. */
+    @Test
+    fun homeStartButton() {
+        val rows = WorkoutData.defaultRoutines().map { RoutineRowUi2(it, 3) }
+        val ui = HomeUi(emptyList(), 0, rows, null)
+        val started = mutableListOf<String>()
+        val opened = mutableListOf<String>()
+        val actions = HomeActions({ opened += it.id }, {}, {}, {}, {}, {}, {}, {}, { started += it.id })
+        val running = androidx.compose.runtime.mutableStateOf<RunningUi?>(null)
+        compose.setContent { HomeScreen(ui, running.value, actions) }
+        val label = "${rows[1].routine.name} 시작"
+        compose.onNodeWithContentDescription(label, useUnmergedTree = true).performClick()
+        assertEquals(listOf(rows[1].routine.id), started)
+        assertEquals(emptyList<String>(), opened)
+        running.value = RunningUi("등", "", false) { 0L }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription(label, useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test

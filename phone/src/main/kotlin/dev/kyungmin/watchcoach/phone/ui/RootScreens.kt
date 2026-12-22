@@ -355,6 +355,7 @@ class HomeActions(
     val openRunningList: () -> Unit,
     val togglePause: () -> Unit,
     val stop: () -> Unit,
+    val startRoutine: (WorkoutRoutine) -> Unit,
 )
 
 class RunningUi(val routineName: String, val detail: String, val paused: Boolean, val elapsedSeconds: () -> Long)
@@ -399,7 +400,8 @@ fun HomeScreen(ui: HomeUi, running: RunningUi?, actions: HomeActions) {
             }
             Box(Modifier.fillMaxWidth().height(1.5.dp).background(ROUTINE_DIVIDER))
             ui.rows.forEach { row ->
-                RoutineRow(row, onClick = { actions.openRoutine(row.routine) }, onMenu = { actions.routineMenu(row.routine) })
+                RoutineRow(row, onClick = { actions.openRoutine(row.routine) }, onMenu = { actions.routineMenu(row.routine) },
+                    onStart = if (running == null) ({ actions.startRoutine(row.routine) }) else null)
             }
             Spacer(Modifier.height(12.dp))
         }
@@ -494,8 +496,9 @@ private fun RestHero(row: RoutineRowUi2, onClick: () -> Unit) {
     }
 }
 
+/** [onStart] is null while a workout is running: only one can run at a time. */
 @Composable
-private fun RoutineRow(row: RoutineRowUi2, onClick: () -> Unit, onMenu: () -> Unit) {
+private fun RoutineRow(row: RoutineRowUi2, onClick: () -> Unit, onMenu: () -> Unit, onStart: (() -> Unit)?) {
     Column {
         Row(
             Modifier.fillMaxWidth().pressable(onClick).padding(start = 16.dp, top = 11.dp, bottom = 11.dp),
@@ -514,6 +517,12 @@ private fun RoutineRow(row: RoutineRowUi2, onClick: () -> Unit, onMenu: () -> Un
                 }
             } else {
                 Text(row.routine.lastPerformed, color = KColors.Muted, fontSize = 12.sp)
+            }
+            onStart?.let {
+                Box(Modifier.padding(start = 8.dp).size(48.dp).pressable(it), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).background(KColors.SurfaceRaised))
+                    KIcon(KIcon.Play, KColors.Accent, Modifier.offset(x = 1.dp), 20.dp, contentDescription = "${row.routine.name} 시작")
+                }
             }
             Box(Modifier.size(48.dp).tapClickable(onClick = onMenu), contentAlignment = Alignment.Center) {
                 KIcon(KIcon.DotsVertical, KColors.Faint, size = 20.dp, contentDescription = "${row.routine.name} 메뉴")

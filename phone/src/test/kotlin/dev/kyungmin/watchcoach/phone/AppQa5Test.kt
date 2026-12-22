@@ -109,6 +109,27 @@ class AppQa5Test {
         }
     }
 
+    /** The list already shows a move or a removal, so neither pops anything up. */
+    @Test fun movingOrRemovingARoutineExerciseShowsNoNotice() {
+        val controller = launch()
+        try {
+            val activity = controller.get()
+            val routine = routines(activity)[0]
+            val before = routine.exercises.map { it.exercise.id }
+            org.robolectric.shadows.ShadowToast.reset()
+            call(activity, "moveRoutineExercise", routine, 0, 1, null, false)
+            call(activity, "finishRoutineMove", routine)
+            call(activity, "removeExerciseWithUndo", routine, 2, null, {})
+            assertEquals(listOf(before[1], before[0]) + before.drop(3), routine.exercises.map { it.exercise.id })
+            assertEquals(null, org.robolectric.shadows.ShadowToast.getLatestToast())
+            val overlays = MainActivity::class.java.getDeclaredField("overlays").apply { isAccessible = true }.get(activity)
+                as dev.kyungmin.watchcoach.phone.ui.OverlayState
+            assertEquals(null, overlays.undo)
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
     private fun snapshot(id: String, routineId: String, startedAtMs: Long) =
         WorkoutSnapshot(sessionId = id, routineId = routineId, exerciseIndex = 0, setIndex = 0,
             plannedSets = listOf(PlannedSetSnapshot(0, "dumbbell_curl", 0, 10, 10.0, true, exerciseName = "덤벨 컬", performedReps = 10,

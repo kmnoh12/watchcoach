@@ -834,6 +834,10 @@ class MainActivity : ComponentActivity() {
                 showHome()
             },
             stop = ::confirmStopWorkout,
+            startRoutine = { routine ->
+                selectedRoutine = routine
+                startWorkout(routine)
+            },
         )
         val home = ComposeView(this).apply {
             setContent { HomeScreen(homeUi, runningUi, actions) }
@@ -1002,7 +1006,7 @@ class MainActivity : ComponentActivity() {
             chains = { freeExercises.chainStates() },
             toggleChain = { index -> freeExercises.toggleSuperset(index) },
             move = { from, to -> freeExercises.add(to, freeExercises.removeAt(from)) },
-            moveFinished = { freeExercises.repairSupersets(); Toast.makeText(this, "순서 변경 완료", Toast.LENGTH_SHORT).show() },
+            moveFinished = { freeExercises.repairSupersets() },
             primary = { startWorkout(freeRoutine()) },
             addExercise = { openFreeLibrary() },
         )
@@ -3609,7 +3613,6 @@ class MainActivity : ComponentActivity() {
         if (!commitRunningRoutineEdit(routine)) return current != null
         if (routines.any { it === routine } && !saveRoutineLibrary()) return current != null
         refreshWatchOffer(routine)
-        Toast.makeText(this, "순서 변경 완료", Toast.LENGTH_SHORT).show()
         return current != null
     }
 
@@ -3638,7 +3641,7 @@ class MainActivity : ComponentActivity() {
             if (routine.exercises.size <= 1) return Toast.makeText(this, "운동이 하나뿐이라 삭제할 수 없습니다", Toast.LENGTH_SHORT).show()
             if (routine.exercises[index].sets.any { it.completed }) return Toast.makeText(this, "완료한 세트가 있는 운동은 삭제할 수 없습니다", Toast.LENGTH_SHORT).show()
         }
-        // No "are you sure": remove right away and leave a short window to take it back.
+        // No "are you sure": remove right away. The list itself shows it, so only a running workout offers to take it back.
         val removed = routine.exercises[index]
         val removedGroup = removed.sets.lastOrNull()?.superset
         val partners = routine.exercises.flatMap { it.sets }.filter { removedGroup != null && it.superset == removedGroup }.map { it.setId }.toSet()
@@ -3675,7 +3678,7 @@ class MainActivity : ComponentActivity() {
             onReturn(); return
         }
         if (!commitRunningRoutineEdit(routine)) { onReturn(); return }
-        overlays.showUndo(UndoNotice("${exercise.name} 삭제 완료", onUndo = {
+        if (runningBeforeRemoval != null) overlays.showUndo(UndoNotice("${exercise.name} 삭제 완료", onUndo = {
             if (routine.exercises.any { item -> item.sets.any { set -> removed.sets.any { it.setId == set.setId } } }) return@UndoNotice
             val running = activeWorkout?.takeIf { it.routine === routine }
             val currentExercise = running?.let { routine.exercises.getOrNull(it.exerciseIndex) }

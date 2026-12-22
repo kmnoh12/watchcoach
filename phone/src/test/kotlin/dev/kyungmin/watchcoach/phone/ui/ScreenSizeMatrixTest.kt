@@ -72,7 +72,7 @@ abstract class ScreenSizeMatrixBase {
             ),
             weekCount = 2, rows = rows, longestRest = rows.lastOrNull(),
         )
-        val actions = HomeActions({}, {}, {}, {}, {}, {}, {}, {})
+        val actions = HomeActions({}, {}, {}, {}, {}, {}, {}, {}, {})
         shot("home") { HomeScreen(ui, null, actions) }
     }
 

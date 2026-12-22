@@ -47,7 +47,7 @@ class AppQa5ScreenTest {
     // QA5-02 on screen, and QA5-06: a very long routine name keeps its row menu on screen and the row bounded.
     @Test fun homeShowsANewRoutinesBodyPartsAndKeepsLongNamesInTheirRow() {
         val (ui, line) = home()
-        compose.setContent { HomeScreen(ui, null, HomeActions({}, {}, {}, {}, {}, {}, {}, {})) }
+        compose.setContent { HomeScreen(ui, null, HomeActions({}, {}, {}, {}, {}, {}, {}, {}, {})) }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/qa5/home_long_name.png")
         assertTrue(compose.onAllNodesWithText(line).fetchSemanticsNodes().isNotEmpty())
         assertTrue(compose.onAllNodesWithText(EMPTY_ROUTINE_MUSCLES, substring = true).fetchSemanticsNodes().isEmpty())
