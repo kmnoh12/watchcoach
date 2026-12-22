@@ -842,10 +842,11 @@ internal class AdaptivePressDetector(
                 val p = first
                 // A press answered by only a fraction of a return is a sticking point mid-press, or the hand
                 // leaving the handles after the set. The resumed press pairs with its own lowering instead.
+                // A barbell bench ends the same way: lowering into the hooks swings back by less than half a press.
                 // Machine bench v1 also measures the return against the set's typical half-stroke.
                 val machineOpening = openingDirection == OpeningDirection.UP
                 val topStartOpening = openingDirection == OpeningDirection.DOWN
-                val partialReturn = p != null && (watchPrime || streamGravity) && machineOpening && bench && hasGravity && repCount >= 2 &&
+                val partialReturn = p != null && (watchPrime || streamGravity) && (machineOpening || topStartOpening) && bench && hasGravity && repCount >= 2 &&
                     direction == p.sign && l.sign != p.sign &&
                     l.area < STALL_RETURN_FRACTION * (if (streamGravity) max(p.area, typical) else p.area)
                 if (direction == 0 || l.sign == direction) first = l

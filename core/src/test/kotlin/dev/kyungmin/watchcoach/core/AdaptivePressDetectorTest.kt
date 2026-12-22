@@ -109,6 +109,21 @@ class AdaptivePressDetectorTest {
         }
     }
 
+    /** Top-start sets end with a short lowering into the hooks. The filter's swing back from it is not a press. */
+    @Test fun loweringTheBarIntoTheRackIsNotAnotherRep() {
+        for (id in listOf("flat_bench", "incline_bench", "smith_incline_bench_press")) for (angle in listOf(0.0, 15.0, 30.0)) {
+            for ((drop, samples) in listOf(0.07 to 50, 0.10 to 40, 0.10 to 60)) for (target in listOf(10, 13)) {
+                val s = BenchSim(id, target = target, angle = angle)
+                s.still(25)
+                repeat(10) { s.half(-0.38, 57); s.half(0.38, 57) }
+                s.half(-drop, samples)
+                s.sample(3.0); s.sample(-3.0) // the bar meets the hooks
+                s.still(150)
+                assertEquals(10, s.events.size, "$id angle=$angle drop=$drop samples=$samples target=$target")
+            }
+        }
+    }
+
     @Test fun doubleContactRackImpactClosesFastBeforeTarget() {
         for (a in listOf(-30.0, 0.0, 15.0, 30.0, 45.0, 60.0)) {
             val s = BenchSim(target = 9, angle = a)
