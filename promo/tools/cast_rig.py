@@ -4,6 +4,7 @@ import argparse
 import json
 import math
 from pathlib import Path
+import re
 import sys
 
 import bpy
@@ -25,6 +26,10 @@ def body_for(arm):
     bodies = [obj for obj in arm.children if obj.type == "MESH" and any(
         mod.type == "ARMATURE" and mod.object == arm for mod in obj.modifiers
     )]
+    if len(bodies) > 1:
+        # Clothed characters carry several skinned meshes; the skin is <Armature>_Body.
+        stem = lambda name: re.sub(r"\.\d{3}$", "", name)
+        bodies = [obj for obj in bodies if stem(obj.name) == f"{stem(arm.name)}_Body"] or bodies
     if len(bodies) != 1:
         raise ValueError(f"{arm.name}: expected one rigged body, found {len(bodies)}")
     return bodies[0]

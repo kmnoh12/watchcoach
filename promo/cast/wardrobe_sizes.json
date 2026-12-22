@@ -1,0 +1,87 @@
+{
+ "Extra_grandma": {
+  "grandma_shirt": {
+   "sizes": {
+    "size": 1.0,
+    "chest": 1.0,
+    "waist": 1.0,
+    "hip": 1.0,
+    "shoulder": 1.0,
+    "body_len": 1.0,
+    "sleeve_len": 1.0,
+    "sleeve_girth": 1.0,
+    "leg_len": 1.0,
+    "thigh": 1.0,
+    "calf": 1.0,
+    "foot_len": 1.0,
+    "foot_width": 1.0
+   },
+   "body_overlap_after_sizing": 0,
+   "cleanup_left": 0,
+   "moved_pct": 0.0,
+   "max_move_mm": 0.0,
+   "mean_move_mm": 0.0
+  },
+  "grandma_pants": {
+   "sizes": {
+    "size": 1.0,
+    "chest": 1.0,
+    "waist": 1.0,
+    "hip": 1.0,
+    "shoulder": 1.0,
+    "body_len": 1.0,
+    "sleeve_len": 1.0,
+    "sleeve_girth": 1.0,
+    "leg_len": 1.0,
+    "thigh": 1.0,
+    "calf": 1.0,
+    "foot_len": 1.0,
+    "foot_width": 1.0
+   },
+   "body_overlap_after_sizing": 0,
+   "cleanup_left": 0,
+   "moved_pct": 0.0,
+   "max_move_mm": 0.0,
+   "mean_move_mm": 0.0
+  },
+  "grandma_shoes": {
+   "sizes": {
+    "size": 1.0,
+    "chest": 1.0,
+    "waist": 1.0,
+    "hip": 1.0,
+    "shoulder": 1.0,
+    "body_len": 1.0,
+    "sleeve_len": 1.0,
+    "sleeve_girth": 1.0,
+    "leg_len": 1.0,
+    "thigh": 1.0,
+    "calf": 1.0,
+    "foot_len": 1.0,
+    "foot_width": 1.0
+   }
+  },
+  "grandma_vest": {
+   "sizes": {
+    "size": 1.0,
+    "chest": 1.0,
+    "waist": 1.0,
+    "hip": 1.0,
+    "shoulder": 1.0,
+    "body_len": 1.0,
+    "sleeve_len": 1.0,
+    "sleeve_girth": 1.0,
+    "leg_len": 1.0,
+    "thigh": 1.0,
+    "calf": 1.0,
+    "foot_len": 1.0,
+    "foot_width": 1.0
+   },
+   "body_overlap_after_sizing": 0,
+   "cleanup_left": 0,
+   "moved_pct": 0.5,
+   "max_move_mm": 1.6,
+   "mean_move_mm": 0.02
+  }
+ }
+}
