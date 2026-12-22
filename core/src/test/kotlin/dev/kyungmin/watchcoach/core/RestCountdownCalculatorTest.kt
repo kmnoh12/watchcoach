@@ -18,6 +18,14 @@ class RestCountdownCalculatorTest {
     }
 
     @Test
+    fun `a rest extended past its configured length shows the real time and a full ring`() {
+        assertEquals(RestCountdown(18, 10, 1f),
+            RestCountdownCalculator.calculate(nowMs = 2_000L, endAtMs = 20_000L, totalSeconds = 10))
+        assertEquals(RestCountdown(5, 10, .5f),
+            RestCountdownCalculator.calculate(nowMs = 15_000L, endAtMs = 20_000L, totalSeconds = 10))
+    }
+
+    @Test
     fun `expired and invalid rests are clamped`() {
         assertEquals(
             RestCountdown(0, 60, 0f),
