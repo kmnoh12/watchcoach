@@ -3598,13 +3598,21 @@ class MainActivity : ComponentActivity() {
             before.applySupersets(links)
             return null
         }
-        return order.takeIf { commitRunningRoutineEdit(routine) }
+        if (!commitRunningRoutineEdit(routine)) return null
+        refreshWatchOffer(routine)
+        return order
     }
 
     private fun finishRoutineMove(routine: WorkoutRoutine) {
         if (!commitRunningRoutineEdit(routine)) return
         if (routines.any { it === routine } && !saveRoutineLibrary()) return
+        refreshWatchOffer(routine)
         Toast.makeText(this, "순서 변경 완료", Toast.LENGTH_SHORT).show()
+    }
+
+    /** The list was edited in place: a workout started from the watch must use it as it is now, not as it was opened. */
+    private fun refreshWatchOffer(routine: WorkoutRoutine) {
+        if (activeWorkout == null) prepareRoutineForWatch(routine)
     }
 
     /** Saves and resyncs the watch when [routine] is the running workout's list, which edits alone do not do. */

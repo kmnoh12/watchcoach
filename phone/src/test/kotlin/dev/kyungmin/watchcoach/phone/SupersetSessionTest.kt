@@ -259,6 +259,40 @@ class SupersetSessionTest {
         assertEquals(listOf(true), exercises.chainStates())
     }
 
+    private fun offered(): WorkoutSnapshot = SessionStore(app).let { store ->
+        val offer = store.preparedForWatch(System.currentTimeMillis()).getOrThrow()!!
+        store.applyWatchControl(WatchWorkoutControl("start", WatchWorkoutAction.START_PREPARED, offer.sessionId, offer.setId, offer.attemptId,
+            planHash = offer.planHash), System.currentTimeMillis()).getOrThrow()
+        stored()
+    }
+
+    private fun openedRoutine(activity: MainActivity): WorkoutRoutine {
+        @Suppress("UNCHECKED_CAST")
+        val saved = (field(activity, "routines") as List<WorkoutRoutine>)[1]
+        saved.exercises.clear(); saved.exercises += listOf(item(a), item(b), item(c))
+        call(activity, "showRoutine", saved, false, null, null, false, false)
+        return saved
+    }
+
+    @Test fun aChainTappedBeforeTheWorkoutIsInThePlanTheWatchStarts() {
+        onScreen { activity ->
+            val saved = openedRoutine(activity)
+            assertNotNull(call(activity, "toggleSupersetChain", saved, 0, null))
+            val started = offered()
+            assertEquals(listOf(true, false), started.plannedSets.groupBy { it.exerciseIndex }.values
+                .map { sets -> sets.map { it.superset }.distinct().single() }.zipWithNext { x, y -> x != null && x == y })
+        }
+    }
+
+    @Test fun anOrderChangedBeforeTheWorkoutIsThePlanTheWatchStarts() {
+        onScreen { activity ->
+            val saved = openedRoutine(activity)
+            saved.exercises.add(0, saved.exercises.removeAt(2))
+            call(activity, "finishRoutineMove", saved)
+            assertEquals(listOf(c, a, b), offered().plannedSets.map { it.exerciseId }.distinct())
+        }
+    }
+
     // --- Saved routines and records -------------------------------------------------------------------------------------
 
     private fun item(id: String, group: String? = null, sets: Int = 2) = RoutineExercise(WorkoutData.catalog.first { it.id == id },
