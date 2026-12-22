@@ -146,6 +146,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private var restSeconds = 60
     private var phoneRev = 0L
     private var mySeq = 0L
+    private var heldRest: Intent? = null   // the phone's state that an unanswered rest change on the wrist kept out
     private var restEndAtMs = 0L
     private var reps = 0
     /** Reps already counted in [reps] whose haptic/display announcement is still waiting on cueDelayMs. */
@@ -463,8 +464,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             // The watch keeps its own newer rest adjustment only while it is actually resting. Mid-set the phone's
             // committed rest must be obeyed, or a finished set keeps counting on the wrist with no rest timer.
             val holdingOwnRest = resting || paused && pausedRestRemainingMs > 0L
-            if (sameSession && holdingOwnRest && intent.getLongExtra("watchRestSeq", 0) < mySeq) {
-                phoneRev = rev
+            if (sameSession && holdingOwnRest && intent.getLongExtra("watchRestSeq", 0) < mySeq && !workoutControls.restRefused(sessionId, mySeq)) {
+                phoneRev = rev; heldRest = Intent(intent)
                 if (applyDisplayWithoutChangingRest(intent)) return restartMode()
                 if (!checkpoint()) {
                     runtimeFailure("command-checkpoint", java.io.IOException("Rest revision checkpoint failed"))
@@ -472,6 +473,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 }
                 markPhoneAlive(); acknowledgeCommand(intent, "APPLIED"); return restartMode()
             }
+            heldRest = null
         }
         if (type in MUTATING_COMMANDS && intent != null) {
             val rejected = commandStatus(intent)
@@ -535,7 +537,14 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             }
             "WORKOUT_CONTROL_ACK" -> {
                 val ack = dev.kyungmin.watchcoach.core.WatchWorkoutControlAck.decode(requireNotNull(intent?.getStringExtra("payload")))
+                val refusedBefore = workoutControls.restRefused(sessionId, mySeq)
                 if (workoutControls.acknowledge(ack)) {
+                    // The phone had already moved on: its state, held back or asked for again, replaces the wrist's own rest.
+                    if (!refusedBefore && workoutControls.restRefused(sessionId, mySeq)) {
+                        phoneRev = 0
+                        heldRest?.also { heldRest = null }?.let { handleStartCommand(it, 0, startId) }
+                            ?: sendToPhone(WearSync.PATH_RECONNECT, WearSync.watchUiReady(sessionId), coalescible = false)
+                    }
                     replayWorkoutControls()
                     broadcastState(force = true)
                     sendBroadcast(Intent(ACTION_WORKOUT_CONTROL).setPackage(packageName).putExtra("status", ack.status.name))
