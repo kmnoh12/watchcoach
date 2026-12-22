@@ -181,6 +181,7 @@ object WearSync {
     private const val REP_ADJUSTMENT_INDEX = 32
     private const val LAST_SET_REPS_INDEX = 33
     private const val REST_SKIPPED_INDEX = 34
+    private const val MAY_GO_ON_INDEX = 35
 
     /** Optional display offset for a single identified attempt. Sensor telemetry still reports its raw reps. */
     fun withRepAdjustment(payload: String, offset: Int): String {
@@ -205,6 +206,19 @@ object WearSync {
     }
 
     fun restSkipped(fields: List<String>): Boolean = fields.getOrNull(REST_SKIPPED_INDEX) == "true"
+
+    /**
+     * Ends the workout on the watch because no open set is left, while the phone has not finished it: a set undone, opened
+     * again or added continues the same session. Older watches ignore the mark and close the session for good.
+     */
+    fun completeMayGoOn(sessionId: String): String {
+        val fields = parse(richCommand("COMPLETE", sessionId, "", "", 0, 0, null, 0)).toMutableList()
+        while (fields.size <= MAY_GO_ON_INDEX) fields.add(when (fields.size) { 10, 12 -> "0"; else -> "" })
+        fields[MAY_GO_ON_INDEX] = "true"
+        return fields.joinToString("|")
+    }
+
+    fun mayGoOn(fields: List<String>): Boolean = fields.getOrNull(MAY_GO_ON_INDEX) == "true"
 
     private fun withWorkoutCount(payload: String, index: Int, value: Int): String {
         val fields = parse(payload).toMutableList()

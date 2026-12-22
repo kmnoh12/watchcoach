@@ -86,9 +86,9 @@ internal class WatchSessionTally private constructor(private val app: Context) {
         save(System.currentTimeMillis())
     }
 
-    /** Closes [session] and returns what the watch knows about it, or null when it never saw that session. */
+    /** Closes [session] and returns what the watch knows about it, or null when it never saw that session. Totals stay if it [mayGoOn]. */
     @Synchronized
-    fun finish(session: String, nowMs: Long = System.currentTimeMillis()): WatchHomeStore.Summary? {
+    fun finish(session: String, nowMs: Long = System.currentTimeMillis(), mayGoOn: Boolean = false): WatchHomeStore.Summary? {
         if (session != sessionId || startedAtMs <= 0L) return null
         open?.takeIf { it.reps > 0 }?.let { sets[it.key] = it }
         open = null
@@ -105,7 +105,7 @@ internal class WatchSessionTally private constructor(private val app: Context) {
             averageHeartRate = if (heartMs >= 30_000L) Math.round(heartWeighted / heartMs).toInt() else null,
             recordsBroken = (if (recordSets.isNotEmpty()) recordSets.size else records.size).takeIf { it > 0 },
         )
-        reset("", 0L)
+        if (mayGoOn) save(nowMs) else reset("", 0L)
         return summary
     }
 

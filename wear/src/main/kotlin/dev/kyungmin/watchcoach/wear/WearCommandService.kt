@@ -241,6 +241,7 @@ class WearCommandService : WearableListenerService() {
                 WearSync.repAdjustment(fields)?.let { putExtra("repAdjustment", it) }
                 WearSync.lastSetReps(fields)?.let { putExtra("lastSetReps", it) }
                 if (WearSync.restSkipped(fields)) putExtra("restSkipped", true)
+                if (WearSync.mayGoOn(fields)) putExtra("mayGoOn", true)
                 val (targetUnit, previousUnit) = WearSync.weightUnits(fields)
                 putExtra("weightUnit", targetUnit.label)
                 putExtra("previousWeightUnit", previousUnit.label)
