@@ -137,6 +137,43 @@ class InterruptedSetTest {
         assertEquals("$curl-0", next()!!.setId)
     }
 
+    @Test fun theFirstSetCanBeCheckedOffWhileTheCountdownIsPaused() {
+        seed(curl to 2, change = { StartCountdown.begin(it, System.currentTimeMillis()) })
+        SessionStore(app).setPaused("phone-interrupted", true, System.currentTimeMillis()).getOrThrow()
+        assertTrue(StartCountdown.isRunning(stored()))
+        onScreen { activity ->
+            actions(activity).onToggleSet(0, 0)
+            assertTrue(stored().plannedSets[0].completed)
+            assertEquals(WorkoutPhase.RESTING, stored().phase)
+            assertFalse(stored().paused)
+        }
+    }
+
+    @Test fun aPausedRestCanBeSkippedOnThePhone() {
+        seed(curl to 2, done = 1, change = ::resting)
+        SessionStore(app).setPaused("phone-interrupted", true, System.currentTimeMillis()).getOrThrow()
+        onScreen { activity ->
+            actions(activity).onSkipRest()
+            assertEquals(WorkoutPhase.WORKING, stored().phase)
+            assertFalse(stored().paused)
+        }
+    }
+
+    @Test fun openingTheWatchLaterDoesNotStartTheFirstSetAgain() {
+        onScreen { activity ->
+            @Suppress("UNCHECKED_CAST")
+            val routine = (field(activity, "routines") as List<WorkoutRoutine>)[0]
+            // The first set is checked off on the plan page while the watch app is closed.
+            call(activity, "showExercisePreview", routine, 0)
+            actions(activity).onToggleSet(0, 0)
+            assertTrue(stored().plannedSets[0].completed)
+            val receiver = field(activity, "wearReceiver") as android.content.BroadcastReceiver
+            receiver.onReceive(activity, Intent(PhoneWearListenerService.ACTION_WATCH_UI_READY))
+            assertNotEquals("START", command()[1])
+            assertEquals(next()!!.setId, command()[13])
+        }
+    }
+
     @Test fun undoingTheDeletionOfTheFirstExerciseDuringTheCountdownStartsWithItAgain() {
         seed(curl to 2, press to 2, change = { StartCountdown.begin(it, System.currentTimeMillis()) })
         onScreen { activity ->

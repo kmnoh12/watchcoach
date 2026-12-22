@@ -325,13 +325,8 @@ class MainActivity : ComponentActivity() {
                             setTextColor(green)
                         }
                     }
-                    pendingWatchStartPayload?.let { payload ->
-                        pendingWatchStartPayload = null
-                        sendWear(WearSync.PATH_COMMAND, payload)
-                        activeLiveStatus?.text = "워치 앱 준비 완료 · 운동 시작"
-                    } ?: activeWorkout?.let { workout ->
-                        resyncActiveWorkoutToWatch(workout)
-                    }
+                    // The set checked off to start the workout is over by now, so send where the workout stands.
+                    activeWorkout?.let(::resyncActiveWorkoutToWatch)
                 }
                 PhoneWearListenerService.ACTION_LIVE -> {
                     val fields = WearSync.parse(payload)
@@ -533,7 +528,6 @@ class MainActivity : ComponentActivity() {
     private var defaultWorkoutWearing by mutableStateOf<WorkoutWearingSelection?>(null)
     private var workoutWearingReadFailed by mutableStateOf(false)
     private var preparationConnection by mutableStateOf("워치 연결 확인 중")
-    private var pendingWatchStartPayload: String? = null
     private var calibrationSessionId: String? = null
     private var activeCalibrationExerciseId: String? = null
     private var selectedCalibrationExerciseId: String? = null
@@ -1792,7 +1786,6 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (countdown) {
-            pendingWatchStartPayload = null
             restCueTracker.onRestState(workout.sessionId, null, workout.phase, false, activeRestEndAtMs, activeRestStartAtMs)
             resyncActiveWorkoutToWatch(workout)
             activeLiveStatus?.text = if (watchUiReady) "워치 앱 준비 완료 · 운동 시작" else "워치 앱을 열어 주세요"
@@ -1801,12 +1794,10 @@ class MainActivity : ComponentActivity() {
         }
         val first = workout.routine.exercises.getOrNull(safeExerciseIndex)
         if (first != null) {
-            val startPayload = PhoneSessionController.command(workoutSnapshot(workout), "START")
             if (watchUiReady) {
-                sendWear(WearSync.PATH_COMMAND, startPayload)
+                sendWear(WearSync.PATH_COMMAND, PhoneSessionController.command(workoutSnapshot(workout), "START"))
                 activeLiveStatus?.text = "워치 앱 준비 완료 · 운동 시작"
             } else {
-                pendingWatchStartPayload = startPayload
                 activeLiveStatus?.text = "워치 앱을 열어 주세요"
                 wearLiveStatus?.apply {
                     text = "워치 연결 중"
@@ -2805,7 +2796,7 @@ class MainActivity : ComponentActivity() {
 
         override fun onSkipRest() {
             if (activeWorkout == null) return
-            if (activeRestEndAtMs <= 0L) return
+            if (activeRestEndAtMs <= 0L && pausedRestRemainingMs <= 0L) return
             restCueTracker.markSkipped()
             stopTicker()
             PhoneSessionController(sessionStore, ::sendWear).advanceRest(System.currentTimeMillis(), skip = true)
