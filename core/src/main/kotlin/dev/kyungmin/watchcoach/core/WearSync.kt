@@ -182,6 +182,7 @@ object WearSync {
     private const val LAST_SET_REPS_INDEX = 33
     private const val REST_SKIPPED_INDEX = 34
     private const val MAY_GO_ON_INDEX = 35
+    private const val DONE_ATTEMPTS_INDEX = 36
 
     /** Optional display offset for a single identified attempt. Sensor telemetry still reports its raw reps. */
     fun withRepAdjustment(payload: String, offset: Int): String {
@@ -208,15 +209,21 @@ object WearSync {
     fun restSkipped(fields: List<String>): Boolean = fields.getOrNull(REST_SKIPPED_INDEX) == "true"
 
     /**
-     * Ends the workout on the watch because no open set is left, while the phone has not finished it: a set undone, opened
-     * again or added continues the same session. Older watches ignore the mark and close the session for good.
+     * Ends the workout on the watch. [mayGoOn]: only because no open set is left, while the phone has not finished it: a set
+     * undone, opened again or added continues the same session. The attempts [snapshot] holds as done tell the watch which
+     * of its counts belong in the result; a deleted or interrupted one does not. Older watches ignore both.
      */
-    fun completeMayGoOn(sessionId: String): String {
-        val fields = parse(richCommand("COMPLETE", sessionId, "", "", 0, 0, null, 0)).toMutableList()
-        while (fields.size <= MAY_GO_ON_INDEX) fields.add(when (fields.size) { 10, 12 -> "0"; else -> "" })
-        fields[MAY_GO_ON_INDEX] = "true"
+    fun complete(snapshot: WorkoutSnapshot, mayGoOn: Boolean): String {
+        val fields = parse(richCommand("COMPLETE", snapshot.sessionId, "", "", 0, 0, null, 0)).toMutableList()
+        while (fields.size <= DONE_ATTEMPTS_INDEX) fields.add(when (fields.size) { 10, 12 -> "0"; else -> "" })
+        if (mayGoOn) fields[MAY_GO_ON_INDEX] = "true"
+        fields[DONE_ATTEMPTS_INDEX] = "done:" + snapshot.plannedSets.filter { it.completed }.joinToString(",") { it.attemptId }
         return fields.joinToString("|")
     }
+
+    /** Null from a phone that does not say. */
+    fun doneAttempts(fields: List<String>): Set<String>? =
+        fields.getOrNull(DONE_ATTEMPTS_INDEX)?.takeIf { it.startsWith("done:") }?.removePrefix("done:")?.split(',')?.filter { it.isNotBlank() }?.toSet()
 
     fun mayGoOn(fields: List<String>): Boolean = fields.getOrNull(MAY_GO_ON_INDEX) == "true"
 

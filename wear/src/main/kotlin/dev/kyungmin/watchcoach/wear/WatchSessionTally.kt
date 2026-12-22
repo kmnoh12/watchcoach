@@ -88,7 +88,8 @@ internal class WatchSessionTally private constructor(private val app: Context) {
 
     /** Closes [session] and returns what the watch knows about it, or null when it never saw that session. Totals stay if it [mayGoOn]. */
     @Synchronized
-    fun finish(session: String, nowMs: Long = System.currentTimeMillis(), mayGoOn: Boolean = false): WatchHomeStore.Summary? {
+    fun finish(session: String, nowMs: Long = System.currentTimeMillis(), mayGoOn: Boolean = false,
+        doneAttempts: Set<String>? = null): WatchHomeStore.Summary? {
         if (session != sessionId || startedAtMs <= 0L) return null
         open?.takeIf { it.reps > 0 }?.let { sets[it.key] = it }
         open = null
@@ -96,10 +97,12 @@ internal class WatchSessionTally private constructor(private val app: Context) {
             val dt = (nowMs - lastHeartAtMs).coerceAtMost(5_000L)
             heartWeighted += lastHeart.toDouble() * dt; heartMs += dt
         }
-        val loaded = sets.values.filter { (it.weightKg ?: 0.0) > 0.0 }
+        // A set deleted or left while being done was measured too; the phone says which attempts were finished.
+        val done = sets.values.filter { doneAttempts == null || it.key.substringAfter('|') in doneAttempts }
+        val loaded = done.filter { (it.weightKg ?: 0.0) > 0.0 }
         val summary = WatchHomeStore.Summary(
             elapsedMs = (nowMs - startedAtMs).coerceAtLeast(0L),
-            sets = sets.size.takeIf { it > 0 },
+            sets = done.size.takeIf { it > 0 },
             volumeKg = loaded.takeIf { it.isNotEmpty() }?.sumOf { it.reps * (it.weightKg ?: 0.0) },
             // Under half a minute of readings is not an average worth showing.
             averageHeartRate = if (heartMs >= 30_000L) Math.round(heartWeighted / heartMs).toInt() else null,

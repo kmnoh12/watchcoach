@@ -27,9 +27,10 @@ internal class WatchHomeStore(private val context: Context) {
     data class Completion(val sessionId: String, val endedAtMs: Long, val summary: Summary? = null)
     fun completion(): Completion? = prefs.getString("completedSession", null)?.takeIf(::validSession)
         ?.let { Completion(it, prefs.getLong("completedAt", 0L), prefs.getString("completedSummary", null)?.let(Summary::decode)) }
-    fun complete(session: String, nowMs: Long = System.currentTimeMillis(), mayGoOn: Boolean = false) {
+    fun complete(session: String, nowMs: Long = System.currentTimeMillis(), mayGoOn: Boolean = false, doneAttempts: Set<String>? = null) {
         require(validSession(session))
-        val summary = WatchSessionTally.get(context).finish(session, nowMs, mayGoOn)
+        val summary = WatchSessionTally.get(context).finish(session, nowMs, mayGoOn, doneAttempts)
+            ?: completion()?.takeIf { it.sessionId == session }?.summary // Closed again after a process death: already summed up.
         check(prefs.edit().putString("completedSession", session).putLong("completedAt", nowMs)
             .putString("completedSummary", summary?.encode()).putBoolean("showCompletion", true).commit())
     }

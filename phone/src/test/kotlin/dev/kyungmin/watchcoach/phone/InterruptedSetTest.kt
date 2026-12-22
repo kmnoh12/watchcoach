@@ -104,11 +104,13 @@ class InterruptedSetTest {
             actions(activity).onRemoveSet(0, 1)
             assertEquals("COMPLETE", command()[1])
             assertTrue(WearSync.mayGoOn(command()))
+            assertEquals("The deleted set is not one of the done ones", setOf("try-$curl-0"), WearSync.doneAttempts(command()))
             actions(activity).onUndoRemoveSet()
             assertEquals(listOf("SYNC", "$curl-1"), command().let { listOf(it[1], it[13]) })
             call(activity, "finishWorkout")
             assertEquals("COMPLETE", command()[1])
             assertFalse(WearSync.mayGoOn(command()))
+            assertEquals(setOf("try-$curl-0"), WearSync.doneAttempts(command()))
         }
     }
 

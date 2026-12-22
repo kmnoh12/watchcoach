@@ -3347,7 +3347,7 @@ class MainActivity : ComponentActivity() {
                     Log.e(EVENT_TAG, "workout recording failed; active session retained", it)
                     Toast.makeText(this, "운동 기록 저장 실패 · 앱을 다시 열어 주세요", Toast.LENGTH_LONG).show()
                 }.isSuccess) return
-            sendWear(WearSync.PATH_COMMAND, WearSync.command("COMPLETE", completedWorkout.sessionId, "", 0, 0))
+            sendWear(WearSync.PATH_COMMAND, WearSync.complete(workoutSnapshot(completedWorkout), mayGoOn = false))
             if (!closeFinishedSession(this, sessionStore, completedWorkout.sessionId)) {
                 Toast.makeText(this, "운동 기록은 저장됨 · 앱을 다시 열면 종료가 마무리돼요", Toast.LENGTH_LONG).show()
             }

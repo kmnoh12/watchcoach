@@ -615,7 +615,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 check(checkpoint()); broadcastState(force = true)
             }
             "STOP", "END" -> finishSession("STOPPED", startId)
-            "COMPLETE" -> finishSession("COMPLETE", startId, mayGoOn = intent.getBooleanExtra("mayGoOn", false))
+            "COMPLETE" -> finishSession("COMPLETE", startId, intent.getBooleanExtra("mayGoOn", false), intent.getStringArrayExtra("doneAttempts")?.toSet())
             "CAPTURE_ACK" -> acknowledgeCapture(intent.getStringExtra("captureId").orEmpty())
             "SET_COMPLETE" -> {
                 completeSet(manual = true)
@@ -691,7 +691,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         val incoming = intent.getStringExtra("session").orEmpty()
         val type = intent.getStringExtra(EXTRA_COMMAND).orEmpty()
         if (incoming.isBlank()) return "INVALID"
-        if (runtimePrefs.getString("closedSessions", "").orEmpty().lines().contains(incoming)) {
+        // Still owning a closed session means the process died while closing it: the phone's newest command decides.
+        if (incoming != sessionId && runtimePrefs.getString("closedSessions", "").orEmpty().lines().contains(incoming)) {
             if (type in setOf("STOP", "END", "COMPLETE")) {
                 if (!intent.getBooleanExtra("mayGoOn", false) && runtimePrefs.getString(KEY_MAY_GO_ON, null) == incoming)
                     check(runtimePrefs.edit().remove(KEY_MAY_GO_ON).commit()) { "Failed to close watch session" }
@@ -1110,10 +1111,12 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         if (restartMode() == START_NOT_STICKY) stopRuntimeService()
     }
 
-    private fun closeSessionId(id: String) {
+    private fun closeSessionId(id: String, mayGoOn: Boolean = false) {
         if (id.isBlank()) return
         val closed = (runtimePrefs.getString("closedSessions", "").orEmpty().lines().filter { it.isNotBlank() } + id).distinct().takeLast(32)
-        check(runtimePrefs.edit().putString("closedSessions", closed.joinToString("\n")).commit()) { "Failed to close watch session" }
+        val edit = runtimePrefs.edit().putString("closedSessions", closed.joinToString("\n"))
+        if (mayGoOn) edit.putString(KEY_MAY_GO_ON, id) else if (runtimePrefs.getString(KEY_MAY_GO_ON, null) == id) edit.remove(KEY_MAY_GO_ON)
+        check(edit.commit()) { "Failed to close watch session" }
     }
 
     /** The phone had no open set left and now has one again. */
@@ -1968,7 +1971,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         }
     }
 
-    private fun finishSession(phase: String, startId: Int = 0, mayGoOn: Boolean = false) {
+    private fun finishSession(phase: String, startId: Int = 0, mayGoOn: Boolean = false, doneAttempts: Set<String>? = null) {
         setClockValue = -1L; holdClockValue = -1L; handler.removeCallbacks(setClockTicker)
         unilateralProgress = null
         markPhoneAlive()
@@ -1997,7 +2000,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             WearSync.PATH_COMPLETE,
             WearSync.completion(sessionId, exerciseId, setIndex, reps, heartRate, phase, captureSampleCount),
         )
-        if (phase == "COMPLETE" && !sessionId.startsWith("calibration-")) WatchHomeStore(this).complete(sessionId, mayGoOn = mayGoOn)
+        if (phase == "COMPLETE" && !sessionId.startsWith("calibration-")) WatchHomeStore(this).complete(sessionId, mayGoOn = mayGoOn, doneAttempts = doneAttempts)
         else WatchHomeStore(this).leaveCompletion()
         restEndAtMs = 0L
         if (sessionHeartDiag.total > 0) {
@@ -2005,8 +2008,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             Log.i(TAG, "heart-rate-session session=$sessionId $summary")
             LocalExitDiagnostics.runtimeNote("heart-rate-session", summary, sessionId, phase, lastCaptureTimestampNs)
         }
-        closeSessionId(sessionId)
-        if (mayGoOn) check(runtimePrefs.edit().putString(KEY_MAY_GO_ON, sessionId).commit()) { "Failed to close watch session" }
+        closeSessionId(sessionId, mayGoOn)
         resetSessionFields()
         check(persistRuntime()) { "Session closure checkpoint failed" }
         broadcastState(force = true)

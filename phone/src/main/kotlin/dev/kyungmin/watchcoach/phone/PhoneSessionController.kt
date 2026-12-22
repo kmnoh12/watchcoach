@@ -225,7 +225,7 @@ class PhoneSessionController(private val store: SessionStore, private val send: 
     private fun syncSnapshot(snapshot: WorkoutSnapshot, restSkipped: Boolean = false) {
         val target = WorkoutSessionReducer.nextPendingSet(snapshot)
         if (target == null && snapshot.phase == WorkoutPhase.WORKING) {
-            send(WearSync.PATH_COMMAND, WearSync.completeMayGoOn(snapshot.sessionId))
+            send(WearSync.PATH_COMMAND, WearSync.complete(snapshot, mayGoOn = true))
             return
         }
         val restSeconds = snapshot.plannedSets.firstOrNull {
@@ -271,7 +271,7 @@ class PhoneSessionController(private val store: SessionStore, private val send: 
     companion object {
         fun command(snapshot: WorkoutSnapshot, type: String, restSeconds: Int? = null): String {
             val target = WorkoutSessionReducer.nextPendingSet(snapshot)
-            if (target == null && type == "SET") return WearSync.completeMayGoOn(snapshot.sessionId)
+            if (target == null && type == "SET") return WearSync.complete(snapshot, mayGoOn = true)
             return WearSync.withSetClock(WearSync.withUnilateral(WearSync.withRestVersion(WearSync.richCommand(type, snapshot.sessionId, target?.exerciseId.orEmpty(),
                 target?.exerciseName?.ifBlank { target.exerciseId } ?: "운동 완료", target?.setIndex ?: 0,
                 target?.targetReps ?: 1, target?.weightKg, restSeconds ?: target?.let { Supersets.restSeconds(snapshot, it) } ?: 0,
