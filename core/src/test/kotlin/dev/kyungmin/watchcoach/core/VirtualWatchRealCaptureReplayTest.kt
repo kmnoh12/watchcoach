@@ -46,8 +46,8 @@ class VirtualWatchRealCaptureReplayTest {
                 fun emit(e: ProfiledMotionRepEvent, emittedNs: Long) {
                     text.appendLine("${(e.endTimestampNs - first) / 1e9}\t${(e.turnaroundTimestampNs - first) / 1e9}\t${(e.startTimestampNs - first) / 1e9}\t${e.durationMs}\t${(emittedNs - first) / 1e9}\t${e.cueDelayMs}")
                 }
-                // 실시간 검출기는 시작 게이트가 통과된 표본(캡처의 첫 표본)을 받지 않는다.
-                val counted = records.drop(if (countingStart == 0L) 1 else 0).map(SensorRecordQuality::forCounting)
+                // 시작 게이트가 없는 풀업은 첫 표본부터 센다.
+                val counted = records.drop(if (countingStart == 0L && !ProfiledMotionRepDetector.usesHangReturn(profile)) 1 else 0).map(SensorRecordQuality::forCounting)
                     .filter { countingStart <= 0L || it.timestampNs >= countingStart }
                 var holdInfo = ""
                 counted.forEach { sample ->

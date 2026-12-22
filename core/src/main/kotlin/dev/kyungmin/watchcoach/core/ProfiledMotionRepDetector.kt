@@ -58,7 +58,7 @@ enum class MotionFamily {
             "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7",
             "cycle-axis-return-family-v8", "cycle-axis-return-family-v9", "cycle-axis-return-family-v10",
             "cycle-axis-return-family-v11", "cycle-axis-return-family-v12", "cycle-axis-return-family-v13",
-            "cycle-axis-return-family-v14", "cycle-axis-return-family-v16", "cycle-axis-return-family-v17", "cycle-axis-return-family-v18", "cycle-axis-return-family-v19",
+            "cycle-axis-return-family-v14", "cycle-axis-return-family-v16", "cycle-axis-return-family-v17", "cycle-axis-return-family-v18", "cycle-axis-return-family-v19", "cycle-axis-return-family-v20",
         ))
 
     val displayLabel: String
@@ -157,7 +157,15 @@ class ProfiledMotionRepDetector(
         private val TORSO_LOADED_SQUATS = setOf("barbell_squat", "box_squat", "dumbbell_goblet_squat",
             "overhead_squat", "smith_squat", "zercher_squat")
 
+        private const val HANG_RETURN = "cycle-axis-return-family-v20"
+        private val OVERHAND_PULL_UPS = setOf("pull_up", "weighted_pull_up", "assisted_pull_up")
+
+        fun usesHangReturn(profile: ExerciseTrackingProfile) =
+            profile.family == MotionFamily.CYCLE_AXIS_RETURN && profile.exerciseId in OVERHAND_PULL_UPS &&
+                profile.id.substringBefore('+') == HANG_RETURN
+
         internal fun currentAlgorithmId(exerciseId: String, family: MotionFamily): String = when {
+            family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in OVERHAND_PULL_UPS -> HANG_RETURN
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId == "dumbbell_lateral_raise" ->
                 "cycle-axis-return-family-v19"
             family == MotionFamily.MULTI_AXIS_RETURN && exerciseId == "machine_reverse_fly" -> "multi-axis-return-family-v5"
@@ -313,7 +321,8 @@ class ProfiledMotionRepDetector(
     private var barCounted = false
     private var pullUpHandedBack = false
     private val shadowEvents = ArrayDeque<Pair<ProfiledMotionRepEvent, Long>>() // event, cue time
-    private val barCounter = if (preparedWristReturn) BarGripReturnDetector(
+    private val hangReturn = if (usesHangReturn(profile)) PullUpHangReturn() else null
+    private val barCounter = if (hangReturn != null) null else if (preparedWristReturn) BarGripReturnDetector(
             profile, requireDeparture = true,
             countThroughCenter = cycleVersion >= 10 && profile.exerciseId == "russian_twist",
             requireCompletedReturn = requireCompletedWristReturn,
@@ -335,7 +344,7 @@ class ProfiledMotionRepDetector(
             profile.exerciseId in SEATED_ROWS || profile.exerciseId in RETURN_COUNTED
     )
     private val cycleCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN &&
-        hingeCounter == null && rowReturnStopCounter == null && chinCounter == null && gobletCounter == null
+        hangReturn == null && hingeCounter == null && rowReturnStopCounter == null && chinCounter == null && gobletCounter == null
     ) CycleAxisRepDetector(
         countOnReturn = cycleCountOnReturn,
         phaseKernel = false,
@@ -430,11 +439,12 @@ class ProfiledMotionRepDetector(
     var lastMotionNs: Long = 0L
         private set
 
-    val candidateStartNs: Long? get() = if (gobletCounter != null) gobletCounter.candidateStartNs else if (barCounter?.ownsSignal == true && !pullUpHandedBack && !fallbackCommitted) barCounter.candidateStartNs else if (chinCounter != null) chinCounter.candidateStartNs else arcCounter?.candidateStartNs ?: if (press != null || rowReturnStopCounter != null || cycleCounter != null || hingeCounter != null || excursionCounter != null) null else translationCounter?.candidateStartNs ?: verticalCounter?.candidateStartNs ?: poseCounter?.candidateStartNs ?: pendingStartNs.takeIf { it > 0L }
+    val candidateStartNs: Long? get() = if (hangReturn != null) hangReturn.candidateStartNs else if (gobletCounter != null) gobletCounter.candidateStartNs else if (barCounter?.ownsSignal == true && !pullUpHandedBack && !fallbackCommitted) barCounter.candidateStartNs else if (chinCounter != null) chinCounter.candidateStartNs else arcCounter?.candidateStartNs ?: if (press != null || rowReturnStopCounter != null || cycleCounter != null || hingeCounter != null || excursionCounter != null) null else translationCounter?.candidateStartNs ?: verticalCounter?.candidateStartNs ?: poseCounter?.candidateStartNs ?: pendingStartNs.takeIf { it > 0L }
         ?: lobeStartNs.takeIf { it > 0L && lobeDisplacement >= profile.minimumLobeDisplacement }
 
     fun add(sample: SensorSample): ProfiledMotionRepEvent? {
         if (press == null) trackMotion(sample)
+        hangReturn?.let { return it.add(sample) }
         gobletCounter?.let { return it.add(sample) } // Standing is already observed. No predictive cue delay.
         chinCounter?.let { return it.add(sample) } // Already at the observed return; no predictive cue delay.
         if (pullUpHandedBack) return shadowPullUp(sample)
@@ -619,6 +629,7 @@ class ProfiledMotionRepDetector(
     }
 
     fun finish(): ProfiledMotionRepEvent? {
+        if (hangReturn != null) return null
         arcCounter?.let { return it.finish()?.asProfiledEvent() }
         excursionCounter?.let { return it.finishOpenReturn() } // null unless a v5 pulldown return was cut off
         if (press != null || translationCounter != null || verticalCounter != null || rowReturnStopCounter != null || cycleCounter != null || hingeCounter != null || chinCounter != null || gobletCounter != null || excursionCounter != null) return null
@@ -658,6 +669,7 @@ class ProfiledMotionRepDetector(
         translationCounter?.beginCounting()
         verticalCounter?.beginCounting()
         hingeCounter?.beginCounting()
+        hangReturn?.reset()
         gobletCounter?.reset()
         chinCounter?.beginCounting()
         barCounter?.reset()
@@ -688,6 +700,7 @@ class ProfiledMotionRepDetector(
      * motion-idle tracking or emitting repetitions.
      */
     fun prime(samples: Iterable<SensorSample>) {
+        if (hangReturn != null) return // Phone and watch both bootstrap from counted samples.
         val iterator = samples.iterator()
         if (!iterator.hasNext()) return
         when {

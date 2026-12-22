@@ -1795,9 +1795,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         }
     }
 
-    /** A workout set that is counted by sensors waits for the wrist to hold still before it starts measuring. */
+    /** Hang-return pull-ups learn the initial pose during motion. Keep explicit direction and calibration gates. */
     private fun requiresStillStart() = dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId) == dev.kyungmin.watchcoach.core.CapturePurpose.WORKOUT &&
-        trackingProfile.mode != TrackingMode.MANUAL_REQUIRED
+        trackingProfile.mode != TrackingMode.MANUAL_REQUIRED && !ProfiledMotionRepDetector.usesHangReturn(trackingProfile)
 
     private fun startRest(intent: Intent, announce: Boolean = true) {
         val wasResting = resting && intent.getStringExtra("session") == sessionId && sameSet(intent)

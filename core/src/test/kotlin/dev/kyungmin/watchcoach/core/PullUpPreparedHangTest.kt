@@ -77,6 +77,6 @@ class PullUpPreparedHangTest {
         assertEquals(1, replay(stillHang(), v14).size)
         assertEquals(12, replay(settlingHang(), v14).size)
         assertEquals(13, replay(swayingHang(), v14).size)
-        assertEquals(replay(null), replay(null, v14))
+        assertEquals(replay(null, "cycle-axis-return-family-v15"), replay(null, v14))
     }
 }
