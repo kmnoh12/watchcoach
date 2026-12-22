@@ -303,4 +303,61 @@ class SetEndServiceTest {
             assertEquals(listOf(first, last), recording.records.map { it.sample.timestampNs }.filter { t -> marks.none { t in it } })
         } finally { controller.destroy() }
     }
+
+    private fun send(service: WearWorkoutService, type: String, id: Int) =
+        service.onStartCommand(Intent().putExtra("command", type).putExtra("session", "set-end-session"), 0, id)
+
+    @Test fun resumingAPausedWorkoutAfterTheLastRepStillEndsTheSet() {
+        val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+        val service = controller.get()
+        try {
+            start(service)
+            repeat(8) { rep(service) }
+            send(service, "PAUSE", 2)
+            assertTrue(field("paused").getBoolean(service))
+            send(service, "PAUSE", 3)   // a repeated message must not lose it
+            idle(20_000)
+            assertNull("a paused workout never ends the set", field("pendingCompletion").get(service))
+            send(service, "RESUME", 4)
+            assertTrue(field("running").getBoolean(service))
+            if (!field("measurementReady").getBoolean(service)) WearWorkoutService::class.java.getDeclaredMethod("beginMeasurementCounting")
+                .apply { isAccessible = true }.invoke(service)
+            idle(6_500)
+            assertTrue("the pause itself is not part of the quiet wait", field("running").getBoolean(service))
+            idle(1_000)
+            assertFalse(field("running").getBoolean(service))
+            assertEquals("8", WearSync.parse(field("pendingCompletion").get(service) as String)[5])
+        } finally { controller.destroy() }
+    }
+
+    @Test fun aPausedSetSurvivesARestartAndStillEndsAfterResuming() {
+        var controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+        var service = controller.get()
+        start(service)
+        repeat(8) { rep(service) }
+        send(service, "PAUSE", 2)
+        controller.destroy()
+        controller = Robolectric.buildService(WearWorkoutService::class.java).create(); service = controller.get()
+        try {
+            assertTrue(field("paused").getBoolean(service))
+            assertEquals(8, field("reps").getInt(service))
+            send(service, "RESUME", 3)
+            WearWorkoutService::class.java.getDeclaredMethod("beginMeasurementCounting").apply { isAccessible = true }.invoke(service)
+            idle(7_500)
+            assertFalse(field("running").getBoolean(service))
+            assertEquals("8", WearSync.parse(field("pendingCompletion").get(service) as String)[5])
+        } finally { controller.destroy() }
+    }
+
+    @Test fun pausingBeforeTheFirstRepNeverEndsTheSet() {
+        val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+        val service = controller.get()
+        try {
+            start(service)
+            send(service, "PAUSE", 2); send(service, "RESUME", 3)
+            field("measurementReady").set(service, true)
+            idle(15_000)
+            assertTrue(field("running").getBoolean(service))
+        } finally { controller.destroy() }
+    }
 }

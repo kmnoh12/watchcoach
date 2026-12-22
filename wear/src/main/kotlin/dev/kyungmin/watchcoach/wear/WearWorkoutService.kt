@@ -1198,7 +1198,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             countingExclusions.clear()
             countingExclusions += dev.kyungmin.watchcoach.core.CountingExclusion.decode(state.optString("countingExclusions"))
             countingExcludedAfterNs = if (state.isNull("countingExcludedAfterNs")) null else state.getLong("countingExcludedAfterNs")
-            setEndHeld = state.optBoolean("setEndHeld") && running && !resting
+            setEndHeld = state.optBoolean("setEndHeld") && !resting && (running || (paused && pausedRestRemainingMs == 0L))
             editStatus = state.optString("editStatus")
             reps = state.getInt("reps"); heartRate = 0 // A persisted reading is not a new sensor measurement.
             calibrationStage = state.optString("calibrationStage").let { name -> CalibrationStage.entries.firstOrNull { it.name == name } }
@@ -1885,7 +1885,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private fun pauseSession() {
         cancelRepCues()
         freezeFirstSideClock()
-        countingPaused = false; setEndHeld = false
+        // The last rep still stands after a pause; its quiet wait starts over when the set resumes.
+        setEndHeld = (running && (setEndHeld || setEndGate.armed)) || (paused && setEndHeld)
+        countingPaused = false
         closeCountingExclusion(android.os.SystemClock.elapsedRealtimeNanos())
         setEndGate.reset(); postTargetGuard.reset()
         tempoPolicy.pause()
@@ -1933,6 +1935,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             registerSensors()
             if (measurementReady || trackingProfile.mode == TrackingMode.MANUAL_REQUIRED) {
                 if (trackingProfile.mode != TrackingMode.MANUAL_REQUIRED) {
+                    resumeHeldSetEnd()
                     handler.removeCallbacks(setEndTicker)
                     handler.post(setEndTicker)
                 }
