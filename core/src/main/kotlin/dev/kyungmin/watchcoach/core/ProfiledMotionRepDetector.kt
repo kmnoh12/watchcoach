@@ -44,7 +44,7 @@ enum class MotionFamily {
 
     fun supportsAlgorithm(id: String): Boolean = id == sharedAlgorithmId || id == legacyAlgorithmId ||
         (this == VERTICAL_PRESS_RETURN && id == "vertical-press-return-family-v1") ||
-        (this == FLEXION_EXTENSION && id == "flexion-extension-pose-v4") ||
+        (this == FLEXION_EXTENSION && id in setOf("flexion-extension-pose-v4", "flexion-extension-pose-v6")) ||
         (this == PRESS_RETURN && id in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6",
             "press-return-family-v7", "press-return-family-v9")) ||
         (this == PULL_RETURN && id in setOf("pull-return-family-v4", "pull-return-family-v6", "pull-return-family-v7")) ||
@@ -58,7 +58,7 @@ enum class MotionFamily {
             "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7",
             "cycle-axis-return-family-v8", "cycle-axis-return-family-v9", "cycle-axis-return-family-v10",
             "cycle-axis-return-family-v11", "cycle-axis-return-family-v12", "cycle-axis-return-family-v13",
-            "cycle-axis-return-family-v14", "cycle-axis-return-family-v16", "cycle-axis-return-family-v17", "cycle-axis-return-family-v18", "cycle-axis-return-family-v19",
+            "cycle-axis-return-family-v14", "cycle-axis-return-family-v16", "cycle-axis-return-family-v17", "cycle-axis-return-family-v18", "cycle-axis-return-family-v19", "cycle-axis-return-family-v20",
         ))
 
     val displayLabel: String
@@ -158,7 +158,12 @@ class ProfiledMotionRepDetector(
             "overhead_squat", "smith_squat", "zercher_squat")
 
         internal fun currentAlgorithmId(exerciseId: String, family: MotionFamily): String = when {
-            family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId == "dumbbell_lateral_raise" ->
+            family == MotionFamily.FLEXION_EXTENSION && exerciseId == "rope_hammer_curl" ->
+                "flexion-extension-pose-v6"
+            family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in SEATED_ROWS &&
+                exerciseId != "seated_row" && exerciseId != "cable_seated_row" -> "cycle-axis-return-family-v20"
+            family == MotionFamily.CYCLE_AXIS_RETURN &&
+                exerciseId in setOf("dumbbell_lateral_raise", "single_arm_dumbbell_lateral_raise") ->
                 "cycle-axis-return-family-v19"
             family == MotionFamily.MULTI_AXIS_RETURN && exerciseId == "machine_reverse_fly" -> "multi-axis-return-family-v5"
             family == MotionFamily.PULL_RETURN && exerciseId in RETURN_POSE_PULLDOWNS -> "pull-return-family-v7"
@@ -268,7 +273,11 @@ class ProfiledMotionRepDetector(
     private val recordedSetCue = RecordedSetCues.forExercise(profile.exerciseId)
 
     private val poseCounter = if (profile.family == MotionFamily.FLEXION_EXTENSION)
-        ReturnToPoseRepDetector(profile.minimumRepMs, pronationInvariant = profile.exerciseId in PRONATION_INVARIANT_POSES) else null
+        ReturnToPoseRepDetector(
+            profile.minimumRepMs,
+            pronationInvariant = profile.exerciseId in PRONATION_INVARIANT_POSES,
+            allowShallowRopeCurl = algorithmId == "flexion-extension-pose-v6" && profile.exerciseId == "rope_hammer_curl",
+        ) else null
     private val verticalCounter = if (profile.family == MotionFamily.VERTICAL_PRESS_RETURN) VerticalPressRepDetector(profile) else null
     private val translationCounter = if (press == null && profile.family == MotionFamily.TRANSLATION_PRESS_RETURN)
         TranslationPressRepDetector(profile, rotateGravityByGyro = profile.exerciseId in GYRO_GRAVITY_PUSHDOWNS) else null
@@ -327,7 +336,8 @@ class ProfiledMotionRepDetector(
     ) RowReturnStopDetector(
         dynOnly = profile.exerciseId in DYN_ONLY_ROWS,
         requireMeasuredStroke = cycleVersion >= 4 &&
-            (profile.exerciseId == "seated_row" || profile.exerciseId == "cable_seated_row"),
+            (profile.exerciseId == "seated_row" || profile.exerciseId == "cable_seated_row" ||
+                cycleVersion >= 20 && profile.exerciseId in SEATED_ROWS),
     ) else null
     private val cycleCountOnReturn = profile.family == MotionFamily.CYCLE_AXIS_RETURN &&
         hingeCounter == null && rowReturnStopCounter == null && (

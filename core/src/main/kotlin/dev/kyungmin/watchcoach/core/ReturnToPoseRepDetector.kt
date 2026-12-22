@@ -15,6 +15,7 @@ internal class ReturnToPoseRepDetector(
     private val minimumRepMs: Long,
     /** Compare elevation from the forearm Y axis so pronation/supination around Y does not mask return to the starting angle. */
     private val pronationInvariant: Boolean = false,
+    private val allowShallowRopeCurl: Boolean = false,
 ) {
     private val filtered = DoubleArray(3)
     private val baselineSum = DoubleArray(3)
@@ -161,7 +162,10 @@ internal class ReturnToPoseRepDetector(
         if (tilt > RETURN_TILT) return null
 
         val durationMs = if (startNs == 0L) 0L else (t - startNs) / 1_000_000L
-        val event = if (departed && durationMs >= minimumRepMs) {
+        // A neutral rope grip can keep the wrist tilt small. For a shallower arc
+        // require twice the usual time outside the return band to reject short flicks.
+        val shallowCurl = allowShallowRopeCurl && peakTilt >= PI / 4 && durationMs >= 2 * minimumRepMs
+        val event = if ((departed || shallowCurl) && durationMs >= minimumRepMs) {
             ProfiledMotionRepEvent(startNs, peakNs, t, durationMs, peakGyro, peakTilt * 2.0, 0.0,
                 // Internal excursion score only; this is not an accuracy probability.
                 (peakTilt / (PI / 2)).coerceIn(0.0, 1.0))

@@ -7,12 +7,16 @@ import kotlin.test.assertTrue
 class LateralRaiseOpeningTwitchTest {
     @Test
     fun openingTwitchDoesNotCountBeforeTheFirstLiftAndReturn() {
+        for (id in listOf("dumbbell_lateral_raise", "single_arm_dumbbell_lateral_raise")) checkOpening(id)
+    }
+
+    private fun checkOpening(id: String) {
         val capture = SensorCaptureFormat.read(
             checkNotNull(javaClass.getResourceAsStream("/captures/lateral-raise-opening-twitch.kcs"))
         )
         val samples = capture.records.map(SensorRecordQuality::forCounting)
         val first = samples.first()
-        val profile = ExerciseTrackingProfiles.resolve("dumbbell_lateral_raise")
+        val profile = ExerciseTrackingProfiles.resolve(id)
         val detector = ProfiledMotionRepDetector(profile)
         // Workout exports start after the ready buzz. Recreate a valid still hold with a
         // brief wrist shift at the end; the recording supplies every counting sample.
