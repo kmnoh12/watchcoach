@@ -156,7 +156,7 @@ private fun SelectionBar(count: Int, allSelected: Boolean, toggleAll: () -> Unit
                 Text("취소", color = KColors.Accent, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             }
         }
-        Text(if (count == 0) "촬영을 선택해 주세요" else "${count}개 선택됨", color = KColors.White, fontSize = 22.sp)
+        Text(if (count == 0) "" else "${count}개 선택됨", color = KColors.White, fontSize = 22.sp)
         Spacer(Modifier.height(8.dp))
     }
 }

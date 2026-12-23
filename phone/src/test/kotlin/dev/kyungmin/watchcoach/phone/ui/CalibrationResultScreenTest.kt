@@ -149,7 +149,7 @@ class CalibrationResultScreenTest {
         compose.onNodeWithText("전체").performClick()
         compose.onNodeWithText("3개 선택됨").assertExists()
         compose.onNodeWithText("전체").performClick()
-        compose.onNodeWithText("촬영을 선택해 주세요").assertExists()
+        compose.onNodeWithText("선택됨", substring = true).assertDoesNotExist()
         compose.onNodeWithText("전체").performClick()
         compose.onNodeWithText("삭제 · 3개").performClick()
         compose.onNodeWithText("3개 촬영을 삭제할까요?").assertExists()
