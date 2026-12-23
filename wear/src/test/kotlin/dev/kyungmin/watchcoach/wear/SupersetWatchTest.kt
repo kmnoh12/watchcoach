@@ -102,6 +102,8 @@ class SupersetWatchTest {
     }
 
     @Test fun a1b1RestA2b2SwitchesTheExerciseAndNeverCountsTheMove() {
+        // The phone sending these commands is this build, and says on its heartbeat which detector changes it knows.
+        PhoneDetectorSupport.onHeartbeat(app, WearSync.heartbeat("phone", detectors = DetectorCompatibility.announced))
         withMotionSensors()
         val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
         val service = controller.get()
