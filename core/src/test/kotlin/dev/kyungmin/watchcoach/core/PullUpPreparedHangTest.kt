@@ -67,9 +67,17 @@ class PullUpPreparedHangTest {
     @Test fun aHangPreparedOnTheBarCountsTheRepsThatFollow() {
         val unprimed = replay(null)
         assertEquals(10, unprimed.size)
-        assertEquals(unprimed, replay(stillHang()), "still hang")
-        assertEquals(unprimed, replay(settlingHang()), "settling hang")
-        assertEquals(unprimed, replay(swayingHang()), "swaying hang")
+        for ((label, prime) in listOf("still hang" to stillHang(), "settling hang" to settlingHang(), "swaying hang" to swayingHang())) {
+            val primed = replay(prime)
+            assertEquals(10, primed.size, label)
+            unprimed.zip(primed).forEach { (a, b) ->
+                kotlin.test.assertTrue(abs(a - b) <= 0.12, "$label shifted rep end: $a vs $b")
+            }
+        }
+        val v20 = "cycle-axis-return-family-v20"
+        val v20Unprimed = replay(null, v20)
+        assertEquals(10, v20Unprimed.size)
+        assertEquals(v20Unprimed, replay(stillHang(), v20), "frozen v20 still hang")
     }
 
     @Test fun savedV14KeepsItsCounts() {

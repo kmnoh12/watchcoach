@@ -4,11 +4,30 @@ import kotlin.math.acos
 import kotlin.math.sqrt
 
 /** A complete excursion of gravity away from the hanging wrist and back, never a gyro peak. */
-internal class PullUpHangReturn {
+internal class PullUpHangReturn(private val unified: Boolean = false) {
+    companion object {
+        const val UNIFIED_MAX_CYCLE_NS = 6_000_000_000L
+        private const val WINDOW_NS = 300_000_000L
+        private const val ANCHOR_SPAN_NS = 240_000_000L
+        private const val MAX_GAP_NS = 150_000_000L
+        private const val UNIFIED_MAX_HANG_DEG = 45.0
+        private const val UNIFIED_MAX_BASE_DEG = 15.0
+        private const val UNIFIED_DEPARTURE_DEG = 7.0
+        private const val UNIFIED_MIN_PROMINENCE_DEG = 9.5
+        private const val UNIFIED_RETURN_FRACTION = 0.30
+        private const val UNIFIED_RETURN_HOLD_NS = 80_000_000L
+        private const val UNIFIED_MIN_REP_NS = 400_000_000L
+        private const val UNIFIED_QUIET_RATE = 0.22
+        private const val UNIFIED_QUIET_HOLD_NS = 350_000_000L
+        private const val UNIFIED_DYNAMIC_MARGIN = 0.25
+        private const val UNIFIED_MIN_DYNAMIC_SAMPLES = 2
+    }
+
     // Only past samples. At 50 Hz this delays the observed crossing by about 150 ms.
     private val window = ArrayDeque<SensorSample>()
     private val hang = DoubleArray(3)
     private val direction = DoubleArray(3)
+    private var hangMagnitude = 9.81
     private var anchored = false
     private var settling = false
     private var displaced = false
@@ -16,6 +35,8 @@ internal class PullUpHangReturn {
     private var returnedAt: Long? = null
     private var peakAt = 0L
     private var peak = 0.0
+    private var localMin = 0.0
+    private var candidateBase = 0.0
     // Rotation alone changes gravity direction but preserves its magnitude. Require
     // repeated dynamic samples of both signs, not a single bump when gripping the bar.
     private var rising = 0
@@ -28,13 +49,52 @@ internal class PullUpHangReturn {
 
     fun reset() {
         window.clear()
+        hangMagnitude = 9.81
         anchored = false
         displaced = false
         settling = false
         quietSince = null
         completed = false
+        localMin = 0.0
+        candidateBase = 0.0
         candidateStartNs = null
         returnedAt = null
+    }
+
+    /** Uses a still hang captured before counting as the initial gravity base (v25 only). */
+    fun prime(samples: Iterable<SensorSample>) {
+        if (!unified) return
+        val sum = DoubleArray(3)
+        var magSum = 0.0
+        var count = 0
+        for (sample in samples) {
+            if (sample.sensorAccuracy == 0) continue
+            val m = magnitudeOf(sample)
+            if (!m.isFinite() || m !in 6.0..14.0) continue
+            sum[0] += sample.accelerationX.toDouble()
+            sum[1] += sample.accelerationY.toDouble()
+            sum[2] += sample.accelerationZ.toDouble()
+            magSum += m
+            count++
+        }
+        if (count >= 3 && normalize(sum)) {
+            reset()
+            sum.copyInto(hang)
+            hangMagnitude = (magSum / count).coerceIn(8.5, 11.2)
+            anchored = true
+        }
+    }
+
+    private fun magnitudeOf(s: SensorSample): Double = sqrt(
+        s.accelerationX.toDouble() * s.accelerationX +
+            s.accelerationY.toDouble() * s.accelerationY +
+            s.accelerationZ.toDouble() * s.accelerationZ,
+    )
+
+    private fun windowMeanMagnitude(): Double {
+        var sum = 0.0
+        for (sample in window) sum += magnitudeOf(sample)
+        return (sum / window.size.coerceAtLeast(1)).coerceIn(8.5, 11.2)
     }
 
     private fun normalize(v: DoubleArray): Boolean {
@@ -52,7 +112,9 @@ internal class PullUpHangReturn {
         settling = wasTracking
     }
 
-    fun add(s: SensorSample): ProfiledMotionRepEvent? {
+    fun add(s: SensorSample): ProfiledMotionRepEvent? = if (unified) addUnified(s) else addFrozenV20(s)
+
+    private fun addFrozenV20(s: SensorSample): ProfiledMotionRepEvent? {
         val t = s.timestampNs
         val previous = window.lastOrNull()?.timestampNs
         if (previous != null && t - previous !in 1L..150_000_000L) {
@@ -152,5 +214,117 @@ internal class PullUpHangReturn {
         completed = true
         return ProfiledMotionRepEvent(start, peakAt, t, (t - start) / 1_000_000L, speed,
             Math.toRadians(peak), 0.0, .8)
+    }
+
+    private fun addUnified(s: SensorSample): ProfiledMotionRepEvent? {
+        val t = s.timestampNs
+        val previous = window.lastOrNull()?.timestampNs
+        if (previous != null && t - previous !in 1L..MAX_GAP_NS) {
+            interrupt()
+        }
+        val rate = sqrt(s.gyroscopeX.toDouble() * s.gyroscopeX + s.gyroscopeY.toDouble() * s.gyroscopeY +
+            s.gyroscopeZ.toDouble() * s.gyroscopeZ)
+        if (s.sensorAccuracy == 0 || !rate.isFinite()) {
+            interrupt()
+            return null
+        }
+        window.addLast(s)
+        while (t - window.first().timestampNs > WINDOW_NS) window.removeFirst()
+        direction.fill(0.0)
+        for (sample in window) {
+            direction[0] += sample.accelerationX.toDouble()
+            direction[1] += sample.accelerationY.toDouble()
+            direction[2] += sample.accelerationZ.toDouble()
+        }
+        if (!normalize(direction)) {
+            interrupt()
+            return null
+        }
+        if (!anchored) {
+            if (t - window.first().timestampNs >= ANCHOR_SPAN_NS) {
+                direction.copyInto(hang)
+                hangMagnitude = windowMeanMagnitude()
+                anchored = true
+                localMin = 0.0
+            }
+            return null
+        }
+        val angle = Math.toDegrees(acos(hang.indices.sumOf { hang[it] * direction[it] }.coerceIn(-1.0, 1.0)))
+        if (angle > UNIFIED_MAX_HANG_DEG) displaced = true
+        if (displaced && !settling && angle <= UNIFIED_MAX_HANG_DEG) {
+            quietSince = null
+            if (angle < 8.0) {
+                displaced = false
+                localMin = angle
+            }
+            return null
+        }
+        if (displaced || settling) {
+            candidateStartNs = null
+            returnedAt = null
+            // After completing a rep on the bar, dropping off never re-anchors to a standing/walking pose.
+            if (completed && displaced && !settling) return null
+            if (rate > UNIFIED_QUIET_RATE) quietSince = null
+            else if (t - (quietSince ?: t.also { quietSince = it }) >= UNIFIED_QUIET_HOLD_NS) {
+                direction.copyInto(hang)
+                hangMagnitude = windowMeanMagnitude()
+                settling = false
+                displaced = false
+                quietSince = null
+                completed = false
+                localMin = 0.0
+            }
+            return null
+        }
+        val start = candidateStartNs
+        if (start == null) {
+            if (angle < localMin) localMin = angle
+            if (localMin <= UNIFIED_MAX_BASE_DEG && angle >= localMin + UNIFIED_DEPARTURE_DEG) {
+                candidateStartNs = t
+                candidateBase = localMin
+                peak = angle
+                peakAt = t
+                returnedAt = null
+                rising = 0
+                falling = 0
+                speed = rate
+                for (sample in window) {
+                    val m = magnitudeOf(sample)
+                    if (m > hangMagnitude + UNIFIED_DYNAMIC_MARGIN) rising++
+                    if (m < hangMagnitude - UNIFIED_DYNAMIC_MARGIN) falling++
+                }
+            }
+            return null
+        }
+        val magnitude = magnitudeOf(s)
+        if (magnitude > hangMagnitude + UNIFIED_DYNAMIC_MARGIN) rising++
+        if (magnitude < hangMagnitude - UNIFIED_DYNAMIC_MARGIN) falling++
+        speed = maxOf(speed, rate)
+        if (angle > peak) {
+            peak = angle
+            peakAt = t
+        }
+        if (t - start > UNIFIED_MAX_CYCLE_NS) {
+            candidateStartNs = null
+            returnedAt = null
+            if (angle > UNIFIED_MAX_BASE_DEG) displaced = true else localMin = angle
+            return null
+        }
+        val returnThreshold = candidateBase + UNIFIED_RETURN_FRACTION * (peak - candidateBase)
+        if (angle > returnThreshold) {
+            returnedAt = null
+            return null
+        }
+        val crossing = returnedAt ?: t.also { returnedAt = it }
+        if (t - crossing < UNIFIED_RETURN_HOLD_NS) return null
+        candidateStartNs = null
+        returnedAt = null
+        localMin = angle
+        if (minOf(rising, falling) < UNIFIED_MIN_DYNAMIC_SAMPLES) return null
+        if (peak - candidateBase < UNIFIED_MIN_PROMINENCE_DEG) return null
+        if (crossing - start !in UNIFIED_MIN_REP_NS..UNIFIED_MAX_CYCLE_NS || peakAt == start) return null
+        completed = true
+        return ProfiledMotionRepEvent(start, peakAt, t, (t - start) / 1_000_000L, speed,
+            Math.toRadians(peak - candidateBase), 0.0, .8)
     }
 }

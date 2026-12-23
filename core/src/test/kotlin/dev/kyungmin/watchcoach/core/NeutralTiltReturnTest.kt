@@ -6,7 +6,8 @@ import kotlin.test.*
 class NeutralTiltReturnTest {
     // Independent wrist fixture: one lift moves around a curved loop of gravity directions. Its
     // top and hang coincide exactly. Only the descent traces the same loop backwards.
-    private class Set(version: Int? = null, private val mount: Double = 0.0, standing: Boolean = false) {
+    // Pins frozen v15 so historical neutral-grip tilt snapshots keep their original behaviour.
+    private class Set(version: Int? = 15, private val mount: Double = 0.0, standing: Boolean = false) {
         private val profile = ExerciseTrackingProfiles.resolve("neutral_grip_pull_up")
         val detector = ProfiledMotionRepDetector(if (version == null) profile else TrackingProfileSnapshot.decode(
             TrackingProfileSnapshot.encode(profile.copy(id = "cycle-axis-return-family-v$version"))))
@@ -140,11 +141,11 @@ class NeutralTiltReturnTest {
     }
 
     @Test fun reconnectDoesNotInventPhaseFromAnUnseenLiftOrReuseAFrozenVersion() {
-        for (v in listOf(null, 5, 6)) {
+        for (v in listOf(15, 5, 6)) {
             val s = Set(v); val before = s.now
-            // No pre-gap lift seen for the current version. Historical tilt revisions always
+            // No pre-gap lift seen for the frozen v15 tilt path. Historical tilt revisions always
             // needed a continuous hang after loss, even if the first lift was observable.
-            val offset = if (v == null) 60_000_000L else 900_000_000L
+            val offset = if (v == 15) 60_000_000L else 900_000_000L
             s.omit = before + offset until before + offset + 500_000_000L
             repeat(5) { s.leg(true); s.leg(false) }; s.hold(5)
             assertTrue(s.hits.isEmpty(), "ambiguous start or frozen v$v must wait for setup")

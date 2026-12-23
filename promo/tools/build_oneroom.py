@@ -1,4 +1,11 @@
-"""Build the furnished studio and its three camera plates. Run with Blender 5.2 -b -P."""
+"""Build the Korean studio and three review plates with Blender 5.2.
+Use -- --build-only to skip the plates and --out PATH to stage a test build.
+All fittings are generated from source. No previous blend is needed.
+"""
+import argparse
+import runpy
+import sys
+import tempfile
 import math
 import os
 import random
@@ -84,7 +91,6 @@ black=paint("Smoked glass","202d32",.16,.23)
 steel=paint("Brushed nickel","acb5b5",.26,.72)
 tile=paint("Glazed warm grey","d6d5cc",.26)
 grout=paint("Cement grout","adaea6")
-entry_tile=paint("Slate entry tile","858b89",.68)
 oak=paint("Ash veneer","be9970")
 grain(oak,(5,68,40),"a77e59","e4c6a1")
 sage=paint("Celadon","7b9c92")
@@ -188,24 +194,13 @@ for i in range(20):
         end=min(end,2.6)
         box("Staggered vinyl plank",(x,(y+end)/2,-.04),(.1546,end-y-.0008,.08),random.choice(woods),.0005)
         y,end=end,end+1.18
-for i in range(4):
-    for j in range(3):
-        box("Entry porcelain",(-.775+(i+.5)*.31,-2.6+(j+.5)*.76/3,-.072),(.308,.251,.016),entry_tile,.001)
-box("Entry threshold",(-.155,-1.845,-.032),(1.24,.022,.07),steel)
-for name,x in [("West • kitchen",-1.6),("East • entry",1.6)]:
-    group(name)
-    box("Wallpaper",(x,0,1.17),(.1,5.2,2.46),paper)
-    box("White skirting",(x+(.06 if x<0 else -.06),0,.045),(.022,5.19,.09),trim)
-group("South • entrance wall")
-box("Entrance enclosure",(0,-2.65,1.17),(3.3,.1,2.46),paper)
+group("West • kitchen")
+box("Wallpaper",(-1.6,0,1.17),(.1,5.2,2.46),paper)
 group("Ceiling")
 box("Plaster ceiling",(0,0,2.45),(3.3,5.4,.1),trim)
 box("LED frame",(0,-.05,2.38),(.55,.82,.04),white)
 box("LED diffuser",(0,-.05,2.354),(.515,.785,.014),led)
 group("North • sash and street view")
-for x,z,w,h in [(0,.47,3.3,.94),(0,2.28,3.3,.24),(-1.48,1.55,.34,1.22),(1.16,1.55,.98,1.22)]:
-    box("Window reveal",(x,2.65,z),(w,.1,h),paper)
-box("Window board",(-.32,2.54,.94),(2.08,.18,.04),trim)
 def gym_sky_material():
     m=bpy.data.materials.new("D4win_SkyBackdrop")
     m.use_nodes=True
@@ -257,31 +252,8 @@ def gym_sky_material():
 
 gym_sky=gym_sky_material()
 box("D4win_SkyBackdrop",(-0.3,26.0,9.5),(80.0,0.2,36.0),gym_sky)
-for x,y in [(-.815,2.595),(.175,2.55)]:
-    glass=paint("Clear float glass","eef6fa",.08,0.0)
-    tree=glass.node_tree
-    mix=tree.nodes.new("ShaderNodeMixShader")
-    mix.inputs[0].default_value=.03
-    transparent=tree.nodes.new("ShaderNodeBsdfTransparent")
-    tree.links.new(transparent.outputs[0],mix.inputs[1])
-    tree.links.new(tree.nodes.get("Principled BSDF").outputs[0],mix.inputs[2])
-    tree.links.new(mix.outputs[0],tree.nodes.get("Material Output").inputs["Surface"])
-    box("Sliding glazing",(x,y+.008,1.55),(.937,.004,1.11),glass,.0004)
-    for xx in [x-.49,x+.49]:
-        box("PVC stile",(xx,y,1.55),(.046,.046,1.20),trim)
-    for z in [.974,2.126]:
-        box("Sliding rail",(x,y,z),(.98,.045,.046),trim)
-box("Crescent latch",(-.315,2.509,1.54),(.026,.035,.135),steel)
 group("02 | Entrance")
-cad("steel_door",(-.16,-2.565,1.01),(.91,.064,2.14),paint("Powder coated steel","919c98",.35))
-for x in [-.633,.313]:
-    box("Door jamb",(x,-2.548,1.02),(.048,.10,2.16),white)
-box("Lintel",(-.16,-2.548,2.10),(.99,.10,.054),white)
-box("Digital deadbolt",(.16,-2.514,1.04),(.073,.045,.23),black)
-box("Lever",(.108,-2.47,1.00),(.15,.045,.025),steel)
-label("열림",(.132,-2.485,1.09),.024,white,pi)
 cylinder("Peephole",(-.16,-2.525,1.53),.013,.018,steel,"Y")
-wire("Rubber tipped kickstop",[(.19,-2.52,.24),(.19,-2.48,.19),(.19,-2.46,.11)],.011,steel)
 cad("shoe_cupboard",(.99,-2.41,1.12),(.87,.36,1.89),white)
 for x in [.772,1.208]:
     cad("shoe_front",(x,-2.213,1.12),(.429,.03,1.88),trim,.002)
@@ -289,10 +261,6 @@ for x in [.76,.89]:
     oval("Canvas sneaker",(x,-2.28,.055),(.115,.245,.11),linen)
 for x in [-.36,-.21]:
     oval("Slipper sole",(x,-2.14,-.048),(.122,.245,.032),coal)
-    oval("Slipper strap",(x,-2.18,-.021),(.123,.122,.053),sage)
-cad("bath_door",(1.513,-1.46,1.02),(.066,.83,2.04),white)
-for z,h in [(1.52,.69),(.64,.69)]:
-    box("Moulded frosted inset",(1.474,-1.46,z),(.018,.66,h),tile,.012)
 box("Bath handle",(1.436,-1.16,.96),(.07,.14,.022),steel)
 for y,z,w,h in [(-.87,1.47,.22,.17),(-.87,1.22,.11,.12),(-.87,1.03,.09,.09)]:
     box("Wall controls",(1.526,y,z),(.045,w,h),white)
@@ -305,9 +273,7 @@ for x,y,z,w,d,h in [(1.27,-.89,.132,.41,.30,.264),(1.28,-.89,.35,.32,.25,.172)]:
     box("Shipping label",(x-.086,y,z+h/2+.002),(.086,.11,.002),trim)
 
 group("03 | Kitchen • worktop and appliances")
-cad("fridge",(-1.246,-2.24,.72),(.56,.64,1.44),white,.021)
 for z,h in [(.51,.98),(1.23,.42)]:
-    cad("fridge_door",(-.945,-2.24,z),(.057,.634,h),white,.015)
     box("Recessed handle",(-.913,-2.475,z+h*.32),(.014,.023,.15),steel)
 cad("microwave",(-1.24,-2.24,1.579),(.40,.52,.278),white,.014)
 box("Microwave window",(-1.034,-2.29,1.583),(.018,.36,.202),black,.012)
@@ -327,18 +293,6 @@ cylinder("Program dial",(-.947,-1.56,.733),.044,.033,steel,"X")
 box("Time display",(-.953,-1.384,.735),(.029,.115,.057),black)
 label("0:48",(-.936,-1.423,.727),.030,sky,pi/2)
 label("표준  ·  울",(-.939,-1.62,.655),.020,coal,pi/2)
-cad("sink_carcass",(-1.266,-.603,.4),(.54,1.32,.80),white)
-for y in [-.93,-.276]:
-    cad("cupboard_front",(-.98,y,.437),(.033,.642,.738),white,.004)
-    box("Handle",(-.953,y,.76),(.025,.18,.018),steel)
-cad("stone_worktop",(-1.23,-.907,.855),(.625,1.953,.061),linen,.006,
-    "cut(box(.38,.48,.15),at=(.015,-.006,0))")
-# The basin drops through the actual opening in the worktop.
-box("Basin bottom",(-1.215,-.913,.797),(.38,.48,.016),steel)
-for x in [-1.399,-1.031]:
-    box("Basin flange",(x,-.913,.84),(.018,.48,.091),steel,.003)
-for y in [-1.147,-.679]:
-    box("Basin flange",(-1.215,y,.84),(.38,.018,.091),steel,.003)
 cylinder("Sink drain",(-1.215,-.913,.808),.035,.005,coal)
 wire("Swan neck mixer",[(-1.462,-.90,.884),(-1.462,-.90,1.10),(-1.428,-.90,1.168),
     (-1.313,-.90,1.152),(-1.295,-.90,1.078)],.016,steel)
@@ -349,10 +303,6 @@ for i in range(8):
     for j in range(4):
         box("Gloss ceramic tile",(-1.54,-1.87+(i+.5)*.244,.89+(j+.5)*.151),
             (.019,.241,.148),tile,.002)
-for i in range(4):
-    y=-1.639+i*.484
-    cad("wall_locker",(-1.374,y,1.84),(.34,.48,.65),white)
-    cad("locker_door",(-1.192,y,1.84),(.024,.477,.644),oak if i<2 else white,.002)
 cad("extractor",(-1.33,-.23,1.475),(.42,.48,.076),steel)
 for i in range(8):
     box("Hood grille",(-1.12,-.409+i*.045,1.472),(.005,.026,.016),coal)
@@ -376,11 +326,6 @@ for j in range(3):
     label("샘물",(-1.351,y-.023,.143),.025,teal,pi/2)
 
 group("04 | Bedroom • textiles")
-cad("storage_bed",(.954,1.526,.145),(1.13,2.055,.29),oak,.019)
-cad("headboard",(.954,2.548,.385),(1.13,.061,.77),oak,.015)
-for y in [1.01,2.015]:
-    cad("storage_drawer",(.38,y,.146),(.025,.98,.246),oak,.004)
-    box("Drawer pull",(.362,y,.216),(.019,.16,.014),coal)
 box("Mattress",(.953,1.518,.394),(1.106,2.01,.21),linen,.073)
 def surface(name,n,m,point,mat,thickness=0):
     verts=[point(i/n,j/m) for j in range(m+1) for i in range(n+1)]
@@ -395,38 +340,9 @@ def surface(name,n,m,point,mat,thickness=0):
         mod.thickness=thickness
     return o
 
-def quilt(u,v):
-    x=.328+1.207*u
-    y=.421+1.626*v+.038*sin(7*u+1)*v**6
-    drop=max(0,(.433-x)/.105,(x-1.474)/.061,(.546-y)/.125)
-    ripple=.014*sin(19*u+8*v)+.008*cos(32*u-14*v)+.009*sin(15*v+7*u)
-    z=.535+ripple-.169*drop**1.65+.024*v**5
-    return (x,y,z)
-duvet=surface("Rumpled indigo duvet",90,108,quilt,navy,.012)
-duvet.data.materials.append(blue)
-duvet.data.materials.append(linen)
-for p in duvet.data.polygons:
-    u,v=p.index%90,p.index//90
-    if v%17 in (0,1) or u%22==0:
-        p.material_index=1
-    if v in (5,8,99,102):
-        p.material_index=2
-for i in range(7):
-    wire("Quilted seam",[tuple(z+(.001 if k==2 else 0) for k,z in enumerate(quilt(i/7+.035,j/35))) for j in range(36)],.0013,navy)
-def pillow_point(u,v):
-    a=2*pi*u
-    p=pi*(v-.5)
-    def rounded(t,n): return math.copysign(abs(t)**n,t)
-    return (.95+.396*rounded(cos(p),.55)*rounded(cos(a),.45),
-            2.25+.205*rounded(cos(p),.55)*rounded(sin(a),.45),
-            .569+.096*rounded(sin(p),.73)+.005*sin(8*a)*cos(p)**4)
-surface("Washed cotton pillow",60,32,pillow_point,linen)
-wire("Pillow piping",[pillow_point(i/90,.51) for i in range(91)],.003,white)
-cad("bedside_shelf",(.157,2.357,.205),(.39,.40,.41),oak)
 box("Tissue box",(.148,2.408,.467),(.22,.122,.114),linen)
 surface("Tissue",14,12,lambda u,v:(.105+u*.087,2.412+.018*sin(8*u+2*v),.52+v*(.045+.035*sin(3*u))),white)
 box("Phone",(.177,2.223,.418),(.077,.151,.014),black)
-wire("Charging lead",[(.18,2.15,.42),(.111,2.145,.417),(-.04,2.19,.392),(-.054,2.28,.08),(-.06,2.57,.216)],.004,white)
 for y in [.76,1.25]:
     box("Wall outlet",(-1.533,y,.27),(.032,.126,.091),trim)
     for dy in [-.029,.029]:
@@ -436,14 +352,11 @@ wire("Curtain track",[(-1.44,2.44,2.267),(.82,2.44,2.267)],.013,steel,False)
 for x,w in [(-1.45,.37),(.491,.32)]:
     surface("Gathered cotton curtain",66,60,lambda u,v:(x+w*u+.018*sin(4*v+6*u)*v,
         2.428+.039*cos(10*pi*u+.24*v),2.268-v*(1.53+.013*sin(10*pi*u))),linen,.002)
-for i in range(7):
-    box("Combi blind opaque band",(-.321,2.495,2.122-i*.081),(1.985,.006,.041),white,.001)
 cad("split_ac",(1.065,2.482,2.075),(.826,.23,.282),white,.047)
 box("Discharge opening",(1.065,2.364,2.014),(.70,.018,.064),coal,.012)
 for i in range(3):
     box("Swing vane",(1.065,2.351,1.992+i*.017),(.70,.021,.009),white)
 label("23°",(1.316,2.359,2.101),.035,teal)
-wire("AC pipe trunking",[(1.468,2.50,2.09),(1.514,2.50,2.09),(1.522,2.52,2.27)],.025,white)
 
 group("05 | Study • furniture and stationery")
 cad("study_top",(-.837,2.057,.733),(1.2,.591,.034),oak)
@@ -480,8 +393,6 @@ cylinder("Desk bulb",(-.453,2.209,1.018),.048,.004,led)
 box("Power bar",(-1.20,2.317,.77),(.221,.051,.039),white)
 for x in [-1.27,-1.20,-1.135]:
     cylinder("Power outlet",(x,2.317,.792),.018,.004,coal)
-wire("Monitor power",[(-.89,2.182,1.035),(-.96,2.235,.80),(-1.07,2.31,.76),(-1.135,2.317,.798)],.004,coal)
-wire("Power bar cord",[(-1.309,2.317,.77),(-1.416,2.316,.74),(-1.462,2.10,.034),(-1.49,1.54,.024),(-1.512,1.279,.27)],.006,white)
 cx,cy=-.848,1.497
 cylinder("Gas lift",(cx,cy,.267),.028,.351,coal)
 for i in range(5):
@@ -539,7 +450,6 @@ def basket(name,x,y,r,h,mat):
     cylinder("Dark lining",(x,y,h+.0008),r*.907,.002,coal)
     wire("Rolled rim",[(x+r*.97*cos(i*pi/40),y+r*.97*sin(i*pi/40),h) for i in range(81)],.009,mat)
 basket("Laundry hamper",1.32,.208,.17,.426,linen)
-oval("Laundry towel",(1.34,.206,.43),(.221,.184,.085),sage)
 basket("Wastebasket",-1.31,1.574,.092,.235,grout)
 box("Woven runner",(-.015,.834,.007),(.535,1.22,.014),linen,.006)
 for j in range(11):
@@ -587,7 +497,7 @@ reflect.rotation_euler=(0,-pi/2,0)
 reflect.scale=(.76,.24,1)
 
 def import_cad():
-    source=WORK/"oneroom_fittings.forma"
+    source=build_dir/"oneroom_fittings.forma"
     model=source.with_suffix(".glb")
     source.write_text('units("m")\n'+'\n'.join(parts)+'\n',encoding="utf-8")
     exe=shutil.which("forma-3d.cmd") or shutil.which("forma-3d")
@@ -605,7 +515,6 @@ def import_cad():
         o.data.materials.append(mat)
         o.name=key[5:].replace("_"," ").title()
 
-import_cad()
 group("07 | Interior cameras and practical lighting")
 def aim(o,target):
     o.rotation_euler=(Vector(target)-o.location).to_track_quat("-Z","Y").to_euler()
@@ -652,9 +561,25 @@ for screen_layout in bpy.data.screens:
     for space_area in screen_layout.areas:
         if space_area.type=="VIEW_3D":
             space_area.spaces.active.region_3d.view_perspective="CAMERA"
-bpy.ops.file.pack_all()
-bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/"promo/scenes/scene_oneroom.blend"),compress=True,relative_remap=False)
-for shot in shots:
-    select(shot)
-    bpy.ops.render.render(write_still=True)
+parser = argparse.ArgumentParser()
+parser.add_argument("--build-only", action="store_true")
+parser.add_argument("--out", type=Path, default=ROOT/"promo/scenes/scene_oneroom.blend")
+options = parser.parse_args(sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else [])
+output = options.out.resolve()
+sources = Path(__file__).resolve().parent / "oneroom"
+with tempfile.TemporaryDirectory(dir=WORK, prefix="studio_") as folder:
+    build_dir = Path(folder)
+    import_cad()
+    for stage in ("fittings", "assemble", "materials", "textiles", "contact"):
+        bpy.context.view_layer.update()
+        runpy.run_path(str(sources / (stage + ".py")), init_globals={"P": build_dir})
 
+bpy.context.view_layer.update()
+select(shots[0])
+bpy.ops.file.pack_all()
+bpy.ops.wm.save_as_mainfile(filepath=str(output), compress=True, relative_remap=False)
+if not options.build_only:
+    for shot in shots:
+        select(shot)
+        scene.render.filepath = str(WORK / ("oneroom_" + shot[3] + ".png"))
+        bpy.ops.render.render(write_still=True)

@@ -24,7 +24,9 @@ import org.robolectric.shadows.ShadowSensor
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class PullUpLiveServiceTest {
-    private fun replay(samples: List<SensorSample>, latencyMs: Long = 0): List<Long> {
+    private var sessionSeq = 0
+
+    private fun replay(samples: List<SensorSample>, latencyMs: Long = 0, exerciseId: String = "pull_up"): List<Long> {
         val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
         val service = controller.get()
         fun field(name: String) = service.javaClass.getDeclaredField(name).apply { isAccessible = true }
@@ -44,9 +46,10 @@ class PullUpLiveServiceTest {
             val gyroscope = sensor(Sensor.TYPE_GYROSCOPE, "gyroscope")
             shadowOf(service.application as android.app.Application).grantPermissions(android.Manifest.permission.BODY_SENSORS)
             PhoneDetectorSupport.onHeartbeat(service, WearSync.heartbeat("phone", detectors = DetectorCompatibility.announced))
-            service.onStartCommand(Intent().putExtra("command", "START").putExtra("session", "pull-live")
-                .putExtra("exerciseId", "pull_up").putExtra("targetReps", 10)
-                .putExtra("setId", "set").putExtra("attemptId", "attempt").putExtra("commandRevision", 1L), 0, 1)
+            val rev = (++sessionSeq).toLong()
+            service.onStartCommand(Intent().putExtra("command", "START").putExtra("session", "pull-live-$exerciseId-$rev")
+                .putExtra("exerciseId", exerciseId).putExtra("targetReps", 10)
+                .putExtra("setId", "set-$rev").putExtra("attemptId", "attempt-$rev").putExtra("commandRevision", rev), 0, 1)
             assertTrue(field("measurementReady").getBoolean(service))
             assertTrue(field("batchMotion").getBoolean(service))
             fun event(source: Sensor) = SensorEvent::class.java.getDeclaredConstructor(Int::class.javaPrimitiveType)
@@ -90,9 +93,11 @@ class PullUpLiveServiceTest {
             SensorSample((i+1)*20_000_000L, (magnitude*sin(angle)).toFloat(), 0f, (magnitude*cos(angle)).toFloat(),
                 0f, (.42*sin(2*PI*phase)).toFloat(), 0f, 3)
         }
-        val cues = replay(samples, latencyMs = 100)
-        assertEquals(3, cues.size)
-        cues.forEachIndexed { i, ns -> assertTrue("$ns", abs(ns - (i+1)*2_200_000_000L) <= 300_000_000L) }
+        for (id in listOf("pull_up", "chin_up", "neutral_grip_pull_up")) {
+            val cues = replay(samples, latencyMs = 100, exerciseId = id)
+            assertEquals(id, 3, cues.size)
+            cues.forEachIndexed { i, ns -> assertTrue("$id: $ns", abs(ns - (i+1)*2_200_000_000L) <= 300_000_000L) }
+        }
     }
 
     // Optional private fixtures. Each test owns a fresh service, including START, set-end guard and target haptic.

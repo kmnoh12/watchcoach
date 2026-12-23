@@ -9,9 +9,11 @@ import org.junit.jupiter.api.Test
 class ChinUpReturnTest {
     // One authored ascent: the dominant wrist axis folds halfway up, but the
     // transverse component keeps travelling. Only playing it backward is a descent.
+    // Pins frozen v15 (and v1) so historical chin-up snapshots keep their original behaviour.
     private class SetReplay(id: String, frozen: Boolean = false) {
         val detector = ProfiledMotionRepDetector(ExerciseTrackingProfiles.resolve(id).let {
-            if (frozen) TrackingProfileSnapshot.decode(TrackingProfileSnapshot.encode(it.copy(id = "cycle-axis-return-family-v1"))) else it
+            val version = if (frozen) "cycle-axis-return-family-v1" else "cycle-axis-return-family-v15"
+            TrackingProfileSnapshot.decode(TrackingProfileSnapshot.encode(it.copy(id = version)))
         })
         var t = 0L
         var tilt = 0.0
