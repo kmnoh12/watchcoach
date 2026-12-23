@@ -131,6 +131,10 @@
     <string name="watch_rest_time">Pause %1$s</string>
     <string name="watch_resume">Weiter</string>
     <string name="watch_resume_on_phone">Am Handy fortsetzbar</string>
+    <string name="watch_routine_arms_legs">Arme &amp; Beine</string>
+    <string name="watch_routine_back_biceps">Rücken &amp; Bizeps</string>
+    <string name="watch_routine_chest_triceps">Brust &amp; Trizeps</string>
+    <string name="watch_routine_shoulders">Schulter-Fokus</string>
     <string name="watch_sending_to_phone">Wird ans Handy gesendet</string>
     <string name="watch_set_changed_check">Satz geändert. Aktuellen Satz prüfen</string>
     <string name="watch_set_done_title">Satz %1$d fertig</string>

@@ -4455,6 +4455,38 @@
   "watch_workout_fallback": {
    "text": "Treino",
    "srcHash": "d697e1a4"
+  },
+  "routine_default_shoulders": {
+   "text": "Foco em ombros",
+   "srcHash": "e16cf300"
+  },
+  "routine_default_back_biceps": {
+   "text": "Costas e bíceps",
+   "srcHash": "30c34fcd"
+  },
+  "routine_default_chest_triceps": {
+   "text": "Peito e tríceps",
+   "srcHash": "148ffc91"
+  },
+  "routine_default_arms_legs": {
+   "text": "Braços e pernas",
+   "srcHash": "b4e25b85"
+  },
+  "watch_routine_shoulders": {
+   "text": "Foco em ombros",
+   "srcHash": "e16cf300"
+  },
+  "watch_routine_back_biceps": {
+   "text": "Costas e bíceps",
+   "srcHash": "30c34fcd"
+  },
+  "watch_routine_chest_triceps": {
+   "text": "Peito e tríceps",
+   "srcHash": "148ffc91"
+  },
+  "watch_routine_arms_legs": {
+   "text": "Braços e pernas",
+   "srcHash": "b4e25b85"
   }
  },
  "plurals": {

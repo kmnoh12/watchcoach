@@ -586,6 +586,10 @@
     <string name="routine_add_exercise">Adicionar exercício</string>
     <string name="routine_completed_exercise_delete">Com séries feitas não dá para excluir</string>
     <string name="routine_completed_exercise_replace">Com séries feitas não dá para trocar</string>
+    <string name="routine_default_arms_legs">Braços e pernas</string>
+    <string name="routine_default_back_biceps">Costas e bíceps</string>
+    <string name="routine_default_chest_triceps">Peito e tríceps</string>
+    <string name="routine_default_shoulders">Foco em ombros</string>
     <string name="routine_empty_exercises">Sem exercícios</string>
     <string name="routine_exercise_deleted">%1$s excluído</string>
     <string name="routine_exercise_subtitle">%1$s · %2$d séries · %3$s</string>

@@ -586,6 +586,10 @@
     <string name="routine_add_exercise">種目を追加</string>
     <string name="routine_completed_exercise_delete">完了セットのある種目は削除できません</string>
     <string name="routine_completed_exercise_replace">完了セットのある種目は変更できません</string>
+    <string name="routine_default_arms_legs">腕・脚</string>
+    <string name="routine_default_back_biceps">背中・二頭</string>
+    <string name="routine_default_chest_triceps">胸・三頭</string>
+    <string name="routine_default_shoulders">肩集中</string>
     <string name="routine_empty_exercises">種目なし</string>
     <string name="routine_exercise_deleted">%1$s 削除完了</string>
     <string name="routine_exercise_subtitle">%1$s · %2$dセット · 計%3$s</string>

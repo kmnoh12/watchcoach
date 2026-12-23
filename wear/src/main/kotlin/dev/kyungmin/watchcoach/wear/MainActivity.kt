@@ -1012,6 +1012,10 @@ class MainActivity : Activity() {
                 val routineName = when (val stored = it.getString("routineName")) {
                     "자유운동" -> getString(R.string.watch_free_workout)
                     "운동" -> getString(R.string.watch_workout_fallback)
+                    "어깨전문" -> getString(R.string.watch_routine_shoulders)
+                    "등·이두" -> getString(R.string.watch_routine_back_biceps)
+                    "가슴·삼두" -> getString(R.string.watch_routine_chest_triceps)
+                    "팔·하체" -> getString(R.string.watch_routine_arms_legs)
                     else -> stored
                 }
                 getString(R.string.watch_recent_workout, routineName, dateStr)

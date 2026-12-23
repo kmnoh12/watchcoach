@@ -49,6 +49,9 @@ internal fun ProfileEditor(profile: WorkoutProfile, onDismiss: () -> Unit,
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf("" to stringResource(R.string.profile_unspecified), "MALE" to stringResource(R.string.profile_male), "FEMALE" to stringResource(R.string.profile_female), "OTHER" to stringResource(R.string.profile_other)).forEach { (value, label) ->
                     OutlinedButton(onClick = tapAction { gender = value }, modifier = Modifier.weight(1f), shape = KShape.Control,
+                        // Four longer words need the room the default side padding takes.
+                        contentPadding = if (dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(androidx.compose.ui.platform.LocalContext.current))
+                            androidx.compose.material3.ButtonDefaults.ContentPadding else androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp, vertical = 8.dp),
                         colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
                         containerColor = if (gender == value && !KTheme.palette.isDark) KColors.Chosen else androidx.compose.ui.graphics.Color.Transparent),
                         border = androidx.compose.foundation.BorderStroke(1.dp, if (KTheme.palette.isDark) { if (gender == value) KColors.Accent else KColors.Hairline } else if (gender == value) KColors.Chosen else KColors.Faint)) {

@@ -1753,23 +1753,23 @@
    "srcHash": "b04e246e"
   },
   "free_workout_morning": {
-   "text": "Morgens",
+   "text": "Morgentraining",
    "srcHash": "2fdd7365"
   },
   "free_workout_afternoon": {
-   "text": "Nachmittags",
+   "text": "Nachmittagstraining",
    "srcHash": "7575a29f"
   },
   "free_workout_evening": {
-   "text": "Abends",
+   "text": "Abendtraining",
    "srcHash": "8d3c5470"
   },
   "free_workout_night": {
-   "text": "Nachts",
+   "text": "Nachttraining",
    "srcHash": "da9e5304"
   },
   "free_workout_title": {
-   "text": "%1$s: Training am %2$s",
+   "text": "%1$s, %2$s",
    "srcHash": "89f43be1"
   },
   "library_my_exercises": {
@@ -4455,6 +4455,38 @@
   "watch_workout_fallback": {
    "text": "Training",
    "srcHash": "d697e1a4"
+  },
+  "routine_default_shoulders": {
+   "text": "Schulter-Fokus",
+   "srcHash": "e16cf300"
+  },
+  "routine_default_back_biceps": {
+   "text": "Rücken & Bizeps",
+   "srcHash": "30c34fcd"
+  },
+  "routine_default_chest_triceps": {
+   "text": "Brust & Trizeps",
+   "srcHash": "148ffc91"
+  },
+  "routine_default_arms_legs": {
+   "text": "Arme & Beine",
+   "srcHash": "b4e25b85"
+  },
+  "watch_routine_shoulders": {
+   "text": "Schulter-Fokus",
+   "srcHash": "e16cf300"
+  },
+  "watch_routine_back_biceps": {
+   "text": "Rücken & Bizeps",
+   "srcHash": "30c34fcd"
+  },
+  "watch_routine_chest_triceps": {
+   "text": "Brust & Trizeps",
+   "srcHash": "148ffc91"
+  },
+  "watch_routine_arms_legs": {
+   "text": "Arme & Beine",
+   "srcHash": "b4e25b85"
   }
  },
  "plurals": {

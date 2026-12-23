@@ -131,6 +131,10 @@
     <string name="watch_rest_time">휴식 %1$s</string>
     <string name="watch_resume">계속</string>
     <string name="watch_resume_on_phone">폰에서 계속 가능</string>
+    <string name="watch_routine_arms_legs">팔·하체</string>
+    <string name="watch_routine_back_biceps">등·이두</string>
+    <string name="watch_routine_chest_triceps">가슴·삼두</string>
+    <string name="watch_routine_shoulders">어깨전문</string>
     <string name="watch_sending_to_phone">폰에 기록 전달 중</string>
     <string name="watch_set_changed_check">세트가 변경되었습니다. 현재 세트를 확인해 주세요</string>
     <string name="watch_set_done_title">%1$d세트 완료</string>

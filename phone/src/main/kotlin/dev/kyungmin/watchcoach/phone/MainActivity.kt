@@ -802,7 +802,7 @@ class MainActivity : ComponentActivity() {
         val runningUi = running?.let { workout ->
             val current = workout.routine.exercises.getOrNull(workout.exerciseIndex)
             val detail = current?.let { getString(R.string.routine_running_detail, DisplayLabels.exerciseName(this, it.exercise), it.sets.completedWorkSetCount(), it.sets.workSetCount()) }.orEmpty()
-            RunningUi(workout.routine.name, detail, workout.paused) { workoutElapsedSeconds(workout) }
+            RunningUi(DisplayLabels.title(this, workout.routine.name), detail, workout.paused) { workoutElapsedSeconds(workout) }
         }
         val today = LocalDate.now()
         val rows = routines.map { RoutineRowUi2(it, it.daysSincePerformed(today)) }
@@ -2275,7 +2275,7 @@ class MainActivity : ComponentActivity() {
             },
             bodies = catalog.associate { it.id to it.bodyCategory },
             weights = catalog.associate { it.id to BodyLoad.partWeights(it.bodyCategory, it.pattern, it.id) },
-            names = catalog.associate { it.id to it.name },
+            names = catalog.associate { it.id to DisplayLabels.exerciseName(this, it) },
             figure = { statsFigure() },
         )
     }
@@ -3082,7 +3082,7 @@ class MainActivity : ComponentActivity() {
         val last = carryHistory.lastDone(routineExercise.exercise.id, workout.routine.id, pageIndex, routineExercise.exercise.equipment)
         showSheet { dismiss ->
             SheetOptions(
-                routineExercise.exercise.name,
+                DisplayLabels.exerciseName(this, routineExercise.exercise),
                 listOf(
                     SheetItem(KIcon.Sliders, if (usesPounds(workout, routineExercise.exercise.id)) getString(R.string.workout_unit_kg) else getString(R.string.workout_unit_lb)) {
                         toggleExerciseUnit(workout, routineExercise.exercise.id)
@@ -3423,9 +3423,9 @@ class MainActivity : ComponentActivity() {
         returnFromExerciseRecord = onReturn
 
         val record = ExerciseRecordUi(
-            name = routineExercise.exercise.name,
+            name = DisplayLabels.exerciseName(this, routineExercise.exercise),
             hold = routineExercise.exercise.kind == ExerciseKind.HOLD,
-            muscles = routineExercise.exercise.muscles,
+            muscles = DisplayLabels.muscleLine(this, routineExercise.exercise.muscles),
             targetTotal = routineExercise.sets.sumOf { if (routineExercise.exercise.kind == ExerciseKind.HOLD) it.targetDurationSeconds ?: 30 else it.targetReps },
             performed = if (routineExercise.exercise.kind == ExerciseKind.HOLD) routineExercise.sets.sumOf { it.durationSeconds ?: 0 } else active?.performedRepsByExercise?.get(routineExercise.exercise.id) ?: 0,
             sets = routineExercise.sets.mapIndexed { setIndex, set ->
@@ -3542,7 +3542,7 @@ class MainActivity : ComponentActivity() {
         val exercise = routine.exercises.getOrNull(index)?.exercise ?: return
         showSheet { dismiss ->
             SheetOptions(
-                exercise.name,
+                DisplayLabels.exerciseName(this, exercise),
                 listOf(
                     SheetItem(KIcon.Play, getString(R.string.exercise_animation)) { dismiss(); showExerciseInfo(exercise, onReturn) },
                     SheetItem(KIcon.Info, getString(R.string.exercise_info), featured = true) { dismiss(); showExerciseInfo(exercise, onReturn) },
@@ -3578,7 +3578,7 @@ class MainActivity : ComponentActivity() {
                     }
                     val description = remember(exercise.id) { exerciseDescription(this@MainActivity, exercise) }
                     val info = ExerciseInfoUi(
-                        name = exercise.name, muscles = exercise.muscles, description = description,
+                        name = DisplayLabels.exerciseName(this@MainActivity, exercise), muscles = DisplayLabels.muscleLine(this@MainActivity, exercise.muscles), description = description,
                         myRecord = actual?.records ?: listOf(getString(R.string.record_loading) to ""), stats = actual?.stats.orEmpty(),
                         analysisNote = if (ExerciseTrackingProfiles.resolve(exercise.id, exercise.name).mode == TrackingMode.MANUAL_REQUIRED)
                             getString(R.string.exercise_manual_count_note) else "",
@@ -3919,7 +3919,7 @@ class MainActivity : ComponentActivity() {
     private fun showRoutineMenu(routine: WorkoutRoutine) {
         showSheet { dismiss ->
             SheetOptions(
-                routine.name,
+                DisplayLabels.title(this, routine.name),
                 listOf(
                     SheetItem(KIcon.Menu, getString(R.string.action_view_details), featured = true) { dismiss(); showRoutine(routine) },
                     SheetItem(KIcon.Plus, getString(R.string.routine_add_exercise), featured = true) {

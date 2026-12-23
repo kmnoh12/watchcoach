@@ -131,6 +131,10 @@
     <string name="watch_rest_time">Rest %1$s</string>
     <string name="watch_resume">Resume</string>
     <string name="watch_resume_on_phone">You can resume on phone</string>
+    <string name="watch_routine_arms_legs">Arms &amp; legs</string>
+    <string name="watch_routine_back_biceps">Back &amp; biceps</string>
+    <string name="watch_routine_chest_triceps">Chest &amp; triceps</string>
+    <string name="watch_routine_shoulders">Shoulder focus</string>
     <string name="watch_sending_to_phone">Sending to phone</string>
     <string name="watch_set_changed_check">Set changed. Check the current set</string>
     <string name="watch_set_done_title">Set %1$d done</string>

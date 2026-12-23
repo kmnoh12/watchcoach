@@ -614,7 +614,9 @@ internal fun isLandscapeWorkout(width: Dp, height: Dp): Boolean = width >= 600.d
 
 @Composable
 private fun ExerciseStats(exercise: ExerciseUi, exerciseIndex: Int, actions: WorkoutActions) {
-    val unitSuffix = stringResource(if (exercise.hold) R.string.unit_sec_short else R.string.unit_reps_short)
+    val unit = stringResource(if (exercise.hold) R.string.unit_sec_short else R.string.unit_reps_short)
+    // Korean writes the unit against the number.
+    val unitSuffix = if (dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(androidx.compose.ui.platform.LocalContext.current)) unit else " $unit"
     Row(verticalAlignment = Alignment.Bottom) {
         Text(stringResource(R.string.workout_stat_target_prefix), color = KColors.Accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         FlipText(exercise.targetReps.toString(), 14.sp, KColors.Accent)

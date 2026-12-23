@@ -586,6 +586,10 @@
     <string name="routine_add_exercise">Add exercise</string>
     <string name="routine_completed_exercise_delete">Exercises with done sets can\'t be deleted</string>
     <string name="routine_completed_exercise_replace">Exercises with done sets can\'t be replaced</string>
+    <string name="routine_default_arms_legs">Arms &amp; legs</string>
+    <string name="routine_default_back_biceps">Back &amp; biceps</string>
+    <string name="routine_default_chest_triceps">Chest &amp; triceps</string>
+    <string name="routine_default_shoulders">Shoulder focus</string>
     <string name="routine_empty_exercises">No exercises</string>
     <string name="routine_exercise_deleted">%1$s deleted</string>
     <string name="routine_exercise_subtitle">%1$s · %2$d sets · %3$s total</string>

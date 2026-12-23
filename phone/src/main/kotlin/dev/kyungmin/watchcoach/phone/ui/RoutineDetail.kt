@@ -137,7 +137,9 @@ fun RoutineDetailScreen(
                             KIcon(KIcon.Back, KColors.White, size = 28.dp, contentDescription = stringResource(R.string.cd_back))
                         }
                         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                            Text(title, color = KColors.White, fontSize = 28.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                            // Longer languages: two smaller lines inside the same header height.
+                            Text(title, color = KColors.White, fontSize = if (dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(androidx.compose.ui.platform.LocalContext.current)) 28.sp else 22.sp,
+                                lineHeight = if (dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(androidx.compose.ui.platform.LocalContext.current)) androidx.compose.ui.unit.TextUnit.Unspecified else 25.sp, fontWeight = FontWeight.Medium, maxLines = longTextLines(),
                                 overflow = TextOverflow.Ellipsis, modifier = if (onRename != null) Modifier.weight(1f, fill = false) else Modifier)
                             if (onRename != null) {
                                 Box(Modifier.size(44.dp, 58.dp).pressable(onRename), contentAlignment = Alignment.Center) {
@@ -349,7 +351,7 @@ private fun ExerciseRow(
             Text(row.name, color = KColors.White, fontSize = 15.sp, lineHeight = if (wrapped) 18.sp else androidx.compose.ui.unit.TextUnit.Unspecified, fontWeight = FontWeight.Medium,
                 maxLines = if (LocalDensity.current.fontScale > 1.15f) 1 else 2, overflow = TextOverflow.Ellipsis, onTextLayout = { wrapped = it.lineCount > 1 })
             if (!wrapped) Spacer(Modifier.height(2.dp))
-            Text(row.subtitle, color = KColors.Muted, fontSize = 12.sp, lineHeight = if (wrapped) 16.sp else androidx.compose.ui.unit.TextUnit.Unspecified, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(row.subtitle, color = KColors.Muted, fontSize = 12.sp, lineHeight = if (wrapped) 16.sp else androidx.compose.ui.unit.TextUnit.Unspecified, maxLines = if (wrapped) 1 else longTextLines(), overflow = TextOverflow.Ellipsis)
         }
         if (row.doneSets != null) {
             val finished = row.plannedSets > 0 && row.doneSets >= row.plannedSets

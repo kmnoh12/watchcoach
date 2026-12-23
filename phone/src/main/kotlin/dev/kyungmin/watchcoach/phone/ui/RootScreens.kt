@@ -584,10 +584,10 @@ private fun RestHero(row: RoutineRowUi2, onClick: () -> Unit, onStart: (() -> Un
         val summary = row.routine.muscleSummary(emptyLabel = emptyExercises, formatPart = { dev.kyungmin.watchcoach.phone.DisplayLabels.bodyPart(context, it) })
         Column(Modifier.weight(1f).padding(bottom = 2.dp)) {
             Text(stringResource(R.string.home_days_since_routine), color = KColors.Muted, fontSize = 11.sp)
-            Text(row.routine.name, color = KColors.White, fontSize = 19.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(stringResource(R.string.routine_summary_line, summary, countText), color = KColors.Soft, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, row.routine.name), color = KColors.White, fontSize = 19.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(stringResource(R.string.routine_summary_line, summary, countText), color = KColors.Soft, fontSize = 12.sp, maxLines = longTextLines(), overflow = TextOverflow.Ellipsis)
         }
-        onStart?.let { RoutineStartButton(row.routine.name, onStart = it) }
+        onStart?.let { RoutineStartButton(dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, row.routine.name), onStart = it) }
     }
 }
 
@@ -605,9 +605,9 @@ private fun RoutineRow(row: RoutineRowUi2, onClick: () -> Unit, onMenu: () -> Un
             val summary = row.routine.muscleSummary(emptyLabel = emptyExercises, formatPart = { dev.kyungmin.watchcoach.phone.DisplayLabels.bodyPart(context, it) })
             Column(Modifier.weight(1f)) {
                 // A name typed in the app has no length limit; keep the row to two lines.
-                Text(row.routine.name, color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, row.routine.name), color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(2.dp))
-                Text(stringResource(R.string.routine_summary_line, summary, countText), color = KColors.Soft, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(R.string.routine_summary_line, summary, countText), color = KColors.Soft, fontSize = 12.sp, maxLines = longTextLines(), overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(10.dp))
             if (row.daysAgo != null) {
@@ -618,9 +618,9 @@ private fun RoutineRow(row: RoutineRowUi2, onClick: () -> Unit, onMenu: () -> Un
             } else {
                 Text(stringResource(R.string.home_no_record), color = KColors.Muted, fontSize = 12.sp)
             }
-            onStart?.let { RoutineStartButton(row.routine.name, onStart = it) }
+            onStart?.let { RoutineStartButton(dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, row.routine.name), onStart = it) }
             Box(Modifier.size(48.dp).tapClickable(onClick = onMenu), contentAlignment = Alignment.Center) {
-                KIcon(KIcon.DotsVertical, KColors.Muted, size = 20.dp, contentDescription = stringResource(R.string.cd_item_menu, row.routine.name))
+                KIcon(KIcon.DotsVertical, KColors.Muted, size = 20.dp, contentDescription = stringResource(R.string.cd_item_menu, dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, row.routine.name)))
             }
         }
         Box(Modifier.fillMaxWidth().height(1.5.dp).background(KColors.Divider))

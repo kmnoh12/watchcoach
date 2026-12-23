@@ -549,7 +549,9 @@ fun ChoiceSheet(title: String, items: List<Pair<String, String>>, selected: Stri
 
 @Composable
 private fun DialogButtons(content: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.End) { content() }
+    // Two long words do not fit side by side on a narrow phone; the second then takes its own line.
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+    androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.End) { content() }
 }
 
 @Composable

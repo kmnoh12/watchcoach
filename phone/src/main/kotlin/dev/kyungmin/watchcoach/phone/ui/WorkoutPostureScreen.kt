@@ -32,7 +32,8 @@ internal fun WorkoutPostureScreen(answers: Map<String, String>, back: () -> Unit
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = tapAction(back)) { KIcon(KIcon.Back, KColors.White) }
-                Text(stringResource(R.string.posture_title), color = KColors.White, fontSize = 28.sp, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.posture_title), color = KColors.White, fontSize = 28.sp, fontWeight = FontWeight.Medium,
+                    lineHeight = if (dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(androidx.compose.ui.platform.LocalContext.current)) androidx.compose.ui.unit.TextUnit.Unspecified else 34.sp)
             }
             Text(stringResource(R.string.posture_hint),
                 color = KColors.Muted, fontSize = 13.sp)
@@ -52,6 +53,8 @@ internal fun WorkoutPostureScreen(answers: Map<String, String>, back: () -> Unit
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                                 .testTag("posture:${question.exerciseId}:$value").semantics { selected = chosen },
                             shape = KShape.Control,
+                            contentPadding = if (dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(androidx.compose.ui.platform.LocalContext.current)) androidx.compose.material3.ButtonDefaults.ContentPadding
+                                else androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 8.dp),
                             colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
                         containerColor = if (chosen && !KTheme.palette.isDark) KColors.Chosen else androidx.compose.ui.graphics.Color.Transparent),
                         border = BorderStroke(1.dp, if (KTheme.palette.isDark) { if (chosen) KColors.Accent else KColors.Hairline } else if (chosen) KColors.Chosen else KColors.Faint)) {

@@ -6256,6 +6256,54 @@
       "scope": "wear",
       "context": "watch workout fallback",
       "maxChars": 16
+    },
+    "routine_default_shoulders": {
+      "text": "어깨전문",
+      "scope": "phone",
+      "context": "routine default shoulders",
+      "maxChars": 16
+    },
+    "routine_default_back_biceps": {
+      "text": "등·이두",
+      "scope": "phone",
+      "context": "routine default back biceps",
+      "maxChars": 16
+    },
+    "routine_default_chest_triceps": {
+      "text": "가슴·삼두",
+      "scope": "phone",
+      "context": "routine default chest triceps",
+      "maxChars": 16
+    },
+    "routine_default_arms_legs": {
+      "text": "팔·하체",
+      "scope": "phone",
+      "context": "routine default arms legs",
+      "maxChars": 16
+    },
+    "watch_routine_shoulders": {
+      "text": "어깨전문",
+      "scope": "wear",
+      "context": "watch routine shoulders",
+      "maxChars": 16
+    },
+    "watch_routine_back_biceps": {
+      "text": "등·이두",
+      "scope": "wear",
+      "context": "watch routine back biceps",
+      "maxChars": 16
+    },
+    "watch_routine_chest_triceps": {
+      "text": "가슴·삼두",
+      "scope": "wear",
+      "context": "watch routine chest triceps",
+      "maxChars": 16
+    },
+    "watch_routine_arms_legs": {
+      "text": "팔·하체",
+      "scope": "wear",
+      "context": "watch routine arms legs",
+      "maxChars": 16
     }
   },
   "plurals": {

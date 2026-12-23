@@ -132,11 +132,11 @@
     <string name="exercise_record_type">Erfassung</string>
     <string name="exercise_time_kind">Nach Zeit</string>
     <string name="filter_all">Alle</string>
-    <string name="free_workout_afternoon">Nachmittags</string>
-    <string name="free_workout_evening">Abends</string>
-    <string name="free_workout_morning">Morgens</string>
-    <string name="free_workout_night">Nachts</string>
-    <string name="free_workout_title">%1$s: Training am %2$s</string>
+    <string name="free_workout_afternoon">Nachmittagstraining</string>
+    <string name="free_workout_evening">Abendtraining</string>
+    <string name="free_workout_morning">Morgentraining</string>
+    <string name="free_workout_night">Nachttraining</string>
+    <string name="free_workout_title">%1$s, %2$s</string>
     <string name="grip_alternate">Wechselgriff</string>
     <string name="grip_close">Eng</string>
     <string name="grip_neutral">Neutral</string>
@@ -586,6 +586,10 @@
     <string name="routine_add_exercise">Übung hinzufügen</string>
     <string name="routine_completed_exercise_delete">Übungen mit fertigen Sätzen nicht löschbar</string>
     <string name="routine_completed_exercise_replace">Übungen mit fertigen Sätzen nicht ersetzbar</string>
+    <string name="routine_default_arms_legs">Arme &amp; Beine</string>
+    <string name="routine_default_back_biceps">Rücken &amp; Bizeps</string>
+    <string name="routine_default_chest_triceps">Brust &amp; Trizeps</string>
+    <string name="routine_default_shoulders">Schulter-Fokus</string>
     <string name="routine_empty_exercises">Keine Übungen</string>
     <string name="routine_exercise_deleted">%1$s gelöscht</string>
     <string name="routine_exercise_subtitle">%1$s · %2$d Sätze · %3$s</string>

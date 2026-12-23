@@ -18,9 +18,15 @@ object DisplayLabels {
     fun exerciseName(context: Context, exercise: ExerciseDefinition): String =
         exerciseName(context, exercise.id, exercise.name)
 
-    /** The quick workout is stored under its Korean name; any other title is the user's own. */
-    fun title(context: Context, stored: String): String =
-        if (stored == "자유운동") context.getString(R.string.home_free_workout) else stored
+    /** The app's own routines are stored under Korean names; any other title is the user's own. */
+    fun title(context: Context, stored: String): String = when (stored) {
+        "자유운동" -> context.getString(R.string.home_free_workout)
+        "어깨전문" -> context.getString(R.string.routine_default_shoulders)
+        "등·이두" -> context.getString(R.string.routine_default_back_biceps)
+        "가슴·삼두" -> context.getString(R.string.routine_default_chest_triceps)
+        "팔·하체" -> context.getString(R.string.routine_default_arms_legs)
+        else -> stored
+    }
 
     fun bodyPart(context: Context, key: String): String {
         val resKey = BODY_KEYS[key] ?: return key

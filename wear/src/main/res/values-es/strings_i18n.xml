@@ -131,6 +131,10 @@
     <string name="watch_rest_time">Descanso %1$s</string>
     <string name="watch_resume">Seguir</string>
     <string name="watch_resume_on_phone">Sigue desde el móvil</string>
+    <string name="watch_routine_arms_legs">Brazos y piernas</string>
+    <string name="watch_routine_back_biceps">Espalda y bíceps</string>
+    <string name="watch_routine_chest_triceps">Pecho y tríceps</string>
+    <string name="watch_routine_shoulders">Enfoque hombro</string>
     <string name="watch_sending_to_phone">Enviando al móvil</string>
     <string name="watch_set_changed_check">La serie cambió. Revisa la actual</string>
     <string name="watch_set_done_title">Serie %1$d hecha</string>
