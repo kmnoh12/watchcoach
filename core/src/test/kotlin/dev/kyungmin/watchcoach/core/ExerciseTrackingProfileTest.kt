@@ -12,8 +12,7 @@ class ExerciseTrackingProfileTest {
             "dumbbell_goblet_squat", "overhead_squat", "smith_squat", "zercher_squat"),
         "cycle-axis-return-family-v17" to setOf("inverted_row", "lying_tbar_row", "cable_upright_row",
             "straight_arm_pulldown", "cable_front_raise", "single_arm_cable_front_raise"),
-        "cycle-axis-return-family-v24" to setOf("push_up"),
-        "cycle-axis-return-family-v23" to setOf("incline_push_up", "diamond_push_up", "decline_push_up"),
+        "cycle-axis-return-family-v24" to setOf("push_up", "incline_push_up", "diamond_push_up", "decline_push_up"),
         // A small counter-dip or settle after the ready buzz no longer flips the first rep (b1e22600).
         "cycle-axis-return-family-v20" to setOf("pull_up", "weighted_pull_up", "assisted_pull_up"),
         "cycle-axis-return-family-v19" to setOf("dumbbell_lateral_raise", "single_arm_dumbbell_lateral_raise"),
