@@ -92,7 +92,7 @@ def check(directory):
     assert (data/'lat_stack_labels.svg').read_text() == atlas()[0]
     assert load_numbers(13) == ('5',) and load_numbers(-14) == ('140',)
     parts = read_parts(data/'parts.bin'); names = build.PartCatalogPacker(); common = None
-    base = json.loads((humans/'base.json').read_text()); assert base['vertices'] == 1401
+    base = json.loads((humans/'base.json').read_text()); assert base['vertices'] in (1401, 1455)
     human_faces = np.asarray(base['triangles']).reshape(-1,3)
     thigh_faces, _ = contact_region(base, 'thigh_roller')
     failures = []; part_ids = {}

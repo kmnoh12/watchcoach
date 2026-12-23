@@ -72,7 +72,7 @@ def engagement(objects, layers, sweep):
 def check(view, baseline):
     d, old, h = view / "data", baseline / "data", view / "human_v5"
     base = load(h / "base.json")
-    assert base["vertices"] == 1401 and (h / "watch.json").is_file()
+    assert base["vertices"] in (1401, 1455) and (h / "watch.json").is_file()
     faces = np.array(base["triangles"]).reshape(-1, 3)
     hands = load(view / "hand_fit_report.json")
     spec, fit = load(HERE / TARGETS), load(d / REPORT)

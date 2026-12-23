@@ -39,7 +39,7 @@ def closed_solid(v, t):
 def check(view, baseline, smith=False):
     d, old, human = view / "data", baseline / "data", view / "human_v5"
     base = load(human / "base.json")
-    assert base["vertices"] == 1401 and (human / "watch.json").is_file()
+    assert base["vertices"] in (1401, 1455) and (human / "watch.json").is_file()
     skin_faces = np.asarray(base["triangles"]).reshape(-1, 3)
     hand = load(view / "hand_fit_report.json")
     mf, before = [load(path / "wgm_manifest.json") for path in (d, old)]
@@ -152,7 +152,7 @@ def check(view, baseline, smith=False):
         hp = human / (key + ".bin")
         frames = wire.build.load_wgp2_human_frames(hp)
         ht = np.frombuffer(hp.read_bytes(), "<f4", len(frames), 40)
-        assert frames.shape[1:] == (1401, 3) and np.all(np.diff(ht) > 0)
+        assert frames.shape[1:] == (base["vertices"], 3) and np.all(np.diff(ht) > 0)
         sweep = SkinSweep(frames, skin_faces)
         for r in rows[cursor:]:
             assert r["nf"] == 1 and swept_clear(sweep, r["world"][0]), (key, r["pid"])

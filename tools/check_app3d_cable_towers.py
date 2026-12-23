@@ -28,7 +28,7 @@ def check(view, batch=1):
     manifest = json.loads((d / "wgm_manifest.json").read_text())
     base = json.loads((hdir / "base.json").read_text())
     faces = np.asarray(base["triangles"]).reshape(-1, 3)
-    assert base["vertices"] == 1401 and (hdir / "watch.json").is_file()
+    assert base["vertices"] in (1401, 1455) and (hdir / "watch.json").is_file()
     catalog = wire.read_parts(d / "parts.bin")
     result = []
     groups = {}
@@ -44,7 +44,7 @@ def check(view, batch=1):
         assert np.array_equal(acts, np.asarray(raw["acts"], "<f4"))
         hfile = hdir / f"{key}.bin"
         h = wire.build.load_wgp2_human_frames(hfile)
-        assert h.shape[1] == 1401
+        assert h.shape[1] in (1401, 1455)
         ht = np.frombuffer(hfile.read_bytes(), "<f4", len(h), 40)
         times = np.union1d(ht, acts)
         j = np.searchsorted(ht, times, side="right").clip(1, len(ht) - 1)

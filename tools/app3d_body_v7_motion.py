@@ -1,0 +1,420 @@
+"""Clips whose exercise was performed wrongly, corrected on the skeleton and on the machine together.
+
+Each correction takes the clip's skeleton as read back and returns it corrected: bones keep their length, hands stay on
+their handle, and any machine part that has to follow is moved in the clip's own records. What an exercise is stays.
+"""
+import numpy as np
+
+from app3d_body_v7 import about, aim_leg, joint, leg_to, nrm, place_arm, swing
+
+
+def play(P, acts, u):
+    """body frames at clip positions u"""
+    x = np.interp(np.clip(u, 0, 1), acts, np.arange(len(acts)))
+    i = np.minimum(x.astype(int), len(P) - 2)
+    f = (x - i)[:, None, None]
+    return P[i] * (1 - f) + P[i + 1] * f
+
+
+def end_early(k):
+    """the same path, stopped at the share k of the old travel"""
+    def fix(rig, c, acts, P, S, info):
+        P = play(P, acts, k * acts)
+        c.resample(k * c.acts)
+        return (P, *rig.skeleton(P))
+    return fix
+
+
+def start_late(k):
+    """the same path without its first share k"""
+    def fix(rig, c, acts, P, S, info):
+        P = play(P, acts, k + (1 - k) * acts)
+        c.resample(k + (1 - k) * c.acts)
+        return (P, *rig.skeleton(P))
+    return fix
+
+
+def snatch_past_knees(rig, c, acts, P, S, info):
+    """the bar swings a little further out while it passes the knees"""
+    out = lambda u: np.outer(np.exp(-((np.asarray(u, float) - SNATCH_KNEE) / .045) ** 2), [0, -.018, 0])
+    for s in "lr":
+        place_arm(rig, S, info, s, wrist=joint(rig, S, "hand_" + s) + out(acts))
+    moving = [i for i, r in enumerate(c.recs) if len(r["pos"]) > 1]
+    c.rigid(moving, [i for i, x in enumerate(c.objs) if len(x[2]) > 1], np.eye(3), out(c.acts))
+    return P, S, info
+
+
+SNATCH_KNEE = 6 / 64
+
+
+def sagittal(deg, F):
+    a = np.radians(np.broadcast_to(deg, (F,)))
+    return np.stack([np.zeros(F), -np.cos(a), np.sin(a)], 1)
+
+
+def bicycle(rig, c, acts, P, S, info):
+    """low pedalling: shins stay near level while the legs pass, instead of both legs swinging up straight"""
+    F = len(S)
+    for s, e in (("l", acts), ("r", 1 - acts)):
+        aim_leg(rig, S, s, sagittal(118 - 96 * e, F), sagittal(4 + 8 * e - 28 * 4 * e * (1 - e), F))
+    return P, S, info
+
+
+def lying_tbar(rig, c, acts, P, S, info):
+    """legs in line with the trunk: the foot deck goes lower and further back"""
+    d = np.array([0, .145, -.165])
+    for s in "lr":
+        leg_to(rig, S, s, joint(rig, S, "foot_" + s) + d)
+    names = ("deck_bracket", "deck_bracket.001", "deck_crossmember", "deck_crossmember.001", "foot_deck", "foot_deck.003")
+    recs = c.pick(*names, lo=(-.45, .53, .30), hi=(.45, .90, .78))
+    c.rigid(recs, c.objects(*names), np.eye(3), d)
+    for i in c.pick("deck_post", "deck_post.001"):
+        a, b = c.ends(i)
+        c.aim(i, (b if b[2] > a[2] else a) + d)
+    return P, S, info
+
+
+def seated_calf(rig, c, acts, P, S, info):
+    """side handles at seat height, so the arms hang down to them instead of folding behind the back"""
+    drop, slide = np.array([0, 0, -.20]), np.array([0, -.075, 0])
+    for s in "lr":
+        place_arm(rig, S, info, s, wrist=joint(rig, S, "hand_" + s) + drop + slide)
+    names = ("grip_l", "grip_r", "grip_cap_l", "grip_cap_r")
+    recs = c.pick(*names, lo=(-.42, -.01, .765), hi=(.42, .43, .84))
+    c.rigid(recs, c.objects(*names), np.eye(3), drop)
+    for i in c.pick("grip_upright_l", "grip_upright_r"):
+        a, b = c.ends(i)
+        c.aim(i, (b if b[2] > a[2] else a) + drop)
+    return P, S, info
+
+
+def side_plank(rig, c, acts, P, S, info):
+    """forearm and foot down on the mat, elbow under the shoulder"""
+    mat = .012
+    ni = rig.ni
+    arm = [ni["lowerarm_r"], *[j for j in rig.hand if rig.names[j].endswith("_r")]]
+    fore = np.flatnonzero(rig.VW[:, arm].sum(1) > .6)
+    foot = np.flatnonzero(rig.VW[:, [ni["foot_r"], ni["ball_r"]]].sum(1) > .6)
+    L1 = np.linalg.norm(rig.P[ni["lowerarm_r"]] - rig.P[ni["upperarm_r"]])
+    for _ in range(4):
+        Q = rig.pose(P[:1], S[:1], cut(info, 1))[0]
+        sh, el = joint(rig, S[:1], "upperarm_r")[0], info["r"]["elbow"][0]
+        down = mat - Q[fore, 2].min()                                      # forearm onto the mat
+        dz_sh = (el[2] + down + .998 * L1) - sh[2]                          # shoulder right above it
+        ft = Q[foot][Q[foot, 2].argmin()]
+        dz_ft = mat - ft[2]
+        a = np.arctan2(dz_ft - dz_sh, ft[1] - sh[1])
+        R = about(np.broadcast_to(np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]]), (len(S), 3, 3)), np.broadcast_to(sh, (len(S), 3)))
+        R[:, 2, 3] += dz_sh
+        w = joint(rig, S, "hand_r") + np.array([sh[0] - el[0], sh[1] - el[1], down])
+        hand = {j: S[:, j].copy() for j in arm[1:]}
+        S[:] = R[:, None] @ S
+        for s in "lr":
+            info[s]["elbow"] = (R[:, :3, :3] @ info[s]["elbow"][..., None])[..., 0] + R[:, :3, 3]
+            info[s]["axis"] = (R[:, :3, :3] @ info[s]["axis"][..., None])[..., 0]
+        w0 = joint(rig, S, "hand_r")
+        for j, m in hand.items():                                          # the lower hand lies as it did
+            S[:, j] = m
+            S[:, j, :3, 3] += w0 - joint_of(rig, m, "hand_r")
+        place_arm(rig, S, info, "r", wrist=w)
+    return P, S, info
+
+
+def joint_of(rig, m, name):
+    return m[:, :3, :3] @ rig.P[rig.ni[name]] + m[:, :3, 3]
+
+
+def cut(info, n):
+    return {k: ({a: (b[:n] if isinstance(b, np.ndarray) else b) for a, b in v.items()} if isinstance(v, dict) else v[:n] if isinstance(v, np.ndarray) else v) for k, v in info.items()}
+
+
+def leg_extension(rig, c, acts, P, S, info):
+    """the lever goes on until the knee is nearly straight, and the thigh pad comes down onto the thigh"""
+    k = 1.24
+    dirs = nrm(joint(rig, S, "foot_l") - joint(rig, S, "calf_l"))
+    ang = np.unwrap(np.arctan2(dirs[:, 2], -dirs[:, 1]))
+    rate = (ang[-1] - ang[-4]) / (acts[-1] - acts[-4])
+    u = k * acts
+    P = play(P, acts, u)
+    S, info = rig.skeleton(P)
+    extra = np.maximum(u - 1, 0) * rate
+    for s in "lr":
+        hip, knee, ank = (joint(rig, S, n + s) for n in ("thigh_", "calf_", "foot_"))
+        co, si = np.cos(-extra), np.sin(-extra)
+        R = np.zeros((len(S), 3, 3))
+        R[:, 0, 0], R[:, 1, 1], R[:, 1, 2], R[:, 2, 1], R[:, 2, 2] = 1, co, -si, si, co
+        aim_leg(rig, S, s, knee - hip, (R @ (ank - knee)[..., None])[..., 0])
+    c.resample(k * c.acts)
+    bx = c.boxes()
+    pad = c.pick("knee_pad")
+    lo, hi = np.min([bx[i][0] for i in pad], 0), np.max([bx[i][1] for i in pad], 0)
+    Q = rig.pose(P, S, info)
+    top = max(q[(q[:, :2] > lo[:2]).all(1) & (q[:, :2] < hi[:2]).all(1), 2].max() for q in Q)
+    recs = sorted({*pad, *c.pick(lo=(-.34, -.33, .60), hi=(-.20, -.22, .86)), *c.pick(lo=(.20, -.33, .60), hi=(.34, -.22, .86))})
+    c.rigid(recs, c.objects("knee_pad"), np.eye(3), [0, 0, top + .001 - lo[2]])
+    return P, S, info
+
+
+def torso_rotation(rig, c, acts, P, S, info):
+    """both handles turn on one yoke; the left one used to be bolted to the floor"""
+    from scipy.spatial.transform import Rotation
+    g = c.recs[c.pick("rotating_handgrip_r")[0]]
+    q = Rotation.from_quat(g["q"])
+    rel = (q * q[0].inv()).as_rotvec()
+    w = np.linalg.norm(rel[-1])
+    ax = rel[-1] / w
+    R1 = Rotation.from_rotvec(rel[-1]).as_matrix()
+    piv = np.linalg.pinv(np.eye(3) - R1, rcond=1e-6) @ (g["pos"][-1] - R1 @ g["pos"][0])
+    turn = rel @ ax
+
+    def yoke(t):
+        R = Rotation.from_rotvec(np.outer(t, ax)).as_matrix()
+        return R, piv - R @ piv
+    R, t = yoke(turn)
+    grip = c.pick("fixed_handgrip_l")
+    lo = np.min([c.boxes()[i][0] for i in grip], 0)
+    hi = np.max([c.boxes()[i][1] for i in grip], 0)
+    foot = np.array([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2] + .004])
+    cross = c.boxes()[c.pick("grip_crossarm")[0]]
+    z = (cross[0][2] + cross[1][2]) / 2
+    bar, post = c.pick("left_handle_arm"), c.pick("fixed_grip_post")
+    near = c.pick(lo=foot * [1, 1, 0] + [.10, -.12, .0], hi=foot * [1, 1, 0] + [.26, .12, .92])   # caps and bolts of the old floor post
+    for i in post:
+        c.stand(i, [foot[0], foot[1], z], foot)
+    a = np.array([cross[1][0] - .02, (c.boxes()[c.pick("grip_socket")[0]][0][1] + c.boxes()[c.pick("grip_socket")[0]][1][1]) / 2, z])
+    for i in bar:
+        c.stand(i, a, [foot[0], foot[1], z])
+    c.hide([i for i in near if i not in (*bar, *post, *grip)])
+    c.rigid([*grip, *bar, *post], c.objects("fixed_handgrip_l"), R, t)
+    c.hide([], c.objects("left_handle_arm", "fixed_grip_post"))
+    Rh, th = yoke(np.interp(acts, c.acts, turn))
+    D = np.tile(np.eye(4), (len(S), 1, 1))
+    D[:, :3, :3], D[:, :3, 3] = Rh, th
+    w1 = (Rh @ joint(rig, S, "hand_l")[..., None])[..., 0] + th
+    info["l"]["elbow"] = (Rh @ info["l"]["elbow"][..., None])[..., 0] + th
+    turn_hand(rig, S, "l", Rh)
+    place_arm(rig, S, info, "l", wrist=w1)
+    return P, S, info
+
+
+def turn_hand(rig, S, s, R):
+    """turn hand and fingers by R (f,3,3) about the wrist"""
+    D = about(R, joint(rig, S, "hand_" + s))
+    for j in rig.hand:
+        if rig.names[j].endswith("_" + s):
+            S[:, j] = D @ S[:, j]
+
+
+def front_pulldown_plate(rig, c, acts, P, S, info):
+    """the pull ends at the upper chest; the floor cross-bar leaves the feet, the handle forks leave the fingers"""
+    P, S, info = end_early(.74)(rig, c, acts, P, S, info)
+    names = ("base_seat_cross", "foot_pad_seat_l", "foot_pad_seat_r")
+    c.rigid(c.pick(*names, lo=(-.40, -.62, -.01), hi=(.40, -.42, .085)), c.objects(*names), np.eye(3), [0, .33, 0])
+    for s, n in ((-1, "handle_clevis_l"), (1, "handle_clevis_r")):
+        c.rigid(c.pick(n), c.objects(n), np.eye(3), [.040 * s, 0, 0])
+    return P, S, info
+
+
+def cable_kickback(rig, c, acts, P, S, info):
+    """the upper arm stays put along the trunk and only the elbow opens, 90 to 173 degrees; handle, cable and stack follow"""
+    from scipy.spatial.transform import Rotation
+    F = len(S)
+    b = np.radians(22)
+    sh, w0 = joint(rig, S, "upperarm_r")[:1], joint(rig, S, "hand_r")
+    el0 = info["r"]["elbow"][:1].copy()
+    L1, L2 = (np.linalg.norm(rig.P[rig.ni[y]] - rig.P[rig.ni[x]]) for x, y in (("upperarm_r", "lowerarm_r"), ("lowerarm_r", "hand_r")))
+    U = nrm(np.array([.40, -np.cos(b), -np.sin(b)]))
+    N = np.array([0, np.sin(b), -np.cos(b)])
+    bend = np.radians(90 - 83 * acts)[:, None]
+    fore = nrm(np.cos(bend) * nrm(U * [.4, 1, 1]) + np.sin(bend) * N)
+    elbow = np.repeat(sh + L1 * U, F, 0)
+    wrist = elbow + L2 * fore
+    # the hand keeps the wrist it had at the start of the old clip
+    hand = [j for j in rig.hand if rig.names[j].endswith("_r")]
+    f0 = np.repeat(nrm(w0[:1] - el0), F, 0)
+    T = swing(f0, fore, np.broadcast_to([1., 0, 0], f0.shape))
+    H0 = S[:1, hand].copy()
+    D = about(T, np.repeat(w0[:1], F, 0))
+    D[:, :3, 3] += wrist - w0[:1]
+    for i, j in enumerate(hand):
+        S[:, j] = D @ H0[:, i]
+    P = np.repeat(P[:1], F, 0)                                             # fingers of the same frame
+    info["hand0"][:, 1] = info["hand0"][:1, 1]
+    S[:, rig.ni["upperarm_r"]] = S[:1, rig.ni["upperarm_r"]]
+    info["r"]["elbow"] = elbow
+    place_arm(rig, S, info, "r", shoulder=np.repeat(sh, F, 0), wrist=wrist)
+    # handle: carried by the fist, free to turn about its own grip so the ring looks at the pulley
+    g, l1, l2 = c.pick("grip.011"), c.pick("handle_link.004"), c.pick("handle_link.005")
+    e = c.ends(g[0])
+    grip, axis = e.mean(0), nrm(e[1] - e[0])
+    rope = c.pick("cable.025")
+    pulley, ring = sorted(c.ends(rope[0]), key=lambda x: -x[1])
+    idx = np.interp(c.acts, acts, np.arange(F)).round().astype(int)
+    G = np.einsum("fij,j->fi", D[idx, :3, :3], grip) + D[idx, :3, 3]
+    ax = np.einsum("fij,j->fi", D[idx, :3, :3], axis)
+
+    def frame(a, d):
+        d = nrm(d - a * (d * a).sum(-1, keepdims=True))
+        return np.stack([a, d, np.cross(a, d)], -1)
+    R = frame(ax, pulley - G) @ frame(axis, ring - grip).T
+    recs = [*g, *l1, *l2]
+    names = ("grip.011", "handle_link.004", "handle_link.005")
+    for i in recs:
+        c.hold(i)
+    for i in c.objects(*names, "cable.025"):
+        c.objs[i] = (*c.objs[i][:2], c.objs[i][2][:1])
+    t = G - np.einsum("fij,j->fi", R, grip)
+    c.rigid(recs, c.objects(*names), R, t)
+    end = np.einsum("fij,j->fi", R, ring) + t
+    for i in rope:
+        c.hold(i)
+        c.aim(i, end, near=pulley)
+    rise = np.linalg.norm(end - pulley, axis=1)
+    rise = np.outer(rise - rise[0], [0, 0, 1])
+    lift = c.recs[c.pick("selected_plate_0")[0]]["pos"]
+    lift = lift - lift[0]
+    stack = [i for i, r in enumerate(c.recs) if len(r["pos"]) == len(lift) and np.abs(r["pos"] - r["pos"][0] - lift).max() < 2e-3]
+    down = [i for i, r in enumerate(c.recs) if len(r["pos"]) == len(lift) and i not in stack and np.abs(r["pos"] - r["pos"][0] - lift / 2).max() < 2e-3 and np.ptp(r["s"], 0).max() > .1]
+    for i in stack:
+        c.hold(i)
+    plates = [i for i, (o, _, M) in enumerate(c.objs) if o["name"].startswith(("selected_plate", "selector_pin")) and len(M) > 1]
+    for i in plates:
+        c.objs[i] = (*c.objs[i][:2], c.objs[i][2][:1])
+    c.rigid(stack, plates, np.eye(3), rise)
+    assert len(stack) >= 5 and down, "weight stack parts not found"
+    for i in down:
+        top, low = sorted(c.ends(i), key=lambda x: -x[2])
+        c.hold(i)
+        c.aim(i, low + rise, near=top)
+    return P, S, info
+
+
+def kneeling_foot(rig, c, acts, P, S, info):
+    """the foot of the kneeling leg lies back along the shin; it used to be folded the other way, toes to the ceiling"""
+    f, b = rig.ni["foot_l"], rig.ni["ball_l"]
+    ank = joint(rig, S, "foot_l")
+    shin = nrm(ank - joint(rig, S, "calf_l"))
+    R = S[:, rig.ni["calf_l"], :3, :3]
+    toe = nrm(R @ (rig.P[b] - rig.P[f]))
+    T = swing(toe, nrm(.75 * shin + .65 * toe), np.broadcast_to([1., 0, 0], toe.shape)) @ R
+    S[:, f] = S[:, b] = np.eye(4)
+    for j in (f, b):
+        S[:, j, :3, :3], S[:, j, :3, 3] = T, ank - T @ rig.P[f]
+    return P, S, info
+
+
+def spider_legs(rig, c, acts, P, S, info):
+    """legs nearly straight behind the bench on the balls of the feet; the knees used to bend backwards like a bird's"""
+    F, a = len(S), np.radians(35)
+    pitch = np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]])    # heel up, toes stay down
+    for s in "lr":
+        f, b = rig.ni["foot_" + s], rig.ni["ball_" + s]
+        hip, knee, ank, ball = (joint(rig, S, n + s) for n in ("thigh_", "calf_", "foot_", "ball_"))
+        foot, toes = S[:, f].copy(), S[:, b].copy()
+        L1, L2 = np.linalg.norm(knee - hip, axis=1), np.linalg.norm(ank - knee, axis=1)
+        off = (ball - ank) @ pitch.T
+        d = .985 * (L1 + L2)
+        new = ank.copy()
+        new[:, 2] = ball[:, 2] - off[:, 2] + .012
+        new[:, 1] = hip[:, 1] + np.sqrt(d ** 2 - (hip[:, 2] - new[:, 2]) ** 2 - (hip[:, 0] - new[:, 0]) ** 2)
+        x = (new - hip) / d[:, None]
+        u = (L1 ** 2 - L2 ** 2 + d ** 2) / (2 * d)
+        front = np.broadcast_to([0., -1, -.5], x.shape)
+        front = nrm(front - x * (front * x).sum(1)[:, None])
+        k = hip + x * u[:, None] + front * np.sqrt(np.maximum(L1 ** 2 - u ** 2, 0))[:, None]
+        aim_leg(rig, S, s, k - hip, new - k)
+        D = about(np.broadcast_to(pitch, (F, 3, 3)), ank)
+        D[:, :3, 3] += new - ank
+        S[:, f] = D @ foot
+        toes[:, :3, 3] += new + off - ball
+        S[:, b] = toes
+    names = ("seat", "seat_mount", "seat_mount.001", "seat_rail")          # the seat slid back and down, under the thighs
+    c.rigid(c.pick(*names), c.objects(*names), np.eye(3), [0, .14, -.115])
+    return P, S, info
+
+
+def tate_press(rig, c, acts, P, S, info):
+    """elbows out to the sides, dumbbells from the upper chest to straight arms; the elbows used to stay at 85 degrees
+
+    The forearm's rise a sets everything: the upper arm opens just enough that the two dumbbells pass each other.
+    """
+    F = len(S)
+    L1, L2 = (np.linalg.norm(rig.P[rig.ni[y]] - rig.P[rig.ni[x]]) for x, y in (("upperarm_l", "lowerarm_l"), ("lowerarm_l", "hand_l")))
+    shoulder = {s: joint(rig, S, "upperarm_" + s)[-1].copy() for s in "lr"}
+    w0 = {s: joint(rig, S, "hand_" + s)[0].copy() for s in "lr"}
+    hand0 = S[:1].copy()
+    S[:] = S[-1:]                                                          # shoulders as at the old end: elbows out
+    P = np.repeat(P[:1], F, 0)
+    info["hand0"][:] = info["hand0"][:1]
+    bx = c.boxes()
+    kind = c.named()
+    parts = {s: [i for i, r in enumerate(c.recs) if len(r["pos"]) > 1 and (bx[i][0][0] + bx[i][1][0] > 0) == (s == "l")] for s in "lr"}
+    objs = {s: [i for i, (_, v, M) in enumerate(c.objs) if len(M) > 1 and ((v @ M[0, :3, :3] + M[0, 3, :3])[:, 0].mean() > 0) == (s == "l")] for s in "lr"}
+    chest = rig.pose(P[:1], S[:1], cut(info, 1))[0]
+    torso = rig.VW[:, [rig.ni[n] for n in rig.names if n.startswith(("spine", "clavicle"))]].sum(1) > .8
+    for s, m in (("l", 1), ("r", -1)):
+        grip = next(i for i in parts[s] if kind.get(i, "").startswith("dumbbell_handle"))
+        e = c.ends(grip)
+        centre, axis = e.mean(0), nrm(e[1] - e[0])
+        axis = axis * (1 if axis[2] < 0 else -1)                           # thumb side: down in the old start
+        reach = centre - w0[s]
+        reach = reach - axis * (reach @ axis)
+        heads = [bx[i] for i in parts[s] if kind.get(i, "").startswith("dumbbell_head")]
+        half = max(np.abs(b[:, 2] - centre[2]).max() for b in map(np.asarray, heads))
+        rad = max(np.ptp(np.asarray(b), 0)[:2].max() for b in heads) / 2
+        d = np.linalg.norm(reach)
+        old = np.stack([nrm(reach), axis, np.cross(nrm(reach), axis)], -1)
+        near = chest[torso & (np.abs(chest[:, 0]) < .20) & (np.abs(chest[:, 1] - shoulder[s][1] + .07) < .06), 2].max()
+
+        def at(a, gap):
+            """a: forearm rise in radians; gap: free space between a dumbbell and the middle"""
+            f = np.stack([-m * np.cos(a), 0 * a, np.sin(a)], -1)
+            thumb = np.stack([-m * np.sin(a), 0 * a, -np.cos(a)], -1)
+            x = (L2 + d) * np.cos(a) + half * np.sin(a) + rad * np.abs(np.cos(a)) + gap
+            out = np.clip((x - m * shoulder[s][0]) / L1, -.2, .97)
+            tuck = .22 * out
+            up = np.sqrt(np.maximum(1 - out ** 2 - tuck ** 2, 0))
+            el = shoulder[s] + L1 * np.stack([m * out, -tuck, up], -1)
+            wr = el + L2 * f
+            R = np.stack([f, thumb, np.cross(f, thumb)], -1) @ old.T
+            low = (wr + d * f)[..., 2] - half * np.cos(a) - rad * np.sin(a)
+            return el, wr, R, low
+        rise = np.radians(np.linspace(25, 60, 200))
+        a0 = rise[np.argmax(at(rise, np.full(200, .010))[3] > near + .004)]     # the lower head just reaches the chest
+
+        def pose(u):
+            return at(a0 + (np.radians(91) - a0) * u, .010 + .035 * u)
+        elbow, wrist, R, _ = pose(np.asarray(acts, float))
+        D = about(R, np.broadcast_to(w0[s], (F, 3)))
+        D[:, :3, 3] += wrist - w0[s]
+        for j in rig.hand:
+            if rig.names[j].endswith("_" + s):
+                S[:, j] = D @ hand0[:, j]
+        info[s]["elbow"] = elbow
+        place_arm(rig, S, info, s, shoulder=np.repeat(shoulder[s][None], F, 0), wrist=wrist)
+        _, wr, Rc, _ = pose(np.asarray(c.acts, float))
+        for i in parts[s]:
+            c.hold(i)
+        for i in objs[s]:
+            c.objs[i] = (*c.objs[i][:2], c.objs[i][2][:1])
+        c.rigid(parts[s], objs[s], Rc, wr - np.einsum("fij,j->fi", Rc, w0[s]))
+    return P, S, info
+
+
+MOTIONS = {
+    "pec_deck~m=reverse": start_late(.08),                                 # the arms start just clear of the chest pad
+    "snatch": snatch_past_knees,
+    "tate_press": tate_press,
+    "spider_curl": spider_legs,
+    "single_arm_dumbbell_kickback": kneeling_foot,
+    "cable_tower~h=low~g=d~p=kick": cable_kickback,
+    "inverted_row": end_early(.78),
+    "cable_standing_crunch": end_early(.94),                               # the rope's clip stops short of the chest
+    "bicycle_crunch": bicycle,
+    "chest_supported_tbar": lying_tbar,
+    "seated_calf": seated_calf,
+    "side_plank": side_plank,
+    "leg_extension": leg_extension,
+    "torso_rotation_machine": torso_rotation,
+    "pulldown_machine~m=plate": front_pulldown_plate,
+}

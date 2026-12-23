@@ -28,7 +28,7 @@ def check(view, baseline, batch=1):
     prev = load(old / "wgm_manifest.json")
     base = load(human / "base.json")
     hands = load(view / "hand_fit_report.json")
-    assert base["vertices"] == 1401 and (human / "watch.json").is_file()
+    assert base["vertices"] in (1401, 1455) and (human / "watch.json").is_file()
     faces = np.array(base["triangles"]).reshape(-1, 3)
     parts = wire.read_parts(data / "parts.bin")
     stock = (old / "parts.bin").read_bytes()
@@ -108,7 +108,7 @@ def check(view, baseline, batch=1):
         times = np.frombuffer(
             (human / (key + ".bin")).read_bytes(), "<f4", len(frames), 40
         )
-        assert frames.shape[1:] == (1401, 3) and np.all(np.diff(times) > 0)
+        assert frames.shape[1:] == (base["vertices"], 3) and np.all(np.diff(times) > 0)
         grips = hands[key]["grips"]
         assert not set(mapping) & {g["part"] for g in grips.values()}
         finger = [p[0] for g in grips.values() for p in g["pad_mm"].values()]

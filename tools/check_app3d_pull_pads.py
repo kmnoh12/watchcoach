@@ -19,7 +19,7 @@ def check(view, before):
     data, old, human = view / "data", before / "data", view / "human_v5"
     base = load(human / "base.json")
     faces = np.asarray(base["triangles"]).reshape(-1, 3)
-    assert base["vertices"] == 1401 and (human / "watch.json").is_file()
+    assert base["vertices"] in (1401, 1455) and (human / "watch.json").is_file()
     spec, fits = load(HERE / TARGETS), load(data / REPORT)
     pin_keys = ["lever_pulldown~m=pin", "lever_pulldown~m=pin_single"]
     prev, mf = [load(root / "wgm_manifest.json") for root in (old, data)]

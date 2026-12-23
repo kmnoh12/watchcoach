@@ -317,6 +317,8 @@ def main():
     subprocess.run([sys.executable, str(REPO / "tools/fit_app3d_deviations_p3c.py"), str(stage)], check=True)
     subprocess.run([sys.executable, str(REPO / "tools/check_app3d_pec_deck.py"), str(stage),
                     "--write-hand-fit"], check=True)
+    # Everything above works on the V5 body it was written for. The approved body V7 takes over here, on the finished motion.
+    subprocess.run([sys.executable, str(REPO / "tools/convert_app3d_body_v7.py"), str(stage)], check=True)
     runner.finish()
     fit = json.loads((stage / "hand_fit_report.json").read_text())
     worst = min((min(p[0] for p in g["pad_mm"].values()), key, side)
@@ -327,6 +329,7 @@ def main():
     (stage / "human_v5/manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, separators=(",", ":")))
     report.update(
         hand="V5 new hand (promo/models/fix_v5_hands.py), converted by tools/build_v5_hand_viewer_copy.py",
+        body="V7 (tools/viewer3d/body_v7.json), converted by tools/convert_app3d_body_v7.py",
         vertices=json.loads((stage / "human_v5/base.json").read_text())["vertices"],
         worst_finger_gap_mm=dict(gap=worst[0], clip=worst[1], side=worst[2]),
         watch=watch.exists(),

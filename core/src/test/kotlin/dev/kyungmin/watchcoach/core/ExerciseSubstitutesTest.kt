@@ -35,7 +35,7 @@ class ExerciseSubstitutesTest {
     @Test
     fun `an upright row does not replace a lateral raise but the raise replaces the row`() {
         val raise = c("raise", "덤벨", "lateral", parts = mapOf("측면어깨" to 1.0))
-        val upright = c("upright", "케이블", "upright", parts = mapOf("측면어깨" to 1.0, "승모" to 0.5))
+        val upright = c("upright", "케이블", "upright", parts = mapOf("측면어깨" to 1.0, "상부승모" to 0.5))
         assertEquals(emptyList(), ids(raise, upright))
         assertEquals(listOf("raise"), ids(upright, raise))
     }

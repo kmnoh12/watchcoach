@@ -65,7 +65,7 @@ def check(view):
     assert manifest['plateOverlays']==targets and set(manifest['clips'])==set(targets)|set(wire.build.STAGE1)|set(manifest.get('machineOverlays', {}))
     with Image.open(data/'plate_faces.webp') as texture, Image.open(HERE.parents[1]/'promo/parts/detail_gym_freeweight/plate_faces.png') as ref:
         assert texture.size==ref.size and np.array_equal(np.asarray(ref),np.asarray(texture))
-    base=json.loads((human/'base.json').read_text());faces=np.asarray(base['triangles']).reshape(-1,3);assert base['vertices']==1401
+    base=json.loads((human/'base.json').read_text());faces=np.asarray(base['triangles']).reshape(-1,3);assert base['vertices'] in (1401, 1455)
     uv=[]; parts=wire.read_parts(data/'parts.bin',uvs=uv);seen=set(); counts=Counter(); report=[]
     for model, targets_by_index in targets.items():
         raw=json.loads((data/f'{model}.json').read_text());acts,rows=wire.read_clip(data/f'{model}.wgm',parts)

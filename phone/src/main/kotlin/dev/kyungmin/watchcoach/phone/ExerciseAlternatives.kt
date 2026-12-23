@@ -39,7 +39,7 @@ private val muscleNames: Set<String> by lazy {
 
 /** The muscles and then the body part of [e], in the names the catalog uses; empty for "전체" and "사용자 정의". */
 private fun listedMuscles(e: ExerciseDefinition): List<String> = (e.muscles.split(",") + e.bodyCategory)
-    .map { when (val m = it.trim()) { "대퇴" -> "대퇴사두"; "복근", "복사근" -> "코어"; else -> m } }.filter { it in muscleNames }.distinct()
+    .map { when (val m = it.trim()) { "대퇴" -> "대퇴사두"; "복근", "복사근" -> "코어"; "승모" -> "상부승모"; else -> m } }.filter { it in muscleNames }.distinct()
 
 /** The built-in exercise a custom name means: it must contain the movement (the last word, "컬"), and then as many of the other words as possible. */
 internal fun describedBy(name: String): ExerciseDefinition? {

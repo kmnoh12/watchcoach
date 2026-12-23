@@ -103,7 +103,7 @@ def check_upper_mount(objects, grouped, key):
 def check(view):
     d, h = view / "data", view / "human_v5"
     base = load(h / "base.json")
-    assert base["vertices"] == 1401 and (h / "watch.json").is_file()
+    assert base["vertices"] in (1401, 1455) and (h / "watch.json").is_file()
     faces = np.asarray(base["triangles"]).reshape(-1, 3)
     catalog = wire.read_parts(d / "parts.bin")
     targets = load(HERE / "lower_tower_targets.json")
@@ -118,7 +118,7 @@ def check(view):
         acts, rows = wire.read_clip(d / f"{key}.wgm", catalog)
         hf = h / f"{key}.bin"
         human = wire.build.load_wgp2_human_frames(hf)
-        assert human.shape[1] == 1401
+        assert human.shape[1] in (1401, 1455)
         ht = np.frombuffer(hf.read_bytes(), "<f4", len(human), 40)
         times = np.union1d(ht, acts)
         intervals = np.searchsorted(ht, times, side="right").clip(1, len(human) - 1)
