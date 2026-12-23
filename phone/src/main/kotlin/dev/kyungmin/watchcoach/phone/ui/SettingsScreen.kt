@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -114,22 +116,36 @@ internal fun SettingsScreen(
     }
 }
 
+/** Phone setting, light, dark: one small switch of three icons, with the corners of the app's other two-part switches. */
 @Composable
 private fun ThemeSection(choice: ThemeChoice, onChange: (ThemeChoice) -> Boolean) {
     var current by remember { mutableStateOf(choice) }
-    Column(Modifier.fillMaxWidth().clip(KShape.Panel).border(0.5.dp, KColors.Outline, KShape.Panel).padding(16.dp)) {
-        Text("화면 테마", color = KColors.White, fontSize = 16.sp)
-        Text("바로 바뀌고, 진행 중인 운동은 그대로 이어짐", color = KColors.Soft, fontSize = 12.sp)
-        Spacer(Modifier.height(8.dp))
-        ThemeChoice.entries.forEach { option ->
-            val chosen = option == current
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { selected = chosen }
-                    .pressable { if (!chosen && onChange(option)) current = option },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(option.label, color = if (chosen) KColors.Accent else KColors.White, modifier = Modifier.weight(1f))
-                if (chosen) KIcon(KIcon.Check, KColors.Accent, size = 20.dp)
+    val slot = 48.dp
+    val thumb by animateFloatAsState(current.ordinal.toFloat(), tween(220), label = "theme")
+    Row(
+        Modifier.fillMaxWidth().clip(KShape.Panel).border(0.5.dp, KColors.Outline, KShape.Panel).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("화면 테마", color = KColors.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
+        Box(Modifier.clip(RoundedCornerShape(8.dp)).background(KColors.SurfaceRaised).padding(3.dp)) {
+            Box(
+                Modifier.offset { IntOffset((slot.toPx() * thumb).roundToInt(), 0) }.size(slot, 42.dp)
+                    .clip(KShape.Control).background(if (KTheme.palette.isDark) KColors.Outline else KColors.Bg),
+            )
+            Row {
+                ThemeChoice.entries.forEach { option ->
+                    val chosen = option == current
+                    Box(
+                        Modifier.size(slot, 42.dp).semantics { selected = chosen }
+                            .pressable { if (!chosen && onChange(option)) current = option },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        KIcon(
+                            when (option) { ThemeChoice.SYSTEM -> KIcon.Phone; ThemeChoice.LIGHT -> KIcon.Sun; ThemeChoice.DARK -> KIcon.Moon },
+                            if (chosen) KColors.White else KColors.Muted, size = 22.dp, contentDescription = option.label,
+                        )
+                    }
+                }
             }
         }
     }

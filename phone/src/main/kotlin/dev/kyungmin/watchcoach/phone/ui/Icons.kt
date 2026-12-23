@@ -25,6 +25,7 @@ enum class KIcon {
     Home, Records, Stats, Calibrate, Menu, Back, Forward, Down, Plus, Minus, Check, Close,
     Play, Pause, Stop, Info, Dots, DotsVertical, Clock, Search, Sliders, Heart, Flag, Swap,
     Reload, Trash, Link, Skip, Watch, Settings, Edit,
+    Phone, Sun, Moon,
 }
 
 @Composable
@@ -69,6 +70,28 @@ private fun DrawScope.drawKIcon(icon: KIcon, tint: Color, filled: Boolean) {
             drawPath(gear, tint, style = stroke)
             circle(12f, 12f, 3f)
         }
+        KIcon.Phone -> {
+            rect(6.5f, 2.5f, 11f, 19f, 2.5f)
+            line(10.8f, 18.4f, 13.2f, 18.4f)
+        }
+        KIcon.Sun -> {
+            circle(12f, 12f, 4f)
+            for (i in 0 until 8) {
+                val angle = i * kotlin.math.PI / 4.0
+                val x = cos(angle).toFloat(); val y = sin(angle).toFloat()
+                line(12f + x * 7.2f, 12f + y * 7.2f, 12f + x * 9.4f, 12f + y * 9.4f)
+            }
+        }
+        KIcon.Moon -> drawPath(Path().apply {
+            moveTo(20.5f * s, 13.6f * s)
+            cubicTo(19.4f * s, 14.2f * s, 18.1f * s, 14.6f * s, 16.7f * s, 14.6f * s)
+            cubicTo(12.6f * s, 14.6f * s, 9.4f * s, 11.4f * s, 9.4f * s, 7.3f * s)
+            cubicTo(9.4f * s, 5.9f * s, 9.8f * s, 4.6f * s, 10.4f * s, 3.5f * s)
+            cubicTo(6.4f * s, 4.2f * s, 3.4f * s, 7.7f * s, 3.4f * s, 11.9f * s)
+            cubicTo(3.4f * s, 16.7f * s, 7.3f * s, 20.6f * s, 12.1f * s, 20.6f * s)
+            cubicTo(16.3f * s, 20.6f * s, 19.8f * s, 17.6f * s, 20.5f * s, 13.6f * s)
+            close()
+        }, tint, style = stroke)
         KIcon.Home -> {
             poly(4f to 11f, 12f to 4f, 20f to 11f)
             poly(6.5f to 9.5f, 6.5f to 20f, 17.5f to 20f, 17.5f to 9.5f)

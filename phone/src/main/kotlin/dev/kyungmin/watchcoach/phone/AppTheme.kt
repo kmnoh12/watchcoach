@@ -19,7 +19,7 @@ import dev.kyungmin.watchcoach.phone.ui.KPalette
 import dev.kyungmin.watchcoach.phone.ui.KTheme
 
 /** 설정 > 화면 테마. Dark until the user picks something else. */
-enum class ThemeChoice(val label: String) { SYSTEM("휴대폰 설정 따라가기"), LIGHT("밝게"), DARK("어둡게") }
+enum class ThemeChoice(val label: String) { SYSTEM("시스템"), LIGHT("라이트"), DARK("다크") }
 
 /**
  * Applies the chosen theme to every open screen in place: Compose repaints from [KTheme], windows and WebViews are
