@@ -385,21 +385,17 @@ internal class ExcursionRepDetector(
         // Every analysis rescans the window, so an opening twitch lives only within one pass.
         var twitch: ProfiledMotionRepEvent? = null
         var twitchTurned = 0.0
-        var twitchFrom = 0
         var twitchPose: DoubleArray? = null
         fun commit(event: ProfiledMotionRepEvent, from: Int, to: Int) {
             if (rejectOpeningTwitch && deliveredNs == Long.MIN_VALUE) {
                 val turnedInRep = history[to].turned - history[from].turned
                 val first = twitch
                 val alike = first != null && turnedInRep <= OPENING_TWITCH_RATIO * twitchTurned
-                // The first pull can close a cycle halfway; its return then holds only the other half of the turn.
-                val completes = first != null && event.endTimestampNs - first.endTimestampNs <= OPENING_RETURN_NS &&
-                    history[to].turned - history[twitchFrom].turned >= OPENING_TWITCH_TURN
-                if (!alike && !completes && turnedInRep < OPENING_TWITCH_TURN) {
-                    twitch = event; twitchTurned = turnedInRep; twitchFrom = from; twitchPose = history[to].up
+                if (!alike && turnedInRep < OPENING_TWITCH_TURN) {
+                    twitch = event; twitchTurned = turnedInRep; twitchPose = history[to].up
                     return
                 }
-                if (alike && !completes && first != null) {
+                if (alike && first != null) {
                     deliver(first, requireNotNull(twitchPose))
                     lastRepIntervalNs = minOf(event.endTimestampNs - first.endTimestampNs, MAX_GUARD_INTERVAL_NS)
                 }
@@ -548,11 +544,8 @@ internal class ExcursionRepDetector(
          */
         const val OPENING_TWITCH_TURN = 0.6
 
-        /** A return this soon after a half-closed opening pull belongs to it. */
-        const val OPENING_RETURN_NS = 4_000_000_000L
-
-        /** The next cycle is as small as the opening one (a lifter whose wrist hardly turns): both are reps. */
-        const val OPENING_TWITCH_RATIO = 1.8
+        /** The next cycle turns little more than the opening one (a wrist that hardly turns): both are reps. Twitches: 2.5-8. */
+        const val OPENING_TWITCH_RATIO = 2.4
         const val FIRST_PUSH_FRACTION = 0.20
 
         /** The principal motion axis must lie mostly along the forearm before its direction is trusted. */
