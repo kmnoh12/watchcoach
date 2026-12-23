@@ -67,7 +67,14 @@ data class OtaUi(val message: String, val busy: Boolean, val readyToInstall: Boo
 
 enum class OtaRowKind { IDLE, WORKING, READY, DONE, FAIL }
 /** One device's line of the update card: "폰" or "워치", its status, and a 0..1 [progress] when one is known. */
-data class OtaRow(val device: String, val text: String, val kind: OtaRowKind, val progress: Float? = null)
+data class OtaRow(
+    val device: String,
+    val text: String,
+    val kind: OtaRowKind,
+    val progress: Float? = null,
+    val installing: Boolean = false,
+    val installed: Boolean = false,
+)
 enum class OtaAction { CHECK, INSTALL, WORKING, RETRY }
 /**
  * What the menu's update card shows. The card always has the same two rows and one button, so nothing moves while the
@@ -84,8 +91,8 @@ object OtaPresentation {
         OtaPhase.READY -> OtaRow(device, "${s.targetName} 설치 준비됨", OtaRowKind.READY)
         OtaPhase.UP_TO_DATE -> OtaRow(device, "최신 · ${s.installedName}", OtaRowKind.DONE)
         OtaPhase.USER_ACTION_REQUIRED -> OtaRow(device, "${s.targetName} 설치 준비됨", OtaRowKind.READY)
-        OtaPhase.INSTALLING -> OtaRow(device, "설치 중", OtaRowKind.WORKING)
-        OtaPhase.INSTALLED -> OtaRow(device, "설치됨 · ${s.installedName}", OtaRowKind.DONE)
+        OtaPhase.INSTALLING -> OtaRow(device, "설치 중", OtaRowKind.WORKING, installing = true)
+        OtaPhase.INSTALLED -> OtaRow(device, "설치됨 · ${s.installedName}", OtaRowKind.DONE, installed = true)
         OtaPhase.FAILED -> OtaRow(device, "실패 · ${s.message.take(40)}", OtaRowKind.FAIL)
     }
 
@@ -93,15 +100,15 @@ object OtaPresentation {
     fun card(local: OtaDeviceState?, peer: OtaDeviceState?, peerExpected: Boolean, waitingForPeer: Boolean,
         stage: String, installProgress: Int): OtaCard {
         val phone = when (stage) {
-            OtaStage.PEER -> OtaRow("폰", "워치 요청 뒤 설치", OtaRowKind.WORKING)
-            OtaStage.COMMIT -> OtaRow("폰", "설치 시작", OtaRowKind.WORKING)
-            OtaStage.OS -> OtaRow("폰", "설치 확인", OtaRowKind.WORKING)
-            OtaStage.RUN -> OtaRow("폰", "설치 중", OtaRowKind.WORKING, installProgress.takeIf { it > 0 }?.div(100f))
+            OtaStage.PEER -> OtaRow("폰", "워치 요청 뒤 설치", OtaRowKind.WORKING, installing = true)
+            OtaStage.COMMIT -> OtaRow("폰", "설치 시작", OtaRowKind.WORKING, installing = true)
+            OtaStage.OS -> OtaRow("폰", "설치 확인", OtaRowKind.WORKING, installing = true)
+            OtaStage.RUN -> OtaRow("폰", "설치 중", OtaRowKind.WORKING, installProgress.takeIf { it > 0 }?.div(100f), installing = true)
             else -> phaseRow("폰", local)
         }
         val watch = if (!peerExpected) null else when {
-            waitingForPeer -> OtaRow("워치", "설치 요청 중", OtaRowKind.WORKING)
-            peer?.phase == OtaPhase.USER_ACTION_REQUIRED -> OtaRow("워치", "워치에서 설치 확인", OtaRowKind.WORKING)
+            waitingForPeer -> OtaRow("워치", "설치 요청 중", OtaRowKind.WORKING, installing = true)
+            peer?.phase == OtaPhase.USER_ACTION_REQUIRED -> OtaRow("워치", "워치에서 설치 확인", OtaRowKind.WORKING, installing = true)
             else -> phaseRow("워치", peer)
         }
         val rows = listOfNotNull(phone, watch)
@@ -110,7 +117,7 @@ object OtaPresentation {
         // watch has not acknowledged yet, must not keep a ready phone on "설치 중" forever.
         val ownReady = stage == OtaStage.NONE && (local?.phase == OtaPhase.READY || local?.phase == OtaPhase.USER_ACTION_REQUIRED)
         val installing = !ownReady && (waitingForPeer || stage != OtaStage.NONE ||
-            rows.any { it.kind == OtaRowKind.WORKING && it.text.startsWith("설치") || it.text.startsWith("워치에서") })
+            rows.any { it.kind == OtaRowKind.WORKING && it.installing })
         val ready = rows.any { it.kind == OtaRowKind.READY }
         val failed = rows.any { it.kind == OtaRowKind.FAIL }
         val target = (local?.targetName?.takeIf { it.isNotBlank() } ?: peer?.targetName).orEmpty()
@@ -126,7 +133,7 @@ object OtaPresentation {
             ready -> if (target.isNotEmpty()) "$target 업데이트가 준비됐어요" else "업데이트가 준비됐어요"
             working -> "업데이트 확인 중"
             failed -> "업데이트하지 못했어요"
-            rows.all { it.kind == OtaRowKind.DONE } && rows.any { it.text.startsWith("설치됨") } -> "업데이트를 마쳤어요"
+            rows.all { it.kind == OtaRowKind.DONE } && rows.any { it.installed } -> "업데이트를 마쳤어요"
             rows.all { it.kind == OtaRowKind.DONE } -> "최신 버전이에요"
             else -> "업데이트를 확인해 보세요"
         }

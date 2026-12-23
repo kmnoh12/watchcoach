@@ -68,8 +68,8 @@ import kotlin.math.roundToInt
 /** One exercise plus where it sits in the browse tree. */
 class LibraryEntry(val exercise: ExerciseDefinition, val sectionOrder: Int, val sectionTitle: String, val bodyRank: Int, val body: String = exercise.bodyCategory)
 
-private val Bodies = listOf("전체") + dev.kyungmin.watchcoach.core.ExerciseTaxonomy.bodyOrder
-private val Equipments = listOf("전체", "맨몸", "덤벨", "바벨", "머신", "케이블", "기타")
+private val Bodies: List<String?> = listOf(null) + dev.kyungmin.watchcoach.core.ExerciseTaxonomy.bodyOrder
+private val Equipments: List<String?> = listOf(null, "맨몸", "덤벨", "바벨", "머신", "케이블", "기타")
 private val SideGutter = 18.dp
 
 private sealed interface LibRow {
@@ -97,8 +97,8 @@ fun ExerciseBrowser(
     status: (ExerciseDefinition) -> String? = { null },
     onLongClick: ((ExerciseDefinition) -> Unit)? = null,
 ) {
-    var body by remember { mutableStateOf("전체") }
-    var equipment by remember { mutableStateOf("전체") }
+    var body by remember { mutableStateOf<String?>(null) }
+    var equipment by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
     val expandedFamilies = remember { mutableStateMapOf<String, Boolean>() }
     val listState = rememberLazyListState()
@@ -116,8 +116,8 @@ fun ExerciseBrowser(
     val filtered = shown.filter { entry ->
         val item = entry.exercise
         item.matchesSearch(query) &&
-            (body == "전체" || entry.body == body) &&
-            (equipment == "전체" || item.equipment == equipment)
+            (body == null || entry.body == body) &&
+            (equipment == null || item.equipment == equipment)
     }
     val searching = query.isNotBlank()
     val rows = buildList<LibRow> {
@@ -125,7 +125,7 @@ fun ExerciseBrowser(
             .toList()
             .sortedBy { (_, entries) -> entries.first().bodyRank }
             .forEach { (bodyName, inBody) ->
-                if (body == "전체") add(LibRow.Band(bodyName, inBody.size))
+                if (body == null) add(LibRow.Band(bodyName, inBody.size))
                 inBody.groupBy { it.sectionOrder to it.sectionTitle }
                     .toList()
                     .sortedBy { (key, _) -> key.first }
@@ -156,7 +156,7 @@ fun ExerciseBrowser(
     val bands = rows.withIndex().filter { it.value is LibRow.Band }
         .map { (it.index + firstRowIndex) to Bodies.indexOf((it.value as LibRow.Band).body) }
     val spy: Float? by remember(bands) {
-        derivedStateOf { if (body == "전체") scrollPosition(listState, bands) else null }
+        derivedStateOf { if (body == null) scrollPosition(listState, bands) else null }
     }
 
     // Read the previews for the rows on screen plus one screen above and below, so a fast scroll finds them already decoded.
@@ -199,10 +199,10 @@ fun ExerciseBrowser(
                 }
             }
             Spacer(Modifier.height(6.dp))
-            TabStrip(Bodies, body, spy) { body = it }
+            TabStrip(Bodies, body, spy, labelOf = { it ?: "전체" }) { body = it }
             Spacer(Modifier.height(10.dp))
             Spacer(Modifier.height(2.dp))
-            FilterStrip(Equipments, equipment) { equipment = it }
+            FilterStrip(Equipments, equipment, labelOf = { it ?: "전체" }) { equipment = it }
             Spacer(Modifier.height(4.dp))
         }
         LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 20.dp)) {
@@ -378,7 +378,7 @@ private fun ExerciseRow(
 
 /** Tabs filter the list. While every body part is listed, one bone line follows the scroll position between tabs instead. */
 @Composable
-private fun TabStrip(values: List<String>, selected: String, spy: Float?, onSelect: (String) -> Unit) {
+private fun <T> TabStrip(values: List<T>, selected: T, spy: Float?, labelOf: (T) -> String, onSelect: (T) -> Unit) {
     val scroll = rememberScrollState()
     val bounds = remember { mutableStateMapOf<Int, Pair<Float, Float>>() }
     val half = with(LocalDensity.current) { 12.dp.toPx() }
@@ -401,7 +401,7 @@ private fun TabStrip(values: List<String>, selected: String, spy: Float?, onSele
                         .pressable { onSelect(value) }.padding(horizontal = 14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(value, color = text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 10.dp, bottom = 9.dp))
+                    Text(labelOf(value), color = text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 10.dp, bottom = 9.dp))
                     Box(Modifier.width(24.dp).height(2.dp).background(bar).then(if (isSelected && spy == null) Modifier.testTag("tab-underline") else Modifier))
                 }
             }
@@ -432,13 +432,13 @@ private fun TabStrip(values: List<String>, selected: String, spy: Float?, onSele
 }
 
 @Composable
-private fun FilterStrip(values: List<String>, selected: String, onSelect: (String) -> Unit) {
+private fun <T> FilterStrip(values: List<T>, selected: T, labelOf: (T) -> String, onSelect: (T) -> Unit) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
         values.forEach { value ->
             val isSelected = value == selected
             val text by animateColorAsState(if (isSelected) KColors.Accent else KColors.Muted, Motion.ui(), label = "filterText")
             Text(
-                value, color = text, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                labelOf(value), color = text, fontSize = 13.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.pressable { onSelect(value) }.padding(horizontal = 14.dp, vertical = 9.dp),
             )
         }

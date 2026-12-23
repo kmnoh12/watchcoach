@@ -900,7 +900,7 @@ private fun SetStepper(count: Int, removeLabel: String?, modifier: Modifier, onR
     }
 }
 
-private fun SetUi.showsRestRow() = customRest || insight != null || (grip.isNotBlank() && grip != "노멀")
+private fun SetUi.showsRestRow() = customRest || insight != null || (grip.isNotBlank() && grip != dev.kyungmin.watchcoach.phone.DEFAULT_GRIP_STORAGE)
 
 @Composable
 private fun SetRestRow(set: SetUi, onClick: () -> Unit) {

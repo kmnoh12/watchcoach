@@ -47,7 +47,8 @@ internal fun MuscleProgressRow.summaryLine(): String = buildString {
 internal data class ResultPresentation(val title: String, val date: String, val photoDate: String, val minutes: Int,
     val volume: String, val exercises: List<ResultExercise>, val vitals: String, val recordCount: Int,
     val avgHeart: String = "—", val maxHeart: String = "—", val kcal: String = "—", val heartPoints: List<Pair<Long, Int>> = emptyList(),
-    val muscleLines: List<String> = emptyList()) {
+    val muscleLines: List<String> = emptyList(),
+    val shortDate: String = date.substringAfter("년 ")) {
     val setCount get() = exercises.sumOf { it.sets.size }
     val photoSummary get() = muscleLines.firstOrNull() ?: "부위 비교 자료 없음"
 }

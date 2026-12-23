@@ -163,7 +163,7 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
             Column(Modifier.weight(1f).verticalScroll(scroll, enabled = !cameraOpen)) {
                 Row(Modifier.fillMaxWidth().background(KColors.Bg).padding(horizontal = 16.dp).height(33.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("✕", color = KColors.Strong, fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.tapClickable(onClick = back).padding(end = 16.dp))
-                    Text(listOfNotNull("저장됨", read?.date?.substringAfter("년 ")).joinToString(" · "), color = KColors.Strong, fontSize = 14.sp,
+                    Text(listOfNotNull("저장됨", read?.shortDate).joinToString(" · "), color = KColors.Strong, fontSize = 14.sp,
                         maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     if (onMenu != null) Box(Modifier.offset(x = 11.dp).requiredSize(44.dp).tapClickable(onClick = onMenu), contentAlignment = Alignment.Center) {
                         KIcon(KIcon.Dots, KColors.Strong, size = 22.dp)
@@ -439,14 +439,17 @@ internal fun ResultNumbers(data: ResultPresentation, compact: Boolean = false) {
         return
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        listOf("${data.minutes}분" to "운동 시간", "${data.volume}kg" to "총 볼륨", "${data.setCount}" to "세트").forEach { (value, label) ->
+        listOf(
+            Triple("${data.minutes}", "분", "운동 시간"),
+            Triple(data.volume, "kg", "총 볼륨"),
+            Triple("${data.setCount}", "", "세트"),
+        ).forEach { (number, unit, label) ->
             Column(Modifier.weight(1f).clip(RoundedCornerShape(if (compact) 8.dp else 10.dp)).background(ResultRaised).padding(if (compact) 10.dp else 11.dp)) {
                 Text(androidx.compose.ui.text.buildAnnotatedString {
-                    val suffix = when (label) { "운동 시간" -> "분"; "총 볼륨" -> "kg"; else -> "" }
-                    append(if (suffix.isEmpty()) value else value.removeSuffix(suffix))
-                    if (suffix.isNotEmpty()) {
+                    append(number)
+                    if (unit.isNotEmpty()) {
                         pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = 11.sp, color = ResultMuted, fontWeight = FontWeight.Normal))
-                        append(suffix); pop()
+                        append(unit); pop()
                     }
                 }, color = ResultBone, fontSize = (if (compact) 19 else 22).sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 Text(label, color = ResultMuted, fontSize = (if (compact) 10 else 11).sp, modifier = Modifier.padding(top = 4.dp))

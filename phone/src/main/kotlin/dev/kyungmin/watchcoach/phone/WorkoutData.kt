@@ -18,12 +18,14 @@ enum class SetType(
     }
 }
 
+internal const val DEFAULT_GRIP_STORAGE = "노멀"
+
 data class PlannedSet(
     var weightKg: Double?,
     var targetReps: Int,
     var completed: Boolean = false,
     var setType: SetType = SetType.NORMAL,
-    var gripType: String = "노멀",
+    var gripType: String = DEFAULT_GRIP_STORAGE,
     var rpe: String? = null,
     /** Rest after this set; null uses the exercise default. */
     var restSeconds: Int? = null,

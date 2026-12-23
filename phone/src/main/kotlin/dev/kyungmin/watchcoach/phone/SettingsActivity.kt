@@ -94,12 +94,11 @@ class SettingsActivity : ComponentActivity() {
                     restSeconds = restSeconds,
                     onRestClick = { group ->
                         overlays.show(Overlay(true) { dismiss ->
-                            ChoiceSheet(
+                            dev.kyungmin.watchcoach.phone.ui.KeyedChoiceSheet(
                                 title = "${group.label} 기본 휴식 시간",
-                                items = DefaultRestSetting.choices.map { "${it}초" to "" },
-                                selected = "${restSeconds.getValue(group)}초",
-                            ) { value ->
-                                val seconds = value.removeSuffix("초").toInt()
+                                items = DefaultRestSetting.choices.map { dev.kyungmin.watchcoach.phone.ui.ChoiceOption(it, "${it}초") },
+                                selected = restSeconds.getValue(group),
+                            ) { seconds ->
                                 if (DefaultRestSetting.save(this@SettingsActivity, group, seconds)) {
                                     restSeconds = restSeconds + (group to seconds)
                                     dismiss()

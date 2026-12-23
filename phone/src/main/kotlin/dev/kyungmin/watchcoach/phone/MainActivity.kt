@@ -51,6 +51,8 @@ import dev.kyungmin.watchcoach.phone.ui.FavoriteUi
 import dev.kyungmin.watchcoach.phone.ui.LibraryEntry
 import dev.kyungmin.watchcoach.phone.ui.LibraryScreen
 import dev.kyungmin.watchcoach.phone.ui.LibraryState
+import dev.kyungmin.watchcoach.phone.ui.ChoiceOption
+import dev.kyungmin.watchcoach.phone.ui.KeyedChoiceSheet
 import dev.kyungmin.watchcoach.phone.ui.Overlay
 import dev.kyungmin.watchcoach.phone.ui.OverlayHost
 import dev.kyungmin.watchcoach.phone.ui.UndoNotice
@@ -2740,7 +2742,7 @@ class MainActivity : ComponentActivity() {
         }
 
         private fun offerSetUndo(label: String) =
-            overlays.showUndo(UndoNotice("$label 삭제됨", onUndo = { onUndoRemoveSet() }, actionLabel = "되돌리기"))
+            overlays.showUndo(UndoNotice("$label 삭제됨", onUndo = { onUndoRemoveSet() }, actionLabel = "되돌리기", delayBeforeAutoHide = true))
 
         override fun onUndoRemoveSet() {
             val active = activeWorkout
@@ -2769,14 +2771,13 @@ class MainActivity : ComponentActivity() {
             val sessionId = workout.sessionId
             val exerciseId = routineExercise.exercise.id
             val setId = set.setId
-            showChoiceSheet(
+            showKeyedChoiceSheet(
                 "이 세트 뒤 휴식",
-                selected = set.restSeconds?.let { "${it}초" } ?: "기본값",
-                items = listOf("기본값" to "운동 기본 휴식 ${routineExercise.restSeconds}초") +
-                    DefaultRestSetting.choices.map { "${it}초" to "" },
-            ) { value ->
-                val (currentWorkout, ei, si) = resolveSetLocation(sessionId, exerciseId, setId) ?: return@showChoiceSheet
-                val seconds = value.removeSuffix("초").toIntOrNull()
+                selected = set.restSeconds,
+                items = listOf(ChoiceOption<Int?>(null, "기본값", "운동 기본 휴식 ${routineExercise.restSeconds}초")) +
+                    DefaultRestSetting.choices.map { ChoiceOption<Int?>(it, "${it}초") },
+            ) { seconds ->
+                val (currentWorkout, ei, si) = resolveSetLocation(sessionId, exerciseId, setId) ?: return@showKeyedChoiceSheet
                 applySetRest(currentWorkout, ei, si, seconds)
             }
         }
@@ -3082,8 +3083,17 @@ class MainActivity : ComponentActivity() {
                         showActiveWorkout()
                     },
                     SheetItem(KIcon.Clock, "휴식 시간", featured = true, value = "${routineExercise.restSeconds}초") {
-                        showChoiceSheet("휴식 시간", selected = "${routineExercise.restSeconds}초", items = listOf("30초" to "짧은 휴식", "60초" to "일반 휴식", "90초" to "근비대 기본", "120초" to "고중량 휴식", "160초" to "긴 휴식")) { value ->
-                            val seconds = value.removeSuffix("초").toInt()
+                        showKeyedChoiceSheet(
+                            "휴식 시간",
+                            selected = routineExercise.restSeconds,
+                            items = listOf(
+                                ChoiceOption(30, "30초", "짧은 휴식"),
+                                ChoiceOption(60, "60초", "일반 휴식"),
+                                ChoiceOption(90, "90초", "근비대 기본"),
+                                ChoiceOption(120, "120초", "고중량 휴식"),
+                                ChoiceOption(160, "160초", "긴 휴식"),
+                            ),
+                        ) { seconds ->
                             if (activeWorkout === workout) {
                                 if (editActivePlan(workout, PhonePlanEdit.ExerciseRest(pageIndex, seconds))) {
                                     if (routines.any { it === workout.routine }) saveRoutineLibrary()
@@ -3198,21 +3208,21 @@ class MainActivity : ComponentActivity() {
             }
         }
         val openRpeDetail: (String?) -> Unit = { currentRpe ->
-            showChoiceSheet(
+            showKeyedChoiceSheet(
                 "운동 강도 (RPE)",
-                selected = currentRpe ?: "선택 안 함",
+                selected = currentRpe,
                 items = listOf(
-                    "선택 안 함" to "",
-                    "10" to "더는 불가",
-                    "9.5" to "1개 정도 더 가능할 듯",
-                    "9" to "확실히 1개 더 가능",
-                    "8.5" to "아마 2개 더 가능",
-                    "8" to "확실히 2개 더 가능",
-                    "7" to "꽤 할 만함",
-                    "6" to "웜업 수준",
+                    ChoiceOption<String?>(null, "선택 안 함", ""),
+                    ChoiceOption("10", "10", "더는 불가"),
+                    ChoiceOption("9.5", "9.5", "1개 정도 더 가능할 듯"),
+                    ChoiceOption("9", "9", "확실히 1개 더 가능"),
+                    ChoiceOption("8.5", "8.5", "아마 2개 더 가능"),
+                    ChoiceOption("8", "8", "확실히 2개 더 가능"),
+                    ChoiceOption("7", "7", "꽤 할 만함"),
+                    ChoiceOption("6", "6", "웜업 수준"),
                 ),
             ) { value ->
-                saveRpe(value.takeUnless { it == "선택 안 함" })
+                saveRpe(value)
             }
         }
         val duplicateSet: () -> Unit = duplicate@{
@@ -3239,9 +3249,16 @@ class MainActivity : ComponentActivity() {
             var type by remember { mutableStateOf(initialType) }
             var rpe by remember { mutableStateOf(initialRpe) }
             // Supersets are made with the chain between exercises; the old label only stays where a set already has it.
-            val quickTypes = listOf("일반", "웜업", "슈퍼", "드랍", "실패", "보조").filter { it != "슈퍼" || initialType == SetType.SUPER }
+            val quickTypes = SetType.entries.filter { it != SetType.SUPER || initialType == SetType.SUPER }
             val quickRpe = listOf("6", "7", "8", "9", "10")
-            val typeNotes = mapOf("일반" to "기본 작업 세트", "웜업" to "근육을 준비하기 위한 워밍업", "슈퍼" to "두 운동을 쉬지 않고 연속으로", "드랍" to "휴식 없이 무게를 낮춰 이어서", "실패" to "실패까지 간 세트", "보조" to "도움을 받아 끝낸 세트")
+            val typeNotes = mapOf(
+                SetType.NORMAL to "기본 작업 세트",
+                SetType.WARMUP to "근육을 준비하기 위한 워밍업",
+                SetType.SUPER to "두 운동을 쉬지 않고 연속으로",
+                SetType.DROP to "휴식 없이 무게를 낮춰 이어서",
+                SetType.FAILURE to "실패까지 간 세트",
+                SetType.ASSISTED to "도움을 받아 끝낸 세트",
+            )
             val rpeNotes = mapOf("10" to "더는 불가", "9.5" to "1개 정도 더 가능할 듯", "9" to "확실히 1개 더 가능", "8.5" to "아마 2개 더 가능", "8" to "확실히 2개 더 가능", "7" to "꽤 할 만함", "6" to "웜업 수준")
             SetSheet(
                 title = setLabel,
@@ -3249,11 +3266,10 @@ class MainActivity : ComponentActivity() {
                 groups = listOf(
                     SegGroup(
                         "세트 종류",
-                        note = typeNotes[type.displayName] ?: "",
-                        options = quickTypes.map { name ->
-                            SegOption(name, type.displayName == name) {
-                                val next = SetType.fromStorage(name)
-                                if (saveSetType(next)) type = next
+                        note = typeNotes[type] ?: "",
+                        options = quickTypes.map { option ->
+                            SegOption(option.displayName, type == option) {
+                                if (saveSetType(option)) type = option
                             }
                         },
                     ),
@@ -3277,6 +3293,20 @@ class MainActivity : ComponentActivity() {
                 ),
                 rest = restConfig,
             )
+        }
+    }
+
+    private fun <T> showKeyedChoiceSheet(
+        title: String,
+        items: List<ChoiceOption<T>>,
+        selected: T? = null,
+        onSelect: (T) -> Unit,
+    ) {
+        showSheet { dismiss ->
+            KeyedChoiceSheet(title, items, selected) { value ->
+                dismiss()
+                onSelect(value)
+            }
         }
     }
 
@@ -3917,7 +3947,7 @@ class MainActivity : ComponentActivity() {
             val at = routines.indexOfFirst { it.id == removed.routine.id }
             routines.add(if (at >= 0) at else removed.index.coerceAtMost(routines.size), removed.routine)
             showHome()
-        }, actionLabel = "되돌리기"))
+        }, actionLabel = "되돌리기", delayBeforeAutoHide = true))
         showHome()
     }
 
