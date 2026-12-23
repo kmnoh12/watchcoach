@@ -1,5 +1,7 @@
 package dev.kyungmin.watchcoach.phone.ui
 
+import dev.kyungmin.watchcoach.phone.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -30,21 +32,29 @@ internal fun WorkoutPostureScreen(answers: Map<String, String>, back: () -> Unit
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = tapAction(back)) { KIcon(KIcon.Back, KColors.White) }
-                Text("운동별 자세", color = KColors.White, fontSize = 28.sp, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.posture_title), color = KColors.White, fontSize = 28.sp, fontWeight = FontWeight.Medium,
+                    lineHeight = if (dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(androidx.compose.ui.platform.LocalContext.current)) androidx.compose.ui.unit.TextUnit.Unspecified else 34.sp)
             }
-            Text("평소 하는 그립이나 자세를 알려 주면 횟수 인식이 더 정확해집니다. 정하지 않은 운동은 '모름'으로 시작합니다.",
+            Text(stringResource(R.string.posture_hint),
                 color = KColors.Muted, fontSize = 13.sp)
             Spacer(Modifier.height(8.dp))
             WorkoutPreparation.allQuestions().forEach { question ->
-                Text(question.title, color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                Text(question.description, color = KColors.Soft, fontSize = 13.sp)
+                Text(dev.kyungmin.watchcoach.phone.DisplayLabels.exerciseName(androidx.compose.ui.platform.LocalContext.current, question.exerciseId, question.title), color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Text(when (question.exerciseId) {
+                    "external_rotation" -> stringResource(R.string.posture_q_external_rotation)
+                    "crossover_reverse_fly" -> stringResource(R.string.posture_q_reverse_fly)
+                    "dumbbell_lateral_raise" -> stringResource(R.string.posture_q_lateral_raise)
+                    else -> question.description
+                }, color = KColors.Soft, fontSize = 13.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(question.expectedVariant to "이 방식", "OTHER" to "다른 방식", "UNKNOWN" to "모름").forEach { (value, label) ->
+                    listOf(question.expectedVariant to stringResource(R.string.posture_this), "OTHER" to stringResource(R.string.posture_other), "UNKNOWN" to stringResource(R.string.posture_unknown)).forEach { (value, label) ->
                         val chosen = (answers[question.exerciseId] ?: "UNKNOWN") == value
                         OutlinedButton(onClick = tapAction { onAnswer(question.exerciseId, value) },
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                                 .testTag("posture:${question.exerciseId}:$value").semantics { selected = chosen },
                             shape = KShape.Control,
+                            contentPadding = if (dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(androidx.compose.ui.platform.LocalContext.current)) androidx.compose.material3.ButtonDefaults.ContentPadding
+                                else androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 8.dp),
                             colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
                         containerColor = if (chosen && !KTheme.palette.isDark) KColors.Chosen else androidx.compose.ui.graphics.Color.Transparent),
                         border = BorderStroke(1.dp, if (KTheme.palette.isDark) { if (chosen) KColors.Accent else KColors.Hairline } else if (chosen) KColors.Chosen else KColors.Faint)) {

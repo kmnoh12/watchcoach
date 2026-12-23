@@ -60,6 +60,10 @@ class PhoneWorkoutService : Service() {
         if (prefs !== sessionPrefs || key == SessionStore.KEY_ACTIVE_SNAPSHOT) updateWorkoutNotification()
     }
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
+
     override fun onCreate() {
         super.onCreate()
         // Meet the foreground-start deadline before recovery can touch capture files or locks.
@@ -259,7 +263,7 @@ class PhoneWorkoutService : Service() {
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ID,
-                "워치코치 운동 세션",
+                getString(R.string.notif_workout_channel_name),
                 NotificationManager.IMPORTANCE_LOW,
             ),
         )
@@ -269,7 +273,7 @@ class PhoneWorkoutService : Service() {
 
     private fun updateWorkoutNotification() {
         if (!notificationForeground) return
-        val content = workoutControls.state()?.notification()
+        val content = workoutControls.state()?.notification(this)
         if (content == postedWorkout) return
         runCatching { getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(content)) }
             .onSuccess { postedWorkout = content }
@@ -278,8 +282,8 @@ class PhoneWorkoutService : Service() {
 
     private fun buildNotification(content: WorkoutNotificationContent?): Notification = NotificationCompat.Builder(this, CHANNEL_ID)
         .setSmallIcon(R.drawable.ic_workout_notification)
-        .setContentTitle("워치코치")
-        .setContentText("워치 연결 상태를 유지하는 중")
+        .setContentTitle(getString(R.string.app_name))
+        .setContentText(getString(R.string.notif_workout_keeping_watch_connected))
         .setOngoing(true)
         .setCategory(NotificationCompat.CATEGORY_SERVICE)
         .setContentIntent(openAppPendingIntent(this))

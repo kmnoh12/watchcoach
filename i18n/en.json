@@ -1,0 +1,4566 @@
+{
+ "meta": {
+  "lang": "en",
+  "version": 1
+ },
+ "strings": {
+  "app_name": {
+   "text": "WatchCoach",
+   "srcHash": "338c3bdf"
+  },
+  "lang_setting_title": {
+   "text": "Language",
+   "srcHash": "d870406c"
+  },
+  "lang_system": {
+   "text": "System default",
+   "srcHash": "69056a25"
+  },
+  "lang_korean": {
+   "text": "한국어",
+   "srcHash": "ea325228"
+  },
+  "lang_english": {
+   "text": "English",
+   "srcHash": "ba118bf7"
+  },
+  "lang_japanese": {
+   "text": "日本語",
+   "srcHash": "77710aed"
+  },
+  "lang_spanish": {
+   "text": "Español",
+   "srcHash": "94b382b6"
+  },
+  "lang_german": {
+   "text": "Deutsch",
+   "srcHash": "801cfe0f"
+  },
+  "lang_portuguese_br": {
+   "text": "Português (Brasil)",
+   "srcHash": "25c0623b"
+  },
+  "filter_all": {
+   "text": "All",
+   "srcHash": "a4b69faf"
+  },
+  "body_chest": {
+   "text": "Chest",
+   "srcHash": "1bfa2a79"
+  },
+  "body_back": {
+   "text": "Back",
+   "srcHash": "ad8c9dea"
+  },
+  "body_shoulders": {
+   "text": "Shoulders",
+   "srcHash": "7881b57e"
+  },
+  "body_triceps": {
+   "text": "Triceps",
+   "srcHash": "c7d7534f"
+  },
+  "body_biceps": {
+   "text": "Biceps",
+   "srcHash": "0d5bb31e"
+  },
+  "body_legs": {
+   "text": "Legs",
+   "srcHash": "781bd7f0"
+  },
+  "body_core": {
+   "text": "Core",
+   "srcHash": "1c8fd4ae"
+  },
+  "body_forearms": {
+   "text": "Forearms",
+   "srcHash": "9f5fc247"
+  },
+  "body_full_body": {
+   "text": "Full body",
+   "srcHash": "469e80d8"
+  },
+  "body_arms": {
+   "text": "Arms",
+   "srcHash": "aab1afda"
+  },
+  "equip_bodyweight": {
+   "text": "Bodyweight",
+   "srcHash": "97c47891"
+  },
+  "equip_dumbbell": {
+   "text": "Dumbbell",
+   "srcHash": "aa7b052e"
+  },
+  "equip_barbell": {
+   "text": "Barbell",
+   "srcHash": "53bf2a47"
+  },
+  "equip_machine": {
+   "text": "Machine",
+   "srcHash": "e01e39b1"
+  },
+  "equip_cable": {
+   "text": "Cable",
+   "srcHash": "7a864661"
+  },
+  "equip_pin_machine": {
+   "text": "Pin machine",
+   "srcHash": "c6ae8f53"
+  },
+  "equip_other": {
+   "text": "Other",
+   "srcHash": "2991f61c"
+  },
+  "muscle_chest": {
+   "text": "Chest",
+   "srcHash": "1bfa2a79"
+  },
+  "muscle_lats": {
+   "text": "Lats",
+   "srcHash": "6ecc0cda"
+  },
+  "muscle_teres_major": {
+   "text": "Teres major",
+   "srcHash": "474c7189"
+  },
+  "muscle_middle_traps": {
+   "text": "Mid traps",
+   "srcHash": "4302dc51"
+  },
+  "muscle_upper_traps": {
+   "text": "Upper traps",
+   "srcHash": "b5a23fcd"
+  },
+  "muscle_traps": {
+   "text": "Traps",
+   "srcHash": "d7023869"
+  },
+  "muscle_erectors": {
+   "text": "Lower back",
+   "srcHash": "152ba282"
+  },
+  "muscle_front_delts": {
+   "text": "Front delts",
+   "srcHash": "9479e7b9"
+  },
+  "muscle_side_delts": {
+   "text": "Side delts",
+   "srcHash": "ac3af375"
+  },
+  "muscle_rear_delts": {
+   "text": "Rear delts",
+   "srcHash": "69c2ef7a"
+  },
+  "muscle_shoulders": {
+   "text": "Shoulders",
+   "srcHash": "7881b57e"
+  },
+  "muscle_biceps": {
+   "text": "Biceps",
+   "srcHash": "0d5bb31e"
+  },
+  "muscle_triceps": {
+   "text": "Triceps",
+   "srcHash": "c7d7534f"
+  },
+  "muscle_forearms": {
+   "text": "Forearms",
+   "srcHash": "9f5fc247"
+  },
+  "muscle_core": {
+   "text": "Core",
+   "srcHash": "1c8fd4ae"
+  },
+  "muscle_obliques": {
+   "text": "Obliques",
+   "srcHash": "d75c1208"
+  },
+  "muscle_quads": {
+   "text": "Quads",
+   "srcHash": "7dfbdf9d"
+  },
+  "muscle_hamstrings": {
+   "text": "Hamstrings",
+   "srcHash": "f52a5e23"
+  },
+  "muscle_glutes": {
+   "text": "Glutes",
+   "srcHash": "0b4e3c93"
+  },
+  "muscle_adductors": {
+   "text": "Adductors",
+   "srcHash": "13798ad3"
+  },
+  "muscle_calves": {
+   "text": "Calves",
+   "srcHash": "36e89c66"
+  },
+  "muscle_back": {
+   "text": "Back",
+   "srcHash": "ad8c9dea"
+  },
+  "muscle_legs": {
+   "text": "Legs",
+   "srcHash": "781bd7f0"
+  },
+  "muscle_full_body": {
+   "text": "Full body",
+   "srcHash": "469e80d8"
+  },
+  "muscle_arms": {
+   "text": "Arms",
+   "srcHash": "aab1afda"
+  },
+  "grip_normal": {
+   "text": "Standard",
+   "srcHash": "1dfa77ae"
+  },
+  "grip_overhand": {
+   "text": "Overhand",
+   "srcHash": "a3a2b3a4"
+  },
+  "grip_underhand": {
+   "text": "Underhand",
+   "srcHash": "131c6b61"
+  },
+  "grip_neutral": {
+   "text": "Neutral",
+   "srcHash": "31ac9a79"
+  },
+  "grip_wide": {
+   "text": "Wide",
+   "srcHash": "5839fad8"
+  },
+  "grip_close": {
+   "text": "Close",
+   "srcHash": "42822ebf"
+  },
+  "grip_alternate": {
+   "text": "Mixed",
+   "srcHash": "3d640a00"
+  },
+  "set_type_normal": {
+   "text": "Normal",
+   "srcHash": "51298979"
+  },
+  "set_type_warmup": {
+   "text": "Warm-up",
+   "srcHash": "493a1921"
+  },
+  "set_type_super": {
+   "text": "Superset",
+   "srcHash": "5f344ae3"
+  },
+  "set_type_drop": {
+   "text": "Drop",
+   "srcHash": "37550b4f"
+  },
+  "set_type_failure": {
+   "text": "Failure",
+   "srcHash": "2743911f"
+  },
+  "set_type_assisted": {
+   "text": "Assisted",
+   "srcHash": "931b1921"
+  },
+  "viewer_title": {
+   "text": "WatchCoach equipment viewer",
+   "srcHash": "d5547488"
+  },
+  "viewer_load_error": {
+   "text": "Couldn't load the exercise motion",
+   "srcHash": "22e2eb05"
+  },
+  "stats_body_title": {
+   "text": "WatchCoach body stats",
+   "srcHash": "bf955898"
+  },
+  "stats_body_mismatch": {
+   "text": "Body model mismatch · ",
+   "srcHash": "70566a28"
+  },
+  "lib_group_goblet_squat": {
+   "text": "Goblet squat",
+   "srcHash": "31362471"
+  },
+  "lib_group_others": {
+   "text": "Others",
+   "srcHash": "6eb26e22"
+  },
+  "lib_group_glute_kickback": {
+   "text": "Glute kickback",
+   "srcHash": "e420497b"
+  },
+  "lib_group_misc": {
+   "text": "Misc",
+   "srcHash": "2991f61c"
+  },
+  "lib_group_dumbbell_row": {
+   "text": "Dumbbell row",
+   "srcHash": "faa6465d"
+  },
+  "lib_group_dumbbell_bench_press": {
+   "text": "Dumbbell bench press",
+   "srcHash": "bd789444"
+  },
+  "lib_group_dumbbell_shoulder_press": {
+   "text": "Dumbbell shoulder press",
+   "srcHash": "be536547"
+  },
+  "lib_group_dumbbell_curl": {
+   "text": "Dumbbell curl",
+   "srcHash": "e8c28e2f"
+  },
+  "lib_group_deadlift": {
+   "text": "Deadlift",
+   "srcHash": "b17cf0cc"
+  },
+  "lib_group_drag_curl": {
+   "text": "Drag curl",
+   "srcHash": "15c72a94"
+  },
+  "lib_group_dips": {
+   "text": "Dips",
+   "srcHash": "0a40e754"
+  },
+  "lib_group_landmine_press": {
+   "text": "Landmine press",
+   "srcHash": "85ac7b3a"
+  },
+  "lib_group_lat_pulldown": {
+   "text": "Lat pulldown",
+   "srcHash": "e5a41de9"
+  },
+  "lib_group_lunge_step_up": {
+   "text": "Lunge & step-up",
+   "srcHash": "52974de5"
+  },
+  "lib_group_leg_curl": {
+   "text": "Leg curl",
+   "srcHash": "4610c637"
+  },
+  "lib_group_leg_curl_extension": {
+   "text": "Leg curl & extension",
+   "srcHash": "6637a4d7"
+  },
+  "lib_group_leg_press": {
+   "text": "Leg press",
+   "srcHash": "9727a033"
+  },
+  "lib_group_leg_raise": {
+   "text": "Leg raise",
+   "srcHash": "feb40e63"
+  },
+  "lib_group_lateral_raise": {
+   "text": "Lateral raise",
+   "srcHash": "efa17e32"
+  },
+  "lib_group_romanian_deadlift": {
+   "text": "Romanian deadlift",
+   "srcHash": "7b25fbe8"
+  },
+  "lib_group_reverse_fly": {
+   "text": "Reverse fly",
+   "srcHash": "9c674253"
+  },
+  "lib_group_machine_bench_press": {
+   "text": "Machine bench press",
+   "srcHash": "63440e09"
+  },
+  "lib_group_machine_shoulder_press": {
+   "text": "Machine shoulder press",
+   "srcHash": "ea61b303"
+  },
+  "lib_group_machine_squat": {
+   "text": "Machine squat",
+   "srcHash": "01d0299d"
+  },
+  "lib_group_machine_seated_row": {
+   "text": "Machine seated row",
+   "srcHash": "0037c95b"
+  },
+  "lib_group_machine_pulldown": {
+   "text": "Machine pulldown",
+   "srcHash": "e24ea9ef"
+  },
+  "lib_group_machine_front_pulldown": {
+   "text": "Machine front pulldown",
+   "srcHash": "bfdf1747"
+  },
+  "lib_group_machine_high_row": {
+   "text": "Machine high row",
+   "srcHash": "44c0660d"
+  },
+  "lib_group_core_flexion": {
+   "text": "Trunk flexion",
+   "srcHash": "14e307df"
+  },
+  "lib_group_barbell_row": {
+   "text": "Barbell row",
+   "srcHash": "38cbfeed"
+  },
+  "lib_group_barbell_bench_press": {
+   "text": "Barbell bench press",
+   "srcHash": "14a0eb03"
+  },
+  "lib_group_barbell_squat_variations": {
+   "text": "Barbell squat variations",
+   "srcHash": "be505a9e"
+  },
+  "lib_group_barbell_overhead_press": {
+   "text": "Barbell overhead press",
+   "srcHash": "f91911c7"
+  },
+  "lib_group_barbell_ez_curl": {
+   "text": "Barbell & EZ-bar curl",
+   "srcHash": "6fa230a6"
+  },
+  "lib_group_barbell_bodyweight_row": {
+   "text": "Barbell & bodyweight row",
+   "srcHash": "e7e5610e"
+  },
+  "lib_group_side_raise": {
+   "text": "Side raise",
+   "srcHash": "2b2ceca6"
+  },
+  "lib_group_vertical_pull": {
+   "text": "Vertical pull",
+   "srcHash": "e9c5d987"
+  },
+  "lib_group_horizontal_pull": {
+   "text": "Horizontal pull",
+   "srcHash": "1db6f66a"
+  },
+  "lib_group_shrug": {
+   "text": "Shrug",
+   "srcHash": "3ff86583"
+  },
+  "lib_group_smith_bench_press": {
+   "text": "Smith bench press",
+   "srcHash": "308bd23a"
+  },
+  "lib_group_skullcrusher": {
+   "text": "Skull crusher",
+   "srcHash": "231d84cf"
+  },
+  "lib_group_skullcrusher_extension": {
+   "text": "Skull crusher & extension",
+   "srcHash": "2d23f729"
+  },
+  "lib_group_squat": {
+   "text": "Squat",
+   "srcHash": "9286d7f6"
+  },
+  "lib_group_split_lateral_squat": {
+   "text": "Split & lateral squat",
+   "srcHash": "b30f51c4"
+  },
+  "lib_group_sit_up": {
+   "text": "Sit-up",
+   "srcHash": "38929b78"
+  },
+  "lib_group_upright_row": {
+   "text": "Upright row",
+   "srcHash": "ee9d721e"
+  },
+  "lib_group_overhead_extension": {
+   "text": "Overhead extension",
+   "srcHash": "997373a9"
+  },
+  "lib_group_external_rotation": {
+   "text": "External rotation",
+   "srcHash": "03d0bc07"
+  },
+  "lib_group_one_arm_row": {
+   "text": "One-arm row",
+   "srcHash": "92bc7a4b"
+  },
+  "lib_group_extension": {
+   "text": "Extension",
+   "srcHash": "072e68b7"
+  },
+  "lib_group_incline_curl": {
+   "text": "Incline curl",
+   "srcHash": "65243f12"
+  },
+  "lib_group_full_body_moves": {
+   "text": "Full-body moves",
+   "srcHash": "3d55a28f"
+  },
+  "lib_group_forearm_moves": {
+   "text": "Forearm moves",
+   "srcHash": "fd1dc870"
+  },
+  "lib_group_chest_press": {
+   "text": "Chest press",
+   "srcHash": "42ef7fa0"
+  },
+  "lib_group_calf": {
+   "text": "Calves",
+   "srcHash": "1bd8bfba"
+  },
+  "lib_group_calf_raise": {
+   "text": "Calf raise",
+   "srcHash": "d5894a6f"
+  },
+  "lib_group_curl": {
+   "text": "Curl",
+   "srcHash": "ca0c3286"
+  },
+  "lib_group_cable_row": {
+   "text": "Cable row",
+   "srcHash": "ec20b0f3"
+  },
+  "lib_group_cable_curl": {
+   "text": "Cable curl",
+   "srcHash": "fcf36120"
+  },
+  "lib_group_core_stability": {
+   "text": "Core stability",
+   "srcHash": "cd77080a"
+  },
+  "lib_group_core_rotation": {
+   "text": "Core rotation",
+   "srcHash": "6abb604d"
+  },
+  "lib_group_crunch_sit_up": {
+   "text": "Crunch & sit-up",
+   "srcHash": "d5fa9aaa"
+  },
+  "lib_group_close_grip_press": {
+   "text": "Close-grip press",
+   "srcHash": "270092cb"
+  },
+  "lib_group_clean_snatch": {
+   "text": "Clean & snatch",
+   "srcHash": "733d2b16"
+  },
+  "lib_group_clean_snatch_swing": {
+   "text": "Clean, snatch & swing",
+   "srcHash": "4a3ee8db"
+  },
+  "lib_group_kickback": {
+   "text": "Kickback",
+   "srcHash": "213bcd5b"
+  },
+  "lib_group_torso_rotation": {
+   "text": "Torso rotation",
+   "srcHash": "33e74169"
+  },
+  "lib_group_triceps_pushdown": {
+   "text": "Triceps pushdown",
+   "srcHash": "4b7dd929"
+  },
+  "lib_group_tbar_row": {
+   "text": "T-bar row",
+   "srcHash": "8b97ba8b"
+  },
+  "lib_group_pushdown": {
+   "text": "Pushdown",
+   "srcHash": "9cbe31c2"
+  },
+  "lib_group_push_up": {
+   "text": "Push-up",
+   "srcHash": "c5414781"
+  },
+  "lib_group_pull_up": {
+   "text": "Pull-up",
+   "srcHash": "4deccd36"
+  },
+  "lib_group_pullover": {
+   "text": "Pullover",
+   "srcHash": "6180698d"
+  },
+  "lib_group_press": {
+   "text": "Press",
+   "srcHash": "e33b1c76"
+  },
+  "lib_group_front_raise": {
+   "text": "Front raise",
+   "srcHash": "0de94ede"
+  },
+  "lib_group_preacher_curl": {
+   "text": "Preacher curl",
+   "srcHash": "2e5cff0d"
+  },
+  "lib_group_fly": {
+   "text": "Fly",
+   "srcHash": "25d915b8"
+  },
+  "lib_group_plank_hold": {
+   "text": "Plank & holds",
+   "srcHash": "519856c4"
+  },
+  "lib_group_back_extension": {
+   "text": "Back extension",
+   "srcHash": "da3acd9e"
+  },
+  "lib_group_back_hinge": {
+   "text": "Back & hinge",
+   "srcHash": "0ffa4e06"
+  },
+  "lib_group_rotation": {
+   "text": "Rotation",
+   "srcHash": "96bc6266"
+  },
+  "lib_group_rear_delt": {
+   "text": "Rear delts",
+   "srcHash": "b9ceeda5"
+  },
+  "lib_group_hinge": {
+   "text": "Hinge",
+   "srcHash": "06765fd2"
+  },
+  "lib_group_hinge_swing": {
+   "text": "Hinge & swing",
+   "srcHash": "d60c0fd7"
+  },
+  "lib_group_hip": {
+   "text": "Hips",
+   "srcHash": "ccfb21da"
+  },
+  "lib_group_hip_moves": {
+   "text": "Hip moves",
+   "srcHash": "a52fb26f"
+  },
+  "watch_idle": {
+   "text": "Waiting for workout",
+   "srcHash": "3f504321"
+  },
+  "watch_reselect_routine": {
+   "text": "Pick the routine again on your phone",
+   "srcHash": "69e09922"
+  },
+  "watch_check_active_on_phone": {
+   "text": "Check the active workout on your phone",
+   "srcHash": "ae854fa1"
+  },
+  "watch_requested_set_changed": {
+   "text": "The requested set has changed",
+   "srcHash": "48314f5c"
+  },
+  "watch_state_unavailable": {
+   "text": "Status unknown\nCheck your phone\nTap to retry",
+   "srcHash": "04320070"
+  },
+  "watch_reps": {
+   "text": "Reps",
+   "srcHash": "58d5faf4"
+  },
+  "watch_weight_with_unit": {
+   "text": "Weight (%1$s)",
+   "srcHash": "2512c9a6"
+  },
+  "watch_cancel": {
+   "text": "Cancel",
+   "srcHash": "be876433"
+  },
+  "watch_apply": {
+   "text": "Apply",
+   "srcHash": "6a1c963d"
+  },
+  "watch_record": {
+   "text": "Log",
+   "srcHash": "6e8b375a"
+  },
+  "watch_step_10s": {
+   "text": "10s",
+   "srcHash": "9fe307a6"
+  },
+  "watch_paused": {
+   "text": "Paused",
+   "srcHash": "4f51c0c8"
+  },
+  "watch_set_number": {
+   "text": "Set %1$d",
+   "srcHash": "c6f3b535"
+  },
+  "watch_manual_entry": {
+   "text": "Log manually",
+   "srcHash": "3f21f799"
+  },
+  "watch_auto_count": {
+   "text": "Auto count",
+   "srcHash": "e7ba9eae"
+  },
+  "watch_target_reps_slash": {
+   "text": "/ %1$d reps",
+   "srcHash": "b89226dc"
+  },
+  "watch_over_target": {
+   "text": "Over target",
+   "srcHash": "b26ff877"
+  },
+  "watch_swipe_up_reps": {
+   "text": "Swipe up · log reps",
+   "srcHash": "6a8bff37"
+  },
+  "watch_ready": {
+   "text": "Ready",
+   "srcHash": "9ce364fc"
+  },
+  "watch_check_wrist_tap_start": {
+   "text": "Check wrist · tap to start",
+   "srcHash": "437230d3"
+  },
+  "watch_hold_wrist_still": {
+   "text": "Hold your wrist still",
+   "srcHash": "d8a3e308"
+  },
+  "watch_prepare_next_set": {
+   "text": "Get ready for the next set",
+   "srcHash": "7d6165e3"
+  },
+  "watch_rest_paused": {
+   "text": "Rest · paused",
+   "srcHash": "37671d29"
+  },
+  "watch_one_side_done": {
+   "text": "One side done",
+   "srcHash": "6f405a7d"
+  },
+  "watch_other_leg": {
+   "text": "Other leg",
+   "srcHash": "9b0c0f82"
+  },
+  "watch_other_hand": {
+   "text": "Other hand",
+   "srcHash": "607dd4e3"
+  },
+  "watch_choose_or_rest_2m": {
+   "text": "Choose · rest starts in 2 min",
+   "srcHash": "f582e799"
+  },
+  "watch_choose_on_phone": {
+   "text": "Choose on phone",
+   "srcHash": "5ba5dc0a"
+  },
+  "watch_rest": {
+   "text": "Rest",
+   "srcHash": "5c75df71"
+  },
+  "watch_other_side_manual": {
+   "text": "%1$s · log manually",
+   "srcHash": "472376db"
+  },
+  "watch_enter_reps_on_phone": {
+   "text": "Log reps on phone",
+   "srcHash": "76e2d3d4"
+  },
+  "watch_skip_other_side": {
+   "text": "Skip %1$s",
+   "srcHash": "5e61e1d4"
+  },
+  "watch_done": {
+   "text": "Done",
+   "srcHash": "727333ab"
+  },
+  "watch_skip": {
+   "text": "Skip",
+   "srcHash": "b6962f6d"
+  },
+  "watch_pause": {
+   "text": "Pause",
+   "srcHash": "7a39039c"
+  },
+  "watch_resume": {
+   "text": "Resume",
+   "srcHash": "23a9f022"
+  },
+  "watch_long_press_resume": {
+   "text": "Hold to resume",
+   "srcHash": "96293672"
+  },
+  "watch_resume_on_phone": {
+   "text": "You can resume on phone",
+   "srcHash": "cad516f7"
+  },
+  "watch_workout_complete": {
+   "text": "Workout complete",
+   "srcHash": "00e27010"
+  },
+  "watch_well_done": {
+   "text": "Well done",
+   "srcHash": "02a46c3c"
+  },
+  "watch_check_records": {
+   "text": "View records",
+   "srcHash": "4516583c"
+  },
+  "watch_this_week": {
+   "text": "This week",
+   "srcHash": "2c147e48"
+  },
+  "watch_recent_workout": {
+   "text": "Latest · %1$s\n%2$s",
+   "srcHash": "57f82223"
+  },
+  "watch_no_recent": {
+   "text": "No recent records",
+   "srcHash": "6b895796"
+  },
+  "watch_check_on_phone": {
+   "text": "See records on your phone",
+   "srcHash": "329b8496"
+  },
+  "watch_capture_recovery": {
+   "text": "Sensor data needs recovery",
+   "srcHash": "3b021028"
+  },
+  "watch_sending_to_phone": {
+   "text": "Sending to phone",
+   "srcHash": "4e64c5e4"
+  },
+  "watch_check_phone_watch_reps": {
+   "text": "Check reps on phone and watch",
+   "srcHash": "1695be14"
+  },
+  "watch_disconnected_saved": {
+   "text": "Phone disconnected · data kept",
+   "srcHash": "7995cae6"
+  },
+  "watch_continue_update": {
+   "text": "Continue update from phone",
+   "srcHash": "ada6f1c5"
+  },
+  "watch_calib_compare": {
+   "text": "Calibration check · %1$d reps",
+   "srcHash": "d140dada"
+  },
+  "watch_rest_time": {
+   "text": "Rest %1$s",
+   "srcHash": "27dd5330"
+  },
+  "watch_just_finished_set": {
+   "text": "Set %1$d just done",
+   "srcHash": "508dded9"
+  },
+  "watch_just_finished_set_generic": {
+   "text": "Last set",
+   "srcHash": "9aaa30ff"
+  },
+  "watch_next_set": {
+   "text": "Next: set %1$d",
+   "srcHash": "7df9e3c2"
+  },
+  "watch_check_reps": {
+   "text": "Check reps",
+   "srcHash": "56706334"
+  },
+  "watch_check_set_on_phone": {
+   "text": "Check the set on phone",
+   "srcHash": "91255c1d"
+  },
+  "watch_edit_record": {
+   "text": "Edit record",
+   "srcHash": "2a0a68eb"
+  },
+  "watch_enter_reps": {
+   "text": "Enter reps",
+   "srcHash": "83726eb7"
+  },
+  "watch_finish_set_with_reps": {
+   "text": "Finish set: %1$d reps",
+   "srcHash": "8b593693"
+  },
+  "watch_requesting_phone": {
+   "text": "Asking the phone…",
+   "srcHash": "7caa7e50"
+  },
+  "watch_check_phone_prompt": {
+   "text": "Check your phone",
+   "srcHash": "43ce22b2"
+  },
+  "watch_check_link_retry": {
+   "text": "Check connection and tap again",
+   "srcHash": "595e863b"
+  },
+  "watch_set_changed_check": {
+   "text": "Set changed. Check the current set",
+   "srcHash": "7c25e50d"
+  },
+  "watch_manual_dialog_title": {
+   "text": "Set %1$d · goal %2$d reps",
+   "srcHash": "4e09d66a"
+  },
+  "watch_enter_actual_reps": {
+   "text": "Enter your actual reps",
+   "srcHash": "65d17839"
+  },
+  "watch_conflict_title": {
+   "text": "Which rep count to log?",
+   "srcHash": "82109f31"
+  },
+  "watch_conflict_keep_phone": {
+   "text": "Keep phone: %1$s",
+   "srcHash": "2ce93866"
+  },
+  "watch_conflict_use_watch": {
+   "text": "Use watch: %1$d",
+   "srcHash": "b1d5fe75"
+  },
+  "watch_conflict_edit": {
+   "text": "Edit",
+   "srcHash": "ab91122d"
+  },
+  "watch_jog_hold_desc": {
+   "text": "Held %1$s",
+   "srcHash": "b9b80f9d"
+  },
+  "watch_jog_rest_10s_desc": {
+   "text": "Adjust rest by 10 s",
+   "srcHash": "62d80f56"
+  },
+  "watch_jog_left_10s_desc": {
+   "text": "%1$s left · adjust by 10 s",
+   "srcHash": "c6124fc5"
+  },
+  "watch_hr_zone_none": {
+   "text": "No heart-rate zone",
+   "srcHash": "e32c9c1c"
+  },
+  "watch_edit_reps_prefix": {
+   "text": "Reps %1$s",
+   "srcHash": "a011ac4a"
+  },
+  "watch_edit_weight_prefix": {
+   "text": "Weight %1$s",
+   "srcHash": "1b6b5c15"
+  },
+  "watch_edit_set_sub": {
+   "text": "Editing set %1$d",
+   "srcHash": "436e0f58"
+  },
+  "watch_unit_reps_short": {
+   "text": "reps",
+   "srcHash": "0ef6c01e"
+  },
+  "watch_elapsed_label": {
+   "text": "Duration",
+   "srcHash": "6dfbdf97"
+  },
+  "watch_completed_sets_label": {
+   "text": "Sets done",
+   "srcHash": "5805b320"
+  },
+  "watch_hr_none": {
+   "text": "No heart rate",
+   "srcHash": "45f06145"
+  },
+  "watch_pr_heaviest": {
+   "text": "New weight PR",
+   "srcHash": "5ea9b236"
+  },
+  "watch_pr_same_weight_reps": {
+   "text": "Rep PR at this weight",
+   "srcHash": "8ed8939a"
+  },
+  "watch_pr_e1rm": {
+   "text": "New est. 1RM",
+   "srcHash": "834713ba"
+  },
+  "watch_pr_volume": {
+   "text": "Volume PR",
+   "srcHash": "bb6c2590"
+  },
+  "watch_set_done_with_ex": {
+   "text": "%1$s · set %2$d done",
+   "srcHash": "459e0b05"
+  },
+  "watch_set_done_title": {
+   "text": "Set %1$d done",
+   "srcHash": "c3fd56d2"
+  },
+  "watch_previous": {
+   "text": "Before",
+   "srcHash": "da7e61c6"
+  },
+  "watch_today": {
+   "text": "Today",
+   "srcHash": "3bc6235e"
+  },
+  "watch_pr_heaviest_desc": {
+   "text": "New weight PR, before %1$s, today %2$s, %3$s",
+   "srcHash": "aaac52dc"
+  },
+  "watch_pr_reps_title": {
+   "text": "Rep PR",
+   "srcHash": "407afe34"
+  },
+  "watch_pr_reps_prev": {
+   "text": "Before %1$d · +%2$d",
+   "srcHash": "03fab09f"
+  },
+  "watch_pr_reps_desc": {
+   "text": "Rep PR, %1$s %2$d reps, before %3$d, %4$s",
+   "srcHash": "939eccc8"
+  },
+  "watch_open_on_phone": {
+   "text": "Details on phone",
+   "srcHash": "6c09a598"
+  },
+  "watch_stat_sets": {
+   "text": "Sets",
+   "srcHash": "00e29806"
+  },
+  "watch_stat_volume_kg": {
+   "text": "Volume kg",
+   "srcHash": "63cf450c"
+  },
+  "watch_stat_avg_hr": {
+   "text": "Avg HR",
+   "srcHash": "7baa01c4"
+  },
+  "watch_records_broken": {
+   "text": "New PRs today: %1$d",
+   "srcHash": "f5ef72a2"
+  },
+  "watch_calib_phone_camera": {
+   "text": "Phone camera recording",
+   "srcHash": "819295eb"
+  },
+  "watch_calib_title": {
+   "text": "Calibration",
+   "srcHash": "b69a41c3"
+  },
+  "watch_calib_hold_still": {
+   "text": "Hold the start position",
+   "srcHash": "d9de4dc3"
+  },
+  "watch_calib_goal": {
+   "text": "Calibration · %1$d reps",
+   "srcHash": "47220ffa"
+  },
+  "watch_calib_slow": {
+   "text": "Go slowly, as usual",
+   "srcHash": "1faca566"
+  },
+  "watch_calib_done": {
+   "text": "Calibration done",
+   "srcHash": "7c79ca5e"
+  },
+  "watch_calib_sensor": {
+   "text": "Sensor",
+   "srcHash": "e8b0f084"
+  },
+  "watch_calib_confirmed": {
+   "text": "Confirmed",
+   "srcHash": "1aacb54c"
+  },
+  "watch_calib_match": {
+   "text": "Match",
+   "srcHash": "ad49d69d"
+  },
+  "watch_calib_diff": {
+   "text": "%1$d reps apart",
+   "srcHash": "fac0c8c4"
+  },
+  "watch_calib_check_phone": {
+   "text": "See the result on your phone",
+   "srcHash": "eb260fe8"
+  },
+  "watch_tempo_muted": {
+   "text": "Tempo alerts off this set",
+   "srcHash": "e10209d1"
+  },
+  "watch_tempo_rep": {
+   "text": "Rep",
+   "srcHash": "4da4b59c"
+  },
+  "watch_tempo_concentric": {
+   "text": "Lift phase",
+   "srcHash": "4a2c7e2a"
+  },
+  "watch_tempo_eccentric": {
+   "text": "Lower phase",
+   "srcHash": "ea2aab57"
+  },
+  "watch_tempo_slower": {
+   "text": "Slower",
+   "srcHash": "c783e981"
+  },
+  "watch_tempo_faster": {
+   "text": "Faster",
+   "srcHash": "32a8354e"
+  },
+  "watch_tempo_alert": {
+   "text": "%1$s %2$s s · %3$s than target",
+   "srcHash": "100df22d"
+  },
+  "watch_notif_channel": {
+   "text": "WatchCoach watch workout",
+   "srcHash": "2f2abfa5"
+  },
+  "watch_notif_working": {
+   "text": "Working out",
+   "srcHash": "3983b484"
+  },
+  "watch_ongoing_status": {
+   "text": "WatchCoach workout active",
+   "srcHash": "8c00e4b9"
+  },
+  "watch_probe_title": {
+   "text": "WATCHCOACH measure",
+   "srcHash": "39c9bdfb"
+  },
+  "watch_probe_start": {
+   "text": "Start",
+   "srcHash": "b1f28cd2"
+  },
+  "watch_probe_keep_on": {
+   "text": "Screen stays on: on",
+   "srcHash": "a89f7382"
+  },
+  "watch_probe_keep_off": {
+   "text": "Screen stays on: off",
+   "srcHash": "d872021b"
+  },
+  "watch_probe_auto_hint": {
+   "text": "Starts when the phone opens the measure screen",
+   "srcHash": "c833f9e4"
+  },
+  "watch_probe_connected": {
+   "text": "● Phone connected\n",
+   "srcHash": "05bc2fda"
+  },
+  "watch_probe_rates": {
+   "text": "Accel %1$.0fHz · Gyro %2$.0fHz\n",
+   "srcHash": "3a39ff68"
+  },
+  "watch_probe_sent_queued": {
+   "text": "Sent %1$d · queued %2$d",
+   "srcHash": "bd57af73"
+  },
+  "watch_probe_dropped": {
+   "text": "\nDropped %1$d",
+   "srcHash": "b85c157e"
+  },
+  "watch_probe_min_interval": {
+   "text": "\nMin period %1$d/%2$dµs",
+   "srcHash": "bb5c06e5"
+  },
+  "watch_probe_no_exit": {
+   "text": "No previous exit record",
+   "srcHash": "5a627a3b"
+  },
+  "watch_probe_exit_self": {
+   "text": "App closed itself",
+   "srcHash": "a4ba3289"
+  },
+  "watch_probe_exit_signaled": {
+   "text": "Stopped by system signal",
+   "srcHash": "86670752"
+  },
+  "watch_probe_exit_low_mem": {
+   "text": "Low memory",
+   "srcHash": "4c69827d"
+  },
+  "watch_probe_exit_crash": {
+   "text": "App crash",
+   "srcHash": "886d0a58"
+  },
+  "watch_probe_exit_native_crash": {
+   "text": "Native crash",
+   "srcHash": "7fb7bc29"
+  },
+  "watch_probe_exit_anr": {
+   "text": "Not responding (ANR)",
+   "srcHash": "8f827463"
+  },
+  "watch_probe_exit_init": {
+   "text": "Failed to start",
+   "srcHash": "af93ee95"
+  },
+  "watch_probe_exit_perm": {
+   "text": "Permission changed",
+   "srcHash": "5336e811"
+  },
+  "watch_probe_exit_resource": {
+   "text": "Too many resources",
+   "srcHash": "e9598992"
+  },
+  "watch_probe_exit_user": {
+   "text": "Closed by user/settings",
+   "srcHash": "6715becc"
+  },
+  "watch_probe_exit_stop": {
+   "text": "Force stopped",
+   "srcHash": "17926e88"
+  },
+  "watch_probe_exit_dep": {
+   "text": "Linked process ended",
+   "srcHash": "08726bfd"
+  },
+  "watch_probe_exit_other": {
+   "text": "Other system reason",
+   "srcHash": "63e9fddf"
+  },
+  "watch_probe_exit_freezer": {
+   "text": "Frozen by system",
+   "srcHash": "90a24ff5"
+  },
+  "watch_probe_exit_code": {
+   "text": "Code %1$d",
+   "srcHash": "bc6086f0"
+  },
+  "watch_probe_last_exit": {
+   "text": "Last exit %1$s · %2$s\n%3$s",
+   "srcHash": "551d448a"
+  },
+  "watch_probe_sensor_start": {
+   "text": "Starting sensors",
+   "srcHash": "e78d042a"
+  },
+  "watch_probe_finding_phone": {
+   "text": "Finding phone",
+   "srcHash": "b308a038"
+  },
+  "watch_probe_no_phone": {
+   "text": "No phone connected",
+   "srcHash": "cacebcfe"
+  },
+  "watch_probe_sending": {
+   "text": "Sending to phone",
+   "srcHash": "8cfedcb0"
+  },
+  "watch_probe_reconnecting": {
+   "text": "Reconnecting: %1$s",
+   "srcHash": "0bda8f64"
+  },
+  "watch_probe_notif_title": {
+   "text": "WatchCoach measure",
+   "srcHash": "79a4663a"
+  },
+  "watch_probe_notif_text": {
+   "text": "Sending sensor data to phone",
+   "srcHash": "d972ed5e"
+  },
+  "watch_probe_ongoing": {
+   "text": "WatchCoach measuring",
+   "srcHash": "057c792e"
+  },
+  "ota_check_first": {
+   "text": "Check for updates first",
+   "srcHash": "32d16a29"
+  },
+  "ota_nothing_to_install": {
+   "text": "No new version to install",
+   "srcHash": "9f199615"
+  },
+  "ota_device_phone": {
+   "text": "Phone",
+   "srcHash": "8ce3e5c1"
+  },
+  "ota_device_watch": {
+   "text": "Watch",
+   "srcHash": "7af5a77f"
+  },
+  "ota_row_waiting_reply": {
+   "text": "Awaiting reply",
+   "srcHash": "2ce739d0"
+  },
+  "ota_row_queued": {
+   "text": "Queued",
+   "srcHash": "6a0a0fec"
+  },
+  "ota_row_checking": {
+   "text": "Checking",
+   "srcHash": "414f13ed"
+  },
+  "ota_row_downloading": {
+   "text": "Downloading %1$d%%",
+   "srcHash": "6b83b9ff"
+  },
+  "ota_row_ready": {
+   "text": "%1$s ready to install",
+   "srcHash": "1af53955"
+  },
+  "ota_row_up_to_date": {
+   "text": "Latest · %1$s",
+   "srcHash": "cddd98c1"
+  },
+  "ota_row_installing": {
+   "text": "Installing",
+   "srcHash": "cd1eac01"
+  },
+  "ota_row_installed": {
+   "text": "Installed · %1$s",
+   "srcHash": "de518c8a"
+  },
+  "ota_row_failed": {
+   "text": "Failed · %1$s",
+   "srcHash": "ecb48acc"
+  },
+  "ota_stage_peer": {
+   "text": "Install after watch request",
+   "srcHash": "6bd660cb"
+  },
+  "ota_stage_commit": {
+   "text": "Start install",
+   "srcHash": "99d5ac5c"
+  },
+  "ota_stage_os": {
+   "text": "Confirm install",
+   "srcHash": "542ee3de"
+  },
+  "ota_watch_requesting": {
+   "text": "Requesting install",
+   "srcHash": "5151fef6"
+  },
+  "ota_watch_confirm_on_watch": {
+   "text": "Confirm on watch",
+   "srcHash": "0b0ba646"
+  },
+  "ota_action_installing": {
+   "text": "Installing",
+   "srcHash": "cd1eac01"
+  },
+  "ota_action_install": {
+   "text": "Install",
+   "srcHash": "6a28baa5"
+  },
+  "ota_action_checking": {
+   "text": "Checking",
+   "srcHash": "414f13ed"
+  },
+  "ota_action_retry": {
+   "text": "Retry",
+   "srcHash": "196856a6"
+  },
+  "ota_action_check": {
+   "text": "Check for update",
+   "srcHash": "a97573d0"
+  },
+  "ota_headline_installing": {
+   "text": "Updating",
+   "srcHash": "c994f5bd"
+  },
+  "ota_headline_ready_version": {
+   "text": "Update %1$s is ready",
+   "srcHash": "41e243bb"
+  },
+  "ota_headline_ready": {
+   "text": "Update is ready",
+   "srcHash": "25e00a7a"
+  },
+  "ota_headline_checking": {
+   "text": "Checking for updates",
+   "srcHash": "265b7566"
+  },
+  "ota_headline_failed": {
+   "text": "Update failed",
+   "srcHash": "d89871c3"
+  },
+  "ota_headline_installed": {
+   "text": "Update complete",
+   "srcHash": "7154e7d5"
+  },
+  "ota_headline_up_to_date": {
+   "text": "You're up to date",
+   "srcHash": "d52d9733"
+  },
+  "ota_headline_idle": {
+   "text": "Check for updates",
+   "srcHash": "7db0c0c1"
+  },
+  "ota_sum_waiting_reply": {
+   "text": "Awaiting reply · request kept",
+   "srcHash": "04ecb3ca"
+  },
+  "ota_sum_up_to_date": {
+   "text": "Latest (%1$s)",
+   "srcHash": "240cc456"
+  },
+  "ota_sum_installed": {
+   "text": "Install confirmed (%1$s)",
+   "srcHash": "3773826a"
+  },
+  "ota_sum_user_action": {
+   "text": "Confirm the install",
+   "srcHash": "d98ee930"
+  },
+  "ota_sum_installing": {
+   "text": "Installing · awaiting version",
+   "srcHash": "53b225a6"
+  },
+  "ota_sum_queued": {
+   "text": "Waiting for network",
+   "srcHash": "1ead82a0"
+  },
+  "ota_sum_checking": {
+   "text": "Checking latest version",
+   "srcHash": "e6da9eaa"
+  },
+  "ota_sum_both_devices": {
+   "text": "Phone: %1$s\nWatch: %2$s",
+   "srcHash": "58cabd66"
+  },
+  "ota_sum_awaiting_watch": {
+   "text": "%1$s\nWaiting for watch to accept",
+   "srcHash": "a8fd4101"
+  },
+  "ota_idle_watch": {
+   "text": "Check updates in the phone app",
+   "srcHash": "f76e4c33"
+  },
+  "ota_idle_phone": {
+   "text": "Check phone and watch updates",
+   "srcHash": "90280f27"
+  },
+  "ota_watch_request_saved": {
+   "text": "Watch install request saved. Confirm it on the watch",
+   "srcHash": "ef713b2f"
+  },
+  "ota_phone_install_started": {
+   "text": "Starting phone install",
+   "srcHash": "0c3ff86d"
+  },
+  "ota_msg_watch_requested": {
+   "text": "Requested from phone · confirm on watch",
+   "srcHash": "8540104d"
+  },
+  "ota_msg_verified_installed": {
+   "text": "Installed version confirmed",
+   "srcHash": "d827e0b3"
+  },
+  "ota_msg_interrupted_retry": {
+   "text": "Install interrupted. You can retry",
+   "srcHash": "b209eec3"
+  },
+  "ota_msg_open_screen_failed": {
+   "text": "Can't open the install screen",
+   "srcHash": "8476615e"
+  },
+  "ota_msg_os_confirm_waiting": {
+   "text": "Waiting for system confirmation",
+   "srcHash": "ed18e330"
+  },
+  "ota_msg_start_failed": {
+   "text": "Couldn't start the install",
+   "srcHash": "d538c783"
+  },
+  "ota_notif_title": {
+   "text": "WatchCoach update",
+   "srcHash": "58e7b813"
+  },
+  "ota_notif_downloading": {
+   "text": "Downloading update",
+   "srcHash": "3e830c24"
+  },
+  "ota_notif_offer_version": {
+   "text": "%1$s · confirm install",
+   "srcHash": "a6863d99"
+  },
+  "ota_notif_offer_confirm": {
+   "text": "Confirm the update install",
+   "srcHash": "e06cda5e"
+  },
+  "ota_msg_permission_needed": {
+   "text": "Install permission needed",
+   "srcHash": "7a134a5e"
+  },
+  "ota_msg_permission_denied": {
+   "text": "Install permission denied",
+   "srcHash": "1dc29659"
+  },
+  "ota_err_file_missing": {
+   "text": "Update file missing; check again",
+   "srcHash": "20730eeb"
+  },
+  "ota_err_apk_verify": {
+   "text": "APK verification failed",
+   "srcHash": "a4d9393e"
+  },
+  "ota_err_no_confirm_screen": {
+   "text": "No install confirmation screen",
+   "srcHash": "5fdbf4ee"
+  },
+  "ota_msg_os_confirm_needed": {
+   "text": "System confirmation needed",
+   "srcHash": "e3f42a48"
+  },
+  "ota_msg_version_reply_waiting": {
+   "text": "Waiting for installed version",
+   "srcHash": "515c4884"
+  },
+  "ota_err_cancelled_or_failed": {
+   "text": "Install cancelled or failed",
+   "srcHash": "c64afa74"
+  },
+  "ota_err_wrong_device_url": {
+   "text": "Update address doesn't fit this device",
+   "srcHash": "be3738a3"
+  },
+  "ota_msg_up_to_date_checked": {
+   "text": "Latest version confirmed",
+   "srcHash": "c6c46d68"
+  },
+  "ota_msg_downloading": {
+   "text": "Downloading",
+   "srcHash": "0bdefe6f"
+  },
+  "ota_err_file_too_large": {
+   "text": "Update file is too large",
+   "srcHash": "8736a7ba"
+  },
+  "ota_err_wrong_app_version": {
+   "text": "App type or version mismatch",
+   "srcHash": "65469f8c"
+  },
+  "ota_err_save_failed": {
+   "text": "Couldn't save update file",
+   "srcHash": "24434002"
+  },
+  "ota_msg_preparing_install": {
+   "text": "Preparing install",
+   "srcHash": "c82ad6dc"
+  },
+  "ota_msg_download_verified": {
+   "text": "Download verified",
+   "srcHash": "cfbf6133"
+  },
+  "ota_err_server_status": {
+   "text": "Update server replied %1$d",
+   "srcHash": "ae05c8f0"
+  },
+  "notif_action_rest_less": {
+   "text": "−30s",
+   "srcHash": "c4719494"
+  },
+  "notif_action_rest_more": {
+   "text": "+30s",
+   "srcHash": "d3974c8c"
+  },
+  "notif_action_start_now": {
+   "text": "Start now",
+   "srcHash": "9cb0ac27"
+  },
+  "notif_action_rep_less": {
+   "text": "−1 rep",
+   "srcHash": "07ba5970"
+  },
+  "notif_action_rep_more": {
+   "text": "+1 rep",
+   "srcHash": "6695935f"
+  },
+  "notif_action_pause": {
+   "text": "Pause",
+   "srcHash": "4f51c0c8"
+  },
+  "notif_action_resume": {
+   "text": "Resume",
+   "srcHash": "422cd7e0"
+  },
+  "notif_break_prep": {
+   "text": "Get ready",
+   "srcHash": "9ce364fc"
+  },
+  "notif_break_rest": {
+   "text": "Rest",
+   "srcHash": "5c75df71"
+  },
+  "notif_reps_unentered": {
+   "text": "Reps not set",
+   "srcHash": "1631f5d3"
+  },
+  "notif_reps_count": {
+   "text": "%1$d reps",
+   "srcHash": "c3a32dff"
+  },
+  "notif_set_fraction": {
+   "text": "Set %1$d/%2$d",
+   "srcHash": "444d80d7"
+  },
+  "notif_title_set": {
+   "text": "%1$s %2$s · %3$s",
+   "srcHash": "e7a47d27"
+  },
+  "notif_title_set_reps": {
+   "text": "%1$d/%2$d reps",
+   "srcHash": "9ed54740"
+  },
+  "notif_title_rest_done": {
+   "text": "%1$s %2$s done · %3$s",
+   "srcHash": "b3d28ecc"
+  },
+  "notif_title_rest_break": {
+   "text": "%1$s %2$s · %3$s",
+   "srcHash": "e7a47d27"
+  },
+  "notif_next_set": {
+   "text": "Next %1$sset %2$d %3$s",
+   "srcHash": "7dad6419"
+  },
+  "notif_rest_end_finishes": {
+   "text": "Workout ends after rest",
+   "srcHash": "e2e2ecc6"
+  },
+  "notif_state_paused": {
+   "text": "Paused",
+   "srcHash": "4f51c0c8"
+  },
+  "notif_state_hold": {
+   "text": "Timed hold",
+   "srcHash": "f39ced00"
+  },
+  "notif_state_manual": {
+   "text": "Manual entry",
+   "srcHash": "ce34b4ff"
+  },
+  "notif_state_watch_counting": {
+   "text": "Watch is counting",
+   "srcHash": "845c6b6c"
+  },
+  "notif_paused_rest_line": {
+   "text": "%1$s paused · %2$s",
+   "srcHash": "aeab8baf"
+  },
+  "notif_workout_channel_name": {
+   "text": "WatchCoach workout session",
+   "srcHash": "7a5f077d"
+  },
+  "notif_workout_keeping_watch_connected": {
+   "text": "Keeping the watch connected",
+   "srcHash": "d91d0dc7"
+  },
+  "wear_capture_load_failed": {
+   "text": "Couldn't load watch data. Connect and retry",
+   "srcHash": "711b25b4"
+  },
+  "capture_only_prep_recorded": {
+   "text": "Only setup recorded · enter your reps",
+   "srcHash": "9003b627"
+  },
+  "tab_home": {
+   "text": "Home",
+   "srcHash": "034999fa"
+  },
+  "tab_records": {
+   "text": "Log",
+   "srcHash": "6e8b375a"
+  },
+  "tab_stats": {
+   "text": "Stats",
+   "srcHash": "a3352d32"
+  },
+  "tab_calibrate": {
+   "text": "Calibrate",
+   "srcHash": "b69a41c3"
+  },
+  "tab_menu": {
+   "text": "Menu",
+   "srcHash": "13b36d6d"
+  },
+  "home_this_week": {
+   "text": "This week",
+   "srcHash": "3252b25f"
+  },
+  "home_last_week": {
+   "text": "Last week",
+   "srcHash": "7d3f1e16"
+  },
+  "home_my_routines": {
+   "text": "My routines",
+   "srcHash": "26be5410"
+  },
+  "home_free_workout": {
+   "text": "Quick workout",
+   "srcHash": "2c4f826e"
+  },
+  "home_new_routine": {
+   "text": "New routine",
+   "srcHash": "db6bcc39"
+  },
+  "home_week_cd": {
+   "text": "%1$s %2$s",
+   "srcHash": "391b1cc6"
+  },
+  "home_prev_week": {
+   "text": "Previous week",
+   "srcHash": "7c3d8bdc"
+  },
+  "home_next_week": {
+   "text": "Next week",
+   "srcHash": "78c8f11d"
+  },
+  "home_days_since_routine": {
+   "text": "Longest rested routine",
+   "srcHash": "53309827"
+  },
+  "home_no_record": {
+   "text": "No record",
+   "srcHash": "852bf68e"
+  },
+  "routine_empty_exercises": {
+   "text": "No exercises",
+   "srcHash": "e867a568"
+  },
+  "routine_summary_line": {
+   "text": "%1$s · %2$s",
+   "srcHash": "fed2d9b8"
+  },
+  "cd_item_menu": {
+   "text": "%1$s menu",
+   "srcHash": "7ef55ae1"
+  },
+  "cd_item_info": {
+   "text": "About %1$s",
+   "srcHash": "a35c1963"
+  },
+  "cd_start_routine": {
+   "text": "Start %1$s",
+   "srcHash": "19c561d0"
+  },
+  "cd_back": {
+   "text": "Back",
+   "srcHash": "2df06869"
+  },
+  "cd_rename_routine": {
+   "text": "Rename routine",
+   "srcHash": "85ae7320"
+  },
+  "cd_workout_menu": {
+   "text": "Workout menu",
+   "srcHash": "e2fc136b"
+  },
+  "action_done": {
+   "text": "Done",
+   "srcHash": "727333ab"
+  },
+  "action_add": {
+   "text": "Add",
+   "srcHash": "b73accca"
+  },
+  "action_deselect": {
+   "text": "Clear selection",
+   "srcHash": "3d983bad"
+  },
+  "routine_superset_setup": {
+   "text": "Superset setup",
+   "srcHash": "bef45179"
+  },
+  "cd_superset_unlink_pair": {
+   "text": "Unlink %1$s and %2$s",
+   "srcHash": "3721a356"
+  },
+  "cd_superset_link_pair": {
+   "text": "Link %1$s and %2$s",
+   "srcHash": "776965cd"
+  },
+  "routine_add_exercise": {
+   "text": "Add exercise",
+   "srcHash": "b04e246e"
+  },
+  "free_workout_morning": {
+   "text": "Morning",
+   "srcHash": "2fdd7365"
+  },
+  "free_workout_afternoon": {
+   "text": "Afternoon",
+   "srcHash": "7575a29f"
+  },
+  "free_workout_evening": {
+   "text": "Evening",
+   "srcHash": "8d3c5470"
+  },
+  "free_workout_night": {
+   "text": "Night",
+   "srcHash": "da9e5304"
+  },
+  "free_workout_title": {
+   "text": "%1$s %2$s workout",
+   "srcHash": "89f43be1"
+  },
+  "library_my_exercises": {
+   "text": "My exercises",
+   "srcHash": "d4eada66"
+  },
+  "library_mode_recent": {
+   "text": "Recent",
+   "srcHash": "8124e886"
+  },
+  "library_mode_frequent": {
+   "text": "Frequent",
+   "srcHash": "604b383d"
+  },
+  "library_mode_favorite": {
+   "text": "Favorites",
+   "srcHash": "2b4807c2"
+  },
+  "library_mode_custom": {
+   "text": "Custom",
+   "srcHash": "d734129f"
+  },
+  "library_search_results": {
+   "text": "Search results",
+   "srcHash": "7b003a42"
+  },
+  "library_search_hint": {
+   "text": "Search exercises",
+   "srcHash": "8cb6ca58"
+  },
+  "cd_exercise_info": {
+   "text": "Exercise info",
+   "srcHash": "c7754374"
+  },
+  "cd_add_custom_exercise": {
+   "text": "Add custom exercise",
+   "srcHash": "9d5319d4"
+  },
+  "library_empty_search": {
+   "text": "No match. Try another search or filter.",
+   "srcHash": "8039329e"
+  },
+  "library_empty_favorite": {
+   "text": "Long-press an exercise to collect it here.",
+   "srcHash": "765286d7"
+  },
+  "library_empty_frequent": {
+   "text": "Exercises done more than twice appear here.",
+   "srcHash": "a6f407ee"
+  },
+  "library_empty_recent": {
+   "text": "Finished exercises appear here.",
+   "srcHash": "732190fa"
+  },
+  "cd_remove_favorite": {
+   "text": "Remove from favorites",
+   "srcHash": "eb3a0c02"
+  },
+  "cd_add_favorite": {
+   "text": "Add to favorites",
+   "srcHash": "e62785d8"
+  },
+  "state_added": {
+   "text": "Added",
+   "srcHash": "058dfd15"
+  },
+  "state_favorite": {
+   "text": "Favorite",
+   "srcHash": "cc793a19"
+  },
+  "state_on": {
+   "text": "On",
+   "srcHash": "f4a53b27"
+  },
+  "state_off": {
+   "text": "Off",
+   "srcHash": "6609ccb1"
+  },
+  "variant_default": {
+   "text": "Default",
+   "srcHash": "3603b458"
+  },
+  "variant_more_count": {
+   "text": " +%1$d",
+   "srcHash": "15599870"
+  },
+  "tax_section_vertical_pull": {
+   "text": "Vertical pull",
+   "srcHash": "e9c5d987"
+  },
+  "tax_section_horizontal_pull": {
+   "text": "Horizontal pull",
+   "srcHash": "1db6f66a"
+  },
+  "tax_section_pullover": {
+   "text": "Pullover",
+   "srcHash": "6180698d"
+  },
+  "tax_section_hinge": {
+   "text": "Hinge",
+   "srcHash": "06765fd2"
+  },
+  "tax_section_press": {
+   "text": "Press",
+   "srcHash": "e33b1c76"
+  },
+  "tax_section_fly": {
+   "text": "Fly",
+   "srcHash": "25d915b8"
+  },
+  "tax_section_push_up": {
+   "text": "Push-up",
+   "srcHash": "c5414781"
+  },
+  "tax_section_dips": {
+   "text": "Dips",
+   "srcHash": "0a40e754"
+  },
+  "tax_section_side_raise": {
+   "text": "Side raise",
+   "srcHash": "2b2ceca6"
+  },
+  "tax_section_rear_delt": {
+   "text": "Rear delts",
+   "srcHash": "b9ceeda5"
+  },
+  "tax_section_front_raise": {
+   "text": "Front raise",
+   "srcHash": "0de94ede"
+  },
+  "tax_section_shrug": {
+   "text": "Shrug",
+   "srcHash": "3ff86583"
+  },
+  "tax_section_upright_row": {
+   "text": "Upright row",
+   "srcHash": "ee9d721e"
+  },
+  "tax_section_rotation": {
+   "text": "Rotation",
+   "srcHash": "96bc6266"
+  },
+  "tax_section_curl": {
+   "text": "Curl",
+   "srcHash": "ca0c3286"
+  },
+  "tax_section_pushdown": {
+   "text": "Pushdown",
+   "srcHash": "9cbe31c2"
+  },
+  "tax_section_extension": {
+   "text": "Extension",
+   "srcHash": "072e68b7"
+  },
+  "tax_section_hip": {
+   "text": "Hips",
+   "srcHash": "ccfb21da"
+  },
+  "tax_section_squat": {
+   "text": "Squat",
+   "srcHash": "9286d7f6"
+  },
+  "tax_section_lunge_step_up": {
+   "text": "Lunge & step-up",
+   "srcHash": "52974de5"
+  },
+  "tax_section_calf": {
+   "text": "Calves",
+   "srcHash": "1bd8bfba"
+  },
+  "tax_section_sit_up": {
+   "text": "Sit-up",
+   "srcHash": "38929b78"
+  },
+  "tax_section_core_flexion": {
+   "text": "Trunk flexion",
+   "srcHash": "14e307df"
+  },
+  "tax_section_core_stability": {
+   "text": "Core stability",
+   "srcHash": "cd77080a"
+  },
+  "tax_section_forearm": {
+   "text": "Forearm moves",
+   "srcHash": "fd1dc870"
+  },
+  "tax_section_full_body": {
+   "text": "Full-body moves",
+   "srcHash": "3d55a28f"
+  },
+  "tax_section_hinge_swing": {
+   "text": "Hinge & swing",
+   "srcHash": "d60c0fd7"
+  },
+  "tax_section_other": {
+   "text": "Other",
+   "srcHash": "2991f61c"
+  },
+  "ex_info_tab_desc": {
+   "text": "How to",
+   "srcHash": "8c3f651d"
+  },
+  "ex_info_tab_record": {
+   "text": "My history",
+   "srcHash": "49d481f3"
+  },
+  "ex_info_tab_stats": {
+   "text": "Stats",
+   "srcHash": "a3352d32"
+  },
+  "ex_info_analysis_note": {
+   "text": "Analysis note",
+   "srcHash": "58045138"
+  },
+  "ex_record_target_sec": {
+   "text": "Target %1$d s",
+   "srcHash": "72d54596"
+  },
+  "ex_record_target_reps": {
+   "text": "Reps %1$d",
+   "srcHash": "62729b93"
+  },
+  "unit_sec_format": {
+   "text": "%1$ds",
+   "srcHash": "62c10f40"
+  },
+  "unit_reps_format": {
+   "text": "%1$d reps",
+   "srcHash": "c3a32dff"
+  },
+  "label_memo": {
+   "text": "Note",
+   "srcHash": "c8a14bcd"
+  },
+  "label_record": {
+   "text": "Log",
+   "srcHash": "6e8b375a"
+  },
+  "col_set": {
+   "text": "Set",
+   "srcHash": "00e29806"
+  },
+  "col_time": {
+   "text": "Time",
+   "srcHash": "4692cef5"
+  },
+  "col_reps": {
+   "text": "Reps",
+   "srcHash": "0ef6c01e"
+  },
+  "col_done": {
+   "text": "Done",
+   "srcHash": "727333ab"
+  },
+  "action_add_set": {
+   "text": "Add set",
+   "srcHash": "1be20378"
+  },
+  "action_remove_set": {
+   "text": "Remove set",
+   "srcHash": "4d86579c"
+  },
+  "ex_record_current": {
+   "text": "Current records",
+   "srcHash": "bbe21e7a"
+  },
+  "ex_record_total_time": {
+   "text": "Total time",
+   "srcHash": "f743a7f2"
+  },
+  "ex_record_target_time": {
+   "text": "Target time",
+   "srcHash": "c1d7752d"
+  },
+  "ex_record_max_reps": {
+   "text": "Max reps",
+   "srcHash": "48340d76"
+  },
+  "ex_record_total_reps": {
+   "text": "Total reps",
+   "srcHash": "a1af0c9a"
+  },
+  "ex_record_recent": {
+   "text": "Latest",
+   "srcHash": "dec5d6b6"
+  },
+  "ex_record_best": {
+   "text": "Best",
+   "srcHash": "3575b8af"
+  },
+  "label_rest_time": {
+   "text": "Rest time",
+   "srcHash": "e7ed94ca"
+  },
+  "desc_pull_up": {
+   "text": "● Tip\n\nPull-ups train the back, shoulders and arms together. Grip width and palm direction change which muscles work hardest. Before adding reps, keep the start and end of every rep the same.\n\n● How to\n\n- Setup\n\n1. Grip the bar overhand, slightly wider than shoulder width.\n2. With arms fully extended, draw your shoulders down away from your ears and lightly brace abs and glutes.\n3. Don't swing your legs; cross your ankles and keep your body as one solid unit.\n\n- Movement\n\n1. Pull your chest toward the bar, driving your elbows down and back.\n2. Lift the chest rather than just the chin, without shrugging.\n3. Pause briefly at the top, then straighten your elbows slowly. A rep counts only when the descent is controlled too.\n\n- Breathing\n\nExhale as you pull up and inhale on the way down. Don't hold your breath for long.\n\n● Caution\n\n1. Stop at once if your shoulders, elbows or wrists hurt.\n2. Don't kick for momentum or over-arch your lower back.\n3. If your range breaks down, do fewer reps or use an assisted machine or band.",
+   "srcHash": "6e238c79"
+  },
+  "desc_generic_hold": {
+   "text": "● Tip\n\n%1$s is a hold that works your %2$s. Keeping your torso fixed and your starting position to the end matters more than adding time. Feel the target muscles work and breathe evenly.\n\n● How to\n\n- Setup\n\n1. Place hands and feet comfortably and stabilize your torso.\n2. Don't shrug; find a position where your joints feel comfortable.\n3. Do one short set first to check for pain and form.\n\n- Hold\n\n1. Tense the target muscles, set your position and hold without moving.\n2. If your torso shakes or form breaks, shorten the hold and reset.\n3. Add time to the next set only when you can keep the same position to the end.\n\n- Breathing\n\nDon't hold your breath; take short, even breaths while keeping your abs tight.\n\n● Caution\n\n1. Stop at once if you feel sharp pain, numbness or joint discomfort.\n2. Don't arch or twist your body to force out the time.\n3. End the set when form starts to break and adjust the next set's time.",
+   "srcHash": "a94cc8b8"
+  },
+  "desc_generic_bodyweight": {
+   "text": "● Tip\n\n%1$s works your %2$s. Keeping your torso fixed and each rep's start and end the same matters more than adding reps. Feel the target muscles and keep breathing and speed steady.\n\n● How to\n\n- Setup\n\n1. Place hands and feet comfortably and stabilize feet, hips and torso.\n2. Don't shrug; find a position where your joints move naturally.\n3. Do one set of a few reps to check for pain and range of motion.\n\n- Movement\n\n1. Drive with the target muscles, taking 1–2 seconds per movement.\n2. Pause at the contraction without bouncing, then return slowly under tension.\n3. If your torso shakes or joints lead the movement, do fewer reps and fix the path.\n4. Add reps to the next set only when you can keep the same form to the last rep.\n\n- Breathing\n\nExhale during the effort and inhale on the way back. Even when it's hard, keep bracing and breathing.\n\n● Caution\n\n1. Stop at once if you feel sharp pain, numbness or joint discomfort.\n2. Don't force reps with momentum or by arching your lower back.\n3. End the set when form starts to break and adjust reps or range.",
+   "srcHash": "a35eeac0"
+  },
+  "desc_generic_weighted": {
+   "text": "● Tip\n\n%1$s works your %2$s. Keeping your torso fixed and each rep's start and end the same matters more than adding weight. Feel the target muscles and keep breathing and speed steady.\n\n● How to\n\n- Setup\n\n1. Grip the equipment comfortably and stabilize feet, hips and torso.\n2. Don't shrug; find a position where your joints move naturally.\n3. Do one light set to check for pain and range of motion.\n\n- Movement\n\n1. Drive with the target muscles, lifting or pulling over 1–2 seconds.\n2. Pause at the contraction without bouncing, then return slowly under control.\n3. If your torso shakes or joints lead the movement, lower weight and reps and fix the path.\n4. Add weight to the next set only when you can keep the same form to the last rep.\n\n- Breathing\n\nExhale during the effort and inhale on the way back. Even when it's heavy, keep bracing and breathing.\n\n● Caution\n\n1. Stop at once if you feel sharp pain, numbness or joint discomfort.\n2. Don't force reps with momentum, too much weight or a bent lower back.\n3. End the set when form starts to break and adjust weight or range.",
+   "srcHash": "f0be1dde"
+  },
+  "cd_superset": {
+   "text": "Superset",
+   "srcHash": "4e75fbdc"
+  },
+  "cd_exercise_3d": {
+   "text": "%1$s 3D motion",
+   "srcHash": "d58d69db"
+  },
+  "set_number_label": {
+   "text": "Set %1$s",
+   "srcHash": "c5144b4c"
+  },
+  "rest_strip_vertical": {
+   "text": "%1$s %2$ds",
+   "srcHash": "16b1ea96"
+  },
+  "rest_completed_set_line": {
+   "text": "%1$s · %2$s done   %3$s%4$s",
+   "srcHash": "51583fdb"
+  },
+  "workout_stat_target_prefix": {
+   "text": "Target ",
+   "srcHash": "474455ff"
+  },
+  "workout_stat_done_prefix": {
+   "text": "Done ",
+   "srcHash": "2fe35d7a"
+  },
+  "unit_sec_short": {
+   "text": "s",
+   "srcHash": "1fd639e1"
+  },
+  "unit_min_short": {
+   "text": "min",
+   "srcHash": "ca4a1878"
+  },
+  "unit_reps_short": {
+   "text": "reps",
+   "srcHash": "0ef6c01e"
+  },
+  "workout_heading_plan": {
+   "text": "Plan · %1$d sets",
+   "srcHash": "7617004b"
+  },
+  "workout_heading_rest_after_set": {
+   "text": "Rest after set %1$s",
+   "srcHash": "123ce015"
+  },
+  "workout_heading_completed_sets": {
+   "text": "%1$d / %2$d sets done",
+   "srcHash": "764fc0e6"
+  },
+  "workout_heading_prep_warmup": {
+   "text": "Warm-up ready",
+   "srcHash": "6878260b"
+  },
+  "workout_heading_prep_set": {
+   "text": "Get ready: set %1$s",
+   "srcHash": "2f2e3712"
+  },
+  "workout_heading_set_in_progress": {
+   "text": "Set %1$s in progress",
+   "srcHash": "66ddf9aa"
+  },
+  "workout_action_start_and_finish_all": {
+   "text": "Start and complete all",
+   "srcHash": "95ec8145"
+  },
+  "workout_action_finish_remaining": {
+   "text": "Complete remaining sets",
+   "srcHash": "6dcef7ac"
+  },
+  "workout_skip_other_side": {
+   "text": "Skip %1$s",
+   "srcHash": "5e61e1d4"
+  },
+  "workout_other_arm": {
+   "text": "other arm",
+   "srcHash": "2ddcbc93"
+  },
+  "workout_other_leg": {
+   "text": "other leg",
+   "srcHash": "7d0c7454"
+  },
+  "workout_next_exercise": {
+   "text": "Next exercise",
+   "srcHash": "c9ce4c98"
+  },
+  "col_time_sec": {
+   "text": "Time (s)",
+   "srcHash": "abe83774"
+  },
+  "workout_set_estimated": {
+   "text": "Est.",
+   "srcHash": "a77cf406"
+  },
+  "cd_set_completed": {
+   "text": "%1$s completed",
+   "srcHash": "09579f04"
+  },
+  "cd_set_complete": {
+   "text": "Complete %1$s",
+   "srcHash": "b379a01a"
+  },
+  "workout_next_target_prefix": {
+   "text": "Next target  ",
+   "srcHash": "f2463008"
+  },
+  "action_apply": {
+   "text": "Apply",
+   "srcHash": "6a1c963d"
+  },
+  "cd_delete_item": {
+   "text": "Delete %1$s",
+   "srcHash": "a8e4c5c9"
+  },
+  "cd_no_set_to_delete": {
+   "text": "No set to delete",
+   "srcHash": "27324fb9"
+  },
+  "unit_sets_format": {
+   "text": "%1$d sets",
+   "srcHash": "c6f3b535"
+  },
+  "workout_set_rest_badge": {
+   "text": "%1$ds ⏱",
+   "srcHash": "698c08fc"
+  },
+  "cd_exercise_dot": {
+   "text": "Exercise %1$d, %2$s",
+   "srcHash": "91011551"
+  },
+  "workout_volume_prefix": {
+   "text": "Volume ",
+   "srcHash": "e416c16f"
+  },
+  "workout_last_volume": {
+   "text": "Last %1$s%2$s",
+   "srcHash": "cde83f83"
+  },
+  "rest_start_prep": {
+   "text": "Get ready",
+   "srcHash": "27106fe0"
+  },
+  "cd_expand_rest": {
+   "text": "Expand rest",
+   "srcHash": "8582dc34"
+  },
+  "cd_collapse_rest": {
+   "text": "Collapse rest",
+   "srcHash": "6e0a240d"
+  },
+  "rest_after_set": {
+   "text": "Rest after set",
+   "srcHash": "e84d5cf1"
+  },
+  "unit_sec_spaced": {
+   "text": " s",
+   "srcHash": "ff5a5451"
+  },
+  "rest_minus_10s": {
+   "text": "−10s",
+   "srcHash": "c2d9ca26"
+  },
+  "rest_plus_10s": {
+   "text": "+10s",
+   "srcHash": "84157967"
+  },
+  "cd_rest_minus_10s": {
+   "text": "10 seconds less",
+   "srcHash": "99a05d15"
+  },
+  "cd_rest_plus_10s": {
+   "text": "10 seconds more",
+   "srcHash": "ec147302"
+  },
+  "rest_prep_paused": {
+   "text": "Get ready · paused",
+   "srcHash": "f18c33b5"
+  },
+  "rest_paused": {
+   "text": "Rest · paused",
+   "srcHash": "37671d29"
+  },
+  "rest_in_progress": {
+   "text": "Resting",
+   "srcHash": "176f5713"
+  },
+  "action_continue": {
+   "text": "Continue",
+   "srcHash": "23a9f022"
+  },
+  "rest_skip_prep": {
+   "text": "Skip setup",
+   "srcHash": "92f135a0"
+  },
+  "rest_skip": {
+   "text": "Skip rest",
+   "srcHash": "8c0b281f"
+  },
+  "set_clock_in_progress": {
+   "text": "Set in progress  %1$s",
+   "srcHash": "defdea88"
+  },
+  "rest_total_sec": {
+   "text": "%1$ds total",
+   "srcHash": "fa6ae138"
+  },
+  "action_skip": {
+   "text": "Skip",
+   "srcHash": "b6962f6d"
+  },
+  "cd_resume_action": {
+   "text": "Resume",
+   "srcHash": "c0128255"
+  },
+  "cd_stop_action": {
+   "text": "Pause",
+   "srcHash": "7a39039c"
+  },
+  "prep_panel_title": {
+   "text": "Workout setup",
+   "srcHash": "eb36cca3"
+  },
+  "prep_read_failed": {
+   "text": "Couldn't load setup. Check your storage.",
+   "srcHash": "cea3600b"
+  },
+  "prep_wearing_unset": {
+   "text": "Wearing not set · no personal calibration",
+   "srcHash": "60868d96"
+  },
+  "wearing_left": {
+   "text": "Left hand",
+   "srcHash": "a980a213"
+  },
+  "wearing_right": {
+   "text": "Right hand",
+   "srcHash": "3e8c5f7f"
+  },
+  "wearing_outside": {
+   "text": "Back of wrist",
+   "srcHash": "395ae875"
+  },
+  "wearing_inside": {
+   "text": "Palm side",
+   "srcHash": "baa24e23"
+  },
+  "wearing_unknown": {
+   "text": "Unknown",
+   "srcHash": "dc0c487c"
+  },
+  "prep_open_profile": {
+   "text": "Profile & wearing",
+   "srcHash": "663fde92"
+  },
+  "prep_q_external_rotation": {
+   "text": "Start with palm up and forearm level?",
+   "srcHash": "f0d28366"
+  },
+  "prep_q_reverse_fly": {
+   "text": "Start with the back of the hand up?",
+   "srcHash": "5ddf51ad"
+  },
+  "prep_q_lateral_raise": {
+   "text": "Start with arms at your sides?",
+   "srcHash": "63af0cc7"
+  },
+  "summary_sets_breakdown": {
+   "text": "Excl. pauses · %1$d work / %2$d warm-up sets",
+   "srcHash": "67aed249"
+  },
+  "summary_measured_spans": {
+   "text": "Measured · work %1$d / rest %2$d / paused %3$d min%4$s",
+   "srcHash": "d5a110d1"
+  },
+  "summary_partial_suffix": {
+   "text": " · partial",
+   "srcHash": "c0ef552c"
+  },
+  "summary_total_volume": {
+   "text": "Total volume · %1$s",
+   "srcHash": "b707cd3f"
+  },
+  "summary_volume_note": {
+   "text": "Sum of entered weight × reps, as you log them (bodyweight, assistance)",
+   "srcHash": "e93c7a5a"
+  },
+  "summary_est_kcal": {
+   "text": "Est. active calories · %1$s",
+   "srcHash": "12954a45"
+  },
+  "summary_approx_kcal": {
+   "text": "about %1$d kcal",
+   "srcHash": "c63e5946"
+  },
+  "summary_hr_line": {
+   "text": "Avg HR %1$s · max %2$s bpm",
+   "srcHash": "5ce69723"
+  },
+  "summary_unmeasured": {
+   "text": "not measured",
+   "srcHash": "9f56cd0f"
+  },
+  "summary_hr_gaps": {
+   "text": "Some heart rate missing · gaps not joined",
+   "srcHash": "2b56893a"
+  },
+  "summary_hr_phone_time": {
+   "text": "Workout heart rate · phone receive time",
+   "srcHash": "24219922"
+  },
+  "summary_by_exercise": {
+   "text": "By exercise",
+   "srcHash": "7df4aa30"
+  },
+  "summary_volume_unknown": {
+   "text": "Volume unknown",
+   "srcHash": "3cdb59ac"
+  },
+  "summary_missing_conditions": {
+   "text": "Some equipment or setup missing · compared like with like",
+   "srcHash": "5a019fe3"
+  },
+  "summary_prev_same_cond_delta": {
+   "text": "vs. last with same setup %1$s kg · work sets",
+   "srcHash": "152545ae"
+  },
+  "summary_prev_same_cond_none": {
+   "text": "No earlier record with same setup",
+   "srcHash": "9c02d4e4"
+  },
+  "summary_set_count_changed": {
+   "text": "Different number of work sets · more volume alone isn't progress",
+   "srcHash": "ba4ac6f7"
+  },
+  "summary_same_weight_delta": {
+   "text": "%1$s kg · same sets: %2$d → %3$d reps (%4$s)",
+   "srcHash": "7918b371"
+  },
+  "summary_same_reps_delta": {
+   "text": "%1$d reps · weight %2$s → %3$s kg",
+   "srcHash": "c60cb982"
+  },
+  "summary_set_line": {
+   "text": "Set %1$d · %2$s%3$s",
+   "srcHash": "a2c55fff"
+  },
+  "summary_warmup_prefix": {
+   "text": "Warm-up · ",
+   "srcHash": "caeff55c"
+  },
+  "summary_removed_exercises": {
+   "text": "Missing from last time · %1$s",
+   "srcHash": "9caac16a"
+  },
+  "summary_hide_details": {
+   "text": "Hide notes",
+   "srcHash": "e53cb94e"
+  },
+  "summary_show_details": {
+   "text": "About these numbers",
+   "srcHash": "cd390536"
+  },
+  "summary_saved_note": {
+   "text": "Workout saved. Analysis continues if you leave.",
+   "srcHash": "20b38da0"
+  },
+  "hold_time_unentered": {
+   "text": "Time not set",
+   "srcHash": "2a354da7"
+  },
+  "live_preparing": {
+   "text": "Preparing sensors",
+   "srcHash": "19fe3710"
+  },
+  "live_wrist_steady": {
+   "text": "Checking wrist stability",
+   "srcHash": "0a1822f6"
+  },
+  "live_hold_steady": {
+   "text": "Hold still for 1.2 s",
+   "srcHash": "0aefeb14"
+  },
+  "live_check_direction": {
+   "text": "Check wrist direction",
+   "srcHash": "3acd7706"
+  },
+  "live_hold_or_start": {
+   "text": "Hold 2 s or start on the watch",
+   "srcHash": "4887bf68"
+  },
+  "live_reps_done_suffix": {
+   "text": " done",
+   "srcHash": "2ab0aba9"
+  },
+  "live_reps_target_suffix": {
+   "text": "/%1$d reps",
+   "srcHash": "5b9984b5"
+  },
+  "manual_count_hint_unilateral": {
+   "text": "Enter 0 for a side you didn't do.",
+   "srcHash": "fce01c7c"
+  },
+  "manual_count_hint_zero": {
+   "text": "You can log 0 reps.",
+   "srcHash": "9a5f75a8"
+  },
+  "manual_count_set_target": {
+   "text": "Set %1$d%2$s · goal %3$d reps",
+   "srcHash": "030bd917"
+  },
+  "manual_count_placeholder": {
+   "text": "Actual reps",
+   "srcHash": "725ab01b"
+  },
+  "manual_count_submit_entered": {
+   "text": "Complete with entered reps",
+   "srcHash": "30f28e06"
+  },
+  "manual_count_submit_target_one": {
+   "text": "Log target %1$d reps",
+   "srcHash": "c42922be"
+  },
+  "manual_count_submit_target_all": {
+   "text": "Log all at target reps",
+   "srcHash": "d9fa81d1"
+  },
+  "rest_readout_min_sec": {
+   "text": "%1$d min %2$d s",
+   "srcHash": "4db12f08"
+  },
+  "rest_dial_reset": {
+   "text": "Reset to default",
+   "srcHash": "13ea0bb0"
+  },
+  "cd_rest_readout_input": {
+   "text": "Rest after set %1$s, type seconds",
+   "srcHash": "0a6570fd"
+  },
+  "cd_rest_dial": {
+   "text": "Rest dial %1$s",
+   "srcHash": "585ed94b"
+  },
+  "rest_keypad_hint_range": {
+   "text": "Seconds (0–%1$d)",
+   "srcHash": "45869de1"
+  },
+  "rest_keypad_hint_max": {
+   "text": "Max %1$d s (%2$s)",
+   "srcHash": "b5423261"
+  },
+  "cd_backspace": {
+   "text": "Delete",
+   "srcHash": "c8dbc399"
+  },
+  "action_cancel": {
+   "text": "Cancel",
+   "srcHash": "be876433"
+  },
+  "keypad_weight": {
+   "text": "Weight",
+   "srcHash": "35f53854"
+  },
+  "keypad_reps": {
+   "text": "Reps",
+   "srcHash": "58d5faf4"
+  },
+  "action_close": {
+   "text": "Close",
+   "srcHash": "1e8c1020"
+  },
+  "keypad_next_field": {
+   "text": "Next · %1$s",
+   "srcHash": "213c8bd9"
+  },
+  "keypad_finish_set": {
+   "text": "Complete %1$s",
+   "srcHash": "b379a01a"
+  },
+  "rest_group_deadlift": {
+   "text": "Deadlifts",
+   "srcHash": "b17cf0cc"
+  },
+  "rest_group_deadlift_hint": {
+   "text": "Conventional, sumo, trap-bar deadlift",
+   "srcHash": "da13d3ff"
+  },
+  "rest_group_heavy": {
+   "text": "Heavy compounds",
+   "srcHash": "3cb2bfac"
+  },
+  "rest_group_heavy_hint": {
+   "text": "Bench, T-bar row, squat, leg press, etc.",
+   "srcHash": "61b5857f"
+  },
+  "rest_group_large": {
+   "text": "Large muscles",
+   "srcHash": "bb402443"
+  },
+  "rest_group_large_hint": {
+   "text": "Other chest, back, legs (chest press, pulldown)",
+   "srcHash": "82f3efa0"
+  },
+  "rest_group_small": {
+   "text": "Small muscles",
+   "srcHash": "a83b1702"
+  },
+  "rest_group_small_hint": {
+   "text": "Arms, shoulders, abs, calves, etc.",
+   "srcHash": "d3ac269f"
+  },
+  "insight_tempo": {
+   "text": "Tempo %1$d",
+   "srcHash": "6ed159cc"
+  },
+  "insight_slower": {
+   "text": "%1$d%% slower late",
+   "srcHash": "28366923"
+  },
+  "insight_faster": {
+   "text": "%1$d%% faster late",
+   "srcHash": "91dde0a4"
+  },
+  "insight_steady": {
+   "text": "Steady pace",
+   "srcHash": "edf01f44"
+  },
+  "prog_reason_bodyweight_add_rep": {
+   "text": "Bodyweight move: try one more rep",
+   "srcHash": "4428d067"
+  },
+  "prog_reason_all_top": {
+   "text": "All work sets hit the target reps",
+   "srcHash": "5eac5d32"
+  },
+  "prog_reason_below_min": {
+   "text": "Keep the weight and reach the minimum reps in every set",
+   "srcHash": "e9022575"
+  },
+  "prog_reason_add_rep": {
+   "text": "Add just one rep at this weight",
+   "srcHash": "f52cf0e3"
+  },
+  "rest_reason_hr_high": {
+   "text": "Heart rate hasn't recovered yet",
+   "srcHash": "e232f198"
+  },
+  "rest_reason_near_failure": {
+   "text": "Last set was close to failure",
+   "srcHash": "7b419664"
+  },
+  "workout_stop_calibration_first": {
+   "text": "Finish calibration before starting",
+   "srcHash": "8a7d55f2"
+  },
+  "workout_add_first": {
+   "text": "Add exercises and sets first",
+   "srcHash": "27ffbcc7"
+  },
+  "workout_wearing_load_failed": {
+   "text": "Couldn't load wearing settings. Check your profile.",
+   "srcHash": "70f9a5f7"
+  },
+  "workout_wearing_save_failed": {
+   "text": "Couldn't save wearing state. Start again.",
+   "srcHash": "48891da2"
+  },
+  "workout_watch_app_ready": {
+   "text": "Watch app ready · starting",
+   "srcHash": "0485c589"
+  },
+  "workout_open_watch_app": {
+   "text": "Open the watch app",
+   "srcHash": "54fb4dd6"
+  },
+  "workout_watch_connecting": {
+   "text": "Connecting watch",
+   "srcHash": "87c2922b"
+  },
+  "workout_watch_resyncing": {
+   "text": "Re-syncing with the watch",
+   "srcHash": "97c1f310"
+  },
+  "workout_state_changed": {
+   "text": "Workout changed. Check the current state",
+   "srcHash": "f6ec08b6"
+  },
+  "workout_apply_choice_failed_state": {
+   "text": "Couldn't apply. Check the current state",
+   "srcHash": "3ee3ba4e"
+  },
+  "workout_apply_choice_failed": {
+   "text": "Couldn't apply",
+   "srcHash": "b14679b9"
+  },
+  "workout_watch8_checking": {
+   "text": "Checking Watch8",
+   "srcHash": "4936c11d"
+  },
+  "workout_watch_waiting": {
+   "text": "Waiting for watch status",
+   "srcHash": "d308af5c"
+  },
+  "workout_saved_watch_sync_failed": {
+   "text": "Saved · watch sync failed",
+   "srcHash": "c042c37b"
+  },
+  "workout_weight_invalid": {
+   "text": "Enter a weight of 0 or more",
+   "srcHash": "c294388c"
+  },
+  "workout_set_delete_failed": {
+   "text": "Couldn't read sets; nothing deleted",
+   "srcHash": "0ea8e818"
+  },
+  "action_undo": {
+   "text": "Undo",
+   "srcHash": "b9bfec48"
+  },
+  "workout_rest_after_this_set": {
+   "text": "Rest after this set",
+   "srcHash": "dbe594d7"
+  },
+  "action_default": {
+   "text": "Default",
+   "srcHash": "10ccf42a"
+  },
+  "workout_hr_waiting": {
+   "text": "Waiting for watch heart rate",
+   "srcHash": "608e0020"
+  },
+  "workout_watch_connected": {
+   "text": "Watch connected",
+   "srcHash": "7102a060"
+  },
+  "workout_watch_disconnected_auto": {
+   "text": "Watch offline · will send when connected",
+   "srcHash": "8f5aa3c6"
+  },
+  "workout_watch8_ready": {
+   "text": "Watch8 connected · ready to start",
+   "srcHash": "c6a4e136"
+  },
+  "workout_watch8_disconnected": {
+   "text": "Watch8 not connected",
+   "srcHash": "6b37aea1"
+  },
+  "workout_watch_check_failed": {
+   "text": "Couldn't check watch connection",
+   "srcHash": "160efbc1"
+  },
+  "workout_hold_complete_one": {
+   "text": "Finish timed sets one by one with the stopwatch",
+   "srcHash": "c0f4fe15"
+  },
+  "workout_complete_all": {
+   "text": "Complete all sets",
+   "srcHash": "24206734"
+  },
+  "workout_set_changed": {
+   "text": "Set changed. Check the latest reps.",
+   "srcHash": "49738576"
+  },
+  "workout_complete_save_failed": {
+   "text": "Couldn't save set · session kept",
+   "srcHash": "4a142cc5"
+  },
+  "workout_unit_kg": {
+   "text": "Switch to kilograms",
+   "srcHash": "a4980cd4"
+  },
+  "workout_unit_lb": {
+   "text": "Switch to pounds",
+   "srcHash": "d9187749"
+  },
+  "rest_short": {
+   "text": "Short rest",
+   "srcHash": "d7cc3eff"
+  },
+  "rest_normal": {
+   "text": "Normal rest",
+   "srcHash": "af73eb96"
+  },
+  "rest_hypertrophy": {
+   "text": "Hypertrophy",
+   "srcHash": "3a636774"
+  },
+  "rest_heavy": {
+   "text": "Heavy rest",
+   "srcHash": "12baa31d"
+  },
+  "rest_long": {
+   "text": "Long rest",
+   "srcHash": "33a04b38"
+  },
+  "action_replace_exercise": {
+   "text": "Replace exercise",
+   "srcHash": "b904ee1b"
+  },
+  "action_delete_exercise": {
+   "text": "Delete exercise",
+   "srcHash": "1e9385d2"
+  },
+  "workout_load_last_sets": {
+   "text": "Load last sets",
+   "srcHash": "43ef89bb"
+  },
+  "workout_rpe": {
+   "text": "Effort (RPE)",
+   "srcHash": "b204027e"
+  },
+  "action_none": {
+   "text": "No rating",
+   "srcHash": "f1be19b8"
+  },
+  "rpe_10": {
+   "text": "Nothing left",
+   "srcHash": "f4448621"
+  },
+  "rpe_95": {
+   "text": "Maybe 1 more",
+   "srcHash": "1978344d"
+  },
+  "rpe_9": {
+   "text": "1 more for sure",
+   "srcHash": "7f297c5f"
+  },
+  "rpe_85": {
+   "text": "Probably 2 more",
+   "srcHash": "3fe6c2f0"
+  },
+  "rpe_8": {
+   "text": "2 more for sure",
+   "srcHash": "56ced9dc"
+  },
+  "rpe_7": {
+   "text": "Quite doable",
+   "srcHash": "72dc379f"
+  },
+  "rpe_6": {
+   "text": "Warm-up level",
+   "srcHash": "b192685b"
+  },
+  "set_normal_note": {
+   "text": "Regular work set",
+   "srcHash": "82e98260"
+  },
+  "set_warmup_note": {
+   "text": "Warm up the muscles",
+   "srcHash": "b6b9b809"
+  },
+  "set_super_note": {
+   "text": "Two exercises back to back",
+   "srcHash": "e2044987"
+  },
+  "set_drop_note": {
+   "text": "Drop weight and continue, no rest",
+   "srcHash": "c2d25f22"
+  },
+  "set_failure_note": {
+   "text": "Taken to failure",
+   "srcHash": "71d762e7"
+  },
+  "set_assisted_note": {
+   "text": "Finished with help",
+   "srcHash": "56ea85ab"
+  },
+  "workout_set_type": {
+   "text": "Set type",
+   "srcHash": "354bab41"
+  },
+  "action_not_recorded": {
+   "text": "Don't record",
+   "srcHash": "9693f6c8"
+  },
+  "action_details": {
+   "text": "Details",
+   "srcHash": "d211d97f"
+  },
+  "workout_duplicate_set": {
+   "text": "Copy to next set",
+   "srcHash": "6678a2c9"
+  },
+  "workout_delete_set": {
+   "text": "Delete set",
+   "srcHash": "4d86579c"
+  },
+  "workout_result_save_failed": {
+   "text": "Couldn't save workout · reopen the app",
+   "srcHash": "1ef4647e"
+  },
+  "workout_result_saved_finish_reopen": {
+   "text": "Saved · reopen the app to finish",
+   "srcHash": "0be06ce9"
+  },
+  "workout_measure_side": {
+   "text": "Measure %1$s",
+   "srcHash": "ee7ac6c7"
+  },
+  "workout_item_deleted": {
+   "text": "%1$s deleted",
+   "srcHash": "44ec86b5"
+  },
+  "workout_default_rest": {
+   "text": "Default rest %1$ds",
+   "srcHash": "d4d019ba"
+  },
+  "workout_hr_value": {
+   "text": "Watch HR  %1$d bpm",
+   "srcHash": "3c0e6d2e"
+  },
+  "workout_next_line": {
+   "text": "Next: %1$s %2$s · %3$s%4$s",
+   "srcHash": "15feaeb9"
+  },
+  "workout_last_line": {
+   "text": "Last: %1$s",
+   "srcHash": "ee6e08da"
+  },
+  "energy_reason_profile_missing": {
+   "text": "Fill in your profile first",
+   "srcHash": "9effa47c"
+  },
+  "energy_reason_age": {
+   "text": "Estimate is for adults 19–59",
+   "srcHash": "768497eb"
+  },
+  "energy_reason_weight_date": {
+   "text": "Needs a weight from the last 90 days",
+   "srcHash": "f94a032c"
+  },
+  "energy_reason_basis": {
+   "text": "Choose a calorie basis in your profile",
+   "srcHash": "852ae2fa"
+  },
+  "energy_reason_duration": {
+   "text": "Duration unknown",
+   "srcHash": "51cea940"
+  },
+  "energy_reason_average": {
+   "text": "Session average for general strength training",
+   "srcHash": "8eecc329"
+  },
+  "energy_method": {
+   "text": "Session average of 3.5 MET for multi-exercise 8–15 rep strength training you selected. Elapsed time incl. rest, excl. pauses, minus 1 MET at rest. Not measured.",
+   "srcHash": "bcb68d49"
+  },
+  "capture_status_pending": {
+   "text": "Receiving watch data · %1$d/%2$d known",
+   "srcHash": "6d2a6d55"
+  },
+  "capture_status_analyzing": {
+   "text": "Analyzing speed and motion",
+   "srcHash": "d1733a1e"
+  },
+  "capture_status_failed": {
+   "text": "Some sets not analyzed",
+   "srcHash": "b99a0fe8"
+  },
+  "capture_status_empty": {
+   "text": "No sensor data confirmed",
+   "srcHash": "a51567b1"
+  },
+  "capture_status_received": {
+   "text": "Detailed analysis available",
+   "srcHash": "033354be"
+  },
+  "action_delete": {
+   "text": "Delete",
+   "srcHash": "6139b6c3"
+  },
+  "records_title": {
+   "text": "Workout log",
+   "srcHash": "8fbba777"
+  },
+  "records_empty": {
+   "text": "No records yet",
+   "srcHash": "4b3c5131"
+  },
+  "records_month_empty": {
+   "text": "No records this month",
+   "srcHash": "c36b1b2d"
+  },
+  "stats_volume": {
+   "text": "Volume",
+   "srcHash": "bfdbce68"
+  },
+  "stats_title": {
+   "text": "Stats",
+   "srcHash": "a3352d32"
+  },
+  "stats_week_volume": {
+   "text": "Volume this week",
+   "srcHash": "19f3896d"
+  },
+  "stats_this_week": {
+   "text": "This week",
+   "srcHash": "3252b25f"
+  },
+  "stats_last_week": {
+   "text": "Last week",
+   "srcHash": "7d3f1e16"
+  },
+  "stats_fatigue": {
+   "text": "Muscle fatigue",
+   "srcHash": "ba446ca0"
+  },
+  "stats_body_volume": {
+   "text": "Volume by muscle",
+   "srcHash": "10239b1a"
+  },
+  "stats_all_period": {
+   "text": "All time",
+   "srcHash": "13f05d98"
+  },
+  "stats_current_period": {
+   "text": "This period",
+   "srcHash": "e7d6bf90"
+  },
+  "stats_previous_period": {
+   "text": "Previous period",
+   "srcHash": "68e26e61"
+  },
+  "stats_new_records": {
+   "text": "New PRs",
+   "srcHash": "8dcf252e"
+  },
+  "stats_cumulative": {
+   "text": "Totals",
+   "srcHash": "40a2e500"
+  },
+  "stats_workouts": {
+   "text": "Workouts",
+   "srcHash": "d697e1a4"
+  },
+  "stats_total_time": {
+   "text": "Total time",
+   "srcHash": "36fee88d"
+  },
+  "stats_total_sets": {
+   "text": "Total sets",
+   "srcHash": "1ad8c271"
+  },
+  "stats_total_volume": {
+   "text": "Total volume",
+   "srcHash": "39eab3f9"
+  },
+  "stats_routine_sets": {
+   "text": "Sets by routine",
+   "srcHash": "c6c5f380"
+  },
+  "cd_settings": {
+   "text": "Settings",
+   "srcHash": "115bced4"
+  },
+  "records_selected": {
+   "text": "%1$s selected",
+   "srcHash": "f578cdd9"
+  },
+  "records_year": {
+   "text": "%1$d",
+   "srcHash": "381126b0"
+  },
+  "records_for_month": {
+   "text": "%1$s log",
+   "srcHash": "45b99951"
+  },
+  "records_session_count": {
+   "text": "×%1$d",
+   "srcHash": "c3a32dff"
+  },
+  "cd_prev_month": {
+   "text": "Previous month",
+   "srcHash": "77f9e608"
+  },
+  "cd_next_month": {
+   "text": "Next month",
+   "srcHash": "4c33c6a0"
+  },
+  "cd_record_menu": {
+   "text": "%1$s menu",
+   "srcHash": "7ef55ae1"
+  },
+  "records_duration_sets": {
+   "text": "%1$d min · %2$d sets",
+   "srcHash": "f02a6139"
+  },
+  "stats_count_workouts": {
+   "text": "%1$s×",
+   "srcHash": "b918eafb"
+  },
+  "stats_count_minutes": {
+   "text": "%1$s min",
+   "srcHash": "49ab5a35"
+  },
+  "stats_count_sets": {
+   "text": "%1$s sets",
+   "srcHash": "c5144b4c"
+  },
+  "stats_recent_days": {
+   "text": "Last %1$d days",
+   "srcHash": "0c308dbf"
+  },
+  "stats_days": {
+   "text": "%1$dd",
+   "srcHash": "e7fb1d72"
+  },
+  "stats_hours": {
+   "text": "%1$dh",
+   "srcHash": "002a0a18"
+  },
+  "cd_stats_body": {
+   "text": "3D body showing muscle fatigue; rotate each model sideways",
+   "srcHash": "97a4f24e"
+  },
+  "stats_all_recovered": {
+   "text": "All recovered",
+   "srcHash": "07ffd451"
+  },
+  "stats_recovering": {
+   "text": "Recovering · %1$s",
+   "srcHash": "084540d3"
+  },
+  "stats_now": {
+   "text": "Now",
+   "srcHash": "df159f47"
+  },
+  "stats_future": {
+   "text": "in %1$s",
+   "srcHash": "f9a6f0e4"
+  },
+  "stats_past": {
+   "text": "%1$s ago",
+   "srcHash": "5ec86fea"
+  },
+  "cd_stats_fatigue_time": {
+   "text": "Time, 4 days before to after now in 3-hour steps",
+   "srcHash": "d753e0cc"
+  },
+  "stats_equal": {
+   "text": "Same",
+   "srcHash": "30c0c8d6"
+  },
+  "stats_increase": {
+   "text": "Up %1$s kg",
+   "srcHash": "d02ad997"
+  },
+  "stats_decrease": {
+   "text": "Down %1$s kg",
+   "srcHash": "b291a522"
+  },
+  "stats_week_compare": {
+   "text": "vs. last week by %1$s  %2$s",
+   "srcHash": "906bebd0"
+  },
+  "cd_stats_week": {
+   "text": "Cumulative volume by weekday. This week %1$skg. Last week %2$skg",
+   "srcHash": "2c1deb27"
+  },
+  "cd_stats_previous_volume": {
+   "text": ", previous period %1$skg",
+   "srcHash": "1944f601"
+  },
+  "cd_stats_radar": {
+   "text": "Volume by muscle. %1$s",
+   "srcHash": "4c2456d1"
+  },
+  "stats_no_new_records": {
+   "text": "No new PRs yet",
+   "srcHash": "cf4962e1"
+  },
+  "stats_pr_reps": {
+   "text": "+%1$d reps",
+   "srcHash": "32ed58ea"
+  },
+  "stats_pr_volume": {
+   "text": "+%1$skg·reps",
+   "srcHash": "9e1b0fe6"
+  },
+  "stats_today": {
+   "text": "Today",
+   "srcHash": "3bc6235e"
+  },
+  "result_saved": {
+   "text": "Saved",
+   "srcHash": "f700b8ce"
+  },
+  "result_photo": {
+   "text": "Take a workout photo",
+   "srcHash": "bd45543d"
+  },
+  "result_photo_hint": {
+   "text": "A mirror shot includes today's log",
+   "srcHash": "56f8f7b5"
+  },
+  "result_open_camera": {
+   "text": "Open camera",
+   "srcHash": "95fbd658"
+  },
+  "result_carry_routine": {
+   "text": "Save to routine",
+   "srcHash": "2e66e493"
+  },
+  "result_load_failed": {
+   "text": "Couldn't load workout",
+   "srcHash": "deaba240"
+  },
+  "result_loading": {
+   "text": "Loading workout",
+   "srcHash": "744fdc73"
+  },
+  "action_retry": {
+   "text": "Retry",
+   "srcHash": "196856a6"
+  },
+  "result_export": {
+   "text": "Export",
+   "srcHash": "0c273764"
+  },
+  "action_confirm": {
+   "text": "OK",
+   "srcHash": "1aacb54c"
+  },
+  "result_export_summary": {
+   "text": "Summary",
+   "srcHash": "86adccbd"
+  },
+  "result_export_details": {
+   "text": "Detailed",
+   "srcHash": "f36ddacc"
+  },
+  "result_pr": {
+   "text": "PR",
+   "srcHash": "3575b8af"
+  },
+  "result_exercise": {
+   "text": "Exercises",
+   "srcHash": "85a81ce1"
+  },
+  "result_export_processing": {
+   "text": "Working…",
+   "srcHash": "9dec678a"
+  },
+  "result_share": {
+   "text": "Share",
+   "srcHash": "d62648e1"
+  },
+  "result_save_photo": {
+   "text": "Save to photos",
+   "srcHash": "f97f8bd7"
+  },
+  "result_copy_text": {
+   "text": "Copy text",
+   "srcHash": "03a1596f"
+  },
+  "result_take_share": {
+   "text": "Snap and share",
+   "srcHash": "01fe6801"
+  },
+  "result_body_comparison": {
+   "text": "Work sets by muscle · vs. last time per exercise",
+   "srcHash": "16b2ba2c"
+  },
+  "result_no_body_comparison": {
+   "text": "No muscle comparison data",
+   "srcHash": "7945fbd3"
+  },
+  "result_duration": {
+   "text": "Duration",
+   "srcHash": "6dfbdf97"
+  },
+  "result_sets": {
+   "text": "Sets",
+   "srcHash": "00e29806"
+  },
+  "result_avg_hr": {
+   "text": "Avg heart rate",
+   "srcHash": "438949fd"
+  },
+  "result_max_hr": {
+   "text": "Max heart rate",
+   "srcHash": "ff442e63"
+  },
+  "result_calories": {
+   "text": "Calories",
+   "srcHash": "63d31465"
+  },
+  "result_no_hr_graph": {
+   "text": "Not enough heart-rate data",
+   "srcHash": "eee332b8"
+  },
+  "result_other_routine": {
+   "text": "Compared with another routine",
+   "srcHash": "70ef1d9f"
+  },
+  "result_pr_mark": {
+   "text": " PR",
+   "srcHash": "b5a5d36b"
+  },
+  "result_average_rep": {
+   "text": "Avg rep time",
+   "srcHash": "2da52e43"
+  },
+  "result_tempo_slower": {
+   "text": "Slowing down",
+   "srcHash": "ea4d8448"
+  },
+  "result_tempo_faster": {
+   "text": "Speeding up",
+   "srcHash": "29695fb6"
+  },
+  "result_tempo_steady": {
+   "text": "Steady",
+   "srcHash": "0cb5613f"
+  },
+  "result_camera_permission": {
+   "text": "Camera permission needed. Allow it in app settings.",
+   "srcHash": "565a1f5f"
+  },
+  "result_share_opened": {
+   "text": "Share sheet opened",
+   "srcHash": "8074f2fe"
+  },
+  "result_gallery_saved": {
+   "text": "Saved to gallery",
+   "srcHash": "78848ab8"
+  },
+  "result_export_failed": {
+   "text": "Image export failed",
+   "srcHash": "96a7dd2c"
+  },
+  "result_title_done": {
+   "text": "%1$s done",
+   "srcHash": "b379a01a"
+  },
+  "result_pr_count": {
+   "text": "%1$d PRs",
+   "srcHash": "2b53d10d"
+  },
+  "result_exercise_best": {
+   "text": "%1$d sets · best %2$s",
+   "srcHash": "4fed714c"
+  },
+  "result_tempo_per_rep": {
+   "text": " %1$s/rep",
+   "srcHash": "b3b00160"
+  },
+  "result_export_overview": {
+   "text": "%1$d min · %2$skg · %3$d sets",
+   "srcHash": "372ae3b5"
+  },
+  "result_previous": {
+   "text": "Before",
+   "srcHash": "da7e61c6"
+  },
+  "result_weight_pr": {
+   "text": "New weight PR · %1$s",
+   "srcHash": "aff3fc7b"
+  },
+  "result_tempo_seconds": {
+   "text": "%1$s s",
+   "srcHash": "6fe5e22c"
+  },
+  "result_tempo_late": {
+   "text": "Late set %1$+d%%",
+   "srcHash": "5e55852d"
+  },
+  "result_muscle_previous": {
+   "text": "%1$s sets %2$s→%3$s",
+   "srcHash": "49d6c756"
+  },
+  "result_muscle_sets": {
+   "text": "%1$s %2$s sets",
+   "srcHash": "d982fff3"
+  },
+  "result_muscle_first": {
+   "text": " · first time",
+   "srcHash": "ad6cbce4"
+  },
+  "result_muscle_history_unknown": {
+   "text": " · history unclear",
+   "srcHash": "bb2b99e0"
+  },
+  "result_muscle_intensity": {
+   "text": " · intensity %1$s%%",
+   "srcHash": "fbe13639"
+  },
+  "result_muscle_compared": {
+   "text": " (%1$d/%2$d exercises)",
+   "srcHash": "70c613f4"
+  },
+  "result_muscle_compare_unavailable": {
+   "text": " · intensity n/a",
+   "srcHash": "2f777b04"
+  },
+  "result_muscle_new": {
+   "text": " · %1$d new",
+   "srcHash": "bb6ded5b"
+  },
+  "result_value_seconds": {
+   "text": "%1$ss",
+   "srcHash": "6fe5e22c"
+  },
+  "result_weight_reps": {
+   "text": "%1$skg × %2$s",
+   "srcHash": "2e4799b6"
+  },
+  "result_unchanged": {
+   "text": "Same",
+   "srcHash": "d4d15a44"
+  },
+  "result_first": {
+   "text": "First",
+   "srcHash": "ce78586d"
+  },
+  "result_1rm": {
+   "text": "Est. 1RM %1$skg",
+   "srcHash": "cc8deb4f"
+  },
+  "result_1rm_change": {
+   "text": "Est. 1RM %1$s → %2$skg",
+   "srcHash": "01b10c43"
+  },
+  "result_approx_kcal": {
+   "text": "~%1$dkcal",
+   "srcHash": "daf84ec0"
+  },
+  "result_vitals": {
+   "text": "Avg HR %1$s · max %2$s · %3$s",
+   "srcHash": "fa25ded3"
+  },
+  "result_camera_open_failed": {
+   "text": "Couldn't open camera",
+   "srcHash": "7b16e514"
+  },
+  "result_camera_save": {
+   "text": "Save photo",
+   "srcHash": "b765245f"
+  },
+  "result_instagram": {
+   "text": "Instagram Story",
+   "srcHash": "90dfe047"
+  },
+  "result_kakao": {
+   "text": "KakaoTalk",
+   "srcHash": "5270764e"
+  },
+  "result_more": {
+   "text": "More",
+   "srcHash": "6e50bef7"
+  },
+  "result_camera_shot_failed": {
+   "text": "Capture failed",
+   "srcHash": "61bcd5a8"
+  },
+  "result_photo_save_failed": {
+   "text": "Couldn't save photo",
+   "srcHash": "2b0fdda6"
+  },
+  "result_share_failed": {
+   "text": "Couldn't open sharing app",
+   "srcHash": "cd895943"
+  },
+  "result_image_failed": {
+   "text": "Couldn't create image",
+   "srcHash": "0ceb5073"
+  },
+  "result_photo_volume_sets": {
+   "text": "%1$skg · %2$d sets",
+   "srcHash": "dff536df"
+  },
+  "result_photo_exercise_sets": {
+   "text": "%1$s · %2$d sets",
+   "srcHash": "947af3d5"
+  },
+  "result_best_set": {
+   "text": "Best set",
+   "srcHash": "9de0c642"
+  },
+  "result_image_clip": {
+   "text": "Workout photo",
+   "srcHash": "6ad412f5"
+  },
+  "result_share_title": {
+   "text": "Share workout results",
+   "srcHash": "4ee41c4f"
+  },
+  "record_previous_weight": {
+   "text": "Before %1$s%2$s · +%3$s%2$s",
+   "srcHash": "5e598eca"
+  },
+  "record_weight_reps": {
+   "text": "%1$s%2$s reps",
+   "srcHash": "d8687ab8"
+  },
+  "record_same_weight_pr": {
+   "text": "Most reps at this weight · before %1$s",
+   "srcHash": "b989dee7"
+  },
+  "record_1rm_change": {
+   "text": "Est. 1RM %1$s → %2$s%3$s",
+   "srcHash": "76b17f8e"
+  },
+  "record_volume_change": {
+   "text": "Best volume %1$s → %2$s%3$s",
+   "srcHash": "649be8cf"
+  },
+  "record_detail_missing": {
+   "text": "Details for this record not found",
+   "srcHash": "70b90623"
+  },
+  "record_sensor_missing": {
+   "text": "No sensor data saved for this workout",
+   "srcHash": "32c7c62f"
+  },
+  "record_start": {
+   "text": "Start from this record",
+   "srcHash": "ff601065"
+  },
+  "record_make_routine": {
+   "text": "Make a routine from this",
+   "srcHash": "8c773d8d"
+  },
+  "record_edit": {
+   "text": "Edit workout record",
+   "srcHash": "436118e7"
+  },
+  "record_export_sensors": {
+   "text": "Save sensor data ZIP",
+   "srcHash": "5814878d"
+  },
+  "record_delete": {
+   "text": "Delete workout record",
+   "srcHash": "50d0292a"
+  },
+  "record_sets_missing": {
+   "text": "Set data for this record not found",
+   "srcHash": "af8e6c60"
+  },
+  "record_routine_missing": {
+   "text": "No routine can be made from this record",
+   "srcHash": "6c511d38"
+  },
+  "record_routine_created": {
+   "text": "Routine created",
+   "srcHash": "56420a7d"
+  },
+  "record_workout_missing": {
+   "text": "No workout can be started from this record",
+   "srcHash": "b599b785"
+  },
+  "record_no_editable_sets": {
+   "text": "No sets to edit",
+   "srcHash": "d324dc03"
+  },
+  "record_hold_edit_unavailable": {
+   "text": "Timed sets can't be edited here",
+   "srcHash": "9b8d135b"
+  },
+  "record_invalid_input": {
+   "text": "Check the values",
+   "srcHash": "571667cc"
+  },
+  "record_edit_done": {
+   "text": "Record updated",
+   "srcHash": "794079be"
+  },
+  "record_edit_failed": {
+   "text": "Couldn't update record",
+   "srcHash": "f5d0c795"
+  },
+  "record_delete_all_confirm": {
+   "text": "Delete all workout records?",
+   "srcHash": "aae5dbda"
+  },
+  "record_delete_notice": {
+   "text": "Deleted records can't be restored and leave comparisons and stats.",
+   "srcHash": "891bfe8b"
+  },
+  "record_delete_confirm": {
+   "text": "Delete this workout record?",
+   "srcHash": "131bdb7c"
+  },
+  "record_delete_done": {
+   "text": "Record deleted",
+   "srcHash": "d9d1b05e"
+  },
+  "record_delete_failed": {
+   "text": "Couldn't delete record",
+   "srcHash": "9f257b62"
+  },
+  "record_result_missing": {
+   "text": "Finished workout not found. Check your log.",
+   "srcHash": "e281087f"
+  },
+  "record_rep_time_note": {
+   "text": "Rep time is based on watch motion.",
+   "srcHash": "7a202c8a"
+  },
+  "record_carry_save_failed": {
+   "text": "Couldn't change routine saving",
+   "srcHash": "0cd5132b"
+  },
+  "record_edit_action": {
+   "text": "Edit",
+   "srcHash": "ae5b4377"
+  },
+  "record_delete_some_confirm": {
+   "text": "Delete %1$d workout records?",
+   "srcHash": "bec274c9"
+  },
+  "record_delete_all_notice": {
+   "text": "All saved records (%1$d) will be deleted. ",
+   "srcHash": "eb161d59"
+  },
+  "record_delete_some_done": {
+   "text": "%1$d records deleted",
+   "srcHash": "de573fe6"
+  },
+  "record_delete_some_failed": {
+   "text": "%1$d could not be deleted",
+   "srcHash": "efb3ad24"
+  },
+  "record_section_set": {
+   "text": "%1$s · set %2$d",
+   "srcHash": "947af3d5"
+  },
+  "record_set_with_type": {
+   "text": "Set %1$d (%2$s)",
+   "srcHash": "52a44e27"
+  },
+  "record_weight_missing": {
+   "text": "No weight",
+   "srcHash": "91a9c7fe"
+  },
+  "settings_profile_wearing": {
+   "text": "My profile · watch wearing",
+   "srcHash": "d513a68f"
+  },
+  "settings_profile_hint": {
+   "text": "Stores body data and usual wearing on this phone. No login needed.",
+   "srcHash": "56371fa3"
+  },
+  "settings_error_export": {
+   "text": "Save error log",
+   "srcHash": "1944be35"
+  },
+  "settings_error_export_note": {
+   "text": "ZIP to find why the app closed. Attach it in the chat.",
+   "srcHash": "97e8b684"
+  },
+  "settings_sensor_export": {
+   "text": "Export all sensor data",
+   "srcHash": "bbc5212a"
+  },
+  "settings_sensor_export_note": {
+   "text": "Zips all raw watch sensor data on this phone by date. Attach the file in the chat.",
+   "srcHash": "7afce571"
+  },
+  "settings_theme": {
+   "text": "Theme",
+   "srcHash": "eabd1acb"
+  },
+  "settings_default_rest": {
+   "text": "Default rest time",
+   "srcHash": "d1b17dbd"
+  },
+  "settings_default_rest_note": {
+   "text": "Used when adding an exercise with no history",
+   "srcHash": "4f2a9f12"
+  },
+  "settings_calibration": {
+   "text": "Use my calibration",
+   "srcHash": "9d9232b3"
+  },
+  "settings_calibration_hint": {
+   "text": "Count calibrated exercises your way; off uses the general model",
+   "srcHash": "e5743123"
+  },
+  "settings_one_arm": {
+   "text": "One-arm moves: one side only",
+   "srcHash": "f6265b07"
+  },
+  "settings_one_arm_hint": {
+   "text": "Off: after the first arm (leg), log the other side yourself",
+   "srcHash": "22d9691f"
+  },
+  "settings_auto_finish": {
+   "text": "Auto-finish manual sets",
+   "srcHash": "24deb476"
+  },
+  "settings_auto_finish_hint": {
+   "text": "Completes with estimated reps 10 s after your last set time",
+   "srcHash": "0fc116c5"
+  },
+  "settings_progression": {
+   "text": "Progressive overload",
+   "srcHash": "0bba321d"
+  },
+  "settings_progression_hint": {
+   "text": "Fills the next target from your results",
+   "srcHash": "f0696339"
+  },
+  "settings_example": {
+   "text": "Example",
+   "srcHash": "fc21b1af"
+  },
+  "settings_example_bench": {
+   "text": "Bench press · target 6–10 reps",
+   "srcHash": "60b14bdf"
+  },
+  "settings_example_situation": {
+   "text": "When",
+   "srcHash": "47697580"
+  },
+  "settings_next_target": {
+   "text": "Next target",
+   "srcHash": "9b69f33c"
+  },
+  "settings_example_first": {
+   "text": "First day with all 10 reps",
+   "srcHash": "774497ee"
+  },
+  "settings_example_second": {
+   "text": "10 reps reached 2 days in a row",
+   "srcHash": "f2356a4d"
+  },
+  "settings_progression_speed": {
+   "text": "Progression speed",
+   "srcHash": "e31a0038"
+  },
+  "theme_system": {
+   "text": "System",
+   "srcHash": "3e1b8796"
+  },
+  "theme_light": {
+   "text": "Light",
+   "srcHash": "5fe991c6"
+  },
+  "theme_dark": {
+   "text": "Dark",
+   "srcHash": "f1c3b573"
+  },
+  "speed_slow": {
+   "text": "Slow",
+   "srcHash": "71c0b7db"
+  },
+  "speed_normal": {
+   "text": "Normal",
+   "srcHash": "666599fe"
+  },
+  "speed_fast": {
+   "text": "Fast",
+   "srcHash": "adaf9daf"
+  },
+  "speed_slow_hint": {
+   "text": "Weight goes up after 3 days in a row hitting the target.",
+   "srcHash": "cf5a9a21"
+  },
+  "speed_normal_hint": {
+   "text": "Weight goes up after 2 days in a row hitting the target.",
+   "srcHash": "4eb7bb62"
+  },
+  "speed_fast_hint": {
+   "text": "Weight goes up as soon as you hit the target.",
+   "srcHash": "901908ca"
+  },
+  "speed_example_raise": {
+   "text": "85kg × 6",
+   "srcHash": "69e5a12a"
+  },
+  "speed_example_keep": {
+   "text": "80kg × 10",
+   "srcHash": "27a80d84"
+  },
+  "settings_error_saved": {
+   "text": "Error log saved. Attach the ZIP in the chat.",
+   "srcHash": "cf6b043c"
+  },
+  "settings_error_save_failed": {
+   "text": "Couldn't save error log. Try another location.",
+   "srcHash": "ec657edd"
+  },
+  "settings_sensor_save_failed": {
+   "text": "Couldn't save sensor data. Try another location.",
+   "srcHash": "c4497341"
+  },
+  "settings_save_failed": {
+   "text": "Couldn't save setting. Try again.",
+   "srcHash": "5bd97ea7"
+  },
+  "settings_sensor_saved": {
+   "text": "%1$d sensor records saved. Attach the ZIP in the chat.",
+   "srcHash": "d4fe4e75"
+  },
+  "settings_default_rest_group": {
+   "text": "%1$s default rest",
+   "srcHash": "63029c93"
+  },
+  "profile_title": {
+   "text": "My profile",
+   "srcHash": "3cf861da"
+  },
+  "profile_optional": {
+   "text": "Everything is optional. Blank fields are never guessed.",
+   "srcHash": "5526967e"
+  },
+  "profile_age": {
+   "text": "Age (optional, for calorie average)",
+   "srcHash": "871a3c03"
+  },
+  "profile_sex": {
+   "text": "Sex",
+   "srcHash": "b6eec494"
+  },
+  "profile_unspecified": {
+   "text": "Not set",
+   "srcHash": "fcea7da6"
+  },
+  "profile_male": {
+   "text": "Male",
+   "srcHash": "5b225182"
+  },
+  "profile_female": {
+   "text": "Female",
+   "srcHash": "f414772f"
+  },
+  "profile_other": {
+   "text": "Other",
+   "srcHash": "2991f61c"
+  },
+  "profile_energy": {
+   "text": "Estimate active calories for general 8–15 rep strength training",
+   "srcHash": "c4b7f635"
+  },
+  "profile_energy_note": {
+   "text": "For ages 19–59 with a weight measured within 90 days, using the average cost of general strength training. Not your measured calories.",
+   "srcHash": "c069e322"
+  },
+  "profile_height": {
+   "text": "Height (cm)",
+   "srcHash": "1eaafbe0"
+  },
+  "profile_weight": {
+   "text": "Weight (kg)",
+   "srcHash": "49028169"
+  },
+  "profile_weigh_date": {
+   "text": "Weighed on (e.g. 2026-01-31)",
+   "srcHash": "b9d1d452"
+  },
+  "profile_fat": {
+   "text": "Body fat (%)",
+   "srcHash": "c2c4af57"
+  },
+  "profile_muscle": {
+   "text": "Skeletal muscle (kg, optional)",
+   "srcHash": "68daa331"
+  },
+  "profile_goal": {
+   "text": "Goal",
+   "srcHash": "3182dd7d"
+  },
+  "profile_experience": {
+   "text": "Training experience",
+   "srcHash": "ec479556"
+  },
+  "profile_constraints": {
+   "text": "Limits or cautions",
+   "srcHash": "33a536a4"
+  },
+  "profile_equipment": {
+   "text": "Equipment & weight steps",
+   "srcHash": "fa8b5c4a"
+  },
+  "action_save": {
+   "text": "Save",
+   "srcHash": "5fb92622"
+  },
+  "profile_invalid": {
+   "text": "Check numbers, weigh date and watch wearing. If it changed elsewhere, reopen it.",
+   "srcHash": "e20c4500"
+  },
+  "workout_save_exit": {
+   "text": "Save and finish",
+   "srcHash": "9cf2b537"
+  },
+  "workout_discard_exit": {
+   "text": "Finish without saving",
+   "srcHash": "38ef6603"
+  },
+  "workout_continue": {
+   "text": "Keep going",
+   "srcHash": "4e0e59a9"
+  },
+  "action_cancel_undo": {
+   "text": "Undo",
+   "srcHash": "62ba665d"
+  },
+  "menu_phone": {
+   "text": "Phone",
+   "srcHash": "8ce3e5c1"
+  },
+  "menu_watch": {
+   "text": "Watch",
+   "srcHash": "7af5a77f"
+  },
+  "menu_checking": {
+   "text": "Checking",
+   "srcHash": "414f13ed"
+  },
+  "menu_unchecked": {
+   "text": "Not checked",
+   "srcHash": "8be20227"
+  },
+  "menu_install": {
+   "text": "Install",
+   "srcHash": "6a28baa5"
+  },
+  "menu_check_update": {
+   "text": "Check for update",
+   "srcHash": "a97573d0"
+  },
+  "menu_check_latest": {
+   "text": "Check latest version",
+   "srcHash": "c6c46d68"
+  },
+  "menu_updating": {
+   "text": "Updating",
+   "srcHash": "c994f5bd"
+  },
+  "menu_installing": {
+   "text": "Installing",
+   "srcHash": "cd1eac01"
+  },
+  "menu_checking_update": {
+   "text": "Checking for updates",
+   "srcHash": "265b7566"
+  },
+  "menu_title": {
+   "text": "Menu",
+   "srcHash": "13b36d6d"
+  },
+  "menu_devices": {
+   "text": "Devices",
+   "srcHash": "e3299f2d"
+  },
+  "menu_wearing_hand": {
+   "text": "Wearing hand",
+   "srcHash": "92425b56"
+  },
+  "menu_left": {
+   "text": "Left",
+   "srcHash": "a980a213"
+  },
+  "menu_right": {
+   "text": "Right",
+   "srcHash": "3e8c5f7f"
+  },
+  "menu_unknown": {
+   "text": "Unknown",
+   "srcHash": "dc0c487c"
+  },
+  "menu_wearing_direction": {
+   "text": "Screen direction",
+   "srcHash": "92b46d53"
+  },
+  "menu_outside": {
+   "text": "Back of wrist",
+   "srcHash": "395ae875"
+  },
+  "menu_inside": {
+   "text": "Palm side",
+   "srcHash": "baa24e23"
+  },
+  "menu_app": {
+   "text": "App",
+   "srcHash": "1ccc7940"
+  },
+  "menu_version": {
+   "text": "Current version",
+   "srcHash": "be3e3166"
+  },
+  "menu_update": {
+   "text": "Update",
+   "srcHash": "9ea9bd59"
+  },
+  "menu_disconnected": {
+   "text": "Not connected",
+   "srcHash": "01f93105"
+  },
+  "menu_updated_to": {
+   "text": "Updated to %1$s",
+   "srcHash": "fc832032"
+  },
+  "menu_updated_from": {
+   "text": "Previous %1$s",
+   "srcHash": "a32428d0"
+  },
+  "menu_tip_wearing": {
+   "text": "Wear the watch snugly and\nthe sensor reads motion better.",
+   "srcHash": "2a107083"
+  },
+  "menu_tip_calibration": {
+   "text": "Calibrate before training and\nreps are counted your way.",
+   "srcHash": "29359639"
+  },
+  "menu_tip_privacy": {
+   "text": "Records stay on this phone, no login.\nSensors run only in workouts and calibration.",
+   "srcHash": "029ec84d"
+  },
+  "workout_closed_session": {
+   "text": "The workout has ended. Start a new one.",
+   "srcHash": "ed6e0f78"
+  },
+  "workout_check_watch": {
+   "text": "Check the watch connection.",
+   "srcHash": "b0b418d2"
+  },
+  "workout_watch8_connected": {
+   "text": "Watch8 connected",
+   "srcHash": "c1e26741"
+  },
+  "workout_watch8_finished_data": {
+   "text": "Watch8 workout data received",
+   "srcHash": "22e8479b"
+  },
+  "workout_watch8_finished": {
+   "text": "Watch8 workout finished",
+   "srcHash": "209fa8ce"
+  },
+  "workout_watch_data_display_error": {
+   "text": "Can't show watch data · your record is safe",
+   "srcHash": "d39e6213"
+  },
+  "workout_finish": {
+   "text": "Finish workout",
+   "srcHash": "00e27010"
+  },
+  "workout_start": {
+   "text": "Start",
+   "srcHash": "b1f28cd2"
+  },
+  "exercise_animation": {
+   "text": "Exercise animation",
+   "srcHash": "b073b134"
+  },
+  "exercise_info": {
+   "text": "Exercise info",
+   "srcHash": "c7754374"
+  },
+  "record_load_failed": {
+   "text": "Couldn't load records",
+   "srcHash": "8ba9aed6"
+  },
+  "record_reload_later": {
+   "text": "Please reopen in a moment.",
+   "srcHash": "0a54c544"
+  },
+  "record_loading": {
+   "text": "Loading records",
+   "srcHash": "ced36759"
+  },
+  "exercise_manual_count_note": {
+   "text": "Enter actual reps on phone or watch. Reps and leg position aren't judged from the wrist.",
+   "srcHash": "a9e073c3"
+  },
+  "routine_order_saved": {
+   "text": "Order saved",
+   "srcHash": "36cb600c"
+  },
+  "routine_only_exercise": {
+   "text": "Can't delete the only exercise",
+   "srcHash": "183e8968"
+  },
+  "routine_completed_exercise_delete": {
+   "text": "Exercises with done sets can't be deleted",
+   "srcHash": "73c2f3df"
+  },
+  "routine_completed_exercise_replace": {
+   "text": "Exercises with done sets can't be replaced",
+   "srcHash": "4136f76d"
+  },
+  "routine_add_custom": {
+   "text": "Add my own routine",
+   "srcHash": "5d2869e5"
+  },
+  "routine_load_record": {
+   "text": "Load from history",
+   "srcHash": "b3c3197e"
+  },
+  "routine_read_failed": {
+   "text": "Couldn't load routines. The saved file is kept, not overwritten.",
+   "srcHash": "e4244599"
+  },
+  "routine_save_failed": {
+   "text": "Couldn't save. Previous data is kept.",
+   "srcHash": "36f1e698"
+  },
+  "routine_rename": {
+   "text": "Rename routine",
+   "srcHash": "faa3291c"
+  },
+  "routine_name": {
+   "text": "Routine name",
+   "srcHash": "bc88068c"
+  },
+  "exercise_record_type": {
+   "text": "Tracking type",
+   "srcHash": "98104f33"
+  },
+  "exercise_count_kind": {
+   "text": "Reps exercise",
+   "srcHash": "f4582146"
+  },
+  "exercise_time_kind": {
+   "text": "Timed exercise",
+   "srcHash": "f39ced00"
+  },
+  "exercise_custom_add": {
+   "text": "Add custom exercise",
+   "srcHash": "9d5319d4"
+  },
+  "exercise_name": {
+   "text": "Exercise name",
+   "srcHash": "22d7057e"
+  },
+  "action_view_details": {
+   "text": "View details",
+   "srcHash": "bc63a54b"
+  },
+  "action_deleted": {
+   "text": "Deleted",
+   "srcHash": "e7455f5d"
+  },
+  "routine_restore_failed": {
+   "text": "Couldn't restore routine",
+   "srcHash": "77057eae"
+  },
+  "workout_superset_settings": {
+   "text": "Superset settings",
+   "srcHash": "bef45179"
+  },
+  "workout_stop": {
+   "text": "Stop workout",
+   "srcHash": "39d8071a"
+  },
+  "workout_stop_confirm": {
+   "text": "Finish the workout?",
+   "srcHash": "45f6fe5c"
+  },
+  "workout_no_done_sets": {
+   "text": "No completed sets, so nothing to save.",
+   "srcHash": "bb34fbf0"
+  },
+  "workout_end": {
+   "text": "Finish",
+   "srcHash": "086bb533"
+  },
+  "workout_end_save_failed": {
+   "text": "Couldn't finish · tap again",
+   "srcHash": "21100b95"
+  },
+  "workout_sync_failed_reopen": {
+   "text": "Watch sync failed. Reopen the set",
+   "srcHash": "1aec82ed"
+  },
+  "workout_set_read_failed": {
+   "text": "Couldn't read saved sets · workout kept",
+   "srcHash": "c89bc14d"
+  },
+  "workout_watch_checking": {
+   "text": "Checking watch",
+   "srcHash": "cfa3c7da"
+  },
+  "record_sensor_saved": {
+   "text": "%1$d sensor records for this workout saved. Attach the ZIP in the chat.",
+   "srcHash": "ad0c39db"
+  },
+  "workout_watch_count": {
+   "text": "Watch8 connected · %1$d reps · %2$s",
+   "srcHash": "58900301"
+  },
+  "workout_watch_heart": {
+   "text": "Watch8 connected · %1$s",
+   "srcHash": "f3e3586f"
+  },
+  "routine_running_detail": {
+   "text": "%1$s · %2$d/%3$d sets",
+   "srcHash": "2ec3936a"
+  },
+  "routine_exercise_subtitle": {
+   "text": "%1$s · %2$d sets · %3$s total",
+   "srcHash": "f7464a6d"
+  },
+  "routine_exercise_deleted": {
+   "text": "%1$s deleted",
+   "srcHash": "ab4c8df7"
+  },
+  "routine_replace_title": {
+   "text": "Replace exercise\n%1$s",
+   "srcHash": "1b14fdac"
+  },
+  "routine_replaced": {
+   "text": "Changed to %1$s",
+   "srcHash": "8dcde779"
+  },
+  "workout_save_done_sets": {
+   "text": "%1$d completed sets can be saved.",
+   "srcHash": "d12261bd"
+  },
+  "exercise_best_weight": {
+   "text": "Best weight",
+   "srcHash": "49fb23cd"
+  },
+  "exercise_best_volume": {
+   "text": "Best volume",
+   "srcHash": "68131a45"
+  },
+  "routine_new_title": {
+   "text": "New routine",
+   "srcHash": "db6bcc39"
+  },
+  "workout_set_analysis_done": {
+   "text": "Set done · %1$s",
+   "srcHash": "08a6f7c6"
+  },
+  "workout_reps_unmeasured": {
+   "text": "reps not measured",
+   "srcHash": "b8202e22"
+  },
+  "profile_load_failed": {
+   "text": "Couldn't open your profile. Saved data is kept.",
+   "srcHash": "e14bf132"
+  },
+  "profile_back": {
+   "text": "Go back",
+   "srcHash": "f090ebd5"
+  },
+  "profile_watch_wearing": {
+   "text": "Usual watch wearing",
+   "srcHash": "619f228f"
+  },
+  "profile_watch_default_note": {
+   "text": "Default for new workouts. A running workout keeps its setting.",
+   "srcHash": "24728ac1"
+  },
+  "profile_watch_outside": {
+   "text": "Wear the watch on the back of the wrist.",
+   "srcHash": "e7747233"
+  },
+  "profile_watch_unset": {
+   "text": "Wearing not set",
+   "srcHash": "f5858b7e"
+  },
+  "profile_storage_note": {
+   "text": "The profile stays on this phone. Past workouts keep their body data.",
+   "srcHash": "c5efe236"
+  },
+  "posture_title": {
+   "text": "Posture per exercise",
+   "srcHash": "393a1734"
+  },
+  "posture_hint": {
+   "text": "Tell us your usual grip or posture to count reps better. Unset exercises start as 'Not sure'.",
+   "srcHash": "855d0eb2"
+  },
+  "posture_this": {
+   "text": "This way",
+   "srcHash": "14823f50"
+  },
+  "posture_other": {
+   "text": "Another way",
+   "srcHash": "d0712280"
+  },
+  "posture_unknown": {
+   "text": "Not sure",
+   "srcHash": "0e4b2023"
+  },
+  "tempo_title": {
+   "text": "Tempo alerts",
+   "srcHash": "ca33e841"
+  },
+  "tempo_intro": {
+   "text": "Off by default. The watch alerts you when reps stay outside your time range. Applies to new sets that use verified personal rep measurement.",
+   "srcHash": "41b3e4d1"
+  },
+  "tempo_alert": {
+   "text": "Tempo alert",
+   "srcHash": "5ad15df1"
+  },
+  "tempo_range_hint": {
+   "text": "Enter time ranges in seconds. Blank items don't alert. These are not a prescription or form score.",
+   "srcHash": "0200e047"
+  },
+  "tempo_rep": {
+   "text": "Whole rep",
+   "srcHash": "7cbe72f5"
+  },
+  "tempo_concentric": {
+   "text": "Lifting phase",
+   "srcHash": "b8b15ad1"
+  },
+  "tempo_eccentric": {
+   "text": "Lowering phase",
+   "srcHash": "0632868e"
+  },
+  "tempo_min": {
+   "text": "Min s",
+   "srcHash": "493e7222"
+  },
+  "tempo_max": {
+   "text": "Max s",
+   "srcHash": "12548602"
+  },
+  "tempo_consecutive": {
+   "text": "Reps in a row (1–100)",
+   "srcHash": "155d3516"
+  },
+  "tempo_interval": {
+   "text": "Min seconds between alerts",
+   "srcHash": "3e22b7ff"
+  },
+  "tempo_unconfirmed": {
+   "text": "Unconfirmed lift or lower times aren't used for alerts.",
+   "srcHash": "aae5b55a"
+  },
+  "tempo_invalid": {
+   "text": "Check range, rep count and interval. A range is needed to turn alerts on.",
+   "srcHash": "e680dc8b"
+  },
+  "tempo_save": {
+   "text": "Save from next new set",
+   "srcHash": "329f16d9"
+  },
+  "tempo_back_settings": {
+   "text": "Back to settings",
+   "srcHash": "2bcff1a7"
+  },
+  "tempo_exercises": {
+   "text": "Exercise list",
+   "srcHash": "3919d8ed"
+  },
+  "tempo_saved": {
+   "text": "Tempo alert saved",
+   "srcHash": "82844131"
+  },
+  "posture_save_failed": {
+   "text": "Couldn't save posture. Previous choice kept.",
+   "srcHash": "3225fcb6"
+  },
+  "tempo_exercise_title": {
+   "text": "%1$s · Tempo",
+   "srcHash": "cf8abf4b"
+  },
+  "posture_q_external_rotation": {
+   "text": "Start with palm up and forearm level?",
+   "srcHash": "f0d28366"
+  },
+  "posture_q_reverse_fly": {
+   "text": "Start with the back of the hand up?",
+   "srcHash": "5ddf51ad"
+  },
+  "posture_q_lateral_raise": {
+   "text": "Start with arms at your sides?",
+   "srcHash": "63af0cc7"
+  },
+  "rep_time_label": {
+   "text": "Time per rep",
+   "srcHash": "6cdfa74f"
+  },
+  "rep_time_avg": {
+   "text": "Avg %1$s",
+   "srcHash": "11697014"
+  },
+  "rep_time_fastest": {
+   "text": "Fastest %1$s",
+   "srcHash": "4cd70b9a"
+  },
+  "rep_time_slowest": {
+   "text": "Slowest %1$s",
+   "srcHash": "dc483ff4"
+  },
+  "rep_time_value": {
+   "text": "%1$ss",
+   "srcHash": "6fe5e22c"
+  },
+  "rec_warmup_suffix": {
+   "text": " · warm-up",
+   "srcHash": "3b67d506"
+  },
+  "rec_more_sets": {
+   "text": "+%1$d more sets",
+   "srcHash": "4a3730bc"
+  },
+  "rec_none_title": {
+   "text": "No completed records yet",
+   "srcHash": "a5b884c6"
+  },
+  "rec_none_body": {
+   "text": "Finish a workout and your history builds up here.",
+   "srcHash": "023a05c2"
+  },
+  "rec_days_value": {
+   "text": "%1$dd",
+   "srcHash": "e7fb1d72"
+  },
+  "rec_days_trained": {
+   "text": "Days trained",
+   "srcHash": "da8c56f0"
+  },
+  "rec_sets_value": {
+   "text": "%1$d sets",
+   "srcHash": "c6f3b535"
+  },
+  "rec_sets_done": {
+   "text": "Sets done",
+   "srcHash": "5805b320"
+  },
+  "rec_total_time": {
+   "text": "Total time",
+   "srcHash": "f743a7f2"
+  },
+  "rec_total_reps": {
+   "text": "Total reps",
+   "srcHash": "0ca53c4c"
+  },
+  "rec_last": {
+   "text": "Last workout",
+   "srcHash": "ed3ca6c2"
+  },
+  "save_folder": {
+   "text": "WatchCoach",
+   "srcHash": "338c3bdf"
+  },
+  "save_workout_fallback": {
+   "text": "workout",
+   "srcHash": "d697e1a4"
+  },
+  "one_side_other": {
+   "text": "Other side",
+   "srcHash": "81a8b1a6"
+  },
+  "muscle_custom": {
+   "text": "Custom",
+   "srcHash": "71026d4e"
+  },
+  "equip_custom": {
+   "text": "Custom",
+   "srcHash": "d734129f"
+  },
+  "analysis_avg_rep": {
+   "text": "Avg rep time",
+   "srcHash": "2da52e43"
+  },
+  "analysis_rep_variation": {
+   "text": "Rep time variation",
+   "srcHash": "dac3b64d"
+  },
+  "analysis_late_speed": {
+   "text": "Late-set speed",
+   "srcHash": "d33a8e6a"
+  },
+  "cd_record_unit_reps": {
+   "text": "reps",
+   "srcHash": "0ef6c01e"
+  },
+  "watch_free_workout": {
+   "text": "Quick workout",
+   "srcHash": "2c4f826e"
+  },
+  "watch_workout_fallback": {
+   "text": "Workout",
+   "srcHash": "d697e1a4"
+  },
+  "routine_default_shoulders": {
+   "text": "Shoulder focus",
+   "srcHash": "e16cf300"
+  },
+  "routine_default_back_biceps": {
+   "text": "Back & biceps",
+   "srcHash": "30c34fcd"
+  },
+  "routine_default_chest_triceps": {
+   "text": "Chest & triceps",
+   "srcHash": "148ffc91"
+  },
+  "routine_default_arms_legs": {
+   "text": "Arms & legs",
+   "srcHash": "b4e25b85"
+  },
+  "watch_routine_shoulders": {
+   "text": "Shoulder focus",
+   "srcHash": "e16cf300"
+  },
+  "watch_routine_back_biceps": {
+   "text": "Back & biceps",
+   "srcHash": "30c34fcd"
+  },
+  "watch_routine_chest_triceps": {
+   "text": "Chest & triceps",
+   "srcHash": "148ffc91"
+  },
+  "watch_routine_arms_legs": {
+   "text": "Arms & legs",
+   "srcHash": "b4e25b85"
+  },
+  "watch_hr_zone": {
+   "text": "Zone %1$d",
+   "srcHash": "96c016b6"
+  },
+  "live_hr_bpm": {
+   "text": "HR %1$d bpm",
+   "srcHash": "b29e10ea"
+  },
+  "live_hr_waiting": {
+   "text": "Waiting for heart rate",
+   "srcHash": "005a3947"
+  }
+ },
+ "plurals": {
+  "count_sets": {
+   "one": "%1$d set",
+   "other": "%1$d sets",
+   "srcHash": "60192a82"
+  },
+  "count_reps": {
+   "one": "%1$d rep",
+   "other": "%1$d reps",
+   "srcHash": "39c8f010"
+  },
+  "count_exercises": {
+   "one": "%1$d exercise",
+   "other": "%1$d exercises",
+   "srcHash": "34160008"
+  },
+  "count_days_ago": {
+   "one": "%1$d day ago",
+   "other": "%1$d days ago",
+   "srcHash": "804d9680"
+  },
+  "count_minutes": {
+   "one": "%1$d min",
+   "other": "%1$d min",
+   "srcHash": "fc537e95"
+  },
+  "count_seconds": {
+   "one": "%1$d s",
+   "other": "%1$d s",
+   "srcHash": "1969c599"
+  },
+  "count_days": {
+   "one": "%1$d day",
+   "other": "%1$d days",
+   "srcHash": "2eed4e78"
+  },
+  "count_hours": {
+   "one": "%1$d hour",
+   "other": "%1$d hours",
+   "srcHash": "6ea67f1a"
+  },
+  "home_week_count": {
+   "one": "%1$d workout",
+   "other": "%1$d workouts",
+   "srcHash": "39c8f010"
+  },
+  "home_weeks_ago": {
+   "one": "%1$d week ago",
+   "other": "%1$d weeks ago",
+   "srcHash": "ee6315f5"
+  },
+  "home_days_ago_unit": {
+   "one": "day ago",
+   "other": "days ago",
+   "srcHash": "18471b3e"
+  },
+  "exercise_count": {
+   "one": "%1$d exercise",
+   "other": "%1$d exercises",
+   "srcHash": "34160008"
+  }
+ }
+}

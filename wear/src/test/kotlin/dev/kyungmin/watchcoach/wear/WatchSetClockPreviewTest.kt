@@ -22,7 +22,7 @@ import java.time.Duration
 @RunWith(RobolectricTestRunner::class)
 @org.robolectric.annotation.LooperMode(org.robolectric.annotation.LooperMode.Mode.PAUSED)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w216dp-h216dp-round-xhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w216dp-h216dp-round-xhdpi")
 class WatchSetClockPreviewTest {
     private var manualButtonCenterY = 0f
     private var manualHeaderGeometry: List<Float>? = null

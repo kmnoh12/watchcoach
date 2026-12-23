@@ -36,6 +36,10 @@ internal class RestPill(context: Context, private val skip: Boolean) : View(cont
     var caption: String? = null
         set(value) { if (field == value) return; field = value; contentDescription = describe(); invalidate() }
 
+    /** Renders the timed-set completion style (sage fill, centered bold text) regardless of localized caption text. */
+    var completionStyle = false
+        set(value) { if (field == value) return; field = value; invalidate() }
+
     /** Layout height in design units; completion text stays 36 units across set layouts. */
     var completionHeightUnits = 78f
     var completionTextScale = 1f
@@ -54,7 +58,9 @@ internal class RestPill(context: Context, private val skip: Boolean) : View(cont
         contentDescription = describe()
     }
 
-    private fun describe() = caption ?: if (skip) "건너뛰기" else if (resume >= .5f) "계속" else "정지"
+    private fun describe() = caption ?: context.getString(
+        if (skip) R.string.watch_skip else if (resume >= .5f) R.string.watch_resume else R.string.watch_pause,
+    )
 
     private fun pressTo(target: Float) {
         pressAnimator?.cancel()
@@ -108,7 +114,7 @@ internal class RestPill(context: Context, private val skip: Boolean) : View(cont
         canvas.save()
         canvas.scale(scale, scale, cx, cy)
         val action = caption != null && !skip
-        fill.color = if (caption == "완료") WatchWorkoutFace.SAGE else if (sign) WatchWorkoutFace.CARD else if (action) WatchWorkoutFace.YELLOW else if (skip) WatchWorkoutFace.CARD else blend(WatchWorkoutFace.CARD, WatchWorkoutFace.YELLOW, resume)
+        fill.color = if (completionStyle) WatchWorkoutFace.SAGE else if (sign) WatchWorkoutFace.CARD else if (action) WatchWorkoutFace.YELLOW else if (skip) WatchWorkoutFace.CARD else blend(WatchWorkoutFace.CARD, WatchWorkoutFace.YELLOW, resume)
         if (!sign) canvas.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), 20 * k, 20 * k, fill)
         if (sign) {
             fill.color = WatchWorkoutFace.CARD
@@ -117,7 +123,7 @@ internal class RestPill(context: Context, private val skip: Boolean) : View(cont
             canvas.drawText(caption!!, cx, cy - (label.ascent() + label.descent()) / 2, label)
             label.textAlign = Paint.Align.LEFT
         } else if (caption != null) {
-            if (caption == "완료") {
+            if (completionStyle) {
                 label.typeface = Typeface.DEFAULT_BOLD; label.textAlign = Paint.Align.CENTER
                 label.textSize = 36f * height / completionHeightUnits
                 label.textSize *= minOf(1f, (width - 20f) / label.measureText(caption!!))
@@ -128,12 +134,12 @@ internal class RestPill(context: Context, private val skip: Boolean) : View(cont
             } else if (action) layer(canvas, k, cy, caption!!, Icon.PLAY, Color.rgb(36, 26, 0), Typeface.DEFAULT_BOLD, 1f, 1f)
             else layer(canvas, k, cy, caption!!, Icon.SKIP, WatchWorkoutFace.WHITE, medium, 1f, 1f)
         } else if (skip) {
-            layer(canvas, k, cy, "건너뛰기", Icon.SKIP, WatchWorkoutFace.WHITE, medium, 1f, 1f)
+            layer(canvas, k, cy, context.getString(R.string.watch_skip), Icon.SKIP, WatchWorkoutFace.WHITE, medium, 1f, 1f)
         } else {
             // The two faces of the button cross-fade and scale between 80 and 100 %.
             val fade = (resume / FADE_SPAN).coerceAtMost(1f)
-            if (fade < 1f) layer(canvas, k, cy, "정지", Icon.PAUSE, WatchWorkoutFace.WHITE, medium, 1f - fade, 1f - .2f * fade)
-            if (fade > 0f) layer(canvas, k, cy, "계속", Icon.PLAY, Color.rgb(36, 26, 0), Typeface.DEFAULT_BOLD, fade, .8f + .2f * fade)
+            if (fade < 1f) layer(canvas, k, cy, context.getString(R.string.watch_pause), Icon.PAUSE, WatchWorkoutFace.WHITE, medium, 1f - fade, 1f - .2f * fade)
+            if (fade > 0f) layer(canvas, k, cy, context.getString(R.string.watch_resume), Icon.PLAY, Color.rgb(36, 26, 0), Typeface.DEFAULT_BOLD, fade, .8f + .2f * fade)
         }
         canvas.restore()
     }

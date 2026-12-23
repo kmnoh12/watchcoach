@@ -39,6 +39,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.res.stringResource
+import dev.kyungmin.watchcoach.phone.R
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -78,19 +80,19 @@ fun WorkoutKeypad(
         Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
             Column(Modifier.align(Alignment.CenterStart)) {
                 Text(setName, color = KColors.Bone, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                Text(if (weight) "무게" else if (seconds) "시간" else "횟수", color = KColors.Soft, fontSize = 14.sp)
+                Text(if (weight) stringResource(R.string.keypad_weight) else if (seconds) stringResource(R.string.col_time) else stringResource(R.string.keypad_reps), color = KColors.Soft, fontSize = 14.sp)
             }
-            Hero(value, if (weight) (if (usePounds) "lb" else "kg") else if (seconds) "초" else "회", onValueChange)
+            Hero(value, if (weight) (if (usePounds) "lb" else "kg") else if (seconds) stringResource(R.string.unit_sec_short) else stringResource(R.string.unit_reps_short), onValueChange)
             if (weight) UnitSwitch(usePounds, onUnit, Modifier.align(Alignment.CenterEnd))
         }
         SetValueRuler(value.text, weight, onRulerPick)
         NumberKeys(weight, onDigit, onBackspace, compact, if (compact) Modifier.weight(1f) else Modifier)
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FootButton("닫기", KColors.SurfaceRaised, KColors.Bone, Modifier.weight(1f), onClose, compact)
+            FootButton(stringResource(R.string.action_close), KColors.SurfaceRaised, KColors.Bone, Modifier.weight(1f), onClose, compact)
             val go = when {
-                weight -> "다음 · ${if (seconds) "시간" else "횟수"}"
-                alreadyDone -> "완료"
-                else -> "$setName 완료"
+                weight -> stringResource(R.string.keypad_next_field, stringResource(if (seconds) R.string.col_time else R.string.keypad_reps))
+                alreadyDone -> stringResource(R.string.action_done)
+                else -> stringResource(R.string.keypad_finish_set, setName)
             }
             FootButton(go, KColors.AccentFill, KColors.OnAccent, Modifier.weight(2.4f), onGo, compact)
         }
@@ -142,12 +144,16 @@ private fun UnitSwitch(usePounds: Boolean, onUnit: (Boolean) -> Unit, modifier: 
 
 @Composable
 private fun NumberKeys(decimals: Boolean, onDigit: (Char) -> Unit, onBackspace: () -> Unit, compact: Boolean, modifier: Modifier = Modifier) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val sep = dev.kyungmin.watchcoach.phone.LocaleFormat.decimalSeparator(
+        dev.kyungmin.watchcoach.phone.LocaleFormat.activeLocale(context),
+    )
     Column(modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
         KeyRow(compact) { Key("1") { onDigit('1') }; Key("2") { onDigit('2') }; Key("3") { onDigit('3') } }
         KeyRow(compact) { Key("4") { onDigit('4') }; Key("5") { onDigit('5') }; Key("6") { onDigit('6') } }
         KeyRow(compact) { Key("7") { onDigit('7') }; Key("8") { onDigit('8') }; Key("9") { onDigit('9') } }
         KeyRow(compact) {
-            if (decimals) Key(".") { onDigit('.') } else Box(Modifier.weight(1f))
+            if (decimals) Key(sep.toString()) { onDigit(sep) } else Box(Modifier.weight(1f))
             Key("0") { onDigit('0') }
             Key("⌫", repeat = true) { onBackspace() }
         }

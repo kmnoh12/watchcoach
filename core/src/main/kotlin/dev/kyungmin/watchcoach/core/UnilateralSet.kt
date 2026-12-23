@@ -101,9 +101,13 @@ object UnilateralExercises {
     private val legRecipes = setOf(MeasurementRecipe.MANUAL, MeasurementRecipe.SQUAT, MeasurementRecipe.LOADED_LUNGE,
         MeasurementRecipe.LOADED_HINGE, MeasurementRecipe.HIP_EXTENSION)
 
+    /** True when the exercise works one leg at a time rather than one arm. */
+    fun isLegExercise(exerciseId: String): Boolean =
+        ExerciseMeasurementContracts.resolve(exerciseId).recipe in legRecipes
+
     /** What the side after the watch side is called on the phone and the watch, from the exercise's movement. */
     fun otherSideName(exerciseId: String): String =
-        if (ExerciseMeasurementContracts.resolve(exerciseId).recipe in legRecipes) "반대쪽 다리" else "반대손"
+        if (isLegExercise(exerciseId)) "반대쪽 다리" else "반대손"
 }
 
 object UnilateralSetReducer {

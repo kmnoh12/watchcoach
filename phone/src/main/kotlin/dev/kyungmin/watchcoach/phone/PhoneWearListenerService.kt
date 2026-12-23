@@ -64,6 +64,10 @@ class PhoneWearListenerService : WearableListenerService() {
         ThreadPoolExecutor.AbortPolicy(),
     )
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
+
     override fun onCreate() {
         super.onCreate()
         dev.kyungmin.watchcoach.updates.OtaCoordinator.get(this).recover()
@@ -189,7 +193,7 @@ class PhoneWearListenerService : WearableListenerService() {
             runCatching {
                 prefs.edit().putString("assetScanError", error.message ?: "cached capture buffer failure").apply()
                 sendBroadcast(Intent(ACTION_CAPTURE_ERROR).setPackage(packageName)
-                    .putExtra("stage", "asset_scan").putExtra("error", "워치 기록을 불러오지 못했습니다. 연결 후 다시 시도해 주세요"))
+                    .putExtra("stage", "asset_scan").putExtra("error", getString(R.string.wear_capture_load_failed)))
             }.onFailure { Log.e(TAG, "cached capture failure status could not be published", it) }
             return
         }
@@ -425,7 +429,7 @@ class PhoneWearListenerService : WearableListenerService() {
         val exclusions = dev.kyungmin.watchcoach.core.CountingExclusion.decode(manifest.payload[dev.kyungmin.watchcoach.core.CountingExclusion.PAYLOAD_KEY])
         val analysis = if (document == null) {
             PhoneRepAnalyzer.analyze(rawDocument.copy(records = emptyList()), trackingProfile, null).result.copy(
-                trackingStatus = "준비만 기록됨 · 실제 횟수 입력 필요")
+                trackingStatus = getString(R.string.capture_only_prep_recorded))
         } else if (activeSnapshot != null) {
             val runtime = dev.kyungmin.watchcoach.core.PatternRuntimeCodec.decode(java.util.Base64.getDecoder().decode(activeSnapshot))
             val binding = dev.kyungmin.watchcoach.core.PatternCompatibilityCodec.decode(manifest.payload.getValue("patternBinding"))

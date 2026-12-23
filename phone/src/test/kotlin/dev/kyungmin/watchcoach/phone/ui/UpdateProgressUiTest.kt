@@ -10,7 +10,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "w390dp-h844dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w390dp-h844dp-xxhdpi")
 class UpdateProgressUiTest {
     @get:Rule val compose = createComposeRule()
     @Test fun progressCallbacksDoNotAllowAnotherDownloadAndReadyStateInstallsInsteadOfRechecking() {

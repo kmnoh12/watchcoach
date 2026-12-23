@@ -22,7 +22,7 @@ import org.robolectric.annotation.GraphicsMode
 /** Not a pass/fail check: writes one PNG per frame of a press-and-slide on the tab bar, to be stitched into a GIF. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w360dp-h800dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w360dp-h800dp-xxhdpi")
 class NavMotionFrames {
     @get:Rule
     val compose = createComposeRule()

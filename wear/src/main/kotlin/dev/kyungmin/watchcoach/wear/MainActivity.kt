@@ -71,7 +71,7 @@ class MainActivity : Activity() {
     private var attemptId = ""
     private var manualRequired = false
     private var manualStatus = ""
-    private var exerciseName = "운동 대기 중"
+    private var exerciseName = ""
     private var setIndex = 0
     private var targetReps = 10
     private var weightKg: Double? = null
@@ -134,14 +134,15 @@ class MainActivity : Activity() {
     private val runtimeStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: android.content.Context, intent: Intent) {
             uiBoundary("runtime receiver") {
+                if (intent.action == WatchLanguage.ACTION_LANGUAGE_CHANGED) { recreate(); return@uiBoundary }
                 if (intent.action == WearWorkoutService.ACTION_STATE) applyRuntimeState(intent)
                 else if (intent.action == WatchHomeStore.ACTION_OVERVIEW) updateUi()
                 else if (intent.action == WearWorkoutService.ACTION_WORKOUT_CONTROL) {
                     updateUi()
                     val message = when (intent.getStringExtra("status")) {
-                        "STALE", "NO_PLAN" -> "폰에서 루틴을 다시 선택해 주세요"
-                        "BUSY" -> "폰에서 진행 중인 운동을 확인해 주세요"
-                        "REJECTED" -> "요청한 세트가 변경되었습니다"
+                        "STALE", "NO_PLAN" -> getString(R.string.watch_reselect_routine)
+                        "BUSY" -> getString(R.string.watch_check_active_on_phone)
+                        "REJECTED" -> getString(R.string.watch_requested_set_changed)
                         else -> null
                     }
                     if (message != null) Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
@@ -175,6 +176,10 @@ class MainActivity : Activity() {
 
     private fun countdownBoundary(leftMs: Long) = (leftMs % 1_000L).takeIf { it > 0L } ?: 1_000L
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(WatchLanguage.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         otaCoordinator = dev.kyungmin.watchcoach.updates.OtaCoordinator.get(this)
@@ -183,6 +188,7 @@ class MainActivity : Activity() {
         registerReceiver(runtimeStateReceiver, IntentFilter(WearWorkoutService.ACTION_STATE).apply {
             addAction(WearWorkoutService.ACTION_WORKOUT_CONTROL)
             addAction(WatchHomeStore.ACTION_OVERVIEW)
+            addAction(WatchLanguage.ACTION_LANGUAGE_CHANGED)
         }, android.content.Context.RECEIVER_NOT_EXPORTED)
         if (!isEmulator) requestPermissionsIfNeeded()
         updateUi()
@@ -245,7 +251,8 @@ class MainActivity : Activity() {
         manualStatus = intent.getStringExtra("manualStatus").orEmpty()
         tempoEnabled = intent.getBooleanExtra("tempoEnabled", false)
         tempoHint = intent.getStringExtra("tempoHint").orEmpty()
-        exerciseName = intent.getStringExtra("exerciseName").orEmpty().ifBlank { "운동 대기 중" }
+        exerciseName = watchExerciseName(this, exerciseId, intent.getStringExtra("exerciseName").orEmpty())
+            .ifBlank { getString(R.string.watch_idle) }
         setIndex = intent.getIntExtra("setIndex", setIndex)
         targetReps = intent.getIntExtra("targetReps", targetReps).coerceAtLeast(1)
         weightKg = intent.getDoubleExtra("weightKg", Double.NaN).takeUnless { it.isNaN() }
@@ -380,7 +387,7 @@ class MainActivity : Activity() {
             addView(calibrationView, FrameLayout.LayoutParams(-1, -1))
             addView(resultView, FrameLayout.LayoutParams(-1, -1))
             addView(setDoneLayer, FrameLayout.LayoutParams(-1, -1))
-            failureNotice = label("워치 상태 확인 불가\n폰에서 운동을 확인해 주세요\n눌러서 다시 확인", 15f, Color.WHITE).apply {
+            failureNotice = label(getString(R.string.watch_state_unavailable), 15f, Color.WHITE).apply {
                 gravity = Gravity.CENTER
                 setPadding(dp(24), dp(24), dp(24), dp(24))
                 setBackgroundColor(Color.BLACK)
@@ -736,8 +743,10 @@ class MainActivity : Activity() {
             val limit = if (reps) 5 else maxOf(if (unit == WeightUnit.LB) 6 else 5, initial.length)
             filters = arrayOf(InputFilter.LengthFilter(limit)); setText(initial); setSelection(text.length)
         }
-        AlertDialog.Builder(this).setTitle(if (reps) "횟수" else "무게 (${unit.label})").setView(input).setNegativeButton("취소", null)
-            .setPositiveButton("적용") { _, _ ->
+        AlertDialog.Builder(this)
+            .setTitle(if (reps) getString(R.string.watch_reps) else getString(R.string.watch_weight_with_unit, unit.label))
+            .setView(input).setNegativeButton(getString(R.string.watch_cancel), null)
+            .setPositiveButton(getString(R.string.watch_apply)) { _, _ ->
                 val text = input.text.toString()
                 if (reps) {
                     val value = text.toDoubleOrNull() ?: return@setPositiveButton
@@ -871,19 +880,24 @@ class MainActivity : Activity() {
         listOf(face.jog, face.restPause, face.restSkip, face.goal).forEach { it.visibility = View.GONE }
         face.value.visibility = View.VISIBLE
         face.jog.stopwatch = setTiming && holdExercise
-        face.jog.centerLabel = "10초"
+        face.jog.showingCountdown = false
+        face.jog.centerLabel = getString(R.string.watch_step_10s)
         face.hint.visibility = View.VISIBLE; face.subtitle.visibility = View.VISIBLE
-        listOf(face.restPause, face.restSkip).forEach { it.caption = null; it.isEnabled = true; it.alpha = 1f }
+        listOf(face.restPause, face.restSkip).forEach { it.caption = null; it.completionStyle = false; it.isEnabled = true; it.alpha = 1f }
         val awaitingSide = active && !resting && !paused && runtimePhase == SIDE_PHASE
         // The rest buttons need the phone to apply them, also while the rest is paused.
         val restControls = resting && workoutControls.supportsControls() && setId.isNotBlank() && attemptId.isNotBlank()
         if (!resting) { restMorphTarget = 0f; restMorphAnimator?.cancel(); restRing.fade = 0f; setRestDim(false) }
         if (active) {
-            face.title.showPlainText(exerciseName)
-            if (paused) face.setSubtitle("일시정지", WatchWorkoutFace.MUTED)
-            else face.setStatusLine("${setIndex + 1}세트", weightKg?.let { "${watchWeightText(it, weightUnit)}${weightUnit.label}" }, if (manualRequired) "직접 기록" else "자동 측정",
-                dot = if (!manualRequired && running) WatchWorkoutFace.SAGE else null)
-            face.target.showPlainText("/ ${targetReps}회")
+            face.title.showPlainText(exerciseName.ifBlank { getString(R.string.watch_idle) })
+            if (paused) face.setSubtitle(getString(R.string.watch_paused), WatchWorkoutFace.MUTED)
+            else face.setStatusLine(
+                getString(R.string.watch_set_number, setIndex + 1),
+                weightKg?.let { "${watchWeightText(it, weightUnit)}${weightUnit.label}" },
+                getString(if (manualRequired) R.string.watch_manual_entry else R.string.watch_auto_count),
+                dot = if (!manualRequired && running) WatchWorkoutFace.SAGE else null,
+            )
+            face.target.showPlainText(getString(R.string.watch_target_reps_slash, targetReps))
             face.value.text = count?.toString() ?: "—"
             face.value.setTextColor(if (count != null && count > targetReps) WatchWorkoutFace.ORANGE else WatchWorkoutFace.SAGE)
             // The face needs a new rate only every 10 s during a set (5 s otherwise); a set also dims everything but the count.
@@ -894,19 +908,19 @@ class MainActivity : Activity() {
             val dimAlpha = if (workingSet) .4f else 1f
             listOf(face.clock, face.title, face.target, face.heartRate, face.bpm, face.hint, face.down).forEach { it.alpha = dimAlpha }
             // Past the target the line under the name says so in the over-target colour (the design's screen 2).
-            if (running && !paused && count != null && count > targetReps) face.setSubtitle("목표 초과", WatchWorkoutFace.ORANGE, medium = true)
-            if (manualRequired && count == null) face.hint.text = "위로 · 횟수 기록"
+            if (running && !paused && count != null && count > targetReps) face.setSubtitle(getString(R.string.watch_over_target), WatchWorkoutFace.ORANGE, medium = true)
+            if (manualRequired && count == null) face.hint.text = getString(R.string.watch_swipe_up_reps)
             if (running && runtimePhase in GET_READY_PHASES) {
-                face.value.text = "준비"; face.size(face.value, 40f)
+                face.value.text = getString(R.string.watch_ready); face.size(face.value, 40f)
                 face.value.setTextColor(WatchWorkoutFace.SAGE)
-                face.hint.text = if (runtimePhase == "START_DIRECTION_WAITING") "손목 방향 확인 · 눌러서 시작" else "손목을 잠시 멈춰 주세요"
+                face.hint.text = getString(if (runtimePhase == "START_DIRECTION_WAITING") R.string.watch_check_wrist_tap_start else R.string.watch_hold_wrist_still)
                 face.hint.alpha = 1f // an instruction to act on now, unlike the dimmed set details
             } else if (!resting && runtimePhase == "READY") {
                 // Between rest completion and the next SET the previous set's count is still in memory.
                 // Never paint it as the next set's live count.
-                face.value.text = "준비"; face.size(face.value, 40f)
+                face.value.text = getString(R.string.watch_ready); face.size(face.value, 40f)
                 face.value.setTextColor(WatchWorkoutFace.SAGE)
-                face.hint.text = "다음 세트를 준비해 주세요"
+                face.hint.text = getString(R.string.watch_prepare_next_set)
             }
             if (resting) {
                 val left = RestCountdownCalculator.calculate(now, restEnd(now), restSeconds).remainingSeconds
@@ -914,7 +928,7 @@ class MainActivity : Activity() {
                 face.size(face.value, 54f)
                 face.target.visibility = View.GONE
                 // Design 4a / 4-1: the line above the time exists only while the rest is paused (it fades in with the morph).
-                face.setSubtitle("휴식 · 일시정지", WatchWorkoutFace.SOFT, medium = true)
+                face.setSubtitle(getString(R.string.watch_rest_paused), WatchWorkoutFace.SOFT, medium = true)
                 listOf(face.jog, face.restPause, face.restSkip).forEach { it.visibility = View.VISIBLE }
                 listOf(face.restPause, face.restSkip).forEach { it.isEnabled = restControls; it.alpha = if (restControls) 1f else .4f }
                 morphRest(restPaused)
@@ -922,22 +936,24 @@ class MainActivity : Activity() {
                 // Full light again for the last seconds so 3·2·1 and the next set are readable at a glance.
                 setRestDim(!restPaused && pager.page == 0 && left > REST_BRIGHT_LAST_SECONDS && now >= restWakeUntilMs)
             }
+            val otherSide = getString(
+                if (dev.kyungmin.watchcoach.core.UnilateralExercises.isLegExercise(exerciseId)) R.string.watch_other_leg
+                else R.string.watch_other_hand,
+            )
             if (awaitingSide) {
                 // Recovery of legacy AWAITING snapshots only; new sessions follow the phone's global preference.
                 val controls = workoutControls.supportsControls() && setId.isNotBlank() && attemptId.isNotBlank()
-                face.setSubtitle("한쪽 완료", WatchWorkoutFace.SOFT, medium = true)
-                val otherSide = dev.kyungmin.watchcoach.core.UnilateralExercises.otherSideName(exerciseId)
+                face.setSubtitle(getString(R.string.watch_one_side_done), WatchWorkoutFace.SOFT, medium = true)
                 face.value.text = otherSide; face.size(face.value, if (otherSide.length > 3) 28f else 40f)
                 face.target.visibility = View.GONE
-                face.hint.text = if (controls) "선택해 주세요 · 2분 후 휴식" else "폰에서 선택"
-                face.restPause.caption = otherSide; face.restSkip.caption = "휴식"
+                face.hint.text = getString(if (controls) R.string.watch_choose_or_rest_2m else R.string.watch_choose_on_phone)
+                face.restPause.caption = otherSide; face.restSkip.caption = getString(R.string.watch_rest)
                 listOf(face.restPause, face.restSkip).forEach { it.visibility = View.VISIBLE; it.isEnabled = controls; it.alpha = if (controls) 1f else .4f }
             }
             if (otherSideWorking) {
-                val otherSide = dev.kyungmin.watchcoach.core.UnilateralExercises.otherSideName(exerciseId)
-                face.setSubtitle("$otherSide · 직접 기록", WatchWorkoutFace.SOFT, medium = true)
-                face.hint.text = "폰에서 횟수 기록"
-                face.restSkip.caption = "$otherSide 건너뛰기"
+                face.setSubtitle(getString(R.string.watch_other_side_manual, otherSide), WatchWorkoutFace.SOFT, medium = true)
+                face.hint.text = getString(R.string.watch_enter_reps_on_phone)
+                face.restSkip.caption = getString(R.string.watch_skip_other_side, otherSide)
                 face.restSkip.visibility = View.VISIBLE
                 face.restSkip.isEnabled = workoutControls.supportsControls() && setId.isNotBlank() && attemptId.isNotBlank()
                 face.restSkip.alpha = if (face.restSkip.isEnabled) 1f else .4f
@@ -947,66 +963,84 @@ class MainActivity : Activity() {
                 val left = if (holdExercise) holdTime(now) / 1000 else (clockLeft(now) + 999) / 1000
                 face.value.text = "%d:%02d".format(left / 60, left % 60); face.size(face.value, 18f)
                 face.value.setTextColor(WatchWorkoutFace.SAGE)
-                face.goal.text = (weightKg?.takeIf { it > 0 }?.let { "${watchWeightText(it, weightUnit)}${weightUnit.label} × " } ?: "") + if (holdExercise) dev.kyungmin.watchcoach.core.HoldExercise.time(holdTargetSeconds) else "${targetReps}회"
+                face.goal.text = (weightKg?.takeIf { it > 0 }?.let { "${watchWeightText(it, weightUnit)}${weightUnit.label} × " } ?: "") +
+                    if (holdExercise) dev.kyungmin.watchcoach.core.HoldExercise.time(holdTargetSeconds)
+                    else resources.getQuantityString(R.plurals.count_reps, targetReps, targetReps)
                 face.goal.visibility = View.VISIBLE
                 face.target.visibility = View.GONE
                 face.setSubtitle("", WatchWorkoutFace.SOFT, medium = true)
                 face.subtitle.alpha = 1f
                 face.value.visibility = View.INVISIBLE
+                face.jog.showingCountdown = true
                 face.jog.centerLabel = face.value.text.toString()
                 val controls = timedSetControls()
                 listOf(face.jog, face.restPause).forEach {
                     it.visibility = View.VISIBLE; it.isEnabled = controls; it.alpha = if (controls) 1f else .4f
                 }
-                face.restPause.caption = "완료"
+                face.restPause.completionStyle = true
+                face.restPause.caption = getString(R.string.watch_done)
                 if (runtimePhase == "OTHER_SIDE_WORKING") {
-                    face.restSkip.caption = "건너뛰기"; face.restSkip.visibility = View.VISIBLE
+                    face.restSkip.caption = getString(R.string.watch_skip); face.restSkip.visibility = View.VISIBLE
                     face.restSkip.isEnabled = controls; face.restSkip.alpha = if (controls) 1f else .4f
                 }
                 face.hint.visibility = View.GONE
                 face.heart.show(0); face.heartRate.visibility = View.GONE; face.bpm.visibility = View.GONE
                 face.applyRestMorph()
             }
-            if (paused && !restPaused) face.hint.text = if (workoutPauseAction() != null) "길게 눌러 계속" else "폰에서 계속 가능"
+            if (paused && !restPaused) face.hint.text = getString(if (workoutPauseAction() != null) R.string.watch_long_press_resume else R.string.watch_resume_on_phone)
             // Opposite arm: only its set line stays at 60 %, the rest at 20 %, like the rest screen; a touch lights it all.
             otherSideShown = otherSideWorking || setTiming && runtimePhase == "OTHER_SIDE_WORKING"
             if (otherSideShown) setRestDim(pager.page == 0 && now >= restWakeUntilMs, if (setTiming) listOf(face.goal) else listOf(face.value, face.valueGhost))
             face.layoutCount()
         } else if (complete) {
-            face.title.showPlainText("운동 완료"); face.setSubtitle("수고하셨습니다", WatchWorkoutFace.MUTED)
-            face.value.text = if (phoneResultStatus.isBlank()) "기록 확인" else phoneResultStatus
+            face.title.showPlainText(getString(R.string.watch_workout_complete)); face.setSubtitle(getString(R.string.watch_well_done), WatchWorkoutFace.MUTED)
+            face.value.text = if (phoneResultStatus.isBlank()) getString(R.string.watch_check_records) else phoneResultStatus
             face.size(face.value, 14f); face.value.setTextColor(WatchWorkoutFace.WHITE)
             face.heart.show(0)
         } else {
-            face.title.showPlainText("이번 주 운동"); face.setSubtitle("", WatchWorkoutFace.MUTED)
+            face.title.showPlainText(getString(R.string.watch_this_week)); face.setSubtitle("", WatchWorkoutFace.MUTED)
             face.value.setTextColor(WatchWorkoutFace.BONE)
-            face.value.text = homeStore.weekCount()?.let { "${it}회" } ?: "—"
+            face.value.text = homeStore.weekCount()?.let { resources.getQuantityString(R.plurals.count_reps, it, it) } ?: "—"
             face.size(face.value, 40f)
             val recent = homeStore.overview()?.optJSONObject("recent")
             face.hint.text = recent?.let {
                 val date = java.time.Instant.ofEpochMilli(it.getLong("endedAtMs")).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-                "최근 · ${it.getString("routineName")}\n${date.monthValue}월 ${date.dayOfMonth}일"
-            } ?: "최근 기록 없음"
+                val locale = resources.configuration.locales[0]
+                val dateStr = if (locale.language == "ko") "${date.monthValue}월 ${date.dayOfMonth}일"
+                else if (locale.language == "ja") "${date.monthValue}月${date.dayOfMonth}日"
+                else date.format(java.time.format.DateTimeFormatter.ofPattern("MMM d", locale))
+                // The phone sends the quick workout and an untitled one under their Korean stored names.
+                val routineName = when (val stored = it.getString("routineName")) {
+                    "자유운동" -> getString(R.string.watch_free_workout)
+                    "운동" -> getString(R.string.watch_workout_fallback)
+                    "어깨전문" -> getString(R.string.watch_routine_shoulders)
+                    "등·이두" -> getString(R.string.watch_routine_back_biceps)
+                    "가슴·삼두" -> getString(R.string.watch_routine_chest_triceps)
+                    "팔·하체" -> getString(R.string.watch_routine_arms_legs)
+                    else -> stored
+                }
+                getString(R.string.watch_recent_workout, routineName, dateStr)
+            } ?: getString(R.string.watch_no_recent)
             // A missing overview is unknown, not an empty workout history.
-            if (homeStore.overview() == null) face.hint.text = "폰에서 기록을 확인하세요"
+            if (homeStore.overview() == null) face.hint.text = getString(R.string.watch_check_on_phone)
             face.heart.show(0)
         }
         armSideDecision(awaitingSide)
         // One status line under the numbers, most urgent first; every message here used to be its own control.
         val updateWaiting = otaCoordinator.store.local()?.phase == dev.kyungmin.watchcoach.updates.OtaPhase.USER_ACTION_REQUIRED
         val phaseMessage = when (runtimePhase) {
-            "CAPTURE_RECOVERY_REQUIRED" -> "센서 기록 복구 필요"
-            "MANUAL_PENDING" -> "폰에 기록 전달 중"
-            "MANUAL_CONFLICT" -> "폰과 워치의 횟수를 확인해 주세요"
+            "CAPTURE_RECOVERY_REQUIRED" -> getString(R.string.watch_capture_recovery)
+            "MANUAL_PENDING" -> getString(R.string.watch_sending_to_phone)
+            "MANUAL_CONFLICT" -> getString(R.string.watch_check_phone_watch_reps)
             else -> ""
         }
         if (active && !resting && phaseMessage.isNotEmpty()) { face.hint.text = phaseMessage; face.hint.alpha = 1f; face.hint.setTextColor(WatchWorkoutFace.ORANGE) }
-        else if (active && !paired) { face.hint.text = "폰 연결 끊김 · 기록 보관 중"; face.hint.alpha = 1f; face.hint.setTextColor(WatchWorkoutFace.ORANGE) }
-        else if (updateWaiting) { face.hint.text = "폰이 요청한 업데이트 계속"; face.hint.setTextColor(WatchWorkoutFace.SAGE); face.noticeAction = { otaCoordinator.confirmInstall(this) } }
+        else if (active && !paired) { face.hint.text = getString(R.string.watch_disconnected_saved); face.hint.alpha = 1f; face.hint.setTextColor(WatchWorkoutFace.ORANGE) }
+        else if (updateWaiting) { face.hint.text = getString(R.string.watch_continue_update); face.hint.setTextColor(WatchWorkoutFace.SAGE); face.noticeAction = { otaCoordinator.confirmInstall(this) } }
         if (active) face.layoutMetrics() // after the notices: the heart row makes room for them
         face.hint.isClickable = face.noticeAction != null || runtimePhase == "START_DIRECTION_WAITING"
         shadowText.visibility = if (running && shadowCommandId.isNotBlank()) View.VISIBLE else View.GONE
-        shadowText.text = "보정 비교 · ${shadowCount}회"; recordShadowFrameCommit()
+        shadowText.text = getString(R.string.watch_calib_compare, shadowCount); recordShadowFrameCommit()
 
         // Pages: the editor above and the heart-rate page below, while measuring and during a rest that is not paused.
         val editable = active && !holdExercise && !paused && !sessionId.startsWith("calibration-") && setId.isNotBlank() && attemptId.isNotBlank() && runtimePhase != "CAPTURE_RECOVERY_REQUIRED"
@@ -1025,17 +1059,25 @@ class MainActivity : Activity() {
                 val weightShown = if (previous) lastWorkingWeight else weightKg
                 val unit = if (previous) previousWeightUnit else weightUnit
                 val left = RestCountdownCalculator.calculate(now, restEnd(now), restSeconds).remainingSeconds
-                editPage.bindRest("휴식 ${left / 60}:${"%02d".format(left % 60)}", clockText,
-                    if (lastFinishedSetNumber > 0) "방금 ${lastFinishedSetNumber}세트" else "방금 세트", "다음 ${setIndex + 1}세트", restEditSegment,
-                    repsShown.toString(), weightShown?.let { editWeightText(it, unit) } ?: "—", unit.label)
+                editPage.bindRest(
+                    getString(R.string.watch_rest_time, "${left / 60}:${"%02d".format(left % 60)}"),
+                    clockText,
+                    if (lastFinishedSetNumber > 0) getString(R.string.watch_just_finished_set, lastFinishedSetNumber)
+                    else getString(R.string.watch_just_finished_set_generic),
+                    getString(R.string.watch_next_set, setIndex + 1),
+                    restEditSegment,
+                    repsShown.toString(),
+                    weightShown?.let { editWeightText(it, unit) } ?: "—",
+                    unit.label,
+                )
             } else {
                 editPage.applyMode(EditPageView.Mode.MEASURE)
                 val finishText = when (manualStatus) {
-                    "PENDING" -> "폰에 기록 전달 중"
-                    "CONFLICT" -> "횟수 확인"
-                    "STALE", "NO_SESSION", "REJECTED" -> "폰에서 세트를 확인하세요"
-                    "APPLIED", "DUPLICATE" -> "기록 수정"
-                    else -> if (count == null) "횟수 입력" else "${count}회로 세트 마치기"
+                    "PENDING" -> getString(R.string.watch_sending_to_phone)
+                    "CONFLICT" -> getString(R.string.watch_check_reps)
+                    "STALE", "NO_SESSION", "REJECTED" -> getString(R.string.watch_check_set_on_phone)
+                    "APPLIED", "DUPLICATE" -> getString(R.string.watch_edit_record)
+                    else -> if (count == null) getString(R.string.watch_enter_reps) else getString(R.string.watch_finish_set_with_reps, count)
                 }
                 editPage.bindMeasure(exerciseName, setIndex + 1, (count ?: reps).toString(),
                     weightKg?.let { editWeightText(it, weightUnit) } ?: "—", finishText, !pending && !paused, weightUnit.label)
@@ -1135,11 +1177,11 @@ class MainActivity : Activity() {
         if (running || resting || paused || sessionId.isNotBlank() || phoneResultPending) return
         val completed = homeStore.completion() ?: return
         val generation = ++resultGeneration
-        phoneResultPending = true; phoneResultStatus = "폰으로 요청하는 중"; phoneResultColor = WatchWorkoutFace.MUTED; updateUi()
+        phoneResultPending = true; phoneResultStatus = getString(R.string.watch_requesting_phone); phoneResultColor = WatchWorkoutFace.MUTED; updateUi()
         fun finish(success: Boolean) {
             if (isDestroyed || generation != resultGeneration) return
             resultGeneration += 1; phoneResultPending = false
-            phoneResultStatus = if (success) "폰에서 확인해 주세요" else "연결을 확인하고 다시 눌러 주세요"
+            phoneResultStatus = getString(if (success) R.string.watch_check_phone_prompt else R.string.watch_check_link_retry)
             phoneResultColor = if (success) WatchWorkoutFace.SAGE else WatchWorkoutFace.ORANGE
             updateUi()
         }
@@ -1246,7 +1288,7 @@ class MainActivity : Activity() {
         val revision = existing?.ack?.currentRevision ?: 0L
         fun submit(count: Int) {
             if (sessionId != session || setId != set || attemptId != attempt || resting || paused) {
-                Toast.makeText(this, "세트가 변경되었습니다. 현재 세트를 확인해 주세요", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, getString(R.string.watch_set_changed_check), Toast.LENGTH_LONG).show()
                 return
             }
             if (editOnly) {
@@ -1267,7 +1309,7 @@ class MainActivity : Activity() {
             val input = EditText(this).apply {
                 inputType = InputType.TYPE_CLASS_NUMBER
                 filters = arrayOf(InputFilter.LengthFilter(4))
-                hint = "횟수"
+                hint = getString(R.string.watch_reps)
                 setText(draftPrefs.getString(key, null) ?: existing?.command?.performedReps?.toString() ?: if (!manualRequired) reps.toString() else "")
                 addTextChangedListener(object : TextWatcher {
                     override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -1287,12 +1329,13 @@ class MainActivity : Activity() {
                     }, LinearLayout.LayoutParams(0, -2, 1f))
                 }
             })
-            val dialog = AlertDialog.Builder(this).setTitle("${index + 1}세트 · 목표 ${targetReps}회")
-                .setView(controls).setNegativeButton("취소", null).setPositiveButton(if (editOnly) "적용" else "기록", null).create()
+            val dialog = AlertDialog.Builder(this).setTitle(getString(R.string.watch_manual_dialog_title, index + 1, targetReps))
+                .setView(controls).setNegativeButton(getString(R.string.watch_cancel), null)
+                .setPositiveButton(getString(if (editOnly) R.string.watch_apply else R.string.watch_record), null).create()
             dialog.setOnShowListener {
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                     val count = input.text.toString().toIntOrNull()?.takeIf { it in 0..9_999 }
-                    if (count == null) { input.error = "실제 횟수를 입력해 주세요"; return@setOnClickListener }
+                    if (count == null) { input.error = getString(R.string.watch_enter_actual_reps); return@setOnClickListener }
                     submit(count)
                     dialog.dismiss()
                 }
@@ -1301,8 +1344,12 @@ class MainActivity : Activity() {
         }
         if (!editOnly && existing?.ack?.status == ManualSetStatus.CONFLICT) {
             val phoneCount = existing.ack.currentReps
-            AlertDialog.Builder(this).setTitle("어떤 횟수를 기록할까요?")
-                .setItems(arrayOf("폰 ${phoneCount ?: "—"}회 유지", "워치 ${existing.command.performedReps}회 적용", "직접 수정")) { _, which ->
+            AlertDialog.Builder(this).setTitle(getString(R.string.watch_conflict_title))
+                .setItems(arrayOf(
+                    getString(R.string.watch_conflict_keep_phone, phoneCount?.toString() ?: "—"),
+                    getString(R.string.watch_conflict_use_watch, existing.command.performedReps),
+                    getString(R.string.watch_conflict_edit),
+                )) { _, which ->
                     when (which) { 0 -> phoneCount?.let(::submit); 1 -> submit(existing.command.performedReps); else -> editor() }
                 }.show()
         } else editor()

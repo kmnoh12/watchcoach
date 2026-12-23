@@ -61,6 +61,10 @@ class ProbeService : Service(), SensorEventListener {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(WatchLanguage.wrap(newBase))
+    }
+
     override fun onCreate() {
         super.onCreate()
         sensorManager = getSystemService(SensorManager::class.java)
@@ -75,7 +79,7 @@ class ProbeService : Service(), SensorEventListener {
             connected = false
             sentSamples = 0
             droppedSamples = 0
-            message = "센서 시작"
+            message = getString(R.string.watch_probe_sensor_start)
         }
         sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let {
             ProbeStatus.accelMinDelayUs = it.minDelay
@@ -147,15 +151,15 @@ class ProbeService : Service(), SensorEventListener {
         while (!stopping) {
             var channel: ChannelClient.Channel? = null
             try {
-                ProbeStatus.message = "폰 찾는 중"
+                ProbeStatus.message = getString(R.string.watch_probe_finding_phone)
                 val node = Tasks.await(Wearable.getNodeClient(this).connectedNodes)
                     .sortedByDescending { it.isNearby }
-                    .firstOrNull() ?: throw IllegalStateException("연결된 폰 없음")
+                    .firstOrNull() ?: throw IllegalStateException(getString(R.string.watch_probe_no_phone))
                 channel = Tasks.await(channelClient.openChannel(node.id, ProbeWire.CHANNEL_PATH))
                 val out = DataOutputStream(BufferedOutputStream(Tasks.await(channelClient.getOutputStream(channel))))
                 val input = DataInputStream(Tasks.await(channelClient.getInputStream(channel)))
                 ProbeStatus.connected = true
-                ProbeStatus.message = "폰으로 전송 중"
+                ProbeStatus.message = getString(R.string.watch_probe_sending)
                 val replier = Thread({ answerPings(input, out) }, "watchcoach-probe-pong").apply { start() }
                 try {
                     while (!stopping && replier.isAlive) {
@@ -182,7 +186,7 @@ class ProbeService : Service(), SensorEventListener {
             } catch (_: InterruptedException) {
                 break
             } catch (error: Throwable) {
-                ProbeStatus.message = "재연결 대기: ${error.message ?: error.javaClass.simpleName}"
+                ProbeStatus.message = getString(R.string.watch_probe_reconnecting, error.message ?: error.javaClass.simpleName)
             } finally {
                 ProbeStatus.connected = false
                 channel?.let { runCatching { channelClient.close(it) } }
@@ -207,7 +211,7 @@ class ProbeService : Service(), SensorEventListener {
 
     private fun startInForeground() {
         val manager = getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "워치코치 실측", NotificationManager.IMPORTANCE_LOW))
+        manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, getString(R.string.watch_probe_notif_title), NotificationManager.IMPORTANCE_LOW))
         val openProbe = PendingIntent.getActivity(
             this,
             0,
@@ -216,8 +220,8 @@ class ProbeService : Service(), SensorEventListener {
         )
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_compass)
-            .setContentTitle("워치코치 실측")
-            .setContentText("센서를 폰으로 보내는 중")
+            .setContentTitle(getString(R.string.watch_probe_notif_title))
+            .setContentText(getString(R.string.watch_probe_notif_text))
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_WORKOUT)
             .setContentIntent(openProbe)
@@ -226,7 +230,7 @@ class ProbeService : Service(), SensorEventListener {
         OngoingActivity.Builder(applicationContext, NOTIFICATION_ID, builder)
             .setStaticIcon(android.R.drawable.ic_menu_compass)
             .setTouchIntent(openProbe)
-            .setStatus(Status.Builder().addTemplate("워치코치 실측 중").build())
+            .setStatus(Status.Builder().addTemplate(getString(R.string.watch_probe_ongoing)).build())
             .build()
             .apply(applicationContext)
         val notification: Notification = builder.build()

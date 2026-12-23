@@ -16,15 +16,15 @@ class ExerciseRecordOverviewTest {
             ExerciseLog("curl", 3, listOf(LoggedSet(20.0, 8, targetReps = 10), LoggedSet(20.0, 10, completed = false), LoggedSet(20.0, 10, repsEntered = false))),
             ExerciseLog("curl", 2, listOf(LoggedSet(15.0, 12))),
             ExerciseLog("plank", 3, listOf(LoggedSet(null, 0, durationSeconds = 42, targetDurationSeconds = 60)))))
-        val reps = ExerciseRecordOverview.from(history, "curl", false)
+        val reps = ExerciseRecordOverview.from(org.robolectric.RuntimeEnvironment.getApplication(), history, "curl", false)
         assertTrue(reps.stats.contains("2세트" to "완료 세트"))
         assertTrue(reps.stats.contains("20회" to "수행 횟수"))
         assertTrue(reps.records.first().second.contains("20kg × 8회"))
         assertFalse(reps.records.first().second.contains("10회"))
-        val time = ExerciseRecordOverview.from(history, "plank", true)
+        val time = ExerciseRecordOverview.from(org.robolectric.RuntimeEnvironment.getApplication(), history, "plank", true)
         assertTrue(time.stats.contains(HoldExercise.time(42) to "누적 시간"))
         assertTrue(time.records.first().second.contains(HoldExercise.time(42)))
-        assertTrue(ExerciseRecordOverview.from(history, "unknown", false).stats.contains("0세트" to "완료 세트"))
+        assertTrue(ExerciseRecordOverview.from(org.robolectric.RuntimeEnvironment.getApplication(), history, "unknown", false).stats.contains("0세트" to "완료 세트"))
     }
 
     @Test fun finishedEvidenceDoesNotDoubleCountItsProjectedCacheOrDropRepeatedExercises() {
@@ -41,6 +41,6 @@ class ExerciseRecordOverviewTest {
         val history = store.historyForRecords()
         assertEquals(2, history.all.count { it.sessionId == "session" })
         assertEquals(3, history.all.size)
-        assertTrue(ExerciseRecordOverview.from(history, "curl", false).stats.contains("21회" to "수행 횟수"))
+        assertTrue(ExerciseRecordOverview.from(org.robolectric.RuntimeEnvironment.getApplication(), history, "curl", false).stats.contains("21회" to "수행 횟수"))
     }
 }

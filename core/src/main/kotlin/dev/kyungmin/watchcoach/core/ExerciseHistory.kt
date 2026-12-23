@@ -103,11 +103,11 @@ class ExerciseHistory(logs: List<ExerciseLog> = emptyList()) {
 }
 
 sealed interface NextTarget {
-    val reason: String
+    val reason: CoachReason
 
-    data class RaiseWeight(val toKg: Double, override val reason: String) : NextTarget
-    data class AddRep(override val reason: String) : NextTarget
-    data class Hold(override val reason: String) : NextTarget
+    data class RaiseWeight(val toKg: Double, override val reason: CoachReason) : NextTarget
+    data class AddRep(override val reason: CoachReason) : NextTarget
+    data class Hold(override val reason: CoachReason) : NextTarget
 }
 
 /**
@@ -131,7 +131,7 @@ object NextTargetAdvisor {
         val increment = if ((topWeight ?: 0.0) >= 20.0) 2.5 else 1.0
         return when (val decision = ProgressionEngine().decide(plan, completed, increment)) {
             is ProgressionDecision.IncreaseWeight ->
-                if (topWeight == null) NextTarget.AddRep("맨몸 운동이라 반복을 1회 늘려 보세요")
+                if (topWeight == null) NextTarget.AddRep(CoachReason.BODYWEIGHT_ADD_REP)
                 else NextTarget.RaiseWeight(topWeight + decision.incrementKg, decision.reason)
             is ProgressionDecision.AddReps -> NextTarget.AddRep(decision.reason)
             is ProgressionDecision.Hold -> NextTarget.Hold(decision.reason)

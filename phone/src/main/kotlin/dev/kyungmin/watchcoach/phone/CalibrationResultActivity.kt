@@ -35,6 +35,10 @@ class CalibrationResultActivity : ComponentActivity() {
     private var revision = 0L
     private var generation = 0
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         selected = if (savedInstanceState != null) savedInstanceState.getString("captureId") else intent.getStringExtra("captureId")
@@ -92,12 +96,12 @@ class CalibrationResultActivity : ComponentActivity() {
                     CalibrationCameraState(capture.id, capture.setId, capture.attemptId, review.revision + 2, false, counted).encode())
                 val quality = captures.assessQuality(id, counted).getOrThrow()
                 val message = listOfNotNull(CalibrationPatternSafetyMonitor(this).notice(id), quality.message).joinToString(" · ") + " · " + when {
-                    counted == null -> "영상을 보고 실제로 한 횟수를 알려 주세요."
-                    watch == null -> "${counted}회로 저장했습니다. 워치 실시간 집계는 아직 받지 못했습니다."
-                    watch != counted -> "${counted}회로 저장했습니다. 워치 실시간 집계는 ${watch}회로 서로 달라요."
-                    else -> "${counted}회로 저장했습니다. 워치 실시간 집계도 ${watch}회입니다. 총횟수 일치가 각 반복 구간의 일치를 뜻하지는 않습니다."
+                    counted == null -> lab("영상을 보고 실제로 한 횟수를 알려 주세요.", "Watch the video and tell us how many reps you really did.")
+                    watch == null -> lab("${counted}회로 저장했습니다. 워치 실시간 집계는 아직 받지 못했습니다.", "Saved as ${counted} reps. The watch's live count hasn't arrived yet.")
+                    watch != counted -> lab("${counted}회로 저장했습니다. 워치 실시간 집계는 ${watch}회로 서로 달라요.", "Saved as ${counted} reps. The watch counted ${watch} live, which differs.")
+                    else -> lab("${counted}회로 저장했습니다. 워치 실시간 집계도 ${watch}회입니다. 총횟수 일치가 각 반복 구간의 일치를 뜻하지는 않습니다.", "Saved as ${counted} reps. The watch also counted ${watch} live. Matching totals don't mean every rep range matches.")
                 } + if (review.references.isNotEmpty() && reviews.confirmationSource(id) == CalibrationReviewStore.SOURCE_VIDEO_WINDOWS)
-                    " 자동 영상 후보는 반복 경계 검토 전까지 학습에 쓰지 않습니다." else ""
+                    lab(" 자동 영상 후보는 반복 경계 검토 전까지 학습에 쓰지 않습니다.", " Automatic video candidates aren't used for learning until the rep boundaries are reviewed.") else ""
                 review.revision to CapturePlaybackUi(id, capture.exerciseName,
                     captures.videoFile(id).takeIf { capture.videoComplete && it.isFile }?.absolutePath,
                     end, heights, intervals, review.countReference?.reps, watch, message,
@@ -111,9 +115,9 @@ class CalibrationResultActivity : ComponentActivity() {
                 if (isDestroyed || request != generation) return@post
                 loading = false
                 list.onSuccess { rows -> rows?.let { clips = it } }
-                    .onFailure { loadError = "촬영 목록을 읽지 못했습니다. 다시 시도해 주세요." }
+                    .onFailure { loadError = lab("촬영 목록을 읽지 못했습니다. 다시 시도해 주세요.", "Couldn't read the recording list. Try again.") }
                 result.onSuccess { row -> if (row != null) { revision = row.first; clip = row.second } }
-                    .onFailure { loadError = "촬영 자료를 읽지 못했습니다. 다시 시도해 주세요." }
+                    .onFailure { loadError = lab("촬영 자료를 읽지 못했습니다. 다시 시도해 주세요.", "Couldn't read the recording. Try again.") }
             }
         }
     }
@@ -149,15 +153,15 @@ class CalibrationResultActivity : ComponentActivity() {
             main.post {
                 if (isDestroyed) return@post
                 busy = false
-                result.onSuccess { refresh() }.onFailure { notice = "답을 저장하지 못했습니다. 다시 눌러 주세요." }
+                result.onSuccess { refresh() }.onFailure { notice = lab("답을 저장하지 못했습니다. 다시 눌러 주세요.", "Couldn't save your answer. Tap again.") }
             }
         }
     }
 
     private fun row(capture: CalibrationCapture): CaptureRowUi {
-        val date = SimpleDateFormat("M월 d일 a h:mm", Locale.KOREAN).format(Date(capture.createdAtMs))
-        val state = reviews.load(capture.id).getOrNull()?.countReference?.reps?.let { "${it}회 확인" }
-            ?: if (capture.status == CalibrationCaptureStatus.INTERRUPTED) "중단됨" else "횟수 확인 전"
+        val date = SimpleDateFormat(lab("M월 d일 a h:mm", "MMM d, h:mm a"), if (LabText.korean) Locale.KOREAN else Locale.ENGLISH).format(Date(capture.createdAtMs))
+        val state = reviews.load(capture.id).getOrNull()?.countReference?.reps?.let { lab("${it}회 확인", "${it} reps checked") }
+            ?: if (capture.status == CalibrationCaptureStatus.INTERRUPTED) lab("중단됨", "Interrupted") else lab("횟수 확인 전", "Count not checked")
         return CaptureRowUi(capture.id, capture.exerciseName, "$date · $state")
     }
 
@@ -170,9 +174,9 @@ class CalibrationResultActivity : ComponentActivity() {
                 if (isDestroyed) return@post
                 busy = false
                 notice = when {
-                    outcome.blocked.isEmpty() -> "${outcome.deleted.size}개 촬영을 삭제했습니다."
-                    outcome.deleted.isEmpty() -> "삭제하지 못했습니다. ${outcome.blocked.values.first()} 남겨 뒀습니다."
-                    else -> "${outcome.deleted.size}개 삭제했습니다. ${outcome.blocked.size}개는 ${outcome.blocked.values.first()} 남겨 뒀습니다."
+                    outcome.blocked.isEmpty() -> lab("${outcome.deleted.size}개 촬영을 삭제했습니다.", "${outcome.deleted.size} recordings deleted.")
+                    outcome.deleted.isEmpty() -> lab("삭제하지 못했습니다. ${outcome.blocked.values.first()} 남겨 뒀습니다.", "Couldn't delete. Kept: ${outcome.blocked.values.first()}")
+                    else -> lab("${outcome.deleted.size}개 삭제했습니다. ${outcome.blocked.size}개는 ${outcome.blocked.values.first()} 남겨 뒀습니다.", "Deleted ${outcome.deleted.size}. Kept ${outcome.blocked.size}: ${outcome.blocked.values.first()}")
                 }
                 if (selected in outcome.deleted) { selected = null; clip = null }
                 refresh()
@@ -191,7 +195,7 @@ class CalibrationResultActivity : ComponentActivity() {
                 if (isDestroyed) return@post
                 busy = false
                 result.onSuccess { refresh() }.onFailure {
-                    if (selected == id) loadError = "횟수를 저장하지 못했습니다. 다시 불러온 뒤 확인해 주세요."
+                    if (selected == id) loadError = lab("횟수를 저장하지 못했습니다. 다시 불러온 뒤 확인해 주세요.", "Couldn't save the count. Reload and check.")
                 }
             }
         }

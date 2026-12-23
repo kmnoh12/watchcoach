@@ -135,7 +135,7 @@ internal class CalibrationView(context: Context) : Grid432(context) {
 
     private fun footer(cameraRecording: Boolean, baseline: Float) {
         footer.visibility = if (cameraRecording) VISIBLE else GONE
-        footer.text = Moment.withIcon(IconSpan.Kind.CAMERA, "폰 카메라 촬영 중", 1f, 8f / 19f, WatchWorkoutFace.MUTED)
+        footer.text = Moment.withIcon(IconSpan.Kind.CAMERA, context.getString(R.string.watch_calib_phone_camera), 1f, 8f / 19f, WatchWorkoutFace.MUTED)
         placeText(footer, 90, 342, baseline, fit = true)
     }
 
@@ -143,11 +143,11 @@ internal class CalibrationView(context: Context) : Grid432(context) {
     fun bindPrepare(clockText: String, secondsLeft: Int?, steps: Int, cameraRecording: Boolean) {
         val fresh = stage != Stage.PREPARE
         show(Stage.PREPARE)
-        clock.text = clockText; title.text = "보정"
-        message.text = "시작 자세로 가만히 있습니다"; placeText(message, 70, 362, 353.3f, fit = true)
+        clock.text = clockText; title.text = context.getString(R.string.watch_calib_title)
+        message.text = context.getString(R.string.watch_calib_hold_still); placeText(message, 70, 362, 353.3f, fit = true)
         footer(cameraRecording, 388f)
         if (secondsLeft == null) {
-            countdown.visibility = GONE; waiting.visibility = VISIBLE; waiting.text = "준비"
+            countdown.visibility = GONE; waiting.visibility = VISIBLE; waiting.text = context.getString(R.string.watch_ready)
             animateFill(1f, false)
         } else {
             countdown.visibility = VISIBLE; waiting.visibility = GONE
@@ -162,15 +162,15 @@ internal class CalibrationView(context: Context) : Grid432(context) {
         val fresh = stage != Stage.COUNT
         show(Stage.COUNT)
         val goal = targetReps.coerceAtLeast(1)
-        clock.text = clockText; title.text = "보정 · 목표 ${goal}회"
+        clock.text = clockText; title.text = context.getString(R.string.watch_calib_goal, goal)
         count.setNumber(reps.toString(), animate = !fresh)
-        target.text = "/ ${goal}회"
+        target.text = context.getString(R.string.watch_target_reps_slash, goal)
         // The design centres the 204-wide number window, a 14 gap and the "/ 5회" text as one group.
         val ofWidth = Paint().apply { textSize = 30f }.measureText(target.text.toString())
         val left = (216f - (204f + 14f + ofWidth) / 2f).toInt()
         place(count, left, 112, left + 204, 282)
         placeText(target, left + 218 - 6, left + 218 + ofWidth.toInt() + 6, 245.2f)
-        message.text = "평소처럼 천천히 해요"; placeText(message, 70, 362, 345.3f, fit = true)
+        message.text = context.getString(R.string.watch_calib_slow); placeText(message, 70, 362, 345.3f, fit = true)
         footer(cameraRecording, 380f)
         animateFill((reps.toFloat() / goal).coerceIn(0f, 1f), animate = !fresh)
         segments = goal
@@ -185,12 +185,15 @@ internal class CalibrationView(context: Context) : Grid432(context) {
     /** Screen 11. [confirmed] is the phone's own count; without it only the sensor count is shown. */
     fun bindDone(clockText: String, sensorReps: Int, confirmed: Int?, playCheck: Boolean) {
         show(Stage.DONE)
-        clock.text = clockText; heading.text = "보정 완료"
-        stats.bind(listOfNotNull("${sensorReps}회" to "센서", confirmed?.let { "${it}회" to "확인" }))
+        clock.text = clockText; heading.text = context.getString(R.string.watch_calib_done)
+        stats.bind(listOfNotNull(
+            context.resources.getQuantityString(R.plurals.count_reps, sensorReps, sensorReps) to context.getString(R.string.watch_calib_sensor),
+            confirmed?.let { context.resources.getQuantityString(R.plurals.count_reps, it, it) to context.getString(R.string.watch_calib_confirmed) },
+        ))
         verdict.visibility = if (confirmed == null) GONE else VISIBLE
-        if (confirmed == sensorReps) { verdict.text = "일치"; verdict.setTextColor(WatchWorkoutFace.SAGE) }
-        else if (confirmed != null) { verdict.text = "${kotlin.math.abs(confirmed - sensorReps)}회 차이"; verdict.setTextColor(WatchWorkoutFace.ORANGE) }
-        hint.text = "폰에서 결과를 확인합니다"
+        if (confirmed == sensorReps) { verdict.text = context.getString(R.string.watch_calib_match); verdict.setTextColor(WatchWorkoutFace.SAGE) }
+        else if (confirmed != null) { verdict.text = context.getString(R.string.watch_calib_diff, kotlin.math.abs(confirmed - sensorReps)); verdict.setTextColor(WatchWorkoutFace.ORANGE) }
+        hint.text = context.getString(R.string.watch_calib_check_phone)
         if (playCheck) check.play()
         fill = 1f
         invalidate()

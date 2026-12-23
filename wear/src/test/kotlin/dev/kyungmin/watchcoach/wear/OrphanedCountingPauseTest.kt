@@ -16,7 +16,7 @@ import org.robolectric.annotation.Config
  * pause, while the service restores it: the set must not stay uncounted with no way back.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "w216dp-h216dp-round-xhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w216dp-h216dp-round-xhdpi")
 class OrphanedCountingPauseTest {
     private val app get() = RuntimeEnvironment.getApplication()
 

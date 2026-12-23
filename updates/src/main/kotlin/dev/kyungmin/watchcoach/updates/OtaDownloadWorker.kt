@@ -17,13 +17,14 @@ import kotlin.coroutines.coroutineContext
 class OtaDownloadWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun getForegroundInfo(): ForegroundInfo = OtaNotifications.foreground(applicationContext)
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        val ctx = OtaLocale.wrap(applicationContext)
         val coordinator = OtaCoordinator.get(applicationContext)
         val id = inputData.getString("id") ?: return@withContext Result.failure()
         if (coordinator.store.local()?.id != id) return@withContext Result.success()
         try {
             setForeground(getForegroundInfo())
-            coordinator.change(id) { it.copy(phase = OtaPhase.CHECKING, message = "최신 버전 확인 중") }
-            val manifestConnection = connect(coordinator.config.manifestUrl)
+            coordinator.change(id) { it.copy(phase = OtaPhase.CHECKING, message = ctx.getString(R.string.ota_sum_checking)) }
+            val manifestConnection = connect(ctx, coordinator.config.manifestUrl)
             val json = try { manifestConnection.inputStream.bufferedReader().use {
                 val text = it.readText(); require(text.length <= 16_384); JSONObject(text)
             } } finally { manifestConnection.disconnect() }
@@ -35,16 +36,16 @@ class OtaDownloadWorker(context: Context, parameters: WorkerParameters) : Corout
             require(asset.scheme == "https" && source.host.equals(asset.host, true) && source.port == asset.port)
             // Releases keep the kcoach-* asset names: apps installed before the WatchCoach rename only accept those.
             val expectedAssets = if (coordinator.config.role == OtaRole.PHONE) listOf("kcoach-phone.apk", "watchcoach-phone.apk") else listOf("kcoach-watch.apk", "watchcoach-watch.apk")
-            require(expectedAssets.any { asset.path.endsWith("/$it") }) { "기기에 맞지 않는 업데이트 주소예요" }
+            require(expectedAssets.any { asset.path.endsWith("/$it") }) { ctx.getString(R.string.ota_err_wrong_device_url) }
             val (installed, _) = coordinator.installed()
             if (installed >= target) {
-                coordinator.change(id) { it.copy(phase = OtaPhase.UP_TO_DATE, targetCode = target, targetName = name, sha256 = hash, message = "최신 버전 확인") }
+                coordinator.change(id) { it.copy(phase = OtaPhase.UP_TO_DATE, targetCode = target, targetName = name, sha256 = hash, message = ctx.getString(R.string.ota_msg_up_to_date_checked)) }
                 return@withContext Result.success()
             }
-            coordinator.change(id) { it.copy(phase = OtaPhase.DOWNLOADING, targetCode = target, targetName = name, sha256 = hash, progress = 0, message = "다운로드 중") }
+            coordinator.change(id) { it.copy(phase = OtaPhase.DOWNLOADING, targetCode = target, targetName = name, sha256 = hash, progress = 0, message = ctx.getString(R.string.ota_msg_downloading)) }
             val apk = coordinator.store.apk(id); apk.parentFile!!.mkdirs()
             val part = java.io.File(apk.parentFile, "download.part")
-            val connection = connect(location)
+            val connection = connect(ctx, location)
             try {
                 val total = connection.contentLengthLong
                 val digest = MessageDigest.getInstance("SHA-256")
@@ -55,7 +56,7 @@ class OtaDownloadWorker(context: Context, parameters: WorkerParameters) : Corout
                         if (coordinator.store.local()?.id != id) return@withContext Result.success()
                         val count = input.read(buffer); if (count < 0) break
                         output.write(buffer, 0, count); digest.update(buffer, 0, count); received += count
-                        require(received <= 250L * 1024 * 1024) { "업데이트 파일이 너무 커요" }
+                        require(received <= 250L * 1024 * 1024) { ctx.getString(R.string.ota_err_file_too_large) }
                         val progress = if (total > 0) ((received * 100 / total).coerceIn(0, 99)).toInt() else 0
                         if (progress / 5 != reported) {
                             reported = progress / 5
@@ -63,16 +64,16 @@ class OtaDownloadWorker(context: Context, parameters: WorkerParameters) : Corout
                         }
                     }
                 } }
-                require(digest.digest().joinToString("") { "%02x".format(it) } == hash) { "APK 파일 검증 실패" }
+                require(digest.digest().joinToString("") { "%02x".format(it) } == hash) { ctx.getString(R.string.ota_err_apk_verify) }
                 @Suppress("DEPRECATION") val archive = applicationContext.packageManager.getPackageArchiveInfo(part.path, android.content.pm.PackageManager.GET_META_DATA)
                 require(archive?.packageName == applicationContext.packageName && archive.longVersionCode == target &&
-                    archive.applicationInfo?.metaData?.let { it.getString("dev.kyungmin.watchcoach.OTA_ROLE") ?: it.getString("dev.kyungmin.kcoach.OTA_ROLE") } == coordinator.config.role.name) { "앱 종류·버전이 맞지 않아요" }
-                check(part.renameTo(apk)) { "업데이트 파일 저장 실패" }
+                    archive.applicationInfo?.metaData?.let { it.getString("dev.kyungmin.watchcoach.OTA_ROLE") ?: it.getString("dev.kyungmin.kcoach.OTA_ROLE") } == coordinator.config.role.name) { ctx.getString(R.string.ota_err_wrong_app_version) }
+                check(part.renameTo(apk)) { ctx.getString(R.string.ota_err_save_failed) }
             } finally { connection.disconnect() }
             // Write the verified file into an install session now, so that the tap only has to commit it.
-            coordinator.change(id) { it.copy(progress = 100, message = "설치 준비 중") }
+            coordinator.change(id) { it.copy(progress = 100, message = ctx.getString(R.string.ota_msg_preparing_install)) }
             coordinator.store.local()?.takeIf { it.id == id }?.let { OtaInstaller.stage(applicationContext, coordinator.store, it.copy(phase = OtaPhase.READY), alreadyVerified = true) }
-            coordinator.change(id) { it.copy(phase = OtaPhase.READY, progress = 100, message = "다운로드·파일 검증 완료") }
+            coordinator.change(id) { it.copy(phase = OtaPhase.READY, progress = 100, message = ctx.getString(R.string.ota_msg_download_verified)) }
             Result.success()
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled // WorkManager retains/reschedules the interrupted work; no fake failure/success.
@@ -81,11 +82,11 @@ class OtaDownloadWorker(context: Context, parameters: WorkerParameters) : Corout
             Result.failure()
         }
     }
-    private fun connect(location: String): HttpURLConnection {
+    private fun connect(ctx: Context, location: String): HttpURLConnection {
         require(URI(location).scheme == "https")
         return (URL(location).openConnection() as HttpURLConnection).apply {
             connectTimeout = 10_000; readTimeout = 30_000; instanceFollowRedirects = true
-            connect(); check(responseCode == 200) { "업데이트 서버 응답 $responseCode" }
+            connect(); check(responseCode == 200) { ctx.getString(R.string.ota_err_server_status, responseCode) }
         }
     }
 }

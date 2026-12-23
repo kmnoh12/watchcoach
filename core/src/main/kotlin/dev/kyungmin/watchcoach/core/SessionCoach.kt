@@ -22,7 +22,7 @@ sealed interface CoachCue {
     ) : CoachCue
     data class RestStarted(val targetSeconds: Int) : CoachCue
     data object RestTargetReached : CoachCue
-    data class RecommendExtraRest(val seconds: Int, val reason: String) : CoachCue
+    data class RecommendExtraRest(val seconds: Int, val reason: CoachReason) : CoachCue
     data object NudgeToStart : CoachCue
     data class NextExercise(val exercise: ExercisePlan) : CoachCue
     data object WorkoutCompleted : CoachCue
@@ -142,10 +142,10 @@ class RestPolicy(
         if (!needsMoreRest(set, heartRate)) return null
         val reason = when {
             heartRate?.currentBpm?.let { it >= highHeartRateThreshold } == true ->
-                "심박수가 아직 충분히 회복되지 않았습니다"
+                CoachReason.HR_HIGH
             set.rir?.let { it <= nearFailureRir } == true ->
-                "직전 세트가 실패에 가까웠습니다"
-            else -> "직전 세트가 실패에 가까웠습니다"
+                CoachReason.NEAR_FAILURE
+            else -> CoachReason.NEAR_FAILURE
         }
         return CoachCue.RecommendExtraRest(30, reason)
     }

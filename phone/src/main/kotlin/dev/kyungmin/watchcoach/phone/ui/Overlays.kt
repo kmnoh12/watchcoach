@@ -1,5 +1,7 @@
 package dev.kyungmin.watchcoach.phone.ui
 
+import androidx.compose.ui.res.stringResource
+import dev.kyungmin.watchcoach.phone.R
 import androidx.compose.foundation.border
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -82,7 +84,12 @@ import kotlin.math.roundToInt
 class Overlay(val isSheet: Boolean, val content: @Composable (dismiss: () -> Unit) -> Unit)
 
 /** A short-lived bar at the bottom that lets the user take back something just done, instead of asking first. */
-class UndoNotice(val message: String, val onUndo: () -> Unit, val actionLabel: String = "취소하기")
+class UndoNotice(
+    val message: String,
+    val onUndo: () -> Unit,
+    val actionLabel: String? = null,
+    val delayBeforeAutoHide: Boolean = false,
+)
 
 class OverlayState {
     var current by mutableStateOf<Overlay?>(null)
@@ -151,7 +158,7 @@ private const val UNDO_GRACE_MS = 400L
 private fun UndoBar(state: OverlayState) {
     val notice = state.undo
     LaunchedEffect(notice) {
-        if (notice?.actionLabel == "되돌리기") {
+        if (notice?.delayBeforeAutoHide == true) {
             // Routines are taken back by rebuilding the home screen, which would drop a tap still held down.
             kotlinx.coroutines.delay(UNDO_GRACE_MS)
         }
@@ -175,7 +182,7 @@ private fun UndoBar(state: OverlayState) {
             ) {
                 Text(text.message, color = KColors.White, fontSize = 15.sp)
                 Text(
-                    text.actionLabel, color = KColors.Sage, fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                    text.actionLabel ?: stringResource(R.string.action_cancel_undo), color = KColors.Sage, fontSize = 15.sp, fontWeight = FontWeight.Medium,
                     modifier = Modifier.tapClickable { state.clearUndo(text); text.onUndo() }.padding(start = 16.dp),
                 )
             }
@@ -492,14 +499,21 @@ fun SheetOptions(title: String, items: List<SheetItem>, subtitle: String? = null
     }
 }
 
-/** Pick one value. Every option is a block; the current one is filled like the set sheet's bar (dark: aqua wash and outline, light: solid mint). */
+data class ChoiceOption<T>(val key: T, val label: String, val description: String = "")
+
+/** Pick one typed value by key rather than comparing display strings. */
 @Composable
-fun ChoiceSheet(title: String, items: List<Pair<String, String>>, selected: String? = null, onSelect: (String) -> Unit) {
-    val valueWidth = if (items.maxOfOrNull { it.first.length } ?: 0 > 3) 92.dp else 52.dp
+fun <T> KeyedChoiceSheet(
+    title: String,
+    items: List<ChoiceOption<T>>,
+    selected: T? = null,
+    onSelect: (T) -> Unit,
+) {
+    val valueWidth = if (items.maxOfOrNull { it.label.length } ?: 0 > 3) 92.dp else 52.dp
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
         Text(title, color = KColors.White, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 22.dp, end = 22.dp, bottom = 12.dp))
-        items.forEach { (value, description) ->
-            val chosen = value == selected
+        items.forEach { item ->
+            val chosen = item.key == selected
             val wash by animateColorAsState(if (chosen) KColors.Chosen else KColors.SurfaceRaised, Motion.ui(), label = "pickWash")
             val edge by animateColorAsState(if (chosen && KTheme.palette.isDark) KColors.Accent else Color.Transparent, Motion.ui(), label = "pickEdge")
             Row(
@@ -509,22 +523,35 @@ fun ChoiceSheet(title: String, items: List<Pair<String, String>>, selected: Stri
                     .clip(KShape.Control)
                     .background(wash)
                     .border(1.dp, edge, KShape.Control)
-                    .pressable { onSelect(value) }
+                    .pressable { onSelect(item.key) }
                     .padding(horizontal = 14.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(value, color = if (chosen) KColors.OnChosen else KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.width(valueWidth))
-                if (description.isNotBlank()) Text(description, color = if (!chosen) KColors.Muted else if (KTheme.palette.isDark) KColors.Soft else KColors.OnAccent, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Text(item.label, color = if (chosen) KColors.OnChosen else KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.width(valueWidth))
+                if (item.description.isNotBlank()) Text(item.description, color = if (!chosen) KColors.Muted else if (KTheme.palette.isDark) KColors.Soft else KColors.OnAccent, fontSize = 13.sp, modifier = Modifier.weight(1f))
             }
         }
     }
+}
+
+/** Pick one value. Every option is a block; the current one is filled like the set sheet's bar (dark: aqua wash and outline, light: solid mint). */
+@Composable
+fun ChoiceSheet(title: String, items: List<Pair<String, String>>, selected: String? = null, onSelect: (String) -> Unit) {
+    KeyedChoiceSheet(
+        title = title,
+        items = items.map { (value, description) -> ChoiceOption(value, value, description) },
+        selected = selected,
+        onSelect = onSelect,
+    )
 }
 
 // ---- Dialog building blocks ------------------------------------------------
 
 @Composable
 private fun DialogButtons(content: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.End) { content() }
+    // Two long words do not fit side by side on a narrow phone; the second then takes its own line.
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+    androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.End) { content() }
 }
 
 @Composable
@@ -572,19 +599,19 @@ fun StopWorkoutDialog(
         Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(KShape.Control).background(KColors.AccentFill)
             .pressable { dismiss(); onSave() },
         contentAlignment = Alignment.Center,
-    ) { Text("저장하고 종료", color = KColors.OnAccent, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
+    ) { Text(stringResource(R.string.workout_save_exit), color = KColors.OnAccent, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
     Spacer(Modifier.height(10.dp))
     Box(
         Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(KShape.Control).background(KColors.DangerFill)
             .pressable { dismiss(); onDiscard() },
         contentAlignment = Alignment.Center,
-    ) { Text("저장 안 하고 종료", color = KColors.OnDanger, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
+    ) { Text(stringResource(R.string.workout_discard_exit), color = KColors.OnDanger, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
     Spacer(Modifier.height(4.dp))
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextAction("계속 운동", KColors.Muted, dismiss) }
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextAction(stringResource(R.string.workout_continue), KColors.Muted, dismiss) }
 }
 
 @Composable
-fun InputDialog(title: String, hint: String, dismiss: () -> Unit, initial: String = "", confirm: String = "추가", onSubmit: (String) -> Unit) {
+fun InputDialog(title: String, hint: String, dismiss: () -> Unit, initial: String = "", confirm: String? = null, onSubmit: (String) -> Unit) {
     var text by remember { mutableStateOf(initial) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -602,8 +629,8 @@ fun InputDialog(title: String, hint: String, dismiss: () -> Unit, initial: Strin
         )
     }
     DialogButtons {
-        TextAction("취소", KColors.Muted, dismiss)
-        TextAction(confirm) {
+        TextAction(stringResource(R.string.action_cancel), KColors.Muted, dismiss)
+        TextAction(confirm ?: stringResource(R.string.action_add)) {
             dismiss()
             onSubmit(text.trim())
         }
@@ -629,5 +656,5 @@ fun PickDialog(title: String, items: List<String>, dismiss: () -> Unit, onPick: 
             )
         }
     }
-    DialogButtons { TextAction("취소", KColors.Muted, dismiss) }
+    DialogButtons { TextAction(stringResource(R.string.action_cancel), KColors.Muted, dismiss) }
 }

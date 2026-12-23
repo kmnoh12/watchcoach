@@ -53,6 +53,7 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,14 +63,15 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.kyungmin.watchcoach.phone.ExerciseDefinition
 import dev.kyungmin.watchcoach.phone.ExercisePreviews
+import dev.kyungmin.watchcoach.phone.R
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /** One exercise plus where it sits in the browse tree. */
 class LibraryEntry(val exercise: ExerciseDefinition, val sectionOrder: Int, val sectionTitle: String, val bodyRank: Int, val body: String = exercise.bodyCategory)
 
-private val Bodies = listOf("전체") + dev.kyungmin.watchcoach.core.ExerciseTaxonomy.bodyOrder
-private val Equipments = listOf("전체", "맨몸", "덤벨", "바벨", "머신", "케이블", "기타")
+private val Bodies: List<String?> = listOf(null) + dev.kyungmin.watchcoach.core.ExerciseTaxonomy.bodyOrder
+private val Equipments: List<String?> = listOf(null, "맨몸", "덤벨", "바벨", "머신", "케이블", "기타")
 private val SideGutter = 18.dp
 
 private sealed interface LibRow {
@@ -97,9 +99,10 @@ fun ExerciseBrowser(
     status: (ExerciseDefinition) -> String? = { null },
     onLongClick: ((ExerciseDefinition) -> Unit)? = null,
 ) {
-    var body by remember { mutableStateOf("전체") }
-    var equipment by remember { mutableStateOf("전체") }
+    var body by remember { mutableStateOf<String?>(null) }
+    var equipment by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
+    dev.kyungmin.watchcoach.phone.ExerciseSearch.load(androidx.compose.ui.platform.LocalContext.current)
     val expandedFamilies = remember { mutableStateMapOf<String, Boolean>() }
     val listState = rememberLazyListState()
 
@@ -116,8 +119,8 @@ fun ExerciseBrowser(
     val filtered = shown.filter { entry ->
         val item = entry.exercise
         item.matchesSearch(query) &&
-            (body == "전체" || entry.body == body) &&
-            (equipment == "전체" || item.equipment == equipment)
+            (body == null || entry.body == body) &&
+            (equipment == null || item.equipment == equipment)
     }
     val searching = query.isNotBlank()
     val rows = buildList<LibRow> {
@@ -125,7 +128,7 @@ fun ExerciseBrowser(
             .toList()
             .sortedBy { (_, entries) -> entries.first().bodyRank }
             .forEach { (bodyName, inBody) ->
-                if (body == "전체") add(LibRow.Band(bodyName, inBody.size))
+                if (body == null) add(LibRow.Band(bodyName, inBody.size))
                 inBody.groupBy { it.sectionOrder to it.sectionTitle }
                     .toList()
                     .sortedBy { (key, _) -> key.first }
@@ -156,7 +159,7 @@ fun ExerciseBrowser(
     val bands = rows.withIndex().filter { it.value is LibRow.Band }
         .map { (it.index + firstRowIndex) to Bodies.indexOf((it.value as LibRow.Band).body) }
     val spy: Float? by remember(bands) {
-        derivedStateOf { if (body == "전체") scrollPosition(listState, bands) else null }
+        derivedStateOf { if (body == null) scrollPosition(listState, bands) else null }
     }
 
     // Read the previews for the rows on screen plus one screen above and below, so a fast scroll finds them already decoded.
@@ -187,7 +190,7 @@ fun ExerciseBrowser(
                     Modifier.weight(1f).height(58.dp).clip(KShape.Control).background(KColors.SurfaceRaised).padding(horizontal = 18.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
-                    if (query.isEmpty()) Text("운동 검색", color = KColors.Muted, fontSize = 17.sp)
+                    if (query.isEmpty()) Text(stringResource(R.string.library_search_hint), color = KColors.Muted, fontSize = 17.sp)
                     BasicTextField(
                         value = query,
                         onValueChange = { query = it },
@@ -199,16 +202,17 @@ fun ExerciseBrowser(
                 }
             }
             Spacer(Modifier.height(6.dp))
-            TabStrip(Bodies, body, spy) { body = it }
+            val allLabel = stringResource(R.string.filter_all)
+            TabStrip(Bodies, body, spy, labelOf = { it?.let { k -> dev.kyungmin.watchcoach.phone.DisplayLabels.bodyPart(previewContext, k) } ?: allLabel }) { body = it }
             Spacer(Modifier.height(10.dp))
             Spacer(Modifier.height(2.dp))
-            FilterStrip(Equipments, equipment) { equipment = it }
+            FilterStrip(Equipments, equipment, labelOf = { it?.let { k -> dev.kyungmin.watchcoach.phone.DisplayLabels.equipment(previewContext, k) } ?: allLabel }) { equipment = it }
             Spacer(Modifier.height(4.dp))
         }
         LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 20.dp)) {
             if (rows.isEmpty()) {
                 item(key = "empty") {
-                    Text("맞는 운동 없음. 검색어나 필터를 바꿔 보세요.", color = KColors.Muted, fontSize = 14.sp, modifier = Modifier.padding(SideGutter + 14.dp))
+                    Text(stringResource(R.string.library_empty_search), color = KColors.Muted, fontSize = 14.sp, modifier = Modifier.padding(SideGutter + 14.dp))
                 }
             }
             items(rows, key = { row ->
@@ -222,7 +226,7 @@ fun ExerciseBrowser(
                 when (row) {
                     is LibRow.Band -> BodyBand(row)
                     is LibRow.Header -> Row(Modifier.fillMaxWidth().padding(start = SideGutter + 4.dp, top = 12.dp, bottom = 4.dp)) {
-                        Text(row.title, color = KColors.Muted, fontSize = 13.sp)
+                        Text(dev.kyungmin.watchcoach.phone.DisplayLabels.taxonomySection(previewContext, row.title), color = KColors.Muted, fontSize = 13.sp)
                         Spacer(Modifier.width(6.dp))
                         Text("${row.count}", color = KColors.Faint, fontSize = 13.sp)
                     }
@@ -262,6 +266,7 @@ private fun scrollPosition(state: LazyListState, bands: List<Pair<Int, Int>>): F
 
 @Composable
 private fun BodyBand(row: LibRow.Band) {
+    val context = LocalContext.current
     Row(
         Modifier.fillMaxWidth().padding(top = 14.dp).background(KColors.Surface)
             .drawBehind {
@@ -271,20 +276,26 @@ private fun BodyBand(row: LibRow.Band) {
             .padding(horizontal = SideGutter + 4.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(row.body, color = KColors.Accent, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+        Text(dev.kyungmin.watchcoach.phone.DisplayLabels.bodyPart(context, row.body), color = KColors.Accent, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
         Text("${row.count}", color = KColors.Muted, fontSize = 13.sp)
     }
 }
 
 /** Short variant names: each member's name minus the words its group title already says ("플랫 · 인클라인 외 3"). */
-private fun variantPreview(title: String, members: List<ExerciseDefinition>): String {
-    val shared = title.split(' ', '·').filter { it.isNotBlank() }
-    val names = members.map { member ->
-        member.name.replace(Regex("\\(.*?\\)"), "").split(' ')
-            .filter { word -> word.isNotBlank() && shared.none { word.contains(it) } }
-            .joinToString(" ").ifBlank { "기본" }
-    }.distinct()
-    return names.take(3).joinToString(" · ") + if (names.size > 3) " 외 ${names.size - 3}" else ""
+private fun variantPreview(context: android.content.Context, title: String, members: List<ExerciseDefinition>): String {
+    val isKorean = dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(context)
+    val defaultLabel = context.getString(R.string.variant_default)
+    val names = if (!isKorean) {
+        members.map { dev.kyungmin.watchcoach.phone.DisplayLabels.exerciseName(context, it) }.distinct()
+    } else {
+        val shared = title.split(' ', '·').filter { it.isNotBlank() }
+        members.map { member ->
+            member.name.replace(Regex("\\(.*?\\)"), "").split(' ')
+                .filter { word -> word.isNotBlank() && shared.none { word.contains(it) } }
+                .joinToString(" ").ifBlank { defaultLabel }
+        }.distinct()
+    }
+    return names.take(3).joinToString(" · ") + if (names.size > 3) context.getString(R.string.variant_more_count, names.size - 3) else ""
 }
 
 /** A group of variants: a plain row with overlapping pictures while closed, a card with its members once opened. */
@@ -298,9 +309,15 @@ private fun FamilyCard(
     toggle: () -> Unit,
     onAdd: (ExerciseDefinition) -> Unit,
 ) {
+    val context = LocalContext.current
     val chevron by animateFloatAsState(if (row.expanded) 180f else 0f, Motion.ui(), label = "chevron")
     val backdrop = if (row.expanded) KColors.SurfaceRaised else KColors.Bg
-    val preview = variantPreview(row.title, row.members)
+    val preview = variantPreview(context, row.title, row.members)
+    val familyDisplayTitle = dev.kyungmin.watchcoach.phone.DisplayLabels.libraryGroup(
+        context,
+        dev.kyungmin.watchcoach.phone.LibraryGroups.keyForTitle(row.title),
+        row.title,
+    )
     Column(
         Modifier.fillMaxWidth().padding(horizontal = SideGutter, vertical = if (row.expanded) 6.dp else 0.dp)
             .clip(RoundedCornerShape(12.dp)).background(backdrop),
@@ -320,7 +337,7 @@ private fun FamilyCard(
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(row.title, color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Text(familyDisplayTitle, color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 Spacer(Modifier.height(2.dp))
                 Text(preview, color = KColors.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -367,10 +384,11 @@ private fun ExerciseRow(
     ) {
         AndroidView(factory = { thumbnail(exercise) }, modifier = Modifier.size(thumbSize.dp))
         Spacer(Modifier.width(10.dp))
+        val context = LocalContext.current
         Column(Modifier.weight(1f)) {
-            Text(exercise.name, color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text(dev.kyungmin.watchcoach.phone.DisplayLabels.exerciseName(context, exercise), color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(2.dp))
-            Text("${exercise.muscles} · ${exercise.equipment}", color = KColors.Muted, fontSize = 12.sp)
+            Text("${dev.kyungmin.watchcoach.phone.DisplayLabels.muscleLine(context, exercise.muscles)} · ${dev.kyungmin.watchcoach.phone.DisplayLabels.equipment(context, exercise.equipment)}", color = KColors.Muted, fontSize = 12.sp)
             status?.let { Text(it, color = if (enabled) KColors.Accent else KColors.Muted, fontSize = 12.sp) }
         }
     }
@@ -378,7 +396,7 @@ private fun ExerciseRow(
 
 /** Tabs filter the list. While every body part is listed, one bone line follows the scroll position between tabs instead. */
 @Composable
-private fun TabStrip(values: List<String>, selected: String, spy: Float?, onSelect: (String) -> Unit) {
+private fun <T> TabStrip(values: List<T>, selected: T, spy: Float?, labelOf: (T) -> String, onSelect: (T) -> Unit) {
     val scroll = rememberScrollState()
     val bounds = remember { mutableStateMapOf<Int, Pair<Float, Float>>() }
     val half = with(LocalDensity.current) { 12.dp.toPx() }
@@ -401,7 +419,7 @@ private fun TabStrip(values: List<String>, selected: String, spy: Float?, onSele
                         .pressable { onSelect(value) }.padding(horizontal = 14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(value, color = text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 10.dp, bottom = 9.dp))
+                    Text(labelOf(value), color = text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 10.dp, bottom = 9.dp))
                     Box(Modifier.width(24.dp).height(2.dp).background(bar).then(if (isSelected && spy == null) Modifier.testTag("tab-underline") else Modifier))
                 }
             }
@@ -432,13 +450,13 @@ private fun TabStrip(values: List<String>, selected: String, spy: Float?, onSele
 }
 
 @Composable
-private fun FilterStrip(values: List<String>, selected: String, onSelect: (String) -> Unit) {
+private fun <T> FilterStrip(values: List<T>, selected: T, labelOf: (T) -> String, onSelect: (T) -> Unit) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
         values.forEach { value ->
             val isSelected = value == selected
             val text by animateColorAsState(if (isSelected) KColors.Accent else KColors.Muted, Motion.ui(), label = "filterText")
             Text(
-                value, color = text, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                labelOf(value), color = text, fontSize = 13.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.pressable { onSelect(value) }.padding(horizontal = 14.dp, vertical = 9.dp),
             )
         }

@@ -46,11 +46,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.kyungmin.watchcoach.phone.R
 import java.util.Locale
 
 /** Rest state derived from the model at a given clock time. */
@@ -83,9 +85,9 @@ fun RestStrip(rest: RestClock, idleSeconds: Int, onExpand: () -> Unit) {
         Modifier.fillMaxWidth().background(KColors.Surface).tapClickable { onExpand() }.padding(horizontal = 14.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(if (rest.preparing) "시작 준비" else "휴식", color = KColors.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Text(stringResource(if (rest.preparing) R.string.rest_start_prep else R.string.notif_break_rest), color = KColors.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
         Text(
-            "${if (rest.resting || rest.pausedRest) rest.leftSeconds else idleSeconds}초",
+            stringResource(R.string.unit_sec_format, if (rest.resting || rest.pausedRest) rest.leftSeconds else idleSeconds),
             color = if (rest.resting) KColors.Sage else KColors.Soft,
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
@@ -126,8 +128,9 @@ fun RestBar(
             })
         }
         Box(Modifier.fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.Center) {
+            val expandCd = stringResource(R.string.cd_expand_rest)
             Box(Modifier.width(34.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(KColors.Faint)
-                .semantics { contentDescription = "휴식 펼치기" }.tapClickable { onExpand() })
+                .semantics { contentDescription = expandCd }.tapClickable { onExpand() })
         }
         if (active) {
             RunningRestControls(rest, oneRow, stacked, onExpand, onAdjust, onTogglePause, onSkip)
@@ -136,17 +139,17 @@ fun RestBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f).tapClickable { onExpand() }) {
-                Text("세트 후 휴식", color = KColors.Soft, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.rest_after_set), color = KColors.Soft, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 Row(verticalAlignment = Alignment.Bottom) {
                     FlipText(idleSeconds.toString(), 26.sp, KColors.White)
-                    Text(" 초", color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.unit_sec_spaced), color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.Medium)
                 }
             }
             if (compact) RoundButton(KIcon.Minus, KColors.SurfaceRaised) { onAdjust(-10) }
-            else RestControl("−10초", "10초 줄이기") { onAdjust(-10) }
+            else RestControl(stringResource(R.string.rest_minus_10s), stringResource(R.string.cd_rest_minus_10s)) { onAdjust(-10) }
             Spacer(Modifier.width(10.dp))
             if (compact) RoundButton(KIcon.Plus, KColors.SurfaceRaised) { onAdjust(10) }
-            else RestControl("+10초", "10초 늘리기") { onAdjust(10) }
+            else RestControl(stringResource(R.string.rest_plus_10s), stringResource(R.string.cd_rest_plus_10s)) { onAdjust(10) }
             Spacer(Modifier.width(10.dp))
             RoundButton(if (paused) KIcon.Play else KIcon.Pause, Color.Transparent) { onTogglePause() }
             Spacer(Modifier.width(6.dp))
@@ -163,20 +166,20 @@ fun RestBar(
 @Composable
 private fun RunningRestControls(rest: RestClock, oneRow: Boolean, stacked: Boolean, onExpand: () -> Unit,
                                 onAdjust: (Int) -> Unit, onTogglePause: () -> Unit, onSkip: () -> Unit) {
-    val name = when {
-        rest.pausedRest -> if (rest.preparing) "시작 준비 · 일시정지" else "휴식 · 일시정지"
-        rest.preparing -> "시작 준비"
-        else -> "휴식 중"
-    }
-    val pauseLabel = if (rest.pausedRest) "계속" else "일시정지"
+    val name = stringResource(when {
+        rest.pausedRest -> if (rest.preparing) R.string.rest_prep_paused else R.string.rest_paused
+        rest.preparing -> R.string.rest_start_prep
+        else -> R.string.rest_in_progress
+    })
+    val pauseLabel = stringResource(if (rest.pausedRest) R.string.action_continue else R.string.notif_action_pause)
     val pauseIcon = if (rest.pausedRest) KIcon.Play else KIcon.Pause
-    val skipLabel = if (rest.preparing) "준비 건너뛰기" else "휴식 건너뛰기"
+    val skipLabel = stringResource(if (rest.preparing) R.string.rest_skip_prep else R.string.rest_skip)
     val time: @Composable (Modifier) -> Unit = { modifier ->
         Column(modifier.tapClickable { onExpand() }) {
             Text(name, color = if (rest.pausedRest) KColors.Soft else KColors.Accent, fontSize = 11.sp, fontWeight = FontWeight.Medium)
             Row(verticalAlignment = Alignment.Bottom) {
                 FlipText(rest.leftSeconds.toString(), 26.sp, KColors.White)
-                Text(" 초", color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.unit_sec_spaced), color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.Medium)
             }
         }
     }
@@ -185,8 +188,8 @@ private fun RunningRestControls(rest: RestClock, oneRow: Boolean, stacked: Boole
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             if (!stacked) time(Modifier.weight(1f))
             val adjust = if (stacked) Modifier.weight(1f) else Modifier
-            RestControl("−10초", "10초 줄이기", adjust, fill = KColors.SurfaceRaised) { onAdjust(-10) }
-            RestControl("+10초", "10초 늘리기", adjust, fill = KColors.SurfaceRaised) { onAdjust(10) }
+            RestControl(stringResource(R.string.rest_minus_10s), stringResource(R.string.cd_rest_minus_10s), adjust, fill = KColors.SurfaceRaised) { onAdjust(-10) }
+            RestControl(stringResource(R.string.rest_plus_10s), stringResource(R.string.cd_rest_plus_10s), adjust, fill = KColors.SurfaceRaised) { onAdjust(10) }
             if (oneRow) {
                 RestAction(null, pauseLabel, pauseIcon, false, Modifier.width(48.dp), onTogglePause)
                 RestAction(null, skipLabel, KIcon.Skip, true, Modifier.width(48.dp), onSkip)
@@ -221,7 +224,7 @@ fun SetClockBar(remainingMs: Long, paused: Boolean, onAdjust: (Int) -> Unit, sto
     Row(Modifier.fillMaxWidth().background(KColors.Surface).padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
         val seconds = (remainingMs + if (stopwatch) 0 else 999) / 1000
-        Text("세트 진행 중  %d:%02d".format(seconds / 60, seconds % 60), color = KColors.Sage,
+        Text(stringResource(R.string.set_clock_in_progress, "%d:%02d".format(Locale.US, seconds / 60, seconds % 60)), color = KColors.Sage,
             fontSize = 16.sp, modifier = Modifier.weight(1f))
         if (!stopwatch) {
             RoundButton(KIcon.Minus, KColors.SurfaceRaised, enabled = !paused) { onAdjust(-10) }
@@ -263,7 +266,7 @@ fun ExpandedRestPanel(
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (rest.preparing) "시작 준비" else "휴식", color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    Text(stringResource(if (rest.preparing) R.string.rest_start_prep else R.string.notif_break_rest), color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                     Box(Modifier.tapClickable { onClose() }.padding(8.dp)) { KIcon(KIcon.Close, KColors.Muted, size = 22.dp) }
                 }
                 Spacer(Modifier.height(16.dp))
@@ -319,7 +322,7 @@ fun ExpandedRestPanel(
                     .tapClickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                        onClickLabel = "휴식 접기",
+                        onClickLabel = stringResource(R.string.cd_collapse_rest),
                         onClick = onClose,
                     ),
             )
@@ -349,14 +352,14 @@ fun ExpandedRestPanel(
                                 Box(Modifier.width(38.dp).height(4.dp).clip(KShape.Control).background(KColors.Faint))
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        if (rest.preparing) "시작 준비" else if (active) "휴식 중" else "세트 후 휴식",
+                                        stringResource(if (rest.preparing) R.string.rest_start_prep else if (active) R.string.rest_in_progress else R.string.rest_after_set),
                                         color = KColors.White,
                                         fontSize = 18.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.weight(1f),
                                     )
                                     Box(Modifier.size(44.dp).tapClickable(onClose), contentAlignment = Alignment.Center) {
-                                        KIcon(KIcon.Down, KColors.White, size = 22.dp, contentDescription = "휴식 접기")
+                                        KIcon(KIcon.Down, KColors.White, size = 22.dp, contentDescription = stringResource(R.string.cd_collapse_rest))
                                     }
                                 }
                                 if (active && completedSet != null) {
@@ -376,7 +379,7 @@ fun ExpandedRestPanel(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                RestControl("−10초", "10초 줄이기") { onAdjust(-10) }
+                                RestControl(stringResource(R.string.rest_minus_10s), stringResource(R.string.cd_rest_minus_10s)) { onAdjust(-10) }
                                 Box(contentAlignment = Alignment.Center) {
                                     RestRing({ if (active) progress() else 1f }, ringSize, 10.dp)
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -385,10 +388,10 @@ fun ExpandedRestPanel(
                                             timerFontSize,
                                             KColors.White,
                                         )
-                                        if (active) Text("총 ${(rest.totalMs + 999) / 1000}초", color = KColors.Soft, fontSize = 12.sp)
+                                        if (active) Text(stringResource(R.string.rest_total_sec, ((rest.totalMs + 999) / 1000).toInt()), color = KColors.Soft, fontSize = 12.sp)
                                     }
                                 }
-                                RestControl("+10초", "10초 늘리기") { onAdjust(10) }
+                                RestControl(stringResource(R.string.rest_plus_10s), stringResource(R.string.cd_rest_plus_10s)) { onAdjust(10) }
                             }
                             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                                 if (active && nextSetText != null) {
@@ -435,10 +438,11 @@ fun ExpandedRestPanel(
                                     Modifier.fillMaxWidth().padding(bottom = 6.dp),
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    val pauseText = if (paused) "재개" else "일시정지"
+                                    val pauseText = stringResource(if (paused) R.string.notif_action_resume else R.string.notif_action_pause)
                                     RestControl(pauseText, pauseText, Modifier.weight(1f), onClick = onTogglePause)
                                     if (rest.resting) {
-                                        RestControl("휴식 건너뛰기", "휴식 건너뛰기", Modifier.weight(1.3f), true, onClick = onSkip)
+                                        val skipText = stringResource(R.string.rest_skip)
+                                        RestControl(skipText, skipText, Modifier.weight(1.3f), true, onClick = onSkip)
                                     }
                                 }
                             }
@@ -536,7 +540,7 @@ fun NextSetBanner(text: String, leftMs: Long, onSkip: () -> Unit) {
                 fontWeight = FontWeight.Medium,
             )
         }
-        Text("건너뛰기", color = KColors.Bg, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.tapClickable { onSkip() }.padding(8.dp))
+        Text(stringResource(R.string.action_skip), color = KColors.Bg, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.tapClickable { onSkip() }.padding(8.dp))
     }
 }
 
@@ -546,14 +550,15 @@ fun RoundButton(icon: KIcon, fill: Color, sizeDp: Int = 38, enabled: Boolean = t
         Modifier.size(sizeDp.dp).kButton(fill).tapClickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        KIcon(icon, KColors.White, size = (sizeDp * 0.52).dp, contentDescription = when (icon) {
-            KIcon.Minus -> "10초 줄이기"
-            KIcon.Plus -> "10초 늘리기"
-            KIcon.Play -> "다시 시작"
-            KIcon.Pause -> "일시정지"
-            KIcon.Stop -> "정지"
-            KIcon.Skip -> "휴식 건너뛰기"
+        val descRes = when (icon) {
+            KIcon.Minus -> R.string.cd_rest_minus_10s
+            KIcon.Plus -> R.string.cd_rest_plus_10s
+            KIcon.Play -> R.string.cd_resume_action
+            KIcon.Pause -> R.string.notif_action_pause
+            KIcon.Stop -> R.string.cd_stop_action
+            KIcon.Skip -> R.string.rest_skip
             else -> null
-        })
+        }
+        KIcon(icon, KColors.White, size = (sizeDp * 0.52).dp, contentDescription = descRes?.let { stringResource(it) })
     }
 }

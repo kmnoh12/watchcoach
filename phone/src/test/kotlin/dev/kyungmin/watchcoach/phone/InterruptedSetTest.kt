@@ -228,7 +228,7 @@ class InterruptedSetTest {
     }
 
     @Test fun aBreakWithoutAFinishedSetOffersNoCountAndIsOnlyCalledPreparationBeforeTheFirstSet() {
-        fun notification() = WorkoutControlState.from(stored(), emptySet(), null).notification()!!
+        fun notification() = WorkoutControlState.from(stored(), emptySet(), null).notification(app)!!
         fun pause() = SessionStore(app).setPaused("phone-interrupted", true, System.currentTimeMillis()).getOrThrow()
         seed(curl to 2, change = { StartCountdown.begin(it, System.currentTimeMillis()) })
         assertTrue(notification().title.endsWith("준비"))

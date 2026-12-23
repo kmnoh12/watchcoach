@@ -17,8 +17,18 @@ internal class WorkoutUnitStore(context: Context) {
         prefs.edit().putString(KEY_SESSION, sessionId).putStringSet(KEY_POUNDS, HashSet(poundExercises)).apply()
     }
 
+    /** First-time default unit follows region (US -> lb, others -> kg) until the user chooses otherwise. */
+    fun defaultUnitIsPounds(locale: java.util.Locale = java.util.Locale.getDefault()): Boolean =
+        if (prefs.contains(KEY_DEFAULT_POUNDS)) prefs.getBoolean(KEY_DEFAULT_POUNDS, false)
+        else LocaleFormat.defaultWeightUnitIsPounds(locale)
+
+    fun saveDefaultUnitIsPounds(pounds: Boolean) {
+        prefs.edit().putBoolean(KEY_DEFAULT_POUNDS, pounds).apply()
+    }
+
     private companion object {
         const val KEY_SESSION = "session"
         const val KEY_POUNDS = "pounds"
+        const val KEY_DEFAULT_POUNDS = "default_pounds"
     }
 }

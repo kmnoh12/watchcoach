@@ -18,6 +18,10 @@ import java.util.concurrent.TimeUnit
 class WearCommandService : WearableListenerService() {
     private var emulatorBridge: EmulatorBridgeClient? = null
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(WatchLanguage.wrap(newBase))
+    }
+
     override fun onCreate() {
         super.onCreate()
         dev.kyungmin.watchcoach.updates.OtaCoordinator.get(this).recover()
@@ -64,6 +68,11 @@ class WearCommandService : WearableListenerService() {
         if (path != WearSync.PATH_HEARTBEAT) return
         RestTelemetry.peers.onHeartbeat(nodeId, payload, android.os.SystemClock.elapsedRealtime())
         PhoneDetectorSupport.onHeartbeat(this, payload)
+        WearSync.phoneLanguage(payload)?.let { tag ->
+            if (WatchLanguage.updatePhoneTag(this, tag)) {
+                sendBroadcast(Intent(WatchLanguage.ACTION_LANGUAGE_CHANGED).setPackage(packageName))
+            }
+        }
     }
 
     private fun handlePayload(path: String, payload: String) {

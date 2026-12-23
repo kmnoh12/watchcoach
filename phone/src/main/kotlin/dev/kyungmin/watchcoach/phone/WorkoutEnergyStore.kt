@@ -15,13 +15,13 @@ internal class WorkoutEnergyStore(context: Context) {
         val days = profile?.weightMeasuredOn?.takeIf { it.isNotBlank() }?.let { ChronoUnit.DAYS.between(LocalDate.parse(it), date) }
         val valid = profile?.ageYears in 19..59 && profile?.weightKg != null && days != null && days in 0..90 &&
             profile.calorieBasis == "RESISTANCE_MULTIPLE_8_15" && evidence.minutes > 0
-        val reason = when {
-            profile == null || profile.weightKg == null -> "프로필 입력 후 확인"
-            profile.ageYears !in 19..59 -> "성인 19~59세 추정 기준 확인 필요"
-            days == null || days !in 0..90 -> "운동일 이전 90일 이내 체중 필요"
-            profile.calorieBasis != "RESISTANCE_MULTIPLE_8_15" -> "프로필에서 칼로리 추정 기준 선택"
-            evidence.minutes <= 0 -> "운동 시간 미확인"
-            else -> "일반 근력운동의 세션 평균 추정"
+        val (reasonCode, reason) = when {
+            profile == null || profile.weightKg == null -> "profile_missing" to "프로필 입력 후 확인"
+            profile.ageYears !in 19..59 -> "age" to "성인 19~59세 추정 기준 확인 필요"
+            days == null || days !in 0..90 -> "weight_date" to "운동일 이전 90일 이내 체중 필요"
+            profile.calorieBasis != "RESISTANCE_MULTIPLE_8_15" -> "basis" to "프로필에서 칼로리 추정 기준 선택"
+            evidence.minutes <= 0 -> "duration" to "운동 시간 미확인"
+            else -> "average" to "일반 근력운동의 세션 평균 추정"
         }
         val row = JSONObject().put("version", 1).put("session_id", evidence.snapshot.sessionId)
             .put("profile_id", profile?.id ?: JSONObject.NULL).put("profile_revision", profile?.revision ?: JSONObject.NULL)
@@ -36,7 +36,7 @@ internal class WorkoutEnergyStore(context: Context) {
         row.put("revision", (previous?.optLong("revision") ?: 0L) + if (before == comparable) 0L else 1L)
             .put("updated_reason", if (previous == null) "initial_estimate" else if (before == comparable) previous.optString("updated_reason") else "profile_or_duration_changed")
         if (previous?.toString() != row.toString()) check(prefs.edit().putString(evidence.snapshot.sessionId, row.toString()).commit())
-        return row
+        return row.put("reason_code", reasonCode)
     }
     fun discard(sessionIds: Set<String>) {
         val edit = prefs.edit()

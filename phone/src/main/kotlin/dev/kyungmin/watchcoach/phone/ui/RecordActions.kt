@@ -88,7 +88,7 @@ class RecordEditRow(
     fun weightToSave(storedKg: Double?): Double? = when {
         !showsWeight -> null
         weight == shownWeight -> storedKg
-        else -> weight.toDoubleOrNull()?.let(unit::toKg)
+        else -> dev.kyungmin.watchcoach.phone.LocaleFormat.parseDecimal(weight)?.let(unit::toKg)
     }
 
     /** Only the fields whose text the user changed; null when a changed field cannot be saved. */
@@ -140,17 +140,17 @@ fun RecordEditSheet(title: String, rows: List<RecordEditRow>, note: String?, onS
                         Text(row.weightUnit, color = KColors.Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp, end = 12.dp))
                     } else Spacer(Modifier.weight(1f))
                     RecordNumberField(row.reps, KeyboardType.Number, Modifier.weight(1f)) { row.reps = it }
-                    Text("회", color = KColors.Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
+                    Text(androidx.compose.ui.res.stringResource(dev.kyungmin.watchcoach.phone.R.string.cd_record_unit_reps), color = KColors.Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
                 }
             }
             if (note != null) Text(note, color = KColors.Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 14.dp))
         }
         Row(Modifier.fillMaxWidth().padding(22.dp, 14.dp, 22.dp, 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.weight(1f).height(48.dp).clip(KShape.Control).background(KColors.SurfaceRaised).pressable(onCancel), contentAlignment = Alignment.Center) {
-                Text("취소", color = KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Text(androidx.compose.ui.res.stringResource(dev.kyungmin.watchcoach.phone.R.string.action_cancel), color = KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             }
             Box(Modifier.weight(1f).height(48.dp).clip(KShape.Control).background(KColors.AccentFill).pressable(onSave), contentAlignment = Alignment.Center) {
-                Text("저장", color = KColors.OnAccent, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(androidx.compose.ui.res.stringResource(dev.kyungmin.watchcoach.phone.R.string.action_save), color = KColors.OnAccent, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }

@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.kyungmin.watchcoach.core.WorkoutComparison
 import dev.kyungmin.watchcoach.phone.*
+import dev.kyungmin.watchcoach.phone.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -46,59 +47,94 @@ internal fun WorkoutSummaryPanel(sessionId: String) {
 
 @Composable
 internal fun WorkoutSummaryContent(read: WorkoutSummaryRead) {
+    val context = LocalContext.current
+    val locale = LocaleFormat.activeLocale(context)
     val done = read.record.snapshot.plannedSets.filter { it.completed }
     val total = finishedVolume(read.record.snapshot)
     var expanded by remember { mutableStateOf<String?>(null) }
     var showDetails by remember { mutableStateOf(false) }
-    fun n(value: Double) = String.format(java.util.Locale.KOREA, "%.1f", value)
+    fun n(value: Double) = LocaleFormat.formatFixed1(value, locale)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (showDetails) Text("일시정지 제외 · 일반 ${done.count { it.setType == "NORMAL" }} / 웜업 ${done.count { it.setType == "WARMUP" }}세트", color = KColors.Muted, fontSize = 12.sp)
-        if (showDetails) read.times?.let { time -> Text("측정 구간 · 운동 ${time.optLong("working_ms") / 60_000}분 / 휴식 ${time.optLong("resting_ms") / 60_000}분 / 정지 ${time.optLong("paused_ms") / 60_000}분${if (time.getBoolean("partial")) " · 일부 구간" else ""}", color = KColors.Muted, fontSize = 12.sp) }
-        Text("총 볼륨 · ${total.totalKg?.let { n(it) + " kg" } ?: "—"}", color = KColors.White, fontSize = 22.sp)
-        if (showDetails) Text("입력 중량 × 수행 반복 합계 · 자중·보조 중량 등 기록의 입력 기준", color = KColors.Muted, fontSize = 12.sp)
+        if (showDetails) Text(context.getString(R.string.summary_sets_breakdown, done.count { it.setType == "NORMAL" }, done.count { it.setType == "WARMUP" }), color = KColors.Muted, fontSize = 12.sp)
+        if (showDetails) read.times?.let { time ->
+            val partial = if (time.getBoolean("partial")) context.getString(R.string.summary_partial_suffix) else ""
+            Text(context.getString(R.string.summary_measured_spans, time.optLong("working_ms") / 60_000, time.optLong("resting_ms") / 60_000, time.optLong("paused_ms") / 60_000, partial), color = KColors.Muted, fontSize = 12.sp)
+        }
+        Text(context.getString(R.string.summary_total_volume, total.totalKg?.let { n(it) + " kg" } ?: "—"), color = KColors.White, fontSize = 22.sp)
+        if (showDetails) Text(context.getString(R.string.summary_volume_note), color = KColors.Muted, fontSize = 12.sp)
         val kcal = read.energy.opt("active_kcal") as? Number
-        Text("추정 활동 칼로리 · ${kcal?.let { "약 ${it.toDouble().toInt()} kcal" } ?: read.energy.getString("reason")}", color = KColors.Soft, fontSize = 16.sp)
-        if (showDetails && kcal != null) Text(read.energy.getString("method"), color = KColors.Muted, fontSize = 12.sp)
-        Text("평균 심박 ${read.heart.average?.let { n(it) } ?: "미측정"} · 최고 ${read.heart.maximum?.toString() ?: "미측정"} bpm", color = KColors.Soft, fontSize = 15.sp)
+        Text(context.getString(R.string.summary_est_kcal, kcal?.let { context.getString(R.string.summary_approx_kcal, it.toDouble().toInt()) } ?: context.getString(when (read.energy.optString("reason_code")) {
+            "profile_missing" -> R.string.energy_reason_profile_missing
+            "age" -> R.string.energy_reason_age
+            "weight_date" -> R.string.energy_reason_weight_date
+            "basis" -> R.string.energy_reason_basis
+            "duration" -> R.string.energy_reason_duration
+            "average" -> R.string.energy_reason_average
+            else -> R.string.energy_reason_profile_missing
+        })), color = KColors.Soft, fontSize = 16.sp)
+        if (showDetails && kcal != null) Text(context.getString(R.string.energy_method), color = KColors.Muted, fontSize = 12.sp)
+        val unmeasured = context.getString(R.string.summary_unmeasured)
+        Text(context.getString(R.string.summary_hr_line, read.heart.average?.let { n(it) } ?: unmeasured, read.heart.maximum?.toString() ?: unmeasured), color = KColors.Soft, fontSize = 15.sp)
         if (read.heart.points.isNotEmpty()) HeartRateGraph(read.heart.points, read.record.snapshot.startedAtMs, read.record.finishedAtMs)
-        if (showDetails) Text(if (read.heart.hasGaps) "심박 일부 미측정 · 공백은 연결하지 않음" else "운동 중 심박 · 폰 수신 시각 기준", color = KColors.Muted, fontSize = 12.sp)
-        Text("운동별 기록", color = KColors.White, fontSize = 20.sp)
+        if (showDetails) Text(context.getString(if (read.heart.hasGaps) R.string.summary_hr_gaps else R.string.summary_hr_phone_time), color = KColors.Muted, fontSize = 12.sp)
+        Text(context.getString(R.string.summary_by_exercise), color = KColors.White, fontSize = 20.sp)
         done.groupBy { it.exerciseId }.forEach { (id, sets) ->
             Row(Modifier.fillMaxWidth()) {
                 ResultExerciseAnimation(id)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    TextButton(onClick = tapAction { expanded = if (expanded == id) null else id }) { Text(sets.first().exerciseName, color = KColors.White, fontSize = 18.sp) }
+                    TextButton(onClick = tapAction { expanded = if (expanded == id) null else id }) {
+                        Text(DisplayLabels.exerciseName(context, id, sets.first().exerciseName), color = KColors.White, fontSize = 18.sp)
+                    }
                     val volume = WorkoutComparison.totals(sets).volumeKgReps
+                    val setsLabel = context.getString(R.string.unit_sets_format, sets.size)
                     if (sets.first().exerciseKind == dev.kyungmin.watchcoach.core.ExerciseKind.HOLD) {
-                        Text("${sets.size}세트 · ${dev.kyungmin.watchcoach.core.HoldExercise.time(sets.sumOf { it.durationSeconds ?: 0 })}", color = KColors.Muted, fontSize = 13.sp)
-                    } else Text("${sets.size}세트 · ${volume?.let { n(it) + " kg" } ?: "볼륨 미확인"}", color = KColors.Muted, fontSize = 13.sp)
+                        Text("$setsLabel · ${dev.kyungmin.watchcoach.core.HoldExercise.time(sets.sumOf { it.durationSeconds ?: 0 })}", color = KColors.Muted, fontSize = 13.sp)
+                    } else Text("$setsLabel · ${volume?.let { n(it) + " kg" } ?: context.getString(R.string.summary_volume_unknown)}", color = KColors.Muted, fontSize = 13.sp)
                     if (expanded == id) {
                         val changes = if (sets.first().exerciseKind == dev.kyungmin.watchcoach.core.ExerciseKind.HOLD) emptyList() else read.comparisons.filter { it.condition.exerciseId == id }
-                        if (changes.any { it.condition.missingFields.isNotEmpty() }) Text("기구·수행 조건 일부 미입력 · 입력이 같은 범위의 비교입니다", color = KColors.Muted, fontSize = 12.sp)
+                        if (changes.any { it.condition.missingFields.isNotEmpty() }) Text(context.getString(R.string.summary_missing_conditions), color = KColors.Muted, fontSize = 12.sp)
                         changes.forEach { change ->
-                            Text(change.volumeChange?.let { "같은 수행 조건의 지난 기록 대비 ${if (it >= 0) "+" else ""}${n(it)} kg · 일반 세트" }
-                                ?: "같은 수행 조건의 이전 기록 없음", color = KColors.Soft, fontSize = 13.sp)
-                            if (change.setCountChanged) Text("완료한 본세트 수 다름 · 볼륨 증가만으로 수행 향상을 판단하지 않습니다", color = KColors.Muted, fontSize = 12.sp)
+                            Text(change.volumeChange?.let { context.getString(R.string.summary_prev_same_cond_delta, (if (it >= 0) "+" else "") + n(it)) }
+                                ?: context.getString(R.string.summary_prev_same_cond_none), color = KColors.Soft, fontSize = 13.sp)
+                            if (change.setCountChanged) Text(context.getString(R.string.summary_set_count_changed), color = KColors.Muted, fontSize = 12.sp)
                             change.sameWeight.filter { it.comparableSetCount }.forEach { same ->
                                 val delta = same.currentReps - same.previousReps
-                                Text("${n(same.weightKg)} kg · 같은 세트 수에서 ${same.previousReps} → ${same.currentReps}회 (${if (delta >= 0) "+" else ""}$delta)", color = KColors.Soft, fontSize = 13.sp)
+                                Text(context.getString(R.string.summary_same_weight_delta, n(same.weightKg), same.previousReps, same.currentReps, (if (delta >= 0) "+" else "") + delta), color = KColors.Soft, fontSize = 13.sp)
                             }
-                            change.sameReps.forEach { same -> Text("${same.reps}회 · 중량 ${same.previousWeightsKg.joinToString { n(it) }} → ${same.currentWeightsKg.joinToString { n(it) }} kg", color = KColors.Soft, fontSize = 13.sp) }
+                            change.sameReps.forEach { same ->
+                                Text(context.getString(R.string.summary_same_reps_delta, same.reps, same.previousWeightsKg.joinToString { n(it) }, same.currentWeightsKg.joinToString { n(it) }), color = KColors.Soft, fontSize = 13.sp)
+                            }
                         }
                     }
                 }
             }
-            sets.forEach { set -> Text("${set.setIndex + 1}세트 · ${if (set.setType == "WARMUP") "웜업 · " else ""}${dev.kyungmin.watchcoach.core.HoldExercise.record(set)}", color = KColors.Soft, fontSize = 14.sp) }
+            sets.forEach { set ->
+                val warmupPrefix = if (set.setType == "WARMUP") context.getString(R.string.summary_warmup_prefix) else ""
+                Text(context.getString(R.string.summary_set_line, set.setIndex + 1, warmupPrefix, CoreLocalizedLabels.holdRecord(context, set)), color = KColors.Soft, fontSize = 14.sp)
+            }
         }
         val removed = read.previous?.snapshot?.plannedSets?.filter { it.completed }?.map { it.exerciseId }?.toSet().orEmpty() - done.map { it.exerciseId }.toSet()
-        if (removed.isNotEmpty()) Text("지난 기록에서 빠진 운동 · " + read.previous!!.snapshot.plannedSets.filter { it.exerciseId in removed }.distinctBy { it.exerciseId }.joinToString { it.exerciseName }, color = KColors.Muted, fontSize = 12.sp)
+        if (removed.isNotEmpty()) Text(
+            context.getString(
+                R.string.summary_removed_exercises,
+                read.previous!!.snapshot.plannedSets.filter { it.exerciseId in removed }.distinctBy { it.exerciseId }
+                    .joinToString { DisplayLabels.exerciseName(context, it.exerciseId, it.exerciseName) },
+            ),
+            color = KColors.Muted, fontSize = 12.sp,
+        )
         TextButton(onClick = tapAction { showDetails = !showDetails }) {
-            Text(if (showDetails) "기록 안내 접기" else "기록 안내", color = KColors.Muted)
+            Text(context.getString(if (showDetails) R.string.summary_hide_details else R.string.summary_show_details), color = KColors.Muted)
         }
         if (showDetails) {
-            Text(read.captures.getString("message"), color = KColors.Muted, fontSize = 14.sp)
-            Text("운동 기록 저장 완료. 이 화면을 나가도 분석은 계속됩니다.", color = KColors.Muted, fontSize = 12.sp)
+            Text(when {
+                read.captures.optInt("pending") > 0 -> context.getString(R.string.capture_status_pending, read.captures.optInt("received"), read.captures.optInt("known_capture_count"))
+                read.captures.optInt("analyzing") > 0 -> context.getString(R.string.capture_status_analyzing)
+                read.captures.optInt("failed") > 0 -> context.getString(R.string.capture_status_failed)
+                read.captures.optInt("known_capture_count") == 0 -> context.getString(R.string.capture_status_empty)
+                else -> context.getString(R.string.capture_status_received)
+            }, color = KColors.Muted, fontSize = 14.sp)
+            Text(context.getString(R.string.summary_saved_note), color = KColors.Muted, fontSize = 12.sp)
         }
     }
 }

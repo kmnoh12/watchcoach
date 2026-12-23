@@ -1,0 +1,68 @@
+{
+  "sourceLang": "ko",
+  "defaultLang": "en",
+  "languages": [
+    "ko",
+    "en",
+    "ja",
+    "es",
+    "de",
+    "pt-BR"
+  ],
+  "allTargetLanguages": [
+    "ko",
+    "en",
+    "ja",
+    "es",
+    "de",
+    "pt-BR"
+  ],
+  "qualifiers": {
+    "ko": [
+      "values-ko"
+    ],
+    "en": [
+      "values-en"
+    ],
+    "ja": [
+      "values-ja"
+    ],
+    "es": [
+      "values-es"
+    ],
+    "de": [
+      "values-de"
+    ],
+    "pt-BR": [
+      "values-b+pt+BR",
+      "values-pt"
+    ]
+  },
+  "pluralForms": {
+    "ko": [
+      "other"
+    ],
+    "ja": [
+      "other"
+    ],
+    "en": [
+      "one",
+      "other"
+    ],
+    "es": [
+      "one",
+      "other"
+    ],
+    "de": [
+      "one",
+      "other"
+    ],
+    "pt-BR": [
+      "one",
+      "other"
+    ]
+  },
+  "allowedHangulKeys": [
+    "lang_korean"
+  ]
+}

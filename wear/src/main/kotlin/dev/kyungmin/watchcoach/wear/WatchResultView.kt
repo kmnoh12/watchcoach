@@ -33,10 +33,10 @@ internal class WorkoutResultView(context: Context) : Grid432(context) {
         // Drawn 110..322 x 338..380; touchable 328..390, centred on the same line so the label stays centred in the pill.
         place(open, 110, 328, 322, 390)
         open.setOnClickListener { onOpen() }
-        heading.text = Moment.withIcon(IconSpan.Kind.CHECK_CIRCLE, "운동 완료", 30f / 28f, 10f / 28f, WatchWorkoutFace.SAGE)
-        heading.contentDescription = "운동 완료"
-        timeLabel.text = "운동 시간"
-        open.text = "폰에서 자세히 보기"
+        heading.text = Moment.withIcon(IconSpan.Kind.CHECK_CIRCLE, context.getString(R.string.watch_workout_complete), 30f / 28f, 10f / 28f, WatchWorkoutFace.SAGE)
+        heading.contentDescription = context.getString(R.string.watch_workout_complete)
+        timeLabel.text = context.getString(R.string.watch_elapsed_label)
+        open.text = context.getString(R.string.watch_open_on_phone)
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -50,15 +50,15 @@ internal class WorkoutResultView(context: Context) : Grid432(context) {
         clock.text = clockText
         time.text = summary?.elapsedMs?.let(::duration) ?: "—"
         stats.bind(listOfNotNull(
-            summary?.sets?.let { it.toString() to "세트" },
-            summary?.volumeKg?.let { "%,d".format(java.util.Locale.US, Math.round(it)) to "볼륨 kg" },
-            summary?.averageHeartRate?.let { it.toString() to "평균 심박" },
+            summary?.sets?.let { it.toString() to context.getString(R.string.watch_stat_sets) },
+            summary?.volumeKg?.let { "%,d".format(context.resources.configuration.locales[0], Math.round(it)) to context.getString(R.string.watch_stat_volume_kg) },
+            summary?.averageHeartRate?.let { it.toString() to context.getString(R.string.watch_stat_avg_hr) },
         ))
         val records = summary?.recordsBroken?.takeIf { it > 0 }
         when {
             status.isNotBlank() -> { note.text = status; note.setTextColor(statusColor); note.visibility = VISIBLE }
             records != null -> {
-                note.text = Moment.withIcon(IconSpan.Kind.UP, "오늘 깬 기록 ${records}개", 1f, 6f / 21f, WatchWorkoutFace.SAGE)
+                note.text = Moment.withIcon(IconSpan.Kind.UP, context.getString(R.string.watch_records_broken, records), 1f, 6f / 21f, WatchWorkoutFace.SAGE)
                 note.setTextColor(WatchWorkoutFace.SAGE); note.visibility = VISIBLE
             }
             else -> note.visibility = GONE

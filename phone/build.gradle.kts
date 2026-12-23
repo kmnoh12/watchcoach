@@ -40,7 +40,10 @@ android {
         buildConfig = true
         compose = true
     }
-    androidResources { noCompress += "task" }
+    androidResources {
+        noCompress += "task"
+        generateLocaleConfig = true
+    }
     testOptions {
         unitTests.isIncludeAndroidResources = true
         // Keep Compose tests in one graphics backend; mixing legacy/native sandboxes can stall idling.
@@ -194,6 +197,7 @@ val watchClasses = tasks.register<Jar>("watchClassesForTests") {
     dependsOn(":wear:bundleDebugClassesToCompileJar")
     from(zipTree(rootProject.file("wear/build/intermediates/compile_app_classes_jar/debug/bundleDebugClassesToCompileJar/classes.jar"))) {
         include("dev/kyungmin/watchcoach/wear/**")
+        exclude("dev/kyungmin/watchcoach/wear/R.class", "dev/kyungmin/watchcoach/wear/R\$*.class") // stand-in in src/test/java
     }
     archiveBaseName.set("watch-classes")
     destinationDirectory.set(layout.buildDirectory.dir("watchClasses"))

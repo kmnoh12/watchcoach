@@ -14,7 +14,7 @@ import org.robolectric.annotation.Config
 
 /** Deleting exercises while the pager is open must not leave Compose indexing past the new list. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "w360dp-h800dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w360dp-h800dp-xxhdpi")
 class WorkoutScreenShrinkTest {
     @get:Rule val compose = createComposeRule()
 

@@ -19,9 +19,16 @@ import kotlin.math.roundToInt
 internal const val WORKOUT_AQUA = 0xFF63D6DE.toInt()
 private const val SET_PROGRESS = 100
 
-internal enum class WorkoutNotificationAction(val label: String) {
-    REST_LESS("−30초"), REST_MORE("+30초"), START("바로 시작"),
-    REP_LESS("−1회"), REP_MORE("+1회"), PAUSE("일시정지"), RESUME("재개"),
+internal enum class WorkoutNotificationAction(private val labelRes: Int) {
+    REST_LESS(R.string.notif_action_rest_less),
+    REST_MORE(R.string.notif_action_rest_more),
+    START(R.string.notif_action_start_now),
+    REP_LESS(R.string.notif_action_rep_less),
+    REP_MORE(R.string.notif_action_rep_more),
+    PAUSE(R.string.notif_action_pause),
+    RESUME(R.string.notif_action_resume);
+
+    fun label(context: Context): String = AppLanguage.wrap(context).getString(labelRes)
 }
 
 internal data class WorkoutNotificationContent(
@@ -48,46 +55,56 @@ internal data class WorkoutControlState(
         current?.workingStartedAtMs).joinToString("|")
 
     /** The finished set of a rest can have been deleted; only the time before the first set is preparation. */
-    private val breakLabel = if (StartCountdown.isRunning(workout)) "준비" else "휴식"
+    private fun breakLabel(ctx: Context) = ctx.getString(
+        if (StartCountdown.isRunning(workout)) R.string.notif_break_prep else R.string.notif_break_rest,
+    )
 
     private fun unit(set: PlannedSetSnapshot) = if (set.exerciseId in pounds) WeightUnit.LB else WeightUnit.KG
 
-    private fun weight(set: PlannedSetSnapshot): String? = set.weightKg?.let { unit(set).text(it) + unit(set).label }
+    private fun weight(ctx: Context, set: PlannedSetSnapshot): String? = set.weightKg?.let {
+        LocaleFormat.localizeDecimalString(unit(set).text(it), LocaleFormat.activeLocale(ctx)) + unit(set).label
+    }
 
-    private fun countText(set: PlannedSetSnapshot, completed: Boolean): String =
+    private fun countText(ctx: Context, set: PlannedSetSnapshot, completed: Boolean): String =
         if (set.exerciseKind == ExerciseKind.HOLD) {
             HoldExercise.time(if (completed) set.durationSeconds ?: 0 else set.targetDurationSeconds ?: 30)
-        } else if (completed) set.performedReps?.let { "${it}회" } ?: "횟수 미입력" else "${set.targetReps}회"
+        } else if (completed) set.performedReps?.let { ctx.getString(R.string.notif_reps_count, it) } ?: ctx.getString(R.string.notif_reps_unentered)
+        else ctx.getString(R.string.notif_reps_count, set.targetReps)
 
-    private fun description(set: PlannedSetSnapshot, completed: Boolean): String =
-        listOfNotNull(weight(set), countText(set, completed)).joinToString(" × ")
+    private fun nextDescription(ctx: Context, set: PlannedSetSnapshot): String {
+        val target = if (set.exerciseKind == ExerciseKind.HOLD) countText(ctx, set, false) else set.targetReps.toString()
+        return listOfNotNull(weight(ctx, set), target).joinToString(" × ")
+    }
 
-    fun notification(): WorkoutNotificationContent? {
+    fun notification(context: Context): WorkoutNotificationContent? {
+        val ctx = AppLanguage.wrap(context)
         val set = exercise ?: return null
         val sets = workout.plannedSets.filter { it.exerciseIndex == set.exerciseIndex }
-        val name = set.exerciseName.ifBlank { set.exerciseId }
-        val number = "${set.setIndex + 1}/${sets.size}세트"
+        val name = DisplayLabels.exerciseName(ctx, set.exerciseId, set.exerciseName.ifBlank { set.exerciseId })
+        val number = ctx.getString(R.string.notif_set_fraction, set.setIndex + 1, sets.size)
         val count = liveCount ?: 0
         val fraction = if (resting || set.targetReps == 0 || SetClock.isHold(set)) 0
             else (count.toDouble() / set.targetReps * SET_PROGRESS).roundToInt().coerceIn(0, SET_PROGRESS)
         val progress = sets.count { it.completed } * SET_PROGRESS + fraction
         val countdown = workout.restEndAtMs.takeIf { resting && !workout.paused && it > 0 }
-        val repChip = if (SetClock.isHold(set)) countText(set, false) else "$count/${set.targetReps}"
-        val setTitle = "$name $number · ${if (SetClock.isHold(set)) repChip else "${repChip}회"}"
-        val restTitle = previous?.let { "$name $number 끝 · ${countText(it, true)}" } ?: "$name $number · $breakLabel"
+        val repChip = if (SetClock.isHold(set)) countText(ctx, set, false) else ctx.getString(R.string.notif_title_set_reps, count, set.targetReps)
+        val setTitle = ctx.getString(R.string.notif_title_set, name, number, repChip)
+        val breakText = breakLabel(ctx)
+        val restTitle = previous?.let { ctx.getString(R.string.notif_title_rest_done, name, number, countText(ctx, it, true)) }
+            ?: ctx.getString(R.string.notif_title_rest_break, name, number, breakText)
         val restText = current?.let {
-            val nextExercise = if (it.exerciseIndex == set.exerciseIndex) "" else it.exerciseName.ifBlank { it.exerciseId } + " "
-            "다음 $nextExercise${it.setIndex + 1}세트 ${description(it, false).removeSuffix("회")}"
-        } ?: "휴식이 끝나면 운동 완료"
+            val nextExercise = if (it.exerciseIndex == set.exerciseIndex) "" else DisplayLabels.exerciseName(ctx, it.exerciseId, it.exerciseName.ifBlank { it.exerciseId }) + " "
+            ctx.getString(R.string.notif_next_set, nextExercise, it.setIndex + 1, nextDescription(ctx, it))
+        } ?: ctx.getString(R.string.notif_rest_end_finishes)
         val workText = when {
-            workout.paused -> "일시정지"
-            SetClock.isHold(set) -> "시간 운동"
-            SetClock.isManual(set) || set.unilateral?.holdsRest == true -> "수동 입력"
-            else -> "워치가 세는 중"
+            workout.paused -> ctx.getString(R.string.notif_state_paused)
+            SetClock.isHold(set) -> ctx.getString(R.string.notif_state_hold)
+            SetClock.isManual(set) || set.unilateral?.holdsRest == true -> ctx.getString(R.string.notif_state_manual)
+            else -> ctx.getString(R.string.notif_state_watch_counting)
         }
         val text = if (resting) {
-            if (workout.paused) "$breakLabel 일시정지 · $restText" else restText
-        } else listOfNotNull(weight(set), workText).joinToString(" · ")
+            if (workout.paused) ctx.getString(R.string.notif_paused_rest_line, breakText, restText) else restText
+        } else listOfNotNull(weight(ctx, set), workText).joinToString(" · ")
         val actions = when {
             // No finished set whose count could be changed.
             workout.paused && resting && previous == null -> listOf(WorkoutNotificationAction.RESUME)
@@ -129,6 +146,6 @@ internal fun NotificationCompat.Builder.applyWorkoutContent(context: Context, da
         val intent = Intent(context, WorkoutNotificationReceiver::class.java)
             .setAction(action.name).setIdentifier(data.key)
         val pending = PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
-        addAction(0, action.label, pending)
+        addAction(0, action.label(context), pending)
     }
 }

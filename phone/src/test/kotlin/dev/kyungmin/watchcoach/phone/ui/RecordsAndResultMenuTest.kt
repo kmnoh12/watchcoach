@@ -33,7 +33,7 @@ import java.time.YearMonth
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w360dp-h800dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w360dp-h800dp-xxhdpi")
 class RecordsAndResultMenuTest {
     @get:Rule
     val compose = createComposeRule()
@@ -94,11 +94,11 @@ class RecordsAndResultMenuTest {
     @Test fun selectingAt360() = renderModes(360, true)
 
     @Test
-    @Config(qualifiers = "w412dp-h800dp-xxhdpi")
+    @Config(qualifiers = "ko-rKR-w412dp-h800dp-xxhdpi")
     fun normalAt412() = renderModes(412, false)
 
     @Test
-    @Config(qualifiers = "w412dp-h800dp-xxhdpi")
+    @Config(qualifiers = "ko-rKR-w412dp-h800dp-xxhdpi")
     fun selectingAt412() = renderModes(412, true)
 
     @Test

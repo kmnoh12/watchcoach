@@ -21,7 +21,7 @@ import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w360dp-h780dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w360dp-h780dp-xxhdpi")
 class CalibrationCameraScreenTest {
     @get:Rule val compose = createComposeRule()
     private val guide = CameraCaptureGuide.forExercise("dumbbell_curl", true)
@@ -81,14 +81,14 @@ class CalibrationCameraScreenTest {
         assertTrue(left)
     }
 
-    @Config(qualifiers = "w412dp-h660dp-xxhdpi") // about 10:16, like a wide foldable cover screen
+    @Config(qualifiers = "ko-rKR-w412dp-h660dp-xxhdpi") // about 10:16, like a wide foldable cover screen
     @Test fun wideCoverScreenOverlaysACompactPanel() {
         show(waiting)
         compose.onNodeWithText("워치 왼손 · 손등 쪽").assertExists()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/camera_cover_waiting.png")
     }
 
-    @Config(qualifiers = "w600dp-h800dp-xxhdpi") // 3:4, like an unfolded inner screen
+    @Config(qualifiers = "ko-rKR-w600dp-h800dp-xxhdpi") // 3:4, like an unfolded inner screen
     @Test fun fourByThreeScreenKeepsTheWholeFrame() {
         show(waiting.copy(status = "자세 확인 · 곧 촬영을 시작합니다", ready = true))
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/camera_unfolded_ready.png")

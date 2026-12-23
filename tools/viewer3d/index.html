@@ -2706,6 +2706,9 @@ if (EX) start().catch(error => {
   console.error(error);
   const empty = document.getElementById("empty"); empty.textContent = "운동 동작을 불러오지 못했어요";
   empty.style.display = "flex";
+  const lang = new URLSearchParams(location.search).get("lang");
+  if (lang) fetch("i18n.json").then(r => r.json()).then(t => { empty.textContent = t[lang]?.viewer_load_error ?? t.en.viewer_load_error; })
+    .catch(() => { empty.textContent = "Couldn't load the exercise motion"; });
 });
 </script>
 </body>

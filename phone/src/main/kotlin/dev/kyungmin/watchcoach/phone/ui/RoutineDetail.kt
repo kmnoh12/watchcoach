@@ -49,12 +49,16 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
 import androidx.compose.animation.core.animateFloatAsState
+import dev.kyungmin.watchcoach.phone.AppLanguage
+import dev.kyungmin.watchcoach.phone.LocaleFormat
+import dev.kyungmin.watchcoach.phone.R
 import kotlin.math.abs
 
 /** One exercise row. [key] stays stable while the row is dragged around. */
@@ -130,14 +134,16 @@ fun RoutineDetailScreen(
                 Column {
                     Row(Modifier.fillMaxWidth().height(58.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(54.dp, 58.dp).pressable { if (settingSupersets) settingSupersets = false else actions.back() }, contentAlignment = Alignment.Center) {
-                            KIcon(KIcon.Back, KColors.White, size = 28.dp, contentDescription = "뒤로")
+                            KIcon(KIcon.Back, KColors.White, size = 28.dp, contentDescription = stringResource(R.string.cd_back))
                         }
                         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                            Text(title, color = KColors.White, fontSize = 28.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                            // Longer languages: two smaller lines inside the same header height.
+                            Text(title, color = KColors.White, fontSize = if (dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(androidx.compose.ui.platform.LocalContext.current)) 28.sp else 22.sp,
+                                lineHeight = if (dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(androidx.compose.ui.platform.LocalContext.current)) androidx.compose.ui.unit.TextUnit.Unspecified else 25.sp, fontWeight = FontWeight.Medium, maxLines = longTextLines(),
                                 overflow = TextOverflow.Ellipsis, modifier = if (onRename != null) Modifier.weight(1f, fill = false) else Modifier)
                             if (onRename != null) {
                                 Box(Modifier.size(44.dp, 58.dp).pressable(onRename), contentAlignment = Alignment.Center) {
-                                    KIcon(KIcon.Edit, KColors.Muted, size = 20.dp, contentDescription = "루틴 이름 바꾸기")
+                                    KIcon(KIcon.Edit, KColors.Muted, size = 20.dp, contentDescription = stringResource(R.string.cd_rename_routine))
                                 }
                             }
                         }
@@ -158,18 +164,19 @@ fun RoutineDetailScreen(
                         }
                         if (settingSupersets) {
                             Box(Modifier.size(50.dp, 58.dp).pressable { settingSupersets = false }, contentAlignment = Alignment.Center) {
-                                Text("완료", color = KColors.Accent, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                                Text(stringResource(R.string.action_done), color = KColors.Accent, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                             }
                         } else {
+                            val supersetLabel = stringResource(R.string.routine_superset_setup)
                             Box(Modifier.size(44.dp, 58.dp).pressable {
                                 if (onMore != null) onMore { settingSupersets = true }
                                 else menu.show(Overlay(true) { dismiss ->
                                     Column(Modifier.padding(bottom = 16.dp)) {
-                                        SheetOptionRow(KIcon.Link, "슈퍼세트 설정") { dismiss(); settingSupersets = true }
+                                        SheetOptionRow(KIcon.Link, supersetLabel) { dismiss(); settingSupersets = true }
                                     }
                                 })
                             }, contentAlignment = Alignment.Center) {
-                                KIcon(KIcon.Dots, KColors.Muted, size = 24.dp, contentDescription = "운동 메뉴")
+                                KIcon(KIcon.Dots, KColors.Muted, size = 24.dp, contentDescription = stringResource(R.string.cd_workout_menu))
                             }
                         }
                     }
@@ -247,7 +254,11 @@ fun RoutineDetailScreen(
                     if (settingSupersets && above != null && draggedKey == null) {
                         Chain(
                             linked = above,
-                            description = "${list[index - 1].name}, ${row.name} " + if (above) "묶음 풀기" else "묶기",
+                            description = stringResource(
+                                if (above) R.string.cd_superset_unlink_pair else R.string.cd_superset_link_pair,
+                                list[index - 1].name,
+                                row.name,
+                            ),
                             modifier = Modifier.align(Alignment.TopStart).offset(x = 33.dp - ChainTouchWidth / 2, y = ChainCenter - ChainTouchHeight / 2),
                         ) {
                             val at = list.indexOfFirst { it.key == row.key } - 1
@@ -274,7 +285,7 @@ fun RoutineDetailScreen(
                 Spacer(Modifier.width(12.dp))
             }
             RoutineButton(
-                "운동 추가",
+                stringResource(R.string.routine_add_exercise),
                 KIcon.Plus,
                 if (addFilled) KColors.AccentFill else Color.Transparent,
                 if (addFilled) KColors.OnAccent else KColors.White,
@@ -340,7 +351,7 @@ private fun ExerciseRow(
             Text(row.name, color = KColors.White, fontSize = 15.sp, lineHeight = if (wrapped) 18.sp else androidx.compose.ui.unit.TextUnit.Unspecified, fontWeight = FontWeight.Medium,
                 maxLines = if (LocalDensity.current.fontScale > 1.15f) 1 else 2, overflow = TextOverflow.Ellipsis, onTextLayout = { wrapped = it.lineCount > 1 })
             if (!wrapped) Spacer(Modifier.height(2.dp))
-            Text(row.subtitle, color = KColors.Muted, fontSize = 12.sp, lineHeight = if (wrapped) 16.sp else androidx.compose.ui.unit.TextUnit.Unspecified, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(row.subtitle, color = KColors.Muted, fontSize = 12.sp, lineHeight = if (wrapped) 16.sp else androidx.compose.ui.unit.TextUnit.Unspecified, maxLines = if (wrapped) 1 else longTextLines(), overflow = TextOverflow.Ellipsis)
         }
         if (row.doneSets != null) {
             val finished = row.plannedSets > 0 && row.doneSets >= row.plannedSets
@@ -353,10 +364,10 @@ private fun ExerciseRow(
             )
         }
         Box(Modifier.size(38.dp, 48.dp).tapClickable(onInfo), contentAlignment = Alignment.Center) {
-            KIcon(KIcon.Info, KColors.Muted, size = 20.dp, contentDescription = "${row.name} 정보")
+            KIcon(KIcon.Info, KColors.Muted, size = 20.dp, contentDescription = stringResource(R.string.cd_item_info, row.name))
         }
         Box(Modifier.size(40.dp, 48.dp).tapClickable(onMenu), contentAlignment = Alignment.Center) {
-            KIcon(KIcon.Dots, if (showHandle) KColors.Accent else KColors.Muted, size = 22.dp, contentDescription = "${row.name} 메뉴")
+            KIcon(KIcon.Dots, if (showHandle) KColors.Accent else KColors.Muted, size = 22.dp, contentDescription = stringResource(R.string.cd_item_menu, row.name))
         }
     }
 }
@@ -388,12 +399,16 @@ private fun RoutineButton(
 }
 
 /** Title of the free-workout screen: today's date and the part of the day, e.g. "12월 1일, 오후 운동". */
-internal fun freeWorkoutTitle(now: java.time.LocalDateTime): String {
-    val part = when (now.hour) {
-        in 5..10 -> "아침"
-        in 11..16 -> "오후"
-        in 17..20 -> "저녁"
-        else -> "밤"
-    }
-    return "${now.monthValue}월 ${now.dayOfMonth}일, $part 운동"
+internal fun freeWorkoutTitle(context: android.content.Context, now: java.time.LocalDateTime): String {
+    val ctx = AppLanguage.wrap(context)
+    val part = ctx.getString(
+        when (now.hour) {
+            in 5..10 -> R.string.free_workout_morning
+            in 11..16 -> R.string.free_workout_afternoon
+            in 17..20 -> R.string.free_workout_evening
+            else -> R.string.free_workout_night
+        },
+    )
+    val date = LocaleFormat.formatMonthDay(now.toLocalDate(), LocaleFormat.activeLocale(ctx))
+    return ctx.getString(R.string.free_workout_title, date, part)
 }

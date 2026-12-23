@@ -28,7 +28,7 @@ import java.time.Duration
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w216dp-h216dp-round-xhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w216dp-h216dp-round-xhdpi")
 class SupersetWatchTest {
     private val app get() = RuntimeEnvironment.getApplication()
     private val a = "dumbbell_curl"; private val b = "cable_pushdown"

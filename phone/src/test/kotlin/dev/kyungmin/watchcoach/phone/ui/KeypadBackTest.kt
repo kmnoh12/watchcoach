@@ -19,7 +19,7 @@ import org.robolectric.annotation.GraphicsMode
 /** The activity's own back sits under the workout screen: the open keypad closes first, only then the screen. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w360dp-h800dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w360dp-h800dp-xxhdpi")
 class KeypadBackTest {
     @get:Rule val compose = createComposeRule()
 

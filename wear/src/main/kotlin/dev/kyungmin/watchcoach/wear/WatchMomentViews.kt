@@ -244,11 +244,11 @@ internal data class SetRecord(val kind: String, val weightKg: Double?, val previ
     /** Screen 8 needs both counts, today's higher. */
     val showsRepDots get() = kind == "SAME_WEIGHT_REPS" && reps != null && previousReps != null && reps > previousReps && previousReps >= 0
     /** The one-line note on the plain set-done screen. */
-    val line get() = when (kind) {
-        "HEAVIEST_WEIGHT" -> "최고 중량 갱신"
-        "SAME_WEIGHT_REPS" -> "같은 무게 횟수 갱신"
-        "ESTIMATED_ONE_REP_MAX" -> "추정 1RM 갱신"
-        "BEST_VOLUME" -> "볼륨 기록 갱신"
+    fun line(context: Context): String? = when (kind) {
+        "HEAVIEST_WEIGHT" -> context.getString(R.string.watch_pr_heaviest)
+        "SAME_WEIGHT_REPS" -> context.getString(R.string.watch_pr_same_weight_reps)
+        "ESTIMATED_ONE_REP_MAX" -> context.getString(R.string.watch_pr_e1rm)
+        "BEST_VOLUME" -> context.getString(R.string.watch_pr_volume)
         else -> null
     }
     companion object {
@@ -341,15 +341,16 @@ internal class SetDoneView(context: Context) : Grid432(context) {
         look = when { record?.showsWeightBars == true -> Look.HEAVIEST; record?.showsRepDots == true -> Look.REPS; else -> Look.DONE }
         val done = look == Look.DONE
         listOf(check, title, detail).forEach { it.visibility = if (done) VISIBLE else GONE }
-        recordLine.visibility = if (done && record?.line != null) VISIBLE else GONE
+        val recordNote = record?.line(context)
+        recordLine.visibility = if (done && recordNote != null) VISIBLE else GONE
         listOf(previousValue, todayValue, previousLabel, todayLabel, delta).forEach { it.visibility = if (look == Look.HEAVIEST) VISIBLE else GONE }
         listOf(load, count, previousReps).forEach { it.visibility = if (look == Look.REPS) VISIBLE else GONE }
         label.visibility = if (done) GONE else VISIBLE
         exercise.visibility = label.visibility
-        val finished = "${moment.exerciseName} · ${moment.setNumber}세트 완료"
+        val finished = context.getString(R.string.watch_set_done_with_ex, moment.exerciseName, moment.setNumber)
         when (look) {
             Look.DONE -> {
-                title.text = "${moment.setNumber}세트 완료"
+                title.text = context.getString(R.string.watch_set_done_title, moment.setNumber)
                 detail.text = SpannableStringBuilder().apply {
                     fun value(text: String) = append(text)
                     fun dot() {
@@ -357,36 +358,38 @@ internal class SetDoneView(context: Context) : Grid432(context) {
                         setSpan(RelativeSizeSpan(22f / 28f), s, length, flags)
                         setSpan(ForegroundColorSpan(WatchWorkoutFace.SOFT), s, length, flags); setSpan(TypefaceSpanCompat(Typeface.DEFAULT), s, length, flags)
                     }
-                    moment.reps?.let { value("${it}회") }
+                    moment.reps?.let { value(context.resources.getQuantityString(R.plurals.count_reps, it, it)) }
                     moment.weightKg?.let { if (isNotEmpty()) dot(); value("${watchWeightText(it, moment.weightUnit)}${moment.weightUnit.label}") }
                 }
                 detail.visibility = if (detail.text.isEmpty()) GONE else VISIBLE
-                recordLine.text = record?.line.orEmpty()
+                recordLine.text = recordNote.orEmpty()
                 check.contentDescription = null
-                contentDescription = listOfNotNull(title.text, detail.text.takeIf { it.isNotEmpty() }, record?.line).joinToString(", ")
+                contentDescription = listOfNotNull(title.text, detail.text.takeIf { it.isNotEmpty() }, recordNote).joinToString(", ")
             }
             Look.HEAVIEST -> {
                 val today = requireNotNull(record?.weightKg); val before = requireNotNull(record?.previousWeightKg)
-                placeText(label, 60, 372, 102.5f); label.text = "최고 중량 갱신"
+                placeText(label, 60, 372, 102.5f); label.text = context.getString(R.string.watch_pr_heaviest)
                 previousBar = barFor(today, before)
                 placeText(previousValue, 106, 206, 300f - previousBar - 28.5f)
                 previousValue.text = watchWeightText(before, moment.weightUnit)
                 todayValue.text = Moment.valueWithUnit(watchWeightText(today, moment.weightUnit), moment.weightUnit.label, 18f / 40f, WatchWorkoutFace.SOFT, gapEm = 3f / 40f)
-                previousLabel.text = "이전"; todayLabel.text = "오늘"
+                previousLabel.text = context.getString(R.string.watch_previous); todayLabel.text = context.getString(R.string.watch_today)
                 delta.text = Moment.withIcon(IconSpan.Kind.UP, "+${watchWeightText(today - before, moment.weightUnit)}${moment.weightUnit.label}", 1f, 6f / 26f, WatchWorkoutFace.SAGE)
                 placeText(exercise, 108, 324, 393.1f, fit = true); sizeUnits(exercise, 18f); exercise.text = finished
-                contentDescription = "최고 중량 갱신, 이전 ${watchWeightText(before, moment.weightUnit)}${moment.weightUnit.label}, 오늘 ${watchWeightText(today, moment.weightUnit)}${moment.weightUnit.label}, $finished"
+                val beforeStr = "${watchWeightText(before, moment.weightUnit)}${moment.weightUnit.label}"
+                val todayStr = "${watchWeightText(today, moment.weightUnit)}${moment.weightUnit.label}"
+                contentDescription = context.getString(R.string.watch_pr_heaviest_desc, beforeStr, todayStr, finished)
             }
             Look.REPS -> {
                 val today = requireNotNull(record?.reps); val before = requireNotNull(record?.previousReps)
-                placeText(label, 60, 372, 100.5f); label.text = "횟수 갱신"
+                placeText(label, 60, 372, 100.5f); label.text = context.getString(R.string.watch_pr_reps_title)
                 load.text = record?.weightKg?.let { "${watchWeightText(it, moment.weightUnit)}${moment.weightUnit.label}" }.orEmpty()
                 load.visibility = if (load.text.isEmpty()) GONE else VISIBLE
-                count.text = Moment.valueWithUnit(today.toString(), "회", 34f / 112f, WatchWorkoutFace.SOFT, gapEm = 6f / 112f)
+                count.text = Moment.valueWithUnit(today.toString(), context.getString(R.string.watch_unit_reps_short), 34f / 112f, WatchWorkoutFace.SOFT, gapEm = 6f / 112f)
                 dots = today; litFrom = before
-                previousReps.text = "이전 ${before}회 · +${today - before}회"
+                previousReps.text = context.getString(R.string.watch_pr_reps_prev, before, today - before)
                 placeText(exercise, 104, 328, 388f, fit = true); sizeUnits(exercise, 19f); exercise.text = finished
-                contentDescription = "횟수 갱신, ${load.text} ${today}회, 이전 ${before}회, $finished"
+                contentDescription = context.getString(R.string.watch_pr_reps_desc, load.text.toString(), today, before, finished)
             }
         }
         invalidate()

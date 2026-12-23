@@ -8,7 +8,7 @@ import java.util.Base64
 class CalibrationPatternSafetyMonitor(private val context: Context) {
     fun notice(captureId: String): String? = runCatching {
         val file = CalibrationCaptureStore(context).userFile(captureId, "safety-action.json")
-        if (file.isFile && file.length() <= 2000) org.json.JSONObject(file.readText()).getString("notice") else null
+        if (file.isFile && file.length() <= 2000) org.json.JSONObject(file.readText()).getString("notice").let { lab(it, "A calibration error was found, so a return to default measurement was requested. The watch checks the release on the next attempt") } else null // stored in Korean
     }.getOrNull()
 
     fun check(captureId: String): Result<Boolean> = runCatching {

@@ -13,7 +13,7 @@ import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w390dp-h844dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w390dp-h844dp-xxhdpi")
 class CalibrationResultScreenTest {
     @get:Rule val compose = createComposeRule()
     private val clip = CapturePlaybackUi("fixture", "케이블 외회전", null, 24_000,

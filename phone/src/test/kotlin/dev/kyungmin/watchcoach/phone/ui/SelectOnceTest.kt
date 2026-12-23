@@ -25,7 +25,7 @@ import org.robolectric.annotation.GraphicsMode
 /** How a tile looks and reads: already there, picked in this visit, and taken back. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w360dp-h800dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w360dp-h800dp-xxhdpi")
 class SelectOnceTest {
     @get:Rule val compose = createComposeRule()
     @After fun back() { KTheme.palette = KPalette.Dark }
