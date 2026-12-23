@@ -510,6 +510,34 @@ def preacher_arms(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def ankle_cuff(rig, c, acts, P, S, info):
+    """Replace the triangular hand grip with a cuff on the moving shin and a short two-point cable link."""
+    from scipy.spatial.transform import Rotation
+
+    ankle = joint(rig, S, "foot_r")
+    z = nrm(joint(rig, S, "calf_r") - ankle)
+    x = nrm(np.cross(z, [1., 0, 0]))
+    y = np.cross(z, x)
+    centre = ankle + .085 * z + .014 * y
+    # Reuse the catalogue's oval belt mesh. Locate it by dimensions since part IDs change on rebuild.
+    band = next(i for i, (v, _) in enumerate(c.cat) if len(v) == 384 and
+                np.allclose(np.ptp(v, 0), [.36, .24, .12], atol=1e-4))
+    grip, cap = c.pick("grip")
+    c.hide([cap])
+    c.recs[grip].update(pid=band, pos=centre, q=Rotation.from_matrix(np.stack([x, y, z], -1)).as_quat(),
+                        s=np.tile([.049 / .18, .042 / .12, .045 / .12], (c.n, 1)), edited=True)
+    eye = centre - .092 * y
+    for name, sign in (("handle_link", 1), ("handle_link.001", -1)):
+        anchor = centre - .035 * y + sign * .026 * x
+        for i in c.pick(name):
+            start = c.ends(i)[0]
+            c.aim(i, start + eye - anchor, near=start)
+            c.rigid([i], [], np.eye(3), anchor - start)
+    for i in c.pick("cable.004"):
+        c.aim(i, eye)
+    return P, S, info
+
+
 def press_up_plate(rig, c, acts, P, S, info):
     """Slide both soles up the 45-degree plate, beyond the lower crossbar, without changing foot pitch."""
     for side in "lr":
@@ -601,6 +629,7 @@ MOTIONS = {
     "leg_extension": leg_extension,
     "torso_rotation_machine": torso_rotation,
     "pulldown_machine~m=plate": front_pulldown_plate,
+    "cable_donkey_kickback": ankle_cuff,
     "leg_press_45": press_up_plate,
     "single_leg_press": idle_foot_down,
     "plate_row": feet_on_plates,

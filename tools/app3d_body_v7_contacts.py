@@ -104,6 +104,7 @@ class Clip:
                 n = len(p)
                 fl = (flags & ~3) | (2 if still(q, 32767) else 0) | (1 if still(s, 1e4) else 0)
                 b = bytearray(blob[off:off + 50])
+                struct.pack_into("<H", b, 0, r["pid"])
                 struct.pack_into("<BxH", b, 6, fl, n)
                 struct.pack_into("<10f", b, 10, *p[0], *q[0], *s[0])
                 for x, k, on in ((p, 1e4, True), (q, 32767, not fl & 2), (s, 1e4, not fl & 1)):
