@@ -459,7 +459,7 @@ private fun WeekStrip(week: List<WeekDayUi>) {
                 Spacer(Modifier.height(3.dp))
                 Text(
                     day.label,
-                    color = if (day.isToday) KColors.White else KColors.Faint,
+                    color = if (day.isToday) KColors.White else KColors.Muted,
                     fontSize = 10.sp,
                     fontWeight = if (day.isToday) FontWeight.Medium else FontWeight.Normal,
                 )
@@ -510,6 +510,7 @@ private fun RoutineRow(row: RoutineRowUi2, onClick: () -> Unit, onMenu: () -> Un
                 Spacer(Modifier.height(2.dp))
                 Text("${row.routine.muscleSummary()} · ${row.routine.exercises.size}종목", color = KColors.Soft, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            Spacer(Modifier.width(10.dp))
             if (row.daysAgo != null) {
                 Column(horizontalAlignment = Alignment.End) {
                     Text("${row.daysAgo}", color = KColors.White, fontSize = 24.sp, fontWeight = FontWeight.Medium, letterSpacing = (-1).sp)
@@ -524,7 +525,7 @@ private fun RoutineRow(row: RoutineRowUi2, onClick: () -> Unit, onMenu: () -> Un
                 }
             }
             Box(Modifier.size(48.dp).tapClickable(onClick = onMenu), contentAlignment = Alignment.Center) {
-                KIcon(KIcon.DotsVertical, KColors.Faint, size = 20.dp, contentDescription = "${row.routine.name} 메뉴")
+                KIcon(KIcon.DotsVertical, KColors.Muted, size = 20.dp, contentDescription = "${row.routine.name} 메뉴")
             }
         }
         Box(Modifier.fillMaxWidth().height(1.5.dp).background(ROUTINE_DIVIDER))

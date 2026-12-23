@@ -56,6 +56,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -460,7 +461,7 @@ private fun FavoriteHeart(on: Boolean, onToggle: () -> Unit) {
     }
 }
 
-/** Tabs filter the list. While every body part is listed, a bone line also follows the scroll position between tabs. */
+/** Tabs filter the list. While every body part is listed, one bone line follows the scroll position between tabs instead. */
 @Composable
 private fun TabStrip(values: List<String>, selected: String, spy: Float?, onSelect: (String) -> Unit) {
     val scroll = rememberScrollState()
@@ -479,14 +480,14 @@ private fun TabStrip(values: List<String>, selected: String, spy: Float?, onSele
             values.forEachIndexed { index, value ->
                 val isSelected = value == selected
                 val text by animateColorAsState(if (isSelected) KColors.White else KColors.Muted, Motion.ui(), label = "tabText")
-                val bar by animateColorAsState(if (isSelected) KColors.Accent else Color.Transparent, Motion.ui(), label = "tabBar")
+                val bar by animateColorAsState(if (isSelected && spy == null) KColors.Accent else Color.Transparent, Motion.ui(), label = "tabBar")
                 Column(
                     Modifier.onGloballyPositioned { bounds[index] = it.positionInParent().x to (it.positionInParent().x + it.size.width) }
                         .pressable { onSelect(value) }.padding(horizontal = 14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(value, color = text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 10.dp, bottom = 9.dp))
-                    Box(Modifier.width(24.dp).height(2.dp).background(bar))
+                    Box(Modifier.width(24.dp).height(2.dp).background(bar).then(if (isSelected && spy == null) Modifier.testTag("tab-underline") else Modifier))
                 }
             }
         }
@@ -508,7 +509,7 @@ private fun TabStrip(values: List<String>, selected: String, spy: Float?, onSele
                             val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
                             layout(placeable.width, placeable.height) { placeable.place(0, 0) }
                         }
-                        .height(2.dp).background(KColors.Bone),
+                        .height(2.dp).background(KColors.Bone).testTag("tab-underline"),
                 )
             }
         }

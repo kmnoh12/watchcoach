@@ -202,10 +202,10 @@ private fun ClipDetail(
     SignalGraph(clip, playbackMs)
     Text(if (clip.intervals.isEmpty()) "자동으로 표시한 반복 구간이 없습니다. 영상을 보고 횟수를 확인해 주세요."
         else "민트 구간은 영상에서 찾은 반복 후보입니다.${if (clip.mismatches.isEmpty()) "" else " 붉은 구간은 센서 피크 재분석과 어긋난 곳입니다."}", color = KColors.Muted, fontSize = 12.sp)
-    Text("10회 했나요?", color = KColors.White, fontSize = 22.sp)
+    Text(if (clip.confirmedCount == null) "10회 했나요?" else "저장한 횟수", color = KColors.White, fontSize = 22.sp)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         val chosen = clip.confirmedCount
-        listOf("맞습니다" to 10, "9회" to 9, "11회" to 11).forEach { (label, count) ->
+        listOf((if (chosen == null) "맞습니다" else "10회") to 10, "9회" to 9, "11회" to 11).forEach { (label, count) ->
             ResultAction(label, Modifier.weight(1f), !busy, selected = chosen == count) { answer(count) }
         }
         ResultAction("기타", Modifier.weight(1f), !busy, selected = chosen != null && chosen !in listOf(9, 10, 11)) { setOther(!other) }

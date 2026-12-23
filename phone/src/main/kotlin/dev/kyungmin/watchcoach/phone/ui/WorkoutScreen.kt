@@ -223,12 +223,13 @@ fun ActiveWorkoutScreen(
     val pageScrolls = remember { mutableStateMapOf<Int, ScrollState>() }
 
     // Name, muscles, info button and the live watch panel drawn over the shared viewer.
-    val viewerOverlay: @Composable BoxScope.(() -> Float) -> Unit = { collapse ->
+    // [short]: a small phone with the keypad open leaves no height for the panel under the info button, so it sits beside it.
+    val viewerOverlay: @Composable BoxScope.(short: Boolean, collapse: () -> Float) -> Unit = { short, collapse ->
         current?.let { exercise ->
-            Column(Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = 10.dp, end = 54.dp)) {
+            Column(Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = 10.dp, end = if (short) 140.dp else 54.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(exercise.name, color = KColors.White, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1,
-                        modifier = Modifier.weight(1f, fill = false))
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     if (exercise.superset) {
                         Spacer(Modifier.width(6.dp))
                         KIcon(KIcon.Link, KColors.Accent, size = 18.dp, contentDescription = "슈퍼세트")
@@ -245,7 +246,8 @@ fun ActiveWorkoutScreen(
             if (!model.isPreview) {
                 LivePanel(
                     liveTitle, liveTelemetry,
-                    Modifier.align(Alignment.BottomEnd).padding(12.dp).graphicsLayer {
+                    Modifier.align(Alignment.BottomEnd)
+                        .then(if (short) Modifier.padding(end = 44.dp, bottom = 4.dp) else Modifier.padding(12.dp)).testTag("livePanel").graphicsLayer {
                         val k = 1f - 0.3f * collapse()
                         scaleX = k; scaleY = k
                         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 1f)
@@ -416,10 +418,10 @@ fun ActiveWorkoutScreen(
                         if (editing == null) Column(Modifier.weight(0.44f).fillMaxHeight()) {
                             Box(Modifier.weight(1f).fillMaxWidth().clip(KShape.Panel)) {
                                 sharedViewer(Modifier.fillMaxSize())
-                                viewerOverlay { 0f }
+                                viewerOverlay(false) { 0f }
                             }
                             Spacer(Modifier.height(8.dp))
-                            Column(Modifier.verticalScroll(rememberScrollState()).heightIn(max = 150.dp)) {
+                            Column(Modifier.heightIn(max = 150.dp).verticalScroll(rememberScrollState())) {
                                 current?.let { ExerciseStats(it, activeIndex, actions) }
                             }
                         }
@@ -499,7 +501,7 @@ fun ActiveWorkoutScreen(
                                 .onGloballyPositioned { portraitViewerBottomPx = it.positionInRoot().y + it.size.height },
                         ) {
                             sharedViewer(Modifier.align(Alignment.Center).fillMaxWidth().requiredHeight(imageHeight))
-                            viewerOverlay(collapse)
+                            viewerOverlay(viewerHeight < 80.dp, collapse)
                         }
                     }
                 }
@@ -643,7 +645,8 @@ private fun ExercisePage(
         model.isPreview -> "운동 계획 · ${exercise.sets.size}세트"
         restingSetIndex != null -> "${exercise.sets.getOrNull(restingSetIndex)?.label ?: "-"}세트 후 휴식"
         currentSet == null || currentSet.completed -> "완료 ${exercise.completedWorkSets} / ${exercise.workSetCount}세트"
-        model.preparing -> if (currentSet.warmup) "웜업 준비" else "${currentSet.label}세트 준비"
+        // A rest that belongs to another exercise (the ten seconds to change machines) is not a set in progress here either.
+        model.preparing || resting -> if (currentSet.warmup) "웜업 준비" else "${currentSet.label}세트 준비"
         currentSet.warmup -> "웜업"
         else -> "${currentSet.label}세트 진행 중"
     }
@@ -841,7 +844,7 @@ private fun Cell(
                     FlipText(text, 16.sp, if (highlighted) KColors.Accent else color)
                     if (menu) { Spacer(Modifier.width(2.dp)); KIcon(KIcon.Down, KColors.Muted, size = 13.dp) }
                 }
-                if (sub != null) Text(sub, color = KColors.Faint, fontSize = 9.sp, maxLines = 1)
+                if (sub != null) Text(sub, color = KColors.Muted, fontSize = 9.sp, maxLines = 1)
             }
         }
     }

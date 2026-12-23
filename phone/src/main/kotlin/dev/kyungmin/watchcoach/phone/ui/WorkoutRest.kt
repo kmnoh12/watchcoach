@@ -216,7 +216,8 @@ fun ExpandedRestPanel(
                                 .clip(KShape.Control)
                                 .border(1.dp, if (seconds == idleSeconds) KColors.Accent else KColors.Faint, KShape.Control)
                                 .tapClickable { onPreset(seconds) }
-                                .padding(horizontal = 16.dp, vertical = 9.dp),
+                                // Narrower on a phone lying on its side, or the last preset ends up outside the window.
+                                .padding(horizontal = if (this@BoxWithConstraints.maxWidth < 900.dp) 8.dp else 16.dp, vertical = 9.dp),
                         )
                     }
                 }
