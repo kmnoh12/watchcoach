@@ -29,10 +29,20 @@ object StatsAnalytics {
     fun muscleGroup(part: String): String = when (part) {
         "전면어깨", "측면어깨", "후면어깨" -> "어깨"
         "이두", "삼두" -> "팔"
-        "승모" -> "등"
+        in BodyLoad.BACK_PARTS -> "등"
         in BodyLoad.LEG_PARTS -> "하체"
         else -> part
     }
+
+    /**
+     * Muscle weights folded into the stats groups. The muscles of one back movement work together, so they count once, by the
+     * strongest; only the upper trapezius adds to that, as it did when the back was a single part.
+     */
+    fun groupShares(weights: Map<String, Double>): Map<String, Double> =
+        weights.entries.groupBy { muscleGroup(it.key) }.mapValues { (group, parts) ->
+            if (group != "등") parts.sumOf { it.value }
+            else parts.filter { it.key != "상부승모" }.fold(0.0) { most, it -> maxOf(most, it.value) } + (weights["상부승모"] ?: 0.0)
+        }
 
     /** Volume uses the exercise's catalog category. Whole-body lifts split by normalized muscle weights. */
     fun volumeByGroup(logs: List<ExerciseLog>, bodyOf: (String) -> String?, weightsOf: (String) -> Map<String, Double>?,
@@ -40,13 +50,13 @@ object StatsAnalytics {
         val totals = GROUPS.associateWith { 0.0 }.toMutableMap()
         for (log in logs.filter { inPeriod(it.epochDay, today, days, previous) }) {
             val body = bodyOf(log.exerciseId) ?: continue
-            val shares = if (body == "전신") weightsOf(log.exerciseId).orEmpty()
-                .filter { muscleGroup(it.key) in GROUPS && it.value > 0 }
+            val shares = if (body == "전신") groupShares(weightsOf(log.exerciseId).orEmpty())
+                .filter { it.key in GROUPS && it.value > 0 }
                 else mapOf(body to 1.0)
             val sum = shares.values.sum()
             if (sum <= 0) continue
-            for ((part, weight) in shares) {
-                val key = muscleGroup(part)
+            for ((group, weight) in shares) {
+                val key = muscleGroup(group)
                 if (key in totals) totals[key] = totals.getValue(key) + log.volumeKg * weight / sum
             }
         }

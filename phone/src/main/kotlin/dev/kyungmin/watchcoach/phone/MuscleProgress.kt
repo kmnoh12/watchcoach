@@ -28,11 +28,9 @@ internal fun muscleProgress(current: WorkoutSnapshot, records: List<WorkoutSnaps
                 val fallback = catalog[id]
                 val body = first.bodyCategory.ifBlank { fallback?.bodyCategory.orEmpty() }
                 val pattern = first.pattern.ifBlank { fallback?.pattern.orEmpty() }
-                val shares = BodyLoad.partWeights(body, pattern, id).ifEmpty {
+                val shares = BodyLoad.groupWeights(body, pattern, id).ifEmpty {
                     if (body in StatsAnalytics.GROUPS) mapOf(body to 1.0) else emptyMap()
-                }.entries.groupBy { StatsAnalytics.muscleGroup(it.key) }
-                    // Multiple shoulder heads (or back + traps) still represent at most one set for that region.
-                    .mapValues { (_, parts) -> parts.sumOf { it.value }.coerceAtMost(1.0) }
+                }
                 if (shares.isEmpty()) return@mapNotNull null
                 val load = progressionLoad(id, first.exerciseName.ifBlank { fallback?.name.orEmpty() }, pattern,
                     first.equipment.ifBlank { fallback?.equipment.orEmpty() }, sets.map { it.weightKg })
