@@ -106,7 +106,13 @@ class Rig:
         self.core = [j for j, n in enumerate(self.names) if self.OW[~self.arm, j].sum() > .5]
 
     # ---- skeleton from vertices
-    def solve_core(self, P, tol=1e-4, iters=30):
+    def solve_core(self, P, tol=1e-4, iters=30, chunk=8):
+        """frames are independent: solved a few at a time, which keeps a worker small in memory"""
+        out = [self.solve_frames(P[i:i + chunk], tol, iters) for i in range(0, len(P), chunk)]
+        J, R, t, e, step = zip(*out)
+        return J[0], np.concatenate(R), np.concatenate(t), np.concatenate(e), max(step)
+
+    def solve_frames(self, P, tol, iters):
         """head, trunk, clavicles and legs: Gauss-Newton on rigid bones against the linear-blend equation, with
         outliers (the V5 glute rounding, biceps relief) weighted down."""
         J = self.core

@@ -63,7 +63,7 @@ def main():
     ap.add_argument("bundle", type=Path)
     ap.add_argument("--source", type=Path)
     ap.add_argument("--clips", nargs="+")
-    ap.add_argument("--workers", type=int, default=3)
+    ap.add_argument("--workers", type=int, default=2)
     a = ap.parse_args()
     out, src = a.bundle / "human_v5", (a.source or a.bundle) / "human_v5"
     base = json.loads((src / "base.json").read_text())
@@ -72,7 +72,7 @@ def main():
     ids = a.clips or [c["id"] for c in manifest["clips"]]
     out.mkdir(parents=True, exist_ok=True)
     jobs = [(str(src / f"{k}.bin"), str(out / f"{k}.bin")) for k in ids]
-    with Pool(a.workers, setup, (str(src / "base.json"), str(a.bundle / "data"))) as pool:
+    with Pool(a.workers, setup, (str(src / "base.json"), str(a.bundle / "data")), maxtasksperchild=40) as pool:
         rows = dict(pool.imap_unordered(convert, jobs, 4))
     setup(src / "base.json")
     watch = json.loads((src / "watch.json").read_text())
