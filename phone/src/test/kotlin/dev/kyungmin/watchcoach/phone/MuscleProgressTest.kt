@@ -5,6 +5,8 @@ import dev.kyungmin.watchcoach.phone.ui.summaryLine
 import org.junit.Assert.*
 import org.junit.Test
 
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(sdk = [34], qualifiers = "ko-rKR")
 class MuscleProgressTest {
     private val catalog = WorkoutData.catalog.associateBy { it.id }
     private val press = "machine_chest_press_plate"
@@ -25,21 +27,21 @@ class MuscleProgressTest {
         val now = session(4, set(fly, 19.0), set(fly, 22.0))
         val rows = compare(now, older, before, session(3, set("lat_pull_down", 90.0)), now, session(5, set(fly, 80.0)))
         assertEquals(setOf("가슴"), rows.keys)
-        assertEquals("가슴 세트 1→2 · 강도 +10%", rows.getValue("가슴").summaryLine())
+        assertEquals("가슴 세트 1→2 · 강도 +10%", rows.getValue("가슴").summaryLine(org.robolectric.RuntimeEnvironment.getApplication()))
         val fresh = compare(now, before).getValue("가슴")
         assertNull(fresh.intensityPercent)
-        assertEquals("가슴 2세트 · 새 종목 1개", fresh.summaryLine())
-        assertEquals("가슴 2세트 · 첫 기록 · 새 종목 1개", compare(now).getValue("가슴").summaryLine())
+        assertEquals("가슴 2세트 · 새 종목 1개", fresh.summaryLine(org.robolectric.RuntimeEnvironment.getApplication()))
+        assertEquals("가슴 2세트 · 첫 기록 · 새 종목 1개", compare(now).getValue("가슴").summaryLine(org.robolectric.RuntimeEnvironment.getApplication()))
     }
 
     @Test fun volumeAndIntensityFollowEachExercisesBaselineInTheSameRoutineFirst() {
         val chestDay = session(1, set(press, 50.0), set(fly, 20.0)).copy(routineId = "chest")
         val mixed = session(2, set(fly, 40.0))
         val now = session(3, set(fly, 44.0)).copy(routineId = "chest")
-        assertEquals("가슴 세트 1→1 · 강도 +120%", compare(now, chestDay, mixed).getValue("가슴").summaryLine())
+        assertEquals("가슴 세트 1→1 · 강도 +120%", compare(now, chestDay, mixed).getValue("가슴").summaryLine(org.robolectric.RuntimeEnvironment.getApplication()))
         // Free workouts are not one named routine; use the latest record of the exercise.
         val free = now.copy(routineId = "free")
-        assertEquals("가슴 세트 1→1 · 강도 +10%", compare(free, chestDay.copy(routineId = "free"), mixed).getValue("가슴").summaryLine())
+        assertEquals("가슴 세트 1→1 · 강도 +10%", compare(free, chestDay.copy(routineId = "free"), mixed).getValue("가슴").summaryLine(org.robolectric.RuntimeEnvironment.getApplication()))
     }
 
     @Test fun startingFromAnOldRecordSumsThatRecordsExercisesNotOtherSessions() {
@@ -50,7 +52,7 @@ class MuscleProgressTest {
             .copy(routineId = "record:s1")
         val rows = compare(now, source, incidental)
         rows.values.forEach { assertEquals(it.group, it.sets, it.previousSets!!, 0.001) }
-        assertEquals("가슴 세트 2→2 · 강도 0%", rows.getValue("가슴").summaryLine())
+        assertEquals("가슴 세트 2→2 · 강도 0%", rows.getValue("가슴").summaryLine(org.robolectric.RuntimeEnvironment.getApplication()))
     }
 
     @Test fun explicitAndLikelyWarmupsExcludedButHalfPeakAndMarkedDropSetsCount() {
@@ -58,8 +60,8 @@ class MuscleProgressTest {
             set(press, 40.0), set(press, 10.0, type = "DROP"), set(press, 100.0).copy(completed = false),
             set(press, 200.0, 0))
         val rows = compare(now, session(1, set(press, 100.0, type = "WARMUP"), set(press, 40.0)))
-        assertEquals("가슴 세트 1→3 · 강도 0%", rows.getValue("가슴").summaryLine())
-        assertEquals("어깨 세트 0.5→1.5 · 강도 0%", rows.getValue("어깨").summaryLine())
+        assertEquals("가슴 세트 1→3 · 강도 0%", rows.getValue("가슴").summaryLine(org.robolectric.RuntimeEnvironment.getApplication()))
+        assertEquals("어깨 세트 0.5→1.5 · 강도 0%", rows.getValue("어깨").summaryLine(org.robolectric.RuntimeEnvironment.getApplication()))
         assertTrue(compare(session(3, set(press, 100.0, type = "WARMUP"))).isEmpty())
     }
 
@@ -68,8 +70,8 @@ class MuscleProgressTest {
         val prior = session(1, set(press, 50.0), set(fly, 100.0))
         val now = session(2, set(press, 50.0), set(press, 55.0), set(fly, 80.0), set(dip, null))
         val rows = compare(now, prior)
-        assertEquals("가슴 세트 2→4 · 강도 0% (2/3종목) · 새 종목 1개", rows.getValue("가슴").summaryLine())
-        assertEquals("어깨 세트 0.5→1.5 · 강도 +10% (1/2종목) · 새 종목 1개", rows.getValue("어깨").summaryLine())
+        assertEquals("가슴 세트 2→4 · 강도 0% (2/3종목) · 새 종목 1개", rows.getValue("가슴").summaryLine(org.robolectric.RuntimeEnvironment.getApplication()))
+        assertEquals("어깨 세트 0.5→1.5 · 강도 +10% (1/2종목) · 새 종목 1개", rows.getValue("어깨").summaryLine(org.robolectric.RuntimeEnvironment.getApplication()))
         // Triceps: 0.8 from the dip plus 0.5 from each of the two chest-press sets.
         assertEquals(1.8, rows.getValue("팔").sets, 0.001)
     }
@@ -78,9 +80,9 @@ class MuscleProgressTest {
         val a = session(1, set(fly, 20.0)); val b = session(2, set(fly, 90.0), set(fly, 100.0))
         val now = session(3, set(fly, 22.0))
         fun withGyms(gyms: Map<String, String>) = muscleProgress(now, listOf(a, b), catalog, gyms::get).single()
-        assertEquals("가슴 세트 2→1 · 강도 +10%", withGyms(mapOf("s1" to "A", "s2" to "B", "s3" to "A")).summaryLine())
+        assertEquals("가슴 세트 2→1 · 강도 +10%", withGyms(mapOf("s1" to "A", "s2" to "B", "s3" to "A")).summaryLine(org.robolectric.RuntimeEnvironment.getApplication()))
         assertEquals(1, withGyms(mapOf("s1" to "A", "s3" to "B")).newExercises)
-        assertEquals("가슴 세트 2→1 · 강도 -78%", withGyms(emptyMap()).summaryLine())
+        assertEquals("가슴 세트 2→1 · 강도 -78%", withGyms(emptyMap()).summaryLine(org.robolectric.RuntimeEnvironment.getApplication()))
     }
 
     @Test fun unmeasurableLatestAndAmbiguousTimesNeverFallBackOrBecomeFirsts() {
@@ -96,8 +98,8 @@ class MuscleProgressTest {
         val plank = set("plank", null, null).copy(durationSeconds = 30)
         val old = session(1, set(pull, 40.0), plank); val now = session(2, set(pull, 40.0), set(pull, 10.0), plank)
         val rows = compare(now, old)
-        assertEquals("등 세트 1→2 · 강도 비교 불가", rows.getValue("등").summaryLine())
-        assertEquals("코어 세트 1→1 · 강도 비교 불가", rows.getValue("코어").summaryLine())
+        assertEquals("등 세트 1→2 · 강도 비교 불가", rows.getValue("등").summaryLine(org.robolectric.RuntimeEnvironment.getApplication()))
+        assertEquals("코어 세트 1→1 · 강도 비교 불가", rows.getValue("코어").summaryLine(org.robolectric.RuntimeEnvironment.getApplication()))
     }
 
     @Test fun weightedPullUpNeedsTheBodyWeightRecordedAtEachWorkout() {

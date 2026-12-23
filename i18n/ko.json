@@ -4340,6 +4340,841 @@
       "text": "받은 원본의 세부 분석을 확인할 수 있습니다",
       "scope": "phone",
       "context": "Workout summary or history"
+    },
+    "action_delete": {
+      "text": "삭제",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "records_title": {
+      "text": "운동 기록",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "records_empty": {
+      "text": "아직 기록 없음",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "records_month_empty": {
+      "text": "이 달 기록 없음",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_volume": {
+      "text": "볼륨",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_title": {
+      "text": "통계",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_week_volume": {
+      "text": "이번 주 볼륨",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_this_week": {
+      "text": "이번 주",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_last_week": {
+      "text": "지난주",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_fatigue": {
+      "text": "근육 피로도",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_body_volume": {
+      "text": "부위별 볼륨",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_all_period": {
+      "text": "전체 기간",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_current_period": {
+      "text": "이번 기간",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_previous_period": {
+      "text": "직전 기간",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_new_records": {
+      "text": "새 기록",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_cumulative": {
+      "text": "누적 기록",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_workouts": {
+      "text": "운동",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_total_time": {
+      "text": "총 시간",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_total_sets": {
+      "text": "총 세트",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_total_volume": {
+      "text": "총 볼륨",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_routine_sets": {
+      "text": "루틴별 세트",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "cd_settings": {
+      "text": "설정",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "records_selected": {
+      "text": "%1$s개 선택됨",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "records_year": {
+      "text": "%1$d년",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "records_for_month": {
+      "text": "%1$s 기록",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "records_session_count": {
+      "text": "%1$d회",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "cd_prev_month": {
+      "text": "이전 달",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "cd_next_month": {
+      "text": "다음 달",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "cd_record_menu": {
+      "text": "%1$s 메뉴",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "records_duration_sets": {
+      "text": "%1$d분 · %2$d세트",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_count_workouts": {
+      "text": "%1$s회",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_count_minutes": {
+      "text": "%1$s분",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_count_sets": {
+      "text": "%1$s세트",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_recent_days": {
+      "text": "최근 %1$d일",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_days": {
+      "text": "%1$d일",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_hours": {
+      "text": "%1$d시간",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "cd_stats_body": {
+      "text": "근육 피로도 3D 인체, 두 모델을 각각 좌우로 회전",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_all_recovered": {
+      "text": "모두 회복",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_recovering": {
+      "text": "회복 중 · %1$s",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_now": {
+      "text": "지금",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_future": {
+      "text": "%1$s 뒤",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_past": {
+      "text": "%1$s 전",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "cd_stats_fatigue_time": {
+      "text": "시각, 지금 기준 앞뒤 4일을 3시간 간격으로",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_equal": {
+      "text": "동일",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_increase": {
+      "text": "%1$s kg 증가",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_decrease": {
+      "text": "%1$s kg 감소",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_week_compare": {
+      "text": "지난주 %1$s까지 대비  %2$s",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "cd_stats_week": {
+      "text": "요일별 누적 볼륨. 이번 주 %1$skg. 지난주 %2$skg",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "cd_stats_previous_volume": {
+      "text": ", 직전 기간 %1$skg",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "cd_stats_radar": {
+      "text": "부위별 볼륨. %1$s",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_no_new_records": {
+      "text": "아직 새 기록 없음",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_pr_reps": {
+      "text": "+%1$d회",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_pr_volume": {
+      "text": "+%1$skg·회",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "stats_today": {
+      "text": "오늘",
+      "scope": "phone",
+      "context": "Records, stats and results"
+    },
+    "result_saved": {
+      "text": "저장됨",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_photo": {
+      "text": "오운완 사진 남기기",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_photo_hint": {
+      "text": "거울 앞 촬영 시 오늘 기록 포함",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_open_camera": {
+      "text": "카메라 열기",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_carry_routine": {
+      "text": "루틴 저장",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_load_failed": {
+      "text": "운동 기록 불러오기 실패",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_loading": {
+      "text": "운동 기록 불러오는 중",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "action_retry": {
+      "text": "다시 시도",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_export": {
+      "text": "내보내기",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "action_confirm": {
+      "text": "확인",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_export_summary": {
+      "text": "요약형",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_export_details": {
+      "text": "상세형",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_pr": {
+      "text": "최고 기록",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_exercise": {
+      "text": "종목",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_export_processing": {
+      "text": "처리 중",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_share": {
+      "text": "공유",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_save_photo": {
+      "text": "사진에 저장",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_copy_text": {
+      "text": "텍스트 복사",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_take_share": {
+      "text": "사진 찍어 공유",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_body_comparison": {
+      "text": "부위별 유효 세트 · 종목별 지난 기록과 비교",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_no_body_comparison": {
+      "text": "부위 비교 자료 없음",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_duration": {
+      "text": "운동 시간",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_sets": {
+      "text": "세트",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_avg_hr": {
+      "text": "평균 심박수",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_max_hr": {
+      "text": "최고 심박수",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_calories": {
+      "text": "소모 칼로리",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_no_hr_graph": {
+      "text": "그래프용 심박 데이터 부족",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_other_routine": {
+      "text": "다른 루틴 기준",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_pr_mark": {
+      "text": " 최고",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_average_rep": {
+      "text": "평균 반복 시간",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_tempo_slower": {
+      "text": "점점 느려짐",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_tempo_faster": {
+      "text": "점점 빨라짐",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_tempo_steady": {
+      "text": "일정함",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_camera_permission": {
+      "text": "카메라 권한이 필요합니다. 앱 설정에서 권한을 허용해 주세요.",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_share_opened": {
+      "text": "공유 화면 열림",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_gallery_saved": {
+      "text": "갤러리에 저장됨",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_export_failed": {
+      "text": "이미지 내보내기 실패",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_title_done": {
+      "text": "%1$s 완료",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_pr_count": {
+      "text": "최고 기록 %1$d개",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_exercise_best": {
+      "text": "%1$d세트 · 최고 %2$s",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_tempo_per_rep": {
+      "text": " %1$s/회",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_export_overview": {
+      "text": "%1$d분 · %2$skg · %3$d세트",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_previous": {
+      "text": "이전",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_weight_pr": {
+      "text": "최고 중량 갱신 · %1$s",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_tempo_seconds": {
+      "text": "%1$s초",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_tempo_late": {
+      "text": "후반 %1$+d%%",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_muscle_previous": {
+      "text": "%1$s 세트 %2$s→%3$s",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_muscle_sets": {
+      "text": "%1$s %2$s세트",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_muscle_first": {
+      "text": " · 첫 기록",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_muscle_history_unknown": {
+      "text": " · 이전 기록 불명확",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_muscle_intensity": {
+      "text": " · 강도 %1$s%%",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_muscle_compared": {
+      "text": " (%1$d/%2$d종목)",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_muscle_compare_unavailable": {
+      "text": " · 강도 비교 불가",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_muscle_new": {
+      "text": " · 새 종목 %1$d개",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_value_seconds": {
+      "text": "%1$s초",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_weight_reps": {
+      "text": "%1$skg × %2$s회",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_unchanged": {
+      "text": "유지",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_first": {
+      "text": "첫 기록",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_1rm": {
+      "text": "추정 1RM %1$skg",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_1rm_change": {
+      "text": "추정 1RM %1$s → %2$skg",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_approx_kcal": {
+      "text": "약 %1$dkcal",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_vitals": {
+      "text": "평균 심박 %1$s · 최고 %2$s · %3$s",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_camera_open_failed": {
+      "text": "카메라 열기 실패",
+      "scope": "phone",
+      "context": "Result photo and sharing"
+    },
+    "result_camera_save": {
+      "text": "사진 저장",
+      "scope": "phone",
+      "context": "Result photo and sharing"
+    },
+    "result_instagram": {
+      "text": "인스타 스토리",
+      "scope": "phone",
+      "context": "Result photo and sharing"
+    },
+    "result_kakao": {
+      "text": "카카오톡",
+      "scope": "phone",
+      "context": "Result photo and sharing"
+    },
+    "result_more": {
+      "text": "더보기",
+      "scope": "phone",
+      "context": "Result photo and sharing"
+    },
+    "result_camera_shot_failed": {
+      "text": "촬영 실패",
+      "scope": "phone",
+      "context": "Result photo and sharing"
+    },
+    "result_photo_save_failed": {
+      "text": "사진 저장 실패",
+      "scope": "phone",
+      "context": "Result photo and sharing"
+    },
+    "result_share_failed": {
+      "text": "공유 앱 열기 실패",
+      "scope": "phone",
+      "context": "Result photo and sharing"
+    },
+    "result_image_failed": {
+      "text": "이미지 생성 실패",
+      "scope": "phone",
+      "context": "Result photo and sharing"
+    },
+    "result_photo_volume_sets": {
+      "text": "%1$skg · %2$d세트",
+      "scope": "phone",
+      "context": "Result photo and sharing"
+    },
+    "result_photo_exercise_sets": {
+      "text": "%1$s · %2$d세트",
+      "scope": "phone",
+      "context": "Result photo and sharing"
+    },
+    "result_best_set": {
+      "text": "최고 세트",
+      "scope": "phone",
+      "context": "Result photo and sharing"
+    },
+    "result_image_clip": {
+      "text": "운동 사진",
+      "scope": "phone",
+      "context": "Result photo and sharing"
+    },
+    "result_share_title": {
+      "text": "운동 결과 공유",
+      "scope": "phone",
+      "context": "Result photo and sharing"
+    },
+    "record_previous_weight": {
+      "text": "이전 %1$s%2$s · +%3$s%2$s",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_weight_reps": {
+      "text": "%1$s%2$s회",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_same_weight_pr": {
+      "text": "이 무게 최고 횟수 · 이전 %1$s회",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_1rm_change": {
+      "text": "추정 1RM %1$s → %2$s%3$s",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_volume_change": {
+      "text": "최고 볼륨 %1$s → %2$s%3$s",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_detail_missing": {
+      "text": "이 기록의 상세 결과를 찾지 못했습니다",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_sensor_missing": {
+      "text": "이 운동에 저장된 센서 기록이 없습니다",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_start": {
+      "text": "이 기록으로 운동 시작",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_make_routine": {
+      "text": "이 기록으로 루틴 만들기",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_edit": {
+      "text": "운동 기록 수정",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_export_sensors": {
+      "text": "센서 기록 ZIP 저장",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_delete": {
+      "text": "운동 기록 삭제",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_sets_missing": {
+      "text": "이 기록의 세트 정보를 찾지 못했습니다",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_routine_missing": {
+      "text": "이 기록으로 만들 루틴을 찾지 못했습니다",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_routine_created": {
+      "text": "루틴을 만들었습니다",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_workout_missing": {
+      "text": "이 기록으로 시작할 운동을 찾지 못했습니다",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_no_editable_sets": {
+      "text": "수정할 수 있는 세트가 없습니다",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_hold_edit_unavailable": {
+      "text": "시간 운동 세트는 여기서 수정할 수 없습니다",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_invalid_input": {
+      "text": "입력값을 확인해 주세요",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_edit_done": {
+      "text": "운동 기록 수정 완료",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_edit_failed": {
+      "text": "운동 기록 수정 실패",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_delete_all_confirm": {
+      "text": "모든 운동 기록을 삭제할까요?",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_delete_notice": {
+      "text": "삭제한 기록은 되돌릴 수 없습니다. 기록 비교와 통계에서도 빠집니다.",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_delete_confirm": {
+      "text": "운동 기록을 삭제할까요?",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_delete_done": {
+      "text": "운동 기록 삭제 완료",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_delete_failed": {
+      "text": "운동 기록 삭제 실패",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_result_missing": {
+      "text": "완료된 운동 결과를 찾지 못했습니다. 운동 기록을 확인해 주세요.",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_rep_time_note": {
+      "text": "반복 시간은 워치 움직임을 기준으로 계산합니다.",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_carry_save_failed": {
+      "text": "루틴 저장 설정을 바꾸지 못했습니다",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_edit_action": {
+      "text": "수정하기",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_delete_some_confirm": {
+      "text": "운동 기록 %1$d개를 삭제할까요?",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_delete_all_notice": {
+      "text": "저장된 모든 기록(%1$d개)이 삭제됩니다. ",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_delete_some_done": {
+      "text": "운동 기록 %1$d개 삭제 완료",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_delete_some_failed": {
+      "text": "%1$d개는 삭제하지 못했습니다",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_section_set": {
+      "text": "%1$s · %2$d세트",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_set_with_type": {
+      "text": "%1$d세트 (%2$s)",
+      "scope": "phone",
+      "context": "Record and result presentation"
+    },
+    "record_weight_missing": {
+      "text": "중량 미입력",
+      "scope": "phone",
+      "context": "Record and result presentation"
     }
   },
   "plurals": {

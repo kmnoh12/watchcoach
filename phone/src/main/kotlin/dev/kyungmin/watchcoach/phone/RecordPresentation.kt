@@ -1,5 +1,6 @@
 package dev.kyungmin.watchcoach.phone
 
+import android.content.Context
 import dev.kyungmin.watchcoach.core.RecordHit
 import dev.kyungmin.watchcoach.core.RecordKind
 import dev.kyungmin.watchcoach.core.POUNDS_PER_KG
@@ -10,21 +11,22 @@ import java.util.Locale
 /** Words a broken record for the screen, in the unit the user trains in. */
 object RecordPresentation {
 
-    fun record(name: String, hit: RecordHit, pounds: Boolean): RecordUi {
+    fun record(context: Context, name: String, hit: RecordHit, pounds: Boolean): RecordUi {
         val unit = if (pounds) POUNDS_PER_KG else 1.0
         val suffix = if (pounds) "lb" else "kg"
-        fun weight(kg: Double) = clean(kg * unit)
+        val locale = LocaleFormat.activeLocale(context)
+        fun weight(kg: Double) = LocaleFormat.formatDecimal(kg * unit, locale)
         return when (hit.kind) {
             RecordKind.HEAVIEST_WEIGHT -> RecordUi(name, RecordTier.MAX_WEIGHT, "${weight(hit.value)}$suffix",
-                "이전 ${weight(hit.previous)}$suffix · +${weight(hit.value - hit.previous)}$suffix",
+                context.getString(R.string.record_previous_weight, weight(hit.previous), suffix, weight(hit.value - hit.previous)),
                 value = hit.value * unit, previous = hit.previous * unit)
             RecordKind.SAME_WEIGHT_REPS -> RecordUi(name, RecordTier.REPS,
-                "${hit.weightKg?.let { "${weight(it)}$suffix " }.orEmpty()}${clean(hit.value)}회",
-                "이 무게 최고 횟수 · 이전 ${clean(hit.previous)}회", reps = hit.value.toInt(), previousReps = hit.previous.toInt())
+                context.getString(R.string.record_weight_reps, hit.weightKg?.let { "${weight(it)}$suffix " }.orEmpty(), clean(hit.value)),
+                context.getString(R.string.record_same_weight_pr, clean(hit.previous)), reps = hit.value.toInt(), previousReps = hit.previous.toInt())
             RecordKind.ESTIMATED_ONE_REP_MAX -> RecordUi(name, RecordTier.ESTIMATE,
-                "추정 1RM ${weight(hit.previous)} → ${weight(hit.value)}$suffix", "")
+                context.getString(R.string.record_1rm_change, weight(hit.previous), weight(hit.value), suffix), "")
             RecordKind.BEST_VOLUME -> RecordUi(name, RecordTier.ESTIMATE,
-                "최고 볼륨 ${weight(hit.previous)} → ${weight(hit.value)}$suffix", "")
+                context.getString(R.string.record_volume_change, weight(hit.previous), weight(hit.value), suffix), "")
         }
     }
 

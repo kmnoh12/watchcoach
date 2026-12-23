@@ -1,5 +1,10 @@
 package dev.kyungmin.watchcoach.phone.ui
 
+import dev.kyungmin.watchcoach.phone.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
+import dev.kyungmin.watchcoach.phone.LocaleFormat
+import dev.kyungmin.watchcoach.phone.DisplayLabels
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -85,8 +90,9 @@ private fun TabPage(title: String, right: String, rightIcon: KIcon? = null, righ
             Text(title, color = KColors.White, fontSize = 32.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             if (right.isNotEmpty()) Text(right, color = KColors.Muted, fontSize = 14.sp)
             if (rightIcon != null) {
+                val settingsDescription = stringResource(R.string.cd_settings)
                 if (rightAction == null) KIcon(rightIcon, KColors.Muted, Modifier.padding(start = 4.dp), 22.dp)
-                else Box(Modifier.size(48.dp).clip(KShape.Control).semantics { contentDescription = "설정" }
+                else Box(Modifier.size(48.dp).clip(KShape.Control).semantics { contentDescription = settingsDescription }
                     .tapClickable(rightAction), contentAlignment = Alignment.Center) { KIcon(rightIcon, KColors.White, size = 24.dp) }
             }
         }
@@ -147,6 +153,7 @@ fun RecordsScreen(
     lastResultTitle: String?,
     actions: RecordsActions,
 ) {
+    val locale = LocaleFormat.activeLocale(LocalContext.current)
     var month by remember { mutableStateOf(initialMonth) }
     var selecting by remember { mutableStateOf(false) }
     // A selection belongs to the visible month and never includes hidden rows.
@@ -167,16 +174,19 @@ fun RecordsScreen(
                     .tapClickable { selected = if (allChosen) emptySet() else monthRecords.toSet() },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     RecordSelectionCircle(allChosen)
-                    Text("전체", color = KColors.Soft, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.filter_all), color = KColors.Soft, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
                 }
+                val selectionCount = selected.size.toString()
+                val selectionLabel = stringResource(R.string.records_selected, selectionCount)
                 Text(androidx.compose.ui.text.buildAnnotatedString {
-                    withStyle(androidx.compose.ui.text.SpanStyle(color = KColors.Accent, fontWeight = FontWeight.Medium)) { append("${selected.size}") }
-                    append("개 선택됨")
+                    append(selectionLabel)
+                    val at = selectionLabel.indexOf(selectionCount)
+                    if (at >= 0) addStyle(androidx.compose.ui.text.SpanStyle(color = KColors.Accent, fontWeight = FontWeight.Medium), at, at + selectionCount.length)
                 }, color = KColors.White, fontSize = 21.sp, fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.4).sp, maxLines = 1, style = RecordNumerals, modifier = Modifier.weight(1f))
                 Box(Modifier.height(40.dp).tapClickable { selecting = false; selected = emptySet() }
                     .padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
-                    Text("취소", color = KColors.Soft, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.action_cancel), color = KColors.Soft, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 }
                 val canDelete = selected.isNotEmpty()
                 Row(Modifier.height(40.dp).clip(RoundedCornerShape(10.dp))
@@ -186,10 +196,10 @@ fun RecordsScreen(
                     horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     val ink = if (!KTheme.palette.isDark && !canDelete) KColors.Bone else KColors.OnDangerDark.copy(alpha = if (canDelete) 1f else 0.5f)
                     KIcon(KIcon.Trash, ink, size = 18.dp)
-                    Text("삭제", color = ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.action_delete), color = ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
             } else {
-                Text("운동 기록", color = KColors.White, fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp)
+                Text(stringResource(R.string.records_title), color = KColors.White, fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp)
             }
         }
         val swipeStep = with(androidx.compose.ui.platform.LocalDensity.current) { 56.dp.toPx() }
@@ -215,9 +225,9 @@ fun RecordsScreen(
                     }, label = "month") { m ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.Bottom) {
-                        Text("${m.year}년", color = KColors.Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                        Text(stringResource(R.string.records_year, m.year), color = KColors.Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium,
                             style = RecordNumerals, modifier = Modifier.alignByBaseline())
-                        Text("${m.monthValue}월", color = KColors.White, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                        Text(LocaleFormat.formatMonthShort(m.monthValue, locale), color = KColors.White, fontSize = 17.sp, fontWeight = FontWeight.Bold,
                             modifier = Modifier.alignByBaseline())
                     }
                 }
@@ -234,12 +244,12 @@ fun RecordsScreen(
         }
         Row(Modifier.padding(start = 2.dp, top = 24.dp, bottom = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("${month.monthValue}월 기록", color = KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.records_for_month, LocaleFormat.formatMonthShort(month.monthValue, locale)), color = KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text("·", color = KColors.Faint)
-            Text("${monthRecords.size}회", color = KColors.Soft, fontSize = 14.sp, fontWeight = FontWeight.Medium, style = RecordNumerals)
+            Text(stringResource(R.string.records_session_count, monthRecords.size), color = KColors.Soft, fontSize = 14.sp, fontWeight = FontWeight.Medium, style = RecordNumerals)
         }
         if (monthRecords.isEmpty()) {
-            Text(if (records.isEmpty()) "아직 기록 없음" else "이 달 기록 없음", color = KColors.Muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 18.dp))
+            Text(if (records.isEmpty()) stringResource(R.string.records_empty) else stringResource(R.string.records_month_empty), color = KColors.Muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 18.dp))
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             monthRecords.forEach { record ->
@@ -268,8 +278,9 @@ private fun RecordSelectionCircle(checked: Boolean) {
 
 @Composable
 private fun MonthArrow(icon: KIcon, onClick: () -> Unit) {
+    val description = if (icon == KIcon.Back) stringResource(R.string.cd_prev_month) else stringResource(R.string.cd_next_month)
     Box(Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)).background(KColors.SurfaceRaised)
-        .semantics { contentDescription = if (icon == KIcon.Back) "이전 달" else "다음 달" }
+        .semantics { contentDescription = description }
         .pressable(onClick), contentAlignment = Alignment.Center) {
         KIcon(icon, KColors.Soft, size = 17.dp)
     }
@@ -341,7 +352,7 @@ private fun CalendarGrid(month: YearMonth, records: List<WorkoutRecord>) {
     val cells: List<Int?> = List(month.atDay(1).dayOfWeek.value % 7) { null } + (1..month.lengthOfMonth()).toList()
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(Modifier.fillMaxWidth()) {
-            listOf("일", "월", "화", "수", "목", "금", "토").forEach {
+            LocaleFormat.calendarWeekdaysSundayFirst(LocaleFormat.activeLocale(LocalContext.current)).forEach {
                 Text(it, color = KColors.Muted, fontSize = 11.sp, fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.Center, modifier = Modifier.weight(1f).padding(top = 6.dp, bottom = 5.dp))
             }
@@ -418,6 +429,8 @@ private fun CalendarGrid(month: YearMonth, records: List<WorkoutRecord>) {
 
 @Composable
 private fun RecordCard(record: WorkoutRecord, selecting: Boolean, checked: Boolean, onMenu: () -> Unit, onLongClick: () -> Unit, onClick: () -> Unit) {
+    val locale = LocaleFormat.activeLocale(LocalContext.current)
+    val menuDescription = stringResource(R.string.cd_record_menu, record.title)
     val date = LocalDate.parse(record.date)
     val shape = RoundedCornerShape(14.dp)
     Row(Modifier.fillMaxWidth().testTag("record-${record.sessionId ?: record.date}")
@@ -443,22 +456,22 @@ private fun RecordCard(record: WorkoutRecord, selecting: Boolean, checked: Boole
         Column(Modifier.size(48.dp, 52.dp).clip(RoundedCornerShape(10.dp)).background(KColors.RecordTile),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Text("${date.dayOfMonth}", color = KColors.Accent, fontSize = 20.sp, fontWeight = FontWeight.Medium, style = RecordNumerals)
-            Text(listOf("월", "화", "수", "목", "금", "토", "일")[date.dayOfWeek.value - 1],
+            Text(LocaleFormat.weekdayShorts(locale)[date.dayOfWeek.value - 1],
                 color = KColors.RecordTileSoft, fontSize = 11.sp, fontWeight = FontWeight.Medium)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(record.title, color = KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp,
                 maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            Text("${record.minutes}분 · ${record.sets}세트", color = KColors.Soft, fontSize = 13.sp, maxLines = 2, style = RecordNumerals)
+            Text(stringResource(R.string.records_duration_sets, record.minutes, record.sets), color = KColors.Soft, fontSize = 13.sp, maxLines = 2, style = RecordNumerals)
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(androidx.compose.ui.text.buildAnnotatedString {
-                append(volumeText(record.volumeKg, record.volumeKnown))
+                append(volumeText(record.volumeKg, record.volumeKnown, locale))
                 withStyle(androidx.compose.ui.text.SpanStyle(color = KColors.Muted, fontSize = 12.sp, fontWeight = FontWeight.Normal)) { append(" kg") }
             }, color = KColors.White, fontSize = 17.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.2).sp, style = RecordNumerals)
-            Text("볼륨", color = KColors.Muted, fontSize = 12.sp)
+            Text(stringResource(R.string.stats_volume), color = KColors.Muted, fontSize = 12.sp)
         }
-        if (!selecting) Box(Modifier.size(30.dp, 40.dp).semantics { contentDescription = "${record.title} 메뉴" }.pressable(onMenu),
+        if (!selecting) Box(Modifier.size(30.dp, 40.dp).semantics { contentDescription = menuDescription }.pressable(onMenu),
             contentAlignment = Alignment.Center) { KIcon(KIcon.Dots, KColors.Muted, size = 20.dp) }
     }
 }
@@ -489,6 +502,7 @@ private fun StatsPanel(title: String, content: @Composable () -> Unit) {
 
 @Composable
 fun StatsScreen(ui: StatsUi) {
+    val locale = LocaleFormat.activeLocale(LocalContext.current)
     val today = remember(ui) { java.time.Instant.ofEpochMilli(ui.nowMs).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay() }
     var radarDays by remember { mutableStateOf(7) }
     var cumulativeDays by remember { mutableStateOf(0) }
@@ -504,34 +518,34 @@ fun StatsScreen(ui: StatsUi) {
     val selected = remember(ui, today, cumulativeDays) {
         ui.workouts.filter { dev.kyungmin.watchcoach.core.StatsAnalytics.inPeriod(it.epochDay, today, cumulativeDays) }
     }
-    TabPage("통계", ui.monthLabel) {
-        StatsPanel("이번 주 볼륨") {
+    TabPage(stringResource(R.string.stats_title), ui.monthLabel) {
+        StatsPanel(stringResource(R.string.stats_week_volume)) {
             StatsWeekSummary(week, lastWeek)
             StatsWeekChart(week, lastWeek)
-            StatsLegend("이번 주", "지난주")
+            StatsLegend(stringResource(R.string.stats_this_week), stringResource(R.string.stats_last_week))
         }
-        StatsPanel("근육 피로도") { StatsFatigue(ui) }
-        StatsHeading("부위별 볼륨", radarDays, { radarDays = it })
+        StatsPanel(stringResource(R.string.stats_fatigue)) { StatsFatigue(ui) }
+        StatsHeading(stringResource(R.string.stats_body_volume), radarDays, { radarDays = it })
         StatsRadarChart(current, previous, radarDays != 0)
-        StatsLegend(if (radarDays == 0) "전체 기간" else "이번 기간", if (radarDays == 0) null else "직전 기간")
-        StatsHeading("새 기록")
+        StatsLegend(if (radarDays == 0) stringResource(R.string.stats_all_period) else stringResource(R.string.stats_current_period), if (radarDays == 0) null else stringResource(R.string.stats_previous_period))
+        StatsHeading(stringResource(R.string.stats_new_records))
         StatsRecords(records, ui.names, today)
-        StatsHeading("누적 기록", cumulativeDays, { cumulativeDays = it })
-        val totals = remember(selected) {
+        StatsHeading(stringResource(R.string.stats_cumulative), cumulativeDays, { cumulativeDays = it })
+        val totals = run {
             listOf(
-                "${statsNumber(selected.size.toDouble())}회" to "운동",
-                "${statsNumber(selected.sumOf { it.minutes.toLong() }.toDouble())}분" to "총 시간",
-                "${statsNumber(selected.sumOf { it.sets.toLong() }.toDouble())}세트" to "총 세트",
-                "${statsNumber(selected.sumOf { it.volumeKg })}kg" to "총 볼륨",
+                stringResource(R.string.stats_count_workouts, statsNumber(selected.size.toDouble(), locale)) to stringResource(R.string.stats_workouts),
+                stringResource(R.string.stats_count_minutes, statsNumber(selected.sumOf { it.minutes.toLong() }.toDouble(), locale)) to stringResource(R.string.stats_total_time),
+                stringResource(R.string.stats_count_sets, statsNumber(selected.sumOf { it.sets.toLong() }.toDouble(), locale)) to stringResource(R.string.stats_total_sets),
+                "${statsNumber(selected.sumOf { it.volumeKg }, locale)}kg" to stringResource(R.string.stats_total_volume),
             )
         }
         MetricGrid(totals)
         HairlineRule()
-        StatsHeading("루틴별 세트", trailing = if (cumulativeDays == 0) "전체" else "최근 ${cumulativeDays}일")
+        StatsHeading(stringResource(R.string.stats_routine_sets), trailing = if (cumulativeDays == 0) stringResource(R.string.filter_all) else stringResource(R.string.stats_recent_days, cumulativeDays))
         remember(selected) { dev.kyungmin.watchcoach.core.WorkoutStats.byTitle(selected) }.forEach { (title, sets) ->
             Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, color = KColors.Soft, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                Text("${statsNumber(sets.toDouble())}세트", color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.stats_count_sets, statsNumber(sets.toDouble(), locale)), color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             }
             HairlineRule()
         }

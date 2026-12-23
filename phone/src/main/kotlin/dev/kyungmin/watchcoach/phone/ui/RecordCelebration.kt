@@ -1,5 +1,7 @@
 package dev.kyungmin.watchcoach.phone.ui
 
+import dev.kyungmin.watchcoach.phone.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -112,12 +114,12 @@ private fun HeaviestRecord(record: RecordUi, modifier: Modifier, compact: Boolea
             }
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("이전", color = KColors.Muted, fontSize = 11.sp, modifier = Modifier.width(46.dp), textAlign = TextAlign.Center)
-                Text("오늘", color = KColors.Sage, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(46.dp), textAlign = TextAlign.Center)
+                Text(stringResource(R.string.result_previous), color = KColors.Muted, fontSize = 11.sp, modifier = Modifier.width(46.dp), textAlign = TextAlign.Center)
+                Text(stringResource(R.string.stats_today), color = KColors.Sage, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(46.dp), textAlign = TextAlign.Center)
             }
         }
         Column(Modifier.padding(bottom = 22.dp)) {
-            Text("최고 중량 갱신 · ${record.name}", color = KColors.Soft, fontSize = 12.sp)
+            Text(stringResource(R.string.result_weight_pr, record.name), color = KColors.Soft, fontSize = 12.sp)
             Spacer(Modifier.height(2.dp))
             Text(unitSmall(record.headline), color = KColors.White, fontSize = if (compact) 30.sp else 40.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.5).sp)
             Text(record.detail, color = KColors.Sage, fontSize = 14.sp, fontWeight = FontWeight.Medium)

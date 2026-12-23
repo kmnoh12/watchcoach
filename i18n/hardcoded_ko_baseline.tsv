@@ -462,15 +462,10 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	$exerciseN
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	$status · 보정 저장됨
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	${...} 3D 동작
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	${...} · ${...}/${...}세트
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	${...} · ${...}세트
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	2	${...} · ${...}세트 · 총 ${...}
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	${...} 삭제 완료
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	${...}(으)로 변경 완료
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	${...}kg × ${...}회
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	${...}개는 삭제하지 못했습니다
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	${...}분 · ${...}세트
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	${...}세트
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	${...}월
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	${...}월 ${...}일
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	20초 동안 워치 기록을 받지 못했습니다 · 연결을 확인하고 다시 보정해 주세요
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	Watch8 연결됨
@@ -495,15 +490,11 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	되돌리�
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	루틴 복구 실패
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	2	루틴 이름
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	루틴 이름 수정
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	루틴 저장 설정을 바꾸지 못했습니다
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	2	루틴·운동 저장 실패. 이전 저장 데이터는 유지됩니다.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	루틴을 만들었습니다
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	루틴을 불러오지 못했습니다. 기존 저장 파일은 유지하며 덮어쓰지 않습니다.
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	2	맨몸
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	머신
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	모든 운동 기록을 삭제할까요?
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	2	바벨
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	반복 시간은 워치 움직임을 기준으로 계산합니다.
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	백 스쿼트
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	보정 설정 저장 완료 · 감지 ${...}회
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	보정 실패 · 다시 촬영
@@ -513,46 +504,31 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	보정 전
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	2	보정 종료·저장
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	보정된 기록 삭제
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	사용자 정의
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	4	삭제
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	2	삭제
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	삭제 완료
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	삭제하면 이 운동은 일반 기준으로 측정됩니다.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	2	삭제한 기록은 되돌릴 수 없습니다. 기록 비교와 통계에서도 빠집니다.
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	상세 보기
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	2	새 루틴
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	선택 운동
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	세트 완료 · ${...}
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	2	센서 기록 ZIP 저장
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	센서 기록 저장 실패. 저장 위치를 바꿔 다시 시도해 주세요.
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	센서 원본 검증 실패 · 재전송 대기
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	센서 원본 저장 완료 · 분석 중
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	센서 원본 저장 완료 · 분석만 실패
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	수동 기록만
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	수정하기
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	수정할 수 있는 세트가 없습니다
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	순서 변경 완료
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	슈퍼세트 설정
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	스미스 스쿼트
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	스쿼트
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	시간 운동
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	시간 운동 세트는 여기서 수정할 수 없습니다
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	2	시작
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	실제 횟수를 폰이나 워치에서 입력해 주세요. 손목 신호로 횟수·다리 자세를 판정하지 않습니다.
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	2	오늘
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	완료된 운동 결과를 찾지 못했습니다. 운동 기록을 확인해 주세요.
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	완료한 ${...}세트를 기록으로 저장할 수 있습니다.
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	완료한 세트가 없어 저장할 기록이 없습니다.
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	완료한 세트가 있는 운동은 대체할 수 없습니다
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	완료한 세트가 있는 운동은 삭제할 수 없습니다
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	운동
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	운동 기록 ${...}개 삭제 완료
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	운동 기록 ${...}개를 삭제할까요?
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	운동 기록 삭제
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	운동 기록 삭제 실패
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	운동 기록 삭제 완료
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	2	운동 기록 수정
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	운동 기록 수정 실패
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	운동 기록 수정 완료
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	운동 기록을 삭제할까요?
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	운동 대체\n${...}
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	운동 메뉴
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	운동 애니메이션
@@ -577,20 +553,11 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	원본 저
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	원본 저장됨 · 보정 처리 중
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	원본을 폰으로 전송 중…
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	유효 반복 ${...}회로 프로필 미생성 · 다시 보정해 주세요
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	이 기록으로 루틴 만들기
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	이 기록으로 만들 루틴을 찾지 못했습니다
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	이 기록으로 시작할 운동을 찾지 못했습니다
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	이 기록으로 운동 시작
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	이 기록의 상세 결과를 찾지 못했습니다
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	3	이 기록의 세트 정보를 찾지 못했습니다
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	이 운동 센서 기록 ${...}개 저장 완료. 저장한 ZIP 파일을 채팅에 첨부해 주세요.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	이 운동에 저장된 센서 기록이 없습니다
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	입력값을 확인해 주세요
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	자연스러운 왕복 $reps/5회
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	자유운동
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	잠시 후 다시 열어 주세요.
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	저장
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	저장된 모든 기록(${...}개)이 삭제됩니다. 
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	저장된 세트 구성 읽기 실패 · 현재 운동은 유지 중
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	전신 촬영
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	전체
@@ -600,7 +567,7 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	2	초
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	촬영하여 보정
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	최고 볼륨
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	최고 중량
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	3	취소
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	취소
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	커스텀
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	커스텀 운동 추가
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	프런트 스쿼트
@@ -734,26 +701,12 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ProbeActivity.kt	1	화면 �
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ProgressionPlanStore.kt	2	맨몸
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ProgressionPlanStore.kt	1	어시스트
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ProgressionPlanStore.kt	1	어시스티드
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/RecordPresentation.kt	1	${...}${...}회
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/RecordPresentation.kt	1	이 무게 최고 횟수 · 이전 ${...}회
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/RecordPresentation.kt	1	이전 ${...}$suffix · +${...}$suffix
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/RecordPresentation.kt	1	최고 볼륨 ${...} → ${...}$suffix
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/RecordPresentation.kt	1	추정 1RM ${...} → ${...}$suffix
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ResultImageExport.kt	1	/워치코치
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ResultImageExport.kt	1	운동
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ResultImageExport.kt	2	운동 결과 공유
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ResultImageExport.kt	2	운동 사진
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ResultImageExport.kt	1	워치코치-$safe-${...}
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ResultTextExport.kt	1	${...}분 · ${...}세트
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ResultTextExport.kt	1	${...}세트
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ResultTextExport.kt	1	${...}세트 (${...})
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ResultTextExport.kt	1	${...}회
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ResultTextExport.kt	1	/워치코치
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ResultTextExport.kt	1	시간 미입력
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ResultTextExport.kt	2	운동
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ResultTextExport.kt	1	운동
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ResultTextExport.kt	1	워치코치-$title-${...}.txt
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ResultTextExport.kt	1	중량 미입력
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ResultTextExport.kt	1	횟수 미입력
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/RoutineLibraryStore.kt	1	기타
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/SetAnalysisStore.kt	1	${...}회
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/SetAnalysisStore.kt	1	${...}회 · 손목 신호의 완전한 왕복 구간
@@ -1302,54 +1255,6 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/CalibrationResultScreen.k
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/CalibrationResultScreen.kt	1	폰 횟수 재분석에서 마지막 후보가 다른 반복보다 느리고 약하게 나왔습니다. 시계를 본 동작인지 영상으로 확인해 주세요. 이 알림은 구간 비교와 별도 분석입니다.
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/CalibrationResultScreen.kt	1	확인한 횟수
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/CalibrationResultScreen.kt	1	횟수 저장
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	 ${...}/회
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	 최고
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	${...} 완료
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	${...}\n${...}\n${...}분 · ${...}kg · ${...}세트\n
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	${...}세트
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	${...}세트 · 최고 ${...}
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	kg|회|초|×
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	갤러리에 저장됨
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	거울 앞 촬영 시 오늘 기록 포함
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	공유
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	공유 화면 열림
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	그래프용 심박 데이터 부족
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	2	내보내기
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	다른 루틴 기준
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	다시 시도
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	닫기
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	2	루틴 저장
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	부위 비교 자료 없음
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	부위별 유효 세트 · 종목별 지난 기록과 비교
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	2	분
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	사진 찍어 공유
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	사진에 저장
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	상세형
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	2	세트
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	소모 칼로리
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	오운완 사진 남기기
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	요약형
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	운동 기록 불러오기 실패
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	운동 기록 불러오는 중
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	2	운동 시간
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	2	이미지 내보내기 실패
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	일정함
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	저장됨
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	점점 느려짐
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	점점 빨라짐
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	종목
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	처리 중
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	2	총 볼륨
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	최고 기록
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	최고 기록 ${...}개
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	최고 세트
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	최고 심박수
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	카메라 권한이 필요합니다. 앱 설정에서 권한을 허용해 주세요.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	카메라 열기
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	텍스트 복사
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	평균 반복 시간
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	평균 심박수
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	확인
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseBrowser.kt	1	기타
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseBrowser.kt	1	덤벨
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseBrowser.kt	1	맨몸
@@ -1407,44 +1312,7 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ProfileEditor.kt	1	키 (c
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RecordActions.kt	1	저장
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RecordActions.kt	1	취소
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RecordActions.kt	1	회
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RecordCelebration.kt	1	오늘
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RecordCelebration.kt	1	이전
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RecordCelebration.kt	1	최고 중량 갱신 · ${...}
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultCameraView.kt	2	${...} · ${...}세트
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultCameraView.kt	2	${...}kg · ${...}세트
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultCameraView.kt	1	갤러리에 저장됨
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultCameraView.kt	1	공유 앱 열기 실패
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultCameraView.kt	1	더보기
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultCameraView.kt	2	분
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultCameraView.kt	1	사진 저장
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultCameraView.kt	1	사진 저장 실패
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultCameraView.kt	1	이미지 생성 실패
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultCameraView.kt	1	인스타 스토리
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultCameraView.kt	2	촬영 실패
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultCameraView.kt	1	카메라 열기 실패
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultCameraView.kt	1	카카오톡
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	1	 ${...}세트
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	1	 ($compared/${...}종목)
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	1	 · 강도 
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	1	 · 강도 비교 불가
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	1	 · 새 종목 ${...}개
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	1	 · 이전 기록 불명확
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	1	 · 첫 기록
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	1	 세트 ${...}→${...}
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	1	${...}kg × ${...}회
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	1	${...}초
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	1	%.1f초
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	1	년 
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	1	부위 비교 자료 없음
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	1	약 ${...}kcal
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	2	유지
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	1	첫 기록
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	1	초
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	1	추정 1RM ${...} → ${...}kg
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	1	추정 1RM ${...}kg
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	1	평균 심박 ${...} · 최고 ${...} · ${...}
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	1	회
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	1	후반 %+d%%
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	1	${...}초
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	1	10회를 다 채운 날이 2번 이어진 때
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	1	10회를 다 채운 첫날
@@ -1480,65 +1348,18 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	1	천�
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	2	측정 보정 적용
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	1	화면 테마
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	 어깨
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	${...} kg 감소
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	${...} kg 증가
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	${...}시간 
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	${...}일
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	${...}일 
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	${...}일 전
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	+${...}kg·회
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	+${...}회
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	, 직전 기간 ${...}kg
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	4일 뒤
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	4일 전
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	광배근
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	근육 피로도 3D 인체, 두 모델을 각각 좌우로 회전
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	대원근
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	동일
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	뒤
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	모두 회복
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	부위별 볼륨. 
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	시각, 지금 기준 앞뒤 4일을 3시간 간격으로
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	아직 새 기록 없음
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	어깨
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	오늘
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	요일별 누적 볼륨. 이번 주 ${...}kg. 지난주 ${...}kg
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	전
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	전체
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	3	지금
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	지난주 ${...}요일까지 대비  $comparison
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	회복 중 · 
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	${...} 메뉴
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	${...}년
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	${...}로 업데이트 완료
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	${...}분
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	${...}분 · ${...}세트
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	2	${...}세트
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	${...}월
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	${...}월 기록
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	2	${...}회
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	개 선택됨
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	근육 피로도
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	2	금
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	기기
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	기록은 로그인 없이 이 폰에만 저장됩니다.\n센서 기록은 운동과 보정 중에만 켜집니다.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	누적 기록
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	다음 달
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	루틴별 세트
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	메뉴
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	2	목
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	2	미확인
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	볼륨
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	부위별 볼륨
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	삭제
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	새 기록
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	설정
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	설치
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	설치 중
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	손등 쪽
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	손바닥 쪽
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	2	수
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	아직 기록 없음
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	앱
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	업데이트
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	2	업데이트 확인
@@ -1547,34 +1368,13 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	업데이
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	연결 안 됨
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	오른손
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	왼손
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	운동
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	운동 기록
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	운동 전 측정·보정을 해 두면\n내 동작에 맞춰 횟수를 세어 줍니다.
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	2	워치
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	워치를 손목에 단단히 고정하면\n센서가 움직임을 더 정확하게 읽습니다.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	2	월
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	이 달 기록 없음
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	이번 기간
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	이번 주
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	이번 주 볼륨
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	이전 ${...}
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	이전 달
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	2	일
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	2	전체
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	전체 기간
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	지난주
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	직전 기간
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	총 볼륨
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	총 세트
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	총 시간
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	최근 ${...}일
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	최신 버전 확인
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	취소
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	2	토
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	통계
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	폰
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	현재 버전
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	2	화
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	2	확인 전
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	3	확인 중
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	확인한 착용 손

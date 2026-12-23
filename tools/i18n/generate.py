@@ -34,7 +34,7 @@ def xml_escape(text: str) -> str:
     s = s.replace('\\', '\\\\').replace('\n', '\\n').replace("'", "\\'").replace('"', '\\"')
     if s.startswith('?') or s.startswith('@'):
         s = '\\' + s
-    if s != s.strip():
+    if s != s.strip() or "  " in s:
         s = f'"{s}"'
     return s
 

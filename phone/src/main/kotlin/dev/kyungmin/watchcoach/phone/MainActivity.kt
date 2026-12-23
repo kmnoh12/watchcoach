@@ -1216,7 +1216,7 @@ class MainActivity : ComponentActivity() {
     private fun openRecordResult(record: WorkoutRecord) {
         val result = runCatching { loadRecordResult(record) }.getOrNull()
         if (result == null) {
-            Toast.makeText(this, "이 기록의 상세 결과를 찾지 못했습니다", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.record_detail_missing), Toast.LENGTH_SHORT).show()
             return
         }
         showWorkoutResult(result)
@@ -1239,7 +1239,7 @@ class MainActivity : ComponentActivity() {
     private fun exportSessionSensorLogs(sessionId: String?, title: String) {
         val count = sessionId?.let { CaptureInbox(applicationContext, getSharedPreferences("wear-sync", MODE_PRIVATE)).captureIds(it).size } ?: 0
         if (sessionId == null || count == 0) {
-            Toast.makeText(this, "이 운동에 저장된 센서 기록이 없습니다", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.record_sensor_missing), Toast.LENGTH_SHORT).show()
             return
         }
         sensorExportSessionId = sessionId
@@ -1258,7 +1258,7 @@ class MainActivity : ComponentActivity() {
         showSheet { dismiss ->
             RecordMenuSheet(
                 "${record.title} · ${record.date.replace("-", ".")}",
-                listOf(RecordMenuItem("이 기록으로 운동 시작"), RecordMenuItem("이 기록으로 루틴 만들기"), RecordMenuItem("운동 기록 수정"), RecordMenuItem("센서 기록 ZIP 저장"), RecordMenuItem("운동 기록 삭제", destructive = true)),
+                listOf(RecordMenuItem(getString(R.string.record_start)), RecordMenuItem(getString(R.string.record_make_routine)), RecordMenuItem(getString(R.string.record_edit)), RecordMenuItem(getString(R.string.record_export_sensors)), RecordMenuItem(getString(R.string.record_delete), destructive = true)),
             ) { index ->
                 dismiss()
                 when (index) {
@@ -1276,12 +1276,12 @@ class MainActivity : ComponentActivity() {
     private fun createRoutineFromRecord(record: WorkoutRecord) {
         val evidence = recordEvidence(record)
         if (evidence == null) {
-            Toast.makeText(this, "이 기록의 세트 정보를 찾지 못했습니다", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.record_sets_missing), Toast.LENGTH_SHORT).show()
             return
         }
         val exercises = routineExercisesFromSnapshot(evidence.snapshot, ::newRoutineExercise)
         if (exercises.isEmpty()) {
-            Toast.makeText(this, "이 기록으로 만들 루틴을 찾지 못했습니다", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.record_routine_missing), Toast.LENGTH_SHORT).show()
             return
         }
         val routine = WorkoutRoutine(
@@ -1294,19 +1294,19 @@ class MainActivity : ComponentActivity() {
         if (!saveRoutineLibrary(routines + routine)) return
         routines += routine
         selectedRoutine = routine
-        Toast.makeText(this, "루틴을 만들었습니다", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, getString(R.string.record_routine_created), Toast.LENGTH_SHORT).show()
         showRoutine(routine)
     }
 
     private fun startWorkoutFromRecord(record: WorkoutRecord) {
         val evidence = recordEvidence(record)
         if (evidence == null) {
-            Toast.makeText(this, "이 기록의 세트 정보를 찾지 못했습니다", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.record_sets_missing), Toast.LENGTH_SHORT).show()
             return
         }
         val exercises = routineExercisesFromSnapshot(evidence.snapshot, ::newRoutineExercise)
         if (exercises.isEmpty()) {
-            Toast.makeText(this, "이 기록으로 시작할 운동을 찾지 못했습니다", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.record_workout_missing), Toast.LENGTH_SHORT).show()
             return
         }
         val muscles = exercises.map { it.exercise.muscles }.distinct().joinToString("·")
@@ -1316,7 +1316,7 @@ class MainActivity : ComponentActivity() {
     private fun showRecordEditor(record: WorkoutRecord, afterChange: () -> Unit) {
         val evidence = recordEvidence(record)
         if (evidence == null) {
-            Toast.makeText(this, "이 기록의 세트 정보를 찾지 못했습니다", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.record_sets_missing), Toast.LENGTH_SHORT).show()
             return
         }
         val done = evidence.snapshot.plannedSets.filter { it.completed }
@@ -1324,7 +1324,7 @@ class MainActivity : ComponentActivity() {
         val editable = done.filter { it.exerciseKind != dev.kyungmin.watchcoach.core.ExerciseKind.HOLD }
             .sortedWith(compareBy({ it.exerciseIndex }, { it.setIndex }))
         if (editable.isEmpty()) {
-            Toast.makeText(this, "수정할 수 있는 세트가 없습니다", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.record_no_editable_sets), Toast.LENGTH_SHORT).show()
             return
         }
         // The record page shows pounds for any workout with an exercise finished in lb.
@@ -1335,29 +1335,29 @@ class MainActivity : ComponentActivity() {
         }
         val rows = editable.flatMap {
             listOfNotNull(RecordEditRow(
-                it.exerciseIndex, it.setIndex, it.exerciseName.ifBlank { it.exerciseId }, "${it.setIndex + 1}세트",
+                it.exerciseIndex, it.setIndex, it.exerciseName.ifBlank { it.exerciseId }, getString(R.string.unit_sets_format, it.setIndex + 1),
                 showsWeight = it.weightKg != null,
                 weight = it.weightKg?.let { kg -> recordEditWeightText(kg, rowPounds(it.exerciseId)) }.orEmpty(),
                 reps = it.performedReps?.toString().orEmpty(),
                 usePounds = rowPounds(it.exerciseId),
             ), otherSideEditRow(it))
         }
-        val note = if (editable.size < done.size) "시간 운동 세트는 여기서 수정할 수 없습니다" else null
+        val note = if (editable.size < done.size) getString(R.string.record_hold_edit_unavailable) else null
         showSheet { dismiss ->
-            RecordEditSheet("운동 기록 수정", rows, note, onCancel = dismiss, onSave = {
+            RecordEditSheet(getString(R.string.record_edit), rows, note, onCancel = dismiss, onSave = {
                 val edits = dev.kyungmin.watchcoach.phone.ui.recordEdits(rows)
                 if (edits == null) {
-                    Toast.makeText(this, "입력값을 확인해 주세요", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, getString(R.string.record_invalid_input), Toast.LENGTH_SHORT).show()
                     return@RecordEditSheet
                 }
                 dismiss()
                 if (edits.isEmpty()) return@RecordEditSheet
                 if (FinishedWorkoutStore(this).editSets(evidence.snapshot.sessionId, edits)) {
                     historyCache = null
-                    Toast.makeText(this, "운동 기록 수정 완료", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, getString(R.string.record_edit_done), Toast.LENGTH_SHORT).show()
                     afterChange()
                 } else {
-                    Toast.makeText(this, "운동 기록 수정 실패", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, getString(R.string.record_edit_failed), Toast.LENGTH_SHORT).show()
                 }
             })
         }
@@ -1423,17 +1423,17 @@ class MainActivity : ComponentActivity() {
         if (records.isEmpty()) return
         showPopup { dismiss ->
             ConfirmDialog(
-                title = if (all) "모든 운동 기록을 삭제할까요?" else "운동 기록 ${records.size}개를 삭제할까요?",
-                message = (if (all) "저장된 모든 기록(${records.size}개)이 삭제됩니다. " else "") +
-                    "삭제한 기록은 되돌릴 수 없습니다. 기록 비교와 통계에서도 빠집니다.",
-                negative = "취소",
-                positive = "삭제",
+                title = if (all) getString(R.string.record_delete_all_confirm) else getString(R.string.record_delete_some_confirm, records.size),
+                message = (if (all) getString(R.string.record_delete_all_notice, records.size) else "") +
+                    getString(R.string.record_delete_notice),
+                negative = getString(R.string.action_cancel),
+                positive = getString(R.string.action_delete),
                 dismiss = dismiss,
             ) {
                 val removedDays = mutableMapOf<String, MutableSet<Long>>()
                 val failed = records.count { !deleteRecordNow(it, removedDays) }
                 afterRecordsDeleted(removedDays)
-                Toast.makeText(this, if (failed == 0) "운동 기록 ${records.size}개 삭제 완료" else "${failed}개는 삭제하지 못했습니다", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, if (failed == 0) getString(R.string.record_delete_some_done, records.size) else getString(R.string.record_delete_some_failed, failed), Toast.LENGTH_SHORT).show()
                 afterChange()
             }
         }
@@ -1442,19 +1442,19 @@ class MainActivity : ComponentActivity() {
     private fun confirmDeleteRecord(record: WorkoutRecord, afterChange: () -> Unit) {
         showPopup { dismiss ->
             ConfirmDialog(
-                title = "운동 기록을 삭제할까요?",
-                message = "삭제한 기록은 되돌릴 수 없습니다. 기록 비교와 통계에서도 빠집니다.",
-                negative = "취소",
-                positive = "삭제",
+                title = getString(R.string.record_delete_confirm),
+                message = getString(R.string.record_delete_notice),
+                negative = getString(R.string.action_cancel),
+                positive = getString(R.string.action_delete),
                 dismiss = dismiss,
             ) {
                 val removedDays = mutableMapOf<String, MutableSet<Long>>()
                 if (deleteRecordNow(record, removedDays)) {
                     afterRecordsDeleted(removedDays)
-                    Toast.makeText(this, "운동 기록 삭제 완료", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, getString(R.string.record_delete_done), Toast.LENGTH_SHORT).show()
                     afterChange()
                 } else {
-                    Toast.makeText(this, "운동 기록 삭제 실패", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, getString(R.string.record_delete_failed), Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -1468,7 +1468,7 @@ class MainActivity : ComponentActivity() {
         val id = WorkoutResultIntent.sessionId(request)
         val result = id?.let { runCatching { loadFinishedWorkoutResult(it) }.getOrNull() }
         if (result == null) {
-            Toast.makeText(this, "완료된 운동 결과를 찾지 못했습니다. 운동 기록을 확인해 주세요.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.record_result_missing), Toast.LENGTH_LONG).show()
             return false
         }
         overlays.dismiss()
@@ -1503,21 +1503,21 @@ class MainActivity : ComponentActivity() {
         val sections = result.analyses.values.sortedWith(compareBy<SetAnalysisUi> { it.exerciseName }.thenBy { it.setIndex })
             .mapNotNull { analysis ->
                 val rows = analysis.workoutResultRows()
-                if (rows.isEmpty()) null else ResultSectionUi("${analysis.exerciseName} · ${analysis.setIndex + 1}세트", rows,
+                if (rows.isEmpty()) null else ResultSectionUi(getString(R.string.record_section_set, DisplayLabels.exerciseName(this, analysis.exerciseId, analysis.exerciseName), analysis.setIndex + 1), rows,
                     analysis.motionMetrics?.reps?.map { it.durationMs / 1000.0 }.orEmpty())
             }
         val ui = ResultUi(
             title = result.title,
-            subtitle = "${result.durationMinutes}분 · ${result.completedSets}세트",
+            subtitle = getString(R.string.records_duration_sets, result.durationMinutes, result.completedSets),
             sections = sections,
             records = if (lastWorkoutResult?.sessionId == result.sessionId) lastWorkoutRecords else emptyList(),
-            footnote = "반복 시간은 워치 움직임을 기준으로 계산합니다.",
+            footnote = getString(R.string.record_rep_time_note),
             sessionId = result.sessionId,
             carryOver = if (carryChoiceSessionId == result.sessionId) CarryOverStore(this).carries(result.sessionId) else null,
             onCarryChange = { carry ->
                 CarryOverStore(this).setCarry(result.sessionId, carry).also { saved ->
                     if (saved) { carryHistoryCache = null; applyCarryChoice(result.sessionId, carry) }
-                    else Toast.makeText(this, "루틴 저장 설정을 바꾸지 못했습니다", Toast.LENGTH_SHORT).show()
+                    else Toast.makeText(this, getString(R.string.record_carry_save_failed), Toast.LENGTH_SHORT).show()
                 }
             },
         )
@@ -1529,7 +1529,7 @@ class MainActivity : ComponentActivity() {
                         val record = workoutRecords().firstOrNull { it.sessionId == result.sessionId }
                             ?: WorkoutRecord(LocalDate.now().toString(), result.title, result.durationMinutes, result.completedSets, 0.0, result.sessionId)
                         showSheet { dismiss ->
-                            RecordMenuSheet(result.title, listOf(RecordMenuItem("수정하기"), RecordMenuItem("센서 기록 ZIP 저장"))) { index ->
+                            RecordMenuSheet(result.title, listOf(RecordMenuItem(getString(R.string.record_edit_action)), RecordMenuItem(getString(R.string.record_export_sensors)))) { index ->
                                 dismiss()
                                 if (index == 1) exportSessionSensorLogs(result.sessionId, result.title)
                                 else showRecordEditor(record) {
@@ -2163,7 +2163,7 @@ class MainActivity : ComponentActivity() {
     private var lastWorkoutRecords: List<RecordUi> = emptyList()
 
     private fun recordDisplay(name: String, hit: dev.kyungmin.watchcoach.core.RecordHit, pounds: Boolean): RecordUi =
-        RecordPresentation.record(name, hit, pounds)
+        RecordPresentation.record(this, DisplayLabels.exerciseName(this, hit.exerciseId, name), hit, pounds)
 
     // Record shown for a few seconds after a set. State is per running session so a restart does not replay it.
     private var recordBannerSession: String? = null
@@ -2206,7 +2206,7 @@ class MainActivity : ComponentActivity() {
         val base = recordBase ?: FinishedWorkoutStore(this).historyForRecords().also { recordBase = it }
         val hit = recordTracker.pick(PersonalRecords.detect(base, log)) ?: return
         recordBannerState = RecordBannerUi(++recordBannerSeq,
-            RecordPresentation.record(workout.routine.exercises[exerciseIndex].exercise.name, hit,
+            RecordPresentation.record(this, DisplayLabels.exerciseName(this, workout.routine.exercises[exerciseIndex].exercise), hit,
                 usesPounds(workout, workout.routine.exercises[exerciseIndex].exercise.id)))
         recordBannerAtMs = System.currentTimeMillis()
         val snapshot = workoutSnapshot(workout)
@@ -2265,7 +2265,7 @@ class MainActivity : ComponentActivity() {
         val logs = workoutLogStore.load()
         val catalog = WorkoutData.catalog
         return StatsUi(
-            monthLabel = "${month.monthValue}월",
+            monthLabel = LocaleFormat.formatMonthShort(month.monthValue, LocaleFormat.activeLocale(this)),
             workouts = logs,
             // Whole owned history: the fast cache keeps 20 sessions per routine slot, so 90-day/all-time volume came out
             // short and an evicted best let a lower lift show as a new record.

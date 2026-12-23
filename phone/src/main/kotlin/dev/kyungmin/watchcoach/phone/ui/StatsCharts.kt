@@ -1,5 +1,10 @@
 package dev.kyungmin.watchcoach.phone.ui
 
+import dev.kyungmin.watchcoach.phone.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
+import dev.kyungmin.watchcoach.phone.LocaleFormat
+import dev.kyungmin.watchcoach.phone.DisplayLabels
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.os.Build
@@ -62,7 +67,7 @@ internal fun StatsHeading(title: String, days: Int? = null, onPeriod: (Int) -> U
                     .border(1.dp, if (selected && KTheme.palette.isDark) KColors.Accent else Color.Transparent, KShape.Control)
                     .tapSelectable(selected, role = Role.RadioButton, onClick = { onPeriod(period) })
                     .padding(horizontal = 11.dp, vertical = 7.dp)) {
-                    Text(if (period == 0) "전체" else "${period}일", fontSize = 13.sp,
+                    Text(if (period == 0) stringResource(R.string.filter_all) else stringResource(R.string.stats_days, period), fontSize = 13.sp,
                         color = if (selected) KColors.OnChosen else KColors.Muted,
                         fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal)
                 }
@@ -94,7 +99,7 @@ internal fun StatsFatigue(ui: StatsUi) {
     val fatigue = remember(ui, at) { BodyLoad.fatigueByPartAt(ui.history, ui.weights::get, at) }
     val top = tiredMuscles(fatigue) { dev.kyungmin.watchcoach.phone.DisplayLabels.fatigueMuscle(context, it) }
     val hours = abs(step * 3)
-    val span = (if (hours >= 24) "${hours / 24}일 " else "") + (if (hours % 24 > 0) "${hours % 24}시간 " else "")
+    val span = listOfNotNull(if (hours >= 24) stringResource(R.string.stats_days, hours / 24) else null, if (hours % 24 > 0) stringResource(R.string.stats_hours, hours % 24) else null).joinToString(" ")
     val locale = dev.kyungmin.watchcoach.phone.LocaleFormat.activeLocale(context)
     val date = dev.kyungmin.watchcoach.phone.LocaleFormat.formatFatigueDate(
         Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()),
@@ -111,14 +116,14 @@ internal fun StatsFatigue(ui: StatsUi) {
     if (figure != null) AndroidView(factory = { context -> figure(context).also { (it.parent as? android.view.ViewGroup)?.removeView(it) } },
         update = { it.setFatigue(fatigue) },
         modifier = Modifier.fillMaxWidth().aspectRatio(1.43f).clip(KShape.Panel)
-            .semantics { contentDescription = "근육 피로도 3D 인체, 두 모델을 각각 좌우로 회전" })
+            .semantics { contentDescription = context.getString(R.string.cd_stats_body) })
     else Box(Modifier.fillMaxWidth().aspectRatio(1.43f).clip(KShape.Panel).background(KColors.StatsFigure)) {
         LocalFigurePreview.current?.let { preview -> AndroidView(factory = preview, modifier = Modifier.fillMaxSize()) }
     }
-    Text(if (top.isEmpty()) "모두 회복" else (if (step > 0) "회복 중 · " else "") + top,
+    Text(if (top.isEmpty()) stringResource(R.string.stats_all_recovered) else if (step > 0) stringResource(R.string.stats_recovering, top) else top,
         color = KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
-    Text("$date · " + if (step == 0) "지금" else span + if (step > 0) "뒤" else "전",
+    Text("$date · " + when { step == 0 -> stringResource(R.string.stats_now); step > 0 -> stringResource(R.string.stats_future, span); else -> stringResource(R.string.stats_past, span) },
         color = KColors.Muted, fontSize = 13.sp, textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().padding(top = 3.dp))
     Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -130,12 +135,12 @@ internal fun StatsFatigue(ui: StatsUi) {
                 thumb = { SliderDefaults.Thumb(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, colors = SliderDefaults.colors(thumbColor = KColors.Graphic), thumbSize = androidx.compose.ui.unit.DpSize(4.dp, 24.5.dp)) },
                 track = { state -> SliderDefaults.Track(state, Modifier.height(12.dp), colors = SliderDefaults.colors(thumbColor = KColors.Graphic, activeTrackColor = KColors.Graphic,
                     inactiveTrackColor = KColors.Selected, activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent), thumbTrackGapSize = 3.dp) },
-                modifier = Modifier.fillMaxWidth().height(28.dp).semantics { contentDescription = "시각, 지금 기준 앞뒤 4일을 3시간 간격으로" })
+                modifier = Modifier.fillMaxWidth().height(28.dp).semantics { contentDescription = context.getString(R.string.cd_stats_fatigue_time) })
             Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                listOf("4일 전", "지금", "4일 뒤").forEach { Text(it, color = KColors.Faint, fontSize = 11.sp) }
+                listOf(stringResource(R.string.stats_past, stringResource(R.string.stats_days, 4)), stringResource(R.string.stats_now), stringResource(R.string.stats_future, stringResource(R.string.stats_days, 4))).forEach { Text(it, color = KColors.Faint, fontSize = 11.sp) }
             }
         }
-        Text("지금", color = KColors.Accent, fontSize = 13.sp,
+        Text(stringResource(R.string.stats_now), color = KColors.Accent, fontSize = 13.sp,
             modifier = Modifier.kButton(KColors.Surface)
                 // move() already emits one detent haptic. Keep this button from adding a second tick.
                 .clickable(role = Role.Button) { move(0) }.padding(horizontal = 12.dp, vertical = 7.dp))
@@ -148,15 +153,15 @@ internal fun StatsWeekSummary(current: List<Double>, previous: List<Double>) {
     val locale = dev.kyungmin.watchcoach.phone.LocaleFormat.activeLocale(context)
     val day = current.lastIndex
     val delta = current.last() - previous[day]
-    val weekday = dev.kyungmin.watchcoach.phone.LocaleFormat.weekdayShorts(locale)[day]
+    val weekday = LocaleFormat.weekdayFull(day, locale)
     Text("${statsNumber(current.last(), locale)} kg", color = KColors.White, fontSize = 30.sp,
         fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
     val comparison = when {
-        delta == 0.0 -> "동일"
-        delta > 0 -> "${statsNumber(delta, locale)} kg 증가"
-        else -> "${statsNumber(abs(delta), locale)} kg 감소"
+        delta == 0.0 -> stringResource(R.string.stats_equal)
+        delta > 0 -> stringResource(R.string.stats_increase, statsNumber(delta, locale))
+        else -> stringResource(R.string.stats_decrease, statsNumber(abs(delta), locale))
     }
-    Text("지난주 ${weekday}요일까지 대비  $comparison", color = KColors.Accent, fontSize = 14.sp,
+    Text(stringResource(R.string.stats_week_compare, weekday, comparison), color = KColors.Accent, fontSize = 14.sp,
         modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
 }
 
@@ -206,7 +211,7 @@ internal fun StatsWeekChart(current: List<Double>, previous: List<Double>) {
     val locale = dev.kyungmin.watchcoach.phone.LocaleFormat.activeLocale(context)
     val weekdays = remember(locale) { dev.kyungmin.watchcoach.phone.LocaleFormat.weekdayShorts(locale) }
     Canvas(Modifier.fillMaxWidth().aspectRatio(360f / 190).semantics {
-        contentDescription = "요일별 누적 볼륨. 이번 주 ${current.joinToString { statsNumber(it, locale) }}kg. 지난주 ${previous.joinToString { statsNumber(it, locale) }}kg"
+        contentDescription = context.getString(R.string.cd_stats_week, current.joinToString { statsNumber(it, locale) }, previous.joinToString { statsNumber(it, locale) })
     }) {
         scale(size.width / 360, size.height / 190, Offset.Zero) {
             val max = niceMax(maxOf(current.last(), previous.last()) * 1.05)
@@ -261,9 +266,9 @@ internal fun StatsRadarChart(current: List<Double>, previous: List<Double>, comp
         value
     }
     Canvas(Modifier.fillMaxWidth().aspectRatio(360f / 300).semantics {
-        contentDescription = "부위별 볼륨. " + groupLabels.mapIndexed { i, name ->
-            "$name ${statsNumber(current[i], locale)}kg" + if (compare) ", 직전 기간 ${statsNumber(previous[i], locale)}kg" else ""
-        }.joinToString(". ")
+        contentDescription = context.getString(R.string.cd_stats_radar, groupLabels.mapIndexed { i, name ->
+            "$name ${statsNumber(current[i], locale)}kg" + if (compare) context.getString(R.string.cd_stats_previous_volume, statsNumber(previous[i], locale)) else ""
+        }.joinToString(". "))
     }) {
         scale(size.width / 360, size.height / 300, Offset.Zero) {
             fun point(i: Int, v: Float): Offset {
@@ -294,24 +299,26 @@ internal fun StatsRadarChart(current: List<Double>, previous: List<Double>, comp
 
 @Composable
 internal fun StatsRecords(records: List<StatsAnalytics.Record>, names: Map<String, String>, today: Long) {
-    if (records.isEmpty()) Text("아직 새 기록 없음", color = KColors.Muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 14.dp))
+    val context = LocalContext.current
+    val locale = LocaleFormat.activeLocale(context)
+    if (records.isEmpty()) Text(stringResource(R.string.stats_no_new_records), color = KColors.Muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 14.dp))
     records.forEach { record ->
         val best = record.best; val previous = record.previous
         val kg = requireNotNull(best.weightKg); val oldKg = requireNotNull(previous.weightKg)
         val delta = when {
-            kg == oldKg -> "+${best.reps - previous.reps}회"
-            best.reps == previous.reps -> "+${weightNumber(kg - oldKg)}kg"
-            else -> "+${weightNumber(kg * best.reps - oldKg * previous.reps)}kg·회"
+            kg == oldKg -> stringResource(R.string.stats_pr_reps, best.reps - previous.reps)
+            best.reps == previous.reps -> "+${weightNumber(kg - oldKg, locale)}kg"
+            else -> stringResource(R.string.stats_pr_volume, weightNumber(kg * best.reps - oldKg * previous.reps, locale))
         }
         Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
-                Text(names[record.exerciseId] ?: record.exerciseId, color = KColors.Soft, fontSize = 15.sp)
-                Text(if (record.epochDay == today) "오늘" else "${today - record.epochDay}일 전",
+                Text(DisplayLabels.exerciseName(context, record.exerciseId, names[record.exerciseId] ?: record.exerciseId), color = KColors.Soft, fontSize = 15.sp)
+                Text(if (record.epochDay == today) stringResource(R.string.stats_today) else stringResource(R.string.stats_past, stringResource(R.string.stats_days, today - record.epochDay)),
                     color = KColors.Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text("${weightNumber(kg)}kg × ${best.reps}", color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Text("${weightNumber(kg, locale)}kg × ${best.reps}", color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 Text(delta, color = KColors.Accent, fontSize = 12.sp)
             }
         }

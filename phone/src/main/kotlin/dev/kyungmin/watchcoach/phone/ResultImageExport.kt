@@ -34,7 +34,7 @@ internal object ResultImageExport {
         val send = Intent(if (directStory) "com.instagram.share.ADD_TO_STORY" else Intent.ACTION_SEND).apply {
             type = "image/png"
             if (directStory) setDataAndType(uri, "image/png") else putExtra(Intent.EXTRA_STREAM, uri)
-            clipData = android.content.ClipData.newRawUri("운동 사진", uri)
+            clipData = android.content.ClipData.newRawUri(context.getString(R.string.result_image_clip), uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             targetPackage?.let { setPackage(it); runCatching { context.grantUriPermission(it, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
             if (directStory) putExtra("source_application", metaAppId)
@@ -42,13 +42,13 @@ internal object ResultImageExport {
         fun launch(intent: Intent) {
             context.startActivity(if (context is Activity) intent else intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
-        try { launch(if (targetPackage == null) Intent.createChooser(send, "운동 결과 공유") else send) }
+        try { launch(if (targetPackage == null) Intent.createChooser(send, context.getString(R.string.result_share_title)) else send) }
         catch (_: android.content.ActivityNotFoundException) {
             launch(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                 type = "image/png"; putExtra(Intent.EXTRA_STREAM, uri)
-                clipData = android.content.ClipData.newRawUri("운동 사진", uri)
+                clipData = android.content.ClipData.newRawUri(context.getString(R.string.result_image_clip), uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }, "운동 결과 공유"))
+            }, context.getString(R.string.result_share_title)))
         }
         true
     }.getOrDefault(false)
