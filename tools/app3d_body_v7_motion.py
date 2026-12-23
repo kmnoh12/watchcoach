@@ -269,8 +269,13 @@ def cable_kickback(rig, c, acts, P, S, info):
     for i in rope:
         c.hold(i)
         c.aim(i, end, near=pulley)
-    rise = np.linalg.norm(end - pulley, axis=1)
-    rise = np.outer(rise - rise[0], [0, 0, 1])
+    stack_follows(c, np.linalg.norm(end - pulley, axis=1))
+    return P, S, info
+
+
+def stack_follows(c, run):
+    """the selected plates and their down cable rise by what the cable pays out, run = pulley-to-handle length per clip frame"""
+    rise = np.outer(run - run[0], [0, 0, 1])
     lift = c.recs[c.pick("selected_plate_0")[0]]["pos"]
     lift = lift - lift[0]
     stack = [i for i, r in enumerate(c.recs) if len(r["pos"]) == len(lift) and np.abs(r["pos"] - r["pos"][0] - lift).max() < 2e-3]
@@ -286,7 +291,6 @@ def cable_kickback(rig, c, acts, P, S, info):
         top, low = sorted(c.ends(i), key=lambda x: -x[2])
         c.hold(i)
         c.aim(i, low + rise, near=top)
-    return P, S, info
 
 
 def kneeling_foot(rig, c, acts, P, S, info):
@@ -658,6 +662,41 @@ def relaxed_free_arm(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def pulley_at_shoulder(rig, c, acts, P, S, info):
+    """reverse fly: the carriage stood at the top of the tower; four pin holes down the pulley is level with the hand"""
+    drop = np.array([0, 0, -.72])
+    lo, hi = np.array([-.25, -1.30, 1.90]), np.array([.10, -1.00, 2.15])
+    named = c.named()
+    inside = lambda a, b: (a > lo).all() and (b < hi).all()
+    recs = [i for i, (a, b) in enumerate(c.boxes()) if inside(a, b) and named.get(i) != "height_detent"]
+    objs = [i for i, (o, v, M) in enumerate(c.objs) if not o["name"].startswith("height_detent")
+            and inside((v @ M[0, :3, :3] + M[0, 3, :3]).min(0), (v @ M[0, :3, :3] + M[0, 3, :3]).max(0))]
+    cable = [i for i, n in named.items() if n == "elbow_fixed_outgoing"]
+    pulley, handle = [], []
+    for i in cable:                                                        # its two ends at every clip frame
+        r = c.recs[i]
+        v = c.cat[r["pid"]][0]
+        A, t = c.rec_affine(r)
+        k = int((np.ptp(v, 0) * np.abs(r["s"][0])).argmax())
+        e = np.tile((v.max(0) + v.min(0)) / 2, (2, 1))
+        e[0, k], e[1, k] = v[:, k].min(), v[:, k].max()
+        w = np.einsum("ej,fjk->fek", e, A) + t[:, None]
+        if np.ptp(w[:, 0], 0).max() > np.ptp(w[:, 1], 0).max():
+            w = w[:, ::-1]
+        pulley, handle = w[0, 0], w[:, 1]
+    low = pulley + drop
+    for i in cable:
+        c.hold(i)
+        c.rigid([i], [], np.eye(3), drop)
+        c.aim(i, handle, near=low)
+    for i, n in named.items():                                             # the run down from the top pulley grows with it
+        if n == "cable.003":
+            c.aim(i, low, near=low + [0, 0, .95])
+    c.rigid(recs, objs, np.eye(3), drop)
+    stack_follows(c, np.linalg.norm(handle - low, axis=1))
+    return P, S, info
+
+
 MOTIONS = {
     "pec_deck~m=reverse": start_late(.08),                                 # the arms start just clear of the chest pad
     "snatch": snatch_past_knees,
@@ -692,4 +731,5 @@ MOTIONS = {
     "single_arm_dumbbell_curl": relaxed_free_arm,
     "single_arm_hammer_curl": relaxed_free_arm,
     "single_arm_dumbbell_shoulder_press": relaxed_free_arm,
+    "single_arm_cable_reverse_fly": pulley_at_shoulder,
 }
