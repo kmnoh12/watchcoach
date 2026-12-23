@@ -43,6 +43,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -155,7 +156,9 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
             }
         }
     }
-    BoxWithConstraints(Modifier.fillMaxSize().background(KColors.Bg).centeredContent()) {
+    // Where this column starts in the window: wide windows centre it, and the camera view draws inside it.
+    var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    BoxWithConstraints(Modifier.fillMaxSize().background(KColors.Bg).centeredContent().onGloballyPositioned { origin = it.positionInRoot() }) {
         val photoCardWidth = minOf(maxWidth - 22.dp, maxOf(240.dp,
             (maxHeight - (ResultCameraTop + ResultCameraControls).dp) * (9f / 16f))).coerceAtLeast(1.dp)
         AndroidView(factory = { ResultCameraView(it, owner).also { v -> camera = v; v.onClosed = { cameraOpen = false; scope.launch { scroll.scrollTo(0) }; pull = 0f; armed = false; released = false }; v.onGallery = { gallery.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }; if (permission) v.bind() } },
@@ -172,8 +175,8 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
                     }
                 }
                 val fade = (scroll.value / (120f * density)).coerceIn(0f, 1f)
-                Box(Modifier.align(Alignment.CenterHorizontally).padding(top = (ResultCameraTop - 33).dp).width(photoCardWidth).height(132.dp + (pullShown / density).dp)
-                    .onGloballyPositioned { camera?.cardBounds = it.boundsInRoot(); camera?.cardFade = fade }
+                Box(Modifier.align(Alignment.CenterHorizontally).padding(top = (ResultCameraTop - 33).dp).width(photoCardWidth).height(132.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.35f) + (pullShown / density).dp)
+                    .onGloballyPositioned { camera?.cardBounds = it.boundsInRoot().translate(-origin); camera?.cardFade = fade }
                     .graphicsLayer { alpha = 1 - fade; translationY = fade * 10 * density; scaleX = 1 - fade * .04f; scaleY = scaleX }
                     .clip(RoundedCornerShape(ResultCameraRadius.dp))) {
                     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
@@ -211,7 +214,7 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
                 }
             }
             Row(Modifier.fillMaxWidth().background(KColors.Bg).padding(16.dp, 12.dp, 16.dp, 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ResultButton(stringResource(R.string.result_export), false, Modifier.width(110.dp)) { sheet = true }
+                ResultButton(stringResource(R.string.result_export), false, Modifier.widthIn(min = 110.dp)) { sheet = true }
                 ResultButton(stringResource(R.string.action_confirm), true, Modifier.weight(1f), action = done)
             }
         }

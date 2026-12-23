@@ -88,6 +88,8 @@ class RoutineDetailActions(
     val toggleChain: (index: Int) -> List<Int>? = { null },
 )
 
+/** Larger system text needs taller rows, or the second line is cut. */
+private fun rowScale(fontScale: Float) = fontScale.coerceIn(1f, 1.35f)
 private val RowHeight = 66.dp
 private val RowStride = 74.dp
 /** Middle of the gap between two pictures, measured from the top of the lower row. */
@@ -122,7 +124,8 @@ fun RoutineDetailScreen(
     var draggedKey by remember { mutableStateOf<Int?>(null) }
     var dragOffset by remember { mutableFloatStateOf(0f) }
     var moved by remember { mutableStateOf(false) }
-    val stridePx = with(LocalDensity.current) { RowStride.toPx() }
+    val rowStride = RowStride * rowScale(LocalDensity.current.fontScale)
+    val stridePx = with(LocalDensity.current) { rowStride.toPx() }
     val haptic = LocalHapticFeedback.current
 
     Box(Modifier.fillMaxSize().background(KColors.Bg).centeredContent()) {
@@ -195,7 +198,7 @@ fun RoutineDetailScreen(
                     Modifier
                         .then(if (dragging) Modifier.zIndex(1f) else Modifier.animateItem(placementSpec = Motion.panel()))
                         .fillMaxWidth()
-                        .height(RowStride)
+                        .height(rowStride)
                         .graphicsLayer { if (dragging) translationY = dragOffset }
                         .scale(lift)
                         .alpha(if (dragging) 0.85f else 1f)
@@ -318,7 +321,7 @@ private fun DrawScope.drawSupersetPanel(linkedAbove: Boolean, linkedBelow: Boole
     if (!linkedAbove && !linkedBelow) return
     val radius = 10.dp.toPx()
     val top = if (linkedAbove) -radius else 0f
-    val bottom = if (linkedBelow) size.height + radius else RowHeight.toPx()
+    val bottom = if (linkedBelow) size.height + radius else (RowHeight * rowScale(fontScale)).toPx()
     clipRect(top = 0f, bottom = size.height, left = 0f, right = size.width) {
         drawRoundRect(if (KTheme.palette.isDark) KColors.Surface else KColors.SurfaceRaised, Offset(0f, top), Size(size.width, bottom - top), CornerRadius(radius))
     }
@@ -336,7 +339,7 @@ private fun ExerciseRow(
     Row(
         modifier
             .fillMaxWidth()
-            .height(RowHeight)
+            .height(RowHeight * rowScale(LocalDensity.current.fontScale))
             .pressable(onOpen)
             .padding(4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -351,7 +354,7 @@ private fun ExerciseRow(
             Text(row.name, color = KColors.White, fontSize = 15.sp, lineHeight = if (wrapped) 18.sp else androidx.compose.ui.unit.TextUnit.Unspecified, fontWeight = FontWeight.Medium,
                 maxLines = if (LocalDensity.current.fontScale > 1.15f) 1 else 2, overflow = TextOverflow.Ellipsis, onTextLayout = { wrapped = it.lineCount > 1 })
             if (!wrapped) Spacer(Modifier.height(2.dp))
-            Text(row.subtitle, color = KColors.Muted, fontSize = 12.sp, lineHeight = if (wrapped) 16.sp else androidx.compose.ui.unit.TextUnit.Unspecified, maxLines = if (wrapped) 1 else longTextLines(), overflow = TextOverflow.Ellipsis)
+            Text(row.subtitle, color = KColors.Muted, fontSize = 12.sp, lineHeight = if (wrapped) 16.sp else androidx.compose.ui.unit.TextUnit.Unspecified, maxLines = if (LocalDensity.current.fontScale > 1.15f && LocalDensity.current.fontScale <= 1.5f) 2 else if (wrapped) 1 else longTextLines(), overflow = TextOverflow.Ellipsis)
         }
         if (row.doneSets != null) {
             val finished = row.plannedSets > 0 && row.doneSets >= row.plannedSets
