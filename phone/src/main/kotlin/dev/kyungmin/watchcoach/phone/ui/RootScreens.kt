@@ -546,10 +546,11 @@ private fun RestHero(row: RoutineRowUi2, onClick: () -> Unit, onStart: (() -> Un
             letterSpacing = (-3).sp, lineHeight = 58.sp,
         )
         Spacer(Modifier.width(12.dp))
+        val context = androidx.compose.ui.platform.LocalContext.current
         Column(Modifier.weight(1f).padding(bottom = 2.dp)) {
             Text("일째 쉬는 루틴", color = KColors.Muted, fontSize = 11.sp)
             Text(row.routine.name, color = KColors.White, fontSize = 19.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text("${row.routine.muscleSummary()} · ${row.routine.exercises.size}종목", color = KColors.Soft, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${row.routine.muscleSummary(formatPart = { dev.kyungmin.watchcoach.phone.DisplayLabels.bodyPart(context, it) })} · ${row.routine.exercises.size}종목", color = KColors.Soft, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         onStart?.let { RoutineStartButton(row.routine.name, onStart = it) }
     }
@@ -563,11 +564,12 @@ private fun RoutineRow(row: RoutineRowUi2, onClick: () -> Unit, onMenu: () -> Un
             Modifier.fillMaxWidth().pressable(onClick).padding(start = 16.dp, top = 11.dp, bottom = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val context = androidx.compose.ui.platform.LocalContext.current
             Column(Modifier.weight(1f)) {
                 // A name typed in the app has no length limit; keep the row to two lines.
                 Text(row.routine.name, color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(2.dp))
-                Text("${row.routine.muscleSummary()} · ${row.routine.exercises.size}종목", color = KColors.Soft, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${row.routine.muscleSummary(formatPart = { dev.kyungmin.watchcoach.phone.DisplayLabels.bodyPart(context, it) })} · ${row.routine.exercises.size}종목", color = KColors.Soft, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(10.dp))
             if (row.daysAgo != null) {

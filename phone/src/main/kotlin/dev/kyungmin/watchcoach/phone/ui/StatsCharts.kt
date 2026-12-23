@@ -74,18 +74,22 @@ internal fun StatsHeading(title: String, days: Int? = null, onPeriod: (Int) -> U
  * The three most tired muscles, for the line under the figure. The teres major works along with the lats in every pull, so it
  * is only named without them; otherwise the pair would push another muscle off the line.
  */
-internal fun tiredMuscles(fatigue: Map<String, Double>): String =
+internal fun tiredMuscles(
+    fatigue: Map<String, Double>,
+    formatMuscle: (String) -> String = { it.replace("어깨", " 어깨") },
+): String =
     fatigue.entries.filter { it.value >= 0.08 && (it.key != "대원근" || (fatigue["광배근"] ?: 0.0) < it.value) }
-        .sortedByDescending { it.value }.take(3).joinToString(" · ") { it.key.replace("어깨", " 어깨") }
+        .sortedByDescending { it.value }.take(3).joinToString(" · ") { formatMuscle(it.key) }
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 internal fun StatsFatigue(ui: StatsUi) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var step by remember(ui) { mutableStateOf(0) }
     val view = LocalView.current
     val at = ui.nowMs + step * 3 * 3_600_000L
     val fatigue = remember(ui, at) { BodyLoad.fatigueByPartAt(ui.history, ui.weights::get, at) }
-    val top = tiredMuscles(fatigue)
+    val top = tiredMuscles(fatigue) { dev.kyungmin.watchcoach.phone.DisplayLabels.fatigueMuscle(context, it) }
     val hours = abs(step * 3)
     val span = (if (hours >= 24) "${hours / 24}일 " else "") + (if (hours % 24 > 0) "${hours % 24}시간 " else "")
     val date = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault())
@@ -237,13 +241,15 @@ private fun polygon(points: List<Offset>) = Path().apply {
 
 @Composable
 internal fun StatsRadarChart(current: List<Double>, previous: List<Double>, compare: Boolean) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val groupLabels = remember(context) { StatsAnalytics.GROUPS.map { dev.kyungmin.watchcoach.phone.DisplayLabels.bodyPart(context, it) } }
     val max = niceMax(maxOf(current.maxOrNull() ?: 0.0, previous.maxOrNull() ?: 0.0) * 1.05)
     val animated = (current + previous).mapIndexed { i, v ->
         val value by animateFloatAsState((v / max).toFloat(), tween(520), label = "radar$i")
         value
     }
     Canvas(Modifier.fillMaxWidth().aspectRatio(360f / 300).semantics {
-        contentDescription = "부위별 볼륨. " + StatsAnalytics.GROUPS.mapIndexed { i, name ->
+        contentDescription = "부위별 볼륨. " + groupLabels.mapIndexed { i, name ->
             "$name ${statsNumber(current[i])}kg" + if (compare) ", 직전 기간 ${statsNumber(previous[i])}kg" else ""
         }.joinToString(". ")
     }) {
@@ -255,7 +261,7 @@ internal fun StatsRadarChart(current: List<Double>, previous: List<Double>, comp
             listOf(1f / 3, 2f / 3, 1f).forEach { r ->
                 drawPath(polygon(List(6) { point(it, r) }), KColors.Selected, style = Stroke(0.8f))
             }
-            StatsAnalytics.GROUPS.forEachIndexed { i, name ->
+            groupLabels.forEachIndexed { i, name ->
                 drawLine(KColors.Selected, Offset(180f, 152f), point(i, 1f), 0.6f)
                 val p = point(i, 1.24f)
                 label(name, p.x, p.y, KColors.White, 12.5f, medium = true)

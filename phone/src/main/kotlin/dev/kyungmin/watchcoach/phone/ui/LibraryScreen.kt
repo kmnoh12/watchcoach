@@ -281,12 +281,17 @@ private fun LibraryBody(
     Column(Modifier.fillMaxSize().then(if (edgeScroll != null) Modifier.nestedScroll(edgeScroll) else Modifier)) {
         Row(Modifier.fillMaxWidth().padding(start = ContentStart + 2.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).padding(vertical = 4.dp)) {
-                Text(if (searching) "검색 결과" else body, color = KColors.White, fontSize = 26.sp, fontWeight = FontWeight.Bold,
+                val context = LocalContext.current
+                val bodyDisplay = if (body == LibraryState.MINE) body else dev.kyungmin.watchcoach.phone.DisplayLabels.bodyPart(context, body)
+                Text(if (searching) "검색 결과" else bodyDisplay, color = KColors.White, fontSize = 26.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.alignByBaseline().semantics { heading() })
                 Spacer(Modifier.width(8.dp))
                 Text("$count", color = KColors.Muted, fontSize = 15.sp, modifier = Modifier.alignByBaseline())
             }
-            if (!flat.isNullOrEmpty()) InfoButton("운동 정보") { actions.info(flat.map { it.name to it }) }
+            if (!flat.isNullOrEmpty()) {
+                val context = LocalContext.current
+                InfoButton("운동 정보") { actions.info(flat.map { dev.kyungmin.watchcoach.phone.DisplayLabels.exerciseName(context, it) to it }) }
+            }
         }
         if (mine) {
             val modes = listOfNotNull(LibraryState.RECENT, LibraryState.FREQUENT, LibraryState.FAVORITE,
@@ -295,7 +300,9 @@ private fun LibraryBody(
             Chips(modes, position) { state.mode = modes[it] }
             LibraryList(body, LibraryState.ALL, flat, catalog, actions, history, added, removable, favorites, state, textScale, thumbnail)
         } else {
-            Chips(EquipmentNames, pager.currentPage + pager.currentPageOffsetFraction) { index ->
+            val context = LocalContext.current
+            Chips(EquipmentNames, pager.currentPage + pager.currentPageOffsetFraction,
+                labelOf = { dev.kyungmin.watchcoach.phone.DisplayLabels.equipment(context, it) }) { index ->
                 scope.launch { pager.animateScrollToPage(index, animationSpec = Motion.page()) }
             }
             HorizontalPager(pager, modifier = Modifier.fillMaxSize(),
@@ -350,8 +357,9 @@ private fun LibraryList(
                 }, color = KColors.Muted, fontSize = 14.sp, modifier = Modifier.padding(ContentStart + 2.dp, 14.dp))
             }
             items(gridRows, key = { row -> "g:" + row.first().id }) { row ->
+                val context = LocalContext.current
                 Row(Modifier.fillMaxWidth().padding(start = ContentStart, end = ContentStart, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(TileGap)) {
-                    row.forEach { Tile(it, it.name, 3, gridTile, history.last[it.id], it.id in added, it.id in removable, favorites, thumbnail, actions.add) }
+                    row.forEach { Tile(it, dev.kyungmin.watchcoach.phone.DisplayLabels.exerciseName(context, it), 3, gridTile, history.last[it.id], it.id in added, it.id in removable, favorites, thumbnail, actions.add) }
                 }
             }
             items(groups, key = { "r:" + it.title }) { group ->
@@ -452,11 +460,12 @@ private fun BodyRail(values: List<String>, position: Float, modifier: Modifier, 
                         .semantics { selected = on },
                     contentAlignment = Alignment.Center,
                 ) {
+                    val context = LocalContext.current
                     if (body == LibraryState.MINE) Column(Modifier.padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         KIcon(KIcon.Heart, lerp(KColors.Soft, KColors.Accent, strength), size = 20.dp, filled = on)
                         Spacer(Modifier.height(4.dp))
                         Text(body, color = color, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1, softWrap = false)
-                    } else Text(body, color = color, fontSize = 15.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                    } else Text(dev.kyungmin.watchcoach.phone.DisplayLabels.bodyPart(context, body), color = color, fontSize = 15.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
                         modifier = Modifier.padding(vertical = 15.dp))
                 }
                 if (body == LibraryState.MINE) Box(Modifier.fillMaxWidth().height(1.dp).background(KColors.Hairline))
@@ -470,7 +479,12 @@ private fun BodyRail(values: List<String>, position: Float, modifier: Modifier, 
 }
 
 @Composable
-private fun Chips(values: List<String>, position: Float, onSelect: (Int) -> Unit) {
+private fun Chips(
+    values: List<String>,
+    position: Float,
+    labelOf: (String) -> String = { it },
+    onSelect: (Int) -> Unit,
+) {
     val widths = remember(values) { mutableStateMapOf<Int, Int>() }
     val scroll = rememberScrollState()
     val density = LocalDensity.current
@@ -501,7 +515,7 @@ private fun Chips(values: List<String>, position: Float, onSelect: (Int) -> Unit
                         .tapClickable(remember { MutableInteractionSource() }, null, role = Role.Tab) { onSelect(index) }
                         .semantics { selected = index == selectedIndex }.heightIn(min = 36.dp).padding(horizontal = 13.dp),
                     contentAlignment = Alignment.Center,
-                ) { Text(value, color = lerp(KColors.Muted, if (KTheme.palette.isDark) KColors.Bg else KColors.OnAccent, strength), fontSize = 14.sp,
+                ) { Text(labelOf(value), color = lerp(KColors.Muted, if (KTheme.palette.isDark) KColors.Bg else KColors.OnAccent, strength), fontSize = 14.sp,
                     fontWeight = if (index == selectedIndex) FontWeight.Bold else FontWeight.Medium, maxLines = 1) }
             }
         }
@@ -533,6 +547,7 @@ private fun Tile(
     thumbnail: (ExerciseDefinition) -> View,
     onAdd: (ExerciseDefinition) -> Unit,
 ) {
+    val context = LocalContext.current
     val favorite = exercise.id in favorites.ids
     Column(
         Modifier.width(size).tapCombinedClickable(
@@ -540,7 +555,7 @@ private fun Tile(
             onClickLabel = if (!checked) "추가" else if (removable) "선택 취소" else null, role = Role.Button, onLongClickLabel = if (favorite) "좋아하는 운동에서 빼기" else "좋아하는 운동에 넣기",
             onLongClick = { favorites.toggle(exercise.id) },
         ) { onAdd(exercise) }.semantics {
-            contentDescription = exercise.name
+            contentDescription = dev.kyungmin.watchcoach.phone.DisplayLabels.exerciseName(context, exercise)
             stateDescription = listOfNotNull(last, "추가됨".takeIf { checked }, "좋아하는 운동".takeIf { favorite }).joinToString(", ")
         },
     ) {

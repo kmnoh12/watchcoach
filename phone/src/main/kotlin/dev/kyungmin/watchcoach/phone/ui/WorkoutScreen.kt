@@ -904,12 +904,14 @@ private fun SetUi.showsRestRow() = customRest || insight != null || (grip.isNotB
 
 @Composable
 private fun SetRestRow(set: SetUi, onClick: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val gripText = if (set.grip.isBlank()) "" else dev.kyungmin.watchcoach.phone.DisplayLabels.grip(context, set.grip)
     Row(
         Modifier.fillMaxWidth().height(14.dp).tapClickable { onClick() }.padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            if (set.insight != null) "${set.grip} · ${set.insight}" else set.grip,
+            if (set.insight != null) "$gripText · ${set.insight}" else gripText,
             color = if (set.insight != null) KColors.Soft else KColors.Faint,
             fontSize = 11.sp,
             lineHeight = 12.sp,

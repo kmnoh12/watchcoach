@@ -199,10 +199,10 @@ fun ExerciseBrowser(
                 }
             }
             Spacer(Modifier.height(6.dp))
-            TabStrip(Bodies, body, spy, labelOf = { it ?: "전체" }) { body = it }
+            TabStrip(Bodies, body, spy, labelOf = { it?.let { k -> dev.kyungmin.watchcoach.phone.DisplayLabels.bodyPart(previewContext, k) } ?: "전체" }) { body = it }
             Spacer(Modifier.height(10.dp))
             Spacer(Modifier.height(2.dp))
-            FilterStrip(Equipments, equipment, labelOf = { it ?: "전체" }) { equipment = it }
+            FilterStrip(Equipments, equipment, labelOf = { it?.let { k -> dev.kyungmin.watchcoach.phone.DisplayLabels.equipment(previewContext, k) } ?: "전체" }) { equipment = it }
             Spacer(Modifier.height(4.dp))
         }
         LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 20.dp)) {
@@ -262,6 +262,7 @@ private fun scrollPosition(state: LazyListState, bands: List<Pair<Int, Int>>): F
 
 @Composable
 private fun BodyBand(row: LibRow.Band) {
+    val context = LocalContext.current
     Row(
         Modifier.fillMaxWidth().padding(top = 14.dp).background(KColors.Surface)
             .drawBehind {
@@ -271,7 +272,7 @@ private fun BodyBand(row: LibRow.Band) {
             .padding(horizontal = SideGutter + 4.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(row.body, color = KColors.Accent, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+        Text(dev.kyungmin.watchcoach.phone.DisplayLabels.bodyPart(context, row.body), color = KColors.Accent, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
         Text("${row.count}", color = KColors.Muted, fontSize = 13.sp)
     }
 }
@@ -367,10 +368,11 @@ private fun ExerciseRow(
     ) {
         AndroidView(factory = { thumbnail(exercise) }, modifier = Modifier.size(thumbSize.dp))
         Spacer(Modifier.width(10.dp))
+        val context = LocalContext.current
         Column(Modifier.weight(1f)) {
-            Text(exercise.name, color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text(dev.kyungmin.watchcoach.phone.DisplayLabels.exerciseName(context, exercise), color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(2.dp))
-            Text("${exercise.muscles} · ${exercise.equipment}", color = KColors.Muted, fontSize = 12.sp)
+            Text("${dev.kyungmin.watchcoach.phone.DisplayLabels.muscleLine(context, exercise.muscles)} · ${dev.kyungmin.watchcoach.phone.DisplayLabels.equipment(context, exercise.equipment)}", color = KColors.Muted, fontSize = 12.sp)
             status?.let { Text(it, color = if (enabled) KColors.Accent else KColors.Muted, fontSize = 12.sp) }
         }
     }
