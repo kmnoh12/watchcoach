@@ -45,10 +45,10 @@ class ProbeActivity : Activity() {
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(24, 28, 24, 40)
         }
-        column.addView(text("WATCHCOACH 실측", 12f, WatchWorkoutFace.SAGE, bold = true))
+        column.addView(text(getString(R.string.watch_probe_title), 12f, WatchWorkoutFace.SAGE, bold = true))
         statusText = text("", 11f, Color.WHITE).apply { setPadding(0, 10, 0, 10) }
         column.addView(statusText)
-        startButton = button("시작") { toggleProbe() }
+        startButton = button(getString(R.string.watch_probe_start)) { toggleProbe() }
         column.addView(startButton, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 6 })
         screenButton = button("") {
             keepScreenOn = !keepScreenOn
@@ -87,16 +87,16 @@ class ProbeActivity : Activity() {
 
     private fun render() {
         val s = ProbeStatus
-        startButton.text = if (s.running) "정지" else "시작"
-        screenButton.text = if (keepScreenOn) "화면 켜둠: 켬" else "화면 켜둠: 끔"
+        startButton.text = getString(if (s.running) R.string.watch_pause else R.string.watch_probe_start)
+        screenButton.text = getString(if (keepScreenOn) R.string.watch_probe_keep_on else R.string.watch_probe_keep_off)
         statusText.text = if (!s.running) {
-            "폰에서 실측 화면을 열면 자동으로 시작합니다"
+            getString(R.string.watch_probe_auto_hint)
         } else buildString {
-            append(if (s.connected) "● 폰 연결됨\n" else "○ ${s.message}\n")
-            append("가속도 %.0fHz · 자이로 %.0fHz\n".format(s.accelHz, s.gyroHz))
-            append("보냄 ${s.sentSamples} · 대기 ${s.bufferedSamples}")
-            if (s.droppedSamples > 0) append("\n버림 ${s.droppedSamples}")
-            append("\n최소 주기 ${s.accelMinDelayUs}/${s.gyroMinDelayUs}µs")
+            append(if (s.connected) getString(R.string.watch_probe_connected) else "○ ${s.message}\n")
+            append(getString(R.string.watch_probe_rates, s.accelHz, s.gyroHz))
+            append(getString(R.string.watch_probe_sent_queued, s.sentSamples, s.bufferedSamples))
+            if (s.droppedSamples > 0) append(getString(R.string.watch_probe_dropped, s.droppedSamples))
+            append(getString(R.string.watch_probe_min_interval, s.accelMinDelayUs, s.gyroMinDelayUs))
         }
     }
 
@@ -104,26 +104,26 @@ class ProbeActivity : Activity() {
     private fun lastExitSummary(): String {
         val info = getSystemService(ActivityManager::class.java)
             .getHistoricalProcessExitReasons(packageName, 0, 1)
-            .firstOrNull() ?: return "지난 종료 기록 없음"
+            .firstOrNull() ?: return getString(R.string.watch_probe_no_exit)
         val reason = when (info.reason) {
-            ApplicationExitInfo.REASON_EXIT_SELF -> "앱 스스로 종료"
-            ApplicationExitInfo.REASON_SIGNALED -> "시스템 신호로 종료"
-            ApplicationExitInfo.REASON_LOW_MEMORY -> "메모리 부족"
-            ApplicationExitInfo.REASON_CRASH -> "앱 오류(크래시)"
-            ApplicationExitInfo.REASON_CRASH_NATIVE -> "네이티브 크래시"
-            ApplicationExitInfo.REASON_ANR -> "응답 없음(ANR)"
-            ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "시작 실패"
-            ApplicationExitInfo.REASON_PERMISSION_CHANGE -> "권한 변경"
-            ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "자원 과다 사용"
-            ApplicationExitInfo.REASON_USER_REQUESTED -> "사용자/설정에서 종료"
-            ApplicationExitInfo.REASON_USER_STOPPED -> "사용자 강제 중지"
-            ApplicationExitInfo.REASON_DEPENDENCY_DIED -> "연결된 프로세스 종료"
-            ApplicationExitInfo.REASON_OTHER -> "시스템 기타 사유"
-            ApplicationExitInfo.REASON_FREEZER -> "시스템이 앱을 얼림"
-            else -> "코드 ${info.reason}"
+            ApplicationExitInfo.REASON_EXIT_SELF -> getString(R.string.watch_probe_exit_self)
+            ApplicationExitInfo.REASON_SIGNALED -> getString(R.string.watch_probe_exit_signaled)
+            ApplicationExitInfo.REASON_LOW_MEMORY -> getString(R.string.watch_probe_exit_low_mem)
+            ApplicationExitInfo.REASON_CRASH -> getString(R.string.watch_probe_exit_crash)
+            ApplicationExitInfo.REASON_CRASH_NATIVE -> getString(R.string.watch_probe_exit_native_crash)
+            ApplicationExitInfo.REASON_ANR -> getString(R.string.watch_probe_exit_anr)
+            ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> getString(R.string.watch_probe_exit_init)
+            ApplicationExitInfo.REASON_PERMISSION_CHANGE -> getString(R.string.watch_probe_exit_perm)
+            ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> getString(R.string.watch_probe_exit_resource)
+            ApplicationExitInfo.REASON_USER_REQUESTED -> getString(R.string.watch_probe_exit_user)
+            ApplicationExitInfo.REASON_USER_STOPPED -> getString(R.string.watch_probe_exit_stop)
+            ApplicationExitInfo.REASON_DEPENDENCY_DIED -> getString(R.string.watch_probe_exit_dep)
+            ApplicationExitInfo.REASON_OTHER -> getString(R.string.watch_probe_exit_other)
+            ApplicationExitInfo.REASON_FREEZER -> getString(R.string.watch_probe_exit_freezer)
+            else -> getString(R.string.watch_probe_exit_code, info.reason)
         }
-        val time = SimpleDateFormat("HH:mm:ss", Locale.KOREA).format(Date(info.timestamp))
-        return "지난 종료 $time · $reason\n${info.description.orEmpty().take(80)}"
+        val time = SimpleDateFormat("HH:mm:ss", resources.configuration.locales[0]).format(Date(info.timestamp))
+        return getString(R.string.watch_probe_last_exit, time, reason, info.description.orEmpty().take(80))
     }
 
     private fun text(value: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {

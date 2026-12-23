@@ -153,6 +153,8 @@
     <string name="set_type_normal">일반</string>
     <string name="set_type_super">슈퍼</string>
     <string name="set_type_warmup">웜업</string>
+    <string name="watch_other_hand">반대손</string>
+    <string name="watch_other_leg">반대쪽 다리</string>
     <plurals name="count_days">
         <item quantity="other">%1$d일</item>
     </plurals>

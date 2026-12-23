@@ -132,7 +132,7 @@ internal class JogBar(context: Context) : View(context) {
     var stopwatch = false
     var showingCountdown = false
         set(value) { if (field == value) return; field = value; updateDescription(); invalidate() }
-    var centerLabel = "10초"
+    var centerLabel = context.getString(R.string.watch_step_10s)
         set(value) {
             if (field == value) return
             field = value
@@ -140,7 +140,11 @@ internal class JogBar(context: Context) : View(context) {
             invalidate()
         }
     private fun updateDescription() {
-        contentDescription = if (stopwatch) "버틴 시간 $centerLabel" else if (!showingCountdown) "휴식 시간 10초 조절" else "남은 시간 $centerLabel · 10초 조절"
+        contentDescription = when {
+            stopwatch -> context.getString(R.string.watch_jog_hold_desc, centerLabel)
+            !showingCountdown -> context.getString(R.string.watch_jog_rest_10s_desc)
+            else -> context.getString(R.string.watch_jog_left_10s_desc, centerLabel)
+        }
     }
     var labelOpacity = 1f
         set(value) { if (field == value) return; field = value; invalidate() }
@@ -241,7 +245,7 @@ internal class ZoneBar(context: Context) : View(context) {
         if (lastHeart == heart) return
         lastHeart = heart
         zone = WatchWorkoutFace.zone(heart)
-        contentDescription = if (zone == 0) "심박 구간 정보 없음" else "Zone $zone"
+        contentDescription = if (zone == 0) context.getString(R.string.watch_hr_zone_none) else "Zone $zone"
         transition?.cancel()
         val start = emphasis.copyOf()
         val from = fraction
@@ -336,7 +340,10 @@ internal class EditPageView(context: Context) : Grid432(context) {
                 b.text = when (delta) { -5 -> "−5"; -1 -> "−"; 1 -> "+"; else -> "+5" }
                 b.background = round(if (abs(delta) == 5) WatchWorkoutFace.LARGE_STEP else WatchWorkoutFace.CONTROL, 12)
                 b.isClickable = true; b.isFocusable = true
-                b.contentDescription = (if (field == Field.REPS) "횟수 " else "무게 ") + b.text
+                b.contentDescription = context.getString(
+                    if (field == Field.REPS) R.string.watch_edit_reps_prefix else R.string.watch_edit_weight_prefix,
+                    b.text.toString(),
+                )
                 b.setOnClickListener { onDelta(field, delta) }
                 holdToRepeat(b) { onDelta(field, delta) }
             }
@@ -413,8 +420,8 @@ internal class EditPageView(context: Context) : Grid432(context) {
     }
 
     fun bindMeasure(exercise: String, setNumber: Int, reps: String, weight: String, finishText: String, canFinish: Boolean, weightUnit: String = "kg") {
-        name.text = exercise; sub.text = "${setNumber}세트 편집"; sub.setTextColor(WatchWorkoutFace.MUTED)
-        show(repsRow.value, reps, "회"); show(weightRow.value, weight, weightUnit)
+        name.text = exercise; sub.text = context.getString(R.string.watch_edit_set_sub, setNumber); sub.setTextColor(WatchWorkoutFace.MUTED)
+        show(repsRow.value, reps, context.getString(R.string.watch_unit_reps_short)); show(weightRow.value, weight, weightUnit)
         finish.text = finishText; finish.alpha = if (canFinish) 1f else .4f; finish.isEnabled = canFinish
     }
 
@@ -429,7 +436,7 @@ internal class EditPageView(context: Context) : Grid432(context) {
         segNext.typeface = Typeface.create(Typeface.DEFAULT, if (onFirst) 500 else 700, false)
         segPrevious.background = if (onFirst) round(WatchWorkoutFace.PREVIOUS_SELECTED, 9) else null
         segNext.background = if (onFirst) null else round(WatchWorkoutFace.SAGE_WASH, 9)
-        show(repsRow.value, reps, "회"); show(weightRow.value, weight, weightUnit)
+        show(repsRow.value, reps, context.getString(R.string.watch_unit_reps_short)); show(weightRow.value, weight, weightUnit)
     }
 }
 
@@ -439,8 +446,8 @@ internal class AuxPageView(context: Context) : Grid432(context) {
     val clock = placeText(text(13f, WatchWorkoutFace.WHITE, medium = true), 116, 316, 63.9f)
     val elapsed = placeText(text(18f, WatchWorkoutFace.BONE, medium = true), 82, 204, 140f)
     val sets = placeText(text(18f, WatchWorkoutFace.BONE, medium = true), 228, 350, 140f)
-    private val elapsedLabel = placeText(text(9f, WatchWorkoutFace.MUTED), 82, 204, 101f).apply { text = "운동 시간" }
-    private val setsLabel = placeText(text(9f, WatchWorkoutFace.MUTED), 228, 350, 101f).apply { text = "완료 세트" }
+    private val elapsedLabel = placeText(text(9f, WatchWorkoutFace.MUTED), 82, 204, 101f).apply { text = context.getString(R.string.watch_elapsed_label) }
+    private val setsLabel = placeText(text(9f, WatchWorkoutFace.MUTED), 228, 350, 101f).apply { text = context.getString(R.string.watch_completed_sets_label) }
     private val verticalRule = place(View(context).apply { setBackgroundColor(WatchWorkoutFace.HAIRLINE) }, 215, 88, 217, 148)
     private val horizontalRule = place(View(context).apply { setBackgroundColor(WatchWorkoutFace.HAIRLINE) }, 86, 165, 346, 167)
     val heartRate = placeText(text(48f, WatchWorkoutFace.BONE, medium = true).apply { letterSpacing = -3f / 96f }, 142, 338, 280f, fit = true)
@@ -465,7 +472,7 @@ internal class AuxPageView(context: Context) : Grid432(context) {
         val zone = WatchWorkoutFace.zone(heart)
         val color = if (zone == 0) WatchWorkoutFace.MUTED else WatchWorkoutFace.zoneColor(heart)
         heartRate.text = if (heart > 0) heart.toString() else "—"
-        heartRate.contentDescription = if (heart > 0) "$heart bpm" else "심박 정보 없음"
+        heartRate.contentDescription = if (heart > 0) "$heart bpm" else context.getString(R.string.watch_hr_none)
         heartRate.setTextColor(if (heart > 0) WatchWorkoutFace.BONE else WatchWorkoutFace.MUTED)
         this.heart.show(heart)
         if (zoneBar.zone != zone) {
