@@ -36,6 +36,33 @@ class AnalysisRecoveryTest {
         inbox.markAnalysisAttempted("audit-capture",false)
         assertEquals(1,CaptureInbox(app,app.getSharedPreferences("wear-sync",Context.MODE_PRIVATE)).pendingAnalysis().size)
     }
+    @Test fun heartbeatNamesEveryDetectorChangeThisPhoneKnows() {
+        val payload = PhoneWearBridge(app).heartbeatPayload()
+        assertEquals(DetectorCompatibility.announced, WearSync.phoneDetectors(payload))
+        assertTrue(WearSync.supportsCompactRest(payload))
+    }
+    /** An older phone stored the set but could not read its detector version; the updated phone analyses it on its own. */
+    @Test fun setRejectedForItsDetectorVersionIsAnalysedAfterThePhoneUpdate() {
+        val prefs = app.getSharedPreferences("wear-sync", Context.MODE_PRIVATE)
+        val profile = ExerciseTrackingProfiles.resolve("machine_triceps_extension")
+        assertEquals("flexion-extension-pose-v6", profile.id)
+        val (base, bytes) = fixture()
+        val manifest = base.copy(exerciseSessionId = profile.exerciseId, payload = base.payload + mapOf(
+            WirePayloadKeys.EXERCISE_ID to profile.exerciseId, WirePayloadKeys.TRACKING_PROFILE_ID to profile.id,
+            WirePayloadKeys.TRACKING_PROFILE_SNAPSHOT to TrackingProfileSnapshot.encode(profile)))
+        val inbox = CaptureInbox(app, prefs); inbox.receive(manifest, bytes).getOrThrow()
+        inbox.markState("audit-capture", CaptureState.ANALYSIS_FAILED, "unsupported recorded detector version")
+        inbox.markAnalysisAttempted("audit-capture", false)
+        val controller = Robolectric.buildService(PhoneWearListenerService::class.java).create()
+        try {
+            val deadline = System.nanoTime() + 20_000_000_000L
+            while (!inbox.analysisSucceeded("audit-capture") && System.nanoTime() < deadline) {
+                org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(20)
+            }
+            assertTrue(inbox.analysisSucceeded("audit-capture"))
+            assertEquals(profile.id, SetAnalysisStore(app).loadForSession("audit").values.single().trackingProfileId)
+        } finally { controller.destroy() }
+    }
     @Test fun unknownConfirmedCountStaysUnknownInBroadcast() {
         val inbox=CaptureInbox(app,app.getSharedPreferences("wear-sync",Context.MODE_PRIVATE)); val (m,b)=fixture()
         val received=inbox.receive(m,b).getOrThrow()

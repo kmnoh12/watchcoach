@@ -1,0 +1,44 @@
+package dev.kyungmin.watchcoach.core
+
+/**
+ * A phone reads a set only if it knows the detector that counted it; an older one keeps the raw set but its analysis
+ * fails. Phones name the detector changes they know on their heartbeat, and the watch counts an exercise the way it did
+ * before a change until the phone has named it. Phones from before this list name nothing.
+ *
+ * To ship a new detector version, add one [Change] per piece of work. Changes are named, not told apart by version id,
+ * because separate work can end up with the same id for different exercises. Never edit a shipped change (a phone that
+ * names it knows only what it was then): more exercises or another version is another change.
+ */
+object DetectorCompatibility {
+    /** [exercises] moved from version [replaces] to [id]. [name] goes on the wire: unique, without `,` or `|`. */
+    internal class Change(val name: String, val id: String, val replaces: String, val exercises: Set<String>)
+
+    internal val CHANGES = listOf(
+        Change("shallow-rope-curl", "flexion-extension-pose-v6", "flexion-extension-pose-v5",
+            setOf("rope_hammer_curl")),
+        Change("relative-rope-curl", "flexion-extension-pose-v7", "flexion-extension-pose-v6",
+            setOf("rope_hammer_curl")),
+        Change("measured-cable-rows", "cycle-axis-return-family-v21", "cycle-axis-return-family-v15",
+            setOf("single_arm_cable_seated_row", "seated_cable_row_close")),
+        Change("single-arm-raise-opening", "cycle-axis-return-family-v19", "cycle-axis-return-family-v15",
+            setOf("single_arm_dumbbell_lateral_raise")),
+        Change("short-extension-returns", "flexion-extension-pose-v6", "flexion-extension-pose-v5",
+            setOf("machine_triceps_extension", "cable_pushdown", "rope_extension")),
+    )
+
+    /** What this build tells the watch it knows. */
+    val announced: Set<String> = CHANGES.map { it.name }.toSet()
+
+    fun forPhone(profile: ExerciseTrackingProfile, phoneKnows: Set<String>): ExerciseTrackingProfile =
+        forPhone(profile, phoneKnows, CHANGES)
+
+    /** Undoes, one after another, the changes to this exercise that the phone does not know. */
+    internal fun forPhone(profile: ExerciseTrackingProfile, phoneKnows: Set<String>, changes: List<Change>): ExerciseTrackingProfile {
+        var id = profile.id
+        repeat(changes.size) {
+            val change = changes.firstOrNull { it.id == id && profile.exerciseId in it.exercises } ?: return@repeat
+            if (change.name !in phoneKnows) id = change.replaces
+        }
+        return if (id == profile.id) profile else profile.copy(id = id)
+    }
+}

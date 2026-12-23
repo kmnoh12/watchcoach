@@ -44,7 +44,7 @@ enum class MotionFamily {
 
     fun supportsAlgorithm(id: String): Boolean = id == sharedAlgorithmId || id == legacyAlgorithmId ||
         (this == VERTICAL_PRESS_RETURN && id == "vertical-press-return-family-v1") ||
-        (this == FLEXION_EXTENSION && id in setOf("flexion-extension-pose-v4", "flexion-extension-pose-v6")) ||
+        (this == FLEXION_EXTENSION && id in setOf("flexion-extension-pose-v4", "flexion-extension-pose-v6", "flexion-extension-pose-v7")) ||
         (this == PRESS_RETURN && id in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6",
             "press-return-family-v7", "press-return-family-v9")) ||
         (this == PULL_RETURN && id in setOf("pull-return-family-v4", "pull-return-family-v6", "pull-return-family-v7")) ||
@@ -58,7 +58,7 @@ enum class MotionFamily {
             "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7",
             "cycle-axis-return-family-v8", "cycle-axis-return-family-v9", "cycle-axis-return-family-v10",
             "cycle-axis-return-family-v11", "cycle-axis-return-family-v12", "cycle-axis-return-family-v13",
-            "cycle-axis-return-family-v14", "cycle-axis-return-family-v16", "cycle-axis-return-family-v17", "cycle-axis-return-family-v18", "cycle-axis-return-family-v19", "cycle-axis-return-family-v20",
+            "cycle-axis-return-family-v14", "cycle-axis-return-family-v16", "cycle-axis-return-family-v17", "cycle-axis-return-family-v18", "cycle-axis-return-family-v19", "cycle-axis-return-family-v21",
         ))
 
     val displayLabel: String
@@ -123,6 +123,7 @@ class ProfiledMotionRepDetector(
         private const val OPENING_RESCUE_GAP_MS = 500L
 
         /** The pull alone is half a rep: it must not reach the counter before the handle comes back. */
+        private val GUARDED_CABLE_ROWS = setOf("single_arm_cable_seated_row", "seated_cable_row_close")
         private val SEATED_ROWS = setOf("seated_row", "cable_seated_row", "seated_cable_row_close",
             "single_arm_machine_seated_row", "single_arm_cable_seated_row")
 
@@ -159,9 +160,8 @@ class ProfiledMotionRepDetector(
 
         internal fun currentAlgorithmId(exerciseId: String, family: MotionFamily): String = when {
             family == MotionFamily.FLEXION_EXTENSION && exerciseId == "rope_hammer_curl" ->
-                "flexion-extension-pose-v6"
-            family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in SEATED_ROWS &&
-                exerciseId != "seated_row" && exerciseId != "cable_seated_row" -> "cycle-axis-return-family-v20"
+                "flexion-extension-pose-v7"
+            family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in GUARDED_CABLE_ROWS -> "cycle-axis-return-family-v21"
             family == MotionFamily.CYCLE_AXIS_RETURN &&
                 exerciseId in setOf("dumbbell_lateral_raise", "single_arm_dumbbell_lateral_raise") ->
                 "cycle-axis-return-family-v19"
@@ -175,11 +175,19 @@ class ProfiledMotionRepDetector(
                 "cycle-axis-return-family-v18"
             family == MotionFamily.PRESS_RETURN && exerciseId == "machine_dip" ->
                 "press-return-family-v9"
+            family == MotionFamily.FLEXION_EXTENSION && exerciseId in SHORT_RETURN_EXTENSIONS -> "flexion-extension-pose-v6"
             else -> family.sharedAlgorithmId
         }
 
         /** Pull v7: a return that does not end in the set's own top-of-rep wrist pose waits for the next rep to count. */
         private val RETURN_POSE_PULLDOWNS = setOf("lat_pull_down", "one_arm_lat_pull_down")
+
+        /**
+         * Flexion-extension v6 also counts a deep rep that turns around short of the start ([ReturnToPoseRepDetector]).
+         * Only where recorded sets showed such reps merging (2026-10-17, 11-03, 12-22): elsewhere it gained no rep in the
+         * recordings, and handling the grip can look the same, so add an exercise only with a recorded set that needs it.
+         */
+        private val SHORT_RETURN_EXTENSIONS = setOf("machine_triceps_extension", "cable_pushdown", "rope_extension")
 
         private val BAR_PULL_UPS = setOf("pull_up", "weighted_pull_up", "neutral_grip_pull_up", "assisted_pull_up")
 
@@ -276,6 +284,8 @@ class ProfiledMotionRepDetector(
         ReturnToPoseRepDetector(
             profile.minimumRepMs,
             pronationInvariant = profile.exerciseId in PRONATION_INVARIANT_POSES,
+            countShortReturns = algorithmId == "flexion-extension-pose-v6" && profile.exerciseId in SHORT_RETURN_EXTENSIONS,
+            relativeRopeCurl = algorithmId == "flexion-extension-pose-v7" && profile.exerciseId == "rope_hammer_curl",
             allowShallowRopeCurl = algorithmId == "flexion-extension-pose-v6" && profile.exerciseId == "rope_hammer_curl",
         ) else null
     private val verticalCounter = if (profile.family == MotionFamily.VERTICAL_PRESS_RETURN) VerticalPressRepDetector(profile) else null
@@ -337,7 +347,7 @@ class ProfiledMotionRepDetector(
         dynOnly = profile.exerciseId in DYN_ONLY_ROWS,
         requireMeasuredStroke = cycleVersion >= 4 &&
             (profile.exerciseId == "seated_row" || profile.exerciseId == "cable_seated_row" ||
-                cycleVersion >= 20 && profile.exerciseId in SEATED_ROWS),
+                cycleVersion >= 21 && profile.exerciseId in GUARDED_CABLE_ROWS),
     ) else null
     private val cycleCountOnReturn = profile.family == MotionFamily.CYCLE_AXIS_RETURN &&
         hingeCounter == null && rowReturnStopCounter == null && (
@@ -496,8 +506,9 @@ class ProfiledMotionRepDetector(
         }
         if (preparedWristReturn) fallbackCommitted = true // Never hand off a partially counted set.
         // After the bookkeeping above: overhead extension set-end still needs every rep.
-        recordedSetCue?.let { return event.copy(cueDelayMs = it.onRelease(sample.timestampNs)) }
-        return event.copy(cueDelayMs = cueScheduler.schedule(event, sample.timestampNs))
+        val cueDelayMs = recordedSetCue?.onRelease(sample.timestampNs) ?: cueScheduler.schedule(event, sample.timestampNs)
+        // A short return is reported after its stop: the cue is already due.
+        return event.copy(cueDelayMs = if (poseCounter?.lastReturnWasShort == true) 0L else cueDelayMs)
     }
 
     private fun addPreparedWristSample(sample: SensorSample): ProfiledMotionRepEvent? {
