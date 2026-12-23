@@ -802,7 +802,7 @@
   },
   "watch_check_on_phone": {
    "text": "記録はスマホで確認",
-   "srcHash": "329b8496"
+   "srcHash": "d0abed77"
   },
   "watch_capture_recovery": {
    "text": "センサー記録の復旧が必要",
@@ -1665,7 +1665,7 @@
    "srcHash": "26be5410"
   },
   "home_free_workout": {
-   "text": "フリー運動",
+   "text": "フリートレ",
    "srcHash": "2c4f826e"
   },
   "home_new_routine": {
@@ -3048,10 +3048,6 @@
    "text": "%1$sの記録",
    "srcHash": "45b99951"
   },
-  "records_session_count": {
-   "text": "%1$d回",
-   "srcHash": "c3a32dff"
-  },
   "cd_prev_month": {
    "text": "前の月",
    "srcHash": "77f9e608"
@@ -3133,7 +3129,7 @@
    "srcHash": "b291a522"
   },
   "stats_week_compare": {
-   "text": "先週%1$sまで比  %2$s",
+   "text": "先週比（%1$sまで）  %2$s",
    "srcHash": "906bebd0"
   },
   "cd_stats_week": {
@@ -4173,7 +4169,7 @@
    "srcHash": "2ec3936a"
   },
   "routine_exercise_subtitle": {
-   "text": "%1$s · %2$dセット · 計%3$s",
+   "text": "%2$dセット · 計%3$s · %1$s",
    "srcHash": "f7464a6d"
   },
   "routine_exercise_deleted": {

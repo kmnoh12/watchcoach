@@ -471,7 +471,6 @@
     <string name="records_for_month">%1$s 기록</string>
     <string name="records_month_empty">이 달 기록 없음</string>
     <string name="records_selected">%1$s개 선택됨</string>
-    <string name="records_session_count">%1$d회</string>
     <string name="records_title">운동 기록</string>
     <string name="records_year">%1$d년</string>
     <string name="rep_time_avg">평균 %1$s</string>

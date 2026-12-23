@@ -21,7 +21,7 @@
     <string name="watch_capture_recovery">센서 기록 복구 필요</string>
     <string name="watch_check_active_on_phone">폰에서 진행 중인 운동을 확인해 주세요</string>
     <string name="watch_check_link_retry">연결을 확인하고 다시 눌러 주세요</string>
-    <string name="watch_check_on_phone">폰에서 기록을 확인하세요</string>
+    <string name="watch_check_on_phone">폰에서 기록을\n확인하세요</string>
     <string name="watch_check_phone_prompt">폰에서 확인해 주세요</string>
     <string name="watch_check_phone_watch_reps">폰과 워치의 횟수를 확인해 주세요</string>
     <string name="watch_check_records">기록 확인</string>

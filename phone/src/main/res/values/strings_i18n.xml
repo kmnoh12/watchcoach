@@ -471,7 +471,6 @@
     <string name="records_for_month">%1$s log</string>
     <string name="records_month_empty">No records this month</string>
     <string name="records_selected">%1$s selected</string>
-    <string name="records_session_count">×%1$d</string>
     <string name="records_title">Workout log</string>
     <string name="records_year">%1$d</string>
     <string name="rep_time_avg">Avg %1$s</string>
@@ -594,7 +593,7 @@
     <string name="routine_default_shoulders">Shoulder focus</string>
     <string name="routine_empty_exercises">No exercises</string>
     <string name="routine_exercise_deleted">%1$s deleted</string>
-    <string name="routine_exercise_subtitle">%1$s · %2$d sets · %3$s total</string>
+    <string name="routine_exercise_subtitle">%2$d sets · %3$s total · %1$s</string>
     <string name="routine_load_record">Load from history</string>
     <string name="routine_name">Routine name</string>
     <string name="routine_new_title">New routine</string>

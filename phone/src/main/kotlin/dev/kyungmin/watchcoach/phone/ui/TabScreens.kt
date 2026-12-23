@@ -246,7 +246,7 @@ fun RecordsScreen(
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.records_for_month, LocaleFormat.formatMonthShort(month.monthValue, locale)), color = KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text("·", color = KColors.Faint)
-            Text(stringResource(R.string.records_session_count, monthRecords.size), color = KColors.Soft, fontSize = 14.sp, fontWeight = FontWeight.Medium, style = RecordNumerals)
+            Text(androidx.compose.ui.res.pluralStringResource(R.plurals.home_week_count, monthRecords.size, monthRecords.size), color = KColors.Soft, fontSize = 14.sp, fontWeight = FontWeight.Medium, style = RecordNumerals)
         }
         if (monthRecords.isEmpty()) {
             Text(if (records.isEmpty()) stringResource(R.string.records_empty) else stringResource(R.string.records_month_empty), color = KColors.Muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 18.dp))

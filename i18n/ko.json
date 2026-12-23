@@ -1199,7 +1199,7 @@
       "maxChars": 24
     },
     "watch_check_on_phone": {
-      "text": "폰에서 기록을 확인하세요",
+      "text": "폰에서 기록을\n확인하세요",
       "scope": "wear",
       "context": "Idle home no overview",
       "maxChars": 36
@@ -4463,11 +4463,6 @@
     },
     "records_for_month": {
       "text": "%1$s 기록",
-      "scope": "phone",
-      "context": "Records, stats and results"
-    },
-    "records_session_count": {
-      "text": "%1$d회",
       "scope": "phone",
       "context": "Records, stats and results"
     },

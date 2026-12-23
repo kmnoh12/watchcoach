@@ -471,7 +471,6 @@
     <string name="records_for_month">Registros de %1$s</string>
     <string name="records_month_empty">Sem registros neste mês</string>
     <string name="records_selected">%1$s selecionados</string>
-    <string name="records_session_count">×%1$d</string>
     <string name="records_title">Histórico</string>
     <string name="records_year">%1$d</string>
     <string name="rep_time_avg">Média %1$s</string>
@@ -594,7 +593,7 @@
     <string name="routine_default_shoulders">Foco em ombros</string>
     <string name="routine_empty_exercises">Sem exercícios</string>
     <string name="routine_exercise_deleted">%1$s excluído</string>
-    <string name="routine_exercise_subtitle">%1$s · %2$d séries · %3$s</string>
+    <string name="routine_exercise_subtitle">%2$d séries · %3$s · %1$s</string>
     <string name="routine_load_record">Carregar do histórico</string>
     <string name="routine_name">Nome do treino</string>
     <string name="routine_new_title">Novo treino</string>

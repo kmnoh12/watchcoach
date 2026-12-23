@@ -802,7 +802,7 @@
   },
   "watch_check_on_phone": {
    "text": "Mira el registro en el móvil",
-   "srcHash": "329b8496"
+   "srcHash": "d0abed77"
   },
   "watch_capture_recovery": {
    "text": "Recuperar datos del sensor",
@@ -3048,10 +3048,6 @@
    "text": "Registros de %1$s",
    "srcHash": "45b99951"
   },
-  "records_session_count": {
-   "text": "×%1$d",
-   "srcHash": "c3a32dff"
-  },
   "cd_prev_month": {
    "text": "Mes anterior",
    "srcHash": "77f9e608"
@@ -4173,7 +4169,7 @@
    "srcHash": "2ec3936a"
   },
   "routine_exercise_subtitle": {
-   "text": "%1$s · %2$d series · %3$s",
+   "text": "%2$d series · %3$s · %1$s",
    "srcHash": "f7464a6d"
   },
   "routine_exercise_deleted": {

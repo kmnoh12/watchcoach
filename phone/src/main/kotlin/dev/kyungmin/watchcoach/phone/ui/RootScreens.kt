@@ -5,6 +5,8 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -287,10 +289,16 @@ private fun TabBarBody(selected: Int, onSelect: (Int) -> Unit) {
             .background(KColors.NavBar)
             .padding(4.dp),
     ) {
+        val measurer = rememberTextMeasurer()
+        val labels = NavItems.map { stringResource(it.second) }
+        val longestLabel = labels.maxOf { measurer.measure(it, TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold)).size.width }
         BoxWithConstraints(Modifier.fillMaxWidth().height(48.dp)) {
             val innerPx = constraints.maxWidth.toFloat()
-            // Selected button is 86.2 x 45.3 dp, independent of the phone's width.
-            val thumbWidth = with(density) { 86.2.dp.toPx() }
+            // Selected button is 86.2 x 45.3 dp, independent of the phone's width. It only grows when the longest name
+            // (a longer language, a larger system font) would not fit beside its icon, leaving 40 dp for each other tab.
+            val thumbWidth = with(density) {
+                maxOf(86.2.dp.toPx(), minOf(longestLabel + 44.dp.toPx(), innerPx - 40.dp.toPx() * (count - 1)))
+            }
             val unit = (innerPx - thumbWidth) / (count - 1)
             val expansion = thumbWidth / unit - 1f
             // Animate only endpoint widths; skipped tabs never expand.
@@ -659,7 +667,12 @@ private fun ActionButton(text: String, background: Color, content: Color, outlin
                 KIcon(it, content, size = 20.dp)
                 Spacer(Modifier.width(6.dp))
             }
-            Text(text, color = content, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+            // A label that does not fit (a longer language, a large system font) steps down, never below 14 dp of text.
+            val fontScale = LocalDensity.current.fontScale
+            var shrink by remember(text, fontScale) { mutableStateOf(1f) }
+            Text(text, color = content, fontSize = 17.sp * shrink, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false,
+                onTextLayout = { val floor = 14f / 17f / fontScale
+                    if (it.didOverflowWidth && shrink > floor) shrink = maxOf(floor, shrink - 0.05f) })
         }
     }
 }

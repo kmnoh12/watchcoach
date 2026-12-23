@@ -39,7 +39,8 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * Device-size survey (not a regression test): captures the main screens at many window sizes, font scales and both themes,
  * and writes every cut-off or wrapped short label next to the pictures. Runs only with SCREEN_SURVEY=<output folder>.
- * SCREEN_SURVEY_ONLY=<regex on the variant name> narrows it.
+ * SCREEN_SURVEY_ONLY=<regex on the variant name> narrows it. SCREEN_SURVEY_LANG=<locale qualifier, e.g. de-rDE> changes the language;
+ * run one variant at a time then, several in one JVM can leave the Compose test clock spinning.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -243,6 +244,8 @@ class ScreenSurveyTest(private val variant: String, private val w: Int, private 
     /** Result screen with real saved data, without the painted bars: the camera card is placed in root coordinates. */
     @Test
     fun savedResult() {
+        // Language runs are about the labels; this one waits on saved data and can leave the next test spinning.
+        assumeTrue(System.getenv("SCREEN_SURVEY_LANG") == null)
         val context = RuntimeEnvironment.getApplication()
         val sets = (0..2).flatMap { exercise -> (0..3).map { index ->
             dev.kyungmin.watchcoach.core.PlannedSetSnapshot(exercise, "exercise-$exercise", index, 10, 50.0, true,
@@ -261,7 +264,7 @@ class ScreenSurveyTest(private val variant: String, private val w: Int, private 
             WorkoutResultScreen(ResultUi("등·이두", "62분 · 12세트", emptyList(), "", sessionId = "survey"), {}, {})
         }
         try {
-            compose.waitUntil(30000) { compose.onAllNodesWithText("6,000", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(30000) { listOf("6,000", "6.000", "6 000", "6\u00a0000", "6\u202f000").any { compose.onAllNodesWithText(it, substring = true).fetchSemanticsNodes().isNotEmpty() } }
         } catch (_: ComposeTimeoutException) { }
         capture("15_result_saved")
     }

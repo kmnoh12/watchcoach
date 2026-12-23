@@ -396,7 +396,7 @@ private fun LibraryList(
                 }
                 Column(Modifier.fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth().padding(start = ContentStart, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(groupTitle, color = KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                        Text(softHyphenated(groupTitle, context.resources.configuration.locales[0].language), color = KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, style = hyphenatedStyle(),
                             modifier = Modifier.weight(1f).semantics { heading() })
                         InfoButton(stringResource(R.string.cd_item_info, groupTitle)) { actions.info(named) }
                     }
@@ -607,11 +607,10 @@ private fun Tile(
         }
         Column(Modifier.clearAndSetSemantics {}) {
             Spacer(Modifier.height(5.dp))
-            Text(remember(name, isKorean) { if (isKorean) wholeWords(name) else name }, color = if (checked) KColors.Accent else KColors.White, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium,
+            Text(remember(name, isKorean) { if (isKorean) wholeWords(name) else softHyphenated(name, context.resources.configuration.locales[0].language) }, color = if (checked) KColors.Accent else KColors.White, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium,
                 maxLines = nameLines, overflow = TextOverflow.Ellipsis,
                 // Long compounds break with a hyphen instead of anywhere.
-                style = if (isKorean) androidx.compose.material3.LocalTextStyle.current else androidx.compose.material3.LocalTextStyle.current.copy(
-                    hyphens = androidx.compose.ui.text.style.Hyphens.Auto, lineBreak = androidx.compose.ui.text.style.LineBreak.Paragraph))
+                style = hyphenatedStyle())
             if (last != null) Text(last, color = KColors.Muted, fontSize = 11.sp, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }

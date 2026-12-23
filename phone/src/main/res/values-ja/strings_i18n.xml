@@ -146,7 +146,7 @@
     <string name="grip_wide">ワイド</string>
     <string name="hold_time_unentered">時間未入力</string>
     <string name="home_days_since_routine">一番間が空いたルーティン</string>
-    <string name="home_free_workout">フリー運動</string>
+    <string name="home_free_workout">フリートレ</string>
     <string name="home_last_week">先週</string>
     <string name="home_my_routines">マイルーティン</string>
     <string name="home_new_routine">新規ルーティン</string>
@@ -471,7 +471,6 @@
     <string name="records_for_month">%1$sの記録</string>
     <string name="records_month_empty">この月の記録なし</string>
     <string name="records_selected">%1$s件選択</string>
-    <string name="records_session_count">%1$d回</string>
     <string name="records_title">運動記録</string>
     <string name="records_year">%1$d年</string>
     <string name="rep_time_avg">平均 %1$s</string>
@@ -594,7 +593,7 @@
     <string name="routine_default_shoulders">肩集中</string>
     <string name="routine_empty_exercises">種目なし</string>
     <string name="routine_exercise_deleted">%1$s 削除完了</string>
-    <string name="routine_exercise_subtitle">%1$s · %2$dセット · 計%3$s</string>
+    <string name="routine_exercise_subtitle">%2$dセット · 計%3$s · %1$s</string>
     <string name="routine_load_record">記録から読み込む</string>
     <string name="routine_name">ルーティン名</string>
     <string name="routine_new_title">新規ルーティン</string>
@@ -707,7 +706,7 @@
     <string name="stats_total_time">総時間</string>
     <string name="stats_total_volume">総ボリューム</string>
     <string name="stats_volume">ボリューム</string>
-    <string name="stats_week_compare">"先週%1$sまで比  %2$s"</string>
+    <string name="stats_week_compare">"先週比（%1$sまで）  %2$s"</string>
     <string name="stats_week_volume">今週のボリューム</string>
     <string name="stats_workouts">運動</string>
     <string name="summary_approx_kcal">約%1$d kcal</string>
