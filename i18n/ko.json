@@ -3117,6 +3117,1229 @@
       "scope": "phone",
       "context": "Generic weighted custom exercise description (%1$s=name+particle, %2$s=muscles)",
       "maxChars": 1200
+    },
+    "cd_superset": {
+      "text": "슈퍼세트",
+      "scope": "phone",
+      "context": "TalkBack superset link icon",
+      "maxChars": 20
+    },
+    "cd_exercise_3d": {
+      "text": "%1$s 3D 동작",
+      "scope": "phone",
+      "context": "TalkBack 3D viewer",
+      "maxChars": 40
+    },
+    "set_number_label": {
+      "text": "%1$s세트",
+      "scope": "phone",
+      "context": "Set number label e.g. 1세트",
+      "maxChars": 16
+    },
+    "rest_strip_vertical": {
+      "text": "%1$s %2$d초",
+      "scope": "phone",
+      "context": "Landscape vertical rest strip",
+      "maxChars": 24
+    },
+    "rest_completed_set_line": {
+      "text": "%1$s · %2$s 완료   %3$s%4$s",
+      "scope": "phone",
+      "context": "Expanded rest completed set summary",
+      "maxChars": 72
+    },
+    "workout_stat_target_prefix": {
+      "text": "목표 ",
+      "scope": "phone",
+      "context": "Target stat prefix",
+      "maxChars": 16
+    },
+    "workout_stat_done_prefix": {
+      "text": "수행 ",
+      "scope": "phone",
+      "context": "Done stat prefix",
+      "maxChars": 16
+    },
+    "unit_sec_short": {
+      "text": "초",
+      "scope": "phone",
+      "context": "Short seconds unit",
+      "maxChars": 8
+    },
+    "unit_min_short": {
+      "text": "분",
+      "scope": "phone",
+      "context": "Short minutes unit",
+      "maxChars": 8
+    },
+    "unit_reps_short": {
+      "text": "회",
+      "scope": "phone",
+      "context": "Short reps unit",
+      "maxChars": 8
+    },
+    "workout_heading_plan": {
+      "text": "운동 계획 · %1$d세트",
+      "scope": "phone",
+      "context": "Preview heading with set count",
+      "maxChars": 36
+    },
+    "workout_heading_rest_after_set": {
+      "text": "%1$s세트 후 휴식",
+      "scope": "phone",
+      "context": "Resting after set N heading",
+      "maxChars": 32
+    },
+    "workout_heading_completed_sets": {
+      "text": "완료 %1$d / %2$d세트",
+      "scope": "phone",
+      "context": "Completed N/M sets heading",
+      "maxChars": 32
+    },
+    "workout_heading_prep_warmup": {
+      "text": "웜업 준비",
+      "scope": "phone",
+      "context": "Warmup prep heading",
+      "maxChars": 24
+    },
+    "workout_heading_prep_set": {
+      "text": "%1$s세트 준비",
+      "scope": "phone",
+      "context": "Set N prep heading",
+      "maxChars": 24
+    },
+    "workout_heading_set_in_progress": {
+      "text": "%1$s세트 진행 중",
+      "scope": "phone",
+      "context": "Set N in progress heading",
+      "maxChars": 28
+    },
+    "workout_action_start_and_finish_all": {
+      "text": "시작 후 일괄 완료",
+      "scope": "phone",
+      "context": "Preview batch complete button",
+      "maxChars": 28
+    },
+    "workout_action_finish_remaining": {
+      "text": "남은 세트 완료",
+      "scope": "phone",
+      "context": "Finish remaining sets button",
+      "maxChars": 28
+    },
+    "workout_skip_other_side": {
+      "text": "%1$s 건너뛰기",
+      "scope": "phone",
+      "context": "Skip other side button",
+      "maxChars": 28
+    },
+    "workout_other_arm": {
+      "text": "반대 팔",
+      "scope": "phone",
+      "context": "Other arm label",
+      "maxChars": 18
+    },
+    "workout_other_leg": {
+      "text": "반대 다리",
+      "scope": "phone",
+      "context": "Other leg label",
+      "maxChars": 18
+    },
+    "workout_next_exercise": {
+      "text": "다음 운동",
+      "scope": "phone",
+      "context": "Next exercise button",
+      "maxChars": 20
+    },
+    "col_time_sec": {
+      "text": "시간(초)",
+      "scope": "phone",
+      "context": "Hold time column header",
+      "maxChars": 16
+    },
+    "workout_set_estimated": {
+      "text": "추정",
+      "scope": "phone",
+      "context": "Estimated reps subtitle",
+      "maxChars": 12
+    },
+    "cd_set_completed": {
+      "text": "%1$s 완료됨",
+      "scope": "phone",
+      "context": "TalkBack set completed",
+      "maxChars": 28
+    },
+    "cd_set_complete": {
+      "text": "%1$s 완료",
+      "scope": "phone",
+      "context": "TalkBack mark set complete",
+      "maxChars": 28
+    },
+    "workout_next_target_prefix": {
+      "text": "다음 목표  ",
+      "scope": "phone",
+      "context": "Next target suggestion prefix",
+      "maxChars": 20
+    },
+    "action_apply": {
+      "text": "적용",
+      "scope": "phone",
+      "context": "Apply button",
+      "maxChars": 14
+    },
+    "cd_delete_item": {
+      "text": "%1$s 삭제",
+      "scope": "phone",
+      "context": "TalkBack delete item",
+      "maxChars": 28
+    },
+    "cd_no_set_to_delete": {
+      "text": "삭제할 세트 없음",
+      "scope": "phone",
+      "context": "TalkBack disabled remove set",
+      "maxChars": 32
+    },
+    "unit_sets_format": {
+      "text": "%1$d세트",
+      "scope": "phone",
+      "context": "Sets count format",
+      "maxChars": 16
+    },
+    "workout_set_rest_badge": {
+      "text": "%1$d초 ⏱",
+      "scope": "phone",
+      "context": "Set rest row badge",
+      "maxChars": 16
+    },
+    "cd_exercise_dot": {
+      "text": "%1$d번째 운동 %2$s",
+      "scope": "phone",
+      "context": "TalkBack exercise page dot",
+      "maxChars": 48
+    },
+    "workout_volume_prefix": {
+      "text": "볼륨 ",
+      "scope": "phone",
+      "context": "Volume bar prefix",
+      "maxChars": 16
+    },
+    "workout_last_volume": {
+      "text": "지난번 %1$s%2$s",
+      "scope": "phone",
+      "context": "Previous session volume",
+      "maxChars": 28
+    },
+    "rest_start_prep": {
+      "text": "시작 준비",
+      "scope": "phone",
+      "context": "Start preparation countdown label",
+      "maxChars": 20
+    },
+    "cd_expand_rest": {
+      "text": "휴식 펼치기",
+      "scope": "phone",
+      "context": "TalkBack expand rest sheet",
+      "maxChars": 24
+    },
+    "cd_collapse_rest": {
+      "text": "휴식 접기",
+      "scope": "phone",
+      "context": "TalkBack collapse rest sheet",
+      "maxChars": 24
+    },
+    "rest_after_set": {
+      "text": "세트 후 휴식",
+      "scope": "phone",
+      "context": "Rest after set label",
+      "maxChars": 24
+    },
+    "unit_sec_spaced": {
+      "text": " 초",
+      "scope": "phone",
+      "context": "Seconds unit with leading space",
+      "maxChars": 8
+    },
+    "rest_minus_10s": {
+      "text": "−10초",
+      "scope": "phone",
+      "context": "Rest minus 10 seconds button",
+      "maxChars": 12
+    },
+    "rest_plus_10s": {
+      "text": "+10초",
+      "scope": "phone",
+      "context": "Rest plus 10 seconds button",
+      "maxChars": 12
+    },
+    "cd_rest_minus_10s": {
+      "text": "10초 줄이기",
+      "scope": "phone",
+      "context": "TalkBack minus 10s",
+      "maxChars": 24
+    },
+    "cd_rest_plus_10s": {
+      "text": "10초 늘리기",
+      "scope": "phone",
+      "context": "TalkBack plus 10s",
+      "maxChars": 24
+    },
+    "rest_prep_paused": {
+      "text": "시작 준비 · 일시정지",
+      "scope": "phone",
+      "context": "Paused prep countdown",
+      "maxChars": 28
+    },
+    "rest_paused": {
+      "text": "휴식 · 일시정지",
+      "scope": "phone",
+      "context": "Paused rest",
+      "maxChars": 24
+    },
+    "rest_in_progress": {
+      "text": "휴식 중",
+      "scope": "phone",
+      "context": "Resting status",
+      "maxChars": 20
+    },
+    "action_continue": {
+      "text": "계속",
+      "scope": "phone",
+      "context": "Continue button",
+      "maxChars": 16
+    },
+    "rest_skip_prep": {
+      "text": "준비 건너뛰기",
+      "scope": "phone",
+      "context": "Skip prep button",
+      "maxChars": 24
+    },
+    "rest_skip": {
+      "text": "휴식 건너뛰기",
+      "scope": "phone",
+      "context": "Skip rest button",
+      "maxChars": 24
+    },
+    "set_clock_in_progress": {
+      "text": "세트 진행 중  %1$s",
+      "scope": "phone",
+      "context": "Running set clock bar",
+      "maxChars": 32
+    },
+    "rest_total_sec": {
+      "text": "총 %1$d초",
+      "scope": "phone",
+      "context": "Total rest seconds inside ring",
+      "maxChars": 20
+    },
+    "action_skip": {
+      "text": "건너뛰기",
+      "scope": "phone",
+      "context": "Skip banner button",
+      "maxChars": 16
+    },
+    "cd_resume_action": {
+      "text": "다시 시작",
+      "scope": "phone",
+      "context": "TalkBack resume button",
+      "maxChars": 20
+    },
+    "cd_stop_action": {
+      "text": "정지",
+      "scope": "phone",
+      "context": "TalkBack stop button",
+      "maxChars": 16
+    },
+    "prep_panel_title": {
+      "text": "운동 준비",
+      "scope": "phone",
+      "context": "Workout preparation panel title",
+      "maxChars": 24
+    },
+    "prep_read_failed": {
+      "text": "준비 설정을 불러오지 못했습니다. 저장 상태를 확인해 주세요.",
+      "scope": "phone",
+      "context": "Preparation read failure",
+      "maxChars": 72
+    },
+    "prep_wearing_unset": {
+      "text": "착용 정보 미설정 · 개인 보정 없이 시작",
+      "scope": "phone",
+      "context": "Wearing unset summary",
+      "maxChars": 56
+    },
+    "wearing_left": {
+      "text": "왼손",
+      "scope": "phone",
+      "context": "Left wrist",
+      "maxChars": 14
+    },
+    "wearing_right": {
+      "text": "오른손",
+      "scope": "phone",
+      "context": "Right wrist",
+      "maxChars": 14
+    },
+    "wearing_outside": {
+      "text": "손등 쪽",
+      "scope": "phone",
+      "context": "Watch face outside",
+      "maxChars": 18
+    },
+    "wearing_inside": {
+      "text": "손바닥 쪽",
+      "scope": "phone",
+      "context": "Watch face inside",
+      "maxChars": 18
+    },
+    "wearing_unknown": {
+      "text": "미확인",
+      "scope": "phone",
+      "context": "Unconfirmed wearing value",
+      "maxChars": 16
+    },
+    "prep_open_profile": {
+      "text": "프로필·착용 설정",
+      "scope": "phone",
+      "context": "Open profile and wearing settings",
+      "maxChars": 28
+    },
+    "prep_q_external_rotation": {
+      "text": "손바닥을 위로 향하고 전완을 수평으로 둔 채 시작하나요?",
+      "scope": "phone",
+      "context": "Start posture question for external rotation",
+      "maxChars": 80
+    },
+    "prep_q_reverse_fly": {
+      "text": "손등이 위를 향하는 그립으로 시작하나요?",
+      "scope": "phone",
+      "context": "Start posture question for cable reverse fly",
+      "maxChars": 80
+    },
+    "prep_q_lateral_raise": {
+      "text": "팔을 몸 옆으로 내린 자세에서 시작하나요?",
+      "scope": "phone",
+      "context": "Start posture question for dumbbell lateral raise",
+      "maxChars": 80
+    },
+    "summary_sets_breakdown": {
+      "text": "일시정지 제외 · 일반 %1$d / 웜업 %2$d세트",
+      "scope": "phone",
+      "context": "Summary sets breakdown",
+      "maxChars": 56
+    },
+    "summary_measured_spans": {
+      "text": "측정 구간 · 운동 %1$d분 / 휴식 %2$d분 / 정지 %3$d분%4$s",
+      "scope": "phone",
+      "context": "Summary measured time spans",
+      "maxChars": 72
+    },
+    "summary_partial_suffix": {
+      "text": " · 일부 구간",
+      "scope": "phone",
+      "context": "Partial measurement suffix",
+      "maxChars": 24
+    },
+    "summary_total_volume": {
+      "text": "총 볼륨 · %1$s",
+      "scope": "phone",
+      "context": "Summary total volume",
+      "maxChars": 36
+    },
+    "summary_volume_note": {
+      "text": "입력 중량 × 수행 반복 합계 · 자중·보조 중량 등 기록의 입력 기준",
+      "scope": "phone",
+      "context": "Summary volume calculation note",
+      "maxChars": 80
+    },
+    "summary_est_kcal": {
+      "text": "추정 활동 칼로리 · %1$s",
+      "scope": "phone",
+      "context": "Summary estimated kcal",
+      "maxChars": 48
+    },
+    "summary_approx_kcal": {
+      "text": "약 %1$d kcal",
+      "scope": "phone",
+      "context": "Approx kcal value",
+      "maxChars": 24
+    },
+    "summary_hr_line": {
+      "text": "평균 심박 %1$s · 최고 %2$s bpm",
+      "scope": "phone",
+      "context": "Summary heart rate line",
+      "maxChars": 48
+    },
+    "summary_unmeasured": {
+      "text": "미측정",
+      "scope": "phone",
+      "context": "Not measured label",
+      "maxChars": 18
+    },
+    "summary_hr_gaps": {
+      "text": "심박 일부 미측정 · 공백은 연결하지 않음",
+      "scope": "phone",
+      "context": "HR gaps note",
+      "maxChars": 60
+    },
+    "summary_hr_phone_time": {
+      "text": "운동 중 심박 · 폰 수신 시각 기준",
+      "scope": "phone",
+      "context": "HR phone timestamp note",
+      "maxChars": 56
+    },
+    "summary_by_exercise": {
+      "text": "운동별 기록",
+      "scope": "phone",
+      "context": "By-exercise records heading",
+      "maxChars": 28
+    },
+    "summary_volume_unknown": {
+      "text": "볼륨 미확인",
+      "scope": "phone",
+      "context": "Unknown exercise volume",
+      "maxChars": 24
+    },
+    "summary_missing_conditions": {
+      "text": "기구·수행 조건 일부 미입력 · 입력이 같은 범위의 비교입니다",
+      "scope": "phone",
+      "context": "Partial condition comparison note",
+      "maxChars": 76
+    },
+    "summary_prev_same_cond_delta": {
+      "text": "같은 수행 조건의 지난 기록 대비 %1$s kg · 일반 세트",
+      "scope": "phone",
+      "context": "Same-condition volume delta",
+      "maxChars": 72
+    },
+    "summary_prev_same_cond_none": {
+      "text": "같은 수행 조건의 이전 기록 없음",
+      "scope": "phone",
+      "context": "No prior same-condition record",
+      "maxChars": 52
+    },
+    "summary_set_count_changed": {
+      "text": "완료한 본세트 수 다름 · 볼륨 증가만으로 수행 향상을 판단하지 않습니다",
+      "scope": "phone",
+      "context": "Set count changed warning",
+      "maxChars": 80
+    },
+    "summary_same_weight_delta": {
+      "text": "%1$s kg · 같은 세트 수에서 %2$d → %3$d회 (%4$s)",
+      "scope": "phone",
+      "context": "Same weight rep comparison",
+      "maxChars": 64
+    },
+    "summary_same_reps_delta": {
+      "text": "%1$d회 · 중량 %2$s → %3$s kg",
+      "scope": "phone",
+      "context": "Same reps weight comparison",
+      "maxChars": 64
+    },
+    "summary_set_line": {
+      "text": "%1$d세트 · %2$s%3$s",
+      "scope": "phone",
+      "context": "Summary individual set line",
+      "maxChars": 56
+    },
+    "summary_warmup_prefix": {
+      "text": "웜업 · ",
+      "scope": "phone",
+      "context": "Warmup prefix on set line",
+      "maxChars": 16
+    },
+    "summary_removed_exercises": {
+      "text": "지난 기록에서 빠진 운동 · %1$s",
+      "scope": "phone",
+      "context": "Exercises omitted vs previous session",
+      "maxChars": 72
+    },
+    "summary_hide_details": {
+      "text": "기록 안내 접기",
+      "scope": "phone",
+      "context": "Collapse summary details",
+      "maxChars": 28
+    },
+    "summary_show_details": {
+      "text": "기록 안내",
+      "scope": "phone",
+      "context": "Expand summary details",
+      "maxChars": 24
+    },
+    "summary_saved_note": {
+      "text": "운동 기록 저장 완료. 이 화면을 나가도 분석은 계속됩니다.",
+      "scope": "phone",
+      "context": "Saved background analysis note",
+      "maxChars": 72
+    },
+    "hold_time_unentered": {
+      "text": "시간 미입력",
+      "scope": "phone",
+      "context": "Hold duration not entered",
+      "maxChars": 24
+    },
+    "live_preparing": {
+      "text": "측정 준비 중",
+      "scope": "phone",
+      "context": "Watch live panel preparing",
+      "maxChars": 24
+    },
+    "live_wrist_steady": {
+      "text": "손목 안정 확인",
+      "scope": "phone",
+      "context": "Watch positioning detail",
+      "maxChars": 28
+    },
+    "live_hold_steady": {
+      "text": "흔들림 없이 1.2초 유지",
+      "scope": "phone",
+      "context": "Watch preparing detail",
+      "maxChars": 36
+    },
+    "live_check_direction": {
+      "text": "손목 방향 확인",
+      "scope": "phone",
+      "context": "Watch start direction waiting",
+      "maxChars": 28
+    },
+    "live_hold_or_start": {
+      "text": "2초 유지 또는 워치에서 직접 시작",
+      "scope": "phone",
+      "context": "Watch start direction detail",
+      "maxChars": 48
+    },
+    "live_reps_done_suffix": {
+      "text": "회 완료",
+      "scope": "phone",
+      "context": "Watch live reps completed suffix",
+      "maxChars": 16
+    },
+    "live_reps_target_suffix": {
+      "text": "/%1$d회",
+      "scope": "phone",
+      "context": "Watch live reps target suffix",
+      "maxChars": 16
+    },
+    "manual_count_hint_unilateral": {
+      "text": "하지 않은 쪽은 0으로 입력합니다.",
+      "scope": "phone",
+      "context": "Manual count unilateral hint",
+      "maxChars": 56
+    },
+    "manual_count_hint_zero": {
+      "text": "0회도 기록할 수 있습니다.",
+      "scope": "phone",
+      "context": "Manual count zero allowed hint",
+      "maxChars": 48
+    },
+    "manual_count_set_target": {
+      "text": "%1$d세트%2$s · 목표 %3$d회",
+      "scope": "phone",
+      "context": "Manual count set target header",
+      "maxChars": 44
+    },
+    "manual_count_placeholder": {
+      "text": "실제 횟수",
+      "scope": "phone",
+      "context": "Manual count input placeholder",
+      "maxChars": 24
+    },
+    "manual_count_submit_entered": {
+      "text": "입력한 횟수로 완료",
+      "scope": "phone",
+      "context": "Submit entered reps button",
+      "maxChars": 32
+    },
+    "manual_count_submit_target_one": {
+      "text": "목표 %1$d회대로 기록",
+      "scope": "phone",
+      "context": "Submit target reps single set",
+      "maxChars": 36
+    },
+    "manual_count_submit_target_all": {
+      "text": "모두 목표 횟수대로 기록",
+      "scope": "phone",
+      "context": "Submit target reps all sets",
+      "maxChars": 36
+    },
+    "rest_readout_min_sec": {
+      "text": "%1$d분 %2$d초",
+      "scope": "phone",
+      "context": "Rest readout minutes and seconds",
+      "maxChars": 24
+    },
+    "rest_dial_reset": {
+      "text": "기본값 복원",
+      "scope": "phone",
+      "context": "Reset set rest override to default",
+      "maxChars": 24
+    },
+    "cd_rest_readout_input": {
+      "text": "세트 후 휴식 %1$s, 초 직접 입력",
+      "scope": "phone",
+      "context": "TalkBack tap readout to type seconds",
+      "maxChars": 56
+    },
+    "cd_rest_dial": {
+      "text": "세트 후 휴식 다이얼 %1$s",
+      "scope": "phone",
+      "context": "TalkBack rest dial",
+      "maxChars": 48
+    },
+    "rest_keypad_hint_range": {
+      "text": "초 단위 입력 (0~%1$d초)",
+      "scope": "phone",
+      "context": "Rest keypad range hint",
+      "maxChars": 36
+    },
+    "rest_keypad_hint_max": {
+      "text": "최대 %1$d초 (%2$s)로 적용",
+      "scope": "phone",
+      "context": "Rest keypad clamped max hint",
+      "maxChars": 44
+    },
+    "cd_backspace": {
+      "text": "지우기",
+      "scope": "phone",
+      "context": "TalkBack backspace key",
+      "maxChars": 16
+    },
+    "action_cancel": {
+      "text": "취소",
+      "scope": "phone",
+      "context": "Cancel button",
+      "maxChars": 14
+    },
+    "keypad_weight": {
+      "text": "무게",
+      "scope": "phone",
+      "context": "Keypad weight field label",
+      "maxChars": 16
+    },
+    "keypad_reps": {
+      "text": "횟수",
+      "scope": "phone",
+      "context": "Keypad reps field label",
+      "maxChars": 16
+    },
+    "action_close": {
+      "text": "닫기",
+      "scope": "phone",
+      "context": "Close button",
+      "maxChars": 14
+    },
+    "keypad_next_field": {
+      "text": "다음 · %1$s",
+      "scope": "phone",
+      "context": "Keypad next field button",
+      "maxChars": 24
+    },
+    "keypad_finish_set": {
+      "text": "%1$s 완료",
+      "scope": "phone",
+      "context": "Keypad finish set button",
+      "maxChars": 24
+    },
+    "rest_group_deadlift": {
+      "text": "데드리프트",
+      "scope": "phone",
+      "context": "Default rest group Deadlift",
+      "maxChars": 24
+    },
+    "rest_group_deadlift_hint": {
+      "text": "컨벤셔널·스모·트랩바 데드리프트",
+      "scope": "phone",
+      "context": "Default rest group Deadlift hint",
+      "maxChars": 56
+    },
+    "rest_group_heavy": {
+      "text": "고중량 복합",
+      "scope": "phone",
+      "context": "Default rest group Heavy compound",
+      "maxChars": 24
+    },
+    "rest_group_heavy_hint": {
+      "text": "벤치·T바 로우·스쿼트·레그 프레스 등",
+      "scope": "phone",
+      "context": "Default rest group Heavy hint",
+      "maxChars": 56
+    },
+    "rest_group_large": {
+      "text": "대근육",
+      "scope": "phone",
+      "context": "Default rest group Large muscles",
+      "maxChars": 24
+    },
+    "rest_group_large_hint": {
+      "text": "그 외 가슴·등·하체 (체스트 프레스, 풀다운 등)",
+      "scope": "phone",
+      "context": "Default rest group Large hint",
+      "maxChars": 64
+    },
+    "rest_group_small": {
+      "text": "소근육",
+      "scope": "phone",
+      "context": "Default rest group Small muscles",
+      "maxChars": 24
+    },
+    "rest_group_small_hint": {
+      "text": "팔·어깨·복근·종아리 등",
+      "scope": "phone",
+      "context": "Default rest group Small hint",
+      "maxChars": 56
+    },
+    "insight_tempo": {
+      "text": "템포 %1$d",
+      "scope": "phone",
+      "context": "Set insight tempo consistency score",
+      "maxChars": 20
+    },
+    "insight_slower": {
+      "text": "후반 %1$d%% 느려짐",
+      "scope": "phone",
+      "context": "Set insight late set slower",
+      "maxChars": 28
+    },
+    "insight_faster": {
+      "text": "후반 %1$d%% 빨라짐",
+      "scope": "phone",
+      "context": "Set insight late set faster",
+      "maxChars": 28
+    },
+    "insight_steady": {
+      "text": "속도 일정",
+      "scope": "phone",
+      "context": "Set insight steady pace",
+      "maxChars": 20
+    },
+    "prog_reason_bodyweight_add_rep": {
+      "text": "맨몸 운동이라 반복을 1회 늘려 보세요",
+      "scope": "phone",
+      "context": "Progression reason bodyweight",
+      "maxChars": 60
+    },
+    "prog_reason_all_top": {
+      "text": "모든 작업 세트를 목표 횟수까지 채웠습니다",
+      "scope": "phone",
+      "context": "Progression reason increase weight",
+      "maxChars": 60
+    },
+    "prog_reason_below_min": {
+      "text": "무게를 유지하고 모든 작업 세트를 최소 횟수 이상으로 맞춰 보세요",
+      "scope": "phone",
+      "context": "Progression reason hold",
+      "maxChars": 72
+    },
+    "prog_reason_add_rep": {
+      "text": "지금 무게에서 전체 반복을 1회만 늘려 보세요",
+      "scope": "phone",
+      "context": "Progression reason add rep",
+      "maxChars": 64
+    },
+    "rest_reason_hr_high": {
+      "text": "심박수가 아직 충분히 회복되지 않았습니다",
+      "scope": "phone",
+      "context": "Extra rest reason HR high",
+      "maxChars": 60
+    },
+    "rest_reason_near_failure": {
+      "text": "직전 세트가 실패에 가까웠습니다",
+      "scope": "phone",
+      "context": "Extra rest reason near failure",
+      "maxChars": 56
+    },
+    "workout_stop_calibration_first": {
+      "text": "보정을 종료한 뒤 운동을 시작해 주세요",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_add_first": {
+      "text": "운동과 세트를 먼저 추가해 주세요",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_wearing_load_failed": {
+      "text": "착용 설정을 불러오지 못했습니다. 프로필 설정을 확인해 주세요.",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_wearing_save_failed": {
+      "text": "착용 상태 저장 실패. 다시 시작해 주세요.",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_watch_app_ready": {
+      "text": "워치 앱 준비 완료 · 운동 시작",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_open_watch_app": {
+      "text": "워치 앱을 열어 주세요",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_watch_connecting": {
+      "text": "워치 연결 중",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_watch_resyncing": {
+      "text": "현재 운동 상태를 워치와 다시 맞추는 중",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_state_changed": {
+      "text": "운동 상태가 변경되었습니다. 현재 상태를 확인해 주세요",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_apply_choice_failed_state": {
+      "text": "선택 적용 실패. 현재 상태를 확인해 주세요",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_apply_choice_failed": {
+      "text": "선택 적용 실패",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_watch8_checking": {
+      "text": "Watch8 연결 확인 중",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_watch_waiting": {
+      "text": "워치 운동 상태 수신 대기 중",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_saved_watch_sync_failed": {
+      "text": "변경 저장 완료 · 워치 동기화 실패",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_weight_invalid": {
+      "text": "무게는 0 이상의 숫자로 입력해 주세요",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_set_delete_failed": {
+      "text": "세트 구성을 읽지 못해 삭제하지 않았습니다",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "action_undo": {
+      "text": "되돌리기",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_rest_after_this_set": {
+      "text": "이 세트 뒤 휴식",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "action_default": {
+      "text": "기본값",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_hr_waiting": {
+      "text": "워치 심박수 측정 대기",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_watch_connected": {
+      "text": "워치 연결됨",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_watch_disconnected_auto": {
+      "text": "워치 연결 안 됨 · 연결 후 자동 전달",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_watch8_ready": {
+      "text": "Watch8 연결됨 · 운동 시작 가능",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_watch8_disconnected": {
+      "text": "Watch8 연결 안 됨",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_watch_check_failed": {
+      "text": "워치 연결 확인 실패",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_hold_complete_one": {
+      "text": "시간 운동은 스톱워치로 한 세트씩 완료해 주세요",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_complete_all": {
+      "text": "모든 세트 완료",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_set_changed": {
+      "text": "세트가 변경되었습니다. 최신 횟수를 확인해 주세요.",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_complete_save_failed": {
+      "text": "세트 완료 저장 실패 · 세션은 유지 중",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_unit_kg": {
+      "text": "킬로그램으로 단위 변경",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_unit_lb": {
+      "text": "파운드로 단위 변경",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "rest_short": {
+      "text": "짧은 휴식",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "rest_normal": {
+      "text": "일반 휴식",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "rest_hypertrophy": {
+      "text": "근비대 기본",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "rest_heavy": {
+      "text": "고중량 휴식",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "rest_long": {
+      "text": "긴 휴식",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "action_replace_exercise": {
+      "text": "운동 대체",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "action_delete_exercise": {
+      "text": "운동 삭제",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_load_last_sets": {
+      "text": "지난 세트 불러오기",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_rpe": {
+      "text": "운동 강도 (RPE)",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "action_none": {
+      "text": "선택 안 함",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "rpe_10": {
+      "text": "더는 불가",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "rpe_95": {
+      "text": "1개 정도 더 가능할 듯",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "rpe_9": {
+      "text": "확실히 1개 더 가능",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "rpe_85": {
+      "text": "아마 2개 더 가능",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "rpe_8": {
+      "text": "확실히 2개 더 가능",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "rpe_7": {
+      "text": "꽤 할 만함",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "rpe_6": {
+      "text": "웜업 수준",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "set_normal_note": {
+      "text": "기본 작업 세트",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "set_warmup_note": {
+      "text": "근육을 준비하기 위한 워밍업",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "set_super_note": {
+      "text": "두 운동을 쉬지 않고 연속으로",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "set_drop_note": {
+      "text": "휴식 없이 무게를 낮춰 이어서",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "set_failure_note": {
+      "text": "실패까지 간 세트",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "set_assisted_note": {
+      "text": "도움을 받아 끝낸 세트",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_set_type": {
+      "text": "세트 종류",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "action_not_recorded": {
+      "text": "기록 안 함",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "action_details": {
+      "text": "상세",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_duplicate_set": {
+      "text": "다음 세트로 복제",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_delete_set": {
+      "text": "세트 삭제",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_result_save_failed": {
+      "text": "운동 기록 저장 실패 · 앱을 다시 열어 주세요",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_result_saved_finish_reopen": {
+      "text": "운동 기록은 저장됨 · 앱을 다시 열면 종료가 마무리돼요",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_measure_side": {
+      "text": "%1$s 측정",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_item_deleted": {
+      "text": "%1$s 삭제됨",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_default_rest": {
+      "text": "운동 기본 휴식 %1$d초",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_hr_value": {
+      "text": "워치 심박수  %1$d bpm",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_next_line": {
+      "text": "다음: %1$s %2$s · %3$s%4$s",
+      "scope": "phone",
+      "context": "Active workout and rest UI"
+    },
+    "workout_last_line": {
+      "text": "지난번 %1$s",
+      "scope": "phone",
+      "context": "Workout summary or history"
+    },
+    "energy_reason_profile_missing": {
+      "text": "프로필 입력 후 확인",
+      "scope": "phone",
+      "context": "Workout summary or history"
+    },
+    "energy_reason_age": {
+      "text": "성인 19~59세 추정 기준 확인 필요",
+      "scope": "phone",
+      "context": "Workout summary or history"
+    },
+    "energy_reason_weight_date": {
+      "text": "운동일 이전 90일 이내 체중 필요",
+      "scope": "phone",
+      "context": "Workout summary or history"
+    },
+    "energy_reason_basis": {
+      "text": "프로필에서 칼로리 추정 기준 선택",
+      "scope": "phone",
+      "context": "Workout summary or history"
+    },
+    "energy_reason_duration": {
+      "text": "운동 시간 미확인",
+      "scope": "phone",
+      "context": "Workout summary or history"
+    },
+    "energy_reason_average": {
+      "text": "일반 근력운동의 세션 평균 추정",
+      "scope": "phone",
+      "context": "Workout summary or history"
+    },
+    "energy_method": {
+      "text": "사용자가 선택한 다종목 8~15회 근력운동의 3.5 MET 세션 평균. 일시정지 제외·휴식 포함 경과 시간, 1 MET 기초 소모 차감. 개인 실측 아님.",
+      "scope": "phone",
+      "context": "Workout summary or history"
+    },
+    "capture_status_pending": {
+      "text": "워치 기록 수신 중 · 알려진 원본 %1$d/%2$d개 수신",
+      "scope": "phone",
+      "context": "Workout summary or history"
+    },
+    "capture_status_analyzing": {
+      "text": "속도와 움직임 분석 중",
+      "scope": "phone",
+      "context": "Workout summary or history"
+    },
+    "capture_status_failed": {
+      "text": "일부 세트 분석 미완료",
+      "scope": "phone",
+      "context": "Workout summary or history"
+    },
+    "capture_status_empty": {
+      "text": "확인된 센서 원본 없음",
+      "scope": "phone",
+      "context": "Workout summary or history"
+    },
+    "capture_status_received": {
+      "text": "받은 원본의 세부 분석을 확인할 수 있습니다",
+      "scope": "phone",
+      "context": "Workout summary or history"
     }
   },
   "plurals": {

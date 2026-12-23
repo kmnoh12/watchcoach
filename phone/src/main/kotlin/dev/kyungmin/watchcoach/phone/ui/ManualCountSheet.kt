@@ -11,6 +11,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import dev.kyungmin.watchcoach.phone.R
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
@@ -28,11 +30,11 @@ fun ManualCountSheet(title: String, targets: List<Int>, setNumbers: List<Int>,
     val counts = values.map { it.toIntOrNull()?.takeIf { count -> count in 0..9_999 } }
     Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 22.dp, vertical = 12.dp)) {
         Text(title, color = KColors.White, fontSize = 22.sp, fontWeight = FontWeight.Medium)
-        Text(if (sides.any { it != null }) "하지 않은 쪽은 0으로 입력합니다." else "0회도 기록할 수 있습니다.", color = KColors.Muted,
+        Text(if (sides.any { it != null }) stringResource(R.string.manual_count_hint_unilateral) else stringResource(R.string.manual_count_hint_zero), color = KColors.Muted,
             fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp, bottom = 12.dp))
         Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
             targets.forEachIndexed { index, target ->
-                Text("${setNumbers[index]}세트${sides[index]?.let { " $it" }.orEmpty()} · 목표 ${target}회", color = KColors.Soft, fontSize = 14.sp,
+                Text(stringResource(R.string.manual_count_set_target, setNumbers[index], sides[index]?.let { " $it" }.orEmpty(), target), color = KColors.Soft, fontSize = 14.sp,
                     modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
                 BasicTextField(value = values[index], onValueChange = { value ->
                     if (value.length <= 4 && value.all { it in '0'..'9' }) values = values.toMutableList().apply { set(index, value) }
@@ -40,16 +42,16 @@ fun ManualCountSheet(title: String, targets: List<Int>, setNumbers: List<Int>,
                     textStyle = TextStyle(color = KColors.White, fontSize = 24.sp), cursorBrush = SolidColor(KColors.Accent),
                     modifier = Modifier.testTag("actual-reps-$index").fillMaxWidth().background(KColors.SurfaceRaised, KShape.Control)
                         .padding(14.dp), decorationBox = { inner ->
-                        Box { if (values[index].isEmpty()) Text("실제 횟수", color = KColors.Muted, fontSize = 24.sp); inner() }
+                        Box { if (values[index].isEmpty()) Text(stringResource(R.string.manual_count_placeholder), color = KColors.Muted, fontSize = 24.sp); inner() }
                     })
             }
         }
         TextButton(onClick = tapAction { onSubmit(counts.map { requireNotNull(it) }) }, enabled = counts.all { it != null },
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-            Text("입력한 횟수로 완료", color = if (counts.all { it != null }) KColors.Accent else KColors.Muted)
+            Text(stringResource(R.string.manual_count_submit_entered), color = if (counts.all { it != null }) KColors.Accent else KColors.Muted)
         }
         TextButton(onClick = tapAction { onSubmit(targets) }, modifier = Modifier.fillMaxWidth()) {
-            Text(if (targets.size == 1) "목표 ${targets.single()}회대로 기록" else "모두 목표 횟수대로 기록", color = KColors.Soft)
+            Text(if (targets.size == 1) stringResource(R.string.manual_count_submit_target_one, targets.single()) else stringResource(R.string.manual_count_submit_target_all), color = KColors.Soft)
         }
     }
 }

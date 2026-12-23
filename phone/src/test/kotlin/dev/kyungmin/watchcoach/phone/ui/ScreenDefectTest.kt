@@ -70,7 +70,7 @@ class ScreenDefectTest {
 
     /** The card under the rest bar is only further down the list: scrolling brings all of it above the bar. */
     @Test fun theNextTargetScrollsClearOfTheRestBar() {
-        val history = HistoryUi("지난번 45×10", 1840, "55kg로 올리기", "모든 작업 세트를 목표 횟수까지 채웠습니다", true)
+        val history = HistoryUi("지난번 45×10", 1840, "55kg로 올리기", dev.kyungmin.watchcoach.core.CoachReason.ALL_TOP, true)
         show(model(listOf(exercise("lat_pull_down", "랫풀다운", history))))
         val card = compose.onNodeWithText("적용", substring = true).performScrollTo()
         assertTrue(card.getBoundsInRoot().bottom <= compose.onNodeWithContentDescription("휴식 펼치기").getBoundsInRoot().top)

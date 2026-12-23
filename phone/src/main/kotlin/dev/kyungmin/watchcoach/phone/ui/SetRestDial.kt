@@ -39,6 +39,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import dev.kyungmin.watchcoach.phone.R
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -212,11 +215,11 @@ internal fun formatRestClock(seconds: Int): String {
     return String.format(Locale.US, "%d:%02d", clean / 60, clean % 60)
 }
 
-internal fun formatRestReadout(seconds: Int): String {
+private fun formatRestReadout(context: android.content.Context, seconds: Int): String {
     val clean = seconds.coerceAtLeast(0)
     val mins = clean / 60
     val secs = clean % 60
-    return if (mins > 0) "${mins}분 ${secs}초" else "${secs}초"
+    return if (mins > 0) context.getString(R.string.rest_readout_min_sec, mins, secs) else context.getString(R.string.unit_sec_format, secs)
 }
 
 @Composable
@@ -229,7 +232,7 @@ internal fun SetRestDialSection(controller: SetRestController) {
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "세트 후 휴식",
+                stringResource(R.string.rest_after_set),
                 fontSize = 14.sp,
                 color = KColors.White,
                 fontWeight = FontWeight.SemiBold,
@@ -238,7 +241,7 @@ internal fun SetRestDialSection(controller: SetRestController) {
                 modifier = Modifier.weight(1f),
             )
             Text(
-                "기본값 복원",
+                stringResource(R.string.rest_dial_reset),
                 fontSize = 13.sp,
                 color = if (controller.isCustom || controller.hasUncommittedDial) KColors.Accent else if (KTheme.palette.isDark) KColors.Accent.copy(alpha = 0.72f) else KColors.Accent,
                 maxLines = 1,
@@ -259,13 +262,14 @@ internal fun SetRestDialSection(controller: SetRestController) {
 
 @Composable
 private fun SetRestBigReadout(seconds: Int, onClick: () -> Unit) {
+    val context = LocalContext.current
     val clean = seconds.coerceAtLeast(0)
     val mins = clean / 60
     val secs = clean % 60
     val parts = if (mins > 0) {
-        listOf(mins.toString() to "분", String.format(Locale.US, "%02d", secs) to "초")
+        listOf(mins.toString() to stringResource(R.string.unit_min_short), String.format(Locale.US, "%02d", secs) to stringResource(R.string.unit_sec_short))
     } else {
-        listOf(secs.toString() to "초")
+        listOf(secs.toString() to stringResource(R.string.unit_sec_short))
     }
     BoxWithConstraints(
         Modifier
@@ -280,7 +284,7 @@ private fun SetRestBigReadout(seconds: Int, onClick: () -> Unit) {
                 .clip(KShape.Control)
                 .testTag("setRestValue")
                 .semantics(mergeDescendants = true) {
-                    contentDescription = "세트 후 휴식 ${formatRestReadout(clean)}, 초 직접 입력"
+                    contentDescription = context.getString(R.string.cd_rest_readout_input, formatRestReadout(context, clean))
                 }
                 .tapClickable(onClick = onClick)
                 .padding(horizontal = 10.dp, vertical = 2.dp),
@@ -307,6 +311,7 @@ private fun SetRestBigReadout(seconds: Int, onClick: () -> Unit) {
 
 @Composable
 private fun SetRestHorizontalDial(controller: SetRestController) {
+    val context = LocalContext.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -351,7 +356,7 @@ private fun SetRestHorizontalDial(controller: SetRestController) {
             .clip(KShape.Panel)
             .background(KColors.SurfaceRaised)
             .testTag("setRestDial")
-            .semantics { contentDescription = "세트 후 휴식 다이얼 ${formatRestReadout(controller.previewSeconds)}" },
+            .semantics { contentDescription = context.getString(R.string.cd_rest_dial, formatRestReadout(context, controller.previewSeconds)) },
     ) {
         Canvas(
             Modifier
@@ -519,13 +524,14 @@ private fun SetRestHorizontalDial(controller: SetRestController) {
 
 @Composable
 private fun SetRestNumericKeypad(controller: SetRestController) {
+    val context = LocalContext.current
     BackHandler(enabled = true) { controller.cancelKeypad() }
     val parsed = controller.inputValue.text.toIntOrNull()
     val hint = when {
-        parsed == null -> "초 단위 입력 (0~${controller.maxSeconds}초)"
-        parsed > controller.maxSeconds -> "최대 ${controller.maxSeconds}초 (${formatRestReadout(controller.maxSeconds)})로 적용"
-        parsed >= 60 -> formatRestReadout(parsed)
-        else -> "${parsed}초"
+        parsed == null -> stringResource(R.string.rest_keypad_hint_range, controller.maxSeconds)
+        parsed > controller.maxSeconds -> stringResource(R.string.rest_keypad_hint_max, controller.maxSeconds, formatRestReadout(context, controller.maxSeconds))
+        parsed >= 60 -> formatRestReadout(context, parsed)
+        else -> stringResource(R.string.unit_sec_format, parsed)
     }
 
     fun onDigit(c: Char) {
@@ -562,7 +568,7 @@ private fun SetRestNumericKeypad(controller: SetRestController) {
                     .width(fieldWidth)
                     .testTag("setRestSecondsField"),
             )
-            Text("초", fontSize = 18.sp, color = KColors.Soft, modifier = Modifier.padding(start = 2.dp, top = 7.dp))
+            Text(stringResource(R.string.unit_sec_short), fontSize = 18.sp, color = KColors.Soft, modifier = Modifier.padding(start = 2.dp, top = 7.dp))
         }
         Text(hint, fontSize = 12.sp, color = KColors.Muted, modifier = Modifier.padding(bottom = 10.dp))
         Column(
@@ -591,7 +597,7 @@ private fun SetRestNumericKeypad(controller: SetRestController) {
             RestPadRow {
                 Spacer(Modifier.weight(1f))
                 RestDigitKey("0") { onDigit('0') }
-                RestDigitKey("⌫", description = "지우기") { onBackspace() }
+                RestDigitKey("⌫", description = stringResource(R.string.cd_backspace)) { onBackspace() }
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -606,7 +612,7 @@ private fun SetRestNumericKeypad(controller: SetRestController) {
                     .padding(horizontal = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("취소", color = KColors.Soft, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                Text(stringResource(R.string.action_cancel), color = KColors.Soft, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             }
             val valid = parsed != null
             Box(
@@ -620,7 +626,7 @@ private fun SetRestNumericKeypad(controller: SetRestController) {
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    "적용",
+                    stringResource(R.string.action_apply),
                     color = if (valid) KColors.OnAccent else KColors.Muted,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,

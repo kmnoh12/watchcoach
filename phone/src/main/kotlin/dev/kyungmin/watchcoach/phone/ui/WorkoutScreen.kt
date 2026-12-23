@@ -62,7 +62,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Dp
@@ -73,7 +75,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import dev.kyungmin.watchcoach.phone.CoreLocalizedLabels
 import dev.kyungmin.watchcoach.phone.Exercise3DView
+import dev.kyungmin.watchcoach.phone.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -238,7 +242,7 @@ fun ActiveWorkoutScreen(
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     if (exercise.superset) {
                         Spacer(Modifier.width(6.dp))
-                        KIcon(KIcon.Link, KColors.OnViewerAccent, size = 18.dp, contentDescription = "슈퍼세트")
+                        KIcon(KIcon.Link, KColors.OnViewerAccent, size = 18.dp, contentDescription = stringResource(R.string.cd_superset))
                     }
                 }
                 Text(
@@ -247,7 +251,7 @@ fun ActiveWorkoutScreen(
                 )
             }
             Box(Modifier.align(Alignment.TopEnd).size(44.dp).tapClickable { actions.onExerciseInfo(activeIndex) }, contentAlignment = Alignment.Center) {
-                KIcon(KIcon.Info, KColors.OnViewerSoft, size = 20.dp, contentDescription = "${exercise.name} 정보")
+                KIcon(KIcon.Info, KColors.OnViewerSoft, size = 20.dp, contentDescription = stringResource(R.string.cd_item_info, exercise.name))
             }
             if (!model.isPreview) {
                 LivePanel(
@@ -286,7 +290,7 @@ fun ActiveWorkoutScreen(
                 modifier = viewerModifier,
                 update = { view ->
                     if (view is Exercise3DView) {
-                        view.contentDescription = "${exercise.name} 3D 동작"
+                        view.contentDescription = view.context.getString(R.string.cd_exercise_3d, exercise.name)
                         view.showExercise(exercise.id, exercise.viewerLoadKg)
                     }
                 },
@@ -357,7 +361,7 @@ fun ActiveWorkoutScreen(
             WorkoutKeypad(
                 modifier = keypadModifier,
                 compact = landscape,
-                setName = set?.label?.let { if (it == "W") "웜업" else "${it}세트" }.orEmpty(),
+                setName = set?.label?.let { if (it == "W") stringResource(R.string.set_type_warmup) else stringResource(R.string.set_number_label, it) }.orEmpty(),
                 field = target?.field ?: SetField.REPS,
                 seconds = exercise?.hold == true,
                 usePounds = exercise?.usePounds == true,
@@ -456,7 +460,11 @@ fun ActiveWorkoutScreen(
                         ) {
                             // Reads bottom to top, like the label on a book spine.
                             Text(
-                                "${if (rest.preparing) "준비" else "휴식"} ${if (rest.resting || rest.pausedRest) rest.leftSeconds else idleRestSeconds}초",
+                                stringResource(
+                                    R.string.rest_strip_vertical,
+                                    stringResource(if (rest.preparing) R.string.notif_break_prep else R.string.notif_break_rest),
+                                    if (rest.resting || rest.pausedRest) rest.leftSeconds else idleRestSeconds,
+                                ),
                                 color = if (rest.resting) KColors.Sage else KColors.Soft,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
@@ -557,9 +565,9 @@ fun ActiveWorkoutScreen(
                             exercise.sets.getOrNull(index)?.let { set ->
                                 val unit = if (exercise.usePounds) "lb" else "kg"
                                 val weight = if (exercise.weighted) "${set.weightText} $unit × " else ""
-                                val value = set.reps?.let { if (set.hold) dev.kyungmin.watchcoach.core.HoldExercise.time(it) else "${it}회" } ?: "—"
-                                val label = if (set.warmup) "웜업" else "${set.label}세트"
-                                "${exercise.name} · $label 완료   $weight$value"
+                                val value = set.reps?.let { if (set.hold) dev.kyungmin.watchcoach.core.HoldExercise.time(it) else stringResource(R.string.unit_reps_format, it) } ?: "—"
+                                val label = if (set.warmup) stringResource(R.string.set_type_warmup) else stringResource(R.string.set_number_label, set.label)
+                                stringResource(R.string.rest_completed_set_line, exercise.name, label, weight, value)
                             }
                         }
                     },
@@ -583,7 +591,7 @@ fun ActiveWorkoutScreen(
 @Composable
 private fun TopBar(model: WorkoutUiModel, elapsed: Long, actions: WorkoutActions, onSelectExercise: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(44.dp).tapClickable { actions.onBack() }, contentAlignment = Alignment.Center) { KIcon(KIcon.Back, KColors.White, size = 26.dp, contentDescription = "뒤로") }
+        Box(Modifier.size(44.dp).tapClickable { actions.onBack() }, contentAlignment = Alignment.Center) { KIcon(KIcon.Back, KColors.White, size = 26.dp, contentDescription = stringResource(R.string.cd_back)) }
         Column(Modifier.weight(1f)) {
             Text(model.routineName, color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             PageDots(model.exercises.map { it.name }, model.exerciseIndex, onSelect = onSelectExercise)
@@ -597,7 +605,7 @@ private fun TopBar(model: WorkoutUiModel, elapsed: Long, actions: WorkoutActions
             fontWeight = FontWeight.Medium,
             modifier = Modifier.tapCombinedClickable(hapticOnClick = false, onClick = {}, enabled = !model.isPreview, onLongClick = { actions.onTogglePause() }).padding(horizontal = 8.dp),
         )
-        Box(Modifier.size(44.dp).tapClickable { actions.onMenu() }, contentAlignment = Alignment.Center) { KIcon(KIcon.Dots, KColors.Muted, size = 22.dp, contentDescription = "운동 메뉴") }
+        Box(Modifier.size(44.dp).tapClickable { actions.onMenu() }, contentAlignment = Alignment.Center) { KIcon(KIcon.Dots, KColors.Muted, size = 22.dp, contentDescription = stringResource(R.string.cd_workout_menu)) }
     }
 }
 
@@ -606,14 +614,15 @@ internal fun isLandscapeWorkout(width: Dp, height: Dp): Boolean = width >= 600.d
 
 @Composable
 private fun ExerciseStats(exercise: ExerciseUi, exerciseIndex: Int, actions: WorkoutActions) {
+    val unitSuffix = stringResource(if (exercise.hold) R.string.unit_sec_short else R.string.unit_reps_short)
     Row(verticalAlignment = Alignment.Bottom) {
-        Text("목표 ", color = KColors.Accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        Text(stringResource(R.string.workout_stat_target_prefix), color = KColors.Accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         FlipText(exercise.targetReps.toString(), 14.sp, KColors.Accent)
-        Text(if (exercise.hold) "초" else "회", color = KColors.Accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        Text(unitSuffix, color = KColors.Accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.weight(1f))
-        Text("수행 ", color = if (exercise.performedReps > 0) KColors.Sage else KColors.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        Text(stringResource(R.string.workout_stat_done_prefix), color = if (exercise.performedReps > 0) KColors.Sage else KColors.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         FlipText(exercise.performedReps.toString(), 14.sp, if (exercise.performedReps > 0) KColors.Sage else KColors.Muted)
-        Text(if (exercise.hold) "초" else "회", color = if (exercise.performedReps > 0) KColors.Sage else KColors.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        Text(unitSuffix, color = if (exercise.performedReps > 0) KColors.Sage else KColors.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
     }
     if (exercise.volumeTarget > 0) {
         Spacer(Modifier.height(10.dp))
@@ -652,20 +661,20 @@ private fun ExercisePage(
 
     val currentSet = exercise.sets.getOrNull(exercise.currentSetIndex)
     val heading = when {
-        model.isPreview -> "운동 계획 · ${exercise.sets.size}세트"
-        restingSetIndex != null -> "${exercise.sets.getOrNull(restingSetIndex)?.label ?: "-"}세트 후 휴식"
-        currentSet == null || currentSet.completed -> "완료 ${exercise.completedWorkSets} / ${exercise.workSetCount}세트"
+        model.isPreview -> stringResource(R.string.workout_heading_plan, exercise.sets.size)
+        restingSetIndex != null -> stringResource(R.string.workout_heading_rest_after_set, exercise.sets.getOrNull(restingSetIndex)?.label ?: "-")
+        currentSet == null || currentSet.completed -> stringResource(R.string.workout_heading_completed_sets, exercise.completedWorkSets, exercise.workSetCount)
         // A rest that belongs to another exercise (the ten seconds to change machines) is not a set in progress here either.
-        model.preparing || resting -> if (currentSet.warmup) "웜업 준비" else "${currentSet.label}세트 준비"
-        currentSet.warmup -> "웜업"
-        else -> "${currentSet.label}세트 진행 중"
+        model.preparing || resting -> if (currentSet.warmup) stringResource(R.string.workout_heading_prep_warmup) else stringResource(R.string.workout_heading_prep_set, currentSet.label)
+        currentSet.warmup -> stringResource(R.string.set_type_warmup)
+        else -> stringResource(R.string.workout_heading_set_in_progress, currentSet.label)
     }
     val tableHeading: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(heading, color = KColors.White, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, modifier = Modifier.weight(1f))
             // Timed exercises finish set by set, so they never offer this.
             if (exercise.sets.any { !it.completed } && !exercise.hold) {
-                TextAction(if (model.isPreview) "시작 후 일괄 완료" else "남은 세트 완료", KColors.Soft,
+                TextAction(stringResource(if (model.isPreview) R.string.workout_action_start_and_finish_all else R.string.workout_action_finish_remaining), KColors.Soft,
                     Modifier.padding(start = 6.dp), KIcon.Check) { actions.onAllSetsDone(exerciseIndex) }
             }
         }
@@ -701,7 +710,8 @@ private fun ExercisePage(
                         )
                     }
                     if (set.otherSideWorking && !model.isPreview && !model.paused) {
-                        TextAction("${dev.kyungmin.watchcoach.core.UnilateralExercises.otherSideName(exercise.id)} 건너뛰기", KColors.Soft, Modifier.fillMaxWidth()) {
+                        val context = LocalContext.current
+                        TextAction(stringResource(R.string.workout_skip_other_side, CoreLocalizedLabels.otherSideName(context, exercise.id)), KColors.Soft, Modifier.fillMaxWidth()) {
                             actions.onFinishWatchSideOnly(exerciseIndex, setIndex)
                         }
                     }
@@ -714,13 +724,14 @@ private fun ExercisePage(
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val button = Modifier.weight(1f).kButton(KColors.SurfaceRaised)
+            val context = LocalContext.current
             // Minus takes the last set not started yet, so finished work is never deleted from here.
             val removable = exercise.sets.indexOfLast { !it.completed && !it.halfDone && !it.otherSideWorking }
                 .takeIf { it >= 0 && exercise.sets.size > 1 }
-            SetStepper(exercise.workSetCount, removable?.let { exercise.sets[it].spokenLabel() }, button,
+            SetStepper(exercise.workSetCount, removable?.let { exercise.sets[it].spokenLabel(context) }, button,
                 onRemove = { removable?.let(onRemoveSet) }, onAdd = { actions.onAddSet(exerciseIndex) })
             if (exerciseIndex < model.exercises.lastIndex) {
-                TextAction("다음 운동", KColors.White, button, KIcon.Forward, iconAfter = true) { onNextExercise() }
+                TextAction(stringResource(R.string.workout_next_exercise), KColors.White, button, KIcon.Forward, iconAfter = true) { onNextExercise() }
             }
         }
         if (!landscape) {
@@ -763,10 +774,10 @@ private val SetWeights = listOf(0.85f, 1.25f, 1.15f, 0.8f)
 @Composable
 private fun SetHeader(weighted: Boolean, usePounds: Boolean, hold: Boolean) {
     Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically) {
-        HeaderCell("세트", SetWeights[0])
+        HeaderCell(stringResource(R.string.col_set), SetWeights[0])
         if (weighted) HeaderCell(if (usePounds) "LB" else "KG", SetWeights[1])
-        HeaderCell(if (hold) "시간(초)" else "회", SetWeights[2])
-        HeaderCell("완료", SetWeights[3])
+        HeaderCell(stringResource(if (hold) R.string.col_time_sec else R.string.col_reps), SetWeights[2])
+        HeaderCell(stringResource(R.string.col_done), SetWeights[3])
     }
 }
 
@@ -798,11 +809,13 @@ private fun SetRow(
             Modifier.fillMaxSize().padding(vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Cell(set.label, Modifier.weight(SetWeights[0]).semantics { contentDescription = "${set.spokenLabel()} 메뉴" }, if (isCurrent) KColors.Sage else KColors.Muted, null, onLabel, sub = set.previous, menu = true, grow = grow)
+            val context = LocalContext.current
+            val spoken = set.spokenLabel(context)
+            Cell(set.label, Modifier.weight(SetWeights[0]).semantics { contentDescription = context.getString(R.string.cd_item_menu, spoken) }, if (isCurrent) KColors.Sage else KColors.Muted, null, onLabel, sub = set.previous, menu = true, grow = grow)
             if (weighted) Cell(set.weightText, Modifier.weight(SetWeights[1]), KColors.White, editingField == SetField.WEIGHT, onWeight, highlighted = isCurrent, editValue = editValue, onEditValueChange = onEditValueChange, grow = grow)
-            Cell(set.reps?.let { if (set.hold) dev.kyungmin.watchcoach.core.HoldExercise.time(it) else it.toString() } ?: "—", Modifier.weight(SetWeights[2]), KColors.White, editingField == SetField.REPS, onReps, highlighted = isCurrent, sub = if (set.estimated) "추정" else null, editValue = editValue, onEditValueChange = onEditValueChange, grow = grow)
+            Cell(set.reps?.let { if (set.hold) dev.kyungmin.watchcoach.core.HoldExercise.time(it) else it.toString() } ?: "—", Modifier.weight(SetWeights[2]), KColors.White, editingField == SetField.REPS, onReps, highlighted = isCurrent, sub = if (set.estimated) stringResource(R.string.workout_set_estimated) else null, editValue = editValue, onEditValueChange = onEditValueChange, grow = grow)
             CheckCell(set.completed, half = set.halfDone, modifier = Modifier.weight(SetWeights[3]).height(40.dp * grow)
-                .semantics { contentDescription = "${set.spokenLabel()} ${if (set.completed) "완료됨" else "완료"}" }
+                .semantics { contentDescription = context.getString(if (set.completed) R.string.cd_set_completed else R.string.cd_set_complete, spoken) }
                 .tapClickable(onCheck), highlighted = isCurrent, grow = grow)
         }
         if (isCurrent) {
@@ -861,7 +874,9 @@ private fun Cell(
 }
 
 @Composable
-private fun NextTargetRow(text: String, reason: String?, applicable: Boolean, onApply: () -> Unit) {
+private fun NextTargetRow(text: String, reason: dev.kyungmin.watchcoach.core.CoachReason?, applicable: Boolean, onApply: () -> Unit) {
+    val context = LocalContext.current
+    val localizedReason = CoreLocalizedLabels.progressionReason(context, reason)
     Row(
         Modifier
             .fillMaxWidth()
@@ -873,16 +888,17 @@ private fun NextTargetRow(text: String, reason: String?, applicable: Boolean, on
     ) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.Bottom) {
-                Text("다음 목표  ", color = KColors.Muted, fontSize = 11.sp)
+                Text(stringResource(R.string.workout_next_target_prefix), color = KColors.Muted, fontSize = 11.sp)
                 Text(text, color = KColors.Accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             }
-            if (reason != null) Text(reason, color = KColors.Muted, fontSize = 11.sp)
+            if (localizedReason != null) Text(localizedReason, color = KColors.Muted, fontSize = 11.sp)
         }
-        if (applicable) Text("적용", color = KColors.Accent, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        if (applicable) Text(stringResource(R.string.action_apply), color = KColors.Accent, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
 }
 
-private fun SetUi.spokenLabel() = if (label == "W") "웜업" else "${label}세트"
+private fun SetUi.spokenLabel(context: android.content.Context) =
+    if (label == "W") context.getString(R.string.set_type_warmup) else context.getString(R.string.set_number_label, label)
 
 /** Adds and removes sets in place: minus drops the last open set, plus copies the last one. */
 @Composable
@@ -890,12 +906,12 @@ private fun SetStepper(count: Int, removeLabel: String?, modifier: Modifier, onR
     Row(modifier.height(46.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(52.dp).fillMaxHeight().tapClickable(enabled = removeLabel != null) { onRemove() }, contentAlignment = Alignment.Center) {
             KIcon(KIcon.Minus, if (removeLabel != null) KColors.White else KColors.Faint, size = 20.dp,
-                contentDescription = removeLabel?.let { "$it 삭제" } ?: "삭제할 세트 없음")
+                contentDescription = removeLabel?.let { stringResource(R.string.cd_delete_item, it) } ?: stringResource(R.string.cd_no_set_to_delete))
         }
-        Text("${count}세트", color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+        Text(stringResource(R.string.unit_sets_format, count), color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f))
         Box(Modifier.width(52.dp).fillMaxHeight().tapClickable { onAdd() }, contentAlignment = Alignment.Center) {
-            KIcon(KIcon.Plus, KColors.Accent, size = 20.dp, contentDescription = "세트 추가")
+            KIcon(KIcon.Plus, KColors.Accent, size = 20.dp, contentDescription = stringResource(R.string.action_add_set))
         }
     }
 }
@@ -918,7 +934,7 @@ private fun SetRestRow(set: SetUi, onClick: () -> Unit) {
             maxLines = 1,
             modifier = Modifier.weight(1f),
         )
-        Text("${set.restSeconds}초 ⏱", color = if (set.customRest) KColors.Accent else KColors.Faint, fontSize = 11.sp, lineHeight = 12.sp, maxLines = 1, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.workout_set_rest_badge, set.restSeconds), color = if (set.customRest) KColors.Accent else KColors.Faint, fontSize = 11.sp, lineHeight = 12.sp, maxLines = 1, fontWeight = FontWeight.SemiBold)
     }
 }
 

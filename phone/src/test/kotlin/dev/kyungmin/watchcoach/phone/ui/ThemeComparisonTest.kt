@@ -117,7 +117,7 @@ class ThemeComparisonTest {
 
     @Composable private fun Workout(resting: Boolean) {
         val context = LocalContext.current
-        val live = LivePanelText.of(if (resting) "RESTING" else "WORKING_START_CONFIRMED", 7, 10, 112)
+        val live = LivePanelText.of(org.robolectric.RuntimeEnvironment.getApplication(), if (resting) "RESTING" else "WORKING_START_CONFIRMED", 7, 10, 112)
         key(KTheme.palette) {
             ActiveWorkoutScreen(workout(resting), actions, LiveLine("", "t").also { it.show(live.copy(set = 0 to 2)) }, LiveLine("", "t"),
                 has3DModel = { true }) { picture(context, "lat") }
@@ -336,7 +336,7 @@ class ThemeComparisonTest {
         try {
             shots("workout_old_viewer") {
                 val context = LocalContext.current
-                ActiveWorkoutScreen(workout(false), actions, LiveLine("", "t").also { it.show(LivePanelText.of("WORKING_START_CONFIRMED", 7, 10, 112).copy(set = 0 to 2)) },
+                ActiveWorkoutScreen(workout(false), actions, LiveLine("", "t").also { it.show(LivePanelText.of(org.robolectric.RuntimeEnvironment.getApplication(), "WORKING_START_CONFIRMED", 7, 10, 112).copy(set = 0 to 2)) },
                     LiveLine("", "t"), has3DModel = { true }) { picture(context, "lat") }
             }
         } finally { KTheme.viewerFollows = true }
@@ -378,7 +378,7 @@ class ThemeComparisonTest {
 
     /** The typed number, the page and the watch's count stay as they were when the theme changes. */
     @Test fun switchingWithTheKeypadOpenKeepsTheTypedValueThePageAndTheCount() {
-        val live = LiveLine("", "t").also { it.show(LivePanelText.of("WORKING_START_CONFIRMED", 7, 10, 112).copy(set = 1 to 2)) }
+        val live = LiveLine("", "t").also { it.show(LivePanelText.of(org.robolectric.RuntimeEnvironment.getApplication(), "WORKING_START_CONFIRMED", 7, 10, 112).copy(set = 1 to 2)) }
         val model = workout(false).copy(exerciseIndex = 1)
         compose.setContent { val context = LocalContext.current; ActiveWorkoutScreen(model, actions, live, LiveLine("", "t")) { View(context) } }
         compose.onNodeWithText("시티드 로우").assertIsDisplayed()

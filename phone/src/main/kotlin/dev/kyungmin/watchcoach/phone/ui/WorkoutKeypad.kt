@@ -39,6 +39,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.res.stringResource
+import dev.kyungmin.watchcoach.phone.R
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -78,19 +80,19 @@ fun WorkoutKeypad(
         Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
             Column(Modifier.align(Alignment.CenterStart)) {
                 Text(setName, color = KColors.Bone, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                Text(if (weight) "무게" else if (seconds) "시간" else "횟수", color = KColors.Soft, fontSize = 14.sp)
+                Text(if (weight) stringResource(R.string.keypad_weight) else if (seconds) stringResource(R.string.col_time) else stringResource(R.string.keypad_reps), color = KColors.Soft, fontSize = 14.sp)
             }
-            Hero(value, if (weight) (if (usePounds) "lb" else "kg") else if (seconds) "초" else "회", onValueChange)
+            Hero(value, if (weight) (if (usePounds) "lb" else "kg") else if (seconds) stringResource(R.string.unit_sec_short) else stringResource(R.string.unit_reps_short), onValueChange)
             if (weight) UnitSwitch(usePounds, onUnit, Modifier.align(Alignment.CenterEnd))
         }
         SetValueRuler(value.text, weight, onRulerPick)
         NumberKeys(weight, onDigit, onBackspace, compact, if (compact) Modifier.weight(1f) else Modifier)
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FootButton("닫기", KColors.SurfaceRaised, KColors.Bone, Modifier.weight(1f), onClose, compact)
+            FootButton(stringResource(R.string.action_close), KColors.SurfaceRaised, KColors.Bone, Modifier.weight(1f), onClose, compact)
             val go = when {
-                weight -> "다음 · ${if (seconds) "시간" else "횟수"}"
-                alreadyDone -> "완료"
-                else -> "$setName 완료"
+                weight -> stringResource(R.string.keypad_next_field, stringResource(if (seconds) R.string.col_time else R.string.keypad_reps))
+                alreadyDone -> stringResource(R.string.action_done)
+                else -> stringResource(R.string.keypad_finish_set, setName)
             }
             FootButton(go, KColors.AccentFill, KColors.OnAccent, Modifier.weight(2.4f), onGo, compact)
         }
