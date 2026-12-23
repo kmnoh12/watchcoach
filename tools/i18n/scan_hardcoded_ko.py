@@ -92,7 +92,12 @@ def scan_kotlin(src: str):
                 else:
                     i += 1
         elif src[i] == '"':
+            # lab("한글", "English") is the laboratory screens' two-language pair, not a hard-coded string.
+            paired = src[max(0, i - 4):i] == 'lab('
+            before = len(results)
             i = read_string(i)
+            if paired:
+                del results[before:]
         elif src[i] == "'":
             if i + 1 < n and src[i + 1] == '\\':
                 i += 3

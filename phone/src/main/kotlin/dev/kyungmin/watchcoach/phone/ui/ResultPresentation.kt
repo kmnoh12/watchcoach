@@ -127,7 +127,7 @@ internal fun loadResultPresentation(context: Context, sessionId: String): Result
     val wearing = WorkoutWearingStore(context)
     val muscleLines = muscleProgress(current, records, WorkoutData.catalog.associateBy { it.id },
         frozenWeightOf = { wearing.frozenBodyProfile(it, null).getOrNull()?.weightKg }).map { it.summaryLine(context) }
-    return ResultPresentation(evidence.title, LocaleFormat.formatFullDateTime(date, locale),
+    return ResultPresentation(DisplayLabels.title(context, evidence.title), LocaleFormat.formatFullDateTime(date, locale),
         date.format(DateTimeFormatter.ofPattern("MM.dd EEE", locale)).uppercase(locale), evidence.minutes,
         finishedVolume(current).totalKg.let { volumeText(it ?: 0.0, it != null, locale) }, exercises,
         context.getString(R.string.result_vitals, heart.average?.toInt()?.toString() ?: "—", heart.maximum?.toString() ?: "—", kcal?.let { context.getString(R.string.result_approx_kcal, it) } ?: "—kcal"), hits.size,

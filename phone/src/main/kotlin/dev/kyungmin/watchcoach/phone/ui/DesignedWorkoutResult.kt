@@ -188,7 +188,7 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
                 Column(Modifier.fillMaxWidth().background(KColors.Bg).padding(horizontal = 16.dp)) {
                     Spacer(Modifier.height(18.dp))
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.result_title_done, result.title), color = ResultBone, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text(stringResource(R.string.result_title_done, dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, result.title)), color = ResultBone, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                         result.carryOver?.let { initial ->
                             var carry by remember(result.sessionId) { mutableStateOf(initial) }
                             Column(Modifier.padding(start = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -245,7 +245,7 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
             read?.let { data -> androidx.compose.runtime.CompositionLocalProvider(LocalExportPalette provides KPalette.Dark) {
                 Column(Modifier.fillMaxWidth().testTag("exportPicture").drawWithContent { capture.record { this@drawWithContent.drawContent() }; drawContent() }.clip(RoundedCornerShape(14.dp)).background(resultPalette.resultCard).padding(16.dp, 18.dp)) {
                     Text(data.date, color = ResultMuted, fontSize = 12.sp)
-                    Text(data.title, color = ResultBone, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                    Text(dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, data.title), color = ResultBone, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(12.dp)); ResultNumbers(data, true)
                     if (!detailed) {
                         val record = data.exercises.firstOrNull { e -> e.sets.any { it.record } }

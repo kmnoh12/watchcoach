@@ -14,11 +14,11 @@ internal object ResultTextExport {
         val store = FinishedWorkoutStore(context)
         val record = store.evidenceForSessions(setOf(sessionId)).single()
         val text = format(context, record, store.usePounds(sessionId))
-        val title = record.title.trim().replace(Regex("[\\\\/:*?\"<>|\\s]+"), "-").take(24).ifBlank { "운동" }
+        val title = record.title.trim().replace(Regex("[\\\\/:*?\"<>|\\s]+"), "-").take(24).ifBlank { context.getString(R.string.save_workout_fallback) }
         val values = ContentValues().apply {
-            put(MediaStore.Downloads.DISPLAY_NAME, "워치코치-$title-${System.currentTimeMillis()}.txt")
+            put(MediaStore.Downloads.DISPLAY_NAME, "${context.getString(R.string.save_folder)}-$title-${System.currentTimeMillis()}.txt")
             put(MediaStore.Downloads.MIME_TYPE, "text/plain")
-            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/워치코치")
+            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/" + context.getString(R.string.save_folder))
             put(MediaStore.Downloads.IS_PENDING, 1)
         }
         val resolver = context.contentResolver
@@ -40,7 +40,7 @@ internal object ResultTextExport {
             val value = kg * if (pounds) 2.20462 else 1.0
             return if (value % 1.0 == 0.0) value.toLong().toString() else String.format(Locale.US, "%.1f", value)
         }
-        appendLine(record.title)
+        appendLine(DisplayLabels.title(context, record.title))
         appendLine(Instant.ofEpochMilli(record.snapshot.startedAtMs).atZone(ZoneId.systemDefault())
             .format(DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm")))
         appendLine(context.getString(R.string.records_duration_sets, record.minutes, done.size))

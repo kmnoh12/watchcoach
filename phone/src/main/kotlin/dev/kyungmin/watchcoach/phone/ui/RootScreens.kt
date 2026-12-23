@@ -694,7 +694,7 @@ private fun RunningBar(running: RunningUi, actions: HomeActions) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f).pressable(actions.openRunning)) {
-                Text(running.routineName, color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Text(dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, running.routineName), color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 Text(running.detail, color = KColors.Soft, fontSize = 12.sp, maxLines = 1)
                 Text("%02d:%02d".format(elapsed / 60, elapsed % 60), color = KColors.Accent, fontSize = 22.sp, fontWeight = FontWeight.Medium)
             }

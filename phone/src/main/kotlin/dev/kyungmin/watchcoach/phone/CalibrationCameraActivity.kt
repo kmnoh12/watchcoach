@@ -116,7 +116,7 @@ class CalibrationCameraActivity : ComponentActivity() {
         if (granted) { ui = ui.copy(permissionNeeded = false); bindCamera() }
         else {
             permissionBlocked = !shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)
-            ui = ui.copy(permissionNeeded = true, status = if (permissionBlocked) "설정 › 권한에서 카메라를 허용해 주세요." else "촬영하려면 카메라 권한이 필요합니다.")
+            ui = ui.copy(permissionNeeded = true, status = if (permissionBlocked) lab("설정 › 권한에서 카메라를 허용해 주세요.", "Allow the camera in Settings › Permissions.") else lab("촬영하려면 카메라 권한이 필요합니다.", "Camera permission is needed to record."))
         }
     }
 
@@ -145,7 +145,7 @@ class CalibrationCameraActivity : ComponentActivity() {
             addAction(PhoneWearListenerService.ACTION_PATTERN_PROFILE)
             addAction(PhoneWearListenerService.ACTION_LIVE)
         }, ContextCompat.RECEIVER_NOT_EXPORTED)
-        store.recoverInterrupted().onFailure { ui = ui.copy(status = "이전 촬영 자료를 확인해야 합니다.") }
+        store.recoverInterrupted().onFailure { ui = ui.copy(status = lab("이전 촬영 자료를 확인해야 합니다.", "Check the previous recording first.")) }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) bindCamera()
         else permission.launch(Manifest.permission.CAMERA)
     }
@@ -154,7 +154,7 @@ class CalibrationCameraActivity : ComponentActivity() {
         super.onResume()
         // Permission granted from system settings while this screen was away: start the camera now.
         if (ui.permissionNeeded && ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-            permissionBlocked = false; ui = ui.copy(permissionNeeded = false, status = "카메라 준비 중…"); bindCamera()
+            permissionBlocked = false; ui = ui.copy(permissionNeeded = false, status = lab("카메라 준비 중…", "Starting camera…")); bindCamera()
         }
         // The user may have changed the defaults in settings; an ongoing capture keeps its binding.
         if (capture == null && preparedCapture == null && !starting) loadWearing()
@@ -176,7 +176,7 @@ class CalibrationCameraActivity : ComponentActivity() {
         orientationTracker.reset()
         val guide = CameraCaptureGuide.forExercise(exerciseId, previewLeft)
         ui = ui.copy(headline = guide.headline, startHint = guide.startHint, wearingSummary = selection?.let {
-            (if (it.side == "LEFT") "왼손" else "오른손") + " · " + (if (it.placement == "OUTSIDE") "손등 쪽" else "손바닥 쪽")
+            (if (it.side == "LEFT") lab("왼손", "Left hand") else lab("오른손", "Right hand")) + " · " + (if (it.placement == "OUTSIDE") lab("손등 쪽", "back of wrist") else lab("손바닥 쪽", "palm side"))
         }, wearingFromSettings = !intent.hasExtra("watchOnLeft"),
             // A candidate with an unusable wearing value never falls back to the saved defaults; the user re-picks from the test entry.
             candidateWearingInvalid = selection == null && intent.hasExtra("watchOnLeft"))
@@ -193,8 +193,8 @@ class CalibrationCameraActivity : ComponentActivity() {
     private fun copyFailureReport() {
         val report = ui.failureReport ?: return
         (getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
-            .setPrimaryClip(android.content.ClipData.newPlainText("카메라 초기화 오류", report))
-        Toast.makeText(this, "오류 정보를 복사했습니다", Toast.LENGTH_SHORT).show()
+            .setPrimaryClip(android.content.ClipData.newPlainText(lab("카메라 초기화 오류", "Camera init error"), report))
+        Toast.makeText(this, lab("오류 정보를 복사했습니다", "Error info copied"), Toast.LENGTH_SHORT).show()
     }
 
     /**
@@ -246,18 +246,18 @@ class CalibrationCameraActivity : ComponentActivity() {
                             .setMinPosePresenceConfidence(0.6f).setMinTrackingConfidence(0.6f).build())
                         imageAnalysis.setAnalyzer(worker, ::analyze)
                         cameraReady = true
-                        main.post { ui = ui.copy(status = "회색 졸라맨에 맞춰 자세를 잡아 주세요") }
+                        main.post { ui = ui.copy(status = lab("회색 졸라맨에 맞춰 자세를 잡아 주세요", "Match your pose to the grey stick figure")) }
                     }.onFailure { error ->
                         val report = CameraInitializationFailure.save(this, "POSE_INIT", error)
                         main.post {
                             cameraReady = false
-                            ui = ui.copy(failureReport = report, status = "관절 인식을 시작하지 못했습니다. 오류 정보를 복사해 주세요.")
+                            ui = ui.copy(failureReport = report, status = lab("관절 인식을 시작하지 못했습니다. 오류 정보를 복사해 주세요.", "Joint detection didn't start. Copy the error info."))
                         }
                     }
                 }
             }.onFailure { error ->
                 ui = ui.copy(failureReport = CameraInitializationFailure.save(this, "CAMERA_BIND", error),
-                    status = "전면 카메라를 시작하지 못했습니다. 오류 정보를 복사해 주세요.")
+                    status = lab("전면 카메라를 시작하지 못했습니다. 오류 정보를 복사해 주세요.", "Front camera didn't start. Copy the error info."))
             }
         }, ContextCompat.getMainExecutor(this))
     }
@@ -268,11 +268,11 @@ class CalibrationCameraActivity : ComponentActivity() {
         val selected = wearing ?: return
         if (!poseReady) return
         starting = true
-        ui = ui.copy(status = "워치 응답을 확인하는 중…")
+        ui = ui.copy(status = lab("워치 응답을 확인하는 중…", "Waiting for the watch…"))
         Wearable.getNodeClient(this).connectedNodes.addOnSuccessListener { nodes ->
             // Left the screen while the watch was checked: never start a capture with no camera frames.
             if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) { starting = false; return@addOnSuccessListener }
-            if (nodes.isEmpty()) { starting = false; ui = ui.copy(status = "워치를 연결한 뒤 자세를 다시 잡아 주세요.", blocked = true, ready = false); return@addOnSuccessListener }
+            if (nodes.isEmpty()) { starting = false; ui = ui.copy(status = lab("워치를 연결한 뒤 자세를 다시 잡아 주세요.", "Connect the watch and take the pose again."), blocked = true, ready = false); return@addOnSuccessListener }
             val onLeft = selected.side == "LEFT"
             val wearing = selected.placement
             val pickedTop = deviceTop
@@ -308,26 +308,26 @@ class CalibrationCameraActivity : ComponentActivity() {
                     lastClockWindowAtMs = SystemClock.elapsedRealtime()
                     probe(next.id, "START")
                     main.post {
-                        ui = ui.copy(ready = false, recording = true, stopEnabled = true, status = "워치의 동시 촬영 지원과 응답을 확인하는 중…")
+                        ui = ui.copy(ready = false, recording = true, stopEnabled = true, status = lab("워치의 동시 촬영 지원과 응답을 확인하는 중…", "Checking the watch can record together…"))
                         if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
                             stopCapture("Camera screen left foreground"); return@post
                         }
                         main.postDelayed({ if (preparedCapture?.id == next.id) stopCapture("Watch reference capture support not confirmed") }, 5_000)
                         startWhenReady(next)
                     }
-                }.onFailure { main.post { starting = false; ui = ui.copy(status = "다른 운동이 진행 중이거나 저장을 시작하지 못했습니다.", blocked = true, ready = false) } }
+                }.onFailure { main.post { starting = false; ui = ui.copy(status = lab("다른 운동이 진행 중이거나 저장을 시작하지 못했습니다.", "Another workout is running or saving didn't start."), blocked = true, ready = false) } }
             }
-        }.addOnFailureListener { starting = false; ui = ui.copy(status = "워치 연결 확인 실패. 자세를 다시 잡아 주세요.", blocked = true, ready = false) }
+        }.addOnFailureListener { starting = false; ui = ui.copy(status = lab("워치 연결 확인 실패. 자세를 다시 잡아 주세요.", "Watch connection failed. Take the pose again."), blocked = true, ready = false) }
     }
 
     private fun startWhenReady(prepared: CalibrationCapture) {
         if (!clocks.pairedCaptureSupported(prepared.id)) return
         if (!clocks.calibrationCameraStateSupported(prepared.id)) {
-            ui = ui.copy(ready = false, status = "보정 세션을 연결하려면 워치를 업데이트해 주세요")
+            ui = ui.copy(ready = false, status = lab("보정 세션을 연결하려면 워치를 업데이트해 주세요", "Update the watch to connect a calibration session"))
             return
         }
         if (prepared.startWristContext != null && !clocks.startWristContextSupported(prepared.id)) {
-            ui = ui.copy(status = "시작 방향 자료를 저장하려면 워치도 업데이트해 주세요. 응답을 다시 확인하는 중…")
+            ui = ui.copy(status = lab("시작 방향 자료를 저장하려면 워치도 업데이트해 주세요. 응답을 다시 확인하는 중…", "Update the watch to save start direction data. Checking again…"))
             return
         }
         val shadow = selectedShadow
@@ -360,8 +360,8 @@ class CalibrationCameraActivity : ComponentActivity() {
             }
             main.post {
                 starting = false
-                ui = ui.copy(recordingSinceMs = SystemClock.uptimeMillis(), status = "워치 준비 중입니다. 시작 자세를 유지해 주세요")
-                main.postDelayed({ if (capture?.id == prepared.id && !watchMeasurementReady) stopCapture("워치 준비 상태를 확인하지 못했습니다") }, 15_000)
+                ui = ui.copy(recordingSinceMs = SystemClock.uptimeMillis(), status = lab("워치 준비 중입니다. 시작 자세를 유지해 주세요", "Watch getting ready. Hold the start pose"))
+                main.postDelayed({ if (capture?.id == prepared.id && !watchMeasurementReady) stopCapture(lab("워치 준비 상태를 확인하지 못했습니다", "Couldn't confirm the watch is ready")) }, 15_000)
             }
         }
     }
@@ -414,15 +414,15 @@ class CalibrationCameraActivity : ComponentActivity() {
                 // A refused start keeps its reason on screen until the user breaks the pose and tries again.
                 if (!poseCandidate && ui.blocked) ui = ui.copy(blocked = false)
                 if (cameraReady && !ui.blocked && finalizer.pending == null && !ui.saving) ui = ui.copy(status = when {
-                    wearing == null && intent.hasExtra("watchOnLeft") -> "후보의 착용 정보가 올바르지 않아 촬영할 수 없습니다"
-                    wearing == null -> "워치 착용 정보를 먼저 저장해 주세요"
-                    people > 1 -> "한 사람만 화면에 들어오게 해 주세요"
-                    ready -> "자세 확인 · 곧 촬영을 시작합니다"
-                    else -> diagnosis?.status(ready) ?: orientation.message ?: "필요한 관절이 다 보이게 맞춰 주세요"
+                    wearing == null && intent.hasExtra("watchOnLeft") -> lab("후보의 착용 정보가 올바르지 않아 촬영할 수 없습니다", "The candidate's wearing info is invalid; can't record")
+                    wearing == null -> lab("워치 착용 정보를 먼저 저장해 주세요", "Save watch wearing info first")
+                    people > 1 -> lab("한 사람만 화면에 들어오게 해 주세요", "Only one person in frame, please")
+                    ready -> lab("자세 확인 · 곧 촬영을 시작합니다", "Pose OK · recording starts soon")
+                    else -> diagnosis?.status(ready) ?: orientation.message ?: lab("필요한 관절이 다 보이게 맞춰 주세요", "Show all required joints")
                 }, ready = ready && wearing != null)
             }
             if ((starting || preparedCapture != null) && !ready) main.post {
-                ui = ui.copy(ready = false, status = diagnosis?.status(false) ?: orientation.message ?: "시작 자세를 다시 맞춰 주세요")
+                ui = ui.copy(ready = false, status = diagnosis?.status(false) ?: orientation.message ?: lab("시작 자세를 다시 맞춰 주세요", "Retake the start pose"))
             }
             val frameWidth = bitmap.width; val frameHeight = bitmap.height
             // Start-pose pictogram follows the user's own shoulder and size; readiness stays the angle check above.
@@ -466,14 +466,14 @@ class CalibrationCameraActivity : ComponentActivity() {
                     eligible = written && metric != null)
                 val remaining = targetCompletion.remainingSeconds(cameraNs)
                 val message = when {
-                    remaining != null -> "10회 확인 · ${remaining}초 후 자동 저장합니다"
-                    normalized.size > 1 -> "여러 사람이 보여요. 혼자 화면에 들어와 주세요."
-                    !orientation.accepted -> orientation.message ?: "몸 방향을 다시 맞춰 주세요"
-                    !watchMeasurementReady -> "워치 준비 중입니다. 시작 자세를 유지해 주세요"
-                    normalized.isEmpty() || counter != null && metric == null -> "팔과 몸통이 가려지지 않게 해 주세요."
-                    orientationFrames >= 30 && orientationRejected.toDouble() / orientationFrames > 1 - CalibrationSafety.MIN_ORIENTATION_RATIO -> "몸 방향이 맞지 않는 구간이 많습니다. 이 촬영은 보정에서 제외될 수 있습니다"
-                    guide.metric == null -> "이 운동은 카메라 횟수 검증을 지원하지 않습니다. 촬영 후 직접 종료해 주세요"
-                    else -> "${counter?.reps ?: 0}/10회 · 10회를 확인하면 3초 뒤 저장합니다"
+                    remaining != null -> lab("10회 확인 · ${remaining}초 후 자동 저장합니다", "10 reps seen · saving in ${remaining} s")
+                    normalized.size > 1 -> lab("여러 사람이 보여요. 혼자 화면에 들어와 주세요.", "Several people visible. Step in alone.")
+                    !orientation.accepted -> orientation.message ?: lab("몸 방향을 다시 맞춰 주세요", "Turn your body to the right angle")
+                    !watchMeasurementReady -> lab("워치 준비 중입니다. 시작 자세를 유지해 주세요", "Watch getting ready. Hold the start pose")
+                    normalized.isEmpty() || counter != null && metric == null -> lab("팔과 몸통이 가려지지 않게 해 주세요.", "Keep arms and torso visible.")
+                    orientationFrames >= 30 && orientationRejected.toDouble() / orientationFrames > 1 - CalibrationSafety.MIN_ORIENTATION_RATIO -> lab("몸 방향이 맞지 않는 구간이 많습니다. 이 촬영은 보정에서 제외될 수 있습니다", "Body angle often off. This recording may be excluded from calibration")
+                    guide.metric == null -> lab("이 운동은 카메라 횟수 검증을 지원하지 않습니다. 촬영 후 직접 종료해 주세요", "Camera counting isn't supported here. Stop it yourself when done")
+                    else -> lab("${counter?.reps ?: 0}/10회 · 10회를 확인하면 3초 뒤 저장합니다", "${counter?.reps ?: 0}/10 reps · saves 3 s after 10")
                 }
                 main.post { ui = ui.copy(status = message) }
                 if (end != null) stopCapture(null, end)
@@ -492,9 +492,9 @@ class CalibrationCameraActivity : ComponentActivity() {
             val report = CameraInitializationFailure.report("FRAME_PROCESSING", error)
             main.post {
                 ui = ui.copy(failureReport = report, status = when {
-                    !hadCapture -> "카메라 프레임을 처리하지 못했습니다. 오류 정보를 확인해 주세요."
-                    storageFull -> "저장 공간이 부족해 촬영을 멈췄습니다. 이미 받은 자료의 종료 상태를 저장하는 중입니다."
-                    else -> "촬영이 중단됐습니다. 받은 자료의 종료 상태를 저장하는 중입니다."
+                    !hadCapture -> lab("카메라 프레임을 처리하지 못했습니다. 오류 정보를 확인해 주세요.", "Couldn't process camera frames. Check the error info.")
+                    storageFull -> lab("저장 공간이 부족해 촬영을 멈췄습니다. 이미 받은 자료의 종료 상태를 저장하는 중입니다.", "Storage full, recording stopped. Saving the end state of what arrived.")
+                    else -> lab("촬영이 중단됐습니다. 받은 자료의 종료 상태를 저장하는 중입니다.", "Recording interrupted. Saving the end state of what arrived.")
                 })
             }
         } finally { bitmap?.recycle(); image.close() }
@@ -524,7 +524,7 @@ class CalibrationCameraActivity : ComponentActivity() {
         val active = capture ?: preparedCapture ?: return
         if (stopping) return
         stopping = true
-        main.post { ui = ui.copy(stopEnabled = false, saving = true, status = "영상과 센서 기록 저장 중…") }
+        main.post { ui = ui.copy(stopEnabled = false, saving = true, status = lab("영상과 센서 기록 저장 중…", "Saving video and sensor data…")) }
         PhoneWorkoutService.send(this, WearSync.PATH_CALIBRATION_CAMERA_STATE,
             CalibrationCameraState(active.id, active.setId, active.attemptId, 2, false).encode())
         if (capture != null) PhoneWorkoutService.send(this, WearSync.PATH_COMMAND, WearSync.command("STOP", active.id, "", 0, 0))
@@ -552,7 +552,7 @@ class CalibrationCameraActivity : ComponentActivity() {
                 starting = false; autoStartArmed = false
                 ui = ui.copy(recording = false, stopEnabled = false, saving = false, saveRetry = false, recordingSinceMs = null, blocked = true,
                     status = if (saved.getOrThrow().status == CalibrationCaptureStatus.REVIEW_PENDING)
-                        "영상 저장 완료 · 워치 원본 수신 후 동작을 확인해 주세요." else "중단 자료를 보관했습니다. 새 촬영에서 이어갈 수 있습니다.")
+                        lab("영상 저장 완료 · 워치 원본 수신 후 동작을 확인해 주세요.", "Video saved · review the movement after watch data arrives.") else lab("중단 자료를 보관했습니다. 새 촬영에서 이어갈 수 있습니다.", "Interrupted data kept. You can continue with a new recording."))
                 if (pending.reason == null && !isFinishing && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED))
                     startActivity(Intent(this, CalibrationResultActivity::class.java).putExtra("captureId", active.id))
             }

@@ -144,14 +144,13 @@ object AppLanguage {
             val prefs = base.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             AppLanguageChoice.fromTag(prefs.getString(KEY_TAG, ""))
         }.getOrDefault(AppLanguageChoice.SYSTEM)
+        val systemLocales = base.resources?.configuration?.locales?.let { list -> (0 until list.size()).map { list[it] } }.orEmpty()
+        LabText.korean = resolveLocale(selected, systemLocales).language == "ko"
 
         if (Build.VERSION.SDK_INT >= 33 && selected == AppLanguageChoice.SYSTEM) {
             return base
         }
-        val sysLocales = base.resources?.configuration?.locales?.let { list ->
-            (0 until list.size()).map { list[it] }
-        }.orEmpty()
-        val target = resolveLocale(selected, sysLocales)
+        val target = resolveLocale(selected, systemLocales)
         val current = base.resources?.configuration?.locales?.takeIf { !it.isEmpty }?.get(0)
         if (current != null && tagForLocale(current) == tagForLocale(target) && current.language == target.language) {
             return base

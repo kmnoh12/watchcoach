@@ -18,6 +18,10 @@ object DisplayLabels {
     fun exerciseName(context: Context, exercise: ExerciseDefinition): String =
         exerciseName(context, exercise.id, exercise.name)
 
+    /** The quick workout is stored under its Korean name; any other title is the user's own. */
+    fun title(context: Context, stored: String): String =
+        if (stored == "자유운동") context.getString(R.string.home_free_workout) else stored
+
     fun bodyPart(context: Context, key: String): String {
         val resKey = BODY_KEYS[key] ?: return key
         return lookupString(context, resKey) ?: key
@@ -98,6 +102,7 @@ object DisplayLabels {
         "케이블" to "equip_cable",
         "핀 머신" to "equip_pin_machine",
         "기타" to "equip_other",
+        "커스텀" to "equip_custom",
         "전체" to "filter_all",
     )
 
@@ -128,6 +133,7 @@ object DisplayLabels {
         "하체" to "muscle_legs",
         "전신" to "muscle_full_body",
         "팔" to "muscle_arms",
+        "사용자 정의" to "muscle_custom",
     )
 
     internal val GRIP_KEYS: Map<String, String> = mapOf(

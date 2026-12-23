@@ -332,9 +332,9 @@ class MainActivity : ComponentActivity() {
                         val phase = fields.getOrNull(9).orEmpty()
                         val reps = fields.getOrNull(5)?.toIntOrNull() ?: 0
                         val liveText = when (phase) {
-                            "BASELINE" -> "기준 자세 유지 중…"
-                            "CONTROLLED_REPS" -> "자연스러운 왕복 $reps/5회"
-                            "CALIBRATION_RESULT" -> "원본을 폰으로 전송 중…"
+                            "BASELINE" -> lab("기준 자세 유지 중…", "Hold the start pose…")
+                            "CONTROLLED_REPS" -> lab("자연스러운 왕복 $reps/5회", "Natural reps $reps/5")
+                            "CALIBRATION_RESULT" -> lab("원본을 폰으로 전송 중…", "Sending raw data to phone…")
                             else -> null
                         }
                         if (liveText != null) {
@@ -392,12 +392,12 @@ class MainActivity : ComponentActivity() {
                     if (state == CaptureState.ANALYZING) {
                         activeLiveStatus
                             ?.takeIf { it.tag != WATCH_PANEL_TELEMETRY }
-                            ?.text = "센서 원본 저장 완료 · 분석 중"
+                            ?.text = lab("센서 원본 저장 완료 · 분석 중", "Raw sensor data saved · analyzing")
                     }
                 }
                 PhoneWearListenerService.ACTION_CALIBRATION_RAW_SAVED -> {
                     if (intent.getStringExtra("sessionId").orEmpty() == calibrationSessionId) {
-                        calibrationButtonOverride.value = CalibrationButtonUi("원본 저장 완료 · 보정 설정 만드는 중…", false)
+                        calibrationButtonOverride.value = CalibrationButtonUi(lab("원본 저장 완료 · 보정 설정 만드는 중…", "Raw data saved · building calibration…"), false)
                     }
                 }
                 PhoneWearListenerService.ACTION_CALIBRATION_RESULT -> {
@@ -409,11 +409,11 @@ class MainActivity : ComponentActivity() {
                     if (succeeded) {
                         Toast.makeText(
                             this@MainActivity,
-                            "보정 설정 저장 완료 · 감지 ${validReps}회",
+                            lab("보정 설정 저장 완료 · 감지 ${validReps}회", "Calibration saved · ${validReps} detected"),
                             Toast.LENGTH_LONG,
                         ).show()
                     } else {
-                        Toast.makeText(this@MainActivity, "유효 반복 ${validReps}회로 프로필 미생성 · 다시 보정해 주세요", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this@MainActivity, lab("유효 반복 ${validReps}회로 프로필 미생성 · 다시 보정해 주세요", "No profile from ${validReps} valid reps · calibrate again"), Toast.LENGTH_LONG).show()
                     }
                     calibrationSessionId = null
                     activeCalibrationExerciseId = null
@@ -426,7 +426,7 @@ class MainActivity : ComponentActivity() {
                     val captureId = intent.getStringExtra("captureId").orEmpty()
                     val sessionId = intent.getStringExtra("sessionId").orEmpty()
                     val exerciseId = intent.getStringExtra("exerciseId").orEmpty()
-                    val exerciseName = intent.getStringExtra("exerciseName").orEmpty().ifBlank { "운동" }
+                    val exerciseName = intent.getStringExtra("exerciseName").orEmpty().ifBlank { lab("운동", "Exercise") }
                     val setIndex = intent.getIntExtra("setIndex", 0)
                     if (calibrationSessionId == sessionId) {
                         val calibratedName = WorkoutData.catalog
@@ -435,7 +435,7 @@ class MainActivity : ComponentActivity() {
                         calibrationSessionId = null
                         activeCalibrationExerciseId = null
                         calibrationStopRequested = false
-                        Toast.makeText(this@MainActivity, "$calibratedName 보정 기록 저장 완료", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this@MainActivity, lab("$calibratedName 보정 기록 저장 완료", "Calibration record for $calibratedName saved"), Toast.LENGTH_LONG).show()
                         if (currentTab == RootTab.CALIBRATION) showCalibration()
                         return@onReceive
                     }
@@ -464,7 +464,7 @@ class MainActivity : ComponentActivity() {
                     if (intent.getStringExtra("sessionId").orEmpty() == calibrationSessionId) {
                         cancelCalibrationSaveTimeout()
                         calibrationStopRequested = false
-                        calibrationButtonOverride.value = CalibrationButtonUi("보정 종료·저장", true)
+                        calibrationButtonOverride.value = CalibrationButtonUi(lab("보정 종료·저장", "Stop & save calibration"), true)
                     }
                     activeWorkout?.let { workout ->
                         if (captureId.isNotBlank()) workout.captureStates[captureId] = CaptureState.ANALYSIS_FAILED
@@ -472,9 +472,9 @@ class MainActivity : ComponentActivity() {
                     }
                     wearLiveStatus?.takeIf { it.tag != WATCH_PANEL_TELEMETRY }?.apply {
                         text = if (stage == "analysis") {
-                            "센서 원본 저장 완료 · 분석만 실패"
+                            lab("센서 원본 저장 완료 · 분석만 실패", "Raw sensor data saved · analysis failed")
                         } else {
-                            "센서 원본 검증 실패 · 재전송 대기"
+                            lab("센서 원본 검증 실패 · 재전송 대기", "Raw data check failed · waiting to resend")
                         }
                         setTextColor(amber)
                     }
@@ -898,7 +898,7 @@ class MainActivity : ComponentActivity() {
         val body = ComposeView(this).apply {
             setContent {
                 RoutineDetailScreen(
-                    title = routine.name,
+                    title = DisplayLabels.title(this@MainActivity, routine.name),
                     rows = rows,
                     primaryLabel = if (active != null) getString(R.string.workout_finish) else getString(R.string.workout_start),
                     primaryIcon = if (active != null) KIcon.Flag else KIcon.Play,
@@ -1258,7 +1258,7 @@ class MainActivity : ComponentActivity() {
     private fun showRecordMenu(record: WorkoutRecord, afterChange: () -> Unit) {
         showSheet { dismiss ->
             RecordMenuSheet(
-                "${record.title} · ${record.date.replace("-", ".")}",
+                "${DisplayLabels.title(this, record.title)} · ${record.date.replace("-", ".")}",
                 listOf(RecordMenuItem(getString(R.string.record_start)), RecordMenuItem(getString(R.string.record_make_routine)), RecordMenuItem(getString(R.string.record_edit)), RecordMenuItem(getString(R.string.record_export_sensors)), RecordMenuItem(getString(R.string.record_delete), destructive = true)),
             ) { index ->
                 dismiss()
@@ -1336,12 +1336,12 @@ class MainActivity : ComponentActivity() {
         }
         val rows = editable.flatMap {
             listOfNotNull(RecordEditRow(
-                it.exerciseIndex, it.setIndex, it.exerciseName.ifBlank { it.exerciseId }, getString(R.string.unit_sets_format, it.setIndex + 1),
+                it.exerciseIndex, it.setIndex, DisplayLabels.exerciseName(this, it.exerciseId, it.exerciseName.ifBlank { it.exerciseId }), getString(R.string.unit_sets_format, it.setIndex + 1),
                 showsWeight = it.weightKg != null,
                 weight = it.weightKg?.let { kg -> recordEditWeightText(kg, rowPounds(it.exerciseId)) }.orEmpty(),
                 reps = it.performedReps?.toString().orEmpty(),
                 usePounds = rowPounds(it.exerciseId),
-            ), otherSideEditRow(it))
+            ), otherSideEditRow(it, getString(R.string.one_side_other), DisplayLabels.exerciseName(this, it.exerciseId, it.exerciseName.ifBlank { it.exerciseId })))
         }
         val note = if (editable.size < done.size) getString(R.string.record_hold_edit_unavailable) else null
         showSheet { dismiss ->
@@ -1503,12 +1503,12 @@ class MainActivity : ComponentActivity() {
         currentScreen = Screen.ROOT
         val sections = result.analyses.values.sortedWith(compareBy<SetAnalysisUi> { it.exerciseName }.thenBy { it.setIndex })
             .mapNotNull { analysis ->
-                val rows = analysis.workoutResultRows()
+                val rows = analysis.workoutResultRows(this)
                 if (rows.isEmpty()) null else ResultSectionUi(getString(R.string.record_section_set, DisplayLabels.exerciseName(this, analysis.exerciseId, analysis.exerciseName), analysis.setIndex + 1), rows,
                     analysis.motionMetrics?.reps?.map { it.durationMs / 1000.0 }.orEmpty())
             }
         val ui = ResultUi(
-            title = result.title,
+            title = DisplayLabels.title(this, result.title),
             subtitle = getString(R.string.records_duration_sets, result.durationMinutes, result.completedSets),
             sections = sections,
             records = if (lastWorkoutResult?.sessionId == result.sessionId) lastWorkoutRecords else emptyList(),
@@ -1558,15 +1558,15 @@ class MainActivity : ComponentActivity() {
         if (session != null) {
             if (calibrationStopRequested) return
             calibrationStopRequested = true
-            calibrationButtonOverride.value = CalibrationButtonUi("보정 원본 저장 중…", false)
+            calibrationButtonOverride.value = CalibrationButtonUi(lab("보정 원본 저장 중…", "Saving calibration raw data…"), false)
             sendWear(WearSync.PATH_COMMAND, WearSync.command("STOP", session, "", 0, 0))
-            Toast.makeText(this, "워치 센서 기록 저장 중", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, lab("워치 센서 기록 저장 중", "Saving watch sensor data"), Toast.LENGTH_LONG).show()
             scheduleCalibrationSaveTimeout(session)
             return
         }
 
         if (activeWorkout != null || sessionStore.loadActive().getOrNull() != null) {
-            Toast.makeText(this, "진행 중인 운동을 종료한 뒤 함께 촬영해 주세요", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, lab("진행 중인 운동을 종료한 뒤 함께 촬영해 주세요", "Finish the running workout before recording together"), Toast.LENGTH_LONG).show()
             return
         }
         val selected = calibrationExercises().firstOrNull { it.id == selectedCalibrationExerciseId } ?: return
@@ -1580,8 +1580,8 @@ class MainActivity : ComponentActivity() {
             calibrationSessionId = null
             activeCalibrationExerciseId = null
             calibrationStopRequested = false
-            calibrationButtonOverride.value = CalibrationButtonUi("보정 전송 지연 · 다시 시작", true, textAmber = true)
-            Toast.makeText(this, "20초 동안 워치 기록을 받지 못했습니다 · 연결을 확인하고 다시 보정해 주세요", Toast.LENGTH_LONG).show()
+            calibrationButtonOverride.value = CalibrationButtonUi(lab("보정 전송 지연 · 다시 시작", "Calibration transfer delayed · start again"), true, textAmber = true)
+            Toast.makeText(this, lab("20초 동안 워치 기록을 받지 못했습니다 · 연결을 확인하고 다시 보정해 주세요", "No watch data for 20 s · check the connection and calibrate again"), Toast.LENGTH_LONG).show()
         }
         calibrationSaveTimeoutTask = timeout
         handler.postDelayed(timeout, CALIBRATION_SAVE_TIMEOUT_MS)
@@ -1618,22 +1618,22 @@ class MainActivity : ComponentActivity() {
                 val (order, title) = ExerciseTaxonomy.section(exercise.bodyCategory, exercise.pattern)
                 LibraryEntry(exercise, order, title, ExerciseTaxonomy.bodyRank(exercise.bodyCategory))
             },
-            instructions = "워치와 폰 셀카 카메라로 내 동작을 함께 기록합니다.\n" +
-                "확인·검증한 기록으로 반복 시간과 손목 신호의 크기·방향 기준을 맞춥니다. 적용 범위는 측정 방식마다 다릅니다.\n" +
-                "워치 착용 위치 교정이나 자세 평가는 하지 않습니다.",
+            instructions = lab("워치와 폰 셀카 카메라로 내 동작을 함께 기록합니다.\n", "The watch and the phone's selfie camera record your movement together.\n") +
+                lab("확인·검증한 기록으로 반복 시간과 손목 신호의 크기·방향 기준을 맞춥니다. 적용 범위는 측정 방식마다 다릅니다.\n", "Reviewed data sets your personal rep-time and wrist-signal size/direction references. How they apply depends on the measurement method.\n") +
+                lab("워치 착용 위치 교정이나 자세 평가는 하지 않습니다.", "It doesn't correct watch placement or judge form."),
             selectableIds = selectable.filter(::canCapture).map { it.id }.toSet(),
             statuses = selectable.associate { exercise ->
                 val status = when {
-                    !canCapture(exercise) -> "수동 기록만"
-                    hasPersonalProfile(exercise.id) -> "보정 저장됨 · 길게 눌러 삭제"
-                    ExerciseMeasurementContracts.resolve(exercise.id).recipe == dev.kyungmin.watchcoach.core.MeasurementRecipe.SQUAT -> "전신 촬영"
+                    !canCapture(exercise) -> lab("수동 기록만", "Manual only")
+                    hasPersonalProfile(exercise.id) -> lab("보정 저장됨 · 길게 눌러 삭제", "Calibration saved · hold to delete")
+                    ExerciseMeasurementContracts.resolve(exercise.id).recipe == dev.kyungmin.watchcoach.core.MeasurementRecipe.SQUAT -> lab("전신 촬영", "Full-body video")
                     else -> when (calibrationPrefs.getString("calibration:${exercise.id}:status", null)) {
-                        "CALIBRATION_FAILED" -> "보정 실패 · 다시 촬영"
-                        "RAW_SAVED" -> "원본 저장됨 · 보정 처리 중"
-                        else -> "촬영하여 보정"
+                        "CALIBRATION_FAILED" -> lab("보정 실패 · 다시 촬영", "Calibration failed · record again")
+                        "RAW_SAVED" -> lab("원본 저장됨 · 보정 처리 중", "Raw saved · processing")
+                        else -> lab("촬영하여 보정", "Record to calibrate")
                     }
                 }
-                exercise.id to if (!canCapture(exercise) && hasPersonalProfile(exercise.id)) "$status · 보정 저장됨" else status
+                exercise.id to if (!canCapture(exercise) && hasPersonalProfile(exercise.id)) lab("$status · 보정 저장됨", "$status · calibrated") else status
             },
         )
         val actions = CalibrationActions(
@@ -1659,7 +1659,7 @@ class MainActivity : ComponentActivity() {
                     sessionActive = { calibrationSessionId != null },
                     button = {
                         calibrationButtonOverride.value ?: CalibrationButtonUi(
-                            if (calibrationStopRequested) "보정 원본 저장 중…" else "보정 종료·저장",
+                            if (calibrationStopRequested) lab("보정 원본 저장 중…", "Saving calibration raw data…") else lab("보정 종료·저장", "Stop & save calibration"),
                             !calibrationStopRequested,
                         )
                     },
@@ -1672,7 +1672,7 @@ class MainActivity : ComponentActivity() {
 
     private fun showSensorView() {
         if (calibrationSessionId != null || activeWorkout != null || sessionStore.loadActive().getOrNull() != null) {
-            Toast.makeText(this, "운동이나 보정을 종료한 뒤 센서 화면을 열어 주세요", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, lab("운동이나 보정을 종료한 뒤 센서 화면을 열어 주세요", "Finish the workout or calibration before opening sensors"), Toast.LENGTH_LONG).show()
             return
         }
         startActivity(Intent(this, ProbeActivity::class.java))
@@ -1681,11 +1681,11 @@ class MainActivity : ComponentActivity() {
     private fun confirmDeletePersonalProfile(exerciseId: String, exerciseName: String) {
         showPopup { dismiss ->
             ConfirmDialog(
-                title = "보정된 기록 삭제",
-                message = "$exerciseName 보정 기록을 폰과 워치에서 삭제할까요?\n" +
-                    "삭제하면 이 운동은 일반 기준으로 측정됩니다.",
-                negative = "취소",
-                positive = "삭제",
+                title = lab("보정된 기록 삭제", "Delete calibration record"),
+                message = lab("$exerciseName 보정 기록을 폰과 워치에서 삭제할까요?\n", "Delete the $exerciseName calibration record from phone and watch?\n") +
+                    lab("삭제하면 이 운동은 일반 기준으로 측정됩니다.", "This exercise will then use the general model."),
+                negative = lab("취소", "Cancel"),
+                positive = lab("삭제", "Delete"),
                 dismiss = dismiss,
             ) {
                 val prefs = getSharedPreferences("wear-sync", MODE_PRIVATE)
@@ -1697,7 +1697,7 @@ class MainActivity : ComponentActivity() {
                     .remove("calibration:$exerciseId:error")
                     .apply()
                 sendWear(WearSync.PATH_PERSONAL_PROFILE_DELETE, exerciseId)
-                Toast.makeText(this, "$exerciseName 보정 기록 삭제 완료", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, lab("$exerciseName 보정 기록 삭제 완료", "$exerciseName calibration record deleted"), Toast.LENGTH_LONG).show()
                 showCalibration()
             }
         }
@@ -2961,7 +2961,7 @@ class MainActivity : ComponentActivity() {
         val asked = bulkCounts(before, identities, askOther = !OneArmSetting.isEnabled(this))
         if (asked.isEmpty()) { refreshActiveSession(); return }
         showSheet { dismiss ->
-            dev.kyungmin.watchcoach.phone.ui.ManualCountSheet(getString(R.string.workout_complete_all), asked.map { it.target }, asked.map { it.setNumber }, asked.map { it.side }) { counts ->
+            dev.kyungmin.watchcoach.phone.ui.ManualCountSheet(getString(R.string.workout_complete_all), asked.map { it.target }, asked.map { it.setNumber }, asked.map { row -> row.side?.let { _ -> CoreLocalizedLabels.otherSideName(this, before.plannedSets.first { it.setId == row.id.first }.exerciseId) } }) { counts ->
                 dismiss()
                 val current = sessionStore.loadActive().getOrNull()
                 // A rest ending or a watch rest change while the counts are typed must not throw the counts away.
@@ -3569,7 +3569,7 @@ class MainActivity : ComponentActivity() {
                     var favoriteIds by remember { mutableStateOf(favoriteStore.all()) }
                     val actual by androidx.compose.runtime.produceState<ExerciseRecordOverview?>(null, exercise.id) {
                         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                            runCatching { ExerciseRecordOverview.from(FinishedWorkoutStore(this@MainActivity).historyForRecords(), exercise.id, exercise.kind == ExerciseKind.HOLD) }
+                            runCatching { ExerciseRecordOverview.from(this@MainActivity, FinishedWorkoutStore(this@MainActivity).historyForRecords(), exercise.id, exercise.kind == ExerciseKind.HOLD) }
                                 .getOrElse {
                                     Log.e(EVENT_TAG, "exercise history read failed", it)
                                     ExerciseRecordOverview(listOf(getString(R.string.record_load_failed) to getString(R.string.record_reload_later)), emptyList())
@@ -3873,7 +3873,7 @@ class MainActivity : ComponentActivity() {
             InputDialog(getString(R.string.routine_add_custom), getString(R.string.routine_name), dismiss) { typed ->
                 val routine = WorkoutRoutine(
                     id = "custom_${System.currentTimeMillis()}",
-                    name = typed.ifBlank { "새 루틴" },
+                    name = typed.ifBlank { getString(R.string.home_new_routine) },
                     muscles = "",
                     lastPerformed = "기록 없음",
                     exercises = mutableListOf(),

@@ -80,8 +80,11 @@ class Exercise3DView(
     private fun viewerUrl(exerciseId: String): String {
         val loadQuery = loadKg?.let { "&kg=$it" }.orEmpty()
         val light = if (KTheme.viewerPalette.isDark) "" else "bg=${hex(backdrop())}"
-        return if (page != null) "https://$HOST/$page" + (if (light.isEmpty()) "" else "?$light")
-            else "https://$HOST/index.html?ex=$exerciseId&muscles=1$loadQuery" + (if (light.isEmpty()) "" else "&$light")
+        // The pages only write text when something fails; Korean needs no parameter.
+        val tag = AppLanguage.effectiveTag(context)
+        val query = listOf(light, if (tag == "ko") "" else "lang=$tag").filter { it.isNotEmpty() }.joinToString("&")
+        return if (page != null) "https://$HOST/$page" + (if (query.isEmpty()) "" else "?$query")
+            else "https://$HOST/index.html?ex=$exerciseId&muscles=1$loadQuery" + (if (query.isEmpty()) "" else "&$query")
     }
 
     private fun backdrop() = (if (page == null) KColors.Viewer else KColors.StatsFigure).toArgb()

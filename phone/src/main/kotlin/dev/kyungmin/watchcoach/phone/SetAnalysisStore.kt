@@ -191,17 +191,19 @@ internal const val ANALYSIS_ESTIMATE_NOTE = "자동 추정은 실제 횟수와 �
 
 /** Presentation excludes legacy range ratios too; they never measured joint ROM. */
 /** Small user-facing subset; diagnostic scoring/provenance stays out of the result flow. */
-internal fun SetAnalysisUi.workoutResultRows(): List<Pair<String, String>> = buildList {
+internal fun SetAnalysisUi.workoutResultRows(context: Context? = null): List<Pair<String, String>> = buildList {
+    fun label(id: Int, korean: String) = context?.getString(id) ?: korean
+    val locale = context?.let(LocaleFormat::activeLocale) ?: java.util.Locale.KOREA
     if (trackingMode == "MANUAL_REQUIRED") return@buildList
     val metrics = motionMetrics?.takeIf { it.reps.isNotEmpty() } ?: return@buildList
     metrics.averageCycleMs.takeIf { it.isFinite() && it > 0 }?.let {
-        add("평균 반복 시간" to "%.2f초".format(java.util.Locale.KOREA, it / 1000.0))
+        add(label(R.string.analysis_avg_rep, "평균 반복 시간") to (context?.getString(R.string.rep_time_value, "%.2f".format(locale, it / 1000.0)) ?: "%.2f초".format(locale, it / 1000.0)))
     }
     metrics.tempoCoefficientOfVariation?.takeIf { it.isFinite() }?.let {
-        add("반복 시간 편차" to "%.1f%%".format(java.util.Locale.KOREA, it * 100))
+        add(label(R.string.analysis_rep_variation, "반복 시간 편차") to "%.1f%%".format(locale, it * 100))
     }
     metrics.lateCycleChangeRatio?.takeIf { it.isFinite() }?.let {
-        SetInsight.describe(null, it)?.let { text -> add("후반 속도" to text) }
+        (if (context == null) SetInsight.describe(null, it) else CoreLocalizedLabels.setInsight(context, null, it))?.let { text -> add(label(R.string.analysis_late_speed, "후반 속도") to text) }
     }
 }
 

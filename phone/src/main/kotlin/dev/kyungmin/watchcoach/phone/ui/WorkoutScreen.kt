@@ -593,7 +593,7 @@ private fun TopBar(model: WorkoutUiModel, elapsed: Long, actions: WorkoutActions
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(44.dp).tapClickable { actions.onBack() }, contentAlignment = Alignment.Center) { KIcon(KIcon.Back, KColors.White, size = 26.dp, contentDescription = stringResource(R.string.cd_back)) }
         Column(Modifier.weight(1f)) {
-            Text(model.routineName, color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            Text(dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, model.routineName), color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             PageDots(model.exercises.map { it.name }, model.exerciseIndex, onSelect = onSelectExercise)
         }
         // Long-press the clock to pause; the timer dims while paused.

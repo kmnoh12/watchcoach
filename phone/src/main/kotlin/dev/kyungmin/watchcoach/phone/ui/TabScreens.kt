@@ -430,7 +430,7 @@ private fun CalendarGrid(month: YearMonth, records: List<WorkoutRecord>) {
 @Composable
 private fun RecordCard(record: WorkoutRecord, selecting: Boolean, checked: Boolean, onMenu: () -> Unit, onLongClick: () -> Unit, onClick: () -> Unit) {
     val locale = LocaleFormat.activeLocale(LocalContext.current)
-    val menuDescription = stringResource(R.string.cd_record_menu, record.title)
+    val menuDescription = stringResource(R.string.cd_record_menu, dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, record.title))
     val date = LocalDate.parse(record.date)
     val shape = RoundedCornerShape(14.dp)
     Row(Modifier.fillMaxWidth().testTag("record-${record.sessionId ?: record.date}")
@@ -460,7 +460,7 @@ private fun RecordCard(record: WorkoutRecord, selecting: Boolean, checked: Boole
                 color = KColors.RecordTileSoft, fontSize = 11.sp, fontWeight = FontWeight.Medium)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(record.title, color = KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp,
+            Text(dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, record.title), color = KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp,
                 maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Text(stringResource(R.string.records_duration_sets, record.minutes, record.sets), color = KColors.Soft, fontSize = 13.sp, maxLines = 2, style = RecordNumerals)
         }

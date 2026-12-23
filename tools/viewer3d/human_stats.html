@@ -235,6 +235,8 @@ function showMismatch(detail) {
   console.error("human_stats: " + detail);
   const note = document.createElement("div");
   note.textContent = "통계 인체 모델 불일치 · " + detail;
+  const lang = new URLSearchParams(location.search).get("lang");
+  if (lang) fetch("i18n.json").then(r => r.json()).then(t => { note.textContent = (t[lang] ?? t.en).stats_body_mismatch + detail; });
   note.style.cssText = "position:absolute;left:8px;top:8px;right:8px;color:#ff5a5a;z-index:1;pointer-events:none";
   stage.append(note);
 }

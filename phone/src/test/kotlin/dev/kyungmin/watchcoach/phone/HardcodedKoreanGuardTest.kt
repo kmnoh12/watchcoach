@@ -164,7 +164,13 @@ class HardcodedKoreanGuardTest {
                         }
                     }
                 }
-                src[i] == '"' -> i = readString(i)
+                src[i] == '"' -> {
+                    // lab("한글", "English") is the laboratory screens' two-language pair, not a hard-coded string.
+                    val paired = src.substring(maxOf(0, i - 4), i) == "lab("
+                    val before = results.size
+                    i = readString(i)
+                    if (paired) while (results.size > before) results.removeAt(results.lastIndex)
+                }
                 src[i] == '\'' -> i += if (i + 1 < n && src[i + 1] == '\\') 3 else 2
                 else -> i++
             }
