@@ -8,7 +8,7 @@ import dev.kyungmin.watchcoach.core.SubstituteCandidate
 
 /**
  * Exercises offered instead of [exercise], best first. A saved routine may hold an old definition, so the catalog's own one is
- * used; a custom exercise has only a name, so it is compared as the catalog exercise that name describes. [history] and
+ * used; a custom exercise is compared as the catalog exercise its name describes, or else by its own muscles. [history] and
  * [favorites] put what the user does often ahead of equally close ones.
  */
 internal fun exerciseAlternatives(
@@ -26,11 +26,20 @@ internal fun exerciseAlternatives(
         return SubstituteCandidate(
             e.id, e.equipment, if (known === e) traits else traits?.copy(base = e.id, station = ""),
             known?.let { BodyLoad.partWeights(it.bodyCategory, it.pattern, it.id) }.orEmpty(),
-            ExerciseSubstitutes.preference(days[e.id].orEmpty(), today, e.id in favorites),
+            ExerciseSubstitutes.preference(days[e.id].orEmpty(), today, e.id in favorites), listedMuscles(e),
         )
     }
     return ExerciseSubstitutes.rank(candidate(byId[exercise.id] ?: exercise), WorkoutData.catalog.map(::candidate)).mapNotNull { byId[it.id] }
 }
+
+private val muscleNames: Set<String> by lazy {
+    WorkoutData.catalog.filter { it.id in WorkoutData.builtInExerciseIds }
+        .flatMap { BodyLoad.partWeights(it.bodyCategory, it.pattern, it.id).keys + it.bodyCategory }.toSet()
+}
+
+/** The muscles and then the body part of [e], in the names the catalog uses; empty for "전체" and "사용자 정의". */
+private fun listedMuscles(e: ExerciseDefinition): List<String> = (e.muscles.split(",") + e.bodyCategory)
+    .map { when (val m = it.trim()) { "대퇴" -> "대퇴사두"; "복근", "복사근" -> "코어"; else -> m } }.filter { it in muscleNames }.distinct()
 
 /** The built-in exercise a custom name means: it must contain the movement (the last word, "컬"), and then as many of the other words as possible. */
 internal fun describedBy(name: String): ExerciseDefinition? {

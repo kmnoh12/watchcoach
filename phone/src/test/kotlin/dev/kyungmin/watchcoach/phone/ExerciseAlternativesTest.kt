@@ -102,6 +102,25 @@ class ExerciseAlternativesTest {
     }
 
     @Test
+    fun `a custom exercise with a name that says nothing is matched by its own muscles and equipment`() {
+        fun custom(muscles: String, body: String, equipment: String) = ExerciseDefinition("custom_1", "비밀 병기", muscles, body, equipment)
+        fun offered(e: ExerciseDefinition, done: String = "") = exerciseAlternatives(e,
+            (1L..5L).map { ExerciseLog(done, 20_000L - it, listOf(LoggedSet(50.0, 10))) }, emptySet(), 20_000L)
+        for (body in listOf("가슴", "등", "어깨", "이두", "삼두", "하체", "코어", "전완", "전신")) {
+            val list = offered(custom(body, body, "머신"))
+            assertTrue(body, list.size >= 3 && list.all { it.bodyCategory == body || body in it.muscles || body in BodyLoad.partWeights(it.bodyCategory, it.pattern, it.id) })
+            assertTrue(body, list.map { it.equipment }.toSet().size >= 2)
+        }
+        val chest = custom("가슴, 삼두", "가슴", "덤벨")
+        assertEquals("dumbbell_bench", offered(chest).first().id)
+        assertEquals("machine_chest_press_plate", offered(chest, "machine_chest_press_plate").first().id)
+        // The named muscle counts before the body part, and one of the two is enough.
+        assertTrue(offered(custom("햄스트링", "하체", "커스텀")).all { "햄스트링" in BodyLoad.partWeights(it.bodyCategory, it.pattern, it.id) })
+        assertTrue(offered(custom("사용자 정의", "등", "커스텀")).isNotEmpty())
+        assertEquals(emptyList<ExerciseDefinition>(), offered(custom("사용자 정의", "전체", "커스텀")))
+    }
+
+    @Test
     fun `a custom exercise is compared by what its name says`() {
         fun custom(name: String) = ExerciseDefinition("custom_1", name, "사용자 정의", "전체", "커스텀")
         assertEquals("lat_pull_down", exerciseAlternatives(custom("해머 랫풀다운")).first().id)

@@ -10,6 +10,8 @@ data class SubstituteCandidate(
     val parts: Map<String, Double> = emptyMap(),
     /** 0..1, how much the user does or likes it ([ExerciseSubstitutes.preference]). */
     val preference: Double = 0.0,
+    /** The muscles and body part it is listed under, main one first; all there is to go by without [traits]. */
+    val muscles: List<String> = emptyList(),
 )
 
 /**
@@ -70,10 +72,20 @@ object ExerciseSubstitutes {
         else -> 10.0
     }
 
+    /** For a custom exercise that is only known by muscle: common work for its main muscle, on its own equipment first. */
+    private fun muscleDistance(source: SubstituteCandidate, other: SubstituteCandidate, traits: ExerciseTraits): Double? {
+        val key = source.muscles.firstOrNull() ?: return null
+        if (key != main(other.parts) && key != other.muscles.lastOrNull()) return null
+        return levelCost(traits) + (if (source.equipment == other.equipment) 0.0 else 3.0) +
+            4.0 * source.muscles.drop(1).count { it !in other.parts && it !in other.muscles }
+    }
+
+    private fun levelCost(traits: ExerciseTraits) = when (traits.level) { 0 -> 0.0; 1 -> 2.0; else -> 10.0 }
+
     /** How different two exercises feel, 0 being the same movement; null when one cannot replace the other. */
     private fun distance(source: SubstituteCandidate, other: SubstituteCandidate): Double? {
-        val a = source.traits ?: return null
         val b = other.traits ?: return null
+        val a = source.traits ?: return muscleDistance(source, other, b)
         val sameMain = source.parts.isEmpty() || other.parts.isEmpty() || main(source.parts) == main(other.parts)
         val move = a.moves.first().first
         val byMove = a.moves.flatMapIndexed { i, (moveA, angleA) ->
@@ -94,7 +106,7 @@ object ExerciseSubstitutes {
         if (move !in core && a.posture != b.posture)
             d += if (a.posture != 'b' && b.posture != 'b') 3.0 else if (move in legs) 10.0 else 5.0
         if (a.oneSided != b.oneSided) d += 2.0
-        d += when (b.level) { 0 -> 0.0; 1 -> 2.0; else -> 10.0 }
+        d += levelCost(b)
         // The same exercise done with one arm on the same equipment helps least when that equipment is taken.
         val sameStation = a.station.isNotEmpty() && a.station == b.station
         if (a.group == b.group && (sameStation || source.equipment == other.equipment)) d = maxOf(d, GOOD + 1)
