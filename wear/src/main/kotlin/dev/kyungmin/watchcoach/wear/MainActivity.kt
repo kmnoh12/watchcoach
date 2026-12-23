@@ -765,7 +765,7 @@ class MainActivity : Activity() {
     private fun restEnd(now: Long) = if (restPaused) now + pausedRestRemainingMs else restEndAtMs
 
     private fun requestPermissionsIfNeeded() {
-        val permissions = listOf(Manifest.permission.BODY_SENSORS, Manifest.permission.ACTIVITY_RECOGNITION) +
+        val permissions = listOf(Manifest.permission.BODY_SENSORS) +
             if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList()
         val missing = permissions
             .filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }

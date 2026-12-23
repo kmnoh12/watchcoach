@@ -1,10 +1,6 @@
 package dev.kyungmin.watchcoach.phone.ui
 
-import android.graphics.ImageDecoder
-import android.graphics.drawable.AnimatedImageDrawable
-import android.widget.ImageView
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -14,16 +10,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import dev.kyungmin.watchcoach.core.WorkoutComparison
 import dev.kyungmin.watchcoach.phone.*
 import kotlinx.coroutines.Dispatchers
@@ -125,27 +115,8 @@ private fun HeartRateGraph(points: List<WorkoutHeartPoint>, start: Long, end: Lo
 
 @Composable
 internal fun ResultExerciseAnimation(exerciseId: String) {
-    val context = LocalContext.current
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val view = LocalView.current
-    var image by remember(exerciseId) { mutableStateOf<ImageView?>(null) }
-    var visible by remember { mutableStateOf(false) }
-    fun playback() { (image?.drawable as? AnimatedImageDrawable)?.let { if (visible && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) it.start() else it.stop() } }
-    DisposableEffect(lifecycle, exerciseId) {
-        val observer = LifecycleEventObserver { _, _ -> playback() }
-        lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer); (image?.drawable as? AnimatedImageDrawable)?.stop() }
+    // Keyed: the preview view holds one exercise for its whole life.
+    key(exerciseId) {
+        AndroidView(modifier = Modifier.size(52.dp).clip(RoundedCornerShape(6.dp)), factory = { ExercisePreviewView(it, exerciseId) })
     }
-    AndroidView(modifier = Modifier.size(52.dp).clip(RoundedCornerShape(6.dp)).background(Color.Black).onGloballyPositioned {
-        val bounds = it.boundsInWindow(); visible = bounds.bottom > 0 && bounds.top < view.height; playback()
-    }, factory = {
-        ImageView(context).apply {
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            if (exerciseId.matches(Regex("[a-z0-9_]+"))) {
-                val id = resources.getIdentifier("exercise_$exerciseId", "drawable", context.packageName)
-                if (id != 0) runCatching { setImageDrawable(ImageDecoder.decodeDrawable(ImageDecoder.createSource(resources, id))) }
-            }
-            image = this
-        }
-    }, update = { image = it; playback() })
 }

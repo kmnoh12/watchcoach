@@ -47,7 +47,6 @@ class WatchExitDiagnosticsTest {
         val deviceInfo = JSONObject(LocalExitDiagnostics.readReports().getOrThrow().getValue("device-info.json"))
         assertTrue(deviceInfo.has("postNotificationsGranted"))
         assertTrue(deviceInfo.has("bodySensorsGranted"))
-        assertTrue(deviceInfo.has("activityRecognitionGranted"))
     }
 
     @Test fun unchangedWorkoutPhaseAvoidsFiveSecondRewritesWhilePhaseChangesWriteImmediately() {
