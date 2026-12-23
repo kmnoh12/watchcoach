@@ -18,6 +18,7 @@ internal class AdaptivePressDetector(
     private val streamGravity: Boolean = false,
     private val checkBenchOpeningReturn: Boolean = false,
     private val recoverBenchOpeningBoundary: Boolean = false,
+    private val allowSoftLowering: Boolean = false,
     private val openingDirection: OpeningDirection = if (watchPrime || streamGravity) OpeningDirection.UP else OpeningDirection.ANY,
 ) {
     enum class GravityMode { NONE, QUIET_START, PREPARED }
@@ -167,6 +168,7 @@ internal class AdaptivePressDetector(
     private var typical = 0.0
     private data class Lobe(val sign: Int, val start: Long, val end: Long, val area: Double, val peak: Double)
     private var first: Lobe? = null
+    private var softDescent: Lobe? = null
     private var sign = 0
     private var start = 0L
     private var area = 0.0
@@ -536,6 +538,7 @@ internal class AdaptivePressDetector(
         lastRep = -1
         typical = 0.0
         first = null
+        softDescent = null
         sign = 0
         direction = 0
         recoilBlocked = false
@@ -838,8 +841,18 @@ internal class AdaptivePressDetector(
         if (sign != 0 && (next == -sign || next == 0 && abs(v) < STOP)) {
             val l = Lobe(sign, start, t, area, peak)
             sign = 0
-            if (l.end - l.start in 160_000_000L..4_500_000_000L && l.area >= max(0.032, RELATIVE_LOBE * typical)) {
-                val p = first
+            // From rest the high-pass filter can attenuate a slow first descent. Keep a
+            // gravity-confirmed one separately so a small dip cannot erase a full stroke.
+            val validDuration = l.end - l.start in 160_000_000L..4_500_000_000L
+            if (allowSoftLowering && repCount == 0 && hasGravity && validDuration &&
+                l.area in 0.016..<0.032 && l.sign * upness() < -UPWARD_PRESS
+            ) softDescent = l
+            if (validDuration && l.area >= max(0.032, RELATIVE_LOBE * typical)) {
+                val p = softDescent?.takeIf {
+                    it.sign != l.sign && it.sign * upness() < -UPWARD_PRESS &&
+                        it.area >= 0.13 * l.area && it.area + l.area >= 0.13
+                } ?: first
+                softDescent = null
                 // A press answered by only a fraction of a return is a sticking point mid-press, or the hand
                 // leaving the handles after the set. The resumed press pairs with its own lowering instead.
                 // A barbell bench ends the same way: lowering into the hooks swings back by less than half a press.

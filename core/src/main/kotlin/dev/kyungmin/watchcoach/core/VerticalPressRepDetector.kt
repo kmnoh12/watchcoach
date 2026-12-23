@@ -29,7 +29,9 @@ class VerticalPressRepDetector(
      * and closed as a return (machine shoulder press 2026-11-24, 12-09: one rep more while sitting still). A return ends
      * with the hand still moving or just stopped, so one that closes on a wrist already still is not a rep.
      */
-    private val rejectStillReturn = profile.id.substringBefore('+') == "vertical-press-return-family-v3"
+    private val rejectShortPress = profile.id.substringBefore('+') == "vertical-press-return-family-v4"
+    private val ascents = ArrayList<Double>()
+    private val rejectStillReturn = rejectShortPress || profile.id.substringBefore('+') == "vertical-press-return-family-v3"
     private var slowMagnitude = 0.0
     private var turnActivity = 0.0
     private var shakeActivity = 0.0
@@ -133,7 +135,7 @@ class VerticalPressRepDetector(
         velocity = 0.0; smoothed = 0.0; direction = 0; ascent = null; quietNs = null
         startNs = 0; area = 0.0; peak = 0.0; latestSignal = null
         lastCommittedEndNs = null
-        repTurnSum = 0.0; repShakeSum = 0.0; repSamples = 0; repTurns.clear(); repShakes.clear()
+        repTurnSum = 0.0; repShakeSum = 0.0; repSamples = 0; ascents.clear(); repTurns.clear(); repShakes.clear()
     }
 
     private fun close(t: Long): ProfiledMotionRepEvent? {
@@ -152,10 +154,15 @@ class VerticalPressRepDetector(
             // must also change raw acceleration magnitude by at least 0.35 m/s² over the cycle.
             val translationSpan = maxOf(up.maximumMagnitude, maximumMagnitude) - minOf(up.minimumMagnitude, minimumMagnitude)
             val separated = lastCommittedEndNs?.let { up.start - it >= profile.minimumSeparationMs * 1_000_000L } ?: true
-            if (t - up.start in profile.minimumRepMs * 1_000_000L..maximumCycleNs && translationSpan >= .35 && separated &&
+            // A small lift while releasing the handles can precede a large drop. Compare the
+            // lift alone with this set's completed presses, independent of the target or load.
+            val shortPress = rejectShortPress && ascents.size >= LEARNED_REPS &&
+                up.area < 0.5 * ascents.sorted()[ascents.size / 2]
+            if (!shortPress && t - up.start in profile.minimumRepMs * 1_000_000L..maximumCycleNs && translationSpan >= .35 && separated &&
                 !(rejectStillReturn && t - lastMovingNs >= STILL_BEFORE_CLOSE_NS)) {
                 result = ProfiledMotionRepEvent(up.start, up.turn, t, (t - up.start) / 1_000_000,
                     max(up.peak, peak), up.area + area, 0.0, .65)
+                if (rejectShortPress) ascents += up.area
                 lastCommittedEndNs = t
                 if (rejectStillReturn && repSamples > 0) {
                     repTurns += repTurnSum / repSamples; repShakes += repShakeSum / repSamples

@@ -26,6 +26,38 @@ class LateralRaiseReturnCountTest {
         assertTrue(events.first().endTimestampNs > liftPeaks.first() + 1_000_000_000L, "the first cue must come after the lift")
     }
 
+    @Test fun afterAPauseRequireTheSameLiftAndReturnDirection() {
+        val profile = ExerciseTrackingProfiles.resolve("dumbbell_lateral_raise")
+        val old = DetectorCompatibility.forPhone(profile, emptySet())
+        assertEquals("cycle-axis-return-family-v19", old.id)
+        fun run(p: ExerciseTrackingProfile, sideways: Boolean): Int {
+            val detector = ProfiledMotionRepDetector(p)
+            detector.beginCounting()
+            var t = 1_000_000_000L
+            var count = 0
+            fun feed(x: Float = 0f, y: Float = 0f) {
+                if (detector.add(SensorSample(t, 0f, 0f, 9.80665f, x, y, 0f, 3)) != null) count++
+                t += stepNs
+            }
+            fun raise(otherAxis: Boolean) {
+                repeat(100) {
+                    val speed = (2 * sin(2 * PI * it / 100)).toFloat()
+                    if (otherAxis) feed(y = speed) else feed(x = speed)
+                }
+            }
+            repeat(50) { feed() }
+            repeat(6) { raise(false) }
+            repeat(400) { feed() }
+            repeat(3) { raise(sideways) }
+            repeat(100) { feed() }
+            return count + detector.finishAll().size
+        }
+        assertEquals(9, run(old, false))
+        assertEquals(9, run(profile, false))
+        assertEquals(6, run(profile, true))
+        assertTrue(run(old, true) > 6)
+    }
+
     @Test fun seatedRowsAreReportedOnTheReturnSoThePullAloneDoesNotCount() {
         listOf("seated_row", "cable_seated_row", "seated_cable_row_close",
             "single_arm_machine_seated_row", "single_arm_cable_seated_row").forEach { id ->

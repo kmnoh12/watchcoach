@@ -22,6 +22,7 @@
    - **기본은 바뀐 것만 다시 한다.** 그냥 실행하면 원본 묶음에서 바뀐 클립만 새 손으로 다시 바꾸고, 파이프라인 단계마다 읽는 파일이 지난번과 똑같으면 기록(`work/viewer3d-refresh-record`)에서 결과를 그대로 꺼내 쓰고 달라진 단계만 실제로 돌린다. 결과는 전체 재생성과 바이트까지 같다(`tools/check_app3d_incremental.py`로 증명). 특정 운동만: `--only hammer_curl alternating_hammer_curl` (운동id나 클립 키). 처음부터 전부: `--full`. 기록이 없거나, 폰 폴더가 기록과 다르거나, 손·리그·기본 몸·변환 코드가 바뀌면 알아서 전체로 돈다(`--only`일 때는 경고만 하고 그 운동만 바꾼다).
    - 워커(Neon 등)는 운동 몇 개를 고쳤으면 `--full` 말고 `--only <운동id>`나 그냥 실행을 쓴다. refresh 잠금(`work/app_machine_plan/rollout_chain/locks/refresh`) 규칙은 그대로다.
 5. `work/viewer3d-oldhand`가 없는 PC에서는 3번(전체 재생성)부터 한다. `tools/sync_v5_to_app.sh`도 3번→4번 순서로 돈다.
+   - 앱을 빌드할 때 `phone/build.gradle.kts`가 3D 묶음의 **작은 사본**(WGP3, 0.1mm 격자, 최대 오차 0.087mm)을 만들어 APK에 넣는다. 폰 폴더와 도구는 계속 WGP2 원본을 쓰니 손댈 것 없다. 뷰어의 `decodeMotion`이 두 형식을 다 읽는다. 아무 데서도 안 읽는 보고서와 `*_fit*.json`은 APK에서 빠진다.
 6. 반영 확인 후 앱을 빌드한다. 4번까지가 "내 폰에 반영"이고, 폰 배포(`tools/release.sh`)는 사용자가 말할 때만 한다.
 - **최신 폰 번들 다중 운동 웹뷰어(기본 확인용)**: `python3 tools/serve_phone_viewer.py --daemon` 실행 후 `http://127.0.0.1:8766/` (또는 `?ex=<운동id>`). `phone/src/main/assets/viewer3d/`를 실시간(no-store)으로 읽어 251개 운동을 한글·ID 검색/부위 필터로 전환하며 볼 수 있다. 사용자가 웹뷰어를 요청하면 구버전 `8765/v5-catalog`나 단건 링크 대신 이 주소를 띄워준다.
 - **기본 인체 모델은 V6**(`promo/models/v6.blend`): V5 몸 + 새 손 + 왼손목 워치(실제 크기 44.8mm), 앱 뷰어와 릴스 주인공 모두 앱 아쿠아(#63d6de). 폰 묶음 폴더·도구 이름에 남은 `v5`는 내부 이름일 뿐이다.
