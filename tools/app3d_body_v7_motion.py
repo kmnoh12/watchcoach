@@ -638,6 +638,26 @@ def free_hand_on_thigh(rig, c, acts, P, S, info):
     return P, S, info
 
 
+RELAXED = dict(elbow=[-.028, -.020, -.323], wrist=[-.128, -.013, -.592], fingers=[-.344, -.268, -.900], palm=[.930, .033, -.365])
+
+
+def relaxed_free_arm(rig, c, acts, P, S, info):
+    """one-arm lifts: the resting hand is empty and open, hanging as in the one-arm lateral raise; it used to hold a dumbbell"""
+    m0 = info["hand0"][:, 1]                                               # the hand points are copied: open them first
+    w = np.clip((rig.OW[:, rig.hand][:, [rig.names[j].endswith("_r") for j in rig.hand]].sum(1) - .3) / .4, 0, 1)
+    ids = np.flatnonzero(w)
+    P = P.copy()
+    rest = np.einsum("fij,vj->fvi", m0[:, :3, :3], rig.O[ids]) + m0[:, None, :3, 3]
+    P[:, ids] += w[ids, None] * (rest - P[:, ids])
+    sh = np.repeat(joint(rig, S, "upperarm_r")[:1], len(S), 0)
+    at = lambda k: np.tile(RELAXED[k], (len(S), 1))
+    set_hand(rig, S, info, "r", sh + at("wrist"), sh + at("elbow"), at("fingers"), at("palm"))
+    bx = c.boxes()
+    c.hide([i for i, (lo, hi) in enumerate(bx) if lo[0] + hi[0] < 0],
+           [i for i, (_, v, M) in enumerate(c.objs) if (v @ M[0, :3, :3] + M[0, 3, :3])[:, 0].mean() < 0])
+    return P, S, info
+
+
 MOTIONS = {
     "pec_deck~m=reverse": start_late(.08),                                 # the arms start just clear of the chest pad
     "snatch": snatch_past_knees,
@@ -669,4 +689,7 @@ MOTIONS = {
     "preacher_curl_dumbbell": preacher_arms,
     "rolling_triceps_extension": bench_under_hips,
     "hyperextension": arms_crossed,
+    "single_arm_dumbbell_curl": relaxed_free_arm,
+    "single_arm_hammer_curl": relaxed_free_arm,
+    "single_arm_dumbbell_shoulder_press": relaxed_free_arm,
 }
