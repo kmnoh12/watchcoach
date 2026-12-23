@@ -8,6 +8,27 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.VerticalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Velocity
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.floor
+import kotlin.math.roundToInt
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -66,7 +87,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import dev.kyungmin.watchcoach.core.ExerciseTaxonomy
 import dev.kyungmin.watchcoach.phone.ExerciseDefinition
 import dev.kyungmin.watchcoach.phone.ExercisePreviews
-import dev.kyungmin.watchcoach.phone.LibraryGroup
 import dev.kyungmin.watchcoach.phone.LibraryGroups
 import dev.kyungmin.watchcoach.phone.LibraryHistory
 
@@ -90,7 +110,7 @@ class LibraryState {
     private val lists = HashMap<String, LazyListState>()
 
     /** Every selection keeps its own scroll position; a search starts at the top. */
-    internal fun list(): LazyListState = lists.getOrPut("$body/$equipment/$mode/$query") { LazyListState() }
+    internal fun list(body: String, equipment: String): LazyListState = lists.getOrPut("$body/$equipment/$mode/$query") { LazyListState() }
 
     internal companion object {
         const val MINE = "내 운동"
@@ -120,97 +140,231 @@ fun LibraryScreen(
     thumbnail: (ExerciseDefinition) -> View,
 ) {
     val searching = state.query.isNotBlank()
-    val mine = state.body == LibraryState.MINE && !searching
-    val hasCustom = catalog.any { it.id.startsWith("custom_") }
-    val byId = remember(catalog, catalog.size) { catalog.associateBy { it.id } }
+    val bodyNames = remember { listOf(LibraryState.MINE) + ExerciseTaxonomy.bodyOrder }
+    val bodyPager = rememberPagerState(initialPage = bodyNames.indexOf(state.body)) { bodyNames.size }
+    val scope = rememberCoroutineScope()
 
-    fun fits(e: ExerciseDefinition) = mine || state.equipment == LibraryState.ALL || e.equipment == state.equipment
-    // Search results and "내 운동" are a plain grid in the order that matters there; a body part is rows of variants.
-    val flat: List<ExerciseDefinition>? = when {
-        searching -> catalog.filter { it.matchesSearch(state.query.trim()) && fits(it) }
-        !mine -> null
-        else -> when (state.mode) {
-            LibraryState.RECENT -> history.recent.mapNotNull(byId::get)
-            LibraryState.FREQUENT -> history.frequent.mapNotNull(byId::get)
-            LibraryState.CUSTOM -> catalog.filter { it.id.startsWith("custom_") }
-            else -> catalog.filter { it.id in favorites.ids }
+    val edgeScroll = remember(bodyPager) { BodyContinuation(bodyPager) }
+    LaunchedEffect(bodyPager.settledPage, edgeScroll.dragging, searching) {
+        if (edgeScroll.dragging || searching) return@LaunchedEffect
+        val body = bodyNames[bodyPager.settledPage]
+        if (state.body != body) {
+            state.body = body
+            state.equipment = LibraryState.ALL
         }
-    }
-    val groups: List<LibraryGroup> = remember(catalog, catalog.size, state.body, state.equipment, flat == null) {
-        if (flat != null) emptyList() else catalog.filter { fits(it) && state.body in ExerciseTaxonomy.bodies(it.bodyCategory, it.pattern, it.id) }
-            .let { list -> LibraryGroups.of(list.map { it to ExerciseTaxonomy.section(state.body, it.pattern).first }) { ExerciseTaxonomy.section(state.body, it.pattern).second } }
     }
 
     // Bigger text gets bigger tiles, so a short name still fits under its picture.
     val textScale = LocalDensity.current.fontScale.coerceIn(1f, 1.45f)
-    val tile = 58.dp * textScale
-    val wideTile = 82.dp * textScale
-
     BoxWithConstraints(Modifier.fillMaxSize().background(KColors.Bg).centeredContent(840.dp)) {
         val railWidth = (if (maxWidth < 340.dp) 62.dp else 72.dp) * textScale.coerceAtMost(1.35f)
-        val gridWidth = maxWidth - railWidth - ContentStart * 2
-        val columns = ((gridWidth + TileGap) / (wideTile + TileGap)).toInt().coerceAtLeast(2)
-        val gridTile = (gridWidth - TileGap * (columns - 1)) / columns
-        val gridRows = flat.orEmpty().chunked(columns)
-        val list = state.list()
-        PrefetchPreviews(list, if (flat != null) gridRows else groups.map { it.members })
-
         Column(Modifier.fillMaxSize().padding(top = 14.dp)) {
             SearchBar(state, actions)
             Row(Modifier.fillMaxWidth().weight(1f)) {
-                BodyRail(state, Modifier.width(railWidth).fillMaxHeight())
-                LazyColumn(Modifier.weight(1f).fillMaxHeight(), state = list, contentPadding = PaddingValues(bottom = 28.dp)) {
-                    item(key = "title") {
-                        val count = flat?.size ?: groups.sumOf { it.members.size }
-                        Row(Modifier.fillMaxWidth().padding(start = ContentStart + 2.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Row(Modifier.weight(1f).padding(vertical = 4.dp)) {
-                                Text(if (searching) "검색 결과" else state.body, color = KColors.White, fontSize = 26.sp, fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.alignByBaseline().semantics { heading() })
-                                Spacer(Modifier.width(8.dp))
-                                Text("$count", color = KColors.Muted, fontSize = 15.sp, modifier = Modifier.alignByBaseline())
-                            }
-                            if (!flat.isNullOrEmpty()) InfoButton("운동 정보") { actions.info(flat.map { it.name to it }) }
+                BodyRail(bodyNames, if (searching) -1f else bodyPager.currentPage + bodyPager.currentPageOffsetFraction,
+                    Modifier.width(railWidth).fillMaxHeight()) { index ->
+                    if (searching) {
+                        state.query = ""
+                        scope.launch { bodyPager.animateScrollToPage(index, animationSpec = Motion.page()) }
+                    } else scope.launch { bodyPager.animateScrollToPage(index, animationSpec = Motion.page()) }
+                }
+                Box(Modifier.weight(1f).fillMaxHeight()) {
+                    if (searching) {
+                        LibraryBody(state.body, catalog, actions, history, added, favorites, state, textScale, thumbnail, null)
+                    } else {
+                        VerticalPager(bodyPager, modifier = Modifier.fillMaxSize(), userScrollEnabled = false) { page ->
+                            LibraryBody(bodyNames[page], catalog, actions, history, added, favorites, state, textScale, thumbnail, edgeScroll)
                         }
                     }
-                    stickyHeader(key = "filters") {
-                        if (mine) Chips(
-                            listOfNotNull(LibraryState.RECENT, LibraryState.FREQUENT, LibraryState.FAVORITE, LibraryState.CUSTOM.takeIf { hasCustom }),
-                            state.mode,
-                        ) { state.mode = it }
-                        else Chips(EquipmentNames, state.equipment) { state.equipment = it }
+                }
+            }
+        }
+    }
+}
+
+/** The list gets first use of every vertical drag. Only the unconsumed finger movement at an edge
+ * moves the body pager; fling momentum alone can never change a body part. */
+@OptIn(ExperimentalFoundationApi::class)
+private class BodyContinuation(private val pager: PagerState) : NestedScrollConnection {
+    private var origin by mutableStateOf<Int?>(null)
+    val dragging: Boolean get() = origin != null
+
+    private fun offset(start: Int): Float = pager.currentPage - start + pager.currentPageOffsetFraction
+
+    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+        val start = origin ?: return Offset.Zero
+        if (source != NestedScrollSource.UserInput) return Offset.Zero
+        // Give a reversal back to the list once the page returns to its starting position.
+        val distance = offset(start) * pager.layoutInfo.pageSize
+        if (distance * available.y > 0f) {
+            val delta = available.y.coerceIn(-abs(distance), abs(distance))
+            return Offset(0f, -pager.dispatchRawDelta(-delta))
+        }
+        return if (distance != 0f) move(available) else Offset.Zero
+    }
+
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
+        if (source == NestedScrollSource.UserInput) move(available) else Offset.Zero
+
+    private fun move(available: Offset): Offset {
+        val size = pager.layoutInfo.pageSize.toFloat()
+        if (size == 0f || available.y == 0f || pager.isScrollInProgress) return Offset.Zero
+        val start = origin ?: pager.currentPage
+        if (origin == null) {
+            if (available.y < 0f && !pager.canScrollForward || available.y > 0f && !pager.canScrollBackward) return Offset.Zero
+            origin = start
+        }
+        val distance = offset(start) * size
+        val limit = size * 0.95f
+        val delta = (-available.y).coerceIn(-limit - distance, limit - distance)
+        return Offset(0f, -pager.dispatchRawDelta(delta))
+    }
+
+    override suspend fun onPreFling(available: Velocity): Velocity {
+        val start = origin ?: return Velocity.Zero
+        val distance = offset(start)
+        val target = if (abs(distance) >= 0.22f) start + if (distance > 0) 1 else -1 else start
+        try {
+            pager.animateScrollToPage(target.coerceIn(0, pager.pageCount - 1), animationSpec = Motion.page())
+        } finally {
+            origin = null
+        }
+        return Velocity(0f, available.y)
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun LibraryBody(
+    body: String,
+    catalog: List<ExerciseDefinition>,
+    actions: LibraryActions,
+    history: LibraryHistory,
+    added: Map<String, Int>,
+    favorites: FavoriteUi,
+    state: LibraryState,
+    textScale: Float,
+    thumbnail: (ExerciseDefinition) -> View,
+    edgeScroll: NestedScrollConnection?,
+) {
+    val searching = state.query.isNotBlank()
+    val mine = body == LibraryState.MINE && !searching
+    val active = state.body == body
+    val pager = rememberPagerState(initialPage = if (active) EquipmentNames.indexOf(state.equipment) else 0) { EquipmentNames.size }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(active) {
+        if (!active) pager.scrollToPage(0)
+    }
+    LaunchedEffect(pager.settledPage, active) {
+        if (active && !mine) state.equipment = EquipmentNames[pager.settledPage]
+    }
+    val equipment = EquipmentNames[pager.currentPage]
+    val flat = remember(catalog, catalog.size, state.query, state.mode, equipment, mine, history, favorites.ids) {
+        when {
+            searching -> catalog.filter { it.matchesSearch(state.query.trim()) && (equipment == LibraryState.ALL || it.equipment == equipment) }
+            !mine -> null
+            state.mode == LibraryState.RECENT -> history.recent.mapNotNull { id -> catalog.find { it.id == id } }
+            state.mode == LibraryState.FREQUENT -> history.frequent.mapNotNull { id -> catalog.find { it.id == id } }
+            state.mode == LibraryState.CUSTOM -> catalog.filter { it.id.startsWith("custom_") }
+            else -> catalog.filter { it.id in favorites.ids }
+        }
+    }
+    val count = flat?.size ?: catalog.count {
+        (equipment == LibraryState.ALL || it.equipment == equipment) && body in ExerciseTaxonomy.bodies(it.bodyCategory, it.pattern, it.id)
+    }
+
+    Column(Modifier.fillMaxSize().then(if (edgeScroll != null) Modifier.nestedScroll(edgeScroll) else Modifier)) {
+        Row(Modifier.fillMaxWidth().padding(start = ContentStart + 2.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).padding(vertical = 4.dp)) {
+                Text(if (searching) "검색 결과" else body, color = KColors.White, fontSize = 26.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.alignByBaseline().semantics { heading() })
+                Spacer(Modifier.width(8.dp))
+                Text("$count", color = KColors.Muted, fontSize = 15.sp, modifier = Modifier.alignByBaseline())
+            }
+            if (!flat.isNullOrEmpty()) InfoButton("운동 정보") { actions.info(flat.map { it.name to it }) }
+        }
+        if (mine) {
+            val modes = listOfNotNull(LibraryState.RECENT, LibraryState.FREQUENT, LibraryState.FAVORITE,
+                LibraryState.CUSTOM.takeIf { catalog.any { it.id.startsWith("custom_") } })
+            val position by animateFloatAsState(modes.indexOf(state.mode).coerceAtLeast(0).toFloat(), Motion.pillSettle(), label = "mode")
+            Chips(modes, position) { state.mode = modes[it] }
+            LibraryList(body, LibraryState.ALL, flat, catalog, actions, history, added, favorites, state, textScale, thumbnail)
+        } else {
+            Chips(EquipmentNames, pager.currentPage + pager.currentPageOffsetFraction) { index ->
+                scope.launch { pager.animateScrollToPage(index, animationSpec = Motion.page()) }
+            }
+            HorizontalPager(pager, modifier = Modifier.fillMaxSize(),
+                flingBehavior = PagerDefaults.flingBehavior(pager, snapAnimationSpec = Motion.page())) { page ->
+                val filter = EquipmentNames[page]
+                val results = if (searching) remember(catalog, catalog.size, state.query, filter) {
+                    catalog.filter { it.matchesSearch(state.query.trim()) && (filter == LibraryState.ALL || it.equipment == filter) }
+                } else null
+                LibraryList(body, filter, results, catalog, actions, history, added, favorites, state, textScale, thumbnail)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryList(
+    body: String,
+    equipment: String,
+    flat: List<ExerciseDefinition>?,
+    catalog: List<ExerciseDefinition>,
+    actions: LibraryActions,
+    history: LibraryHistory,
+    added: Map<String, Int>,
+    favorites: FavoriteUi,
+    state: LibraryState,
+    textScale: Float,
+    thumbnail: (ExerciseDefinition) -> View,
+) {
+    val mine = body == LibraryState.MINE && state.query.isBlank()
+    val groups = remember(catalog, catalog.size, body, equipment, flat == null) {
+        if (flat != null) emptyList() else catalog.filter {
+            (equipment == LibraryState.ALL || it.equipment == equipment) && body in ExerciseTaxonomy.bodies(it.bodyCategory, it.pattern, it.id)
+        }.let { list -> LibraryGroups.of(list.map { it to ExerciseTaxonomy.section(body, it.pattern).first }) { ExerciseTaxonomy.section(body, it.pattern).second } }
+    }
+    val tile = 58.dp * textScale
+    val wideTile = 82.dp * textScale
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val gridWidth = maxWidth - ContentStart * 2
+        val columns = ((gridWidth + TileGap) / (wideTile + TileGap)).toInt().coerceAtLeast(2)
+        val gridTile = (gridWidth - TileGap * (columns - 1)) / columns
+        val gridRows = flat.orEmpty().chunked(columns)
+        val list = state.list(body, equipment)
+        PrefetchPreviews(list, if (flat != null) gridRows else groups.map { it.members })
+        LazyColumn(Modifier.fillMaxSize().testTag("library-list"), state = list, contentPadding = PaddingValues(bottom = 28.dp)) {
+            if (if (flat != null) flat.isEmpty() else groups.isEmpty()) item(key = "empty") {
+                Text(when {
+                    !mine -> "맞는 운동 없음. 검색어나 필터를 바꿔 보세요."
+                    state.mode == LibraryState.FAVORITE -> "운동을 길게 누르면 여기에 모입니다."
+                    state.mode == LibraryState.FREQUENT -> "두 번 넘게 한 운동이 여기에 모입니다."
+                    else -> "운동을 마치면 여기에 모입니다."
+                }, color = KColors.Muted, fontSize = 14.sp, modifier = Modifier.padding(ContentStart + 2.dp, 14.dp))
+            }
+            items(gridRows, key = { row -> "g:" + row.first().id }) { row ->
+                Row(Modifier.fillMaxWidth().padding(start = ContentStart, end = ContentStart, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(TileGap)) {
+                    row.forEach { Tile(it, it.name, 3, gridTile, history.last[it.id], added[it.id] ?: 0, favorites, thumbnail, actions.add) }
+                }
+            }
+            items(groups, key = { "r:" + it.title }) { group ->
+                // Names in the last row stand alone, so they get the wider tile of the grid.
+                val wide = group.title == LibraryGroups.OTHERS
+                val named = remember(group) { group.members.map { LibraryGroups.shortName(group.title, it) to it } }
+                Column(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(start = ContentStart, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(group.title, color = KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f).semantics { heading() })
+                        InfoButton("${group.title} 정보") { actions.info(named) }
                     }
-                    if (if (flat != null) flat.isEmpty() else groups.isEmpty()) item(key = "empty") {
-                        Text(when {
-                            !mine -> "맞는 운동 없음. 검색어나 필터를 바꿔 보세요."
-                            state.mode == LibraryState.FAVORITE -> "운동을 길게 누르면 여기에 모입니다."
-                            state.mode == LibraryState.FREQUENT -> "두 번 넘게 한 운동이 여기에 모입니다."
-                            else -> "운동을 마치면 여기에 모입니다."
-                        }, color = KColors.Muted, fontSize = 14.sp, modifier = Modifier.padding(ContentStart + 2.dp, 14.dp))
-                    }
-                    items(gridRows, key = { row -> "g:" + row.first().id }) { row ->
-                        Row(Modifier.fillMaxWidth().padding(start = ContentStart, end = ContentStart, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(TileGap)) {
-                            row.forEach { Tile(it, it.name, 3, gridTile, history.last[it.id], added[it.id] ?: 0, favorites, thumbnail, actions.add) }
+                    LazyRow(contentPadding = PaddingValues(horizontal = ContentStart), horizontalArrangement = Arrangement.spacedBy(TileGap)) {
+                        items(named, key = { it.second.id }) { (name, exercise) ->
+                            Tile(exercise, name, if (wide) 3 else 2, if (wide) wideTile else tile, history.last[exercise.id], added[exercise.id] ?: 0,
+                                favorites, thumbnail, actions.add)
                         }
                     }
-                    items(groups, key = { "r:" + it.title }) { group ->
-                        // Names in the last row stand alone, so they get the wider tile of the grid.
-                        val wide = group.title == LibraryGroups.OTHERS
-                        val named = remember(group) { group.members.map { LibraryGroups.shortName(group.title, it) to it } }
-                        Column(Modifier.fillMaxWidth()) {
-                            Row(Modifier.fillMaxWidth().padding(start = ContentStart, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(group.title, color = KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.weight(1f).semantics { heading() })
-                                InfoButton("${group.title} 정보") { actions.info(named) }
-                            }
-                            LazyRow(contentPadding = PaddingValues(horizontal = ContentStart), horizontalArrangement = Arrangement.spacedBy(TileGap)) {
-                                items(named, key = { it.second.id }) { (name, exercise) ->
-                                    Tile(exercise, name, if (wide) 3 else 2, if (wide) wideTile else tile, history.last[exercise.id], added[exercise.id] ?: 0,
-                                        favorites, thumbnail, actions.add)
-                                }
-                            }
-                            Box(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 4.dp).height(1.dp).background(KColors.Hairline))
-                        }
-                    }
+                    Box(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 4.dp).height(1.dp).background(KColors.Hairline))
                 }
             }
         }
@@ -225,9 +379,8 @@ private fun PrefetchPreviews(list: LazyListState, rows: List<List<ExerciseDefini
         snapshotFlow { list.layoutInfo.visibleItemsInfo.let { (it.firstOrNull()?.index ?: 0) to (it.lastOrNull()?.index ?: 0) } }
             .collect { (first, last) ->
                 val page = (last - first + 1).coerceAtLeast(1)
-                // The title and the filters come before the rows.
-                val from = (first - page - 2).coerceAtLeast(0)
-                val to = (last + page - 2).coerceAtMost(rows.lastIndex)
+                val from = (first - page).coerceAtLeast(0)
+                val to = (last + page).coerceAtMost(rows.lastIndex)
                 if (from <= to) ExercisePreviews.prefetch(context, rows.subList(from, to + 1).flatMap { row -> row.take(6).map { it.id } })
             }
     }
@@ -259,48 +412,90 @@ private fun SearchBar(state: LibraryState, actions: LibraryActions) {
     }
 }
 
-/** Body parts on a darker strip; the chosen one is cut out of it and joins the content. */
+/** The selected cutout and marker move between rows with the body page. */
 @Composable
-private fun BodyRail(state: LibraryState, modifier: Modifier) {
-    Column(modifier.background(KColors.Surface).verticalScroll(rememberScrollState())) {
-        (listOf(LibraryState.MINE) + ExerciseTaxonomy.bodyOrder).forEach { body ->
-            val on = state.body == body && state.query.isBlank()
-            val color = if (on) KColors.White else KColors.Soft
-            Box(
-                Modifier.fillMaxWidth().background(if (on) KColors.Bg else KColors.Surface)
-                    .tapClickable(remember { MutableInteractionSource() }, null, role = Role.Tab) {
-                        // The equipment of one body part is often missing in the next.
-                        if (state.body != body) state.equipment = LibraryState.ALL
-                        state.body = body
-                        state.query = ""
-                    }
-                    .semantics { selected = on },
-                contentAlignment = Alignment.Center,
-            ) {
-                if (body == LibraryState.MINE) Column(Modifier.padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    KIcon(KIcon.Heart, if (on) KColors.Accent else KColors.Soft, size = 20.dp, filled = on)
-                    Spacer(Modifier.height(4.dp))
-                    Text(body, color = color, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1, softWrap = false)
-                } else Text(body, color = color, fontSize = 15.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
-                    modifier = Modifier.padding(vertical = 15.dp))
-                if (on) Box(Modifier.align(Alignment.CenterStart).width(4.dp).height(26.dp).clip(RoundedCornerShape(topEnd = 3.dp, bottomEnd = 3.dp)).background(KColors.Accent))
-            }
-            if (body == LibraryState.MINE) Box(Modifier.fillMaxWidth().height(1.dp).background(KColors.Hairline))
+private fun BodyRail(values: List<String>, position: Float, modifier: Modifier, onSelect: (Int) -> Unit) {
+    val heights = remember { mutableStateMapOf<Int, Int>() }
+    val scroll = rememberScrollState()
+    val density = LocalDensity.current
+    val selectedIndex = position.roundToInt()
+    val left = floor(position).toInt().coerceIn(values.indices)
+    val fraction = (position - left).coerceIn(0f, 1f)
+    fun center(index: Int) = (0 until index).sumOf { heights[it] ?: 0 } + (heights[index] ?: 0) / 2f +
+        if (index > 0) density.run { 1.dp.toPx() } else 0f
+    val marker = center(left) + (center((left + 1).coerceAtMost(values.lastIndex)) - center(left)) * fraction
+    LaunchedEffect(selectedIndex, heights.size) {
+        if (selectedIndex in values.indices && heights.size == values.size) {
+            val y = center(selectedIndex)
+            if (y < scroll.value || y > scroll.value + scroll.viewportSize)
+                scroll.animateScrollTo((y - scroll.viewportSize / 2).roundToInt().coerceIn(0, scroll.maxValue), Motion.ui())
         }
+    }
+    Box(modifier.background(KColors.Surface).verticalScroll(scroll)) {
+        Column {
+            values.forEachIndexed { index, body ->
+                val strength = if (position < 0f) 0f else (1f - abs(index - position)).coerceIn(0f, 1f)
+                val on = index == selectedIndex
+                val color = lerp(KColors.Soft, KColors.White, strength)
+                Box(
+                    Modifier.fillMaxWidth().onSizeChanged { heights[index] = it.height }
+                        .background(lerp(KColors.Surface, KColors.Bg, strength))
+                        .tapClickable(remember { MutableInteractionSource() }, null, role = Role.Tab) { onSelect(index) }
+                        .semantics { selected = on },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (body == LibraryState.MINE) Column(Modifier.padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        KIcon(KIcon.Heart, lerp(KColors.Soft, KColors.Accent, strength), size = 20.dp, filled = on)
+                        Spacer(Modifier.height(4.dp))
+                        Text(body, color = color, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1, softWrap = false)
+                    } else Text(body, color = color, fontSize = 15.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                        modifier = Modifier.padding(vertical = 15.dp))
+                }
+                if (body == LibraryState.MINE) Box(Modifier.fillMaxWidth().height(1.dp).background(KColors.Hairline))
+            }
+        }
+        if (position >= 0f && heights.size == values.size) Box(
+            Modifier.offset { IntOffset(0, (marker - density.run { 13.dp.toPx() }).roundToInt()) }
+                .width(4.dp).height(26.dp).clip(RoundedCornerShape(topEnd = 3.dp, bottomEnd = 3.dp)).background(KColors.Accent),
+        )
     }
 }
 
 @Composable
-private fun Chips(values: List<String>, chosen: String, onSelect: (String) -> Unit) {
-    Row(Modifier.fillMaxWidth().background(KColors.Bg).horizontalScroll(rememberScrollState()).padding(horizontal = ContentStart - 4.dp, vertical = 6.dp)) {
-        values.forEach { value ->
-            val on = value == chosen
-            Box(
-                Modifier.clip(CircleShape).background(if (on) KColors.Bone else KColors.Bg)
-                    .tapClickable(remember { MutableInteractionSource() }, null, role = Role.Tab) { onSelect(value) }
-                    .semantics { selected = on }.heightIn(min = 36.dp).padding(horizontal = 13.dp),
-                contentAlignment = Alignment.Center,
-            ) { Text(value, color = if (on) KColors.Bg else KColors.Muted, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1) }
+private fun Chips(values: List<String>, position: Float, onSelect: (Int) -> Unit) {
+    val widths = remember(values) { mutableStateMapOf<Int, Int>() }
+    val scroll = rememberScrollState()
+    val density = LocalDensity.current
+    val selectedIndex = position.roundToInt().coerceIn(values.indices)
+    val left = floor(position).toInt().coerceIn(values.indices)
+    val right = (left + 1).coerceAtMost(values.lastIndex)
+    val fraction = (position - left).coerceIn(0f, 1f)
+    fun start(index: Int) = (0 until index).sumOf { widths[it] ?: 0 }
+    val x = start(left) + (start(right) - start(left)) * fraction
+    val width = (widths[left] ?: 0) + ((widths[right] ?: 0) - (widths[left] ?: 0)) * fraction
+    LaunchedEffect(selectedIndex, widths.size) {
+        if (widths.size == values.size) {
+            val start = start(selectedIndex)
+            val end = start + widths.getValue(selectedIndex)
+            if (start < scroll.value || end > scroll.value + scroll.viewportSize)
+                scroll.animateScrollTo((start - (scroll.viewportSize - widths.getValue(selectedIndex)) / 2).coerceIn(0, scroll.maxValue), Motion.ui())
+        }
+    }
+    Box(Modifier.fillMaxWidth().background(KColors.Bg).horizontalScroll(scroll).padding(horizontal = ContentStart - 4.dp, vertical = 6.dp)) {
+        if (width > 0f) Box(Modifier.offset { IntOffset(x.roundToInt(), 0) }
+            .width(with(density) { width.toDp() }).height(36.dp).clip(CircleShape).background(KColors.Bone))
+        Row {
+            values.forEachIndexed { index, value ->
+                val strength = (1f - abs(index - position)).coerceIn(0f, 1f)
+                Box(
+                    Modifier.onSizeChanged { widths[index] = it.width }
+                        .clip(CircleShape)
+                        .tapClickable(remember { MutableInteractionSource() }, null, role = Role.Tab) { onSelect(index) }
+                        .semantics { selected = index == selectedIndex }.heightIn(min = 36.dp).padding(horizontal = 13.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text(value, color = lerp(KColors.Muted, KColors.Bg, strength), fontSize = 14.sp,
+                    fontWeight = if (index == selectedIndex) FontWeight.Bold else FontWeight.Medium, maxLines = 1) }
+            }
         }
     }
 }

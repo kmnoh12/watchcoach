@@ -11,11 +11,13 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.kyungmin.watchcoach.phone.ExerciseDefinition
 import dev.kyungmin.watchcoach.phone.ExercisePreviewView
 import dev.kyungmin.watchcoach.phone.LibraryHistory
 import dev.kyungmin.watchcoach.phone.WorkoutData
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -54,7 +56,10 @@ class LibraryScreenTest {
     }
 
     private fun tile(name: String) = compose.onNodeWithContentDescription(name)
-    private fun choose(text: String) = compose.onNode(hasText(text) and hasClickAction()).performScrollTo().performClick()
+    private fun choose(text: String) {
+        compose.onNode(hasText(text) and hasClickAction()).performScrollTo().performClick()
+        compose.waitForIdle()
+    }
     private fun shot(name: String) = compose.onRoot().captureRoboImage("build/outputs/roborazzi/addlist/$name.png")
     private fun stateOf(name: String) = tile(name).fetchSemanticsNode().config[SemanticsProperties.StateDescription]
     private fun tiles() = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription)).fetchSemanticsNodes()
@@ -124,6 +129,76 @@ class LibraryScreenTest {
         show()
         compose.onNodeWithContentDescription("바벨 벤치 프레스 정보").performClick()
         assertEquals(listOf("플랫", "인클라인", "디클라인", "플로어", "길로틴"), informed.map { it.first })
+    }
+
+    @After fun restorePalette() { KTheme.palette = KPalette.Dark }
+
+    @Test
+    fun `swiping the list changes the equipment and tapping animates back`() {
+        show(catalog = WorkoutData.catalog.filter { it.id in setOf("flat_bench", "dumbbell_bench", "chest_press") })
+        compose.onNodeWithTag("library-list").performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        assertEquals("바벨", state.equipment)
+        tile("바벨 플랫 벤치 프레스").assertIsDisplayed()
+        tile("체스트 프레스(핀식)").assertDoesNotExist()
+        compose.onNodeWithTag("library-list").performTouchInput { swipeRight() }
+        compose.waitForIdle()
+        assertEquals("전체", state.equipment)
+        choose("머신")
+        compose.waitForIdle()
+        assertEquals("머신", state.equipment)
+        shot("swipe_dark")
+        compose.runOnIdle { KTheme.palette = KPalette.Light }
+        shot("swipe_light")
+    }
+
+    @Test
+    fun `dragging beyond both list edges continues to the neighbouring body part`() {
+        show(catalog = WorkoutData.catalog.filter { it.id in setOf("flat_bench", "pull_up") })
+        compose.onNodeWithTag("library-list").performTouchInput { swipeUp(durationMillis = 500) }
+        compose.waitForIdle()
+        assertEquals("등", state.body)
+        tile("풀업").assertIsDisplayed()
+        compose.onNodeWithTag("library-list").performTouchInput { swipeDown(durationMillis = 500) }
+        compose.waitForIdle()
+        assertEquals("가슴", state.body)
+        tile("바벨 플랫 벤치 프레스").assertIsDisplayed()
+    }
+
+    @Test
+    fun `ordinary vertical scroll and a short edge drag stay in the same body part`() {
+        show()
+        compose.onNodeWithTag("library-list").performTouchInput { swipeUp(endY = centerY, durationMillis = 500) }
+        compose.waitForIdle()
+        assertEquals("가슴", state.body)
+        val list = state.list("가슴", "전체")
+        assertTrue(list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 0)
+        compose.onNodeWithTag("library-list").performScrollToIndex(0)
+        compose.onNodeWithTag("library-list").performTouchInput { swipeDown(startY = centerY, endY = centerY + 32.dp.toPx(), durationMillis = 300) }
+        compose.waitForIdle()
+        assertEquals("가슴", state.body)
+    }
+
+    @Test
+    fun `returning to an equipment restores its list and choosing a body clears search`() {
+        show()
+        compose.onNodeWithTag("library-list").performScrollToIndex(2)
+        val list = state.list("가슴", "전체")
+        val index = list.firstVisibleItemIndex
+        val offset = list.firstVisibleItemScrollOffset
+        assertTrue(index > 0 || offset > 0)
+        choose("덤벨")
+        choose("전체")
+        assertEquals(index, list.firstVisibleItemIndex)
+        assertEquals(offset, list.firstVisibleItemScrollOffset)
+        compose.onNode(hasSetTextAction()).performTextInput("해머")
+        choose("이두")
+        assertEquals("", state.query)
+        assertEquals("이두", state.body)
+        assertEquals("전체", state.equipment)
+        shot("catalog_dark")
+        compose.runOnIdle { KTheme.palette = KPalette.Light }
+        shot("catalog_light")
     }
 
     /** Four whole tiles in a row and part of the fifth, pictures on one line. */
