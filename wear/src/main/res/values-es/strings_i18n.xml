@@ -4,14 +4,14 @@
     <string name="i18n_active_lang" translatable="false">es</string>
     <string name="app_name">WatchCoach</string>
     <string name="watch_apply">Aplicar</string>
-    <string name="watch_auto_count">Conteo auto</string>
+    <string name="watch_auto_count">Reps automáticas</string>
     <string name="watch_calib_check_phone">Resultado en el móvil</string>
-    <string name="watch_calib_compare">Comparar calib. · %1$d reps</string>
+    <string name="watch_calib_compare">Comp. calib. · %1$d reps</string>
     <string name="watch_calib_confirmed">Confirmado</string>
-    <string name="watch_calib_diff">%1$d reps de diferencia</string>
+    <string name="watch_calib_diff">Dif.: %1$d reps</string>
     <string name="watch_calib_done">Calibrado</string>
-    <string name="watch_calib_goal">Calibración · %1$d reps</string>
-    <string name="watch_calib_hold_still">Quieto en posición inicial</string>
+    <string name="watch_calib_goal">Calib. · meta %1$d reps</string>
+    <string name="watch_calib_hold_still">No te muevas en posición inicial</string>
     <string name="watch_calib_match">Coincide</string>
     <string name="watch_calib_phone_camera">Móvil grabando</string>
     <string name="watch_calib_sensor">Sensor</string>
@@ -36,27 +36,27 @@
     <string name="watch_conflict_title">¿Qué reps anotar?</string>
     <string name="watch_conflict_use_watch">Reloj: %1$d</string>
     <string name="watch_continue_update">Seguir actualización</string>
-    <string name="watch_disconnected_saved">Sin móvil · datos guardados</string>
+    <string name="watch_disconnected_saved">Sin conexión · datos guardados</string>
     <string name="watch_done">Hecho</string>
     <string name="watch_edit_record">Editar registro</string>
     <string name="watch_edit_reps_prefix">Reps %1$s</string>
     <string name="watch_edit_set_sub">Editar serie %1$d</string>
     <string name="watch_edit_weight_prefix">Peso %1$s</string>
     <string name="watch_elapsed_label">Duración</string>
-    <string name="watch_enter_actual_reps">Anota las reps reales</string>
+    <string name="watch_enter_actual_reps">Anota las reps realizadas</string>
     <string name="watch_enter_reps">Anotar reps</string>
-    <string name="watch_enter_reps_on_phone">Anota en el móvil</string>
+    <string name="watch_enter_reps_on_phone">Anota reps en el móvil</string>
     <string name="watch_finish_set_with_reps">Terminar con %1$d reps</string>
     <string name="watch_free_workout">Entreno libre</string>
     <string name="watch_hold_wrist_still">No muevas la muñeca</string>
-    <string name="watch_hr_none">Sin pulso</string>
+    <string name="watch_hr_none">Sin datos de pulso</string>
     <string name="watch_hr_zone">Zona %1$d</string>
     <string name="watch_hr_zone_none">Sin zona de pulso</string>
     <string name="watch_idle">Esperando entreno</string>
     <string name="watch_jog_hold_desc">Aguantado %1$s</string>
     <string name="watch_jog_left_10s_desc">Quedan %1$s · ajustar 10 s</string>
     <string name="watch_jog_rest_10s_desc">Ajustar descanso 10 s</string>
-    <string name="watch_just_finished_set">Serie %1$d recién</string>
+    <string name="watch_just_finished_set">Serie %1$d hecha</string>
     <string name="watch_just_finished_set_generic">Última serie</string>
     <string name="watch_long_press_resume">Mantén para seguir</string>
     <string name="watch_manual_dialog_title">Serie %1$d · meta %2$d reps</string>
@@ -71,8 +71,8 @@
     <string name="watch_other_hand">Otra mano</string>
     <string name="watch_other_leg">Otra pierna</string>
     <string name="watch_other_side_manual">%1$s · a mano</string>
-    <string name="watch_over_target">Sobre la meta</string>
-    <string name="watch_pause">Pausa</string>
+    <string name="watch_over_target">Meta superada</string>
+    <string name="watch_pause">Pausar</string>
     <string name="watch_paused">En pausa</string>
     <string name="watch_pr_e1rm">Nuevo 1RM est.</string>
     <string name="watch_pr_heaviest">Récord de peso</string>
@@ -80,7 +80,7 @@
     <string name="watch_pr_reps_desc">Récord de reps, %1$s %2$d, antes %3$d, %4$s</string>
     <string name="watch_pr_reps_prev">Antes %1$d · +%2$d</string>
     <string name="watch_pr_reps_title">Récord de reps</string>
-    <string name="watch_pr_same_weight_reps">Récord de reps</string>
+    <string name="watch_pr_same_weight_reps">Récord de reps con este peso</string>
     <string name="watch_pr_volume">Récord de volumen</string>
     <string name="watch_prepare_next_set">Prepara la siguiente serie</string>
     <string name="watch_previous">Antes</string>
@@ -99,17 +99,17 @@
     <string name="watch_probe_exit_perm">Cambio de permiso</string>
     <string name="watch_probe_exit_resource">Exceso de recursos</string>
     <string name="watch_probe_exit_self">La app se cerró sola</string>
-    <string name="watch_probe_exit_signaled">Cerrada por el sistema</string>
+    <string name="watch_probe_exit_signaled">Cerrada por señal del sistema</string>
     <string name="watch_probe_exit_stop">Detención forzada</string>
     <string name="watch_probe_exit_user">Cerrada por usuario/ajustes</string>
     <string name="watch_probe_finding_phone">Buscando móvil</string>
-    <string name="watch_probe_keep_off">Pantalla fija: no</string>
-    <string name="watch_probe_keep_on">Pantalla fija: sí</string>
+    <string name="watch_probe_keep_off">Pantalla activa: no</string>
+    <string name="watch_probe_keep_on">Pantalla activa: sí</string>
     <string name="watch_probe_last_exit">Último cierre %1$s · %2$s\n%3$s</string>
     <string name="watch_probe_min_interval">\nPeriodo mín. %1$d/%2$dµs</string>
     <string name="watch_probe_no_exit">Sin cierre anterior</string>
     <string name="watch_probe_no_phone">Sin móvil conectado</string>
-    <string name="watch_probe_notif_text">Enviando sensores al móvil</string>
+    <string name="watch_probe_notif_text">Enviando datos del sensor al móvil</string>
     <string name="watch_probe_notif_title">Medición WatchCoach</string>
     <string name="watch_probe_ongoing">WatchCoach midiendo</string>
     <string name="watch_probe_rates">Acel. %1$.0fHz · Giro %2$.0fHz\n</string>
@@ -128,10 +128,10 @@
     <string name="watch_requesting_phone">Pidiendo al móvil</string>
     <string name="watch_reselect_routine">Vuelve a elegir la rutina en el móvil</string>
     <string name="watch_rest">Descanso</string>
-    <string name="watch_rest_paused">Descanso · pausado</string>
+    <string name="watch_rest_paused">Descanso · en pausa</string>
     <string name="watch_rest_time">Descanso %1$s</string>
     <string name="watch_resume">Seguir</string>
-    <string name="watch_resume_on_phone">Sigue desde el móvil</string>
+    <string name="watch_resume_on_phone">Puedes seguir en el móvil</string>
     <string name="watch_routine_arms_legs">Brazos y piernas</string>
     <string name="watch_routine_back_biceps">Espalda y bíceps</string>
     <string name="watch_routine_chest_triceps">Pecho y tríceps</string>
@@ -143,20 +143,20 @@
     <string name="watch_set_number">Serie %1$d</string>
     <string name="watch_skip">Saltar</string>
     <string name="watch_skip_other_side">Saltar %1$s</string>
-    <string name="watch_stat_avg_hr">Pulso med.</string>
+    <string name="watch_stat_avg_hr">Pulso medio</string>
     <string name="watch_stat_sets">Series</string>
     <string name="watch_stat_volume_kg">Volumen kg</string>
     <string name="watch_state_unavailable">Estado no disponible\nRevisa el móvil\nToca para reintentar</string>
     <string name="watch_step_10s">10 s</string>
-    <string name="watch_swipe_up_reps">Arriba · anotar</string>
+    <string name="watch_swipe_up_reps">Desliza ↑ · anota reps</string>
     <string name="watch_target_reps_slash">/ %1$d reps</string>
-    <string name="watch_tempo_alert">%1$s %2$s s · %3$s vs. meta</string>
-    <string name="watch_tempo_concentric">Subida</string>
-    <string name="watch_tempo_eccentric">Bajada</string>
-    <string name="watch_tempo_faster">Rápido</string>
-    <string name="watch_tempo_muted">Aviso de ritmo apagado</string>
+    <string name="watch_tempo_alert">%1$s %2$s s · %3$s que la meta</string>
+    <string name="watch_tempo_concentric">Concéntrica</string>
+    <string name="watch_tempo_eccentric">Excéntrica</string>
+    <string name="watch_tempo_faster">Más rápido</string>
+    <string name="watch_tempo_muted">Sin aviso de ritmo esta serie</string>
     <string name="watch_tempo_rep">Rep</string>
-    <string name="watch_tempo_slower">Lento</string>
+    <string name="watch_tempo_slower">Más lento</string>
     <string name="watch_this_week">Esta semana</string>
     <string name="watch_today">Hoy</string>
     <string name="watch_unit_reps_short">reps</string>
@@ -179,5 +179,37 @@
     <plurals name="count_sets">
         <item quantity="one">%1$d serie</item>
         <item quantity="other">%1$d series</item>
+    </plurals>
+    <plurals name="home_week_count">
+        <item quantity="one">%1$d entreno</item>
+        <item quantity="other">%1$d entrenos</item>
+    </plurals>
+    <plurals name="watch_calib_compare">
+        <item quantity="one">Comp. calib. · %1$d rep</item>
+        <item quantity="other">Comp. calib. · %1$d reps</item>
+    </plurals>
+    <plurals name="watch_calib_diff">
+        <item quantity="one">Dif.: %1$d rep</item>
+        <item quantity="other">Dif.: %1$d reps</item>
+    </plurals>
+    <plurals name="watch_calib_goal">
+        <item quantity="one">Calib. · meta %1$d rep</item>
+        <item quantity="other">Calib. · meta %1$d reps</item>
+    </plurals>
+    <plurals name="watch_finish_set_with_reps">
+        <item quantity="one">Terminar con %1$d rep</item>
+        <item quantity="other">Terminar con %1$d reps</item>
+    </plurals>
+    <plurals name="watch_manual_dialog_title">
+        <item quantity="one">Serie %1$d · meta %2$d rep</item>
+        <item quantity="other">Serie %1$d · meta %2$d reps</item>
+    </plurals>
+    <plurals name="watch_pr_reps_desc">
+        <item quantity="one">Récord de rep, %1$s %2$d, antes %3$d, %4$s</item>
+        <item quantity="other">Récord de reps, %1$s %2$d, antes %3$d, %4$s</item>
+    </plurals>
+    <plurals name="watch_target_reps_slash">
+        <item quantity="one">/ %1$d rep</item>
+        <item quantity="other">/ %1$d reps</item>
     </plurals>
 </resources>

@@ -185,7 +185,7 @@ fun ExerciseRecordScreen(record: ExerciseRecordUi, back: () -> Unit, openInfo: (
             )
             Spacer(Modifier.width(22.dp))
             Text(
-                stringResource(if (record.hold) R.string.unit_sec_format else R.string.unit_reps_format, record.performed),
+                if (record.hold) stringResource(R.string.unit_sec_format, record.performed) else countLabel(R.plurals.count_reps, record.performed),
                 color = KColors.Muted, fontSize = 18.sp, fontWeight = FontWeight.Medium,
             )
         }
@@ -216,7 +216,7 @@ fun ExerciseRecordScreen(record: ExerciseRecordUi, back: () -> Unit, openInfo: (
         Spacer(Modifier.height(28.dp))
         Text(stringResource(R.string.ex_record_current), color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(12.dp))
-        val repCount = stringResource(R.string.unit_reps_format, record.performed)
+        val repCount = countLabel(R.plurals.count_reps, record.performed)
         MetricGrid(if (record.hold) listOf(
             dev.kyungmin.watchcoach.core.HoldExercise.time(record.performed) to stringResource(R.string.ex_record_total_time),
             dev.kyungmin.watchcoach.core.HoldExercise.time(record.targetTotal) to stringResource(R.string.ex_record_target_time),

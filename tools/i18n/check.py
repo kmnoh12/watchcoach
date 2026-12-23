@@ -69,6 +69,10 @@ def main():
                 errors.append(f'[{lang}] Placeholder mismatch for {key}: ko={placeholders(meta["text"])} vs {lang}={placeholders(text)}')
             if key not in allowed_hangul and HANGUL_RE.search(text):
                 errors.append(f'[{lang}] Leftover Hangul in {key}: {text!r}')
+            if key in cfg.get('quantityStrings', []) and 'one' in plural_forms[lang]:
+                one = entry.get('one', '')
+                if not one or placeholders(one) != placeholders(meta['text']) or HANGUL_RE.search(one):
+                    errors.append(f'[{lang}] Invalid singular variant for {key}')
             max_chars = meta.get('maxChars')
             if max_chars and len(text) > max_chars:
                 warnings.append(f'[{lang}] Length {len(text)} > maxChars {max_chars} for {key}: {text!r}')

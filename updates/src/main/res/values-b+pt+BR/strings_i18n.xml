@@ -10,7 +10,7 @@
     <string name="ota_device_phone">Celular</string>
     <string name="ota_device_watch">Relógio</string>
     <string name="ota_err_apk_verify">Falha ao verificar o APK</string>
-    <string name="ota_err_cancelled_or_failed">Instalação cancelada ou falhou</string>
+    <string name="ota_err_cancelled_or_failed">Instalação cancelada ou malsucedida</string>
     <string name="ota_err_file_missing">Arquivo ausente; verifique de novo</string>
     <string name="ota_err_file_too_large">Arquivo grande demais</string>
     <string name="ota_err_no_confirm_screen">Sem tela de confirmação</string>
@@ -26,7 +26,7 @@
     <string name="ota_headline_ready">Atualização pronta</string>
     <string name="ota_headline_ready_version">Atualização %1$s pronta</string>
     <string name="ota_headline_up_to_date">Tudo atualizado</string>
-    <string name="ota_idle_phone">Verifique celular e relógio</string>
+    <string name="ota_idle_phone">Verifique atualizações do celular e relógio</string>
     <string name="ota_idle_watch">Verifique no app do celular</string>
     <string name="ota_msg_download_verified">Download verificado</string>
     <string name="ota_msg_downloading">Baixando</string>
@@ -65,7 +65,7 @@
     <string name="ota_sum_checking">Verificando versão</string>
     <string name="ota_sum_installed">Instalada (%1$s)</string>
     <string name="ota_sum_installing">Instalando · aguardando versão</string>
-    <string name="ota_sum_queued">Aguardando rede</string>
+    <string name="ota_sum_queued">Aguardando rede ou início da tarefa</string>
     <string name="ota_sum_up_to_date">Atualizado (%1$s)</string>
     <string name="ota_sum_user_action">Falta confirmar</string>
     <string name="ota_sum_waiting_reply">Aguardando · pedido salvo</string>

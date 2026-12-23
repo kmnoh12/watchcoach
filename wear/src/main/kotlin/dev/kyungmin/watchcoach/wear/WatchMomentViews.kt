@@ -358,7 +358,7 @@ internal class SetDoneView(context: Context) : Grid432(context) {
                         setSpan(RelativeSizeSpan(22f / 28f), s, length, flags)
                         setSpan(ForegroundColorSpan(WatchWorkoutFace.SOFT), s, length, flags); setSpan(TypefaceSpanCompat(Typeface.DEFAULT), s, length, flags)
                     }
-                    moment.reps?.let { value(context.resources.getQuantityString(R.plurals.count_reps, it, it)) }
+                    moment.reps?.let { value(context.countText(R.plurals.count_reps, it)) }
                     moment.weightKg?.let { if (isNotEmpty()) dot(); value("${watchWeightText(it, moment.weightUnit)}${moment.weightUnit.label}") }
                 }
                 detail.visibility = if (detail.text.isEmpty()) GONE else VISIBLE
@@ -389,7 +389,7 @@ internal class SetDoneView(context: Context) : Grid432(context) {
                 dots = today; litFrom = before
                 previousReps.text = context.getString(R.string.watch_pr_reps_prev, before, today - before)
                 placeText(exercise, 104, 328, 388f, fit = true); sizeUnits(exercise, 19f); exercise.text = finished
-                contentDescription = context.getString(R.string.watch_pr_reps_desc, load.text.toString(), today, before, finished)
+                contentDescription = context.countText(R.plurals.watch_pr_reps_desc, today, load.text.toString(), today, before, finished)
             }
         }
         invalidate()

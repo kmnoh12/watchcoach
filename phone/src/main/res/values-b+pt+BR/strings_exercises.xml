@@ -7,7 +7,7 @@
     <string name="ex_name_arnold_press">Desenvolvimento Arnold</string>
     <string name="ex_name_assisted_chin_up">Barra supinada assistida</string>
     <string name="ex_name_assisted_dip">Paralelas assistidas</string>
-    <string name="ex_name_assisted_pull_up">Barra fixa assistida</string>
+    <string name="ex_name_assisted_pull_up">Barra fixa assist.</string>
     <string name="ex_name_barbell_biceps_curl">Rosca direta com barra</string>
     <string name="ex_name_barbell_overhead_press">Desenv. em pé com barra</string>
     <string name="ex_name_barbell_pullover">Pullover com barra</string>
@@ -61,7 +61,7 @@
     <string name="ex_name_diamond_push_up">Flexão diamante</string>
     <string name="ex_name_drag_curl">Rosca drag com barra</string>
     <string name="ex_name_dumbbell_bench">Supino reto com halteres</string>
-    <string name="ex_name_dumbbell_curl">Rosca direta com halteres</string>
+    <string name="ex_name_dumbbell_curl">Rosca com halteres</string>
     <string name="ex_name_dumbbell_deadlift">Terra com halteres</string>
     <string name="ex_name_dumbbell_drag_curl">Rosca drag com halteres</string>
     <string name="ex_name_dumbbell_front_raise">Elevação frontal (halteres)</string>
@@ -76,7 +76,7 @@
     <string name="ex_name_dumbbell_squat">Agachamento com halteres</string>
     <string name="ex_name_dumbbell_triceps_extension">Tríceps francês com halter</string>
     <string name="ex_name_external_rotation">Rotação externa na polia</string>
-    <string name="ex_name_ez_biceps_curl">Rosca direta com barra W</string>
+    <string name="ex_name_ez_biceps_curl">Rosca barra W</string>
     <string name="ex_name_ez_lying_extension">Tríceps testa com barra W</string>
     <string name="ex_name_face_pull">Face pull</string>
     <string name="ex_name_farmers_carry">Caminhada do fazendeiro</string>
@@ -93,7 +93,7 @@
     <string name="ex_name_hang_clean">Hang clean</string>
     <string name="ex_name_hanging_knee_raise">Elevação de joelhos na barra</string>
     <string name="ex_name_hanging_leg_raise">Elevação de pernas na barra</string>
-    <string name="ex_name_hanging_windshield_wiper">Limpador para-brisa na barra</string>
+    <string name="ex_name_hanging_windshield_wiper">Limpador de para-brisa na barra</string>
     <string name="ex_name_hex_press">Supino hex com halteres</string>
     <string name="ex_name_high_row_machine">High row articulada</string>
     <string name="ex_name_hip_abduction">Cadeira abdutora</string>
@@ -127,7 +127,7 @@
     <string name="ex_name_leg_press_horizontal">Leg press horizontal</string>
     <string name="ex_name_lying_leg_curl">Mesa flexora</string>
     <string name="ex_name_lying_leg_raise">Elevação de pernas deitado</string>
-    <string name="ex_name_lying_tbar_row">Remada cavalinho com apoio</string>
+    <string name="ex_name_lying_tbar_row">Cavalinho c/apoio</string>
     <string name="ex_name_machine_chest_press_plate">Supino articulado</string>
     <string name="ex_name_machine_dip">Mergulho na máquina</string>
     <string name="ex_name_machine_fly">Voador</string>
@@ -161,7 +161,7 @@
     <string name="ex_name_plate_front_raise">Elevação frontal com anilha</string>
     <string name="ex_name_plate_pinch">Pinça com anilha</string>
     <string name="ex_name_power_clean">Power clean</string>
-    <string name="ex_name_preacher_curl">Rosca Scott na máquina</string>
+    <string name="ex_name_preacher_curl">Scott na máquina</string>
     <string name="ex_name_preacher_curl_dumbbell">Rosca Scott com halter</string>
     <string name="ex_name_pull_up">Barra fixa pronada</string>
     <string name="ex_name_push_press">Push press</string>
@@ -186,7 +186,7 @@
     <string name="ex_name_seated_calf_raise">Panturrilha sentada</string>
     <string name="ex_name_seated_dumbbell_rear_delt_fly">Crucifixo inv. sent. halter</string>
     <string name="ex_name_seated_leg_curl">Cadeira flexora</string>
-    <string name="ex_name_seated_row">Remada sentada máq. (placas)</string>
+    <string name="ex_name_seated_row">Remada sent. pino</string>
     <string name="ex_name_side_plank">Prancha lateral</string>
     <string name="ex_name_single_arm_bayesian_curl">Rosca bayesian unilateral</string>
     <string name="ex_name_single_arm_cable_curl">Rosca unilateral na polia</string>

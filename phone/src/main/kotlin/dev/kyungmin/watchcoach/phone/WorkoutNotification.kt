@@ -68,8 +68,8 @@ internal data class WorkoutControlState(
     private fun countText(ctx: Context, set: PlannedSetSnapshot, completed: Boolean): String =
         if (set.exerciseKind == ExerciseKind.HOLD) {
             HoldExercise.time(if (completed) set.durationSeconds ?: 0 else set.targetDurationSeconds ?: 30)
-        } else if (completed) set.performedReps?.let { ctx.getString(R.string.notif_reps_count, it) } ?: ctx.getString(R.string.notif_reps_unentered)
-        else ctx.getString(R.string.notif_reps_count, set.targetReps)
+        } else if (completed) set.performedReps?.let { ctx.countText(R.plurals.count_reps, it) } ?: ctx.getString(R.string.notif_reps_unentered)
+        else ctx.countText(R.plurals.count_reps, set.targetReps)
 
     private fun nextDescription(ctx: Context, set: PlannedSetSnapshot): String {
         val target = if (set.exerciseKind == ExerciseKind.HOLD) countText(ctx, set, false) else set.targetReps.toString()
@@ -87,7 +87,7 @@ internal data class WorkoutControlState(
             else (count.toDouble() / set.targetReps * SET_PROGRESS).roundToInt().coerceIn(0, SET_PROGRESS)
         val progress = sets.count { it.completed } * SET_PROGRESS + fraction
         val countdown = workout.restEndAtMs.takeIf { resting && !workout.paused && it > 0 }
-        val repChip = if (SetClock.isHold(set)) countText(ctx, set, false) else ctx.getString(R.string.notif_title_set_reps, count, set.targetReps)
+        val repChip = if (SetClock.isHold(set)) countText(ctx, set, false) else ctx.countText(R.plurals.notif_title_set_reps, set.targetReps, count, set.targetReps)
         val setTitle = ctx.getString(R.string.notif_title_set, name, number, repChip)
         val breakText = breakLabel(ctx)
         val restTitle = previous?.let { ctx.getString(R.string.notif_title_rest_done, name, number, countText(ctx, it, true)) }

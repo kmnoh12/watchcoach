@@ -140,12 +140,22 @@ def main():
     active_langs = cfg['languages']
     qualifiers = cfg['qualifiers']
     ex_by_lang = load_exercises()
+    quantity_strings = cfg.get("quantityStrings", [])
 
     diffs = []
     viewer_json = {}
 
     for lang in active_langs:
         strings_all, plurals_all = load_lang_data(lang, ko_data)
+
+        # The existing count sentences retain their string IDs for compatibility.
+        # Generate plural variants using the same Korean source and translated singular.
+        entries = ko_data['strings'] if lang == 'ko' else json.load(
+            open(os.path.join(I18N_DIR, f'{lang}.json'), encoding='utf-8'))['strings']
+        for key in quantity_strings:
+            plurals_all[key] = {'other': strings_all[key]}
+            if 'one' in entries[key]:
+                plurals_all[key]['one'] = entries[key]['one']
 
         # Viewer JSON strings
         viewer_strings = {}
@@ -178,12 +188,16 @@ def main():
             mod_plurals = {}
             for k, meta in ko_data.get('plurals', {}).items():
                 scope = meta.get('scope')
-                if scope not in allowed_scopes:
+                if scope not in allowed_scopes and not (module == 'wear' and k in cfg.get('wearPlurals', [])):
                     continue
                 if scope == 'lab' and lang not in ('ko', 'en'):
                     continue
                 if k in plurals_all:
                     mod_plurals[k] = plurals_all[k]
+
+            for key in quantity_strings:
+                if key in mod_strings:
+                    mod_plurals[key] = plurals_all[key]
 
             xml_text = build_xml(lang, module, mod_strings, mod_plurals, include_lang_marker=(module in ('phone', 'wear')))
             for rdir in res_dirs:

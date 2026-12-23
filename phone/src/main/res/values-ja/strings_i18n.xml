@@ -110,7 +110,7 @@
     <string name="equip_pin_machine">ピン式</string>
     <string name="ex_info_analysis_note">分析メモ</string>
     <string name="ex_info_tab_desc">解説</string>
-    <string name="ex_info_tab_record">マイ記録</string>
+    <string name="ex_info_tab_record">自分の記録</string>
     <string name="ex_info_tab_stats">統計</string>
     <string name="ex_record_best">最高記録</string>
     <string name="ex_record_current">現在の記録</string>
@@ -145,7 +145,7 @@
     <string name="grip_underhand">逆手</string>
     <string name="grip_wide">ワイド</string>
     <string name="hold_time_unentered">時間未入力</string>
-    <string name="home_days_since_routine">一番間が空いたルーティン</string>
+    <string name="home_days_since_routine">日間未実施のルーティン</string>
     <string name="home_free_workout">フリートレ</string>
     <string name="home_last_week">先週</string>
     <string name="home_my_routines">マイルーティン</string>
@@ -177,13 +177,13 @@
     <string name="lib_group_back_extension">バックエクステンション</string>
     <string name="lib_group_back_hinge">背中・ヒンジ</string>
     <string name="lib_group_barbell_bench_press">バーベルベンチプレス</string>
-    <string name="lib_group_barbell_bodyweight_row">バーベル・自重ロウ</string>
+    <string name="lib_group_barbell_bodyweight_row">バーベル・自重ロー</string>
     <string name="lib_group_barbell_ez_curl">バーベル・EZバーカール</string>
     <string name="lib_group_barbell_overhead_press">バーベルオーバーヘッドプレス</string>
-    <string name="lib_group_barbell_row">バーベルロウ</string>
+    <string name="lib_group_barbell_row">バーベルロー</string>
     <string name="lib_group_barbell_squat_variations">バーベルスクワット各種</string>
     <string name="lib_group_cable_curl">ケーブルカール</string>
-    <string name="lib_group_cable_row">ケーブルロウ</string>
+    <string name="lib_group_cable_row">ケーブルロー</string>
     <string name="lib_group_calf">カーフ</string>
     <string name="lib_group_calf_raise">カーフレイズ</string>
     <string name="lib_group_chest_press">チェストプレス</string>
@@ -200,7 +200,7 @@
     <string name="lib_group_drag_curl">ドラッグカール</string>
     <string name="lib_group_dumbbell_bench_press">ダンベルベンチプレス</string>
     <string name="lib_group_dumbbell_curl">ダンベルカール</string>
-    <string name="lib_group_dumbbell_row">ダンベルロウ</string>
+    <string name="lib_group_dumbbell_row">ダンベルロー</string>
     <string name="lib_group_dumbbell_shoulder_press">ダンベルショルダープレス</string>
     <string name="lib_group_extension">エクステンション</string>
     <string name="lib_group_external_rotation">外旋</string>
@@ -227,13 +227,13 @@
     <string name="lib_group_lunge_step_up">ランジ・ステップアップ</string>
     <string name="lib_group_machine_bench_press">マシンベンチプレス</string>
     <string name="lib_group_machine_front_pulldown">マシンフロントプルダウン</string>
-    <string name="lib_group_machine_high_row">マシンハイロウ</string>
+    <string name="lib_group_machine_high_row">マシンハイロー</string>
     <string name="lib_group_machine_pulldown">マシンプルダウン</string>
-    <string name="lib_group_machine_seated_row">マシンシーテッドロウ</string>
+    <string name="lib_group_machine_seated_row">マシンシーテッドロー</string>
     <string name="lib_group_machine_shoulder_press">マシンショルダープレス</string>
     <string name="lib_group_machine_squat">マシンスクワット</string>
     <string name="lib_group_misc">その他</string>
-    <string name="lib_group_one_arm_row">ワンハンドロウ</string>
+    <string name="lib_group_one_arm_row">ワンハンドロー</string>
     <string name="lib_group_others">その他</string>
     <string name="lib_group_overhead_extension">オーバーヘッドエクステンション</string>
     <string name="lib_group_plank_hold">プランク・ホールド</string>
@@ -241,7 +241,7 @@
     <string name="lib_group_press">プレス</string>
     <string name="lib_group_pull_up">懸垂</string>
     <string name="lib_group_pullover">プルオーバー</string>
-    <string name="lib_group_push_up">プッシュアップ</string>
+    <string name="lib_group_push_up">腕立て伏せ</string>
     <string name="lib_group_pushdown">プレスダウン</string>
     <string name="lib_group_rear_delt">リアデルト</string>
     <string name="lib_group_reverse_fly">リバースフライ</string>
@@ -251,17 +251,17 @@
     <string name="lib_group_side_raise">サイドレイズ</string>
     <string name="lib_group_sit_up">シットアップ</string>
     <string name="lib_group_skullcrusher">スカルクラッシャー</string>
-    <string name="lib_group_skullcrusher_extension">スカルクラッシャー・伸展</string>
+    <string name="lib_group_skullcrusher_extension">スカルクラッシャー・エクステンション</string>
     <string name="lib_group_smith_bench_press">スミスベンチプレス</string>
     <string name="lib_group_split_lateral_squat">スプリット・サイドスクワット</string>
     <string name="lib_group_squat">スクワット</string>
-    <string name="lib_group_tbar_row">Tバーロウ</string>
-    <string name="lib_group_torso_rotation">トルソーローテーション</string>
+    <string name="lib_group_tbar_row">Tバーロー</string>
+    <string name="lib_group_torso_rotation">トーソローテーション</string>
     <string name="lib_group_triceps_pushdown">トライセプスプレスダウン</string>
-    <string name="lib_group_upright_row">アップライトロウ</string>
+    <string name="lib_group_upright_row">アップライトロー</string>
     <string name="lib_group_vertical_pull">垂直プル</string>
     <string name="library_empty_favorite">種目を長押しするとここに集まります。</string>
-    <string name="library_empty_frequent">2回以上した種目がここに集まります。</string>
+    <string name="library_empty_frequent">3回以上行った種目がここに表示されます。</string>
     <string name="library_empty_recent">運動を終えるとここに集まります。</string>
     <string name="library_empty_search">該当なし。検索語やフィルターを変えてください。</string>
     <string name="library_mode_custom">カスタム</string>
@@ -275,7 +275,7 @@
     <string name="live_hold_or_start">2秒静止、または時計で開始</string>
     <string name="live_hold_steady">1.2秒静止</string>
     <string name="live_hr_bpm">心拍 %1$d bpm</string>
-    <string name="live_hr_waiting">心拍を測定中</string>
+    <string name="live_hr_waiting">心拍の測定待ち</string>
     <string name="live_preparing">計測準備中</string>
     <string name="live_reps_done_suffix">回完了</string>
     <string name="live_reps_target_suffix">/%1$d回</string>
@@ -302,7 +302,7 @@
     <string name="menu_phone">スマホ</string>
     <string name="menu_right">右手</string>
     <string name="menu_tip_calibration">運動前に補正しておくと\n自分の動きに合わせて数えます。</string>
-    <string name="menu_tip_privacy">記録はログインなしでこのスマホのみ。\nセンサーは運動と補正中だけ動きます。</string>
+    <string name="menu_tip_privacy">記録はログイン不要で、このスマホにのみ保存されます。\nセンサー記録は運動と補正中だけ行います。</string>
     <string name="menu_tip_wearing">ウォッチをしっかり固定すると\n動きをより正確に読み取ります。</string>
     <string name="menu_title">メニュー</string>
     <string name="menu_unchecked">未確認</string>
@@ -318,7 +318,7 @@
     <string name="muscle_adductors">内転筋</string>
     <string name="muscle_arms">腕</string>
     <string name="muscle_back">背中</string>
-    <string name="muscle_biceps">上腕二頭筋</string>
+    <string name="muscle_biceps">二頭筋</string>
     <string name="muscle_calves">ふくらはぎ</string>
     <string name="muscle_chest">大胸筋</string>
     <string name="muscle_core">体幹</string>
@@ -339,7 +339,7 @@
     <string name="muscle_side_delts">三角筋中部</string>
     <string name="muscle_teres_major">大円筋</string>
     <string name="muscle_traps">僧帽筋</string>
-    <string name="muscle_triceps">上腕三頭筋</string>
+    <string name="muscle_triceps">三頭筋</string>
     <string name="muscle_upper_traps">僧帽筋上部</string>
     <string name="notif_action_pause">一時停止</string>
     <string name="notif_action_rep_less">−1回</string>
@@ -386,7 +386,7 @@
     <string name="profile_age">年齢 (任意、平均カロリー基準用)</string>
     <string name="profile_back">戻る</string>
     <string name="profile_constraints">制限・注意点</string>
-    <string name="profile_energy">多種目8～15回の一般的な筋トレ基準でカロリー推定</string>
+    <string name="profile_energy">多種目8～15回の一般的な筋トレ基準で活動消費カロリーを推定</string>
     <string name="profile_energy_note">19～59歳で直近90日以内の体重がある場合、一般的な筋トレの平均消費で計算します。実測値ではありません。</string>
     <string name="profile_equipment">使用器具・増量単位</string>
     <string name="profile_experience">運動経験</string>
@@ -410,9 +410,9 @@
     <string name="profile_watch_wearing">普段の装着</string>
     <string name="profile_weigh_date">体重測定日 (例: 2026-01-31)</string>
     <string name="profile_weight">体重 (kg)</string>
-    <string name="prog_reason_add_rep">この重量で1回だけ増やしてみましょう</string>
-    <string name="prog_reason_all_top">全セットで目標回数を達成しました</string>
-    <string name="prog_reason_below_min">重量を保ち、全セットで最低回数を目指しましょう</string>
+    <string name="prog_reason_add_rep">この重量で合計回数を1回だけ増やしてみましょう</string>
+    <string name="prog_reason_all_top">全メインセットで目標回数を達成しました</string>
+    <string name="prog_reason_below_min">重量を保ち、全メインセットで最低回数を目指しましょう</string>
     <string name="prog_reason_bodyweight_add_rep">自重種目なので1回増やしてみましょう</string>
     <string name="rec_days_trained">運動した日</string>
     <string name="rec_days_value">%1$d日</string>
@@ -424,7 +424,7 @@
     <string name="rec_sets_value">%1$dセット</string>
     <string name="rec_total_reps">実施回数</string>
     <string name="rec_total_time">累計時間</string>
-    <string name="rec_warmup_suffix">" · アップ"</string>
+    <string name="rec_warmup_suffix">" · ウォームアップ"</string>
     <string name="record_1rm_change">推定1RM %1$s → %2$s%3$s</string>
     <string name="record_carry_save_failed">ルーティン保存設定を変更できません</string>
     <string name="record_delete">運動記録を削除</string>
@@ -484,7 +484,7 @@
     <string name="rest_group_deadlift">デッドリフト</string>
     <string name="rest_group_deadlift_hint">コンベンショナル・スモウ・トラップバー</string>
     <string name="rest_group_heavy">高重量コンパウンド</string>
-    <string name="rest_group_heavy_hint">ベンチ・Tバーロウ・スクワット・レッグプレス等</string>
+    <string name="rest_group_heavy_hint">ベンチ・Tバーロー・スクワット・レッグプレス等</string>
     <string name="rest_group_large">大筋群</string>
     <string name="rest_group_large_hint">その他の胸・背中・脚 (チェストプレス、プルダウン等)</string>
     <string name="rest_group_small">小筋群</string>
@@ -609,7 +609,7 @@
     <string name="routine_summary_line">%1$s · %2$s</string>
     <string name="routine_superset_setup">スーパーセット設定</string>
     <string name="rpe_10">もう限界</string>
-    <string name="rpe_6">アップ程度</string>
+    <string name="rpe_6">ウォームアップ程度</string>
     <string name="rpe_7">まあまあ余裕</string>
     <string name="rpe_8">確実にあと2回</string>
     <string name="rpe_85">たぶんあと2回</string>
@@ -628,9 +628,9 @@
     <string name="set_type_drop">ドロップ</string>
     <string name="set_type_failure">限界</string>
     <string name="set_type_normal">通常</string>
-    <string name="set_type_super">スーパー</string>
-    <string name="set_type_warmup">アップ</string>
-    <string name="set_warmup_note">筋肉を温めるアップ</string>
+    <string name="set_type_super">スーパーセット</string>
+    <string name="set_type_warmup">ウォームアップ</string>
+    <string name="set_warmup_note">筋肉を準備するウォームアップ</string>
     <string name="settings_auto_finish">手動種目の自動終了</string>
     <string name="settings_auto_finish_hint">直前のセット時間+10秒後に推定回数で完了</string>
     <string name="settings_calibration">計測補正を適用</string>
@@ -711,7 +711,7 @@
     <string name="stats_workouts">運動</string>
     <string name="summary_approx_kcal">約%1$d kcal</string>
     <string name="summary_by_exercise">種目別記録</string>
-    <string name="summary_est_kcal">推定消費カロリー · %1$s</string>
+    <string name="summary_est_kcal">推定活動消費カロリー · %1$s</string>
     <string name="summary_hide_details">記録の説明を閉じる</string>
     <string name="summary_hr_gaps">心拍の一部未計測 · 空白はつながない</string>
     <string name="summary_hr_line">平均心拍 %1$s · 最高 %2$s bpm</string>
@@ -725,15 +725,15 @@
     <string name="summary_same_reps_delta">%1$d回 · 重量 %2$s → %3$s kg</string>
     <string name="summary_same_weight_delta">%1$s kg · 同セット数で%2$d → %3$d回 (%4$s)</string>
     <string name="summary_saved_note">記録を保存しました。画面を離れても分析は続きます。</string>
-    <string name="summary_set_count_changed">本セット数が違うため、ボリューム増だけでは向上と判断しません</string>
+    <string name="summary_set_count_changed">メインセット数が違うため、ボリューム増だけでは向上と判断しません</string>
     <string name="summary_set_line">%1$dセット · %2$s%3$s</string>
-    <string name="summary_sets_breakdown">一時停止除く · 通常%1$d / アップ%2$dセット</string>
+    <string name="summary_sets_breakdown">一時停止を除く · 通常%1$d / ウォームアップ%2$dセット</string>
     <string name="summary_show_details">記録の説明</string>
     <string name="summary_total_volume">総ボリューム · %1$s</string>
     <string name="summary_unmeasured">未計測</string>
     <string name="summary_volume_note">入力重量×回数の合計 · 自重・補助重量は入力基準</string>
     <string name="summary_volume_unknown">ボリューム不明</string>
-    <string name="summary_warmup_prefix">"アップ · "</string>
+    <string name="summary_warmup_prefix">"ウォームアップ · "</string>
     <string name="tab_calibrate">補正</string>
     <string name="tab_home">ホーム</string>
     <string name="tab_menu">メニュー</string>
@@ -757,7 +757,7 @@
     <string name="tax_section_other">その他</string>
     <string name="tax_section_press">プレス</string>
     <string name="tax_section_pullover">プルオーバー</string>
-    <string name="tax_section_push_up">プッシュアップ</string>
+    <string name="tax_section_push_up">腕立て伏せ</string>
     <string name="tax_section_pushdown">プレスダウン</string>
     <string name="tax_section_rear_delt">リアデルト</string>
     <string name="tax_section_rotation">回旋</string>
@@ -765,13 +765,13 @@
     <string name="tax_section_side_raise">サイドレイズ</string>
     <string name="tax_section_sit_up">シットアップ</string>
     <string name="tax_section_squat">スクワット</string>
-    <string name="tax_section_upright_row">アップライトロウ</string>
+    <string name="tax_section_upright_row">アップライトロー</string>
     <string name="tax_section_vertical_pull">垂直プル</string>
     <string name="tempo_alert">テンポ通知</string>
     <string name="tempo_back_settings">設定に戻る</string>
-    <string name="tempo_concentric">挙上局面の時間</string>
+    <string name="tempo_concentric">短縮局面の時間</string>
     <string name="tempo_consecutive">連続回数 (1～100)</string>
-    <string name="tempo_eccentric">下降局面の時間</string>
+    <string name="tempo_eccentric">伸張局面の時間</string>
     <string name="tempo_exercise_title">%1$s · テンポ</string>
     <string name="tempo_exercises">種目一覧</string>
     <string name="tempo_interval">通知の最小間隔 (秒)</string>
@@ -781,10 +781,10 @@
     <string name="tempo_min">最小秒</string>
     <string name="tempo_range_hint">範囲を秒で入力。空欄は通知しません。目標時間は処方や姿勢の点数ではありません。</string>
     <string name="tempo_rep">1回全体</string>
-    <string name="tempo_save">次の新しいセットから保存</string>
+    <string name="tempo_save">保存（次の新規セットから適用）</string>
     <string name="tempo_saved">テンポ通知を保存しました</string>
     <string name="tempo_title">種目別テンポ通知</string>
-    <string name="tempo_unconfirmed">未確認の挙上・下降時間は通知に使いません。</string>
+    <string name="tempo_unconfirmed">未確認の短縮・伸張局面の時間は通知に使いません。</string>
     <string name="theme_dark">ダーク</string>
     <string name="theme_light">ライト</string>
     <string name="theme_system">システム</string>
@@ -825,7 +825,7 @@
     <string name="workout_heading_completed_sets">完了 %1$d / %2$dセット</string>
     <string name="workout_heading_plan">運動プラン · %1$dセット</string>
     <string name="workout_heading_prep_set">%1$sセット準備</string>
-    <string name="workout_heading_prep_warmup">アップ準備</string>
+    <string name="workout_heading_prep_warmup">ウォームアップ準備</string>
     <string name="workout_heading_rest_after_set">%1$sセット後の休憩</string>
     <string name="workout_heading_set_in_progress">%1$sセット実施中</string>
     <string name="workout_hold_complete_one">時間種目はストップウォッチで1セットずつ完了</string>
@@ -926,5 +926,65 @@
     </plurals>
     <plurals name="home_weeks_ago">
         <item quantity="other">%1$d週間前</item>
+    </plurals>
+    <plurals name="live_reps_done_suffix">
+        <item quantity="other">回完了</item>
+    </plurals>
+    <plurals name="live_reps_target_suffix">
+        <item quantity="other">/%1$d回</item>
+    </plurals>
+    <plurals name="manual_count_set_target">
+        <item quantity="other">%1$dセット%2$s · 目標%3$d回</item>
+    </plurals>
+    <plurals name="manual_count_submit_target_one">
+        <item quantity="other">目標%1$d回で記録</item>
+    </plurals>
+    <plurals name="notif_title_set_reps">
+        <item quantity="other">%1$d/%2$d回</item>
+    </plurals>
+    <plurals name="rec_more_sets">
+        <item quantity="other">他%1$dセット</item>
+    </plurals>
+    <plurals name="records_duration_sets">
+        <item quantity="other">%1$d分 · %2$dセット</item>
+    </plurals>
+    <plurals name="result_exercise_best">
+        <item quantity="other">%1$dセット · 最高%2$s</item>
+    </plurals>
+    <plurals name="result_export_overview">
+        <item quantity="other">%1$d分 · %2$skg · %3$dセット</item>
+    </plurals>
+    <plurals name="result_photo_exercise_sets">
+        <item quantity="other">%1$s · %2$dセット</item>
+    </plurals>
+    <plurals name="result_photo_volume_sets">
+        <item quantity="other">%1$skg · %2$dセット</item>
+    </plurals>
+    <plurals name="result_pr_count">
+        <item quantity="other">最高記録 %1$d件</item>
+    </plurals>
+    <plurals name="routine_exercise_subtitle">
+        <item quantity="other">%2$dセット · 計%3$s · %1$s</item>
+    </plurals>
+    <plurals name="routine_running_detail">
+        <item quantity="other">%1$s · %2$d/%3$dセット</item>
+    </plurals>
+    <plurals name="stats_count_sets">
+        <item quantity="other">%1$sセット</item>
+    </plurals>
+    <plurals name="stats_pr_reps">
+        <item quantity="other">+%1$d回</item>
+    </plurals>
+    <plurals name="summary_same_reps_delta">
+        <item quantity="other">%1$d回 · 重量 %2$s → %3$s kg</item>
+    </plurals>
+    <plurals name="workout_heading_completed_sets">
+        <item quantity="other">完了 %1$d / %2$dセット</item>
+    </plurals>
+    <plurals name="workout_heading_plan">
+        <item quantity="other">運動プラン · %1$dセット</item>
+    </plurals>
+    <plurals name="workout_watch_count">
+        <item quantity="other">Watch8 接続 · %1$d回 · %2$s</item>
     </plurals>
 </resources>

@@ -7,7 +7,7 @@
     <string name="ex_name_arnold_press">アーノルドプレス</string>
     <string name="ex_name_assisted_chin_up">アシストチンアップ</string>
     <string name="ex_name_assisted_dip">アシストディップス</string>
-    <string name="ex_name_assisted_pull_up">アシストプルアップ</string>
+    <string name="ex_name_assisted_pull_up">補助懸垂</string>
     <string name="ex_name_barbell_biceps_curl">バーベルカール</string>
     <string name="ex_name_barbell_overhead_press">バーベルオーバーヘッドプレス</string>
     <string name="ex_name_barbell_pullover">バーベルプルオーバー</string>
@@ -110,7 +110,7 @@
     <string name="ex_name_incline_hammer_curl">インクラインハンマーカール</string>
     <string name="ex_name_incline_machine_bench_press_plate">マシンインクラインベンチ</string>
     <string name="ex_name_incline_machine_chest_press_pin">インクラインチェスト(ピン)</string>
-    <string name="ex_name_incline_machine_chest_press_plate">インクラチェスト(プレート)</string>
+    <string name="ex_name_incline_machine_chest_press_plate">インクライン胸(プレート)</string>
     <string name="ex_name_incline_push_up">インクライン腕立て伏せ</string>
     <string name="ex_name_inverted_row">インバーテッドロー</string>
     <string name="ex_name_jm_press">JMプレス</string>
@@ -127,7 +127,7 @@
     <string name="ex_name_leg_press_horizontal">水平レッグプレス(ピン)</string>
     <string name="ex_name_lying_leg_curl">ライイングレッグカール</string>
     <string name="ex_name_lying_leg_raise">ライイングレッグレイズ</string>
-    <string name="ex_name_lying_tbar_row">チェストサポートTバーロー</string>
+    <string name="ex_name_lying_tbar_row">胸当てTバーロー</string>
     <string name="ex_name_machine_chest_press_plate">チェストプレス(プレート)</string>
     <string name="ex_name_machine_dip">マシンディップス</string>
     <string name="ex_name_machine_fly">ペックデックフライ</string>
@@ -161,9 +161,9 @@
     <string name="ex_name_plate_front_raise">プレートフロントレイズ</string>
     <string name="ex_name_plate_pinch">プレートピンチ</string>
     <string name="ex_name_power_clean">パワークリーン</string>
-    <string name="ex_name_preacher_curl">マシンプリーチャーカール</string>
+    <string name="ex_name_preacher_curl">プリーチャー(機)</string>
     <string name="ex_name_preacher_curl_dumbbell">ダンベルプリーチャーカール</string>
-    <string name="ex_name_pull_up">懸垂（プルアップ）</string>
+    <string name="ex_name_pull_up">懸垂</string>
     <string name="ex_name_push_press">プッシュプレス</string>
     <string name="ex_name_push_up">腕立て伏せ</string>
     <string name="ex_name_rack_pull">ラックプル</string>
@@ -186,7 +186,7 @@
     <string name="ex_name_seated_calf_raise">シーテッドカーフレイズ</string>
     <string name="ex_name_seated_dumbbell_rear_delt_fly">座位リアデルトフライ</string>
     <string name="ex_name_seated_leg_curl">シーテッドレッグカール</string>
-    <string name="ex_name_seated_row">シーテッドロー(ピン)</string>
+    <string name="ex_name_seated_row">座位ロー(ピン)</string>
     <string name="ex_name_side_plank">サイドプランク</string>
     <string name="ex_name_single_arm_bayesian_curl">ワンアームベイジアンカール</string>
     <string name="ex_name_single_arm_cable_curl">ワンアームケーブルカール</string>

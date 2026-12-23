@@ -107,7 +107,7 @@
     <string name="equip_dumbbell">Dumbbell</string>
     <string name="equip_machine">Machine</string>
     <string name="equip_other">Other</string>
-    <string name="equip_pin_machine">Pin machine</string>
+    <string name="equip_pin_machine">Pin-loaded</string>
     <string name="ex_info_analysis_note">Analysis note</string>
     <string name="ex_info_tab_desc">How to</string>
     <string name="ex_info_tab_record">My history</string>
@@ -124,7 +124,7 @@
     <string name="exercise_animation">Exercise animation</string>
     <string name="exercise_best_volume">Best volume</string>
     <string name="exercise_best_weight">Best weight</string>
-    <string name="exercise_count_kind">Reps exercise</string>
+    <string name="exercise_count_kind">Rep-based exercise</string>
     <string name="exercise_custom_add">Add custom exercise</string>
     <string name="exercise_info">Exercise info</string>
     <string name="exercise_manual_count_note">Enter actual reps on phone or watch. Reps and leg position aren\'t judged from the wrist.</string>
@@ -145,7 +145,7 @@
     <string name="grip_underhand">Underhand</string>
     <string name="grip_wide">Wide</string>
     <string name="hold_time_unentered">Time not set</string>
-    <string name="home_days_since_routine">Longest rested routine</string>
+    <string name="home_days_since_routine">days since last workout</string>
     <string name="home_free_workout">Quick workout</string>
     <string name="home_last_week">Last week</string>
     <string name="home_my_routines">My routines</string>
@@ -260,7 +260,7 @@
     <string name="lib_group_triceps_pushdown">Triceps pushdown</string>
     <string name="lib_group_upright_row">Upright row</string>
     <string name="lib_group_vertical_pull">Vertical pull</string>
-    <string name="library_empty_favorite">Long-press an exercise to collect it here.</string>
+    <string name="library_empty_favorite">Long-press an exercise to add it to favorites.</string>
     <string name="library_empty_frequent">Exercises done more than twice appear here.</string>
     <string name="library_empty_recent">Finished exercises appear here.</string>
     <string name="library_empty_search">No match. Try another search or filter.</string>
@@ -302,7 +302,7 @@
     <string name="menu_phone">Phone</string>
     <string name="menu_right">Right</string>
     <string name="menu_tip_calibration">Calibrate before training and\nreps are counted your way.</string>
-    <string name="menu_tip_privacy">Records stay on this phone, no login.\nSensors run only in workouts and calibration.</string>
+    <string name="menu_tip_privacy">Records stay on this phone only, no login.\nSensor recording runs only during workouts and calibration.</string>
     <string name="menu_tip_wearing">Wear the watch snugly and\nthe sensor reads motion better.</string>
     <string name="menu_title">Menu</string>
     <string name="menu_unchecked">Not checked</string>
@@ -314,7 +314,7 @@
     <string name="menu_version">Current version</string>
     <string name="menu_watch">Watch</string>
     <string name="menu_wearing_direction">Screen direction</string>
-    <string name="menu_wearing_hand">Wearing hand</string>
+    <string name="menu_wearing_hand">Watch wrist</string>
     <string name="muscle_adductors">Adductors</string>
     <string name="muscle_arms">Arms</string>
     <string name="muscle_back">Back</string>
@@ -376,17 +376,17 @@
     <string name="posture_this">This way</string>
     <string name="posture_title">Posture per exercise</string>
     <string name="posture_unknown">Not sure</string>
-    <string name="prep_open_profile">Profile &amp; wearing</string>
+    <string name="prep_open_profile">Profile &amp; watch placement</string>
     <string name="prep_panel_title">Workout setup</string>
     <string name="prep_q_external_rotation">Start with palm up and forearm level?</string>
     <string name="prep_q_lateral_raise">Start with arms at your sides?</string>
     <string name="prep_q_reverse_fly">Start with the back of the hand up?</string>
     <string name="prep_read_failed">Couldn\'t load setup. Check your storage.</string>
-    <string name="prep_wearing_unset">Wearing not set · no personal calibration</string>
+    <string name="prep_wearing_unset">Watch placement unset · no personal calibration</string>
     <string name="profile_age">Age (optional, for calorie average)</string>
     <string name="profile_back">Go back</string>
     <string name="profile_constraints">Limits or cautions</string>
-    <string name="profile_energy">Estimate active calories for general 8–15 rep strength training</string>
+    <string name="profile_energy">Estimate active calories for multi-exercise 8–15 rep strength training</string>
     <string name="profile_energy_note">For ages 19–59 with a weight measured within 90 days, using the average cost of general strength training. Not your measured calories.</string>
     <string name="profile_equipment">Equipment &amp; weight steps</string>
     <string name="profile_experience">Training experience</string>
@@ -394,10 +394,10 @@
     <string name="profile_female">Female</string>
     <string name="profile_goal">Goal</string>
     <string name="profile_height">Height (cm)</string>
-    <string name="profile_invalid">Check numbers, weigh date and watch wearing. If it changed elsewhere, reopen it.</string>
+    <string name="profile_invalid">Check numbers, weigh date and watch placement. If it changed elsewhere, reopen it.</string>
     <string name="profile_load_failed">Couldn\'t open your profile. Saved data is kept.</string>
     <string name="profile_male">Male</string>
-    <string name="profile_muscle">Skeletal muscle (kg, optional)</string>
+    <string name="profile_muscle">Skeletal muscle mass (kg, optional)</string>
     <string name="profile_optional">Everything is optional. Blank fields are never guessed.</string>
     <string name="profile_other">Other</string>
     <string name="profile_sex">Sex</string>
@@ -406,13 +406,13 @@
     <string name="profile_unspecified">Not set</string>
     <string name="profile_watch_default_note">Default for new workouts. A running workout keeps its setting.</string>
     <string name="profile_watch_outside">Wear the watch on the back of the wrist.</string>
-    <string name="profile_watch_unset">Wearing not set</string>
-    <string name="profile_watch_wearing">Usual watch wearing</string>
+    <string name="profile_watch_unset">Watch placement unset</string>
+    <string name="profile_watch_wearing">Usual watch placement</string>
     <string name="profile_weigh_date">Weighed on (e.g. 2026-01-31)</string>
     <string name="profile_weight">Weight (kg)</string>
-    <string name="prog_reason_add_rep">Add just one rep at this weight</string>
+    <string name="prog_reason_add_rep">Add just one rep in total at this weight</string>
     <string name="prog_reason_all_top">All work sets hit the target reps</string>
-    <string name="prog_reason_below_min">Keep the weight and reach the minimum reps in every set</string>
+    <string name="prog_reason_below_min">Keep the weight and reach the minimum reps in every work set</string>
     <string name="prog_reason_bodyweight_add_rep">Bodyweight move: try one more rep</string>
     <string name="rec_days_trained">Days trained</string>
     <string name="rec_days_value">%1$dd</string>
@@ -489,7 +489,7 @@
     <string name="rest_group_large_hint">Other chest, back, legs (chest press, pulldown)</string>
     <string name="rest_group_small">Small muscles</string>
     <string name="rest_group_small_hint">Arms, shoulders, abs, calves, etc.</string>
-    <string name="rest_heavy">Heavy rest</string>
+    <string name="rest_heavy">Rest for heavy sets</string>
     <string name="rest_hypertrophy">Hypertrophy</string>
     <string name="rest_in_progress">Resting</string>
     <string name="rest_keypad_hint_max">Max %1$d s (%2$s)</string>
@@ -593,7 +593,7 @@
     <string name="routine_default_shoulders">Shoulder focus</string>
     <string name="routine_empty_exercises">No exercises</string>
     <string name="routine_exercise_deleted">%1$s deleted</string>
-    <string name="routine_exercise_subtitle">%2$d sets · %3$s total · %1$s</string>
+    <string name="routine_exercise_subtitle">%2$d sets · %3$s · %1$s</string>
     <string name="routine_load_record">Load from history</string>
     <string name="routine_name">Routine name</string>
     <string name="routine_new_title">New routine</string>
@@ -644,14 +644,14 @@
     <string name="settings_error_saved">Error log saved. Attach the ZIP in the chat.</string>
     <string name="settings_example">Example</string>
     <string name="settings_example_bench">Bench press · target 6–10 reps</string>
-    <string name="settings_example_first">First day with all 10 reps</string>
-    <string name="settings_example_second">10 reps reached 2 days in a row</string>
+    <string name="settings_example_first">First workout hitting all 10 reps</string>
+    <string name="settings_example_second">10 reps reached in 2 consecutive workouts</string>
     <string name="settings_example_situation">When</string>
     <string name="settings_next_target">Next target</string>
     <string name="settings_one_arm">One-arm moves: one side only</string>
     <string name="settings_one_arm_hint">Off: after the first arm (leg), log the other side yourself</string>
-    <string name="settings_profile_hint">Stores body data and usual wearing on this phone. No login needed.</string>
-    <string name="settings_profile_wearing">My profile · watch wearing</string>
+    <string name="settings_profile_hint">Stores body data and your usual watch placement on this phone. No login needed.</string>
+    <string name="settings_profile_wearing">My profile · watch placement</string>
     <string name="settings_progression">Progressive overload</string>
     <string name="settings_progression_hint">Fills the next target from your results</string>
     <string name="settings_progression_speed">Progression speed</string>
@@ -666,9 +666,9 @@
     <string name="speed_fast">Fast</string>
     <string name="speed_fast_hint">Weight goes up as soon as you hit the target.</string>
     <string name="speed_normal">Normal</string>
-    <string name="speed_normal_hint">Weight goes up after 2 days in a row hitting the target.</string>
+    <string name="speed_normal_hint">Weight goes up after reaching the target in 2 consecutive workouts.</string>
     <string name="speed_slow">Slow</string>
-    <string name="speed_slow_hint">Weight goes up after 3 days in a row hitting the target.</string>
+    <string name="speed_slow_hint">Weight goes up after reaching the target in 3 consecutive workouts.</string>
     <string name="state_added">Added</string>
     <string name="state_favorite">Favorite</string>
     <string name="state_off">Off</string>
@@ -721,9 +721,9 @@
     <string name="summary_partial_suffix">" · partial"</string>
     <string name="summary_prev_same_cond_delta">vs. last with same setup %1$s kg · work sets</string>
     <string name="summary_prev_same_cond_none">No earlier record with same setup</string>
-    <string name="summary_removed_exercises">Missing from last time · %1$s</string>
+    <string name="summary_removed_exercises">Exercises omitted this time · %1$s</string>
     <string name="summary_same_reps_delta">%1$d reps · weight %2$s → %3$s kg</string>
-    <string name="summary_same_weight_delta">%1$s kg · same sets: %2$d → %3$d reps (%4$s)</string>
+    <string name="summary_same_weight_delta">%1$s kg · same number of sets: %2$d → %3$d reps (%4$s)</string>
     <string name="summary_saved_note">Workout saved. Analysis continues if you leave.</string>
     <string name="summary_set_count_changed">Different number of work sets · more volume alone isn\'t progress</string>
     <string name="summary_set_line">Set %1$d · %2$s%3$s</string>
@@ -769,9 +769,9 @@
     <string name="tax_section_vertical_pull">Vertical pull</string>
     <string name="tempo_alert">Tempo alert</string>
     <string name="tempo_back_settings">Back to settings</string>
-    <string name="tempo_concentric">Lifting phase</string>
+    <string name="tempo_concentric">Concentric phase</string>
     <string name="tempo_consecutive">Reps in a row (1–100)</string>
-    <string name="tempo_eccentric">Lowering phase</string>
+    <string name="tempo_eccentric">Eccentric phase</string>
     <string name="tempo_exercise_title">%1$s · Tempo</string>
     <string name="tempo_exercises">Exercise list</string>
     <string name="tempo_interval">Min seconds between alerts</string>
@@ -781,10 +781,10 @@
     <string name="tempo_min">Min s</string>
     <string name="tempo_range_hint">Enter time ranges in seconds. Blank items don\'t alert. These are not a prescription or form score.</string>
     <string name="tempo_rep">Whole rep</string>
-    <string name="tempo_save">Save from next new set</string>
+    <string name="tempo_save">Save · applies from next new set</string>
     <string name="tempo_saved">Tempo alert saved</string>
     <string name="tempo_title">Tempo alerts</string>
-    <string name="tempo_unconfirmed">Unconfirmed lift or lower times aren\'t used for alerts.</string>
+    <string name="tempo_unconfirmed">Unconfirmed concentric or eccentric phase times aren\'t used for alerts.</string>
     <string name="theme_dark">Dark</string>
     <string name="theme_light">Light</string>
     <string name="theme_system">System</string>
@@ -825,7 +825,7 @@
     <string name="workout_heading_completed_sets">%1$d / %2$d sets done</string>
     <string name="workout_heading_plan">Plan · %1$d sets</string>
     <string name="workout_heading_prep_set">Get ready: set %1$s</string>
-    <string name="workout_heading_prep_warmup">Warm-up ready</string>
+    <string name="workout_heading_prep_warmup">Get ready to warm up</string>
     <string name="workout_heading_rest_after_set">Rest after set %1$s</string>
     <string name="workout_heading_set_in_progress">Set %1$s in progress</string>
     <string name="workout_hold_complete_one">Finish timed sets one by one with the stopwatch</string>
@@ -938,5 +938,85 @@
     <plurals name="home_weeks_ago">
         <item quantity="one">%1$d week ago</item>
         <item quantity="other">%1$d weeks ago</item>
+    </plurals>
+    <plurals name="live_reps_done_suffix">
+        <item quantity="one">" done"</item>
+        <item quantity="other">" done"</item>
+    </plurals>
+    <plurals name="live_reps_target_suffix">
+        <item quantity="one">/%1$d rep</item>
+        <item quantity="other">/%1$d reps</item>
+    </plurals>
+    <plurals name="manual_count_set_target">
+        <item quantity="one">Set %1$d%2$s · goal %3$d rep</item>
+        <item quantity="other">Set %1$d%2$s · goal %3$d reps</item>
+    </plurals>
+    <plurals name="manual_count_submit_target_one">
+        <item quantity="one">Log target %1$d rep</item>
+        <item quantity="other">Log target %1$d reps</item>
+    </plurals>
+    <plurals name="notif_title_set_reps">
+        <item quantity="one">%1$d/%2$d rep</item>
+        <item quantity="other">%1$d/%2$d reps</item>
+    </plurals>
+    <plurals name="rec_more_sets">
+        <item quantity="one">+%1$d more set</item>
+        <item quantity="other">+%1$d more sets</item>
+    </plurals>
+    <plurals name="records_duration_sets">
+        <item quantity="one">%1$d min · %2$d set</item>
+        <item quantity="other">%1$d min · %2$d sets</item>
+    </plurals>
+    <plurals name="result_exercise_best">
+        <item quantity="one">%1$d set · best %2$s</item>
+        <item quantity="other">%1$d sets · best %2$s</item>
+    </plurals>
+    <plurals name="result_export_overview">
+        <item quantity="one">%1$d min · %2$skg · %3$d set</item>
+        <item quantity="other">%1$d min · %2$skg · %3$d sets</item>
+    </plurals>
+    <plurals name="result_photo_exercise_sets">
+        <item quantity="one">%1$s · %2$d set</item>
+        <item quantity="other">%1$s · %2$d sets</item>
+    </plurals>
+    <plurals name="result_photo_volume_sets">
+        <item quantity="one">%1$skg · %2$d set</item>
+        <item quantity="other">%1$skg · %2$d sets</item>
+    </plurals>
+    <plurals name="result_pr_count">
+        <item quantity="one">%1$d PR</item>
+        <item quantity="other">%1$d PRs</item>
+    </plurals>
+    <plurals name="routine_exercise_subtitle">
+        <item quantity="one">%2$d set · %3$s · %1$s</item>
+        <item quantity="other">%2$d sets · %3$s · %1$s</item>
+    </plurals>
+    <plurals name="routine_running_detail">
+        <item quantity="one">%1$s · %2$d/%3$d set</item>
+        <item quantity="other">%1$s · %2$d/%3$d sets</item>
+    </plurals>
+    <plurals name="stats_count_sets">
+        <item quantity="one">%1$s set</item>
+        <item quantity="other">%1$s sets</item>
+    </plurals>
+    <plurals name="stats_pr_reps">
+        <item quantity="one">+%1$d rep</item>
+        <item quantity="other">+%1$d reps</item>
+    </plurals>
+    <plurals name="summary_same_reps_delta">
+        <item quantity="one">%1$d rep · weight %2$s → %3$s kg</item>
+        <item quantity="other">%1$d reps · weight %2$s → %3$s kg</item>
+    </plurals>
+    <plurals name="workout_heading_completed_sets">
+        <item quantity="one">%1$d / %2$d set done</item>
+        <item quantity="other">%1$d / %2$d sets done</item>
+    </plurals>
+    <plurals name="workout_heading_plan">
+        <item quantity="one">Plan · %1$d set</item>
+        <item quantity="other">Plan · %1$d sets</item>
+    </plurals>
+    <plurals name="workout_watch_count">
+        <item quantity="one">Watch8 connected · %1$d rep · %2$s</item>
+        <item quantity="other">Watch8 connected · %1$d reps · %2$s</item>
     </plurals>
 </resources>

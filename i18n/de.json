@@ -405,7 +405,7 @@
    "srcHash": "14a0eb03"
   },
   "lib_group_barbell_squat_variations": {
-   "text": "Kniebeuge-Varianten",
+   "text": "Langhantel-Kniebeugenvarianten",
    "srcHash": "be505a9e"
   },
   "lib_group_barbell_overhead_press": {
@@ -417,7 +417,7 @@
    "srcHash": "6fa230a6"
   },
   "lib_group_barbell_bodyweight_row": {
-   "text": "Langhantel- & Körperrudern",
+   "text": "Langhantel & Eigengewichtsrudern",
    "srcHash": "e7e5610e"
   },
   "lib_group_side_raise": {
@@ -445,7 +445,7 @@
    "srcHash": "231d84cf"
   },
   "lib_group_skullcrusher_extension": {
-   "text": "Skull Crusher & Strecken",
+   "text": "Skull Crusher & Trizepsstrecken",
    "srcHash": "2d23f729"
   },
   "lib_group_squat": {
@@ -686,7 +686,8 @@
   },
   "watch_target_reps_slash": {
    "text": "/ %1$d Wdh.",
-   "srcHash": "b89226dc"
+   "srcHash": "b89226dc",
+   "one": "/ %1$d Wdh."
   },
   "watch_over_target": {
    "text": "Über Ziel",
@@ -757,15 +758,15 @@
    "srcHash": "727333ab"
   },
   "watch_skip": {
-   "text": "Weiter",
+   "text": "Überspr.",
    "srcHash": "b6962f6d"
   },
   "watch_pause": {
-   "text": "Stopp",
+   "text": "Pause",
    "srcHash": "7a39039c"
   },
   "watch_resume": {
-   "text": "Start",
+   "text": "Weiter",
    "srcHash": "23a9f022"
   },
   "watch_long_press_resume": {
@@ -825,15 +826,16 @@
    "srcHash": "ada6f1c5"
   },
   "watch_calib_compare": {
-   "text": "Kalibriervergleich · %1$d Wdh.",
-   "srcHash": "d140dada"
+   "text": "Abgleich · %1$d Wdh.",
+   "srcHash": "d140dada",
+   "one": "Abgleich · %1$d Wdh."
   },
   "watch_rest_time": {
    "text": "Pause %1$s",
    "srcHash": "27dd5330"
   },
   "watch_just_finished_set": {
-   "text": "Satz %1$d eben",
+   "text": "Satz %1$d fertig",
    "srcHash": "508dded9"
   },
   "watch_just_finished_set_generic": {
@@ -841,7 +843,7 @@
    "srcHash": "9aaa30ff"
   },
   "watch_next_set": {
-   "text": "Nächster: Satz %1$d",
+   "text": "Nächster Satz: %1$d",
    "srcHash": "7df9e3c2"
   },
   "watch_check_reps": {
@@ -862,7 +864,8 @@
   },
   "watch_finish_set_with_reps": {
    "text": "Satz mit %1$d Wdh. fertig",
-   "srcHash": "8b593693"
+   "srcHash": "8b593693",
+   "one": "Satz mit %1$d Wdh. fertig"
   },
   "watch_requesting_phone": {
    "text": "Anfrage ans Handy",
@@ -882,10 +885,11 @@
   },
   "watch_manual_dialog_title": {
    "text": "Satz %1$d · Ziel %2$d Wdh.",
-   "srcHash": "4e09d66a"
+   "srcHash": "4e09d66a",
+   "one": "Satz %1$d · Ziel %2$d Wdh."
   },
   "watch_enter_actual_reps": {
-   "text": "Echte Wdh. eingeben",
+   "text": "Tatsächliche Wdh. eingeben",
    "srcHash": "65d17839"
   },
   "watch_conflict_title": {
@@ -945,7 +949,7 @@
    "srcHash": "5805b320"
   },
   "watch_hr_none": {
-   "text": "Kein Puls",
+   "text": "Keine Pulsdaten",
    "srcHash": "45f06145"
   },
   "watch_pr_heaviest": {
@@ -953,7 +957,7 @@
    "srcHash": "5ea9b236"
   },
   "watch_pr_same_weight_reps": {
-   "text": "Mehr Wdh. bei Gewicht",
+   "text": "Wdh.-Rekord bei gleichem Gew.",
    "srcHash": "8ed8939a"
   },
   "watch_pr_e1rm": {
@@ -994,7 +998,8 @@
   },
   "watch_pr_reps_desc": {
    "text": "Wdh.-Rekord, %1$s %2$d, vorher %3$d, %4$s",
-   "srcHash": "939eccc8"
+   "srcHash": "939eccc8",
+   "one": "Wdh.-Rekord, %1$s %2$d, vorher %3$d, %4$s"
   },
   "watch_open_on_phone": {
    "text": "Details am Handy",
@@ -1029,8 +1034,9 @@
    "srcHash": "d9de4dc3"
   },
   "watch_calib_goal": {
-   "text": "Kalibrieren · %1$d Wdh.",
-   "srcHash": "47220ffa"
+   "text": "Kalibr. · Ziel %1$d Wdh.",
+   "srcHash": "47220ffa",
+   "one": "Kalibr. · Ziel %1$d Wdh."
   },
   "watch_calib_slow": {
    "text": "Langsam wie gewohnt",
@@ -1054,7 +1060,8 @@
   },
   "watch_calib_diff": {
    "text": "%1$d Wdh. Abweichung",
-   "srcHash": "fac0c8c4"
+   "srcHash": "fac0c8c4",
+   "one": "%1$d Wdh. Abweichung"
   },
   "watch_calib_check_phone": {
    "text": "Ergebnis am Handy",
@@ -1177,7 +1184,7 @@
    "srcHash": "5336e811"
   },
   "watch_probe_exit_resource": {
-   "text": "Zu viele Ressourcen",
+   "text": "Zu hoher Ressourcenverbrauch",
    "srcHash": "e9598992"
   },
   "watch_probe_exit_user": {
@@ -1381,11 +1388,11 @@
    "srcHash": "d98ee930"
   },
   "ota_sum_installing": {
-   "text": "Installiert · Version folgt",
+   "text": "Installation läuft · Versionsprüfung ausstehend",
    "srcHash": "53b225a6"
   },
   "ota_sum_queued": {
-   "text": "Warte auf Netz",
+   "text": "Warte auf Netz oder Auftragsstart",
    "srcHash": "1ead82a0"
   },
   "ota_sum_checking": {
@@ -1578,7 +1585,8 @@
   },
   "notif_title_set_reps": {
    "text": "%1$d/%2$d Wdh.",
-   "srcHash": "9ed54740"
+   "srcHash": "9ed54740",
+   "one": "%1$d/%2$d Wdh."
   },
   "notif_title_rest_done": {
    "text": "%1$s %2$s fertig · %3$s",
@@ -1589,7 +1597,7 @@
    "srcHash": "e7a47d27"
   },
   "notif_next_set": {
-   "text": "Nächste %1$sSatz %2$d %3$s",
+   "text": "Als Nächstes: %1$sSatz %2$d %3$s",
    "srcHash": "7dad6419"
   },
   "notif_rest_end_finishes": {
@@ -1625,7 +1633,7 @@
    "srcHash": "d91d0dc7"
   },
   "wear_capture_load_failed": {
-   "text": "Uhrdaten nicht geladen. Verbinden und erneut",
+   "text": "Uhrdaten konnten nicht geladen werden. Verbinden und erneut versuchen",
    "srcHash": "711b25b4"
   },
   "capture_only_prep_recorded": {
@@ -1685,7 +1693,7 @@
    "srcHash": "78c8f11d"
   },
   "home_days_since_routine": {
-   "text": "Am längsten pausiert",
+   "text": "Tage seit letztem Training",
    "srcHash": "53309827"
   },
   "home_no_record": {
@@ -1817,7 +1825,7 @@
    "srcHash": "765286d7"
   },
   "library_empty_frequent": {
-   "text": "Mehrfach trainierte Übungen erscheinen hier.",
+   "text": "Hier stehen Übungen, die du mehr als zweimal gemacht hast.",
    "srcHash": "a6f407ee"
   },
   "library_empty_recent": {
@@ -2122,7 +2130,8 @@
   },
   "workout_heading_plan": {
    "text": "Plan · %1$d Sätze",
-   "srcHash": "7617004b"
+   "srcHash": "7617004b",
+   "one": "Plan · %1$d Satz"
   },
   "workout_heading_rest_after_set": {
    "text": "Pause nach Satz %1$s",
@@ -2130,10 +2139,11 @@
   },
   "workout_heading_completed_sets": {
    "text": "%1$d / %2$d Sätze fertig",
-   "srcHash": "764fc0e6"
+   "srcHash": "764fc0e6",
+   "one": "%1$d / %2$d Satz fertig"
   },
   "workout_heading_prep_warmup": {
-   "text": "Aufwärmen bereit",
+   "text": "Bereit zum Aufwärmen",
    "srcHash": "6878260b"
   },
   "workout_heading_prep_set": {
@@ -2405,24 +2415,25 @@
    "srcHash": "5a019fe3"
   },
   "summary_prev_same_cond_delta": {
-   "text": "Zum letzten gleichen Aufbau %1$s kg · Arbeitssätze",
+   "text": "Zum letzten Training unter gleichen Bedingungen %1$s kg · Arbeitssätze",
    "srcHash": "152545ae"
   },
   "summary_prev_same_cond_none": {
-   "text": "Kein früherer Eintrag mit gleichem Aufbau",
+   "text": "Kein früherer Eintrag unter gleichen Bedingungen",
    "srcHash": "9c02d4e4"
   },
   "summary_set_count_changed": {
-   "text": "Andere Satzzahl · mehr Volumen allein ist kein Fortschritt",
+   "text": "Andere Arbeitssatzzahl · mehr Volumen allein bedeutet keinen Fortschritt",
    "srcHash": "ba4ac6f7"
   },
   "summary_same_weight_delta": {
-   "text": "%1$s kg · gleiche Sätze: %2$d → %3$d Wdh. (%4$s)",
+   "text": "%1$s kg · gleiche Satzzahl: %2$d → %3$d Wdh. (%4$s)",
    "srcHash": "7918b371"
   },
   "summary_same_reps_delta": {
    "text": "%1$d Wdh. · Gewicht %2$s → %3$s kg",
-   "srcHash": "c60cb982"
+   "srcHash": "c60cb982",
+   "one": "%1$d Wdh. · Gewicht %2$s → %3$s kg"
   },
   "summary_set_line": {
    "text": "Satz %1$d · %2$s%3$s",
@@ -2474,11 +2485,13 @@
   },
   "live_reps_done_suffix": {
    "text": " fertig",
-   "srcHash": "2ab0aba9"
+   "srcHash": "2ab0aba9",
+   "one": " fertig"
   },
   "live_reps_target_suffix": {
    "text": "/%1$d Wdh.",
-   "srcHash": "5b9984b5"
+   "srcHash": "5b9984b5",
+   "one": "/%1$d Wdh."
   },
   "manual_count_hint_unilateral": {
    "text": "0 für nicht trainierte Seite.",
@@ -2490,10 +2503,11 @@
   },
   "manual_count_set_target": {
    "text": "Satz %1$d%2$s · Ziel %3$d Wdh.",
-   "srcHash": "030bd917"
+   "srcHash": "030bd917",
+   "one": "Satz %1$d%2$s · Ziel %3$d Wdh."
   },
   "manual_count_placeholder": {
-   "text": "Echte Wdh.",
+   "text": "Tatsächliche Wdh.",
    "srcHash": "725ab01b"
   },
   "manual_count_submit_entered": {
@@ -2502,7 +2516,8 @@
   },
   "manual_count_submit_target_one": {
    "text": "Ziel %1$d Wdh. eintragen",
-   "srcHash": "c42922be"
+   "srcHash": "c42922be",
+   "one": "Ziel %1$d Wdh. eintragen"
   },
   "manual_count_submit_target_all": {
    "text": "Alle mit Ziel-Wdh.",
@@ -2617,11 +2632,11 @@
    "srcHash": "5eac5d32"
   },
   "prog_reason_below_min": {
-   "text": "Gewicht halten, in jedem Satz das Minimum schaffen",
+   "text": "Gewicht halten, in jedem Arbeitssatz das Minimum schaffen",
    "srcHash": "e9022575"
   },
   "prog_reason_add_rep": {
-   "text": "Mit diesem Gewicht nur 1 Wdh. mehr",
+   "text": "Mit diesem Gewicht insgesamt nur 1 Wdh. mehr",
    "srcHash": "f52cf0e3"
   },
   "rest_reason_hr_high": {
@@ -2769,7 +2784,7 @@
    "srcHash": "3a636774"
   },
   "rest_heavy": {
-   "text": "Schwere Sätze",
+   "text": "Pause bei schweren Sätzen",
    "srcHash": "12baa31d"
   },
   "rest_long": {
@@ -3062,7 +3077,8 @@
   },
   "records_duration_sets": {
    "text": "%1$d Min. · %2$d Sätze",
-   "srcHash": "f02a6139"
+   "srcHash": "f02a6139",
+   "one": "%1$d Min. · %2$d Satz"
   },
   "stats_count_workouts": {
    "text": "%1$s×",
@@ -3074,7 +3090,8 @@
   },
   "stats_count_sets": {
    "text": "%1$s Sätze",
-   "srcHash": "c5144b4c"
+   "srcHash": "c5144b4c",
+   "one": "%1$s Satz"
   },
   "stats_recent_days": {
    "text": "Letzte %1$d Tage",
@@ -3150,7 +3167,8 @@
   },
   "stats_pr_reps": {
    "text": "+%1$d Wdh.",
-   "srcHash": "32ed58ea"
+   "srcHash": "32ed58ea",
+   "one": "+%1$d Wdh."
   },
   "stats_pr_volume": {
    "text": "+%1$skg·Wdh.",
@@ -3314,11 +3332,13 @@
   },
   "result_pr_count": {
    "text": "%1$d Rekorde",
-   "srcHash": "2b53d10d"
+   "srcHash": "2b53d10d",
+   "one": "%1$d Rekord"
   },
   "result_exercise_best": {
    "text": "%1$d Sätze · Top %2$s",
-   "srcHash": "4fed714c"
+   "srcHash": "4fed714c",
+   "one": "%1$d Satz · Top %2$s"
   },
   "result_tempo_per_rep": {
    "text": " %1$s/Wdh.",
@@ -3326,7 +3346,8 @@
   },
   "result_export_overview": {
    "text": "%1$d Min. · %2$skg · %3$d Sätze",
-   "srcHash": "372ae3b5"
+   "srcHash": "372ae3b5",
+   "one": "%1$d Min. · %2$skg · %3$d Satz"
   },
   "result_previous": {
    "text": "Vorher",
@@ -3369,7 +3390,7 @@
    "srcHash": "70c613f4"
   },
   "result_muscle_compare_unavailable": {
-   "text": " · kein Vergleich",
+   "text": " · Intensität nicht vergleichbar",
    "srcHash": "2f777b04"
   },
   "result_muscle_new": {
@@ -3446,11 +3467,13 @@
   },
   "result_photo_volume_sets": {
    "text": "%1$skg · %2$d Sätze",
-   "srcHash": "dff536df"
+   "srcHash": "dff536df",
+   "one": "%1$skg · %2$d Satz"
   },
   "result_photo_exercise_sets": {
    "text": "%1$s · %2$d Sätze",
-   "srcHash": "947af3d5"
+   "srcHash": "947af3d5",
+   "one": "%1$s · %2$d Satz"
   },
   "result_best_set": {
    "text": "Bester Satz",
@@ -3577,7 +3600,7 @@
    "srcHash": "7a202c8a"
   },
   "record_carry_save_failed": {
-   "text": "Einstellung nicht geändert",
+   "text": "Einstellung zum Speichern im Plan konnte nicht geändert werden",
    "srcHash": "0cd5132b"
   },
   "record_edit_action": {
@@ -3653,7 +3676,7 @@
    "srcHash": "9d9232b3"
   },
   "settings_calibration_hint": {
-   "text": "Kalibrierte Übungen nach dir zählen, aus = Standard",
+   "text": "Kalibrierte Übungen nach deinen Messdaten zählen, aus = Standard",
    "srcHash": "e5743123"
   },
   "settings_one_arm": {
@@ -3697,11 +3720,11 @@
    "srcHash": "9b69f33c"
   },
   "settings_example_first": {
-   "text": "Erster Tag mit 10 Wdh.",
+   "text": "Erstes Training mit allen 10 Wdh.",
    "srcHash": "774497ee"
   },
   "settings_example_second": {
-   "text": "10 Wdh. zweimal in Folge",
+   "text": "10 Wdh. in zwei Trainings in Folge",
    "srcHash": "f2356a4d"
   },
   "settings_progression_speed": {
@@ -3733,11 +3756,11 @@
    "srcHash": "adaf9daf"
   },
   "speed_slow_hint": {
-   "text": "Nach 3 Zieltagen in Folge mehr Gewicht.",
+   "text": "Gewicht steigern, wenn die Ziel-Wdh. in 3 Trainings in Folge erreicht wurden.",
    "srcHash": "cf5a9a21"
   },
   "speed_normal_hint": {
-   "text": "Nach 2 Zieltagen in Folge mehr Gewicht.",
+   "text": "Gewicht steigern, wenn die Ziel-Wdh. in 2 Trainings in Folge erreicht wurden.",
    "srcHash": "4eb7bb62"
   },
   "speed_fast_hint": {
@@ -3809,7 +3832,7 @@
    "srcHash": "2991f61c"
   },
   "profile_energy": {
-   "text": "Aktivkalorien für Krafttraining mit 8–15 Wdh. schätzen",
+   "text": "Aktivkalorien für Krafttraining mit mehreren Übungen à 8–15 Wdh. schätzen",
    "srcHash": "c4b7f635"
   },
   "profile_energy_note": {
@@ -3833,7 +3856,7 @@
    "srcHash": "c2c4af57"
   },
   "profile_muscle": {
-   "text": "Skelettmuskel (kg, optional)",
+   "text": "Skelettmuskelmasse (kg, optional)",
    "srcHash": "68daa331"
   },
   "profile_goal": {
@@ -3985,7 +4008,7 @@
    "srcHash": "29359639"
   },
   "menu_tip_privacy": {
-   "text": "Daten bleiben auf dem Handy, ohne Login.\nSensoren nur beim Training und Kalibrieren.",
+   "text": "Aufzeichnungen bleiben nur auf diesem Handy, ohne Login.\nSensordaten werden nur beim Training und Kalibrieren aufgezeichnet.",
    "srcHash": "029ec84d"
   },
   "workout_closed_session": {
@@ -4041,7 +4064,7 @@
    "srcHash": "ced36759"
   },
   "exercise_manual_count_note": {
-   "text": "Wdh. am Handy oder an der Uhr eingeben. Vom Handgelenk wird nicht gezählt.",
+   "text": "Tatsächliche Wdh. am Handy oder an der Uhr eingeben. Das Handgelenksignal ermittelt weder Wdh. noch Beinstellung.",
    "srcHash": "a9e073c3"
   },
   "routine_order_saved": {
@@ -4158,7 +4181,8 @@
   },
   "workout_watch_count": {
    "text": "Watch8 · %1$d Wdh. · %2$s",
-   "srcHash": "58900301"
+   "srcHash": "58900301",
+   "one": "Watch8 · %1$d Wdh. · %2$s"
   },
   "workout_watch_heart": {
    "text": "Watch8 verbunden · %1$s",
@@ -4166,11 +4190,13 @@
   },
   "routine_running_detail": {
    "text": "%1$s · %2$d/%3$d Sätze",
-   "srcHash": "2ec3936a"
+   "srcHash": "2ec3936a",
+   "one": "%1$s · %2$d/%3$d Satz"
   },
   "routine_exercise_subtitle": {
    "text": "%2$d Sätze · %3$s · %1$s",
-   "srcHash": "f7464a6d"
+   "srcHash": "f7464a6d",
+   "one": "%2$d Satz · %3$s · %1$s"
   },
   "routine_exercise_deleted": {
    "text": "%1$s gelöscht",
@@ -4241,7 +4267,7 @@
    "srcHash": "393a1734"
   },
   "posture_hint": {
-   "text": "Gib deinen üblichen Griff an, dann wird genauer gezählt. Offen = „Unklar“.",
+   "text": "Gib deinen üblichen Griff oder deine Haltung an, dann wird genauer gezählt. Offen = „Unklar“.",
    "srcHash": "855d0eb2"
   },
   "posture_this": {
@@ -4261,7 +4287,7 @@
    "srcHash": "ca33e841"
   },
   "tempo_intro": {
-   "text": "Standardmäßig aus. Die Uhr meldet sich, wenn du mehrfach außerhalb liegst. Gilt für neue Sätze mit geprüfter eigener Messung.",
+   "text": "Standardmäßig aus. Die Uhr meldet sich bei mehreren Wdh. in Folge außerhalb des Bereichs. Gilt für neue Sätze mit geprüfter persönlicher Messung.",
    "srcHash": "41b3e4d1"
   },
   "tempo_alert": {
@@ -4269,7 +4295,7 @@
    "srcHash": "5ad15df1"
   },
   "tempo_range_hint": {
-   "text": "Zeiten in Sekunden. Leere Felder melden nichts. Keine Vorgabe und keine Haltungsnote.",
+   "text": "Zeitbereiche in Sekunden eingeben. Leere Felder deaktivieren den Hinweis. Die Zielzeit ist keine Trainingsvorgabe oder Haltungsbewertung.",
    "srcHash": "0200e047"
   },
   "tempo_rep": {
@@ -4309,7 +4335,7 @@
    "srcHash": "e680dc8b"
   },
   "tempo_save": {
-   "text": "Ab nächstem Satz speichern",
+   "text": "Speichern · gilt ab nächstem neuen Satz",
    "srcHash": "329f16d9"
   },
   "tempo_back_settings": {
@@ -4370,7 +4396,8 @@
   },
   "rec_more_sets": {
    "text": "+%1$d weitere Sätze",
-   "srcHash": "4a3730bc"
+   "srcHash": "4a3730bc",
+   "one": "+%1$d weiterer Satz"
   },
   "rec_none_title": {
    "text": "Noch keine fertigen Einträge",

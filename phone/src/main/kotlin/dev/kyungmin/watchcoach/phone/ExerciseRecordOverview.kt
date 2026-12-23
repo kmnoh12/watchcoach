@@ -13,14 +13,14 @@ internal data class ExerciseRecordOverview(val records: List<Pair<String, String
                 .sortedWith(compareByDescending<Pair<ExerciseLog, List<LoggedSet>>> { it.first.epochDay }.thenByDescending { it.first.startedAtMs })
             val sets = rows.flatMap { it.second }
             fun result(set: LoggedSet) = set.weightKg?.let { it.toString().removeSuffix(".0") + "kg × " }.orEmpty() +
-                (if (hold) HoldExercise.time(requireNotNull(set.durationSeconds)) else context.getString(R.string.unit_reps_format, set.reps)) + (if (set.isWarmup) context.getString(R.string.rec_warmup_suffix) else "")
+                (if (hold) HoldExercise.time(requireNotNull(set.durationSeconds)) else context.countText(R.plurals.count_reps, set.reps)) + (if (set.isWarmup) context.getString(R.string.rec_warmup_suffix) else "")
             return ExerciseRecordOverview(
                 rows.take(3).map { (log, done) -> LocalDate.ofEpochDay(log.epochDay).toString() to
-                    (done.take(5).joinToString("\n", transform = ::result) + if (done.size > 5) "\n" + context.getString(R.string.rec_more_sets, done.size - 5) else "") }
+                    (done.take(5).joinToString("\n", transform = ::result) + if (done.size > 5) "\n" + context.countText(R.plurals.rec_more_sets, done.size - 5) else "") }
                     .ifEmpty { listOf(context.getString(R.string.rec_none_title) to context.getString(R.string.rec_none_body)) },
                 listOf(context.getString(R.string.rec_days_value, rows.map { it.first.epochDay }.distinct().size) to context.getString(R.string.rec_days_trained),
-                    context.getString(R.string.rec_sets_value, sets.size) to context.getString(R.string.rec_sets_done),
-                    (if (hold) HoldExercise.time(sets.sumOf { it.durationSeconds ?: 0 }) else context.getString(R.string.unit_reps_format, sets.sumOf { it.reps })) to context.getString(if (hold) R.string.rec_total_time else R.string.rec_total_reps),
+                    context.countText(R.plurals.count_sets, sets.size) to context.getString(R.string.rec_sets_done),
+                    (if (hold) HoldExercise.time(sets.sumOf { it.durationSeconds ?: 0 }) else context.countText(R.plurals.count_reps, sets.sumOf { it.reps })) to context.getString(if (hold) R.string.rec_total_time else R.string.rec_total_reps),
                     (rows.firstOrNull()?.first?.epochDay?.let { LocalDate.ofEpochDay(it).toString() } ?: "—") to context.getString(R.string.rec_last)))
         }
     }

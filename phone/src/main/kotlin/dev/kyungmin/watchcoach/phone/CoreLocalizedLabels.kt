@@ -48,7 +48,7 @@ object CoreLocalizedLabels {
         return weight + if (set.exerciseKind == ExerciseKind.HOLD) {
             set.durationSeconds?.let(HoldExercise::time) ?: ctx.getString(R.string.hold_time_unentered)
         } else {
-            set.performedReps?.let { ctx.getString(R.string.unit_reps_format, it) }
+            set.performedReps?.let { ctx.countText(R.plurals.count_reps, it) }
                 ?: ctx.getString(R.string.notif_reps_unentered)
         }
     }

@@ -17,7 +17,7 @@
     <string name="watch_calib_sensor">センサー</string>
     <string name="watch_calib_slow">いつも通りゆっくり</string>
     <string name="watch_calib_title">補正</string>
-    <string name="watch_cancel">取消</string>
+    <string name="watch_cancel">キャンセル</string>
     <string name="watch_capture_recovery">センサー記録の復旧が必要</string>
     <string name="watch_check_active_on_phone">スマホで実行中のワークアウトを確認</string>
     <string name="watch_check_link_retry">接続を確認して再タップ</string>
@@ -47,8 +47,8 @@
     <string name="watch_enter_reps">回数を入力</string>
     <string name="watch_enter_reps_on_phone">スマホで回数入力</string>
     <string name="watch_finish_set_with_reps">%1$d回でセット完了</string>
-    <string name="watch_free_workout">フリー運動</string>
-    <string name="watch_hold_wrist_still">手首を止めてください</string>
+    <string name="watch_free_workout">フリートレーニング</string>
+    <string name="watch_hold_wrist_still">手首を動かさないでください</string>
     <string name="watch_hr_none">心拍データなし</string>
     <string name="watch_hr_zone">ゾーン%1$d</string>
     <string name="watch_hr_zone_none">心拍ゾーンなし</string>
@@ -72,7 +72,7 @@
     <string name="watch_other_leg">反対の脚</string>
     <string name="watch_other_side_manual">%1$s · 手入力</string>
     <string name="watch_over_target">目標超え</string>
-    <string name="watch_pause">停止</string>
+    <string name="watch_pause">一時停止</string>
     <string name="watch_paused">一時停止</string>
     <string name="watch_pr_e1rm">推定1RM更新</string>
     <string name="watch_pr_heaviest">最高重量を更新</string>
@@ -108,8 +108,8 @@
     <string name="watch_probe_last_exit">前回終了 %1$s · %2$s\n%3$s</string>
     <string name="watch_probe_min_interval">\n最小周期 %1$d/%2$dµs</string>
     <string name="watch_probe_no_exit">前回の終了記録なし</string>
-    <string name="watch_probe_no_phone">接続中のスマホなし</string>
-    <string name="watch_probe_notif_text">センサーをスマホへ送信中</string>
+    <string name="watch_probe_no_phone">スマホ未接続</string>
+    <string name="watch_probe_notif_text">センサーデータをスマホへ送信中</string>
     <string name="watch_probe_notif_title">WatchCoach 計測</string>
     <string name="watch_probe_ongoing">WatchCoach 計測中</string>
     <string name="watch_probe_rates">加速度 %1$.0fHz · ジャイロ %2$.0fHz\n</string>
@@ -128,7 +128,7 @@
     <string name="watch_requesting_phone">スマホに要求中</string>
     <string name="watch_reselect_routine">スマホでルーティンを選び直してください</string>
     <string name="watch_rest">休憩</string>
-    <string name="watch_rest_paused">休憩 · 停止中</string>
+    <string name="watch_rest_paused">休憩 · 一時停止中</string>
     <string name="watch_rest_time">休憩 %1$s</string>
     <string name="watch_resume">再開</string>
     <string name="watch_resume_on_phone">スマホで再開できます</string>
@@ -151,8 +151,8 @@
     <string name="watch_swipe_up_reps">上へ · 回数記録</string>
     <string name="watch_target_reps_slash">/ %1$d回</string>
     <string name="watch_tempo_alert">%1$s %2$s秒 · 目標より%3$s</string>
-    <string name="watch_tempo_concentric">挙上局面</string>
-    <string name="watch_tempo_eccentric">下降局面</string>
+    <string name="watch_tempo_concentric">短縮局面</string>
+    <string name="watch_tempo_eccentric">伸張局面</string>
     <string name="watch_tempo_faster">速い</string>
     <string name="watch_tempo_muted">このセットのテンポ通知オフ</string>
     <string name="watch_tempo_rep">1回</string>
@@ -175,5 +175,29 @@
     </plurals>
     <plurals name="count_sets">
         <item quantity="other">%1$dセット</item>
+    </plurals>
+    <plurals name="home_week_count">
+        <item quantity="other">%1$d回</item>
+    </plurals>
+    <plurals name="watch_calib_compare">
+        <item quantity="other">補正比較 · %1$d回</item>
+    </plurals>
+    <plurals name="watch_calib_diff">
+        <item quantity="other">%1$d回の差</item>
+    </plurals>
+    <plurals name="watch_calib_goal">
+        <item quantity="other">補正 · 目標%1$d回</item>
+    </plurals>
+    <plurals name="watch_finish_set_with_reps">
+        <item quantity="other">%1$d回でセット完了</item>
+    </plurals>
+    <plurals name="watch_manual_dialog_title">
+        <item quantity="other">%1$dセット · 目標%2$d回</item>
+    </plurals>
+    <plurals name="watch_pr_reps_desc">
+        <item quantity="other">回数更新、%1$s %2$d回、前回%3$d回、%4$s</item>
+    </plurals>
+    <plurals name="watch_target_reps_slash">
+        <item quantity="other">/ %1$d回</item>
     </plurals>
 </resources>

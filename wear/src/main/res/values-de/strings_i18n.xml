@@ -6,11 +6,11 @@
     <string name="watch_apply">OK</string>
     <string name="watch_auto_count">Automatisch</string>
     <string name="watch_calib_check_phone">Ergebnis am Handy</string>
-    <string name="watch_calib_compare">Kalibriervergleich · %1$d Wdh.</string>
+    <string name="watch_calib_compare">Abgleich · %1$d Wdh.</string>
     <string name="watch_calib_confirmed">Bestätigt</string>
     <string name="watch_calib_diff">%1$d Wdh. Abweichung</string>
     <string name="watch_calib_done">Kalibriert</string>
-    <string name="watch_calib_goal">Kalibrieren · %1$d Wdh.</string>
+    <string name="watch_calib_goal">Kalibr. · Ziel %1$d Wdh.</string>
     <string name="watch_calib_hold_still">Startposition ruhig halten</string>
     <string name="watch_calib_match">Passt</string>
     <string name="watch_calib_phone_camera">Handykamera nimmt auf</string>
@@ -43,25 +43,25 @@
     <string name="watch_edit_set_sub">Satz %1$d ändern</string>
     <string name="watch_edit_weight_prefix">Gewicht %1$s</string>
     <string name="watch_elapsed_label">Dauer</string>
-    <string name="watch_enter_actual_reps">Echte Wdh. eingeben</string>
+    <string name="watch_enter_actual_reps">Tatsächliche Wdh. eingeben</string>
     <string name="watch_enter_reps">Wdh. eingeben</string>
     <string name="watch_enter_reps_on_phone">Wdh. am Handy</string>
     <string name="watch_finish_set_with_reps">Satz mit %1$d Wdh. fertig</string>
     <string name="watch_free_workout">Freies Training</string>
     <string name="watch_hold_wrist_still">Handgelenk ruhig halten</string>
-    <string name="watch_hr_none">Kein Puls</string>
+    <string name="watch_hr_none">Keine Pulsdaten</string>
     <string name="watch_hr_zone">Zone %1$d</string>
     <string name="watch_hr_zone_none">Keine Pulszone</string>
     <string name="watch_idle">Warten auf Training</string>
     <string name="watch_jog_hold_desc">Gehalten: %1$s</string>
     <string name="watch_jog_left_10s_desc">Noch %1$s · 10 s ändern</string>
     <string name="watch_jog_rest_10s_desc">Pause um 10 s ändern</string>
-    <string name="watch_just_finished_set">Satz %1$d eben</string>
+    <string name="watch_just_finished_set">Satz %1$d fertig</string>
     <string name="watch_just_finished_set_generic">Letzter Satz</string>
     <string name="watch_long_press_resume">Lange drücken: weiter</string>
     <string name="watch_manual_dialog_title">Satz %1$d · Ziel %2$d Wdh.</string>
     <string name="watch_manual_entry">Manuell</string>
-    <string name="watch_next_set">Nächster: Satz %1$d</string>
+    <string name="watch_next_set">Nächster Satz: %1$d</string>
     <string name="watch_no_recent">Noch keine Einträge</string>
     <string name="watch_notif_channel">WatchCoach Uhrtraining</string>
     <string name="watch_notif_working">Im Training</string>
@@ -72,7 +72,7 @@
     <string name="watch_other_leg">Anderes Bein</string>
     <string name="watch_other_side_manual">%1$s · manuell</string>
     <string name="watch_over_target">Über Ziel</string>
-    <string name="watch_pause">Stopp</string>
+    <string name="watch_pause">Pause</string>
     <string name="watch_paused">Pausiert</string>
     <string name="watch_pr_e1rm">Neues gesch. 1RM</string>
     <string name="watch_pr_heaviest">Neuer Gewichtsrekord</string>
@@ -80,7 +80,7 @@
     <string name="watch_pr_reps_desc">Wdh.-Rekord, %1$s %2$d, vorher %3$d, %4$s</string>
     <string name="watch_pr_reps_prev">Vorher %1$d · +%2$d</string>
     <string name="watch_pr_reps_title">Wdh.-Rekord</string>
-    <string name="watch_pr_same_weight_reps">Mehr Wdh. bei Gewicht</string>
+    <string name="watch_pr_same_weight_reps">Wdh.-Rekord bei gleichem Gew.</string>
     <string name="watch_pr_volume">Volumenrekord</string>
     <string name="watch_prepare_next_set">Auf nächsten Satz vorbereiten</string>
     <string name="watch_previous">Vorher</string>
@@ -97,7 +97,7 @@
     <string name="watch_probe_exit_native_crash">Nativer Absturz</string>
     <string name="watch_probe_exit_other">Sonstiger Systemgrund</string>
     <string name="watch_probe_exit_perm">Berechtigung geändert</string>
-    <string name="watch_probe_exit_resource">Zu viele Ressourcen</string>
+    <string name="watch_probe_exit_resource">Zu hoher Ressourcenverbrauch</string>
     <string name="watch_probe_exit_self">App hat sich beendet</string>
     <string name="watch_probe_exit_signaled">Durch Systemsignal beendet</string>
     <string name="watch_probe_exit_stop">Zwangsstopp</string>
@@ -130,7 +130,7 @@
     <string name="watch_rest">Pause</string>
     <string name="watch_rest_paused">Pause · angehalten</string>
     <string name="watch_rest_time">Pause %1$s</string>
-    <string name="watch_resume">Start</string>
+    <string name="watch_resume">Weiter</string>
     <string name="watch_resume_on_phone">Am Handy fortsetzbar</string>
     <string name="watch_routine_arms_legs">Arme &amp; Beine</string>
     <string name="watch_routine_back_biceps">Rücken &amp; Bizeps</string>
@@ -141,7 +141,7 @@
     <string name="watch_set_done_title">Satz %1$d fertig</string>
     <string name="watch_set_done_with_ex">%1$s · Satz %2$d fertig</string>
     <string name="watch_set_number">Satz %1$d</string>
-    <string name="watch_skip">Weiter</string>
+    <string name="watch_skip">Überspr.</string>
     <string name="watch_skip_other_side">%1$s auslassen</string>
     <string name="watch_stat_avg_hr">Ø Puls</string>
     <string name="watch_stat_sets">Sätze</string>
@@ -179,5 +179,37 @@
     <plurals name="count_sets">
         <item quantity="one">%1$d Satz</item>
         <item quantity="other">%1$d Sätze</item>
+    </plurals>
+    <plurals name="home_week_count">
+        <item quantity="one">%1$d Training</item>
+        <item quantity="other">%1$d Trainings</item>
+    </plurals>
+    <plurals name="watch_calib_compare">
+        <item quantity="one">Abgleich · %1$d Wdh.</item>
+        <item quantity="other">Abgleich · %1$d Wdh.</item>
+    </plurals>
+    <plurals name="watch_calib_diff">
+        <item quantity="one">%1$d Wdh. Abweichung</item>
+        <item quantity="other">%1$d Wdh. Abweichung</item>
+    </plurals>
+    <plurals name="watch_calib_goal">
+        <item quantity="one">Kalibr. · Ziel %1$d Wdh.</item>
+        <item quantity="other">Kalibr. · Ziel %1$d Wdh.</item>
+    </plurals>
+    <plurals name="watch_finish_set_with_reps">
+        <item quantity="one">Satz mit %1$d Wdh. fertig</item>
+        <item quantity="other">Satz mit %1$d Wdh. fertig</item>
+    </plurals>
+    <plurals name="watch_manual_dialog_title">
+        <item quantity="one">Satz %1$d · Ziel %2$d Wdh.</item>
+        <item quantity="other">Satz %1$d · Ziel %2$d Wdh.</item>
+    </plurals>
+    <plurals name="watch_pr_reps_desc">
+        <item quantity="one">Wdh.-Rekord, %1$s %2$d, vorher %3$d, %4$s</item>
+        <item quantity="other">Wdh.-Rekord, %1$s %2$d, vorher %3$d, %4$s</item>
+    </plurals>
+    <plurals name="watch_target_reps_slash">
+        <item quantity="one">/ %1$d Wdh.</item>
+        <item quantity="other">/ %1$d Wdh.</item>
     </plurals>
 </resources>

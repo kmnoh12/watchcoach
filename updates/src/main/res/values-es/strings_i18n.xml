@@ -16,7 +16,7 @@
     <string name="ota_err_no_confirm_screen">No hay pantalla de confirmación</string>
     <string name="ota_err_save_failed">No se pudo guardar el archivo</string>
     <string name="ota_err_server_status">El servidor respondió %1$d</string>
-    <string name="ota_err_wrong_app_version">App o versión no coincide</string>
+    <string name="ota_err_wrong_app_version">La app o su versión no coincide</string>
     <string name="ota_err_wrong_device_url">Dirección no válida para el equipo</string>
     <string name="ota_headline_checking">Buscando actualizaciones</string>
     <string name="ota_headline_failed">No se pudo actualizar</string>
@@ -26,7 +26,7 @@
     <string name="ota_headline_ready">Actualización lista</string>
     <string name="ota_headline_ready_version">Actualización %1$s lista</string>
     <string name="ota_headline_up_to_date">Estás al día</string>
-    <string name="ota_idle_phone">Comprueba móvil y reloj</string>
+    <string name="ota_idle_phone">Busca actualizaciones del móvil y del reloj</string>
     <string name="ota_idle_watch">Busca actualizaciones en el móvil</string>
     <string name="ota_msg_download_verified">Descarga verificada</string>
     <string name="ota_msg_downloading">Descargando</string>
@@ -65,7 +65,7 @@
     <string name="ota_sum_checking">Comprobando versión</string>
     <string name="ota_sum_installed">Instalada (%1$s)</string>
     <string name="ota_sum_installing">Instalando · esperando versión</string>
-    <string name="ota_sum_queued">Esperando red</string>
+    <string name="ota_sum_queued">Esperando red o inicio de la tarea</string>
     <string name="ota_sum_up_to_date">Al día (%1$s)</string>
     <string name="ota_sum_user_action">Falta confirmar</string>
     <string name="ota_sum_waiting_reply">Esperando · pedido guardado</string>

@@ -127,7 +127,7 @@
     <string name="exercise_count_kind">Nach Wdh.</string>
     <string name="exercise_custom_add">Eigene Übung anlegen</string>
     <string name="exercise_info">Übungsinfo</string>
-    <string name="exercise_manual_count_note">Wdh. am Handy oder an der Uhr eingeben. Vom Handgelenk wird nicht gezählt.</string>
+    <string name="exercise_manual_count_note">Tatsächliche Wdh. am Handy oder an der Uhr eingeben. Das Handgelenksignal ermittelt weder Wdh. noch Beinstellung.</string>
     <string name="exercise_name">Übungsname</string>
     <string name="exercise_record_type">Erfassung</string>
     <string name="exercise_time_kind">Nach Zeit</string>
@@ -145,7 +145,7 @@
     <string name="grip_underhand">Untergriff</string>
     <string name="grip_wide">Weit</string>
     <string name="hold_time_unentered">Zeit offen</string>
-    <string name="home_days_since_routine">Am längsten pausiert</string>
+    <string name="home_days_since_routine">Tage seit letztem Training</string>
     <string name="home_free_workout">Freies Training</string>
     <string name="home_last_week">Letzte Woche</string>
     <string name="home_my_routines">Meine Pläne</string>
@@ -177,11 +177,11 @@
     <string name="lib_group_back_extension">Rückenstrecken</string>
     <string name="lib_group_back_hinge">Rücken &amp; Hüftbeuge</string>
     <string name="lib_group_barbell_bench_press">Langhantel-Bankdrücken</string>
-    <string name="lib_group_barbell_bodyweight_row">Langhantel- &amp; Körperrudern</string>
+    <string name="lib_group_barbell_bodyweight_row">Langhantel &amp; Eigengewichtsrudern</string>
     <string name="lib_group_barbell_ez_curl">Langhantel- &amp; SZ-Curl</string>
     <string name="lib_group_barbell_overhead_press">Langhantel-Überkopfdrücken</string>
     <string name="lib_group_barbell_row">Langhantelrudern</string>
-    <string name="lib_group_barbell_squat_variations">Kniebeuge-Varianten</string>
+    <string name="lib_group_barbell_squat_variations">Langhantel-Kniebeugenvarianten</string>
     <string name="lib_group_cable_curl">Kabelcurl</string>
     <string name="lib_group_cable_row">Kabelrudern</string>
     <string name="lib_group_calf">Waden</string>
@@ -251,7 +251,7 @@
     <string name="lib_group_side_raise">Seitheben</string>
     <string name="lib_group_sit_up">Sit-ups</string>
     <string name="lib_group_skullcrusher">Skull Crusher</string>
-    <string name="lib_group_skullcrusher_extension">Skull Crusher &amp; Strecken</string>
+    <string name="lib_group_skullcrusher_extension">Skull Crusher &amp; Trizepsstrecken</string>
     <string name="lib_group_smith_bench_press">Multipresse-Bankdrücken</string>
     <string name="lib_group_split_lateral_squat">Split- &amp; Seitkniebeuge</string>
     <string name="lib_group_squat">Kniebeuge</string>
@@ -261,7 +261,7 @@
     <string name="lib_group_upright_row">Aufrechtes Rudern</string>
     <string name="lib_group_vertical_pull">Vertikales Ziehen</string>
     <string name="library_empty_favorite">Übung lange drücken, dann erscheint sie hier.</string>
-    <string name="library_empty_frequent">Mehrfach trainierte Übungen erscheinen hier.</string>
+    <string name="library_empty_frequent">Hier stehen Übungen, die du mehr als zweimal gemacht hast.</string>
     <string name="library_empty_recent">Nach dem Training erscheinen sie hier.</string>
     <string name="library_empty_search">Nichts gefunden. Suche oder Filter ändern.</string>
     <string name="library_mode_custom">Eigene</string>
@@ -282,7 +282,7 @@
     <string name="live_wrist_steady">Handgelenk wird geprüft</string>
     <string name="manual_count_hint_unilateral">0 für nicht trainierte Seite.</string>
     <string name="manual_count_hint_zero">Auch 0 Wdh. möglich.</string>
-    <string name="manual_count_placeholder">Echte Wdh.</string>
+    <string name="manual_count_placeholder">Tatsächliche Wdh.</string>
     <string name="manual_count_set_target">Satz %1$d%2$s · Ziel %3$d Wdh.</string>
     <string name="manual_count_submit_entered">Mit Eingabe abschließen</string>
     <string name="manual_count_submit_target_all">Alle mit Ziel-Wdh.</string>
@@ -302,7 +302,7 @@
     <string name="menu_phone">Handy</string>
     <string name="menu_right">Rechts</string>
     <string name="menu_tip_calibration">Vorher kalibrieren, dann wird\nnach deiner Bewegung gezählt.</string>
-    <string name="menu_tip_privacy">Daten bleiben auf dem Handy, ohne Login.\nSensoren nur beim Training und Kalibrieren.</string>
+    <string name="menu_tip_privacy">Aufzeichnungen bleiben nur auf diesem Handy, ohne Login.\nSensordaten werden nur beim Training und Kalibrieren aufgezeichnet.</string>
     <string name="menu_tip_wearing">Uhr fest tragen, dann liest\nder Sensor genauer.</string>
     <string name="menu_title">Menü</string>
     <string name="menu_unchecked">Ungeprüft</string>
@@ -350,7 +350,7 @@
     <string name="notif_action_start_now">Jetzt starten</string>
     <string name="notif_break_prep">Bereit</string>
     <string name="notif_break_rest">Pause</string>
-    <string name="notif_next_set">Nächste %1$sSatz %2$d %3$s</string>
+    <string name="notif_next_set">Als Nächstes: %1$sSatz %2$d %3$s</string>
     <string name="notif_paused_rest_line">%1$s angehalten · %2$s</string>
     <string name="notif_reps_count">%1$d Wdh.</string>
     <string name="notif_reps_unentered">Wdh. offen</string>
@@ -367,7 +367,7 @@
     <string name="notif_workout_channel_name">WatchCoach Training</string>
     <string name="notif_workout_keeping_watch_connected">Uhrverbindung wird gehalten</string>
     <string name="one_side_other">Andere Seite</string>
-    <string name="posture_hint">Gib deinen üblichen Griff an, dann wird genauer gezählt. Offen = „Unklar“.</string>
+    <string name="posture_hint">Gib deinen üblichen Griff oder deine Haltung an, dann wird genauer gezählt. Offen = „Unklar“.</string>
     <string name="posture_other">Anders</string>
     <string name="posture_q_external_rotation">Start mit Handfläche oben, Unterarm waagerecht?</string>
     <string name="posture_q_lateral_raise">Start mit Armen neben dem Körper?</string>
@@ -386,7 +386,7 @@
     <string name="profile_age">Alter (optional, für Kalorien)</string>
     <string name="profile_back">Zurück</string>
     <string name="profile_constraints">Einschränkungen</string>
-    <string name="profile_energy">Aktivkalorien für Krafttraining mit 8–15 Wdh. schätzen</string>
+    <string name="profile_energy">Aktivkalorien für Krafttraining mit mehreren Übungen à 8–15 Wdh. schätzen</string>
     <string name="profile_energy_note">Für 19–59 Jahre mit Gewicht der letzten 90 Tage, nach Durchschnittswerten. Keine Messung deiner Kalorien.</string>
     <string name="profile_equipment">Geräte &amp; Gewichtsschritte</string>
     <string name="profile_experience">Trainingserfahrung</string>
@@ -397,7 +397,7 @@
     <string name="profile_invalid">Zahlen, Wiegedatum und Trageweise prüfen. Ggf. neu öffnen.</string>
     <string name="profile_load_failed">Profil nicht geöffnet. Daten bleiben erhalten.</string>
     <string name="profile_male">Männlich</string>
-    <string name="profile_muscle">Skelettmuskel (kg, optional)</string>
+    <string name="profile_muscle">Skelettmuskelmasse (kg, optional)</string>
     <string name="profile_optional">Alles freiwillig. Leere Felder werden nicht geschätzt.</string>
     <string name="profile_other">Divers</string>
     <string name="profile_sex">Geschlecht</string>
@@ -410,9 +410,9 @@
     <string name="profile_watch_wearing">Übliche Trageweise</string>
     <string name="profile_weigh_date">Wiegedatum (z. B. 2026-01-31)</string>
     <string name="profile_weight">Gewicht (kg)</string>
-    <string name="prog_reason_add_rep">Mit diesem Gewicht nur 1 Wdh. mehr</string>
+    <string name="prog_reason_add_rep">Mit diesem Gewicht insgesamt nur 1 Wdh. mehr</string>
     <string name="prog_reason_all_top">Alle Arbeitssätze am Ziel</string>
-    <string name="prog_reason_below_min">Gewicht halten, in jedem Satz das Minimum schaffen</string>
+    <string name="prog_reason_below_min">Gewicht halten, in jedem Arbeitssatz das Minimum schaffen</string>
     <string name="prog_reason_bodyweight_add_rep">Eigengewicht: eine Wdh. mehr versuchen</string>
     <string name="rec_days_trained">Trainingstage</string>
     <string name="rec_days_value">%1$d T</string>
@@ -426,7 +426,7 @@
     <string name="rec_total_time">Gesamtzeit</string>
     <string name="rec_warmup_suffix">" · Aufwärmen"</string>
     <string name="record_1rm_change">Gesch. 1RM %1$s → %2$s%3$s</string>
-    <string name="record_carry_save_failed">Einstellung nicht geändert</string>
+    <string name="record_carry_save_failed">Einstellung zum Speichern im Plan konnte nicht geändert werden</string>
     <string name="record_delete">Eintrag löschen</string>
     <string name="record_delete_all_confirm">Alle Einträge löschen?</string>
     <string name="record_delete_all_notice">"Alle Einträge (%1$d) werden gelöscht. "</string>
@@ -489,7 +489,7 @@
     <string name="rest_group_large_hint">Sonst Brust, Rücken, Beine (Brustpresse, Latzug)</string>
     <string name="rest_group_small">Kleine Muskeln</string>
     <string name="rest_group_small_hint">Arme, Schultern, Bauch, Waden usw.</string>
-    <string name="rest_heavy">Schwere Sätze</string>
+    <string name="rest_heavy">Pause bei schweren Sätzen</string>
     <string name="rest_hypertrophy">Muskelaufbau</string>
     <string name="rest_in_progress">Pause läuft</string>
     <string name="rest_keypad_hint_max">Max. %1$d s (%2$s)</string>
@@ -542,7 +542,7 @@
     <string name="result_loading">Training wird geladen</string>
     <string name="result_max_hr">Max. Puls</string>
     <string name="result_more">Mehr</string>
-    <string name="result_muscle_compare_unavailable">" · kein Vergleich"</string>
+    <string name="result_muscle_compare_unavailable">" · Intensität nicht vergleichbar"</string>
     <string name="result_muscle_compared">" (%1$d/%2$d Übungen)"</string>
     <string name="result_muscle_first">" · erstmals"</string>
     <string name="result_muscle_history_unknown">" · Verlauf unklar"</string>
@@ -634,7 +634,7 @@
     <string name="settings_auto_finish">Manuelle Sätze auto-beenden</string>
     <string name="settings_auto_finish_hint">10 s nach letzter Satzdauer mit geschätzten Wdh.</string>
     <string name="settings_calibration">Kalibrierung nutzen</string>
-    <string name="settings_calibration_hint">Kalibrierte Übungen nach dir zählen, aus = Standard</string>
+    <string name="settings_calibration_hint">Kalibrierte Übungen nach deinen Messdaten zählen, aus = Standard</string>
     <string name="settings_default_rest">Standardpause</string>
     <string name="settings_default_rest_group">Standardpause %1$s</string>
     <string name="settings_default_rest_note">Für neue Übungen ohne Verlauf</string>
@@ -644,8 +644,8 @@
     <string name="settings_error_saved">Protokoll gespeichert. ZIP im Chat anhängen.</string>
     <string name="settings_example">Beispiel</string>
     <string name="settings_example_bench">Bankdrücken · Ziel 6–10 Wdh.</string>
-    <string name="settings_example_first">Erster Tag mit 10 Wdh.</string>
-    <string name="settings_example_second">10 Wdh. zweimal in Folge</string>
+    <string name="settings_example_first">Erstes Training mit allen 10 Wdh.</string>
+    <string name="settings_example_second">10 Wdh. in zwei Trainings in Folge</string>
     <string name="settings_example_situation">Wenn</string>
     <string name="settings_next_target">Nächstes Ziel</string>
     <string name="settings_one_arm">Einarmig: nur eine Seite</string>
@@ -666,9 +666,9 @@
     <string name="speed_fast">Schnell</string>
     <string name="speed_fast_hint">Sofort mehr Gewicht, wenn das Ziel steht.</string>
     <string name="speed_normal">Normal</string>
-    <string name="speed_normal_hint">Nach 2 Zieltagen in Folge mehr Gewicht.</string>
+    <string name="speed_normal_hint">Gewicht steigern, wenn die Ziel-Wdh. in 2 Trainings in Folge erreicht wurden.</string>
     <string name="speed_slow">Langsam</string>
-    <string name="speed_slow_hint">Nach 3 Zieltagen in Folge mehr Gewicht.</string>
+    <string name="speed_slow_hint">Gewicht steigern, wenn die Ziel-Wdh. in 3 Trainings in Folge erreicht wurden.</string>
     <string name="state_added">Hinzugefügt</string>
     <string name="state_favorite">Favorit</string>
     <string name="state_off">Aus</string>
@@ -719,13 +719,13 @@
     <string name="summary_measured_spans">Gemessen · Training %1$d / Pause %2$d / Stopp %3$d Min.%4$s</string>
     <string name="summary_missing_conditions">Angaben fehlen · Vergleich nur bei gleichen Eingaben</string>
     <string name="summary_partial_suffix">" · teilweise"</string>
-    <string name="summary_prev_same_cond_delta">Zum letzten gleichen Aufbau %1$s kg · Arbeitssätze</string>
-    <string name="summary_prev_same_cond_none">Kein früherer Eintrag mit gleichem Aufbau</string>
+    <string name="summary_prev_same_cond_delta">Zum letzten Training unter gleichen Bedingungen %1$s kg · Arbeitssätze</string>
+    <string name="summary_prev_same_cond_none">Kein früherer Eintrag unter gleichen Bedingungen</string>
     <string name="summary_removed_exercises">Diesmal ausgelassen · %1$s</string>
     <string name="summary_same_reps_delta">%1$d Wdh. · Gewicht %2$s → %3$s kg</string>
-    <string name="summary_same_weight_delta">%1$s kg · gleiche Sätze: %2$d → %3$d Wdh. (%4$s)</string>
+    <string name="summary_same_weight_delta">%1$s kg · gleiche Satzzahl: %2$d → %3$d Wdh. (%4$s)</string>
     <string name="summary_saved_note">Gespeichert. Die Analyse läuft weiter.</string>
-    <string name="summary_set_count_changed">Andere Satzzahl · mehr Volumen allein ist kein Fortschritt</string>
+    <string name="summary_set_count_changed">Andere Arbeitssatzzahl · mehr Volumen allein bedeutet keinen Fortschritt</string>
     <string name="summary_set_line">Satz %1$d · %2$s%3$s</string>
     <string name="summary_sets_breakdown">Ohne Pausen · %1$d Arbeits- / %2$d Aufwärmsätze</string>
     <string name="summary_show_details">Hinweise</string>
@@ -775,13 +775,13 @@
     <string name="tempo_exercise_title">%1$s · Tempo</string>
     <string name="tempo_exercises">Übungsliste</string>
     <string name="tempo_interval">Mindestabstand (s)</string>
-    <string name="tempo_intro">Standardmäßig aus. Die Uhr meldet sich, wenn du mehrfach außerhalb liegst. Gilt für neue Sätze mit geprüfter eigener Messung.</string>
+    <string name="tempo_intro">Standardmäßig aus. Die Uhr meldet sich bei mehreren Wdh. in Folge außerhalb des Bereichs. Gilt für neue Sätze mit geprüfter persönlicher Messung.</string>
     <string name="tempo_invalid">Bereich, Wdh. und Abstand prüfen. Ohne Bereich kein Hinweis.</string>
     <string name="tempo_max">Max. s</string>
     <string name="tempo_min">Min. s</string>
-    <string name="tempo_range_hint">Zeiten in Sekunden. Leere Felder melden nichts. Keine Vorgabe und keine Haltungsnote.</string>
+    <string name="tempo_range_hint">Zeitbereiche in Sekunden eingeben. Leere Felder deaktivieren den Hinweis. Die Zielzeit ist keine Trainingsvorgabe oder Haltungsbewertung.</string>
     <string name="tempo_rep">Ganze Wdh.</string>
-    <string name="tempo_save">Ab nächstem Satz speichern</string>
+    <string name="tempo_save">Speichern · gilt ab nächstem neuen Satz</string>
     <string name="tempo_saved">Tempohinweis gespeichert</string>
     <string name="tempo_title">Tempohinweise</string>
     <string name="tempo_unconfirmed">Unbestätigte Phasenzeiten lösen nichts aus.</string>
@@ -799,7 +799,7 @@
     <string name="variant_more_count">" +%1$d"</string>
     <string name="watch_other_hand">Andere Hand</string>
     <string name="watch_other_leg">Anderes Bein</string>
-    <string name="wear_capture_load_failed">Uhrdaten nicht geladen. Verbinden und erneut</string>
+    <string name="wear_capture_load_failed">Uhrdaten konnten nicht geladen werden. Verbinden und erneut versuchen</string>
     <string name="wearing_inside">Handfläche</string>
     <string name="wearing_left">Linke Hand</string>
     <string name="wearing_outside">Handrücken</string>
@@ -825,7 +825,7 @@
     <string name="workout_heading_completed_sets">%1$d / %2$d Sätze fertig</string>
     <string name="workout_heading_plan">Plan · %1$d Sätze</string>
     <string name="workout_heading_prep_set">Bereit: Satz %1$s</string>
-    <string name="workout_heading_prep_warmup">Aufwärmen bereit</string>
+    <string name="workout_heading_prep_warmup">Bereit zum Aufwärmen</string>
     <string name="workout_heading_rest_after_set">Pause nach Satz %1$s</string>
     <string name="workout_heading_set_in_progress">Satz %1$s läuft</string>
     <string name="workout_hold_complete_one">Zeitsätze einzeln mit Stoppuhr</string>
@@ -938,5 +938,85 @@
     <plurals name="home_weeks_ago">
         <item quantity="one">vor %1$d Woche</item>
         <item quantity="other">vor %1$d Wochen</item>
+    </plurals>
+    <plurals name="live_reps_done_suffix">
+        <item quantity="one">" fertig"</item>
+        <item quantity="other">" fertig"</item>
+    </plurals>
+    <plurals name="live_reps_target_suffix">
+        <item quantity="one">/%1$d Wdh.</item>
+        <item quantity="other">/%1$d Wdh.</item>
+    </plurals>
+    <plurals name="manual_count_set_target">
+        <item quantity="one">Satz %1$d%2$s · Ziel %3$d Wdh.</item>
+        <item quantity="other">Satz %1$d%2$s · Ziel %3$d Wdh.</item>
+    </plurals>
+    <plurals name="manual_count_submit_target_one">
+        <item quantity="one">Ziel %1$d Wdh. eintragen</item>
+        <item quantity="other">Ziel %1$d Wdh. eintragen</item>
+    </plurals>
+    <plurals name="notif_title_set_reps">
+        <item quantity="one">%1$d/%2$d Wdh.</item>
+        <item quantity="other">%1$d/%2$d Wdh.</item>
+    </plurals>
+    <plurals name="rec_more_sets">
+        <item quantity="one">+%1$d weiterer Satz</item>
+        <item quantity="other">+%1$d weitere Sätze</item>
+    </plurals>
+    <plurals name="records_duration_sets">
+        <item quantity="one">%1$d Min. · %2$d Satz</item>
+        <item quantity="other">%1$d Min. · %2$d Sätze</item>
+    </plurals>
+    <plurals name="result_exercise_best">
+        <item quantity="one">%1$d Satz · Top %2$s</item>
+        <item quantity="other">%1$d Sätze · Top %2$s</item>
+    </plurals>
+    <plurals name="result_export_overview">
+        <item quantity="one">%1$d Min. · %2$skg · %3$d Satz</item>
+        <item quantity="other">%1$d Min. · %2$skg · %3$d Sätze</item>
+    </plurals>
+    <plurals name="result_photo_exercise_sets">
+        <item quantity="one">%1$s · %2$d Satz</item>
+        <item quantity="other">%1$s · %2$d Sätze</item>
+    </plurals>
+    <plurals name="result_photo_volume_sets">
+        <item quantity="one">%1$skg · %2$d Satz</item>
+        <item quantity="other">%1$skg · %2$d Sätze</item>
+    </plurals>
+    <plurals name="result_pr_count">
+        <item quantity="one">%1$d Rekord</item>
+        <item quantity="other">%1$d Rekorde</item>
+    </plurals>
+    <plurals name="routine_exercise_subtitle">
+        <item quantity="one">%2$d Satz · %3$s · %1$s</item>
+        <item quantity="other">%2$d Sätze · %3$s · %1$s</item>
+    </plurals>
+    <plurals name="routine_running_detail">
+        <item quantity="one">%1$s · %2$d/%3$d Satz</item>
+        <item quantity="other">%1$s · %2$d/%3$d Sätze</item>
+    </plurals>
+    <plurals name="stats_count_sets">
+        <item quantity="one">%1$s Satz</item>
+        <item quantity="other">%1$s Sätze</item>
+    </plurals>
+    <plurals name="stats_pr_reps">
+        <item quantity="one">+%1$d Wdh.</item>
+        <item quantity="other">+%1$d Wdh.</item>
+    </plurals>
+    <plurals name="summary_same_reps_delta">
+        <item quantity="one">%1$d Wdh. · Gewicht %2$s → %3$s kg</item>
+        <item quantity="other">%1$d Wdh. · Gewicht %2$s → %3$s kg</item>
+    </plurals>
+    <plurals name="workout_heading_completed_sets">
+        <item quantity="one">%1$d / %2$d Satz fertig</item>
+        <item quantity="other">%1$d / %2$d Sätze fertig</item>
+    </plurals>
+    <plurals name="workout_heading_plan">
+        <item quantity="one">Plan · %1$d Satz</item>
+        <item quantity="other">Plan · %1$d Sätze</item>
+    </plurals>
+    <plurals name="workout_watch_count">
+        <item quantity="one">Watch8 · %1$d Wdh. · %2$s</item>
+        <item quantity="other">Watch8 · %1$d Wdh. · %2$s</item>
     </plurals>
 </resources>

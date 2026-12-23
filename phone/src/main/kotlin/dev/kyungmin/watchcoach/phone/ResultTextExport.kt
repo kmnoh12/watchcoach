@@ -43,15 +43,15 @@ internal object ResultTextExport {
         appendLine(DisplayLabels.title(context, record.title))
         appendLine(Instant.ofEpochMilli(record.snapshot.startedAtMs).atZone(ZoneId.systemDefault())
             .format(DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm")))
-        appendLine(context.getString(R.string.records_duration_sets, record.minutes, done.size))
+        appendLine(context.countText(R.plurals.records_duration_sets, done.size, record.minutes, done.size))
         done.groupBy { it.exerciseIndex }.values.forEach { sets ->
             appendLine()
             appendLine(DisplayLabels.exerciseName(context, sets.first().exerciseId, sets.first().exerciseName.ifBlank { context.getString(R.string.stats_workouts) }))
             sets.sortedBy { it.setIndex }.forEachIndexed { index, set ->
                 val type = SetType.entries.firstOrNull { it.storageValue == set.setType }
-                val label = if (set.setType == "NORMAL") context.getString(R.string.unit_sets_format, index + 1) else context.getString(R.string.record_set_with_type, index + 1, type?.let { DisplayLabels.setType(context, it) } ?: set.setType)
+                val label = if (set.setType == "NORMAL") context.getString(R.string.set_number_label, (index + 1).toString()) else context.getString(R.string.record_set_with_type, index + 1, type?.let { DisplayLabels.setType(context, it) } ?: set.setType)
                 val load = set.weightKg?.let { "${weight(it)} $unit" } ?: context.getString(R.string.record_weight_missing)
-                val reps = if (set.exerciseKind == dev.kyungmin.watchcoach.core.ExerciseKind.HOLD) set.durationSeconds?.let(dev.kyungmin.watchcoach.core.HoldExercise::time) ?: context.getString(R.string.hold_time_unentered) else set.performedReps?.let { context.getString(R.string.unit_reps_format, it) } ?: context.getString(R.string.notif_reps_unentered)
+                val reps = if (set.exerciseKind == dev.kyungmin.watchcoach.core.ExerciseKind.HOLD) set.durationSeconds?.let(dev.kyungmin.watchcoach.core.HoldExercise::time) ?: context.getString(R.string.hold_time_unentered) else set.performedReps?.let { context.countText(R.plurals.count_reps, it) } ?: context.getString(R.string.notif_reps_unentered)
                 appendLine("$label · $load × $reps${set.rpe?.takeIf { it.isNotBlank() }?.let { " · RPE $it" }.orEmpty()}")
             }
         }

@@ -1,6 +1,7 @@
 package dev.kyungmin.watchcoach.phone.ui
 
 import dev.kyungmin.watchcoach.phone.R
+import dev.kyungmin.watchcoach.phone.countText
 import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.content.ClipData
@@ -259,7 +260,7 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
                         data.exercises.forEach { e ->
                             HorizontalDivider(color = ResultRaised)
                             Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) { Text(e.name, color = ResultBone, fontSize = 14.sp); Text(stringResource(R.string.unit_sets_format, e.sets.size), color = ResultMuted, fontSize = 11.sp) }
+                                Column(Modifier.weight(1f)) { Text(e.name, color = ResultBone, fontSize = 14.sp); Text(countLabel(R.plurals.count_sets, e.sets.size), color = ResultMuted, fontSize = 11.sp) }
                                 Text(e.best, color = ResultBone, fontSize = 13.sp)
                             }
                         }
@@ -275,7 +276,7 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
                 ResultButton(stringResource(R.string.result_save_photo), false, Modifier.weight(1f), 13) { export(false) }
                 ResultButton(stringResource(R.string.result_copy_text), false, Modifier.weight(1f), 13) {
                     read?.let { data -> (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(data.title,
-                        "${data.date}\n${data.title}\n${context.getString(R.string.result_export_overview, data.minutes, data.volume, data.setCount)}\n" + data.exercises.joinToString("\n") { e -> e.name + " · " + if (detailed) e.sets.joinToString(" / ") { it.today } else e.best })) }
+                        "${data.date}\n${data.title}\n${context.countText(R.plurals.result_export_overview, data.setCount, data.minutes, data.volume, data.setCount)}\n" + data.exercises.joinToString("\n") { e -> e.name + " · " + if (detailed) e.sets.joinToString(" / ") { it.today } else e.best })) }
                 }
             }
             ResultButton(stringResource(R.string.result_take_share), true, Modifier.fillMaxWidth()) { openCamera() }
@@ -321,7 +322,7 @@ internal fun MuscleProgressCard(data: ResultPresentation) {
         data.muscleLines.ifEmpty { listOf(stringResource(R.string.result_no_body_comparison)) }.forEach { line ->
             Text(line, color = ResultMint, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
-        if (data.recordCount > 0) Text(stringResource(R.string.result_pr_count, data.recordCount), color = ResultMuted, fontSize = 12.sp)
+        if (data.recordCount > 0) Text(countLabel(R.plurals.result_pr_count, data.recordCount), color = ResultMuted, fontSize = 12.sp)
     }
 }
 
@@ -477,7 +478,7 @@ internal fun ExerciseResultCard(exercise: ResultExercise, export: Boolean = fals
             }
             Column(Modifier.weight(1f)) {
                 Text(exercise.name, color = ResultBone, fontSize = (if (export) 14 else 15).sp, fontWeight = FontWeight.Medium)
-                if (!export) Text(stringResource(R.string.result_exercise_best, exercise.sets.size, exercise.best), color = ResultMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+                if (!export) Text(countLabel(R.plurals.result_exercise_best, exercise.sets.size, exercise.sets.size, exercise.best), color = ResultMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(exercise.delta, color = if (exercise.direction == 1) ResultMint else if (exercise.direction == -1) ResultBone else ResultMuted, fontSize = (if (export) 12 else 15).sp, fontWeight = FontWeight.SemiBold)

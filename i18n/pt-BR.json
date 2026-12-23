@@ -105,7 +105,7 @@
    "srcHash": "7a864661"
   },
   "equip_pin_machine": {
-   "text": "De placas",
+   "text": "Com pino",
    "srcHash": "c6ae8f53"
   },
   "equip_other": {
@@ -273,7 +273,7 @@
    "srcHash": "22e2eb05"
   },
   "stats_body_title": {
-   "text": "Corpo estatístico WatchCoach",
+   "text": "Estatísticas musculares · WatchCoach",
    "srcHash": "bf955898"
   },
   "stats_body_mismatch": {
@@ -405,7 +405,7 @@
    "srcHash": "14a0eb03"
   },
   "lib_group_barbell_squat_variations": {
-   "text": "Variações de agachamento",
+   "text": "Variações agachamento com barra",
    "srcHash": "be505a9e"
   },
   "lib_group_barbell_overhead_press": {
@@ -417,7 +417,7 @@
    "srcHash": "6fa230a6"
   },
   "lib_group_barbell_bodyweight_row": {
-   "text": "Remada com barra e corporal",
+   "text": "Remada com barra e peso corporal",
    "srcHash": "e7e5610e"
   },
   "lib_group_side_raise": {
@@ -445,7 +445,7 @@
    "srcHash": "231d84cf"
   },
   "lib_group_skullcrusher_extension": {
-   "text": "Testa e extensão",
+   "text": "Tríceps testa e extensão",
    "srcHash": "2d23f729"
   },
   "lib_group_squat": {
@@ -597,7 +597,7 @@
    "srcHash": "da3acd9e"
   },
   "lib_group_back_hinge": {
-   "text": "Costas e dobradiça",
+   "text": "Costas e dobradiça de quadril",
    "srcHash": "0ffa4e06"
   },
   "lib_group_rotation": {
@@ -609,11 +609,11 @@
    "srcHash": "b9ceeda5"
   },
   "lib_group_hinge": {
-   "text": "Dobradiça",
+   "text": "Dobradiça de quadril",
    "srcHash": "06765fd2"
   },
   "lib_group_hinge_swing": {
-   "text": "Dobradiça e swing",
+   "text": "Dobradiça de quadril e swing",
    "srcHash": "d60c0fd7"
   },
   "lib_group_hip": {
@@ -629,7 +629,7 @@
    "srcHash": "3f504321"
   },
   "watch_reselect_routine": {
-   "text": "Escolha o treino de novo no celular",
+   "text": "Escolha a rotina novamente no celular",
    "srcHash": "69e09922"
   },
   "watch_check_active_on_phone": {
@@ -677,7 +677,7 @@
    "srcHash": "c6f3b535"
   },
   "watch_manual_entry": {
-   "text": "Anotar manual",
+   "text": "Registro manual",
    "srcHash": "3f21f799"
   },
   "watch_auto_count": {
@@ -686,14 +686,15 @@
   },
   "watch_target_reps_slash": {
    "text": "/ %1$d reps",
-   "srcHash": "b89226dc"
+   "srcHash": "b89226dc",
+   "one": "/ %1$d rep"
   },
   "watch_over_target": {
    "text": "Acima da meta",
    "srcHash": "b26ff877"
   },
   "watch_swipe_up_reps": {
-   "text": "Acima · anotar",
+   "text": "Deslize ↑ · anote reps",
    "srcHash": "6a8bff37"
   },
   "watch_ready": {
@@ -745,7 +746,7 @@
    "srcHash": "472376db"
   },
   "watch_enter_reps_on_phone": {
-   "text": "Anote no celular",
+   "text": "Anote reps no celular",
    "srcHash": "76e2d3d4"
   },
   "watch_skip_other_side": {
@@ -773,7 +774,7 @@
    "srcHash": "96293672"
   },
   "watch_resume_on_phone": {
-   "text": "Retome no celular",
+   "text": "Pode retomar no celular",
    "srcHash": "cad516f7"
   },
   "watch_workout_complete": {
@@ -817,7 +818,7 @@
    "srcHash": "1695be14"
   },
   "watch_disconnected_saved": {
-   "text": "Sem celular · dados salvos",
+   "text": "Desconectado · dados salvos",
    "srcHash": "7995cae6"
   },
   "watch_continue_update": {
@@ -825,15 +826,16 @@
    "srcHash": "ada6f1c5"
   },
   "watch_calib_compare": {
-   "text": "Comparar calib. · %1$d reps",
-   "srcHash": "d140dada"
+   "text": "Comp. calib. · %1$d reps",
+   "srcHash": "d140dada",
+   "one": "Comp. calib. · %1$d rep"
   },
   "watch_rest_time": {
    "text": "Descanso %1$s",
    "srcHash": "27dd5330"
   },
   "watch_just_finished_set": {
-   "text": "Série %1$d recente",
+   "text": "Série %1$d feita",
    "srcHash": "508dded9"
   },
   "watch_just_finished_set_generic": {
@@ -862,7 +864,8 @@
   },
   "watch_finish_set_with_reps": {
    "text": "Concluir com %1$d reps",
-   "srcHash": "8b593693"
+   "srcHash": "8b593693",
+   "one": "Concluir com %1$d rep"
   },
   "watch_requesting_phone": {
    "text": "Pedindo ao celular",
@@ -882,10 +885,11 @@
   },
   "watch_manual_dialog_title": {
    "text": "Série %1$d · meta %2$d reps",
-   "srcHash": "4e09d66a"
+   "srcHash": "4e09d66a",
+   "one": "Série %1$d · meta %2$d rep"
   },
   "watch_enter_actual_reps": {
-   "text": "Informe as reps reais",
+   "text": "Informe as reps realizadas",
    "srcHash": "65d17839"
   },
   "watch_conflict_title": {
@@ -945,7 +949,7 @@
    "srcHash": "5805b320"
   },
   "watch_hr_none": {
-   "text": "Sem FC",
+   "text": "Sem dados de FC",
    "srcHash": "45f06145"
   },
   "watch_pr_heaviest": {
@@ -953,7 +957,7 @@
    "srcHash": "5ea9b236"
   },
   "watch_pr_same_weight_reps": {
-   "text": "Recorde de reps",
+   "text": "Recorde de reps nesta carga",
    "srcHash": "8ed8939a"
   },
   "watch_pr_e1rm": {
@@ -994,7 +998,8 @@
   },
   "watch_pr_reps_desc": {
    "text": "Recorde de reps, %1$s %2$d, antes %3$d, %4$s",
-   "srcHash": "939eccc8"
+   "srcHash": "939eccc8",
+   "one": "Recorde de rep, %1$s %2$d, antes %3$d, %4$s"
   },
   "watch_open_on_phone": {
    "text": "Ver no celular",
@@ -1025,12 +1030,13 @@
    "srcHash": "b69a41c3"
   },
   "watch_calib_hold_still": {
-   "text": "Fique na posição inicial",
+   "text": "Fique imóvel no início",
    "srcHash": "d9de4dc3"
   },
   "watch_calib_goal": {
-   "text": "Calibração · %1$d reps",
-   "srcHash": "47220ffa"
+   "text": "Calib. · meta %1$d reps",
+   "srcHash": "47220ffa",
+   "one": "Calib. · meta %1$d rep"
   },
   "watch_calib_slow": {
    "text": "Devagar, como sempre",
@@ -1053,15 +1059,16 @@
    "srcHash": "ad49d69d"
   },
   "watch_calib_diff": {
-   "text": "%1$d reps de diferença",
-   "srcHash": "fac0c8c4"
+   "text": "Dif.: %1$d reps",
+   "srcHash": "fac0c8c4",
+   "one": "Dif.: %1$d rep"
   },
   "watch_calib_check_phone": {
    "text": "Resultado no celular",
    "srcHash": "eb260fe8"
   },
   "watch_tempo_muted": {
-   "text": "Aviso de ritmo desligado",
+   "text": "Sem aviso de ritmo nesta série",
    "srcHash": "e10209d1"
   },
   "watch_tempo_rep": {
@@ -1077,11 +1084,11 @@
    "srcHash": "ea2aab57"
   },
   "watch_tempo_slower": {
-   "text": "Lento",
+   "text": "Mais lento",
    "srcHash": "c783e981"
   },
   "watch_tempo_faster": {
-   "text": "Rápido",
+   "text": "Mais rápido",
    "srcHash": "32a8354e"
   },
   "watch_tempo_alert": {
@@ -1149,7 +1156,7 @@
    "srcHash": "a4ba3289"
   },
   "watch_probe_exit_signaled": {
-   "text": "Encerrado pelo sistema",
+   "text": "Encerrado por sinal do sistema",
    "srcHash": "86670752"
   },
   "watch_probe_exit_low_mem": {
@@ -1233,7 +1240,7 @@
    "srcHash": "79a4663a"
   },
   "watch_probe_notif_text": {
-   "text": "Enviando sensores ao celular",
+   "text": "Enviando dados do sensor ao celular",
    "srcHash": "d972ed5e"
   },
   "watch_probe_ongoing": {
@@ -1385,7 +1392,7 @@
    "srcHash": "53b225a6"
   },
   "ota_sum_queued": {
-   "text": "Aguardando rede",
+   "text": "Aguardando rede ou início da tarefa",
    "srcHash": "1ead82a0"
   },
   "ota_sum_checking": {
@@ -1405,7 +1412,7 @@
    "srcHash": "f76e4c33"
   },
   "ota_idle_phone": {
-   "text": "Verifique celular e relógio",
+   "text": "Verifique atualizações do celular e relógio",
    "srcHash": "90280f27"
   },
   "ota_watch_request_saved": {
@@ -1485,7 +1492,7 @@
    "srcHash": "515c4884"
   },
   "ota_err_cancelled_or_failed": {
-   "text": "Instalação cancelada ou falhou",
+   "text": "Instalação cancelada ou malsucedida",
    "srcHash": "c64afa74"
   },
   "ota_err_wrong_device_url": {
@@ -1578,7 +1585,8 @@
   },
   "notif_title_set_reps": {
    "text": "%1$d/%2$d reps",
-   "srcHash": "9ed54740"
+   "srcHash": "9ed54740",
+   "one": "%1$d/%2$d rep"
   },
   "notif_title_rest_done": {
    "text": "%1$s %2$s feita · %3$s",
@@ -1589,7 +1597,7 @@
    "srcHash": "e7a47d27"
   },
   "notif_next_set": {
-   "text": "Próxima %1$ssérie %2$d %3$s",
+   "text": "A seguir: %1$ssérie %2$d %3$s",
    "srcHash": "7dad6419"
   },
   "notif_rest_end_finishes": {
@@ -1625,7 +1633,7 @@
    "srcHash": "d91d0dc7"
   },
   "wear_capture_load_failed": {
-   "text": "Falha ao carregar dados do relógio. Conecte e tente",
+   "text": "Falha ao carregar dados do relógio. Conecte e tente novamente",
    "srcHash": "711b25b4"
   },
   "capture_only_prep_recorded": {
@@ -1641,7 +1649,7 @@
    "srcHash": "6e8b375a"
   },
   "tab_stats": {
-   "text": "Dados",
+   "text": "Estatísticas",
    "srcHash": "a3352d32"
   },
   "tab_calibrate": {
@@ -1661,7 +1669,7 @@
    "srcHash": "7d3f1e16"
   },
   "home_my_routines": {
-   "text": "Meus treinos",
+   "text": "Minhas rotinas",
    "srcHash": "26be5410"
   },
   "home_free_workout": {
@@ -1669,7 +1677,7 @@
    "srcHash": "2c4f826e"
   },
   "home_new_routine": {
-   "text": "Novo treino",
+   "text": "Nova rotina",
    "srcHash": "db6bcc39"
   },
   "home_week_cd": {
@@ -1685,7 +1693,7 @@
    "srcHash": "78c8f11d"
   },
   "home_days_since_routine": {
-   "text": "Treino há mais tempo parado",
+   "text": "dias sem fazer esta rotina",
    "srcHash": "53309827"
   },
   "home_no_record": {
@@ -1717,7 +1725,7 @@
    "srcHash": "2df06869"
   },
   "cd_rename_routine": {
-   "text": "Renomear treino",
+   "text": "Renomear rotina",
    "srcHash": "85ae7320"
   },
   "cd_workout_menu": {
@@ -1789,7 +1797,7 @@
    "srcHash": "2b4807c2"
   },
   "library_mode_custom": {
-   "text": "Meus",
+   "text": "Personalizados",
    "srcHash": "d734129f"
   },
   "library_search_results": {
@@ -1817,11 +1825,11 @@
    "srcHash": "765286d7"
   },
   "library_empty_frequent": {
-   "text": "Os que você repete aparecem aqui.",
+   "text": "Aqui aparecem exercícios feitos mais de duas vezes.",
    "srcHash": "a6f407ee"
   },
   "library_empty_recent": {
-   "text": "O que você treinar aparece aqui.",
+   "text": "Exercícios concluídos aparecem aqui.",
    "srcHash": "732190fa"
   },
   "cd_remove_favorite": {
@@ -1869,7 +1877,7 @@
    "srcHash": "6180698d"
   },
   "tax_section_hinge": {
-   "text": "Dobradiça",
+   "text": "Dobradiça de quadril",
    "srcHash": "06765fd2"
   },
   "tax_section_press": {
@@ -1961,7 +1969,7 @@
    "srcHash": "3d55a28f"
   },
   "tax_section_hinge_swing": {
-   "text": "Dobradiça e swing",
+   "text": "Quadril: dobradiça/swing",
    "srcHash": "d60c0fd7"
   },
   "tax_section_other": {
@@ -1977,7 +1985,7 @@
    "srcHash": "49d481f3"
   },
   "ex_info_tab_stats": {
-   "text": "Dados",
+   "text": "Estatísticas",
    "srcHash": "a3352d32"
   },
   "ex_info_analysis_note": {
@@ -2122,7 +2130,8 @@
   },
   "workout_heading_plan": {
    "text": "Plano · %1$d séries",
-   "srcHash": "7617004b"
+   "srcHash": "7617004b",
+   "one": "Plano · %1$d série"
   },
   "workout_heading_rest_after_set": {
    "text": "Descanso após série %1$s",
@@ -2130,7 +2139,8 @@
   },
   "workout_heading_completed_sets": {
    "text": "%1$d / %2$d séries feitas",
-   "srcHash": "764fc0e6"
+   "srcHash": "764fc0e6",
+   "one": "%1$d / %2$d série feita"
   },
   "workout_heading_prep_warmup": {
    "text": "Preparar aquecimento",
@@ -2309,7 +2319,7 @@
    "srcHash": "cea3600b"
   },
   "prep_wearing_unset": {
-   "text": "Uso não definido · sem calibração",
+   "text": "Posição do relógio não definida · sem calibração pessoal",
    "srcHash": "60868d96"
   },
   "wearing_left": {
@@ -2365,7 +2375,7 @@
    "srcHash": "b707cd3f"
   },
   "summary_volume_note": {
-   "text": "Carga anotada × reps · conforme você registra",
+   "text": "Soma de carga × reps conforme o registro (peso corporal, assistência etc.)",
    "srcHash": "e93c7a5a"
   },
   "summary_est_kcal": {
@@ -2401,28 +2411,29 @@
    "srcHash": "3cdb59ac"
   },
   "summary_missing_conditions": {
-   "text": "Faltam dados do aparelho · comparação equivalente",
+   "text": "Faltam dados do aparelho ou execução · comparação com registros equivalentes",
    "srcHash": "5a019fe3"
   },
   "summary_prev_same_cond_delta": {
-   "text": "Vs. anterior igual %1$s kg · séries válidas",
+   "text": "Vs. último nas mesmas condições %1$s kg · séries válidas",
    "srcHash": "152545ae"
   },
   "summary_prev_same_cond_none": {
-   "text": "Sem registro anterior igual",
+   "text": "Sem registro anterior nas mesmas condições",
    "srcHash": "9c02d4e4"
   },
   "summary_set_count_changed": {
-   "text": "Nº de séries diferente · só volume não indica progresso",
+   "text": "Nº de séries válidas diferente · só volume não indica progresso",
    "srcHash": "ba4ac6f7"
   },
   "summary_same_weight_delta": {
-   "text": "%1$s kg · mesmas séries: %2$d → %3$d reps (%4$s)",
+   "text": "%1$s kg · mesmo nº de séries: %2$d → %3$d reps (%4$s)",
    "srcHash": "7918b371"
   },
   "summary_same_reps_delta": {
    "text": "%1$d reps · carga %2$s → %3$s kg",
-   "srcHash": "c60cb982"
+   "srcHash": "c60cb982",
+   "one": "%1$d rep · carga %2$s → %3$s kg"
   },
   "summary_set_line": {
    "text": "Série %1$d · %2$s%3$s",
@@ -2457,7 +2468,7 @@
    "srcHash": "19fe3710"
   },
   "live_wrist_steady": {
-   "text": "Verificando pulso",
+   "text": "Verificando pulso estável",
    "srcHash": "0a1822f6"
   },
   "live_hold_steady": {
@@ -2465,7 +2476,7 @@
    "srcHash": "0aefeb14"
   },
   "live_check_direction": {
-   "text": "Confira o pulso",
+   "text": "Confira a posição do pulso",
    "srcHash": "3acd7706"
   },
   "live_hold_or_start": {
@@ -2474,11 +2485,13 @@
   },
   "live_reps_done_suffix": {
    "text": " feitas",
-   "srcHash": "2ab0aba9"
+   "srcHash": "2ab0aba9",
+   "one": " feita"
   },
   "live_reps_target_suffix": {
    "text": "/%1$d reps",
-   "srcHash": "5b9984b5"
+   "srcHash": "5b9984b5",
+   "one": "/%1$d rep"
   },
   "manual_count_hint_unilateral": {
    "text": "Digite 0 no lado que não fez.",
@@ -2490,10 +2503,11 @@
   },
   "manual_count_set_target": {
    "text": "Série %1$d%2$s · meta %3$d reps",
-   "srcHash": "030bd917"
+   "srcHash": "030bd917",
+   "one": "Série %1$d%2$s · meta %3$d rep"
   },
   "manual_count_placeholder": {
-   "text": "Reps reais",
+   "text": "Reps realizadas",
    "srcHash": "725ab01b"
   },
   "manual_count_submit_entered": {
@@ -2502,7 +2516,8 @@
   },
   "manual_count_submit_target_one": {
    "text": "Anotar meta: %1$d reps",
-   "srcHash": "c42922be"
+   "srcHash": "c42922be",
+   "one": "Anotar meta: %1$d rep"
   },
   "manual_count_submit_target_all": {
    "text": "Anotar tudo na meta",
@@ -2569,7 +2584,7 @@
    "srcHash": "da13d3ff"
   },
   "rest_group_heavy": {
-   "text": "Compostos pesados",
+   "text": "Compostos com carga alta",
    "srcHash": "3cb2bfac"
   },
   "rest_group_heavy_hint": {
@@ -2613,15 +2628,15 @@
    "srcHash": "4428d067"
   },
   "prog_reason_all_top": {
-   "text": "Todas as séries bateram a meta",
+   "text": "Todas as séries válidas atingiram a meta",
    "srcHash": "5eac5d32"
   },
   "prog_reason_below_min": {
-   "text": "Mantenha a carga e atinja o mínimo em cada série",
+   "text": "Mantenha a carga e atinja o mínimo em cada série válida",
    "srcHash": "e9022575"
   },
   "prog_reason_add_rep": {
-   "text": "Some 1 rep com essa carga",
+   "text": "Some apenas 1 rep no total com essa carga",
    "srcHash": "f52cf0e3"
   },
   "rest_reason_hr_high": {
@@ -2685,7 +2700,7 @@
    "srcHash": "d308af5c"
   },
   "workout_saved_watch_sync_failed": {
-   "text": "Salvo · falha no relógio",
+   "text": "Salvo · falha na sincronização do relógio",
    "srcHash": "c042c37b"
   },
   "workout_weight_invalid": {
@@ -2733,7 +2748,7 @@
    "srcHash": "160efbc1"
   },
   "workout_hold_complete_one": {
-   "text": "Séries por tempo: uma de cada vez",
+   "text": "Conclua séries por tempo uma de cada vez com o cronômetro",
    "srcHash": "c0f4fe15"
   },
   "workout_complete_all": {
@@ -2769,7 +2784,7 @@
    "srcHash": "3a636774"
   },
   "rest_heavy": {
-   "text": "Séries pesadas",
+   "text": "Descanso para séries pesadas",
    "srcHash": "12baa31d"
   },
   "rest_long": {
@@ -2833,11 +2848,11 @@
    "srcHash": "b6b9b809"
   },
   "set_super_note": {
-   "text": "Dois exercícios seguidos",
+   "text": "Dois exercícios seguidos sem descanso",
    "srcHash": "e2044987"
   },
   "set_drop_note": {
-   "text": "Reduza a carga e continue",
+   "text": "Reduza a carga e continue sem descanso",
    "srcHash": "c2d25f22"
   },
   "set_failure_note": {
@@ -2861,7 +2876,7 @@
    "srcHash": "d211d97f"
   },
   "workout_duplicate_set": {
-   "text": "Duplicar série",
+   "text": "Copiar para a próxima série",
    "srcHash": "6678a2c9"
   },
   "workout_delete_set": {
@@ -2941,7 +2956,7 @@
    "srcHash": "b99a0fe8"
   },
   "capture_status_empty": {
-   "text": "Sem dados do sensor",
+   "text": "Sem dados brutos do sensor confirmados",
    "srcHash": "a51567b1"
   },
   "capture_status_received": {
@@ -3029,7 +3044,7 @@
    "srcHash": "39eab3f9"
   },
   "stats_routine_sets": {
-   "text": "Séries por treino",
+   "text": "Séries por rotina",
    "srcHash": "c6c5f380"
   },
   "cd_settings": {
@@ -3062,7 +3077,8 @@
   },
   "records_duration_sets": {
    "text": "%1$d min · %2$d séries",
-   "srcHash": "f02a6139"
+   "srcHash": "f02a6139",
+   "one": "%1$d min · %2$d série"
   },
   "stats_count_workouts": {
    "text": "%1$s×",
@@ -3074,7 +3090,8 @@
   },
   "stats_count_sets": {
    "text": "%1$s séries",
-   "srcHash": "c5144b4c"
+   "srcHash": "c5144b4c",
+   "one": "%1$s série"
   },
   "stats_recent_days": {
    "text": "Últimos %1$d dias",
@@ -3133,7 +3150,7 @@
    "srcHash": "906bebd0"
   },
   "cd_stats_week": {
-   "text": "Volume acumulado. Esta semana %1$skg, anterior %2$skg",
+   "text": "Volume acumulado por dia da semana. Esta semana %1$skg, anterior %2$skg",
    "srcHash": "2c1deb27"
   },
   "cd_stats_previous_volume": {
@@ -3150,7 +3167,8 @@
   },
   "stats_pr_reps": {
    "text": "+%1$d reps",
-   "srcHash": "32ed58ea"
+   "srcHash": "32ed58ea",
+   "one": "+%1$d rep"
   },
   "stats_pr_volume": {
    "text": "+%1$skg·reps",
@@ -3177,7 +3195,7 @@
    "srcHash": "95fbd658"
   },
   "result_carry_routine": {
-   "text": "Salvar no treino",
+   "text": "Salvar na rotina",
    "srcHash": "2e66e493"
   },
   "result_load_failed": {
@@ -3269,7 +3287,7 @@
    "srcHash": "eee332b8"
   },
   "result_other_routine": {
-   "text": "Base de outro treino",
+   "text": "Comparação com outra rotina",
    "srcHash": "70ef1d9f"
   },
   "result_pr_mark": {
@@ -3314,11 +3332,13 @@
   },
   "result_pr_count": {
    "text": "%1$d recordes",
-   "srcHash": "2b53d10d"
+   "srcHash": "2b53d10d",
+   "one": "%1$d recorde"
   },
   "result_exercise_best": {
    "text": "%1$d séries · melhor %2$s",
-   "srcHash": "4fed714c"
+   "srcHash": "4fed714c",
+   "one": "%1$d série · melhor %2$s"
   },
   "result_tempo_per_rep": {
    "text": " %1$s/rep",
@@ -3326,7 +3346,8 @@
   },
   "result_export_overview": {
    "text": "%1$d min · %2$skg · %3$d séries",
-   "srcHash": "372ae3b5"
+   "srcHash": "372ae3b5",
+   "one": "%1$d min · %2$skg · %3$d série"
   },
   "result_previous": {
    "text": "Antes",
@@ -3369,7 +3390,7 @@
    "srcHash": "70c613f4"
   },
   "result_muscle_compare_unavailable": {
-   "text": " · sem comparação",
+   "text": " · intensidade sem comparação",
    "srcHash": "2f777b04"
   },
   "result_muscle_new": {
@@ -3446,11 +3467,13 @@
   },
   "result_photo_volume_sets": {
    "text": "%1$skg · %2$d séries",
-   "srcHash": "dff536df"
+   "srcHash": "dff536df",
+   "one": "%1$skg · %2$d série"
   },
   "result_photo_exercise_sets": {
    "text": "%1$s · %2$d séries",
-   "srcHash": "947af3d5"
+   "srcHash": "947af3d5",
+   "one": "%1$s · %2$d série"
   },
   "result_best_set": {
    "text": "Melhor série",
@@ -3497,7 +3520,7 @@
    "srcHash": "ff601065"
   },
   "record_make_routine": {
-   "text": "Criar treino a partir deste",
+   "text": "Criar rotina a partir deste registro",
    "srcHash": "8c773d8d"
   },
   "record_edit": {
@@ -3505,7 +3528,7 @@
    "srcHash": "436118e7"
   },
   "record_export_sensors": {
-   "text": "Salvar ZIP dos sensores",
+   "text": "Salvar dados do sensor em ZIP",
    "srcHash": "5814878d"
   },
   "record_delete": {
@@ -3517,11 +3540,11 @@
    "srcHash": "af8e6c60"
   },
   "record_routine_missing": {
-   "text": "Não foi possível criar o treino",
+   "text": "Não foi possível criar uma rotina a partir deste registro",
    "srcHash": "6c511d38"
   },
   "record_routine_created": {
-   "text": "Treino criado",
+   "text": "Rotina criada",
    "srcHash": "56420a7d"
   },
   "record_workout_missing": {
@@ -3553,7 +3576,7 @@
    "srcHash": "aae5dbda"
   },
   "record_delete_notice": {
-   "text": "Não dá para desfazer. Saem das comparações e dados.",
+   "text": "Não dá para desfazer. Os registros serão excluídos das comparações e estatísticas.",
    "srcHash": "891bfe8b"
   },
   "record_delete_confirm": {
@@ -3577,7 +3600,7 @@
    "srcHash": "7a202c8a"
   },
   "record_carry_save_failed": {
-   "text": "Não foi possível mudar o salvamento",
+   "text": "Não foi possível alterar a opção de salvar na rotina",
    "srcHash": "0cd5132b"
   },
   "record_edit_action": {
@@ -3665,11 +3688,11 @@
    "srcHash": "22d9691f"
   },
   "settings_auto_finish": {
-   "text": "Encerramento automático",
+   "text": "Conclusão automática de séries manuais",
    "srcHash": "24deb476"
   },
   "settings_auto_finish_hint": {
-   "text": "Conclui 10 s após o tempo da série anterior",
+   "text": "Conclui com reps estimadas 10 s após a duração da série anterior",
    "srcHash": "0fc116c5"
   },
   "settings_progression": {
@@ -3697,11 +3720,11 @@
    "srcHash": "9b69f33c"
   },
   "settings_example_first": {
-   "text": "Primeiro dia com 10 reps",
+   "text": "Primeiro treino atingindo as 10 reps",
    "srcHash": "774497ee"
   },
   "settings_example_second": {
-   "text": "10 reps duas vezes seguidas",
+   "text": "10 reps atingidas em 2 treinos seguidos",
    "srcHash": "f2356a4d"
   },
   "settings_progression_speed": {
@@ -3733,11 +3756,11 @@
    "srcHash": "adaf9daf"
   },
   "speed_slow_hint": {
-   "text": "A carga sobe após 3 dias seguidos na meta.",
+   "text": "A carga sobe após atingir as reps-alvo em 3 treinos seguidos.",
    "srcHash": "cf5a9a21"
   },
   "speed_normal_hint": {
-   "text": "A carga sobe após 2 dias seguidos na meta.",
+   "text": "A carga sobe após atingir as reps-alvo em 2 treinos seguidos.",
    "srcHash": "4eb7bb62"
   },
   "speed_fast_hint": {
@@ -3809,7 +3832,7 @@
    "srcHash": "2991f61c"
   },
   "profile_energy": {
-   "text": "Estimar calorias de musculação de 8–15 reps",
+   "text": "Estimar calorias ativas de musculação com vários exercícios de 8–15 reps",
    "srcHash": "c4b7f635"
   },
   "profile_energy_note": {
@@ -3833,7 +3856,7 @@
    "srcHash": "c2c4af57"
   },
   "profile_muscle": {
-   "text": "Músculo esquelético (kg, opc.)",
+   "text": "Massa muscular esquelética (kg, opc.)",
    "srcHash": "68daa331"
   },
   "profile_goal": {
@@ -3925,7 +3948,7 @@
    "srcHash": "e3299f2d"
   },
   "menu_wearing_hand": {
-   "text": "Mão do relógio",
+   "text": "Pulso de uso",
    "srcHash": "92425b56"
   },
   "menu_left": {
@@ -3985,7 +4008,7 @@
    "srcHash": "29359639"
   },
   "menu_tip_privacy": {
-   "text": "Os dados ficam neste celular, sem login.\nSensores só no treino e na calibração.",
+   "text": "Os registros ficam apenas neste celular, sem login.\nA gravação dos sensores só é ativada no treino e na calibração.",
    "srcHash": "029ec84d"
   },
   "workout_closed_session": {
@@ -4041,7 +4064,7 @@
    "srcHash": "ced36759"
   },
   "exercise_manual_count_note": {
-   "text": "Informe as reps no celular ou relógio. O pulso não conta aqui.",
+   "text": "Informe as reps reais no celular ou relógio. O sinal do pulso não determina as reps nem a posição das pernas.",
    "srcHash": "a9e073c3"
   },
   "routine_order_saved": {
@@ -4061,7 +4084,7 @@
    "srcHash": "4136f76d"
   },
   "routine_add_custom": {
-   "text": "Criar treino próprio",
+   "text": "Criar rotina própria",
    "srcHash": "5d2869e5"
   },
   "routine_load_record": {
@@ -4069,7 +4092,7 @@
    "srcHash": "b3c3197e"
   },
   "routine_read_failed": {
-   "text": "Falha ao carregar treinos. O arquivo é mantido.",
+   "text": "Falha ao carregar rotinas. O arquivo salvo será preservado.",
    "srcHash": "e4244599"
   },
   "routine_save_failed": {
@@ -4077,11 +4100,11 @@
    "srcHash": "36f1e698"
   },
   "routine_rename": {
-   "text": "Renomear treino",
+   "text": "Renomear rotina",
    "srcHash": "faa3291c"
   },
   "routine_name": {
-   "text": "Nome do treino",
+   "text": "Nome da rotina",
    "srcHash": "bc88068c"
   },
   "exercise_record_type": {
@@ -4113,7 +4136,7 @@
    "srcHash": "e7455f5d"
   },
   "routine_restore_failed": {
-   "text": "Falha ao restaurar",
+   "text": "Falha ao restaurar a rotina",
    "srcHash": "77057eae"
   },
   "workout_superset_settings": {
@@ -4141,7 +4164,7 @@
    "srcHash": "21100b95"
   },
   "workout_sync_failed_reopen": {
-   "text": "Falha no relógio. Reabra a série",
+   "text": "Falha na sincronização do relógio. Reabra a série",
    "srcHash": "1aec82ed"
   },
   "workout_set_read_failed": {
@@ -4158,7 +4181,8 @@
   },
   "workout_watch_count": {
    "text": "Watch8 · %1$d reps · %2$s",
-   "srcHash": "58900301"
+   "srcHash": "58900301",
+   "one": "Watch8 · %1$d rep · %2$s"
   },
   "workout_watch_heart": {
    "text": "Watch8 conectado · %1$s",
@@ -4166,11 +4190,13 @@
   },
   "routine_running_detail": {
    "text": "%1$s · %2$d/%3$d séries",
-   "srcHash": "2ec3936a"
+   "srcHash": "2ec3936a",
+   "one": "%1$s · %2$d/%3$d série"
   },
   "routine_exercise_subtitle": {
    "text": "%2$d séries · %3$s · %1$s",
-   "srcHash": "f7464a6d"
+   "srcHash": "f7464a6d",
+   "one": "%2$d série · %3$s · %1$s"
   },
   "routine_exercise_deleted": {
    "text": "%1$s excluído",
@@ -4197,7 +4223,7 @@
    "srcHash": "68131a45"
   },
   "routine_new_title": {
-   "text": "Novo treino",
+   "text": "Nova rotina",
    "srcHash": "db6bcc39"
   },
   "workout_set_analysis_done": {
@@ -4229,7 +4255,7 @@
    "srcHash": "e7747233"
   },
   "profile_watch_unset": {
-   "text": "Uso não definido",
+   "text": "Posição do relógio não definida",
    "srcHash": "f5858b7e"
   },
   "profile_storage_note": {
@@ -4241,7 +4267,7 @@
    "srcHash": "393a1734"
   },
   "posture_hint": {
-   "text": "Informe sua pegada habitual para contar melhor. Sem escolha: “Não sei”.",
+   "text": "Informe sua pegada ou postura habitual para contar melhor. Sem escolha: “Não sei”.",
    "srcHash": "855d0eb2"
   },
   "posture_this": {
@@ -4269,7 +4295,7 @@
    "srcHash": "5ad15df1"
   },
   "tempo_range_hint": {
-   "text": "Faixas em segundos. Vazio não avisa. Não é prescrição nem nota de técnica.",
+   "text": "Informe os intervalos em segundos. Campos vazios desativam o aviso. O tempo-alvo não é uma prescrição nem nota de técnica.",
    "srcHash": "0200e047"
   },
   "tempo_rep": {
@@ -4309,7 +4335,7 @@
    "srcHash": "e680dc8b"
   },
   "tempo_save": {
-   "text": "Salvar a partir da próxima série",
+   "text": "Salvar · vale a partir da próxima série nova",
    "srcHash": "329f16d9"
   },
   "tempo_back_settings": {
@@ -4370,7 +4396,8 @@
   },
   "rec_more_sets": {
    "text": "+%1$d séries",
-   "srcHash": "4a3730bc"
+   "srcHash": "4a3730bc",
+   "one": "+%1$d série"
   },
   "rec_none_title": {
    "text": "Ainda sem registros",
@@ -4385,7 +4412,7 @@
    "srcHash": "e7fb1d72"
   },
   "rec_days_trained": {
-   "text": "Dias treinados",
+   "text": "Dias de treino",
    "srcHash": "da8c56f0"
   },
   "rec_sets_value": {
@@ -4433,7 +4460,7 @@
    "srcHash": "2da52e43"
   },
   "analysis_rep_variation": {
-   "text": "Variação por rep",
+   "text": "Variação tempo por rep",
    "srcHash": "dac3b64d"
   },
   "analysis_late_speed": {
@@ -4549,8 +4576,8 @@
    "srcHash": "ee6315f5"
   },
   "home_days_ago_unit": {
-   "one": "dia",
-   "other": "dias",
+   "one": "dia atrás",
+   "other": "dias atrás",
    "srcHash": "18471b3e"
   },
   "exercise_count": {

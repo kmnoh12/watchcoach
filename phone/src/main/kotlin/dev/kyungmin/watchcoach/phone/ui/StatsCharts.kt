@@ -306,7 +306,7 @@ internal fun StatsRecords(records: List<StatsAnalytics.Record>, names: Map<Strin
         val best = record.best; val previous = record.previous
         val kg = requireNotNull(best.weightKg); val oldKg = requireNotNull(previous.weightKg)
         val delta = when {
-            kg == oldKg -> stringResource(R.string.stats_pr_reps, best.reps - previous.reps)
+            kg == oldKg -> countLabel(R.plurals.stats_pr_reps, best.reps - previous.reps)
             best.reps == previous.reps -> "+${weightNumber(kg - oldKg, locale)}kg"
             else -> stringResource(R.string.stats_pr_volume, weightNumber(kg * best.reps - oldKg * previous.reps, locale))
         }

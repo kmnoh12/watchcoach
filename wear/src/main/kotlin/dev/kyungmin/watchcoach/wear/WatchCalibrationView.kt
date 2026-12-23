@@ -162,9 +162,9 @@ internal class CalibrationView(context: Context) : Grid432(context) {
         val fresh = stage != Stage.COUNT
         show(Stage.COUNT)
         val goal = targetReps.coerceAtLeast(1)
-        clock.text = clockText; title.text = context.getString(R.string.watch_calib_goal, goal)
+        clock.text = clockText; title.text = context.countText(R.plurals.watch_calib_goal, goal)
         count.setNumber(reps.toString(), animate = !fresh)
-        target.text = context.getString(R.string.watch_target_reps_slash, goal)
+        target.text = context.countText(R.plurals.watch_target_reps_slash, goal)
         // The design centres the 204-wide number window, a 14 gap and the "/ 5회" text as one group.
         val ofWidth = Paint().apply { textSize = 30f }.measureText(target.text.toString())
         val left = (216f - (204f + 14f + ofWidth) / 2f).toInt()
@@ -187,12 +187,12 @@ internal class CalibrationView(context: Context) : Grid432(context) {
         show(Stage.DONE)
         clock.text = clockText; heading.text = context.getString(R.string.watch_calib_done)
         stats.bind(listOfNotNull(
-            context.resources.getQuantityString(R.plurals.count_reps, sensorReps, sensorReps) to context.getString(R.string.watch_calib_sensor),
-            confirmed?.let { context.resources.getQuantityString(R.plurals.count_reps, it, it) to context.getString(R.string.watch_calib_confirmed) },
+            context.countText(R.plurals.count_reps, sensorReps) to context.getString(R.string.watch_calib_sensor),
+            confirmed?.let { context.countText(R.plurals.count_reps, it) to context.getString(R.string.watch_calib_confirmed) },
         ))
         verdict.visibility = if (confirmed == null) GONE else VISIBLE
         if (confirmed == sensorReps) { verdict.text = context.getString(R.string.watch_calib_match); verdict.setTextColor(WatchWorkoutFace.SAGE) }
-        else if (confirmed != null) { verdict.text = context.getString(R.string.watch_calib_diff, kotlin.math.abs(confirmed - sensorReps)); verdict.setTextColor(WatchWorkoutFace.ORANGE) }
+        else if (confirmed != null) { verdict.text = context.countText(R.plurals.watch_calib_diff, kotlin.math.abs(confirmed - sensorReps)); verdict.setTextColor(WatchWorkoutFace.ORANGE) }
         hint.text = context.getString(R.string.watch_calib_check_phone)
         if (playCheck) check.play()
         fill = 1f

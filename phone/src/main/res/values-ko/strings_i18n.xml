@@ -927,4 +927,64 @@
     <plurals name="home_weeks_ago">
         <item quantity="other">%1$d주 전</item>
     </plurals>
+    <plurals name="live_reps_done_suffix">
+        <item quantity="other">회 완료</item>
+    </plurals>
+    <plurals name="live_reps_target_suffix">
+        <item quantity="other">/%1$d회</item>
+    </plurals>
+    <plurals name="manual_count_set_target">
+        <item quantity="other">%1$d세트%2$s · 목표 %3$d회</item>
+    </plurals>
+    <plurals name="manual_count_submit_target_one">
+        <item quantity="other">목표 %1$d회대로 기록</item>
+    </plurals>
+    <plurals name="notif_title_set_reps">
+        <item quantity="other">%1$d/%2$d회</item>
+    </plurals>
+    <plurals name="rec_more_sets">
+        <item quantity="other">외 %1$d세트</item>
+    </plurals>
+    <plurals name="records_duration_sets">
+        <item quantity="other">%1$d분 · %2$d세트</item>
+    </plurals>
+    <plurals name="result_exercise_best">
+        <item quantity="other">%1$d세트 · 최고 %2$s</item>
+    </plurals>
+    <plurals name="result_export_overview">
+        <item quantity="other">%1$d분 · %2$skg · %3$d세트</item>
+    </plurals>
+    <plurals name="result_photo_exercise_sets">
+        <item quantity="other">%1$s · %2$d세트</item>
+    </plurals>
+    <plurals name="result_photo_volume_sets">
+        <item quantity="other">%1$skg · %2$d세트</item>
+    </plurals>
+    <plurals name="result_pr_count">
+        <item quantity="other">최고 기록 %1$d개</item>
+    </plurals>
+    <plurals name="routine_exercise_subtitle">
+        <item quantity="other">%1$s · %2$d세트 · 총 %3$s</item>
+    </plurals>
+    <plurals name="routine_running_detail">
+        <item quantity="other">%1$s · %2$d/%3$d세트</item>
+    </plurals>
+    <plurals name="stats_count_sets">
+        <item quantity="other">%1$s세트</item>
+    </plurals>
+    <plurals name="stats_pr_reps">
+        <item quantity="other">+%1$d회</item>
+    </plurals>
+    <plurals name="summary_same_reps_delta">
+        <item quantity="other">%1$d회 · 중량 %2$s → %3$s kg</item>
+    </plurals>
+    <plurals name="workout_heading_completed_sets">
+        <item quantity="other">완료 %1$d / %2$d세트</item>
+    </plurals>
+    <plurals name="workout_heading_plan">
+        <item quantity="other">운동 계획 · %1$d세트</item>
+    </plurals>
+    <plurals name="workout_watch_count">
+        <item quantity="other">Watch8 연결됨 · %1$d회 · %2$s</item>
+    </plurals>
 </resources>

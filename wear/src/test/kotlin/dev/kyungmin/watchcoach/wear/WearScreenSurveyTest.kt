@@ -78,7 +78,7 @@ class WearScreenSurveyTest(private val variant: String, private val dp: Int, pri
         phase: String = "WORKING", session: String = "survey", heartRate: Int = 112, extras: Intent.() -> Unit = {}) {
         app.sendBroadcast(Intent(WearWorkoutService.ACTION_STATE).setPackage(app.packageName)
             .putExtra("session", session).putExtra("setId", setId).putExtra("attemptId", "a-$setId")
-            .putExtra("exerciseId", "curl").putExtra("exerciseName", name).putExtra("paired", true)
+            .putExtra("exerciseId", if (name == "케이블 익스터널 로테이션") "external_rotation" else "dumbbell_curl").putExtra("exerciseName", name).putExtra("paired", true)
             .putExtra("running", running).putExtra("resting", resting).putExtra("paused", paused)
             .putExtra("setIndex", setIndex).putExtra("reps", reps).putExtra("targetReps", target).putExtra("weightKg", weight)
             .putExtra("heartRate", heartRate).putExtra("restSeconds", 90)
@@ -89,7 +89,8 @@ class WearScreenSurveyTest(private val variant: String, private val dp: Int, pri
 
     private fun launch(): Pair<org.robolectric.android.controller.ActivityController<MainActivity>, View> {
         assumeTrue(System.getenv("SCREEN_SURVEY") != null)
-        RuntimeEnvironment.setQualifiers("w${dp}dp-h${dp}dp-round-xhdpi")
+        assumeTrue(System.getenv("SCREEN_SURVEY_ONLY")?.let { Regex(it).containsMatchIn(variant) } ?: true)
+        RuntimeEnvironment.setQualifiers("${System.getenv("SCREEN_SURVEY_LANG") ?: "ko-rKR"}-w${dp}dp-h${dp}dp-round-xhdpi")
         RuntimeEnvironment.setFontScale(font)
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         return controller to controller.get().findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
@@ -110,6 +111,10 @@ class WearScreenSurveyTest(private val variant: String, private val dp: Int, pri
         state(running = true, reps = 0, phase = "BASELINE"); idle(1_500); shot(root, "06_preparing")
         state(running = true, paused = true); idle(500); shot(root, "07_paused")
         state(resting = true, setId = "set-2", setIndex = 1, phase = "RESTING"); idle(4_000); shot(root, "08_rest")
+        state(resting = true, setId = "set-2", setIndex = 1, phase = "RESTING") {
+            putExtra("restPaused", true); putExtra("pausedRestRemainingMs", 60_000L)
+        }
+        idle(1_000); shot(root, "08b_rest_paused")
         controller.pause().stop().destroy()
     }
 

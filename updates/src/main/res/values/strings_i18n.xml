@@ -17,7 +17,7 @@
     <string name="ota_err_save_failed">Couldn\'t save update file</string>
     <string name="ota_err_server_status">Update server replied %1$d</string>
     <string name="ota_err_wrong_app_version">App type or version mismatch</string>
-    <string name="ota_err_wrong_device_url">Update address doesn\'t fit this device</string>
+    <string name="ota_err_wrong_device_url">Update URL is incompatible with this device</string>
     <string name="ota_headline_checking">Checking for updates</string>
     <string name="ota_headline_failed">Update failed</string>
     <string name="ota_headline_idle">Check for updates</string>
@@ -65,7 +65,7 @@
     <string name="ota_sum_checking">Checking latest version</string>
     <string name="ota_sum_installed">Install confirmed (%1$s)</string>
     <string name="ota_sum_installing">Installing · awaiting version</string>
-    <string name="ota_sum_queued">Waiting for network</string>
+    <string name="ota_sum_queued">Waiting for network or task to start</string>
     <string name="ota_sum_up_to_date">Latest (%1$s)</string>
     <string name="ota_sum_user_action">Confirm the install</string>
     <string name="ota_sum_waiting_reply">Awaiting reply · request kept</string>

@@ -586,7 +586,7 @@ fun ActiveWorkoutScreen(
                             exercise.sets.getOrNull(index)?.let { set ->
                                 val unit = if (exercise.usePounds) "lb" else "kg"
                                 val weight = if (exercise.weighted) "${set.weightText} $unit × " else ""
-                                val value = set.reps?.let { if (set.hold) dev.kyungmin.watchcoach.core.HoldExercise.time(it) else stringResource(R.string.unit_reps_format, it) } ?: "—"
+                                val value = set.reps?.let { if (set.hold) dev.kyungmin.watchcoach.core.HoldExercise.time(it) else countLabel(R.plurals.count_reps, it) } ?: "—"
                                 val label = if (set.warmup) stringResource(R.string.set_type_warmup) else stringResource(R.string.set_number_label, set.label)
                                 stringResource(R.string.rest_completed_set_line, exercise.name, label, weight, value)
                             }
@@ -684,9 +684,9 @@ private fun ExercisePage(
 
     val currentSet = exercise.sets.getOrNull(exercise.currentSetIndex)
     val heading = when {
-        model.isPreview -> stringResource(R.string.workout_heading_plan, exercise.sets.size)
+        model.isPreview -> countLabel(R.plurals.workout_heading_plan, exercise.sets.size)
         restingSetIndex != null -> stringResource(R.string.workout_heading_rest_after_set, exercise.sets.getOrNull(restingSetIndex)?.label ?: "-")
-        currentSet == null || currentSet.completed -> stringResource(R.string.workout_heading_completed_sets, exercise.completedWorkSets, exercise.workSetCount)
+        currentSet == null || currentSet.completed -> countLabel(R.plurals.workout_heading_completed_sets, exercise.workSetCount, exercise.completedWorkSets, exercise.workSetCount)
         // A rest that belongs to another exercise (the ten seconds to change machines) is not a set in progress here either.
         model.preparing || resting -> if (currentSet.warmup) stringResource(R.string.workout_heading_prep_warmup) else stringResource(R.string.workout_heading_prep_set, currentSet.label)
         currentSet.warmup -> stringResource(R.string.set_type_warmup)
@@ -945,7 +945,7 @@ private fun SetStepper(count: Int, removeLabel: String?, modifier: Modifier, onR
             KIcon(KIcon.Minus, if (removeLabel != null) KColors.White else KColors.Faint, size = 20.dp,
                 contentDescription = removeLabel?.let { stringResource(R.string.cd_delete_item, it) } ?: stringResource(R.string.cd_no_set_to_delete))
         }
-        Text(stringResource(R.string.unit_sets_format, count), color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+        Text(countLabel(R.plurals.count_sets, count), color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f))
         Box(Modifier.width(52.dp).fillMaxHeight().tapClickable { onAdd() }, contentAlignment = Alignment.Center) {
             KIcon(KIcon.Plus, KColors.Accent, size = 20.dp, contentDescription = stringResource(R.string.action_add_set))

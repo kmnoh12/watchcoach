@@ -17,6 +17,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import dev.kyungmin.watchcoach.core.WorkoutComparison
 import dev.kyungmin.watchcoach.phone.*
 import dev.kyungmin.watchcoach.phone.R
+import dev.kyungmin.watchcoach.phone.countText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -87,7 +88,7 @@ internal fun WorkoutSummaryContent(read: WorkoutSummaryRead) {
                         Text(DisplayLabels.exerciseName(context, id, sets.first().exerciseName), color = KColors.White, fontSize = 18.sp)
                     }
                     val volume = WorkoutComparison.totals(sets).volumeKgReps
-                    val setsLabel = context.getString(R.string.unit_sets_format, sets.size)
+                    val setsLabel = context.countText(R.plurals.count_sets, sets.size)
                     if (sets.first().exerciseKind == dev.kyungmin.watchcoach.core.ExerciseKind.HOLD) {
                         Text("$setsLabel · ${dev.kyungmin.watchcoach.core.HoldExercise.time(sets.sumOf { it.durationSeconds ?: 0 })}", color = KColors.Muted, fontSize = 13.sp)
                     } else Text("$setsLabel · ${volume?.let { n(it) + " kg" } ?: context.getString(R.string.summary_volume_unknown)}", color = KColors.Muted, fontSize = 13.sp)
@@ -103,7 +104,7 @@ internal fun WorkoutSummaryContent(read: WorkoutSummaryRead) {
                                 Text(context.getString(R.string.summary_same_weight_delta, n(same.weightKg), same.previousReps, same.currentReps, (if (delta >= 0) "+" else "") + delta), color = KColors.Soft, fontSize = 13.sp)
                             }
                             change.sameReps.forEach { same ->
-                                Text(context.getString(R.string.summary_same_reps_delta, same.reps, same.previousWeightsKg.joinToString { n(it) }, same.currentWeightsKg.joinToString { n(it) }), color = KColors.Soft, fontSize = 13.sp)
+                                Text(context.countText(R.plurals.summary_same_reps_delta, same.reps, same.reps, same.previousWeightsKg.joinToString { n(it) }, same.currentWeightsKg.joinToString { n(it) }), color = KColors.Soft, fontSize = 13.sp)
                             }
                         }
                     }

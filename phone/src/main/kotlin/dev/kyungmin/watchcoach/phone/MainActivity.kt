@@ -351,12 +351,12 @@ class MainActivity : ComponentActivity() {
                         currentScreen != Screen.ACTIVE &&
                         wearLiveStatus?.tag != WATCH_PANEL_TELEMETRY
                     ) {
-                        val reps = fields[4]
+                        val reps = fields[4].toIntOrNull()
                         val bpm = fields[5].toIntOrNull() ?: 0
                         val heart = if (bpm in 20..240) getString(R.string.live_hr_bpm, bpm) else getString(R.string.live_hr_waiting)
                         val active = fields[6].toBooleanStrictOrNull() == true
-                        wearLiveStatus?.text = if (active) {
-                            getString(R.string.workout_watch_count, reps, heart)
+                        wearLiveStatus?.text = if (active && reps != null) {
+                            countText(R.plurals.workout_watch_count, reps, reps, heart)
                         } else {
                             getString(R.string.workout_watch_heart, heart)
                         }
@@ -454,7 +454,7 @@ class MainActivity : ComponentActivity() {
                     lastWorkoutResult?.takeIf { it.sessionId == sessionId }?.analyses?.set(analysis.key, analysis)
                     lastWorkoutResult?.takeIf { it.sessionId == sessionId }?.let(::persistLastWorkoutResult)
                     wearLiveStatus?.takeIf { it.tag != WATCH_PANEL_TELEMETRY }?.apply {
-                        text = getString(R.string.workout_set_analysis_done, (analysis.confirmedReps ?: analysis.watchReps)?.let { getString(R.string.unit_reps_format, it) } ?: getString(R.string.workout_reps_unmeasured))
+                        text = getString(R.string.workout_set_analysis_done, (analysis.confirmedReps ?: analysis.watchReps)?.let { countText(R.plurals.count_reps, it) } ?: getString(R.string.workout_reps_unmeasured))
                         setTextColor(green)
                     }
                     if (visibleWorkoutResultSessionId == sessionId) refreshVisibleWorkoutResult()
@@ -804,7 +804,7 @@ class MainActivity : ComponentActivity() {
         val running = activeWorkout
         val runningUi = running?.let { workout ->
             val current = workout.routine.exercises.getOrNull(workout.exerciseIndex)
-            val detail = current?.let { getString(R.string.routine_running_detail, DisplayLabels.exerciseName(this, it.exercise), it.sets.completedWorkSetCount(), it.sets.workSetCount()) }.orEmpty()
+            val detail = current?.let { countText(R.plurals.routine_running_detail, it.sets.workSetCount(), DisplayLabels.exerciseName(this, it.exercise), it.sets.completedWorkSetCount(), it.sets.workSetCount()) }.orEmpty()
             RunningUi(DisplayLabels.title(this, workout.routine.name), detail, workout.paused) { workoutElapsedSeconds(workout) }
         }
         val today = LocalDate.now()
@@ -876,7 +876,7 @@ class MainActivity : ComponentActivity() {
             RoutineRowUi(
                 key = index,
                 name = DisplayLabels.exerciseName(this, item.exercise),
-                subtitle = getString(R.string.routine_exercise_subtitle, DisplayLabels.muscleLine(this, item.exercise.muscles), item.sets.workSetCount(), if (item.exercise.kind == ExerciseKind.HOLD) getString(R.string.unit_sec_format, item.sets.sumOf { it.targetDurationSeconds ?: 30 }) else getString(R.string.unit_reps_format, item.sets.sumOf { it.targetReps })),
+                subtitle = countText(R.plurals.routine_exercise_subtitle, item.sets.workSetCount(), DisplayLabels.muscleLine(this, item.exercise.muscles), item.sets.workSetCount(), if (item.exercise.kind == ExerciseKind.HOLD) getString(R.string.unit_sec_format, item.sets.sumOf { it.targetDurationSeconds ?: 30 }) else countText(R.plurals.count_reps, item.sets.sumOf { it.targetReps })),
                 thumbnail = { exerciseAnimationView(item.exercise, 58, compact = true) },
                 doneSets = active?.takeIf { it.routine === routine }?.let { item.sets.completedWorkSetCount() },
                 plannedSets = item.sets.workSetCount(),
@@ -1001,7 +1001,7 @@ class MainActivity : ComponentActivity() {
             RoutineRowUi(
                 key = index,
                 name = DisplayLabels.exerciseName(this, item.exercise),
-                subtitle = getString(R.string.routine_exercise_subtitle, DisplayLabels.muscleLine(this, item.exercise.muscles), item.sets.workSetCount(), if (item.exercise.kind == ExerciseKind.HOLD) getString(R.string.unit_sec_format, item.sets.sumOf { it.targetDurationSeconds ?: 30 }) else getString(R.string.unit_reps_format, item.sets.sumOf { it.targetReps })),
+                subtitle = countText(R.plurals.routine_exercise_subtitle, item.sets.workSetCount(), DisplayLabels.muscleLine(this, item.exercise.muscles), item.sets.workSetCount(), if (item.exercise.kind == ExerciseKind.HOLD) getString(R.string.unit_sec_format, item.sets.sumOf { it.targetDurationSeconds ?: 30 }) else countText(R.plurals.count_reps, item.sets.sumOf { it.targetReps })),
                 thumbnail = { exerciseAnimationView(item.exercise, 58, compact = true) },
             )
         }
@@ -1339,7 +1339,7 @@ class MainActivity : ComponentActivity() {
         }
         val rows = editable.flatMap {
             listOfNotNull(RecordEditRow(
-                it.exerciseIndex, it.setIndex, DisplayLabels.exerciseName(this, it.exerciseId, it.exerciseName.ifBlank { it.exerciseId }), getString(R.string.unit_sets_format, it.setIndex + 1),
+                it.exerciseIndex, it.setIndex, DisplayLabels.exerciseName(this, it.exerciseId, it.exerciseName.ifBlank { it.exerciseId }), getString(R.string.set_number_label, (it.setIndex + 1).toString()),
                 showsWeight = it.weightKg != null,
                 weight = it.weightKg?.let { kg -> recordEditWeightText(kg, rowPounds(it.exerciseId)) }.orEmpty(),
                 reps = it.performedReps?.toString().orEmpty(),
@@ -1512,7 +1512,7 @@ class MainActivity : ComponentActivity() {
             }
         val ui = ResultUi(
             title = DisplayLabels.title(this, result.title),
-            subtitle = getString(R.string.records_duration_sets, result.durationMinutes, result.completedSets),
+            subtitle = countText(R.plurals.records_duration_sets, result.completedSets, result.durationMinutes, result.completedSets),
             sections = sections,
             records = if (lastWorkoutResult?.sessionId == result.sessionId) lastWorkoutRecords else emptyList(),
             footnote = getString(R.string.record_rep_time_note),
@@ -2315,7 +2315,7 @@ class MainActivity : ComponentActivity() {
             // This exercise's own unit (the rest of the card shows it), not "any exercise in pounds".
             val pounds = usesPounds(workout, item.exercise.id)
             val unit = if (pounds) "lb" else "kg"
-            if (set.durationSeconds != null) (set.weightKg?.let { "${formatActiveWeight(it, pounds)}$unit × " }.orEmpty() + HoldExercise.time(requireNotNull(set.durationSeconds))) else if (set.weightKg == null) getString(R.string.unit_reps_format, set.reps) else "${formatActiveWeight(set.weightKg, pounds)}×${set.reps}"
+            if (set.durationSeconds != null) (set.weightKg?.let { "${formatActiveWeight(it, pounds)}$unit × " }.orEmpty() + HoldExercise.time(requireNotNull(set.durationSeconds))) else if (set.weightKg == null) countText(R.plurals.count_reps, set.reps) else "${formatActiveWeight(set.weightKg, pounds)}×${set.reps}"
         } + if (performed.size > 4) " …" else ""
         return HistoryUi(getString(R.string.workout_last_line, lastSets), WorkoutVolume.display(last.volume.totalKg ?: 0.0, volumeUnit(workout, item.exercise.id)), null, null, false)
     }
@@ -2344,7 +2344,7 @@ class MainActivity : ComponentActivity() {
             val exercise = workout.routine.exercises.getOrNull(target.exerciseIndex)
             val setLabel = exercise?.sets?.workSetLabel(target.setIndex)?.let { if (it == "W") getString(R.string.set_type_warmup) else getString(R.string.set_number_label, it) }.orEmpty()
             val weight = target.weightKg?.let { "${formatActiveWeight(it, usesPounds(workout, target.exerciseId))}${if (usesPounds(workout, target.exerciseId)) "lb" else "kg"} × " }.orEmpty()
-            getString(R.string.workout_next_line, DisplayLabels.exerciseName(this, target.exerciseId, target.exerciseName), setLabel, weight, if (target.exerciseKind == ExerciseKind.HOLD) HoldExercise.time(target.targetDurationSeconds ?: 30) else getString(R.string.unit_reps_format, target.targetReps))
+            getString(R.string.workout_next_line, DisplayLabels.exerciseName(this, target.exerciseId, target.exerciseName), setLabel, weight, if (target.exerciseKind == ExerciseKind.HOLD) HoldExercise.time(target.targetDurationSeconds ?: 30) else countText(R.plurals.count_reps, target.targetReps))
         }
         val supersetRest = if (activeWorkout === workout) supersetRest(workout) else null
         val clockNow = System.currentTimeMillis()
@@ -2424,7 +2424,7 @@ class MainActivity : ComponentActivity() {
                                 ?.let { CoreLocalizedLabels.setInsight(this, it.tempoConsistency, it.lateDrift) },
                             previous = last?.sets?.getOrNull(setIndex)?.takeIf { it.durationSeconds != null || it.repsEntered }?.let { last ->
                                 val weight = last.weightKg
-                                if (last.durationSeconds != null) (weight?.let { "${formatActiveWeight(it, usesPounds(workout, routineExercise.exercise.id))}kg × " }.orEmpty() + HoldExercise.time(requireNotNull(last.durationSeconds))) else if (weight == null) getString(R.string.unit_reps_format, last.reps) else "${formatActiveWeight(weight, usesPounds(workout, routineExercise.exercise.id))}×${last.reps}"
+                                if (last.durationSeconds != null) (weight?.let { "${formatActiveWeight(it, usesPounds(workout, routineExercise.exercise.id))}kg × " }.orEmpty() + HoldExercise.time(requireNotNull(last.durationSeconds))) else if (weight == null) countText(R.plurals.count_reps, last.reps) else "${formatActiveWeight(weight, usesPounds(workout, routineExercise.exercise.id))}×${last.reps}"
                             },
                         )
                     },
@@ -3180,7 +3180,7 @@ class MainActivity : ComponentActivity() {
     private fun showSetMenu(workout: ActiveWorkout, routineExercise: RoutineExercise, setIndex: Int) {
         val set = routineExercise.sets.getOrNull(setIndex) ?: return
         val setLabel = routineExercise.sets.workSetLabel(setIndex).let { if (it == "W") getString(R.string.set_type_warmup) else getString(R.string.set_number_label, it) }
-        val subtitle = "${DisplayLabels.exerciseName(this, routineExercise.exercise)} · ${if (routineExercise.exercise.kind == ExerciseKind.HOLD) HoldExercise.time(set.targetDurationSeconds ?: 30) else getString(R.string.unit_reps_format, set.targetReps)}"
+        val subtitle = "${DisplayLabels.exerciseName(this, routineExercise.exercise)} · ${if (routineExercise.exercise.kind == ExerciseKind.HOLD) HoldExercise.time(set.targetDurationSeconds ?: 30) else countText(R.plurals.count_reps, set.targetReps)}"
         val sessionId = workout.sessionId
         val targetExerciseId = routineExercise.exercise.id
         val targetSetId = set.setId
@@ -3450,7 +3450,7 @@ class MainActivity : ComponentActivity() {
                     date = LocaleFormat.formatMonthDay(LocalDate.ofEpochDay(log.epochDay), LocaleFormat.activeLocale(this)),
                     lines = log.sets.mapIndexed { i, set ->
                         val weight = set.weightKg
-                        "${i + 1}  ${if (weight == null) "" else cleanWeight(weight) + "kg × "}${set.durationSeconds?.let(HoldExercise::time) ?: getString(R.string.unit_reps_format, set.reps)}"
+                        "${i + 1}  ${if (weight == null) "" else cleanWeight(weight) + "kg × "}${set.durationSeconds?.let(HoldExercise::time) ?: countText(R.plurals.count_reps, set.reps)}"
                     }.take(5).joinToString("\n"),
                 )
             },

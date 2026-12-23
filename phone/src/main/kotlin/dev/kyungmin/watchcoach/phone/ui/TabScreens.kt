@@ -246,7 +246,7 @@ fun RecordsScreen(
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.records_for_month, LocaleFormat.formatMonthShort(month.monthValue, locale)), color = KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text("·", color = KColors.Faint)
-            Text(androidx.compose.ui.res.pluralStringResource(R.plurals.home_week_count, monthRecords.size, monthRecords.size), color = KColors.Soft, fontSize = 14.sp, fontWeight = FontWeight.Medium, style = RecordNumerals)
+            Text(countLabel(R.plurals.home_week_count, monthRecords.size), color = KColors.Soft, fontSize = 14.sp, fontWeight = FontWeight.Medium, style = RecordNumerals)
         }
         if (monthRecords.isEmpty()) {
             Text(if (records.isEmpty()) stringResource(R.string.records_empty) else stringResource(R.string.records_month_empty), color = KColors.Muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 18.dp))
@@ -462,7 +462,7 @@ private fun RecordCard(record: WorkoutRecord, selecting: Boolean, checked: Boole
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, record.title), color = KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp,
                 maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            Text(stringResource(R.string.records_duration_sets, record.minutes, record.sets), color = KColors.Soft, fontSize = 13.sp, maxLines = 2, style = RecordNumerals)
+            Text(countLabel(R.plurals.records_duration_sets, record.sets, record.minutes, record.sets), color = KColors.Soft, fontSize = 13.sp, maxLines = 2, style = RecordNumerals)
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(androidx.compose.ui.text.buildAnnotatedString {
@@ -535,7 +535,7 @@ fun StatsScreen(ui: StatsUi) {
             listOf(
                 stringResource(R.string.stats_count_workouts, statsNumber(selected.size.toDouble(), locale)) to stringResource(R.string.stats_workouts),
                 stringResource(R.string.stats_count_minutes, statsNumber(selected.sumOf { it.minutes.toLong() }.toDouble(), locale)) to stringResource(R.string.stats_total_time),
-                stringResource(R.string.stats_count_sets, statsNumber(selected.sumOf { it.sets.toLong() }.toDouble(), locale)) to stringResource(R.string.stats_total_sets),
+                countLabel(R.plurals.stats_count_sets, if (selected.sumOf { it.sets.toLong() } == 1L) 1 else 2, statsNumber(selected.sumOf { it.sets.toLong() }.toDouble(), locale)) to stringResource(R.string.stats_total_sets),
                 "${statsNumber(selected.sumOf { it.volumeKg }, locale)}kg" to stringResource(R.string.stats_total_volume),
             )
         }
@@ -545,7 +545,7 @@ fun StatsScreen(ui: StatsUi) {
         remember(selected) { dev.kyungmin.watchcoach.core.WorkoutStats.byTitle(selected) }.forEach { (title, sets) ->
             Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, color = KColors.Soft, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                Text(stringResource(R.string.stats_count_sets, statsNumber(sets.toDouble(), locale)), color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Text(countLabel(R.plurals.stats_count_sets, if (sets.toLong() == 1L) 1 else 2, statsNumber(sets.toDouble(), locale)), color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             }
             HairlineRule()
         }

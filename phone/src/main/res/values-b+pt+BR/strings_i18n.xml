@@ -28,7 +28,7 @@
     <string name="action_view_details">Ver detalhes</string>
     <string name="analysis_avg_rep">Tempo médio por rep</string>
     <string name="analysis_late_speed">Ritmo no final</string>
-    <string name="analysis_rep_variation">Variação por rep</string>
+    <string name="analysis_rep_variation">Variação tempo por rep</string>
     <string name="app_name">WatchCoach</string>
     <string name="body_arms">Braços</string>
     <string name="body_back">Costas</string>
@@ -42,7 +42,7 @@
     <string name="body_triceps">Tríceps</string>
     <string name="capture_only_prep_recorded">Só preparação · informe as reps</string>
     <string name="capture_status_analyzing">Analisando velocidade e movimento</string>
-    <string name="capture_status_empty">Sem dados do sensor</string>
+    <string name="capture_status_empty">Sem dados brutos do sensor confirmados</string>
     <string name="capture_status_failed">Algumas séries sem análise</string>
     <string name="capture_status_pending">Recebendo do relógio · %1$d/%2$d</string>
     <string name="capture_status_received">Análise detalhada disponível</string>
@@ -64,7 +64,7 @@
     <string name="cd_record_menu">Menu de %1$s</string>
     <string name="cd_record_unit_reps">reps</string>
     <string name="cd_remove_favorite">Remover dos favoritos</string>
-    <string name="cd_rename_routine">Renomear treino</string>
+    <string name="cd_rename_routine">Renomear rotina</string>
     <string name="cd_rest_dial">Seletor de descanso %1$s</string>
     <string name="cd_rest_minus_10s">10 s a menos</string>
     <string name="cd_rest_plus_10s">10 s a mais</string>
@@ -78,7 +78,7 @@
     <string name="cd_stats_fatigue_time">Horário, 4 dias antes e depois, de 3 em 3 h</string>
     <string name="cd_stats_previous_volume">, período anterior %1$skg</string>
     <string name="cd_stats_radar">Volume por grupo. %1$s</string>
-    <string name="cd_stats_week">Volume acumulado. Esta semana %1$skg, anterior %2$skg</string>
+    <string name="cd_stats_week">Volume acumulado por dia da semana. Esta semana %1$skg, anterior %2$skg</string>
     <string name="cd_stop_action">Pausar</string>
     <string name="cd_superset">Bi-set</string>
     <string name="cd_superset_link_pair">Unir %1$s e %2$s</string>
@@ -107,11 +107,11 @@
     <string name="equip_dumbbell">Halter</string>
     <string name="equip_machine">Máquina</string>
     <string name="equip_other">Outros</string>
-    <string name="equip_pin_machine">De placas</string>
+    <string name="equip_pin_machine">Com pino</string>
     <string name="ex_info_analysis_note">Nota de análise</string>
     <string name="ex_info_tab_desc">Como fazer</string>
     <string name="ex_info_tab_record">Meu histórico</string>
-    <string name="ex_info_tab_stats">Dados</string>
+    <string name="ex_info_tab_stats">Estatísticas</string>
     <string name="ex_record_best">Melhor marca</string>
     <string name="ex_record_current">Marcas atuais</string>
     <string name="ex_record_max_reps">Máx. reps</string>
@@ -127,7 +127,7 @@
     <string name="exercise_count_kind">Por repetições</string>
     <string name="exercise_custom_add">Criar exercício</string>
     <string name="exercise_info">Info do exercício</string>
-    <string name="exercise_manual_count_note">Informe as reps no celular ou relógio. O pulso não conta aqui.</string>
+    <string name="exercise_manual_count_note">Informe as reps reais no celular ou relógio. O sinal do pulso não determina as reps nem a posição das pernas.</string>
     <string name="exercise_name">Nome do exercício</string>
     <string name="exercise_record_type">Tipo de registro</string>
     <string name="exercise_time_kind">Por tempo</string>
@@ -145,11 +145,11 @@
     <string name="grip_underhand">Supinada</string>
     <string name="grip_wide">Aberta</string>
     <string name="hold_time_unentered">Sem tempo</string>
-    <string name="home_days_since_routine">Treino há mais tempo parado</string>
+    <string name="home_days_since_routine">dias sem fazer esta rotina</string>
     <string name="home_free_workout">Treino livre</string>
     <string name="home_last_week">Semana passada</string>
-    <string name="home_my_routines">Meus treinos</string>
-    <string name="home_new_routine">Novo treino</string>
+    <string name="home_my_routines">Minhas rotinas</string>
+    <string name="home_new_routine">Nova rotina</string>
     <string name="home_next_week">Próxima semana</string>
     <string name="home_no_record">Sem registro</string>
     <string name="home_prev_week">Semana anterior</string>
@@ -175,13 +175,13 @@
     <string name="lang_spanish">Español</string>
     <string name="lang_system">Idioma do sistema</string>
     <string name="lib_group_back_extension">Extensão lombar</string>
-    <string name="lib_group_back_hinge">Costas e dobradiça</string>
+    <string name="lib_group_back_hinge">Costas e dobradiça de quadril</string>
     <string name="lib_group_barbell_bench_press">Supino com barra</string>
-    <string name="lib_group_barbell_bodyweight_row">Remada com barra e corporal</string>
+    <string name="lib_group_barbell_bodyweight_row">Remada com barra e peso corporal</string>
     <string name="lib_group_barbell_ez_curl">Rosca com barra e barra W</string>
     <string name="lib_group_barbell_overhead_press">Desenvolvimento com barra</string>
     <string name="lib_group_barbell_row">Remada com barra</string>
-    <string name="lib_group_barbell_squat_variations">Variações de agachamento</string>
+    <string name="lib_group_barbell_squat_variations">Variações agachamento com barra</string>
     <string name="lib_group_cable_curl">Rosca na polia</string>
     <string name="lib_group_cable_row">Remada na polia</string>
     <string name="lib_group_calf">Panturrilhas</string>
@@ -210,8 +210,8 @@
     <string name="lib_group_full_body_moves">Corpo todo</string>
     <string name="lib_group_glute_kickback">Coice de glúteo</string>
     <string name="lib_group_goblet_squat">Agachamento goblet</string>
-    <string name="lib_group_hinge">Dobradiça</string>
-    <string name="lib_group_hinge_swing">Dobradiça e swing</string>
+    <string name="lib_group_hinge">Dobradiça de quadril</string>
+    <string name="lib_group_hinge_swing">Dobradiça de quadril e swing</string>
     <string name="lib_group_hip">Quadril</string>
     <string name="lib_group_hip_moves">Exercícios de quadril</string>
     <string name="lib_group_horizontal_pull">Puxada horizontal</string>
@@ -251,7 +251,7 @@
     <string name="lib_group_side_raise">Elevação lateral</string>
     <string name="lib_group_sit_up">Abdominal</string>
     <string name="lib_group_skullcrusher">Tríceps testa</string>
-    <string name="lib_group_skullcrusher_extension">Testa e extensão</string>
+    <string name="lib_group_skullcrusher_extension">Tríceps testa e extensão</string>
     <string name="lib_group_smith_bench_press">Supino no Smith</string>
     <string name="lib_group_split_lateral_squat">Afundo e agachamento lateral</string>
     <string name="lib_group_squat">Agachamento</string>
@@ -261,17 +261,17 @@
     <string name="lib_group_upright_row">Remada alta</string>
     <string name="lib_group_vertical_pull">Puxada vertical</string>
     <string name="library_empty_favorite">Segure um exercício para vê-lo aqui.</string>
-    <string name="library_empty_frequent">Os que você repete aparecem aqui.</string>
-    <string name="library_empty_recent">O que você treinar aparece aqui.</string>
+    <string name="library_empty_frequent">Aqui aparecem exercícios feitos mais de duas vezes.</string>
+    <string name="library_empty_recent">Exercícios concluídos aparecem aqui.</string>
     <string name="library_empty_search">Nada encontrado. Mude a busca ou o filtro.</string>
-    <string name="library_mode_custom">Meus</string>
+    <string name="library_mode_custom">Personalizados</string>
     <string name="library_mode_favorite">Favoritos</string>
     <string name="library_mode_frequent">Frequentes</string>
     <string name="library_mode_recent">Recentes</string>
     <string name="library_my_exercises">Meus exercícios</string>
     <string name="library_search_hint">Buscar exercícios</string>
     <string name="library_search_results">Resultados</string>
-    <string name="live_check_direction">Confira o pulso</string>
+    <string name="live_check_direction">Confira a posição do pulso</string>
     <string name="live_hold_or_start">Segure 2 s ou inicie no relógio</string>
     <string name="live_hold_steady">Fique parado 1,2 s</string>
     <string name="live_hr_bpm">FC %1$d bpm</string>
@@ -279,10 +279,10 @@
     <string name="live_preparing">Preparando medição</string>
     <string name="live_reps_done_suffix">" feitas"</string>
     <string name="live_reps_target_suffix">/%1$d reps</string>
-    <string name="live_wrist_steady">Verificando pulso</string>
+    <string name="live_wrist_steady">Verificando pulso estável</string>
     <string name="manual_count_hint_unilateral">Digite 0 no lado que não fez.</string>
     <string name="manual_count_hint_zero">Dá para anotar 0 reps.</string>
-    <string name="manual_count_placeholder">Reps reais</string>
+    <string name="manual_count_placeholder">Reps realizadas</string>
     <string name="manual_count_set_target">Série %1$d%2$s · meta %3$d reps</string>
     <string name="manual_count_submit_entered">Concluir com o digitado</string>
     <string name="manual_count_submit_target_all">Anotar tudo na meta</string>
@@ -302,7 +302,7 @@
     <string name="menu_phone">Celular</string>
     <string name="menu_right">Direita</string>
     <string name="menu_tip_calibration">Calibre antes e a contagem\nsegue o seu movimento.</string>
-    <string name="menu_tip_privacy">Os dados ficam neste celular, sem login.\nSensores só no treino e na calibração.</string>
+    <string name="menu_tip_privacy">Os registros ficam apenas neste celular, sem login.\nA gravação dos sensores só é ativada no treino e na calibração.</string>
     <string name="menu_tip_wearing">Ajuste bem o relógio para\numa leitura melhor.</string>
     <string name="menu_title">Menu</string>
     <string name="menu_unchecked">Não verificado</string>
@@ -314,7 +314,7 @@
     <string name="menu_version">Versão atual</string>
     <string name="menu_watch">Relógio</string>
     <string name="menu_wearing_direction">Posição da tela</string>
-    <string name="menu_wearing_hand">Mão do relógio</string>
+    <string name="menu_wearing_hand">Pulso de uso</string>
     <string name="muscle_adductors">Adutores</string>
     <string name="muscle_arms">Braços</string>
     <string name="muscle_back">Costas</string>
@@ -350,7 +350,7 @@
     <string name="notif_action_start_now">Começar já</string>
     <string name="notif_break_prep">Prepare-se</string>
     <string name="notif_break_rest">Descanso</string>
-    <string name="notif_next_set">Próxima %1$ssérie %2$d %3$s</string>
+    <string name="notif_next_set">A seguir: %1$ssérie %2$d %3$s</string>
     <string name="notif_paused_rest_line">%1$s pausado · %2$s</string>
     <string name="notif_reps_count">%1$d reps</string>
     <string name="notif_reps_unentered">Sem reps</string>
@@ -367,7 +367,7 @@
     <string name="notif_workout_channel_name">Sessão WatchCoach</string>
     <string name="notif_workout_keeping_watch_connected">Mantendo o relógio conectado</string>
     <string name="one_side_other">Outro lado</string>
-    <string name="posture_hint">Informe sua pegada habitual para contar melhor. Sem escolha: “Não sei”.</string>
+    <string name="posture_hint">Informe sua pegada ou postura habitual para contar melhor. Sem escolha: “Não sei”.</string>
     <string name="posture_other">De outro jeito</string>
     <string name="posture_q_external_rotation">Começa com a palma para cima e antebraço na horizontal?</string>
     <string name="posture_q_lateral_raise">Começa com os braços ao lado do corpo?</string>
@@ -382,11 +382,11 @@
     <string name="prep_q_lateral_raise">Começa com os braços ao lado do corpo?</string>
     <string name="prep_q_reverse_fly">Começa com o dorso da mão para cima?</string>
     <string name="prep_read_failed">Falha ao carregar a preparação. Verifique o armazenamento.</string>
-    <string name="prep_wearing_unset">Uso não definido · sem calibração</string>
+    <string name="prep_wearing_unset">Posição do relógio não definida · sem calibração pessoal</string>
     <string name="profile_age">Idade (opcional, para calorias)</string>
     <string name="profile_back">Voltar</string>
     <string name="profile_constraints">Limitações</string>
-    <string name="profile_energy">Estimar calorias de musculação de 8–15 reps</string>
+    <string name="profile_energy">Estimar calorias ativas de musculação com vários exercícios de 8–15 reps</string>
     <string name="profile_energy_note">Para 19–59 anos com peso dos últimos 90 dias, pelo gasto médio. Não é medição sua.</string>
     <string name="profile_equipment">Equipamento e incrementos</string>
     <string name="profile_experience">Experiência</string>
@@ -397,7 +397,7 @@
     <string name="profile_invalid">Confira números, data e uso do relógio. Se mudou, reabra.</string>
     <string name="profile_load_failed">Não abriu o perfil. Os dados são mantidos.</string>
     <string name="profile_male">Homem</string>
-    <string name="profile_muscle">Músculo esquelético (kg, opc.)</string>
+    <string name="profile_muscle">Massa muscular esquelética (kg, opc.)</string>
     <string name="profile_optional">Tudo opcional. Campos vazios não são estimados.</string>
     <string name="profile_other">Outro</string>
     <string name="profile_sex">Sexo</string>
@@ -406,15 +406,15 @@
     <string name="profile_unspecified">Não informar</string>
     <string name="profile_watch_default_note">Padrão para novos treinos. O atual não muda.</string>
     <string name="profile_watch_outside">Use o relógio no dorso do pulso.</string>
-    <string name="profile_watch_unset">Uso não definido</string>
+    <string name="profile_watch_unset">Posição do relógio não definida</string>
     <string name="profile_watch_wearing">Como usa o relógio</string>
     <string name="profile_weigh_date">Data da pesagem (ex. 2026-01-31)</string>
     <string name="profile_weight">Peso (kg)</string>
-    <string name="prog_reason_add_rep">Some 1 rep com essa carga</string>
-    <string name="prog_reason_all_top">Todas as séries bateram a meta</string>
-    <string name="prog_reason_below_min">Mantenha a carga e atinja o mínimo em cada série</string>
+    <string name="prog_reason_add_rep">Some apenas 1 rep no total com essa carga</string>
+    <string name="prog_reason_all_top">Todas as séries válidas atingiram a meta</string>
+    <string name="prog_reason_below_min">Mantenha a carga e atinja o mínimo em cada série válida</string>
     <string name="prog_reason_bodyweight_add_rep">Peso corporal: tente 1 rep a mais</string>
-    <string name="rec_days_trained">Dias treinados</string>
+    <string name="rec_days_trained">Dias de treino</string>
     <string name="rec_days_value">%1$d d</string>
     <string name="rec_last">Último treino</string>
     <string name="rec_more_sets">+%1$d séries</string>
@@ -426,14 +426,14 @@
     <string name="rec_total_time">Tempo total</string>
     <string name="rec_warmup_suffix">" · aquec."</string>
     <string name="record_1rm_change">1RM est. %1$s → %2$s%3$s</string>
-    <string name="record_carry_save_failed">Não foi possível mudar o salvamento</string>
+    <string name="record_carry_save_failed">Não foi possível alterar a opção de salvar na rotina</string>
     <string name="record_delete">Excluir registro</string>
     <string name="record_delete_all_confirm">Excluir todos os registros?</string>
     <string name="record_delete_all_notice">"Todos os registros (%1$d) serão excluídos. "</string>
     <string name="record_delete_confirm">Excluir o registro?</string>
     <string name="record_delete_done">Registro excluído</string>
     <string name="record_delete_failed">Falha ao excluir</string>
-    <string name="record_delete_notice">Não dá para desfazer. Saem das comparações e dados.</string>
+    <string name="record_delete_notice">Não dá para desfazer. Os registros serão excluídos das comparações e estatísticas.</string>
     <string name="record_delete_some_confirm">Excluir %1$d registros?</string>
     <string name="record_delete_some_done">%1$d registros excluídos</string>
     <string name="record_delete_some_failed">%1$d não foram excluídos</string>
@@ -442,19 +442,19 @@
     <string name="record_edit_action">Editar</string>
     <string name="record_edit_done">Registro atualizado</string>
     <string name="record_edit_failed">Falha ao editar</string>
-    <string name="record_export_sensors">Salvar ZIP dos sensores</string>
+    <string name="record_export_sensors">Salvar dados do sensor em ZIP</string>
     <string name="record_hold_edit_unavailable">Séries por tempo não são editáveis aqui</string>
     <string name="record_invalid_input">Confira os valores</string>
     <string name="record_load_failed">Falha ao carregar registros</string>
     <string name="record_loading">Carregando registros</string>
-    <string name="record_make_routine">Criar treino a partir deste</string>
+    <string name="record_make_routine">Criar rotina a partir deste registro</string>
     <string name="record_no_editable_sets">Nenhuma série editável</string>
     <string name="record_previous_weight">Antes %1$s%2$s · +%3$s%2$s</string>
     <string name="record_reload_later">Abra de novo daqui a pouco.</string>
     <string name="record_rep_time_note">O tempo por rep vem do movimento do relógio.</string>
     <string name="record_result_missing">Resultado não encontrado. Veja o histórico.</string>
-    <string name="record_routine_created">Treino criado</string>
-    <string name="record_routine_missing">Não foi possível criar o treino</string>
+    <string name="record_routine_created">Rotina criada</string>
+    <string name="record_routine_missing">Não foi possível criar uma rotina a partir deste registro</string>
     <string name="record_same_weight_pr">Mais reps com essa carga · antes %1$s</string>
     <string name="record_section_set">%1$s · série %2$d</string>
     <string name="record_sensor_missing">Sem dados de sensor salvos</string>
@@ -483,13 +483,13 @@
     <string name="rest_dial_reset">Restaurar</string>
     <string name="rest_group_deadlift">Levantamento terra</string>
     <string name="rest_group_deadlift_hint">Convencional, sumô, barra hexagonal</string>
-    <string name="rest_group_heavy">Compostos pesados</string>
+    <string name="rest_group_heavy">Compostos com carga alta</string>
     <string name="rest_group_heavy_hint">Supino, cavalinho, agachamento, leg press etc.</string>
     <string name="rest_group_large">Músculos grandes</string>
     <string name="rest_group_large_hint">Demais peito, costas, pernas (chest press, puxada)</string>
     <string name="rest_group_small">Músculos pequenos</string>
     <string name="rest_group_small_hint">Braços, ombros, abdômen, panturrilhas etc.</string>
-    <string name="rest_heavy">Séries pesadas</string>
+    <string name="rest_heavy">Descanso para séries pesadas</string>
     <string name="rest_hypertrophy">Hipertrofia</string>
     <string name="rest_in_progress">Descansando</string>
     <string name="rest_keypad_hint_max">Máx. %1$d s (%2$s)</string>
@@ -521,7 +521,7 @@
     <string name="result_camera_permission">Permita a câmera nos ajustes do app.</string>
     <string name="result_camera_save">Salvar foto</string>
     <string name="result_camera_shot_failed">Falha na captura</string>
-    <string name="result_carry_routine">Salvar no treino</string>
+    <string name="result_carry_routine">Salvar na rotina</string>
     <string name="result_copy_text">Copiar texto</string>
     <string name="result_duration">Duração</string>
     <string name="result_exercise">Exercícios</string>
@@ -542,7 +542,7 @@
     <string name="result_loading">Carregando treino</string>
     <string name="result_max_hr">FC máx.</string>
     <string name="result_more">Mais</string>
-    <string name="result_muscle_compare_unavailable">" · sem comparação"</string>
+    <string name="result_muscle_compare_unavailable">" · intensidade sem comparação"</string>
     <string name="result_muscle_compared">" (%1$d/%2$d exercícios)"</string>
     <string name="result_muscle_first">" · primeira vez"</string>
     <string name="result_muscle_history_unknown">" · histórico incerto"</string>
@@ -553,7 +553,7 @@
     <string name="result_no_body_comparison">Sem dados por grupo</string>
     <string name="result_no_hr_graph">Poucos dados de FC</string>
     <string name="result_open_camera">Abrir câmera</string>
-    <string name="result_other_routine">Base de outro treino</string>
+    <string name="result_other_routine">Comparação com outra rotina</string>
     <string name="result_photo">Foto do treino</string>
     <string name="result_photo_exercise_sets">%1$s · %2$d séries</string>
     <string name="result_photo_hint">No espelho, com os dados de hoje</string>
@@ -583,7 +583,7 @@
     <string name="result_vitals">FC média %1$s · máx. %2$s · %3$s</string>
     <string name="result_weight_pr">Recorde de carga · %1$s</string>
     <string name="result_weight_reps">%1$skg × %2$s</string>
-    <string name="routine_add_custom">Criar treino próprio</string>
+    <string name="routine_add_custom">Criar rotina própria</string>
     <string name="routine_add_exercise">Adicionar exercício</string>
     <string name="routine_completed_exercise_delete">Com séries feitas não dá para excluir</string>
     <string name="routine_completed_exercise_replace">Com séries feitas não dá para trocar</string>
@@ -595,15 +595,15 @@
     <string name="routine_exercise_deleted">%1$s excluído</string>
     <string name="routine_exercise_subtitle">%2$d séries · %3$s · %1$s</string>
     <string name="routine_load_record">Carregar do histórico</string>
-    <string name="routine_name">Nome do treino</string>
-    <string name="routine_new_title">Novo treino</string>
+    <string name="routine_name">Nome da rotina</string>
+    <string name="routine_new_title">Nova rotina</string>
     <string name="routine_only_exercise">Não dá para excluir o único exercício</string>
     <string name="routine_order_saved">Ordem salva</string>
-    <string name="routine_read_failed">Falha ao carregar treinos. O arquivo é mantido.</string>
-    <string name="routine_rename">Renomear treino</string>
+    <string name="routine_read_failed">Falha ao carregar rotinas. O arquivo salvo será preservado.</string>
+    <string name="routine_rename">Renomear rotina</string>
     <string name="routine_replace_title">Trocar exercício\n%1$s</string>
     <string name="routine_replaced">Trocado por %1$s</string>
-    <string name="routine_restore_failed">Falha ao restaurar</string>
+    <string name="routine_restore_failed">Falha ao restaurar a rotina</string>
     <string name="routine_running_detail">%1$s · %2$d/%3$d séries</string>
     <string name="routine_save_failed">Não salvou. Os dados anteriores ficam.</string>
     <string name="routine_summary_line">%1$s · %2$s</string>
@@ -619,11 +619,11 @@
     <string name="save_workout_fallback">treino</string>
     <string name="set_assisted_note">Concluída com ajuda</string>
     <string name="set_clock_in_progress">"Série em andamento  %1$s"</string>
-    <string name="set_drop_note">Reduza a carga e continue</string>
+    <string name="set_drop_note">Reduza a carga e continue sem descanso</string>
     <string name="set_failure_note">Série até a falha</string>
     <string name="set_normal_note">Série válida</string>
     <string name="set_number_label">Série %1$s</string>
-    <string name="set_super_note">Dois exercícios seguidos</string>
+    <string name="set_super_note">Dois exercícios seguidos sem descanso</string>
     <string name="set_type_assisted">Assistida</string>
     <string name="set_type_drop">Drop set</string>
     <string name="set_type_failure">Falha</string>
@@ -631,8 +631,8 @@
     <string name="set_type_super">Bi-set</string>
     <string name="set_type_warmup">Aquec.</string>
     <string name="set_warmup_note">Para preparar o músculo</string>
-    <string name="settings_auto_finish">Encerramento automático</string>
-    <string name="settings_auto_finish_hint">Conclui 10 s após o tempo da série anterior</string>
+    <string name="settings_auto_finish">Conclusão automática de séries manuais</string>
+    <string name="settings_auto_finish_hint">Conclui com reps estimadas 10 s após a duração da série anterior</string>
     <string name="settings_calibration">Usar calibração</string>
     <string name="settings_calibration_hint">Conta pela sua calibração; desligado, padrão</string>
     <string name="settings_default_rest">Descanso padrão</string>
@@ -644,8 +644,8 @@
     <string name="settings_error_saved">Registro salvo. Anexe o ZIP no chat.</string>
     <string name="settings_example">Exemplo</string>
     <string name="settings_example_bench">Supino · meta 6–10 reps</string>
-    <string name="settings_example_first">Primeiro dia com 10 reps</string>
-    <string name="settings_example_second">10 reps duas vezes seguidas</string>
+    <string name="settings_example_first">Primeiro treino atingindo as 10 reps</string>
+    <string name="settings_example_second">10 reps atingidas em 2 treinos seguidos</string>
     <string name="settings_example_situation">Se</string>
     <string name="settings_next_target">Próxima meta</string>
     <string name="settings_one_arm">Unilaterais: um lado só</string>
@@ -666,9 +666,9 @@
     <string name="speed_fast">Rápido</string>
     <string name="speed_fast_hint">A carga sobe assim que bater a meta.</string>
     <string name="speed_normal">Normal</string>
-    <string name="speed_normal_hint">A carga sobe após 2 dias seguidos na meta.</string>
+    <string name="speed_normal_hint">A carga sobe após atingir as reps-alvo em 2 treinos seguidos.</string>
     <string name="speed_slow">Lento</string>
-    <string name="speed_slow_hint">A carga sobe após 3 dias seguidos na meta.</string>
+    <string name="speed_slow_hint">A carga sobe após atingir as reps-alvo em 3 treinos seguidos.</string>
     <string name="state_added">Adicionado</string>
     <string name="state_favorite">Favorito</string>
     <string name="state_off">Desligado</string>
@@ -698,7 +698,7 @@
     <string name="stats_previous_period">Período anterior</string>
     <string name="stats_recent_days">Últimos %1$d dias</string>
     <string name="stats_recovering">Recuperando · %1$s</string>
-    <string name="stats_routine_sets">Séries por treino</string>
+    <string name="stats_routine_sets">Séries por rotina</string>
     <string name="stats_this_week">Esta semana</string>
     <string name="stats_title">Estatísticas</string>
     <string name="stats_today">Hoje</string>
@@ -717,28 +717,28 @@
     <string name="summary_hr_line">FC média %1$s · máx. %2$s bpm</string>
     <string name="summary_hr_phone_time">FC no treino · horário de recebimento</string>
     <string name="summary_measured_spans">Medido · treino %1$d / descanso %2$d / parado %3$d min%4$s</string>
-    <string name="summary_missing_conditions">Faltam dados do aparelho · comparação equivalente</string>
+    <string name="summary_missing_conditions">Faltam dados do aparelho ou execução · comparação com registros equivalentes</string>
     <string name="summary_partial_suffix">" · parcial"</string>
-    <string name="summary_prev_same_cond_delta">Vs. anterior igual %1$s kg · séries válidas</string>
-    <string name="summary_prev_same_cond_none">Sem registro anterior igual</string>
+    <string name="summary_prev_same_cond_delta">Vs. último nas mesmas condições %1$s kg · séries válidas</string>
+    <string name="summary_prev_same_cond_none">Sem registro anterior nas mesmas condições</string>
     <string name="summary_removed_exercises">Ficaram de fora · %1$s</string>
     <string name="summary_same_reps_delta">%1$d reps · carga %2$s → %3$s kg</string>
-    <string name="summary_same_weight_delta">%1$s kg · mesmas séries: %2$d → %3$d reps (%4$s)</string>
+    <string name="summary_same_weight_delta">%1$s kg · mesmo nº de séries: %2$d → %3$d reps (%4$s)</string>
     <string name="summary_saved_note">Treino salvo. A análise continua se você sair.</string>
-    <string name="summary_set_count_changed">Nº de séries diferente · só volume não indica progresso</string>
+    <string name="summary_set_count_changed">Nº de séries válidas diferente · só volume não indica progresso</string>
     <string name="summary_set_line">Série %1$d · %2$s%3$s</string>
     <string name="summary_sets_breakdown">Sem pausas · %1$d válidas / %2$d de aquec.</string>
     <string name="summary_show_details">Notas</string>
     <string name="summary_total_volume">Volume total · %1$s</string>
     <string name="summary_unmeasured">não medido</string>
-    <string name="summary_volume_note">Carga anotada × reps · conforme você registra</string>
+    <string name="summary_volume_note">Soma de carga × reps conforme o registro (peso corporal, assistência etc.)</string>
     <string name="summary_volume_unknown">Volume desconhecido</string>
     <string name="summary_warmup_prefix">"Aquec. · "</string>
     <string name="tab_calibrate">Calibrar</string>
     <string name="tab_home">Início</string>
     <string name="tab_menu">Menu</string>
     <string name="tab_records">Histórico</string>
-    <string name="tab_stats">Dados</string>
+    <string name="tab_stats">Estatísticas</string>
     <string name="tax_section_calf">Panturrilhas</string>
     <string name="tax_section_core_flexion">Flexão de tronco</string>
     <string name="tax_section_core_stability">Estabilidade do core</string>
@@ -749,8 +749,8 @@
     <string name="tax_section_forearm">Antebraço</string>
     <string name="tax_section_front_raise">Elevação frontal</string>
     <string name="tax_section_full_body">Corpo todo</string>
-    <string name="tax_section_hinge">Dobradiça</string>
-    <string name="tax_section_hinge_swing">Dobradiça e swing</string>
+    <string name="tax_section_hinge">Dobradiça de quadril</string>
+    <string name="tax_section_hinge_swing">Quadril: dobradiça/swing</string>
     <string name="tax_section_hip">Quadril</string>
     <string name="tax_section_horizontal_pull">Puxada horizontal</string>
     <string name="tax_section_lunge_step_up">Avanço e subida</string>
@@ -779,9 +779,9 @@
     <string name="tempo_invalid">Confira faixa, reps e intervalo. É preciso uma faixa.</string>
     <string name="tempo_max">Máx. s</string>
     <string name="tempo_min">Mín. s</string>
-    <string name="tempo_range_hint">Faixas em segundos. Vazio não avisa. Não é prescrição nem nota de técnica.</string>
+    <string name="tempo_range_hint">Informe os intervalos em segundos. Campos vazios desativam o aviso. O tempo-alvo não é uma prescrição nem nota de técnica.</string>
     <string name="tempo_rep">Rep completa</string>
-    <string name="tempo_save">Salvar a partir da próxima série</string>
+    <string name="tempo_save">Salvar · vale a partir da próxima série nova</string>
     <string name="tempo_saved">Aviso de ritmo salvo</string>
     <string name="tempo_title">Avisos de ritmo</string>
     <string name="tempo_unconfirmed">Fases não confirmadas não geram aviso.</string>
@@ -799,7 +799,7 @@
     <string name="variant_more_count">" +%1$d"</string>
     <string name="watch_other_hand">Outra mão</string>
     <string name="watch_other_leg">Outra perna</string>
-    <string name="wear_capture_load_failed">Falha ao carregar dados do relógio. Conecte e tente</string>
+    <string name="wear_capture_load_failed">Falha ao carregar dados do relógio. Conecte e tente novamente</string>
     <string name="wearing_inside">Palma</string>
     <string name="wearing_left">Mão esq.</string>
     <string name="wearing_outside">Dorso</string>
@@ -818,7 +818,7 @@
     <string name="workout_default_rest">Descanso padrão %1$d s</string>
     <string name="workout_delete_set">Excluir série</string>
     <string name="workout_discard_exit">Sair sem salvar</string>
-    <string name="workout_duplicate_set">Duplicar série</string>
+    <string name="workout_duplicate_set">Copiar para a próxima série</string>
     <string name="workout_end">Encerrar</string>
     <string name="workout_end_save_failed">Falha ao encerrar · toque de novo</string>
     <string name="workout_finish">Concluir treino</string>
@@ -828,7 +828,7 @@
     <string name="workout_heading_prep_warmup">Preparar aquecimento</string>
     <string name="workout_heading_rest_after_set">Descanso após série %1$s</string>
     <string name="workout_heading_set_in_progress">Série %1$s em andamento</string>
-    <string name="workout_hold_complete_one">Séries por tempo: uma de cada vez</string>
+    <string name="workout_hold_complete_one">Conclua séries por tempo uma de cada vez com o cronômetro</string>
     <string name="workout_hr_value">"FC  %1$d bpm"</string>
     <string name="workout_hr_waiting">Aguardando FC</string>
     <string name="workout_item_deleted">%1$s excluído</string>
@@ -850,7 +850,7 @@
     <string name="workout_rpe">Esforço (RPE)</string>
     <string name="workout_save_done_sets">Dá para salvar %1$d séries feitas.</string>
     <string name="workout_save_exit">Salvar e sair</string>
-    <string name="workout_saved_watch_sync_failed">Salvo · falha no relógio</string>
+    <string name="workout_saved_watch_sync_failed">Salvo · falha na sincronização do relógio</string>
     <string name="workout_set_analysis_done">Série feita · %1$s</string>
     <string name="workout_set_changed">A série mudou. Confira as reps.</string>
     <string name="workout_set_delete_failed">Séries ilegíveis; nada foi excluído</string>
@@ -867,7 +867,7 @@
     <string name="workout_stop_calibration_first">Termine a calibração antes</string>
     <string name="workout_stop_confirm">Encerrar o treino?</string>
     <string name="workout_superset_settings">Ajustes de bi-set</string>
-    <string name="workout_sync_failed_reopen">Falha no relógio. Reabra a série</string>
+    <string name="workout_sync_failed_reopen">Falha na sincronização do relógio. Reabra a série</string>
     <string name="workout_unit_kg">Mudar para quilos</string>
     <string name="workout_unit_lb">Mudar para libras</string>
     <string name="workout_volume_prefix">"Volume "</string>
@@ -928,8 +928,8 @@
         <item quantity="other">%1$d exercícios</item>
     </plurals>
     <plurals name="home_days_ago_unit">
-        <item quantity="one">dia</item>
-        <item quantity="other">dias</item>
+        <item quantity="one">dia atrás</item>
+        <item quantity="other">dias atrás</item>
     </plurals>
     <plurals name="home_week_count">
         <item quantity="one">%1$d treino</item>
@@ -938,5 +938,85 @@
     <plurals name="home_weeks_ago">
         <item quantity="one">há %1$d semana</item>
         <item quantity="other">há %1$d semanas</item>
+    </plurals>
+    <plurals name="live_reps_done_suffix">
+        <item quantity="one">" feita"</item>
+        <item quantity="other">" feitas"</item>
+    </plurals>
+    <plurals name="live_reps_target_suffix">
+        <item quantity="one">/%1$d rep</item>
+        <item quantity="other">/%1$d reps</item>
+    </plurals>
+    <plurals name="manual_count_set_target">
+        <item quantity="one">Série %1$d%2$s · meta %3$d rep</item>
+        <item quantity="other">Série %1$d%2$s · meta %3$d reps</item>
+    </plurals>
+    <plurals name="manual_count_submit_target_one">
+        <item quantity="one">Anotar meta: %1$d rep</item>
+        <item quantity="other">Anotar meta: %1$d reps</item>
+    </plurals>
+    <plurals name="notif_title_set_reps">
+        <item quantity="one">%1$d/%2$d rep</item>
+        <item quantity="other">%1$d/%2$d reps</item>
+    </plurals>
+    <plurals name="rec_more_sets">
+        <item quantity="one">+%1$d série</item>
+        <item quantity="other">+%1$d séries</item>
+    </plurals>
+    <plurals name="records_duration_sets">
+        <item quantity="one">%1$d min · %2$d série</item>
+        <item quantity="other">%1$d min · %2$d séries</item>
+    </plurals>
+    <plurals name="result_exercise_best">
+        <item quantity="one">%1$d série · melhor %2$s</item>
+        <item quantity="other">%1$d séries · melhor %2$s</item>
+    </plurals>
+    <plurals name="result_export_overview">
+        <item quantity="one">%1$d min · %2$skg · %3$d série</item>
+        <item quantity="other">%1$d min · %2$skg · %3$d séries</item>
+    </plurals>
+    <plurals name="result_photo_exercise_sets">
+        <item quantity="one">%1$s · %2$d série</item>
+        <item quantity="other">%1$s · %2$d séries</item>
+    </plurals>
+    <plurals name="result_photo_volume_sets">
+        <item quantity="one">%1$skg · %2$d série</item>
+        <item quantity="other">%1$skg · %2$d séries</item>
+    </plurals>
+    <plurals name="result_pr_count">
+        <item quantity="one">%1$d recorde</item>
+        <item quantity="other">%1$d recordes</item>
+    </plurals>
+    <plurals name="routine_exercise_subtitle">
+        <item quantity="one">%2$d série · %3$s · %1$s</item>
+        <item quantity="other">%2$d séries · %3$s · %1$s</item>
+    </plurals>
+    <plurals name="routine_running_detail">
+        <item quantity="one">%1$s · %2$d/%3$d série</item>
+        <item quantity="other">%1$s · %2$d/%3$d séries</item>
+    </plurals>
+    <plurals name="stats_count_sets">
+        <item quantity="one">%1$s série</item>
+        <item quantity="other">%1$s séries</item>
+    </plurals>
+    <plurals name="stats_pr_reps">
+        <item quantity="one">+%1$d rep</item>
+        <item quantity="other">+%1$d reps</item>
+    </plurals>
+    <plurals name="summary_same_reps_delta">
+        <item quantity="one">%1$d rep · carga %2$s → %3$s kg</item>
+        <item quantity="other">%1$d reps · carga %2$s → %3$s kg</item>
+    </plurals>
+    <plurals name="workout_heading_completed_sets">
+        <item quantity="one">%1$d / %2$d série feita</item>
+        <item quantity="other">%1$d / %2$d séries feitas</item>
+    </plurals>
+    <plurals name="workout_heading_plan">
+        <item quantity="one">Plano · %1$d série</item>
+        <item quantity="other">Plano · %1$d séries</item>
+    </plurals>
+    <plurals name="workout_watch_count">
+        <item quantity="one">Watch8 · %1$d rep · %2$s</item>
+        <item quantity="other">Watch8 · %1$d reps · %2$s</item>
     </plurals>
 </resources>

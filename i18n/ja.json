@@ -157,11 +157,11 @@
    "srcHash": "7881b57e"
   },
   "muscle_biceps": {
-   "text": "上腕二頭筋",
+   "text": "二頭筋",
    "srcHash": "0d5bb31e"
   },
   "muscle_triceps": {
-   "text": "上腕三頭筋",
+   "text": "三頭筋",
    "srcHash": "c7d7534f"
   },
   "muscle_forearms": {
@@ -245,11 +245,11 @@
    "srcHash": "51298979"
   },
   "set_type_warmup": {
-   "text": "アップ",
+   "text": "ウォームアップ",
    "srcHash": "493a1921"
   },
   "set_type_super": {
-   "text": "スーパー",
+   "text": "スーパーセット",
    "srcHash": "5f344ae3"
   },
   "set_type_drop": {
@@ -273,7 +273,7 @@
    "srcHash": "22e2eb05"
   },
   "stats_body_title": {
-   "text": "WatchCoach 統計ボディ",
+   "text": "WatchCoach 部位別統計",
    "srcHash": "bf955898"
   },
   "stats_body_mismatch": {
@@ -297,7 +297,7 @@
    "srcHash": "2991f61c"
   },
   "lib_group_dumbbell_row": {
-   "text": "ダンベルロウ",
+   "text": "ダンベルロー",
    "srcHash": "faa6465d"
   },
   "lib_group_dumbbell_bench_press": {
@@ -377,7 +377,7 @@
    "srcHash": "01d0299d"
   },
   "lib_group_machine_seated_row": {
-   "text": "マシンシーテッドロウ",
+   "text": "マシンシーテッドロー",
    "srcHash": "0037c95b"
   },
   "lib_group_machine_pulldown": {
@@ -389,7 +389,7 @@
    "srcHash": "bfdf1747"
   },
   "lib_group_machine_high_row": {
-   "text": "マシンハイロウ",
+   "text": "マシンハイロー",
    "srcHash": "44c0660d"
   },
   "lib_group_core_flexion": {
@@ -397,7 +397,7 @@
    "srcHash": "14e307df"
   },
   "lib_group_barbell_row": {
-   "text": "バーベルロウ",
+   "text": "バーベルロー",
    "srcHash": "38cbfeed"
   },
   "lib_group_barbell_bench_press": {
@@ -417,7 +417,7 @@
    "srcHash": "6fa230a6"
   },
   "lib_group_barbell_bodyweight_row": {
-   "text": "バーベル・自重ロウ",
+   "text": "バーベル・自重ロー",
    "srcHash": "e7e5610e"
   },
   "lib_group_side_raise": {
@@ -445,7 +445,7 @@
    "srcHash": "231d84cf"
   },
   "lib_group_skullcrusher_extension": {
-   "text": "スカルクラッシャー・伸展",
+   "text": "スカルクラッシャー・エクステンション",
    "srcHash": "2d23f729"
   },
   "lib_group_squat": {
@@ -461,7 +461,7 @@
    "srcHash": "38929b78"
   },
   "lib_group_upright_row": {
-   "text": "アップライトロウ",
+   "text": "アップライトロー",
    "srcHash": "ee9d721e"
   },
   "lib_group_overhead_extension": {
@@ -473,7 +473,7 @@
    "srcHash": "03d0bc07"
   },
   "lib_group_one_arm_row": {
-   "text": "ワンハンドロウ",
+   "text": "ワンハンドロー",
    "srcHash": "92bc7a4b"
   },
   "lib_group_extension": {
@@ -509,7 +509,7 @@
    "srcHash": "ca0c3286"
   },
   "lib_group_cable_row": {
-   "text": "ケーブルロウ",
+   "text": "ケーブルロー",
    "srcHash": "ec20b0f3"
   },
   "lib_group_cable_curl": {
@@ -545,7 +545,7 @@
    "srcHash": "213bcd5b"
   },
   "lib_group_torso_rotation": {
-   "text": "トルソーローテーション",
+   "text": "トーソローテーション",
    "srcHash": "33e74169"
   },
   "lib_group_triceps_pushdown": {
@@ -553,7 +553,7 @@
    "srcHash": "4b7dd929"
   },
   "lib_group_tbar_row": {
-   "text": "Tバーロウ",
+   "text": "Tバーロー",
    "srcHash": "8b97ba8b"
   },
   "lib_group_pushdown": {
@@ -561,7 +561,7 @@
    "srcHash": "9cbe31c2"
   },
   "lib_group_push_up": {
-   "text": "プッシュアップ",
+   "text": "腕立て伏せ",
    "srcHash": "c5414781"
   },
   "lib_group_pull_up": {
@@ -653,7 +653,7 @@
    "srcHash": "2512c9a6"
   },
   "watch_cancel": {
-   "text": "取消",
+   "text": "キャンセル",
    "srcHash": "be876433"
   },
   "watch_apply": {
@@ -705,7 +705,7 @@
    "srcHash": "437230d3"
   },
   "watch_hold_wrist_still": {
-   "text": "手首を止めてください",
+   "text": "手首を動かさないでください",
    "srcHash": "d8a3e308"
   },
   "watch_prepare_next_set": {
@@ -713,7 +713,7 @@
    "srcHash": "7d6165e3"
   },
   "watch_rest_paused": {
-   "text": "休憩 · 停止中",
+   "text": "休憩 · 一時停止中",
    "srcHash": "37671d29"
   },
   "watch_one_side_done": {
@@ -761,7 +761,7 @@
    "srcHash": "b6962f6d"
   },
   "watch_pause": {
-   "text": "停止",
+   "text": "一時停止",
    "srcHash": "7a39039c"
   },
   "watch_resume": {
@@ -1069,11 +1069,11 @@
    "srcHash": "4da4b59c"
   },
   "watch_tempo_concentric": {
-   "text": "挙上局面",
+   "text": "短縮局面",
    "srcHash": "4a2c7e2a"
   },
   "watch_tempo_eccentric": {
-   "text": "下降局面",
+   "text": "伸張局面",
    "srcHash": "ea2aab57"
   },
   "watch_tempo_slower": {
@@ -1217,7 +1217,7 @@
    "srcHash": "b308a038"
   },
   "watch_probe_no_phone": {
-   "text": "接続中のスマホなし",
+   "text": "スマホ未接続",
    "srcHash": "cacebcfe"
   },
   "watch_probe_sending": {
@@ -1233,7 +1233,7 @@
    "srcHash": "79a4663a"
   },
   "watch_probe_notif_text": {
-   "text": "センサーをスマホへ送信中",
+   "text": "センサーデータをスマホへ送信中",
    "srcHash": "d972ed5e"
   },
   "watch_probe_ongoing": {
@@ -1293,7 +1293,7 @@
    "srcHash": "ecb48acc"
   },
   "ota_stage_peer": {
-   "text": "ウォッチ依頼後に導入",
+   "text": "ウォッチへの依頼後にインストール",
    "srcHash": "6bd660cb"
   },
   "ota_stage_commit": {
@@ -1313,7 +1313,7 @@
    "srcHash": "0b0ba646"
   },
   "ota_action_installing": {
-   "text": "導入中",
+   "text": "インストール中",
    "srcHash": "cd1eac01"
   },
   "ota_action_install": {
@@ -1373,7 +1373,7 @@
    "srcHash": "240cc456"
   },
   "ota_sum_installed": {
-   "text": "導入確認 (%1$s)",
+   "text": "インストール確認済み (%1$s)",
    "srcHash": "3773826a"
   },
   "ota_sum_user_action": {
@@ -1381,7 +1381,7 @@
    "srcHash": "d98ee930"
   },
   "ota_sum_installing": {
-   "text": "導入中 · バージョン確認待ち",
+   "text": "インストール中 · バージョン確認待ち",
    "srcHash": "53b225a6"
   },
   "ota_sum_queued": {
@@ -1409,7 +1409,7 @@
    "srcHash": "90280f27"
   },
   "ota_watch_request_saved": {
-   "text": "ウォッチの導入依頼を保存しました。ウォッチで確認してください",
+   "text": "ウォッチへのインストール依頼を保存しました。ウォッチで確認してください",
    "srcHash": "ef713b2f"
   },
   "ota_phone_install_started": {
@@ -1421,7 +1421,7 @@
    "srcHash": "8540104d"
   },
   "ota_msg_verified_installed": {
-   "text": "導入バージョン確認",
+   "text": "インストール済みバージョンを確認",
    "srcHash": "d827e0b3"
   },
   "ota_msg_interrupted_retry": {
@@ -1457,11 +1457,11 @@
    "srcHash": "e06cda5e"
   },
   "ota_msg_permission_needed": {
-   "text": "アプリ導入の権限が必要",
+   "text": "アプリのインストール権限が必要",
    "srcHash": "7a134a5e"
   },
   "ota_msg_permission_denied": {
-   "text": "導入権限が許可されていません",
+   "text": "インストール権限が許可されていません",
    "srcHash": "1dc29659"
   },
   "ota_err_file_missing": {
@@ -1481,7 +1481,7 @@
    "srcHash": "e3f42a48"
   },
   "ota_msg_version_reply_waiting": {
-   "text": "導入バージョンの応答待ち",
+   "text": "インストール済みバージョンの応答待ち",
    "srcHash": "515c4884"
   },
   "ota_err_cancelled_or_failed": {
@@ -1685,7 +1685,7 @@
    "srcHash": "78c8f11d"
   },
   "home_days_since_routine": {
-   "text": "一番間が空いたルーティン",
+   "text": "日間未実施のルーティン",
    "srcHash": "53309827"
   },
   "home_no_record": {
@@ -1817,7 +1817,7 @@
    "srcHash": "765286d7"
   },
   "library_empty_frequent": {
-   "text": "2回以上した種目がここに集まります。",
+   "text": "3回以上行った種目がここに表示されます。",
    "srcHash": "a6f407ee"
   },
   "library_empty_recent": {
@@ -1881,7 +1881,7 @@
    "srcHash": "25d915b8"
   },
   "tax_section_push_up": {
-   "text": "プッシュアップ",
+   "text": "腕立て伏せ",
    "srcHash": "c5414781"
   },
   "tax_section_dips": {
@@ -1905,7 +1905,7 @@
    "srcHash": "3ff86583"
   },
   "tax_section_upright_row": {
-   "text": "アップライトロウ",
+   "text": "アップライトロー",
    "srcHash": "ee9d721e"
   },
   "tax_section_rotation": {
@@ -1973,7 +1973,7 @@
    "srcHash": "8c3f651d"
   },
   "ex_info_tab_record": {
-   "text": "マイ記録",
+   "text": "自分の記録",
    "srcHash": "49d481f3"
   },
   "ex_info_tab_stats": {
@@ -2133,7 +2133,7 @@
    "srcHash": "764fc0e6"
   },
   "workout_heading_prep_warmup": {
-   "text": "アップ準備",
+   "text": "ウォームアップ準備",
    "srcHash": "6878260b"
   },
   "workout_heading_prep_set": {
@@ -2349,7 +2349,7 @@
    "srcHash": "63af0cc7"
   },
   "summary_sets_breakdown": {
-   "text": "一時停止除く · 通常%1$d / アップ%2$dセット",
+   "text": "一時停止を除く · 通常%1$d / ウォームアップ%2$dセット",
    "srcHash": "67aed249"
   },
   "summary_measured_spans": {
@@ -2369,7 +2369,7 @@
    "srcHash": "e93c7a5a"
   },
   "summary_est_kcal": {
-   "text": "推定消費カロリー · %1$s",
+   "text": "推定活動消費カロリー · %1$s",
    "srcHash": "12954a45"
   },
   "summary_approx_kcal": {
@@ -2413,7 +2413,7 @@
    "srcHash": "9c02d4e4"
   },
   "summary_set_count_changed": {
-   "text": "本セット数が違うため、ボリューム増だけでは向上と判断しません",
+   "text": "メインセット数が違うため、ボリューム増だけでは向上と判断しません",
    "srcHash": "ba4ac6f7"
   },
   "summary_same_weight_delta": {
@@ -2429,7 +2429,7 @@
    "srcHash": "a2c55fff"
   },
   "summary_warmup_prefix": {
-   "text": "アップ · ",
+   "text": "ウォームアップ · ",
    "srcHash": "caeff55c"
   },
   "summary_removed_exercises": {
@@ -2573,7 +2573,7 @@
    "srcHash": "3cb2bfac"
   },
   "rest_group_heavy_hint": {
-   "text": "ベンチ・Tバーロウ・スクワット・レッグプレス等",
+   "text": "ベンチ・Tバーロー・スクワット・レッグプレス等",
    "srcHash": "61b5857f"
   },
   "rest_group_large": {
@@ -2613,15 +2613,15 @@
    "srcHash": "4428d067"
   },
   "prog_reason_all_top": {
-   "text": "全セットで目標回数を達成しました",
+   "text": "全メインセットで目標回数を達成しました",
    "srcHash": "5eac5d32"
   },
   "prog_reason_below_min": {
-   "text": "重量を保ち、全セットで最低回数を目指しましょう",
+   "text": "重量を保ち、全メインセットで最低回数を目指しましょう",
    "srcHash": "e9022575"
   },
   "prog_reason_add_rep": {
-   "text": "この重量で1回だけ増やしてみましょう",
+   "text": "この重量で合計回数を1回だけ増やしてみましょう",
    "srcHash": "f52cf0e3"
   },
   "rest_reason_hr_high": {
@@ -2821,7 +2821,7 @@
    "srcHash": "72dc379f"
   },
   "rpe_6": {
-   "text": "アップ程度",
+   "text": "ウォームアップ程度",
    "srcHash": "b192685b"
   },
   "set_normal_note": {
@@ -2829,7 +2829,7 @@
    "srcHash": "82e98260"
   },
   "set_warmup_note": {
-   "text": "筋肉を温めるアップ",
+   "text": "筋肉を準備するウォームアップ",
    "srcHash": "b6b9b809"
   },
   "set_super_note": {
@@ -3809,7 +3809,7 @@
    "srcHash": "2991f61c"
   },
   "profile_energy": {
-   "text": "多種目8～15回の一般的な筋トレ基準でカロリー推定",
+   "text": "多種目8～15回の一般的な筋トレ基準で活動消費カロリーを推定",
    "srcHash": "c4b7f635"
   },
   "profile_energy_note": {
@@ -3985,7 +3985,7 @@
    "srcHash": "29359639"
   },
   "menu_tip_privacy": {
-   "text": "記録はログインなしでこのスマホのみ。\nセンサーは運動と補正中だけ動きます。",
+   "text": "記録はログイン不要で、このスマホにのみ保存されます。\nセンサー記録は運動と補正中だけ行います。",
    "srcHash": "029ec84d"
   },
   "workout_closed_session": {
@@ -4277,11 +4277,11 @@
    "srcHash": "7cbe72f5"
   },
   "tempo_concentric": {
-   "text": "挙上局面の時間",
+   "text": "短縮局面の時間",
    "srcHash": "b8b15ad1"
   },
   "tempo_eccentric": {
-   "text": "下降局面の時間",
+   "text": "伸張局面の時間",
    "srcHash": "0632868e"
   },
   "tempo_min": {
@@ -4301,7 +4301,7 @@
    "srcHash": "3e22b7ff"
   },
   "tempo_unconfirmed": {
-   "text": "未確認の挙上・下降時間は通知に使いません。",
+   "text": "未確認の短縮・伸張局面の時間は通知に使いません。",
    "srcHash": "aae5b55a"
   },
   "tempo_invalid": {
@@ -4309,7 +4309,7 @@
    "srcHash": "e680dc8b"
   },
   "tempo_save": {
-   "text": "次の新しいセットから保存",
+   "text": "保存（次の新規セットから適用）",
    "srcHash": "329f16d9"
   },
   "tempo_back_settings": {
@@ -4365,7 +4365,7 @@
    "srcHash": "6fe5e22c"
   },
   "rec_warmup_suffix": {
-   "text": " · アップ",
+   "text": " · ウォームアップ",
    "srcHash": "3b67d506"
   },
   "rec_more_sets": {
@@ -4445,7 +4445,7 @@
    "srcHash": "0ef6c01e"
   },
   "watch_free_workout": {
-   "text": "フリー運動",
+   "text": "フリートレーニング",
    "srcHash": "2c4f826e"
   },
   "watch_workout_fallback": {
@@ -4493,7 +4493,7 @@
    "srcHash": "b29e10ea"
   },
   "live_hr_waiting": {
-   "text": "心拍を測定中",
+   "text": "心拍の測定待ち",
    "srcHash": "005a3947"
   }
  },

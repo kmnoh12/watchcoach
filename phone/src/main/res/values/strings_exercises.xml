@@ -127,7 +127,7 @@
     <string name="ex_name_leg_press_horizontal">Horizontal Leg Press (Pin)</string>
     <string name="ex_name_lying_leg_curl">Lying Leg Curl</string>
     <string name="ex_name_lying_leg_raise">Lying Leg Raise</string>
-    <string name="ex_name_lying_tbar_row">Chest-Supported T-Bar Row</string>
+    <string name="ex_name_lying_tbar_row">Chest-Sup. T-Bar</string>
     <string name="ex_name_machine_chest_press_plate">Machine Chest Press (Plate)</string>
     <string name="ex_name_machine_dip">Machine Dip</string>
     <string name="ex_name_machine_fly">Machine Chest Fly (Pec Deck)</string>
@@ -161,7 +161,7 @@
     <string name="ex_name_plate_front_raise">Plate Front Raise</string>
     <string name="ex_name_plate_pinch">Plate Pinch Hold</string>
     <string name="ex_name_power_clean">Power Clean</string>
-    <string name="ex_name_preacher_curl">Machine Preacher Curl</string>
+    <string name="ex_name_preacher_curl">Preacher Machine</string>
     <string name="ex_name_preacher_curl_dumbbell">Dumbbell Preacher Curl</string>
     <string name="ex_name_pull_up">Pull-Up</string>
     <string name="ex_name_push_press">Barbell Push Press</string>
@@ -186,7 +186,7 @@
     <string name="ex_name_seated_calf_raise">Seated Calf Raise</string>
     <string name="ex_name_seated_dumbbell_rear_delt_fly">Seated Rear Delt Fly (DB)</string>
     <string name="ex_name_seated_leg_curl">Seated Leg Curl</string>
-    <string name="ex_name_seated_row">Machine Seated Row (Pin)</string>
+    <string name="ex_name_seated_row">Seated Row (Pin)</string>
     <string name="ex_name_side_plank">Side Plank</string>
     <string name="ex_name_single_arm_bayesian_curl">One-Arm Bayesian Curl</string>
     <string name="ex_name_single_arm_cable_curl">One-Arm Cable Curl</string>
@@ -219,7 +219,7 @@
     <string name="ex_name_skullcrusher_barbell">Barbell Skull Crusher</string>
     <string name="ex_name_skullcrusher_dumbbell">Dumbbell Skull Crusher</string>
     <string name="ex_name_smith_close_grip_bench_press">Smith Close-Grip Bench Press</string>
-    <string name="ex_name_smith_decline_close_grip_bench_press">Smith Decline Close-Grip</string>
+    <string name="ex_name_smith_decline_close_grip_bench_press">Smith Decline Close-Grip Press</string>
     <string name="ex_name_smith_flat_bench_press">Smith Flat Bench Press</string>
     <string name="ex_name_smith_incline_bench_press">Smith Incline Bench Press</string>
     <string name="ex_name_smith_jm_press">Smith Machine JM Press</string>

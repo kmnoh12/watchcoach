@@ -64,5 +64,37 @@
   },
   "allowedHangulKeys": [
     "lang_korean"
+  ],
+  "quantityStrings": [
+    "workout_heading_plan",
+    "records_duration_sets",
+    "result_pr_count",
+    "routine_exercise_subtitle",
+    "workout_heading_completed_sets",
+    "result_photo_exercise_sets",
+    "result_export_overview",
+    "live_reps_done_suffix",
+    "stats_count_sets",
+    "rec_more_sets",
+    "notif_title_set_reps",
+    "result_exercise_best",
+    "result_photo_volume_sets",
+    "routine_running_detail",
+    "watch_target_reps_slash",
+    "watch_calib_compare",
+    "watch_finish_set_with_reps",
+    "watch_manual_dialog_title",
+    "watch_calib_goal",
+    "watch_calib_diff",
+    "manual_count_set_target",
+    "manual_count_submit_target_one",
+    "live_reps_target_suffix",
+    "workout_watch_count",
+    "stats_pr_reps",
+    "summary_same_reps_delta",
+    "watch_pr_reps_desc"
+  ],
+  "wearPlurals": [
+    "home_week_count"
   ]
 }

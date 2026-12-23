@@ -34,7 +34,7 @@ fun ManualCountSheet(title: String, targets: List<Int>, setNumbers: List<Int>,
             fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp, bottom = 12.dp))
         Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
             targets.forEachIndexed { index, target ->
-                Text(stringResource(R.string.manual_count_set_target, setNumbers[index], sides[index]?.let { " $it" }.orEmpty(), target), color = KColors.Soft, fontSize = 14.sp,
+                Text(countLabel(R.plurals.manual_count_set_target, target, setNumbers[index], sides[index]?.let { " $it" }.orEmpty(), target), color = KColors.Soft, fontSize = 14.sp,
                     modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
                 BasicTextField(value = values[index], onValueChange = { value ->
                     if (value.length <= 4 && value.all { it in '0'..'9' }) values = values.toMutableList().apply { set(index, value) }
@@ -51,7 +51,7 @@ fun ManualCountSheet(title: String, targets: List<Int>, setNumbers: List<Int>,
             Text(stringResource(R.string.manual_count_submit_entered), color = if (counts.all { it != null }) KColors.Accent else KColors.Muted)
         }
         TextButton(onClick = tapAction { onSubmit(targets) }, modifier = Modifier.fillMaxWidth()) {
-            Text(if (targets.size == 1) stringResource(R.string.manual_count_submit_target_one, targets.single()) else stringResource(R.string.manual_count_submit_target_all), color = KColors.Soft)
+            Text(if (targets.size == 1) countLabel(R.plurals.manual_count_submit_target_one, targets.single()) else stringResource(R.string.manual_count_submit_target_all), color = KColors.Soft)
         }
     }
 }

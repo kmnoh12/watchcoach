@@ -176,4 +176,28 @@
     <plurals name="count_sets">
         <item quantity="other">%1$d세트</item>
     </plurals>
+    <plurals name="home_week_count">
+        <item quantity="other">%1$d회</item>
+    </plurals>
+    <plurals name="watch_calib_compare">
+        <item quantity="other">보정 비교 · %1$d회</item>
+    </plurals>
+    <plurals name="watch_calib_diff">
+        <item quantity="other">%1$d회 차이</item>
+    </plurals>
+    <plurals name="watch_calib_goal">
+        <item quantity="other">보정 · 목표 %1$d회</item>
+    </plurals>
+    <plurals name="watch_finish_set_with_reps">
+        <item quantity="other">%1$d회로 세트 마치기</item>
+    </plurals>
+    <plurals name="watch_manual_dialog_title">
+        <item quantity="other">%1$d세트 · 목표 %2$d회</item>
+    </plurals>
+    <plurals name="watch_pr_reps_desc">
+        <item quantity="other">횟수 갱신, %1$s %2$d회, 이전 %3$d회, %4$s</item>
+    </plurals>
+    <plurals name="watch_target_reps_slash">
+        <item quantity="other">/ %1$d회</item>
+    </plurals>
 </resources>

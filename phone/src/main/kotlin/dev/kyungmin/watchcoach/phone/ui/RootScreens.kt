@@ -77,7 +77,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import dev.kyungmin.watchcoach.phone.HomeWeeks
 import dev.kyungmin.watchcoach.phone.LocaleFormat
@@ -409,7 +408,7 @@ private fun resolveWeekLabel(raw: String): String = when {
     raw == HomeWeeks.KEY_LAST_WEEK -> stringResource(R.string.home_last_week)
     raw.startsWith(HomeWeeks.KEY_WEEKS_AGO_PREFIX) -> {
         val n = raw.removePrefix(HomeWeeks.KEY_WEEKS_AGO_PREFIX).toIntOrNull() ?: 1
-        pluralStringResource(R.plurals.home_weeks_ago, n, n)
+        countLabel(R.plurals.home_weeks_ago, n)
     }
     else -> raw
 }
@@ -494,7 +493,7 @@ private fun WeekCount(ui: HomeUi, weeks: PagerState) {
     val week = remember(ui, page) { ui.week(page) }
     val label = resolveWeekLabel(week.label)
     Text("$label ", color = KColors.Muted, fontSize = 13.sp)
-    Text(pluralStringResource(R.plurals.home_week_count, week.count, week.count), color = KColors.Bone, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    Text(countLabel(R.plurals.home_week_count, week.count), color = KColors.Bone, fontSize = 13.sp, fontWeight = FontWeight.Medium)
 }
 
 /** Swipe right for earlier weeks, left to come back; every week uses the same bar scale. */
@@ -507,7 +506,7 @@ private fun WeekStrip(ui: HomeUi, weeks: PagerState) {
     val shown = weeks.currentPage
     val spoken = remember(ui, shown) { ui.week(shown) }
     val spokenLabel = resolveWeekLabel(spoken.label)
-    val spokenCount = pluralStringResource(R.plurals.home_week_count, spoken.count, spoken.count)
+    val spokenCount = countLabel(R.plurals.home_week_count, spoken.count)
     val weekCd = stringResource(R.string.home_week_cd, spokenLabel, spokenCount)
     val prevWeekLabel = stringResource(R.string.home_prev_week)
     val nextWeekLabel = stringResource(R.string.home_next_week)
@@ -588,7 +587,7 @@ private fun RestHero(row: RoutineRowUi2, onClick: () -> Unit, onStart: (() -> Un
         Spacer(Modifier.width(12.dp))
         val context = androidx.compose.ui.platform.LocalContext.current
         val emptyExercises = stringResource(R.string.routine_empty_exercises)
-        val countText = pluralStringResource(R.plurals.exercise_count, row.routine.exercises.size, row.routine.exercises.size)
+        val countText = countLabel(R.plurals.exercise_count, row.routine.exercises.size)
         val summary = row.routine.muscleSummary(emptyLabel = emptyExercises, formatPart = { dev.kyungmin.watchcoach.phone.DisplayLabels.bodyPart(context, it) })
         Column(Modifier.weight(1f).padding(bottom = 2.dp)) {
             Text(stringResource(R.string.home_days_since_routine), color = KColors.Muted, fontSize = 11.sp)
@@ -609,7 +608,7 @@ private fun RoutineRow(row: RoutineRowUi2, onClick: () -> Unit, onMenu: () -> Un
         ) {
             val context = androidx.compose.ui.platform.LocalContext.current
             val emptyExercises = stringResource(R.string.routine_empty_exercises)
-            val countText = pluralStringResource(R.plurals.exercise_count, row.routine.exercises.size, row.routine.exercises.size)
+            val countText = countLabel(R.plurals.exercise_count, row.routine.exercises.size)
             val summary = row.routine.muscleSummary(emptyLabel = emptyExercises, formatPart = { dev.kyungmin.watchcoach.phone.DisplayLabels.bodyPart(context, it) })
             Column(Modifier.weight(1f)) {
                 // A name typed in the app has no length limit; keep the row to two lines.
@@ -621,7 +620,7 @@ private fun RoutineRow(row: RoutineRowUi2, onClick: () -> Unit, onMenu: () -> Un
             if (row.daysAgo != null) {
                 Column(horizontalAlignment = Alignment.End) {
                     Text("${row.daysAgo}", color = KColors.White, fontSize = 24.sp, fontWeight = FontWeight.Medium, letterSpacing = (-1).sp)
-                    Text(pluralStringResource(R.plurals.home_days_ago_unit, row.daysAgo), color = KColors.Muted, fontSize = 10.sp)
+                    Text(countLabel(R.plurals.home_days_ago_unit, row.daysAgo), color = KColors.Muted, fontSize = 10.sp)
                 }
             } else {
                 Text(stringResource(R.string.home_no_record), color = KColors.Muted, fontSize = 12.sp)

@@ -897,7 +897,7 @@ class MainActivity : Activity() {
                 getString(if (manualRequired) R.string.watch_manual_entry else R.string.watch_auto_count),
                 dot = if (!manualRequired && running) WatchWorkoutFace.SAGE else null,
             )
-            face.target.showPlainText(getString(R.string.watch_target_reps_slash, targetReps))
+            face.target.showPlainText(countText(R.plurals.watch_target_reps_slash, targetReps))
             face.value.text = count?.toString() ?: "—"
             face.value.setTextColor(if (count != null && count > targetReps) WatchWorkoutFace.ORANGE else WatchWorkoutFace.SAGE)
             // The face needs a new rate only every 10 s during a set (5 s otherwise); a set also dims everything but the count.
@@ -965,7 +965,7 @@ class MainActivity : Activity() {
                 face.value.setTextColor(WatchWorkoutFace.SAGE)
                 face.goal.text = (weightKg?.takeIf { it > 0 }?.let { "${watchWeightText(it, weightUnit)}${weightUnit.label} × " } ?: "") +
                     if (holdExercise) dev.kyungmin.watchcoach.core.HoldExercise.time(holdTargetSeconds)
-                    else resources.getQuantityString(R.plurals.count_reps, targetReps, targetReps)
+                    else countText(R.plurals.count_reps, targetReps)
                 face.goal.visibility = View.VISIBLE
                 face.target.visibility = View.GONE
                 face.setSubtitle("", WatchWorkoutFace.SOFT, medium = true)
@@ -1000,7 +1000,7 @@ class MainActivity : Activity() {
         } else {
             face.title.showPlainText(getString(R.string.watch_this_week)); face.setSubtitle("", WatchWorkoutFace.MUTED)
             face.value.setTextColor(WatchWorkoutFace.BONE)
-            face.value.text = homeStore.weekCount()?.let { resources.getQuantityString(R.plurals.count_reps, it, it) } ?: "—"
+            face.value.text = homeStore.weekCount()?.let { countText(R.plurals.home_week_count, it) } ?: "—"
             face.size(face.value, 40f)
             val recent = homeStore.overview()?.optJSONObject("recent")
             face.hint.text = recent?.let {
@@ -1040,7 +1040,7 @@ class MainActivity : Activity() {
         if (active) face.layoutMetrics() // after the notices: the heart row makes room for them
         face.hint.isClickable = face.noticeAction != null || runtimePhase == "START_DIRECTION_WAITING"
         shadowText.visibility = if (running && shadowCommandId.isNotBlank()) View.VISIBLE else View.GONE
-        shadowText.text = getString(R.string.watch_calib_compare, shadowCount); recordShadowFrameCommit()
+        shadowText.text = countText(R.plurals.watch_calib_compare, shadowCount); recordShadowFrameCommit()
 
         // Pages: the editor above and the heart-rate page below, while measuring and during a rest that is not paused.
         val editable = active && !holdExercise && !paused && !sessionId.startsWith("calibration-") && setId.isNotBlank() && attemptId.isNotBlank() && runtimePhase != "CAPTURE_RECOVERY_REQUIRED"
@@ -1077,7 +1077,7 @@ class MainActivity : Activity() {
                     "CONFLICT" -> getString(R.string.watch_check_reps)
                     "STALE", "NO_SESSION", "REJECTED" -> getString(R.string.watch_check_set_on_phone)
                     "APPLIED", "DUPLICATE" -> getString(R.string.watch_edit_record)
-                    else -> if (count == null) getString(R.string.watch_enter_reps) else getString(R.string.watch_finish_set_with_reps, count)
+                    else -> if (count == null) getString(R.string.watch_enter_reps) else countText(R.plurals.watch_finish_set_with_reps, count)
                 }
                 editPage.bindMeasure(exerciseName, setIndex + 1, (count ?: reps).toString(),
                     weightKg?.let { editWeightText(it, weightUnit) } ?: "—", finishText, !pending && !paused, weightUnit.label)
@@ -1329,7 +1329,7 @@ class MainActivity : Activity() {
                     }, LinearLayout.LayoutParams(0, -2, 1f))
                 }
             })
-            val dialog = AlertDialog.Builder(this).setTitle(getString(R.string.watch_manual_dialog_title, index + 1, targetReps))
+            val dialog = AlertDialog.Builder(this).setTitle(countText(R.plurals.watch_manual_dialog_title, targetReps, index + 1, targetReps))
                 .setView(controls).setNegativeButton(getString(R.string.watch_cancel), null)
                 .setPositiveButton(getString(if (editOnly) R.string.watch_apply else R.string.watch_record), null).create()
             dialog.setOnShowListener {

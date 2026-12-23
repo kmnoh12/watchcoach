@@ -2,6 +2,7 @@ package dev.kyungmin.watchcoach.phone.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,6 +25,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import dev.kyungmin.watchcoach.phone.*
 import java.io.File
 import dev.kyungmin.watchcoach.phone.R
+import dev.kyungmin.watchcoach.phone.countText
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -210,8 +212,8 @@ class ScreenSurveyTest(private val variant: String, private val w: Int, private 
             // The same strings MainActivity builds, so a language run shows the real second line.
             val rows = routine.exercises.mapIndexed { i, item ->
                 RoutineRowUi(i, DisplayLabels.exerciseName(context, item.exercise),
-                    context.getString(R.string.routine_exercise_subtitle, DisplayLabels.muscleLine(context, item.exercise.muscles),
-                        item.sets.size, context.getString(R.string.unit_reps_format, item.sets.sumOf { it.targetReps })),
+                    context.countText(R.plurals.routine_exercise_subtitle, item.sets.size, DisplayLabels.muscleLine(context, item.exercise.muscles),
+                        item.sets.size, context.countText(R.plurals.count_reps, item.sets.sumOf { it.targetReps })),
                     { placeholder(context) })
             }
             RoutineDetailScreen(DisplayLabels.title(context, routine.name), rows, context.getString(R.string.workout_start), KIcon.Play, false,
@@ -239,6 +241,25 @@ class ScreenSurveyTest(private val variant: String, private val w: Int, private 
             )
         }
         capture("12_result")
+    }
+
+    @Test
+    fun resultCounts() {
+        frame(null) {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val exercise = DisplayLabels.exerciseName(context, "dumbbell_curl", "덤벨 바이셉 컬")
+            val first = ResultSet(1, "20kg × 10", "20kg × 9", true)
+            val second = ResultSet(2, "20kg × 8", "20kg × 8", false)
+            val one = ResultExercise(exercise, first.today, "+1", 1, listOf(first))
+            val two = one.copy(sets = listOf(first, second))
+            val data = ResultPresentation(exercise, "", "", 10, "200", listOf(one), "", 1)
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                MuscleProgressCard(data)
+                ExerciseResultCard(one, initiallyExpanded = true)
+                ExerciseResultCard(two, initiallyExpanded = true)
+            }
+        }
+        capture("16_result_counts")
     }
 
     /** Result screen with real saved data, without the painted bars: the camera card is placed in root coordinates. */

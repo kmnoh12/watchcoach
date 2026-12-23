@@ -64,8 +64,8 @@
     <string name="ota_sum_both_devices">Handy: %1$s\nUhr: %2$s</string>
     <string name="ota_sum_checking">Prüfe neueste Version</string>
     <string name="ota_sum_installed">Installiert (%1$s)</string>
-    <string name="ota_sum_installing">Installiert · Version folgt</string>
-    <string name="ota_sum_queued">Warte auf Netz</string>
+    <string name="ota_sum_installing">Installation läuft · Versionsprüfung ausstehend</string>
+    <string name="ota_sum_queued">Warte auf Netz oder Auftragsstart</string>
     <string name="ota_sum_up_to_date">Aktuell (%1$s)</string>
     <string name="ota_sum_user_action">Bitte bestätigen</string>
     <string name="ota_sum_waiting_reply">Warte · Anfrage gespeichert</string>

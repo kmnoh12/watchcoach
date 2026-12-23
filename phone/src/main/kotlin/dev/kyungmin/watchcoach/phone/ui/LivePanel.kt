@@ -2,6 +2,7 @@ package dev.kyungmin.watchcoach.phone.ui
 
 import android.content.Context
 import dev.kyungmin.watchcoach.phone.R
+import dev.kyungmin.watchcoach.phone.countText
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -91,8 +92,8 @@ data class LivePanelText(
             "PREPARING" -> LivePanelText(context.getString(R.string.live_preparing), "", context.getString(R.string.live_hold_steady), 0)
             "START_DIRECTION_WAITING" -> LivePanelText(context.getString(R.string.live_check_direction), "", context.getString(R.string.live_hold_or_start), 0)
             "RESTING" -> LivePanelText(context.getString(R.string.rest_in_progress), "", "", heartRate)
-            "SET_COMPLETE" -> LivePanelText("$reps", context.getString(R.string.live_reps_done_suffix), "", heartRate)
-            else -> LivePanelText("$reps", context.getString(R.string.live_reps_target_suffix, targetReps), "", heartRate)
+            "SET_COMPLETE" -> LivePanelText("$reps", context.countText(R.plurals.live_reps_done_suffix, reps), "", heartRate)
+            else -> LivePanelText("$reps", context.countText(R.plurals.live_reps_target_suffix, targetReps), "", heartRate)
         }
     }
 }
