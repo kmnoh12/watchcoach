@@ -493,9 +493,11 @@ private fun BodyRail(values: List<String>, position: Float, modifier: Modifier, 
                         KIcon(KIcon.Heart, lerp(KColors.Soft, KColors.Accent, strength), size = 20.dp, filled = on)
                         Spacer(Modifier.height(4.dp))
                         Text(stringResource(R.string.library_my_exercises), color = color, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                    } else Text(dev.kyungmin.watchcoach.phone.DisplayLabels.bodyPart(context, body), color = color, fontSize = 15.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                    } else Text(dev.kyungmin.watchcoach.phone.DisplayLabels.bodyPart(context, body), color = color, // Long single words ("Unterarme") fit the rail one step smaller instead of breaking.
+                        fontSize = if (dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(context)) 15.sp else 13.sp,
+                        fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 15.dp))
+                        modifier = Modifier.padding(horizontal = if (dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(context)) 4.dp else 1.dp, vertical = 15.dp))
                 }
                 if (body == LibraryState.MINE) Box(Modifier.fillMaxWidth().height(1.dp).background(KColors.Hairline))
             }
@@ -606,7 +608,10 @@ private fun Tile(
         Column(Modifier.clearAndSetSemantics {}) {
             Spacer(Modifier.height(5.dp))
             Text(remember(name, isKorean) { if (isKorean) wholeWords(name) else name }, color = if (checked) KColors.Accent else KColors.White, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium,
-                maxLines = nameLines, overflow = TextOverflow.Ellipsis)
+                maxLines = nameLines, overflow = TextOverflow.Ellipsis,
+                // Long compounds break with a hyphen instead of anywhere.
+                style = if (isKorean) androidx.compose.material3.LocalTextStyle.current else androidx.compose.material3.LocalTextStyle.current.copy(
+                    hyphens = androidx.compose.ui.text.style.Hyphens.Auto, lineBreak = androidx.compose.ui.text.style.LineBreak.Paragraph))
             if (last != null) Text(last, color = KColors.Muted, fontSize = 11.sp, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }

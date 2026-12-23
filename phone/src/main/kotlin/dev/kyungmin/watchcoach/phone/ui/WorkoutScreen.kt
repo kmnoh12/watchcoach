@@ -671,13 +671,25 @@ private fun ExercisePage(
         currentSet.warmup -> stringResource(R.string.set_type_warmup)
         else -> stringResource(R.string.workout_heading_set_in_progress, currentSet.label)
     }
+    val headingKorean = dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(androidx.compose.ui.platform.LocalContext.current)
     val tableHeading: @Composable () -> Unit = {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(heading, color = KColors.White, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, modifier = Modifier.weight(1f))
-            // Timed exercises finish set by set, so they never offer this.
+        // Timed exercises finish set by set, so they never offer this.
+        val finishAll: @Composable () -> Unit = {
             if (exercise.sets.any { !it.completed } && !exercise.hold) {
                 TextAction(stringResource(if (model.isPreview) R.string.workout_action_start_and_finish_all else R.string.workout_action_finish_remaining), KColors.Soft,
                     Modifier.padding(start = 6.dp), KIcon.Check) { actions.onAllSetsDone(exerciseIndex) }
+            }
+        }
+        if (headingKorean) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(heading, color = KColors.White, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, modifier = Modifier.weight(1f))
+            finishAll()
+        } else {
+            // Longer wording: the button drops to its own line instead of squeezing the heading.
+            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(heading, color = KColors.White, fontWeight = FontWeight.SemiBold, fontSize = 18.sp,
+                    modifier = Modifier.align(Alignment.CenterVertically))
+                finishAll()
             }
         }
     }
