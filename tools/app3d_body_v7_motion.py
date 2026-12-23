@@ -470,6 +470,20 @@ def both(*fixes):
     return fix
 
 
+def forearms_stay(rig, c, acts, P, S, info):
+    """wrist curls move the hand only: the wrists stay where they start, the forearms used to lift off the thighs"""
+    step = {}
+    for s in "lr":
+        w = joint(rig, S, "hand_" + s)
+        goal = np.repeat(w[:1], len(S), 0)
+        step[s] = goal - w
+        place_arm(rig, S, info, s, wrist=goal)
+    moving = [i for i, r in enumerate(c.recs) if len(r["pos"]) > 1]        # one bar held by both hands
+    at = np.stack([np.interp(c.acts, acts, ((step["l"] + step["r"]) / 2)[:, k]) for k in range(3)], 1)
+    c.rigid(moving, [i for i, x in enumerate(c.objs) if len(x[2]) > 1], np.eye(3), at)
+    return P, S, info
+
+
 MOTIONS = {
     "pec_deck~m=reverse": start_late(.08),                                 # the arms start just clear of the chest pad
     "snatch": snatch_past_knees,
@@ -494,4 +508,6 @@ MOTIONS = {
     "decline_push_up": hands_back(.12),
     "incline_push_up": toes_tucked,
     "plank": toes_tucked,
+    "wrist_curl": forearms_stay,
+    "reverse_wrist_curl": forearms_stay,
 }
