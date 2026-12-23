@@ -58,7 +58,7 @@ enum class MotionFamily {
             "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7",
             "cycle-axis-return-family-v8", "cycle-axis-return-family-v9", "cycle-axis-return-family-v10",
             "cycle-axis-return-family-v11", "cycle-axis-return-family-v12", "cycle-axis-return-family-v13",
-            "cycle-axis-return-family-v14", "cycle-axis-return-family-v16", "cycle-axis-return-family-v17", "cycle-axis-return-family-v18", "cycle-axis-return-family-v19", "cycle-axis-return-family-v20", "cycle-axis-return-family-v21", "cycle-axis-return-family-v22", "cycle-axis-return-family-v23", "cycle-axis-return-family-v24", "cycle-axis-return-family-v25",
+            "cycle-axis-return-family-v14", "cycle-axis-return-family-v16", "cycle-axis-return-family-v17", "cycle-axis-return-family-v18", "cycle-axis-return-family-v19", "cycle-axis-return-family-v20", "cycle-axis-return-family-v21", "cycle-axis-return-family-v22", "cycle-axis-return-family-v23", "cycle-axis-return-family-v24", "cycle-axis-return-family-v25", "cycle-axis-return-family-v26",
         ))
 
     val displayLabel: String
@@ -188,7 +188,8 @@ class ProfiledMotionRepDetector(
                 "flexion-extension-pose-v7"
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in GUARDED_CABLE_ROWS -> "cycle-axis-return-family-v21"
             family == MotionFamily.CYCLE_AXIS_RETURN &&
-                exerciseId in setOf("dumbbell_lateral_raise", "single_arm_dumbbell_lateral_raise") ->
+                exerciseId == "dumbbell_lateral_raise" -> "cycle-axis-return-family-v26"
+            family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId == "single_arm_dumbbell_lateral_raise" ->
                 "cycle-axis-return-family-v19"
             family == MotionFamily.MULTI_AXIS_RETURN && exerciseId in SETTLED_FLY_STARTS -> "multi-axis-return-family-v5"
             family == MotionFamily.PULL_RETURN && exerciseId == "lat_pull_down" -> "pull-return-family-v8"
@@ -406,7 +407,8 @@ class ProfiledMotionRepDetector(
         phaseKernel = false,
         dynOnly = profile.exerciseId in DYN_ONLY_ROWS,
         requireOpeningRotation = measurementRecipe == MeasurementRecipe.LATERAL_RAISE,
-        validateOpeningLift = cycleVersion == 19,
+        validateOpeningLift = cycleVersion == 19 || cycleVersion == 26,
+        validateResumedRaise = cycleVersion == 26,
     ) else null
     private val arcCounter = if (profile.family == MotionFamily.ARC_RETURN) ForearmRotationRepDetector(profile) else null
     private val excursionCounter = if (press == null && !legacyLobes &&
