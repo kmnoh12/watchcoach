@@ -130,13 +130,18 @@ internal class ChevronView(context: Context, private val up: Boolean) : View(con
 internal class JogBar(context: Context) : View(context) {
     var accent = WatchWorkoutFace.YELLOW
     var stopwatch = false
+    var showingCountdown = false
+        set(value) { if (field == value) return; field = value; updateDescription(); invalidate() }
     var centerLabel = "10초"
         set(value) {
             if (field == value) return
             field = value
-            contentDescription = if (stopwatch) "버틴 시간 $value" else if (value == "10초") "휴식 시간 10초 조절" else "남은 시간 $value · 10초 조절"
+            updateDescription()
             invalidate()
         }
+    private fun updateDescription() {
+        contentDescription = if (stopwatch) "버틴 시간 $centerLabel" else if (!showingCountdown) "휴식 시간 10초 조절" else "남은 시간 $centerLabel · 10초 조절"
+    }
     var labelOpacity = 1f
         set(value) { if (field == value) return; field = value; invalidate() }
     var onStep: (Int) -> Unit = {}
@@ -213,7 +218,7 @@ internal class JogBar(context: Context) : View(context) {
         glyph.textAlign = Paint.Align.RIGHT; if (!stopwatch) canvas.drawText("+", width - 26 * k, gy, glyph)
         val active = abs(offset) > 1f
         knob.color = if (active) accent else WatchWorkoutFace.CONTROL
-        label.color = if (active) Color.rgb(36, 26, 0) else if (centerLabel != "10초") WatchWorkoutFace.SAGE else WatchWorkoutFace.WHITE
+        label.color = if (active) Color.rgb(36, 26, 0) else if (showingCountdown) WatchWorkoutFace.SAGE else WatchWorkoutFace.WHITE
         label.alpha = (255 * labelOpacity).toInt().coerceIn(0, 255)
         label.textSize = 36 * k
         val cx = width / 2f + offset

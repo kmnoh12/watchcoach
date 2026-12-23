@@ -59,7 +59,7 @@ class PhoneWearBridge(private val context: Context) {
     fun sendRest(sessionId: String, restSeconds: Int, restEndAtMs: Long) {
         sendPath(
             WearSync.PATH_COMMAND,
-            WearSync.richCommand("REST", sessionId, "", "휴식", 0, 0, null, restSeconds, restEndAtMs),
+            WearSync.richCommand("REST", sessionId, "", "", 0, 0, null, restSeconds, restEndAtMs),
         )
     }
 

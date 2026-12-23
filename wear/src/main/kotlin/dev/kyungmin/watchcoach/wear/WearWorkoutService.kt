@@ -1884,9 +1884,11 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         restSeconds = intent.getIntExtra("restSeconds", 60).coerceAtLeast(0)
         restEndAtMs = intent.getLongExtra("restEndAtMs", 0L)
             .takeIf { it > 0L } ?: (System.currentTimeMillis() + restSeconds * 1_000L)
-        intent.getStringExtra("exerciseId")?.takeIf { it.isNotBlank() }?.let { exerciseId = it }
-        intent.getStringExtra("exerciseName")?.takeIf { it.isNotBlank() && it != "휴식" }
-            ?.let { exerciseName = it }
+        val incomingExerciseId = intent.getStringExtra("exerciseId").orEmpty()
+        if (incomingExerciseId.isNotBlank()) exerciseId = incomingExerciseId
+        intent.getStringExtra("exerciseName")?.takeIf {
+            it.isNotBlank() && (incomingExerciseId.isNotBlank() || it != "휴식")
+        }?.let { exerciseName = it }
         setIndex = intent.getIntExtra("setIndex", setIndex).coerceAtLeast(0)
         setId = intent.getStringExtra("setId").orEmpty()
         attemptId = intent.getStringExtra("attemptId").orEmpty()

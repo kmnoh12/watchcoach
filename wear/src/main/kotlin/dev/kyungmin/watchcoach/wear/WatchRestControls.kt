@@ -36,6 +36,10 @@ internal class RestPill(context: Context, private val skip: Boolean) : View(cont
     var caption: String? = null
         set(value) { if (field == value) return; field = value; contentDescription = describe(); invalidate() }
 
+    /** Renders the timed-set completion style (sage fill, centered bold text) regardless of localized caption text. */
+    var completionStyle = false
+        set(value) { if (field == value) return; field = value; invalidate() }
+
     /** Layout height in design units; completion text stays 36 units across set layouts. */
     var completionHeightUnits = 78f
     var completionTextScale = 1f
@@ -108,7 +112,7 @@ internal class RestPill(context: Context, private val skip: Boolean) : View(cont
         canvas.save()
         canvas.scale(scale, scale, cx, cy)
         val action = caption != null && !skip
-        fill.color = if (caption == "완료") WatchWorkoutFace.SAGE else if (sign) WatchWorkoutFace.CARD else if (action) WatchWorkoutFace.YELLOW else if (skip) WatchWorkoutFace.CARD else blend(WatchWorkoutFace.CARD, WatchWorkoutFace.YELLOW, resume)
+        fill.color = if (completionStyle) WatchWorkoutFace.SAGE else if (sign) WatchWorkoutFace.CARD else if (action) WatchWorkoutFace.YELLOW else if (skip) WatchWorkoutFace.CARD else blend(WatchWorkoutFace.CARD, WatchWorkoutFace.YELLOW, resume)
         if (!sign) canvas.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), 20 * k, 20 * k, fill)
         if (sign) {
             fill.color = WatchWorkoutFace.CARD
@@ -117,7 +121,7 @@ internal class RestPill(context: Context, private val skip: Boolean) : View(cont
             canvas.drawText(caption!!, cx, cy - (label.ascent() + label.descent()) / 2, label)
             label.textAlign = Paint.Align.LEFT
         } else if (caption != null) {
-            if (caption == "완료") {
+            if (completionStyle) {
                 label.typeface = Typeface.DEFAULT_BOLD; label.textAlign = Paint.Align.CENTER
                 label.textSize = 36f * height / completionHeightUnits
                 label.textSize *= minOf(1f, (width - 20f) / label.measureText(caption!!))

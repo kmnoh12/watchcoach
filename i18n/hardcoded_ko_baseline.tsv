@@ -657,7 +657,6 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/PatternCandidatesActivity.kt
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/PatternCandidatesActivity.kt	1	후보·적용 상태 확인
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/PatternCandidatesActivity.kt	1	후보를 만든 뒤 새 세트를 촬영하고 실제 횟수·반복 구간을 확인해 주세요. 학습했던 세트를 다시 맞히는 것으로 정확도가 높아졌다고 표시하지 않습니다.
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/PhoneSessionController.kt	1	운동 완료
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/PhoneWearBridge.kt	1	휴식
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/PhoneWearListenerService.kt	1	워치 기록을 불러오지 못했습니다. 연결 후 다시 시도해 주세요
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/PhoneWearListenerService.kt	1	준비만 기록됨 · 실제 횟수 입력 필요
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/PhoneWorkoutService.kt	1	워치 연결 상태를 유지하는 중
@@ -2041,10 +2040,10 @@ wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/WatchMomentViews.kt	1	회
 wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/WatchMomentViews.kt	1	횟수 갱신
 wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/WatchMomentViews.kt	1	횟수 갱신, ${...} ${...}회, 이전 ${...}회, $finished
 wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/WatchPages.kt	1	${...}세트 편집
-wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/WatchPages.kt	3	10초
-wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/WatchPages.kt	1	남은 시간 $value · 10초 조절
+wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/WatchPages.kt	1	10초
+wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/WatchPages.kt	1	남은 시간 $centerLabel · 10초 조절
 wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/WatchPages.kt	1	무게 
-wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/WatchPages.kt	1	버틴 시간 $value
+wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/WatchPages.kt	1	버틴 시간 $centerLabel
 wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/WatchPages.kt	1	심박 구간 정보 없음
 wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/WatchPages.kt	1	심박 정보 없음
 wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/WatchPages.kt	1	완료 세트
@@ -2054,7 +2053,6 @@ wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/WatchPages.kt	1	횟수
 wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/WatchPages.kt	1	휴식 시간 10초 조절
 wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/WatchRestControls.kt	2	건너뛰기
 wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/WatchRestControls.kt	2	계속
-wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/WatchRestControls.kt	2	완료
 wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/WatchRestControls.kt	2	정지
 wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/WatchResultView.kt	1	볼륨 kg
 wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/WatchResultView.kt	1	세트

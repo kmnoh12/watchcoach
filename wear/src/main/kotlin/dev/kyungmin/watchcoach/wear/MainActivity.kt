@@ -871,9 +871,10 @@ class MainActivity : Activity() {
         listOf(face.jog, face.restPause, face.restSkip, face.goal).forEach { it.visibility = View.GONE }
         face.value.visibility = View.VISIBLE
         face.jog.stopwatch = setTiming && holdExercise
+        face.jog.showingCountdown = false
         face.jog.centerLabel = "10초"
         face.hint.visibility = View.VISIBLE; face.subtitle.visibility = View.VISIBLE
-        listOf(face.restPause, face.restSkip).forEach { it.caption = null; it.isEnabled = true; it.alpha = 1f }
+        listOf(face.restPause, face.restSkip).forEach { it.caption = null; it.completionStyle = false; it.isEnabled = true; it.alpha = 1f }
         val awaitingSide = active && !resting && !paused && runtimePhase == SIDE_PHASE
         // The rest buttons need the phone to apply them, also while the rest is paused.
         val restControls = resting && workoutControls.supportsControls() && setId.isNotBlank() && attemptId.isNotBlank()
@@ -953,11 +954,13 @@ class MainActivity : Activity() {
                 face.setSubtitle("", WatchWorkoutFace.SOFT, medium = true)
                 face.subtitle.alpha = 1f
                 face.value.visibility = View.INVISIBLE
+                face.jog.showingCountdown = true
                 face.jog.centerLabel = face.value.text.toString()
                 val controls = timedSetControls()
                 listOf(face.jog, face.restPause).forEach {
                     it.visibility = View.VISIBLE; it.isEnabled = controls; it.alpha = if (controls) 1f else .4f
                 }
+                face.restPause.completionStyle = true
                 face.restPause.caption = "완료"
                 if (runtimePhase == "OTHER_SIDE_WORKING") {
                     face.restSkip.caption = "건너뛰기"; face.restSkip.visibility = View.VISIBLE
