@@ -210,7 +210,7 @@ class MainActivity : ComponentActivity() {
 
     private data class ActiveWorkout(
         val routine: WorkoutRoutine,
-        val startedAtMs: Long = System.currentTimeMillis(),
+        var startedAtMs: Long = System.currentTimeMillis(),
         val sessionId: String = "phone-${System.currentTimeMillis()}",
         var exerciseIndex: Int = 0,
         // Browsing during rest never moves the execution cursor.
@@ -4343,6 +4343,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun applySnapshotToWorkout(workout: ActiveWorkout, snapshot: WorkoutSnapshot) {
+        workout.startedAtMs = snapshot.startedAtMs
         val browsedSetIds = workout.restingPageIndex?.let { workout.routine.exercises.getOrNull(it)?.sets?.map { set -> set.setId } }.orEmpty()
         val currentLayout = workout.routine.exercises.flatMapIndexed { ei, item -> item.sets.mapIndexed { si, set ->
             Triple(set.setId, item.exercise.id, ei to si)
