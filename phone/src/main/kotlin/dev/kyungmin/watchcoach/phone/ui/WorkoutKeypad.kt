@@ -41,6 +41,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.res.stringResource
 import dev.kyungmin.watchcoach.phone.R
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -70,6 +71,9 @@ fun WorkoutKeypad(
     modifier: Modifier = Modifier,
     /** Side panel in a short landscape window: smaller keys and spacing so the whole pad fits without scrolling. */
     compact: Boolean = false,
+    /** A window too low for the whole pad: keys and foot buttons come first, the ruler scrolls below them. */
+    low: Boolean = false,
+    keyHeight: Dp = 58.dp,
 ) {
     val weight = field == SetField.WEIGHT
     Column(
@@ -85,8 +89,8 @@ fun WorkoutKeypad(
             Hero(value, if (weight) (if (usePounds) "lb" else "kg") else if (seconds) stringResource(R.string.unit_sec_short) else stringResource(R.string.unit_reps_short), onValueChange)
             if (weight) UnitSwitch(usePounds, onUnit, Modifier.align(Alignment.CenterEnd))
         }
-        SetValueRuler(value.text, weight, onRulerPick)
-        NumberKeys(weight, onDigit, onBackspace, compact, if (compact) Modifier.weight(1f) else Modifier)
+        if (!low) SetValueRuler(value.text, weight, onRulerPick)
+        NumberKeys(weight, onDigit, onBackspace, compact, keyHeight, if (compact) Modifier.weight(1f) else Modifier)
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FootButton(stringResource(R.string.action_close), KColors.SurfaceRaised, KColors.Bone, Modifier.weight(1f), onClose, compact)
             val go = when {
@@ -96,6 +100,7 @@ fun WorkoutKeypad(
             }
             FootButton(go, KColors.AccentFill, KColors.OnAccent, Modifier.weight(2.4f), onGo, compact)
         }
+        if (low) SetValueRuler(value.text, weight, onRulerPick)
     }
 }
 
@@ -103,10 +108,12 @@ fun WorkoutKeypad(
 @Composable
 private fun Hero(value: TextFieldValue, unit: String, onValueChange: (TextFieldValue) -> Unit) {
     val measurer = rememberTextMeasurer()
-    val digitsWidth = measurer.measure(value.text, TextStyle(fontSize = HeroFontSize, fontWeight = FontWeight.Bold)).size.width
+    // Very large system text would push the unit under the kg/lb switch, so the big number stops growing at 1.2x.
+    val heroSize = HeroFontSize * minOf(1f, 1.2f / LocalDensity.current.fontScale)
+    val digitsWidth = measurer.measure(value.text, TextStyle(fontSize = heroSize, fontWeight = FontWeight.Bold)).size.width
     val gap = with(LocalDensity.current) { 5.dp.roundToPx() }
     Box(contentAlignment = Alignment.Center) {
-        SetValueField(value, onValueChange, SetValueLook.Hero, autoFocus = true, modifier = Modifier.width(170.dp).testTag("setValueHero"))
+        SetValueField(value, onValueChange, SetValueLook.Hero, autoFocus = true, fontSize = heroSize, modifier = Modifier.width(170.dp).testTag("setValueHero"))
         Text(
             unit,
             color = KColors.Muted,
@@ -143,16 +150,16 @@ private fun UnitSwitch(usePounds: Boolean, onUnit: (Boolean) -> Unit, modifier: 
 }
 
 @Composable
-private fun NumberKeys(decimals: Boolean, onDigit: (Char) -> Unit, onBackspace: () -> Unit, compact: Boolean, modifier: Modifier = Modifier) {
+private fun NumberKeys(decimals: Boolean, onDigit: (Char) -> Unit, onBackspace: () -> Unit, compact: Boolean, keyHeight: Dp, modifier: Modifier = Modifier) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val sep = dev.kyungmin.watchcoach.phone.LocaleFormat.decimalSeparator(
         dev.kyungmin.watchcoach.phone.LocaleFormat.activeLocale(context),
     )
     Column(modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-        KeyRow(compact) { Key("1") { onDigit('1') }; Key("2") { onDigit('2') }; Key("3") { onDigit('3') } }
-        KeyRow(compact) { Key("4") { onDigit('4') }; Key("5") { onDigit('5') }; Key("6") { onDigit('6') } }
-        KeyRow(compact) { Key("7") { onDigit('7') }; Key("8") { onDigit('8') }; Key("9") { onDigit('9') } }
-        KeyRow(compact) {
+        KeyRow(compact, keyHeight) { Key("1") { onDigit('1') }; Key("2") { onDigit('2') }; Key("3") { onDigit('3') } }
+        KeyRow(compact, keyHeight) { Key("4") { onDigit('4') }; Key("5") { onDigit('5') }; Key("6") { onDigit('6') } }
+        KeyRow(compact, keyHeight) { Key("7") { onDigit('7') }; Key("8") { onDigit('8') }; Key("9") { onDigit('9') } }
+        KeyRow(compact, keyHeight) {
             if (decimals) Key(sep.toString()) { onDigit(sep) } else Box(Modifier.weight(1f))
             Key("0") { onDigit('0') }
             Key("⌫", repeat = true) { onBackspace() }
@@ -161,9 +168,9 @@ private fun NumberKeys(decimals: Boolean, onDigit: (Char) -> Unit, onBackspace: 
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.ColumnScope.KeyRow(compact: Boolean, content: @Composable RowScope.() -> Unit) {
+private fun androidx.compose.foundation.layout.ColumnScope.KeyRow(compact: Boolean, height: Dp, content: @Composable RowScope.() -> Unit) {
     // Compact: the four rows share whatever height the side panel has left, so the footer sits on the bottom edge.
-    Row(Modifier.fillMaxWidth().then(if (compact) Modifier.weight(1f) else Modifier.height(58.dp)), content = content)
+    Row(Modifier.fillMaxWidth().then(if (compact) Modifier.weight(1f) else Modifier.height(height)), content = content)
 }
 
 /** Sinks fast and turns sage, then springs back past its size and settles while the sage fades. */

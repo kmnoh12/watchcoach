@@ -87,8 +87,17 @@ class ScreenDefectTest {
         assertTrue("$panel $title", panel.left >= title.right || panel.top >= title.bottom)
         shot(name)
     }
-    @Test @Config(qualifiers = "ko-rKR-w280dp-h653dp-xxhdpi") fun keypadPanel280() = keypadKeepsThePanelBesideTheInfoButton("keypad-280")
-    @Test @Config(qualifiers = "ko-rKR-w320dp-h640dp-xxhdpi") fun keypadPanel320() = keypadKeepsThePanelBesideTheInfoButton("keypad-320")
+    /** A low phone with the keypad open leaves a strip too thin for two texts: the watch reading goes, the name stays readable. */
+    private fun aSqueezedViewerDrawsNoOverlappingText(name: String) {
+        show(model(listOf(exercise("cable_external_rotation", "케이블 익스터널 로테이션"))))
+        compose.onNodeWithTag("setRow-3").performScrollTo().performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.32f, height / 2f)) }
+        compose.onNodeWithTag("setValueHero").assertExists()
+        compose.onNodeWithText("Watch8 연결됨").assertDoesNotExist()
+        compose.onNodeWithContentDescription("케이블 익스터널 로테이션 정보", useUnmergedTree = true).assertExists()
+        shot(name)
+    }
+    @Test @Config(qualifiers = "ko-rKR-w280dp-h653dp-xxhdpi") fun keypadPanel280() = aSqueezedViewerDrawsNoOverlappingText("keypad-280")
+    @Test @Config(qualifiers = "ko-rKR-w320dp-h640dp-xxhdpi") fun keypadPanel320() = aSqueezedViewerDrawsNoOverlappingText("keypad-320")
     @Test fun keypadPanel360() = keypadKeepsThePanelBesideTheInfoButton("keypad-360")
 
     @Test @Config(qualifiers = "ko-rKR-w800dp-h360dp-land-xxhdpi") fun allSixRestPresetsFitAPhoneLyingOnItsSide() {

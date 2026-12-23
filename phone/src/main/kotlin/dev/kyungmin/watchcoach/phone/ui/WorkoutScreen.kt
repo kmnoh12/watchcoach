@@ -234,9 +234,18 @@ fun ActiveWorkoutScreen(
 
     // Name, muscles, info button and the live watch panel drawn over the shared viewer.
     // [short]: a small phone with the keypad open leaves no height for the panel under the info button, so it sits beside it.
-    val viewerOverlay: @Composable BoxScope.(short: Boolean, collapse: () -> Float) -> Unit = { short, collapse ->
+    // [height]: the portrait viewer's height, unbounded in the landscape pane.
+    val viewerOverlay: @Composable BoxScope.(height: Dp, collapse: () -> Float) -> Unit = { height, collapse ->
         current?.let { exercise ->
-            Column(Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = 10.dp, end = if (short) 140.dp else 54.dp)) {
+            val short = height < 80.dp
+            val tiny = height < 56.dp
+            val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+            val large = fontScale > 1.15f
+            // A squeezed viewer keeps only what still fits without one text on top of another.
+            val nameLine = 22.dp * fontScale
+            val showName = height >= nameLine
+            val showPanel = !model.isPreview && !(editing != null && (large || tiny)) && !(short && large)
+            if (showName) Column(Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = if (tiny) minOf(10.dp, (height - nameLine) / 2) else 10.dp, end = if (short) 140.dp else 54.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(exercise.name, color = KColors.OnViewer, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
@@ -245,7 +254,7 @@ fun ActiveWorkoutScreen(
                         KIcon(KIcon.Link, KColors.OnViewerAccent, size = 18.dp, contentDescription = stringResource(R.string.cd_superset))
                     }
                 }
-                Text(
+                if (!tiny && !(short && large)) Text(
                     exercise.muscles, color = KColors.OnViewerSoft, fontSize = 12.sp, maxLines = 1,
                     modifier = Modifier.graphicsLayer { alpha = 1f - collapse() },
                 )
@@ -253,7 +262,7 @@ fun ActiveWorkoutScreen(
             Box(Modifier.align(Alignment.TopEnd).size(44.dp).tapClickable { actions.onExerciseInfo(activeIndex) }, contentAlignment = Alignment.Center) {
                 KIcon(KIcon.Info, KColors.OnViewerSoft, size = 20.dp, contentDescription = stringResource(R.string.cd_item_info, exercise.name))
             }
-            if (!model.isPreview) {
+            if (showPanel) {
                 LivePanel(
                     liveTitle, liveTelemetry,
                     Modifier.align(Alignment.BottomEnd)
@@ -321,7 +330,10 @@ fun ActiveWorkoutScreen(
     ) {
     BoxWithConstraints(Modifier.fillMaxSize().centeredContent(if (landscape) 1200.dp else 600.dp)) {
         val screenHeight = maxHeight
-        val keypadHeight = (maxHeight - 160.dp).coerceAtLeast(100.dp)
+        // Flip cover screen, split screen, a small pop-up window: the list and the keypad need the whole height.
+        val lowWindow = !landscape && screenHeight < 520.dp
+        val keypadTakesAll = lowWindow && editing != null
+        val keypadHeight = if (keypadTakesAll) screenHeight else (maxHeight - 160.dp).coerceAtLeast(100.dp)
         var portraitTopPx by remember(landscape) { mutableStateOf(0f) }
         var portraitViewerBottomPx by remember(landscape) { mutableStateOf<Float?>(null) }
         // Banner, running set clock and rest bar. Portrait stacks them under the pager; landscape tucks them under the set list.
@@ -336,6 +348,8 @@ fun ActiveWorkoutScreen(
             }
             if (editing != null && landscape) {
                 // Landscape keypad: the rest strip stands upright between the set list and the keypad instead (see below).
+            } else if (keypadTakesAll) {
+                // No height for the rest strip: closing the keypad brings the rest bar back.
             } else if (editing != null) {
                 RestStrip(rest, idleRestSeconds, onExpand = { if (closeEditor()) restExpanded = true })
             } else {
@@ -349,8 +363,8 @@ fun ActiveWorkoutScreen(
                     onTogglePause = actions::onTogglePause,
                     onStop = actions::onStop,
                     onSkip = actions::onSkipRest,
-                    // A phone on its side has no height for a second row over the set list.
-                    oneRow = landscape && screenHeight < 480.dp,
+                    // A phone on its side or a low window has no height for a second row over the set list.
+                    oneRow = screenHeight < 480.dp && (landscape || androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.15f),
                 )
             }
         }
@@ -361,6 +375,8 @@ fun ActiveWorkoutScreen(
             WorkoutKeypad(
                 modifier = keypadModifier,
                 compact = landscape,
+                low = lowWindow,
+                keyHeight = if (lowWindow) 40.dp else if (screenHeight < 620.dp) 48.dp else 58.dp,
                 setName = set?.label?.let { if (it == "W") stringResource(R.string.set_type_warmup) else stringResource(R.string.set_number_label, it) }.orEmpty(),
                 field = target?.field ?: SetField.REPS,
                 seconds = exercise?.hold == true,
@@ -431,7 +447,7 @@ fun ActiveWorkoutScreen(
                         if (editing == null) Column(Modifier.weight(0.44f).fillMaxHeight()) {
                             Box(Modifier.weight(1f).fillMaxWidth().clip(KShape.Panel)) {
                                 sharedViewer(Modifier.fillMaxSize())
-                                viewerOverlay(false) { 0f }
+                                viewerOverlay(Dp.Infinity) { 0f }
                             }
                             Spacer(Modifier.height(8.dp))
                             Column(Modifier.heightIn(max = 150.dp).verticalScroll(rememberScrollState())) {
@@ -479,13 +495,18 @@ fun ActiveWorkoutScreen(
             }
         } else {
             Column(Modifier.fillMaxSize().onGloballyPositioned { portraitTopPx = it.positionInRoot().y }) {
-                TopBar(model, elapsed, actions, ::goToExercise)
-                Spacer(Modifier.height(8.dp))
+                if (!keypadTakesAll) {
+                    TopBar(model, elapsed, actions, ::goToExercise)
+                    Spacer(Modifier.height(8.dp))
+                }
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                     // Portrait expanded rest grows the real 3D viewer (~254dp on 392x860dp -> ~534dp rest sheet).
                     val minRestViewer = minOf(190.dp, maxHeight * 0.35f)
                     val maxRestViewer = minOf(280.dp, maxHeight * 0.42f).coerceAtLeast(minRestViewer)
+                    // A low window keeps only a strip for the name, the info button and the watch reading.
+                    val strip = 44.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.35f)
                     val viewerHeight = when {
+                        lowWindow -> if (editing != null) 0.dp else strip
                         editing != null -> minOf(92.dp, maxHeight * 0.4f)
                         restExpanded -> (screenHeight - 606.dp).coerceIn(minRestViewer, maxRestViewer)
                         else -> minOf(190.dp, maxHeight * 0.4f)
@@ -513,13 +534,13 @@ fun ActiveWorkoutScreen(
                                 layout(placeable.width, placeable.height) { placeable.place(0, 0) }
                             },
                     ) {
-                        Box(
+                        if (viewerHeight > 0.dp) Box(
                             Modifier.fillMaxSize()
                                 .clip(KShape.Panel)
                                 .onGloballyPositioned { portraitViewerBottomPx = it.positionInRoot().y + it.size.height },
                         ) {
                             sharedViewer(Modifier.align(Alignment.Center).fillMaxWidth().requiredHeight(imageHeight))
-                            viewerOverlay(viewerHeight < 80.dp, collapse)
+                            viewerOverlay(viewerHeight, collapse)
                         }
                     }
                 }
@@ -818,7 +839,9 @@ private fun SetRow(
 ) {
     // The set being worked on swells a little, and shrinks back as soon as its rest starts.
     val grow by animateFloatAsState(if (active) ACTIVE_SET_GROW else 1f, Motion.panel(), label = "activeSet")
-    Box(Modifier.fillMaxWidth().height(44.dp * grow).testTag("setRow-${set.label}")) {
+    // Larger system text needs a taller row, or the previous-record line under the set number is cut.
+    val rowScale = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+    Box(Modifier.fillMaxWidth().height(44.dp * grow * rowScale).testTag("setRow-${set.label}")) {
         Row(
             Modifier.fillMaxSize().padding(vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -828,7 +851,7 @@ private fun SetRow(
             Cell(set.label, Modifier.weight(SetWeights[0]).semantics { contentDescription = context.getString(R.string.cd_item_menu, spoken) }, if (isCurrent) KColors.Sage else KColors.Muted, null, onLabel, sub = set.previous, menu = true, grow = grow)
             if (weighted) Cell(set.weightText, Modifier.weight(SetWeights[1]), KColors.White, editingField == SetField.WEIGHT, onWeight, highlighted = isCurrent, editValue = editValue, onEditValueChange = onEditValueChange, grow = grow)
             Cell(set.reps?.let { if (set.hold) dev.kyungmin.watchcoach.core.HoldExercise.time(it) else it.toString() } ?: "—", Modifier.weight(SetWeights[2]), KColors.White, editingField == SetField.REPS, onReps, highlighted = isCurrent, sub = if (set.estimated) stringResource(R.string.workout_set_estimated) else null, editValue = editValue, onEditValueChange = onEditValueChange, grow = grow)
-            CheckCell(set.completed, half = set.halfDone, modifier = Modifier.weight(SetWeights[3]).height(40.dp * grow)
+            CheckCell(set.completed, half = set.halfDone, modifier = Modifier.weight(SetWeights[3]).height(40.dp * grow * rowScale)
                 .semantics { contentDescription = context.getString(if (set.completed) R.string.cd_set_completed else R.string.cd_set_complete, spoken) }
                 .tapClickable(onCheck), highlighted = isCurrent, grow = grow)
         }

@@ -298,7 +298,9 @@ fun ExpandedRestPanel(
         }
     } else {
         val fontScale = LocalDensity.current.fontScale
-        val topGap = (topClearance ?: (maxHeight * 0.4f)).coerceIn(0.dp, (maxHeight - 200.dp).coerceAtLeast(0.dp))
+        // On a low phone the sheet covers more of the viewer, so pause and skip are not cut off at the bottom.
+        val sheetRoom = if (maxHeight < 620.dp) 440.dp else 200.dp
+        val topGap = (topClearance ?: (maxHeight * 0.4f)).coerceIn(0.dp, (maxHeight - sheetRoom).coerceAtLeast(0.dp))
         val sideAllowance = (190f * fontScale.coerceIn(1f, 1.45f)).dp
         val ringSize = minOf(194.dp, (maxWidth - sideAllowance).coerceAtLeast(100.dp))
         val baseTimerSp = when {

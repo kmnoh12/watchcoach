@@ -109,7 +109,7 @@ class RestPanelPullCloseTest {
     @Test
     fun scrolledContentScrollsBackToTopBeforeClosing() {
         // Short screen: the presets sit below the fold, so the panel scrolls.
-        panel(heightDp = 420)
+        panel(heightDp = 280)
         val scroller = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
         scroller.performScrollToNode(hasText("0:30"))
         compose.waitForIdle()
