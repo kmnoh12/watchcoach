@@ -25,7 +25,7 @@ internal fun exerciseAlternatives(
         val traits = known?.let { ExerciseTraits.of(it.id) }
         return SubstituteCandidate(
             e.id, e.equipment, if (known === e) traits else traits?.copy(base = e.id, station = ""),
-            known?.let { BodyLoad.partWeights(it.bodyCategory, it.pattern, it.id) }.orEmpty(),
+            known?.let { BodyLoad.referencePartWeights(it.bodyCategory, it.pattern, it.id) }.orEmpty(),
             ExerciseSubstitutes.preference(days[e.id].orEmpty(), today, e.id in favorites), listedMuscles(e),
         )
     }
@@ -34,7 +34,7 @@ internal fun exerciseAlternatives(
 
 private val muscleNames: Set<String> by lazy {
     WorkoutData.catalog.filter { it.id in WorkoutData.builtInExerciseIds }
-        .flatMap { BodyLoad.partWeights(it.bodyCategory, it.pattern, it.id).keys + it.bodyCategory }.toSet()
+        .flatMap { BodyLoad.referencePartWeights(it.bodyCategory, it.pattern, it.id).keys + it.bodyCategory }.toSet()
 }
 
 /** The muscles and then the body part of [e], in the names the catalog uses; empty for "전체" and "사용자 정의". */
