@@ -3548,8 +3548,9 @@ class MainActivity : ComponentActivity() {
                             }
                     }
                 }
+                val description = remember(exercise.id) { exerciseDescription(this@MainActivity, exercise) }
                 val info = ExerciseInfoUi(
-                    name = exercise.name, muscles = exercise.muscles, description = exerciseDescription(exercise),
+                    name = exercise.name, muscles = exercise.muscles, description = description,
                     myRecord = actual?.records ?: listOf("기록 불러오는 중" to ""), stats = actual?.stats.orEmpty(),
                     analysisNote = if (ExerciseTrackingProfiles.resolve(exercise.id, exercise.name).mode == TrackingMode.MANUAL_REQUIRED)
                         "실제 횟수를 폰이나 워치에서 입력해 주세요. 손목 신호로 횟수·다리 자세를 판정하지 않습니다." else "",
