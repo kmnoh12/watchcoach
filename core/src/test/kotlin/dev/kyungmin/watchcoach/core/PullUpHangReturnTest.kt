@@ -50,7 +50,7 @@ class PullUpHangReturnTest {
     }
 
     @Test fun doublePeakAndIncompleteLastLift() {
-        for (id in listOf("pull_up", "weighted_pull_up", "assisted_pull_up")) with(Trace(id)) {
+        for (id in listOf("pull_up", "weighted_pull_up", "assisted_pull_up", "chin_up", "assisted_chin_up", "neutral_grip_pull_up")) with(Trace(id)) {
             move(0.0, 20)
             repeat(12) { i ->
                 val drift = i * .3
@@ -67,6 +67,153 @@ class PullUpHangReturnTest {
             assertTrue(detector.finishAll().isEmpty())
             assertEquals(12, events.size)
         }
+    }
+
+    @Test fun narrowGripElevatedValleysAndSlowFirstRepCountAcrossAllBarGrips() {
+        val allGrips = listOf("pull_up", "weighted_pull_up", "assisted_pull_up", "chin_up", "assisted_chin_up", "neutral_grip_pull_up")
+        for (id in allGrips) with(Trace(id)) {
+            move(0.0, 25, loaded = false)
+            // Slow 3.2 s first rep with gentle vertical acceleration (only a few samples exceed ±0.25 m/s²).
+            repeat(160) { i ->
+                val u = i / 160.0
+                val deg = 23.0 * sin(PI * u)
+                val mag = when {
+                    i in 10..15 -> 9.81 + 0.45
+                    i in 75..80 -> 9.81 - 0.40
+                    else -> 9.81
+                }
+                time += 20_000_000L
+                val rad = Math.toRadians(deg)
+                detector.add(SensorSample(time, (mag * cos(rad)).toFloat(), (mag * sin(rad)).toFloat(), 0f, 0f, 0f, 0.3f, 3))?.let { events += it }
+            }
+            assertEquals(1, events.size, "$id slow first rep")
+            // Subsequent narrow-grip reps never return below 6.5 deg from the initial hang.
+            angle = 6.5
+            repeat(4) { i ->
+                move(27.0, 32)
+                move(6.5, 32)
+                move(6.5, 10)
+                assertEquals(i + 2, events.size, "$id narrow rep ${i + 2}")
+            }
+            // Frozen v20 misses the elevated-valley narrow reps.
+            val v20 = ProfiledMotionRepDetector(ExerciseTrackingProfiles.resolve("pull_up").copy(id = "cycle-axis-return-family-v20"))
+            var v20Count = 0
+            var t = 0L
+            fun feed(deg: Double, n: Int) = repeat(n) {
+                t += 20_000_000L; val rad = Math.toRadians(deg)
+                val m = 9.81 + 0.9 * sin(t / 1e9 * 8 * PI)
+                if (v20.add(SensorSample(t, (m * cos(rad)).toFloat(), (m * sin(rad)).toFloat(), 0f, 0f, 0f, 0.6f, 3)) != null) v20Count++
+            }
+            feed(0.0, 20)
+            repeat(5) { feed(26.0, 35); feed(6.5, 35) }
+            assertEquals(0, v20Count, "frozen v20 keeps its 5 deg return threshold")
+        }
+    }
+
+    @Test fun dismountStandingAndWalkingTailNeverAddsARep() = with(Trace("chin_up")) {
+        move(0.0, 20, loaded = false)
+        repeat(5) { move(22.0, 35); move(3.0, 35); move(3.0, 10) }
+        assertEquals(5, events.size)
+        // Drop off the bar to 85 deg, pause still for 1 s, then walk swinging arm ±22 deg at 0.7 Hz.
+        move(85.0, 20)
+        move(85.0, 50, loaded = false)
+        repeat(250) { i ->
+            time += 20_000_000L
+            val sec = i * 0.02
+            val rad = Math.toRadians(85.0 + 22.0 * sin(2 * PI * 0.7 * sec))
+            val rate = Math.toRadians(22.0) * 2 * PI * 0.7 * cos(2 * PI * 0.7 * sec)
+            val mag = 9.81 + 2.0 * sin(2 * PI * 1.4 * sec)
+            detector.add(SensorSample(time, (mag * cos(rad)).toFloat(), (mag * sin(rad)).toFloat(), 0f, 0f, 0f, rate.toFloat(), 3))?.let { events += it }
+        }
+        assertEquals(5, events.size, "dismount and walking must not add a rep")
+    }
+
+    @Test fun primedStillHangMirroring3DRotationAndTempoScalingStayExact() {
+        // Build a 5-rep synthetic trace, then test primed vs unprimed, mirrored wrist, 3D rotation, and 0.75x..1.5x tempo.
+        val base = buildList {
+            var t = 0L
+            fun addStep(deg: Double, loaded: Boolean) {
+                t += 20_000_000L
+                val rad = Math.toRadians(deg)
+                val mag = if (loaded) 9.81 + 0.85 * sin(t / 1e9 * 6 * PI) else 9.81
+                add(SensorSample(t, (mag * cos(rad)).toFloat(), (mag * sin(rad)).toFloat(), 0f, 0f, 0f, if (loaded) 0.5f else 0f, 3))
+            }
+            repeat(20) { addStep(0.0, false) }
+            repeat(5) {
+                for (i in 1..35) addStep(2.0 + 20.0 * sin(PI * i / 70.0), true)
+                for (i in 1..35) addStep(2.0 + 20.0 * cos(PI * i / 70.0), true)
+                repeat(12) { addStep(2.0, false) }
+            }
+        }
+        val primeHold = (1..30).map { i -> SensorSample(i * 20_000_000L, 9.81f, 0f, 0f, 0f, 0f, 0f, 3) }
+        fun count(samples: List<SensorSample>, id: String = "neutral_grip_pull_up", primed: Boolean = false): Int {
+            val d = ProfiledMotionRepDetector(ExerciseTrackingProfiles.resolve(id))
+            d.beginCounting()
+            if (primed) d.prime(primeHold)
+            return samples.mapNotNull { d.add(it) }.size
+        }
+        assertEquals(5, count(base, primed = false))
+        assertEquals(5, count(base.drop(20).map { it.copy(timestampNs = it.timestampNs + 600_000_000L) }, primed = true))
+        // Mirrored wrist (left <-> right reflection).
+        val mirrored = base.map { it.copy(accelerationX = -it.accelerationX, gyroscopeY = -it.gyroscopeY, gyroscopeZ = -it.gyroscopeZ) }
+        assertEquals(5, count(mirrored))
+        // 3D rotation (orthogonal matrix: 90 deg around X then 45 deg around Y).
+        val c = cos(PI / 4); val s = sin(PI / 4)
+        val rotated = base.map { sample ->
+            val x1 = sample.accelerationX.toDouble(); val y1 = -sample.accelerationZ.toDouble(); val z1 = sample.accelerationY.toDouble()
+            val gx1 = sample.gyroscopeX.toDouble(); val gy1 = -sample.gyroscopeZ.toDouble(); val gz1 = sample.gyroscopeY.toDouble()
+            sample.copy(
+                accelerationX = (c * x1 + s * z1).toFloat(), accelerationY = y1.toFloat(), accelerationZ = (-s * x1 + c * z1).toFloat(),
+                gyroscopeX = (c * gx1 + s * gz1).toFloat(), gyroscopeY = gy1.toFloat(), gyroscopeZ = (-s * gx1 + c * gz1).toFloat(),
+            )
+        }
+        assertEquals(5, count(rotated))
+        // Tempo range 0.75x..1.5x.
+        val t0 = base.first().timestampNs
+        for (scale in listOf(0.75, 1.0, 1.25, 1.5)) {
+            val scaled = base.map { it.copy(timestampNs = t0 + ((it.timestampNs - t0) / scale).toLong(),
+                gyroscopeX = (it.gyroscopeX * scale).toFloat(), gyroscopeY = (it.gyroscopeY * scale).toFloat(), gyroscopeZ = (it.gyroscopeZ * scale).toFloat()) }
+            assertEquals(5, count(scaled), "tempo $scale")
+        }
+    }
+
+    @Test fun setEndGateStaysOpenDuringHangRestAndSlowRepAndClosesWhenStopped() {
+        val detector = ProfiledMotionRepDetector(ExerciseTrackingProfiles.resolve("pull_up"))
+        val gate = SetEndGate()
+        val target = 5
+        var reps = 0
+        var t = 0L
+        var ended = false
+        fun step(deg: Double, loaded: Boolean) {
+            if (ended) return
+            t += 20_000_000L
+            val rad = Math.toRadians(deg)
+            val mag = if (loaded) 9.81 + 0.85 * sin(t / 1e9 * 6 * PI) else 9.81
+            val s = SensorSample(t, (mag * cos(rad)).toFloat(), (mag * sin(rad)).toFloat(), 0f, 0f, 0f, if (loaded) 0.5f else 0f, 3)
+            val wait = SetEndGate.waitNs(reps, target, 3_000_000_000L)
+            if (gate.shouldEnd(t, detector.candidateStartNs, detector.maximumCycleNs, wait, detector.lastMotionNs)) {
+                ended = true
+                return
+            }
+            detector.add(s)?.let { if (gate.rep(it.endTimestampNs)) reps++ }
+        }
+        repeat(20) { step(0.0, false) }
+        // Rep 1, then 4.5 s quiet hang rest (below 7 s pre-target wait), then slow 4.5 s Rep 2.
+        repeat(35) { i -> step(20.0 * sin(PI * i / 70.0), true) }
+        repeat(35) { i -> step(20.0 * cos(PI * i / 70.0), true) }
+        repeat(10) { step(0.0, false) }
+        assertEquals(1, reps)
+        repeat(225) { step(0.0, false) } // 4.5 s quiet hang rest
+        assertTrue(!ended, "must not end early during a 4.5 s hang rest before target")
+        repeat(110) { i -> step(22.0 * sin(PI * i / 220.0), true) }
+        repeat(110) { i -> step(22.0 * cos(PI * i / 220.0), true) }
+        repeat(10) { step(0.0, false) }
+        assertEquals(2, reps)
+        assertTrue(!ended, "must not end early during a slow 4.5 s rep")
+        // After stopping quietly past the pre-target wait (8 s), the set ends cleanly.
+        repeat(400) { step(0.0, false) }
+        assertTrue(ended, "must end after stopping")
+        assertEquals(2, reps)
     }
 
     @Test fun mountDropoutAndDismountNeverCompleteAStroke() = with(Trace()) {
@@ -98,16 +245,19 @@ class PullUpHangReturnTest {
     }
 
     @Test fun snapshotScopeAndPhoneReplay() {
-        for (id in listOf("chin_up", "assisted_chin_up", "neutral_grip_pull_up")) {
-            assertEquals("cycle-axis-return-family-v15", ExerciseTrackingProfiles.resolve(id).id)
+        for (id in listOf("pull_up", "weighted_pull_up", "assisted_pull_up", "chin_up", "assisted_chin_up", "neutral_grip_pull_up")) {
+            assertEquals("cycle-axis-return-family-v25", ExerciseTrackingProfiles.resolve(id).id, id)
         }
         val p = ExerciseTrackingProfiles.resolve("pull_up")
         val current = TrackingProfileSnapshot.decode(TrackingProfileSnapshot.encode(p))
+        val v20 = TrackingProfileSnapshot.decode(TrackingProfileSnapshot.encode(p.copy(id = "cycle-axis-return-family-v20")))
         val old = TrackingProfileSnapshot.decode(TrackingProfileSnapshot.encode(p.copy(id = "cycle-axis-return-family-v15")))
         val doc = SensorCaptureFormat.read(checkNotNull(javaClass.getResourceAsStream("/captures/pullup-20261103-170950.kcs")))
         val now = PhoneRepAnalyzer.analyze(doc, current).events
+        val frozen20 = PhoneRepAnalyzer.analyze(doc, v20).events
         val before = PhoneRepAnalyzer.analyze(doc, old).events
         assertEquals(10, before.size)
+        assertEquals(10, frozen20.size)
         assertEquals(10, now.size)
         assertNotEquals(before.first().endTimestampNs, now.first().endTimestampNs)
         val live = ProfiledMotionRepDetector(current)

@@ -32,9 +32,9 @@ class StartWristPolicyServiceTest {
     private fun state() = shadowOf(RuntimeEnvironment.getApplication()).broadcastIntents
         .last { it.action == WearWorkoutService.ACTION_STATE }
 
-    private val immediatePullUps = setOf("pull_up", "weighted_pull_up", "assisted_pull_up")
+    private val immediatePullUps = setOf("pull_up", "weighted_pull_up", "assisted_pull_up", "chin_up", "assisted_chin_up", "neutral_grip_pull_up")
 
-    @Test fun overhandPullUpsStartWithoutWaitingForStillness() {
+    @Test fun allBarPullUpsStartWithoutWaitingForStillness() {
         val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
         try {
             PhoneDetectorSupport.onHeartbeat(controller.get(), WearSync.heartbeat("phone", detectors = DetectorCompatibility.announced))
@@ -57,7 +57,7 @@ class StartWristPolicyServiceTest {
             }
             assertEquals(202, deferred.size)
             val others = deferred.filterNot { it.exerciseId in immediatePullUps }
-            assertEquals(199, others.size)
+            assertEquals(196, others.size)
             for (exercise in others) {
                 controller.get().onStartCommand(command("START", exercise.exerciseId, revision++), 0, 1)
                 assertEquals(exercise.exerciseId, state().getStringExtra("exerciseId"))

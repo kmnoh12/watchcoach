@@ -35,15 +35,20 @@ class PhoneDetectorSupportTest {
         } finally { controller.destroy() }
     }
 
-    @Test fun overhandSetsFollowPhoneSupportIndependentlyOfExtensions() {
-        val ids = listOf("pull_up", "weighted_pull_up", "assisted_pull_up")
+    @Test fun allBarPullUpsFollowPhoneSupportIndependentlyOfExtensions() {
+        val overhand = listOf("pull_up", "weighted_pull_up", "assisted_pull_up")
+        val otherGrips = listOf("chin_up", "assisted_chin_up", "neutral_grip_pull_up")
         assertEquals("cycle-axis-return-family-v15", detectorOfANewSet("pull_up"))
+        assertEquals("cycle-axis-return-family-v15", detectorOfANewSet("chin_up"))
         heartbeat(WearSync.heartbeat("phone", detectors = setOf("short-extension-returns")))
-        for (id in ids) assertEquals(id, "cycle-axis-return-family-v15", detectorOfANewSet(id))
+        for (id in overhand + otherGrips) assertEquals(id, "cycle-axis-return-family-v15", detectorOfANewSet(id))
+        heartbeat(WearSync.heartbeat("phone", detectors = setOf("overhand-hang-return")))
+        for (id in overhand) assertEquals(id, "cycle-axis-return-family-v20", detectorOfANewSet(id))
+        for (id in otherGrips) assertEquals(id, "cycle-axis-return-family-v15", detectorOfANewSet(id))
         heartbeat(newPhone)
-        for (id in ids) assertEquals(id, "cycle-axis-return-family-v20", detectorOfANewSet(id))
+        for (id in overhand + otherGrips) assertEquals(id, "cycle-axis-return-family-v25", detectorOfANewSet(id))
         heartbeat(oldPhone)
-        for (id in ids) assertEquals(id, "cycle-axis-return-family-v15", detectorOfANewSet(id))
+        for (id in overhand + otherGrips) assertEquals(id, "cycle-axis-return-family-v15", detectorOfANewSet(id))
     }
 
     @Test fun ropeRowsAndRaiseFollowThePhonesAnnouncedChanges() {

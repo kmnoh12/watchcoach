@@ -58,7 +58,7 @@ enum class MotionFamily {
             "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7",
             "cycle-axis-return-family-v8", "cycle-axis-return-family-v9", "cycle-axis-return-family-v10",
             "cycle-axis-return-family-v11", "cycle-axis-return-family-v12", "cycle-axis-return-family-v13",
-            "cycle-axis-return-family-v14", "cycle-axis-return-family-v16", "cycle-axis-return-family-v17", "cycle-axis-return-family-v18", "cycle-axis-return-family-v19", "cycle-axis-return-family-v20", "cycle-axis-return-family-v21", "cycle-axis-return-family-v22", "cycle-axis-return-family-v23", "cycle-axis-return-family-v24",
+            "cycle-axis-return-family-v14", "cycle-axis-return-family-v16", "cycle-axis-return-family-v17", "cycle-axis-return-family-v18", "cycle-axis-return-family-v19", "cycle-axis-return-family-v20", "cycle-axis-return-family-v21", "cycle-axis-return-family-v22", "cycle-axis-return-family-v23", "cycle-axis-return-family-v24", "cycle-axis-return-family-v25",
         ))
 
     val displayLabel: String
@@ -170,14 +170,20 @@ class ProfiledMotionRepDetector(
                 profile.id.substringBefore('+') in setOf(PLANK_RETURN, "cycle-axis-return-family-v22")
 
         private const val HANG_RETURN = "cycle-axis-return-family-v20"
+        private const val ALL_GRIP_HANG_RETURN = "cycle-axis-return-family-v25"
         private val OVERHAND_PULL_UPS = setOf("pull_up", "weighted_pull_up", "assisted_pull_up")
+        private val ALL_HANG_PULL_UPS = OVERHAND_PULL_UPS + setOf("chin_up", "assisted_chin_up", "neutral_grip_pull_up")
 
-        fun usesHangReturn(profile: ExerciseTrackingProfile) =
+        internal fun usesUnifiedHangReturn(profile: ExerciseTrackingProfile) =
+            profile.family == MotionFamily.CYCLE_AXIS_RETURN && profile.exerciseId in ALL_HANG_PULL_UPS &&
+                profile.id.substringBefore('+') == ALL_GRIP_HANG_RETURN
+
+        fun usesHangReturn(profile: ExerciseTrackingProfile) = usesUnifiedHangReturn(profile) ||
             profile.family == MotionFamily.CYCLE_AXIS_RETURN && profile.exerciseId in OVERHAND_PULL_UPS &&
                 profile.id.substringBefore('+') == HANG_RETURN
 
         internal fun currentAlgorithmId(exerciseId: String, family: MotionFamily): String = when {
-            family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in OVERHAND_PULL_UPS -> HANG_RETURN
+            family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in ALL_HANG_PULL_UPS -> ALL_GRIP_HANG_RETURN
             family == MotionFamily.FLEXION_EXTENSION && exerciseId == "rope_hammer_curl" ->
                 "flexion-extension-pose-v7"
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in GUARDED_CABLE_ROWS -> "cycle-axis-return-family-v21"
@@ -328,8 +334,8 @@ class ProfiledMotionRepDetector(
         cycleVersion >= 13 && profile.exerciseId in TORSO_LOADED_SQUATS) GobletSquatReturnDetector(profile,
         settleOnSpin = cycleVersion >= 13, chainRejectedReturn = cycleVersion >= 13,
         recoverObservedBoundaries = cycleVersion >= 16) else null
-    // Other pull-up grips have different within-stroke reversals. Frozen v1 keeps its peak detector.
-    private val chinCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN && !legacyLobes &&
+    // Other pull-up grips have different within-stroke reversals. Frozen v1 keeps its peak detector; v25 uses hangReturn.
+    private val chinCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN && !legacyLobes && !usesUnifiedHangReturn(profile) &&
         profile.exerciseId in setOf("chin_up", "assisted_chin_up")) ChinUpReturnDetector(profile, learnPreparedHang = cycleVersion >= 12) else null
     private val preparedMachineDip = algorithmId in setOf("press-return-family-v6", "press-return-family-v7", "press-return-family-v8", "press-return-family-v9") &&
         profile.exerciseId == "machine_dip"
@@ -366,7 +372,7 @@ class ProfiledMotionRepDetector(
     private val plank = if (usesPlankReturn(profile)) PushUpReturn(cycleVersion >= 23, usesQuickPushUp(profile)) else null
     /** Earlier strokes confirmed by this sample. Consume with the current return, once. */
     val recoveredPushUps: List<ProfiledMotionRepEvent> get() = plank?.recovered.orEmpty()
-    private val hangReturn = if (usesHangReturn(profile)) PullUpHangReturn() else null
+    private val hangReturn = if (usesHangReturn(profile)) PullUpHangReturn(unified = usesUnifiedHangReturn(profile)) else null
     private val barCounter = if (plank != null || hangReturn != null) null else if (preparedWristReturn) BarGripReturnDetector(
             profile, requireDeparture = true,
             countThroughCenter = cycleVersion >= 10 && profile.exerciseId == "russian_twist",
@@ -458,7 +464,7 @@ class ProfiledMotionRepDetector(
 
     // Pose counting previously allowed long top holds without a maximum duration.
     // Bound set-end grace at 12s, preserving slow returns; this policy still needs Watch8 validation.
-    val maximumCycleNs: Long get() = if (plank != null) PushUpReturn.MAX_CYCLE_NS else if (preparedWristReturn) profile.maximumRepMs * 1_000_000L else gobletCounter?.maximumCycleNs ?: translationCounter?.maximumCycleNs ?: verticalCounter?.maximumCycleNs ?: hingeCounter?.maximumCycleNs ?: rowReturnStopCounter?.maximumCycleNs ?: cycleCounter?.maximumCycleNs ?: if (poseCounter != null) poseCandidateBoundNs() else profile.maximumRepMs * 1_000_000L
+    val maximumCycleNs: Long get() = if (plank != null) PushUpReturn.MAX_CYCLE_NS else if (hangReturn != null && usesUnifiedHangReturn(profile)) PullUpHangReturn.UNIFIED_MAX_CYCLE_NS else if (preparedWristReturn) profile.maximumRepMs * 1_000_000L else gobletCounter?.maximumCycleNs ?: translationCounter?.maximumCycleNs ?: verticalCounter?.maximumCycleNs ?: hingeCounter?.maximumCycleNs ?: rowReturnStopCounter?.maximumCycleNs ?: cycleCounter?.maximumCycleNs ?: if (poseCounter != null) poseCandidateBoundNs() else profile.maximumRepMs * 1_000_000L
 
     // flexion-extension v5, overhead extensions only: an open departure holds the set open for 2.5 of this set's own
     // reps (3-12 s) instead of always 12 s. Lowering the bar after the last rep is such a departure, so with the 12 s
@@ -751,7 +757,7 @@ class ProfiledMotionRepDetector(
      */
     fun prime(samples: Iterable<SensorSample>) {
         plank?.let { it.prime(samples); return }
-        if (hangReturn != null) return // Phone and watch both bootstrap from counted samples.
+        hangReturn?.let { it.prime(samples); return }
         val iterator = samples.iterator()
         if (!iterator.hasNext()) return
         when {
