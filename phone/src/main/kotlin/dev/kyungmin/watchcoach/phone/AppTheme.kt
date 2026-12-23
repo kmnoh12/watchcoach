@@ -18,7 +18,7 @@ import dev.kyungmin.watchcoach.phone.ui.KColors
 import dev.kyungmin.watchcoach.phone.ui.KPalette
 import dev.kyungmin.watchcoach.phone.ui.KTheme
 
-/** 설정 > 화면 테마. Dark until the user picks something else. */
+/** 설정 > 화면 테마. A new install starts with the phone's own setting; whoever used the app before it had themes stays dark. */
 enum class ThemeChoice(val label: String) { SYSTEM("시스템"), LIGHT("라이트"), DARK("다크") }
 
 /**
@@ -45,6 +45,11 @@ internal object AppTheme {
 
     fun install(app: Application) {
         systemDark = isDark(app.resources.configuration)
+        val settings = app.getSharedPreferences("ui-settings", Context.MODE_PRIVATE)
+        if (!settings.contains(KEY)) {
+            val info = app.packageManager.getPackageInfo(app.packageName, 0)
+            settings.edit().putString(KEY, firstChoice(info.firstInstallTime, info.lastUpdateTime).name).apply()
+        }
         app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, state: Bundle?) {
                 // The video review tools are fixed dark View screens with system dialogs.
@@ -63,6 +68,10 @@ internal object AppTheme {
         })
         refresh(app)
     }
+
+    /** Decided once, on the first start: an app that was never updated is a new install. */
+    internal fun firstChoice(installedAtMs: Long, updatedAtMs: Long) =
+        if (installedAtMs > 0 && installedAtMs == updatedAtMs) ThemeChoice.SYSTEM else ThemeChoice.DARK
 
     /** The phone's own dark mode was switched. */
     fun onSystemChanged(context: Context, configuration: Configuration) {

@@ -73,6 +73,15 @@ class ThemeTest {
         assertEquals(ThemeChoice.LIGHT, AppTheme.choice(app))
     }
 
+    @Test fun onlyANewInstallStartsWithThePhonesSetting() {
+        assertEquals(ThemeChoice.SYSTEM, AppTheme.firstChoice(1_000L, 1_000L))
+        assertEquals(ThemeChoice.DARK, AppTheme.firstChoice(1_000L, 2_000L))
+        val settings = app.getSharedPreferences("ui-settings", android.content.Context.MODE_PRIVATE)
+        settings.edit().putString("theme", ThemeChoice.LIGHT.name).commit()
+        AppTheme.install(app)
+        assertEquals(ThemeChoice.LIGHT, AppTheme.choice(app))
+    }
+
     @Test fun anOpenScreenIsRepaintedInPlace() {
         val activity = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
         AppTheme.choose(app, ThemeChoice.LIGHT)
