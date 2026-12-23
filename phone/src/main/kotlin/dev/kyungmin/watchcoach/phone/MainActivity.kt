@@ -2225,17 +2225,23 @@ class MainActivity : ComponentActivity() {
     private fun recordWorkoutLog(workout: ActiveWorkout) {
         FinishedWorkoutStore(this).finish(workoutSnapshot(workout), workout.routine.name,
             (workoutElapsedSeconds(workout) / 60L).toInt(), workout.usePounds)
-        val index = routines.indexOfFirst { it.id == workout.routine.id }
-        if (index >= 0) {
-            val performedDay = java.time.Instant.ofEpochMilli(workout.startedAtMs)
-                .atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()
-            val updated = routines[index].copy(lastPerformedEpochDay = performedDay)
-            val candidate = routines.toMutableList().apply { set(index, updated) }
-            if (saveRoutineLibrary(candidate)) routines[index] = updated
+        if (routines.any { it.id == workout.routine.id }) {
+            markPerformed(workout)
             carryDayStructure(workout)
         }
         WatchOverviewPublisher.publish(this)
         historyCache = null
+    }
+
+    /** The routine's "N일 전" follows saved records only: a workout with nothing done leaves none. */
+    private fun markPerformed(workout: ActiveWorkout) {
+        val index = routines.indexOfFirst { it.id == workout.routine.id }
+        if (index < 0 || !FinishedWorkoutStore(this).has(workout.sessionId)) return
+        val performedDay = java.time.Instant.ofEpochMilli(workout.startedAtMs)
+            .atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()
+        val updated = routines[index].copy(lastPerformedEpochDay = performedDay)
+        val candidate = routines.toMutableList().apply { set(index, updated) }
+        if (saveRoutineLibrary(candidate)) routines[index] = updated
     }
 
     private fun setRoutineExercises(routine: WorkoutRoutine, exercises: List<RoutineExercise>): Boolean {
@@ -4005,6 +4011,7 @@ class MainActivity : ComponentActivity() {
                 return
             }
             PhoneWorkoutService.retryPending(this)
+            if (save) markPerformed(stoppedWorkout)
         }
         activeWorkout = null
         activeRestStartAtMs = 0L

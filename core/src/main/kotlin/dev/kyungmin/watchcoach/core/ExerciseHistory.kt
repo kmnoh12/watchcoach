@@ -86,7 +86,7 @@ class ExerciseHistory(logs: List<ExerciseLog> = emptyList()) {
     fun heaviestSet(exerciseId: String): Pair<Long, LoggedSet>? =
         byExercise[exerciseId].orEmpty()
             .flatMap { log -> log.sets.filter { it.completed && it.repsEntered && it.durationSeconds == null && it.weightKg != null && it.reps > 0 }.map { log.epochDay to it } }
-            .maxByOrNull { it.second.weightKg!! }
+            .maxWithOrNull(compareBy<Pair<Long, LoggedSet>> { it.second.weightKg!! }.thenBy { it.second.reps })
 
     /** New logs replace only their own session; legacy logs retain day-based replacement. */
     fun with(log: ExerciseLog): ExerciseHistory {

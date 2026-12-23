@@ -16,8 +16,9 @@ object PersonalRecords {
         val before = ExerciseHistory(history.all.filter {
             it.exerciseId == id &&
                 (if (today.sessionId != null) it.sessionId != today.sessionId else it.epochDay != today.epochDay) &&
-                it.epochDay <= today.epochDay &&
-                (today.startedAtMs == 0L || it.startedAtMs == 0L || it.startedAtMs < today.startedAtMs)
+                // The clock decides when both have one: the local date can go back after travelling west.
+                (if (today.startedAtMs == 0L || it.startedAtMs == 0L) it.epochDay <= today.epochDay
+                else it.startedAtMs < today.startedAtMs)
         })
         if (before.last(id) == null) return emptyList()
         fun eligible(log: ExerciseLog) = log.sets.filter { !it.isWarmup && it.load != ProgressionLoad.TIME && it.completed && it.repsEntered && it.reps > 0 }
@@ -35,7 +36,9 @@ object PersonalRecords {
         val repHit = current.mapNotNull { set ->
             if (oldWeight != null && (recordWeight(set) ?: 0.0) < oldWeight) return@mapNotNull null
             if (set.load == ProgressionLoad.ASSISTANCE && old.any { it.load == set.load && (it.weightKg ?: 0.0) < (set.weightKg ?: 0.0) }) return@mapNotNull null
-            val previous = old.filter { it.load == set.load && it.weightKg == set.weightKg &&
+            // A bodyweight set has no load whether that was stored as nothing or as 0.
+            fun load(of: LoggedSet) = if (of.load == ProgressionLoad.BODYWEIGHT) 0.0 else of.weightKg
+            val previous = old.filter { it.load == set.load && load(it) == load(set) &&
                 (set.load != ProgressionLoad.WEIGHTED_BODYWEIGHT || recordWeight(it) == recordWeight(set)) }.maxOfOrNull { it.reps } ?: return@mapNotNull null
             if (set.reps > previous) RecordHit(id, RecordKind.SAME_WEIGHT_REPS, set.reps.toDouble(), previous.toDouble(), recordWeight(set)) else null
         }.maxByOrNull { it.value }

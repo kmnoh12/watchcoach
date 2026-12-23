@@ -204,6 +204,8 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         val updated = snapshot.copy(plannedSets = sets, performedReps = sets.filter { it.completed }
             .groupBy { it.exerciseId }.mapValues { (_, list) -> list.sumOf { it.performedReps ?: 0 } })
         record.put("snapshot", WorkoutSnapshotCodec.encode(updated)).put("projected", false)
+        // What is stored now already went through the 5 kg move; a weight typed here stays as typed.
+        if (unifiedUntilMs() != null) record.put("weightsUnified", true)
         if (!prefs.edit().putString(key, record.toString()).commit()) return@synchronized false
         // The list row is replaced by the projection; removing it first would hide the workout if the app died in between.
         ExerciseHistoryStore(context).removeSession(sessionId)
@@ -302,6 +304,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
     private fun decode(record: JSONObject, unifiedUntil: Long? = unifiedUntilMs()): WorkoutSnapshot {
         val raw = WorkoutSnapshotCodec.decode(record.getString("snapshot"))
         val until = unifiedUntil ?: return raw
+        if (record.optBoolean("weightsUnified")) return raw
         if (record.optLong("finishedAtMs", raw.startedAtMs) > until) return raw
         return unifyWeights(raw)
     }
