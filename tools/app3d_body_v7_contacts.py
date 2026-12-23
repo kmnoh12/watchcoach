@@ -3,6 +3,9 @@
 The new body is a little thicker at the back and shins than the V5 body every clip was fitted to. Rules, by family:
   pads     the cushion a body part rests on gets thinner from its contact face (its mount and frame stay put), until the
            body sinks no deeper than it did in the V5 bundle, or SOFT where that was deeper still
+  feet     a shin or foot inside a roller or mat moves out of it, the knee and hip follow
+  held     a dumbbell or bar inside the thigh or trunk moves off it together with the hands
+  mats     a trunk lying deeper in the mat than before is lifted, hands stay
   arms     an upper arm that enters the chest swings its elbow outward around the shoulder-wrist line; hands stay
 The body itself is never resized.
 """
@@ -12,9 +15,9 @@ import struct
 
 import numpy as np
 
-from app3d_body_v7 import nrm, place_arm, swing
+from app3d_body_v7 import joint, leg_to, nrm, place_arm, swing
 from app3d_body_v7_motion import MOTIONS
-from sweep_app3d_clashes import catalog, records, winding
+from sweep_app3d_clashes import Part, catalog, records, winding
 
 SOFT = .010                 # cushions give this much
 MIN_LEFT = .55              # a cushion keeps at least this share of its thickness
@@ -49,6 +52,25 @@ class Clip:
         from scipy.spatial.transform import Rotation
         R = Rotation.from_quat(r["q"]).as_matrix()
         return np.einsum("fi,fji->fij", r["s"], R), r["pos"]          # row vectors: v @ A + t
+
+    def part(self, i):
+        r = self.recs[i]
+        v, t = self.cat[r["pid"]]
+        A, pos = self.rec_affine(r)
+        return Part(f"rec{i}", v, t, A, pos, r["rgb"], r["mat"], "wgm")
+
+    def named(self):
+        """record -> name of the JSON object it redraws"""
+        bx, out = self.boxes(), {}
+        ob = []
+        for o, v, M in self.objs:
+            w = v @ M[0, :3, :3] + M[0, 3, :3]
+            ob.append((base_name(o["name"]), w.min(0), w.max(0)))
+        for i, (a, b) in enumerate(bx):
+            e = [max(np.abs((a + b - lo - hi) / 2).max(), np.abs((b - a) - (hi - lo)).max() / 2) for _, lo, hi in ob]
+            if e and min(e) < .015:
+                out[i] = ob[int(np.argmin(e))][0]
+        return out
 
     def write(self):
         if not self.dirty:
@@ -263,6 +285,52 @@ def body_points(T, keep):
     return np.concatenate([np.stack([T[:, i], T[:, i], T[:, i]], 1) for i in range(3)] + [np.stack([T[:, i], T[:, (i + 1) % 3], T[:, (i + 1) % 3]], 1) for i in range(3)] + [T])
 
 
+ON_PAD = ("trunk", "thigh", "leg", "arm", "fore", "head")
+
+
+def finish_pads(c, acts, P, Q, bo, bn, log):
+    """the edges of a cushion are round and a back is not flat: check the real depth and take the rest off the cushion"""
+    F = len(P)
+    fr = np.rint(np.interp(acts, c.acts, np.arange(c.n))).astype(int)
+    fs = np.unique(np.linspace(0, F - 1, min(F, 8)).astype(int))
+    for g in pad_groups(c):
+        if not g["members"]:
+            continue
+        size = [np.prod(c.boxes()[i][1] - c.boxes()[i][0]) for i in g["members"]]
+        i = g["members"][int(np.argmax(size))]
+        part = c.part(i)
+        old = max(contact(part, fr[f], bo, P[f], ON_PAD)[0] for f in fs)
+        th0 = None
+        first = None
+        for _ in range(4):
+            d, push, rg = max((contact(part, fr[f], bn, Q[f], ON_PAD) for f in fs), key=lambda x: x[0])
+            first = first or d
+            e = d - max(old, SOFT - .003)
+            if e < .0015 or old > .045:
+                break
+            M = g["M"]
+            n = g["n0"]
+            a = np.eye(3)[np.argmin(np.abs(n))]
+            u = nrm(np.cross(n, a))
+            E = np.stack([u, np.cross(n, u), n])
+            w = g["w"] @ E.T
+            lo, hi = w.min(0), w.max(0)
+            th = hi[2] - lo[2]
+            th0 = th0 or th
+            mid = np.mean([(Q[f][bn.T[np.isin(bn.treg, ("trunk", "thigh"))]].mean((0, 1)) - M[min(fr[f], len(M) - 1), 3, :3]) for f in fs], 0)
+            side = 1 if mid @ (np.linalg.inv(M[0, :3, :3]) @ M[min(fr[fs[len(fs) // 2]], len(M) - 1), :3, :3]).T @ n > (w.mean(0)[2] - M[0, 3, :3] @ n) else -1
+            r = max((th - e * 1.05) / th, 1 - .25)
+            if th * r < .5 * th0 or th > .16 or th < .015:
+                break
+            squeeze(c, g, E, lo[2] if side > 0 else hi[2], r, lo, hi)
+            g = next(x for x in pad_groups(c) if x["name"] == g["name"])
+            if i not in g["members"]:
+                break
+            part = c.part(i)
+        if th0:
+            log.append((g["name"], "true", round(first * 1000, 1), "->", round(d * 1000, 1), "was", round(old * 1000, 1)))
+
+
 def fit_pads(c, acts, P, Q, PT, QT, log):
     """P/Q: V5 and V7 frames; PT/QT: their sample triples"""
     F = len(P)
@@ -364,7 +432,198 @@ def squeeze(c, g, E, fixed, r, lo, hi):
         c.dirty = True
 
 
+# ---- true contact depth
+class Body:
+    """surface points of one body, without its hands"""
+
+    def __init__(self, rig, T, W, names):
+        self.T = T
+        dom = W.argmax(1)
+        self.reg = np.array([region(names[j]) for j in dom])
+        k = self.reg[T]
+        self.treg = np.where(k[:, 0] == k[:, 1], k[:, 0], k[:, 2])
+        rng = np.random.default_rng(3)
+        n = 5
+        u, v = rng.random((2, len(T), n))
+        f = u + v > 1
+        u[f], v[f] = 1 - u[f], 1 - v[f]
+        self.u, self.v, self.n = u, v, n
+
+    def sample(self, X):
+        t = X[self.T]
+        q = t[:, None, 0] + (t[:, None, 1] - t[:, None, 0]) * self.u[..., None] + (t[:, None, 2] - t[:, None, 0]) * self.v[..., None]
+        nr = nrm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]))
+        return q.reshape(-1, 3), np.repeat(nr, self.n, 0), np.repeat(self.treg, self.n), t
+
+
+def region(name):
+    n = name.rsplit("_", 1)[0] if name[-2:] in ("_l", "_r") else name
+    return {"calf": "leg", "foot": "leg", "ball": "leg", "thigh": "thigh", "upperarm": "arm", "lowerarm": "fore", "head": "head", "neck_01": "head",
+            "pelvis": "trunk", "clavicle": "trunk"}.get(n, "trunk" if n.startswith("spine") else "hand")
+
+
+def contact(part, f, body, X, regs):
+    """deepest contact of the body regions with a part: (depth, push that takes the body out, region)"""
+    from scipy.spatial import cKDTree
+    lo, hi = part.box(f)
+    q, nr, rg, tri = body.sample(X)
+    m = np.isin(rg, regs) & (q > lo).all(1) & (q < hi).all(1)
+    best = (0., np.zeros(3), "")
+    if m.any():
+        pts = q[m]
+        d = part.inside_depth(f, pts)
+        i = int(d.argmax())
+        if d[i] > best[0]:
+            loc = part.to_local(f, pts[i:i + 1])
+            _, k = part.tree.query(loc)
+            best = (float(d[i]), part.world(f, part.samples[k])[0] - pts[i], str(rg[m][i]))
+    mm = np.isin(rg, regs)
+    ws = part.world(f, part.samples[::2])
+    a, b = q[mm].min(0), q[mm].max(0)
+    ws = ws[((ws > a) & (ws < b)).all(1)]
+    if len(ws):
+        dist, k = cKDTree(q[mm]).query(ws)
+        c = (np.einsum("ij,ij->i", ws - q[mm][k], nr[mm][k]) < 0) & (dist > max(best[0], .002))
+        if c.any():
+            o = np.argsort(-dist[c])
+            wsc, dc, kc = ws[c][o], dist[c][o], k[c][o]
+            for j in range(0, len(o), 12):
+                w = winding(wsc[j:j + 12], tri) > .5
+                if w.any():
+                    j += int(np.flatnonzero(w)[0])
+                    return float(dc[j]), wsc[j] - q[mm][kc[j]], str(rg[mm][kc[j]])
+    return best
+
+
 # ---- pose rules
+FOOTREST = re.compile(r".*(roller|instep|floor_mat|rubber_mat|kneeling_pad)(_[lr])?$|mat$")
+WEIGHT = re.compile(r".*(dumbbell|barbell|rubber_hex|kettlebell|hex_head).*|(ez_|curl_)?(bar|shaft)$")
+
+
+def follow(c, i):
+    """records that keep their distance to record i through the whole clip (one rigid object)"""
+    n = c.n
+    up = lambda r: np.repeat(r["pos"], n, 0) if len(r["pos"]) == 1 else r["pos"]
+    a = up(c.recs[i])
+    return [j for j, r in enumerate(c.recs) if len(r["pos"]) > 1 and np.ptp(np.linalg.norm(up(r) - a, axis=1)) < .0015
+            and np.ptp(up(r) - a, axis=0).max() < .9]
+
+
+def fit_free(rig, c, acts, P, S, info, bo, bn, log, limit=.045):
+    """feet, held weights and mats: one fixed direction per family and the smallest constant distance that clears the
+    contact (or brings it back to what the V5 clip had); a move that does not help is dropped"""
+    F = len(P)
+    fr = np.rint(np.interp(acts, c.acts, np.arange(c.n))).astype(int)
+    fs = np.unique(np.linspace(0, F - 1, min(F, 17)).astype(int))
+    name = c.named()
+
+    def frames(S, info):
+        i2 = {k: ({a: (b[fs] if isinstance(b, np.ndarray) else b) for a, b in v.items()} if isinstance(v, dict) else b0(v, fs)) for k, v in info.items()}
+        return rig.pose(P[fs], S[fs].copy(), i2)
+    Q, done = frames(S, info), set()
+    for i, n in sorted(name.items()):
+        r = c.recs[i]
+        foot, held = bool(FOOTREST.match(n)), bool(WEIGHT.match(n)) and len(r["pos"]) > 1
+        if not (foot or held) or i in done:
+            continue
+        mat = "mat" in n or "kneeling" in n
+        regs = ("leg", "trunk", "head", "arm", "thigh") if mat else ("leg",) if foot else ("thigh", "trunk", "leg")
+        part = c.part(i)
+        if part.ext.min() < .0015:
+            continue
+        deep = lambda part, Q: max(((*contact(part, fr[f], bn, Q[j], regs), j) for j, f in enumerate(fs)), key=lambda x: x[0])
+        d0, _, rg, w = deep(part, Q)
+        if d0 < .0075:
+            continue
+        old = max(contact(part, fr[f], bo, P[f], regs)[0] for f in fs)
+        lim = max(old, .005) + .001
+        if d0 < lim + .0015 or old > .045:
+            continue
+        f = fs[w]
+        lo, hi = part.box(fr[f])
+        mid, long = (lo + hi) / 2, part.ext.max() > .6
+        hands = {s: joint(rig, S, "hand_" + s) for s in "lr"}
+        sides = "lr"
+        pts, _, prg, _ = bn.sample(Q[w])
+        pts = pts[prg == rg]
+        near = pts[np.linalg.norm(np.maximum(np.maximum(lo - pts, pts - hi), 0), axis=1) < .05]
+        axis = np.eye(3)[int(np.argmax(hi - lo))]
+        whole = mat and max(contact(part, fr[g], bn, Q[j], ("trunk", "head", "arm"))[0] for j, g in enumerate(fs)) > .006
+        if len(near) < 3:
+            continue
+        if mat:
+            u = np.array([0, 0, 1.])
+        elif foot:                                                          # square off the roller, toward the shin
+            if (hi - lo)[0] < .3 and abs(mid[0]) > .05:
+                sides = "l" if mid[0] > 0 else "r"
+                near = near[near[:, 0] * mid[0] > 0]
+            u = near.mean(0) - mid
+            u = nrm(u - axis * (u @ axis))
+        elif long:                                                          # a bar moves off the body, never along itself
+            u = mid - near.mean(0)
+            u[0] = 0
+            u = nrm(u)
+        else:                                                               # dumbbells are held a little wider
+            sides = min("lr", key=lambda s: np.linalg.norm(hands[s][f] - mid))
+            u = np.array([1. if sides == "l" else -1., 0, 0])
+        keep = (S.copy(), {k: (dict(v) if isinstance(v, dict) else v) for k, v in info.items()}, [dict(x) for x in c.recs], list(c.objs), c.dirty)
+        obj = follow(c, i) if held else []
+        if held and not long:
+            obj = [j for j in obj if np.linalg.norm(c.recs[j]["pos"][0] - r["pos"][0]) < .35]
+        ojs = [k for k, x in enumerate(c.objs) if held and len(x[2]) > 1 and WEIGHT.match(base_name(x[0]["name"])) and np.linalg.norm(o_mid(x) - (part.box(0)[0] + part.box(0)[1]) / 2) < (3 if long else .35)]
+
+        def restore():
+            S[:] = keep[0]
+            for k, v in keep[1].items():
+                info[k] = dict(v) if isinstance(v, dict) else v
+            c.recs[:], c.objs[:], c.dirty = [dict(x) for x in keep[2]], list(keep[3]), keep[4]
+
+        def apply(m):
+            restore()
+            step = u * m
+            if held:
+                c.rigid(obj, ojs, np.eye(3), step)
+                for s in sides:
+                    place_arm(rig, S, info, s, wrist=hands[s] + step)
+            elif not whole:
+                turn = np.linalg.inv(part.at(fr[f])[0]) @ part.A[np.minimum(fr, part.nf() - 1)]          # with a moving roller
+                for s in sides:
+                    leg_to(rig, S, s, joint(rig, S, "foot_" + s) + (step @ turn))
+            else:
+                S[:, :, :3, 3] += step
+                for s in "lr":
+                    info[s]["elbow"] = info[s]["elbow"] + step
+                    place_arm(rig, S, info, s, wrist=hands[s])
+            q = frames(S, info)
+            return deep(c.part(i) if held else part, q)[0], q
+        best = (d0, 0., Q)
+        for m in np.arange(.004, limit + .001, .004):
+            d, q = apply(m)
+            if d < best[0] - .0005:
+                best = (d, m, q)
+            if d <= lim or d > best[0] + .012:
+                break
+        gain = d0 - best[0]
+        if best[1] == 0 or gain < .003 or gain < .35 * best[1]:
+            restore()
+            log.append((n, round(d0 * 1000, 1), "was", round(old * 1000, 1), "left as is"))
+            continue
+        apply(best[1])
+        Q = best[2]
+        done |= set(obj) if best[0] <= lim else set()
+        log.append((n, "held" if held else "feet/body", round(d0 * 1000, 1), "->", round(best[0] * 1000, 1), "was", round(old * 1000, 1), "moved", (u * best[1] * 1000).round(1).tolist()))
+
+
+def b0(v, fs):
+    return v[fs] if isinstance(v, np.ndarray) else v
+
+
+def o_mid(x):
+    o, v, M = x
+    w = v @ M[0, :3, :3] + M[0, 3, :3]
+    return (w.min(0) + w.max(0)) / 2
+
+
 class Torso:
     """how deep the upper arm (its lower half and the elbow side) sits inside the trunk alone, arm holes capped"""
 
@@ -459,6 +718,7 @@ class Fitter:
         T = np.array(base["triangles"]).reshape(-1, 3)
         hw = lambda W, t: W[t][:, :, rig.hand].sum((1, 2)) < 1.
         self.PT, self.QT = body_points(T, hw(rig.OW, T)), body_points(rig.T, hw(rig.VW, rig.T))
+        self.bo, self.bn = Body(rig, T, rig.OW, rig.names), Body(rig, rig.T, rig.VW, rig.names)
         self.told, self.tnew = Torso(rig, rig.O, T, rig.OW), Torso(rig, rig.V, rig.T, rig.VW)
 
     def __call__(self, key, acts, P, S, info):
@@ -468,8 +728,10 @@ class Fitter:
         if key in MOTIONS:
             P, S, info = MOTIONS[key](self.rig, c, acts, P, S, info)
             log.append((key, "motion corrected"))
+        fit_free(self.rig, c, acts, P, S, info, self.bo, self.bn, log)
         fit_arms(self.rig, self.told, self.tnew, P, S, info, log)
         Q = self.rig.pose(P, S, info)
         fit_pads(c, acts, P, Q, self.PT, self.QT, log)
+        finish_pads(c, acts, P, Q, self.bo, self.bn, log)
         c.write()
         return Q, [" ".join(str(float(x) if isinstance(x, np.floating) else x) for x in r) for r in log]
