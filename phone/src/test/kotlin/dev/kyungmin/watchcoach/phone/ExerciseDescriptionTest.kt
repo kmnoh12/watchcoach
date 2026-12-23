@@ -25,8 +25,8 @@ class ExerciseDescriptionTest {
     }
 
     @Test
-    fun `every catalogue exercise but the pull-up has its own complete text`() {
-        val catalog = WorkoutData.catalog.filter { it.id != "pull_up" }
+    fun `every catalogue exercise has its own complete text`() {
+        val catalog = WorkoutData.catalog
         assertEquals(catalog.map { "${it.id}.txt" }.sorted(), app.assets.list("descriptions").orEmpty().filter { it.endsWith(".txt") && '/' !in it }.sorted())
         for (exercise in catalog) {
             val text = exerciseDescription(app, exercise)
@@ -42,7 +42,7 @@ class ExerciseDescriptionTest {
 
     @Test
     fun `texts fit the kind of exercise`() {
-        for (exercise in WorkoutData.catalog.filter { it.id != "pull_up" }) {
+        for (exercise in WorkoutData.catalog) {
             val text = exerciseDescription(app, exercise)
             val bare = exercise.name.replace(Regex("\\(.*"), "")
             assertTrue(exercise.id, withTopicParticle(bare.substringAfterLast(' ')) in text.lines()[2] && bare.split(' ').all { it in text.lines()[2] })
@@ -57,7 +57,7 @@ class ExerciseDescriptionTest {
 
     @Test
     fun `particles agree and no sentence is shared between exercises`() {
-        val texts = WorkoutData.catalog.filter { it.id != "pull_up" }.associate { it.id to exerciseDescription(app, it) }
+        val texts = WorkoutData.catalog.associate { it.id to exerciseDescription(app, it) }
         val nouns = "덤벨|바벨|케이블|원판|손잡이|핸들|로프|레버|발판|패드|벤치|팔꿈치|무릎|허리|엉덩이|어깨|가슴|복부|둔근|햄스트링|손목|상체|몸통|골반|운동|수축|긴장|자극|무게|궤적|균형"
         val noun = Regex("($nouns)(를|을|은|가|이|와|과|로|으로)(?=[ ,])")
         for ((id, text) in texts) for (match in noun.findAll(text)) {
@@ -78,9 +78,8 @@ class ExerciseDescriptionTest {
     }
 
     @Test
-    fun `pull-ups keep their text and custom exercises get the generic one`() {
+    fun `custom exercises get the generic text`() {
         val pullUp = WorkoutData.catalog.single { it.id == "pull_up" }
-        assertEquals(genericDescription(app, pullUp), exerciseDescription(app, pullUp))
         assertTrue("풀업은 등, 어깨, 팔 근육을 동시에 강화하는 운동입니다." in exerciseDescription(app, pullUp))
         fun custom(equipment: String, kind: ExerciseKind = ExerciseKind.RESISTANCE) =
             exerciseDescription(app, ExerciseDefinition("custom_1", "내 로우", "등", "등", equipment, kind = kind))
