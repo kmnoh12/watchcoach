@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Names and labels are looked up by resource name at run time. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@string/*" />

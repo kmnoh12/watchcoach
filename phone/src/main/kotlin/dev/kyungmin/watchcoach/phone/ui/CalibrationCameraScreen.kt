@@ -1,5 +1,7 @@
 package dev.kyungmin.watchcoach.phone.ui
 
+import dev.kyungmin.watchcoach.phone.labCore
+import dev.kyungmin.watchcoach.phone.lab
 import android.os.SystemClock
 import android.view.View
 import androidx.compose.foundation.Canvas
@@ -26,7 +28,7 @@ import kotlinx.coroutines.delay
 
 /** Everything the capture screen shows; the activity owns the camera and capture logic. */
 data class CalibrationCameraUi(
-    val status: String = "카메라 준비 중…",
+    val status: String = lab("카메라 준비 중…", "Starting camera…"),
     val ready: Boolean = false,
     val recording: Boolean = false,
     val stopEnabled: Boolean = false,
@@ -102,7 +104,7 @@ private fun TopBar(ui: CalibrationCameraUi, exerciseName: String, back: () -> Un
                     KIcon(KIcon.Back, KColors.OnPhoto)
                 }
                 Text(exerciseName, color = KColors.OnPhoto, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Text("저장한 촬영", color = KColors.OnPhoto, fontSize = 13.sp,
+                Text(lab("저장한 촬영", "Saved recordings"), color = KColors.OnPhoto, fontSize = 13.sp,
                     modifier = Modifier.clip(KShape.Control).tapClickable(onClick = openSaved).padding(horizontal = 10.dp, vertical = 8.dp))
             }
         }
@@ -115,7 +117,7 @@ private fun Controls(
     retrySave: () -> Unit, requestPermission: () -> Unit, copyError: () -> Unit, modifier: Modifier,
 ) {
     Column(modifier.padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(ui.status, color = if (ui.ready || ui.recording) KColors.Accent else KColors.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text(labCore(ui.status), color = if (ui.ready || ui.recording) KColors.Accent else KColors.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         if (!ui.recording) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (family != null) {
@@ -123,25 +125,25 @@ private fun Controls(
                     Spacer(Modifier.width(12.dp))
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(ui.headline, color = KColors.White, fontSize = 14.sp)
-                    ui.startHint?.let { Text(it, color = KColors.Muted, fontSize = 13.sp) }
-                    Text("10회 후 시작 자세에서 3초 멈춰 주세요", color = KColors.Soft, fontSize = 13.sp)
+                    Text(labCore(ui.headline), color = KColors.White, fontSize = 14.sp)
+                    ui.startHint?.let { Text(labCore(it), color = KColors.Muted, fontSize = 13.sp) }
+                    Text(lab("10회 후 시작 자세에서 3초 멈춰 주세요", "After 10 reps, hold the start pose 3 s"), color = KColors.Soft, fontSize = 13.sp)
                 }
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(KColors.Hairline))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(ui.wearingSummary?.let { "워치 $it" } ?: if (ui.candidateWearingInvalid) "후보의 워치 착용 정보가 올바르지 않습니다" else "워치 착용 정보가 없습니다", color = KColors.Muted, fontSize = 13.sp,
+                Text(ui.wearingSummary?.let { lab("워치 $it", "Watch $it") } ?: if (ui.candidateWearingInvalid) lab("후보의 워치 착용 정보가 올바르지 않습니다", "The candidate's watch wearing info is invalid") else lab("워치 착용 정보가 없습니다", "No watch wearing info"), color = KColors.Muted, fontSize = 13.sp,
                     modifier = Modifier.weight(1f))
-                if (ui.wearingFromSettings) Text(if (ui.wearingSummary == null) "설정에서 저장  ›" else "설정에서 변경  ›",
+                if (ui.wearingFromSettings) Text(if (ui.wearingSummary == null) lab("설정에서 저장  ›", "Save in settings  ›") else lab("설정에서 변경  ›", "Change in settings  ›"),
                     color = KColors.Accent, fontSize = 13.sp,
                     modifier = Modifier.clip(KShape.Control).tapClickable(onClick = openWearingSettings).padding(6.dp))
             }
         }
-        if (ui.candidateWearingInvalid && !ui.recording) ActionButton("뒤로 가서 후보 시험 다시 선택", KColors.AccentFill, KColors.OnAccent, back)
-        ui.failureReport?.let { ActionButton("오류 정보 복사", KColors.SurfaceRaised, KColors.White, copyError) }
-        if (ui.permissionNeeded) ActionButton("카메라 권한 허용", KColors.AccentFill, KColors.OnAccent, requestPermission)
-        if (ui.saveRetry) ActionButton("저장 다시 시도", KColors.AccentFill, KColors.OnAccent, retrySave)
-        if (ui.recording && !ui.saveRetry) ActionButton("촬영 종료 · 저장", KColors.Red, KColors.OnPhoto, stop, enabled = ui.stopEnabled)
+        if (ui.candidateWearingInvalid && !ui.recording) ActionButton(lab("뒤로 가서 후보 시험 다시 선택", "Go back and pick the candidate trial again"), KColors.AccentFill, KColors.OnAccent, back)
+        ui.failureReport?.let { ActionButton(lab("오류 정보 복사", "Copy error info"), KColors.SurfaceRaised, KColors.White, copyError) }
+        if (ui.permissionNeeded) ActionButton(lab("카메라 권한 허용", "Allow camera"), KColors.AccentFill, KColors.OnAccent, requestPermission)
+        if (ui.saveRetry) ActionButton(lab("저장 다시 시도", "Retry save"), KColors.AccentFill, KColors.OnAccent, retrySave)
+        if (ui.recording && !ui.saveRetry) ActionButton(lab("촬영 종료 · 저장", "Stop & save"), KColors.Red, KColors.OnPhoto, stop, enabled = ui.stopEnabled)
     }
 }
 

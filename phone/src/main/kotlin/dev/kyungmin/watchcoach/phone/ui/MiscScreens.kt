@@ -1,5 +1,7 @@
 package dev.kyungmin.watchcoach.phone.ui
 
+import dev.kyungmin.watchcoach.phone.R
+import dev.kyungmin.watchcoach.phone.lab
 import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -111,7 +113,7 @@ fun CalibrationScreen(
         status = { ui.statuses[it.id] },
         onLongClick = { if (!active) actions.deleteProfile(it.id) },
         header = {
-            Text("측정·보정", color = KColors.White, fontSize = 32.sp, fontWeight = FontWeight.Medium,
+            Text(lab("측정·보정", "Calibration"), color = KColors.White, fontSize = 32.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(top = 6.dp, bottom = 12.dp)
                     .tapCombinedClickable(hapticOnClick = false, onClick = {}, onLongClick = { researchVisible = !researchVisible }))
             Text(ui.instructions, color = KColors.Muted, fontSize = 14.sp)
@@ -124,12 +126,12 @@ fun CalibrationScreen(
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 actions.openCaptureReview?.let { open ->
-                    Text("저장한 촬영", color = KColors.Soft, fontSize = 14.sp,
+                    Text(lab("저장한 촬영", "Saved recordings"), color = KColors.Soft, fontSize = 14.sp,
                         modifier = Modifier.pressable(enabled = !active, onClick = open).padding(vertical = 10.dp))
                 }
                 if (researchVisible) actions.openSensorView?.let { open ->
                     Spacer(Modifier.width(20.dp))
-                    Text("연구 모드 · 센서·3D", color = KColors.Soft, fontSize = 14.sp,
+                    Text(lab("연구 모드 · 센서·3D", "Research mode · sensors & 3D"), color = KColors.Soft, fontSize = 14.sp,
                         modifier = Modifier.pressable(enabled = !active, onClick = open).padding(vertical = 10.dp))
                 }
             }
@@ -168,7 +170,8 @@ fun RepTempoBars(seconds: List<Double>, modifier: Modifier = Modifier) {
     fun height(value: Double): Float = if (longest - shortest < 0.05) .7f else (.35 + .65 * (value - shortest) / (longest - shortest)).toFloat()
     val fastest = seconds.indices.minByOrNull { seconds[it] }
     val slowest = seconds.indices.maxByOrNull { seconds[it] }
-    fun format(value: Double) = "%.1f초".format(java.util.Locale.US, value)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    fun format(value: Double) = context.getString(R.string.rep_time_value, "%.1f".format(dev.kyungmin.watchcoach.phone.LocaleFormat.activeLocale(context), value))
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().height(64.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
             seconds.forEachIndexed { index, value ->
@@ -183,14 +186,14 @@ fun RepTempoBars(seconds: List<Double>, modifier: Modifier = Modifier) {
         }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth()) {
-            Text("한 회 걸린 시간", color = KColors.Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
-            Text("평균 ${format(seconds.average())}", color = KColors.White, fontSize = 12.sp)
+            Text(context.getString(R.string.rep_time_label), color = KColors.Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            Text(context.getString(R.string.rep_time_avg, format(seconds.average())), color = KColors.White, fontSize = 12.sp)
         }
         if (seconds.size >= 2) {
             Spacer(Modifier.height(4.dp))
             Row(Modifier.fillMaxWidth()) {
-                Text("가장 빠른 ${format(seconds[fastest!!])}", color = KColors.Sage, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                Text("가장 느린 ${format(seconds[slowest!!])}", color = KColors.Soft, fontSize = 12.sp)
+                Text(context.getString(R.string.rep_time_fastest, format(seconds[fastest!!])), color = KColors.Sage, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                Text(context.getString(R.string.rep_time_slowest, format(seconds[slowest!!])), color = KColors.Soft, fontSize = 12.sp)
             }
         }
     }

@@ -11,7 +11,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "w360dp-h800dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w360dp-h800dp-xxhdpi")
 class PreviewClockTest {
     @get:Rule val compose = createComposeRule()
 

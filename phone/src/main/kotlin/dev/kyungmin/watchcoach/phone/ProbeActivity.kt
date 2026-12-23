@@ -113,6 +113,10 @@ class ProbeActivity : Activity() {
         }
     }, "watchcoach-probe-ping")
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -217,37 +221,37 @@ class ProbeActivity : Activity() {
             val rtts = pongs.map { it.first / 1e6 }.sorted()
             val ageMs = ages.map { it / 1e6 }.sorted()
             val stats = buildString {
-                append("가속도 %.0fHz · 자이로 %.0fHz\n".format(accelRate.hz(), gyroRate.hz()))
-                append("화면 켜짐 %s · 꺼짐 %s\n".format(screenOnRate.label(), screenOffRate.label()))
-                append("받은 샘플 $totalSamples\n")
-                append("센서 끊김 ${gapCount}회 (약 ${missingEstimate}개 빠짐)\n")
-                append("전송 프레임 손실 ${lostFrames}개\n")
-                append("왕복 지연 %s\n".format(percentiles(rtts)))
-                append("센서→폰 지연 %s".format(percentiles(ageMs)))
-                if (recorder != null) append("\n● 기록 중 ${recordedSamples}개")
+                append(lab("가속도 %.0fHz · 자이로 %.0fHz\n", "Accel %.0fHz · Gyro %.0fHz\n").format(accelRate.hz(), gyroRate.hz()))
+                append(lab("화면 켜짐 %s · 꺼짐 %s\n", "Screen on %s · off %s\n").format(screenOnRate.label(), screenOffRate.label()))
+                append(lab("받은 샘플 $totalSamples\n", "Samples received $totalSamples\n"))
+                append(lab("센서 끊김 ${gapCount}회 (약 ${missingEstimate}개 빠짐)\n", "Sensor gaps ${gapCount} (about ${missingEstimate} missing)\n"))
+                append(lab("전송 프레임 손실 ${lostFrames}개\n", "Frames lost ${lostFrames}\n"))
+                append(lab("왕복 지연 %s\n", "Round trip %s\n").format(percentiles(rtts)))
+                append(lab("센서→폰 지연 %s", "Sensor→phone delay %s").format(percentiles(ageMs)))
+                if (recorder != null) append(lab("\n● 기록 중 ${recordedSamples}개", "\n● Recording ${recordedSamples}"))
             }
             val lines = segments.toList().asReversed().take(6).mapIndexed { i, s ->
-                "${segments.size - i}. %.2f초 · 이동 %.0fcm · 경로 %.0fcm · 최고 %.2fm/s".format(
+                lab("${segments.size - i}. %.2f초 · 이동 %.0fcm · 경로 %.0fcm · 최고 %.2fm/s", "${segments.size - i}. %.2f s · moved %.0f cm · path %.0f cm · peak %.2f m/s").format(
                     s.durationSec, s.displacementM * 100, s.pathLengthM * 100, s.peakSpeedMps,
                 )
             }
             Triple(stats, lines, segments.map { it.points })
         }
-        statusText.text = if (connected) "● 워치 연결됨" else "○ 워치 연결 대기 · 폰과 워치의 연결을 확인해 주세요"
+        statusText.text = if (connected) lab("● 워치 연결됨", "● Watch connected") else lab("○ 워치 연결 대기 · 폰과 워치의 연결을 확인해 주세요", "○ Waiting for watch · check the phone–watch connection")
         statusText.setTextColor(if (connected) Color.rgb(0, 230, 118) else Color.rgb(255, 177, 0))
         statsText.text = stats
         segmentText.text = if (segmentLines.isEmpty()) {
-            "올리고 내릴 때마다 구간이 하나씩 잡혀요"
+            lab("올리고 내릴 때마다 구간이 하나씩 잡혀요", "One segment is picked up for each lift and lower")
         } else {
             // Diagnostic motion segments are separate from workout repetition counting.
-            "동작 구간 ${segmentCount}개 (궤적 지우기로 초기화)\n" + segmentLines.joinToString("\n")
+            lab("동작 구간 ${segmentCount}개 (궤적 지우기로 초기화)\n", "${segmentCount} motion segments (clear path to reset)\n") + segmentLines.joinToString("\n")
         }
         trajectoryView.setPaths(paths)
     }
 
     private fun percentiles(sortedMs: List<Double>): String =
         if (sortedMs.isEmpty()) "--"
-        else "중앙 %.0fms · 95%% %.0fms".format(sortedMs[sortedMs.size / 2], sortedMs[(sortedMs.size * 95 / 100).coerceAtMost(sortedMs.size - 1)])
+        else lab("중앙 %.0fms · 95%% %.0fms", "median %.0f ms · 95%% %.0f ms").format(sortedMs[sortedMs.size / 2], sortedMs[(sortedMs.size * 95 / 100).coerceAtMost(sortedMs.size - 1)])
 
     private fun toggleRecording() {
         if (recorder == null && !connected) tellWatch(WearSync.PATH_PROBE_START)
@@ -262,7 +266,7 @@ class ProbeActivity : Activity() {
                 recorder = recordFile!!.bufferedWriter().also { it.write("sensor,t_ns,x,y,z,screen_on\n") }
             }
         }
-        recordButton.text = if (recorder != null) "기록 중지" else "기록 시작"
+        recordButton.text = if (recorder != null) lab("기록 중지", "Stop recording") else lab("기록 시작", "Start recording")
     }
 
     private fun stopRecording() {
@@ -273,7 +277,7 @@ class ProbeActivity : Activity() {
     private fun shareRecording() {
         val file = synchronized(lock) { if (recorder == null) recordFile else null }
         if (file == null || !file.isFile) {
-            statusText.text = if (recorder != null) "기록을 먼저 중지해 주세요" else "공유할 기록이 없습니다"
+            statusText.text = if (recorder != null) lab("기록을 먼저 중지해 주세요", "Stop recording first") else lab("공유할 기록이 없습니다", "No record to share")
             return
         }
         val uri = FileProvider.getUriForFile(this, "$packageName.updates", file)
@@ -281,7 +285,7 @@ class ProbeActivity : Activity() {
             type = "text/csv"
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }, "실측 기록 공유"))
+        }, lab("실측 기록 공유", "Share measurement record")))
     }
 
     private fun resetTrajectory() = synchronized(lock) {
@@ -297,7 +301,7 @@ class ProbeActivity : Activity() {
             setPadding((20 * dp).toInt(), (24 * dp).toInt(), (20 * dp).toInt(), (32 * dp).toInt())
         }
         column.addView(TextView(this).apply {
-            text = "센서·3D 보기"
+            text = lab("센서·3D 보기", "Sensor & 3D view")
             textSize = 22f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
@@ -318,7 +322,7 @@ class ProbeActivity : Activity() {
             topMargin = (16 * dp).toInt()
         })
         column.addView(TextView(this).apply {
-            text = "끌어서 돌려 보세요 · 주황색이 가장 최근 구간"
+            text = lab("끌어서 돌려 보세요 · 주황색이 가장 최근 구간", "Drag to rotate · orange is the latest segment")
             textSize = 12f
             setTextColor(Color.rgb(140, 146, 150))
             gravity = Gravity.CENTER
@@ -334,12 +338,12 @@ class ProbeActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, (16 * dp).toInt(), 0, 0)
         }
-        recordButton = actionButton("기록 시작") { toggleRecording() }
+        recordButton = actionButton(lab("기록 시작", "Start recording")) { toggleRecording() }
         row.addView(recordButton, LinearLayout.LayoutParams(0, (52 * dp).toInt(), 1f))
-        row.addView(actionButton("공유") { shareRecording() }, LinearLayout.LayoutParams(0, (52 * dp).toInt(), 1f).apply {
+        row.addView(actionButton(lab("공유", "Share")) { shareRecording() }, LinearLayout.LayoutParams(0, (52 * dp).toInt(), 1f).apply {
             marginStart = (8 * dp).toInt()
         })
-        row.addView(actionButton("궤적 지우기") { resetTrajectory() }, LinearLayout.LayoutParams(0, (52 * dp).toInt(), 1f).apply {
+        row.addView(actionButton(lab("궤적 지우기", "Clear path")) { resetTrajectory() }, LinearLayout.LayoutParams(0, (52 * dp).toInt(), 1f).apply {
             marginStart = (8 * dp).toInt()
         })
         column.addView(row)
@@ -442,7 +446,7 @@ class ProbeActivity : Activity() {
                 axisPaint.color = color
                 canvas.drawLine(x0, y0, x1, y1, axisPaint)
             }
-            canvas.drawText("축 길이 %.0fcm · 파랑 = 위".format(axisLength * 100), 12 * density, height - 12 * density, textPaint)
+            canvas.drawText(lab("축 길이 %.0fcm · 파랑 = 위", "Axis %.0f cm · blue = up").format(axisLength * 100), 12 * density, height - 12 * density, textPaint)
             paths.forEachIndexed { index, points ->
                 if (points.size < 2) return@forEachIndexed
                 val latest = index == paths.lastIndex

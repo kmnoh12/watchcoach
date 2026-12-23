@@ -23,7 +23,7 @@ import java.time.YearMonth
 /** Overlapping, cut or contradictory text found in the night screen review of 2026-12-23. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w360dp-h800dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w360dp-h800dp-xxhdpi")
 class ScreenDefectTest {
     @get:Rule val compose = createComposeRule()
 
@@ -70,7 +70,7 @@ class ScreenDefectTest {
 
     /** The card under the rest bar is only further down the list: scrolling brings all of it above the bar. */
     @Test fun theNextTargetScrollsClearOfTheRestBar() {
-        val history = HistoryUi("지난번 45×10", 1840, "55kg로 올리기", "모든 작업 세트를 목표 횟수까지 채웠습니다", true)
+        val history = HistoryUi("지난번 45×10", 1840, "55kg로 올리기", dev.kyungmin.watchcoach.core.CoachReason.ALL_TOP, true)
         show(model(listOf(exercise("lat_pull_down", "랫풀다운", history))))
         val card = compose.onNodeWithText("적용", substring = true).performScrollTo()
         assertTrue(card.getBoundsInRoot().bottom <= compose.onNodeWithContentDescription("휴식 펼치기").getBoundsInRoot().top)
@@ -87,11 +87,11 @@ class ScreenDefectTest {
         assertTrue("$panel $title", panel.left >= title.right || panel.top >= title.bottom)
         shot(name)
     }
-    @Test @Config(qualifiers = "w280dp-h653dp-xxhdpi") fun keypadPanel280() = keypadKeepsThePanelBesideTheInfoButton("keypad-280")
-    @Test @Config(qualifiers = "w320dp-h640dp-xxhdpi") fun keypadPanel320() = keypadKeepsThePanelBesideTheInfoButton("keypad-320")
+    @Test @Config(qualifiers = "ko-rKR-w280dp-h653dp-xxhdpi") fun keypadPanel280() = keypadKeepsThePanelBesideTheInfoButton("keypad-280")
+    @Test @Config(qualifiers = "ko-rKR-w320dp-h640dp-xxhdpi") fun keypadPanel320() = keypadKeepsThePanelBesideTheInfoButton("keypad-320")
     @Test fun keypadPanel360() = keypadKeepsThePanelBesideTheInfoButton("keypad-360")
 
-    @Test @Config(qualifiers = "w800dp-h360dp-land-xxhdpi") fun allSixRestPresetsFitAPhoneLyingOnItsSide() {
+    @Test @Config(qualifiers = "ko-rKR-w800dp-h360dp-land-xxhdpi") fun allSixRestPresetsFitAPhoneLyingOnItsSide() {
         compose.setContent { ExpandedRestPanel(RestClock(true, false, 70000, 90000), 90, false, {}, {}, {}, {}, {}) }
         listOf("0:30", "1:00", "1:30", "2:00", "2:30", "3:00").forEach {
             val node = compose.onNodeWithText(it).assertIsDisplayed()
@@ -121,10 +121,10 @@ class ScreenDefectTest {
         val node = compose.onNodeWithText("81분 · 26세트", useUnmergedTree = true).performScrollTo()
         assertWhole(node)
     }
-    @Test @Config(qualifiers = "w280dp-h653dp-xxhdpi") fun recordSetsAreReadableAt280() { records(); shot("records-280") }
-    @Test @Config(qualifiers = "w320dp-h640dp-xxhdpi") fun recordSetsAreReadableAt320() = records()
+    @Test @Config(qualifiers = "ko-rKR-w280dp-h653dp-xxhdpi") fun recordSetsAreReadableAt280() { records(); shot("records-280") }
+    @Test @Config(qualifiers = "ko-rKR-w320dp-h640dp-xxhdpi") fun recordSetsAreReadableAt320() = records()
 
-    @Test @Config(qualifiers = "w280dp-h653dp-xxhdpi") fun theMenuTipIsWholeAt280() {
+    @Test @Config(qualifiers = "ko-rKR-w280dp-h653dp-xxhdpi") fun theMenuTipIsWholeAt280() {
         compose.setContent { MenuScreen("0.2.40", MenuActions({}, { null }, {})) }
         assertWhole(compose.onNodeWithText("워치를 손목에", substring = true))
         shot("menu-280")

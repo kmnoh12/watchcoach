@@ -41,7 +41,7 @@ import org.robolectric.annotation.GraphicsMode
 /** Renders screens to PNG without an emulator: `gradle :phone:recordRoborazziDebug`, then read build/outputs/roborazzi. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w360dp-h800dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w360dp-h800dp-xxhdpi")
 class ScreenshotTest {
     @get:Rule
     val compose = createComposeRule()
@@ -209,7 +209,7 @@ class ScreenshotTest {
         val ex = ExerciseUi(
             "lat_pull_down", "랫풀다운", "등, 이두", true, 90, 10, 20, 2, 4, 2, sets,
             volumeDone = 1050, volumeTarget = 2100,
-            history = HistoryUi("지난번 45×10 · 50×10 · 50×9", 1840, "55kg로 올리기", "모든 작업 세트를 목표 횟수까지 채웠습니다", true),
+            history = HistoryUi("지난번 45×10 · 50×10 · 50×9", 1840, "55kg로 올리기", dev.kyungmin.watchcoach.core.CoachReason.ALL_TOP, true),
         )
         return WorkoutUiModel(
             "등·이두", false, false, now - 21 * 60_000L, 0L, 0L, 0, listOf(ex),

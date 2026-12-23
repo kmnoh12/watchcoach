@@ -16,7 +16,7 @@ import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w390dp-h844dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w390dp-h844dp-xxhdpi")
 class StopWorkoutDialogTest {
     @get:Rule val compose = createComposeRule()
 

@@ -107,7 +107,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private val recordState by lazy { WatchRecordState(this) }
     private var sessionId = ""
     private var exerciseId = ""
-    private var exerciseName = "운동 대기 중"
+    private var exerciseName = ""
     private var setIndex = 0
     private var setId = ""
     private var attemptId = ""
@@ -386,6 +386,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private var startupFailed = false
     // Newest start request this instance has seen; stops are only valid against it.
     private var lastStartId = 0
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(WatchLanguage.wrap(newBase))
+    }
+
     override fun onCreate() {
         super.onCreate()
         try { createRuntime() } catch (error: RuntimeException) {
@@ -638,7 +642,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             "TEMPO_MUTE" -> {
                 require(intent.getStringExtra("session") == sessionId && intent.getStringExtra("setId") == setId &&
                     intent.getStringExtra("attemptId") == attemptId)
-                tempoMuted = true; tempoHint = "이번 세트 템포 알림 꺼짐"
+                tempoMuted = true; tempoHint = getString(R.string.watch_tempo_muted)
                 tempoPolicy.configure(dev.kyungmin.watchcoach.core.TempoFeedbackPolicy.Config())
                 check(checkpoint()); broadcastState(force = true)
             }
@@ -1893,9 +1897,11 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         restSeconds = intent.getIntExtra("restSeconds", 60).coerceAtLeast(0)
         restEndAtMs = intent.getLongExtra("restEndAtMs", 0L)
             .takeIf { it > 0L } ?: (System.currentTimeMillis() + restSeconds * 1_000L)
-        intent.getStringExtra("exerciseId")?.takeIf { it.isNotBlank() }?.let { exerciseId = it }
-        intent.getStringExtra("exerciseName")?.takeIf { it.isNotBlank() && it != "휴식" }
-            ?.let { exerciseName = it }
+        val incomingExerciseId = intent.getStringExtra("exerciseId").orEmpty()
+        if (incomingExerciseId.isNotBlank()) exerciseId = incomingExerciseId
+        intent.getStringExtra("exerciseName")?.takeIf {
+            it.isNotBlank() && (incomingExerciseId.isNotBlank() || it != "휴식")
+        }?.let { exerciseName = it }
         setIndex = intent.getIntExtra("setIndex", setIndex).coerceAtLeast(0)
         setId = intent.getStringExtra("setId").orEmpty()
         attemptId = intent.getStringExtra("attemptId").orEmpty()
@@ -2577,12 +2583,18 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             qualitySufficient = activeUseConfirmed && !activeInterrupted && sample.sensorAccuracy in 1..3 && lastAccelerometerAccuracy in 1..3)) ?: return
         if (lastTempoAlertNs > 0 && (feedback.endNs - lastTempoAlertNs) / 1_000_000 < settings.minimumAlertIntervalMs) return
         tempoHint = feedback.deviations.joinToString(" · ") { deviation ->
-            val label = when (deviation.metric) {
-                dev.kyungmin.watchcoach.core.TempoFeedbackPolicy.Metric.REPETITION -> "1회"
-                dev.kyungmin.watchcoach.core.TempoFeedbackPolicy.Metric.CONCENTRIC -> "힘쓰는 구간"
-                dev.kyungmin.watchcoach.core.TempoFeedbackPolicy.Metric.ECCENTRIC -> "복귀 구간"
-            }
-            "$label ${"%.1f".format(java.util.Locale.US, deviation.observedMs / 1000.0)}초 · 목표보다 ${if (deviation.direction == dev.kyungmin.watchcoach.core.TempoFeedbackPolicy.Direction.LONGER) "느림" else "빠름"}"
+            val label = getString(
+                when (deviation.metric) {
+                    dev.kyungmin.watchcoach.core.TempoFeedbackPolicy.Metric.REPETITION -> R.string.watch_tempo_rep
+                    dev.kyungmin.watchcoach.core.TempoFeedbackPolicy.Metric.CONCENTRIC -> R.string.watch_tempo_concentric
+                    dev.kyungmin.watchcoach.core.TempoFeedbackPolicy.Metric.ECCENTRIC -> R.string.watch_tempo_eccentric
+                },
+            )
+            val dir = getString(
+                if (deviation.direction == dev.kyungmin.watchcoach.core.TempoFeedbackPolicy.Direction.LONGER) R.string.watch_tempo_slower
+                else R.string.watch_tempo_faster,
+            )
+            getString(R.string.watch_tempo_alert, label, "%.1f".format(resources.configuration.locales[0], deviation.observedMs / 1000.0), dir)
         }
         lastTempoAlertNs = feedback.endNs
         vibrateReady(); check(checkpoint()); broadcastState(force = true)
@@ -3101,7 +3113,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         weightUnit = WeightUnit.KG; previousWeightUnit = WeightUnit.KG
         setId = ""; attemptId = ""
         exerciseId = ""
-        exerciseName = "운동 대기 중"
+        exerciseName = ""
         setIndex = 0
         cancelRepCues()
         reps = 0
@@ -3310,7 +3322,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
 
     private fun createNotificationChannel() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "워치코치 워치 운동", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(CHANNEL_ID, getString(R.string.watch_notif_channel), NotificationManager.IMPORTANCE_LOW),
         )
     }
 
@@ -3324,8 +3336,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_media_play)
-            .setContentTitle("워치코치")
-            .setContentText("운동 중")
+            .setContentTitle(getString(R.string.app_name))
+            .setContentText(getString(R.string.watch_notif_working))
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_WORKOUT)
             .setContentIntent(open)
@@ -3333,7 +3345,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             androidx.wear.ongoing.OngoingActivity.Builder(applicationContext, NOTIFICATION_ID, builder)
                 .setStaticIcon(android.R.drawable.ic_media_play)
                 .setTouchIntent(open)
-                .setStatus(androidx.wear.ongoing.Status.Builder().addTemplate("워치코치 운동 중").build())
+                .setStatus(androidx.wear.ongoing.Status.Builder().addTemplate(getString(R.string.watch_ongoing_status)).build())
                 .build()
                 .apply(applicationContext)
         }.onFailure { Log.w(TAG, "Ongoing activity unavailable; plain foreground notification kept", it) }

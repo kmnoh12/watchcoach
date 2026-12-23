@@ -86,8 +86,10 @@ fun SetValueRuler(value: String, weight: Boolean, onPick: (String) -> Unit, modi
     val measurer = rememberTextMeasurer(cacheSize = 32)
     val shown by rememberUpdatedState(value)
     val pick by rememberUpdatedState(onPick)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val locale = dev.kyungmin.watchcoach.phone.LocaleFormat.activeLocale(context)
     val unitDp = if (weight) 12f else 22f
-    val target = value.toFloatOrNull()?.coerceAtLeast(0f) ?: 0f
+    val target = dev.kyungmin.watchcoach.phone.LocaleFormat.canonicalDecimalString(value).toFloatOrNull()?.coerceAtLeast(0f) ?: 0f
     var position by remember(weight) { mutableFloatStateOf(target) }
     var turning by remember { mutableStateOf(false) }
     var glide by remember { mutableStateOf<Job?>(null) }
@@ -99,7 +101,7 @@ fun SetValueRuler(value: String, weight: Boolean, onPick: (String) -> Unit, modi
     }
 
     fun publish(stop: Float) {
-        val text = cleanNumber(stop.toDouble())
+        val text = dev.kyungmin.watchcoach.phone.LocaleFormat.localizeDecimalString(cleanNumber(stop.toDouble()), locale)
         if (text == shown) return
         view.keyTick()
         pick(text)

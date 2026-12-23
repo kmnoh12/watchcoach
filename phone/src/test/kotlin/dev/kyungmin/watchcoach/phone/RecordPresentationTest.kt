@@ -8,33 +8,35 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(sdk = [34], qualifiers = "ko-rKR")
 class RecordPresentationTest {
     private val heaviest = RecordHit("bench", RecordKind.HEAVIEST_WEIGHT, 85.0, 80.0)
     private val reps = RecordHit("bench", RecordKind.SAME_WEIGHT_REPS, 6.0, 5.0, weightKg = 80.0)
     private val estimate = RecordHit("bench", RecordKind.ESTIMATED_ONE_REP_MAX, 103.0, 101.0)
 
     @Test fun aHeavierTopWeightIsTheBigMomentWithTheJump() {
-        val ui = RecordPresentation.record("벤치 프레스", heaviest, pounds = false)
+        val ui = RecordPresentation.record(org.robolectric.RuntimeEnvironment.getApplication(), "벤치 프레스", heaviest, pounds = false)
         assertEquals(RecordTier.MAX_WEIGHT, ui.tier)
         assertEquals("85kg", ui.headline)
         assertEquals("이전 80kg · +5kg", ui.detail)
     }
 
     @Test fun moreRepsAtTheSameWeightNamesTheWeight() {
-        val ui = RecordPresentation.record("벤치 프레스", reps, pounds = false)
+        val ui = RecordPresentation.record(org.robolectric.RuntimeEnvironment.getApplication(), "벤치 프레스", reps, pounds = false)
         assertEquals(RecordTier.REPS, ui.tier)
         assertEquals("80kg 6회", ui.headline)
         assertEquals("이 무게 최고 횟수 · 이전 5회", ui.detail)
     }
 
     @Test fun anEstimateIsAQuietLine() {
-        val ui = RecordPresentation.record("벤치 프레스", estimate, pounds = false)
+        val ui = RecordPresentation.record(org.robolectric.RuntimeEnvironment.getApplication(), "벤치 프레스", estimate, pounds = false)
         assertEquals(RecordTier.ESTIMATE, ui.tier)
         assertEquals("추정 1RM 101 → 103kg", ui.headline)
     }
 
     @Test fun poundsUsersSeePounds() {
-        val ui = RecordPresentation.record("벤치 프레스", heaviest, pounds = true)
+        val ui = RecordPresentation.record(org.robolectric.RuntimeEnvironment.getApplication(), "벤치 프레스", heaviest, pounds = true)
         assertEquals("187.4lb", ui.headline)
     }
 

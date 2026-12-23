@@ -15,7 +15,7 @@ import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w360dp-h800dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w360dp-h800dp-xxhdpi")
 class ActiveSetRowTest {
     @get:Rule val compose = createComposeRule()
 
@@ -44,7 +44,7 @@ class ActiveSetRowTest {
         } as WorkoutActions
         compose.setContent {
             val context = LocalContext.current
-            val live = LivePanelText.of("WORKING_START_CONFIRMED", 7, 10, 112)
+            val live = LivePanelText.of(org.robolectric.RuntimeEnvironment.getApplication(), "WORKING_START_CONFIRMED", 7, 10, 112)
             ActiveWorkoutScreen(model, actions, LiveLine("", "t").also { it.show(live) }, LiveLine(live.detail, "t")) { View(context) }
         }
         compose.mainClock.advanceTimeBy(600)

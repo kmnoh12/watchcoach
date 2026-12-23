@@ -58,7 +58,7 @@ data class HistoryUi(
     val lastLine: String,
     val lastVolume: Int,
     val suggestion: String?,
-    val reason: String?,
+    val reason: dev.kyungmin.watchcoach.core.CoachReason?,
     val applicable: Boolean,
 )
 

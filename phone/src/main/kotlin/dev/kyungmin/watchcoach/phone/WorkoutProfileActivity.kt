@@ -1,5 +1,6 @@
 package dev.kyungmin.watchcoach.phone
 
+import androidx.compose.ui.res.stringResource
 import dev.kyungmin.watchcoach.phone.ui.tapAction
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -16,6 +17,10 @@ import dev.kyungmin.watchcoach.phone.ui.*
 
 /** Local body and wearing defaults. */
 class WorkoutProfileActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val store = UserProfileStore(applicationContext)
@@ -25,8 +30,8 @@ class WorkoutProfileActivity : ComponentActivity() {
             WorkoutProfileTheme {
                 if (loaded.isFailure || wearing.isFailure) {
                     Column(Modifier.safeDrawingPadding().padding(20.dp)) {
-                        Text("저장한 프로필을 열지 못했습니다. 기존 정보는 유지됩니다.", color = KColors.White)
-                        TextButton(onClick = tapAction(::finish)) { Text("돌아가기") }
+                        Text(stringResource(R.string.profile_load_failed), color = KColors.White)
+                        TextButton(onClick = tapAction(::finish)) { Text(stringResource(R.string.profile_back)) }
                     }
                 } else {
                     val profile = remember { loaded.getOrNull()?.profile ?: WorkoutProfile() }
@@ -51,17 +56,17 @@ internal fun WorkoutProfileEditor(profile: WorkoutProfile, previous: WorkoutWear
     back: () -> Unit, save: (DeviceWorkoutProfile) -> Unit) {
     var side by rememberSaveable { mutableStateOf(previous?.side) }
     ProfileEditor(profile, onDismiss = back, extraContent = {
-        Text("평소 워치 착용", color = KColors.White, fontSize = 17.sp)
-        Text("새 운동의 기본값입니다. 진행 중인 운동의 착용 조건은 바뀌지 않습니다.", color = KColors.Muted, fontSize = 13.sp)
+        Text(stringResource(R.string.profile_watch_wearing), color = KColors.White, fontSize = 17.sp)
+        Text(stringResource(R.string.profile_watch_default_note), color = KColors.Muted, fontSize = 13.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("LEFT" to "왼손", "RIGHT" to "오른손").forEach { (value, label) ->
+            listOf("LEFT" to stringResource(R.string.menu_left), "RIGHT" to stringResource(R.string.menu_right)).forEach { (value, label) ->
                 OutlinedButton(onClick = tapAction { side = value }, modifier = Modifier.weight(1f), shape = KShape.Control,
                     border = BorderStroke(1.dp, if (side == value) KColors.Accent else KColors.Hairline)) { Text(label) }
             }
         }
-        Text("워치는 손등 쪽에 착용해 주세요.", color = KColors.Muted, fontSize = 13.sp)
-        TextButton(onClick = tapAction { side = null }) { Text("착용 상태 미설정") }
-        Text("프로필은 폰에 저장됩니다. 이전 운동에 저장된 신체 정보는 바뀌지 않습니다.",
+        Text(stringResource(R.string.profile_watch_outside), color = KColors.Muted, fontSize = 13.sp)
+        TextButton(onClick = tapAction { side = null }) { Text(stringResource(R.string.profile_watch_unset)) }
+        Text(stringResource(R.string.profile_storage_note),
             color = KColors.Muted, fontSize = 12.sp)
     }) { draft ->
         save(DeviceWorkoutProfile(draft, side?.let { WorkoutWearingSelection(it, "OUTSIDE") }))

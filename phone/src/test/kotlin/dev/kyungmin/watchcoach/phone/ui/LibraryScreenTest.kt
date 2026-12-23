@@ -29,7 +29,7 @@ import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w360dp-h740dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w360dp-h740dp-xxhdpi")
 class LibraryScreenTest {
     @get:Rule
     val compose = createComposeRule()
@@ -213,7 +213,7 @@ class LibraryScreenTest {
     }
 
     @Test fun `tiles at 360`() = fourAndAPeek("360_row")
-    @Test @Config(qualifiers = "w412dp-h915dp-xxhdpi") fun `tiles at 412`() = fourAndAPeek("412")
+    @Test @Config(qualifiers = "ko-rKR-w412dp-h915dp-xxhdpi") fun `tiles at 412`() = fourAndAPeek("412")
 
     private fun fits(name: String, fontScale: Float) {
         show(fontScale)
@@ -228,7 +228,7 @@ class LibraryScreenTest {
         shot("${name}_mine")
     }
 
-    @Test @Config(qualifiers = "w320dp-h640dp-xhdpi") fun `fits 320`() = fits("320", 1f)
-    @Test @Config(qualifiers = "w320dp-h640dp-xhdpi") fun `fits 320 at double font`() = fits("320_large", 2f)
-    @Test @Config(qualifiers = "w800dp-h360dp-land-xhdpi") fun `fits a phone on its side`() = fits("land", 1f)
+    @Test @Config(qualifiers = "ko-rKR-w320dp-h640dp-xhdpi") fun `fits 320`() = fits("320", 1f)
+    @Test @Config(qualifiers = "ko-rKR-w320dp-h640dp-xhdpi") fun `fits 320 at double font`() = fits("320_large", 2f)
+    @Test @Config(qualifiers = "ko-rKR-w800dp-h360dp-land-xhdpi") fun `fits a phone on its side`() = fits("land", 1f)
 }

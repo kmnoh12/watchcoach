@@ -75,6 +75,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import dev.kyungmin.watchcoach.phone.HomeWeeks
+import dev.kyungmin.watchcoach.phone.LocaleFormat
+import dev.kyungmin.watchcoach.phone.R
 import dev.kyungmin.watchcoach.phone.WorkoutRoutine
 import dev.kyungmin.watchcoach.phone.muscleSummary
 import androidx.compose.ui.text.style.TextOverflow
@@ -97,7 +102,13 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 /** Tab order matches MainActivity.RootTab. */
-private val NavItems = listOf(KIcon.Home to "홈", KIcon.Records to "기록", KIcon.Stats to "통계", KIcon.Calibrate to "보정", KIcon.Menu to "메뉴")
+private val NavItems = listOf(
+    KIcon.Home to R.string.tab_home,
+    KIcon.Records to R.string.tab_records,
+    KIcon.Stats to R.string.tab_stats,
+    KIcon.Calibrate to R.string.tab_calibrate,
+    KIcon.Menu to R.string.tab_menu,
+)
 
 /** False on the first frame, true right after: lets values animate in when a screen opens. */
 @Composable
@@ -306,7 +317,8 @@ private fun TabBarBody(selected: Int, onSelect: (Int) -> Unit) {
                     .clip(KShape.Control).then(if (KTheme.palette.isDark) Modifier.background(Brush.linearGradient(listOf(KColors.NavPillTop, KColors.NavPillBottom))) else Modifier.background(KColors.NavPillTop)),
             )
             Row(Modifier.fillMaxSize()) {
-                NavItems.forEachIndexed { index, (icon, title) ->
+                NavItems.forEachIndexed { index, (icon, titleRes) ->
+                    val title = stringResource(titleRes)
                     val chosen = if (expansion != 0f) ((weight(index) - 1f) / expansion).coerceIn(0f, 1f) else if (index == target) 1f else 0f
                     val tint = lerp(KColors.Bone, KColors.OnAccent, chosen)
                     Row(
@@ -377,8 +389,22 @@ class WeekDayUi(val label: String, val load: Double?, val isToday: Boolean, val 
 /** One Monday-to-Sunday week: the header label, its seven days and how many workouts it holds. */
 class WeekUi(val label: String, val days: List<WeekDayUi>, val count: Int)
 
-private fun blankWeek(weeksAgo: Int) = WeekUi(if (weeksAgo == 1) "지난주" else "${weeksAgo}주 전",
-    listOf("월", "화", "수", "목", "금", "토", "일").map { WeekDayUi(it, null, false, false) }, 0)
+private fun blankWeek(weeksAgo: Int) = WeekUi(
+    if (weeksAgo == 1) HomeWeeks.KEY_LAST_WEEK else "${HomeWeeks.KEY_WEEKS_AGO_PREFIX}$weeksAgo",
+    LocaleFormat.weekdayShorts(java.util.Locale.getDefault()).map { WeekDayUi(it, null, false, false) },
+    0,
+)
+
+@Composable
+private fun resolveWeekLabel(raw: String): String = when {
+    raw == HomeWeeks.KEY_THIS_WEEK -> stringResource(R.string.home_this_week)
+    raw == HomeWeeks.KEY_LAST_WEEK -> stringResource(R.string.home_last_week)
+    raw.startsWith(HomeWeeks.KEY_WEEKS_AGO_PREFIX) -> {
+        val n = raw.removePrefix(HomeWeeks.KEY_WEEKS_AGO_PREFIX).toIntOrNull() ?: 1
+        pluralStringResource(R.plurals.home_weeks_ago, n, n)
+    }
+    else -> raw
+}
 
 class RoutineRowUi2(val routine: WorkoutRoutine, val daysAgo: Int?)
 
@@ -392,7 +418,7 @@ class HomeUi(
     private val earlierWeek: (Int) -> WeekUi = ::blankWeek,
 ) {
     /** 0 is the current week, 1 last week, and so on. */
-    fun week(weeksAgo: Int): WeekUi = if (weeksAgo == 0) WeekUi("이번 주", week, weekCount) else earlierWeek(weeksAgo)
+    fun week(weeksAgo: Int): WeekUi = if (weeksAgo == 0) WeekUi(HomeWeeks.KEY_THIS_WEEK, week, weekCount) else earlierWeek(weeksAgo)
 }
 
 @Composable
@@ -407,7 +433,7 @@ fun HomeScreen(ui: HomeUi, running: RunningUi?, actions: HomeActions) {
                 .padding(top = 18.dp),
         ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.Bottom) {
-                Text("홈", color = KColors.White, fontSize = 32.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.tab_home), color = KColors.White, fontSize = 32.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                 WeekCount(ui, weeks)
             }
             Spacer(Modifier.height(10.dp))
@@ -419,7 +445,7 @@ fun HomeScreen(ui: HomeUi, running: RunningUi?, actions: HomeActions) {
             }
             Spacer(Modifier.height(14.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("내 루틴", color = KColors.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.home_my_routines), color = KColors.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
             }
             Box(Modifier.fillMaxWidth().height(1.5.dp).background(KColors.Divider))
             ui.rows.forEach { row ->
@@ -438,11 +464,11 @@ fun HomeScreen(ui: HomeUi, running: RunningUi?, actions: HomeActions) {
                 Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 12.dp)) {
                     // Each button is 10% smaller but keeps the centre of its original 52dp-high slot.
                     Box(Modifier.weight(1f).height(52.dp), contentAlignment = Alignment.Center) {
-                        ActionButton("자유운동", KColors.AccentFill, KColors.OnAccent, outlined = false, modifier = Modifier.fillMaxWidth(0.9f).height(47.dp), onClick = actions.freeWorkout)
+                        ActionButton(stringResource(R.string.home_free_workout), KColors.AccentFill, KColors.OnAccent, outlined = false, modifier = Modifier.fillMaxWidth(0.9f).height(47.dp), onClick = actions.freeWorkout)
                     }
                     Spacer(Modifier.width(8.dp))
                     Box(Modifier.weight(1f).height(52.dp), contentAlignment = Alignment.Center) {
-                        ActionButton("새 루틴", KColors.SurfaceRaised, KColors.White, outlined = false, modifier = Modifier.fillMaxWidth(0.9f).height(47.dp), onClick = actions.add, icon = KIcon.Plus)
+                        ActionButton(stringResource(R.string.home_new_routine), KColors.SurfaceRaised, KColors.White, outlined = false, modifier = Modifier.fillMaxWidth(0.9f).height(47.dp), onClick = actions.add, icon = KIcon.Plus)
                     }
                 }
             } else {
@@ -458,8 +484,9 @@ fun HomeScreen(ui: HomeUi, running: RunningUi?, actions: HomeActions) {
 private fun WeekCount(ui: HomeUi, weeks: PagerState) {
     val page = weeks.currentPage
     val week = remember(ui, page) { ui.week(page) }
-    Text("${week.label} ", color = KColors.Muted, fontSize = 13.sp)
-    Text("${week.count}회", color = KColors.Bone, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    val label = resolveWeekLabel(week.label)
+    Text("$label ", color = KColors.Muted, fontSize = 13.sp)
+    Text(pluralStringResource(R.plurals.home_week_count, week.count, week.count), color = KColors.Bone, fontSize = 13.sp, fontWeight = FontWeight.Medium)
 }
 
 /** Swipe right for earlier weeks, left to come back; every week uses the same bar scale. */
@@ -471,6 +498,11 @@ private fun WeekStrip(ui: HomeUi, weeks: PagerState) {
     // Read while composing, so what TalkBack hears is renewed when the visible week changes.
     val shown = weeks.currentPage
     val spoken = remember(ui, shown) { ui.week(shown) }
+    val spokenLabel = resolveWeekLabel(spoken.label)
+    val spokenCount = pluralStringResource(R.plurals.home_week_count, spoken.count, spoken.count)
+    val weekCd = stringResource(R.string.home_week_cd, spokenLabel, spokenCount)
+    val prevWeekLabel = stringResource(R.string.home_prev_week)
+    val nextWeekLabel = stringResource(R.string.home_next_week)
     HorizontalPager(
         state = weeks,
         // Page 0 is this week and sits at the right end; older weeks come in from the left.
@@ -478,14 +510,14 @@ private fun WeekStrip(ui: HomeUi, weeks: PagerState) {
         flingBehavior = PagerDefaults.flingBehavior(weeks, snapAnimationSpec = Motion.page()),
         modifier = Modifier.fillMaxWidth().height(46.dp).clearAndSetSemantics {
             testTag = "week-strip"
-            contentDescription = "${spoken.label} ${spoken.count}회"
+            contentDescription = weekCd
             fun go(label: String, target: Int) = CustomAccessibilityAction(label) {
                 scope.launch { weeks.animateScrollToPage(target, animationSpec = Motion.page()) }
                 true
             }
             customActions = listOfNotNull(
-                if (shown < ui.weeksBack) go("이전 주", shown + 1) else null,
-                if (shown > 0) go("다음 주", shown - 1) else null,
+                if (shown < ui.weeksBack) go(prevWeekLabel, shown + 1) else null,
+                if (shown > 0) go(nextWeekLabel, shown - 1) else null,
             )
         },
     ) { page ->
@@ -546,12 +578,16 @@ private fun RestHero(row: RoutineRowUi2, onClick: () -> Unit, onStart: (() -> Un
             letterSpacing = (-3).sp, lineHeight = 58.sp,
         )
         Spacer(Modifier.width(12.dp))
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val emptyExercises = stringResource(R.string.routine_empty_exercises)
+        val countText = pluralStringResource(R.plurals.exercise_count, row.routine.exercises.size, row.routine.exercises.size)
+        val summary = row.routine.muscleSummary(emptyLabel = emptyExercises, formatPart = { dev.kyungmin.watchcoach.phone.DisplayLabels.bodyPart(context, it) })
         Column(Modifier.weight(1f).padding(bottom = 2.dp)) {
-            Text("일째 쉬는 루틴", color = KColors.Muted, fontSize = 11.sp)
-            Text(row.routine.name, color = KColors.White, fontSize = 19.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text("${row.routine.muscleSummary()} · ${row.routine.exercises.size}종목", color = KColors.Soft, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(stringResource(R.string.home_days_since_routine), color = KColors.Muted, fontSize = 11.sp)
+            Text(dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, row.routine.name), color = KColors.White, fontSize = 19.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(stringResource(R.string.routine_summary_line, summary, countText), color = KColors.Soft, fontSize = 12.sp, maxLines = longTextLines(), overflow = TextOverflow.Ellipsis)
         }
-        onStart?.let { RoutineStartButton(row.routine.name, onStart = it) }
+        onStart?.let { RoutineStartButton(dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, row.routine.name), onStart = it) }
     }
 }
 
@@ -563,24 +599,28 @@ private fun RoutineRow(row: RoutineRowUi2, onClick: () -> Unit, onMenu: () -> Un
             Modifier.fillMaxWidth().pressable(onClick).padding(start = 16.dp, top = 11.dp, bottom = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val emptyExercises = stringResource(R.string.routine_empty_exercises)
+            val countText = pluralStringResource(R.plurals.exercise_count, row.routine.exercises.size, row.routine.exercises.size)
+            val summary = row.routine.muscleSummary(emptyLabel = emptyExercises, formatPart = { dev.kyungmin.watchcoach.phone.DisplayLabels.bodyPart(context, it) })
             Column(Modifier.weight(1f)) {
                 // A name typed in the app has no length limit; keep the row to two lines.
-                Text(row.routine.name, color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, row.routine.name), color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(2.dp))
-                Text("${row.routine.muscleSummary()} · ${row.routine.exercises.size}종목", color = KColors.Soft, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(R.string.routine_summary_line, summary, countText), color = KColors.Soft, fontSize = 12.sp, maxLines = longTextLines(), overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(10.dp))
             if (row.daysAgo != null) {
                 Column(horizontalAlignment = Alignment.End) {
                     Text("${row.daysAgo}", color = KColors.White, fontSize = 24.sp, fontWeight = FontWeight.Medium, letterSpacing = (-1).sp)
-                    Text("일 전", color = KColors.Muted, fontSize = 10.sp)
+                    Text(pluralStringResource(R.plurals.home_days_ago_unit, row.daysAgo), color = KColors.Muted, fontSize = 10.sp)
                 }
             } else {
-                Text(row.routine.lastPerformed, color = KColors.Muted, fontSize = 12.sp)
+                Text(stringResource(R.string.home_no_record), color = KColors.Muted, fontSize = 12.sp)
             }
-            onStart?.let { RoutineStartButton(row.routine.name, onStart = it) }
+            onStart?.let { RoutineStartButton(dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, row.routine.name), onStart = it) }
             Box(Modifier.size(48.dp).tapClickable(onClick = onMenu), contentAlignment = Alignment.Center) {
-                KIcon(KIcon.DotsVertical, KColors.Muted, size = 20.dp, contentDescription = "${row.routine.name} 메뉴")
+                KIcon(KIcon.DotsVertical, KColors.Muted, size = 20.dp, contentDescription = stringResource(R.string.cd_item_menu, dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, row.routine.name)))
             }
         }
         Box(Modifier.fillMaxWidth().height(1.5.dp).background(KColors.Divider))
@@ -590,7 +630,7 @@ private fun RoutineRow(row: RoutineRowUi2, onClick: () -> Unit, onMenu: () -> Un
 @Composable
 private fun RoutineStartButton(routineName: String, onStart: () -> Unit) {
     Box(Modifier.padding(start = 8.dp).size(48.dp).pressable(onStart), contentAlignment = Alignment.Center) {
-        KIcon(KIcon.Play, KColors.White, size = 24.dp, filled = true, contentDescription = "$routineName 시작")
+        KIcon(KIcon.Play, KColors.White, size = 24.dp, filled = true, contentDescription = stringResource(R.string.cd_start_routine, routineName))
     }
 }
 
@@ -654,7 +694,7 @@ private fun RunningBar(running: RunningUi, actions: HomeActions) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f).pressable(actions.openRunning)) {
-                Text(running.routineName, color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Text(dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, running.routineName), color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 Text(running.detail, color = KColors.Soft, fontSize = 12.sp, maxLines = 1)
                 Text("%02d:%02d".format(elapsed / 60, elapsed % 60), color = KColors.Accent, fontSize = 22.sp, fontWeight = FontWeight.Medium)
             }

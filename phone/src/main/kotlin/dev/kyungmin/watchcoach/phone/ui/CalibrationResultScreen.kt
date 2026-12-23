@@ -1,5 +1,7 @@
 package dev.kyungmin.watchcoach.phone.ui
 
+import dev.kyungmin.watchcoach.phone.labCore
+import dev.kyungmin.watchcoach.phone.lab
 import android.net.Uri
 import android.widget.VideoView
 import androidx.activity.compose.BackHandler
@@ -35,7 +37,7 @@ data class CapturePlaybackUi(
     /** (video ms, signal value) pairs of the graph; what the value means is [graphTitle]. */
     val heights: List<Pair<Int, Float>>, val intervals: List<Pair<Int, Int>>,
     val confirmedCount: Int? = null, val watchCount: Int? = null, val message: String = "", val diagnostics: String = "",
-    val graphTitle: String = "영상 속 손목 높이",
+    val graphTitle: String = lab("영상 속 손목 높이", "Wrist height in video"),
     /** Windows where the video and the watch disagree; empty when they agree or the watch log cannot be aligned. */
     val mismatches: List<MismatchRowUi> = emptyList(), val watchSpansKnown: Boolean = false,
     /** The watch's last rep is slow and gentle compared with the set, like a glance at the watch. Informational only. */
@@ -71,27 +73,27 @@ fun CalibrationResultScreen(
     Column(Modifier.fillMaxSize().background(KColors.Bg).centeredContent().safeDrawingPadding()) {
         when {
             clip != null -> TopBar(clip.name, back, onTitleLongPress = { researchVisible = !researchVisible }) {
-                Box(Modifier.size(48.dp).pressable { confirmDelete = true }.semantics { contentDescription = "삭제" }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(48.dp).pressable { confirmDelete = true }.semantics { contentDescription = lab("삭제", "Delete") }, contentAlignment = Alignment.Center) {
                     KIcon(KIcon.Trash, if (busy) KColors.Faint else KColors.Soft, size = 24.dp)
                 }
             }
             selecting -> SelectionBar(picked.size, allSelected = clips.isNotEmpty() && picked.size == clips.size,
                 toggleAll = { picked = if (picked.size == clips.size) emptySet() else clips.map { it.id }.toSet() },
                 cancel = { selecting = false; picked = emptySet() })
-            else -> TopBar("저장한 촬영", back, onTitleLongPress = { researchVisible = !researchVisible })
+            else -> TopBar(lab("저장한 촬영", "Saved recordings"), back, onTitleLongPress = { researchVisible = !researchVisible })
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                 .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = if (selecting) 96.dp else 24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                if (notice != null) Text(notice, color = KColors.Accent, fontSize = 14.sp)
-                if (loading) Text("촬영 자료를 불러오는 중…", color = KColors.Soft)
+                if (notice != null) Text(labCore(notice), color = KColors.Accent, fontSize = 14.sp)
+                if (loading) Text(lab("촬영 자료를 불러오는 중…", "Loading recordings…"), color = KColors.Soft)
                 if (error != null) {
-                    Text(error, color = KColors.Red)
-                    ResultAction("다시 불러오기", enabled = !loading && !busy, action = retry)
+                    Text(labCore(error), color = KColors.Red)
+                    ResultAction(lab("다시 불러오기", "Reload"), enabled = !loading && !busy, action = retry)
                 }
                 if (clip == null) {
-                    if (clips.isEmpty() && !loading && error == null) Text("아직 촬영 자료가 없습니다.", color = KColors.Soft)
+                    if (clips.isEmpty() && !loading && error == null) Text(lab("아직 촬영 자료가 없습니다.", "No recordings yet."), color = KColors.Soft)
                     clips.forEachIndexed { index, row ->
                         if (index > 0) Box(Modifier.fillMaxWidth().height(.5.dp).background(KColors.Hairline))
                         CaptureRow(row, selecting, row.id in picked,
@@ -102,8 +104,8 @@ fun CalibrationResultScreen(
                     ClipDetail(clip, busy, other, number, { other = it }, { number = it }, answer, research, playbackMs, answerMismatch) { playbackMs = it }
                 }
                 if (researchVisible) {
-                    clip?.diagnostics?.takeIf { it.isNotBlank() }?.let { Text(it, color = KColors.Soft, fontSize = 12.sp) }
-                    ResultAction("연구 모드 · 상세 확인", action = research)
+                    clip?.diagnostics?.takeIf { it.isNotBlank() }?.let { Text(labCore(it), color = KColors.Soft, fontSize = 12.sp) }
+                    ResultAction(lab("연구 모드 · 상세 확인", "Research mode · details"), action = research)
                 }
             }
             if (selecting && clip == null) Box(Modifier.align(Alignment.BottomCenter).padding(16.dp).fillMaxWidth()
@@ -113,7 +115,7 @@ fun CalibrationResultScreen(
                     val tint = if (picked.isEmpty()) KColors.Faint else KColors.Red
                     KIcon(KIcon.Trash, tint, size = 22.dp)
                     Spacer(Modifier.width(8.dp))
-                    Text(if (picked.isEmpty()) "삭제" else "삭제 · ${picked.size}개", color = tint, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Text(if (picked.isEmpty()) lab("삭제", "Delete") else lab("삭제 · ${picked.size}개", "Delete · ${picked.size}"), color = tint, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -122,8 +124,8 @@ fun CalibrationResultScreen(
         val count = if (clip != null) 1 else picked.size
         Dialog(onDismissRequest = { confirmDelete = false }) {
             Column(Modifier.fillMaxWidth().clip(KShape.Panel).background(KColors.SurfaceRaised).padding(24.dp)) {
-                ConfirmDialog(if (count == 1) "이 촬영을 삭제할까요?" else "${count}개 촬영을 삭제할까요?",
-                    "영상과 확인한 횟수가 함께 삭제되고 되돌릴 수 없습니다.", "취소", "삭제", { confirmDelete = false }) {
+                ConfirmDialog(if (count == 1) lab("이 촬영을 삭제할까요?", "Delete this recording?") else lab("${count}개 촬영을 삭제할까요?", "Delete ${count} recordings?"),
+                    lab("영상과 확인한 횟수가 함께 삭제되고 되돌릴 수 없습니다.", "The video and confirmed count are deleted and can't be restored."), lab("취소", "Cancel"), lab("삭제", "Delete"), { confirmDelete = false }) {
                     if (clip != null) deleteClip() else { deleteClips(picked); selecting = false; picked = emptySet() }
                 }
             }
@@ -135,7 +137,7 @@ fun CalibrationResultScreen(
 @Composable
 private fun TopBar(title: String, back: () -> Unit, onTitleLongPress: () -> Unit, trailing: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(48.dp).pressable(back).semantics { contentDescription = "뒤로" }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(48.dp).pressable(back).semantics { contentDescription = lab("뒤로", "Back") }, contentAlignment = Alignment.Center) {
             KIcon(KIcon.Back, KColors.White, size = 28.dp)
         }
         Text(title, color = KColors.White, fontSize = 22.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -149,14 +151,14 @@ private fun SelectionBar(count: Int, allSelected: Boolean, toggleAll: () -> Unit
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.heightIn(min = 48.dp).pressable(toggleAll), verticalAlignment = Alignment.CenterVertically) {
-                Check(allSelected); Spacer(Modifier.width(10.dp)); Text("전체", color = KColors.White, fontSize = 15.sp)
+                Check(allSelected); Spacer(Modifier.width(10.dp)); Text(lab("전체", "All"), color = KColors.White, fontSize = 15.sp)
             }
             Spacer(Modifier.weight(1f))
             Box(Modifier.heightIn(min = 48.dp).pressable(cancel).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
-                Text("취소", color = KColors.Accent, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Text(lab("취소", "Cancel"), color = KColors.Accent, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             }
         }
-        Text(if (count == 0) "" else "${count}개 선택됨", color = KColors.White, fontSize = 22.sp)
+        Text(if (count == 0) "" else lab("${count}개 선택됨", "${count} selected"), color = KColors.White, fontSize = 22.sp)
         Spacer(Modifier.height(8.dp))
     }
 }
@@ -191,60 +193,60 @@ private fun ClipDetail(
     answerMismatch: (Int, Int, Boolean, Boolean) -> Unit, progress: (Int) -> Unit,
 ) {
     Column {
-        Text(clip.confirmedCount?.let { "${it}회" } ?: "10회", color = KColors.Accent, fontSize = 64.sp, fontWeight = FontWeight.Medium)
-        Text(if (clip.confirmedCount == null) "촬영 목표" else "확인한 횟수", color = KColors.Soft, fontSize = 13.sp)
+        Text(clip.confirmedCount?.let { lab("${it}회", "${it} reps") } ?: lab("10회", "10 reps"), color = KColors.Accent, fontSize = 64.sp, fontWeight = FontWeight.Medium)
+        Text(if (clip.confirmedCount == null) lab("촬영 목표", "Target") else lab("확인한 횟수", "Confirmed"), color = KColors.Soft, fontSize = 13.sp)
     }
     if (clip.videoPath != null && clip.endMs > 0) key(clip.id, clip.videoPath) { ReferencePlayback(clip, progress) }
     else Box(Modifier.fillMaxWidth().height(260.dp).clip(KShape.Control).background(KColors.Surface).padding(16.dp), contentAlignment = Alignment.Center) {
-        Text("영상을 재생할 수 없습니다. 저장 상태를 확인해 주세요.", color = KColors.Soft)
+        Text(lab("영상을 재생할 수 없습니다. 저장 상태를 확인해 주세요.", "Can't play the video. Check storage."), color = KColors.Soft)
     }
-    Text(clip.graphTitle, color = KColors.Soft, fontSize = 13.sp)
+    Text(labCore(clip.graphTitle), color = KColors.Soft, fontSize = 13.sp)
     SignalGraph(clip, playbackMs)
-    Text(if (clip.intervals.isEmpty()) "자동으로 표시한 반복 구간이 없습니다. 영상을 보고 횟수를 확인해 주세요."
-        else "민트 구간은 영상에서 찾은 반복 후보입니다.${if (clip.mismatches.isEmpty()) "" else " 붉은 구간은 센서 피크 재분석과 어긋난 곳입니다."}", color = KColors.Muted, fontSize = 12.sp)
-    Text(if (clip.confirmedCount == null) "10회 했나요?" else "저장한 횟수", color = KColors.White, fontSize = 22.sp)
+    Text(if (clip.intervals.isEmpty()) lab("자동으로 표시한 반복 구간이 없습니다. 영상을 보고 횟수를 확인해 주세요.", "No rep ranges were marked automatically. Watch the video and check the count.")
+        else lab("민트 구간은 영상에서 찾은 반복 후보입니다.${if (clip.mismatches.isEmpty()) "" else " 붉은 구간은 센서 피크 재분석과 어긋난 곳입니다."}", "Mint ranges are rep candidates found in the video.${if (clip.mismatches.isEmpty()) "" else " Red ranges disagree with the sensor peak re-analysis."}"), color = KColors.Muted, fontSize = 12.sp)
+    Text(if (clip.confirmedCount == null) lab("10회 했나요?", "Did you do 10 reps?") else lab("저장한 횟수", "Saved count"), color = KColors.White, fontSize = 22.sp)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         val chosen = clip.confirmedCount
-        listOf((if (chosen == null) "맞습니다" else "10회") to 10, "9회" to 9, "11회" to 11).forEach { (label, count) ->
+        listOf((if (chosen == null) lab("맞습니다", "Yes") else lab("10회", "10")) to 10, lab("9회", "9") to 9, lab("11회", "11") to 11).forEach { (label, count) ->
             ResultAction(label, Modifier.weight(1f), !busy, selected = chosen == count) { answer(count) }
         }
-        ResultAction("기타", Modifier.weight(1f), !busy, selected = chosen != null && chosen !in listOf(9, 10, 11)) { setOther(!other) }
+        ResultAction(lab("기타", "Other"), Modifier.weight(1f), !busy, selected = chosen != null && chosen !in listOf(9, 10, 11)) { setOther(!other) }
     }
     if (other) {
-        OutlinedTextField(number, { setNumber(it.filter(Char::isDigit).take(4)) }, label = { Text("실제 횟수") },
+        OutlinedTextField(number, { setNumber(it.filter(Char::isDigit).take(4)) }, label = { Text(lab("실제 횟수", "Actual reps")) },
             modifier = Modifier.fillMaxWidth(), singleLine = true, shape = KShape.Control,
             colors = OutlinedTextFieldDefaults.colors(focusedTextColor = KColors.White, unfocusedTextColor = KColors.White,
                 cursorColor = KColors.Accent, focusedBorderColor = KColors.Accent, unfocusedBorderColor = KColors.Hairline))
-        ResultAction("횟수 저장", enabled = !busy && number.toIntOrNull() != null) { number.toIntOrNull()?.let(answer) }
+        ResultAction(lab("횟수 저장", "Save count"), enabled = !busy && number.toIntOrNull() != null) { number.toIntOrNull()?.let(answer) }
     }
-    if (clip.message.isNotBlank()) Text(clip.message, color = KColors.Soft, fontSize = 14.sp)
+    if (clip.message.isNotBlank()) Text(labCore(clip.message), color = KColors.Soft, fontSize = 14.sp)
     val mismatch = clip.mismatches.isNotEmpty() || clip.trailingSuspect || clip.confirmedCount != null && (clip.confirmedCount != 10 ||
         clip.watchCount != null && clip.watchCount != clip.confirmedCount)
     if (mismatch) MismatchSection(clip, busy, answerMismatch)
-    ResultAction("반복 구간 직접 표시", enabled = !busy, action = research)
-    if (busy) Text("저장 중…", color = KColors.Muted)
+    ResultAction(lab("반복 구간 직접 표시", "Mark rep ranges yourself"), enabled = !busy, action = research)
+    if (busy) Text(lab("저장 중…", "Saving…"), color = KColors.Muted)
 }
 
 @Composable
 private fun MismatchSection(clip: CapturePlaybackUi, busy: Boolean, answer: (Int, Int, Boolean, Boolean) -> Unit) {
-    Text("영상과 센서 재분석 비교", color = KColors.White, fontSize = 18.sp)
-    Text("구간은 원본 센서의 별도 피크 재분석 결과입니다. 위의 워치 실시간 총횟수와 다른 분석입니다.", color = KColors.Muted, fontSize = 13.sp)
-    if (clip.trailingSuspect) Text("폰 횟수 재분석에서 마지막 후보가 다른 반복보다 느리고 약하게 나왔습니다. 시계를 본 동작인지 영상으로 확인해 주세요. 이 알림은 구간 비교와 별도 분석입니다.",
+    Text(lab("영상과 센서 재분석 비교", "Video vs. sensor re-analysis"), color = KColors.White, fontSize = 18.sp)
+    Text(lab("구간은 원본 센서의 별도 피크 재분석 결과입니다. 위의 워치 실시간 총횟수와 다른 분석입니다.", "Ranges come from a separate peak re-analysis of the raw sensor data, not from the watch's live total above."), color = KColors.Muted, fontSize = 13.sp)
+    if (clip.trailingSuspect) Text(lab("폰 횟수 재분석에서 마지막 후보가 다른 반복보다 느리고 약하게 나왔습니다. 시계를 본 동작인지 영상으로 확인해 주세요. 이 알림은 구간 비교와 별도 분석입니다.", "In the phone re-count the last candidate was slower and weaker than the others. Check in the video whether it was just looking at the watch. This notice is separate from the range comparison."),
         color = KColors.Accent, fontSize = 13.sp)
     when {
-        !clip.watchSpansKnown -> Text("센서 재분석 구간을 영상 시간에 맞출 수 없어 비교 결과는 미확인입니다.", color = KColors.Muted, fontSize = 13.sp)
-        clip.mismatches.isEmpty() -> Text("영상 후보와 센서 피크 재분석이 서로 다르게 찾은 구간이 없습니다. 실제 반복의 정답을 뜻하지는 않습니다.", color = KColors.Muted, fontSize = 13.sp)
+        !clip.watchSpansKnown -> Text(lab("센서 재분석 구간을 영상 시간에 맞출 수 없어 비교 결과는 미확인입니다.", "Sensor ranges can't be aligned to video time, so the comparison is unknown."), color = KColors.Muted, fontSize = 13.sp)
+        clip.mismatches.isEmpty() -> Text(lab("영상 후보와 센서 피크 재분석이 서로 다르게 찾은 구간이 없습니다. 실제 반복의 정답을 뜻하지는 않습니다.", "No range differs between video candidates and sensor peaks. That doesn't make either the true answer."), color = KColors.Muted, fontSize = 13.sp)
         else -> {
-            Text("답은 이 기기에만 저장하고, 반복 라벨로는 쓰지 않습니다.", color = KColors.Muted, fontSize = 12.sp)
+            Text(lab("답은 이 기기에만 저장하고, 반복 라벨로는 쓰지 않습니다.", "Your answers stay on this device and aren't used as rep labels."), color = KColors.Muted, fontSize = 12.sp)
             clip.mismatches.forEach { row ->
                 Column(Modifier.fillMaxWidth().clip(KShape.Control).background(KColors.Surface).padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val range = "%.1f~%.1f초".format(row.startMs / 1000.0, row.endMs / 1000.0)
-                    Text("$range · ${if (row.videoOnly) "영상에서만 찾은 구간" else "센서 피크 재분석에서만 찾은 구간"}", color = KColors.White, fontSize = 15.sp)
-                    Text("이 구간에서 실제로 1회 했나요?", color = KColors.Soft, fontSize = 13.sp)
+                    val range = lab("%.1f~%.1f초", "%.1f–%.1f s").format(row.startMs / 1000.0, row.endMs / 1000.0)
+                    Text(lab("$range · ${if (row.videoOnly) "영상에서만 찾은 구간" else "센서 피크 재분석에서만 찾은 구간"}", "$range · ${if (row.videoOnly) "found only in video" else "found only by sensor peaks"}"), color = KColors.White, fontSize = 15.sp)
+                    Text(lab("이 구간에서 실제로 1회 했나요?", "Did you do one rep in this range?"), color = KColors.Soft, fontSize = 13.sp)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ResultAction("맞습니다", Modifier.weight(1f), !busy, selected = row.answer == true) { answer(row.startMs, row.endMs, row.videoOnly, true) }
-                        ResultAction("아니에요", Modifier.weight(1f), !busy, selected = row.answer == false) { answer(row.startMs, row.endMs, row.videoOnly, false) }
+                        ResultAction(lab("맞습니다", "Yes"), Modifier.weight(1f), !busy, selected = row.answer == true) { answer(row.startMs, row.endMs, row.videoOnly, true) }
+                        ResultAction(lab("아니에요", "No"), Modifier.weight(1f), !busy, selected = row.answer == false) { answer(row.startMs, row.endMs, row.videoOnly, false) }
                     }
                 }
             }
@@ -287,16 +289,16 @@ private fun ReferencePlayback(clip: CapturePlaybackUi, progress: (Int) -> Unit) 
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
-    if (failed) Text("영상을 재생하지 못했습니다. 촬영 자료를 다시 열어 주세요.", color = KColors.Red)
-    Text("%.1f / %.1f초".format(position / 1000.0, clip.endMs / 1000.0), color = KColors.Muted, fontSize = 12.sp)
+    if (failed) Text(lab("영상을 재생하지 못했습니다. 촬영 자료를 다시 열어 주세요.", "Couldn't play the video. Reopen the recording."), color = KColors.Red)
+    Text(lab("%.1f / %.1f초", "%.1f / %.1f s").format(position / 1000.0, clip.endMs / 1000.0), color = KColors.Muted, fontSize = 12.sp)
     clip.intervals.indexOfFirst { position in it.first..it.second }.takeIf { it >= 0 }?.let {
-        Text("${it + 1}회 후보", color = KColors.Accent, fontSize = 13.sp)
+        Text(lab("${it + 1}회 후보", "Candidate ${it + 1}"), color = KColors.Accent, fontSize = 13.sp)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ResultAction(if (playing) "일시정지" else "재생", Modifier.weight(1f), !failed) {
+        ResultAction(if (playing) lab("일시정지", "Pause") else lab("재생", "Play"), Modifier.weight(1f), !failed) {
             playing = !playing; if (playing) player?.start() else player?.pause()
         }
-        ResultAction("처음부터", Modifier.weight(1f)) { player?.seekTo(0) }
+        ResultAction(lab("처음부터", "Restart"), Modifier.weight(1f)) { player?.seekTo(0) }
     }
 }
 

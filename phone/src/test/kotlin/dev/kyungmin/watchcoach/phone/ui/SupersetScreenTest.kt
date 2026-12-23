@@ -38,7 +38,7 @@ import java.io.File
 /** The chain between two exercises, and the workout page that moves on by itself. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w360dp-h800dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w360dp-h800dp-xxhdpi")
 class SupersetScreenTest {
     @get:Rule val compose = createComposeRule()
     @After fun restorePalette() { KTheme.palette = KPalette.Dark }

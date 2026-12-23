@@ -18,7 +18,7 @@ import java.time.Duration
 
 /** New automatic other-arm flow plus recovery of legacy AWAITING snapshots. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "w216dp-h216dp-round-xhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w216dp-h216dp-round-xhdpi")
 @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
 class OneArmDecisionVisibilityReproTest {
     private val app get() = RuntimeEnvironment.getApplication()

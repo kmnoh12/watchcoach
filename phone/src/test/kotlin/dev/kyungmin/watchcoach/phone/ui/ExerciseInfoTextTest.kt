@@ -29,7 +29,7 @@ import org.robolectric.annotation.GraphicsMode
 /** The longest how-to text on a 320 dp phone: nothing cut off and the last caution reachable by scrolling. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w320dp-h640dp-xhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w320dp-h640dp-xhdpi")
 class ExerciseInfoTextTest {
     @get:Rule
     val compose = createComposeRule()

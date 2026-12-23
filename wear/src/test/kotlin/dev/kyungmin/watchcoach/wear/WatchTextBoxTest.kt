@@ -113,6 +113,6 @@ class WatchTextBoxTest {
         result.finish()
     }
 
-    @Config(sdk = [34], qualifiers = "w216dp-h216dp-round-xhdpi") @Test fun atXhdpi() = check(432)
-    @Config(sdk = [34], qualifiers = "w216dp-h216dp-round-xxhdpi") @Test fun atXxhdpi() = check(648)
+    @Config(sdk = [34], qualifiers = "ko-rKR-w216dp-h216dp-round-xhdpi") @Test fun atXhdpi() = check(432)
+    @Config(sdk = [34], qualifiers = "ko-rKR-w216dp-h216dp-round-xxhdpi") @Test fun atXxhdpi() = check(648)
 }

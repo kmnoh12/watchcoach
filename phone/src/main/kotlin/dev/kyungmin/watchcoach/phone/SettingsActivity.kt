@@ -34,8 +34,8 @@ class SettingsActivity : ComponentActivity() {
                 }
             }
             Toast.makeText(this@SettingsActivity,
-                if (saved.isSuccess) "오류 기록 저장 완료. 저장한 ZIP 파일을 채팅에 첨부해 주세요."
-                else "오류 기록 저장 실패. 저장 위치를 바꿔 다시 시도해 주세요.", Toast.LENGTH_LONG).show()
+                if (saved.isSuccess) getString(R.string.settings_error_saved)
+                else getString(R.string.settings_error_save_failed), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -50,12 +50,16 @@ class SettingsActivity : ComponentActivity() {
                 }
             }
             Toast.makeText(this@SettingsActivity,
-                saved.getOrNull()?.let { "센서 기록 ${it}개 저장 완료. 저장한 ZIP 파일을 채팅에 첨부해 주세요." }
-                    ?: "센서 기록 저장 실패. 저장 위치를 바꿔 다시 시도해 주세요.", Toast.LENGTH_LONG).show()
+                saved.getOrNull()?.let { getString(R.string.settings_sensor_saved, it) }
+                    ?: getString(R.string.settings_sensor_save_failed), Toast.LENGTH_LONG).show()
         }
     }
 
-    private fun saveFailed() = Toast.makeText(this, "설정 저장 실패. 다시 시도해 주세요.", Toast.LENGTH_LONG).show()
+    private fun saveFailed() = Toast.makeText(this, getString(R.string.settings_save_failed), Toast.LENGTH_LONG).show()
+
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -72,6 +76,7 @@ class SettingsActivity : ComponentActivity() {
         }
         setContent {
             val overlays = remember { OverlayState() }
+            var language by remember { mutableStateOf(AppLanguage.choice(this@SettingsActivity)) }
             var restSeconds by remember { mutableStateOf(RestMuscleGroup.entries.associateWith {
                 DefaultRestSetting.seconds(this@SettingsActivity, it)
             }) }
@@ -79,6 +84,34 @@ class SettingsActivity : ComponentActivity() {
                 SettingsScreen(
                     actions = actions,
                     progression = progression,
+                    languageLabel = AppLanguage.displayLabel(this@SettingsActivity, language),
+                    onLanguageClick = {
+                        overlays.show(Overlay(true) { dismiss ->
+                            dev.kyungmin.watchcoach.phone.ui.KeyedChoiceSheet(
+                                title = getString(R.string.lang_setting_title),
+                                items = AppLanguageChoice.entries.map { option ->
+                                    dev.kyungmin.watchcoach.phone.ui.ChoiceOption(
+                                        option,
+                                        AppLanguage.displayLabel(this@SettingsActivity, option),
+                                    )
+                                },
+                                selected = language,
+                            ) { next ->
+                                if (next == language) {
+                                    dismiss()
+                                    return@KeyedChoiceSheet
+                                }
+                                if (AppLanguage.choose(this@SettingsActivity, next)) {
+                                    language = next
+                                    dismiss()
+                                    runCatching { PhoneWearBridge(applicationContext).sendHeartbeat() }
+                                    recreate()
+                                } else {
+                                    saveFailed()
+                                }
+                            }
+                        })
+                    },
                     personalization = PersonalizationSetting.isEnabled(this@SettingsActivity),
                     onPersonalizationChange = { on ->
                         PersonalizationSetting.setEnabled(this@SettingsActivity, on).also { saved ->
@@ -94,12 +127,11 @@ class SettingsActivity : ComponentActivity() {
                     restSeconds = restSeconds,
                     onRestClick = { group ->
                         overlays.show(Overlay(true) { dismiss ->
-                            ChoiceSheet(
-                                title = "${group.label} 기본 휴식 시간",
-                                items = DefaultRestSetting.choices.map { "${it}초" to "" },
-                                selected = "${restSeconds.getValue(group)}초",
-                            ) { value ->
-                                val seconds = value.removeSuffix("초").toInt()
+                            dev.kyungmin.watchcoach.phone.ui.KeyedChoiceSheet(
+                                title = getString(R.string.settings_default_rest_group, group.localizedLabel(this@SettingsActivity)),
+                                items = DefaultRestSetting.choices.map { dev.kyungmin.watchcoach.phone.ui.ChoiceOption(it, getString(R.string.unit_sec_format, it)) },
+                                selected = restSeconds.getValue(group),
+                            ) { seconds ->
                                 if (DefaultRestSetting.save(this@SettingsActivity, group, seconds)) {
                                     restSeconds = restSeconds + (group to seconds)
                                     dismiss()

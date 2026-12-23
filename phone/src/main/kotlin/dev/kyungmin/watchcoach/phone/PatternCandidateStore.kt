@@ -336,7 +336,7 @@ class PatternCandidateStore(private val context: Context) {
     fun verifyAdoptionEvidence(candidateId: String, evidence: PatternValidationEvidence,
         requireBaselineHash: Boolean = false): Result<PatternCandidate> = synchronized(lock) {
         runCatching {
-            require(evidence.safetyVersion == 1) { "보정 안전 검증을 다시 진행해 주세요" }
+            require(evidence.safetyVersion == 1) { lab("보정 안전 검증을 다시 진행해 주세요", "Run the calibration safety check again") }
             val candidate = load(candidateId).getOrThrow()
             checkCurrentSources(candidate.profile)
             verifyReplaySafety(candidate.profile)
@@ -387,7 +387,7 @@ class PatternCandidateStore(private val context: Context) {
             HeldOutPatternSet(set, count, ExerciseTrackingProfiles.resolve(set.exerciseId))
         }
         val safety = PatternRegressionValidation.compare(PatternRuntimeProfile.from(profile), null, material).getOrThrow()
-        require(safety.passed) { "일반 검출기보다 나빠지는 보정은 적용하지 않습니다: ${safety.failures.joinToString()}" }
+        require(safety.passed) { lab("일반 검출기보다 나빠지는 보정은 적용하지 않습니다: ${safety.failures.joinToString()}", "A calibration that does worse than the default detector is not applied: ${safety.failures.joinToString()}") }
     }
 
     private fun validationMaterialDigest(candidate: PatternCandidate): String {

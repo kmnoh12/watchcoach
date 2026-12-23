@@ -49,10 +49,10 @@ internal fun bulkCompleted(current: WorkoutSnapshot, asked: List<BulkCount>, cou
 }
 
 /** The editor's row for the second side of a finished one-side set; null when that side was not done. */
-internal fun otherSideEditRow(set: PlannedSetSnapshot): RecordEditRow? {
+internal fun otherSideEditRow(set: PlannedSetSnapshot, label: String = "반대쪽", name: String = set.exerciseName.ifBlank { set.exerciseId }): RecordEditRow? {
     val side = set.unilateral?.takeIf { it.stage == UnilateralStage.BOTH_COMPLETE } ?: return null
     // Without a measured first side its stored counts are only the target, so nothing is shown as if it had been counted.
     val placeholder = side.watchRepSource == SetRepSource.ESTIMATED && side.otherReps == side.watchReps
-    return RecordEditRow(set.exerciseIndex, set.setIndex, set.exerciseName.ifBlank { set.exerciseId }, "반대쪽",
+    return RecordEditRow(set.exerciseIndex, set.setIndex, name, label,
         showsWeight = false, weight = "", reps = if (placeholder) "" else side.otherReps?.toString().orEmpty(), otherSide = true)
 }

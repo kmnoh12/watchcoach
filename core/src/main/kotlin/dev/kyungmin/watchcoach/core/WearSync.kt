@@ -253,17 +253,38 @@ object WearSync {
 
     fun hello(device: String): String = listOf("1", device, System.currentTimeMillis()).joinToString("|")
 
-    /** [detectors] (field 4) are the detector changes this phone knows ([DetectorCompatibility]); older watches stop at field 3. */
-    fun heartbeat(device: String, compactRest: Boolean = false, detectors: Set<String> = emptySet()): String =
-        listOf("1", device, System.currentTimeMillis()).joinToString("|") +
-            (if (compactRest) "|COMPACT_REST_V1" else if (detectors.isNotEmpty()) "|" else "") +
-            if (detectors.isNotEmpty()) "|" + detectors.sorted().joinToString(",") else ""
+    /**
+     * [detectors] (field 4) are the detector changes this phone knows ([DetectorCompatibility]);
+     * [languageTag] (field 5) is the phone's effective app language tag (e.g. "en", "de", "pt-BR").
+     * Older watches stop reading at field 3 or 4 and safely ignore extra fields.
+     */
+    fun heartbeat(
+        device: String,
+        compactRest: Boolean = false,
+        detectors: Set<String> = emptySet(),
+        languageTag: String = "",
+    ): String {
+        val base = listOf("1", device, System.currentTimeMillis()).joinToString("|")
+        if (!compactRest && detectors.isEmpty() && languageTag.isBlank()) return base
+        val f3 = if (compactRest) "COMPACT_REST_V1" else ""
+        val f4 = detectors.sorted().joinToString(",")
+        return if (languageTag.isNotBlank()) "$base|$f3|$f4|${languageTag.trim()}"
+        else if (f4.isNotEmpty()) "$base|$f3|$f4"
+        else "$base|$f3"
+    }
 
     /** Null when this is not a phone's heartbeat; empty for a phone from before changes were announced. */
     fun phoneDetectors(heartbeat: String): Set<String>? {
         val fields = parse(heartbeat)
         if (fields.getOrNull(0) != "1" || fields.getOrNull(1) != "phone") return null
         return fields.getOrNull(4).orEmpty().split(',').filter { it.isNotBlank() }.toSet()
+    }
+
+    /** Phone's effective app language tag from field 5 of its heartbeat, or null when absent/older phone. */
+    fun phoneLanguage(heartbeat: String): String? {
+        val fields = parse(heartbeat)
+        if (fields.getOrNull(0) != "1" || fields.getOrNull(1) != "phone") return null
+        return fields.getOrNull(5)?.trim()?.takeIf { it.isNotEmpty() }
     }
 
     fun supportsCompactRest(heartbeat: String): Boolean {

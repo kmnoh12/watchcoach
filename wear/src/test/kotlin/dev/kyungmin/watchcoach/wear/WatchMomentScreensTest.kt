@@ -23,7 +23,7 @@ import java.time.Duration
 /** Screens 3, 7-12 rendered from real state broadcasts, plus the transitions between them. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w216dp-h216dp-round-xhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w216dp-h216dp-round-xhdpi")
 class WatchMomentScreensTest {
     private val app get() = RuntimeEnvironment.getApplication()
     private fun descendants(view: View): List<View> = listOf(view) + if (view is ViewGroup)

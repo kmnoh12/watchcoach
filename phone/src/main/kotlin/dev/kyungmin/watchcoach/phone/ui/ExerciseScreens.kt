@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import dev.kyungmin.watchcoach.phone.R
 
 class ExerciseInfoUi(
     val name: String,
@@ -88,10 +90,10 @@ fun ExerciseInfoScreen(
         Text(info.muscles, color = KColors.Muted, fontSize = 13.sp)
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth()) {
-            listOf("설명", "나의 기록", "통계").forEachIndexed { index, title ->
+            listOf(R.string.ex_info_tab_desc, R.string.ex_info_tab_record, R.string.ex_info_tab_stats).forEachIndexed { index, titleRes ->
                 val color by animateColorAsState(if (index == tab) KColors.Accent else KColors.White, Motion.ui(), label = "infoTab")
                 Text(
-                    title, color = color, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
+                    stringResource(titleRes), color = color, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
                     modifier = Modifier.weight(1f).pressable { tab = index }.padding(vertical = 12.dp),
                 )
             }
@@ -117,7 +119,7 @@ fun ExerciseInfoScreen(
                         MetricGrid(info.stats)
                         if (info.analysisNote.isNotBlank()) {
                             Spacer(Modifier.height(20.dp))
-                            Text("분석 메모", color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                            Text(stringResource(R.string.ex_info_analysis_note), color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                             Spacer(Modifier.height(8.dp))
                             InfoText(info.analysisNote)
                         }
@@ -177,19 +179,25 @@ fun ExerciseRecordScreen(record: ExerciseRecordUi, back: () -> Unit, openInfo: (
         Text(record.muscles, color = KColors.Muted, fontSize = 14.sp)
         Spacer(Modifier.height(12.dp))
         Row {
-            Text(if (record.hold) "목표 ${record.targetTotal}초" else "횟수 ${record.targetTotal}회", color = KColors.Accent, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+            Text(
+                stringResource(if (record.hold) R.string.ex_record_target_sec else R.string.ex_record_target_reps, record.targetTotal),
+                color = KColors.Accent, fontSize = 18.sp, fontWeight = FontWeight.Medium,
+            )
             Spacer(Modifier.width(22.dp))
-            Text("${record.performed}${if (record.hold) "초" else "회"}", color = KColors.Muted, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+            Text(
+                stringResource(if (record.hold) R.string.unit_sec_format else R.string.unit_reps_format, record.performed),
+                color = KColors.Muted, fontSize = 18.sp, fontWeight = FontWeight.Medium,
+            )
         }
         Spacer(Modifier.height(22.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) { KIcon(KIcon.Forward, KColors.Muted, size = 18.dp); Spacer(Modifier.width(6.dp)); Text("메모", color = KColors.White, fontSize = 17.sp, fontWeight = FontWeight.Medium) }
+        Row(verticalAlignment = Alignment.CenterVertically) { KIcon(KIcon.Forward, KColors.Muted, size = 18.dp); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.label_memo), color = KColors.White, fontSize = 17.sp, fontWeight = FontWeight.Medium) }
         Spacer(Modifier.height(12.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) { KIcon(KIcon.Forward, KColors.Muted, size = 18.dp); Spacer(Modifier.width(6.dp)); Text("기록", color = KColors.White, fontSize = 17.sp, fontWeight = FontWeight.Medium) }
+        Row(verticalAlignment = Alignment.CenterVertically) { KIcon(KIcon.Forward, KColors.Muted, size = 18.dp); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.label_record), color = KColors.White, fontSize = 17.sp, fontWeight = FontWeight.Medium) }
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("세트", color = KColors.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-            Text(if (record.hold) "시간" else "회", color = KColors.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-            Text("완료", color = KColors.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.col_set), color = KColors.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            Text(stringResource(if (record.hold) R.string.col_time else R.string.col_reps), color = KColors.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.col_done), color = KColors.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             Box(Modifier.width(42.dp), contentAlignment = Alignment.Center) { KIcon(KIcon.Dots, KColors.Muted, size = 20.dp) }
         }
         record.sets.forEach { set ->
@@ -202,18 +210,23 @@ fun ExerciseRecordScreen(record: ExerciseRecordUi, back: () -> Unit, openInfo: (
         }
         Spacer(Modifier.height(18.dp))
         Row(Modifier.fillMaxWidth().height(54.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) { KIcon(KIcon.Plus, KColors.Accent, size = 18.dp); Spacer(Modifier.width(6.dp)); Text("세트 추가", color = KColors.Accent, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) { KIcon(KIcon.Minus, KColors.Soft, size = 18.dp); Spacer(Modifier.width(6.dp)); Text("세트 삭제", color = KColors.Soft, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) { KIcon(KIcon.Plus, KColors.Accent, size = 18.dp); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.action_add_set), color = KColors.Accent, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) { KIcon(KIcon.Minus, KColors.Soft, size = 18.dp); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.action_remove_set), color = KColors.Soft, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
         }
         Spacer(Modifier.height(28.dp))
-        Text("현재 기록", color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+        Text(stringResource(R.string.ex_record_current), color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(12.dp))
-        MetricGrid(if (record.hold) listOf(dev.kyungmin.watchcoach.core.HoldExercise.time(record.performed) to "누적 시간",
-            dev.kyungmin.watchcoach.core.HoldExercise.time(record.targetTotal) to "목표 시간")
-            else listOf("${record.performed}회" to "최대 반복", "${record.performed}회" to "총 반복"))
+        val repCount = stringResource(R.string.unit_reps_format, record.performed)
+        MetricGrid(if (record.hold) listOf(
+            dev.kyungmin.watchcoach.core.HoldExercise.time(record.performed) to stringResource(R.string.ex_record_total_time),
+            dev.kyungmin.watchcoach.core.HoldExercise.time(record.targetTotal) to stringResource(R.string.ex_record_target_time),
+        ) else listOf(
+            repCount to stringResource(R.string.ex_record_max_reps),
+            repCount to stringResource(R.string.ex_record_total_reps),
+        ))
         if (record.recent.isNotEmpty()) {
             Spacer(Modifier.height(28.dp))
-            Text("최근 기록", color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+            Text(stringResource(R.string.ex_record_recent), color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(12.dp))
             Row(Modifier.horizontalScroll(rememberScrollState())) {
                 record.recent.forEach { log ->
@@ -228,10 +241,10 @@ fun ExerciseRecordScreen(record: ExerciseRecordUi, back: () -> Unit, openInfo: (
         }
         if (record.best.isNotEmpty()) {
             Spacer(Modifier.height(28.dp))
-            SectionCard("최고 기록", record.best)
+            SectionCard(stringResource(R.string.ex_record_best), record.best)
         }
         Spacer(Modifier.height(26.dp))
-        Text("휴식 시간", color = KColors.Accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-        Text("${record.restSeconds}초", color = KColors.White, fontSize = 32.sp, fontWeight = FontWeight.Medium)
+        Text(stringResource(R.string.label_rest_time), color = KColors.Accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        Text(stringResource(R.string.unit_sec_format, record.restSeconds), color = KColors.White, fontSize = 32.sp, fontWeight = FontWeight.Medium)
     }
 }

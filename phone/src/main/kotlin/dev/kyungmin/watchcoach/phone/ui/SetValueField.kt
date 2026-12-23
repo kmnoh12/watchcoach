@@ -28,15 +28,17 @@ import kotlinx.coroutines.awaitCancellation
 object SetValueEdit {
     private const val MAX_LENGTH = 6
     private val Whole = Regex("\\d*")
-    private val Decimal = Regex("\\d*\\.?\\d*")
+    private val Decimal = Regex("\\d*[.,]?\\d*")
 
     fun selectAll(text: String) = TextFieldValue(text, TextRange(0, text.length))
+
+    private fun isDecimalSep(c: Char) = c == '.' || c == ','
 
     fun type(value: TextFieldValue, c: Char): TextFieldValue {
         val start = value.selection.min
         val base = value.text.removeRange(start, value.selection.max)
-        if (c == '.' && '.' in base) return value
-        if (base == "0" && start == 1 && c != '.') return TextFieldValue(c.toString(), TextRange(1))
+        if (isDecimalSep(c) && ('.' in base || ',' in base)) return value
+        if (base == "0" && start == 1 && !isDecimalSep(c)) return TextFieldValue(c.toString(), TextRange(1))
         val next = base.substring(0, start) + c + base.substring(start)
         return if (next.length > MAX_LENGTH) value else TextFieldValue(next, TextRange(start + 1))
     }

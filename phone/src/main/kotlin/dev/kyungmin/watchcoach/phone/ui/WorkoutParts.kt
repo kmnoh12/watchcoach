@@ -47,11 +47,15 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import dev.kyungmin.watchcoach.phone.LocaleFormat
+import dev.kyungmin.watchcoach.phone.R
 
 /** Number whose changed characters roll vertically (like a flip counter). */
 @Composable
@@ -123,9 +127,10 @@ fun PageDots(names: List<String>, current: Int, modifier: Modifier = Modifier, o
             names.forEachIndexed { i, name ->
                 val width by animateDpAsState(if (i == current) 16.dp else 5.dp, tween(Motion.PAGE_MS, easing = Motion.UiEasing), label = "dot")
                 val color by animateColorAsState(if (i == current) KColors.Graphic else KColors.Faint, Motion.ui(), label = "dotColor")
+                val dotCd = stringResource(R.string.cd_exercise_dot, i + 1, name)
                 Box(
                     Modifier.width(width + gap * 2).height(26.dp)
-                        .semantics { contentDescription = "${i + 1}번째 운동 $name"; selected = i == current }
+                        .semantics { contentDescription = dotCd; selected = i == current }
                         .tapClickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(i) },
                     contentAlignment = Alignment.Center,
                 ) { Box(Modifier.width(width).height(5.dp).clip(RoundedCornerShape(3.dp)).background(color)) }
@@ -170,6 +175,8 @@ fun RestRing(fraction: () -> Float, diameter: Dp, stroke: Dp, modifier: Modifier
 /** Today's volume against the plan: rolling number plus a thin progress track. */
 @Composable
 fun VolumeBar(done: Int, target: Int, unit: String, lastVolume: Int? = null, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val locale = LocaleFormat.activeLocale(context)
     val fraction by animateFloatAsState(
         if (target > 0) (done.toFloat() / target).coerceIn(0f, 1f) else 0f,
         Motion.panel(),
@@ -177,13 +184,13 @@ fun VolumeBar(done: Int, target: Int, unit: String, lastVolume: Int? = null, mod
     )
     Column(modifier) {
         Row(verticalAlignment = Alignment.Bottom) {
-            Text("볼륨 ", color = KColors.Muted, fontSize = 13.sp)
-            FlipText("%,d".format(done), 15.sp, if (done > 0) KColors.White else KColors.Muted)
-            Text(" / %,d%s".format(target, unit), color = KColors.Muted, fontSize = 13.sp)
+            Text(stringResource(R.string.workout_volume_prefix), color = KColors.Muted, fontSize = 13.sp)
+            FlipText(LocaleFormat.formatInteger(done.toLong(), locale), 15.sp, if (done > 0) KColors.White else KColors.Muted)
+            Text(" / ${LocaleFormat.formatInteger(target.toLong(), locale)}$unit", color = KColors.Muted, fontSize = 13.sp)
             if (lastVolume != null && lastVolume > 0) {
                 Spacer(Modifier.weight(1f))
                 Text(
-                    "지난번 %,d%s".format(lastVolume, unit),
+                    stringResource(R.string.workout_last_volume, LocaleFormat.formatInteger(lastVolume.toLong(), locale), unit),
                     color = if (done > lastVolume) KColors.Sage else KColors.Muted,
                     fontSize = 12.sp,
                 )

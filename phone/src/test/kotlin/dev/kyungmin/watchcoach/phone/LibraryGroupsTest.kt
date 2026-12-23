@@ -39,6 +39,19 @@ class LibraryGroupsTest {
         assertEquals("디클라인", name("바벨 벤치 프레스", "decline_barbell_bench_press"))
         assertEquals("인클라인 핀식", name("체스트 프레스", "incline_machine_chest_press_pin"))
         assertEquals("하이", name("케이블 플라이", "cable_fly_high"))
+
+        // Non-Korean locales keep the full localized name intact without Korean word stripping.
+        val flat = WorkoutData.catalog.single { it.id == "flat_bench" }
+        assertEquals("Barbell Bench Press", LibraryGroups.shortName("바벨 벤치 프레스", flat, "Barbell Bench Press", isKorean = false))
+        assertEquals("Bankdrücken", LibraryGroups.shortName("바벨 벤치 프레스", flat, "Bankdrücken", isKorean = false))
+
+        // Every library group across every body part has an ASCII code key.
+        val ascii = Regex("^[a-z0-9_]+$")
+        for (body in ExerciseTaxonomy.bodyOrder) {
+            for (group in rows(body).second) {
+                assertTrue("Non-ASCII group key: ${group.key} for ${group.title}", ascii.matches(group.key))
+            }
+        }
     }
 
     private val today = 20_000L

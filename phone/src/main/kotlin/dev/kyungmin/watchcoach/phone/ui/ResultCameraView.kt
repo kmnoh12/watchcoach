@@ -1,5 +1,6 @@
 package dev.kyungmin.watchcoach.phone.ui
 
+import dev.kyungmin.watchcoach.phone.R
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.*
@@ -103,7 +104,7 @@ internal class ResultCameraView(context: Context, private val owner: LifecycleOw
                 focusAt = 0L
                 camera = p.bindToLifecycle(owner, if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA, group)
                 limitFps(!opening)
-            }.onFailure { toast("카메라 열기 실패") }
+            }.onFailure { toast(context.getString(R.string.result_camera_open_failed)) }
         }, main)
     }
 
@@ -233,7 +234,7 @@ internal class ResultCameraView(context: Context, private val owner: LifecycleOw
             val safeHeight = sw * safeRatio
             val safe = RectF(f.left, f.centerY() - safeHeight / 2, f.right, f.centerY() + safeHeight / 2)
             updateTones(image, safe)
-            RecordBitmapRenderer().draw(canvas, safe, presentation, tones, controls)
+            RecordBitmapRenderer(context).draw(canvas, safe, presentation, tones, controls)
         }
         val elapsed = SystemClock.uptimeMillis() - flashAt
         if (elapsed in 0..300 && flashAt != 0L) canvas.drawColor(Color.argb((204 * if (elapsed < 45) elapsed / 45f else (300 - elapsed) / 255f).toInt().coerceIn(0, 255), 255, 255, 255))
@@ -298,7 +299,7 @@ internal class ResultCameraView(context: Context, private val owner: LifecycleOw
         if (now - toneSampleAt > 333) {
             toneSampleAt = now
             val bitmap = sample ?: return
-            val areas = RecordBitmapRenderer().regions(safe, presentation ?: return)
+            val areas = RecordBitmapRenderer(context).regions(safe, presentation ?: return)
             val nextTones = FloatArray(3)
             areas.forEachIndexed { i, area ->
                 var sum = 0.0; var n = 0
@@ -376,7 +377,7 @@ internal class ResultCameraView(context: Context, private val owner: LifecycleOw
             paint.style=Paint.Style.FILL; c.drawPath(clipPath,paint)
             paint.style=Paint.Style.FILL
             taps += closeRect to { if (!exporting) { performTapHaptic(); photo?.recycle();photo=null;photoSaved=false;sampleAt=0;invalidate() } }
-            listOf("사진 저장","인스타 스토리","카카오톡","더보기").forEachIndexed { i,label ->
+            listOf(context.getString(R.string.result_camera_save),context.getString(R.string.result_instagram),context.getString(R.string.result_kakao),context.getString(R.string.result_more)).forEachIndexed { i,label ->
                 val x=width*(i+.5f)/4
                 val pop = curve.getInterpolation(((SystemClock.uptimeMillis()-shotAt-i*30)/280f).coerceIn(0f,1f))
                 val actionY = cy+10*d*(1-pop)
@@ -544,9 +545,9 @@ internal class ResultCameraView(context: Context, private val owner: LifecycleOw
                     normalized
                 }
                 image.close()
-                main.execute { taking=false; result.onSuccess { if(released) it.recycle() else { photo?.recycle(); photo=it; photoSaved=false;shotAt=SystemClock.uptimeMillis();sampleAt=0; galleryThumb?.recycle();galleryThumb=thumbnail(it);flashAt=SystemClock.uptimeMillis();invalidate() } }.onFailure { toast("촬영 실패") } }
+                main.execute { taking=false; result.onSuccess { if(released) it.recycle() else { photo?.recycle(); photo=it; photoSaved=false;shotAt=SystemClock.uptimeMillis();sampleAt=0; galleryThumb?.recycle();galleryThumb=thumbnail(it);flashAt=SystemClock.uptimeMillis();invalidate() } }.onFailure { toast(context.getString(R.string.result_camera_shot_failed)) } }
             }
-            override fun onError(exception: ImageCaptureException) { main.execute { taking=false;toast("촬영 실패") } }
+            override fun onError(exception: ImageCaptureException) { main.execute { taking=false;toast(context.getString(R.string.result_camera_shot_failed)) } }
         })
     }
     fun importPhoto(bitmap: Bitmap) { photo?.recycle(); photo=normalize(bitmap);photoSaved=false;shotAt=SystemClock.uptimeMillis();sampleAt=0; galleryThumb?.recycle();galleryThumb=thumbnail(photo!!);if(photo !== bitmap) bitmap.recycle(); invalidate() }
@@ -578,7 +579,7 @@ internal class ResultCameraView(context: Context, private val owner: LifecycleOw
                 // Same percentages and safe rectangle as the live drawing; sample each exported block locally.
                 val safe=RectF(0f,(outH-safeH)/2,outW.toFloat(),(outH+safeH)/2)
                 val colors=FloatArray(3)
-                val renderer=RecordBitmapRenderer()
+                val renderer=RecordBitmapRenderer(context)
                 renderer.regions(safe,data).forEachIndexed { i,r ->
                     var sum=0.0;var n=0
                     for(y in r.top.toInt().coerceAtLeast(0) until r.bottom.toInt().coerceAtMost(outH) step 8)
@@ -595,18 +596,18 @@ internal class ResultCameraView(context: Context, private val owner: LifecycleOw
             main.execute {
                 if (released) { rendered.getOrNull()?.recycle(); return@execute }
                 rendered.onSuccess { bitmap ->
-                    if(target==0) worker.execute { val ok=ResultImageExport.save(context,bitmap,data.title);bitmap.recycle();main.execute {exporting=false;if(ok)photoSaved=true;toast(if(ok) "갤러리에 저장됨" else "사진 저장 실패")} }
+                    if(target==0) worker.execute { val ok=ResultImageExport.save(context,bitmap,data.title);bitmap.recycle();main.execute {exporting=false;if(ok)photoSaved=true;toast(if(ok) context.getString(R.string.result_gallery_saved) else context.getString(R.string.result_photo_save_failed))} }
                     else worker.execute {
                         val ok=ResultImageExport.share(context,bitmap,data.title,when(target){1->"com.instagram.android";2->"com.kakao.talk";else->null},target==1)
-                        bitmap.recycle(); main.execute { exporting=false; if(!ok)toast("공유 앱 열기 실패") }
+                        bitmap.recycle(); main.execute { exporting=false; if(!ok)toast(context.getString(R.string.result_share_failed)) }
                     }
-                }.onFailure { exporting=false;toast("이미지 생성 실패") }
+                }.onFailure { exporting=false;toast(context.getString(R.string.result_image_failed)) }
             }
         }
     }
     private fun toast(message: String) = Toast.makeText(context,message,Toast.LENGTH_SHORT).show()
 
-    private class RecordBitmapRenderer {
+    private class RecordBitmapRenderer(private val context: Context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         fun regions(safe: RectF, data: ResultPresentation): List<RectF> {
             val u=safe.width()/100
@@ -615,10 +616,10 @@ internal class ResultCameraView(context: Context, private val owner: LifecycleOw
                 return paint.measureText(value)
             }
             val headWidth=maxOf(width("${data.photoDate} · ${data.title}",2.8f),
-                width("${data.minutes}",11.8f)+width("분",4.6f)+.5f*u,
-                width("${data.volume}kg · ${data.setCount}세트",3.1f),width(data.photoSummary,2.8f)+3.6f*u)
+                width("${data.minutes}",11.8f)+width(context.getString(R.string.unit_min_short),4.6f)+.5f*u,
+                width(context.getString(R.string.result_photo_volume_sets, data.volume, data.setCount),3.1f),width(data.photoSummary(context),2.8f)+3.6f*u)
             val markWidth=width("WATCHCOACH",2.6f)
-            val listWidth=data.exercises.maxOfOrNull { width("${it.name} · ${it.sets.size}세트",3.1f) } ?: 0f
+            val listWidth=data.exercises.maxOfOrNull { width(context.getString(R.string.result_photo_exercise_sets, it.name, it.sets.size),3.1f) } ?: 0f
             return listOf(RectF(safe.left+4.2f*u,safe.top+4*u,safe.left+4.2f*u+headWidth,safe.top+32.58f*u),
                 RectF(safe.right-3.6f*u-markWidth,safe.top+4.2f*u,safe.right-3.6f*u,safe.top+7.84f*u),
                 RectF(safe.right-4.2f*u-listWidth,safe.bottom-3.6f*u-data.exercises.size*4.805f*u,safe.right-4.2f*u,safe.bottom-3.6f*u))
@@ -636,16 +637,16 @@ internal class ResultCameraView(context: Context, private val owner: LifecycleOw
         text(c, "${data.minutes}", x, y+4.92f*u, 11.8f*u, ink(colors[0]), true, opacity = opacity)
         paint.textSize = 11.8f*u; paint.typeface = Typeface.DEFAULT_BOLD
         val numWidth = paint.measureText("${data.minutes}")
-        text(c, "분", x+numWidth+.5f*u, y+10.8f*u, 4.6f*u, ink(colors[0]), true, opacity = opacity)
-        text(c, "${data.volume}kg · ${data.setCount}세트", x, y+17.72f*u, 3.1f*u, ink(colors[0]), true, opacity = opacity)
+        text(c, context.getString(R.string.unit_min_short), x+numWidth+.5f*u, y+10.8f*u, 4.6f*u, ink(colors[0]), true, opacity = opacity)
+        text(c, context.getString(R.string.result_photo_volume_sets, data.volume, data.setCount), x, y+17.72f*u, 3.1f*u, ink(colors[0]), true, opacity = opacity)
         paint.textSize = 2.8f*u; paint.typeface = Typeface.DEFAULT_BOLD
-        val badge = RectF(x, y+23.66f*u, x+paint.measureText(data.photoSummary)+3.6f*u, y+28.58f*u)
+        val badge = RectF(x, y+23.66f*u, x+paint.measureText(data.photoSummary(context))+3.6f*u, y+28.58f*u)
         paint.color = Color.rgb(99,214,222); paint.alpha = (255*opacity).toInt(); c.drawRoundRect(badge, u, u, paint)
-        text(c, data.photoSummary, x+1.8f*u, badge.top+.5f*u, 2.8f*u, Color.rgb(11,11,10), true, opacity = opacity)
+        text(c, data.photoSummary(context), x+1.8f*u, badge.top+.5f*u, 2.8f*u, Color.rgb(11,11,10), true, opacity = opacity)
         text(c, "WATCHCOACH", safe.right-3.6f*u, y+.2f*u, 2.6f*u, ink(colors[1]), true, true, opacity*.85f)
         val line = 3.1f*u*1.55f
         data.exercises.forEachIndexed { i,e ->
-            text(c, "${e.name} · ${e.sets.size}세트", safe.right-4.2f*u, safe.bottom-3.6f*u-line*(data.exercises.size-i), 3.1f*u, ink(colors[2]), true, true, opacity)
+            text(c, context.getString(R.string.result_photo_exercise_sets, e.name, e.sets.size), safe.right-4.2f*u, safe.bottom-3.6f*u-line*(data.exercises.size-i), 3.1f*u, ink(colors[2]), true, true, opacity)
         }
     }
     }
