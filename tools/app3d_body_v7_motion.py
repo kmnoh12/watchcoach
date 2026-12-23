@@ -510,6 +510,12 @@ def preacher_arms(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def bench_under_hips(rig, c, acts, P, S, info):
+    """the bench moves 22 cm towards the feet so it carries the hips as well as the head"""
+    c.rigid([i for i, r in enumerate(c.recs) if len(r["pos"]) == 1], [i for i, x in enumerate(c.objs) if len(x[2]) == 1], np.eye(3), [0, -.22, 0])
+    return P, S, info
+
+
 MOTIONS = {
     "pec_deck~m=reverse": start_late(.08),                                 # the arms start just clear of the chest pad
     "snatch": snatch_past_knees,
@@ -537,4 +543,5 @@ MOTIONS = {
     "wrist_curl": forearms_stay,
     "reverse_wrist_curl": forearms_stay,
     "preacher_curl_dumbbell": preacher_arms,
+    "rolling_triceps_extension": bench_under_hips,
 }
