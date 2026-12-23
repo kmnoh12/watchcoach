@@ -597,6 +597,15 @@ def fit_free(rig, c, acts, P, S, info, bo, bn, log, limit=.045):
             q = frames(S, info)
             return deep(c.part(i) if held else part, q)[0], q
         best = (d0, 0., Q)
+        if mat:                                                             # flat: lie exactly as high as the V5 body lay
+            use = ("trunk", "head", "arm") if whole else ("leg",)
+            low = lambda body, X: min(body.sample(x)[0][np.isin(body.sample(x)[2], use), 2].min() for x in X)
+            m = min(low(bo, P[fs]) - low(bn, Q), limit)
+            if m > .002:
+                d, q = apply(m)
+                Q = q
+                log.append((n, "lifted", round(m * 1000, 1), "depth", round(d0 * 1000, 1), "->", round(d * 1000, 1), "was", round(old * 1000, 1)))
+            continue
         for m in np.arange(.004, limit + .001, .004):
             d, q = apply(m)
             if d < best[0] - .0005:
