@@ -16,6 +16,10 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
+import org.junit.After
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.kyungmin.watchcoach.core.*
@@ -37,6 +41,7 @@ import java.io.File
 @Config(sdk = [34], qualifiers = "w360dp-h800dp-xxhdpi")
 class SupersetScreenTest {
     @get:Rule val compose = createComposeRule()
+    @After fun restorePalette() { KTheme.palette = KPalette.Dark }
 
     private val ids = listOf("chest_press", "seated_row", "machine_fly", "dumbbell_curl", "cable_pushdown")
     private fun definition(id: String) = WorkoutData.catalog.first { it.id == id }
@@ -53,7 +58,7 @@ class SupersetScreenTest {
         compose.setContent {
             RoutineDetailScreen("상체 루틴", rows, "시작", KIcon.Play, false,
                 RoutineDetailActions({}, { opened += it }, {}, {}, { from, to -> exercises.add(to, exercises.removeAt(from)) }, { exercises.repairSupersets() }, {}, {},
-                    chains = { exercises.chainStates() }, toggleChain = { exercises.toggleSuperset(it) }))
+                    chains = { exercises.chainStates() }, toggleChain = { exercises.toggleSuperset(it) }), onRename = {})
         }
     }
 
@@ -104,6 +109,9 @@ class SupersetScreenTest {
         shot("superset_menu_light")
         compose.onNodeWithText("슈퍼세트 설정").performClick()
         shot("superset_setup_light")
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText("상체 루틴").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertFalse("The setup button should not truncate the routine title", layouts.single().isLineEllipsized(0))
         tap(ids[0], ids[1], false).assertExists()
         compose.onNodeWithContentDescription("뒤로").performClick()
         tap(ids[0], ids[1], false).assertDoesNotExist()

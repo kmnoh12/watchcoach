@@ -134,7 +134,7 @@ fun RoutineDetailScreen(
                         }
                         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                             Text(title, color = KColors.White, fontSize = 28.sp, fontWeight = FontWeight.Medium, maxLines = 1,
-                                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                                overflow = TextOverflow.Ellipsis, modifier = if (onRename != null) Modifier.weight(1f, fill = false) else Modifier)
                             if (onRename != null) {
                                 Box(Modifier.size(44.dp, 58.dp).pressable(onRename), contentAlignment = Alignment.Center) {
                                     KIcon(KIcon.Edit, KColors.Muted, size = 20.dp, contentDescription = "루틴 이름 바꾸기")
