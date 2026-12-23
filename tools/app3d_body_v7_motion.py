@@ -513,6 +513,24 @@ def preacher_arms(rig, c, acts, P, S, info):
 def bench_under_hips(rig, c, acts, P, S, info):
     """the bench moves 22 cm towards the feet so it carries the hips as well as the head"""
     c.rigid([i for i, r in enumerate(c.recs) if len(r["pos"]) == 1], [i for i, x in enumerate(c.objs) if len(x[2]) == 1], np.eye(3), [0, -.22, 0])
+    # Lower the pelvis into the cushion, tapering the drop up the lumbar spine.
+    for name, drop in (("pelvis", .034), ("spine_01", .020), ("spine_02", .006)):
+        S[:, rig.ni[name], 2, 3] -= drop
+    boxes = c.boxes()
+    for side in "lr":
+        hip = joint(rig, S, "thigh_" + side) - [0, 0, .034]
+        leg_to(rig, S, side, joint(rig, S, "foot_" + side), hip=hip)
+        # Keep the knuckles in line with the forearm; rotate the entire grip about the wrist.
+        w = joint(rig, S, "hand_" + side)
+        R = swing(joint(rig, S, "middle_01_" + side) - w, w - info[side]["elbow"], w)
+        D = about(R, w)
+        for j in rig.hand:
+            if rig.names[j].endswith("_" + side):
+                S[:, j] = D @ S[:, j]
+        recs = [i for i, (lo, hi) in enumerate(boxes) if len(c.recs[i]["pos"]) > 1 and ((lo + hi)[0] > 0) == (side == "l")]
+        objs = [i for i, (_, v, M) in enumerate(c.objs) if len(M) > 1 and
+                ((v.mean(0) @ M[0, :3, :3] + M[0, 3, :3])[0] > 0) == (side == "l")]
+        c.rigid(recs, objs, R, D[:, :3, 3])
     return P, S, info
 
 
