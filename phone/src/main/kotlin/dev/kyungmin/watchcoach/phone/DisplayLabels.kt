@@ -65,6 +65,10 @@ object DisplayLabels {
     fun taxonomySection(context: Context, key: String, fallback: String = key): String =
         lookupString(context, "tax_section_$key") ?: fallback
 
+    /** True when the active resolved app resources are Korean (defaults to true before non-Korean packs exist). */
+    fun isKorean(context: Context): Boolean =
+        (lookupString(context, "i18n_active_lang") ?: "ko") == "ko"
+
     private fun lookupString(context: Context, resName: String): String? {
         val res = context.resources ?: return null
         val id = res.getIdentifier(resName, "string", context.packageName)

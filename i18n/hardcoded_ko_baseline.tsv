@@ -315,63 +315,119 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/HomeWeeks.kt	1	토
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/HomeWeeks.kt	1	화
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	${...}회
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	가슴
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	그 외
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	고블릿 스쿼트
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	2	그 외
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	글루트 킥백
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	기본
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	덤벨 숄더 프레스
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	2	덤벨 컬
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	기타
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	덤벨 로우
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	덤벨 벤치 프레스
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	2	덤벨 숄더 프레스
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	3	덤벨 컬
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	데드리프트
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	드래그 컬
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	디클라인 싯업
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	3	랜드마인 프레스
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	딥스
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	4	랜드마인 프레스
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	랫풀다운
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	런지·스텝업
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	레그 익스텐션
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	3	레그 컬
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	레그 컬·익스텐션
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	레그 프레스
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	레터럴 레이즈
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	4	레그 컬
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	2	레그 컬·익스텐션
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	2	레그 프레스
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	레그레이즈
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	2	레터럴 레이즈
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	로테이션
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	2	리버스 플라이
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	루마니안 데드리프트
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	3	리버스 플라이
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	리어델트
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	맨몸
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	머신 숄더 프레스
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	머신 벤치 프레스
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	2	머신 숄더 프레스
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	머신 스쿼트
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	머신 시티드 로우
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	머신 풀다운
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	머신 프론트 풀다운
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	머신 하이 로우
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	몸통 굽힘
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	2	바벨
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	2	바벨 로우
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	바벨·맨몸 로우
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	3	바벨 로우
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	바벨 벤치 프레스
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	바벨 스쿼트 변형
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	바벨 오버헤드 프레스
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	바벨·EZ바 컬
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	2	바벨·맨몸 로우
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	바이셉
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	사이드 레이즈
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	수직 당기기
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	수평 당기기
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	슈러그
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	스내치
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	스미스
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	스미스 디클라인
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	4	스컬크러셔
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	스컬크러셔·익스텐션
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	스미스 벤치 프레스
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	5	스컬크러셔
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	2	스컬크러셔·익스텐션
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	스쿼트
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	스텝업
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	스트레이트 암
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	싯업
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	스플릿·측면 스쿼트
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	2	싯업
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	아웃 타이
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	5	양손
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	어시스티드
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	어시스티드 친업
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	3	오버헤드 익스텐션
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	업라이트 로우
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	4	오버헤드 익스텐션
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	와이드 머신
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	외회전
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	2	외회전
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	원암 로우
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	이너 타이
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	이지바
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	익스터널
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	4	케이블 로우
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	2	코어 회전
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	익스텐션
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	인클라인 컬
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	전신 운동
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	전완 운동
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	체스트 프레스
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	카프
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	카프 레이즈
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	컬
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	5	케이블 로우
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	케이블 컬
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	코어 안정
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	3	코어 회전
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	크런치
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	크런치·싯업
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	5	클로즈그립 프레스
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	3	클린·스내치
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	클린·스내치·스윙
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	2	크런치·싯업
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	6	클로즈그립 프레스
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	4	클린·스내치
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	2	클린·스내치·스윙
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	킥백
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	토르소 로테이션
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	2	트라이셉
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	트라이셉 푸시다운
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	트라이셉스
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	티바 로우
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	푸쉬업
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	푸시업
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	풀오버
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	프레스
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	프리처 컬
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	푸시다운
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	2	푸시업
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	풀업
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	2	풀오버
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	2	프레스
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	프론트 레이즈
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	2	프리처 컬
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	플라이
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	플랫
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	플랭크
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	플랭크·홀드
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	3	허리·힌지
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	2	힙 운동
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	2	플랭크·홀드
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	허리 펴기
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	4	허리·힌지
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	회전
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	후면 어깨
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	힌지
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	힌지·스윙
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	힙
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	3	힙 운동
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	$calibratedName 보정 기록 저장 완료
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	$exerciseName 보정 기록 삭제 완료
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	$exerciseName 보정 기록을 폰과 워치에서 삭제할까요?\n
@@ -1403,7 +1459,7 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseScreens.kt	1	현�
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseScreens.kt	2	회
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseScreens.kt	1	횟수 ${...}회
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseScreens.kt	1	휴식 시간
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	${...} 정보
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	$groupTitle 정보
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	검색 결과
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	기타
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	꺼짐

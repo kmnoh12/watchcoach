@@ -362,15 +362,29 @@ private fun LibraryList(
                     row.forEach { Tile(it, dev.kyungmin.watchcoach.phone.DisplayLabels.exerciseName(context, it), 3, gridTile, history.last[it.id], it.id in added, it.id in removable, favorites, thumbnail, actions.add) }
                 }
             }
-            items(groups, key = { "r:" + it.title }) { group ->
-                // Names in the last row stand alone, so they get the wider tile of the grid.
-                val wide = group.title == LibraryGroups.OTHERS
-                val named = remember(group) { group.members.map { LibraryGroups.shortName(group.title, it) to it } }
+            items(groups, key = { "r:" + it.key }) { group ->
+                val context = LocalContext.current
+                val isKorean = dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(context)
+                // Names in the last row (and non-Korean full names) stand alone, so they get the wider tile of the grid.
+                val wide = group.isOthers || !isKorean
+                val groupTitle = group.singleExerciseId?.let { id ->
+                    dev.kyungmin.watchcoach.phone.DisplayLabels.exerciseName(context, id, group.title)
+                } ?: dev.kyungmin.watchcoach.phone.DisplayLabels.libraryGroup(context, group.key, group.title)
+                val named = remember(group, isKorean) {
+                    group.members.map { ex ->
+                        LibraryGroups.shortName(
+                            title = group.title,
+                            e = ex,
+                            localizedName = dev.kyungmin.watchcoach.phone.DisplayLabels.exerciseName(context, ex),
+                            isKorean = isKorean,
+                        ) to ex
+                    }
+                }
                 Column(Modifier.fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth().padding(start = ContentStart, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(group.title, color = KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                        Text(groupTitle, color = KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Bold,
                             modifier = Modifier.weight(1f).semantics { heading() })
-                        InfoButton("${group.title} 정보") { actions.info(named) }
+                        InfoButton("$groupTitle 정보") { actions.info(named) }
                     }
                     LazyRow(contentPadding = PaddingValues(horizontal = ContentStart), horizontalArrangement = Arrangement.spacedBy(TileGap)) {
                         items(named, key = { it.second.id }) { (name, exercise) ->
