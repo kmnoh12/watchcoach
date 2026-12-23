@@ -21,6 +21,7 @@ from sweep_app3d_clashes import Part, catalog, records, winding
 
 SOFT = .010                 # cushions give this much
 MIN_LEFT = .55              # a cushion keeps at least this share of its thickness
+CUSHION = 4                 # material of the upholstery
 MARGIN = .012               # rounded cushion edges are not a contact face
 PAD = re.compile(r"(?!foot_|hip_bar)((\w+_)?(pad|cushion)(_[lr])?|seat|back|top|backrest|bench_top|back_support(_top)?|rounded_decline_back)$")
 
@@ -259,13 +260,20 @@ def pad_groups(c):
         A, t = c.rec_affine(r)
         w = v @ A[0] + t[0]
         boxes.append((w.min(0), w.max(0)))
-    for o, v, M in c.objs:
-        if not PAD.match(base_name(o["name"])):
-            continue
+    named = c.named()
+    todo = [(o["name"], v, np.asarray(o["tris"], int).reshape(-1, 3), M) for o, v, M in c.objs if PAD.match(base_name(o["name"]))]
+    for i, r in enumerate(c.recs):                                         # cushions drawn without a matching object
+        e = np.sort(boxes[i][1] - boxes[i][0])
+        if r["mat"] == CUSHION and i not in named and e[0] > .03 and e[1] > .16 and e[2] > .22:
+            v, t = c.cat[r["pid"]]
+            A, pos = c.rec_affine(r)
+            M = np.tile(np.eye(4), (len(pos), 1, 1))
+            M[:, :3, :3], M[:, 3, :3] = A, pos
+            todo.append((f"cushion{i}", v, np.asarray(t, int).reshape(-1, 3), M))
+    for name, v, tri, M in todo:
         w = v @ M[0, :3, :3] + M[0, 3, :3]
         lo, hi = w.min(0), w.max(0)
         # contact face axis: the mesh axis its largest flat area looks along
-        tri = np.asarray(o["tris"], int).reshape(-1, 3)
         x = v @ M[0, :3, :3]
         nr = np.cross(x[tri[:, 1]] - x[tri[:, 0]], x[tri[:, 2]] - x[tri[:, 0]])
         ar = np.linalg.norm(nr, axis=1)
@@ -275,7 +283,11 @@ def pad_groups(c):
         n0 = ((u[sel] * np.sign(u[sel] @ u[k])[:, None]) * ar[sel, None]).sum(0)
         n0 /= np.linalg.norm(n0)
         mem = [i for i, (a, b) in enumerate(boxes) if (np.abs((a + b) / 2 - (lo + hi) / 2) < .02).all() and (np.abs((b - a) - (hi - lo)) < .035).all()]
-        G.append(dict(name=o["name"], n0=n0, lo=lo, hi=hi, w=w, M=M, members=mem, boxes=boxes, flat=ar[sel].sum() / ar.sum()))
+        if name.startswith("cushion") and any((lo > g["lo"] - .02).all() and (hi < g["hi"] + .02).all() for g in G if g["members"]):
+            continue                                                       # a layer of one already there
+        if name.startswith("cushion"):                                      # an object that no longer matches its drawn part
+            G = [g for g in G if g["members"] or np.abs((g["lo"] + g["hi"] - lo - hi) / 2).max() > .10]
+        G.append(dict(name=name, n0=n0, lo=lo, hi=hi, w=w, M=M, members=mem, boxes=boxes, flat=ar[sel].sum() / ar.sum()))
     return G
 
 
@@ -305,7 +317,7 @@ def finish_pads(c, acts, P, Q, bo, bn, log):
         for _ in range(4):
             d, push, rg = max((contact(part, fr[f], bn, Q[f], ON_PAD) for f in fs), key=lambda x: x[0])
             first = first or d
-            e = d - max(old, SOFT - .003)
+            e = d - max(min(old, .012), SOFT - .003)                       # also where the V5 body already sank deep
             if e < .0015 or old > .045:
                 break
             M = g["M"]
@@ -323,10 +335,11 @@ def finish_pads(c, acts, P, Q, bo, bn, log):
             if th * r < .5 * th0 or th > .16 or th < .015:
                 break
             squeeze(c, g, E, lo[2] if side > 0 else hi[2], r, lo, hi)
-            g = next(x for x in pad_groups(c) if x["name"] == g["name"])
-            if i not in g["members"]:
-                break
+            g = next((x for x in pad_groups(c) if x["name"] == g["name"]), None)
             part = c.part(i)
+            if g is None:
+                d = max(contact(part, fr[f], bn, Q[f], ON_PAD)[0] for f in fs)
+                break
         if th0:
             log.append((g["name"], "true", round(first * 1000, 1), "->", round(d * 1000, 1), "was", round(old * 1000, 1)))
 
@@ -523,7 +536,10 @@ def fit_free(rig, c, acts, P, S, info, bo, bn, log, limit=.045):
     Q, done = frames(S, info), set()
     for i, n in sorted(name.items()):
         r = c.recs[i]
-        foot, held = bool(FOOTREST.match(n)), bool(WEIGHT.match(n)) and len(r["pos"]) > 1
+        foot, held = bool(FOOTREST.match(n)), bool(WEIGHT.match(n))
+        if held and len(r["pos"]) == 1:                                     # a still weight counts only in a hand
+            b = c.part(i).box(0)
+            held = max(b[1] - b[0]) < .3 and min(np.linalg.norm(joint(rig, S[:1], "hand_" + s)[0] - (b[0] + b[1]) / 2) for s in "lr") < .20
         if not (foot or held) or i in done:
             continue
         mat = "mat" in n or "kneeling" in n
@@ -537,7 +553,10 @@ def fit_free(rig, c, acts, P, S, info, bo, bn, log, limit=.045):
             continue
         old = max(contact(part, fr[f], bo, P[f], regs)[0] for f in fs)
         lim = max(old, .005) + .001
-        if d0 < lim + .0015 or old > .045:
+        small = held and part.ext.max() <= .6
+        if small:                                                           # a dumbbell in the thigh was wrong before, too
+            lim = min(lim, .010)
+        if d0 < lim + .0015 or old > (.065 if small else .045):
             continue
         if foot and not mat:                                                # once a foot has to move, it moves clear
             lim = .006
@@ -561,6 +580,8 @@ def fit_free(rig, c, acts, P, S, info, bo, bn, log, limit=.045):
                 near = near[near[:, 0] * mid[0] > 0]
             u = near.mean(0) - mid
             u = nrm(u - axis * (u @ axis))
+            if u[2] < 0 and min(bn.sample(q)[0][bn.sample(q)[2] == "leg", 2].min() for q in Q) < .03:
+                u = nrm(u * [1, 1, 0])                                      # a foot on the floor stays above it
         elif long:                                                          # a bar moves off the body, never along itself
             u = mid - near.mean(0)
             u[0] = 0
@@ -569,10 +590,10 @@ def fit_free(rig, c, acts, P, S, info, bo, bn, log, limit=.045):
             sides = min("lr", key=lambda s: np.linalg.norm(hands[s][f] - mid))
             u = np.array([1. if sides == "l" else -1., 0, 0])
         keep = (S.copy(), {k: (dict(v) if isinstance(v, dict) else v) for k, v in info.items()}, [dict(x) for x in c.recs], list(c.objs), c.dirty)
-        obj = follow(c, i) if held else []
+        obj = (follow(c, i) if len(r["pos"]) > 1 else [j for j, x in enumerate(c.recs) if len(x["pos"]) == 1 and WEIGHT.match(name.get(j, "")) or j == i]) if held else []
         if held and not long:
             obj = [j for j in obj if np.linalg.norm(c.recs[j]["pos"][0] - r["pos"][0]) < .35]
-        ojs = [k for k, x in enumerate(c.objs) if held and len(x[2]) > 1 and WEIGHT.match(base_name(x[0]["name"])) and np.linalg.norm(o_mid(x) - (part.box(0)[0] + part.box(0)[1]) / 2) < (3 if long else .35)]
+        ojs = [k for k, x in enumerate(c.objs) if held and (len(x[2]) > 1) == (len(r["pos"]) > 1) and WEIGHT.match(base_name(x[0]["name"])) and np.linalg.norm(o_mid(x) - (part.box(0)[0] + part.box(0)[1]) / 2) < (3 if long else .35)]
 
         def restore():
             S[:] = keep[0]
@@ -608,7 +629,7 @@ def fit_free(rig, c, acts, P, S, info, bo, bn, log, limit=.045):
                 Q = q
                 log.append((n, "lifted", round(m * 1000, 1), "depth", round(d0 * 1000, 1), "->", round(d * 1000, 1), "was", round(old * 1000, 1)))
             continue
-        for m in np.arange(.004, limit + .001, .004):
+        for m in np.arange(.004, (.024 if small else limit) + .001, .004):
             d, q = apply(m)
             if d < best[0] - .0005:
                 best = (d, m, q)
@@ -621,7 +642,7 @@ def fit_free(rig, c, acts, P, S, info, bo, bn, log, limit=.045):
             continue
         apply(best[1])
         Q = best[2]
-        done |= set(obj) if best[0] <= lim else set()
+        done |= set(obj) if long and best[0] <= lim else set()
         log.append((n, "held" if held else "feet/body", round(d0 * 1000, 1), "->", round(best[0] * 1000, 1), "was", round(old * 1000, 1), "moved", (u * best[1] * 1000).round(1).tolist()))
 
 

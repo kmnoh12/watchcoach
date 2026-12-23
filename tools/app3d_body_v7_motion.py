@@ -267,7 +267,91 @@ def cable_kickback(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def kneeling_foot(rig, c, acts, P, S, info):
+    """the foot of the kneeling leg lies back along the shin; it used to be folded the other way, toes to the ceiling"""
+    f, b = rig.ni["foot_l"], rig.ni["ball_l"]
+    ank = joint(rig, S, "foot_l")
+    shin = nrm(ank - joint(rig, S, "calf_l"))
+    R = S[:, rig.ni["calf_l"], :3, :3]
+    toe = nrm(R @ (rig.P[b] - rig.P[f]))
+    T = swing(toe, nrm(.75 * shin + .65 * toe), np.broadcast_to([1., 0, 0], toe.shape)) @ R
+    S[:, f] = S[:, b] = np.eye(4)
+    for j in (f, b):
+        S[:, j, :3, :3], S[:, j, :3, 3] = T, ank - T @ rig.P[f]
+    return P, S, info
+
+
+def tate_press(rig, c, acts, P, S, info):
+    """elbows out to the sides, dumbbells from the upper chest to straight arms; the elbows used to stay at 85 degrees
+
+    The forearm's rise a sets everything: the upper arm opens just enough that the two dumbbells pass each other.
+    """
+    F = len(S)
+    L1, L2 = (np.linalg.norm(rig.P[rig.ni[y]] - rig.P[rig.ni[x]]) for x, y in (("upperarm_l", "lowerarm_l"), ("lowerarm_l", "hand_l")))
+    shoulder = {s: joint(rig, S, "upperarm_" + s)[-1].copy() for s in "lr"}
+    w0 = {s: joint(rig, S, "hand_" + s)[0].copy() for s in "lr"}
+    hand0 = S[:1].copy()
+    S[:] = S[-1:]                                                          # shoulders as at the old end: elbows out
+    P = np.repeat(P[:1], F, 0)
+    info["hand0"][:] = info["hand0"][:1]
+    bx = c.boxes()
+    kind = c.named()
+    parts = {s: [i for i, r in enumerate(c.recs) if len(r["pos"]) > 1 and (bx[i][0][0] + bx[i][1][0] > 0) == (s == "l")] for s in "lr"}
+    objs = {s: [i for i, (_, v, M) in enumerate(c.objs) if len(M) > 1 and ((v @ M[0, :3, :3] + M[0, 3, :3])[:, 0].mean() > 0) == (s == "l")] for s in "lr"}
+    chest = rig.pose(P[:1], S[:1], cut(info, 1))[0]
+    torso = rig.VW[:, [rig.ni[n] for n in rig.names if n.startswith(("spine", "clavicle"))]].sum(1) > .8
+    for s, m in (("l", 1), ("r", -1)):
+        grip = next(i for i in parts[s] if kind.get(i, "").startswith("dumbbell_handle"))
+        e = c.ends(grip)
+        centre, axis = e.mean(0), nrm(e[1] - e[0])
+        axis = axis * (1 if axis[2] < 0 else -1)                           # thumb side: down in the old start
+        reach = centre - w0[s]
+        reach = reach - axis * (reach @ axis)
+        heads = [bx[i] for i in parts[s] if kind.get(i, "").startswith("dumbbell_head")]
+        half = max(np.abs(b[:, 2] - centre[2]).max() for b in map(np.asarray, heads))
+        rad = max(np.ptp(np.asarray(b), 0)[:2].max() for b in heads) / 2
+        d = np.linalg.norm(reach)
+        old = np.stack([nrm(reach), axis, np.cross(nrm(reach), axis)], -1)
+        near = chest[torso & (np.abs(chest[:, 0]) < .20) & (np.abs(chest[:, 1] - shoulder[s][1] + .07) < .06), 2].max()
+
+        def at(a, gap):
+            """a: forearm rise in radians; gap: free space between a dumbbell and the middle"""
+            f = np.stack([-m * np.cos(a), 0 * a, np.sin(a)], -1)
+            thumb = np.stack([-m * np.sin(a), 0 * a, -np.cos(a)], -1)
+            x = (L2 + d) * np.cos(a) + half * np.sin(a) + rad * np.abs(np.cos(a)) + gap
+            out = np.clip((x - m * shoulder[s][0]) / L1, -.2, .97)
+            tuck = .22 * out
+            up = np.sqrt(np.maximum(1 - out ** 2 - tuck ** 2, 0))
+            el = shoulder[s] + L1 * np.stack([m * out, -tuck, up], -1)
+            wr = el + L2 * f
+            R = np.stack([f, thumb, np.cross(f, thumb)], -1) @ old.T
+            low = (wr + d * f)[..., 2] - half * np.cos(a) - rad * np.sin(a)
+            return el, wr, R, low
+        rise = np.radians(np.linspace(25, 60, 200))
+        a0 = rise[np.argmax(at(rise, np.full(200, .010))[3] > near + .004)]     # the lower head just reaches the chest
+
+        def pose(u):
+            return at(a0 + (np.radians(91) - a0) * u, .010 + .035 * u)
+        elbow, wrist, R, _ = pose(np.asarray(acts, float))
+        D = about(R, np.broadcast_to(w0[s], (F, 3)))
+        D[:, :3, 3] += wrist - w0[s]
+        for j in rig.hand:
+            if rig.names[j].endswith("_" + s):
+                S[:, j] = D @ hand0[:, j]
+        info[s]["elbow"] = elbow
+        place_arm(rig, S, info, s, shoulder=np.repeat(shoulder[s][None], F, 0), wrist=wrist)
+        _, wr, Rc, _ = pose(np.asarray(c.acts, float))
+        for i in parts[s]:
+            c.hold(i)
+        for i in objs[s]:
+            c.objs[i] = (*c.objs[i][:2], c.objs[i][2][:1])
+        c.rigid(parts[s], objs[s], Rc, wr - np.einsum("fij,j->fi", Rc, w0[s]))
+    return P, S, info
+
+
 MOTIONS = {
+    "tate_press": tate_press,
+    "single_arm_dumbbell_kickback": kneeling_foot,
     "cable_tower~h=low~g=d~p=kick": cable_kickback,
     "inverted_row": end_early(.78),
     "cable_standing_crunch": end_early(.94),                               # the rope's clip stops short of the chest
