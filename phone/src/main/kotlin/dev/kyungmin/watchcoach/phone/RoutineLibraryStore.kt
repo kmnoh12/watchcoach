@@ -129,7 +129,7 @@ internal class RoutineLibraryStore(
                 routine.getJSONArray("exercises").objects().map { item ->
                     RoutineExercise(decodeExercise(item.getJSONObject("exercise")).let { saved ->
                         WorkoutData.catalog.firstOrNull { it.id == saved.id && it.id in WorkoutData.builtInExerciseIds }?.let { current ->
-                            saved.copy(name = current.name)
+                            saved.copy(name = current.name, muscles = current.muscles)
                         } ?: saved
                     },
                         item.getJSONArray("sets").objects().map { set ->

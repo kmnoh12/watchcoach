@@ -7,7 +7,7 @@ internal enum class RestMuscleGroup(val label: String, val hint: String, val def
     DEADLIFT("데드리프트", "컨벤셔널·스모·트랩바 데드리프트", 180, "deadliftRestSeconds"),
     HEAVY("고중량 복합", "벤치·T바 로우·스쿼트·레그 프레스 등", 150, "heavyCompoundRestSeconds"),
     LARGE("대근육", "그 외 가슴·등·하체 (체스트 프레스, 풀다운 등)", 120, "largeMuscleRestSeconds"),
-    SMALL("소근육", "팔·어깨·복근 등", 90, "smallMuscleRestSeconds"),
+    SMALL("소근육", "팔·어깨·복근·종아리 등", 90, "smallMuscleRestSeconds"),
 }
 
 internal object DefaultRestSetting {
