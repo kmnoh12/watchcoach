@@ -453,7 +453,7 @@ fun ExpandedRestPanel(
 private fun RestControl(label: String, description: String, modifier: Modifier = Modifier,
                         primary: Boolean = false, fill: Color = KColors.Selected, onClick: () -> Unit) {
     Box(modifier.heightIn(min = 48.dp).clip(KShape.Control)
-        .background(if (primary) KColors.Accent else fill)
+        .background(if (primary) KColors.AccentFill else fill)
         .semantics { contentDescription = description }.tapClickable(onClick).padding(horizontal = 11.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center) {
         Text(label, color = if (primary) KColors.OnAccent else KColors.White, fontSize = 15.sp,

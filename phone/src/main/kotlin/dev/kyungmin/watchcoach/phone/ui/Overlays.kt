@@ -122,7 +122,7 @@ fun OverlayHost(state: OverlayState) {
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.78f))
+                    .background(KColors.Scrim)
                     .tapClickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { state.dismiss() },
             )
         }
@@ -569,7 +569,7 @@ fun StopWorkoutDialog(
     Text(message, color = KColors.Muted, fontSize = 15.sp)
     Spacer(Modifier.height(20.dp))
     Box(
-        Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(KShape.Control).background(KColors.Accent)
+        Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(KShape.Control).background(KColors.AccentFill)
             .pressable { dismiss(); onSave() },
         contentAlignment = Alignment.Center,
     ) { Text("저장하고 종료", color = KColors.OnAccent, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
@@ -578,7 +578,7 @@ fun StopWorkoutDialog(
         Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(KShape.Control).background(KColors.DangerFill)
             .pressable { dismiss(); onDiscard() },
         contentAlignment = Alignment.Center,
-    ) { Text("저장 안 하고 종료", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
+    ) { Text("저장 안 하고 종료", color = KColors.OnDanger, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
     Spacer(Modifier.height(4.dp))
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextAction("계속 운동", KColors.Muted, dismiss) }
 }

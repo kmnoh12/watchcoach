@@ -10,4 +10,13 @@
         <item name="android:windowSplashScreenBackground">#000000</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
     </style>
+    <!-- Cold-start icon screens for the light theme, set at run time by AppTheme. -->
+    <style name="SplashLight" parent="AppTheme">
+        <item name="android:windowSplashScreenBackground">#FFFFFF</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_light</item>
+    </style>
+    <style name="SplashSystem" parent="AppTheme">
+        <item name="android:windowSplashScreenBackground">@color/splash_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_system</item>
+    </style>
 </resources>

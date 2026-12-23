@@ -94,15 +94,15 @@ private fun TopBar(ui: CalibrationCameraUi, exerciseName: String, back: () -> Un
             var now by remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
             LaunchedEffect(ui.recordingSinceMs) { while (true) { now = SystemClock.uptimeMillis(); delay(500) } }
             val seconds = ((now - ui.recordingSinceMs) / 1000).coerceAtLeast(0)
-            Text("● %02d:%02d".format(seconds / 60, seconds % 60), color = KColors.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+            Text("● %02d:%02d".format(seconds / 60, seconds % 60), color = KColors.OnPhoto, fontSize = 13.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.align(Alignment.Center).clip(KShape.Control).background(KColors.Red).padding(horizontal = 14.dp, vertical = 5.dp))
         } else {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(40.dp).clip(KShape.Control).tapClickable(onClick = back), contentAlignment = Alignment.Center) {
-                    KIcon(KIcon.Back, KColors.White)
+                    KIcon(KIcon.Back, KColors.OnPhoto)
                 }
-                Text(exerciseName, color = KColors.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Text("저장한 촬영", color = KColors.White, fontSize = 13.sp,
+                Text(exerciseName, color = KColors.OnPhoto, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text("저장한 촬영", color = KColors.OnPhoto, fontSize = 13.sp,
                     modifier = Modifier.clip(KShape.Control).tapClickable(onClick = openSaved).padding(horizontal = 10.dp, vertical = 8.dp))
             }
         }
@@ -119,7 +119,7 @@ private fun Controls(
         if (!ui.recording) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (family != null) {
-                    MiniPictogram(family, Modifier.size(54.dp).clip(KShape.Control).background(KColors.Bg))
+                    MiniPictogram(family, Modifier.size(54.dp).clip(KShape.Control).background(Color.Black))
                     Spacer(Modifier.width(12.dp))
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -137,11 +137,11 @@ private fun Controls(
                     modifier = Modifier.clip(KShape.Control).tapClickable(onClick = openWearingSettings).padding(6.dp))
             }
         }
-        if (ui.candidateWearingInvalid && !ui.recording) ActionButton("뒤로 가서 후보 시험 다시 선택", KColors.Accent, KColors.OnAccent, back)
+        if (ui.candidateWearingInvalid && !ui.recording) ActionButton("뒤로 가서 후보 시험 다시 선택", KColors.AccentFill, KColors.OnAccent, back)
         ui.failureReport?.let { ActionButton("오류 정보 복사", KColors.SurfaceRaised, KColors.White, copyError) }
-        if (ui.permissionNeeded) ActionButton("카메라 권한 허용", KColors.Accent, KColors.OnAccent, requestPermission)
-        if (ui.saveRetry) ActionButton("저장 다시 시도", KColors.Accent, KColors.OnAccent, retrySave)
-        if (ui.recording && !ui.saveRetry) ActionButton("촬영 종료 · 저장", KColors.Red, KColors.White, stop, enabled = ui.stopEnabled)
+        if (ui.permissionNeeded) ActionButton("카메라 권한 허용", KColors.AccentFill, KColors.OnAccent, requestPermission)
+        if (ui.saveRetry) ActionButton("저장 다시 시도", KColors.AccentFill, KColors.OnAccent, retrySave)
+        if (ui.recording && !ui.saveRetry) ActionButton("촬영 종료 · 저장", KColors.Red, KColors.OnPhoto, stop, enabled = ui.stopEnabled)
     }
 }
 

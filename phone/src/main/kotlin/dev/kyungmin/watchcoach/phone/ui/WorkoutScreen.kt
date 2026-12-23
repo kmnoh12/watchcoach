@@ -828,7 +828,7 @@ private fun Cell(
 ) {
     val fill by animateColorAsState(
         when (editing) {
-            true -> KColors.Accent
+            true -> KColors.AccentFill
             false -> if (highlighted) KColors.AccentWash else KColors.Selected
             null -> androidx.compose.ui.graphics.Color.Transparent
         },

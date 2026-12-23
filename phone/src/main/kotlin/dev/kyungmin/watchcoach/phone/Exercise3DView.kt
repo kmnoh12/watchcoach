@@ -1,10 +1,13 @@
 package dev.kyungmin.watchcoach.phone
 
+import dev.kyungmin.watchcoach.phone.ui.KTheme
+import dev.kyungmin.watchcoach.phone.ui.KColors
+import androidx.compose.ui.graphics.toArgb
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
@@ -32,7 +35,6 @@ class Exercise3DView(
     context: Context,
     private val initialExerciseId: String,
     private val page: String? = null,
-    background: Int = Color.rgb(52, 50, 46),
     /** A kept view is reused by its owner across screens: leaving the window only pauses it, [destroyNow] ends it. */
     private val keepAlive: Boolean = false,
     initialLoadKg: Double? = null,
@@ -41,7 +43,7 @@ class Exercise3DView(
 ) : FrameLayout(context) {
     private val web = WebView(context)
     // Hides the previous exercise's last frame while [reload] brings up the next page in the same WebView.
-    private val cover = View(context).apply { setBackgroundColor(background); visibility = GONE }
+    private val cover = View(context).apply { visibility = GONE }
     private val handler = Handler(Looper.getMainLooper())
     private val release = Runnable {
         if (isAttachedToWindow || destroyed) return@Runnable
@@ -77,7 +79,28 @@ class Exercise3DView(
 
     private fun viewerUrl(exerciseId: String): String {
         val loadQuery = loadKg?.let { "&kg=$it" }.orEmpty()
-        return if (page != null) "https://$HOST/$page" else "https://$HOST/index.html?ex=$exerciseId&muscles=1$loadQuery"
+        val light = if (KTheme.palette.isDark) "" else "bg=${hex(backdrop())}"
+        return if (page != null) "https://$HOST/$page" + (if (light.isEmpty()) "" else "?$light")
+            else "https://$HOST/index.html?ex=$exerciseId&muscles=1$loadQuery" + (if (light.isEmpty()) "" else "&$light")
+    }
+
+    private fun backdrop() = (if (page == null) KColors.Viewer else KColors.StatsFigure).toArgb()
+    private fun hex(color: Int) = "%06x".format(color and 0xFFFFFF)
+
+    /** The theme changed, here or while this view was off screen: repaint the page's backdrop without reloading it. */
+    private val themeListener: () -> Unit = { paintBackdrop() }
+    private var paintedBackdrop: Int? = null
+    private fun paintBackdrop() {
+        val color = backdrop()
+        if (destroyed || paintedBackdrop == color) return
+        paintedBackdrop = color
+        web.setBackgroundColor(color)
+        cover.setBackgroundColor(color)
+        (background as? GradientDrawable)?.setColor(color)
+        sendBackdrop()
+    }
+    private fun sendBackdrop() {
+        if (pageReady && !destroyed) web.evaluateJavascript("window.setBackdrop && window.setBackdrop('${hex(backdrop())}')", null)
     }
 
     /** Keep the latest value even when Compose updates before the page finishes loading. */
@@ -168,7 +191,7 @@ class Exercise3DView(
     private var downY = 0f
 
     init {
-        web.setBackgroundColor(background)
+        paintBackdrop()
         web.settings.apply {
             javaScriptEnabled = true
             allowFileAccess = false
@@ -196,6 +219,7 @@ class Exercise3DView(
                     web.clearHistory() // reloads never build a back stack of old viewer pages
                 }
                 pageReady = true
+                sendBackdrop() // the theme may have changed while the page was loading
                 paintFatigue()
                 if (currentExerciseId != pageExerciseId) paintTransition()
                 else paintLoad(animate = false)
@@ -224,6 +248,8 @@ class Exercise3DView(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         handler.removeCallbacks(release)
+        AppTheme.addListener(themeListener)
+        paintBackdrop()
         if (keepAlive && !destroyed && !paused) {
             web.onResume()
             if (currentExerciseId != pageExerciseId) paintTransition() // A move made while detached still shows.
@@ -233,6 +259,7 @@ class Exercise3DView(
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        AppTheme.removeListener(themeListener)
         if (keepAlive) {
             if (!destroyed) web.onPause()
             if (releaseWhenDetachedMs > 0 && !destroyed) handler.postDelayed(release, releaseWhenDetachedMs)

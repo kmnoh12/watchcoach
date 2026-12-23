@@ -4,7 +4,6 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.tween
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 /**
@@ -46,28 +45,6 @@ object Motion {
     fun <T> pressSquash(): androidx.compose.animation.core.SpringSpec<T> = spring(600f, 22f)
     fun <T> page(): TweenSpec<T> = tween(PAGE_MS, easing = PageEasing)
     fun <T> digit(): TweenSpec<T> = tween(DIGIT_MS, easing = LinearEasing)
-}
-
-object KColors {
-    val Bg = Color(0xFF000000)
-    val Surface = Color(0xFF151617)
-    val SurfaceRaised = Color(0xFF212326)
-    val Selected = Color(0xFF2D2F33)
-    /** Bone: body text, and anything already done or in the past (workout days, past records). */
-    val Bone = Color(0xFFF1F4F6)
-    val White = Bone
-    val Muted = Color(0xFF8B9095)
-    val Soft = Color(0xFFB9BEC3)
-    val Faint = Color(0xFF54585C)
-    val Hairline = Color(0xFF272A2D)
-    /** Sage: the lead colour for actions and state (primary buttons, today, current set, progress). */
-    val Accent = Color(0xFF63D6DE)
-    val Sage = Accent
-    val OnAccent = Color(0xFF04140E)
-    val AccentWash = Color(0xFF0B2A2D)
-    val Red = Color(0xFFE5483B)
-    /** Red with a touch of coral: the filled destructive button (end without saving), white text on top. */
-    val DangerFill = Color(0xFFF0594B)
 }
 
 /** Radii: slightly rounded rectangles, never pills. */

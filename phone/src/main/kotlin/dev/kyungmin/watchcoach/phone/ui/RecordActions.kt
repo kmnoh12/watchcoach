@@ -149,7 +149,7 @@ fun RecordEditSheet(title: String, rows: List<RecordEditRow>, note: String?, onS
             Box(Modifier.weight(1f).height(48.dp).clip(KShape.Control).background(KColors.SurfaceRaised).pressable(onCancel), contentAlignment = Alignment.Center) {
                 Text("취소", color = KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             }
-            Box(Modifier.weight(1f).height(48.dp).clip(KShape.Control).background(KColors.Accent).pressable(onSave), contentAlignment = Alignment.Center) {
+            Box(Modifier.weight(1f).height(48.dp).clip(KShape.Control).background(KColors.AccentFill).pressable(onSave), contentAlignment = Alignment.Center) {
                 Text("저장", color = KColors.OnAccent, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             }
         }
