@@ -2,60 +2,93 @@ package dev.kyungmin.watchcoach.core
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ExerciseSubstitutesTest {
-    private fun c(id: String, equipment: String, pattern: String, muscles: String = "등,이두", body: String = "등", fav: Boolean = false) =
-        SubstituteCandidate(id, muscles.split(","), body, equipment, pattern, fav)
+    private fun c(id: String, equipment: String, move: String = "press", angle: Double = 0.0, preference: Double = 0.0, grip: Char = '-',
+        base: String = id, station: String = "", parts: Map<String, Double> = emptyMap()) =
+        SubstituteCandidate(id, equipment, ExerciseTraits(listOf(move to angle), grip, 's', 0, base, station), parts, preference)
 
-    private val seatedRow = c("seated_row", "머신", "row", fav = true)
-    private val pool = listOf(
-        seatedRow,
-        c("pull_up", "맨몸", "vertical_pull", fav = true),
-        c("lat_pull_down", "머신", "vertical_pull", fav = true),
-        c("lying_tbar_row", "머신", "row", fav = true),
-        c("barbell_row", "바벨", "row"),
-        c("one_arm_dumbbell_row", "덤벨", "row"),
-        c("flat_bench", "바벨", "chest_press", "가슴,삼두", "가슴"),
-    )
+    private fun ids(source: SubstituteCandidate, vararg pool: SubstituteCandidate) =
+        ExerciseSubstitutes.rank(source, pool.toList() + source).map { it.id }
+
+    private val flat = c("flat", "바벨")
 
     @Test
-    fun `other rows come first and the source itself is never offered`() {
-        val ranked = SubstituteCandidate::id.let { ExerciseSubstitutes.rank(seatedRow, pool).map(it) }
-        assertEquals(listOf("lying_tbar_row", "barbell_row", "one_arm_dumbbell_row"), ranked.take(3))
-        assertTrue("seated_row" !in ranked)
+    fun `the same angle comes first and then the neighbouring one, whatever the user prefers`() {
+        assertEquals(listOf("same", "near", "far"), ids(flat, c("far", "덤벨", angle = 2.0, preference = 1.0),
+            c("near", "덤벨", angle = 1.0, preference = 1.0), c("same", "머신")))
     }
 
     @Test
-    fun `same main muscle work follows the same movement`() {
-        val ranked = ExerciseSubstitutes.rank(seatedRow, pool).map { it.id }
-        assertTrue(ranked.indexOf("lat_pull_down") > ranked.indexOf("one_arm_dumbbell_row"))
+    fun `habits order equally close candidates and the id never does`() {
+        assertEquals(listOf("z_often", "m", "a"), ids(flat, c("m", "머신"), c("a", "덤벨"), c("z_often", "케이블", preference = 0.5)))
     }
 
     @Test
-    fun `unrelated muscles are left out`() {
-        assertTrue(ExerciseSubstitutes.rank(seatedRow, pool).none { it.id == "flat_bench" })
+    fun `unrelated actions are left out and nothing pads the list`() {
+        assertEquals(listOf("push"), ids(flat, c("push", "맨몸"), c("row", "바벨", "pull", 3.0), c("curl", "바벨", "curl")))
+        assertEquals(emptyList(), ids(flat.copy(traits = null), c("push", "맨몸")))
     }
 
     @Test
-    fun `the list is capped`() {
-        val many = (1..20).map { c("row$it", "머신", "row") } + seatedRow
-        assertEquals(6, ExerciseSubstitutes.rank(seatedRow, many).size)
+    fun `an upright row does not replace a lateral raise but the raise replaces the row`() {
+        val raise = c("raise", "덤벨", "lateral", parts = mapOf("측면어깨" to 1.0))
+        val upright = c("upright", "케이블", "upright", parts = mapOf("측면어깨" to 1.0, "승모" to 0.5))
+        assertEquals(emptyList(), ids(raise, upright))
+        assertEquals(listOf("raise"), ids(upright, raise))
     }
 
     @Test
-    fun `a shared movement name does not bring in another muscle`() {
-        fun p(id: String, pattern: String, body: String, parts: Map<String, Double>) =
-            SubstituteCandidate(id, listOf(body), body, "머신", pattern, parts = parts)
-        val adduction = p("adduction", "hip", "하체", mapOf("내전근" to 1.0))
-        val abduction = p("abduction", "hip", "하체", mapOf("둔근" to 1.0))
-        val sumo = p("sumo", "hinge", "하체", mapOf("둔근" to 1.0, "내전근" to 0.6))
-        assertEquals(listOf("sumo"), ExerciseSubstitutes.rank(adduction, listOf(adduction, abduction, sumo)).map { it.id })
+    fun `one-arm versions share a slot and the source's own one comes last`() {
+        val pool = arrayOf(c("other", "머신"), c("other_one_arm", "머신", base = "1:other"), c("flat_one_arm", "바벨", base = "1:flat", preference = 1.0))
+        assertEquals(listOf("other", "flat_one_arm"), ids(flat, *pool))
+        assertEquals("other_one_arm", ids(c("one", "바벨", base = "1:one"), pool[0], pool[1]).first())
     }
 
     @Test
-    fun `equipment alone never makes a substitute`() {
-        val curl = c("wrist_curl", "바벨", "forearm", "전완", "전완")
-        assertEquals(emptyList(), ExerciseSubstitutes.rank(curl, listOf(c("flat_bench", "바벨", "chest_press", "가슴,삼두", "가슴"))))
+    fun `at least two use other equipment when good ones exist`() {
+        val same = (1..8).map { c("bar$it", "바벨", preference = 1.0) }
+        val ranked = ExerciseSubstitutes.rank(flat, same + c("dumbbell", "덤벨", angle = 1.5) + c("machine", "머신", angle = 2.0))
+        assertEquals(6, ranked.size)
+        assertEquals(setOf("dumbbell", "machine"), ranked.filter { it.equipment != "바벨" }.map { it.id }.toSet())
+        // A far match is not worth a slot just because it is on something else.
+        assertTrue(ExerciseSubstitutes.rank(flat, same + c("fly", "머신", "fly")).none { it.id == "fly" })
+    }
+
+    @Test
+    fun `grips on the station that is taken get two slots at most`() {
+        val source = c("bar", "머신", "pull", station = "랫풀다운")
+        val ranked = ids(source, *(1..4).map { c("grip$it", "머신", "pull", station = "랫풀다운") }.toTypedArray(), c("machine", "머신", "pull"))
+        assertEquals("machine", ranked.first())
+        assertEquals(2, ranked.count { it.startsWith("grip") })
+    }
+
+    @Test
+    fun `turning the hand over makes another curl`() {
+        val curl = c("curl", "덤벨", "curl", grip = 'U')
+        assertEquals(listOf("cable", "hammer", "reverse"),
+            ids(curl, c("reverse", "바벨", "curl", grip = 'O'), c("hammer", "로프", "curl", grip = 'N'), c("cable", "케이블", "curl", grip = 'U')))
+    }
+
+    @Test
+    fun `preference grows with recent sessions and never passes one`() {
+        val today = 20_000L
+        fun of(vararg ago: Long, favorite: Boolean = false) = ExerciseSubstitutes.preference(ago.map { today - it }, today, favorite)
+        assertEquals(0.0, of())
+        assertTrue(of(1, 8) > of(1) && of(1) > of(200) && of(1, favorite = true) > of(1))
+        assertEquals(of(3), of(3, 3))
+        assertEquals(0.0, of(-5))
+        assertEquals(1.0, of(*(0L..30L).toList().toLongArray()))
+    }
+
+    @Test
+    fun `every one-sided exercise is marked so`() {
+        val marked = ExerciseTraits.ids.filter { ExerciseTraits.of(it)!!.oneSided }.toSet()
+        // Not in the catalogue any more; alternating curls and the single-leg press are counted as one set but still versions of the two-sided one.
+        val differs = setOf("single_arm_machine_lat_pulldown", "alternating_dumbbell_curl", "alternating_hammer_curl", "single_leg_press")
+        assertEquals(UnilateralExercises.ids - differs, marked - differs)
+        for (id in ExerciseTraits.ids) assertFalse(ExerciseTraits.of(id)!!.group.let { it != id && ExerciseTraits.of(it) == null }, id)
     }
 }

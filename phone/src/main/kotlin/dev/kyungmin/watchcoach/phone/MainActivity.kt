@@ -3713,7 +3713,7 @@ class MainActivity : ComponentActivity() {
 
     private fun showExerciseAlternatives(routine: WorkoutRoutine, index: Int, onReturn: () -> Unit) {
         val current = routine.exercises.getOrNull(index)?.exercise ?: return
-        val alternatives = exerciseAlternatives(current)
+        val alternatives = exerciseAlternatives(current, history.all, FavoriteExercises(this).all())
         val labels = alternatives.map { "${it.name}\n${it.muscles} · ${it.equipment}" }
         showPopup { dismiss ->
             PickDialog("운동 대체\n${current.name}", labels, dismiss) { which ->

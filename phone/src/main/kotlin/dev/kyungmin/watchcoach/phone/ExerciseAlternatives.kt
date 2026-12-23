@@ -1,16 +1,44 @@
 package dev.kyungmin.watchcoach.phone
 
 import dev.kyungmin.watchcoach.core.BodyLoad
+import dev.kyungmin.watchcoach.core.ExerciseLog
 import dev.kyungmin.watchcoach.core.ExerciseSubstitutes
+import dev.kyungmin.watchcoach.core.ExerciseTraits
 import dev.kyungmin.watchcoach.core.SubstituteCandidate
 
-/** Catalog exercises offered instead of [exercise]. A saved routine may hold an old definition, so the catalog's own one is used. */
-internal fun exerciseAlternatives(exercise: ExerciseDefinition): List<ExerciseDefinition> {
-    fun ExerciseDefinition.candidate() = SubstituteCandidate(
-        id, muscles.split(", "), bodyCategory, equipment, pattern, favorite, BodyLoad.partWeights(bodyCategory, pattern, id),
-    )
+/**
+ * Exercises offered instead of [exercise], best first. A saved routine may hold an old definition, so the catalog's own one is
+ * used; a custom exercise has only a name, so it is compared as the catalog exercise that name describes. [history] and
+ * [favorites] put what the user does often ahead of equally close ones.
+ */
+internal fun exerciseAlternatives(
+    exercise: ExerciseDefinition,
+    history: List<ExerciseLog> = emptyList(),
+    favorites: Set<String> = WorkoutData.catalog.filter { it.favorite }.map { it.id }.toSet(),
+    today: Long = java.time.LocalDate.now().toEpochDay(),
+): List<ExerciseDefinition> {
     val byId = WorkoutData.catalog.associateBy { it.id }
-    return ExerciseSubstitutes
-        .rank((byId[exercise.id] ?: exercise).candidate(), WorkoutData.catalog.map { it.candidate() })
-        .mapNotNull { byId[it.id] }
+    val days = history.filter { log -> log.sets.any { it.completed && !it.isWarmup } }.groupBy({ it.exerciseId }, { it.epochDay })
+    fun candidate(e: ExerciseDefinition): SubstituteCandidate {
+        val known = if (ExerciseTraits.of(e.id) != null) e
+            else byId[WorkoutData.retiredExerciseReplacements[e.id]] ?: describedBy(e.name)
+        val traits = known?.let { ExerciseTraits.of(it.id) }
+        return SubstituteCandidate(
+            e.id, e.equipment, if (known === e) traits else traits?.copy(base = e.id, station = ""),
+            known?.let { BodyLoad.partWeights(it.bodyCategory, it.pattern, it.id) }.orEmpty(),
+            ExerciseSubstitutes.preference(days[e.id].orEmpty(), today, e.id in favorites),
+        )
+    }
+    return ExerciseSubstitutes.rank(candidate(byId[exercise.id] ?: exercise), WorkoutData.catalog.map(::candidate)).mapNotNull { byId[it.id] }
+}
+
+/** The built-in exercise a custom name means: it must contain the movement (the last word, "컬"), and then as many of the other words as possible. */
+internal fun describedBy(name: String): ExerciseDefinition? {
+    val typed = name.replace(" ", "")
+    return WorkoutData.catalog.filter { it.id in WorkoutData.builtInExerciseIds }.mapNotNull { item ->
+        val words = item.name.substringBefore('(').split(' ').filter { it.isNotEmpty() }
+        val movement = words.last()
+        val found = if (movement.length > 1) movement in typed else name.split(' ').any { it.endsWith(movement) }
+        if (!found) null else item to words.sumOf { if (it in typed) it.length * 10 else -it.length }
+    }.maxByOrNull { it.second }?.first
 }
