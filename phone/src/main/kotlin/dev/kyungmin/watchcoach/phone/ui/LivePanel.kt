@@ -37,12 +37,10 @@ class LiveLine(text: String, var tag: String?) {
     private var line by mutableStateOf(text)
     private var argb by mutableStateOf<Int?>(null)
     /** Aqua for a live or connected line, grey otherwise; the light theme has its own shades of both. */
-    val color: Color get() = argb.let { set ->
-        when {
-            set == null || !KTheme.palette.isDark && set == KPalette.Dark.accent.toArgb() -> KColors.Accent
-            KTheme.palette.isDark -> Color(set)
-            else -> KColors.LiveQuiet
-        }
+    val color: Color get() {
+        val palette = KTheme.viewerPalette
+        val set = argb ?: return palette.accent
+        return if (palette.isDark) Color(set) else if (set == KPalette.Dark.accent.toArgb()) palette.accent else palette.liveQuiet
     }
     /** Smaller text after the live count, e.g. "/10회". */
     var suffix by mutableStateOf("")
@@ -118,7 +116,7 @@ fun LivePanel(title: LiveLine, telemetry: LiveLine, modifier: Modifier = Modifie
                 overflow = TextOverflow.Ellipsis,
             )
             if (counting) {
-                Text(title.suffix, color = KColors.Bone, fontSize = 14.sp, lineHeight = 26.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                Text(title.suffix, color = KColors.OnViewer, fontSize = 14.sp, lineHeight = 26.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             }
         }
         if (telemetry.text.isNotEmpty()) {
@@ -128,7 +126,7 @@ fun LivePanel(title: LiveLine, telemetry: LiveLine, modifier: Modifier = Modifie
             Row(verticalAlignment = Alignment.CenterVertically) {
                 BeatingHeart(title.heartRate)
                 Spacer(Modifier.width(5.dp))
-                Text(title.heartRate.toString(), color = KColors.Bone, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
+                Text(title.heartRate.toString(), color = KColors.OnViewer, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
             }
         }
     }

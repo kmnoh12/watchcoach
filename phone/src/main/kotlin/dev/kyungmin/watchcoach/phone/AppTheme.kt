@@ -47,7 +47,8 @@ internal object AppTheme {
                 paint(activity)
             }
             override fun onActivityDestroyed(activity: Activity) { activities -= activity }
-            override fun onActivityStarted(activity: Activity) = Unit
+            // The phone may have switched while the app was away.
+            override fun onActivityStarted(activity: Activity) = onSystemChanged(activity, activity.resources.configuration)
             override fun onActivityResumed(activity: Activity) = Unit
             override fun onActivityPaused(activity: Activity) = Unit
             override fun onActivityStopped(activity: Activity) = Unit
@@ -72,8 +73,9 @@ internal object AppTheme {
             ThemeChoice.LIGHT -> false
             ThemeChoice.DARK -> true
         }
-        val next = if (dark) KPalette.Dark else KTheme.light
+        val next = if (dark) KPalette.Dark else KPalette.Light
         val changed = KTheme.palette !== next
+        if (!dark) KTheme.viewerFollows = Exercise3DView.followsTheme(context)
         KTheme.palette = next
         activities.forEach { if (changed) paint(it) else paintSplash(it) }
         if (changed) listeners.toList().forEach { it() }

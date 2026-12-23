@@ -14,10 +14,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.filterToOne
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -42,8 +51,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The main screens in the dark palette and both light candidates, switched while on screen:
- * build/outputs/roborazzi/theme/{dark,a,b}/<screen>.png. The 3D area shows build/theme-viewer/lat_<palette>.png when present.
+ * The main screens in the dark and the light palette, switched while on screen:
+ * build/outputs/roborazzi/theme/{dark,light}/<screen>.png. The 3D area shows build/theme-viewer/lat_{dark,A}.png when present.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -52,7 +61,7 @@ class ThemeComparisonTest {
     @get:Rule val compose = createComposeRule()
     @After fun back() { KTheme.palette = KPalette.Dark }
 
-    private val palettes = listOf("dark" to KPalette.Dark, "a" to KPalette.CleanWhite, "b" to KPalette.WarmWhite)
+    private val palettes = listOf("dark" to KPalette.Dark, "light" to KPalette.Light)
     private val now = System.currentTimeMillis()
     private val today = LocalDate.now()
 
@@ -61,7 +70,7 @@ class ThemeComparisonTest {
         compose.waitForIdle()
         before()
         palettes.forEach { (folder, palette) ->
-            compose.runOnUiThread { KTheme.palette = palette }
+            compose.runOnUiThread { KTheme.palette = palette; pictures.forEach { it() } }
             compose.mainClock.advanceTimeBy(600)
             compose.waitForIdle()
             compose.onRoot().captureRoboImage("build/outputs/roborazzi/theme/$folder/$name.png")
@@ -69,13 +78,15 @@ class ThemeComparisonTest {
     }
 
     /** Stands in for the WebView. */
-    private fun picture(context: Context, name: String): View {
-        val id = when (KTheme.palette) { KPalette.Dark -> "dark"; KPalette.CleanWhite -> "A"; else -> "B" }
-        val file = File("build/theme-viewer/${name}_$id.png")
-        return ImageView(context).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
+    private val pictures = mutableListOf<() -> Unit>()
+    private fun picture(context: Context, name: String): View = ImageView(context).apply {
+        scaleType = ImageView.ScaleType.CENTER_CROP
+        val show = {
+            val file = File("build/theme-viewer/${name}_${if (KTheme.viewerPalette.isDark) "dark" else "A"}.png")
             if (file.exists()) setImageBitmap(BitmapFactory.decodeFile(file.path))
         }
+        show()
+        pictures += show
     }
 
     private val actions = java.lang.reflect.Proxy.newProxyInstance(
@@ -203,5 +214,104 @@ class ThemeComparisonTest {
 
     @Test fun stopDialog() = overlay("dialog", false) { dismiss ->
         StopWorkoutDialog("운동을 종료할까요?", "완료한 6세트를 기록으로 저장할 수 있습니다.", dismiss, {}, {})
+    }
+
+    @Test fun choiceSheet() = overlay("sheet_choice", true) {
+        ChoiceSheet("운동 강도 (RPE)", listOf("선택 안 함" to "", "10" to "더는 불가", "9" to "확실히 1개 더 가능", "8" to "확실히 2개 더 가능"), selected = "9") {}
+    }
+
+    @Test fun menuSheet() = overlay("sheet_menu", true) {
+        SheetOptions("랫풀다운", listOf(SheetItem(KIcon.Swap, "운동 대체", featured = true) {}, SheetItem(KIcon.Clock, "휴식 시간", featured = true, value = "90초") {},
+            SheetItem(KIcon.Reload, "지난 세트 불러오기") {}, SheetItem(KIcon.Trash, "운동 삭제", destructive = true) {}))
+    }
+
+    @Test fun confirm() = overlay("dialog_confirm", false) { dismiss ->
+        ConfirmDialog("이 기록을 삭제할까요?", "삭제한 기록은 되돌릴 수 없습니다.", "취소", "삭제", dismiss) {}
+    }
+
+    @Test fun routineDetail() = shots("routine") {
+        val context = LocalContext.current
+        val routine = WorkoutData.defaultRoutines()[1]
+        RoutineDetailScreen(routine.name, routine.exercises.mapIndexed { i, item ->
+            RoutineRowUi(i, item.exercise.name, "${item.sets.size}세트 · ${item.exercise.muscles}", { ExercisePreviewView(context, item.exercise.id) })
+        }, "시작", KIcon.Play, false, RoutineDetailActions({}, {}, {}, {}, { _, _ -> }, {}, {}, {}))
+    }
+
+    @Test fun menu() = shots("menu") { MenuScreen("0.7.1", MenuActions({}, { null }, {})) }
+    @Test fun statsEmpty() = shots("stats_empty") { StatsScreen(StatsUi("12월")) }
+    @Test fun recordsEmpty() = shots("records_empty") { RecordsScreen(emptyList(), YearMonth.now(), null, RecordsActions({}, {}, {})) }
+    @Test fun restPanel() = shots("rest_panel") { ExpandedRestPanel(RestClock(true, false, 70_000, 90_000), 90, false, {}, {}, {}, {}, {}) }
+
+    @Test fun recordCelebration() = shots("celebration") {
+        val context = LocalContext.current
+        key(KTheme.palette) {
+            ActiveWorkoutScreen(workout(true).copy(recordBanner = RecordBannerUi(1, RecordUi("랫풀다운", RecordTier.MAX_WEIGHT, "62.5kg", "이전 60kg · +2.5kg", value = 62.5, previous = 60.0))),
+                actions, LiveLine("Watch8 연결됨", "t"), LiveLine("", "t"), has3DModel = { true }) { picture(context, "lat") }
+        }
+    }
+
+    /** A 3D page made before the light theme: it stays dark, so the words over it stay light. */
+    @Test fun oldViewerPage() {
+        KTheme.viewerFollows = false
+        try {
+            shots("workout_old_viewer") {
+                val context = LocalContext.current
+                ActiveWorkoutScreen(workout(false), actions, LiveLine("", "t").also { it.show(LivePanelText.of("WORKING_START_CONFIRMED", 7, 10, 112).copy(set = 0 to 2)) },
+                    LiveLine("", "t"), has3DModel = { true }) { picture(context, "lat") }
+            }
+        } finally { KTheme.viewerFollows = true }
+    }
+
+    @Test fun savedResultAndItsAlwaysDarkPicture() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val sets = (0..2).flatMap { e -> (0..3).map { i ->
+            dev.kyungmin.watchcoach.core.PlannedSetSnapshot(e, listOf("lat_pull_down", "seated_row", "dumbbell_curl")[e], i, 10, 50.0, true,
+                exerciseName = listOf("랫풀다운", "시티드 로우", "덤벨 컬")[e], performedReps = 10, repSource = dev.kyungmin.watchcoach.core.SetRepSource.MANUAL)
+        } }
+        dev.kyungmin.watchcoach.phone.FinishedWorkoutStore(app).finish(dev.kyungmin.watchcoach.core.WorkoutSnapshot(
+            sessionId = "theme-result", routineId = "back", exerciseIndex = 2, setIndex = 3, plannedSets = sets, performedReps = emptyMap(),
+            phase = dev.kyungmin.watchcoach.core.WorkoutPhase.WORKING, restEndAtMs = 0, pausedRestRemainingMs = 0, paused = false,
+            startedAtMs = 1794394800000L, pausedSinceMs = 0, totalPausedMs = 0, lastSequence = 0, lastCompletedSetKey = null, captureStates = emptyMap()), "등·이두", 62)
+        shots("result_saved", before = {
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("6,000", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        }) { WorkoutResultScreen(ResultUi("등·이두", "62분 · 12세트", emptyList(), "", sessionId = "theme-result"), {}, {}) }
+        compose.onNodeWithText("내보내기").performClick()
+        compose.waitForIdle()
+        fun picture(name: String, palette: KPalette): android.graphics.Bitmap? {
+            compose.runOnUiThread { KTheme.palette = palette }
+            compose.waitForIdle()
+            val file = File("build/outputs/roborazzi/theme/$name/export_picture.png")
+            compose.onNodeWithTag("exportPicture").captureRoboImage(file.path)
+            return BitmapFactory.decodeFile(file.path)
+        }
+        val light = picture("light", KPalette.Light)
+        compose.onAllNodes(androidx.compose.ui.test.isRoot())[1].captureRoboImage("build/outputs/roborazzi/theme/light/result_export.png")
+        val dark = picture("dark", KPalette.Dark)
+        // Files are only written when Roborazzi records.
+        if (light != null && dark != null) {
+            // Below the rounded top corners, where the sheet behind shows through.
+            fun inside(p: android.graphics.Bitmap) = android.graphics.Bitmap.createBitmap(p, 0, 45, p.width, p.height - 45)
+            org.junit.Assert.assertTrue(inside(light).sameAs(inside(dark)))
+            org.junit.Assert.assertEquals(KPalette.Dark.resultCard, androidx.compose.ui.graphics.Color(light.getPixel(light.width / 2, 12)))
+        }
+    }
+
+    /** The typed number, the page and the watch's count stay as they were when the theme changes. */
+    @Test fun switchingWithTheKeypadOpenKeepsTheTypedValueThePageAndTheCount() {
+        val live = LiveLine("", "t").also { it.show(LivePanelText.of("WORKING_START_CONFIRMED", 7, 10, 112).copy(set = 1 to 2)) }
+        val model = workout(false).copy(exerciseIndex = 1)
+        compose.setContent { val context = LocalContext.current; ActiveWorkoutScreen(model, actions, live, LiveLine("", "t")) { View(context) } }
+        compose.onNodeWithText("시티드 로우").assertIsDisplayed()
+        compose.onRoot().performTouchInput { click(Offset(411f, 1415f)) } // the third set's weight
+        compose.mainClock.advanceTimeBy(600)
+        repeat(2) { compose.onAllNodesWithText("9").filterToOne(hasSetTextAction().not()).performClick() }
+        compose.waitForIdle()
+        listOf(KPalette.Light, KPalette.Dark, KPalette.Light).forEach { palette ->
+            compose.runOnUiThread { KTheme.palette = palette }
+            compose.mainClock.advanceTimeBy(600)
+            compose.onNodeWithTag("setValueHero").assertTextContains("99")
+            compose.onNodeWithText("시티드 로우").assertIsDisplayed()
+            compose.onAllNodesWithText("7").assertCountEquals(2) // the live count and the key
+        }
     }
 }

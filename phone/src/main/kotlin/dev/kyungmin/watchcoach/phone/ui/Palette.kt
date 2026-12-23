@@ -97,8 +97,8 @@ class KPalette(
             scrim = Color(0xC7000000),
         )
 
-        /** Candidate A: white with cool light-grey panels. */
-        val CleanWhite = KPalette(
+        /** White with cool light-grey panels. */
+        val Light = KPalette(
             isDark = false,
             bg = Color(0xFFFFFFFF),
             surface = Color(0xFFF4F6F7),
@@ -141,59 +141,16 @@ class KPalette(
             liveQuiet = Color(0xFF565D64),
             scrim = Color(0x73000000),
         )
-
-        /** Candidate B: warm off-white, the light sibling of the 3D viewer's backdrop. */
-        val WarmWhite = KPalette(
-            isDark = false,
-            bg = Color(0xFFF7F4ED),
-            surface = Color(0xFFEFEBE1),
-            surfaceRaised = Color(0xFFE8E3D7),
-            selected = Color(0xFFDFD9CB),
-            bone = Color(0xFF1D1B17),
-            muted = Color(0xFF565148),
-            soft = Color(0xFF45413A),
-            faint = Color(0xFF5C574E),
-            hairline = Color(0xFFD8D2C4),
-            accent = Color(0xFF07606A),
-            accentFill = Color(0xFF63D6DE),
-            onAccent = Color(0xFF04140E),
-            accentWash = Color(0xFFD3E6E3),
-            accentCard = Color(0xFFEFEBE1),
-            red = Color(0xFFA8231B),
-            dangerFill = Color(0xFFB93327),
-            onDanger = Color(0xFFFFFFFF),
-            onDangerDark = Color(0xFFFFFFFF),
-            strong = Color(0xFF1D1B17),
-            outline = Color(0xFFCFC8B8),
-            outlineQuiet = Color(0xFFCFC8B8),
-            divider = Color(0xFFDFD9CB),
-            navBar = Color(0xFFE3DDD0),
-            navPillTop = Color(0xFF63D6DE),
-            navPillBottom = Color(0xFF63D6DE),
-            recordDay = Color(0xFF565148),
-            recordToday = Color(0xFFD3E6E3),
-            recordTrack = Color(0xFFD2CDBF),
-            recordTile = Color(0xFFE4DED1),
-            recordTileSoft = Color(0xFF45413A),
-            previousBar = Color(0xFFC6BFAF),
-            heartLine = Color(0xFFB93E45),
-            resultRaised = Color(0xFFECE7DC),
-            resultHair = Color(0xFFD8D2C4),
-            resultMuted = Color(0xFF565148),
-            resultCard = Color(0xFFFCFAF5),
-            viewer = Color(0xFFE8E3D7),
-            statsFigure = Color(0xFFEFEBE1),
-            liveQuiet = Color(0xFF565148),
-            scrim = Color(0x73000000),
-        )
     }
 }
 
 /** The palette on screen now. Reads are observed, so changing it repaints every screen in place. */
 object KTheme {
-    /** The light palette in use; the other candidate is only drawn by the comparison test. */
-    val light = KPalette.CleanWhite
     var palette by mutableStateOf(KPalette.Dark)
+
+    /** False when the bundled 3D page is older than the light theme: it stays dark, and so must everything drawn over it. */
+    var viewerFollows by mutableStateOf(true)
+    val viewerPalette get() = if (viewerFollows) palette else KPalette.Dark
 }
 
 object KColors {
@@ -244,14 +201,14 @@ object KColors {
     val ResultRaised get() = KTheme.palette.resultRaised
     val ResultHair get() = KTheme.palette.resultHair
     val ResultMuted get() = KTheme.palette.resultMuted
-    /** The exported result picture. */
-    val ResultCard get() = KTheme.palette.resultCard
     /** Behind the 3D exercise viewer. */
-    val Viewer get() = KTheme.palette.viewer
+    val Viewer get() = KTheme.viewerPalette.viewer
     /** Behind the statistics body; on light it is the card itself. */
-    val StatsFigure get() = KTheme.palette.statsFigure
-    /** A watch status line that is not connected. */
-    val LiveQuiet get() = KTheme.palette.liveQuiet
+    val StatsFigure get() = KTheme.viewerPalette.statsFigure
+    /** Text and icons over the 3D viewer. */
+    val OnViewer get() = KTheme.viewerPalette.bone
+    val OnViewerSoft get() = KTheme.viewerPalette.soft
+    val OnViewerAccent get() = KTheme.viewerPalette.accent
     /** Dims the screen behind a sheet or dialog. */
     val Scrim get() = KTheme.palette.scrim
 

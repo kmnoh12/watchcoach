@@ -79,7 +79,7 @@ class Exercise3DView(
 
     private fun viewerUrl(exerciseId: String): String {
         val loadQuery = loadKg?.let { "&kg=$it" }.orEmpty()
-        val light = if (KTheme.palette.isDark) "" else "bg=${hex(backdrop())}"
+        val light = if (KTheme.viewerPalette.isDark) "" else "bg=${hex(backdrop())}"
         return if (page != null) "https://$HOST/$page" + (if (light.isEmpty()) "" else "?$light")
             else "https://$HOST/index.html?ex=$exerciseId&muscles=1$loadQuery" + (if (light.isEmpty()) "" else "&$light")
     }
@@ -371,6 +371,15 @@ class Exercise3DView(
             }
             return ByteArrayInputStream(bytes)
         }
+
+        internal var follows: Boolean? = null
+
+        /** Whether the bundled page can take the app's backdrop; a bundle made before the light theme always draws a dark one. */
+        fun followsTheme(context: Context): Boolean = follows ?: runCatching {
+            openAsset(context, "viewer3d/index.html").use { followsTheme(it.reader().readText()) }
+        }.getOrDefault(true).also { follows = it }
+
+        internal fun followsTheme(page: String): Boolean = "window.setBackdrop" in page
 
         /** Drops the in-memory assets (memory pressure); the next page reads them from the APK again. */
         fun trimAssetCache() = synchronized(assetCache) {
