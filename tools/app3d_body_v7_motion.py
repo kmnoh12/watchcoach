@@ -417,6 +417,22 @@ def idle_foot_down(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def feet_on_plates(rig, c, acts, P, S, info):
+    """soles flat on the sloping footrests (top: z = .316 + .361 y); only the heels used to touch, the toes stood up"""
+    n = nrm(np.array([0, -.361, 1.]))
+    for s in "lr":
+        f, b = rig.ni["foot_" + s], rig.ni["ball_" + s]
+        ids = np.flatnonzero(rig.VW[:, [f, b]].sum(1) > .9)
+        ids = ids[(rig.V[ids, 0] > 0) == (s == "l")]
+        R = S[:, f, :3, :3]
+        R = swing(R[:, :, 2], np.broadcast_to(n, (len(S), 3)), np.broadcast_to([1., 0, 0], (len(S), 3))) @ R
+        ankle = joint(rig, S, "foot_" + s)
+        sole = np.einsum("fij,vj->fvi", R, rig.V[ids] - rig.P[f]) + ankle[:, None]
+        low = ((sole - [0, 0, .316]) @ n).min(1)                        # height over the plate
+        stand_foot(rig, S, s, ankle - n * (low + .001)[:, None], R)
+    return P, S, info
+
+
 MOTIONS = {
     "pec_deck~m=reverse": start_late(.08),                                 # the arms start just clear of the chest pad
     "snatch": snatch_past_knees,
@@ -434,4 +450,6 @@ MOTIONS = {
     "torso_rotation_machine": torso_rotation,
     "pulldown_machine~m=plate": front_pulldown_plate,
     "single_leg_press": idle_foot_down,
+    "plate_row": feet_on_plates,
+    "plate_row~m=single": feet_on_plates,
 }
