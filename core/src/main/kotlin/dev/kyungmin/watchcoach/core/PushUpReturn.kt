@@ -5,7 +5,14 @@ import kotlin.math.sqrt
 
 /** Fixed hands: integrate one short wrist excursion, learn its axis, count on the return.
  * The sign comes from the first stroke, so either wrist and display orientation work. */
-internal class PushUpReturn {
+internal class PushUpReturn(private val recover: Boolean) {
+    private val history = ArrayDeque<SensorSample>()
+    private var returns = 0
+    private var disturbance = 0L
+    private var leavingSince = 0L
+    var recovered: List<ProfiledMotionRepEvent> = emptyList()
+        private set
+
     companion object {
         const val MAX_CYCLE_NS = 8_000_000_000L
     }
@@ -29,6 +36,11 @@ internal class PushUpReturn {
         private set
 
     fun reset() {
+        history.clear()
+        recovered = emptyList()
+        disturbance = 0L
+        returns = 0
+        leavingSince = 0L
         last = 0L
         smooth.fill(0.0)
         amplitude = 0.0
@@ -57,6 +69,7 @@ internal class PushUpReturn {
     fun add(s: SensorSample) = observe(s, preparing = false)
 
     private fun observe(s: SensorSample, preparing: Boolean): ProfiledMotionRepEvent? {
+        recovered = emptyList()
         if (settled) return null
         val t = s.timestampNs
         val dt = t - last
@@ -64,6 +77,11 @@ internal class PushUpReturn {
         val speed = rate.norm()
         val acc = doubleArrayOf(s.accelerationX.toDouble(), s.accelerationY.toDouble(), s.accelerationZ.toDouble())
         val gravity = acc.norm()
+        if (recover && s.sensorAccuracy == 0 && completed && dt in 1..100_000_000L) {
+            // Discard an unreliable sample without forgetting the learned axis.
+            clearStroke()
+            return null
+        }
         if (s.sensorAccuracy == 0 || !speed.isFinite() || !gravity.isFinite() || last != 0L && dt !in 0..150_000_000L) {
             reset()
             return null
@@ -76,6 +94,11 @@ internal class PushUpReturn {
         val m = smooth.norm()
         if (m < 1) { reset(); return null }
 
+        if (recover && !preparing && returns == 0) {
+            // Never recover across a hand impact, even while still waiting for a quiet pose.
+            if (speed > 3.6 || gravity !in 6.7..13.0) history.clear() else history.addLast(s)
+            while (history.isNotEmpty() && (history.size > 2400 || t - history.first().timestampNs > 20_000_000_000L)) history.removeFirst()
+        }
         if (!anchored || preparing) {
             if (speed > .46 || gravity !in 8.4..11.2) {
                 anchored = false
@@ -107,7 +130,30 @@ internal class PushUpReturn {
             else -> distance
         }
         val start = candidateStartNs
-        if (distance > 1.35 || tilt > 1.20 || speed > 5.0 || gravity !in 4.0..16.0 ||
+        if (recover && completed) {
+            // An impact or a poor opening template is not evidence of standing up.
+            val inconsistent = speed > 5.0 || gravity !in 4.0..16.0 ||
+                distance > amplitude * 2.5 + .25 || distance - stroke > .45
+            if (returns >= 3 && inconsistent) disturbance = t
+            val disturbed = disturbance != 0L && t - disturbance <= 900_000_000L
+            if (returns >= 3 && (tilt > 1.05 || disturbed && tilt > .55)) {
+                if (leavingSince == 0L) leavingSince = t
+                if (t - leavingSince >= 120_000_000L) settled = true
+                clearStroke()
+                return null
+            }
+            leavingSince = 0L
+            if (disturbed || inconsistent) {
+                if (returns < 3 && (distance > .45 || speed > 3 || returns == 1 && gravity > 16)) {
+                    completed = false
+                    anchored = false
+                    amplitude = 0.0
+                    quiet = 0L
+                }
+                clearStroke()
+                return null
+            }
+        } else if (distance > 1.35 || tilt > 1.20 || speed > 5.0 || gravity !in 4.0..16.0 ||
             !completed && (speed > 3.6 || gravity !in 6.7..13.0) ||
             completed && (distance > amplitude * 2.5 + .25 || distance - stroke > .45)) {
             // A large change of posture before the first rep needs a fresh stable start.
@@ -140,12 +186,57 @@ internal class PushUpReturn {
             peakTime - start >= 50_000_000L && t - peakTime >= 65_000_000L) {
             if (!completed) {
                 for (i in axis.indices) axis[i] = summit[i] / peak
+                if (recover && returns == 0) {
+                    recovered = earlierReturns(start, peak)
+                    history.clear()
+                }
                 amplitude = peak
                 completed = true
             } else amplitude += .2 * (peak - amplitude)
+            returns += recovered.size + 1
             ProfiledMotionRepEvent(start, peakTime, t, (t - start) / 1_000_000L, maxRate, peak, 0.0, .8)
         } else null
         clearStroke()
         return event
+    }
+
+    // Look back only after the first verified return supplies a signed axis and amplitude.
+    // Require contiguous full out-and-back strokes, ending next to the learned stroke.
+    private fun earlierReturns(start: Long, size: Double): List<ProfiledMotionRepEvent> {
+        val matches = mutableListOf<ProfiledMotionRepEvent>()
+        var previous = 0L
+        var low = 0L
+        var high = 0L
+        var position = 0.0
+        var maximum = 0.0
+        var speed = 0.0
+        for (s in history) {
+            val t = s.timestampNs
+            if (t >= start) break
+            val rate = axis[0] * s.gyroscopeX + axis[1] * s.gyroscopeY + axis[2] * s.gyroscopeZ
+            if (previous == 0L) low = t else position += rate * (t - previous) / 1e9
+            previous = t
+            speed = maxOf(speed, abs(rate))
+            if (position > maximum) {
+                maximum = position
+                high = t
+            }
+            if (maximum >= size * .58 && position <= maximum * .40) {
+                if (maximum <= size * 1.7 && high - low >= 150_000_000L && t - high >= 100_000_000L &&
+                    t - low in 420_000_000L..5_000_000_000L && speed < 3.6) {
+                    matches += ProfiledMotionRepEvent(low, high, t, (t - low) / 1_000_000L, speed, maximum, 0.0, .65)
+                } else matches.clear()
+            } else if (position > 0) continue
+            low = t
+            position = 0.0
+            maximum = 0.0
+            speed = 0.0
+        }
+        var next = start
+        return matches.asReversed().takeWhile {
+            val near = next - it.endTimestampNs < 900_000_000L
+            next = it.startTimestampNs
+            near
+        }.reversed()
     }
 }

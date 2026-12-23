@@ -139,7 +139,13 @@ object PhoneRepAnalyzer {
         val finishes = CountingExclusion.endsCounting(records, exclusions)
         val motionEvents = segments.flatMapIndexed { index, segment ->
             val detector = ProfiledMotionRepDetector(profile, handwardX)
-            segment.mapNotNull { record -> detector.add(SensorRecordQuality.forCounting(record)) } +
+            buildList {
+                for (record in segment) {
+                    val event = detector.add(SensorRecordQuality.forCounting(record)) ?: continue
+                    addAll(detector.recoveredPushUps)
+                    add(event)
+                }
+            } +
                 if (finishes && index == segments.lastIndex) detector.finishAll() else emptyList()
         }
         val events = motionEvents.mapIndexed { index, event ->

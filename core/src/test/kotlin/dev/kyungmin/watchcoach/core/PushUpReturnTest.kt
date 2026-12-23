@@ -26,10 +26,45 @@ class PushUpReturnTest {
                 detector.add(sample)?.let {
                     assertEquals(time, it.endTimestampNs)
                     assertEquals(0L, it.cueDelayMs)
-                    count++
+                    count += 1 + detector.recoveredPushUps.size
                 }
             }
         }
+    }
+
+    @Test fun lateReferenceRestoresEarlierCyclesOnTheSameCallback() {
+        val w = Wrist("push_up", 1)
+        repeat(2) { w.move(.4, 25); w.move(0.0, 25) }
+        assertEquals(0, w.count)
+        w.move(0.0, 23)
+        w.move(.4, 25)
+        w.move(0.0, 25)
+        assertEquals(3, w.count)
+        w.move(.4, 25)
+        w.move(0.0, 25)
+        assertEquals(4, w.count)
+        val old = DetectorCompatibility.forPhone(w.profile, setOf("plank-return"))
+        assertEquals("cycle-axis-return-family-v22", old.id)
+        assertTrue(!ProfiledMotionRepDetector(old).rackSettled)
+    }
+
+    @Test fun isolatedImpactDoesNotEndTheSetOrRecoverSetup() {
+        val w = Wrist("push_up", -1)
+        repeat(2) { w.move(.4, 25); w.move(0.0, 25) }
+        fun impact() {
+            w.time += 20_000_000L
+            w.detector.add(SensorSample(w.time, 24f, 0f, 0f, 0f, 0f, 0f, 3))
+            assertTrue(!w.detector.rackSettled)
+        }
+        impact()
+        w.move(0.0, 25)
+        repeat(3) { w.move(.4, 25); w.move(0.0, 25) }
+        assertEquals(3, w.count)
+        impact()
+        w.move(0.0, 55)
+        w.move(.4, 25)
+        w.move(0.0, 25)
+        assertEquals(4, w.count)
     }
 
     @Test fun onlyFullReturnsCountAcrossTempoChangesAndGettingUp() {

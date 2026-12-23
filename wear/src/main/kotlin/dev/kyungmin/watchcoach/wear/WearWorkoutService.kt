@@ -2279,6 +2279,13 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                                 else -> sensorSample.timestampNs
                             }
                             val motionEvent = marker as? dev.kyungmin.watchcoach.core.ProfiledMotionRepEvent
+                            if (activeDetector == null && motionEvent != null) {
+                                // Publish once at the current return. Historical strokes must not vibrate in a burst.
+                                for (prior in profiledMotionDetector?.recoveredPushUps.orEmpty()) {
+                                    if (postTargetGuard.accept(prior.endTimestampNs, reps, targetReps) &&
+                                        setEndGate.rep(prior.endTimestampNs)) reps++
+                                }
+                            }
                             recordDetectedRepAt(repEndNs, motionEvent?.turnaroundTimestampNs, motionEvent?.cueDelayMs ?: 0L)
                             if (motionEvent != null && activeDetector == null && forearmRotationDetector == null) rememberCueTiming()
                             if (activeDetector != null && marker is dev.kyungmin.watchcoach.core.ReviewedPatternDetection)

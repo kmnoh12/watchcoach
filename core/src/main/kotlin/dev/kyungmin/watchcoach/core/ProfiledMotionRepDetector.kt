@@ -58,7 +58,7 @@ enum class MotionFamily {
             "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7",
             "cycle-axis-return-family-v8", "cycle-axis-return-family-v9", "cycle-axis-return-family-v10",
             "cycle-axis-return-family-v11", "cycle-axis-return-family-v12", "cycle-axis-return-family-v13",
-            "cycle-axis-return-family-v14", "cycle-axis-return-family-v16", "cycle-axis-return-family-v17", "cycle-axis-return-family-v18", "cycle-axis-return-family-v19", "cycle-axis-return-family-v20", "cycle-axis-return-family-v21", "cycle-axis-return-family-v22",
+            "cycle-axis-return-family-v14", "cycle-axis-return-family-v16", "cycle-axis-return-family-v17", "cycle-axis-return-family-v18", "cycle-axis-return-family-v19", "cycle-axis-return-family-v20", "cycle-axis-return-family-v21", "cycle-axis-return-family-v22", "cycle-axis-return-family-v23",
         ))
 
     val displayLabel: String
@@ -159,10 +159,10 @@ class ProfiledMotionRepDetector(
             "overhead_squat", "smith_squat", "zercher_squat")
 
         private val PUSH_UPS = setOf("push_up", "incline_push_up", "diamond_push_up", "decline_push_up")
-        private const val PLANK_RETURN = "cycle-axis-return-family-v22"
+        private const val PLANK_RETURN = "cycle-axis-return-family-v23"
         fun usesPlankReturn(profile: ExerciseTrackingProfile) =
             profile.family == MotionFamily.CYCLE_AXIS_RETURN && profile.exerciseId in PUSH_UPS &&
-                profile.id.substringBefore('+') == PLANK_RETURN
+                profile.id.substringBefore('+') in setOf(PLANK_RETURN, "cycle-axis-return-family-v22")
 
         private const val HANG_RETURN = "cycle-axis-return-family-v20"
         private val OVERHAND_PULL_UPS = setOf("pull_up", "weighted_pull_up", "assisted_pull_up")
@@ -345,7 +345,9 @@ class ProfiledMotionRepDetector(
     private var barCounted = false
     private var pullUpHandedBack = false
     private val shadowEvents = ArrayDeque<Pair<ProfiledMotionRepEvent, Long>>() // event, cue time
-    private val plank = if (usesPlankReturn(profile)) PushUpReturn() else null
+    private val plank = if (usesPlankReturn(profile)) PushUpReturn(cycleVersion >= 23) else null
+    /** Earlier strokes confirmed by this sample. Consume with the current return, once. */
+    val recoveredPushUps: List<ProfiledMotionRepEvent> get() = plank?.recovered.orEmpty()
     private val hangReturn = if (usesHangReturn(profile)) PullUpHangReturn() else null
     private val barCounter = if (plank != null || hangReturn != null) null else if (preparedWristReturn) BarGripReturnDetector(
             profile, requireDeparture = true,
