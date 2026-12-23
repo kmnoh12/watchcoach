@@ -50,9 +50,16 @@ object StatsAnalytics {
         val totals = GROUPS.associateWith { 0.0 }.toMutableMap()
         for (log in logs.filter { inPeriod(it.epochDay, today, days, previous) }) {
             val body = bodyOf(log.exerciseId) ?: continue
-            val shares = if (body == "전신") groupShares(weightsOf(log.exerciseId).orEmpty())
-                .filter { it.key in GROUPS && it.value > 0 }
-                else mapOf(body to 1.0)
+            val shares = if (body == "전신") {
+                val weights = weightsOf(log.exerciseId).orEmpty()
+                // Keep the established volume split for cleans and snatches when their fatigue weights change.
+                val reference = when (log.exerciseId) {
+                    "power_clean", "hang_clean", "snatch" -> if (weights.isNotEmpty())
+                        BodyLoad.referencePartWeights(body, "full_body", log.exerciseId) else weights
+                    else -> weights
+                }
+                groupShares(reference).filter { it.key in GROUPS && it.value > 0 }
+            } else mapOf(body to 1.0)
             val sum = shares.values.sum()
             if (sum <= 0) continue
             for ((group, weight) in shares) {

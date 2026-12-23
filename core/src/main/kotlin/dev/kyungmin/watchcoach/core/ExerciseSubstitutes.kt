@@ -6,7 +6,7 @@ data class SubstituteCandidate(
     val equipment: String,
     /** Null when unknown (a custom exercise whose name says nothing). */
     val traits: ExerciseTraits?,
-    /** Each muscle's share of a set ([BodyLoad.partWeights]). */
+    /** Each muscle's share of a set ([BodyLoad.referencePartWeights]). */
     val parts: Map<String, Double> = emptyMap(),
     /** 0..1, how much the user does or likes it ([ExerciseSubstitutes.preference]). */
     val preference: Double = 0.0,
