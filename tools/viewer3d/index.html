@@ -213,15 +213,16 @@ function fetchMuscles() {
     for (const cut of data.cuts) for (const p of cut.faces) mark(p, cut, (g, v) => cutOf.set(g, v));
     const restXZ = new Float32Array(P.length / 3 * 2);
     for (let v = 0; v < P.length / 3; v++) { restXZ[v*2] = Math.abs(P[v*3]); restXZ[v*2+1] = P[v*3+2]; }
-    return { targets, partOf, cutOf, restXZ };
+    return { targets, partOf, cutOf, restXZ, cutIds: new Map(data.cuts.map((c, i) => [c, i])) };
   })().catch(error => { console.warn("muscle paint off:", error); return null; });
   return musclePromise;
 }
 // One material for the faces of a cut: up to two rest-pose lines (back view, |x| and height) part them into bands.
-function bandMaterial(cut, colorOf) {
+function bandMaterial(cut) {
   const lines = [0, 1].map(i => { const l = cut.lines[i]; return l ? new THREE.Vector4(l[0][0], l[0][1], l[1][0], l[1][1]) : new THREE.Vector4(0, -9, 1, -9); });
-  const bands = [0, 1, 2].map(i => colorOf(cut.bands[Math.min(i, cut.lines.length)]));
+  const bands = [new THREE.Color(), new THREE.Color(), new THREE.Color()];
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
+  m.userData.bands = bands;
   m.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, { cutLines: { value: lines }, cutBands: { value: bands } });
     shader.vertexShader = shader.vertexShader.replace("void main() {", "attribute vec2 restXZ; varying vec2 vRestXZ;\nvoid main() { vRestXZ = restXZ;");
@@ -231,35 +232,79 @@ function bandMaterial(cut, colorOf) {
   };
   return m;
 }
-function paintMuscles(model, id, muscles) {
-  const mesh = model?.humanMesh; if (!mesh || !muscles) return;
-  const weights = muscles.targets[id] || {}, T = model.human.base.tris, faces = T.length / 3;
-  const classOf = f => {
-    const cut = muscles.cutOf.get(f), part = muscles.partOf[f];
-    if (cut) return cut.bands.some(b => weights[b] > 0) ? cut : "";
-    return part && weights[part] > 0 ? part : "";
-  };
-  const groups = new Map([["", []]]);
-  for (let f = 0; f < faces; f++) { const c = classOf(f); if (!groups.has(c)) groups.set(c, []); groups.get(c).push(f); }
-  const index = new Uint16Array(T.length), geom = mesh.geometry, materials = [];
-  let at = 0;
-  geom.clearGroups();
+// An exercise's colours: three linear RGB triples per face (one per cut band; a face without a cut repeats its colour).
+function muscleColors(muscles, id, faces) {
+  const weights = muscles.targets[id] || {}, out = new Float32Array(faces * 9);
   // The main muscle (share 1) is the full deep mint; helpers are clearly mint too, a little paler the smaller
   // their share (share 0.2 still 70% of the way from the white body), so they read on the white body without
   // outshouting the main one.
-  const colorOf = part => {
-    const share = Math.min(1, (part && weights[part]) || 0);
-    return share > 0 ? BODY_GREY.clone().lerp(MUSCLE_AQUA, share >= 1 ? 1 : 0.62 + 0.3 * share) : BODY_GREY.clone();
-  };
-  if (muscles.cutOf.size) geom.setAttribute("restXZ", new THREE.BufferAttribute(muscles.restXZ, 2));
-  for (const [part, list] of groups) {
-    geom.addGroup(at, list.length * 3, materials.length);
-    for (const f of list) { index[at++] = T[f*3]; index[at++] = T[f*3+1]; index[at++] = T[f*3+2]; }
-    materials.push(typeof part === "object" ? bandMaterial(part, colorOf) : new THREE.MeshLambertMaterial({ color: colorOf(part), flatShading: true }));
+  const color = new THREE.Color();
+  for (let f = 0; f < faces; f++) {
+    const cut = muscles.cutOf.get(f);
+    for (let band = 0; band < 3; band++) {
+      const part = cut ? cut.bands[Math.min(band, cut.lines.length)] : muscles.partOf[f];
+      const share = Math.min(1, (part && weights[part]) || 0);
+      color.copy(BODY_GREY);
+      if (share > 0) color.lerp(MUSCLE_AQUA, share >= 1 ? 1 : 0.62 + 0.3 * share);
+      color.toArray(out, f * 9 + band * 3);
+    }
   }
-  geom.setIndex(new THREE.BufferAttribute(index, 1));
-  [].concat(mesh.material).forEach(m => m.dispose());
+  return out;
+}
+// Groups the body's faces by (colour now -> colour wanted), one material per group; fadeMuscles(mesh, k) then only
+// moves those few colours. The index buffer and materials are reused, so switching again and again allocates no GPU buffers.
+function groupMuscles(mesh, muscles, T, from, to) {
+  const geom = mesh.geometry, groups = new Map();
+  for (let f = 0; f < T.length / 3; f++) {
+    const a = from.subarray(f * 9, f * 9 + 9), b = to.subarray(f * 9, f * 9 + 9);
+    const flat = c => c[0] === c[3] && c[1] === c[4] && c[2] === c[5] && c[0] === c[6] && c[1] === c[7] && c[2] === c[8];
+    const cut = flat(a) && flat(b) ? null : muscles.cutOf.get(f) || null;
+    const key = (cut ? muscles.cutIds.get(cut) : "") + ":" + a.join() + ":" + b.join();
+    let group = groups.get(key);
+    if (!group) groups.set(key, group = { cut, a, b, faces: [] });
+    group.faces.push(f);
+  }
+  if (!mesh.userData.pool) {
+    [].concat(mesh.material).forEach(m => m.dispose());
+    mesh.userData.pool = new Map();
+    if (muscles.cutOf.size) geom.setAttribute("restXZ", new THREE.BufferAttribute(muscles.restXZ, 2));
+  }
+  if (geom.index?.count !== T.length) geom.setIndex(new THREE.BufferAttribute(new Uint16Array(T.length), 1));
+  const index = geom.index.array, used = new Map(), materials = [], tints = [];
+  let at = 0;
+  geom.clearGroups();
+  for (const { cut, a, b, faces } of groups.values()) {
+    const list = mesh.userData.pool.get(cut) || [], n = used.get(cut) || 0;
+    mesh.userData.pool.set(cut, list); used.set(cut, n + 1);
+    const material = list[n] ||= cut ? bandMaterial(cut) : new THREE.MeshLambertMaterial({ flatShading: true });
+    (cut ? material.userData.bands : [material.color]).forEach((color, i) =>
+      tints.push({ color, a: new THREE.Color().fromArray(a, i * 3), b: new THREE.Color().fromArray(b, i * 3) }));
+    geom.addGroup(at, faces.length * 3, materials.length);
+    for (const f of faces) { index[at++] = T[f*3]; index[at++] = T[f*3+1]; index[at++] = T[f*3+2]; }
+    materials.push(material);
+  }
+  geom.index.needsUpdate = true;
   mesh.material = materials;
+  mesh.userData.paint = { muscles, T, from, to, tints, k: -1 };
+  fadeMuscles(mesh, 0);
+}
+function fadeMuscles(mesh, k) {
+  const paint = mesh.userData.paint;
+  if (!paint || paint.k === k) return;
+  paint.k = k;
+  for (const t of paint.tints) t.color.lerpColors(t.a, t.b, k);
+}
+// Starts `mesh` fading from the colours `onScreen` shows right now (itself, or another copy of the body) to `target`'s.
+function beginMuscleFade(mesh, onScreen, target) {
+  const now = onScreen.userData.paint, wanted = target.userData.paint;
+  if (!now || !wanted) return;
+  const from = now.from.map((a, i) => a + (now.to[i] - a) * now.k);
+  groupMuscles(mesh, wanted.muscles, wanted.T, from, wanted.to);
+}
+function paintMuscles(model, id, muscles) {
+  const mesh = model?.humanMesh; if (!mesh || !muscles) return;
+  const T = model.human.base.tris, colors = muscleColors(muscles, id, T.length / 3);
+  groupMuscles(mesh, muscles, T, colors, colors);
 }
 
 // ---------- left-wrist watch (human_v5/watch.json): a rigid part that follows three forearm vertices ----------
@@ -1653,6 +1698,7 @@ function disposeModel(m) {
       [].concat(mesh.material).forEach(m => materials.add(m));
     });
   }
+  for (const list of m.humanMesh?.userData.pool?.values() || []) for (const material of list) materials.add(material);
   for (const material of materials) material.dispose();
   // GPU buffers of everything this model drew (machine parts, load rig, instanced tracks, morph pieces), except geometry another
   // live model or the screen still draws. A shared or cached geometry that is drawn again later is re-uploaded.
@@ -2454,6 +2500,8 @@ function beginExerciseMorph(now) {
   const midRoute = prior && prior.bridgeAct === undefined;
   const from = prior ? (midRoute ? prior.from : prior.to) : shown[0], to = request.model;
   const sourceAct = prior?.bridgeAct ?? act;
+  // Muscle colours carry on from what is on screen now (the morphing mesh, even mid-fade) toward the new exercise's.
+  beginMuscleFade(from.humanMesh, (prior ? prior.from : shown[0]).humanMesh, to.humanMesh);
   if (prior && !midRoute) {
     // The timeline meshes have been disposed. The real target already holds the displayed
     // bridge frame, including its equipment. Hand that model directly to the new route.
@@ -2540,6 +2588,7 @@ function advanceExerciseMorph(now) {
     attribute.needsUpdate = true;
   }
   if (s.from.watch) placeWatch(s.from.watch,attribute.array);
+  fadeMuscles(s.from.humanMesh,smooth(t));   // muscle colours change in step with the body
   if (t < 1 || !s.bridge) s.equipment.draw(t);
   for (const g of s.ghosts.slice()) {
     const alpha = 1-smooth(unit((now-g.t0)/GHOST_MS));

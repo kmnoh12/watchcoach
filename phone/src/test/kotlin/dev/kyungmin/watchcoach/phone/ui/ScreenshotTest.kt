@@ -122,7 +122,7 @@ class ScreenshotTest {
     fun library() = shot("library") {
         val context = androidx.compose.ui.platform.LocalContext.current
         LibraryScreen(WorkoutData.catalog, LibraryActions({}, {}, {}), dev.kyungmin.watchcoach.phone.LibraryHistory(mapOf("flat_bench" to "60kg × 12")),
-            mapOf("incline_bench" to 1), FavoriteUi(setOf("machine_fly")) {}) { dev.kyungmin.watchcoach.phone.ExercisePreviewView(context, it.id) }
+            setOf("incline_bench"), emptySet(), FavoriteUi(setOf("machine_fly")) {}) { dev.kyungmin.watchcoach.phone.ExercisePreviewView(context, it.id) }
     }
 
     @Test

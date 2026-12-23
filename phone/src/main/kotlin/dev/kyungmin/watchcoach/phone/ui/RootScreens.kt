@@ -1,6 +1,16 @@
 package dev.kyungmin.watchcoach.phone.ui
 
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.testTag
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.LaunchedEffect
@@ -364,6 +374,12 @@ class RunningUi(val routineName: String, val detail: String, val paused: Boolean
 /** One weekday on the strip. [load] is null for a rest day, otherwise 0..TrainingLoad.MAX_SCORE. */
 class WeekDayUi(val label: String, val load: Double?, val isToday: Boolean, val isFuture: Boolean)
 
+/** One Monday-to-Sunday week: the header label, its seven days and how many workouts it holds. */
+class WeekUi(val label: String, val days: List<WeekDayUi>, val count: Int)
+
+private fun blankWeek(weeksAgo: Int) = WeekUi(if (weeksAgo == 1) "지난주" else "${weeksAgo}주 전",
+    listOf("월", "화", "수", "목", "금", "토", "일").map { WeekDayUi(it, null, false, false) }, 0)
+
 class RoutineRowUi2(val routine: WorkoutRoutine, val daysAgo: Int?)
 
 class HomeUi(
@@ -371,10 +387,18 @@ class HomeUi(
     val weekCount: Int,
     val rows: List<RoutineRowUi2>,
     val longestRest: RoutineRowUi2?,
-)
+    /** How far back the week strip can be swiped. */
+    val weeksBack: Int = 1,
+    private val earlierWeek: (Int) -> WeekUi = ::blankWeek,
+) {
+    /** 0 is the current week, 1 last week, and so on. */
+    fun week(weeksAgo: Int): WeekUi = if (weeksAgo == 0) WeekUi("이번 주", week, weekCount) else earlierWeek(weeksAgo)
+}
 
 @Composable
 fun HomeScreen(ui: HomeUi, running: RunningUi?, actions: HomeActions) {
+    // Not saveable on purpose: a fresh home screen always starts on the current week.
+    val weeks = remember(ui) { PagerState(currentPage = 0) { ui.weeksBack + 1 } }
     Column(Modifier.fillMaxSize().background(KColors.Bg).centeredContent()) {
         Column(
             Modifier
@@ -384,11 +408,10 @@ fun HomeScreen(ui: HomeUi, running: RunningUi?, actions: HomeActions) {
         ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.Bottom) {
                 Text("홈", color = KColors.White, fontSize = 32.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                Text("이번 주 ", color = KColors.Muted, fontSize = 13.sp)
-                Text("${ui.weekCount}회", color = KColors.Bone, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                WeekCount(ui, weeks)
             }
             Spacer(Modifier.height(10.dp))
-            WeekStrip(ui.week)
+            WeekStrip(ui, weeks)
             ui.longestRest?.let {
                 Spacer(Modifier.height(14.dp))
                 RestHero(it, onClick = { actions.openRoutine(it.routine) },
@@ -432,7 +455,46 @@ fun HomeScreen(ui: HomeUi, running: RunningUi?, actions: HomeActions) {
 /** Brighter than KColors.Hairline so the routine list rows read as separate rows on the near-black home. */
 
 @Composable
-private fun WeekStrip(week: List<WeekDayUi>) {
+private fun WeekCount(ui: HomeUi, weeks: PagerState) {
+    val page = weeks.currentPage
+    val week = remember(ui, page) { ui.week(page) }
+    Text("${week.label} ", color = KColors.Muted, fontSize = 13.sp)
+    Text("${week.count}회", color = KColors.Bone, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+}
+
+/** Swipe right for earlier weeks, left to come back; every week uses the same bar scale. */
+@Composable
+private fun WeekStrip(ui: HomeUi, weeks: PagerState) {
+    // Held by the strip, not by a week: bars grow in once with the screen and then just slide with the finger.
+    val entered = rememberEntered()
+    val scope = rememberCoroutineScope()
+    // Read while composing, so what TalkBack hears is renewed when the visible week changes.
+    val shown = weeks.currentPage
+    val spoken = remember(ui, shown) { ui.week(shown) }
+    HorizontalPager(
+        state = weeks,
+        // Page 0 is this week and sits at the right end; older weeks come in from the left.
+        reverseLayout = true,
+        flingBehavior = PagerDefaults.flingBehavior(weeks, snapAnimationSpec = Motion.page()),
+        modifier = Modifier.fillMaxWidth().height(46.dp).clearAndSetSemantics {
+            testTag = "week-strip"
+            contentDescription = "${spoken.label} ${spoken.count}회"
+            fun go(label: String, target: Int) = CustomAccessibilityAction(label) {
+                scope.launch { weeks.animateScrollToPage(target, animationSpec = Motion.page()) }
+                true
+            }
+            customActions = listOfNotNull(
+                if (shown < ui.weeksBack) go("이전 주", shown + 1) else null,
+                if (shown > 0) go("다음 주", shown - 1) else null,
+            )
+        },
+    ) { page ->
+        WeekBars(remember(ui, page) { ui.week(page) }.days, entered)
+    }
+}
+
+@Composable
+private fun WeekBars(week: List<WeekDayUi>, entered: Boolean) {
     val maxBar = 28.dp
     val minBar = 4.dp
     Row(
@@ -442,7 +504,6 @@ private fun WeekStrip(week: List<WeekDayUi>) {
     ) {
         week.forEach { day ->
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-                val entered = rememberEntered()
                 val target = when {
                     day.load != null -> minBar + (maxBar - minBar) * (day.load / dev.kyungmin.watchcoach.core.TrainingLoad.MAX_SCORE).toFloat()
                     else -> minBar

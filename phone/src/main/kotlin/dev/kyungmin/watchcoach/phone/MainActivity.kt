@@ -79,7 +79,6 @@ import dev.kyungmin.watchcoach.phone.ui.RecentLogUi
 import dev.kyungmin.watchcoach.phone.ui.HomeActions
 import dev.kyungmin.watchcoach.phone.ui.HomeUi
 import dev.kyungmin.watchcoach.phone.ui.RoutineRowUi2
-import dev.kyungmin.watchcoach.phone.ui.WeekDayUi
 import dev.kyungmin.watchcoach.phone.ui.HomeScreen
 import dev.kyungmin.watchcoach.phone.ui.Motion
 import dev.kyungmin.watchcoach.phone.ui.MenuActions
@@ -536,6 +535,7 @@ class MainActivity : ComponentActivity() {
     /** Set when this start follows an update; shown once at the top of the menu, then cleared. */
     private var pendingUpdateNotice: dev.kyungmin.watchcoach.updates.OtaNotice? = null
     private var returnFromLibrary: (() -> Unit)? = null
+    private var libraryPicks: LibraryPicks? = null
     private var returnFromExerciseInfo: (() -> Unit)? = null
     private var returnFromExerciseRecord: (() -> Unit)? = null
 
@@ -783,24 +783,6 @@ class MainActivity : ComponentActivity() {
             WorkoutRecord(LocalDate.ofEpochDay(it.epochDay).toString(), it.title, it.minutes, it.sets, it.volumeKg, it.sessionId, it.volumeKnown)
         }
 
-    private fun weekRecords(today: LocalDate): List<WorkoutRecord> {
-        val monday = today.minusDays((today.dayOfWeek.value - 1).toLong())
-        return workoutRecords().filter {
-            val date = LocalDate.parse(it.date)
-            !date.isBefore(monday) && !date.isAfter(monday.plusDays(6))
-        }
-    }
-
-    private fun weekStrip(today: LocalDate): List<WeekDayUi> {
-        val monday = today.minusDays((today.dayOfWeek.value - 1).toLong())
-        val byDate = weekRecords(today).groupBy { LocalDate.parse(it.date) }
-        return listOf("월", "화", "수", "목", "금", "토", "일").mapIndexed { index, label ->
-            val date = monday.plusDays(index.toLong())
-            val load = byDate[date]?.sumOf { TrainingLoad.score(it.minutes, it.sets) }?.coerceAtMost(TrainingLoad.MAX_SCORE)
-            WeekDayUi(label, load, date == today, date.isAfter(today))
-        }
-    }
-
     private fun showHome() {
         stopTicker()
         if (activeWorkout == null) previewWorkout = null
@@ -816,9 +798,14 @@ class MainActivity : ComponentActivity() {
         val today = LocalDate.now()
         routines.forEach { it.lastPerformed = it.lastPerformedLabel(today) }
         val rows = routines.map { RoutineRowUi2(it, TrainingLoad.daysAgo(it.lastPerformed)) }
+        // The log is read once; earlier weeks are built from it only when the strip is swiped to them.
+        val weeks = HomeWeeks(workoutRecords(), today)
+        val thisWeek = weeks.week(0)
         val homeUi = HomeUi(
-            week = weekStrip(LocalDate.now()),
-            weekCount = weekRecords(LocalDate.now()).size,
+            week = thisWeek.days,
+            weekCount = thisWeek.count,
+            weeksBack = weeks.weeksBack,
+            earlierWeek = weeks::week,
             rows = rows,
             longestRest = rows.filter { it.daysAgo != null }.maxByOrNull { it.daysAgo!! },
         )
@@ -924,6 +911,7 @@ class MainActivity : ComponentActivity() {
     private fun openRoutineLibrary(routine: WorkoutRoutine, active: ActiveWorkout?) {
         openLibrary(
             onSelect = { addRoutineExercise(routine, it) },
+            onRemove = { index -> takeBackExercise(routine, index) },
             onReturn = { showRoutine(routine, active = active) },
             inWorkout = { routine.exercises },
             place = PLACE_ROUTINE_LIBRARY + routine.id,
@@ -949,6 +937,7 @@ class MainActivity : ComponentActivity() {
                 }
                 true
             },
+            onRemove = { index -> takeBackExercise(freeRoutine(), index) },
             onReturn = { showFreeWorkout() },
             inWorkout = { freeExercises },
             place = PLACE_FREE_LIBRARY,
@@ -1037,20 +1026,22 @@ class MainActivity : ComponentActivity() {
     /**
      * [onSelect] returns whether the exercise was added; a refused save already told the user why. [inWorkout] is what the
      * tiles mark as added, and [state] where the user was when the screen opens again after an exercise's info.
+     * [onRemove] and [visit] are for [LibraryPicks].
      */
     private fun openLibrary(
         onSelect: (ExerciseDefinition) -> Boolean, onReturn: () -> Unit, inWorkout: () -> List<RoutineExercise>, place: String? = null,
-        state: LibraryState = LibraryState(),
+        state: LibraryState = LibraryState(), onRemove: (Int) -> Unit, visit: MutableSet<String> = mutableSetOf(),
     ) {
         stopTicker()
         currentScreen = Screen.LIBRARY
         restorablePlace = place
         returnFromLibrary = onReturn
         val done = LibraryHistory.from(history, java.time.LocalDate.now().toEpochDay())
-        fun counts() = inWorkout().groupingBy { it.exercise.id }.eachCount()
+        val picks = LibraryPicks(inWorkout, onSelect, onRemove, visit).also { libraryPicks = it }
         showStandalone(ComposeView(this).apply {
             setContent {
-                var added by remember { mutableStateOf(counts()) }
+                var added by remember { mutableStateOf(picks.added()) }
+                var removable by remember { mutableStateOf(picks.removable()) }
                 val favoriteStore = remember { FavoriteExercises(this@MainActivity) }
                 var favoriteIds by remember { mutableStateOf(favoriteStore.all()) }
                 LibraryScreen(
@@ -1058,14 +1049,14 @@ class MainActivity : ComponentActivity() {
                     actions = LibraryActions(
                         back = onReturn,
                         custom = { showCustomExerciseDialog(onSelect, onReturn) },
-                        add = { if (onSelect(it)) added = counts() },
+                        add = { picks.toggle(it); added = picks.added(); removable = picks.removable() },
                         info = { row ->
                             // Start with the one he does; the others are one tap away on the info screen.
                             val first = row.minByOrNull { (_, e) -> done.recent.indexOf(e.id).let { if (it < 0) Int.MAX_VALUE else it } }
-                            if (first != null) showExerciseInfo(first.second, row) { openLibrary(onSelect, onReturn, inWorkout, place, state) }
+                            if (first != null) showExerciseInfo(first.second, row) { openLibrary(onSelect, onReturn, inWorkout, place, state, onRemove, visit) }
                         },
                     ),
-                    history = done, added = added,
+                    history = done, added = added, removable = removable,
                     favorites = FavoriteUi(favoriteIds) { id -> favoriteIds = favoriteStore.toggle(id) },
                     state = state,
                 ) { exerciseAnimationView(it, 56, compact = true) }
@@ -3116,6 +3107,7 @@ class MainActivity : ComponentActivity() {
                                 workout.routine.exercises += newRoutineExercise(it)
                                 commitRunningRoutineEdit(workout.routine)
                             },
+                            onRemove = { index -> takeBackExercise(workout.routine, index) },
                             onReturn = { returnToBrowsedWorkoutPage(workout, pageIndex) },
                             inWorkout = { workout.routine.exercises },
                         )
@@ -3644,7 +3636,14 @@ class MainActivity : ComponentActivity() {
         return saved
     }
 
-    private fun removeExerciseWithUndo(routine: WorkoutRoutine, index: Int, active: ActiveWorkout?, onReturn: () -> Unit) {
+    private fun removeExerciseWithUndo(routine: WorkoutRoutine, index: Int, active: ActiveWorkout?, onReturn: () -> Unit) =
+        removeExercise(routine, index, active, onReturn, offerUndo = true)
+
+    /** Unchecking in the exercise list: the same removal, without a notice, since the tile itself undoes it. */
+    private fun takeBackExercise(routine: WorkoutRoutine, index: Int) =
+        removeExercise(routine, index, activeWorkout?.takeIf { it.routine === routine }, {}, offerUndo = false)
+
+    private fun removeExercise(routine: WorkoutRoutine, index: Int, active: ActiveWorkout?, onReturn: () -> Unit, offerUndo: Boolean) {
         val exercise = routine.exercises.getOrNull(index)?.exercise ?: return
         if (activeWorkout?.routine === routine) {
             if (routine.exercises.size <= 1) return Toast.makeText(this, "운동이 하나뿐이라 삭제할 수 없습니다", Toast.LENGTH_SHORT).show()
@@ -3688,7 +3687,7 @@ class MainActivity : ComponentActivity() {
             onReturn(); return
         }
         if (!commitRunningRoutineEdit(routine)) { onReturn(); return }
-        if (runningBeforeRemoval != null) overlays.showUndo(UndoNotice("${exercise.name} 삭제 완료", onUndo = {
+        if (offerUndo && runningBeforeRemoval != null) overlays.showUndo(UndoNotice("${exercise.name} 삭제 완료", onUndo = {
             if (routine.exercises.any { item -> item.sets.any { set -> removed.sets.any { it.setId == set.setId } } }) return@UndoNotice
             val running = activeWorkout?.takeIf { it.routine === routine }
             val currentExercise = running?.let { routine.exercises.getOrNull(it.exerciseIndex) }
