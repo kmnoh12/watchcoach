@@ -433,6 +433,43 @@ def feet_on_plates(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def toes_tucked(rig, c, acts, P, S, info):
+    """toes on the mat with the heel above them; the ankles used to fold far past the shin"""
+    for s in "lr":
+        f, b = rig.ni["foot_" + s], rig.ni["ball_" + s]
+        ankle, ball = joint(rig, S, "foot_" + s), joint(rig, S, "ball_" + s)
+        L = np.linalg.norm(ball - ankle, axis=1)[:, None]
+        u = nrm(np.array([(ball - ankle)[0, 0] / L[0, 0], -.20, -.98]))
+        new = ankle.copy()
+        new[:, 2] = ball[:, 2] + .004 - u[2] * L[:, 0]
+        foot, toes = S[:, f].copy(), S[:, b].copy()
+        turn = swing(ball - ankle, np.broadcast_to(u, ankle.shape), np.broadcast_to([1., 0, 0], ankle.shape))
+        leg_to(rig, S, s, new)
+        D = about(turn, ankle)
+        D[:, :3, 3] += new - ankle
+        S[:, f] = D @ foot
+        toes[:, :3, 3] += new + u * L - ball                              # the toes stay flat on the mat
+        S[:, b] = toes
+    return P, S, info
+
+
+def hands_back(dy):
+    """the hands on the floor under the chest (dy towards the feet), so the forearms stand up at the bottom"""
+    def fix(rig, c, acts, P, S, info):
+        for s in "lr":
+            place_arm(rig, S, info, s, wrist=joint(rig, S, "hand_" + s) + [0, dy, 0])
+        return P, S, info
+    return fix
+
+
+def both(*fixes):
+    def fix(rig, c, acts, P, S, info):
+        for one in fixes:
+            P, S, info = one(rig, c, acts, P, S, info)
+        return P, S, info
+    return fix
+
+
 MOTIONS = {
     "pec_deck~m=reverse": start_late(.08),                                 # the arms start just clear of the chest pad
     "snatch": snatch_past_knees,
@@ -452,4 +489,9 @@ MOTIONS = {
     "single_leg_press": idle_foot_down,
     "plate_row": feet_on_plates,
     "plate_row~m=single": feet_on_plates,
+    "push_up": both(hands_back(.12), toes_tucked),
+    "diamond_push_up": both(hands_back(.14), toes_tucked),
+    "decline_push_up": hands_back(.12),
+    "incline_push_up": toes_tucked,
+    "plank": toes_tucked,
 }
