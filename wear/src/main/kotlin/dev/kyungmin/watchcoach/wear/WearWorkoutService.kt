@@ -82,6 +82,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private var batchMotion = false
     private var motionRegistrationNs = 0L
     private val motionOrder = dev.kyungmin.watchcoach.core.MotionBatchOrder<MotionEvent>()
+    private val motionRate = dev.kyungmin.watchcoach.core.MotionRateNormalizer()
     private val motionDrain = Runnable { drainMotion() }
     private var flushingMotion = false
     private val flushedMotionSensors = mutableSetOf<Int>()
@@ -142,7 +143,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 val lastMotion = forearmRotationDetector?.lastMotionNs ?: profiledMotionDetector?.lastMotionNs
                 val nowNs = android.os.SystemClock.elapsedRealtimeNanos()
                 // A stillness deadline cannot race ahead of motion still inside the hardware FIFO.
-                if (setEndGate.shouldEnd(nowNs - if (batchMotion) MOTION_DELIVERY_NS else 0L, candidate,
+                if (setEndGate.shouldEnd(nowNs - if (batchMotion) motionOrder.waitNs(MOTION_DELIVERY_NS) else 0L, candidate,
                         profiledMotionDetector?.maximumCycleNs ?: (trackingProfile.maximumRepMs * 1_000_000L),
                         setEndWaitNs(), lastMotion)) {
                     try { completeSet() } catch (error: Exception) { runtimeFailure("set-timer", error) }
@@ -1800,6 +1801,13 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         return dev.kyungmin.watchcoach.core.ForearmAxis.handwardX(side, rotated)
     }
 
+    /**
+     * Without an accelerometer or gyroscope no sample ever reaches a counter and the set would wait for its start
+     * forever, so it is recorded by hand like any exercise the wrist cannot see. An empty sensor list says nothing.
+     */
+    private fun motionSensorMissing() = !isEmulator && (accelerometer == null || gyroscope == null) &&
+        sensorManager.getSensorList(Sensor.TYPE_ALL).isNotEmpty()
+
     private fun configureTracking(savedSnapshot: String? = null, savedHandwardX: Int? = null) {
         forearmHandwardX = savedHandwardX ?: currentForearmHandwardX()
         setEndGate.reset(); postTargetGuard.reset()
@@ -1808,7 +1816,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         handler.removeCallbacks(setEndTicker)
         handler.post(setEndTicker)
         val genericProfile = ExerciseTrackingProfiles.resolve(exerciseId, exerciseName).let {
-            if (holdExercise) it.copy(mode = TrackingMode.MANUAL_REQUIRED, signal = TrackingSignal.UNOBSERVABLE_FROM_WRIST, countMode = dev.kyungmin.watchcoach.core.CountMode.MANUAL_REQUIRED) else it
+            if (holdExercise || motionSensorMissing()) it.copy(mode = TrackingMode.MANUAL_REQUIRED, signal = TrackingSignal.UNOBSERVABLE_FROM_WRIST, countMode = dev.kyungmin.watchcoach.core.CountMode.MANUAL_REQUIRED) else it
         }
         // Legacy self-labeled threshold profiles have no reviewed non-regression evidence.
         // A restored in-progress attempt keeps its snapshot; a new attempt starts generic.
@@ -1817,7 +1825,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 require(it.exerciseId == genericProfile.exerciseId) { "recorded profile belongs to another exercise" }
             }
         } else PhoneDetectorSupport.profile(this, genericProfile)
-        if (holdExercise) trackingProfile = genericProfile
+        if (holdExercise || motionSensorMissing()) trackingProfile = genericProfile
         forearmRotationDetector = if (trackingProfile.signal == TrackingSignal.FOREARM_ROTATION) {
             ForearmRotationRepDetector(trackingProfile)
         } else {
@@ -2107,6 +2115,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private fun clearMotionDelivery() {
         batchMotion = false
         motionOrder.clear()
+        motionRate.clear()
         handler.removeCallbacks(motionDrain)
     }
 
@@ -2121,22 +2130,33 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             val type = event.sensor.type
             if (batchMotion && (type == Sensor.TYPE_ACCELEROMETER || type == Sensor.TYPE_GYROSCOPE)) {
                 if (event.timestamp < motionRegistrationNs) return
+                motionOrder.arrived(android.os.SystemClock.elapsedRealtimeNanos() - event.timestamp)
                 val added = motionOrder.add(event.timestamp, type == Sensor.TYPE_ACCELEROMETER,
                     MotionEvent(type, event.timestamp, event.accuracy, event.values.copyOf()))
                 if (added) drainMotion()
                 else Log.w(TAG, "out-of-order motion after FIFO deadline type=$type")
-            } else processSensorEvent(type, event.timestamp, event.accuracy, event.values)
+            } else deliverMotion(type, event.timestamp, event.accuracy, event.values)
         } catch (error: Exception) { runtimeFailure("sensor", error) }
+    }
+
+    /** Counting, capture and the start gate all see the same motion, at 50 Hz also on a watch that delivers faster. */
+    private fun deliverMotion(type: Int, timestampNs: Long, accuracy: Int, values: FloatArray) {
+        if (type != Sensor.TYPE_ACCELEROMETER && type != Sensor.TYPE_GYROSCOPE)
+            return processSensorEvent(type, timestampNs, accuracy, values)
+        motionRate.add(type == Sensor.TYPE_ACCELEROMETER, timestampNs, accuracy, values) { accelerometer, t, quality, v ->
+            processSensorEvent(if (accelerometer) Sensor.TYPE_ACCELEROMETER else Sensor.TYPE_GYROSCOPE, t, quality, v)
+        }
     }
 
     private fun drainMotion(flush: Boolean = false) {
         handler.removeCallbacks(motionDrain)
         val now = android.os.SystemClock.elapsedRealtimeNanos()
-        val through = if (flush) Long.MAX_VALUE else now - MOTION_DELIVERY_NS
+        val wait = motionOrder.waitNs(MOTION_DELIVERY_NS)
+        val through = if (flush) Long.MAX_VALUE else now - wait
         try {
-            motionOrder.drain(through) { processSensorEvent(it.type, it.timestampNs, it.accuracy, it.values) }
+            motionOrder.drain(through) { deliverMotion(it.type, it.timestampNs, it.accuracy, it.values) }
             motionOrder.firstPendingNs()?.let { next ->
-                val delay = ((next + MOTION_DELIVERY_NS - now + 999_999L) / 1_000_000L).coerceAtLeast(1L)
+                val delay = ((next + wait - now + 999_999L) / 1_000_000L).coerceAtLeast(1L)
                 handler.postDelayed(motionDrain, delay)
             }
         } catch (error: Exception) { runtimeFailure("sensor-batch", error) }

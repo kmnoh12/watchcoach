@@ -31,6 +31,21 @@ class MotionBatchOrder<T> {
         }
     }
 
+    private var deliveryLagNs = 0L
+
+    /** Notes how old an event was on arrival. Watches may hand over a batch later than asked. */
+    fun arrived(ageNs: Long) {
+        if (ageNs >= deliveryLagNs) deliveryLagNs = ageNs.coerceAtMost(MAX_LAG_NS)
+        else deliveryLagNs -= (deliveryLagNs - ageNs.coerceAtLeast(0L)) / LAG_DECAY
+    }
+
+    /**
+     * How far behind the clock an event may be before it is delivered without waiting for the other sensor. With batches
+     * later than [baseNs] a fixed deadline had always passed on arrival: the first sensor's batch went out alone and the
+     * other one was then refused as out of order.
+     */
+    fun waitNs(baseNs: Long): Long = if (deliveryLagNs <= baseNs) baseNs else deliveryLagNs + LAG_MARGIN_NS
+
     fun clear() {
         pending.clear()
         accelerationThrough = Long.MIN_VALUE
@@ -40,4 +55,10 @@ class MotionBatchOrder<T> {
     }
 
     fun firstPendingNs(): Long? = pending.peek()?.timestampNs
+
+    private companion object {
+        const val MAX_LAG_NS = 1_000_000_000L
+        const val LAG_MARGIN_NS = 50_000_000L
+        const val LAG_DECAY = 256
+    }
 }
