@@ -1,5 +1,7 @@
 package dev.kyungmin.watchcoach.phone.ui
 
+import androidx.compose.ui.res.stringResource
+import dev.kyungmin.watchcoach.phone.R
 import androidx.compose.foundation.border
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -85,7 +87,7 @@ class Overlay(val isSheet: Boolean, val content: @Composable (dismiss: () -> Uni
 class UndoNotice(
     val message: String,
     val onUndo: () -> Unit,
-    val actionLabel: String = "취소하기",
+    val actionLabel: String? = null,
     val delayBeforeAutoHide: Boolean = false,
 )
 
@@ -180,7 +182,7 @@ private fun UndoBar(state: OverlayState) {
             ) {
                 Text(text.message, color = KColors.White, fontSize = 15.sp)
                 Text(
-                    text.actionLabel, color = KColors.Sage, fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                    text.actionLabel ?: stringResource(R.string.action_cancel_undo), color = KColors.Sage, fontSize = 15.sp, fontWeight = FontWeight.Medium,
                     modifier = Modifier.tapClickable { state.clearUndo(text); text.onUndo() }.padding(start = 16.dp),
                 )
             }
@@ -595,19 +597,19 @@ fun StopWorkoutDialog(
         Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(KShape.Control).background(KColors.AccentFill)
             .pressable { dismiss(); onSave() },
         contentAlignment = Alignment.Center,
-    ) { Text("저장하고 종료", color = KColors.OnAccent, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
+    ) { Text(stringResource(R.string.workout_save_exit), color = KColors.OnAccent, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
     Spacer(Modifier.height(10.dp))
     Box(
         Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(KShape.Control).background(KColors.DangerFill)
             .pressable { dismiss(); onDiscard() },
         contentAlignment = Alignment.Center,
-    ) { Text("저장 안 하고 종료", color = KColors.OnDanger, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
+    ) { Text(stringResource(R.string.workout_discard_exit), color = KColors.OnDanger, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
     Spacer(Modifier.height(4.dp))
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextAction("계속 운동", KColors.Muted, dismiss) }
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextAction(stringResource(R.string.workout_continue), KColors.Muted, dismiss) }
 }
 
 @Composable
-fun InputDialog(title: String, hint: String, dismiss: () -> Unit, initial: String = "", confirm: String = "추가", onSubmit: (String) -> Unit) {
+fun InputDialog(title: String, hint: String, dismiss: () -> Unit, initial: String = "", confirm: String? = null, onSubmit: (String) -> Unit) {
     var text by remember { mutableStateOf(initial) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -625,8 +627,8 @@ fun InputDialog(title: String, hint: String, dismiss: () -> Unit, initial: Strin
         )
     }
     DialogButtons {
-        TextAction("취소", KColors.Muted, dismiss)
-        TextAction(confirm) {
+        TextAction(stringResource(R.string.action_cancel), KColors.Muted, dismiss)
+        TextAction(confirm ?: stringResource(R.string.action_add)) {
             dismiss()
             onSubmit(text.trim())
         }
@@ -652,5 +654,5 @@ fun PickDialog(title: String, items: List<String>, dismiss: () -> Unit, onPick: 
             )
         }
     }
-    DialogButtons { TextAction("취소", KColors.Muted, dismiss) }
+    DialogButtons { TextAction(stringResource(R.string.action_cancel), KColors.Muted, dismiss) }
 }

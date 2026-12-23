@@ -1,5 +1,7 @@
 package dev.kyungmin.watchcoach.phone.ui
 
+import androidx.compose.ui.res.stringResource
+import dev.kyungmin.watchcoach.phone.R
 import dev.kyungmin.watchcoach.phone.ThemeChoice
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -44,6 +46,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -85,7 +88,7 @@ internal fun SettingsScreen(
         Column(Modifier.fillMaxSize().background(KColors.Bg).centeredContent().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = tapAction(actions.back)) { KIcon(KIcon.Back, KColors.White) }
-                Text("설정", color = KColors.White, fontSize = 28.sp, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.cd_settings), color = KColors.White, fontSize = 28.sp, fontWeight = FontWeight.Medium)
             }
             Spacer(Modifier.height(28.dp))
             ThemeSection(theme, onThemeChange)
@@ -105,19 +108,19 @@ internal fun SettingsScreen(
             ManualAutoFinishSection(manualAutoFinish, onManualAutoFinishChange)
             Spacer(Modifier.height(24.dp))
             OutlinedButton(onClick = tapAction(actions.profile), modifier = Modifier.fillMaxWidth().height(50.dp), shape = KShape.Control) {
-                Text("내 운동 프로필 · 워치 착용", color = KColors.White)
+                Text(stringResource(R.string.settings_profile_wearing), color = KColors.White)
             }
-            Text("신체 정보와 평소 착용 상태를 폰에 저장합니다. 로그인 없이 설정할 수 있습니다.", color = KColors.Muted, fontSize = 13.sp)
+            Text(stringResource(R.string.settings_profile_hint), color = KColors.Muted, fontSize = 13.sp)
             Spacer(Modifier.height(24.dp))
             OutlinedButton(onClick = tapAction(actions.diagnostics), modifier = Modifier.fillMaxWidth().height(50.dp), shape = KShape.Control) {
-                Text("오류 기록 저장", color = KColors.White)
+                Text(stringResource(R.string.settings_error_export), color = KColors.White)
             }
-            Text("앱 종료 원인 확인용 ZIP 파일 저장. 저장한 파일을 채팅에 첨부해 주세요.", color = KColors.Muted, fontSize = 13.sp)
+            Text(stringResource(R.string.settings_error_export_note), color = KColors.Muted, fontSize = 13.sp)
             Spacer(Modifier.height(24.dp))
             OutlinedButton(onClick = tapAction(actions.sensorLogs), modifier = Modifier.fillMaxWidth().height(50.dp), shape = KShape.Control) {
-                Text("센서 기록 전체 저장", color = KColors.White)
+                Text(stringResource(R.string.settings_sensor_export), color = KColors.White)
             }
-            Text("지금까지 폰에 쌓인 워치 센서 원본을 날짜별 폴더로 묶어 ZIP으로 저장합니다. 저장한 파일을 채팅에 첨부해 주세요.", color = KColors.Muted, fontSize = 13.sp)
+            Text(stringResource(R.string.settings_sensor_export_note), color = KColors.Muted, fontSize = 13.sp)
         }
     }
 }
@@ -151,7 +154,7 @@ private fun ThemeSection(choice: ThemeChoice, onChange: (ThemeChoice) -> Boolean
         Modifier.fillMaxWidth().kOutlinedCard(KShape.Panel, KColors.Outline).padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("화면 테마", color = KColors.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
+        Text(stringResource(R.string.settings_theme), color = KColors.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
         Box(Modifier.clip(RoundedCornerShape(8.dp)).background(KColors.SurfaceRaised).padding(3.dp)) {
             Box(
                 Modifier.offset { IntOffset((slot.toPx() * thumb).roundToInt(), 0) }.size(slot, 42.dp)
@@ -167,7 +170,7 @@ private fun ThemeSection(choice: ThemeChoice, onChange: (ThemeChoice) -> Boolean
                     ) {
                         KIcon(
                             when (option) { ThemeChoice.SYSTEM -> KIcon.Phone; ThemeChoice.LIGHT -> KIcon.Sun; ThemeChoice.DARK -> KIcon.Moon },
-                            if (chosen) KColors.White else KColors.Muted, size = 22.dp, contentDescription = option.label,
+                            if (chosen) KColors.White else KColors.Muted, size = 22.dp, contentDescription = when (option) { ThemeChoice.SYSTEM -> stringResource(R.string.theme_system); ThemeChoice.LIGHT -> stringResource(R.string.theme_light); ThemeChoice.DARK -> stringResource(R.string.theme_dark) },
                         )
                     }
                 }
@@ -178,9 +181,10 @@ private fun ThemeSection(choice: ThemeChoice, onChange: (ThemeChoice) -> Boolean
 
 @Composable
 private fun DefaultRestSection(seconds: Map<RestMuscleGroup, Int>, onClick: (RestMuscleGroup) -> Unit) {
+    val context = LocalContext.current
     Column(Modifier.fillMaxWidth().kOutlinedCard(KShape.Panel, KColors.Outline).padding(horizontal = 16.dp, vertical = 16.dp)) {
-        Text("기본 휴식 시간", color = KColors.White, fontSize = 16.sp)
-        Text("아직 수행 기록이 없는 운동을 추가할 때 적용", color = KColors.Soft, fontSize = 12.sp)
+        Text(stringResource(R.string.settings_default_rest), color = KColors.White, fontSize = 16.sp)
+        Text(stringResource(R.string.settings_default_rest_note), color = KColors.Soft, fontSize = 12.sp)
         Spacer(Modifier.height(8.dp))
         RestMuscleGroup.entries.forEach { group ->
             Row(
@@ -188,11 +192,11 @@ private fun DefaultRestSection(seconds: Map<RestMuscleGroup, Int>, onClick: (Res
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
-                    Text(group.label, color = KColors.White)
-                    Text(group.hint, color = KColors.Soft, fontSize = 12.sp)
+                    Text(group.localizedLabel(context), color = KColors.White)
+                    Text(group.localizedHint(context), color = KColors.Soft, fontSize = 12.sp)
                 }
                 Spacer(Modifier.width(12.dp))
-                Text("${seconds[group] ?: group.defaultSeconds}초", color = KColors.Accent)
+                Text(stringResource(R.string.unit_sec_format, seconds[group] ?: group.defaultSeconds), color = KColors.Accent)
             }
         }
     }
@@ -204,12 +208,12 @@ private fun PersonalizationSection(enabled: Boolean, onChange: (Boolean) -> Bool
     Row(Modifier.fillMaxWidth().kOutlinedCard(KShape.Panel, KColors.Outline).padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("측정 보정 적용", color = KColors.White, fontSize = 16.sp)
+            Text(stringResource(R.string.settings_calibration), color = KColors.White, fontSize = 16.sp)
             Spacer(Modifier.height(3.dp))
-            Text("보정한 운동은 내 기준으로 횟수 측정, 끄면 일반 기준 적용", color = KColors.Soft, fontSize = 12.sp)
+            Text(stringResource(R.string.settings_calibration_hint), color = KColors.Soft, fontSize = 12.sp)
         }
         Spacer(Modifier.width(12.dp))
-        SquareSwitch(on, "측정 보정 적용") { if (onChange(it)) on = it }
+        SquareSwitch(on, stringResource(R.string.settings_calibration)) { if (onChange(it)) on = it }
     }
 }
 
@@ -219,12 +223,12 @@ private fun OneArmSection(enabled: Boolean, onChange: (Boolean) -> Boolean) {
     Row(Modifier.fillMaxWidth().kOutlinedCard(KShape.Panel, KColors.Outline).padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("원암 운동 한 손만 하기", color = KColors.White, fontSize = 16.sp)
+            Text(stringResource(R.string.settings_one_arm), color = KColors.White, fontSize = 16.sp)
             Spacer(Modifier.height(3.dp))
-            Text("끄면 첫 손(다리) 완료 후 반대쪽 직접 기록", color = KColors.Soft, fontSize = 12.sp)
+            Text(stringResource(R.string.settings_one_arm_hint), color = KColors.Soft, fontSize = 12.sp)
         }
         Spacer(Modifier.width(12.dp))
-        SquareSwitch(on, "원암 운동 한 손만 하기") { if (onChange(it)) on = it }
+        SquareSwitch(on, stringResource(R.string.settings_one_arm)) { if (onChange(it)) on = it }
     }
 }
 
@@ -234,12 +238,12 @@ private fun ManualAutoFinishSection(enabled: Boolean, onChange: (Boolean) -> Boo
     Row(Modifier.fillMaxWidth().kOutlinedCard(KShape.Panel, KColors.Outline).padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("수동 운동 자동 종료", color = KColors.White, fontSize = 16.sp)
+            Text(stringResource(R.string.settings_auto_finish), color = KColors.White, fontSize = 16.sp)
             Spacer(Modifier.height(3.dp))
-            Text("직전 세트 시간 +10초 후 추정 횟수로 자동 완료", color = KColors.Soft, fontSize = 12.sp)
+            Text(stringResource(R.string.settings_auto_finish_hint), color = KColors.Soft, fontSize = 12.sp)
         }
         Spacer(Modifier.width(12.dp))
-        SquareSwitch(on, "수동 운동 자동 종료") { if (onChange(it)) on = it }
+        SquareSwitch(on, stringResource(R.string.settings_auto_finish)) { if (onChange(it)) on = it }
     }
 }
 
@@ -257,12 +261,12 @@ private fun ProgressionSection(settings: ProgressionSettings, onChange: (Progres
     Column(Modifier.fillMaxWidth().kOutlinedCard(KShape.Panel, KColors.Outline).padding(horizontal = 16.dp, vertical = 16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("점진적 과부하 사용", color = KColors.White, fontSize = 16.sp)
+                Text(stringResource(R.string.settings_progression), color = KColors.White, fontSize = 16.sp)
                 Spacer(Modifier.height(3.dp))
-                Text("운동 결과에 맞춰 다음 목표 자동 입력", color = KColors.Soft, fontSize = 12.sp)
+                Text(stringResource(R.string.settings_progression_hint), color = KColors.Soft, fontSize = 12.sp)
             }
             Spacer(Modifier.width(12.dp))
-            SquareSwitch(current.enabled, "점진적 과부하 사용") { update(current.copy(enabled = it)) }
+            SquareSwitch(current.enabled, stringResource(R.string.settings_progression)) { update(current.copy(enabled = it)) }
         }
         Column(Modifier.alpha(if (current.enabled) 1f else .35f)) {
             Spacer(Modifier.height(14.dp))
@@ -270,7 +274,7 @@ private fun ProgressionSection(settings: ProgressionSettings, onChange: (Progres
             Spacer(Modifier.height(14.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Bottom) {
-                Text("진행 속도", color = KColors.Soft, fontSize = 12.sp)
+                Text(stringResource(R.string.settings_progression_speed), color = KColors.Soft, fontSize = 12.sp)
                 Text(current.speed.label(), color = KColors.Accent, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             }
             SpeedSlider(current.speed, current.enabled) { update(current.copy(speed = it)) }
@@ -303,6 +307,8 @@ private val THUMB = 22.dp
 /** Three detents on a hairline track; a tap or a drag snaps to the nearest one. */
 @Composable
 private fun SpeedSlider(speed: ProgressionSpeed, enabled: Boolean, onSpeed: (ProgressionSpeed) -> Unit) {
+    val speedDescription = stringResource(R.string.settings_progression_speed)
+    val speedState = speed.label()
     val all = ProgressionSpeed.values()
     val index = all.indexOf(speed)
     val density = LocalDensity.current
@@ -317,7 +323,7 @@ private fun SpeedSlider(speed: ProgressionSpeed, enabled: Boolean, onSpeed: (Pro
     Box(
         Modifier.fillMaxWidth().height(40.dp).padding(top = 6.dp)
             .onSizeChanged { widthPx = it.width }
-            .semantics { contentDescription = "진행 속도"; stateDescription = speed.label() }
+            .semantics { contentDescription = speedDescription; stateDescription = speedState }
             .pointerInput(enabled) { if (enabled) detectTapGestures { onSpeed(nearest(it.x)) } }
             .pointerInput(enabled) { if (enabled) detectHorizontalDragGestures { change, _ -> onSpeed(nearest(change.position.x)) } },
     ) {
@@ -340,18 +346,18 @@ private fun SpeedSlider(speed: ProgressionSpeed, enabled: Boolean, onSpeed: (Pro
 private fun ProgressionExample(speed: ProgressionSpeed) {
     Column(Modifier.fillMaxWidth().clip(KShape.Control).background(KColors.Surface).padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("예시", color = KColors.Soft, fontSize = 11.sp,
+            Text(stringResource(R.string.settings_example), color = KColors.Soft, fontSize = 11.sp,
                 modifier = Modifier.border(0.5.dp, KColors.Outline, androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp))
             Spacer(Modifier.width(6.dp))
-            Text("벤치 프레스 · 목표 6~10회", color = KColors.Soft, fontSize = 12.sp)
+            Text(stringResource(R.string.settings_example_bench), color = KColors.Soft, fontSize = 12.sp)
         }
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth()) {
-            Text("이런 날이면", color = KColors.Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
-            Text("다음 목표", color = KColors.Muted, fontSize = 11.sp)
+            Text(stringResource(R.string.settings_example_situation), color = KColors.Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.settings_next_target), color = KColors.Muted, fontSize = 11.sp)
         }
-        ExampleRow("10회를 다 채운 첫날", speed.exampleFirst())
-        ExampleRow("10회를 다 채운 날이 2번 이어진 때", speed.exampleSecond())
+        ExampleRow(stringResource(R.string.settings_example_first), speed.exampleFirst())
+        ExampleRow(stringResource(R.string.settings_example_second), speed.exampleSecond())
     }
 }
 
@@ -364,17 +370,21 @@ private fun ExampleRow(situation: String, next: String) {
     }
 }
 
+@Composable
 private fun ProgressionSpeed.label() = when (this) {
-    ProgressionSpeed.SLOW -> "천천히"
-    ProgressionSpeed.NORMAL -> "보통"
-    ProgressionSpeed.FAST -> "빠르게"
+    ProgressionSpeed.SLOW -> stringResource(R.string.speed_slow)
+    ProgressionSpeed.NORMAL -> stringResource(R.string.speed_normal)
+    ProgressionSpeed.FAST -> stringResource(R.string.speed_fast)
 }
 
+@Composable
 private fun ProgressionSpeed.description() = when (this) {
-    ProgressionSpeed.SLOW -> "목표 횟수를 다 채운 날이 3번 이어지면 무게를 올립니다."
-    ProgressionSpeed.NORMAL -> "목표 횟수를 다 채운 날이 2번 이어지면 무게를 올립니다."
-    ProgressionSpeed.FAST -> "목표 횟수를 다 채운 날, 바로 무게를 올립니다."
+    ProgressionSpeed.SLOW -> stringResource(R.string.speed_slow_hint)
+    ProgressionSpeed.NORMAL -> stringResource(R.string.speed_normal_hint)
+    ProgressionSpeed.FAST -> stringResource(R.string.speed_fast_hint)
 }
 
-private fun ProgressionSpeed.exampleFirst() = if (this == ProgressionSpeed.FAST) "85kg 6회" else "80kg 10회"
-private fun ProgressionSpeed.exampleSecond() = if (this == ProgressionSpeed.SLOW) "80kg 10회" else "85kg 6회"
+@Composable
+private fun ProgressionSpeed.exampleFirst() = if (this == ProgressionSpeed.FAST) stringResource(R.string.speed_example_raise) else stringResource(R.string.speed_example_keep)
+@Composable
+private fun ProgressionSpeed.exampleSecond() = if (this == ProgressionSpeed.SLOW) stringResource(R.string.speed_example_keep) else stringResource(R.string.speed_example_raise)

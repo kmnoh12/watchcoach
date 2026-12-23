@@ -193,8 +193,8 @@ class MainActivity : ComponentActivity() {
                 }
             }
             Toast.makeText(this@MainActivity,
-                saved.getOrNull()?.let { "이 운동 센서 기록 ${it}개 저장 완료. 저장한 ZIP 파일을 채팅에 첨부해 주세요." }
-                    ?: "센서 기록 저장 실패. 저장 위치를 바꿔 다시 시도해 주세요.", Toast.LENGTH_LONG).show()
+                saved.getOrNull()?.let { getString(R.string.record_sensor_saved, it) }
+                    ?: getString(R.string.settings_sensor_save_failed), Toast.LENGTH_LONG).show()
         }
     }
     private val handledResultRequests = mutableSetOf<String>()
@@ -301,15 +301,15 @@ class MainActivity : ComponentActivity() {
                     val reason = intent.getStringExtra("reason")
                     Log.w(EVENT_TAG, "watch command rejected: $reason")
                     // Diagnostics must not replace the live count/heart rate over the viewer.
-                    val message = if (reason == "CLOSED_SESSION") "운동이 종료되었습니다. 새 운동을 시작해 주세요."
-                        else "워치 연결을 확인해 주세요."
+                    val message = if (reason == "CLOSED_SESSION") getString(R.string.workout_closed_session)
+                        else getString(R.string.workout_check_watch)
                     Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
                 }
                 PhoneWearListenerService.ACTION_PAIR -> {
                     updateWearConnectionStatus()
                     wearLiveStatus?.apply {
                         if (tag != WATCH_PANEL_TELEMETRY) {
-                            text = "Watch8 연결됨"
+                            text = getString(R.string.workout_watch8_connected)
                             setTextColor(green)
                         }
                     }
@@ -319,7 +319,7 @@ class MainActivity : ComponentActivity() {
                     updateWearConnectionStatus()
                     wearLiveStatus?.apply {
                         if (tag != WATCH_PANEL_TELEMETRY) {
-                            text = "Watch8 연결됨 · 운동 시작 가능"
+                            text = getString(R.string.workout_watch8_ready)
                             setTextColor(green)
                         }
                     }
@@ -355,9 +355,9 @@ class MainActivity : ComponentActivity() {
                         val heart = heartRateText(fields[5].toIntOrNull() ?: 0)
                         val active = fields[6].toBooleanStrictOrNull() == true
                         wearLiveStatus?.text = if (active) {
-                            "Watch8 연결됨 · ${reps}회 · ${heart}"
+                            getString(R.string.workout_watch_count, reps, heart)
                         } else {
-                            "Watch8 연결됨 · ${heart}"
+                            getString(R.string.workout_watch_heart, heart)
                         }
                         wearLiveStatus?.setTextColor(green)
                     }
@@ -366,7 +366,7 @@ class MainActivity : ComponentActivity() {
                     val fields = WearSync.parse(payload)
                     val phase = fields.getOrNull(6).orEmpty()
                     wearLiveStatus?.takeIf { it.tag != WATCH_PANEL_TELEMETRY }?.apply {
-                        text = if (phase == "COMPLETE") "Watch8 운동 데이터 수신 완료" else "Watch8 운동 종료"
+                        text = if (phase == "COMPLETE") getString(R.string.workout_watch8_finished_data) else getString(R.string.workout_watch8_finished)
                         setTextColor(green)
                     }
                 }
@@ -453,7 +453,7 @@ class MainActivity : ComponentActivity() {
                     lastWorkoutResult?.takeIf { it.sessionId == sessionId }?.analyses?.set(analysis.key, analysis)
                     lastWorkoutResult?.takeIf { it.sessionId == sessionId }?.let(::persistLastWorkoutResult)
                     wearLiveStatus?.takeIf { it.tag != WATCH_PANEL_TELEMETRY }?.apply {
-                        text = "세트 완료 · ${measuredRepsText(analysis.confirmedReps ?: analysis.watchReps, "횟수 미측정")}"
+                        text = getString(R.string.workout_set_analysis_done, (analysis.confirmedReps ?: analysis.watchReps)?.let { getString(R.string.unit_reps_format, it) } ?: getString(R.string.workout_reps_unmeasured))
                         setTextColor(green)
                     }
                     if (visibleWorkoutResultSessionId == sessionId) refreshVisibleWorkoutResult()
@@ -487,7 +487,7 @@ class MainActivity : ComponentActivity() {
                     .putLong("lastUiErrorAt", System.currentTimeMillis())
                     .apply()
                 if (!isFinishing && !isDestroyed) {
-                    Toast.makeText(this@MainActivity, "워치 데이터 표시 오류 · 운동 기록은 그대로 유지됩니다", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@MainActivity, getString(R.string.workout_watch_data_display_error), Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -525,7 +525,7 @@ class MainActivity : ComponentActivity() {
     private var watchUiReady = false
     private var defaultWorkoutWearing by mutableStateOf<WorkoutWearingSelection?>(null)
     private var workoutWearingReadFailed by mutableStateOf(false)
-    private var preparationConnection by mutableStateOf("워치 연결 확인 중")
+    private var preparationConnection by mutableStateOf("")
     private var calibrationSessionId: String? = null
     private var activeCalibrationExerciseId: String? = null
     private var selectedCalibrationExerciseId: String? = null
@@ -543,6 +543,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val createdAtMs = android.os.SystemClock.elapsedRealtime()
         super.onCreate(savedInstanceState)
+        preparationConnection = getString(R.string.workout_watch_checking)
         onBackPressedDispatcher.addCallback(screenBack)
         // Give the first start after an update a longer icon splash, then show the completion notice in the menu.
         // OEM update overlays have their own timing; this does not guarantee that they expose our splash.
@@ -800,7 +801,7 @@ class MainActivity : ComponentActivity() {
         val running = activeWorkout
         val runningUi = running?.let { workout ->
             val current = workout.routine.exercises.getOrNull(workout.exerciseIndex)
-            val detail = current?.let { "${it.exercise.name} · ${it.sets.completedWorkSetCount()}/${it.sets.workSetCount()}세트" }.orEmpty()
+            val detail = current?.let { getString(R.string.routine_running_detail, DisplayLabels.exerciseName(this, it.exercise), it.sets.completedWorkSetCount(), it.sets.workSetCount()) }.orEmpty()
             RunningUi(workout.routine.name, detail, workout.paused) { workoutElapsedSeconds(workout) }
         }
         val today = LocalDate.now()
@@ -871,8 +872,8 @@ class MainActivity : ComponentActivity() {
         val rows = routine.exercises.mapIndexed { index, item ->
             RoutineRowUi(
                 key = index,
-                name = item.exercise.name,
-                subtitle = "${item.exercise.muscles} · ${item.sets.workSetCount()}세트 · 총 ${if (item.exercise.kind == ExerciseKind.HOLD) item.sets.sumOf { it.targetDurationSeconds ?: 30 }.toString() + "초" else item.sets.sumOf { it.targetReps }.toString() + "회"}",
+                name = DisplayLabels.exerciseName(this, item.exercise),
+                subtitle = getString(R.string.routine_exercise_subtitle, DisplayLabels.muscleLine(this, item.exercise.muscles), item.sets.workSetCount(), if (item.exercise.kind == ExerciseKind.HOLD) getString(R.string.unit_sec_format, item.sets.sumOf { it.targetDurationSeconds ?: 30 }) else getString(R.string.unit_reps_format, item.sets.sumOf { it.targetReps })),
                 thumbnail = { exerciseAnimationView(item.exercise, 58, compact = true) },
                 doneSets = active?.takeIf { it.routine === routine }?.let { item.sets.completedWorkSetCount() },
                 plannedSets = item.sets.workSetCount(),
@@ -899,7 +900,7 @@ class MainActivity : ComponentActivity() {
                 RoutineDetailScreen(
                     title = routine.name,
                     rows = rows,
-                    primaryLabel = if (active != null) "운동 완료" else "시작",
+                    primaryLabel = if (active != null) getString(R.string.workout_finish) else getString(R.string.workout_start),
                     primaryIcon = if (active != null) KIcon.Flag else KIcon.Play,
                     showHandle = reorderMode,
                     actions = actions,
@@ -996,8 +997,8 @@ class MainActivity : ComponentActivity() {
         val rows = freeExercises.mapIndexed { index, item ->
             RoutineRowUi(
                 key = index,
-                name = item.exercise.name,
-                subtitle = "${item.exercise.muscles} · ${item.sets.workSetCount()}세트 · 총 ${if (item.exercise.kind == ExerciseKind.HOLD) item.sets.sumOf { it.targetDurationSeconds ?: 30 }.toString() + "초" else item.sets.sumOf { it.targetReps }.toString() + "회"}",
+                name = DisplayLabels.exerciseName(this, item.exercise),
+                subtitle = getString(R.string.routine_exercise_subtitle, DisplayLabels.muscleLine(this, item.exercise.muscles), item.sets.workSetCount(), if (item.exercise.kind == ExerciseKind.HOLD) getString(R.string.unit_sec_format, item.sets.sumOf { it.targetDurationSeconds ?: 30 }) else getString(R.string.unit_reps_format, item.sets.sumOf { it.targetReps })),
                 thumbnail = { exerciseAnimationView(item.exercise, 58, compact = true) },
             )
         }
@@ -1018,7 +1019,7 @@ class MainActivity : ComponentActivity() {
                 RoutineDetailScreen(
                     title = freeWorkoutTitle(this@MainActivity, java.time.LocalDateTime.now()),
                     rows = rows,
-                    primaryLabel = if (freeExercises.isNotEmpty()) "시작" else null,
+                    primaryLabel = if (freeExercises.isNotEmpty()) getString(R.string.workout_start) else null,
                     primaryIcon = KIcon.Play,
                     showHandle = false,
                     actions = actions,
@@ -1272,7 +1273,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Same conversion as "기록에서 불러오기", but saved right away as a new routine and opened. */
+    /** Same conversion as getString(R.string.routine_load_record), but saved right away as a new routine and opened. */
     private fun createRoutineFromRecord(record: WorkoutRecord) {
         val evidence = recordEvidence(record)
         if (evidence == null) {
@@ -3437,7 +3438,7 @@ class MainActivity : ComponentActivity() {
             restSeconds = routineExercise.restSeconds,
             recent = history.recent(routineExercise.exercise.id, 4).map { log ->
                 RecentLogUi(
-                    date = LocalDate.ofEpochDay(log.epochDay).let { "${it.monthValue}월 ${it.dayOfMonth}일" },
+                    date = LocaleFormat.formatMonthDay(LocalDate.ofEpochDay(log.epochDay), LocaleFormat.activeLocale(this)),
                     lines = log.sets.mapIndexed { i, set ->
                         val weight = set.weightKg
                         "${i + 1}  ${if (weight == null) "" else cleanWeight(weight) + "kg × "}${set.durationSeconds?.let(HoldExercise::time) ?: getString(R.string.unit_reps_format, set.reps)}"
@@ -3446,9 +3447,9 @@ class MainActivity : ComponentActivity() {
             },
             best = buildList {
                 history.heaviestSet(routineExercise.exercise.id)?.let { (day, set) ->
-                    add("최고 중량" to "${cleanWeight(set.weightKg!!)}kg × ${set.reps}회")
+                    add(getString(R.string.exercise_best_weight) to getString(R.string.result_weight_reps, cleanWeight(set.weightKg!!), set.reps.toString()))
                 }
-                history.bestVolume(routineExercise.exercise.id)?.let { add("최고 볼륨" to "${dev.kyungmin.watchcoach.phone.ui.resultNumber(it.volumeKg)}kg") }
+                history.bestVolume(routineExercise.exercise.id)?.let { add(getString(R.string.exercise_best_volume) to "${dev.kyungmin.watchcoach.phone.ui.resultNumber(it.volumeKg)}kg") }
             },
         )
         showStandalone(ComposeView(this).apply {
@@ -3515,7 +3516,7 @@ class MainActivity : ComponentActivity() {
                 background = rounded(KColors.Viewer.toArgb(), radiusDp)
                 outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
                 clipToOutline = true
-                contentDescription = "${exercise.name} 3D 동작"
+                contentDescription = getString(R.string.cd_exercise_3d, DisplayLabels.exerciseName(context, exercise))
                 if (keepAlive) onAbandoned = { if (workoutViewer === it) workoutViewer = null }
             }
         }
@@ -3543,8 +3544,8 @@ class MainActivity : ComponentActivity() {
             SheetOptions(
                 exercise.name,
                 listOf(
-                    SheetItem(KIcon.Play, "운동 애니메이션") { dismiss(); showExerciseInfo(exercise, onReturn) },
-                    SheetItem(KIcon.Info, "운동 정보", featured = true) { dismiss(); showExerciseInfo(exercise, onReturn) },
+                    SheetItem(KIcon.Play, getString(R.string.exercise_animation)) { dismiss(); showExerciseInfo(exercise, onReturn) },
+                    SheetItem(KIcon.Info, getString(R.string.exercise_info), featured = true) { dismiss(); showExerciseInfo(exercise, onReturn) },
                     SheetItem(KIcon.Trash, getString(R.string.action_delete_exercise), destructive = true) { dismiss(); removeExerciseWithUndo(routine, index, active, onReturn) },
                     SheetItem(KIcon.Swap, getString(R.string.action_replace_exercise), featured = true) { dismiss(); showExerciseAlternatives(routine, index, onReturn) },
                 ),
@@ -3571,16 +3572,16 @@ class MainActivity : ComponentActivity() {
                             runCatching { ExerciseRecordOverview.from(FinishedWorkoutStore(this@MainActivity).historyForRecords(), exercise.id, exercise.kind == ExerciseKind.HOLD) }
                                 .getOrElse {
                                     Log.e(EVENT_TAG, "exercise history read failed", it)
-                                    ExerciseRecordOverview(listOf("기록 불러오기 실패" to "잠시 후 다시 열어 주세요."), emptyList())
+                                    ExerciseRecordOverview(listOf(getString(R.string.record_load_failed) to getString(R.string.record_reload_later)), emptyList())
                                 }
                         }
                     }
                     val description = remember(exercise.id) { exerciseDescription(this@MainActivity, exercise) }
                     val info = ExerciseInfoUi(
                         name = exercise.name, muscles = exercise.muscles, description = description,
-                        myRecord = actual?.records ?: listOf("기록 불러오는 중" to ""), stats = actual?.stats.orEmpty(),
+                        myRecord = actual?.records ?: listOf(getString(R.string.record_loading) to ""), stats = actual?.stats.orEmpty(),
                         analysisNote = if (ExerciseTrackingProfiles.resolve(exercise.id, exercise.name).mode == TrackingMode.MANUAL_REQUIRED)
-                            "실제 횟수를 폰이나 워치에서 입력해 주세요. 손목 신호로 횟수·다리 자세를 판정하지 않습니다." else "",
+                            getString(R.string.exercise_manual_count_note) else "",
                     )
                     ExerciseInfoScreen(
                         info, back = onReturn,
@@ -3609,7 +3610,7 @@ class MainActivity : ComponentActivity() {
                 it.restingPageIndex = it.restingPageIndex?.let { page -> adjustedIndexAfterMove(page, from, to) }
             }
         }
-        if (announce) Toast.makeText(this, "순서 변경 완료", Toast.LENGTH_SHORT).show()
+        if (announce) Toast.makeText(this, getString(R.string.routine_order_saved), Toast.LENGTH_SHORT).show()
     }
 
     /** One tap on the chain between two exercises. Returns the new order of the list, or null when it was not saved. */
@@ -3681,8 +3682,8 @@ class MainActivity : ComponentActivity() {
     private fun removeExercise(routine: WorkoutRoutine, index: Int, active: ActiveWorkout?, onReturn: () -> Unit, offerUndo: Boolean) {
         val exercise = routine.exercises.getOrNull(index)?.exercise ?: return
         if (activeWorkout?.routine === routine) {
-            if (routine.exercises.size <= 1) return Toast.makeText(this, "운동이 하나뿐이라 삭제할 수 없습니다", Toast.LENGTH_SHORT).show()
-            if (routine.exercises[index].sets.any { it.completed }) return Toast.makeText(this, "완료한 세트가 있는 운동은 삭제할 수 없습니다", Toast.LENGTH_SHORT).show()
+            if (routine.exercises.size <= 1) return Toast.makeText(this, getString(R.string.routine_only_exercise), Toast.LENGTH_SHORT).show()
+            if (routine.exercises[index].sets.any { it.completed }) return Toast.makeText(this, getString(R.string.routine_completed_exercise_delete), Toast.LENGTH_SHORT).show()
         }
         // No "are you sure": remove right away. The list itself shows it, so only a running workout offers to take it back.
         val removed = routine.exercises[index]
@@ -3722,7 +3723,7 @@ class MainActivity : ComponentActivity() {
             onReturn(); return
         }
         if (!commitRunningRoutineEdit(routine)) { onReturn(); return }
-        if (offerUndo && runningBeforeRemoval != null) overlays.showUndo(UndoNotice("${exercise.name} 삭제 완료", onUndo = {
+        if (offerUndo && runningBeforeRemoval != null) overlays.showUndo(UndoNotice(getString(R.string.routine_exercise_deleted, DisplayLabels.exerciseName(this, exercise)), onUndo = {
             if (routine.exercises.any { item -> item.sets.any { set -> removed.sets.any { it.setId == set.setId } } }) return@UndoNotice
             val running = activeWorkout?.takeIf { it.routine === routine }
             val currentExercise = running?.let { routine.exercises.getOrNull(it.exerciseIndex) }
@@ -3753,13 +3754,13 @@ class MainActivity : ComponentActivity() {
     private fun showExerciseAlternatives(routine: WorkoutRoutine, index: Int, onReturn: () -> Unit) {
         val current = routine.exercises.getOrNull(index)?.exercise ?: return
         val alternatives = exerciseAlternatives(current, history.all, FavoriteExercises(this).all())
-        val labels = alternatives.map { "${it.name}\n${it.muscles} · ${it.equipment}" }
+        val labels = alternatives.map { "${DisplayLabels.exerciseName(this, it)}\n${DisplayLabels.muscleLine(this, it.muscles)} · ${DisplayLabels.equipment(this, it.equipment)}" }
         showPopup { dismiss ->
-            PickDialog("운동 대체\n${current.name}", labels, dismiss) { which ->
+            PickDialog(getString(R.string.routine_replace_title, DisplayLabels.exerciseName(this, current)), labels, dismiss) { which ->
                 if (which !in alternatives.indices || index !in routine.exercises.indices) { dismiss(); return@PickDialog }
                 val replacement = alternatives[which]
                 if (routine.exercises[index].exercise == current && substituteRoutineExercise(routine, index, replacement)) {
-                    Toast.makeText(this, "${replacement.name}(으)로 변경 완료", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, getString(R.string.routine_replaced, DisplayLabels.exerciseName(this, replacement)), Toast.LENGTH_SHORT).show()
                 }
                 onReturn()
             }
@@ -3770,7 +3771,7 @@ class MainActivity : ComponentActivity() {
         val previous = routine.exercises.getOrNull(index) ?: return false
         val running = activeWorkout?.takeIf { it.routine === routine }
         if (running != null && previous.sets.any { it.completed }) {
-            Toast.makeText(this, "완료한 세트가 있는 운동은 대체할 수 없습니다", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.routine_completed_exercise_replace), Toast.LENGTH_SHORT).show()
             return false
         }
         val next = newRoutineExercise(replacement).copy(restSeconds = previous.restSeconds).takingSupersetOf(previous)
@@ -3801,10 +3802,10 @@ class MainActivity : ComponentActivity() {
     private fun showAddSheet() {
         showSheet { dismiss ->
             SheetOptions(
-                "새 루틴",
+                getString(R.string.routine_new_title),
                 listOf(
-                    SheetItem(KIcon.Plus, "나만의 루틴 추가") { dismiss(); showNewRoutineDialog() },
-                    SheetItem(KIcon.Reload, "기록에서 불러오기") { dismiss(); showRecords() },
+                    SheetItem(KIcon.Plus, getString(R.string.routine_add_custom)) { dismiss(); showNewRoutineDialog() },
+                    SheetItem(KIcon.Reload, getString(R.string.routine_load_record)) { dismiss(); showRecords() },
                 ),
             )
         }
@@ -3834,7 +3835,7 @@ class MainActivity : ComponentActivity() {
             }
         }.onFailure {
             Log.e(EVENT_TAG, "routine library load failed; file retained", it)
-            Toast.makeText(this, "루틴을 불러오지 못했습니다. 기존 저장 파일은 유지하며 덮어쓰지 않습니다.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.routine_read_failed), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -3843,12 +3844,12 @@ class MainActivity : ComponentActivity() {
         customExercises: List<ExerciseDefinition> = customExercises(),
     ): Boolean = routineLibraryStore.save(RoutineLibrary(plans.onEach { it.exercises.repairSupersets() }, customExercises)).onFailure {
         Log.e(EVENT_TAG, "routine library save failed; previous file retained", it)
-        Toast.makeText(this, "루틴·운동 저장 실패. 이전 저장 데이터는 유지됩니다.", Toast.LENGTH_LONG).show()
+        Toast.makeText(this, getString(R.string.routine_save_failed), Toast.LENGTH_LONG).show()
     }.isSuccess
 
     private fun showRenameRoutineDialog(routine: WorkoutRoutine, onDone: () -> Unit) {
         showPopup { dismiss ->
-            InputDialog("루틴 이름 수정", "루틴 이름", dismiss, initial = routine.name, confirm = "저장") { typed ->
+            InputDialog(getString(R.string.routine_rename), getString(R.string.routine_name), dismiss, initial = routine.name, confirm = getString(R.string.action_save)) { typed ->
                 val name = typed.trim()
                 if (name.isEmpty() || name == routine.name) return@InputDialog
                 // The running workout works on a copy of the saved routine; keep both names in step.
@@ -3869,7 +3870,7 @@ class MainActivity : ComponentActivity() {
 
     private fun showNewRoutineDialog() {
         showPopup { dismiss ->
-            InputDialog("나만의 루틴 추가", "루틴 이름", dismiss) { typed ->
+            InputDialog(getString(R.string.routine_add_custom), getString(R.string.routine_name), dismiss) { typed ->
                 val routine = WorkoutRoutine(
                     id = "custom_${System.currentTimeMillis()}",
                     name = typed.ifBlank { "새 루틴" },
@@ -3887,16 +3888,16 @@ class MainActivity : ComponentActivity() {
 
     private fun showCustomExerciseDialog(onSelect: (ExerciseDefinition) -> Boolean, onReturn: () -> Unit) {
         showSheet { dismiss ->
-            SheetOptions("기록 방식", listOf(
-                SheetItem(KIcon.Plus, "횟수 운동") { dismiss(); showCustomExerciseName(ExerciseKind.RESISTANCE, onSelect, onReturn) },
-                SheetItem(KIcon.Plus, "시간 운동") { dismiss(); showCustomExerciseName(ExerciseKind.HOLD, onSelect, onReturn) },
+            SheetOptions(getString(R.string.exercise_record_type), listOf(
+                SheetItem(KIcon.Plus, getString(R.string.exercise_count_kind)) { dismiss(); showCustomExerciseName(ExerciseKind.RESISTANCE, onSelect, onReturn) },
+                SheetItem(KIcon.Plus, getString(R.string.exercise_time_kind)) { dismiss(); showCustomExerciseName(ExerciseKind.HOLD, onSelect, onReturn) },
             ))
         }
     }
 
     private fun showCustomExerciseName(kind: ExerciseKind, onSelect: (ExerciseDefinition) -> Boolean, onReturn: () -> Unit) {
         showPopup { dismiss ->
-            InputDialog("커스텀 운동 추가", "운동 이름", dismiss) { name ->
+            InputDialog(getString(R.string.exercise_custom_add), getString(R.string.exercise_name), dismiss) { name ->
                 if (name.isNotEmpty()) {
                     val custom = ExerciseDefinition(
                         id = "custom_${System.currentTimeMillis()}",
@@ -3920,13 +3921,13 @@ class MainActivity : ComponentActivity() {
             SheetOptions(
                 routine.name,
                 listOf(
-                    SheetItem(KIcon.Menu, "상세 보기", featured = true) { dismiss(); showRoutine(routine) },
-                    SheetItem(KIcon.Plus, "운동 추가", featured = true) {
+                    SheetItem(KIcon.Menu, getString(R.string.action_view_details), featured = true) { dismiss(); showRoutine(routine) },
+                    SheetItem(KIcon.Plus, getString(R.string.routine_add_exercise), featured = true) {
                         dismiss()
                         openRoutineLibrary(routine, null)
                     },
                 ) + if (activeWorkout?.routine === routine) emptyList<SheetItem>() else listOf(
-                    SheetItem(KIcon.Trash, "삭제", destructive = true) {
+                    SheetItem(KIcon.Trash, getString(R.string.action_delete), destructive = true) {
                         dismiss()
                         deleteRoutineWithUndo(routine)
                     },
@@ -3941,30 +3942,30 @@ class MainActivity : ComponentActivity() {
         if (index < 0) return
         val removed = routineLibraryStore.removeRoutine(routines[index].id).onFailure {
             Log.e(EVENT_TAG, "routine delete failed; previous file retained", it)
-            Toast.makeText(this, "루틴·운동 저장 실패. 이전 저장 데이터는 유지됩니다.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.routine_save_failed), Toast.LENGTH_LONG).show()
         }.getOrElse { return }
         routines.removeAt(index)
-        overlays.showUndo(UndoNotice("삭제 완료", onUndo = {
+        overlays.showUndo(UndoNotice(getString(R.string.action_deleted), onUndo = {
             if (routineLibraryStore.restoreRemoved(removed).onFailure {
                     Log.e(EVENT_TAG, "routine restore failed", it)
-                    Toast.makeText(this, "루틴 복구 실패", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, getString(R.string.routine_restore_failed), Toast.LENGTH_SHORT).show()
                 }.isFailure) return@UndoNotice
             // The list may have changed since the delete; the store put it back at its old place.
             val at = routines.indexOfFirst { it.id == removed.routine.id }
             routines.add(if (at >= 0) at else removed.index.coerceAtMost(routines.size), removed.routine)
             showHome()
-        }, actionLabel = "되돌리기", delayBeforeAutoHide = true))
+        }, actionLabel = getString(R.string.action_undo), delayBeforeAutoHide = true))
         showHome()
     }
 
-    /** Three-dot menu on the running-workout screen; "운동 중단" opens the same save/discard dialog as the home bar's stop button. */
+    /** Three-dot menu on the running-workout screen; getString(R.string.workout_stop) opens the same save/discard dialog as the home bar's stop button. */
     private fun showWorkoutMenu(startSupersetSetup: () -> Unit) {
         showSheet { dismiss ->
             SheetOptions(
-                "운동 메뉴",
+                getString(R.string.cd_workout_menu),
                 listOf(
-                    SheetItem(KIcon.Link, "슈퍼세트 설정") { dismiss(); startSupersetSetup() },
-                    SheetItem(KIcon.Stop, "운동 중단", destructive = true) { dismiss(); confirmStopWorkout() },
+                    SheetItem(KIcon.Link, getString(R.string.workout_superset_settings)) { dismiss(); startSupersetSetup() },
+                    SheetItem(KIcon.Stop, getString(R.string.workout_stop), destructive = true) { dismiss(); confirmStopWorkout() },
                 ),
             )
         }
@@ -3975,9 +3976,9 @@ class MainActivity : ComponentActivity() {
         val completed = workout?.routine?.exercises?.sumOf { it.sets.completedWorkSetCount() } ?: 0
         showPopup { dismiss ->
             if (completed == 0) {
-                ConfirmDialog("운동을 종료할까요?", "완료한 세트가 없어 저장할 기록이 없습니다.", "계속 운동", "종료", dismiss) { endWorkout(save = false) }
+                ConfirmDialog(getString(R.string.workout_stop_confirm), getString(R.string.workout_no_done_sets), getString(R.string.workout_continue), getString(R.string.workout_end), dismiss) { endWorkout(save = false) }
             } else {
-                StopWorkoutDialog("운동을 종료할까요?", "완료한 ${completed}세트를 기록으로 저장할 수 있습니다.", dismiss,
+                StopWorkoutDialog(getString(R.string.workout_stop_confirm), getString(R.string.workout_save_done_sets, completed), dismiss,
                     onSave = { endWorkout(save = true) }, onDiscard = { endWorkout(save = false) })
             }
         }
@@ -3997,7 +3998,7 @@ class MainActivity : ComponentActivity() {
             if (termination.stop(saveCompleted = save, finalSnapshot = finalSnapshot).onFailure {
                     Log.e(EVENT_TAG, "workout stop failed; journal retained", it)
                 }.isFailure && !termination.pending()) {
-                Toast.makeText(this, "운동 종료 저장 실패 · 다시 눌러 주세요", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, getString(R.string.workout_end_save_failed), Toast.LENGTH_LONG).show()
                 return
             }
             PhoneWorkoutService.retryPending(this)
@@ -4233,7 +4234,7 @@ class MainActivity : ComponentActivity() {
         // A rejected binding (e.g. an edit that changed a frozen set) must never take the whole app down mid-workout.
         runCatching { PhoneWorkoutService.send(this, path, payload) }.onFailure {
             Log.w("WatchCoachEvent", "watch command rejected; app kept running", it)
-            Toast.makeText(this, "워치 동기화 실패. 세트를 다시 열어 주세요", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.workout_sync_failed_reopen), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -4390,7 +4391,7 @@ class MainActivity : ComponentActivity() {
                 // A stale or corrupt layout must not kill the running screen; keep the in-memory plan.
                 Log.e(EVENT_TAG, "saved set layout rejected; current workout retained", it)
                 activeLiveStatus?.apply {
-                    text = "저장된 세트 구성 읽기 실패 · 현재 운동은 유지 중"
+                    text = getString(R.string.workout_set_read_failed)
                     setTextColor(amber)
                 }
                 return

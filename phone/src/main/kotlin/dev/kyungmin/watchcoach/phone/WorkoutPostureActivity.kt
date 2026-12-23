@@ -23,7 +23,7 @@ class WorkoutPostureActivity : ComponentActivity() {
             WorkoutPostureScreen(answers, ::finish) { id, value ->
                 store.savePreparationAnswer(id, value)
                     .onSuccess { answers = it }
-                    .onFailure { Toast.makeText(this, "자세 설정 저장 실패. 기존 선택은 유지됩니다.", Toast.LENGTH_LONG).show() }
+                    .onFailure { Toast.makeText(this, getString(R.string.posture_save_failed), Toast.LENGTH_LONG).show() }
             }
         }
     }

@@ -460,38 +460,13 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	$calibrate
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	$exerciseName 보정 기록 삭제 완료
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	$exerciseName 보정 기록을 폰과 워치에서 삭제할까요?\n
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	$status · 보정 저장됨
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	${...} 3D 동작
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	${...} · ${...}/${...}세트
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	2	${...} · ${...}세트 · 총 ${...}
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	${...} 삭제 완료
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	${...}(으)로 변경 완료
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	${...}kg × ${...}회
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	${...}월 ${...}일
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	20초 동안 워치 기록을 받지 못했습니다 · 연결을 확인하고 다시 보정해 주세요
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	Watch8 연결됨
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	Watch8 연결됨 · ${...}
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	Watch8 연결됨 · ${...}회 · ${...}
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	Watch8 연결됨 · 운동 시작 가능
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	Watch8 운동 데이터 수신 완료
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	Watch8 운동 종료
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	[^0-9A-Za-z가-힣._-]+
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	계속 운동
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	고블릿 스쿼트
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	기록 방식
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	기록 불러오기 실패
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	기록 불러오는 중
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	2	기록 없음
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	기록에서 불러오기
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	기준 자세 유지 중…
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	2	나만의 루틴 추가
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	5	대퇴, 둔근
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	덤벨
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	되돌리기
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	루틴 복구 실패
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	2	루틴 이름
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	루틴 이름 수정
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	2	루틴·운동 저장 실패. 이전 저장 데이터는 유지됩니다.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	루틴을 불러오지 못했습니다. 기존 저장 파일은 유지하며 덮어쓰지 않습니다.
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	2	맨몸
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	머신
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	2	바벨
@@ -504,78 +479,37 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	보정 전
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	2	보정 종료·저장
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	보정된 기록 삭제
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	사용자 정의
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	2	삭제
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	삭제 완료
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	삭제
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	삭제하면 이 운동은 일반 기준으로 측정됩니다.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	상세 보기
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	2	새 루틴
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	새 루틴
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	선택 운동
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	세트 완료 · ${...}
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	센서 기록 저장 실패. 저장 위치를 바꿔 다시 시도해 주세요.
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	센서 원본 검증 실패 · 재전송 대기
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	센서 원본 저장 완료 · 분석 중
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	센서 원본 저장 완료 · 분석만 실패
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	수동 기록만
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	순서 변경 완료
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	슈퍼세트 설정
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	스미스 스쿼트
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	스쿼트
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	시간 운동
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	2	시작
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	실제 횟수를 폰이나 워치에서 입력해 주세요. 손목 신호로 횟수·다리 자세를 판정하지 않습니다.
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	2	오늘
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	완료한 ${...}세트를 기록으로 저장할 수 있습니다.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	완료한 세트가 없어 저장할 기록이 없습니다.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	완료한 세트가 있는 운동은 대체할 수 없습니다
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	완료한 세트가 있는 운동은 삭제할 수 없습니다
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	운동
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	운동 대체\n${...}
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	운동 메뉴
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	운동 애니메이션
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	운동 완료
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	운동 이름
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	운동 정보
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	운동 종료 저장 실패 · 다시 눌러 주세요
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	운동 중단
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	운동 추가
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	2	운동을 종료할까요?
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	운동이 종료되었습니다. 새 운동을 시작해 주세요.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	운동이 하나뿐이라 삭제할 수 없습니다
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	운동이나 보정을 종료한 뒤 센서 화면을 열어 주세요
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	워치 데이터 표시 오류 · 운동 기록은 그대로 유지됩니다
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	워치 동기화 실패. 세트를 다시 열어 주세요
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	워치 센서 기록 저장 중
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	워치 연결 확인 중
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	워치 연결을 확인해 주세요.
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	워치 착용 위치 교정이나 자세 평가는 하지 않습니다.
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	워치와 폰 셀카 카메라로 내 동작을 함께 기록합니다.\n
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	원본 저장 완료 · 보정 설정 만드는 중…
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	원본 저장됨 · 보정 처리 중
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	원본을 폰으로 전송 중…
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	유효 반복 ${...}회로 프로필 미생성 · 다시 보정해 주세요
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	이 운동 센서 기록 ${...}개 저장 완료. 저장한 ZIP 파일을 채팅에 첨부해 주세요.
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	자연스러운 왕복 $reps/5회
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	자유운동
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	잠시 후 다시 열어 주세요.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	저장
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	저장된 세트 구성 읽기 실패 · 현재 운동은 유지 중
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	전신 촬영
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	전체
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	종료
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	진행 중인 운동을 종료한 뒤 함께 촬영해 주세요
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	2	초
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	촬영하여 보정
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	최고 볼륨
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	최고 중량
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	취소
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	커스텀
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	커스텀 운동 추가
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	프런트 스쿼트
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	5	하체
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	확인·검증한 기록으로 반복 시간과 손목 신호의 크기·방향 기준을 맞춥니다. 적용 범위는 측정 방식마다 다릅니다.\n
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	2	회
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	횟수 미측정
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	횟수 운동
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/OneSideSets.kt	1	반대쪽
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/PatternCandidateStore.kt	1	보정 안전 검증을 다시 진행해 주세요
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/PatternCandidateStore.kt	1	일반 검출기보다 나빠지는 보정은 적용하지 않습니다: ${...}
@@ -748,13 +682,6 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/SetAnalysisStore.kt	1	확인
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/SetAnalysisStore.kt	1	후반 반복 시간 변화
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/SetAnalysisStore.kt	1	후반 속도
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/SetAnalysisStore.kt	1	후반 손목 회전 움직임량 변화
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/SettingsActivity.kt	1	${...} 기본 휴식 시간
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/SettingsActivity.kt	1	${...}초
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/SettingsActivity.kt	1	설정 저장 실패. 다시 시도해 주세요.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/SettingsActivity.kt	1	센서 기록 ${...}개 저장 완료. 저장한 ZIP 파일을 채팅에 첨부해 주세요.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/SettingsActivity.kt	1	센서 기록 저장 실패. 저장 위치를 바꿔 다시 시도해 주세요.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/SettingsActivity.kt	1	오류 기록 저장 실패. 저장 위치를 바꿔 다시 시도해 주세요.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/SettingsActivity.kt	1	오류 기록 저장 완료. 저장한 ZIP 파일을 채팅에 첨부해 주세요.
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/StartDirectionReviewActivity.kt	1	${...} · v$version\n학습 원본 ${...}개\n${...}
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/StartDirectionReviewActivity.kt	1	${...} · 원본 확인 필요
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/StartDirectionReviewActivity.kt	1	0보다 크고 45보다 작은 각도
@@ -1169,28 +1096,17 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutEnergyStore.kt	1	운�
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutEnergyStore.kt	1	일반 근력운동의 세션 평균 추정
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutEnergyStore.kt	1	프로필 입력 후 확인
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutEnergyStore.kt	1	프로필에서 칼로리 추정 기준 선택
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutPostureActivity.kt	1	자세 설정 저장 실패. 기존 선택은 유지됩니다.
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutPreparation.kt	1	덤벨 레터럴 레이즈
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutPreparation.kt	1	손등이 위를 향하는 그립으로 시작하나요?
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutPreparation.kt	1	손바닥을 위로 향하고 전완을 수평으로 둔 채 시작하나요?
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutPreparation.kt	1	케이블 리버스 플라이
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutPreparation.kt	1	케이블 익스터널 로테이션
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutPreparation.kt	1	팔을 몸 옆으로 내린 자세에서 시작하나요?
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutProfileActivity.kt	1	돌아가기
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutProfileActivity.kt	1	새 운동의 기본값입니다. 진행 중인 운동의 착용 조건은 바뀌지 않습니다.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutProfileActivity.kt	1	오른손
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutProfileActivity.kt	1	왼손
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutProfileActivity.kt	1	워치는 손등 쪽에 착용해 주세요.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutProfileActivity.kt	1	저장한 프로필을 열지 못했습니다. 기존 정보는 유지됩니다.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutProfileActivity.kt	1	착용 상태 미설정
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutProfileActivity.kt	1	평소 워치 착용
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutProfileActivity.kt	1	프로필은 폰에 저장됩니다. 이전 운동에 저장된 신체 정보는 바뀌지 않습니다.
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutRecovery.kt	3	기타
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutRecovery.kt	1	선택 운동
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutRecovery.kt	1	오늘
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutRecovery.kt	1	운동
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutRecovery.kt	1	자유운동
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutTempoSettingsActivity.kt	1	템포 알림 설정 저장 완료
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutTermination.kt	1	운동
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/CalibrationCameraScreen.kt	1	10회 후 시작 자세에서 3초 멈춰 주세요
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/CalibrationCameraScreen.kt	1	뒤로 가서 후보 시험 다시 선택
@@ -1281,126 +1197,14 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/MiscScreens.kt	1	저장�
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/MiscScreens.kt	1	측정·보정
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/MiscScreens.kt	1	평균 ${...}
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/MiscScreens.kt	1	한 회 걸린 시간
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/Overlays.kt	1	계속 운동
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/Overlays.kt	1	저장 안 하고 종료
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/Overlays.kt	1	저장하고 종료
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/Overlays.kt	1	추가
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/Overlays.kt	2	취소
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/Overlays.kt	1	취소하기
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ProfileEditor.kt	1	19~59세이고 운동 전 90일 안에 잰 체중이 있을 때, 일반적인 근력운동 평균 소모량으로 계산합니다. 개인 실측 칼로리가 아닙니다.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ProfileEditor.kt	1	골격근량 (kg, 선택)
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ProfileEditor.kt	1	기타
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ProfileEditor.kt	1	나이 (선택, 세션 평균 칼로리 기준용)
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ProfileEditor.kt	1	남성
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ProfileEditor.kt	1	내 운동 프로필
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ProfileEditor.kt	1	다종목 8~15회 일반 근력운동 기준으로 활동 칼로리 추정
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ProfileEditor.kt	1	모든 항목은 선택 입력입니다. 입력하지 않은 정보는 추정해 채우지 않습니다.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ProfileEditor.kt	1	목표
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ProfileEditor.kt	1	미입력
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ProfileEditor.kt	1	사용 기구·증량 단위
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ProfileEditor.kt	1	성별
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ProfileEditor.kt	1	여성
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ProfileEditor.kt	1	운동 경력
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ProfileEditor.kt	1	입력 숫자·체중 측정일과 워치 착용 상태를 확인해 주세요. 저장 중 다른 화면에서 바뀌었다면 다시 열어 주세요
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ProfileEditor.kt	1	저장
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ProfileEditor.kt	1	제약·주의할 점
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ProfileEditor.kt	1	체중 (kg)
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ProfileEditor.kt	1	체중 측정일 (예: 2026-01-31)
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ProfileEditor.kt	1	체지방률 (%)
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ProfileEditor.kt	1	취소
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ProfileEditor.kt	1	키 (cm)
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RecordActions.kt	1	저장
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RecordActions.kt	1	취소
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RecordActions.kt	1	회
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	1	년 
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	1	${...}초
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	1	10회를 다 채운 날이 2번 이어진 때
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	1	10회를 다 채운 첫날
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	2	80kg 10회
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	2	85kg 6회
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	1	기본 휴식 시간
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	1	끄면 첫 손(다리) 완료 후 반대쪽 직접 기록
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	1	내 운동 프로필 · 워치 착용
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	1	다음 목표
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	1	목표 횟수를 다 채운 날, 바로 무게를 올립니다.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	1	목표 횟수를 다 채운 날이 2번 이어지면 무게를 올립니다.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	1	목표 횟수를 다 채운 날이 3번 이어지면 무게를 올립니다.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	1	벤치 프레스 · 목표 6~10회
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	1	보정한 운동은 내 기준으로 횟수 측정, 끄면 일반 기준 적용
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	1	보통
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	1	빠르게
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	1	설정
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	1	센서 기록 전체 저장
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	2	수동 운동 자동 종료
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	1	신체 정보와 평소 착용 상태를 폰에 저장합니다. 로그인 없이 설정할 수 있습니다.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	1	아직 수행 기록이 없는 운동을 추가할 때 적용
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	1	앱 종료 원인 확인용 ZIP 파일 저장. 저장한 파일을 채팅에 첨부해 주세요.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	1	예시
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	1	오류 기록 저장
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	1	운동 결과에 맞춰 다음 목표 자동 입력
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	2	원암 운동 한 손만 하기
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	1	이런 날이면
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	2	점진적 과부하 사용
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	1	지금까지 폰에 쌓인 워치 센서 원본을 날짜별 폴더로 묶어 ZIP으로 저장합니다. 저장한 파일을 채팅에 첨부해 주세요.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	1	직전 세트 시간 +10초 후 추정 횟수로 자동 완료
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	2	진행 속도
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	1	천천히
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	2	측정 보정 적용
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SettingsScreen.kt	1	화면 테마
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	 어깨
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	광배근
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	대원근
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	어깨
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	${...}로 업데이트 완료
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	기기
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	기록은 로그인 없이 이 폰에만 저장됩니다.\n센서 기록은 운동과 보정 중에만 켜집니다.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	메뉴
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	2	미확인
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	설치
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	설치 중
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	손등 쪽
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	손바닥 쪽
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	앱
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	업데이트
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	2	업데이트 확인
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	업데이트 확인 중
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	업데이트하는 중
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	연결 안 됨
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	오른손
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	왼손
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	운동 전 측정·보정을 해 두면\n내 동작에 맞춰 횟수를 세어 줍니다.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	2	워치
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	워치를 손목에 단단히 고정하면\n센서가 움직임을 더 정확하게 읽습니다.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	이전 ${...}
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	최신 버전 확인
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	폰
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	현재 버전
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	2	확인 전
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	3	확인 중
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	확인한 착용 손
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	확인한 화면 방향
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/WorkoutPostureScreen.kt	1	다른 방식
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/WorkoutPostureScreen.kt	1	모름
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/WorkoutPostureScreen.kt	1	운동별 자세
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/WorkoutPostureScreen.kt	1	이 방식
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/WorkoutPostureScreen.kt	1	평소 하는 그립이나 자세를 알려 주면 횟수 인식이 더 정확해집니다. 정하지 않은 운동은 '모름'으로 시작합니다.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/WorkoutTempoScreen.kt	1	${...} · 템포
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/WorkoutTempoScreen.kt	1	1회 전체 시간
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/WorkoutTempoScreen.kt	1	기본은 꺼짐 상태입니다. 정한 시간 범위에서 연속으로 벗어나면 워치가 알려 줍니다. 검증된 개인 반복 측정을 사용하는 새 세트부터 반영됩니다.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/WorkoutTempoScreen.kt	1	다음 새 세트부터 저장
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/WorkoutTempoScreen.kt	1	복귀 구간 시간
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/WorkoutTempoScreen.kt	1	설정으로 돌아가기
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/WorkoutTempoScreen.kt	1	시간 범위·연속 횟수·알림 간격을 확인해 주세요. 알림을 켜려면 시간 범위가 필요합니다.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/WorkoutTempoScreen.kt	1	알림 사이 최소 간격 (초)
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/WorkoutTempoScreen.kt	1	연속 횟수 (1~100회)
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/WorkoutTempoScreen.kt	1	운동 목록
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/WorkoutTempoScreen.kt	1	운동별 템포 알림
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/WorkoutTempoScreen.kt	1	원하는 시간 범위를 초로 입력해 주세요. 비워 둔 항목은 알림이 꺼집니다. 목표 시간은 운동 처방이나 자세 점수가 아닙니다.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/WorkoutTempoScreen.kt	1	최대 초
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/WorkoutTempoScreen.kt	1	최소 초
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/WorkoutTempoScreen.kt	1	템포 알림
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/WorkoutTempoScreen.kt	1	확인되지 않은 힘쓰는·복귀 시간은 알림에 쓰지 않습니다.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/WorkoutTempoScreen.kt	1	힘쓰는 구간 시간
 tools/viewer3d/human_stats.html	1	${missing.length}개 면을 못 찾음: ${[...new Set(missing)].join(", ")}
 tools/viewer3d/human_stats.html	1	가슴
 tools/viewer3d/human_stats.html	2	광배근

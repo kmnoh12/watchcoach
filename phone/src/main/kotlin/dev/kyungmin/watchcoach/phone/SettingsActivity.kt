@@ -34,8 +34,8 @@ class SettingsActivity : ComponentActivity() {
                 }
             }
             Toast.makeText(this@SettingsActivity,
-                if (saved.isSuccess) "오류 기록 저장 완료. 저장한 ZIP 파일을 채팅에 첨부해 주세요."
-                else "오류 기록 저장 실패. 저장 위치를 바꿔 다시 시도해 주세요.", Toast.LENGTH_LONG).show()
+                if (saved.isSuccess) getString(R.string.settings_error_saved)
+                else getString(R.string.settings_error_save_failed), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -50,12 +50,12 @@ class SettingsActivity : ComponentActivity() {
                 }
             }
             Toast.makeText(this@SettingsActivity,
-                saved.getOrNull()?.let { "센서 기록 ${it}개 저장 완료. 저장한 ZIP 파일을 채팅에 첨부해 주세요." }
-                    ?: "센서 기록 저장 실패. 저장 위치를 바꿔 다시 시도해 주세요.", Toast.LENGTH_LONG).show()
+                saved.getOrNull()?.let { getString(R.string.settings_sensor_saved, it) }
+                    ?: getString(R.string.settings_sensor_save_failed), Toast.LENGTH_LONG).show()
         }
     }
 
-    private fun saveFailed() = Toast.makeText(this, "설정 저장 실패. 다시 시도해 주세요.", Toast.LENGTH_LONG).show()
+    private fun saveFailed() = Toast.makeText(this, getString(R.string.settings_save_failed), Toast.LENGTH_LONG).show()
 
     override fun attachBaseContext(newBase: android.content.Context) {
         super.attachBaseContext(AppLanguage.wrap(newBase))
@@ -128,8 +128,8 @@ class SettingsActivity : ComponentActivity() {
                     onRestClick = { group ->
                         overlays.show(Overlay(true) { dismiss ->
                             dev.kyungmin.watchcoach.phone.ui.KeyedChoiceSheet(
-                                title = "${group.label} 기본 휴식 시간",
-                                items = DefaultRestSetting.choices.map { dev.kyungmin.watchcoach.phone.ui.ChoiceOption(it, "${it}초") },
+                                title = getString(R.string.settings_default_rest_group, group.localizedLabel(this@SettingsActivity)),
+                                items = DefaultRestSetting.choices.map { dev.kyungmin.watchcoach.phone.ui.ChoiceOption(it, getString(R.string.unit_sec_format, it)) },
                                 selected = restSeconds.getValue(group),
                             ) { seconds ->
                                 if (DefaultRestSetting.save(this@SettingsActivity, group, seconds)) {

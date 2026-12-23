@@ -555,12 +555,12 @@ fun StatsScreen(ui: StatsUi) {
 
 class UpdateUi(val message: String, val readyToInstall: Boolean, val busy: Boolean = false, val card: OtaCard? = null) {
     /** The card to draw; a plain message (before the first check, or from older callers) becomes a card of the same shape. */
-    fun asCard(): OtaCard = card ?: OtaCard(
+    fun asCard(context: android.content.Context): OtaCard = card ?: OtaCard(
         headline = message,
-        phone = OtaRow("폰", if (busy) "확인 중" else "확인 전", if (busy) OtaRowKind.WORKING else OtaRowKind.IDLE),
-        watch = OtaRow("워치", if (busy) "확인 중" else "확인 전", if (busy) OtaRowKind.WORKING else OtaRowKind.IDLE),
+        phone = OtaRow(context.getString(R.string.menu_phone), if (busy) context.getString(R.string.menu_checking) else context.getString(R.string.menu_unchecked), if (busy) OtaRowKind.WORKING else OtaRowKind.IDLE),
+        watch = OtaRow(context.getString(R.string.menu_watch), if (busy) context.getString(R.string.menu_checking) else context.getString(R.string.menu_unchecked), if (busy) OtaRowKind.WORKING else OtaRowKind.IDLE),
         action = if (busy) OtaAction.WORKING else if (readyToInstall) OtaAction.INSTALL else OtaAction.CHECK,
-        actionLabel = if (busy) "확인 중" else if (readyToInstall) "설치" else "업데이트 확인")
+        actionLabel = if (busy) context.getString(R.string.menu_checking) else if (readyToInstall) context.getString(R.string.menu_install) else context.getString(R.string.menu_check_update))
 }
 
 class MenuActions(
@@ -574,35 +574,35 @@ class MenuActions(
 fun MenuScreen(version: String, actions: MenuActions, wearing: dev.kyungmin.watchcoach.phone.WorkoutWearingSelection? = null, notice: OtaNotice? = null,
     onNoticeShown: () -> Unit = {}) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var state by remember { mutableStateOf(UpdateUi("최신 버전 확인", false)) }
+    var state by remember { mutableStateOf(UpdateUi(context.getString(R.string.menu_check_latest), false)) }
     DisposableEffect(actions.observeUpdate) {
         val unsubscribe = actions.observeUpdate?.invoke { state = it }
         onDispose { unsubscribe?.invoke() }
     }
-    TabPage("메뉴", "", KIcon.Settings, actions.openSettings) {
+    TabPage(stringResource(R.string.menu_title), "", KIcon.Settings, actions.openSettings) {
         Spacer(Modifier.height(20.dp))
         UpdatedBanner(notice, onNoticeShown)
         MenuTipBox()
         Spacer(Modifier.height(28.dp))
-        SectionCard("기기", listOf(
-            "확인한 착용 손" to when (wearing?.side) { "LEFT" -> "왼손"; "RIGHT" -> "오른손"; else -> "미확인" },
-            "확인한 화면 방향" to when (wearing?.placement) { "OUTSIDE" -> "손등 쪽"; "INSIDE" -> "손바닥 쪽"; else -> "미확인" }))
+        SectionCard(stringResource(R.string.menu_devices), listOf(
+            stringResource(R.string.menu_wearing_hand) to when (wearing?.side) { "LEFT" -> stringResource(R.string.menu_left); "RIGHT" -> stringResource(R.string.menu_right); else -> stringResource(R.string.menu_unknown) },
+            stringResource(R.string.menu_wearing_direction) to when (wearing?.placement) { "OUTSIDE" -> stringResource(R.string.menu_outside); "INSIDE" -> stringResource(R.string.menu_inside); else -> stringResource(R.string.menu_unknown) }))
         Spacer(Modifier.height(28.dp))
-        SectionCard("앱", listOf("현재 버전" to version))
+        SectionCard(stringResource(R.string.menu_app), listOf(stringResource(R.string.menu_version) to version))
         Spacer(Modifier.height(28.dp))
-        val card = state.asCard()
+        val card = state.asCard(context)
         UpdateCard(card) {
             when (card.action) {
                 OtaAction.WORKING -> Unit
                 OtaAction.INSTALL -> {
                     // The button answers at once; the coordinator's own states replace this a moment later.
-                    state = UpdateUi(card.headline, true, true, card.copy(headline = "업데이트하는 중", action = OtaAction.WORKING, actionLabel = "설치 중"))
+                    state = UpdateUi(card.headline, true, true, card.copy(headline = context.getString(R.string.menu_updating), action = OtaAction.WORKING, actionLabel = context.getString(R.string.menu_installing)))
                     val refusal = actions.install()
                     if (OtaMessages.isRefusal(context, refusal))
-                        state = UpdateUi(refusal!!, false, false, card.copy(headline = refusal, action = OtaAction.CHECK, actionLabel = "업데이트 확인"))
+                        state = UpdateUi(refusal!!, false, false, card.copy(headline = refusal, action = OtaAction.CHECK, actionLabel = context.getString(R.string.menu_check_update)))
                 }
                 else -> {
-                    state = UpdateUi("업데이트 확인 중", false, busy = true)
+                    state = UpdateUi(context.getString(R.string.menu_checking_update), false, busy = true)
                     actions.checkUpdate { result -> state = result }
                 }
             }
@@ -631,8 +631,8 @@ private fun UpdatedBanner(notice: OtaNotice?, onShown: () -> Unit) {
             ) {
                 KIcon(KIcon.Check, KColors.Accent, Modifier.padding(end = 12.dp), 22.dp)
                 Column {
-                    Text("${notice?.to.orEmpty()}로 업데이트 완료", color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                    Text("이전 ${notice?.from.orEmpty()}", color = KColors.Muted, fontSize = 13.sp)
+                    Text(stringResource(R.string.menu_updated_to, notice?.to.orEmpty()), color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.menu_updated_from, notice?.from.orEmpty()), color = KColors.Muted, fontSize = 13.sp)
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -644,11 +644,11 @@ private fun UpdatedBanner(notice: OtaNotice?, onShown: () -> Unit) {
 @Composable
 private fun UpdateCard(card: OtaCard, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth()) {
-        Text("업데이트", color = KColors.Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
+        Text(stringResource(R.string.menu_update), color = KColors.Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
         HairlineRule()
         UpdateRow(card.phone)
         HairlineRule()
-        UpdateRow(card.watch ?: OtaRow("워치", "연결 안 됨", OtaRowKind.IDLE))
+        UpdateRow(card.watch ?: OtaRow(stringResource(R.string.menu_watch), stringResource(R.string.menu_disconnected), OtaRowKind.IDLE))
         HairlineRule()
         Spacer(Modifier.height(14.dp))
         Box(Modifier.fillMaxWidth().height(22.dp)) {
@@ -721,9 +721,9 @@ private fun UpdateButton(action: OtaAction, label: String, onClick: () -> Unit) 
 }
 
 private val MENU_TIPS = listOf(
-    "워치를 손목에 단단히 고정하면\n센서가 움직임을 더 정확하게 읽습니다.",
-    "운동 전 측정·보정을 해 두면\n내 동작에 맞춰 횟수를 세어 줍니다.",
-    "기록은 로그인 없이 이 폰에만 저장됩니다.\n센서 기록은 운동과 보정 중에만 켜집니다.",
+    R.string.menu_tip_wearing,
+    R.string.menu_tip_calibration,
+    R.string.menu_tip_privacy,
 )
 
 @Composable
@@ -740,6 +740,6 @@ private fun MenuTipBox() {
             .border(0.5.dp, KColors.Outline, KShape.Control).padding(horizontal = 16.dp, vertical = 14.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Text(MENU_TIPS[index], color = KColors.Soft, fontSize = 14.sp)
+        Text(stringResource(MENU_TIPS[index]), color = KColors.Soft, fontSize = 14.sp)
     }
 }
