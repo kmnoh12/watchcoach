@@ -341,7 +341,8 @@ private fun ExerciseRow(
             .fillMaxWidth()
             .height(RowHeight * rowScale(LocalDensity.current.fontScale))
             .pressable(onOpen)
-            .padding(4.dp),
+            // Large text gives up the inner margin so both lines under the name fit.
+            .padding(horizontal = 4.dp, vertical = if (LocalDensity.current.fontScale > 1.15f) 0.dp else 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val entered = rememberEntered()
@@ -354,7 +355,11 @@ private fun ExerciseRow(
             Text(row.name, color = KColors.White, fontSize = 15.sp, lineHeight = if (wrapped) 18.sp else androidx.compose.ui.unit.TextUnit.Unspecified, fontWeight = FontWeight.Medium,
                 maxLines = if (LocalDensity.current.fontScale > 1.15f) 1 else 2, overflow = TextOverflow.Ellipsis, onTextLayout = { wrapped = it.lineCount > 1 })
             if (!wrapped) Spacer(Modifier.height(2.dp))
-            Text(row.subtitle, color = KColors.Muted, fontSize = 12.sp, lineHeight = if (wrapped) 16.sp else androidx.compose.ui.unit.TextUnit.Unspecified, maxLines = if (LocalDensity.current.fontScale > 1.15f && LocalDensity.current.fontScale <= 1.5f) 2 else if (wrapped) 1 else longTextLines(), overflow = TextOverflow.Ellipsis)
+            // At a large system font the taller row has room for two tight lines, so sets and reps are not lost.
+            val twoTight = LocalDensity.current.fontScale > 1.15f && LocalDensity.current.fontScale <= 1.5f
+            Text(row.subtitle, color = KColors.Muted, fontSize = 12.sp,
+                lineHeight = if (twoTight) 15.sp else if (wrapped) 16.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
+                maxLines = if (twoTight) 2 else if (wrapped) 1 else longTextLines(), overflow = TextOverflow.Ellipsis)
         }
         if (row.doneSets != null) {
             val finished = row.plannedSets > 0 && row.doneSets >= row.plannedSets
