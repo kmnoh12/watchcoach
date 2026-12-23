@@ -58,7 +58,7 @@ enum class MotionFamily {
             "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7",
             "cycle-axis-return-family-v8", "cycle-axis-return-family-v9", "cycle-axis-return-family-v10",
             "cycle-axis-return-family-v11", "cycle-axis-return-family-v12", "cycle-axis-return-family-v13",
-            "cycle-axis-return-family-v14", "cycle-axis-return-family-v16", "cycle-axis-return-family-v17", "cycle-axis-return-family-v18", "cycle-axis-return-family-v19", "cycle-axis-return-family-v20", "cycle-axis-return-family-v21", "cycle-axis-return-family-v22", "cycle-axis-return-family-v23",
+            "cycle-axis-return-family-v14", "cycle-axis-return-family-v16", "cycle-axis-return-family-v17", "cycle-axis-return-family-v18", "cycle-axis-return-family-v19", "cycle-axis-return-family-v20", "cycle-axis-return-family-v21", "cycle-axis-return-family-v22", "cycle-axis-return-family-v23", "cycle-axis-return-family-v24",
         ))
 
     val displayLabel: String
@@ -160,7 +160,12 @@ class ProfiledMotionRepDetector(
 
         private val PUSH_UPS = setOf("push_up", "incline_push_up", "diamond_push_up", "decline_push_up")
         private const val PLANK_RETURN = "cycle-axis-return-family-v23"
-        fun usesPlankReturn(profile: ExerciseTrackingProfile) =
+        private const val QUICK_PLANK_RETURN = "cycle-axis-return-family-v24"
+        internal fun usesQuickPushUp(profile: ExerciseTrackingProfile) =
+            profile.family == MotionFamily.CYCLE_AXIS_RETURN && profile.exerciseId == "push_up" &&
+                profile.id.substringBefore('+') == QUICK_PLANK_RETURN
+
+        fun usesPlankReturn(profile: ExerciseTrackingProfile) = usesQuickPushUp(profile) ||
             profile.family == MotionFamily.CYCLE_AXIS_RETURN && profile.exerciseId in PUSH_UPS &&
                 profile.id.substringBefore('+') in setOf(PLANK_RETURN, "cycle-axis-return-family-v22")
 
@@ -185,6 +190,7 @@ class ProfiledMotionRepDetector(
                 "cycle-axis-return-family-v16"
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in PREPARED_PULL_AND_RAISE_RETURNS ->
                 "cycle-axis-return-family-v17"
+            family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId == "push_up" -> QUICK_PLANK_RETURN
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in PUSH_UPS -> PLANK_RETURN
             family == MotionFamily.PRESS_RETURN && exerciseId == "machine_dip" ->
                 "press-return-family-v9"
