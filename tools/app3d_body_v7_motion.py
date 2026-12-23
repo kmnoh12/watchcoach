@@ -658,7 +658,7 @@ MOTIONS = {
     "plate_row": feet_on_plates,
     "plate_row~m=single": feet_on_plates,
     "push_up": both(hands_back(.12), toes_tucked, level_on_mat),
-    "diamond_push_up": both(hands_back(.14), toes_tucked),
+    "diamond_push_up": both(hands_back(.14), toes_tucked, level_on_mat),
     "decline_push_up": hands_back(.12),
     "incline_push_up": toes_tucked,
     "plank": toes_tucked,
