@@ -8,12 +8,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
@@ -129,7 +131,10 @@ class ThemeComparisonTest {
             2, rows, rows.last())
         shots("home") {
             Box(Modifier.fillMaxSize().background(KColors.Bg)) {
-                HomeScreen(ui, null, HomeActions({}, {}, {}, {}, {}, {}, {}, {}, {}))
+                // Match the app scaffold's reserved space beneath the Home screen.
+                Box(Modifier.fillMaxSize().padding(bottom = 86.dp)) {
+                    HomeScreen(ui, null, HomeActions({}, {}, {}, {}, {}, {}, {}, {}, {}))
+                }
                 Box(Modifier.align(Alignment.BottomCenter)) { FloatingTabBar(0, true) {} }
             }
         }

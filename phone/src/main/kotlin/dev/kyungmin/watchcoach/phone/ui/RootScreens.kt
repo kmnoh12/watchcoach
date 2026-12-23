@@ -390,13 +390,12 @@ fun HomeScreen(ui: HomeUi, running: RunningUi?, actions: HomeActions) {
             WeekStrip(ui.week)
             ui.longestRest?.let {
                 Spacer(Modifier.height(14.dp))
-                RestHero(it) { actions.openRoutine(it.routine) }
+                RestHero(it, onClick = { actions.openRoutine(it.routine) },
+                    onStart = if (running == null) ({ actions.startRoutine(it.routine) }) else null)
             }
             Spacer(Modifier.height(14.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("내 루틴", color = KColors.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                Text("최근", color = KColors.Muted, fontSize = 13.sp)
-                KIcon(KIcon.Down, KColors.Muted, size = 14.dp)
             }
             Box(Modifier.fillMaxWidth().height(1.5.dp).background(KColors.Divider))
             ui.rows.forEach { row ->
@@ -468,7 +467,7 @@ private fun WeekStrip(week: List<WeekDayUi>) {
 }
 
 @Composable
-private fun RestHero(row: RoutineRowUi2, onClick: () -> Unit) {
+private fun RestHero(row: RoutineRowUi2, onClick: () -> Unit, onStart: (() -> Unit)?) {
     Row(
         Modifier
             .padding(horizontal = 16.dp)
@@ -491,7 +490,7 @@ private fun RestHero(row: RoutineRowUi2, onClick: () -> Unit) {
             Text(row.routine.name, color = KColors.White, fontSize = 19.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text("${row.routine.muscleSummary()} · ${row.routine.exercises.size}종목", color = KColors.Soft, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        KIcon(KIcon.Forward, KColors.Muted, Modifier.padding(end = 6.dp, bottom = 4.dp), 20.dp)
+        onStart?.let { RoutineStartButton(row.routine.name, it) }
     }
 }
 
@@ -518,16 +517,19 @@ private fun RoutineRow(row: RoutineRowUi2, onClick: () -> Unit, onMenu: () -> Un
             } else {
                 Text(row.routine.lastPerformed, color = KColors.Muted, fontSize = 12.sp)
             }
-            onStart?.let {
-                Box(Modifier.padding(start = 8.dp).size(48.dp).pressable(it), contentAlignment = Alignment.Center) {
-                    KIcon(KIcon.Play, KColors.White, size = 24.dp, filled = true, contentDescription = "${row.routine.name} 시작")
-                }
-            }
+            onStart?.let { RoutineStartButton(row.routine.name, it) }
             Box(Modifier.size(48.dp).tapClickable(onClick = onMenu), contentAlignment = Alignment.Center) {
                 KIcon(KIcon.DotsVertical, KColors.Muted, size = 20.dp, contentDescription = "${row.routine.name} 메뉴")
             }
         }
         Box(Modifier.fillMaxWidth().height(1.5.dp).background(KColors.Divider))
+    }
+}
+
+@Composable
+private fun RoutineStartButton(routineName: String, onStart: () -> Unit) {
+    Box(Modifier.padding(start = 8.dp).size(48.dp).pressable(onStart), contentAlignment = Alignment.Center) {
+        KIcon(KIcon.Play, KColors.White, size = 24.dp, filled = true, contentDescription = "$routineName 시작")
     }
 }
 
