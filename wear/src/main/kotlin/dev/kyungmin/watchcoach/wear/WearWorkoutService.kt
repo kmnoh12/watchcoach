@@ -524,6 +524,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                         capture?.let(::sendCaptureToPhone); resetCaptureBuffer(deleteChunks = true)
                     }
                     closeSessionId(sessionId)
+                    replayCompletion() // The phone files a last undelivered count under the finished workout.
                     pendingCompletion = null // Explicit replacement closes the old session after preserving its raw capture.
                 }
                 if (saved.isFailure) { Log.e(TAG, "Session switch deferred; original capture retained", saved.exceptionOrNull()); return restartMode() }
@@ -1052,7 +1053,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                     sessionId, setId, attemptId,
                     deltaSeconds = if (adjusting) delta else null, restSeconds = if (adjusting) seconds else null,
                     restEndAtMs = if (adjusting) end else null,
-                    seq = if (adjusting) mySeq + 1 else 0,
+                    seq = if (adjusting) mySeq + 1 else workoutControls.nextEditSeq(sessionId),
                     pausedRestRemainingMs = if (adjusting && paused) remaining else null,
                     which = if (adjusting) null else intent.getStringExtra("which"),
                     reps = if (adjusting) -1 else intent.getIntExtra("reps", -1),
@@ -2383,6 +2384,14 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         }
     }
 
+    /** A count typed on the wrist during this set, with the reps done after it, goes out as the user's own count. */
+    private fun enqueueTypedCount(): Int? {
+        if (setId.isBlank() || attemptId.isBlank() || manualOutbox.latest(sessionId, setId, attemptId) != null) return null
+        val count = WristCount(this).get(sessionId, setId, attemptId, reps + repAdjustment) ?: return null
+        return count.takeIf { manualOutbox.enqueue(dev.kyungmin.watchcoach.core.ManualSetCommand(UUID.randomUUID().toString(), sessionId, exerciseId,
+            setIndex, setId, attemptId, it, 0L, dev.kyungmin.watchcoach.core.ManualSetOperation.COMPLETE)) }
+    }
+
     private fun completeSet(manual: Boolean = false) {
         if (!running) return
         handler.removeCallbacks(setEndTicker)
@@ -2402,7 +2411,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         cancelMeasurementPreparation()
         val hadFirstSideClock = firstSideActiveSinceMs != null || firstSideActiveMs > 0
         freezeFirstSideClock()
-        if (!wasCalibration) {
+        val typed = if (wasCalibration) null else enqueueTypedCount()
+        if (typed != null) check(checkpoint()) { "Raw capture must be preserved before manual completion" }
+        else if (!wasCalibration) {
             pendingCompletion = WearSync.liveState(sessionId, exerciseId, exerciseName, setIndex, reps, targetReps,
                 weightKg, heartRate, "SET_COMPLETE", false, restEndAtMs, captureSampleCount, trackingProfile.id,
                 trackingProfile.calibrationProfileVersion != null, UUID.randomUUID().toString(), setId, attemptId,
@@ -2417,10 +2428,11 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         // pendingCompletion stay on disk and retryPendingCaptures delivers them later.
         if (captureSampleCount != 0 && savedCapture == null) Log.e(TAG, "completion capture save failed; raw chunks retained for retry session=$sessionId set=$setIndex")
         savedCapture?.let(::sendCaptureToPhone)
+        if (typed != null) reps = typed // The capture above keeps what was measured.
         if (wasCalibration) {
             Log.i(CALIBRATION_TAG, "stage=CALIBRATION_RESULT session=$sessionId exerciseId=$exerciseId reps=$reps")
         }
-        if (wasCalibration) sendLiveState("CALIBRATION_RESULT", false, force = true) else replayCompletion()
+        if (wasCalibration) sendLiveState("CALIBRATION_RESULT", false, force = true) else if (typed != null) replayManualSets() else replayCompletion()
         if (wasCalibration) vibrateCompleted() else { vibrateSetComplete(); setEndCueKey = setCueKey() }
         calibrationStage = null
         measurementReady = false

@@ -706,7 +706,7 @@ class MainActivity : Activity() {
             }
         } else if (field == EditPageView.Field.REPS) {
             val next = ((displayedCount() ?: reps) + delta).coerceIn(0, 9_999)
-            getSharedPreferences("manual-count-drafts", MODE_PRIVATE).edit().putString(draftKey(), next.toString()).apply()
+            WristCount(this).set(sessionId, setId, attemptId, next, reps)
         } else {
             val next = stepWatchWeight(weightKg ?: 0.0, delta, weightUnit)
             weightKg = next
@@ -1103,7 +1103,7 @@ class MainActivity : Activity() {
         }
     }
     private fun draftKey() = "$sessionId:$setId:$attemptId"
-    private fun displayedCount(): Int? = getSharedPreferences("manual-count-drafts", MODE_PRIVATE).getString(draftKey(), null)?.toIntOrNull()
+    private fun displayedCount(): Int? = WristCount(this).get(sessionId, setId, attemptId, reps) ?: getSharedPreferences("manual-count-drafts", MODE_PRIVATE).getString(draftKey(), null)?.toIntOrNull()
         ?: if (manualRequired && manualStatus.isBlank()) null else reps
 
     private fun timedSetControls() = paired && !paused && !resting && sessionId.isNotBlank() &&
@@ -1250,7 +1250,7 @@ class MainActivity : Activity() {
                 return
             }
             if (editOnly) {
-                getSharedPreferences("manual-count-drafts", MODE_PRIVATE).edit().putString("$session:$set:$attempt", count.toString()).apply()
+                WristCount(this).set(session, set, attempt, count, reps)
                 updateUi()
                 return
             }
@@ -1263,6 +1263,7 @@ class MainActivity : Activity() {
         fun editor() {
             val draftPrefs = getSharedPreferences("manual-count-drafts", MODE_PRIVATE)
             val key = "$session:$set:$attempt"
+            WristCount(this).get(session, set, attempt, reps)?.let { draftPrefs.edit().putString(key, it.toString()).apply() }
             val input = EditText(this).apply {
                 inputType = InputType.TYPE_CLASS_NUMBER
                 filters = arrayOf(InputFilter.LengthFilter(4))
