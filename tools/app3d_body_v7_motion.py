@@ -547,13 +547,26 @@ def arms_crossed(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def free_hand_on_thigh(rig, c, acts, P, S, info):
+    """the hand that is not working braces on its thigh instead of hanging in the air"""
+    front = nrm(S[:, rig.ni["spine_03"], :3, :3] @ np.array([0, -1., 0]))
+    hip, knee = joint(rig, S, "thigh_l"), joint(rig, S, "calf_l")
+    down = nrm(knee - hip)
+    front = nrm(front - down * (front * down).sum(1)[:, None])
+    out = S[:, rig.ni["spine_03"], :3, :3] @ np.array([1., 0, 0])            # the body's own left
+    wrist = hip + .55 * (knee - hip) + .12 * front + .08 * out
+    elbow = (joint(rig, S, "upperarm_l") + wrist) / 2 + .5 * out + .2 * front
+    set_hand(rig, S, info, "l", wrist, elbow, down, -front)
+    return P, S, info
+
+
 MOTIONS = {
     "pec_deck~m=reverse": start_late(.08),                                 # the arms start just clear of the chest pad
     "snatch": snatch_past_knees,
     "tate_press": tate_press,
     "spider_curl": spider_legs,
     "single_arm_dumbbell_kickback": kneeling_foot,
-    "cable_tower~h=low~g=d~p=kick": cable_kickback,
+    "cable_tower~h=low~g=d~p=kick": both(cable_kickback, free_hand_on_thigh),
     "inverted_row": end_early(.78),
     "cable_standing_crunch": end_early(.94),                               # the rope's clip stops short of the chest
     "bicycle_crunch": bicycle,
