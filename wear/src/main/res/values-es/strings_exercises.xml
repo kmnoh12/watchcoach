@@ -7,7 +7,7 @@
     <string name="ex_name_arnold_press">Press Arnold</string>
     <string name="ex_name_assisted_chin_up">Dominadas supinas asistidas</string>
     <string name="ex_name_assisted_dip">Fondos asistidos</string>
-    <string name="ex_name_assisted_pull_up">Dominada asist.</string>
+    <string name="ex_name_assisted_pull_up">Dominadas asistidas</string>
     <string name="ex_name_barbell_biceps_curl">Curl de bíceps con barra</string>
     <string name="ex_name_barbell_overhead_press">Press militar con barra</string>
     <string name="ex_name_barbell_pullover">Pullover con barra</string>
@@ -76,7 +76,7 @@
     <string name="ex_name_dumbbell_squat">Sentadilla con mancuernas</string>
     <string name="ex_name_dumbbell_triceps_extension">Extensión tríceps mancuerna</string>
     <string name="ex_name_external_rotation">Rotación externa en polea</string>
-    <string name="ex_name_ez_biceps_curl">Curl barra Z</string>
+    <string name="ex_name_ez_biceps_curl">Curl de bíceps con barra Z</string>
     <string name="ex_name_ez_lying_extension">Press francés con barra Z</string>
     <string name="ex_name_face_pull">Face pull</string>
     <string name="ex_name_farmers_carry">Paseo del granjero</string>
@@ -127,7 +127,7 @@
     <string name="ex_name_leg_press_horizontal">Prensa horizontal (placas)</string>
     <string name="ex_name_lying_leg_curl">Curl femoral tumbado</string>
     <string name="ex_name_lying_leg_raise">Elevación de piernas tumbado</string>
-    <string name="ex_name_lying_tbar_row">Remo T c/apoyo</string>
+    <string name="ex_name_lying_tbar_row">Remo en barra T con apoyo</string>
     <string name="ex_name_machine_chest_press_plate">Press pecho máq. (discos)</string>
     <string name="ex_name_machine_dip">Fondos en máquina</string>
     <string name="ex_name_machine_fly">Aperturas en máquina</string>
@@ -161,7 +161,7 @@
     <string name="ex_name_plate_front_raise">Elev. frontales con disco</string>
     <string name="ex_name_plate_pinch">Agarre de discos</string>
     <string name="ex_name_power_clean">Cargada de potencia</string>
-    <string name="ex_name_preacher_curl">Predicador (máq.)</string>
+    <string name="ex_name_preacher_curl">Curl predicador en máquina</string>
     <string name="ex_name_preacher_curl_dumbbell">Curl predicador (mancuerna)</string>
     <string name="ex_name_pull_up">Dominadas</string>
     <string name="ex_name_push_press">Push press</string>
@@ -186,7 +186,7 @@
     <string name="ex_name_seated_calf_raise">Elevación de talones sentado</string>
     <string name="ex_name_seated_dumbbell_rear_delt_fly">Pájaros sentado (mancuernas)</string>
     <string name="ex_name_seated_leg_curl">Curl femoral sentado</string>
-    <string name="ex_name_seated_row">Remo sent. (pin)</string>
+    <string name="ex_name_seated_row">Remo sentado máq. (placas)</string>
     <string name="ex_name_side_plank">Plancha lateral</string>
     <string name="ex_name_single_arm_bayesian_curl">Curl bayesiano a una mano</string>
     <string name="ex_name_single_arm_cable_curl">Curl en polea a una mano</string>

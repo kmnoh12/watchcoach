@@ -7,7 +7,7 @@
     <string name="ex_name_arnold_press">Arnold Press</string>
     <string name="ex_name_assisted_chin_up">Assist. Klimmzüge Untergriff</string>
     <string name="ex_name_assisted_dip">Assistierte Dips</string>
-    <string name="ex_name_assisted_pull_up">Assist-Klimmzug</string>
+    <string name="ex_name_assisted_pull_up">Assistierte Klimmzüge</string>
     <string name="ex_name_barbell_biceps_curl">Bizepscurls mit Langhantel</string>
     <string name="ex_name_barbell_overhead_press">Schulterdrücken stehend (LH)</string>
     <string name="ex_name_barbell_pullover">Langhantel-Überzüge</string>
@@ -61,7 +61,7 @@
     <string name="ex_name_diamond_push_up">Diamant-Liegestütze</string>
     <string name="ex_name_drag_curl">Drag Curls (Langhantel)</string>
     <string name="ex_name_dumbbell_bench">Kurzhantel-Bankdrücken</string>
-    <string name="ex_name_dumbbell_curl">Kurzhantelcurls</string>
+    <string name="ex_name_dumbbell_curl">Bizepscurls mit Kurzhanteln</string>
     <string name="ex_name_dumbbell_deadlift">Kreuzheben mit Kurzhanteln</string>
     <string name="ex_name_dumbbell_drag_curl">Drag Curls (Kurzhanteln)</string>
     <string name="ex_name_dumbbell_front_raise">Frontheben mit Kurzhanteln</string>
@@ -76,7 +76,7 @@
     <string name="ex_name_dumbbell_squat">Kniebeuge mit Kurzhanteln</string>
     <string name="ex_name_dumbbell_triceps_extension">Trizepsstrecken (Kurzhantel)</string>
     <string name="ex_name_external_rotation">Außenrotation am Kabelzug</string>
-    <string name="ex_name_ez_biceps_curl">SZ-Bizepscurls</string>
+    <string name="ex_name_ez_biceps_curl">Bizepscurls mit SZ-Stange</string>
     <string name="ex_name_ez_lying_extension">Stirndrücken (SZ-Stange)</string>
     <string name="ex_name_face_pull">Face Pull</string>
     <string name="ex_name_farmers_carry">Farmer\'s Walk</string>
@@ -127,7 +127,7 @@
     <string name="ex_name_leg_press_horizontal">Horizontale Beinpresse (Pin)</string>
     <string name="ex_name_lying_leg_curl">Beinbeugen liegend</string>
     <string name="ex_name_lying_leg_raise">Beinheben liegend</string>
-    <string name="ex_name_lying_tbar_row">T-Bar brustgest.</string>
+    <string name="ex_name_lying_tbar_row">T-Bar-Rudern (Brustauflage)</string>
     <string name="ex_name_machine_chest_press_plate">Brustpresse (Plate-Loaded)</string>
     <string name="ex_name_machine_dip">Dip-Maschine</string>
     <string name="ex_name_machine_fly">Butterfly (Gerät)</string>
@@ -161,7 +161,7 @@
     <string name="ex_name_plate_front_raise">Frontheben mit Hantelscheibe</string>
     <string name="ex_name_plate_pinch">Plate Pinch</string>
     <string name="ex_name_power_clean">Power Clean</string>
-    <string name="ex_name_preacher_curl">Preacher-Gerät</string>
+    <string name="ex_name_preacher_curl">Preacher Curls am Gerät</string>
     <string name="ex_name_preacher_curl_dumbbell">Preacher Curls (Kurzhantel)</string>
     <string name="ex_name_pull_up">Klimmzüge</string>
     <string name="ex_name_push_press">Push Press</string>
@@ -186,7 +186,7 @@
     <string name="ex_name_seated_calf_raise">Wadenheben sitzend</string>
     <string name="ex_name_seated_dumbbell_rear_delt_fly">Vorgeb. Seitheben sitzend</string>
     <string name="ex_name_seated_leg_curl">Beinbeugen sitzend</string>
-    <string name="ex_name_seated_row">Sitzrudern (Pin)</string>
+    <string name="ex_name_seated_row">Rudern sitzend (Steckgew.)</string>
     <string name="ex_name_side_plank">Seitstütz</string>
     <string name="ex_name_single_arm_bayesian_curl">Einarmige Bayesian Curls</string>
     <string name="ex_name_single_arm_cable_curl">1-Arm Bizepscurls am Kabel</string>

@@ -1,9 +1,9 @@
 id	ko	en	ja	es	de	pt-BR
-pull_up	풀업	Pull-Up	懸垂	Dominadas	Klimmzüge	Barra fixa pronada
-assisted_pull_up	어시스티드 머신 풀업	Assisted Pull-Up	補助懸垂	Dominada asist.	Assist-Klimmzug	Barra fixa assist.
+pull_up	풀업	Pull-Up	懸垂（プルアップ）	Dominadas	Klimmzüge	Barra fixa pronada
+assisted_pull_up	어시스티드 머신 풀업	Assisted Pull-Up	アシストプルアップ	Dominadas asistidas	Assistierte Klimmzüge	Barra fixa assistida
 assisted_chin_up	어시스티드 머신 친업	Assisted Chin-Up	アシストチンアップ	Dominadas supinas asistidas	Assist. Klimmzüge Untergriff	Barra supinada assistida
 weighted_pull_up	중량 풀업	Weighted Pull-Up	加重プルアップ	Dominadas con lastre	Klimmzüge mit Zusatzgewicht	Barra fixa com carga
-lying_tbar_row	라잉 티바 로우	Chest-Sup. T-Bar	胸当てTバーロー	Remo T c/apoyo	T-Bar brustgest.	Cavalinho c/apoio
+lying_tbar_row	라잉 티바 로우	Chest-Supported T-Bar Row	チェストサポートTバーロー	Remo en barra T con apoyo	T-Bar-Rudern (Brustauflage)	Remada cavalinho com apoio
 lat_pull_down	랫풀다운	Lat Pulldown	ラットプルダウン	Jalón al pecho	Latziehen	Puxada frontal
 machine_pulldown_pin	머신 풀다운(핀식)	Machine Pulldown (Pin)	マシンプルダウン(ピン)	Jalón en máquina (placas)	Latzug-Maschine (Steckgew.)	Puxada máquina (placas)
 single_arm_machine_pulldown_pin	원암 머신 풀다운(핀식)	1-Arm Machine Pulldown (Pin)	ワンアームプルダウン(ピン)	Jalón máq. 1 mano (placas)	1-Arm Latzug (Steckgew.)	Puxada unilat. máq. (placas)
@@ -13,19 +13,19 @@ machine_front_pulldown_plate	머신 프론트 풀다운(플레이트식)	Front P
 single_arm_machine_pulldown_plate	원암 머신 풀다운(플레이트식)	1-Arm Pulldown (Plate)	片手プルダウン(プレート)	Jalón máq. 1 mano (discos)	1-Arm Latzug (Plate-Loaded)	Puxada unilateral articulada
 reverse_lat_pull_down	언더 그립 랫풀다운	Underhand Lat Pulldown	リバースラットプルダウン	Jalón al pecho supino	Latziehen im Untergriff	Puxada frontal supinada
 one_arm_lat_pull_down	원암 랫풀다운	One-Arm Lat Pulldown	ワンアームラットプルダウン	Jalón al pecho a una mano	Einarmiges Latziehen	Puxada unilateral na polia
-seated_row	머신 시티드 로우(핀식)	Seated Row (Pin)	座位ロー(ピン)	Remo sent. (pin)	Sitzrudern (Pin)	Remada sent. pino
+seated_row	머신 시티드 로우(핀식)	Machine Seated Row (Pin)	シーテッドロー(ピン)	Remo sentado máq. (placas)	Rudern sitzend (Steckgew.)	Remada sentada máq. (placas)
 single_arm_machine_seated_row	원암 머신 시티드 로우(핀식)	One-Arm Machine Row (Pin)	ワンアームマシンロー(ピン)	Remo máq. 1 mano (placas)	1-Arm Rudern (Steckgewicht)	Remada unilat. máq. (placas)
 single_arm_cable_seated_row	원암 케이블 시티드 로우	One-Arm Seated Cable Row	片手シーテッドケーブルロー	Remo sentado polea (1 mano)	1-Arm Rudern sitz. am Kabel	Remada baixa unilat. polia
 cable_seated_row	케이블 시티드 로우	Seated Cable Row	シーテッドケーブルロー	Remo en polea sentado	Rudern sitzend am Kabelzug	Remada baixa na polia
 barbell_row	바벨 로우	Barbell Row	バーベルロー	Remo con barra	Langhantelrudern	Remada curvada com barra
 bent_over_dumbbell_row	덤벨 로우	Dumbbell Row	ダンベルロー	Remo con mancuernas	Kurzhantelrudern	Remada curvada com halteres
 one_arm_dumbbell_row	원암 덤벨 로우	One-Arm Dumbbell Row	ワンアームダンベルロー	Remo con mancuerna (1 mano)	Einarmiges Kurzhantelrudern	Remada unilateral com halter
-ez_biceps_curl	이지바 바이셉 컬	EZ-Bar Biceps Curl	EZバーカール	Curl barra Z	SZ-Bizepscurls	Rosca barra W
+ez_biceps_curl	이지바 바이셉 컬	EZ-Bar Biceps Curl	EZバーカール	Curl de bíceps con barra Z	Bizepscurls mit SZ-Stange	Rosca direta com barra W
 barbell_biceps_curl	바벨 바이셉 컬	Barbell Biceps Curl	バーベルカール	Curl de bíceps con barra	Bizepscurls mit Langhantel	Rosca direta com barra
-preacher_curl	머신 프리처 컬	Preacher Machine	プリーチャー(機)	Predicador (máq.)	Preacher-Gerät	Scott na máquina
+preacher_curl	머신 프리처 컬	Machine Preacher Curl	マシンプリーチャーカール	Curl predicador en máquina	Preacher Curls am Gerät	Rosca Scott na máquina
 incline_curl	덤벨 인클라인 컬	Incline Dumbbell Curl	インクラインダンベルカール	Curl inclinado (mancuernas)	Schrägbank-Curls (KH)	Rosca inclinada com halteres
 incline_hammer_curl	덤벨 인클라인 해머 컬	Incline Hammer Curl	インクラインハンマーカール	Curl martillo inclinado	Schrägbank-Hammercurls	Rosca martelo inclinada
-dumbbell_curl	덤벨 바이셉 컬	Dumbbell Biceps Curl	ダンベルカール	Curl con mancuernas	Kurzhantelcurls	Rosca com halteres
+dumbbell_curl	덤벨 바이셉 컬	Dumbbell Biceps Curl	ダンベルカール	Curl con mancuernas	Bizepscurls mit Kurzhanteln	Rosca direta com halteres
 dumbbell_pullover	라잉 덤벨 풀오버	Dumbbell Pullover	ダンベルプルオーバー	Pullover con mancuerna	Kurzhantel-Überzüge	Pullover com halter
 barbell_pullover	라잉 바벨 풀오버	Barbell Pullover	バーベルプルオーバー	Pullover con barra	Langhantel-Überzüge	Pullover com barra
 flat_bench	바벨 플랫 벤치 프레스	Barbell Bench Press	ベンチプレス	Press de banca	Bankdrücken	Supino reto
