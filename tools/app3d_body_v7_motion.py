@@ -401,13 +401,250 @@ def tate_press(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def stand_foot(rig, S, s, ankle, R):
+    """put a foot at `ankle` (f,3), its bones turned from rest by R (f,3,3); hip-knee solved for it"""
+    leg_to(rig, S, s, ankle)
+    for n in ("foot_", "ball_"):
+        j = rig.ni[n + s]
+        S[:, j] = np.eye(4)
+        S[:, j, :3, :3], S[:, j, :3, 3] = R, ankle - R @ rig.P[rig.ni["foot_" + s]]
+
+
+def idle_foot_down(rig, c, acts, P, S, info):
+    """the resting leg of the one-leg press stands on the floor; its foot used to hang where the sled had left it"""
+    F = len(S)
+    stand_foot(rig, S, "r", np.tile([-.31, -.13, rig.P[rig.ni["foot_r"]][2]], (F, 1)), np.tile(np.eye(3), (F, 1, 1)))
+    return P, S, info
+
+
+def feet_on_plates(rig, c, acts, P, S, info):
+    """soles flat on the sloping footrests (top: z = .316 + .361 y); only the heels used to touch, the toes stood up"""
+    n = nrm(np.array([0, -.361, 1.]))
+    for s in "lr":
+        f, b = rig.ni["foot_" + s], rig.ni["ball_" + s]
+        ids = np.flatnonzero(rig.VW[:, [f, b]].sum(1) > .9)
+        ids = ids[(rig.V[ids, 0] > 0) == (s == "l")]
+        R = S[:, f, :3, :3]
+        R = swing(R[:, :, 2], np.broadcast_to(n, (len(S), 3)), np.broadcast_to([1., 0, 0], (len(S), 3))) @ R
+        ankle = joint(rig, S, "foot_" + s)
+        sole = np.einsum("fij,vj->fvi", R, rig.V[ids] - rig.P[f]) + ankle[:, None]
+        low = ((sole - [0, 0, .316]) @ n).min(1)                        # height over the plate
+        stand_foot(rig, S, s, ankle - n * (low + .001)[:, None], R)
+    return P, S, info
+
+
+def toes_tucked(rig, c, acts, P, S, info):
+    """toes on the mat with the heel above them; the ankles used to fold far past the shin"""
+    for s in "lr":
+        f, b = rig.ni["foot_" + s], rig.ni["ball_" + s]
+        ankle, ball = joint(rig, S, "foot_" + s), joint(rig, S, "ball_" + s)
+        L = np.linalg.norm(ball - ankle, axis=1)[:, None]
+        u = nrm(np.array([(ball - ankle)[0, 0] / L[0, 0], -.20, -.98]))
+        new = ankle.copy()
+        new[:, 2] = ball[:, 2] + .004 - u[2] * L[:, 0]
+        foot, toes = S[:, f].copy(), S[:, b].copy()
+        turn = swing(ball - ankle, np.broadcast_to(u, ankle.shape), np.broadcast_to([1., 0, 0], ankle.shape))
+        leg_to(rig, S, s, new)
+        D = about(turn, ankle)
+        D[:, :3, 3] += new - ankle
+        S[:, f] = D @ foot
+        toes[:, :3, 3] += new + u * L - ball                              # the toes stay flat on the mat
+        S[:, b] = toes
+    return P, S, info
+
+
+def level_on_mat(rig, c, acts, P, S, info):
+    """Pitch the whole pose about the front contact, keeping elbow and ankle angles intact."""
+    from app3d_body_v7 import rodrigues
+
+    Q = rig.pose(P, S, info)
+    def lowest(names):
+        pts = Q[:, np.isin(rig.VW.argmax(1), names)]
+        return pts[np.arange(len(Q)), pts[:, :, 2].argmin(1)]
+
+    front = lowest([*rig.hand, rig.ni["lowerarm_l"], rig.ni["lowerarm_r"]])
+    toes = lowest([rig.ni["ball_l"], rig.ni["ball_r"]])
+    angle = np.arctan2(front[:, 2] - toes[:, 2], toes[:, 1] - front[:, 1])
+    R = rodrigues(np.outer(angle, [1., 0, 0]))
+    D = about(R, front)
+    # Pitch can move the lowest point to a fingertip. Limit compression anywhere to 4 mm.
+    low = (Q @ R[:, 2, :, None]).min(axis=1)[:, 0] + D[:, 2, 3]
+    D[:, 2, 3] += np.maximum(.009 - front[:, 2], .008 - low)
+    S[:] = D[:, None] @ S
+    for side in "lr":
+        arm = info[side]
+        arm["elbow"] = (R @ arm["elbow"][..., None])[..., 0] + D[:, :3, 3]
+        arm["axis"] = (R @ arm["axis"][..., None])[..., 0]
+    return P, S, info
+
+
+def hands_back(dy):
+    """the hands on the floor under the chest (dy towards the feet), so the forearms stand up at the bottom"""
+    def fix(rig, c, acts, P, S, info):
+        for s in "lr":
+            place_arm(rig, S, info, s, wrist=joint(rig, S, "hand_" + s) + [0, dy, 0])
+        return P, S, info
+    return fix
+
+
+def both(*fixes):
+    def fix(rig, c, acts, P, S, info):
+        for one in fixes:
+            P, S, info = one(rig, c, acts, P, S, info)
+        return P, S, info
+    return fix
+
+
+def carry(c, acts, step):
+    """move the moving weights with the hands: step[s] (f,3) at the body frames"""
+    bx, n = c.boxes(), c.n
+    at = {s: np.stack([np.interp(c.acts, acts, v[:, k]) for k in range(3)], 1) for s, v in step.items()}
+    recs = {s: [i for i, r in enumerate(c.recs) if len(r["pos"]) > 1 and (bx[i][0][0] + bx[i][1][0] >= 0) == (s == "l")] for s in "lr"}
+    objs = {s: [i for i, (_, v, M) in enumerate(c.objs) if len(M) > 1 and ((v @ M[0, :3, :3] + M[0, 3, :3])[:, 0].mean() >= 0) == (s == "l")] for s in "lr"}
+    for s in "lr":
+        assert len(at[s]) == n
+        c.rigid(recs[s], objs[s], np.eye(3), at[s])
+
+
+def forearms_stay(rig, c, acts, P, S, info):
+    """wrist curls move the hand only: the wrists stay where they start, the forearms used to lift off the thighs"""
+    step = {}
+    for s in "lr":
+        w = joint(rig, S, "hand_" + s)
+        goal = np.repeat(w[:1], len(S), 0)
+        step[s] = goal - w
+        place_arm(rig, S, info, s, wrist=goal)
+    moving = [i for i, r in enumerate(c.recs) if len(r["pos"]) > 1]        # one bar held by both hands
+    at = np.stack([np.interp(c.acts, acts, ((step["l"] + step["r"]) / 2)[:, k]) for k in range(3)], 1)
+    c.rigid(moving, [i for i, x in enumerate(c.objs) if len(x[2]) > 1], np.eye(3), at)
+    return P, S, info
+
+
+def preacher_arms(rig, c, acts, P, S, info):
+    """the upper arms stay on the pad through the whole curl; they used to start above it and sink into it at the top"""
+    step = {}
+    for s in "lr":
+        sh, w = joint(rig, S, "upperarm_" + s), joint(rig, S, "hand_" + s)
+        old = info[s]["elbow"].copy()
+        L1 = np.linalg.norm(old[0] - sh[0])
+        new = sh + L1 * nrm(old[-1] + [0, 0, .008] - sh)
+        step[s] = new - old
+        info[s]["elbow"] = new
+        place_arm(rig, S, info, s, wrist=w + step[s])
+    carry(c, acts, step)
+    return P, S, info
+
+
+def ankle_cuff(rig, c, acts, P, S, info):
+    """Replace the triangular hand grip with a cuff on the moving shin and a short two-point cable link."""
+    from scipy.spatial.transform import Rotation
+
+    ankle = joint(rig, S, "foot_r")
+    z = nrm(joint(rig, S, "calf_r") - ankle)
+    x = nrm(np.cross(z, [1., 0, 0]))
+    y = np.cross(z, x)
+    centre = ankle + .085 * z + .014 * y
+    # Reuse the catalogue's oval belt mesh. Locate it by dimensions since part IDs change on rebuild.
+    band = next(i for i, (v, _) in enumerate(c.cat) if len(v) == 384 and
+                np.allclose(np.ptp(v, 0), [.36, .24, .12], atol=1e-4))
+    grip, cap = c.pick("grip")
+    c.hide([cap])
+    c.recs[grip].update(pid=band, pos=centre, q=Rotation.from_matrix(np.stack([x, y, z], -1)).as_quat(),
+                        s=np.tile([.049 / .18, .042 / .12, .045 / .12], (c.n, 1)), edited=True)
+    eye = centre - .092 * y
+    for name, sign in (("handle_link", 1), ("handle_link.001", -1)):
+        anchor = centre - .035 * y + sign * .026 * x
+        for i in c.pick(name):
+            start = c.ends(i)[0]
+            c.aim(i, start + eye - anchor, near=start)
+            c.rigid([i], [], np.eye(3), anchor - start)
+    for i in c.pick("cable.004"):
+        c.aim(i, eye)
+    return P, S, info
+
+
+def press_up_plate(rig, c, acts, P, S, info):
+    """Slide both soles up the 45-degree plate, beyond the lower crossbar, without changing foot pitch."""
+    for side in "lr":
+        leg_to(rig, S, side, joint(rig, S, "foot_" + side) + [0, .055, .055])
+    return P, S, info
+
+
+def bench_under_hips(rig, c, acts, P, S, info):
+    """the bench moves 22 cm towards the feet so it carries the hips as well as the head"""
+    c.rigid([i for i, r in enumerate(c.recs) if len(r["pos"]) == 1], [i for i, x in enumerate(c.objs) if len(x[2]) == 1], np.eye(3), [0, -.22, 0])
+    # Lower the pelvis into the cushion, tapering the drop up the lumbar spine.
+    for name, drop in (("pelvis", .034), ("spine_01", .020), ("spine_02", .006)):
+        S[:, rig.ni[name], 2, 3] -= drop
+    boxes = c.boxes()
+    for side in "lr":
+        hip = joint(rig, S, "thigh_" + side) - [0, 0, .034]
+        leg_to(rig, S, side, joint(rig, S, "foot_" + side), hip=hip)
+        # Keep the knuckles in line with the forearm; rotate the entire grip about the wrist.
+        w = joint(rig, S, "hand_" + side)
+        R = swing(joint(rig, S, "middle_01_" + side) - w, w - info[side]["elbow"], w)
+        D = about(R, w)
+        for j in rig.hand:
+            if rig.names[j].endswith("_" + side):
+                S[:, j] = D @ S[:, j]
+        recs = [i for i, (lo, hi) in enumerate(boxes) if len(c.recs[i]["pos"]) > 1 and ((lo + hi)[0] > 0) == (side == "l")]
+        objs = [i for i, (_, v, M) in enumerate(c.objs) if len(M) > 1 and
+                ((v.mean(0) @ M[0, :3, :3] + M[0, 3, :3])[0] > 0) == (side == "l")]
+        c.rigid(recs, objs, R, D[:, :3, 3])
+    return P, S, info
+
+
+def set_hand(rig, S, info, s, wrist, elbow, fingers, palm):
+    """place an arm with its hand turned so the fingers point along `fingers` and the palm faces `palm` (f,3)"""
+    h, mid, index, pinky = (rig.P[rig.ni[n + s]] for n in ("hand_", "middle_01_", "index_01_", "pinky_01_"))
+
+    def frame(d, n):
+        d = nrm(d)
+        n = nrm(n - d * (n * d).sum(-1, keepdims=True))
+        return np.stack([d, n, np.cross(d, n)], -1)
+    n0 = np.cross(mid - h, pinky - index)
+    n0 = n0 * (1 if n0[0] * (1 if s == "l" else -1) < 0 else -1)          # at rest the palms face the body
+    R = frame(fingers, palm) @ frame(mid - h, n0).T
+    D = np.tile(np.eye(4), (len(S), 1, 1))
+    D[:, :3, :3], D[:, :3, 3] = R, wrist - R @ h
+    for j in rig.hand:
+        if rig.names[j].endswith("_" + s):
+            S[:, j] = D
+    info[s]["elbow"] = elbow
+    place_arm(rig, S, info, s, wrist=wrist)
+
+
+def arms_crossed(rig, c, acts, P, S, info):
+    """arms folded on the chest, carried by the trunk; they used to stick out and pass through the handles and pad"""
+    M = S[:, rig.ni["spine_03"]]
+    at = lambda p: M[:, :3, :3] @ np.asarray(p, float) + M[:, :3, 3]
+    way = lambda v: M[:, :3, :3] @ np.asarray(v, float)
+    for s, m, up in (("l", 1, 0), ("r", -1, .055)):
+        set_hand(rig, S, info, s, at([-.045 * m, -.25 - up * .6, 1.38 + up]), at([.21 * m, -.20 - up * .6, 1.33 + up * .5]),
+                 way([-m, .12, .55]), way([0, 1, 0]))
+    return P, S, info
+
+
+def free_hand_on_thigh(rig, c, acts, P, S, info):
+    """the hand that is not working braces on its thigh instead of hanging in the air"""
+    front = nrm(S[:, rig.ni["spine_03"], :3, :3] @ np.array([0, -1., 0]))
+    hip, knee = joint(rig, S, "thigh_l"), joint(rig, S, "calf_l")
+    down = nrm(knee - hip)
+    front = nrm(front - down * (front * down).sum(1)[:, None])
+    out = S[:, rig.ni["spine_03"], :3, :3] @ np.array([1., 0, 0])            # the body's own left
+    wrist = hip + .55 * (knee - hip) + .12 * front + .08 * out
+    elbow = (joint(rig, S, "upperarm_l") + wrist) / 2 + .5 * out + .2 * front
+    set_hand(rig, S, info, "l", wrist, elbow, down, -front)
+    return P, S, info
+
+
 MOTIONS = {
     "pec_deck~m=reverse": start_late(.08),                                 # the arms start just clear of the chest pad
     "snatch": snatch_past_knees,
     "tate_press": tate_press,
     "spider_curl": spider_legs,
     "single_arm_dumbbell_kickback": kneeling_foot,
-    "cable_tower~h=low~g=d~p=kick": cable_kickback,
+    "cable_tower~h=low~g=d~p=kick": both(cable_kickback, free_hand_on_thigh),
     "inverted_row": end_early(.78),
     "cable_standing_crunch": end_early(.94),                               # the rope's clip stops short of the chest
     "bicycle_crunch": bicycle,
@@ -417,4 +654,19 @@ MOTIONS = {
     "leg_extension": leg_extension,
     "torso_rotation_machine": torso_rotation,
     "pulldown_machine~m=plate": front_pulldown_plate,
+    "cable_donkey_kickback": ankle_cuff,
+    "leg_press_45": press_up_plate,
+    "single_leg_press": idle_foot_down,
+    "plate_row": feet_on_plates,
+    "plate_row~m=single": feet_on_plates,
+    "push_up": both(hands_back(.12), toes_tucked, level_on_mat),
+    "diamond_push_up": both(hands_back(.14), toes_tucked, level_on_mat),
+    "decline_push_up": hands_back(.12),
+    "incline_push_up": toes_tucked,
+    "plank": both(toes_tucked, level_on_mat),
+    "wrist_curl": forearms_stay,
+    "reverse_wrist_curl": forearms_stay,
+    "preacher_curl_dumbbell": preacher_arms,
+    "rolling_triceps_extension": bench_under_hips,
+    "hyperextension": arms_crossed,
 }

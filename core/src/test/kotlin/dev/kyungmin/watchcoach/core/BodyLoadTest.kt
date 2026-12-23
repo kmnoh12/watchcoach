@@ -108,7 +108,7 @@ class BodyLoadTest {
         assertEquals(mapOf("후면어깨" to 1.0), BodyLoad.partWeights("어깨", "rotation", "external_rotation"))
         assertEquals(mapOf("전면어깨" to 1.0, "측면어깨" to 0.2, "삼두" to 0.4), BodyLoad.partWeights("어깨", "shoulder_press"))
         assertEquals(mapOf("상부승모" to 1.0), BodyLoad.partWeights("어깨", "shrug"))
-        assertEquals(mapOf("후면어깨" to 1.0, "중앙승모" to 0.4), BodyLoad.partWeights("어깨", "rear_delt", "face_pull"))
+        assertEquals(mapOf("후면어깨" to 1.0, "중앙승모" to 0.7), BodyLoad.partWeights("어깨", "rear_delt", "face_pull"))
         assertEquals(mapOf("측면어깨" to 1.0, "상부승모" to 0.5), BodyLoad.partWeights("어깨", "row"))
         assertEquals(mapOf("가슴" to 1.0, "전면어깨" to 0.5, "삼두" to 0.5), BodyLoad.partWeights("가슴", "chest_press", "flat_bench"))
         assertEquals(mapOf("가슴" to 1.0, "전면어깨" to 0.8, "삼두" to 0.5), BodyLoad.partWeights("가슴", "chest_press", "incline_dumbbell_bench_press"))
@@ -130,7 +130,7 @@ class BodyLoadTest {
         assertEquals(mapOf("햄스트링" to 1.0), BodyLoad.partWeights("하체", "leg_curl", "lying_leg_curl"))
         assertEquals(mapOf("내전근" to 1.0), BodyLoad.partWeights("하체", "hip", "hip_adduction"))
         assertEquals(mapOf("둔근" to 1.0, "햄스트링" to 0.4), BodyLoad.partWeights("하체", "hip", "hip_thrust_barbell"))
-        assertEquals(mapOf("햄스트링" to 1.0, "둔근" to 0.8, "기립근" to 0.3), BodyLoad.partWeights("하체", "hinge", "romanian_deadlift_barbell"))
+        assertEquals(mapOf("햄스트링" to 1.0, "둔근" to 0.8, "기립근" to 0.5, "상부승모" to 0.2), BodyLoad.partWeights("하체", "hinge", "romanian_deadlift_barbell"))
         assertEquals(mapOf("종아리" to 1.0), BodyLoad.partWeights("하체", "calf", "standing_calf_raise"))
         // Every part a weight names has a recovery time, so none is dropped from the fatigue map.
         assertEquals(true, BodyLoad.LEG_PARTS.all { it in BodyLoad.RECOVERY_DAYS })

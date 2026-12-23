@@ -97,7 +97,31 @@ object BodyLoad {
      * Chest presses add front-shoulder load too (0.5 a set, incline 0.8, decline 0.2) and triceps 0.5. Shrugs load the upper trapezius.
      * These weights paint muscles; sets per stats group are counted with [groupWeights].
      */
-    fun partWeights(body: String, pattern: String, exerciseId: String = ""): Map<String, Double> = when {
+    fun partWeights(body: String, pattern: String, exerciseId: String = ""): Map<String, Double> {
+        val reference = referencePartWeights(body, pattern, exerciseId)
+        return when (exerciseId) {
+            "farmers_carry" -> reference + mapOf("상부승모" to 0.6, "코어" to 0.4)
+            "rack_pull" -> reference + mapOf("상부승모" to 0.6, "중앙승모" to 0.5)
+            "conventional_deadlift" -> reference + mapOf("기립근" to 0.8, "상부승모" to 0.4, "중앙승모" to 0.3)
+            "stiff_leg_deadlift" -> reference + mapOf("기립근" to 0.6, "상부승모" to 0.25)
+            "romanian_deadlift_barbell", "romanian_deadlift_dumbbell" ->
+                reference + mapOf("기립근" to 0.5, "상부승모" to 0.2)
+            "straight_arm_pulldown" -> reference - "가슴" + ("삼두" to 0.3)
+            "barbell_row", "bent_over_dumbbell_row", "tbar_row_landmine" -> reference + ("기립근" to 0.35)
+            "meadows_row" -> reference + ("기립근" to 0.3)
+            "power_clean", "hang_clean" -> cleanWeights
+            "snatch" -> cleanWeights + ("중앙승모" to 0.3)
+            "face_pull" -> reference + ("중앙승모" to 0.7)
+            "cuban_press" -> reference + ("중앙승모" to 0.3)
+            else -> reference
+        }
+    }
+
+    private val cleanWeights = mapOf("둔근" to 0.5, "대퇴사두" to 0.5, "햄스트링" to 0.4,
+        "기립근" to 0.5, "상부승모" to 0.5, "전면어깨" to 0.4, "코어" to 0.4)
+
+    /** Established muscle shares used for regional statistics and substitute ranking. */
+    fun referencePartWeights(body: String, pattern: String, exerciseId: String = ""): Map<String, Double> = when {
         // Whole-body lifts and swings are spread over the big movers.
         // A swing is a hip hinge; a thruster is a front squat into an overhead press, with no pull in it.
         body == "전신" -> if (pattern == "hinge") mapOf("둔근" to 1.0, "햄스트링" to 0.8, "기립근" to 0.4, "코어" to 0.4)
@@ -119,7 +143,7 @@ object BodyLoad {
      * are left at what they always counted.
      */
     fun groupWeights(body: String, pattern: String, exerciseId: String = ""): Map<String, Double> {
-        val parts = partWeights(body, pattern, exerciseId).toMutableMap()
+        val parts = referencePartWeights(body, pattern, exerciseId).toMutableMap()
         if (pattern == "rear_delt" && exerciseId != "face_pull") parts -= "중앙승모"
         if (body == "등" && pattern == "row") parts["후면어깨"] = 0.4
         return StatsAnalytics.groupShares(parts).mapValues { it.value.coerceAtMost(1.0) }
