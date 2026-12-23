@@ -1,6 +1,7 @@
 package dev.kyungmin.watchcoach.phone
 
 import androidx.compose.ui.graphics.toArgb
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
@@ -111,9 +112,7 @@ import android.content.BroadcastReceiver
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color
-import android.graphics.ImageDecoder
 import android.graphics.Typeface
-import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -137,7 +136,6 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.HorizontalScrollView
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Space
@@ -544,6 +542,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val createdAtMs = android.os.SystemClock.elapsedRealtime()
         super.onCreate(savedInstanceState)
+        onBackPressedDispatcher.addCallback(screenBack)
         // Give the first start after an update a longer icon splash, then show the completion notice in the menu.
         // OEM update overlays have their own timing; this does not guarantee that they expose our splash.
         val startupUpdates = dev.kyungmin.watchcoach.updates.OtaCoordinator.get(this)
@@ -739,21 +738,28 @@ class MainActivity : ComponentActivity() {
         if (hasFocus) runCatching { requestNotificationsIfNeeded(this, notificationPermission) }
     }
 
-    @Deprecated("Screen stack is managed manually; Compose BackHandlers still get first say.")
-    override fun onBackPressed() {
-        // Let Compose close the keypad or rest panel before leaving the screen.
-        if (onBackPressedDispatcher.hasEnabledCallbacks()) {
-            @Suppress("DEPRECATION")
-            super.onBackPressed()
-            return
-        }
+    /**
+     * The screen stack is managed manually. Registered before any screen and without a lifecycle owner, so it stays below
+     * every Compose BackHandler: an open keypad, sheet or rest panel closes first.
+     */
+    private val screenBack = object : OnBackPressedCallback(true) {
+        override fun handleOnBackPressed() = leaveCurrentScreen()
+    }
+
+    /** Nothing left to leave: the system's own back (the app goes to the background). */
+    private fun systemBack() {
+        screenBack.isEnabled = false
+        try { onBackPressedDispatcher.onBackPressed() } finally { screenBack.isEnabled = true }
+    }
+
+    private fun leaveCurrentScreen() {
         when (currentScreen) {
             Screen.ROOT -> {
                 if (currentTab == RootTab.RECORDS && visibleWorkoutResultSessionId != null) showRecords()
                 else if (currentTab != RootTab.HOME) showHome()
                 // Backing out of the last screen would finish the activity while the workout keeps running.
                 else if (activeWorkout != null) confirmStopWorkout()
-                else super.onBackPressed()
+                else systemBack()
             }
             Screen.ROUTINE, Screen.FREE -> showHome()
             Screen.LIBRARY -> returnFromLibrary?.invoke() ?: showHome()
@@ -879,7 +885,7 @@ class MainActivity : ComponentActivity() {
             )
         }
         val actions = RoutineDetailActions(
-            back = { onExit?.invoke() ?: onBackPressed() },
+            back = { onExit?.invoke() ?: onBackPressedDispatcher.onBackPressed() },
             open = { index ->
                 if (active != null && active.routine === routine) {
                     showWorkoutExercise(active, index)
@@ -1000,7 +1006,7 @@ class MainActivity : ComponentActivity() {
             )
         }
         val actions = RoutineDetailActions(
-            back = { onBackPressed() },
+            back = { onBackPressedDispatcher.onBackPressed() },
             open = { index -> showExercisePreview(freeRoutine(), index) },
             info = { index -> showExerciseInfo(freeExercises[index].exercise, reload) },
             menu = { index -> showExerciseMenu(freeRoutine(), index, null, reload) },
@@ -1366,7 +1372,10 @@ class MainActivity : ComponentActivity() {
     private fun deleteRecordNow(record: WorkoutRecord, removedDays: MutableMap<String, MutableSet<Long>>): Boolean {
         val sessionId = record.sessionId ?: recordEvidence(record)?.snapshot?.sessionId
         val evidence = sessionId?.let { id -> runCatching { FinishedWorkoutStore(this).evidenceForSessions(setOf(id)).singleOrNull() }.getOrNull() }
-        val removed = if (sessionId != null) FinishedWorkoutStore(this).delete(sessionId)
+        val removed = if (sessionId != null)
+            // A row without its own id was matched by day and title; the record goes as before, its other data is not guessed at.
+            // A session that is still open is still collecting, so its data stays too.
+            FinishedWorkoutStore(this).delete(sessionId, withData = record.sessionId != null && activeWorkout?.sessionId != sessionId)
         else runCatching {
             // Logs from before sessions were stored: remove the matching row only.
             val day = LocalDate.parse(record.date).toEpochDay()
@@ -1392,6 +1401,7 @@ class MainActivity : ComponentActivity() {
      */
     private fun afterRecordsDeleted(removedDays: Map<String, Set<Long>>) {
         WatchOverviewPublisher.publish(this)
+        DeletedWorkoutData.removePendingInBackground(this)
         if (removedDays.isEmpty()) return
         val remaining = runCatching { FinishedWorkoutStore(this).allEvidence() }.getOrElse {
             Log.w(EVENT_TAG, "routine last day not refreshed after record delete", it); return
@@ -1516,7 +1526,7 @@ class MainActivity : ComponentActivity() {
         showStandalone(ComposeView(this).apply {
             setContent {
                 WorkoutResultScreen(
-                    ui, back = { carryChoiceSessionId = null; onBackPressed() }, toRecords = { recordMonth = YearMonth.now(); showRecords() },
+                    ui, back = { carryChoiceSessionId = null; onBackPressedDispatcher.onBackPressed() }, toRecords = { recordMonth = YearMonth.now(); showRecords() },
                     onMenu = {
                         val record = workoutRecords().firstOrNull { it.sessionId == result.sessionId }
                             ?: WorkoutRecord(LocalDate.now().toString(), result.title, result.durationMinutes, result.completedSets, 0.0, result.sessionId)
@@ -3482,47 +3492,14 @@ class MainActivity : ComponentActivity() {
                 if (keepAlive) onAbandoned = { if (workoutViewer === it) workoutViewer = null }
             }
         }
-        val resName = "exercise_${exercise.id}"
-        val animationRes = resources.getIdentifier(resName, "drawable", packageName).takeIf { it != 0 }
-            ?: return anatomyPlaceholder(heightDp)
-        return runCatching {
-            // Decode per view: AnimatedImageDrawables that share a constant state also
-            // share one native decoder, and two running at once (pager neighbours)
-            // abort the process.
-            val drawable = ImageDecoder.decodeDrawable(ImageDecoder.createSource(resources, animationRes))
-            val radiusDp = if (compact) 12 else 10 // same as the sticky viewer clip (KShape.Panel, 10dp)
-            FrameLayout(this).apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    dp(heightDp),
-                )
-                background = rounded(Color.WHITE, radiusDp)
-                outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
-                clipToOutline = true
-                contentDescription = "${exercise.name} 운동 애니메이션"
-                addView(ImageView(this@MainActivity).apply {
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    setImageDrawable(drawable)
-                }, FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                ))
-
-                (drawable as? AnimatedImageDrawable)?.apply {
-                    repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
-                    start()
-                }
-            }
-        }.getOrElse {
-            anatomyPlaceholder(heightDp)
-        }
+        return anatomyPlaceholder(heightDp)
     }
 
     private fun detailTopBar(title: String): View = row().apply {
         gravity = Gravity.CENTER_VERTICAL
         addView(label("‹", 48f, white).apply {
             gravity = Gravity.CENTER
-            setOnTapClickListener { onBackPressed() }
+            setOnTapClickListener { onBackPressedDispatcher.onBackPressed() }
         }, fixedParams(54, 58))
         addView(label(title, 25f, white, bold = true), weightParams(1f, -2))
         addView(label("•••", 18f, muted, bold = true).apply { gravity = Gravity.CENTER }, fixedParams(54, 58))

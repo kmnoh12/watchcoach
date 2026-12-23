@@ -9,9 +9,14 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
+    <!-- Back is handled through OnBackPressedDispatcher everywhere. The "false" only keeps the system's swipe-back preview animation off the
+         other screens, as it is today; remove both enableOnBackInvokedCallback lines to turn it on. -->
     <application
         android:name=".WatchCoachApplication"
         android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:enableOnBackInvokedCallback="false"
+        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="워치코치"
@@ -30,6 +35,7 @@
         </provider>
         <activity
             android:name=".MainActivity"
+            android:enableOnBackInvokedCallback="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|uiMode"
             android:exported="true">
             <intent-filter>
@@ -46,7 +52,10 @@
         <activity
             android:name=".ProbeActivity"
             android:exported="false" />
-        <activity android:name=".CalibrationCameraActivity" android:exported="false" android:screenOrientation="portrait" android:configChanges="uiMode" />
+        <activity android:name=".CalibrationCameraActivity" android:exported="false" android:screenOrientation="portrait" android:configChanges="uiMode">
+            <!-- Targeting 36, a 600dp+ screen would ignore "portrait" and a turn would restart a recording. Honoured until target 37. -->
+            <property android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY" android:value="true" />
+        </activity>
         <activity android:name=".CalibrationResultActivity" android:exported="false" android:configChanges="orientation|screenSize|smallestScreenSize|uiMode" />
         <activity android:name=".CalibrationReviewActivity" android:exported="false" android:configChanges="orientation|screenSize|smallestScreenSize|uiMode" />
         <activity android:name=".PatternCandidatesActivity" android:exported="false" android:configChanges="orientation|screenSize|smallestScreenSize|uiMode" />

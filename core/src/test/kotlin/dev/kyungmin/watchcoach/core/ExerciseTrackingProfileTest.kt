@@ -14,6 +14,7 @@ class ExerciseTrackingProfileTest {
             "straight_arm_pulldown", "cable_front_raise", "single_arm_cable_front_raise"),
         "cycle-axis-return-family-v18" to setOf("incline_push_up"),
         // A small counter-dip or settle after the ready buzz no longer flips the first rep (b1e22600).
+        "cycle-axis-return-family-v20" to setOf("pull_up", "weighted_pull_up", "assisted_pull_up"),
         "cycle-axis-return-family-v19" to setOf("dumbbell_lateral_raise", "single_arm_dumbbell_lateral_raise"),
         "cycle-axis-return-family-v21" to setOf("single_arm_cable_seated_row", "seated_cable_row_close"),
         "flexion-extension-pose-v7" to setOf("rope_hammer_curl"),

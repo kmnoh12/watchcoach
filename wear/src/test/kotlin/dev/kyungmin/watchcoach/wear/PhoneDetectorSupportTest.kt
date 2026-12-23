@@ -35,6 +35,17 @@ class PhoneDetectorSupportTest {
         } finally { controller.destroy() }
     }
 
+    @Test fun overhandSetsFollowPhoneSupportIndependentlyOfExtensions() {
+        val ids = listOf("pull_up", "weighted_pull_up", "assisted_pull_up")
+        assertEquals("cycle-axis-return-family-v15", detectorOfANewSet("pull_up"))
+        heartbeat(WearSync.heartbeat("phone", detectors = setOf("short-extension-returns")))
+        for (id in ids) assertEquals(id, "cycle-axis-return-family-v15", detectorOfANewSet(id))
+        heartbeat(newPhone)
+        for (id in ids) assertEquals(id, "cycle-axis-return-family-v20", detectorOfANewSet(id))
+        heartbeat(oldPhone)
+        for (id in ids) assertEquals(id, "cycle-axis-return-family-v15", detectorOfANewSet(id))
+    }
+
     @Test fun ropeRowsAndRaiseFollowThePhonesAnnouncedChanges() {
         val versions = mapOf(
             "rope_hammer_curl" to ("flexion-extension-pose-v5" to "flexion-extension-pose-v7"),

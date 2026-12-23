@@ -47,7 +47,6 @@ internal object DeviceFacts {
             Build.VERSION.SDK_INT < 33 || granted(Manifest.permission.POST_NOTIFICATIONS)
         }
         put("bodySensorsGranted") { granted(Manifest.permission.BODY_SENSORS) }
-        put("activityRecognitionGranted") { granted(Manifest.permission.ACTIVITY_RECOGNITION) }
         put("memory") { memory(context) }
         return facts
     }

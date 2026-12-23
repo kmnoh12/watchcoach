@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+. Heart rate, raw sensor captures and calibration videos stay off cloud backup; workout history is still backed up.
+     There is no device-transfer section on purpose: a phone-to-phone transfer then carries everything. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="workout-vitals.xml" />
+        <exclude domain="file" path="captures" />
+        <exclude domain="file" path="calibration-captures" />
+        <!-- Names the recording in progress; without its folder it would block the next workout. -->
+        <exclude domain="sharedpref" path="calibration-captures.xml" />
+        <exclude domain="file" path="probe" />
+    </cloud-backup>
+</data-extraction-rules>
