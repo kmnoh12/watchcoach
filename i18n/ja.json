@@ -1,0 +1,4502 @@
+{
+ "meta": {
+  "lang": "ja",
+  "version": 1
+ },
+ "strings": {
+  "app_name": {
+   "text": "WatchCoach",
+   "srcHash": "338c3bdf"
+  },
+  "lang_setting_title": {
+   "text": "言語",
+   "srcHash": "d870406c"
+  },
+  "lang_system": {
+   "text": "端末の設定",
+   "srcHash": "69056a25"
+  },
+  "lang_korean": {
+   "text": "한국어",
+   "srcHash": "ea325228"
+  },
+  "lang_english": {
+   "text": "English",
+   "srcHash": "ba118bf7"
+  },
+  "lang_japanese": {
+   "text": "日本語",
+   "srcHash": "77710aed"
+  },
+  "lang_spanish": {
+   "text": "Español",
+   "srcHash": "94b382b6"
+  },
+  "lang_german": {
+   "text": "Deutsch",
+   "srcHash": "801cfe0f"
+  },
+  "lang_portuguese_br": {
+   "text": "Português (Brasil)",
+   "srcHash": "25c0623b"
+  },
+  "filter_all": {
+   "text": "すべて",
+   "srcHash": "a4b69faf"
+  },
+  "body_chest": {
+   "text": "胸",
+   "srcHash": "1bfa2a79"
+  },
+  "body_back": {
+   "text": "背中",
+   "srcHash": "ad8c9dea"
+  },
+  "body_shoulders": {
+   "text": "肩",
+   "srcHash": "7881b57e"
+  },
+  "body_triceps": {
+   "text": "三頭",
+   "srcHash": "c7d7534f"
+  },
+  "body_biceps": {
+   "text": "二頭",
+   "srcHash": "0d5bb31e"
+  },
+  "body_legs": {
+   "text": "脚",
+   "srcHash": "781bd7f0"
+  },
+  "body_core": {
+   "text": "体幹",
+   "srcHash": "1c8fd4ae"
+  },
+  "body_forearms": {
+   "text": "前腕",
+   "srcHash": "9f5fc247"
+  },
+  "body_full_body": {
+   "text": "全身",
+   "srcHash": "469e80d8"
+  },
+  "body_arms": {
+   "text": "腕",
+   "srcHash": "aab1afda"
+  },
+  "equip_bodyweight": {
+   "text": "自重",
+   "srcHash": "97c47891"
+  },
+  "equip_dumbbell": {
+   "text": "ダンベル",
+   "srcHash": "aa7b052e"
+  },
+  "equip_barbell": {
+   "text": "バーベル",
+   "srcHash": "53bf2a47"
+  },
+  "equip_machine": {
+   "text": "マシン",
+   "srcHash": "e01e39b1"
+  },
+  "equip_cable": {
+   "text": "ケーブル",
+   "srcHash": "7a864661"
+  },
+  "equip_pin_machine": {
+   "text": "ピン式",
+   "srcHash": "c6ae8f53"
+  },
+  "equip_other": {
+   "text": "その他",
+   "srcHash": "2991f61c"
+  },
+  "muscle_chest": {
+   "text": "大胸筋",
+   "srcHash": "1bfa2a79"
+  },
+  "muscle_lats": {
+   "text": "広背筋",
+   "srcHash": "6ecc0cda"
+  },
+  "muscle_teres_major": {
+   "text": "大円筋",
+   "srcHash": "474c7189"
+  },
+  "muscle_middle_traps": {
+   "text": "僧帽筋中部",
+   "srcHash": "4302dc51"
+  },
+  "muscle_upper_traps": {
+   "text": "僧帽筋上部",
+   "srcHash": "b5a23fcd"
+  },
+  "muscle_traps": {
+   "text": "僧帽筋",
+   "srcHash": "d7023869"
+  },
+  "muscle_erectors": {
+   "text": "脊柱起立筋",
+   "srcHash": "152ba282"
+  },
+  "muscle_front_delts": {
+   "text": "三角筋前部",
+   "srcHash": "9479e7b9"
+  },
+  "muscle_side_delts": {
+   "text": "三角筋中部",
+   "srcHash": "ac3af375"
+  },
+  "muscle_rear_delts": {
+   "text": "三角筋後部",
+   "srcHash": "69c2ef7a"
+  },
+  "muscle_shoulders": {
+   "text": "肩",
+   "srcHash": "7881b57e"
+  },
+  "muscle_biceps": {
+   "text": "上腕二頭筋",
+   "srcHash": "0d5bb31e"
+  },
+  "muscle_triceps": {
+   "text": "上腕三頭筋",
+   "srcHash": "c7d7534f"
+  },
+  "muscle_forearms": {
+   "text": "前腕",
+   "srcHash": "9f5fc247"
+  },
+  "muscle_core": {
+   "text": "体幹",
+   "srcHash": "1c8fd4ae"
+  },
+  "muscle_obliques": {
+   "text": "腹斜筋",
+   "srcHash": "d75c1208"
+  },
+  "muscle_quads": {
+   "text": "大腿四頭筋",
+   "srcHash": "7dfbdf9d"
+  },
+  "muscle_hamstrings": {
+   "text": "ハムストリング",
+   "srcHash": "f52a5e23"
+  },
+  "muscle_glutes": {
+   "text": "臀筋",
+   "srcHash": "0b4e3c93"
+  },
+  "muscle_adductors": {
+   "text": "内転筋",
+   "srcHash": "13798ad3"
+  },
+  "muscle_calves": {
+   "text": "ふくらはぎ",
+   "srcHash": "36e89c66"
+  },
+  "muscle_back": {
+   "text": "背中",
+   "srcHash": "ad8c9dea"
+  },
+  "muscle_legs": {
+   "text": "脚",
+   "srcHash": "781bd7f0"
+  },
+  "muscle_full_body": {
+   "text": "全身",
+   "srcHash": "469e80d8"
+  },
+  "muscle_arms": {
+   "text": "腕",
+   "srcHash": "aab1afda"
+  },
+  "grip_normal": {
+   "text": "ノーマル",
+   "srcHash": "1dfa77ae"
+  },
+  "grip_overhand": {
+   "text": "順手",
+   "srcHash": "a3a2b3a4"
+  },
+  "grip_underhand": {
+   "text": "逆手",
+   "srcHash": "131c6b61"
+  },
+  "grip_neutral": {
+   "text": "ニュートラル",
+   "srcHash": "31ac9a79"
+  },
+  "grip_wide": {
+   "text": "ワイド",
+   "srcHash": "5839fad8"
+  },
+  "grip_close": {
+   "text": "ナロー",
+   "srcHash": "42822ebf"
+  },
+  "grip_alternate": {
+   "text": "オルタネイト",
+   "srcHash": "3d640a00"
+  },
+  "set_type_normal": {
+   "text": "通常",
+   "srcHash": "51298979"
+  },
+  "set_type_warmup": {
+   "text": "アップ",
+   "srcHash": "493a1921"
+  },
+  "set_type_super": {
+   "text": "スーパー",
+   "srcHash": "5f344ae3"
+  },
+  "set_type_drop": {
+   "text": "ドロップ",
+   "srcHash": "37550b4f"
+  },
+  "set_type_failure": {
+   "text": "限界",
+   "srcHash": "2743911f"
+  },
+  "set_type_assisted": {
+   "text": "補助",
+   "srcHash": "931b1921"
+  },
+  "viewer_title": {
+   "text": "WatchCoach 器具ビューア",
+   "srcHash": "d5547488"
+  },
+  "viewer_load_error": {
+   "text": "動きを読み込めませんでした",
+   "srcHash": "22e2eb05"
+  },
+  "stats_body_title": {
+   "text": "WatchCoach 統計ボディ",
+   "srcHash": "bf955898"
+  },
+  "stats_body_mismatch": {
+   "text": "ボディモデル不一致 · ",
+   "srcHash": "70566a28"
+  },
+  "lib_group_goblet_squat": {
+   "text": "ゴブレットスクワット",
+   "srcHash": "31362471"
+  },
+  "lib_group_others": {
+   "text": "その他",
+   "srcHash": "6eb26e22"
+  },
+  "lib_group_glute_kickback": {
+   "text": "グルートキックバック",
+   "srcHash": "e420497b"
+  },
+  "lib_group_misc": {
+   "text": "その他",
+   "srcHash": "2991f61c"
+  },
+  "lib_group_dumbbell_row": {
+   "text": "ダンベルロウ",
+   "srcHash": "faa6465d"
+  },
+  "lib_group_dumbbell_bench_press": {
+   "text": "ダンベルベンチプレス",
+   "srcHash": "bd789444"
+  },
+  "lib_group_dumbbell_shoulder_press": {
+   "text": "ダンベルショルダープレス",
+   "srcHash": "be536547"
+  },
+  "lib_group_dumbbell_curl": {
+   "text": "ダンベルカール",
+   "srcHash": "e8c28e2f"
+  },
+  "lib_group_deadlift": {
+   "text": "デッドリフト",
+   "srcHash": "b17cf0cc"
+  },
+  "lib_group_drag_curl": {
+   "text": "ドラッグカール",
+   "srcHash": "15c72a94"
+  },
+  "lib_group_dips": {
+   "text": "ディップス",
+   "srcHash": "0a40e754"
+  },
+  "lib_group_landmine_press": {
+   "text": "ランドマインプレス",
+   "srcHash": "85ac7b3a"
+  },
+  "lib_group_lat_pulldown": {
+   "text": "ラットプルダウン",
+   "srcHash": "e5a41de9"
+  },
+  "lib_group_lunge_step_up": {
+   "text": "ランジ・ステップアップ",
+   "srcHash": "52974de5"
+  },
+  "lib_group_leg_curl": {
+   "text": "レッグカール",
+   "srcHash": "4610c637"
+  },
+  "lib_group_leg_curl_extension": {
+   "text": "レッグカール・エクステンション",
+   "srcHash": "6637a4d7"
+  },
+  "lib_group_leg_press": {
+   "text": "レッグプレス",
+   "srcHash": "9727a033"
+  },
+  "lib_group_leg_raise": {
+   "text": "レッグレイズ",
+   "srcHash": "feb40e63"
+  },
+  "lib_group_lateral_raise": {
+   "text": "サイドレイズ",
+   "srcHash": "efa17e32"
+  },
+  "lib_group_romanian_deadlift": {
+   "text": "ルーマニアンデッドリフト",
+   "srcHash": "7b25fbe8"
+  },
+  "lib_group_reverse_fly": {
+   "text": "リバースフライ",
+   "srcHash": "9c674253"
+  },
+  "lib_group_machine_bench_press": {
+   "text": "マシンベンチプレス",
+   "srcHash": "63440e09"
+  },
+  "lib_group_machine_shoulder_press": {
+   "text": "マシンショルダープレス",
+   "srcHash": "ea61b303"
+  },
+  "lib_group_machine_squat": {
+   "text": "マシンスクワット",
+   "srcHash": "01d0299d"
+  },
+  "lib_group_machine_seated_row": {
+   "text": "マシンシーテッドロウ",
+   "srcHash": "0037c95b"
+  },
+  "lib_group_machine_pulldown": {
+   "text": "マシンプルダウン",
+   "srcHash": "e24ea9ef"
+  },
+  "lib_group_machine_front_pulldown": {
+   "text": "マシンフロントプルダウン",
+   "srcHash": "bfdf1747"
+  },
+  "lib_group_machine_high_row": {
+   "text": "マシンハイロウ",
+   "srcHash": "44c0660d"
+  },
+  "lib_group_core_flexion": {
+   "text": "体幹屈曲",
+   "srcHash": "14e307df"
+  },
+  "lib_group_barbell_row": {
+   "text": "バーベルロウ",
+   "srcHash": "38cbfeed"
+  },
+  "lib_group_barbell_bench_press": {
+   "text": "バーベルベンチプレス",
+   "srcHash": "14a0eb03"
+  },
+  "lib_group_barbell_squat_variations": {
+   "text": "バーベルスクワット各種",
+   "srcHash": "be505a9e"
+  },
+  "lib_group_barbell_overhead_press": {
+   "text": "バーベルオーバーヘッドプレス",
+   "srcHash": "f91911c7"
+  },
+  "lib_group_barbell_ez_curl": {
+   "text": "バーベル・EZバーカール",
+   "srcHash": "6fa230a6"
+  },
+  "lib_group_barbell_bodyweight_row": {
+   "text": "バーベル・自重ロウ",
+   "srcHash": "e7e5610e"
+  },
+  "lib_group_side_raise": {
+   "text": "サイドレイズ",
+   "srcHash": "2b2ceca6"
+  },
+  "lib_group_vertical_pull": {
+   "text": "垂直プル",
+   "srcHash": "e9c5d987"
+  },
+  "lib_group_horizontal_pull": {
+   "text": "水平プル",
+   "srcHash": "1db6f66a"
+  },
+  "lib_group_shrug": {
+   "text": "シュラッグ",
+   "srcHash": "3ff86583"
+  },
+  "lib_group_smith_bench_press": {
+   "text": "スミスベンチプレス",
+   "srcHash": "308bd23a"
+  },
+  "lib_group_skullcrusher": {
+   "text": "スカルクラッシャー",
+   "srcHash": "231d84cf"
+  },
+  "lib_group_skullcrusher_extension": {
+   "text": "スカルクラッシャー・伸展",
+   "srcHash": "2d23f729"
+  },
+  "lib_group_squat": {
+   "text": "スクワット",
+   "srcHash": "9286d7f6"
+  },
+  "lib_group_split_lateral_squat": {
+   "text": "スプリット・サイドスクワット",
+   "srcHash": "b30f51c4"
+  },
+  "lib_group_sit_up": {
+   "text": "シットアップ",
+   "srcHash": "38929b78"
+  },
+  "lib_group_upright_row": {
+   "text": "アップライトロウ",
+   "srcHash": "ee9d721e"
+  },
+  "lib_group_overhead_extension": {
+   "text": "オーバーヘッドエクステンション",
+   "srcHash": "997373a9"
+  },
+  "lib_group_external_rotation": {
+   "text": "外旋",
+   "srcHash": "03d0bc07"
+  },
+  "lib_group_one_arm_row": {
+   "text": "ワンハンドロウ",
+   "srcHash": "92bc7a4b"
+  },
+  "lib_group_extension": {
+   "text": "エクステンション",
+   "srcHash": "072e68b7"
+  },
+  "lib_group_incline_curl": {
+   "text": "インクラインカール",
+   "srcHash": "65243f12"
+  },
+  "lib_group_full_body_moves": {
+   "text": "全身種目",
+   "srcHash": "3d55a28f"
+  },
+  "lib_group_forearm_moves": {
+   "text": "前腕種目",
+   "srcHash": "fd1dc870"
+  },
+  "lib_group_chest_press": {
+   "text": "チェストプレス",
+   "srcHash": "42ef7fa0"
+  },
+  "lib_group_calf": {
+   "text": "カーフ",
+   "srcHash": "1bd8bfba"
+  },
+  "lib_group_calf_raise": {
+   "text": "カーフレイズ",
+   "srcHash": "d5894a6f"
+  },
+  "lib_group_curl": {
+   "text": "カール",
+   "srcHash": "ca0c3286"
+  },
+  "lib_group_cable_row": {
+   "text": "ケーブルロウ",
+   "srcHash": "ec20b0f3"
+  },
+  "lib_group_cable_curl": {
+   "text": "ケーブルカール",
+   "srcHash": "fcf36120"
+  },
+  "lib_group_core_stability": {
+   "text": "体幹安定",
+   "srcHash": "cd77080a"
+  },
+  "lib_group_core_rotation": {
+   "text": "体幹回旋",
+   "srcHash": "6abb604d"
+  },
+  "lib_group_crunch_sit_up": {
+   "text": "クランチ・シットアップ",
+   "srcHash": "d5fa9aaa"
+  },
+  "lib_group_close_grip_press": {
+   "text": "ナロープレス",
+   "srcHash": "270092cb"
+  },
+  "lib_group_clean_snatch": {
+   "text": "クリーン・スナッチ",
+   "srcHash": "733d2b16"
+  },
+  "lib_group_clean_snatch_swing": {
+   "text": "クリーン・スナッチ・スイング",
+   "srcHash": "4a3ee8db"
+  },
+  "lib_group_kickback": {
+   "text": "キックバック",
+   "srcHash": "213bcd5b"
+  },
+  "lib_group_torso_rotation": {
+   "text": "トルソーローテーション",
+   "srcHash": "33e74169"
+  },
+  "lib_group_triceps_pushdown": {
+   "text": "トライセプスプレスダウン",
+   "srcHash": "4b7dd929"
+  },
+  "lib_group_tbar_row": {
+   "text": "Tバーロウ",
+   "srcHash": "8b97ba8b"
+  },
+  "lib_group_pushdown": {
+   "text": "プレスダウン",
+   "srcHash": "9cbe31c2"
+  },
+  "lib_group_push_up": {
+   "text": "プッシュアップ",
+   "srcHash": "c5414781"
+  },
+  "lib_group_pull_up": {
+   "text": "懸垂",
+   "srcHash": "4deccd36"
+  },
+  "lib_group_pullover": {
+   "text": "プルオーバー",
+   "srcHash": "6180698d"
+  },
+  "lib_group_press": {
+   "text": "プレス",
+   "srcHash": "e33b1c76"
+  },
+  "lib_group_front_raise": {
+   "text": "フロントレイズ",
+   "srcHash": "0de94ede"
+  },
+  "lib_group_preacher_curl": {
+   "text": "プリーチャーカール",
+   "srcHash": "2e5cff0d"
+  },
+  "lib_group_fly": {
+   "text": "フライ",
+   "srcHash": "25d915b8"
+  },
+  "lib_group_plank_hold": {
+   "text": "プランク・ホールド",
+   "srcHash": "519856c4"
+  },
+  "lib_group_back_extension": {
+   "text": "バックエクステンション",
+   "srcHash": "da3acd9e"
+  },
+  "lib_group_back_hinge": {
+   "text": "背中・ヒンジ",
+   "srcHash": "0ffa4e06"
+  },
+  "lib_group_rotation": {
+   "text": "回旋",
+   "srcHash": "96bc6266"
+  },
+  "lib_group_rear_delt": {
+   "text": "リアデルト",
+   "srcHash": "b9ceeda5"
+  },
+  "lib_group_hinge": {
+   "text": "ヒンジ",
+   "srcHash": "06765fd2"
+  },
+  "lib_group_hinge_swing": {
+   "text": "ヒンジ・スイング",
+   "srcHash": "d60c0fd7"
+  },
+  "lib_group_hip": {
+   "text": "ヒップ",
+   "srcHash": "ccfb21da"
+  },
+  "lib_group_hip_moves": {
+   "text": "ヒップ種目",
+   "srcHash": "a52fb26f"
+  },
+  "watch_idle": {
+   "text": "ワークアウト待機中",
+   "srcHash": "3f504321"
+  },
+  "watch_reselect_routine": {
+   "text": "スマホでルーティンを選び直してください",
+   "srcHash": "69e09922"
+  },
+  "watch_check_active_on_phone": {
+   "text": "スマホで実行中のワークアウトを確認",
+   "srcHash": "ae854fa1"
+  },
+  "watch_requested_set_changed": {
+   "text": "対象のセットが変わりました",
+   "srcHash": "48314f5c"
+  },
+  "watch_state_unavailable": {
+   "text": "状態を確認できません\nスマホで確認\nタップで再確認",
+   "srcHash": "04320070"
+  },
+  "watch_reps": {
+   "text": "回数",
+   "srcHash": "58d5faf4"
+  },
+  "watch_weight_with_unit": {
+   "text": "重量 (%1$s)",
+   "srcHash": "2512c9a6"
+  },
+  "watch_cancel": {
+   "text": "取消",
+   "srcHash": "be876433"
+  },
+  "watch_apply": {
+   "text": "適用",
+   "srcHash": "6a1c963d"
+  },
+  "watch_record": {
+   "text": "記録",
+   "srcHash": "6e8b375a"
+  },
+  "watch_step_10s": {
+   "text": "10秒",
+   "srcHash": "9fe307a6"
+  },
+  "watch_paused": {
+   "text": "一時停止",
+   "srcHash": "4f51c0c8"
+  },
+  "watch_set_number": {
+   "text": "%1$dセット",
+   "srcHash": "c6f3b535"
+  },
+  "watch_manual_entry": {
+   "text": "手入力",
+   "srcHash": "3f21f799"
+  },
+  "watch_auto_count": {
+   "text": "自動カウント",
+   "srcHash": "e7ba9eae"
+  },
+  "watch_target_reps_slash": {
+   "text": "/ %1$d回",
+   "srcHash": "b89226dc"
+  },
+  "watch_over_target": {
+   "text": "目標超え",
+   "srcHash": "b26ff877"
+  },
+  "watch_swipe_up_reps": {
+   "text": "上へ · 回数記録",
+   "srcHash": "6a8bff37"
+  },
+  "watch_ready": {
+   "text": "準備",
+   "srcHash": "9ce364fc"
+  },
+  "watch_check_wrist_tap_start": {
+   "text": "手首の向きを確認 · タップ",
+   "srcHash": "437230d3"
+  },
+  "watch_hold_wrist_still": {
+   "text": "手首を止めてください",
+   "srcHash": "d8a3e308"
+  },
+  "watch_prepare_next_set": {
+   "text": "次のセットの準備",
+   "srcHash": "7d6165e3"
+  },
+  "watch_rest_paused": {
+   "text": "休憩 · 停止中",
+   "srcHash": "37671d29"
+  },
+  "watch_one_side_done": {
+   "text": "片側完了",
+   "srcHash": "6f405a7d"
+  },
+  "watch_other_leg": {
+   "text": "反対の脚",
+   "srcHash": "9b0c0f82"
+  },
+  "watch_other_hand": {
+   "text": "反対の手",
+   "srcHash": "607dd4e3"
+  },
+  "watch_choose_or_rest_2m": {
+   "text": "選択してください · 2分後に休憩",
+   "srcHash": "f582e799"
+  },
+  "watch_choose_on_phone": {
+   "text": "スマホで選択",
+   "srcHash": "5ba5dc0a"
+  },
+  "watch_rest": {
+   "text": "休憩",
+   "srcHash": "5c75df71"
+  },
+  "watch_other_side_manual": {
+   "text": "%1$s · 手入力",
+   "srcHash": "472376db"
+  },
+  "watch_enter_reps_on_phone": {
+   "text": "スマホで回数入力",
+   "srcHash": "76e2d3d4"
+  },
+  "watch_skip_other_side": {
+   "text": "%1$sをスキップ",
+   "srcHash": "5e61e1d4"
+  },
+  "watch_done": {
+   "text": "完了",
+   "srcHash": "727333ab"
+  },
+  "watch_skip": {
+   "text": "スキップ",
+   "srcHash": "b6962f6d"
+  },
+  "watch_pause": {
+   "text": "停止",
+   "srcHash": "7a39039c"
+  },
+  "watch_resume": {
+   "text": "再開",
+   "srcHash": "23a9f022"
+  },
+  "watch_long_press_resume": {
+   "text": "長押しで再開",
+   "srcHash": "96293672"
+  },
+  "watch_resume_on_phone": {
+   "text": "スマホで再開できます",
+   "srcHash": "cad516f7"
+  },
+  "watch_workout_complete": {
+   "text": "ワークアウト完了",
+   "srcHash": "00e27010"
+  },
+  "watch_well_done": {
+   "text": "お疲れさまでした",
+   "srcHash": "02a46c3c"
+  },
+  "watch_check_records": {
+   "text": "記録を見る",
+   "srcHash": "4516583c"
+  },
+  "watch_this_week": {
+   "text": "今週の運動",
+   "srcHash": "2c147e48"
+  },
+  "watch_recent_workout": {
+   "text": "直近 · %1$s\n%2$s",
+   "srcHash": "57f82223"
+  },
+  "watch_no_recent": {
+   "text": "最近の記録なし",
+   "srcHash": "6b895796"
+  },
+  "watch_check_on_phone": {
+   "text": "記録はスマホで確認",
+   "srcHash": "329b8496"
+  },
+  "watch_capture_recovery": {
+   "text": "センサー記録の復旧が必要",
+   "srcHash": "3b021028"
+  },
+  "watch_sending_to_phone": {
+   "text": "スマホへ送信中",
+   "srcHash": "4e64c5e4"
+  },
+  "watch_check_phone_watch_reps": {
+   "text": "スマホと時計の回数を確認",
+   "srcHash": "1695be14"
+  },
+  "watch_disconnected_saved": {
+   "text": "スマホ未接続 · 記録は保持",
+   "srcHash": "7995cae6"
+  },
+  "watch_continue_update": {
+   "text": "スマホからの更新を続ける",
+   "srcHash": "ada6f1c5"
+  },
+  "watch_calib_compare": {
+   "text": "補正比較 · %1$d回",
+   "srcHash": "d140dada"
+  },
+  "watch_rest_time": {
+   "text": "休憩 %1$s",
+   "srcHash": "27dd5330"
+  },
+  "watch_just_finished_set": {
+   "text": "今の%1$dセット",
+   "srcHash": "508dded9"
+  },
+  "watch_just_finished_set_generic": {
+   "text": "今のセット",
+   "srcHash": "9aaa30ff"
+  },
+  "watch_next_set": {
+   "text": "次は%1$dセット",
+   "srcHash": "7df9e3c2"
+  },
+  "watch_check_reps": {
+   "text": "回数を確認",
+   "srcHash": "56706334"
+  },
+  "watch_check_set_on_phone": {
+   "text": "スマホでセットを確認",
+   "srcHash": "91255c1d"
+  },
+  "watch_edit_record": {
+   "text": "記録を修正",
+   "srcHash": "2a0a68eb"
+  },
+  "watch_enter_reps": {
+   "text": "回数を入力",
+   "srcHash": "83726eb7"
+  },
+  "watch_finish_set_with_reps": {
+   "text": "%1$d回でセット完了",
+   "srcHash": "8b593693"
+  },
+  "watch_requesting_phone": {
+   "text": "スマホに要求中",
+   "srcHash": "7caa7e50"
+  },
+  "watch_check_phone_prompt": {
+   "text": "スマホで確認してください",
+   "srcHash": "43ce22b2"
+  },
+  "watch_check_link_retry": {
+   "text": "接続を確認して再タップ",
+   "srcHash": "595e863b"
+  },
+  "watch_set_changed_check": {
+   "text": "セットが変わりました。現在のセットを確認",
+   "srcHash": "7c25e50d"
+  },
+  "watch_manual_dialog_title": {
+   "text": "%1$dセット · 目標%2$d回",
+   "srcHash": "4e09d66a"
+  },
+  "watch_enter_actual_reps": {
+   "text": "実際の回数を入力",
+   "srcHash": "65d17839"
+  },
+  "watch_conflict_title": {
+   "text": "どの回数を記録？",
+   "srcHash": "82109f31"
+  },
+  "watch_conflict_keep_phone": {
+   "text": "スマホの%1$s回",
+   "srcHash": "2ce93866"
+  },
+  "watch_conflict_use_watch": {
+   "text": "時計の%1$d回",
+   "srcHash": "b1d5fe75"
+  },
+  "watch_conflict_edit": {
+   "text": "直接修正",
+   "srcHash": "ab91122d"
+  },
+  "watch_jog_hold_desc": {
+   "text": "保持時間 %1$s",
+   "srcHash": "b9b80f9d"
+  },
+  "watch_jog_rest_10s_desc": {
+   "text": "休憩を10秒調整",
+   "srcHash": "62d80f56"
+  },
+  "watch_jog_left_10s_desc": {
+   "text": "残り%1$s · 10秒調整",
+   "srcHash": "c6124fc5"
+  },
+  "watch_hr_zone_none": {
+   "text": "心拍ゾーンなし",
+   "srcHash": "e32c9c1c"
+  },
+  "watch_edit_reps_prefix": {
+   "text": "回数 %1$s",
+   "srcHash": "a011ac4a"
+  },
+  "watch_edit_weight_prefix": {
+   "text": "重量 %1$s",
+   "srcHash": "1b6b5c15"
+  },
+  "watch_edit_set_sub": {
+   "text": "%1$dセットを編集",
+   "srcHash": "436e0f58"
+  },
+  "watch_unit_reps_short": {
+   "text": "回",
+   "srcHash": "0ef6c01e"
+  },
+  "watch_elapsed_label": {
+   "text": "運動時間",
+   "srcHash": "6dfbdf97"
+  },
+  "watch_completed_sets_label": {
+   "text": "完了セット",
+   "srcHash": "5805b320"
+  },
+  "watch_hr_none": {
+   "text": "心拍データなし",
+   "srcHash": "45f06145"
+  },
+  "watch_pr_heaviest": {
+   "text": "最高重量を更新",
+   "srcHash": "5ea9b236"
+  },
+  "watch_pr_same_weight_reps": {
+   "text": "同重量で回数更新",
+   "srcHash": "8ed8939a"
+  },
+  "watch_pr_e1rm": {
+   "text": "推定1RM更新",
+   "srcHash": "834713ba"
+  },
+  "watch_pr_volume": {
+   "text": "ボリューム更新",
+   "srcHash": "bb6c2590"
+  },
+  "watch_set_done_with_ex": {
+   "text": "%1$s · %2$dセット完了",
+   "srcHash": "459e0b05"
+  },
+  "watch_set_done_title": {
+   "text": "%1$dセット完了",
+   "srcHash": "c3fd56d2"
+  },
+  "watch_previous": {
+   "text": "前回",
+   "srcHash": "da7e61c6"
+  },
+  "watch_today": {
+   "text": "今日",
+   "srcHash": "3bc6235e"
+  },
+  "watch_pr_heaviest_desc": {
+   "text": "最高重量更新、前回%1$s、今日%2$s、%3$s",
+   "srcHash": "aaac52dc"
+  },
+  "watch_pr_reps_title": {
+   "text": "回数更新",
+   "srcHash": "407afe34"
+  },
+  "watch_pr_reps_prev": {
+   "text": "前回%1$d回 · +%2$d回",
+   "srcHash": "03fab09f"
+  },
+  "watch_pr_reps_desc": {
+   "text": "回数更新、%1$s %2$d回、前回%3$d回、%4$s",
+   "srcHash": "939eccc8"
+  },
+  "watch_open_on_phone": {
+   "text": "スマホで詳細",
+   "srcHash": "6c09a598"
+  },
+  "watch_stat_sets": {
+   "text": "セット",
+   "srcHash": "00e29806"
+  },
+  "watch_stat_volume_kg": {
+   "text": "ボリュームkg",
+   "srcHash": "63cf450c"
+  },
+  "watch_stat_avg_hr": {
+   "text": "平均心拍",
+   "srcHash": "7baa01c4"
+  },
+  "watch_records_broken": {
+   "text": "今日の更新 %1$d件",
+   "srcHash": "f5ef72a2"
+  },
+  "watch_calib_phone_camera": {
+   "text": "スマホで撮影中",
+   "srcHash": "819295eb"
+  },
+  "watch_calib_title": {
+   "text": "補正",
+   "srcHash": "b69a41c3"
+  },
+  "watch_calib_hold_still": {
+   "text": "開始姿勢で静止",
+   "srcHash": "d9de4dc3"
+  },
+  "watch_calib_goal": {
+   "text": "補正 · 目標%1$d回",
+   "srcHash": "47220ffa"
+  },
+  "watch_calib_slow": {
+   "text": "いつも通りゆっくり",
+   "srcHash": "1faca566"
+  },
+  "watch_calib_done": {
+   "text": "補正完了",
+   "srcHash": "7c79ca5e"
+  },
+  "watch_calib_sensor": {
+   "text": "センサー",
+   "srcHash": "e8b0f084"
+  },
+  "watch_calib_confirmed": {
+   "text": "確認",
+   "srcHash": "1aacb54c"
+  },
+  "watch_calib_match": {
+   "text": "一致",
+   "srcHash": "ad49d69d"
+  },
+  "watch_calib_diff": {
+   "text": "%1$d回の差",
+   "srcHash": "fac0c8c4"
+  },
+  "watch_calib_check_phone": {
+   "text": "結果はスマホで確認",
+   "srcHash": "eb260fe8"
+  },
+  "watch_tempo_muted": {
+   "text": "このセットのテンポ通知オフ",
+   "srcHash": "e10209d1"
+  },
+  "watch_tempo_rep": {
+   "text": "1回",
+   "srcHash": "4da4b59c"
+  },
+  "watch_tempo_concentric": {
+   "text": "挙上局面",
+   "srcHash": "4a2c7e2a"
+  },
+  "watch_tempo_eccentric": {
+   "text": "下降局面",
+   "srcHash": "ea2aab57"
+  },
+  "watch_tempo_slower": {
+   "text": "遅い",
+   "srcHash": "c783e981"
+  },
+  "watch_tempo_faster": {
+   "text": "速い",
+   "srcHash": "32a8354e"
+  },
+  "watch_tempo_alert": {
+   "text": "%1$s %2$s秒 · 目標より%3$s",
+   "srcHash": "100df22d"
+  },
+  "watch_notif_channel": {
+   "text": "WatchCoach ウォッチ運動",
+   "srcHash": "2f2abfa5"
+  },
+  "watch_notif_working": {
+   "text": "運動中",
+   "srcHash": "3983b484"
+  },
+  "watch_ongoing_status": {
+   "text": "WatchCoach 運動中",
+   "srcHash": "8c00e4b9"
+  },
+  "watch_probe_title": {
+   "text": "WATCHCOACH 計測",
+   "srcHash": "39c9bdfb"
+  },
+  "watch_probe_start": {
+   "text": "開始",
+   "srcHash": "b1f28cd2"
+  },
+  "watch_probe_keep_on": {
+   "text": "画面常時点灯: オン",
+   "srcHash": "a89f7382"
+  },
+  "watch_probe_keep_off": {
+   "text": "画面常時点灯: オフ",
+   "srcHash": "d872021b"
+  },
+  "watch_probe_auto_hint": {
+   "text": "スマホで計測画面を開くと自動開始",
+   "srcHash": "c833f9e4"
+  },
+  "watch_probe_connected": {
+   "text": "● スマホ接続済み\n",
+   "srcHash": "05bc2fda"
+  },
+  "watch_probe_rates": {
+   "text": "加速度 %1$.0fHz · ジャイロ %2$.0fHz\n",
+   "srcHash": "3a39ff68"
+  },
+  "watch_probe_sent_queued": {
+   "text": "送信 %1$d · 待機 %2$d",
+   "srcHash": "bd57af73"
+  },
+  "watch_probe_dropped": {
+   "text": "\n破棄 %1$d",
+   "srcHash": "b85c157e"
+  },
+  "watch_probe_min_interval": {
+   "text": "\n最小周期 %1$d/%2$dµs",
+   "srcHash": "bb5c06e5"
+  },
+  "watch_probe_no_exit": {
+   "text": "前回の終了記録なし",
+   "srcHash": "5a627a3b"
+  },
+  "watch_probe_exit_self": {
+   "text": "アプリが自分で終了",
+   "srcHash": "a4ba3289"
+  },
+  "watch_probe_exit_signaled": {
+   "text": "システム信号で終了",
+   "srcHash": "86670752"
+  },
+  "watch_probe_exit_low_mem": {
+   "text": "メモリ不足",
+   "srcHash": "4c69827d"
+  },
+  "watch_probe_exit_crash": {
+   "text": "アプリのクラッシュ",
+   "srcHash": "886d0a58"
+  },
+  "watch_probe_exit_native_crash": {
+   "text": "ネイティブクラッシュ",
+   "srcHash": "7fb7bc29"
+  },
+  "watch_probe_exit_anr": {
+   "text": "応答なし(ANR)",
+   "srcHash": "8f827463"
+  },
+  "watch_probe_exit_init": {
+   "text": "起動失敗",
+   "srcHash": "af93ee95"
+  },
+  "watch_probe_exit_perm": {
+   "text": "権限の変更",
+   "srcHash": "5336e811"
+  },
+  "watch_probe_exit_resource": {
+   "text": "リソース使いすぎ",
+   "srcHash": "e9598992"
+  },
+  "watch_probe_exit_user": {
+   "text": "ユーザー/設定で終了",
+   "srcHash": "6715becc"
+  },
+  "watch_probe_exit_stop": {
+   "text": "強制停止",
+   "srcHash": "17926e88"
+  },
+  "watch_probe_exit_dep": {
+   "text": "関連プロセス終了",
+   "srcHash": "08726bfd"
+  },
+  "watch_probe_exit_other": {
+   "text": "その他のシステム理由",
+   "srcHash": "63e9fddf"
+  },
+  "watch_probe_exit_freezer": {
+   "text": "システムが凍結",
+   "srcHash": "90a24ff5"
+  },
+  "watch_probe_exit_code": {
+   "text": "コード %1$d",
+   "srcHash": "bc6086f0"
+  },
+  "watch_probe_last_exit": {
+   "text": "前回終了 %1$s · %2$s\n%3$s",
+   "srcHash": "551d448a"
+  },
+  "watch_probe_sensor_start": {
+   "text": "センサー開始",
+   "srcHash": "e78d042a"
+  },
+  "watch_probe_finding_phone": {
+   "text": "スマホを検索中",
+   "srcHash": "b308a038"
+  },
+  "watch_probe_no_phone": {
+   "text": "接続中のスマホなし",
+   "srcHash": "cacebcfe"
+  },
+  "watch_probe_sending": {
+   "text": "スマホへ送信中",
+   "srcHash": "8cfedcb0"
+  },
+  "watch_probe_reconnecting": {
+   "text": "再接続待ち: %1$s",
+   "srcHash": "0bda8f64"
+  },
+  "watch_probe_notif_title": {
+   "text": "WatchCoach 計測",
+   "srcHash": "79a4663a"
+  },
+  "watch_probe_notif_text": {
+   "text": "センサーをスマホへ送信中",
+   "srcHash": "d972ed5e"
+  },
+  "watch_probe_ongoing": {
+   "text": "WatchCoach 計測中",
+   "srcHash": "057c792e"
+  },
+  "ota_check_first": {
+   "text": "先に更新を確認してください",
+   "srcHash": "32d16a29"
+  },
+  "ota_nothing_to_install": {
+   "text": "インストールする新版はありません",
+   "srcHash": "9f199615"
+  },
+  "ota_device_phone": {
+   "text": "スマホ",
+   "srcHash": "8ce3e5c1"
+  },
+  "ota_device_watch": {
+   "text": "ウォッチ",
+   "srcHash": "7af5a77f"
+  },
+  "ota_row_waiting_reply": {
+   "text": "応答待ち",
+   "srcHash": "2ce739d0"
+  },
+  "ota_row_queued": {
+   "text": "待機中",
+   "srcHash": "6a0a0fec"
+  },
+  "ota_row_checking": {
+   "text": "確認中",
+   "srcHash": "414f13ed"
+  },
+  "ota_row_downloading": {
+   "text": "ダウンロード %1$d%%",
+   "srcHash": "6b83b9ff"
+  },
+  "ota_row_ready": {
+   "text": "%1$s インストール可能",
+   "srcHash": "1af53955"
+  },
+  "ota_row_up_to_date": {
+   "text": "最新 · %1$s",
+   "srcHash": "cddd98c1"
+  },
+  "ota_row_installing": {
+   "text": "インストール中",
+   "srcHash": "cd1eac01"
+  },
+  "ota_row_installed": {
+   "text": "インストール済み · %1$s",
+   "srcHash": "de518c8a"
+  },
+  "ota_row_failed": {
+   "text": "失敗 · %1$s",
+   "srcHash": "ecb48acc"
+  },
+  "ota_stage_peer": {
+   "text": "ウォッチ依頼後に導入",
+   "srcHash": "6bd660cb"
+  },
+  "ota_stage_commit": {
+   "text": "インストール開始",
+   "srcHash": "99d5ac5c"
+  },
+  "ota_stage_os": {
+   "text": "インストール確認",
+   "srcHash": "542ee3de"
+  },
+  "ota_watch_requesting": {
+   "text": "インストール要求中",
+   "srcHash": "5151fef6"
+  },
+  "ota_watch_confirm_on_watch": {
+   "text": "ウォッチで確認",
+   "srcHash": "0b0ba646"
+  },
+  "ota_action_installing": {
+   "text": "導入中",
+   "srcHash": "cd1eac01"
+  },
+  "ota_action_install": {
+   "text": "インストール",
+   "srcHash": "6a28baa5"
+  },
+  "ota_action_checking": {
+   "text": "確認中",
+   "srcHash": "414f13ed"
+  },
+  "ota_action_retry": {
+   "text": "再試行",
+   "srcHash": "196856a6"
+  },
+  "ota_action_check": {
+   "text": "更新を確認",
+   "srcHash": "a97573d0"
+  },
+  "ota_headline_installing": {
+   "text": "更新中",
+   "srcHash": "c994f5bd"
+  },
+  "ota_headline_ready_version": {
+   "text": "%1$s の更新準備完了",
+   "srcHash": "41e243bb"
+  },
+  "ota_headline_ready": {
+   "text": "更新の準備ができました",
+   "srcHash": "25e00a7a"
+  },
+  "ota_headline_checking": {
+   "text": "更新を確認中",
+   "srcHash": "265b7566"
+  },
+  "ota_headline_failed": {
+   "text": "更新できませんでした",
+   "srcHash": "d89871c3"
+  },
+  "ota_headline_installed": {
+   "text": "更新が完了しました",
+   "srcHash": "7154e7d5"
+  },
+  "ota_headline_up_to_date": {
+   "text": "最新版です",
+   "srcHash": "d52d9733"
+  },
+  "ota_headline_idle": {
+   "text": "更新を確認してみてください",
+   "srcHash": "7db0c0c1"
+  },
+  "ota_sum_waiting_reply": {
+   "text": "応答待ち · 依頼保持中",
+   "srcHash": "04ecb3ca"
+  },
+  "ota_sum_up_to_date": {
+   "text": "最新 (%1$s)",
+   "srcHash": "240cc456"
+  },
+  "ota_sum_installed": {
+   "text": "導入確認 (%1$s)",
+   "srcHash": "3773826a"
+  },
+  "ota_sum_user_action": {
+   "text": "インストール確認が必要",
+   "srcHash": "d98ee930"
+  },
+  "ota_sum_installing": {
+   "text": "導入中 · バージョン確認待ち",
+   "srcHash": "53b225a6"
+  },
+  "ota_sum_queued": {
+   "text": "ネットワーク・開始待ち",
+   "srcHash": "1ead82a0"
+  },
+  "ota_sum_checking": {
+   "text": "最新版を確認中",
+   "srcHash": "e6da9eaa"
+  },
+  "ota_sum_both_devices": {
+   "text": "スマホ: %1$s\nウォッチ: %2$s",
+   "srcHash": "58cabd66"
+  },
+  "ota_sum_awaiting_watch": {
+   "text": "%1$s\nウォッチの受付待ち",
+   "srcHash": "a8fd4101"
+  },
+  "ota_idle_watch": {
+   "text": "更新はスマホアプリで確認",
+   "srcHash": "f76e4c33"
+  },
+  "ota_idle_phone": {
+   "text": "スマホ・ウォッチの更新を確認できます",
+   "srcHash": "90280f27"
+  },
+  "ota_watch_request_saved": {
+   "text": "ウォッチの導入依頼を保存しました。ウォッチで確認してください",
+   "srcHash": "ef713b2f"
+  },
+  "ota_phone_install_started": {
+   "text": "スマホのインストールを開始します",
+   "srcHash": "0c3ff86d"
+  },
+  "ota_msg_watch_requested": {
+   "text": "スマホから依頼 · ウォッチで確認",
+   "srcHash": "8540104d"
+  },
+  "ota_msg_verified_installed": {
+   "text": "導入バージョン確認",
+   "srcHash": "d827e0b3"
+  },
+  "ota_msg_interrupted_retry": {
+   "text": "中断されました。再インストールできます",
+   "srcHash": "b209eec3"
+  },
+  "ota_msg_open_screen_failed": {
+   "text": "インストール画面を開けません",
+   "srcHash": "8476615e"
+  },
+  "ota_msg_os_confirm_waiting": {
+   "text": "OSのインストール確認待ち",
+   "srcHash": "ed18e330"
+  },
+  "ota_msg_start_failed": {
+   "text": "インストールを開始できませんでした",
+   "srcHash": "d538c783"
+  },
+  "ota_notif_title": {
+   "text": "WatchCoach 更新",
+   "srcHash": "58e7b813"
+  },
+  "ota_notif_downloading": {
+   "text": "更新をダウンロード中",
+   "srcHash": "3e830c24"
+  },
+  "ota_notif_offer_version": {
+   "text": "%1$s · インストールを確認",
+   "srcHash": "a6863d99"
+  },
+  "ota_notif_offer_confirm": {
+   "text": "更新のインストールを確認",
+   "srcHash": "e06cda5e"
+  },
+  "ota_msg_permission_needed": {
+   "text": "アプリ導入の権限が必要",
+   "srcHash": "7a134a5e"
+  },
+  "ota_msg_permission_denied": {
+   "text": "導入権限が許可されていません",
+   "srcHash": "1dc29659"
+  },
+  "ota_err_file_missing": {
+   "text": "更新ファイルがありません。再確認が必要",
+   "srcHash": "20730eeb"
+  },
+  "ota_err_apk_verify": {
+   "text": "APKの検証に失敗",
+   "srcHash": "a4d9393e"
+  },
+  "ota_err_no_confirm_screen": {
+   "text": "確認画面がありません",
+   "srcHash": "5fdbf4ee"
+  },
+  "ota_msg_os_confirm_needed": {
+   "text": "OSのインストール確認が必要",
+   "srcHash": "e3f42a48"
+  },
+  "ota_msg_version_reply_waiting": {
+   "text": "導入バージョンの応答待ち",
+   "srcHash": "515c4884"
+  },
+  "ota_err_cancelled_or_failed": {
+   "text": "インストールが取消か失敗しました",
+   "srcHash": "c64afa74"
+  },
+  "ota_err_wrong_device_url": {
+   "text": "端末に合わない更新先です",
+   "srcHash": "be3738a3"
+  },
+  "ota_msg_up_to_date_checked": {
+   "text": "最新版を確認",
+   "srcHash": "c6c46d68"
+  },
+  "ota_msg_downloading": {
+   "text": "ダウンロード中",
+   "srcHash": "0bdefe6f"
+  },
+  "ota_err_file_too_large": {
+   "text": "更新ファイルが大きすぎます",
+   "srcHash": "8736a7ba"
+  },
+  "ota_err_wrong_app_version": {
+   "text": "アプリの種類・版が合いません",
+   "srcHash": "65469f8c"
+  },
+  "ota_err_save_failed": {
+   "text": "更新ファイルの保存に失敗",
+   "srcHash": "24434002"
+  },
+  "ota_msg_preparing_install": {
+   "text": "インストール準備中",
+   "srcHash": "c82ad6dc"
+  },
+  "ota_msg_download_verified": {
+   "text": "ダウンロードと検証完了",
+   "srcHash": "cfbf6133"
+  },
+  "ota_err_server_status": {
+   "text": "更新サーバー応答 %1$d",
+   "srcHash": "ae05c8f0"
+  },
+  "notif_action_rest_less": {
+   "text": "−30秒",
+   "srcHash": "c4719494"
+  },
+  "notif_action_rest_more": {
+   "text": "+30秒",
+   "srcHash": "d3974c8c"
+  },
+  "notif_action_start_now": {
+   "text": "今すぐ開始",
+   "srcHash": "9cb0ac27"
+  },
+  "notif_action_rep_less": {
+   "text": "−1回",
+   "srcHash": "07ba5970"
+  },
+  "notif_action_rep_more": {
+   "text": "+1回",
+   "srcHash": "6695935f"
+  },
+  "notif_action_pause": {
+   "text": "一時停止",
+   "srcHash": "4f51c0c8"
+  },
+  "notif_action_resume": {
+   "text": "再開",
+   "srcHash": "422cd7e0"
+  },
+  "notif_break_prep": {
+   "text": "準備",
+   "srcHash": "9ce364fc"
+  },
+  "notif_break_rest": {
+   "text": "休憩",
+   "srcHash": "5c75df71"
+  },
+  "notif_reps_unentered": {
+   "text": "回数未入力",
+   "srcHash": "1631f5d3"
+  },
+  "notif_reps_count": {
+   "text": "%1$d回",
+   "srcHash": "c3a32dff"
+  },
+  "notif_set_fraction": {
+   "text": "%1$d/%2$dセット",
+   "srcHash": "444d80d7"
+  },
+  "notif_title_set": {
+   "text": "%1$s %2$s · %3$s",
+   "srcHash": "e7a47d27"
+  },
+  "notif_title_set_reps": {
+   "text": "%1$d/%2$d回",
+   "srcHash": "9ed54740"
+  },
+  "notif_title_rest_done": {
+   "text": "%1$s %2$s 終了 · %3$s",
+   "srcHash": "b3d28ecc"
+  },
+  "notif_title_rest_break": {
+   "text": "%1$s %2$s · %3$s",
+   "srcHash": "e7a47d27"
+  },
+  "notif_next_set": {
+   "text": "次 %1$s%2$dセット %3$s",
+   "srcHash": "7dad6419"
+  },
+  "notif_rest_end_finishes": {
+   "text": "休憩後にワークアウト完了",
+   "srcHash": "e2e2ecc6"
+  },
+  "notif_state_paused": {
+   "text": "一時停止",
+   "srcHash": "4f51c0c8"
+  },
+  "notif_state_hold": {
+   "text": "時間種目",
+   "srcHash": "f39ced00"
+  },
+  "notif_state_manual": {
+   "text": "手入力",
+   "srcHash": "ce34b4ff"
+  },
+  "notif_state_watch_counting": {
+   "text": "時計がカウント中",
+   "srcHash": "845c6b6c"
+  },
+  "notif_paused_rest_line": {
+   "text": "%1$s 一時停止 · %2$s",
+   "srcHash": "aeab8baf"
+  },
+  "notif_workout_channel_name": {
+   "text": "WatchCoach ワークアウト",
+   "srcHash": "7a5f077d"
+  },
+  "notif_workout_keeping_watch_connected": {
+   "text": "ウォッチ接続を維持中",
+   "srcHash": "d91d0dc7"
+  },
+  "wear_capture_load_failed": {
+   "text": "ウォッチの記録を読めません。接続して再試行",
+   "srcHash": "711b25b4"
+  },
+  "capture_only_prep_recorded": {
+   "text": "準備のみ記録 · 実際の回数を入力",
+   "srcHash": "9003b627"
+  },
+  "tab_home": {
+   "text": "ホーム",
+   "srcHash": "034999fa"
+  },
+  "tab_records": {
+   "text": "記録",
+   "srcHash": "6e8b375a"
+  },
+  "tab_stats": {
+   "text": "統計",
+   "srcHash": "a3352d32"
+  },
+  "tab_calibrate": {
+   "text": "補正",
+   "srcHash": "b69a41c3"
+  },
+  "tab_menu": {
+   "text": "メニュー",
+   "srcHash": "13b36d6d"
+  },
+  "home_this_week": {
+   "text": "今週",
+   "srcHash": "3252b25f"
+  },
+  "home_last_week": {
+   "text": "先週",
+   "srcHash": "7d3f1e16"
+  },
+  "home_my_routines": {
+   "text": "マイルーティン",
+   "srcHash": "26be5410"
+  },
+  "home_free_workout": {
+   "text": "フリー運動",
+   "srcHash": "2c4f826e"
+  },
+  "home_new_routine": {
+   "text": "新規ルーティン",
+   "srcHash": "db6bcc39"
+  },
+  "home_week_cd": {
+   "text": "%1$s %2$s",
+   "srcHash": "391b1cc6"
+  },
+  "home_prev_week": {
+   "text": "前の週",
+   "srcHash": "7c3d8bdc"
+  },
+  "home_next_week": {
+   "text": "次の週",
+   "srcHash": "78c8f11d"
+  },
+  "home_days_since_routine": {
+   "text": "一番間が空いたルーティン",
+   "srcHash": "53309827"
+  },
+  "home_no_record": {
+   "text": "記録なし",
+   "srcHash": "852bf68e"
+  },
+  "routine_empty_exercises": {
+   "text": "種目なし",
+   "srcHash": "e867a568"
+  },
+  "routine_summary_line": {
+   "text": "%1$s · %2$s",
+   "srcHash": "fed2d9b8"
+  },
+  "cd_item_menu": {
+   "text": "%1$sのメニュー",
+   "srcHash": "7ef55ae1"
+  },
+  "cd_item_info": {
+   "text": "%1$sの情報",
+   "srcHash": "a35c1963"
+  },
+  "cd_start_routine": {
+   "text": "%1$sを開始",
+   "srcHash": "19c561d0"
+  },
+  "cd_back": {
+   "text": "戻る",
+   "srcHash": "2df06869"
+  },
+  "cd_rename_routine": {
+   "text": "ルーティン名を変更",
+   "srcHash": "85ae7320"
+  },
+  "cd_workout_menu": {
+   "text": "ワークアウトメニュー",
+   "srcHash": "e2fc136b"
+  },
+  "action_done": {
+   "text": "完了",
+   "srcHash": "727333ab"
+  },
+  "action_add": {
+   "text": "追加",
+   "srcHash": "b73accca"
+  },
+  "action_deselect": {
+   "text": "選択解除",
+   "srcHash": "3d983bad"
+  },
+  "routine_superset_setup": {
+   "text": "スーパーセット設定",
+   "srcHash": "bef45179"
+  },
+  "cd_superset_unlink_pair": {
+   "text": "%1$sと%2$sの組を解除",
+   "srcHash": "3721a356"
+  },
+  "cd_superset_link_pair": {
+   "text": "%1$sと%2$sを組む",
+   "srcHash": "776965cd"
+  },
+  "routine_add_exercise": {
+   "text": "種目を追加",
+   "srcHash": "b04e246e"
+  },
+  "free_workout_morning": {
+   "text": "朝",
+   "srcHash": "2fdd7365"
+  },
+  "free_workout_afternoon": {
+   "text": "午後",
+   "srcHash": "7575a29f"
+  },
+  "free_workout_evening": {
+   "text": "夕方",
+   "srcHash": "8d3c5470"
+  },
+  "free_workout_night": {
+   "text": "夜",
+   "srcHash": "da9e5304"
+  },
+  "free_workout_title": {
+   "text": "%1$s、%2$sの運動",
+   "srcHash": "89f43be1"
+  },
+  "library_my_exercises": {
+   "text": "マイ種目",
+   "srcHash": "d4eada66"
+  },
+  "library_mode_recent": {
+   "text": "最近",
+   "srcHash": "8124e886"
+  },
+  "library_mode_frequent": {
+   "text": "よくやる",
+   "srcHash": "604b383d"
+  },
+  "library_mode_favorite": {
+   "text": "お気に入り",
+   "srcHash": "2b4807c2"
+  },
+  "library_mode_custom": {
+   "text": "カスタム",
+   "srcHash": "d734129f"
+  },
+  "library_search_results": {
+   "text": "検索結果",
+   "srcHash": "7b003a42"
+  },
+  "library_search_hint": {
+   "text": "種目を検索",
+   "srcHash": "8cb6ca58"
+  },
+  "cd_exercise_info": {
+   "text": "種目情報",
+   "srcHash": "c7754374"
+  },
+  "cd_add_custom_exercise": {
+   "text": "カスタム種目を追加",
+   "srcHash": "9d5319d4"
+  },
+  "library_empty_search": {
+   "text": "該当なし。検索語やフィルターを変えてください。",
+   "srcHash": "8039329e"
+  },
+  "library_empty_favorite": {
+   "text": "種目を長押しするとここに集まります。",
+   "srcHash": "765286d7"
+  },
+  "library_empty_frequent": {
+   "text": "2回以上した種目がここに集まります。",
+   "srcHash": "a6f407ee"
+  },
+  "library_empty_recent": {
+   "text": "運動を終えるとここに集まります。",
+   "srcHash": "732190fa"
+  },
+  "cd_remove_favorite": {
+   "text": "お気に入りから外す",
+   "srcHash": "eb3a0c02"
+  },
+  "cd_add_favorite": {
+   "text": "お気に入りに追加",
+   "srcHash": "e62785d8"
+  },
+  "state_added": {
+   "text": "追加済み",
+   "srcHash": "058dfd15"
+  },
+  "state_favorite": {
+   "text": "お気に入り",
+   "srcHash": "cc793a19"
+  },
+  "state_on": {
+   "text": "オン",
+   "srcHash": "f4a53b27"
+  },
+  "state_off": {
+   "text": "オフ",
+   "srcHash": "6609ccb1"
+  },
+  "variant_default": {
+   "text": "基本",
+   "srcHash": "3603b458"
+  },
+  "variant_more_count": {
+   "text": " 他%1$d",
+   "srcHash": "15599870"
+  },
+  "tax_section_vertical_pull": {
+   "text": "垂直プル",
+   "srcHash": "e9c5d987"
+  },
+  "tax_section_horizontal_pull": {
+   "text": "水平プル",
+   "srcHash": "1db6f66a"
+  },
+  "tax_section_pullover": {
+   "text": "プルオーバー",
+   "srcHash": "6180698d"
+  },
+  "tax_section_hinge": {
+   "text": "ヒンジ",
+   "srcHash": "06765fd2"
+  },
+  "tax_section_press": {
+   "text": "プレス",
+   "srcHash": "e33b1c76"
+  },
+  "tax_section_fly": {
+   "text": "フライ",
+   "srcHash": "25d915b8"
+  },
+  "tax_section_push_up": {
+   "text": "プッシュアップ",
+   "srcHash": "c5414781"
+  },
+  "tax_section_dips": {
+   "text": "ディップス",
+   "srcHash": "0a40e754"
+  },
+  "tax_section_side_raise": {
+   "text": "サイドレイズ",
+   "srcHash": "2b2ceca6"
+  },
+  "tax_section_rear_delt": {
+   "text": "リアデルト",
+   "srcHash": "b9ceeda5"
+  },
+  "tax_section_front_raise": {
+   "text": "フロントレイズ",
+   "srcHash": "0de94ede"
+  },
+  "tax_section_shrug": {
+   "text": "シュラッグ",
+   "srcHash": "3ff86583"
+  },
+  "tax_section_upright_row": {
+   "text": "アップライトロウ",
+   "srcHash": "ee9d721e"
+  },
+  "tax_section_rotation": {
+   "text": "回旋",
+   "srcHash": "96bc6266"
+  },
+  "tax_section_curl": {
+   "text": "カール",
+   "srcHash": "ca0c3286"
+  },
+  "tax_section_pushdown": {
+   "text": "プレスダウン",
+   "srcHash": "9cbe31c2"
+  },
+  "tax_section_extension": {
+   "text": "エクステンション",
+   "srcHash": "072e68b7"
+  },
+  "tax_section_hip": {
+   "text": "ヒップ",
+   "srcHash": "ccfb21da"
+  },
+  "tax_section_squat": {
+   "text": "スクワット",
+   "srcHash": "9286d7f6"
+  },
+  "tax_section_lunge_step_up": {
+   "text": "ランジ・ステップアップ",
+   "srcHash": "52974de5"
+  },
+  "tax_section_calf": {
+   "text": "カーフ",
+   "srcHash": "1bd8bfba"
+  },
+  "tax_section_sit_up": {
+   "text": "シットアップ",
+   "srcHash": "38929b78"
+  },
+  "tax_section_core_flexion": {
+   "text": "体幹屈曲",
+   "srcHash": "14e307df"
+  },
+  "tax_section_core_stability": {
+   "text": "体幹安定",
+   "srcHash": "cd77080a"
+  },
+  "tax_section_forearm": {
+   "text": "前腕種目",
+   "srcHash": "fd1dc870"
+  },
+  "tax_section_full_body": {
+   "text": "全身種目",
+   "srcHash": "3d55a28f"
+  },
+  "tax_section_hinge_swing": {
+   "text": "ヒンジ・スイング",
+   "srcHash": "d60c0fd7"
+  },
+  "tax_section_other": {
+   "text": "その他",
+   "srcHash": "2991f61c"
+  },
+  "ex_info_tab_desc": {
+   "text": "解説",
+   "srcHash": "8c3f651d"
+  },
+  "ex_info_tab_record": {
+   "text": "マイ記録",
+   "srcHash": "49d481f3"
+  },
+  "ex_info_tab_stats": {
+   "text": "統計",
+   "srcHash": "a3352d32"
+  },
+  "ex_info_analysis_note": {
+   "text": "分析メモ",
+   "srcHash": "58045138"
+  },
+  "ex_record_target_sec": {
+   "text": "目標%1$d秒",
+   "srcHash": "72d54596"
+  },
+  "ex_record_target_reps": {
+   "text": "回数%1$d回",
+   "srcHash": "62729b93"
+  },
+  "unit_sec_format": {
+   "text": "%1$d秒",
+   "srcHash": "62c10f40"
+  },
+  "unit_reps_format": {
+   "text": "%1$d回",
+   "srcHash": "c3a32dff"
+  },
+  "label_memo": {
+   "text": "メモ",
+   "srcHash": "c8a14bcd"
+  },
+  "label_record": {
+   "text": "記録",
+   "srcHash": "6e8b375a"
+  },
+  "col_set": {
+   "text": "セット",
+   "srcHash": "00e29806"
+  },
+  "col_time": {
+   "text": "時間",
+   "srcHash": "4692cef5"
+  },
+  "col_reps": {
+   "text": "回",
+   "srcHash": "0ef6c01e"
+  },
+  "col_done": {
+   "text": "完了",
+   "srcHash": "727333ab"
+  },
+  "action_add_set": {
+   "text": "セット追加",
+   "srcHash": "1be20378"
+  },
+  "action_remove_set": {
+   "text": "セット削除",
+   "srcHash": "4d86579c"
+  },
+  "ex_record_current": {
+   "text": "現在の記録",
+   "srcHash": "bbe21e7a"
+  },
+  "ex_record_total_time": {
+   "text": "累計時間",
+   "srcHash": "f743a7f2"
+  },
+  "ex_record_target_time": {
+   "text": "目標時間",
+   "srcHash": "c1d7752d"
+  },
+  "ex_record_max_reps": {
+   "text": "最大回数",
+   "srcHash": "48340d76"
+  },
+  "ex_record_total_reps": {
+   "text": "総回数",
+   "srcHash": "a1af0c9a"
+  },
+  "ex_record_recent": {
+   "text": "直近の記録",
+   "srcHash": "dec5d6b6"
+  },
+  "ex_record_best": {
+   "text": "最高記録",
+   "srcHash": "3575b8af"
+  },
+  "label_rest_time": {
+   "text": "休憩時間",
+   "srcHash": "e7ed94ca"
+  },
+  "desc_pull_up": {
+   "text": "● ポイント\n\n懸垂は背中・肩・腕を同時に鍛える種目です。グリップの幅と手のひらの向きで、効く筋肉の割合が変わります。回数を増やす前に、毎回の開始と終わりの姿勢をそろえましょう。\n\n● やり方\n\n- 準備\n\n1. 肩幅よりやや広めの順手でバーを握ります。\n2. 腕を伸ばしきった状態で肩を耳から遠ざけ、腹筋と臀筋に軽く力を入れます。\n3. 脚を振らず、足首を重ねて体を一つのかたまりのように保ちます。\n\n- 動作\n\n1. 胸をバーに引き寄せながら、肘を下後方へ引きます。\n2. あごだけを出さず胸を持ち上げ、肩をすくめないようにします。\n3. 上で一瞬止め、肘をゆっくり伸ばして戻ります。下ろす局面まで制御して1回です。\n\n- 呼吸\n\n引き上げるときに吐き、下りるときに吸います。長く息を止めないでください。\n\n● 注意\n\n1. 肩・肘・手首に痛みを感じたらすぐ中止します。\n2. 反動で蹴ったり腰を反りすぎたりしないでください。\n3. 可動域が崩れたら回数を減らすか、アシストマシンやバンドで負荷を下げます。",
+   "srcHash": "6e238c79"
+  },
+  "desc_generic_hold": {
+   "text": "● ポイント\n\n%1$sは%2$sを使うキープ系の種目です。時間を延ばすより、体幹を固定して最初の姿勢を最後まで保つことが大切です。狙う筋肉を意識し、呼吸を一定にします。\n\n● やり方\n\n- 準備\n\n1. 手足の位置を楽に決め、体幹を安定させます。\n2. 肩をすくめず、関節が楽な位置を探します。\n3. 短い時間で1セット行い、痛みと姿勢を確認します。\n\n- キープ\n\n1. 狙う筋肉に力を入れて姿勢を作り、動かずに保ちます。\n2. 体幹が揺れたり姿勢が崩れたら、時間を短くして整え直します。\n3. 最後まで同じ姿勢を保てる場合のみ、次のセットの時間を延ばします。\n\n- 呼吸\n\n息を止めず、短く均等に呼吸しながら腹圧を保ちます。\n\n● 注意\n\n1. 鋭い痛み、しびれ、関節の違和感があればすぐ中止します。\n2. 腰を反らせたり体をひねって無理に時間を稼がないでください。\n3. 姿勢が崩れ始めたらセットを終え、次は時間を調整します。",
+   "srcHash": "a94cc8b8"
+  },
+  "desc_generic_bodyweight": {
+   "text": "● ポイント\n\n%1$sは%2$sを使う種目です。回数を増やすより、体幹を固定して毎回の開始と終わりの姿勢をそろえることが大切です。狙う筋肉を意識し、呼吸と速さを一定にします。\n\n● やり方\n\n- 準備\n\n1. 手足の位置を楽に決め、足・骨盤・体幹を安定させます。\n2. 肩をすくめず、関節が自然に動く位置を探します。\n3. 少ない回数で1セット行い、痛みと可動域を確認します。\n\n- 動作\n\n1. 狙う筋肉に力を伝え、1～2秒かけて動かします。\n2. 収縮したところで反動を使わず一瞬止め、力を抜かずにゆっくり戻ります。\n3. 体幹が揺れたり関節が先に動く場合は回数を減らし、軌道を直します。\n4. 最後の回まで同じ姿勢を保てる場合のみ、次のセットの回数を増やします。\n\n- 呼吸\n\n力を入れる局面で吐き、戻るときに吸います。きつくても息を止めず、腹圧と呼吸を保ちます。\n\n● 注意\n\n1. 鋭い痛み、しびれ、関節の違和感があればすぐ中止します。\n2. 反動や腰の反りで回数を稼がないでください。\n3. 姿勢が崩れ始めたらセットを終え、回数や範囲を調整します。",
+   "srcHash": "a35eeac0"
+  },
+  "desc_generic_weighted": {
+   "text": "● ポイント\n\n%1$sは%2$sを使う種目です。重量を上げるより、体幹を固定して毎回の開始と終わりの姿勢をそろえることが大切です。狙う筋肉を意識し、呼吸と速さを一定にします。\n\n● やり方\n\n- 準備\n\n1. 器具を楽に握り、足・骨盤・体幹を安定させます。\n2. 肩をすくめず、関節が自然に動く位置を探します。\n3. 軽い重量で1セット行い、痛みと可動域を確認します。\n\n- 動作\n\n1. 狙う筋肉に力を伝え、1～2秒かけて挙げるか引きます。\n2. 収縮したところで反動を使わず一瞬止め、重さを逃さずゆっくり戻ります。\n3. 体幹が揺れたり関節が先に動く場合は重量と回数を下げ、軌道を直します。\n4. 最後の回まで同じ姿勢を保てる場合のみ、次のセットの重量を上げます。\n\n- 呼吸\n\n力を入れる局面で吐き、戻るときに吸います。重くても息を止めず、腹圧と呼吸を保ちます。\n\n● 注意\n\n1. 鋭い痛み、しびれ、関節の違和感があればすぐ中止します。\n2. 反動、重すぎる重量、腰の反りで回数を稼がないでください。\n3. 姿勢が崩れ始めたらセットを終え、重量や範囲を調整します。",
+   "srcHash": "f0be1dde"
+  },
+  "cd_superset": {
+   "text": "スーパーセット",
+   "srcHash": "4e75fbdc"
+  },
+  "cd_exercise_3d": {
+   "text": "%1$sの3D動作",
+   "srcHash": "d58d69db"
+  },
+  "set_number_label": {
+   "text": "%1$sセット",
+   "srcHash": "c5144b4c"
+  },
+  "rest_strip_vertical": {
+   "text": "%1$s %2$d秒",
+   "srcHash": "16b1ea96"
+  },
+  "rest_completed_set_line": {
+   "text": "%1$s · %2$s 完了   %3$s%4$s",
+   "srcHash": "51583fdb"
+  },
+  "workout_stat_target_prefix": {
+   "text": "目標 ",
+   "srcHash": "474455ff"
+  },
+  "workout_stat_done_prefix": {
+   "text": "実施 ",
+   "srcHash": "2fe35d7a"
+  },
+  "unit_sec_short": {
+   "text": "秒",
+   "srcHash": "1fd639e1"
+  },
+  "unit_min_short": {
+   "text": "分",
+   "srcHash": "ca4a1878"
+  },
+  "unit_reps_short": {
+   "text": "回",
+   "srcHash": "0ef6c01e"
+  },
+  "workout_heading_plan": {
+   "text": "運動プラン · %1$dセット",
+   "srcHash": "7617004b"
+  },
+  "workout_heading_rest_after_set": {
+   "text": "%1$sセット後の休憩",
+   "srcHash": "123ce015"
+  },
+  "workout_heading_completed_sets": {
+   "text": "完了 %1$d / %2$dセット",
+   "srcHash": "764fc0e6"
+  },
+  "workout_heading_prep_warmup": {
+   "text": "アップ準備",
+   "srcHash": "6878260b"
+  },
+  "workout_heading_prep_set": {
+   "text": "%1$sセット準備",
+   "srcHash": "2f2e3712"
+  },
+  "workout_heading_set_in_progress": {
+   "text": "%1$sセット実施中",
+   "srcHash": "66ddf9aa"
+  },
+  "workout_action_start_and_finish_all": {
+   "text": "開始して一括完了",
+   "srcHash": "95ec8145"
+  },
+  "workout_action_finish_remaining": {
+   "text": "残りセットを完了",
+   "srcHash": "6dcef7ac"
+  },
+  "workout_skip_other_side": {
+   "text": "%1$sをスキップ",
+   "srcHash": "5e61e1d4"
+  },
+  "workout_other_arm": {
+   "text": "反対の腕",
+   "srcHash": "2ddcbc93"
+  },
+  "workout_other_leg": {
+   "text": "反対の脚",
+   "srcHash": "7d0c7454"
+  },
+  "workout_next_exercise": {
+   "text": "次の種目",
+   "srcHash": "c9ce4c98"
+  },
+  "col_time_sec": {
+   "text": "時間(秒)",
+   "srcHash": "abe83774"
+  },
+  "workout_set_estimated": {
+   "text": "推定",
+   "srcHash": "a77cf406"
+  },
+  "cd_set_completed": {
+   "text": "%1$s 完了済み",
+   "srcHash": "09579f04"
+  },
+  "cd_set_complete": {
+   "text": "%1$sを完了",
+   "srcHash": "b379a01a"
+  },
+  "workout_next_target_prefix": {
+   "text": "次の目標  ",
+   "srcHash": "f2463008"
+  },
+  "action_apply": {
+   "text": "適用",
+   "srcHash": "6a1c963d"
+  },
+  "cd_delete_item": {
+   "text": "%1$sを削除",
+   "srcHash": "a8e4c5c9"
+  },
+  "cd_no_set_to_delete": {
+   "text": "削除できるセットなし",
+   "srcHash": "27324fb9"
+  },
+  "unit_sets_format": {
+   "text": "%1$dセット",
+   "srcHash": "c6f3b535"
+  },
+  "workout_set_rest_badge": {
+   "text": "%1$d秒 ⏱",
+   "srcHash": "698c08fc"
+  },
+  "cd_exercise_dot": {
+   "text": "%1$d番目の種目 %2$s",
+   "srcHash": "91011551"
+  },
+  "workout_volume_prefix": {
+   "text": "ボリューム ",
+   "srcHash": "e416c16f"
+  },
+  "workout_last_volume": {
+   "text": "前回 %1$s%2$s",
+   "srcHash": "cde83f83"
+  },
+  "rest_start_prep": {
+   "text": "開始準備",
+   "srcHash": "27106fe0"
+  },
+  "cd_expand_rest": {
+   "text": "休憩を開く",
+   "srcHash": "8582dc34"
+  },
+  "cd_collapse_rest": {
+   "text": "休憩を閉じる",
+   "srcHash": "6e0a240d"
+  },
+  "rest_after_set": {
+   "text": "セット後の休憩",
+   "srcHash": "e84d5cf1"
+  },
+  "unit_sec_spaced": {
+   "text": " 秒",
+   "srcHash": "ff5a5451"
+  },
+  "rest_minus_10s": {
+   "text": "−10秒",
+   "srcHash": "c2d9ca26"
+  },
+  "rest_plus_10s": {
+   "text": "+10秒",
+   "srcHash": "84157967"
+  },
+  "cd_rest_minus_10s": {
+   "text": "10秒減らす",
+   "srcHash": "99a05d15"
+  },
+  "cd_rest_plus_10s": {
+   "text": "10秒増やす",
+   "srcHash": "ec147302"
+  },
+  "rest_prep_paused": {
+   "text": "開始準備 · 一時停止",
+   "srcHash": "f18c33b5"
+  },
+  "rest_paused": {
+   "text": "休憩 · 一時停止",
+   "srcHash": "37671d29"
+  },
+  "rest_in_progress": {
+   "text": "休憩中",
+   "srcHash": "176f5713"
+  },
+  "action_continue": {
+   "text": "続ける",
+   "srcHash": "23a9f022"
+  },
+  "rest_skip_prep": {
+   "text": "準備をスキップ",
+   "srcHash": "92f135a0"
+  },
+  "rest_skip": {
+   "text": "休憩をスキップ",
+   "srcHash": "8c0b281f"
+  },
+  "set_clock_in_progress": {
+   "text": "セット実施中  %1$s",
+   "srcHash": "defdea88"
+  },
+  "rest_total_sec": {
+   "text": "計%1$d秒",
+   "srcHash": "fa6ae138"
+  },
+  "action_skip": {
+   "text": "スキップ",
+   "srcHash": "b6962f6d"
+  },
+  "cd_resume_action": {
+   "text": "再開",
+   "srcHash": "c0128255"
+  },
+  "cd_stop_action": {
+   "text": "停止",
+   "srcHash": "7a39039c"
+  },
+  "prep_panel_title": {
+   "text": "運動の準備",
+   "srcHash": "eb36cca3"
+  },
+  "prep_read_failed": {
+   "text": "準備設定を読み込めません。保存状態を確認してください。",
+   "srcHash": "cea3600b"
+  },
+  "prep_wearing_unset": {
+   "text": "装着未設定 · 個人補正なしで開始",
+   "srcHash": "60868d96"
+  },
+  "wearing_left": {
+   "text": "左手",
+   "srcHash": "a980a213"
+  },
+  "wearing_right": {
+   "text": "右手",
+   "srcHash": "3e8c5f7f"
+  },
+  "wearing_outside": {
+   "text": "手の甲側",
+   "srcHash": "395ae875"
+  },
+  "wearing_inside": {
+   "text": "手のひら側",
+   "srcHash": "baa24e23"
+  },
+  "wearing_unknown": {
+   "text": "未確認",
+   "srcHash": "dc0c487c"
+  },
+  "prep_open_profile": {
+   "text": "プロフィール・装着設定",
+   "srcHash": "663fde92"
+  },
+  "prep_q_external_rotation": {
+   "text": "手のひらを上、前腕を水平にして始めますか？",
+   "srcHash": "f0d28366"
+  },
+  "prep_q_reverse_fly": {
+   "text": "手の甲を上にしたグリップで始めますか？",
+   "srcHash": "5ddf51ad"
+  },
+  "prep_q_lateral_raise": {
+   "text": "腕を体の横に下ろして始めますか？",
+   "srcHash": "63af0cc7"
+  },
+  "summary_sets_breakdown": {
+   "text": "一時停止除く · 通常%1$d / アップ%2$dセット",
+   "srcHash": "67aed249"
+  },
+  "summary_measured_spans": {
+   "text": "計測 · 運動%1$d分 / 休憩%2$d分 / 停止%3$d分%4$s",
+   "srcHash": "d5a110d1"
+  },
+  "summary_partial_suffix": {
+   "text": " · 一部区間",
+   "srcHash": "c0ef552c"
+  },
+  "summary_total_volume": {
+   "text": "総ボリューム · %1$s",
+   "srcHash": "b707cd3f"
+  },
+  "summary_volume_note": {
+   "text": "入力重量×回数の合計 · 自重・補助重量は入力基準",
+   "srcHash": "e93c7a5a"
+  },
+  "summary_est_kcal": {
+   "text": "推定消費カロリー · %1$s",
+   "srcHash": "12954a45"
+  },
+  "summary_approx_kcal": {
+   "text": "約%1$d kcal",
+   "srcHash": "c63e5946"
+  },
+  "summary_hr_line": {
+   "text": "平均心拍 %1$s · 最高 %2$s bpm",
+   "srcHash": "5ce69723"
+  },
+  "summary_unmeasured": {
+   "text": "未計測",
+   "srcHash": "9f56cd0f"
+  },
+  "summary_hr_gaps": {
+   "text": "心拍の一部未計測 · 空白はつながない",
+   "srcHash": "2b56893a"
+  },
+  "summary_hr_phone_time": {
+   "text": "運動中の心拍 · スマホ受信時刻基準",
+   "srcHash": "24219922"
+  },
+  "summary_by_exercise": {
+   "text": "種目別記録",
+   "srcHash": "7df4aa30"
+  },
+  "summary_volume_unknown": {
+   "text": "ボリューム不明",
+   "srcHash": "3cdb59ac"
+  },
+  "summary_missing_conditions": {
+   "text": "器具・条件の一部未入力 · 同じ入力範囲の比較",
+   "srcHash": "5a019fe3"
+  },
+  "summary_prev_same_cond_delta": {
+   "text": "同条件の前回比 %1$s kg · 通常セット",
+   "srcHash": "152545ae"
+  },
+  "summary_prev_same_cond_none": {
+   "text": "同条件の過去記録なし",
+   "srcHash": "9c02d4e4"
+  },
+  "summary_set_count_changed": {
+   "text": "本セット数が違うため、ボリューム増だけでは向上と判断しません",
+   "srcHash": "ba4ac6f7"
+  },
+  "summary_same_weight_delta": {
+   "text": "%1$s kg · 同セット数で%2$d → %3$d回 (%4$s)",
+   "srcHash": "7918b371"
+  },
+  "summary_same_reps_delta": {
+   "text": "%1$d回 · 重量 %2$s → %3$s kg",
+   "srcHash": "c60cb982"
+  },
+  "summary_set_line": {
+   "text": "%1$dセット · %2$s%3$s",
+   "srcHash": "a2c55fff"
+  },
+  "summary_warmup_prefix": {
+   "text": "アップ · ",
+   "srcHash": "caeff55c"
+  },
+  "summary_removed_exercises": {
+   "text": "前回から抜けた種目 · %1$s",
+   "srcHash": "9caac16a"
+  },
+  "summary_hide_details": {
+   "text": "記録の説明を閉じる",
+   "srcHash": "e53cb94e"
+  },
+  "summary_show_details": {
+   "text": "記録の説明",
+   "srcHash": "cd390536"
+  },
+  "summary_saved_note": {
+   "text": "記録を保存しました。画面を離れても分析は続きます。",
+   "srcHash": "20b38da0"
+  },
+  "hold_time_unentered": {
+   "text": "時間未入力",
+   "srcHash": "2a354da7"
+  },
+  "live_preparing": {
+   "text": "計測準備中",
+   "srcHash": "19fe3710"
+  },
+  "live_wrist_steady": {
+   "text": "手首の安定を確認",
+   "srcHash": "0a1822f6"
+  },
+  "live_hold_steady": {
+   "text": "1.2秒静止",
+   "srcHash": "0aefeb14"
+  },
+  "live_check_direction": {
+   "text": "手首の向きを確認",
+   "srcHash": "3acd7706"
+  },
+  "live_hold_or_start": {
+   "text": "2秒静止、または時計で開始",
+   "srcHash": "4887bf68"
+  },
+  "live_reps_done_suffix": {
+   "text": "回完了",
+   "srcHash": "2ab0aba9"
+  },
+  "live_reps_target_suffix": {
+   "text": "/%1$d回",
+   "srcHash": "5b9984b5"
+  },
+  "manual_count_hint_unilateral": {
+   "text": "やらなかった側は0を入力。",
+   "srcHash": "fce01c7c"
+  },
+  "manual_count_hint_zero": {
+   "text": "0回も記録できます。",
+   "srcHash": "9a5f75a8"
+  },
+  "manual_count_set_target": {
+   "text": "%1$dセット%2$s · 目標%3$d回",
+   "srcHash": "030bd917"
+  },
+  "manual_count_placeholder": {
+   "text": "実際の回数",
+   "srcHash": "725ab01b"
+  },
+  "manual_count_submit_entered": {
+   "text": "入力回数で完了",
+   "srcHash": "30f28e06"
+  },
+  "manual_count_submit_target_one": {
+   "text": "目標%1$d回で記録",
+   "srcHash": "c42922be"
+  },
+  "manual_count_submit_target_all": {
+   "text": "すべて目標回数で記録",
+   "srcHash": "d9fa81d1"
+  },
+  "rest_readout_min_sec": {
+   "text": "%1$d分%2$d秒",
+   "srcHash": "4db12f08"
+  },
+  "rest_dial_reset": {
+   "text": "初期値に戻す",
+   "srcHash": "13ea0bb0"
+  },
+  "cd_rest_readout_input": {
+   "text": "セット後の休憩%1$s、秒を入力",
+   "srcHash": "0a6570fd"
+  },
+  "cd_rest_dial": {
+   "text": "休憩ダイヤル %1$s",
+   "srcHash": "585ed94b"
+  },
+  "rest_keypad_hint_range": {
+   "text": "秒で入力 (0～%1$d秒)",
+   "srcHash": "45869de1"
+  },
+  "rest_keypad_hint_max": {
+   "text": "最大%1$d秒 (%2$s)で適用",
+   "srcHash": "b5423261"
+  },
+  "cd_backspace": {
+   "text": "消去",
+   "srcHash": "c8dbc399"
+  },
+  "action_cancel": {
+   "text": "キャンセル",
+   "srcHash": "be876433"
+  },
+  "keypad_weight": {
+   "text": "重量",
+   "srcHash": "35f53854"
+  },
+  "keypad_reps": {
+   "text": "回数",
+   "srcHash": "58d5faf4"
+  },
+  "action_close": {
+   "text": "閉じる",
+   "srcHash": "1e8c1020"
+  },
+  "keypad_next_field": {
+   "text": "次へ · %1$s",
+   "srcHash": "213c8bd9"
+  },
+  "keypad_finish_set": {
+   "text": "%1$sを完了",
+   "srcHash": "b379a01a"
+  },
+  "rest_group_deadlift": {
+   "text": "デッドリフト",
+   "srcHash": "b17cf0cc"
+  },
+  "rest_group_deadlift_hint": {
+   "text": "コンベンショナル・スモウ・トラップバー",
+   "srcHash": "da13d3ff"
+  },
+  "rest_group_heavy": {
+   "text": "高重量コンパウンド",
+   "srcHash": "3cb2bfac"
+  },
+  "rest_group_heavy_hint": {
+   "text": "ベンチ・Tバーロウ・スクワット・レッグプレス等",
+   "srcHash": "61b5857f"
+  },
+  "rest_group_large": {
+   "text": "大筋群",
+   "srcHash": "bb402443"
+  },
+  "rest_group_large_hint": {
+   "text": "その他の胸・背中・脚 (チェストプレス、プルダウン等)",
+   "srcHash": "82f3efa0"
+  },
+  "rest_group_small": {
+   "text": "小筋群",
+   "srcHash": "a83b1702"
+  },
+  "rest_group_small_hint": {
+   "text": "腕・肩・腹筋・ふくらはぎ等",
+   "srcHash": "d3ac269f"
+  },
+  "insight_tempo": {
+   "text": "テンポ %1$d",
+   "srcHash": "6ed159cc"
+  },
+  "insight_slower": {
+   "text": "後半%1$d%%低速化",
+   "srcHash": "28366923"
+  },
+  "insight_faster": {
+   "text": "後半%1$d%%高速化",
+   "srcHash": "91dde0a4"
+  },
+  "insight_steady": {
+   "text": "速度一定",
+   "srcHash": "edf01f44"
+  },
+  "prog_reason_bodyweight_add_rep": {
+   "text": "自重種目なので1回増やしてみましょう",
+   "srcHash": "4428d067"
+  },
+  "prog_reason_all_top": {
+   "text": "全セットで目標回数を達成しました",
+   "srcHash": "5eac5d32"
+  },
+  "prog_reason_below_min": {
+   "text": "重量を保ち、全セットで最低回数を目指しましょう",
+   "srcHash": "e9022575"
+  },
+  "prog_reason_add_rep": {
+   "text": "この重量で1回だけ増やしてみましょう",
+   "srcHash": "f52cf0e3"
+  },
+  "rest_reason_hr_high": {
+   "text": "心拍がまだ十分に回復していません",
+   "srcHash": "e232f198"
+  },
+  "rest_reason_near_failure": {
+   "text": "直前のセットは限界に近かったです",
+   "srcHash": "7b419664"
+  },
+  "workout_stop_calibration_first": {
+   "text": "補正を終了してから始めてください",
+   "srcHash": "8a7d55f2"
+  },
+  "workout_add_first": {
+   "text": "先に種目とセットを追加してください",
+   "srcHash": "27ffbcc7"
+  },
+  "workout_wearing_load_failed": {
+   "text": "装着設定を読み込めません。プロフィールを確認してください。",
+   "srcHash": "70f9a5f7"
+  },
+  "workout_wearing_save_failed": {
+   "text": "装着状態を保存できません。もう一度開始してください。",
+   "srcHash": "48891da2"
+  },
+  "workout_watch_app_ready": {
+   "text": "ウォッチ準備完了 · 開始",
+   "srcHash": "0485c589"
+  },
+  "workout_open_watch_app": {
+   "text": "ウォッチアプリを開いてください",
+   "srcHash": "54fb4dd6"
+  },
+  "workout_watch_connecting": {
+   "text": "ウォッチ接続中",
+   "srcHash": "87c2922b"
+  },
+  "workout_watch_resyncing": {
+   "text": "ウォッチと再同期中",
+   "srcHash": "97c1f310"
+  },
+  "workout_state_changed": {
+   "text": "状態が変わりました。現在の状態を確認してください",
+   "srcHash": "f6ec08b6"
+  },
+  "workout_apply_choice_failed_state": {
+   "text": "適用できません。現在の状態を確認してください",
+   "srcHash": "3ee3ba4e"
+  },
+  "workout_apply_choice_failed": {
+   "text": "適用できませんでした",
+   "srcHash": "b14679b9"
+  },
+  "workout_watch8_checking": {
+   "text": "Watch8 接続確認中",
+   "srcHash": "4936c11d"
+  },
+  "workout_watch_waiting": {
+   "text": "ウォッチの状態を受信待ち",
+   "srcHash": "d308af5c"
+  },
+  "workout_saved_watch_sync_failed": {
+   "text": "保存完了 · ウォッチ同期失敗",
+   "srcHash": "c042c37b"
+  },
+  "workout_weight_invalid": {
+   "text": "重量は0以上の数字で入力",
+   "srcHash": "c294388c"
+  },
+  "workout_set_delete_failed": {
+   "text": "セット構成を読めないため削除しませんでした",
+   "srcHash": "0ea8e818"
+  },
+  "action_undo": {
+   "text": "元に戻す",
+   "srcHash": "b9bfec48"
+  },
+  "workout_rest_after_this_set": {
+   "text": "このセット後の休憩",
+   "srcHash": "dbe594d7"
+  },
+  "action_default": {
+   "text": "初期値",
+   "srcHash": "10ccf42a"
+  },
+  "workout_hr_waiting": {
+   "text": "心拍の計測待ち",
+   "srcHash": "608e0020"
+  },
+  "workout_watch_connected": {
+   "text": "ウォッチ接続済み",
+   "srcHash": "7102a060"
+  },
+  "workout_watch_disconnected_auto": {
+   "text": "ウォッチ未接続 · 接続後に自動送信",
+   "srcHash": "8f5aa3c6"
+  },
+  "workout_watch8_ready": {
+   "text": "Watch8 接続済み · 開始可能",
+   "srcHash": "c6a4e136"
+  },
+  "workout_watch8_disconnected": {
+   "text": "Watch8 未接続",
+   "srcHash": "6b37aea1"
+  },
+  "workout_watch_check_failed": {
+   "text": "接続確認に失敗",
+   "srcHash": "160efbc1"
+  },
+  "workout_hold_complete_one": {
+   "text": "時間種目はストップウォッチで1セットずつ完了",
+   "srcHash": "c0f4fe15"
+  },
+  "workout_complete_all": {
+   "text": "全セット完了",
+   "srcHash": "24206734"
+  },
+  "workout_set_changed": {
+   "text": "セットが変わりました。最新の回数を確認してください。",
+   "srcHash": "49738576"
+  },
+  "workout_complete_save_failed": {
+   "text": "セット保存失敗 · セッションは保持",
+   "srcHash": "4a142cc5"
+  },
+  "workout_unit_kg": {
+   "text": "キログラムに変更",
+   "srcHash": "a4980cd4"
+  },
+  "workout_unit_lb": {
+   "text": "ポンドに変更",
+   "srcHash": "d9187749"
+  },
+  "rest_short": {
+   "text": "短い休憩",
+   "srcHash": "d7cc3eff"
+  },
+  "rest_normal": {
+   "text": "通常の休憩",
+   "srcHash": "af73eb96"
+  },
+  "rest_hypertrophy": {
+   "text": "筋肥大の基本",
+   "srcHash": "3a636774"
+  },
+  "rest_heavy": {
+   "text": "高重量の休憩",
+   "srcHash": "12baa31d"
+  },
+  "rest_long": {
+   "text": "長い休憩",
+   "srcHash": "33a04b38"
+  },
+  "action_replace_exercise": {
+   "text": "種目を変更",
+   "srcHash": "b904ee1b"
+  },
+  "action_delete_exercise": {
+   "text": "種目を削除",
+   "srcHash": "1e9385d2"
+  },
+  "workout_load_last_sets": {
+   "text": "前回のセットを読込",
+   "srcHash": "43ef89bb"
+  },
+  "workout_rpe": {
+   "text": "運動強度 (RPE)",
+   "srcHash": "b204027e"
+  },
+  "action_none": {
+   "text": "未選択",
+   "srcHash": "f1be19b8"
+  },
+  "rpe_10": {
+   "text": "もう限界",
+   "srcHash": "f4448621"
+  },
+  "rpe_95": {
+   "text": "あと1回いけるかも",
+   "srcHash": "1978344d"
+  },
+  "rpe_9": {
+   "text": "確実にあと1回",
+   "srcHash": "7f297c5f"
+  },
+  "rpe_85": {
+   "text": "たぶんあと2回",
+   "srcHash": "3fe6c2f0"
+  },
+  "rpe_8": {
+   "text": "確実にあと2回",
+   "srcHash": "56ced9dc"
+  },
+  "rpe_7": {
+   "text": "まあまあ余裕",
+   "srcHash": "72dc379f"
+  },
+  "rpe_6": {
+   "text": "アップ程度",
+   "srcHash": "b192685b"
+  },
+  "set_normal_note": {
+   "text": "通常のメインセット",
+   "srcHash": "82e98260"
+  },
+  "set_warmup_note": {
+   "text": "筋肉を温めるアップ",
+   "srcHash": "b6b9b809"
+  },
+  "set_super_note": {
+   "text": "2種目を休まず連続で",
+   "srcHash": "e2044987"
+  },
+  "set_drop_note": {
+   "text": "休まず重量を下げて継続",
+   "srcHash": "c2d25f22"
+  },
+  "set_failure_note": {
+   "text": "限界まで行ったセット",
+   "srcHash": "71d762e7"
+  },
+  "set_assisted_note": {
+   "text": "補助ありで終えたセット",
+   "srcHash": "56ea85ab"
+  },
+  "workout_set_type": {
+   "text": "セット種類",
+   "srcHash": "354bab41"
+  },
+  "action_not_recorded": {
+   "text": "記録しない",
+   "srcHash": "9693f6c8"
+  },
+  "action_details": {
+   "text": "詳細",
+   "srcHash": "d211d97f"
+  },
+  "workout_duplicate_set": {
+   "text": "次のセットに複製",
+   "srcHash": "6678a2c9"
+  },
+  "workout_delete_set": {
+   "text": "セット削除",
+   "srcHash": "4d86579c"
+  },
+  "workout_result_save_failed": {
+   "text": "記録保存失敗 · アプリを開き直してください",
+   "srcHash": "1ef4647e"
+  },
+  "workout_result_saved_finish_reopen": {
+   "text": "保存済み · 開き直すと終了処理が完了",
+   "srcHash": "0be06ce9"
+  },
+  "workout_measure_side": {
+   "text": "%1$sを計測",
+   "srcHash": "ee7ac6c7"
+  },
+  "workout_item_deleted": {
+   "text": "%1$s 削除済み",
+   "srcHash": "44ec86b5"
+  },
+  "workout_default_rest": {
+   "text": "基本の休憩%1$d秒",
+   "srcHash": "d4d019ba"
+  },
+  "workout_hr_value": {
+   "text": "心拍数  %1$d bpm",
+   "srcHash": "3c0e6d2e"
+  },
+  "workout_next_line": {
+   "text": "次: %1$s %2$s · %3$s%4$s",
+   "srcHash": "15feaeb9"
+  },
+  "workout_last_line": {
+   "text": "前回 %1$s",
+   "srcHash": "ee6e08da"
+  },
+  "energy_reason_profile_missing": {
+   "text": "プロフィール入力後に確認",
+   "srcHash": "9effa47c"
+  },
+  "energy_reason_age": {
+   "text": "成人19～59歳向けの推定です",
+   "srcHash": "768497eb"
+  },
+  "energy_reason_weight_date": {
+   "text": "直近90日以内の体重が必要",
+   "srcHash": "f94a032c"
+  },
+  "energy_reason_basis": {
+   "text": "プロフィールで推定基準を選択",
+   "srcHash": "852ae2fa"
+  },
+  "energy_reason_duration": {
+   "text": "運動時間が未確認",
+   "srcHash": "51cea940"
+  },
+  "energy_reason_average": {
+   "text": "一般的な筋トレの平均推定",
+   "srcHash": "8eecc329"
+  },
+  "energy_method": {
+   "text": "選択した多種目8～15回の筋トレ平均3.5MET。一時停止を除き休憩を含む経過時間、安静1METを差引。実測ではありません。",
+   "srcHash": "bcb68d49"
+  },
+  "capture_status_pending": {
+   "text": "ウォッチ記録を受信中 · %1$d/%2$d件",
+   "srcHash": "6d2a6d55"
+  },
+  "capture_status_analyzing": {
+   "text": "速度と動きを分析中",
+   "srcHash": "d1733a1e"
+  },
+  "capture_status_failed": {
+   "text": "一部セットの分析が未完了",
+   "srcHash": "b99a0fe8"
+  },
+  "capture_status_empty": {
+   "text": "確認できるセンサー記録なし",
+   "srcHash": "a51567b1"
+  },
+  "capture_status_received": {
+   "text": "受信データの詳細分析を確認できます",
+   "srcHash": "033354be"
+  },
+  "action_delete": {
+   "text": "削除",
+   "srcHash": "6139b6c3"
+  },
+  "records_title": {
+   "text": "運動記録",
+   "srcHash": "8fbba777"
+  },
+  "records_empty": {
+   "text": "まだ記録なし",
+   "srcHash": "4b3c5131"
+  },
+  "records_month_empty": {
+   "text": "この月の記録なし",
+   "srcHash": "c36b1b2d"
+  },
+  "stats_volume": {
+   "text": "ボリューム",
+   "srcHash": "bfdbce68"
+  },
+  "stats_title": {
+   "text": "統計",
+   "srcHash": "a3352d32"
+  },
+  "stats_week_volume": {
+   "text": "今週のボリューム",
+   "srcHash": "19f3896d"
+  },
+  "stats_this_week": {
+   "text": "今週",
+   "srcHash": "3252b25f"
+  },
+  "stats_last_week": {
+   "text": "先週",
+   "srcHash": "7d3f1e16"
+  },
+  "stats_fatigue": {
+   "text": "筋肉疲労",
+   "srcHash": "ba446ca0"
+  },
+  "stats_body_volume": {
+   "text": "部位別ボリューム",
+   "srcHash": "10239b1a"
+  },
+  "stats_all_period": {
+   "text": "全期間",
+   "srcHash": "13f05d98"
+  },
+  "stats_current_period": {
+   "text": "今期",
+   "srcHash": "e7d6bf90"
+  },
+  "stats_previous_period": {
+   "text": "前期",
+   "srcHash": "68e26e61"
+  },
+  "stats_new_records": {
+   "text": "新記録",
+   "srcHash": "8dcf252e"
+  },
+  "stats_cumulative": {
+   "text": "累計記録",
+   "srcHash": "40a2e500"
+  },
+  "stats_workouts": {
+   "text": "運動",
+   "srcHash": "d697e1a4"
+  },
+  "stats_total_time": {
+   "text": "総時間",
+   "srcHash": "36fee88d"
+  },
+  "stats_total_sets": {
+   "text": "総セット",
+   "srcHash": "1ad8c271"
+  },
+  "stats_total_volume": {
+   "text": "総ボリューム",
+   "srcHash": "39eab3f9"
+  },
+  "stats_routine_sets": {
+   "text": "ルーティン別セット",
+   "srcHash": "c6c5f380"
+  },
+  "cd_settings": {
+   "text": "設定",
+   "srcHash": "115bced4"
+  },
+  "records_selected": {
+   "text": "%1$s件選択",
+   "srcHash": "f578cdd9"
+  },
+  "records_year": {
+   "text": "%1$d年",
+   "srcHash": "381126b0"
+  },
+  "records_for_month": {
+   "text": "%1$sの記録",
+   "srcHash": "45b99951"
+  },
+  "records_session_count": {
+   "text": "%1$d回",
+   "srcHash": "c3a32dff"
+  },
+  "cd_prev_month": {
+   "text": "前の月",
+   "srcHash": "77f9e608"
+  },
+  "cd_next_month": {
+   "text": "次の月",
+   "srcHash": "4c33c6a0"
+  },
+  "cd_record_menu": {
+   "text": "%1$sのメニュー",
+   "srcHash": "7ef55ae1"
+  },
+  "records_duration_sets": {
+   "text": "%1$d分 · %2$dセット",
+   "srcHash": "f02a6139"
+  },
+  "stats_count_workouts": {
+   "text": "%1$s回",
+   "srcHash": "b918eafb"
+  },
+  "stats_count_minutes": {
+   "text": "%1$s分",
+   "srcHash": "49ab5a35"
+  },
+  "stats_count_sets": {
+   "text": "%1$sセット",
+   "srcHash": "c5144b4c"
+  },
+  "stats_recent_days": {
+   "text": "直近%1$d日",
+   "srcHash": "0c308dbf"
+  },
+  "stats_days": {
+   "text": "%1$d日",
+   "srcHash": "e7fb1d72"
+  },
+  "stats_hours": {
+   "text": "%1$d時間",
+   "srcHash": "002a0a18"
+  },
+  "cd_stats_body": {
+   "text": "筋肉疲労の3D人体、左右に回転",
+   "srcHash": "97a4f24e"
+  },
+  "stats_all_recovered": {
+   "text": "すべて回復",
+   "srcHash": "07ffd451"
+  },
+  "stats_recovering": {
+   "text": "回復中 · %1$s",
+   "srcHash": "084540d3"
+  },
+  "stats_now": {
+   "text": "現在",
+   "srcHash": "df159f47"
+  },
+  "stats_future": {
+   "text": "%1$s後",
+   "srcHash": "f9a6f0e4"
+  },
+  "stats_past": {
+   "text": "%1$s前",
+   "srcHash": "5ec86fea"
+  },
+  "cd_stats_fatigue_time": {
+   "text": "時刻、現在の前後4日を3時間刻み",
+   "srcHash": "d753e0cc"
+  },
+  "stats_equal": {
+   "text": "同じ",
+   "srcHash": "30c0c8d6"
+  },
+  "stats_increase": {
+   "text": "%1$s kg増",
+   "srcHash": "d02ad997"
+  },
+  "stats_decrease": {
+   "text": "%1$s kg減",
+   "srcHash": "b291a522"
+  },
+  "stats_week_compare": {
+   "text": "先週%1$sまで比  %2$s",
+   "srcHash": "906bebd0"
+  },
+  "cd_stats_week": {
+   "text": "曜日別累計ボリューム。今週%1$skg、先週%2$skg",
+   "srcHash": "2c1deb27"
+  },
+  "cd_stats_previous_volume": {
+   "text": "、前期%1$skg",
+   "srcHash": "1944f601"
+  },
+  "cd_stats_radar": {
+   "text": "部位別ボリューム。%1$s",
+   "srcHash": "4c2456d1"
+  },
+  "stats_no_new_records": {
+   "text": "新記録はまだなし",
+   "srcHash": "cf4962e1"
+  },
+  "stats_pr_reps": {
+   "text": "+%1$d回",
+   "srcHash": "32ed58ea"
+  },
+  "stats_pr_volume": {
+   "text": "+%1$skg·回",
+   "srcHash": "9e1b0fe6"
+  },
+  "stats_today": {
+   "text": "今日",
+   "srcHash": "3bc6235e"
+  },
+  "result_saved": {
+   "text": "保存済み",
+   "srcHash": "f700b8ce"
+  },
+  "result_photo": {
+   "text": "運動後の写真を残す",
+   "srcHash": "bd45543d"
+  },
+  "result_photo_hint": {
+   "text": "鏡の前で撮ると今日の記録入り",
+   "srcHash": "56f8f7b5"
+  },
+  "result_open_camera": {
+   "text": "カメラを開く",
+   "srcHash": "95fbd658"
+  },
+  "result_carry_routine": {
+   "text": "ルーティンに保存",
+   "srcHash": "2e66e493"
+  },
+  "result_load_failed": {
+   "text": "記録の読み込み失敗",
+   "srcHash": "deaba240"
+  },
+  "result_loading": {
+   "text": "記録を読み込み中",
+   "srcHash": "744fdc73"
+  },
+  "action_retry": {
+   "text": "再試行",
+   "srcHash": "196856a6"
+  },
+  "result_export": {
+   "text": "書き出し",
+   "srcHash": "0c273764"
+  },
+  "action_confirm": {
+   "text": "確認",
+   "srcHash": "1aacb54c"
+  },
+  "result_export_summary": {
+   "text": "要約",
+   "srcHash": "86adccbd"
+  },
+  "result_export_details": {
+   "text": "詳細",
+   "srcHash": "f36ddacc"
+  },
+  "result_pr": {
+   "text": "最高記録",
+   "srcHash": "3575b8af"
+  },
+  "result_exercise": {
+   "text": "種目",
+   "srcHash": "85a81ce1"
+  },
+  "result_export_processing": {
+   "text": "処理中",
+   "srcHash": "9dec678a"
+  },
+  "result_share": {
+   "text": "共有",
+   "srcHash": "d62648e1"
+  },
+  "result_save_photo": {
+   "text": "写真に保存",
+   "srcHash": "f97f8bd7"
+  },
+  "result_copy_text": {
+   "text": "テキストをコピー",
+   "srcHash": "03a1596f"
+  },
+  "result_take_share": {
+   "text": "撮影して共有",
+   "srcHash": "01fe6801"
+  },
+  "result_body_comparison": {
+   "text": "部位別有効セット · 種目ごとの前回比",
+   "srcHash": "16b2ba2c"
+  },
+  "result_no_body_comparison": {
+   "text": "部位比較データなし",
+   "srcHash": "7945fbd3"
+  },
+  "result_duration": {
+   "text": "運動時間",
+   "srcHash": "6dfbdf97"
+  },
+  "result_sets": {
+   "text": "セット",
+   "srcHash": "00e29806"
+  },
+  "result_avg_hr": {
+   "text": "平均心拍数",
+   "srcHash": "438949fd"
+  },
+  "result_max_hr": {
+   "text": "最高心拍数",
+   "srcHash": "ff442e63"
+  },
+  "result_calories": {
+   "text": "消費カロリー",
+   "srcHash": "63d31465"
+  },
+  "result_no_hr_graph": {
+   "text": "グラフ用の心拍データ不足",
+   "srcHash": "eee332b8"
+  },
+  "result_other_routine": {
+   "text": "別ルーティン基準",
+   "srcHash": "70ef1d9f"
+  },
+  "result_pr_mark": {
+   "text": " 最高",
+   "srcHash": "b5a5d36b"
+  },
+  "result_average_rep": {
+   "text": "平均レップ時間",
+   "srcHash": "2da52e43"
+  },
+  "result_tempo_slower": {
+   "text": "だんだん遅く",
+   "srcHash": "ea4d8448"
+  },
+  "result_tempo_faster": {
+   "text": "だんだん速く",
+   "srcHash": "29695fb6"
+  },
+  "result_tempo_steady": {
+   "text": "一定",
+   "srcHash": "0cb5613f"
+  },
+  "result_camera_permission": {
+   "text": "カメラ権限が必要です。アプリ設定で許可してください。",
+   "srcHash": "565a1f5f"
+  },
+  "result_share_opened": {
+   "text": "共有画面を開きました",
+   "srcHash": "8074f2fe"
+  },
+  "result_gallery_saved": {
+   "text": "ギャラリーに保存",
+   "srcHash": "78848ab8"
+  },
+  "result_export_failed": {
+   "text": "画像の書き出し失敗",
+   "srcHash": "96a7dd2c"
+  },
+  "result_title_done": {
+   "text": "%1$s 完了",
+   "srcHash": "b379a01a"
+  },
+  "result_pr_count": {
+   "text": "最高記録 %1$d件",
+   "srcHash": "2b53d10d"
+  },
+  "result_exercise_best": {
+   "text": "%1$dセット · 最高%2$s",
+   "srcHash": "4fed714c"
+  },
+  "result_tempo_per_rep": {
+   "text": " %1$s/回",
+   "srcHash": "b3b00160"
+  },
+  "result_export_overview": {
+   "text": "%1$d分 · %2$skg · %3$dセット",
+   "srcHash": "372ae3b5"
+  },
+  "result_previous": {
+   "text": "前回",
+   "srcHash": "da7e61c6"
+  },
+  "result_weight_pr": {
+   "text": "最高重量更新 · %1$s",
+   "srcHash": "aff3fc7b"
+  },
+  "result_tempo_seconds": {
+   "text": "%1$s秒",
+   "srcHash": "6fe5e22c"
+  },
+  "result_tempo_late": {
+   "text": "後半%1$+d%%",
+   "srcHash": "5e55852d"
+  },
+  "result_muscle_previous": {
+   "text": "%1$s %2$s→%3$sセット",
+   "srcHash": "49d6c756"
+  },
+  "result_muscle_sets": {
+   "text": "%1$s %2$sセット",
+   "srcHash": "d982fff3"
+  },
+  "result_muscle_first": {
+   "text": " · 初記録",
+   "srcHash": "ad6cbce4"
+  },
+  "result_muscle_history_unknown": {
+   "text": " · 過去記録不明",
+   "srcHash": "bb2b99e0"
+  },
+  "result_muscle_intensity": {
+   "text": " · 強度%1$s%%",
+   "srcHash": "fbe13639"
+  },
+  "result_muscle_compared": {
+   "text": " (%1$d/%2$d種目)",
+   "srcHash": "70c613f4"
+  },
+  "result_muscle_compare_unavailable": {
+   "text": " · 強度比較不可",
+   "srcHash": "2f777b04"
+  },
+  "result_muscle_new": {
+   "text": " · 新種目%1$d",
+   "srcHash": "bb6ded5b"
+  },
+  "result_value_seconds": {
+   "text": "%1$s秒",
+   "srcHash": "6fe5e22c"
+  },
+  "result_weight_reps": {
+   "text": "%1$skg × %2$s回",
+   "srcHash": "2e4799b6"
+  },
+  "result_unchanged": {
+   "text": "維持",
+   "srcHash": "d4d15a44"
+  },
+  "result_first": {
+   "text": "初記録",
+   "srcHash": "ce78586d"
+  },
+  "result_1rm": {
+   "text": "推定1RM %1$skg",
+   "srcHash": "cc8deb4f"
+  },
+  "result_1rm_change": {
+   "text": "推定1RM %1$s → %2$skg",
+   "srcHash": "01b10c43"
+  },
+  "result_approx_kcal": {
+   "text": "約%1$dkcal",
+   "srcHash": "daf84ec0"
+  },
+  "result_vitals": {
+   "text": "平均心拍 %1$s · 最高 %2$s · %3$s",
+   "srcHash": "fa25ded3"
+  },
+  "result_camera_open_failed": {
+   "text": "カメラを開けません",
+   "srcHash": "7b16e514"
+  },
+  "result_camera_save": {
+   "text": "写真を保存",
+   "srcHash": "b765245f"
+  },
+  "result_instagram": {
+   "text": "Instagramストーリー",
+   "srcHash": "90dfe047"
+  },
+  "result_kakao": {
+   "text": "KakaoTalk",
+   "srcHash": "5270764e"
+  },
+  "result_more": {
+   "text": "その他",
+   "srcHash": "6e50bef7"
+  },
+  "result_camera_shot_failed": {
+   "text": "撮影失敗",
+   "srcHash": "61bcd5a8"
+  },
+  "result_photo_save_failed": {
+   "text": "写真の保存失敗",
+   "srcHash": "2b0fdda6"
+  },
+  "result_share_failed": {
+   "text": "共有アプリを開けません",
+   "srcHash": "cd895943"
+  },
+  "result_image_failed": {
+   "text": "画像の生成失敗",
+   "srcHash": "0ceb5073"
+  },
+  "result_photo_volume_sets": {
+   "text": "%1$skg · %2$dセット",
+   "srcHash": "dff536df"
+  },
+  "result_photo_exercise_sets": {
+   "text": "%1$s · %2$dセット",
+   "srcHash": "947af3d5"
+  },
+  "result_best_set": {
+   "text": "ベストセット",
+   "srcHash": "9de0c642"
+  },
+  "result_image_clip": {
+   "text": "運動写真",
+   "srcHash": "6ad412f5"
+  },
+  "result_share_title": {
+   "text": "運動結果を共有",
+   "srcHash": "4ee41c4f"
+  },
+  "record_previous_weight": {
+   "text": "前回 %1$s%2$s · +%3$s%2$s",
+   "srcHash": "5e598eca"
+  },
+  "record_weight_reps": {
+   "text": "%1$s%2$s回",
+   "srcHash": "d8687ab8"
+  },
+  "record_same_weight_pr": {
+   "text": "この重量で最多回数 · 前回%1$s回",
+   "srcHash": "b989dee7"
+  },
+  "record_1rm_change": {
+   "text": "推定1RM %1$s → %2$s%3$s",
+   "srcHash": "76b17f8e"
+  },
+  "record_volume_change": {
+   "text": "最高ボリューム %1$s → %2$s%3$s",
+   "srcHash": "649be8cf"
+  },
+  "record_detail_missing": {
+   "text": "この記録の詳細が見つかりません",
+   "srcHash": "70b90623"
+  },
+  "record_sensor_missing": {
+   "text": "この運動のセンサー記録はありません",
+   "srcHash": "32c7c62f"
+  },
+  "record_start": {
+   "text": "この記録で運動開始",
+   "srcHash": "ff601065"
+  },
+  "record_make_routine": {
+   "text": "この記録でルーティン作成",
+   "srcHash": "8c773d8d"
+  },
+  "record_edit": {
+   "text": "運動記録を修正",
+   "srcHash": "436118e7"
+  },
+  "record_export_sensors": {
+   "text": "センサー記録ZIPを保存",
+   "srcHash": "5814878d"
+  },
+  "record_delete": {
+   "text": "運動記録を削除",
+   "srcHash": "50d0292a"
+  },
+  "record_sets_missing": {
+   "text": "この記録のセット情報がありません",
+   "srcHash": "af8e6c60"
+  },
+  "record_routine_missing": {
+   "text": "この記録から作るルーティンがありません",
+   "srcHash": "6c511d38"
+  },
+  "record_routine_created": {
+   "text": "ルーティンを作成しました",
+   "srcHash": "56420a7d"
+  },
+  "record_workout_missing": {
+   "text": "この記録で始める運動がありません",
+   "srcHash": "b599b785"
+  },
+  "record_no_editable_sets": {
+   "text": "修正できるセットがありません",
+   "srcHash": "d324dc03"
+  },
+  "record_hold_edit_unavailable": {
+   "text": "時間種目はここで修正できません",
+   "srcHash": "9b8d135b"
+  },
+  "record_invalid_input": {
+   "text": "入力値を確認してください",
+   "srcHash": "571667cc"
+  },
+  "record_edit_done": {
+   "text": "記録を修正しました",
+   "srcHash": "794079be"
+  },
+  "record_edit_failed": {
+   "text": "記録の修正に失敗",
+   "srcHash": "f5d0c795"
+  },
+  "record_delete_all_confirm": {
+   "text": "すべての記録を削除しますか？",
+   "srcHash": "aae5dbda"
+  },
+  "record_delete_notice": {
+   "text": "削除した記録は戻せません。比較や統計からも外れます。",
+   "srcHash": "891bfe8b"
+  },
+  "record_delete_confirm": {
+   "text": "運動記録を削除しますか？",
+   "srcHash": "131bdb7c"
+  },
+  "record_delete_done": {
+   "text": "記録を削除しました",
+   "srcHash": "d9d1b05e"
+  },
+  "record_delete_failed": {
+   "text": "記録の削除に失敗",
+   "srcHash": "9f257b62"
+  },
+  "record_result_missing": {
+   "text": "完了した記録が見つかりません。記録を確認してください。",
+   "srcHash": "e281087f"
+  },
+  "record_rep_time_note": {
+   "text": "レップ時間は時計の動きから計算します。",
+   "srcHash": "7a202c8a"
+  },
+  "record_carry_save_failed": {
+   "text": "ルーティン保存設定を変更できません",
+   "srcHash": "0cd5132b"
+  },
+  "record_edit_action": {
+   "text": "修正する",
+   "srcHash": "ae5b4377"
+  },
+  "record_delete_some_confirm": {
+   "text": "記録%1$d件を削除しますか？",
+   "srcHash": "bec274c9"
+  },
+  "record_delete_all_notice": {
+   "text": "保存した全記録(%1$d件)が削除されます。 ",
+   "srcHash": "eb161d59"
+  },
+  "record_delete_some_done": {
+   "text": "記録%1$d件を削除しました",
+   "srcHash": "de573fe6"
+  },
+  "record_delete_some_failed": {
+   "text": "%1$d件は削除できませんでした",
+   "srcHash": "efb3ad24"
+  },
+  "record_section_set": {
+   "text": "%1$s · %2$dセット",
+   "srcHash": "947af3d5"
+  },
+  "record_set_with_type": {
+   "text": "%1$dセット (%2$s)",
+   "srcHash": "52a44e27"
+  },
+  "record_weight_missing": {
+   "text": "重量未入力",
+   "srcHash": "91a9c7fe"
+  },
+  "settings_profile_wearing": {
+   "text": "マイプロフィール・装着",
+   "srcHash": "d513a68f"
+  },
+  "settings_profile_hint": {
+   "text": "身体情報と装着状態をスマホに保存します。ログイン不要です。",
+   "srcHash": "56371fa3"
+  },
+  "settings_error_export": {
+   "text": "エラー記録を保存",
+   "srcHash": "1944be35"
+  },
+  "settings_error_export_note": {
+   "text": "アプリ終了の原因確認用ZIP。保存したファイルをチャットに添付してください。",
+   "srcHash": "97e8b684"
+  },
+  "settings_sensor_export": {
+   "text": "全センサー記録を保存",
+   "srcHash": "bbc5212a"
+  },
+  "settings_sensor_export_note": {
+   "text": "スマホに貯まったセンサー原本を日付ごとにZIP保存します。チャットに添付してください。",
+   "srcHash": "7afce571"
+  },
+  "settings_theme": {
+   "text": "画面テーマ",
+   "srcHash": "eabd1acb"
+  },
+  "settings_default_rest": {
+   "text": "基本の休憩時間",
+   "srcHash": "d1b17dbd"
+  },
+  "settings_default_rest_note": {
+   "text": "記録のない種目を追加するときに適用",
+   "srcHash": "4f2a9f12"
+  },
+  "settings_calibration": {
+   "text": "計測補正を適用",
+   "srcHash": "9d9232b3"
+  },
+  "settings_calibration_hint": {
+   "text": "補正した種目は自分基準で計測、オフは一般基準",
+   "srcHash": "e5743123"
+  },
+  "settings_one_arm": {
+   "text": "片手種目は片側のみ",
+   "srcHash": "f6265b07"
+  },
+  "settings_one_arm_hint": {
+   "text": "オフ: 最初の腕(脚)の後、反対側を自分で記録",
+   "srcHash": "22d9691f"
+  },
+  "settings_auto_finish": {
+   "text": "手動種目の自動終了",
+   "srcHash": "24deb476"
+  },
+  "settings_auto_finish_hint": {
+   "text": "直前のセット時間+10秒後に推定回数で完了",
+   "srcHash": "0fc116c5"
+  },
+  "settings_progression": {
+   "text": "漸進性過負荷を使う",
+   "srcHash": "0bba321d"
+  },
+  "settings_progression_hint": {
+   "text": "結果に合わせて次の目標を自動入力",
+   "srcHash": "f0696339"
+  },
+  "settings_example": {
+   "text": "例",
+   "srcHash": "fc21b1af"
+  },
+  "settings_example_bench": {
+   "text": "ベンチプレス · 目標6～10回",
+   "srcHash": "60b14bdf"
+  },
+  "settings_example_situation": {
+   "text": "こんな日は",
+   "srcHash": "47697580"
+  },
+  "settings_next_target": {
+   "text": "次の目標",
+   "srcHash": "9b69f33c"
+  },
+  "settings_example_first": {
+   "text": "10回を達成した初日",
+   "srcHash": "774497ee"
+  },
+  "settings_example_second": {
+   "text": "10回達成が2回続いた時",
+   "srcHash": "f2356a4d"
+  },
+  "settings_progression_speed": {
+   "text": "進行ペース",
+   "srcHash": "e31a0038"
+  },
+  "theme_system": {
+   "text": "システム",
+   "srcHash": "3e1b8796"
+  },
+  "theme_light": {
+   "text": "ライト",
+   "srcHash": "5fe991c6"
+  },
+  "theme_dark": {
+   "text": "ダーク",
+   "srcHash": "f1c3b573"
+  },
+  "speed_slow": {
+   "text": "ゆっくり",
+   "srcHash": "71c0b7db"
+  },
+  "speed_normal": {
+   "text": "普通",
+   "srcHash": "666599fe"
+  },
+  "speed_fast": {
+   "text": "速く",
+   "srcHash": "adaf9daf"
+  },
+  "speed_slow_hint": {
+   "text": "目標達成が3回続くと重量を上げます。",
+   "srcHash": "cf5a9a21"
+  },
+  "speed_normal_hint": {
+   "text": "目標達成が2回続くと重量を上げます。",
+   "srcHash": "4eb7bb62"
+  },
+  "speed_fast_hint": {
+   "text": "目標を達成したらすぐ重量を上げます。",
+   "srcHash": "901908ca"
+  },
+  "speed_example_raise": {
+   "text": "85kg 6回",
+   "srcHash": "69e5a12a"
+  },
+  "speed_example_keep": {
+   "text": "80kg 10回",
+   "srcHash": "27a80d84"
+  },
+  "settings_error_saved": {
+   "text": "エラー記録を保存しました。ZIPをチャットに添付してください。",
+   "srcHash": "cf6b043c"
+  },
+  "settings_error_save_failed": {
+   "text": "保存に失敗。保存先を変えて再試行してください。",
+   "srcHash": "ec657edd"
+  },
+  "settings_sensor_save_failed": {
+   "text": "センサー記録の保存に失敗。保存先を変えてください。",
+   "srcHash": "c4497341"
+  },
+  "settings_save_failed": {
+   "text": "設定の保存に失敗。もう一度お試しください。",
+   "srcHash": "5bd97ea7"
+  },
+  "settings_sensor_saved": {
+   "text": "センサー記録%1$d件を保存。ZIPをチャットに添付してください。",
+   "srcHash": "d4fe4e75"
+  },
+  "settings_default_rest_group": {
+   "text": "%1$sの基本休憩",
+   "srcHash": "63029c93"
+  },
+  "profile_title": {
+   "text": "マイプロフィール",
+   "srcHash": "3cf861da"
+  },
+  "profile_optional": {
+   "text": "全項目任意です。未入力は推測で埋めません。",
+   "srcHash": "5526967e"
+  },
+  "profile_age": {
+   "text": "年齢 (任意、平均カロリー基準用)",
+   "srcHash": "871a3c03"
+  },
+  "profile_sex": {
+   "text": "性別",
+   "srcHash": "b6eec494"
+  },
+  "profile_unspecified": {
+   "text": "未入力",
+   "srcHash": "fcea7da6"
+  },
+  "profile_male": {
+   "text": "男性",
+   "srcHash": "5b225182"
+  },
+  "profile_female": {
+   "text": "女性",
+   "srcHash": "f414772f"
+  },
+  "profile_other": {
+   "text": "その他",
+   "srcHash": "2991f61c"
+  },
+  "profile_energy": {
+   "text": "多種目8～15回の一般的な筋トレ基準でカロリー推定",
+   "srcHash": "c4b7f635"
+  },
+  "profile_energy_note": {
+   "text": "19～59歳で直近90日以内の体重がある場合、一般的な筋トレの平均消費で計算します。実測値ではありません。",
+   "srcHash": "c069e322"
+  },
+  "profile_height": {
+   "text": "身長 (cm)",
+   "srcHash": "1eaafbe0"
+  },
+  "profile_weight": {
+   "text": "体重 (kg)",
+   "srcHash": "49028169"
+  },
+  "profile_weigh_date": {
+   "text": "体重測定日 (例: 2026-01-31)",
+   "srcHash": "b9d1d452"
+  },
+  "profile_fat": {
+   "text": "体脂肪率 (%)",
+   "srcHash": "c2c4af57"
+  },
+  "profile_muscle": {
+   "text": "骨格筋量 (kg、任意)",
+   "srcHash": "68daa331"
+  },
+  "profile_goal": {
+   "text": "目標",
+   "srcHash": "3182dd7d"
+  },
+  "profile_experience": {
+   "text": "運動経験",
+   "srcHash": "ec479556"
+  },
+  "profile_constraints": {
+   "text": "制限・注意点",
+   "srcHash": "33a536a4"
+  },
+  "profile_equipment": {
+   "text": "使用器具・増量単位",
+   "srcHash": "fa8b5c4a"
+  },
+  "action_save": {
+   "text": "保存",
+   "srcHash": "5fb92622"
+  },
+  "profile_invalid": {
+   "text": "数値・測定日・装着状態を確認してください。別の画面で変わった場合は開き直してください。",
+   "srcHash": "e20c4500"
+  },
+  "workout_save_exit": {
+   "text": "保存して終了",
+   "srcHash": "9cf2b537"
+  },
+  "workout_discard_exit": {
+   "text": "保存せず終了",
+   "srcHash": "38ef6603"
+  },
+  "workout_continue": {
+   "text": "運動を続ける",
+   "srcHash": "4e0e59a9"
+  },
+  "action_cancel_undo": {
+   "text": "取り消す",
+   "srcHash": "62ba665d"
+  },
+  "menu_phone": {
+   "text": "スマホ",
+   "srcHash": "8ce3e5c1"
+  },
+  "menu_watch": {
+   "text": "ウォッチ",
+   "srcHash": "7af5a77f"
+  },
+  "menu_checking": {
+   "text": "確認中",
+   "srcHash": "414f13ed"
+  },
+  "menu_unchecked": {
+   "text": "未確認",
+   "srcHash": "8be20227"
+  },
+  "menu_install": {
+   "text": "インストール",
+   "srcHash": "6a28baa5"
+  },
+  "menu_check_update": {
+   "text": "更新を確認",
+   "srcHash": "a97573d0"
+  },
+  "menu_check_latest": {
+   "text": "最新版を確認",
+   "srcHash": "c6c46d68"
+  },
+  "menu_updating": {
+   "text": "更新中",
+   "srcHash": "c994f5bd"
+  },
+  "menu_installing": {
+   "text": "インストール中",
+   "srcHash": "cd1eac01"
+  },
+  "menu_checking_update": {
+   "text": "更新を確認中",
+   "srcHash": "265b7566"
+  },
+  "menu_title": {
+   "text": "メニュー",
+   "srcHash": "13b36d6d"
+  },
+  "menu_devices": {
+   "text": "端末",
+   "srcHash": "e3299f2d"
+  },
+  "menu_wearing_hand": {
+   "text": "装着している手",
+   "srcHash": "92425b56"
+  },
+  "menu_left": {
+   "text": "左手",
+   "srcHash": "a980a213"
+  },
+  "menu_right": {
+   "text": "右手",
+   "srcHash": "3e8c5f7f"
+  },
+  "menu_unknown": {
+   "text": "未確認",
+   "srcHash": "dc0c487c"
+  },
+  "menu_wearing_direction": {
+   "text": "画面の向き",
+   "srcHash": "92b46d53"
+  },
+  "menu_outside": {
+   "text": "手の甲側",
+   "srcHash": "395ae875"
+  },
+  "menu_inside": {
+   "text": "手のひら側",
+   "srcHash": "baa24e23"
+  },
+  "menu_app": {
+   "text": "アプリ",
+   "srcHash": "1ccc7940"
+  },
+  "menu_version": {
+   "text": "現在のバージョン",
+   "srcHash": "be3e3166"
+  },
+  "menu_update": {
+   "text": "アップデート",
+   "srcHash": "9ea9bd59"
+  },
+  "menu_disconnected": {
+   "text": "未接続",
+   "srcHash": "01f93105"
+  },
+  "menu_updated_to": {
+   "text": "%1$sに更新完了",
+   "srcHash": "fc832032"
+  },
+  "menu_updated_from": {
+   "text": "以前 %1$s",
+   "srcHash": "a32428d0"
+  },
+  "menu_tip_wearing": {
+   "text": "ウォッチをしっかり固定すると\n動きをより正確に読み取ります。",
+   "srcHash": "2a107083"
+  },
+  "menu_tip_calibration": {
+   "text": "運動前に補正しておくと\n自分の動きに合わせて数えます。",
+   "srcHash": "29359639"
+  },
+  "menu_tip_privacy": {
+   "text": "記録はログインなしでこのスマホのみ。\nセンサーは運動と補正中だけ動きます。",
+   "srcHash": "029ec84d"
+  },
+  "workout_closed_session": {
+   "text": "ワークアウトは終了しました。新しく始めてください。",
+   "srcHash": "ed6e0f78"
+  },
+  "workout_check_watch": {
+   "text": "ウォッチの接続を確認してください。",
+   "srcHash": "b0b418d2"
+  },
+  "workout_watch8_connected": {
+   "text": "Watch8 接続済み",
+   "srcHash": "c1e26741"
+  },
+  "workout_watch8_finished_data": {
+   "text": "Watch8の運動データ受信完了",
+   "srcHash": "22e8479b"
+  },
+  "workout_watch8_finished": {
+   "text": "Watch8の運動終了",
+   "srcHash": "209fa8ce"
+  },
+  "workout_watch_data_display_error": {
+   "text": "ウォッチ表示エラー · 記録は保持されます",
+   "srcHash": "d39e6213"
+  },
+  "workout_finish": {
+   "text": "運動を完了",
+   "srcHash": "00e27010"
+  },
+  "workout_start": {
+   "text": "開始",
+   "srcHash": "b1f28cd2"
+  },
+  "exercise_animation": {
+   "text": "運動アニメーション",
+   "srcHash": "b073b134"
+  },
+  "exercise_info": {
+   "text": "種目情報",
+   "srcHash": "c7754374"
+  },
+  "record_load_failed": {
+   "text": "記録の読み込み失敗",
+   "srcHash": "8ba9aed6"
+  },
+  "record_reload_later": {
+   "text": "しばらくして開き直してください。",
+   "srcHash": "0a54c544"
+  },
+  "record_loading": {
+   "text": "記録を読み込み中",
+   "srcHash": "ced36759"
+  },
+  "exercise_manual_count_note": {
+   "text": "実際の回数はスマホか時計で入力してください。手首の信号で回数や脚の姿勢は判定しません。",
+   "srcHash": "a9e073c3"
+  },
+  "routine_order_saved": {
+   "text": "順番を変更しました",
+   "srcHash": "36cb600c"
+  },
+  "routine_only_exercise": {
+   "text": "種目が1つだけのため削除できません",
+   "srcHash": "183e8968"
+  },
+  "routine_completed_exercise_delete": {
+   "text": "完了セットのある種目は削除できません",
+   "srcHash": "73c2f3df"
+  },
+  "routine_completed_exercise_replace": {
+   "text": "完了セットのある種目は変更できません",
+   "srcHash": "4136f76d"
+  },
+  "routine_add_custom": {
+   "text": "オリジナルルーティン追加",
+   "srcHash": "5d2869e5"
+  },
+  "routine_load_record": {
+   "text": "記録から読み込む",
+   "srcHash": "b3c3197e"
+  },
+  "routine_read_failed": {
+   "text": "ルーティンを読み込めません。保存ファイルは上書きせず保持します。",
+   "srcHash": "e4244599"
+  },
+  "routine_save_failed": {
+   "text": "保存に失敗。以前のデータは保持されます。",
+   "srcHash": "36f1e698"
+  },
+  "routine_rename": {
+   "text": "ルーティン名を修正",
+   "srcHash": "faa3291c"
+  },
+  "routine_name": {
+   "text": "ルーティン名",
+   "srcHash": "bc88068c"
+  },
+  "exercise_record_type": {
+   "text": "記録方式",
+   "srcHash": "98104f33"
+  },
+  "exercise_count_kind": {
+   "text": "回数種目",
+   "srcHash": "f4582146"
+  },
+  "exercise_time_kind": {
+   "text": "時間種目",
+   "srcHash": "f39ced00"
+  },
+  "exercise_custom_add": {
+   "text": "カスタム種目追加",
+   "srcHash": "9d5319d4"
+  },
+  "exercise_name": {
+   "text": "種目名",
+   "srcHash": "22d7057e"
+  },
+  "action_view_details": {
+   "text": "詳しく見る",
+   "srcHash": "bc63a54b"
+  },
+  "action_deleted": {
+   "text": "削除しました",
+   "srcHash": "e7455f5d"
+  },
+  "routine_restore_failed": {
+   "text": "ルーティンの復元失敗",
+   "srcHash": "77057eae"
+  },
+  "workout_superset_settings": {
+   "text": "スーパーセット設定",
+   "srcHash": "bef45179"
+  },
+  "workout_stop": {
+   "text": "運動を中断",
+   "srcHash": "39d8071a"
+  },
+  "workout_stop_confirm": {
+   "text": "運動を終了しますか？",
+   "srcHash": "45f6fe5c"
+  },
+  "workout_no_done_sets": {
+   "text": "完了セットがないため保存する記録はありません。",
+   "srcHash": "bb34fbf0"
+  },
+  "workout_end": {
+   "text": "終了",
+   "srcHash": "086bb533"
+  },
+  "workout_end_save_failed": {
+   "text": "終了の保存失敗 · もう一度",
+   "srcHash": "21100b95"
+  },
+  "workout_sync_failed_reopen": {
+   "text": "同期失敗。セットを開き直してください",
+   "srcHash": "1aec82ed"
+  },
+  "workout_set_read_failed": {
+   "text": "保存セットを読めません · 運動は保持",
+   "srcHash": "c89bc14d"
+  },
+  "workout_watch_checking": {
+   "text": "ウォッチ接続を確認中",
+   "srcHash": "cfa3c7da"
+  },
+  "record_sensor_saved": {
+   "text": "この運動のセンサー記録%1$d件を保存。ZIPをチャットに添付してください。",
+   "srcHash": "ad0c39db"
+  },
+  "workout_watch_count": {
+   "text": "Watch8 接続 · %1$d回 · %2$s",
+   "srcHash": "58900301"
+  },
+  "workout_watch_heart": {
+   "text": "Watch8 接続 · %1$s",
+   "srcHash": "f3e3586f"
+  },
+  "routine_running_detail": {
+   "text": "%1$s · %2$d/%3$dセット",
+   "srcHash": "2ec3936a"
+  },
+  "routine_exercise_subtitle": {
+   "text": "%1$s · %2$dセット · 計%3$s",
+   "srcHash": "f7464a6d"
+  },
+  "routine_exercise_deleted": {
+   "text": "%1$s 削除完了",
+   "srcHash": "ab4c8df7"
+  },
+  "routine_replace_title": {
+   "text": "種目を変更\n%1$s",
+   "srcHash": "1b14fdac"
+  },
+  "routine_replaced": {
+   "text": "%1$sに変更しました",
+   "srcHash": "8dcde779"
+  },
+  "workout_save_done_sets": {
+   "text": "完了した%1$dセットを記録として保存できます。",
+   "srcHash": "d12261bd"
+  },
+  "exercise_best_weight": {
+   "text": "最高重量",
+   "srcHash": "49fb23cd"
+  },
+  "exercise_best_volume": {
+   "text": "最高ボリューム",
+   "srcHash": "68131a45"
+  },
+  "routine_new_title": {
+   "text": "新規ルーティン",
+   "srcHash": "db6bcc39"
+  },
+  "workout_set_analysis_done": {
+   "text": "セット完了 · %1$s",
+   "srcHash": "08a6f7c6"
+  },
+  "workout_reps_unmeasured": {
+   "text": "回数未計測",
+   "srcHash": "b8202e22"
+  },
+  "profile_load_failed": {
+   "text": "保存したプロフィールを開けません。情報は保持されます。",
+   "srcHash": "e14bf132"
+  },
+  "profile_back": {
+   "text": "戻る",
+   "srcHash": "f090ebd5"
+  },
+  "profile_watch_wearing": {
+   "text": "普段の装着",
+   "srcHash": "619f228f"
+  },
+  "profile_watch_default_note": {
+   "text": "新しい運動の初期値です。実行中の運動は変わりません。",
+   "srcHash": "24728ac1"
+  },
+  "profile_watch_outside": {
+   "text": "ウォッチは手の甲側に装着してください。",
+   "srcHash": "e7747233"
+  },
+  "profile_watch_unset": {
+   "text": "装着状態未設定",
+   "srcHash": "f5858b7e"
+  },
+  "profile_storage_note": {
+   "text": "プロフィールはスマホに保存。過去の記録の身体情報は変わりません。",
+   "srcHash": "c5efe236"
+  },
+  "posture_title": {
+   "text": "種目ごとの姿勢",
+   "srcHash": "393a1734"
+  },
+  "posture_hint": {
+   "text": "普段のグリップや姿勢を教えると回数認識が正確になります。未設定は「不明」で始まります。",
+   "srcHash": "855d0eb2"
+  },
+  "posture_this": {
+   "text": "この方法",
+   "srcHash": "14823f50"
+  },
+  "posture_other": {
+   "text": "別の方法",
+   "srcHash": "d0712280"
+  },
+  "posture_unknown": {
+   "text": "不明",
+   "srcHash": "0e4b2023"
+  },
+  "tempo_title": {
+   "text": "種目別テンポ通知",
+   "srcHash": "ca33e841"
+  },
+  "tempo_intro": {
+   "text": "初期状態はオフ。設定範囲から続けて外れると時計が通知します。検証済みの個人計測を使う新しいセットから反映されます。",
+   "srcHash": "41b3e4d1"
+  },
+  "tempo_alert": {
+   "text": "テンポ通知",
+   "srcHash": "5ad15df1"
+  },
+  "tempo_range_hint": {
+   "text": "範囲を秒で入力。空欄は通知しません。目標時間は処方や姿勢の点数ではありません。",
+   "srcHash": "0200e047"
+  },
+  "tempo_rep": {
+   "text": "1回全体",
+   "srcHash": "7cbe72f5"
+  },
+  "tempo_concentric": {
+   "text": "挙上局面の時間",
+   "srcHash": "b8b15ad1"
+  },
+  "tempo_eccentric": {
+   "text": "下降局面の時間",
+   "srcHash": "0632868e"
+  },
+  "tempo_min": {
+   "text": "最小秒",
+   "srcHash": "493e7222"
+  },
+  "tempo_max": {
+   "text": "最大秒",
+   "srcHash": "12548602"
+  },
+  "tempo_consecutive": {
+   "text": "連続回数 (1～100)",
+   "srcHash": "155d3516"
+  },
+  "tempo_interval": {
+   "text": "通知の最小間隔 (秒)",
+   "srcHash": "3e22b7ff"
+  },
+  "tempo_unconfirmed": {
+   "text": "未確認の挙上・下降時間は通知に使いません。",
+   "srcHash": "aae5b55a"
+  },
+  "tempo_invalid": {
+   "text": "範囲・連続回数・間隔を確認してください。通知には範囲が必要です。",
+   "srcHash": "e680dc8b"
+  },
+  "tempo_save": {
+   "text": "次の新しいセットから保存",
+   "srcHash": "329f16d9"
+  },
+  "tempo_back_settings": {
+   "text": "設定に戻る",
+   "srcHash": "2bcff1a7"
+  },
+  "tempo_exercises": {
+   "text": "種目一覧",
+   "srcHash": "3919d8ed"
+  },
+  "tempo_saved": {
+   "text": "テンポ通知を保存しました",
+   "srcHash": "82844131"
+  },
+  "posture_save_failed": {
+   "text": "姿勢の保存に失敗。以前の選択を維持します。",
+   "srcHash": "3225fcb6"
+  },
+  "tempo_exercise_title": {
+   "text": "%1$s · テンポ",
+   "srcHash": "cf8abf4b"
+  },
+  "posture_q_external_rotation": {
+   "text": "手のひらを上、前腕を水平にして始めますか？",
+   "srcHash": "f0d28366"
+  },
+  "posture_q_reverse_fly": {
+   "text": "手の甲を上にしたグリップで始めますか？",
+   "srcHash": "5ddf51ad"
+  },
+  "posture_q_lateral_raise": {
+   "text": "腕を体の横に下ろして始めますか？",
+   "srcHash": "63af0cc7"
+  },
+  "rep_time_label": {
+   "text": "1回の時間",
+   "srcHash": "6cdfa74f"
+  },
+  "rep_time_avg": {
+   "text": "平均 %1$s",
+   "srcHash": "11697014"
+  },
+  "rep_time_fastest": {
+   "text": "最速 %1$s",
+   "srcHash": "4cd70b9a"
+  },
+  "rep_time_slowest": {
+   "text": "最遅 %1$s",
+   "srcHash": "dc483ff4"
+  },
+  "rep_time_value": {
+   "text": "%1$s秒",
+   "srcHash": "6fe5e22c"
+  },
+  "rec_warmup_suffix": {
+   "text": " · アップ",
+   "srcHash": "3b67d506"
+  },
+  "rec_more_sets": {
+   "text": "他%1$dセット",
+   "srcHash": "4a3730bc"
+  },
+  "rec_none_title": {
+   "text": "完了した記録はまだありません",
+   "srcHash": "a5b884c6"
+  },
+  "rec_none_body": {
+   "text": "運動を終えると記録がここに貯まります。",
+   "srcHash": "023a05c2"
+  },
+  "rec_days_value": {
+   "text": "%1$d日",
+   "srcHash": "e7fb1d72"
+  },
+  "rec_days_trained": {
+   "text": "運動した日",
+   "srcHash": "da8c56f0"
+  },
+  "rec_sets_value": {
+   "text": "%1$dセット",
+   "srcHash": "c6f3b535"
+  },
+  "rec_sets_done": {
+   "text": "完了セット",
+   "srcHash": "5805b320"
+  },
+  "rec_total_time": {
+   "text": "累計時間",
+   "srcHash": "f743a7f2"
+  },
+  "rec_total_reps": {
+   "text": "実施回数",
+   "srcHash": "0ca53c4c"
+  },
+  "rec_last": {
+   "text": "最近の運動",
+   "srcHash": "ed3ca6c2"
+  },
+  "save_folder": {
+   "text": "WatchCoach",
+   "srcHash": "338c3bdf"
+  },
+  "save_workout_fallback": {
+   "text": "workout",
+   "srcHash": "d697e1a4"
+  },
+  "one_side_other": {
+   "text": "反対側",
+   "srcHash": "81a8b1a6"
+  },
+  "muscle_custom": {
+   "text": "ユーザー定義",
+   "srcHash": "71026d4e"
+  },
+  "equip_custom": {
+   "text": "カスタム",
+   "srcHash": "d734129f"
+  },
+  "analysis_avg_rep": {
+   "text": "平均レップ時間",
+   "srcHash": "2da52e43"
+  },
+  "analysis_rep_variation": {
+   "text": "レップ時間のばらつき",
+   "srcHash": "dac3b64d"
+  },
+  "analysis_late_speed": {
+   "text": "後半の速度",
+   "srcHash": "d33a8e6a"
+  },
+  "cd_record_unit_reps": {
+   "text": "回",
+   "srcHash": "0ef6c01e"
+  }
+ },
+ "plurals": {
+  "count_sets": {
+   "other": "%1$dセット",
+   "srcHash": "60192a82"
+  },
+  "count_reps": {
+   "other": "%1$d回",
+   "srcHash": "39c8f010"
+  },
+  "count_exercises": {
+   "other": "%1$d種目",
+   "srcHash": "34160008"
+  },
+  "count_days_ago": {
+   "other": "%1$d日前",
+   "srcHash": "804d9680"
+  },
+  "count_minutes": {
+   "other": "%1$d分",
+   "srcHash": "fc537e95"
+  },
+  "count_seconds": {
+   "other": "%1$d秒",
+   "srcHash": "1969c599"
+  },
+  "count_days": {
+   "other": "%1$d日",
+   "srcHash": "2eed4e78"
+  },
+  "count_hours": {
+   "other": "%1$d時間",
+   "srcHash": "6ea67f1a"
+  },
+  "home_week_count": {
+   "other": "%1$d回",
+   "srcHash": "39c8f010"
+  },
+  "home_weeks_ago": {
+   "other": "%1$d週間前",
+   "srcHash": "ee6315f5"
+  },
+  "home_days_ago_unit": {
+   "other": "日前",
+   "srcHash": "18471b3e"
+  },
+  "exercise_count": {
+   "other": "%1$d種目",
+   "srcHash": "34160008"
+  }
+ }
+}

@@ -24,7 +24,7 @@ import org.robolectric.annotation.GraphicsMode
 /** The bottom bar while a rest runs or is paused: named buttons in two rows. Outside a rest it is the old single row. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w360dp-h800dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w360dp-h800dp-xxhdpi")
 class RestBarTest {
     @get:Rule val compose = createComposeRule()
     private val calls = mutableListOf<String>()
@@ -150,12 +150,12 @@ class RestBarTest {
         lastLineScrollsClearOfTheBar()
     }
     @Test fun normalPhone() = narrow("360", 1f)
-    @Test @Config(qualifiers = "w320dp-h640dp-xxhdpi") fun narrowPhone() = narrow("320", 1f)
-    @Test @Config(qualifiers = "w280dp-h653dp-xxhdpi") fun coverScreen() = narrow("280", 1f)
+    @Test @Config(qualifiers = "ko-rKR-w320dp-h640dp-xxhdpi") fun narrowPhone() = narrow("320", 1f)
+    @Test @Config(qualifiers = "ko-rKR-w280dp-h653dp-xxhdpi") fun coverScreen() = narrow("280", 1f)
     @Test fun largeFont() = narrow("font15", 1.5f)
-    @Test @Config(qualifiers = "w320dp-h640dp-xxhdpi") fun narrowPhoneWithTheLargestFont() = narrow("320-font2", 2f)
+    @Test @Config(qualifiers = "ko-rKR-w320dp-h640dp-xxhdpi") fun narrowPhoneWithTheLargestFont() = narrow("320-font2", 2f)
 
-    @Test @Config(qualifiers = "w800dp-h360dp-land-xxhdpi") fun aPhoneOnItsSideKeepsOneRow() {
+    @Test @Config(qualifiers = "ko-rKR-w800dp-h360dp-land-xxhdpi") fun aPhoneOnItsSideKeepsOneRow() {
         show(Phase.RESTING); shot("land")
         assertRestButtonsFit("10초 줄이기", "10초 늘리기", "일시정지", "휴식 건너뛰기")
         val tops = listOf("10초 줄이기", "일시정지", "휴식 건너뛰기").map { button(it).getUnclippedBoundsInRoot().top.value }

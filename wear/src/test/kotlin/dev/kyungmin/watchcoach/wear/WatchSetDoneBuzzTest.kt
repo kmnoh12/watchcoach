@@ -15,7 +15,7 @@ import org.robolectric.shadows.ShadowVibrator
 
 /** The set-done screen's short buzz must not replace the service's longer set-complete pattern. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "w216dp-h216dp-round-xhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w216dp-h216dp-round-xhdpi")
 class WatchSetDoneBuzzTest {
     private val app get() = RuntimeEnvironment.getApplication()
     private val vibrator get() = shadowOf(app.getSystemService(android.os.Vibrator::class.java))

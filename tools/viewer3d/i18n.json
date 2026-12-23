@@ -1,8 +1,38 @@
 {
+  "de": {
+    "stats_body_mismatch": "Körpermodell passt nicht · ",
+    "stats_body_title": "WatchCoach Körperstatistik",
+    "viewer_load_error": "Bewegung konnte nicht geladen werden",
+    "viewer_title": "WatchCoach Geräteansicht"
+  },
+  "en": {
+    "stats_body_mismatch": "Body model mismatch · ",
+    "stats_body_title": "WatchCoach body stats",
+    "viewer_load_error": "Couldn't load the exercise motion",
+    "viewer_title": "WatchCoach equipment viewer"
+  },
+  "es": {
+    "stats_body_mismatch": "Modelo corporal no coincide · ",
+    "stats_body_title": "Cuerpo estadístico WatchCoach",
+    "viewer_load_error": "No se pudo cargar el movimiento",
+    "viewer_title": "Visor de equipos WatchCoach"
+  },
+  "ja": {
+    "stats_body_mismatch": "ボディモデル不一致 · ",
+    "stats_body_title": "WatchCoach 統計ボディ",
+    "viewer_load_error": "動きを読み込めませんでした",
+    "viewer_title": "WatchCoach 器具ビューア"
+  },
   "ko": {
     "stats_body_mismatch": "통계 인체 모델 불일치 · ",
     "stats_body_title": "워치코치 통계 인체",
     "viewer_load_error": "운동 동작을 불러오지 못했어요",
     "viewer_title": "워치코치 기구 뷰어"
+  },
+  "pt-BR": {
+    "stats_body_mismatch": "Modelo corporal não confere · ",
+    "stats_body_title": "Corpo estatístico WatchCoach",
+    "viewer_load_error": "Não foi possível carregar o movimento",
+    "viewer_title": "Visualizador de aparelhos WatchCoach"
   }
 }

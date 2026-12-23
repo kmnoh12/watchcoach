@@ -20,7 +20,7 @@ import org.robolectric.annotation.GraphicsMode
 /** The small position dots under the routine name are buttons: each one opens its exercise. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w360dp-h800dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w360dp-h800dp-xxhdpi")
 class ExerciseDotsTest {
     @get:Rule val compose = createComposeRule()
     private val settled = mutableListOf<Int>()
@@ -86,7 +86,7 @@ class ExerciseDotsTest {
         assertTrue("$a", a.bottom - a.top >= 24.dp)
     }
 
-    @Test @Config(qualifiers = "w320dp-h640dp-xxhdpi") fun twelveExercisesStillFitASmallPhone() {
+    @Test @Config(qualifiers = "ko-rKR-w320dp-h640dp-xxhdpi") fun twelveExercisesStillFitASmallPhone() {
         show(12)
         dot(12).performClick(); compose.waitForIdle()
         assertEquals(listOf(11), settled)

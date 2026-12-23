@@ -6094,6 +6094,156 @@
       "scope": "phone",
       "context": "posture q lateral raise",
       "maxChars": 69
+    },
+    "rep_time_label": {
+      "text": "한 회 걸린 시간",
+      "scope": "phone",
+      "context": "rep time label",
+      "maxChars": 27
+    },
+    "rep_time_avg": {
+      "text": "평균 %1$s",
+      "scope": "phone",
+      "context": "rep time avg",
+      "maxChars": 21
+    },
+    "rep_time_fastest": {
+      "text": "가장 빠른 %1$s",
+      "scope": "phone",
+      "context": "rep time fastest",
+      "maxChars": 30
+    },
+    "rep_time_slowest": {
+      "text": "가장 느린 %1$s",
+      "scope": "phone",
+      "context": "rep time slowest",
+      "maxChars": 30
+    },
+    "rep_time_value": {
+      "text": "%1$s초",
+      "scope": "phone",
+      "context": "rep time value",
+      "maxChars": 16
+    },
+    "rec_warmup_suffix": {
+      "text": " · 웜업",
+      "scope": "phone",
+      "context": "rec warmup suffix",
+      "maxChars": 16
+    },
+    "rec_more_sets": {
+      "text": "외 %1$d세트",
+      "scope": "phone",
+      "context": "rec more sets",
+      "maxChars": 24
+    },
+    "rec_none_title": {
+      "text": "아직 완료한 기록 없음",
+      "scope": "phone",
+      "context": "rec none title",
+      "maxChars": 36
+    },
+    "rec_none_body": {
+      "text": "운동을 마치면 수행 기록이 여기에 쌓입니다.",
+      "scope": "phone",
+      "context": "rec none body",
+      "maxChars": 72
+    },
+    "rec_days_value": {
+      "text": "%1$d일",
+      "scope": "phone",
+      "context": "rec days value",
+      "maxChars": 16
+    },
+    "rec_days_trained": {
+      "text": "운동한 날",
+      "scope": "phone",
+      "context": "rec days trained",
+      "maxChars": 16
+    },
+    "rec_sets_value": {
+      "text": "%1$d세트",
+      "scope": "phone",
+      "context": "rec sets value",
+      "maxChars": 18
+    },
+    "rec_sets_done": {
+      "text": "완료 세트",
+      "scope": "phone",
+      "context": "rec sets done",
+      "maxChars": 16
+    },
+    "rec_total_time": {
+      "text": "누적 시간",
+      "scope": "phone",
+      "context": "rec total time",
+      "maxChars": 16
+    },
+    "rec_total_reps": {
+      "text": "수행 횟수",
+      "scope": "phone",
+      "context": "rec total reps",
+      "maxChars": 16
+    },
+    "rec_last": {
+      "text": "최근 운동",
+      "scope": "phone",
+      "context": "rec last",
+      "maxChars": 16
+    },
+    "save_folder": {
+      "text": "워치코치",
+      "scope": "phone",
+      "context": "save folder",
+      "maxChars": 16
+    },
+    "save_workout_fallback": {
+      "text": "운동",
+      "scope": "phone",
+      "context": "save workout fallback",
+      "maxChars": 16
+    },
+    "one_side_other": {
+      "text": "반대쪽",
+      "scope": "phone",
+      "context": "one side other",
+      "maxChars": 16
+    },
+    "muscle_custom": {
+      "text": "사용자 정의",
+      "scope": "phone",
+      "context": "muscle custom",
+      "maxChars": 18
+    },
+    "equip_custom": {
+      "text": "커스텀",
+      "scope": "phone",
+      "context": "equip custom",
+      "maxChars": 16
+    },
+    "analysis_avg_rep": {
+      "text": "평균 반복 시간",
+      "scope": "phone",
+      "context": "analysis avg rep",
+      "maxChars": 24
+    },
+    "analysis_rep_variation": {
+      "text": "반복 시간 편차",
+      "scope": "phone",
+      "context": "analysis rep variation",
+      "maxChars": 24
+    },
+    "analysis_late_speed": {
+      "text": "후반 속도",
+      "scope": "phone",
+      "context": "analysis late speed",
+      "maxChars": 16
+    },
+    "cd_record_unit_reps": {
+      "text": "회",
+      "scope": "phone",
+      "context": "cd record unit reps",
+      "maxChars": 16
     }
   },
   "plurals": {

@@ -26,7 +26,7 @@ import org.robolectric.annotation.GraphicsMode
 /** docs/APP_QA5_20261201.md: home with a new routine and very long names, settings that fail to save, the rename dialog. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w360dp-h800dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w360dp-h800dp-xxhdpi")
 class AppQa5ScreenTest {
     @get:Rule
     val compose = createComposeRule()

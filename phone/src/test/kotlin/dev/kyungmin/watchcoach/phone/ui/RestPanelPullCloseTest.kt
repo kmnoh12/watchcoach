@@ -30,7 +30,7 @@ import org.robolectric.annotation.GraphicsMode
 /** Bug #42: a downward drag anywhere on the big rest screen closes it, not only on the top handle. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w360dp-h800dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w360dp-h800dp-xxhdpi")
 class RestPanelPullCloseTest {
     @get:Rule
     val compose = createComposeRule()
@@ -75,7 +75,7 @@ class RestPanelPullCloseTest {
     }
 
     @Test
-    @Config(qualifiers = "w800dp-h360dp-xxhdpi")
+    @Config(qualifiers = "ko-rKR-w800dp-h360dp-xxhdpi")
     fun landscapeSwipingDownOnTheRingCloses() {
         panel()
         // Left half is the ring, which has no scrolling of its own.

@@ -26,6 +26,9 @@
     <string name="action_skip">건너뛰기</string>
     <string name="action_undo">되돌리기</string>
     <string name="action_view_details">상세 보기</string>
+    <string name="analysis_avg_rep">평균 반복 시간</string>
+    <string name="analysis_late_speed">후반 속도</string>
+    <string name="analysis_rep_variation">반복 시간 편차</string>
     <string name="app_name">워치코치</string>
     <string name="body_arms">팔</string>
     <string name="body_back">등</string>
@@ -59,6 +62,7 @@
     <string name="cd_no_set_to_delete">삭제할 세트 없음</string>
     <string name="cd_prev_month">이전 달</string>
     <string name="cd_record_menu">%1$s 메뉴</string>
+    <string name="cd_record_unit_reps">회</string>
     <string name="cd_remove_favorite">좋아하는 운동에서 빼기</string>
     <string name="cd_rename_routine">루틴 이름 바꾸기</string>
     <string name="cd_rest_dial">세트 후 휴식 다이얼 %1$s</string>
@@ -99,6 +103,7 @@
     <string name="equip_barbell">바벨</string>
     <string name="equip_bodyweight">맨몸</string>
     <string name="equip_cable">케이블</string>
+    <string name="equip_custom">커스텀</string>
     <string name="equip_dumbbell">덤벨</string>
     <string name="equip_machine">머신</string>
     <string name="equip_other">기타</string>
@@ -315,6 +320,7 @@
     <string name="muscle_calves">종아리</string>
     <string name="muscle_chest">가슴</string>
     <string name="muscle_core">코어</string>
+    <string name="muscle_custom">사용자 정의</string>
     <string name="muscle_erectors">기립근</string>
     <string name="muscle_forearms">전완</string>
     <string name="muscle_front_delts">전면어깨</string>
@@ -358,6 +364,7 @@
     <string name="notif_title_set_reps">%1$d/%2$d회</string>
     <string name="notif_workout_channel_name">워치코치 운동 세션</string>
     <string name="notif_workout_keeping_watch_connected">워치 연결 상태를 유지하는 중</string>
+    <string name="one_side_other">반대쪽</string>
     <string name="posture_hint">평소 하는 그립이나 자세를 알려 주면 횟수 인식이 더 정확해집니다. 정하지 않은 운동은 \'모름\'으로 시작합니다.</string>
     <string name="posture_other">다른 방식</string>
     <string name="posture_q_external_rotation">손바닥을 위로 향하고 전완을 수평으로 둔 채 시작하나요?</string>
@@ -405,6 +412,17 @@
     <string name="prog_reason_all_top">모든 작업 세트를 목표 횟수까지 채웠습니다</string>
     <string name="prog_reason_below_min">무게를 유지하고 모든 작업 세트를 최소 횟수 이상으로 맞춰 보세요</string>
     <string name="prog_reason_bodyweight_add_rep">맨몸 운동이라 반복을 1회 늘려 보세요</string>
+    <string name="rec_days_trained">운동한 날</string>
+    <string name="rec_days_value">%1$d일</string>
+    <string name="rec_last">최근 운동</string>
+    <string name="rec_more_sets">외 %1$d세트</string>
+    <string name="rec_none_body">운동을 마치면 수행 기록이 여기에 쌓입니다.</string>
+    <string name="rec_none_title">아직 완료한 기록 없음</string>
+    <string name="rec_sets_done">완료 세트</string>
+    <string name="rec_sets_value">%1$d세트</string>
+    <string name="rec_total_reps">수행 횟수</string>
+    <string name="rec_total_time">누적 시간</string>
+    <string name="rec_warmup_suffix">" · 웜업"</string>
     <string name="record_1rm_change">추정 1RM %1$s → %2$s%3$s</string>
     <string name="record_carry_save_failed">루틴 저장 설정을 바꾸지 못했습니다</string>
     <string name="record_delete">운동 기록 삭제</string>
@@ -454,6 +472,11 @@
     <string name="records_session_count">%1$d회</string>
     <string name="records_title">운동 기록</string>
     <string name="records_year">%1$d년</string>
+    <string name="rep_time_avg">평균 %1$s</string>
+    <string name="rep_time_fastest">가장 빠른 %1$s</string>
+    <string name="rep_time_label">한 회 걸린 시간</string>
+    <string name="rep_time_slowest">가장 느린 %1$s</string>
+    <string name="rep_time_value">%1$s초</string>
     <string name="rest_after_set">세트 후 휴식</string>
     <string name="rest_completed_set_line">"%1$s · %2$s 완료   %3$s%4$s"</string>
     <string name="rest_dial_reset">기본값 복원</string>
@@ -587,6 +610,8 @@
     <string name="rpe_85">아마 2개 더 가능</string>
     <string name="rpe_9">확실히 1개 더 가능</string>
     <string name="rpe_95">1개 정도 더 가능할 듯</string>
+    <string name="save_folder">워치코치</string>
+    <string name="save_workout_fallback">운동</string>
     <string name="set_assisted_note">도움을 받아 끝낸 세트</string>
     <string name="set_clock_in_progress">"세트 진행 중  %1$s"</string>
     <string name="set_drop_note">휴식 없이 무게를 낮춰 이어서</string>

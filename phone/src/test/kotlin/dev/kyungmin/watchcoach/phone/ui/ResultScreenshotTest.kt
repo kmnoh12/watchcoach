@@ -27,7 +27,7 @@ import org.robolectric.annotation.GraphicsMode
 /** Renders the real result-screen composables (header numbers, heart card, exercise cards) with sample data. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w360dp-h900dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w360dp-h900dp-xxhdpi")
 class ResultScreenshotTest {
     @get:Rule
     val compose = createComposeRule()

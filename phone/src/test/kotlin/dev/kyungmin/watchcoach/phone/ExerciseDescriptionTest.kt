@@ -27,7 +27,7 @@ class ExerciseDescriptionTest {
     @Test
     fun `every catalogue exercise but the pull-up has its own complete text`() {
         val catalog = WorkoutData.catalog.filter { it.id != "pull_up" }
-        assertEquals(catalog.map { "${it.id}.txt" }.sorted(), app.assets.list("descriptions").orEmpty().sorted())
+        assertEquals(catalog.map { "${it.id}.txt" }.sorted(), app.assets.list("descriptions").orEmpty().filter { it.endsWith(".txt") && '/' !in it }.sorted())
         for (exercise in catalog) {
             val text = exerciseDescription(app, exercise)
             val hold = exercise.kind == ExerciseKind.HOLD

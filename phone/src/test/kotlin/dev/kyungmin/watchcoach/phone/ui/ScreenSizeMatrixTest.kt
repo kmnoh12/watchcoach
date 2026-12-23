@@ -312,26 +312,26 @@ abstract class ScreenSizeMatrixBase {
     }
 }
 
-@Config(sdk = [34], qualifiers = "w320dp-h640dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w320dp-h640dp-xxhdpi")
 class ScreenSize320x640Test : ScreenSizeMatrixBase()
 
-@Config(sdk = [34], qualifiers = "w360dp-h800dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w360dp-h800dp-xxhdpi")
 class ScreenSize360x800Test : ScreenSizeMatrixBase()
 
-@Config(sdk = [34], qualifiers = "w412dp-h915dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w412dp-h915dp-xxhdpi")
 class ScreenSize412x915Test : ScreenSizeMatrixBase()
 
-@Config(sdk = [34], qualifiers = "w800dp-h360dp-land-xxhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w800dp-h360dp-land-xxhdpi")
 class ScreenSize800x360Test : ScreenSizeMatrixBase()
 
-@Config(sdk = [34], qualifiers = "w280dp-h653dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w280dp-h653dp-xxhdpi")
 class ScreenSize280x653Test : ScreenSizeMatrixBase()
 
-@Config(sdk = [34], qualifiers = "w673dp-h841dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w673dp-h841dp-xxhdpi")
 class ScreenSize673x841Test : ScreenSizeMatrixBase()
 
-@Config(sdk = [34], qualifiers = "w800dp-h1280dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w800dp-h1280dp-xxhdpi")
 class ScreenSize800x1280Test : ScreenSizeMatrixBase()
 
-@Config(sdk = [34], qualifiers = "w1280dp-h800dp-land-xxhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w1280dp-h800dp-land-xxhdpi")
 class ScreenSize1280x800Test : ScreenSizeMatrixBase()
