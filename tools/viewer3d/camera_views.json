@@ -665,7 +665,7 @@
   "lockYaw": true
  },
  "hip_adduction": {
-  "yaw": 35,
+  "yaw": 55,
   "elev": 18,
   "lockYaw": true,
   "focus": "person",
