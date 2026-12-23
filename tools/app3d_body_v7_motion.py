@@ -270,6 +270,7 @@ def cable_kickback(rig, c, acts, P, S, info):
 MOTIONS = {
     "cable_tower~h=low~g=d~p=kick": cable_kickback,
     "inverted_row": end_early(.78),
+    "cable_standing_crunch": end_early(.94),                               # the rope's clip stops short of the chest
     "bicycle_crunch": bicycle,
     "chest_supported_tbar": lying_tbar,
     "seated_calf": seated_calf,

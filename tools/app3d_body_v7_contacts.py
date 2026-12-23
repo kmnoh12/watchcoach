@@ -292,7 +292,7 @@ def finish_pads(c, acts, P, Q, bo, bn, log):
     """the edges of a cushion are round and a back is not flat: check the real depth and take the rest off the cushion"""
     F = len(P)
     fr = np.rint(np.interp(acts, c.acts, np.arange(c.n))).astype(int)
-    fs = np.unique(np.linspace(0, F - 1, min(F, 8)).astype(int))
+    fs = np.unique(np.linspace(0, F - 1, min(F, 13)).astype(int))
     for g in pad_groups(c):
         if not g["members"]:
             continue
@@ -539,6 +539,8 @@ def fit_free(rig, c, acts, P, S, info, bo, bn, log, limit=.045):
         lim = max(old, .005) + .001
         if d0 < lim + .0015 or old > .045:
             continue
+        if foot and not mat:                                                # once a foot has to move, it moves clear
+            lim = .006
         f = fs[w]
         lo, hi = part.box(fr[f])
         mid, long = (lo + hi) / 2, part.ext.max() > .6
@@ -621,6 +623,41 @@ def fit_free(rig, c, acts, P, S, info, bo, bn, log, limit=.045):
         Q = best[2]
         done |= set(obj) if best[0] <= lim else set()
         log.append((n, "held" if held else "feet/body", round(d0 * 1000, 1), "->", round(best[0] * 1000, 1), "was", round(old * 1000, 1), "moved", (u * best[1] * 1000).round(1).tolist()))
+
+
+def fit_belt(c, acts, P, Q, bo, bn, log):
+    """a belt goes around the hips: its loop takes the new hips' width and depth, its buckle and chain follow the front"""
+    from scipy.spatial.transform import Rotation
+    band = c.pick("hip_belt_band")
+    if not band:
+        return
+    lo, hi = np.min([c.boxes()[i][0] for i in band], 0), np.max([c.boxes()[i][1] for i in band], 0)
+
+    def girth(body, X):
+        q, _, rg, _ = body.sample(X)
+        q = q[np.isin(rg, ("trunk", "thigh")) & (q[:, 2] > lo[2]) & (q[:, 2] < hi[2])]
+        return q[:, :2].min(0), q[:, :2].max(0)
+    (a0, b0_), (a1, b1) = girth(bo, P[0]), girth(bn, Q[0])
+    k = np.maximum((b1 - a1) / (b0_ - a0), 1.) + .08
+    mid0, mid1 = (a0 + b0_) / 2, (a1 + b1) / 2
+    for i in band:
+        r = c.recs[i]
+        R = Rotation.from_quat(r["q"]).as_matrix()
+        v = c.cat[r["pid"]][0]
+        m = (v.max(0) + v.min(0)) / 2
+        ax = [int(np.abs(R[0][w]).argmax()) for w in (0, 1)]              # mesh axes lying along world x and y
+        s, pos = r["s"].copy(), r["pos"].copy()
+        old = pos + np.einsum("fij,fj->fi", R, r["s"] * m)
+        for w in (0, 1):
+            s[:, ax[w]] *= k[w]
+        d = np.array([0, (mid1 - mid0)[1], 0])
+        new = old + np.einsum("fij,j->fi", R @ R[0].T, d)
+        r.update(s=s, pos=new - np.einsum("fij,fj->fi", R, s * m), edited=True)
+    c.dirty = True
+    front = np.array([0, (mid1 - mid0)[1] - (hi[1] - lo[1]) / 2 * (k[1] - 1), 0])
+    buckle = c.pick("belt_buckle.001", lo=(-.03, -.12, .92), hi=(.03, -.08, .985))
+    c.rigid([i for i in buckle if i not in band], [], np.eye(3), front)
+    log.append(("belt", "loop x%.2f y%.2f" % tuple(k), "front", round(float(front[1]) * 1000, 1)))
 
 
 def b0(v, fs):
@@ -741,6 +778,7 @@ class Fitter:
         fit_arms(self.rig, self.told, self.tnew, P, S, info, log)
         Q = self.rig.pose(P, S, info)
         fit_pads(c, acts, P, Q, self.PT, self.QT, log)
+        fit_belt(c, acts, P, Q, self.bo, self.bn, log)
         finish_pads(c, acts, P, Q, self.bo, self.bn, log)
         c.write()
         return Q, [" ".join(str(float(x) if isinstance(x, np.floating) else x) for x in r) for r in log]
