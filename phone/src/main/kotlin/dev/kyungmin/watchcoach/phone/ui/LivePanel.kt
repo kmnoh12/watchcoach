@@ -39,8 +39,10 @@ class LiveLine(text: String, var tag: String?) {
     /** Aqua for a live or connected line, grey otherwise; the light theme has its own shades of both. */
     val color: Color get() {
         val palette = KTheme.viewerPalette
-        val set = argb ?: return palette.accent
-        return if (palette.isDark) Color(set) else if (set == KPalette.Dark.accent.toArgb()) palette.accent else palette.liveQuiet
+        val accent = if (palette.stageAccent == Color.Unspecified) palette.accent else palette.stageAccent
+        val quiet = if (palette.stageSoft == Color.Unspecified) palette.liveQuiet else palette.stageSoft
+        val set = argb ?: return accent
+        return if (palette.isDark) Color(set) else if (set == KPalette.Dark.accent.toArgb()) accent else quiet
     }
     /** Smaller text after the live count, e.g. "/10회". */
     var suffix by mutableStateOf("")

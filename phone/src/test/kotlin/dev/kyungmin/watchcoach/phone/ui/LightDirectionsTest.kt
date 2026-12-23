@@ -37,7 +37,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The light proposals on five screens: build/outputs/roborazzi/directions/<dark|now|a|b|b1|c>/<screen>.png.
+ * The light proposals on five screens: build/outputs/roborazzi/directions/<dark|now|a|b|bl|b1|c>/<screen>.png.
  * Needs local pictures in build/light-design/<a|b|c>/ (viewer.png, stats.png, thumbs/<id>.png); without them it is skipped.
  * Same sample data as ThemeComparisonTest.
  */
@@ -51,7 +51,7 @@ class LightDirectionsTest {
     private val today = LocalDate.now()
     private val now = System.currentTimeMillis()
     // "dark" and "now" are the app as it is, with its own pictures, for the side-by-side.
-    private val directions = listOf("dark" to KPalette.Dark, "now" to KPalette.Light, "a" to LightLine, "b1" to LightNeu, "b" to LightLift, "c" to LightStage)
+    private val directions = listOf("dark" to KPalette.Dark, "now" to KPalette.Light, "a" to LightLine, "b1" to LightNeu, "b" to LightLift, "bl" to LightLiftPale, "c" to LightStage)
 
     private fun image(context: Context, path: String, corner: Float = 0f): View = ImageView(context).apply {
         scaleType = ImageView.ScaleType.CENTER_CROP
@@ -64,6 +64,9 @@ class LightDirectionsTest {
         }
     }
 
+    /** B, B-1 and C share the dark-backdrop pictures; "bl" is B around a light 3D. */
+    private fun pictures(dir: String) = "build/light-design/" + when (dir) { "b", "b1" -> "c"; "bl" -> "b"; else -> dir }
+
     private fun shots(name: String, content: @Composable (String) -> Unit) {
         Assume.assumeTrue(File("build/light-design/a/viewer.png").exists())
         var current = "dark"
@@ -74,7 +77,7 @@ class LightDirectionsTest {
                 CompositionLocalProvider(LocalFigureStandIn provides { c: Context -> image(c, when (dir) {
                     "dark" -> "build/theme-viewer/stats_dark.png"
                     "now" -> "build/theme-viewer/stats_A.png"
-                    else -> "build/light-design/$dir/stats.png"
+                    else -> "${pictures(dir)}/stats.png"
                 }) }) {
                     content(dir)
                 }
@@ -108,7 +111,7 @@ class LightDirectionsTest {
         LibraryScreen(WorkoutData.catalog, LibraryActions({}, {}, {}), LibraryHistory(mapOf("flat_bench" to "60kg × 12")),
             mapOf("incline_bench" to 1), FavoriteUi(setOf("machine_fly")) {}) {
             if (dir == "dark" || dir == "now") ExercisePreviewView(context, it.id)
-            else image(context, "build/light-design/$dir/thumbs/${it.id}.png", 10f)
+            else image(context, "${pictures(dir)}/thumbs/${it.id}.png", 10f)
         }
     }
 
@@ -143,7 +146,7 @@ class LightDirectionsTest {
             image(context, when (dir) {
                 "dark" -> "build/theme-viewer/lat_dark.png"
                 "now" -> "build/theme-viewer/lat_A.png"
-                else -> "build/light-design/$dir/viewer.png"
+                else -> "${pictures(dir)}/viewer.png"
             })
         }
     }

@@ -51,8 +51,13 @@ val LightLine = Base.copy(
     viewer = Color(0xFFE9ECEF), statsFigure = Color(0xFFF4F6F7),
 )
 
+/** The 3D keeps the dark theme's own backdrop, so one set of list pictures serves both themes. */
+private val STAGE = Color(0xFF34322E)
+private fun KPalette.onDarkStage() = copy(viewer = STAGE, statsFigure = STAGE,
+    stageInk = KPalette.Dark.bone, stageSoft = Color(0xFFC3C9CF), stageAccent = KPalette.Dark.accent)
+
 /** B: white cards that stand a little above the white page on a soft neutral shadow. */
-val LightLift = Base.copy(
+val LightLiftPale = Base.copy(
     look = KLook.LIFT,
     surface = Color(0xFFFFFFFF), surfaceRaised = Color(0xFFF1F3F5), selected = Color(0xFFF0F2F4),
     hairline = Color(0xFFE9EBEE), divider = Color(0xFFEDEFF2), outline = Color(0xFFE4E7EA), outlineQuiet = Color(0xFFE4E7EA),
@@ -61,6 +66,9 @@ val LightLift = Base.copy(
     viewer = Color(0xFFDCE1E6), statsFigure = Color(0xFFF1F3F5),
 )
 
+/** B as proposed: the same, around a dark 3D. [LightLiftPale] stays only for the comparison. */
+val LightLift = LightLiftPale.onDarkStage()
+
 /** C: a white app around a dark stage: the 3D, the list pictures and the tab bar stay charcoal. */
 val LightStage = Base.copy(
     look = KLook.STAGE,
@@ -68,9 +76,7 @@ val LightStage = Base.copy(
     hairline = Color(0xFFE2E5E9), divider = Color(0xFFE9EBEE), outline = Color(0xFFDDE0E4), outlineQuiet = Color(0xFFDDE0E4),
     accentWash = Color(0xFF63D6DE), accentCard = Color(0xFFF3F4F6),
     navBar = Color(0xFF1B1E22), navPillTop = Color(0xFF63D6DE), navPillBottom = Color(0xFF63D6DE),
-    viewer = Color(0xFF34322E), statsFigure = Color(0xFF1C1F22),
-    stageInk = Color(0xFFF1F4F6), stageSoft = Color(0xFFC3C9CF), stageAccent = Color(0xFF63D6DE),
-)
+).onDarkStage()
 
 /** B-1: soft raised and pressed surfaces, all in the colour of the page itself. */
 private val Canvas = Color(0xFFEBEEF2)
@@ -82,8 +88,7 @@ val LightNeu = Base.copy(
     hairline = Color(0xFFDADFE6), divider = Color(0xFFDADFE6), outline = Color(0xFFD3D9E1), outlineQuiet = Color(0xFFD3D9E1),
     accentWash = Canvas, accentCard = Canvas, resultRaised = Canvas, resultCard = Canvas,
     navBar = Canvas, navPillTop = Color(0xFF63D6DE), navPillBottom = Color(0xFF63D6DE),
-    viewer = Canvas, statsFigure = Canvas,
-)
+).onDarkStage()
 
 private val MINT = Color(0xFF63D6DE)
 private const val NEU_LIGHT = 0xFFFFFFFF.toInt()
