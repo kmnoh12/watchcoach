@@ -41,7 +41,7 @@ class RoutineLibraryStoreTest {
         val current = WorkoutData.catalog.single { it.id == "flat_machine_bench_press" }
         val original = library()
         val oldItem = original.routines.single().exercises.single().copy(
-            exercise = current.copy(name = "플랫 머신", favorite = !current.favorite),
+            exercise = current.copy(name = "플랫 머신", muscles = "옛 표기", favorite = !current.favorite),
         )
         val routine = original.routines.single().copy(
             exercises = mutableListOf(oldItem, original.routines.single().exercises.single()),
@@ -49,7 +49,7 @@ class RoutineLibraryStoreTest {
         store.save(original.copy(routines = listOf(routine))).getOrThrow()
         val loaded = RoutineLibraryStore(file()).load().getOrThrow()!!
         val renamed = loaded.routines.single().exercises.first()
-        assertEquals(oldItem.copy(exercise = oldItem.exercise.copy(name = current.name)), renamed)
+        assertEquals(oldItem.copy(exercise = oldItem.exercise.copy(name = current.name, muscles = current.muscles)), renamed)
         assertEquals(original.routines.single().exercises.single(), loaded.routines.single().exercises.last())
         assertEquals(original.customExercises, loaded.customExercises)
         assertEquals(routine.id, loaded.routines.single().id)
@@ -62,6 +62,16 @@ class RoutineLibraryStoreTest {
         store.save(original).getOrThrow()
         assertEquals(original, RoutineLibraryStore(file()).load().getOrThrow())
         assertTrue(original.routines.all { it.lastPerformed == "기록 없음" })
+    }
+
+    @Test fun changedRestTiersLeaveSavedRestsAlone() {
+        val saved = listOf("power_clean" to 90, "standing_calf_raise" to 120, "thruster" to 75)
+        val store = RoutineLibraryStore(file())
+        store.load().getOrThrow()
+        store.save(RoutineLibrary(listOf(WorkoutRoutine("r", "루틴", "", "", saved.map { (id, rest) ->
+            RoutineExercise(WorkoutData.catalog.single { it.id == id }, mutableListOf(), rest) }.toMutableList())), emptyList())).getOrThrow()
+        val loaded = RoutineLibraryStore(file()).load().getOrThrow()!!.routines.single().exercises
+        assertEquals(saved, loaded.map { it.exercise.id to it.restSeconds })
     }
 
     @Test fun savedRestOverridesSurviveRestartAndWeightedDipDefinitionIsCorrected() {

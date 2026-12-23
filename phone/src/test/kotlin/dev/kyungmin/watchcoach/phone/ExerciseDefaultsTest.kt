@@ -26,6 +26,9 @@ class ExerciseDefaultsTest {
             "dumbbell_shoulder_press" to 90,
             "dumbbell_triceps_extension" to 90,
             "plank" to 90,
+            "power_clean" to 150, "hang_clean" to 150, "snatch" to 150, "thruster" to 150,
+            "overhead_squat" to 150, "push_press" to 150, "close_grip_bench_press" to 150,
+            "standing_calf_raise" to 90, "seated_calf_raise" to 90, "leg_press_calf_raise" to 90,
         )
         for ((id, seconds) in expectedByExercise) {
             val definition = WorkoutData.catalog.single { it.id == id }

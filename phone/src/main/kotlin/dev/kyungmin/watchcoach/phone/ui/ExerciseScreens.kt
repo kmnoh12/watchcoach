@@ -184,7 +184,9 @@ fun ExerciseRecordScreen(record: ExerciseRecordUi, back: () -> Unit, openInfo: (
         Spacer(Modifier.height(28.dp))
         Text("현재 기록", color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(12.dp))
-        MetricGrid(listOf("${record.performed}회" to "최대 반복", "${record.performed}회" to "총 반복"))
+        MetricGrid(if (record.hold) listOf(dev.kyungmin.watchcoach.core.HoldExercise.time(record.performed) to "누적 시간",
+            dev.kyungmin.watchcoach.core.HoldExercise.time(record.targetTotal) to "목표 시간")
+            else listOf("${record.performed}회" to "최대 반복", "${record.performed}회" to "총 반복"))
         if (record.recent.isNotEmpty()) {
             Spacer(Modifier.height(28.dp))
             Text("최근 기록", color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.Medium)
