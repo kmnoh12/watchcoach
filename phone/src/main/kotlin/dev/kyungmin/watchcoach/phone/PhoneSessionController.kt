@@ -96,6 +96,11 @@ class PhoneSessionController(private val store: SessionStore, private val send: 
                 require(group.size > 1) { "Cannot remove the last set" }
                 val removed = group.single { it.setIndex == edit.setIndex }
                 sets.remove(removed)
+                // An exercise that joined its superset midway may lose its only linked set. If the group fell apart then, the
+                // open sets of the exercises before it would never be offered again, so its finished sets hold the link.
+                if (removed.superset != null && group.none { it !== removed && it.superset != null } &&
+                    sets.any { !it.completed && it.superset == removed.superset && it.exerciseIndex < removed.exerciseIndex })
+                    group.last { it !== removed }.let { sets[sets.indexOf(it)] = it.copy(superset = removed.superset) }
                 if (before.exerciseIndex == edit.exerciseIndex) cursor = when {
                     cursor > edit.setIndex -> cursor - 1
                     cursor == edit.setIndex -> cursor.coerceAtMost(group.size - 2)
@@ -172,7 +177,12 @@ class PhoneSessionController(private val store: SessionStore, private val send: 
 
     fun receiveManual(payload: String, nowMs: Long): Result<ManualSetApplication> = runCatching {
         val command = ManualSetCommand.fromEnvelope(WireCodec.decode(payload))
-        val applied = store.applyManualSet(command, nowMs).getOrThrow()
+        val applied = store.applyManualSet(command, nowMs).getOrThrow().let { result ->
+            if (result.ack.status != ManualSetStatus.NO_SESSION || !store.isSessionClosed(command.sessionId) ||
+                !store.addToFinished(SetCompletionEvent(command.sessionId, command.exerciseId, command.setIndex, command.performedReps, 0, 0,
+                    SetRepSource.MANUAL, command.setId, command.attemptId, completedAtMs = nowMs), null)) result
+            else result.copy(ack = result.ack.copy(status = ManualSetStatus.APPLIED, currentRevision = 1, currentReps = command.performedReps))
+        }
         send(WearSync.PATH_MANUAL_ACK, applied.ack.encode(android.os.SystemClock.elapsedRealtime(), nowMs))
         if (applied.ack.status == ManualSetStatus.APPLIED && !applied.restStarted &&
             applied.snapshot?.plannedSets?.any { it.unilateral?.holdsRest == true } == true) resync().getOrThrow()
@@ -193,6 +203,7 @@ class PhoneSessionController(private val store: SessionStore, private val send: 
             if (completionId == null) fields[11].toLong() else 0L, setId = fields.getOrNull(17).orEmpty(), attemptId = fields.getOrNull(18).orEmpty(),
             firstSideDurationMs = fields.getOrNull(19)?.toLongOrNull()?.takeIf { it in 0..86_400_000L }, completedAtMs = nowMs)
         if (completionId != null && (store.hasCompletionReceipt(event.sessionId, completionId) || store.isSessionClosed(event.sessionId))) {
+            if (store.isSessionClosed(event.sessionId)) store.addToFinished(event.copy(repSource = SetRepSource.WATCH), fields[11].toLongOrNull())
             send(WearSync.PATH_SET_ACK, WearSync.setAck(event.sessionId, event.exerciseId, event.setIndex, completionId, event.setId, event.attemptId))
             return@runCatching null
         }

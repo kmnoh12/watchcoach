@@ -175,6 +175,10 @@ class PhoneWorkoutService : Service() {
             override fun run() {
                 if (stopIfIdle(SystemClock.elapsedRealtime())) return
                 val now = System.currentTimeMillis()
+                if (runCatching { sessionStore.takeClockMoved() }.getOrDefault(false)) {
+                    sessionController.resync()
+                    publishSessionChanged(this@PhoneWorkoutService)
+                }
                 sessionController.advanceRest(now)
                     .onSuccess { if (it != null) publishSessionChanged(this@PhoneWorkoutService) }
                     .onFailure { Log.e("WatchCoachEvent", "background rest transition failed", it) }

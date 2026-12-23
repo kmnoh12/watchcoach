@@ -81,4 +81,14 @@ class WorkoutLaunchRecoveryTest {
         assertNull(SessionStore(app).loadActive().getOrThrow())
         assertTrue(FinishedWorkoutStore(app).allEvidence().isEmpty())
     }
+
+    /** Up to Android 13 the system reports an app update with the same reason as a force stop. */
+    @Test fun anAppUpdateDuringTheWorkoutDoesNotDiscardIt() {
+        seed()
+        fun launch(exitAt: Long, now: Long) = WorkoutLaunchRecovery(app, updatedAtMs = { 5_400 }) { listOf(exit(REASON_USER_REQUESTED, exitAt)) }.recover(now).getOrThrow()
+        launch(5_000, 6_000)
+        assertEquals(12, SessionStore(app).loadActive().getOrThrow()!!.plannedSets[0].performedReps)
+        launch(400_000, 401_000)   // a real stop later still ends it
+        assertNull(SessionStore(app).loadActive().getOrThrow())
+    }
 }

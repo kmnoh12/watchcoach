@@ -136,4 +136,13 @@ class FinishLastEditTest {
             assertFalse(WorkoutTermination(app).pending())
         } finally { controller.pause().stop().destroy() }
     }
+
+    @Test fun typingTheSameNumberAgainWinsOverAnAnalysisThatArrivesMeanwhile() {
+        val typed = snapshot.copy(plannedSets = listOf(set(0, 12, true).copy(repSource = SetRepSource.MANUAL), set(1, null, false)))
+        val analysed = WorkoutSessionReducer.confirmReps(snapshot, "external_rotation", 0, 13, "set-0", "attempt-0")
+        assertEquals(13, analysed.plannedSets[0].performedReps)
+        val kept = reapplyUnsavedSetEdits(analysed, snapshot, typed)
+        assertEquals(12, kept.plannedSets[0].performedReps); assertEquals(SetRepSource.MANUAL, kept.plannedSets[0].repSource)
+        assertEquals(12, kept.performedReps["external_rotation"])
+    }
 }

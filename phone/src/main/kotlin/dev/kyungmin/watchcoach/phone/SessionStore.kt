@@ -9,7 +9,7 @@ import java.security.MessageDigest
 data class ManualSetApplication(val ack: ManualSetAck, val snapshot: WorkoutSnapshot?, val restStarted: Boolean = false)
 data class WatchWorkoutApplication(val ack: WatchWorkoutControlAck, val snapshot: WorkoutSnapshot?)
 
-class SessionStore(private val context: Context) {
+class SessionStore(private val context: Context, private val uptimeMs: () -> Long = android.os.SystemClock::elapsedRealtime) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val capturePrefs = context.getSharedPreferences("calibration-captures", Context.MODE_PRIVATE)
 
@@ -18,6 +18,7 @@ class SessionStore(private val context: Context) {
     /** Prevent an old Activity from overwriting a completion committed by a service. */
     fun saveActive(snapshot: WorkoutSnapshot): Boolean = synchronized(lock) {
         if (capturePrefs.getString("active", null) != null || isSessionClosed(snapshot.sessionId)) return@synchronized false
+        followClock() // A plan with times from before a clock change is then refused like any older revision.
         val revision = prefs.getLong(KEY_REVISION, 0)
         if (observedRevision != revision && (observedRevision != null || prefs.contains(KEY_ACTIVE_SNAPSHOT))) return@synchronized false
         commit(snapshot)
@@ -81,6 +82,7 @@ class SessionStore(private val context: Context) {
                 return result
             }
             if (capturePrefs.getString("active", null) != null) return@runCatching rejected(WatchWorkoutControlStatus.BUSY)
+            var editOrder: String? = null
             val next = when (command.action) {
                 WatchWorkoutAction.START_PREPARED -> {
                     if (current != null) return@runCatching rejected(WatchWorkoutControlStatus.BUSY)
@@ -91,61 +93,75 @@ class SessionStore(private val context: Context) {
                         command.planHash != offer.planHash) return@runCatching rejected(WatchWorkoutControlStatus.STALE)
                     StartCountdown.begin(WorkoutSnapshotCodec.decode(json.getString("snapshot")).copy(startedAtMs = nowMs), nowMs)
                 }
-                WatchWorkoutAction.REST_ADJUST, WatchWorkoutAction.REST_PAUSE, WatchWorkoutAction.REST_RESUME, WatchWorkoutAction.EDIT_SET -> {
-                    val editingCurrent = command.action == WatchWorkoutAction.EDIT_SET && command.which == "CURRENT"
-                    val requiredPhase = if (editingCurrent) WorkoutPhase.WORKING else WorkoutPhase.RESTING
-                    val restControl = command.action != WatchWorkoutAction.EDIT_SET
+                WatchWorkoutAction.EDIT_SET -> {
+                    if (current?.sessionId != command.sessionId) return@runCatching rejected(WatchWorkoutControlStatus.STALE)
+                    // What was typed belongs to its set, not to the moment: the rest may have run out, the phone may have
+                    // paused, and a set finished without a link delivers its count before the weight typed during it.
+                    val named = current.plannedSets.singleOrNull { command.setId.isNotEmpty() && it.setId == command.setId && it.attemptId == command.attemptId }
+                    val done = named?.takeIf { it.completed && command.which != "PREVIOUS" && command.weightKg != null }
+                    val target = WorkoutSessionReducer.nextPendingSet(current)
+                    val resting = current.phase == WorkoutPhase.RESTING || current.pausedRestRemainingMs > 0
+                    if (done == null && (target?.setId.orEmpty() != command.setId || target?.attemptId.orEmpty() != command.attemptId ||
+                            command.which == "CURRENT" && resting)) return@runCatching rejected(WatchWorkoutControlStatus.STALE)
+                    val previous = current.plannedSets.singleOrNull {
+                        SetIdentity.completionKey(current.sessionId, it) == current.lastCompletedSetKey && it.completed
+                    }
+                    // There is none in the countdown before the first set, or when it was deleted; the coming set can still be changed.
+                    if (command.which == "PREVIOUS" && previous == null) return@runCatching rejected(WatchWorkoutControlStatus.STALE)
+                    val edited = done ?: (if (command.which == "PREVIOUS") previous else target)
+                        ?: return@runCatching rejected(WatchWorkoutControlStatus.REJECTED)
+                    // Every tap on + or − is its own message; one that was lost arrives again after the later ones.
+                    val order = editOrder(current.sessionId)
+                    fun newer(field: String) = command.seq == 0L || command.seq > order.optLong("${edited.setId}:${edited.attemptId}:$field")
+                    val reps = command.reps.takeIf { it >= 0 && done == null && newer("reps") }
+                    val weightKg = command.weightKg?.takeIf { newer("weight") }
+                    if (reps == null && weightKg == null) return@runCatching rejected(WatchWorkoutControlStatus.DUPLICATE)
+                    if (command.seq > 0) {
+                        if (reps != null) order.put("${edited.setId}:${edited.attemptId}:reps", command.seq)
+                        if (weightKg != null) order.put("${edited.setId}:${edited.attemptId}:weight", command.seq)
+                    }
+                    editOrder = order.toString()
+                    val sets = current.plannedSets.map { set ->
+                        if (set !== edited) set else set.copy(
+                            weightKg = weightKg ?: set.weightKg,
+                            targetReps = if (!set.completed && reps != null) reps else set.targetReps,
+                            performedReps = if (set.completed && reps != null) reps else set.performedReps,
+                            repSource = if (set.completed && reps != null) SetRepSource.MANUAL else set.repSource,
+                            unilateral = if (set.completed && reps != null) set.unilateral?.withWatchReps(reps, SetRepSource.MANUAL) else set.unilateral)
+                    }
+                    current.copy(plannedSets = sets, performedReps = if (!edited.completed || reps == null) current.performedReps else
+                        sets.filter { it.completed }.groupBy { it.exerciseId }
+                            .mapValues { (_, values) -> values.sumOf { it.performedReps ?: 0 } })
+                }
+                WatchWorkoutAction.REST_ADJUST, WatchWorkoutAction.REST_PAUSE, WatchWorkoutAction.REST_RESUME -> {
                     val resting = current?.phase == WorkoutPhase.RESTING || current?.let { it.paused && it.pausedRestRemainingMs > 0 } == true
                     // Rest expiry and a wrist pause can cross in transit. Apply that intent to the
                     // same next attempt instead of rejecting it just because the timer won the race.
-                    val boundaryPause = restControl && command.action in setOf(WatchWorkoutAction.REST_PAUSE, WatchWorkoutAction.REST_RESUME) &&
+                    val boundaryPause = command.action in setOf(WatchWorkoutAction.REST_PAUSE, WatchWorkoutAction.REST_RESUME) &&
                         current != null && current.restEndAtMs == 0L && current.pausedRestRemainingMs == 0L &&
                         current.phase in setOf(WorkoutPhase.WORKING, WorkoutPhase.PAUSED)
-                    if (current?.sessionId != command.sessionId || (if (restControl) !resting && !boundaryPause else current.phase != requiredPhase || current.paused))
+                    if (current?.sessionId != command.sessionId || !resting && !boundaryPause)
                         return@runCatching rejected(WatchWorkoutControlStatus.STALE)
-                    if (restControl && command.seq <= current.watchRestSeq) return@runCatching rejected(WatchWorkoutControlStatus.STALE)
+                    if (command.seq <= current.watchRestSeq) return@runCatching rejected(WatchWorkoutControlStatus.STALE)
                     val target = WorkoutSessionReducer.nextPendingSet(current)
                     // REST/SYNC identifies the next set, including an empty identity after the final set.
                     if (target?.setId.orEmpty() != command.setId || target?.attemptId.orEmpty() != command.attemptId)
                         return@runCatching rejected(WatchWorkoutControlStatus.STALE)
-                    val previous = current.plannedSets.singleOrNull {
-                        SetIdentity.completionKey(current.sessionId, it) == current.lastCompletedSetKey && it.completed
-                    }
-                    // There is none in the countdown before the first set, or when it was deleted; the timer and the coming set can still be changed.
-                    if (!restControl && command.which == "PREVIOUS" && previous == null) return@runCatching rejected(WatchWorkoutControlStatus.STALE)
-                    if (restControl) {
-                        val seconds = requireNotNull(command.restSeconds)
-                        // Watch rest changes are one-off: only the timer deadline below changes, never the sets' rest values.
-                        val sets = current.plannedSets
-                        val pause = command.action == WatchWorkoutAction.REST_PAUSE ||
-                            command.action == WatchWorkoutAction.REST_ADJUST && command.pausedRestRemainingMs != null
-                        val remaining = if (pause) (command.pausedRestRemainingMs ?: 0L).coerceIn(1, 1_800_000L) else 0L
-                        if (boundaryPause) current.copy(watchRestSeq = command.seq, paused = pause,
-                            phase = if (pause) WorkoutPhase.PAUSED else WorkoutPhase.WORKING,
-                            pausedSinceMs = if (pause) current.pausedSinceMs.takeIf { current.paused } ?: nowMs else 0,
-                            totalPausedMs = current.totalPausedMs + if (current.paused && !pause) (nowMs - current.pausedSinceMs).coerceAtLeast(0) else 0)
-                        else current.copy(plannedSets = sets, watchRestSeq = command.seq,
-                            restEndAtMs = if (pause) 0 else requireNotNull(command.restEndAtMs).coerceIn(0, nowMs + 1_800_000L),
-                            paused = pause, pausedRestRemainingMs = if (pause) remaining else 0,
-                            phase = if (pause) WorkoutPhase.PAUSED else WorkoutPhase.RESTING,
-                            pausedSinceMs = if (pause) current.pausedSinceMs.takeIf { current.paused } ?: nowMs else 0,
-                            totalPausedMs = current.totalPausedMs + if (current.paused && !pause) (nowMs - current.pausedSinceMs).coerceAtLeast(0) else 0)
-
-                    } else {
-                        val edited = if (command.which == "PREVIOUS") previous else target
-                            ?: return@runCatching rejected(WatchWorkoutControlStatus.REJECTED)
-                        val sets = current.plannedSets.map { set ->
-                            if (set !== edited) set else set.copy(
-                                weightKg = command.weightKg ?: set.weightKg,
-                                targetReps = if (!set.completed && command.reps >= 0) command.reps else set.targetReps,
-                                performedReps = if (set.completed && command.reps >= 0) command.reps else set.performedReps,
-                                repSource = if (set.completed && command.reps >= 0) SetRepSource.MANUAL else set.repSource,
-                                unilateral = if (set.completed && command.reps >= 0) set.unilateral?.withWatchReps(command.reps, SetRepSource.MANUAL) else set.unilateral)
-                        }
-                        current.copy(plannedSets = sets, performedReps = if (editingCurrent) current.performedReps else
-                            sets.filter { it.completed }.groupBy { it.exerciseId }
-                                .mapValues { (_, values) -> values.sumOf { it.performedReps ?: 0 } })
-                    }
+                    val seconds = requireNotNull(command.restSeconds)
+                    // Watch rest changes are one-off: only the timer deadline below changes, never the sets' rest values.
+                    val pause = command.action == WatchWorkoutAction.REST_PAUSE ||
+                        command.action == WatchWorkoutAction.REST_ADJUST && command.pausedRestRemainingMs != null
+                    val remaining = if (pause) (command.pausedRestRemainingMs ?: 0L).coerceIn(1, 1_800_000L) else 0L
+                    if (boundaryPause) current.copy(watchRestSeq = command.seq, paused = pause,
+                        phase = if (pause) WorkoutPhase.PAUSED else WorkoutPhase.WORKING,
+                        pausedSinceMs = if (pause) current.pausedSinceMs.takeIf { current.paused } ?: nowMs else 0,
+                        totalPausedMs = current.totalPausedMs + if (current.paused && !pause) (nowMs - current.pausedSinceMs).coerceAtLeast(0) else 0)
+                    else current.copy(watchRestSeq = command.seq,
+                        restEndAtMs = if (pause) 0 else requireNotNull(command.restEndAtMs).coerceIn(0, nowMs + 1_800_000L),
+                        paused = pause, pausedRestRemainingMs = if (pause) remaining else 0,
+                        phase = if (pause) WorkoutPhase.PAUSED else WorkoutPhase.RESTING,
+                        pausedSinceMs = if (pause) current.pausedSinceMs.takeIf { current.paused } ?: nowMs else 0,
+                        totalPausedMs = current.totalPausedMs + if (current.paused && !pause) (nowMs - current.pausedSinceMs).coerceAtLeast(0) else 0)
                 }
                 WatchWorkoutAction.COMPLETE_MANUAL_SET -> {
                     if (current?.sessionId != command.sessionId || current.paused || current.phase != WorkoutPhase.WORKING)
@@ -201,7 +217,7 @@ class SessionStore(private val context: Context) {
                 }
             }
             val result = answer(WatchWorkoutControlStatus.APPLIED, next)
-            check(commit(next, watchCommand = command, watchAck = result.ack))
+            check(commit(next, watchCommand = command, watchAck = result.ack, editOrder = editOrder))
             result.copy(snapshot = read())
         }
     }
@@ -403,6 +419,9 @@ class SessionStore(private val context: Context) {
         edit.commit().also { if (it) observedRevision = revision }
     }
 
+    /** A count the watch could only deliver after its workout was finished here; see [FinishedWorkoutStore.addLateCount]. */
+    fun addToFinished(event: SetCompletionEvent, countedAtMs: Long?): Boolean = FinishedWorkoutStore(context).addLateCount(event, countedAtMs)
+
     fun rememberCompletionReceipt(sessionId: String, completionId: String): Boolean = synchronized(lock) {
         prefs.edit().putString(KEY_RECEIPTS, receiptList(sessionId, completionId)).commit()
     }
@@ -422,8 +441,37 @@ class SessionStore(private val context: Context) {
         (prefs.getString(KEY_CLOSED_SESSIONS, "").orEmpty().lines().filter { it.isNotBlank() } + sessionId).distinct().takeLast(32).joinToString("\n")
 
     private fun read(): WorkoutSnapshot? {
+        followClock()
         observedRevision = prefs.getLong(KEY_REVISION, 0)
         return prefs.getString(KEY_ACTIVE_SNAPSHOT, null)?.let(WorkoutSnapshotCodec::decode)
+    }
+
+    /**
+     * The running workout keeps times of day. When the phone's clock is set forward or back meanwhile, they move along,
+     * or a rest would end at once or last for hours and a timed set would complete itself. The time since boot does not
+     * jump, so the difference between the two shows it; after a restart of the phone there is nothing to compare.
+     */
+    private fun followClock() {
+        val saved = prefs.getString(KEY_CLOCK, null)?.split(',')?.mapNotNull(String::toLongOrNull)?.takeIf { it.size == 2 } ?: return
+        val (boot, offset) = clock()
+        val moved = offset - saved[1]
+        if (boot < 0 || saved[0] != boot || kotlin.math.abs(moved) < CLOCK_JUMP_MS) return
+        val snapshot = prefs.getString(KEY_ACTIVE_SNAPSHOT, null)?.let { runCatching { WorkoutSnapshotCodec.decode(it) }.getOrNull() } ?: return
+        val seen = observedRevision
+        fun Long.along() = if (this <= 0L) this else (this + moved).coerceAtLeast(1L)
+        if (commit(snapshot.copy(startedAtMs = snapshot.startedAtMs.along(), restEndAtMs = snapshot.restEndAtMs.along(), pausedSinceMs = snapshot.pausedSinceMs.along(),
+                plannedSets = snapshot.plannedSets.map { set -> set.copy(workingStartedAtMs = set.workingStartedAtMs.along(),
+                    unilateral = set.unilateral?.let { it.copy(otherStartedAtMs = it.otherStartedAtMs?.along()) }) }))) clockMovedFor = snapshot.sessionId
+        observedRevision = seen // Whoever holds the plan from before has not seen this one.
+    }
+
+    private fun clock(): Pair<Long, Long> = android.provider.Settings.Global.getInt(context.contentResolver,
+        android.provider.Settings.Global.BOOT_COUNT, -1).toLong() to System.currentTimeMillis() - uptimeMs()
+
+    /** True once after the times moved with the clock: the screen and the watch still hold the old ones. */
+    fun takeClockMoved(): Boolean = synchronized(lock) {
+        val active = read()?.sessionId
+        (active != null && clockMovedFor == active).also { clockMovedFor = null }
     }
 
     private fun complete(current: WorkoutSnapshot, event: SetCompletionEvent, completionId: String? = null, pausedRestMs: Long? = null): SetCompletionResult {
@@ -439,7 +487,7 @@ class SessionStore(private val context: Context) {
     }
 
     private fun commit(incoming: WorkoutSnapshot, completionId: String? = null, manualCommand: ManualSetCommand? = null,
-        watchCommand: WatchWorkoutControl? = null, watchAck: WatchWorkoutControlAck? = null): Boolean {
+        watchCommand: WatchWorkoutControl? = null, watchAck: WatchWorkoutControlAck? = null, editOrder: String? = null): Boolean {
         val old = prefs.getString(KEY_ACTIVE_SNAPSHOT, null)?.let { runCatching { WorkoutSnapshotCodec.decode(it) }.getOrNull() }?.takeIf { it.sessionId == incoming.sessionId }
         val candidate = SetClock.prepare(incoming, old, System.currentTimeMillis(), ManualAutoFinishSetting.isEnabled(context), ExerciseHistoryStore(context).load())
         val changed = old?.let { it.restEndAtMs != candidate.restEndAtMs || it.paused != candidate.paused ||
@@ -455,17 +503,25 @@ class SessionStore(private val context: Context) {
             watchRestSeq = maxOf(old?.watchRestSeq ?: 0, candidate.watchRestSeq))
         val revision = prefs.getLong(KEY_REVISION, 0) + 1
         val edit = prefs.edit().putString(KEY_ACTIVE_SNAPSHOT, WorkoutSnapshotCodec.encode(snapshot)).putLong(KEY_REVISION, revision)
+        // Small corrections stay measured against the first value, so many of them still add up to a jump.
+        val (boot, offset) = clock()
+        val clockBase = prefs.getString(KEY_CLOCK, null)?.split(',')?.mapNotNull(String::toLongOrNull)
+        if (old == null || clockBase?.size != 2 || clockBase[0] != boot || kotlin.math.abs(offset - clockBase[1]) >= CLOCK_JUMP_MS)
+            edit.putString(KEY_CLOCK, "$boot,$offset")
         if (completionId != null) edit.putString(KEY_RECEIPTS, receiptList(snapshot.sessionId, completionId))
         if (watchCommand != null) {
             edit.putString(KEY_WATCH_CONTROLS, controlReceipts(watchCommand, requireNotNull(watchAck)))
             if (watchCommand.action == WatchWorkoutAction.START_PREPARED) edit.remove(KEY_PREPARED)
+            if (editOrder != null) edit.putString(KEY_EDIT_ORDER, editOrder)
         }
         val previous = prefs.getString(KEY_ACTIVE_SNAPSHOT, null)?.let { runCatching { WorkoutSnapshotCodec.decode(it) }.getOrNull() }
         if (previous != null && previous.sessionId != snapshot.sessionId) edit.putString(KEY_CLOSED_SESSIONS, closedList(previous.sessionId))
         val revisions = JSONObject()
         snapshot.plannedSets.forEach { set ->
+            // Deleting or adding an earlier set moves this one; its corrections move along, or an older count would pass as current.
             val old = previous?.takeIf { it.sessionId == snapshot.sessionId }?.plannedSets?.singleOrNull {
-                it.setId == set.setId && it.attemptId == set.attemptId && it.exerciseId == set.exerciseId && it.setIndex == set.setIndex
+                it.setId == set.setId && it.attemptId == set.attemptId && it.exerciseId == set.exerciseId &&
+                    (set.setId.isNotBlank() || it.setIndex == set.setIndex)
             }
             val before = old?.let(::manualRevision) ?: 0L
             val changed = old != null && old.unilateral != set.unilateral || set.repSource == SetRepSource.MANUAL && set.performedReps != null &&
@@ -487,6 +543,10 @@ class SessionStore(private val context: Context) {
         return edit.commit().also { if (it) { observedRevision = revision; runCatching { WorkoutTimeStore(context).record(snapshot, System.currentTimeMillis()) } } }
     }
 
+    /** The newest wrist edit applied to each set's count and weight in this session. */
+    private fun editOrder(sessionId: String): JSONObject = prefs.getString(KEY_EDIT_ORDER, null)
+        ?.let { runCatching { JSONObject(it) }.getOrNull() }?.takeIf { it.optString("session") == sessionId } ?: JSONObject().put("session", sessionId)
+
     private fun revisionKey(set: PlannedSetSnapshot) = SetIdentity.key(set.exerciseId, set.setIndex, set.setId, set.attemptId)
 
     private fun manualRevision(set: PlannedSetSnapshot): Long = JSONObject(prefs.getString(KEY_MANUAL_REVISIONS, "{}")!!)
@@ -506,6 +566,9 @@ class SessionStore(private val context: Context) {
 
     companion object {
         private val lock = WorkoutRuntimeLock.monitor
+        private var clockMovedFor: String? = null
+        private const val KEY_CLOCK = "clockBase"
+        private const val CLOCK_JUMP_MS = 2_000L
         internal const val PREFS_NAME = "workout-session"
         internal const val KEY_ACTIVE_SNAPSHOT = "activeSnapshot"
         private const val KEY_REVISION = "revision"
@@ -513,6 +576,7 @@ class SessionStore(private val context: Context) {
         private const val KEY_CLOSED_SESSIONS = "closedSessions"
         private const val KEY_MANUAL_REVISIONS = "manualRevisions"
         private const val KEY_MANUAL_RECEIPTS = "manualReceipts"
+        private const val KEY_EDIT_ORDER = "watchEditOrder"
         private const val KEY_PREPARED = "watchPreparedWorkout"
         private const val KEY_WATCH_CONTROLS = "watchControlReceipts"
     }

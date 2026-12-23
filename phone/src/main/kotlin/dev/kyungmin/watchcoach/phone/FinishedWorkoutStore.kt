@@ -73,7 +73,8 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         true
     }
 
-    fun finish(snapshot: WorkoutSnapshot, title: String, minutes: Int, usePounds: Boolean = false) = synchronized(lock) {
+    fun finish(active: WorkoutSnapshot, title: String, minutes: Int, usePounds: Boolean = false) = synchronized(lock) {
+        val snapshot = withFinishedArm(active)
         if (snapshot.plannedSets.none { it.completed }) return@synchronized
         val key = "session:${snapshot.sessionId}"
         val record = prefs.getString(key, null)?.let(::JSONObject) ?: JSONObject()
@@ -88,6 +89,48 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         check(prefs.edit().putString(key, record.toString()).remove(deletedKey(snapshot.sessionId)).commit()) { "Failed to save finished session" }
         WorkoutTimeStore(context).close(snapshot.sessionId, record.optLong("finishedAtMs", snapshot.startedAtMs + minutes * 60_000L + snapshot.totalPausedMs))
         project(key, record)
+    }
+
+    /** The arm that is done counts, also when the workout ends before the other one. */
+    private fun withFinishedArm(active: WorkoutSnapshot): WorkoutSnapshot =
+        active.plannedSets.filter { !it.completed && it.unilateral?.holdsRest == true }.fold(active) { snapshot, set ->
+            val at = snapshot.copy(exerciseIndex = set.exerciseIndex, setIndex = set.setIndex, phase = WorkoutPhase.WORKING, paused = false, pausedRestRemainingMs = 0)
+            when (val result = UnilateralSetReducer.apply(at, at.sessionId, set.setId, set.attemptId, UnilateralAction.FINISH_WATCH_SIDE_ONLY, nowMs())) {
+                is SetCompletionResult.Applied -> active.copy(plannedSets = result.snapshot.plannedSets, performedReps = result.snapshot.performedReps)
+                else -> snapshot
+            }
+        }
+
+    /**
+     * A count the watch made or the user typed on it before the workout ended here, arriving only now. A typed one
+     * ([SetRepSource.MANUAL]) also replaces a measured one; a measured one only fills a set that has none, and not when
+     * the watch went on with it after the finish ([countedAtMs]). True when the record holds this count now.
+     */
+    fun addLateCount(event: SetCompletionEvent, countedAtMs: Long?): Boolean = synchronized(lock) {
+        val key = "session:${event.sessionId}"
+        val record = prefs.getString(key, null)?.let(::JSONObject) ?: return@synchronized false
+        val manual = event.repSource == SetRepSource.MANUAL
+        val finishedAt = record.optLong("finishedAtMs", 0L).takeIf { it > 0L }
+        if (event.reps !in (if (manual) 0 else 1)..9_999 || event.setId.isBlank() ||
+            countedAtMs != null && finishedAt != null && countedAtMs > finishedAt + LATE_COUNT_SLACK_MS) return@synchronized false
+        val snapshot = decode(record)
+        val set = snapshot.plannedSets.singleOrNull { it.setId == event.setId && it.attemptId == event.attemptId && it.exerciseId == event.exerciseId }
+            ?.takeUnless(SetClock::isHold) ?: return@synchronized false
+        if (set.completed && set.performedReps == event.reps && set.repSource == event.repSource) return@synchronized true
+        if (set.completed && set.performedReps != null && (!manual || set.repSource == SetRepSource.MANUAL)) return@synchronized false
+        val sets = snapshot.plannedSets.map {
+            if (it !== set) it else it.copy(completed = true, performedReps = event.reps, repSource = event.repSource,
+                unilateral = it.unilateral?.let { side -> if (set.completed) side.withWatchReps(event.reps, event.repSource) else side.recorded(event.reps, event.repSource, null) })
+        }
+        val updated = snapshot.copy(plannedSets = sets, performedReps = sets.filter { it.completed }.groupBy { it.exerciseId }
+            .mapValues { (_, done) -> done.sumOf { it.performedReps ?: 0 } })
+        // The analysis of this set may have arrived first, while the set was still open in the record.
+        val confirmed = applyAnalyses(updated, SetAnalysisStore(context).readForSession(event.sessionId, allowLegacyScan = false).rows)
+        record.put("snapshot", WorkoutSnapshotCodec.encode(confirmed)).put("projected", false)
+        check(prefs.edit().putString(key, record.toString()).commit()) { "Failed to save a late count" }
+        project(key, record)
+        context.sendBroadcast(android.content.Intent(PhoneWorkoutService.ACTION_SESSION_CHANGED).setPackage(context.packageName).putExtra("recordsRecovered", true))
+        true
     }
 
     /**
@@ -162,15 +205,21 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
             .groupBy { it.exerciseId }.mapValues { (_, list) -> list.sumOf { it.performedReps ?: 0 } })
         record.put("snapshot", WorkoutSnapshotCodec.encode(updated)).put("projected", false)
         if (!prefs.edit().putString(key, record.toString()).commit()) return@synchronized false
-        WorkoutLogStore(context).remove { it.sessionId == sessionId }
+        // The list row is replaced by the projection; removing it first would hide the workout if the app died in between.
         ExerciseHistoryStore(context).removeSession(sessionId)
         project(key, record)
         true
     }
 
-    fun reconcile(sessionId: String, indexedOnly: Boolean = false) = synchronized(lock) {
-        val read = SetAnalysisStore(context).readForSession(sessionId, allowLegacyScan = !indexedOnly)
+    fun reconcile(sessionId: String) {
+        val read = SetAnalysisStore(context).readForSession(sessionId, allowLegacyScan = true)
+        // Never inside this store's lock: ending a workout takes the session's lock first and this one second.
         SessionStore(context).confirmReps(sessionId, read.rows).getOrThrow()
+        correct(sessionId, allowLegacyScan = true)
+    }
+
+    private fun correct(sessionId: String, allowLegacyScan: Boolean) = synchronized(lock) {
+        val read = SetAnalysisStore(context).readForSession(sessionId, allowLegacyScan)
         val key = "session:$sessionId"
         val record = prefs.getString(key, null)?.let(::JSONObject) ?: return@synchronized
         val previous = record.getString("snapshot")
@@ -181,6 +230,9 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         check(prefs.edit().putString(key, record.toString()).commit()) { "Failed to save corrected session" }
         project(key, record)
     }
+
+    /** A record whose list row or history was not written because the app died in between. */
+    fun hasInterrupted(): Boolean = prefs.all.any { (key, value) -> key.startsWith("session:") && (value as? String)?.contains("\"projected\":false") == true }
 
     /** Startup recovery runs on the listener's worker and touches only unprojected or changed sessions. */
     fun replay(): Int {
@@ -203,7 +255,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
                             record.put("analysisRevision", read.revision)
                             unchanged.putString(key, record.toString())
                             needsCommit = true
-                        } else reconcile(session, indexedOnly = true)
+                        } else correct(session, allowLegacyScan = false)
                         recovered++
                     }
                 }.onFailure { android.util.Log.e("WatchCoachEvent", "finished session recovery failed key=$key", it) }
@@ -336,6 +388,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
     companion object {
         private val lock = Any()
         private const val DELETED = "deleted:"
+        private const val LATE_COUNT_SLACK_MS = 5_000L
         private fun deletedKey(sessionId: String) = "$DELETED$sessionId"
         /**
          * Decoding is nearly the whole cost of a full read, and finished workouts rarely change. An entry holds everything

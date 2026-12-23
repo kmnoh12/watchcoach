@@ -19,6 +19,11 @@ class WatchCoachApplication : Application() {
             android.util.Log.e("WatchCoach", "Retired connection cleanup will retry on next launch", it)
         }
         OtaLocale.wrapper = { AppLanguage.wrap(it) }
+        // The watch listener does this too, but it never runs on a phone without a watch.
+        kotlin.concurrent.thread(isDaemon = true, name = "watchcoach-record-recovery") {
+            runCatching { FinishedWorkoutStore(this).let { if (it.hasInterrupted()) it.replay() } }
+                .onFailure { android.util.Log.e("WatchCoachEvent", "workout recording recovery failed", it) }
+        }
         OtaCoordinator.initialize(this, OtaConfig(OtaRole.PHONE, BuildConfig.UPDATE_MANIFEST_URL))
     }
 

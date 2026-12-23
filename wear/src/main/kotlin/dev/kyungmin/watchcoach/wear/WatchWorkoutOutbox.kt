@@ -44,9 +44,13 @@ class WatchWorkoutOutbox(context: Context) {
     }
     fun pending(): List<WatchWorkoutControl> = synchronized(lock) { read().filter { it.ack == null }.map { it.command } }
     fun latest(): PendingWatchWorkoutControl? = synchronized(lock) { read().lastOrNull() }
+    /** Quick taps are separate messages; the number tells the phone which one came last when some are sent again. */
+    fun nextEditSeq(sessionId: String): Long = synchronized(lock) {
+        (read().filter { it.command.sessionId == sessionId && it.command.action == WatchWorkoutAction.EDIT_SET }.maxOfOrNull { it.command.seq } ?: 0L) + 1
+    }
     /** The phone did not take the rest change [seq]. */
     fun restRefused(sessionId: String, seq: Long): Boolean = synchronized(lock) {
-        seq > 0 && read().any { it.command.sessionId == sessionId && it.command.seq == seq &&
+        seq > 0 && read().any { it.command.sessionId == sessionId && it.command.seq == seq && it.command.action != WatchWorkoutAction.EDIT_SET &&
             it.ack != null && it.ack.status !in setOf(WatchWorkoutControlStatus.APPLIED, WatchWorkoutControlStatus.DUPLICATE) }
     }
     fun acknowledge(ack: WatchWorkoutControlAck): Boolean = synchronized(lock) {
