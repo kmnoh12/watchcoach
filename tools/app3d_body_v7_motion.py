@@ -516,6 +516,37 @@ def bench_under_hips(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def set_hand(rig, S, info, s, wrist, elbow, fingers, palm):
+    """place an arm with its hand turned so the fingers point along `fingers` and the palm faces `palm` (f,3)"""
+    h, mid, index, pinky = (rig.P[rig.ni[n + s]] for n in ("hand_", "middle_01_", "index_01_", "pinky_01_"))
+
+    def frame(d, n):
+        d = nrm(d)
+        n = nrm(n - d * (n * d).sum(-1, keepdims=True))
+        return np.stack([d, n, np.cross(d, n)], -1)
+    n0 = np.cross(mid - h, pinky - index)
+    n0 = n0 * (1 if n0[0] * (1 if s == "l" else -1) < 0 else -1)          # at rest the palms face the body
+    R = frame(fingers, palm) @ frame(mid - h, n0).T
+    D = np.tile(np.eye(4), (len(S), 1, 1))
+    D[:, :3, :3], D[:, :3, 3] = R, wrist - R @ h
+    for j in rig.hand:
+        if rig.names[j].endswith("_" + s):
+            S[:, j] = D
+    info[s]["elbow"] = elbow
+    place_arm(rig, S, info, s, wrist=wrist)
+
+
+def arms_crossed(rig, c, acts, P, S, info):
+    """arms folded on the chest, carried by the trunk; they used to stick out and pass through the handles and pad"""
+    M = S[:, rig.ni["spine_03"]]
+    at = lambda p: M[:, :3, :3] @ np.asarray(p, float) + M[:, :3, 3]
+    way = lambda v: M[:, :3, :3] @ np.asarray(v, float)
+    for s, m, up in (("l", 1, 0), ("r", -1, .055)):
+        set_hand(rig, S, info, s, at([-.045 * m, -.25 - up * .6, 1.38 + up]), at([.21 * m, -.20 - up * .6, 1.33 + up * .5]),
+                 way([-m, .12, .55]), way([0, 1, 0]))
+    return P, S, info
+
+
 MOTIONS = {
     "pec_deck~m=reverse": start_late(.08),                                 # the arms start just clear of the chest pad
     "snatch": snatch_past_knees,
@@ -544,4 +575,5 @@ MOTIONS = {
     "reverse_wrist_curl": forearms_stay,
     "preacher_curl_dumbbell": preacher_arms,
     "rolling_triceps_extension": bench_under_hips,
+    "hyperextension": arms_crossed,
 }
