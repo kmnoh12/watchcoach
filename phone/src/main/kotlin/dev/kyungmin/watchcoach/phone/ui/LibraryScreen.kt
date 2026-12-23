@@ -1,5 +1,6 @@
 package dev.kyungmin.watchcoach.phone.ui
 
+import androidx.compose.ui.graphics.Color
 import android.view.View
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -340,12 +341,12 @@ private fun Tile(
     ) {
         Box(Modifier.size(size).clip(KShape.Panel).background(KColors.SurfaceRaised), contentAlignment = Alignment.Center) {
             AndroidView(factory = { thumbnail(exercise) }, modifier = Modifier.fillMaxSize())
-            if (count > 0) Box(Modifier.fillMaxSize().background(KColors.Bg.copy(alpha = 0.62f)), contentAlignment = Alignment.Center) {
-                KIcon(KIcon.Check, KColors.Accent, size = size * 0.5f)
-                if (count > 1) Text("×$count", color = KColors.Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+            if (count > 0) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.62f)), contentAlignment = Alignment.Center) {
+                KIcon(KIcon.Check, KColors.AccentFill, size = size * 0.5f)
+                if (count > 1) Text("×$count", color = KColors.AccentFill, fontSize = 11.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.align(Alignment.BottomEnd).padding(end = 5.dp, bottom = 2.dp).clearAndSetSemantics {})
             }
-            if (favorite) KIcon(KIcon.Heart, KColors.Accent, Modifier.align(Alignment.TopEnd).padding(4.dp), size = 12.dp, filled = true)
+            if (favorite) KIcon(KIcon.Heart, KColors.AccentFill, Modifier.align(Alignment.TopEnd).padding(4.dp), size = 12.dp, filled = true)
         }
         Column(Modifier.clearAndSetSemantics {}) {
             Spacer(Modifier.height(5.dp))

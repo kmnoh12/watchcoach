@@ -20,8 +20,8 @@ import dev.kyungmin.watchcoach.phone.WorkoutData
 @Composable
 fun WorkoutTempoScreen(id: String?, previous: WorkoutTempoSettings?, select: (String) -> Unit, back: () -> Unit,
     save: (WorkoutTempoSettings) -> Boolean) {
-    val colors = darkColorScheme(primary = KColors.Accent, background = KColors.Bg, surface = KColors.Surface,
-        onSurface = KColors.White, onBackground = KColors.White, onPrimary = KColors.OnAccent)
+    val colors = kColorScheme(darkColorScheme(primary = KColors.Accent, background = KColors.Bg, surface = KColors.Surface,
+        onSurface = KColors.White, onBackground = KColors.White, onPrimary = KColors.OnAccent))
     MaterialTheme(colorScheme = colors) {
         Column(Modifier.fillMaxSize().background(KColors.Bg).centeredContent().safeDrawingPadding().imePadding()
             .verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -61,7 +61,7 @@ fun WorkoutTempoScreen(id: String?, previous: WorkoutTempoSettings?, select: (St
                 SecondsField(interval, { interval = it }, "알림 사이 최소 간격 (초)")
                 Text("확인되지 않은 힘쓰는·복귀 시간은 알림에 쓰지 않습니다.", color = KColors.Muted, fontSize = 13.sp)
                 if (error) Text("시간 범위·연속 횟수·알림 간격을 확인해 주세요. 알림을 켜려면 시간 범위가 필요합니다.", color = KColors.Red)
-                Box(Modifier.fillMaxWidth().height(52.dp).clip(KShape.Control).background(KColors.Accent).pressable {
+                Box(Modifier.fillMaxWidth().height(52.dp).clip(KShape.Control).background(KColors.AccentFill).pressable {
                     error = runCatching {
                         val targets = ranges.mapNotNull { (metric, pair) ->
                             val from = pair.first.trim(); val until = pair.second.trim()

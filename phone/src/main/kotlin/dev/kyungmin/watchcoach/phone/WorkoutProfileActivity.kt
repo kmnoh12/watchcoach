@@ -42,8 +42,8 @@ class WorkoutProfileActivity : ComponentActivity() {
 
 @Composable
 internal fun WorkoutProfileTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = darkColorScheme(primary = KColors.Accent, background = KColors.Bg,
-        surface = KColors.Surface, onSurface = KColors.White), content = content)
+    MaterialTheme(colorScheme = dev.kyungmin.watchcoach.phone.ui.kColorScheme(darkColorScheme(primary = KColors.Accent, background = KColors.Bg,
+        surface = KColors.Surface, onSurface = KColors.White)), content = content)
 }
 
 @Composable

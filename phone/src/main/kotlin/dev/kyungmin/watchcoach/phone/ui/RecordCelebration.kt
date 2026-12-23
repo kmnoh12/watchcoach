@@ -65,7 +65,6 @@ data class RecordUi(
 data class RecordBannerUi(val id: Long, val record: RecordUi)
 
 private const val BANNER_VISIBLE_MS = 5_000L
-private val PREVIOUS_BAR = Color(0xFF3C3F43)
 
 /** Records in the order they matter: top weight first, estimates last. */
 @Composable
@@ -108,7 +107,7 @@ private fun HeaviestRecord(record: RecordUi, modifier: Modifier, compact: Boolea
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
         Column {
             Row(Modifier.height(area), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.width(46.dp).fillMaxHeight(previousShare).clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp)).background(PREVIOUS_BAR))
+                Box(Modifier.width(46.dp).fillMaxHeight(previousShare).clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp)).background(KColors.PreviousBar))
                 Box(Modifier.width(46.dp).fillMaxHeight(rise.value.coerceAtLeast(.001f)).clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp)).background(KColors.Sage))
             }
             Spacer(Modifier.height(6.dp))

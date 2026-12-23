@@ -254,13 +254,13 @@ fun RoutineDetailScreen(
                 .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 18.dp),
         ) {
             if (primaryLabel != null) {
-                RoutineButton(primaryLabel, primaryIcon, KColors.Accent, KColors.OnAccent, Modifier.weight(1f), actions.primary)
+                RoutineButton(primaryLabel, primaryIcon, KColors.AccentFill, KColors.OnAccent, Modifier.weight(1f), actions.primary)
                 Spacer(Modifier.width(12.dp))
             }
             RoutineButton(
                 "운동 추가",
                 KIcon.Plus,
-                if (addFilled) KColors.Accent else Color.Transparent,
+                if (addFilled) KColors.AccentFill else Color.Transparent,
                 if (addFilled) KColors.OnAccent else KColors.White,
                 Modifier.weight(1f),
                 actions.addExercise,
@@ -358,7 +358,7 @@ private fun RoutineButton(
             .height(66.dp)
             .clip(KShape.Control)
             .background(background)
-            .then(if (background == Color.Transparent) Modifier.border(0.5.dp, Color(0xFF3A3D41), KShape.Control) else Modifier)
+            .then(if (background == Color.Transparent) Modifier.border(0.5.dp, KColors.Outline, KShape.Control) else Modifier)
             .pressable(onClick),
         contentAlignment = Alignment.Center,
     ) {

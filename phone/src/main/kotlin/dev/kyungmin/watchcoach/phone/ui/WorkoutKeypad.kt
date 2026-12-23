@@ -92,7 +92,7 @@ fun WorkoutKeypad(
                 alreadyDone -> "완료"
                 else -> "$setName 완료"
             }
-            FootButton(go, KColors.Accent, KColors.OnAccent, Modifier.weight(2.4f), onGo, compact)
+            FootButton(go, KColors.AccentFill, KColors.OnAccent, Modifier.weight(2.4f), onGo, compact)
         }
     }
 }
@@ -169,7 +169,7 @@ private fun RowScope.Key(label: String, repeat: Boolean = false, onPress: () -> 
     var pressed by remember { mutableStateOf(false) }
     val scale = remember { Animatable(1f) }
     val fill by animateColorAsState(
-        if (pressed) KColors.Accent else KColors.Accent.copy(alpha = 0f),
+        if (pressed) KColors.AccentFill else KColors.AccentFill.copy(alpha = 0f),
         tween(if (pressed) 40 else 260),
         label = "key-fill",
     )

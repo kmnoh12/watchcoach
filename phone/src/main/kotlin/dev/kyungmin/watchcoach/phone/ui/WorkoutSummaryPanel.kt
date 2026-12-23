@@ -108,8 +108,8 @@ private fun HeartRateGraph(points: List<WorkoutHeartPoint>, start: Long, end: Lo
     Canvas(Modifier.fillMaxWidth().height(100.dp)) {
         val span = (end - start).coerceAtLeast(1)
         fun at(p: WorkoutHeartPoint) = Offset(((p.receivedAtMs - start).toDouble() / span * size.width).toFloat(), size.height * (1 - (p.bpm - 20) / 220f))
-        points.zipWithNext().forEach { (a, b) -> if (b.receivedAtMs - a.receivedAtMs <= 15_000) drawLine(Color(0xFFE26C72), at(a), at(b), strokeWidth = 3.dp.toPx()) }
-        points.forEach { drawCircle(Color(0xFFE26C72), 2.dp.toPx(), at(it)) }
+        points.zipWithNext().forEach { (a, b) -> if (b.receivedAtMs - a.receivedAtMs <= 15_000) drawLine(KColors.HeartLine, at(a), at(b), strokeWidth = 3.dp.toPx()) }
+        points.forEach { drawCircle(KColors.HeartLine, 2.dp.toPx(), at(it)) }
     }
 }
 

@@ -234,20 +234,20 @@ fun ActiveWorkoutScreen(
         current?.let { exercise ->
             Column(Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = 10.dp, end = if (short) 140.dp else 54.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(exercise.name, color = KColors.White, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                    Text(exercise.name, color = KColors.OnViewer, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     if (exercise.superset) {
                         Spacer(Modifier.width(6.dp))
-                        KIcon(KIcon.Link, KColors.Accent, size = 18.dp, contentDescription = "슈퍼세트")
+                        KIcon(KIcon.Link, KColors.OnViewerAccent, size = 18.dp, contentDescription = "슈퍼세트")
                     }
                 }
                 Text(
-                    exercise.muscles, color = KColors.Soft, fontSize = 12.sp, maxLines = 1,
+                    exercise.muscles, color = KColors.OnViewerSoft, fontSize = 12.sp, maxLines = 1,
                     modifier = Modifier.graphicsLayer { alpha = 1f - collapse() },
                 )
             }
             Box(Modifier.align(Alignment.TopEnd).size(44.dp).tapClickable { actions.onExerciseInfo(activeIndex) }, contentAlignment = Alignment.Center) {
-                KIcon(KIcon.Info, KColors.Soft, size = 20.dp, contentDescription = "${exercise.name} 정보")
+                KIcon(KIcon.Info, KColors.OnViewerSoft, size = 20.dp, contentDescription = "${exercise.name} 정보")
             }
             if (!model.isPreview) {
                 LivePanel(
@@ -828,7 +828,7 @@ private fun Cell(
 ) {
     val fill by animateColorAsState(
         when (editing) {
-            true -> KColors.Accent
+            true -> KColors.AccentFill
             false -> if (highlighted) KColors.AccentWash else KColors.Selected
             null -> androidx.compose.ui.graphics.Color.Transparent
         },

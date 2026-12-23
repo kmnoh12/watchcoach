@@ -1,5 +1,6 @@
 package dev.kyungmin.watchcoach.phone
 
+import androidx.compose.ui.graphics.toArgb
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
@@ -237,7 +238,7 @@ class MainActivity : ComponentActivity() {
         val usePounds: Boolean get() = poundExercises.isNotEmpty()
     }
 
-    private val bg = Color.rgb(0, 0, 0)
+    private val bg get() = KColors.Bg.toArgb()
     private val surface = Color.rgb(14, 14, 13)
     private val surfaceRaised = Color.rgb(28, 27, 25)
     private val white = Color.rgb(237, 232, 220)
@@ -568,6 +569,7 @@ class MainActivity : ComponentActivity() {
         lastWorkoutResult = restoreLastWorkoutResult()
         activeWorkout = restoreActiveWorkout()
         root = FrameLayout(this).apply { setBackgroundColor(bg) }
+        AppTheme.addListener(themeListener)
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             // Android 15+ draws edge-to-edge; keep every screen clear of both bars here
             // and consume the insets so nested Compose content doesn't pad twice.
@@ -693,7 +695,10 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
+    private val themeListener: () -> Unit = { root.setBackgroundColor(bg) }
+
     override fun onDestroy() {
+        AppTheme.removeListener(themeListener)
         if (::otaCoordinator.isInitialized) otaCoordinator.detach(this)
         statsFigureView?.destroyNow()
         statsFigureView = null
@@ -2280,7 +2285,7 @@ class MainActivity : ComponentActivity() {
 
     /** One body-figure WebView for the whole activity: tab switches only move it, so fast switching builds nothing. */
     private fun statsFigure(): Exercise3DView =
-        statsFigureView ?: Exercise3DView(this, "", "human_stats.html", android.graphics.Color.BLACK, keepAlive = true).also { statsFigureView = it }
+        statsFigureView ?: Exercise3DView(this, "", "human_stats.html", keepAlive = true).also { statsFigureView = it }
 
     private fun newRoutineExercise(exercise: ExerciseDefinition): RoutineExercise =
         ExerciseDefaults.newExercise(exercise, UserProfileStore(this).deviceProfile()?.profile,
@@ -3439,7 +3444,7 @@ class MainActivity : ComponentActivity() {
 
     private fun anatomyPlaceholder(heightDp: Int): View = FrameLayout(this).apply {
         minimumHeight = dp(heightDp)
-        background = rounded(Color.rgb(52, 50, 46), 20)
+        background = rounded(KColors.Viewer.toArgb(), 20)
         outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
         clipToOutline = true
     }
@@ -3480,7 +3485,7 @@ class MainActivity : ComponentActivity() {
                 else detailViewer(exercise.id)
             return view.apply {
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(heightDp))
-                background = rounded(Color.rgb(52, 50, 46), radiusDp)
+                background = rounded(KColors.Viewer.toArgb(), radiusDp)
                 outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
                 clipToOutline = true
                 contentDescription = "${exercise.name} 3D 동작"

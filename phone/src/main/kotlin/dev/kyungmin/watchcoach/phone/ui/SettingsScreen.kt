@@ -1,5 +1,6 @@
 package dev.kyungmin.watchcoach.phone.ui
 
+import dev.kyungmin.watchcoach.phone.ThemeChoice
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -44,6 +45,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -69,17 +71,21 @@ internal fun SettingsScreen(
     onManualAutoFinishChange: (Boolean) -> Boolean = { true },
     restSeconds: Map<RestMuscleGroup, Int> = emptyMap(),
     onRestClick: (RestMuscleGroup) -> Unit = {},
+    theme: ThemeChoice = ThemeChoice.DARK,
+    onThemeChange: (ThemeChoice) -> Boolean = { true },
     /** Each change callback returns whether the setting was saved; a refused save leaves the control where it was. */
     onProgressionChange: (ProgressionSettings) -> Boolean = { true },
 ) {
-    MaterialTheme(colorScheme = darkColorScheme(primary = KColors.Accent, onPrimary = KColors.OnAccent,
-        background = KColors.Bg, surface = KColors.Surface, onSurface = KColors.White, outline = KColors.Hairline)) {
+    MaterialTheme(colorScheme = kColorScheme(darkColorScheme(primary = KColors.Accent, onPrimary = KColors.OnAccent,
+        background = KColors.Bg, surface = KColors.Surface, onSurface = KColors.White, outline = KColors.Hairline))) {
         Column(Modifier.fillMaxSize().background(KColors.Bg).centeredContent().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = tapAction(actions.back)) { KIcon(KIcon.Back, KColors.White) }
                 Text("설정", color = KColors.White, fontSize = 28.sp, fontWeight = FontWeight.Medium)
             }
             Spacer(Modifier.height(28.dp))
+            ThemeSection(theme, onThemeChange)
+            Spacer(Modifier.height(16.dp))
             ProgressionSection(progression, onProgressionChange)
             Spacer(Modifier.height(16.dp))
             DefaultRestSection(restSeconds, onRestClick)
@@ -108,11 +114,30 @@ internal fun SettingsScreen(
     }
 }
 
-private val GROUP_BORDER = Color(0xFF3A3D41)
+@Composable
+private fun ThemeSection(choice: ThemeChoice, onChange: (ThemeChoice) -> Boolean) {
+    var current by remember { mutableStateOf(choice) }
+    Column(Modifier.fillMaxWidth().clip(KShape.Panel).border(0.5.dp, KColors.Outline, KShape.Panel).padding(16.dp)) {
+        Text("화면 테마", color = KColors.White, fontSize = 16.sp)
+        Text("바로 바뀌고, 진행 중인 운동은 그대로 이어짐", color = KColors.Soft, fontSize = 12.sp)
+        Spacer(Modifier.height(8.dp))
+        ThemeChoice.entries.forEach { option ->
+            val chosen = option == current
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { selected = chosen }
+                    .pressable { if (!chosen && onChange(option)) current = option },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(option.label, color = if (chosen) KColors.Accent else KColors.White, modifier = Modifier.weight(1f))
+                if (chosen) KIcon(KIcon.Check, KColors.Accent, size = 20.dp)
+            }
+        }
+    }
+}
 
 @Composable
 private fun DefaultRestSection(seconds: Map<RestMuscleGroup, Int>, onClick: (RestMuscleGroup) -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(KShape.Panel).border(0.5.dp, GROUP_BORDER, KShape.Panel).padding(16.dp)) {
+    Column(Modifier.fillMaxWidth().clip(KShape.Panel).border(0.5.dp, KColors.Outline, KShape.Panel).padding(16.dp)) {
         Text("기본 휴식 시간", color = KColors.White, fontSize = 16.sp)
         Text("아직 수행 기록이 없는 운동을 추가할 때 적용", color = KColors.Soft, fontSize = 12.sp)
         Spacer(Modifier.height(8.dp))
@@ -135,7 +160,7 @@ private fun DefaultRestSection(seconds: Map<RestMuscleGroup, Int>, onClick: (Res
 @Composable
 private fun PersonalizationSection(enabled: Boolean, onChange: (Boolean) -> Boolean) {
     var on by remember { mutableStateOf(enabled) }
-    Row(Modifier.fillMaxWidth().clip(KShape.Panel).border(0.5.dp, GROUP_BORDER, KShape.Panel).padding(16.dp),
+    Row(Modifier.fillMaxWidth().clip(KShape.Panel).border(0.5.dp, KColors.Outline, KShape.Panel).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("측정 보정 적용", color = KColors.White, fontSize = 16.sp)
@@ -150,7 +175,7 @@ private fun PersonalizationSection(enabled: Boolean, onChange: (Boolean) -> Bool
 @Composable
 private fun OneArmSection(enabled: Boolean, onChange: (Boolean) -> Boolean) {
     var on by remember { mutableStateOf(enabled) }
-    Row(Modifier.fillMaxWidth().clip(KShape.Panel).border(0.5.dp, GROUP_BORDER, KShape.Panel).padding(16.dp),
+    Row(Modifier.fillMaxWidth().clip(KShape.Panel).border(0.5.dp, KColors.Outline, KShape.Panel).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("원암 운동 한 손만 하기", color = KColors.White, fontSize = 16.sp)
@@ -165,7 +190,7 @@ private fun OneArmSection(enabled: Boolean, onChange: (Boolean) -> Boolean) {
 @Composable
 private fun ManualAutoFinishSection(enabled: Boolean, onChange: (Boolean) -> Boolean) {
     var on by remember { mutableStateOf(enabled) }
-    Row(Modifier.fillMaxWidth().clip(KShape.Panel).border(0.5.dp, GROUP_BORDER, KShape.Panel).padding(16.dp),
+    Row(Modifier.fillMaxWidth().clip(KShape.Panel).border(0.5.dp, KColors.Outline, KShape.Panel).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("수동 운동 자동 종료", color = KColors.White, fontSize = 16.sp)
@@ -188,7 +213,7 @@ private fun ProgressionSection(settings: ProgressionSettings, onChange: (Progres
         if (next.speed != current.speed) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         current = next
     }
-    Column(Modifier.fillMaxWidth().clip(KShape.Panel).border(0.5.dp, GROUP_BORDER, KShape.Panel).padding(16.dp)) {
+    Column(Modifier.fillMaxWidth().clip(KShape.Panel).border(0.5.dp, KColors.Outline, KShape.Panel).padding(16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("점진적 과부하 사용", color = KColors.White, fontSize = 16.sp)
@@ -222,7 +247,7 @@ internal fun SquareSwitch(on: Boolean, description: String, onChange: (Boolean) 
     val position by animateFloatAsState(if (on) 1f else 0f, tween(200), label = "switch")
     Box(
         Modifier.size(width = 44.dp, height = 26.dp).clip(KShape.Control)
-            .background(if (on) KColors.Accent else KColors.Hairline)
+            .background(if (on) KColors.AccentFill else KColors.Hairline)
             .tapToggleable(on, remember { MutableInteractionSource() }, indication = null, role = Role.Switch, onValueChange = onChange)
             .semantics { contentDescription = description },
     ) {
@@ -275,7 +300,7 @@ private fun ProgressionExample(speed: ProgressionSpeed) {
     Column(Modifier.fillMaxWidth().clip(KShape.Control).background(KColors.Surface).padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("예시", color = KColors.Soft, fontSize = 11.sp,
-                modifier = Modifier.border(0.5.dp, GROUP_BORDER, androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp))
+                modifier = Modifier.border(0.5.dp, KColors.Outline, androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp))
             Spacer(Modifier.width(6.dp))
             Text("벤치 프레스 · 목표 6~10회", color = KColors.Soft, fontSize = 12.sp)
         }

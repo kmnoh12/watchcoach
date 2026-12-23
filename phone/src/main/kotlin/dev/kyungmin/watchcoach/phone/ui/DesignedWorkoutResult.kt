@@ -52,6 +52,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.zIndex
 import androidx.core.content.ContextCompat
 import dev.kyungmin.watchcoach.phone.ResultImageExport
@@ -59,11 +60,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-internal val ResultMint = Color(0xFF63D6DE)
-internal val ResultBone = Color(0xFFF1F4F6)
-internal val ResultRaised = Color(0xFF242424)
-internal val ResultHair = Color(0xFF353535)
-internal val ResultMuted = Color(0xFF909090)
+/** The exported picture is always dark, so shared pictures look the same whatever theme the app is in. */
+private val LocalExportPalette = androidx.compose.runtime.compositionLocalOf<KPalette?> { null }
+private val resultPalette: KPalette @Composable get() = LocalExportPalette.current ?: KTheme.palette
+
+internal val ResultMint: Color @Composable get() = resultPalette.accent
+internal val ResultBone: Color @Composable get() = resultPalette.bone
+internal val ResultRaised: Color @Composable get() = resultPalette.resultRaised
+internal val ResultHair: Color @Composable get() = resultPalette.resultHair
+internal val ResultMuted: Color @Composable get() = resultPalette.resultMuted
 /** Same corner radius as the result screen's bottom buttons, for the card and the camera frame. */
 internal const val ResultCameraRadius = 10f
 /** Camera photo frame top, below the status bar, and the room the ratio tabs and shutter need under it (dp). */
@@ -148,7 +153,7 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
             }
         }
     }
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).centeredContent()) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(KColors.Bg).centeredContent()) {
         val photoCardWidth = minOf(maxWidth - 22.dp, maxOf(240.dp,
             (maxHeight - (ResultCameraTop + ResultCameraControls).dp) * (9f / 16f))).coerceAtLeast(1.dp)
         AndroidView(factory = { ResultCameraView(it, owner).also { v -> camera = v; v.onClosed = { cameraOpen = false; scope.launch { scroll.scrollTo(0) }; pull = 0f; armed = false; released = false }; v.onGallery = { gallery.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }; if (permission) v.bind() } },
@@ -156,12 +161,12 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
         Column(Modifier.fillMaxSize().zIndex(1f).nestedScroll(pullConnection)) {
             // The list stays put while the camera is up, so closing returns to the untouched top.
             Column(Modifier.weight(1f).verticalScroll(scroll, enabled = !cameraOpen)) {
-                Row(Modifier.fillMaxWidth().background(Color.Black).padding(horizontal = 16.dp).height(33.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("✕", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.tapClickable(onClick = back).padding(end = 16.dp))
-                    Text(listOfNotNull("저장됨", read?.date?.substringAfter("년 ")).joinToString(" · "), color = Color.White, fontSize = 14.sp,
+                Row(Modifier.fillMaxWidth().background(KColors.Bg).padding(horizontal = 16.dp).height(33.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("✕", color = KColors.Strong, fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.tapClickable(onClick = back).padding(end = 16.dp))
+                    Text(listOfNotNull("저장됨", read?.date?.substringAfter("년 ")).joinToString(" · "), color = KColors.Strong, fontSize = 14.sp,
                         maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     if (onMenu != null) Box(Modifier.offset(x = 11.dp).requiredSize(44.dp).tapClickable(onClick = onMenu), contentAlignment = Alignment.Center) {
-                        KIcon(KIcon.Dots, Color.White, size = 22.dp)
+                        KIcon(KIcon.Dots, KColors.Strong, size = 22.dp)
                     }
                 }
                 val fade = (scroll.value / (120f * density)).coerceIn(0f, 1f)
@@ -178,7 +183,7 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
                     }
                     PullHint(Modifier.align(Alignment.BottomCenter).padding(bottom = 15.dp), 1f - (pullShown / (30f * density)).coerceIn(0f, 1f))
                 }
-                Column(Modifier.fillMaxWidth().background(Color.Black).padding(horizontal = 16.dp)) {
+                Column(Modifier.fillMaxWidth().background(KColors.Bg).padding(horizontal = 16.dp)) {
                     Spacer(Modifier.height(18.dp))
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("${result.title} 완료", color = ResultBone, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -203,7 +208,7 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
                     if (readFailed) TextButton(onClick = tapAction { retry++ }) { Text("다시 시도", color = ResultMint) }
                 }
             }
-            Row(Modifier.fillMaxWidth().background(Color.Black).padding(16.dp, 12.dp, 16.dp, 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().background(KColors.Bg).padding(16.dp, 12.dp, 16.dp, 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ResultButton("내보내기", false, Modifier.width(110.dp)) { sheet = true }
                 ResultButton("확인", true, Modifier.weight(1f), action = done)
             }
@@ -230,19 +235,19 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
                 Text("내보내기", color = ResultBone, fontSize = 16.sp)
                 Text("닫기", color = ResultMuted, modifier = Modifier.tapClickable { sheet = false })
             }
-            Row(Modifier.padding(vertical = 10.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color.Black).padding(3.dp)) {
+            Row(Modifier.padding(vertical = 10.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(KColors.Bg).padding(3.dp)) {
                 listOf("요약형", "상세형").forEachIndexed { i, label ->
-                    Box(Modifier.weight(1f).clip(RoundedCornerShape(6.dp)).background(if (detailed == (i == 1)) Color(0xFF2D2F33) else Color.Black).tapClickable { detailed = i == 1 }.padding(7.dp), contentAlignment = Alignment.Center) { Text(label, color = ResultBone, fontSize = 13.sp) }
+                    Box(Modifier.weight(1f).clip(RoundedCornerShape(6.dp)).background(if (detailed == (i == 1)) KColors.Selected else KColors.Bg).tapClickable { detailed = i == 1 }.padding(7.dp), contentAlignment = Alignment.Center) { Text(label, color = ResultBone, fontSize = 13.sp) }
                 }
             }
-            read?.let { data ->
-                Column(Modifier.fillMaxWidth().drawWithContent { capture.record { this@drawWithContent.drawContent() }; drawContent() }.clip(RoundedCornerShape(14.dp)).background(Color(0xFF0A0A09)).padding(16.dp, 18.dp)) {
+            read?.let { data -> androidx.compose.runtime.CompositionLocalProvider(LocalExportPalette provides KPalette.Dark) {
+                Column(Modifier.fillMaxWidth().testTag("exportPicture").drawWithContent { capture.record { this@drawWithContent.drawContent() }; drawContent() }.clip(RoundedCornerShape(14.dp)).background(resultPalette.resultCard).padding(16.dp, 18.dp)) {
                     Text(data.date, color = ResultMuted, fontSize = 12.sp)
                     Text(data.title, color = ResultBone, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(12.dp)); ResultNumbers(data, true)
                     if (!detailed) {
                         val record = data.exercises.firstOrNull { e -> e.sets.any { it.record } }
-                        if (record != null) Column(Modifier.padding(vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0xFF0B2A2D)).padding(11.dp, 9.dp)) {
+                        if (record != null) Column(Modifier.padding(vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(resultPalette.accentCard).padding(11.dp, 9.dp)) {
                             Text("최고 기록", color = ResultMint, fontSize = 12.sp); Text("${record.name} ${record.sets.first { it.record }.today}", color = ResultBone, fontSize = 14.sp)
                         }
                         Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) { Text("종목", color = ResultMuted, fontSize = 11.sp); Text("최고 세트", color = ResultMuted, fontSize = 11.sp) }
@@ -259,7 +264,7 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
                         Text("WatchCoach", color = ResultBone, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
-            }
+            } }
             Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 ResultButton(if (exporting) "처리 중" else "공유", true, Modifier.weight(1f), 13) { export(true) }
                 ResultButton("사진에 저장", false, Modifier.weight(1f), 13) { export(false) }
@@ -298,15 +303,15 @@ private fun PullHint(modifier: Modifier, visible: Float) {
 
 @Composable
 internal fun ResultButton(label: String, mint: Boolean, modifier: Modifier = Modifier, font: Int = 15, action: () -> Unit) {
-    Box(modifier.clip(RoundedCornerShape(ResultCameraRadius.dp)).background(if (mint) ResultMint else ResultRaised).tapClickable(action).padding(horizontal = 12.dp, vertical = 13.dp), contentAlignment = Alignment.Center) {
-        Text(label, color = if (mint) Color(0xFF04140E) else ResultBone, fontSize = font.sp, fontWeight = FontWeight.SemiBold)
+    Box(modifier.clip(RoundedCornerShape(ResultCameraRadius.dp)).background(if (mint) KColors.AccentFill else ResultRaised).tapClickable(action).padding(horizontal = 12.dp, vertical = 13.dp), contentAlignment = Alignment.Center) {
+        Text(label, color = if (mint) KColors.OnAccent else ResultBone, fontSize = font.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
 @Composable
 internal fun MuscleProgressCard(data: ResultPresentation) {
     Column(Modifier.padding(top = 8.dp, bottom = 4.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp))
-        .background(Color(0xFF0B2A2D)).padding(13.dp, 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        .background(KColors.AccentCard).padding(13.dp, 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text("부위별 유효 세트 · 종목별 지난 기록과 비교", color = ResultMuted, fontSize = 12.sp)
         data.muscleLines.ifEmpty { listOf("부위 비교 자료 없음") }.forEach { line ->
             Text(line, color = ResultMint, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -394,7 +399,7 @@ private fun ResultHeartCard(data: ResultPresentation) {
         Spacer(Modifier.width(14.dp))
         Box(Modifier.weight(1.35f).fillMaxHeight(), contentAlignment = Alignment.Center) {
             if (data.heartPoints.size < 2) Text("그래프용 심박 데이터 부족", color = ResultMuted, fontSize = 11.sp)
-            else Canvas(Modifier.fillMaxSize()) {
+            else { val peakColor = ResultBone; val barColor = ResultMint.copy(alpha = .75f); Canvas(Modifier.fillMaxSize()) {
                 val pts = data.heartPoints
                 val t0 = pts.first().first; val span = (pts.last().first - t0).coerceAtLeast(1L)
                 val barW = 3.dp.toPx(); val step = barW * 2f
@@ -412,9 +417,9 @@ private fun ResultHeartCard(data: ResultPresentation) {
                     if (hi[i] == Int.MIN_VALUE) continue
                     val x = left + barW / 2f + i * step
                     val top = y(hi[i]); val bottom = maxOf(y(lo[i]), top + 0.1f)
-                    drawLine(if (i == peak) ResultBone else ResultMint.copy(alpha = .75f), Offset(x, top), Offset(x, bottom), strokeWidth = barW, cap = StrokeCap.Round)
+                    drawLine(if (i == peak) peakColor else barColor, Offset(x, top), Offset(x, bottom), strokeWidth = barW, cap = StrokeCap.Round)
                 }
-            }
+            } }
         }
     }
 }
@@ -463,9 +468,10 @@ internal fun ExerciseResultCard(exercise: ResultExercise, export: Boolean = fals
             }
             if (!export) {
                 val turn by animateFloatAsState(if (expanded) 180f else 0f, tween(240, easing = FastOutSlowInEasing), label = "chev")
+                val chevron = ResultMuted
                 Canvas(Modifier.padding(start = 10.dp).size(14.dp, 8.dp).graphicsLayer { rotationZ = turn }) {
                     val path = Path().apply { moveTo(1f * density, 1.5f * density); lineTo(7f * density, 6.5f * density); lineTo(13f * density, 1.5f * density) }
-                    drawPath(path, ResultMuted, style = Stroke(1.8f * density, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                    drawPath(path, chevron, style = Stroke(1.8f * density, cap = StrokeCap.Round, join = StrokeJoin.Round))
                 }
             }
         }
@@ -517,6 +523,7 @@ internal fun ExerciseResultCard(exercise: ResultExercise, export: Boolean = fals
     }
 }
 
+@Composable
 private fun resultSetText(value: String, unitSize: Int) = androidx.compose.ui.text.buildAnnotatedString {
     val units = Regex("kg|회|초|×")
     var at = 0

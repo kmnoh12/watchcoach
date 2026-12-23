@@ -95,7 +95,7 @@ internal fun StatsFatigue(ui: StatsUi) {
         update = { it.setFatigue(fatigue) },
         modifier = Modifier.fillMaxWidth().aspectRatio(1.43f).clip(KShape.Panel)
             .semantics { contentDescription = "근육 피로도 3D 인체, 두 모델을 각각 좌우로 회전" })
-    else Box(Modifier.fillMaxWidth().aspectRatio(1.43f).clip(KShape.Panel).background(Color.Black))
+    else Box(Modifier.fillMaxWidth().aspectRatio(1.43f).clip(KShape.Panel).background(KColors.StatsFigure))
     Text(if (top.isEmpty()) "모두 회복" else (if (step > 0) "회복 중 · " else "") + top,
         color = KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
@@ -200,7 +200,8 @@ internal fun StatsWeekChart(current: List<Double>, previous: List<Double>) {
             val now = current.mapIndexed { i, v -> Offset(x(i), y(v)) }
             drawPath(smooth(last), KColors.Faint.copy(alpha = 0.65f), style = Stroke(2f, cap = StrokeCap.Round))
             val area = smooth(now).apply { lineTo(now.last().x, y(0.0)); lineTo(now.first().x, y(0.0)); close() }
-            drawPath(area, Brush.verticalGradient(listOf(KColors.Accent.copy(alpha = 0.34f), Color.Transparent), 12f, 164f))
+            if (KTheme.palette.isDark) drawPath(area, Brush.verticalGradient(listOf(KColors.Accent.copy(alpha = 0.34f), Color.Transparent), 12f, 164f))
+            else drawPath(area, KColors.Accent.copy(alpha = 0.1f))
             drawPath(smooth(now), KColors.Accent, style = Stroke(2.6f, cap = StrokeCap.Round))
             drawCircle(KColors.Bg, 4.5f, now.last())
             drawCircle(KColors.Accent, 4.5f, now.last(), style = Stroke(2.4f))

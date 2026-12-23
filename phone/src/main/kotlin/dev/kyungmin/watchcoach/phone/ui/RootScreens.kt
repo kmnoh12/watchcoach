@@ -262,7 +262,7 @@ private fun TabBarBody(selected: Int, onSelect: (Int) -> Unit) {
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(horizontal = 14.dp, vertical = 12.dp)
             .clip(shape)
-            .background(Color(0xFF292B2E))
+            .background(KColors.NavBar)
             .padding(4.dp),
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth().height(48.dp)) {
@@ -293,12 +293,12 @@ private fun TabBarBody(selected: Int, onSelect: (Int) -> Unit) {
                     .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
                     .shadow(3.dp, KShape.Control, ambientColor = Color.Black, spotColor = Color.Black)
                     .clip(KShape.Control)
-                    .background(Brush.linearGradient(listOf(Color(0xFF7CE0E7), Color(0xFF4FC8D1)))),
+                    .background(Brush.linearGradient(listOf(KColors.NavPillTop, KColors.NavPillBottom))),
             )
             Row(Modifier.fillMaxSize()) {
                 NavItems.forEachIndexed { index, (icon, title) ->
                     val chosen = if (expansion != 0f) ((weight(index) - 1f) / expansion).coerceIn(0f, 1f) else if (index == target) 1f else 0f
-                    val tint = lerp(Color(0xFFF1F4F6), Color(0xFF04140E), chosen)
+                    val tint = lerp(KColors.Bone, KColors.OnAccent, chosen)
                     Row(
                         Modifier.weight(weight(index)).fillMaxHeight().testTag("nav-item-$index")
                             .graphicsLayer { if (index == selected) { scaleX = pressScale; scaleY = pressScale } },
@@ -398,7 +398,7 @@ fun HomeScreen(ui: HomeUi, running: RunningUi?, actions: HomeActions) {
                 Text("최근", color = KColors.Muted, fontSize = 13.sp)
                 KIcon(KIcon.Down, KColors.Muted, size = 14.dp)
             }
-            Box(Modifier.fillMaxWidth().height(1.5.dp).background(ROUTINE_DIVIDER))
+            Box(Modifier.fillMaxWidth().height(1.5.dp).background(KColors.Divider))
             ui.rows.forEach { row ->
                 RoutineRow(row, onClick = { actions.openRoutine(row.routine) }, onMenu = { actions.routineMenu(row.routine) },
                     onStart = if (running == null) ({ actions.startRoutine(row.routine) }) else null)
@@ -415,7 +415,7 @@ fun HomeScreen(ui: HomeUi, running: RunningUi?, actions: HomeActions) {
                 Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 12.dp)) {
                     // Each button is 10% smaller but keeps the centre of its original 52dp-high slot.
                     Box(Modifier.weight(1f).height(52.dp), contentAlignment = Alignment.Center) {
-                        ActionButton("자유운동", KColors.Accent, KColors.OnAccent, outlined = false, modifier = Modifier.fillMaxWidth(0.9f).height(47.dp), onClick = actions.freeWorkout)
+                        ActionButton("자유운동", KColors.AccentFill, KColors.OnAccent, outlined = false, modifier = Modifier.fillMaxWidth(0.9f).height(47.dp), onClick = actions.freeWorkout)
                     }
                     Spacer(Modifier.width(8.dp))
                     Box(Modifier.weight(1f).height(52.dp), contentAlignment = Alignment.Center) {
@@ -430,7 +430,6 @@ fun HomeScreen(ui: HomeUi, running: RunningUi?, actions: HomeActions) {
 }
 
 /** Brighter than KColors.Hairline so the routine list rows read as separate rows on the near-black home. */
-private val ROUTINE_DIVIDER = Color(0xFF2F3135)
 
 @Composable
 private fun WeekStrip(week: List<WeekDayUi>) {
@@ -475,7 +474,7 @@ private fun RestHero(row: RoutineRowUi2, onClick: () -> Unit) {
             .padding(horizontal = 16.dp)
             .fillMaxWidth()
             .clip(KShape.Control)
-            .border(0.5.dp, Color(0xFF363A3E), KShape.Control)
+            .border(0.5.dp, KColors.OutlineQuiet, KShape.Control)
             .pressable(onClick)
             .padding(start = 12.dp, top = 12.dp, end = 8.dp, bottom = 10.dp),
         verticalAlignment = Alignment.Bottom,
@@ -528,7 +527,7 @@ private fun RoutineRow(row: RoutineRowUi2, onClick: () -> Unit, onMenu: () -> Un
                 KIcon(KIcon.DotsVertical, KColors.Muted, size = 20.dp, contentDescription = "${row.routine.name} 메뉴")
             }
         }
-        Box(Modifier.fillMaxWidth().height(1.5.dp).background(ROUTINE_DIVIDER))
+        Box(Modifier.fillMaxWidth().height(1.5.dp).background(KColors.Divider))
     }
 }
 
@@ -548,7 +547,7 @@ private fun ActionButton(text: String, background: Color, content: Color, outlin
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(KShape.Control)
             .background(background)
-            .then(if (outlined) Modifier.border(0.5.dp, Color(0xFF3A3D41), KShape.Control) else Modifier)
+            .then(if (outlined) Modifier.border(0.5.dp, KColors.Outline, KShape.Control) else Modifier)
             .tapClickable(interactionSource = source, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

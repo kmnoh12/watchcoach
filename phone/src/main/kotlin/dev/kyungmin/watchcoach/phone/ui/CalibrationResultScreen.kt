@@ -163,7 +163,7 @@ private fun SelectionBar(count: Int, allSelected: Boolean, toggleAll: () -> Unit
 
 @Composable
 private fun Check(on: Boolean) {
-    Box(Modifier.size(22.dp).clip(KShape.Control).then(if (on) Modifier.background(KColors.Accent) else Modifier.border(1.5.dp, KColors.Faint, KShape.Control)),
+    Box(Modifier.size(22.dp).clip(KShape.Control).then(if (on) Modifier.background(KColors.AccentFill) else Modifier.border(1.5.dp, KColors.Faint, KShape.Control)),
         contentAlignment = Alignment.Center) {
         if (on) KIcon(KIcon.Check, KColors.OnAccent, size = 16.dp)
     }
