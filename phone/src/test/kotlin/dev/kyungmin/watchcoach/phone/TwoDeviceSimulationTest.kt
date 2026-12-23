@@ -122,7 +122,7 @@ class TwoDeviceSimulationTest {
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 
-    private companion object { val SEEDS = (1..24) + listOf(98, 101, 233, 2730, 2765) }
+    private companion object { val SEEDS = (1..24) + listOf(98, 101, 205, 233, 2730, 2765) }
 }
 
 /** The watch has its own storage although both apps live in one test process. */
@@ -481,6 +481,7 @@ private class TwoDevices(private val seed: Int) {
                 val outbox = Class.forName("dev.kyungmin.watchcoach.wear.ManualSetOutbox").getConstructor(Context::class.java).newInstance(watchContext)
                 val set = field(service, "setId") as String; val attempt = field(service, "attemptId") as String; val session = field(service, "sessionId") as String
                 if (outbox.javaClass.getMethod("latest", String::class.java, String::class.java, String::class.java).invoke(outbox, session, set, attempt) != null) return false
+                correcting = true   // a count typed on the wrist replaces the phone timer's estimate
                 watchCommand("MANUAL_SUBMIT") { putExtra("payload", WireCodec.encode(ManualSetCommand(java.util.UUID(random.nextLong(), random.nextLong()).toString(), session,
                     field(service, "exerciseId") as String, field(service, "setIndex") as Int, set, attempt, 5, 0, ManualSetOperation.COMPLETE)
                     .toEnvelope(android.os.SystemClock.elapsedRealtime(), now))) }

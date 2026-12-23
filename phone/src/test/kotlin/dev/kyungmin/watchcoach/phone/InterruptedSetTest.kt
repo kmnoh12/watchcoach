@@ -197,6 +197,19 @@ class InterruptedSetTest {
         }
     }
 
+    @Test fun aSetTakenBackDuringASupersetsRestIsNotPassedOverAfterUnlinking() {
+        seed(curl to 3, press to 2, done = 1) { resting(it).copy(setIndex = 1) }
+        onScreen { activity ->
+            fun chain() = call(activity, "toggleSupersetChain", (field(activity, "activeWorkout") as Any).let { field(it, "routine") }, 0, field(activity, "activeWorkout"))
+            chain()
+            assertEquals("$press-0", next()!!.setId)
+            actions(activity).onRemoveSet(0, 1)
+            actions(activity).onUndoRemoveSet()
+            chain()
+            assertEquals("$curl-1", next()!!.setId)
+        }
+    }
+
     @Test fun aSetTakenBackFollowsTheChainThatWasTappedSinceItsDeletion() {
         seed(curl to 3, press to 2)
         onScreen { activity ->
