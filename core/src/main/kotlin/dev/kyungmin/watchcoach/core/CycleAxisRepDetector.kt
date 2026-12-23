@@ -35,6 +35,7 @@ class CycleAxisRepDetector(
     /** A primed lateral raise must show real angular travel before a gyro peak can count as its first return. */
     private val requireOpeningRotation: Boolean = false,
     private val validateOpeningLift: Boolean = false,
+    private val validateResumedRaise: Boolean = false,
 ) {
     companion object {
         private const val MIN_SAMPLE_GAP_NS = 38_000_000L
@@ -199,6 +200,14 @@ class CycleAxisRepDetector(
                 while (q.isNotEmpty() && q.first().event.endTimestampNs <= cutoffNs) q.removeFirst()
             }
 
+            // After a long pause the kernels can switch axes and lock onto handling motion.
+            // Require the learned swing axis before resuming the set.
+            if (validateResumedRaise && prevPeak != null && consensusIntervals.size >= 3) {
+                val period = consensusIntervals.sorted()[consensusIntervals.size / 2]
+                if (selectedPeakNs - prevPeak >= 3 * period &&
+                    !phases[matched[matched.size / 2].first].repeatsRaise(prevPeak, selectedPeakNs, period)
+                ) continue
+            }
             val startNs = prevPeak ?: selected.event.startTimestampNs
             val durationMs = ((selectedPeakNs - startNs) / 1_000_000L).coerceAtLeast(0L)
             if (prevPeak != null) {
@@ -347,6 +356,39 @@ class CycleAxisRepDetector(
     private class Candidate(val score: Double, val peaksNs: LongArray, val amplitude: Double, val medianS: Double,
         val gyroSource: Boolean, val sign: Int) {
         var oppositeNs: LongArray = LongArray(0)
+    }
+
+    private fun repeatsRaise(previous: Long, peak: Long, period: Long): Boolean {
+        // Average around each peak to tolerate the phase offset of a few samples.
+        fun rotation(center: Long, radius: Long): DoubleArray {
+            val mean = DoubleArray(3)
+            var n = 0
+            for (i in count - 1 downTo 0) {
+                if (times[i] < center - radius) break
+                if (times[i] > center + radius) continue
+                for (axis in 0..2) mean[axis] += gyro[axis].data[i]
+                n++
+            }
+            if (n > 0) for (axis in 0..2) mean[axis] = mean[axis] / n
+            return mean
+        }
+        val reference = rotation(previous, period / 10)
+        fun projection(v: DoubleArray) = (0..2).sumOf { reference[it] * v[it] }
+        val power = projection(reference)
+        if (power < GYRO_AMPLITUDE_FLOOR * GYRO_AMPLITUDE_FLOOR) return true
+        // Re-locking can shift the peak by half a cycle. A strong, aligned peak
+        // already belongs to the learned axis. Otherwise look for a complete swing.
+        var lifted = false
+        for (step in 10 downTo 0) {
+            val v = rotation(peak - period * step / 10, period / 10)
+            val along = projection(v)
+            // Within 30 degrees of the previous axis, independent of wrist orientation.
+            if (along * along < 0.75 * power * v.sumOf { it * it }) continue
+            if (step == 0 && abs(along) >= 0.75 * power) return true
+            if (along <= -0.5 * power) lifted = true
+            if (lifted && along >= 0.5 * power) return true
+        }
+        return false
     }
 
     private fun windowStart(nowNs: Long): Int {
