@@ -44,7 +44,7 @@ enum class MotionFamily {
 
     fun supportsAlgorithm(id: String): Boolean = id == sharedAlgorithmId || id == legacyAlgorithmId ||
         (this == VERTICAL_PRESS_RETURN && id == "vertical-press-return-family-v1") ||
-        (this == FLEXION_EXTENSION && id == "flexion-extension-pose-v4") ||
+        (this == FLEXION_EXTENSION && id in setOf("flexion-extension-pose-v4", "flexion-extension-pose-v6")) ||
         (this == PRESS_RETURN && id in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6",
             "press-return-family-v7", "press-return-family-v9")) ||
         (this == PULL_RETURN && id in setOf("pull-return-family-v4", "pull-return-family-v6", "pull-return-family-v7")) ||
@@ -178,11 +178,19 @@ class ProfiledMotionRepDetector(
                 "cycle-axis-return-family-v18"
             family == MotionFamily.PRESS_RETURN && exerciseId == "machine_dip" ->
                 "press-return-family-v9"
+            family == MotionFamily.FLEXION_EXTENSION && exerciseId in SHORT_RETURN_EXTENSIONS -> "flexion-extension-pose-v6"
             else -> family.sharedAlgorithmId
         }
 
         /** Pull v7: a return that does not end in the set's own top-of-rep wrist pose waits for the next rep to count. */
         private val RETURN_POSE_PULLDOWNS = setOf("lat_pull_down", "one_arm_lat_pull_down")
+
+        /**
+         * Flexion-extension v6 also counts a deep rep that turns around short of the start ([ReturnToPoseRepDetector]).
+         * Only where recorded sets showed such reps merging (2026-10-17, 11-03, 12-22): elsewhere it gained no rep in the
+         * recordings, and handling the grip can look the same, so add an exercise only with a recorded set that needs it.
+         */
+        private val SHORT_RETURN_EXTENSIONS = setOf("machine_triceps_extension", "cable_pushdown", "rope_extension")
 
         private val BAR_PULL_UPS = setOf("pull_up", "weighted_pull_up", "neutral_grip_pull_up", "assisted_pull_up")
 
@@ -276,7 +284,8 @@ class ProfiledMotionRepDetector(
     private val recordedSetCue = RecordedSetCues.forExercise(profile.exerciseId)
 
     private val poseCounter = if (profile.family == MotionFamily.FLEXION_EXTENSION)
-        ReturnToPoseRepDetector(profile.minimumRepMs, pronationInvariant = profile.exerciseId in PRONATION_INVARIANT_POSES) else null
+        ReturnToPoseRepDetector(profile.minimumRepMs, pronationInvariant = profile.exerciseId in PRONATION_INVARIANT_POSES,
+            countShortReturns = algorithmId == "flexion-extension-pose-v6") else null
     private val verticalCounter = if (profile.family == MotionFamily.VERTICAL_PRESS_RETURN) VerticalPressRepDetector(profile) else null
     private val translationCounter = if (press == null && profile.family == MotionFamily.TRANSLATION_PRESS_RETURN)
         TranslationPressRepDetector(profile, rotateGravityByGyro = profile.exerciseId in GYRO_GRAVITY_PUSHDOWNS) else null
@@ -496,8 +505,9 @@ class ProfiledMotionRepDetector(
         }
         if (preparedWristReturn) fallbackCommitted = true // Never hand off a partially counted set.
         // After the bookkeeping above: overhead extension set-end still needs every rep.
-        recordedSetCue?.let { return event.copy(cueDelayMs = it.onRelease(sample.timestampNs)) }
-        return event.copy(cueDelayMs = cueScheduler.schedule(event, sample.timestampNs))
+        val cueDelayMs = recordedSetCue?.onRelease(sample.timestampNs) ?: cueScheduler.schedule(event, sample.timestampNs)
+        // A short return is reported after its stop: the cue is already due.
+        return event.copy(cueDelayMs = if (poseCounter?.lastReturnWasShort == true) 0L else cueDelayMs)
     }
 
     private fun addPreparedWristSample(sample: SensorSample): ProfiledMotionRepEvent? {

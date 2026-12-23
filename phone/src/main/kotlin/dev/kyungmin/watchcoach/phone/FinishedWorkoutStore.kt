@@ -10,7 +10,7 @@ import java.time.ZoneId
 internal data class RecordSetEdit(val weightKg: Double? = null, val reps: Int? = null)
 
 /** Durable finished sessions allow late native analysis and interrupted log writes to be replayed. */
-internal class FinishedWorkoutStore(private val context: Context) {
+internal class FinishedWorkoutStore(private val context: Context, private val nowMs: () -> Long = System::currentTimeMillis) {
     private val prefs = context.getSharedPreferences("finished-workouts", Context.MODE_PRIVATE)
 
     internal data class Evidence(val snapshot: WorkoutSnapshot, val title: String, val minutes: Int, val analysisRevision: Long, val finishedAtMs: Long = snapshot.startedAtMs + minutes * 60_000L + snapshot.totalPausedMs,
@@ -80,7 +80,7 @@ internal class FinishedWorkoutStore(private val context: Context) {
             .put("snapshot", WorkoutSnapshotCodec.encode(snapshot))
             .put("title", title).put("minutes", minutes).put("usePounds", usePounds)
             .put("epochDay", Instant.ofEpochMilli(snapshot.startedAtMs).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay())
-            .put("projected", false).put("finishedAtMs", System.currentTimeMillis())
+            .put("projected", false).put("finishedAtMs", finishTimeMs())
         val read = SetAnalysisStore(context).readForSession(snapshot.sessionId)
         val corrected = applyAnalyses(decode(record), read.rows)
         if (record.getString("snapshot") != WorkoutSnapshotCodec.encode(corrected)) record.put("projected", false)
@@ -88,6 +88,16 @@ internal class FinishedWorkoutStore(private val context: Context) {
         check(prefs.edit().putString(key, record.toString()).commit()) { "Failed to save finished session" }
         WorkoutTimeStore(context).close(snapshot.sessionId, record.optLong("finishedAtMs", snapshot.startedAtMs + minutes * 60_000L + snapshot.totalPausedMs))
         project(key, record)
+    }
+
+    /**
+     * A record finished up to the 5 kg move's time is read moved ([decode]), and the last moved record can carry exactly
+     * that time ([derivedUnifiedUntil]). So a workout finished after the move, but in its millisecond, takes the next one:
+     * otherwise its weights would be moved here and saved that way.
+     */
+    private fun finishTimeMs(): Long {
+        val now = nowMs()
+        return if (now == ExerciseHistoryStore(context).unifiedAtMs()) now + 1 else now
     }
 
     /** Deletes one finished session and everything projected from it (log row, exercise history). */

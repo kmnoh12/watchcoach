@@ -45,9 +45,22 @@ class EvidenceReuseTest {
         assertEquals(listOf("b"), FinishedWorkoutStore(app).allEvidence().map { it.snapshot.sessionId })
     }
 
+    /** Saved for good: a weight moved while finishing would stay moved. */
+    @Test fun aWorkoutFinishedInTheMillisecondOfTheMoveKeepsItsWeight() {
+        ExerciseHistoryStore(app).load()
+        val moved = ExerciseHistoryStore(app).unifiedAtMs()!!
+        for ((id, at) in listOf("same" to moved, "next" to moved + 1)) {
+            FinishedWorkoutStore(app) { at }.finish(snapshot(id, 8, 1_000), "하나", 10)
+            assertEquals(id, 42.0, evidence(id).snapshot.plannedSets.single().weightKg!!, 0.0)
+        }
+        FinishedWorkoutStore(app) { moved - 1 }.finish(snapshot("before", 8, 1_000), "하나", 10)
+        assertEquals(40.0, evidence("before").snapshot.plannedSets.single().weightKg!!, 0.0)
+    }
+
     @Test fun theFiveKiloMoveIsAppliedEvenIfTheRecordWasAlreadyRead() {
         ExerciseHistoryStore(app).load()
-        FinishedWorkoutStore(app).finish(snapshot("a", 8, 1_000), "하나", 10)
+        val moved = ExerciseHistoryStore(app).unifiedAtMs()!!
+        FinishedWorkoutStore(app) { moved }.finish(snapshot("a", 8, 1_000), "하나", 10)
         val history = app.getSharedPreferences("exercise-history", Context.MODE_PRIVATE)
         fun weight() = evidence("a").snapshot.plannedSets.single().weightKg
         history.edit().putLong("unified-5kg-v1-at", Long.MIN_VALUE).commit()

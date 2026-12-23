@@ -1,6 +1,7 @@
 package dev.kyungmin.watchcoach.core
 
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.acos
 import kotlin.math.exp
 import kotlin.math.max
@@ -15,6 +16,12 @@ internal class ReturnToPoseRepDetector(
     private val minimumRepMs: Long,
     /** Compare elevation from the forearm Y axis so pronation/supination around Y does not mask return to the starting angle. */
     private val pronationInvariant: Boolean = false,
+    /**
+     * Flexion-extension v6: a deep rep may stop short of the starting pose. On the pin triceps machine (2026-12-22)
+     * the reps swing about 130° and several returns turned around 24-31° from the start, so the fixed 20° never
+     * closed them and two reps merged into one. Such a return counts once it has stopped, see [closeShortReturn].
+     */
+    private val countShortReturns: Boolean = false,
 ) {
     private val filtered = DoubleArray(3)
     private val baselineSum = DoubleArray(3)
@@ -34,6 +41,17 @@ internal class ReturnToPoseRepDetector(
     private val gyroCov = DoubleArray(9)
     private val rotationAxis = DoubleArray(3)
     private var axisReady = false
+    /** Lowest tilt since the peak (to within [SHORT_RETURN_STILL]), and when it was reached. */
+    private var troughTilt = 0.0
+    private var troughNs = 0L
+    /** Furthest this cycle's gravity tilt strayed from its projection onto the set's own swing plane. */
+    private var offPlane = 0.0
+    /** Tilt where the last short return ended: the next rep is measured from there until the starting pose is reached. */
+    private var restTilt = 0.0
+
+    /** True when the latest event is a short return, reported after its stop was observed rather than on the way back. */
+    var lastReturnWasShort = false
+        private set
 
     val candidateStartNs: Long? get() = startNs.takeIf { it > 0L }
 
@@ -47,6 +65,7 @@ internal class ReturnToPoseRepDetector(
         gyroCov.fill(0.0)
         rotationAxis.fill(0.0)
         axisReady = false
+        lastReturnWasShort = false
         resetCycle()
     }
 
@@ -121,6 +140,7 @@ internal class ReturnToPoseRepDetector(
                 }
             }
         }
+        var stray = 0.0
         val tilt = if (pronationInvariant) {
             val uY = (filtered[1] / magnitude).coerceIn(-1.0, 1.0)
             val uR = sqrt((1.0 - uY * uY).coerceAtLeast(0.0))
@@ -142,7 +162,7 @@ internal class ReturnToPoseRepDetector(
                 val rpn = sqrt(rpx * rpx + rpy * rpy + rpz * rpz)
                 if (upn >= MIN_PLANE_PROJECTION && rpn >= MIN_PLANE_PROJECTION) {
                     val projTilt = acos(((upx * rpx + upy * rpy + upz * rpz) / (upn * rpn)).coerceIn(-1.0, 1.0))
-                    minOf(projTilt, rawTilt * MAX_PROJECTION_GAIN)
+                    minOf(projTilt, rawTilt * MAX_PROJECTION_GAIN).also { stray = abs(rawTilt - it) }
                 } else {
                     rawTilt
                 }
@@ -154,11 +174,13 @@ internal class ReturnToPoseRepDetector(
             if (tilt <= RETURN_TILT) waitForBottom = false
             return null
         }
-        if (tilt > RETURN_TILT && startNs == 0L) startNs = t
-        if (tilt > peakTilt) { peakTilt = tilt; peakNs = t }
+        if (tilt > restTilt + RETURN_TILT && startNs == 0L) startNs = t
+        if (tilt > peakTilt) { peakTilt = tilt; peakNs = t; troughTilt = tilt; troughNs = t }
+        if (tilt < troughTilt - SHORT_RETURN_STILL) { troughTilt = tilt; troughNs = t }
         peakGyro = max(peakGyro, norm(gyro))
-        if (tilt >= DEPARTURE_TILT) departed = true
-        if (tilt > RETURN_TILT) return null
+        if (startNs != 0L) offPlane = max(offPlane, stray)
+        if (tilt >= max(DEPARTURE_TILT, restTilt + DEPARTURE_TILT - RETURN_TILT)) departed = true
+        if (tilt > RETURN_TILT) return if (countShortReturns) closeShortReturn(t) else null
 
         val durationMs = if (startNs == 0L) 0L else (t - startNs) / 1_000_000L
         val event = if (departed && durationMs >= minimumRepMs) {
@@ -166,11 +188,38 @@ internal class ReturnToPoseRepDetector(
                 // Internal excursion score only; this is not an accuracy probability.
                 (peakTilt / (PI / 2)).coerceIn(0.0, 1.0))
         } else null
+        lastReturnWasShort = false
         resetCycle()
         return event
     }
 
+    /**
+     * The 60°/20° hysteresis asks the smallest accepted rep to come back two thirds of its swing. A deeper rep that
+     * came back the same share and then got no closer for [SHORT_RETURN_SETTLE_NS] (it turned around or it rests
+     * there) has ended too. A return still on its way down keeps the ordinary 20° crossing and its timing.
+     *
+     * Putting the handle down or turning the wrist can also come two thirds of the way back, but it leaves the plane the
+     * set swings in. On the recorded sets up to 2026-12-22 the real short returns strayed up to 25° from it (all but one
+     * rep at most 21°) and 99% of 922 ordinary reps at most 17°; the handling motions that came back this far strayed
+     * 28° or more, except one slow in-plane one at 17°. The margin is thin, so this guard supports the short exercise
+     * list that uses short returns; it does not replace it. A refused return merges with the next rep, as before v6.
+     */
+    private fun closeShortReturn(t: Long): ProfiledMotionRepEvent? {
+        if (offPlane > SHORT_RETURN_MAX_OFF_PLANE) return null
+        if (!departed || troughTilt > peakTilt * RETURN_TILT / DEPARTURE_TILT || t - troughNs < SHORT_RETURN_SETTLE_NS) return null
+        val durationMs = (troughNs - startNs) / 1_000_000L
+        if (startNs == 0L || durationMs < minimumRepMs) return null
+        val event = ProfiledMotionRepEvent(startNs, peakNs, troughNs, durationMs, peakGyro, peakTilt * 2.0, 0.0,
+            (peakTilt / (PI / 2)).coerceIn(0.0, 1.0))
+        val rest = troughTilt
+        resetCycle()
+        restTilt = rest
+        lastReturnWasShort = true
+        return event
+    }
+
     private fun resetCycle() {
+        troughTilt = 0.0; troughNs = 0L; restTilt = 0.0; offPlane = 0.0
         departed = false; startNs = 0L; peakNs = 0L; peakTilt = 0.0; peakGyro = 0.0
     }
 
@@ -180,6 +229,10 @@ internal class ReturnToPoseRepDetector(
         private const val BASELINE_SAMPLES = 10
         private const val DEPARTURE_TILT = PI / 3
         private const val RETURN_TILT = PI / 9
+        private const val SHORT_RETURN_SETTLE_NS = 300_000_000L
+        /** Getting closer by less than 1° is the filter settling or a resting hand, not the return going on. */
+        private const val SHORT_RETURN_STILL = PI / 180
+        private const val SHORT_RETURN_MAX_OFF_PLANE = 24.0 * PI / 180
         private const val AXIS_GYRO_FLOOR = 0.25
         private const val AXIS_MEMORY_TAU_S = 3.0
         private const val MIN_PLANE_PROJECTION = 0.40
