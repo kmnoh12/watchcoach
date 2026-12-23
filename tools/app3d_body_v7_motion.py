@@ -467,7 +467,9 @@ def level_on_mat(rig, c, acts, P, S, info):
     angle = np.arctan2(front[:, 2] - toes[:, 2], toes[:, 1] - front[:, 1])
     R = rodrigues(np.outer(angle, [1., 0, 0]))
     D = about(R, front)
-    D[:, 2, 3] += .009 - front[:, 2]  # allow 3 mm of compression on the 12 mm mat
+    # Pitch can move the lowest point to a fingertip. Limit compression anywhere to 4 mm.
+    low = (Q @ R[:, 2, :, None]).min(axis=1)[:, 0] + D[:, 2, 3]
+    D[:, 2, 3] += np.maximum(.009 - front[:, 2], .008 - low)
     S[:] = D[:, None] @ S
     for side in "lr":
         arm = info[side]
@@ -661,7 +663,7 @@ MOTIONS = {
     "diamond_push_up": both(hands_back(.14), toes_tucked, level_on_mat),
     "decline_push_up": hands_back(.12),
     "incline_push_up": toes_tucked,
-    "plank": toes_tucked,
+    "plank": both(toes_tucked, level_on_mat),
     "wrist_curl": forearms_stay,
     "reverse_wrist_curl": forearms_stay,
     "preacher_curl_dumbbell": preacher_arms,
