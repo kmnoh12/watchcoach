@@ -113,9 +113,9 @@ class PhoneSessionController(private val store: SessionStore, private val send: 
                 val restored = if (beside == null) edit.set
                     else edit.set.copy(superset = beside.superset.takeIf { !edit.set.completed || it == edit.set.superset })
                 sets.add(insertAt, if (edit.wasNext && edit.wasWorking) restored.interrupted() else restored)
-                // As for a copy: a rest can go on with the restored set, a set being done keeps its place.
-                val resting = before.restEndAtMs > 0L || before.pausedRestRemainingMs > 0L
-                if (before.exerciseIndex == edit.set.exerciseIndex && (cursor > index || cursor == index && !resting)) cursor++
+                // Rounds come back to an open linked set, so during a rest the cursor must not end up behind it.
+                val ahead = restored.superset != null && !restored.completed && (before.restEndAtMs > 0L || before.pausedRestRemainingMs > 0L)
+                if (before.exerciseIndex == edit.set.exerciseIndex && (cursor > index || cursor == index && !ahead)) cursor++
                 if (beside == null && edit.set.superset != null) sets.replaceAll {
                     if (it.superset == null && it.setId in edit.partners) it.copy(superset = edit.set.superset) else it
                 }
