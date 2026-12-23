@@ -4,7 +4,8 @@
 
 Runs after every equipment/pose step, which all keep working on the V5 body they were written for. Reads each clip's
 baked frames, takes the skeleton from them (tools/app3d_body_v7.py) and writes the same motion on V7 with the hands
-unchanged. --source reads the V5 clips from another finished bundle instead of converting in place.
+unchanged; supports and elbows are then fitted to it (tools/app3d_body_v7_contacts.py). With --source the bundle's own
+data folder must hold unfitted equipment. --source reads the V5 clips from another finished bundle instead of converting in place.
 """
 import argparse
 import json
@@ -16,14 +17,17 @@ os.environ.setdefault("VECLIB_MAXIMUM_THREADS", "2")
 import numpy as np
 
 from app3d_body_v7 import Rig, decode
+from app3d_body_v7_contacts import Fitter
 from build_app3d_v5 import pack_motion
 
-RIG = None
+RIG = FIT = None
 
 
-def setup(base):
-    global RIG
-    RIG = Rig(json.loads(Path(base).read_text()))
+def setup(base, data=None):
+    global RIG, FIT
+    b = json.loads(Path(base).read_text())
+    RIG = Rig(b)
+    FIT = Fitter(RIG, b, Path(data)) if data else None
 
 
 def convert(job):
@@ -32,10 +36,11 @@ def convert(job):
     if P.shape[1] != len(RIG.O):
         raise ValueError(f"{src.name}: {P.shape[1]} vertices, expected the V5 body ({len(RIG.O)})")
     S, info = RIG.skeleton(P)
-    blob, error = pack_motion(dict(acts=acts, frames=RIG.pose(P, S, info)), len(RIG.V))
+    Q, fitted = FIT(src.stem, acts, P, S, info)
+    blob, error = pack_motion(dict(acts=acts, frames=Q), len(RIG.V))
     dst.write_bytes(blob)
     return src.stem, dict(frames=len(acts), bones_mm=round(info["core_mm"], 3), pack_mm=round(error, 4),
-                          elbow_move_mm=round(max(info[s]["elbow_move_mm"] for s in "lr"), 2))
+                          elbow_move_mm=round(max(info[s]["elbow_move_mm"] for s in "lr"), 2), fitted=fitted)
 
 
 def view_centres(rig):
@@ -67,7 +72,7 @@ def main():
     ids = a.clips or [c["id"] for c in manifest["clips"]]
     out.mkdir(parents=True, exist_ok=True)
     jobs = [(str(src / f"{k}.bin"), str(out / f"{k}.bin")) for k in ids]
-    with Pool(a.workers, setup, (str(src / "base.json"),)) as pool:
+    with Pool(a.workers, setup, (str(src / "base.json"), str(a.bundle / "data"))) as pool:
         rows = dict(pool.imap_unordered(convert, jobs, 4))
     setup(src / "base.json")
     watch = json.loads((src / "watch.json").read_text())
