@@ -36,12 +36,13 @@ fun KIcon(
 ) {
     val spoken = if (contentDescription == null) Modifier
         else Modifier.semantics { this.contentDescription = contentDescription }
-    Canvas(modifier.size(size).then(spoken)) { drawKIcon(icon, tint, filled) }
+    val weight = when (KColors.Look) { KLook.LIFT, KLook.STAGE -> 2f; else -> 1.75f }
+    Canvas(modifier.size(size).then(spoken)) { drawKIcon(icon, tint, filled, weight) }
 }
 
-private fun DrawScope.drawKIcon(icon: KIcon, tint: Color, filled: Boolean) {
+private fun DrawScope.drawKIcon(icon: KIcon, tint: Color, filled: Boolean, weight: Float) {
     val s = size.width / 24f
-    val stroke = Stroke(width = 1.75f * s, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    val stroke = Stroke(width = weight * s, cap = StrokeCap.Round, join = StrokeJoin.Round)
     fun p(x: Float, y: Float) = Offset(x * s, y * s)
     fun line(x1: Float, y1: Float, x2: Float, y2: Float) = drawLine(tint, p(x1, y1), p(x2, y2), strokeWidth = stroke.width, cap = StrokeCap.Round)
     fun poly(vararg pts: Pair<Float, Float>, close: Boolean = false) {
@@ -55,6 +56,19 @@ private fun DrawScope.drawKIcon(icon: KIcon, tint: Color, filled: Boolean) {
         drawRoundRect(tint, p(x, y), Size(w * s, h * s), CornerRadius(r * s), style = stroke)
     fun circle(cx: Float, cy: Float, r: Float) = drawCircle(tint, r * s, p(cx, cy), style = stroke)
     fun dot(cx: Float, cy: Float, r: Float = 1.5f) = drawCircle(tint, r * s, p(cx, cy))
+
+    if (filled) when (icon) {
+        KIcon.Home -> { poly(4f to 11f, 12f to 4f, 20f to 11f, 17.5f to 9.5f, 17.5f to 20f, 6.5f to 20f, 6.5f to 9.5f, 4f to 11f, close = true); return }
+        KIcon.Records -> {
+            drawRoundRect(tint, p(3.2f, 4.7f), Size(17.6f * s, 16.1f * s), CornerRadius(2.6f * s))
+            line(8f, 3.5f, 8f, 5f); line(16f, 3.5f, 16f, 5f); return
+        }
+        KIcon.Stats -> {
+            listOf(6f to 13f, 12f to 6f, 18f to 10f).forEach { (x, y) -> drawRoundRect(tint, p(x - 2f, y - 1f), Size(4f * s, (21f - y) * s), CornerRadius(1f * s)) }
+            return
+        }
+        else -> Unit
+    }
 
     when (icon) {
         KIcon.Settings -> {

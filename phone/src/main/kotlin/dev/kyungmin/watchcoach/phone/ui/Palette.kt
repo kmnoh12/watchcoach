@@ -8,7 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 
 /** Every colour of the app's own screens. Small photo and preview tiles keep their own dark backdrop and are not in here. */
-class KPalette(
+data class KPalette(
     val isDark: Boolean,
     val bg: Color,
     val surface: Color,
@@ -50,7 +50,14 @@ class KPalette(
     val statsFigure: Color,
     val liveQuiet: Color,
     val scrim: Color,
+    /** Light-design proposals only (see LightDirections.kt); CURRENT keeps every screen as it is. */
+    val look: KLook = KLook.CURRENT,
+    val graphicColor: Color = Color.Unspecified,
+    val stageInk: Color = Color.Unspecified,
+    val stageSoft: Color = Color.Unspecified,
+    val stageAccent: Color = Color.Unspecified,
 ) {
+    val graphic get() = if (graphicColor == Color.Unspecified) accent else graphicColor
     companion object {
         /** The app as it has always been. */
         val Dark = KPalette(
@@ -168,6 +175,9 @@ object KColors {
     /** The lead colour as text, icon, line or bar. Brand aqua on black; a deeper teal on light, where aqua cannot be read. */
     val Accent get() = KTheme.palette.accent
     val Sage get() = Accent
+    /** Bars, chart lines and marks: needs 3:1, not the 4.5:1 of text. */
+    val Graphic get() = KTheme.palette.graphic
+    val Look get() = KTheme.palette.look
     /** Brand aqua as a filled button, cell or switch, always with [OnAccent] on top. */
     val AccentFill get() = KTheme.palette.accentFill
     val OnAccent get() = KTheme.palette.onAccent
@@ -206,9 +216,9 @@ object KColors {
     /** Behind the statistics body; on light it is the card itself. */
     val StatsFigure get() = KTheme.viewerPalette.statsFigure
     /** Text and icons over the 3D viewer. */
-    val OnViewer get() = KTheme.viewerPalette.bone
-    val OnViewerSoft get() = KTheme.viewerPalette.soft
-    val OnViewerAccent get() = KTheme.viewerPalette.accent
+    val OnViewer get() = KTheme.viewerPalette.let { if (it.stageInk == Color.Unspecified) it.bone else it.stageInk }
+    val OnViewerSoft get() = KTheme.viewerPalette.let { if (it.stageSoft == Color.Unspecified) it.soft else it.stageSoft }
+    val OnViewerAccent get() = KTheme.viewerPalette.let { if (it.stageAccent == Color.Unspecified) it.accent else it.stageAccent }
     /** Dims the screen behind a sheet or dialog. */
     val Scrim get() = KTheme.palette.scrim
 

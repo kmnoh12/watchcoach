@@ -393,7 +393,7 @@ private fun SearchBar(state: LibraryState, actions: LibraryActions) {
             KIcon(KIcon.Back, KColors.White, size = 28.dp, contentDescription = "뒤로")
         }
         Box(
-            Modifier.weight(1f).heightIn(min = 52.dp).clip(KShape.Control).background(KColors.SurfaceRaised).padding(horizontal = 16.dp),
+            Modifier.weight(1f).heightIn(min = 52.dp).kButton(KColors.SurfaceRaised).padding(horizontal = 16.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
             if (state.query.isEmpty()) Text("운동 검색", color = KColors.Muted, fontSize = 17.sp)
@@ -431,7 +431,9 @@ private fun BodyRail(values: List<String>, position: Float, modifier: Modifier, 
                 scroll.animateScrollTo((y - scroll.viewportSize / 2).roundToInt().coerceIn(0, scroll.maxValue), Motion.ui())
         }
     }
-    Box(modifier.background(KColors.Surface).verticalScroll(scroll)) {
+    Box(modifier.background(KColors.Surface)
+        .then(if (KColors.Look == KLook.LINE || KColors.Look == KLook.LIFT) Modifier.endRule(KColors.Hairline) else Modifier)
+        .verticalScroll(scroll)) {
         Column {
             values.forEachIndexed { index, body ->
                 val strength = if (position < 0f) 0f else (1f - abs(index - position)).coerceIn(0f, 1f)
@@ -439,7 +441,7 @@ private fun BodyRail(values: List<String>, position: Float, modifier: Modifier, 
                 val color = lerp(KColors.Soft, KColors.White, strength)
                 Box(
                     Modifier.fillMaxWidth().onSizeChanged { heights[index] = it.height }
-                        .background(lerp(KColors.Surface, KColors.Bg, strength))
+                        .background(lerp(KColors.Surface, if (KColors.Look == KLook.LINE || KColors.Look == KLook.LIFT) KColors.SurfaceRaised else KColors.Bg, strength))
                         .tapClickable(remember { MutableInteractionSource() }, null, role = Role.Tab) { onSelect(index) }
                         .semantics { selected = on },
                     contentAlignment = Alignment.Center,
@@ -456,7 +458,7 @@ private fun BodyRail(values: List<String>, position: Float, modifier: Modifier, 
         }
         if (position >= 0f && heights.size == values.size) Box(
             Modifier.offset { IntOffset(0, (marker - density.run { 13.dp.toPx() }).roundToInt()) }
-                .width(4.dp).height(26.dp).clip(RoundedCornerShape(topEnd = 3.dp, bottomEnd = 3.dp)).background(KColors.Accent),
+                .width(4.dp).height(26.dp).clip(RoundedCornerShape(topEnd = 3.dp, bottomEnd = 3.dp)).background(KColors.Graphic),
         )
     }
 }
@@ -483,7 +485,11 @@ private fun Chips(values: List<String>, position: Float, onSelect: (Int) -> Unit
     }
     Box(Modifier.fillMaxWidth().background(KColors.Bg).horizontalScroll(scroll).padding(horizontal = ContentStart - 4.dp, vertical = 6.dp)) {
         if (width > 0f) Box(Modifier.offset { IntOffset(x.roundToInt(), 0) }
-            .width(with(density) { width.toDp() }).height(36.dp).clip(CircleShape).background(KColors.Bone))
+            .width(with(density) { width.toDp() }).height(36.dp).clip(CircleShape).background(when (KColors.Look) {
+            KLook.LINE -> KColors.Selected
+            KLook.LIFT -> KColors.AccentFill
+            else -> KColors.Bone
+        }))
         Row {
             values.forEachIndexed { index, value ->
                 val strength = (1f - abs(index - position)).coerceIn(0f, 1f)
@@ -493,7 +499,7 @@ private fun Chips(values: List<String>, position: Float, onSelect: (Int) -> Unit
                         .tapClickable(remember { MutableInteractionSource() }, null, role = Role.Tab) { onSelect(index) }
                         .semantics { selected = index == selectedIndex }.heightIn(min = 36.dp).padding(horizontal = 13.dp),
                     contentAlignment = Alignment.Center,
-                ) { Text(value, color = lerp(KColors.Muted, KColors.Bg, strength), fontSize = 14.sp,
+                ) { Text(value, color = lerp(KColors.Muted, when (KColors.Look) { KLook.LINE -> KColors.Bone; KLook.LIFT -> KColors.OnAccent; else -> KColors.Bg }, strength), fontSize = 14.sp,
                     fontWeight = if (index == selectedIndex) FontWeight.Bold else FontWeight.Medium, maxLines = 1) }
             }
         }

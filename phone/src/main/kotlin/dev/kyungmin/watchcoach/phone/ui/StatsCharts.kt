@@ -102,7 +102,9 @@ internal fun StatsFatigue(ui: StatsUi) {
         update = { it.setFatigue(fatigue) },
         modifier = Modifier.fillMaxWidth().aspectRatio(1.43f).clip(KShape.Panel)
             .semantics { contentDescription = "근육 피로도 3D 인체, 두 모델을 각각 좌우로 회전" })
-    else Box(Modifier.fillMaxWidth().aspectRatio(1.43f).clip(KShape.Panel).background(KColors.StatsFigure))
+    else Box(Modifier.fillMaxWidth().aspectRatio(1.43f).clip(KShape.Panel).background(KColors.StatsFigure)) {
+        LocalFigureStandIn.current?.let { stand -> AndroidView(factory = stand, modifier = Modifier.fillMaxSize()) }
+    }
     Text(if (top.isEmpty()) "모두 회복" else (if (step > 0) "회복 중 · " else "") + top,
         color = KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
@@ -113,10 +115,10 @@ internal fun StatsFatigue(ui: StatsUi) {
         Column(Modifier.weight(1f)) {
             Slider(value = step.toFloat(), onValueChange = { move(it.roundToInt().coerceIn(-32, 32)) },
                 valueRange = -32f..32f, steps = 63,
-                colors = SliderDefaults.colors(thumbColor = KColors.Accent, activeTrackColor = KColors.Accent,
+                colors = SliderDefaults.colors(thumbColor = KColors.Graphic, activeTrackColor = KColors.Graphic,
                     inactiveTrackColor = KColors.Selected, activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
-                thumb = { SliderDefaults.Thumb(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, colors = SliderDefaults.colors(thumbColor = KColors.Accent), thumbSize = androidx.compose.ui.unit.DpSize(4.dp, 24.5.dp)) },
-                track = { state -> SliderDefaults.Track(state, Modifier.height(12.dp), colors = SliderDefaults.colors(thumbColor = KColors.Accent, activeTrackColor = KColors.Accent,
+                thumb = { SliderDefaults.Thumb(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, colors = SliderDefaults.colors(thumbColor = KColors.Graphic), thumbSize = androidx.compose.ui.unit.DpSize(4.dp, 24.5.dp)) },
+                track = { state -> SliderDefaults.Track(state, Modifier.height(12.dp), colors = SliderDefaults.colors(thumbColor = KColors.Graphic, activeTrackColor = KColors.Graphic,
                     inactiveTrackColor = KColors.Selected, activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent), thumbTrackGapSize = 3.dp) },
                 modifier = Modifier.fillMaxWidth().height(28.dp).semantics { contentDescription = "시각, 지금 기준 앞뒤 4일을 3시간 간격으로" })
             Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -208,10 +210,10 @@ internal fun StatsWeekChart(current: List<Double>, previous: List<Double>) {
             drawPath(smooth(last), KColors.Faint.copy(alpha = 0.65f), style = Stroke(2f, cap = StrokeCap.Round))
             val area = smooth(now).apply { lineTo(now.last().x, y(0.0)); lineTo(now.first().x, y(0.0)); close() }
             if (KTheme.palette.isDark) drawPath(area, Brush.verticalGradient(listOf(KColors.Accent.copy(alpha = 0.34f), Color.Transparent), 12f, 164f))
-            else drawPath(area, KColors.Accent.copy(alpha = 0.1f))
-            drawPath(smooth(now), KColors.Accent, style = Stroke(2.6f, cap = StrokeCap.Round))
+            else drawPath(area, KColors.Graphic.copy(alpha = 0.1f))
+            drawPath(smooth(now), KColors.Graphic, style = Stroke(2.6f, cap = StrokeCap.Round))
             drawCircle(KColors.Bg, 4.5f, now.last())
-            drawCircle(KColors.Accent, 4.5f, now.last(), style = Stroke(2.4f))
+            drawCircle(KColors.Graphic, 4.5f, now.last(), style = Stroke(2.4f))
         }
     }
 }
@@ -219,7 +221,7 @@ internal fun StatsWeekChart(current: List<Double>, previous: List<Double>) {
 @Composable
 internal fun StatsLegend(current: String, previous: String?) {
     Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        listOfNotNull(current to KColors.Accent, previous?.let { it to KColors.Faint }).forEach { (text, color) ->
+        listOfNotNull(current to KColors.Graphic, previous?.let { it to KColors.Faint }).forEach { (text, color) ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box(Modifier.size(14.dp, 3.dp).background(color, KShape.Control))
                 Text(text, color = KColors.Muted, fontSize = 12.sp)

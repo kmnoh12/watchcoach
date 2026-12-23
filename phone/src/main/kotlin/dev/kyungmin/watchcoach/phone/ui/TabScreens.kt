@@ -478,8 +478,8 @@ class StatsUi(
 
 @Composable
 private fun StatsPanel(title: String, content: @Composable () -> Unit) {
-    Spacer(Modifier.height(14.dp))
-    Column(Modifier.fillMaxWidth().clip(KShape.Panel).background(KColors.Surface).padding(14.dp)) {
+    if (KColors.Look == KLook.LINE) SectionBand(14.dp) else Spacer(Modifier.height(14.dp))
+    Column(Modifier.fillMaxWidth().kPanel(KShape.Panel).padding(horizontal = if (KColors.Look == KLook.LINE) 0.dp else 14.dp, vertical = 14.dp)) {
         Text(title, color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         content()
     }

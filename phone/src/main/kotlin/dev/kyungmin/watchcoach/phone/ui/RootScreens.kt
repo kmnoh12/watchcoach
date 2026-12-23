@@ -261,8 +261,10 @@ private fun TabBarBody(selected: Int, onSelect: (Int) -> Unit) {
             .centeredContent()
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(horizontal = 14.dp, vertical = 12.dp)
+            .then(if (KColors.Look == KLook.LIFT) Modifier.softShadow(10.dp) else Modifier)
             .clip(shape)
             .background(KColors.NavBar)
+            .then(if (KColors.Look == KLook.LINE) Modifier.border(1.dp, KColors.Outline, shape) else Modifier)
             .padding(4.dp),
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth().height(48.dp)) {
@@ -291,14 +293,17 @@ private fun TabBarBody(selected: Int, onSelect: (Int) -> Unit) {
                     .width(with(density) { thumbWidth.toDp() })
                     .height(45.3.dp)
                     .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
-                    .shadow(3.dp, KShape.Control, ambientColor = Color.Black, spotColor = Color.Black)
+                    .then(if (KColors.Look == KLook.CURRENT) Modifier.shadow(3.dp, KShape.Control, ambientColor = Color.Black, spotColor = Color.Black) else Modifier)
                     .clip(KShape.Control)
                     .background(Brush.linearGradient(listOf(KColors.NavPillTop, KColors.NavPillBottom))),
             )
             Row(Modifier.fillMaxSize()) {
                 NavItems.forEachIndexed { index, (icon, title) ->
                     val chosen = if (expansion != 0f) ((weight(index) - 1f) / expansion).coerceIn(0f, 1f) else if (index == target) 1f else 0f
-                    val tint = lerp(KColors.Bone, KColors.OnAccent, chosen)
+                    val tint = when (KColors.Look) {
+                        KLook.STAGE -> lerp(Color(0xFFC3C9CF), KColors.OnAccent, chosen)
+                        else -> lerp(KColors.Bone, KColors.OnAccent, chosen)
+                    }
                     Row(
                         Modifier.weight(weight(index)).fillMaxHeight().testTag("nav-item-$index")
                             .graphicsLayer { if (index == selected) { scaleX = pressScale; scaleY = pressScale } },
@@ -312,7 +317,8 @@ private fun TabBarBody(selected: Int, onSelect: (Int) -> Unit) {
                             else -> 0.dp
                         }
                         KIcon(icon, tint, modifier = Modifier.offset(y = iconCenterCorrection)
-                            .graphicsLayer { pops[index].value.let { scaleX = it; scaleY = it } }, size = 22.dp)
+                            .graphicsLayer { pops[index].value.let { scaleX = it; scaleY = it } }, size = 22.dp,
+                            filled = KColors.Look != KLook.CURRENT && index == target)
                         // The name opens with its tab: its width (and the gap before it) grows with the tab, so the icon
                         // slides aside smoothly instead of jumping when the text appears, and the name fades in as it opens.
                         Text(title, color = tint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
@@ -448,9 +454,9 @@ private fun WeekStrip(week: List<WeekDayUi>) {
                 }
                 val barHeight by animateDpAsState(if (entered) target else minBar, Motion.panel(), label = "bar")
                 val color = when {
-                    day.load != null -> KColors.Bone
-                    day.isToday -> KColors.Sage
-                    day.isFuture -> KColors.Surface
+                    day.load != null -> if (KColors.Look == KLook.CURRENT) KColors.Bone else KColors.Graphic
+                    day.isToday -> if (KColors.Look == KLook.CURRENT) KColors.Sage else KColors.Bone
+                    day.isFuture -> if (KColors.Look == KLook.CURRENT) KColors.Surface else KColors.SurfaceRaised
                     else -> KColors.SurfaceRaised
                 }
                 Box(Modifier.fillMaxWidth().height(barHeight).clip(androidx.compose.foundation.shape.RoundedCornerShape(3.dp)).background(color))
@@ -472,10 +478,9 @@ private fun RestHero(row: RoutineRowUi2, onClick: () -> Unit, onStart: (() -> Un
         Modifier
             .padding(horizontal = 16.dp)
             .fillMaxWidth()
-            .clip(KShape.Control)
-            .border(0.5.dp, KColors.OutlineQuiet, KShape.Control)
+            .kOutlinedCard(KShape.Control, KColors.OutlineQuiet)
             .pressable(onClick)
-            .padding(start = 12.dp, top = 12.dp, end = 8.dp, bottom = 10.dp),
+            .padding(start = if (KColors.Look == KLook.LINE) 0.dp else 12.dp, top = 12.dp, end = 8.dp, bottom = 10.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
         val entered = rememberEntered()
@@ -547,8 +552,7 @@ private fun ActionButton(text: String, background: Color, content: Color, outlin
         modifier
             .height(52.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(KShape.Control)
-            .background(background)
+            .kButton(background)
             .then(if (outlined) Modifier.border(0.5.dp, KColors.Outline, KShape.Control) else Modifier)
             .tapClickable(interactionSource = source, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,

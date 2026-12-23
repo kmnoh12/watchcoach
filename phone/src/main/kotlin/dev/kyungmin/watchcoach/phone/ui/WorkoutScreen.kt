@@ -672,7 +672,7 @@ private fun ExercisePage(
 
     val table: @Composable (Boolean) -> Unit = { withHeader ->
         if (withHeader) tableHeading()
-        Column(Modifier.fillMaxWidth().clip(KShape.Panel).background(KColors.Surface).padding(6.dp)) {
+        Column(Modifier.fillMaxWidth().kPanel(KShape.Panel).padding(6.dp)) {
             if (withHeader) SetHeader(exercise.weighted, exercise.usePounds, exercise.hold)
             exercise.sets.forEachIndexed { setIndex, set ->
                 androidx.compose.runtime.key(set.uid) {
@@ -712,7 +712,7 @@ private fun ExercisePage(
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            val button = Modifier.weight(1f).clip(KShape.Control).background(KColors.SurfaceRaised)
+            val button = Modifier.weight(1f).kButton(KColors.SurfaceRaised)
             // Minus takes the last set not started yet, so finished work is never deleted from here.
             val removable = exercise.sets.indexOfLast { !it.completed && !it.halfDone && !it.otherSideWorking }
                 .takeIf { it >= 0 && exercise.sets.size > 1 }
@@ -806,7 +806,7 @@ private fun SetRow(
         }
         if (isCurrent) {
             Box(Modifier.align(Alignment.CenterStart).width(2.dp).height(20.dp * grow)
-                .clip(RoundedCornerShape(1.dp)).background(KColors.Sage))
+                .clip(RoundedCornerShape(1.dp)).background(KColors.Graphic))
         }
     }
 }
@@ -829,7 +829,7 @@ private fun Cell(
     val fill by animateColorAsState(
         when (editing) {
             true -> KColors.AccentFill
-            false -> if (highlighted) KColors.AccentWash else KColors.Selected
+            false -> if (highlighted) KColors.AccentWash else if (KColors.Look == KLook.STAGE) KColors.Bg else KColors.Selected
             null -> androidx.compose.ui.graphics.Color.Transparent
         },
         Motion.ui(),
@@ -837,9 +837,14 @@ private fun Cell(
     )
     Box(
         modifier.padding(horizontal = 4.dp).height(40.dp * grow)
+            .then(if (highlighted && editing == false && KColors.Look == KLook.LIFT) Modifier.softShadow(6.dp) else Modifier)
             .clip(KShape.Control)
             .background(fill)
-            .then(if (highlighted && editing == false) Modifier.border(1.dp, KColors.Accent.copy(alpha = 0.5f), KShape.Control) else Modifier)
+            .then(if (highlighted && editing == false) when (KColors.Look) {
+                KLook.CURRENT -> Modifier.border(1.dp, KColors.Accent.copy(alpha = 0.5f), KShape.Control)
+                KLook.LINE -> Modifier.border(1.5.dp, KColors.Bone, KShape.Control)
+                else -> Modifier
+            } else Modifier)
             .then(if (editing == true) Modifier else Modifier.tapClickable { onClick() }),
         contentAlignment = Alignment.Center,
     ) {
@@ -850,7 +855,7 @@ private fun Cell(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // Same width on both sides keeps the number centred under its heading.
                     if (menu) Spacer(Modifier.width(15.dp))
-                    FlipText(text, 16.sp, if (highlighted) KColors.Accent else color)
+                    FlipText(text, 16.sp, if (highlighted && KColors.Look == KLook.CURRENT) KColors.Accent else color)
                     if (menu) { Spacer(Modifier.width(2.dp)); KIcon(KIcon.Down, KColors.Muted, size = 13.dp) }
                 }
                 if (sub != null) Text(sub, color = KColors.Muted, fontSize = 9.sp, maxLines = 1)

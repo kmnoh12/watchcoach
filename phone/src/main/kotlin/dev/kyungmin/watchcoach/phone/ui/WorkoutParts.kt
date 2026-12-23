@@ -122,7 +122,7 @@ fun PageDots(names: List<String>, current: Int, modifier: Modifier = Modifier, o
         Row(Modifier.offset(x = -gap)) {
             names.forEachIndexed { i, name ->
                 val width by animateDpAsState(if (i == current) 16.dp else 5.dp, tween(Motion.PAGE_MS, easing = Motion.UiEasing), label = "dot")
-                val color by animateColorAsState(if (i == current) KColors.Sage else KColors.Faint, Motion.ui(), label = "dotColor")
+                val color by animateColorAsState(if (i == current) KColors.Graphic else KColors.Faint, Motion.ui(), label = "dotColor")
                 Box(
                     Modifier.width(width + gap * 2).height(26.dp)
                         .semantics { contentDescription = "${i + 1}번째 운동 $name"; selected = i == current }
@@ -191,7 +191,7 @@ fun VolumeBar(done: Int, target: Int, unit: String, lastVolume: Int? = null, mod
         }
         Spacer(Modifier.height(6.dp))
         Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(KColors.Hairline)) {
-            Box(Modifier.fillMaxWidth(fraction).height(3.dp).background(KColors.Sage))
+            Box(Modifier.fillMaxWidth(fraction).height(3.dp).background(KColors.Graphic))
         }
     }
 }

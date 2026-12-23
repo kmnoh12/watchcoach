@@ -123,7 +123,7 @@ private fun ThemeSection(choice: ThemeChoice, onChange: (ThemeChoice) -> Boolean
     val slot = 48.dp
     val thumb by animateFloatAsState(current.ordinal.toFloat(), tween(220), label = "theme")
     Row(
-        Modifier.fillMaxWidth().clip(KShape.Panel).border(0.5.dp, KColors.Outline, KShape.Panel).padding(16.dp),
+        Modifier.fillMaxWidth().kOutlinedCard(KShape.Panel, KColors.Outline).padding(horizontal = if (KColors.Look == KLook.LINE) 0.dp else 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("화면 테마", color = KColors.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
@@ -153,7 +153,7 @@ private fun ThemeSection(choice: ThemeChoice, onChange: (ThemeChoice) -> Boolean
 
 @Composable
 private fun DefaultRestSection(seconds: Map<RestMuscleGroup, Int>, onClick: (RestMuscleGroup) -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(KShape.Panel).border(0.5.dp, KColors.Outline, KShape.Panel).padding(16.dp)) {
+    Column(Modifier.fillMaxWidth().kOutlinedCard(KShape.Panel, KColors.Outline).padding(horizontal = if (KColors.Look == KLook.LINE) 0.dp else 16.dp, vertical = 16.dp)) {
         Text("기본 휴식 시간", color = KColors.White, fontSize = 16.sp)
         Text("아직 수행 기록이 없는 운동을 추가할 때 적용", color = KColors.Soft, fontSize = 12.sp)
         Spacer(Modifier.height(8.dp))
@@ -176,7 +176,7 @@ private fun DefaultRestSection(seconds: Map<RestMuscleGroup, Int>, onClick: (Res
 @Composable
 private fun PersonalizationSection(enabled: Boolean, onChange: (Boolean) -> Boolean) {
     var on by remember { mutableStateOf(enabled) }
-    Row(Modifier.fillMaxWidth().clip(KShape.Panel).border(0.5.dp, KColors.Outline, KShape.Panel).padding(16.dp),
+    Row(Modifier.fillMaxWidth().kOutlinedCard(KShape.Panel, KColors.Outline).padding(horizontal = if (KColors.Look == KLook.LINE) 0.dp else 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("측정 보정 적용", color = KColors.White, fontSize = 16.sp)
@@ -191,7 +191,7 @@ private fun PersonalizationSection(enabled: Boolean, onChange: (Boolean) -> Bool
 @Composable
 private fun OneArmSection(enabled: Boolean, onChange: (Boolean) -> Boolean) {
     var on by remember { mutableStateOf(enabled) }
-    Row(Modifier.fillMaxWidth().clip(KShape.Panel).border(0.5.dp, KColors.Outline, KShape.Panel).padding(16.dp),
+    Row(Modifier.fillMaxWidth().kOutlinedCard(KShape.Panel, KColors.Outline).padding(horizontal = if (KColors.Look == KLook.LINE) 0.dp else 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("원암 운동 한 손만 하기", color = KColors.White, fontSize = 16.sp)
@@ -206,7 +206,7 @@ private fun OneArmSection(enabled: Boolean, onChange: (Boolean) -> Boolean) {
 @Composable
 private fun ManualAutoFinishSection(enabled: Boolean, onChange: (Boolean) -> Boolean) {
     var on by remember { mutableStateOf(enabled) }
-    Row(Modifier.fillMaxWidth().clip(KShape.Panel).border(0.5.dp, KColors.Outline, KShape.Panel).padding(16.dp),
+    Row(Modifier.fillMaxWidth().kOutlinedCard(KShape.Panel, KColors.Outline).padding(horizontal = if (KColors.Look == KLook.LINE) 0.dp else 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("수동 운동 자동 종료", color = KColors.White, fontSize = 16.sp)
@@ -229,7 +229,7 @@ private fun ProgressionSection(settings: ProgressionSettings, onChange: (Progres
         if (next.speed != current.speed) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         current = next
     }
-    Column(Modifier.fillMaxWidth().clip(KShape.Panel).border(0.5.dp, KColors.Outline, KShape.Panel).padding(16.dp)) {
+    Column(Modifier.fillMaxWidth().kOutlinedCard(KShape.Panel, KColors.Outline).padding(horizontal = if (KColors.Look == KLook.LINE) 0.dp else 16.dp, vertical = 16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("점진적 과부하 사용", color = KColors.White, fontSize = 16.sp)
@@ -298,12 +298,12 @@ private fun SpeedSlider(speed: ProgressionSpeed, enabled: Boolean, onSpeed: (Pro
             .pointerInput(enabled) { if (enabled) detectHorizontalDragGestures { change, _ -> onSpeed(nearest(change.position.x)) } },
     ) {
         Box(Modifier.align(Alignment.CenterStart).padding(horizontal = THUMB / 2).fillMaxWidth().height(2.dp).background(KColors.Hairline))
-        Box(Modifier.align(Alignment.CenterStart).padding(start = THUMB / 2).width(travel * fraction).height(2.dp).background(KColors.Accent))
+        Box(Modifier.align(Alignment.CenterStart).padding(start = THUMB / 2).width(travel * fraction).height(2.dp).background(KColors.Graphic))
         all.indices.forEach { i ->
             Box(Modifier.align(Alignment.CenterStart).offset(x = THUMB / 2 + travel * (i.toFloat() / (all.size - 1)) - 1.dp)
                 .size(width = 2.dp, height = 12.dp).background(KColors.Faint))
         }
-        Box(Modifier.align(Alignment.CenterStart).offset(x = travel * fraction).size(THUMB).clip(KShape.Control).background(KColors.Accent))
+        Box(Modifier.align(Alignment.CenterStart).offset(x = travel * fraction).size(THUMB).clip(KShape.Control).background(KColors.Graphic))
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween) {
         all.forEach { Text(it.label(), color = if (it == speed) KColors.White else KColors.Muted, fontSize = 12.sp) }
