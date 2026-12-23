@@ -14,6 +14,8 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.kyungmin.watchcoach.core.*
@@ -55,12 +57,20 @@ class SupersetScreenTest {
         }
     }
 
+    private fun enterSetup() {
+        compose.onNodeWithContentDescription("운동 메뉴").performClick()
+        compose.onNodeWithText("슈퍼세트 설정").assertIsDisplayed().performClick()
+        compose.onNodeWithText("완료").assertIsDisplayed()
+    }
+
     private fun tap(first: String, second: String, linked: Boolean) = compose.onNodeWithContentDescription(
         "${definition(first).name}, ${definition(second).name} ${if (linked) "묶음 풀기" else "묶기"}", useUnmergedTree = true)
 
     @Test fun oneTapLinksTheNextTapAddsAThirdAndTappingAgainUnlinks() {
         val exercises = ids.map { id -> RoutineExercise(definition(id), MutableList(3) { PlannedSet(20.0, 10) }) }.toMutableList()
         showList(exercises)
+        tap(ids[0], ids[1], false).assertDoesNotExist()
+        enterSetup()
         shot("superset_1_unlinked")
         // The chain sits across the border of two rows: both halves of it must take the tap, not the rows behind it.
         tap(ids[0], ids[1], false).performTouchInput { click(Offset(centerX, 2f)) }
@@ -69,6 +79,13 @@ class SupersetScreenTest {
         tap(ids[1], ids[2], false).performTouchInput { click(Offset(centerX, bottom - 2f)) }
         assertEquals(listOf(true, true, false, false), exercises.chainStates())
         shot("superset_3_three")
+        compose.onNodeWithText("완료").performClick()
+        tap(ids[0], ids[1], true).assertDoesNotExist()
+        shot("superset_group_dark")
+        compose.runOnIdle { KTheme.palette = KPalette.Light }
+        shot("superset_group_light")
+        compose.runOnIdle { KTheme.palette = KPalette.Dark }
+        enterSetup()
         tap(ids[0], ids[1], true).performTouchInput { click() }
         assertEquals(listOf(false, true, false, false), exercises.chainStates())
         assertTrue("A tap on the chain must not open an exercise", opened.isEmpty())
@@ -76,9 +93,28 @@ class SupersetScreenTest {
         assertEquals(listOf(3), opened)
     }
 
+    @Test fun setupMenuHasOneActionAndBackFinishesSetup() {
+        val exercises = ids.map { id -> RoutineExercise(definition(id), MutableList(3) { PlannedSet(20.0, 10) }) }.toMutableList()
+        showList(exercises)
+        compose.onNodeWithContentDescription("운동 메뉴").performClick()
+        compose.onNodeWithText("슈퍼세트 설정").assertIsDisplayed()
+        compose.onNodeWithText("운동 중단").assertDoesNotExist()
+        shot("superset_menu_dark")
+        compose.runOnIdle { KTheme.palette = KPalette.Light }
+        shot("superset_menu_light")
+        compose.onNodeWithText("슈퍼세트 설정").performClick()
+        shot("superset_setup_light")
+        tap(ids[0], ids[1], false).assertExists()
+        compose.onNodeWithContentDescription("뒤로").performClick()
+        tap(ids[0], ids[1], false).assertDoesNotExist()
+        compose.onNodeWithContentDescription("운동 메뉴").assertExists()
+        compose.runOnIdle { KTheme.palette = KPalette.Dark }
+    }
+
     @Test fun holdingTheChainDoesNotLinkAndItsTargetIs48DpWide() {
         val exercises = ids.map { id -> RoutineExercise(definition(id), MutableList(3) { PlannedSet(20.0, 10) }) }.toMutableList()
         showList(exercises)
+        enterSetup()
         tap(ids[0], ids[1], false).performTouchInput { longClick() }
         assertEquals(listOf(false, false, false, false), exercises.chainStates())
         assertTrue(opened.isEmpty())
@@ -91,6 +127,7 @@ class SupersetScreenTest {
 
     @Test fun aRowWithNothingBelowHasNoChain() {
         showList(mutableListOf(RoutineExercise(definition(ids[0]), mutableListOf(PlannedSet(20.0, 10)))))
+        enterSetup()
         compose.onAllNodesWithContentDescription("묶기", substring = true, useUnmergedTree = true).assertCountEquals(0)
     }
 

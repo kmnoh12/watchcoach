@@ -2,6 +2,7 @@ package dev.kyungmin.watchcoach.phone.ui
 
 import androidx.compose.ui.text.style.TextOverflow
 import android.view.View
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -107,10 +108,13 @@ fun RoutineDetailScreen(
     elapsedSeconds: (() -> Long)? = null,
     paused: Boolean = false,
     /** Three-dot menu at the far right of the title row while a workout runs; null hides it. */
-    onMore: (() -> Unit)? = null,
+    onMore: ((startSupersetSetup: () -> Unit) -> Unit)? = null,
 ) {
     val list = remember { mutableStateListOf<RoutineRowUi>().apply { addAll(rows) } }
     var chains by remember { mutableStateOf(actions.chains()) }
+    var settingSupersets by remember { mutableStateOf(false) }
+    val menu = remember { OverlayState() }
+    BackHandler(settingSupersets) { settingSupersets = false }
     var draggedKey by remember { mutableStateOf<Int?>(null) }
     var dragOffset by remember { mutableFloatStateOf(0f) }
     var moved by remember { mutableStateOf(false) }
@@ -125,17 +129,18 @@ fun RoutineDetailScreen(
             item(key = "top") {
                 Column {
                     Row(Modifier.fillMaxWidth().height(58.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(54.dp, 58.dp).pressable(actions.back), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(54.dp, 58.dp).pressable { if (settingSupersets) settingSupersets = false else actions.back() }, contentAlignment = Alignment.Center) {
                             KIcon(KIcon.Back, KColors.White, size = 28.dp, contentDescription = "뒤로")
                         }
-                        Text(title, color = KColors.White, fontSize = 28.sp, fontWeight = FontWeight.Medium, maxLines = 1,
-                            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                        if (onRename != null) {
-                            Box(Modifier.size(44.dp, 58.dp).pressable(onRename), contentAlignment = Alignment.Center) {
-                                KIcon(KIcon.Edit, KColors.Muted, size = 20.dp, contentDescription = "루틴 이름 바꾸기")
+                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                            Text(title, color = KColors.White, fontSize = 28.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                            if (onRename != null) {
+                                Box(Modifier.size(44.dp, 58.dp).pressable(onRename), contentAlignment = Alignment.Center) {
+                                    KIcon(KIcon.Edit, KColors.Muted, size = 20.dp, contentDescription = "루틴 이름 바꾸기")
+                                }
                             }
                         }
-                        Spacer(Modifier.weight(1f))
                         if (elapsedSeconds != null) {
                             val elapsed by produceState(elapsedSeconds(), elapsedSeconds, paused) {
                                 while (true) {
@@ -151,8 +156,19 @@ fun RoutineDetailScreen(
                                 modifier = Modifier.padding(end = 4.dp),
                             )
                         }
-                        if (onMore != null) {
-                            Box(Modifier.size(44.dp, 58.dp).pressable(onMore), contentAlignment = Alignment.Center) {
+                        if (settingSupersets) {
+                            Box(Modifier.size(50.dp, 58.dp).pressable { settingSupersets = false }, contentAlignment = Alignment.Center) {
+                                Text("완료", color = KColors.Accent, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                            }
+                        } else {
+                            Box(Modifier.size(44.dp, 58.dp).pressable {
+                                if (onMore != null) onMore { settingSupersets = true }
+                                else menu.show(Overlay(true) { dismiss ->
+                                    Column(Modifier.padding(bottom = 16.dp)) {
+                                        SheetOptionRow(KIcon.Link, "슈퍼세트 설정") { dismiss(); settingSupersets = true }
+                                    }
+                                })
+                            }, contentAlignment = Alignment.Center) {
                                 KIcon(KIcon.Dots, KColors.Muted, size = 24.dp, contentDescription = "운동 메뉴")
                             }
                         }
@@ -228,7 +244,7 @@ fun RoutineDetailScreen(
                             )
                         },
                     )
-                    if (above != null && draggedKey == null) {
+                    if (settingSupersets && above != null && draggedKey == null) {
                         Chain(
                             linked = above,
                             description = "${list[index - 1].name}, ${row.name} " + if (above) "묶음 풀기" else "묶기",
@@ -266,6 +282,7 @@ fun RoutineDetailScreen(
                 actions.addExercise,
             )
         }
+        OverlayHost(menu)
     }
 }
 

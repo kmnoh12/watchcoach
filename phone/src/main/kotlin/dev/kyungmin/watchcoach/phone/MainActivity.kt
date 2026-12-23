@@ -913,7 +913,7 @@ class MainActivity : ComponentActivity() {
                     onRename = { showRenameRoutineDialog(routine, reload) },
                     elapsedSeconds = active?.let { running -> { workoutElapsedSeconds(running) } },
                     paused = active?.paused == true,
-                    onMore = if (active != null) ({ showWorkoutMenu() }) else null,
+                    onMore = if (active != null) ({ startSetup -> showWorkoutMenu(startSetup) }) else null,
                 )
             }
         }
@@ -3924,11 +3924,14 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Three-dot menu on the running-workout screen; "운동 중단" opens the same save/discard dialog as the home bar's stop button. */
-    private fun showWorkoutMenu() {
+    private fun showWorkoutMenu(startSupersetSetup: () -> Unit) {
         showSheet { dismiss ->
             SheetOptions(
                 "운동 메뉴",
-                listOf(SheetItem(KIcon.Stop, "운동 중단", destructive = true) { dismiss(); confirmStopWorkout() }),
+                listOf(
+                    SheetItem(KIcon.Link, "슈퍼세트 설정") { dismiss(); startSupersetSetup() },
+                    SheetItem(KIcon.Stop, "운동 중단", destructive = true) { dismiss(); confirmStopWorkout() },
+                ),
             )
         }
     }
