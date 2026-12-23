@@ -118,7 +118,7 @@ internal fun StatsFatigue(ui: StatsUi) {
                 colors = SliderDefaults.colors(thumbColor = KColors.Graphic, activeTrackColor = KColors.Graphic,
                     inactiveTrackColor = KColors.Selected, activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
                 thumb = { SliderDefaults.Thumb(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, colors = SliderDefaults.colors(thumbColor = KColors.Graphic), thumbSize = androidx.compose.ui.unit.DpSize(4.dp, 24.5.dp)) },
-                track = { state -> SliderDefaults.Track(state, Modifier.height(12.dp), colors = SliderDefaults.colors(thumbColor = KColors.Graphic, activeTrackColor = KColors.Graphic,
+                track = { state -> if (KColors.Look == KLook.NEU) NeuTrack((state.value + 32f) / 64f) else SliderDefaults.Track(state, Modifier.height(12.dp), colors = SliderDefaults.colors(thumbColor = KColors.Graphic, activeTrackColor = KColors.Graphic,
                     inactiveTrackColor = KColors.Selected, activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent), thumbTrackGapSize = 3.dp) },
                 modifier = Modifier.fillMaxWidth().height(28.dp).semantics { contentDescription = "시각, 지금 기준 앞뒤 4일을 3시간 간격으로" })
             Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -126,7 +126,7 @@ internal fun StatsFatigue(ui: StatsUi) {
             }
         }
         Text("지금", color = KColors.Accent, fontSize = 13.sp,
-            modifier = Modifier.clip(KShape.Control).background(KColors.Surface)
+            modifier = Modifier.kButton(KColors.Surface)
                 // move() already emits one detent haptic. Keep this button from adding a second tick.
                 .clickable(role = Role.Button) { move(0) }.padding(horizontal = 12.dp, vertical = 7.dp))
     }
@@ -298,5 +298,13 @@ internal fun StatsRecords(records: List<StatsAnalytics.Record>, names: Map<Strin
             }
         }
         Box(Modifier.fillMaxWidth().height(0.5.dp).background(KColors.Hairline))
+    }
+}
+
+/** B-1's slider: a groove pressed into the card with the filled part lying in it. */
+@Composable
+private fun NeuTrack(fraction: Float) {
+    Box(Modifier.fillMaxWidth().height(12.dp).neuPressed(6.dp, KColors.Selected, 1.5.dp)) {
+        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(12.dp).background(KColors.Graphic, KShape.Control))
     }
 }

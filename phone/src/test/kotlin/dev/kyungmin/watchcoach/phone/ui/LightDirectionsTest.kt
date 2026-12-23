@@ -37,7 +37,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The light proposals on five screens: build/outputs/roborazzi/directions/<dark|now|a|b|c>/<screen>.png.
+ * The light proposals on five screens: build/outputs/roborazzi/directions/<dark|now|a|b|b1|c>/<screen>.png.
  * Needs local pictures in build/light-design/<a|b|c>/ (viewer.png, stats.png, thumbs/<id>.png); without them it is skipped.
  * Same sample data as ThemeComparisonTest.
  */
@@ -51,7 +51,7 @@ class LightDirectionsTest {
     private val today = LocalDate.now()
     private val now = System.currentTimeMillis()
     // "dark" and "now" are the app as it is, with its own pictures, for the side-by-side.
-    private val directions = listOf("dark" to KPalette.Dark, "now" to KPalette.Light, "a" to LightLine, "b" to LightLift, "c" to LightStage)
+    private val directions = listOf("dark" to KPalette.Dark, "now" to KPalette.Light, "a" to LightLine, "b1" to LightNeu, "b" to LightLift, "c" to LightStage)
 
     private fun image(context: Context, path: String, corner: Float = 0f): View = ImageView(context).apply {
         scaleType = ImageView.ScaleType.CENTER_CROP
@@ -107,7 +107,7 @@ class LightDirectionsTest {
         val context = LocalContext.current
         LibraryScreen(WorkoutData.catalog, LibraryActions({}, {}, {}), LibraryHistory(mapOf("flat_bench" to "60kg × 12")),
             mapOf("incline_bench" to 1), FavoriteUi(setOf("machine_fly")) {}) {
-            if (dir.length > 1) ExercisePreviewView(context, it.id)
+            if (dir == "dark" || dir == "now") ExercisePreviewView(context, it.id)
             else image(context, "build/light-design/$dir/thumbs/${it.id}.png", 10f)
         }
     }

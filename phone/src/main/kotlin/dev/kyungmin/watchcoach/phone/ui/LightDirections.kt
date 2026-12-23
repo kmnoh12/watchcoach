@@ -12,6 +12,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -28,7 +29,7 @@ import androidx.compose.ui.unit.dp
  * (the app's own light setting still uses KPalette.Light), and every branch keyed on [KLook.CURRENT]
  * is the screen exactly as it was.
  */
-enum class KLook { CURRENT, LINE, LIFT, STAGE }
+enum class KLook { CURRENT, LINE, LIFT, STAGE, NEU }
 
 /** What the three share: ink text, brand mint as a fill, a deeper mint for marks, a darker one for words. */
 private val Base = KPalette.Light.copy(
@@ -71,6 +72,76 @@ val LightStage = Base.copy(
     stageInk = Color(0xFFF1F4F6), stageSoft = Color(0xFFC3C9CF), stageAccent = Color(0xFF63D6DE),
 )
 
+/** B-1: soft raised and pressed surfaces, all in the colour of the page itself. */
+private val Canvas = Color(0xFFEBEEF2)
+val LightNeu = Base.copy(
+    look = KLook.NEU,
+    bg = Canvas, surface = Canvas, surfaceRaised = Color(0xFFDFE4EA), selected = Color(0xFFDCE1E8),
+    muted = Color(0xFF59616A), faint = Color(0xFF5D656E), recordDay = Color(0xFF59616A),
+    accent = Color(0xFF066069), graphicColor = Color(0xFF0B838D),
+    hairline = Color(0xFFDADFE6), divider = Color(0xFFDADFE6), outline = Color(0xFFD3D9E1), outlineQuiet = Color(0xFFD3D9E1),
+    accentWash = Canvas, accentCard = Canvas, resultRaised = Canvas, resultCard = Canvas,
+    navBar = Canvas, navPillTop = Color(0xFF63D6DE), navPillBottom = Color(0xFF63D6DE),
+    viewer = Canvas, statsFigure = Canvas,
+)
+
+private val MINT = Color(0xFF63D6DE)
+private const val NEU_LIGHT = 0xFFFFFFFF.toInt()
+private const val NEU_SHADE = 0x99A7B2C2.toInt()
+
+/** Stands up from the page: a white glow up-left and a grey shadow down-right, both cast by the shape itself. */
+internal fun Modifier.neuRaised(radius: Dp, fill: Color, depth: Dp = 4.dp): Modifier = drawBehind {
+    drawIntoCanvas { canvas ->
+        val r = radius.toPx()
+        val d = depth.toPx()
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = fill.toArgb() }
+        fun layer(shift: Float, shade: Int) {
+            paint.setShadowLayer(d * 2f, shift, shift, shade)
+            canvas.nativeCanvas.drawRoundRect(0f, 0f, size.width, size.height, r, r, paint)
+        }
+        layer(d, NEU_SHADE)
+        layer(-d, NEU_LIGHT)
+    }
+}
+
+/** Pressed into the page: the same two lights, falling inside the edge. [fill] is the floor of the hollow. */
+internal fun Modifier.neuPressed(radius: Dp, fill: Color, depth: Dp = 2.dp): Modifier = drawWithCache {
+    val r = radius.toPx()
+    val d = depth.toPx()
+    val spread = d * 6f
+    val hole = android.graphics.Path().apply { addRoundRect(0f, 0f, size.width, size.height, r, r, android.graphics.Path.Direction.CW) }
+    val ring = android.graphics.Path(hole).apply {
+        fillType = android.graphics.Path.FillType.EVEN_ODD
+        addRect(-spread, -spread, size.width + spread, size.height + spread, android.graphics.Path.Direction.CW)
+    }
+    val floor = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = fill.toArgb() }
+    // A white glow reads as light coming out of a mint floor, so mint gets a deeper shade and only a faint light.
+    val mint = fill == MINT
+    val shade = android.graphics.Paint(floor).apply { setShadowLayer(d * 2f, d, d, if (mint) 0x7A0A6A73 else NEU_SHADE) }
+    val light = android.graphics.Paint(floor).apply { setShadowLayer(d * 2f, -d, -d, if (mint) 0x55FFFFFF else NEU_LIGHT) }
+    onDrawBehind {
+        drawIntoCanvas { canvas ->
+            val native = canvas.nativeCanvas
+            native.drawPath(hole, floor)
+            native.save()
+            native.clipPath(hole)
+            native.drawPath(ring, shade)
+            native.drawPath(ring, light)
+            native.restore()
+        }
+    }
+}
+
+/** An input or a chosen place: hollow in B-1, a filled field everywhere else. */
+@Composable
+internal fun Modifier.kField(fill: Color): Modifier =
+    if (KColors.Look == KLook.NEU) neuPressed(6.dp, KColors.Bg, 2.5.dp).clip(KShape.Control) else kButton(fill)
+
+/** A raised card that is a plain filled tile elsewhere. */
+@Composable
+internal fun Modifier.kTile(radius: Dp, shape: Shape, fill: Color): Modifier =
+    if (KColors.Look == KLook.NEU) neuRaised(radius, KColors.Bg, 3.dp).clip(shape) else clip(shape).background(fill)
+
 /** Stands in for the statistics body's web page in captures. */
 val LocalFigureStandIn = staticCompositionLocalOf<((Context) -> View)?> { null }
 
@@ -92,6 +163,7 @@ internal fun Modifier.softShadow(radius: Dp, fill: Color = Color.White): Modifie
 @Composable
 internal fun Modifier.kPanel(shape: Shape): Modifier = when (KColors.Look) {
     KLook.LIFT -> softShadow(10.dp).clip(shape)
+    KLook.NEU -> neuRaised(10.dp, KColors.Bg, 5.dp).clip(shape)
     KLook.LINE -> this
     else -> clip(shape).background(KColors.Surface)
 }
@@ -102,6 +174,7 @@ internal fun Modifier.kOutlinedCard(shape: Shape, outline: Color): Modifier = wh
     KLook.CURRENT -> clip(shape).border(0.5.dp, outline, shape)
     KLook.LIFT -> softShadow(10.dp).clip(shape)
     KLook.STAGE -> clip(shape).background(KColors.Surface)
+    KLook.NEU -> neuRaised(10.dp, KColors.Bg, 5.dp).clip(shape)
     KLook.LINE -> {
         val rule = KColors.Hairline
         drawBehind { drawRect(rule, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }
@@ -113,6 +186,7 @@ internal fun Modifier.kOutlinedCard(shape: Shape, outline: Color): Modifier = wh
 internal fun Modifier.kButton(fill: Color): Modifier {
     val neutral = fill == KColors.SurfaceRaised
     return when {
+        KColors.Look == KLook.NEU -> neuRaised(6.dp, if (fill == KColors.AccentFill) fill else KColors.Bg, 3.dp).clip(KShape.Control)
         KColors.Look == KLook.LINE && neutral -> clip(KShape.Control).border(1.dp, KColors.Outline, KShape.Control)
         KColors.Look == KLook.LIFT && neutral -> softShadow(6.dp).clip(KShape.Control)
         else -> clip(KShape.Control).background(fill)

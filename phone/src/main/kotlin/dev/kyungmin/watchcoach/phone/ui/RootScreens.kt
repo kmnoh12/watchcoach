@@ -262,6 +262,7 @@ private fun TabBarBody(selected: Int, onSelect: (Int) -> Unit) {
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(horizontal = 14.dp, vertical = 12.dp)
             .then(if (KColors.Look == KLook.LIFT) Modifier.softShadow(10.dp) else Modifier)
+            .then(if (KColors.Look == KLook.NEU) Modifier.neuRaised(10.dp, KColors.NavBar, 5.dp) else Modifier)
             .clip(shape)
             .background(KColors.NavBar)
             .then(if (KColors.Look == KLook.LINE) Modifier.border(1.dp, KColors.Outline, shape) else Modifier)
@@ -294,8 +295,8 @@ private fun TabBarBody(selected: Int, onSelect: (Int) -> Unit) {
                     .height(45.3.dp)
                     .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
                     .then(if (KColors.Look == KLook.CURRENT) Modifier.shadow(3.dp, KShape.Control, ambientColor = Color.Black, spotColor = Color.Black) else Modifier)
-                    .clip(KShape.Control)
-                    .background(Brush.linearGradient(listOf(KColors.NavPillTop, KColors.NavPillBottom))),
+                    .then(if (KColors.Look == KLook.NEU) Modifier.neuPressed(6.dp, KColors.NavPillTop).clip(KShape.Control)
+                        else Modifier.clip(KShape.Control).background(Brush.linearGradient(listOf(KColors.NavPillTop, KColors.NavPillBottom)))),
             )
             Row(Modifier.fillMaxSize()) {
                 NavItems.forEachIndexed { index, (icon, title) ->
@@ -495,7 +496,7 @@ private fun RestHero(row: RoutineRowUi2, onClick: () -> Unit, onStart: (() -> Un
             Text(row.routine.name, color = KColors.White, fontSize = 19.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text("${row.routine.muscleSummary()} · ${row.routine.exercises.size}종목", color = KColors.Soft, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        onStart?.let { RoutineStartButton(row.routine.name, it) }
+        onStart?.let { RoutineStartButton(row.routine.name, raised = true, onStart = it) }
     }
 }
 
@@ -522,7 +523,7 @@ private fun RoutineRow(row: RoutineRowUi2, onClick: () -> Unit, onMenu: () -> Un
             } else {
                 Text(row.routine.lastPerformed, color = KColors.Muted, fontSize = 12.sp)
             }
-            onStart?.let { RoutineStartButton(row.routine.name, it) }
+            onStart?.let { RoutineStartButton(row.routine.name, onStart = it) }
             Box(Modifier.size(48.dp).tapClickable(onClick = onMenu), contentAlignment = Alignment.Center) {
                 KIcon(KIcon.DotsVertical, KColors.Muted, size = 20.dp, contentDescription = "${row.routine.name} 메뉴")
             }
@@ -532,8 +533,9 @@ private fun RoutineRow(row: RoutineRowUi2, onClick: () -> Unit, onMenu: () -> Un
 }
 
 @Composable
-private fun RoutineStartButton(routineName: String, onStart: () -> Unit) {
+private fun RoutineStartButton(routineName: String, raised: Boolean = false, onStart: () -> Unit) {
     Box(Modifier.padding(start = 8.dp).size(48.dp).pressable(onStart), contentAlignment = Alignment.Center) {
+        if (raised && KColors.Look == KLook.NEU) Box(Modifier.size(44.dp).neuRaised(6.dp, KColors.AccentFill, 3.dp))
         KIcon(KIcon.Play, KColors.White, size = 24.dp, filled = true, contentDescription = "$routineName 시작")
     }
 }

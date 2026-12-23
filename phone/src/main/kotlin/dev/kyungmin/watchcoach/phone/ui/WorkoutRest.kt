@@ -112,7 +112,9 @@ fun RestBar(
     // Large text on a narrow window: the ten-second buttons go under the time instead of squeezing it.
     val stacked = !oneRow && maxWidth / LocalDensity.current.fontScale < 230.dp
     Column(
-        Modifier.fillMaxWidth().clip(KShape.Sheet).background(KColors.Surface)
+        Modifier.fillMaxWidth()
+            .then(if (KColors.Look == KLook.NEU) Modifier.neuRaised(16.dp, KColors.Bg, 5.dp) else Modifier)
+            .clip(KShape.Sheet).background(KColors.Surface)
             .animateContentSize(Motion.panel())
             .pointerInput(Unit) {
                 detectVerticalDragGestures { _, dragAmount -> if (dragAmount < -12f) onExpand() }
@@ -541,7 +543,7 @@ fun NextSetBanner(text: String, leftMs: Long, onSkip: () -> Unit) {
 @Composable
 fun RoundButton(icon: KIcon, fill: Color, sizeDp: Int = 38, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
-        Modifier.size(sizeDp.dp).clip(KShape.Control).background(fill).tapClickable(enabled = enabled, onClick = onClick),
+        Modifier.size(sizeDp.dp).kButton(fill).tapClickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         KIcon(icon, KColors.White, size = (sizeDp * 0.52).dp, contentDescription = when (icon) {

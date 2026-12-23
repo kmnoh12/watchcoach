@@ -506,7 +506,9 @@ fun ActiveWorkoutScreen(
                             },
                     ) {
                         Box(
-                            Modifier.fillMaxSize().clip(KShape.Panel)
+                            Modifier.fillMaxSize()
+                                .then(if (KColors.Look == KLook.NEU) Modifier.neuRaised(10.dp, KColors.Viewer, 5.dp) else Modifier)
+                                .clip(KShape.Panel)
                                 .onGloballyPositioned { portraitViewerBottomPx = it.positionInRoot().y + it.size.height },
                         ) {
                             sharedViewer(Modifier.align(Alignment.Center).fillMaxWidth().requiredHeight(imageHeight))
@@ -829,7 +831,7 @@ private fun Cell(
     val fill by animateColorAsState(
         when (editing) {
             true -> KColors.AccentFill
-            false -> if (highlighted) KColors.AccentWash else if (KColors.Look == KLook.STAGE) KColors.Bg else KColors.Selected
+            false -> if (highlighted && KColors.Look == KLook.NEU) KColors.AccentFill else if (highlighted) KColors.AccentWash else if (KColors.Look == KLook.STAGE || KColors.Look == KLook.NEU) KColors.Bg else KColors.Selected
             null -> androidx.compose.ui.graphics.Color.Transparent
         },
         Motion.ui(),
@@ -838,8 +840,8 @@ private fun Cell(
     Box(
         modifier.padding(horizontal = 4.dp).height(40.dp * grow)
             .then(if (highlighted && editing == false && KColors.Look == KLook.LIFT) Modifier.softShadow(6.dp) else Modifier)
-            .clip(KShape.Control)
-            .background(fill)
+            .then(if (KColors.Look == KLook.NEU && editing != null) Modifier.neuPressed(6.dp, fill).clip(KShape.Control)
+                else Modifier.clip(KShape.Control).background(fill))
             .then(if (highlighted && editing == false) when (KColors.Look) {
                 KLook.CURRENT -> Modifier.border(1.dp, KColors.Accent.copy(alpha = 0.5f), KShape.Control)
                 KLook.LINE -> Modifier.border(1.5.dp, KColors.Bone, KShape.Control)

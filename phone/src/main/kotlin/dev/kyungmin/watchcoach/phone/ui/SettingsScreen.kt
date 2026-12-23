@@ -127,10 +127,11 @@ private fun ThemeSection(choice: ThemeChoice, onChange: (ThemeChoice) -> Boolean
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("화면 테마", color = KColors.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
-        Box(Modifier.clip(RoundedCornerShape(8.dp)).background(KColors.SurfaceRaised).padding(3.dp)) {
+        Box((if (KColors.Look == KLook.NEU) Modifier.neuPressed(8.dp, KColors.Bg, 2.5.dp) else Modifier.clip(RoundedCornerShape(8.dp)).background(KColors.SurfaceRaised)).padding(3.dp)) {
             Box(
                 Modifier.offset { IntOffset((slot.toPx() * thumb).roundToInt(), 0) }.size(slot, 42.dp)
-                    .clip(KShape.Control).background(if (KTheme.palette.isDark) KColors.Outline else KColors.Bg),
+                    .then(if (KColors.Look == KLook.NEU) Modifier.neuRaised(6.dp, KColors.AccentFill, 2.dp) else Modifier)
+                    .clip(KShape.Control).background(if (KTheme.palette.isDark) KColors.Outline else if (KColors.Look == KLook.NEU) KColors.AccentFill else KColors.Bg),
             )
             Row {
                 ThemeChoice.entries.forEach { option ->
@@ -142,7 +143,7 @@ private fun ThemeSection(choice: ThemeChoice, onChange: (ThemeChoice) -> Boolean
                     ) {
                         KIcon(
                             when (option) { ThemeChoice.SYSTEM -> KIcon.Phone; ThemeChoice.LIGHT -> KIcon.Sun; ThemeChoice.DARK -> KIcon.Moon },
-                            if (chosen) KColors.White else KColors.Muted, size = 22.dp, contentDescription = option.label,
+                            if (chosen) (if (KColors.Look == KLook.NEU) KColors.OnAccent else KColors.White) else KColors.Muted, size = 22.dp, contentDescription = option.label,
                         )
                     }
                 }
@@ -262,8 +263,8 @@ private fun ProgressionSection(settings: ProgressionSettings, onChange: (Progres
 internal fun SquareSwitch(on: Boolean, description: String, onChange: (Boolean) -> Unit) {
     val position by animateFloatAsState(if (on) 1f else 0f, tween(200), label = "switch")
     Box(
-        Modifier.size(width = 44.dp, height = 26.dp).clip(KShape.Control)
-            .background(if (on) KColors.AccentFill else KColors.Hairline)
+        Modifier.size(width = 44.dp, height = 26.dp).then(if (KColors.Look == KLook.NEU) Modifier.neuPressed(6.dp, if (on) KColors.AccentFill else KColors.Bg, 2.dp).clip(KShape.Control)
+                else Modifier.clip(KShape.Control).background(if (on) KColors.AccentFill else KColors.Hairline))
             .tapToggleable(on, remember { MutableInteractionSource() }, indication = null, role = Role.Switch, onValueChange = onChange)
             .semantics { contentDescription = description },
     ) {
@@ -297,7 +298,9 @@ private fun SpeedSlider(speed: ProgressionSpeed, enabled: Boolean, onSpeed: (Pro
             .pointerInput(enabled) { if (enabled) detectTapGestures { onSpeed(nearest(it.x)) } }
             .pointerInput(enabled) { if (enabled) detectHorizontalDragGestures { change, _ -> onSpeed(nearest(change.position.x)) } },
     ) {
-        Box(Modifier.align(Alignment.CenterStart).padding(horizontal = THUMB / 2).fillMaxWidth().height(2.dp).background(KColors.Hairline))
+        Box(Modifier.align(Alignment.CenterStart).padding(horizontal = THUMB / 2).fillMaxWidth().then(
+            if (KColors.Look == KLook.NEU) Modifier.height(8.dp).neuPressed(4.dp, KColors.Selected, 1.5.dp)
+            else Modifier.height(2.dp).background(KColors.Hairline)))
         Box(Modifier.align(Alignment.CenterStart).padding(start = THUMB / 2).width(travel * fraction).height(2.dp).background(KColors.Graphic))
         all.indices.forEach { i ->
             Box(Modifier.align(Alignment.CenterStart).offset(x = THUMB / 2 + travel * (i.toFloat() / (all.size - 1)) - 1.dp)
@@ -313,7 +316,7 @@ private fun SpeedSlider(speed: ProgressionSpeed, enabled: Boolean, onSpeed: (Pro
 /** A labelled sample of what the chosen speed does, so the numbers are not mistaken for the user's own. */
 @Composable
 private fun ProgressionExample(speed: ProgressionSpeed) {
-    Column(Modifier.fillMaxWidth().clip(KShape.Control).background(KColors.Surface).padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 2.dp)) {
+    Column(Modifier.fillMaxWidth().then(if (KColors.Look == KLook.NEU) Modifier.neuPressed(6.dp, KColors.Bg) else Modifier.clip(KShape.Control).background(KColors.Surface)).padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("예시", color = KColors.Soft, fontSize = 11.sp,
                 modifier = Modifier.border(0.5.dp, KColors.Outline, androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp))
