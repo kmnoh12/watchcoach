@@ -31,6 +31,12 @@ object DetectorCompatibility {
             setOf("single_arm_cable_seated_row", "seated_cable_row_close")),
         Change("single-arm-raise-opening", "cycle-axis-return-family-v19", "cycle-axis-return-family-v15",
             setOf("single_arm_dumbbell_lateral_raise")),
+        Change("lat-opening-twitch", "pull-return-family-v8", "pull-return-family-v7", setOf("lat_pull_down")),
+        Change("pulldown-opening-twitch", "pull-return-family-v9", "pull-return-family-v5",
+            setOf("machine_pulldown_plate")),
+        Change("still-shoulder-return", "vertical-press-return-family-v3", "vertical-press-return-family-v2",
+            setOf("machine_shoulder_press", "machine_shoulder_press_plate", "dumbbell_shoulder_press", "smith_shoulder_press")),
+        Change("settled-fly-start", "multi-axis-return-family-v5", "multi-axis-return-family-v4", setOf("machine_fly")),
         Change("short-extension-returns", "flexion-extension-pose-v6", "flexion-extension-pose-v5",
             setOf("machine_triceps_extension", "cable_pushdown", "rope_extension")),
     )

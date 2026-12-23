@@ -85,11 +85,13 @@ internal class MachineBenchPressPath private constructor(private val algorithmId
     /**
      * The cue waits a share of this set's own rep period (see [RepTempoCue]). The flat bench was retuned on
      * 2026-12-13 (buzz still felt ahead of the bar): 205 reps of 24 recorded sets went from a median 170 ms before
-     * the stop to 90 ms, the first rep included. Incline and decline have no recordings and keep the v1 values.
+     * the stop to 90 ms. Incline and decline have no recordings and keep the v1 values.
+     * The first rep has no period yet: its 300 ms was 0.2 s less than the 0.19 share gives these sets (2.0-2.7 s a rep),
+     * so rep 1 alone still buzzed early on 34 of 36 sets (2026-12-23). It now waits what a 2.4 s rep would.
      */
     fun tempoCue(): RepTempoCue? = when {
         !usesStreamGravity -> null
-        algorithmId in setOf(V2_ID, ID) && exerciseId == FLAT -> RepTempoCue(0.19, firstDelayMs = 300L, maxDelayMs = 500L)
+        algorithmId in setOf(V2_ID, ID) && exerciseId == FLAT -> RepTempoCue(0.19, firstDelayMs = 450L, maxDelayMs = 500L)
         else -> RepTempoCue(0.16)
     }
 }
