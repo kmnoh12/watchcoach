@@ -2,6 +2,7 @@ package dev.kyungmin.watchcoach.phone
 
 import android.content.Context
 import dev.kyungmin.watchcoach.core.PlannedSetSnapshot
+import dev.kyungmin.watchcoach.core.SetRepSource
 import dev.kyungmin.watchcoach.core.WearSync
 import dev.kyungmin.watchcoach.core.WorkoutSnapshot
 import dev.kyungmin.watchcoach.core.WorkoutSnapshotCodec
@@ -105,11 +106,13 @@ internal fun reapplyUnsavedSetEdits(stored: WorkoutSnapshot, base: WorkoutSnapsh
         val b = before[s.setId] ?: return@map s
         val e = after[s.setId]?.takeIf { it != b } ?: return@map s
         fun <T> pick(field: (PlannedSetSnapshot) -> T): T = if (field(e) != field(b)) field(e) else field(s)
+        // A count typed again with the same number is still typed: a count that arrived meanwhile does not replace it.
+        val typed = e.repSource != b.repSource && e.repSource == SetRepSource.MANUAL
         s.copy(
             targetReps = pick { it.targetReps }, weightKg = pick { it.weightKg }, completed = pick { it.completed },
-            performedReps = pick { it.performedReps }, repSource = pick { it.repSource }, setType = pick { it.setType },
+            performedReps = if (typed) e.performedReps else pick { it.performedReps }, repSource = pick { it.repSource }, setType = pick { it.setType },
             restSeconds = pick { it.restSeconds }, restOverrideSeconds = pick { it.restOverrideSeconds },
-            gripType = pick { it.gripType }, rpe = pick { it.rpe }, unilateral = pick { it.unilateral },
+            gripType = pick { it.gripType }, rpe = pick { it.rpe }, unilateral = if (typed) e.unilateral else pick { it.unilateral },
             targetDurationSeconds = pick { it.targetDurationSeconds }, durationSeconds = pick { it.durationSeconds },
         )
     }
