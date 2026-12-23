@@ -1814,7 +1814,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             dev.kyungmin.watchcoach.core.TrackingProfileSnapshot.decode(savedSnapshot).also {
                 require(it.exerciseId == genericProfile.exerciseId) { "recorded profile belongs to another exercise" }
             }
-        } else genericProfile
+        } else PhoneDetectorSupport.profile(this, genericProfile)
         if (holdExercise) trackingProfile = genericProfile
         forearmRotationDetector = if (trackingProfile.signal == TrackingSignal.FOREARM_ROTATION) {
             ForearmRotationRepDetector(trackingProfile)

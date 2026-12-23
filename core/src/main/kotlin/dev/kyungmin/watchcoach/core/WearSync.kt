@@ -253,9 +253,18 @@ object WearSync {
 
     fun hello(device: String): String = listOf("1", device, System.currentTimeMillis()).joinToString("|")
 
-    fun heartbeat(device: String, compactRest: Boolean = false): String =
+    /** [detectors] (field 4) are the detector changes this phone knows ([DetectorCompatibility]); older watches stop at field 3. */
+    fun heartbeat(device: String, compactRest: Boolean = false, detectors: Set<String> = emptySet()): String =
         listOf("1", device, System.currentTimeMillis()).joinToString("|") +
-            if (compactRest) "|COMPACT_REST_V1" else ""
+            (if (compactRest) "|COMPACT_REST_V1" else if (detectors.isNotEmpty()) "|" else "") +
+            if (detectors.isNotEmpty()) "|" + detectors.sorted().joinToString(",") else ""
+
+    /** Null when this is not a phone's heartbeat; empty for a phone from before changes were announced. */
+    fun phoneDetectors(heartbeat: String): Set<String>? {
+        val fields = parse(heartbeat)
+        if (fields.getOrNull(0) != "1" || fields.getOrNull(1) != "phone") return null
+        return fields.getOrNull(4).orEmpty().split(',').filter { it.isNotBlank() }.toSet()
+    }
 
     fun supportsCompactRest(heartbeat: String): Boolean {
         val fields = parse(heartbeat)

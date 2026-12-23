@@ -1,0 +1,68 @@
+package dev.kyungmin.watchcoach.core
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class DetectorCompatibilityTest {
+    private val profiles = ExerciseCapabilityMatrix.standardExerciseIds().map { ExerciseTrackingProfiles.resolve(it) }
+
+    /** Versions phones already read before they announced any change (0.2 builds up to 2026-12-23). Frozen: never add to it. */
+    private val beforeAnnouncing = setOf(
+        "arc-return-family-v2", "cycle-axis-return-family-v15", "cycle-axis-return-family-v16", "cycle-axis-return-family-v17",
+        "cycle-axis-return-family-v18", "cycle-axis-return-family-v19", "flexion-extension-pose-v5", "forearm-rotation-family-v4",
+        "machine-bench-press-v2", "machine-bench-press-v3", "manual-required-v3", "multi-axis-return-family-v4",
+        "multi-axis-return-family-v5", "press-return-family-v8", "press-return-family-v9", "pull-return-family-v5",
+        "pull-return-family-v7", "translation-press-return-family-v7", "vertical-press-return-family-v2",
+    )
+
+    @Test fun everyExerciseCanFallBackToAVersionOldPhonesRead() {
+        for (profile in profiles) {
+            val old = DetectorCompatibility.forPhone(profile, emptySet())
+            assertTrue(old.id in beforeAnnouncing, "${profile.exerciseId} uses ${old.id}: add a DetectorCompatibility change for it")
+            assertEquals(profile.copy(id = old.id), old)
+            assertEquals(old, TrackingProfileSnapshot.decode(TrackingProfileSnapshot.encode(old)))
+            assertEquals(profile, DetectorCompatibility.forPhone(profile, DetectorCompatibility.announced))
+        }
+    }
+
+    @Test fun changesAreNamedOnceAndSafeOnTheWire() {
+        val changes = DetectorCompatibility.CHANGES
+        assertEquals(changes.size, DetectorCompatibility.announced.size)
+        assertTrue(changes.all { it.name.matches(Regex("[a-z0-9-]+")) && it.id != it.replaces })
+    }
+
+    @Test fun onlyTheThreeExtensionsFallBackNow() {
+        assertEquals(setOf("machine_triceps_extension", "cable_pushdown", "rope_extension"),
+            profiles.filter { DetectorCompatibility.forPhone(it, setOf("something-newer")).id != it.id }.map { it.exerciseId }.toSet())
+    }
+
+    /** Two branches gave v20 to different exercises, and one exercise can change twice between phone updates. */
+    @Test fun changesSharingAVersionIdAndChainedChangesStaySeparate() {
+        val changes = listOf(
+            DetectorCompatibility.Change("hang", "v20", "v15", setOf("pull_up")),
+            DetectorCompatibility.Change("raise", "v20", "v19", setOf("dumbbell_lateral_raise")),
+            DetectorCompatibility.Change("curl-a", "v6", "v5", setOf("rope_hammer_curl")),
+            DetectorCompatibility.Change("curl-b", "v7", "v6", setOf("rope_hammer_curl")),
+        )
+        fun id(exercise: String, current: String, vararg knows: String) =
+            DetectorCompatibility.forPhone(ExerciseTrackingProfiles.resolve(exercise).copy(id = current), knows.toSet(), changes).id
+        assertEquals("v20", id("pull_up", "v20", "hang"))
+        assertEquals("v15", id("pull_up", "v20", "raise"))
+        assertEquals("v19", id("dumbbell_lateral_raise", "v20", "hang"))
+        assertEquals("v5", id("rope_hammer_curl", "v7"))
+        assertEquals("v6", id("rope_hammer_curl", "v7", "curl-a"))
+        assertEquals("v7", id("rope_hammer_curl", "v7", "curl-a", "curl-b"))
+        assertEquals("v20", id("machine_fly", "v20"))
+    }
+
+    @Test fun heartbeatCarriesTheChangesWithoutDisturbingOlderReaders() {
+        val new = WearSync.heartbeat("phone", compactRest = true, detectors = setOf("b", "a"))
+        assertTrue(WearSync.supportsCompactRest(new), "field 3 is what an older watch reads")
+        assertEquals(setOf("a", "b"), WearSync.phoneDetectors(new))
+        assertEquals(setOf("a"), WearSync.phoneDetectors(WearSync.heartbeat("phone", detectors = setOf("a"))))
+        assertEquals(emptySet(), WearSync.phoneDetectors(WearSync.heartbeat("phone", compactRest = true)))
+        assertNull(WearSync.phoneDetectors(WearSync.heartbeat("watch")))
+    }
+}

@@ -61,7 +61,9 @@ class WearCommandService : WearableListenerService() {
     }
 
     private fun observeRestHeartbeat(path: String, payload: String, nodeId: String) {
-        if (path == WearSync.PATH_HEARTBEAT) RestTelemetry.peers.onHeartbeat(nodeId, payload, android.os.SystemClock.elapsedRealtime())
+        if (path != WearSync.PATH_HEARTBEAT) return
+        RestTelemetry.peers.onHeartbeat(nodeId, payload, android.os.SystemClock.elapsedRealtime())
+        PhoneDetectorSupport.onHeartbeat(this, payload)
     }
 
     private fun handlePayload(path: String, payload: String) {
