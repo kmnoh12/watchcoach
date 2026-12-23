@@ -1,12 +1,17 @@
 package dev.kyungmin.watchcoach.phone
 
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
+import android.view.ViewGroup
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.WindowCompat
 import dev.kyungmin.watchcoach.phone.ui.KColors
@@ -25,6 +30,8 @@ internal object AppTheme {
     private val activities = mutableSetOf<Activity>()
     private val listeners = mutableSetOf<() -> Unit>()
     private var systemDark = true
+    private var resumed: Activity? = null
+    private const val FADE_MS = 260L
 
     fun choice(context: Context): ThemeChoice =
         context.getSharedPreferences("ui-settings", Context.MODE_PRIVATE).getString(KEY, null)
@@ -49,8 +56,8 @@ internal object AppTheme {
             override fun onActivityDestroyed(activity: Activity) { activities -= activity }
             // The phone may have switched while the app was away.
             override fun onActivityStarted(activity: Activity) = onSystemChanged(activity, activity.resources.configuration)
-            override fun onActivityResumed(activity: Activity) = Unit
-            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivityResumed(activity: Activity) { resumed = activity }
+            override fun onActivityPaused(activity: Activity) { if (resumed === activity) resumed = null }
             override fun onActivityStopped(activity: Activity) = Unit
             override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
         })
@@ -75,10 +82,31 @@ internal object AppTheme {
         }
         val next = if (dark) KPalette.Dark else KPalette.Light
         val changed = KTheme.palette !== next
+        if (changed) resumed?.takeIf { it in activities }?.let(::fadeFromNow)
         if (!dark) KTheme.viewerFollows = Exercise3DView.followsTheme(context)
         KTheme.palette = next
         activities.forEach { if (changed) paint(it) else paintSplash(it) }
         if (changed) listeners.toList().forEach { it() }
+    }
+
+    /** Keeps a picture of the old colours on top and fades it out, so the switch is a soft change and not a flash. */
+    private fun fadeFromNow(activity: Activity) {
+        val root = activity.window.decorView as? ViewGroup ?: return
+        if (!ValueAnimator.areAnimatorsEnabled() || !root.isLaidOut || root.width == 0 || root.height == 0) return
+        // Only a nicety: if this screen cannot be drawn into a picture, the theme simply switches at once.
+        val before = runCatching {
+            Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888).also { root.draw(Canvas(it)) }
+        }.getOrNull() ?: return
+        val cover = BitmapDrawable(activity.resources, before).apply { setBounds(0, 0, root.width, root.height) }
+        root.overlay.add(cover)
+        ValueAnimator.ofInt(255, 0).apply {
+            duration = FADE_MS
+            addUpdateListener { cover.alpha = it.animatedValue as Int }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) { root.overlay.remove(cover) }
+            })
+            start()
+        }
     }
 
     private fun paint(activity: Activity) {
