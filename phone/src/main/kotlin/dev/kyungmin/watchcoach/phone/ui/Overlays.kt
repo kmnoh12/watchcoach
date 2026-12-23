@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -141,7 +142,8 @@ fun OverlayHost(state: OverlayState) {
         ) { overlay ->
             // Keep the empty state full-sized too. A zero-size outgoing state makes
             // AnimatedContent resize/reposition the incoming sheet diagonally.
-            Box(Modifier.fillMaxSize(), contentAlignment = if (overlay?.isSheet == true) Alignment.BottomCenter else Alignment.Center) {
+            // Dialogs and sheets move up out of the keyboard's way, so their field and buttons stay visible.
+            Box(Modifier.fillMaxSize().imePadding(), contentAlignment = if (overlay?.isSheet == true) Alignment.BottomCenter else Alignment.Center) {
                 if (overlay != null) {
                     if (overlay.isSheet) SheetSurface(state::dismiss) { overlay.content(state::dismiss) }
                     else DialogSurface { overlay.content(state::dismiss) }
@@ -400,7 +402,8 @@ fun SetSheet(
                         action.label,
                         color = if (action.destructive) KColors.Red else KColors.White,
                         fontSize = 15.sp, fontWeight = FontWeight.Medium,
-                        maxLines = 1,
+                        maxLines = 2,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
                 }
             }
