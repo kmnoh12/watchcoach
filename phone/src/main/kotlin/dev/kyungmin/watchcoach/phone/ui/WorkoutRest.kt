@@ -1,5 +1,6 @@
 package dev.kyungmin.watchcoach.phone.ui
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -100,13 +102,18 @@ fun RestBar(
     onAdjust: (Int) -> Unit,
     onTogglePause: () -> Unit,
     onStop: () -> Unit,
+    onSkip: () -> Unit,
+    oneRow: Boolean = false,
     progress: () -> Float = { rest.fraction },
 ) {
     val active = rest.resting || rest.pausedRest
     BoxWithConstraints {
     val compact = maxWidth < 370.dp || LocalDensity.current.fontScale > 1.15f
+    // Large text on a narrow window: the ten-second buttons go under the time instead of squeezing it.
+    val stacked = !oneRow && maxWidth / LocalDensity.current.fontScale < 230.dp
     Column(
         Modifier.fillMaxWidth().clip(KShape.Sheet).background(KColors.Surface)
+            .animateContentSize(Motion.panel())
             .pointerInput(Unit) {
                 detectVerticalDragGestures { _, dragAmount -> if (dragAmount < -12f) onExpand() }
             },
@@ -121,14 +128,16 @@ fun RestBar(
             Box(Modifier.width(34.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(KColors.Faint)
                 .semantics { contentDescription = "휴식 펼치기" }.tapClickable { onExpand() })
         }
-        Row(
+        if (active) {
+            RunningRestControls(rest, oneRow, stacked, onExpand, onAdjust, onTogglePause, onSkip)
+        } else Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f).tapClickable { onExpand() }) {
-                Text(if (rest.preparing) "시작 준비" else if (active) "휴식 시간" else "세트 후 휴식", color = KColors.Soft, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                Text("세트 후 휴식", color = KColors.Soft, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 Row(verticalAlignment = Alignment.Bottom) {
-                    FlipText((if (active) rest.leftSeconds else idleSeconds).toString(), 26.sp, KColors.White)
+                    FlipText(idleSeconds.toString(), 26.sp, KColors.White)
                     Text(" 초", color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.Medium)
                 }
             }
@@ -140,9 +149,68 @@ fun RestBar(
             Spacer(Modifier.width(10.dp))
             RoundButton(if (paused) KIcon.Play else KIcon.Pause, Color.Transparent) { onTogglePause() }
             Spacer(Modifier.width(6.dp))
-            RoundButton(if (rest.resting) KIcon.Skip else KIcon.Stop, Color.Transparent) { onStop() }
+            RoundButton(KIcon.Stop, Color.Transparent) { onStop() }
         }
     }
+    }
+}
+
+/**
+ * The bar while a rest (or the countdown before the first set) runs or is paused: every button says what it does, and
+ * skipping stays skipping when the rest is paused instead of turning into "end the workout".
+ */
+@Composable
+private fun RunningRestControls(rest: RestClock, oneRow: Boolean, stacked: Boolean, onExpand: () -> Unit,
+                                onAdjust: (Int) -> Unit, onTogglePause: () -> Unit, onSkip: () -> Unit) {
+    val name = when {
+        rest.pausedRest -> if (rest.preparing) "시작 준비 · 일시정지" else "휴식 · 일시정지"
+        rest.preparing -> "시작 준비"
+        else -> "휴식 중"
+    }
+    val pauseLabel = if (rest.pausedRest) "계속" else "일시정지"
+    val pauseIcon = if (rest.pausedRest) KIcon.Play else KIcon.Pause
+    val skipLabel = if (rest.preparing) "준비 건너뛰기" else "휴식 건너뛰기"
+    val time: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier.tapClickable { onExpand() }) {
+            Text(name, color = if (rest.pausedRest) KColors.Soft else KColors.Accent, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+            Row(verticalAlignment = Alignment.Bottom) {
+                FlipText(rest.leftSeconds.toString(), 26.sp, KColors.White)
+                Text(" 초", color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+            }
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (stacked) time(Modifier.fillMaxWidth())
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!stacked) time(Modifier.weight(1f))
+            val adjust = if (stacked) Modifier.weight(1f) else Modifier
+            RestControl("−10초", "10초 줄이기", adjust, fill = KColors.SurfaceRaised) { onAdjust(-10) }
+            RestControl("+10초", "10초 늘리기", adjust, fill = KColors.SurfaceRaised) { onAdjust(10) }
+            if (oneRow) {
+                RestAction(null, pauseLabel, pauseIcon, false, Modifier.width(48.dp), onTogglePause)
+                RestAction(null, skipLabel, KIcon.Skip, true, Modifier.width(48.dp), onSkip)
+            }
+        }
+        if (!oneRow) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            RestAction(pauseLabel, pauseLabel, pauseIcon, false, Modifier.weight(1f).fillMaxHeight(), onTogglePause)
+            RestAction(skipLabel, skipLabel, KIcon.Skip, true, Modifier.weight(1.3f).fillMaxHeight(), onSkip)
+        }
+    }
+}
+
+/** Icon and label; [accent] is the outlined lead action. Without a [label] only the icon shows, still spoken as [description]. */
+@Composable
+private fun RestAction(label: String?, description: String, icon: KIcon, accent: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val ink = if (accent) KColors.Accent else KColors.White
+    Row(modifier.heightIn(min = 48.dp).clip(KShape.Control).background(if (accent) KColors.AccentWash else KColors.Selected)
+        .then(if (accent) Modifier.border(1.dp, KColors.Accent, KShape.Control) else Modifier)
+        .semantics { contentDescription = description }.tapClickable(onClick).padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        KIcon(icon, ink, size = 18.dp)
+        if (label != null) {
+            Spacer(Modifier.width(6.dp))
+            Text(label, color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2)
+        }
     }
 }
 
@@ -368,7 +436,7 @@ fun ExpandedRestPanel(
                                     val pauseText = if (paused) "재개" else "일시정지"
                                     RestControl(pauseText, pauseText, Modifier.weight(1f), onClick = onTogglePause)
                                     if (rest.resting) {
-                                        RestControl("휴식 건너뛰기", "휴식 건너뛰기", Modifier.weight(1.3f), true, onSkip)
+                                        RestControl("휴식 건너뛰기", "휴식 건너뛰기", Modifier.weight(1.3f), true, onClick = onSkip)
                                     }
                                 }
                             }
@@ -383,9 +451,9 @@ fun ExpandedRestPanel(
 
 @Composable
 private fun RestControl(label: String, description: String, modifier: Modifier = Modifier,
-                        primary: Boolean = false, onClick: () -> Unit) {
+                        primary: Boolean = false, fill: Color = KColors.Selected, onClick: () -> Unit) {
     Box(modifier.heightIn(min = 48.dp).clip(KShape.Control)
-        .background(if (primary) KColors.Accent else KColors.Selected)
+        .background(if (primary) KColors.Accent else fill)
         .semantics { contentDescription = description }.tapClickable(onClick).padding(horizontal = 11.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center) {
         Text(label, color = if (primary) KColors.OnAccent else KColors.White, fontSize = 15.sp,

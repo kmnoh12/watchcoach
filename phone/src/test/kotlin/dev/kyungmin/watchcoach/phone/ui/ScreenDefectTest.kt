@@ -63,7 +63,7 @@ class ScreenDefectTest {
         val now = System.currentTimeMillis()
         show(model(listOf(exercise("lat_pull_down", "랫풀다운"), exercise("seated_row", "시티드 로우")))
             .copy(exerciseIndex = 1, restStartAtMs = now, restEndAtMs = now + 60_000, restingSet = 0 to 0, supersetMove = true, supersetRestSeconds = 10))
-        compose.onNodeWithText("휴식 시간").assertExists()
+        compose.onNodeWithText("휴식 중").assertExists()
         compose.onNodeWithText("1세트 준비").assertExists()
         compose.onNodeWithText("1세트 진행 중").assertDoesNotExist()
     }

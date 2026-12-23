@@ -337,7 +337,10 @@ fun ActiveWorkoutScreen(
                     onExpand = { if (closeEditor()) restExpanded = true },
                     onAdjust = actions::onAdjustRest,
                     onTogglePause = actions::onTogglePause,
-                    onStop = { if (rest.resting) actions.onSkipRest() else actions.onStop() },
+                    onStop = actions::onStop,
+                    onSkip = actions::onSkipRest,
+                    // A phone on its side has no height for a second row over the set list.
+                    oneRow = landscape && screenHeight < 480.dp,
                 )
             }
         }
