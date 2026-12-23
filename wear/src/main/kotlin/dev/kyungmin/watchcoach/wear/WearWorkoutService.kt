@@ -385,6 +385,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private var startupFailed = false
     // Newest start request this instance has seen; stops are only valid against it.
     private var lastStartId = 0
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(WatchLanguage.wrap(newBase))
+    }
+
     override fun onCreate() {
         super.onCreate()
         try { createRuntime() } catch (error: RuntimeException) {

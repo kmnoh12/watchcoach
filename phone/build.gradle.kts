@@ -34,7 +34,10 @@ android {
         buildConfig = true
         compose = true
     }
-    androidResources { noCompress += "task" }
+    androidResources {
+        noCompress += "task"
+        generateLocaleConfig = true
+    }
     testOptions {
         unitTests.isIncludeAndroidResources = true
         // Keep Compose tests in one graphics backend; mixing legacy/native sandboxes can stall idling.

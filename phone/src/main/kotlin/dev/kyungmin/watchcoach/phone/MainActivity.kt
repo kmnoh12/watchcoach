@@ -572,6 +572,7 @@ class MainActivity : ComponentActivity() {
         activeWorkout = restoreActiveWorkout()
         root = FrameLayout(this).apply { setBackgroundColor(bg) }
         AppTheme.addListener(themeListener)
+        AppLanguage.addListener(languageListener)
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             // Android 15+ draws edge-to-edge; keep every screen clear of both bars here
             // and consume the insets so nested Compose content doesn't pad twice.
@@ -698,9 +699,15 @@ class MainActivity : ComponentActivity() {
     }
 
     private val themeListener: () -> Unit = { root.setBackgroundColor(bg) }
+    private val languageListener: () -> Unit = { runOnUiThread { recreate() } }
+
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
 
     override fun onDestroy() {
         AppTheme.removeListener(themeListener)
+        AppLanguage.removeListener(languageListener)
         if (::otaCoordinator.isInitialized) otaCoordinator.detach(this)
         statsFigureView?.destroyNow()
         statsFigureView = null
@@ -800,7 +807,7 @@ class MainActivity : ComponentActivity() {
         val today = LocalDate.now()
         val rows = routines.map { RoutineRowUi2(it, it.daysSincePerformed(today)) }
         // The log is read once; earlier weeks are built from it only when the strip is swiped to them.
-        val weeks = HomeWeeks(workoutRecords(), today)
+        val weeks = HomeWeeks(workoutRecords(), today, LocaleFormat.activeLocale(this))
         val thisWeek = weeks.week(0)
         val homeUi = HomeUi(
             week = thisWeek.days,
@@ -2576,7 +2583,7 @@ class MainActivity : ComponentActivity() {
             val targets = listOfNotNull(routineExercise.sets.getOrNull(setIndex))
             val weight = if (field == SetField.WEIGHT) {
                 // A lone "." is the start of ".5", not a mistake; it counts as 0 like an empty field.
-                val parsed = if (value.isBlank() || value == ".") 0.0 else value.toDoubleOrNull()
+                val parsed = if (value.isBlank() || value == "." || value == ",") 0.0 else LocaleFormat.parseDecimal(value)
                 if (parsed == null || !parsed.isFinite() || parsed < 0.0) {
                     Log.w(EVENT_TAG, "invalid workout weight rejected")
                     Toast.makeText(this@MainActivity, "무게는 0 이상의 숫자로 입력해 주세요", Toast.LENGTH_SHORT).show()

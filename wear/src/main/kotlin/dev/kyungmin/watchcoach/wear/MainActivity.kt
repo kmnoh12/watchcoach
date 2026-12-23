@@ -175,6 +175,10 @@ class MainActivity : Activity() {
 
     private fun countdownBoundary(leftMs: Long) = (leftMs % 1_000L).takeIf { it > 0L } ?: 1_000L
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(WatchLanguage.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         otaCoordinator = dev.kyungmin.watchcoach.updates.OtaCoordinator.get(this)

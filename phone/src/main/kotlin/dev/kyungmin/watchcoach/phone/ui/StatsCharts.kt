@@ -42,9 +42,12 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.*
 
-internal fun statsNumber(value: Double): String = String.format(Locale.KOREA, "%,.0f", value)
-private fun weightNumber(value: Double): String = if (value == floor(value)) statsNumber(value) else String.format(Locale.KOREA, "%,.1f", value)
-private fun kilos(value: Double): String = String.format(Locale.KOREA, "%.1fk", value / 1000)
+internal fun statsNumber(value: Double, locale: Locale = Locale.KOREA): String =
+    dev.kyungmin.watchcoach.phone.LocaleFormat.formatInteger(value, locale)
+private fun weightNumber(value: Double, locale: Locale = Locale.KOREA): String =
+    if (value == floor(value)) statsNumber(value, locale) else dev.kyungmin.watchcoach.phone.LocaleFormat.formatDecimal(value, locale, 1)
+private fun kilos(value: Double, locale: Locale = Locale.KOREA): String =
+    dev.kyungmin.watchcoach.phone.LocaleFormat.formatKilos(value, locale)
 
 @Composable
 internal fun StatsHeading(title: String, days: Int? = null, onPeriod: (Int) -> Unit = {}, trailing: String? = null) {
@@ -92,8 +95,11 @@ internal fun StatsFatigue(ui: StatsUi) {
     val top = tiredMuscles(fatigue) { dev.kyungmin.watchcoach.phone.DisplayLabels.fatigueMuscle(context, it) }
     val hours = abs(step * 3)
     val span = (if (hours >= 24) "${hours / 24}일 " else "") + (if (hours % 24 > 0) "${hours % 24}시간 " else "")
-    val date = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault())
-        .format(DateTimeFormatter.ofPattern("M월 d일 (E) H시", Locale.KOREAN))
+    val locale = dev.kyungmin.watchcoach.phone.LocaleFormat.activeLocale(context)
+    val date = dev.kyungmin.watchcoach.phone.LocaleFormat.formatFatigueDate(
+        Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()),
+        locale,
+    )
     fun move(next: Int) {
         if (next == step) return
         step = next
@@ -138,15 +144,17 @@ internal fun StatsFatigue(ui: StatsUi) {
 
 @Composable
 internal fun StatsWeekSummary(current: List<Double>, previous: List<Double>) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val locale = dev.kyungmin.watchcoach.phone.LocaleFormat.activeLocale(context)
     val day = current.lastIndex
     val delta = current.last() - previous[day]
-    val weekday = listOf("월", "화", "수", "목", "금", "토", "일")[day]
-    Text("${statsNumber(current.last())} kg", color = KColors.White, fontSize = 30.sp,
+    val weekday = dev.kyungmin.watchcoach.phone.LocaleFormat.weekdayShorts(locale)[day]
+    Text("${statsNumber(current.last(), locale)} kg", color = KColors.White, fontSize = 30.sp,
         fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
     val comparison = when {
         delta == 0.0 -> "동일"
-        delta > 0 -> "${statsNumber(delta)} kg 증가"
-        else -> "${statsNumber(abs(delta))} kg 감소"
+        delta > 0 -> "${statsNumber(delta, locale)} kg 증가"
+        else -> "${statsNumber(abs(delta), locale)} kg 감소"
     }
     Text("지난주 ${weekday}요일까지 대비  $comparison", color = KColors.Accent, fontSize = 14.sp,
         modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
@@ -194,8 +202,11 @@ private fun smooth(points: List<Offset>): Path = Path().apply {
 
 @Composable
 internal fun StatsWeekChart(current: List<Double>, previous: List<Double>) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val locale = dev.kyungmin.watchcoach.phone.LocaleFormat.activeLocale(context)
+    val weekdays = remember(locale) { dev.kyungmin.watchcoach.phone.LocaleFormat.weekdayShorts(locale) }
     Canvas(Modifier.fillMaxWidth().aspectRatio(360f / 190).semantics {
-        contentDescription = "요일별 누적 볼륨. 이번 주 ${current.joinToString { statsNumber(it) }}kg. 지난주 ${previous.joinToString { statsNumber(it) }}kg"
+        contentDescription = "요일별 누적 볼륨. 이번 주 ${current.joinToString { statsNumber(it, locale) }}kg. 지난주 ${previous.joinToString { statsNumber(it, locale) }}kg"
     }) {
         scale(size.width / 360, size.height / 190, Offset.Zero) {
             val max = niceMax(maxOf(current.last(), previous.last()) * 1.05)
@@ -204,9 +215,9 @@ internal fun StatsWeekChart(current: List<Double>, previous: List<Double>) {
             for (g in 0..3) {
                 val v = max * g / 3
                 drawLine(KColors.Selected, Offset(36f, y(v)), Offset(346f, y(v)), 0.6f)
-                label(if (g == 0) "0" else kilos(v), 30f, y(v) + 3.5f, align = Paint.Align.RIGHT)
+                label(if (g == 0) "0" else kilos(v, locale), 30f, y(v) + 3.5f, align = Paint.Align.RIGHT)
             }
-            listOf("월", "화", "수", "목", "금", "토", "일").forEachIndexed { i, day ->
+            weekdays.forEachIndexed { i, day ->
                 label(day, x(i), 184f, if (i == current.lastIndex) KColors.White else KColors.Muted)
             }
             val last = previous.mapIndexed { i, v -> Offset(x(i), y(v)) }
@@ -242,6 +253,7 @@ private fun polygon(points: List<Offset>) = Path().apply {
 @Composable
 internal fun StatsRadarChart(current: List<Double>, previous: List<Double>, compare: Boolean) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val locale = dev.kyungmin.watchcoach.phone.LocaleFormat.activeLocale(context)
     val groupLabels = remember(context) { StatsAnalytics.GROUPS.map { dev.kyungmin.watchcoach.phone.DisplayLabels.bodyPart(context, it) } }
     val max = niceMax(maxOf(current.maxOrNull() ?: 0.0, previous.maxOrNull() ?: 0.0) * 1.05)
     val animated = (current + previous).mapIndexed { i, v ->
@@ -250,7 +262,7 @@ internal fun StatsRadarChart(current: List<Double>, previous: List<Double>, comp
     }
     Canvas(Modifier.fillMaxWidth().aspectRatio(360f / 300).semantics {
         contentDescription = "부위별 볼륨. " + groupLabels.mapIndexed { i, name ->
-            "$name ${statsNumber(current[i])}kg" + if (compare) ", 직전 기간 ${statsNumber(previous[i])}kg" else ""
+            "$name ${statsNumber(current[i], locale)}kg" + if (compare) ", 직전 기간 ${statsNumber(previous[i], locale)}kg" else ""
         }.joinToString(". ")
     }) {
         scale(size.width / 360, size.height / 300, Offset.Zero) {
@@ -265,7 +277,7 @@ internal fun StatsRadarChart(current: List<Double>, previous: List<Double>, comp
                 drawLine(KColors.Selected, Offset(180f, 152f), point(i, 1f), 0.6f)
                 val p = point(i, 1.24f)
                 label(name, p.x, p.y, KColors.White, 12.5f, medium = true)
-                label(kilos(current[i]), p.x, p.y + 14, textSize = 11f)
+                label(kilos(current[i], locale), p.x, p.y + 14, textSize = 11f)
             }
             if (compare) {
                 val old = polygon(List(6) { point(it, animated[it + 6]) })

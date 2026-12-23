@@ -12,6 +12,10 @@ import dev.kyungmin.watchcoach.phone.ui.WorkoutTempoScreen
 
 class WorkoutTempoSettingsActivity : ComponentActivity() {
     private val store by lazy { WorkoutTempoSettingsStore(this) }
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {

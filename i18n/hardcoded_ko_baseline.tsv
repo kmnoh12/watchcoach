@@ -304,15 +304,8 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ExerciseRecordOverview.kt	1	
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ExerciseRecordOverview.kt	1	운동한 날
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ExerciseRecordOverview.kt	1	최근 운동
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/FramePerf.kt	1	처리 %.1ffps · 간격 평균 %s/최대 %sms · 변환 %s 모델 %s 인코딩 %s 저장 %s 합계 %sms
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/HomeWeeks.kt	1	금
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/HomeWeeks.kt	1	목
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/HomeWeeks.kt	1	수
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/HomeWeeks.kt	1	월
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/HomeWeeks.kt	1	이번 주
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/HomeWeeks.kt	1	일
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/HomeWeeks.kt	1	지난주
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/HomeWeeks.kt	1	토
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/HomeWeeks.kt	1	화
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	${...}회
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	가슴
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	고블릿 스쿼트
@@ -428,6 +421,19 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	힌지
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	힌지·스윙
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	힙
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	3	힙 운동
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LocaleFormat.kt	1	${...}년 ${...}월
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LocaleFormat.kt	1	${...}월
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LocaleFormat.kt	1	M월 d일 (E)
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LocaleFormat.kt	1	M월 d일 (E) H시
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LocaleFormat.kt	1	M월 d일 EEEE · a h:mm
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LocaleFormat.kt	1	yyyy년 M월 d일 EEEE · a h:mm
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LocaleFormat.kt	2	금
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LocaleFormat.kt	2	목
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LocaleFormat.kt	2	수
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LocaleFormat.kt	2	월
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LocaleFormat.kt	2	일
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LocaleFormat.kt	2	토
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LocaleFormat.kt	2	화
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	$calibratedName 보정 기록 저장 완료
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	$exerciseName 보정 기록 삭제 완료
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	$exerciseName 보정 기록을 폰과 워치에서 삭제할까요?\n
@@ -1570,7 +1576,6 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	1	 
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	1	${...}kg × ${...}회
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	1	${...}초
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	1	%.1f초
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	1	yyyy년 M월 d일 EEEE · a h:mm
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	1	년 
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	1	부위 비교 자료 없음
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	1	약 ${...}kcal
@@ -1684,30 +1689,22 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	+${...}�
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	, 직전 기간 ${...}kg
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	4일 뒤
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	4일 전
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	M월 d일 (E) H시
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	광배근
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	근육 피로도 3D 인체, 두 모델을 각각 좌우로 회전
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	2	금
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	대원근
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	동일
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	뒤
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	모두 회복
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	2	목
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	부위별 볼륨. 
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	2	수
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	시각, 지금 기준 앞뒤 4일을 3시간 간격으로
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	아직 새 기록 없음
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	어깨
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	오늘
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	요일별 누적 볼륨. 이번 주 ${...}kg. 지난주 ${...}kg
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	2	월
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	2	일
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	전
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	전체
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	3	지금
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	지난주 ${...}요일까지 대비  $comparison
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	2	토
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	2	화
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/StatsCharts.kt	1	회복 중 · 
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	${...} 메뉴
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/TabScreens.kt	1	${...}년

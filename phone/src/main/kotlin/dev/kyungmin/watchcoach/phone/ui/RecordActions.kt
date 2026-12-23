@@ -88,7 +88,7 @@ class RecordEditRow(
     fun weightToSave(storedKg: Double?): Double? = when {
         !showsWeight -> null
         weight == shownWeight -> storedKg
-        else -> weight.toDoubleOrNull()?.let(unit::toKg)
+        else -> dev.kyungmin.watchcoach.phone.LocaleFormat.parseDecimal(weight)?.let(unit::toKg)
     }
 
     /** Only the fields whose text the user changed; null when a changed field cannot be saved. */

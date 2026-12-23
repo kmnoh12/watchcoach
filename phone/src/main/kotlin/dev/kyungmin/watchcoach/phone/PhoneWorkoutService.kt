@@ -60,6 +60,10 @@ class PhoneWorkoutService : Service() {
         if (prefs !== sessionPrefs || key == SessionStore.KEY_ACTIVE_SNAPSHOT) updateWorkoutNotification()
     }
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
+
     override fun onCreate() {
         super.onCreate()
         // Meet the foreground-start deadline before recovery can touch capture files or locks.

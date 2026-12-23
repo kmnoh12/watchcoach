@@ -16,6 +16,10 @@ import dev.kyungmin.watchcoach.phone.ui.*
 
 /** Local body and wearing defaults. */
 class WorkoutProfileActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val store = UserProfileStore(applicationContext)

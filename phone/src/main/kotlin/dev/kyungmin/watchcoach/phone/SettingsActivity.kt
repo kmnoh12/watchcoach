@@ -57,6 +57,10 @@ class SettingsActivity : ComponentActivity() {
 
     private fun saveFailed() = Toast.makeText(this, "설정 저장 실패. 다시 시도해 주세요.", Toast.LENGTH_LONG).show()
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val actions = SettingsActions(back = ::finish,
@@ -72,6 +76,7 @@ class SettingsActivity : ComponentActivity() {
         }
         setContent {
             val overlays = remember { OverlayState() }
+            var language by remember { mutableStateOf(AppLanguage.choice(this@SettingsActivity)) }
             var restSeconds by remember { mutableStateOf(RestMuscleGroup.entries.associateWith {
                 DefaultRestSetting.seconds(this@SettingsActivity, it)
             }) }
@@ -79,6 +84,34 @@ class SettingsActivity : ComponentActivity() {
                 SettingsScreen(
                     actions = actions,
                     progression = progression,
+                    languageLabel = AppLanguage.displayLabel(this@SettingsActivity, language),
+                    onLanguageClick = {
+                        overlays.show(Overlay(true) { dismiss ->
+                            dev.kyungmin.watchcoach.phone.ui.KeyedChoiceSheet(
+                                title = getString(R.string.lang_setting_title),
+                                items = AppLanguageChoice.entries.map { option ->
+                                    dev.kyungmin.watchcoach.phone.ui.ChoiceOption(
+                                        option,
+                                        AppLanguage.displayLabel(this@SettingsActivity, option),
+                                    )
+                                },
+                                selected = language,
+                            ) { next ->
+                                if (next == language) {
+                                    dismiss()
+                                    return@KeyedChoiceSheet
+                                }
+                                if (AppLanguage.choose(this@SettingsActivity, next)) {
+                                    language = next
+                                    dismiss()
+                                    runCatching { PhoneWearBridge(applicationContext).sendHeartbeat() }
+                                    recreate()
+                                } else {
+                                    saveFailed()
+                                }
+                            }
+                        })
+                    },
                     personalization = PersonalizationSetting.isEnabled(this@SettingsActivity),
                     onPersonalizationChange = { on ->
                         PersonalizationSetting.setEnabled(this@SettingsActivity, on).also { saved ->

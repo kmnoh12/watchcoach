@@ -17,6 +17,10 @@ class StartDirectionReviewActivity : ComponentActivity() {
     private lateinit var content: LinearLayout
     private var generation = 0L
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); showList() }
     private fun root(title: String) {
         generation++

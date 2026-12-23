@@ -71,9 +71,13 @@ class PhoneWearBridge(private val context: Context) {
 
     fun sendComplete(sessionId: String) = sendLifecycle("COMPLETE", sessionId)
 
-    /** Also names the detector changes this phone can analyse, so an already updated watch knows it may use them. */
-    internal fun heartbeatPayload() = WearSync.heartbeat("phone", compactRest = true,
-        detectors = dev.kyungmin.watchcoach.core.DetectorCompatibility.announced)
+    /** Also names the detector changes and active app language this phone uses. */
+    internal fun heartbeatPayload() = WearSync.heartbeat(
+        "phone",
+        compactRest = true,
+        detectors = dev.kyungmin.watchcoach.core.DetectorCompatibility.announced,
+        languageTag = AppLanguage.effectiveTag(context),
+    )
 
     fun sendHeartbeat() {
         sendPath(WearSync.PATH_HEARTBEAT, heartbeatPayload())

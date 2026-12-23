@@ -27,6 +27,10 @@ class PatternCandidatesActivity : ComponentActivity() {
         override fun onReceive(context: Context?, intent: Intent?) { if (candidateListVisible) showCandidates() }
     }
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState) }
     private fun root(title: String) {
         viewRevision++

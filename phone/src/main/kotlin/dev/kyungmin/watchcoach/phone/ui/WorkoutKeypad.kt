@@ -142,12 +142,16 @@ private fun UnitSwitch(usePounds: Boolean, onUnit: (Boolean) -> Unit, modifier: 
 
 @Composable
 private fun NumberKeys(decimals: Boolean, onDigit: (Char) -> Unit, onBackspace: () -> Unit, compact: Boolean, modifier: Modifier = Modifier) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val sep = dev.kyungmin.watchcoach.phone.LocaleFormat.decimalSeparator(
+        dev.kyungmin.watchcoach.phone.LocaleFormat.activeLocale(context),
+    )
     Column(modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
         KeyRow(compact) { Key("1") { onDigit('1') }; Key("2") { onDigit('2') }; Key("3") { onDigit('3') } }
         KeyRow(compact) { Key("4") { onDigit('4') }; Key("5") { onDigit('5') }; Key("6") { onDigit('6') } }
         KeyRow(compact) { Key("7") { onDigit('7') }; Key("8") { onDigit('8') }; Key("9") { onDigit('9') } }
         KeyRow(compact) {
-            if (decimals) Key(".") { onDigit('.') } else Box(Modifier.weight(1f))
+            if (decimals) Key(sep.toString()) { onDigit(sep) } else Box(Modifier.weight(1f))
             Key("0") { onDigit('0') }
             Key("⌫", repeat = true) { onBackspace() }
         }

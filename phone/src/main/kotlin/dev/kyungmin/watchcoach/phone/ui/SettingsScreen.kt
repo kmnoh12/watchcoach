@@ -75,6 +75,8 @@ internal fun SettingsScreen(
     onRestClick: (RestMuscleGroup) -> Unit = {},
     theme: ThemeChoice = ThemeChoice.DARK,
     onThemeChange: (ThemeChoice) -> Boolean = { true },
+    languageLabel: String? = null,
+    onLanguageClick: (() -> Unit)? = null,
     /** Each change callback returns whether the setting was saved; a refused save leaves the control where it was. */
     onProgressionChange: (ProgressionSettings) -> Boolean = { true },
 ) {
@@ -87,6 +89,10 @@ internal fun SettingsScreen(
             }
             Spacer(Modifier.height(28.dp))
             ThemeSection(theme, onThemeChange)
+            if (languageLabel != null && onLanguageClick != null) {
+                Spacer(Modifier.height(16.dp))
+                LanguageRow(languageLabel, onLanguageClick)
+            }
             Spacer(Modifier.height(16.dp))
             ProgressionSection(progression, onProgressionChange)
             Spacer(Modifier.height(16.dp))
@@ -113,6 +119,25 @@ internal fun SettingsScreen(
             }
             Text("지금까지 폰에 쌓인 워치 센서 원본을 날짜별 폴더로 묶어 ZIP으로 저장합니다. 저장한 파일을 채팅에 첨부해 주세요.", color = KColors.Muted, fontSize = 13.sp)
         }
+    }
+}
+
+/** Single-row language selector (no first-run popup, no helper text). */
+@Composable
+private fun LanguageRow(currentLabel: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().kOutlinedCard(KShape.Panel, KColors.Outline).pressable(onClick)
+            .padding(horizontal = 16.dp, vertical = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val context = androidx.compose.ui.platform.LocalContext.current
+        Text(
+            context.getString(dev.kyungmin.watchcoach.phone.R.string.lang_setting_title),
+            color = KColors.White,
+            fontSize = 16.sp,
+            modifier = Modifier.weight(1f),
+        )
+        Text(currentLabel, color = KColors.Accent, fontSize = 15.sp, fontWeight = FontWeight.Medium)
     }
 }
 

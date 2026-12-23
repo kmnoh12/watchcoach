@@ -205,6 +205,10 @@ def main():
         if os.path.isdir(assets_dir) and not args.check:
             shutil.copyfile(tools_vj, os.path.join(assets_dir, 'i18n.json'))
 
+    # Keep Android per-app language resources.properties synced with defaultLang
+    res_props = f'unqualifiedResLocale={default_lang}\n'
+    write_or_check(os.path.join(REPO_ROOT, 'phone', 'src', 'main', 'res', 'resources.properties'), res_props, args.check, diffs)
+
     if args.check:
         if diffs:
             print('FAIL: generated i18n files out of date:', ', '.join(diffs), file=sys.stderr)
