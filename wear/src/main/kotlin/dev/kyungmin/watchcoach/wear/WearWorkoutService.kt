@@ -1325,7 +1325,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             }
             // An explicit edit/pause already owns a saved deadline that restarts on resume.
             if (running && !countingPaused && !setEndHeld && reps > 0 && !resting && !bootChanged &&
-                calibrationStage == null && requiresStillStart()) {
+                calibrationStage == null && automaticWorkout()) {
                 recoveryQuiet = StartPoseStabilityGate(StartPoseGateConfig.forProfile(trackingProfile).copy(
                     requireSetupMotion = false, maxSampleGapMs = MOTION_DELIVERY_NS / 1_000_000L,
                     stableDurationMs = dev.kyungmin.watchcoach.core.SetEndGate.PAUSE_BEFORE_TARGET_NS / 1_000_000L))
@@ -1824,8 +1824,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     }
 
     /** Hang-return pull-ups learn the initial pose during motion. Keep explicit direction and calibration gates. */
-    private fun requiresStillStart() = dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId) == dev.kyungmin.watchcoach.core.CapturePurpose.WORKOUT &&
-        trackingProfile.mode != TrackingMode.MANUAL_REQUIRED && !ProfiledMotionRepDetector.usesHangReturn(trackingProfile)
+    private fun requiresStillStart() = automaticWorkout() && !ProfiledMotionRepDetector.usesHangReturn(trackingProfile)
+
+    private fun automaticWorkout() = dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId) == dev.kyungmin.watchcoach.core.CapturePurpose.WORKOUT &&
+        trackingProfile.mode != TrackingMode.MANUAL_REQUIRED
 
     private fun startRest(intent: Intent, announce: Boolean = true) {
         val wasResting = resting && intent.getStringExtra("session") == sessionId && sameSet(intent)

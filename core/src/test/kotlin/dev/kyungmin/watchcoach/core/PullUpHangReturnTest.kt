@@ -10,13 +10,14 @@ class PullUpHangReturnTest {
         val events = mutableListOf<ProfiledMotionRepEvent>()
         var time = 0L
         var angle = 0.0
-        fun move(to: Double, frames: Int) {
+        fun move(to: Double, frames: Int, loaded: Boolean = true) {
             val delta = (to - angle) / frames
             repeat(frames) {
                 angle += delta
                 time += 20_000_000L
                 val rad = Math.toRadians(angle)
-                val s = SensorSample(time, (9.81 * cos(rad)).toFloat(), (9.81 * sin(rad)).toFloat(), 0f,
+                val magnitude = if (loaded && delta != 0.0) 9.81 + .9 * sin(time / 1e9 * 8 * PI) else 9.81
+                val s = SensorSample(time, (magnitude * cos(rad)).toFloat(), (magnitude * sin(rad)).toFloat(), 0f,
                     0f, 0f, Math.toRadians(delta * 50).toFloat(), 3)
                 detector.add(s)?.let {
                     assertEquals(0L, it.cueDelayMs)
@@ -25,6 +26,26 @@ class PullUpHangReturnTest {
                     events += it
                 }
             }
+        }
+    }
+
+    @Test fun gripBeforeAndAfterARealStrokeIsNotARep() {
+        for (degrees in listOf(8, 10, 12, 15, 25, 45, 70)) with(Trace()) {
+            fun grip() {
+                move(0.0, 30, false)
+                move(degrees.toDouble(), 35, false)
+                move(degrees.toDouble(), 25, false)
+                move(0.0, 35, false)
+                move(0.0, 60, false)
+            }
+            grip()
+            assertTrue(events.isEmpty(), "mount $degrees")
+            move(17.0, 40)
+            move(0.0, 40)
+            move(0.0, 20)
+            assertEquals(1, events.size, "first rep $degrees")
+            grip()
+            assertEquals(1, events.size, "dismount $degrees")
         }
     }
 

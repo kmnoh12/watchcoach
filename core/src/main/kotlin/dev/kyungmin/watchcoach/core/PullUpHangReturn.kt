@@ -16,6 +16,11 @@ internal class PullUpHangReturn {
     private var returnedAt: Long? = null
     private var peakAt = 0L
     private var peak = 0.0
+    // Rotation alone changes gravity direction but preserves its magnitude. Require
+    // repeated dynamic samples of both signs, not a single bump when gripping the bar.
+    private var rising = 0
+    private var falling = 0
+    private var observed = 0
     private var speed = 0.0
     private var completed = false
     var candidateStartNs: Long? = null
@@ -103,9 +108,12 @@ internal class PullUpHangReturn {
         val start = candidateStartNs
         if (start == null) {
             // Demand a distinct first departure after setup. Allow a slightly smaller stroke with fatigue.
-            val departure = if (completed) 8.0 else 9.0
+            val departure = if (completed) 7.0 else 9.0
             if (angle >= departure) {
                 candidateStartNs = t
+                rising = 0
+                falling = 0
+                observed = 0
                 peakAt = t
                 peak = angle
                 speed = rate
@@ -117,6 +125,11 @@ internal class PullUpHangReturn {
             }
             return null
         }
+        val magnitude = sqrt(s.accelerationX.toDouble() * s.accelerationX +
+            s.accelerationY.toDouble() * s.accelerationY + s.accelerationZ.toDouble() * s.accelerationZ)
+        observed++
+        if (magnitude > 9.81 + .35) rising++
+        if (magnitude < 9.81 - .35) falling++
         speed = maxOf(speed, rate)
         if (angle > peak) {
             peak = angle
@@ -129,8 +142,12 @@ internal class PullUpHangReturn {
         }
         val crossing = returnedAt ?: t.also { returnedAt = it }
         if (t - crossing < 120_000_000L) return null
+        // A shallow valley early in the ascent can be followed by the real return.
+        // Retain only a brief valley. A sustained early return cancels the stroke.
+        if (crossing - start < 750_000_000L && t - crossing < 300_000_000L) return null
         candidateStartNs = null
         returnedAt = null
+        if (minOf(rising, falling) * 10 < observed) return null
         if (crossing - start !in 750_000_000L..4_000_000_000L || peakAt == start) return null
         completed = true
         return ProfiledMotionRepEvent(start, peakAt, t, (t - start) / 1_000_000L, speed,

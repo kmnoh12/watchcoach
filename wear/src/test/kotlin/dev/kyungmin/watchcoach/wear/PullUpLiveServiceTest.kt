@@ -85,7 +85,8 @@ class PullUpLiveServiceTest {
         val samples = (0..330).map { i ->
             val phase = (i % 110) / 110.0
             val angle = .29 * sin(PI * phase).pow(2)
-            SensorSample((i+1)*20_000_000L, (9.81*sin(angle)).toFloat(), 0f, (9.81*cos(angle)).toFloat(),
+            val magnitude = 9.81 + .9 * sin(phase * 16 * PI)
+            SensorSample((i+1)*20_000_000L, (magnitude*sin(angle)).toFloat(), 0f, (magnitude*cos(angle)).toFloat(),
                 0f, (.42*sin(2*PI*phase)).toFloat(), 0f, 3)
         }
         val cues = replay(samples, latencyMs = 100)
