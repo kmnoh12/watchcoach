@@ -50,6 +50,7 @@
     <string name="watch_free_workout">Quick workout</string>
     <string name="watch_hold_wrist_still">Hold your wrist still</string>
     <string name="watch_hr_none">No heart rate</string>
+    <string name="watch_hr_zone">Zone %1$d</string>
     <string name="watch_hr_zone_none">No heart-rate zone</string>
     <string name="watch_idle">Waiting for workout</string>
     <string name="watch_jog_hold_desc">Held %1$s</string>

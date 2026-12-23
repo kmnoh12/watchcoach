@@ -50,6 +50,7 @@
     <string name="watch_free_workout">Treino livre</string>
     <string name="watch_hold_wrist_still">Mantenha o pulso parado</string>
     <string name="watch_hr_none">Sem FC</string>
+    <string name="watch_hr_zone">Zona %1$d</string>
     <string name="watch_hr_zone_none">Sem zona de FC</string>
     <string name="watch_idle">Aguardando treino</string>
     <string name="watch_jog_hold_desc">Sustentado %1$s</string>

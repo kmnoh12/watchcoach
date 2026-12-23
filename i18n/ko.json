@@ -6304,6 +6304,12 @@
       "scope": "wear",
       "context": "watch routine arms legs",
       "maxChars": 16
+    },
+    "watch_hr_zone": {
+      "text": "Zone %1$d",
+      "scope": "wear",
+      "context": "watch hr zone",
+      "maxChars": 27
     }
   },
   "plurals": {

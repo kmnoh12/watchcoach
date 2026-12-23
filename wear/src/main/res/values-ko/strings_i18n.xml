@@ -50,6 +50,7 @@
     <string name="watch_free_workout">자유운동</string>
     <string name="watch_hold_wrist_still">손목을 잠시 멈춰 주세요</string>
     <string name="watch_hr_none">심박 정보 없음</string>
+    <string name="watch_hr_zone">Zone %1$d</string>
     <string name="watch_hr_zone_none">심박 구간 정보 없음</string>
     <string name="watch_idle">운동 대기 중</string>
     <string name="watch_jog_hold_desc">버틴 시간 %1$s</string>

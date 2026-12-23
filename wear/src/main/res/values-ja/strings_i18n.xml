@@ -50,6 +50,7 @@
     <string name="watch_free_workout">フリー運動</string>
     <string name="watch_hold_wrist_still">手首を止めてください</string>
     <string name="watch_hr_none">心拍データなし</string>
+    <string name="watch_hr_zone">ゾーン%1$d</string>
     <string name="watch_hr_zone_none">心拍ゾーンなし</string>
     <string name="watch_idle">ワークアウト待機中</string>
     <string name="watch_jog_hold_desc">保持時間 %1$s</string>

@@ -50,6 +50,7 @@
     <string name="watch_free_workout">Entreno libre</string>
     <string name="watch_hold_wrist_still">No muevas la muñeca</string>
     <string name="watch_hr_none">Sin pulso</string>
+    <string name="watch_hr_zone">Zona %1$d</string>
     <string name="watch_hr_zone_none">Sin zona de pulso</string>
     <string name="watch_idle">Esperando entreno</string>
     <string name="watch_jog_hold_desc">Aguantado %1$s</string>

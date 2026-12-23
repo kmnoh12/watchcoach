@@ -245,7 +245,7 @@ internal class ZoneBar(context: Context) : View(context) {
         if (lastHeart == heart) return
         lastHeart = heart
         zone = WatchWorkoutFace.zone(heart)
-        contentDescription = if (zone == 0) context.getString(R.string.watch_hr_zone_none) else "Zone $zone"
+        contentDescription = if (zone == 0) context.getString(R.string.watch_hr_zone_none) else context.getString(R.string.watch_hr_zone, zone)
         transition?.cancel()
         val start = emphasis.copyOf()
         val from = fraction
@@ -486,7 +486,7 @@ internal class AuxPageView(context: Context) : Grid432(context) {
                 }
             } else zoneLabel.setTextColor(color)
         }
-        zoneLabel.text = if (zone == 0) "" else "Zone $zone"
+        zoneLabel.text = if (zone == 0) "" else zoneLabel.context.getString(R.string.watch_hr_zone, zone)
         zoneBar.bind(heart)
         elapsed.text = elapsedText; sets.text = finishedSets.toString()
     }

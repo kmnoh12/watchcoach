@@ -4487,6 +4487,10 @@
   "watch_routine_arms_legs": {
    "text": "Brazos y piernas",
    "srcHash": "b4e25b85"
+  },
+  "watch_hr_zone": {
+   "text": "Zona %1$d",
+   "srcHash": "96c016b6"
   }
  },
  "plurals": {
