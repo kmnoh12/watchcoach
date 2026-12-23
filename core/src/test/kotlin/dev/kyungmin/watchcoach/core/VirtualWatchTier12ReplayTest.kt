@@ -176,7 +176,7 @@ class VirtualWatchTier12ReplayTest {
     private fun replayWorkout(document: SensorCaptureDocument, profile: ExerciseTrackingProfile,
         handwardX: Int, targetReps: Int, outputDir: File) {
         val start = StartPoseStabilityGate(StartPoseGateConfig.forProfile(profile).copy(
-            requireSetupMotion = false, stableDurationMs = StartPoseGateConfig.WORKOUT_HOLD_MS,
+            requireSetupMotion = false, stableDurationMs = StartPoseGateConfig.workoutHoldMs(profile),
         ))
         val end = SetEndGate()
         val guard = PostTargetTempoGuard()

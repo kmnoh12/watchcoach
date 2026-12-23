@@ -1842,7 +1842,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         startPoseGate = if (measurementReady) null else
             StartPoseStabilityGate(direction?.gateConfig ?: StartPoseGateConfig.forProfile(trackingProfile).copy(requireSetupMotion = false,
                 stableDurationMs = if (sessionId.startsWith("calibration-paired-")) StartPoseGateConfig.PAIRED_CALIBRATION_HOLD_MS
-                    else if (needsStillStart) StartPoseGateConfig.WORKOUT_HOLD_MS else 2_000L))
+                    else if (needsStillStart) StartPoseGateConfig.workoutHoldMs(trackingProfile) else 2_000L))
         preparationPrimeSamples.clear()
         if (measurementReady && trackingProfile.mode != TrackingMode.MANUAL_REQUIRED) {
             forearmRotationDetector?.beginCounting()
@@ -2002,7 +2002,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                     ?.let(dev.kyungmin.watchcoach.core.StartDirectionRuntimeCodec::decode)?.gateConfig
                     ?: StartPoseGateConfig.forProfile(trackingProfile).copy(requireSetupMotion = false,
                         stableDurationMs = if (sessionId.startsWith("calibration-paired-")) StartPoseGateConfig.PAIRED_CALIBRATION_HOLD_MS
-                            else if (requiresStillStart()) StartPoseGateConfig.WORKOUT_HOLD_MS else StartPoseGateConfig().stableDurationMs))
+                            else if (requiresStillStart()) StartPoseGateConfig.workoutHoldMs(trackingProfile) else StartPoseGateConfig().stableDurationMs))
                 preparationPrimeSamples.clear()
                 measurementArmed = true
                 sendLiveState(currentWorkingPhase(), true, force = true)
