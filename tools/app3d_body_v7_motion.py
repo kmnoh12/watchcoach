@@ -510,6 +510,13 @@ def preacher_arms(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def press_up_plate(rig, c, acts, P, S, info):
+    """Slide both soles up the 45-degree plate, beyond the lower crossbar, without changing foot pitch."""
+    for side in "lr":
+        leg_to(rig, S, side, joint(rig, S, "foot_" + side) + [0, .055, .055])
+    return P, S, info
+
+
 def bench_under_hips(rig, c, acts, P, S, info):
     """the bench moves 22 cm towards the feet so it carries the hips as well as the head"""
     c.rigid([i for i, r in enumerate(c.recs) if len(r["pos"]) == 1], [i for i, x in enumerate(c.objs) if len(x[2]) == 1], np.eye(3), [0, -.22, 0])
@@ -594,6 +601,7 @@ MOTIONS = {
     "leg_extension": leg_extension,
     "torso_rotation_machine": torso_rotation,
     "pulldown_machine~m=plate": front_pulldown_plate,
+    "leg_press_45": press_up_plate,
     "single_leg_press": idle_foot_down,
     "plate_row": feet_on_plates,
     "plate_row~m=single": feet_on_plates,
