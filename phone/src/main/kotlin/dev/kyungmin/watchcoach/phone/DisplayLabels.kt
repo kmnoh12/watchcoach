@@ -34,10 +34,8 @@ object DisplayLabels {
 
     /** Formats a single muscle name for the fatigue summary line under the 3D body figure. */
     fun fatigueMuscle(context: Context, key: String): String {
-        val resKey = MUSCLE_KEYS[key]
-        val translated = resKey?.let { lookupString(context, it) }
-        if (translated != null) return translated
-        return key.replace("어깨", " 어깨")
+        val label = muscle(context, key)
+        return if (isKorean(context)) label.replace("어깨", " 어깨") else label
     }
 
     /** Formats a comma-separated stored muscle list (e.g. "가슴, 삼두") for display. */

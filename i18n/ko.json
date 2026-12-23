@@ -1,0 +1,988 @@
+{
+  "meta": {
+    "lang": "ko",
+    "version": 1
+  },
+  "strings": {
+    "app_name": {
+      "text": "워치코치",
+      "scope": "common",
+      "context": "App launcher name",
+      "maxChars": 20
+    },
+    "lang_setting_title": {
+      "text": "언어",
+      "scope": "phone",
+      "context": "Settings row title for app language",
+      "maxChars": 20
+    },
+    "lang_system": {
+      "text": "휴대폰 설정",
+      "scope": "phone",
+      "context": "Follow system language option",
+      "maxChars": 24
+    },
+    "lang_korean": {
+      "text": "한국어",
+      "scope": "phone",
+      "context": "Korean language autonym",
+      "maxChars": 24
+    },
+    "lang_english": {
+      "text": "English",
+      "scope": "phone",
+      "context": "English language autonym",
+      "maxChars": 24
+    },
+    "lang_japanese": {
+      "text": "日本語",
+      "scope": "phone",
+      "context": "Japanese language autonym",
+      "maxChars": 24
+    },
+    "lang_spanish": {
+      "text": "Español",
+      "scope": "phone",
+      "context": "Spanish language autonym",
+      "maxChars": 24
+    },
+    "lang_german": {
+      "text": "Deutsch",
+      "scope": "phone",
+      "context": "German language autonym",
+      "maxChars": 24
+    },
+    "lang_portuguese_br": {
+      "text": "Português (Brasil)",
+      "scope": "phone",
+      "context": "Brazilian Portuguese autonym",
+      "maxChars": 24
+    },
+    "filter_all": {
+      "text": "전체",
+      "scope": "phone",
+      "context": "All filter chip",
+      "maxChars": 16
+    },
+    "body_chest": {
+      "text": "가슴",
+      "scope": "phone",
+      "context": "Body part",
+      "maxChars": 16
+    },
+    "body_back": {
+      "text": "등",
+      "scope": "phone",
+      "context": "Body part",
+      "maxChars": 16
+    },
+    "body_shoulders": {
+      "text": "어깨",
+      "scope": "phone",
+      "context": "Body part",
+      "maxChars": 16
+    },
+    "body_triceps": {
+      "text": "삼두",
+      "scope": "phone",
+      "context": "Body part",
+      "maxChars": 16
+    },
+    "body_biceps": {
+      "text": "이두",
+      "scope": "phone",
+      "context": "Body part",
+      "maxChars": 16
+    },
+    "body_legs": {
+      "text": "하체",
+      "scope": "phone",
+      "context": "Body part",
+      "maxChars": 16
+    },
+    "body_core": {
+      "text": "코어",
+      "scope": "phone",
+      "context": "Body part",
+      "maxChars": 16
+    },
+    "body_forearms": {
+      "text": "전완",
+      "scope": "phone",
+      "context": "Body part",
+      "maxChars": 16
+    },
+    "body_full_body": {
+      "text": "전신",
+      "scope": "phone",
+      "context": "Body part",
+      "maxChars": 16
+    },
+    "body_arms": {
+      "text": "팔",
+      "scope": "phone",
+      "context": "Stats radar group",
+      "maxChars": 16
+    },
+    "equip_bodyweight": {
+      "text": "맨몸",
+      "scope": "phone",
+      "context": "Equipment filter",
+      "maxChars": 18
+    },
+    "equip_dumbbell": {
+      "text": "덤벨",
+      "scope": "phone",
+      "context": "Equipment filter",
+      "maxChars": 18
+    },
+    "equip_barbell": {
+      "text": "바벨",
+      "scope": "phone",
+      "context": "Equipment filter",
+      "maxChars": 18
+    },
+    "equip_machine": {
+      "text": "머신",
+      "scope": "phone",
+      "context": "Equipment filter",
+      "maxChars": 18
+    },
+    "equip_cable": {
+      "text": "케이블",
+      "scope": "phone",
+      "context": "Equipment filter",
+      "maxChars": 18
+    },
+    "equip_pin_machine": {
+      "text": "핀 머신",
+      "scope": "phone",
+      "context": "Equipment type",
+      "maxChars": 18
+    },
+    "equip_other": {
+      "text": "기타",
+      "scope": "phone",
+      "context": "Equipment filter",
+      "maxChars": 18
+    },
+    "muscle_chest": {
+      "text": "가슴",
+      "scope": "phone",
+      "context": "Muscle name",
+      "maxChars": 24
+    },
+    "muscle_lats": {
+      "text": "광배근",
+      "scope": "phone",
+      "context": "Muscle name",
+      "maxChars": 24
+    },
+    "muscle_teres_major": {
+      "text": "대원근",
+      "scope": "phone",
+      "context": "Muscle name",
+      "maxChars": 24
+    },
+    "muscle_middle_traps": {
+      "text": "중앙승모",
+      "scope": "phone",
+      "context": "Muscle name",
+      "maxChars": 24
+    },
+    "muscle_upper_traps": {
+      "text": "상부승모",
+      "scope": "phone",
+      "context": "Muscle name",
+      "maxChars": 24
+    },
+    "muscle_traps": {
+      "text": "승모",
+      "scope": "phone",
+      "context": "Muscle name",
+      "maxChars": 24
+    },
+    "muscle_erectors": {
+      "text": "기립근",
+      "scope": "phone",
+      "context": "Muscle name",
+      "maxChars": 24
+    },
+    "muscle_front_delts": {
+      "text": "전면어깨",
+      "scope": "phone",
+      "context": "Muscle name",
+      "maxChars": 24
+    },
+    "muscle_side_delts": {
+      "text": "측면어깨",
+      "scope": "phone",
+      "context": "Muscle name",
+      "maxChars": 24
+    },
+    "muscle_rear_delts": {
+      "text": "후면어깨",
+      "scope": "phone",
+      "context": "Muscle name",
+      "maxChars": 24
+    },
+    "muscle_shoulders": {
+      "text": "어깨",
+      "scope": "phone",
+      "context": "Muscle name",
+      "maxChars": 24
+    },
+    "muscle_biceps": {
+      "text": "이두",
+      "scope": "phone",
+      "context": "Muscle name",
+      "maxChars": 24
+    },
+    "muscle_triceps": {
+      "text": "삼두",
+      "scope": "phone",
+      "context": "Muscle name",
+      "maxChars": 24
+    },
+    "muscle_forearms": {
+      "text": "전완",
+      "scope": "phone",
+      "context": "Muscle name",
+      "maxChars": 24
+    },
+    "muscle_core": {
+      "text": "코어",
+      "scope": "phone",
+      "context": "Muscle name",
+      "maxChars": 24
+    },
+    "muscle_obliques": {
+      "text": "복사근",
+      "scope": "phone",
+      "context": "Muscle name",
+      "maxChars": 24
+    },
+    "muscle_quads": {
+      "text": "대퇴사두",
+      "scope": "phone",
+      "context": "Muscle name",
+      "maxChars": 24
+    },
+    "muscle_hamstrings": {
+      "text": "햄스트링",
+      "scope": "phone",
+      "context": "Muscle name",
+      "maxChars": 24
+    },
+    "muscle_glutes": {
+      "text": "둔근",
+      "scope": "phone",
+      "context": "Muscle name",
+      "maxChars": 24
+    },
+    "muscle_adductors": {
+      "text": "내전근",
+      "scope": "phone",
+      "context": "Muscle name",
+      "maxChars": 24
+    },
+    "muscle_calves": {
+      "text": "종아리",
+      "scope": "phone",
+      "context": "Muscle name",
+      "maxChars": 24
+    },
+    "muscle_back": {
+      "text": "등",
+      "scope": "phone",
+      "context": "Muscle name",
+      "maxChars": 24
+    },
+    "muscle_legs": {
+      "text": "하체",
+      "scope": "phone",
+      "context": "Muscle name",
+      "maxChars": 24
+    },
+    "muscle_full_body": {
+      "text": "전신",
+      "scope": "phone",
+      "context": "Muscle name",
+      "maxChars": 24
+    },
+    "muscle_arms": {
+      "text": "팔",
+      "scope": "phone",
+      "context": "Muscle name",
+      "maxChars": 24
+    },
+    "grip_normal": {
+      "text": "노멀",
+      "scope": "phone",
+      "context": "Grip type",
+      "maxChars": 20
+    },
+    "grip_overhand": {
+      "text": "오버핸드",
+      "scope": "phone",
+      "context": "Grip type",
+      "maxChars": 20
+    },
+    "grip_underhand": {
+      "text": "언더핸드",
+      "scope": "phone",
+      "context": "Grip type",
+      "maxChars": 20
+    },
+    "grip_neutral": {
+      "text": "뉴트럴",
+      "scope": "phone",
+      "context": "Grip type",
+      "maxChars": 20
+    },
+    "grip_wide": {
+      "text": "와이드",
+      "scope": "phone",
+      "context": "Grip type",
+      "maxChars": 20
+    },
+    "grip_close": {
+      "text": "클로즈",
+      "scope": "phone",
+      "context": "Grip type",
+      "maxChars": 20
+    },
+    "grip_alternate": {
+      "text": "얼터네이트",
+      "scope": "phone",
+      "context": "Grip type",
+      "maxChars": 20
+    },
+    "set_type_normal": {
+      "text": "일반",
+      "scope": "phone",
+      "context": "Set type pill",
+      "maxChars": 14
+    },
+    "set_type_warmup": {
+      "text": "웜업",
+      "scope": "phone",
+      "context": "Set type pill",
+      "maxChars": 14
+    },
+    "set_type_super": {
+      "text": "슈퍼",
+      "scope": "phone",
+      "context": "Set type pill",
+      "maxChars": 14
+    },
+    "set_type_drop": {
+      "text": "드랍",
+      "scope": "phone",
+      "context": "Set type pill",
+      "maxChars": 14
+    },
+    "set_type_failure": {
+      "text": "실패",
+      "scope": "phone",
+      "context": "Set type pill",
+      "maxChars": 14
+    },
+    "set_type_assisted": {
+      "text": "보조",
+      "scope": "phone",
+      "context": "Set type pill",
+      "maxChars": 14
+    },
+    "viewer_title": {
+      "text": "워치코치 기구 뷰어",
+      "scope": "viewer",
+      "context": "3D viewer HTML title",
+      "maxChars": 40
+    },
+    "viewer_load_error": {
+      "text": "운동 동작을 불러오지 못했어요",
+      "scope": "viewer",
+      "context": "3D viewer load failure message",
+      "maxChars": 60
+    },
+    "stats_body_title": {
+      "text": "워치코치 통계 인체",
+      "scope": "viewer",
+      "context": "Stats 3D body HTML title",
+      "maxChars": 40
+    },
+    "stats_body_mismatch": {
+      "text": "통계 인체 모델 불일치 · ",
+      "scope": "viewer",
+      "context": "Stats body model mismatch prefix",
+      "maxChars": 60
+    },
+    "lib_group_goblet_squat": {
+      "text": "고블릿 스쿼트",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_others": {
+      "text": "그 외",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_glute_kickback": {
+      "text": "글루트 킥백",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_misc": {
+      "text": "기타",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_dumbbell_row": {
+      "text": "덤벨 로우",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_dumbbell_bench_press": {
+      "text": "덤벨 벤치 프레스",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_dumbbell_shoulder_press": {
+      "text": "덤벨 숄더 프레스",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_dumbbell_curl": {
+      "text": "덤벨 컬",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_deadlift": {
+      "text": "데드리프트",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_drag_curl": {
+      "text": "드래그 컬",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_dips": {
+      "text": "딥스",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_landmine_press": {
+      "text": "랜드마인 프레스",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_lat_pulldown": {
+      "text": "랫풀다운",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_lunge_step_up": {
+      "text": "런지·스텝업",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_leg_curl": {
+      "text": "레그 컬",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_leg_curl_extension": {
+      "text": "레그 컬·익스텐션",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_leg_press": {
+      "text": "레그 프레스",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_leg_raise": {
+      "text": "레그레이즈",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_lateral_raise": {
+      "text": "레터럴 레이즈",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_romanian_deadlift": {
+      "text": "루마니안 데드리프트",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_reverse_fly": {
+      "text": "리버스 플라이",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_machine_bench_press": {
+      "text": "머신 벤치 프레스",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_machine_shoulder_press": {
+      "text": "머신 숄더 프레스",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_machine_squat": {
+      "text": "머신 스쿼트",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_machine_seated_row": {
+      "text": "머신 시티드 로우",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_machine_pulldown": {
+      "text": "머신 풀다운",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_machine_front_pulldown": {
+      "text": "머신 프론트 풀다운",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_machine_high_row": {
+      "text": "머신 하이 로우",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_core_flexion": {
+      "text": "몸통 굽힘",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_barbell_row": {
+      "text": "바벨 로우",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_barbell_bench_press": {
+      "text": "바벨 벤치 프레스",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_barbell_squat_variations": {
+      "text": "바벨 스쿼트 변형",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_barbell_overhead_press": {
+      "text": "바벨 오버헤드 프레스",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_barbell_ez_curl": {
+      "text": "바벨·EZ바 컬",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_barbell_bodyweight_row": {
+      "text": "바벨·맨몸 로우",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_side_raise": {
+      "text": "사이드 레이즈",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_vertical_pull": {
+      "text": "수직 당기기",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_horizontal_pull": {
+      "text": "수평 당기기",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_shrug": {
+      "text": "슈러그",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_smith_bench_press": {
+      "text": "스미스 벤치 프레스",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_skullcrusher": {
+      "text": "스컬크러셔",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_skullcrusher_extension": {
+      "text": "스컬크러셔·익스텐션",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_squat": {
+      "text": "스쿼트",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_split_lateral_squat": {
+      "text": "스플릿·측면 스쿼트",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_sit_up": {
+      "text": "싯업",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_upright_row": {
+      "text": "업라이트 로우",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_overhead_extension": {
+      "text": "오버헤드 익스텐션",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_external_rotation": {
+      "text": "외회전",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_one_arm_row": {
+      "text": "원암 로우",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_extension": {
+      "text": "익스텐션",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_incline_curl": {
+      "text": "인클라인 컬",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_full_body_moves": {
+      "text": "전신 운동",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_forearm_moves": {
+      "text": "전완 운동",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_chest_press": {
+      "text": "체스트 프레스",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_calf": {
+      "text": "카프",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_calf_raise": {
+      "text": "카프 레이즈",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_curl": {
+      "text": "컬",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_cable_row": {
+      "text": "케이블 로우",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_cable_curl": {
+      "text": "케이블 컬",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_core_stability": {
+      "text": "코어 안정",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_core_rotation": {
+      "text": "코어 회전",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_crunch_sit_up": {
+      "text": "크런치·싯업",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_close_grip_press": {
+      "text": "클로즈그립 프레스",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_clean_snatch": {
+      "text": "클린·스내치",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_clean_snatch_swing": {
+      "text": "클린·스내치·스윙",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_kickback": {
+      "text": "킥백",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_torso_rotation": {
+      "text": "토르소 로테이션",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_triceps_pushdown": {
+      "text": "트라이셉 푸시다운",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_tbar_row": {
+      "text": "티바 로우",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_pushdown": {
+      "text": "푸시다운",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_push_up": {
+      "text": "푸시업",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_pull_up": {
+      "text": "풀업",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_pullover": {
+      "text": "풀오버",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_press": {
+      "text": "프레스",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_front_raise": {
+      "text": "프론트 레이즈",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_preacher_curl": {
+      "text": "프리처 컬",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_fly": {
+      "text": "플라이",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_plank_hold": {
+      "text": "플랭크·홀드",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_back_extension": {
+      "text": "허리 펴기",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_back_hinge": {
+      "text": "허리·힌지",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_rotation": {
+      "text": "회전",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_rear_delt": {
+      "text": "후면 어깨",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_hinge": {
+      "text": "힌지",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_hinge_swing": {
+      "text": "힌지·스윙",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_hip": {
+      "text": "힙",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    },
+    "lib_group_hip_moves": {
+      "text": "힙 운동",
+      "scope": "phone",
+      "context": "Exercise library row heading",
+      "maxChars": 32
+    }
+  },
+  "plurals": {
+    "count_sets": {
+      "other": "%1$d세트",
+      "scope": "common",
+      "context": "Number of sets",
+      "maxChars": 16
+    },
+    "count_reps": {
+      "other": "%1$d회",
+      "scope": "common",
+      "context": "Number of repetitions",
+      "maxChars": 16
+    },
+    "count_exercises": {
+      "other": "%1$d종목",
+      "scope": "phone",
+      "context": "Number of exercises in a routine",
+      "maxChars": 18
+    },
+    "count_days_ago": {
+      "other": "%1$d일 전",
+      "scope": "phone",
+      "context": "Days ago relative time",
+      "maxChars": 18
+    },
+    "count_minutes": {
+      "other": "%1$d분",
+      "scope": "common",
+      "context": "Duration in minutes",
+      "maxChars": 16
+    },
+    "count_seconds": {
+      "other": "%1$d초",
+      "scope": "common",
+      "context": "Duration in seconds",
+      "maxChars": 16
+    },
+    "count_days": {
+      "other": "%1$d일",
+      "scope": "phone",
+      "context": "Duration in days",
+      "maxChars": 16
+    },
+    "count_hours": {
+      "other": "%1$d시간",
+      "scope": "phone",
+      "context": "Duration in hours",
+      "maxChars": 16
+    }
+  }
+}

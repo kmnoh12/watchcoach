@@ -1,0 +1,8 @@
+{
+  "ko": {
+    "stats_body_mismatch": "통계 인체 모델 불일치 · ",
+    "stats_body_title": "워치코치 통계 인체",
+    "viewer_load_error": "운동 동작을 불러오지 못했어요",
+    "viewer_title": "워치코치 기구 뷰어"
+  }
+}
