@@ -35,7 +35,7 @@ class DetectorCompatibilityTest {
 
     @Test fun onlyRegisteredExercisesFallBack() {
         assertEquals(setOf("machine_triceps_extension", "cable_pushdown", "rope_extension",
-            "rope_hammer_curl", "single_arm_cable_seated_row", "seated_cable_row_close", "single_arm_dumbbell_lateral_raise"),
+            "pull_up", "weighted_pull_up", "assisted_pull_up", "rope_hammer_curl", "single_arm_cable_seated_row", "seated_cable_row_close", "single_arm_dumbbell_lateral_raise"),
             profiles.filter { DetectorCompatibility.forPhone(it, setOf("something-newer")).id != it.id }.map { it.exerciseId }.toSet())
     }
 

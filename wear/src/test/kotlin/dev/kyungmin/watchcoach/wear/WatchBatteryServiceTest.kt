@@ -1,6 +1,8 @@
 package dev.kyungmin.watchcoach.wear
 
 import android.content.Intent
+import dev.kyungmin.watchcoach.core.DetectorCompatibility
+import dev.kyungmin.watchcoach.core.WearSync
 import android.os.Handler
 import android.os.Looper
 import android.os.Vibrator
@@ -51,11 +53,19 @@ class WatchBatteryServiceTest {
         } finally { owner.destroy() }
     }
 
-    @Test fun restoredRepNeedsFreshContinuousQuietButNoFurtherRep() {
+    @Test fun restoredRepNeedsFreshContinuousQuietButNoFurtherRep() =
+        checkRestoredQuiet("barbell_biceps_curl")
+
+    @Test fun restoredPullUpEndsWithFreshQuietEvenWithoutASecondRep() =
+        checkRestoredQuiet("pull_up")
+
+    private fun checkRestoredQuiet(exercise: String) {
         val first = Robolectric.buildService(WearWorkoutService::class.java).create()
         try {
-            first.get().onStartCommand(cmd("START", 1), 0, 1)
-            invoke(first.get(), "beginMeasurementCounting")
+            PhoneDetectorSupport.onHeartbeat(first.get(), WearSync.heartbeat("phone", detectors = DetectorCompatibility.announced))
+            first.get().onStartCommand(cmd("START", 1, exercise), 0, 1)
+            if (exercise == "pull_up") assertEquals(true, field(first.get(), "measurementReady"))
+            else invoke(first.get(), "beginMeasurementCounting")
             invoke(first.get(), "recordDetectedRep")
         } finally { first.destroy() }
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(20))
