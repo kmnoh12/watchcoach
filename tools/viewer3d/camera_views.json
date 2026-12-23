@@ -102,7 +102,7 @@
   "side": 1
  },
  "belt_squat": {
-  "yaw": 40,
+  "yaw": 75,
   "elev": 15,
   "lockYaw": true,
   "focus": "person",
@@ -252,8 +252,8 @@
   "lockYaw": true
  },
  "chest_dip": {
-  "yaw": 45,
-  "elev": 15,
+  "yaw": 70,
+  "elev": 5,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.32,
@@ -651,7 +651,7 @@
   "lockYaw": true
  },
  "high_row_machine": {
-  "yaw": 165,
+  "yaw": 125,
   "elev": 15,
   "lockYaw": true,
   "focus": "person",
@@ -659,7 +659,7 @@
   "side": 1
  },
  "hip_abduction": {
-  "yaw": 135,
+  "yaw": 55,
   "elev": 5,
   "side": -1,
   "lockYaw": true
@@ -909,20 +909,20 @@
   "side": 1
  },
  "machine_front_pulldown_pin": {
-  "yaw": 165,
-  "elev": 15,
+  "yaw": 150,
+  "elev": 28,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.22,
   "side": -1
  },
  "machine_front_pulldown_plate": {
-  "yaw": 165,
-  "elev": 15,
+  "yaw": 115,
+  "elev": 12,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.22,
-  "side": 1
+  "side": -1
  },
  "machine_glute_kickback": {
   "yaw": 135,
@@ -957,8 +957,8 @@
   "lockYaw": true
  },
  "machine_pullover": {
-  "yaw": 105,
-  "elev": 28,
+  "yaw": 30,
+  "elev": 15,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.22,
@@ -991,8 +991,8 @@
   "lockYaw": true
  },
  "machine_shrug": {
-  "yaw": 120,
-  "elev": 28,
+  "yaw": 12,
+  "elev": 0,
   "side": -1,
   "lockYaw": true
  },
@@ -1430,7 +1430,7 @@
   "lockYaw": true
  },
  "single_arm_machine_lateral_raise": {
-  "yaw": 165,
+  "yaw": 120,
   "elev": 15,
   "lockYaw": true,
   "focus": "person",
