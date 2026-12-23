@@ -48,14 +48,16 @@ class ThemeTest {
     @Test fun everyTextColourIsReadableInTheLightPalette() {
         listOf("light" to KPalette.Light).forEach { (name, p) ->
             val panels = mapOf("bg" to p.bg, "surface" to p.surface, "raised" to p.surfaceRaised, "selected" to p.selected, "wash" to p.accentWash,
-                "card" to p.accentCard, "result" to p.resultRaised, "export" to p.resultCard, "viewer" to p.viewer)
+                "card" to p.accentCard, "result" to p.resultRaised, "export" to p.resultCard)
             val texts = mapOf("bone" to p.bone, "soft" to p.soft, "muted" to p.muted, "faint" to p.faint, "accent" to p.accent, "red" to p.red,
                 "resultMuted" to p.resultMuted, "recordDay" to p.recordDay, "live" to p.liveQuiet, "strong" to p.strong)
             val pairs = texts.flatMap { (t, ink) -> panels.map { (b, back) -> Triple("$t on $b", ink, back) } } + listOf(
                 Triple("button", p.onAccent, p.accentFill), Triple("danger", p.onDanger, p.dangerFill), Triple("delete", p.onDangerDark, p.dangerFill),
                 Triple("tab", p.bone, p.navBar), Triple("chosen tab", p.onAccent, p.navPillTop), Triple("date", p.accent, p.recordTile),
                 Triple("weekday", p.recordTileSoft, p.recordTile), Triple("today", p.accent, p.recordToday), Triple("inverted", p.bg, p.bone),
-                Triple("recording", KColors.OnPhoto, p.red))
+                Triple("recording", KColors.OnPhoto, p.red),
+                Triple("stage ink", p.stageInk, p.viewer), Triple("stage quiet", p.stageSoft, p.viewer),
+                Triple("stage accent", p.stageAccent, p.viewer))
             pairs.forEach { (what, ink, back) -> assertTrue("$name $what ${contrast(ink, back)}", contrast(ink, back) >= 4.5f) }
         }
     }
@@ -107,7 +109,7 @@ class ThemeTest {
         val lost = LiveLine("", null).apply { setTextColor(0xFF8F8B82.toInt()) }
         assertEquals(Color(0xFF63D6DE), connected.color); assertEquals(Color(0xFF8F8B82), lost.color)
         KTheme.palette = KPalette.Light
-        assertEquals(KPalette.Light.accent, connected.color); assertEquals(KPalette.Light.liveQuiet, lost.color)
+        assertEquals(KPalette.Light.stageAccent, connected.color); assertEquals(KPalette.Light.stageSoft, lost.color)
     }
 
     @Test fun wordsOverAnOldViewerPageStayLightOnItsDarkBackdrop() {
@@ -136,7 +138,27 @@ class ThemeTest {
         val page = shadowOf(web).lastLoadedUrl
         AppTheme.choose(app, ThemeChoice.LIGHT)
         assertEquals(page, shadowOf(web).lastLoadedUrl)
-        assertTrue(shadowOf(web).lastEvaluatedJavascript.contains("setBackdrop('e9ecee')"))
+        viewer.reload("seated_row")
+        assertTrue(shadowOf(web).lastLoadedUrl.contains("bg=34322e"))
+        assertEquals(KPalette.Dark.viewer, KColors.Viewer)
+        viewer.destroyNow()
+    }
+
+    @Test fun statsPageUsesCharcoalInLightAndBlackInDark() {
+        Exercise3DView.follows = true
+        val activity = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        val viewer = Exercise3DView(activity, "", page = "human_stats.html", keepAlive = true)
+        activity.addContentView(viewer, android.view.ViewGroup.LayoutParams(300, 200))
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        val web = viewer.getChildAt(0) as android.webkit.WebView
+        web.webViewClient.onPageFinished(web, web.url ?: shadowOf(web).lastLoadedUrl)
+        val page = shadowOf(web).lastLoadedUrl
+        AppTheme.choose(app, ThemeChoice.LIGHT)
+        assertEquals(page, shadowOf(web).lastLoadedUrl)
+        assertEquals(KPalette.Dark.viewer, KColors.StatsFigure)
+        assertTrue(shadowOf(web).lastEvaluatedJavascript.contains("setBackdrop('34322e')"))
+        AppTheme.choose(app, ThemeChoice.DARK)
+        assertTrue(shadowOf(web).lastEvaluatedJavascript.contains("setBackdrop('000000')"))
         viewer.destroyNow()
     }
 

@@ -240,7 +240,7 @@ internal fun SetRestDialSection(controller: SetRestController) {
             Text(
                 "기본값 복원",
                 fontSize = 13.sp,
-                color = if (controller.isCustom || controller.hasUncommittedDial) KColors.Accent else KColors.Accent.copy(alpha = 0.72f),
+                color = if (controller.isCustom || controller.hasUncommittedDial) KColors.Accent else if (KTheme.palette.isDark) KColors.Accent.copy(alpha = 0.72f) else KColors.Accent,
                 maxLines = 1,
                 modifier = Modifier
                     .testTag("setRestReset")

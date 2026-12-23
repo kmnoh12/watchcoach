@@ -184,7 +184,7 @@ fun RecordsScreen(
                     .tapClickable(enabled = canDelete) { actions.deleteRecords(selected.toList(), false) }
                     .padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    val ink = KColors.OnDangerDark.copy(alpha = if (canDelete) 1f else 0.5f)
+                    val ink = if (!KTheme.palette.isDark && !canDelete) KColors.Bone else KColors.OnDangerDark.copy(alpha = if (canDelete) 1f else 0.5f)
                     KIcon(KIcon.Trash, ink, size = 18.dp)
                     Text("삭제", color = ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
@@ -194,7 +194,7 @@ fun RecordsScreen(
         }
         val swipeStep = with(androidx.compose.ui.platform.LocalDensity.current) { 56.dp.toPx() }
         Column(Modifier.fillMaxWidth().testTag("records-calendar")
-            .clip(RoundedCornerShape(14.dp)).background(KColors.Surface)
+            .kPanel(if (KTheme.palette.isDark) RoundedCornerShape(14.dp) else KShape.Panel)
             .pointerInput(Unit) {
                 var drag = 0f
                 detectHorizontalDragGestures(
@@ -427,9 +427,11 @@ private fun RecordCard(record: WorkoutRecord, selecting: Boolean, checked: Boole
         .drawBehind {
             val radius = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx())
             drawRoundRect(if (checked) KColors.Selected else KColors.Surface, cornerRadius = radius)
+            if (!KTheme.palette.isDark && !checked) drawRect(KColors.Divider, androidx.compose.ui.geometry.Offset(0f, size.height - 1.dp.toPx()),
+                androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
             if (checked) {
                 val w = 1.5.dp.toPx()
-                drawRoundRect(KColors.Accent, topLeft = androidx.compose.ui.geometry.Offset(w / 2, w / 2),
+                drawRoundRect(if (KTheme.palette.isDark) KColors.Accent else KColors.Muted, topLeft = androidx.compose.ui.geometry.Offset(w / 2, w / 2),
                     size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
                     cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius.x - w / 2),
                     style = androidx.compose.ui.graphics.drawscope.Stroke(w))
@@ -478,8 +480,8 @@ class StatsUi(
 
 @Composable
 private fun StatsPanel(title: String, content: @Composable () -> Unit) {
-    if (KColors.Look == KLook.LINE) SectionBand(14.dp) else Spacer(Modifier.height(14.dp))
-    Column(Modifier.fillMaxWidth().kPanel(KShape.Panel).padding(horizontal = if (KColors.Look == KLook.LINE) 0.dp else 14.dp, vertical = 14.dp)) {
+    Spacer(Modifier.height(14.dp))
+    Column(Modifier.fillMaxWidth().kPanel(KShape.Panel).padding(horizontal = 14.dp, vertical = 14.dp)) {
         Text(title, color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         content()
     }
@@ -608,7 +610,8 @@ private fun UpdatedBanner(notice: OtaNotice?, onShown: () -> Unit) {
     AnimatedVisibility(visible && notice != null, enter = fadeIn(tween(260)) + expandVertically(tween(260)), exit = fadeOut(tween(260)) + shrinkVertically(tween(260))) {
         Column {
             Row(
-                Modifier.fillMaxWidth().clip(KShape.Control).background(KColors.AccentCard).padding(horizontal = 16.dp, vertical = 14.dp),
+                Modifier.fillMaxWidth().then(if (KTheme.palette.isDark) Modifier.clip(KShape.Control).background(KColors.AccentCard) else Modifier.kPanel(KShape.Control))
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 KIcon(KIcon.Check, KColors.Accent, Modifier.padding(end = 12.dp), 22.dp)

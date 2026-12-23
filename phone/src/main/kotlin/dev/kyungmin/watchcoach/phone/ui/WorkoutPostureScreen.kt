@@ -45,8 +45,10 @@ internal fun WorkoutPostureScreen(answers: Map<String, String>, back: () -> Unit
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                                 .testTag("posture:${question.exerciseId}:$value").semantics { selected = chosen },
                             shape = KShape.Control,
-                            border = BorderStroke(1.dp, if (chosen) KColors.Accent else KColors.Hairline)) {
-                            Text(label, color = if (chosen) KColors.Accent else KColors.White, fontSize = 13.sp)
+                            colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+                        containerColor = if (chosen && !KTheme.palette.isDark) KColors.Chosen else androidx.compose.ui.graphics.Color.Transparent),
+                        border = BorderStroke(1.dp, if (KTheme.palette.isDark) { if (chosen) KColors.Accent else KColors.Hairline } else if (chosen) KColors.Chosen else KColors.Faint)) {
+                            Text(label, color = if (chosen) KColors.OnChosen else KColors.White, fontSize = 13.sp)
                         }
                     }
                 }

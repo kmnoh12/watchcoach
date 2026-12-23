@@ -269,7 +269,7 @@ private fun DialogSurface(content: @Composable () -> Unit) {
             .padding(horizontal = 28.dp)
             .fillMaxWidth()
             .clip(KShape.Panel)
-            .background(KColors.SurfaceRaised)
+            .background(if (KTheme.palette.isDark) KColors.SurfaceRaised else KColors.Bg)
             // Intentionally silent: consumes taps inside the panel without performing an action.
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
             .verticalScroll(rememberScrollState())
@@ -425,12 +425,12 @@ private fun SegmentedBar(options: List<SegOption>, modifier: Modifier = Modifier
                 .padding(2.dp)
                 .graphicsLayer { scaleX = lift; scaleY = lift }
                 .clip(KShape.Control)
-                .background(KColors.AccentWash)
-                .border(1.dp, KColors.Accent, KShape.Control),
+                .background(KColors.Chosen)
+                .then(if (KTheme.palette.isDark) Modifier.border(1.dp, KColors.Accent, KShape.Control) else Modifier),
         )
         Row(Modifier.fillMaxSize()) {
             options.forEachIndexed { index, option ->
-                val text by animateColorAsState(if (index == highlighted) KColors.Accent else KColors.Soft, Motion.ui(), label = "segText")
+                val text by animateColorAsState(if (index == highlighted) KColors.OnChosen else KColors.Soft, Motion.ui(), label = "segText")
                 Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                     Text(option.label, color = text, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                 }
@@ -492,7 +492,7 @@ fun SheetOptions(title: String, items: List<SheetItem>, subtitle: String? = null
     }
 }
 
-/** Pick one value. Every option is a block; the current one carries the same mint wash and outline as the set sheet's bar. */
+/** Pick one value. Every option is a block; the current one is filled like the set sheet's bar (dark: aqua wash and outline, light: solid mint). */
 @Composable
 fun ChoiceSheet(title: String, items: List<Pair<String, String>>, selected: String? = null, onSelect: (String) -> Unit) {
     val valueWidth = if (items.maxOfOrNull { it.first.length } ?: 0 > 3) 92.dp else 52.dp
@@ -500,8 +500,8 @@ fun ChoiceSheet(title: String, items: List<Pair<String, String>>, selected: Stri
         Text(title, color = KColors.White, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 22.dp, end = 22.dp, bottom = 12.dp))
         items.forEach { (value, description) ->
             val chosen = value == selected
-            val wash by animateColorAsState(if (chosen) KColors.AccentWash else KColors.SurfaceRaised, Motion.ui(), label = "pickWash")
-            val edge by animateColorAsState(if (chosen) KColors.Accent else Color.Transparent, Motion.ui(), label = "pickEdge")
+            val wash by animateColorAsState(if (chosen) KColors.Chosen else KColors.SurfaceRaised, Motion.ui(), label = "pickWash")
+            val edge by animateColorAsState(if (chosen && KTheme.palette.isDark) KColors.Accent else Color.Transparent, Motion.ui(), label = "pickEdge")
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -513,8 +513,8 @@ fun ChoiceSheet(title: String, items: List<Pair<String, String>>, selected: Stri
                     .padding(horizontal = 14.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(value, color = if (chosen) KColors.Accent else KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.width(valueWidth))
-                if (description.isNotBlank()) Text(description, color = if (chosen) KColors.Soft else KColors.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Text(value, color = if (chosen) KColors.OnChosen else KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.width(valueWidth))
+                if (description.isNotBlank()) Text(description, color = if (!chosen) KColors.Muted else if (KTheme.palette.isDark) KColors.Soft else KColors.OnAccent, fontSize = 13.sp, modifier = Modifier.weight(1f))
             }
         }
     }

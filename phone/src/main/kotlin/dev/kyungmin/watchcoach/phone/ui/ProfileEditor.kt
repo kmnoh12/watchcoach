@@ -44,8 +44,10 @@ internal fun ProfileEditor(profile: WorkoutProfile, onDismiss: () -> Unit,
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf("" to "미입력", "MALE" to "남성", "FEMALE" to "여성", "OTHER" to "기타").forEach { (value, label) ->
                     OutlinedButton(onClick = tapAction { gender = value }, modifier = Modifier.weight(1f), shape = KShape.Control,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, if (gender == value) KColors.Accent else KColors.Hairline)) {
-                        Text(label, color = if (gender == value) KColors.Accent else KColors.Soft, fontSize = 12.sp)
+                        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+                        containerColor = if (gender == value && !KTheme.palette.isDark) KColors.Chosen else androidx.compose.ui.graphics.Color.Transparent),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, if (KTheme.palette.isDark) { if (gender == value) KColors.Accent else KColors.Hairline } else if (gender == value) KColors.Chosen else KColors.Faint)) {
+                        Text(label, color = if (gender == value) KColors.OnChosen else KColors.Soft, fontSize = 12.sp)
                     }
                 }
             }

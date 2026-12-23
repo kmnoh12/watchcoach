@@ -328,8 +328,8 @@ private fun SignalGraph(clip: CapturePlaybackUi, playbackMs: Int) {
 
 @Composable
 private fun ResultAction(label: String, modifier: Modifier = Modifier, enabled: Boolean = true, selected: Boolean = false, action: () -> Unit) {
-    Box(modifier.heightIn(min = 48.dp).clip(KShape.Control).background(if (selected) KColors.AccentWash else KColors.SurfaceRaised)
+    Box(modifier.heightIn(min = 48.dp).clip(KShape.Control).background(if (selected) KColors.Chosen else KColors.SurfaceRaised)
         .then(Modifier.then(if (enabled) Modifier.pressable(action) else Modifier)).padding(10.dp), contentAlignment = Alignment.Center) {
-        Text(label, color = if (selected) KColors.Accent else if (enabled) KColors.White else KColors.Muted, fontSize = 14.sp)
+        Text(label, color = if (selected) KColors.OnChosen else if (enabled) KColors.White else KColors.Muted, fontSize = 14.sp)
     }
 }

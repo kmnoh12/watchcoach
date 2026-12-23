@@ -36,7 +36,7 @@ fun KIcon(
 ) {
     val spoken = if (contentDescription == null) Modifier
         else Modifier.semantics { this.contentDescription = contentDescription }
-    val weight = when (KColors.Look) { KLook.LIFT, KLook.STAGE -> 2f; else -> 1.75f }
+    val weight = if (KTheme.palette.isDark) 1.75f else 2f
     Canvas(modifier.size(size).then(spoken)) { drawKIcon(icon, tint, filled, weight) }
 }
 

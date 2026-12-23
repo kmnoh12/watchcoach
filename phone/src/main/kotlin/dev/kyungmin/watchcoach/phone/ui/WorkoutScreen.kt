@@ -507,7 +507,6 @@ fun ActiveWorkoutScreen(
                     ) {
                         Box(
                             Modifier.fillMaxSize()
-                                .then(if (KColors.Look == KLook.NEU) Modifier.neuRaised(10.dp, KColors.Viewer, 5.dp) else Modifier)
                                 .clip(KShape.Panel)
                                 .onGloballyPositioned { portraitViewerBottomPx = it.positionInRoot().y + it.size.height },
                         ) {
@@ -831,7 +830,7 @@ private fun Cell(
     val fill by animateColorAsState(
         when (editing) {
             true -> KColors.AccentFill
-            false -> if (highlighted && KColors.Look == KLook.NEU) KColors.AccentFill else if (highlighted) KColors.AccentWash else if (KColors.Look == KLook.STAGE || KColors.Look == KLook.NEU) KColors.Bg else KColors.Selected
+            false -> if (highlighted && !KTheme.palette.isDark) KColors.AccentFill else if (highlighted) KColors.AccentWash else KColors.Selected
             null -> androidx.compose.ui.graphics.Color.Transparent
         },
         Motion.ui(),
@@ -839,14 +838,9 @@ private fun Cell(
     )
     Box(
         modifier.padding(horizontal = 4.dp).height(40.dp * grow)
-            .then(if (highlighted && editing == false && KColors.Look == KLook.LIFT) Modifier.softShadow(6.dp) else Modifier)
-            .then(if (KColors.Look == KLook.NEU && editing != null) Modifier.neuPressed(6.dp, fill).clip(KShape.Control)
-                else Modifier.clip(KShape.Control).background(fill))
-            .then(if (highlighted && editing == false) when (KColors.Look) {
-                KLook.CURRENT -> Modifier.border(1.dp, KColors.Accent.copy(alpha = 0.5f), KShape.Control)
-                KLook.LINE -> Modifier.border(1.5.dp, KColors.Bone, KShape.Control)
-                else -> Modifier
-            } else Modifier)
+            .then(if (highlighted && editing == false && !KTheme.palette.isDark) Modifier.lightCardShadow(KShape.Control) else Modifier)
+            .clip(KShape.Control).background(fill)
+            .then(if (highlighted && editing == false && KTheme.palette.isDark) Modifier.border(1.dp, KColors.Accent.copy(alpha = 0.5f), KShape.Control) else Modifier)
             .then(if (editing == true) Modifier else Modifier.tapClickable { onClick() }),
         contentAlignment = Alignment.Center,
     ) {
@@ -857,10 +851,10 @@ private fun Cell(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // Same width on both sides keeps the number centred under its heading.
                     if (menu) Spacer(Modifier.width(15.dp))
-                    FlipText(text, 16.sp, if (highlighted && KColors.Look == KLook.CURRENT) KColors.Accent else color)
+                    FlipText(text, 16.sp, if (highlighted) { if (KTheme.palette.isDark) KColors.Accent else KColors.OnAccent } else color)
                     if (menu) { Spacer(Modifier.width(2.dp)); KIcon(KIcon.Down, KColors.Muted, size = 13.dp) }
                 }
-                if (sub != null) Text(sub, color = KColors.Muted, fontSize = 9.sp, maxLines = 1)
+                if (sub != null) Text(sub, color = if (highlighted && !KTheme.palette.isDark) KColors.OnAccent else KColors.Muted, fontSize = 9.sp, maxLines = 1)
             }
         }
     }

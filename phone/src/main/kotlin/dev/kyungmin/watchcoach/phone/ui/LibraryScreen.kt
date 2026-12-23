@@ -393,7 +393,7 @@ private fun SearchBar(state: LibraryState, actions: LibraryActions) {
             KIcon(KIcon.Back, KColors.White, size = 28.dp, contentDescription = "뒤로")
         }
         Box(
-            Modifier.weight(1f).heightIn(min = 52.dp).kField(KColors.SurfaceRaised).padding(horizontal = 16.dp),
+            Modifier.weight(1f).heightIn(min = 52.dp).kButton(KColors.SurfaceRaised).padding(horizontal = 16.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
             if (state.query.isEmpty()) Text("운동 검색", color = KColors.Muted, fontSize = 17.sp)
@@ -432,7 +432,7 @@ private fun BodyRail(values: List<String>, position: Float, modifier: Modifier, 
         }
     }
     Box(modifier.background(KColors.Surface)
-        .then(if (KColors.Look == KLook.LINE || KColors.Look == KLook.LIFT) Modifier.endRule(KColors.Hairline) else Modifier)
+        .then(if (!KTheme.palette.isDark) Modifier.endRule(KColors.Hairline) else Modifier)
         .verticalScroll(scroll)) {
         Column {
             values.forEachIndexed { index, body ->
@@ -441,8 +441,7 @@ private fun BodyRail(values: List<String>, position: Float, modifier: Modifier, 
                 val color = lerp(KColors.Soft, KColors.White, strength)
                 Box(
                     Modifier.fillMaxWidth().onSizeChanged { heights[index] = it.height }
-                        .background(lerp(KColors.Surface, if (KColors.Look == KLook.LINE || KColors.Look == KLook.LIFT) KColors.SurfaceRaised else KColors.Bg, strength))
-                        .then(if (on && KColors.Look == KLook.NEU) Modifier.neuPressed(6.dp, KColors.Bg) else Modifier)
+                        .background(lerp(KColors.Surface, if (!KTheme.palette.isDark) KColors.SurfaceRaised else KColors.Bg, strength))
                         .tapClickable(remember { MutableInteractionSource() }, null, role = Role.Tab) { onSelect(index) }
                         .semantics { selected = on },
                     contentAlignment = Alignment.Center,
@@ -486,11 +485,7 @@ private fun Chips(values: List<String>, position: Float, onSelect: (Int) -> Unit
     }
     Box(Modifier.fillMaxWidth().background(KColors.Bg).horizontalScroll(scroll).padding(horizontal = ContentStart - 4.dp, vertical = 6.dp)) {
         if (width > 0f) Box(Modifier.offset { IntOffset(x.roundToInt(), 0) }
-            .width(with(density) { width.toDp() }).height(36.dp).then(if (KColors.Look == KLook.NEU) Modifier.neuPressed(18.dp, KColors.AccentFill) else Modifier.clip(CircleShape).background(when (KColors.Look) {
-            KLook.LINE -> KColors.Selected
-            KLook.LIFT -> KColors.AccentFill
-            else -> KColors.Bone
-        })))
+            .width(with(density) { width.toDp() }).height(36.dp).clip(CircleShape).background(if (KTheme.palette.isDark) KColors.Bone else KColors.AccentFill))
         Row {
             values.forEachIndexed { index, value ->
                 val strength = (1f - abs(index - position)).coerceIn(0f, 1f)
@@ -500,7 +495,7 @@ private fun Chips(values: List<String>, position: Float, onSelect: (Int) -> Unit
                         .tapClickable(remember { MutableInteractionSource() }, null, role = Role.Tab) { onSelect(index) }
                         .semantics { selected = index == selectedIndex }.heightIn(min = 36.dp).padding(horizontal = 13.dp),
                     contentAlignment = Alignment.Center,
-                ) { Text(value, color = lerp(KColors.Muted, when (KColors.Look) { KLook.LINE -> KColors.Bone; KLook.LIFT, KLook.NEU -> KColors.OnAccent; else -> KColors.Bg }, strength), fontSize = 14.sp,
+                ) { Text(value, color = lerp(KColors.Muted, if (KTheme.palette.isDark) KColors.Bg else KColors.OnAccent, strength), fontSize = 14.sp,
                     fontWeight = if (index == selectedIndex) FontWeight.Bold else FontWeight.Medium, maxLines = 1) }
             }
         }
@@ -541,7 +536,7 @@ private fun Tile(
             stateDescription = listOfNotNull(last, "추가됨".takeIf { count > 0 }, "좋아하는 운동".takeIf { favorite }).joinToString(", ")
         },
     ) {
-        Box(Modifier.size(size).kTile(10.dp, KShape.Panel, KColors.SurfaceRaised), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(size).clip(KShape.Panel).background(KColors.SurfaceRaised), contentAlignment = Alignment.Center) {
             AndroidView(factory = { thumbnail(exercise) }, modifier = Modifier.fillMaxSize())
             if (count > 0) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.62f)), contentAlignment = Alignment.Center) {
                 KIcon(KIcon.Check, KColors.AccentFill, size = size * 0.5f)

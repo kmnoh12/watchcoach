@@ -293,8 +293,8 @@ private fun Chain(linked: Boolean, description: String, modifier: Modifier, onTa
     Box(modifier.size(ChainTouchWidth, ChainTouchHeight).tapCombinedClickable(onLongClick = {}, hapticOnLongClick = false, onClick = onTap),
         contentAlignment = Alignment.Center) {
         Box(
-            Modifier.size(24.dp).clip(KShape.Control).background(if (linked) KColors.AccentWash else KColors.SurfaceRaised)
-                .border(1.dp, if (linked) KColors.Accent else KColors.Bg, KShape.Control),
+            Modifier.size(24.dp).clip(KShape.Control).background(if (linked && KTheme.palette.isDark) KColors.AccentWash else KColors.SurfaceRaised)
+                .border(1.dp, if (linked && KTheme.palette.isDark) KColors.Accent else KColors.Bg, KShape.Control),
             contentAlignment = Alignment.Center,
         ) {
             KIcon(KIcon.Link, if (linked) KColors.Accent else KColors.Soft, size = 16.dp, contentDescription = description)
@@ -309,7 +309,7 @@ private fun DrawScope.drawSupersetPanel(linkedAbove: Boolean, linkedBelow: Boole
     val top = if (linkedAbove) -radius else 0f
     val bottom = if (linkedBelow) size.height + radius else RowHeight.toPx()
     clipRect(top = 0f, bottom = size.height, left = 0f, right = size.width) {
-        drawRoundRect(KColors.Surface, Offset(0f, top), Size(size.width, bottom - top), CornerRadius(radius))
+        drawRoundRect(if (KTheme.palette.isDark) KColors.Surface else KColors.SurfaceRaised, Offset(0f, top), Size(size.width, bottom - top), CornerRadius(radius))
     }
 }
 

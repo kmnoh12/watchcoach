@@ -50,8 +50,6 @@ data class KPalette(
     val statsFigure: Color,
     val liveQuiet: Color,
     val scrim: Color,
-    /** Light-design proposals only (see LightDirections.kt); CURRENT keeps every screen as it is. */
-    val look: KLook = KLook.CURRENT,
     val graphicColor: Color = Color.Unspecified,
     val stageInk: Color = Color.Unspecified,
     val stageSoft: Color = Color.Unspecified,
@@ -104,35 +102,35 @@ data class KPalette(
             scrim = Color(0xC7000000),
         )
 
-        /** White with cool light-grey panels. */
+        /** White cards with neutral shadows and a charcoal exercise stage. */
         val Light = KPalette(
             isDark = false,
             bg = Color(0xFFFFFFFF),
-            surface = Color(0xFFF4F6F7),
-            surfaceRaised = Color(0xFFECEEF0),
-            selected = Color(0xFFE3E6E9),
-            bone = Color(0xFF16191C),
-            muted = Color(0xFF565D64),
-            soft = Color(0xFF43494F),
-            faint = Color(0xFF5F666D),
-            hairline = Color(0xFFDCE0E3),
-            accent = Color(0xFF086670),
+            surface = Color(0xFFFFFFFF),
+            surfaceRaised = Color(0xFFF1F3F5),
+            selected = Color(0xFFF0F2F4),
+            bone = Color(0xFF15181C),
+            muted = Color(0xFF626A72),
+            soft = Color(0xFF3F464D),
+            faint = Color(0xFF666E76),
+            hairline = Color(0xFFE9EBEE),
+            accent = Color(0xFF076973),
             accentFill = Color(0xFF63D6DE),
             onAccent = Color(0xFF04140E),
-            accentWash = Color(0xFFDDF0F2),
-            accentCard = Color(0xFFF4F6F7),
+            accentWash = Color(0xFFF0F2F4),
+            accentCard = Color.White,
             red = Color(0xFFB3261E),
             dangerFill = Color(0xFFC5372B),
             onDanger = Color(0xFFFFFFFF),
             onDangerDark = Color(0xFFFFFFFF),
-            strong = Color(0xFF16191C),
-            outline = Color(0xFFD0D5D9),
-            outlineQuiet = Color(0xFFD0D5D9),
-            divider = Color(0xFFE3E6E9),
-            navBar = Color(0xFFE9ECEE),
+            strong = Color(0xFF15181C),
+            outline = Color(0xFFE4E7EA),
+            outlineQuiet = Color(0xFFE4E7EA),
+            divider = Color(0xFFEDEFF2),
+            navBar = Color(0xFFFFFFFF),
             navPillTop = Color(0xFF63D6DE),
             navPillBottom = Color(0xFF63D6DE),
-            recordDay = Color(0xFF565D64),
+            recordDay = Color(0xFF626A72),
             recordToday = Color(0xFFDDF0F2),
             recordTrack = Color(0xFFD3DADD),
             recordTile = Color(0xFFE9ECEE),
@@ -141,12 +139,16 @@ data class KPalette(
             heartLine = Color(0xFFC2434B),
             resultRaised = Color(0xFFF1F3F5),
             resultHair = Color(0xFFDCE0E3),
-            resultMuted = Color(0xFF565D64),
+            resultMuted = Color(0xFF626A72),
             resultCard = Color(0xFFFFFFFF),
-            viewer = Color(0xFFE9ECEE),
-            statsFigure = Color(0xFFF4F6F7),
-            liveQuiet = Color(0xFF565D64),
-            scrim = Color(0x73000000),
+            viewer = Dark.viewer,
+            statsFigure = Dark.viewer,
+            liveQuiet = Color(0xFF626A72),
+            scrim = Color(0x66101418),
+            graphicColor = Color(0xFF0E929D),
+            stageInk = Dark.bone,
+            stageSoft = Color(0xFFC3C9CF),
+            stageAccent = Dark.accent,
         )
     }
 }
@@ -177,12 +179,14 @@ object KColors {
     val Sage get() = Accent
     /** Bars, chart lines and marks: needs 3:1, not the 4.5:1 of text. */
     val Graphic get() = KTheme.palette.graphic
-    val Look get() = KTheme.palette.look
     /** Brand aqua as a filled button, cell or switch, always with [OnAccent] on top. */
     val AccentFill get() = KTheme.palette.accentFill
     val OnAccent get() = KTheme.palette.onAccent
     /** Behind the one chosen option. */
     val AccentWash get() = KTheme.palette.accentWash
+    /** The picked option among several: the dark wash with aqua words, or on light a solid mint block with ink, never an outline. */
+    val Chosen get() = if (KTheme.palette.isDark) AccentWash else AccentFill
+    val OnChosen get() = if (KTheme.palette.isDark) Accent else OnAccent
     /** Whole cards that are tinted on black; on light they stay neutral. */
     val AccentCard get() = KTheme.palette.accentCard
     val Red get() = KTheme.palette.red
@@ -213,7 +217,7 @@ object KColors {
     val ResultMuted get() = KTheme.palette.resultMuted
     /** Behind the 3D exercise viewer. */
     val Viewer get() = KTheme.viewerPalette.viewer
-    /** Behind the statistics body; on light it is the card itself. */
+    /** Behind the statistics body; charcoal on light. */
     val StatsFigure get() = KTheme.viewerPalette.statsFigure
     /** Text and icons over the 3D viewer. */
     val OnViewer get() = KTheme.viewerPalette.let { if (it.stageInk == Color.Unspecified) it.bone else it.stageInk }

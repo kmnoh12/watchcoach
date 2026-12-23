@@ -113,7 +113,6 @@ fun RestBar(
     val stacked = !oneRow && maxWidth / LocalDensity.current.fontScale < 230.dp
     Column(
         Modifier.fillMaxWidth()
-            .then(if (KColors.Look == KLook.NEU) Modifier.neuRaised(16.dp, KColors.Bg, 5.dp) else Modifier)
             .clip(KShape.Sheet).background(KColors.Surface)
             .animateContentSize(Motion.panel())
             .pointerInput(Unit) {
@@ -200,12 +199,12 @@ private fun RunningRestControls(rest: RestClock, oneRow: Boolean, stacked: Boole
     }
 }
 
-/** Icon and label; [accent] is the outlined lead action. Without a [label] only the icon shows, still spoken as [description]. */
+/** Icon and label; [accent] is the lead action (outlined on dark, mint on light). Without a [label] only the icon shows, still spoken as [description]. */
 @Composable
 private fun RestAction(label: String?, description: String, icon: KIcon, accent: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val ink = if (accent) KColors.Accent else KColors.White
-    Row(modifier.heightIn(min = 48.dp).clip(KShape.Control).background(if (accent) KColors.AccentWash else KColors.Selected)
-        .then(if (accent) Modifier.border(1.dp, KColors.Accent, KShape.Control) else Modifier)
+    val ink = if (accent) KColors.OnChosen else KColors.White
+    Row(modifier.heightIn(min = 48.dp).clip(KShape.Control).background(if (accent) KColors.Chosen else KColors.Selected)
+        .then(if (accent && KTheme.palette.isDark) Modifier.border(1.dp, KColors.Accent, KShape.Control) else Modifier)
         .semantics { contentDescription = description }.tapClickable(onClick).padding(horizontal = 8.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         KIcon(icon, ink, size = 18.dp)
@@ -279,12 +278,13 @@ fun ExpandedRestPanel(
                     listOf(30, 60, 90, 120, 150, 180).forEach { seconds ->
                         Text(
                             String.format(Locale.US, "%d:%02d", seconds / 60, seconds % 60),
-                            color = if (seconds == idleSeconds) KColors.Accent else KColors.White,
+                            color = if (seconds == idleSeconds) KColors.OnChosen else KColors.White,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier
                                 .clip(KShape.Control)
-                                .border(1.dp, if (seconds == idleSeconds) KColors.Accent else KColors.Faint, KShape.Control)
+                                .then(if (seconds == idleSeconds && !KTheme.palette.isDark) Modifier.background(KColors.Chosen)
+                                    else Modifier.border(1.dp, if (seconds == idleSeconds) KColors.Accent else KColors.Faint, KShape.Control))
                                 .tapClickable { onPreset(seconds) }
                                 // Narrower on a phone lying on its side, or the last preset ends up outside the window.
                                 .padding(horizontal = if (this@BoxWithConstraints.maxWidth < 900.dp) 8.dp else 16.dp, vertical = 9.dp),
@@ -415,8 +415,8 @@ fun ExpandedRestPanel(
                                                 .then(if (scrollPresets) Modifier.widthIn(min = 56.dp) else Modifier.weight(1f))
                                                 .heightIn(min = 40.dp)
                                                 .clip(KShape.Control)
-                                                .background(if (selected) KColors.AccentWash else KColors.SurfaceRaised)
-                                                .border(1.dp, if (selected) KColors.Accent else Color.Transparent, KShape.Control)
+                                                .background(if (selected) KColors.Chosen else KColors.SurfaceRaised)
+                                                .border(1.dp, if (selected && KTheme.palette.isDark) KColors.Accent else Color.Transparent, KShape.Control)
                                                 .tapClickable { onPreset(seconds) }
                                                 .padding(horizontal = if (scrollPresets) 10.dp else 2.dp, vertical = 6.dp),
                                             contentAlignment = Alignment.Center,
@@ -424,7 +424,7 @@ fun ExpandedRestPanel(
                                             Text(
                                                 String.format(Locale.US, "%d:%02d", seconds / 60, seconds % 60),
                                                 fontSize = presetFontSize,
-                                                color = if (selected) KColors.Accent else KColors.White,
+                                                color = if (selected) KColors.OnChosen else KColors.White,
                                                 maxLines = 1,
                                                 softWrap = false,
                                             )

@@ -127,12 +127,12 @@ private fun UnitSwitch(usePounds: Boolean, onUnit: (Boolean) -> Unit, modifier: 
             val selected = pounds == usePounds
             Text(
                 text,
-                color = if (selected) KColors.Accent else KColors.Muted,
+                color = if (selected) KColors.OnChosen else KColors.Muted,
                 fontSize = 13.sp,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                 modifier = Modifier
                     .clip(KShape.Control)
-                    .background(if (selected) KColors.AccentWash else Color.Transparent)
+                    .background(if (selected) KColors.Chosen else Color.Transparent)
                     .tapClickable { if (!selected) onUnit(pounds) }
                     .padding(horizontal = 10.dp, vertical = 7.dp),
             )

@@ -55,12 +55,12 @@ internal fun StatsHeading(title: String, days: Int? = null, onPeriod: (Int) -> U
             listOf(7, 30, 90, 0).forEach { period ->
                 val selected = days == period
                 Box(Modifier.clip(KShape.Control)
-                    .background(if (selected) KColors.AccentWash else KColors.Surface)
-                    .border(1.dp, if (selected) KColors.Accent else Color.Transparent, KShape.Control)
+                    .background(if (selected) KColors.Chosen else KColors.Surface)
+                    .border(1.dp, if (selected && KTheme.palette.isDark) KColors.Accent else Color.Transparent, KShape.Control)
                     .tapSelectable(selected, role = Role.RadioButton, onClick = { onPeriod(period) })
                     .padding(horizontal = 11.dp, vertical = 7.dp)) {
                     Text(if (period == 0) "전체" else "${period}일", fontSize = 13.sp,
-                        color = if (selected) KColors.Accent else KColors.Muted,
+                        color = if (selected) KColors.OnChosen else KColors.Muted,
                         fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal)
                 }
             }
@@ -103,7 +103,7 @@ internal fun StatsFatigue(ui: StatsUi) {
         modifier = Modifier.fillMaxWidth().aspectRatio(1.43f).clip(KShape.Panel)
             .semantics { contentDescription = "근육 피로도 3D 인체, 두 모델을 각각 좌우로 회전" })
     else Box(Modifier.fillMaxWidth().aspectRatio(1.43f).clip(KShape.Panel).background(KColors.StatsFigure)) {
-        LocalFigureStandIn.current?.let { stand -> AndroidView(factory = stand, modifier = Modifier.fillMaxSize()) }
+        LocalFigurePreview.current?.let { preview -> AndroidView(factory = preview, modifier = Modifier.fillMaxSize()) }
     }
     Text(if (top.isEmpty()) "모두 회복" else (if (step > 0) "회복 중 · " else "") + top,
         color = KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
@@ -118,7 +118,7 @@ internal fun StatsFatigue(ui: StatsUi) {
                 colors = SliderDefaults.colors(thumbColor = KColors.Graphic, activeTrackColor = KColors.Graphic,
                     inactiveTrackColor = KColors.Selected, activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
                 thumb = { SliderDefaults.Thumb(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, colors = SliderDefaults.colors(thumbColor = KColors.Graphic), thumbSize = androidx.compose.ui.unit.DpSize(4.dp, 24.5.dp)) },
-                track = { state -> if (KColors.Look == KLook.NEU) NeuTrack((state.value + 32f) / 64f) else SliderDefaults.Track(state, Modifier.height(12.dp), colors = SliderDefaults.colors(thumbColor = KColors.Graphic, activeTrackColor = KColors.Graphic,
+                track = { state -> SliderDefaults.Track(state, Modifier.height(12.dp), colors = SliderDefaults.colors(thumbColor = KColors.Graphic, activeTrackColor = KColors.Graphic,
                     inactiveTrackColor = KColors.Selected, activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent), thumbTrackGapSize = 3.dp) },
                 modifier = Modifier.fillMaxWidth().height(28.dp).semantics { contentDescription = "시각, 지금 기준 앞뒤 4일을 3시간 간격으로" })
             Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -301,10 +301,5 @@ internal fun StatsRecords(records: List<StatsAnalytics.Record>, names: Map<Strin
     }
 }
 
-/** B-1's slider: a groove pressed into the card with the filled part lying in it. */
-@Composable
-private fun NeuTrack(fraction: Float) {
-    Box(Modifier.fillMaxWidth().height(12.dp).neuPressed(6.dp, KColors.Selected, 1.5.dp)) {
-        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(12.dp).background(KColors.Graphic, KShape.Control))
-    }
-}
+/** Optional static picture for a preview or screenshot without a WebGL renderer. */
+internal val LocalFigurePreview = androidx.compose.runtime.staticCompositionLocalOf<((android.content.Context) -> android.view.View)?> { null }

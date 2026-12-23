@@ -310,8 +310,8 @@ internal fun ResultButton(label: String, mint: Boolean, modifier: Modifier = Mod
 
 @Composable
 internal fun MuscleProgressCard(data: ResultPresentation) {
-    Column(Modifier.padding(top = 8.dp, bottom = 4.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp))
-        .background(KColors.AccentCard).padding(13.dp, 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    Column(Modifier.padding(top = 8.dp, bottom = 4.dp).fillMaxWidth()
+        .then(if (KTheme.palette.isDark) Modifier.clip(RoundedCornerShape(10.dp)).background(KColors.AccentCard) else Modifier.kPanel(KShape.Panel)).padding(13.dp, 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text("부위별 유효 세트 · 종목별 지난 기록과 비교", color = ResultMuted, fontSize = 12.sp)
         data.muscleLines.ifEmpty { listOf("부위 비교 자료 없음") }.forEach { line ->
             Text(line, color = ResultMint, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -345,7 +345,15 @@ private fun BeatingHeart(bpm: Int?, size: androidx.compose.ui.unit.Dp) {
             durationMillis = period
             1f at 0; 1.22f at (period * .14f).toInt(); 1f at (period * .28f).toInt(); 1.12f at (period * .42f).toInt(); 1f at (period * .56f).toInt(); 1f at period
         }), label = "beatScale")
-        val tint = Color(dev.kyungmin.watchcoach.core.HeartZone.color(bpm))
+        val zone = dev.kyungmin.watchcoach.core.HeartZone.of(bpm)
+        val tint = if (resultPalette.isDark) Color(dev.kyungmin.watchcoach.core.HeartZone.color(bpm))
+        else when (zone) {
+            1 -> Color(0xFF526572)
+            2 -> Color(0xFF2375C6)
+            3 -> Color(0xFF21834F)
+            4 -> Color(0xFF996014)
+            else -> Color(0xFFC3372B)
+        }
         Canvas(Modifier.size(size).graphicsLayer { scaleX = scale; scaleY = scale; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, .55f) }) {
             val u = minOf(this.size.width, this.size.height) / 24f
             val ox = (this.size.width - 24f * u) / 2f; val oy = (this.size.height - 24f * u) / 2f
@@ -369,7 +377,7 @@ private fun BeatingHeart(bpm: Int?, size: androidx.compose.ui.unit.Dp) {
 
 @Composable
 private fun ResultHeartCard(data: ResultPresentation) {
-    Row(Modifier.fillMaxWidth().height(128.dp).clip(RoundedCornerShape(10.dp)).background(ResultRaised).padding(14.dp)) {
+    Row(Modifier.fillMaxWidth().height(128.dp).then(if (resultPalette.isDark) Modifier.clip(RoundedCornerShape(10.dp)).background(ResultRaised) else Modifier.kPanel(KShape.Panel)).padding(14.dp)) {
         Column(Modifier.weight(1.15f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
             Column {
                 Text("평균 심박수", color = ResultMuted, fontSize = 11.sp)
