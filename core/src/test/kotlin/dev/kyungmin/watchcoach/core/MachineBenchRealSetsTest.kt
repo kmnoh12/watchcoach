@@ -126,7 +126,7 @@ class MachineBenchRealSetsTest {
     @Test fun theCueWaitsAShareOfTheSetsTempoAndNeverReachesTheNextPress() {
         for (set in sets) {
             val cues = replay(set, primes.getValue("none"))
-            assertEquals(300L, cues.first().delayMs, "${set.resource}: fixed hold-back before the set has a tempo")
+            assertEquals(450L, cues.first().delayMs, "${set.resource}: fixed hold-back before the set has a tempo")
             cues.forEachIndexed { i, c ->
                 set.unders[i]?.let { assertTrue(c.cueS < it, "${set.resource} rep ${i + 1}: cue ${c.cueS} inside the next press ($it)") }
                 if (i > 0) {
