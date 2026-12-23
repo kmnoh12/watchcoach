@@ -69,6 +69,8 @@ class RecordEditRow(
     weight: String,
     reps: String,
     val usePounds: Boolean = false,
+    /** The second row of a one-side set: the count of the side after the watch side. */
+    val otherSide: Boolean = false,
 ) {
     var weight by mutableStateOfText(weight)
     var reps by mutableStateOfText(reps)
@@ -96,7 +98,7 @@ class RecordEditRow(
         val newWeight = if (weightChanged) weightToSave(null)?.takeIf { it.isFinite() && it >= 0.0 } else null
         val newReps = if (repsChanged) reps.toIntOrNull()?.takeIf { it in 0..9_999 } else null
         if (weightChanged && newWeight == null || repsChanged && newReps == null) return null
-        return RecordSetEdit(newWeight, newReps)
+        return if (otherSide) RecordSetEdit(otherReps = newReps) else RecordSetEdit(newWeight, newReps)
     }
 }
 
@@ -105,7 +107,9 @@ internal fun recordEdits(rows: List<RecordEditRow>): Map<Pair<Int, Int>, RecordS
     val edits = LinkedHashMap<Pair<Int, Int>, RecordSetEdit>()
     for (row in rows) {
         val edit = row.edit() ?: return null
-        if (edit != RecordSetEdit()) edits[row.exerciseIndex to row.setIndex] = edit
+        if (edit == RecordSetEdit()) continue
+        val key = row.exerciseIndex to row.setIndex
+        edits[key] = edits[key]?.copy(otherReps = edit.otherReps) ?: edit
     }
     return edits
 }

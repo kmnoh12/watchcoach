@@ -33,4 +33,14 @@ class ManualCountUiTest {
         compose.onNodeWithText("모두 목표 횟수대로 기록").performClick()
         assertEquals(listOf(12, 10), saved)
     }
+    @Test fun oneSideSetsNameTheSecondSide() {
+        var saved: List<Int>? = null
+        compose.setContent { ManualCountSheet("모든 세트 완료", listOf(12, 12), listOf(1, 1), listOf(null, "반대쪽 다리")) { saved = it } }
+        compose.onNodeWithText("1세트 · 목표 12회").assertExists()
+        compose.onNodeWithText("1세트 반대쪽 다리 · 목표 12회").assertExists()
+        compose.onNodeWithTag("actual-reps-0").performTextInput("12")
+        compose.onNodeWithTag("actual-reps-1").performTextInput("0")
+        compose.onNodeWithText("입력한 횟수로 완료").performClick()
+        assertEquals(listOf(12, 0), saved)
+    }
 }

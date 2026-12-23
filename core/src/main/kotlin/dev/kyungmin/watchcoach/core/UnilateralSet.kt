@@ -37,6 +37,13 @@ data class UnilateralProgress(
         require(stage == UnilateralStage.BOTH_COMPLETE && reps in 0..9_999)
         return copy(otherReps = reps, otherRepSource = SetRepSource.MANUAL)
     }
+    /** The set recorded in one go from typed counts. A side without a count, or with 0, was not done and gets none. */
+    fun recorded(first: Int, source: SetRepSource, other: Int?): UnilateralProgress {
+        val both = other != null && other > 0
+        return copy(stage = if (both) UnilateralStage.BOTH_COMPLETE else UnilateralStage.WATCH_SIDE_ONLY,
+            watchReps = first, watchRepSource = source, otherReps = other.takeIf { both },
+            otherRepSource = SetRepSource.MANUAL.takeIf { both }, otherStartedAtMs = null)
+    }
     val holdsRest: Boolean get() = stage in setOf(UnilateralStage.AWAITING_OTHER_SIDE, UnilateralStage.OTHER_SIDE_WORKING)
     fun encode(): String = listOf(stage.name, watchReps?.toString().orEmpty(), watchRepSource?.name.orEmpty(), otherReps?.toString().orEmpty(), otherRepSource?.name.orEmpty(), firstSideDurationMs?.toString().orEmpty(), otherStartedAtMs?.toString().orEmpty(), pausedAtOtherStartMs.toString()).joinToString(",")
     companion object {

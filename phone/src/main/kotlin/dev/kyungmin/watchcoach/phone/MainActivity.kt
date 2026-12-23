@@ -1307,8 +1307,8 @@ class MainActivity : ComponentActivity() {
             return
         }
         val done = evidence.snapshot.plannedSets.filter { it.completed }
-        // One-arm and timed sets carry extra state, so they stay as recorded.
-        val editable = done.filter { it.unilateral == null && it.exerciseKind != dev.kyungmin.watchcoach.core.ExerciseKind.HOLD }
+        // Timed sets carry extra state, so they stay as recorded.
+        val editable = done.filter { it.exerciseKind != dev.kyungmin.watchcoach.core.ExerciseKind.HOLD }
             .sortedWith(compareBy({ it.exerciseIndex }, { it.setIndex }))
         if (editable.isEmpty()) {
             Toast.makeText(this, "수정할 수 있는 세트가 없습니다", Toast.LENGTH_SHORT).show()
@@ -1320,16 +1320,16 @@ class MainActivity : ComponentActivity() {
             pounds || exerciseId in runCatching { WorkoutUnitStore(this).poundExercises(evidence.snapshot.sessionId) }
                 .getOrDefault(emptySet())
         }
-        val rows = editable.map {
-            RecordEditRow(
+        val rows = editable.flatMap {
+            listOfNotNull(RecordEditRow(
                 it.exerciseIndex, it.setIndex, it.exerciseName.ifBlank { it.exerciseId }, "${it.setIndex + 1}세트",
                 showsWeight = it.weightKg != null,
                 weight = it.weightKg?.let { kg -> recordEditWeightText(kg, rowPounds(it.exerciseId)) }.orEmpty(),
                 reps = it.performedReps?.toString().orEmpty(),
                 usePounds = rowPounds(it.exerciseId),
-            )
+            ), otherSideEditRow(it))
         }
-        val note = if (editable.size < done.size) "원암·시간 운동 세트는 여기서 수정할 수 없습니다" else null
+        val note = if (editable.size < done.size) "시간 운동 세트는 여기서 수정할 수 없습니다" else null
         showSheet { dismiss ->
             RecordEditSheet("운동 기록 수정", rows, note, onCancel = dismiss, onSave = {
                 val edits = dev.kyungmin.watchcoach.phone.ui.recordEdits(rows)
@@ -2935,32 +2935,25 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, "시간 운동은 스톱워치로 한 세트씩 완료해 주세요", Toast.LENGTH_SHORT).show()
             return
         }
-        // Bulk completion has no side intent; it must not bypass the unilateral decision boundary.
-        if (exercise.exercise.id in dev.kyungmin.watchcoach.core.UnilateralExercises.ids || exercise.sets.any { it.unilateral != null }) {
-            Toast.makeText(this, "원암 운동은 한쪽씩 완료해 주세요", Toast.LENGTH_SHORT).show()
-            return
-        }
         val remaining = exercise.sets.withIndex().filter { !it.value.completed }
         if (remaining.isEmpty()) return
         val before = SessionStore(this).loadActive().getOrNull() ?: return
         val identities = remaining.map { it.value.setId to it.value.attemptId }
+        // Each side of a one-side set is asked on its own; a side the watch already counted is not asked again.
+        val asked = bulkCounts(before, identities, askOther = !OneArmSetting.isEnabled(this))
+        if (asked.isEmpty()) { refreshActiveSession(); return }
         showSheet { dismiss ->
-            dev.kyungmin.watchcoach.phone.ui.ManualCountSheet("모든 세트 완료", remaining.map { it.value.targetReps }, remaining.map { it.index + 1 }) { counts ->
+            dev.kyungmin.watchcoach.phone.ui.ManualCountSheet("모든 세트 완료", asked.map { it.target }, asked.map { it.setNumber }, asked.map { it.side }) { counts ->
                 dismiss()
                 val current = sessionStore.loadActive().getOrNull()
                 // A rest ending or a watch rest change while the counts are typed must not throw the counts away.
-                if (activeWorkout !== workout || current == null || !bulkTargetsStillOpen(current, before.sessionId, identities) ||
+                if (activeWorkout !== workout || current == null || !bulkTargetsStillOpen(current, before, identities) ||
                     remaining.map { it.value.setId to it.value.attemptId } != identities) {
                     Toast.makeText(this, "세트가 변경되었습니다. 최신 횟수를 확인해 주세요.", Toast.LENGTH_LONG).show()
                     refreshActiveSession()
                     return@ManualCountSheet
                 }
-                val actual = identities.zip(counts).toMap()
-                val sets = current.plannedSets.map { saved -> actual[saved.setId to saved.attemptId]?.let { count ->
-                    saved.copy(completed = true, performedReps = count, repSource = SetRepSource.MANUAL)
-                } ?: saved }
-                val updated = current.copy(plannedSets = sets, performedReps = sets.filter { it.completed }
-                    .groupBy { it.exerciseId }.mapValues { (_, values) -> values.sumOf { it.performedReps ?: 0 } })
+                val updated = bulkCompleted(current, asked, counts)
                 if (!sessionStore.saveActive(updated)) { refreshActiveSession(); return@ManualCountSheet }
                 applySnapshotToWorkout(workout, updated)
                 resyncActiveWorkoutToWatch(workout)
@@ -4453,9 +4446,3 @@ class MainActivity : ComponentActivity() {
         private const val CALIBRATION_SAVE_TIMEOUT_MS = 20_000L
     }
 }
-
-/** Bulk completion applies typed counts while every chosen set is still open in the same session; other snapshot changes don't matter. */
-internal fun bulkTargetsStillOpen(current: WorkoutSnapshot, sessionId: String, identities: List<Pair<String, String>>): Boolean =
-    current.sessionId == sessionId && identities.all { (setId, attemptId) ->
-        current.plannedSets.singleOrNull { it.setId == setId && it.attemptId == attemptId }?.completed == false
-    }
