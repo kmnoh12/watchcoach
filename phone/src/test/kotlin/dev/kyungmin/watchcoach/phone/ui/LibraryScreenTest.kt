@@ -45,11 +45,11 @@ class LibraryScreenTest {
     private fun show(fontScale: Float = 1f, catalog: List<ExerciseDefinition> = WorkoutData.catalog, history: LibraryHistory = this.history) {
         compose.setContent {
             val context = LocalContext.current
-            var added by remember { mutableStateOf(emptyMap<String, Int>()) }
+            var added by remember { mutableStateOf(emptySet<String>()) }
             var favorites by remember { mutableStateOf(setOf("machine_fly")) }
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
-                LibraryScreen(catalog, LibraryActions({}, {}, { adds += it.id; added = adds.groupingBy { id -> id }.eachCount() }, { informed = it }),
-                    history, added, FavoriteUi(favorites) { favorites = if (it in favorites) favorites - it else favorites + it }, state,
+                LibraryScreen(catalog, LibraryActions({}, {}, { adds += it.id; added = added + it.id }, { informed = it }),
+                    history, added, added, FavoriteUi(favorites) { favorites = if (it in favorites) favorites - it else favorites + it }, state,
                 ) { ExercisePreviewView(context, it.id) }
             }
         }

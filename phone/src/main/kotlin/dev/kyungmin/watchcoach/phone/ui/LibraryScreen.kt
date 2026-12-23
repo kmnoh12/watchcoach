@@ -1,5 +1,7 @@
 package dev.kyungmin.watchcoach.phone.ui
 
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
 import androidx.compose.ui.graphics.Color
 import android.view.View
 import androidx.compose.animation.core.Animatable
@@ -126,15 +128,17 @@ private val EquipmentNames = listOf(LibraryState.ALL, "바벨", "덤벨", "머�
 private val TileGap = 6.dp
 private val ContentStart = 12.dp
 
-/** Adding an exercise: body parts on the left, rows of picture tiles on the right; one tap on a tile adds it. */
+/** Adding an exercise: body parts on the left, rows of picture tiles on the right; a tap on a tile adds it, once. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LibraryScreen(
     catalog: List<ExerciseDefinition>,
     actions: LibraryActions,
     history: LibraryHistory = LibraryHistory(),
-    /** How many times each exercise is already in the workout. */
-    added: Map<String, Int> = emptyMap(),
+    /** Ids of the exercises already in the workout. */
+    added: Set<String> = emptySet(),
+    /** The ones of [added] that a second tap takes out again. */
+    removable: Set<String> = emptySet(),
     favorites: FavoriteUi = FavoriteUi(emptySet()) {},
     state: LibraryState = remember { LibraryState() },
     thumbnail: (ExerciseDefinition) -> View,
@@ -170,10 +174,10 @@ fun LibraryScreen(
                 }
                 Box(Modifier.weight(1f).fillMaxHeight()) {
                     if (searching) {
-                        LibraryBody(state.body, catalog, actions, history, added, favorites, state, textScale, thumbnail, null)
+                        LibraryBody(state.body, catalog, actions, history, added, removable, favorites, state, textScale, thumbnail, null)
                     } else {
                         VerticalPager(bodyPager, modifier = Modifier.fillMaxSize(), userScrollEnabled = false) { page ->
-                            LibraryBody(bodyNames[page], catalog, actions, history, added, favorites, state, textScale, thumbnail, edgeScroll)
+                            LibraryBody(bodyNames[page], catalog, actions, history, added, removable, favorites, state, textScale, thumbnail, edgeScroll)
                         }
                     }
                 }
@@ -240,7 +244,8 @@ private fun LibraryBody(
     catalog: List<ExerciseDefinition>,
     actions: LibraryActions,
     history: LibraryHistory,
-    added: Map<String, Int>,
+    added: Set<String>,
+    removable: Set<String>,
     favorites: FavoriteUi,
     state: LibraryState,
     textScale: Float,
@@ -288,7 +293,7 @@ private fun LibraryBody(
                 LibraryState.CUSTOM.takeIf { catalog.any { it.id.startsWith("custom_") } })
             val position by animateFloatAsState(modes.indexOf(state.mode).coerceAtLeast(0).toFloat(), Motion.pillSettle(), label = "mode")
             Chips(modes, position) { state.mode = modes[it] }
-            LibraryList(body, LibraryState.ALL, flat, catalog, actions, history, added, favorites, state, textScale, thumbnail)
+            LibraryList(body, LibraryState.ALL, flat, catalog, actions, history, added, removable, favorites, state, textScale, thumbnail)
         } else {
             Chips(EquipmentNames, pager.currentPage + pager.currentPageOffsetFraction) { index ->
                 scope.launch { pager.animateScrollToPage(index, animationSpec = Motion.page()) }
@@ -299,7 +304,7 @@ private fun LibraryBody(
                 val results = if (searching) remember(catalog, catalog.size, state.query, filter) {
                     catalog.filter { it.matchesSearch(state.query.trim()) && (filter == LibraryState.ALL || it.equipment == filter) }
                 } else null
-                LibraryList(body, filter, results, catalog, actions, history, added, favorites, state, textScale, thumbnail)
+                LibraryList(body, filter, results, catalog, actions, history, added, removable, favorites, state, textScale, thumbnail)
             }
         }
     }
@@ -313,7 +318,8 @@ private fun LibraryList(
     catalog: List<ExerciseDefinition>,
     actions: LibraryActions,
     history: LibraryHistory,
-    added: Map<String, Int>,
+    added: Set<String>,
+    removable: Set<String>,
     favorites: FavoriteUi,
     state: LibraryState,
     textScale: Float,
@@ -345,7 +351,7 @@ private fun LibraryList(
             }
             items(gridRows, key = { row -> "g:" + row.first().id }) { row ->
                 Row(Modifier.fillMaxWidth().padding(start = ContentStart, end = ContentStart, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(TileGap)) {
-                    row.forEach { Tile(it, it.name, 3, gridTile, history.last[it.id], added[it.id] ?: 0, favorites, thumbnail, actions.add) }
+                    row.forEach { Tile(it, it.name, 3, gridTile, history.last[it.id], it.id in added, it.id in removable, favorites, thumbnail, actions.add) }
                 }
             }
             items(groups, key = { "r:" + it.title }) { group ->
@@ -360,7 +366,7 @@ private fun LibraryList(
                     }
                     LazyRow(contentPadding = PaddingValues(horizontal = ContentStart), horizontalArrangement = Arrangement.spacedBy(TileGap)) {
                         items(named, key = { it.second.id }) { (name, exercise) ->
-                            Tile(exercise, name, if (wide) 3 else 2, if (wide) wideTile else tile, history.last[exercise.id], added[exercise.id] ?: 0,
+                            Tile(exercise, name, if (wide) 3 else 2, if (wide) wideTile else tile, history.last[exercise.id], exercise.id in added, exercise.id in removable,
                                 favorites, thumbnail, actions.add)
                         }
                     }
@@ -512,7 +518,7 @@ private fun InfoButton(label: String, onClick: () -> Unit) {
 /** Korean may break a line inside a word; the invisible joiners keep "핀식" together, so the break falls between words. */
 private fun wholeWords(name: String) = name.split(' ').joinToString(" ") { word -> word.toList().joinToString("\u2060") }
 
-/** A tap adds the exercise, a long press flips the favourite. */
+/** A tap adds the exercise or takes this visit's addition back out, a long press flips the favourite. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Tile(
@@ -521,7 +527,8 @@ private fun Tile(
     nameLines: Int,
     size: Dp,
     last: String?,
-    count: Int,
+    checked: Boolean,
+    removable: Boolean,
     favorites: FavoriteUi,
     thumbnail: (ExerciseDefinition) -> View,
     onAdd: (ExerciseDefinition) -> Unit,
@@ -529,25 +536,27 @@ private fun Tile(
     val favorite = exercise.id in favorites.ids
     Column(
         Modifier.width(size).tapCombinedClickable(
-            onClickLabel = "추가", role = Role.Button, onLongClickLabel = if (favorite) "좋아하는 운동에서 빼기" else "좋아하는 운동에 넣기",
+            // Checked but not removable: the tap only presses, so there is no action to name.
+            onClickLabel = if (!checked) "추가" else if (removable) "선택 취소" else null, role = Role.Button, onLongClickLabel = if (favorite) "좋아하는 운동에서 빼기" else "좋아하는 운동에 넣기",
             onLongClick = { favorites.toggle(exercise.id) },
         ) { onAdd(exercise) }.semantics {
             contentDescription = exercise.name
-            stateDescription = listOfNotNull(last, "추가됨".takeIf { count > 0 }, "좋아하는 운동".takeIf { favorite }).joinToString(", ")
+            stateDescription = listOfNotNull(last, "추가됨".takeIf { checked }, "좋아하는 운동".takeIf { favorite }).joinToString(", ")
         },
     ) {
         Box(Modifier.size(size).clip(KShape.Panel).background(KColors.SurfaceRaised), contentAlignment = Alignment.Center) {
             AndroidView(factory = { thumbnail(exercise) }, modifier = Modifier.fillMaxSize())
-            if (count > 0) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.62f)), contentAlignment = Alignment.Center) {
-                KIcon(KIcon.Check, KColors.AccentFill, size = size * 0.5f)
-                if (count > 1) Text("×$count", color = KColors.AccentFill, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 5.dp, bottom = 2.dp).clearAndSetSemantics {})
+            // Qualified: inside this Column the scoped overload would be picked for the Box's child.
+            androidx.compose.animation.AnimatedVisibility(checked, enter = fadeIn(Motion.ui()), exit = fadeOut(Motion.ui())) {
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.62f)), contentAlignment = Alignment.Center) {
+                    KIcon(KIcon.Check, KColors.AccentFill, size = size * 0.5f)
+                }
             }
             if (favorite) KIcon(KIcon.Heart, KColors.AccentFill, Modifier.align(Alignment.TopEnd).padding(4.dp), size = 12.dp, filled = true)
         }
         Column(Modifier.clearAndSetSemantics {}) {
             Spacer(Modifier.height(5.dp))
-            Text(remember(name) { wholeWords(name) }, color = if (count > 0) KColors.Accent else KColors.White, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium,
+            Text(remember(name) { wholeWords(name) }, color = if (checked) KColors.Accent else KColors.White, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium,
                 maxLines = nameLines, overflow = TextOverflow.Ellipsis)
             if (last != null) Text(last, color = KColors.Muted, fontSize = 11.sp, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }

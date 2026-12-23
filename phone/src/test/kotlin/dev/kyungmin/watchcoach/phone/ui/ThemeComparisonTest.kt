@@ -150,7 +150,7 @@ class ThemeComparisonTest {
     @Test fun addExercise() = shots("add") {
         val context = LocalContext.current
         LibraryScreen(WorkoutData.catalog, LibraryActions({}, {}, {}), LibraryHistory(mapOf("flat_bench" to "60kg × 12")),
-            mapOf("incline_bench" to 1), FavoriteUi(setOf("machine_fly")) {}) { ExercisePreviewView(context, it.id) }
+            setOf("incline_bench"), emptySet(), FavoriteUi(setOf("machine_fly")) {}) { ExercisePreviewView(context, it.id) }
     }
 
     @Test fun workoutActive() = shots("workout") { Workout(false) }
