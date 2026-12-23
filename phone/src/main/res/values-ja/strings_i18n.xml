@@ -274,6 +274,8 @@
     <string name="live_check_direction">手首の向きを確認</string>
     <string name="live_hold_or_start">2秒静止、または時計で開始</string>
     <string name="live_hold_steady">1.2秒静止</string>
+    <string name="live_hr_bpm">心拍 %1$d bpm</string>
+    <string name="live_hr_waiting">心拍を測定中</string>
     <string name="live_preparing">計測準備中</string>
     <string name="live_reps_done_suffix">回完了</string>
     <string name="live_reps_target_suffix">/%1$d回</string>

@@ -77,7 +77,8 @@ class HardcodedKoreanGuardTest {
         for (mod in listOf("phone", "wear", "updates")) {
             val root = File(repoRoot, "$mod/src/main")
             if (root.isDirectory) {
-                root.walkTopDown().filter { it.isFile && it.extension == "kt" }.forEach { out += it }
+                root.walkTopDown().filter { it.isFile && it.extension == "kt" && it.name != "LabCoreText.kt" } // the Korean-to-English table itself
+                    .forEach { out += it }
             }
         }
         for (html in listOf("index.html", "human_stats.html")) {

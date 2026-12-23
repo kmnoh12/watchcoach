@@ -6310,6 +6310,18 @@
       "scope": "wear",
       "context": "watch hr zone",
       "maxChars": 27
+    },
+    "live_hr_bpm": {
+      "text": "심박 %1$dbpm",
+      "scope": "phone",
+      "context": "live hr bpm",
+      "maxChars": 30
+    },
+    "live_hr_waiting": {
+      "text": "심박 측정 대기",
+      "scope": "phone",
+      "context": "live hr waiting",
+      "maxChars": 24
     }
   },
   "plurals": {

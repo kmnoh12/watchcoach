@@ -4491,6 +4491,14 @@
   "watch_hr_zone": {
    "text": "Zona %1$d",
    "srcHash": "96c016b6"
+  },
+  "live_hr_bpm": {
+   "text": "Pulso %1$d ppm",
+   "srcHash": "b29e10ea"
+  },
+  "live_hr_waiting": {
+   "text": "Esperando pulso",
+   "srcHash": "005a3947"
   }
  },
  "plurals": {

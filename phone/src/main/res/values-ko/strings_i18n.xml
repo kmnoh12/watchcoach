@@ -274,6 +274,8 @@
     <string name="live_check_direction">손목 방향 확인</string>
     <string name="live_hold_or_start">2초 유지 또는 워치에서 직접 시작</string>
     <string name="live_hold_steady">흔들림 없이 1.2초 유지</string>
+    <string name="live_hr_bpm">심박 %1$dbpm</string>
+    <string name="live_hr_waiting">심박 측정 대기</string>
     <string name="live_preparing">측정 준비 중</string>
     <string name="live_reps_done_suffix">회 완료</string>
     <string name="live_reps_target_suffix">/%1$d회</string>

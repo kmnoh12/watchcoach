@@ -1,5 +1,6 @@
 package dev.kyungmin.watchcoach.phone.ui
 
+import dev.kyungmin.watchcoach.phone.labCore
 import dev.kyungmin.watchcoach.phone.lab
 import android.net.Uri
 import android.widget.VideoView
@@ -85,10 +86,10 @@ fun CalibrationResultScreen(
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                 .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = if (selecting) 96.dp else 24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                if (notice != null) Text(notice, color = KColors.Accent, fontSize = 14.sp)
+                if (notice != null) Text(labCore(notice), color = KColors.Accent, fontSize = 14.sp)
                 if (loading) Text(lab("촬영 자료를 불러오는 중…", "Loading recordings…"), color = KColors.Soft)
                 if (error != null) {
-                    Text(error, color = KColors.Red)
+                    Text(labCore(error), color = KColors.Red)
                     ResultAction(lab("다시 불러오기", "Reload"), enabled = !loading && !busy, action = retry)
                 }
                 if (clip == null) {
@@ -103,7 +104,7 @@ fun CalibrationResultScreen(
                     ClipDetail(clip, busy, other, number, { other = it }, { number = it }, answer, research, playbackMs, answerMismatch) { playbackMs = it }
                 }
                 if (researchVisible) {
-                    clip?.diagnostics?.takeIf { it.isNotBlank() }?.let { Text(it, color = KColors.Soft, fontSize = 12.sp) }
+                    clip?.diagnostics?.takeIf { it.isNotBlank() }?.let { Text(labCore(it), color = KColors.Soft, fontSize = 12.sp) }
                     ResultAction(lab("연구 모드 · 상세 확인", "Research mode · details"), action = research)
                 }
             }
@@ -199,7 +200,7 @@ private fun ClipDetail(
     else Box(Modifier.fillMaxWidth().height(260.dp).clip(KShape.Control).background(KColors.Surface).padding(16.dp), contentAlignment = Alignment.Center) {
         Text(lab("영상을 재생할 수 없습니다. 저장 상태를 확인해 주세요.", "Can't play the video. Check storage."), color = KColors.Soft)
     }
-    Text(clip.graphTitle, color = KColors.Soft, fontSize = 13.sp)
+    Text(labCore(clip.graphTitle), color = KColors.Soft, fontSize = 13.sp)
     SignalGraph(clip, playbackMs)
     Text(if (clip.intervals.isEmpty()) lab("자동으로 표시한 반복 구간이 없습니다. 영상을 보고 횟수를 확인해 주세요.", "No rep ranges were marked automatically. Watch the video and check the count.")
         else lab("민트 구간은 영상에서 찾은 반복 후보입니다.${if (clip.mismatches.isEmpty()) "" else " 붉은 구간은 센서 피크 재분석과 어긋난 곳입니다."}", "Mint ranges are rep candidates found in the video.${if (clip.mismatches.isEmpty()) "" else " Red ranges disagree with the sensor peak re-analysis."}"), color = KColors.Muted, fontSize = 12.sp)
@@ -218,7 +219,7 @@ private fun ClipDetail(
                 cursorColor = KColors.Accent, focusedBorderColor = KColors.Accent, unfocusedBorderColor = KColors.Hairline))
         ResultAction(lab("횟수 저장", "Save count"), enabled = !busy && number.toIntOrNull() != null) { number.toIntOrNull()?.let(answer) }
     }
-    if (clip.message.isNotBlank()) Text(clip.message, color = KColors.Soft, fontSize = 14.sp)
+    if (clip.message.isNotBlank()) Text(labCore(clip.message), color = KColors.Soft, fontSize = 14.sp)
     val mismatch = clip.mismatches.isNotEmpty() || clip.trailingSuspect || clip.confirmedCount != null && (clip.confirmedCount != 10 ||
         clip.watchCount != null && clip.watchCount != clip.confirmedCount)
     if (mismatch) MismatchSection(clip, busy, answerMismatch)

@@ -43,7 +43,7 @@ class StartDirectionReviewActivity : ComponentActivity() {
             runOnUiThread { if (!isFinishing && !isDestroyed && generation == expected) render(result) }
         }
     }
-    private fun toast(value: String) = Toast.makeText(this, value, Toast.LENGTH_LONG).show()
+    private fun toast(value: String) = Toast.makeText(this, labCore(value), Toast.LENGTH_LONG).show()
     private fun label(value: StartDirectionLabel) = when (value) {
         StartDirectionLabel.CORRECT_DIRECTION -> lab("지정한 시작 방향", "Specified start direction")
         StartDirectionLabel.OPPOSITE_DIRECTION -> lab("반대 손목 방향", "Opposite wrist direction")

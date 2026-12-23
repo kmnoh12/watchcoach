@@ -4491,6 +4491,14 @@
   "watch_hr_zone": {
    "text": "ゾーン%1$d",
    "srcHash": "96c016b6"
+  },
+  "live_hr_bpm": {
+   "text": "心拍 %1$d bpm",
+   "srcHash": "b29e10ea"
+  },
+  "live_hr_waiting": {
+   "text": "心拍を測定中",
+   "srcHash": "005a3947"
   }
  },
  "plurals": {

@@ -352,7 +352,8 @@ class MainActivity : ComponentActivity() {
                         wearLiveStatus?.tag != WATCH_PANEL_TELEMETRY
                     ) {
                         val reps = fields[4]
-                        val heart = heartRateText(fields[5].toIntOrNull() ?: 0)
+                        val bpm = fields[5].toIntOrNull() ?: 0
+                        val heart = if (bpm in 20..240) getString(R.string.live_hr_bpm, bpm) else getString(R.string.live_hr_waiting)
                         val active = fields[6].toBooleanStrictOrNull() == true
                         wearLiveStatus?.text = if (active) {
                             getString(R.string.workout_watch_count, reps, heart)

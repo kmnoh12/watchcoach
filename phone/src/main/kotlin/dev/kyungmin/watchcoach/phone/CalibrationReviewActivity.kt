@@ -91,8 +91,8 @@ class CalibrationReviewActivity : ComponentActivity() {
         }
         setContentView(ScrollView(this).apply { addView(content) })
     }
-    private fun text(value: String, size: Float = 14f) = TextView(this).apply { text = value; textSize = size; setTextColor(Color.LTGRAY); setPadding(0, 6, 0, 6) }
-    private fun button(title: String, action: () -> Unit) = Button(this).apply { text = title; setOnTapClickListener { action() } }
+    private fun text(value: String, size: Float = 14f) = TextView(this).apply { text = labCore(value); textSize = size; setTextColor(Color.LTGRAY); setPadding(0, 6, 0, 6) }
+    private fun button(title: String, action: () -> Unit) = Button(this).apply { text = labCore(title); setOnTapClickListener { action() } }
     private fun observedText(value: CalibrationReview?): String = if (capture?.exerciseId?.let {
         ExerciseMeasurementContracts.resolve(it).recipe == MeasurementRecipe.SQUAT } == true)
         cameraSquatMetricsText(value?.squatMetrics) else cameraObservedMetricsText(value?.cameraMetrics)
@@ -497,7 +497,7 @@ class CalibrationReviewActivity : ComponentActivity() {
             else listOf(lab("첫 전환 지정", "Mark first turn"), lab("나눌 복귀 지정", "Mark split return"), lab("둘째 전환 지정 · 분할", "Mark second turn · split"))
         markerButtons.zip(titles).forEach { (button, title) -> button.text = title }
     }
-    private fun toast(message: String) { Toast.makeText(this, message, Toast.LENGTH_LONG).show() }
+    private fun toast(message: String) { Toast.makeText(this, labCore(message), Toast.LENGTH_LONG).show() }
     override fun onDestroy() { previewRequest.incrementAndGet(); worker.shutdown(); image?.setImageBitmap(null); imageBitmap?.recycle(); super.onDestroy() }
 
     private inner class SignalView : View(this@CalibrationReviewActivity) {

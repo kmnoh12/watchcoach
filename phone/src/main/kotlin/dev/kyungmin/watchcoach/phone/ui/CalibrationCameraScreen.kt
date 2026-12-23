@@ -1,5 +1,6 @@
 package dev.kyungmin.watchcoach.phone.ui
 
+import dev.kyungmin.watchcoach.phone.labCore
 import dev.kyungmin.watchcoach.phone.lab
 import android.os.SystemClock
 import android.view.View
@@ -116,7 +117,7 @@ private fun Controls(
     retrySave: () -> Unit, requestPermission: () -> Unit, copyError: () -> Unit, modifier: Modifier,
 ) {
     Column(modifier.padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(ui.status, color = if (ui.ready || ui.recording) KColors.Accent else KColors.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text(labCore(ui.status), color = if (ui.ready || ui.recording) KColors.Accent else KColors.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         if (!ui.recording) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (family != null) {
@@ -124,8 +125,8 @@ private fun Controls(
                     Spacer(Modifier.width(12.dp))
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(ui.headline, color = KColors.White, fontSize = 14.sp)
-                    ui.startHint?.let { Text(it, color = KColors.Muted, fontSize = 13.sp) }
+                    Text(labCore(ui.headline), color = KColors.White, fontSize = 14.sp)
+                    ui.startHint?.let { Text(labCore(it), color = KColors.Muted, fontSize = 13.sp) }
                     Text(lab("10회 후 시작 자세에서 3초 멈춰 주세요", "After 10 reps, hold the start pose 3 s"), color = KColors.Soft, fontSize = 13.sp)
                 }
             }

@@ -274,6 +274,8 @@
     <string name="live_check_direction">Confira o pulso</string>
     <string name="live_hold_or_start">Segure 2 s ou inicie no relógio</string>
     <string name="live_hold_steady">Fique parado 1,2 s</string>
+    <string name="live_hr_bpm">FC %1$d bpm</string>
+    <string name="live_hr_waiting">Aguardando FC</string>
     <string name="live_preparing">Preparando medição</string>
     <string name="live_reps_done_suffix">" feitas"</string>
     <string name="live_reps_target_suffix">/%1$d reps</string>

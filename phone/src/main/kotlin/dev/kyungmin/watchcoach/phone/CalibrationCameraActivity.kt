@@ -605,7 +605,7 @@ class CalibrationCameraActivity : ComponentActivity() {
                 canvas.drawText(text, 12 * dp, y, debugText); y += 15 * dp
             }
             row("yaw=${d.orientation?.yaw?.let { "%.0f°".format(it) }} raw=${d.orientation?.rawYaw?.let { "%.0f°".format(it) }} ok=${d.orientation?.accepted}", d.orientation?.accepted == true)
-            d.orientation?.message?.let { row(it, false) }
+            d.orientation?.message?.let { row(labCore(it), false) }
             d.joints.forEach { row("#${it.index} vis=${it.visibility?.let { v -> "%.2f".format(v) }} pres=${it.presence?.let { v -> "%.2f".format(v) }}${if (it.inFrame) "" else " OUT"}", it.ok) }
             row("angle=${d.angle?.let { "%.0f°".format(it) } ?: "-"}${d.requiredBand?.let { " (${it.start.toInt()}~${it.endInclusive.toInt()}°)" } ?: ""} atRest=${d.atRest ?: "-"} ≥${CameraCaptureGuide.MIN_CONFIDENCE}", d.ready)
         }

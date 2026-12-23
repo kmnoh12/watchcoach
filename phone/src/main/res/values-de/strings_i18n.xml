@@ -274,6 +274,8 @@
     <string name="live_check_direction">Handgelenk ausrichten</string>
     <string name="live_hold_or_start">2 s halten oder an der Uhr starten</string>
     <string name="live_hold_steady">1,2 s ruhig halten</string>
+    <string name="live_hr_bpm">Puls %1$d bpm</string>
+    <string name="live_hr_waiting">Warte auf Puls</string>
     <string name="live_preparing">Messung startet</string>
     <string name="live_reps_done_suffix">" fertig"</string>
     <string name="live_reps_target_suffix">/%1$d Wdh.</string>

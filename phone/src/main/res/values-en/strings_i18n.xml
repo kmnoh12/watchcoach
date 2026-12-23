@@ -274,6 +274,8 @@
     <string name="live_check_direction">Check wrist direction</string>
     <string name="live_hold_or_start">Hold 2 s or start on the watch</string>
     <string name="live_hold_steady">Hold still for 1.2 s</string>
+    <string name="live_hr_bpm">HR %1$d bpm</string>
+    <string name="live_hr_waiting">Waiting for heart rate</string>
     <string name="live_preparing">Preparing sensors</string>
     <string name="live_reps_done_suffix">" done"</string>
     <string name="live_reps_target_suffix">/%1$d reps</string>

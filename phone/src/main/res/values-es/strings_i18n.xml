@@ -274,6 +274,8 @@
     <string name="live_check_direction">Revisa la muñeca</string>
     <string name="live_hold_or_start">Aguanta 2 s o empieza en el reloj</string>
     <string name="live_hold_steady">Quieto 1,2 s</string>
+    <string name="live_hr_bpm">Pulso %1$d ppm</string>
+    <string name="live_hr_waiting">Esperando pulso</string>
     <string name="live_preparing">Preparando medición</string>
     <string name="live_reps_done_suffix">" hechas"</string>
     <string name="live_reps_target_suffix">/%1$d reps</string>

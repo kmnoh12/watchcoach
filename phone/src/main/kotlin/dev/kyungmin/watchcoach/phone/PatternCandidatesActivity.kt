@@ -38,8 +38,8 @@ class PatternCandidatesActivity : ComponentActivity() {
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 24, 24, 32); setBackgroundColor(Color.rgb(9, 12, 11)) }
         setContentView(ScrollView(this).apply { addView(content) }); content.addView(text(title, 24f))
     }
-    private fun text(value: String, size: Float = 14f) = TextView(this).apply { text = value; textSize = size; setTextColor(Color.LTGRAY); setPadding(0, 10, 0, 10) }
-    private fun button(title: String, action: () -> Unit) = Button(this).apply { text = title; setOnTapClickListener { action() } }
+    private fun text(value: String, size: Float = 14f) = TextView(this).apply { text = labCore(value); textSize = size; setTextColor(Color.LTGRAY); setPadding(0, 10, 0, 10) }
+    private fun button(title: String, action: () -> Unit) = Button(this).apply { text = labCore(title); setOnTapClickListener { action() } }
 
     private fun showCandidates() {
         root(lab("내 측정 엔진", "My measurement engine"))

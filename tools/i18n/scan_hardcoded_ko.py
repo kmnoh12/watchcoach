@@ -129,7 +129,8 @@ def iter_target_files(repo_root: str):
         p = os.path.join(repo_root, 'tools', 'viewer3d', html)
         if os.path.isfile(p):
             files.append(p)
-    return sorted(files)
+    # LabCoreText.kt is the Korean-to-English table itself.
+    return sorted(f for f in files if not f.endswith('LabCoreText.kt'))
 
 
 def scan_repo(repo_root: str):
