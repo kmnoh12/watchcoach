@@ -31,7 +31,7 @@ const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 const loaded = () => new Promise(ok => { f.onload = () => { const t = setInterval(() => { if (f.contentWindow.__snap) { clearInterval(t); ok(); } }, 50); }; });
 (async () => {
   for (let n = 0; n < ids.length; n++) {
-    f.src = "index.html?ex=" + ids[n] + "&snap=0&c=" + n; await loaded();
+    f.src = "index.html?ex=" + ids[n] + "&snap=0&muscles=1&c=" + n; await loaded();
     for (let i = 0; i < FRAMES; i++) {
       const t = i / FRAMES, a = t < .5 ? ease(t * 2) : ease((1 - t) * 2);   // same 0 -> 1 -> 0 shape the viewer plays
       const png = f.contentWindow.__snap(a);
