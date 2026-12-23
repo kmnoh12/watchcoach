@@ -220,6 +220,12 @@ fun ActiveWorkoutScreen(
         if (restExpanded) restExpanded = false else closeEditor()
     }
 
+    // Same rules as a swipe: a running set keeps the screen, and an open value editor is saved first.
+    fun goToExercise(index: Int) {
+        if (setRunning || index == pager.currentPage || index !in model.exercises.indices || !closeEditor()) return
+        scope.launch { pager.animateScrollToPage(index, animationSpec = Motion.page()) }
+    }
+
     val pageScrolls = remember { mutableStateMapOf<Int, ScrollState>() }
 
     // Name, muscles, info button and the live watch panel drawn over the shared viewer.
@@ -413,7 +419,7 @@ fun ActiveWorkoutScreen(
             // Wide and short: shared viewer and stats on the left, swipable set list and rest bar on the right, keypad as a side panel.
             Row(Modifier.fillMaxSize()) {
                 Column(Modifier.weight(1f).fillMaxHeight()) {
-                    TopBar(model, elapsed, actions)
+                    TopBar(model, elapsed, actions, ::goToExercise)
                     Row(
                         Modifier.weight(1f).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -465,7 +471,7 @@ fun ActiveWorkoutScreen(
             }
         } else {
             Column(Modifier.fillMaxSize().onGloballyPositioned { portraitTopPx = it.positionInRoot().y }) {
-                TopBar(model, elapsed, actions)
+                TopBar(model, elapsed, actions, ::goToExercise)
                 Spacer(Modifier.height(8.dp))
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                     // Portrait expanded rest grows the real 3D viewer (~254dp on 392x860dp -> ~534dp rest sheet).
@@ -574,12 +580,12 @@ fun ActiveWorkoutScreen(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TopBar(model: WorkoutUiModel, elapsed: Long, actions: WorkoutActions) {
+private fun TopBar(model: WorkoutUiModel, elapsed: Long, actions: WorkoutActions, onSelectExercise: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(44.dp).tapClickable { actions.onBack() }, contentAlignment = Alignment.Center) { KIcon(KIcon.Back, KColors.White, size = 26.dp, contentDescription = "뒤로") }
         Column(Modifier.weight(1f)) {
             Text(model.routineName, color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-            PageDots(model.exercises.size, model.exerciseIndex, Modifier.padding(top = 5.dp))
+            PageDots(model.exercises.map { it.name }, model.exerciseIndex, onSelect = onSelectExercise)
         }
         // Long-press the clock to pause; the timer dims while paused.
         val clockColor by animateColorAsState(if (model.isPreview || model.paused) KColors.Muted else KColors.White, Motion.ui(), label = "clock")
