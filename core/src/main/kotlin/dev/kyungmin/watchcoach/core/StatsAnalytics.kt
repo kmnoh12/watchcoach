@@ -22,7 +22,8 @@ object StatsAnalytics {
         var total = 0.0
         return List(if (previous) 7 else weekday + 1) { i ->
             total += byDay[monday + i].orEmpty().sumOf { it.volumeKg }
-            total
+            // To the gram: the same sets added in another order must not read as a change.
+            Math.round(total * 1000) / 1000.0
         }
     }
 
@@ -82,6 +83,8 @@ object StatsAnalytics {
             if (at > nowMs) continue
             val best = log.sets.filter {
                 it.completed && it.repsEntered && it.durationSeconds == null && it.reps > 0 &&
+                    // A warm-up is not a best, and more assistance is an easier set.
+                    !it.isWarmup && it.load != ProgressionLoad.ASSISTANCE &&
                     it.weightKg?.let { kg -> kg.isFinite() && kg > 0 } == true
             }.maxByOrNull { it.weightKg!! * it.reps } ?: continue
             val previous = bestByExercise[log.exerciseId]
