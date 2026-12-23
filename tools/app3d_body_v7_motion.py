@@ -25,6 +25,28 @@ def end_early(k):
     return fix
 
 
+def start_late(k):
+    """the same path without its first share k"""
+    def fix(rig, c, acts, P, S, info):
+        P = play(P, acts, k + (1 - k) * acts)
+        c.resample(k + (1 - k) * c.acts)
+        return (P, *rig.skeleton(P))
+    return fix
+
+
+def snatch_past_knees(rig, c, acts, P, S, info):
+    """the bar swings a little further out while it passes the knees"""
+    out = lambda u: np.outer(np.exp(-((np.asarray(u, float) - SNATCH_KNEE) / .045) ** 2), [0, -.018, 0])
+    for s in "lr":
+        place_arm(rig, S, info, s, wrist=joint(rig, S, "hand_" + s) + out(acts))
+    moving = [i for i, r in enumerate(c.recs) if len(r["pos"]) > 1]
+    c.rigid(moving, [i for i, x in enumerate(c.objs) if len(x[2]) > 1], np.eye(3), out(c.acts))
+    return P, S, info
+
+
+SNATCH_KNEE = 6 / 64
+
+
 def sagittal(deg, F):
     a = np.radians(np.broadcast_to(deg, (F,)))
     return np.stack([np.zeros(F), -np.cos(a), np.sin(a)], 1)
@@ -380,6 +402,8 @@ def tate_press(rig, c, acts, P, S, info):
 
 
 MOTIONS = {
+    "pec_deck~m=reverse": start_late(.08),                                 # the arms start just clear of the chest pad
+    "snatch": snatch_past_knees,
     "tate_press": tate_press,
     "spider_curl": spider_legs,
     "single_arm_dumbbell_kickback": kneeling_foot,
