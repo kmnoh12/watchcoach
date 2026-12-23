@@ -121,7 +121,7 @@
     <string name="watch_ready">Pronto</string>
     <string name="watch_recent_workout">Último · %1$s\n%2$s</string>
     <string name="watch_record">Anotar</string>
-    <string name="watch_records_broken">%1$d recordes hoje</string>
+    <string name="watch_records_broken">Recordes hoje: %1$d</string>
     <string name="watch_reps">Reps</string>
     <string name="watch_requested_set_changed">A série mudou</string>
     <string name="watch_requesting_phone">Pedindo ao celular</string>

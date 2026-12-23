@@ -251,7 +251,8 @@ class MainActivity : Activity() {
         manualStatus = intent.getStringExtra("manualStatus").orEmpty()
         tempoEnabled = intent.getBooleanExtra("tempoEnabled", false)
         tempoHint = intent.getStringExtra("tempoHint").orEmpty()
-        exerciseName = intent.getStringExtra("exerciseName").orEmpty().ifBlank { getString(R.string.watch_idle) }
+        exerciseName = watchExerciseName(this, exerciseId, intent.getStringExtra("exerciseName").orEmpty())
+            .ifBlank { getString(R.string.watch_idle) }
         setIndex = intent.getIntExtra("setIndex", setIndex)
         targetReps = intent.getIntExtra("targetReps", targetReps).coerceAtLeast(1)
         weightKg = intent.getDoubleExtra("weightKg", Double.NaN).takeUnless { it.isNaN() }

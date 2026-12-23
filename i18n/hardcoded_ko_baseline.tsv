@@ -14,6 +14,7 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DefaultRestSetting.kt	1	컨�
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DefaultRestSetting.kt	1	팔·어깨·복근·종아리 등
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	 어깨
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	2	가슴
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	가슴·삼두
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	광배근
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	기립근
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	2	기타
@@ -26,6 +27,7 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	대퇴사
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	덤벨
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	둔근
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	2	등
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	등·이두
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	딥스
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	런지·스텝업
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	맨몸
@@ -44,6 +46,7 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	스쿼트
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	승모
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	싯업
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	3	어깨
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	어깨전문
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	언더핸드
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	얼터네이트
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	업라이트 로우
@@ -69,6 +72,7 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	2	코어
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	코어 안정
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	클로즈
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	2	팔
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	팔·하체
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	푸시다운
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	푸시업
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	풀오버
@@ -720,6 +724,11 @@ tools/viewer3d/human_stats.html	3	후면어깨
 tools/viewer3d/index.html	1	운동 동작을 불러오지 못했어요
 tools/viewer3d/index.html	1	워치코치 기구 뷰어
 wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/MainActivity.kt	1	${...}월 ${...}일
+wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/MainActivity.kt	1	가슴·삼두
+wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/MainActivity.kt	1	등·이두
+wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/MainActivity.kt	1	어깨전문
 wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/MainActivity.kt	1	운동
 wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/MainActivity.kt	1	자유운동
+wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/MainActivity.kt	1	팔·하체
+wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/WatchNames.kt	1	운동 완료
 wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/WearWorkoutService.kt	1	휴식

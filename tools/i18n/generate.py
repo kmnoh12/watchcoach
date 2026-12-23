@@ -190,12 +190,13 @@ def main():
                 out_path = os.path.join(REPO_ROOT, module, 'src', 'main', 'res', rdir, 'strings_i18n.xml')
                 write_or_check(out_path, xml_text, args.check, diffs)
 
-        # Phone exercise names XML
+        # Exercise names XML: the watch receives the stored Korean name and translates it by exercise id.
         if lang in ex_by_lang and ex_by_lang[lang]:
-            ex_xml = build_xml(lang, 'phone', ex_by_lang[lang], {}, include_lang_marker=False)
-            for rdir in res_dirs:
-                out_path = os.path.join(REPO_ROOT, 'phone', 'src', 'main', 'res', rdir, 'strings_exercises.xml')
-                write_or_check(out_path, ex_xml, args.check, diffs)
+            for module in ('phone', 'wear'):
+                ex_xml = build_xml(lang, module, ex_by_lang[lang], {}, include_lang_marker=False)
+                for rdir in res_dirs:
+                    out_path = os.path.join(REPO_ROOT, module, 'src', 'main', 'res', rdir, 'strings_exercises.xml')
+                    write_or_check(out_path, ex_xml, args.check, diffs)
 
     if viewer_json:
         vj_text = json.dumps(viewer_json, ensure_ascii=False, indent=2, sort_keys=True) + '\n'

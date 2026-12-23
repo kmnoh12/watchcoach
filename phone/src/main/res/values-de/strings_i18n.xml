@@ -344,7 +344,7 @@
     <string name="notif_action_rep_more">+1 Wdh.</string>
     <string name="notif_action_rest_less">−30 s</string>
     <string name="notif_action_rest_more">+30 s</string>
-    <string name="notif_action_resume">Weiter</string>
+    <string name="notif_action_resume">Fortsetzen</string>
     <string name="notif_action_start_now">Jetzt starten</string>
     <string name="notif_break_prep">Bereit</string>
     <string name="notif_break_rest">Pause</string>

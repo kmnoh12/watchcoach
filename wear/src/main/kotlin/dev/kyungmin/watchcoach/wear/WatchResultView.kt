@@ -51,7 +51,7 @@ internal class WorkoutResultView(context: Context) : Grid432(context) {
         time.text = summary?.elapsedMs?.let(::duration) ?: "—"
         stats.bind(listOfNotNull(
             summary?.sets?.let { it.toString() to context.getString(R.string.watch_stat_sets) },
-            summary?.volumeKg?.let { "%,d".format(java.util.Locale.US, Math.round(it)) to context.getString(R.string.watch_stat_volume_kg) },
+            summary?.volumeKg?.let { "%,d".format(context.resources.configuration.locales[0], Math.round(it)) to context.getString(R.string.watch_stat_volume_kg) },
             summary?.averageHeartRate?.let { it.toString() to context.getString(R.string.watch_stat_avg_hr) },
         ))
         val records = summary?.recordsBroken?.takeIf { it > 0 }

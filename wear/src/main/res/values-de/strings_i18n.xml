@@ -121,7 +121,7 @@
     <string name="watch_ready">Bereit</string>
     <string name="watch_recent_workout">Zuletzt · %1$s\n%2$s</string>
     <string name="watch_record">Eintragen</string>
-    <string name="watch_records_broken">%1$d neue Rekorde</string>
+    <string name="watch_records_broken">Neue Rekorde: %1$d</string>
     <string name="watch_reps">Wdh.</string>
     <string name="watch_requested_set_changed">Der Satz hat sich geändert</string>
     <string name="watch_requesting_phone">Anfrage ans Handy</string>
@@ -129,7 +129,7 @@
     <string name="watch_rest">Pause</string>
     <string name="watch_rest_paused">Pause · angehalten</string>
     <string name="watch_rest_time">Pause %1$s</string>
-    <string name="watch_resume">Weiter</string>
+    <string name="watch_resume">Start</string>
     <string name="watch_resume_on_phone">Am Handy fortsetzbar</string>
     <string name="watch_routine_arms_legs">Arme &amp; Beine</string>
     <string name="watch_routine_back_biceps">Rücken &amp; Bizeps</string>

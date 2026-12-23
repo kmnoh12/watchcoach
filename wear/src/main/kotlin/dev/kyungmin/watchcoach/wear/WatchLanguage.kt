@@ -55,6 +55,7 @@ object WatchLanguage {
             }
             found ?: Locale.ENGLISH
         }
+        watchDecimalComma = target.language in setOf("de", "es", "pt")
         val current = base.resources?.configuration?.locales?.takeIf { !it.isEmpty }?.get(0)
         if (current != null && normalizeSupported(current.toLanguageTag()) == normalizeSupported(target.toLanguageTag())) {
             return base

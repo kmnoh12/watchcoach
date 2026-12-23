@@ -1013,7 +1013,7 @@
    "srcHash": "7baa01c4"
   },
   "watch_records_broken": {
-   "text": "%1$d récords hoy",
+   "text": "Récords hoy: %1$d",
    "srcHash": "f5ef72a2"
   },
   "watch_calib_phone_camera": {

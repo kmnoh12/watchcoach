@@ -765,7 +765,7 @@
    "srcHash": "7a39039c"
   },
   "watch_resume": {
-   "text": "Weiter",
+   "text": "Start",
    "srcHash": "23a9f022"
   },
   "watch_long_press_resume": {
@@ -1013,7 +1013,7 @@
    "srcHash": "7baa01c4"
   },
   "watch_records_broken": {
-   "text": "%1$d neue Rekorde",
+   "text": "Neue Rekorde: %1$d",
    "srcHash": "f5ef72a2"
   },
   "watch_calib_phone_camera": {
@@ -1549,7 +1549,7 @@
    "srcHash": "4f51c0c8"
   },
   "notif_action_resume": {
-   "text": "Weiter",
+   "text": "Fortsetzen",
    "srcHash": "422cd7e0"
   },
   "notif_break_prep": {
