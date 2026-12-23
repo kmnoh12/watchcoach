@@ -92,10 +92,11 @@ class ActiveSetRowTest {
     @Test
     fun restSheetShowsNextTargetAndSkipsWithoutStopping() {
         show(resting = true)
-        compose.onNodeWithText("휴식 시간").performClick()
+        compose.onNodeWithText("휴식 중").performClick()
         compose.mainClock.advanceTimeBy(600)
         compose.onNodeWithText("다음: 랫풀다운 2세트 · 55kg × 10회").assertIsDisplayed()
-        compose.onNodeWithText("휴식 건너뛰기").performScrollTo().performClick()
+        // The panel covers the bar, which has a button of the same name.
+        compose.onAllNodesWithText("휴식 건너뛰기").onLast().performScrollTo().performClick()
         compose.runOnIdle {
             org.junit.Assert.assertTrue("onSkipRest" in calls)
             org.junit.Assert.assertFalse("onStop" in calls)

@@ -60,9 +60,14 @@ object SetValueEdit {
 val HeroFontSize = 46.sp
 
 /** The field sits on the sage cell or straight on black, so each place needs its own ink. */
-enum class SetValueLook(val ink: Color, val fontSize: TextUnit, val selection: TextSelectionColors) {
-    Cell(KColors.OnAccent, 18.sp, TextSelectionColors(handleColor = KColors.Bone, backgroundColor = KColors.OnAccent.copy(alpha = 0.24f))),
-    Hero(KColors.Sage, HeroFontSize, TextSelectionColors(handleColor = KColors.Sage, backgroundColor = KColors.Sage.copy(alpha = 0.35f))),
+enum class SetValueLook(val fontSize: TextUnit) {
+    Cell(18.sp),
+    Hero(HeroFontSize);
+
+    val ink: Color get() = if (this == Cell) KColors.OnAccent else KColors.Sage
+    val selection: TextSelectionColors get() =
+        if (this == Cell) TextSelectionColors(handleColor = KColors.Bone, backgroundColor = KColors.OnAccent.copy(alpha = 0.24f))
+        else TextSelectionColors(handleColor = KColors.Sage, backgroundColor = KColors.Sage.copy(alpha = 0.35f))
 }
 
 /**

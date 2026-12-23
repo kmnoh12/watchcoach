@@ -184,7 +184,7 @@ fun RecordsScreen(
                     .tapClickable(enabled = canDelete) { actions.deleteRecords(selected.toList(), false) }
                     .padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    val ink = Color(0xFF2A0B08).copy(alpha = if (canDelete) 1f else 0.5f)
+                    val ink = KColors.OnDangerDark.copy(alpha = if (canDelete) 1f else 0.5f)
                     KIcon(KIcon.Trash, ink, size = 18.dp)
                     Text("삭제", color = ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
@@ -254,18 +254,13 @@ fun RecordsScreen(
     }
 }
 
-// Local to records: these shades and tabular numerals are not new global theme tokens.
-private val RecordDay = Color(0xFF979BA0)
-private val RecordWash = Color(0xFF0E3A40)
-private val RecordWash2 = Color(0xFF0B2A2D)
-private val RecordRingTrack = Color(0xFF1C3538)
-private val RecordAccent2 = Color(0xFF7FB9BE)
+// Tabular numerals are used only in the records.
 private val RecordNumerals = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum")
 
 @Composable
 private fun RecordSelectionCircle(checked: Boolean) {
     Box(Modifier.size(26.dp).clip(CircleShape)
-        .background(if (checked) KColors.Accent else Color.Transparent)
+        .background(if (checked) KColors.AccentFill else Color.Transparent)
         .border(2.dp, if (checked) KColors.Accent else KColors.Muted, CircleShape), contentAlignment = Alignment.Center) {
         if (checked) KIcon(KIcon.Check, KColors.OnAccent, size = 15.dp)
     }
@@ -365,10 +360,10 @@ private fun CalendarGrid(month: YearMonth, records: List<WorkoutRecord>) {
                                     if (progress != null) {
                                         val strokeWidth = 2.6.dp.toPx()
                                         if (isToday) {
-                                            drawCircle(color = RecordWash, radius = ringRadius)
+                                            drawCircle(color = KColors.RecordToday, radius = ringRadius)
                                         }
                                         drawCircle(
-                                            color = RecordRingTrack,
+                                            color = KColors.RecordTrack,
                                             radius = ringRadius,
                                             style = Stroke(width = strokeWidth),
                                         )
@@ -382,7 +377,7 @@ private fun CalendarGrid(month: YearMonth, records: List<WorkoutRecord>) {
                                             style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
                                         )
                                     } else if (isToday) {
-                                        drawCircle(color = RecordWash2, radius = ringRadius)
+                                        drawCircle(color = KColors.AccentWash, radius = ringRadius)
                                     }
                                 },
                                 contentAlignment = Alignment.Center,
@@ -390,7 +385,7 @@ private fun CalendarGrid(month: YearMonth, records: List<WorkoutRecord>) {
                                 val textColor = when {
                                     progress != null && isToday -> KColors.Accent
                                     progress != null || isToday -> KColors.Bone
-                                    else -> RecordDay
+                                    else -> KColors.RecordDay
                                 }
                                 val fontSize = if (progress != null) 13.5.sp else 14.sp
                                 val fontWeight = when {
@@ -443,16 +438,16 @@ private fun RecordCard(record: WorkoutRecord, selecting: Boolean, checked: Boole
         .padding(start = 12.dp, end = if (selecting) 14.dp else 6.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (selecting) RecordSelectionCircle(checked)
-        Column(Modifier.size(48.dp, 52.dp).clip(RoundedCornerShape(10.dp)).background(RecordWash2),
+        Column(Modifier.size(48.dp, 52.dp).clip(RoundedCornerShape(10.dp)).background(KColors.RecordTile),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Text("${date.dayOfMonth}", color = KColors.Accent, fontSize = 20.sp, fontWeight = FontWeight.Medium, style = RecordNumerals)
             Text(listOf("월", "화", "수", "목", "금", "토", "일")[date.dayOfWeek.value - 1],
-                color = RecordAccent2, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                color = KColors.RecordTileSoft, fontSize = 11.sp, fontWeight = FontWeight.Medium)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(record.title, color = KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp,
                 maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            Text("${record.minutes}분 · ${record.sets}세트", color = KColors.Soft, fontSize = 13.sp, maxLines = 1, style = RecordNumerals)
+            Text("${record.minutes}분 · ${record.sets}세트", color = KColors.Soft, fontSize = 13.sp, maxLines = 2, style = RecordNumerals)
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(androidx.compose.ui.text.buildAnnotatedString {
@@ -613,7 +608,7 @@ private fun UpdatedBanner(notice: OtaNotice?, onShown: () -> Unit) {
     AnimatedVisibility(visible && notice != null, enter = fadeIn(tween(260)) + expandVertically(tween(260)), exit = fadeOut(tween(260)) + shrinkVertically(tween(260))) {
         Column {
             Row(
-                Modifier.fillMaxWidth().clip(KShape.Control).background(KColors.AccentWash).padding(horizontal = 16.dp, vertical = 14.dp),
+                Modifier.fillMaxWidth().clip(KShape.Control).background(KColors.AccentCard).padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 KIcon(KIcon.Check, KColors.Accent, Modifier.padding(end = 12.dp), 22.dp)
@@ -677,7 +672,7 @@ private fun UpdateRow(row: OtaRow) {
 private fun UpdateButton(action: OtaAction, label: String, onClick: () -> Unit) {
     val working = action == OtaAction.WORKING
     val fill by animateColorAsState(when (action) {
-        OtaAction.INSTALL -> KColors.Accent
+        OtaAction.INSTALL -> KColors.AccentFill
         OtaAction.WORKING -> KColors.SurfaceRaised
         else -> Color.Transparent
     }, tween(240), label = "updateButtonFill")
@@ -689,7 +684,7 @@ private fun UpdateButton(action: OtaAction, label: String, onClick: () -> Unit) 
             .height(58.dp)
             .clip(KShape.Control)
             .background(fill)
-            .then(if (outlined) Modifier.border(0.5.dp, Color(0xFF3A3D41), KShape.Control) else Modifier)
+            .then(if (outlined) Modifier.border(0.5.dp, KColors.Outline, KShape.Control) else Modifier)
             .then(if (working) Modifier else Modifier.pressable(onClick)),
         contentAlignment = Alignment.Center,
     ) {
@@ -724,9 +719,9 @@ private fun MenuTipBox() {
     }
     Box(
         Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(KShape.Control)
-            .border(0.5.dp, Color(0xFF3A3D41), KShape.Control).padding(horizontal = 16.dp, vertical = 14.dp),
+            .border(0.5.dp, KColors.Outline, KShape.Control).padding(horizontal = 16.dp, vertical = 14.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Text(MENU_TIPS[index], color = KColors.Soft, fontSize = 14.sp, maxLines = 2)
+        Text(MENU_TIPS[index], color = KColors.Soft, fontSize = 14.sp)
     }
 }

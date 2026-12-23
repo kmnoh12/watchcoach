@@ -33,6 +33,14 @@ class RowStillNoiseTest {
             reading(offset*.024, .03), reading(-offset*.018, .03), reading(offset*.03, .03), 3) }
     }
 
+    @Test fun seatedVariantsAcquireMeasuredStrokeGuardOnlyFromV21() {
+        val samples = stationary(11L, 1.0)
+        for (id in listOf("seated_cable_row_close", "single_arm_cable_seated_row")) {
+            assertEquals(1, replay(id, samples, version = 15).size, id)
+            assertTrue(replay(id, samples).isEmpty(), id)
+        }
+    }
+
     @Test fun biasedStationaryNoiseIsNotAPullAndReturn() {
         for (id in ids) {
             val seeds = listOf(11L, 29L, 101L, 307L)

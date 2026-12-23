@@ -29,7 +29,14 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 stage.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 const EX = params.get("ex");
+// ?bg=rrggbb: the app's light theme asks for a light backdrop; without it the page is the usual dark one.
+window.setBackdrop = hex => {
+  if (!/^[0-9a-f]{6}$/i.test(hex)) return;
+  document.documentElement.style.background = document.body.style.background = "#" + hex;
+  scene.background = new THREE.Color("#" + hex);
+};
 scene.background = new THREE.Color(0x34322e);
+if (params.has("bg")) window.setBackdrop(params.get("bg"));
 const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 100);
 camera.up.set(0, 0, 1);
 const controls = new OrbitControls(camera, renderer.domElement);

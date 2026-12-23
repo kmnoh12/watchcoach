@@ -54,6 +54,18 @@ const stage = document.getElementById("stage");
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setClearColor(0x000000, 1);
+const grey = new THREE.Color(0xe4e6e8);   // muscles at rest and everything that is not a muscle
+// ?bg=rrggbb: the app's light theme asks for a light backdrop, where the resting body needs a darker grey to stand out.
+window.setBackdrop = hex => {
+  if (!/^[0-9a-f]{6}$/i.test(hex)) return;
+  const backdrop = new THREE.Color("#" + hex);
+  document.documentElement.style.background = document.body.style.background = "#" + hex;
+  renderer.setClearColor(backdrop, 1);
+  grey.set(backdrop.g > 0.2 ? 0xccd1d6 : 0xe4e6e8);
+  if (window.paintFatigue) window.paintFatigue();
+};
+const askedBackdrop = new URLSearchParams(location.search).get("bg");
+if (askedBackdrop) window.setBackdrop(askedBackdrop);
 stage.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.add(new THREE.HemisphereLight(0xffffff, 0x3a3a3a, 1.6));
@@ -83,7 +95,7 @@ async function load() {
   const points = new Float32Array(base.rest);
   // Native updates replace the fatigue map without reloading the mesh or resetting rotations.
 
-  const grey = new THREE.Color(0xe4e6e8), aqua = new THREE.Color(0x63d6de), deep = new THREE.Color(0x0a9fb4);
+  const aqua = new THREE.Color(0x63d6de), deep = new THREE.Color(0x0a9fb4);
   // Each muscle is a set of whole faces of the mesh, picked by eye along its creases, like filling shapes with a paint bucket.
   // The faces are stored by position (the face centre in rest pose, metres), not by face number: rebuilding the hands or
   // adding the watch renumbers faces but leaves the body where it is, so the lists keep fitting. tools/check_stats_faces.py

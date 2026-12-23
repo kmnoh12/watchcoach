@@ -30,7 +30,7 @@
         </provider>
         <activity
             android:name=".MainActivity"
-            android:configChanges="orientation|screenSize|smallestScreenSize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|uiMode"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -46,15 +46,15 @@
         <activity
             android:name=".ProbeActivity"
             android:exported="false" />
-        <activity android:name=".CalibrationCameraActivity" android:exported="false" android:screenOrientation="portrait" />
-        <activity android:name=".CalibrationResultActivity" android:exported="false" android:configChanges="orientation|screenSize|smallestScreenSize" />
-        <activity android:name=".CalibrationReviewActivity" android:exported="false" android:configChanges="orientation|screenSize|smallestScreenSize" />
-        <activity android:name=".PatternCandidatesActivity" android:exported="false" android:configChanges="orientation|screenSize|smallestScreenSize" />
-        <activity android:name=".StartDirectionReviewActivity" android:exported="false" android:configChanges="orientation|screenSize|smallestScreenSize" />
-        <activity android:name=".SettingsActivity" android:exported="false" />
-        <activity android:name=".WorkoutProfileActivity" android:exported="false" />
-        <activity android:name=".WorkoutPostureActivity" android:exported="false" />
-        <activity android:name=".WorkoutTempoSettingsActivity" android:exported="false" />
+        <activity android:name=".CalibrationCameraActivity" android:exported="false" android:screenOrientation="portrait" android:configChanges="uiMode" />
+        <activity android:name=".CalibrationResultActivity" android:exported="false" android:configChanges="orientation|screenSize|smallestScreenSize|uiMode" />
+        <activity android:name=".CalibrationReviewActivity" android:exported="false" android:configChanges="orientation|screenSize|smallestScreenSize|uiMode" />
+        <activity android:name=".PatternCandidatesActivity" android:exported="false" android:configChanges="orientation|screenSize|smallestScreenSize|uiMode" />
+        <activity android:name=".StartDirectionReviewActivity" android:exported="false" android:configChanges="orientation|screenSize|smallestScreenSize|uiMode" />
+        <activity android:name=".SettingsActivity" android:exported="false" android:configChanges="uiMode" />
+        <activity android:name=".WorkoutProfileActivity" android:exported="false" android:configChanges="uiMode" />
+        <activity android:name=".WorkoutPostureActivity" android:exported="false" android:configChanges="uiMode" />
+        <activity android:name=".WorkoutTempoSettingsActivity" android:exported="false" android:configChanges="uiMode" />
         <service
             android:name=".PhoneWearListenerService"
             android:exported="true">

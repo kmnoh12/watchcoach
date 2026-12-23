@@ -220,15 +220,22 @@ fun ActiveWorkoutScreen(
         if (restExpanded) restExpanded = false else closeEditor()
     }
 
+    // Same rules as a swipe: a running set keeps the screen, and an open value editor is saved first.
+    fun goToExercise(index: Int) {
+        if (setRunning || index == pager.currentPage || index !in model.exercises.indices || !closeEditor()) return
+        scope.launch { pager.animateScrollToPage(index, animationSpec = Motion.page()) }
+    }
+
     val pageScrolls = remember { mutableStateMapOf<Int, ScrollState>() }
 
     // Name, muscles, info button and the live watch panel drawn over the shared viewer.
-    val viewerOverlay: @Composable BoxScope.(() -> Float) -> Unit = { collapse ->
+    // [short]: a small phone with the keypad open leaves no height for the panel under the info button, so it sits beside it.
+    val viewerOverlay: @Composable BoxScope.(short: Boolean, collapse: () -> Float) -> Unit = { short, collapse ->
         current?.let { exercise ->
-            Column(Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = 10.dp, end = 54.dp)) {
+            Column(Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = 10.dp, end = if (short) 140.dp else 54.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(exercise.name, color = KColors.White, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1,
-                        modifier = Modifier.weight(1f, fill = false))
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     if (exercise.superset) {
                         Spacer(Modifier.width(6.dp))
                         KIcon(KIcon.Link, KColors.Accent, size = 18.dp, contentDescription = "슈퍼세트")
@@ -245,7 +252,8 @@ fun ActiveWorkoutScreen(
             if (!model.isPreview) {
                 LivePanel(
                     liveTitle, liveTelemetry,
-                    Modifier.align(Alignment.BottomEnd).padding(12.dp).graphicsLayer {
+                    Modifier.align(Alignment.BottomEnd)
+                        .then(if (short) Modifier.padding(end = 44.dp, bottom = 4.dp) else Modifier.padding(12.dp)).testTag("livePanel").graphicsLayer {
                         val k = 1f - 0.3f * collapse()
                         scaleX = k; scaleY = k
                         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 1f)
@@ -335,7 +343,10 @@ fun ActiveWorkoutScreen(
                     onExpand = { if (closeEditor()) restExpanded = true },
                     onAdjust = actions::onAdjustRest,
                     onTogglePause = actions::onTogglePause,
-                    onStop = { if (rest.resting) actions.onSkipRest() else actions.onStop() },
+                    onStop = actions::onStop,
+                    onSkip = actions::onSkipRest,
+                    // A phone on its side has no height for a second row over the set list.
+                    oneRow = landscape && screenHeight < 480.dp,
                 )
             }
         }
@@ -408,7 +419,7 @@ fun ActiveWorkoutScreen(
             // Wide and short: shared viewer and stats on the left, swipable set list and rest bar on the right, keypad as a side panel.
             Row(Modifier.fillMaxSize()) {
                 Column(Modifier.weight(1f).fillMaxHeight()) {
-                    TopBar(model, elapsed, actions)
+                    TopBar(model, elapsed, actions, ::goToExercise)
                     Row(
                         Modifier.weight(1f).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -416,10 +427,10 @@ fun ActiveWorkoutScreen(
                         if (editing == null) Column(Modifier.weight(0.44f).fillMaxHeight()) {
                             Box(Modifier.weight(1f).fillMaxWidth().clip(KShape.Panel)) {
                                 sharedViewer(Modifier.fillMaxSize())
-                                viewerOverlay { 0f }
+                                viewerOverlay(false) { 0f }
                             }
                             Spacer(Modifier.height(8.dp))
-                            Column(Modifier.verticalScroll(rememberScrollState()).heightIn(max = 150.dp)) {
+                            Column(Modifier.heightIn(max = 150.dp).verticalScroll(rememberScrollState())) {
                                 current?.let { ExerciseStats(it, activeIndex, actions) }
                             }
                         }
@@ -460,7 +471,7 @@ fun ActiveWorkoutScreen(
             }
         } else {
             Column(Modifier.fillMaxSize().onGloballyPositioned { portraitTopPx = it.positionInRoot().y }) {
-                TopBar(model, elapsed, actions)
+                TopBar(model, elapsed, actions, ::goToExercise)
                 Spacer(Modifier.height(8.dp))
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                     // Portrait expanded rest grows the real 3D viewer (~254dp on 392x860dp -> ~534dp rest sheet).
@@ -499,7 +510,7 @@ fun ActiveWorkoutScreen(
                                 .onGloballyPositioned { portraitViewerBottomPx = it.positionInRoot().y + it.size.height },
                         ) {
                             sharedViewer(Modifier.align(Alignment.Center).fillMaxWidth().requiredHeight(imageHeight))
-                            viewerOverlay(collapse)
+                            viewerOverlay(viewerHeight < 80.dp, collapse)
                         }
                     }
                 }
@@ -569,12 +580,12 @@ fun ActiveWorkoutScreen(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TopBar(model: WorkoutUiModel, elapsed: Long, actions: WorkoutActions) {
+private fun TopBar(model: WorkoutUiModel, elapsed: Long, actions: WorkoutActions, onSelectExercise: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(44.dp).tapClickable { actions.onBack() }, contentAlignment = Alignment.Center) { KIcon(KIcon.Back, KColors.White, size = 26.dp, contentDescription = "뒤로") }
         Column(Modifier.weight(1f)) {
             Text(model.routineName, color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-            PageDots(model.exercises.size, model.exerciseIndex, Modifier.padding(top = 5.dp))
+            PageDots(model.exercises.map { it.name }, model.exerciseIndex, onSelect = onSelectExercise)
         }
         // Long-press the clock to pause; the timer dims while paused.
         val clockColor by animateColorAsState(if (model.isPreview || model.paused) KColors.Muted else KColors.White, Motion.ui(), label = "clock")
@@ -643,15 +654,16 @@ private fun ExercisePage(
         model.isPreview -> "운동 계획 · ${exercise.sets.size}세트"
         restingSetIndex != null -> "${exercise.sets.getOrNull(restingSetIndex)?.label ?: "-"}세트 후 휴식"
         currentSet == null || currentSet.completed -> "완료 ${exercise.completedWorkSets} / ${exercise.workSetCount}세트"
-        model.preparing -> if (currentSet.warmup) "웜업 준비" else "${currentSet.label}세트 준비"
+        // A rest that belongs to another exercise (the ten seconds to change machines) is not a set in progress here either.
+        model.preparing || resting -> if (currentSet.warmup) "웜업 준비" else "${currentSet.label}세트 준비"
         currentSet.warmup -> "웜업"
         else -> "${currentSet.label}세트 진행 중"
     }
     val tableHeading: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(heading, color = KColors.White, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, modifier = Modifier.weight(1f))
-            // Timed and one-arm exercises finish set by set, so they never offer this.
-            if (exercise.sets.any { !it.completed } && !exercise.hold && exercise.id !in dev.kyungmin.watchcoach.core.UnilateralExercises.ids) {
+            // Timed exercises finish set by set, so they never offer this.
+            if (exercise.sets.any { !it.completed } && !exercise.hold) {
                 TextAction(if (model.isPreview) "시작 후 일괄 완료" else "남은 세트 완료", KColors.Soft,
                     Modifier.padding(start = 6.dp), KIcon.Check) { actions.onAllSetsDone(exerciseIndex) }
             }
@@ -688,7 +700,7 @@ private fun ExercisePage(
                         )
                     }
                     if (set.otherSideWorking && !model.isPreview && !model.paused) {
-                        TextAction("반대손 건너뛰기", KColors.Soft, Modifier.fillMaxWidth()) {
+                        TextAction("${dev.kyungmin.watchcoach.core.UnilateralExercises.otherSideName(exercise.id)} 건너뛰기", KColors.Soft, Modifier.fillMaxWidth()) {
                             actions.onFinishWatchSideOnly(exerciseIndex, setIndex)
                         }
                     }
@@ -816,7 +828,7 @@ private fun Cell(
 ) {
     val fill by animateColorAsState(
         when (editing) {
-            true -> KColors.Accent
+            true -> KColors.AccentFill
             false -> if (highlighted) KColors.AccentWash else KColors.Selected
             null -> androidx.compose.ui.graphics.Color.Transparent
         },
@@ -841,7 +853,7 @@ private fun Cell(
                     FlipText(text, 16.sp, if (highlighted) KColors.Accent else color)
                     if (menu) { Spacer(Modifier.width(2.dp)); KIcon(KIcon.Down, KColors.Muted, size = 13.dp) }
                 }
-                if (sub != null) Text(sub, color = KColors.Faint, fontSize = 9.sp, maxLines = 1)
+                if (sub != null) Text(sub, color = KColors.Muted, fontSize = 9.sp, maxLines = 1)
             }
         }
     }

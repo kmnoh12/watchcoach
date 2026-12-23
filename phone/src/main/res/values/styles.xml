@@ -8,4 +8,7 @@
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
     </style>
+    <!-- Real content in values-v31: older Android has no run-time icon screen. -->
+    <style name="SplashLight" parent="AppTheme" />
+    <style name="SplashSystem" parent="AppTheme" />
 </resources>

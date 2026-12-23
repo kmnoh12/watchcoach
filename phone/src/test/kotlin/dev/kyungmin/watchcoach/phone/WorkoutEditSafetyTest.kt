@@ -144,12 +144,11 @@ class WorkoutEditSafetyTest {
             assertEquals(1, routine(activity).exercises[0].sets.size)
             actions(activity).onUndoRemoveSet()
             val restored = SessionStore(app).loadActive().getOrThrow()!!
-            // Removing the working set starts its successor; Undo preserves both attempts' clocks.
-            val expected = added.plannedSets.mapIndexed { index, set -> set.copy(workingStartedAtMs = 0,
-                setTimerLimitMs = if (index == 1) SetClock.defaultLimitMs(set.targetReps) else set.setTimerLimitMs) }
-            assertEquals(expected, restored.plannedSets.map { it.copy(workingStartedAtMs = 0) })
-            assertEquals(added.plannedSets[0].workingStartedAtMs, restored.plannedSets[0].workingStartedAtMs)
-            assertTrue(restored.plannedSets[1].workingStartedAtMs > 0)
+            // Removing the working set starts its successor; Undo goes back to it with its clock, and the successor starts over later.
+            assertEquals(added.plannedSets[0], restored.plannedSets[0])
+            assertEquals(added.plannedSets[0].setId, WorkoutSessionReducer.nextPendingSet(restored)!!.setId)
+            assertEquals(added.plannedSets[1], restored.plannedSets[1].copy(attemptId = added.plannedSets[1].attemptId))
+            assertNotEquals(added.plannedSets[1].attemptId, restored.plannedSets[1].attemptId)
             assertEquals(added.plannedSets.map { it.setId }, routine(activity).exercises[0].sets.map { it.setId })
         } finally { controller.destroy() }
     }

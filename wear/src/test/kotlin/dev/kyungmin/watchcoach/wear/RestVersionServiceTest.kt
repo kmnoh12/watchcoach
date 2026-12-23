@@ -94,6 +94,35 @@ class RestVersionServiceTest {
         } finally { controller.destroy() }
     }
 
+    @Test fun aRefusedRestChangeGivesWayToThePhoneStateItKeptOut() {
+        val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+        try {
+            val service = controller.get(); start(service)
+            service.onStartCommand(command("REST_ADJUST").putExtra("deltaSeconds", 10), 0, 3)
+            val adjust = WatchWorkoutOutbox(RuntimeEnvironment.getApplication()).pending().single()
+            // The phone skipped the rest while the change was on its way, so it refuses the change.
+            service.onStartCommand(command("SYNC").putExtra("syncPhase", "WORKING").putExtra("restRev", 2L).putExtra("commandRevision", 3L), 0, 4)
+            assertTrue(state().getBooleanExtra("resting", false))
+            service.onStartCommand(Intent().putExtra("command", "WORKOUT_CONTROL_ACK").putExtra("payload",
+                WatchWorkoutControlAck(adjust.commandId, adjust.sessionId, adjust.setId, adjust.attemptId, WatchWorkoutControlStatus.STALE).encode()), 0, 5)
+            assertFalse("The rest goes on although the phone is in the set", state().getBooleanExtra("resting", true))
+            assertTrue(state().getBooleanExtra("running", false))
+        } finally { controller.destroy() }
+    }
+
+    @Test fun aPausedRestShortenedToNothingIsStillAPausedRest() {
+        val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+        try {
+            val service = controller.get(); start(service)
+            service.onStartCommand(sync(2, 0, System.currentTimeMillis() + 5_000).putExtra("commandRevision", 3L), 0, 3)
+            service.onStartCommand(command("REST_PAUSE"), 0, 4)
+            service.onStartCommand(command("REST_ADJUST").putExtra("deltaSeconds", -10), 0, 5)
+            assertTrue(state().getBooleanExtra("restPaused", false))
+            service.onStartCommand(command("REST_RESUME"), 0, 6)
+            assertFalse("The wrist can go on by itself", state().getBooleanExtra("paused", true))
+        } finally { controller.destroy() }
+    }
+
     @Test fun aTwoHundredTapRestAdjustBurstKeepsOneLatestDeadlineAndDoesNotThrow() {
         val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
         try {

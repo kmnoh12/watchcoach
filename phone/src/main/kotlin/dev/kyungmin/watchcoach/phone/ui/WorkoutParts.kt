@@ -1,5 +1,11 @@
 package dev.kyungmin.watchcoach.phone.ui
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -107,14 +113,23 @@ fun CheckCell(checked: Boolean, modifier: Modifier = Modifier, highlighted: Bool
     }
 }
 
-/** Exercise position dots; the current one stretches into a pill. */
+/** Exercise position dots; the current one stretches into a pill. A tap on a dot goes to that exercise. */
 @Composable
-fun PageDots(count: Int, current: Int, modifier: Modifier = Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        repeat(count) { i ->
-            val width by animateDpAsState(if (i == current) 16.dp else 5.dp, tween(Motion.PAGE_MS, easing = Motion.UiEasing), label = "dot")
-            val color by animateColorAsState(if (i == current) KColors.Sage else KColors.Faint, Motion.ui(), label = "dotColor")
-            Box(Modifier.width(width).height(5.dp).clip(RoundedCornerShape(3.dp)).background(color))
+fun PageDots(names: List<String>, current: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        // The dots stay close together; the space around each one (up to 4dp a side, 26dp tall) belongs to its button.
+        val gap = ((maxWidth - 16.dp - 5.dp * (names.size - 1)) / (2 * names.size.coerceAtLeast(1))).coerceIn(1.dp, 4.dp)
+        Row(Modifier.offset(x = -gap)) {
+            names.forEachIndexed { i, name ->
+                val width by animateDpAsState(if (i == current) 16.dp else 5.dp, tween(Motion.PAGE_MS, easing = Motion.UiEasing), label = "dot")
+                val color by animateColorAsState(if (i == current) KColors.Sage else KColors.Faint, Motion.ui(), label = "dotColor")
+                Box(
+                    Modifier.width(width + gap * 2).height(26.dp)
+                        .semantics { contentDescription = "${i + 1}번째 운동 $name"; selected = i == current }
+                        .tapClickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(i) },
+                    contentAlignment = Alignment.Center,
+                ) { Box(Modifier.width(width).height(5.dp).clip(RoundedCornerShape(3.dp)).background(color)) }
+            }
         }
     }
 }

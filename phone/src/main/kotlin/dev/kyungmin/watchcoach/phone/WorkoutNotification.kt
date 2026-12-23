@@ -9,6 +9,7 @@ import dev.kyungmin.watchcoach.core.HoldExercise
 import dev.kyungmin.watchcoach.core.PlannedSetSnapshot
 import dev.kyungmin.watchcoach.core.SetClock
 import dev.kyungmin.watchcoach.core.SetIdentity
+import dev.kyungmin.watchcoach.core.StartCountdown
 import dev.kyungmin.watchcoach.core.WeightUnit
 import dev.kyungmin.watchcoach.core.WorkoutPhase
 import dev.kyungmin.watchcoach.core.WorkoutSessionReducer
@@ -46,6 +47,9 @@ internal data class WorkoutControlState(
         previous?.takeIf { resting }?.attemptId, current?.exerciseId, current?.setId, current?.attemptId,
         current?.workingStartedAtMs).joinToString("|")
 
+    /** The finished set of a rest can have been deleted; only the time before the first set is preparation. */
+    private val breakLabel = if (StartCountdown.isRunning(workout)) "준비" else "휴식"
+
     private fun unit(set: PlannedSetSnapshot) = if (set.exerciseId in pounds) WeightUnit.LB else WeightUnit.KG
 
     private fun weight(set: PlannedSetSnapshot): String? = set.weightKg?.let { unit(set).text(it) + unit(set).label }
@@ -70,7 +74,7 @@ internal data class WorkoutControlState(
         val countdown = workout.restEndAtMs.takeIf { resting && !workout.paused && it > 0 }
         val repChip = if (SetClock.isHold(set)) countText(set, false) else "$count/${set.targetReps}"
         val setTitle = "$name $number · ${if (SetClock.isHold(set)) repChip else "${repChip}회"}"
-        val restTitle = previous?.let { "$name $number 끝 · ${countText(it, true)}" } ?: "$name $number · 준비"
+        val restTitle = previous?.let { "$name $number 끝 · ${countText(it, true)}" } ?: "$name $number · $breakLabel"
         val restText = current?.let {
             val nextExercise = if (it.exerciseIndex == set.exerciseIndex) "" else it.exerciseName.ifBlank { it.exerciseId } + " "
             "다음 $nextExercise${it.setIndex + 1}세트 ${description(it, false).removeSuffix("회")}"
@@ -82,9 +86,11 @@ internal data class WorkoutControlState(
             else -> "워치가 세는 중"
         }
         val text = if (resting) {
-            if (workout.paused) "${if (previous == null) "준비" else "휴식"} 일시정지 · $restText" else restText
+            if (workout.paused) "$breakLabel 일시정지 · $restText" else restText
         } else listOfNotNull(weight(set), workText).joinToString(" · ")
         val actions = when {
+            // No finished set whose count could be changed.
+            workout.paused && resting && previous == null -> listOf(WorkoutNotificationAction.RESUME)
             workout.paused -> listOf(WorkoutNotificationAction.RESUME, WorkoutNotificationAction.REP_MORE, WorkoutNotificationAction.REP_LESS)
             resting -> listOf(WorkoutNotificationAction.REST_LESS, WorkoutNotificationAction.REST_MORE, WorkoutNotificationAction.START)
             else -> listOf(WorkoutNotificationAction.REP_LESS, WorkoutNotificationAction.REP_MORE, WorkoutNotificationAction.PAUSE)

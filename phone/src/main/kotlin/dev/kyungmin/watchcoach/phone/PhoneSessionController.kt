@@ -8,7 +8,12 @@ sealed interface PhonePlanEdit {
     data class AddSet(val exerciseIndex: Int) : PhonePlanEdit
     data class DuplicateSet(val exerciseIndex: Int, val setIndex: Int) : PhonePlanEdit
     data class RemoveSet(val exerciseIndex: Int, val setIndex: Int) : PhonePlanEdit
-    data class RestoreSet(val set: PlannedSetSnapshot) : PhonePlanEdit
+    /**
+     * [wasNext]: it was the set to do when it was removed. [wasWorking]: and it was already being done, not rested for.
+     * [partners]: the sets of its superset then; a group left with one exercise is taken apart, and undo links it again.
+     */
+    data class RestoreSet(val set: PlannedSetSnapshot, val wasNext: Boolean = false, val wasWorking: Boolean = false,
+        val partners: Set<String> = emptySet()) : PhonePlanEdit
     data class SetRest(val exerciseIndex: Int, val setIndex: Int, val seconds: Int?) : PhonePlanEdit
     data class ExerciseRest(val exerciseIndex: Int, val seconds: Int) : PhonePlanEdit
 }
@@ -103,8 +108,17 @@ class PhoneSessionController(private val store: SessionStore, private val send: 
                 require(sets.none { it.setId == edit.set.setId }) { "Set already restored" }
                 val index = edit.set.setIndex.coerceIn(0, group.size)
                 val insertAt = if (index == group.size) sets.indexOf(group.last()) + 1 else sets.indexOf(group[index])
-                sets.add(insertAt, edit.set)
-                if (before.exerciseIndex == edit.set.exerciseIndex && cursor >= index) cursor++
+                // The chain may have been tapped since: a set with an open one beside it belongs where that one is now.
+                val beside = group.lastOrNull { !it.completed && (edit.set.superset == null || it.setId in edit.partners) }
+                val restored = if (beside == null) edit.set
+                    else edit.set.copy(superset = beside.superset.takeIf { !edit.set.completed || it == edit.set.superset })
+                sets.add(insertAt, if (edit.wasNext && edit.wasWorking) restored.interrupted() else restored)
+                // Rounds come back to an open linked set, so during a rest the cursor must not end up behind it.
+                val ahead = restored.superset != null && !restored.completed && (before.restEndAtMs > 0L || before.pausedRestRemainingMs > 0L)
+                if (before.exerciseIndex == edit.set.exerciseIndex && (cursor > index || cursor == index && !ahead)) cursor++
+                if (beside == null && edit.set.superset != null) sets.replaceAll {
+                    if (it.superset == null && it.setId in edit.partners) it.copy(superset = edit.set.superset) else it
+                }
             }
             is PhonePlanEdit.SetRest -> {
                 require(edit.seconds == null || edit.seconds >= 0)
@@ -127,11 +141,34 @@ class PhoneSessionController(private val store: SessionStore, private val send: 
             indices[set.exerciseIndex] = index + 1
             set.copy(setIndex = index, identityRequired = set.identityRequired || layoutChanged)
         }
-        return before.copy(plannedSets = normalized, setIndex = cursor,
+        val result = before.copy(plannedSets = normalized, setIndex = cursor,
             performedReps = normalized.groupBy { it.exerciseId }.mapValues { (_, group) ->
                 group.filter { it.completed }.sumOf { it.performedReps ?: 0 }
             }).withRepairedSupersets()
+        return if (edit is PhonePlanEdit.RestoreSet && edit.wasNext) result.goingBackTo(edit.set.setId, before) else result
     }
+
+    /** The set taken back is the one to do again; an ungrouped workout only goes forward and would leave it behind. */
+    private fun WorkoutSnapshot.goingBackTo(setId: String, before: WorkoutSnapshot): WorkoutSnapshot {
+        val restored = plannedSets.single { it.setId == setId }
+        // Meanwhile an earlier set may have been opened again; going back past it would leave that one behind.
+        val now = WorkoutSessionReducer.nextPendingSet(this)
+        if (now != null && (now.superset == null || now.superset != restored.superset) &&
+            compareValuesBy(now, restored, { it.exerciseIndex }, { it.setIndex }) < 0) return this
+        val back = if (WorkoutSessionReducer.nextPendingSet(this)?.setId == setId) this
+            else copy(exerciseIndex = restored.exerciseIndex, setIndex = restored.setIndex)
+        val meanwhile = WorkoutSessionReducer.nextPendingSet(before) ?: return back
+        if (before.phase == WorkoutPhase.RESTING || before.pausedRestRemainingMs > 0L) return back
+        return back.copy(plannedSets = back.plannedSets.map {
+            if (it.setId == meanwhile.setId && it.attemptId == meanwhile.attemptId) it.interrupted(keepClock = false) else it
+        })
+    }
+
+    /** A set left while being done starts over as a new attempt. Without the watch counting, its own clock can go on. */
+    private fun PlannedSetSnapshot.interrupted(keepClock: Boolean = true): PlannedSetSnapshot =
+        if (completed || unilateral?.holdsRest == true || keepClock && SetClock.isManual(this)) this
+        else copy(attemptId = java.util.UUID.randomUUID().toString(), identityRequired = true, workingStartedAtMs = 0,
+            workingPausedAtStartMs = 0, setTimerLimitMs = null, setTimerAdjustmentMs = 0)
 
     fun receiveManual(payload: String, nowMs: Long): Result<ManualSetApplication> = runCatching {
         val command = ManualSetCommand.fromEnvelope(WireCodec.decode(payload))
@@ -198,7 +235,7 @@ class PhoneSessionController(private val store: SessionStore, private val send: 
     private fun syncSnapshot(snapshot: WorkoutSnapshot, restSkipped: Boolean = false) {
         val target = WorkoutSessionReducer.nextPendingSet(snapshot)
         if (target == null && snapshot.phase == WorkoutPhase.WORKING) {
-            send(WearSync.PATH_COMMAND, WearSync.command("COMPLETE", snapshot.sessionId, "", 0, 0))
+            send(WearSync.PATH_COMMAND, WearSync.complete(snapshot, mayGoOn = true))
             return
         }
         val restSeconds = snapshot.plannedSets.firstOrNull {
@@ -244,7 +281,7 @@ class PhoneSessionController(private val store: SessionStore, private val send: 
     companion object {
         fun command(snapshot: WorkoutSnapshot, type: String, restSeconds: Int? = null): String {
             val target = WorkoutSessionReducer.nextPendingSet(snapshot)
-            if (target == null && type == "SET") return WearSync.command("COMPLETE", snapshot.sessionId, "", 0, 0)
+            if (target == null && type == "SET") return WearSync.complete(snapshot, mayGoOn = true)
             return WearSync.withSetClock(WearSync.withUnilateral(WearSync.withRestVersion(WearSync.richCommand(type, snapshot.sessionId, target?.exerciseId.orEmpty(),
                 target?.exerciseName?.ifBlank { target.exerciseId } ?: "운동 완료", target?.setIndex ?: 0,
                 target?.targetReps ?: 1, target?.weightKg, restSeconds ?: target?.let { Supersets.restSeconds(snapshot, it) } ?: 0,

@@ -64,7 +64,7 @@ class OverheadExtensionSetEndTest {
 
     @Test fun otherFlexionExtensionsKeepTheTwelveSecondBound() {
         val profile = ExerciseTrackingProfiles.resolve("cable_pushdown")
-        assertEquals("flexion-extension-pose-v5", profile.id)
+        assertEquals("flexion-extension-pose-v6", profile.id)
         val d = ProfiledMotionRepDetector(profile)
         assertEquals(12_000_000_000L, d.maximumCycleNs)
     }

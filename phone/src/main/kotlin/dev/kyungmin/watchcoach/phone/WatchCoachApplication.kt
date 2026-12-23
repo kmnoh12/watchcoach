@@ -6,6 +6,7 @@ import dev.kyungmin.watchcoach.updates.*
 class WatchCoachApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        AppTheme.install(this)
         LocalExitDiagnostics.install(this)
         WorkoutLaunchRecovery(this).recover().onFailure {
             android.util.Log.e("WatchCoachEvent", "Workout launch cleanup deferred", it)
@@ -18,5 +19,10 @@ class WatchCoachApplication : Application() {
             android.util.Log.e("WatchCoach", "Retired connection cleanup will retry on next launch", it)
         }
         OtaCoordinator.initialize(this, OtaConfig(OtaRole.PHONE, BuildConfig.UPDATE_MANIFEST_URL))
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        AppTheme.onSystemChanged(this, newConfig)
     }
 }

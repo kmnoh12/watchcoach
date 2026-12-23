@@ -1,5 +1,6 @@
 package dev.kyungmin.watchcoach.phone.ui
 
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
@@ -34,7 +35,15 @@ import kotlin.math.abs
 /** One status line of the watch panel. Observable text and color; [tag] tells connection text from live telemetry. */
 class LiveLine(text: String, var tag: String?) {
     private var line by mutableStateOf(text)
-    var color by mutableStateOf(KColors.Accent)
+    private var argb by mutableStateOf<Int?>(null)
+    /** Aqua for a live or connected line, grey otherwise; the light theme has its own shades of both. */
+    val color: Color get() = argb.let { set ->
+        when {
+            set == null || !KTheme.palette.isDark && set == KPalette.Dark.accent.toArgb() -> KColors.Accent
+            KTheme.palette.isDark -> Color(set)
+            else -> KColors.LiveQuiet
+        }
+    }
     /** Smaller text after the live count, e.g. "/10회". */
     var suffix by mutableStateOf("")
         private set
@@ -62,7 +71,7 @@ class LiveLine(text: String, var tag: String?) {
     }
 
     fun setTextColor(argb: Int) {
-        color = Color(argb)
+        this.argb = argb
     }
 }
 

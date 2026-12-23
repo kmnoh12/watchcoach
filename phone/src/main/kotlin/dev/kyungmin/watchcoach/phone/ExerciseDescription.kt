@@ -1,5 +1,6 @@
 package dev.kyungmin.watchcoach.phone
 
+import android.content.Context
 import dev.kyungmin.watchcoach.core.ExerciseKind
 
 /**
@@ -15,8 +16,13 @@ internal fun withTopicParticle(name: String): String {
     }
 }
 
-/** The how-to text of an exercise. Timed holds and bodyweight work get their own wording: no repetitions, no weights. */
-internal fun exerciseDescription(exercise: ExerciseDefinition): String = when {
+/** The how-to text shown on the info screen: assets/descriptions/<exerciseId>.txt, or [genericDescription] when an exercise has none. */
+internal fun exerciseDescription(context: Context, exercise: ExerciseDefinition): String =
+    runCatching { context.assets.open("descriptions/${exercise.id}.txt").bufferedReader().use { it.readText().trimEnd() } }
+        .getOrElse { genericDescription(exercise) }
+
+/** Pull-ups, then the fallback for custom exercises. Timed holds and bodyweight work get their own wording: no repetitions, no weights. */
+internal fun genericDescription(exercise: ExerciseDefinition): String = when {
     exercise.id == "pull_up" ->
         "● 팁\n\n풀업은 등, 어깨, 팔 근육을 동시에 강화하는 운동입니다. 그립의 넓이와 손바닥 방향에 따라 자극되는 근육의 비중이 달라집니다. 처음부터 반복 수를 늘리기보다 매 반복의 시작과 끝 자세를 일정하게 유지합니다.\n\n● 설명\n\n- 준비\n\n1. 바를 어깨너비보다 약간 넓게 오버핸드 그립으로 잡습니다.\n2. 팔을 완전히 뻗은 상태에서 어깨를 귀에서 멀어지게 내리고, 복부와 둔근에 가볍게 힘을 줍니다.\n3. 다리를 앞뒤로 흔들지 말고 발목을 겹쳐 몸통을 하나의 단단한 덩어리처럼 유지합니다.\n\n- 움직임\n\n1. 가슴을 바 쪽으로 끌어올리면서 팔꿈치를 아래·뒤 방향으로 당깁니다.\n2. 턱만 내미는 대신 가슴이 올라가도록 움직이고, 어깨가 으쓱하지 않게 유지합니다.\n3. 위에서 잠깐 멈춘 뒤 팔꿈치를 천천히 펴며 시작 자세로 돌아갑니다. 내려가는 구간까지 통제해야 1회가 완성됩니다.\n\n- 호흡법\n\n몸을 끌어올릴 때 숨을 내쉬고, 내려오면서 숨을 들이마십니다. 반복 중 숨을 오래 참지 말고 일정한 호흡을 유지합니다.\n\n● 주의사항\n\n1. 어깨·팔꿈치·손목에 통증이 느껴지면 즉시 중단합니다.\n2. 반동으로 몸을 차거나 허리를 과하게 젖히지 않습니다.\n3. 가동범위가 무너지면 반복 수를 줄이거나 어시스티드 머신·밴드로 난도를 낮춥니다."
     exercise.kind == ExerciseKind.HOLD ->

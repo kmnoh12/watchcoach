@@ -105,9 +105,8 @@ fun CalibrationScreen(
     val active = sessionActive()
     ExerciseBrowser(
         catalog = ui.catalog,
-        actions = LibraryActions({}, {}, { actions.select(it.id) }),
+        onSelect = { actions.select(it.id) },
         thumbnail = thumbnail,
-        calibration = true,
         enabled = { !active && it.id in ui.selectableIds },
         status = { ui.statuses[it.id] },
         onLongClick = { if (!active) actions.deleteProfile(it.id) },
@@ -119,7 +118,7 @@ fun CalibrationScreen(
             Spacer(Modifier.height(12.dp))
             if (active) {
                 val state = button()
-                WideButton(state.text, KColors.Accent, KColors.OnAccent, 48,
+                WideButton(state.text, KColors.AccentFill, KColors.OnAccent, 48,
                     enabled = state.enabled, onClick = actions.toggle)
                 Spacer(Modifier.height(8.dp))
             }

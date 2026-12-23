@@ -254,13 +254,13 @@ fun RoutineDetailScreen(
                 .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 18.dp),
         ) {
             if (primaryLabel != null) {
-                RoutineButton(primaryLabel, primaryIcon, KColors.Accent, KColors.OnAccent, Modifier.weight(1f), actions.primary)
+                RoutineButton(primaryLabel, primaryIcon, KColors.AccentFill, KColors.OnAccent, Modifier.weight(1f), actions.primary)
                 Spacer(Modifier.width(12.dp))
             }
             RoutineButton(
                 "운동 추가",
                 KIcon.Plus,
-                if (addFilled) KColors.Accent else Color.Transparent,
+                if (addFilled) KColors.AccentFill else Color.Transparent,
                 if (addFilled) KColors.OnAccent else KColors.White,
                 Modifier.weight(1f),
                 actions.addExercise,
@@ -318,9 +318,12 @@ private fun ExerciseRow(
         AndroidView(factory = { row.thumbnail() }, modifier = Modifier.size(58.dp).alpha(fade))
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text(row.name, color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(2.dp))
-            Text(row.subtitle, color = KColors.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // A long name takes two tighter lines; they fit the fixed row height only up to a slightly enlarged system font.
+            var wrapped by remember(row.name) { mutableStateOf(false) }
+            Text(row.name, color = KColors.White, fontSize = 15.sp, lineHeight = if (wrapped) 18.sp else androidx.compose.ui.unit.TextUnit.Unspecified, fontWeight = FontWeight.Medium,
+                maxLines = if (LocalDensity.current.fontScale > 1.15f) 1 else 2, overflow = TextOverflow.Ellipsis, onTextLayout = { wrapped = it.lineCount > 1 })
+            if (!wrapped) Spacer(Modifier.height(2.dp))
+            Text(row.subtitle, color = KColors.Muted, fontSize = 12.sp, lineHeight = if (wrapped) 16.sp else androidx.compose.ui.unit.TextUnit.Unspecified, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (row.doneSets != null) {
             val finished = row.plannedSets > 0 && row.doneSets >= row.plannedSets
@@ -355,7 +358,7 @@ private fun RoutineButton(
             .height(66.dp)
             .clip(KShape.Control)
             .background(background)
-            .then(if (background == Color.Transparent) Modifier.border(0.5.dp, Color(0xFF3A3D41), KShape.Control) else Modifier)
+            .then(if (background == Color.Transparent) Modifier.border(0.5.dp, KColors.Outline, KShape.Control) else Modifier)
             .pressable(onClick),
         contentAlignment = Alignment.Center,
     ) {

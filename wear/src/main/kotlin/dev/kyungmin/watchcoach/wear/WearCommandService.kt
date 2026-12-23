@@ -61,7 +61,9 @@ class WearCommandService : WearableListenerService() {
     }
 
     private fun observeRestHeartbeat(path: String, payload: String, nodeId: String) {
-        if (path == WearSync.PATH_HEARTBEAT) RestTelemetry.peers.onHeartbeat(nodeId, payload, android.os.SystemClock.elapsedRealtime())
+        if (path != WearSync.PATH_HEARTBEAT) return
+        RestTelemetry.peers.onHeartbeat(nodeId, payload, android.os.SystemClock.elapsedRealtime())
+        PhoneDetectorSupport.onHeartbeat(this, payload)
     }
 
     private fun handlePayload(path: String, payload: String) {
@@ -246,6 +248,8 @@ class WearCommandService : WearableListenerService() {
                 WearSync.repAdjustment(fields)?.let { putExtra("repAdjustment", it) }
                 WearSync.lastSetReps(fields)?.let { putExtra("lastSetReps", it) }
                 if (WearSync.restSkipped(fields)) putExtra("restSkipped", true)
+                if (WearSync.mayGoOn(fields)) putExtra("mayGoOn", true)
+                WearSync.doneAttempts(fields)?.let { putExtra("doneAttempts", it.toTypedArray()) }
                 val (targetUnit, previousUnit) = WearSync.weightUnits(fields)
                 putExtra("weightUnit", targetUnit.label)
                 putExtra("previousWeightUnit", previousUnit.label)

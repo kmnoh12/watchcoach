@@ -614,7 +614,7 @@ private fun SetRestNumericKeypad(controller: SetRestController) {
                     .weight(1.4f)
                     .heightIn(min = 44.dp)
                     .clip(KShape.Control)
-                    .background(if (valid) KColors.Accent else KColors.Selected)
+                    .background(if (valid) KColors.AccentFill else KColors.Selected)
                     .tapClickable(enabled = valid) { controller.applyKeypad() }
                     .padding(horizontal = 8.dp),
                 contentAlignment = Alignment.Center,

@@ -15,14 +15,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +35,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -46,15 +53,32 @@ class ExerciseInfoUi(
     val analysisNote: String,
 )
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun ExerciseInfoScreen(info: ExerciseInfoUi, back: () -> Unit, animation: (heightDp: Int) -> View) {
+fun ExerciseInfoScreen(
+    info: ExerciseInfoUi,
+    back: () -> Unit,
+    /** The other exercises of the row this was opened from: name, whether it is the one shown, and the tap that shows it. */
+    variants: List<Triple<String, Boolean, () -> Unit>> = emptyList(),
+    favorite: Pair<Boolean, () -> Unit>? = null,
+    animation: (heightDp: Int) -> View,
+) {
     var tab by remember { mutableStateOf(0) }
     Column(Modifier.fillMaxSize().background(KColors.Bg).centeredContent().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp)) {
-        Row(Modifier.fillMaxWidth().height(58.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 58.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(54.dp, 58.dp).pressable(back), contentAlignment = Alignment.Center) {
                 KIcon(KIcon.Back, KColors.White, size = 28.dp)
             }
-            Text(info.name, color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+            Text(info.name, color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            favorite?.let { (on, toggle) -> FavoriteHeart(on, toggle) }
+        }
+        if (variants.size > 1) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+            variants.forEach { (name, on, show) ->
+                val place = remember { BringIntoViewRequester() }
+                if (on) LaunchedEffect(Unit) { place.bringIntoView() }
+                Text(name, color = if (on) KColors.Accent else KColors.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                    modifier = Modifier.bringIntoViewRequester(place).pressable(show).semantics { selected = on }.padding(horizontal = 10.dp, vertical = 12.dp))
+            }
         }
         Spacer(Modifier.height(6.dp))
         AndroidView(factory = { animation(220) }, modifier = Modifier.fillMaxWidth().height(220.dp))
