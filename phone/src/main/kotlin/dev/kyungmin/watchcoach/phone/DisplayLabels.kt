@@ -11,7 +11,8 @@ object DisplayLabels {
     /** Built-in exercise display name by [exerciseId]; custom exercises keep [fallbackName] untouched. */
     fun exerciseName(context: Context, exerciseId: String, fallbackName: String): String {
         if (exerciseId !in WorkoutData.builtInExerciseIds) return fallbackName
-        return lookupString(context, "ex_name_$exerciseId") ?: fallbackName
+        if (isKorean(context) && fallbackName.isNotBlank()) return fallbackName
+        return lookupString(context, "ex_name_$exerciseId") ?: fallbackName.ifBlank { exerciseId }
     }
 
     fun exerciseName(context: Context, exercise: ExerciseDefinition): String =

@@ -18,6 +18,7 @@ class WatchCoachApplication : Application() {
         runCatching { profiles.removeRetiredConnectionData() }.onFailure {
             android.util.Log.e("WatchCoach", "Retired connection cleanup will retry on next launch", it)
         }
+        OtaLocale.wrapper = { AppLanguage.wrap(it) }
         OtaCoordinator.initialize(this, OtaConfig(OtaRole.PHONE, BuildConfig.UPDATE_MANIFEST_URL))
     }
 

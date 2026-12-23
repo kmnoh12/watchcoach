@@ -1,11 +1,14 @@
 package dev.kyungmin.watchcoach.updates
 
+import android.content.Context
 import org.json.JSONObject
 
 /** The two answers of "install" that mean nothing was started. */
 object OtaMessages {
-    const val CHECK_FIRST = "업데이트를 먼저 확인해 주세요"
-    const val NOTHING_TO_INSTALL = "설치할 새 버전이 없어요"
+    fun checkFirst(context: Context): String = OtaLocale.wrap(context).getString(R.string.ota_check_first)
+    fun nothingToInstall(context: Context): String = OtaLocale.wrap(context).getString(R.string.ota_nothing_to_install)
+    fun isRefusal(context: Context, message: String?): Boolean =
+        message != null && (message == checkFirst(context) || message == nothingToInstall(context))
 }
 
 enum class OtaRole { PHONE, WATCH }
@@ -83,38 +86,41 @@ enum class OtaAction { CHECK, INSTALL, WORKING, RETRY }
 data class OtaCard(val headline: String, val phone: OtaRow, val watch: OtaRow?, val action: OtaAction, val actionLabel: String)
 
 object OtaPresentation {
-    private fun phaseRow(device: String, s: OtaDeviceState?): OtaRow = when (s?.phase) {
-        null -> OtaRow(device, "응답 대기", OtaRowKind.IDLE)
-        OtaPhase.QUEUED -> OtaRow(device, "대기 중", OtaRowKind.WORKING)
-        OtaPhase.CHECKING -> OtaRow(device, "확인 중", OtaRowKind.WORKING)
-        OtaPhase.DOWNLOADING -> OtaRow(device, "다운로드 ${s.progress}%", OtaRowKind.WORKING, s.progress / 100f)
-        OtaPhase.READY -> OtaRow(device, "${s.targetName} 설치 준비됨", OtaRowKind.READY)
-        OtaPhase.UP_TO_DATE -> OtaRow(device, "최신 · ${s.installedName}", OtaRowKind.DONE)
-        OtaPhase.USER_ACTION_REQUIRED -> OtaRow(device, "${s.targetName} 설치 준비됨", OtaRowKind.READY)
-        OtaPhase.INSTALLING -> OtaRow(device, "설치 중", OtaRowKind.WORKING, installing = true)
-        OtaPhase.INSTALLED -> OtaRow(device, "설치됨 · ${s.installedName}", OtaRowKind.DONE, installed = true)
-        OtaPhase.FAILED -> OtaRow(device, "실패 · ${s.message.take(40)}", OtaRowKind.FAIL)
+    private fun phaseRow(ctx: Context, device: String, s: OtaDeviceState?): OtaRow = when (s?.phase) {
+        null -> OtaRow(device, ctx.getString(R.string.ota_row_waiting_reply), OtaRowKind.IDLE)
+        OtaPhase.QUEUED -> OtaRow(device, ctx.getString(R.string.ota_row_queued), OtaRowKind.WORKING)
+        OtaPhase.CHECKING -> OtaRow(device, ctx.getString(R.string.ota_row_checking), OtaRowKind.WORKING)
+        OtaPhase.DOWNLOADING -> OtaRow(device, ctx.getString(R.string.ota_row_downloading, s.progress), OtaRowKind.WORKING, s.progress / 100f)
+        OtaPhase.READY -> OtaRow(device, ctx.getString(R.string.ota_row_ready, s.targetName), OtaRowKind.READY)
+        OtaPhase.UP_TO_DATE -> OtaRow(device, ctx.getString(R.string.ota_row_up_to_date, s.installedName), OtaRowKind.DONE)
+        OtaPhase.USER_ACTION_REQUIRED -> OtaRow(device, ctx.getString(R.string.ota_row_ready, s.targetName), OtaRowKind.READY)
+        OtaPhase.INSTALLING -> OtaRow(device, ctx.getString(R.string.ota_row_installing), OtaRowKind.WORKING, installing = true)
+        OtaPhase.INSTALLED -> OtaRow(device, ctx.getString(R.string.ota_row_installed, s.installedName), OtaRowKind.DONE, installed = true)
+        OtaPhase.FAILED -> OtaRow(device, ctx.getString(R.string.ota_row_failed, s.message.take(40)), OtaRowKind.FAIL)
     }
 
     /** The card for the menu. [stage] and [installProgress] are this device's own, set by the tap ([OtaStage]). */
-    fun card(local: OtaDeviceState?, peer: OtaDeviceState?, peerExpected: Boolean, waitingForPeer: Boolean,
+    fun card(context: Context, local: OtaDeviceState?, peer: OtaDeviceState?, peerExpected: Boolean, waitingForPeer: Boolean,
         stage: String, installProgress: Int): OtaCard {
+        val ctx = OtaLocale.wrap(context)
+        val phoneLabel = ctx.getString(R.string.ota_device_phone)
+        val watchLabel = ctx.getString(R.string.ota_device_watch)
         val phone = when (stage) {
-            OtaStage.PEER -> OtaRow("폰", "워치 요청 뒤 설치", OtaRowKind.WORKING, installing = true)
-            OtaStage.COMMIT -> OtaRow("폰", "설치 시작", OtaRowKind.WORKING, installing = true)
-            OtaStage.OS -> OtaRow("폰", "설치 확인", OtaRowKind.WORKING, installing = true)
-            OtaStage.RUN -> OtaRow("폰", "설치 중", OtaRowKind.WORKING, installProgress.takeIf { it > 0 }?.div(100f), installing = true)
-            else -> phaseRow("폰", local)
+            OtaStage.PEER -> OtaRow(phoneLabel, ctx.getString(R.string.ota_stage_peer), OtaRowKind.WORKING, installing = true)
+            OtaStage.COMMIT -> OtaRow(phoneLabel, ctx.getString(R.string.ota_stage_commit), OtaRowKind.WORKING, installing = true)
+            OtaStage.OS -> OtaRow(phoneLabel, ctx.getString(R.string.ota_stage_os), OtaRowKind.WORKING, installing = true)
+            OtaStage.RUN -> OtaRow(phoneLabel, ctx.getString(R.string.ota_row_installing), OtaRowKind.WORKING, installProgress.takeIf { it > 0 }?.div(100f), installing = true)
+            else -> phaseRow(ctx, phoneLabel, local)
         }
         val watch = if (!peerExpected) null else when {
-            waitingForPeer -> OtaRow("워치", "설치 요청 중", OtaRowKind.WORKING, installing = true)
-            peer?.phase == OtaPhase.USER_ACTION_REQUIRED -> OtaRow("워치", "워치에서 설치 확인", OtaRowKind.WORKING, installing = true)
-            else -> phaseRow("워치", peer)
+            waitingForPeer -> OtaRow(watchLabel, ctx.getString(R.string.ota_watch_requesting), OtaRowKind.WORKING, installing = true)
+            peer?.phase == OtaPhase.USER_ACTION_REQUIRED -> OtaRow(watchLabel, ctx.getString(R.string.ota_watch_confirm_on_watch), OtaRowKind.WORKING, installing = true)
+            else -> phaseRow(ctx, watchLabel, peer)
         }
         val rows = listOfNotNull(phone, watch)
         val working = rows.any { it.kind == OtaRowKind.WORKING }
         // This device's own install is never blocked by the other one: a watch waiting for its confirmation, or a request the
-        // watch has not acknowledged yet, must not keep a ready phone on "설치 중" forever.
+        // watch has not acknowledged yet, must not keep a ready phone on "installing" forever.
         val ownReady = stage == OtaStage.NONE && (local?.phase == OtaPhase.READY || local?.phase == OtaPhase.USER_ACTION_REQUIRED)
         val installing = !ownReady && (waitingForPeer || stage != OtaStage.NONE ||
             rows.any { it.kind == OtaRowKind.WORKING && it.installing })
@@ -122,42 +128,43 @@ object OtaPresentation {
         val failed = rows.any { it.kind == OtaRowKind.FAIL }
         val target = (local?.targetName?.takeIf { it.isNotBlank() } ?: peer?.targetName).orEmpty()
         val (action, label) = when {
-            working && installing -> OtaAction.WORKING to "설치 중"
-            ready -> OtaAction.INSTALL to "설치"
-            working -> OtaAction.WORKING to "확인 중"
-            failed -> OtaAction.RETRY to "다시 시도"
-            else -> OtaAction.CHECK to "업데이트 확인"
+            working && installing -> OtaAction.WORKING to ctx.getString(R.string.ota_action_installing)
+            ready -> OtaAction.INSTALL to ctx.getString(R.string.ota_action_install)
+            working -> OtaAction.WORKING to ctx.getString(R.string.ota_action_checking)
+            failed -> OtaAction.RETRY to ctx.getString(R.string.ota_action_retry)
+            else -> OtaAction.CHECK to ctx.getString(R.string.ota_action_check)
         }
         val headline = when {
-            working && installing -> "업데이트하는 중"
-            ready -> if (target.isNotEmpty()) "$target 업데이트가 준비됐어요" else "업데이트가 준비됐어요"
-            working -> "업데이트 확인 중"
-            failed -> "업데이트하지 못했어요"
-            rows.all { it.kind == OtaRowKind.DONE } && rows.any { it.installed } -> "업데이트를 마쳤어요"
-            rows.all { it.kind == OtaRowKind.DONE } -> "최신 버전이에요"
-            else -> "업데이트를 확인해 보세요"
+            working && installing -> ctx.getString(R.string.ota_headline_installing)
+            ready -> if (target.isNotEmpty()) ctx.getString(R.string.ota_headline_ready_version, target) else ctx.getString(R.string.ota_headline_ready)
+            working -> ctx.getString(R.string.ota_headline_checking)
+            failed -> ctx.getString(R.string.ota_headline_failed)
+            rows.all { it.kind == OtaRowKind.DONE } && rows.any { it.installed } -> ctx.getString(R.string.ota_headline_installed)
+            rows.all { it.kind == OtaRowKind.DONE } -> ctx.getString(R.string.ota_headline_up_to_date)
+            else -> ctx.getString(R.string.ota_headline_idle)
         }
         return OtaCard(headline, phone, watch, action, label)
     }
 
-    fun summarize(local: OtaDeviceState?, peer: OtaDeviceState?, peerExpected: Boolean, awaitingAcceptance: Boolean): OtaUi {
+    fun summarize(context: Context, local: OtaDeviceState?, peer: OtaDeviceState?, peerExpected: Boolean, awaitingAcceptance: Boolean): OtaUi {
+        val ctx = OtaLocale.wrap(context)
         fun label(s: OtaDeviceState?) = when (s?.phase) {
-            null -> "응답 대기 · 요청 보관 중"
-            OtaPhase.READY -> "${s.targetName} 설치 준비됨"
-            OtaPhase.UP_TO_DATE -> "최신 (${s.installedName})"
-            OtaPhase.INSTALLED -> "설치 확인 (${s.installedName})"
-            OtaPhase.USER_ACTION_REQUIRED -> "설치 확인 필요"
-            OtaPhase.INSTALLING -> "설치 진행 · 버전 확인 대기"
-            OtaPhase.DOWNLOADING -> "다운로드 ${s.progress}%"
-            OtaPhase.QUEUED -> "네트워크·작업 시작 대기"
-            OtaPhase.CHECKING -> "최신 버전 확인 중"
-            OtaPhase.FAILED -> "실패 · ${s.message}"
+            null -> ctx.getString(R.string.ota_sum_waiting_reply)
+            OtaPhase.READY -> ctx.getString(R.string.ota_row_ready, s.targetName)
+            OtaPhase.UP_TO_DATE -> ctx.getString(R.string.ota_sum_up_to_date, s.installedName)
+            OtaPhase.INSTALLED -> ctx.getString(R.string.ota_sum_installed, s.installedName)
+            OtaPhase.USER_ACTION_REQUIRED -> ctx.getString(R.string.ota_sum_user_action)
+            OtaPhase.INSTALLING -> ctx.getString(R.string.ota_sum_installing)
+            OtaPhase.DOWNLOADING -> ctx.getString(R.string.ota_row_downloading, s.progress)
+            OtaPhase.QUEUED -> ctx.getString(R.string.ota_sum_queued)
+            OtaPhase.CHECKING -> ctx.getString(R.string.ota_sum_checking)
+            OtaPhase.FAILED -> ctx.getString(R.string.ota_row_failed, s.message)
         }
-        val message = if (peerExpected) "폰: ${label(local)}\n워치: ${label(peer)}" else label(local)
+        val message = if (peerExpected) ctx.getString(R.string.ota_sum_both_devices, label(local), label(peer)) else label(local)
         val working = local?.phase in setOf(OtaPhase.QUEUED, OtaPhase.CHECKING, OtaPhase.DOWNLOADING) ||
             peer?.phase in setOf(OtaPhase.QUEUED, OtaPhase.CHECKING, OtaPhase.DOWNLOADING)
         val ready = !awaitingAcceptance && (local?.phase == OtaPhase.READY || peer?.phase == OtaPhase.READY ||
             local?.phase == OtaPhase.USER_ACTION_REQUIRED || peer?.phase == OtaPhase.USER_ACTION_REQUIRED)
-        return OtaUi(if (awaitingAcceptance) "$message\n워치 설치 요청 접수 대기" else message, awaitingAcceptance || (working && !ready), ready)
+        return OtaUi(if (awaitingAcceptance) ctx.getString(R.string.ota_sum_awaiting_watch, message) else message, awaitingAcceptance || (working && !ready), ready)
     }
 }

@@ -56,14 +56,15 @@ class OtaCoordinator private constructor(private val context: Context, val confi
         @Suppress("DEPRECATION") val info = context.packageManager.getPackageInfo(context.packageName, 0)
         return info.longVersionCode to info.versionName.orEmpty()
     }
+    private fun str(id: Int): String = OtaLocale.wrap(context).getString(id)
     fun ui(): OtaUi {
-        if (store.local() == null) return OtaUi(if (config.role == OtaRole.WATCH) "업데이트는 폰 앱에서 확인해 주세요" else "폰·워치 업데이트를 확인할 수 있어요", false, false)
+        if (store.local() == null) return OtaUi(str(if (config.role == OtaRole.WATCH) R.string.ota_idle_watch else R.string.ota_idle_phone), false, false)
         val peerExpected = config.role == OtaRole.PHONE && store.command() != null
         val command = store.command()
         val awaitingPeer = store.waitingForPeer() || (command?.operation == OtaOperation.INSTALL &&
             (store.peer()?.commandSequence ?: 0L) < command.sequence)
-        val summary = OtaPresentation.summarize(store.local(), store.peer(), peerExpected, awaitingPeer)
-        val card = OtaPresentation.card(store.local(), store.peer(), peerExpected, awaitingPeer,
+        val summary = OtaPresentation.summarize(context, store.local(), store.peer(), peerExpected, awaitingPeer)
+        val card = OtaPresentation.card(context, store.local(), store.peer(), peerExpected, awaitingPeer,
             store.stage(), store.installProgress())
         val installing = store.stage() != OtaStage.NONE || store.local()?.phase == OtaPhase.INSTALLING ||
             store.peer()?.phase == OtaPhase.INSTALLING
@@ -102,17 +103,17 @@ class OtaCoordinator private constructor(private val context: Context, val confi
         val peer = store.peer()
         val selfReady = store.local()?.phase in setOf(OtaPhase.READY, OtaPhase.USER_ACTION_REQUIRED)
         if (peer?.phase in setOf(OtaPhase.READY, OtaPhase.USER_ACTION_REQUIRED)) {
-            val old = store.command() ?: return OtaMessages.CHECK_FIRST
+            val old = store.command() ?: return OtaMessages.checkFirst(context)
             val command = OtaCommand(old.id, store.instance(), store.nextSequence(), OtaOperation.INSTALL,
                 peer!!.instance, peer.targetCode, peer.sha256)
             store.saveCommand(command); store.waitForPeer(selfReady)
             store.setStage(if (selfReady) OtaStage.PEER else OtaStage.NONE)
             link.command(command); emit()
             if (selfReady) armPeerTimeout()
-            return "워치 설치 요청을 보관했어요. 워치의 설치 확인을 진행해 주세요"
+            return str(R.string.ota_watch_request_saved)
         }
-        if (selfReady) { store.setStage(OtaStage.COMMIT); openInstaller(); emit(); return "폰 설치를 시작해요" }
-        return OtaMessages.NOTHING_TO_INSTALL
+        if (selfReady) { store.setStage(OtaStage.COMMIT); openInstaller(); emit(); return str(R.string.ota_phone_install_started) }
+        return OtaMessages.nothingToInstall(context)
     }
     fun receive(path: String, text: String, node: String) {
         if (path == OtaDataLayer.COMMAND_PATH && config.role == OtaRole.WATCH) {
@@ -136,7 +137,7 @@ class OtaCoordinator private constructor(private val context: Context, val confi
                     require(current.phase in setOf(OtaPhase.READY, OtaPhase.USER_ACTION_REQUIRED, OtaPhase.INSTALLING))
                     store.saveCommand(command)
                     change(command.id) { it.copy(commandSequence = command.sequence, phase = OtaPhase.USER_ACTION_REQUIRED,
-                        message = "폰에서 설치 요청됨 · 워치에서 설치 확인") }
+                        message = str(R.string.ota_msg_watch_requested)) }
                     main.post { openInstaller(allowExistingSession = true) }
                 }
                 OtaOperation.STATUS -> recover()
@@ -174,7 +175,7 @@ class OtaCoordinator private constructor(private val context: Context, val confi
             val (code, _) = installed()
             if (local.targetCode > 0 && code >= local.targetCode && local.phase in setOf(OtaPhase.READY, OtaPhase.USER_ACTION_REQUIRED, OtaPhase.INSTALLING)) {
                 afterReplaced()
-                change(local.id) { it.copy(phase = OtaPhase.INSTALLED, installedCode = code, message = "실제 설치 버전 확인") }
+                change(local.id) { it.copy(phase = OtaPhase.INSTALLED, installedCode = code, message = str(R.string.ota_msg_verified_installed)) }
                 store.waitForPeer(false)
             }
             dropStaleInstall()
@@ -202,7 +203,7 @@ class OtaCoordinator private constructor(private val context: Context, val confi
         store.setStage(OtaStage.NONE); store.setInstallProgress(0); store.setSessionId(-1)
         val local = store.local() ?: return
         if (local.phase == OtaPhase.INSTALLING && installed().first < local.targetCode)
-            change(local.id) { it.copy(phase = OtaPhase.READY, message = "설치가 중단돼 다시 설치할 수 있어요") }
+            change(local.id) { it.copy(phase = OtaPhase.READY, message = str(R.string.ota_msg_interrupted_retry)) }
         emit()
     }
     private fun enqueue(id: String) {
@@ -223,20 +224,20 @@ class OtaCoordinator private constructor(private val context: Context, val confi
         if (activity == null) { OtaNotifications.offerInstall(context, state); return }
         openingInstaller = true
         runCatching { activity.startActivity(Intent(activity, OtaInstallActivity::class.java).putExtra("id", state.id)) }
-            .onFailure { openingInstaller = false; change(state.id) { s -> s.copy(phase = OtaPhase.FAILED, message = "설치 화면을 열 수 없어요") } }
+            .onFailure { openingInstaller = false; change(state.id) { s -> s.copy(phase = OtaPhase.FAILED, message = str(R.string.ota_msg_open_screen_failed)) } }
     }
     private fun commitNow(state: OtaDeviceState) {
         openingInstaller = true
         installExecutor.execute {
             try {
                 if (store.stage() == OtaStage.NONE) store.setStage(OtaStage.COMMIT)
-                change(state.id) { it.copy(phase = OtaPhase.INSTALLING, message = "운영체제 설치 확인 대기") }
+                change(state.id) { it.copy(phase = OtaPhase.INSTALLING, message = str(R.string.ota_msg_os_confirm_waiting)) }
                 store.setStage(OtaStage.RUN)
                 OtaInstaller.commit(context, store, state)
                 emit()
             } catch (error: Throwable) {
                 store.setSessionId(-1); store.setStage(OtaStage.NONE)
-                change(state.id) { it.copy(phase = OtaPhase.FAILED, message = error.message.orEmpty().take(300).ifBlank { "설치를 시작하지 못했어요" }) }
+                change(state.id) { it.copy(phase = OtaPhase.FAILED, message = error.message.orEmpty().take(300).ifBlank { str(R.string.ota_msg_start_failed) }) }
             } finally { openingInstaller = false }
         }
     }

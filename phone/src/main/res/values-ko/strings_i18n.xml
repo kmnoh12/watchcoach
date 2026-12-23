@@ -13,6 +13,7 @@
     <string name="body_legs">하체</string>
     <string name="body_shoulders">어깨</string>
     <string name="body_triceps">삼두</string>
+    <string name="capture_only_prep_recorded">준비만 기록됨 · 실제 횟수 입력 필요</string>
     <string name="equip_barbell">바벨</string>
     <string name="equip_bodyweight">맨몸</string>
     <string name="equip_cable">케이블</string>
@@ -147,6 +148,31 @@
     <string name="muscle_traps">승모</string>
     <string name="muscle_triceps">삼두</string>
     <string name="muscle_upper_traps">상부승모</string>
+    <string name="notif_action_pause">일시정지</string>
+    <string name="notif_action_rep_less">−1회</string>
+    <string name="notif_action_rep_more">+1회</string>
+    <string name="notif_action_rest_less">−30초</string>
+    <string name="notif_action_rest_more">+30초</string>
+    <string name="notif_action_resume">재개</string>
+    <string name="notif_action_start_now">바로 시작</string>
+    <string name="notif_break_prep">준비</string>
+    <string name="notif_break_rest">휴식</string>
+    <string name="notif_next_set">다음 %1$s%2$d세트 %3$s</string>
+    <string name="notif_paused_rest_line">%1$s 일시정지 · %2$s</string>
+    <string name="notif_reps_count">%1$d회</string>
+    <string name="notif_reps_unentered">횟수 미입력</string>
+    <string name="notif_rest_end_finishes">휴식이 끝나면 운동 완료</string>
+    <string name="notif_set_fraction">%1$d/%2$d세트</string>
+    <string name="notif_state_hold">시간 운동</string>
+    <string name="notif_state_manual">수동 입력</string>
+    <string name="notif_state_paused">일시정지</string>
+    <string name="notif_state_watch_counting">워치가 세는 중</string>
+    <string name="notif_title_rest_break">%1$s %2$s · %3$s</string>
+    <string name="notif_title_rest_done">%1$s %2$s 끝 · %3$s</string>
+    <string name="notif_title_set">%1$s %2$s · %3$s</string>
+    <string name="notif_title_set_reps">%1$d/%2$d회</string>
+    <string name="notif_workout_channel_name">워치코치 운동 세션</string>
+    <string name="notif_workout_keeping_watch_connected">워치 연결 상태를 유지하는 중</string>
     <string name="set_type_assisted">보조</string>
     <string name="set_type_drop">드랍</string>
     <string name="set_type_failure">실패</string>
@@ -155,6 +181,7 @@
     <string name="set_type_warmup">웜업</string>
     <string name="watch_other_hand">반대손</string>
     <string name="watch_other_leg">반대쪽 다리</string>
+    <string name="wear_capture_load_failed">워치 기록을 불러오지 못했습니다. 연결 후 다시 시도해 주세요</string>
     <plurals name="count_days">
         <item quantity="other">%1$d일</item>
     </plurals>

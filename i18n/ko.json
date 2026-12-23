@@ -1857,6 +1857,594 @@
       "scope": "wear",
       "context": "Probe ongoing text",
       "maxChars": 28
+    },
+    "ota_check_first": {
+      "text": "업데이트를 먼저 확인해 주세요",
+      "scope": "updates",
+      "context": "OTA install called before check",
+      "maxChars": 48
+    },
+    "ota_nothing_to_install": {
+      "text": "설치할 새 버전이 없어요",
+      "scope": "updates",
+      "context": "OTA no new version to install",
+      "maxChars": 48
+    },
+    "ota_device_phone": {
+      "text": "폰",
+      "scope": "updates",
+      "context": "OTA device label phone",
+      "maxChars": 12
+    },
+    "ota_device_watch": {
+      "text": "워치",
+      "scope": "updates",
+      "context": "OTA device label watch",
+      "maxChars": 12
+    },
+    "ota_row_waiting_reply": {
+      "text": "응답 대기",
+      "scope": "updates",
+      "context": "OTA row waiting for reply",
+      "maxChars": 24
+    },
+    "ota_row_queued": {
+      "text": "대기 중",
+      "scope": "updates",
+      "context": "OTA row queued",
+      "maxChars": 24
+    },
+    "ota_row_checking": {
+      "text": "확인 중",
+      "scope": "updates",
+      "context": "OTA row checking",
+      "maxChars": 24
+    },
+    "ota_row_downloading": {
+      "text": "다운로드 %1$d%%",
+      "scope": "updates",
+      "context": "OTA row downloading with percent",
+      "maxChars": 28
+    },
+    "ota_row_ready": {
+      "text": "%1$s 설치 준비됨",
+      "scope": "updates",
+      "context": "OTA row ready to install version",
+      "maxChars": 36
+    },
+    "ota_row_up_to_date": {
+      "text": "최신 · %1$s",
+      "scope": "updates",
+      "context": "OTA row up to date with version",
+      "maxChars": 32
+    },
+    "ota_row_installing": {
+      "text": "설치 중",
+      "scope": "updates",
+      "context": "OTA row installing",
+      "maxChars": 24
+    },
+    "ota_row_installed": {
+      "text": "설치됨 · %1$s",
+      "scope": "updates",
+      "context": "OTA row installed with version",
+      "maxChars": 32
+    },
+    "ota_row_failed": {
+      "text": "실패 · %1$s",
+      "scope": "updates",
+      "context": "OTA row failed with message",
+      "maxChars": 60
+    },
+    "ota_stage_peer": {
+      "text": "워치 요청 뒤 설치",
+      "scope": "updates",
+      "context": "OTA phone stage waiting watch request",
+      "maxChars": 36
+    },
+    "ota_stage_commit": {
+      "text": "설치 시작",
+      "scope": "updates",
+      "context": "OTA phone stage starting install",
+      "maxChars": 24
+    },
+    "ota_stage_os": {
+      "text": "설치 확인",
+      "scope": "updates",
+      "context": "OTA phone stage confirm install",
+      "maxChars": 24
+    },
+    "ota_watch_requesting": {
+      "text": "설치 요청 중",
+      "scope": "updates",
+      "context": "OTA watch row requesting install",
+      "maxChars": 28
+    },
+    "ota_watch_confirm_on_watch": {
+      "text": "워치에서 설치 확인",
+      "scope": "updates",
+      "context": "OTA watch row confirm on watch",
+      "maxChars": 36
+    },
+    "ota_action_installing": {
+      "text": "설치 중",
+      "scope": "updates",
+      "context": "OTA card action installing",
+      "maxChars": 20
+    },
+    "ota_action_install": {
+      "text": "설치",
+      "scope": "updates",
+      "context": "OTA card action install",
+      "maxChars": 16
+    },
+    "ota_action_checking": {
+      "text": "확인 중",
+      "scope": "updates",
+      "context": "OTA card action checking",
+      "maxChars": 20
+    },
+    "ota_action_retry": {
+      "text": "다시 시도",
+      "scope": "updates",
+      "context": "OTA card action retry",
+      "maxChars": 20
+    },
+    "ota_action_check": {
+      "text": "업데이트 확인",
+      "scope": "updates",
+      "context": "OTA card action check",
+      "maxChars": 24
+    },
+    "ota_headline_installing": {
+      "text": "업데이트하는 중",
+      "scope": "updates",
+      "context": "OTA card headline installing",
+      "maxChars": 36
+    },
+    "ota_headline_ready_version": {
+      "text": "%1$s 업데이트가 준비됐어요",
+      "scope": "updates",
+      "context": "OTA card headline ready with version",
+      "maxChars": 48
+    },
+    "ota_headline_ready": {
+      "text": "업데이트가 준비됐어요",
+      "scope": "updates",
+      "context": "OTA card headline ready",
+      "maxChars": 40
+    },
+    "ota_headline_checking": {
+      "text": "업데이트 확인 중",
+      "scope": "updates",
+      "context": "OTA card headline checking",
+      "maxChars": 36
+    },
+    "ota_headline_failed": {
+      "text": "업데이트하지 못했어요",
+      "scope": "updates",
+      "context": "OTA card headline failed",
+      "maxChars": 40
+    },
+    "ota_headline_installed": {
+      "text": "업데이트를 마쳤어요",
+      "scope": "updates",
+      "context": "OTA card headline installed",
+      "maxChars": 40
+    },
+    "ota_headline_up_to_date": {
+      "text": "최신 버전이에요",
+      "scope": "updates",
+      "context": "OTA card headline up to date",
+      "maxChars": 36
+    },
+    "ota_headline_idle": {
+      "text": "업데이트를 확인해 보세요",
+      "scope": "updates",
+      "context": "OTA card headline idle",
+      "maxChars": 40
+    },
+    "ota_sum_waiting_reply": {
+      "text": "응답 대기 · 요청 보관 중",
+      "scope": "updates",
+      "context": "OTA summary waiting reply",
+      "maxChars": 48
+    },
+    "ota_sum_up_to_date": {
+      "text": "최신 (%1$s)",
+      "scope": "updates",
+      "context": "OTA summary up to date",
+      "maxChars": 32
+    },
+    "ota_sum_installed": {
+      "text": "설치 확인 (%1$s)",
+      "scope": "updates",
+      "context": "OTA summary installed",
+      "maxChars": 36
+    },
+    "ota_sum_user_action": {
+      "text": "설치 확인 필요",
+      "scope": "updates",
+      "context": "OTA summary user confirmation needed",
+      "maxChars": 32
+    },
+    "ota_sum_installing": {
+      "text": "설치 진행 · 버전 확인 대기",
+      "scope": "updates",
+      "context": "OTA summary installing",
+      "maxChars": 48
+    },
+    "ota_sum_queued": {
+      "text": "네트워크·작업 시작 대기",
+      "scope": "updates",
+      "context": "OTA summary queued",
+      "maxChars": 44
+    },
+    "ota_sum_checking": {
+      "text": "최신 버전 확인 중",
+      "scope": "updates",
+      "context": "OTA summary checking",
+      "maxChars": 36
+    },
+    "ota_sum_both_devices": {
+      "text": "폰: %1$s\n워치: %2$s",
+      "scope": "updates",
+      "context": "OTA summary two devices",
+      "maxChars": 120
+    },
+    "ota_sum_awaiting_watch": {
+      "text": "%1$s\n워치 설치 요청 접수 대기",
+      "scope": "updates",
+      "context": "OTA summary awaiting watch acceptance",
+      "maxChars": 120
+    },
+    "ota_idle_watch": {
+      "text": "업데이트는 폰 앱에서 확인해 주세요",
+      "scope": "updates",
+      "context": "OTA idle message on watch",
+      "maxChars": 60
+    },
+    "ota_idle_phone": {
+      "text": "폰·워치 업데이트를 확인할 수 있어요",
+      "scope": "updates",
+      "context": "OTA idle message on phone",
+      "maxChars": 60
+    },
+    "ota_watch_request_saved": {
+      "text": "워치 설치 요청을 보관했어요. 워치의 설치 확인을 진행해 주세요",
+      "scope": "updates",
+      "context": "OTA watch install request stored",
+      "maxChars": 80
+    },
+    "ota_phone_install_started": {
+      "text": "폰 설치를 시작해요",
+      "scope": "updates",
+      "context": "OTA phone install started",
+      "maxChars": 40
+    },
+    "ota_msg_watch_requested": {
+      "text": "폰에서 설치 요청됨 · 워치에서 설치 확인",
+      "scope": "updates",
+      "context": "OTA watch install requested status",
+      "maxChars": 64
+    },
+    "ota_msg_verified_installed": {
+      "text": "실제 설치 버전 확인",
+      "scope": "updates",
+      "context": "OTA verified installed version",
+      "maxChars": 40
+    },
+    "ota_msg_interrupted_retry": {
+      "text": "설치가 중단돼 다시 설치할 수 있어요",
+      "scope": "updates",
+      "context": "OTA interrupted install can retry",
+      "maxChars": 60
+    },
+    "ota_msg_open_screen_failed": {
+      "text": "설치 화면을 열 수 없어요",
+      "scope": "updates",
+      "context": "OTA failed to open install screen",
+      "maxChars": 48
+    },
+    "ota_msg_os_confirm_waiting": {
+      "text": "운영체제 설치 확인 대기",
+      "scope": "updates",
+      "context": "OTA waiting OS install confirmation",
+      "maxChars": 48
+    },
+    "ota_msg_start_failed": {
+      "text": "설치를 시작하지 못했어요",
+      "scope": "updates",
+      "context": "OTA install start failed",
+      "maxChars": 48
+    },
+    "ota_notif_title": {
+      "text": "워치코치 업데이트",
+      "scope": "updates",
+      "context": "OTA notification channel and title",
+      "maxChars": 36
+    },
+    "ota_notif_downloading": {
+      "text": "업데이트 다운로드 진행 중",
+      "scope": "updates",
+      "context": "OTA notification downloading",
+      "maxChars": 48
+    },
+    "ota_notif_offer_version": {
+      "text": "%1$s · 설치를 확인해 주세요",
+      "scope": "updates",
+      "context": "OTA notification offer install with version",
+      "maxChars": 56
+    },
+    "ota_notif_offer_confirm": {
+      "text": "업데이트 설치를 확인해 주세요",
+      "scope": "updates",
+      "context": "OTA notification confirm install",
+      "maxChars": 56
+    },
+    "ota_msg_permission_needed": {
+      "text": "앱 설치 권한 확인 필요",
+      "scope": "updates",
+      "context": "OTA install permission needed",
+      "maxChars": 48
+    },
+    "ota_msg_permission_denied": {
+      "text": "설치 권한이 허용되지 않았어요",
+      "scope": "updates",
+      "context": "OTA install permission denied",
+      "maxChars": 56
+    },
+    "ota_err_file_missing": {
+      "text": "업데이트 파일이 없어 다시 확인해야 해요",
+      "scope": "updates",
+      "context": "OTA APK file missing",
+      "maxChars": 64
+    },
+    "ota_err_apk_verify": {
+      "text": "APK 파일 검증 실패",
+      "scope": "updates",
+      "context": "OTA APK hash mismatch",
+      "maxChars": 44
+    },
+    "ota_err_no_confirm_screen": {
+      "text": "설치 확인 화면이 없어요",
+      "scope": "updates",
+      "context": "OTA missing confirmation intent",
+      "maxChars": 48
+    },
+    "ota_msg_os_confirm_needed": {
+      "text": "운영체제 설치 확인 필요",
+      "scope": "updates",
+      "context": "OTA OS confirmation required",
+      "maxChars": 48
+    },
+    "ota_msg_version_reply_waiting": {
+      "text": "실제 설치 버전 응답 대기",
+      "scope": "updates",
+      "context": "OTA waiting version verification",
+      "maxChars": 48
+    },
+    "ota_err_cancelled_or_failed": {
+      "text": "설치가 취소되거나 실패했어요",
+      "scope": "updates",
+      "context": "OTA install cancelled or failed",
+      "maxChars": 56
+    },
+    "ota_err_wrong_device_url": {
+      "text": "기기에 맞지 않는 업데이트 주소예요",
+      "scope": "updates",
+      "context": "OTA APK URL mismatch for device",
+      "maxChars": 60
+    },
+    "ota_msg_up_to_date_checked": {
+      "text": "최신 버전 확인",
+      "scope": "updates",
+      "context": "OTA up to date checked",
+      "maxChars": 32
+    },
+    "ota_msg_downloading": {
+      "text": "다운로드 중",
+      "scope": "updates",
+      "context": "OTA downloading status",
+      "maxChars": 28
+    },
+    "ota_err_file_too_large": {
+      "text": "업데이트 파일이 너무 커요",
+      "scope": "updates",
+      "context": "OTA APK file exceeds size limit",
+      "maxChars": 48
+    },
+    "ota_err_wrong_app_version": {
+      "text": "앱 종류·버전이 맞지 않아요",
+      "scope": "updates",
+      "context": "OTA archive package or role mismatch",
+      "maxChars": 52
+    },
+    "ota_err_save_failed": {
+      "text": "업데이트 파일 저장 실패",
+      "scope": "updates",
+      "context": "OTA file rename failed",
+      "maxChars": 48
+    },
+    "ota_msg_preparing_install": {
+      "text": "설치 준비 중",
+      "scope": "updates",
+      "context": "OTA staging install session",
+      "maxChars": 32
+    },
+    "ota_msg_download_verified": {
+      "text": "다운로드·파일 검증 완료",
+      "scope": "updates",
+      "context": "OTA download verified",
+      "maxChars": 48
+    },
+    "ota_err_server_status": {
+      "text": "업데이트 서버 응답 %1$d",
+      "scope": "updates",
+      "context": "OTA HTTP non-200 response",
+      "maxChars": 44
+    },
+    "notif_action_rest_less": {
+      "text": "−30초",
+      "scope": "phone",
+      "context": "Notification action minus 30s",
+      "maxChars": 14
+    },
+    "notif_action_rest_more": {
+      "text": "+30초",
+      "scope": "phone",
+      "context": "Notification action plus 30s",
+      "maxChars": 14
+    },
+    "notif_action_start_now": {
+      "text": "바로 시작",
+      "scope": "phone",
+      "context": "Notification action skip rest",
+      "maxChars": 18
+    },
+    "notif_action_rep_less": {
+      "text": "−1회",
+      "scope": "phone",
+      "context": "Notification action minus 1 rep",
+      "maxChars": 14
+    },
+    "notif_action_rep_more": {
+      "text": "+1회",
+      "scope": "phone",
+      "context": "Notification action plus 1 rep",
+      "maxChars": 14
+    },
+    "notif_action_pause": {
+      "text": "일시정지",
+      "scope": "phone",
+      "context": "Notification action pause",
+      "maxChars": 16
+    },
+    "notif_action_resume": {
+      "text": "재개",
+      "scope": "phone",
+      "context": "Notification action resume",
+      "maxChars": 16
+    },
+    "notif_break_prep": {
+      "text": "준비",
+      "scope": "phone",
+      "context": "Notification prep break label",
+      "maxChars": 16
+    },
+    "notif_break_rest": {
+      "text": "휴식",
+      "scope": "phone",
+      "context": "Notification rest break label",
+      "maxChars": 16
+    },
+    "notif_reps_unentered": {
+      "text": "횟수 미입력",
+      "scope": "phone",
+      "context": "Notification reps not entered",
+      "maxChars": 24
+    },
+    "notif_reps_count": {
+      "text": "%1$d회",
+      "scope": "phone",
+      "context": "Notification completed/target reps",
+      "maxChars": 16
+    },
+    "notif_set_fraction": {
+      "text": "%1$d/%2$d세트",
+      "scope": "phone",
+      "context": "Notification set index over total",
+      "maxChars": 20
+    },
+    "notif_title_set": {
+      "text": "%1$s %2$s · %3$s",
+      "scope": "phone",
+      "context": "Notification active set title",
+      "maxChars": 64
+    },
+    "notif_title_set_reps": {
+      "text": "%1$d/%2$d회",
+      "scope": "phone",
+      "context": "Notification current/target reps chip",
+      "maxChars": 20
+    },
+    "notif_title_rest_done": {
+      "text": "%1$s %2$s 끝 · %3$s",
+      "scope": "phone",
+      "context": "Notification rest title after finished set",
+      "maxChars": 64
+    },
+    "notif_title_rest_break": {
+      "text": "%1$s %2$s · %3$s",
+      "scope": "phone",
+      "context": "Notification rest title without finished set",
+      "maxChars": 64
+    },
+    "notif_next_set": {
+      "text": "다음 %1$s%2$d세트 %3$s",
+      "scope": "phone",
+      "context": "Notification next set line during rest",
+      "maxChars": 64
+    },
+    "notif_rest_end_finishes": {
+      "text": "휴식이 끝나면 운동 완료",
+      "scope": "phone",
+      "context": "Notification rest finishes workout",
+      "maxChars": 48
+    },
+    "notif_state_paused": {
+      "text": "일시정지",
+      "scope": "phone",
+      "context": "Notification workout paused state",
+      "maxChars": 20
+    },
+    "notif_state_hold": {
+      "text": "시간 운동",
+      "scope": "phone",
+      "context": "Notification hold exercise state",
+      "maxChars": 24
+    },
+    "notif_state_manual": {
+      "text": "수동 입력",
+      "scope": "phone",
+      "context": "Notification manual entry state",
+      "maxChars": 24
+    },
+    "notif_state_watch_counting": {
+      "text": "워치가 세는 중",
+      "scope": "phone",
+      "context": "Notification watch counting state",
+      "maxChars": 28
+    },
+    "notif_paused_rest_line": {
+      "text": "%1$s 일시정지 · %2$s",
+      "scope": "phone",
+      "context": "Notification paused rest line",
+      "maxChars": 72
+    },
+    "notif_workout_channel_name": {
+      "text": "워치코치 운동 세션",
+      "scope": "phone",
+      "context": "Foreground workout notification channel",
+      "maxChars": 40
+    },
+    "notif_workout_keeping_watch_connected": {
+      "text": "워치 연결 상태를 유지하는 중",
+      "scope": "phone",
+      "context": "Foreground service default text",
+      "maxChars": 48
+    },
+    "wear_capture_load_failed": {
+      "text": "워치 기록을 불러오지 못했습니다. 연결 후 다시 시도해 주세요",
+      "scope": "phone",
+      "context": "Cached watch capture read failure",
+      "maxChars": 80
+    },
+    "capture_only_prep_recorded": {
+      "text": "준비만 기록됨 · 실제 횟수 입력 필요",
+      "scope": "phone",
+      "context": "Tracking status when only prep recorded",
+      "maxChars": 56
     }
   },
   "plurals": {

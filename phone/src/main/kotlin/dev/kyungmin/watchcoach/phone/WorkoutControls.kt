@@ -83,7 +83,7 @@ internal class WorkoutLiveCount(context: Context) {
 }
 
 internal class WorkoutControls(
-    context: Context,
+    private val context: Context,
     send: (String, String) -> Unit = { path, payload -> PhoneWorkoutService.send(context, path, payload) },
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
@@ -99,7 +99,7 @@ internal class WorkoutControls(
     }
 
     fun dispatch(action: WorkoutNotificationAction, key: String) {
-        val state = state()?.takeIf { it.key == key && action in it.notification()?.actions.orEmpty() } ?: return
+        val state = state()?.takeIf { it.key == key && action in it.notification(context)?.actions.orEmpty() } ?: return
         val sessionId = state.workout.sessionId
         val now = clock()
         when (action) {
@@ -135,7 +135,8 @@ internal class WorkoutNotificationReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = WorkoutNotificationAction.entries.firstOrNull { it.name == intent.action } ?: return
         val key = intent.identifier ?: return
-        runCatching { WorkoutControls(context).dispatch(action, key) }
+        val localized = AppLanguage.wrap(context)
+        runCatching { WorkoutControls(localized).dispatch(action, key) }
             .onFailure { Log.w("WatchCoachEvent", "notification action failed", it) }
         PhoneWorkoutService.publishSessionChanged(context)
     }

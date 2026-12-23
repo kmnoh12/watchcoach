@@ -559,6 +559,7 @@ class MenuActions(
 @Composable
 fun MenuScreen(version: String, actions: MenuActions, wearing: dev.kyungmin.watchcoach.phone.WorkoutWearingSelection? = null, notice: OtaNotice? = null,
     onNoticeShown: () -> Unit = {}) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var state by remember { mutableStateOf(UpdateUi("최신 버전 확인", false)) }
     DisposableEffect(actions.observeUpdate) {
         val unsubscribe = actions.observeUpdate?.invoke { state = it }
@@ -583,8 +584,8 @@ fun MenuScreen(version: String, actions: MenuActions, wearing: dev.kyungmin.watc
                     // The button answers at once; the coordinator's own states replace this a moment later.
                     state = UpdateUi(card.headline, true, true, card.copy(headline = "업데이트하는 중", action = OtaAction.WORKING, actionLabel = "설치 중"))
                     val refusal = actions.install()
-                    if (refusal == OtaMessages.NOTHING_TO_INSTALL || refusal == OtaMessages.CHECK_FIRST)
-                        state = UpdateUi(refusal, false, false, card.copy(headline = refusal, action = OtaAction.CHECK, actionLabel = "업데이트 확인"))
+                    if (OtaMessages.isRefusal(context, refusal))
+                        state = UpdateUi(refusal!!, false, false, card.copy(headline = refusal, action = OtaAction.CHECK, actionLabel = "업데이트 확인"))
                 }
                 else -> {
                     state = UpdateUi("업데이트 확인 중", false, busy = true)

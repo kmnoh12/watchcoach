@@ -55,26 +55,26 @@ class OtaFlowTest {
 
     @Test fun theCardKeepsTwoRowsAndOneButtonWhateverTheState() {
         // The watch finished first and waits for its own confirmation; a phone that became ready later can still install.
-        val watchFirst = OtaPresentation.card(state(OtaPhase.READY), state(OtaPhase.USER_ACTION_REQUIRED), true, true, OtaStage.NONE, 0)
+        val watchFirst = OtaPresentation.card(app, state(OtaPhase.READY), state(OtaPhase.USER_ACTION_REQUIRED), true, true, OtaStage.NONE, 0)
         assertEquals(OtaAction.INSTALL, watchFirst.action)
-        val watchInstalling = OtaPresentation.card(state(OtaPhase.READY), state(OtaPhase.INSTALLING), true, false, OtaStage.NONE, 0)
+        val watchInstalling = OtaPresentation.card(app, state(OtaPhase.READY), state(OtaPhase.INSTALLING), true, false, OtaStage.NONE, 0)
         assertEquals(OtaAction.INSTALL, watchInstalling.action)
-        val ready = OtaPresentation.card(state(OtaPhase.READY), state(OtaPhase.READY), true, false, OtaStage.NONE, 0)
+        val ready = OtaPresentation.card(app, state(OtaPhase.READY), state(OtaPhase.READY), true, false, OtaStage.NONE, 0)
         assertEquals(OtaAction.INSTALL, ready.action); assertEquals("설치", ready.actionLabel)
         assertEquals("폰", ready.phone.device); assertEquals("워치", ready.watch!!.device)
         assertTrue(ready.headline.contains("v6"))
-        val asking = OtaPresentation.card(state(OtaPhase.READY), state(OtaPhase.READY), true, true, OtaStage.PEER, 0)
+        val asking = OtaPresentation.card(app, state(OtaPhase.READY), state(OtaPhase.READY), true, true, OtaStage.PEER, 0)
         assertEquals(OtaAction.WORKING, asking.action); assertEquals("설치 중", asking.actionLabel)
         assertEquals("설치 요청 중", asking.watch!!.text)
-        val running = OtaPresentation.card(state(OtaPhase.INSTALLING), state(OtaPhase.READY), true, false, OtaStage.RUN, 40)
+        val running = OtaPresentation.card(app, state(OtaPhase.INSTALLING), state(OtaPhase.READY), true, false, OtaStage.RUN, 40)
         assertEquals(0.4f, running.phone.progress!!, 0.001f)
-        val os = OtaPresentation.card(state(OtaPhase.USER_ACTION_REQUIRED), null, false, false, OtaStage.OS, 0)
+        val os = OtaPresentation.card(app, state(OtaPhase.USER_ACTION_REQUIRED), null, false, false, OtaStage.OS, 0)
         assertNull(os.watch); assertEquals("설치 확인", os.phone.text); assertEquals(OtaAction.WORKING, os.action)
-        val downloading = OtaPresentation.card(state(OtaPhase.DOWNLOADING, progress = 30), null, false, false, OtaStage.NONE, 0)
+        val downloading = OtaPresentation.card(app, state(OtaPhase.DOWNLOADING, progress = 30), null, false, false, OtaStage.NONE, 0)
         assertEquals("확인 중", downloading.actionLabel); assertEquals(0.3f, downloading.phone.progress!!, 0.001f)
-        val failed = OtaPresentation.card(state(OtaPhase.FAILED, message = "x"), null, false, false, OtaStage.NONE, 0)
+        val failed = OtaPresentation.card(app, state(OtaPhase.FAILED, message = "x"), null, false, false, OtaStage.NONE, 0)
         assertEquals(OtaAction.RETRY, failed.action)
-        val upToDate = OtaPresentation.card(state(OtaPhase.UP_TO_DATE), state(OtaPhase.UP_TO_DATE), true, false, OtaStage.NONE, 0)
+        val upToDate = OtaPresentation.card(app, state(OtaPhase.UP_TO_DATE), state(OtaPhase.UP_TO_DATE), true, false, OtaStage.NONE, 0)
         assertEquals(OtaAction.CHECK, upToDate.action); assertEquals("최신 버전이에요", upToDate.headline)
     }
 
@@ -200,7 +200,7 @@ class OtaFlowTest {
     }
 
     @Test fun readyPhoneCanInstallWhileTheWatchIsStillDownloading() {
-        val card = OtaPresentation.card(state(OtaPhase.READY), state(OtaPhase.DOWNLOADING, progress = 20),
+        val card = OtaPresentation.card(app, state(OtaPhase.READY), state(OtaPhase.DOWNLOADING, progress = 20),
             true, false, OtaStage.NONE, 0)
         assertEquals(OtaAction.INSTALL, card.action)
     }

@@ -30,9 +30,12 @@ private val snapshot = WorkoutSnapshot(
 )
 private val rest = snapshot.copy(phase = WorkoutPhase.RESTING, restEndAtMs = 80_000L)
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class WorkoutNotificationTest {
+    private val app get() = RuntimeEnvironment.getApplication()
     private fun content(state: WorkoutSnapshot = snapshot, pounds: Set<String> = emptySet(), reps: Int = 7) =
-        WorkoutControlState.from(state, pounds, reps).notification()!!
+        WorkoutControlState.from(state, pounds, reps).notification(app)!!
 
     @Test fun restShowsPreviousSetNextTargetAndSystemDeadline() {
         val model = content(rest)
@@ -41,7 +44,7 @@ class WorkoutNotificationTest {
         assertEquals(80_000L, model.deadline)
         assertEquals(listOf(100, 100, 100, 100), model.segments)
         assertEquals(300, model.progress)
-        assertEquals(listOf("−30초", "+30초", "바로 시작"), model.actions.map { it.label })
+        assertEquals(listOf("−30초", "+30초", "바로 시작"), model.actions.map { it.label(app) })
     }
 
     @Test fun setShowsCurrentRepsAndSegmentProgress() {
@@ -51,7 +54,7 @@ class WorkoutNotificationTest {
         assertNull(model.deadline)
         assertEquals(listOf(100, 100, 100, 100), model.segments)
         assertEquals(370, model.progress)
-        assertEquals(listOf("−1회", "+1회", "일시정지"), model.actions.map { it.label })
+        assertEquals(listOf("−1회", "+1회", "일시정지"), model.actions.map { it.label(app) })
         assertEquals(400, content(reps = 12).progress)
     }
 
@@ -62,7 +65,7 @@ class WorkoutNotificationTest {
         assertNull(model.deadline)
         assertEquals(listOf(100, 100, 100, 100), model.segments)
         assertEquals(370, model.progress)
-        assertEquals(listOf("재개", "+1회", "−1회"), model.actions.map { it.label })
+        assertEquals(listOf("재개", "+1회", "−1회"), model.actions.map { it.label(app) })
     }
 
     @Test fun pausedRestNeverStartsAChronometerAndShowsLastSet() {
@@ -71,7 +74,7 @@ class WorkoutNotificationTest {
         assertEquals("휴식 일시정지 · 다음 4세트 60kg × 10", model.text)
         assertNull(model.deadline)
         assertEquals(300, model.progress)
-        assertEquals(listOf("재개", "+1회", "−1회"), model.actions.map { it.label })
+        assertEquals(listOf("재개", "+1회", "−1회"), model.actions.map { it.label(app) })
     }
 
     @Test fun poundsUseTheUnitOfTheSetBeingDescribed() {
@@ -183,7 +186,7 @@ class WorkoutNotificationControlsTest {
     @Test
     @Config(sdk = [29, 35])
     fun preAndroid16BuildsAnOngoingRestNotificationWithAllActions() {
-        val data = WorkoutControlState.from(rest, emptySet(), null).notification()!!
+        val data = WorkoutControlState.from(rest, emptySet(), null).notification(app)!!
         val notification = NotificationCompat.Builder(app, "workout")
             .setSmallIcon(android.R.drawable.ic_media_play).setOngoing(true)
             .setContentIntent(openAppPendingIntent(app)).applyWorkoutContent(app, data).build()
@@ -195,7 +198,7 @@ class WorkoutNotificationControlsTest {
         assertEquals(80_000L, notification.`when`)
         assertTrue(notification.extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN))
         assertTrue(notification.flags and Notification.FLAG_ONGOING_EVENT != 0)
-        assertEquals(data.actions.map { it.label }, notification.actions.map { it.title.toString() })
+        assertEquals(data.actions.map { it.label(app) }, notification.actions.map { it.title.toString() })
         assertEquals(data.progress, notification.extras.getInt(Notification.EXTRA_PROGRESS))
     }
 }

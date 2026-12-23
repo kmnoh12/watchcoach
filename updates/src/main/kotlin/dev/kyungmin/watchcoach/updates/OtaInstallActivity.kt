@@ -16,6 +16,9 @@ class OtaInstallActivity : Activity() {
     private var id = ""
     private var permissionOpened = false
     private var preparing = false
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(OtaLocale.wrap(newBase))
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         coordinator = OtaCoordinator.get(this)
@@ -25,7 +28,7 @@ class OtaInstallActivity : Activity() {
         current = WeakReference(this)
         if (!packageManager.canRequestPackageInstalls() && !permissionOpened) {
             permissionOpened = true
-            coordinator.change(id) { it.copy(phase = OtaPhase.USER_ACTION_REQUIRED, message = "앱 설치 권한 확인 필요") }
+            coordinator.change(id) { it.copy(phase = OtaPhase.USER_ACTION_REQUIRED, message = getString(R.string.ota_msg_permission_needed)) }
             startActivityForResult(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                 android.net.Uri.parse("package:$packageName")), 7310)
         }
@@ -39,7 +42,7 @@ class OtaInstallActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == 7310 && !packageManager.canRequestPackageInstalls()) {
-            coordinator.change(id) { it.copy(phase = OtaPhase.FAILED, message = "설치 권한이 허용되지 않았어요") }
+            coordinator.change(id) { it.copy(phase = OtaPhase.FAILED, message = getString(R.string.ota_msg_permission_denied)) }
             finish()
         }
     }
@@ -51,7 +54,7 @@ class OtaInstallActivity : Activity() {
             runCatching {
                 val state = requireNotNull(coordinator.store.local()?.takeIf { it.id == id })
                 if (coordinator.store.stage() == OtaStage.NONE) coordinator.store.setStage(OtaStage.COMMIT)
-                coordinator.change(id) { it.copy(phase = OtaPhase.INSTALLING, message = "운영체제 설치 확인 대기") }
+                coordinator.change(id) { it.copy(phase = OtaPhase.INSTALLING, message = getString(R.string.ota_msg_os_confirm_waiting)) }
                 coordinator.store.setStage(OtaStage.RUN)
                 OtaInstaller.commit(this, coordinator.store, state)
                 runOnUiThread { finish() }

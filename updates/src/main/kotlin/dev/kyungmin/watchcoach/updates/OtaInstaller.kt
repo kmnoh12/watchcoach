@@ -39,8 +39,9 @@ internal object OtaInstaller {
         val installer = context.packageManager.packageInstaller
         var session = store.staged()?.takeIf { it.first == state.id && installer.getSessionInfo(it.second) != null }?.second
         if (session == null) {
-            val apk = store.apk(state.id); require(apk.isFile) { "업데이트 파일이 없어 다시 확인해야 해요" }
-            require(sha256(apk) == state.sha256) { "APK 파일 검증 실패" }
+            val ctx = OtaLocale.wrap(context)
+            val apk = store.apk(state.id); require(apk.isFile) { ctx.getString(R.string.ota_err_file_missing) }
+            require(sha256(apk) == state.sha256) { ctx.getString(R.string.ota_err_apk_verify) }
             session = createSession(context, apk)
         }
         store.clearStaged(); store.setSessionId(session)
