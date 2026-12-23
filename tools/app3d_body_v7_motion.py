@@ -401,6 +401,22 @@ def tate_press(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def stand_foot(rig, S, s, ankle, R):
+    """put a foot at `ankle` (f,3), its bones turned from rest by R (f,3,3); hip-knee solved for it"""
+    leg_to(rig, S, s, ankle)
+    for n in ("foot_", "ball_"):
+        j = rig.ni[n + s]
+        S[:, j] = np.eye(4)
+        S[:, j, :3, :3], S[:, j, :3, 3] = R, ankle - R @ rig.P[rig.ni["foot_" + s]]
+
+
+def idle_foot_down(rig, c, acts, P, S, info):
+    """the resting leg of the one-leg press stands on the floor; its foot used to hang where the sled had left it"""
+    F = len(S)
+    stand_foot(rig, S, "r", np.tile([-.31, -.13, rig.P[rig.ni["foot_r"]][2]], (F, 1)), np.tile(np.eye(3), (F, 1, 1)))
+    return P, S, info
+
+
 MOTIONS = {
     "pec_deck~m=reverse": start_late(.08),                                 # the arms start just clear of the chest pad
     "snatch": snatch_past_knees,
@@ -417,4 +433,5 @@ MOTIONS = {
     "leg_extension": leg_extension,
     "torso_rotation_machine": torso_rotation,
     "pulldown_machine~m=plate": front_pulldown_plate,
+    "single_leg_press": idle_foot_down,
 }
