@@ -51,7 +51,7 @@ class BodyLoadTest {
     fun recoveryCurveHoldsADayThenEasesOffAndDropsFasterTowardsTheEnd() {
         fun left(part: String, hours: Int) = BodyLoad.recoveryLeft(part, hours.toDouble())
         // Chest and back (4 days).
-        for (part in listOf("가슴", "등")) {
+        for (part in listOf("가슴", "광배근", "대원근", "기립근")) {
             assertEquals(1.0, left(part, 0), 1e-9); assertEquals(1.0, left(part, 24), 1e-9)
             assertEquals(0.8, left(part, 48), 1e-9); assertEquals(0.5, left(part, 72), 1e-9)
             assertEquals(0.0, left(part, 96), 1e-9)
@@ -75,10 +75,10 @@ class BodyLoadTest {
 
     @Test
     fun aSeventeenSetBackDayStaysFullForADayThenFades() {
-        val weights = { id: String -> if (id == "row") mapOf("등" to 1.0) else null }
+        val weights = { id: String -> if (id == "row") mapOf("광배근" to 1.0) else null }
         val start = 1_800_000_000_000L
         val row = log("row", 100, 17).copy(startedAtMs = start)
-        fun at(hours: Int) = BodyLoad.fatigueByPartAt(listOf(row), weights, start + hours * 3_600_000L)["등"]
+        fun at(hours: Int) = BodyLoad.fatigueByPartAt(listOf(row), weights, start + hours * 3_600_000L)["광배근"]
         assertEquals(1.0, at(0)); assertEquals(1.0, at(24))
         assertEquals(17 * 0.8 / 15, at(48)!!, 1e-9)
         assertEquals(17 * 0.5 / 15, at(72)!!, 1e-9)
@@ -104,35 +104,38 @@ class BodyLoadTest {
     @Test
     fun shoulderIsSplitByHeadAndPressesAlsoHitTheSide() {
         assertEquals(mapOf("측면어깨" to 1.0), BodyLoad.partWeights("어깨", "lateral_raise"))
-        assertEquals(mapOf("후면어깨" to 1.0), BodyLoad.partWeights("어깨", "rear_delt"))
+        assertEquals(mapOf("후면어깨" to 1.0, "중앙승모" to 0.4), BodyLoad.partWeights("어깨", "rear_delt"))
+        assertEquals(mapOf("후면어깨" to 1.0), BodyLoad.partWeights("어깨", "rotation", "external_rotation"))
         assertEquals(mapOf("전면어깨" to 1.0, "측면어깨" to 0.2, "삼두" to 0.4), BodyLoad.partWeights("어깨", "shoulder_press"))
-        assertEquals(mapOf("승모" to 1.0), BodyLoad.partWeights("어깨", "shrug"))
-        assertEquals(mapOf("후면어깨" to 1.0, "승모" to 0.4), BodyLoad.partWeights("어깨", "rear_delt", "face_pull"))
-        assertEquals(mapOf("측면어깨" to 1.0, "승모" to 0.5), BodyLoad.partWeights("어깨", "row"))
+        assertEquals(mapOf("상부승모" to 1.0), BodyLoad.partWeights("어깨", "shrug"))
+        assertEquals(mapOf("후면어깨" to 1.0, "중앙승모" to 0.4), BodyLoad.partWeights("어깨", "rear_delt", "face_pull"))
+        assertEquals(mapOf("측면어깨" to 1.0, "상부승모" to 0.5), BodyLoad.partWeights("어깨", "row"))
         assertEquals(mapOf("가슴" to 1.0, "전면어깨" to 0.5, "삼두" to 0.5), BodyLoad.partWeights("가슴", "chest_press", "flat_bench"))
         assertEquals(mapOf("가슴" to 1.0, "전면어깨" to 0.8, "삼두" to 0.5), BodyLoad.partWeights("가슴", "chest_press", "incline_dumbbell_bench_press"))
         assertEquals(mapOf("가슴" to 1.0, "전면어깨" to 0.2, "삼두" to 0.5), BodyLoad.partWeights("가슴", "chest_press", "decline_machine_chest_press"))
         assertEquals(mapOf("가슴" to 1.0, "삼두" to 0.5, "전면어깨" to 0.5), BodyLoad.partWeights("가슴", "push_up", "push_up"))
         assertEquals(mapOf("삼두" to 1.0, "가슴" to 0.5, "전면어깨" to 0.3), BodyLoad.partWeights("삼두", "chest_press", "close_grip_bench_press"))
-        assertEquals(mapOf("등" to 1.0, "가슴" to 0.4), BodyLoad.partWeights("등", "pullover"))
-        assertEquals(mapOf("가슴" to 0.7, "등" to 0.5), BodyLoad.partWeights("가슴", "pullover"))
+        assertEquals(mapOf("광배근" to 1.0, "대원근" to 0.9, "가슴" to 0.4), BodyLoad.partWeights("등", "pullover"))
+        assertEquals(mapOf("가슴" to 0.7, "광배근" to 0.5, "대원근" to 0.45), BodyLoad.partWeights("가슴", "pullover"))
         assertEquals(mapOf("가슴" to 1.0, "삼두" to 0.8, "전면어깨" to 0.5), BodyLoad.partWeights("삼두", "dip"))
         assertEquals(mapOf("가슴" to 1.0), BodyLoad.partWeights("가슴", "chest_fly", "incline_dumbbell_fly"))
         assertEquals(mapOf("코어" to 1.0), BodyLoad.partWeights("코어", "sit_up"))
         assertEquals(mapOf("전완" to 1.0), BodyLoad.partWeights("전완", "forearm"))
-        assertEquals(mapOf("등" to 1.0, "이두" to 0.6, "후면어깨" to 0.4, "승모" to 0.5), BodyLoad.partWeights("등", "row"))
-        assertEquals(mapOf("등" to 1.0, "햄스트링" to 0.4, "둔근" to 0.4, "승모" to 0.3), BodyLoad.partWeights("등", "hinge"))
-        assertEquals(mapOf("대퇴사두" to 0.4, "둔근" to 0.4, "등" to 0.6, "전면어깨" to 0.5, "코어" to 0.4), BodyLoad.partWeights("전신", "full_body"))
+        assertEquals(mapOf("광배근" to 1.0, "대원근" to 0.9, "중앙승모" to 0.6, "이두" to 0.6, "후면어깨" to 0.5, "상부승모" to 0.25), BodyLoad.partWeights("등", "row"))
+        assertEquals(mapOf("광배근" to 1.0, "대원근" to 0.9, "이두" to 0.6, "후면어깨" to 0.4), BodyLoad.partWeights("등", "vertical_pull"))
+        assertEquals(mapOf("기립근" to 1.0, "햄스트링" to 0.4, "둔근" to 0.4, "상부승모" to 0.3), BodyLoad.partWeights("등", "hinge"))
+        assertEquals(mapOf("대퇴사두" to 0.4, "둔근" to 0.4, "기립근" to 0.4, "상부승모" to 0.2, "전면어깨" to 0.5, "코어" to 0.4), BodyLoad.partWeights("전신", "full_body"))
         assertEquals(mapOf("대퇴사두" to 1.0, "둔근" to 0.7, "내전근" to 0.5), BodyLoad.partWeights("하체", "squat", "barbell_squat"))
         assertEquals(mapOf("대퇴사두" to 1.0), BodyLoad.partWeights("하체", "leg_extension", "leg_extension"))
         assertEquals(mapOf("햄스트링" to 1.0), BodyLoad.partWeights("하체", "leg_curl", "lying_leg_curl"))
         assertEquals(mapOf("내전근" to 1.0), BodyLoad.partWeights("하체", "hip", "hip_adduction"))
         assertEquals(mapOf("둔근" to 1.0, "햄스트링" to 0.4), BodyLoad.partWeights("하체", "hip", "hip_thrust_barbell"))
-        assertEquals(mapOf("햄스트링" to 1.0, "둔근" to 0.8, "등" to 0.3), BodyLoad.partWeights("하체", "hinge", "romanian_deadlift_barbell"))
+        assertEquals(mapOf("햄스트링" to 1.0, "둔근" to 0.8, "기립근" to 0.3), BodyLoad.partWeights("하체", "hinge", "romanian_deadlift_barbell"))
         assertEquals(mapOf("종아리" to 1.0), BodyLoad.partWeights("하체", "calf", "standing_calf_raise"))
         // Every part a weight names has a recovery time, so none is dropped from the fatigue map.
         assertEquals(true, BodyLoad.LEG_PARTS.all { it in BodyLoad.RECOVERY_DAYS })
         assertEquals(true, BodyLoad.LEG_PARTS.all { StatsAnalytics.muscleGroup(it) == "하체" })
+        assertEquals(true, BodyLoad.BACK_PARTS.all { it in BodyLoad.RECOVERY_DAYS && StatsAnalytics.muscleGroup(it) == "등" })
     }
 
     @Test fun arbitraryTimeExcludesFutureSessionsAndDecaysWithinADay() {
@@ -158,18 +161,37 @@ class BodyLoadTest {
     @Test
     fun `the strongest part is the muscle that moves the load`() {
         fun main(body: String, pattern: String, id: String) = BodyLoad.partWeights(body, pattern, id).maxByOrNull { it.value }!!.key
-        for (id in listOf("straight_arm_pulldown", "cable_pullover", "machine_pullover")) assertEquals("등", main("등", "pullover", id))
+        for (id in listOf("straight_arm_pulldown", "cable_pullover", "machine_pullover")) assertEquals("광배근", main("등", "pullover", id))
         assertEquals("삼두", main("삼두", "dip", "machine_dip"))
         assertEquals("대퇴사두", main("전신", "full_body", "thruster"))
-        assertEquals(null, BodyLoad.partWeights("전신", "full_body", "thruster")["등"])
+        assertEquals(emptySet(), BodyLoad.partWeights("전신", "full_body", "thruster").keys intersect BodyLoad.BACK_PARTS.toSet())
         assertEquals("둔근", main("전신", "hinge", "kettlebell_swing"))
         assertEquals("햄스트링", main("등", "hinge", "good_morning"))
-        assertEquals("등", main("등", "hinge", "hyperextension"))
+        assertEquals("기립근", main("등", "hinge", "hyperextension"))
         assertEquals("후면어깨", main("어깨", "shoulder_press", "cuban_press"))
         for (id in listOf("reverse_curl", "dumbbell_reverse_curl")) assertEquals("전완", main("이두", "curl", id))
         for (id in listOf("hammer_curl", "incline_hammer_curl", "rope_hammer_curl", "cross_body_hammer_curl", "zottman_curl"))
             assertEquals(mapOf("이두" to 1.0, "전완" to 0.6), BodyLoad.partWeights("이두", "curl", id))
         assertEquals(mapOf("이두" to 1.0), BodyLoad.partWeights("이두", "curl", "dumbbell_curl"))
+    }
+
+    /** The credits from when the back was one part plus the trapezius: splitting it for the paint must not move them. */
+    @Test
+    fun `splitting the back leaves the sets per stats group as they were`() {
+        fun groups(body: String, pattern: String, id: String = "") = BodyLoad.groupWeights(body, pattern, id).mapValues { Math.round(it.value * 100) / 100.0 }
+        assertEquals(mapOf("등" to 1.0, "팔" to 0.6, "어깨" to 0.4), groups("등", "row"))
+        assertEquals(mapOf("등" to 1.0, "팔" to 0.6, "어깨" to 0.4), groups("등", "vertical_pull"))
+        assertEquals(mapOf("등" to 1.0, "가슴" to 0.4), groups("등", "pullover"))
+        assertEquals(mapOf("가슴" to 0.7, "등" to 0.5), groups("가슴", "pullover"))
+        assertEquals(mapOf("등" to 1.0, "하체" to 0.8), groups("등", "hinge", "rack_pull"))
+        assertEquals(mapOf("하체" to 1.0, "등" to 0.7), groups("등", "hinge", "good_morning"))
+        assertEquals(mapOf("하체" to 1.0, "등" to 0.8), groups("하체", "hinge", "conventional_deadlift"))
+        assertEquals(mapOf("하체" to 1.0, "등" to 0.3), groups("하체", "hinge", "romanian_deadlift_barbell"))
+        assertEquals(mapOf("하체" to 0.8, "등" to 0.6, "어깨" to 0.5, "코어" to 0.4), groups("전신", "full_body", "power_clean"))
+        assertEquals(mapOf("어깨" to 1.0), groups("어깨", "rear_delt", "machine_reverse_fly"))
+        assertEquals(mapOf("어깨" to 1.0, "등" to 0.4), groups("어깨", "rear_delt", "face_pull"))
+        assertEquals(mapOf("어깨" to 1.0, "등" to 0.5), groups("어깨", "row"))
+        assertEquals(mapOf("등" to 1.0), groups("어깨", "shrug"))
     }
 
     @Test
