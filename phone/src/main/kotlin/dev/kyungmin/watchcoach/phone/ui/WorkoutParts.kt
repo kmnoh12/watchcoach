@@ -117,19 +117,18 @@ fun CheckCell(checked: Boolean, modifier: Modifier = Modifier, highlighted: Bool
 @Composable
 fun PageDots(names: List<String>, current: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        // Every dot owns an equal cell that is far larger than what is drawn, so a fingertip can hit it.
-        val cell = (maxWidth / names.size.coerceAtLeast(1)).coerceAtMost(26.dp)
-        // Centred in its cell; pull the row left so the first dot still lines up with the title above.
-        Row(Modifier.offset(x = -((cell - 16.dp) / 2).coerceAtLeast(0.dp))) {
+        // The dots stay close together; the space around each one (up to 4dp a side, 26dp tall) belongs to its button.
+        val gap = ((maxWidth - 16.dp - 5.dp * (names.size - 1)) / (2 * names.size.coerceAtLeast(1))).coerceIn(1.dp, 4.dp)
+        Row(Modifier.offset(x = -gap)) {
             names.forEachIndexed { i, name ->
-                val width by animateDpAsState(if (i == current) minOf(16.dp, cell - 2.dp) else 6.dp, tween(Motion.PAGE_MS, easing = Motion.UiEasing), label = "dot")
+                val width by animateDpAsState(if (i == current) 16.dp else 5.dp, tween(Motion.PAGE_MS, easing = Motion.UiEasing), label = "dot")
                 val color by animateColorAsState(if (i == current) KColors.Sage else KColors.Faint, Motion.ui(), label = "dotColor")
                 Box(
-                    Modifier.width(cell).height(26.dp)
+                    Modifier.width(width + gap * 2).height(26.dp)
                         .semantics { contentDescription = "${i + 1}번째 운동 $name"; selected = i == current }
                         .tapClickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(i) },
                     contentAlignment = Alignment.Center,
-                ) { Box(Modifier.width(width).height(6.dp).clip(RoundedCornerShape(3.dp)).background(color)) }
+                ) { Box(Modifier.width(width).height(5.dp).clip(RoundedCornerShape(3.dp)).background(color)) }
             }
         }
     }

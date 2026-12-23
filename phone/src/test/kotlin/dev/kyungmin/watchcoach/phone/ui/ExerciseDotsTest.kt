@@ -78,10 +78,12 @@ class ExerciseDotsTest {
         assertEquals(listOf(2), settled)
     }
 
-    @Test fun sevenDotsAreWideEnoughForAFingertip() {
+    @Test fun theDotsStayCloseTogetherWithNoDeadSpaceBetweenThem() {
         show()
-        val b = dot(4).getBoundsInRoot()
-        assertTrue("$b", b.right - b.left >= 20.dp && b.bottom - b.top >= 24.dp)
+        val a = dot(4).getBoundsInRoot(); val b = dot(5).getBoundsInRoot()
+        assertEquals(a.right.value, b.left.value, 0.5f)
+        assertEquals(13f, (b.left - a.left).value, 0.5f)
+        assertTrue("$a", a.bottom - a.top >= 24.dp)
     }
 
     @Test @Config(qualifiers = "w320dp-h640dp-xxhdpi") fun twelveExercisesStillFitASmallPhone() {
