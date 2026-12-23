@@ -109,11 +109,8 @@ abstract class ScreenSizeMatrixBase {
     @Test
     fun library() = shot("library") {
         val context = androidx.compose.ui.platform.LocalContext.current
-        val entries = WorkoutData.catalog.map { item ->
-            val (order, title) = dev.kyungmin.watchcoach.core.ExerciseTaxonomy.section(item.bodyCategory, item.pattern)
-            LibraryEntry(item, order, title, dev.kyungmin.watchcoach.core.ExerciseTaxonomy.bodyRank(item.bodyCategory))
-        }
-        LibraryScreen(entries, setOf("pull_up", "lat_pull_down"), LibraryActions({}, {}, {}), FavoriteUi(setOf("machine_fly", "dumbbell_pullover")) {}) { android.view.View(context) }
+        LibraryScreen(WorkoutData.catalog, LibraryActions({}, {}, {}), dev.kyungmin.watchcoach.phone.LibraryHistory(mapOf("flat_bench" to "60kg × 12")),
+            mapOf("incline_bench" to 1), FavoriteUi(setOf("machine_fly")) {}) { dev.kyungmin.watchcoach.phone.ExercisePreviewView(context, it.id) }
     }
 
 

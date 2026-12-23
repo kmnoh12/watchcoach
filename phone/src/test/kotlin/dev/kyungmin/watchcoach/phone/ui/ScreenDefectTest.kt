@@ -100,17 +100,17 @@ class ScreenDefectTest {
         shot("rest-land")
     }
 
-    @Test fun theLibraryUnderlinesOneBodyTab() {
+    @Test fun theCalibrationPickerUnderlinesOneBodyTab() {
         val entries = WorkoutData.catalog.map { item ->
             val (order, title) = ExerciseTaxonomy.section(item.bodyCategory, item.pattern)
             LibraryEntry(item, order, title, ExerciseTaxonomy.bodyRank(item.bodyCategory))
         }
         compose.setContent {
             val context = LocalContext.current
-            LibraryScreen(entries, emptySet(), LibraryActions({}, {}, {})) { View(context) }
+            ExerciseBrowser(entries, {}, { View(context) })
         }
         compose.onAllNodesWithTag("tab-underline", useUnmergedTree = true).assertCountEquals(1)
-        shot("library")
+        shot("picker")
         compose.onAllNodesWithText("등").onFirst().performClick()
         compose.onAllNodesWithTag("tab-underline", useUnmergedTree = true).assertCountEquals(1)
     }
