@@ -1343,7 +1343,7 @@
  },
  "single_arm_cable_reverse_fly": {
   "yaw": 160,
-  "elev": 15,
+  "elev": 30,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.08,

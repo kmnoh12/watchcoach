@@ -1,3 +1,9 @@
+import com.android.build.api.artifact.SingleArtifact
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
 plugins {
     id("com.android.application")
     kotlin("android")
@@ -56,6 +62,130 @@ android {
                 "proguard-rules.pro",
             )
         }
+    }
+}
+
+// The APK gets a smaller copy of the 3D viewer bundle. src/main/assets/viewer3d is never touched: every tool keeps reading it.
+//  - human_v5/*.bin: WGP2 -> WGP3, positions on a 0.1 mm grid (max error 0.087 mm), stored so the APK's deflate packs them ~4x better.
+//    Format and reader: decodeMotion in tools/viewer3d/index.html.
+//  - data/<exercise>.json: numbers cut to 6 decimals (1 um), except "acts", which the viewer compares exactly.
+//  - files nothing loads (build reports, *_fit.json reports, unminified three.js) stay out.
+@CacheableTask
+abstract class CompactViewerAssets : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val input: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun run() {
+        val from = input.get().asFile
+        val into = output.get().asFile.apply { deleteRecursively(); mkdirs() }
+        val viewer = from.resolve("viewer3d")
+        val page = viewer.resolve("index.html")
+        // A bundle whose page predates the WGP3 reader keeps its WGP2 motion.
+        val readsCompact = page.isFile && "0x33504757" in page.readText()
+        if (page.isFile && !readsCompact) logger.warn("viewer3d/index.html cannot read WGP3: 3D motion is packed uncompacted")
+        val models = viewer.resolve("exercise_models.json").let { if (it.isFile) it.readText() else "" }
+        for (file in from.walkTopDown().filter { it.isFile }) {
+            val path = file.relativeTo(from).invariantSeparatorsPath
+            val target = into.resolve(path)
+            if (unused.matches(path)) {
+                check("\"${file.nameWithoutExtension}\"" !in models) { "$path is an exercise model; it cannot be dropped" }
+                continue
+            }
+            target.parentFile.mkdirs()
+            when {
+                readsCompact && motion.matches(path) -> target.writeBytes(compactMotion(file.readBytes(), path))
+                equipment.matches(path) && !path.endsWith("/wgm_manifest.json") -> target.writeText(shortNumbers(file.readText()))
+                else -> file.copyTo(target)
+            }
+        }
+    }
+
+    private fun compactMotion(source: ByteArray, path: String): ByteArray {
+        val bytes = ByteBuffer.wrap(source).order(ByteOrder.LITTLE_ENDIAN)
+        val magic = String(source, 0, 4, Charsets.US_ASCII)
+        if (magic == "WGP3") return source // already compact: never quantise twice
+        check(magic == "WGP2") { "$path: unknown motion format $magic" }
+        val frames = bytes.getInt(4)
+        val stride = bytes.getInt(8) * 3
+        val total = frames * stride
+        val offset = 40 + frames * 4
+        check(frames > 0 && source.size == offset + total * 2) { "$path: wrong size" }
+        val grid = 1e-4f
+        val scale = FloatArray(3) { bytes.getFloat(28 + it * 4) }
+        val absolute = IntArray(total)
+        val values = IntArray(total)
+        for (i in 0 until total) {
+            val delta = bytes.getShort(offset + i * 2).toInt()
+            absolute[i] = ((if (i >= stride) absolute[i - stride] else 0) + delta) and 0xffff
+        }
+        for (i in 0 until total) {
+            val value = Math.round(absolute[i] * scale[i % 3].toDouble() / grid.toDouble())
+            check(value in 0..0xffff) { "$path: motion spans more than 6.5 m" }
+            values[i] = value.toInt()
+        }
+        val result = source.copyOf()
+        val header = ByteBuffer.wrap(result).order(ByteOrder.LITTLE_ENDIAN)
+        result[3] = '3'.code.toByte()
+        for (axis in 0 until 3) header.putFloat(28 + axis * 4, grid)
+        var p = 0
+        fun put(residual: Int) {
+            val signed = residual.toShort().toInt()
+            val zigzag = (signed shl 1) xor (signed shr 31)
+            result[offset + p] = zigzag.toByte()
+            result[offset + total + p] = (zigzag shr 8).toByte()
+            p++
+        }
+        for (axis in 0 until 3) {
+            var previous = 0
+            for (i in axis until stride step 3) {
+                put(values[i] - previous)
+                previous = values[i]
+            }
+        }
+        for (axis in 0 until 3) for (i in axis until stride step 3) {
+            var previous = values[i]
+            var velocity = 0
+            for (frame in 1 until frames) {
+                val value = values[frame * stride + i]
+                put(value - previous - velocity)
+                velocity = value - previous
+                previous = value
+            }
+        }
+        return result
+    }
+
+    private fun shortNumbers(json: String): String {
+        val result = StringBuilder(json.length)
+        var copied = 0
+        for (match in longNumberOrActs.findAll(json)) {
+            if (match.value.startsWith('"')) continue // the whole "acts" array, left as written
+            result.append(json, copied, match.range.first)
+            result.append(BigDecimal(match.value).setScale(6, RoundingMode.HALF_EVEN).stripTrailingZeros().toPlainString())
+            copied = match.range.last + 1
+        }
+        return result.append(json, copied, json.length).toString()
+    }
+
+    private companion object {
+        val motion = Regex("""viewer3d/human_v5/[^/]+\.bin""")
+        val equipment = Regex("""viewer3d/data/[^/]+\.json""")
+        val unused = Regex("""viewer3d/(three/three\.(core|module)\.js|[^/]+_report\.json|data/[^/]+_fit(_\d+)?\.json)""")
+        val longNumberOrActs = Regex(""""acts"\s*:\s*\[[^\]]*]|-?\d+\.\d{7,}(?:[eE][-+]?\d+)?""")
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val compact = tasks.register<CompactViewerAssets>("compact${variant.name.replaceFirstChar { it.uppercase() }}ViewerAssets")
+        variant.artifacts.use(compact)
+            .wiredWithDirectories(CompactViewerAssets::input, CompactViewerAssets::output)
+            .toTransform(SingleArtifact.ASSETS)
     }
 }
 
