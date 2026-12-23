@@ -31,7 +31,7 @@ class BulkCompletionStalenessTest {
         store.advanceAfterRest(200_000).getOrThrow()
         val current = store.loadActive().getOrThrow()!!
         assertNotEquals(before, current)
-        assertTrue(bulkTargetsStillOpen(current, before.sessionId, identities))
+        assertTrue(bulkTargetsStillOpen(current, before, identities))
     }
 
     @Test fun aSetFinishedMeanwhileOrAnotherSessionStillRejects() {
@@ -40,9 +40,9 @@ class BulkCompletionStalenessTest {
             performedReps = emptyMap(), phase = WorkoutPhase.WORKING, restEndAtMs = 0, pausedRestRemainingMs = 0,
             paused = false, startedAtMs = 1, pausedSinceMs = 0, totalPausedMs = 0, lastSequence = 0,
             lastCompletedSetKey = null, captureStates = emptyMap())
-        assertFalse(bulkTargetsStillOpen(base, "s", listOf("set1" to "a1", "set2" to "a2")))
-        assertFalse(bulkTargetsStillOpen(base, "other", listOf("set2" to "a2")))
-        assertFalse(bulkTargetsStillOpen(base, "s", listOf("gone" to "a9")))
-        assertTrue(bulkTargetsStillOpen(base, "s", listOf("set2" to "a2")))
+        assertFalse(bulkTargetsStillOpen(base, base, listOf("set1" to "a1", "set2" to "a2")))
+        assertFalse(bulkTargetsStillOpen(base, base.copy(sessionId = "other"), listOf("set2" to "a2")))
+        assertFalse(bulkTargetsStillOpen(base, base, listOf("gone" to "a9")))
+        assertTrue(bulkTargetsStillOpen(base, base, listOf("set2" to "a2")))
     }
 }

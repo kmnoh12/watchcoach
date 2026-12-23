@@ -7,7 +7,7 @@ import java.time.Instant
 import java.time.ZoneId
 
 /** What the user changed in one recorded set; null leaves that field, and who counted it, as stored. */
-internal data class RecordSetEdit(val weightKg: Double? = null, val reps: Int? = null)
+internal data class RecordSetEdit(val weightKg: Double? = null, val reps: Int? = null, val otherReps: Int? = null)
 
 /** Durable finished sessions allow late native analysis and interrupted log writes to be replayed. */
 internal class FinishedWorkoutStore(private val context: Context) {
@@ -102,7 +102,8 @@ internal class FinishedWorkoutStore(private val context: Context) {
     /**
      * Applies the fields the user typed to the record as it is stored now, and projects again. Only a typed count
      * becomes manual (so later analysis cannot overwrite it); untouched fields and sets keep their value and source,
-     * including results that arrived while the editor was open.
+     * including results that arrived while the editor was open. On a one-side set each side changes alone, and a side
+     * that was not done never gets a count.
      */
     fun editSets(sessionId: String, edits: Map<Pair<Int, Int>, RecordSetEdit>): Boolean = synchronized(lock) {
         val key = "session:$sessionId"
@@ -112,7 +113,16 @@ internal class FinishedWorkoutStore(private val context: Context) {
             val edit = edits[it.exerciseIndex to it.setIndex]
             if (edit == null || !it.completed) it
             else it.copy(weightKg = edit.weightKg ?: it.weightKg, performedReps = edit.reps ?: it.performedReps,
-                repSource = if (edit.reps != null) SetRepSource.MANUAL else it.repSource)
+                repSource = if (edit.reps != null) SetRepSource.MANUAL else it.repSource,
+                unilateral = it.unilateral?.let { side ->
+                    val first = when {
+                        edit.reps == null -> side
+                        // An uncounted first side left only the target on both; the other side keeps matching it, as during a workout.
+                        side.watchRepSource == SetRepSource.ESTIMATED -> side.withWatchReps(edit.reps, SetRepSource.MANUAL)
+                        else -> side.copy(watchReps = edit.reps, watchRepSource = SetRepSource.MANUAL)
+                    }
+                    if (edit.otherReps == null || first.stage != UnilateralStage.BOTH_COMPLETE) first else first.confirmOther(edit.otherReps)
+                })
         }
         val updated = snapshot.copy(plannedSets = sets, performedReps = sets.filter { it.completed }
             .groupBy { it.exerciseId }.mapValues { (_, list) -> list.sumOf { it.performedReps ?: 0 } })

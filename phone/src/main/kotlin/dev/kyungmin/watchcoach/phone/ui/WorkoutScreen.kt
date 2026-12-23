@@ -656,8 +656,8 @@ private fun ExercisePage(
     val tableHeading: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(heading, color = KColors.White, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, modifier = Modifier.weight(1f))
-            // Timed and one-arm exercises finish set by set, so they never offer this.
-            if (exercise.sets.any { !it.completed } && !exercise.hold && exercise.id !in dev.kyungmin.watchcoach.core.UnilateralExercises.ids) {
+            // Timed exercises finish set by set, so they never offer this.
+            if (exercise.sets.any { !it.completed } && !exercise.hold) {
                 TextAction(if (model.isPreview) "시작 후 일괄 완료" else "남은 세트 완료", KColors.Soft,
                     Modifier.padding(start = 6.dp), KIcon.Check) { actions.onAllSetsDone(exerciseIndex) }
             }
@@ -694,7 +694,7 @@ private fun ExercisePage(
                         )
                     }
                     if (set.otherSideWorking && !model.isPreview && !model.paused) {
-                        TextAction("반대손 건너뛰기", KColors.Soft, Modifier.fillMaxWidth()) {
+                        TextAction("${dev.kyungmin.watchcoach.core.UnilateralExercises.otherSideName(exercise.id)} 건너뛰기", KColors.Soft, Modifier.fillMaxWidth()) {
                             actions.onFinishWatchSideOnly(exerciseIndex, setIndex)
                         }
                     }

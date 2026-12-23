@@ -136,6 +136,16 @@ class WorkoutDataTest {
     }
 
     @Test
+    fun `the other side is called a leg exactly for leg exercises`() {
+        val oneSide = WorkoutData.catalog.filter { UnilateralExercises.initial(it.id) != null }
+        assertTrue(oneSide.any { it.bodyCategory == "하체" } && oneSide.any { it.bodyCategory != "하체" })
+        for (exercise in oneSide) assertEquals(exercise.id, if (exercise.bodyCategory == "하체") "반대쪽 다리" else "반대손",
+            UnilateralExercises.otherSideName(exercise.id))
+        assertEquals("반대쪽 다리", UnilateralExercises.otherSideName("single_leg_press"))
+        assertEquals("반대손", UnilateralExercises.otherSideName("single_arm_machine_lat_pulldown"))
+    }
+
+    @Test
     fun `machine pulldowns distinguish pin plate and unilateral without rewriting old records`() {
         val names = mapOf("machine_pulldown_pin" to "머신 풀다운(핀식)",
             "machine_pulldown_plate" to "머신 풀다운(플레이트식)",
