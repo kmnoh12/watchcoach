@@ -31,8 +31,14 @@ internal class ExcursionRepDetector(
      * follows it in the set's rhythm; a motion after the last rep is never followed by one, so it never counts.
      */
     private val requireReturnPose: Boolean = false,
+    /**
+     * Pull-return v8/v9: settling into the seat or the first jerk on the handle can close a tiny cycle before the first
+     * return. An opening cycle in which the wrist barely turned waits, and counts only if the next one is as small.
+     */
+    private val rejectOpeningTwitch: Boolean = false,
 ) {
-    private class Point(val t: Long, val g: DoubleArray, val a: DoubleArray, val up: DoubleArray)
+    /** [turned] is the wrist's total rotation (rad) since the detector started. */
+    private class Point(val t: Long, val g: DoubleArray, val a: DoubleArray, val up: DoubleArray, val turned: Double)
 
     private val isPress = profile.family == MotionFamily.PRESS_RETURN
     private val isSeatedChestPress = profile.isSeatedChestPress
@@ -57,6 +63,7 @@ internal class ExcursionRepDetector(
     private var gAxis: DoubleArray? = null
     private var aAxis: DoubleArray? = null
     private var maxGyroRate = 0.0
+    private var turned = 0.0
     private var period = 2.5
     private var primeEndNs = Long.MIN_VALUE
     private var flipGuardNs = Long.MIN_VALUE
@@ -139,6 +146,7 @@ internal class ExcursionRepDetector(
         lastNs = t
         val gyroMag = maxOf(abs(g[0]), abs(g[1]), abs(g[2]))
         if (gyroMag > maxGyroRate) maxGyroRate = gyroMag
+        turned += sqrt(g.sumOf { it * it }) * dt
         if (requireActiveSetEndReturn &&
             (gyroMag >= 0.25 || abs(sqrt(a.sumOf { it * it }) - 9.80665) >= 0.50)
         ) lastActiveMotionNs = t
@@ -167,7 +175,7 @@ internal class ExcursionRepDetector(
         }
 
         val gravNorm = sqrt(grav.sumOf { it * it }).coerceAtLeast(1e-9)
-        points.addLast(Point(t, gSmooth.copyOf(), aSmooth.copyOf(), DoubleArray(3) { grav[it] / gravNorm }))
+        points.addLast(Point(t, gSmooth.copyOf(), aSmooth.copyOf(), DoubleArray(3) { grav[it] / gravNorm }, turned))
         while (points.size > 1200 || points.first().t < t - 16_000_000_000L) points.removeFirst()
         if ((analyzedNs == Long.MIN_VALUE || t - analyzedNs >= 100_000_000L) &&
             t - points.first().t >= 1_000_000_000L
@@ -374,6 +382,28 @@ internal class ExcursionRepDetector(
         if (scanStart >= n) return
         var low = raw[scanStart]; var high = low; var lowIndex = scanStart; var highIndex = scanStart; var returning = false
         var trough = low; var troughIndex = scanStart
+        // Every analysis rescans the window, so an opening twitch lives only within one pass.
+        var twitch: ProfiledMotionRepEvent? = null
+        var twitchTurned = 0.0
+        var twitchPose: DoubleArray? = null
+        fun commit(event: ProfiledMotionRepEvent, from: Int, to: Int) {
+            if (rejectOpeningTwitch && deliveredNs == Long.MIN_VALUE) {
+                val turnedInRep = history[to].turned - history[from].turned
+                val first = twitch
+                val alike = first != null && turnedInRep <= OPENING_TWITCH_RATIO * twitchTurned
+                if (!alike && turnedInRep < OPENING_TWITCH_TURN) {
+                    twitch = event; twitchTurned = turnedInRep; twitchPose = history[to].up
+                    return
+                }
+                if (alike && first != null) {
+                    deliver(first, requireNotNull(twitchPose))
+                    lastRepIntervalNs = minOf(event.endTimestampNs - first.endTimestampNs, MAX_GUARD_INTERVAL_NS)
+                }
+            }
+            deliver(event, history[to].up)
+            if (deliveredNs != Long.MIN_VALUE) lastRepIntervalNs = minOf(event.endTimestampNs - deliveredNs, MAX_GUARD_INTERVAL_NS)
+            deliveredNs = event.endTimestampNs
+        }
         for (i in scanStart + 1 until n) {
             val value = raw[i]
             if (!returning) {
@@ -402,7 +432,7 @@ internal class ExcursionRepDetector(
                     val turn = (rawTurn - 220_000_000L).coerceIn(start + 1_000_000L, (start + end) / 2L - 1_000_000L)
                     val durMs = (end - start) / 1_000_000L
                     val disp = 2.0 * (high - low)
-                    deliver(
+                    commit(
                         ProfiledMotionRepEvent(
                             startTimestampNs = start,
                             turnaroundTimestampNs = turn,
@@ -413,10 +443,8 @@ internal class ExcursionRepDetector(
                             trajectorySpread = profile.minimumTrajectorySpread.coerceAtLeast(0.05),
                             confidence = 0.90,
                         ),
-                        history[troughIndex].up,
+                        lowIndex, troughIndex,
                     )
-                    if (deliveredNs != Long.MIN_VALUE) lastRepIntervalNs = minOf(end - deliveredNs, MAX_GUARD_INTERVAL_NS)
-                    deliveredNs = end
                 }
                 low = trough; lowIndex = troughIndex; high = value; highIndex = i; returning = false
                 continue
@@ -447,7 +475,7 @@ internal class ExcursionRepDetector(
                     val durMs = (end - start) / 1_000_000L
                     val disp = 2.0 * (high - low)
                     val rate = disp / (durMs / 1000.0).coerceAtLeast(0.2)
-                    deliver(
+                    commit(
                         ProfiledMotionRepEvent(
                             startTimestampNs = start,
                             turnaroundTimestampNs = turn,
@@ -458,10 +486,8 @@ internal class ExcursionRepDetector(
                             trajectorySpread = profile.minimumTrajectorySpread.coerceAtLeast(0.05),
                             confidence = 0.90,
                         ),
-                        history[i].up,
+                        lowIndex, i,
                     )
-                    if (deliveredNs != Long.MIN_VALUE) lastRepIntervalNs = minOf(end - deliveredNs, MAX_GUARD_INTERVAL_NS)
-                    deliveredNs = end
                 }
                 low = value; high = value; lowIndex = i; highIndex = i; returning = false
             }
@@ -511,6 +537,15 @@ internal class ExcursionRepDetector(
 
     private companion object {
         const val PERIOD_TOLERANCE = 0.15
+
+        /**
+         * Wrist rotation (rad) an opening pulldown cycle needs to count at once. recorded lat and plate pulldowns (2026-10-19..12-21):
+         * openings that closed before the first return turned 0.14-0.50, first reps counted at their return 0.94 or more.
+         */
+        const val OPENING_TWITCH_TURN = 0.6
+
+        /** The next cycle turns little more than the opening one (a wrist that hardly turns): both are reps. Twitches: 2.5-8. */
+        const val OPENING_TWITCH_RATIO = 2.4
         const val FIRST_PUSH_FRACTION = 0.20
 
         /** The principal motion axis must lie mostly along the forearm before its direction is trusted. */
