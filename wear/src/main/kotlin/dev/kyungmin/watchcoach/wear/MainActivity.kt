@@ -1008,7 +1008,13 @@ class MainActivity : Activity() {
                 val dateStr = if (locale.language == "ko") "${date.monthValue}월 ${date.dayOfMonth}일"
                 else if (locale.language == "ja") "${date.monthValue}月${date.dayOfMonth}日"
                 else date.format(java.time.format.DateTimeFormatter.ofPattern("MMM d", locale))
-                getString(R.string.watch_recent_workout, it.getString("routineName"), dateStr)
+                // The phone sends the quick workout and an untitled one under their Korean stored names.
+                val routineName = when (val stored = it.getString("routineName")) {
+                    "자유운동" -> getString(R.string.watch_free_workout)
+                    "운동" -> getString(R.string.watch_workout_fallback)
+                    else -> stored
+                }
+                getString(R.string.watch_recent_workout, routineName, dateStr)
             } ?: getString(R.string.watch_no_recent)
             // A missing overview is unknown, not an empty workout history.
             if (homeStore.overview() == null) face.hint.text = getString(R.string.watch_check_on_phone)

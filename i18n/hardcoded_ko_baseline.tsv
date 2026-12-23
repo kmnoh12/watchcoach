@@ -720,4 +720,6 @@ tools/viewer3d/human_stats.html	3	후면어깨
 tools/viewer3d/index.html	1	운동 동작을 불러오지 못했어요
 tools/viewer3d/index.html	1	워치코치 기구 뷰어
 wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/MainActivity.kt	1	${...}월 ${...}일
+wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/MainActivity.kt	1	운동
+wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/MainActivity.kt	1	자유운동
 wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/WearWorkoutService.kt	1	휴식

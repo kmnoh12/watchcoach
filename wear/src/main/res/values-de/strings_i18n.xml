@@ -47,6 +47,7 @@
     <string name="watch_enter_reps">Wdh. eingeben</string>
     <string name="watch_enter_reps_on_phone">Wdh. am Handy</string>
     <string name="watch_finish_set_with_reps">Satz mit %1$d Wdh. fertig</string>
+    <string name="watch_free_workout">Freies Training</string>
     <string name="watch_hold_wrist_still">Handgelenk ruhig halten</string>
     <string name="watch_hr_none">Kein Puls</string>
     <string name="watch_hr_zone_none">Keine Pulszone</string>
@@ -157,6 +158,7 @@
     <string name="watch_weight_with_unit">Gewicht (%1$s)</string>
     <string name="watch_well_done">Gut gemacht</string>
     <string name="watch_workout_complete">Training beendet</string>
+    <string name="watch_workout_fallback">Training</string>
     <plurals name="count_minutes">
         <item quantity="one">%1$d Min.</item>
         <item quantity="other">%1$d Min.</item>

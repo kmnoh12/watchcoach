@@ -47,6 +47,7 @@
     <string name="watch_enter_reps">Enter reps</string>
     <string name="watch_enter_reps_on_phone">Log reps on phone</string>
     <string name="watch_finish_set_with_reps">Finish set: %1$d reps</string>
+    <string name="watch_free_workout">Quick workout</string>
     <string name="watch_hold_wrist_still">Hold your wrist still</string>
     <string name="watch_hr_none">No heart rate</string>
     <string name="watch_hr_zone_none">No heart-rate zone</string>
@@ -157,6 +158,7 @@
     <string name="watch_weight_with_unit">Weight (%1$s)</string>
     <string name="watch_well_done">Well done</string>
     <string name="watch_workout_complete">Workout complete</string>
+    <string name="watch_workout_fallback">Workout</string>
     <plurals name="count_minutes">
         <item quantity="one">%1$d min</item>
         <item quantity="other">%1$d min</item>

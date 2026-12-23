@@ -47,6 +47,7 @@
     <string name="watch_enter_reps">Anotar reps</string>
     <string name="watch_enter_reps_on_phone">Anota en el móvil</string>
     <string name="watch_finish_set_with_reps">Terminar con %1$d reps</string>
+    <string name="watch_free_workout">Entreno libre</string>
     <string name="watch_hold_wrist_still">No muevas la muñeca</string>
     <string name="watch_hr_none">Sin pulso</string>
     <string name="watch_hr_zone_none">Sin zona de pulso</string>
@@ -157,6 +158,7 @@
     <string name="watch_weight_with_unit">Peso (%1$s)</string>
     <string name="watch_well_done">Buen trabajo</string>
     <string name="watch_workout_complete">Entreno completado</string>
+    <string name="watch_workout_fallback">Entreno</string>
     <plurals name="count_minutes">
         <item quantity="one">%1$d min</item>
         <item quantity="other">%1$d min</item>

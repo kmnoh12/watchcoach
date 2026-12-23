@@ -6244,6 +6244,18 @@
       "scope": "phone",
       "context": "cd record unit reps",
       "maxChars": 16
+    },
+    "watch_free_workout": {
+      "text": "자유운동",
+      "scope": "wear",
+      "context": "watch free workout",
+      "maxChars": 16
+    },
+    "watch_workout_fallback": {
+      "text": "운동",
+      "scope": "wear",
+      "context": "watch workout fallback",
+      "maxChars": 16
     }
   },
   "plurals": {

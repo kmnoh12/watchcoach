@@ -4447,6 +4447,14 @@
   "cd_record_unit_reps": {
    "text": "Wdh.",
    "srcHash": "0ef6c01e"
+  },
+  "watch_free_workout": {
+   "text": "Freies Training",
+   "srcHash": "2c4f826e"
+  },
+  "watch_workout_fallback": {
+   "text": "Training",
+   "srcHash": "d697e1a4"
   }
  },
  "plurals": {
