@@ -137,6 +137,21 @@ class ScreenDefectTest {
         shot("result")
     }
 
+    private fun longRoutineName() {
+        compose.setContent {
+            val context = LocalContext.current
+            RoutineDetailScreen("상체 루틴", listOf(RoutineRowUi(0, "케이블 스트레이트바 트라이셉스 푸시다운", "삼두 · 3세트", { View(context) })),
+                "시작", KIcon.Play, false, RoutineDetailActions({}, {}, {}, {}, { _, _ -> }, {}, {}, {}))
+        }
+        assertWhole(compose.onNodeWithText("케이블 스트레이트바 트라이셉스 푸시다운", useUnmergedTree = true))
+        val name = compose.onNodeWithText("케이블 스트레이트바 트라이셉스 푸시다운", useUnmergedTree = true).getBoundsInRoot()
+        val sub = compose.onNodeWithText("삼두 · 3세트", useUnmergedTree = true)
+        shot("routine-name")
+        assertWhole(sub)
+        assertTrue(sub.getBoundsInRoot().top >= name.bottom)
+    }
+    @Test fun aLongExerciseNameTakesTwoLinesInTheRoutine() { longRoutineName(); shot("routine-name") }
+
     @Test fun aSavedCaptureCountNoLongerAsksAboutTen() {
         val clip = CapturePlaybackUi("id", "케이블 외회전", null, 0, emptyList(), emptyList(), confirmedCount = 11)
         compose.setContent { CalibrationResultScreen(clip, emptyList(), false, {}, {}, {}, {}) }
