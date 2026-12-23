@@ -209,18 +209,34 @@ function fetchMuscles() {
     const partOf = new Array(faces).fill(null), cutOf = new Map();
     const mark = (p, value, into) => { const f = nearest(p); if (f < 0) return; for (const g of [f, mirror(f)]) if (g !== undefined) into(g, value); };
     for (const [name, list] of Object.entries(data.muscles)) for (const p of list) mark(p, name, (g, v) => partOf[g] = v);
-    // A face the stats page cuts in two goes whole to whichever side this exercise works more.
+    // Faces a muscle edge runs through carry their cut; paintMuscles colours each band of them like the stats page does.
     for (const cut of data.cuts) for (const p of cut.faces) mark(p, cut, (g, v) => cutOf.set(g, v));
-    return { targets, partOf, cutOf };
+    const restXZ = new Float32Array(P.length / 3 * 2);
+    for (let v = 0; v < P.length / 3; v++) { restXZ[v*2] = Math.abs(P[v*3]); restXZ[v*2+1] = P[v*3+2]; }
+    return { targets, partOf, cutOf, restXZ };
   })().catch(error => { console.warn("muscle paint off:", error); return null; });
   return musclePromise;
+}
+// One material for the faces of a cut: up to two rest-pose lines (back view, |x| and height) part them into bands.
+function bandMaterial(cut, colorOf) {
+  const lines = [0, 1].map(i => { const l = cut.lines[i]; return l ? new THREE.Vector4(l[0][0], l[0][1], l[1][0], l[1][1]) : new THREE.Vector4(0, -9, 1, -9); });
+  const bands = [0, 1, 2].map(i => colorOf(cut.bands[Math.min(i, cut.lines.length)]));
+  const m = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
+  m.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, { cutLines: { value: lines }, cutBands: { value: bands } });
+    shader.vertexShader = shader.vertexShader.replace("void main() {", "attribute vec2 restXZ; varying vec2 vRestXZ;\nvoid main() { vRestXZ = restXZ;");
+    shader.fragmentShader = shader.fragmentShader.replace("void main() {", "uniform vec4 cutLines[2]; uniform vec3 cutBands[3]; varying vec2 vRestXZ;\n" +
+      "float cutSide(vec4 l) { return (l.z - l.x) * (vRestXZ.y - l.y) - (l.w - l.y) * (vRestXZ.x - l.x); }\nvoid main() {")
+      .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = cutSide(cutLines[0]) >= 0. ? cutBands[0] : cutSide(cutLines[1]) >= 0. ? cutBands[1] : cutBands[2];");
+  };
+  return m;
 }
 function paintMuscles(model, id, muscles) {
   const mesh = model?.humanMesh; if (!mesh || !muscles) return;
   const weights = muscles.targets[id] || {}, T = model.human.base.tris, faces = T.length / 3;
   const classOf = f => {
-    const cut = muscles.cutOf.get(f);
-    const part = cut ? ((weights[cut.above] || 0) >= (weights[cut.below] || 0) ? cut.above : cut.below) : muscles.partOf[f];
+    const cut = muscles.cutOf.get(f), part = muscles.partOf[f];
+    if (cut) return cut.bands.some(b => weights[b] > 0) ? cut : "";
     return part && weights[part] > 0 ? part : "";
   };
   const groups = new Map([["", []]]);
@@ -228,15 +244,18 @@ function paintMuscles(model, id, muscles) {
   const index = new Uint16Array(T.length), geom = mesh.geometry, materials = [];
   let at = 0;
   geom.clearGroups();
+  // The main muscle (share 1) is the full brand aqua; helpers are clearly aqua too, a little paler the smaller
+  // their share (share 0.2 still 70% of the way from the grey body), so they read on the grey body without
+  // outshouting the main one.
+  const colorOf = part => {
+    const share = Math.min(1, (part && weights[part]) || 0);
+    return share > 0 ? BODY_GREY.clone().lerp(MUSCLE_AQUA, share >= 1 ? 1 : 0.62 + 0.3 * share) : BODY_GREY.clone();
+  };
+  if (muscles.cutOf.size) geom.setAttribute("restXZ", new THREE.BufferAttribute(muscles.restXZ, 2));
   for (const [part, list] of groups) {
     geom.addGroup(at, list.length * 3, materials.length);
     for (const f of list) { index[at++] = T[f*3]; index[at++] = T[f*3+1]; index[at++] = T[f*3+2]; }
-    // The main muscle (share 1) is the full brand aqua; helpers are clearly aqua too, a little paler the smaller
-    // their share (share 0.2 still 70% of the way from the grey body), so they read on the grey body without
-    // outshouting the main one.
-    const share = Math.min(1, weights[part] || 0);
-    const color = part ? BODY_GREY.clone().lerp(MUSCLE_AQUA, share >= 1 ? 1 : 0.62 + 0.3 * share) : BODY_GREY;
-    materials.push(new THREE.MeshLambertMaterial({ color, flatShading: true }));
+    materials.push(typeof part === "object" ? bandMaterial(part, colorOf) : new THREE.MeshLambertMaterial({ color: colorOf(part), flatShading: true }));
   }
   geom.setIndex(new THREE.BufferAttribute(index, 1));
   [].concat(mesh.material).forEach(m => m.dispose());

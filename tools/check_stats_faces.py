@@ -37,8 +37,8 @@ def check(bundle: Path) -> list[str]:
         return None if None in corners else face_of.get(tuple(sorted(corners)))
 
     groups = [(name, faces) for name, faces in data["muscles"].items()]
-    groups += [(f'{c["above"]}/{c["below"]} cut', c["faces"]) for c in data["cuts"]]
-    problems = []
+    groups += [("/".join(c["bands"]) + " cut", c["faces"]) for c in data["cuts"]]
+    problems = [f'{"/".join(c["bands"])}: needs one name more than lines' for c in data["cuts"] if len(c["bands"]) != len(c["lines"]) + 1]
     for name, faces in groups:
         for p in faces:
             d = np.linalg.norm(centres - p, axis=1)
