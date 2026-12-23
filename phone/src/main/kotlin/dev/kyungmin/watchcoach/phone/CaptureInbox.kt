@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import dev.kyungmin.watchcoach.core.CaptureState
 import dev.kyungmin.watchcoach.core.CaptureValidator
+import dev.kyungmin.watchcoach.core.SensorCaptureFormat
 import dev.kyungmin.watchcoach.core.ValidatedCapture
 import dev.kyungmin.watchcoach.core.WireCodec
 import dev.kyungmin.watchcoach.core.WireEnvelope
@@ -32,6 +33,8 @@ class CaptureInbox(
     fun receive(manifest: WireEnvelope, bytes: ByteArray): Result<ReceivedCapture> = synchronized(lock) {
         val captureId = manifest.payload[WirePayloadKeys.CAPTURE_ID].orEmpty()
         val existed = prefs.contains(pathKey(captureId))
+        // A repeated delivery of the original must not bring the removed heart rate back.
+        if (existed && prefs.getBoolean(heartRateRemovedKey(captureId), false)) return@synchronized readCapture(captureId)
         runCatching {
             require(captureId.matches(Regex("[A-Za-z0-9._-]{1,160}"))) { "invalid capture id" }
             require(bytes.size <= CaptureValidator.MAX_CAPTURE_BYTES) { "capture exceeds size limit" }
@@ -227,22 +230,42 @@ class CaptureInbox(
             .sortedBy { prefs.getLong(receivedAtKey(it), 0L) }
     }
 
-    /** Removes the original files and metadata of these workouts' captures, except [keep]. Returns the removed ids. */
-    internal fun delete(sessionIds: Set<String>, keep: Set<String>): Set<String> = synchronized(lock) {
-        val directory = File(context.filesDir, "captures")
-        val ids = prefs.all.keys.filter { it.startsWith("capture:") && it.endsWith(":path") }
+    /**
+     * Rewrites these workouts' captures without their heart-rate columns; every motion sample and clock stays as recorded, and
+     * the manifest gets the new checksum, so reading and exporting go on as before. [evidence] is pinned to its original
+     * bytes and stays. The new copy takes the other file name and the metadata switches over in one write: an interruption
+     * leaves either the old capture or the new one, and the next pass removes the spare file. Unreadable files are left alone.
+     */
+    internal fun removeHeartRate(sessionIds: Set<String>, evidence: Set<String>) = synchronized(lock) {
+        (idsOf(sessionIds) - evidence).forEach { id ->
+            val current = runCatching { captureFile(id) }.getOrNull() ?: return@forEach
+            val spare = File(current.parentFile, if (current.name.endsWith(".gz")) "$id.kcs" else "$id.kcs.gz")
+            if (!prefs.getBoolean(heartRateRemovedKey(id), false)) {
+                val capture = readCapture(id).getOrElse {
+                    android.util.Log.w("WatchCoachEvent", "unreadable capture left as it is id=$id", it); return@forEach
+                }
+                val document = capture.validated.document
+                val bytes = ByteArrayOutputStream().also { output ->
+                    SensorCaptureFormat.write(output, document.records.map { it.copy(heartRateBpm = null, heartRateTimestampNs = null) },
+                        document.sampleRateRequestedHz, document.formatVersion)
+                }.toByteArray()
+                val manifest = capture.manifest.copy(payload = capture.manifest.payload + (WirePayloadKeys.SHA256 to SensorCaptureFormat.sha256(bytes)))
+                CaptureValidator.validate(manifest, bytes)
+                atomicWrite(spare, if (!spare.name.endsWith(".gz")) bytes else
+                    ByteArrayOutputStream().also { output -> GZIPOutputStream(output).use { it.write(bytes) } }.toByteArray())
+                check(prefs.edit().putString(pathKey(id), spare.absolutePath).putString(manifestKey(id), WireCodec.encode(manifest))
+                    .putBoolean(heartRateRemovedKey(id), true).commit()) { "failed to save capture without heart rate" }
+                check(current.delete() || !current.exists()) { "original capture could not be removed" }
+            } else check(spare.delete() || !spare.exists()) { "original capture could not be removed" }
+        }
+    }
+
+    internal fun idsOf(sessionIds: Set<String>): Set<String> = synchronized(lock) {
+        prefs.all.keys.filter { it.startsWith("capture:") && it.endsWith(":path") }
             .map { it.removePrefix("capture:").removeSuffix(":path") }
-            .filterTo(mutableSetOf()) { id -> id !in keep && runCatching {
+            .filterTo(mutableSetOf()) { id -> runCatching {
                 WireCodec.decode(prefs.getString(manifestKey(id), null) ?: error("missing manifest")).sessionId in sessionIds
             }.getOrDefault(false) }
-        ids.forEach { id ->
-            listOf("$id.kcs", "$id.kcs.gz", "$id.kcs.incoming", "$id.kcs.gz.incoming").map { File(directory, it) }
-                .forEach { check(it.delete() || !it.exists()) { "capture file could not be removed" } }
-        }
-        val edit = prefs.edit()
-        prefs.all.keys.filter { it.startsWith("capture:") && it.removePrefix("capture:").substringBefore(':') in ids }.forEach(edit::remove)
-        check(edit.commit()) { "failed to remove capture metadata" }
-        ids
     }
 
     fun storageReport(): JSONObject = synchronized(lock) {
@@ -276,6 +299,7 @@ class CaptureInbox(
         fun pathKey(id: String) = "capture:$id:path"
         fun manifestKey(id: String) = "capture:$id:manifest"
         fun stateKey(id: String) = "capture:$id:state"
+        fun heartRateRemovedKey(id: String) = "capture:$id:heartRateRemoved"
         fun receivedAtKey(id: String) = "capture:$id:receivedAt"
         fun errorKey(id: String) = "capture:$id:error"
         fun analysisAttemptedKey(id: String) = "capture:$id:analysisAttempted"

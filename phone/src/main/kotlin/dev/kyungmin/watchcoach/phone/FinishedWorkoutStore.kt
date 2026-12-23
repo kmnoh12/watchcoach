@@ -92,7 +92,7 @@ internal class FinishedWorkoutStore(private val context: Context) {
 
     /**
      * Deletes one finished session and everything projected from it (log row, exercise history). With [withData], its heart
-     * rate, calories and sensor data are marked for [DeletedWorkoutData] in the same write, so an interruption cannot lose the mark.
+     * rate and calories are marked for [DeletedWorkoutData] in the same write, so an interruption cannot lose the mark.
      */
     fun delete(sessionId: String, withData: Boolean = false): Boolean = synchronized(lock) {
         val edit = prefs.edit().remove("session:$sessionId")
@@ -104,11 +104,18 @@ internal class FinishedWorkoutStore(private val context: Context) {
         true
     }
 
-    /** Deleted with its data; the id stays so that anything the watch still sends for it is not stored again. */
+    /** Deleted with its health data; the id stays so that heart rate the watch still sends for it is not kept. */
     fun wasDeleted(sessionId: String): Boolean = prefs.contains(deletedKey(sessionId))
 
     fun pendingDeletions(): Set<String> = prefs.all.filter { it.key.startsWith(DELETED) && it.value == false }
         .keys.mapTo(mutableSetOf()) { it.removePrefix(DELETED) }
+
+    /** False when the session was not deleted; otherwise its data is due for removal again. */
+    fun reopenDeletion(sessionId: String): Boolean = synchronized(lock) {
+        if (!wasDeleted(sessionId)) return@synchronized false
+        check(prefs.edit().putBoolean(deletedKey(sessionId), false).commit()) { "Failed to reopen deleted workout" }
+        true
+    }
 
     fun deletionsCompleted(sessionIds: Set<String>) = synchronized(lock) {
         val edit = prefs.edit()

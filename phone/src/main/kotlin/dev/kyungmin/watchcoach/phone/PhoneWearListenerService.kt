@@ -317,13 +317,8 @@ class PhoneWearListenerService : WearableListenerService() {
         acknowledge: () -> Unit,
     ) {
         val captureId = manifest.payload[WirePayloadKeys.CAPTURE_ID].orEmpty()
-        val received = captureInbox.receive(manifest, bytes).getOrElse {
+        val received = DeletedWorkoutData(this).receive(captureInbox, manifest, bytes).getOrElse {
             reportCaptureError(manifest, it, "validation")
-            return
-        }
-        // Stored first, then checked: a deletion at any moment is seen either here or by its own pass.
-        if (runCatching { DeletedWorkoutData(this).discardLateCapture(manifest.sessionId) }.getOrDefault(false)) {
-            runCatching(acknowledge).onFailure { reportCaptureError(manifest, it, "ack") }
             return
         }
         if (prefs.getBoolean("capture:$captureId:acked", false) || captureInbox.analysisSucceeded(captureId) ||

@@ -3,11 +3,14 @@ package dev.kyungmin.watchcoach.phone
 import android.content.Context
 import android.util.Log
 import dev.kyungmin.watchcoach.core.CapturePurpose
+import dev.kyungmin.watchcoach.core.WireEnvelope
 
 /**
- * What a deleted workout leaves in the other stores: heart rate, calorie estimate, phase times, raw sensor captures and
- * their analysis. Every one of them is filed under the workout's own session id, and only sessions the user deleted
- * ([FinishedWorkoutStore.delete]) are touched. A pass that was cut short or failed is finished by the next one.
+ * Health data a deleted workout leaves in the other stores: heart rate, calorie estimate, phase times, and the heart rate
+ * inside its sensor captures and their analysis. The motion captures themselves stay, readable and exportable: they are the
+ * material the detectors are tuned with. Everything is filed under the workout's own session id, and only sessions the user
+ * deleted ([FinishedWorkoutStore.delete]) are touched. Each step can be repeated, and a session counts as done only after
+ * the last one, so a pass that was cut short or failed is finished by the next start.
  */
 internal class DeletedWorkoutData(private val context: Context) {
     private val finished = FinishedWorkoutStore(context)
@@ -19,24 +22,31 @@ internal class DeletedWorkoutData(private val context: Context) {
         WorkoutVitalsStore(context).discard(sessions)
         WorkoutEnergyStore(context).discard(sessions)
         sessions.forEach(WorkoutTimeStore(context)::discard)
-        removeCaptures(sessions)
+        val sync = context.getSharedPreferences("wear-sync", Context.MODE_PRIVATE)
+        // The last live messages from the watch are kept as sent, heart rate included.
+        val live = listOf("state", "lastSample", "lastCompletion").filter { sync.getString(it, null)?.split('|')?.getOrNull(1) in sessions }
+        check(sync.edit().apply { live.forEach(::remove) }.commit()) { "Failed to remove last live messages" }
+        val inbox = CaptureInbox(context, sync)
+        val workouts = sessions.filterTo(mutableSetOf()) { CapturePurpose.forSession(it) == CapturePurpose.WORKOUT }
+        // Hand-labelled wrist directions are checked against the exact original bytes, so those originals stay as they are.
+        inbox.removeHeartRate(workouts, StartDirectionReviewStore(context).reviewedCaptureIds().getOrThrow())
+        SetAnalysisStore(context).removeHeartRate(inbox.idsOf(workouts))
         finished.deletionsCompleted(sessions)
         sessions.size
     }
 
-    /** The watch can deliver a capture after its workout was deleted; it is then dropped the same way. */
-    fun discardLateCapture(sessionId: String): Boolean = synchronized(lock) {
-        if (!finished.wasDeleted(sessionId)) return@synchronized false
-        removeCaptures(setOf(sessionId))
-        true
-    }
-
-    private fun removeCaptures(sessions: Set<String>) {
-        val workouts = sessions.filterTo(mutableSetOf()) { CapturePurpose.forSession(it) == CapturePurpose.WORKOUT }
-        // Hand-labelled wrist directions replay their original capture, so those originals stay.
-        val evidence = StartDirectionReviewStore(context).reviewedCaptureIds().getOrThrow()
-        val removed = CaptureInbox(context, context.getSharedPreferences("wear-sync", Context.MODE_PRIVATE)).delete(workouts, evidence)
-        SetAnalysisStore(context).forget(workouts, removed)
+    /**
+     * Stores a capture. One that arrives after its workout was deleted keeps its motion like the others, without the heart
+     * rate; the workout is due again before the file exists, so an interruption here is also finished by the next start.
+     */
+    fun receive(inbox: CaptureInbox, manifest: WireEnvelope, bytes: ByteArray): Result<ReceivedCapture> = synchronized(lock) {
+        runCatching {
+            val deleted = finished.reopenDeletion(manifest.sessionId)
+            val received = inbox.receive(manifest, bytes).getOrThrow()
+            if (!deleted) return@runCatching received
+            removePending()
+            inbox.readCapture(received.validated.captureId).getOrThrow()
+        }
     }
 
     companion object {

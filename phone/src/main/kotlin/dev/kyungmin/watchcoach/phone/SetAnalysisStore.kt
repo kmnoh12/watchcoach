@@ -98,8 +98,10 @@ internal class SetAnalysisStore(private val context: Context) {
     }
 
     /** Result, session index and recovery revision are committed together before any reconciliation. */
-    fun persistAnalysis(manifest: WireEnvelope, encoded: String) = synchronized(lock) {
+    fun persistAnalysis(manifest: WireEnvelope, result: String) = synchronized(lock) {
         ensureIndex()
+        // An analysis already under way when its workout was deleted still finishes, without the heart rate.
+        val encoded = if (FinishedWorkoutStore(context).wasDeleted(manifest.sessionId)) withoutHeartRate(result) else result
         val id = manifest.payload[WirePayloadKeys.CAPTURE_ID].orEmpty()
         require(id.matches(Regex("[A-Za-z0-9._-]{1,160}")))
         val ids = prefs.getStringSet(indexKey(manifest.sessionId), emptySet()).orEmpty().toMutableSet().apply { add(id) }
@@ -113,16 +115,15 @@ internal class SetAnalysisStore(private val context: Context) {
         check(edit.commit()) { "Failed to persist capture analysis" }
     }
 
-    /** Drops the analysis of removed captures; the index of a session goes with its last capture. */
-    fun forget(sessionIds: Set<String>, captureIds: Set<String>) = synchronized(lock) {
+    /** Blanks the average and peak heart rate in these captures' results; the motion results stay. */
+    fun removeHeartRate(captureIds: Set<String>) = synchronized(lock) {
         val edit = prefs.edit()
-        captureIds.forEach { edit.remove("analysis:$it").remove(fingerprintKey(it)) }
-        sessionIds.forEach { session ->
-            val left = prefs.getStringSet(indexKey(session), emptySet()).orEmpty() - captureIds
-            if (left.isEmpty()) edit.remove(indexKey(session)).remove(revisionKey(session)) else edit.putStringSet(indexKey(session), left)
-        }
-        check(edit.commit()) { "Failed to remove capture analysis" }
+        captureIds.forEach { id -> prefs.getString("analysis:$id", null)?.let { edit.putString("analysis:$id", withoutHeartRate(it)) } }
+        check(edit.commit()) { "Failed to remove heart rate from capture analysis" }
     }
+
+    private fun withoutHeartRate(encoded: String): String =
+        encoded.split('|').mapIndexed { index, field -> if (index == 9 || index == 10) "" else field }.joinToString("|")
 
     fun revision(sessionId: String): Long = synchronized(lock) { ensureIndex(); prefs.getLong(revisionKey(sessionId), 0L) }
 
