@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.kyungmin.watchcoach.phone.*
 import java.io.File
+import dev.kyungmin.watchcoach.phone.R
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -72,7 +73,7 @@ class ScreenSurveyTest(private val variant: String, private val w: Int, private 
             override fun evaluate() {
                 assumeTrue(System.getenv("SCREEN_SURVEY") != null)
                 assumeTrue(System.getenv("SCREEN_SURVEY_ONLY")?.let { Regex(it).containsMatchIn(variant) } ?: true)
-                RuntimeEnvironment.setQualifiers("w${w}dp-h${h}dp-${if (w > h) "land" else "port"}-xhdpi")
+                RuntimeEnvironment.setQualifiers("${System.getenv("SCREEN_SURVEY_LANG") ?: "ko-rKR"}-w${w}dp-h${h}dp-${if (w > h) "land" else "port"}-xhdpi")
                 RuntimeEnvironment.setFontScale(font)
                 base.evaluate()
             }
@@ -205,10 +206,14 @@ class ScreenSurveyTest(private val variant: String, private val w: Int, private 
         val routine = WorkoutData.defaultRoutines()[1]
         frame(null) {
             val context = androidx.compose.ui.platform.LocalContext.current
+            // The same strings MainActivity builds, so a language run shows the real second line.
             val rows = routine.exercises.mapIndexed { i, item ->
-                RoutineRowUi(i, item.exercise.name, "${item.sets.size}세트 · ${item.exercise.muscles}", { placeholder(context) })
+                RoutineRowUi(i, DisplayLabels.exerciseName(context, item.exercise),
+                    context.getString(R.string.routine_exercise_subtitle, DisplayLabels.muscleLine(context, item.exercise.muscles),
+                        item.sets.size, context.getString(R.string.unit_reps_format, item.sets.sumOf { it.targetReps })),
+                    { placeholder(context) })
             }
-            RoutineDetailScreen(routine.name, rows, "시작", KIcon.Play, false,
+            RoutineDetailScreen(DisplayLabels.title(context, routine.name), rows, context.getString(R.string.workout_start), KIcon.Play, false,
                 RoutineDetailActions({}, {}, {}, {}, { _, _ -> }, {}, {}, {}))
         }
         capture("02_routine_detail")
@@ -291,7 +296,7 @@ class ScreenSurveyTest(private val variant: String, private val w: Int, private 
         val exercise = ExerciseUi(
             "lat_pull_down", "랫풀다운", "등, 이두", true, 90, 10, 20, 2, 4, 2, sets,
             volumeDone = 1050, volumeTarget = 2100,
-            history = HistoryUi("지난번 45×10 · 50×10 · 50×9", 1840, "55kg로 올리기", "모든 작업 세트를 목표 횟수까지 채웠습니다", true),
+            history = HistoryUi("지난번 45×10 · 50×10 · 50×9", 1840, "55kg로 올리기", dev.kyungmin.watchcoach.core.CoachReason.ALL_TOP, true),
         )
         return WorkoutUiModel(
             "등·이두", false, false, now - 21 * 60_000L, 0L, 0L, 0, listOf(exercise),
