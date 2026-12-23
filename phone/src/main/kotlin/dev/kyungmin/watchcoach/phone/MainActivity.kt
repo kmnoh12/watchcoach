@@ -79,7 +79,6 @@ import dev.kyungmin.watchcoach.phone.ui.RecentLogUi
 import dev.kyungmin.watchcoach.phone.ui.HomeActions
 import dev.kyungmin.watchcoach.phone.ui.HomeUi
 import dev.kyungmin.watchcoach.phone.ui.RoutineRowUi2
-import dev.kyungmin.watchcoach.phone.ui.WeekDayUi
 import dev.kyungmin.watchcoach.phone.ui.HomeScreen
 import dev.kyungmin.watchcoach.phone.ui.Motion
 import dev.kyungmin.watchcoach.phone.ui.MenuActions
@@ -783,24 +782,6 @@ class MainActivity : ComponentActivity() {
             WorkoutRecord(LocalDate.ofEpochDay(it.epochDay).toString(), it.title, it.minutes, it.sets, it.volumeKg, it.sessionId, it.volumeKnown)
         }
 
-    private fun weekRecords(today: LocalDate): List<WorkoutRecord> {
-        val monday = today.minusDays((today.dayOfWeek.value - 1).toLong())
-        return workoutRecords().filter {
-            val date = LocalDate.parse(it.date)
-            !date.isBefore(monday) && !date.isAfter(monday.plusDays(6))
-        }
-    }
-
-    private fun weekStrip(today: LocalDate): List<WeekDayUi> {
-        val monday = today.minusDays((today.dayOfWeek.value - 1).toLong())
-        val byDate = weekRecords(today).groupBy { LocalDate.parse(it.date) }
-        return listOf("월", "화", "수", "목", "금", "토", "일").mapIndexed { index, label ->
-            val date = monday.plusDays(index.toLong())
-            val load = byDate[date]?.sumOf { TrainingLoad.score(it.minutes, it.sets) }?.coerceAtMost(TrainingLoad.MAX_SCORE)
-            WeekDayUi(label, load, date == today, date.isAfter(today))
-        }
-    }
-
     private fun showHome() {
         stopTicker()
         if (activeWorkout == null) previewWorkout = null
@@ -816,9 +797,14 @@ class MainActivity : ComponentActivity() {
         val today = LocalDate.now()
         routines.forEach { it.lastPerformed = it.lastPerformedLabel(today) }
         val rows = routines.map { RoutineRowUi2(it, TrainingLoad.daysAgo(it.lastPerformed)) }
+        // The log is read once; earlier weeks are built from it only when the strip is swiped to them.
+        val weeks = HomeWeeks(workoutRecords(), today)
+        val thisWeek = weeks.week(0)
         val homeUi = HomeUi(
-            week = weekStrip(LocalDate.now()),
-            weekCount = weekRecords(LocalDate.now()).size,
+            week = thisWeek.days,
+            weekCount = thisWeek.count,
+            weeksBack = weeks.weeksBack,
+            earlierWeek = weeks::week,
             rows = rows,
             longestRest = rows.filter { it.daysAgo != null }.maxByOrNull { it.daysAgo!! },
         )
