@@ -796,8 +796,7 @@ class MainActivity : ComponentActivity() {
             RunningUi(workout.routine.name, detail, workout.paused) { workoutElapsedSeconds(workout) }
         }
         val today = LocalDate.now()
-        routines.forEach { it.lastPerformed = it.lastPerformedLabel(today) }
-        val rows = routines.map { RoutineRowUi2(it, TrainingLoad.daysAgo(it.lastPerformed)) }
+        val rows = routines.map { RoutineRowUi2(it, it.daysSincePerformed(today)) }
         // The log is read once; earlier weeks are built from it only when the strip is swiped to them.
         val weeks = HomeWeeks(workoutRecords(), today)
         val thisWeek = weeks.week(0)
@@ -3838,7 +3837,7 @@ class MainActivity : ComponentActivity() {
                 val routine = WorkoutRoutine(
                     id = "custom_${System.currentTimeMillis()}",
                     name = typed.ifBlank { "새 루틴" },
-                    muscles = EMPTY_ROUTINE_MUSCLES,
+                    muscles = "",
                     lastPerformed = "기록 없음",
                     exercises = mutableListOf(),
                 )

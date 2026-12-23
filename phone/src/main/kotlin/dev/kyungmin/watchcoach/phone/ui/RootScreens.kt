@@ -576,7 +576,7 @@ private fun RoutineRow(row: RoutineRowUi2, onClick: () -> Unit, onMenu: () -> Un
                     Text("일 전", color = KColors.Muted, fontSize = 10.sp)
                 }
             } else {
-                Text(row.routine.lastPerformed, color = KColors.Muted, fontSize = 12.sp)
+                Text("기록 없음", color = KColors.Muted, fontSize = 12.sp)
             }
             onStart?.let { RoutineStartButton(row.routine.name, onStart = it) }
             Box(Modifier.size(48.dp).tapClickable(onClick = onMenu), contentAlignment = Alignment.Center) {

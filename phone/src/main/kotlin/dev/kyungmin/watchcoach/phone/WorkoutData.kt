@@ -896,9 +896,13 @@ object WorkoutData {
     } }
 }
 
+/** Days since the routine was last performed, derived from [lastPerformedEpochDay] rather than display text. */
+internal fun WorkoutRoutine.daysSincePerformed(today: java.time.LocalDate): Int? =
+    lastPerformedEpochDay?.let { (today.toEpochDay() - it).toInt().coerceAtLeast(0) }
+
 /** Recompute relative dates when rendering instead of persisting a stale relative label. */
 internal fun WorkoutRoutine.lastPerformedLabel(today: java.time.LocalDate): String {
-    val days = lastPerformedEpochDay?.let { today.toEpochDay() - it }
+    val days = daysSincePerformed(today)
     return when {
         days == null -> "기록 없음"
         days <= 0 -> "오늘"
@@ -908,12 +912,22 @@ internal fun WorkoutRoutine.lastPerformedLabel(today: java.time.LocalDate): Stri
 
 internal const val EMPTY_ROUTINE_MUSCLES = "운동을 추가해 주세요"
 
+/** True when the routine has no exercises yet, independent of any stored placeholder text. */
+internal fun WorkoutRoutine.isEmptyRoutine(): Boolean = exercises.isEmpty()
+
+/** True when [muscles] holds an explicit non-placeholder label instead of empty/legacy placeholder text. */
+internal fun WorkoutRoutine.hasExplicitMuscleLabel(): Boolean =
+    muscles.isNotBlank() && muscles != EMPTY_ROUTINE_MUSCLES
+
 /**
- * The muscle line under a routine name. A routine made in the app is saved with only the empty-routine hint, so once it
- * has exercises the line follows their body parts instead of asking to add exercises forever.
+ * The muscle line under a routine name. A routine made in the app is saved without an explicit muscle line (or with
+ * the legacy empty-routine placeholder), so once it has exercises the line follows their body parts.
  */
-internal fun WorkoutRoutine.muscleSummary(): String = when {
-    exercises.isEmpty() -> EMPTY_ROUTINE_MUSCLES
-    muscles.isBlank() || muscles == EMPTY_ROUTINE_MUSCLES -> exercises.map { it.exercise.bodyCategory }.distinct().joinToString(", ")
-    else -> muscles
+internal fun WorkoutRoutine.muscleSummary(
+    emptyLabel: String = EMPTY_ROUTINE_MUSCLES,
+    formatPart: (String) -> String = { it },
+): String = when {
+    isEmptyRoutine() -> emptyLabel
+    !hasExplicitMuscleLabel() -> exercises.map { formatPart(it.exercise.bodyCategory) }.distinct().joinToString(", ")
+    else -> muscles.split(",").map { it.trim() }.filter { it.isNotEmpty() }.joinToString(", ") { formatPart(it) }
 }
