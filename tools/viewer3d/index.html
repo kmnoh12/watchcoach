@@ -188,7 +188,7 @@ function poseHuman(m, a) {
 // rest-pose face centre and mirrored to the right side), so both screens paint the same patches. The body's index buffer
 // is regrouped by muscle and each group gets its own material; positions are untouched, so playback and morphs are unchanged.
 const MUSCLES = params.get("muscles") === "1";
-const BODY_GREY = new THREE.Color(0xb4b8bc), MUSCLE_AQUA = new THREE.Color(0x63d6de);
+const BODY_GREY = new THREE.Color(0xeceef0), MUSCLE_AQUA = new THREE.Color(0x12b9c8);
 let musclePromise = null;
 function fetchMuscles() {
   if (!musclePromise) musclePromise = (async () => {
@@ -244,8 +244,8 @@ function paintMuscles(model, id, muscles) {
   const index = new Uint16Array(T.length), geom = mesh.geometry, materials = [];
   let at = 0;
   geom.clearGroups();
-  // The main muscle (share 1) is the full brand aqua; helpers are clearly aqua too, a little paler the smaller
-  // their share (share 0.2 still 70% of the way from the grey body), so they read on the grey body without
+  // The main muscle (share 1) is the full deep mint; helpers are clearly mint too, a little paler the smaller
+  // their share (share 0.2 still 70% of the way from the white body), so they read on the white body without
   // outshouting the main one.
   const colorOf = part => {
     const share = Math.min(1, (part && weights[part]) || 0);

@@ -57,14 +57,13 @@ const stage = document.getElementById("stage");
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setClearColor(0x000000, 1);
-const grey = new THREE.Color(0xe4e6e8);   // muscles at rest and everything that is not a muscle
-// ?bg=rrggbb: the app's light theme asks for a light backdrop, where the resting body needs a darker grey to stand out.
+const grey = new THREE.Color(0xeceef0);   // muscles at rest and everything that is not a muscle
+// ?bg=rrggbb: the app's light theme asks for a light backdrop; the white body's shading keeps its edges clear on it.
 window.setBackdrop = hex => {
   if (!/^[0-9a-f]{6}$/i.test(hex)) return;
   const backdrop = new THREE.Color("#" + hex);
   document.documentElement.style.background = document.body.style.background = "#" + hex;
   renderer.setClearColor(backdrop, 1);
-  grey.set(backdrop.g > 0.2 ? 0xccd1d6 : 0xe4e6e8);
   if (window.paintFatigue) window.paintFatigue();
 };
 const askedBackdrop = new URLSearchParams(location.search).get("bg");
@@ -98,7 +97,7 @@ async function load() {
   const points = new Float32Array(base.rest);
   // Native updates replace the fatigue map without reloading the mesh or resetting rotations.
 
-  const aqua = new THREE.Color(0x63d6de), deep = new THREE.Color(0x0a9fb4);
+  const mint = new THREE.Color(0x12b9c8);   // the exercise viewer's worked-muscle colour
   // Each muscle is a set of whole faces of the mesh, picked by eye along its creases, like filling shapes with a paint bucket.
   // The faces are stored by position (the face centre in rest pose, metres), not by face number: rebuilding the hands or
   // adding the watch renumbers faces but leaves the body where it is, so the lists keep fitting. tools/check_stats_faces.py
@@ -173,9 +172,8 @@ async function load() {
   const colorOf = name => {
     const fatigue = Number(window.statsFatigue[name] || 0);
     if (!(fatigue > 0)) return grey.clone();
-    // Light body, fatigue brightens into the brand aqua by 60%, then deepens toward a stronger teal at 100%.
-    const t = Math.max(0.2, Math.min(1, fatigue));
-    return t < 0.6 ? grey.clone().lerp(aqua, t / 0.6) : aqua.clone().lerp(deep, (t - 0.6) / 0.4);
+    // White body, fatigue goes from a pale to the full deep mint.
+    return grey.clone().lerp(mint, Math.max(0.2, Math.min(1, fatigue)));
   };
   const position = [], color = [], names = [];
   const emit = (poly, name) => { for (let i = 1; i + 1 < poly.length; i++) for (const p of [poly[0], poly[i], poly[i + 1]]) { position.push(...p); names.push(name); color.push(0, 0, 0); } };
