@@ -19,6 +19,7 @@ class ExerciseTrackingProfileTest {
         "cycle-axis-return-family-v26" to setOf("dumbbell_lateral_raise"),
         "cycle-axis-return-family-v19" to setOf("single_arm_dumbbell_lateral_raise"),
         "cycle-axis-return-family-v21" to setOf("single_arm_cable_seated_row", "seated_cable_row_close"),
+        "cycle-axis-return-family-v27" to setOf("seated_row", "cable_seated_row", "machine_row_plate", "high_row_machine"),
         "flexion-extension-pose-v7" to setOf("rope_hammer_curl"),
         "multi-axis-return-family-v5" to setOf("machine_reverse_fly", "machine_fly"),
         "press-return-family-v9" to setOf("machine_dip"),

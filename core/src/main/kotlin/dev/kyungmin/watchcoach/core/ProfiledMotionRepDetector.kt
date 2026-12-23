@@ -58,7 +58,7 @@ enum class MotionFamily {
             "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7",
             "cycle-axis-return-family-v8", "cycle-axis-return-family-v9", "cycle-axis-return-family-v10",
             "cycle-axis-return-family-v11", "cycle-axis-return-family-v12", "cycle-axis-return-family-v13",
-            "cycle-axis-return-family-v14", "cycle-axis-return-family-v16", "cycle-axis-return-family-v17", "cycle-axis-return-family-v18", "cycle-axis-return-family-v19", "cycle-axis-return-family-v20", "cycle-axis-return-family-v21", "cycle-axis-return-family-v22", "cycle-axis-return-family-v23", "cycle-axis-return-family-v24", "cycle-axis-return-family-v25", "cycle-axis-return-family-v26",
+            "cycle-axis-return-family-v14", "cycle-axis-return-family-v16", "cycle-axis-return-family-v17", "cycle-axis-return-family-v18", "cycle-axis-return-family-v19", "cycle-axis-return-family-v20", "cycle-axis-return-family-v21", "cycle-axis-return-family-v22", "cycle-axis-return-family-v23", "cycle-axis-return-family-v24", "cycle-axis-return-family-v25", "cycle-axis-return-family-v26", "cycle-axis-return-family-v27",
         ))
 
     val displayLabel: String
@@ -187,6 +187,7 @@ class ProfiledMotionRepDetector(
             family == MotionFamily.FLEXION_EXTENSION && exerciseId == "rope_hammer_curl" ->
                 "flexion-extension-pose-v7"
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in GUARDED_CABLE_ROWS -> "cycle-axis-return-family-v21"
+            family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in SETTLED_ROWS -> "cycle-axis-return-family-v27"
             family == MotionFamily.CYCLE_AXIS_RETURN &&
                 exerciseId == "dumbbell_lateral_raise" -> "cycle-axis-return-family-v26"
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId == "single_arm_dumbbell_lateral_raise" ->
@@ -209,6 +210,9 @@ class ProfiledMotionRepDetector(
             family == MotionFamily.FLEXION_EXTENSION && exerciseId in SHORT_RETURN_EXTENSIONS -> "flexion-extension-pose-v6"
             else -> family.sharedAlgorithmId
         }
+
+        /** Cycle axis v27 ([RowReturnStopDetector]): the rows with recorded sets of their own on that detector. */
+        private val SETTLED_ROWS = setOf("seated_row", "cable_seated_row", "machine_row_plate", "high_row_machine")
 
         /** Pull v7: a return that does not end in the set's own top-of-rep wrist pose waits for the next rep to count. */
         private val RETURN_POSE_PULLDOWNS = setOf("lat_pull_down", "one_arm_lat_pull_down")
@@ -394,6 +398,8 @@ class ProfiledMotionRepDetector(
         requireMeasuredStroke = cycleVersion >= 4 &&
             (profile.exerciseId == "seated_row" || profile.exerciseId == "cable_seated_row" ||
                 cycleVersion >= 21 && profile.exerciseId in GUARDED_CABLE_ROWS),
+        watchForMissedReturns = cycleVersion == 27,
+        holdTurnedReturn = cycleVersion == 27,
     ) else null
     private val cycleCountOnReturn = profile.family == MotionFamily.CYCLE_AXIS_RETURN &&
         hingeCounter == null && rowReturnStopCounter == null && (

@@ -134,6 +134,7 @@ class CycleAxisRepDetectorTest {
                 "lying_tbar_row" -> 17
                 "incline_push_up" -> 24
                 "dumbbell_lateral_raise" -> 26
+                "seated_row", "cable_seated_row" -> 27
                 else -> 15
             }
             assertEquals("cycle-axis-return-family-v$version", profile.id, id)

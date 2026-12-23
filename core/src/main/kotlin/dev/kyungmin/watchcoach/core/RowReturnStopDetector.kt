@@ -34,6 +34,19 @@ import kotlin.math.sqrt
 class RowReturnStopDetector(
     private val dynOnly: Boolean = false,
     private val requireMeasuredStroke: Boolean = false,
+    /**
+     * v27: an acceleration offset kept from the prepared hold (a wrist still moving onto the handle) builds into a false
+     * velocity that can hide every return stop for the next several seconds. A second counter that starts cold at the
+     * first counted sample runs alongside and takes the set over once it is clearly ahead; until then nothing changes.
+     */
+    private val watchForMissedReturns: Boolean = false,
+    /**
+     * v27: letting go of the handle turns the wrist several times as much as a rep does. A return like that waits and
+     * counts only when another rep follows it in the set's rhythm (a regrip); after the last rep nothing follows.
+     */
+    private val holdTurnedReturn: Boolean = false,
+    /** The second counter of [watchForMissedReturns]: measured strokes only, without the synthetic-stream fallback. */
+    private val cold: Boolean = false,
 ) {
     companion object {
         private const val MIN_DT_S = 0.008
@@ -78,6 +91,19 @@ class RowReturnStopDetector(
         private const val MAX_ADAPTIVE_SEP_NS = 1_350_000_000L
         private const val MAX_PERIOD_GAP_NS = 4_500_000_000L
         private const val RECENT_WINDOW = 5
+
+        /**
+         * Wrist turn since the previous return, against the median of the set's recent reps. In recorded rows a hand
+         * leaving the handle after the last rep turned about four times as much, and no working rep reached this.
+         */
+        private const val TURNED_RETURN_RATIO = 2.6
+        private const val TURNED_RETURN_MIN_REPS = 3
+        /** A turned return still counts when the next one follows within this many rep periods. */
+        private const val HELD_RETURN_PERIODS = 1.6
+
+        /** Returns the cold counter must be ahead by, and how far apart the two may place the same return. */
+        private const val COLD_LEAD_REPS = 2
+        private const val SAME_RETURN_NS = 900_000_000L
 
         // Synthetic non-inertial fallback guard (real IMU captures always have body dynamic accel
         // and consistent gravity rotation; gyro-only or frozen-gravity unit tests do not).
@@ -134,8 +160,21 @@ class RowReturnStopDetector(
     private val recentPeaks = ArrayDeque<Double>()
     private val recentDisps = ArrayDeque<Double>()
     private val recentPeriods = ArrayDeque<Long>()
+    private val recentTurns = ArrayDeque<Double>()
+    private var turnedRad = 0.0
+    private var heldReturn: ProfiledMotionRepEvent? = null
+    private val released = ArrayDeque<ProfiledMotionRepEvent>()
+
+    private var coldCounter: RowReturnStopDetector? = null
+    private val coldAhead = ArrayDeque<ProfiledMotionRepEvent>()
+    private var primedEndNs = Long.MIN_VALUE
+    private var tookOver = false
 
     fun beginCounting() {
+        coldCounter = null
+        coldAhead.clear()
+        primedEndNs = Long.MIN_VALUE
+        tookOver = false
         fallback.beginCounting()
         rotReady = false
         rot.fill(0.0); rot[0] = 1.0; rot[4] = 1.0; rot[8] = 1.0
@@ -177,6 +216,10 @@ class RowReturnStopDetector(
         recentPeaks.clear()
         recentDisps.clear()
         recentPeriods.clear()
+        recentTurns.clear()
+        turnedRad = 0.0
+        heldReturn = null
+        released.clear()
     }
 
     /** Warms up gravity orientation and baselines during stationary prep without emitting reps. */
@@ -194,10 +237,30 @@ class RowReturnStopDetector(
         gravityMismatchS = 0.0
         useFallback = false
         clearMotionState()
+        if (watchForMissedReturns) coldCounter = RowReturnStopDetector(dynOnly, requireMeasuredStroke, holdTurnedReturn = holdTurnedReturn, cold = true)
     }
 
     fun add(sample: SensorSample): ProfiledMotionRepEvent? {
-        val fbEvent = fallback.add(sample)
+        val cold = coldCounter ?: return addPrimed(sample)
+        val coldEvent = cold.add(sample)
+        if (tookOver) {
+            coldEvent?.let(coldAhead::addLast)
+            return coldAhead.removeFirstOrNull()
+        }
+        val event = addPrimed(sample)
+        if (coldEvent != null) coldAhead.addLast(coldEvent)
+        if (event != null) primedEndNs = event.endTimestampNs
+        // The same return ends at slightly different moments in the two counters, in either order.
+        while (coldAhead.isNotEmpty() && primedEndNs != Long.MIN_VALUE &&
+            coldAhead.first().endTimestampNs <= primedEndNs + SAME_RETURN_NS) coldAhead.removeFirst()
+        if (event != null) return event
+        if (coldEvent == null || coldAhead.size < COLD_LEAD_REPS) return null
+        tookOver = true
+        return coldAhead.removeFirst()
+    }
+
+    private fun addPrimed(sample: SensorSample): ProfiledMotionRepEvent? {
+        val fbEvent = if (cold) null else fallback.add(sample)
         val t = sample.timestampNs
         if (sample.sensorAccuracy == 0 || t < 0L ||
             !sample.accelerationX.isFinite() || !sample.accelerationY.isFinite() || !sample.accelerationZ.isFinite() ||
@@ -214,7 +277,8 @@ class RowReturnStopDetector(
             clearMotionState()
         }
 
-        val primaryEvent = processSample(sample)
+        val primaryEvent = processSample(sample)?.let { if (holdTurnedReturn) checkTurnedReturn(it) else it }
+            ?: released.removeFirstOrNull()
         if (useFallback) return fbEvent?.copy(cueDelayMs = 0L)
         // Only emit gyro-only fallback if no real body linear acceleration has appeared at all.
         if (bodyDynPeak < BODY_DYN_ACTIVATE_FLOOR) return fbEvent?.copy(cueDelayMs = 0L)
@@ -222,15 +286,35 @@ class RowReturnStopDetector(
     }
 
     fun finishAll(): List<ProfiledMotionRepEvent> {
-        val fbRest = fallback.finishAll().map { it.copy(cueDelayMs = 0L) }
+        if (tookOver) return coldAhead.toList() + coldCounter?.finishAll().orEmpty()
+        val fbRest = if (cold) emptyList() else fallback.finishAll().map { it.copy(cueDelayMs = 0L) }
         if (useFallback || bodyDynPeak < BODY_DYN_ACTIVATE_FLOOR) return fbRest
         if (state == State.IN_RETURN && stopCandNs > 0L && lastNs > 0L) {
             val ev = tryEmitRep(stopCandNs, lastNs)
             state = State.WAIT_PULL
             stopCandNs = -1L
-            return listOfNotNull(ev)
+            return released.toList() + listOfNotNull(if (holdTurnedReturn) ev?.let(::checkTurnedReturn) else ev)
         }
-        return emptyList()
+        return released.toList()
+    }
+
+    private fun checkTurnedReturn(event: ProfiledMotionRepEvent): ProfiledMotionRepEvent? {
+        val turn = turnedRad
+        turnedRad = 0.0
+        val held = heldReturn
+        heldReturn = null
+        if (recentTurns.size >= TURNED_RETURN_MIN_REPS && turn > TURNED_RETURN_RATIO * medianOf(recentTurns)) {
+            heldReturn = event
+            return null
+        }
+        if (recentTurns.size >= RECENT_WINDOW) recentTurns.removeFirst()
+        recentTurns.addLast(turn)
+        val period = if (recentPeriods.isEmpty()) MAX_PERIOD_GAP_NS else medianLong(recentPeriods)
+        if (held != null && event.endTimestampNs - held.endTimestampNs <= HELD_RETURN_PERIODS * period) {
+            released.addLast(event)
+            return held
+        }
+        return event
     }
 
     private fun updateOrientation(sample: SensorSample, priming: Boolean): Double {
@@ -305,7 +389,9 @@ class RowReturnStopDetector(
                     val dotG = (bodyAccLpf[0] * rot[6] + bodyAccLpf[1] * rot[7] + bodyAccLpf[2] * rot[8]) / lpfNorm
                     if (dotG < GRAVITY_CONSISTENCY_MIN_DOT) {
                         gravityMismatchS += step
-                        if (gravityMismatchS >= GRAVITY_MISMATCH_S) useFallback = true
+                        // Hands leaving the handle after counted reps are real motion, not a synthetic stream.
+                        val measuredSet = holdTurnedReturn && recentTurns.size >= TURNED_RETURN_MIN_REPS
+                        if (gravityMismatchS >= GRAVITY_MISMATCH_S && !measuredSet) useFallback = true
                     } else {
                         gravityMismatchS = max(0.0, gravityMismatchS - step)
                     }
@@ -332,6 +418,10 @@ class RowReturnStopDetector(
         val t = sample.timestampNs
         if (t <= primeEndNs) return null
         activeElapsedS += step
+        if (holdTurnedReturn) turnedRad += step * sqrt(
+            sample.gyroscopeX.toDouble() * sample.gyroscopeX + sample.gyroscopeY.toDouble() * sample.gyroscopeY +
+                sample.gyroscopeZ.toDouble() * sample.gyroscopeZ,
+        )
 
         val ax = sample.accelerationX.toDouble()
         val ay = sample.accelerationY.toDouble()
