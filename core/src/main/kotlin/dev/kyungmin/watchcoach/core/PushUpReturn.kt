@@ -5,7 +5,12 @@ import kotlin.math.sqrt
 
 /** Fixed hands: integrate one short wrist excursion, learn its axis, count on the return.
  * The sign comes from the first stroke, so either wrist and display orientation work. */
-internal class PushUpReturn(private val recover: Boolean) {
+internal class PushUpReturn(private val recover: Boolean, quickStart: Boolean) {
+    // A short top pause can establish the reference. Require a clearer first excursion
+    // so a small adjustment during setup does not teach the wrong axis.
+    private val referenceHoldNs = if (quickStart) 180_000_000L else 380_000_000L
+    private val openingAmplitude = if (quickStart) .22 else .125
+
     private val history = ArrayDeque<SensorSample>()
     private var returns = 0
     private var disturbance = 0L
@@ -104,7 +109,7 @@ internal class PushUpReturn(private val recover: Boolean) {
                 anchored = false
                 quiet = 0L
             } else if (quiet == 0L) quiet = t
-            else if (t - quiet >= 380_000_000L) {
+            else if (t - quiet >= referenceHoldNs) {
                 anchored = true
                 for (i in top.indices) top[i] = smooth[i] / m
             }
@@ -182,7 +187,7 @@ internal class PushUpReturn(private val recover: Boolean) {
         val openingReturn = tilt < .23 && distance < peak * .83 && peak < 1.13 &&
             abs(top.indices.sumOf { top[it] * summit[it] }) < peak * .72
         val event = if ((completed || openingReturn) && maxRate >= .12 &&
-            peak >= maxOf(.125, amplitude * .43) && t - start >= 250_000_000L &&
+            peak >= maxOf(if (completed) .125 else openingAmplitude, amplitude * .43) && t - start >= 250_000_000L &&
             peakTime - start >= 50_000_000L && t - peakTime >= 65_000_000L) {
             if (!completed) {
                 for (i in axis.indices) axis[i] = summit[i] / peak

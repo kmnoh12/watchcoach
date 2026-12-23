@@ -351,7 +351,7 @@ class ProfiledMotionRepDetector(
     private var barCounted = false
     private var pullUpHandedBack = false
     private val shadowEvents = ArrayDeque<Pair<ProfiledMotionRepEvent, Long>>() // event, cue time
-    private val plank = if (usesPlankReturn(profile)) PushUpReturn(cycleVersion >= 23) else null
+    private val plank = if (usesPlankReturn(profile)) PushUpReturn(cycleVersion >= 23, usesQuickPushUp(profile)) else null
     /** Earlier strokes confirmed by this sample. Consume with the current return, once. */
     val recoveredPushUps: List<ProfiledMotionRepEvent> get() = plank?.recovered.orEmpty()
     private val hangReturn = if (usesHangReturn(profile)) PullUpHangReturn() else null
