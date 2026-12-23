@@ -45,7 +45,7 @@ def check(view, baseline):
     }
     h = view / "human_v5"
     base = load(h / "base.json")
-    assert base["vertices"] == 1401 and (h / "watch.json").is_file()
+    assert base["vertices"] in (1401, 1455) and (h / "watch.json").is_file()
     faces = np.array(base["triangles"]).reshape(-1, 3)
     hands = load(view / "hand_fit_report.json")
     result = {}

@@ -52,7 +52,7 @@ def check(view, baseline):
     fits = load(data/"press_station_fit.json")
     targets = load(HERE/"press_station_targets.json")
     avatar = load(view/"human_v5/base.json")
-    assert avatar["vertices"] == 1401 and (view/"human_v5/watch.json").is_file()
+    assert avatar["vertices"] in (1401, 1455) and (view/"human_v5/watch.json").is_file()
     faces = np.asarray(avatar["triangles"]).reshape(-1, 3)
     source = {**load_source(), **load(HERE/"scene_press_source.json")}
     allowed = {"data/parts.bin", "data/wgm_manifest.json", "data/press_station_fit.json", "v5_bundle_report.json"}

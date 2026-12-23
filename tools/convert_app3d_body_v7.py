@@ -38,6 +38,21 @@ def convert(job):
                           elbow_move_mm=round(max(info[s]["elbow_move_mm"] for s in "lr"), 2))
 
 
+def view_centres(rig):
+    """The four body centres the viewer aims its camera by, at the spots they had on the V5 body."""
+    out = {}
+    for name in ("clavicle_l", "clavicle_r", "neck_01", "pelvis"):
+        j = rig.ni[name]
+        goal = rig.OW[:, j] @ rig.O / rig.OW[:, j].sum()
+        ids = np.flatnonzero(rig.VW[:, j] > 1e-6)
+        x, w = rig.V[ids], rig.VW[ids, j] / rig.VW[ids, j].sum()
+        d = x - w @ x
+        w = w * (1 + d @ np.linalg.solve((d * w[:, None]).T @ d + 1e-9 * np.eye(3), goal - w @ x))
+        assert np.linalg.norm(w @ x - goal) < 1e-4
+        out[name] = [[int(i), round(float(k), 7)] for i, k in zip(ids, w)]
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("bundle", type=Path)
@@ -64,6 +79,7 @@ def main():
     base.update(vertices=len(RIG.V), rest=RIG.V.ravel().tolist(), triangles=RIG.T.ravel().tolist())
     order = np.argsort(-RIG.VW, axis=1)[:, :4]
     base.update(joints=order.tolist(), weights=np.take_along_axis(RIG.VW, order, 1).round(7).tolist())
+    base["view_centres"] = view_centres(RIG)
     (out / "base.json").write_text(json.dumps(base, separators=(",", ":")))
     if a.source:
         (out / "manifest.json").write_bytes((src / "manifest.json").read_bytes())

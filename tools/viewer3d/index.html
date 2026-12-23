@@ -108,7 +108,7 @@ function fetchHumanBase() {
     if (!r.ok) throw Error("V5 base missing");
     const b = await r.json();
     return { points: new Float32Array(b.rest), tris: new Uint16Array(b.triangles), names: b.bone_names,
-      joints: b.joints.flat(), weights: b.weights.flat() };
+      joints: b.joints.flat(), weights: b.weights.flat(), viewCentres: b.view_centres };
   })();
   return humanBasePromise;
 }
@@ -1399,6 +1399,12 @@ function facingOf(h) {
   const centre = name => {
     const bone = b.names.indexOf(name); if (bone < 0) return null;
     const c = new THREE.Vector3(); let total = 0;
+    // A converted body ships these centres as [vertex, weight] pairs so the view does not depend on its mesh.
+    const listed = b.viewCentres?.[name];
+    if (listed) {
+      for (const [v, w] of listed) { total += w; c.x += P[v * 3] * w; c.y += P[v * 3 + 1] * w; c.z += P[v * 3 + 2] * w; }
+      return c.divideScalar(total);
+    }
     for (let v = 0; v < P.length / 3; v++) for (let j = 0; j < 4; j++) {
       const k = v * 4 + j; if (b.joints[k] !== bone) continue;
       const w = b.weights[k]; total += w;

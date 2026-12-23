@@ -19,7 +19,7 @@ def check(view, baseline, *, targets_file="pull_station_targets.json", report_fi
           source_loader=load_source, build_model=assemble):
     data, old, human = view/"data", baseline/"data", view/"human_v5"
     avatar = load(human/"base.json")
-    assert avatar["vertices"] == 1401 and (human/"watch.json").is_file()
+    assert avatar["vertices"] in (1401, 1455) and (human/"watch.json").is_file()
     faces = np.asarray(avatar["triangles"]).reshape(-1, 3)
     hand = load(view/"hand_fit_report.json")
     stock, final = (old/"parts.bin").read_bytes(), (data/"parts.bin").read_bytes()

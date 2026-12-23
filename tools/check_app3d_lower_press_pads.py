@@ -143,7 +143,7 @@ def check(view, baseline):
     assert (data / "parts.bin").read_bytes()[8 : len(prefix)] == prefix[8:]
     cat = wire.read_parts(data / "parts.bin")
     base = load(h / "base.json")
-    assert base["vertices"] == 1401 and (h / "watch.json").is_file()
+    assert base["vertices"] in (1401, 1455) and (h / "watch.json").is_file()
     faces = np.array(base["triangles"]).reshape(-1, 3)
     hands = load(view / "hand_fit_report.json")
     shared = {}

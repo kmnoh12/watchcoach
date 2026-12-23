@@ -72,7 +72,7 @@ def check(view, baseline):
     d, old, h = view / "data", baseline / "data", view / "human_v5"
     base = load(h / "base.json")
     faces = np.array(base["triangles"]).reshape(-1, 3)
-    assert base["vertices"] == 1401 and (h / "watch.json").is_file()
+    assert base["vertices"] in (1401, 1455) and (h / "watch.json").is_file()
     mapping, fits = load(HERE / TARGETS), load(d / REPORT)
     assert fits.keys() == mapping.keys()
     changed_keys = ROWS | {k for k, f in fits.items() if "pads" in f}
