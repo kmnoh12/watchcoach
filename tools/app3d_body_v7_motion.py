@@ -470,6 +470,17 @@ def both(*fixes):
     return fix
 
 
+def carry(c, acts, step):
+    """move the moving weights with the hands: step[s] (f,3) at the body frames"""
+    bx, n = c.boxes(), c.n
+    at = {s: np.stack([np.interp(c.acts, acts, v[:, k]) for k in range(3)], 1) for s, v in step.items()}
+    recs = {s: [i for i, r in enumerate(c.recs) if len(r["pos"]) > 1 and (bx[i][0][0] + bx[i][1][0] >= 0) == (s == "l")] for s in "lr"}
+    objs = {s: [i for i, (_, v, M) in enumerate(c.objs) if len(M) > 1 and ((v @ M[0, :3, :3] + M[0, 3, :3])[:, 0].mean() >= 0) == (s == "l")] for s in "lr"}
+    for s in "lr":
+        assert len(at[s]) == n
+        c.rigid(recs[s], objs[s], np.eye(3), at[s])
+
+
 def forearms_stay(rig, c, acts, P, S, info):
     """wrist curls move the hand only: the wrists stay where they start, the forearms used to lift off the thighs"""
     step = {}
@@ -481,6 +492,21 @@ def forearms_stay(rig, c, acts, P, S, info):
     moving = [i for i, r in enumerate(c.recs) if len(r["pos"]) > 1]        # one bar held by both hands
     at = np.stack([np.interp(c.acts, acts, ((step["l"] + step["r"]) / 2)[:, k]) for k in range(3)], 1)
     c.rigid(moving, [i for i, x in enumerate(c.objs) if len(x[2]) > 1], np.eye(3), at)
+    return P, S, info
+
+
+def preacher_arms(rig, c, acts, P, S, info):
+    """the upper arms stay on the pad through the whole curl; they used to start above it and sink into it at the top"""
+    step = {}
+    for s in "lr":
+        sh, w = joint(rig, S, "upperarm_" + s), joint(rig, S, "hand_" + s)
+        old = info[s]["elbow"].copy()
+        L1 = np.linalg.norm(old[0] - sh[0])
+        new = sh + L1 * nrm(old[-1] + [0, 0, .008] - sh)
+        step[s] = new - old
+        info[s]["elbow"] = new
+        place_arm(rig, S, info, s, wrist=w + step[s])
+    carry(c, acts, step)
     return P, S, info
 
 
@@ -510,4 +536,5 @@ MOTIONS = {
     "plank": toes_tucked,
     "wrist_curl": forearms_stay,
     "reverse_wrist_curl": forearms_stay,
+    "preacher_curl_dumbbell": preacher_arms,
 }
