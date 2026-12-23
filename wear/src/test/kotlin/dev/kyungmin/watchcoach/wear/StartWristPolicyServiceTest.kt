@@ -1,6 +1,8 @@
 package dev.kyungmin.watchcoach.wear
 
 import android.content.Intent
+import dev.kyungmin.watchcoach.core.DetectorCompatibility
+import dev.kyungmin.watchcoach.core.WearSync
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorManager
@@ -30,18 +32,36 @@ class StartWristPolicyServiceTest {
     private fun state() = shadowOf(RuntimeEnvironment.getApplication()).broadcastIntents
         .last { it.action == WearWorkoutService.ACTION_STATE }
 
-    @Test fun everyDeferredExerciseWaitsForTheStillStartHoldAfterTheExplicitCommand() {
+    private val immediatePullUps = setOf("pull_up", "weighted_pull_up", "assisted_pull_up")
+
+    @Test fun overhandPullUpsStartWithoutWaitingForStillness() {
+        val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+        try {
+            PhoneDetectorSupport.onHeartbeat(controller.get(), WearSync.heartbeat("phone", detectors = DetectorCompatibility.announced))
+            immediatePullUps.forEachIndexed { index, id ->
+                controller.get().onStartCommand(command("START", id, index + 1L), 0, 1)
+                assertEquals(id, state().getStringExtra("exerciseId"))
+                assertEquals(id, "WORKING", state().getStringExtra("phase"))
+                assertEquals(0, state().getIntExtra("reps", -1))
+            }
+        } finally { controller.destroy() }
+    }
+
+    @Test fun otherDeferredExercisesStillWaitForTheHold() {
         val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
         try {
             var revision = 1L
+            PhoneDetectorSupport.onHeartbeat(controller.get(), WearSync.heartbeat("phone", detectors = DetectorCompatibility.announced))
             val deferred = ExerciseMotionCatalog.explicitBindings.filter {
                 StartWristOrientationPolicy.candidate(it.exerciseId) == StartWristCandidate.DEFERRED
             }
             assertEquals(202, deferred.size)
-            for (exercise in deferred) {
+            val others = deferred.filterNot { it.exerciseId in immediatePullUps }
+            assertEquals(199, others.size)
+            for (exercise in others) {
                 controller.get().onStartCommand(command("START", exercise.exerciseId, revision++), 0, 1)
                 assertEquals(exercise.exerciseId, state().getStringExtra("exerciseId"))
-                assertEquals("PREPARING", state().getStringExtra("phase"))
+                assertEquals(exercise.exerciseId, "PREPARING", state().getStringExtra("phase"))
                 assertTrue(state().getBooleanExtra("running", false))
                 assertEquals(0, state().getIntExtra("reps", -1))
             }

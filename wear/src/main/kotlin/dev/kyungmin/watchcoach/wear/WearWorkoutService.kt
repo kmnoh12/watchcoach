@@ -169,6 +169,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private var heldBackReps = 0
     private fun announcedReps(): Int = (reps - heldBackReps).coerceAtLeast(0)
     private var repAdjustment = 0
+    private var targetPassedUnannounced = false   // the target was among reps recognised late; the next cue says so
     private var lastSetReps = -1
     private var heartRate = 0
     private var lastPeakAtMs = 0L
@@ -1352,7 +1353,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             }
             // An explicit edit/pause already owns a saved deadline that restarts on resume.
             if (running && !countingPaused && !setEndHeld && reps > 0 && !resting && !bootChanged &&
-                calibrationStage == null && requiresStillStart()) {
+                calibrationStage == null && automaticWorkout()) {
                 recoveryQuiet = StartPoseStabilityGate(StartPoseGateConfig.forProfile(trackingProfile).copy(
                     requireSetupMotion = false, maxSampleGapMs = MOTION_DELIVERY_NS / 1_000_000L,
                     stableDurationMs = dev.kyungmin.watchcoach.core.SetEndGate.PAUSE_BEFORE_TARGET_NS / 1_000_000L))
@@ -1842,7 +1843,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         startPoseGate = if (measurementReady) null else
             StartPoseStabilityGate(direction?.gateConfig ?: StartPoseGateConfig.forProfile(trackingProfile).copy(requireSetupMotion = false,
                 stableDurationMs = if (sessionId.startsWith("calibration-paired-")) StartPoseGateConfig.PAIRED_CALIBRATION_HOLD_MS
-                    else if (needsStillStart) StartPoseGateConfig.WORKOUT_HOLD_MS else 2_000L))
+                    else if (needsStillStart) StartPoseGateConfig.workoutHoldMs(trackingProfile) else 2_000L))
         preparationPrimeSamples.clear()
         if (measurementReady && trackingProfile.mode != TrackingMode.MANUAL_REQUIRED) {
             forearmRotationDetector?.beginCounting()
@@ -1850,8 +1851,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         }
     }
 
-    /** A workout set that is counted by sensors waits for the wrist to hold still before it starts measuring. */
-    private fun requiresStillStart() = dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId) == dev.kyungmin.watchcoach.core.CapturePurpose.WORKOUT &&
+    /** Hang-return pull-ups learn the initial pose during motion. Keep explicit direction and calibration gates. */
+    private fun requiresStillStart() = automaticWorkout() && !ProfiledMotionRepDetector.usesHangReturn(trackingProfile)
+
+    private fun automaticWorkout() = dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId) == dev.kyungmin.watchcoach.core.CapturePurpose.WORKOUT &&
         trackingProfile.mode != TrackingMode.MANUAL_REQUIRED
 
     private fun startRest(intent: Intent, announce: Boolean = true) {
@@ -2000,7 +2003,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                     ?.let(dev.kyungmin.watchcoach.core.StartDirectionRuntimeCodec::decode)?.gateConfig
                     ?: StartPoseGateConfig.forProfile(trackingProfile).copy(requireSetupMotion = false,
                         stableDurationMs = if (sessionId.startsWith("calibration-paired-")) StartPoseGateConfig.PAIRED_CALIBRATION_HOLD_MS
-                            else if (requiresStillStart()) StartPoseGateConfig.WORKOUT_HOLD_MS else StartPoseGateConfig().stableDurationMs))
+                            else if (requiresStillStart()) StartPoseGateConfig.workoutHoldMs(trackingProfile) else StartPoseGateConfig().stableDurationMs))
                 preparationPrimeSamples.clear()
                 measurementArmed = true
                 sendLiveState(currentWorkingPhase(), true, force = true)
@@ -2277,6 +2280,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                                 else -> sensorSample.timestampNs
                             }
                             val motionEvent = marker as? dev.kyungmin.watchcoach.core.ProfiledMotionRepEvent
+                            val earlier = if (activeDetector == null && motionEvent != null) profiledMotionDetector?.recoveredPushUps.orEmpty() else emptyList()
+                            recordEarlierReps(earlier)
                             recordDetectedRepAt(repEndNs, motionEvent?.turnaroundTimestampNs, motionEvent?.cueDelayMs ?: 0L)
                             if (motionEvent != null && activeDetector == null && forearmRotationDetector == null) rememberCueTiming()
                             if (activeDetector != null && marker is dev.kyungmin.watchcoach.core.ReviewedPatternDetection)
@@ -2462,6 +2467,16 @@ class WearWorkoutService : Service(), SensorEventListener2 {
 
     private fun recordDetectedRep() = recordDetectedRepAt(android.os.SystemClock.elapsedRealtimeNanos())
 
+    /** Strokes recognised late. The current return announces them all, so they must not vibrate one by one. */
+    private fun recordEarlierReps(earlier: List<dev.kyungmin.watchcoach.core.ProfiledMotionRepEvent>) {
+        val before = reps
+        // Reps typed on the phone while nothing was counted are these same strokes.
+        for (prior in earlier.drop(if (before == 0) repAdjustment.coerceAtLeast(0) else 0)) {
+            if (postTargetGuard.accept(prior.endTimestampNs, reps, targetReps) && setEndGate.rep(prior.endTimestampNs)) reps++
+        }
+        targetPassedUnannounced = targetReps in (before + 1)..reps
+    }
+
     private fun recordDetectedRepAt(endNs: Long, turnaroundNs: Long? = null, eventCueDelayMs: Long = 0L) {
         if (!running || countingPaused || trackingProfile.mode == TrackingMode.MANUAL_REQUIRED) return
         if (!postTargetGuard.accept(endNs, reps, targetReps)) {
@@ -2481,7 +2496,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 dev.kyungmin.watchcoach.core.RepCueDelay.delayMs(turnaroundNs, endNs)
             else -> 0L
         }
-        val atTarget = reps == targetReps
+        val atTarget = reps == targetReps || targetPassedUnannounced
+        targetPassedUnannounced = false
         // A held-back cue belongs to this working set only: cancelRepCues drops it when the set ends or pauses, so it
         // can never replace the set-complete pattern (a newer vibrate() call cuts the one still playing).
         // Watch display, haptic and phone live-state advance together at the cue instant while real `reps` stays authoritative.

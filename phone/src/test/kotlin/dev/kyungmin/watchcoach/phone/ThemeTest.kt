@@ -10,6 +10,11 @@ import dev.kyungmin.watchcoach.phone.ui.KColors
 import dev.kyungmin.watchcoach.phone.ui.KPalette
 import dev.kyungmin.watchcoach.phone.ui.KTheme
 import dev.kyungmin.watchcoach.phone.ui.LiveLine
+import dev.kyungmin.watchcoach.core.PlannedSetSnapshot
+import dev.kyungmin.watchcoach.core.WorkoutPhase
+import dev.kyungmin.watchcoach.core.WorkoutSnapshot
+import org.junit.Assert.assertNotNull
+import org.robolectric.Shadows.shadowOf
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
@@ -29,6 +34,8 @@ class ThemeTest {
     private fun clear() {
         app.getSharedPreferences("ui-settings", 0).edit().clear().commit()
         KTheme.palette = KPalette.Dark
+        KTheme.viewerFollows = true
+        Exercise3DView.follows = null
     }
     @Before fun before() = clear()
     @After fun after() = clear()
@@ -38,8 +45,8 @@ class ThemeTest {
         return (high + .05f) / (low + .05f)
     }
 
-    @Test fun everyTextColourIsReadableInBothLightPalettes() {
-        listOf("A" to KPalette.CleanWhite, "B" to KPalette.WarmWhite).forEach { (name, p) ->
+    @Test fun everyTextColourIsReadableInTheLightPalette() {
+        listOf("light" to KPalette.Light).forEach { (name, p) ->
             val panels = mapOf("bg" to p.bg, "surface" to p.surface, "raised" to p.surfaceRaised, "selected" to p.selected, "wash" to p.accentWash,
                 "card" to p.accentCard, "result" to p.resultRaised, "export" to p.resultCard, "viewer" to p.viewer)
             val texts = mapOf("bone" to p.bone, "soft" to p.soft, "muted" to p.muted, "faint" to p.faint, "accent" to p.accent, "red" to p.red,
@@ -58,11 +65,11 @@ class ThemeTest {
         AppTheme.onSystemChanged(app, Configuration().apply { uiMode = Configuration.UI_MODE_NIGHT_NO })
         assertSame(KPalette.Dark, KTheme.palette)
         assertTrue(AppTheme.choose(app, ThemeChoice.SYSTEM))
-        assertSame(KTheme.light, KTheme.palette)
+        assertSame(KPalette.Light, KTheme.palette)
         AppTheme.onSystemChanged(app, Configuration().apply { uiMode = Configuration.UI_MODE_NIGHT_YES })
         assertSame(KPalette.Dark, KTheme.palette)
         AppTheme.choose(app, ThemeChoice.LIGHT)
-        assertSame(KTheme.light, KTheme.palette)
+        assertSame(KPalette.Light, KTheme.palette)
         assertEquals(ThemeChoice.LIGHT, AppTheme.choice(app))
     }
 
@@ -70,7 +77,7 @@ class ThemeTest {
         val activity = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
         AppTheme.choose(app, ThemeChoice.LIGHT)
         @Suppress("DEPRECATION")
-        assertEquals(KTheme.light.bg.toArgb(), activity.window.statusBarColor)
+        assertEquals(KPalette.Light.bg.toArgb(), activity.window.statusBarColor)
         AppTheme.choose(app, ThemeChoice.DARK)
         @Suppress("DEPRECATION")
         assertEquals(KPalette.Dark.bg.toArgb(), activity.window.statusBarColor)
@@ -90,7 +97,75 @@ class ThemeTest {
         val connected = LiveLine("", null).apply { setTextColor(0xFF63D6DE.toInt()) }
         val lost = LiveLine("", null).apply { setTextColor(0xFF8F8B82.toInt()) }
         assertEquals(Color(0xFF63D6DE), connected.color); assertEquals(Color(0xFF8F8B82), lost.color)
-        KTheme.palette = KTheme.light
-        assertEquals(KTheme.light.accent, connected.color); assertEquals(KTheme.light.liveQuiet, lost.color)
+        KTheme.palette = KPalette.Light
+        assertEquals(KPalette.Light.accent, connected.color); assertEquals(KPalette.Light.liveQuiet, lost.color)
+    }
+
+    @Test fun wordsOverAnOldViewerPageStayLightOnItsDarkBackdrop() {
+        assertTrue(!Exercise3DView.followsTheme("scene.background = new THREE.Color(0x34322e);"))
+        assertTrue(Exercise3DView.followsTheme("window.setBackdrop = hex => {"))
+        KTheme.palette = KPalette.Light
+        KTheme.viewerFollows = false
+        val quiet = LiveLine("", null).apply { setTextColor(0xFF8F8B82.toInt()) }
+        listOf(KColors.OnViewer, KColors.OnViewerSoft, KColors.OnViewerAccent, LiveLine("", null).color).forEach {
+            assertTrue(contrast(it, KColors.Viewer) >= 4.5f)
+        }
+        assertEquals(Color(0xFF8F8B82), quiet.color)
+        assertEquals(KPalette.Light.bg, KColors.Bg)
+        KTheme.viewerFollows = true
+        assertEquals(KPalette.Light.viewer, KColors.Viewer)
+    }
+
+    @Test fun theViewerPageIsRepaintedNotReloaded() {
+        Exercise3DView.follows = true
+        val activity = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        val viewer = Exercise3DView(activity, "lat_pull_down", keepAlive = true)
+        activity.addContentView(viewer, android.view.ViewGroup.LayoutParams(300, 200))
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        val web = viewer.getChildAt(0) as android.webkit.WebView
+        web.webViewClient.onPageFinished(web, web.url ?: shadowOf(web).lastLoadedUrl)
+        val page = shadowOf(web).lastLoadedUrl
+        AppTheme.choose(app, ThemeChoice.LIGHT)
+        assertEquals(page, shadowOf(web).lastLoadedUrl)
+        assertTrue(shadowOf(web).lastEvaluatedJavascript.contains("setBackdrop('e9ecee')"))
+        viewer.destroyNow()
+    }
+
+    private fun workout(resting: Boolean): WorkoutSnapshot {
+        val now = System.currentTimeMillis()
+        return WorkoutSnapshot(sessionId = "theme", routineId = "theme-routine", exerciseIndex = 0, setIndex = 1,
+            plannedSets = (0..2).map { PlannedSetSnapshot(0, "dumbbell_curl", it, 10, 12.5, it == 0, exerciseName = "덤벨 컬") },
+            performedReps = emptyMap(), phase = if (resting) WorkoutPhase.RESTING else WorkoutPhase.WORKING,
+            restEndAtMs = if (resting) now + 90_000 else 0, pausedRestRemainingMs = 0, paused = false, startedAtMs = now - 60_000,
+            pausedSinceMs = 0, totalPausedMs = 0, lastSequence = 0, lastCompletedSetKey = null, captureStates = emptyMap())
+    }
+
+    @Test fun switchingInAWorkoutKeepsTheScreenTheSetAndTheRest() {
+        for (resting in listOf(false, true)) {
+            clear()
+            AppTheme.choose(app, ThemeChoice.SYSTEM)
+            val store = SessionStore(app)
+            store.saveActive(workout(resting))
+            val controller = Robolectric.buildActivity(MainActivity::class.java).setup().visible()
+            try {
+                val activity = controller.get()
+                fun field(name: String) = MainActivity::class.java.getDeclaredField(name).apply { isAccessible = true }.get(activity)
+                val running = field("activeWorkout"); val screen = field("workoutComposeView"); val rest = field("activeRestEndAtMs")
+                assertNotNull(screen)
+                val saved = store.loadActive().getOrThrow()
+                for (night in listOf(Configuration.UI_MODE_NIGHT_YES, Configuration.UI_MODE_NIGHT_NO, Configuration.UI_MODE_NIGHT_YES)) {
+                    val next = Configuration(activity.resources.configuration).apply { uiMode = uiMode and Configuration.UI_MODE_NIGHT_MASK.inv() or night }
+                    app.onConfigurationChanged(next)
+                    controller.configurationChange(next)
+                    val palette = if (night == Configuration.UI_MODE_NIGHT_YES) KPalette.Dark else KPalette.Light
+                    assertSame(palette, KTheme.palette)
+                    assertSame(activity, controller.get())
+                    assertSame(running, field("activeWorkout")); assertSame(screen, field("workoutComposeView")); assertEquals(rest, field("activeRestEndAtMs"))
+                    assertEquals(saved, store.loadActive().getOrThrow())
+                    assertEquals(palette.bg.toArgb(), ((field("root") as android.view.View).background as android.graphics.drawable.ColorDrawable).color)
+                    assertEquals(!palette.isDark, androidx.core.view.WindowCompat.getInsetsController(activity.window, activity.window.decorView).isAppearanceLightStatusBars)
+                }
+            } finally { controller.pause().stop().destroy() }
+        }
     }
 }

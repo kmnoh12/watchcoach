@@ -344,9 +344,12 @@ class TrunkWristReturnTest {
         }
     }
 
-    @Test fun fixedHandPressWithoutPreparationOrWithOnlyTranslationRetainsV8() {
+    @Test fun frozenFixedHandPressWithoutPreparationOrWithOnlyTranslationRetainsV8() {
         for (prepared in listOf(true, false)) {
-            val current = Rail("diamond_push_up", prepare = prepared)
+            val plank = Rail("diamond_push_up", prepare = prepared)
+            plank.slide()
+            assertTrue(plank.emissions.isEmpty(), "translation alone is not a forearm return")
+            val current = Rail("diamond_push_up", prepare = prepared, legacyVersion = 15)
             val old = Rail("diamond_push_up", prepare = prepared, legacyVersion = 8)
             for (rail in listOf(current, old)) {
                 rail.slide()

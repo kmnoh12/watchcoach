@@ -10,7 +10,8 @@ import org.junit.jupiter.api.Test
 class BarGripReturnTest {
     private val grips = listOf("pull_up", "neutral_grip_pull_up", "weighted_pull_up", "assisted_pull_up")
 
-    private class Replay(id: String, version: Int? = null, primed: Boolean = true) {
+    // This gyro-only fixture holds gravity constant, exercising the frozen bar path.
+    private class Replay(id: String, version: Int? = 15, primed: Boolean = true) {
         private val p = ExerciseTrackingProfiles.resolve(id)
         val counter = ProfiledMotionRepDetector(if (version != null) TrackingProfileSnapshot.decode(
             TrackingProfileSnapshot.encode(p.copy(id = "cycle-axis-return-family-v$version"))) else p)

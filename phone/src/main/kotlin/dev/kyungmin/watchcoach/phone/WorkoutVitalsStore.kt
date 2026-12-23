@@ -8,7 +8,7 @@ internal data class WorkoutHeartPoint(val receivedAtMs: Long, val bpm: Int, val 
 internal data class WorkoutHeartSummary(val points: List<WorkoutHeartPoint>, val average: Double?, val maximum: Int?, val hasGaps: Boolean)
 
 /** Lightweight new sensor events only. Cached live-state heart values are never treated as new samples. */
-internal class WorkoutVitalsStore(context: Context) {
+internal class WorkoutVitalsStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("workout-vitals", Context.MODE_PRIVATE)
     fun receive(payload: String, receivedAtMs: Long) = synchronized(lock) {
         val fields = payload.split('|')
@@ -18,6 +18,7 @@ internal class WorkoutVitalsStore(context: Context) {
         val accuracy = fields[5].toInt(); val phase = fields[6]
         require(sourceNs > 0 && bpm in 20..240 && ageMs in 0..10_000 && accuracy in 1..3)
         require(phase in setOf("WORKING", "RESTING", "PAUSED"))
+        if (FinishedWorkoutStore(context).wasDeleted(session)) return@synchronized
         val row = prefs.getString(session, null)?.let(::JSONObject) ?: JSONObject().put("points", JSONArray()).put("last_source_ns", 0)
         if (sourceNs <= row.getLong("last_source_ns")) return@synchronized
         val at = receivedAtMs - ageMs
@@ -41,6 +42,11 @@ internal class WorkoutVitalsStore(context: Context) {
         WorkoutHeartSummary(points, if (duration > 0) weighted / duration else null, points.maxOfOrNull { it.bpm },
             points.isEmpty() || points.first().receivedAtMs - startAtMs > 15_000 || endAtMs - points.last().receivedAtMs > 15_000 ||
                 points.zipWithNext().any { (a, b) -> b.receivedAtMs - a.receivedAtMs > 15_000 })
+    }
+    fun discard(sessionIds: Set<String>) = synchronized(lock) {
+        val edit = prefs.edit()
+        sessionIds.forEach(edit::remove)
+        check(edit.commit())
     }
     companion object { private val lock = Any() }
 }

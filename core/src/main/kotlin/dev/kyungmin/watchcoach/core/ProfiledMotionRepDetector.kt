@@ -58,7 +58,7 @@ enum class MotionFamily {
             "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7",
             "cycle-axis-return-family-v8", "cycle-axis-return-family-v9", "cycle-axis-return-family-v10",
             "cycle-axis-return-family-v11", "cycle-axis-return-family-v12", "cycle-axis-return-family-v13",
-            "cycle-axis-return-family-v14", "cycle-axis-return-family-v16", "cycle-axis-return-family-v17", "cycle-axis-return-family-v18", "cycle-axis-return-family-v19", "cycle-axis-return-family-v21",
+            "cycle-axis-return-family-v14", "cycle-axis-return-family-v16", "cycle-axis-return-family-v17", "cycle-axis-return-family-v18", "cycle-axis-return-family-v19", "cycle-axis-return-family-v20", "cycle-axis-return-family-v21", "cycle-axis-return-family-v22", "cycle-axis-return-family-v23",
         ))
 
     val displayLabel: String
@@ -158,7 +158,21 @@ class ProfiledMotionRepDetector(
         private val TORSO_LOADED_SQUATS = setOf("barbell_squat", "box_squat", "dumbbell_goblet_squat",
             "overhead_squat", "smith_squat", "zercher_squat")
 
+        private val PUSH_UPS = setOf("push_up", "incline_push_up", "diamond_push_up", "decline_push_up")
+        private const val PLANK_RETURN = "cycle-axis-return-family-v23"
+        fun usesPlankReturn(profile: ExerciseTrackingProfile) =
+            profile.family == MotionFamily.CYCLE_AXIS_RETURN && profile.exerciseId in PUSH_UPS &&
+                profile.id.substringBefore('+') in setOf(PLANK_RETURN, "cycle-axis-return-family-v22")
+
+        private const val HANG_RETURN = "cycle-axis-return-family-v20"
+        private val OVERHAND_PULL_UPS = setOf("pull_up", "weighted_pull_up", "assisted_pull_up")
+
+        fun usesHangReturn(profile: ExerciseTrackingProfile) =
+            profile.family == MotionFamily.CYCLE_AXIS_RETURN && profile.exerciseId in OVERHAND_PULL_UPS &&
+                profile.id.substringBefore('+') == HANG_RETURN
+
         internal fun currentAlgorithmId(exerciseId: String, family: MotionFamily): String = when {
+            family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in OVERHAND_PULL_UPS -> HANG_RETURN
             family == MotionFamily.FLEXION_EXTENSION && exerciseId == "rope_hammer_curl" ->
                 "flexion-extension-pose-v7"
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in GUARDED_CABLE_ROWS -> "cycle-axis-return-family-v21"
@@ -171,8 +185,7 @@ class ProfiledMotionRepDetector(
                 "cycle-axis-return-family-v16"
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in PREPARED_PULL_AND_RAISE_RETURNS ->
                 "cycle-axis-return-family-v17"
-            family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId == "incline_push_up" ->
-                "cycle-axis-return-family-v18"
+            family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in PUSH_UPS -> PLANK_RETURN
             family == MotionFamily.PRESS_RETURN && exerciseId == "machine_dip" ->
                 "press-return-family-v9"
             family == MotionFamily.FLEXION_EXTENSION && exerciseId in SHORT_RETURN_EXTENSIONS -> "flexion-extension-pose-v6"
@@ -268,7 +281,7 @@ class ProfiledMotionRepDetector(
         openingDirection = if (barbellTopStartBench) AdaptivePressDetector.OpeningDirection.DOWN
             else AdaptivePressDetector.OpeningDirection.ANY,
     ) else null
-    val rackSettled: Boolean get() = press?.rackSettled == true
+    val rackSettled: Boolean get() = plank?.settled == true || press?.rackSettled == true
     // Note #43: machine chest presses release a rep while the handles are still braking; from press v8 the cue waits
     // for the stop. Machine benches take their cue from their own path.
     private val machineBenchStopCue = if (press != null && algorithmId != "press-return-family-v8") machineBench?.stopCue() else null
@@ -332,7 +345,11 @@ class ProfiledMotionRepDetector(
     private var barCounted = false
     private var pullUpHandedBack = false
     private val shadowEvents = ArrayDeque<Pair<ProfiledMotionRepEvent, Long>>() // event, cue time
-    private val barCounter = if (preparedWristReturn) BarGripReturnDetector(
+    private val plank = if (usesPlankReturn(profile)) PushUpReturn(cycleVersion >= 23) else null
+    /** Earlier strokes confirmed by this sample. Consume with the current return, once. */
+    val recoveredPushUps: List<ProfiledMotionRepEvent> get() = plank?.recovered.orEmpty()
+    private val hangReturn = if (usesHangReturn(profile)) PullUpHangReturn() else null
+    private val barCounter = if (plank != null || hangReturn != null) null else if (preparedWristReturn) BarGripReturnDetector(
             profile, requireDeparture = true,
             countThroughCenter = cycleVersion >= 10 && profile.exerciseId == "russian_twist",
             requireCompletedReturn = requireCompletedWristReturn,
@@ -355,7 +372,7 @@ class ProfiledMotionRepDetector(
             profile.exerciseId in SEATED_ROWS || profile.exerciseId in RETURN_COUNTED
     )
     private val cycleCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN &&
-        hingeCounter == null && rowReturnStopCounter == null && chinCounter == null && gobletCounter == null
+        plank == null && hangReturn == null && hingeCounter == null && rowReturnStopCounter == null && chinCounter == null && gobletCounter == null
     ) CycleAxisRepDetector(
         countOnReturn = cycleCountOnReturn,
         phaseKernel = false,
@@ -422,7 +439,7 @@ class ProfiledMotionRepDetector(
 
     // Pose counting previously allowed long top holds without a maximum duration.
     // Bound set-end grace at 12s, preserving slow returns; this policy still needs Watch8 validation.
-    val maximumCycleNs: Long get() = if (preparedWristReturn) profile.maximumRepMs * 1_000_000L else gobletCounter?.maximumCycleNs ?: translationCounter?.maximumCycleNs ?: verticalCounter?.maximumCycleNs ?: hingeCounter?.maximumCycleNs ?: rowReturnStopCounter?.maximumCycleNs ?: cycleCounter?.maximumCycleNs ?: if (poseCounter != null) poseCandidateBoundNs() else profile.maximumRepMs * 1_000_000L
+    val maximumCycleNs: Long get() = if (plank != null) PushUpReturn.MAX_CYCLE_NS else if (preparedWristReturn) profile.maximumRepMs * 1_000_000L else gobletCounter?.maximumCycleNs ?: translationCounter?.maximumCycleNs ?: verticalCounter?.maximumCycleNs ?: hingeCounter?.maximumCycleNs ?: rowReturnStopCounter?.maximumCycleNs ?: cycleCounter?.maximumCycleNs ?: if (poseCounter != null) poseCandidateBoundNs() else profile.maximumRepMs * 1_000_000L
 
     // flexion-extension v5, overhead extensions only: an open departure holds the set open for 2.5 of this set's own
     // reps (3-12 s) instead of always 12 s. Lowering the bar after the last rep is such a departure, so with the 12 s
@@ -450,11 +467,13 @@ class ProfiledMotionRepDetector(
     var lastMotionNs: Long = 0L
         private set
 
-    val candidateStartNs: Long? get() = if (gobletCounter != null) gobletCounter.candidateStartNs else if (barCounter?.ownsSignal == true && !pullUpHandedBack && !fallbackCommitted) barCounter.candidateStartNs else if (chinCounter != null) chinCounter.candidateStartNs else arcCounter?.candidateStartNs ?: if (press != null || rowReturnStopCounter != null || cycleCounter != null || hingeCounter != null || excursionCounter != null) null else translationCounter?.candidateStartNs ?: verticalCounter?.candidateStartNs ?: poseCounter?.candidateStartNs ?: pendingStartNs.takeIf { it > 0L }
+    val candidateStartNs: Long? get() = if (plank != null) plank.candidateStartNs else if (hangReturn != null) hangReturn.candidateStartNs else if (gobletCounter != null) gobletCounter.candidateStartNs else if (barCounter?.ownsSignal == true && !pullUpHandedBack && !fallbackCommitted) barCounter.candidateStartNs else if (chinCounter != null) chinCounter.candidateStartNs else arcCounter?.candidateStartNs ?: if (press != null || rowReturnStopCounter != null || cycleCounter != null || hingeCounter != null || excursionCounter != null) null else translationCounter?.candidateStartNs ?: verticalCounter?.candidateStartNs ?: poseCounter?.candidateStartNs ?: pendingStartNs.takeIf { it > 0L }
         ?: lobeStartNs.takeIf { it > 0L && lobeDisplacement >= profile.minimumLobeDisplacement }
 
     fun add(sample: SensorSample): ProfiledMotionRepEvent? {
         if (press == null) trackMotion(sample)
+        plank?.let { return it.add(sample) }
+        hangReturn?.let { return it.add(sample) }
         gobletCounter?.let { return it.add(sample) } // Standing is already observed. No predictive cue delay.
         chinCounter?.let { return it.add(sample) } // Already at the observed return; no predictive cue delay.
         if (pullUpHandedBack) return shadowPullUp(sample)
@@ -640,6 +659,7 @@ class ProfiledMotionRepDetector(
     }
 
     fun finish(): ProfiledMotionRepEvent? {
+        if (plank != null || hangReturn != null) return null
         arcCounter?.let { return it.finish()?.asProfiledEvent() }
         excursionCounter?.let { return it.finishOpenReturn() } // null unless a v5 pulldown return was cut off
         if (press != null || translationCounter != null || verticalCounter != null || rowReturnStopCounter != null || cycleCounter != null || hingeCounter != null || chinCounter != null || gobletCounter != null || excursionCounter != null) return null
@@ -679,6 +699,8 @@ class ProfiledMotionRepDetector(
         translationCounter?.beginCounting()
         verticalCounter?.beginCounting()
         hingeCounter?.beginCounting()
+        plank?.reset()
+        hangReturn?.reset()
         gobletCounter?.reset()
         chinCounter?.beginCounting()
         barCounter?.reset()
@@ -709,6 +731,8 @@ class ProfiledMotionRepDetector(
      * motion-idle tracking or emitting repetitions.
      */
     fun prime(samples: Iterable<SensorSample>) {
+        plank?.let { it.prime(samples); return }
+        if (hangReturn != null) return // Phone and watch both bootstrap from counted samples.
         val iterator = samples.iterator()
         if (!iterator.hasNext()) return
         when {
