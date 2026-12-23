@@ -34,8 +34,8 @@ enum class KLook { CURRENT, LINE, LIFT, STAGE }
 private val Base = KPalette.Light.copy(
     bg = Color(0xFFFFFFFF),
     bone = Color(0xFF15181C), strong = Color(0xFF15181C),
-    soft = Color(0xFF3F464D), muted = Color(0xFF626A72), faint = Color(0xFF6B737B),
-    accent = Color(0xFF08707A), graphicColor = Color(0xFF0E929D), accentFill = Color(0xFF63D6DE),
+    soft = Color(0xFF3F464D), muted = Color(0xFF626A72), faint = Color(0xFF666E76),
+    accent = Color(0xFF076973), graphicColor = Color(0xFF0E929D), accentFill = Color(0xFF63D6DE),
     recordDay = Color(0xFF626A72), resultMuted = Color(0xFF626A72), liveQuiet = Color(0xFF626A72),
     scrim = Color(0x66101418),
 )

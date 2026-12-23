@@ -21,6 +21,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import dev.kyungmin.watchcoach.core.ExerciseLog
 import dev.kyungmin.watchcoach.core.LoggedSet
 import dev.kyungmin.watchcoach.core.WorkoutLog
+import dev.kyungmin.watchcoach.phone.ExercisePreviewView
 import dev.kyungmin.watchcoach.phone.LibraryHistory
 import dev.kyungmin.watchcoach.phone.ThemeChoice
 import dev.kyungmin.watchcoach.phone.WorkoutData
@@ -36,7 +37,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The light proposals on five screens: build/outputs/roborazzi/directions/<a|b|c>/<screen>.png.
+ * The light proposals on five screens: build/outputs/roborazzi/directions/<dark|now|a|b|c>/<screen>.png.
  * Needs local pictures in build/light-design/<a|b|c>/ (viewer.png, stats.png, thumbs/<id>.png); without them it is skipped.
  * Same sample data as ThemeComparisonTest.
  */
@@ -49,7 +50,8 @@ class LightDirectionsTest {
 
     private val today = LocalDate.now()
     private val now = System.currentTimeMillis()
-    private val directions = listOf("a" to LightLine, "b" to LightLift, "c" to LightStage)
+    // "dark" and "now" are the app as it is, with its own pictures, for the side-by-side.
+    private val directions = listOf("dark" to KPalette.Dark, "now" to KPalette.Light, "a" to LightLine, "b" to LightLift, "c" to LightStage)
 
     private fun image(context: Context, path: String, corner: Float = 0f): View = ImageView(context).apply {
         scaleType = ImageView.ScaleType.CENTER_CROP
@@ -64,12 +66,16 @@ class LightDirectionsTest {
 
     private fun shots(name: String, content: @Composable (String) -> Unit) {
         Assume.assumeTrue(File("build/light-design/a/viewer.png").exists())
-        var current = "a"
-        KTheme.palette = LightLine
+        var current = "dark"
+        KTheme.palette = KPalette.Dark
         compose.setContent {
             key(KTheme.palette) {
                 val dir = current
-                CompositionLocalProvider(LocalFigureStandIn provides { c: Context -> image(c, "build/light-design/$dir/stats.png") }) {
+                CompositionLocalProvider(LocalFigureStandIn provides { c: Context -> image(c, when (dir) {
+                    "dark" -> "build/theme-viewer/stats_dark.png"
+                    "now" -> "build/theme-viewer/stats_A.png"
+                    else -> "build/light-design/$dir/stats.png"
+                }) }) {
                     content(dir)
                 }
             }
@@ -101,7 +107,8 @@ class LightDirectionsTest {
         val context = LocalContext.current
         LibraryScreen(WorkoutData.catalog, LibraryActions({}, {}, {}), LibraryHistory(mapOf("flat_bench" to "60kg × 12")),
             mapOf("incline_bench" to 1), FavoriteUi(setOf("machine_fly")) {}) {
-            image(context, "build/light-design/$dir/thumbs/${it.id}.png", 10f)
+            if (dir.length > 1) ExercisePreviewView(context, it.id)
+            else image(context, "build/light-design/$dir/thumbs/${it.id}.png", 10f)
         }
     }
 
@@ -132,7 +139,13 @@ class LightDirectionsTest {
         val context = LocalContext.current
         val live = LivePanelText.of("WORKING_START_CONFIRMED", 7, 10, 112)
         ActiveWorkoutScreen(workout(), actions, LiveLine("", "t").also { it.show(live.copy(set = 0 to 2)) }, LiveLine("", "t"),
-            has3DModel = { true }) { image(context, "build/light-design/$dir/viewer.png") }
+            has3DModel = { true }) {
+            image(context, when (dir) {
+                "dark" -> "build/theme-viewer/lat_dark.png"
+                "now" -> "build/theme-viewer/lat_A.png"
+                else -> "build/light-design/$dir/viewer.png"
+            })
+        }
     }
 
     @Test fun stats() {
