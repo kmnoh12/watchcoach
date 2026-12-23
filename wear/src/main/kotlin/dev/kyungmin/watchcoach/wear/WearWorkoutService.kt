@@ -169,6 +169,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private var heldBackReps = 0
     private fun announcedReps(): Int = (reps - heldBackReps).coerceAtLeast(0)
     private var repAdjustment = 0
+    private var targetPassedUnannounced = false   // the target was among reps recognised late; the next cue says so
     private var lastSetReps = -1
     private var heartRate = 0
     private var lastPeakAtMs = 0L
@@ -2279,13 +2280,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                                 else -> sensorSample.timestampNs
                             }
                             val motionEvent = marker as? dev.kyungmin.watchcoach.core.ProfiledMotionRepEvent
-                            if (activeDetector == null && motionEvent != null) {
-                                // Publish once at the current return. Historical strokes must not vibrate in a burst.
-                                for (prior in profiledMotionDetector?.recoveredPushUps.orEmpty()) {
-                                    if (postTargetGuard.accept(prior.endTimestampNs, reps, targetReps) &&
-                                        setEndGate.rep(prior.endTimestampNs)) reps++
-                                }
-                            }
+                            val earlier = if (activeDetector == null && motionEvent != null) profiledMotionDetector?.recoveredPushUps.orEmpty() else emptyList()
+                            recordEarlierReps(earlier)
                             recordDetectedRepAt(repEndNs, motionEvent?.turnaroundTimestampNs, motionEvent?.cueDelayMs ?: 0L)
                             if (motionEvent != null && activeDetector == null && forearmRotationDetector == null) rememberCueTiming()
                             if (activeDetector != null && marker is dev.kyungmin.watchcoach.core.ReviewedPatternDetection)
@@ -2471,6 +2467,16 @@ class WearWorkoutService : Service(), SensorEventListener2 {
 
     private fun recordDetectedRep() = recordDetectedRepAt(android.os.SystemClock.elapsedRealtimeNanos())
 
+    /** Strokes recognised late. The current return announces them all, so they must not vibrate one by one. */
+    private fun recordEarlierReps(earlier: List<dev.kyungmin.watchcoach.core.ProfiledMotionRepEvent>) {
+        val before = reps
+        // Reps typed on the phone while nothing was counted are these same strokes.
+        for (prior in earlier.drop(if (before == 0) repAdjustment.coerceAtLeast(0) else 0)) {
+            if (postTargetGuard.accept(prior.endTimestampNs, reps, targetReps) && setEndGate.rep(prior.endTimestampNs)) reps++
+        }
+        targetPassedUnannounced = targetReps in (before + 1)..reps
+    }
+
     private fun recordDetectedRepAt(endNs: Long, turnaroundNs: Long? = null, eventCueDelayMs: Long = 0L) {
         if (!running || countingPaused || trackingProfile.mode == TrackingMode.MANUAL_REQUIRED) return
         if (!postTargetGuard.accept(endNs, reps, targetReps)) {
@@ -2490,7 +2496,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 dev.kyungmin.watchcoach.core.RepCueDelay.delayMs(turnaroundNs, endNs)
             else -> 0L
         }
-        val atTarget = reps == targetReps
+        val atTarget = reps == targetReps || targetPassedUnannounced
+        targetPassedUnannounced = false
         // A held-back cue belongs to this working set only: cancelRepCues drops it when the set ends or pauses, so it
         // can never replace the set-complete pattern (a newer vibrate() call cuts the one still playing).
         // Watch display, haptic and phone live-state advance together at the cue instant while real `reps` stays authoritative.
