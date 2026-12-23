@@ -57,10 +57,12 @@ object ExerciseSubstitutes {
      * 0..1 from how often and how recently an exercise was done: a session counts half after 60 days, and four
      * recent sessions are a habit. A favourite counts as one more session.
      */
-    fun preference(sessionDays: Collection<Long>, today: Long, favorite: Boolean): Double {
-        val recent = sessionDays.toSet().filter { it <= today }.sumOf { Math.pow(0.5, (today - it) / 60.0) }
-        return ((recent + if (favorite) 1.0 else 0.0) / 4.0).coerceAtMost(1.0)
-    }
+    fun preference(sessionDays: Collection<Long>, today: Long, favorite: Boolean): Double =
+        ((recentSessions(sessionDays, today) + if (favorite) 1.0 else 0.0) / 4.0).coerceAtMost(1.0)
+
+    /** Sessions weighted by how recent they are: one counts half after 60 days. */
+    fun recentSessions(sessionDays: Collection<Long>, today: Long): Double =
+        sessionDays.toSet().filter { it <= today }.sumOf { Math.pow(0.5, (today - it) / 60.0) }
 
     private fun main(parts: Map<String, Double>) = parts.maxByOrNull { it.value }?.key
 
