@@ -33,16 +33,17 @@ class CaptureInbox(
     fun receive(manifest: WireEnvelope, bytes: ByteArray): Result<ReceivedCapture> = synchronized(lock) {
         val captureId = manifest.payload[WirePayloadKeys.CAPTURE_ID].orEmpty()
         val existed = prefs.contains(pathKey(captureId))
-        // A repeated delivery of the original must not bring the removed heart rate back.
-        if (existed && prefs.getBoolean(heartRateRemovedKey(captureId), false)) return@synchronized readCapture(captureId)
         runCatching {
             require(captureId.matches(Regex("[A-Za-z0-9._-]{1,160}"))) { "invalid capture id" }
             require(bytes.size <= CaptureValidator.MAX_CAPTURE_BYTES) { "capture exceeds size limit" }
             if (existed) {
-                val original = WireCodec.decode(prefs.getString(manifestKey(captureId), null) ?: error("missing original manifest"))
+                val original = originalManifest(captureId)
                 require(original.sessionId == manifest.sessionId && original.setId == manifest.setId &&
                     original.exerciseSessionId == manifest.exerciseSessionId && original.payload == manifest.payload) { "capture id already belongs to another immutable record" }
                 require(dev.kyungmin.watchcoach.core.SensorCaptureFormat.sha256(bytes) == original.payload[WirePayloadKeys.SHA256]) { "repeated capture content changed" }
+                // A repeated delivery of the original must not bring the removed heart rate back, not even as a repair.
+                if (prefs.getBoolean(heartRateRemovedKey(captureId), false)) return@runCatching readCapture(captureId)
+                    .getOrElse { rebuildWithoutHeartRate(captureId, CaptureValidator.validate(manifest, bytes)) }
                 val existing = captureFile(captureId)
                 if (existing.isFile) {
                     val validated = runCatching { CaptureValidator.validate(manifest, readCaptureBytes(existing)) }.getOrNull()
@@ -234,7 +235,8 @@ class CaptureInbox(
      * Rewrites these workouts' captures without their heart-rate columns; every motion sample and clock stays as recorded, and
      * the manifest gets the new checksum, so reading and exporting go on as before. [evidence] is pinned to its original
      * bytes and stays. The new copy takes the other file name and the metadata switches over in one write: an interruption
-     * leaves either the old capture or the new one, and the next pass removes the spare file. Unreadable files are left alone.
+     * leaves either the old capture or the new one, and the next pass removes the spare file. The old copy goes only after the
+     * new one was read back from storage with the same motion. Unreadable files are left alone.
      */
     internal fun removeHeartRate(sessionIds: Set<String>, evidence: Set<String>) = synchronized(lock) {
         (idsOf(sessionIds) - evidence).forEach { id ->
@@ -244,21 +246,51 @@ class CaptureInbox(
                 val capture = readCapture(id).getOrElse {
                     android.util.Log.w("WatchCoachEvent", "unreadable capture left as it is id=$id", it); return@forEach
                 }
-                val document = capture.validated.document
-                val bytes = ByteArrayOutputStream().also { output ->
-                    SensorCaptureFormat.write(output, document.records.map { it.copy(heartRateBpm = null, heartRateTimestampNs = null) },
-                        document.sampleRateRequestedHz, document.formatVersion)
-                }.toByteArray()
+                val bytes = withoutHeartRate(capture.validated)
                 val manifest = capture.manifest.copy(payload = capture.manifest.payload + (WirePayloadKeys.SHA256 to SensorCaptureFormat.sha256(bytes)))
-                CaptureValidator.validate(manifest, bytes)
-                atomicWrite(spare, if (!spare.name.endsWith(".gz")) bytes else
-                    ByteArrayOutputStream().also { output -> GZIPOutputStream(output).use { it.write(bytes) } }.toByteArray())
+                writeCaptureBytes(spare, bytes)
+                check(sameMotion(CaptureValidator.validate(manifest, readCaptureBytes(spare)), capture.validated)) { "motion changed without heart rate" }
                 check(prefs.edit().putString(pathKey(id), spare.absolutePath).putString(manifestKey(id), WireCodec.encode(manifest))
+                    .putString(originalManifestKey(id), WireCodec.encode(capture.manifest))
                     .putBoolean(heartRateRemovedKey(id), true).commit()) { "failed to save capture without heart rate" }
                 check(current.delete() || !current.exists()) { "original capture could not be removed" }
-            } else check(spare.delete() || !spare.exists()) { "original capture could not be removed" }
+            } else if (spare.exists()) {
+                // Interrupted after the switch: the old copy is the only good one if the new file did not survive.
+                // It is the watch's original, or an already rewritten file that later compression could not remove.
+                val old = listOf(originalManifestKey(id), manifestKey(id)).firstNotNullOfOrNull { key -> runCatching {
+                    CaptureValidator.validate(WireCodec.decode(prefs.getString(key, null)!!), readCaptureBytes(spare))
+                }.getOrNull() }
+                val kept = readCapture(id).getOrNull() ?: old?.let { runCatching { rebuildWithoutHeartRate(id, it) }.getOrNull() }
+                if (kept == null || old != null && !sameMotion(kept.validated, old)) {
+                    android.util.Log.w("WatchCoachEvent", "both copies left as they are id=$id"); return@forEach
+                }
+                check(spare.delete() || !spare.exists()) { "original capture could not be removed" }
+            }
         }
     }
+
+    private fun withoutHeartRate(capture: ValidatedCapture): ByteArray = ByteArrayOutputStream().also { output ->
+        SensorCaptureFormat.write(output, capture.document.records.map { it.copy(heartRateBpm = null, heartRateTimestampNs = null) },
+            capture.document.sampleRateRequestedHz, capture.document.formatVersion)
+    }.toByteArray()
+
+    private fun sameMotion(stripped: ValidatedCapture, original: ValidatedCapture): Boolean =
+        stripped.document.records == original.document.records.map { it.copy(heartRateBpm = null, heartRateTimestampNs = null) }
+
+    /** Writes a damaged or missing rewritten capture again; it must come out as the exact content its manifest names. */
+    private fun rebuildWithoutHeartRate(id: String, original: ValidatedCapture): ReceivedCapture {
+        val bytes = withoutHeartRate(original)
+        CaptureValidator.validate(WireCodec.decode(prefs.getString(manifestKey(id), null) ?: error("missing manifest")), bytes)
+        writeCaptureBytes(captureFile(id), bytes)
+        return readCapture(id).getOrThrow()
+    }
+
+    /** What the watch sent, which a rewritten capture no longer matches by checksum. */
+    private fun originalManifest(id: String): WireEnvelope = WireCodec.decode(prefs.getString(originalManifestKey(id), null)
+        ?: prefs.getString(manifestKey(id), null) ?: error("missing original manifest"))
+
+    private fun writeCaptureBytes(file: File, bytes: ByteArray) = atomicWrite(file, if (!file.name.endsWith(".gz")) bytes else
+        ByteArrayOutputStream().also { output -> GZIPOutputStream(output).use { it.write(bytes) } }.toByteArray())
 
     internal fun idsOf(sessionIds: Set<String>): Set<String> = synchronized(lock) {
         prefs.all.keys.filter { it.startsWith("capture:") && it.endsWith(":path") }
@@ -298,6 +330,7 @@ class CaptureInbox(
         private val lock = Any()
         fun pathKey(id: String) = "capture:$id:path"
         fun manifestKey(id: String) = "capture:$id:manifest"
+        fun originalManifestKey(id: String) = "capture:$id:originalManifest"
         fun stateKey(id: String) = "capture:$id:state"
         fun heartRateRemovedKey(id: String) = "capture:$id:heartRateRemoved"
         fun receivedAtKey(id: String) = "capture:$id:receivedAt"

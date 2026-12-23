@@ -6,6 +6,7 @@ import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -155,6 +156,70 @@ class DeletedWorkoutDataTest {
         assertFalse(hasHeartRate("cap-half"))
         assertEquals(setOf("cap-half.kcs.gz", "cap-broken.kcs"), captureFiles())
         assertEquals("damaged", File(app.filesDir, "captures/cap-broken.kcs").readText())
+    }
+
+    @Test fun aLateLiveMessageForADeletedWorkoutIsNotKept() {
+        workout("gone"); assertTrue(finished.delete("gone", withData = true)); DeletedWorkoutData(app).removePending()
+        val controller = Robolectric.buildService(PhoneWearListenerService::class.java).create()
+        try {
+            val receive = PhoneWearListenerService::class.java.getDeclaredMethod("handlePayload", String::class.java, String::class.java)
+                .apply { isAccessible = true }
+            val caches = mapOf(WearSync.PATH_STATE to "state", WearSync.PATH_SAMPLE to "lastSample", WearSync.PATH_COMPLETE to "lastCompletion")
+            caches.forEach { (path, key) ->
+                receive.invoke(controller.get(), path, "1|gone|pull_up|0|8|132|COMPLETE|400|1000")
+                assertFalse(key, sync.contains(key))
+                val other = "1|live|pull_up|0|8|132|COMPLETE|400|1000"
+                receive.invoke(controller.get(), path, other)
+                receive.invoke(controller.get(), path, "1|gone|pull_up|0|8|133|COMPLETE|400|1000")
+                assertEquals(other, sync.getString(key, null))
+            }
+        } finally { controller.destroy() }
+    }
+
+    @Test fun onlyTheSameOriginalIsAcceptedAgainAndItRepairsADamagedFile() {
+        workout("gone"); capture("cap", "gone")
+        finished.delete("gone", withData = true); DeletedWorkoutData(app).removePending()
+        val (original, bytes) = manifest("cap", "gone")
+        val stored = File(app.filesDir, "captures/cap.kcs.gz")
+        val stripped = stored.readBytes()
+        fun send(manifest: WireEnvelope, content: ByteArray) = DeletedWorkoutData(app).receive(inbox, manifest, content)
+
+        assertTrue("Another workout", send(original.copy(sessionId = "other"), bytes).isFailure)
+        assertTrue("Another set", send(original.copy(setId = "other"), bytes).isFailure)
+        val changed = bytes.copyOf().also { it[it.size - 1] = (it.last() + 1).toByte() }
+        assertTrue("Another content", send(original, changed).isFailure)
+        assertTrue("Another content with its own checksum", send(original.copy(payload = original.payload +
+            (WirePayloadKeys.SHA256 to SensorCaptureFormat.sha256(changed))), changed).isFailure)
+        assertArrayEquals(stripped, stored.readBytes())
+        val before = motion("cap")
+
+        for (damage in listOf<() -> Unit>({ stored.writeBytes(stripped.copyOf(stripped.size / 2)) }, { assertTrue(stored.delete()) })) {
+            damage()
+            assertTrue(inbox.readCapture("cap").isFailure)
+            assertTrue("A wrong copy is no repair", send(original, changed).isFailure)
+            assertEquals(before, send(original, bytes).getOrThrow().validated.document.records)
+            assertEquals(before, motion("cap")); assertFalse(hasHeartRate("cap"))
+            assertEquals(setOf("cap.kcs.gz"), captureFiles())
+        }
+    }
+
+    @Test fun theOldCopyGoesOnlyAfterTheNewOneIsReadable() {
+        workout("cut"); listOf("cap-short", "cap-missing", "cap-both").forEach { capture(it, "cut") }
+        val original = listOf("cap-short", "cap-missing", "cap-both").associateWith { File(app.filesDir, "captures/$it.kcs").readBytes() }
+        val motion = motion("cap-short").map { it.copy(heartRateBpm = null, heartRateTimestampNs = null) }
+        finished.delete("cut", withData = true)
+        // Stopped right after the switch: the old copies are still there, and the new ones did not reach the storage whole.
+        inbox.removeHeartRate(setOf("cut"), emptySet())
+        original.forEach { (id, bytes) -> File(app.filesDir, "captures/$id.kcs").writeBytes(bytes) }
+        fun new(id: String) = File(app.filesDir, "captures/$id.kcs.gz")
+        new("cap-short").run { writeBytes(readBytes().copyOf(40)) }
+        assertTrue(new("cap-missing").delete())
+        new("cap-both").writeText("damaged"); File(app.filesDir, "captures/cap-both.kcs").writeText("damaged too")
+
+        assertEquals(1, DeletedWorkoutData(app).removePending())
+        listOf("cap-short", "cap-missing").forEach { assertEquals(motion, motion(it)) }
+        assertEquals("Nothing is removed while neither copy can be read",
+            setOf("cap-short.kcs.gz", "cap-missing.kcs.gz", "cap-both.kcs", "cap-both.kcs.gz"), captureFiles())
     }
 
     @Test fun anUnknownReviewStateIsRetriedAndARefinishedWorkoutKeepsItsData() {
