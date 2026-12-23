@@ -10,6 +10,7 @@ internal data class WorkoutProcessExit(val reason: Int, val atMs: Long, val proc
 /** Runs synchronously in Application, before services/activities can restore or resync START. */
 internal class WorkoutLaunchRecovery(
     private val context: Context,
+    private val updatedAtMs: () -> Long? = { systemUpdate(context) },
     private val exits: () -> List<WorkoutProcessExit> = { systemExits(context) },
 ) {
     fun recover(nowMs: Long = System.currentTimeMillis()): Result<Unit> = runCatching {
@@ -27,7 +28,8 @@ internal class WorkoutLaunchRecovery(
                 .getOrNull()
             val since = maxOf(snapshot.startedAtMs, prefs.getLong("checkedAtMs", 0L))
             if (exit != null && exit.atMs >= since && exit.atMs < nowMs &&
-                exit.reason in setOf(ApplicationExitInfo.REASON_USER_REQUESTED, ApplicationExitInfo.REASON_USER_STOPPED)) {
+                exit.reason in setOf(ApplicationExitInfo.REASON_USER_REQUESTED, ApplicationExitInfo.REASON_USER_STOPPED) &&
+                runCatching(updatedAtMs).getOrNull()?.let { kotlin.math.abs(exit.atMs - it) < UPDATE_WINDOW_MS } != true) {
                 termination.stop(saveCompleted = false).getOrThrow()
             }
         }
@@ -36,6 +38,12 @@ internal class WorkoutLaunchRecovery(
     }
 
     companion object {
+        private const val UPDATE_WINDOW_MS = 60_000L
+
+        /** Before Android 14 an app update ends the process with the same reason as a stop by the user. */
+        private fun systemUpdate(context: Context): Long? = if (Build.VERSION.SDK_INT >= 34) null
+            else context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
+
         private fun systemExits(context: Context): List<WorkoutProcessExit> {
             if (Build.VERSION.SDK_INT < 30) return emptyList()
             return context.getSystemService(ActivityManager::class.java)
