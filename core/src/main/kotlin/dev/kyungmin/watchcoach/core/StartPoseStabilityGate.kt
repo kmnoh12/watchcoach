@@ -36,7 +36,11 @@ data class StartPoseGateConfig(
         const val PAIRED_CALIBRATION_HOLD_MS = 3_000L
 
         fun workoutHoldMs(profile: ExerciseTrackingProfile) =
-            if (ProfiledMotionRepDetector.usesPlankReturn(profile)) 400L else WORKOUT_HOLD_MS
+            when {
+                ProfiledMotionRepDetector.usesQuickPushUp(profile) -> 250L
+                ProfiledMotionRepDetector.usesPlankReturn(profile) -> 400L
+                else -> WORKOUT_HOLD_MS
+            }
 
         fun forProfile(profile: ExerciseTrackingProfile): StartPoseGateConfig = when (profile.signal) {
             TrackingSignal.FOREARM_ROTATION -> StartPoseGateConfig(
