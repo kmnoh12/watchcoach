@@ -16,6 +16,8 @@ internal class ReturnToPoseRepDetector(
     private val minimumRepMs: Long,
     /** Compare elevation from the forearm Y axis so pronation/supination around Y does not mask return to the starting angle. */
     private val pronationInvariant: Boolean = false,
+    private val relativeRopeCurl: Boolean = false,
+    private val allowShallowRopeCurl: Boolean = false,
     /**
      * Flexion-extension v6: a deep rep may stop short of the starting pose. On the pin triceps machine (2026-12-22)
      * the reps swing about 130° and several returns turned around 24-31° from the start, so the fixed 20° never
@@ -33,6 +35,7 @@ internal class ReturnToPoseRepDetector(
     private var departed = false
     private var startNs = 0L
     private var peakNs = 0L
+    private var previousRepTilt = 0.0
     private var peakTilt = 0.0
     private var peakGyro = 0.0
     // Online 3D dominant rotation axis (SO(3)-invariant) learned from the set's own gyro covariance.
@@ -56,6 +59,7 @@ internal class ReturnToPoseRepDetector(
     val candidateStartNs: Long? get() = startNs.takeIf { it > 0L }
 
     fun reset() {
+        previousRepTilt = 0.0
         baseline = null
         baselineCount = 0
         baselineSum.fill(0.0)
@@ -183,11 +187,19 @@ internal class ReturnToPoseRepDetector(
         if (tilt > RETURN_TILT) return if (countShortReturns) closeShortReturn(t) else null
 
         val durationMs = if (startNs == 0L) 0L else (t - startNs) / 1_000_000L
-        val event = if (departed && durationMs >= minimumRepMs) {
+        // v7: a small rope arc must still resemble the previous completed rep.
+        // The first has no reference. Only a full return can update it.
+        val shallowCurl = peakTilt >= PI / 4 && when {
+            relativeRopeCurl -> durationMs >= 650L && peakTilt >= previousRepTilt * 0.75
+            allowShallowRopeCurl -> durationMs >= 2 * minimumRepMs // frozen v6
+            else -> false
+        }
+        val event = if ((departed || shallowCurl) && durationMs >= minimumRepMs) {
             ProfiledMotionRepEvent(startNs, peakNs, t, durationMs, peakGyro, peakTilt * 2.0, 0.0,
                 // Internal excursion score only; this is not an accuracy probability.
                 (peakTilt / (PI / 2)).coerceIn(0.0, 1.0))
         } else null
+        if (event != null && relativeRopeCurl) previousRepTilt = peakTilt
         lastReturnWasShort = false
         resetCycle()
         return event

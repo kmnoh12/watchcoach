@@ -35,6 +35,22 @@ class PhoneDetectorSupportTest {
         } finally { controller.destroy() }
     }
 
+    @Test fun ropeRowsAndRaiseFollowThePhonesAnnouncedChanges() {
+        val versions = mapOf(
+            "rope_hammer_curl" to ("flexion-extension-pose-v5" to "flexion-extension-pose-v7"),
+            "single_arm_cable_seated_row" to ("cycle-axis-return-family-v15" to "cycle-axis-return-family-v21"),
+            "seated_cable_row_close" to ("cycle-axis-return-family-v15" to "cycle-axis-return-family-v21"),
+            "single_arm_dumbbell_lateral_raise" to ("cycle-axis-return-family-v15" to "cycle-axis-return-family-v19"),
+        )
+        heartbeat(oldPhone)
+        for ((id, pair) in versions) assertEquals(id, pair.first, detectorOfANewSet(id))
+        heartbeat(WearSync.heartbeat("phone", detectors = setOf("shallow-rope-curl")))
+        assertEquals("flexion-extension-pose-v6", detectorOfANewSet("rope_hammer_curl"))
+        heartbeat(newPhone)
+        for ((id, pair) in versions) assertEquals(id, pair.second, detectorOfANewSet(id))
+        assertEquals("cycle-axis-return-family-v15", detectorOfANewSet("single_arm_machine_seated_row"))
+    }
+
     @Test fun setsUseTheNewVersionOnlyWhileThePhoneSaysItReadsIt() {
         assertEquals("no phone heard yet", "flexion-extension-pose-v5", detectorOfANewSet("cable_pushdown"))
         heartbeat(oldPhone)
