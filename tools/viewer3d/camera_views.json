@@ -34,12 +34,12 @@
   "side": 1
  },
  "assisted_dip": {
-  "yaw": 135,
-  "elev": 10,
+  "yaw": 45,
+  "elev": 15,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.32,
-  "side": -1
+  "side": 1
  },
  "assisted_pull_up": {
   "yaw": 148,
@@ -62,21 +62,21 @@
   "lockYaw": true
  },
  "barbell_pullover": {
-  "yaw": 45,
-  "elev": 5,
-  "side": -1,
+  "yaw": 30,
+  "elev": 28,
+  "side": 1,
   "lockYaw": true
  },
  "barbell_row": {
-  "yaw": 130,
-  "elev": 0,
+  "yaw": 155,
+  "elev": 10,
   "side": 1,
   "lockYaw": true
  },
  "barbell_shrug": {
-  "yaw": 12,
-  "elev": 0,
-  "side": 1,
+  "yaw": 160,
+  "elev": 15,
+  "side": -1,
   "lockYaw": true
  },
  "barbell_squat": {
@@ -88,30 +88,30 @@
   "side": -1
  },
  "bayesian_curl": {
-  "yaw": 90,
-  "elev": 0,
+  "yaw": 60,
+  "elev": 5,
   "side": -1,
   "lockYaw": true
  },
  "behind_neck_lat_pulldown": {
-  "yaw": 135,
-  "elev": 12,
+  "yaw": 150,
+  "elev": 8,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.25,
   "side": 1
  },
  "belt_squat": {
-  "yaw": 135,
-  "elev": 12,
+  "yaw": 40,
+  "elev": 15,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.2,
   "side": -1
  },
  "bent_over_dumbbell_row": {
-  "yaw": 90,
-  "elev": 0,
+  "yaw": 155,
+  "elev": 10,
   "side": 1,
   "lockYaw": true
  },
@@ -136,8 +136,8 @@
   "lockYaw": true
  },
  "bulgarian_split_squat": {
-  "yaw": 110,
-  "elev": 5,
+  "yaw": 45,
+  "elev": 15,
   "side": -1,
   "lockYaw": true
  },
@@ -156,9 +156,9 @@
   "lockYaw": true
  },
  "cable_drag_curl": {
-  "yaw": 90,
-  "elev": 0,
-  "side": 1,
+  "yaw": 45,
+  "elev": 5,
+  "side": -1,
   "lockYaw": true
  },
  "cable_fly_high": {
@@ -186,17 +186,17 @@
   "side": 1
  },
  "cable_front_raise": {
-  "yaw": 110,
-  "elev": 0,
-  "side": 1,
+  "yaw": 75,
+  "elev": 15,
+  "side": -1,
   "lockYaw": true
  },
  "cable_glute_kickback": {
-  "yaw": 110,
-  "elev": 0,
+  "yaw": 150,
+  "elev": 5,
   "focus": "person",
   "zoom": 1.28,
-  "side": 1,
+  "side": -1,
   "lockYaw": true
  },
  "cable_kickback_glute": {
@@ -222,8 +222,8 @@
   "lockYaw": true
  },
  "cable_pushdown": {
-  "yaw": 90,
-  "elev": 0,
+  "yaw": 140,
+  "elev": 5,
   "side": 1,
   "lockYaw": true
  },
@@ -234,9 +234,9 @@
   "lockYaw": true
  },
  "cable_seated_row": {
-  "yaw": 110,
-  "elev": 0,
-  "side": -1,
+  "yaw": 155,
+  "elev": 10,
+  "side": 1,
   "lockYaw": true
  },
  "cable_standing_crunch": {
@@ -246,18 +246,18 @@
   "lockYaw": true
  },
  "cable_upright_row": {
-  "yaw": 90,
-  "elev": 0,
-  "side": 1,
+  "yaw": 60,
+  "elev": 15,
+  "side": -1,
   "lockYaw": true
  },
  "chest_dip": {
-  "yaw": 135,
-  "elev": 10,
+  "yaw": 45,
+  "elev": 15,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.32,
-  "side": -1
+  "side": 1
  },
  "chest_press": {
   "yaw": 20,
@@ -268,8 +268,8 @@
   "side": 1
  },
  "chest_supported_dumbbell_row": {
-  "yaw": 50,
-  "elev": 0,
+  "yaw": 155,
+  "elev": 10,
   "side": 1,
   "lockYaw": true
  },
@@ -296,8 +296,8 @@
   "lockYaw": true
  },
  "conventional_deadlift": {
-  "yaw": 40,
-  "elev": 0,
+  "yaw": 0,
+  "elev": 28,
   "side": 1,
   "lockYaw": true
  },
@@ -308,15 +308,15 @@
   "lockYaw": true
  },
  "cross_body_hammer_curl": {
-  "yaw": 68,
-  "elev": 0,
+  "yaw": 15,
+  "elev": 15,
   "zoom": 0.89,
   "side": -1,
   "lockYaw": true
  },
  "crossover_reverse_fly": {
-  "yaw": 20,
-  "elev": 12,
+  "yaw": 160,
+  "elev": 15,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.4,
@@ -330,8 +330,8 @@
   "side": 1
  },
  "cuban_press": {
-  "yaw": 0,
-  "elev": 0,
+  "yaw": 155,
+  "elev": 15,
   "side": 1,
   "lockYaw": true
  },
@@ -356,8 +356,8 @@
   "side": -1
  },
  "decline_dumbbell_bench_press": {
-  "yaw": 28,
-  "elev": 20,
+  "yaw": 60,
+  "elev": 15,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.25,
@@ -378,8 +378,8 @@
   "side": 1
  },
  "decline_push_up": {
-  "yaw": 22,
-  "elev": 16,
+  "yaw": 45,
+  "elev": 5,
   "lockYaw": true,
   "zoom": 0.92,
   "side": 1
@@ -406,8 +406,8 @@
   "lockYaw": true
  },
  "dumbbell_bench": {
-  "yaw": 28,
-  "elev": 20,
+  "yaw": 60,
+  "elev": 28,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.25,
@@ -420,15 +420,15 @@
   "lockYaw": true
  },
  "dumbbell_deadlift": {
-  "yaw": 90,
-  "elev": 0,
+  "yaw": 135,
+  "elev": 5,
   "zoom": 0.84,
   "side": -1,
   "lockYaw": true
  },
  "dumbbell_drag_curl": {
-  "yaw": 50,
-  "elev": 5,
+  "yaw": 30,
+  "elev": 15,
   "lockYaw": true,
   "zoom": 0.89,
   "side": 1
@@ -441,8 +441,8 @@
   "lockYaw": true
  },
  "dumbbell_goblet_squat": {
-  "yaw": 90,
-  "elev": 5,
+  "yaw": 40,
+  "elev": 15,
   "zoom": 0.89,
   "side": 1,
   "lockYaw": true
@@ -454,14 +454,14 @@
   "lockYaw": true
  },
  "dumbbell_pullover": {
-  "yaw": 5,
-  "elev": 5,
+  "yaw": 60,
+  "elev": 28,
   "side": -1,
   "lockYaw": true
  },
  "dumbbell_rear_delt_fly": {
-  "yaw": 140,
-  "elev": 12,
+  "yaw": 160,
+  "elev": 15,
   "side": -1,
   "lockYaw": true
  },
@@ -472,8 +472,8 @@
   "lockYaw": true
  },
  "dumbbell_seated_kickback": {
-  "yaw": 50,
-  "elev": 0,
+  "yaw": 135,
+  "elev": 5,
   "focus": "person",
   "zoom": 1.28,
   "side": -1,
@@ -486,17 +486,17 @@
   "lockYaw": true
  },
  "dumbbell_shrug": {
-  "yaw": 52,
-  "elev": 0,
+  "yaw": 160,
+  "elev": 15,
   "zoom": 0.84,
   "side": -1,
   "lockYaw": true
  },
  "dumbbell_squat": {
-  "yaw": 130,
-  "elev": 5,
+  "yaw": 30,
+  "elev": 10,
   "zoom": 0.89,
-  "side": -1,
+  "side": 1,
   "lockYaw": true
  },
  "dumbbell_triceps_extension": {
@@ -507,8 +507,8 @@
   "lockYaw": true
  },
  "external_rotation": {
-  "yaw": 15,
-  "elev": 5,
+  "yaw": 155,
+  "elev": 15,
   "side": 1,
   "lockYaw": true
  },
@@ -519,17 +519,17 @@
   "lockYaw": true
  },
  "ez_lying_extension": {
-  "yaw": 22,
-  "elev": 22,
+  "yaw": 0,
+  "elev": 15,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.25,
-  "side": -1
+  "side": 1
  },
  "face_pull": {
-  "yaw": 35,
-  "elev": 0,
-  "side": -1,
+  "yaw": 150,
+  "elev": 15,
+  "side": 1,
   "lockYaw": true
  },
  "farmers_carry": {
@@ -584,12 +584,12 @@
   "lockYaw": true
  },
  "good_morning": {
-  "yaw": 30,
-  "elev": 15,
+  "yaw": 150,
+  "elev": 5,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.28,
-  "side": -1
+  "side": 1
  },
  "guillotine_press": {
   "yaw": 58,
@@ -600,16 +600,16 @@
   "side": 1
  },
  "hack_squat": {
-  "yaw": 70,
-  "elev": 5,
+  "yaw": 75,
+  "elev": 28,
   "focus": "person",
   "zoom": 1.3,
   "side": -1,
   "lockYaw": true
  },
  "hammer_curl": {
-  "yaw": 68,
-  "elev": 0,
+  "yaw": 30,
+  "elev": 15,
   "zoom": 0.89,
   "side": -1,
   "lockYaw": true
@@ -645,21 +645,21 @@
   "side": 1
  },
  "hex_press": {
-  "yaw": 15,
-  "elev": 12,
+  "yaw": 45,
+  "elev": 28,
   "side": 1,
   "lockYaw": true
  },
  "high_row_machine": {
-  "yaw": 80,
-  "elev": 18,
+  "yaw": 165,
+  "elev": 15,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.25,
-  "side": -1
+  "side": 1
  },
  "hip_abduction": {
-  "yaw": 55,
+  "yaw": 135,
   "elev": 5,
   "side": -1,
   "lockYaw": true
@@ -696,8 +696,8 @@
   "side": 1
  },
  "hyperextension": {
-  "yaw": 90,
-  "elev": 0,
+  "yaw": 60,
+  "elev": 28,
   "side": 1,
   "lockYaw": true
  },
@@ -710,7 +710,7 @@
   "lockYaw": true
  },
  "incline_curl": {
-  "yaw": 50,
+  "yaw": 15,
   "elev": 5,
   "side": 1,
   "lockYaw": true
@@ -729,8 +729,8 @@
   "lockYaw": true
  },
  "incline_dumbbell_rear_delt_fly": {
-  "yaw": 120,
-  "elev": 12,
+  "yaw": 160,
+  "elev": 15,
   "side": 1,
   "lockYaw": true
  },
@@ -741,8 +741,8 @@
   "lockYaw": true
  },
  "incline_machine_bench_press_plate": {
-  "yaw": 45,
-  "elev": 5,
+  "yaw": 30,
+  "elev": 28,
   "focus": "person",
   "zoom": 1.2,
   "side": 1,
@@ -765,8 +765,8 @@
   "side": 1
  },
  "incline_push_up": {
-  "yaw": 22,
-  "elev": 16,
+  "yaw": 60,
+  "elev": 5,
   "lockYaw": true,
   "zoom": 0.92,
   "side": 1
@@ -820,8 +820,8 @@
   "lockYaw": true
  },
  "lat_pull_down": {
-  "yaw": 135,
-  "elev": 12,
+  "yaw": 150,
+  "elev": 8,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.25,
@@ -858,14 +858,14 @@
   "lockYaw": true
  },
  "leg_press_horizontal": {
-  "yaw": 50,
-  "elev": 0,
+  "yaw": 90,
+  "elev": 28,
   "side": 1,
   "lockYaw": true
  },
  "lying_leg_curl": {
-  "yaw": 30,
-  "elev": 15,
+  "yaw": 15,
+  "elev": 28,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.35,
@@ -879,8 +879,8 @@
   "side": -1
  },
  "lying_tbar_row": {
-  "yaw": 110,
-  "elev": 0,
+  "yaw": 155,
+  "elev": 10,
   "focus": "person",
   "zoom": 1.22,
   "side": 1,
@@ -895,8 +895,8 @@
   "side": 1
  },
  "machine_dip": {
-  "yaw": 0,
-  "elev": 0,
+  "yaw": 105,
+  "elev": 15,
   "side": 1,
   "lockYaw": true
  },
@@ -909,24 +909,24 @@
   "side": 1
  },
  "machine_front_pulldown_pin": {
-  "yaw": 115,
-  "elev": 12,
+  "yaw": 165,
+  "elev": 15,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.22,
   "side": -1
  },
  "machine_front_pulldown_plate": {
-  "yaw": 115,
-  "elev": 12,
+  "yaw": 165,
+  "elev": 15,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.22,
-  "side": -1
+  "side": 1
  },
  "machine_glute_kickback": {
-  "yaw": 70,
-  "elev": 0,
+  "yaw": 135,
+  "elev": 5,
   "focus": "person",
   "zoom": 1.28,
   "side": 1,
@@ -941,41 +941,41 @@
   "side": 1
  },
  "machine_pulldown_pin": {
-  "yaw": 50,
-  "elev": 5,
+  "yaw": 150,
+  "elev": 8,
   "focus": "person",
   "zoom": 1.18,
-  "side": -1,
+  "side": 1,
   "lockYaw": true
  },
  "machine_pulldown_plate": {
-  "yaw": 70,
-  "elev": 5,
+  "yaw": 150,
+  "elev": 8,
   "focus": "person",
   "zoom": 1.18,
   "side": 1,
   "lockYaw": true
  },
  "machine_pullover": {
-  "yaw": 30,
-  "elev": 15,
+  "yaw": 105,
+  "elev": 28,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.22,
   "side": 1
  },
  "machine_reverse_fly": {
-  "yaw": 135,
-  "elev": 12,
+  "yaw": 160,
+  "elev": 15,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.3,
   "side": -1
  },
  "machine_row_plate": {
-  "yaw": 110,
-  "elev": 0,
-  "side": -1,
+  "yaw": 155,
+  "elev": 10,
+  "side": 1,
   "lockYaw": true
  },
  "machine_shoulder_press": {
@@ -991,14 +991,14 @@
   "lockYaw": true
  },
  "machine_shrug": {
-  "yaw": 12,
-  "elev": 0,
+  "yaw": 120,
+  "elev": 28,
   "side": -1,
   "lockYaw": true
  },
  "machine_tbar_row": {
-  "yaw": 110,
-  "elev": 0,
+  "yaw": 155,
+  "elev": 10,
   "side": -1,
   "lockYaw": true
  },
@@ -1009,22 +1009,22 @@
   "lockYaw": true
  },
  "machine_triceps_extension": {
-  "yaw": 52,
-  "elev": 8,
+  "yaw": 120,
+  "elev": 5,
   "side": 1,
   "lockYaw": true
  },
  "mag_grip_lat_pulldown": {
-  "yaw": 135,
-  "elev": 12,
+  "yaw": 150,
+  "elev": 8,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.25,
   "side": -1
  },
  "meadows_row": {
-  "yaw": 125,
-  "elev": 18,
+  "yaw": 155,
+  "elev": 10,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.05,
@@ -1039,8 +1039,8 @@
   "side": -1
  },
  "nordic_curl": {
-  "yaw": 28,
-  "elev": 0,
+  "yaw": 140,
+  "elev": 5,
   "side": -1,
   "lockYaw": true
  },
@@ -1051,20 +1051,20 @@
   "lockYaw": true
  },
  "one_arm_cable_row": {
-  "yaw": 90,
-  "elev": 0,
-  "side": 1,
-  "lockYaw": true
- },
- "one_arm_dumbbell_row": {
-  "yaw": 0,
-  "elev": 0,
+  "yaw": 155,
+  "elev": 10,
   "side": -1,
   "lockYaw": true
  },
+ "one_arm_dumbbell_row": {
+  "yaw": 180,
+  "elev": 28,
+  "side": 1,
+  "lockYaw": true
+ },
  "one_arm_lat_pull_down": {
-  "yaw": 135,
-  "elev": 12,
+  "yaw": 150,
+  "elev": 8,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.25,
@@ -1100,8 +1100,8 @@
   "side": 1
  },
  "plate_front_raise": {
-  "yaw": 70,
-  "elev": 0,
+  "yaw": 60,
+  "elev": 28,
   "zoom": 0.89,
   "side": -1,
   "lockYaw": true
@@ -1120,7 +1120,7 @@
   "lockYaw": true
  },
  "preacher_curl": {
-  "yaw": 130,
+  "yaw": 45,
   "elev": 15,
   "lockYaw": true,
   "focus": "person",
@@ -1149,15 +1149,15 @@
   "lockYaw": true
  },
  "push_up": {
-  "yaw": 22,
-  "elev": 16,
+  "yaw": 45,
+  "elev": 5,
   "lockYaw": true,
   "zoom": 0.92,
   "side": 1
  },
  "rack_pull": {
-  "yaw": 110,
-  "elev": 0,
+  "yaw": 150,
+  "elev": 5,
   "side": 1,
   "lockYaw": true
  },
@@ -1168,22 +1168,22 @@
   "lockYaw": true
  },
  "reverse_grip_pushdown": {
-  "yaw": 70,
-  "elev": 0,
+  "yaw": 140,
+  "elev": 5,
   "side": -1,
   "lockYaw": true
  },
  "reverse_lat_pull_down": {
-  "yaw": 135,
-  "elev": 12,
+  "yaw": 150,
+  "elev": 8,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.25,
   "side": -1
  },
  "reverse_lunge": {
-  "yaw": 110,
-  "elev": 5,
+  "yaw": 30,
+  "elev": 10,
   "side": -1,
   "lockYaw": true
  },
@@ -1213,8 +1213,8 @@
   "lockYaw": true
  },
  "rope_extension": {
-  "yaw": 110,
-  "elev": 0,
+  "yaw": 140,
+  "elev": 5,
   "side": -1,
   "lockYaw": true
  },
@@ -1225,8 +1225,8 @@
   "lockYaw": true
  },
  "rope_lat_pulldown": {
-  "yaw": 135,
-  "elev": 12,
+  "yaw": 150,
+  "elev": 8,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.25,
@@ -1261,8 +1261,8 @@
   "lockYaw": true
  },
  "seated_cable_row_close": {
-  "yaw": 130,
-  "elev": 0,
+  "yaw": 155,
+  "elev": 10,
   "side": -1,
   "lockYaw": true
  },
@@ -1275,8 +1275,8 @@
   "lockYaw": true
  },
  "seated_dumbbell_rear_delt_fly": {
-  "yaw": 110,
-  "elev": 16,
+  "yaw": 160,
+  "elev": 15,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.6,
@@ -1291,11 +1291,11 @@
   "side": 1
  },
  "seated_row": {
-  "yaw": 90,
-  "elev": 0,
+  "yaw": 155,
+  "elev": 10,
   "focus": "person",
   "zoom": 1.22,
-  "side": -1,
+  "side": 1,
   "lockYaw": true
  },
  "side_plank": {
@@ -1306,8 +1306,8 @@
   "side": 1
  },
  "single_arm_bayesian_curl": {
-  "yaw": 90,
-  "elev": 0,
+  "yaw": 60,
+  "elev": 5,
   "side": -1,
   "lockYaw": true
  },
@@ -1318,21 +1318,21 @@
   "lockYaw": true
  },
  "single_arm_cable_external_rotation": {
-  "yaw": 55,
-  "elev": 5,
+  "yaw": 155,
+  "elev": 15,
   "side": -1,
   "lockYaw": true
  },
  "single_arm_cable_front_raise": {
-  "yaw": 90,
-  "elev": 0,
-  "side": -1,
+  "yaw": 75,
+  "elev": 15,
+  "side": 1,
   "lockYaw": true
  },
  "single_arm_cable_overhead_extension": {
-  "yaw": 90,
-  "elev": 0,
-  "side": -1,
+  "yaw": 135,
+  "elev": 5,
+  "side": 1,
   "lockYaw": true
  },
  "single_arm_cable_pushdown": {
@@ -1342,32 +1342,32 @@
   "lockYaw": true
  },
  "single_arm_cable_reverse_fly": {
-  "yaw": 25,
-  "elev": 14,
+  "yaw": 160,
+  "elev": 15,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.08,
   "side": -1
  },
  "single_arm_cable_seated_row": {
-  "yaw": 90,
-  "elev": 0,
-  "side": 1,
+  "yaw": 155,
+  "elev": 10,
+  "side": -1,
   "lockYaw": true
  },
  "single_arm_chest_supported_dumbbell_row": {
-  "yaw": 110,
-  "elev": 0,
+  "yaw": 155,
+  "elev": 10,
   "side": -1,
   "lockYaw": true
  },
  "single_arm_dumbbell_bench_press": {
-  "yaw": 28,
-  "elev": 20,
+  "yaw": 45,
+  "elev": 15,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.25,
-  "side": 1
+  "side": -1
  },
  "single_arm_dumbbell_curl": {
   "yaw": 8,
@@ -1382,45 +1382,45 @@
   "side": -1
  },
  "single_arm_dumbbell_lateral_raise": {
-  "yaw": 55,
-  "elev": 5,
+  "yaw": 35,
+  "elev": 28,
   "zoom": 0.89,
-  "side": -1,
-  "lockYaw": true
- },
- "single_arm_dumbbell_preacher_curl": {
-  "yaw": 90,
-  "elev": 5,
   "side": 1,
   "lockYaw": true
  },
- "single_arm_dumbbell_shoulder_press": {
+ "single_arm_dumbbell_preacher_curl": {
   "yaw": 75,
-  "elev": 5,
+  "elev": 28,
+  "side": -1,
+  "lockYaw": true
+ },
+ "single_arm_dumbbell_shoulder_press": {
+  "yaw": 30,
+  "elev": 28,
   "zoom": 0.8,
   "side": 1,
   "lockYaw": true
  },
  "single_arm_hammer_curl": {
-  "yaw": 48,
-  "elev": 0,
+  "yaw": 45,
+  "elev": 5,
   "zoom": 0.89,
-  "side": -1,
+  "side": 1,
   "lockYaw": true
  },
  "single_arm_high_row_machine": {
-  "yaw": 80,
-  "elev": 18,
+  "yaw": 120,
+  "elev": 28,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.25,
   "side": 1
  },
  "single_arm_incline_bench_curl": {
-  "yaw": 70,
-  "elev": 5,
+  "yaw": 60,
+  "elev": 28,
   "zoom": 0.89,
-  "side": 1,
+  "side": -1,
   "lockYaw": true
  },
  "single_arm_landmine_press": {
@@ -1430,50 +1430,50 @@
   "lockYaw": true
  },
  "single_arm_machine_lateral_raise": {
-  "yaw": 145,
-  "elev": 12,
+  "yaw": 165,
+  "elev": 15,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.15,
-  "side": 1
+  "side": -1
  },
  "single_arm_machine_pulldown_pin": {
-  "yaw": 115,
-  "elev": 5,
+  "yaw": 150,
+  "elev": 8,
   "focus": "person",
   "zoom": 1.18,
   "side": -1,
   "lockYaw": true
  },
  "single_arm_machine_pulldown_plate": {
-  "yaw": 70,
-  "elev": 5,
+  "yaw": 150,
+  "elev": 8,
   "focus": "person",
   "zoom": 1.18,
-  "side": 1,
+  "side": -1,
   "lockYaw": true
  },
  "single_arm_machine_seated_row": {
-  "yaw": 70,
-  "elev": 0,
+  "yaw": 155,
+  "elev": 10,
   "focus": "person",
   "zoom": 1.22,
   "side": 1,
   "lockYaw": true
  },
  "single_arm_plate_loaded_row": {
-  "yaw": 90,
-  "elev": 0,
-  "side": -1,
+  "yaw": 155,
+  "elev": 10,
+  "side": 1,
   "lockYaw": true
  },
  "single_arm_reverse_pec_deck": {
-  "yaw": 135,
-  "elev": 12,
+  "yaw": 160,
+  "elev": 15,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.3,
-  "side": 1
+  "side": -1
  },
  "single_leg_press": {
   "yaw": 145,
@@ -1484,8 +1484,8 @@
   "side": -1
  },
  "sissy_squat": {
-  "yaw": 90,
-  "elev": 5,
+  "yaw": 40,
+  "elev": 15,
   "side": -1,
   "lockYaw": true
  },
@@ -1497,16 +1497,16 @@
   "side": 1
  },
  "skullcrusher_barbell": {
-  "yaw": 22,
-  "elev": 22,
+  "yaw": 0,
+  "elev": 15,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.25,
-  "side": -1
+  "side": 1
  },
  "skullcrusher_dumbbell": {
-  "yaw": 30,
-  "elev": 8,
+  "yaw": 0,
+  "elev": 5,
   "side": 1,
   "lockYaw": true
  },
@@ -1585,8 +1585,8 @@
   "lockYaw": true
  },
  "squat": {
-  "yaw": 90,
-  "elev": 5,
+  "yaw": 40,
+  "elev": 15,
   "side": -1,
   "lockYaw": true
  },
@@ -1598,9 +1598,9 @@
   "side": 1
  },
  "standing_leg_curl": {
-  "yaw": 48,
-  "elev": 0,
-  "side": -1,
+  "yaw": 150,
+  "elev": 5,
+  "side": 1,
   "lockYaw": true
  },
  "step_up": {
@@ -1616,14 +1616,14 @@
   "lockYaw": true
  },
  "straight_arm_pulldown": {
-  "yaw": 50,
-  "elev": 5,
+  "yaw": 145,
+  "elev": 8,
   "side": 1,
   "lockYaw": true
  },
  "sumo_deadlift": {
-  "yaw": 110,
-  "elev": 0,
+  "yaw": 150,
+  "elev": 5,
   "side": 1,
   "lockYaw": true
  },
@@ -1634,41 +1634,41 @@
   "lockYaw": true
  },
  "tbar_row_landmine": {
-  "yaw": 130,
-  "elev": 0,
+  "yaw": 155,
+  "elev": 10,
   "side": -1,
   "lockYaw": true
  },
  "thruster": {
-  "yaw": 130,
-  "elev": 0,
+  "yaw": 30,
+  "elev": 15,
   "focus": "person",
   "zoom": 1.18,
   "side": 1,
   "lockYaw": true
  },
  "trap_bar_deadlift": {
-  "yaw": 50,
-  "elev": 0,
-  "side": -1,
+  "yaw": 150,
+  "elev": 5,
+  "side": 1,
   "lockYaw": true
  },
  "upright_row_barbell": {
-  "yaw": 110,
-  "elev": 0,
+  "yaw": 60,
+  "elev": 28,
   "side": -1,
   "lockYaw": true
  },
  "upright_row_dumbbell": {
-  "yaw": 25,
-  "elev": 5,
+  "yaw": 30,
+  "elev": 28,
   "lockYaw": true,
   "zoom": 0.89,
   "side": -1
  },
  "v_bar_lat_pulldown": {
-  "yaw": 135,
-  "elev": 12,
+  "yaw": 150,
+  "elev": 8,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.25,
