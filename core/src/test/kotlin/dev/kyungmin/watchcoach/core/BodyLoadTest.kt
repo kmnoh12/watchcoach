@@ -114,7 +114,8 @@ class BodyLoadTest {
         assertEquals(mapOf("가슴" to 1.0, "전면어깨" to 0.2, "삼두" to 0.5), BodyLoad.partWeights("가슴", "chest_press", "decline_machine_chest_press"))
         assertEquals(mapOf("가슴" to 1.0, "삼두" to 0.5, "전면어깨" to 0.5), BodyLoad.partWeights("가슴", "push_up", "push_up"))
         assertEquals(mapOf("삼두" to 1.0, "가슴" to 0.5, "전면어깨" to 0.3), BodyLoad.partWeights("삼두", "chest_press", "close_grip_bench_press"))
-        assertEquals(mapOf("가슴" to 0.7, "등" to 0.5), BodyLoad.partWeights("등", "pullover"))
+        assertEquals(mapOf("등" to 1.0, "가슴" to 0.4), BodyLoad.partWeights("등", "pullover"))
+        assertEquals(mapOf("가슴" to 0.7, "등" to 0.5), BodyLoad.partWeights("가슴", "pullover"))
         assertEquals(mapOf("가슴" to 1.0, "삼두" to 0.8, "전면어깨" to 0.5), BodyLoad.partWeights("삼두", "dip"))
         assertEquals(mapOf("가슴" to 1.0), BodyLoad.partWeights("가슴", "chest_fly", "incline_dumbbell_fly"))
         assertEquals(mapOf("코어" to 1.0), BodyLoad.partWeights("코어", "sit_up"))
@@ -152,5 +153,30 @@ class BodyLoadTest {
         assertEquals(emptyMap(), BodyLoad.fatigueByPartAt(rows, weights, noon - 1, zone))
         assertEquals(0.2, BodyLoad.fatigueByPartAt(rows, weights, noon, zone)["가슴"])
         assertEquals(emptyMap(), BodyLoad.fatigueByPartAt(rows, weights, noon + 4 * 86_400_000L, zone))
+    }
+
+    @Test
+    fun `the strongest part is the muscle that moves the load`() {
+        fun main(body: String, pattern: String, id: String) = BodyLoad.partWeights(body, pattern, id).maxByOrNull { it.value }!!.key
+        for (id in listOf("straight_arm_pulldown", "cable_pullover", "machine_pullover")) assertEquals("등", main("등", "pullover", id))
+        assertEquals("삼두", main("삼두", "dip", "machine_dip"))
+        assertEquals("대퇴사두", main("전신", "full_body", "thruster"))
+        assertEquals(null, BodyLoad.partWeights("전신", "full_body", "thruster")["등"])
+        assertEquals("둔근", main("전신", "hinge", "kettlebell_swing"))
+        assertEquals("햄스트링", main("등", "hinge", "good_morning"))
+        assertEquals("등", main("등", "hinge", "hyperextension"))
+        assertEquals("후면어깨", main("어깨", "shoulder_press", "cuban_press"))
+        for (id in listOf("reverse_curl", "dumbbell_reverse_curl")) assertEquals("전완", main("이두", "curl", id))
+        for (id in listOf("hammer_curl", "incline_hammer_curl", "rope_hammer_curl", "cross_body_hammer_curl", "zottman_curl"))
+            assertEquals(mapOf("이두" to 1.0, "전완" to 0.6), BodyLoad.partWeights("이두", "curl", id))
+        assertEquals(mapOf("이두" to 1.0), BodyLoad.partWeights("이두", "curl", "dumbbell_curl"))
+    }
+
+    @Test
+    fun `whole body volume only moves between groups and never changes its total`() {
+        val row = ExerciseLog("thruster", 100, List(3) { LoggedSet(40.0, 10) })
+        val split = StatsAnalytics.volumeByGroup(listOf(row), { "전신" }, { BodyLoad.partWeights("전신", "full_body", it) }, 100, 7)
+        assertEquals(row.volumeKg, split.sum(), 1e-6)
+        assertEquals(0.0, split[StatsAnalytics.GROUPS.indexOf("등")])
     }
 }

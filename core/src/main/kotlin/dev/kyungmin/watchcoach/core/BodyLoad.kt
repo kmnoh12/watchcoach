@@ -95,17 +95,23 @@ object BodyLoad {
      */
     fun partWeights(body: String, pattern: String, exerciseId: String = ""): Map<String, Double> = when {
         // Whole-body lifts and swings are spread over the big movers.
-        body == "전신" -> if (pattern == "hinge") mapOf("둔근" to 0.4, "햄스트링" to 0.4, "등" to 0.5, "후면어깨" to 0.3, "코어" to 0.4)
+        // A swing is a hip hinge; a thruster is a front squat into an overhead press, with no pull in it.
+        body == "전신" -> if (pattern == "hinge") mapOf("둔근" to 1.0, "햄스트링" to 0.8, "등" to 0.4, "코어" to 0.4)
+            else if (exerciseId == "thruster") mapOf("대퇴사두" to 0.8, "전면어깨" to 0.8, "둔근" to 0.6, "삼두" to 0.5, "코어" to 0.5)
             else mapOf("대퇴사두" to 0.4, "둔근" to 0.4, "등" to 0.6, "전면어깨" to 0.5, "코어" to 0.4)
         // Movements listed under two body parts load both, whichever list they sit in.
-        pattern == "pullover" -> mapOf("가슴" to 0.7, "등" to 0.5)
+        // Pullovers standing or on a machine are lat work; the lying ones load the chest more. The machine dip keeps the torso upright.
+        pattern == "pullover" -> if (body == "등") mapOf("등" to 1.0, "가슴" to 0.4) else mapOf("가슴" to 0.7, "등" to 0.5)
+        exerciseId == "machine_dip" -> mapOf("삼두" to 1.0, "가슴" to 0.6, "전면어깨" to 0.4)
         pattern == "dip" -> mapOf("가슴" to 1.0, "삼두" to 0.8, "전면어깨" to 0.5)
         else -> partWeightsOf(body, pattern, exerciseId)
     }
 
     private fun partWeightsOf(body: String, pattern: String, exerciseId: String): Map<String, Double> = when (body) {
         "어깨" -> when (pattern) {
-            "shoulder_press" -> mapOf("전면어깨" to 1.0, "측면어깨" to 0.2, "삼두" to 0.4)
+            // A Cuban press rotates the arms out under load before the press.
+            "shoulder_press" -> if (exerciseId == "cuban_press") mapOf("후면어깨" to 0.8, "측면어깨" to 0.7, "전면어깨" to 0.7, "승모" to 0.4, "삼두" to 0.3)
+                else mapOf("전면어깨" to 1.0, "측면어깨" to 0.2, "삼두" to 0.4)
             "front_raise" -> mapOf("전면어깨" to 1.0)
             "lateral_raise" -> mapOf("측면어깨" to 1.0)
             "row" -> mapOf("측면어깨" to 1.0, "승모" to 0.5)
@@ -116,7 +122,11 @@ object BodyLoad {
         // Chest presses also load the front shoulder, incline ones the most, decline ones the least.
         // Back work also pulls with the biceps, the rear shoulder and the trapezius (most in rows); hinges (deadlifts) also drive the legs.
         "등" -> when (pattern) {
-            "hinge" -> mapOf("등" to 1.0, "햄스트링" to 0.4, "둔근" to 0.4, "승모" to 0.3)
+            "hinge" -> when (exerciseId) {
+                "good_morning" -> mapOf("햄스트링" to 1.0, "둔근" to 0.8, "등" to 0.7)
+                "hyperextension" -> mapOf("등" to 1.0, "둔근" to 0.7, "햄스트링" to 0.6)
+                else -> mapOf("등" to 1.0, "햄스트링" to 0.4, "둔근" to 0.4, "승모" to 0.3)
+            }
             "row" -> mapOf("등" to 1.0, "이두" to 0.6, "후면어깨" to 0.4, "승모" to 0.5)
             else -> mapOf("등" to 1.0, "이두" to 0.6, "후면어깨" to 0.4, "승모" to 0.2)
         }
@@ -127,6 +137,12 @@ object BodyLoad {
             "chest_press" -> mapOf("삼두" to 1.0, "가슴" to 0.5, "전면어깨" to 0.3)
             "push_up" -> mapOf("삼두" to 1.0, "가슴" to 0.5, "전면어깨" to 0.5)
             else -> mapOf("삼두" to 1.0)
+        }
+        // Neutral grips bring in the forearm (brachioradialis); an overhand grip makes it the main mover.
+        "이두" -> when {
+            "reverse_curl" in exerciseId -> mapOf("전완" to 1.0, "이두" to 0.7)
+            "hammer_curl" in exerciseId || exerciseId == "zottman_curl" -> mapOf("이두" to 1.0, "전완" to 0.6)
+            else -> mapOf("이두" to 1.0)
         }
         "코어" -> mapOf(body to 1.0)
         "하체" -> legWeights(pattern, exerciseId)
