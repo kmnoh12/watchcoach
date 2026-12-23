@@ -90,6 +90,7 @@ data class ExerciseDefinition(
     val kind: dev.kyungmin.watchcoach.core.ExerciseKind = dev.kyungmin.watchcoach.core.HoldExercise.kind(id),
 ) {
     fun matchesSearch(query: String): Boolean = query.isBlank() || name.contains(query, ignoreCase = true) ||
+        ExerciseSearch.matches(id, query) ||
         (id == "machine_triceps_extension" && armExtensionAliases.any { it.contains(query, ignoreCase = true) })
 
     private companion object {

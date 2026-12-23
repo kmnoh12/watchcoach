@@ -145,6 +145,7 @@ fun LibraryScreen(
     state: LibraryState = remember { LibraryState() },
     thumbnail: (ExerciseDefinition) -> View,
 ) {
+    dev.kyungmin.watchcoach.phone.ExerciseSearch.load(androidx.compose.ui.platform.LocalContext.current)
     val searching = state.query.isNotBlank()
     val bodyNames = remember { listOf(LibraryState.MINE) + ExerciseTaxonomy.bodyOrder }
     val bodyPager = rememberPagerState(initialPage = bodyNames.indexOf(state.body)) { bodyNames.size }

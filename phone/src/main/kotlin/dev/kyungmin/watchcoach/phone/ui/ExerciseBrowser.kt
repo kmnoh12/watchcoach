@@ -102,6 +102,7 @@ fun ExerciseBrowser(
     var body by remember { mutableStateOf<String?>(null) }
     var equipment by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
+    dev.kyungmin.watchcoach.phone.ExerciseSearch.load(androidx.compose.ui.platform.LocalContext.current)
     val expandedFamilies = remember { mutableStateMapOf<String, Boolean>() }
     val listState = rememberLazyListState()
 
