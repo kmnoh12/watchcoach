@@ -453,6 +453,29 @@ def toes_tucked(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def level_on_mat(rig, c, acts, P, S, info):
+    """Pitch the whole pose about the front contact, keeping elbow and ankle angles intact."""
+    from app3d_body_v7 import rodrigues
+
+    Q = rig.pose(P, S, info)
+    def lowest(names):
+        pts = Q[:, np.isin(rig.VW.argmax(1), names)]
+        return pts[np.arange(len(Q)), pts[:, :, 2].argmin(1)]
+
+    front = lowest([*rig.hand, rig.ni["lowerarm_l"], rig.ni["lowerarm_r"]])
+    toes = lowest([rig.ni["ball_l"], rig.ni["ball_r"]])
+    angle = np.arctan2(front[:, 2] - toes[:, 2], toes[:, 1] - front[:, 1])
+    R = rodrigues(np.outer(angle, [1., 0, 0]))
+    D = about(R, front)
+    D[:, 2, 3] += .009 - front[:, 2]  # allow 3 mm of compression on the 12 mm mat
+    S[:] = D[:, None] @ S
+    for side in "lr":
+        arm = info[side]
+        arm["elbow"] = (R @ arm["elbow"][..., None])[..., 0] + D[:, :3, 3]
+        arm["axis"] = (R @ arm["axis"][..., None])[..., 0]
+    return P, S, info
+
+
 def hands_back(dy):
     """the hands on the floor under the chest (dy towards the feet), so the forearms stand up at the bottom"""
     def fix(rig, c, acts, P, S, info):
@@ -634,7 +657,7 @@ MOTIONS = {
     "single_leg_press": idle_foot_down,
     "plate_row": feet_on_plates,
     "plate_row~m=single": feet_on_plates,
-    "push_up": both(hands_back(.12), toes_tucked),
+    "push_up": both(hands_back(.12), toes_tucked, level_on_mat),
     "diamond_push_up": both(hands_back(.14), toes_tucked),
     "decline_push_up": hands_back(.12),
     "incline_push_up": toes_tucked,
