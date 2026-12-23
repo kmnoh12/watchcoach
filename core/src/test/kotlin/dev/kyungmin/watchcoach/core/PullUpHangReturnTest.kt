@@ -115,7 +115,11 @@ class PullUpHangReturnTest {
     }
 
     @Test fun privateWaveformRegression() {
-        val dir = System.getenv("PULLUP_REPLAY_DIR")?.let(::File) ?: return
+        val root = System.getenv("PULLUP_REPLAY_DIR")
+        org.junit.jupiter.api.Assumptions.assumeTrue(!root.isNullOrBlank())
+        val dir = File(root!!)
+        val returns = dir.resolve("return-times").readLines().map { line -> line.split(" ").map { it.toLong() } }
+        var trials = 0
         dir.resolve("stress-results").printWriter().use { out ->
             dir.resolve("stress.bin").inputStream().buffered().let { java.io.DataInputStream(it) }.use { input ->
                 while (input.available() > 0) {
@@ -136,11 +140,21 @@ class PullUpHangReturnTest {
                         9 -> 11
                         else -> 0
                     }
-                    // Reduced tilt can lose a stroke at the departure or return threshold.
-                    if (key.endsWith("-tilt0.7")) assertTrue(ends.size in (expected - 1)..expected, key)
-                    else assertEquals(expected, ends.size, key)
+                    assertEquals(expected, ends.size, key)
+                    assertTrue(detector.finishAll().isEmpty(), key)
+                    // One live event per observed return, none during setup, regrips, pauses or exit.
+                    if (expected > 0 && (key.endsWith("-raw") || key.contains("-tilt"))) {
+                        val windows = returns[index - 8]
+                        assertEquals(windows.size, ends.size)
+                        windows.zip(ends).forEach { (bottom, end) ->
+                            val tolerance = if (key.endsWith("-raw")) 300_000_000L else 500_000_000L
+                            assertTrue(abs(end - bottom) <= tolerance, "$key: $end outside $bottom")
+                        }
+                    }
+                    trials++
                 }
             }
         }
+        assertEquals(47, trials)
     }
 }

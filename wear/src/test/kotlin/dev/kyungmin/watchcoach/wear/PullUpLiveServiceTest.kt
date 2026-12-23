@@ -43,6 +43,7 @@ class PullUpLiveServiceTest {
             val accelerometer = sensor(Sensor.TYPE_ACCELEROMETER, "accelerometer")
             val gyroscope = sensor(Sensor.TYPE_GYROSCOPE, "gyroscope")
             shadowOf(service.application as android.app.Application).grantPermissions(android.Manifest.permission.BODY_SENSORS)
+            PhoneDetectorSupport.onHeartbeat(service, WearSync.heartbeat("phone", detectors = DetectorCompatibility.announced))
             service.onStartCommand(Intent().putExtra("command", "START").putExtra("session", "pull-live")
                 .putExtra("exerciseId", "pull_up").putExtra("targetReps", 10)
                 .putExtra("setId", "set").putExtra("attemptId", "attempt").putExtra("commandRevision", 1L), 0, 1)
@@ -96,7 +97,9 @@ class PullUpLiveServiceTest {
 
     // Optional private fixtures. Each test owns a fresh service, including START, set-end guard and target haptic.
     private fun capture(index: Int, expected: Int) {
-        val dir = System.getenv("PULLUP_REPLAY_DIR")?.let(::File) ?: return
+        val root = System.getenv("PULLUP_REPLAY_DIR")
+        org.junit.Assume.assumeTrue(!root.isNullOrBlank())
+        val dir = File(root!!)
         val file = File(dir.resolve("live-input").readLines()[index])
         val doc = file.inputStream().use { SensorCaptureFormat.read(it) }
         val cues = replay(doc.records.map { it.sample })

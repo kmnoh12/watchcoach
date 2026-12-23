@@ -1,6 +1,8 @@
 package dev.kyungmin.watchcoach.wear
 
 import android.content.Intent
+import dev.kyungmin.watchcoach.core.DetectorCompatibility
+import dev.kyungmin.watchcoach.core.WearSync
 import android.os.Handler
 import android.os.Looper
 import android.os.Vibrator
@@ -60,6 +62,7 @@ class WatchBatteryServiceTest {
     private fun checkRestoredQuiet(exercise: String) {
         val first = Robolectric.buildService(WearWorkoutService::class.java).create()
         try {
+            PhoneDetectorSupport.onHeartbeat(first.get(), WearSync.heartbeat("phone", detectors = DetectorCompatibility.announced))
             first.get().onStartCommand(cmd("START", 1, exercise), 0, 1)
             if (exercise == "pull_up") assertEquals(true, field(first.get(), "measurementReady"))
             else invoke(first.get(), "beginMeasurementCounting")

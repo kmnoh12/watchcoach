@@ -1,6 +1,8 @@
 package dev.kyungmin.watchcoach.wear
 
 import android.content.Intent
+import dev.kyungmin.watchcoach.core.DetectorCompatibility
+import dev.kyungmin.watchcoach.core.WearSync
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorManager
@@ -35,6 +37,7 @@ class StartWristPolicyServiceTest {
     @Test fun overhandPullUpsStartWithoutWaitingForStillness() {
         val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
         try {
+            PhoneDetectorSupport.onHeartbeat(controller.get(), WearSync.heartbeat("phone", detectors = DetectorCompatibility.announced))
             immediatePullUps.forEachIndexed { index, id ->
                 controller.get().onStartCommand(command("START", id, index + 1L), 0, 1)
                 assertEquals(id, state().getStringExtra("exerciseId"))
@@ -48,6 +51,7 @@ class StartWristPolicyServiceTest {
         val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
         try {
             var revision = 1L
+            PhoneDetectorSupport.onHeartbeat(controller.get(), WearSync.heartbeat("phone", detectors = DetectorCompatibility.announced))
             val deferred = ExerciseMotionCatalog.explicitBindings.filter {
                 StartWristOrientationPolicy.candidate(it.exerciseId) == StartWristCandidate.DEFERRED
             }

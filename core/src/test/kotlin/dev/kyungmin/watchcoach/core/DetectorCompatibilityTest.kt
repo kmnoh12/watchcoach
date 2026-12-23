@@ -33,8 +33,9 @@ class DetectorCompatibilityTest {
         assertTrue(changes.all { it.name.matches(Regex("[a-z0-9-]+")) && it.id != it.replaces })
     }
 
-    @Test fun onlyTheThreeExtensionsFallBackNow() {
-        assertEquals(setOf("machine_triceps_extension", "cable_pushdown", "rope_extension"),
+    @Test fun extensionsAndOverhandPullUpsFallBackForUnannouncedChanges() {
+        assertEquals(setOf("machine_triceps_extension", "cable_pushdown", "rope_extension",
+            "pull_up", "weighted_pull_up", "assisted_pull_up"),
             profiles.filter { DetectorCompatibility.forPhone(it, setOf("something-newer")).id != it.id }.map { it.exerciseId }.toSet())
     }
 
