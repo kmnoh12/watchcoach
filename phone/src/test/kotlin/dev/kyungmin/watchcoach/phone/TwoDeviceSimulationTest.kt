@@ -122,7 +122,7 @@ class TwoDeviceSimulationTest {
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 
-    private companion object { val SEEDS = (1..24) + listOf(98, 101, 233) }
+    private companion object { val SEEDS = (1..24) + listOf(98, 101, 233, 2730, 2765) }
 }
 
 /** The watch has its own storage although both apps live in one test process. */
@@ -304,7 +304,9 @@ private class TwoDevices(private val seed: Int) {
         val known = receipts.put(attempt, id)
         if (known != null && known != id) throw Broken("MEASURED TWICE: attempt $attempt finished as $known and $id")
         val snapshot = saved() ?: return
-        if (known == null && !snapshot.paused && snapshot.phase == WorkoutPhase.WORKING && WorkoutSessionReducer.nextPendingSet(snapshot)?.attemptId == attempt)
+        // Checked off on the phone first: that count stands, also when only the first arm is done.
+        val open = WorkoutSessionReducer.nextPendingSet(snapshot)?.takeIf { it.unilateral?.holdsRest != true }
+        if (known == null && !snapshot.paused && snapshot.phase == WorkoutPhase.WORKING && open?.attemptId == attempt)
             counted[attempt] = set to fields[5].toInt()
     }
 

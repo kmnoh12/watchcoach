@@ -184,6 +184,19 @@ class InterruptedSetTest {
         }
     }
 
+    @Test fun aSetTakenBackDoesNotPassOverAnEarlierOneOpenedMeanwhile() {
+        seed(curl to 3, done = 1, change = ::resting)
+        onScreen { activity ->
+            actions(activity).onRemoveSet(0, 1)
+            actions(activity).onToggleSet(0, 0)
+            assertEquals("$curl-0", next()!!.setId)
+            val attempt = next()!!.attemptId
+            actions(activity).onUndoRemoveSet()
+            assertEquals("$curl-0" to attempt, next()!!.let { it.setId to it.attemptId })
+            assertEquals(3, stored().plannedSets.size)
+        }
+    }
+
     @Test fun aSetTakenBackFollowsTheChainThatWasTappedSinceItsDeletion() {
         seed(curl to 3, press to 2)
         onScreen { activity ->
