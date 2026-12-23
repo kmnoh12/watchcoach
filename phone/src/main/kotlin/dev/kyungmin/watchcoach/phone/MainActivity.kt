@@ -48,6 +48,7 @@ import dev.kyungmin.watchcoach.phone.ui.LibraryActions
 import dev.kyungmin.watchcoach.phone.ui.FavoriteUi
 import dev.kyungmin.watchcoach.phone.ui.LibraryEntry
 import dev.kyungmin.watchcoach.phone.ui.LibraryScreen
+import dev.kyungmin.watchcoach.phone.ui.LibraryState
 import dev.kyungmin.watchcoach.phone.ui.Overlay
 import dev.kyungmin.watchcoach.phone.ui.OverlayHost
 import dev.kyungmin.watchcoach.phone.ui.UndoNotice
@@ -913,8 +914,9 @@ class MainActivity : ComponentActivity() {
         openLibrary(
             onSelect = { addRoutineExercise(routine, it) },
             onReturn = { showRoutine(routine, active = active) },
+            inWorkout = { routine.exercises },
+            place = PLACE_ROUTINE_LIBRARY + routine.id,
         )
-        restorablePlace = PLACE_ROUTINE_LIBRARY + routine.id
     }
 
     private fun addRoutineExercise(routine: WorkoutRoutine, exercise: ExerciseDefinition): Boolean {
@@ -937,8 +939,9 @@ class MainActivity : ComponentActivity() {
                 true
             },
             onReturn = { showFreeWorkout() },
+            inWorkout = { freeExercises },
+            place = PLACE_FREE_LIBRARY,
         )
-        restorablePlace = PLACE_FREE_LIBRARY
     }
 
     /**
@@ -1020,34 +1023,41 @@ class MainActivity : ComponentActivity() {
         showDetail(body, null)
     }
 
-    /** [onSelect] returns whether the exercise was added; a refused save already told the user why. */
-    private fun openLibrary(onSelect: (ExerciseDefinition) -> Boolean, onReturn: () -> Unit) {
+    /**
+     * [onSelect] returns whether the exercise was added; a refused save already told the user why. [inWorkout] is what the
+     * tiles mark as added, and [state] where the user was when the screen opens again after an exercise's info.
+     */
+    private fun openLibrary(
+        onSelect: (ExerciseDefinition) -> Boolean, onReturn: () -> Unit, inWorkout: () -> List<RoutineExercise>, place: String? = null,
+        state: LibraryState = LibraryState(),
+    ) {
         stopTicker()
         currentScreen = Screen.LIBRARY
-        restorablePlace = null
+        restorablePlace = place
         returnFromLibrary = onReturn
-        val actions = LibraryActions(
-            back = onReturn,
-            custom = { showCustomExerciseDialog(onSelect, onReturn) },
-            add = {
-                if (onSelect(it)) Toast.makeText(this, "${it.name} 추가됨", Toast.LENGTH_SHORT).show()
-            },
-        )
-        val frequent = setOf(
-            "pull_up", "lat_pull_down", "flat_bench", "incline_bench",
-            "dumbbell_lateral_raise", "leg_press", "cable_pushdown",
-        )
+        val done = LibraryHistory.from(history, java.time.LocalDate.now().toEpochDay())
+        fun counts() = inWorkout().groupingBy { it.exercise.id }.eachCount()
         showStandalone(ComposeView(this).apply {
             setContent {
-                val entries = WorkoutData.catalog.map { item ->
-                    val (order, title) = ExerciseTaxonomy.section(item.bodyCategory, item.pattern)
-                    LibraryEntry(item, order, title, ExerciseTaxonomy.bodyRank(item.bodyCategory))
-                }
+                var added by remember { mutableStateOf(counts()) }
                 val favoriteStore = remember { FavoriteExercises(this@MainActivity) }
                 var favoriteIds by remember { mutableStateOf(favoriteStore.all()) }
-                LibraryScreen(entries, frequent, actions, FavoriteUi(favoriteIds) { id -> favoriteIds = favoriteStore.toggle(id) }) {
-                    exerciseAnimationView(it, 56, compact = true)
-                }
+                LibraryScreen(
+                    catalog = WorkoutData.catalog,
+                    actions = LibraryActions(
+                        back = onReturn,
+                        custom = { showCustomExerciseDialog(onSelect, onReturn) },
+                        add = { if (onSelect(it)) added = counts() },
+                        info = { row ->
+                            // Start with the one he does; the others are one tap away on the info screen.
+                            val first = row.minByOrNull { (_, e) -> done.recent.indexOf(e.id).let { if (it < 0) Int.MAX_VALUE else it } }
+                            if (first != null) showExerciseInfo(first.second, row) { openLibrary(onSelect, onReturn, inWorkout, place, state) }
+                        },
+                    ),
+                    history = done, added = added,
+                    favorites = FavoriteUi(favoriteIds) { id -> favoriteIds = favoriteStore.toggle(id) },
+                    state = state,
+                ) { exerciseAnimationView(it, 56, compact = true) }
             }
         })
     }
@@ -3092,6 +3102,7 @@ class MainActivity : ComponentActivity() {
                                 commitRunningRoutineEdit(workout.routine)
                             },
                             onReturn = { returnToBrowsedWorkoutPage(workout, pageIndex) },
+                            inWorkout = { workout.routine.exercises },
                         )
                     },
                     SheetItem(KIcon.Trash, "운동 삭제", destructive = true) {
@@ -3532,30 +3543,42 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun showExerciseInfo(exercise: ExerciseDefinition, onReturn: () -> Unit) {
+    private fun showExerciseInfo(exercise: ExerciseDefinition, onReturn: () -> Unit) = showExerciseInfo(exercise, emptyList(), onReturn)
+
+    /** [variants]: the exercises of the library row this was opened from, to switch between them here. */
+    private fun showExerciseInfo(opened: ExerciseDefinition, variants: List<Pair<String, ExerciseDefinition>>, onReturn: () -> Unit) {
         stopTicker()
         currentScreen = Screen.EXERCISE_INFO
         returnFromExerciseInfo = onReturn
 
         showStandalone(ComposeView(this).apply {
             setContent {
-                val actual by androidx.compose.runtime.produceState<ExerciseRecordOverview?>(null, exercise.id) {
-                    value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        runCatching { ExerciseRecordOverview.from(FinishedWorkoutStore(this@MainActivity).historyForRecords(), exercise.id, exercise.kind == ExerciseKind.HOLD) }
-                            .getOrElse {
-                                Log.e(EVENT_TAG, "exercise history read failed", it)
-                                ExerciseRecordOverview(listOf("기록 불러오기 실패" to "잠시 후 다시 열어 주세요."), emptyList())
-                            }
+                var exercise by remember { mutableStateOf(opened) }
+                androidx.compose.runtime.key(exercise.id) {
+                    val favoriteStore = remember { FavoriteExercises(this@MainActivity) }
+                    var favoriteIds by remember { mutableStateOf(favoriteStore.all()) }
+                    val actual by androidx.compose.runtime.produceState<ExerciseRecordOverview?>(null, exercise.id) {
+                        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            runCatching { ExerciseRecordOverview.from(FinishedWorkoutStore(this@MainActivity).historyForRecords(), exercise.id, exercise.kind == ExerciseKind.HOLD) }
+                                .getOrElse {
+                                    Log.e(EVENT_TAG, "exercise history read failed", it)
+                                    ExerciseRecordOverview(listOf("기록 불러오기 실패" to "잠시 후 다시 열어 주세요."), emptyList())
+                                }
+                        }
                     }
+                    val description = remember(exercise.id) { exerciseDescription(this@MainActivity, exercise) }
+                    val info = ExerciseInfoUi(
+                        name = exercise.name, muscles = exercise.muscles, description = description,
+                        myRecord = actual?.records ?: listOf("기록 불러오는 중" to ""), stats = actual?.stats.orEmpty(),
+                        analysisNote = if (ExerciseTrackingProfiles.resolve(exercise.id, exercise.name).mode == TrackingMode.MANUAL_REQUIRED)
+                            "실제 횟수를 폰이나 워치에서 입력해 주세요. 손목 신호로 횟수·다리 자세를 판정하지 않습니다." else "",
+                    )
+                    ExerciseInfoScreen(
+                        info, back = onReturn,
+                        variants = variants.map { (name, item) -> Triple(name, item.id == exercise.id) { exercise = item } },
+                        favorite = if (variants.isEmpty()) null else (exercise.id in favoriteIds) to { favoriteIds = favoriteStore.toggle(exercise.id) },
+                    ) { height -> exerciseAnimationView(exercise, height) }
                 }
-                val description = remember(exercise.id) { exerciseDescription(this@MainActivity, exercise) }
-                val info = ExerciseInfoUi(
-                    name = exercise.name, muscles = exercise.muscles, description = description,
-                    myRecord = actual?.records ?: listOf("기록 불러오는 중" to ""), stats = actual?.stats.orEmpty(),
-                    analysisNote = if (ExerciseTrackingProfiles.resolve(exercise.id, exercise.name).mode == TrackingMode.MANUAL_REQUIRED)
-                        "실제 횟수를 폰이나 워치에서 입력해 주세요. 손목 신호로 횟수·다리 자세를 판정하지 않습니다." else "",
-                )
-                ExerciseInfoScreen(info, back = onReturn) { height -> exerciseAnimationView(exercise, height) }
             }
         })
     }

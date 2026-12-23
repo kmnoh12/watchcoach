@@ -105,9 +105,8 @@ fun CalibrationScreen(
     val active = sessionActive()
     ExerciseBrowser(
         catalog = ui.catalog,
-        actions = LibraryActions({}, {}, { actions.select(it.id) }),
+        onSelect = { actions.select(it.id) },
         thumbnail = thumbnail,
-        calibration = true,
         enabled = { !active && it.id in ui.selectableIds },
         status = { ui.statuses[it.id] },
         onLongClick = { if (!active) actions.deleteProfile(it.id) },
