@@ -43,7 +43,7 @@ enum class MotionFamily {
         }
 
     fun supportsAlgorithm(id: String): Boolean = id == sharedAlgorithmId || id == legacyAlgorithmId ||
-        (this == VERTICAL_PRESS_RETURN && id in setOf("vertical-press-return-family-v1", "vertical-press-return-family-v3")) ||
+        (this == VERTICAL_PRESS_RETURN && id in setOf("vertical-press-return-family-v1", "vertical-press-return-family-v3", "vertical-press-return-family-v4")) ||
         (this == FLEXION_EXTENSION && id in setOf("flexion-extension-pose-v4", "flexion-extension-pose-v6", "flexion-extension-pose-v7")) ||
         (this == PRESS_RETURN && id in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6",
             "press-return-family-v7", "press-return-family-v9")) ||
@@ -52,7 +52,7 @@ enum class MotionFamily {
         (this == ARC_RETURN && id == "arc-return-family-v1") ||
         (this == TRANSLATION_PRESS_RETURN && id in setOf(MachineBenchPressPath.ID, MachineBenchPressPath.V2_ID, MachineBenchPressPath.LEGACY_ID, "translation-press-return-family-v1",
             "translation-press-return-family-v2", "translation-press-return-family-v3", "translation-press-return-family-v4",
-            "translation-press-return-family-v5", "translation-press-return-family-v6")) ||
+            "translation-press-return-family-v5", "translation-press-return-family-v6", "translation-press-return-family-v8")) ||
         (this == CYCLE_AXIS_RETURN && id in setOf(
             "cycle-axis-return-family-v2", "cycle-axis-return-family-v3", "cycle-axis-return-family-v4",
             "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7",
@@ -194,6 +194,9 @@ class ProfiledMotionRepDetector(
             family == MotionFamily.PULL_RETURN && exerciseId == "lat_pull_down" -> "pull-return-family-v8"
             family == MotionFamily.PULL_RETURN && exerciseId in OPENING_TWITCH_PULLDOWNS -> "pull-return-family-v9"
             family == MotionFamily.PULL_RETURN && exerciseId in RETURN_POSE_PULLDOWNS -> "pull-return-family-v7"
+            family == MotionFamily.TRANSLATION_PRESS_RETURN && exerciseId == "incline_bench" -> "translation-press-return-family-v8"
+            family == MotionFamily.VERTICAL_PRESS_RETURN && exerciseId == "machine_shoulder_press_plate" ->
+                "vertical-press-return-family-v4"
             family == MotionFamily.VERTICAL_PRESS_RETURN && exerciseId in SHOULDER_PRESSES -> "vertical-press-return-family-v3"
             family == MotionFamily.CYCLE_AXIS_RETURN && (exerciseId == "goblet_squat" || exerciseId in TORSO_LOADED_SQUATS) ->
                 "cycle-axis-return-family-v16"
@@ -213,7 +216,7 @@ class ProfiledMotionRepDetector(
         private val OPENING_TWITCH_PULLDOWNS = setOf("machine_pulldown_plate")
 
         /** Vertical press v3 ([VerticalPressRepDetector]): only the shoulder presses whose recordings showed the still rep. */
-        private val SHOULDER_PRESSES = setOf("machine_shoulder_press", "machine_shoulder_press_plate",
+        private val SHOULDER_PRESSES = setOf("machine_shoulder_press",
             "dumbbell_shoulder_press", "smith_shoulder_press")
 
         /** Multi-axis v5: the small settle after a still preparation does not choose which end of the stroke counts. */
@@ -285,7 +288,7 @@ class ProfiledMotionRepDetector(
     // Machine benches (handles start at the chest) choose their press detector and cue on their own path.
     private val machineBench = MachineBenchPressPath.forProfile(profile, algorithmId)
     private val barbellTopStartBench = profile.family == MotionFamily.TRANSLATION_PRESS_RETURN &&
-        algorithmId == "translation-press-return-family-v7" && profile.exerciseId in BARBELL_TOP_START_BENCHES
+        algorithmId in setOf("translation-press-return-family-v7", "translation-press-return-family-v8") && profile.exerciseId in BARBELL_TOP_START_BENCHES
     private val press = if (!legacyLobes &&
         profile.family in setOf(MotionFamily.PRESS_RETURN, MotionFamily.TRANSLATION_PRESS_RETURN) &&
         measurementRecipe == MeasurementRecipe.CHEST_PRESS
@@ -302,6 +305,7 @@ class ProfiledMotionRepDetector(
             else -> AdaptivePressDetector.GravityMode.NONE
         },
         streamGravity = barbellTopStartBench,
+        allowSoftLowering = barbellTopStartBench && algorithmId == "translation-press-return-family-v8",
         openingDirection = if (barbellTopStartBench) AdaptivePressDetector.OpeningDirection.DOWN
             else AdaptivePressDetector.OpeningDirection.ANY,
     ) else null

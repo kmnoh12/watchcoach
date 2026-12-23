@@ -25,7 +25,9 @@ class ExerciseTrackingProfileTest {
         "pull-return-family-v7" to setOf("one_arm_lat_pull_down"),
         "pull-return-family-v8" to setOf("lat_pull_down"),
         "pull-return-family-v9" to setOf("machine_pulldown_plate"),
-        "vertical-press-return-family-v3" to setOf("machine_shoulder_press", "machine_shoulder_press_plate",
+        "translation-press-return-family-v8" to setOf("incline_bench"),
+        "vertical-press-return-family-v4" to setOf("machine_shoulder_press_plate"),
+        "vertical-press-return-family-v3" to setOf("machine_shoulder_press",
             "dumbbell_shoulder_press", "smith_shoulder_press"),
     )
 
@@ -74,7 +76,7 @@ class ExerciseTrackingProfileTest {
         assertEquals(MotionFamily.TRANSLATION_PRESS_RETURN, future.family)
         assertEquals(TrackingMode.WRIST_IMU_CAUTION, future.mode)
         assertEquals(CapabilityTier.B_AUTO_COUNT_LIMITED_METRICS, future.capabilityTier)
-        assertEquals(flat.detectorFingerprint(), incline.detectorFingerprint())
+        assertEquals(flat.detectorFingerprint(), incline.copy(id = flat.id).detectorFingerprint())
         assertEquals(flat.detectorFingerprint(), future.detectorFingerprint())
     }
 
