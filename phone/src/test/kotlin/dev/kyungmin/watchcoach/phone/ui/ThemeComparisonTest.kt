@@ -54,7 +54,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * The main screens in the dark and the light palette, switched while on screen:
- * build/outputs/roborazzi/theme/{dark,light}/<screen>.png. The 3D area shows build/theme-viewer/lat_{dark,A}.png when present.
+ * build/outputs/roborazzi/theme/{dark,light}/<screen>.png. The 3D area uses the same dark exercise picture in either theme when present.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -84,7 +84,7 @@ class ThemeComparisonTest {
     private fun picture(context: Context, name: String): View = ImageView(context).apply {
         scaleType = ImageView.ScaleType.CENTER_CROP
         val show = {
-            val file = File("build/theme-viewer/${name}_${if (KTheme.viewerPalette.isDark) "dark" else "A"}.png")
+            val file = File("build/theme-viewer/${name}_dark.png")
             if (file.exists()) setImageBitmap(BitmapFactory.decodeFile(file.path))
         }
         show()
@@ -170,7 +170,7 @@ class ThemeComparisonTest {
         shots("records") { RecordsScreen(records, month, "가슴·삼두", RecordsActions({}, {}, {})) }
     }
 
-    @Test fun stats() {
+    private fun statsUi(): StatsUi {
         val day = today.toEpochDay()
         val at = today.atTime(11, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
         fun log(id: String, ago: Int, kg: Double) = ExerciseLog(id, day - ago, List(10) { LoggedSet(kg, 10) }, startedAtMs = at - ago * 86_400_000L)
@@ -179,7 +179,26 @@ class ThemeComparisonTest {
             mapOf("bench" to "가슴", "row" to "등", "squat" to "하체"),
             mapOf("bench" to mapOf("가슴" to 1.0, "전면어깨" to 0.5), "row" to mapOf("등" to 1.0, "이두" to 0.5), "squat" to mapOf("대퇴사두" to 1.0)),
             mapOf("bench" to "벤치프레스", "row" to "시티드 로우", "squat" to "스쿼트"))
-        shots("stats") { StatsScreen(ui) }
+        return ui
+    }
+
+    @Test fun stats() = shots("stats") { StatsScreen(statsUi()) }
+
+    @Test fun statsFigure() {
+        val dark = File("build/theme-viewer/stats_dark.png")
+        val light = File("build/light-design/c/stats.png")
+        org.junit.Assume.assumeTrue(dark.isFile && light.isFile)
+        val ui = statsUi()
+        shots("stats_figure") {
+            key(KTheme.palette) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalFigurePreview provides { context ->
+                    ImageView(context).apply {
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        setImageBitmap(BitmapFactory.decodeFile((if (KTheme.palette.isDark) dark else light).path))
+                    }
+                }) { StatsScreen(ui) }
+            }
+        }
     }
 
     @Test fun info() = shots("info") {
@@ -189,6 +208,50 @@ class ThemeComparisonTest {
             ExerciseInfoScreen(ExerciseInfoUi(exercise.name, exercise.muscles, exerciseDescription(context, exercise),
                 listOf("최고 중량" to "62.5kg × 8회"), listOf("총 볼륨" to "24,300kg"), ""), {}, favorite = true to {}) { picture(context, "lat") }
         }
+    }
+
+    @Test fun calibration() = shots("calibration") {
+        val context = LocalContext.current
+        val exercises = WorkoutData.catalog.filter { it.id in setOf("lat_pull_down", "seated_row", "dumbbell_curl", "squat") }
+        val ui = CalibrationUi(
+            exercises.map { LibraryEntry(it, 0, "측정·보정", 0) },
+            "워치와 폰 셀카 카메라로 내 동작을 함께 기록합니다.",
+            exercises.associate { it.id to "촬영하여 보정" }, exercises.map { it.id }.toSet(),
+        )
+        CalibrationScreen(ui, { false }, { CalibrationButtonUi("보정 종료·저장", false) },
+            CalibrationActions({}, {}, {}), { ExercisePreviewView(context, it.id) })
+    }
+
+    @Test fun cameraPermission() = shots("camera_permission") {
+        val context = LocalContext.current
+        val preview = androidx.compose.runtime.remember { View(context).apply { setBackgroundColor(android.graphics.Color.rgb(40, 44, 44)) } }
+        val overlay = androidx.compose.runtime.remember { View(context) }
+        CalibrationCameraScreen(CalibrationCameraUi(status = "카메라 권한 필요", permissionNeeded = true),
+            "덤벨 컬", dev.kyungmin.watchcoach.core.CameraPoseGuide.familyFor("dumbbell_curl"), preview, overlay,
+            {}, {}, {}, {}, {}, {}, {})
+    }
+
+    @Test fun exerciseRecord() = shots("exercise_record") {
+        val context = LocalContext.current
+        ExerciseRecordScreen(ExerciseRecordUi("랫풀다운", "등, 이두", 30, 28,
+            listOf(RecordSetUi(0, 10, true), RecordSetUi(1, 10, true), RecordSetUi(2, 8, true)),
+            90, listOf(RecentLogUi("12월 21일", "50kg × 10회")), listOf("최고 중량" to "55kg")), {}, {}) { picture(context, "lat") }
+    }
+
+    @Test fun manualCount() = shots("manual_count") {
+        Box(Modifier.fillMaxSize().background(KColors.Bg), contentAlignment = Alignment.BottomCenter) {
+            ManualCountSheet("실제 횟수", listOf(12), listOf(1)) {}
+        }
+    }
+
+    @Test fun profile() = shots("profile") {
+        dev.kyungmin.watchcoach.phone.WorkoutProfileTheme {
+            dev.kyungmin.watchcoach.phone.WorkoutProfileEditor(dev.kyungmin.watchcoach.phone.WorkoutProfile(), null, {}, {})
+        }
+    }
+
+    @Test fun posture() = shots("posture") {
+        WorkoutPostureScreen(emptyMap(), {}, { _, _ -> })
     }
 
     @Test fun settings() = shots("settings") { SettingsScreen(SettingsActions({}), theme = ThemeChoice.LIGHT) }
@@ -242,10 +305,22 @@ class ThemeComparisonTest {
         }, "시작", KIcon.Play, false, RoutineDetailActions({}, {}, {}, {}, { _, _ -> }, {}, {}, {}))
     }
 
+    @Test fun supersetRoutine() = shots("routine_superset") {
+        val context = LocalContext.current
+        val routine = WorkoutData.defaultRoutines()[1]
+        RoutineDetailScreen(routine.name, routine.exercises.mapIndexed { i, item ->
+            RoutineRowUi(i, item.exercise.name, "${item.sets.size}세트 · ${item.exercise.muscles}", { ExercisePreviewView(context, item.exercise.id) })
+        }, "시작", KIcon.Play, false, RoutineDetailActions({}, {}, {}, {}, { _, _ -> }, {}, {}, {}, chains = { List(routine.exercises.size - 1) { it == 1 } }))
+    }
+
     @Test fun menu() = shots("menu") { MenuScreen("0.7.1", MenuActions({}, { null }, {})) }
     @Test fun statsEmpty() = shots("stats_empty") { StatsScreen(StatsUi("12월")) }
     @Test fun recordsEmpty() = shots("records_empty") { RecordsScreen(emptyList(), YearMonth.now(), null, RecordsActions({}, {}, {})) }
-    @Test fun restPanel() = shots("rest_panel") { ExpandedRestPanel(RestClock(true, false, 70_000, 90_000), 90, false, {}, {}, {}, {}, {}) }
+    @Test fun restPanel() = shots("rest_panel") {
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.background(KColors.Bg)) {
+            ExpandedRestPanel(RestClock(true, false, 70_000, 90_000), 90, false, {}, {}, {}, {}, {})
+        }
+    }
 
     @Test fun recordCelebration() = shots("celebration") {
         val context = LocalContext.current
