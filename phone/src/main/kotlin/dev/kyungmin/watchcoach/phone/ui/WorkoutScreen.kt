@@ -688,7 +688,7 @@ private fun ExercisePage(
                         )
                     }
                     if (set.otherSideWorking && !model.isPreview && !model.paused) {
-                        TextAction("반대손 건너뛰기", KColors.Soft, Modifier.fillMaxWidth()) {
+                        TextAction("${dev.kyungmin.watchcoach.core.UnilateralExercises.otherSideName(exercise.id)} 건너뛰기", KColors.Soft, Modifier.fillMaxWidth()) {
                             actions.onFinishWatchSideOnly(exerciseIndex, setIndex)
                         }
                     }

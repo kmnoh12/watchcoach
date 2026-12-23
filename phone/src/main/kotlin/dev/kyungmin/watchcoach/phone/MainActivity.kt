@@ -1977,7 +1977,8 @@ class MainActivity : ComponentActivity() {
         otherSideAskedKey = key
         dismissOtherSideSheet()
         val sheet = Overlay(true) { dismiss ->
-            ChoiceSheet("반대손 측정", listOf("start" to "반대손 측정", "rest" to "휴식")) { value ->
+            val measure = "${dev.kyungmin.watchcoach.core.UnilateralExercises.otherSideName(set.exerciseId)} 측정"
+            ChoiceSheet(measure, listOf("start" to measure, "rest" to "휴식")) { value ->
                 dismiss()
                 chooseOtherSide(snapshot.sessionId, set.setId, set.attemptId, value)
             }

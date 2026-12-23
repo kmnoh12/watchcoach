@@ -925,20 +925,22 @@ class MainActivity : Activity() {
                 // Recovery of legacy AWAITING snapshots only; new sessions follow the phone's global preference.
                 val controls = workoutControls.supportsControls() && setId.isNotBlank() && attemptId.isNotBlank()
                 face.setSubtitle("한쪽 완료", WatchWorkoutFace.SOFT, medium = true)
-                face.value.text = "반대손"; face.size(face.value, 40f)
+                val otherSide = dev.kyungmin.watchcoach.core.UnilateralExercises.otherSideName(exerciseId)
+                face.value.text = otherSide; face.size(face.value, if (otherSide.length > 3) 28f else 40f)
                 face.target.visibility = View.GONE
                 face.hint.text = if (controls) "선택해 주세요 · 2분 후 휴식" else "폰에서 선택"
-                face.restPause.caption = "반대손"; face.restSkip.caption = "휴식"
+                face.restPause.caption = otherSide; face.restSkip.caption = "휴식"
                 listOf(face.restPause, face.restSkip).forEach { it.visibility = View.VISIBLE; it.isEnabled = controls; it.alpha = if (controls) 1f else .4f }
             }
             if (otherSideWorking) {
-                face.setSubtitle("반대손 · 직접 기록", WatchWorkoutFace.SOFT, medium = true)
+                val otherSide = dev.kyungmin.watchcoach.core.UnilateralExercises.otherSideName(exerciseId)
+                face.setSubtitle("$otherSide · 직접 기록", WatchWorkoutFace.SOFT, medium = true)
                 face.hint.text = "폰에서 횟수 기록"
-                face.restSkip.caption = "반대손 건너뛰기"
+                face.restSkip.caption = "$otherSide 건너뛰기"
                 face.restSkip.visibility = View.VISIBLE
                 face.restSkip.isEnabled = workoutControls.supportsControls() && setId.isNotBlank() && attemptId.isNotBlank()
                 face.restSkip.alpha = if (face.restSkip.isEnabled) 1f else .4f
-                // No inactivity completion: an unobserved arm must be explicitly recorded or skipped.
+                // No inactivity completion: an unobserved side must be explicitly recorded or skipped.
             }
             if (setTiming) {
                 val left = if (holdExercise) holdTime(now) / 1000 else (clockLeft(now) + 999) / 1000

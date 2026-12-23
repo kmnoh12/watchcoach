@@ -19,6 +19,7 @@ import java.time.Duration
 /** New automatic other-arm flow plus recovery of legacy AWAITING snapshots. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w216dp-h216dp-round-xhdpi")
+@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
 class OneArmDecisionVisibilityReproTest {
     private val app get() = RuntimeEnvironment.getApplication()
     @Before fun avoidAnimationClockAdvances() {
@@ -26,10 +27,10 @@ class OneArmDecisionVisibilityReproTest {
         android.provider.Settings.Global.putFloat(app.contentResolver,
             android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
     }
-    private fun state(running: Boolean, phase: String) {
+    private fun state(running: Boolean, phase: String, exerciseId: String = "single_arm_cable_reverse_fly") {
         app.sendBroadcast(Intent(WearWorkoutService.ACTION_STATE).setPackage(app.packageName)
             .putExtra("session", "s").putExtra("setId", "set").putExtra("attemptId", "a")
-            .putExtra("exerciseId", "single_arm_cable_reverse_fly").putExtra("exerciseName", "원암 케이블 리버스 플라이")
+            .putExtra("exerciseId", exerciseId).putExtra("exerciseName", "원암 케이블 리버스 플라이")
             .putExtra("paired", true).putExtra("running", running).putExtra("resting", false).putExtra("paused", false)
             .putExtra("setIndex", 0).putExtra("reps", 12).putExtra("targetReps", 12)
             .putExtra("phase", phase))
@@ -50,6 +51,37 @@ class OneArmDecisionVisibilityReproTest {
             assertNotNull("The decision clock has already started", field(controller.get(), "sideDecisionKey"))
             val cover = field(controller.get(), "setDoneLayer") as View
             assertEquals("The side question must be exposed while its safety clock runs", View.GONE, cover.visibility)
+        } finally { controller.pause().stop().destroy() }
+    }
+
+    @Test fun legExercisesNameTheOtherLegAndTheTextFitsTheRoundScreen() {
+        WatchWorkoutOutbox(app).receivePhoneHello(listOf("1", "phone", "0", "WORKOUT_CONTROL_V1"))
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        try {
+            val root = controller.get().findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0)
+            val face = field(controller.get(), "face") as WatchWorkoutFace
+            fun render(name: String) {
+                root.measure(View.MeasureSpec.makeMeasureSpec(432, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(432, View.MeasureSpec.EXACTLY))
+                root.layout(0, 0, 432, 432)
+                System.getenv("SIDE_SHOTS")?.let { dir ->
+                    val bitmap = android.graphics.Bitmap.createBitmap(432, 432, android.graphics.Bitmap.Config.ARGB_8888)
+                    root.draw(android.graphics.Canvas(bitmap))
+                    java.io.File(dir, "$name.png").outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                }
+                for (text in listOf(face.value, face.subtitle)) {
+                    val half = text.paint.measureText(text.text.toString()) / 2
+                    // The line's bottom edge is the narrower chord above the centre; keep it inside the circle.
+                    val dy = maxOf(kotlin.math.abs(text.top - 216f), kotlin.math.abs(text.bottom - 216f)).coerceAtMost(216f)
+                    assertTrue("$name '${text.text}' is $half wide", half <= kotlin.math.sqrt(216f * 216f - dy * dy))
+                }
+            }
+            state(true, "WORKING", "standing_leg_curl")
+            state(false, "AWAITING_OTHER_SIDE", "standing_leg_curl")
+            assertEquals("반대쪽 다리", face.value.text.toString()); assertEquals("반대쪽 다리", face.restPause.caption)
+            render("leg-awaiting")
+            state(false, "OTHER_SIDE_WORKING", "standing_leg_curl")
+            assertEquals("반대쪽 다리 건너뛰기", face.restSkip.caption)
+            render("leg-working")
         } finally { controller.pause().stop().destroy() }
     }
 

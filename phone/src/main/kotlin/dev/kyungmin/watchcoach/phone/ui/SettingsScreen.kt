@@ -155,7 +155,7 @@ private fun OneArmSection(enabled: Boolean, onChange: (Boolean) -> Boolean) {
         Column(Modifier.weight(1f)) {
             Text("원암 운동 한 손만 하기", color = KColors.White, fontSize = 16.sp)
             Spacer(Modifier.height(3.dp))
-            Text("끄면 첫 손 완료 후 반대손 직접 기록", color = KColors.Soft, fontSize = 12.sp)
+            Text("끄면 첫 손(다리) 완료 후 반대쪽 직접 기록", color = KColors.Soft, fontSize = 12.sp)
         }
         Spacer(Modifier.width(12.dp))
         SquareSwitch(on, "원암 운동 한 손만 하기") { if (onChange(it)) on = it }

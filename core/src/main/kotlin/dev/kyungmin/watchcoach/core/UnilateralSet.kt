@@ -89,6 +89,14 @@ object UnilateralExercises {
     )
     fun initial(exerciseId: String, completed: Boolean = false): UnilateralProgress? =
         if (!completed && ExerciseMotionCatalog.normalizeExerciseId(exerciseId) in ids) UnilateralProgress() else null
+
+    /** Movements of the legs. A one-side exercise the wrist cannot count at all (MANUAL) is leg work too: the arm only holds on. */
+    private val legRecipes = setOf(MeasurementRecipe.MANUAL, MeasurementRecipe.SQUAT, MeasurementRecipe.LOADED_LUNGE,
+        MeasurementRecipe.LOADED_HINGE, MeasurementRecipe.HIP_EXTENSION)
+
+    /** What the side after the watch side is called on the phone and the watch, from the exercise's movement. */
+    fun otherSideName(exerciseId: String): String =
+        if (ExerciseMeasurementContracts.resolve(exerciseId).recipe in legRecipes) "반대쪽 다리" else "반대손"
 }
 
 object UnilateralSetReducer {
