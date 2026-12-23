@@ -12,7 +12,8 @@ import struct
 
 import numpy as np
 
-from app3d_body_v7 import nrm, rodrigues, swing
+from app3d_body_v7 import nrm, place_arm, swing
+from app3d_body_v7_motion import MOTIONS
 from sweep_app3d_clashes import catalog, records, winding
 
 SOFT = .010                 # cushions give this much
@@ -60,8 +61,8 @@ class Clip:
             self.wp.write_bytes(self.encode())
 
     def encode(self):
-        """same layout as records(); only headers and deltas of edited records are rewritten"""
-        blob, count = self.blob, len(self.recs)
+        """same layout as records(); edited records are written anew, the others byte for byte"""
+        blob = self.blob
         off = 8 + 4 * struct.unpack_from("<4sHH", blob)[1]
         out = [blob[:off]]
         for r in self.recs:
@@ -70,21 +71,161 @@ class Clip:
             if not r.get("edited"):
                 out.append(blob[off:off + size])
             else:
-                p, s = r["pos"], r["s"]
-                b = bytearray(blob[off:off + size])
-                struct.pack_into("<3f", b, 10, *p[0])
-                struct.pack_into("<3f", b, 38, *s[0])
-                if nf > 1:
-                    d = np.diff(np.rint((p - p[0]) * 1e4), axis=0)
-                    assert np.abs(d).max() < 32767
-                    b[50:50 + (nf - 1) * 6] = d.astype("<i2").tobytes()
-                    if not flags & 1:
-                        ds = np.diff(np.rint((s - s[0]) * 1e4), axis=0)
-                        b[-(nf - 1) * 6:] = ds.astype("<i2").tobytes()
+                p, q, s = r["pos"], r["q"].copy(), r["s"]
+                for f in range(1, len(q)):
+                    if q[f] @ q[f - 1] < 0:
+                        q[f] *= -1
+                still = lambda x, k: len(x) < 2 or np.ptp(np.rint((x - x[0]) * k), 0).max() == 0
+                if still(p, 1e4) and still(q, 32767) and still(s, 1e4):
+                    p, q, s = p[:1], q[:1], s[:1]
+                n = len(p)
+                fl = (flags & ~3) | (2 if still(q, 32767) else 0) | (1 if still(s, 1e4) else 0)
+                b = bytearray(blob[off:off + 50])
+                struct.pack_into("<BxH", b, 6, fl, n)
+                struct.pack_into("<10f", b, 10, *p[0], *q[0], *s[0])
+                for x, k, on in ((p, 1e4, True), (q, 32767, not fl & 2), (s, 1e4, not fl & 1)):
+                    if n > 1 and on:
+                        d = np.diff(np.rint((x - x[0]) * k), axis=0)
+                        assert np.abs(d).max() < 32767
+                        b += d.astype("<i2").tobytes()
                 out.append(bytes(b))
             off += size
-        assert off == len(blob) and count
+        assert off == len(blob)
         return b"".join(out)
+
+    # ---- editing by region
+    def boxes(self):
+        out = []
+        for r in self.recs:
+            A, t = self.rec_affine(r)
+            w = self.cat[r["pid"]][0] @ A[0] + t[0]
+            out.append((w.min(0), w.max(0)))
+        return out
+
+    def pick(self, *names, lo=None, hi=None):
+        """records redrawing the named JSON objects plus every record inside the box lo..hi (frame 0)"""
+        bx = self.boxes()
+        got = set()
+        for o, v, M in self.objs:
+            if o["name"] in names:
+                w = v @ M[0, :3, :3] + M[0, 3, :3]
+                a, b = w.min(0), w.max(0)
+                got |= {i for i, (x, y) in enumerate(bx) if (np.abs((x + y - a - b) / 2) < .015).all() and (np.abs((y - x) - (b - a)) < .03).all()}
+        if lo is not None:
+            got |= {i for i, (x, y) in enumerate(bx) if (x > np.array(lo)).all() and (y < np.array(hi)).all()}
+        return sorted(got)
+
+    def objects(self, *names):
+        return [i for i, (o, _, _) in enumerate(self.objs) if o["name"] in names]
+
+    def rigid(self, recs, objs, R, t):
+        """move parts by x -> R x + t; R (3,3) or (f,3,3), t (3,) or (f,3)"""
+        from scipy.spatial.transform import Rotation
+        R, t = np.asarray(R, float), np.asarray(t, float)
+        n = self.n if R.ndim == 3 or t.ndim == 2 else 1
+        for i in recs:
+            r = self.recs[i]
+            k = max(n, len(r["pos"]))
+            up = lambda x: np.repeat(x, k, 0) if len(x) == 1 and k > 1 else x
+            pos, q, s = up(r["pos"]), up(r["q"]), up(r["s"])
+            Rk, tk = np.broadcast_to(R, (k, 3, 3)).copy(), np.broadcast_to(t, (k, 3))
+            r.update(pos=np.einsum("fij,fj->fi", Rk, pos) + tk, q=(Rotation.from_matrix(Rk) * Rotation.from_quat(q)).as_quat(), s=s.copy(), edited=True)
+        for i in objs:
+            o, v, M = self.objs[i]
+            k = max(n, len(M))
+            M = np.repeat(M, k, 0) if len(M) == 1 and k > 1 else M.copy()
+            Rk, tk = np.broadcast_to(R, (k, 3, 3)).copy(), np.broadcast_to(t, (k, 3))
+            M[:, :3, :3] = M[:, :3, :3] @ Rk.transpose(0, 2, 1)
+            M[:, 3, :3] = np.einsum("fij,fj->fi", Rk, M[:, 3, :3]) + tk
+            self.objs[i] = (o, v, M)
+        self.dirty = True
+
+    def aim(self, i, B, near=None):
+        """turn and stretch a long part so its far end goes to B (3,) or (f,3); its near end (the one farther from B) stays"""
+        from scipy.spatial.transform import Rotation
+        r = self.recs[i]
+        v = self.cat[r["pid"]][0]
+        A, t = self.rec_affine(r)
+        ex = np.ptp(v, 0) * np.abs(r["s"][0])
+        k = int(ex.argmax())
+        m = (v.max(0) + v.min(0)) / 2
+        e0, e1 = m.copy(), m.copy()
+        e0[k], e1[k] = v[:, k].min(), v[:, k].max()
+        w0, w1 = e0 @ A[0] + t[0], e1 @ A[0] + t[0]
+        B = np.atleast_2d(np.asarray(B, float))
+        if near is not None and np.linalg.norm(w1 - near) < np.linalg.norm(w0 - near) or \
+                near is None and np.linalg.norm(w0 - B[0]) < np.linalg.norm(w1 - B[0]):
+            w0, w1, e0 = w1, w0, e1
+        d0 = np.broadcast_to(w1 - w0, B.shape)
+        d1 = B - w0
+        Rr = swing(d0, d1, np.broadcast_to([0., 0, 1], B.shape))
+        n = len(B)
+        q = (Rotation.from_matrix(Rr) * Rotation.from_quat(np.repeat(r["q"][:1], n, 0))).as_quat()
+        s = np.repeat(r["s"][:1], n, 0)
+        s[:, k] *= np.linalg.norm(d1, axis=1) / np.linalg.norm(d0, axis=1)
+        R2 = Rotation.from_quat(q).as_matrix()
+        r.update(q=q, s=s, pos=w0 - np.einsum("fij,fj->fi", R2, s * e0), edited=True)
+        self.dirty = True
+
+    def hold(self, i):
+        """forget a part's motion: it stays as in frame 0"""
+        r = self.recs[i]
+        r.update(pos=r["pos"][:1], q=r["q"][:1], s=r["s"][:1], edited=True)
+
+    def ends(self, i):
+        """frame-0 end points of a long part"""
+        r = self.recs[i]
+        v = self.cat[r["pid"]][0]
+        A, t = self.rec_affine(r)
+        k = int((np.ptp(v, 0) * np.abs(r["s"][0])).argmax())
+        e = np.tile((v.max(0) + v.min(0)) / 2, (2, 1))
+        e[0, k], e[1, k] = v[:, k].min(), v[:, k].max()
+        return e @ A[0] + t[0]
+
+    def stand(self, i, a, b):
+        """lay a long part from a to b"""
+        e = self.ends(i)
+        self.rigid([i], [], np.eye(3), np.asarray(a, float) - e[0])
+        self.recs[i].update(pos=self.recs[i]["pos"][:1], q=self.recs[i]["q"][:1], s=self.recs[i]["s"][:1])
+        self.aim(i, np.asarray(b, float), near=np.asarray(a, float))
+
+    def resample(self, u, recs=None, objs=None):
+        """play moving parts at clip positions u (0..1 per frame); past the ends the motion goes on at its last rate"""
+        from scipy.spatial.transform import Rotation
+        n = self.n
+        x = np.clip(np.asarray(u) * (n - 1), 0, None)
+        i = np.minimum(x.astype(int), n - 2)
+        f = (x - i)[:, None]
+        for j, r in enumerate(self.recs):
+            if (recs is None or j in recs) and len(r["pos"]) > 1:
+                p, s = r["pos"], r["s"]
+                q0, q1 = Rotation.from_quat(r["q"][i]), Rotation.from_quat(r["q"][i + 1])
+                w = (q1 * q0.inv()).as_rotvec()
+                q = (Rotation.from_rotvec(w * f) * q0).as_quat()
+                new = p[i] * (1 - f) + p[i + 1] * f
+                for k in np.flatnonzero(np.linalg.norm(w, axis=1) > 2e-3):     # a turning part runs on its arc
+                    R = Rotation.from_rotvec(w[k]).as_matrix()
+                    c = np.linalg.pinv(np.eye(3) - R, rcond=1e-6) @ (p[i[k] + 1] - R @ p[i[k]])
+                    ax = w[k] / np.linalg.norm(w[k])
+                    if np.linalg.norm(p[i[k]] - c) < 3:
+                        new[k] = Rotation.from_rotvec(w[k] * f[k]).as_matrix() @ (p[i[k]] - c) + c + ax * (ax @ (p[i[k] + 1] - p[i[k]])) * f[k]
+                r.update(pos=new, s=s[i] * (1 - f) + s[i + 1] * f, q=q, edited=True)
+        for j, (o, v, M) in enumerate(self.objs):
+            if (objs is None or j in objs) and len(M) > 1:
+                self.objs[j] = (o, v, M[i] * (1 - f[..., None]) + M[i + 1] * f[..., None])
+        self.dirty = True
+
+    def hide(self, recs, objs=()):
+        for i in recs:
+            r = self.recs[i]
+            r.update(pos=r["pos"][:1] * 0, q=r["q"][:1], s=np.full((1, 3), 1e-7), edited=True)
+        for i in objs:
+            o, v, M = self.objs[i]
+            M = M[:1].copy()
+            M[:, :3, :3] *= 1e-7
+            M[:, 3, :3] = 0
+            self.objs[i] = (o, v, M)
+        self.dirty = True
 
 
 def pad_groups(c):
@@ -223,46 +364,7 @@ def squeeze(c, g, E, fixed, r, lo, hi):
         c.dirty = True
 
 
-# ---- pose rules: hands and feet stay, bones keep their length
-def place_arm(rig, S, info, s, shoulder=None, wrist=None, turn=None):
-    """re-solve one arm for a moved shoulder/wrist (f,3) and/or an elbow turned about the shoulder-wrist line (f,)"""
-    u, l, h = (rig.ni[k + s] for k in ("upperarm_", "lowerarm_", "hand_"))
-    s0, e0, w0 = rig.P[[u, l, h]]
-    ru, rh = S[:, u, :3, :3].copy(), S[:, h, :3, :3]
-    sp0, w1, eo = ru @ s0 + S[:, u, :3, 3], rh @ w0 + S[:, h, :3, 3], info[s]["elbow"]
-    sp, w = sp0 if shoulder is None else shoulder, w1 if wrist is None else wrist
-    L1, L2 = np.linalg.norm(e0 - s0), np.linalg.norm(w0 - e0)
-    d = np.linalg.norm(w - sp, axis=1)
-    x = (w - sp) / d[:, None]
-    dd = np.clip(d, abs(L1 - L2) + 1e-6, L1 + L2 - 1e-6)
-    a = (L1 * L1 - L2 * L2 + dd * dd) / (2 * dd)
-    x0 = nrm(w1 - sp0)
-    p = eo - sp0
-    p = nrm(p - x0 * (p * x0).sum(1)[:, None])
-    p = nrm(p - x * (p * x).sum(1)[:, None])
-    if turn is not None:
-        p = (rodrigues(x * turn[:, None]) @ p[..., None])[..., 0]
-    e = sp + x * a[:, None] + p * np.sqrt(np.maximum(0, L1 * L1 - a * a))[:, None]
-    ref = nrm(np.cross(e0 - s0, w0 - e0))
-    if turn is not None:
-        ru = rodrigues(x * turn[:, None]) @ ru
-    ru2 = swing(ru @ (e0 - s0), e - sp, p) @ ru
-    rl = swing(ru2 @ (w0 - e0), w - e, ru2 @ ref) @ ru2
-    S[:, u, :3, :3], S[:, u, :3, 3] = ru2, sp - ru2 @ s0
-    S[:, l, :3, :3], S[:, l, :3, 3] = rl, e - rl @ e0
-    dw = w - w1
-    for j, n in enumerate(rig.names):
-        if j in rig.hand and n.endswith("_" + s):
-            S[:, j, :3, 3] += dw
-    ax = nrm(w - e)
-    q0, q1 = rl @ ref, rh @ ref
-    q0 = nrm(q0 - ax * (q0 * ax).sum(1)[:, None])
-    q1 = nrm(q1 - ax * (q1 * ax).sum(1)[:, None])
-    tw = np.unwrap(np.arctan2((ax * np.cross(q0, q1)).sum(1), (q0 * q1).sum(1)))
-    tw += 2 * np.pi * np.rint((np.median(info[s]["twist"]) - np.median(tw)) / (2 * np.pi))
-    info[s].update(axis=ax, twist=tw, elbow=e, short_mm=float(np.maximum(0, d - L1 - L2).max() * 1000))
-
-
+# ---- pose rules
 class Torso:
     """how deep the upper arm (its lower half and the elbow side) sits inside the trunk alone, arm holes capped"""
 
@@ -362,9 +464,12 @@ class Fitter:
     def __call__(self, key, acts, P, S, info):
         """-> V7 frames; writes the clip's changed equipment"""
         log = []
+        c = Clip(self.data, key, self.cat)
+        if key in MOTIONS:
+            P, S, info = MOTIONS[key](self.rig, c, acts, P, S, info)
+            log.append((key, "motion corrected"))
         fit_arms(self.rig, self.told, self.tnew, P, S, info, log)
         Q = self.rig.pose(P, S, info)
-        c = Clip(self.data, key, self.cat)
         fit_pads(c, acts, P, Q, self.PT, self.QT, log)
         c.write()
         return Q, [" ".join(str(float(x) if isinstance(x, np.floating) else x) for x in r) for r in log]

@@ -215,6 +215,7 @@ class Rig:
         for j, n in enumerate(self.names):
             if n[:5] in FINGERS:
                 S[:, j] = S[:, ni["hand_" + n[-1]]]
+        info["hand0"] = S[:, [ni["hand_" + s] for s in SIDES]].copy()
         return S, info
 
     # ---- skin
@@ -286,4 +287,99 @@ class Rig:
         Q = self.skin(S, info)
         hw = self.VW[:, self.hand].sum(1)
         b = np.where(self.same, np.clip((hw - .3) / .4, 0, 1), 0)[None, :, None]
-        return Q * (1 - b) + P[:, self.near] * b
+        H = P[:, self.near]
+        for i, s in enumerate(SIDES):                                      # the copied hand follows its bone
+            D = S[:, self.ni["hand_" + s]] @ np.linalg.inv(info["hand0"][:, i])
+            if np.abs(D - np.eye(4)).max() > 1e-9:
+                m = (self.V[:, 0] > 0) == (s == "l")
+                H[:, m] = np.einsum("fij,fvj->fvi", D[:, :3, :3], H[:, m]) + D[:, None, :3, 3]
+        return Q * (1 - b) + H * b
+
+
+# ---- pose rules: hands and feet stay, bones keep their length
+def place_arm(rig, S, info, s, shoulder=None, wrist=None, turn=None):
+    """re-solve one arm for a moved shoulder/wrist (f,3) and/or an elbow turned about the shoulder-wrist line (f,)"""
+    u, l, h = (rig.ni[k + s] for k in ("upperarm_", "lowerarm_", "hand_"))
+    s0, e0, w0 = rig.P[[u, l, h]]
+    ru, rh = S[:, u, :3, :3].copy(), S[:, h, :3, :3]
+    sp0, w1, eo = ru @ s0 + S[:, u, :3, 3], rh @ w0 + S[:, h, :3, 3], info[s]["elbow"]
+    sp, w = sp0 if shoulder is None else shoulder, w1 if wrist is None else wrist
+    L1, L2 = np.linalg.norm(e0 - s0), np.linalg.norm(w0 - e0)
+    d = np.linalg.norm(w - sp, axis=1)
+    x = (w - sp) / d[:, None]
+    dd = np.clip(d, abs(L1 - L2) + 1e-6, L1 + L2 - 1e-6)
+    a = (L1 * L1 - L2 * L2 + dd * dd) / (2 * dd)
+    x0 = nrm(w1 - sp0)
+    p = eo - sp0
+    p = nrm(p - x0 * (p * x0).sum(1)[:, None])
+    p = nrm(p - x * (p * x).sum(1)[:, None])
+    if turn is not None:
+        p = (rodrigues(x * turn[:, None]) @ p[..., None])[..., 0]
+    e = sp + x * a[:, None] + p * np.sqrt(np.maximum(0, L1 * L1 - a * a))[:, None]
+    ref = nrm(np.cross(e0 - s0, w0 - e0))
+    if turn is not None:
+        ru = rodrigues(x * turn[:, None]) @ ru
+    ru2 = swing(ru @ (e0 - s0), e - sp, p) @ ru
+    rl = swing(ru2 @ (w0 - e0), w - e, ru2 @ ref) @ ru2
+    S[:, u, :3, :3], S[:, u, :3, 3] = ru2, sp - ru2 @ s0
+    S[:, l, :3, :3], S[:, l, :3, 3] = rl, e - rl @ e0
+    dw = w - w1
+    for j, n in enumerate(rig.names):
+        if j in rig.hand and n.endswith("_" + s):
+            S[:, j, :3, 3] += dw
+    ax = nrm(w - e)
+    q0, q1 = rl @ ref, rh @ ref
+    q0 = nrm(q0 - ax * (q0 * ax).sum(1)[:, None])
+    q1 = nrm(q1 - ax * (q1 * ax).sum(1)[:, None])
+    tw = np.unwrap(np.arctan2((ax * np.cross(q0, q1)).sum(1), (q0 * q1).sum(1)))
+    tw += 2 * np.pi * np.rint((np.median(info[s]["twist"]) - np.median(tw)) / (2 * np.pi))
+    info[s].update(axis=ax, twist=tw, elbow=e, short_mm=float(np.maximum(0, d - L1 - L2).max() * 1000))
+
+
+def joint(rig, S, name):
+    j = rig.ni[name]
+    return S[:, j, :3, :3] @ rig.P[j] + S[:, j, :3, 3]
+
+
+def about(R, c):
+    """(f,4,4): rotate by R around the points c"""
+    D = np.tile(np.eye(4), (len(R), 1, 1))
+    D[:, :3, :3], D[:, :3, 3] = R, c - (R @ c[..., None])[..., 0]
+    return D
+
+
+def aim_leg(rig, S, s, thigh, calf):
+    """point thigh and shin along the given directions (f,3); the foot keeps its angle to the shin"""
+    h, k, f, b = (rig.ni[n + s] for n in ("thigh_", "calf_", "foot_", "ball_"))
+    hip, knee, ankle = (joint(rig, S, n + s) for n in ("thigh_", "calf_", "foot_"))
+    pole = np.broadcast_to([1., 0, 0], hip.shape)
+    D1 = about(swing(knee - hip, thigh, pole), hip)
+    S[:, h] = D1 @ S[:, h]
+    d = (D1[:, :3, :3] @ (ankle - knee)[..., None])[..., 0]
+    k1 = (D1[:, :3, :3] @ knee[..., None])[..., 0] + D1[:, :3, 3]
+    D2 = about(swing(d, calf, pole), k1) @ D1
+    for j in (k, f, b):
+        S[:, j] = D2 @ S[:, j]
+
+
+def leg_to(rig, S, s, ankle, hip=None):
+    """carry the foot to a new ankle (turned as it is) and solve hip-knee-ankle with the bones' own lengths"""
+    ids = [rig.ni[n + s] for n in ("thigh_", "calf_", "foot_", "ball_")]
+    h0, k0, a0 = (joint(rig, S, n + s) for n in ("thigh_", "calf_", "foot_"))
+    h1 = h0 if hip is None else hip
+    L1, L2 = np.linalg.norm(k0 - h0, axis=1), np.linalg.norm(a0 - k0, axis=1)
+    foot = S[:, ids[2:]].copy()
+    d = np.linalg.norm(ankle - h1, axis=1)
+    x = (ankle - h1) / d[:, None]
+    dd = np.clip(d, None, L1 + L2 - 1e-6)
+    a = (L1 * L1 - L2 * L2 + dd * dd) / (2 * dd)
+    p = k0 - (h0 + a0) / 2
+    p = nrm(p - x * (p * x).sum(1)[:, None])
+    k = h1 + x * a[:, None] + p * np.sqrt(np.maximum(0, L1 * L1 - a * a))[:, None]
+    S[:, ids[0], :3, 3] += h1 - h0
+    S[:, ids[1], :3, 3] += h1 - h0
+    aim_leg(rig, S, s, k - h1, ankle - k)
+    S[:, ids[2:]] = foot
+    for j in ids[2:]:
+        S[:, j, :3, 3] += ankle - a0
+    return float(np.maximum(0, d - L1 - L2).max() * 1000)
