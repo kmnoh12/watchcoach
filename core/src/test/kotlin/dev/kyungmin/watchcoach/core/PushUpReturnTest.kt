@@ -48,8 +48,10 @@ class PushUpReturnTest {
         }
         for (id in listOf("incline_push_up", "decline_push_up", "diamond_push_up")) {
             val profile = ExerciseTrackingProfiles.resolve(id)
-            assertEquals("cycle-axis-return-family-v23", profile.id)
-            assertEquals(400L, StartPoseGateConfig.workoutHoldMs(profile))
+            assertEquals("cycle-axis-return-family-v24", profile.id)
+            assertEquals(250L, StartPoseGateConfig.workoutHoldMs(profile))
+            val old = DetectorCompatibility.forPhone(profile, DetectorCompatibility.announced - "push-up-short-hold")
+            assertEquals("cycle-axis-return-family-v23", old.id)
         }
     }
 

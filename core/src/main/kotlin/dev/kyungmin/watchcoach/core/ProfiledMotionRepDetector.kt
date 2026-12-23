@@ -162,7 +162,7 @@ class ProfiledMotionRepDetector(
         private const val PLANK_RETURN = "cycle-axis-return-family-v23"
         private const val QUICK_PLANK_RETURN = "cycle-axis-return-family-v24"
         internal fun usesQuickPushUp(profile: ExerciseTrackingProfile) =
-            profile.family == MotionFamily.CYCLE_AXIS_RETURN && profile.exerciseId == "push_up" &&
+            profile.family == MotionFamily.CYCLE_AXIS_RETURN && profile.exerciseId in PUSH_UPS &&
                 profile.id.substringBefore('+') == QUICK_PLANK_RETURN
 
         fun usesPlankReturn(profile: ExerciseTrackingProfile) = usesQuickPushUp(profile) ||
@@ -193,8 +193,7 @@ class ProfiledMotionRepDetector(
                 "cycle-axis-return-family-v16"
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in PREPARED_PULL_AND_RAISE_RETURNS ->
                 "cycle-axis-return-family-v17"
-            family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId == "push_up" -> QUICK_PLANK_RETURN
-            family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in PUSH_UPS -> PLANK_RETURN
+            family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in PUSH_UPS -> QUICK_PLANK_RETURN
             family == MotionFamily.PRESS_RETURN && exerciseId == "machine_dip" ->
                 "press-return-family-v9"
             family == MotionFamily.FLEXION_EXTENSION && exerciseId in SHORT_RETURN_EXTENSIONS -> "flexion-extension-pose-v6"
