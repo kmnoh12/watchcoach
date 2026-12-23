@@ -57,7 +57,7 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
     /** Design 1-B: the only thing below the divider is the heart, its rate at 37.4 units and a small muted "bpm". */
     val heartRate = label(18.7f, WHITE, 180, 336, 260, 378, false)
     val bpm = label(10f, MUTED, 250, 336, 300, 378, false).apply { text = "bpm" }
-    val hint = label(11f, MUTED, 76, 370, 356, 400).apply { isClickable = true }
+    val hint = label(11f, MUTED, 102, 370, 330, 400).apply { isClickable = true }
     val down = label(12f, MUTED, 180, 391, 252, 419)
     val action = label(16f, Color.rgb(23, 22, 18), 76, 280, 356, 376, true).apply {
         tag = "phone-result"; isClickable = true; isFocusable = true
@@ -306,6 +306,7 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
     /**
      * The heart row of design 1-B: a 35.6-unit heart, 6 units, the rate (37.4 units, medium), 6 units, "bpm" (20 units),
      * centred as one group; the rate and "bpm" share the baseline at 373 and the heart is centred on the line box (359.9).
+     * The row moves up 9 units while a notice stands under it, so the "p" of bpm does not run into the notice.
      */
     fun layoutMetrics() {
         val rate = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = medium; textSize = 37.4f }
@@ -316,10 +317,11 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
         val heartBox = 35.6f
         val total = (if (showHeart) heartBox + 6f else 0f) + rateWidth + 6f + unitWidth
         var x = 216f - total / 2f
-        if (showHeart) { place(heart, x.toInt(), 342, (x + heartBox).toInt(), 378); x += heartBox + 6f }
-        place(heartRate, (x - 4).toInt(), 336, (x + rateWidth + 4).toInt(), 378); baseline(heartRate, 373f)
+        val up = if (hint.text.isNotBlank() && hint.visibility == VISIBLE) 9 else 0
+        if (showHeart) { place(heart, x.toInt(), 342 - up, (x + heartBox).toInt(), 378 - up); x += heartBox + 6f }
+        place(heartRate, (x - 4).toInt(), 336 - up, (x + rateWidth + 4).toInt(), 378 - up); baseline(heartRate, 373f - up)
         x += rateWidth + 6f
-        place(bpm, (x - 4).toInt(), 336, (x + unitWidth + 4).toInt(), 378); baseline(bpm, 373f)
+        place(bpm, (x - 4).toInt(), 336 - up, (x + unitWidth + 4).toInt(), 378 - up); baseline(bpm, 373f - up)
     }
 
     private data class StatusLine(val set: String, val weight: String?, val mode: String, val dot: Int?, val size: Int)
@@ -372,8 +374,8 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
     /** A tappable notice (retained counts, an update waiting for approval) shown in the hint line. */
     var noticeAction: (() -> Unit)? = null
     fun homeLayout(home: Boolean) {
-        // At home the notice is two lines in the middle; otherwise one line that ends above the bottom arrow.
-        val rect = if (home) android.graphics.Rect(60, 290, 372, 377) else android.graphics.Rect(76, 370, 356, 400)
+        // At home the notice is two lines in the middle; otherwise one line that ends above the bottom arrow, as wide as the round screen is there.
+        val rect = if (home) android.graphics.Rect(60, 290, 372, 377) else android.graphics.Rect(102, 370, 330, 400)
         if (positions[hint] != rect) { positions[hint] = rect; hint.maxLines = if (home) 2 else 1; requestLayout() }
         baseline(hint, if (home) null else 392f)
         if (home) fitting -= hint else fitting += hint

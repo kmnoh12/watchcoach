@@ -53,10 +53,10 @@ internal fun ProfileEditor(profile: WorkoutProfile, onDismiss: () -> Unit,
                 Checkbox(energy, onCheckedChange = tapValueChange { energy = it })
                 Text("다종목 8~15회 일반 근력운동 기준으로 활동 칼로리 추정", color = KColors.Soft, fontSize = 13.sp)
             }
-            Text("19~59세·운동일 전 90일 이내 체중에 3.5 MET 세션 평균을 적용합니다. 개인 실측 칼로리가 아닙니다.", color = KColors.Muted, fontSize = 12.sp)
+            Text("19~59세이고 운동 전 90일 안에 잰 체중이 있을 때, 일반적인 근력운동 평균 소모량으로 계산합니다. 개인 실측 칼로리가 아닙니다.", color = KColors.Muted, fontSize = 12.sp)
             ProfileField("키 (cm)", height, true) { height = it }
             ProfileField("체중 (kg)", weight, true) { weight = it }
-            ProfileField("체중 측정일 (YYYY-MM-DD)", measured) { measured = it }
+            ProfileField("체중 측정일 (예: 2026-01-31)", measured) { measured = it }
             ProfileField("체지방률 (%)", fat, true) { fat = it }
             ProfileField("골격근량 (kg, 선택)", muscle, true) { muscle = it }
             extraContent()

@@ -452,7 +452,7 @@ private fun RecordCard(record: WorkoutRecord, selecting: Boolean, checked: Boole
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(record.title, color = KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp,
                 maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            Text("${record.minutes}분 · ${record.sets}세트", color = KColors.Soft, fontSize = 13.sp, maxLines = 1, style = RecordNumerals)
+            Text("${record.minutes}분 · ${record.sets}세트", color = KColors.Soft, fontSize = 13.sp, maxLines = 2, style = RecordNumerals)
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(androidx.compose.ui.text.buildAnnotatedString {
@@ -727,6 +727,6 @@ private fun MenuTipBox() {
             .border(0.5.dp, Color(0xFF3A3D41), KShape.Control).padding(horizontal = 16.dp, vertical = 14.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Text(MENU_TIPS[index], color = KColors.Soft, fontSize = 14.sp, maxLines = 2)
+        Text(MENU_TIPS[index], color = KColors.Soft, fontSize = 14.sp)
     }
 }
