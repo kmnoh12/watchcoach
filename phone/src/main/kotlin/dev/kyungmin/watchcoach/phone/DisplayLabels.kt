@@ -61,8 +61,10 @@ object DisplayLabels {
     fun libraryGroup(context: Context, key: String, fallback: String = key): String =
         lookupString(context, "lib_group_$key") ?: fallback
 
-    fun taxonomySection(context: Context, key: String, fallback: String = key): String =
-        lookupString(context, "tax_section_$key") ?: fallback
+    fun taxonomySection(context: Context, key: String, fallback: String = key): String {
+        val resKey = TAXONOMY_SECTION_KEYS[key] ?: "tax_section_$key"
+        return lookupString(context, resKey) ?: fallback
+    }
 
     /** True when the active resolved app resources are Korean (defaults to true before non-Korean packs exist). */
     fun isKorean(context: Context): Boolean =
@@ -136,5 +138,36 @@ object DisplayLabels {
         "와이드" to "grip_wide",
         "클로즈" to "grip_close",
         "얼터네이트" to "grip_alternate",
+    )
+
+    internal val TAXONOMY_SECTION_KEYS: Map<String, String> = mapOf(
+        "수직 당기기" to "tax_section_vertical_pull",
+        "수평 당기기" to "tax_section_horizontal_pull",
+        "풀오버" to "tax_section_pullover",
+        "힌지" to "tax_section_hinge",
+        "프레스" to "tax_section_press",
+        "플라이" to "tax_section_fly",
+        "푸시업" to "tax_section_push_up",
+        "딥스" to "tax_section_dips",
+        "사이드 레이즈" to "tax_section_side_raise",
+        "후면 어깨" to "tax_section_rear_delt",
+        "프론트 레이즈" to "tax_section_front_raise",
+        "슈러그" to "tax_section_shrug",
+        "업라이트 로우" to "tax_section_upright_row",
+        "회전" to "tax_section_rotation",
+        "컬" to "tax_section_curl",
+        "푸시다운" to "tax_section_pushdown",
+        "익스텐션" to "tax_section_extension",
+        "힙" to "tax_section_hip",
+        "스쿼트" to "tax_section_squat",
+        "런지·스텝업" to "tax_section_lunge_step_up",
+        "카프" to "tax_section_calf",
+        "싯업" to "tax_section_sit_up",
+        "몸통 굽힘" to "tax_section_core_flexion",
+        "코어 안정" to "tax_section_core_stability",
+        "전완 운동" to "tax_section_forearm",
+        "전신 운동" to "tax_section_full_body",
+        "힌지·스윙" to "tax_section_hinge_swing",
+        "기타" to "tax_section_other",
     )
 }

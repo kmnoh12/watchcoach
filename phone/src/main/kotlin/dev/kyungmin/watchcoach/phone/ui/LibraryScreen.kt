@@ -72,6 +72,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import dev.kyungmin.watchcoach.phone.R
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -282,22 +284,33 @@ private fun LibraryBody(
         Row(Modifier.fillMaxWidth().padding(start = ContentStart + 2.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).padding(vertical = 4.dp)) {
                 val context = LocalContext.current
-                val bodyDisplay = if (body == LibraryState.MINE) body else dev.kyungmin.watchcoach.phone.DisplayLabels.bodyPart(context, body)
-                Text(if (searching) "검색 결과" else bodyDisplay, color = KColors.White, fontSize = 26.sp, fontWeight = FontWeight.Bold,
+                val bodyDisplay = if (body == LibraryState.MINE) stringResource(R.string.library_my_exercises)
+                    else dev.kyungmin.watchcoach.phone.DisplayLabels.bodyPart(context, body)
+                Text(if (searching) stringResource(R.string.library_search_results) else bodyDisplay, color = KColors.White, fontSize = 26.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.alignByBaseline().semantics { heading() })
                 Spacer(Modifier.width(8.dp))
                 Text("$count", color = KColors.Muted, fontSize = 15.sp, modifier = Modifier.alignByBaseline())
             }
             if (!flat.isNullOrEmpty()) {
                 val context = LocalContext.current
-                InfoButton("운동 정보") { actions.info(flat.map { dev.kyungmin.watchcoach.phone.DisplayLabels.exerciseName(context, it) to it }) }
+                InfoButton(stringResource(R.string.cd_exercise_info)) { actions.info(flat.map { dev.kyungmin.watchcoach.phone.DisplayLabels.exerciseName(context, it) to it }) }
             }
         }
         if (mine) {
+            val context = LocalContext.current
             val modes = listOfNotNull(LibraryState.RECENT, LibraryState.FREQUENT, LibraryState.FAVORITE,
                 LibraryState.CUSTOM.takeIf { catalog.any { it.id.startsWith("custom_") } })
             val position by animateFloatAsState(modes.indexOf(state.mode).coerceAtLeast(0).toFloat(), Motion.pillSettle(), label = "mode")
-            Chips(modes, position) { state.mode = modes[it] }
+            Chips(modes, position, labelOf = { mode ->
+                context.getString(
+                    when (mode) {
+                        LibraryState.RECENT -> R.string.library_mode_recent
+                        LibraryState.FREQUENT -> R.string.library_mode_frequent
+                        LibraryState.FAVORITE -> R.string.library_mode_favorite
+                        else -> R.string.library_mode_custom
+                    },
+                )
+            }) { state.mode = modes[it] }
             LibraryList(body, LibraryState.ALL, flat, catalog, actions, history, added, removable, favorites, state, textScale, thumbnail)
         } else {
             val context = LocalContext.current
@@ -349,12 +362,12 @@ private fun LibraryList(
         PrefetchPreviews(list, if (flat != null) gridRows else groups.map { it.members })
         LazyColumn(Modifier.fillMaxSize().testTag("library-list"), state = list, contentPadding = PaddingValues(bottom = 28.dp)) {
             if (if (flat != null) flat.isEmpty() else groups.isEmpty()) item(key = "empty") {
-                Text(when {
-                    !mine -> "맞는 운동 없음. 검색어나 필터를 바꿔 보세요."
-                    state.mode == LibraryState.FAVORITE -> "운동을 길게 누르면 여기에 모입니다."
-                    state.mode == LibraryState.FREQUENT -> "두 번 넘게 한 운동이 여기에 모입니다."
-                    else -> "운동을 마치면 여기에 모입니다."
-                }, color = KColors.Muted, fontSize = 14.sp, modifier = Modifier.padding(ContentStart + 2.dp, 14.dp))
+                Text(stringResource(when {
+                    !mine -> R.string.library_empty_search
+                    state.mode == LibraryState.FAVORITE -> R.string.library_empty_favorite
+                    state.mode == LibraryState.FREQUENT -> R.string.library_empty_frequent
+                    else -> R.string.library_empty_recent
+                }), color = KColors.Muted, fontSize = 14.sp, modifier = Modifier.padding(ContentStart + 2.dp, 14.dp))
             }
             items(gridRows, key = { row -> "g:" + row.first().id }) { row ->
                 val context = LocalContext.current
@@ -384,7 +397,7 @@ private fun LibraryList(
                     Row(Modifier.fillMaxWidth().padding(start = ContentStart, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(groupTitle, color = KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Bold,
                             modifier = Modifier.weight(1f).semantics { heading() })
-                        InfoButton("$groupTitle 정보") { actions.info(named) }
+                        InfoButton(stringResource(R.string.cd_item_info, groupTitle)) { actions.info(named) }
                     }
                     LazyRow(contentPadding = PaddingValues(horizontal = ContentStart), horizontalArrangement = Arrangement.spacedBy(TileGap)) {
                         items(named, key = { it.second.id }) { (name, exercise) ->
@@ -418,13 +431,13 @@ private fun PrefetchPreviews(list: LazyListState, rows: List<List<ExerciseDefini
 private fun SearchBar(state: LibraryState, actions: LibraryActions) {
     Row(Modifier.fillMaxWidth().padding(end = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(50.dp, 52.dp).pressable(actions.back), contentAlignment = Alignment.Center) {
-            KIcon(KIcon.Back, KColors.White, size = 28.dp, contentDescription = "뒤로")
+            KIcon(KIcon.Back, KColors.White, size = 28.dp, contentDescription = stringResource(R.string.cd_back))
         }
         Box(
             Modifier.weight(1f).heightIn(min = 52.dp).kButton(KColors.SurfaceRaised).padding(horizontal = 16.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
-            if (state.query.isEmpty()) Text("운동 검색", color = KColors.Muted, fontSize = 17.sp)
+            if (state.query.isEmpty()) Text(stringResource(R.string.library_search_hint), color = KColors.Muted, fontSize = 17.sp)
             BasicTextField(
                 value = state.query,
                 onValueChange = { state.query = it },
@@ -435,7 +448,7 @@ private fun SearchBar(state: LibraryState, actions: LibraryActions) {
             )
         }
         Box(Modifier.size(52.dp).pressable(actions.custom), contentAlignment = Alignment.Center) {
-            KIcon(KIcon.Plus, KColors.White, size = 28.dp, contentDescription = "커스텀 운동 추가")
+            KIcon(KIcon.Plus, KColors.White, size = 28.dp, contentDescription = stringResource(R.string.cd_add_custom_exercise))
         }
     }
 }
@@ -478,9 +491,10 @@ private fun BodyRail(values: List<String>, position: Float, modifier: Modifier, 
                     if (body == LibraryState.MINE) Column(Modifier.padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         KIcon(KIcon.Heart, lerp(KColors.Soft, KColors.Accent, strength), size = 20.dp, filled = on)
                         Spacer(Modifier.height(4.dp))
-                        Text(body, color = color, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1, softWrap = false)
+                        Text(stringResource(R.string.library_my_exercises), color = color, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     } else Text(dev.kyungmin.watchcoach.phone.DisplayLabels.bodyPart(context, body), color = color, fontSize = 15.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
-                        modifier = Modifier.padding(vertical = 15.dp))
+                        maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 15.dp))
                 }
                 if (body == LibraryState.MINE) Box(Modifier.fillMaxWidth().height(1.dp).background(KColors.Hairline))
             }
@@ -562,15 +576,20 @@ private fun Tile(
     onAdd: (ExerciseDefinition) -> Unit,
 ) {
     val context = LocalContext.current
+    val isKorean = dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(context)
     val favorite = exercise.id in favorites.ids
+    val clickLabel = if (!checked) stringResource(R.string.action_add) else if (removable) stringResource(R.string.action_deselect) else null
+    val longClickLabel = stringResource(if (favorite) R.string.cd_remove_favorite else R.string.cd_add_favorite)
+    val addedState = stringResource(R.string.state_added)
+    val favoriteState = stringResource(R.string.state_favorite)
     Column(
         Modifier.width(size).tapCombinedClickable(
             // Checked but not removable: the tap only presses, so there is no action to name.
-            onClickLabel = if (!checked) "추가" else if (removable) "선택 취소" else null, role = Role.Button, onLongClickLabel = if (favorite) "좋아하는 운동에서 빼기" else "좋아하는 운동에 넣기",
+            onClickLabel = clickLabel, role = Role.Button, onLongClickLabel = longClickLabel,
             onLongClick = { favorites.toggle(exercise.id) },
         ) { onAdd(exercise) }.semantics {
             contentDescription = dev.kyungmin.watchcoach.phone.DisplayLabels.exerciseName(context, exercise)
-            stateDescription = listOfNotNull(last, "추가됨".takeIf { checked }, "좋아하는 운동".takeIf { favorite }).joinToString(", ")
+            stateDescription = listOfNotNull(last, addedState.takeIf { checked }, favoriteState.takeIf { favorite }).joinToString(", ")
         },
     ) {
         Box(Modifier.size(size).clip(KShape.Panel).background(KColors.SurfaceRaised), contentAlignment = Alignment.Center) {
@@ -585,7 +604,7 @@ private fun Tile(
         }
         Column(Modifier.clearAndSetSemantics {}) {
             Spacer(Modifier.height(5.dp))
-            Text(remember(name) { wholeWords(name) }, color = if (checked) KColors.Accent else KColors.White, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium,
+            Text(remember(name, isKorean) { if (isKorean) wholeWords(name) else name }, color = if (checked) KColors.Accent else KColors.White, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium,
                 maxLines = nameLines, overflow = TextOverflow.Ellipsis)
             if (last != null) Text(last, color = KColors.Muted, fontSize = 11.sp, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
@@ -609,9 +628,11 @@ internal fun FavoriteHeart(on: Boolean, onToggle: () -> Unit) {
             scale.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 600f))
         }
     }
+    val favoriteCd = stringResource(R.string.state_favorite)
+    val stateText = stringResource(if (on) R.string.state_on else R.string.state_off)
     Box(
         Modifier.size(44.dp).tapClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Switch, onClick = onToggle)
-            .semantics { contentDescription = "좋아하는 운동"; stateDescription = if (on) "켜짐" else "꺼짐" },
+            .semantics { contentDescription = favoriteCd; stateDescription = stateText },
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.graphicsLayer { scaleX = scale.value; scaleY = scale.value }) {

@@ -160,6 +160,15 @@ object LocaleFormat {
         else -> "${start.format(DateTimeFormatter.ofPattern("MMM d", locale))}–${end.format(DateTimeFormatter.ofPattern("MMM d", locale))}"
     }
 
+    fun formatMonthDay(date: LocalDate, locale: Locale): String = when (locale.language.lowercase(Locale.ROOT)) {
+        "ko" -> "${date.monthValue}월 ${date.dayOfMonth}일"
+        "ja" -> "${date.monthValue}月${date.dayOfMonth}日"
+        "de" -> date.format(DateTimeFormatter.ofPattern("d. MMM", Locale.GERMANY))
+        "es" -> date.format(DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("es-ES")))
+        "pt" -> date.format(DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("pt-BR")))
+        else -> date.format(DateTimeFormatter.ofPattern("MMM d", Locale.US))
+    }
+
     /** First-time default weight unit by region: US uses pounds, others default to kg. */
     fun defaultWeightUnitIsPounds(locale: Locale = Locale.getDefault()): Boolean =
         locale.country.uppercase(Locale.ROOT) in setOf("US", "LR", "MM")

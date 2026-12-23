@@ -12,8 +12,8 @@ internal class HomeWeeks(
     records: List<WorkoutRecord>,
     private val today: LocalDate,
     private val locale: Locale = Locale.KOREA,
-    private val thisWeekLabel: String = "이번 주",
-    private val lastWeekLabel: String = "지난주",
+    private val thisWeekLabel: String = KEY_THIS_WEEK,
+    private val lastWeekLabel: String = KEY_LAST_WEEK,
 ) {
     private val byDate = records.groupBy { LocalDate.parse(it.date) }
     private val monday = mondayOf(today)
@@ -42,4 +42,10 @@ internal class HomeWeeks(
     }
 
     private fun mondayOf(date: LocalDate) = date.minusDays((date.dayOfWeek.value - 1).toLong())
+
+    companion object {
+        const val KEY_THIS_WEEK = "@this_week"
+        const val KEY_LAST_WEEK = "@last_week"
+        const val KEY_WEEKS_AGO_PREFIX = "@weeks_ago:"
+    }
 }

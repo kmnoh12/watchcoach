@@ -80,7 +80,7 @@ class ExerciseDescriptionTest {
     @Test
     fun `pull-ups keep their text and custom exercises get the generic one`() {
         val pullUp = WorkoutData.catalog.single { it.id == "pull_up" }
-        assertEquals(genericDescription(pullUp), exerciseDescription(app, pullUp))
+        assertEquals(genericDescription(app, pullUp), exerciseDescription(app, pullUp))
         assertTrue("풀업은 등, 어깨, 팔 근육을 동시에 강화하는 운동입니다." in exerciseDescription(app, pullUp))
         fun custom(equipment: String, kind: ExerciseKind = ExerciseKind.RESISTANCE) =
             exerciseDescription(app, ExerciseDefinition("custom_1", "내 로우", "등", "등", equipment, kind = kind))

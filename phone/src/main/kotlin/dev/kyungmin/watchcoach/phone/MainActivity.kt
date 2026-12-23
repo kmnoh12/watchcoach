@@ -1017,7 +1017,7 @@ class MainActivity : ComponentActivity() {
         val body = ComposeView(this).apply {
             setContent {
                 RoutineDetailScreen(
-                    title = freeWorkoutTitle(java.time.LocalDateTime.now()),
+                    title = freeWorkoutTitle(this@MainActivity, java.time.LocalDateTime.now()),
                     rows = rows,
                     primaryLabel = if (freeExercises.isNotEmpty()) "시작" else null,
                     primaryIcon = KIcon.Play,

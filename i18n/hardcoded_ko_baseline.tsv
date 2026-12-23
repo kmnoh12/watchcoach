@@ -227,7 +227,7 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	 어깨
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	2	가슴
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	광배근
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	기립근
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	기타
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	2	기타
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	내전근
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	노멀
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	뉴트럴
@@ -237,34 +237,61 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	대퇴사
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	덤벨
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	둔근
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	2	등
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	딥스
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	런지·스텝업
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	맨몸
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	머신
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	몸통 굽힘
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	바벨
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	복사근
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	사이드 레이즈
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	2	삼두
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	상부승모
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	수직 당기기
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	수평 당기기
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	슈러그
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	스쿼트
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	승모
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	싯업
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	3	어깨
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	언더핸드
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	얼터네이트
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	업라이트 로우
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	오버핸드
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	와이드
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	2	이두
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	익스텐션
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	전면어깨
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	2	전신
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	전신 운동
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	2	전완
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	전완 운동
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	2	전체
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	종아리
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	중앙승모
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	측면어깨
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	카프
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	컬
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	케이블
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	2	코어
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	코어 안정
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	클로즈
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	2	팔
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	푸시다운
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	푸시업
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	풀오버
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	프레스
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	프론트 레이즈
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	플라이
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	핀 머신
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	2	하체
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	햄스트링
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	회전
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	후면 어깨
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	후면어깨
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	힌지
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	힌지·스윙
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	힙
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ExerciseAlternatives.kt	1	대퇴
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ExerciseAlternatives.kt	1	대퇴사두
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ExerciseAlternatives.kt	1	복근
@@ -281,10 +308,6 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ExerciseDefaults.kt	1	바벨
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ExerciseDefaults.kt	5	케이블
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ExerciseDefaults.kt	2	핀 머신
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ExerciseDefaults.kt	1	하체
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ExerciseDescription.kt	1	● 팁\n\n${...} ${...} 근육을 사용하는 버티기 운동입니다. 시간을 늘리는 것보다 몸통을 고정하고 처음 자세를 끝까지 유지하는 것이 우선입니다. 목표 근육에 힘이 들어오는지 느끼면서 호흡을 일정하게 맞춥니다.\n\n● 설명\n\n- 준비\n\n1. 손과 발 위치를 편하게 잡고 몸통을 안정시킵니다.\n2. 어깨를 으쓱하지 말고 관절이 편안한 위치를 찾습니다.\n3. 짧은 시간으로 1세트를 진행해 통증과 자세를 확인합니다.\n\n- 버티기\n\n1. 목표 근육에 힘을 주고 자세를 잡은 뒤 움직이지 않고 버팁니다.\n2. 몸통이 흔들리거나 자세가 무너지면 시간을 줄이고 자세를 다시 맞춥니다.\n3. 끝까지 같은 자세를 유지할 수 있을 때만 다음 세트의 시간을 늘립니다.\n\n- 호흡법\n\n숨을 참지 말고 짧고 고르게 쉬면서 복부 긴장을 유지합니다.\n\n● 주의사항\n\n1. 날카로운 통증, 저림 또는 관절 불편감이 느껴지면 즉시 중단합니다.\n2. 허리를 꺾거나 몸을 비틀어 시간을 억지로 채우지 않습니다.\n3. 자세가 무너지기 시작하면 세트를 끝내고 다음 세트는 시간을 조절합니다.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ExerciseDescription.kt	1	● 팁\n\n${...} ${...} 근육을 사용하는 운동입니다. 무게를 올리는 것보다 몸통을 고정하고 매 반복의 시작·끝 자세를 일정하게 유지하는 것이 우선입니다. 목표 근육에 힘이 들어오는지 느끼면서 호흡과 속도를 일정하게 맞춥니다.\n\n● 설명\n\n- 준비\n\n1. 기구와 그립을 편하게 잡고 발·골반·몸통을 안정시킵니다.\n2. 어깨를 으쓱하지 말고 관절이 자연스럽게 움직이는 위치를 찾습니다.\n3. 가벼운 무게로 1세트를 진행해 통증과 가동범위를 확인합니다.\n\n- 움직임\n\n1. 목표 근육으로 힘을 보내며 1~2초에 걸쳐 들어 올리거나 당깁니다.\n2. 수축 지점에서 반동 없이 잠깐 멈추고, 무게를 놓치지 않으며 천천히 돌아옵니다.\n3. 몸통이 흔들리거나 관절이 먼저 움직이면 무게와 반복 수를 낮추고 궤적을 다시 맞춥니다.\n4. 마지막 반복까지 같은 자세를 유지할 수 있을 때만 다음 세트의 무게를 올립니다.\n\n- 호흡법\n\n힘을 쓰는 구간에 숨을 내쉬고, 시작 위치로 돌아오며 들이마십니다. 무거울 때도 숨을 오래 참지 말고 복부 긴장과 호흡을 함께 유지합니다.\n\n● 주의사항\n\n1. 날카로운 통증, 저림 또는 관절 불편감이 느껴지면 즉시 중단합니다.\n2. 빠른 반동, 과한 무게, 허리 꺾기로 반복 수를 억지로 채우지 않습니다.\n3. 자세가 무너지기 시작하면 세트를 끝내고 다음 세트는 무게나 범위를 조절합니다.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ExerciseDescription.kt	1	● 팁\n\n${...} ${...} 근육을 사용하는 운동입니다. 횟수를 늘리는 것보다 몸통을 고정하고 매 반복의 시작·끝 자세를 일정하게 유지하는 것이 우선입니다. 목표 근육에 힘이 들어오는지 느끼면서 호흡과 속도를 일정하게 맞춥니다.\n\n● 설명\n\n- 준비\n\n1. 손과 발 위치를 편하게 잡고 발·골반·몸통을 안정시킵니다.\n2. 어깨를 으쓱하지 말고 관절이 자연스럽게 움직이는 위치를 찾습니다.\n3. 적은 횟수로 1세트를 진행해 통증과 가동범위를 확인합니다.\n\n- 움직임\n\n1. 목표 근육으로 힘을 보내며 1~2초에 걸쳐 움직입니다.\n2. 수축 지점에서 반동 없이 잠깐 멈추고, 힘을 풀지 않으며 천천히 돌아옵니다.\n3. 몸통이 흔들리거나 관절이 먼저 움직이면 반복 수를 낮추고 궤적을 다시 맞춥니다.\n4. 마지막 반복까지 같은 자세를 유지할 수 있을 때만 다음 세트의 횟수를 늘립니다.\n\n- 호흡법\n\n힘을 쓰는 구간에 숨을 내쉬고, 시작 위치로 돌아오며 들이마십니다. 힘들 때도 숨을 오래 참지 말고 복부 긴장과 호흡을 함께 유지합니다.\n\n● 주의사항\n\n1. 날카로운 통증, 저림 또는 관절 불편감이 느껴지면 즉시 중단합니다.\n2. 빠른 반동이나 허리 꺾기로 반복 수를 억지로 채우지 않습니다.\n3. 자세가 무너지기 시작하면 세트를 끝내고 다음 세트는 횟수나 범위를 조절합니다.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ExerciseDescription.kt	1	● 팁\n\n풀업은 등, 어깨, 팔 근육을 동시에 강화하는 운동입니다. 그립의 넓이와 손바닥 방향에 따라 자극되는 근육의 비중이 달라집니다. 처음부터 반복 수를 늘리기보다 매 반복의 시작과 끝 자세를 일정하게 유지합니다.\n\n● 설명\n\n- 준비\n\n1. 바를 어깨너비보다 약간 넓게 오버핸드 그립으로 잡습니다.\n2. 팔을 완전히 뻗은 상태에서 어깨를 귀에서 멀어지게 내리고, 복부와 둔근에 가볍게 힘을 줍니다.\n3. 다리를 앞뒤로 흔들지 말고 발목을 겹쳐 몸통을 하나의 단단한 덩어리처럼 유지합니다.\n\n- 움직임\n\n1. 가슴을 바 쪽으로 끌어올리면서 팔꿈치를 아래·뒤 방향으로 당깁니다.\n2. 턱만 내미는 대신 가슴이 올라가도록 움직이고, 어깨가 으쓱하지 않게 유지합니다.\n3. 위에서 잠깐 멈춘 뒤 팔꿈치를 천천히 펴며 시작 자세로 돌아갑니다. 내려가는 구간까지 통제해야 1회가 완성됩니다.\n\n- 호흡법\n\n몸을 끌어올릴 때 숨을 내쉬고, 내려오면서 숨을 들이마십니다. 반복 중 숨을 오래 참지 말고 일정한 호흡을 유지합니다.\n\n● 주의사항\n\n1. 어깨·팔꿈치·손목에 통증이 느껴지면 즉시 중단합니다.\n2. 반동으로 몸을 차거나 허리를 과하게 젖히지 않습니다.\n3. 가동범위가 무너지면 반복 수를 줄이거나 어시스티드 머신·밴드로 난도를 낮춥니다.
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ExerciseDescription.kt	1	는
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ExerciseDescription.kt	1	맨몸
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ExerciseDescription.kt	1	은
@@ -304,8 +327,6 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ExerciseRecordOverview.kt	1	
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ExerciseRecordOverview.kt	1	운동한 날
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ExerciseRecordOverview.kt	1	최근 운동
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/FramePerf.kt	1	처리 %.1ffps · 간격 평균 %s/최대 %sms · 변환 %s 모델 %s 인코딩 %s 저장 %s 합계 %sms
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/HomeWeeks.kt	1	이번 주
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/HomeWeeks.kt	1	지난주
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	${...}회
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	가슴
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	고블릿 스쿼트
@@ -423,6 +444,7 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	1	힙
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LibraryGroups.kt	3	힙 운동
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LocaleFormat.kt	1	${...}년 ${...}월
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LocaleFormat.kt	1	${...}월
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LocaleFormat.kt	1	${...}월 ${...}일
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LocaleFormat.kt	1	M월 d일 (E)
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LocaleFormat.kt	1	M월 d일 (E) H시
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LocaleFormat.kt	1	M월 d일 EEEE · a h:mm
@@ -1404,72 +1426,24 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	평균 반복 시간
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	평균 심박수
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/DesignedWorkoutResult.kt	1	확인
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseBrowser.kt	1	 외 ${...}
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseBrowser.kt	1	기본
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseBrowser.kt	1	기타
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseBrowser.kt	1	덤벨
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseBrowser.kt	1	맞는 운동 없음. 검색어나 필터를 바꿔 보세요.
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseBrowser.kt	1	맨몸
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseBrowser.kt	1	머신
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseBrowser.kt	1	바벨
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseBrowser.kt	1	운동 검색
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseBrowser.kt	2	전체
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseBrowser.kt	1	케이블
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseScreens.kt	1	${...}초
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseScreens.kt	2	${...}회
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseScreens.kt	1	기록
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseScreens.kt	1	나의 기록
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseScreens.kt	1	누적 시간
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseScreens.kt	1	메모
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseScreens.kt	1	목표 ${...}초
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseScreens.kt	1	목표 시간
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseScreens.kt	1	분석 메모
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseScreens.kt	1	설명
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseScreens.kt	1	세트
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseScreens.kt	1	세트 삭제
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseScreens.kt	1	세트 추가
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseScreens.kt	1	시간
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseScreens.kt	1	완료
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseScreens.kt	1	초
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseScreens.kt	1	총 반복
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseScreens.kt	1	최고 기록
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseScreens.kt	1	최근 기록
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseScreens.kt	1	최대 반복
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseScreens.kt	1	통계
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseScreens.kt	1	현재 기록
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseScreens.kt	2	회
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseScreens.kt	1	횟수 ${...}회
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ExerciseScreens.kt	1	휴식 시간
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	$groupTitle 정보
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	검색 결과
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	기타
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	꺼짐
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	내 운동
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	덤벨
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	두 번 넘게 한 운동이 여기에 모입니다.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	뒤로
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	맞는 운동 없음. 검색어나 필터를 바꿔 보세요.
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	맨몸
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	머신
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	바벨
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	선택 취소
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	운동 검색
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	운동 정보
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	운동을 길게 누르면 여기에 모입니다.
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	운동을 마치면 여기에 모입니다.
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	자주
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	전체
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	좋아하는
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	2	좋아하는 운동
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	좋아하는 운동에 넣기
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	좋아하는 운동에서 빼기
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	최근
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	추가
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	추가됨
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	커스텀
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	커스텀 운동 추가
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	케이블
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	켜짐
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LivePanel.kt	1	/${...}회
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LivePanel.kt	1	2초 유지 또는 워치에서 직접 시작
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LivePanel.kt	1	손목 방향 확인
@@ -1562,49 +1536,6 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	1	�
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	1	평균 심박 ${...} · 최고 ${...} · ${...}
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	1	회
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/ResultPresentation.kt	1	후반 %+d%%
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RootScreens.kt	1	$routineName 시작
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RootScreens.kt	1	${...} ${...}회
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RootScreens.kt	2	${...} · ${...}종목
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RootScreens.kt	1	${...} 메뉴
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RootScreens.kt	1	${...}주 전
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RootScreens.kt	1	${...}회
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RootScreens.kt	1	금
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RootScreens.kt	1	기록
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RootScreens.kt	1	기록 없음
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RootScreens.kt	1	내 루틴
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RootScreens.kt	1	다음 주
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RootScreens.kt	1	메뉴
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RootScreens.kt	1	목
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RootScreens.kt	1	보정
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RootScreens.kt	1	새 루틴
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RootScreens.kt	1	수
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RootScreens.kt	1	월
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RootScreens.kt	1	이번 주
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RootScreens.kt	1	이전 주
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RootScreens.kt	1	일
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RootScreens.kt	1	일 전
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RootScreens.kt	1	일째 쉬는 루틴
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RootScreens.kt	1	자유운동
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RootScreens.kt	1	지난주
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RootScreens.kt	1	토
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RootScreens.kt	1	통계
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RootScreens.kt	2	홈
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RootScreens.kt	1	화
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RoutineDetail.kt	1	${...} 메뉴
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RoutineDetail.kt	1	${...} 정보
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RoutineDetail.kt	1	${...}월 ${...}일, $part 운동
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RoutineDetail.kt	1	뒤로
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RoutineDetail.kt	1	루틴 이름 바꾸기
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RoutineDetail.kt	1	묶기
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RoutineDetail.kt	1	묶음 풀기
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RoutineDetail.kt	1	밤
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RoutineDetail.kt	1	슈퍼세트 설정
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RoutineDetail.kt	1	아침
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RoutineDetail.kt	1	오후
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RoutineDetail.kt	1	완료
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RoutineDetail.kt	1	운동 메뉴
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RoutineDetail.kt	1	운동 추가
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/RoutineDetail.kt	1	저녁
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SetRestDial.kt	1	${...}분 ${...}초
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SetRestDial.kt	2	${...}초
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/SetRestDial.kt	1	기본값 복원

@@ -53,6 +53,7 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,6 +63,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.kyungmin.watchcoach.phone.ExerciseDefinition
 import dev.kyungmin.watchcoach.phone.ExercisePreviews
+import dev.kyungmin.watchcoach.phone.R
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
@@ -187,7 +189,7 @@ fun ExerciseBrowser(
                     Modifier.weight(1f).height(58.dp).clip(KShape.Control).background(KColors.SurfaceRaised).padding(horizontal = 18.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
-                    if (query.isEmpty()) Text("운동 검색", color = KColors.Muted, fontSize = 17.sp)
+                    if (query.isEmpty()) Text(stringResource(R.string.library_search_hint), color = KColors.Muted, fontSize = 17.sp)
                     BasicTextField(
                         value = query,
                         onValueChange = { query = it },
@@ -199,16 +201,17 @@ fun ExerciseBrowser(
                 }
             }
             Spacer(Modifier.height(6.dp))
-            TabStrip(Bodies, body, spy, labelOf = { it?.let { k -> dev.kyungmin.watchcoach.phone.DisplayLabels.bodyPart(previewContext, k) } ?: "전체" }) { body = it }
+            val allLabel = stringResource(R.string.filter_all)
+            TabStrip(Bodies, body, spy, labelOf = { it?.let { k -> dev.kyungmin.watchcoach.phone.DisplayLabels.bodyPart(previewContext, k) } ?: allLabel }) { body = it }
             Spacer(Modifier.height(10.dp))
             Spacer(Modifier.height(2.dp))
-            FilterStrip(Equipments, equipment, labelOf = { it?.let { k -> dev.kyungmin.watchcoach.phone.DisplayLabels.equipment(previewContext, k) } ?: "전체" }) { equipment = it }
+            FilterStrip(Equipments, equipment, labelOf = { it?.let { k -> dev.kyungmin.watchcoach.phone.DisplayLabels.equipment(previewContext, k) } ?: allLabel }) { equipment = it }
             Spacer(Modifier.height(4.dp))
         }
         LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 20.dp)) {
             if (rows.isEmpty()) {
                 item(key = "empty") {
-                    Text("맞는 운동 없음. 검색어나 필터를 바꿔 보세요.", color = KColors.Muted, fontSize = 14.sp, modifier = Modifier.padding(SideGutter + 14.dp))
+                    Text(stringResource(R.string.library_empty_search), color = KColors.Muted, fontSize = 14.sp, modifier = Modifier.padding(SideGutter + 14.dp))
                 }
             }
             items(rows, key = { row ->
@@ -222,7 +225,7 @@ fun ExerciseBrowser(
                 when (row) {
                     is LibRow.Band -> BodyBand(row)
                     is LibRow.Header -> Row(Modifier.fillMaxWidth().padding(start = SideGutter + 4.dp, top = 12.dp, bottom = 4.dp)) {
-                        Text(row.title, color = KColors.Muted, fontSize = 13.sp)
+                        Text(dev.kyungmin.watchcoach.phone.DisplayLabels.taxonomySection(previewContext, row.title), color = KColors.Muted, fontSize = 13.sp)
                         Spacer(Modifier.width(6.dp))
                         Text("${row.count}", color = KColors.Faint, fontSize = 13.sp)
                     }
@@ -278,14 +281,20 @@ private fun BodyBand(row: LibRow.Band) {
 }
 
 /** Short variant names: each member's name minus the words its group title already says ("플랫 · 인클라인 외 3"). */
-private fun variantPreview(title: String, members: List<ExerciseDefinition>): String {
-    val shared = title.split(' ', '·').filter { it.isNotBlank() }
-    val names = members.map { member ->
-        member.name.replace(Regex("\\(.*?\\)"), "").split(' ')
-            .filter { word -> word.isNotBlank() && shared.none { word.contains(it) } }
-            .joinToString(" ").ifBlank { "기본" }
-    }.distinct()
-    return names.take(3).joinToString(" · ") + if (names.size > 3) " 외 ${names.size - 3}" else ""
+private fun variantPreview(context: android.content.Context, title: String, members: List<ExerciseDefinition>): String {
+    val isKorean = dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(context)
+    val defaultLabel = context.getString(R.string.variant_default)
+    val names = if (!isKorean) {
+        members.map { dev.kyungmin.watchcoach.phone.DisplayLabels.exerciseName(context, it) }.distinct()
+    } else {
+        val shared = title.split(' ', '·').filter { it.isNotBlank() }
+        members.map { member ->
+            member.name.replace(Regex("\\(.*?\\)"), "").split(' ')
+                .filter { word -> word.isNotBlank() && shared.none { word.contains(it) } }
+                .joinToString(" ").ifBlank { defaultLabel }
+        }.distinct()
+    }
+    return names.take(3).joinToString(" · ") + if (names.size > 3) context.getString(R.string.variant_more_count, names.size - 3) else ""
 }
 
 /** A group of variants: a plain row with overlapping pictures while closed, a card with its members once opened. */
@@ -299,9 +308,15 @@ private fun FamilyCard(
     toggle: () -> Unit,
     onAdd: (ExerciseDefinition) -> Unit,
 ) {
+    val context = LocalContext.current
     val chevron by animateFloatAsState(if (row.expanded) 180f else 0f, Motion.ui(), label = "chevron")
     val backdrop = if (row.expanded) KColors.SurfaceRaised else KColors.Bg
-    val preview = variantPreview(row.title, row.members)
+    val preview = variantPreview(context, row.title, row.members)
+    val familyDisplayTitle = dev.kyungmin.watchcoach.phone.DisplayLabels.libraryGroup(
+        context,
+        dev.kyungmin.watchcoach.phone.LibraryGroups.keyForTitle(row.title),
+        row.title,
+    )
     Column(
         Modifier.fillMaxWidth().padding(horizontal = SideGutter, vertical = if (row.expanded) 6.dp else 0.dp)
             .clip(RoundedCornerShape(12.dp)).background(backdrop),
@@ -321,7 +336,7 @@ private fun FamilyCard(
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(row.title, color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Text(familyDisplayTitle, color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 Spacer(Modifier.height(2.dp))
                 Text(preview, color = KColors.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
