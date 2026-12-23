@@ -281,6 +281,36 @@ def kneeling_foot(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def spider_legs(rig, c, acts, P, S, info):
+    """legs nearly straight behind the bench on the balls of the feet; the knees used to bend backwards like a bird's"""
+    F, a = len(S), np.radians(35)
+    pitch = np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]])    # heel up, toes stay down
+    for s in "lr":
+        f, b = rig.ni["foot_" + s], rig.ni["ball_" + s]
+        hip, knee, ank, ball = (joint(rig, S, n + s) for n in ("thigh_", "calf_", "foot_", "ball_"))
+        foot, toes = S[:, f].copy(), S[:, b].copy()
+        L1, L2 = np.linalg.norm(knee - hip, axis=1), np.linalg.norm(ank - knee, axis=1)
+        off = (ball - ank) @ pitch.T
+        d = .985 * (L1 + L2)
+        new = ank.copy()
+        new[:, 2] = ball[:, 2] - off[:, 2] + .012
+        new[:, 1] = hip[:, 1] + np.sqrt(d ** 2 - (hip[:, 2] - new[:, 2]) ** 2 - (hip[:, 0] - new[:, 0]) ** 2)
+        x = (new - hip) / d[:, None]
+        u = (L1 ** 2 - L2 ** 2 + d ** 2) / (2 * d)
+        front = np.broadcast_to([0., -1, -.5], x.shape)
+        front = nrm(front - x * (front * x).sum(1)[:, None])
+        k = hip + x * u[:, None] + front * np.sqrt(np.maximum(L1 ** 2 - u ** 2, 0))[:, None]
+        aim_leg(rig, S, s, k - hip, new - k)
+        D = about(np.broadcast_to(pitch, (F, 3, 3)), ank)
+        D[:, :3, 3] += new - ank
+        S[:, f] = D @ foot
+        toes[:, :3, 3] += new + off - ball
+        S[:, b] = toes
+    names = ("seat", "seat_mount", "seat_mount.001", "seat_rail")          # the seat slid back and down, under the thighs
+    c.rigid(c.pick(*names), c.objects(*names), np.eye(3), [0, .14, -.115])
+    return P, S, info
+
+
 def tate_press(rig, c, acts, P, S, info):
     """elbows out to the sides, dumbbells from the upper chest to straight arms; the elbows used to stay at 85 degrees
 
@@ -351,6 +381,7 @@ def tate_press(rig, c, acts, P, S, info):
 
 MOTIONS = {
     "tate_press": tate_press,
+    "spider_curl": spider_legs,
     "single_arm_dumbbell_kickback": kneeling_foot,
     "cable_tower~h=low~g=d~p=kick": cable_kickback,
     "inverted_row": end_early(.78),
