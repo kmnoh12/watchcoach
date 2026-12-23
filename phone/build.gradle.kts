@@ -59,6 +59,16 @@ android {
     }
 }
 
+// Only the watch app's own classes: the whole jar would replace the phone's androidx resource ids.
+val watchClasses = tasks.register<Jar>("watchClassesForTests") {
+    dependsOn(":wear:bundleDebugClassesToCompileJar")
+    from(zipTree(rootProject.file("wear/build/intermediates/compile_app_classes_jar/debug/bundleDebugClassesToCompileJar/classes.jar"))) {
+        include("dev/kyungmin/watchcoach/wear/**")
+    }
+    archiveBaseName.set("watch-classes")
+    destinationDirectory.set(layout.buildDirectory.dir("watchClasses"))
+}
+
 dependencies {
     implementation(project(":updates"))
     implementation(project(":core"))
@@ -85,6 +95,10 @@ dependencies {
     testImplementation(platform("androidx.compose:compose-bom:2024.12.01"))
     testImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
+    // TwoDeviceSimulationTest runs the real watch service next to the real phone classes. Test classpath only.
+    testImplementation(files(watchClasses))
+    testImplementation("androidx.wear:wear-ongoing:1.0.0")
+    testImplementation("androidx.health:health-services-client:1.1.0-rc02")
 }
 
 // Raw ActivityController tests create real Compose views outside a Compose rule. Running

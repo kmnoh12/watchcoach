@@ -275,7 +275,7 @@ class MainActivity : ComponentActivity() {
      */
     private var detailViewer: Exercise3DView? = null
     private val workoutVersion = mutableIntStateOf(0)
-    private var removedPlanSet: Pair<String, PlannedSetSnapshot>? = null
+    private var removedPlanSet: Pair<String, PhonePlanEdit.RestoreSet>? = null
     private var lastRemovedSet: Triple<RoutineExercise, Int, PlannedSet>? = null
     private val restCueTracker = PhoneRestCueTracker()
     private val restTone by lazy { android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 80) }
@@ -323,13 +323,8 @@ class MainActivity : ComponentActivity() {
                             setTextColor(green)
                         }
                     }
-                    pendingWatchStartPayload?.let { payload ->
-                        pendingWatchStartPayload = null
-                        sendWear(WearSync.PATH_COMMAND, payload)
-                        activeLiveStatus?.text = "워치 앱 준비 완료 · 운동 시작"
-                    } ?: activeWorkout?.let { workout ->
-                        resyncActiveWorkoutToWatch(workout)
-                    }
+                    // The set checked off to start the workout is over by now, so send where the workout stands.
+                    activeWorkout?.let(::resyncActiveWorkoutToWatch)
                 }
                 PhoneWearListenerService.ACTION_LIVE -> {
                     val fields = WearSync.parse(payload)
@@ -531,7 +526,6 @@ class MainActivity : ComponentActivity() {
     private var defaultWorkoutWearing by mutableStateOf<WorkoutWearingSelection?>(null)
     private var workoutWearingReadFailed by mutableStateOf(false)
     private var preparationConnection by mutableStateOf("워치 연결 확인 중")
-    private var pendingWatchStartPayload: String? = null
     private var calibrationSessionId: String? = null
     private var activeCalibrationExerciseId: String? = null
     private var selectedCalibrationExerciseId: String? = null
@@ -1790,7 +1784,6 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (countdown) {
-            pendingWatchStartPayload = null
             restCueTracker.onRestState(workout.sessionId, null, workout.phase, false, activeRestEndAtMs, activeRestStartAtMs)
             resyncActiveWorkoutToWatch(workout)
             activeLiveStatus?.text = if (watchUiReady) "워치 앱 준비 완료 · 운동 시작" else "워치 앱을 열어 주세요"
@@ -1799,12 +1792,10 @@ class MainActivity : ComponentActivity() {
         }
         val first = workout.routine.exercises.getOrNull(safeExerciseIndex)
         if (first != null) {
-            val startPayload = PhoneSessionController.command(workoutSnapshot(workout), "START")
             if (watchUiReady) {
-                sendWear(WearSync.PATH_COMMAND, startPayload)
+                sendWear(WearSync.PATH_COMMAND, PhoneSessionController.command(workoutSnapshot(workout), "START"))
                 activeLiveStatus?.text = "워치 앱 준비 완료 · 운동 시작"
             } else {
-                pendingWatchStartPayload = startPayload
                 activeLiveStatus?.text = "워치 앱을 열어 주세요"
                 wearLiveStatus?.apply {
                     text = "워치 연결 중"
@@ -1955,6 +1946,8 @@ class MainActivity : ComponentActivity() {
                 return
             }
             sendWear(WearSync.PATH_COMMAND, PhoneSessionController.command(workoutSnapshot(workout), "SET"))
+        } else if (activeWorkout === workout && workout.paused && pausedRestRemainingMs <= 0L) {
+            resyncActiveWorkoutToWatch(workout) // A paused set can be swapped for another one too.
         }
     }
 
@@ -2700,9 +2693,11 @@ class MainActivity : ComponentActivity() {
             if (activeWorkout === workout) {
                 val removed = runCatching {
                     val visible = workoutSnapshot(workout).plannedSets.single { it.exerciseIndex == exerciseIndex && it.setIndex == setIndex }
-                    requireNotNull(SessionStore(this@MainActivity).loadActive().getOrThrow()).plannedSets.single {
-                        it.setId == visible.setId && it.attemptId == visible.attemptId
-                    }
+                    val saved = requireNotNull(SessionStore(this@MainActivity).loadActive().getOrThrow())
+                    val set = saved.plannedSets.single { it.setId == visible.setId && it.attemptId == visible.attemptId }
+                    PhonePlanEdit.RestoreSet(set, wasNext = WorkoutSessionReducer.nextPendingSet(saved) === set,
+                        wasWorking = saved.phase != WorkoutPhase.RESTING && saved.pausedRestRemainingMs == 0L,
+                        partners = saved.plannedSets.filter { it.superset != null && it.superset == set.superset }.map { it.setId }.toSet())
                 }.getOrElse {
                     Log.e(EVENT_TAG, "remove set snapshot failed", it)
                     Toast.makeText(this@MainActivity, "세트 구성을 읽지 못해 삭제하지 않았습니다", Toast.LENGTH_SHORT).show()
@@ -2735,7 +2730,7 @@ class MainActivity : ComponentActivity() {
             val active = activeWorkout
             val removed = removedPlanSet
             if (active != null && removed?.first == active.sessionId) {
-                if (editActivePlan(active, PhonePlanEdit.RestoreSet(removed.second))) removedPlanSet = null
+                if (editActivePlan(active, removed.second)) removedPlanSet = null
                 return
             }
             val (routineExercise, index, set) = lastRemovedSet ?: return
@@ -2802,7 +2797,7 @@ class MainActivity : ComponentActivity() {
 
         override fun onSkipRest() {
             if (activeWorkout == null) return
-            if (activeRestEndAtMs <= 0L) return
+            if (activeRestEndAtMs <= 0L && pausedRestRemainingMs <= 0L) return
             restCueTracker.markSkipped()
             stopTicker()
             PhoneSessionController(sessionStore, ::sendWear).advanceRest(System.currentTimeMillis(), skip = true)
@@ -3352,7 +3347,7 @@ class MainActivity : ComponentActivity() {
                     Log.e(EVENT_TAG, "workout recording failed; active session retained", it)
                     Toast.makeText(this, "운동 기록 저장 실패 · 앱을 다시 열어 주세요", Toast.LENGTH_LONG).show()
                 }.isSuccess) return
-            sendWear(WearSync.PATH_COMMAND, WearSync.command("COMPLETE", completedWorkout.sessionId, "", 0, 0))
+            sendWear(WearSync.PATH_COMMAND, WearSync.complete(workoutSnapshot(completedWorkout), mayGoOn = false))
             if (!closeFinishedSession(this, sessionStore, completedWorkout.sessionId)) {
                 Toast.makeText(this, "운동 기록은 저장됨 · 앱을 다시 열면 종료가 마무리돼요", Toast.LENGTH_LONG).show()
             }
@@ -3661,6 +3656,7 @@ class MainActivity : ComponentActivity() {
         val partners = routine.exercises.flatMap { it.sets }.filter { removedGroup != null && it.superset == removedGroup }.map { it.setId }.toSet()
         val runningBeforeRemoval = activeWorkout?.takeIf { it.routine === routine }
         val removedBrowsedPage = runningBeforeRemoval?.restingPageIndex == index
+        val removedCurrentSet = runningBeforeRemoval?.takeIf { it.exerciseIndex == index }?.setIndex
         runningBeforeRemoval?.let(::beginWorkoutEdit)
         routine.exercises.removeAt(index)
         active?.let {
@@ -3698,10 +3694,17 @@ class MainActivity : ComponentActivity() {
             val currentExercise = running?.let { routine.exercises.getOrNull(it.exerciseIndex) }
             val currentPage = running?.restingPageIndex?.let { routine.exercises.getOrNull(it) }
             running?.let(::beginWorkoutEdit)
+            val working = activeRestEndAtMs <= 0L && pausedRestRemainingMs <= 0L
+            if (removedCurrentSet != null && working) running?.let(::renewInterruptedAttempt)
             routine.exercises.add(index.coerceAtMost(routine.exercises.size), removed)
             routine.exercises.relink(partners, removedGroup)
             running?.let { workout ->
                 currentExercise?.let { current -> workout.exerciseIndex = routine.exercises.indexOfFirst { it === current } }
+                if (removedCurrentSet != null) {   // It was the one being done, so it is again, from the start of its set.
+                    workout.exerciseIndex = routine.exercises.indexOfFirst { it === removed }
+                    workout.setIndex = removedCurrentSet
+                    if (working) renewInterruptedAttempt(workout)
+                }
                 val page = currentPage ?: removed.takeIf { removedBrowsedPage &&
                     (activeRestEndAtMs > 0L || pausedRestRemainingMs > 0L) }
                 workout.restingPageIndex = page?.let { current -> routine.exercises.indexOfFirst { it === current }.takeIf { it >= 0 } }

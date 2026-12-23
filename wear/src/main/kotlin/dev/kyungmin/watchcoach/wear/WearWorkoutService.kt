@@ -162,6 +162,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private var restSeconds = 60
     private var phoneRev = 0L
     private var mySeq = 0L
+    private var heldRest: Intent? = null   // the phone's state that an unanswered rest change on the wrist kept out
     private var restEndAtMs = 0L
     private var reps = 0
     /** Reps already counted in [reps] whose haptic/display announcement is still waiting on cueDelayMs. */
@@ -479,8 +480,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             // The watch keeps its own newer rest adjustment only while it is actually resting. Mid-set the phone's
             // committed rest must be obeyed, or a finished set keeps counting on the wrist with no rest timer.
             val holdingOwnRest = resting || paused && pausedRestRemainingMs > 0L
-            if (sameSession && holdingOwnRest && intent.getLongExtra("watchRestSeq", 0) < mySeq) {
-                phoneRev = rev
+            if (sameSession && holdingOwnRest && intent.getLongExtra("watchRestSeq", 0) < mySeq && !workoutControls.restRefused(sessionId, mySeq)) {
+                phoneRev = rev; heldRest = Intent(intent)
                 if (applyDisplayWithoutChangingRest(intent)) return restartMode()
                 if (!checkpoint()) {
                     runtimeFailure("command-checkpoint", java.io.IOException("Rest revision checkpoint failed"))
@@ -488,6 +489,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 }
                 markPhoneAlive(); acknowledgeCommand(intent, "APPLIED"); return restartMode()
             }
+            heldRest = null
         }
         if (type in MUTATING_COMMANDS && intent != null) {
             val rejected = commandStatus(intent)
@@ -529,7 +531,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         val applied = runCatching {
         if (intent != null) applySetClock(intent, type.orEmpty())
         if (type in MUTATING_COMMANDS && intent != null) {
-            if (intent.getStringExtra("session") != sessionId) { phoneRev = 0; mySeq = 0 }
+            if (intent.getStringExtra("session") != sessionId) { phoneRev = 0; mySeq = 0; reopenSessionId(intent.getStringExtra("session").orEmpty()) }
             if (intent.hasExtra("restRev")) {
                 phoneRev = maxOf(phoneRev, intent.getLongExtra("restRev", 0))
                 mySeq = maxOf(mySeq, intent.getLongExtra("watchRestSeq", 0))
@@ -551,7 +553,14 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             }
             "WORKOUT_CONTROL_ACK" -> {
                 val ack = dev.kyungmin.watchcoach.core.WatchWorkoutControlAck.decode(requireNotNull(intent?.getStringExtra("payload")))
+                val refusedBefore = workoutControls.restRefused(sessionId, mySeq)
                 if (workoutControls.acknowledge(ack)) {
+                    // The phone had already moved on: its state, held back or asked for again, replaces the wrist's own rest.
+                    if (!refusedBefore && workoutControls.restRefused(sessionId, mySeq)) {
+                        phoneRev = 0
+                        heldRest?.also { heldRest = null }?.let { handleStartCommand(it, 0, startId) }
+                            ?: sendToPhone(WearSync.PATH_RECONNECT, WearSync.watchUiReady(sessionId), coalescible = false)
+                    }
                     replayWorkoutControls()
                     broadcastState(force = true)
                     sendBroadcast(Intent(ACTION_WORKOUT_CONTROL).setPackage(packageName).putExtra("status", ack.status.name))
@@ -631,7 +640,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 check(checkpoint()); broadcastState(force = true)
             }
             "STOP", "END" -> finishSession("STOPPED", startId)
-            "COMPLETE" -> finishSession("COMPLETE", startId)
+            "COMPLETE" -> finishSession("COMPLETE", startId, intent.getBooleanExtra("mayGoOn", false), intent.getStringArrayExtra("doneAttempts")?.toSet())
             "CAPTURE_ACK" -> acknowledgeCapture(intent.getStringExtra("captureId").orEmpty())
             "SET_COMPLETE" -> {
                 completeSet(manual = true)
@@ -707,7 +716,15 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         val incoming = intent.getStringExtra("session").orEmpty()
         val type = intent.getStringExtra(EXTRA_COMMAND).orEmpty()
         if (incoming.isBlank()) return "INVALID"
-        if (runtimePrefs.getString("closedSessions", "").orEmpty().lines().contains(incoming)) return "CLOSED_SESSION"
+        // Still owning a closed session means the process died while closing it: the phone's newest command decides.
+        if (incoming != sessionId && runtimePrefs.getString("closedSessions", "").orEmpty().lines().contains(incoming)) {
+            if (type in setOf("STOP", "END", "COMPLETE")) {
+                if (!intent.getBooleanExtra("mayGoOn", false) && runtimePrefs.getString(KEY_MAY_GO_ON, null) == incoming)
+                    check(runtimePrefs.edit().remove(KEY_MAY_GO_ON).commit()) { "Failed to close watch session" }
+                return "CLOSED_SESSION"
+            }
+            if (runtimePrefs.getString(KEY_MAY_GO_ON, null) != incoming || revision <= lastCommandRevision) return "CLOSED_SESSION"
+        }
         if (incoming != sessionId && type !in setOf("START", "SYNC") && !(sessionId.isBlank() && type == "SET")) return "WRONG_SESSION"
         if (incoming != sessionId && sessionId.isNotBlank() && revision == 0L && lastCommandRevision > 0) return "STALE"
         if (type == "SYNC" && intent.getStringExtra("syncPhase") !in setOf("WORKING", "RESTING", "PAUSED")) return "INVALID"
@@ -1025,7 +1042,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 val delta = intent.getIntExtra("deltaSeconds", 0)
                 val now = System.currentTimeMillis()
                 val seconds = restSeconds // one-off change: the configured rest stays as is
-                val remaining = (pausedRestRemainingMs + delta.toLong() * 1000L).coerceIn(0, 1_800_000L)
+                // Like the pause itself: with nothing left it would pass for a paused set, and the phone's next set would be refused.
+                val remaining = (pausedRestRemainingMs + delta.toLong() * 1000L).coerceIn(1, 1_800_000L)
                 val end = if (paused) 0 else (restEndAtMs + delta.toLong() * 1000L).coerceIn(now, now + 1_800_000L)
                 val request = dev.kyungmin.watchcoach.core.WatchWorkoutControl(
                     java.util.UUID.randomUUID().toString(),
@@ -1123,10 +1141,19 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         if (restartMode() == START_NOT_STICKY) stopRuntimeService()
     }
 
-    private fun closeSessionId(id: String) {
+    private fun closeSessionId(id: String, mayGoOn: Boolean = false) {
         if (id.isBlank()) return
         val closed = (runtimePrefs.getString("closedSessions", "").orEmpty().lines().filter { it.isNotBlank() } + id).distinct().takeLast(32)
-        check(runtimePrefs.edit().putString("closedSessions", closed.joinToString("\n")).commit()) { "Failed to close watch session" }
+        val edit = runtimePrefs.edit().putString("closedSessions", closed.joinToString("\n"))
+        if (mayGoOn) edit.putString(KEY_MAY_GO_ON, id) else if (runtimePrefs.getString(KEY_MAY_GO_ON, null) == id) edit.remove(KEY_MAY_GO_ON)
+        check(edit.commit()) { "Failed to close watch session" }
+    }
+
+    /** The phone had no open set left and now has one again. */
+    private fun reopenSessionId(id: String) {
+        if (runtimePrefs.getString(KEY_MAY_GO_ON, null) != id) return
+        val closed = runtimePrefs.getString("closedSessions", "").orEmpty().lines().filter { it.isNotBlank() && it != id }
+        check(runtimePrefs.edit().putString("closedSessions", closed.joinToString("\n")).remove(KEY_MAY_GO_ON).commit()) { "Failed to reopen watch session" }
     }
 
     private fun restartMode(): Int = if (sessionId.isNotBlank() || pendingCompletion != null || manualOutbox.pending().isNotEmpty() || workoutControls.pending().isNotEmpty() || capturePrefs.getStringSet(KEY_PENDING_CAPTURE_IDS, emptySet()).orEmpty().isNotEmpty()) START_STICKY else START_NOT_STICKY
@@ -1982,7 +2009,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         }
     }
 
-    private fun finishSession(phase: String, startId: Int = 0) {
+    private fun finishSession(phase: String, startId: Int = 0, mayGoOn: Boolean = false, doneAttempts: Set<String>? = null) {
         setClockValue = -1L; holdClockValue = -1L; handler.removeCallbacks(setClockTicker)
         unilateralProgress = null
         markPhoneAlive()
@@ -2011,7 +2038,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             WearSync.PATH_COMPLETE,
             WearSync.completion(sessionId, exerciseId, setIndex, reps, heartRate, phase, captureSampleCount),
         )
-        if (phase == "COMPLETE" && !sessionId.startsWith("calibration-")) WatchHomeStore(this).complete(sessionId)
+        if (phase == "COMPLETE" && !sessionId.startsWith("calibration-")) WatchHomeStore(this).complete(sessionId, mayGoOn = mayGoOn, doneAttempts = doneAttempts)
         else WatchHomeStore(this).leaveCompletion()
         restEndAtMs = 0L
         if (sessionHeartDiag.total > 0) {
@@ -2019,7 +2046,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             Log.i(TAG, "heart-rate-session session=$sessionId $summary")
             LocalExitDiagnostics.runtimeNote("heart-rate-session", summary, sessionId, phase, lastCaptureTimestampNs)
         }
-        closeSessionId(sessionId)
+        closeSessionId(sessionId, mayGoOn)
         resetSessionFields()
         check(persistRuntime()) { "Session closure checkpoint failed" }
         broadcastState(force = true)
@@ -3314,6 +3341,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
 
     companion object {
         private val MUTATING_COMMANDS = setOf("START", "SET", "SYNC", "REST", "PAUSE", "RESUME", "STOP", "END", "COMPLETE", "SET_COMPLETE")
+        private const val KEY_MAY_GO_ON = "sessionMayGoOn"
         private const val TAG = "WatchCoachCapture"
         private const val EVENT_TAG = "WatchCoachEvent"
         private const val CALIBRATION_TAG = "WatchCoachCalibration"
