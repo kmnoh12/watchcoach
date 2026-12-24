@@ -75,6 +75,37 @@ class WristCorrectionTest {
         assertEquals(listOf(10), manual().map { it.performedReps })
     }
 
+    private fun shownReps(): Int {
+        command("QUERY")
+        return shadowOf(app).broadcastIntents.last { it.action == WearWorkoutService.ACTION_STATE }.getIntExtra("reps", -1)
+    }
+
+    @Test fun thePhonesCorrectionIsNotAddedTwiceToACountSentByTheSetEnd() {
+        begin(); rep(8)
+        field("repAdjustment").set(service, 2) // the phone's + twice, already on the wrist screen
+        WristCount(app).set("wrist", "set", "try", 11, 10)
+        assertEquals(10, shownReps())
+        quiet()
+        assertEquals(listOf(11), manual().map { it.performedReps })
+        assertEquals(11, shownReps())
+        field("repAdjustment").set(service, 2) // the phone says it again before the count reaches it
+        assertEquals(11, shownReps())
+        controller.destroy()
+        controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+        assertEquals(11, shownReps())
+    }
+
+    @Test fun aWeightEditTellsThePhoneHowLongAgoItWasTyped() {
+        begin()
+        command("REST") { putExtra("restEndAtMs", System.currentTimeMillis() + 60_000) }
+        command("EDIT_SET") { putExtra("which", "PREVIOUS"); putExtra("reps", -1); putExtra("weightKg", 40.0) }
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofSeconds(90))
+        val row = WatchWorkoutOutbox(app).pending().single()
+        val sent = WireCodec.decode(WatchWorkoutOutbox(app).payload(row))
+        assertEquals(90_000L, sent.payload.getValue("ageMs").toLong())
+        assertEquals("the command itself is unchanged", row, WatchWorkoutControl.decode(WatchWorkoutOutbox(app).payload(row)))
+    }
+
     @Test fun aSetWithoutACorrectionStillSendsTheMeasuredCount() {
         begin(); rep(8); quiet()
         assertTrue(manual().isEmpty())

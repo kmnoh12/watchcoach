@@ -81,13 +81,15 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
             .put("snapshot", WorkoutSnapshotCodec.encode(snapshot))
             .put("title", title).put("minutes", minutes).put("usePounds", usePounds)
             .put("epochDay", Instant.ofEpochMilli(snapshot.startedAtMs).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay())
-            .put("projected", false).put("finishedAtMs", finishTimeMs())
+            .put("projected", false).put("finishedAtMs", nowMs()).put("weightsUnified", true)
         val read = SetAnalysisStore(context).readForSession(snapshot.sessionId)
         val corrected = applyAnalyses(decode(record), read.rows)
         if (record.getString("snapshot") != WorkoutSnapshotCodec.encode(corrected)) record.put("projected", false)
         record.put("snapshot", WorkoutSnapshotCodec.encode(corrected)).put("analysisRevision", read.revision)
-        check(prefs.edit().putString(key, record.toString()).remove(deletedKey(snapshot.sessionId)).commit()) { "Failed to save finished session" }
-        WorkoutTimeStore(context).close(snapshot.sessionId, record.optLong("finishedAtMs", snapshot.startedAtMs + minutes * 60_000L + snapshot.totalPausedMs))
+        check(prefs.edit().putString(key, record.toString()).remove(deletedKey(snapshot.sessionId)).remove(PROJECTION_DELETED + snapshot.sessionId).commit()) { "Failed to save finished session" }
+        val closedAt = record.optLong("finishedAtMs", snapshot.startedAtMs + minutes * 60_000L + snapshot.totalPausedMs)
+        WorkoutTimeStore(context).close(snapshot.sessionId,
+            minOf(closedAt, SessionStore(context).endOf(snapshot.sessionId)?.atMs ?: closedAt))
         project(key, record)
     }
 
@@ -134,34 +136,63 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
     }
 
     /**
-     * A record finished up to the 5 kg move's time is read moved ([decode]), and the last moved record can carry exactly
-     * that time ([derivedUnifiedUntil]). So a workout finished after the move, but in its millisecond, takes the next one:
-     * otherwise its weights would be moved here and saved that way.
-     */
-    private fun finishTimeMs(): Long {
-        val now = nowMs()
-        return if (now == ExerciseHistoryStore(context).unifiedAtMs()) now + 1 else now
-    }
-
-    /**
      * Deletes one finished session and everything projected from it (log row, exercise history). With [withData], its heart
      * rate and calories are marked for [DeletedWorkoutData] in the same write, so an interruption cannot lose the mark.
      */
-    fun delete(sessionId: String, withData: Boolean = false): Boolean = synchronized(lock) {
-        val edit = prefs.edit().remove("session:$sessionId")
-        if (withData) edit.putBoolean(deletedKey(sessionId), false)
-        if (!edit.commit()) return@synchronized false
-        WorkoutLogStore(context).remove { it.sessionId == sessionId }
-        ExerciseHistoryStore(context).removeSession(sessionId)
-        CarryOverStore(context).setCarry(sessionId, true)   // forget the choice with the session
-        true
+    fun delete(sessionId: String, withData: Boolean = false): Boolean =
+        deleteAll(mapOf(sessionId to withData))
+
+    /** The entire selection is journalled in one write before cleaning the derived stores. */
+    fun deleteAll(sessions: Map<String, Boolean>): Boolean = synchronized(lock) {
+        if (sessions.isEmpty()) return@synchronized true
+        val before = prefs.all
+        val edit = prefs.edit()
+        sessions.forEach { (id, withData) ->
+            edit.remove("session:$id").putBoolean(PROJECTION_DELETED + id, true)
+            if (withData) edit.putBoolean(deletedKey(id), false)
+        }
+        if (!edit.commit()) {
+            // SharedPreferences can have applied the edit in memory even when the disk write fails.
+            // Restore that view before a worker can act on its uncommitted deletion markers.
+            val restore = prefs.edit()
+            sessions.forEach { (id, withData) ->
+                val sessionKey = "session:$id"
+                restore.putString(sessionKey, before[sessionKey] as? String)
+                val markers = if (withData) listOf(PROJECTION_DELETED + id, deletedKey(id)) else listOf(PROJECTION_DELETED + id)
+                markers.forEach { key ->
+                    val value = before[key] as? Boolean
+                    if (value == null) restore.remove(key) else restore.putBoolean(key, value)
+                }
+            }
+            restore.commit()
+            return@synchronized false
+        }
+        try {
+            removeDeletedProjections(sessions.keys, sessions.keys)
+            true
+        } catch (error: IllegalStateException) {
+            android.util.Log.w("WatchCoachEvent", "Workout deletion cleanup deferred", error)
+            false
+        }
+    }
+
+    private fun removeDeletedProjections(sessions: Set<String>, pending: Set<String>) {
+        if (sessions.isEmpty()) return
+        WorkoutLogStore(context).remove(retryPending = pending.isNotEmpty()) { it.sessionId in sessions }
+        ExerciseHistoryStore(context).removeSessions(sessions, retryPending = pending.isNotEmpty())
+        check(CarryOverStore(context).forget(sessions, retryPending = pending.isNotEmpty())) { "Failed to clear deleted workout carry-over" }
+        if (pending.isNotEmpty()) {
+            check(prefs.edit().apply { pending.forEach { remove(PROJECTION_DELETED + it) } }.commit())
+        }
     }
 
     /** Deleted with its health data; the id stays so that heart rate the watch still sends for it is not kept. */
     fun wasDeleted(sessionId: String): Boolean = prefs.contains(deletedKey(sessionId))
 
-    fun pendingDeletions(): Set<String> = prefs.all.filter { it.key.startsWith(DELETED) && it.value == false }
-        .keys.mapTo(mutableSetOf()) { it.removePrefix(DELETED) }
+    fun pendingDeletions(): Set<String> = synchronized(lock) {
+        prefs.all.filter { it.key.startsWith(DELETED) && it.value == false }
+            .keys.mapTo(mutableSetOf()) { it.removePrefix(DELETED) }
+    }
 
     /** False when the session was not deleted; otherwise its data is due for removal again. */
     fun reopenDeletion(sessionId: String): Boolean = synchronized(lock) {
@@ -205,7 +236,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
             .groupBy { it.exerciseId }.mapValues { (_, list) -> list.sumOf { it.performedReps ?: 0 } })
         record.put("snapshot", WorkoutSnapshotCodec.encode(updated)).put("projected", false)
         // What is stored now already went through the 5 kg move; a weight typed here stays as typed.
-        if (unifiedUntilMs() != null) record.put("weightsUnified", true)
+        record.put("weightsUnified", true)
         if (!prefs.edit().putString(key, record.toString()).commit()) return@synchronized false
         // The list row is replaced by the projection; removing it first would hide the workout if the app died in between.
         ExerciseHistoryStore(context).removeSession(sessionId)
@@ -234,14 +265,29 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
     }
 
     /** A record whose list row or history was not written because the app died in between. */
-    fun hasInterrupted(): Boolean = prefs.all.any { (key, value) -> key.startsWith("session:") && (value as? String)?.contains("\"projected\":false") == true }
+    fun hasInterrupted(): Boolean = synchronized(lock) {
+        val records = prefs.all
+        records.any { (key, value) -> key.startsWith("session:") && (value as? String)?.contains("\"projected\":false") == true } ||
+            records.keys.any { it.startsWith(PROJECTION_DELETED) } ||
+            WorkoutLogStore(context).hasRowFor(deletedSessions(records, DELETED))
+    }
+
+    private fun deletedSessions(records: Map<String, *>, prefix: String) = records.keys.asSequence()
+        .filter { it.startsWith(prefix) }
+        .map { it.removePrefix(prefix) }
+        .filterNot { records.containsKey("session:$it") }
+        .toSet()
 
     /** Startup recovery runs on the listener's worker and touches only unprojected or changed sessions. */
     fun replay(): Int {
         val analyses = SetAnalysisStore(context)
         analyses.refreshIndex()
         return synchronized(lock) {
-            var recovered = 0
+            val records = prefs.all
+            val pending = deletedSessions(records, PROJECTION_DELETED)
+            val removed = deletedSessions(records, DELETED)
+            removeDeletedProjections(pending + removed, pending)
+            var recovered = pending.size
             val unchanged = prefs.edit()
             var needsCommit = false
             prefs.all.filterKeys { it.startsWith("session:") }.forEach { (key, value) ->
@@ -318,14 +364,20 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         return if (sets == snapshot.plannedSets) snapshot else snapshot.copy(plannedSets = sets)
     }
 
-    /** Finished sessions up to this time belong to the 5 kg move; null when nothing was moved. */
+    /** Keep the released conversion boundary with the originals so loss of the history cache cannot change it. */
     private fun unifiedUntilMs(): Long? = runCatching {
+        val now = System.currentTimeMillis()
+        val kept = prefs.getLong(WEIGHT_CUTOFF, 0L)
+        if (prefs.contains(WEIGHT_CUTOFF) && kept <= now) return@runCatching kept.takeUnless { it == Long.MIN_VALUE }
         val history = ExerciseHistoryStore(context)
-        if (!history.isUnified()) history.load() // runs the one-time move first on an install that has not done it yet
-        if (!history.isUnified()) return@runCatching null // the move failed (storage); try again on a later read
-        val value = history.unifiedAtMs() ?: derivedUnifiedUntil(history).also { history.rememberUnifiedAt(it) }
-        value.takeIf { it != Long.MIN_VALUE }
-    }.getOrNull() // never blocks reading records; they are then read as recorded
+        val value = if (history.isUnified()) {
+            history.unifiedAtMs()?.takeIf { it in 1..now }
+                ?: derivedUnifiedUntil(history).takeIf { it <= now }
+        } else null
+        val cutoff = value ?: Long.MIN_VALUE
+        prefs.edit().putLong(WEIGHT_CUTOFF, cutoff).commit()
+        cutoff.takeUnless { it == Long.MIN_VALUE }
+    }.getOrNull()
 
     /**
      * Installs that moved before the time was kept: the latest finished session whose cached history holds the moved
@@ -337,6 +389,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         prefs.all.filterKeys { it.startsWith("session:") }.forEach { (_, value) ->
             runCatching {
                 val record = JSONObject(value as String)
+                if (record.optBoolean("weightsUnified")) return@runCatching
                 val raw = WorkoutSnapshotCodec.decode(record.getString("snapshot"))
                 val moved = unifyWeights(raw)
                 if (moved == raw) return@runCatching
@@ -390,7 +443,9 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
 
     companion object {
         private val lock = Any()
+        private const val WEIGHT_CUTOFF = "legacy-weight-cutoff-ms"
         private const val DELETED = "deleted:"
+        private const val PROJECTION_DELETED = "deleted-projection:"
         private const val LATE_COUNT_SLACK_MS = 5_000L
         private fun deletedKey(sessionId: String) = "$DELETED$sessionId"
         /**

@@ -38,10 +38,15 @@ class CycleAxisRepDetector(
     private val validateOpeningLift: Boolean = false,
     private val validateResumedRaise: Boolean = false,
     /**
-     * v28: v26 compared every later peak with the last counted one, so a lifter who paused and took the dumbbells back in a
+     * V32: v26 compared every later peak with the last counted one, so a lifter who paused and took the dumbbells back in a
      * turned grip lost the rest of the set. Rejected peaks that repeat in the set's rhythm now become the new reference.
      */
     private val recoverTurnedGrip: Boolean = false,
+    /**
+     * V30: the quiet after the last rep is read again once the hand moves (putting the dumbbells away), which could place a
+     * rep in the stillness right after the last one, reported 7-10 s late. A peak found late has to show the set's own swing.
+     */
+    private val validateLatePeak: Boolean = false,
 ) {
     companion object {
         private const val MIN_SAMPLE_GAP_NS = 38_000_000L
@@ -87,6 +92,9 @@ class CycleAxisRepDetector(
         private const val RESUMED_RAISES = 3
         private const val RESUMED_OTHER_SWINGS = 5
         private val RESUMED_RHYTHM = 0.7..1.5
+
+        /** A rep inside a set is reported 0.3-0.6 s after its peak. */
+        private const val LATE_REPORT_NS = 1_000_000_000L
     }
 
     private class TrailingMean(private val window: Int) {
@@ -123,7 +131,7 @@ class CycleAxisRepDetector(
     private val consensusIntervals = ArrayDeque<Long>()
     private var chosenSplitLock: KernelLock? = null
 
-    /** A peak after a long pause that does not look like the counted ones; [raise] = the same swing with a turned forearm. */
+    /** A peak after a long pause, or found late, that does not look like the counted ones; [raise] = the same swing with a turned forearm. */
     private class Unmatched(val event: ProfiledMotionRepEvent, val peakNs: Long, val raise: Boolean)
     private val unmatched = ArrayList<Unmatched>()
     private val recovered = ArrayDeque<ProfiledMotionRepEvent>()
@@ -221,43 +229,43 @@ class CycleAxisRepDetector(
             // Require the learned swing axis before resuming the set.
             if (validateResumedRaise && prevPeak != null && consensusIntervals.size >= 3) {
                 val period = consensusIntervals.sorted()[consensusIntervals.size / 2]
-                if (selectedPeakNs - prevPeak >= 3 * period) {
-                    val kernel = phases[matched[matched.size / 2].first]
-                    val same = kernel.repeatsRaise(prevPeak, selectedPeakNs, period)
-                    if (!recoverTurnedGrip) {
-                        if (!same) continue
-                    } else {
-                        val before = unmatched.lastOrNull()
-                        if (before != null && ((selectedPeakNs - before.peakNs).toDouble() / period !in RESUMED_RHYTHM ||
-                                !kernel.sameSwing(before.peakNs, selectedPeakNs, period))) unmatched.clear()
-                        val raise = same || kernel.turnedRaise(prevPeak, selectedPeakNs, period)
-                        unmatched += Unmatched(selected.event, selectedPeakNs, raise)
-                        val raises = unmatched.takeLastWhile { it.raise }.size
-                        val counted = when {
-                            same || raises >= RESUMED_RAISES -> raises
-                            unmatched.size >= RESUMED_OTHER_SWINGS -> unmatched.size
-                            else -> continue
-                        }
-                        val run = unmatched.takeLast(counted)
-                        unmatched.clear()
-                        if (run.size > 1) {
-                            // The held peaks were reps: hand them over now, in order, this one last.
-                            var from: Long = prevPeak
-                            for (held in run) {
-                                recovered += held.event.copy(startTimestampNs = from,
-                                    durationMs = (held.peakNs - from) / 1_000_000L, cueDelayMs = 0L)
-                                if (from != prevPeak) {
-                                    if (consensusIntervals.size >= RECENT_INTERVAL_WINDOW) consensusIntervals.removeFirst()
-                                    consensusIntervals.addLast(held.peakNs - from)
-                                }
-                                from = held.peakNs
-                            }
-                            consensusSecondDelivered = true
-                            lastConsensusPeakNs = selectedPeakNs
-                            return recovered.removeFirst()
-                        }
+                val kernel = phases[matched[matched.size / 2].first]
+                val afterPause = selectedPeakNs - prevPeak >= 3 * period
+                val expected = if (afterPause) kernel.repeatsRaise(prevPeak, selectedPeakNs, period)
+                    else !validateLatePeak || nowNs - selectedPeakNs <= LATE_REPORT_NS || kernel.swingsLike(prevPeak, selectedPeakNs, period)
+                if (!recoverTurnedGrip) {
+                    if (!expected) continue
+                } else if (afterPause || !expected || unmatched.isNotEmpty()) {
+                    val before = unmatched.lastOrNull()
+                    if (before != null && ((selectedPeakNs - before.peakNs).toDouble() / period !in RESUMED_RHYTHM ||
+                            !kernel.sameSwing(before.peakNs, selectedPeakNs, period))) unmatched.clear()
+                    val raise = expected || kernel.turnedRaise(prevPeak, selectedPeakNs, period)
+                    unmatched += Unmatched(selected.event, selectedPeakNs, raise)
+                    val raises = unmatched.takeLastWhile { it.raise }.size
+                    val counted = when {
+                        expected || raises >= RESUMED_RAISES -> raises
+                        unmatched.size >= RESUMED_OTHER_SWINGS -> unmatched.size
+                        else -> continue
                     }
-                } else unmatched.clear()
+                    val run = unmatched.takeLast(counted)
+                    unmatched.clear()
+                    if (run.size > 1) {
+                        // The held peaks were reps: hand them over now, in order, this one last.
+                        var from: Long = prevPeak
+                        for (held in run) {
+                            recovered += held.event.copy(startTimestampNs = from,
+                                durationMs = (held.peakNs - from) / 1_000_000L, cueDelayMs = 0L)
+                            if (from != prevPeak) {
+                                if (consensusIntervals.size >= RECENT_INTERVAL_WINDOW) consensusIntervals.removeFirst()
+                                consensusIntervals.addLast(held.peakNs - from)
+                            }
+                            from = held.peakNs
+                        }
+                        consensusSecondDelivered = true
+                        lastConsensusPeakNs = selectedPeakNs
+                        return recovered.removeFirst()
+                    }
+                }
             }
             val startNs = prevPeak ?: selected.event.startTimestampNs
             val durationMs = ((selectedPeakNs - startNs) / 1_000_000L).coerceAtLeast(0L)
@@ -413,20 +421,36 @@ class CycleAxisRepDetector(
         var oppositeNs: LongArray = LongArray(0)
     }
 
-    private fun repeatsRaise(previous: Long, peak: Long, period: Long): Boolean {
-        // Average around each peak to tolerate the phase offset of a few samples.
-        fun rotation(center: Long, radius: Long): DoubleArray {
-            val mean = DoubleArray(3)
-            var n = 0
-            for (i in count - 1 downTo 0) {
-                if (times[i] < center - radius) break
-                if (times[i] > center + radius) continue
-                for (axis in 0..2) mean[axis] += gyro[axis].data[i]
-                n++
-            }
-            if (n > 0) for (axis in 0..2) mean[axis] = mean[axis] / n
-            return mean
+    /** Mean rotation around [center]: tolerates the phase offset of a few samples. */
+    private fun rotation(center: Long, radius: Long): DoubleArray {
+        val mean = DoubleArray(3)
+        var n = 0
+        for (i in count - 1 downTo 0) {
+            if (times[i] < center - radius) break
+            if (times[i] > center + radius) continue
+            for (axis in 0..2) mean[axis] += gyro[axis].data[i]
+            n++
         }
+        if (n > 0) for (axis in 0..2) mean[axis] = mean[axis] / n
+        return mean
+    }
+
+    /**
+     * Around [peak] the wrist swings the way it did around the last counted one: within 35 degrees of that axis and at least
+     * half as fast. The strongest moment is compared, because a peak found late can sit half a swing off.
+     */
+    private fun swingsLike(previous: Long, peak: Long, period: Long): Boolean {
+        fun strongest(center: Long) = (-3..3).map { rotation(center + period * it / 10, period / 20) }.maxBy { v -> v.sumOf { it * it } }
+        val reference = strongest(previous)
+        val v = strongest(peak)
+        val power = reference.sumOf { it * it }
+        if (power < GYRO_AMPLITUDE_FLOOR * GYRO_AMPLITUDE_FLOOR) return true
+        val size = v.sumOf { it * it }
+        val along = (0..2).sumOf { reference[it] * v[it] }
+        return size >= 0.25 * power && along * along >= 0.67 * power * size
+    }
+
+    private fun repeatsRaise(previous: Long, peak: Long, period: Long): Boolean {
         val reference = rotation(previous, period / 10)
         fun projection(v: DoubleArray) = (0..2).sumOf { reference[it] * v[it] }
         val power = projection(reference)

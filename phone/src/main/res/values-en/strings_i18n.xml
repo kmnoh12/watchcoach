@@ -85,6 +85,7 @@
     <string name="cd_superset_unlink_pair">Unlink %1$s and %2$s</string>
     <string name="cd_workout_menu">Workout menu</string>
     <string name="col_done">Done</string>
+    <string name="col_previous">Last</string>
     <string name="col_reps">Reps</string>
     <string name="col_set">Set</string>
     <string name="col_time">Time</string>
@@ -145,6 +146,7 @@
     <string name="grip_underhand">Underhand</string>
     <string name="grip_wide">Wide</string>
     <string name="hold_time_unentered">Time not set</string>
+    <string name="home_continue">Resume</string>
     <string name="home_days_since_routine">days since last workout</string>
     <string name="home_free_workout">Quick workout</string>
     <string name="home_last_week">Last week</string>
@@ -152,8 +154,16 @@
     <string name="home_new_routine">New routine</string>
     <string name="home_next_week">Next week</string>
     <string name="home_no_record">No record</string>
+    <string name="home_paused_for">Paused · %1$s</string>
     <string name="home_prev_week">Previous week</string>
+    <string name="home_running_at">%1$s · set %2$d · exercise %3$d/%4$d</string>
+    <string name="home_running_for">In progress · %1$s</string>
+    <string name="home_start">Start</string>
     <string name="home_this_week">This week</string>
+    <string name="home_watch_cd">Watch: %1$s</string>
+    <string name="home_watch_off">Not connected</string>
+    <string name="home_watch_on">Connected</string>
+    <string name="home_watch_working">Working out</string>
     <string name="home_week_cd">%1$s %2$s</string>
     <string name="insight_faster">%1$d%% faster late</string>
     <string name="insight_slower">%1$d%% slower late</string>
@@ -496,6 +506,7 @@
     <string name="rest_keypad_hint_range">Seconds (0–%1$d)</string>
     <string name="rest_long">Long rest</string>
     <string name="rest_minus_10s">−10s</string>
+    <string name="rest_next_short">Next: %1$s · %2$s</string>
     <string name="rest_normal">Normal rest</string>
     <string name="rest_paused">Rest · paused</string>
     <string name="rest_plus_10s">+10s</string>
@@ -516,6 +527,7 @@
     <string name="result_avg_hr">Avg heart rate</string>
     <string name="result_best_set">Best set</string>
     <string name="result_body_comparison">Work sets by muscle · vs. last time per exercise</string>
+    <string name="result_body_picture">Muscles worked today</string>
     <string name="result_calories">Calories</string>
     <string name="result_camera_open_failed">Couldn\'t open camera</string>
     <string name="result_camera_permission">Camera permission needed. Allow it in app settings.</string>
@@ -555,6 +567,7 @@
     <string name="result_open_camera">Open camera</string>
     <string name="result_other_routine">Compared with another routine</string>
     <string name="result_photo">Take a workout photo</string>
+    <string name="result_photo_button">Workout photo</string>
     <string name="result_photo_exercise_sets">%1$s · %2$d sets</string>
     <string name="result_photo_hint">A mirror shot includes today\'s log</string>
     <string name="result_photo_save_failed">Couldn\'t save photo</string>
@@ -563,6 +576,7 @@
     <string name="result_pr_count">%1$d PRs</string>
     <string name="result_pr_mark">" PR"</string>
     <string name="result_previous">Before</string>
+    <string name="result_same_as_last">Same as last time</string>
     <string name="result_save_photo">Save to photos</string>
     <string name="result_saved">Saved</string>
     <string name="result_sets">Sets</string>
@@ -570,6 +584,7 @@
     <string name="result_share_failed">Couldn\'t open sharing app</string>
     <string name="result_share_opened">Share sheet opened</string>
     <string name="result_share_title">Share workout results</string>
+    <string name="result_since_last">vs. last time</string>
     <string name="result_take_share">Snap and share</string>
     <string name="result_tempo_faster">Speeding up</string>
     <string name="result_tempo_late">Late set %1$+d%%</string>
@@ -685,6 +700,9 @@
     <string name="stats_decrease">Down %1$s kg</string>
     <string name="stats_equal">Same</string>
     <string name="stats_fatigue">Muscle fatigue</string>
+    <string name="stats_fatigue_estimate">Estimate</string>
+    <string name="stats_fatigue_high">High</string>
+    <string name="stats_fatigue_low">Low</string>
     <string name="stats_future">in %1$s</string>
     <string name="stats_hours">%1$dh</string>
     <string name="stats_increase">Up %1$s kg</string>
@@ -810,6 +828,8 @@
     <string name="workout_add_first">Add exercises and sets first</string>
     <string name="workout_apply_choice_failed">Couldn\'t apply</string>
     <string name="workout_apply_choice_failed_state">Couldn\'t apply. Check the current state</string>
+    <string name="workout_auto_counting">Auto counting</string>
+    <string name="workout_auto_short">Auto</string>
     <string name="workout_check_watch">Check the watch connection.</string>
     <string name="workout_closed_session">The workout has ended. Start a new one.</string>
     <string name="workout_complete_all">Complete all sets</string>
@@ -835,6 +855,7 @@
     <string name="workout_last_line">Last: %1$s</string>
     <string name="workout_last_volume">Last %1$s%2$s</string>
     <string name="workout_load_last_sets">Load last sets</string>
+    <string name="workout_manual_log">Log by hand</string>
     <string name="workout_measure_side">Measure %1$s</string>
     <string name="workout_next_exercise">Next exercise</string>
     <string name="workout_next_line">Next: %1$s %2$s · %3$s%4$s</string>
@@ -859,6 +880,7 @@
     <string name="workout_set_rest_badge">%1$ds ⏱</string>
     <string name="workout_set_type">Set type</string>
     <string name="workout_skip_other_side">Skip %1$s</string>
+    <string name="workout_skip_rest_first">Skip the rest before checking off a set.</string>
     <string name="workout_start">Start</string>
     <string name="workout_stat_done_prefix">"Done "</string>
     <string name="workout_stat_target_prefix">"Target "</string>
@@ -930,6 +952,10 @@
     <plurals name="home_days_ago_unit">
         <item quantity="one">day ago</item>
         <item quantity="other">days ago</item>
+    </plurals>
+    <plurals name="home_rest_days">
+        <item quantity="one">%1$d day since this routine</item>
+        <item quantity="other">%1$d days since this routine</item>
     </plurals>
     <plurals name="home_week_count">
         <item quantity="one">%1$d workout</item>

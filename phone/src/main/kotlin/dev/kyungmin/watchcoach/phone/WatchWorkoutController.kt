@@ -16,7 +16,7 @@ class WatchWorkoutController(private val context: Context, private val send: (St
                 WorkoutWearingStore(context).beginSession(command.sessionId, wearing).getOrThrow()
             }
         }
-        val result = store.applyWatchControl(command, nowMs).getOrThrow()
+        val result = store.applyWatchControl(command, nowMs, WatchWorkoutControl.ageMs(payload)).getOrThrow()
         // A committed transition is replayable if transmission fails before its receipt is delivered.
         if (result.snapshot != null) {
             // A resume restarts the set like the phone's own resume (PhoneSessionController.setPaused).

@@ -65,26 +65,19 @@ fun CalibrationCameraScreen(
             val stacked = maxHeight - maxWidth * 4f / 3f >= SHEET_MIN_DP.dp
             // Largest whole 3:4 frame that fits; never wider than the screen.
             val frameWidth = minOf(maxWidth, maxHeight * 3f / 4f)
-            val fullWidth = maxWidth
-            val frame = @Composable { modifier: Modifier ->
-                Box(modifier.background(Color.Black)) {
-                    AndroidView({ preview }, Modifier.fillMaxSize())
-                    AndroidView({ overlay }, Modifier.fillMaxSize())
-                    TopBar(ui, exerciseName, back, openSaved)
-                }
+            val frameHeight = frameWidth * 4f / 3f
+            // One place for the camera views in both layouts: a fold or resize that switches layouts must not
+            // build a second holder for the same preview View. Stacked, frameWidth is the whole width.
+            Box(Modifier.align(Alignment.TopCenter).size(frameWidth, frameHeight).background(Color.Black)) {
+                AndroidView({ preview }, Modifier.fillMaxSize())
+                AndroidView({ overlay }, Modifier.fillMaxSize())
+                TopBar(ui, exerciseName, back, openSaved)
             }
-            if (stacked) {
-                Column(Modifier.fillMaxSize()) {
-                    frame(Modifier.size(fullWidth, fullWidth * 4f / 3f))
-                    Controls(ui, family, back, openWearingSettings, stop, retrySave, requestPermission, copyError,
-                        Modifier.fillMaxWidth().weight(1f).offset(y = (-8).dp).clip(KShape.Sheet).background(KColors.Surface))
-                }
-            } else {
-                frame(Modifier.align(Alignment.TopCenter).size(frameWidth, frameWidth * 4f / 3f))
-                Controls(ui, family, back, openWearingSettings, stop, retrySave, requestPermission, copyError,
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp)
-                        .clip(KShape.Panel).background(KColors.Surface.copy(alpha = 0.92f)))
-            }
+            Controls(ui, family, back, openWearingSettings, stop, retrySave, requestPermission, copyError,
+                if (stacked) Modifier.align(Alignment.TopCenter).offset(y = frameHeight - 8.dp).fillMaxWidth()
+                    .height(maxHeight - frameHeight).clip(KShape.Sheet).background(KColors.Surface)
+                else Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp)
+                    .clip(KShape.Panel).background(KColors.Surface.copy(alpha = 0.92f)))
         }
     }
 }

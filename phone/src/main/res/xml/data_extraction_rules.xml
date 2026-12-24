@@ -4,6 +4,8 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="workout-vitals.xml" />
+        <exclude domain="file" path="workout-heart-rate" />
+        <exclude domain="file" path="device-profile" />
         <exclude domain="file" path="captures" />
         <exclude domain="file" path="calibration-captures" />
         <!-- Names the recording in progress; without its folder it would block the next workout. -->

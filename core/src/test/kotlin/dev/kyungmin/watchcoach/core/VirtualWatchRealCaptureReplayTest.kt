@@ -24,6 +24,8 @@ import org.junit.jupiter.api.Test
  * 8. A target rep count applies what the watch does with each sample of a workout set, in the service's order: the
  *    set-end gate first (the replay stops where the set would close), then the detector, then the post-target guard.
  * 9. `-1` for a watch whose X axis points to the elbow (right wrist, [ForearmAxis]).
+ *
+ * External rotations run [ForearmRotationRepDetector], as on the watch and in [PhoneRepAnalyzer]; it takes no preparation.
  */
 class VirtualWatchRealCaptureReplayTest {
     @Test fun replayRealCapturesWithProductionDetector() {
@@ -43,6 +45,9 @@ class VirtualWatchRealCaptureReplayTest {
                 val variant = PrimeVariant.parse(prepare)
                 val profile = fields.getOrNull(6)?.takeIf { it.isNotBlank() }?.let { legacy.copy(id = it) } ?: legacy
                 val detector = ProfiledMotionRepDetector(profile, fields.getOrNull(8)?.toIntOrNull() ?: ForearmAxis.DEFAULT_HANDWARD_X)
+                val rotation = if (profile.signal == TrackingSignal.FOREARM_ROTATION) ForearmRotationRepDetector(profile) else null
+                fun ForearmRotationRepEvent.profiled() = ProfiledMotionRepEvent(startTimestampNs, turnaroundTimestampNs, endTimestampNs,
+                    durationMs, peakAngularVelocity, angularDisplacement, 0.0, confidence)
                 val countingStart = startText.toLongOrNull() ?: 0L
                 val text = StringBuilder("end_s\tturnaround_s\tstart_s\tduration_ms\temitted_s\tcue_delay_ms\n")
                 var started = false
@@ -60,8 +65,8 @@ class VirtualWatchRealCaptureReplayTest {
                 var ended = false
                 for (sample in counted) {
                     if (!started) {
-                        detector.beginCounting(); started = true
-                        if (variant != null) {
+                        detector.beginCounting(); rotation?.beginCounting(); started = true
+                        if (variant != null && rotation == null) {
                             val hold = preparationHold(profile, counted, variant.windowNs)
                             detector.prime(when {
                                 prepare == "wobble" -> wobble(hold.samples)
@@ -72,13 +77,14 @@ class VirtualWatchRealCaptureReplayTest {
                             holdInfo = " hold=${hold.samples.size} lead=${hold.leadSamples}"
                         }
                     }
-                    if (target != null && gate.shouldEnd(sample.timestampNs, detector.candidateStartNs, detector.maximumCycleNs,
-                            if (detector.rackSettled) 0L else SetEndGate.waitNs(reps, target, 3_000_000_000L), detector.lastMotionNs)) {
+                    if (target != null && gate.shouldEnd(sample.timestampNs,
+                            if (rotation != null) rotation.candidateStartNs else detector.candidateStartNs, detector.maximumCycleNs,
+                            if (detector.rackSettled) 0L else SetEndGate.waitNs(reps, target, 3_000_000_000L), rotation?.lastMotionNs ?: detector.lastMotionNs)) {
                         text.appendLine("#set_end\t${(sample.timestampNs - first) / 1e9}")
                         ended = true
                         break
                     }
-                    val event = detector.add(sample) ?: continue
+                    val event = (if (rotation != null) rotation.add(sample)?.profiled() else detector.add(sample)) ?: continue
                     val accepted = profile.family != MotionFamily.VERTICAL_PRESS_RETURN || VerticalRepAmplitude.accepts(event)
                     if (!accepted) continue
                     if (target != null) {
@@ -88,7 +94,7 @@ class VirtualWatchRealCaptureReplayTest {
                     emit(event, sample.timestampNs)
                 }
                 val lastNs = records.last().sample.timestampNs
-                if (!ended) detector.finishAll().forEach { emit(it, lastNs) }
+                if (!ended) (if (rotation != null) listOfNotNull(rotation.finish()?.profiled()) else detector.finishAll()).forEach { emit(it, lastNs) }
                 File(out).also { it.parentFile.mkdirs() }.writeText(text.toString())
                 val live = text.lines().count { it.isNotBlank() && !it.startsWith("#") } - 1
                 println("REAL $exercise ${File(path).parentFile.name} reps=$live last=${lastNs - first}$holdInfo")

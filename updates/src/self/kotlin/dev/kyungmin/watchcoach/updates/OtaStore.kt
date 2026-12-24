@@ -5,22 +5,6 @@ import org.json.JSONObject
 import java.io.File
 import java.util.UUID
 
-/** The install stages after a tap, local to one device. */
-object OtaStage {
-    const val NONE = ""
-    /** Waiting for the watch to take the install request before this phone is replaced. */
-    const val PEER = "PEER"
-    /** The staged session is being committed. */
-    const val COMMIT = "COMMIT"
-    /** The operating system is asking the user to confirm. */
-    const val OS = "OS"
-    /** Committed; the system is verifying and replacing the app. */
-    const val RUN = "RUN"
-}
-
-/** "This app was replaced by [to]" for the first screen after an update. */
-data class OtaNotice(val from: String, val to: String, val atMs: Long)
-
 /** One OTA transaction per app; never shares or replaces the workout command outbox. */
 class OtaStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("companion-ota", Context.MODE_PRIVATE)

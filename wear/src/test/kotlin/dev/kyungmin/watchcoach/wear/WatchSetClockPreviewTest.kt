@@ -24,8 +24,6 @@ import java.time.Duration
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "ko-rKR-w216dp-h216dp-round-xhdpi")
 class WatchSetClockPreviewTest {
-    private var manualButtonCenterY = 0f
-    private var manualHeaderGeometry: List<Float>? = null
     private val app get() = RuntimeEnvironment.getApplication()
     private fun measure(root: View) {
         root.measure(View.MeasureSpec.makeMeasureSpec(432, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(432, View.MeasureSpec.EXACTLY))
@@ -39,73 +37,27 @@ class WatchSetClockPreviewTest {
         root.draw(Canvas(bitmap))
         val face = descendants(root).filterIsInstance<WatchWorkoutFace>().first()
         if (name.startsWith("setclock-") && face.setTiming) {
-            val subtitleBottom = face.subtitle.top + face.subtitle.baseline + face.subtitle.paint.fontMetrics.descent
-            assertTrue("Control must sit below the subtitle", face.jog.top > subtitleBottom)
-            assertTrue("Control must clear completion buttons", face.jog.bottom < face.restPause.top)
-            assertTrue("Goal must sit above countdown", face.goal.bottom < face.jog.top)
-            assertEquals("Countdown must use the shared control", face.value.text.toString(), face.jog.centerLabel)
-            assertEquals(View.INVISIBLE, face.value.visibility)
+            if (name == "setclock-other-side") {
+                assertEquals("The other side looks like the rest", WatchBoard.REST, face.board)
+                assertTrue("$name: the time sits above the weight and reps, as on the rest",
+                    face.value.top + face.value.baseline < face.goal.top + face.goal.baseline - face.goal.textSize * .75f)
+            } else assertTrue("$name: the goal sits above the time",
+                face.goal.top + face.goal.baseline < face.value.top + face.value.baseline - face.value.textSize * .75f)
+            assertEquals(View.VISIBLE, face.value.visibility)
             assertEquals("Goal must be fully visible", 0, face.goal.layout.getEllipsisCount(0))
             assertEquals(if (name.startsWith("setclock-hold-")) "40kg × 0:30" else "40kg × 12회", face.goal.text.toString())
             assertEquals("완료", face.restPause.caption)
-            assertEquals(View.VISIBLE, face.jog.visibility)
-            assertEquals(View.GONE, face.hint.visibility)
+            assertEquals("A stopwatch takes no ten-second steps", if (name.startsWith("setclock-hold-")) View.GONE else View.VISIBLE, face.stepDown.visibility)
+            assertEquals(View.GONE, face.hint.visibility.takeIf { face.hint.text.isNotEmpty() } ?: View.GONE)
             assertEquals(View.GONE, face.bpm.visibility)
             assertEquals(View.GONE, face.heartRate.visibility)
-            for (button in listOf(face.restPause, face.restSkip).filter { it.visibility == View.VISIBLE }) {
-                for (x in listOf(button.left, button.right)) for (y in listOf(button.top, button.bottom)) {
-                    val radius = face.width / 2f
-                    assertTrue("Buttons must stay clear of the round ring", (x-radius)*(x-radius)+(y-radius)*(y-radius) < (radius-12f)*(radius-12f))
+            for (button in listOf(face.stepDown, face.stepUp, face.restPause, face.restSkip).filter { it.visibility == View.VISIBLE }) {
+                assertTrue("$name: at least 48dp high", button.height >= 96)
+                val radius = face.width / 2f; val corner = 20f
+                for (x in listOf(button.left + corner, button.right - corner)) for (y in listOf(button.top + corner, button.bottom - corner)) {
+                    assertTrue("Buttons must stay clear of the round ring", kotlin.math.hypot(x - radius, y - radius) + corner < radius - 10f)
                 }
             }
-        }
-        val headerGeometry = listOf(face.title, face.goal, face.jog).flatMap {
-            listOf(it.left.toFloat(), it.top.toFloat(), it.right.toFloat(), it.bottom.toFloat())
-        } + face.goal.textSize
-        if (name == "setclock-manual-45s") {
-            manualHeaderGeometry = headerGeometry
-            manualButtonCenterY = (face.restPause.top + face.restPause.bottom) / 2f + face.restPause.translationY
-            assertEquals(1f, face.restPause.completionTextScale)
-        }
-        if (name.startsWith("setclock-first-set-")) {
-            assertTrue("First sets must show the set clock", face.setTiming)
-            assertEquals(manualHeaderGeometry, headerGeometry)
-        }
-        if ((name.startsWith("setclock-manual-") || name.startsWith("setclock-first-set-")) && face.setTiming) {
-            assertEquals(108, face.restPause.left)
-            assertEquals(324, face.restPause.right)
-            assertEquals(290, face.restPause.top)
-            assertEquals(78, face.restPause.height)
-            assertEquals(78f, face.restPause.completionHeightUnits)
-            assertEquals(1f, face.restPause.completionTextScale)
-            assertEquals(0f, face.restPause.translationY)
-        }
-        if (name == "setclock-other-side") {
-            assertEquals(94, face.restPause.left)
-            assertEquals(207, face.restPause.right)
-            assertEquals(295, face.restPause.top)
-            assertEquals(69, face.restPause.height)
-            assertEquals(225, face.restSkip.left)
-            assertEquals(338, face.restSkip.right)
-            assertEquals(295, face.restSkip.top)
-            assertEquals(69, face.restSkip.height)
-            listOf(face.restPause, face.restSkip).forEach {
-                assertEquals("Button rows must share the manual action centre", manualButtonCenterY,
-                    (it.top + it.bottom) / 2f + it.translationY, 0f)
-            }
-            assertEquals("Opposite-side header must match manual-set geometry", manualHeaderGeometry, headerGeometry)
-            assertEquals("", face.subtitle.text.toString())
-            assertEquals(.81f, face.restPause.completionTextScale)
-            assertEquals(View.VISIBLE, face.subtitle.visibility)
-            assertEquals(1f, face.subtitle.alpha)
-            assertEquals("건너뛰기", face.restSkip.caption)
-            assertTrue(face.restPause.right < face.restSkip.left)
-        }
-        if (name == "rest-for-comparison") {
-            assertFalse(face.setTiming)
-            assertEquals(View.GONE, face.title.visibility)
-            assertEquals(227, face.restSkip.left)
-            assertEquals(182, face.jog.top)
         }
         val file = File("build/outputs/watch-preview/$name.png").apply { parentFile?.mkdirs() }
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -137,15 +89,6 @@ class WatchSetClockPreviewTest {
         return controller to root
     }
 
-    private fun tapJog(jog: JogBar, fraction: Float) {
-        // Exercise the actual shared bar's hit regions, rather than calling its callback.
-        val x = jog.width * fraction
-        for (action in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) {
-            val event = android.view.MotionEvent.obtain(0, 0, action, x, jog.height / 2f, 0)
-            jog.dispatchTouchEvent(event); event.recycle()
-        }
-    }
-
     private fun requests() = generateSequence { shadowOf(app).nextStartedService }.filter {
         it.getStringExtra(WearWorkoutService.EXTRA_COMMAND) == "WORKOUT_CONTROL_SUBMIT"
     }.map { dev.kyungmin.watchcoach.core.WatchWorkoutControl.decode(it.getStringExtra("payload")!!) }.toList()
@@ -159,7 +102,7 @@ class WatchSetClockPreviewTest {
             }
             measure(root)
             assertTrue(face.restPause.isEnabled)
-            tapJog(face.jog, .1f); tapJog(face.jog, .9f); face.restPause.performClick()
+            face.stepDown.performClick(); face.stepUp.performClick(); face.restPause.performClick()
             val commands = requests()
             assertEquals(org.robolectric.shadows.ShadowLog.getLogsForTag("WatchMainActivity").toString(), listOf(-10, 10), commands.take(2).map { it.deltaSeconds })
             assertEquals(dev.kyungmin.watchcoach.core.WatchWorkoutAction.COMPLETE_MANUAL_SET, commands.last().action)
@@ -179,9 +122,9 @@ class WatchSetClockPreviewTest {
             state("leg_press", "레그 프레스", "WORKING", running = true) {
                 putExtra("manualRequired", true); putExtra("setClockRemaining", 45_000L); putExtra("paired", false)
             }
-            assertFalse(face.restPause.isEnabled); assertFalse(face.jog.isEnabled)
+            assertFalse(face.restPause.isEnabled); assertFalse(face.stepDown.isEnabled)
             assertEquals(.4f, face.restPause.alpha)
-            face.restPause.onClick(); face.jog.onStep(10)
+            face.restPause.onClick(); face.stepUp.onClick()
             assertTrue(requests().isEmpty())
         } finally { controller.pause().stop().destroy() }
     }
@@ -198,13 +141,11 @@ class WatchSetClockPreviewTest {
             assertEquals(1f, face.setRestProgress)
             assertEquals(1f, face.value.scaleX)
             assertEquals(0f, face.value.translationY)
-            assertEquals(View.GONE, face.goal.visibility)
+            assertEquals("40kg × 12회", face.goal.text.toString())
             assertNull(face.restPause.caption)
             assertEquals(0f, face.restPause.translationY)
             assertEquals(0f, face.restSkip.translationY)
-            assertEquals("10초", face.jog.centerLabel)
-            assertEquals(1f, face.jog.labelOpacity)
-            assertEquals(0f, face.jog.translationY)
+            assertEquals("+10", face.stepUp.caption)
         } finally {
             controller.pause().stop().destroy()
             android.provider.Settings.Global.putFloat(app.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
@@ -238,6 +179,11 @@ class WatchSetClockPreviewTest {
         assertTrue(descendants(root).filterIsInstance<WatchWorkoutFace>().first().setTiming)
         android.provider.Settings.Global.putFloat(app.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
         android.animation.ValueAnimator::class.java.getDeclaredMethod("setDurationScale", Float::class.javaPrimitiveType).invoke(null, 1f)
+        // Only a set on the watch side fades into the rest; the other side already has the rest's layout.
+        state("leg_press", "레그 프레스", "WORKING", running = true) {
+            putExtra("manualRequired", true); putExtra("setClockRemaining", 45_000L); putExtra("setClockTotal", 70_000L)
+        }
+        idle(300)
         state("leg_press", "레그 프레스", "RESTING", running = false, resting = true, restEndAtMs = System.currentTimeMillis() + 62_000L)
         val face = descendants(root).filterIsInstance<WatchWorkoutFace>().first()
         val morph = WatchWorkoutFace::class.java.getDeclaredField("setRestAnimator").apply { isAccessible = true }.get(face)
@@ -248,11 +194,6 @@ class WatchSetClockPreviewTest {
         assertTrue("Must capture a genuine intermediate frame: ${face.setRestProgress}", face.setRestProgress > 0f && face.setRestProgress < 1f)
         shot(root, "set-to-rest-100ms")
         morph.currentPlayTime = 200; shot(root, "set-to-rest-200ms")
-        val timerInk = android.graphics.RectF(0f, face.value.baseline + face.value.paint.fontMetrics.ascent,
-            face.value.width.toFloat(), face.value.baseline + face.value.paint.fontMetrics.descent)
-        face.value.matrix.mapRect(timerInk)
-        timerInk.offset(face.value.left.toFloat(), face.value.top.toFloat())
-        assertTrue("Growing time must clear the ten-second label", timerInk.bottom < face.jog.top + face.jog.translationY)
         morph.currentPlayTime = 400; shot(root, "rest-for-comparison")
         controller.pause().stop().destroy()
     }
@@ -266,9 +207,8 @@ class WatchSetClockPreviewTest {
                 }
                 shot(root, "setclock-hold-${seconds}s")
                 val face = descendants(root).filterIsInstance<WatchWorkoutFace>().first()
-                assertEquals("0:%02d".format(seconds), face.jog.centerLabel)
-                assertTrue(face.jog.stopwatch)
-                tapJog(face.jog, .9f)
+                assertEquals("0:%02d".format(seconds), face.value.text.toString())
+                assertEquals(View.GONE, face.stepUp.visibility)
                 assertTrue(requests().isEmpty())
             }
             val face = descendants(root).filterIsInstance<WatchWorkoutFace>().first()

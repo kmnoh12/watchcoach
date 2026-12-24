@@ -70,8 +70,8 @@ class MuscleProgressTest {
         val prior = session(1, set(press, 50.0), set(fly, 100.0))
         val now = session(2, set(press, 50.0), set(press, 55.0), set(fly, 80.0), set(dip, null))
         val rows = compare(now, prior)
-        assertEquals("가슴 세트 2→4 · 강도 0% (2/3종목) · 새 종목 1개", rows.getValue("가슴").summaryLine(org.robolectric.RuntimeEnvironment.getApplication()))
-        assertEquals("어깨 세트 0.5→1.5 · 강도 +10% (1/2종목) · 새 종목 1개", rows.getValue("어깨").summaryLine(org.robolectric.RuntimeEnvironment.getApplication()))
+        assertEquals("가슴 세트 2→4 · 강도 0% · 새 종목 1개", rows.getValue("가슴").summaryLine(org.robolectric.RuntimeEnvironment.getApplication()))
+        assertEquals("어깨 세트 0.5→1.5 · 강도 +10% · 새 종목 1개", rows.getValue("어깨").summaryLine(org.robolectric.RuntimeEnvironment.getApplication()))
         // Triceps: 0.8 from the dip plus 0.5 from each of the two chest-press sets.
         assertEquals(1.8, rows.getValue("팔").sets, 0.001)
     }

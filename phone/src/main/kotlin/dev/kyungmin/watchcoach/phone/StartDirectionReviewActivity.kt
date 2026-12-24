@@ -82,8 +82,8 @@ class StartDirectionReviewActivity : ComponentActivity() {
                     text = lab("이 구간의 동작과 손목 방향을 직접 보고 확인했습니다", "I watched this range and confirmed the movement and wrist direction"); setTextColor(Color.WHITE) }
                 content.addView(witness)
                 content.addView(button(lab("직접 확인한 1구간으로 저장", "Save as one confirmed range")) {
-                    val from = start.text.toString().toDoubleOrNull()
-                    val until = end.text.toString().toDoubleOrNull()
+                    val from = LocaleFormat.parseDecimal(start.text.toString())
+                    val until = LocaleFormat.parseDecimal(end.text.toString())
                     val maximum = (info.lastNs - info.firstNs) / 1e9
                     if (!witness.isChecked || from == null || until == null || !from.isFinite() || !until.isFinite() ||
                         from < 0 || until > maximum || until - from < 2) {
@@ -122,7 +122,7 @@ class StartDirectionReviewActivity : ComponentActivity() {
                 .setMessage(lab("선택한 지정 방향의 관측 범위에 더할 여유각을 입력합니다. 검증된 기본 각도는 없으며 별도 자료로 통과 여부를 확인해야 합니다.", "Enter a margin added to the observed range. There's no validated default; check it with separate data."))
                 .setView(margin).setTapNegativeButton(lab("취소", "Cancel"), null).setTapPositiveButton(lab("후보 생성", "Build"), null).create()
             dialog.setOnShowListener { dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnTapClickListener {
-                val degrees = margin.text.toString().toDoubleOrNull()
+                val degrees = LocaleFormat.parseDecimal(margin.text.toString())
                 if (degrees == null || !degrees.isFinite() || degrees <= 0 || degrees >= 45) margin.error = lab("0보다 크고 45보다 작은 각도", "An angle above 0 and below 45")
                 else { dialog.dismiss(); load({ store.buildCandidate("direction-${UUID.randomUUID()}", 1, selected, Math.toRadians(degrees)).getOrThrow() }) { result ->
                     result.onSuccess { showCandidate(it.id, it.version) }.onFailure {

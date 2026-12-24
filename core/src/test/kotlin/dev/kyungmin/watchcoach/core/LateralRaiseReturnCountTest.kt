@@ -58,12 +58,12 @@ class LateralRaiseReturnCountTest {
         assertTrue(run(old, true) > 6)
     }
 
-    /** Pausing and taking the dumbbells back in a turned grip moves the swing to other watch axes; v26 then lost the rest. */
+    /** Pausing and taking the dumbbells back in a turned grip moves the swing to other watch axes; v26-v30 then lost the rest. */
     @Test fun aTurnedGripAfterAPauseKeepsCounting() {
         val profile = ExerciseTrackingProfiles.resolve("dumbbell_lateral_raise")
-        val v26 = DetectorCompatibility.forPhone(profile, DetectorCompatibility.announced - "turned-grip-raise")
-        assertEquals("cycle-axis-return-family-v26", v26.id)
-        fun run(p: ExerciseTrackingProfile, turn: Double, after: Int, wrist: Int): Int {
+        val v30 = DetectorCompatibility.forPhone(profile, DetectorCompatibility.announced - "turned-grip-raise")
+        assertEquals("cycle-axis-return-family-v30", v30.id)
+        fun run(p: ExerciseTrackingProfile, turn: Double, after: Int, wrist: Int, pause: Int = 330): Int {
             val detector = ProfiledMotionRepDetector(p, wrist)
             detector.beginCounting()
             var t = 1_000_000_000L
@@ -76,13 +76,16 @@ class LateralRaiseReturnCountTest {
             }
             repeat(50) { feed(0.0, 0.0) }
             repeat(6) { repeat(100) { feed(2 * sin(2 * PI * it / 100), 0.0) } }
-            repeat(330) { feed(0.0, turn) }
+            repeat(pause) { feed(0.0, turn) }
             repeat(after) { repeat(100) { feed(2 * sin(2 * PI * it / 100), turn) } }
             repeat(100) { feed(0.0, turn) }
             return count + detector.finishAll().size
         }
         for (wrist in listOf(1, -1)) for (turn in listOf(0.0, 45.0, 60.0, 90.0)) assertEquals(13, run(profile, turn, 7, wrist), "turned $turn")
-        assertTrue(run(v26, 60.0, 7, 1) <= 7, "v26 lost the rest of the set")
+        assertTrue(run(v30, 60.0, 7, 1) <= 7, "v30 lost the rest of the set")
+        // Turned without resting: the new swing is first found late, which v30 took for the quiet after the set.
+        println("turned at once: v30=${listOf(60.0, 90.0).map { run(v30, it, 7, 1, 50) }} now=${listOf(60.0, 90.0).map { run(profile, it, 7, 1, 50) }}")
+        for (wrist in listOf(1, -1)) for (turn in listOf(60.0, 90.0)) assertTrue(run(profile, turn, 7, wrist, 50) >= 12, "turned $turn at once")
         // One or two swings of something else are still not reps.
         assertEquals(6, run(profile, 60.0, 1, 1))
     }

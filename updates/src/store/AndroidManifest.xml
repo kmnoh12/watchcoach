@@ -1,0 +1,2 @@
+<!-- Store build (-PstoreBuild=true): no permissions and no components; the store updates the app. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />

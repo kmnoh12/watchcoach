@@ -1,0 +1,124 @@
+package dev.kyungmin.watchcoach.core
+
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/**
+ * How a set finishes (recorded sets of 2026-12-24, rebuilt synthetically): the bump of a landing weight must not hold the
+ * set open, putting the dumbbells down is not a press, and a raise is not found seconds later in the quiet after the last one.
+ */
+class SetFinishTest {
+    private class Motion(private val wrist: Int, private val pace: Double) {
+        val samples = mutableListOf<SensorSample>()
+        private var t = 1_000_000_000L
+        private var tilt = 0.0
+        val nowS: Double get() = (t - 1_000_000_000L) / 1e9
+
+        fun step(vertical: Double, roll: Double) {
+            tilt += roll * .02
+            val a = 9.80665 + vertical
+            samples += SensorSample(t, 0f, (a * sin(tilt)).toFloat() * wrist, (a * cos(tilt)).toFloat(), roll.toFloat(), 0f, 0f, 3)
+            t += 20_000_000L
+        }
+        fun still(seconds: Double) = repeat((seconds * 50).toInt()) { step(0.0, 0.0) }
+        fun stroke(seconds: Double, metres: Double, turn: Double) {
+            val s = seconds / pace
+            val n = (s * 50).toInt()
+            for (i in 0 until n) step(metres / 2 * (PI / s) * (PI / s) * cos(PI * i / n), turn * pace * sin(PI * i / n))
+        }
+        fun press() { stroke(1.0, .4, .5); stroke(1.2, -.4, -.5 / 1.2) }
+        /** From the top to the thighs: the forearm turns over. */
+        fun putDown() = stroke(1.4, -.8, PI * PI / 2 / 1.4)
+    }
+
+    private class Result(val reps: Int, val endS: Double?)
+
+    private fun run(exercise: String, version: String?, target: Int, samples: List<SensorSample>): Result {
+        val profile = ExerciseTrackingProfiles.resolve(exercise).let { if (version == null) it else it.copy(id = version) }
+        val detector = ProfiledMotionRepDetector(profile).apply { beginCounting() }
+        val gate = SetEndGate()
+        var reps = 0
+        for (s in samples) {
+            if (gate.shouldEnd(s.timestampNs, detector.candidateStartNs, detector.maximumCycleNs,
+                    SetEndGate.waitNs(reps, target, 3_000_000_000L), detector.lastMotionNs))
+                return Result(reps, (s.timestampNs - samples.first().timestampNs) / 1e9)
+            val event = detector.add(s) ?: continue
+            if (VerticalRepAmplitude.accepts(event) && gate.rep(event.endTimestampNs)) reps++
+        }
+        return Result(reps, null)
+    }
+
+    private fun variants(block: (Int, Double) -> Unit) { for (wrist in listOf(1, -1)) for (pace in listOf(.75, 1.0, 1.25)) block(wrist, pace) }
+
+    @Test fun aLandingBumpDoesNotKeepTheSetOpen() = variants { wrist, pace ->
+        if (pace > 1.0) return@variants // a perfectly sharp fast stop rebounds in the filter as much as a small press
+        val motion = Motion(wrist, pace)
+        motion.still(1.5)
+        repeat(8) { motion.press() }
+        motion.stroke(.5, .03, .3)
+        val stopped = motion.nowS
+        motion.still(12.0)
+        val old = run("machine_shoulder_press", "vertical-press-return-family-v3", 8, motion.samples)
+        val now = run("machine_shoulder_press", null, 8, motion.samples)
+        assertEquals(8, now.reps)
+        assertTrue(now.endS!! - stopped in 0.8..1.8, "pace $pace: closed ${now.endS - stopped} s after the stop, v3 ${old.endS?.minus(stopped)}")
+    }
+
+    @Test fun restingAtTheTopOfAnExtraPressEndsNoEarlierThanBefore() = variants { wrist, pace ->
+        val motion = Motion(wrist, pace)
+        motion.still(1.5)
+        repeat(9) { motion.press() }
+        motion.stroke(1.0, .4, .5); motion.still(2.5); motion.stroke(1.2, -.4, -.5 / 1.2)
+        motion.still(6.0)
+        val old = run("machine_shoulder_press", "vertical-press-return-family-v3", 9, motion.samples)
+        val now = run("machine_shoulder_press", null, 9, motion.samples)
+        assertEquals(old.reps, now.reps)
+        if (old.endS != null) assertTrue(now.endS!! >= old.endS, "pace $pace: ${old.endS} -> ${now.endS}")
+    }
+
+    @Test fun puttingTheDumbbellsDownIsNotAPress() = variants { wrist, pace ->
+        fun set(finish: Motion.() -> Unit) = Motion(wrist, pace).apply { still(1.5); repeat(8) { press() }; finish(); still(6.0) }.samples
+        fun reps(samples: List<SensorSample>, version: String? = null) = run("dumbbell_shoulder_press", version, 20, samples).reps
+        val held = set { stroke(1.0, .4, .5); still(1.6); putDown() }
+        // A slow press followed by a motionless hold already counts during the hold, in v3 too.
+        if (pace >= 1.0) assertEquals(8, reps(held), "held at the top, pace $pace")
+        val lifted = set { stroke(.5, .04, .2); putDown() }
+        assertEquals(8, reps(lifted), "lifted a little, pace $pace")
+        if (pace < 1.0) assertEquals(9, reps(lifted, "vertical-press-return-family-v3"), "v3, pace $pace")
+        val straight = set { stroke(1.0, .4, .5); putDown(); stroke(.6, .02, .4); stroke(.6, -.02, -.4) }
+        assertEquals(reps(straight, "vertical-press-return-family-v3"), reps(straight), "pressed and lowered in one go, pace $pace")
+        val paused = set { stroke(1.0, .4, .5); still(1.6); stroke(1.2, -.4, -.5 / 1.2) }
+        assertEquals(reps(paused, "vertical-press-return-family-v3"), reps(paused), "paused last rep, pace $pace")
+        assertEquals(9, reps(set { stroke(2.2, .4, .5 / 2.2); stroke(1.6, -.4, -.5 / 1.6) }), "slow last rep, pace $pace")
+    }
+
+    @Test fun theQuietAfterTheLastRaiseIsNotCountedLater() {
+        val profile = ExerciseTrackingProfiles.resolve("dumbbell_lateral_raise")
+        for (wrist in listOf(1, -1)) for (period in listOf(134, 100, 80)) {
+            fun reps(p: ExerciseTrackingProfile): Int {
+                val detector = ProfiledMotionRepDetector(p, wrist).apply { beginCounting() }
+                var t = 1_000_000_000L
+                var count = 0
+                fun feed(x: Double, y: Double) {
+                    if (detector.add(SensorSample(t, 0f, 0f, 9.80665f, x.toFloat() * wrist, y.toFloat(), 0f, 3)) != null) count++
+                    t += 20_000_000L
+                }
+                repeat(50) { feed(0.0, 0.0) }
+                repeat(10) { repeat(period) { feed(0.0, 2 * sin(2 * PI * it / period)) } }
+                repeat(period * 3 / 10) { feed(0.0, 0.0) }
+                repeat(20) { feed(5 * sin(PI * it / 20), 0.0) } // a twist while taking a new grip
+                repeat(300) { feed(0.0, 0.0) }
+                // Putting the dumbbells away. Five steady swings in a row would be read as the set going on (v32).
+                repeat(4) { repeat(110) { feed(3 * sin(2 * PI * it / 110), 0.0) } }
+                repeat(100) { feed(0.0, 0.0) }
+                return count
+            }
+            println("late raise period=$period v26=${reps(profile.copy(id = "cycle-axis-return-family-v26"))} now=${reps(profile)}")
+            assertEquals(10, reps(profile), "period $period")
+        }
+    }
+}

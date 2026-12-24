@@ -25,16 +25,20 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
     /** Text sizes live on the 432-unit design grid (in the old sp numbers) and scale with the screen, not the user's density. */
     private val designSp = HashMap<TextView, Float>()
     fun size(view: TextView, sp: Float) { designSp[view] = sp; applyTextSize(view) }
+    /** A shrinking line never gets smaller than this many design units; it ends in an ellipsis instead. */
+    var subtitleFloor = 0f
     private fun applyTextSize(view: TextView) {
         val sp = designSp[view] ?: return
         val scale = minOf(width, height) / 432f
         if (scale <= 0f) { view.textSize = sp; return }
         var px = sp * 2f * scale
-        val box = positions[view]?.width()?.times(scale)
+        // On a board the fit keeps 2 px to spare: the laid-out box is whole pixels, up to 1 px narrower than the design one.
+        val box = positions[view]?.width()?.times(scale)?.minus(if (board == WatchBoard.NONE) 0f else 2f)
         if (view in fitting && box != null && box > 0f) {
             view.paint.textSize = px
             val wanted = android.text.Layout.getDesiredWidth(view.text, view.paint)
             if (wanted > box) px *= box / wanted * .98f
+            if (view === subtitle) px = maxOf(px, subtitleFloor * scale)
         }
         view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px)
     }
@@ -44,10 +48,18 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
     val title = label(17f, WHITE, 63, 74, 369, 110, true).apply { maxLines = 1 }
     val subtitle = label(11f, MUTED, 52, 72, 380, 142)
     val goal = label(25f, WHITE, 40, 116, 392, 184, true).apply { visibility = GONE }
-    val jog = JogBar(context).also { positions[it] = android.graphics.Rect(48, 182, 384, 262); addView(it, LayoutParams(1, 1)); it.visibility = GONE }
-    /** Design 4a: the left button is "정지" (and "계속" while the rest is paused), the right one skips the rest. */
-    val restPause = RestPill(context, false).also { positions[it] = android.graphics.Rect(67, 280, 205, 350); addView(it, LayoutParams(1, 1)); it.visibility = GONE }
-    val restSkip = RestPill(context, true).also { positions[it] = android.graphics.Rect(227, 280, 365, 350); addView(it, LayoutParams(1, 1)); it.visibility = GONE }
+    /** The round-screen board (rest, other side, timed and manual sets) is placed by [layoutBoard] in WatchBoard.kt. */
+    var board = WatchBoard.NONE
+    /** A rest leading to another exercise: a notice gets its own line instead of taking the name's. */
+    var keepSubtitle = false
+    /** Board colour: yellow while the watch is not measuring, sage for a set done on the watch side. */
+    var boardColor = 0
+    /** −10 / +10 on a rest or a timed set, − / + on a manual set. */
+    val stepDown = RestPill(context, false).also { positions[it] = android.graphics.Rect(40, 194, 212, 290); addView(it, LayoutParams(1, 1)); it.visibility = GONE }
+    val stepUp = RestPill(context, false).also { positions[it] = android.graphics.Rect(220, 194, 392, 290); addView(it, LayoutParams(1, 1)); it.visibility = GONE }
+    /** The left button is "정지" (and "계속" while the rest is paused), the right one skips the rest. */
+    val restPause = RestPill(context, false).also { positions[it] = android.graphics.Rect(97, 296, 193, 392); addView(it, LayoutParams(1, 1)); it.visibility = GONE }
+    val restSkip = RestPill(context, true).also { positions[it] = android.graphics.Rect(201, 296, 335, 392); addView(it, LayoutParams(1, 1)); it.visibility = GONE }
     val chevronUp = ChevronView(context, true).also { positions[it] = android.graphics.Rect(199, 14, 233, 31); addView(it, LayoutParams(1, 1)); it.visibility = GONE }
     val chevronDown = ChevronView(context, false).also { positions[it] = android.graphics.Rect(199, 398, 233, 415); addView(it, LayoutParams(1, 1)); it.visibility = GONE }
     val valueGhost = label(88f, SAGE, 50, 140, 270, 320, false).apply { alpha = 0f; isClickable = false; importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
@@ -71,6 +83,7 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
         baselines[clock] = 63.9f; baselines[title] = 100.6f; baselines[subtitle] = 134.5f
         baselines[hint] = 392f
         fitting += listOf(goal, value, valueGhost, hint, subtitle)
+        listOf(stepDown, stepUp, restPause, restSkip).forEach { it.faceUnits = true }
     }
     var showDivider = true
     init { setBackgroundColor(Color.BLACK); setWillNotDraw(false) }
@@ -82,11 +95,11 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
             addView(this, LayoutParams(1, 1)); positions[this] = android.graphics.Rect(left, top, right, bottom)
             designSp[this] = sp
         }
-    private fun place(view: View, l: Int, t: Int, r: Int, b: Int) {
+    internal fun place(view: View, l: Int, t: Int, r: Int, b: Int) {
         val rect = android.graphics.Rect(l, t, r, b)
         if (positions[view] != rect) { positions[view] = rect; requestLayout() }
     }
-    private fun baseline(view: TextView, line: Float?) {
+    internal fun baseline(view: TextView, line: Float?) {
         if (baselines[view] == line) return
         if (line == null) baselines.remove(view) else baselines[view] = line
         requestLayout()
@@ -129,7 +142,7 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
         }
         applyRestMorph()
     }
-    private var setControlCenterY = 230f
+    private var morphFrom = 0
     private var outgoing: android.graphics.Bitmap? = null
     private var setRestAnimator: android.animation.ValueAnimator? = null
     var setRestProgress = 1f
@@ -138,8 +151,8 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
     fun prepareSetRestMorph() {
         clearSetRestMorph()
         if (Moment.reducedMotion(context) || width == 0 || height == 0) return
-        setControlCenterY = (jog.top + jog.bottom) / 2f * 432f / minOf(width, height)
-        val hidden = listOf(clock, value, valueGhost, jog, chevronUp, chevronDown)
+        morphFrom = value.currentTextColor
+        val hidden = listOf(clock, value, valueGhost, stepDown, stepUp, chevronUp, chevronDown)
         val visibilities = hidden.map { it.visibility }
         hidden.forEach { it.visibility = INVISIBLE }
         try {
@@ -185,10 +198,7 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
         try { return super.drawChild(canvas, child, drawingTime) } finally { canvas.restoreToCount(saved) }
     }
 
-    /**
-     * 0 while the rest runs, 1 once it is paused (design 4-1). The time shrinks to 85 % and turns white, the
-     * "정지" button becomes the yellow "계속", the label fades in, the ten-second bar dims and the heart arrow goes.
-     */
+    /** 0 while the rest runs, 1 once it is paused: the time shrinks to 85 % and turns white, "정지" becomes the yellow "계속". */
     var setTiming = false
     var restMorph = 0f
         set(value) {
@@ -198,48 +208,29 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
             applyRestMorph()
         }
 
-    /** Puts the rest screen into the state [restMorph] describes; the pivots follow the line box of the time (centre 216, 126). */
+    /** Puts the board into the state [restMorph] and the set-to-rest fade describe. */
     fun applyRestMorph() {
-        if (mode != 2) return
-        if (setTiming) {
-            listOf(value, valueGhost).forEach { it.setTextColor(SAGE); it.scaleX = 1f; it.scaleY = 1f; it.translationY = 0f }
-            subtitle.alpha = 1f; subtitle.translationY = 0f
-            restPause.resume = 0f; chevronDown.alpha = 1f
-            jog.labelOpacity = 1f; jog.translationY = 0f
-            return
-        }
-        val p = if (setTiming) 0f else restMorph
-        val side = minOf(width, height); val scale = side / 432f
-        val offsetX = (width - side) / 2f; val offsetY = (height - side) / 2f
+        if (board != WatchBoard.REST && board != WatchBoard.TIMED) return
+        val p = if (board == WatchBoard.REST) restMorph else 0f
+        val t = setRestProgress
         val shrink = 1f - .148f * p
         listOf(value, valueGhost).forEach {
-            it.setTextColor(blend(if (setTiming) SAGE else YELLOW, WHITE, p))
-            it.scaleX = shrink; it.scaleY = shrink; it.translationY = 12f * scale * p
-            if (it.width > 0) { it.pivotX = offsetX + 216f * scale - it.left; it.pivotY = offsetY + 126f * scale - it.top }
+            val color = blend(boardColor, WHITE, p)
+            it.setTextColor(if (t < 1f) blend(morphFrom, color, t) else color)
+            it.scaleX = shrink; it.scaleY = shrink
+            if (it.width > 0) { it.pivotX = it.width / 2f; it.pivotY = it.height / 2f }
         }
-        subtitle.alpha = if (setTiming) 1f else p; subtitle.translationY = if (setTiming) 0f else 6f * scale * (1f - p)
-        jog.alpha = 1f - .65f * p; jog.isEnabled = true // dimmed when paused, never switched off
-        jog.translationY = 0f; jog.labelOpacity = 1f
         chevronDown.alpha = 1f - p
         restPause.resume = p
-        if (setRestProgress < 1f) {
-            val t = setRestProgress
-            value.scaleX = (18f / 54f + (1f - 18f / 54f) * t) * shrink
-            value.scaleY = value.scaleX
-            value.translationY += (setControlCenterY - 126f) * scale * (1f - (t * 2f).coerceAtMost(1f))
-            value.setTextColor(blend(SAGE, YELLOW, t))
-            jog.translationY = (setControlCenterY - 222f) * scale * (1f - t)
-            jog.labelOpacity = ((t - .25f) / .5f).coerceIn(0f, 1f)
+        if (t < 1f) listOf(stepDown, stepUp, restPause, restSkip).forEach {
+            it.alpha = (if (it.isEnabled) 1f else .4f) * ((t - .45f) / .55f).coerceIn(0f, 1f)
         }
-        listOf(restPause, restSkip).forEach { it.alpha = (if (it.isEnabled) 1f else .4f) * ((setRestProgress - .45f) / .55f).coerceIn(0f, 1f) }
     }
 
-    /** Back to the plain state when the screen is not the rest screen. */
+    /** Back to the plain state when the screen is not a board. */
     private fun resetRestMorph() {
         restMorph = 0f
         listOf(value, valueGhost).forEach { it.scaleX = 1f; it.scaleY = 1f; it.translationY = 0f }
-        subtitle.alpha = 1f; subtitle.translationY = 0f
-        jog.alpha = 1f; jog.isEnabled = true
         chevronDown.alpha = 1f
         restPause.resume = 0f
     }
@@ -254,40 +245,19 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
     fun primary(mode: Int) {
         this.mode = mode
         when (mode) {
-            // Design 4a: a 108-unit bold time whose line box starts at 72, so the baseline is 72 + 0.841 x 108.
-            2 -> listOf(value, valueGhost).forEach {
-                place(it, 146, 196, 286, 264)
-                if (!setTiming) place(it, 44, 64, 388, 200)
-                baseline(it, if (setTiming) null else 162.8f)
-                it.letterSpacing = -3f / 108f; it.typeface = Typeface.DEFAULT_BOLD
-            }
             1 -> listOf(value, valueGhost).forEach { place(it, 44, 120, 388, 300); baseline(it, null); it.letterSpacing = 0f; it.typeface = medium }
-            else -> listOf(value, valueGhost).forEach { it.letterSpacing = -4f / 176f; it.typeface = medium }
+            0 -> listOf(value, valueGhost).forEach { it.letterSpacing = -4f / 176f; it.typeface = medium }
         }
-        // The rest label ("휴식 · 일시정지") has its line box at 70 with a 22-unit size.
-        baseline(subtitle, if (mode == 2 && !setTiming) 88.5f else 134.5f)
-        place(jog, 48, if (setTiming) 190 else 182, 384, if (setTiming) 270 else 262)
-        if (mode != 2) resetRestMorph()
-    }
-
-    /** Timed manual sets have one wide completion action; the opposite arm adds a separate skip. */
-    fun oppositeSideLayout(otherSide: Boolean) {
-        listOf(restPause, restSkip).forEach { it.translationY = 0f }
-        if (setTiming) {
-            place(goal, 40, 116, 392, 184)
-            place(jog, 48, 190, 384, 270)
-            val buttonBottom = if (otherSide) 364 else 368
-            restPause.completionHeightUnits = if (otherSide) 69f else 78f
-            restPause.completionTextScale = if (otherSide) .81f else 1f
-            place(restPause, if (otherSide) 94 else 108, if (otherSide) 295 else 290, if (otherSide) 207 else 324, buttonBottom)
-            place(restSkip, 225, 295, 338, buttonBottom)
-            // Keep the 69-unit buttons centred at y=329, matching the 78-unit manual action.
-            if (otherSide) listOf(restPause, restSkip).forEach { it.translationY = -.5f * minOf(width, height) / 432f }
-            return
+        if (mode != 2) {
+            resetRestMorph()
+            // Leaving a board: everything it moved goes back to the measuring and home positions.
+            place(clock, 116, 42, 316, 72); baseline(clock, 63.9f)
+            place(title, 63, 74, 369, 110); baseline(title, 100.6f)
+            place(subtitle, 52, 72, 380, 142); baseline(subtitle, 134.5f); subtitle.isClickable = false; subtitleFloor = 0f
+            place(goal, 40, 116, 392, 184); baseline(goal, null); size(goal, 25f); goal.setTextColor(WHITE); goal.typeface = Typeface.DEFAULT_BOLD
+            size(clock, 13f); size(target, 15f); size(hint, 11f); size(subtitle, 11f); size(heartRate, 18.7f); size(bpm, 10f)
+            place(chevronUp, 199, 14, 233, 31); place(chevronDown, 199, 398, 233, 415)
         }
-        place(restPause, 67, 280, 205, 350)
-        if (otherSide) place(restSkip, 96, 280, 336, 350)
-        else place(restSkip, 227, 280, 365, 350)
     }
 
     /**

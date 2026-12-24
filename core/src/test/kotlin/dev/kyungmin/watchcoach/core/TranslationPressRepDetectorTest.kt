@@ -124,7 +124,7 @@ class TranslationPressRepDetectorTest {
     @Test fun translationProfileKeepsItsOwnAlgorithmIdAndBounds() {
         val profile = ExerciseTrackingProfiles.resolve("flat_bench")
         assertEquals(MotionFamily.TRANSLATION_PRESS_RETURN, profile.family)
-        assertEquals("translation-press-return-family-v9", profile.id)
+        assertEquals(MotionFamily.TRANSLATION_PRESS_RETURN.sharedAlgorithmId, profile.id)
         assertTrue(profile.maximumLobeMs >= 4_000L)
         assertTrue(TranslationPressRepDetector.MIN_TOTAL_DISPLACEMENT >= 0.20)
     }

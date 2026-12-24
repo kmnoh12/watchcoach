@@ -80,6 +80,7 @@ import dev.kyungmin.watchcoach.phone.ui.RecentLogUi
 import dev.kyungmin.watchcoach.phone.ui.HomeActions
 import dev.kyungmin.watchcoach.phone.ui.HomeUi
 import dev.kyungmin.watchcoach.phone.ui.RoutineRowUi2
+import dev.kyungmin.watchcoach.phone.ui.RunningNow
 import dev.kyungmin.watchcoach.phone.ui.HomeScreen
 import dev.kyungmin.watchcoach.phone.ui.Motion
 import dev.kyungmin.watchcoach.phone.ui.MenuActions
@@ -726,6 +727,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         otaCoordinator.attach(this)
+        refreshHomeWatch()
     }
 
     override fun onTrimMemory(level: Int) {
@@ -805,7 +807,9 @@ class MainActivity : ComponentActivity() {
         val runningUi = running?.let { workout ->
             val current = workout.routine.exercises.getOrNull(workout.exerciseIndex)
             val detail = current?.let { countText(R.plurals.routine_running_detail, it.sets.workSetCount(), DisplayLabels.exerciseName(this, it.exercise), it.sets.completedWorkSetCount(), it.sets.workSetCount()) }.orEmpty()
-            RunningUi(DisplayLabels.title(this, workout.routine.name), detail, workout.paused) { workoutElapsedSeconds(workout) }
+            val now = current?.let { RunningNow(DisplayLabels.exerciseName(this, it.exercise), (it.sets.completedWorkSetCount() + 1).coerceAtMost(it.sets.workSetCount()),
+                workout.exerciseIndex + 1, workout.routine.exercises.size) }
+            RunningUi(DisplayLabels.title(this, workout.routine.name), detail, workout.paused, now) { workoutElapsedSeconds(workout) }
         }
         val today = LocalDate.now()
         val rows = routines.map { RoutineRowUi2(it, it.daysSincePerformed(today)) }
@@ -843,8 +847,9 @@ class MainActivity : ComponentActivity() {
             },
         )
         val home = ComposeView(this).apply {
-            setContent { HomeScreen(homeUi, runningUi, actions) }
+            setContent { HomeScreen(homeUi, runningUi, actions, homeWatch) }
         }
+        refreshHomeWatch()
         showScaffold(home, null, RootTab.HOME)
     }
 
@@ -1229,7 +1234,7 @@ class MainActivity : ComponentActivity() {
     /** The saved session behind a record row; pre-session logs fall back to that day's session. */
     private fun recordEvidence(record: WorkoutRecord): FinishedWorkoutStore.Evidence? {
         val store = FinishedWorkoutStore(this)
-        record.sessionId?.let { id -> store.evidenceForSessions(setOf(id)).singleOrNull()?.let { return it } }
+        record.sessionId?.let { id -> return store.evidenceForSessions(setOf(id)).singleOrNull() }
         val day = runCatching { LocalDate.parse(record.date).toEpochDay() }.getOrNull() ?: return null
         val candidates = store.allEvidence().filter {
             Instant.ofEpochMilli(it.snapshot.startedAtMs).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay() == day
@@ -1341,7 +1346,7 @@ class MainActivity : ComponentActivity() {
             listOfNotNull(RecordEditRow(
                 it.exerciseIndex, it.setIndex, DisplayLabels.exerciseName(this, it.exerciseId, it.exerciseName.ifBlank { it.exerciseId }), getString(R.string.set_number_label, (it.setIndex + 1).toString()),
                 showsWeight = it.weightKg != null,
-                weight = it.weightKg?.let { kg -> recordEditWeightText(kg, rowPounds(it.exerciseId)) }.orEmpty(),
+                weight = it.weightKg?.let { kg -> LocaleFormat.localizeDecimalString(recordEditWeightText(kg, rowPounds(it.exerciseId)), LocaleFormat.activeLocale(this)) }.orEmpty(),
                 reps = it.performedReps?.toString().orEmpty(),
                 usePounds = rowPounds(it.exerciseId),
             ), otherSideEditRow(it, getString(R.string.one_side_other), DisplayLabels.exerciseName(this, it.exerciseId, it.exerciseName.ifBlank { it.exerciseId })))
@@ -1356,7 +1361,9 @@ class MainActivity : ComponentActivity() {
                 }
                 dismiss()
                 if (edits.isEmpty()) return@RecordEditSheet
-                if (FinishedWorkoutStore(this).editSets(evidence.snapshot.sessionId, edits)) {
+                val saved = runCatching { FinishedWorkoutStore(this).editSets(evidence.snapshot.sessionId, edits) }
+                    .onFailure { Log.w(EVENT_TAG, "record edit cleanup deferred", it) }.getOrDefault(false)
+                if (saved) {
                     historyCache = null
                     Toast.makeText(this, getString(R.string.record_edit_done), Toast.LENGTH_SHORT).show()
                     afterChange()
@@ -1367,34 +1374,66 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /**
-     * Removes one record and everything that points at it; false when nothing could be removed. The removed session's
-     * routine and day go into [removedDays] so [afterRecordsDeleted] can move that routine's "N일 전" back.
-     */
-    private fun deleteRecordNow(record: WorkoutRecord, removedDays: MutableMap<String, MutableSet<Long>>): Boolean {
-        val sessionId = record.sessionId ?: recordEvidence(record)?.snapshot?.sessionId
-        val evidence = sessionId?.let { id -> runCatching { FinishedWorkoutStore(this).evidenceForSessions(setOf(id)).singleOrNull() }.getOrNull() }
-        val removed = if (sessionId != null)
-            // A row without its own id was matched by day and title; the record goes as before, its other data is not guessed at.
-            // A session that is still open is still collecting, so its data stays too.
-            FinishedWorkoutStore(this).delete(sessionId, withData = record.sessionId != null && activeWorkout?.sessionId != sessionId)
-        else runCatching {
-            // Logs from before sessions were stored: remove the matching row only.
-            val day = LocalDate.parse(record.date).toEpochDay()
-            workoutLogStore.remove { it.sessionId == null && it.epochDay == day && it.title == record.title && it.minutes == record.minutes && it.sets == record.sets }
-        }.isSuccess
-        if (removed) {
-            if (sessionId != null && lastWorkoutResult?.sessionId == sessionId) {
+    private data class RecordDeletion(val sessionIds: Set<String>, val days: Map<String, Set<Long>>, val failed: Int)
+
+    private fun deleteRecordsNow(records: List<WorkoutRecord>, activeSessionId: String?): RecordDeletion {
+        val store = FinishedWorkoutStore(this)
+        val days = mutableMapOf<String, MutableSet<Long>>()
+        var failed = 0
+        val sessions = linkedMapOf<String, Boolean>()
+        val legacy = records.filter { record ->
+            val sessionId = record.sessionId ?: recordEvidence(record)?.snapshot?.sessionId
+            if (sessionId == null) true else {
+                val withData = record.sessionId != null && activeSessionId != sessionId
+                sessions[sessionId] = sessions[sessionId] == true || withData
+                false
+            }
+        }
+        val evidence = store.evidenceForSessions(sessions.keys)
+        if (!store.deleteAll(sessions)) failed += records.size - legacy.size
+        val removed = sessions.keys.filterNot(store::has).toSet()
+        if (legacy.isNotEmpty()) {
+            val rows = legacy.mapNotNull { record ->
+                val day = runCatching { LocalDate.parse(record.date).toEpochDay() }.getOrNull()
+                day?.let { Triple(it, record.title, record.minutes to record.sets) }
+            }.toSet()
+            val invalidRows = legacy.count { runCatching { LocalDate.parse(it.date) }.isFailure }
+            failed += invalidRows
+            if (rows.isNotEmpty() && runCatching {
+                workoutLogStore.remove { it.sessionId == null && Triple(it.epochDay, it.title, it.minutes to it.sets) in rows }
+            }.isFailure) failed += legacy.size - invalidRows
+        }
+        evidence.filter { it.snapshot.sessionId in removed }.forEach {
+            val day = it.epochDay ?: Instant.ofEpochMilli(it.snapshot.startedAtMs).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
+            days.getOrPut(it.snapshot.routineId) { mutableSetOf() } += day
+        }
+        return RecordDeletion(removed, days, failed)
+    }
+
+    private fun deleteConfirmedRecords(records: List<WorkoutRecord>, single: Boolean, afterChange: () -> Unit) {
+        val activeSessionId = activeWorkout?.sessionId
+        lifecycleScope.launch {
+            val outcome = withContext(Dispatchers.IO) {
+                runCatching { deleteRecordsNow(records, activeSessionId) }
+                    .onFailure { Log.w(EVENT_TAG, "record delete cleanup deferred", it) }
+                    .getOrElse { RecordDeletion(emptySet(), emptyMap(), records.size) }
+            }
+            if (lastWorkoutResult?.sessionId in outcome.sessionIds) {
                 lastWorkoutResult = null
                 getSharedPreferences("workout_results", MODE_PRIVATE).edit().remove("last").apply()
             }
             historyCache = null
-            evidence?.let {
-                val day = it.epochDay ?: Instant.ofEpochMilli(it.snapshot.startedAtMs).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
-                removedDays.getOrPut(it.snapshot.routineId) { mutableSetOf() } += day
+            afterRecordsDeleted(outcome.days)
+            val message = if (single) {
+                getString(if (outcome.failed == 0) R.string.record_delete_done else R.string.record_delete_failed)
+            } else if (outcome.failed == 0) {
+                getString(R.string.record_delete_some_done, records.size)
+            } else {
+                getString(R.string.record_delete_some_failed, outcome.failed)
             }
+            Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
+            afterChange()
         }
-        return removed
     }
 
     /**
@@ -1434,11 +1473,7 @@ class MainActivity : ComponentActivity() {
                 positive = getString(R.string.action_delete),
                 dismiss = dismiss,
             ) {
-                val removedDays = mutableMapOf<String, MutableSet<Long>>()
-                val failed = records.count { !deleteRecordNow(it, removedDays) }
-                afterRecordsDeleted(removedDays)
-                Toast.makeText(this, if (failed == 0) getString(R.string.record_delete_some_done, records.size) else getString(R.string.record_delete_some_failed, failed), Toast.LENGTH_SHORT).show()
-                afterChange()
+                deleteConfirmedRecords(records, single = false, afterChange)
             }
         }
     }
@@ -1452,14 +1487,7 @@ class MainActivity : ComponentActivity() {
                 positive = getString(R.string.action_delete),
                 dismiss = dismiss,
             ) {
-                val removedDays = mutableMapOf<String, MutableSet<Long>>()
-                if (deleteRecordNow(record, removedDays)) {
-                    afterRecordsDeleted(removedDays)
-                    Toast.makeText(this, getString(R.string.record_delete_done), Toast.LENGTH_SHORT).show()
-                    afterChange()
-                } else {
-                    Toast.makeText(this, getString(R.string.record_delete_failed), Toast.LENGTH_SHORT).show()
-                }
+                deleteConfirmedRecords(listOf(record), single = true, afterChange)
             }
         }
     }
@@ -1772,6 +1800,7 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, getString(R.string.workout_wearing_load_failed), Toast.LENGTH_LONG).show()
             return
         }
+        val previewPounds = previewWorkout?.takeIf { it.routine === routine }?.poundExercises.orEmpty().toSet()
         previewWorkout = null
         val safeExerciseIndex = startExerciseIndex.coerceIn(
             0,
@@ -1794,6 +1823,10 @@ class MainActivity : ComponentActivity() {
         WorkoutWearingStore(this).beginSession(workout.sessionId, wearing).onFailure {
             Toast.makeText(this, getString(R.string.workout_wearing_save_failed), Toast.LENGTH_LONG).show()
             return
+        }
+        if (previewPounds.isNotEmpty()) {
+            workout.poundExercises += previewPounds
+            runCatching { WorkoutUnitStore(this).save(workout.sessionId, workout.poundExercises) }
         }
         activeWorkout = workout
         // Time to get to the machine. Starting by checking off a set needs none: that set is already done.
@@ -1872,7 +1905,11 @@ class MainActivity : ComponentActivity() {
     private fun showActiveWorkout(preview: ActiveWorkout? = null, forceRebuild: Boolean = false) {
         if (preview != null) previewWorkout = preview
         val workout = activeWorkout ?: previewWorkout ?: return showHome()
-        if (workout.exerciseIndex >= workout.routine.exercises.size) return
+        if (workout.exerciseIndex >= workout.routine.exercises.size) {
+            // Its last rest ran out while another screen was up: opening it closes it.
+            if (activeWorkout === workout) finishWorkout()
+            return
+        }
         val reuse = currentScreen == Screen.ACTIVE &&
             workoutComposeView?.parent === root &&
             workoutComposeWorkout === workout
@@ -2060,7 +2097,7 @@ class MainActivity : ComponentActivity() {
         lastCompletedLiveKey = snapshot.lastCompletedSetKey
         askOtherSide(snapshot)
         if (snapshot.exerciseIndex >= workout.routine.exercises.size &&
-            currentScreen in setOf(Screen.ACTIVE, Screen.REST)) {
+            (currentScreen in setOf(Screen.ACTIVE, Screen.REST) || currentScreen == Screen.ROOT && currentTab == RootTab.HOME)) {
             finishWorkout()
             return
         }
@@ -2106,7 +2143,9 @@ class MainActivity : ComponentActivity() {
         val exercises = workout.routine.exercises
         val current = exercises.getOrNull(workout.exerciseIndex) ?: return
         if (current.sets.any { !it.completed }) return
-        val next = (workout.exerciseIndex + 1 until exercises.size).firstOrNull { i -> exercises[i].sets.any { !it.completed } } ?: return
+        // After the last one, back to the first that was passed over.
+        val next = (exercises.indices.drop(workout.exerciseIndex + 1) + exercises.indices.take(workout.exerciseIndex))
+            .firstOrNull { i -> exercises[i].sets.any { !it.completed } } ?: return
         workout.restingPageIndex = next
         bumpWorkoutUi()
     }
@@ -2347,6 +2386,14 @@ class MainActivity : ComponentActivity() {
             getString(R.string.workout_next_line, DisplayLabels.exerciseName(this, target.exerciseId, target.exerciseName), setLabel, weight, if (target.exerciseKind == ExerciseKind.HOLD) HoldExercise.time(target.targetDurationSeconds ?: 30) else countText(R.plurals.count_reps, target.targetReps))
         }
         val supersetRest = if (activeWorkout === workout) supersetRest(workout) else null
+        val restingSet = if (activeWorkout === workout && (activeRestEndAtMs > 0L || pausedRestRemainingMs > 0L)) {
+            workout.routine.exercises.flatMapIndexed { exerciseIndex, exercise ->
+                exercise.sets.mapIndexedNotNull { setIndex, set ->
+                    val key = "${workout.sessionId}:${SetIdentity.key(exercise.exercise.id, setIndex, set.setId, set.attemptId)}"
+                    if (set.completed && key == workout.lastCompletedSetKey) exerciseIndex to setIndex else null
+                }
+            }.singleOrNull()
+        } else null
         val clockNow = System.currentTimeMillis()
         // Read through a separate store: drawing must not mark a service's commit as seen by this screen, or the next
         // edit would save the older screen state over it instead of being refused.
@@ -2373,14 +2420,19 @@ class MainActivity : ComponentActivity() {
             preparing = activeWorkout === workout && workout.lastCompletedSetKey == null &&
                 (activeRestEndAtMs > 0L || pausedRestRemainingMs > 0L),
             recordBanner = recordBannerFor(workout),
-            restingSet = if (activeWorkout === workout && (activeRestEndAtMs > 0L || pausedRestRemainingMs > 0L)) {
-                workout.routine.exercises.flatMapIndexed { exerciseIndex, exercise ->
-                    exercise.sets.mapIndexedNotNull { setIndex, set ->
-                        val key = "${workout.sessionId}:${SetIdentity.key(exercise.exercise.id, setIndex, set.setId, set.attemptId)}"
-                        if (set.completed && key == workout.lastCompletedSetKey) exerciseIndex to setIndex else null
-                    }
-                }.singleOrNull()
-            } else null,
+            restingSet = restingSet,
+            nextSet = if (restingSet != null) next?.takeIf { it.exerciseId.isNotEmpty() }?.let { it.exerciseIndex to it.setIndex } else null,
+            nextSetShort = next?.takeIf { restingSet != null && it.exerciseId.isNotEmpty() }?.let { target ->
+                // Another exercise (a superset) is named in full; the same one needs only the set and its numbers.
+                if (target.exerciseIndex != restingSet?.first) nextText else {
+                    val exercise = workout.routine.exercises[target.exerciseIndex]
+                    val pounds = usesPounds(workout, target.exerciseId)
+                    val label = exercise.sets.workSetLabel(target.setIndex).let { if (it == "W") getString(R.string.set_type_warmup) else getString(R.string.set_number_label, it) }
+                    val value = if (target.exerciseKind == ExerciseKind.HOLD) HoldExercise.time(target.targetDurationSeconds ?: 30) else "${target.targetReps}"
+                    val weight = target.weightKg?.let { "${formatActiveWeight(it, pounds)}${if (pounds) "lb" else "kg"} × " }.orEmpty()
+                    getString(R.string.rest_next_short, label, weight + value)
+                }
+            },
             exercises = workout.routine.exercises.mapIndexed { exerciseIndex, routineExercise ->
                 val currentSet = if (exerciseIndex == workout.exerciseIndex) workout.setIndex
                 else routineExercise.groupedOpenSet() ?: workout.setIndexByExercise[workoutExerciseKey(routineExercise)]
@@ -2394,6 +2446,8 @@ class MainActivity : ComponentActivity() {
                     restSeconds = routineExercise.restSeconds,
                     superset = routineExercise.sets.lastOrNull()?.superset != null,
                     hold = routineExercise.exercise.kind == ExerciseKind.HOLD,
+                    manual = routineExercise.exercise.kind != ExerciseKind.HOLD &&
+                        ExerciseTrackingProfiles.resolve(routineExercise.exercise.id, routineExercise.exercise.name).mode == TrackingMode.MANUAL_REQUIRED,
                     usePounds = usesPounds(workout, routineExercise.exercise.id),
                     viewerLoadKg = routineExercise.sets.getOrNull(currentSet)?.weightKg,
                     targetReps = routineExercise.sets.sumOf { if (routineExercise.exercise.kind == ExerciseKind.HOLD) it.targetDurationSeconds ?: 30 else it.targetReps },
@@ -2424,7 +2478,7 @@ class MainActivity : ComponentActivity() {
                                 ?.let { CoreLocalizedLabels.setInsight(this, it.tempoConsistency, it.lateDrift) },
                             previous = last?.sets?.getOrNull(setIndex)?.takeIf { it.durationSeconds != null || it.repsEntered }?.let { last ->
                                 val weight = last.weightKg
-                                if (last.durationSeconds != null) (weight?.let { "${formatActiveWeight(it, usesPounds(workout, routineExercise.exercise.id))}kg × " }.orEmpty() + HoldExercise.time(requireNotNull(last.durationSeconds))) else if (weight == null) countText(R.plurals.count_reps, last.reps) else "${formatActiveWeight(weight, usesPounds(workout, routineExercise.exercise.id))}×${last.reps}"
+                                if (last.durationSeconds != null) (weight?.let { "${formatActiveWeight(it, usesPounds(workout, routineExercise.exercise.id))}${if (usesPounds(workout, routineExercise.exercise.id)) "lb" else "kg"} × " }.orEmpty() + HoldExercise.time(requireNotNull(last.durationSeconds))) else if (weight == null) countText(R.plurals.count_reps, last.reps) else "${formatActiveWeight(weight, usesPounds(workout, routineExercise.exercise.id))}×${last.reps}"
                             },
                         )
                     },
@@ -2909,6 +2963,17 @@ class MainActivity : ComponentActivity() {
         if (phase == "SET_COMPLETE") refreshActiveSession()
     }
 
+    /** Whether a watch is reachable, for the home title; null until the phone has answered, or if it cannot. */
+    private var homeWatch by mutableStateOf<Boolean?>(null)
+
+    private fun refreshHomeWatch() {
+        runCatching {
+            Wearable.getNodeClient(this).connectedNodes
+                .addOnSuccessListener { nodes -> homeWatch = nodes.isNotEmpty() }
+                .addOnFailureListener { homeWatch = null }
+        }
+    }
+
     private fun updateWearConnectionStatus() {
         Wearable.getNodeClient(this).connectedNodes
             .addOnSuccessListener { nodes ->
@@ -2932,6 +2997,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun workoutElapsedSeconds(workout: ActiveWorkout, now: Long = System.currentTimeMillis()): Long {
+        sessionStore.endOf(workout.sessionId)?.let { return it.activeMs(workout.startedAtMs, now) / 1000 }
         val pausedNow = if (workout.paused) now - workout.pausedSinceMs else 0L
         return ((now - workout.startedAtMs - workout.totalPausedMs - pausedNow) / 1000).coerceAtLeast(0)
     }
@@ -3009,7 +3075,11 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (transaction.ack.status != dev.kyungmin.watchcoach.core.ManualSetStatus.APPLIED) {
-            Toast.makeText(this, getString(R.string.workout_set_changed), Toast.LENGTH_LONG).show()
+            // A set cannot be checked while its rest runs; say so instead of "the set changed".
+            val resting = sessionStore.loadActive().getOrNull()?.takeIf { it.sessionId == workout.sessionId }
+                ?.let { it.phase == WorkoutPhase.RESTING || it.pausedRestRemainingMs > 0 } == true
+            val refusedByRest = resting && transaction.ack.status == dev.kyungmin.watchcoach.core.ManualSetStatus.REJECTED
+            Toast.makeText(this, getString(if (refusedByRest) R.string.workout_skip_rest_first else R.string.workout_set_changed), Toast.LENGTH_LONG).show()
             refreshActiveSession()
             return
         }
@@ -3476,7 +3546,8 @@ class MainActivity : ComponentActivity() {
     private fun showExercisePreview(routine: WorkoutRoutine, index: Int) {
         if (index !in routine.exercises.indices) return
         if (activeWorkout == null) prefillProgression(routine)
-        showActiveWorkout(ActiveWorkout(routine = routine, exerciseIndex = index))
+        val pounds = previewWorkout?.takeIf { it.routine === routine }?.poundExercises.orEmpty().toMutableSet()
+        showActiveWorkout(ActiveWorkout(routine = routine, exerciseIndex = index, poundExercises = pounds))
     }
 
     private fun anatomyPlaceholder(heightDp: Int): View = FrameLayout(this).apply {
@@ -3692,7 +3763,7 @@ class MainActivity : ComponentActivity() {
         val exercise = routine.exercises.getOrNull(index)?.exercise ?: return
         if (activeWorkout?.routine === routine) {
             if (routine.exercises.size <= 1) return Toast.makeText(this, getString(R.string.routine_only_exercise), Toast.LENGTH_SHORT).show()
-            if (routine.exercises[index].sets.any { it.completed }) return Toast.makeText(this, getString(R.string.routine_completed_exercise_delete), Toast.LENGTH_SHORT).show()
+            if (routine.exercises[index].sets.any { it.completed || it.unilateral?.holdsRest == true }) return Toast.makeText(this, getString(R.string.routine_completed_exercise_delete), Toast.LENGTH_SHORT).show()
         }
         // No "are you sure": remove right away. The list itself shows it, so only a running workout offers to take it back.
         val removed = routine.exercises[index]
@@ -3779,7 +3850,7 @@ class MainActivity : ComponentActivity() {
     internal fun substituteRoutineExercise(routine: WorkoutRoutine, index: Int, replacement: ExerciseDefinition): Boolean {
         val previous = routine.exercises.getOrNull(index) ?: return false
         val running = activeWorkout?.takeIf { it.routine === routine }
-        if (running != null && previous.sets.any { it.completed }) {
+        if (running != null && previous.sets.any { it.completed || it.unilateral?.holdsRest == true }) {
             Toast.makeText(this, getString(R.string.routine_completed_exercise_replace), Toast.LENGTH_SHORT).show()
             return false
         }

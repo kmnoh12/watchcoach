@@ -127,9 +127,9 @@ private fun HeaviestRecord(record: RecordUi, modifier: Modifier, compact: Boolea
     }
 }
 
-/** "62.5kg" with the unit set smaller and softer; the text itself stays one string. */
-private fun unitSmall(headline: String): AnnotatedString = buildAnnotatedString {
-    val split = headline.indexOfFirst { !it.isDigit() && it != '.' }.let { if (it < 0) headline.length else it }
+/** "62.5kg" or "62,5kg" with the unit set smaller and softer; the text itself stays one string. */
+internal fun unitSmall(headline: String): AnnotatedString = buildAnnotatedString {
+    val split = headline.indexOfFirst { !it.isDigit() && it != '.' && it != ',' }.let { if (it < 0) headline.length else it }
     append(headline.substring(0, split))
     withStyle(SpanStyle(fontSize = 16.sp, color = KColors.Soft, fontWeight = FontWeight.Normal, letterSpacing = 0.sp)) { append(headline.substring(split)) }
 }

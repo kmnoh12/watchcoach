@@ -171,7 +171,7 @@ class MachineBenchRealSetsTest {
         val machine = ExerciseTrackingProfiles.resolve("flat_machine_bench_press")
         assertEquals("machine-bench-press-v3", machine.id)
         assertEquals(machine, TrackingProfileSnapshot.decode(TrackingProfileSnapshot.encode(machine)))
-        for (id in listOf("smith_flat_bench_press", "dumbbell_bench")) {
+        for (id in listOf("flat_bench", "smith_flat_bench_press", "dumbbell_bench")) {
             assertEquals(MotionFamily.TRANSLATION_PRESS_RETURN.sharedAlgorithmId, ExerciseTrackingProfiles.resolve(id).id, id)
         }
         for (id in listOf("incline_machine_chest_press_plate", "incline_machine_chest_press_pin", "decline_machine_chest_press")) {

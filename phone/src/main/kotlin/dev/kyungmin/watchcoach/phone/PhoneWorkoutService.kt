@@ -125,7 +125,7 @@ class PhoneWorkoutService : Service() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         taskRemoved = true
-        WorkoutTermination(this).stop(saveCompleted = false).onFailure {
+        WorkoutTermination(this).stopRemoved().onFailure {
             Log.e("WatchCoachEvent", "Task removal discard deferred; stop intent retained", it)
         }
         CalibrationCaptureStore(this).recoverInterrupted().mapCatching { previous ->

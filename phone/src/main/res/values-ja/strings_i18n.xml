@@ -85,6 +85,7 @@
     <string name="cd_superset_unlink_pair">%1$sと%2$sの組を解除</string>
     <string name="cd_workout_menu">ワークアウトメニュー</string>
     <string name="col_done">完了</string>
+    <string name="col_previous">前回</string>
     <string name="col_reps">回</string>
     <string name="col_set">セット</string>
     <string name="col_time">時間</string>
@@ -145,6 +146,7 @@
     <string name="grip_underhand">逆手</string>
     <string name="grip_wide">ワイド</string>
     <string name="hold_time_unentered">時間未入力</string>
+    <string name="home_continue">再開</string>
     <string name="home_days_since_routine">日間未実施のルーティン</string>
     <string name="home_free_workout">フリートレ</string>
     <string name="home_last_week">先週</string>
@@ -152,8 +154,16 @@
     <string name="home_new_routine">新規ルーティン</string>
     <string name="home_next_week">次の週</string>
     <string name="home_no_record">記録なし</string>
+    <string name="home_paused_for">一時停止 · %1$s</string>
     <string name="home_prev_week">前の週</string>
+    <string name="home_running_at">%1$s · %2$dセット · %3$d/%4$d種目</string>
+    <string name="home_running_for">実施中 · %1$s</string>
+    <string name="home_start">開始</string>
     <string name="home_this_week">今週</string>
+    <string name="home_watch_cd">ウォッチ %1$s</string>
+    <string name="home_watch_off">未接続</string>
+    <string name="home_watch_on">接続中</string>
+    <string name="home_watch_working">運動中</string>
     <string name="home_week_cd">%1$s %2$s</string>
     <string name="insight_faster">後半%1$d%%高速化</string>
     <string name="insight_slower">後半%1$d%%低速化</string>
@@ -496,6 +506,7 @@
     <string name="rest_keypad_hint_range">秒で入力 (0～%1$d秒)</string>
     <string name="rest_long">長い休憩</string>
     <string name="rest_minus_10s">−10秒</string>
+    <string name="rest_next_short">次: %1$s · %2$s</string>
     <string name="rest_normal">通常の休憩</string>
     <string name="rest_paused">休憩 · 一時停止</string>
     <string name="rest_plus_10s">+10秒</string>
@@ -516,6 +527,7 @@
     <string name="result_avg_hr">平均心拍数</string>
     <string name="result_best_set">ベストセット</string>
     <string name="result_body_comparison">部位別有効セット · 種目ごとの前回比</string>
+    <string name="result_body_picture">今日使った筋肉</string>
     <string name="result_calories">消費カロリー</string>
     <string name="result_camera_open_failed">カメラを開けません</string>
     <string name="result_camera_permission">カメラ権限が必要です。アプリ設定で許可してください。</string>
@@ -555,6 +567,7 @@
     <string name="result_open_camera">カメラを開く</string>
     <string name="result_other_routine">別ルーティン基準</string>
     <string name="result_photo">運動後の写真を残す</string>
+    <string name="result_photo_button">トレ後の写真</string>
     <string name="result_photo_exercise_sets">%1$s · %2$dセット</string>
     <string name="result_photo_hint">鏡の前で撮ると今日の記録入り</string>
     <string name="result_photo_save_failed">写真の保存失敗</string>
@@ -563,6 +576,7 @@
     <string name="result_pr_count">最高記録 %1$d件</string>
     <string name="result_pr_mark">" 最高"</string>
     <string name="result_previous">前回</string>
+    <string name="result_same_as_last">前回と同じ</string>
     <string name="result_save_photo">写真に保存</string>
     <string name="result_saved">保存済み</string>
     <string name="result_sets">セット</string>
@@ -570,6 +584,7 @@
     <string name="result_share_failed">共有アプリを開けません</string>
     <string name="result_share_opened">共有画面を開きました</string>
     <string name="result_share_title">運動結果を共有</string>
+    <string name="result_since_last">前回より</string>
     <string name="result_take_share">撮影して共有</string>
     <string name="result_tempo_faster">だんだん速く</string>
     <string name="result_tempo_late">後半%1$+d%%</string>
@@ -685,6 +700,9 @@
     <string name="stats_decrease">%1$s kg減</string>
     <string name="stats_equal">同じ</string>
     <string name="stats_fatigue">筋肉疲労</string>
+    <string name="stats_fatigue_estimate">推定</string>
+    <string name="stats_fatigue_high">高</string>
+    <string name="stats_fatigue_low">低</string>
     <string name="stats_future">%1$s後</string>
     <string name="stats_hours">%1$d時間</string>
     <string name="stats_increase">%1$s kg増</string>
@@ -810,6 +828,8 @@
     <string name="workout_add_first">先に種目とセットを追加してください</string>
     <string name="workout_apply_choice_failed">適用できませんでした</string>
     <string name="workout_apply_choice_failed_state">適用できません。現在の状態を確認してください</string>
+    <string name="workout_auto_counting">自動カウント</string>
+    <string name="workout_auto_short">自動</string>
     <string name="workout_check_watch">ウォッチの接続を確認してください。</string>
     <string name="workout_closed_session">ワークアウトは終了しました。新しく始めてください。</string>
     <string name="workout_complete_all">全セット完了</string>
@@ -835,6 +855,7 @@
     <string name="workout_last_line">前回 %1$s</string>
     <string name="workout_last_volume">前回 %1$s%2$s</string>
     <string name="workout_load_last_sets">前回のセットを読込</string>
+    <string name="workout_manual_log">手動で記録</string>
     <string name="workout_measure_side">%1$sを計測</string>
     <string name="workout_next_exercise">次の種目</string>
     <string name="workout_next_line">次: %1$s %2$s · %3$s%4$s</string>
@@ -859,6 +880,7 @@
     <string name="workout_set_rest_badge">%1$d秒 ⏱</string>
     <string name="workout_set_type">セット種類</string>
     <string name="workout_skip_other_side">%1$sをスキップ</string>
+    <string name="workout_skip_rest_first">セットにチェックする前に、休憩をスキップしてください。</string>
     <string name="workout_start">開始</string>
     <string name="workout_stat_done_prefix">"実施 "</string>
     <string name="workout_stat_target_prefix">"目標 "</string>
@@ -920,6 +942,9 @@
     </plurals>
     <plurals name="home_days_ago_unit">
         <item quantity="other">日前</item>
+    </plurals>
+    <plurals name="home_rest_days">
+        <item quantity="other">%1$d日休んでいるルーティン</item>
     </plurals>
     <plurals name="home_week_count">
         <item quantity="other">%1$d回</item>

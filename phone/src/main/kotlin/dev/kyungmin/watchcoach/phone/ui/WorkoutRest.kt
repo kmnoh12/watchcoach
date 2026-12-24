@@ -107,6 +107,8 @@ fun RestBar(
     onSkip: () -> Unit,
     oneRow: Boolean = false,
     progress: () -> Float = { rest.fraction },
+    /** "Next set 3 · 55kg × 10", under the running time. */
+    next: String? = null,
 ) {
     val active = rest.resting || rest.pausedRest
     BoxWithConstraints {
@@ -133,7 +135,7 @@ fun RestBar(
                 .semantics { contentDescription = expandCd }.tapClickable { onExpand() })
         }
         if (active) {
-            RunningRestControls(rest, oneRow, stacked, onExpand, onAdjust, onTogglePause, onSkip)
+            RunningRestControls(rest, next, oneRow, stacked, onExpand, onAdjust, onTogglePause, onSkip)
         } else Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -164,7 +166,7 @@ fun RestBar(
  * skipping stays skipping when the rest is paused instead of turning into "end the workout".
  */
 @Composable
-private fun RunningRestControls(rest: RestClock, oneRow: Boolean, stacked: Boolean, onExpand: () -> Unit,
+private fun RunningRestControls(rest: RestClock, next: String?, oneRow: Boolean, stacked: Boolean, onExpand: () -> Unit,
                                 onAdjust: (Int) -> Unit, onTogglePause: () -> Unit, onSkip: () -> Unit) {
     val name = stringResource(when {
         rest.pausedRest -> if (rest.preparing) R.string.rest_prep_paused else R.string.rest_paused
@@ -181,6 +183,8 @@ private fun RunningRestControls(rest: RestClock, oneRow: Boolean, stacked: Boole
                 FlipText(rest.leftSeconds.toString(), 26.sp, KColors.White)
                 Text(stringResource(R.string.unit_sec_spaced), color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.Medium)
             }
+            if (next != null) Text(next, color = KColors.Accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                maxLines = if (oneRow) 1 else 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -213,7 +217,7 @@ private fun RestAction(label: String?, description: String, icon: KIcon, accent:
         KIcon(icon, ink, size = 18.dp)
         if (label != null) {
             Spacer(Modifier.width(6.dp))
-            Text(label, color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2)
+            FitText(label, ink, 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2)
         }
     }
 }
@@ -390,7 +394,7 @@ fun ExpandedRestPanel(
                                             timerFontSize,
                                             KColors.White,
                                         )
-                                        if (active) Text(stringResource(R.string.rest_total_sec, ((rest.totalMs + 999) / 1000).toInt()), color = KColors.Soft, fontSize = 12.sp)
+                                        if (active) FitText(stringResource(R.string.rest_total_sec, ((rest.totalMs + 999) / 1000).toInt()), KColors.Soft, 12.sp, Modifier.widthIn(max = ringSize - 20.dp))
                                     }
                                 }
                                 RestControl(stringResource(R.string.rest_plus_10s), stringResource(R.string.cd_rest_plus_10s)) { onAdjust(10) }
@@ -464,7 +468,7 @@ private fun RestControl(label: String, description: String, modifier: Modifier =
         .background(if (primary) KColors.AccentFill else fill)
         .semantics { contentDescription = description }.tapClickable(onClick).padding(horizontal = 11.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center) {
-        Text(label, color = if (primary) KColors.OnAccent else KColors.White, fontSize = 15.sp,
+        FitText(label, if (primary) KColors.OnAccent else KColors.White, 15.sp,
             fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2)
     }
 }

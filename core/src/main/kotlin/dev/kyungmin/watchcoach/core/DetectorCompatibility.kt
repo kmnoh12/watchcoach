@@ -14,14 +14,15 @@ object DetectorCompatibility {
     internal class Change(val name: String, val id: String, val replaces: String, val exercises: Set<String>)
 
     internal val CHANGES = listOf(
-        Change("incline-pause", "translation-press-return-family-v9", "translation-press-return-family-v8", setOf("incline_bench")),
-        Change("top-start-pause", "translation-press-return-family-v9", "translation-press-return-family-v7",
-            setOf("flat_bench", "smith_incline_bench_press")),
-        Change("turned-grip-raise", "cycle-axis-return-family-v28", "cycle-axis-return-family-v26",
+        Change("turned-grip-raise", "cycle-axis-return-family-v32", "cycle-axis-return-family-v30",
             setOf("dumbbell_lateral_raise")),
         Change("chest-press-push-first", "press-return-family-v10", "press-return-family-v8",
             setOf("chest_press", "machine_chest_press_plate")),
         Change("fly-pace-change", "multi-axis-return-family-v6", "multi-axis-return-family-v5", setOf("machine_fly")),
+        Change("clean-press-finish", "vertical-press-return-family-v5", "vertical-press-return-family-v3",
+            setOf("machine_shoulder_press", "dumbbell_shoulder_press", "smith_shoulder_press")),
+        Change("late-raise-peak", "cycle-axis-return-family-v30", "cycle-axis-return-family-v26",
+            setOf("dumbbell_lateral_raise")),
         Change("row-missed-returns", "cycle-axis-return-family-v27", "cycle-axis-return-family-v15",
             setOf("seated_row", "cable_seated_row", "machine_row_plate", "high_row_machine")),
         Change("resumed-lateral-raise", "cycle-axis-return-family-v26", "cycle-axis-return-family-v19",
@@ -34,6 +35,8 @@ object DetectorCompatibility {
             setOf("pull_up", "weighted_pull_up", "assisted_pull_up")),
         Change("chin-neutral-hang-return", "cycle-axis-return-family-v25", "cycle-axis-return-family-v15",
             setOf("chin_up", "assisted_chin_up", "neutral_grip_pull_up")),
+        Change("recover-initial-hang", ProfiledMotionRepDetector.RECOVER_INITIAL_HANG, "cycle-axis-return-family-v25",
+            ProfiledMotionRepDetector.ALL_HANG_PULL_UPS),
         Change("push-up-short-hold", "cycle-axis-return-family-v24", "cycle-axis-return-family-v23",
             setOf("push_up", "diamond_push_up", "decline_push_up", "incline_push_up")),
         Change("plank-recovery", "cycle-axis-return-family-v23", "cycle-axis-return-family-v22",

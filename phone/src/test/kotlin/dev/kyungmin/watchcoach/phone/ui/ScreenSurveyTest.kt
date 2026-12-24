@@ -1,5 +1,8 @@
 package dev.kyungmin.watchcoach.phone.ui
 
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,12 +61,13 @@ class ScreenSurveyTest(private val variant: String, private val w: Int, private 
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
-        fun variants(): List<Array<Any>> = SIZES.flatMap { (w, h) ->
+        fun variants(): List<Array<Any>> = listOf(arrayOf<Any>("320x640_f20_de_light", 320, 640, 2.0f, false)) + SIZES.flatMap { (w, h) ->
             buildList {
                 add(arrayOf<Any>("${w}x${h}_f10_light", w, h, 1.0f, false))
                 if (w <= 412 || h <= 400) add(arrayOf<Any>("${w}x${h}_f15_light", w, h, 1.5f, false))
                 if ((w == 360 && h == 800) || (w == 768) || (w == 1280)) add(arrayOf<Any>("${w}x${h}_f10_dark", w, h, 1.0f, true))
-                if (w == 360 && h == 800) add(arrayOf<Any>("${w}x${h}_f20_light", w, h, 2.0f, false))
+                if ((w == 360 && h == 800) || w == 320 || w == 344) add(arrayOf<Any>("${w}x${h}_f20_light", w, h, 2.0f, false))
+                if (w == 360 && h == 800) add(arrayOf<Any>("${w}x${h}_f20_dark", w, h, 2.0f, true))
                 if (w == 360 && h == 800) add(arrayOf<Any>("${w}x${h}_f13_light", w, h, 1.3f, false))
             }
         }
@@ -76,7 +80,7 @@ class ScreenSurveyTest(private val variant: String, private val w: Int, private 
             override fun evaluate() {
                 assumeTrue(System.getenv("SCREEN_SURVEY") != null)
                 assumeTrue(System.getenv("SCREEN_SURVEY_ONLY")?.let { Regex(it).containsMatchIn(variant) } ?: true)
-                RuntimeEnvironment.setQualifiers("${System.getenv("SCREEN_SURVEY_LANG") ?: "ko-rKR"}-w${w}dp-h${h}dp-${if (w > h) "land" else "port"}-xhdpi")
+                RuntimeEnvironment.setQualifiers("${System.getenv("SCREEN_SURVEY_LANG") ?: if ("_de_" in variant) "de-rDE" else "ko-rKR"}-w${w}dp-h${h}dp-${if (w > h) "land" else "port"}-xhdpi")
                 RuntimeEnvironment.setFontScale(font)
                 base.evaluate()
             }
@@ -108,6 +112,9 @@ class ScreenSurveyTest(private val variant: String, private val w: Int, private 
 
     private fun capture(screen: String) {
         compose.waitForIdle()
+        // The workout screen scrolls to the current set a moment after it opens.
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.waitForIdle()
         compose.onRoot().captureRoboImage("$out/$variant/$screen.png")
         report(screen)
     }
@@ -124,13 +131,15 @@ class ScreenSurveyTest(private val variant: String, private val w: Int, private 
                 compose.runOnUiThread { get(results) }
                 results.firstOrNull()?.let { layout ->
                     val cut = layout.multiParagraph.didExceedMaxLines || (0 until layout.lineCount).any { layout.isLineEllipsized(it) }
-                    if (cut) lines += "CUT\t$variant\t$screen\t$text"
+                    // A single unwrapped line wider than its box is lost without an ellipsis.
+                    val clipped = !layout.layoutInput.softWrap && layout.didOverflowWidth
+                    if (cut || clipped) lines += "CUT\t$variant\t$screen\t$text"
                     else if (layout.lineCount > 1 && text.length <= 10 && !text.contains('\n')) lines += "WRAP\t$variant\t$screen\t$text"
                 }
             }
             node.children.forEach(::walk)
         }
-        compose.onAllNodes(isRoot()).fetchSemanticsNodes().forEach(::walk)
+        compose.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().forEach(::walk)
         File("$out/$variant").mkdirs()
         File("$out/$variant/$screen.txt").writeText(lines.distinct().joinToString("\n"))
     }
@@ -146,8 +155,26 @@ class ScreenSurveyTest(private val variant: String, private val w: Int, private 
             ),
             weekCount = 2, rows = rows, longestRest = rows.lastOrNull(),
         )
-        frame(0) { HomeScreen(ui, null, HomeActions({}, {}, {}, {}, {}, {}, {}, {}, {})) }
+        frame(0) { HomeScreen(ui, null, HomeActions({}, {}, {}, {}, {}, {}, {}, {}, {}), watch = true) }
         capture("01_home")
+    }
+
+    @Test
+    fun homeFirst() {
+        val days = listOf("월", "화", "수", "목", "금", "토", "일")
+        val ui = HomeUi(days.mapIndexed { i, d -> WeekDayUi(d, null, i == 3, i > 3) }, 0, emptyList(), null)
+        frame(0) { HomeScreen(ui, null, HomeActions({}, {}, {}, {}, {}, {}, {}, {}, {}), watch = false) }
+        capture("01b_home_first")
+    }
+
+    @Test
+    fun homeRunning() {
+        val days = listOf("월", "화", "수", "목", "금", "토", "일")
+        val rows = WorkoutData.defaultRoutines().mapIndexed { i, r -> RoutineRowUi2(r, i * 3) }
+        val ui = HomeUi(days.mapIndexed { i, d -> WeekDayUi(d, if (i == 0) 0.8 else null, i == 3, i > 3) }, 1, rows, rows.lastOrNull())
+        val running = RunningUi("등·이두", "랫풀다운 2/4", false, RunningNow("랫풀다운", 3, 1, 7)) { 760L }
+        frame(0) { HomeScreen(ui, running, HomeActions({}, {}, {}, {}, {}, {}, {}, {}, {}), watch = true) }
+        capture("01c_home_running")
     }
 
     @Test
@@ -252,9 +279,7 @@ class ScreenSurveyTest(private val variant: String, private val w: Int, private 
             val second = ResultSet(2, "20kg × 8", "20kg × 8", false)
             val one = ResultExercise(exercise, first.today, "+1", 1, listOf(first))
             val two = one.copy(sets = listOf(first, second))
-            val data = ResultPresentation(exercise, "", "", 10, "200", listOf(one), "", 1)
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                MuscleProgressCard(data)
                 ExerciseResultCard(one, initiallyExpanded = true)
                 ExerciseResultCard(two, initiallyExpanded = true)
             }
@@ -262,32 +287,51 @@ class ScreenSurveyTest(private val variant: String, private val w: Int, private 
         capture("16_result_counts")
     }
 
-    /** Result screen with real saved data, without the painted bars: the camera card is placed in root coordinates. */
+    /** Result screen with real saved data, without the painted bars: the header button is placed in root coordinates. */
     @Test
-    fun savedResult() {
+    fun savedResult() = savedResult(compared = true)
+
+    @Test
+    fun savedResultFirst() = savedResult(compared = false)
+
+    @Test
+    fun sharePicture() = savedResult(compared = true, share = true)
+
+    private fun savedResult(compared: Boolean, share: Boolean = false) {
         // Language runs are about the labels; this one waits on saved data and can leave the next test spinning.
-        assumeTrue(System.getenv("SCREEN_SURVEY_LANG") == null)
+        assumeTrue(System.getenv("SCREEN_SURVEY_LANG") == null || System.getenv("SCREEN_SURVEY_SAVED") != null)
         val context = RuntimeEnvironment.getApplication()
-        val sets = (0..2).flatMap { exercise -> (0..3).map { index ->
-            dev.kyungmin.watchcoach.core.PlannedSetSnapshot(exercise, "exercise-$exercise", index, 10, 50.0, true,
-                exerciseName = listOf("랫풀다운", "시티드 로우", "덤벨 컬")[exercise], performedReps = 10,
-                repSource = dev.kyungmin.watchcoach.core.SetRepSource.MANUAL)
-        } }
-        dev.kyungmin.watchcoach.phone.FinishedWorkoutStore(context).finish(
-            dev.kyungmin.watchcoach.core.WorkoutSnapshot(
-                sessionId = "survey", routineId = "back", exerciseIndex = 2, setIndex = 3,
-                plannedSets = sets, performedReps = emptyMap(), phase = dev.kyungmin.watchcoach.core.WorkoutPhase.WORKING,
-                restEndAtMs = 0, pausedRestRemainingMs = 0, paused = false,
-                startedAtMs = 1794394800000L, pausedSinceMs = 0, totalPausedMs = 0, lastSequence = 0,
-                lastCompletedSetKey = null, captureStates = emptyMap()),
-            "등·이두", 62)
-        frame(null, bars = false) {
+        val exercises = listOf(Triple("lat_pull_down", "랫풀다운", 55.0 to 10), Triple("seated_row", "시티드 로우", 50.0 to 12), Triple("dumbbell_curl", "덤벨 바이셉 컬", 12.0 to 10))
+        fun save(id: String, at: Long, less: Boolean) {
+            val sets = exercises.flatMapIndexed { exercise, (name, label, load) -> (0..3).map { index ->
+                val weight = load.first - if (less && exercise == 0) 5 else 0
+                val reps = load.second - if (less && exercise == 1) 2 else 0
+                dev.kyungmin.watchcoach.core.PlannedSetSnapshot(exercise, name, index, reps, weight, true,
+                    exerciseName = label, performedReps = reps, repSource = dev.kyungmin.watchcoach.core.SetRepSource.MANUAL)
+            } }
+            dev.kyungmin.watchcoach.phone.FinishedWorkoutStore(context).finish(
+                dev.kyungmin.watchcoach.core.WorkoutSnapshot(
+                    sessionId = id, routineId = "back", exerciseIndex = 2, setIndex = 3,
+                    plannedSets = sets, performedReps = emptyMap(), phase = dev.kyungmin.watchcoach.core.WorkoutPhase.WORKING,
+                    restEndAtMs = 0, pausedRestRemainingMs = 0, paused = false,
+                    startedAtMs = at, pausedSinceMs = 0, totalPausedMs = 0, lastSequence = 0,
+                    lastCompletedSetKey = null, captureStates = emptyMap()),
+                "등·이두", 62)
+        }
+        if (compared) save("survey-before", 1794394800000L - 7 * 86_400_000L, less = true)
+        save("survey", 1794394800000L, less = false)
+        if (share) {
+            val data = loadResultPresentation(context, "survey")
+            frame(null, bars = false) {
+                androidx.compose.foundation.layout.Column { ResultSharePicture(data, Modifier) }
+            }
+        } else frame(null, bars = false) {
             WorkoutResultScreen(ResultUi("등·이두", "62분 · 12세트", emptyList(), "", sessionId = "survey"), {}, {})
         }
         try {
-            compose.waitUntil(30000) { listOf("6,000", "6.000", "6 000", "6\u00a0000", "6\u202f000").any { compose.onAllNodesWithText(it, substring = true).fetchSemanticsNodes().isNotEmpty() } }
+            compose.waitUntil(30000) { compose.onAllNodesWithTag("bodyMap").fetchSemanticsNodes().isNotEmpty() }
         } catch (_: ComposeTimeoutException) { }
-        capture("15_result_saved")
+        capture(if (share) "18_share_picture" else if (compared) "15_result_saved" else "17_result_first")
     }
 
     private fun placeholder(context: android.content.Context) = android.widget.TextView(context).apply {
@@ -309,7 +353,8 @@ class ScreenSurveyTest(private val variant: String, private val w: Int, private 
         }
     } as WorkoutActions
 
-    private fun model(resting: Boolean): WorkoutUiModel {
+    private fun model(resting: Boolean, manual: Boolean = false): WorkoutUiModel {
+        val context = RuntimeEnvironment.getApplication()
         val now = System.currentTimeMillis()
         fun set(uid: Int, label: String, kg: String, reps: Int, done: Boolean, prev: String?) =
             SetUi(uid, label, kg, reps, done, false, "", 90, false, null, prev)
@@ -321,20 +366,26 @@ class ScreenSurveyTest(private val variant: String, private val w: Int, private 
             "lat_pull_down", "랫풀다운", "등, 이두", true, 90, 10, 20, 2, 4, 2, sets,
             volumeDone = 1050, volumeTarget = 2100,
             history = HistoryUi("지난번 45×10 · 50×10 · 50×9", 1840, "55kg로 올리기", dev.kyungmin.watchcoach.core.CoachReason.ALL_TOP, true),
+            manual = manual,
         )
         return WorkoutUiModel(
             "등·이두", false, false, now - 21 * 60_000L, 0L, 0L, 0, listOf(exercise),
             if (resting) now - 20_000L else 0L, if (resting) now + 70_000L else 0L, 0L, "다음 랫풀다운 3세트",
             restingSet = if (resting) 0 to 1 else null,
+            nextSet = if (resting) 0 to 2 else null, nextSetShort = if (resting) context.getString(R.string.rest_next_short, context.getString(R.string.set_number_label, "3"), "102.5kg × 10") else null,
         )
     }
 
-    private fun workoutFrame(resting: Boolean) = frame(null) {
+    private fun workoutFrame(resting: Boolean, manual: Boolean = false) = frame(null) {
         val context = androidx.compose.ui.platform.LocalContext.current
         ActiveWorkoutScreen(
-            model(resting), noActions(),
-            LiveLine("Watch8 연결됨 · 랫풀다운 · 세트 3", "t").also { it.setTextColor(0xFF63D6DE.toInt()) },
-            LiveLine("7/10회 · 55kg · 심박 112bpm", "t"),
+            model(resting, manual), noActions(),
+            // Counting by the watch: the live count of set 3. By hand: only the connection line.
+            LiveLine("Watch8 연결됨 · 랫풀다운 · 세트 3", "t").also {
+                if (!resting && !manual) it.show(LivePanelText.of(context, "ACTIVE", 7, 10, 112).copy(set = 0 to 2))
+                it.setTextColor(0xFF63D6DE.toInt())
+            },
+            LiveLine("", "t"),
             has3DModel = { false },
         ) { placeholder(context) }
     }
@@ -346,11 +397,17 @@ class ScreenSurveyTest(private val variant: String, private val w: Int, private 
         val row = compose.onNodeWithTag("setRow-3")
         try { row.performScrollTo() } catch (_: AssertionError) { }
         try {
-            row.performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.32f, height / 2f)) }
+            row.performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.45f, height / 2f)) }
             compose.waitForIdle()
         } catch (_: AssertionError) { }
         val opened = compose.onAllNodesWithTag("setValueHero").fetchSemanticsNodes().isNotEmpty()
         capture(if (opened) "04_keypad" else "04_keypad_FAILED_TO_OPEN")
+    }
+
+    @Test
+    fun workoutManual() {
+        workoutFrame(false, manual = true)
+        capture("03b_workout_manual")
     }
 
     @Test

@@ -760,6 +760,10 @@
    "text": "スキップ",
    "srcHash": "b6962f6d"
   },
+  "watch_side_first": {
+   "text": "時計側から",
+   "srcHash": "3a9230b2"
+  },
   "watch_pause": {
    "text": "一時停止",
    "srcHash": "7a39039c"
@@ -904,17 +908,9 @@
    "text": "直接修正",
    "srcHash": "ab91122d"
   },
-  "watch_jog_hold_desc": {
-   "text": "保持時間 %1$s",
-   "srcHash": "b9b80f9d"
-  },
   "watch_jog_rest_10s_desc": {
    "text": "休憩を10秒調整",
    "srcHash": "62d80f56"
-  },
-  "watch_jog_left_10s_desc": {
-   "text": "残り%1$s · 10秒調整",
-   "srcHash": "c6124fc5"
   },
   "watch_hr_zone_none": {
    "text": "心拍ゾーンなし",
@@ -1687,6 +1683,62 @@
   "home_days_since_routine": {
    "text": "日間未実施のルーティン",
    "srcHash": "53309827"
+  },
+  "home_watch_on": {
+   "text": "接続中",
+   "srcHash": "90704df7"
+  },
+  "home_watch_off": {
+   "text": "未接続",
+   "srcHash": "01f93105"
+  },
+  "home_watch_working": {
+   "text": "運動中",
+   "srcHash": "3983b484"
+  },
+  "home_watch_cd": {
+   "text": "ウォッチ %1$s",
+   "srcHash": "385851f0"
+  },
+  "home_start": {
+   "text": "開始",
+   "srcHash": "b1f28cd2"
+  },
+  "home_continue": {
+   "text": "再開",
+   "srcHash": "4e0e59a9"
+  },
+  "home_running_for": {
+   "text": "実施中 · %1$s",
+   "srcHash": "e1cf0321"
+  },
+  "home_paused_for": {
+   "text": "一時停止 · %1$s",
+   "srcHash": "b0348ae3"
+  },
+  "home_running_at": {
+   "text": "%1$s · %2$dセット · %3$d/%4$d種目",
+   "srcHash": "0d65b29c"
+  },
+  "col_previous": {
+   "text": "前回",
+   "srcHash": "0c2f1df5"
+  },
+  "workout_auto_short": {
+   "text": "自動",
+   "srcHash": "ca7eb2ef"
+  },
+  "workout_auto_counting": {
+   "text": "自動カウント",
+   "srcHash": "e7ba9eae"
+  },
+  "workout_manual_log": {
+   "text": "手動で記録",
+   "srcHash": "3f21f799"
+  },
+  "rest_next_short": {
+   "text": "次: %1$s · %2$s",
+   "srcHash": "81ba98bd"
   },
   "home_no_record": {
    "text": "記録なし",
@@ -2744,6 +2796,10 @@
    "text": "セットが変わりました。最新の回数を確認してください。",
    "srcHash": "49738576"
   },
+  "workout_skip_rest_first": {
+   "text": "セットにチェックする前に、休憩をスキップしてください。",
+   "srcHash": "a9b2645b"
+  },
   "workout_complete_save_failed": {
    "text": "セット保存失敗 · セッションは保持",
    "srcHash": "4a142cc5"
@@ -3383,6 +3439,34 @@
   "result_weight_reps": {
    "text": "%1$skg × %2$s回",
    "srcHash": "2e4799b6"
+  },
+  "result_photo_button": {
+   "text": "トレ後の写真",
+   "srcHash": "c4ccc0e1"
+  },
+  "result_since_last": {
+   "text": "前回より",
+   "srcHash": "790790a0"
+  },
+  "result_same_as_last": {
+   "text": "前回と同じ",
+   "srcHash": "1019bccc"
+  },
+  "result_body_picture": {
+   "text": "今日使った筋肉",
+   "srcHash": "fd5de9d5"
+  },
+  "stats_fatigue_estimate": {
+   "text": "推定",
+   "srcHash": "a77cf406"
+  },
+  "stats_fatigue_low": {
+   "text": "低",
+   "srcHash": "9f07b9bc"
+  },
+  "stats_fatigue_high": {
+   "text": "高",
+   "srcHash": "5327dee9"
   },
   "result_unchanged": {
    "text": "維持",
@@ -4533,6 +4617,10 @@
   "home_week_count": {
    "other": "%1$d回",
    "srcHash": "39c8f010"
+  },
+  "home_rest_days": {
+   "other": "%1$d日休んでいるルーティン",
+   "srcHash": "defbf4bf"
   },
   "home_weeks_ago": {
    "other": "%1$d週間前",

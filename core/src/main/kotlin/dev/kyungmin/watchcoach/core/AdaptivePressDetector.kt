@@ -27,12 +27,6 @@ internal class AdaptivePressDetector(
      * then counted every rep half a cycle early, while still pushing.
      */
     private val openingPushX: Int = 0,
-    /**
-     * Translation press v9, press v10: a pause lets the learned travel axis fade and it can come back pointing the other way.
-     * Lowering then read as pressing, no pair matched the set's direction and every rep after a 2 s stop was lost. The last
-     * counted rep remembers which way the axis pointed (against gravity, or along the forearm).
-     */
-    private val keepAxisSign: Boolean = false,
 ) {
     enum class GravityMode { NONE, QUIET_START, PREPARED }
     enum class OpeningDirection { ANY, UP, DOWN }
@@ -73,7 +67,7 @@ internal class AdaptivePressDetector(
         private const val SOFT_PUSH_AREA = 0.008
         private const val SOFT_PUSH_BALANCE = 0.05
         private const val SOFT_PUSH_GAP_NS = 400_000_000L
-        /** Longest breather plus a slow rep. Later motion is the end of the set (one handling motion 73 s after a rep, 2026-10-21). */
+        /** Longest breather plus a slow rep. Later motion is the end of the set. */
         private const val KEEP_SIGN_NS = 15_000_000_000L
         /** Machine bench v1: gravity's direction is averaged over the first quiet 0.2 s of counting. */
         private const val SETTLE_NS = 200_000_000L
@@ -92,7 +86,6 @@ internal class AdaptivePressDetector(
         checkBenchOpeningReturn = checkBenchOpeningReturn,
         openingDirection = openingDirection,
         openingPushX = openingPushX,
-        keepAxisSign = keepAxisSign,
     )
     // Only a quiet start can establish gravity and gyro bias. A recording opened mid-stroke
     // keeps the original travel estimate rather than treating its first acceleration as gravity.
@@ -198,6 +191,8 @@ internal class AdaptivePressDetector(
     private var softDescent: Lobe? = null
     private var softPush: Lobe? = null
     private var pushBefore: Lobe? = null
+    /** Along the forearm: where the travel axis pointed at the last counted rep. */
+    private var countedPushX = 0.0
     private var sign = 0
     private var start = 0L
     private var area = 0.0
@@ -570,7 +565,7 @@ internal class AdaptivePressDetector(
         softDescent = null
         softPush = null
         pushBefore = null
-        countedHeading = 0.0
+        countedPushX = 0.0
         sign = 0
         direction = 0
         recoilBlocked = false
@@ -657,9 +652,6 @@ internal class AdaptivePressDetector(
         val n = sqrt(base.sumOf { it * it })
         return if (n > 1e-6) (0..2).sumOf { axis[it] * base[it] } / n else 0.0
     }
-
-    private fun axisHeading(): Double = if (openingPushX != 0) axis[0] else if (hasGravity) upness() else 0.0
-    private var countedHeading = 0.0
 
     // Look for a true rise and fall in gravity coordinates. The adaptive axis is estimated in the
     // changing watch frame, so its angle at release can underestimate travel on a shallow rail.
@@ -830,11 +822,11 @@ internal class AdaptivePressDetector(
         val w = DoubleArray(3) { i -> (0..2).sumOf { j -> cov[i * 3 + j] * axis[j] } }
         val wn = sqrt(w.sumOf { it * it })
         if (wn > 1e-12) for (i in 0..2) axis[i] = w[i] / wn
-        if (keepAxisSign && repCount > 0 && sign == 0 && t - lastRep < KEEP_SIGN_NS) {
-            val now = axisHeading()
-            if (now * countedHeading < 0 && abs(now) > FOREARM_PUSH && abs(countedHeading) > FOREARM_PUSH)
-                for (i in 0..2) axis[i] = -axis[i]
-        }
+        // Press v10: after a pause with a tilted wrist the learned travel axis could come back pointing the other way. The push
+        // then read as the return, no pair matched the set's direction and up to five reps were lost.
+        if (openingPushX != 0 && repCount > 0 && sign == 0 && t - lastRep < KEEP_SIGN_NS && axis[0] * countedPushX < 0 &&
+            abs(axis[0]) > FOREARM_PUSH && abs(countedPushX) > FOREARM_PUSH
+        ) for (i in 0..2) axis[i] = -axis[i]
         val normalVelocity = (0..2).sumOf { smooth[it] * axis[it] }
         val rapidVelocity = (0..2).sumOf { quickVelocity[it] * axis[it] }
         val residualVelocity = abs(rapidVelocity - normalVelocity)
@@ -972,7 +964,7 @@ internal class AdaptivePressDetector(
                         if (intervals.size > 5) intervals.removeFirst()
                     }
                     repCount++
-                    countedHeading = axisHeading()
+                    countedPushX = axis[0]
                     lastRep = t
                     burst = -1
                     pulseEnd = -1

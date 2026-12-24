@@ -16,6 +16,9 @@ data class WorkoutUiModel(
     val nextSetText: String?,
     /** The just-completed set whose rest is running (the execution cursor may already point ahead). */
     val restingSet: Pair<Int, Int>? = null,
+    /** During a rest: the set that comes after it, highlighted in the table and named in the rest bar. */
+    val nextSet: Pair<Int, Int>? = null,
+    val nextSetShort: String? = null,
     /** A record the just-finished set broke; the screen shows it briefly. */
     val recordBanner: RecordBannerUi? = null,
     val setClockEndAtMs: Long? = null,
@@ -51,6 +54,8 @@ data class ExerciseUi(
     val usePounds: Boolean = false,
     val viewerLoadKg: Double? = null,
     val superset: Boolean = false,
+    /** The watch cannot count this exercise, so its sets are recorded by hand. */
+    val manual: Boolean = false,
 )
 
 /** What last time looked like and what to try next, for one exercise. */

@@ -85,6 +85,7 @@
     <string name="cd_superset_unlink_pair">%1$s, %2$s 묶음 풀기</string>
     <string name="cd_workout_menu">운동 메뉴</string>
     <string name="col_done">완료</string>
+    <string name="col_previous">지난번</string>
     <string name="col_reps">회</string>
     <string name="col_set">세트</string>
     <string name="col_time">시간</string>
@@ -145,6 +146,7 @@
     <string name="grip_underhand">언더핸드</string>
     <string name="grip_wide">와이드</string>
     <string name="hold_time_unentered">시간 미입력</string>
+    <string name="home_continue">계속 운동</string>
     <string name="home_days_since_routine">일째 쉬는 루틴</string>
     <string name="home_free_workout">자유운동</string>
     <string name="home_last_week">지난주</string>
@@ -152,8 +154,16 @@
     <string name="home_new_routine">새 루틴</string>
     <string name="home_next_week">다음 주</string>
     <string name="home_no_record">기록 없음</string>
+    <string name="home_paused_for">일시정지 · %1$s</string>
     <string name="home_prev_week">이전 주</string>
+    <string name="home_running_at">%1$s · %2$d세트 · %3$d/%4$d종목</string>
+    <string name="home_running_for">진행 중 · %1$s</string>
+    <string name="home_start">시작</string>
     <string name="home_this_week">이번 주</string>
+    <string name="home_watch_cd">워치 %1$s</string>
+    <string name="home_watch_off">연결 안 됨</string>
+    <string name="home_watch_on">연결됨</string>
+    <string name="home_watch_working">운동 중</string>
     <string name="home_week_cd">%1$s %2$s</string>
     <string name="insight_faster">후반 %1$d%% 빨라짐</string>
     <string name="insight_slower">후반 %1$d%% 느려짐</string>
@@ -496,6 +506,7 @@
     <string name="rest_keypad_hint_range">초 단위 입력 (0~%1$d초)</string>
     <string name="rest_long">긴 휴식</string>
     <string name="rest_minus_10s">−10초</string>
+    <string name="rest_next_short">다음 %1$s · %2$s</string>
     <string name="rest_normal">일반 휴식</string>
     <string name="rest_paused">휴식 · 일시정지</string>
     <string name="rest_plus_10s">+10초</string>
@@ -516,6 +527,7 @@
     <string name="result_avg_hr">평균 심박수</string>
     <string name="result_best_set">최고 세트</string>
     <string name="result_body_comparison">부위별 유효 세트 · 종목별 지난 기록과 비교</string>
+    <string name="result_body_picture">오늘 쓴 근육</string>
     <string name="result_calories">소모 칼로리</string>
     <string name="result_camera_open_failed">카메라 열기 실패</string>
     <string name="result_camera_permission">카메라 권한이 필요합니다. 앱 설정에서 권한을 허용해 주세요.</string>
@@ -555,6 +567,7 @@
     <string name="result_open_camera">카메라 열기</string>
     <string name="result_other_routine">다른 루틴 기준</string>
     <string name="result_photo">오운완 사진 남기기</string>
+    <string name="result_photo_button">오운완 사진</string>
     <string name="result_photo_exercise_sets">%1$s · %2$d세트</string>
     <string name="result_photo_hint">거울 앞 촬영 시 오늘 기록 포함</string>
     <string name="result_photo_save_failed">사진 저장 실패</string>
@@ -563,6 +576,7 @@
     <string name="result_pr_count">최고 기록 %1$d개</string>
     <string name="result_pr_mark">" 최고"</string>
     <string name="result_previous">이전</string>
+    <string name="result_same_as_last">지난번과 같음</string>
     <string name="result_save_photo">사진에 저장</string>
     <string name="result_saved">저장됨</string>
     <string name="result_sets">세트</string>
@@ -570,6 +584,7 @@
     <string name="result_share_failed">공유 앱 열기 실패</string>
     <string name="result_share_opened">공유 화면 열림</string>
     <string name="result_share_title">운동 결과 공유</string>
+    <string name="result_since_last">지난번보다</string>
     <string name="result_take_share">사진 찍어 공유</string>
     <string name="result_tempo_faster">점점 빨라짐</string>
     <string name="result_tempo_late">후반 %1$+d%%</string>
@@ -685,6 +700,9 @@
     <string name="stats_decrease">%1$s kg 감소</string>
     <string name="stats_equal">동일</string>
     <string name="stats_fatigue">근육 피로도</string>
+    <string name="stats_fatigue_estimate">추정</string>
+    <string name="stats_fatigue_high">높음</string>
+    <string name="stats_fatigue_low">낮음</string>
     <string name="stats_future">%1$s 뒤</string>
     <string name="stats_hours">%1$d시간</string>
     <string name="stats_increase">%1$s kg 증가</string>
@@ -810,6 +828,8 @@
     <string name="workout_add_first">운동과 세트를 먼저 추가해 주세요</string>
     <string name="workout_apply_choice_failed">선택 적용 실패</string>
     <string name="workout_apply_choice_failed_state">선택 적용 실패. 현재 상태를 확인해 주세요</string>
+    <string name="workout_auto_counting">자동 측정</string>
+    <string name="workout_auto_short">자동</string>
     <string name="workout_check_watch">워치 연결을 확인해 주세요.</string>
     <string name="workout_closed_session">운동이 종료되었습니다. 새 운동을 시작해 주세요.</string>
     <string name="workout_complete_all">모든 세트 완료</string>
@@ -835,6 +855,7 @@
     <string name="workout_last_line">지난번 %1$s</string>
     <string name="workout_last_volume">지난번 %1$s%2$s</string>
     <string name="workout_load_last_sets">지난 세트 불러오기</string>
+    <string name="workout_manual_log">직접 기록</string>
     <string name="workout_measure_side">%1$s 측정</string>
     <string name="workout_next_exercise">다음 운동</string>
     <string name="workout_next_line">다음: %1$s %2$s · %3$s%4$s</string>
@@ -859,6 +880,7 @@
     <string name="workout_set_rest_badge">%1$d초 ⏱</string>
     <string name="workout_set_type">세트 종류</string>
     <string name="workout_skip_other_side">%1$s 건너뛰기</string>
+    <string name="workout_skip_rest_first">휴식 중에는 세트를 체크할 수 없어요. 먼저 휴식을 건너뛰세요.</string>
     <string name="workout_start">시작</string>
     <string name="workout_stat_done_prefix">"수행 "</string>
     <string name="workout_stat_target_prefix">"목표 "</string>
@@ -920,6 +942,9 @@
     </plurals>
     <plurals name="home_days_ago_unit">
         <item quantity="other">일 전</item>
+    </plurals>
+    <plurals name="home_rest_days">
+        <item quantity="other">%1$d일째 쉬는 루틴</item>
     </plurals>
     <plurals name="home_week_count">
         <item quantity="other">%1$d회</item>
