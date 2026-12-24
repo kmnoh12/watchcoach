@@ -230,9 +230,28 @@ function poseHuman(m, a) {
   const h = m.human; if (!h) return;
   const {i, j, t} = phaseBracket(h.acts, a, h.cursor ||= {});
   const A = humanFrame(h, i), B = humanFrame(h, j), P = h.geom.attributes.position.array;
-  for (let k = 0; k < P.length; k++) P[k] = A[k] + (B[k] - A[k]) * t;
+  if (m.mirrorRep) {
+    const vertices = h.mirrorVertices ||= mirroredVertices(h.base.points);
+    for (let v = 0; v < vertices.length; v++) {
+      const p = 3*v, q = 3*vertices[v];
+      P[p] = -mix(A[q],B[q],t);
+      P[p+1] = mix(A[q+1],B[q+1],t);
+      P[p+2] = mix(A[q+2],B[q+2],t);
+    }
+  } else {
+    for (let k = 0; k < P.length; k++) P[k] = A[k] + (B[k] - A[k]) * t;
+  }
   h.geom.attributes.position.needsUpdate = true;
   if (m.watch) placeWatch(m.watch, P);
+}
+
+// Reflect motion onto the opposite anatomical vertices, so the mesh keeps its
+// real left wrist (and watch) and a morph can start from the actual live pose.
+function mirroredVertices(points) {
+  const at = (x,y,z) => [x,y,z].map(v => Math.round(v*1e4)).join();
+  const index = new Map(), n = points.length/3;
+  for (let v = 0; v < n; v++) index.set(at(points[3*v],points[3*v+1],points[3*v+2]),v);
+  return Array.from({length:n},(_,v) => index.get(at(-points[3*v],points[3*v+1],points[3*v+2])) ?? v);
 }
 
 // ---------- worked muscles (prototype, ?muscles=1): grey body, the exercise's muscles in aqua ----------
@@ -1465,6 +1484,7 @@ function applyEquipmentLoad(m,kg,animate=false) {
 const tp = new THREE.Vector3(), tq = new THREE.Quaternion(), ts = new THREE.Vector3();
 const instancePose = new THREE.Matrix4();
 function pose(m, a) {
+  m.equipment.group.scale.x = m.mirrorRep ? -1 : 1;
   if (m.loadRig?.group.visible) m.loadRig.pose(a);
   const phase = m.acts && phaseBracket(m.acts, a, m.cursor ||= {});
   for (const o of m.objs) {
@@ -1992,10 +2012,10 @@ function morphPose(rig, nodes, points) {
 
 function clipMorphPose(rig, model, a) {
   const start = model.human.acts[0];
-  if (a === start && rig.poses.has(model.human.quantized)) return rig.poses.get(model.human.quantized);
+  if (a === start && !model.mirrorRep && rig.poses.has(model.human.quantized)) return rig.poses.get(model.human.quantized);
   const points = model.human.geom.attributes.position.array.slice();
   const pose = morphPose(rig, fitMorphPose(rig, points), points);
-  if (a === start) rig.poses.set(model.human.quantized, pose);
+  if (a === start && !model.mirrorRep) rig.poses.set(model.human.quantized, pose);
   return pose;
 }
 
@@ -2190,12 +2210,16 @@ function drawMorph(route, t, attribute) {
 let anim = null, looping = true;
 const REP = 2600; // ms for one full rep: 0 -> 1 -> 0
 function ease(t) { return t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
-const ALT_MIRROR = new Set(["alternating_dumbbell_curl", "alternating_hammer_curl"]);   // one arm per rep: the way back is the mirrored (other) arm
+const ALT_MIRROR = new Set(["alternating_dumbbell_curl", "alternating_hammer_curl"]);   // the stored clip is already a full rep of one arm
 function repMeta() { return shown[0]?.repMeta; }
 function repMs() { return repMeta()?.playback_ms || (shown.length===1 && ALT_MIRROR.has(shown[0].name) ? REP*2 : REP); }
 const fullRep = [0,1];
 function repRange() { return repMeta()?.playback_range || fullRep; }
-function playRep(now = viewerTime(performance.now())) { setAct(repRange()[0]); anim = { t0:now }; }
+function playRep(now = viewerTime(performance.now())) {
+  if (shown[0]) shown[0].mirrorRep = false;
+  setAct(repRange()[0]);
+  anim = { t0:now };
+}
 
 const MORPH_MS = 2000;
 
@@ -2207,6 +2231,11 @@ function transitionEquipment(model, phase) {
       : phaseBracket(part.steps.map((_,i) => i/(n-1)),phase,cursor);
     const {i,j,t} = steps, a = part.steps[i], b = part.steps[j];
     const p = a.p.clone().lerp(b.p,t), q = a.q.clone().slerp(b.q,t), s = a.s.clone().lerp(b.s,t);
+    if (model.mirrorRep) {
+      p.x *= -1;
+      q.set(q.x,-q.y,-q.z,q.w);
+      s.x *= -1;
+    }
     const box = geometryBox(part.geom).clone().applyMatrix4(matrix.compose(p,q,s));
     const size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
     const dumbbell = model.name.includes("dumbbell") && n > 1 && size.length() < .45;
@@ -2222,7 +2251,7 @@ function transitionEquipment(model, phase) {
 }
 
 function commonEquipment(a,b) {
-  if (a.dumbbell !== b.dumbbell) return Infinity;
+  if (a.dumbbell !== b.dumbbell || Math.sign(a.s.x) !== Math.sign(b.s.x)) return Infinity;
   const distance = a.center.distanceTo(b.center);
   if (a.key === b.key && a.part.mat === b.part.mat && a.part.texture === b.part.texture && distance < (a.dumbbell ? .85 : 1.05)) {
     if (a.dumbbell && Math.sign(a.center.x) !== Math.sign(b.center.x)) return Infinity;
@@ -2687,13 +2716,18 @@ function advanceViewer(now) {
   if (anim) {
     const t = Math.max(0,(now - anim.t0) / repMs());
     const [start,end] = repRange();
+    const alternate = shown.length === 1 && ALT_MIRROR.has(shown[0].name);
     if (t >= 1) {
+      if (alternate) shown[0].mirrorRep = false;
       setAct(start);
       if (!looping) anim = null;
       else anim.t0 = now;
+    } else if (alternate) {
+      shown[0].mirrorRep = t >= .5;
+      const armPhase = 2*t - Number(shown[0].mirrorRep);
+      setAct(mix(start,end,ease(armPhase)));
     } else setAct(start+(end-start)*(repMeta()?.playback_mode==="cycle" ? t : (t<.5 ? ease(t*2) : ease((1-t)*2))));
   }
-  if (shown.length === 1 && ALT_MIRROR.has(shown[0].name)) shown[0].group.scale.x = anim && (now - anim.t0) / repMs() >= .5 ? -1 : 1;
   if (!anim && pendingExercise) beginExerciseMorph(now);
 }
 
