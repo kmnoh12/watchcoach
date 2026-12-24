@@ -4,6 +4,7 @@ import android.content.Context
 import dev.kyungmin.watchcoach.core.PlannedSetSnapshot
 import dev.kyungmin.watchcoach.core.SetRepSource
 import dev.kyungmin.watchcoach.core.WearSync
+import dev.kyungmin.watchcoach.core.WorkoutElapsed
 import dev.kyungmin.watchcoach.core.WorkoutSnapshot
 import dev.kyungmin.watchcoach.core.WorkoutSessionReducer
 import dev.kyungmin.watchcoach.core.WorkoutSnapshotCodec
@@ -72,7 +73,8 @@ internal class WorkoutTermination(private val context: Context) {
             if (saveCompleted) {
                 val pausedMs = snapshot.totalPausedMs + if (snapshot.pausedSinceMs > 0)
                     (nowMs - snapshot.pausedSinceMs).coerceAtLeast(0) else 0
-                val activeMs = store.endOf(id)?.activeMs(snapshot.startedAtMs, nowMs)
+                val activeMs = WorkoutElapsed.lastCompletedActiveMs(snapshot)
+                    ?: store.endOf(id)?.activeMs(snapshot.startedAtMs, nowMs)
                     ?: (nowMs - snapshot.startedAtMs - pausedMs).coerceAtLeast(0)
                 val minutes = (activeMs / 60_000)
                     .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()

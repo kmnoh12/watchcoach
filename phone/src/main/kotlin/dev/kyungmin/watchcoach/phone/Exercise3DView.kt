@@ -99,7 +99,7 @@ class Exercise3DView(
         val tag = AppLanguage.effectiveTag(context)
         val query = listOf(light, if (tag == "ko") "" else "lang=$tag").filter { it.isNotEmpty() }.joinToString("&")
         val navQuery = "nav=$navigation" + if (paused) "&paused=1" else ""
-        val fps = if (LIMIT_REP_FPS) "&fps=60" else ""
+        val fps = if (LIMIT_REP_FPS) "&fps=60" else "" // capped at 60 fps on every phone, including 90/120 Hz
         val url = if (page != null) "https://$HOST/$page?$navQuery"
             else "https://$HOST/index.html?$navQuery$fps&ex=$exerciseId&muscles=1$loadQuery"
         return url + if (query.isEmpty()) "" else "&$query"
@@ -410,8 +410,8 @@ class Exercise3DView(
     }
 
     companion object {
-        // Opt-in only, for comparing ordinary rep playback on a high refresh rate phone.
-        private const val LIMIT_REP_FPS = false
+        // The 3D viewer draws at most 60 fps on 90/120 Hz phones; touch starts immediately.
+        private const val LIMIT_REP_FPS = true
         private const val RENDERER_RETRY_WINDOW_MS = 60_000L
         private const val HOST = "app3d.local"
 

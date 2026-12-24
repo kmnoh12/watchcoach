@@ -27,7 +27,8 @@ internal fun restoreWorkoutRoutine(snapshot: WorkoutSnapshot, template: WorkoutR
                 setId = saved.setId.ifBlank { dev.kyungmin.watchcoach.core.SetIdentity.migratedId(snapshot.sessionId, saved.exerciseIndex, saved.setIndex) },
                 attemptId = saved.attemptId.ifBlank { dev.kyungmin.watchcoach.core.SetIdentity.migratedId(snapshot.sessionId, saved.exerciseIndex, saved.setIndex, true) },
                 identityRequired = saved.identityRequired, unilateral = saved.unilateral,
-                targetDurationSeconds = saved.targetDurationSeconds, durationSeconds = saved.durationSeconds, superset = saved.superset)
+                targetDurationSeconds = saved.targetDurationSeconds, durationSeconds = saved.durationSeconds, superset = saved.superset,
+                completedActiveMs = saved.completedActiveMs)
         }.toMutableList(), if (first.exerciseName.isNotBlank()) first.exerciseRestSeconds else template?.exercises?.getOrNull(index)?.restSeconds ?: first.exerciseRestSeconds)
     }.toMutableList()
     return WorkoutRoutine(snapshot.routineId,

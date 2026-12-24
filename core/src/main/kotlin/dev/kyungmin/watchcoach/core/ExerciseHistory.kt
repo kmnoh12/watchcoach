@@ -17,7 +17,11 @@ data class ExerciseLog(val exerciseId: String, val epochDay: Long, val sets: Lis
     val volume: WorkoutVolume.Total get() = WorkoutVolume.of(this)
     val volumeKg: Double get() = volume.knownKg
     val totalReps: Int get() = sets.filter { it.completed && it.repsEntered && it.durationSeconds == null }.sumOf { it.reps }
-    val topWeightKg: Double? get() = sets.filter { it.completed && it.repsEntered && it.durationSeconds == null && it.reps > 0 }.mapNotNull { it.weightKg }.maxOrNull()
+    val topWeightKg: Double? get() {
+        val working = sets.filter { it.completed && it.repsEntered && it.durationSeconds == null && it.reps > 0 }
+        val assisted = AssistedExercise.matches(this)
+        return AssistedExercise.bestWeight(assisted, working.map { it.weightKg })
+    }
 }
 
 /** One line per log: `exerciseId<TAB>epochDay<TAB>weight:reps,weight:reps` (weight `-` = bodyweight). */
@@ -82,11 +86,14 @@ class ExerciseHistory(logs: List<ExerciseLog> = emptyList()) {
 
     fun bestVolume(exerciseId: String): ExerciseLog? = byExercise[exerciseId]?.filter { it.volume.totalKg != null }?.maxByOrNull { it.volumeKg }
 
-    /** The single heaviest set ever logged, with the day it happened. */
-    fun heaviestSet(exerciseId: String): Pair<Long, LoggedSet>? =
-        byExercise[exerciseId].orEmpty()
-            .flatMap { log -> log.sets.filter { it.completed && it.repsEntered && it.durationSeconds == null && it.weightKg != null && it.reps > 0 }.map { log.epochDay to it } }
-            .maxWithOrNull(compareBy<Pair<Long, LoggedSet>> { it.second.weightKg!! }.thenBy { it.second.reps })
+    /** The single best set ever logged (heaviest, or least help for assisted work), with the day it happened. */
+    fun heaviestSet(exerciseId: String): Pair<Long, LoggedSet>? {
+        val assisted = AssistedExercise.matches(exerciseId)
+        val sets = byExercise[exerciseId].orEmpty()
+            .flatMap { log -> log.sets.filter { it.completed && it.repsEntered && it.durationSeconds == null && it.reps > 0 && it.weightKg != null }.map { log.epochDay to it } }
+        return if (assisted) sets.minWithOrNull(compareBy<Pair<Long, LoggedSet>> { AssistedExercise.helpKg(it.second.weightKg) }.thenByDescending { it.second.reps })
+        else sets.maxWithOrNull(compareBy<Pair<Long, LoggedSet>> { it.second.weightKg!! }.thenBy { it.second.reps })
+    }
 
     /** New logs replace only their own session; legacy logs retain day-based replacement. */
     fun with(log: ExerciseLog): ExerciseHistory {
@@ -132,6 +139,7 @@ object NextTargetAdvisor {
         return when (val decision = ProgressionEngine().decide(plan, completed, increment)) {
             is ProgressionDecision.IncreaseWeight ->
                 if (topWeight == null) NextTarget.AddRep(CoachReason.BODYWEIGHT_ADD_REP)
+                else if (AssistedExercise.matches(last)) if (topWeight <= 0.0) NextTarget.AddRep(CoachReason.BODYWEIGHT_ADD_REP) else NextTarget.RaiseWeight((topWeight - 5.0).coerceAtLeast(0.0), decision.reason)
                 else NextTarget.RaiseWeight(topWeight + decision.incrementKg, decision.reason)
             is ProgressionDecision.AddReps -> NextTarget.AddRep(decision.reason)
             is ProgressionDecision.Hold -> NextTarget.Hold(decision.reason)

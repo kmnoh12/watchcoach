@@ -456,7 +456,12 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
         val edit = prefs.edit().remove(KEY_ACTIVE_SNAPSHOT).putLong(KEY_REVISION, revision)
         if (session != null) edit.putString(KEY_CLOSED_SESSIONS, closedList(session))
         edit.remove(KEY_PREPARED).remove(KEY_MANUAL_REVISIONS).remove(KEY_END)
-        edit.commit().also { if (it) observedRevision = revision }
+        return edit.commit().also {
+            if (it) {
+                observedRevision = revision
+                runCatching { WorkoutIdleReminder.clearAll(context) }
+            }
+        }
     }
 
     /** A count the watch could only deliver after its workout was finished here; see [FinishedWorkoutStore.addLateCount]. */
@@ -592,7 +597,21 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
                 .put("ack", ack.encode(0, 0)))
             edit.putString(KEY_MANUAL_RECEIPTS, receipts.toString())
         }
-        return edit.commit().also { if (it) { observedRevision = revision; runCatching { WorkoutTimeStore(context).record(snapshot, System.currentTimeMillis()) } } }
+        val activityChanged = old == null || old.performedReps != snapshot.performedReps || old.paused != snapshot.paused ||
+            plannedSignature(old) != plannedSignature(snapshot)
+        return edit.commit().also {
+            if (it) {
+                observedRevision = revision
+                val now = System.currentTimeMillis()
+                runCatching { WorkoutTimeStore(context).record(snapshot, now) }
+                if (activityChanged) runCatching { WorkoutIdleReminder.markActivity(context, snapshot.sessionId) }
+            }
+        }
+    }
+
+    /** Edits and completions change the plan; a clock move or an automatic rest transition does not. */
+    private fun plannedSignature(snapshot: WorkoutSnapshot?) = snapshot?.plannedSets?.map {
+        it.copy(workingStartedAtMs = 0, unilateral = it.unilateral?.copy(otherStartedAtMs = 0))
     }
 
     /** The newest wrist edit applied to each set's count and weight in this session. */

@@ -97,6 +97,9 @@ object WorkoutSessionReducer {
                 lastSequence = maxOf(snapshot.lastSequence, event.sequence)))
         }
         val matchingSets = snapshot.plannedSets.filter { it.exerciseIndex == completedSet.exerciseIndex }
+        val completionAtMs = event.completedAtMs ?: (event.restEndAtMs - Supersets.restSeconds(snapshot, completedSet) * 1000L)
+        val completionActiveMs = if (completionAtMs >= snapshot.startedAtMs && completionAtMs >= 0L)
+            WorkoutElapsed.activeMsAt(snapshot, completionAtMs) else -1L
         val updatedSets = snapshot.plannedSets.map { set ->
             if (set === completedSet) {
                 set.copy(
@@ -105,11 +108,12 @@ object WorkoutSessionReducer {
                     // A check in the same second the set clock started (it started the workout, or cut the countdown
                     // short) reports a hold that was already done, so it counts as the target.
                     durationSeconds = if (SetClock.isHold(set) && set.workingStartedAtMs > 0) (SetClock.elapsed(snapshot, set,
-                        event.completedAtMs ?: (event.restEndAtMs - Supersets.restSeconds(snapshot, set) * 1000L)) / 1000).toInt()
+                        completionAtMs) / 1000).toInt()
                         .takeIf { it > 0 } ?: set.targetDurationSeconds else set.durationSeconds,
                     completed = true,
                     completedDurationMs = if (set.workingStartedAtMs > 0) SetClock.elapsed(snapshot, set,
-                        event.completedAtMs ?: (event.restEndAtMs - Supersets.restSeconds(snapshot, set) * 1000L)) else set.completedDurationMs,
+                        completionAtMs) else set.completedDurationMs,
+                    completedActiveMs = completionActiveMs,
                 )
             } else {
                 set

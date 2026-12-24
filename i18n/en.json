@@ -1628,7 +1628,15 @@
    "text": "Keeping the watch connected",
    "srcHash": "d91d0dc7"
   },
-  "wear_capture_load_failed": {
+    "notif_workout_idle_text": {
+   "text": "10 minutes have passed since your last set. Tap to save.",
+   "srcHash": "caf5065d"
+  },
+  "notif_workout_idle_title": {
+   "text": "Finished your workout?",
+   "srcHash": "c0fbb3cb"
+  },
+"wear_capture_load_failed": {
    "text": "Couldn't load watch data. Connect and retry",
    "srcHash": "711b25b4"
   },

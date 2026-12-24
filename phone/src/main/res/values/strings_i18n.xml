@@ -375,6 +375,8 @@
     <string name="notif_title_set">%1$s %2$s · %3$s</string>
     <string name="notif_title_set_reps">%1$d/%2$d reps</string>
     <string name="notif_workout_channel_name">WatchCoach workout session</string>
+    <string name="notif_workout_idle_text">10 minutes have passed since your last set. Tap to save.</string>
+    <string name="notif_workout_idle_title">Finished your workout?</string>
     <string name="notif_workout_keeping_watch_connected">Keeping the watch connected</string>
     <string name="one_side_other">Other side</string>
     <string name="posture_hint">Tell us your usual grip or posture to count reps better. Unset exercises start as \'Not sure\'.</string>

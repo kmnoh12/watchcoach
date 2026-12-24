@@ -375,6 +375,8 @@
     <string name="notif_title_set">%1$s %2$s · %3$s</string>
     <string name="notif_title_set_reps">%1$d/%2$d回</string>
     <string name="notif_workout_channel_name">WatchCoach ワークアウト</string>
+    <string name="notif_workout_idle_text">最後のセットから10分経ちました。タップして保存してください。</string>
+    <string name="notif_workout_idle_title">ワークアウトを終えましたか？</string>
     <string name="notif_workout_keeping_watch_connected">ウォッチ接続を維持中</string>
     <string name="one_side_other">反対側</string>
     <string name="posture_hint">普段のグリップや姿勢を教えると回数認識が正確になります。未設定は「不明」で始まります。</string>

@@ -1628,7 +1628,15 @@
    "text": "Manteniendo el reloj conectado",
    "srcHash": "d91d0dc7"
   },
-  "wear_capture_load_failed": {
+    "notif_workout_idle_text": {
+   "text": "Han pasado 10 minutos desde tu última serie. Toca para guardar.",
+   "srcHash": "caf5065d"
+  },
+  "notif_workout_idle_title": {
+   "text": "¿Terminaste tu entrenamiento?",
+   "srcHash": "c0fbb3cb"
+  },
+"wear_capture_load_failed": {
    "text": "No se cargaron datos del reloj. Conecta y reintenta",
    "srcHash": "711b25b4"
   },

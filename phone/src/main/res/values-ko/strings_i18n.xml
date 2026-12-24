@@ -375,6 +375,8 @@
     <string name="notif_title_set">%1$s %2$s · %3$s</string>
     <string name="notif_title_set_reps">%1$d/%2$d회</string>
     <string name="notif_workout_channel_name">워치코치 운동 세션</string>
+    <string name="notif_workout_idle_text">마지막 세트 뒤 10분이 지났어요. 눌러서 저장하세요.</string>
+    <string name="notif_workout_idle_title">운동을 끝냈나요?</string>
     <string name="notif_workout_keeping_watch_connected">워치 연결 상태를 유지하는 중</string>
     <string name="one_side_other">반대쪽</string>
     <string name="posture_hint">평소 하는 그립이나 자세를 알려 주면 횟수 인식이 더 정확해집니다. 정하지 않은 운동은 \'모름\'으로 시작합니다.</string>
