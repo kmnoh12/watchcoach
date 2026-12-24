@@ -82,9 +82,12 @@ internal class WorkoutVitalsStore(private val context: Context) {
                 require(text is String)
                 synchronized(lock) {
                     val file = fileFor(session)
-                    if (!FinishedWorkoutStore(context).wasDeleted(session) && !file.exists()) importLegacy(file, text)
+                    if (FinishedWorkoutStore(context).wasDeleted(session)) null
+                    else {
+                        if (!file.exists()) importLegacy(file, text)
+                        session
+                    }
                 }
-                session
             }.onFailure { Log.w("WatchCoachEvent", "Heart-rate migration will retry", it) }.getOrNull()
         }
         synchronized(lock) { removeLegacy(moved) }

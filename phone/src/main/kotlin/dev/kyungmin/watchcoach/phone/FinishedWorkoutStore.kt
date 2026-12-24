@@ -143,12 +143,28 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
     /** The entire selection is journalled in one write before cleaning the derived stores. */
     fun deleteAll(sessions: Map<String, Boolean>): Boolean = synchronized(lock) {
         if (sessions.isEmpty()) return@synchronized true
+        val before = prefs.all
         val edit = prefs.edit()
         sessions.forEach { (id, withData) ->
             edit.remove("session:$id").putBoolean(PROJECTION_DELETED + id, true)
             if (withData) edit.putBoolean(deletedKey(id), false)
         }
-        if (!edit.commit()) return@synchronized false
+        if (!edit.commit()) {
+            // SharedPreferences can have applied the edit in memory even when the disk write fails.
+            // Restore that view before a worker can act on its uncommitted deletion markers.
+            val restore = prefs.edit()
+            sessions.forEach { (id, withData) ->
+                val sessionKey = "session:$id"
+                restore.putString(sessionKey, before[sessionKey] as? String)
+                val markers = if (withData) listOf(PROJECTION_DELETED + id, deletedKey(id)) else listOf(PROJECTION_DELETED + id)
+                markers.forEach { key ->
+                    val value = before[key] as? Boolean
+                    if (value == null) restore.remove(key) else restore.putBoolean(key, value)
+                }
+            }
+            restore.commit()
+            return@synchronized false
+        }
         try {
             removeDeletedProjections(sessions.keys, sessions.keys)
             true
@@ -171,8 +187,10 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
     /** Deleted with its health data; the id stays so that heart rate the watch still sends for it is not kept. */
     fun wasDeleted(sessionId: String): Boolean = prefs.contains(deletedKey(sessionId))
 
-    fun pendingDeletions(): Set<String> = prefs.all.filter { it.key.startsWith(DELETED) && it.value == false }
-        .keys.mapTo(mutableSetOf()) { it.removePrefix(DELETED) }
+    fun pendingDeletions(): Set<String> = synchronized(lock) {
+        prefs.all.filter { it.key.startsWith(DELETED) && it.value == false }
+            .keys.mapTo(mutableSetOf()) { it.removePrefix(DELETED) }
+    }
 
     /** False when the session was not deleted; otherwise its data is due for removal again. */
     fun reopenDeletion(sessionId: String): Boolean = synchronized(lock) {
