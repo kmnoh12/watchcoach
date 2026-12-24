@@ -531,13 +531,15 @@ class PhoneWearListenerService : WearableListenerService() {
         PersonalizationSetting.deliver(this, path, payload)
     }
 
-    /** Answered at once, off the listener thread: the watch measures how far the two wall clocks differ. */
-    private fun sendWallClock(reply: String) {
+    /** Answered off the listener thread; the clock is read right before sending, so finding the watch does not skew it. */
+    private fun sendWallClock(request: String) {
         val path = dev.kyungmin.watchcoach.core.WallClockProbe.PATH_REPLY
-        emulatorBridge?.send(path, reply)
+        val reply = { dev.kyungmin.watchcoach.core.WallClockProbe.reply(request, System.currentTimeMillis()) }
+        emulatorBridge?.send(path, reply() ?: return)
         Thread {
             runCatching { com.google.android.gms.tasks.Tasks.await(com.google.android.gms.wearable.Wearable.getNodeClient(this).connectedNodes, 2, java.util.concurrent.TimeUnit.SECONDS).forEach { node ->
-                com.google.android.gms.tasks.Tasks.await(com.google.android.gms.wearable.Wearable.getMessageClient(this).sendMessage(node.id, path, reply.toByteArray()), 2, java.util.concurrent.TimeUnit.SECONDS)
+                val answer = reply() ?: return@forEach
+                com.google.android.gms.tasks.Tasks.await(com.google.android.gms.wearable.Wearable.getMessageClient(this).sendMessage(node.id, path, answer.toByteArray()), 2, java.util.concurrent.TimeUnit.SECONDS)
             } }
         }.start()
     }
@@ -670,8 +672,7 @@ class PhoneWearListenerService : WearableListenerService() {
                 runCatching { syncPersonalProfiles() }.onFailure { Log.w(EVENT_TAG, "personal profile transfer retained", it) }
             }
             dev.kyungmin.watchcoach.core.WallClockProbe.PATH_REQUEST -> {
-                val reply = dev.kyungmin.watchcoach.core.WallClockProbe.reply(payload, System.currentTimeMillis()) ?: return
-                sendWallClock(reply)
+                sendWallClock(payload)
             }
             WearSync.PATH_WATCH_UI_READY -> {
                 recoverCachedAssets()
