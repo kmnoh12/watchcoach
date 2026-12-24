@@ -1341,7 +1341,7 @@ class MainActivity : ComponentActivity() {
             listOfNotNull(RecordEditRow(
                 it.exerciseIndex, it.setIndex, DisplayLabels.exerciseName(this, it.exerciseId, it.exerciseName.ifBlank { it.exerciseId }), getString(R.string.set_number_label, (it.setIndex + 1).toString()),
                 showsWeight = it.weightKg != null,
-                weight = it.weightKg?.let { kg -> recordEditWeightText(kg, rowPounds(it.exerciseId)) }.orEmpty(),
+                weight = it.weightKg?.let { kg -> LocaleFormat.localizeDecimalString(recordEditWeightText(kg, rowPounds(it.exerciseId)), LocaleFormat.activeLocale(this)) }.orEmpty(),
                 reps = it.performedReps?.toString().orEmpty(),
                 usePounds = rowPounds(it.exerciseId),
             ), otherSideEditRow(it, getString(R.string.one_side_other), DisplayLabels.exerciseName(this, it.exerciseId, it.exerciseName.ifBlank { it.exerciseId })))

@@ -161,8 +161,9 @@ private fun RecordNumberField(value: String, type: KeyboardType, modifier: Modif
     BasicTextField(
         value = value,
         onValueChange = { incoming ->
-            val clean = incoming.filter { it.isDigit() || (type == KeyboardType.Decimal && it == '.') }.take(7)
-            if (clean.count { it == '.' } <= 1) onChange(clean)
+            val separators = if (type == KeyboardType.Decimal) ".," else ""
+            val clean = incoming.filter { it.isDigit() || it in separators }.take(7)
+            if (clean.count { it in separators } <= 1) onChange(clean)
         },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = type),
