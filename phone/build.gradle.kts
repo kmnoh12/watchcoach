@@ -11,6 +11,9 @@ plugins {
     id("io.github.takahirom.roborazzi")
 }
 
+// -PstoreBuild=true: a Play Store build without self-update (see updates/build.gradle.kts).
+val storeBuild = providers.gradleProperty("storeBuild").orNull == "true"
+
 android {
     // Personal build: the release-time lintVital pass adds minutes and catches nothing the tests do not.
     lint { checkReleaseBuilds = false }
@@ -32,8 +35,10 @@ android {
         buildConfigField(
             "String",
             "UPDATE_MANIFEST_URL",
-            "\"https://github.com/kmnoh12/watchcoach/releases/latest/download/update-phone.json\"",
+            if (storeBuild) "\"\"" else "\"https://github.com/kmnoh12/watchcoach/releases/latest/download/update-phone.json\"",
         )
+        // A store build listens on a path nothing sends to instead of the self-update one.
+        manifestPlaceholders["otaPathPrefix"] = if (storeBuild) "/watchcoach/none/" else "/watchcoach/update/"
     }
 
     buildFeatures {
@@ -184,6 +189,7 @@ abstract class CompactViewerAssets : DefaultTask() {
 }
 
 androidComponents {
+    if (storeBuild) onVariants { variant -> variant.sources.manifests.addStaticManifestFile("src/store/AndroidManifest.xml") }
     onVariants { variant ->
         val compact = tasks.register<CompactViewerAssets>("compact${variant.name.replaceFirstChar { it.uppercase() }}ViewerAssets")
         variant.artifacts.use(compact)
