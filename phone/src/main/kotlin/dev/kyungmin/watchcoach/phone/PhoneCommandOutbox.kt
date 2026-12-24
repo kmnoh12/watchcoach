@@ -45,8 +45,10 @@ class PhoneCommandOutbox(private val context: Context) {
         fun unit(exerciseId: String?) = if (exerciseId in poundExercises) WeightUnit.LB else WeightUnit.KG
         val weighted = if (poundExercises.isEmpty()) payload else WearSync.withWeightUnits(payload, unit(fields[3]), unit(previous?.exerciseId))
         // What is saved for the finished set, however it was counted: the wrist edits it from these.
-        val reps = previous?.takeIf { it.completed }?.performedReps ?: return weighted
-        return WearSync.withLastSetWeight(WearSync.withLastSetReps(weighted, reps), previous.weightKg)
+        val completed = previous?.takeIf { it.completed } ?: return weighted
+        val identified = WearSync.withLastSetIdentity(weighted, completed.setId, completed.attemptId)
+        val reps = completed.performedReps ?: return identified
+        return WearSync.withLastSetWeight(WearSync.withLastSetReps(identified, reps), completed.weightKg)
     }
 
     fun pending(): String? = synchronized(lock) { prefs.getString("pending", null) }

@@ -282,6 +282,9 @@ class WearCommandService : WearableListenerService() {
                 WearSync.repAdjustment(fields)?.let { putExtra("repAdjustment", it) }
                 WearSync.lastSetReps(fields)?.let { putExtra("lastSetReps", it) }
                 WearSync.lastSetWeight(fields)?.let { putExtra("lastSetWeight", it) }
+                WearSync.lastSetIdentity(fields)?.let { (lastSetId, lastSetAttemptId) ->
+                    putExtra("lastSetId", lastSetId); putExtra("lastSetAttemptId", lastSetAttemptId)
+                }
                 if (WearSync.restSkipped(fields)) putExtra("restSkipped", true)
                 if (WearSync.mayGoOn(fields)) putExtra("mayGoOn", true)
                 WearSync.doneAttempts(fields)?.let { putExtra("doneAttempts", it.toTypedArray()) }
