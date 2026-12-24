@@ -63,7 +63,7 @@ class ScreenSurveyTest(private val variant: String, private val w: Int, private 
                 add(arrayOf<Any>("${w}x${h}_f10_light", w, h, 1.0f, false))
                 if (w <= 412 || h <= 400) add(arrayOf<Any>("${w}x${h}_f15_light", w, h, 1.5f, false))
                 if ((w == 360 && h == 800) || (w == 768) || (w == 1280)) add(arrayOf<Any>("${w}x${h}_f10_dark", w, h, 1.0f, true))
-                if (w == 360 && h == 800) add(arrayOf<Any>("${w}x${h}_f20_light", w, h, 2.0f, false))
+                if ((w == 360 && h == 800) || (w == 320 && h == 640)) add(arrayOf<Any>("${w}x${h}_f20_light", w, h, 2.0f, false))
                 if (w == 360 && h == 800) add(arrayOf<Any>("${w}x${h}_f20_dark", w, h, 2.0f, true))
                 if (w == 360 && h == 800) add(arrayOf<Any>("${w}x${h}_f13_light", w, h, 1.3f, false))
             }
@@ -108,6 +108,9 @@ class ScreenSurveyTest(private val variant: String, private val w: Int, private 
     }
 
     private fun capture(screen: String) {
+        compose.waitForIdle()
+        // The workout screen scrolls to the current set a moment after it opens.
+        compose.mainClock.advanceTimeBy(2_000)
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("$out/$variant/$screen.png")
         report(screen)
