@@ -88,6 +88,7 @@ class Exercise3DView(
         pageReady = false
         pageFailed = false
         cover.visibility = VISIBLE
+        view.visibility = VISIBLE
         view.loadUrl(viewerUrl(currentExerciseId))
     }
 
@@ -224,7 +225,9 @@ class Exercise3DView(
     private fun fillViewer() = LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
 
     private fun showStill() {
-        still.setImageBitmap(if (page == null) ExercisePreviews.firstFrame(context, currentExerciseId) else null)
+        web?.visibility = INVISIBLE
+        if (page == null) still.setImageBitmap(ExercisePreviews.firstFrame(context, currentExerciseId))
+        else still.setImageResource(R.drawable.stats_viewer_still)
         still.visibility = VISIBLE
         cover.visibility = GONE
     }

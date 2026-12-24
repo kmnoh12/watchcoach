@@ -63,6 +63,7 @@ def main():
     for name in ('three.module.min.js', 'three.core.min.js'):
         shutil.copy2(REPO/'tools/viewer3d/three'/name, stage/'three'/name)
     (stage/'index.html').write_text((REPO/'tools/viewer3d/index.html').read_text())
+    (stage/'viewer_startup.js').write_bytes((REPO/'tools/viewer3d/viewer_startup.js').read_bytes())
     (stage/'human_stats.html').write_text((REPO/'tools/viewer3d/human_stats.html').read_text())
     (stage/'muscle_targets.json').write_text((REPO/'tools/viewer3d/muscle_targets.json').read_text())
     (stage/'camera_views.json').write_text((REPO/'tools/viewer3d/camera_views.json').read_text())

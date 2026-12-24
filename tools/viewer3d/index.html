@@ -15,6 +15,7 @@
 </head>
 <body>
 <main id="stage"><div id="empty"></div></main>
+<script src="viewer_startup.js"></script>
 <script type="module">
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -1200,7 +1201,7 @@ function stackLabelTexture(text) {
   if (stackLabelTextures.has(text)) return stackLabelTextures.get(text);
   const c=document.createElement('canvas'); c.width=128; c.height=64;
   const g=c.getContext('2d');
-  g.fillStyle='#0b0b0c'; g.beginPath(); g.roundRect(2,6,124,52,10); g.fill();
+  g.fillStyle='#0b0b0c'; g.beginPath(); if (g.roundRect) g.roundRect(2,6,124,52,10); else g.rect(2,6,124,52); g.fill();
   g.fillStyle='#e6e6e6'; g.font='600 40px Helvetica, Arial, sans-serif';
   g.textAlign='center'; g.textBaseline='middle'; g.fillText(text,64,33);
   const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=4;
@@ -2687,6 +2688,7 @@ async function start() {
   resize();
   if (!params.has("next") || SNAP) playRep();
   renderer.render(scene, camera);
+  if (!window.viewerStartup.ready()) return;
   window.__ready = true;
   window.__pendingTransition?.();
   window.__pendingTransition = null;
@@ -2705,13 +2707,8 @@ window.addEventListener("pageshow", event => {
 });
 if (EX) start().catch(error => {
   console.error(error);
-  window.__pendingTransition = null;
-  window.WatchCoachViewer?.failed(Number(params.get("nav")));
-  const empty = document.getElementById("empty"); empty.textContent = "운동 동작을 불러오지 못했어요";
-  empty.style.display = "flex";
-  const lang = new URLSearchParams(location.search).get("lang");
-  if (lang) fetch("i18n.json").then(r => r.json()).then(t => { empty.textContent = t[lang]?.viewer_load_error ?? t.en.viewer_load_error; })
-    .catch(() => { empty.textContent = "Couldn't load the exercise motion"; });
+  renderer.setAnimationLoop(null);
+  window.viewerStartup.failed();
 });
 </script>
 </body>
