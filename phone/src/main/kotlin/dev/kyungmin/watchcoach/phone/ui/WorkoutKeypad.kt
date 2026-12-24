@@ -230,6 +230,6 @@ private fun FootButton(text: String, fill: Color, ink: Color, modifier: Modifier
         modifier.height(if (compact) 38.dp else 56.dp).clip(KShape.Control).background(fill).tapClickable { onClick() },
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        FitText(text, ink, 16.sp, Modifier.padding(horizontal = 4.dp), FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }

@@ -492,9 +492,11 @@ internal fun ExerciseResultCard(exercise: ResultExercise, export: Boolean = fals
         Column(Modifier.padding(horizontal = if (export) 11.dp else 0.dp).padding(bottom = if (export) 9.dp else 10.dp)) {
             if (!export) exercise.growth?.let { Text(it, color = ResultMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 9.dp)) }
             if (!export && exercise.otherRoutine) Text(stringResource(R.string.result_other_routine), color = ResultMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
-            if (!export) exercise.sets.chunked(6).forEach { line ->
+            // Six sets a line; fewer at the largest fonts, where "20kg" no longer fits a sixth of the width.
+            val perLine = if (veryLargeText()) 4 else 6
+            if (!export) exercise.sets.chunked(perLine).forEach { line ->
                 Row(Modifier.fillMaxWidth().padding(top = 9.dp).height(IntrinsicSize.Min)) {
-                    for (i in 0 until 6) {
+                    for (i in 0 until perLine) {
                         val set = line.getOrNull(i)
                         Column(Modifier.weight(1f).fillMaxHeight()) {
                             if (set != null) {

@@ -119,21 +119,25 @@ fun LivePanel(title: LiveLine, telemetry: LiveLine, modifier: Modifier = Modifie
             Text(countLabel(R.plurals.count_reps, manualReps), color = KColors.OnViewer, fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold)
         } else if (counting && showCount) Text("● " + stringResource(R.string.workout_auto_counting), color = KColors.OnViewerSoft, fontSize = 11.sp, lineHeight = 14.sp)
         if (!counting || showCount) Row(verticalAlignment = Alignment.Bottom) {
+            val veryLarge = veryLargeText()
             Text(
-                title.text,
+                // At the largest fonts the status wraps only after a "·", never inside "세트 3".
+                if (veryLarge && !counting) title.text.split(" · ").joinToString("\u00A0· ") { wholeWords(it).replace(' ', '\u00A0') } else title.text,
                 color = title.color,
                 fontSize = if (counting) 35.sp else 12.sp,
                 lineHeight = if (counting) 37.sp else 16.sp,
                 fontWeight = FontWeight.Bold,
-                maxLines = 1,
+                maxLines = if (!counting && veryLargeText()) 3 else 1,
                 overflow = TextOverflow.Ellipsis,
+                textAlign = if (veryLargeText()) androidx.compose.ui.text.style.TextAlign.End else null,
             )
             if (counting) {
                 Text(title.suffix, color = KColors.OnViewer, fontSize = 14.sp, lineHeight = 26.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             }
         }
         if (telemetry.text.isNotEmpty()) {
-            Text(telemetry.text, color = telemetry.color, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(telemetry.text, color = telemetry.color, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium,
+                maxLines = if (veryLargeText()) 2 else 1, overflow = TextOverflow.Ellipsis, textAlign = if (veryLargeText()) androidx.compose.ui.text.style.TextAlign.End else null)
         }
         if (title.heartRate in VALID_HEART_RATE) {
             Row(verticalAlignment = Alignment.CenterVertically) {
