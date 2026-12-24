@@ -3,6 +3,9 @@ plugins {
     kotlin("android")
 }
 
+// -PstoreBuild=true: a Play Store build without self-update (see updates/build.gradle.kts).
+val storeBuild = providers.gradleProperty("storeBuild").orNull == "true"
+
 android {
     // Personal build: the release-time lintVital pass adds minutes and catches nothing the tests do not.
     lint { checkReleaseBuilds = false }
@@ -42,9 +45,15 @@ android {
         buildConfigField(
             "String",
             "UPDATE_MANIFEST_URL",
-            "\"https://github.com/kmnoh12/watchcoach/releases/latest/download/update-watch.json\"",
+            if (storeBuild) "\"\"" else "\"https://github.com/kmnoh12/watchcoach/releases/latest/download/update-watch.json\"",
         )
+        // A store build listens on a path nothing sends to instead of the self-update one.
+        manifestPlaceholders["otaPathPrefix"] = if (storeBuild) "/watchcoach/none/" else "/watchcoach/update/"
     }
+}
+
+androidComponents {
+    if (storeBuild) onVariants { variant -> variant.sources.manifests.addStaticManifestFile("src/store/AndroidManifest.xml") }
 }
 
 dependencies {

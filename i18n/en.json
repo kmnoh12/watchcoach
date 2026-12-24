@@ -2759,6 +2759,10 @@
    "text": "Set changed. Check the latest reps.",
    "srcHash": "49738576"
   },
+  "workout_skip_rest_first": {
+   "text": "Skip the rest before checking off a set.",
+   "srcHash": "a9b2645b"
+  },
   "workout_complete_save_failed": {
    "text": "Couldn't save set · session kept",
    "srcHash": "4a142cc5"

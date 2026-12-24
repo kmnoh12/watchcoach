@@ -207,7 +207,7 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
                     Spacer(Modifier.height(12.dp))
                     read?.let { data ->
                         ResultNumbers(data)
-                        MuscleProgressCard(data)
+                        if (data.muscleLines.isNotEmpty()) MuscleProgressCard(data)
                         data.exercises.forEach { ExerciseResultCard(it) }
                         Spacer(Modifier.height(12.dp))
                     } ?: Text(if (readFailed) stringResource(R.string.result_load_failed) else stringResource(R.string.result_loading), color = ResultMuted)
@@ -266,7 +266,7 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
                         }
                     } else data.exercises.forEach { ExerciseResultCard(it, export = true) }
                     Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(if (detailed) data.vitals else data.muscleLines.joinToString("\n"), color = ResultMuted, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                        Text(data.vitals, color = ResultMuted, fontSize = 10.sp, modifier = Modifier.weight(1f))
                         Text("WatchCoach", color = ResultBone, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
@@ -318,11 +318,9 @@ internal fun ResultButton(label: String, mint: Boolean, modifier: Modifier = Mod
 internal fun MuscleProgressCard(data: ResultPresentation) {
     Column(Modifier.padding(top = 8.dp, bottom = 4.dp).fillMaxWidth()
         .then(if (KTheme.palette.isDark) Modifier.clip(RoundedCornerShape(10.dp)).background(KColors.AccentCard) else Modifier.kPanel(KShape.Panel)).padding(13.dp, 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(stringResource(R.string.result_body_comparison), color = ResultMuted, fontSize = 12.sp)
-        data.muscleLines.ifEmpty { listOf(stringResource(R.string.result_no_body_comparison)) }.forEach { line ->
+        data.muscleLines.forEach { line ->
             Text(line, color = ResultMint, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
-        if (data.recordCount > 0) Text(countLabel(R.plurals.result_pr_count, data.recordCount), color = ResultMuted, fontSize = 12.sp)
     }
 }
 

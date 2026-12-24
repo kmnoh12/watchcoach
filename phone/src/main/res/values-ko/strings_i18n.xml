@@ -859,6 +859,7 @@
     <string name="workout_set_rest_badge">%1$d초 ⏱</string>
     <string name="workout_set_type">세트 종류</string>
     <string name="workout_skip_other_side">%1$s 건너뛰기</string>
+    <string name="workout_skip_rest_first">휴식 중에는 세트를 체크할 수 없어요. 먼저 휴식을 건너뛰세요.</string>
     <string name="workout_start">시작</string>
     <string name="workout_stat_done_prefix">"수행 "</string>
     <string name="workout_stat_target_prefix">"목표 "</string>

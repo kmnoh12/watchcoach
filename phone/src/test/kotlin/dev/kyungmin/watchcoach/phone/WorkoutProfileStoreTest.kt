@@ -58,4 +58,30 @@ class WorkoutProfileStoreTest {
         assertEquals("HAND", wearing.selection("legacy-session").getOrThrow()!!.deviceTop)
     }
 
+    @Test fun releasedProfileAndWearingDefaultsSurviveTransferAndInterruptedMigration() {
+        val profile = WorkoutProfile(id = "legacy", revision = 4, weightKg = 72.5, weightMeasuredOn = "2026-12-23")
+        val previous = java.io.File(app.noBackupFilesDir, "workout-profile.json")
+        val destination = java.io.File(app.filesDir, "device-profile/workout-profile.json")
+        val released = JSONObject().put("version", 1)
+            .put("profiles", JSONObject().put("legacy", profile.json()))
+            .put("session_owners", JSONObject().put("workout", "legacy"))
+            .put("device_profile", JSONObject().put("profile", profile.json())
+                .put("wearing", JSONObject().put("side", "RIGHT").put("placement", "INSIDE")))
+            .toString()
+        destination.delete()
+        previous.writeText(released)
+        destination.parentFile!!.mkdirs()
+        java.io.File(destination.path + ".new").writeText("{")
+        val store = UserProfileStore(app)
+        val expected = DeviceWorkoutProfile(profile, WorkoutWearingSelection("RIGHT", "INSIDE"))
+        assertEquals(expected, store.deviceProfile())
+        assertEquals(profile, store.profileForSession("workout"))
+        assertFalse(previous.exists())
+        assertTrue(destination.exists())
+        previous.writeText(released) // simulated restart just before removal of the old copy
+        assertEquals(expected, UserProfileStore(app).deviceProfile())
+        assertFalse(previous.exists())
+        assertEquals(expected, UserProfileStore(app).deviceProfile())
+    }
+
 }

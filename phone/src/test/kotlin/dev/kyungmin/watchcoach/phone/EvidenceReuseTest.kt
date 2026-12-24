@@ -45,29 +45,30 @@ class EvidenceReuseTest {
         assertEquals(listOf("b"), FinishedWorkoutStore(app).allEvidence().map { it.snapshot.sessionId })
     }
 
-    /** Saved for good: a weight moved while finishing would stay moved. */
-    @Test fun aWorkoutFinishedInTheMillisecondOfTheMoveKeepsItsWeight() {
-        ExerciseHistoryStore(app).load()
-        val moved = ExerciseHistoryStore(app).unifiedAtMs()!!
-        for ((id, at) in listOf("same" to moved, "next" to moved + 1)) {
+    @Test fun newWorkoutsKeepTypedWeightsEvenWhenTheClockMovesBackwards() {
+        val moved = System.currentTimeMillis() - 200
+        seedReleasedWorkout(app, snapshot("old", 8, 1_000), moved - 1, moved)
+        // Including a backwards clock and a timestamp equal to the migration boundary.
+        for ((id, at) in listOf("before" to moved - 1, "same" to moved, "next" to moved + 1)) {
             FinishedWorkoutStore(app) { at }.finish(snapshot(id, 8, 1_000), "하나", 10)
             assertEquals(id, 42.0, evidence(id).snapshot.plannedSets.single().weightKg!!, 0.0)
         }
-        FinishedWorkoutStore(app) { moved - 1 }.finish(snapshot("before", 8, 1_000), "하나", 10)
-        assertEquals(40.0, evidence("before").snapshot.plannedSets.single().weightKg!!, 0.0)
+        assertEquals(40.0, evidence("old").snapshot.plannedSets.single().weightKg!!, 0.0)
     }
 
-    @Test fun theFiveKiloMoveIsAppliedEvenIfTheRecordWasAlreadyRead() {
-        ExerciseHistoryStore(app).load()
-        val moved = ExerciseHistoryStore(app).unifiedAtMs()!!
-        FinishedWorkoutStore(app) { moved }.finish(snapshot("a", 8, 1_000), "하나", 10)
+    @Test fun aResetHistoryCacheCannotMoveTheWeightOfAReleasedWorkout() {
+        seedReleasedWorkout(app, snapshot("a", 8, 1_000), 3_000, 2_000)
         val history = app.getSharedPreferences("exercise-history", Context.MODE_PRIVATE)
-        fun weight() = evidence("a").snapshot.plannedSets.single().weightKg
-        history.edit().putLong("unified-5kg-v1-at", Long.MIN_VALUE).commit()
-        assertEquals(42.0, weight()!!, 0.0)
-        history.edit().putLong("unified-5kg-v1-at", Long.MAX_VALUE).commit()
-        assertEquals(40.0, weight()!!, 0.0)
-        history.edit().putLong("unified-5kg-v1-at", Long.MIN_VALUE).commit()
-        assertEquals(42.0, weight()!!, 0.0)
+        history.edit().clear().commit()
+        ExerciseHistoryStore(app).load()
+        val store = FinishedWorkoutStore(app)
+        assertEquals(42.0, evidence("a").snapshot.plannedSets.single().weightKg!!, 0.0)
+        assertTrue(store.editSets("a", mapOf((0 to 0) to RecordSetEdit(reps = 12))))
+        assertEquals(42.0, evidence("a").snapshot.plannedSets.single().weightKg!!, 0.0)
+    }
+
+    @Test fun aFutureMigrationTimestampDoesNotRoundReleasedMachineWeights() {
+        seedReleasedWorkout(app, snapshot("a", 8, 1_000), 3_000, Long.MAX_VALUE)
+        assertEquals(42.0, evidence("a").snapshot.plannedSets.single().weightKg!!, 0.0)
     }
 }

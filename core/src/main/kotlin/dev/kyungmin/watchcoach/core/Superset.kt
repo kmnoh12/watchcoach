@@ -23,15 +23,17 @@ object Supersets {
     // --- What comes next ---------------------------------------------------------------------------------------------
 
     /**
-     * The set to do now, or the next one while resting; null when nothing is left ahead.
+     * The set to do now, or the next one while resting; null only when every set is done.
      * While working, the cursor wins, so opening another exercise or undoing a set does exactly that set. After a set, a
-     * group goes on with its earliest unfinished round, and only then does the workout move past the group.
+     * group goes on with its earliest unfinished round, and only then does the workout move past the group. With nothing
+     * left after the cursor, it comes back to the first exercise in list order that still has something to do.
      */
     fun nextSet(snapshot: WorkoutSnapshot): PlannedSetSnapshot? =
         if (snapshot.plannedSets.none { it.superset != null }) snapshot.plannedSets.firstOrNull {
             !it.completed && (it.exerciseIndex > snapshot.exerciseIndex ||
                 (it.exerciseIndex == snapshot.exerciseIndex && it.setIndex >= snapshot.setIndex))
-        } else groupedNext(snapshot)
+        } ?: snapshot.plannedSets.firstOrNull { !it.completed }
+        else groupedNext(snapshot)
 
     internal fun groupedNext(snapshot: WorkoutSnapshot): PlannedSetSnapshot? {
         val resting = snapshot.phase == WorkoutPhase.RESTING || snapshot.pausedRestRemainingMs > 0
@@ -41,7 +43,8 @@ object Supersets {
         group?.let { id -> firstOpen(snapshot, id)?.let { return it } }
         val passed = snapshot.plannedSets.filter { group != null && it.superset == group }.maxOfOrNull { it.exerciseIndex }
             ?: snapshot.exerciseIndex
-        val ahead = snapshot.plannedSets.firstOrNull { !it.completed && it.exerciseIndex > passed } ?: return null
+        val ahead = snapshot.plannedSets.firstOrNull { !it.completed && it.exerciseIndex > passed }
+            ?: snapshot.plannedSets.firstOrNull { !it.completed } ?: return null
         return ahead.superset?.let { firstOpen(snapshot, it) } ?: ahead
     }
 
@@ -107,7 +110,7 @@ object Supersets {
      * Links the exercise at [index] with the one after it, or takes that link apart; null when there is nothing to do.
      * Linking next to a group joins it. In a workout, [current] is the exercise being done, or during its rest
      * ([resting]) the one just done: linking then starts with the sets that are left, and after unlinking the current
-     * side comes first, because an ungrouped workout only goes forward and would leave the other side's sets behind.
+     * side comes first, because an ungrouped workout goes forward and would only come back to the other side at the end.
      */
     fun toggle(exercises: List<List<SupersetSet>>, index: Int, current: Int? = null, resting: Boolean = false): SupersetEdit? {
         if (!canToggle(exercises, index)) return null
