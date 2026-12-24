@@ -112,7 +112,12 @@ window.setLoad = (kg, animate = true) => {
   const next = validLoad(kg);
   // Edits follow the latest destination, including while its assets/shaders are loading.
   const destination = window.__pendingTransition || pendingExercise || transition;
-  if (destination) { destination.kg = next; return; }
+  if (destination) {
+    if (destination.kg === next) return;
+    destination.kg = next;
+    if (destination === transition && pausedAt !== null) advanceExerciseMorph(viewerTime(performance.now()));
+    return;
+  }
   if (next === loadKg && animate) return;
   loadKg = next;
   clearTimeout(loadTimer);
@@ -2382,10 +2387,11 @@ function equipmentTimeline(from,to,route,phaseA,phaseB) {
       const oldLoad = 1-smooth(ramp(t,offA,offA+.14)), newLoad = smooth(ramp(t,showB-.18,showB));
       shiftGroup(loadingA,oldLoad,-.14*(1-oldLoad)); shiftGroup(loadingB,newLoad,-.14*(1-newLoad));
     },
-    finish() {
+    finish(rebuild = false) {
       if (!group.parent) return;
       world.remove(group);
       group.traverse(o => { if (o.isMesh) o.material.dispose(); });
+      if (rebuild) shiftGroup(loadingA,1,0);
       shiftGroup(loadingB,1,0);
       to.equipment.group.visible = true;
     },
@@ -2596,7 +2602,7 @@ function beginExerciseMorph(now) {
   if (to.watch) to.watch.group.visible = false;
   world.add(to.group);
   if (prior) prior.resolve(false);
-  transition = { ...request, from, to, equipment, ghosts, entry, first, bridge, t0:now,
+  transition = { ...request, from, to, source, sourceAct, equipment, ghosts, entry, first, bridge, t0:now,
     route, resumeControls, damping, fromView, toView, close, retreat,
     target:new THREE.Vector3(), offset:new THREE.Vector3(),
     right:new THREE.Vector3(), up:new THREE.Vector3(), sample:new THREE.Vector3() };
@@ -2607,6 +2613,14 @@ function advanceExerciseMorph(now) {
   const s = transition;
   const elapsed = now - s.t0;
   const t = unit(elapsed / (MORPH_MS-s.bridge));
+  if (s.preparedKg !== s.kg) {
+    const inBridge = t === 1 && s.bridge && s.bridgeAct !== undefined;
+    if (!inBridge) s.equipment.finish(true);
+    applyEquipmentLoad(s.to,s.kg);
+    pose(s.to,inBridge ? s.bridgeAct : s.first);
+    if (!inBridge) s.equipment = equipmentTimeline(s.source,s.to,s.route,s.sourceAct,s.first);
+    s.preparedKg = s.kg;
+  }
   if (elapsed >= MORPH_MS) {
     for (const g of s.ghosts.splice(0)) dropGhost(g);
     s.equipment.finish();
@@ -2620,7 +2634,6 @@ function advanceExerciseMorph(now) {
     transition = null;
     disposeModel(s.from);
     loadKg = s.kg;
-    if (s.preparedKg !== loadKg) applyEquipmentLoad(s.to,loadKg);
     playRep(now);
     s.resolve(true);
     return;
