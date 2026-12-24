@@ -183,6 +183,7 @@ object WearSync {
     private const val REST_SKIPPED_INDEX = 34
     private const val MAY_GO_ON_INDEX = 35
     private const val DONE_ATTEMPTS_INDEX = 36
+    private const val LAST_SET_WEIGHT_INDEX = 37
 
     /** Optional display offset for a single identified attempt. Sensor telemetry still reports its raw reps. */
     fun withRepAdjustment(payload: String, offset: Int): String {
@@ -196,6 +197,18 @@ object WearSync {
 
     fun lastSetReps(fields: List<String>): Int? =
         fields.getOrNull(LAST_SET_REPS_INDEX)?.toIntOrNull()?.takeIf { it in 0..9_999 }
+
+    /** The weight saved for the set just finished, "none" when it has none. Older watches ignore it. */
+    fun withLastSetWeight(payload: String, weightKg: Double?): String {
+        val fields = parse(payload).toMutableList()
+        if (fields.firstOrNull() != "2") return payload
+        while (fields.size <= LAST_SET_WEIGHT_INDEX) fields.add(when (fields.size) { 10, 12 -> "0"; else -> "" })
+        fields[LAST_SET_WEIGHT_INDEX] = weightKg?.toString() ?: "none"
+        return fields.joinToString("|")
+    }
+
+    fun lastSetWeight(fields: List<String>): String? =
+        fields.getOrNull(LAST_SET_WEIGHT_INDEX)?.takeIf { it == "none" || it.toDoubleOrNull()?.let { kg -> kg.isFinite() && kg >= 0 } == true }
 
     /** Marks a SET/SYNC transition caused by an explicit rest skip so the watch suppresses the 0 s rest-end cue. */
     fun withRestSkipped(payload: String): String {
