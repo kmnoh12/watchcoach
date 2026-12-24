@@ -10,7 +10,15 @@ import dev.kyungmin.watchcoach.core.WearSync
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-class PhoneWearBridge(private val context: Context) {
+class PhoneWearBridge(
+    private val context: Context,
+    private val connectedNodes: () -> List<String> = {
+        Tasks.await(Wearable.getNodeClient(context).connectedNodes, 2, TimeUnit.SECONDS).map { it.id }
+    },
+    private val sendToNode: (nodeId: String, path: String, payload: String) -> Unit = { nodeId, path, payload ->
+        Tasks.await(Wearable.getMessageClient(context).sendMessage(nodeId, path, payload.toByteArray()), 2, TimeUnit.SECONDS)
+    },
+) {
     private val emulatorBridge = EmulatorBridgeClient { _, _ -> }
     private val recordOutbox = PhoneRecordOutbox(context)
     private val commandOutbox = PhoneCommandOutbox(context)
@@ -194,12 +202,14 @@ class PhoneWearBridge(private val context: Context) {
             } else if (path == WearSync.PATH_SET_RECORD) {
                 recordOutbox.pending()?.takeIf { it == message.second } ?: continue
             } else message.second
-            runCatching {
-                val nodes = Tasks.await(Wearable.getNodeClient(context).connectedNodes, 2, TimeUnit.SECONDS)
-                nodes.forEach { node ->
-                    Tasks.await(Wearable.getMessageClient(context).sendMessage(node.id, path, payload.toByteArray()), 2, TimeUnit.SECONDS)
-                }
-            }.onFailure { Log.w("WatchCoachEvent", "watch command delivery deferred path=$path", it) }
+            val nodes = runCatching { connectedNodes() }.getOrElse {
+                Log.w("WatchCoachEvent", "watch command delivery deferred path=$path", it)
+                emptyList()
+            }
+            nodes.forEach { node ->
+                runCatching { sendToNode(node, path, payload) }
+                    .onFailure { Log.w("WatchCoachEvent", "watch command delivery deferred node=$node path=$path", it) }
+            }
             // Deterministic local-emulator path. The host relay is only used
             // for the two emulator instances and never for a real Watch8.
             if (Build.FINGERPRINT.contains("generic", true) || Build.MODEL.contains("sdk", true)) emulatorBridge.send(path, payload)
