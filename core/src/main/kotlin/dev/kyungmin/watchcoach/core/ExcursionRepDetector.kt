@@ -36,6 +36,11 @@ internal class ExcursionRepDetector(
      * return. An opening cycle in which the wrist barely turned waits, and counts only if the next one is as small.
      */
     private val rejectOpeningTwitch: Boolean = false,
+    /**
+     * Multi-axis v6 (machine fly): a pace that picks up mid-set can make the period estimate span two reps, and its spacing
+     * then dropped a real rep. A separate full-size out-and-back needs only the fixed spacing floor.
+     */
+    private val countDistinctCycles: Boolean = false,
 ) {
     /** [turned] is the wrist's total rotation (rad) since the detector started. */
     private class Point(val t: Long, val g: DoubleArray, val a: DoubleArray, val up: DoubleArray, val turned: Double)
@@ -450,7 +455,15 @@ internal class ExcursionRepDetector(
                 continue
             }
             if (returning && high - value >= max(threshold, retFrac * (high - low))) {
-                val start = history[lowIndex].t
+                var start = history[lowIndex].t
+                if (countDistinctCycles && history[i].t - start > profile.maximumRepMs * 1_000_000L &&
+                    history[n - 1].t - history[i].t <= FRESH_RETURN_NS
+                ) {
+                    // A breather at the handles belongs to no rep: begin where the hand left the rest. Only for a return
+                    // that just ended: a later rescan must not bring back handling from before the set.
+                    val departure = departureIndex(raw, history, lowIndex, highIndex, REST_RISE_FRACTION * (high - low))
+                    if (high - raw[departure] >= threshold) start = history[departure].t
+                }
                 val rawTurn = history[highIndex].t
                 val end = history[i].t
                 val minSepNs = (max(minSepS, period * sepFrac) * 1e9).toLong()
@@ -462,14 +475,14 @@ internal class ExcursionRepDetector(
                 // Pauses and a change of pace can make the period estimate span two cable fly reps.
                 // Only bypass its adaptive spacing for a new, non-overlapping full-size excursion;
                 // the fixed spacing floor and the normal return and duration checks still apply.
-                val distinctCableFlyCycle = profile.exerciseId == "crossover_reverse_fly" &&
-                    deliveredNs != Long.MIN_VALUE && start > deliveredNs && high - low >= retFrac * span &&
+                val distinctCycle = (countDistinctCycles || profile.exerciseId == "crossover_reverse_fly") &&
+                    deliveredNs != Long.MIN_VALUE && start > deliveredNs && high - low >= (if (countDistinctCycles) DISTINCT_CYCLE_SPAN else retFrac) * span &&
                     end - deliveredNs >= (minSepS * 1e9).toLong()
                 if (openingPush && start < rawTurn && rawTurn < end &&
                     end > primeEndNs &&
                     end - start >= profile.minimumRepMs * 1_000_000L &&
                     end - start <= profile.maximumRepMs * 1_000_000L &&
-                    (deliveredNs == Long.MIN_VALUE || end - deliveredNs >= minSepNs || distinctCableFlyCycle) && end >= flipGuardNs
+                    (deliveredNs == Long.MIN_VALUE || end - deliveredNs >= minSepNs || distinctCycle) && end >= flipGuardNs
                 ) {
                     val turn = (rawTurn - 220_000_000L).coerceIn(start + 1_000_000L, (start + end) / 2L - 1_000_000L)
                     val durMs = (end - start) / 1_000_000L
@@ -535,7 +548,29 @@ internal class ExcursionRepDetector(
         }
     }
 
+    /** Walks back from the peak while the hand was still clearly moving out; a rest before that is not part of the stroke. */
+    private fun departureIndex(raw: DoubleArray, history: List<Point>, low: Int, high: Int, minimumRise: Double): Int {
+        var at = high
+        while (at > low) {
+            var before = at
+            while (before > low && history[at].t - history[before].t < REST_STEP_NS) before--
+            // The turnaround itself is slow too: never stop there.
+            if (raw[at] - raw[before] < minimumRise && raw[high] - raw[at] >= DEPARTED_FRACTION * (raw[high] - raw[low])) return at
+            at = before
+        }
+        return low
+    }
+
     private companion object {
+        /** Multi-axis v6: over [REST_STEP_NS] a moving stroke rises by at least this share of its height; a resting hand does not. */
+        const val REST_RISE_FRACTION = 0.05
+        const val REST_STEP_NS = 300_000_000L
+        const val DEPARTED_FRACTION = 0.4
+        const val FRESH_RETURN_NS = 500_000_000L
+
+        /** Multi-axis v6: a separate cycle this large (share of the recent span) is a rep even when reps get faster and shorter. */
+        const val DISTINCT_CYCLE_SPAN = 0.5
+
         const val PERIOD_TOLERANCE = 0.15
 
         /**

@@ -6,13 +6,15 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class PressTravelTest {
-    private class Motion(profile: ExerciseTrackingProfile) {
+    private class Motion(profile: ExerciseTrackingProfile, private val noise: java.util.Random? = null) {
         private val detector = ProfiledMotionRepDetector(profile).apply { beginCounting() }
         private var tick = 50L
         val counts = mutableListOf<Long>()
 
+        private fun jitter() = ((noise?.nextGaussian() ?: 0.0) * .06).toFloat()
+
         private fun sample(acceleration: Double) {
-            val sample = SensorSample(tick++ * 20_000_000L, 0f, 0f, (9.80665 + acceleration).toFloat(), 0f, 0f, 0f, 3)
+            val sample = SensorSample(tick++ * 20_000_000L, jitter(), jitter(), (9.80665 + acceleration).toFloat() + jitter(), 0f, 0f, 0f, 3)
             val event = detector.add(sample) ?: return
             if (VerticalRepAmplitude.accepts(event) || !vertical) counts += event.endTimestampNs
         }
@@ -42,6 +44,24 @@ class PressTravelTest {
         val current = run(profile)
         assertEquals(5, current.size)
         assertEquals(current.drop(1), run(old))
+    }
+
+    /** Resting at the top lets the travel axis fade; it could return upside down and lose the rest of the set. */
+    @Test fun aPauseAtTheTopDoesNotEndCounting() {
+        for (id in listOf("flat_bench", "incline_bench", "smith_incline_bench_press")) {
+            val profile = ExerciseTrackingProfiles.resolve(id)
+            assertEquals("translation-press-return-family-v9", profile.id)
+            for (seed in 1L..8L) for (pause in listOf(100, 200, 300)) {
+                val reps = Motion(profile, java.util.Random(seed)).apply {
+                    rest(50)
+                    repeat(5) { move(-.35); move(.35) }
+                    rest(pause)
+                    repeat(5) { move(-.35); move(.35) }
+                    rest(100)
+                }.counts
+                assertEquals(10, reps.size, "$id, seed $seed, pause ${pause * 20} ms")
+            }
+        }
     }
 
     @Test fun smallLiftBeforePuttingHandlesDownIsNotAPress() {

@@ -20,6 +20,19 @@ internal class AdaptivePressDetector(
     private val recoverBenchOpeningBoundary: Boolean = false,
     private val allowSoftLowering: Boolean = false,
     private val openingDirection: OpeningDirection = if (watchPrime || streamGravity) OpeningDirection.UP else OpeningDirection.ANY,
+    /**
+     * Press v10, seated chest presses: the handles start at the chest and the push drives the forearm toward the hand, so the
+     * sign of the watch X axis that points to the hand ([ForearmAxis]) tells the push from the return. 0 = not used.
+     * Without it the first pair after a set-up move could be return-then-push: 7 of 38 recorded sets (2026-10-19..12-14)
+     * then counted every rep half a cycle early, while still pushing.
+     */
+    private val openingPushX: Int = 0,
+    /**
+     * Translation press v9, press v10: a pause lets the learned travel axis fade and it can come back pointing the other way.
+     * Lowering then read as pressing, no pair matched the set's direction and every rep after a 2 s stop was lost. The last
+     * counted rep remembers which way the axis pointed (against gravity, or along the forearm).
+     */
+    private val keepAxisSign: Boolean = false,
 ) {
     enum class GravityMode { NONE, QUIET_START, PREPARED }
     enum class OpeningDirection { ANY, UP, DOWN }
@@ -50,6 +63,18 @@ internal class AdaptivePressDetector(
         // The adaptive travel axis is smoothed, so its boundaries follow the raw vertical motion.
         private const val BENCH_OPENING_FILTER_LAG_NS = 300_000_000L
         private const val GRAVITY = 9.80665
+        /** The travel must run mostly along the forearm before its direction is trusted. */
+        private const val FOREARM_PUSH = 0.5
+        /** As a mere sign that something moved toward the hand before a return, a less aligned push will do. */
+        private const val FAINT_PUSH = 0.3
+        /** Recorded reps and copies with 0.6 of the travel: 0.42 and up. A still hand's drift counted on 2026-11-21: 0.17. */
+        private const val SMALL_RETURN = 0.30
+        /** First pushes from rest that the high-pass had cut to 0.010-0.022, 0.07-0.10 of their return (2026-10-20, 12-08, 12-14). */
+        private const val SOFT_PUSH_AREA = 0.008
+        private const val SOFT_PUSH_BALANCE = 0.05
+        private const val SOFT_PUSH_GAP_NS = 400_000_000L
+        /** Longest breather plus a slow rep. Later motion is the end of the set (one handling motion 73 s after a rep, 2026-10-21). */
+        private const val KEEP_SIGN_NS = 15_000_000_000L
         /** Machine bench v1: gravity's direction is averaged over the first quiet 0.2 s of counting. */
         private const val SETTLE_NS = 200_000_000L
         private const val SETTLE_MAX_GYRO = 0.5
@@ -66,6 +91,8 @@ internal class AdaptivePressDetector(
         streamGravity = streamGravity,
         checkBenchOpeningReturn = checkBenchOpeningReturn,
         openingDirection = openingDirection,
+        openingPushX = openingPushX,
+        keepAxisSign = keepAxisSign,
     )
     // Only a quiet start can establish gravity and gyro bias. A recording opened mid-stroke
     // keeps the original travel estimate rather than treating its first acceleration as gravity.
@@ -169,6 +196,8 @@ internal class AdaptivePressDetector(
     private data class Lobe(val sign: Int, val start: Long, val end: Long, val area: Double, val peak: Double)
     private var first: Lobe? = null
     private var softDescent: Lobe? = null
+    private var softPush: Lobe? = null
+    private var pushBefore: Lobe? = null
     private var sign = 0
     private var start = 0L
     private var area = 0.0
@@ -539,6 +568,9 @@ internal class AdaptivePressDetector(
         typical = 0.0
         first = null
         softDescent = null
+        softPush = null
+        pushBefore = null
+        countedHeading = 0.0
         sign = 0
         direction = 0
         recoilBlocked = false
@@ -625,6 +657,9 @@ internal class AdaptivePressDetector(
         val n = sqrt(base.sumOf { it * it })
         return if (n > 1e-6) (0..2).sumOf { axis[it] * base[it] } / n else 0.0
     }
+
+    private fun axisHeading(): Double = if (openingPushX != 0) axis[0] else if (hasGravity) upness() else 0.0
+    private var countedHeading = 0.0
 
     // Look for a true rise and fall in gravity coordinates. The adaptive axis is estimated in the
     // changing watch frame, so its angle at release can underestimate travel on a shallow rail.
@@ -795,6 +830,11 @@ internal class AdaptivePressDetector(
         val w = DoubleArray(3) { i -> (0..2).sumOf { j -> cov[i * 3 + j] * axis[j] } }
         val wn = sqrt(w.sumOf { it * it })
         if (wn > 1e-12) for (i in 0..2) axis[i] = w[i] / wn
+        if (keepAxisSign && repCount > 0 && sign == 0 && t - lastRep < KEEP_SIGN_NS) {
+            val now = axisHeading()
+            if (now * countedHeading < 0 && abs(now) > FOREARM_PUSH && abs(countedHeading) > FOREARM_PUSH)
+                for (i in 0..2) axis[i] = -axis[i]
+        }
         val normalVelocity = (0..2).sumOf { smooth[it] * axis[it] }
         val rapidVelocity = (0..2).sumOf { quickVelocity[it] * axis[it] }
         val residualVelocity = abs(rapidVelocity - normalVelocity)
@@ -847,12 +887,22 @@ internal class AdaptivePressDetector(
             if (allowSoftLowering && repCount == 0 && hasGravity && validDuration &&
                 l.area in 0.016..<0.032 && l.sign * upness() < -UPWARD_PRESS
             ) softDescent = l
+            // Seated chest press: the same loss on the first push. The large return right after it shows the hand had gone out.
+            if (openingPushX != 0 && !helper && repCount == 0 && validDuration &&
+                l.area in SOFT_PUSH_AREA..<0.032 && l.sign * axis[0] * openingPushX > FOREARM_PUSH
+            ) softPush = l
+            val push = openingPushX != 0 && repCount == 0 && validDuration && l.area >= SOFT_PUSH_AREA &&
+                l.sign * axis[0] * openingPushX > FAINT_PUSH
             if (validDuration && l.area >= max(0.032, RELATIVE_LOBE * typical)) {
                 val p = softDescent?.takeIf {
                     it.sign != l.sign && it.sign * upness() < -UPWARD_PRESS &&
                         it.area >= 0.13 * l.area && it.area + l.area >= 0.13
+                } ?: softPush?.takeIf {
+                    it.sign != l.sign && l.start - it.end < SOFT_PUSH_GAP_NS && it.area >= SOFT_PUSH_BALANCE * l.area
                 } ?: first
+                val softOpening = p != null && p === softPush
                 softDescent = null
+                softPush = null
                 // A press answered by only a fraction of a return is a sticking point mid-press, or the hand
                 // leaving the handles after the set. The resumed press pairs with its own lowering instead.
                 // A barbell bench ends the same way: lowering into the hooks swings back by less than half a press.
@@ -866,17 +916,24 @@ internal class AdaptivePressDetector(
                 // Once gravity confirms the expected opening direction (press for machine bench, lowering for barbell
                 // bench), the first pair needs only the usual balance because the first half from rest is attenuated
                 // by the high-pass filter.
-                val confirmedOpening = streamGravity && hasGravity && (
+                val pushing = if (p == null) 0.0 else p.sign * axis[0] * openingPushX
+                val confirmedOpening = pushing > FOREARM_PUSH || streamGravity && hasGravity && (
                     machineOpening && p != null && p.sign * upness() > UPWARD_PRESS ||
                     topStartOpening && p != null && p.sign * upness() < -UPWARD_PRESS
                 )
-                val wrongOpeningDirection = bench && direction == 0 && hasGravity && p != null && (
+                // Handles start at the chest, so a real return follows a push, however faint. A "return" straight from rest
+                // means the watch is on the other wrist than set: then the pair stands, as it did before v10.
+                val pushedBefore = p != null && pushBefore?.let { it.start < p.start && p.start - it.end < SOFT_PUSH_GAP_NS } == true
+                val wrongOpeningDirection = direction == 0 && pushing < -FOREARM_PUSH && pushedBefore || bench && direction == 0 && hasGravity && p != null && (
                     (watchPrime || streamGravity) && machineOpening && p.sign * upness() < -UPWARD_PRESS ||
                     topStartOpening && p.sign * upness() > UPWARD_PRESS
                 )
-                if (p != null && !partialReturn && p.sign != l.sign && l.start - p.end < MAX_FIRST_LOBE_LAG_NS &&
+                // Seated chest press after two reps: arms sinking onto the lap after the last rep give a far smaller return.
+                // The push may be small: the high-pass attenuates the first one after a breather.
+                val tooSmall = openingPushX != 0 && repCount >= 2 && l.sign != direction && l.area < SMALL_RETURN * typical
+                if (p != null && !partialReturn && !tooSmall && p.sign != l.sign && l.start - p.end < MAX_FIRST_LOBE_LAG_NS &&
                     l.end - p.start in 650_000_000L..8_000_000_000L &&
-                    min(l.area, p.area) >= (if (repCount == 0 && !confirmedOpening) INITIAL_BALANCE else 0.13) * max(l.area, p.area) &&
+                    min(l.area, p.area) >= (if (softOpening) SOFT_PUSH_BALANCE else if (repCount == 0 && !confirmedOpening) INITIAL_BALANCE else 0.13) * max(l.area, p.area) &&
                     l.area + p.area >= 0.13 && (direction == 0 || direction == p.sign) &&
                     !wrongOpeningDirection
                 ) {
@@ -898,8 +955,12 @@ internal class AdaptivePressDetector(
                             hasBenchOpeningReturn(fast.startTimestampNs, fast.turnaroundTimestampNs)
                     } else null
                     val setupMotion = invalidOpening && correctedOpening == null
+                    // The stack reaching its stops at the end of a return is no rack placement when an ordinary rep follows on time.
+                    val usual = if (intervals.size >= 2) intervals.sorted()[intervals.size / 2].toDouble() else 0.0
+                    val ordinaryRep = openingPushX != 0 && usual > 0 && (t - lastRep) / usual in 0.75..1.25 &&
+                        p.area / typical in 0.8..1.4 && l.area / typical in 0.8..1.4
                     if (setupMotion ||
-                        (!(streamGravity && machineOpening) && shockNs >= 0 && p.start < shockNs && shockNs < l.start && lastRep < shockNs && shockNs - lastRep < 650_000_000L) ||
+                        (!(streamGravity && machineOpening) && !ordinaryRep && shockNs >= 0 && p.start < shockNs && shockNs < l.start && lastRep < shockNs && shockNs - lastRep < 650_000_000L) ||
                         recoilBlocked || !consistent(p, l)
                     ) return null
                     direction = p.sign
@@ -911,6 +972,7 @@ internal class AdaptivePressDetector(
                         if (intervals.size > 5) intervals.removeFirst()
                     }
                     repCount++
+                    countedHeading = axisHeading()
                     lastRep = t
                     burst = -1
                     pulseEnd = -1
@@ -920,6 +982,7 @@ internal class AdaptivePressDetector(
                     ev = ProfiledMotionRepEvent(repStart, repTurn, t, (t - repStart) / 1_000_000L, max(p.peak, l.peak), extent, 0.0, 0.88)
                 }
             }
+            if (push) pushBefore = l
         }
         if (sign == 0 && next != 0) {
             sign = next

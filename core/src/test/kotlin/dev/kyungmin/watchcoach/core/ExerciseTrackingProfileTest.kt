@@ -16,18 +16,20 @@ class ExerciseTrackingProfileTest {
         // One relative hang-return engine for all bar grips (overhand, chin-up, neutral-grip).
         "cycle-axis-return-family-v25" to setOf("pull_up", "weighted_pull_up", "assisted_pull_up",
             "chin_up", "assisted_chin_up", "neutral_grip_pull_up"),
-        "cycle-axis-return-family-v26" to setOf("dumbbell_lateral_raise"),
+        "cycle-axis-return-family-v28" to setOf("dumbbell_lateral_raise"),
         "cycle-axis-return-family-v19" to setOf("single_arm_dumbbell_lateral_raise"),
         "cycle-axis-return-family-v21" to setOf("single_arm_cable_seated_row", "seated_cable_row_close"),
         "cycle-axis-return-family-v27" to setOf("seated_row", "cable_seated_row", "machine_row_plate", "high_row_machine"),
         "flexion-extension-pose-v7" to setOf("rope_hammer_curl"),
-        "multi-axis-return-family-v5" to setOf("machine_reverse_fly", "machine_fly"),
+        "multi-axis-return-family-v5" to setOf("machine_reverse_fly"),
+        "multi-axis-return-family-v6" to setOf("machine_fly"),
         "press-return-family-v9" to setOf("machine_dip"),
+        "press-return-family-v10" to setOf("chest_press", "machine_chest_press_plate"),
         "flexion-extension-pose-v6" to setOf("machine_triceps_extension", "cable_pushdown", "rope_extension"),
         "pull-return-family-v7" to setOf("one_arm_lat_pull_down"),
         "pull-return-family-v8" to setOf("lat_pull_down"),
         "pull-return-family-v9" to setOf("machine_pulldown_plate"),
-        "translation-press-return-family-v8" to setOf("incline_bench"),
+        "translation-press-return-family-v9" to setOf("flat_bench", "incline_bench", "smith_incline_bench_press"),
         "vertical-press-return-family-v4" to setOf("machine_shoulder_press_plate"),
         "vertical-press-return-family-v3" to setOf("machine_shoulder_press",
             "dumbbell_shoulder_press", "smith_shoulder_press"),
@@ -79,7 +81,7 @@ class ExerciseTrackingProfileTest {
         assertEquals(TrackingMode.WRIST_IMU_CAUTION, future.mode)
         assertEquals(CapabilityTier.B_AUTO_COUNT_LIMITED_METRICS, future.capabilityTier)
         assertEquals(flat.detectorFingerprint(), incline.copy(id = flat.id).detectorFingerprint())
-        assertEquals(flat.detectorFingerprint(), future.detectorFingerprint())
+        assertEquals(flat.detectorFingerprint(), future.copy(id = flat.id).detectorFingerprint())
     }
 
     @Test

@@ -2,6 +2,7 @@ package dev.kyungmin.watchcoach.core
 
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
@@ -36,6 +37,11 @@ class CycleAxisRepDetector(
     private val requireOpeningRotation: Boolean = false,
     private val validateOpeningLift: Boolean = false,
     private val validateResumedRaise: Boolean = false,
+    /**
+     * v28: v26 compared every later peak with the last counted one, so a lifter who paused and took the dumbbells back in a
+     * turned grip lost the rest of the set. Rejected peaks that repeat in the set's rhythm now become the new reference.
+     */
+    private val recoverTurnedGrip: Boolean = false,
 ) {
     companion object {
         private const val MIN_SAMPLE_GAP_NS = 38_000_000L
@@ -76,6 +82,11 @@ class CycleAxisRepDetector(
         private const val MAX_ADAPTIVE_SEPARATION_NS = 1_350_000_000L
         private const val MAX_PERIOD_INTERVAL_NS = 4_500_000_000L
         private const val RECENT_INTERVAL_WINDOW = 5
+
+        /** After a long pause: raises in a turned grip count from the third in rhythm, any other steady swing from the fifth. */
+        private const val RESUMED_RAISES = 3
+        private const val RESUMED_OTHER_SWINGS = 5
+        private val RESUMED_RHYTHM = 0.7..1.5
     }
 
     private class TrailingMean(private val window: Int) {
@@ -112,6 +123,11 @@ class CycleAxisRepDetector(
     private val consensusIntervals = ArrayDeque<Long>()
     private var chosenSplitLock: KernelLock? = null
 
+    /** A peak after a long pause that does not look like the counted ones; [raise] = the same swing with a turned forearm. */
+    private class Unmatched(val event: ProfiledMotionRepEvent, val peakNs: Long, val raise: Boolean)
+    private val unmatched = ArrayList<Unmatched>()
+    private val recovered = ArrayDeque<ProfiledMotionRepEvent>()
+
     private fun consensusMinSeparationNs(prevPeakNs: Long): Long {
         val base = if (!consensusSecondDelivered) FIRST_PAIR_SEPARATION_NS else MIN_SEPARATION_NS
         if (!countOnReturn || consensusIntervals.isEmpty()) return base
@@ -133,6 +149,7 @@ class CycleAxisRepDetector(
      * suppression.
      */
     private fun consensus(nowNs: Long): ProfiledMotionRepEvent? {
+        recovered.removeFirstOrNull()?.let { return it }
         while (true) {
             val prevPeak = lastConsensusPeakNs
             if (prevPeak != null) {
@@ -204,9 +221,43 @@ class CycleAxisRepDetector(
             // Require the learned swing axis before resuming the set.
             if (validateResumedRaise && prevPeak != null && consensusIntervals.size >= 3) {
                 val period = consensusIntervals.sorted()[consensusIntervals.size / 2]
-                if (selectedPeakNs - prevPeak >= 3 * period &&
-                    !phases[matched[matched.size / 2].first].repeatsRaise(prevPeak, selectedPeakNs, period)
-                ) continue
+                if (selectedPeakNs - prevPeak >= 3 * period) {
+                    val kernel = phases[matched[matched.size / 2].first]
+                    val same = kernel.repeatsRaise(prevPeak, selectedPeakNs, period)
+                    if (!recoverTurnedGrip) {
+                        if (!same) continue
+                    } else {
+                        val before = unmatched.lastOrNull()
+                        if (before != null && ((selectedPeakNs - before.peakNs).toDouble() / period !in RESUMED_RHYTHM ||
+                                !kernel.sameSwing(before.peakNs, selectedPeakNs, period))) unmatched.clear()
+                        val raise = same || kernel.turnedRaise(prevPeak, selectedPeakNs, period)
+                        unmatched += Unmatched(selected.event, selectedPeakNs, raise)
+                        val raises = unmatched.takeLastWhile { it.raise }.size
+                        val counted = when {
+                            same || raises >= RESUMED_RAISES -> raises
+                            unmatched.size >= RESUMED_OTHER_SWINGS -> unmatched.size
+                            else -> continue
+                        }
+                        val run = unmatched.takeLast(counted)
+                        unmatched.clear()
+                        if (run.size > 1) {
+                            // The held peaks were reps: hand them over now, in order, this one last.
+                            var from: Long = prevPeak
+                            for (held in run) {
+                                recovered += held.event.copy(startTimestampNs = from,
+                                    durationMs = (held.peakNs - from) / 1_000_000L, cueDelayMs = 0L)
+                                if (from != prevPeak) {
+                                    if (consensusIntervals.size >= RECENT_INTERVAL_WINDOW) consensusIntervals.removeFirst()
+                                    consensusIntervals.addLast(held.peakNs - from)
+                                }
+                                from = held.peakNs
+                            }
+                            consensusSecondDelivered = true
+                            lastConsensusPeakNs = selectedPeakNs
+                            return recovered.removeFirst()
+                        }
+                    }
+                } else unmatched.clear()
             }
             val startNs = prevPeak ?: selected.event.startTimestampNs
             val durationMs = ((selectedPeakNs - startNs) / 1_000_000L).coerceAtLeast(0L)
@@ -257,6 +308,8 @@ class CycleAxisRepDetector(
         lastConsensusPeakNs = null
         consensusSecondDelivered = false
         consensusIntervals.clear()
+        unmatched.clear()
+        recovered.clear()
         chosenSplitLock = null
         count = 0; gyro.forEach { it.clear() }; dyn.forEach { it.clear() }
         gyroMean = TrailingMean(GYRO_SMOOTH); gravityMean = TrailingMean(GRAVITY_WINDOW); dynMean = TrailingMean(GYRO_SMOOTH)
@@ -287,6 +340,8 @@ class CycleAxisRepDetector(
         lastConsensusPeakNs = null
         consensusSecondDelivered = false
         consensusIntervals.clear()
+        unmatched.clear()
+        recovered.clear()
         chosenSplitLock = null
         lastPeakNs = null
         lockedGyro = false
@@ -389,6 +444,49 @@ class CycleAxisRepDetector(
             if (lifted && along >= 0.5 * power) return true
         }
         return false
+    }
+
+    /** Mean rotation (rad/s) at the strongest moment of the period that ends at [peak]: either half of a raise. */
+    private fun strongestRotation(peak: Long, period: Long): DoubleArray {
+        var best = DoubleArray(3)
+        var size = 0.0
+        for (step in 0..10) {
+            val center = peak - period * step / 10
+            val mean = DoubleArray(3)
+            var n = 0
+            for (i in count - 1 downTo 0) {
+                if (times[i] < center - period / 10) break
+                if (times[i] > center + period / 10) continue
+                for (axis in 0..2) mean[axis] += gyro[axis].data[i]
+                n++
+            }
+            if (n == 0) continue
+            for (axis in 0..2) mean[axis] = mean[axis] / n
+            val power = mean.sumOf { it * it }
+            if (power > size) { best = mean; size = power }
+        }
+        return best
+    }
+
+    /** Two peaks of one repeated movement: the same line of rotation, of similar size. */
+    private fun sameSwing(before: Long, peak: Long, period: Long): Boolean {
+        val a = strongestRotation(before, period)
+        val b = strongestRotation(peak, period)
+        val pa = a.sumOf { it * it }
+        val pb = b.sumOf { it * it }
+        if (min(pa, pb) < GYRO_AMPLITUDE_FLOOR * GYRO_AMPLITUDE_FLOOR || max(pa, pb) > 4 * min(pa, pb)) return false
+        val dot = (0..2).sumOf { a[it] * b[it] }
+        return dot * dot >= 0.67 * pa * pb // within 35 degrees
+    }
+
+    /** Turning the forearm in the grip moves rotation between the watch's Y and Z axes and leaves its X part and size alone. */
+    private fun turnedRaise(previous: Long, peak: Long, period: Long): Boolean {
+        val a = strongestRotation(previous, period)
+        val b = strongestRotation(peak, period)
+        val size = sqrt(a.sumOf { it * it })
+        if (size < GYRO_AMPLITUDE_FLOOR) return false
+        return abs(abs(a[0]) - abs(b[0])) <= 0.35 * size &&
+            abs(sqrt(a[1] * a[1] + a[2] * a[2]) - sqrt(b[1] * b[1] + b[2] * b[2])) <= 0.4 * size
     }
 
     private fun windowStart(nowNs: Long): Int {

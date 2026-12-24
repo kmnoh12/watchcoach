@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test
  * 7. A tracking profile id (e.g. `cycle-axis-return-family-v13`) replays a saved version instead of the current one.
  * 8. A target rep count applies what the watch does with each sample of a workout set, in the service's order: the
  *    set-end gate first (the replay stops where the set would close), then the detector, then the post-target guard.
+ * 9. `-1` for a watch whose X axis points to the elbow (right wrist, [ForearmAxis]).
  */
 class VirtualWatchRealCaptureReplayTest {
     @Test fun replayRealCapturesWithProductionDetector() {
@@ -41,7 +42,7 @@ class VirtualWatchRealCaptureReplayTest {
                 val prepare = fields.getOrNull(5).orEmpty()
                 val variant = PrimeVariant.parse(prepare)
                 val profile = fields.getOrNull(6)?.takeIf { it.isNotBlank() }?.let { legacy.copy(id = it) } ?: legacy
-                val detector = ProfiledMotionRepDetector(profile)
+                val detector = ProfiledMotionRepDetector(profile, fields.getOrNull(8)?.toIntOrNull() ?: ForearmAxis.DEFAULT_HANDWARD_X)
                 val countingStart = startText.toLongOrNull() ?: 0L
                 val text = StringBuilder("end_s\tturnaround_s\tstart_s\tduration_ms\temitted_s\tcue_delay_ms\n")
                 var started = false
