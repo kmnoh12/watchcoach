@@ -74,21 +74,38 @@ object StatsAnalytics {
     data class Record(val exerciseId: String, val atMs: Long, val epochDay: Long,
                       val best: LoggedSet, val previous: LoggedSet)
 
-    /** A PR strictly improves the best weight × reps. First attempts and ties are not broken records. */
+    /**
+     * A PR strictly improves the best weight × reps. For assisted work less help wins first, then more reps
+     * at the same help. First attempts and ties are not broken records.
+     */
     fun records(logs: List<ExerciseLog>, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): List<Record> {
         val bestByExercise = mutableMapOf<String, LoggedSet>()
         val latest = mutableMapOf<String, Record>()
         for (log in logs.sortedBy { BodyLoad.startedAtMs(it, zone) }) {
             val at = BodyLoad.startedAtMs(log, zone)
             if (at > nowMs) continue
-            val best = log.sets.filter {
-                it.completed && it.repsEntered && it.durationSeconds == null && it.reps > 0 &&
-                    // A warm-up is not a best, and more assistance is an easier set.
-                    !it.isWarmup && it.load != ProgressionLoad.ASSISTANCE &&
-                    it.weightKg?.let { kg -> kg.isFinite() && kg > 0 } == true
-            }.maxByOrNull { it.weightKg!! * it.reps } ?: continue
+            val assisted = AssistedExercise.matches(log)
+            fun assistedSet(set: LoggedSet) = assisted || AssistedExercise.isAssisted(set.load)
+            fun valid(set: LoggedSet): Boolean {
+                if (!set.completed || !set.repsEntered || set.durationSeconds != null || set.reps <= 0 || set.isWarmup) return false
+                return if (assistedSet(set)) {
+                    val kg = AssistedExercise.helpKg(set.weightKg)
+                    kg.isFinite() && kg >= 0.0
+                } else set.weightKg?.let { kg -> kg.isFinite() && kg > 0 } == true
+            }
+            val candidates = log.sets.filter(::valid)
+            val assistedLog = assisted || candidates.any { AssistedExercise.isAssisted(it.load) }
+            val best = if (assistedLog) {
+                candidates.fold<LoggedSet, LoggedSet?>(null) { leader, set ->
+                    if (leader == null || AssistedExercise.betterAssistedAttempt(set.weightKg, set.reps, leader.weightKg, leader.reps)) set else leader
+                }
+            } else candidates.maxByOrNull { it.weightKg!! * it.reps }
+            best ?: continue
             val previous = bestByExercise[log.exerciseId]
-            if (previous == null || best.weightKg!! * best.reps > previous.weightKg!! * previous.reps) {
+            val better = previous == null || if (assistedLog) {
+                AssistedExercise.betterAssistedAttempt(best.weightKg, best.reps, previous.weightKg, previous.reps)
+            } else best.weightKg!! * best.reps > previous.weightKg!! * previous.reps
+            if (better) {
                 bestByExercise[log.exerciseId] = best
                 if (previous != null) latest[log.exerciseId] = Record(log.exerciseId, at, log.epochDay, best, previous)
             }

@@ -256,7 +256,7 @@ internal class ProgressionPlanStore(private val context: Context) {
 
 internal fun progressionLoad(id: String, name: String, pattern: String, equipment: String, weights: List<Double?>): ProgressionLoad = when {
     pattern in setOf("plank", "time", "duration") -> ProgressionLoad.TIME
-    id.contains("assisted") || name.contains("어시스트") || name.contains("어시스티드") -> ProgressionLoad.ASSISTANCE
+    AssistedExercise.matches(id, name) -> ProgressionLoad.ASSISTANCE
     id == "weighted_dip" || id == "weighted_pull_up" -> ProgressionLoad.WEIGHTED_BODYWEIGHT
     equipment == "맨몸" && weights.all { (it ?: 0.0) == 0.0 } -> ProgressionLoad.BODYWEIGHT
     equipment == "맨몸" -> ProgressionLoad.WEIGHTED_BODYWEIGHT

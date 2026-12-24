@@ -1,5 +1,6 @@
 package dev.kyungmin.watchcoach.phone
 
+import dev.kyungmin.watchcoach.core.AssistedExercise
 import dev.kyungmin.watchcoach.core.ExerciseHistory
 import dev.kyungmin.watchcoach.core.ExerciseSubstitutes
 import dev.kyungmin.watchcoach.core.ExerciseTaxonomy
@@ -22,7 +23,9 @@ class LibraryHistory(val last: Map<String, String> = emptyMap(), val recent: Lis
                 .mapValues { (_, days) -> ExerciseSubstitutes.recentSessions(days, today) }
             return LibraryHistory(
                 newest.mapValues { (_, log) ->
-                    val best = log.sets.filter(::done).maxWith(compareBy({ it.weightKg ?: 0.0 }, { it.durationSeconds ?: it.reps }))
+                    val best = if (AssistedExercise.matches(log)) log.sets.filter(::done)
+                        .minWithOrNull(compareBy({ AssistedExercise.helpKg(it.weightKg) }, { -(it.durationSeconds ?: it.reps) }))!!
+                    else log.sets.filter(::done).maxWith(compareBy({ it.weightKg ?: 0.0 }, { it.durationSeconds ?: it.reps }))
                     val amount = best.durationSeconds?.let(HoldExercise::time)
                     val weight = best.weightKg?.takeIf { it > 0 }?.let { cleanWeightText(it) + "kg" }
                     if (weight != null) "$weight × ${amount ?: best.reps}" else amount ?: "${best.reps}회"

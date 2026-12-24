@@ -16,12 +16,14 @@ object WorkoutVolume {
     )
 
     fun of(sets: List<PlannedSetSnapshot>, equipmentOf: (PlannedSetSnapshot) -> String = { it.equipment }): Total =
-        sum(sets.filter { it.exerciseKind != ExerciseKind.HOLD }, { it.weightKg }, { it.performedReps }) {
+        sum(sets.filter { it.exerciseKind != ExerciseKind.HOLD && !AssistedExercise.matches(it.exerciseId, it.exerciseName) },
+            { it.weightKg }, { it.performedReps }) {
             equipmentOf(it) == "맨몸" || it.exerciseId == "weighted_dip" || it.exerciseId == "weighted_pull_up"
         }
 
     fun of(log: ExerciseLog): Total =
-        sum(log.sets.filter { it.completed && it.durationSeconds == null && it.load != ProgressionLoad.TIME },
+        sum(log.sets.filter { it.completed && it.durationSeconds == null && it.load != ProgressionLoad.TIME &&
+                !AssistedExercise.matches(log.exerciseId) && it.load != ProgressionLoad.ASSISTANCE },
             { it.weightKg }, { set -> set.reps.takeIf { set.repsEntered } }) {
             it.load == ProgressionLoad.BODYWEIGHT || it.load == ProgressionLoad.WEIGHTED_BODYWEIGHT
         }
