@@ -820,8 +820,9 @@ def elbows_beside(rig, target, S, info, log, still=False):
         p = e - along
         q = np.cross(x, p)
         now = (e * out).sum(1)
-        way = np.where((q * out).sum(1) >= 0, 1., -1.)
-        lat = (along * out).sum(1)[:, None] + (p * out).sum(1)[:, None] * np.cos(turns) + np.abs((q * out).sum(1))[:, None] * np.sin(turns)
+        side = (q * out).sum(1)
+        way = 1. if side.sum() >= 0 else -1.                  # one direction per arm: choosing per frame made the elbow jump
+        lat = (along * out).sum(1)[:, None] + (p * out).sum(1)[:, None] * np.cos(turns) + way * side[:, None] * np.sin(turns)
         # a nearly straight arm gains nothing from a turn, so the turn fades out there by itself and the motion stays smooth
         cost = (np.minimum(lat - target, 0) / .015) ** 2 + (turns / np.radians(45)) ** 2
         turn = turns[cost.argmin(1)] * way
