@@ -77,6 +77,7 @@ class PhoneWearBridge(private val context: Context) {
         compactRest = true,
         detectors = dev.kyungmin.watchcoach.core.DetectorCompatibility.announced,
         languageTag = AppLanguage.effectiveTag(context),
+        compactSet = true,
     )
 
     fun sendHeartbeat() {
