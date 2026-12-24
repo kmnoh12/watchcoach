@@ -226,6 +226,36 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private var repAdjustment = 0
     private var targetPassedUnannounced = false   // the target was among reps recognised late; the next cue says so
     private var lastSetReps = -1
+    /** What is saved for the set just finished, for the rest screen's edits; -1 and false while the watch does not know. */
+    private var doneReps = -1
+    private var doneWeightKg: Double? = null
+    private var doneWeightKnown = false
+    private var doneSession = ""
+    /** The set the rest after it leads to; a rest leading elsewhere follows another set. */
+    private var doneNext = ""
+
+    private fun noteDone(reps: Int, weightKnown: Boolean, weight: Double?) {
+        doneReps = reps; doneWeightKnown = weightKnown; doneWeightKg = weight; doneSession = sessionId; doneNext = ""
+    }
+    private fun forgetDone() { doneReps = -1; doneWeightKnown = false; doneWeightKg = null; doneNext = "" }
+
+    /** An edit of this rest's screen that the phone has not answered yet: its older values must not undo it. */
+    private fun unansweredEdit(which: String, reps: Boolean) = workoutControls.pending().any {
+        it.action == dev.kyungmin.watchcoach.core.WatchWorkoutAction.EDIT_SET && it.sessionId == sessionId && it.setId == setId &&
+            it.attemptId == attemptId && it.which == which && (if (reps) it.reps >= 0 else it.weightKg != null)
+    }
+
+    /** The phone's saved values of the finished set win over the watch's own. */
+    private fun applySavedDone(intent: Intent) {
+        val reps = intent.getIntExtra("lastSetReps", -1)
+        if (reps < 0) return
+        // Also another set's values: an older phone does not send the weight, which must not stay from before.
+        if (doneSession != sessionId || doneNext.isNotEmpty() && doneNext != "$setId|$attemptId") forgetDone()
+        doneSession = sessionId; doneNext = "$setId|$attemptId"
+        if (!unansweredEdit("PREVIOUS", reps = true)) doneReps = reps
+        val weight = intent.getStringExtra("lastSetWeight") ?: return
+        if (!unansweredEdit("PREVIOUS", reps = false)) { doneWeightKg = weight.toDoubleOrNull(); doneWeightKnown = true }
+    }
     private var heartRate = 0
     private var lastPeakAtMs = 0L
     private var lastStateAtMs = 0L
@@ -870,12 +900,15 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         val oldRevision = lastCommandRevision
         val oldCommand = lastAppliedCommand
         applyWorkoutDisplay(intent)
+        val oldDone = Triple(doneReps, doneWeightKg, doneWeightKnown)
+        if (resting || pausedRestRemainingMs > 0L) applySavedDone(intent)
         lastCommandRevision = revision
         lastAppliedCommand = commandFingerprint(intent)
         if (persistRuntime()) {
             markPhoneAlive()
             if (oldUnit != weightUnit || oldPreviousUnit != previousWeightUnit ||
-                oldRepAdjustment != repAdjustment || oldLastSetReps != lastSetReps) broadcastState(force = true)
+                oldRepAdjustment != repAdjustment || oldLastSetReps != lastSetReps ||
+                oldDone != Triple(doneReps, doneWeightKg, doneWeightKnown)) broadcastState(force = true)
             acknowledgeCommand(intent, "APPLIED")
         } else {
             weightUnit = oldUnit
@@ -1034,6 +1067,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         countingPaused = false
         running = false
         cancelRepCues()
+        noteDone(command.performedReps, true, weightKg)
         reps = command.performedReps
         unregisterMotionSensors()
         cancelMeasurementPreparation()
@@ -1124,6 +1158,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 editStatus = ""
                 if (adjusting) { mySeq = request.seq; restEndAtMs = end; if (paused) pausedRestRemainingMs = remaining }
                 if (editingCurrent) weightKg = request.weightKg
+                if (request.which == "PREVIOUS") {
+                    if (request.reps >= 0) doneReps = request.reps
+                    request.weightKg?.let { doneWeightKg = it }
+                }
                 check(checkpoint())
                 replayWorkoutControls()
                 if (adjusting) {
@@ -1228,6 +1266,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             .put("phoneRev", phoneRev).put("mySeq", mySeq)
             .put("unilateralProgress", unilateralProgress?.encode().orEmpty())
             .put("repAdjustment", repAdjustment).put("lastSetReps", lastSetReps)
+            .put("doneReps", doneReps).put("doneWeightKg", doneWeightKg ?: JSONObject.NULL).put("doneWeightKnown", doneWeightKnown)
+            .put("doneSession", doneSession).put("doneNext", doneNext)
             .put("setClockValue", setClockValue).put("setClockTotal", setClockTotal).put("setClockPaused", setClockPaused)
             .put("holdExercise", holdExercise).put("holdTargetSeconds", holdTargetSeconds).put("holdClockValue", holdClockValue)
             .put("setClockKey", setClockKey).put("setClockWarned", setClockWarned).put("setClockFinished", setClockFinished)
@@ -1297,6 +1337,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             setClockValue = state.optLong("setClockValue", -1L); setClockTotal = state.optLong("setClockTotal", 1L)
             repAdjustment = state.optInt("repAdjustment")
             lastSetReps = state.optInt("lastSetReps", -1)
+            doneReps = state.optInt("doneReps", -1); doneWeightKnown = state.optBoolean("doneWeightKnown")
+            doneWeightKg = if (state.isNull("doneWeightKg")) null else state.getDouble("doneWeightKg")
+            doneSession = state.optString("doneSession"); doneNext = state.optString("doneNext")
             setClockPaused = state.optBoolean("setClockPaused"); setClockKey = state.optString("setClockKey")
             setClockWarned = state.optBoolean("setClockWarned"); setClockFinished = state.optBoolean("setClockFinished")
             firstSideActiveMs = state.optLong("firstSideActiveMs", 0L)
@@ -1695,6 +1738,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         restSeconds = intent.getIntExtra("restSeconds", 60).coerceAtLeast(0)
         running = true
         reps = 0
+        forgetDone()
         lastAccel.fill(0f)
         lastAccelerometerNs = null; lastAccelerometerAccuracy = null; lastHeartRateNs = null
         calibrationStage = if (dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId) == dev.kyungmin.watchcoach.core.CapturePurpose.LEGACY_CALIBRATION) CalibrationStage.BASELINE else null
@@ -1964,6 +2008,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         attemptId = intent.getStringExtra("attemptId").orEmpty()
         targetReps = intent.getIntExtra("targetReps", targetReps).coerceAtLeast(0)
         weightKg = intent.getDoubleExtra("weightKg", Double.NaN).takeUnless { it.isNaN() }
+        if (intent.getIntExtra("lastSetReps", -1) >= 0) applySavedDone(intent)
+        else if (doneSession != sessionId || doneNext.isNotEmpty() && doneNext != "$setId|$attemptId") forgetDone()
+        else doneNext = "$setId|$attemptId"
         registerHeartSensor()
         stopRestTicker()
         if (!wasResting) lastRestCueSecond = -1L
@@ -2499,6 +2546,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         val hadFirstSideClock = firstSideActiveSinceMs != null || firstSideActiveMs > 0
         freezeFirstSideClock()
         val typed = if (wasCalibration) null else enqueueTypedCount()
+        if (!wasCalibration) noteDone(typed ?: (reps + repAdjustment).coerceIn(0, 9_999), true, weightKg)
         if (typed != null) check(checkpoint()) { "Raw capture must be preserved before manual completion" }
         else if (!wasCalibration) {
             pendingCompletion = WearSync.liveState(sessionId, exerciseId, exerciseName, setIndex, reps, targetReps,
@@ -3180,6 +3228,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         reps = 0
         repAdjustment = 0
         lastSetReps = -1
+        forgetDone()
         heartRate = 0; lastHeartRateNs = null; lastValidHeartRateNs = null; heartGuard.reset(); lastHeartSentNs = 0L
         setHeartDiag.reset(); sessionHeartDiag.reset()
         // A failed finalization must not erase the only durable raw chunks.
@@ -3263,6 +3312,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             putExtra("restPaused", paused && pausedRestRemainingMs > 0L)
             putExtra("pausedRestRemainingMs", pausedRestRemainingMs)
             putExtra("lastSetReps", lastSetReps)
+            putExtra("doneReps", doneReps)
+            putExtra("doneWeightKnown", doneWeightKnown)
+            putExtra("doneWeightKg", doneWeightKg ?: Double.NaN)
             val visibleReps = if (running && !resting && !paused && !countingPaused) announcedReps() else reps
             // A count sent by hand already holds the phone's correction.
             val typedByHand = !running && repAdjustment != 0 && manualOutbox.latest(sessionId, setId, attemptId) != null

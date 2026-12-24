@@ -63,6 +63,22 @@ data class OtaDeviceState(val id: String, val instance: String, val revision: Lo
     }
 }
 
+/** The install stages after a tap, local to one device. */
+object OtaStage {
+    const val NONE = ""
+    /** Waiting for the watch to take the install request before this phone is replaced. */
+    const val PEER = "PEER"
+    /** The staged session is being committed. */
+    const val COMMIT = "COMMIT"
+    /** The operating system is asking the user to confirm. */
+    const val OS = "OS"
+    /** Committed; the system is verifying and replacing the app. */
+    const val RUN = "RUN"
+}
+
+/** "This app was replaced by [to]" for the first screen after an update. */
+data class OtaNotice(val from: String, val to: String, val atMs: Long)
+
 internal val OTA_ID = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,159}")
 internal val OTA_HASH = Regex("[a-f0-9]{64}")
 
