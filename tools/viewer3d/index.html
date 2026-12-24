@@ -15,6 +15,7 @@
 </head>
 <body>
 <main id="stage"><div id="empty"></div></main>
+<script src="viewer_startup.js"></script>
 <script type="module">
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -23,17 +24,35 @@ const baseOf = n => n.split("~")[0];
 // ---------- scene ----------
 const stage = document.getElementById("stage");
 const params = new URLSearchParams(location.search);
+let pausedAt = params.has("paused") ? performance.now() : null;
+let pausedDuration = 0;
+function viewerTime(now) { return (pausedAt ?? now) - pausedDuration; }
+window.setPaused = paused => {
+  if (paused && pausedAt === null) pausedAt = performance.now();
+  if (!paused && pausedAt !== null) {
+    pausedDuration += performance.now() - pausedAt;
+    pausedAt = null;
+  }
+};
 const SNAP = params.get("snap");   // ?snap=<act>: hand one still frame to the parent page (review sheets, thumbnail capture)
 const renderer = new THREE.WebGLRenderer({ antialias:true, preserveDrawingBuffer: !!SNAP });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 stage.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 const EX = params.get("ex");
+let forceFrame = true, nextRepFrame = null;
+let limitRepFps = params.get("fps") === "60";
+window.setRepFpsCap = enabled => {
+  limitRepFps = enabled === true;
+  nextRepFrame = null;
+  forceFrame = true;
+};
 // ?bg=rrggbb: the app's light theme asks for a light backdrop; without it the page is the usual dark one.
 window.setBackdrop = hex => {
   if (!/^[0-9a-f]{6}$/i.test(hex)) return;
   document.documentElement.style.background = document.body.style.background = "#" + hex;
   scene.background = new THREE.Color("#" + hex);
+  forceFrame = true;
 };
 scene.background = new THREE.Color(0x34322e);
 if (params.has("bg")) window.setBackdrop(params.get("bg"));
@@ -51,8 +70,19 @@ camLight(0x9fb4ff, 0.4, 4, -1, 1);      // fill: soft from lower-right so the da
 camLight(0xffffff, 0.9, 1, 2, -4);      // rim: from behind the figure, edges the silhouette
 const world = new THREE.Group(); scene.add(world);
 
-function resize() { const r = stage.getBoundingClientRect(); renderer.setSize(r.width, r.height); camera.aspect = r.width / r.height; camera.updateProjectionMatrix(); }
-addEventListener("resize", resize); resize();
+let hasSize = false;
+function resize() {
+  const {width, height} = stage.getBoundingClientRect();
+  hasSize = width > 0 && height > 0;
+  if (!hasSize) return;
+  renderer.setSize(width, height);
+  camera.aspect = width / height;
+  camera.updateProjectionMatrix();
+  if (window.__ready) drawViewer();
+}
+addEventListener("resize", resize);
+if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
+resize();
 
 // ---------- models ----------
 const cache = {};      // name -> parsed data
@@ -85,12 +115,21 @@ function commitLoad(animate) {
   if (transition) return;
   for (const m of shown) applyEquipmentLoad(m, loadKg, animate);
   for (const m of shown) pose(m, act); // Also updates a paused rep; never restart its clock or camera.
+  forceFrame = true;
 }
 window.setLoad = (kg, animate = true) => {
   const next = validLoad(kg);
   // Edits follow the latest destination, including while its assets/shaders are loading.
   const destination = window.__pendingTransition || pendingExercise || transition;
-  if (destination) { destination.kg = next; return; }
+  if (destination) {
+    if (destination.kg === next) return;
+    destination.kg = next;
+    if (destination === transition && pausedAt !== null) {
+      advanceExerciseMorph(viewerTime(performance.now()));
+      forceFrame = true;
+    }
+    return;
+  }
   if (next === loadKg && animate) return;
   loadKg = next;
   clearTimeout(loadTimer);
@@ -203,9 +242,28 @@ function poseHuman(m, a) {
   const h = m.human; if (!h) return;
   const {i, j, t} = phaseBracket(h.acts, a, h.cursor ||= {});
   const A = humanFrame(h, i), B = humanFrame(h, j), P = h.geom.attributes.position.array;
-  for (let k = 0; k < P.length; k++) P[k] = A[k] + (B[k] - A[k]) * t;
+  if (m.mirrorRep) {
+    const vertices = h.mirrorVertices ||= mirroredVertices(h.base.points);
+    for (let v = 0; v < vertices.length; v++) {
+      const p = 3*v, q = 3*vertices[v];
+      P[p] = -mix(A[q],B[q],t);
+      P[p+1] = mix(A[q+1],B[q+1],t);
+      P[p+2] = mix(A[q+2],B[q+2],t);
+    }
+  } else {
+    for (let k = 0; k < P.length; k++) P[k] = A[k] + (B[k] - A[k]) * t;
+  }
   h.geom.attributes.position.needsUpdate = true;
   if (m.watch) placeWatch(m.watch, P);
+}
+
+// Reflect motion onto the opposite anatomical vertices, so the mesh keeps its
+// real left wrist (and watch) and a morph can start from the actual live pose.
+function mirroredVertices(points) {
+  const at = (x,y,z) => [x,y,z].map(v => Math.round(v*1e4)).join();
+  const index = new Map(), n = points.length/3;
+  for (let v = 0; v < n; v++) index.set(at(points[3*v],points[3*v+1],points[3*v+2]),v);
+  return Array.from({length:n},(_,v) => index.get(at(-points[3*v],points[3*v+1],points[3*v+2])) ?? v);
 }
 
 // ---------- worked muscles (prototype, ?muscles=1): grey body, the exercise's muscles in aqua ----------
@@ -1200,7 +1258,7 @@ function stackLabelTexture(text) {
   if (stackLabelTextures.has(text)) return stackLabelTextures.get(text);
   const c=document.createElement('canvas'); c.width=128; c.height=64;
   const g=c.getContext('2d');
-  g.fillStyle='#0b0b0c'; g.beginPath(); g.roundRect(2,6,124,52,10); g.fill();
+  g.fillStyle='#0b0b0c'; g.beginPath(); if (g.roundRect) g.roundRect(2,6,124,52,10); else g.rect(2,6,124,52); g.fill();
   g.fillStyle='#e6e6e6'; g.font='600 40px Helvetica, Arial, sans-serif';
   g.textAlign='center'; g.textBaseline='middle'; g.fillText(text,64,33);
   const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=4;
@@ -1244,20 +1302,22 @@ function makeTower(group, tower, acts) {
     return {mesh,rest:first.p.clone().add(insertion)};
   });
   const extension = rod && loadMesh(group,{geom:new THREE.CylinderGeometry(.011,.011,1,12).rotateX(Math.PI/2), mat:3,color:[.30,.31,.32],smooth:true});
-  let k=0, hole=0, fromHole=0, pull=0, fromPull=0;
+  let k=0, hole=0, fromHole=0, pull=1, fromPull=1, pinVisible=false, hadPin=false;
   return { target(kg) {
-    const next = Math.min(count, Math.max(1, Math.round(kg/5)));
+    const next = kg === 0 ? 0 : Math.min(count, Math.max(1, Math.round(kg/5)));
     if (next===k) return false;
-    k=next; fromHole=hole; fromPull=pull;
+    hadPin=pinVisible;
+    k=next; fromHole=hadPin ? hole : Math.max(0,k-1); fromPull=hadPin ? pull : 1;
     for (const row of rows) { row.from=row.weight; row.glowFrom=row.mesh.material.emissiveIntensity; }
     return true;
   }, frame(t) {
     const travel=smooth(ramp(t,135,398)), push=ramp(t,398,535);
-    hole=mix(fromHole,k-1,travel);
-    pull=t<135 ? mix(fromPull,1,smooth(t/135)) : t<398 ? 1 : push===1 ? 0 : (1-push)**2-.055*Math.sin(Math.PI*ramp(push,.55,1));
+    pinVisible = k > 0 || (hadPin && t < 135);
+    hole=mix(fromHole,k ? k-1 : fromHole,travel);
+    pull=k === 0 ? mix(fromPull,1,smooth(ramp(t,0,135))) : t<135 ? mix(fromPull,1,smooth(t/135)) : t<398 ? 1 : push===1 ? 0 : (1-push)**2-.055*Math.sin(Math.PI*ramp(push,.55,1));
     for (let i=0; i<count; i++) {
       const row=rows[i]; row.weight=mix(row.from,+(i<k),travel);
-      const sweep=ramp(t,510+110*i/k,634+110*i/k);
+      const sweep=k ? ramp(t,510+110*i/k,634+110*i/k) : 1;
       // Selected castings keep a steady mark; the sweep still flashes them once on a change.
       row.mesh.material.emissiveIntensity=Math.max(STACK_MARK*row.weight,
         row.glowFrom*(1-ramp(t,0,105)) + (i<k && sweep<1 ? .8*Math.sin(Math.PI*sweep)**2 : 0));
@@ -1270,10 +1330,10 @@ function makeTower(group, tower, acts) {
       for (const l of row.labels) l.mesh.position.copy(l.rest).addScaledVector(lift,row.weight);
     }
     const z=topZ-hole*rowPitch;
-    for (let i=0; i<pins.length; i++) { const p=pins[i]; p.mesh.position.copy(p.rest).add(lift).addScaledVector(outward,pull); p.mesh.position.z+=z-pin.center.z; }
+    for (let i=0; i<pins.length; i++) { const p=pins[i]; p.mesh.position.copy(p.rest).add(lift).addScaledVector(outward,pull); p.mesh.position.z+=z-pin.center.z; p.mesh.visible=pinVisible; }
     if (extension) {
       const h=rod.box.min.z-(z-lowestLift);
-      extension.visible=h>.006;
+      extension.visible=k > 0 && h>.006;
       extension.position.set(rod.center.x,rod.center.y,z-lowestLift+h/2).add(lift); extension.position.z+=lowestLift;
       extension.scale.z=Math.max(0,h);
     }
@@ -1411,9 +1471,11 @@ function advanceLoad(rig, now) {
 function applyEquipmentLoad(m,kg,animate=false) {
   if (kg!==null && m.loadPlan===undefined) m.loadPlan=equipmentLoadPlan(m.name,m.data);
   const plan=m.loadPlan, target=kg===null || !plan ? null : plan.kind==='stack' ? kg : plan.layout(kg);
-  const live=target!==null;
-  if (live && !m.fixedEquipment) m.fixedEquipment=buildGroup({...m.data,parsed:m.data.parsed.filter(p=>!plan.remove.has(p))});
-  const equipment=live ? m.fixedEquipment : (m.originalEquipment ||= buildGroup(m.data));
+  const live=target!==null, explicit=kg!==null && !!plan;
+  // A load that cannot fit still uses the stripped machine. Baked plates
+  // describe the clip's original setup, never the user's requested weight.
+  if (explicit && !m.fixedEquipment) m.fixedEquipment=buildGroup({...m.data,parsed:m.data.parsed.filter(p=>!plan.remove.has(p))});
+  const equipment=explicit ? m.fixedEquipment : (m.originalEquipment ||= buildGroup(m.data));
   if (m.equipment!==equipment) {
     if (m.equipment) m.group.remove(m.equipment.group);
     m.group.add(equipment.group); m.equipment=equipment; m.objs=equipment.objs; m.instances=equipment.instances;
@@ -1421,9 +1483,9 @@ function applyEquipmentLoad(m,kg,animate=false) {
   if (plan && kg!==null && !m.loadRig) m.loadRig=makeLoadRig(m);
   const rig=m.loadRig;
   if (!rig) return;
-  const wasLive=rig.group.visible; rig.group.visible=live; rig.stands.visible=kg!==null;
+  const wasLive=rig.group.visible; rig.group.visible=live; rig.stands.visible=live;
   if (!live) { rig.moving=false; return; }
-  const now=performance.now(), play=animate && wasLive;
+  const now=viewerTime(performance.now()), play=animate && wasLive;
   let changed=false;
   for (const lane of rig.lanes) {
     if (lane.target(target)) { changed=true; lane.start=now; lane.active=true; }
@@ -1431,13 +1493,14 @@ function applyEquipmentLoad(m,kg,animate=false) {
   }
   if (play && !changed) return;
   rig.start=now; rig.revision=loadRevision;
-  rig.tick=play && (plan.kind==='stack' || target.specs.length>0);
+  rig.tick=play && (plan.kind==='stack' ? target > 0 : target.specs.length>0);
   advanceLoad(rig,now);
 }
 
 const tp = new THREE.Vector3(), tq = new THREE.Quaternion(), ts = new THREE.Vector3();
 const instancePose = new THREE.Matrix4();
 function pose(m, a) {
+  m.equipment.group.scale.x = m.mirrorRep ? -1 : 1;
   if (m.loadRig?.group.visible) m.loadRig.pose(a);
   const phase = m.acts && phaseBracket(m.acts, a, m.cursor ||= {});
   for (const o of m.objs) {
@@ -1965,10 +2028,10 @@ function morphPose(rig, nodes, points) {
 
 function clipMorphPose(rig, model, a) {
   const start = model.human.acts[0];
-  if (a === start && rig.poses.has(model.human.quantized)) return rig.poses.get(model.human.quantized);
+  if (a === start && !model.mirrorRep && rig.poses.has(model.human.quantized)) return rig.poses.get(model.human.quantized);
   const points = model.human.geom.attributes.position.array.slice();
   const pose = morphPose(rig, fitMorphPose(rig, points), points);
-  if (a === start) rig.poses.set(model.human.quantized, pose);
+  if (a === start && !model.mirrorRep) rig.poses.set(model.human.quantized, pose);
   return pose;
 }
 
@@ -2163,12 +2226,16 @@ function drawMorph(route, t, attribute) {
 let anim = null, looping = true;
 const REP = 2600; // ms for one full rep: 0 -> 1 -> 0
 function ease(t) { return t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
-const ALT_MIRROR = new Set(["alternating_dumbbell_curl", "alternating_hammer_curl"]);   // one arm per rep: the way back is the mirrored (other) arm
+const ALT_MIRROR = new Set(["alternating_dumbbell_curl", "alternating_hammer_curl"]);   // the stored clip is already a full rep of one arm
 function repMeta() { return shown[0]?.repMeta; }
 function repMs() { return repMeta()?.playback_ms || (shown.length===1 && ALT_MIRROR.has(shown[0].name) ? REP*2 : REP); }
 const fullRep = [0,1];
 function repRange() { return repMeta()?.playback_range || fullRep; }
-function playRep(now = performance.now()) { setAct(repRange()[0]); anim = { t0:now }; }
+function playRep(now = viewerTime(performance.now())) {
+  if (shown[0]) shown[0].mirrorRep = false;
+  setAct(repRange()[0]);
+  anim = { t0:now };
+}
 
 const MORPH_MS = 2000;
 
@@ -2180,6 +2247,11 @@ function transitionEquipment(model, phase) {
       : phaseBracket(part.steps.map((_,i) => i/(n-1)),phase,cursor);
     const {i,j,t} = steps, a = part.steps[i], b = part.steps[j];
     const p = a.p.clone().lerp(b.p,t), q = a.q.clone().slerp(b.q,t), s = a.s.clone().lerp(b.s,t);
+    if (model.mirrorRep) {
+      p.x *= -1;
+      q.set(q.x,-q.y,-q.z,q.w);
+      s.x *= -1;
+    }
     const box = geometryBox(part.geom).clone().applyMatrix4(matrix.compose(p,q,s));
     const size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
     const dumbbell = model.name.includes("dumbbell") && n > 1 && size.length() < .45;
@@ -2195,7 +2267,7 @@ function transitionEquipment(model, phase) {
 }
 
 function commonEquipment(a,b) {
-  if (a.dumbbell !== b.dumbbell) return Infinity;
+  if (a.dumbbell !== b.dumbbell || Math.sign(a.s.x) !== Math.sign(b.s.x)) return Infinity;
   const distance = a.center.distanceTo(b.center);
   if (a.key === b.key && a.part.mat === b.part.mat && a.part.texture === b.part.texture && distance < (a.dumbbell ? .85 : 1.05)) {
     if (a.dumbbell && Math.sign(a.center.x) !== Math.sign(b.center.x)) return Infinity;
@@ -2360,10 +2432,11 @@ function equipmentTimeline(from,to,route,phaseA,phaseB) {
       const oldLoad = 1-smooth(ramp(t,offA,offA+.14)), newLoad = smooth(ramp(t,showB-.18,showB));
       shiftGroup(loadingA,oldLoad,-.14*(1-oldLoad)); shiftGroup(loadingB,newLoad,-.14*(1-newLoad));
     },
-    finish() {
+    finish(rebuild = false) {
       if (!group.parent) return;
       world.remove(group);
       group.traverse(o => { if (o.isMesh) o.material.dispose(); });
+      if (rebuild) shiftGroup(loadingA,1,0);
       shiftGroup(loadingB,1,0);
       to.equipment.group.visible = true;
     },
@@ -2458,6 +2531,14 @@ function restingModel(model, a) {
   pose(model,a); poseHuman(model,a);
 }
 
+const TRANSITION_LOAD_MS = 12000;
+function cancelPendingExercise(request) {
+  clearTimeout(request.timeout);
+  pendingExercise = null;
+  if (request.model) disposeModel(request.model);
+  request.resolve(false);
+}
+
 function requestExercise(id, kg = loadKg) {
   const name = exerciseModels?.[id]?.[0];
   if (!window.__ready || !shown[0]?.human || !humanList.has(name) || exerciseModels[id].length !== 1) {
@@ -2469,11 +2550,7 @@ function requestExercise(id, kg = loadKg) {
     pendingExercise.kg = kg;
     return pendingExercise.promise;
   }
-  if (pendingExercise) {
-    pendingExercise.resolve(false);
-    if (pendingExercise.model) disposeModel(pendingExercise.model);
-    pendingExercise = null;
-  }
+  if (pendingExercise) cancelPendingExercise(pendingExercise);
   if (id === transition?.id) {
     transition.kg = kg;
     return transition.promise;
@@ -2486,6 +2563,9 @@ function requestExercise(id, kg = loadKg) {
   const request = {id, kg, preparedKg:kg};
   request.promise = new Promise(resolve => { request.resolve = resolve; });
   pendingExercise = request;
+  request.timeout = setTimeout(() => {
+    if (pendingExercise === request) cancelPendingExercise(request);
+  }, TRANSITION_LOAD_MS);
   Promise.all([prepareModels(exerciseModels[id], request), MUSCLES ? fetchMuscles() : null]).then(async ([models, muscles]) => {
     const model = models[0];
     if (MUSCLES) paintMuscles(model, id, muscles);
@@ -2501,14 +2581,13 @@ function requestExercise(id, kg = loadKg) {
     catch (error) { disposeModel(model); throw error; }
     await compiled;
     if (pendingExercise !== request) { disposeModel(model); return; }
+    clearTimeout(request.timeout);
     request.model = model;
     request.view = view;
   }).catch(error => {
     if (pendingExercise !== request) return;
     console.warn("Couldn't prepare exercise transition", error);
-    pendingExercise = null;
-    if (request.model) disposeModel(request.model);
-    request.resolve(false);
+    cancelPendingExercise(request);
     if (!anim && !transition) playRep();
   });
   return request.promise;
@@ -2574,7 +2653,7 @@ function beginExerciseMorph(now) {
   if (to.watch) to.watch.group.visible = false;
   world.add(to.group);
   if (prior) prior.resolve(false);
-  transition = { ...request, from, to, equipment, ghosts, entry, first, bridge, t0:now,
+  transition = { ...request, from, to, source, sourceAct, equipment, ghosts, entry, first, bridge, t0:now,
     route, resumeControls, damping, fromView, toView, close, retreat,
     target:new THREE.Vector3(), offset:new THREE.Vector3(),
     right:new THREE.Vector3(), up:new THREE.Vector3(), sample:new THREE.Vector3() };
@@ -2585,6 +2664,14 @@ function advanceExerciseMorph(now) {
   const s = transition;
   const elapsed = now - s.t0;
   const t = unit(elapsed / (MORPH_MS-s.bridge));
+  if (s.preparedKg !== s.kg) {
+    const inBridge = t === 1 && s.bridge && s.bridgeAct !== undefined;
+    if (!inBridge) s.equipment.finish(true);
+    applyEquipmentLoad(s.to,s.kg);
+    pose(s.to,inBridge ? s.bridgeAct : s.first);
+    if (!inBridge) s.equipment = equipmentTimeline(s.source,s.to,s.route,s.sourceAct,s.first);
+    s.preparedKg = s.kg;
+  }
   if (elapsed >= MORPH_MS) {
     for (const g of s.ghosts.splice(0)) dropGhost(g);
     s.equipment.finish();
@@ -2598,7 +2685,6 @@ function advanceExerciseMorph(now) {
     transition = null;
     disposeModel(s.from);
     loadKg = s.kg;
-    if (s.preparedKg !== loadKg) applyEquipmentLoad(s.to,loadKg);
     playRep(now);
     s.resolve(true);
     return;
@@ -2646,20 +2732,51 @@ function advanceViewer(now) {
   if (anim) {
     const t = Math.max(0,(now - anim.t0) / repMs());
     const [start,end] = repRange();
+    const alternate = shown.length === 1 && ALT_MIRROR.has(shown[0].name);
     if (t >= 1) {
+      if (alternate) shown[0].mirrorRep = false;
       setAct(start);
-      if (!looping || pendingExercise) anim = null;
+      if (!looping) anim = null;
       else anim.t0 = now;
+    } else if (alternate) {
+      shown[0].mirrorRep = t >= .5;
+      const armPhase = 2*t - Number(shown[0].mirrorRep);
+      setAct(mix(start,end,ease(armPhase)));
     } else setAct(start+(end-start)*(repMeta()?.playback_mode==="cycle" ? t : (t<.5 ? ease(t*2) : ease((1-t)*2))));
   }
-  if (shown.length === 1 && ALT_MIRROR.has(shown[0].name)) shown[0].group.scale.x = anim && (now - anim.t0) / repMs() >= .5 ? -1 : 1;
   if (!anim && pendingExercise) beginExerciseMorph(now);
 }
 
 window.transitionTo = requestExercise;
+function drawViewer(updateControls = true) {
+  if (!hasSize || renderer.getContext().isContextLost()) return;
+  if (updateControls) controls.update();
+  renderer.render(scene, camera);
+  if (shown.length) window.viewerStartup.frame();
+}
+
+const REP_FRAME_INTERVAL = 1000/60;
+function repFrameDue(now) {
+  // Carry the deadline forward on the original clock to avoid drifting to 48 or 45 fps.
+  const sample = now + .1; // rAF timestamp rounding tolerance, in milliseconds
+  if (nextRepFrame === null) {
+    nextRepFrame = now + REP_FRAME_INTERVAL;
+    return true;
+  }
+  if (sample < nextRepFrame) return false;
+  nextRepFrame += REP_FRAME_INTERVAL * (1 + Math.floor((sample-nextRepFrame)/REP_FRAME_INTERVAL));
+  return true;
+}
+renderer.domElement.addEventListener("webglcontextrestored", () => { forceFrame = true; });
 renderer.setAnimationLoop(now => {
-  advanceViewer(now);
-  controls.update(); renderer.render(scene, camera);
+  if (!window.__ready || !hasSize) return;
+  const cameraMoved = controls.update();
+  const interactive = forceFrame || cameraMoved || transition || pendingExercise?.model || shown.some(m => m.loadRig?.moving);
+  if (limitRepFps && anim && !interactive && !repFrameDue(now)) return;
+  if (interactive) nextRepFrame = null;
+  if (pausedAt === null) advanceViewer(viewerTime(now));
+  drawViewer(false);
+  forceFrame = false;
 });
 
 async function start() {
@@ -2674,6 +2791,7 @@ async function start() {
   ]);
   exerciseModels = map;
   const [models, , muscles] = await Promise.all([prepareModels(map[EX] || []), cameraReady, MUSCLES ? fetchMuscles() : null]);
+  if (!models.length) throw Error("Exercise model missing");
   if (MUSCLES && models.length === 1) paintMuscles(models[0], EX, muscles);
   showModels(EX,models);
   // Shaders compile on the GPU (KHR_parallel_shader_compile) while the first view is worked out, instead of
@@ -2685,7 +2803,8 @@ async function start() {
   await compiled;
   resize();
   if (!params.has("next") || SNAP) playRep();
-  renderer.render(scene, camera);
+  if (!window.viewerStartup.ready()) return;
+  drawViewer();
   window.__ready = true;
   window.__pendingTransition?.();
   window.__pendingTransition = null;
@@ -2704,11 +2823,8 @@ window.addEventListener("pageshow", event => {
 });
 if (EX) start().catch(error => {
   console.error(error);
-  const empty = document.getElementById("empty"); empty.textContent = "운동 동작을 불러오지 못했어요";
-  empty.style.display = "flex";
-  const lang = new URLSearchParams(location.search).get("lang");
-  if (lang) fetch("i18n.json").then(r => r.json()).then(t => { empty.textContent = t[lang]?.viewer_load_error ?? t.en.viewer_load_error; })
-    .catch(() => { empty.textContent = "Couldn't load the exercise motion"; });
+  renderer.setAnimationLoop(null);
+  window.viewerStartup.failed();
 });
 </script>
 </body>

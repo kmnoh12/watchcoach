@@ -4,11 +4,11 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import test from 'node:test';
 const sources = [
-  ['canonical', '../../design/exercise-figure/viewer/index.html'],
+  ['canonical', process.env.VIEWER3D_TEST_CANONICAL || fileURLToPath(new URL('../../design/exercise-figure/viewer/index.html', import.meta.url))],
   ['app asset', process.env.VIEWER3D_TEST_ASSET || fileURLToPath(new URL('../../phone/src/main/assets/viewer3d/index.html', import.meta.url))],
 ];
 for (const [label, path] of sources) {
-const source = readFileSync(label === 'app asset' ? path : new URL(path, import.meta.url), 'utf8');
+const source = readFileSync(path, 'utf8');
 const check = (name, body) => test(`${label}: ${name}`, body);
 function fn(name) {
   const found = source.match(new RegExp(`function ${name}\\([^]*?\\n}`));
@@ -21,6 +21,11 @@ function runtime() {
     instancePose:{ compose(p){ this.x=p.value; return this; } } });
   const optional = ['validatePhases','phaseBracket'].filter(n=>source.includes(`function ${n}(`));
   vm.runInContext([...optional,'humanFrame','poseHuman','pose','parse'].map(fn).join('\n'), context);
+  const pose = context.pose;
+  context.pose = (model, phase) => {
+    model.equipment ||= {group:{scale:{}}};
+    pose(model, phase);
+  };
   return context;
 }
 function avatar(acts,values) {

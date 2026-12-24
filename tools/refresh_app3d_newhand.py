@@ -190,6 +190,7 @@ def main():
     # The hand converter copies the old viewer. Install the current renderer and rebuild
     # the shared machine catalogue against the final hand-adjusted grips before replacing anything.
     shutil.copyfile(REPO / "tools/viewer3d/index.html", stage / "index.html")
+    shutil.copyfile(REPO / "tools/viewer3d/viewer_startup.js", stage / "viewer_startup.js")
     shutil.copyfile(REPO / "tools/viewer3d/camera_views.json", stage / "camera_views.json")
     stage0 = disk.scan()
     runner = Runner(stage, REPO, store, disk, stage0, keys,

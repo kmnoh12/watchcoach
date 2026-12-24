@@ -7,12 +7,14 @@
 <style>
   html,body { margin:0; height:100%; background:#000; overflow:hidden; font:11px/1 -apple-system, "Apple SD Gothic Neo", system-ui, sans-serif; }
   #stage { position:fixed; inset:0; touch-action:pan-y; }
+  #empty { position:absolute; inset:0; z-index:1; display:none; align-items:center; justify-content:center; color:#ff5a5a; }
   canvas { position:absolute; left:0; top:0; display:block; }
 </style>
 <script type="importmap">{ "imports": { "three": "./three/three.module.min.js" } }</script>
 </head>
 <body>
-<main id="stage"></main>
+<main id="stage"><div id="empty"></div></main>
+<script src="viewer_startup.js"></script>
 <script>
 // Available before the asynchronous mesh load; an early native update is never lost.
 window.statsFatigue = {};
@@ -78,8 +80,17 @@ camera.position.set(0, -6, 0.9);
 camera.lookAt(0, 0, 0.9);
 const figures = new THREE.Group(); scene.add(figures);
 
+let hasSize = false;
+function drawStats() {
+  if (!hasSize || !figures.children.length || renderer.getContext().isContextLost()) return;
+  renderer.render(scene, camera);
+  window.viewerStartup.frame();
+}
+
 function resize() {
   const r = stage.getBoundingClientRect();
+  hasSize = r.width > 0 && r.height > 0;
+  if (!hasSize) return;
   renderer.setSize(r.width, r.height);
   const aspect = r.width / r.height;
   // Height 1.8 m plus margin; each figure needs about 1 m of the width (arms out).
@@ -87,7 +98,7 @@ function resize() {
   camera.left = -halfH * aspect; camera.right = halfH * aspect; camera.top = halfH; camera.bottom = -halfH;
   camera.updateProjectionMatrix();
   figures.children.forEach((m, i) => m.position.x = (i ? 1 : -1) * halfH * aspect / 2);
-  renderer.render(scene, camera);
+  drawStats();
 }
 
 async function load() {
@@ -209,10 +220,12 @@ async function load() {
   window.paintFatigue = () => {
     names.forEach((name, i) => { const c = colorOf(name); colors.setXYZ(i, c.r, c.g, c.b); });
     colors.needsUpdate = true;
-    renderer.render(scene, camera);
+    drawStats();
   };
-  window.paintFatigue();
+  // Prepare the projection before counting the first frame.
   resize();
+  if (!window.viewerStartup.ready()) return;
+  window.paintFatigue();
   // A sideways finger drag turns the figure under the finger (left half = front figure, right half = back figure);
   // vertical drags are left to the page scroll (touch-action: pan-y).
   let lastX = null, which = 0;
@@ -225,7 +238,7 @@ async function load() {
     if (lastX === null) return;
     const dx = e.clientX - lastX; lastX = e.clientX;
     figures.children[which].rotation.z += dx * 0.012;
-    renderer.render(scene, camera);
+    drawStats();
   });
   const release = () => { lastX = null; };
   stage.addEventListener("pointerup", release); stage.addEventListener("pointercancel", release); stage.addEventListener("pointerleave", release);
@@ -242,7 +255,12 @@ function showMismatch(detail) {
   stage.append(note);
 }
 addEventListener("resize", resize);
-load().catch(e => showMismatch(String(e && e.message || e)));
+if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
+renderer.domElement.addEventListener("webglcontextrestored", () => requestAnimationFrame(resize));
+load().catch(error => {
+  console.error(error);
+  window.viewerStartup.failed();
+});
 </script>
 </body>
 </html>
