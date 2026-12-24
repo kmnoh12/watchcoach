@@ -165,6 +165,12 @@ class WearScreenSurveyTest(private val variant: String, private val dp: Int, pri
             }
             idle()
         }
+        /** As left alone: the wake from the last tap is over (its clock is the wall clock, which tests cannot idle away). */
+        fun dimmed(name: String) {
+            MainActivity::class.java.getDeclaredField("restWakeUntilMs").apply { isAccessible = true }.setLong(controller.get(), 0L)
+            MainActivity::class.java.getDeclaredMethod("updateUi").apply { isAccessible = true }.invoke(controller.get())
+            idle(300); shot(root, name)
+        }
         fun send(name: String, id: String, phase: String, running: Boolean = false, resting: Boolean = false, paused: Boolean = false,
             paired: Boolean = true, weight: Double = 55.0, target: Int = 10, reps: Int = 7, set: Int = 2, heart: Int = 112,
             wait: Long = 1_200, extras: Intent.() -> Unit = {}) {
@@ -187,7 +193,7 @@ class WearScreenSurveyTest(private val variant: String, private val dp: Int, pri
         }
         val long = "single_arm_chest_supported_dumbbell_row"
         rest("rest_1_fresh")
-        idle(9_000); shot(root, "rest_2_dimmed")
+        dimmed("rest_2_dimmed")
         rest("rest_3_paused", paused = true)
         rest("rest_4_disconnected", paired = false)
         rest("rest_5_next_long_name", id = long, from = "leg_press", weight = 102.5)
@@ -207,6 +213,7 @@ class WearScreenSurveyTest(private val variant: String, private val dp: Int, pri
         side("side_1_awaiting", phase = "AWAITING_OTHER_SIDE")
         side("side_2_no_timer")
         side("side_3_countdown", left = 42_000L)
+        dimmed("side_3_dimmed")
         side("side_4_hold", hold = true)
         side("side_5_leg_awaiting", id = leg, phase = "AWAITING_OTHER_SIDE")
         side("side_6_leg_no_timer", id = leg)
