@@ -175,9 +175,11 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
                     val target = WorkoutSessionReducer.nextPendingSet(current)
                     if (target?.setId != command.setId || target.attemptId != command.attemptId || !SetClock.isManual(target))
                         return@runCatching rejected(WatchWorkoutControlStatus.STALE)
+                    // Tapped [ageMs] ago (a newer watch says so), never before the set began.
+                    val doneAt = (nowMs - (ageMs ?: 0L)).coerceAtLeast(target.workingStartedAtMs.coerceAtMost(nowMs))
                     val result = WorkoutSessionReducer.completeSet(current, SetCompletionEvent(current.sessionId, target.exerciseId,
-                        target.setIndex, if (SetClock.isHold(target)) 0 else target.targetReps, nowMs + Supersets.restSeconds(current, target) * 1000L, 0, if (SetClock.isHold(target)) SetRepSource.MANUAL else SetRepSource.ESTIMATED,
-                        target.setId, target.attemptId, completedAtMs = nowMs))
+                        target.setIndex, if (SetClock.isHold(target)) 0 else target.targetReps, doneAt + Supersets.restSeconds(current, target) * 1000L, 0, if (SetClock.isHold(target)) SetRepSource.MANUAL else SetRepSource.ESTIMATED,
+                        target.setId, target.attemptId, completedAtMs = doneAt))
                     (result as? SetCompletionResult.Applied)?.snapshot ?: return@runCatching rejected(WatchWorkoutControlStatus.REJECTED)
                 }
                 WatchWorkoutAction.SET_ADJUST -> {
@@ -190,8 +192,11 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
                 }
                 WatchWorkoutAction.START_OTHER_SIDE, WatchWorkoutAction.FINISH_WATCH_SIDE_ONLY, WatchWorkoutAction.COMPLETE_OTHER_SIDE -> {
                     if (current == null) return@runCatching rejected(WatchWorkoutControlStatus.STALE)
+                    val started = if (command.action != WatchWorkoutAction.COMPLETE_OTHER_SIDE) null else
+                        current.plannedSets.singleOrNull { it.setId == command.setId && it.attemptId == command.attemptId }?.unilateral?.otherStartedAtMs
                     val result = UnilateralSetReducer.apply(current, command.sessionId, command.setId, command.attemptId,
-                        UnilateralAction.valueOf(command.action.name), nowMs, command.reps.takeIf { it >= 0 })
+                        UnilateralAction.valueOf(command.action.name),
+                        started?.let { (nowMs - (ageMs ?: 0L)).coerceAtLeast(it.coerceAtMost(nowMs)) } ?: nowMs, command.reps.takeIf { it >= 0 })
                     when (result) {
                         is SetCompletionResult.Applied -> result.snapshot
                         is SetCompletionResult.Duplicate -> return@runCatching rejected(WatchWorkoutControlStatus.DUPLICATE)

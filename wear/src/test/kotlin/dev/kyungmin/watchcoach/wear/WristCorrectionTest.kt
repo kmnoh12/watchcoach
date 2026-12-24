@@ -106,6 +106,14 @@ class WristCorrectionTest {
         assertEquals("the command itself is unchanged", row, WatchWorkoutControl.decode(WatchWorkoutOutbox(app).payload(row)))
     }
 
+    @Test fun aTimedSetsFinishSaysHowLongAgoItWasTapped() {
+        val outbox = WatchWorkoutOutbox(app)
+        val command = WatchWorkoutControl("finish", WatchWorkoutAction.COMPLETE_MANUAL_SET, "wrist", "set", "try")
+        assertTrue(outbox.enqueue(command))
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofSeconds(300))
+        assertEquals(300_000L, WatchWorkoutControl.ageMs(outbox.payload(command)))
+    }
+
     @Test fun aSetWithoutACorrectionStillSendsTheMeasuredCount() {
         begin(); rep(8); quiet()
         assertTrue(manual().isEmpty())
