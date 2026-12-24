@@ -224,13 +224,25 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
     }
 
     /** A record whose list row or history was not written because the app died in between. */
-    fun hasInterrupted(): Boolean = prefs.all.any { (key, value) -> key.startsWith("session:") && (value as? String)?.contains("\"projected\":false") == true }
+    fun hasInterrupted(): Boolean = synchronized(lock) {
+        val records = prefs.all
+        records.any { (key, value) -> key.startsWith("session:") && (value as? String)?.contains("\"projected\":false") == true } ||
+            WorkoutLogStore(context).hasRowFor(deletedSessions(records))
+    }
+
+    private fun deletedSessions(records: Map<String, *>) = records.keys.asSequence()
+        .filter { it.startsWith(DELETED) }
+        .map { it.removePrefix(DELETED) }
+        .filterNot { records.containsKey("session:$it") }
+        .toSet()
 
     /** Startup recovery runs on the listener's worker and touches only unprojected or changed sessions. */
     fun replay(): Int {
         val analyses = SetAnalysisStore(context)
         analyses.refreshIndex()
         return synchronized(lock) {
+            val removed = deletedSessions(prefs.all)
+            if (removed.isNotEmpty()) WorkoutLogStore(context).remove { it.sessionId in removed }
             var recovered = 0
             val unchanged = prefs.edit()
             var needsCommit = false

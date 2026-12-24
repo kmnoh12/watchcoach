@@ -1229,7 +1229,7 @@ class MainActivity : ComponentActivity() {
     /** The saved session behind a record row; pre-session logs fall back to that day's session. */
     private fun recordEvidence(record: WorkoutRecord): FinishedWorkoutStore.Evidence? {
         val store = FinishedWorkoutStore(this)
-        record.sessionId?.let { id -> store.evidenceForSessions(setOf(id)).singleOrNull()?.let { return it } }
+        record.sessionId?.let { id -> return store.evidenceForSessions(setOf(id)).singleOrNull() }
         val day = runCatching { LocalDate.parse(record.date).toEpochDay() }.getOrNull() ?: return null
         val candidates = store.allEvidence().filter {
             Instant.ofEpochMilli(it.snapshot.startedAtMs).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay() == day

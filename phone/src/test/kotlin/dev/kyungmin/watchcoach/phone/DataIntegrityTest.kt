@@ -126,6 +126,31 @@ class DataIntegrityTest {
         val weights = FinishedWorkoutStore(app).historyForRecords().all.associate { it.sessionId to it.sets.single().weightKg }
         assertEquals(mapOf("old" to 25.0, "new" to 31.8), weights)
     }
+    @Test fun aHalfDeletedRowNeverResolvesToAnotherWorkoutOnTheSameDay() {
+        val other = snapshot("other", listOf(done(0, "dumbbell_curl", 0, 12.5, 8)))
+        val store = FinishedWorkoutStore(app)
+        store.finish(other, "same", 30)
+        // Simulate an interruption after the tombstone and original removal, before the log write.
+        app.getSharedPreferences("finished-workouts", 0).edit().putBoolean("deleted:gone", false).commit()
+        val row = WorkoutLogStore(app).load().single()
+        WorkoutLogStore(app).add(row.copy(sessionId = "gone"))
+
+        val controller = org.robolectric.Robolectric.buildActivity(MainActivity::class.java).create()
+        try {
+            val lookup = MainActivity::class.java.getDeclaredMethod("recordEvidence", WorkoutRecord::class.java)
+                .apply { isAccessible = true }
+            val record = WorkoutRecord(java.time.LocalDate.ofEpochDay(row.epochDay).toString(), "same", 30, 1, 100.0, "gone")
+            assertNull(lookup.invoke(controller.get(), record))
+            assertEquals("other", (lookup.invoke(controller.get(), record.copy(sessionId = null)) as FinishedWorkoutStore.Evidence).snapshot.sessionId)
+        } finally {
+            controller.destroy()
+        }
+        assertTrue(store.hasInterrupted())
+        store.replay()
+        assertEquals(listOf("other"), WorkoutLogStore(app).load().map { it.sessionId })
+        assertEquals(other.plannedSets, store.allEvidence().single().snapshot.plannedSets)
+    }
+
     @Test fun aTimeZoneChangeDoesNotMoveAFinishedSessionToAnotherDay() {
         val zone = java.util.TimeZone.getDefault()
         try {
