@@ -684,7 +684,8 @@ class PhoneWearListenerService : WearableListenerService() {
             WearSync.PATH_STATE, WearSync.PATH_LIVE -> {
                 liveCache.keepLast("state", "stateAt", payload)
                 if (path == WearSync.PATH_LIVE) {
-                    liveCount.receive(payload)
+                    if (liveCount.receive(payload)) sessionController.resync()
+                        .onFailure { Log.w(EVENT_TAG, "settled count resync deferred", it) }
                     val fields = WearSync.parse(payload)
                     if (fields.getOrNull(9) == "SET_COMPLETE" && !fields.getOrNull(1).orEmpty().startsWith("calibration-")) {
                         sessionController.receiveCompletion(payload, System.currentTimeMillis())

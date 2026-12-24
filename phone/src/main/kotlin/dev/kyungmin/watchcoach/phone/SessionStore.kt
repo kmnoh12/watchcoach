@@ -367,7 +367,7 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
                 return@runCatching SetCompletionResult.Duplicate(current)
             }
             val restMs = (set?.let { Supersets.restSeconds(current, it) } ?: 90) * 1_000L
-            val correction = set?.takeUnless(SetClock::isHold)?.let { WorkoutLiveCount(context).correction(current, it)?.takeUnless { offset -> offset == 0 } }
+            val correction = set?.takeUnless(SetClock::isHold)?.let { WorkoutLiveCount(context).completionOffset(current, it, event.reps)?.takeUnless { offset -> offset == 0 } }
             val corrected = event.copy(restEndAtMs = nowMs + restMs,
                 reps = correction?.let { (event.reps + it).coerceIn(0, 9_999) } ?: event.reps,
                 repSource = if (correction == null) SetRepSource.WATCH else SetRepSource.MANUAL)
