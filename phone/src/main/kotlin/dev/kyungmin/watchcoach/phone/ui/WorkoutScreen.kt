@@ -813,9 +813,9 @@ private fun ExercisePage(
         Column(Modifier.fillMaxSize()) {
             tableHeading()
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+                val columns = setColumns(exercise.sets, maxWidth, androidx.compose.ui.platform.LocalDensity.current.fontScale)
                 Box(Modifier.padding(horizontal = 6.dp)) {
-                    SetHeader(setColumns(exercise.sets, maxWidth, fontScale), exercise.weighted, exercise.usePounds, exercise.hold)
+                    SetHeader(columns, exercise.weighted, exercise.usePounds, exercise.hold)
                 }
             }
             val listScroll = rememberScrollState()
@@ -892,7 +892,8 @@ private fun SetRow(
             if (columns.previous > 0f) PreviousCell(set.previous, Modifier.weight(columns.previous))
             if (weighted) Cell(set.weightText, Modifier.weight(columns.weight), KColors.White, editingField == SetField.WEIGHT, onWeight, highlighted = isCurrent, editValue = editValue, onEditValueChange = onEditValueChange, grow = grow)
             val planned = set.reps?.let { if (set.hold) dev.kyungmin.watchcoach.core.HoldExercise.time(it) else it.toString() }
-            Cell(liveCount ?: planned ?: "—", Modifier.weight(columns.reps), suffix = planned?.takeIf { liveCount != null }?.let { "/ $it" }, KColors.White, editingField == SetField.REPS, onReps, highlighted = isCurrent, sub = if (set.estimated) stringResource(R.string.workout_set_estimated) else null, editValue = editValue, onEditValueChange = onEditValueChange, grow = grow)
+            Cell(liveCount ?: planned ?: "—", Modifier.weight(columns.reps), KColors.White, editingField == SetField.REPS, onReps, highlighted = isCurrent, sub = if (set.estimated) stringResource(R.string.workout_set_estimated) else null, editValue = editValue, onEditValueChange = onEditValueChange, grow = grow,
+                suffix = planned?.takeIf { liveCount != null }?.let { "/ $it" })
             val done = Modifier.weight(columns.done).height(40.dp * grow * rowScale)
                 .semantics { contentDescription = context.getString(if (set.completed) R.string.cd_set_completed else R.string.cd_set_complete, spoken) }
                 .tapClickable(onCheck)

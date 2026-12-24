@@ -25,6 +25,7 @@ import dev.kyungmin.watchcoach.phone.DisplayLabels
 import dev.kyungmin.watchcoach.phone.ExercisePreviewView
 import dev.kyungmin.watchcoach.phone.ExercisePreviews
 import dev.kyungmin.watchcoach.phone.R
+import dev.kyungmin.watchcoach.phone.muscleSummary
 import kotlinx.coroutines.delay
 
 /** Where a running workout is: what the home card shows under its name. */
