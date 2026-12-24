@@ -268,7 +268,8 @@ class CycleAxisRepDetector(
                         return recovered.removeFirst()
                     }
                 }
-            } else if (validateLatePeak && prevPeak != null && nowNs - selectedPeakNs > LATE_REPORT_NS) {
+            } else if (validateLatePeak && !validateResumedRaise && prevPeak != null && nowNs - selectedPeakNs > LATE_REPORT_NS) {
+                // V33 only: v30 and v32 (dumbbell raise) keep the opening reps they were measured with.
                 // Reps slower than MAX_PERIOD_INTERVAL_NS teach no rhythm.
                 val period = if (consensusIntervals.size >= 3) consensusIntervals.sorted()[consensusIntervals.size / 2] else MAX_PERIOD_INTERVAL_NS
                 val kernel = phases[matched[matched.size / 2].first]
