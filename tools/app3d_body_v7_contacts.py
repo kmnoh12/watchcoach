@@ -6,6 +6,7 @@ The new body is a little thicker at the back and shins than the V5 body every cl
   feet     a shin or foot inside a roller or mat moves out of it, the knee and hip follow
   held     a dumbbell or bar inside the thigh or trunk moves off it together with the hands
   mats     a trunk lying deeper in the mat than before is lifted, hands stay
+  elbows   curls and extensions keep a bending elbow beside its shoulder instead of drifting in (ELBOWS)
   arms     an upper arm that enters the chest swings its elbow outward around the shoulder-wrist line; hands stay
 The body itself is never resized.
 """
@@ -777,6 +778,50 @@ def fit_arms(rig, told, tnew, P, S, info, log, limit=10, free=.008):
         log.append(("arm_" + s, "in chest", round(d0 * 1000, 1), "->", round(best[2] * 1000, 1), "was", round(was * 1000, 1), "turn", best[1]))
 
 
+# Biceps and triceps clips: how far outside (+) the shoulder joint the elbow of a bending arm belongs, in metres.
+# The source motion pulls the elbows in as the arms bend (5-13 cm inside the shoulders, partly inside the trunk).
+BESIDE, OVERHEAD, ON_PAD = .03, -.015, -.045     # hanging arms; over the head or lying, a little inside the shoulders; on a preacher pad
+ELBOWS = {
+    **dict.fromkeys(("cable_tower~h=high~g=rope~p=down", "cable_tower~h=high~g=straight~p=down", "cable_curl_ez", "cable_tower~h=low~g=rope~p=up",
+                     "cable_curl_single", "barbell_biceps_curl", "ez_biceps_curl", "reverse_curl", "zottman_curl", "drag_curl", "cable_drag_curl",
+                     "dumbbell_drag_curl", "hammer_curl", "alternating_hammer_curl", "single_arm_hammer_curl", "dumbbell_curl",
+                     "alternating_dumbbell_curl", "single_arm_dumbbell_curl", "dumbbell_reverse_curl", "reverse_grip_pushdown",
+                     "single_arm_dumbbell_kickback", "kickback_dumbbell", "dumbbell_seated_kickback", "incline_hammer_curl"), BESIDE),
+    **dict.fromkeys(("cable_overhead_extension", "rope_overhead_extension", "dumbbell_triceps_extension", "ez_lying_extension",
+                     "skullcrusher_barbell", "skullcrusher_dumbbell", "jm_press"), OVERHEAD),
+    "preacher_machine": ON_PAD,
+}
+
+
+def elbows_beside(rig, target, S, info, log):
+    """swing each bending elbow outward about its shoulder-wrist line; the shoulder and the hand stay where they are"""
+    P = {s: joint(rig, S, "upperarm_" + s) for s in "lr"}
+    across = nrm(P["l"] - P["r"])
+    turns = np.radians(np.arange(0, 91, 1.))
+    for s, sg in (("l", 1), ("r", -1)):
+        out, x = across * sg, joint(rig, S, "hand_" + s) - P[s]
+        reach = np.linalg.norm(x, axis=1)
+        if np.ptp(reach) < .1:       # a resting arm
+            continue
+        x, e = nrm(x), info[s]["elbow"] - P[s]
+        along = (e * x).sum(1)[:, None] * x
+        p = e - along
+        q = np.cross(x, p)
+        now = (e * out).sum(1)
+        way = np.where((q * out).sum(1) >= 0, 1., -1.)
+        lat = (along * out).sum(1)[:, None] + (p * out).sum(1)[:, None] * np.cos(turns) + np.abs((q * out).sum(1))[:, None] * np.sin(turns)
+        # a nearly straight arm gains nothing from a turn, so the turn fades out there by itself and the motion stays smooth
+        cost = (np.minimum(lat - target, 0) / .015) ** 2 + (turns / np.radians(45)) ** 2
+        turn = turns[cost.argmin(1)] * way
+        if len(turn) > 8:
+            k = np.exp(-.5 * (np.arange(-6, 7) / 2.5) ** 2)
+            turn = np.convolve(np.pad(turn, 6, mode="reflect", reflect_type="odd"), k / k.sum(), "valid")
+        place_arm(rig, S, info, s, turn=turn)
+        after = ((info[s]["elbow"] - P[s]) * out).sum(1)
+        log.append(("arm_" + s, "elbow beside shoulder", round(now.min() * 1000, 1), "->", round(after.min() * 1000, 1),
+                    "turn", round(float(np.degrees(np.abs(turn).max())), 1)))
+
+
 class Fitter:
     """everything the converter needs for one clip; built once per worker"""
 
@@ -797,6 +842,8 @@ class Fitter:
             P, S, info = MOTIONS[key](self.rig, c, acts, P, S, info)
             log.append((key, "motion corrected"))
         fit_free(self.rig, c, acts, P, S, info, self.bo, self.bn, log)
+        if key in ELBOWS:
+            elbows_beside(self.rig, ELBOWS[key], S, info, log)
         fit_arms(self.rig, self.told, self.tnew, P, S, info, log)
         Q = self.rig.pose(P, S, info)
         fit_pads(c, acts, P, Q, self.PT, self.QT, log)

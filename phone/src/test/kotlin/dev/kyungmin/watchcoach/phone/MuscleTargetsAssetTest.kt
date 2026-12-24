@@ -79,7 +79,8 @@ class MuscleTargetsAssetTest {
             "tbar_row_landmine" to 150, "meadows_row" to 120, "power_clean" to 150,
             "hang_clean" to 150, "snatch" to 150, "face_pull" to 90, "cuban_press" to 90,
         )
-        val changed = WorkoutData.catalog.filter { fatigueWeights(it) != referenceWeights(it) }
+        // Vertical pulls gained trapezius paint later; their rule is checked below.
+        val changed = WorkoutData.catalog.filter { fatigueWeights(it) != referenceWeights(it) && it.pattern != "vertical_pull" }
         assertEquals(restBefore.keys, changed.map { it.id }.toSet())
         for (e in changed) {
             assertEquals(e.id, restBefore.getValue(e.id), ExerciseDefaults.restSeconds(e))
