@@ -51,6 +51,8 @@ data class ExerciseUi(
     val usePounds: Boolean = false,
     val viewerLoadKg: Double? = null,
     val superset: Boolean = false,
+    /** The watch cannot count this exercise, so its sets are recorded by hand. */
+    val manual: Boolean = false,
 )
 
 /** What last time looked like and what to try next, for one exercise. */

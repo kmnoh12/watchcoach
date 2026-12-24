@@ -1724,6 +1724,22 @@
    "text": "%1$s · %2$dセット · %3$d/%4$d種目",
    "srcHash": "0d65b29c"
   },
+  "col_previous": {
+   "text": "前回",
+   "srcHash": "0c2f1df5"
+  },
+  "workout_auto_short": {
+   "text": "自動",
+   "srcHash": "ca7eb2ef"
+  },
+  "workout_auto_counting": {
+   "text": "自動カウント",
+   "srcHash": "e7ba9eae"
+  },
+  "workout_manual_log": {
+   "text": "手動で記録",
+   "srcHash": "3f21f799"
+  },
   "home_no_record": {
    "text": "記録なし",
    "srcHash": "852bf68e"

@@ -85,6 +85,7 @@
     <string name="cd_superset_unlink_pair">Separar %1$s e %2$s</string>
     <string name="cd_workout_menu">Menu do treino</string>
     <string name="col_done">Feito</string>
+    <string name="col_previous">Última</string>
     <string name="col_reps">Reps</string>
     <string name="col_set">Série</string>
     <string name="col_time">Tempo</string>
@@ -827,6 +828,8 @@
     <string name="workout_add_first">Adicione exercícios e séries antes</string>
     <string name="workout_apply_choice_failed">Não foi aplicado</string>
     <string name="workout_apply_choice_failed_state">Não aplicado. Confira o estado</string>
+    <string name="workout_auto_counting">Contagem auto</string>
+    <string name="workout_auto_short">Auto</string>
     <string name="workout_check_watch">Confira a conexão do relógio.</string>
     <string name="workout_closed_session">O treino terminou. Comece outro.</string>
     <string name="workout_complete_all">Concluir todas</string>
@@ -852,6 +855,7 @@
     <string name="workout_last_line">Último %1$s</string>
     <string name="workout_last_volume">Último %1$s%2$s</string>
     <string name="workout_load_last_sets">Carregar séries anteriores</string>
+    <string name="workout_manual_log">Registro manual</string>
     <string name="workout_measure_side">Medir %1$s</string>
     <string name="workout_next_exercise">Próximo exercício</string>
     <string name="workout_next_line">A seguir: %1$s %2$s · %3$s%4$s</string>

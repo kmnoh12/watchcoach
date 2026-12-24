@@ -2399,6 +2399,8 @@ class MainActivity : ComponentActivity() {
                     restSeconds = routineExercise.restSeconds,
                     superset = routineExercise.sets.lastOrNull()?.superset != null,
                     hold = routineExercise.exercise.kind == ExerciseKind.HOLD,
+                    manual = routineExercise.exercise.kind != ExerciseKind.HOLD &&
+                        ExerciseTrackingProfiles.resolve(routineExercise.exercise.id, routineExercise.exercise.name).mode == TrackingMode.MANUAL_REQUIRED,
                     usePounds = usesPounds(workout, routineExercise.exercise.id),
                     viewerLoadKg = routineExercise.sets.getOrNull(currentSet)?.weightKg,
                     targetReps = routineExercise.sets.sumOf { if (routineExercise.exercise.kind == ExerciseKind.HOLD) it.targetDurationSeconds ?: 30 else it.targetReps },

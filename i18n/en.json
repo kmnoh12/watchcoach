@@ -1732,6 +1732,22 @@
    "text": "%1$s · set %2$d · exercise %3$d/%4$d",
    "srcHash": "0d65b29c"
   },
+  "col_previous": {
+   "text": "Last",
+   "srcHash": "0c2f1df5"
+  },
+  "workout_auto_short": {
+   "text": "Auto",
+   "srcHash": "ca7eb2ef"
+  },
+  "workout_auto_counting": {
+   "text": "Auto counting",
+   "srcHash": "e7ba9eae"
+  },
+  "workout_manual_log": {
+   "text": "Log by hand",
+   "srcHash": "3f21f799"
+  },
   "home_no_record": {
    "text": "No record",
    "srcHash": "852bf68e"

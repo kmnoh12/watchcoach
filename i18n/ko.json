@@ -2575,6 +2575,26 @@
       "scope": "phone",
       "context": "Home"
     },
+    "col_previous": {
+      "text": "지난번",
+      "scope": "phone",
+      "context": "Workout set table"
+    },
+    "workout_auto_short": {
+      "text": "자동",
+      "scope": "phone",
+      "context": "Workout set table"
+    },
+    "workout_auto_counting": {
+      "text": "자동 측정",
+      "scope": "phone",
+      "context": "Workout set table"
+    },
+    "workout_manual_log": {
+      "text": "직접 기록",
+      "scope": "phone",
+      "context": "Workout set table"
+    },
     "home_no_record": {
       "text": "기록 없음",
       "scope": "phone",
