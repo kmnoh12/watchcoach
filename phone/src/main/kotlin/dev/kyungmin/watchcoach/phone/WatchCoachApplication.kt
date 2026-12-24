@@ -25,6 +25,10 @@ class WatchCoachApplication : Application() {
             runCatching { FinishedWorkoutStore(this).let { if (it.hasInterrupted()) it.replay() } }
                 .onFailure { android.util.Log.e("WatchCoachEvent", "workout recording recovery failed", it) }
         }
+        kotlin.concurrent.thread(isDaemon = true, name = "watchcoach-heart-rate-migration") {
+            runCatching { WorkoutVitalsStore(this).migrate() }
+                .onFailure { android.util.Log.w("WatchCoachEvent", "Heart-rate migration deferred", it) }
+        }
         OtaCoordinator.initialize(this, OtaConfig(OtaRole.PHONE, BuildConfig.UPDATE_MANIFEST_URL))
     }
 
