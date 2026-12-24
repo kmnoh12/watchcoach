@@ -59,7 +59,7 @@ enum class MotionFamily {
             "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7",
             "cycle-axis-return-family-v8", "cycle-axis-return-family-v9", "cycle-axis-return-family-v10",
             "cycle-axis-return-family-v11", "cycle-axis-return-family-v12", "cycle-axis-return-family-v13",
-            "cycle-axis-return-family-v14", "cycle-axis-return-family-v16", "cycle-axis-return-family-v17", "cycle-axis-return-family-v18", "cycle-axis-return-family-v19", "cycle-axis-return-family-v20", "cycle-axis-return-family-v21", "cycle-axis-return-family-v22", "cycle-axis-return-family-v23", "cycle-axis-return-family-v24", "cycle-axis-return-family-v25", "cycle-axis-return-family-v26", "cycle-axis-return-family-v27", "cycle-axis-return-family-v30", "cycle-axis-return-family-v32",
+            "cycle-axis-return-family-v14", "cycle-axis-return-family-v16", "cycle-axis-return-family-v17", "cycle-axis-return-family-v18", "cycle-axis-return-family-v19", "cycle-axis-return-family-v20", "cycle-axis-return-family-v21", "cycle-axis-return-family-v22", "cycle-axis-return-family-v23", "cycle-axis-return-family-v24", "cycle-axis-return-family-v25", "cycle-axis-return-family-v26", "cycle-axis-return-family-v27", "cycle-axis-return-family-v30", "cycle-axis-return-family-v32", "cycle-axis-return-family-v33",
         ))
 
     val displayLabel: String
@@ -202,6 +202,7 @@ class ProfiledMotionRepDetector(
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in SETTLED_ROWS -> "cycle-axis-return-family-v27"
             family == MotionFamily.CYCLE_AXIS_RETURN &&
                 exerciseId == "dumbbell_lateral_raise" -> "cycle-axis-return-family-v32"
+            family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in LATE_PEAK_CYCLES -> "cycle-axis-return-family-v33"
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId == "single_arm_dumbbell_lateral_raise" ->
                 "cycle-axis-return-family-v19"
             family == MotionFamily.MULTI_AXIS_RETURN && exerciseId == "machine_fly" -> "multi-axis-return-family-v6"
@@ -227,6 +228,9 @@ class ProfiledMotionRepDetector(
 
         /** Press v10 ([AdaptivePressDetector]): the seated chest presses with recorded sets open with a push toward the hand. */
         private val FOREARM_CHEST_PRESSES = setOf("chest_press", "machine_chest_press_plate")
+
+        /** Cycle axis v33 ([CycleAxisRepDetector]): the exercises with recorded sets where the rest after the last rep counted. */
+        private val LATE_PEAK_CYCLES = setOf("machine_lateral_raise", "one_arm_cable_lateral", "straight_arm_pulldown")
 
         /** Cycle axis v27 ([RowReturnStopDetector]): the rows with recorded sets of their own on that detector. */
         private val SETTLED_ROWS = setOf("seated_row", "cable_seated_row", "machine_row_plate", "high_row_machine")
@@ -440,7 +444,7 @@ class ProfiledMotionRepDetector(
         requireOpeningRotation = measurementRecipe == MeasurementRecipe.LATERAL_RAISE,
         validateOpeningLift = cycleVersion in setOf(19, 26, 30, 32),
         validateResumedRaise = cycleVersion in setOf(26, 30, 32),
-        validateLatePeak = cycleVersion in setOf(30, 32),
+        validateLatePeak = cycleVersion in setOf(30, 32, 33),
         recoverTurnedGrip = cycleVersion == 32,
     ) else null
     private val arcCounter = if (profile.family == MotionFamily.ARC_RETURN) ForearmRotationRepDetector(profile) else null
