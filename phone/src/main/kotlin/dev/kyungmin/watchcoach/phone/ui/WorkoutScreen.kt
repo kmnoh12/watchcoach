@@ -745,8 +745,10 @@ private fun ExercisePage(
         }
     }
 
-    // With the keypad up in portrait, only the row before the edited one stays above it, so the table head is not cut.
-    val firstShown = if (keypadOpen && !landscape) ((editing?.setIndex ?: 0) - 1).coerceAtLeast(0) else 0
+    // With the keypad up in portrait the rows above the edited one step aside, so the table head is not cut.
+    // A tall phone has room for the one before it too.
+    val rowsAbove = if (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 850) 1 else 0
+    val firstShown = if (keypadOpen && !landscape) ((editing?.setIndex ?: 0) - rowsAbove).coerceAtLeast(0) else 0
     // Top of the portrait page's content, below the room left for the viewer.
     var pageTop by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
     // The set to keep in view at enlarged fonts: the one being worked on, or during a rest the one that comes next.
