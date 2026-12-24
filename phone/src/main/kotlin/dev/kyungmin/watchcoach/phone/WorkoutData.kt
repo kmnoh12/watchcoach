@@ -39,6 +39,8 @@ data class PlannedSet(
     var durationSeconds: Int? = null,
     /** Superset group; the exercises on both sides of a closed chain share it. */
     var superset: String? = null,
+    /** Active workout time at completion, preserved through edits and screen rebuilds; -1 when unknown. */
+    var completedActiveMs: Long = -1L,
 )
 
 fun List<PlannedSet>.workSetLabel(index: Int): String {

@@ -5,6 +5,7 @@ import dev.kyungmin.watchcoach.core.SetRepSource
 import dev.kyungmin.watchcoach.core.UnilateralExercises
 import dev.kyungmin.watchcoach.core.UnilateralStage
 import dev.kyungmin.watchcoach.core.WorkoutSnapshot
+import dev.kyungmin.watchcoach.core.WorkoutElapsed
 import dev.kyungmin.watchcoach.phone.ui.RecordEditRow
 
 /** Bulk completion applies typed counts while every chosen set is still as it was shown; other snapshot changes don't matter. */
@@ -32,17 +33,18 @@ internal fun bulkCounts(snapshot: WorkoutSnapshot, identities: List<Pair<String,
     }
 
 /** [counts] answers [asked] in order. A one-side set keeps each side's own count; a side left out or typed as 0 was not done. */
-internal fun bulkCompleted(current: WorkoutSnapshot, asked: List<BulkCount>, counts: List<Int>): WorkoutSnapshot {
+internal fun bulkCompleted(current: WorkoutSnapshot, asked: List<BulkCount>, counts: List<Int>, nowMs: Long = System.currentTimeMillis()): WorkoutSnapshot {
     val typed = asked.zip(counts).groupBy { it.first.id }
+    val completedActiveMs = if (nowMs >= current.startedAtMs) WorkoutElapsed.activeMsAt(current, nowMs) else -1L
     val sets = current.plannedSets.map { set ->
         val answers = typed[set.setId to set.attemptId] ?: return@map set
         val first = answers.firstOrNull { it.first.side == null }?.second
         val other = answers.firstOrNull { it.first.side != null }?.second
         val side = set.unilateral
-            ?: return@map set.copy(completed = true, performedReps = first, repSource = SetRepSource.MANUAL)
+            ?: return@map set.copy(completed = true, performedReps = first, repSource = SetRepSource.MANUAL, completedActiveMs = completedActiveMs)
         val reps = first ?: requireNotNull(side.watchReps)
         val source = if (first != null) SetRepSource.MANUAL else requireNotNull(side.watchRepSource)
-        set.copy(completed = true, performedReps = reps, repSource = source, unilateral = side.recorded(reps, source, other))
+        set.copy(completed = true, performedReps = reps, repSource = source, unilateral = side.recorded(reps, source, other), completedActiveMs = completedActiveMs)
     }
     return current.copy(plannedSets = sets, performedReps = sets.filter { it.completed }
         .groupBy { it.exerciseId }.mapValues { (_, values) -> values.sumOf { it.performedReps ?: 0 } })

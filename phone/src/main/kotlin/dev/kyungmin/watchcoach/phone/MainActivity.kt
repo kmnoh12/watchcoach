@@ -68,6 +68,7 @@ import dev.kyungmin.watchcoach.core.BodyLoad
 import dev.kyungmin.watchcoach.core.PersonalRecords
 import dev.kyungmin.watchcoach.core.SetRecordCommand
 import dev.kyungmin.watchcoach.core.RecordKind
+import dev.kyungmin.watchcoach.core.WorkoutElapsed
 import dev.kyungmin.watchcoach.core.WorkoutLog
 import dev.kyungmin.watchcoach.core.WorkoutStats
 import dev.kyungmin.watchcoach.core.ExerciseHistory
@@ -2264,8 +2265,9 @@ class MainActivity : ComponentActivity() {
 
     /** The finished store writes the record list and the exercise history; the result screen reads the new bests from it. */
     private fun recordWorkoutLog(workout: ActiveWorkout) {
-        FinishedWorkoutStore(this).finish(workoutSnapshot(workout), workout.routine.name,
-            (workoutElapsedSeconds(workout) / 60L).toInt(), workout.usePounds)
+        val snapshot = workoutSnapshot(workout)
+        FinishedWorkoutStore(this).finish(snapshot, workout.routine.name,
+            WorkoutElapsed.finishMinutes(snapshot, workoutElapsedSeconds(workout)), workout.usePounds)
         if (routines.any { it.id == workout.routine.id }) {
             markPerformed(workout)
             carryDayStructure(workout)
@@ -3499,7 +3501,7 @@ class MainActivity : ComponentActivity() {
             WorkoutResultUi(
                 sessionId = workout.sessionId,
                 title = workout.routine.name,
-                durationMinutes = (workoutElapsedSeconds(workout) / 60L).toInt(),
+                durationMinutes = WorkoutElapsed.finishMinutes(workoutSnapshot(workout), workoutElapsedSeconds(workout)),
                 completedSets = workout.routine.exercises.sumOf { exercise -> exercise.sets.count { it.completed } },
                 analyses = workout.analyses.toMutableMap(),
             )
@@ -4403,6 +4405,7 @@ class MainActivity : ComponentActivity() {
                     identityRequired = set.identityRequired,
                     unilateral = set.unilateral ?: dev.kyungmin.watchcoach.core.UnilateralExercises.initial(exercise.exercise.id, set.completed),
                     superset = set.superset,
+                    completedActiveMs = set.completedActiveMs,
                 )
             }
         },
@@ -4552,6 +4555,7 @@ class MainActivity : ComponentActivity() {
                 identityRequired = savedSet.identityRequired
                 setType = SetType.fromStorage(savedSet.setType)
                 superset = savedSet.superset
+                completedActiveMs = savedSet.completedActiveMs
                 if (savedSet.exerciseName.isNotBlank()) restSeconds = savedSet.restOverrideSeconds
             }
         }
