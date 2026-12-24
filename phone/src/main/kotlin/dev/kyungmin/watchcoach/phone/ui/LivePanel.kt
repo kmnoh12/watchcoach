@@ -111,8 +111,10 @@ fun LivePanel(title: LiveLine, telemetry: LiveLine, modifier: Modifier = Modifie
     Column(modifier, horizontalAlignment = Alignment.End) {
         val counting = title.suffix.isNotEmpty()
         if (!counting || showCount) Row(verticalAlignment = Alignment.Bottom) {
+            val veryLarge = veryLargeText()
             Text(
-                title.text,
+                // At the largest fonts the status wraps only after a "·", never inside "세트 3".
+                if (veryLarge && !counting) title.text.split(" · ").joinToString("\u00A0· ") { wholeWords(it).replace(' ', '\u00A0') } else title.text,
                 color = title.color,
                 fontSize = if (counting) 35.sp else 12.sp,
                 lineHeight = if (counting) 37.sp else 16.sp,

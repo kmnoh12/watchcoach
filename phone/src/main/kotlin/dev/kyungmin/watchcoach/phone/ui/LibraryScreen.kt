@@ -561,7 +561,7 @@ private fun InfoButton(label: String, onClick: () -> Unit) {
 }
 
 /** Korean may break a line inside a word; the invisible joiners keep "핀식" together, so the break falls between words. */
-private fun wholeWords(name: String) = name.split(' ').joinToString(" ") { word -> word.toList().joinToString("\u2060") }
+internal fun wholeWords(name: String) = name.split(' ').joinToString(" ") { word -> word.toList().joinToString("\u2060") }
 
 /** A tap adds the exercise or takes this visit's addition back out, a long press flips the favourite. */
 @OptIn(ExperimentalFoundationApi::class)

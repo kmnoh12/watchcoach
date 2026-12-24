@@ -59,6 +59,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -78,6 +79,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.kyungmin.watchcoach.phone.CoreLocalizedLabels
 import dev.kyungmin.watchcoach.phone.Exercise3DView
 import dev.kyungmin.watchcoach.phone.R
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -254,7 +256,7 @@ fun ActiveWorkoutScreen(
                         KIcon(KIcon.Link, KColors.OnViewerAccent, size = 18.dp, contentDescription = stringResource(R.string.cd_superset))
                     }
                 }
-                if (!tiny && !(short && large)) Text(
+                if (!tiny && !(short && large) && !(showPanel && fontScale > 1.5f && height < 220.dp)) Text(
                     exercise.muscles, color = KColors.OnViewerSoft, fontSize = 12.sp, maxLines = 1,
                     modifier = Modifier.graphicsLayer { alpha = 1f - collapse() },
                 )
@@ -400,6 +402,8 @@ fun ActiveWorkoutScreen(
                 },
             )
         }
+        // What the flattened viewer still covers at the top of a portrait page.
+        var stripHeight by remember { mutableStateOf(0.dp) }
         val pagerContent: @Composable (Dp) -> Unit = { topSpacerHeight ->
             HorizontalPager(
                 state = pager,
@@ -432,6 +436,7 @@ fun ActiveWorkoutScreen(
                     landscape = landscape,
                     topSpacerHeight = topSpacerHeight,
                     onRegisterScroll = { scroll -> pageScrolls[page] = scroll },
+                    stripHeight = stripHeight,
                 )
             }
         }
@@ -505,13 +510,14 @@ fun ActiveWorkoutScreen(
                     val maxRestViewer = minOf(280.dp, maxHeight * 0.42f).coerceAtLeast(minRestViewer)
                     // A low window keeps only a strip for the name, the info button and the watch reading.
                     val strip = 44.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.35f)
-                    val veryLarge = veryLargeText()
+                    val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+                    val largeFont = fontScale > 1.15f
                     val viewerHeight = when {
                         lowWindow -> if (editing != null) 0.dp else strip
                         editing != null -> minOf(92.dp, maxHeight * 0.4f)
                         restExpanded -> (screenHeight - 606.dp).coerceIn(minRestViewer, maxRestViewer)
-                        // The watch line wraps at the largest fonts, so the viewer under it is taller.
-                        veryLarge -> minOf(240.dp, maxHeight * 0.5f)
+                        // Enlarged text makes the set rows taller: the viewer gives up height so the current set stays in view.
+                        largeFont -> minOf(190.dp, maxHeight * 0.4f, (maxHeight - currentSetRoom(fontScale)).coerceAtLeast(strip))
                         else -> minOf(190.dp, maxHeight * 0.4f)
                     }
                     val imageHeight by animateDpAsState(viewerHeight, Motion.panel(), label = "image")
@@ -526,6 +532,7 @@ fun ActiveWorkoutScreen(
                         val scrollPx = pageScrolls[activeIndex]?.value ?: 0
                         ((scrollPx / room).coerceIn(0f, 1f) * collapseWeight)
                     }
+                    stripHeight = flatHeight
                     pagerContent(imageHeight + 16.dp)
                     // Shared sticky viewer above the pager: the list scrolls under it and it flattens to half height.
                     Box(
@@ -535,7 +542,7 @@ fun ActiveWorkoutScreen(
                                 val h = full - (shrinkBy.roundToPx() * collapse()).toInt()
                                 val placeable = measurable.measure(constraints.copy(minHeight = h, maxHeight = h))
                                 layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-                            },
+                            }.testTag("viewerStrip"),
                     ) {
                         if (viewerHeight > 0.dp) Box(
                             Modifier.fillMaxSize()
@@ -682,6 +689,7 @@ private fun ExercisePage(
     landscape: Boolean = false,
     topSpacerHeight: Dp = 0.dp,
     onRegisterScroll: (ScrollState) -> Unit = {},
+    stripHeight: Dp = 0.dp,
 ) {
     val exercise = model.exercises.getOrNull(exerciseIndex) ?: return
     val restingSetIndex = model.restingSet?.takeIf { it.first == exerciseIndex }?.second
@@ -719,6 +727,10 @@ private fun ExercisePage(
         }
     }
 
+    // The set to keep in view at enlarged fonts: the one being worked on, or during a rest the one that comes next.
+    val shownSet = if (model.isPreview || exerciseIndex != model.exerciseIndex) null else currentSet?.takeIf { !it.completed }
+    var shownRow by remember { mutableStateOf<LayoutCoordinates?>(null) }
+
     val table: @Composable (Boolean) -> Unit = { withHeader ->
         if (withHeader) tableHeading()
         Column(Modifier.fillMaxWidth().kPanel(KShape.Panel).padding(6.dp)) {
@@ -731,7 +743,8 @@ private fun ExercisePage(
                         // Keep the edited row above the keypad once it has slid in.
                         if (focused && keypadOpen) { delay(Motion.PANEL_MS.toLong()); requester.bringIntoView() }
                     }
-                    Box(Modifier.bringIntoViewRequester(requester)) {
+                    Box(Modifier.bringIntoViewRequester(requester)
+                        .then(if (set.uid == shownSet?.uid) Modifier.onGloballyPositioned { shownRow = it } else Modifier)) {
                         SetRow(
                             set = set,
                             weighted = exercise.weighted,
@@ -802,11 +815,33 @@ private fun ExercisePage(
 
     val scroll = rememberScrollState()
     onRegisterScroll(scroll)
-    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp)) {
+    // Scrolls only when the screen opens, the set or a rest changes, or the space for the list changes,
+    // so a scroll made by hand stays where it was put.
+    var viewport by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var viewportHeight by remember { mutableStateOf(0) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    if (density.fontScale > 1.15f && !keypadOpen && shownSet != null) {
+        LaunchedEffect(shownSet.uid, resting, viewportHeight, stripHeight) {
+            // After the panels and the row have finished growing; every new size restarts the wait.
+            delay(Motion.PANEL_MS * 2L)
+            val row = shownRow?.takeIf { it.isAttached } ?: return@LaunchedEffect
+            val list = viewport?.takeIf { it.isAttached } ?: return@LaunchedEffect
+            val top = (row.positionInRoot().y - list.positionInRoot().y).roundToInt() + scroll.value
+            val lowest = top + row.size.height - list.size.height
+            val highest = top - with(density) { stripHeight.roundToPx() }
+            val target = scroll.value.coerceAtLeast(lowest).coerceAtMost(highest).coerceAtLeast(0)
+            if (target != scroll.value) scroll.animateScrollTo(target, Motion.panel())
+        }
+    }
+    Column(Modifier.fillMaxSize().onGloballyPositioned { viewport = it; viewportHeight = it.size.height }
+        .verticalScroll(scroll).padding(horizontal = 16.dp)) {
         Spacer(Modifier.height(topSpacerHeight))
         table(true)
     }
 }
+
+/** Height the current set row needs under the viewer at an enlarged font: the grown row and a little air. */
+private fun currentSetRoom(fontScale: Float): Dp = 44.dp * ACTIVE_SET_GROW * fontScale.coerceIn(1f, 1.7f) + 16.dp
 
 private val SetWeights = listOf(0.85f, 1.25f, 1.15f, 0.8f)
 
