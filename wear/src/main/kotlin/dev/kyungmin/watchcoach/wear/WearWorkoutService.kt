@@ -245,6 +245,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             it.attemptId == attemptId && it.which == which && (if (reps) it.reps >= 0 else it.weightKg != null)
     }
 
+    private fun unansweredTarget(reps: Boolean) = unansweredEdit("NEXT", reps) || unansweredEdit("CURRENT", reps)
+
     /** The phone's saved values of the finished set win over the watch's own. */
     private fun applySavedDone(intent: Intent) {
         val reps = intent.getIntExtra("lastSetReps", -1)
@@ -645,7 +647,12 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             "WORKOUT_CONTROL_ACK" -> {
                 val ack = dev.kyungmin.watchcoach.core.WatchWorkoutControlAck.decode(requireNotNull(intent?.getStringExtra("payload")))
                 val refusedBefore = workoutControls.restRefused(sessionId, mySeq)
+                val refusedEdit = ack.status != dev.kyungmin.watchcoach.core.WatchWorkoutControlStatus.APPLIED && workoutControls.pending().any {
+                    it.commandId == ack.commandId && it.action == dev.kyungmin.watchcoach.core.WatchWorkoutAction.EDIT_SET
+                }
                 if (workoutControls.acknowledge(ack)) {
+                    // The wrist already shows what it sent; the phone's state puts back what it kept instead.
+                    if (refusedEdit) sendToPhone(WearSync.PATH_RECONNECT, WearSync.watchUiReady(sessionId), coalescible = false)
                     // The phone had already moved on: its state, held back or asked for again, replaces the wrist's own rest.
                     if (!refusedBefore && workoutControls.restRefused(sessionId, mySeq)) {
                         phoneRev = 0
@@ -902,13 +909,17 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         applyWorkoutDisplay(intent)
         val oldDone = Triple(doneReps, doneWeightKg, doneWeightKnown)
         if (resting || pausedRestRemainingMs > 0L) applySavedDone(intent)
+        // A changed target or weight of the same set comes without a new rest.
+        val oldTarget = targetReps to weightKg
+        if (intent.hasExtra("targetReps") && !unansweredTarget(reps = true)) targetReps = intent.getIntExtra("targetReps", targetReps).coerceAtLeast(0)
+        if (intent.hasExtra("weightKg") && !unansweredTarget(reps = false)) weightKg = intent.getDoubleExtra("weightKg", Double.NaN).takeUnless { it.isNaN() }
         lastCommandRevision = revision
         lastAppliedCommand = commandFingerprint(intent)
         if (persistRuntime()) {
             markPhoneAlive()
             if (oldUnit != weightUnit || oldPreviousUnit != previousWeightUnit ||
                 oldRepAdjustment != repAdjustment || oldLastSetReps != lastSetReps ||
-                oldDone != Triple(doneReps, doneWeightKg, doneWeightKnown)) broadcastState(force = true)
+                oldDone != Triple(doneReps, doneWeightKg, doneWeightKnown) || oldTarget != targetReps to weightKg) broadcastState(force = true)
             acknowledgeCommand(intent, "APPLIED")
         } else {
             weightUnit = oldUnit
@@ -1158,6 +1169,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 editStatus = ""
                 if (adjusting) { mySeq = request.seq; restEndAtMs = end; if (paused) pausedRestRemainingMs = remaining }
                 if (editingCurrent) weightKg = request.weightKg
+                if (request.which == "NEXT") {
+                    if (request.reps >= 0) targetReps = request.reps
+                    request.weightKg?.let { weightKg = it }
+                }
                 if (request.which == "PREVIOUS") {
                     if (request.reps >= 0) doneReps = request.reps
                     request.weightKg?.let { doneWeightKg = it }
@@ -2006,8 +2021,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         setIndex = intent.getIntExtra("setIndex", setIndex).coerceAtLeast(0)
         setId = intent.getStringExtra("setId").orEmpty()
         attemptId = intent.getStringExtra("attemptId").orEmpty()
-        targetReps = intent.getIntExtra("targetReps", targetReps).coerceAtLeast(0)
-        weightKg = intent.getDoubleExtra("weightKg", Double.NaN).takeUnless { it.isNaN() }
+        if (!unansweredTarget(reps = true)) targetReps = intent.getIntExtra("targetReps", targetReps).coerceAtLeast(0)
+        if (!unansweredTarget(reps = false)) weightKg = intent.getDoubleExtra("weightKg", Double.NaN).takeUnless { it.isNaN() }
         if (intent.getIntExtra("lastSetReps", -1) >= 0) applySavedDone(intent)
         else if (doneSession != sessionId || doneNext.isNotEmpty() && doneNext != "$setId|$attemptId") forgetDone()
         else doneNext = "$setId|$attemptId"
