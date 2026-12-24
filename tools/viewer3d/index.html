@@ -2486,6 +2486,14 @@ function restingModel(model, a) {
   pose(model,a); poseHuman(model,a);
 }
 
+const TRANSITION_LOAD_MS = 12000;
+function cancelPendingExercise(request) {
+  clearTimeout(request.timeout);
+  pendingExercise = null;
+  if (request.model) disposeModel(request.model);
+  request.resolve(false);
+}
+
 function requestExercise(id, kg = loadKg) {
   const name = exerciseModels?.[id]?.[0];
   if (!window.__ready || !shown[0]?.human || !humanList.has(name) || exerciseModels[id].length !== 1) {
@@ -2497,11 +2505,7 @@ function requestExercise(id, kg = loadKg) {
     pendingExercise.kg = kg;
     return pendingExercise.promise;
   }
-  if (pendingExercise) {
-    pendingExercise.resolve(false);
-    if (pendingExercise.model) disposeModel(pendingExercise.model);
-    pendingExercise = null;
-  }
+  if (pendingExercise) cancelPendingExercise(pendingExercise);
   if (id === transition?.id) {
     transition.kg = kg;
     return transition.promise;
@@ -2514,6 +2518,9 @@ function requestExercise(id, kg = loadKg) {
   const request = {id, kg, preparedKg:kg};
   request.promise = new Promise(resolve => { request.resolve = resolve; });
   pendingExercise = request;
+  request.timeout = setTimeout(() => {
+    if (pendingExercise === request) cancelPendingExercise(request);
+  }, TRANSITION_LOAD_MS);
   Promise.all([prepareModels(exerciseModels[id], request), MUSCLES ? fetchMuscles() : null]).then(async ([models, muscles]) => {
     const model = models[0];
     if (MUSCLES) paintMuscles(model, id, muscles);
@@ -2529,14 +2536,13 @@ function requestExercise(id, kg = loadKg) {
     catch (error) { disposeModel(model); throw error; }
     await compiled;
     if (pendingExercise !== request) { disposeModel(model); return; }
+    clearTimeout(request.timeout);
     request.model = model;
     request.view = view;
   }).catch(error => {
     if (pendingExercise !== request) return;
     console.warn("Couldn't prepare exercise transition", error);
-    pendingExercise = null;
-    if (request.model) disposeModel(request.model);
-    request.resolve(false);
+    cancelPendingExercise(request);
     if (!anim && !transition) playRep();
   });
   return request.promise;
@@ -2683,7 +2689,7 @@ function advanceViewer(now) {
     const [start,end] = repRange();
     if (t >= 1) {
       setAct(start);
-      if (!looping || pendingExercise) anim = null;
+      if (!looping) anim = null;
       else anim.t0 = now;
     } else setAct(start+(end-start)*(repMeta()?.playback_mode==="cycle" ? t : (t<.5 ? ease(t*2) : ease((1-t)*2))));
   }
