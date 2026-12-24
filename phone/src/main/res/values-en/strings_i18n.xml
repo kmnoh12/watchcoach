@@ -859,6 +859,7 @@
     <string name="workout_set_rest_badge">%1$ds ⏱</string>
     <string name="workout_set_type">Set type</string>
     <string name="workout_skip_other_side">Skip %1$s</string>
+    <string name="workout_skip_rest_first">Skip the rest before checking off a set.</string>
     <string name="workout_start">Start</string>
     <string name="workout_stat_done_prefix">"Done "</string>
     <string name="workout_stat_target_prefix">"Target "</string>

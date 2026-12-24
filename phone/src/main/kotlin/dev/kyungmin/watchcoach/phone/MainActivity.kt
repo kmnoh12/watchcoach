@@ -3019,7 +3019,11 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (transaction.ack.status != dev.kyungmin.watchcoach.core.ManualSetStatus.APPLIED) {
-            Toast.makeText(this, getString(R.string.workout_set_changed), Toast.LENGTH_LONG).show()
+            // A set cannot be checked while its rest runs; say so instead of "the set changed".
+            val resting = sessionStore.loadActive().getOrNull()?.takeIf { it.sessionId == workout.sessionId }
+                ?.let { it.phase == WorkoutPhase.RESTING || it.pausedRestRemainingMs > 0 } == true
+            val refusedByRest = resting && transaction.ack.status == dev.kyungmin.watchcoach.core.ManualSetStatus.REJECTED
+            Toast.makeText(this, getString(if (refusedByRest) R.string.workout_skip_rest_first else R.string.workout_set_changed), Toast.LENGTH_LONG).show()
             refreshActiveSession()
             return
         }
