@@ -761,6 +761,10 @@
    "text": "Überspr.",
    "srcHash": "b6962f6d"
   },
+  "watch_side_first": {
+   "text": "Uhrseite zuerst",
+   "srcHash": "3a9230b2"
+  },
   "watch_pause": {
    "text": "Pause",
    "srcHash": "7a39039c"
@@ -908,17 +912,9 @@
    "text": "Ändern",
    "srcHash": "ab91122d"
   },
-  "watch_jog_hold_desc": {
-   "text": "Gehalten: %1$s",
-   "srcHash": "b9b80f9d"
-  },
   "watch_jog_rest_10s_desc": {
    "text": "Pause um 10 s ändern",
    "srcHash": "62d80f56"
-  },
-  "watch_jog_left_10s_desc": {
-   "text": "Noch %1$s · 10 s ändern",
-   "srcHash": "c6124fc5"
   },
   "watch_hr_zone_none": {
    "text": "Keine Pulszone",

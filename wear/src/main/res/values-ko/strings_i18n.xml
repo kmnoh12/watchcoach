@@ -53,8 +53,6 @@
     <string name="watch_hr_zone">Zone %1$d</string>
     <string name="watch_hr_zone_none">심박 구간 정보 없음</string>
     <string name="watch_idle">운동 대기 중</string>
-    <string name="watch_jog_hold_desc">버틴 시간 %1$s</string>
-    <string name="watch_jog_left_10s_desc">남은 시간 %1$s · 10초 조절</string>
     <string name="watch_jog_rest_10s_desc">휴식 시간 10초 조절</string>
     <string name="watch_just_finished_set">방금 %1$d세트</string>
     <string name="watch_just_finished_set_generic">방금 세트</string>
@@ -141,6 +139,7 @@
     <string name="watch_set_done_title">%1$d세트 완료</string>
     <string name="watch_set_done_with_ex">%1$s · %2$d세트 완료</string>
     <string name="watch_set_number">%1$d세트</string>
+    <string name="watch_side_first">워치 쪽 먼저</string>
     <string name="watch_skip">건너뛰기</string>
     <string name="watch_skip_other_side">%1$s 건너뛰기</string>
     <string name="watch_stat_avg_hr">평균 심박</string>

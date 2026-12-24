@@ -1138,6 +1138,12 @@
       "context": "Skip rest pill",
       "maxChars": 16
     },
+    "watch_side_first": {
+      "text": "워치 쪽 먼저",
+      "scope": "wear",
+      "context": "One-arm or one-leg set: the side wearing the watch goes first",
+      "maxChars": 24
+    },
     "watch_pause": {
       "text": "정지",
       "scope": "wear",
@@ -1354,23 +1360,11 @@
       "context": "Conflict edit option",
       "maxChars": 20
     },
-    "watch_jog_hold_desc": {
-      "text": "버틴 시간 %1$s",
-      "scope": "wear",
-      "context": "JogBar hold accessibility",
-      "maxChars": 32
-    },
     "watch_jog_rest_10s_desc": {
       "text": "휴식 시간 10초 조절",
       "scope": "wear",
       "context": "JogBar rest adjust accessibility",
       "maxChars": 32
-    },
-    "watch_jog_left_10s_desc": {
-      "text": "남은 시간 %1$s · 10초 조절",
-      "scope": "wear",
-      "context": "JogBar remaining adjust accessibility",
-      "maxChars": 40
     },
     "watch_hr_zone_none": {
       "text": "심박 구간 정보 없음",

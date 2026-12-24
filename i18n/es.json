@@ -761,6 +761,10 @@
    "text": "Saltar",
    "srcHash": "b6962f6d"
   },
+  "watch_side_first": {
+   "text": "reloj primero",
+   "srcHash": "3a9230b2"
+  },
   "watch_pause": {
    "text": "Pausar",
    "srcHash": "7a39039c"
@@ -908,17 +912,9 @@
    "text": "Editar",
    "srcHash": "ab91122d"
   },
-  "watch_jog_hold_desc": {
-   "text": "Aguantado %1$s",
-   "srcHash": "b9b80f9d"
-  },
   "watch_jog_rest_10s_desc": {
    "text": "Ajustar descanso 10 s",
    "srcHash": "62d80f56"
-  },
-  "watch_jog_left_10s_desc": {
-   "text": "Quedan %1$s · ajustar 10 s",
-   "srcHash": "c6124fc5"
   },
   "watch_hr_zone_none": {
    "text": "Sin zona de pulso",
