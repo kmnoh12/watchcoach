@@ -127,6 +127,60 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         return quiet.observe(sample, lastAccelerometerNs, lastAccelerometerAccuracy).ready
     }
 
+    // A sensor that goes quiet is not a still wrist. Times of delivery are uptime, so a sleeping CPU never counts as silence.
+    private var motionListeningSinceMs = 0L
+    private var accelerometerHeardMs = 0L
+    private var gyroscopeHeardMs = 0L
+    private var lastAccelerationSampleNs = 0L
+    private var lastRotationSampleNs = 0L
+    private var motionRetries = 0
+    private var sensorLost = false
+
+    private fun resetMotionWatch() {
+        motionListeningSinceMs = 0L; accelerometerHeardMs = 0L; gyroscopeHeardMs = 0L
+        lastAccelerationSampleNs = 0L; lastRotationSampleNs = 0L
+        motionRetries = 0; sensorLost = false
+    }
+
+    /** Both sensors have been heard in this set and one of them is missing now. */
+    private fun motionInterrupted() = minOf(accelerometerHeardMs, gyroscopeHeardMs).let {
+        maxOf(accelerometerHeardMs, gyroscopeHeardMs) > 0L && android.os.SystemClock.uptimeMillis() - it > MOTION_GAP_MS
+    }
+
+    private fun noteMotion(acceleration: Boolean, timestampNs: Long) {
+        val previousNs = if (acceleration) lastAccelerationSampleNs else lastRotationSampleNs
+        // Samples that are only late keep their spacing; a hole means unseen time, which is not quiet time.
+        if (previousNs > 0L && timestampNs - previousNs > MOTION_GAP_MS * 1_000_000L && setEndGate.armed)
+            setEndGate.resumeAt(timestampNs)
+        val now = android.os.SystemClock.uptimeMillis()
+        if (acceleration) { lastAccelerationSampleNs = timestampNs; accelerometerHeardMs = now }
+        else { lastRotationSampleNs = timestampNs; gyroscopeHeardMs = now }
+        if (sensorLost && minOf(accelerometerHeardMs, gyroscopeHeardMs) >= motionListeningSinceMs) {
+            sensorLost = false
+            broadcastState(force = true)
+        }
+    }
+
+    /** Runs on the phone watchdog's existing tick, so it adds no wake-up of its own. */
+    private fun recoverSilentMotion() {
+        if (isEmulator || motionListeningSinceMs == 0L || !running || paused || captureRecoveryError != null ||
+            calibrationStage != null || trackingProfile.mode == TrackingMode.MANUAL_REQUIRED ||
+            dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId) != dev.kyungmin.watchcoach.core.CapturePurpose.WORKOUT) return
+        val heard = maxOf(minOf(accelerometerHeardMs, gyroscopeHeardMs), motionListeningSinceMs)
+        if (android.os.SystemClock.uptimeMillis() - heard < MOTION_SILENT_MS) return
+        if (!sensorLost) {
+            sensorLost = true
+            LocalExitDiagnostics.event("motion-silent", sessionId, currentPhase(), lastCaptureTimestampNs)
+            broadcastState(force = true)
+        }
+        if (motionRetries >= MAX_MOTION_RETRIES) return
+        motionRetries += 1
+        Log.w(TAG, "motion sensor silent, registering again attempt=$motionRetries session=$sessionId set=$setIndex reps=$reps")
+        // Android ignores a second registration of a live listener, so let go of it first.
+        unregisterMotionSensors()
+        registerSensors()
+    }
+
     private fun scheduleArmedEnd() {
         if (recoveryQuiet == null && setEndGate.armed && calibrationStage == null &&
             dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId) == dev.kyungmin.watchcoach.core.CapturePurpose.WORKOUT &&
@@ -143,7 +197,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 val lastMotion = forearmRotationDetector?.lastMotionNs ?: profiledMotionDetector?.lastMotionNs
                 val nowNs = android.os.SystemClock.elapsedRealtimeNanos()
                 // A stillness deadline cannot race ahead of motion still inside the hardware FIFO.
-                if (setEndGate.shouldEnd(nowNs - if (batchMotion) motionOrder.waitNs(MOTION_DELIVERY_NS) else 0L, candidate,
+                if (!motionInterrupted() && setEndGate.shouldEnd(nowNs - if (batchMotion) motionOrder.waitNs(MOTION_DELIVERY_NS) else 0L, candidate,
                         profiledMotionDetector?.maximumCycleNs ?: (trackingProfile.maximumRepMs * 1_000_000L),
                         setEndWaitNs(), lastMotion)) {
                     try { completeSet() } catch (error: Exception) { runtimeFailure("set-timer", error) }
@@ -1001,7 +1055,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                     val flushedHeldBack = pause && heldBackReps > 0
                     if (pause) cancelRepCues()
                     freezeFirstSideClock()
-                    if (pause) setEndHeld = setEndHeld || setEndGate.armed
+                    if (pause) setEndHeld = setEndHeld || setEndGate.armed || recoveryQuiet != null
                     resetCountingWindow()
                     countingPaused = pause
                     if (!pause && measurementReady) firstSideActiveSinceMs = android.os.SystemClock.elapsedRealtime()
@@ -1127,7 +1181,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private fun replayWorkoutControls() {
         handler.removeCallbacks(workoutControlRetry)
         val pending = workoutControls.pending()
-        pending.forEach { sendToPhone(WearSync.PATH_WORKOUT_CONTROL, it.encode(), coalescible = false, deliveryKey = it.commandId) }
+        pending.forEach { sendToPhone(WearSync.PATH_WORKOUT_CONTROL, workoutControls.payload(it), coalescible = false, deliveryKey = it.commandId) }
         if (!serviceDestroyed && pending.isNotEmpty()) handler.postDelayed(workoutControlRetry, 3_000L)
     }
 
@@ -1535,6 +1589,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                     catch (error: Exception) { runtimeFailure("phone-watchdog", error) }
                 }
                 releaseHeartWhilePhoneAway()
+                try { recoverSilentMotion() }
+                catch (error: Exception) { runtimeFailure("sensor-silent", error) }
                 handler.postDelayed(this, PHONE_WATCHDOG_INTERVAL_MS)
             }
         }
@@ -1816,6 +1872,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         forearmHandwardX = savedHandwardX ?: currentForearmHandwardX()
         setEndGate.reset(); postTargetGuard.reset()
         recoveryQuiet = null
+        resetMotionWatch()
         learnedRepWaitNs = 3_000_000_000L
         handler.removeCallbacks(setEndTicker)
         handler.post(setEndTicker)
@@ -1959,7 +2016,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         cancelRepCues()
         freezeFirstSideClock()
         // The last rep still stands after a pause; its quiet wait starts over when the set resumes.
-        setEndHeld = (running && (setEndHeld || setEndGate.armed)) || (paused && setEndHeld)
+        // A restored set has not armed its end yet; its counted reps are held like any other.
+        setEndHeld = (running && (setEndHeld || setEndGate.armed || recoveryQuiet != null)) || (paused && setEndHeld)
         countingPaused = false
         closeCountingExclusion(android.os.SystemClock.elapsedRealtimeNanos())
         setEndGate.reset(); postTargetGuard.reset()
@@ -2110,6 +2168,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             val latency = if (auto) MOTION_LATENCY_US else 0
             acceleration?.let { registerSensor(it, SensorManager.SENSOR_DELAY_GAME, latency) }
             rotation?.let { registerSensor(it, SensorManager.SENSOR_DELAY_GAME, latency) }
+            motionListeningSinceMs = if (acceleration != null && rotation != null) android.os.SystemClock.uptimeMillis() else 0L
             registerHeartSensor()
         }
     }
@@ -2206,6 +2265,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         sensorEventCount += 1
         when (type) {
             Sensor.TYPE_ACCELEROMETER -> {
+                noteMotion(acceleration = true, timestampNs)
                 values.copyInto(lastAccel, endIndex = 3)
                 lastAccelerometerNs = timestampNs
                 lastAccelerometerAccuracy = accuracy.takeIf { it >= 0 }
@@ -2215,6 +2275,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                     if (timestampNs < lastCaptureTimestampNs && !separateSensorBoot(currentBootCount())) return
                     sensorClockNeedsCheck = false
                 }
+                noteMotion(acceleration = false, timestampNs)
                 val accelerationFault = dev.kyungmin.watchcoach.core.SensorRecordQuality.hasAccelerationFault(
                     lastAccelerometerAccuracy, lastAccelerometerNs, timestampNs)
                 // Snapshot scalars once. The FIFO still owns a copy of each queued event's values.
@@ -3182,6 +3243,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             putExtra("unilateralStage", unilateralProgress?.stage?.name.orEmpty())
             putExtra("otherSideTargetReps", unilateralProgress?.watchReps ?: -1)
             putExtra("manualRequired", unilateralProgress?.stage == dev.kyungmin.watchcoach.core.UnilateralStage.OTHER_SIDE_WORKING || trackingProfile.mode == TrackingMode.MANUAL_REQUIRED)
+            putExtra("sensorLost", sensorLost && running && !paused)
             putExtra("manualStatus", editStatus.ifEmpty { workoutControls.latest()?.takeIf {
                 it.command.sessionId == sessionId && it.command.setId == setId && it.command.attemptId == attemptId &&
                     it.command.action in setOf(dev.kyungmin.watchcoach.core.WatchWorkoutAction.REST_ADJUST, dev.kyungmin.watchcoach.core.WatchWorkoutAction.REST_PAUSE, dev.kyungmin.watchcoach.core.WatchWorkoutAction.REST_RESUME, dev.kyungmin.watchcoach.core.WatchWorkoutAction.EDIT_SET)
@@ -3202,7 +3264,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             putExtra("pausedRestRemainingMs", pausedRestRemainingMs)
             putExtra("lastSetReps", lastSetReps)
             val visibleReps = if (running && !resting && !paused && !countingPaused) announcedReps() else reps
-            putExtra("reps", if (repAdjustment == 0 || resting || pausedRestRemainingMs > 0L) visibleReps else (visibleReps + repAdjustment).coerceIn(0, 9_999))
+            // A count sent by hand already holds the phone's correction.
+            val typedByHand = !running && repAdjustment != 0 && manualOutbox.latest(sessionId, setId, attemptId) != null
+            putExtra("reps", if (repAdjustment == 0 || typedByHand || resting || pausedRestRemainingMs > 0L) visibleReps else (visibleReps + repAdjustment).coerceIn(0, 9_999))
             putExtra("heartRate", heartRate)
             putExtra("captureSampleCount", captureSampleCount.coerceAtMost(MAX_CAPTURE_SAMPLES))
             putExtra("phase", currentPhase())
@@ -3422,6 +3486,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         private const val HEART_STALE_CLEAR_NS = 15_000_000_000L
         private const val MOTION_LATENCY_US = 100_000
         private const val MOTION_DELIVERY_NS = 125_000_000L
+        /** Longer than any batch is late: the set may not end by stillness across such a hole. */
+        private const val MOTION_GAP_MS = 3_000L
+        private const val MOTION_SILENT_MS = 10_000L
+        private const val MAX_MOTION_RETRIES = 3
         private const val MOTION_FLUSH_TIMEOUT_MS = 200L
         private val MOTION_BOUNDARY_COMMANDS = setOf("START", "SET", "REST", "PAUSE", "SYNC", "STOP", "END",
             "COMPLETE", "SET_COMPLETE", "MANUAL_SUBMIT", "COUNTING_PAUSE", "COUNTING_RESUME", "START_DIRECTION_BYPASS")

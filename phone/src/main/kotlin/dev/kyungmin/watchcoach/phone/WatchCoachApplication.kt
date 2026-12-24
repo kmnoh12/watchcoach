@@ -19,6 +19,7 @@ class WatchCoachApplication : Application() {
             android.util.Log.e("WatchCoach", "Retired connection cleanup will retry on next launch", it)
         }
         OtaLocale.wrapper = { AppLanguage.wrap(it) }
+        tellWatchNewLanguage()
         // The watch listener does this too, but it never runs on a phone without a watch.
         kotlin.concurrent.thread(isDaemon = true, name = "watchcoach-record-recovery") {
             runCatching { FinishedWorkoutStore(this).let { if (it.hasInterrupted()) it.replay() } }
@@ -30,5 +31,11 @@ class WatchCoachApplication : Application() {
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
         AppTheme.onSystemChanged(this, newConfig)
+        tellWatchNewLanguage()
+    }
+
+    /** A language changed in Android settings reaches the watch without waiting for a workout heartbeat. */
+    private fun tellWatchNewLanguage() {
+        if (AppLanguage.languageChangedSinceLastCheck(this)) runCatching { PhoneWearBridge(this).sendHeartbeat() }
     }
 }

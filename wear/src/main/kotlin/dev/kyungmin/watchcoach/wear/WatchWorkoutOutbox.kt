@@ -1,13 +1,16 @@
 package dev.kyungmin.watchcoach.wear
 
 import android.content.Context
+import android.os.SystemClock
+import android.provider.Settings
 import dev.kyungmin.watchcoach.core.*
 import org.json.JSONArray
 import org.json.JSONObject
 
-data class PendingWatchWorkoutControl(val command: WatchWorkoutControl, val ack: WatchWorkoutControlAck? = null)
+data class PendingWatchWorkoutControl(val command: WatchWorkoutControl, val ack: WatchWorkoutControlAck? = null,
+    val createdElapsedMs: Long? = null, val boot: Int = 0)
 
-class WatchWorkoutOutbox(context: Context) {
+class WatchWorkoutOutbox(private val context: Context) {
     private val prefs = context.getSharedPreferences("watch-workout-controls", Context.MODE_PRIVATE)
     fun receiveOffer(encoded: String): Boolean = synchronized(lock) {
         require(encoded.length <= 12_000)
@@ -39,10 +42,18 @@ class WatchWorkoutOutbox(context: Context) {
             if (finished < 0) return@synchronized false
             rows.removeAt(finished)
         }
-        rows += PendingWatchWorkoutControl(command)
+        rows += PendingWatchWorkoutControl(command, createdElapsedMs = SystemClock.elapsedRealtime(), boot = boot())
         write(rows)
     }
     fun pending(): List<WatchWorkoutControl> = synchronized(lock) { read().filter { it.ack == null }.map { it.command } }
+    /** What goes to the phone now: a weight edit also says how long ago it was typed, unless the watch has restarted since. */
+    fun payload(command: WatchWorkoutControl): String = synchronized(lock) {
+        val row = read().firstOrNull { it.command.commandId == command.commandId }
+        val created = row?.createdElapsedMs
+        if (command.weightKg == null || created == null || row.boot != boot()) command.encode()
+        else WatchWorkoutControl.withAge(command.encode(), SystemClock.elapsedRealtime() - created)
+    }
+    private fun boot() = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0)
     fun latest(): PendingWatchWorkoutControl? = synchronized(lock) { read().lastOrNull() }
     /** Quick taps are separate messages; the number tells the phone which one came last when some are sent again. */
     fun nextEditSeq(sessionId: String): Long = synchronized(lock) {
@@ -73,12 +84,13 @@ class WatchWorkoutOutbox(context: Context) {
         val array = JSONArray(prefs.getString("entries", "[]")!!)
         return (0 until array.length()).map { index -> array.getJSONObject(index).let {
             PendingWatchWorkoutControl(WatchWorkoutControl.decode(it.getString("command")),
-                it.optString("ack").takeIf { value -> value.isNotEmpty() }?.let(WatchWorkoutControlAck::decode))
+                it.optString("ack").takeIf { value -> value.isNotEmpty() }?.let(WatchWorkoutControlAck::decode),
+                if (it.has("createdMs")) it.getLong("createdMs") else null, it.optInt("boot"))
         } }
     }
     private fun write(rows: List<PendingWatchWorkoutControl>, clearOffer: Boolean = false): Boolean {
         val edit = prefs.edit().putString("entries", JSONArray(rows.map { JSONObject().put("command", it.command.encode())
-            .put("ack", it.ack?.encode().orEmpty()) }).toString())
+            .put("ack", it.ack?.encode().orEmpty()).put("createdMs", it.createdElapsedMs).put("boot", it.boot) }).toString())
         if (clearOffer) edit.remove("offer")
         return edit.commit()
     }

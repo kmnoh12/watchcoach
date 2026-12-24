@@ -2,6 +2,7 @@ package dev.kyungmin.watchcoach.phone.ui
 
 import dev.kyungmin.watchcoach.phone.R
 import dev.kyungmin.watchcoach.phone.DisplayLabels
+import dev.kyungmin.watchcoach.phone.LocaleFormat
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -71,13 +72,13 @@ fun WorkoutTempoScreen(id: String?, previous: WorkoutTempoSettings?, select: (St
                             val from = pair.first.trim(); val until = pair.second.trim()
                             if (from.isEmpty() && until.isEmpty()) null else {
                                 fun ms(value: String): Long {
-                                    val seconds = value.toDouble(); require(seconds.isFinite() && seconds > 0 && seconds <= 120)
+                                    val seconds = requireNotNull(LocaleFormat.parseDecimal(value)); require(seconds.isFinite() && seconds > 0 && seconds <= 120)
                                     return Math.round(seconds * 1000).also { require(it > 0) }
                                 }
                                 metric to WorkoutTempoRange(ms(from), ms(until))
                             }
                         }.toMap()
-                        val seconds = interval.toDouble(); require(seconds.isFinite() && seconds in 1.0..120.0)
+                        val seconds = requireNotNull(LocaleFormat.parseDecimal(interval)); require(seconds.isFinite() && seconds in 1.0..120.0)
                         check(save(WorkoutTempoSettings(id, enabled, targets, consecutive.toInt(), Math.round(seconds*1000))))
                     }.isFailure
                 }, contentAlignment = Alignment.Center) { Text(stringResource(R.string.tempo_save), color = KColors.OnAccent) }

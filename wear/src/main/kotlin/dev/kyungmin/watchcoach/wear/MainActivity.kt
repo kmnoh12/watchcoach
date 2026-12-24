@@ -70,6 +70,8 @@ class MainActivity : Activity() {
     private var setId = ""
     private var attemptId = ""
     private var manualRequired = false
+    /** The motion sensor stopped delivering: the set is finished or corrected by hand. */
+    private var sensorLost = false
     private var manualStatus = ""
     private var exerciseName = ""
     private var setIndex = 0
@@ -242,6 +244,7 @@ class MainActivity : Activity() {
         setId = intent.getStringExtra("setId").orEmpty()
         attemptId = intent.getStringExtra("attemptId").orEmpty()
         manualRequired = intent.getBooleanExtra("manualRequired", false)
+        sensorLost = intent.getBooleanExtra("sensorLost", false)
         holdExercise = intent.getBooleanExtra("holdExercise", false)
         holdTargetSeconds = intent.getIntExtra("holdTargetSeconds", 30)
         holdElapsedMs = intent.getLongExtra("holdElapsedMs", -1L)
@@ -894,8 +897,8 @@ class MainActivity : Activity() {
             else face.setStatusLine(
                 getString(R.string.watch_set_number, setIndex + 1),
                 weightKg?.let { "${watchWeightText(it, weightUnit)}${weightUnit.label}" },
-                getString(if (manualRequired) R.string.watch_manual_entry else R.string.watch_auto_count),
-                dot = if (!manualRequired && running) WatchWorkoutFace.SAGE else null,
+                getString(if (manualRequired || sensorLost) R.string.watch_manual_entry else R.string.watch_auto_count),
+                dot = if (!manualRequired && !sensorLost && running) WatchWorkoutFace.SAGE else null,
             )
             face.target.showPlainText(countText(R.plurals.watch_target_reps_slash, targetReps))
             face.value.text = count?.toString() ?: "—"
@@ -909,8 +912,9 @@ class MainActivity : Activity() {
             listOf(face.clock, face.title, face.target, face.heartRate, face.bpm, face.hint, face.down).forEach { it.alpha = dimAlpha }
             // Past the target the line under the name says so in the over-target colour (the design's screen 2).
             if (running && !paused && count != null && count > targetReps) face.setSubtitle(getString(R.string.watch_over_target), WatchWorkoutFace.ORANGE, medium = true)
-            if (manualRequired && count == null) face.hint.text = getString(R.string.watch_swipe_up_reps)
-            if (running && runtimePhase in GET_READY_PHASES) {
+            if (sensorLost || manualRequired && count == null) face.hint.text = getString(R.string.watch_swipe_up_reps)
+            if (sensorLost) face.hint.alpha = 1f
+            if (running && !sensorLost && runtimePhase in GET_READY_PHASES) {
                 face.value.text = getString(R.string.watch_ready); face.size(face.value, 40f)
                 face.value.setTextColor(WatchWorkoutFace.SAGE)
                 face.hint.text = getString(if (runtimePhase == "START_DIRECTION_WAITING") R.string.watch_check_wrist_tap_start else R.string.watch_hold_wrist_still)
@@ -1146,7 +1150,7 @@ class MainActivity : Activity() {
     }
     private fun draftKey() = "$sessionId:$setId:$attemptId"
     private fun displayedCount(): Int? = WristCount(this).get(sessionId, setId, attemptId, reps) ?: getSharedPreferences("manual-count-drafts", MODE_PRIVATE).getString(draftKey(), null)?.toIntOrNull()
-        ?: if (manualRequired && manualStatus.isBlank()) null else reps
+        ?: if ((manualRequired || sensorLost && reps == 0) && manualStatus.isBlank()) null else reps
 
     private fun timedSetControls() = paired && !paused && !resting && sessionId.isNotBlank() &&
         setId.isNotBlank() && attemptId.isNotBlank() && workoutControls.supportsControls() &&
