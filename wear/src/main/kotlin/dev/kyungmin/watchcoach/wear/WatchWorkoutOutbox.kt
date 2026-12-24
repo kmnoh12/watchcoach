@@ -53,6 +53,16 @@ class WatchWorkoutOutbox(private val context: Context) {
         read().any { it.ack == null && it.command.action != WatchWorkoutAction.EDIT_SET }
     }
 
+    /** Requests the watch carries out itself while the phone is away, with how long ago each was made (null: before a restart). */
+    fun unanswered(sessionId: String): List<Pair<WatchWorkoutControl, Long?>> = synchronized(lock) {
+        read().filter { it.ack == null && it.command.sessionId == sessionId && it.command.action != WatchWorkoutAction.START_PREPARED }
+            .map { row -> row.command to row.createdElapsedMs?.takeIf { row.boot == boot() }?.let { SystemClock.elapsedRealtime() - it } }
+    }
+    fun remove(commandIds: Set<String>): Boolean = synchronized(lock) {
+        val rows = read()
+        rows.none { it.command.commandId in commandIds } || write(rows.filter { it.command.commandId !in commandIds })
+    }
+
     fun pending(): List<WatchWorkoutControl> = synchronized(lock) { read().filter { it.ack == null }.map { it.command } }
     /** What goes to the phone now: a weight edit also says how long ago it was typed, unless the watch has restarted since. */
     fun payload(command: WatchWorkoutControl): String = synchronized(lock) {

@@ -134,6 +134,23 @@ class WearCommandService : WearableListenerService() {
                 .putExtra(WearWorkoutService.EXTRA_COMMAND, "MANUAL_ACK").putExtra("payload", payload))
             return
         }
+        if (path == WearSync.PATH_PLAN) {
+            val fingerprint = AwayWorkout.receive(this, payload) ?: return
+            Thread {
+                val ack = "1|$fingerprint"
+                runCatching { Tasks.await(Wearable.getNodeClient(this).connectedNodes, 2, TimeUnit.SECONDS).forEach { node ->
+                    Tasks.await(Wearable.getMessageClient(this).sendMessage(node.id, WearSync.PATH_PLAN_ACK, ack.toByteArray()), 2, TimeUnit.SECONDS)
+                } }
+                emulatorBridge?.send(WearSync.PATH_PLAN_ACK, ack)
+            }.start()
+            return
+        }
+        if (path == WearSync.PATH_AWAY_ACK) {
+            if (!hasPendingWorkout() || runCatching { dev.kyungmin.watchcoach.core.AwayAck.decode(payload) }.isFailure) return
+            startWorkoutOwner(Intent(this, WearWorkoutService::class.java)
+                .putExtra(WearWorkoutService.EXTRA_COMMAND, "AWAY_ACK").putExtra("payload", payload))
+            return
+        }
         if (path == WearSync.PATH_SET_RECORD) {
             if (runCatching { dev.kyungmin.watchcoach.core.SetRecordCommand.decode(payload) }.isFailure) return
             startWorkoutOwner(Intent(this, WearWorkoutService::class.java)
@@ -205,7 +222,7 @@ class WearCommandService : WearableListenerService() {
         val hasCompletion = state != null && !state.isNull("pendingCompletion")
         val hasCaptures = pendingCaptureIds().isNotEmpty()
         // A chunk journal may be newer than preferences after an interrupted checkpoint.
-        return ownsSession || hasCompletion || hasCaptures || java.io.File(filesDir, "capture-checkpoint.json").isFile ||
+        return ownsSession || hasCompletion || hasCaptures || AwayWorkout.waiting(state) || java.io.File(filesDir, "capture-checkpoint.json").isFile ||
             ManualSetOutbox(this).pending().isNotEmpty() || WatchWorkoutOutbox(this).pending().isNotEmpty()
     }
 
@@ -241,66 +258,70 @@ class WearCommandService : WearableListenerService() {
         }.start()
     }
 
-    private fun dispatchCommand(type: String, fields: List<String>) {
-        val clock = PhoneClock(this)
-        val intent = Intent(this, WearWorkoutService::class.java).apply {
-            putExtra(WearWorkoutService.EXTRA_COMMAND, type)
-            if (type == "CAPTURE_ACK") {
-                putExtra("captureId", fields.firstOrNull().orEmpty())
-            } else if (fields.firstOrNull() == "2") {
-                putExtra("session", fields.getOrNull(2).orEmpty())
-                putExtra("exerciseId", fields.getOrNull(3).orEmpty())
-                putExtra("exerciseName", fields.getOrNull(4).orEmpty())
-                putExtra("setIndex", fields.getOrNull(5)?.toIntOrNull() ?: 0)
-                putExtra("targetReps", fields.getOrNull(6)?.toIntOrNull() ?: 10)
-                putExtra("weightKg", fields.getOrNull(7)?.toDoubleOrNull() ?: Double.NaN)
-                putExtra("restSeconds", fields.getOrNull(8)?.toIntOrNull() ?: 60)
-                putExtra("restEndAtMs", clock.toWatch(fields.getOrNull(9)?.toLongOrNull() ?: 0L))
-                putExtra("commandRevision", fields.getOrNull(10)?.toLongOrNull() ?: 0L)
-                putExtra("syncPhase", fields.getOrNull(11).orEmpty())
-                putExtra("pausedRestRemainingMs", fields.getOrNull(12)?.toLongOrNull() ?: 0L)
-                putExtra("setId", fields.getOrNull(13).orEmpty())
-                putExtra("attemptId", fields.getOrNull(14).orEmpty())
-                putExtra("patternShadowCommandId", fields.getOrNull(15).orEmpty())
-                putExtra("patternBinding", fields.getOrNull(16).orEmpty())
-                putExtra("patternWearing", fields.getOrNull(17).orEmpty())
-                putExtra("patternSelectionMode", fields.getOrNull(18).orEmpty())
-                putExtra("startWristContext", fields.getOrNull(19).orEmpty())
-                putExtra("startDirectionSnapshot", fields.getOrNull(20).orEmpty())
-                putExtra("tempoSettings", fields.getOrNull(21).orEmpty())
-                putExtra("unilateralProgress", fields.getOrNull(24).orEmpty())
-                // Running clocks are moments (the phone's); paused ones are durations.
-                val running = fields.getOrNull(27) != "true"
-                val setClock = fields.getOrNull(25)?.toLongOrNull() ?: -1L
-                putExtra("setClockValue", if (running) clock.toWatch(setClock) else setClock)
-                putExtra("setClockTotal", fields.getOrNull(26)?.toLongOrNull() ?: 1L)
-                putExtra("setClockPaused", fields.getOrNull(27) == "true")
-                putExtra("holdExercise", fields.getOrNull(28) == "HOLD")
-                putExtra("holdTargetSeconds", fields.getOrNull(29)?.toIntOrNull() ?: 30)
-                val holdClock = fields.getOrNull(30)?.toLongOrNull() ?: -1L
-                putExtra("holdClockValue", if (running) clock.toWatch(holdClock) else holdClock)
-                WearSync.repAdjustment(fields)?.let { putExtra("repAdjustment", it) }
-                WearSync.lastSetReps(fields)?.let { putExtra("lastSetReps", it) }
-                WearSync.lastSetWeight(fields)?.let { putExtra("lastSetWeight", it) }
-                WearSync.lastSetIdentity(fields)?.let { (lastSetId, lastSetAttemptId) ->
-                    putExtra("lastSetId", lastSetId); putExtra("lastSetAttemptId", lastSetAttemptId)
+    private fun dispatchCommand(type: String, fields: List<String>) = startWorkoutOwner(commandIntent(this, type, fields))
+
+    companion object {
+        /** The service's form of a phone command, its times on this watch's clock. */
+        internal fun commandIntent(context: android.content.Context, type: String, fields: List<String>): Intent {
+            val clock = PhoneClock(context)
+            return Intent(context, WearWorkoutService::class.java).apply {
+                putExtra(WearWorkoutService.EXTRA_COMMAND, type)
+                if (type == "CAPTURE_ACK") {
+                    putExtra("captureId", fields.firstOrNull().orEmpty())
+                } else if (fields.firstOrNull() == "2") {
+                    putExtra("session", fields.getOrNull(2).orEmpty())
+                    putExtra("exerciseId", fields.getOrNull(3).orEmpty())
+                    putExtra("exerciseName", fields.getOrNull(4).orEmpty())
+                    putExtra("setIndex", fields.getOrNull(5)?.toIntOrNull() ?: 0)
+                    putExtra("targetReps", fields.getOrNull(6)?.toIntOrNull() ?: 10)
+                    putExtra("weightKg", fields.getOrNull(7)?.toDoubleOrNull() ?: Double.NaN)
+                    putExtra("restSeconds", fields.getOrNull(8)?.toIntOrNull() ?: 60)
+                    putExtra("restEndAtMs", clock.toWatch(fields.getOrNull(9)?.toLongOrNull() ?: 0L))
+                    putExtra("commandRevision", fields.getOrNull(10)?.toLongOrNull() ?: 0L)
+                    putExtra("syncPhase", fields.getOrNull(11).orEmpty())
+                    putExtra("pausedRestRemainingMs", fields.getOrNull(12)?.toLongOrNull() ?: 0L)
+                    putExtra("setId", fields.getOrNull(13).orEmpty())
+                    putExtra("attemptId", fields.getOrNull(14).orEmpty())
+                    putExtra("patternShadowCommandId", fields.getOrNull(15).orEmpty())
+                    putExtra("patternBinding", fields.getOrNull(16).orEmpty())
+                    putExtra("patternWearing", fields.getOrNull(17).orEmpty())
+                    putExtra("patternSelectionMode", fields.getOrNull(18).orEmpty())
+                    putExtra("startWristContext", fields.getOrNull(19).orEmpty())
+                    putExtra("startDirectionSnapshot", fields.getOrNull(20).orEmpty())
+                    putExtra("tempoSettings", fields.getOrNull(21).orEmpty())
+                    putExtra("unilateralProgress", fields.getOrNull(24).orEmpty())
+                    // Running clocks are moments (the phone's); paused ones are durations.
+                    val running = fields.getOrNull(27) != "true"
+                    val setClock = fields.getOrNull(25)?.toLongOrNull() ?: -1L
+                    putExtra("setClockValue", if (running) clock.toWatch(setClock) else setClock)
+                    putExtra("setClockTotal", fields.getOrNull(26)?.toLongOrNull() ?: 1L)
+                    putExtra("setClockPaused", fields.getOrNull(27) == "true")
+                    putExtra("holdExercise", fields.getOrNull(28) == "HOLD")
+                    putExtra("holdTargetSeconds", fields.getOrNull(29)?.toIntOrNull() ?: 30)
+                    val holdClock = fields.getOrNull(30)?.toLongOrNull() ?: -1L
+                    putExtra("holdClockValue", if (running) clock.toWatch(holdClock) else holdClock)
+                    WearSync.repAdjustment(fields)?.let { putExtra("repAdjustment", it) }
+                    WearSync.lastSetReps(fields)?.let { putExtra("lastSetReps", it) }
+                    WearSync.lastSetWeight(fields)?.let { putExtra("lastSetWeight", it) }
+                    WearSync.lastSetIdentity(fields)?.let { (lastSetId, lastSetAttemptId) ->
+                        putExtra("lastSetId", lastSetId); putExtra("lastSetAttemptId", lastSetAttemptId)
+                    }
+                    if (WearSync.restSkipped(fields)) putExtra("restSkipped", true)
+                    if (WearSync.mayGoOn(fields)) putExtra("mayGoOn", true)
+                    WearSync.doneAttempts(fields)?.let { putExtra("doneAttempts", it.toTypedArray()) }
+                    val (targetUnit, previousUnit) = WearSync.weightUnits(fields)
+                    putExtra("weightUnit", targetUnit.label)
+                    putExtra("previousWeightUnit", previousUnit.label)
+                    if (fields.getOrNull(22)?.toLongOrNull() != null) putExtra("restRev", fields[22].toLong())
+                    putExtra("watchRestSeq", fields.getOrNull(23)?.toLongOrNull() ?: 0L)
+                } else {
+                    putExtra("session", fields.getOrNull(2).orEmpty())
+                    putExtra("exerciseId", fields.getOrNull(3).orEmpty())
+                    putExtra("setIndex", fields.getOrNull(4)?.toIntOrNull() ?: 0)
+                    putExtra("targetReps", fields.getOrNull(5)?.toIntOrNull() ?: 10)
                 }
-                if (WearSync.restSkipped(fields)) putExtra("restSkipped", true)
-                if (WearSync.mayGoOn(fields)) putExtra("mayGoOn", true)
-                WearSync.doneAttempts(fields)?.let { putExtra("doneAttempts", it.toTypedArray()) }
-                val (targetUnit, previousUnit) = WearSync.weightUnits(fields)
-                putExtra("weightUnit", targetUnit.label)
-                putExtra("previousWeightUnit", previousUnit.label)
-                if (fields.getOrNull(22)?.toLongOrNull() != null) putExtra("restRev", fields[22].toLong())
-                putExtra("watchRestSeq", fields.getOrNull(23)?.toLongOrNull() ?: 0L)
-            } else {
-                putExtra("session", fields.getOrNull(2).orEmpty())
-                putExtra("exerciseId", fields.getOrNull(3).orEmpty())
-                putExtra("setIndex", fields.getOrNull(4)?.toIntOrNull() ?: 0)
-                putExtra("targetReps", fields.getOrNull(5)?.toIntOrNull() ?: 10)
             }
         }
-        startWorkoutOwner(intent)
     }
 
     private fun startWorkoutOwner(intent: Intent) {
