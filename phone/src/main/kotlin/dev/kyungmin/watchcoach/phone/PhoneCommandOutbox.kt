@@ -22,13 +22,12 @@ class PhoneCommandOutbox(private val context: Context) {
             f.toMutableList()
         }
         // A rest change saved on the wrist is sent after it is stored; if the phone has already ended that rest and
-        // queued the next set in between, the older rest number must not take the outbox slot from the newer set.
+        // queued the next set in between, the older rest must not take the outbox slot from the newer set. Only a REST
+        // command is ever dropped: a set that never reached the watch would not be counted at all.
         val restRev = rich.getOrNull(22)?.toLongOrNull()
-        if (restRev != null) {
-            val active = SessionStore(context).loadActive().getOrNull()?.takeIf { it.sessionId == rich.getOrNull(2) }
-            val sameRest = active?.phase == dev.kyungmin.watchcoach.core.WorkoutPhase.RESTING &&
-                rich.getOrNull(9)?.toLongOrNull() == active.restEndAtMs
-            if (active != null && restRev < active.restRev && !sameRest)
+        if (rich[1] == "REST" && restRev != null) {
+            val active = SessionStore(context).loadActive().getOrNull()?.takeIf { it.sessionId == rich[2] }
+            if (active != null && restRev < active.restRev && active.restEndAtMs <= 0L && active.pausedRestRemainingMs <= 0L)
                 return@synchronized prefs.getString("pending", null) ?: payload
         }
         val revision = Math.addExact(prefs.getLong("revision", 0), 1L)

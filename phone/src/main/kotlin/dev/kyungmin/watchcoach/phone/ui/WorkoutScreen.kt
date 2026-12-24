@@ -402,7 +402,7 @@ fun ActiveWorkoutScreen(
                     if (t.field == SetField.WEIGHT) {
                         openEditor(t.copy(field = SetField.REPS))
                     } else if (set != null && !set.completed) {
-                        actions.onToggleSet(t.exerciseIndex, t.setIndex, set?.expectedRevision)
+                        actions.onToggleSet(t.exerciseIndex, t.setIndex)
                     }
                 },
             )
@@ -790,7 +790,7 @@ private fun ExercisePage(
                             onLabel = { actions.onSetMenu(exerciseIndex, setIndex) },
                             onWeight = { onOpenEditor(EditTarget(exerciseIndex, setIndex, SetField.WEIGHT)) },
                             onReps = { onOpenEditor(EditTarget(exerciseIndex, setIndex, SetField.REPS)) },
-                            onCheck = { actions.onToggleSet(exerciseIndex, setIndex, set.expectedRevision) },
+                            onCheck = { actions.onToggleSet(exerciseIndex, setIndex) },
                         )
                     }
                     if (set.otherSideWorking && !model.isPreview && !model.paused) {

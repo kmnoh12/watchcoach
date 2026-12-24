@@ -2,7 +2,6 @@ package dev.kyungmin.watchcoach.phone
 
 import dev.kyungmin.watchcoach.core.*
 import dev.kyungmin.watchcoach.phone.ui.WorkoutActions
-import dev.kyungmin.watchcoach.phone.ui.WorkoutUiModel
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,7 +21,6 @@ class StaleScreenCheckTest {
         owner.javaClass.declaredMethods.first { it.name == name && it.parameterCount == args.size }
             .apply { isAccessible = true }.invoke(owner, *args)
     private fun actions(activity: MainActivity) = field(activity, "workoutActions") as WorkoutActions
-    private fun model(activity: MainActivity) = call(activity, "buildWorkoutModel", field(activity, "activeWorkout")) as WorkoutUiModel
 
     private fun seedFirstArm() {
         assertFalse(OneArmSetting.isEnabled(app))
@@ -47,12 +45,10 @@ class StaleScreenCheckTest {
         try {
             val activity = controller.get()
             call(activity, "refreshActiveSession")
-            val drawn = model(activity).exercises.single().sets.single()
-            val screenRevision = drawn.expectedRevision ?: error("row must carry the revision it was drawn with")
 
             watchFinishesFirstArm() // Screen has not refreshed yet.
 
-            actions(activity).onToggleSet(0, 0, screenRevision)
+            actions(activity).onToggleSet(0, 0)
 
             val after = stored().plannedSets.single()
             assertFalse(after.completed)
@@ -70,10 +66,8 @@ class StaleScreenCheckTest {
             call(activity, "refreshActiveSession")
             watchFinishesFirstArm()
             call(activity, "refreshActiveSession")
-            val fresh = model(activity).exercises.single().sets.single()
-            val screenRevision = fresh.expectedRevision ?: error("row must carry the revision it was drawn with")
 
-            actions(activity).onToggleSet(0, 0, screenRevision)
+            actions(activity).onToggleSet(0, 0)
 
             val after = stored().plannedSets.single()
             assertTrue(after.completed)
