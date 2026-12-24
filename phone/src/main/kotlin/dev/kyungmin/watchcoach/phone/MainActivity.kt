@@ -1392,10 +1392,11 @@ class MainActivity : ComponentActivity() {
                 val day = runCatching { LocalDate.parse(record.date).toEpochDay() }.getOrNull()
                 day?.let { Triple(it, record.title, record.minutes to record.sets) }
             }.toSet()
-            failed += legacy.count { runCatching { LocalDate.parse(it.date) }.isFailure }
+            val invalidRows = legacy.count { runCatching { LocalDate.parse(it.date) }.isFailure }
+            failed += invalidRows
             if (rows.isNotEmpty() && runCatching {
                 workoutLogStore.remove { it.sessionId == null && Triple(it.epochDay, it.title, it.minutes to it.sets) in rows }
-            }.isFailure) failed = records.size - removed.size
+            }.isFailure) failed += legacy.size - invalidRows
         }
         evidence.filter { it.snapshot.sessionId in removed }.forEach {
             val day = it.epochDay ?: Instant.ofEpochMilli(it.snapshot.startedAtMs).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()

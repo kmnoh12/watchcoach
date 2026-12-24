@@ -42,7 +42,7 @@ internal class WorkoutVitalsStore(private val context: Context) {
                 if (sourceNs <= previous.sourceNs || at - previous.point.receivedAtMs < 2_000) return@synchronized
             }
             // Drop an incomplete tail left by an interrupted write before appending.
-            output.setLength(end)
+            if (output.length() != end) output.setLength(end)
             output.seek(end)
             output.write(encode(WorkoutHeartPoint(at, bpm, phase), sourceNs))
         }
@@ -50,9 +50,9 @@ internal class WorkoutVitalsStore(private val context: Context) {
     }
 
     fun summary(sessionId: String, startAtMs: Long, endAtMs: Long): WorkoutHeartSummary = synchronized(lock) {
-        val file = fileFor(sessionId)
+        val file = sessionId.takeIf(sessionPattern::matches)?.let(::fileFor)
         val points = when {
-            FinishedWorkoutStore(context).wasDeleted(sessionId) -> emptyList()
+            file == null || FinishedWorkoutStore(context).wasDeleted(sessionId) -> emptyList()
             file.exists() -> RandomAccessFile(file, "r").use { input ->
                 val end = completeEnd(input)
                 input.seek(0)

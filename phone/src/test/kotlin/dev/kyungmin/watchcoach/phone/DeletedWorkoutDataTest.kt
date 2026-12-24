@@ -55,13 +55,17 @@ class DeletedWorkoutDataTest {
         WorkoutVitalsStore(app).receive("1|$id|1000|120|0|3|WORKING", 10_000)
         WorkoutEnergyStore(app).estimate(finished.evidenceForSessions(setOf(id)).single(), null)
     }
-    private val dataStores = listOf("workout-vitals", "workout-energy", "workout-phase-times")
+    private val dataStores = listOf("workout-energy", "workout-phase-times")
+    private fun heartFiles() = File(app.filesDir, "workout-heart-rate").list().orEmpty().toSet()
 
     @Test fun deletingAWorkoutRemovesItsHealthDataAndKeepsItsMotion() {
         // Ids where one is the beginning of the other: matching is exact, never by prefix.
         workout("day-1"); capture("cap-1", "day-1"); capture("cap-1b", "day-1")
         workout("day-10"); capture("cap-10", "day-10")
         capture("cap-paired", "calibration-paired-1")
+        val live = app.getSharedPreferences("wear-live", Context.MODE_PRIVATE)
+        WearLiveCache(app).keepLast("state", "stateAt", "1|day-1|x|0|8|120")
+        WearLiveCache(app).keepLast("lastCompletion", "completionAt", "1|day-10|x|0|8|121")
         inbox.markAnalysisAttempted("cap-1b", true)
         sync.edit().putBoolean("capture:cap-1b:acked", true)
             .putString("lastCompletion", "1|day-1|x|0|8|120").putString("state", "1|day-10|x|0|8|121").commit()
@@ -78,6 +82,9 @@ class DeletedWorkoutDataTest {
             assertEquals(before.map { it.copy(heartRateBpm = null, heartRateTimestampNs = null) }, motion(id))
             assertEquals(withoutHeart, sync.getString("analysis:$id", null))
         }
+        assertEquals(setOf("day-10.bin"), heartFiles())
+        assertFalse(live.contains("state")); assertFalse(live.contains("stateAt"))
+        assertTrue(live.contains("lastCompletion")); assertTrue(live.contains("completionAt"))
         assertFalse(sync.contains("lastCompletion"))
         assertTrue(sync.contains("state"))
         assertEquals(other, sync.all.filterKeys { "cap-10" in it || "day-10" in it || "cap-paired" in it })
@@ -96,14 +103,14 @@ class DeletedWorkoutDataTest {
         capture("cap-older", "older"); workout("kept")
         assertTrue(finished.delete("kept"))
         assertEquals(0, DeletedWorkoutData(app).removePending())
-        assertEquals(setOf("older", "kept"), prefs("workout-vitals").all.keys)
+        assertEquals(setOf("older.bin", "kept.bin"), heartFiles())
         assertEquals(setOf("cap-older.kcs"), captureFiles())
     }
 
     @Test fun whatTheWatchSendsAfterTheDeletionIsKeptWithoutHeartRate() {
         workout("gone"); assertTrue(finished.delete("gone", withData = true)); DeletedWorkoutData(app).removePending()
         WorkoutVitalsStore(app).receive("1|gone|2000|121|0|3|RESTING", 20_000)
-        assertFalse(prefs("workout-vitals").contains("gone"))
+        assertFalse("gone.bin" in heartFiles())
         val (late, bytes) = manifest("cap-late", "gone")
         repeat(2) { // a lost acknowledgement makes the watch send the original again
             val stored = DeletedWorkoutData(app).receive(inbox, late, bytes).getOrThrow()
