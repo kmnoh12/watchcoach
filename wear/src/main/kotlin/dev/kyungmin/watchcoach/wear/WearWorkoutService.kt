@@ -116,8 +116,13 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private val postTargetGuard = dev.kyungmin.watchcoach.core.PostTargetTempoGuard()
     private var learnedRepWaitNs = 3_000_000_000L
     /** Silence that ends a set: 7 s while reps are still owed (a heavy set pausing mid-way), the usual 3 s once the target is met. */
-    private fun setEndWaitNs() = if (activeDetector == null && profiledMotionDetector?.rackSettled == true) 0L else dev.kyungmin.watchcoach.core.SetEndGate.waitNs(reps, targetReps,
+    private fun setEndWaitNs() = if (activeDetector == null && profiledMotionDetector?.rackSettled == true) 0L else dev.kyungmin.watchcoach.core.SetEndGate.waitNs(shownCount(), targetReps,
         if (activeDetector != null) learnedRepWaitNs else 3_000_000_000L)
+    /** The count the wrist shows, with the phone's and the wrist's corrections: what the lifter compares with the target. */
+    private fun shownCount(measured: Int = reps): Int = (measured + repAdjustment).coerceIn(0, 9_999).let {
+        WristCount(this).get(sessionId, setId, attemptId, it) ?: it
+    }
+
     // After process loss only fresh sensor time can establish quiet, until the next accepted rep.
     private var recoveryQuiet: StartPoseStabilityGate? = null
 
@@ -891,7 +896,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private fun applyWorkoutDisplay(intent: Intent) {
         weightUnit = WeightUnit.fromLabel(intent.getStringExtra("weightUnit"))
         previousWeightUnit = WeightUnit.fromLabel(intent.getStringExtra("previousWeightUnit"))
-        repAdjustment = intent.getIntExtra("repAdjustment", 0)
+        val adjustment = intent.getIntExtra("repAdjustment", 0)
+        // A correction can move the count onto the target: the shorter wait starts now, not at the last rep.
+        if (adjustment != repAdjustment && running && setEndGate.armed) setEndGate.resumeAt(android.os.SystemClock.elapsedRealtimeNanos())
+        repAdjustment = adjustment
         lastSetReps = intent.getIntExtra("lastSetReps", -1)
     }
 
@@ -2648,7 +2656,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         for (prior in earlier.drop(if (before == 0) repAdjustment.coerceAtLeast(0) else 0)) {
             if (postTargetGuard.accept(prior.endTimestampNs, reps, targetReps) && setEndGate.rep(prior.endTimestampNs)) reps++
         }
-        targetPassedUnannounced = targetReps in (before + 1)..reps
+        targetPassedUnannounced = shownCount(before) < targetReps && shownCount() >= targetReps
     }
 
     private fun recordDetectedRepAt(endNs: Long, turnaroundNs: Long? = null, eventCueDelayMs: Long = 0L) {
@@ -2670,7 +2678,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 dev.kyungmin.watchcoach.core.RepCueDelay.delayMs(turnaroundNs, endNs)
             else -> 0L
         }
-        val atTarget = reps == targetReps || targetPassedUnannounced
+        // Crossing, not equality: a correction that already jumped past the target never buzzes late.
+        val atTarget = targetReps > 0 && shownCount(reps - 1) < targetReps && shownCount() >= targetReps || targetPassedUnannounced
         targetPassedUnannounced = false
         // A held-back cue belongs to this working set only: cancelRepCues drops it when the set ends or pauses, so it
         // can never replace the set-complete pattern (a newer vibrate() call cuts the one still playing).
