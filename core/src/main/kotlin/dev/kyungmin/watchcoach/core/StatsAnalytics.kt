@@ -89,8 +89,7 @@ object StatsAnalytics {
             fun valid(set: LoggedSet): Boolean {
                 if (!set.completed || !set.repsEntered || set.durationSeconds != null || set.reps <= 0 || set.isWarmup) return false
                 return if (assistedSet(set)) {
-                    val kg = AssistedExercise.helpKg(set.weightKg)
-                    kg.isFinite() && kg >= 0.0
+                    set.weightKg?.let { kg -> kg.isFinite() && kg >= 0.0 } == true
                 } else set.weightKg?.let { kg -> kg.isFinite() && kg > 0 } == true
             }
             val candidates = log.sets.filter(::valid)

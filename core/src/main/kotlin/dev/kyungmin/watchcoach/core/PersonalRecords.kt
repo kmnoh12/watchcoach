@@ -27,7 +27,7 @@ object PersonalRecords {
         val assistedExercise = AssistedExercise.matches(today) || current.any { AssistedExercise.isAssisted(it.load) } || old.any { AssistedExercise.isAssisted(it.load) }
         fun isAssisted(set: LoggedSet) = assistedExercise || AssistedExercise.isAssisted(set.load)
         fun recordWeight(set: LoggedSet): Double? = when {
-            isAssisted(set) -> AssistedExercise.helpKg(set.weightKg)
+            isAssisted(set) -> set.weightKg
             set.load == ProgressionLoad.EXTERNAL -> set.weightKg
             set.load == ProgressionLoad.WEIGHTED_BODYWEIGHT -> set.bodyWeightKg?.let { it + (set.weightKg ?: 0.0) }
             else -> null
@@ -40,12 +40,12 @@ object PersonalRecords {
             val currentWeight = recordWeight(set)
             if (assistedExercise) {
                 // More help is an easier set; do not reward extra reps at a worse assistance.
-                if (oldWeight != null && currentWeight != null && currentWeight > oldWeight) return@mapNotNull null
+                if (currentWeight == null || oldWeight != null && currentWeight > oldWeight) return@mapNotNull null
             } else if (oldWeight != null && (currentWeight ?: 0.0) < oldWeight) return@mapNotNull null
             // A bodyweight set has no load whether that was stored as nothing or as 0.
             fun load(of: LoggedSet) = if (of.load == ProgressionLoad.BODYWEIGHT) 0.0 else of.weightKg
             val previous = if (assistedExercise) {
-                old.filter { (recordWeight(it) ?: 0.0) == (currentWeight ?: 0.0) }.maxOfOrNull { it.reps }
+                old.filter { recordWeight(it) == currentWeight }.maxOfOrNull { it.reps }
             } else {
                 old.filter { it.load == set.load && load(it) == load(set) &&
                     (set.load != ProgressionLoad.WEIGHTED_BODYWEIGHT || recordWeight(it) == recordWeight(set)) }.maxOfOrNull { it.reps }

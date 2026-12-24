@@ -20,8 +20,7 @@ data class ExerciseLog(val exerciseId: String, val epochDay: Long, val sets: Lis
     val topWeightKg: Double? get() {
         val working = sets.filter { it.completed && it.repsEntered && it.durationSeconds == null && it.reps > 0 }
         val assisted = AssistedExercise.matches(this)
-        return if (assisted && working.isNotEmpty()) working.minOfOrNull { AssistedExercise.helpKg(it.weightKg) }
-        else working.mapNotNull { it.weightKg }.maxOrNull()
+        return AssistedExercise.bestWeight(assisted, working.map { it.weightKg })
     }
 }
 
@@ -91,8 +90,7 @@ class ExerciseHistory(logs: List<ExerciseLog> = emptyList()) {
     fun heaviestSet(exerciseId: String): Pair<Long, LoggedSet>? {
         val assisted = AssistedExercise.matches(exerciseId)
         val sets = byExercise[exerciseId].orEmpty()
-            .flatMap { log -> log.sets.filter { it.completed && it.repsEntered && it.durationSeconds == null && it.reps > 0 &&
-                (assisted || it.weightKg != null) }.map { log.epochDay to it } }
+            .flatMap { log -> log.sets.filter { it.completed && it.repsEntered && it.durationSeconds == null && it.reps > 0 && it.weightKg != null }.map { log.epochDay to it } }
         return if (assisted) sets.minWithOrNull(compareBy<Pair<Long, LoggedSet>> { AssistedExercise.helpKg(it.second.weightKg) }.thenByDescending { it.second.reps })
         else sets.maxWithOrNull(compareBy<Pair<Long, LoggedSet>> { it.second.weightKg!! }.thenBy { it.second.reps })
     }
@@ -141,7 +139,7 @@ object NextTargetAdvisor {
         return when (val decision = ProgressionEngine().decide(plan, completed, increment)) {
             is ProgressionDecision.IncreaseWeight ->
                 if (topWeight == null) NextTarget.AddRep(CoachReason.BODYWEIGHT_ADD_REP)
-                else if (AssistedExercise.matches(last)) NextTarget.RaiseWeight((topWeight - 5.0).coerceAtLeast(0.0), decision.reason)
+                else if (AssistedExercise.matches(last)) if (topWeight <= 0.0) NextTarget.AddRep(CoachReason.BODYWEIGHT_ADD_REP) else NextTarget.RaiseWeight((topWeight - 5.0).coerceAtLeast(0.0), decision.reason)
                 else NextTarget.RaiseWeight(topWeight + decision.incrementKg, decision.reason)
             is ProgressionDecision.AddReps -> NextTarget.AddRep(decision.reason)
             is ProgressionDecision.Hold -> NextTarget.Hold(decision.reason)

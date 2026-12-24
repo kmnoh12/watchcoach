@@ -18,12 +18,12 @@ object AssistedExercise {
 
     fun isAssisted(load: ProgressionLoad?): Boolean = load == ProgressionLoad.ASSISTANCE
 
-    /** Assistance shown as kg, treating bodyweight-only (no entered number) as zero help. */
-    fun helpKg(weightKg: Double?): Double = weightKg ?: 0.0
+    /** Assistance for ordering. A set without an entered number is unknown, so it never beats an entered one; 0 is no help. */
+    fun helpKg(weightKg: Double?): Double = weightKg ?: Double.MAX_VALUE
 
     /** Best load value: smallest help for assisted work, largest load otherwise. */
     fun bestWeight(assisted: Boolean, weights: Iterable<Double?>): Double? =
-        if (assisted) weights.map(::helpKg).minOrNull()
+        if (assisted) weights.filterNotNull().minOrNull()
         else weights.filterNotNull().maxOrNull()
 
     /** Positive means growth: less assistance for assisted work, heavier load otherwise. Null when missing. */

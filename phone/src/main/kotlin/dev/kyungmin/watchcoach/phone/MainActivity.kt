@@ -2267,7 +2267,7 @@ class MainActivity : ComponentActivity() {
     private fun recordWorkoutLog(workout: ActiveWorkout) {
         val snapshot = workoutSnapshot(workout)
         FinishedWorkoutStore(this).finish(snapshot, workout.routine.name,
-            WorkoutElapsed.finishMinutes(snapshot, workoutElapsedSeconds(workout)), workout.usePounds)
+            WorkoutElapsed.finishMinutes(snapshot, workoutElapsedSeconds(workout) * 1000L), workout.usePounds)
         if (routines.any { it.id == workout.routine.id }) {
             markPerformed(workout)
             carryDayStructure(workout)
@@ -3501,7 +3501,7 @@ class MainActivity : ComponentActivity() {
             WorkoutResultUi(
                 sessionId = workout.sessionId,
                 title = workout.routine.name,
-                durationMinutes = WorkoutElapsed.finishMinutes(workoutSnapshot(workout), workoutElapsedSeconds(workout)),
+                durationMinutes = WorkoutElapsed.finishMinutes(workoutSnapshot(workout), workoutElapsedSeconds(workout) * 1000L),
                 completedSets = workout.routine.exercises.sumOf { exercise -> exercise.sets.count { it.completed } },
                 analyses = workout.analyses.toMutableMap(),
             )

@@ -83,4 +83,11 @@ class AssistanceRulesTest {
         assertEquals(0.0, ProgressionDefaults.nextWeight(5.0, machine, true))
         assertEquals(5.0, ProgressionDefaults.nextWeight(10.0, machine, true))
     }
+
+    @Test fun aSetWithoutAnEnteredAssistanceIsNeverTheBest() {
+        val unknown = record(1, null)
+        assertEquals(emptyList(), PersonalRecords.detect(ExerciseHistory(listOf(record(1, 30.0))), record(2, null)))
+        assertNull(ExerciseHistory(listOf(unknown)).heaviestSet("assisted_pull_up"))
+        assertEquals(30.0, ExerciseLog("assisted_pull_up", 1, listOf(assistedSet(null), assistedSet(30.0))).topWeightKg)
+    }
 }
