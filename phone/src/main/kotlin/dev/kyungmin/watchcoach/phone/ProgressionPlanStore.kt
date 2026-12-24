@@ -135,6 +135,9 @@ internal class ProgressionPlanStore(private val context: Context) {
 
     fun logs(snapshot: WorkoutSnapshot, day: Long, analyses: Map<String, SetAnalysisUi> = emptyMap()): List<ExerciseLog> = synchronized(lock) {
         val metadata = prefs.getString("session:${snapshot.sessionId}", null)?.let(::JSONArray)
+        // Sets added during the workout have no row of their own; the body weighed the same for them.
+        val bodyWeight = metadata?.let { array -> (0 until array.length()).map { array.getJSONObject(it) }
+            .firstOrNull { !it.isNull("bodyWeight") }?.getDouble("bodyWeight") }
         snapshot.plannedSets.groupBy { it.exerciseIndex }.map { (index, sets) ->
             ExerciseLog(sets.first().exerciseId, day, sets.sortedBy { it.setIndex }.map { set ->
                 val row = metadata?.let { array -> (0 until array.length()).map { array.getJSONObject(it) }
@@ -146,7 +149,7 @@ internal class ProgressionPlanStore(private val context: Context) {
                 LoggedSet(set.weightKg, set.performedReps ?: 0, set.targetReps, set.setType == "WARMUP", set.completed,
                     set.performedReps != null, row?.getString("position")?.substringBefore(":")?.let { "$it:${set.setType}:${set.gripType}" }.orEmpty(),
                     maxOf(row?.optInt("upper") ?: 0, ProgressionDefaults.upper(set.pattern) ?: 10, set.targetReps),
-                    row?.let { if (it.isNull("bodyWeight")) null else it.getDouble("bodyWeight") }, progressionLoad(set.exerciseId, set.exerciseName, set.pattern, set.equipment, sets.map { it.weightKg }), eligible, set.completedDurationMs, set.durationSeconds, set.targetDurationSeconds)
+                    row?.takeUnless { it.isNull("bodyWeight") }?.getDouble("bodyWeight") ?: bodyWeight, progressionLoad(set.exerciseId, set.exerciseName, set.pattern, set.equipment, sets.map { it.weightKg }), eligible, set.completedDurationMs, set.durationSeconds, set.targetDurationSeconds)
             }, snapshot.sessionId, snapshot.startedAtMs, snapshot.routineId, index, sets.first().equipment)
         }
     }
