@@ -1872,7 +1872,11 @@ class MainActivity : ComponentActivity() {
     private fun showActiveWorkout(preview: ActiveWorkout? = null, forceRebuild: Boolean = false) {
         if (preview != null) previewWorkout = preview
         val workout = activeWorkout ?: previewWorkout ?: return showHome()
-        if (workout.exerciseIndex >= workout.routine.exercises.size) return
+        if (workout.exerciseIndex >= workout.routine.exercises.size) {
+            // Its last rest ran out while another screen was up: opening it closes it.
+            if (activeWorkout === workout) finishWorkout()
+            return
+        }
         val reuse = currentScreen == Screen.ACTIVE &&
             workoutComposeView?.parent === root &&
             workoutComposeWorkout === workout
@@ -2060,7 +2064,7 @@ class MainActivity : ComponentActivity() {
         lastCompletedLiveKey = snapshot.lastCompletedSetKey
         askOtherSide(snapshot)
         if (snapshot.exerciseIndex >= workout.routine.exercises.size &&
-            currentScreen in setOf(Screen.ACTIVE, Screen.REST)) {
+            (currentScreen in setOf(Screen.ACTIVE, Screen.REST) || currentScreen == Screen.ROOT && currentTab == RootTab.HOME)) {
             finishWorkout()
             return
         }
@@ -2932,6 +2936,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun workoutElapsedSeconds(workout: ActiveWorkout, now: Long = System.currentTimeMillis()): Long {
+        sessionStore.endOf(workout.sessionId)?.let { return it.activeMs(workout.startedAtMs, now) / 1000 }
         val pausedNow = if (workout.paused) now - workout.pausedSinceMs else 0L
         return ((now - workout.startedAtMs - workout.totalPausedMs - pausedNow) / 1000).coerceAtLeast(0)
     }

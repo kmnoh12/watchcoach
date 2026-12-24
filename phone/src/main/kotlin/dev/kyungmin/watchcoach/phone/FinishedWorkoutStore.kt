@@ -87,7 +87,9 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         if (record.getString("snapshot") != WorkoutSnapshotCodec.encode(corrected)) record.put("projected", false)
         record.put("snapshot", WorkoutSnapshotCodec.encode(corrected)).put("analysisRevision", read.revision)
         check(prefs.edit().putString(key, record.toString()).remove(deletedKey(snapshot.sessionId)).commit()) { "Failed to save finished session" }
-        WorkoutTimeStore(context).close(snapshot.sessionId, record.optLong("finishedAtMs", snapshot.startedAtMs + minutes * 60_000L + snapshot.totalPausedMs))
+        val closedAt = record.optLong("finishedAtMs", snapshot.startedAtMs + minutes * 60_000L + snapshot.totalPausedMs)
+        WorkoutTimeStore(context).close(snapshot.sessionId,
+            minOf(closedAt, SessionStore(context).endOf(snapshot.sessionId)?.atMs ?: closedAt))
         project(key, record)
     }
 

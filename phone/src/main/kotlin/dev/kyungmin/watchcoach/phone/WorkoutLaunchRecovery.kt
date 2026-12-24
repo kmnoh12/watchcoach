@@ -30,7 +30,7 @@ internal class WorkoutLaunchRecovery(
             if (exit != null && exit.atMs >= since && exit.atMs < nowMs &&
                 exit.reason in setOf(ApplicationExitInfo.REASON_USER_REQUESTED, ApplicationExitInfo.REASON_USER_STOPPED) &&
                 runCatching(updatedAtMs).getOrNull()?.let { kotlin.math.abs(exit.atMs - it) < UPDATE_WINDOW_MS } != true) {
-                termination.stop(saveCompleted = false).getOrThrow()
+                termination.stopRemoved(nowMs).getOrThrow()
             }
         }
         termination.recover(nowMs).getOrThrow()
