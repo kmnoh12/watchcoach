@@ -287,9 +287,11 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
 
     /**
      * The actual count, revision and receipt are one durable transaction. [source] is who counted an open set;
-     * ESTIMATED means nobody did, so the set is completed without a count.
+     * ESTIMATED means nobody did, so the set is completed without a count. [duringRest] takes a count of the next set
+     * while this phone still rests: out of touch, the watch's rest can end first. The automatic count is taken too.
      */
-    fun applyManualSet(command: ManualSetCommand, nowMs: Long, source: SetRepSource = SetRepSource.MANUAL): Result<ManualSetApplication> = synchronized(lock) {
+    fun applyManualSet(command: ManualSetCommand, nowMs: Long, source: SetRepSource = SetRepSource.MANUAL,
+                       duringRest: Boolean = false): Result<ManualSetApplication> = synchronized(lock) {
         runCatching {
             require(nowMs >= 0)
             val current = read()
@@ -326,7 +328,9 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
                     .groupBy { it.exerciseId }.mapValues { (_, values) -> values.sumOf { it.performedReps ?: 0 } })
                 restStarted = false
             } else {
-                if (command.operation != ManualSetOperation.COMPLETE || current.phase == WorkoutPhase.RESTING || current.pausedRestRemainingMs > 0)
+                val resting = current.phase == WorkoutPhase.RESTING || current.pausedRestRemainingMs > 0
+                if (command.operation != ManualSetOperation.COMPLETE ||
+                    resting && !(duringRest && WorkoutSessionReducer.nextPendingSet(current)?.setId == set.setId))
                     return@runCatching answer(ManualSetStatus.REJECTED)
                 val restMs = Math.multiplyExact(Supersets.restSeconds(current, set).toLong(), 1_000L)
                 val result = if (set.unilateral?.stage == UnilateralStage.OTHER_SIDE_WORKING)
