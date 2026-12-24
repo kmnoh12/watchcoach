@@ -207,6 +207,7 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
                     Spacer(Modifier.height(12.dp))
                     read?.let { data ->
                         ResultNumbers(data)
+                        if (data.muscleLines.isNotEmpty()) MuscleProgressCard(data)
                         data.exercises.forEach { ExerciseResultCard(it) }
                         Spacer(Modifier.height(12.dp))
                     } ?: Text(if (readFailed) stringResource(R.string.result_load_failed) else stringResource(R.string.result_loading), color = ResultMuted)
@@ -310,6 +311,16 @@ private fun PullHint(modifier: Modifier, visible: Float) {
 internal fun ResultButton(label: String, mint: Boolean, modifier: Modifier = Modifier, font: Int = 15, action: () -> Unit) {
     Box(modifier.clip(RoundedCornerShape(ResultCameraRadius.dp)).background(if (mint) KColors.AccentFill else ResultRaised).tapClickable(action).padding(horizontal = 12.dp, vertical = 13.dp), contentAlignment = Alignment.Center) {
         Text(label, color = if (mint) KColors.OnAccent else ResultBone, fontSize = font.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+internal fun MuscleProgressCard(data: ResultPresentation) {
+    Column(Modifier.padding(top = 8.dp, bottom = 4.dp).fillMaxWidth()
+        .then(if (KTheme.palette.isDark) Modifier.clip(RoundedCornerShape(10.dp)).background(KColors.AccentCard) else Modifier.kPanel(KShape.Panel)).padding(13.dp, 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        data.muscleLines.forEach { line ->
+            Text(line, color = ResultMint, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        }
     }
 }
 
