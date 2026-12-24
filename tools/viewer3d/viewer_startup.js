@@ -4,6 +4,7 @@
   var exercise = params.has("ex");
   var nav = Number(params.get("nav"));
   var status = "loading";
+  var firstFrameSent = false;
   var timeout = setTimeout(failed, 15000);
   window.viewerStartup = {
     ready: function () {
@@ -11,6 +12,11 @@
       clearTimeout(timeout);
       status = "ready";
       return true;
+    },
+    frame: function () {
+      if (status !== "ready" || firstFrameSent) return;
+      firstFrameSent = true;
+      if (window.WatchCoachViewer) window.WatchCoachViewer.firstFrame(nav);
     },
     failed: failed
   };

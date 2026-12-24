@@ -24,6 +24,16 @@ const baseOf = n => n.split("~")[0];
 // ---------- scene ----------
 const stage = document.getElementById("stage");
 const params = new URLSearchParams(location.search);
+let pausedAt = params.has("paused") ? performance.now() : null;
+let pausedDuration = 0;
+function viewerTime(now) { return (pausedAt ?? now) - pausedDuration; }
+window.setPaused = paused => {
+  if (paused && pausedAt === null) pausedAt = performance.now();
+  if (!paused && pausedAt !== null) {
+    pausedDuration += performance.now() - pausedAt;
+    pausedAt = null;
+  }
+};
 const SNAP = params.get("snap");   // ?snap=<act>: hand one still frame to the parent page (review sheets, thumbnail capture)
 const renderer = new THREE.WebGLRenderer({ antialias:true, preserveDrawingBuffer: !!SNAP });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -1424,7 +1434,7 @@ function applyEquipmentLoad(m,kg,animate=false) {
   if (!rig) return;
   const wasLive=rig.group.visible; rig.group.visible=live; rig.stands.visible=kg!==null;
   if (!live) { rig.moving=false; return; }
-  const now=performance.now(), play=animate && wasLive;
+  const now=viewerTime(performance.now()), play=animate && wasLive;
   let changed=false;
   for (const lane of rig.lanes) {
     if (lane.target(target)) { changed=true; lane.start=now; lane.active=true; }
@@ -2169,7 +2179,7 @@ function repMeta() { return shown[0]?.repMeta; }
 function repMs() { return repMeta()?.playback_ms || (shown.length===1 && ALT_MIRROR.has(shown[0].name) ? REP*2 : REP); }
 const fullRep = [0,1];
 function repRange() { return repMeta()?.playback_range || fullRep; }
-function playRep(now = performance.now()) { setAct(repRange()[0]); anim = { t0:now }; }
+function playRep(now = viewerTime(performance.now())) { setAct(repRange()[0]); anim = { t0:now }; }
 
 const MORPH_MS = 2000;
 
@@ -2658,9 +2668,15 @@ function advanceViewer(now) {
 }
 
 window.transitionTo = requestExercise;
+function drawViewer() {
+  controls.update();
+  renderer.render(scene, camera);
+  if (shown.length && !renderer.getContext().isContextLost()) window.viewerStartup.frame();
+}
 renderer.setAnimationLoop(now => {
-  advanceViewer(now);
-  controls.update(); renderer.render(scene, camera);
+  if (!window.__ready) return;
+  if (pausedAt === null) advanceViewer(viewerTime(now));
+  drawViewer();
 });
 
 async function start() {
@@ -2687,8 +2703,8 @@ async function start() {
   await compiled;
   resize();
   if (!params.has("next") || SNAP) playRep();
-  renderer.render(scene, camera);
   if (!window.viewerStartup.ready()) return;
+  drawViewer();
   window.__ready = true;
   window.__pendingTransition?.();
   window.__pendingTransition = null;

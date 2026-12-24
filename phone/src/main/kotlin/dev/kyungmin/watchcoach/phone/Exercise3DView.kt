@@ -82,7 +82,7 @@ class Exercise3DView(
     }
 
     private fun loadPage(view: WebView) {
-        transitionRequest++
+        if (navigation != 0) transitionRequest++
         navigation++
         pageExerciseId = currentExerciseId
         pageReady = false
@@ -97,9 +97,11 @@ class Exercise3DView(
         val light = if (KTheme.viewerPalette.isDark) "" else "bg=${hex(backdrop())}"
         // The pages only write text when something fails; Korean needs no parameter.
         val tag = AppLanguage.effectiveTag(context)
-        val query = listOf("nav=$navigation", light, if (tag == "ko") "" else "lang=$tag").filter { it.isNotEmpty() }.joinToString("&")
-        return if (page != null) "https://$HOST/$page" + (if (query.isEmpty()) "" else "?$query")
-            else "https://$HOST/index.html?ex=$exerciseId&muscles=1$loadQuery" + (if (query.isEmpty()) "" else "&$query")
+        val query = listOf(light, if (tag == "ko") "" else "lang=$tag").filter { it.isNotEmpty() }.joinToString("&")
+        val navQuery = "nav=$navigation" + if (paused) "&paused=1" else ""
+        val url = if (page != null) "https://$HOST/$page?$navQuery"
+            else "https://$HOST/index.html?$navQuery&ex=$exerciseId&muscles=1$loadQuery"
+        return url + if (query.isEmpty()) "" else "&$query"
     }
 
     private fun backdrop() = (if (page == null) KColors.Viewer else KColors.StatsFigure).toArgb()
@@ -175,6 +177,7 @@ class Exercise3DView(
     fun setPaused(paused: Boolean) {
         if (destroyed || this.paused == paused) return
         this.paused = paused
+        paintPause()
         if (paused) {
             web?.onPause()
         } else {
@@ -183,6 +186,19 @@ class Exercise3DView(
             if (currentExerciseId != pageExerciseId) paintTransition()
             paintLoad(animate = false)
         }
+    }
+
+    private fun paintPause(value: Boolean = paused) {
+        if (pageReady && page == null) web?.evaluateJavascript("window.setPaused && window.setPaused($value)", null)
+    }
+
+    private fun failPage(view: WebView, nav: Int) {
+        if (web !== view || nav != navigation || destroyed || pageFailed) return
+        pageFailed = true
+        pageReady = false
+        transitionRequest++
+        if (currentExerciseId != pageExerciseId) loadPage(view)
+        else showStill()
     }
 
     private val visibleRect = Rect()
@@ -249,13 +265,19 @@ class Exercise3DView(
         web.isHorizontalScrollBarEnabled = false
         web.addJavascriptInterface(object {
             @JavascriptInterface fun failed(nav: Int) {
+                handler.post { failPage(web, nav) }
+            }
+
+            @JavascriptInterface fun firstFrame(nav: Int) {
                 handler.post {
                     if (this@Exercise3DView.web !== web || nav != navigation || destroyed || pageFailed) return@post
-                    pageFailed = true
-                    pageReady = false
-                    transitionRequest++
-                    if (currentExerciseId != pageExerciseId) loadPage(web)
-                    else showStill()
+                    web.postVisualStateCallback(nav.toLong(), object : WebView.VisualStateCallback() {
+                        override fun onComplete(requestId: Long) {
+                            if (this@Exercise3DView.web !== web || requestId != navigation.toLong() || destroyed || pageFailed) return
+                            still.visibility = GONE
+                            cover.visibility = GONE
+                        }
+                    })
                 }
             }
         }, "WatchCoachViewer")
@@ -293,18 +315,17 @@ class Exercise3DView(
                 if (destroyed || this@Exercise3DView.web !== view || pageFailed ||
                     android.net.Uri.parse(url).getQueryParameter("nav") != navigation.toString()
                 ) return
-                still.visibility = GONE
-                if (cover.visibility != GONE) {
-                    // An older page still finishing after [reload] must not lift the cover or take the bridge.
-                    if (android.net.Uri.parse(url).getQueryParameter("ex") != pageExerciseId) return
-                    cover.visibility = GONE
-                    web.clearHistory() // reloads never build a back stack of old viewer pages
-                }
+                web.clearHistory() // reloads never build a back stack of old viewer pages
                 pageReady = true
+                paintPause(paused || !isAttachedToWindow)
                 sendBackdrop() // the theme may have changed while the page was loading
                 paintFatigue()
                 if (currentExerciseId != pageExerciseId) paintTransition()
                 else paintLoad(animate = false)
+            }
+
+            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
+                if (request.isForMainFrame) request.url.getQueryParameter("nav")?.toIntOrNull()?.let { failPage(view, it) }
             }
 
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
@@ -334,7 +355,8 @@ class Exercise3DView(
         paintBackdrop()
         openWeb()
         if (keepAlive && !destroyed && !paused) {
-            if (isAttachedToWindow) web?.onResume()
+            web?.onResume()
+            paintPause()
             if (currentExerciseId != pageExerciseId) paintTransition() // A move made while detached still shows.
             paintLoad(animate = false) // A resumed preview must not replay a hidden edit or tick.
         }
@@ -344,7 +366,10 @@ class Exercise3DView(
         super.onDetachedFromWindow()
         AppTheme.removeListener(themeListener)
         if (keepAlive) {
-            if (!destroyed) web?.onPause()
+            if (!destroyed) {
+                paintPause(true)
+                web?.onPause()
+            }
             if (releaseWhenDetachedMs > 0 && !destroyed) handler.postDelayed(release, releaseWhenDetachedMs)
             return
         }

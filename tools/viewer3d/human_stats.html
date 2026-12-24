@@ -80,6 +80,12 @@ camera.position.set(0, -6, 0.9);
 camera.lookAt(0, 0, 0.9);
 const figures = new THREE.Group(); scene.add(figures);
 
+function drawStats() {
+  if (!figures.children.length || renderer.getContext().isContextLost()) return;
+  renderer.render(scene, camera);
+  window.viewerStartup.frame();
+}
+
 function resize() {
   const r = stage.getBoundingClientRect();
   renderer.setSize(r.width, r.height);
@@ -89,7 +95,7 @@ function resize() {
   camera.left = -halfH * aspect; camera.right = halfH * aspect; camera.top = halfH; camera.bottom = -halfH;
   camera.updateProjectionMatrix();
   figures.children.forEach((m, i) => m.position.x = (i ? 1 : -1) * halfH * aspect / 2);
-  renderer.render(scene, camera);
+  drawStats();
 }
 
 async function load() {
@@ -210,11 +216,12 @@ async function load() {
   window.paintFatigue = () => {
     names.forEach((name, i) => { const c = colorOf(name); colors.setXYZ(i, c.r, c.g, c.b); });
     colors.needsUpdate = true;
-    renderer.render(scene, camera);
+    drawStats();
   };
+  // Prepare the projection before counting the first frame.
+  resize();
   if (!window.viewerStartup.ready()) return;
   window.paintFatigue();
-  resize();
   // A sideways finger drag turns the figure under the finger (left half = front figure, right half = back figure);
   // vertical drags are left to the page scroll (touch-action: pan-y).
   let lastX = null, which = 0;
@@ -227,7 +234,7 @@ async function load() {
     if (lastX === null) return;
     const dx = e.clientX - lastX; lastX = e.clientX;
     figures.children[which].rotation.z += dx * 0.012;
-    renderer.render(scene, camera);
+    drawStats();
   });
   const release = () => { lastX = null; };
   stage.addEventListener("pointerup", release); stage.addEventListener("pointercancel", release); stage.addEventListener("pointerleave", release);
