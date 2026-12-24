@@ -118,6 +118,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     /** Silence that ends a set: 7 s while reps are still owed (a heavy set pausing mid-way), the usual 3 s once the target is met. */
     private fun setEndWaitNs() = if (activeDetector == null && profiledMotionDetector?.rackSettled == true) 0L else dev.kyungmin.watchcoach.core.SetEndGate.waitNs(reps, targetReps,
         if (activeDetector != null) learnedRepWaitNs else 3_000_000_000L)
+    private fun targetReached() = targetReps > 0 && reps >= targetReps
     // After process loss only fresh sensor time can establish quiet, until the next accepted rep.
     private var recoveryQuiet: StartPoseStabilityGate? = null
 
@@ -193,11 +194,11 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId) != dev.kyungmin.watchcoach.core.CapturePurpose.WORKOUT) return
             if (running && measurementReady && !flushingMotion &&
                 trackingProfile.mode != TrackingMode.MANUAL_REQUIRED && !paused && !countingPaused) {
-                val candidate = forearmRotationDetector?.candidateStartNs ?: profiledMotionDetector?.candidateStartNs
-                val lastMotion = forearmRotationDetector?.lastMotionNs ?: profiledMotionDetector?.lastMotionNs
-                val nowNs = android.os.SystemClock.elapsedRealtimeNanos()
                 // A stillness deadline cannot race ahead of motion still inside the hardware FIFO.
-                if (!motionInterrupted() && setEndGate.shouldEnd(nowNs - if (batchMotion) motionOrder.waitNs(MOTION_DELIVERY_NS) else 0L, candidate,
+                val nowNs = android.os.SystemClock.elapsedRealtimeNanos() - if (batchMotion) motionOrder.waitNs(MOTION_DELIVERY_NS) else 0L
+                val candidate = forearmRotationDetector?.candidateStartNs ?: profiledMotionDetector?.setEndCandidateNs(nowNs, targetReached())
+                val lastMotion = forearmRotationDetector?.lastMotionNs ?: profiledMotionDetector?.setEndMotionNs(targetReached())
+                if (!motionInterrupted() && setEndGate.shouldEnd(nowNs, candidate,
                         profiledMotionDetector?.maximumCycleNs ?: (trackingProfile.maximumRepMs * 1_000_000L),
                         setEndWaitNs(), lastMotion)) {
                     try { completeSet() } catch (error: Exception) { runtimeFailure("set-timer", error) }
@@ -2378,8 +2379,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                         // Persist the same sample used by the live detector before it can
                         // complete the set. Callback delivery time must not discard a batch.
                         captureSensorSample(sensorSample)
-                        val candidate = forearmRotationDetector?.candidateStartNs ?: profiledMotionDetector?.candidateStartNs
-                        val lastMotion = forearmRotationDetector?.lastMotionNs ?: profiledMotionDetector?.lastMotionNs
+                        val candidate = forearmRotationDetector?.candidateStartNs ?: profiledMotionDetector?.setEndCandidateNs(sensorSample.timestampNs, targetReached())
+                        val lastMotion = forearmRotationDetector?.lastMotionNs ?: profiledMotionDetector?.setEndMotionNs(targetReached())
                         if (calibrationStage == null && dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId) == dev.kyungmin.watchcoach.core.CapturePurpose.WORKOUT &&
                             observeRecoveryQuiet(countingSample) &&
                             setEndGate.shouldEnd(sensorSample.timestampNs, candidate,
