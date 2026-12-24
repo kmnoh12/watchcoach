@@ -1772,6 +1772,7 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, getString(R.string.workout_wearing_load_failed), Toast.LENGTH_LONG).show()
             return
         }
+        val previewPounds = previewWorkout?.takeIf { it.routine === routine }?.poundExercises.orEmpty().toSet()
         previewWorkout = null
         val safeExerciseIndex = startExerciseIndex.coerceIn(
             0,
@@ -1794,6 +1795,10 @@ class MainActivity : ComponentActivity() {
         WorkoutWearingStore(this).beginSession(workout.sessionId, wearing).onFailure {
             Toast.makeText(this, getString(R.string.workout_wearing_save_failed), Toast.LENGTH_LONG).show()
             return
+        }
+        if (previewPounds.isNotEmpty()) {
+            workout.poundExercises += previewPounds
+            runCatching { WorkoutUnitStore(this).save(workout.sessionId, workout.poundExercises) }
         }
         activeWorkout = workout
         // Time to get to the machine. Starting by checking off a set needs none: that set is already done.
@@ -3481,7 +3486,8 @@ class MainActivity : ComponentActivity() {
     private fun showExercisePreview(routine: WorkoutRoutine, index: Int) {
         if (index !in routine.exercises.indices) return
         if (activeWorkout == null) prefillProgression(routine)
-        showActiveWorkout(ActiveWorkout(routine = routine, exerciseIndex = index))
+        val pounds = previewWorkout?.takeIf { it.routine === routine }?.poundExercises.orEmpty().toMutableSet()
+        showActiveWorkout(ActiveWorkout(routine = routine, exerciseIndex = index, poundExercises = pounds))
     }
 
     private fun anatomyPlaceholder(heightDp: Int): View = FrameLayout(this).apply {
