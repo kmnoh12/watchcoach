@@ -129,7 +129,7 @@ class CycleAxisRepDetectorTest {
             val profile = ExerciseTrackingProfiles.resolve(id)
             assertEquals(MotionFamily.CYCLE_AXIS_RETURN, profile.family, id)
             val version = when (id) {
-                "pull_up", "chin_up" -> 25
+                "pull_up", "chin_up" -> 29
                 "goblet_squat" -> 16
                 "lying_tbar_row" -> 17
                 "incline_push_up" -> 24
