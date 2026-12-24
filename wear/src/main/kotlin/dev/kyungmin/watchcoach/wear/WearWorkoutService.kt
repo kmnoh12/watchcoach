@@ -3693,7 +3693,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         private const val KEY_PENDING_DATA_CLEANUP = "pendingDataCleanup"
         private const val KEY_ACKED_CAPTURE_IDS = "ackedCaptureIds"
         private const val CAPTURE_TRANSFER_TIMEOUT_MS = 12_000L
-        private const val CAPTURE_CHUNK_SAMPLES = 250
+        private const val CAPTURE_CHUNK_SAMPLES = 1000
         private const val MAX_CAPTURE_SAMPLES = 60_000
         private const val UI_BROADCAST_INTERVAL_MS = 125L
         private const val MAX_OUTBOUND_QUEUE = 32
