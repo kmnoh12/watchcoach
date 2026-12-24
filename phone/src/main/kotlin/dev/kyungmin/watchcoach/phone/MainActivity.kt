@@ -2115,7 +2115,9 @@ class MainActivity : ComponentActivity() {
         val exercises = workout.routine.exercises
         val current = exercises.getOrNull(workout.exerciseIndex) ?: return
         if (current.sets.any { !it.completed }) return
-        val next = (workout.exerciseIndex + 1 until exercises.size).firstOrNull { i -> exercises[i].sets.any { !it.completed } } ?: return
+        // After the last one, back to the first that was passed over.
+        val next = (exercises.indices.drop(workout.exerciseIndex + 1) + exercises.indices.take(workout.exerciseIndex))
+            .firstOrNull { i -> exercises[i].sets.any { !it.completed } } ?: return
         workout.restingPageIndex = next
         bumpWorkoutUi()
     }
