@@ -135,10 +135,17 @@ internal class ProgressionPlanStore(private val context: Context) {
 
     fun logs(snapshot: WorkoutSnapshot, day: Long, analyses: Map<String, SetAnalysisUi> = emptyMap()): List<ExerciseLog> = synchronized(lock) {
         val metadata = prefs.getString("session:${snapshot.sessionId}", null)?.let(::JSONArray)
+        val rowsBySet = buildMap {
+            if (metadata != null && snapshot.plannedSets.isNotEmpty()) {
+                for (index in 0 until metadata.length()) {
+                    val row = metadata.getJSONObject(index)
+                    putIfAbsent(row.optString("sessionSetId"), row)
+                }
+            }
+        }
         snapshot.plannedSets.groupBy { it.exerciseIndex }.map { (index, sets) ->
             ExerciseLog(sets.first().exerciseId, day, sets.sortedBy { it.setIndex }.map { set ->
-                val row = metadata?.let { array -> (0 until array.length()).map { array.getJSONObject(it) }
-                    .firstOrNull { it.optString("sessionSetId") == set.setId } }
+                val row = rowsBySet[set.setId]
                 val analysis = analyses[SetIdentity.key(set.exerciseId, set.setIndex, set.setId, set.attemptId)]
                 // Matches the analyzer's existing adoption threshold; explicit manual input always wins.
                 val eligible = set.repSource != SetRepSource.ESTIMATED &&
