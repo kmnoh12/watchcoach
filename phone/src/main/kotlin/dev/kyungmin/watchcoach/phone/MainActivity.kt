@@ -2433,7 +2433,7 @@ class MainActivity : ComponentActivity() {
                                 ?.let { CoreLocalizedLabels.setInsight(this, it.tempoConsistency, it.lateDrift) },
                             previous = last?.sets?.getOrNull(setIndex)?.takeIf { it.durationSeconds != null || it.repsEntered }?.let { last ->
                                 val weight = last.weightKg
-                                if (last.durationSeconds != null) (weight?.let { "${formatActiveWeight(it, usesPounds(workout, routineExercise.exercise.id))}kg × " }.orEmpty() + HoldExercise.time(requireNotNull(last.durationSeconds))) else if (weight == null) countText(R.plurals.count_reps, last.reps) else "${formatActiveWeight(weight, usesPounds(workout, routineExercise.exercise.id))}×${last.reps}"
+                                if (last.durationSeconds != null) (weight?.let { "${formatActiveWeight(it, usesPounds(workout, routineExercise.exercise.id))}${if (usesPounds(workout, routineExercise.exercise.id)) "lb" else "kg"} × " }.orEmpty() + HoldExercise.time(requireNotNull(last.durationSeconds))) else if (weight == null) countText(R.plurals.count_reps, last.reps) else "${formatActiveWeight(weight, usesPounds(workout, routineExercise.exercise.id))}×${last.reps}"
                             },
                         )
                     },
