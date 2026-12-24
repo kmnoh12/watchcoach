@@ -791,11 +791,21 @@ ELBOWS = {
     **dict.fromkeys(("cable_overhead_extension", "rope_overhead_extension", "dumbbell_triceps_extension", "ez_lying_extension",
                      "skullcrusher_barbell", "skullcrusher_dumbbell", "jm_press"), OVERHEAD),
     "preacher_machine": ON_PREACHER,
+    # presses, pulls and rows whose elbows cut into the ribs
+    "arnold_press": 0.05, "lat_pulldown~g=d": 0.03, "landmine_press": 0.03, "landmine_shoulder_press": 0.03,
+    "tbar_row_landmine": 0.05, "chest_supported_dumbbell_row": 0.03, "inverted_row": 0.05, "assisted_chin_up": 0.03,
     "cable_tower~h=low~g=d~p=overhead_ext": .02,                # one arm: clear of the head
 }
 
+# The same for arms that only hold on (or turn) at a constant bend.
+ELBOWS_STILL = {
+    "leg_extension": 0.07, "standing_leg_curl": 0.03, "nordic_curl": 0.03,
+    "standing_calf": 0.03, "cable_er_both": 0.07, "cable_er_single": 0.05,
+    "captain_chair_leg_raise": 0.05, "captain_chair_knee_raise": 0.05,
+}
 
-def elbows_beside(rig, target, S, info, log):
+
+def elbows_beside(rig, target, S, info, log, still=False):
     """swing each bending elbow outward about its shoulder-wrist line; the shoulder and the hand stay where they are"""
     P = {s: joint(rig, S, "upperarm_" + s) for s in "lr"}
     across = nrm(P["l"] - P["r"])
@@ -803,7 +813,7 @@ def elbows_beside(rig, target, S, info, log):
     for s, sg in (("l", 1), ("r", -1)):
         out, x = across * sg, joint(rig, S, "hand_" + s) - P[s]
         reach = np.linalg.norm(x, axis=1)
-        if np.ptp(reach) < .1:       # a resting arm
+        if np.ptp(reach) < .1 and not still:       # a resting arm
             continue
         x, e = nrm(x), info[s]["elbow"] - P[s]
         along = (e * x).sum(1)[:, None] * x
@@ -846,6 +856,8 @@ class Fitter:
         fit_free(self.rig, c, acts, P, S, info, self.bo, self.bn, log)
         if key in ELBOWS:
             elbows_beside(self.rig, ELBOWS[key], S, info, log)
+        elif key in ELBOWS_STILL:
+            elbows_beside(self.rig, ELBOWS_STILL[key], S, info, log, still=True)
         fit_arms(self.rig, self.told, self.tnew, P, S, info, log)
         Q = self.rig.pose(P, S, info)
         fit_pads(c, acts, P, Q, self.PT, self.QT, log)

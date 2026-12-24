@@ -521,6 +521,25 @@ def arm_clear_of_flank(s, d):
     return fix
 
 
+def grip_to_shoulder(rig, c, acts, P, S, info):
+    """one-arm pulldown: the handle comes down in front of the working shoulder; it ended under the chin, the arm in the chest"""
+    s = "l"
+    hand, sh = joint(rig, S, "hand_" + s), joint(rig, S, "upperarm_" + s)
+    out = nrm(sh - joint(rig, S, "upperarm_r"))
+    down = .3 + .7 * (hand[:1, 2] - hand[:, 2]) / (hand[0, 2] - hand[-1, 2])       # already beside the head at the top
+    step = (((sh - hand) * out).sum(1) * down)[:, None] * out * [1, 1, 0]
+    place_arm(rig, S, info, s, wrist=hand + step)
+    at = np.stack([np.interp(c.acts, acts, step[:, k]) for k in range(3)], 1)
+    named, bx = c.named(), c.boxes()
+    cable = next(i for i, n in named.items() if n == "cable_out_main")
+    held = [i for i, r in enumerate(c.recs) if i != cable and len(r["pos"]) > 1 and bx[i][1][1] < 0]
+    end = c.recs[cable]["pos"] - [[0, 0, 1]] * c.recs[cable]["s"]
+    c.rigid(held, [i for i, (o, v, M) in enumerate(c.objs) if len(M) > 1 and M[0, 3, 1] < 0 and o["name"] != "cable_out_main"], np.eye(3), at)
+    c.hold(cable)
+    c.aim(cable, end + at, near=c.recs[cable]["pos"][0])
+    return P, S, info
+
+
 def forearms_stay(rig, c, acts, P, S, info):
     """wrist curls move the hand only: the wrists stay where they start, the forearms used to lift off the thighs"""
     step = {}
@@ -631,12 +650,26 @@ def set_hand(rig, S, info, s, wrist, elbow, fingers, palm):
 
 def arms_crossed(rig, c, acts, P, S, info):
     """arms folded on the chest, carried by the trunk; they used to stick out and pass through the handles and pad"""
+    return fold(rig, S, P, info, {
+        s: ([-.045 * m, -.25 - up * .6, 1.38 + up], [.21 * m, -.20 - up * .6, 1.33 + up * .5], [-m, .12, .55], [0, 1, 0])
+        for s, m, up in (("l", 1, 0), ("r", -1, .055))})
+
+
+def hands_on_chest(rig, c, acts, P, S, info):
+    """crunches: both palms lie on the chest, the right arm over the left; the arms used to lie inside the chest"""
+    return fold(rig, S, P, info, {
+        "l": ([-0.018, -0.193, 1.379], [0.25, -0.289, 1.1], [-1.095, 1.0, 0.578], [0.493, 1.0, -0.424]),
+        "r": ([-0.068, -0.279, 1.344], [-0.166, -0.35, 1.247], [0.283, 0.665, 0.586], [0.328, 1.0, -0.668]),
+    })
+
+
+def fold(rig, S, P, info, arms):
+    """arms carried by the trunk; per side wrist, elbow hint, finger and palm direction on the resting body"""
     M = S[:, rig.ni["spine_03"]]
     at = lambda p: M[:, :3, :3] @ np.asarray(p, float) + M[:, :3, 3]
     way = lambda v: M[:, :3, :3] @ np.asarray(v, float)
-    for s, m, up in (("l", 1, 0), ("r", -1, .055)):
-        set_hand(rig, S, info, s, at([-.045 * m, -.25 - up * .6, 1.38 + up]), at([.21 * m, -.20 - up * .6, 1.33 + up * .5]),
-                 way([-m, .12, .55]), way([0, 1, 0]))
+    for s, (wrist, elbow, fingers, palm) in arms.items():
+        set_hand(rig, S, info, s, at(wrist), at(elbow), way(fingers), way(palm))
     return P, S, info
 
 
@@ -739,6 +772,10 @@ MOTIONS = {
     "preacher_curl_dumbbell": preacher_arms,
     "rolling_triceps_extension": bench_under_hips,
     "hyperextension": arms_crossed,
+    "lat_pulldown~g=d": grip_to_shoulder,
+    "crunch": hands_on_chest,
+    "sit_up": hands_on_chest,
+    "decline_sit_up": hands_on_chest,
     "single_arm_dumbbell_curl": relaxed_free_arm,
     "single_arm_hammer_curl": relaxed_free_arm,
     "single_arm_dumbbell_shoulder_press": relaxed_free_arm,
