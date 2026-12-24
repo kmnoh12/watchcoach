@@ -148,4 +148,90 @@ class WearScreenSurveyTest(private val variant: String, private val dp: Int, pri
         shot(root, "12_result")
         controller.pause().stop().destroy()
     }
+
+    /** Every state of the rest, other-side, timed and manual boards, plus the counting screen they must not touch. */
+    @Test fun boards() {
+        assumeTrue(System.getenv("SCREEN_SURVEY") != null)
+        WatchWorkoutOutbox(app).receivePhoneHello(listOf("1", "phone", "0", "WORKOUT_CONTROL_V1"))
+        val (controller, root) = launch()
+        val stored = mapOf("leg_press" to "머신 레그 프레스", "single_arm_chest_supported_dumbbell_row" to "원암 체스트 서포티드 덤벨 로우",
+            "concentration_curl" to "컨센트레이션 컬", "dumbbell_curl" to "덤벨 바이셉 컬", "standing_leg_curl" to "스탠딩 레그컬",
+            "pull_up" to "풀업", "plank" to "플랭크")
+        fun tap() {
+            val at = android.os.SystemClock.uptimeMillis()
+            for (action in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) {
+                val event = android.view.MotionEvent.obtain(at, at, action, px / 2f, px * .08f, 0)
+                controller.get().dispatchTouchEvent(event); event.recycle()
+            }
+            idle()
+        }
+        fun send(name: String, id: String, phase: String, running: Boolean = false, resting: Boolean = false, paused: Boolean = false,
+            paired: Boolean = true, weight: Double = 55.0, target: Int = 10, reps: Int = 7, set: Int = 2, heart: Int = 112,
+            wait: Long = 1_200, extras: Intent.() -> Unit = {}) {
+            state(running = running, resting = resting, paused = paused, setIndex = set, reps = reps, target = target, weight = weight,
+                phase = phase, heartRate = heart, setId = "s-$name") {
+                putExtra("exerciseId", id).putExtra("exerciseName", stored[id] ?: id).putExtra("paired", paired)
+                extras()
+            }
+            // A tap above the clock closes the "set done" moment and lights the screen; a long wait dims it again.
+            idle(wait); tap(); idle(300); shot(root, name)
+        }
+        fun worked(id: String) = state(running = true, extras = { putExtra("exerciseId", id) })
+        fun rest(name: String, id: String = "leg_press", from: String = id, weight: Double = 55.0, paired: Boolean = true,
+            wait: Long = 1_200, paused: Boolean = false, extras: Intent.() -> Unit = {}) {
+            worked(from)
+            send(name, id, "RESTING", resting = !paused, paused = paused, paired = paired, weight = weight, wait = wait) {
+                if (paused) { putExtra("restPaused", true); putExtra("pausedRestRemainingMs", 60_000L) }
+                extras()
+            }
+        }
+        val long = "single_arm_chest_supported_dumbbell_row"
+        rest("rest_1_fresh")
+        idle(9_000); shot(root, "rest_2_dimmed")
+        rest("rest_3_paused", paused = true)
+        rest("rest_4_disconnected", paired = false)
+        rest("rest_5_next_long_name", id = long, from = "leg_press", weight = 102.5)
+        rest("rest_6_one_arm", id = long, weight = 22.5)
+        rest("rest_7_bodyweight", id = "pull_up", weight = 0.0)
+        rest("rest_8_hold", id = "plank", weight = 0.0) { putExtra("holdExercise", true); putExtra("holdTargetSeconds", 45) }
+        rest("rest_9_long_name_disconnected", id = long, from = "leg_press", paired = false)
+
+        val curl = "concentration_curl"; val leg = "standing_leg_curl"
+        fun side(name: String, id: String = curl, phase: String = "OTHER_SIDE_WORKING", paired: Boolean = true, paused: Boolean = false,
+            hold: Boolean = false, left: Long = -1L) =
+            send(name, id, if (paused) "PAUSED" else phase, paired = paired, paused = paused, weight = 12.5) {
+                putExtra("unilateralStage", phase); putExtra("manualRequired", phase == "OTHER_SIDE_WORKING")
+                putExtra("holdExercise", hold); putExtra("holdElapsedMs", if (hold) 12_000L else -1L); putExtra("holdTargetSeconds", 45)
+                putExtra("setClockRemaining", left); putExtra("setClockTotal", 60_000L)
+            }
+        side("side_1_awaiting", phase = "AWAITING_OTHER_SIDE")
+        side("side_2_no_timer")
+        side("side_3_countdown", left = 42_000L)
+        side("side_4_hold", hold = true)
+        side("side_5_leg_awaiting", id = leg, phase = "AWAITING_OTHER_SIDE")
+        side("side_6_leg_no_timer", id = leg)
+        side("side_7_leg_countdown_disconnected", id = leg, left = 42_000L, paired = false)
+        side("side_8_no_timer_disconnected", paired = false)
+        side("side_9_paused", left = 42_000L, paused = true)
+
+        fun manual(name: String, id: String = "leg_press", paired: Boolean = true, paused: Boolean = false, reps: Int = 10,
+            weight: Double = 120.0, lost: Boolean = false, extras: Intent.() -> Unit = {}) =
+            send(name, id, if (paused) "PAUSED" else "WORKING", running = !paused, paused = paused, paired = paired, reps = reps, weight = weight) {
+                putExtra("manualRequired", !lost); putExtra("sensorLost", lost); extras()
+            }
+        manual("manual_1")
+        manual("manual_2_no_count", reps = 0)
+        val manualFace = views(root).filterIsInstance<WatchWorkoutFace>().single()
+        repeat(8) { manualFace.stepUp.performClick() }; idle(300); shot(root, "manual_7_counted")
+        manual("manual_3_long_one_arm", id = long, weight = 102.5)
+        manual("manual_4_disconnected", paired = false)
+        manual("manual_5_paused", paused = true)
+        manual("manual_6_sensor_lost", id = "dumbbell_curl", lost = true, reps = 0)
+        manual("timed_1_countdown", weight = 40.0) { putExtra("setClockRemaining", 42_000L); putExtra("setClockTotal", 60_000L) }
+        manual("timed_2_hold", id = "plank", weight = 0.0) { putExtra("holdExercise", true); putExtra("holdElapsedMs", 12_000L); putExtra("holdTargetSeconds", 45) }
+
+        send("counting_1", "dumbbell_curl", "WORKING", running = true, weight = 12.0)
+        send("counting_2_disconnected", "dumbbell_curl", "WORKING", running = true, weight = 12.0, paired = false)
+        controller.pause().stop().destroy()
+    }
 }

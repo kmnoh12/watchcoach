@@ -53,8 +53,6 @@
     <string name="watch_hr_zone">Zone %1$d</string>
     <string name="watch_hr_zone_none">No heart-rate zone</string>
     <string name="watch_idle">Waiting for workout</string>
-    <string name="watch_jog_hold_desc">Held %1$s</string>
-    <string name="watch_jog_left_10s_desc">%1$s left · adjust by 10 s</string>
     <string name="watch_jog_rest_10s_desc">Adjust rest by 10 s</string>
     <string name="watch_just_finished_set">Set %1$d just done</string>
     <string name="watch_just_finished_set_generic">Last set</string>
@@ -141,6 +139,7 @@
     <string name="watch_set_done_title">Set %1$d done</string>
     <string name="watch_set_done_with_ex">%1$s · set %2$d done</string>
     <string name="watch_set_number">Set %1$d</string>
+    <string name="watch_side_first">watch side first</string>
     <string name="watch_skip">Skip</string>
     <string name="watch_skip_other_side">Skip %1$s</string>
     <string name="watch_stat_avg_hr">Avg HR</string>
