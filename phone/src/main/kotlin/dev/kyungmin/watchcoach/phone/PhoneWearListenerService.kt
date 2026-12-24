@@ -36,6 +36,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /** Receives both small messages and large set capture Assets from Wear OS. */
 class PhoneWearListenerService : WearableListenerService() {
+    private val liveCache by lazy { WearLiveCache(this) }
     private val prefs by lazy { getSharedPreferences("wear-sync", MODE_PRIVATE) }
     private val liveCount by lazy { WorkoutLiveCount(this) }
     private val commandOutbox by lazy { PhoneCommandOutbox(this) }
@@ -666,7 +667,7 @@ class PhoneWearListenerService : WearableListenerService() {
                 runCatching { syncPersonalProfiles() }.onFailure { Log.w(EVENT_TAG, "personal profile transfer retained", it) }
             }
             WearSync.PATH_STATE, WearSync.PATH_LIVE -> {
-                keepLast("state", "stateAt", payload)
+                liveCache.keepLast("state", "stateAt", payload)
                 if (path == WearSync.PATH_LIVE) {
                     liveCount.receive(payload)
                     val fields = WearSync.parse(payload)
@@ -688,11 +689,11 @@ class PhoneWearListenerService : WearableListenerService() {
                     .onFailure { Log.w(TAG, "fresh heart sample rejected") }
             }
             WearSync.PATH_SAMPLE -> {
-                keepLast("lastSample", null, payload)
+                liveCache.keepLast("lastSample", null, payload)
                 sendBroadcast(Intent(ACTION_SAMPLE).setPackage(packageName).putExtra("payload", payload))
             }
             WearSync.PATH_COMPLETE -> {
-                keepLast("lastCompletion", "completionAt", payload)
+                liveCache.keepLast("lastCompletion", "completionAt", payload)
                 sendBroadcast(Intent(ACTION_COMPLETE).setPackage(packageName).putExtra("payload", payload))
             }
             WearSync.PATH_CAPTURE_MANIFEST_V3 -> {
@@ -704,18 +705,6 @@ class PhoneWearListenerService : WearableListenerService() {
                     .putExtra("payload", payload))
             }
         }
-    }
-
-    /**
-     * The last live messages carry heart rate, so a late one for a deleted workout is not kept. Live counting must not wait
-     * for a clean-up in progress: a deletion between check and write is caught by looking again instead of by its lock.
-     */
-    private fun keepLast(key: String, timeKey: String?, payload: String) {
-        val sessionId = payload.split('|').getOrNull(1).orEmpty()
-        val finished = FinishedWorkoutStore(this)
-        if (finished.wasDeleted(sessionId)) return
-        prefs.edit().putString(key, payload).apply { timeKey?.let { putLong(it, System.currentTimeMillis()) } }.apply()
-        if (finished.wasDeleted(sessionId)) prefs.edit().remove(key).apply()
     }
 
     private fun syncPersonalProfiles() {

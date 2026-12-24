@@ -23,9 +23,7 @@ internal class DeletedWorkoutData(private val context: Context) {
         WorkoutEnergyStore(context).discard(sessions)
         sessions.forEach(WorkoutTimeStore(context)::discard)
         val sync = context.getSharedPreferences("wear-sync", Context.MODE_PRIVATE)
-        // The last live messages from the watch are kept as sent, heart rate included.
-        val live = listOf("state", "lastSample", "lastCompletion").filter { sync.getString(it, null)?.split('|')?.getOrNull(1) in sessions }
-        check(sync.edit().apply { live.forEach(::remove) }.commit()) { "Failed to remove last live messages" }
+        WearLiveCache(context).discard(sessions)
         val inbox = CaptureInbox(context, sync)
         val workouts = sessions.filterTo(mutableSetOf()) { CapturePurpose.forSession(it) == CapturePurpose.WORKOUT }
         // Hand-labelled wrist directions are checked against the exact original bytes, so those originals stay as they are.

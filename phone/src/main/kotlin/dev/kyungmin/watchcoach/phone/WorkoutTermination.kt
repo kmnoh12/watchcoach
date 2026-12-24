@@ -5,6 +5,7 @@ import dev.kyungmin.watchcoach.core.PlannedSetSnapshot
 import dev.kyungmin.watchcoach.core.SetRepSource
 import dev.kyungmin.watchcoach.core.WearSync
 import dev.kyungmin.watchcoach.core.WorkoutSnapshot
+import dev.kyungmin.watchcoach.core.WorkoutSessionReducer
 import dev.kyungmin.watchcoach.core.WorkoutSnapshotCodec
 
 /** Journal the chosen policy before I/O; retry it before any session restoration. */
@@ -44,6 +45,14 @@ internal class WorkoutTermination(private val context: Context) {
         }
     }
 
+    /** Swiped away or stopped by the user: a running workout is dropped, one with no set left is kept. */
+    fun stopRemoved(nowMs: Long = System.currentTimeMillis()): Result<Unit> = synchronized(WorkoutRuntimeLock.monitor) {
+        val over = SessionStore(context).loadActive().getOrNull()?.let { snapshot ->
+            WorkoutSessionReducer.nextPendingSet(snapshot) == null && snapshot.plannedSets.any { it.completed }
+        } == true
+        stop(saveCompleted = over, nowMs = nowMs)
+    }
+
     fun recover(nowMs: Long = System.currentTimeMillis()): Result<Unit> = synchronized(WorkoutRuntimeLock.monitor) {
         runCatching { if (pending()) finishAndClear(nowMs) }
     }
@@ -63,7 +72,9 @@ internal class WorkoutTermination(private val context: Context) {
             if (saveCompleted) {
                 val pausedMs = snapshot.totalPausedMs + if (snapshot.pausedSinceMs > 0)
                     (nowMs - snapshot.pausedSinceMs).coerceAtLeast(0) else 0
-                val minutes = ((nowMs - snapshot.startedAtMs - pausedMs).coerceAtLeast(0) / 60_000)
+                val activeMs = store.endOf(id)?.activeMs(snapshot.startedAtMs, nowMs)
+                    ?: (nowMs - snapshot.startedAtMs - pausedMs).coerceAtLeast(0)
+                val minutes = (activeMs / 60_000)
                     .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
                 // The existing finished store skips empty sessions and projects only completed sets.
                 FinishedWorkoutStore(context).finish(snapshot, snapshot.routineName.ifBlank { "운동" }, minutes)

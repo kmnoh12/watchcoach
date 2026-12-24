@@ -55,7 +55,6 @@ internal data class ResultPresentation(val title: String, val date: String, val 
     val muscleLines: List<String> = emptyList(),
     val shortDate: String = date.substringAfter("년 ")) {
     val setCount get() = exercises.sumOf { it.sets.size }
-    fun photoSummary(context: Context) = muscleLines.firstOrNull() ?: context.getString(R.string.result_no_body_comparison)
 }
 
 /** Presentation only: finished snapshots and the existing comparison/record rules remain authoritative. */

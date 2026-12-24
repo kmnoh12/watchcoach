@@ -258,9 +258,7 @@ class ScreenSurveyTest(private val variant: String, private val w: Int, private 
             val second = ResultSet(2, "20kg × 8", "20kg × 8", false)
             val one = ResultExercise(exercise, first.today, "+1", 1, listOf(first))
             val two = one.copy(sets = listOf(first, second))
-            val data = ResultPresentation(exercise, "", "", 10, "200", listOf(one), "", 1)
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                MuscleProgressCard(data)
                 ExerciseResultCard(one, initiallyExpanded = true)
                 ExerciseResultCard(two, initiallyExpanded = true)
             }

@@ -2759,6 +2759,10 @@
    "text": "Satz geändert. Bitte Wdh. prüfen.",
    "srcHash": "49738576"
   },
+  "workout_skip_rest_first": {
+   "text": "Überspringe zuerst die Pause, um einen Satz abzuhaken.",
+   "srcHash": "a9b2645b"
+  },
   "workout_complete_save_failed": {
    "text": "Satz nicht gespeichert · Training läuft weiter",
    "srcHash": "4a142cc5"
