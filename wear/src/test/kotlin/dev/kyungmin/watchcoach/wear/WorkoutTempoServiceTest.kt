@@ -54,6 +54,15 @@ class WorkoutTempoServiceTest {
             }
         }
     }
+    private fun still(service: WearWorkoutService) {
+        val ns = SystemClock.elapsedRealtimeNanos()
+        for (type in listOf(Sensor.TYPE_ACCELEROMETER, Sensor.TYPE_GYROSCOPE)) {
+            val event = SensorEvent::class.java.getDeclaredConstructor(Int::class.javaPrimitiveType).apply { isAccessible = true }.newInstance(3)
+            event.sensor = ShadowSensor.newInstance(type); event.timestamp = ns; event.accuracy = 3
+            if (type == Sensor.TYPE_ACCELEROMETER) event.values[2] = 9.8f
+            service.onSensorChanged(event)
+        }
+    }
     private fun state(service: WearWorkoutService): Intent {
         service.onStartCommand(Intent().putExtra("command", "QUERY"), 0, 50)
         return shadowOf(app).broadcastIntents.last { it.action == WearWorkoutService.ACTION_STATE }
@@ -83,7 +92,11 @@ class WorkoutTempoServiceTest {
             cycle(service)
             assertEquals("이번 세트 템포 알림 꺼짐", state(service).getStringExtra("tempoHint"))
             assertEquals(3, state(service).getIntExtra("reps", -1))
-            shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofSeconds(13))
+            // A still wrist keeps delivering samples; a sensor that stops would hold the set open instead.
+            repeat(650) {
+                shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(20))
+                still(service)
+            }
             assertFalse(state(service).getBooleanExtra("running", true))
             assertEquals(3, state(service).getIntExtra("reps", -1))
         } finally { controller.destroy() }
