@@ -19,6 +19,12 @@ class CarryOverStore(context: Context) {
         prefs.edit().putStringSet(KEY, updated).commit()
     }
 
+    internal fun forget(sessionIds: Set<String>, retryPending: Boolean): Boolean = synchronized(lock) {
+        val before = excluded()
+        val remaining = before - sessionIds
+        (!retryPending && remaining == before) || prefs.edit().putStringSet(KEY, remaining).commit()
+    }
+
     private companion object {
         val lock = Any()
         const val KEY = "excluded-sessions"

@@ -73,9 +73,8 @@ class NumberAuditPhoneTest {
     }
 
     @Test fun aTypedWeightOnAnOldMachineRecordStaysAsTyped() {
-        // Finished long before the one-time 5 kg move, which runs on first read.
-        val old = FinishedWorkoutStore(app) { 1_000 }
-        finish(snapshot("old", 500, listOf(set("chest_press", 0, 27.0, 10, "머신", "old"))), old)
+        seedReleasedWorkout(app, snapshot("old", 500, listOf(set("chest_press", 0, 27.0, 10, "머신", "old"))), 1_000, 2_000)
+        val old = FinishedWorkoutStore(app)
         assertEquals(25.0, old.evidenceForSessions(setOf("old")).single().snapshot.plannedSets[0].weightKg!!, 0.0)
         assertTrue(old.editSets("old", mapOf((0 to 0) to RecordSetEdit(weightKg = 27.0))))
         assertEquals(27.0, old.evidenceForSessions(setOf("old")).single().snapshot.plannedSets[0].weightKg!!, 0.0)

@@ -95,10 +95,8 @@ class DataIntegrityTest {
 
     @Test fun reprojectingAnOldPoundStackSessionKeepsTheFiveKgMove() {
         val sets = listOf(done(0, "lat_pulldown", 0, 27.2, 8, "머신"), done(0, "lat_pulldown", 1, 27.2, 8, "머신"))
-        FinishedWorkoutStore(app).finish(snapshot("old", sets), "r", 30)
-        // The session predates the one-time move: clear its marker so the next read runs it, as after the update.
-        app.getSharedPreferences("exercise-history", Context.MODE_PRIVATE).edit().remove("unified-5kg-v1").remove("unified-5kg-v1-at").commit()
-        assertEquals(listOf(25.0, 25.0), ExerciseHistoryStore(app).load().all.single().sets.map { it.weightKg })
+        seedReleasedWorkout(app, snapshot("old", sets), 1_000, 2_000)
+        assertEquals(listOf(25.0, 25.0), FinishedWorkoutStore(app).allEvidence().single().snapshot.plannedSets.map { it.weightKg })
 
         // A later edit of one set re-projects the session: the other set must stay on the moved number.
         assertTrue(FinishedWorkoutStore(app).editSets("old", mapOf((0 to 1) to RecordSetEdit(25.0, 9))))
@@ -116,16 +114,43 @@ class DataIntegrityTest {
 
     @Test fun anInstallThatMovedBeforeTheTimeWasKeptFindsItFromTheCache() {
         // Already moved on 11-28 without a saved time: old session cached as 25, a later pound session cached as typed.
-        FinishedWorkoutStore(app).finish(snapshot("old", listOf(done(0, "lat_pulldown", 0, 27.2, 8, "머신"))), "r", 30)
-        app.getSharedPreferences("exercise-history", Context.MODE_PRIVATE).edit().remove("unified-5kg-v1").remove("unified-5kg-v1-at").commit()
-        ExerciseHistoryStore(app).load()
-        app.getSharedPreferences("exercise-history", Context.MODE_PRIVATE).edit().remove("unified-5kg-v1-at").commit()
+        seedReleasedWorkout(app, snapshot("old", listOf(done(0, "lat_pulldown", 0, 27.2, 8, "머신"))), 1_000, null)
+        ExerciseHistoryStore(app).add(ExerciseLog("lat_pulldown", 0L, listOf(LoggedSet(25.0, 8)),
+            exerciseIndex = 0, sessionId = "old", equipment = "머신"))
         Thread.sleep(5)
         FinishedWorkoutStore(app).finish(snapshot("new", listOf(done(0, "lat_pulldown", 0, 31.8, 8, "머신")), startedAtMs = 2_000L), "r", 30)
 
+        assertEquals(25.0, FinishedWorkoutStore(app).allEvidence().single { it.snapshot.sessionId == "old" }
+            .snapshot.plannedSets.single().weightKg!!, 0.0)
+        app.getSharedPreferences("exercise-history", Context.MODE_PRIVATE).edit().clear().commit()
         val weights = FinishedWorkoutStore(app).historyForRecords().all.associate { it.sessionId to it.sets.single().weightKg }
         assertEquals(mapOf("old" to 25.0, "new" to 31.8), weights)
     }
+    @Test fun aHalfDeletedRowNeverResolvesToAnotherWorkoutOnTheSameDay() {
+        val other = snapshot("other", listOf(done(0, "dumbbell_curl", 0, 12.5, 8)))
+        val store = FinishedWorkoutStore(app)
+        store.finish(other, "same", 30)
+        // Simulate an interruption after the tombstone and original removal, before the log write.
+        app.getSharedPreferences("finished-workouts", 0).edit().putBoolean("deleted:gone", false).commit()
+        val row = WorkoutLogStore(app).load().single()
+        WorkoutLogStore(app).add(row.copy(sessionId = "gone"))
+
+        val controller = org.robolectric.Robolectric.buildActivity(MainActivity::class.java).create()
+        try {
+            val lookup = MainActivity::class.java.getDeclaredMethod("recordEvidence", WorkoutRecord::class.java)
+                .apply { isAccessible = true }
+            val record = WorkoutRecord(java.time.LocalDate.ofEpochDay(row.epochDay).toString(), "same", 30, 1, 100.0, "gone")
+            assertNull(lookup.invoke(controller.get(), record))
+            assertEquals("other", (lookup.invoke(controller.get(), record.copy(sessionId = null)) as FinishedWorkoutStore.Evidence).snapshot.sessionId)
+        } finally {
+            controller.destroy()
+        }
+        assertTrue(store.hasInterrupted())
+        store.replay()
+        assertEquals(listOf("other"), WorkoutLogStore(app).load().map { it.sessionId })
+        assertEquals(other.plannedSets, store.allEvidence().single().snapshot.plannedSets)
+    }
+
     @Test fun aTimeZoneChangeDoesNotMoveAFinishedSessionToAnotherDay() {
         val zone = java.util.TimeZone.getDefault()
         try {

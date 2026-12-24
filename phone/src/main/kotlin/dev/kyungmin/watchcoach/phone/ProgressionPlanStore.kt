@@ -138,10 +138,17 @@ internal class ProgressionPlanStore(private val context: Context) {
         // Sets added during the workout have no row of their own; the body weighed the same for them.
         val bodyWeight = metadata?.let { array -> (0 until array.length()).map { array.getJSONObject(it) }
             .firstOrNull { !it.isNull("bodyWeight") }?.getDouble("bodyWeight") }
+        val rowsBySet = buildMap {
+            if (metadata != null && snapshot.plannedSets.isNotEmpty()) {
+                for (index in 0 until metadata.length()) {
+                    val row = metadata.getJSONObject(index)
+                    putIfAbsent(row.optString("sessionSetId"), row)
+                }
+            }
+        }
         snapshot.plannedSets.groupBy { it.exerciseIndex }.map { (index, sets) ->
             ExerciseLog(sets.first().exerciseId, day, sets.sortedBy { it.setIndex }.map { set ->
-                val row = metadata?.let { array -> (0 until array.length()).map { array.getJSONObject(it) }
-                    .firstOrNull { it.optString("sessionSetId") == set.setId } }
+                val row = rowsBySet[set.setId]
                 val analysis = analyses[SetIdentity.key(set.exerciseId, set.setIndex, set.setId, set.attemptId)]
                 // Matches the analyzer's existing adoption threshold; explicit manual input always wins.
                 val eligible = set.repSource != SetRepSource.ESTIMATED &&
