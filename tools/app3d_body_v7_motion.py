@@ -510,6 +510,17 @@ def carry(c, acts, step):
         c.rigid(recs[s], objs[s], np.eye(3), at[s])
 
 
+def arm_clear_of_flank(s, d):
+    """the working hand passes d metres further out with its dumbbell; it used to drag the arm through the flank"""
+    def fix(rig, c, acts, P, S, info):
+        out = nrm(joint(rig, S, "upperarm_" + s) - joint(rig, S, "upperarm_" + ("r" if s == "l" else "l"))) * d
+        place_arm(rig, S, info, s, wrist=joint(rig, S, "hand_" + s) + out)
+        at = np.stack([np.interp(c.acts, acts, out[:, k]) for k in range(3)], 1)
+        c.rigid([i for i, r in enumerate(c.recs) if len(r["pos"]) > 1], [i for i, x in enumerate(c.objs) if len(x[2]) > 1], np.eye(3), at)
+        return P, S, info
+    return fix
+
+
 def forearms_stay(rig, c, acts, P, S, info):
     """wrist curls move the hand only: the wrists stay where they start, the forearms used to lift off the thighs"""
     step = {}
@@ -702,7 +713,7 @@ MOTIONS = {
     "snatch": snatch_past_knees,
     "tate_press": tate_press,
     "spider_curl": spider_legs,
-    "single_arm_dumbbell_kickback": kneeling_foot,
+    "single_arm_dumbbell_kickback": both(kneeling_foot, arm_clear_of_flank("r", .08)),
     "cable_tower~h=low~g=d~p=kick": both(cable_kickback, free_hand_on_thigh),
     "inverted_row": end_early(.78),
     "cable_standing_crunch": end_early(.94),                               # the rope's clip stops short of the chest

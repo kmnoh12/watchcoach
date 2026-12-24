@@ -780,7 +780,7 @@ def fit_arms(rig, told, tnew, P, S, info, log, limit=10, free=.008):
 
 # Biceps and triceps clips: how far outside (+) the shoulder joint the elbow of a bending arm belongs, in metres.
 # The source motion pulls the elbows in as the arms bend (5-13 cm inside the shoulders, partly inside the trunk).
-BESIDE, OVERHEAD, ON_PAD = .03, -.015, -.045     # hanging arms; over the head or lying, a little inside the shoulders; on a preacher pad
+BESIDE, OVERHEAD, ON_PREACHER = .03, -.015, -.045     # hanging arms; over the head or lying, a little inside the shoulders; on a preacher pad
 ELBOWS = {
     **dict.fromkeys(("cable_tower~h=high~g=rope~p=down", "cable_tower~h=high~g=straight~p=down", "cable_curl_ez", "cable_tower~h=low~g=rope~p=up",
                      "cable_curl_single", "barbell_biceps_curl", "ez_biceps_curl", "reverse_curl", "zottman_curl", "drag_curl", "cable_drag_curl",
@@ -790,7 +790,8 @@ ELBOWS = {
                      "single_arm_dumbbell_kickback", "kickback_dumbbell", "dumbbell_seated_kickback", "incline_hammer_curl"), BESIDE),
     **dict.fromkeys(("cable_overhead_extension", "rope_overhead_extension", "dumbbell_triceps_extension", "ez_lying_extension",
                      "skullcrusher_barbell", "skullcrusher_dumbbell", "jm_press"), OVERHEAD),
-    "preacher_machine": ON_PAD,
+    "preacher_machine": ON_PREACHER,
+    "cable_tower~h=low~g=d~p=overhead_ext": .02,                # one arm: clear of the head
 }
 
 
