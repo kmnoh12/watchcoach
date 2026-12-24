@@ -18,6 +18,13 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import android.os.Looper
+import android.net.Uri
+import android.view.View
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebView
+import android.widget.ImageView
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import java.util.concurrent.TimeUnit
 
 /**
@@ -103,6 +110,89 @@ class ExerciseViewerHostTest {
         host.removeView(viewer)
         shadowOf(Looper.getMainLooper()).idleFor(10, TimeUnit.MINUTES)
         assertFalse(viewer.isDestroyed)
+        viewer.destroyNow()
+    }
+
+    private val deadRenderer = object : RenderProcessGoneDetail() {
+        override fun didCrash() = true
+        override fun rendererPriorityAtExit() = WebView.RENDERER_PRIORITY_BOUND
+    }
+
+    @Test
+    fun rendererDeathRestoresLatestExerciseWeightAndPauseThenStopsRetrying() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val viewer = Exercise3DView(activity, "lat_pull_down", keepAlive = true)
+        activity.setContentView(viewer)
+        val initial = viewer.getChildAt(0) as WebView
+        viewer.showExercise("flat_bench", 70.0)
+        viewer.setPaused(true)
+        assertTrue(initial.webViewClient.onRenderProcessGone(initial, deadRenderer))
+        assertNull(initial.parent)
+        shadowOf(Looper.getMainLooper()).idle()
+
+        val replacement = viewer.getChildAt(0) as WebView
+        assertNotSame(initial, replacement)
+        val url = Uri.parse(shadowOf(replacement).lastLoadedUrl)
+        assertEquals("flat_bench", url.getQueryParameter("ex"))
+        assertEquals("70.0", url.getQueryParameter("kg"))
+        assertEquals("1", url.getQueryParameter("paused"))
+        assertTrue(replacement.webViewClient.onRenderProcessGone(replacement, deadRenderer))
+        shadowOf(Looper.getMainLooper()).idle()
+        val still = viewer.getChildAt(0) as ImageView
+        assertEquals(View.VISIBLE, still.visibility)
+        assertNotNull(still.drawable)
+        viewer.showExercise("lat_pull_down", 60.0)
+        assertEquals("lat_pull_down", viewer.exerciseId)
+        assertEquals(still, viewer.getChildAt(0))
+        viewer.destroyNow()
+    }
+
+    @Test
+    fun parkedStatsRendererReopensOnlyWhenAttachedAndRestoresFatigue() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val host = FrameLayout(activity).also { activity.setContentView(it) }
+        val viewer = Exercise3DView(activity, "", page = "human_stats.html", keepAlive = true)
+        host.addView(viewer)
+        val initial = viewer.getChildAt(0) as WebView
+        host.removeView(viewer)
+        assertTrue(initial.webViewClient.onRenderProcessGone(initial, deadRenderer))
+        viewer.setFatigue(mapOf("가슴" to .75))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(viewer.getChildAt(0) is ImageView)
+        host.addView(viewer)
+        val recreated = viewer.getChildAt(0) as WebView
+        val shadow = shadowOf(recreated)
+        recreated.webViewClient.onPageFinished(recreated, shadow.lastLoadedUrl)
+        assertTrue(shadow.lastEvaluatedJavascript.contains("setFatigue({\"가슴\":0.75})"))
+        viewer.destroyNow()
+    }
+
+    @Test
+    fun pageFinishedKeepsCoverAndStaleFailuresCannotApplyToAnAbaReload() {
+        val viewer = Exercise3DView(app, "lat_pull_down")
+        val web = viewer.getChildAt(0) as WebView
+        val shadow = shadowOf(web)
+        val first = Uri.parse(shadow.lastLoadedUrl).getQueryParameter("nav")!!.toInt()
+        val cover = viewer.getChildAt(2)
+        web.webViewClient.onPageFinished(web, shadow.lastLoadedUrl)
+        assertEquals(View.VISIBLE, cover.visibility)
+
+        viewer.reload("flat_bench")
+        viewer.reload("lat_pull_down")
+        val bridge = shadow.getJavascriptInterface("WatchCoachViewer")
+        val failed = bridge.javaClass.getMethod("failed", Int::class.javaPrimitiveType).apply { isAccessible = true }
+        val latest = Uri.parse(shadow.lastLoadedUrl).getQueryParameter("nav")!!.toInt()
+        failed.invoke(bridge, first)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(View.VISIBLE, cover.visibility)
+        assertEquals(View.VISIBLE, web.visibility)
+
+        failed.invoke(bridge, latest)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(View.INVISIBLE, web.visibility)
+        viewer.transitionTo("flat_bench")
+        assertEquals(View.VISIBLE, cover.visibility)
+        assertEquals("flat_bench", Uri.parse(shadow.lastLoadedUrl).getQueryParameter("ex"))
         viewer.destroyNow()
     }
 
