@@ -164,14 +164,16 @@ class DeletedWorkoutDataTest {
         try {
             val receive = PhoneWearListenerService::class.java.getDeclaredMethod("handlePayload", String::class.java, String::class.java)
                 .apply { isAccessible = true }
+            val live = app.getSharedPreferences("wear-live", Context.MODE_PRIVATE)
             val caches = mapOf(WearSync.PATH_STATE to "state", WearSync.PATH_SAMPLE to "lastSample", WearSync.PATH_COMPLETE to "lastCompletion")
             caches.forEach { (path, key) ->
                 receive.invoke(controller.get(), path, "1|gone|pull_up|0|8|132|COMPLETE|400|1000")
-                assertFalse(key, sync.contains(key))
+                assertFalse(key, live.contains(key))
                 val other = "1|live|pull_up|0|8|132|COMPLETE|400|1000"
                 receive.invoke(controller.get(), path, other)
                 receive.invoke(controller.get(), path, "1|gone|pull_up|0|8|133|COMPLETE|400|1000")
-                assertEquals(other, sync.getString(key, null))
+                assertEquals(other, live.getString(key, null))
+                assertFalse(key, sync.contains(key))
             }
         } finally { controller.destroy() }
     }
