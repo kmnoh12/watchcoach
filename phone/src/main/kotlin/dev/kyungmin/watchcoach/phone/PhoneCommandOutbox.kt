@@ -21,6 +21,14 @@ class PhoneCommandOutbox(private val context: Context) {
             require(f.size >= 10 && f[0] == "2")
             f.toMutableList()
         }
+        // A rest change saved on the wrist is sent after it is stored; if the phone has already ended that rest and
+        // queued the next set in between, the older rest number must not take the outbox slot from the newer set.
+        val restRev = rich.getOrNull(22)?.toLongOrNull()
+        if (restRev != null) {
+            val active = SessionStore(context).loadActive().getOrNull()?.takeIf { it.sessionId == rich.getOrNull(2) }
+            if (active != null && restRev < active.restRev)
+                return@synchronized prefs.getString("pending", null) ?: payload
+        }
         val revision = Math.addExact(prefs.getLong("revision", 0), 1L)
         if (rich.size == 10) rich.add(revision.toString()) else rich[10] = revision.toString()
         val stamped = WorkoutLiveCount(context).decorateCommand(withWorkoutDisplay(rich))
