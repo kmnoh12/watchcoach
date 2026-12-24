@@ -80,6 +80,7 @@ import dev.kyungmin.watchcoach.phone.ui.RecentLogUi
 import dev.kyungmin.watchcoach.phone.ui.HomeActions
 import dev.kyungmin.watchcoach.phone.ui.HomeUi
 import dev.kyungmin.watchcoach.phone.ui.RoutineRowUi2
+import dev.kyungmin.watchcoach.phone.ui.RunningNow
 import dev.kyungmin.watchcoach.phone.ui.HomeScreen
 import dev.kyungmin.watchcoach.phone.ui.Motion
 import dev.kyungmin.watchcoach.phone.ui.MenuActions
@@ -726,6 +727,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         otaCoordinator.attach(this)
+        refreshHomeWatch()
     }
 
     override fun onTrimMemory(level: Int) {
@@ -805,7 +807,9 @@ class MainActivity : ComponentActivity() {
         val runningUi = running?.let { workout ->
             val current = workout.routine.exercises.getOrNull(workout.exerciseIndex)
             val detail = current?.let { countText(R.plurals.routine_running_detail, it.sets.workSetCount(), DisplayLabels.exerciseName(this, it.exercise), it.sets.completedWorkSetCount(), it.sets.workSetCount()) }.orEmpty()
-            RunningUi(DisplayLabels.title(this, workout.routine.name), detail, workout.paused) { workoutElapsedSeconds(workout) }
+            val now = current?.let { RunningNow(DisplayLabels.exerciseName(this, it.exercise), (it.sets.completedWorkSetCount() + 1).coerceAtMost(it.sets.workSetCount()),
+                workout.exerciseIndex + 1, workout.routine.exercises.size) }
+            RunningUi(DisplayLabels.title(this, workout.routine.name), detail, workout.paused, now) { workoutElapsedSeconds(workout) }
         }
         val today = LocalDate.now()
         val rows = routines.map { RoutineRowUi2(it, it.daysSincePerformed(today)) }
@@ -843,8 +847,9 @@ class MainActivity : ComponentActivity() {
             },
         )
         val home = ComposeView(this).apply {
-            setContent { HomeScreen(homeUi, runningUi, actions) }
+            setContent { HomeScreen(homeUi, runningUi, actions, homeWatch) }
         }
+        refreshHomeWatch()
         showScaffold(home, null, RootTab.HOME)
     }
 
@@ -2907,6 +2912,17 @@ class MainActivity : ComponentActivity() {
         // Completion and rest progression are committed by the background service.
         // This screen only reads the durable result, including when the notification arrived first.
         if (phase == "SET_COMPLETE") refreshActiveSession()
+    }
+
+    /** Whether a watch is reachable, for the home title; null until the phone has answered, or if it cannot. */
+    private var homeWatch by mutableStateOf<Boolean?>(null)
+
+    private fun refreshHomeWatch() {
+        runCatching {
+            Wearable.getNodeClient(this).connectedNodes
+                .addOnSuccessListener { nodes -> homeWatch = nodes.isNotEmpty() }
+                .addOnFailureListener { homeWatch = null }
+        }
     }
 
     private fun updateWearConnectionStatus() {
