@@ -353,6 +353,9 @@ class ProfiledMotionRepDetector(
             allowShallowRopeCurl = algorithmId == "flexion-extension-pose-v6" && profile.exerciseId == "rope_hammer_curl",
         ) else null
     private val verticalCounter = if (profile.family == MotionFamily.VERTICAL_PRESS_RETURN) VerticalPressRepDetector(profile) else null
+    // Recorded shoulder presses, whose wrist turns in every rep: see [setEndCandidateNs].
+    private val turningPress = verticalCounter != null &&
+        (profile.exerciseId in SHOULDER_PRESSES || profile.exerciseId == "machine_shoulder_press_plate")
     private val translationCounter = if (press == null && profile.family == MotionFamily.TRANSLATION_PRESS_RETURN)
         TranslationPressRepDetector(profile, rotateGravityByGyro = profile.exerciseId in GYRO_GRAVITY_PUSHDOWNS) else null
     private val hingeCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN && profile.exerciseId in HINGE_DISPLACEMENT)
@@ -545,11 +548,14 @@ class ProfiledMotionRepDetector(
      * (bar racked, handle let go) looked like a rep still out and held the set open for up to 12 s. Inside 1,533 recorded reps
      * the wrist never rested longer than 1.9 s, so an open departure lets go once the wrist has not turned for
      * [FINISHED_STILL_NS], or [HELD_REP_STILL_NS] when it went as far as a rep (an extra one held at the top).
+     * Shoulder presses: braking the last lowering read as a new press that never came back down and held the set for 8 s;
+     * inside 807 recorded reps the wrist never rested longer than 0.6 s. Vertical movements without recorded sets (lunges,
+     * other overhead presses) keep the full wait.
      * Before the target nothing changes.
      */
     fun setEndCandidateNs(nowNs: Long, targetReached: Boolean): Long? = candidateStartNs?.takeUnless {
-        targetReached && poseCounter != null && lastTurnNs > 0L &&
-            nowNs - lastTurnNs >= if (poseCounter.departed) HELD_REP_STILL_NS else FINISHED_STILL_NS
+        targetReached && (poseCounter != null || turningPress) && lastTurnNs > 0L &&
+            nowNs - lastTurnNs >= if (poseCounter?.departed == false) FINISHED_STILL_NS else HELD_REP_STILL_NS
     }
 
     /** The jolt of the last return can read as motion for seconds on a wrist that no longer turns; it counts only briefly. */

@@ -31,6 +31,15 @@ class SetFinishTest {
             for (i in 0 until n) step(metres / 2 * (PI / s) * (PI / s) * cos(PI * i / n), turn * pace * sin(PI * i / n))
         }
         fun press() { stroke(1.0, .4, .5); stroke(1.2, -.4, -.5 / 1.2) }
+        /** Lowered at a steady speed (m/s) for some seconds and braked at the bottom in 0.16 s, the forearm turning back at the end. */
+        fun land(speed: Double, seconds: Double) {
+            val start = (10 / pace).toInt(); val steady = (seconds / pace * 50).toInt(); val brake = 8; val turn = (20 / pace).toInt()
+            for (i in 0 until start + steady + brake) {
+                val vertical = if (i < start) -speed * pace / (start * .02) else if (i < start + steady) 0.0 else speed * pace / (brake * .02)
+                val k = i - (start + steady + brake - turn)
+                step(vertical, if (k < 0) 0.0 else -1 / PI * PI / 2 / (turn * .02) * sin(PI * k / turn))
+            }
+        }
         /** From the top to the thighs: the forearm turns over. */
         fun putDown() = stroke(1.4, -.8, PI * PI / 2 / 1.4)
     }
@@ -43,7 +52,9 @@ class SetFinishTest {
         val gate = SetEndGate()
         var reps = 0
         for (s in samples) {
-            if (gate.shouldEnd(s.timestampNs, detector.setEndCandidateNs(s.timestampNs, reps >= target), detector.maximumCycleNs,
+            // A frozen version is the engine as it was, before setEndCandidateNs covered it.
+            val candidate = if (version == null) detector.setEndCandidateNs(s.timestampNs, reps >= target) else detector.candidateStartNs
+            if (gate.shouldEnd(s.timestampNs, candidate, detector.maximumCycleNs,
                     SetEndGate.waitNs(reps, target, 3_000_000_000L), detector.setEndMotionNs(reps >= target)))
                 return Result(reps, (s.timestampNs - samples.first().timestampNs) / 1e9)
             val event = detector.add(s) ?: continue
@@ -115,6 +126,25 @@ class SetFinishTest {
             // One more rep, squeezed for 3 s, still counts (overhead extensions already allowed only 2.5 rep lengths).
             val extra = set { turn(100.0, 1.1); still(if (id == "rope_overhead_extension") 1.5 else 3.0); turn(-100.0, 1.1); still(6.0) }
             assertEquals(9, run(id, null, 8, extra.samples).reps, "$id pace $pace")
+        }
+    }
+
+    /** Recorded shoulder presses of 2026-10-22..12-02: braking the last lowering reads as a new press that never comes back down. */
+    @Test fun aHardLandingDoesNotKeepAPressSetOpen() = variants { wrist, pace ->
+        for (id in listOf("machine_shoulder_press", "dumbbell_shoulder_press", "machine_shoulder_press_plate")) {
+            val motion = Motion(wrist, pace)
+            motion.still(1.5)
+            repeat(7) { motion.press() }
+            motion.stroke(1.0, .4, .5)
+            motion.land(.5, 1.0)
+            val stopped = motion.nowS
+            motion.still(15.0)
+            val done = run(id, null, 8, motion.samples)
+            assertEquals(8, done.reps, id)
+            assertTrue(done.endS!! - stopped in 1.0..4.5, "$id pace $pace: closed ${done.endS - stopped} s after the hand stopped")
+            // Two reps still owed: the same landing keeps the set open as long as before.
+            val owed = run(id, null, 10, motion.samples)
+            assertTrue((owed.endS ?: 99.0) - stopped > 5.5, "$id pace $pace: closed ${owed.endS?.minus(stopped)} s into a rest before the target")
         }
     }
 
