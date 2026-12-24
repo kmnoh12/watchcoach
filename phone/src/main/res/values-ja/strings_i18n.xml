@@ -506,6 +506,7 @@
     <string name="rest_keypad_hint_range">秒で入力 (0～%1$d秒)</string>
     <string name="rest_long">長い休憩</string>
     <string name="rest_minus_10s">−10秒</string>
+    <string name="rest_next_short">次: %1$s · %2$s</string>
     <string name="rest_normal">通常の休憩</string>
     <string name="rest_paused">休憩 · 一時停止</string>
     <string name="rest_plus_10s">+10秒</string>

@@ -1740,6 +1740,10 @@
    "text": "手動で記録",
    "srcHash": "3f21f799"
   },
+  "rest_next_short": {
+   "text": "次: %1$s · %2$s",
+   "srcHash": "81ba98bd"
+  },
   "home_no_record": {
    "text": "記録なし",
    "srcHash": "852bf68e"

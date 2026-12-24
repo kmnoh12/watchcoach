@@ -2595,6 +2595,11 @@
       "scope": "phone",
       "context": "Workout set table"
     },
+    "rest_next_short": {
+      "text": "다음 %1$s · %2$s",
+      "scope": "phone",
+      "context": "Rest bar: the set after this rest"
+    },
     "home_no_record": {
       "text": "기록 없음",
       "scope": "phone",

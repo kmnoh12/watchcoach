@@ -1748,6 +1748,10 @@
    "text": "Manuell erfassen",
    "srcHash": "3f21f799"
   },
+  "rest_next_short": {
+   "text": "Nächster: %1$s · %2$s",
+   "srcHash": "81ba98bd"
+  },
   "home_no_record": {
    "text": "Kein Eintrag",
    "srcHash": "852bf68e"

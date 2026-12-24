@@ -2352,6 +2352,14 @@ class MainActivity : ComponentActivity() {
             getString(R.string.workout_next_line, DisplayLabels.exerciseName(this, target.exerciseId, target.exerciseName), setLabel, weight, if (target.exerciseKind == ExerciseKind.HOLD) HoldExercise.time(target.targetDurationSeconds ?: 30) else countText(R.plurals.count_reps, target.targetReps))
         }
         val supersetRest = if (activeWorkout === workout) supersetRest(workout) else null
+        val restingSet = if (activeWorkout === workout && (activeRestEndAtMs > 0L || pausedRestRemainingMs > 0L)) {
+            workout.routine.exercises.flatMapIndexed { exerciseIndex, exercise ->
+                exercise.sets.mapIndexedNotNull { setIndex, set ->
+                    val key = "${workout.sessionId}:${SetIdentity.key(exercise.exercise.id, setIndex, set.setId, set.attemptId)}"
+                    if (set.completed && key == workout.lastCompletedSetKey) exerciseIndex to setIndex else null
+                }
+            }.singleOrNull()
+        } else null
         val clockNow = System.currentTimeMillis()
         // Read through a separate store: drawing must not mark a service's commit as seen by this screen, or the next
         // edit would save the older screen state over it instead of being refused.
@@ -2378,14 +2386,19 @@ class MainActivity : ComponentActivity() {
             preparing = activeWorkout === workout && workout.lastCompletedSetKey == null &&
                 (activeRestEndAtMs > 0L || pausedRestRemainingMs > 0L),
             recordBanner = recordBannerFor(workout),
-            restingSet = if (activeWorkout === workout && (activeRestEndAtMs > 0L || pausedRestRemainingMs > 0L)) {
-                workout.routine.exercises.flatMapIndexed { exerciseIndex, exercise ->
-                    exercise.sets.mapIndexedNotNull { setIndex, set ->
-                        val key = "${workout.sessionId}:${SetIdentity.key(exercise.exercise.id, setIndex, set.setId, set.attemptId)}"
-                        if (set.completed && key == workout.lastCompletedSetKey) exerciseIndex to setIndex else null
-                    }
-                }.singleOrNull()
-            } else null,
+            restingSet = restingSet,
+            nextSet = if (restingSet != null) next?.takeIf { it.exerciseId.isNotEmpty() }?.let { it.exerciseIndex to it.setIndex } else null,
+            nextSetShort = next?.takeIf { restingSet != null && it.exerciseId.isNotEmpty() }?.let { target ->
+                // Another exercise (a superset) is named in full; the same one needs only the set and its numbers.
+                if (target.exerciseIndex != restingSet?.first) nextText else {
+                    val exercise = workout.routine.exercises[target.exerciseIndex]
+                    val pounds = usesPounds(workout, target.exerciseId)
+                    val label = exercise.sets.workSetLabel(target.setIndex).let { if (it == "W") getString(R.string.set_type_warmup) else getString(R.string.set_number_label, it) }
+                    val value = if (target.exerciseKind == ExerciseKind.HOLD) HoldExercise.time(target.targetDurationSeconds ?: 30) else "${target.targetReps}"
+                    val weight = target.weightKg?.let { "${formatActiveWeight(it, pounds)}${if (pounds) "lb" else "kg"} × " }.orEmpty()
+                    getString(R.string.rest_next_short, label, weight + value)
+                }
+            },
             exercises = workout.routine.exercises.mapIndexed { exerciseIndex, routineExercise ->
                 val currentSet = if (exerciseIndex == workout.exerciseIndex) workout.setIndex
                 else routineExercise.groupedOpenSet() ?: workout.setIndexByExercise[workoutExerciseKey(routineExercise)]

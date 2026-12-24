@@ -506,6 +506,7 @@
     <string name="rest_keypad_hint_range">초 단위 입력 (0~%1$d초)</string>
     <string name="rest_long">긴 휴식</string>
     <string name="rest_minus_10s">−10초</string>
+    <string name="rest_next_short">다음 %1$s · %2$s</string>
     <string name="rest_normal">일반 휴식</string>
     <string name="rest_paused">휴식 · 일시정지</string>
     <string name="rest_plus_10s">+10초</string>

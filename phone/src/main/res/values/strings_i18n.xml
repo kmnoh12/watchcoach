@@ -506,6 +506,7 @@
     <string name="rest_keypad_hint_range">Seconds (0–%1$d)</string>
     <string name="rest_long">Long rest</string>
     <string name="rest_minus_10s">−10s</string>
+    <string name="rest_next_short">Next: %1$s · %2$s</string>
     <string name="rest_normal">Normal rest</string>
     <string name="rest_paused">Rest · paused</string>
     <string name="rest_plus_10s">+10s</string>

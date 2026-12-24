@@ -1748,6 +1748,10 @@
    "text": "Log by hand",
    "srcHash": "3f21f799"
   },
+  "rest_next_short": {
+   "text": "Next: %1$s · %2$s",
+   "srcHash": "81ba98bd"
+  },
   "home_no_record": {
    "text": "No record",
    "srcHash": "852bf68e"

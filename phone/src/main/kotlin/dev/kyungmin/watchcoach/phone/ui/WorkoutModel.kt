@@ -16,6 +16,9 @@ data class WorkoutUiModel(
     val nextSetText: String?,
     /** The just-completed set whose rest is running (the execution cursor may already point ahead). */
     val restingSet: Pair<Int, Int>? = null,
+    /** During a rest: the set that comes after it, highlighted in the table and named in the rest bar. */
+    val nextSet: Pair<Int, Int>? = null,
+    val nextSetShort: String? = null,
     /** A record the just-finished set broke; the screen shows it briefly. */
     val recordBanner: RecordBannerUi? = null,
     val setClockEndAtMs: Long? = null,

@@ -231,6 +231,8 @@ fun ActiveWorkoutScreen(
     }
 
     val pageScrolls = remember { mutableStateMapOf<Int, ScrollState>() }
+    // Per page, how far below the top of the set table's page its volume bar ends.
+    val volumeEnds = remember { mutableStateMapOf<Int, Int>() }
 
     // Name, muscles, info button and the live watch panel drawn over the shared viewer.
     // [short]: a small phone with the keypad open leaves no height for the panel under the info button, so it sits beside it.
@@ -361,6 +363,7 @@ fun ActiveWorkoutScreen(
                     idleSeconds = idleRestSeconds,
                     paused = model.paused,
                     onExpand = { if (closeEditor()) restExpanded = true },
+                    next = model.nextSetShort,
                     onAdjust = actions::onAdjustRest,
                     onTogglePause = actions::onTogglePause,
                     onStop = actions::onStop,
@@ -435,6 +438,7 @@ fun ActiveWorkoutScreen(
                     landscape = landscape,
                     topSpacerHeight = topSpacerHeight,
                     onRegisterScroll = { scroll -> pageScrolls[page] = scroll },
+                    onVolumeEnd = { volumeEnds[page] = it },
                 )
             }
         }
@@ -508,11 +512,16 @@ fun ActiveWorkoutScreen(
                     val maxRestViewer = minOf(280.dp, maxHeight * 0.42f).coerceAtLeast(minRestViewer)
                     // A low window keeps only a strip for the name, the info button and the watch reading.
                     val strip = 44.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.35f)
+                    val baseViewerHeight = minOf(190.dp, maxHeight * 0.4f)
+                    // The running rest bar is taller: the viewer gives up just enough that the volume line stays whole.
+                    val volumeEnd = volumeEnds[activeIndex]?.let { with(androidx.compose.ui.platform.LocalDensity.current) { it.toDp() } }
+                    val restViewerHeight = volumeEnd?.let { maxHeight - it - 20.dp }
+                        ?.takeIf { inRest && it < baseViewerHeight && it >= 96.dp } ?: baseViewerHeight
                     val viewerHeight = when {
                         lowWindow -> if (editing != null) 0.dp else strip
                         editing != null -> minOf(64.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.3f), maxHeight * 0.4f)
                         restExpanded -> (screenHeight - 606.dp).coerceIn(minRestViewer, maxRestViewer)
-                        else -> minOf(190.dp, maxHeight * 0.4f)
+                        else -> restViewerHeight
                     }
                     val imageHeight by animateDpAsState(viewerHeight, Motion.panel(), label = "image")
                     val collapseWeight by animateFloatAsState(if (restExpanded) 0f else 1f, Motion.panel(), label = "restViewerCollapse")
@@ -637,7 +646,8 @@ private fun TopBar(model: WorkoutUiModel, elapsed: Long, actions: WorkoutActions
 internal fun isLandscapeWorkout(width: Dp, height: Dp): Boolean = width >= 600.dp && width > height * 1.3f
 
 @Composable
-private fun ExerciseStats(exercise: ExerciseUi, exerciseIndex: Int, actions: WorkoutActions) {
+private fun ExerciseStats(exercise: ExerciseUi, exerciseIndex: Int, actions: WorkoutActions,
+    onVolumePlaced: (androidx.compose.ui.layout.LayoutCoordinates) -> Unit = {}) {
     val unit = stringResource(if (exercise.hold) R.string.unit_sec_short else R.string.unit_reps_short)
     // Korean writes the unit against the number.
     val unitSuffix = if (dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(androidx.compose.ui.platform.LocalContext.current)) unit else " $unit"
@@ -652,7 +662,9 @@ private fun ExerciseStats(exercise: ExerciseUi, exerciseIndex: Int, actions: Wor
     }
     if (exercise.volumeTarget > 0) {
         Spacer(Modifier.height(10.dp))
-        VolumeBar(exercise.volumeDone, exercise.volumeTarget, if (exercise.usePounds) "lb" else "kg", exercise.history?.lastVolume)
+        Box(Modifier.onGloballyPositioned(onVolumePlaced).testTag("volumeLine")) {
+            Column { VolumeBar(exercise.volumeDone, exercise.volumeTarget, if (exercise.usePounds) "lb" else "kg", exercise.history?.lastVolume) }
+        }
     }
     exercise.history?.let { history ->
         Spacer(Modifier.height(6.dp))
@@ -683,6 +695,7 @@ private fun ExercisePage(
     landscape: Boolean = false,
     topSpacerHeight: Dp = 0.dp,
     onRegisterScroll: (ScrollState) -> Unit = {},
+    onVolumeEnd: (Int) -> Unit = {},
 ) {
     val exercise = model.exercises.getOrNull(exerciseIndex) ?: return
     val restingSetIndex = model.restingSet?.takeIf { it.first == exerciseIndex }?.second
@@ -722,6 +735,8 @@ private fun ExercisePage(
 
     // With the keypad up in portrait, only the row before the edited one stays above it, so the table head is not cut.
     val firstShown = if (keypadOpen && !landscape) ((editing?.setIndex ?: 0) - 1).coerceAtLeast(0) else 0
+    // Top of the portrait page's content, below the room left for the viewer.
+    var pageTop by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
     val table: @Composable (Boolean) -> Unit = { withHeader ->
         if (withHeader && !(keypadOpen && !landscape)) tableHeading()
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -741,14 +756,15 @@ private fun ExercisePage(
                         SetRow(
                             set = set,
                             columns = columns,
-                            manual = exercise.manual,
+                            manual = exercise.manual && model.restingSet == null,
                             liveCount = live.text.takeIf { live.suffix.isNotEmpty() && !model.isPreview && liveCountVisible(live.countSet, exerciseIndex,
                                 resting = model.restEndAtMs > 0L || model.pausedRestRemainingMs > 0L, setCompleted = set.completed) && live.countSet?.second == setIndex },
                             weighted = exercise.weighted,
-                            isCurrent = !model.isPreview && (if (model.restingSet != null) model.restingSet == (exerciseIndex to setIndex)
+                            // A rest points ahead: the set after it is the one to look at (the finished one if none follows).
+                            isCurrent = !model.isPreview && (if (model.restingSet != null) (model.nextSet ?: model.restingSet) == (exerciseIndex to setIndex)
                                 else exerciseIndex == model.exerciseIndex && setIndex == exercise.currentSetIndex && !set.completed),
-                            active = !model.isPreview && !resting && model.restingSet == null &&
-                                exerciseIndex == model.exerciseIndex && setIndex == exercise.currentSetIndex && !set.completed,
+                            active = !model.isPreview && (model.nextSet == (exerciseIndex to setIndex) || !resting && model.restingSet == null &&
+                                exerciseIndex == model.exerciseIndex && setIndex == exercise.currentSetIndex && !set.completed),
                             editingField = editing?.takeIf { it.setIndex == setIndex }?.field,
                             editValue = editValue,
                             onEditValueChange = onEditValueChange,
@@ -786,7 +802,9 @@ private fun ExercisePage(
         }
         if (!landscape) {
             Spacer(Modifier.height(16.dp))
-            ExerciseStats(exercise, exerciseIndex, actions)
+            ExerciseStats(exercise, exerciseIndex, actions) { volume ->
+                pageTop?.takeIf { it.isAttached && volume.isAttached }?.let { onVolumeEnd(it.localPositionOf(volume, androidx.compose.ui.geometry.Offset.Zero).y.toInt() + volume.size.height) }
+            }
         }
         Spacer(Modifier.height(if (keypadOpen) 24.dp else 40.dp))
     }
@@ -820,7 +838,7 @@ private fun ExercisePage(
     LaunchedEffect(keypadOpen) { if (keypadOpen) scroll.scrollTo(0) }
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp)) {
         Spacer(Modifier.height(topSpacerHeight))
-        table(true)
+        Column(Modifier.fillMaxWidth().onGloballyPositioned { pageTop = it }) { table(true) }
     }
 }
 

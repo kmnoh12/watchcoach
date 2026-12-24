@@ -349,6 +349,7 @@ class ScreenSurveyTest(private val variant: String, private val w: Int, private 
     } as WorkoutActions
 
     private fun model(resting: Boolean, manual: Boolean = false): WorkoutUiModel {
+        val context = RuntimeEnvironment.getApplication()
         val now = System.currentTimeMillis()
         fun set(uid: Int, label: String, kg: String, reps: Int, done: Boolean, prev: String?) =
             SetUi(uid, label, kg, reps, done, false, "", 90, false, null, prev)
@@ -366,6 +367,7 @@ class ScreenSurveyTest(private val variant: String, private val w: Int, private 
             "등·이두", false, false, now - 21 * 60_000L, 0L, 0L, 0, listOf(exercise),
             if (resting) now - 20_000L else 0L, if (resting) now + 70_000L else 0L, 0L, "다음 랫풀다운 3세트",
             restingSet = if (resting) 0 to 1 else null,
+            nextSet = if (resting) 0 to 2 else null, nextSetShort = if (resting) context.getString(R.string.rest_next_short, context.getString(R.string.set_number_label, "3"), "102.5kg × 10") else null,
         )
     }
 
