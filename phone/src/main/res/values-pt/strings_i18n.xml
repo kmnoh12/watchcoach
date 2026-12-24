@@ -580,7 +580,6 @@
     <string name="result_save_photo">Salvar nas fotos</string>
     <string name="result_saved">Salvo</string>
     <string name="result_sets">Séries</string>
-    <string name="result_sets_weighted">séries ponderadas</string>
     <string name="result_share">Compartilhar</string>
     <string name="result_share_failed">Falha ao abrir o app</string>
     <string name="result_share_opened">Compartilhamento aberto</string>
@@ -881,6 +880,7 @@
     <string name="workout_set_rest_badge">%1$d s ⏱</string>
     <string name="workout_set_type">Tipo de série</string>
     <string name="workout_skip_other_side">Pular %1$s</string>
+    <string name="workout_skip_rest_first">Pule o descanso antes de marcar uma série.</string>
     <string name="workout_start">Iniciar</string>
     <string name="workout_stat_done_prefix">"Feito "</string>
     <string name="workout_stat_target_prefix">"Meta "</string>

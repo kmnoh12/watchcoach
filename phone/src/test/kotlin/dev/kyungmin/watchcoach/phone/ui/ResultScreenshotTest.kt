@@ -52,7 +52,7 @@ class ResultScreenshotTest {
         "128", "156", "310",
         (0 until 120).map { i -> (i * 30_000L) to (112 + (22 * Math.sin(i / 14.0)).toInt() + (i / 8) + (i % 7)) },
         muscleLines = listOf("등 세트 6→7 · 강도 +2%", "팔 세트 7→7.2 · 강도 +1.5%"),
-        bodySets = listOf("등" to 7.0, "팔" to 7.2), muscleLevels = mapOf("광배근" to .5, "이두" to .4),
+        muscleLevels = mapOf("광배근" to .5, "이두" to .4),
     )
 
     @Test

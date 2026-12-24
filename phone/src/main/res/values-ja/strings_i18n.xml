@@ -580,7 +580,6 @@
     <string name="result_save_photo">写真に保存</string>
     <string name="result_saved">保存済み</string>
     <string name="result_sets">セット</string>
-    <string name="result_sets_weighted">換算セット</string>
     <string name="result_share">共有</string>
     <string name="result_share_failed">共有アプリを開けません</string>
     <string name="result_share_opened">共有画面を開きました</string>
@@ -881,6 +880,7 @@
     <string name="workout_set_rest_badge">%1$d秒 ⏱</string>
     <string name="workout_set_type">セット種類</string>
     <string name="workout_skip_other_side">%1$sをスキップ</string>
+    <string name="workout_skip_rest_first">セットにチェックする前に、休憩をスキップしてください。</string>
     <string name="workout_start">開始</string>
     <string name="workout_stat_done_prefix">"実施 "</string>
     <string name="workout_stat_target_prefix">"目標 "</string>

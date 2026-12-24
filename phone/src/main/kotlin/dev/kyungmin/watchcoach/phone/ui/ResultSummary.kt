@@ -16,45 +16,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kyungmin.watchcoach.phone.DisplayLabels
-import dev.kyungmin.watchcoach.phone.LocaleFormat
 import dev.kyungmin.watchcoach.phone.R
 
-/** "Back 8 · Arms 8.8 sets": the sets credited to each body part today, under the body picture. */
+/** Today's worked muscles on the body, then the growth lines; either part is left out when there is nothing to show.
+ * The shared picture takes the body only. */
 @Composable
-private fun BodySetsLine(data: ResultPresentation) {
-    if (data.bodySets.isEmpty()) return
-    val context = LocalContext.current
-    val locale = LocaleFormat.activeLocale(context)
-    val line = data.bodySets.joinToString(" · ") { (group, sets) -> "${DisplayLabels.bodyPart(context, group)} ${resultNumber(sets, locale)}" }
-    val unit = stringResource(R.string.result_sets_weighted)
-    val muted = ResultMuted
-    Text(buildAnnotatedString {
-        append(line)
-        pushStyle(SpanStyle(color = muted, fontSize = 12.sp, fontWeight = FontWeight.Normal)); append(" $unit"); pop()
-    }, color = ResultBone, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-}
-
-/** Today's worked muscles: the body picture and the sets per body part, or the empty state when no muscle is known. */
-@Composable
-internal fun ResultBody(data: ResultPresentation) {
-    if (data.muscleLevels.isEmpty() && data.bodySets.isEmpty()) {
-        Text(stringResource(R.string.result_no_body_comparison), color = ResultMuted, fontSize = 13.sp,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
-        return
-    }
+internal fun ResultBody(data: ResultPresentation, growth: Boolean = true) {
     Column(Modifier.fillMaxWidth()) {
-        BodyMapCard(data.muscleLevels)
-        BodySetsLine(data)
-        if (data.recordCount > 0) Text(countLabel(R.plurals.result_pr_count, data.recordCount), color = ResultMint, fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 3.dp))
+        if (data.muscleLevels.isNotEmpty()) BodyMapCard(data.muscleLevels)
+        if (growth && data.muscleLines.isNotEmpty()) MuscleProgressCard(data)
     }
 }
 
@@ -95,7 +70,7 @@ internal fun ResultSharePicture(data: ResultPresentation, modifier: Modifier) {
                 Spacer(Modifier.height(22.dp))
                 ResultHeadlineStats(data)
                 Spacer(Modifier.height(8.dp))
-                ResultBody(data.copy(recordCount = 0))
+                ResultBody(data, growth = false)
                 data.exercises.firstOrNull { e -> e.sets.any { it.record } }?.let { record ->
                     Column(Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(KTheme.palette.accentCard).padding(11.dp, 9.dp)) {
                         Text(stringResource(R.string.result_pr), color = ResultMint, fontSize = 12.sp)

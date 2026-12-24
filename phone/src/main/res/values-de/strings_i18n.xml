@@ -580,7 +580,6 @@
     <string name="result_save_photo">In Fotos speichern</string>
     <string name="result_saved">Gespeichert</string>
     <string name="result_sets">Sätze</string>
-    <string name="result_sets_weighted">gewichtete Sätze</string>
     <string name="result_share">Teilen</string>
     <string name="result_share_failed">Teilen-App öffnet nicht</string>
     <string name="result_share_opened">Teilen geöffnet</string>
@@ -881,6 +880,7 @@
     <string name="workout_set_rest_badge">%1$d s ⏱</string>
     <string name="workout_set_type">Satzart</string>
     <string name="workout_skip_other_side">%1$s auslassen</string>
+    <string name="workout_skip_rest_first">Überspringe zuerst die Pause, um einen Satz abzuhaken.</string>
     <string name="workout_start">Start</string>
     <string name="workout_stat_done_prefix">"Ist "</string>
     <string name="workout_stat_target_prefix">"Ziel "</string>

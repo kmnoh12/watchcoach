@@ -300,6 +300,16 @@ internal fun ResultButton(label: String, mint: Boolean, modifier: Modifier = Mod
 }
 
 @Composable
+internal fun MuscleProgressCard(data: ResultPresentation) {
+    Column(Modifier.padding(top = 8.dp, bottom = 4.dp).fillMaxWidth()
+        .then(if (KTheme.palette.isDark) Modifier.clip(RoundedCornerShape(10.dp)).background(KColors.AccentCard) else Modifier.kPanel(KShape.Panel)).padding(13.dp, 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        data.muscleLines.forEach { line ->
+            Text(line, color = ResultMint, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
 internal fun ResultHeadlineStats(data: ResultPresentation) {
     Row(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
         listOf(Triple("${data.minutes}", stringResource(R.string.unit_min_short), stringResource(R.string.result_duration)), Triple(data.volume, "kg", stringResource(R.string.stats_total_volume)), Triple("${data.setCount}", "", stringResource(R.string.result_sets))).forEachIndexed { i, (value, unit, label) ->

@@ -2815,6 +2815,10 @@
    "text": "Satz geändert. Bitte Wdh. prüfen.",
    "srcHash": "49738576"
   },
+  "workout_skip_rest_first": {
+   "text": "Überspringe zuerst die Pause, um einen Satz abzuhaken.",
+   "srcHash": "a9b2645b"
+  },
   "workout_complete_save_failed": {
    "text": "Satz nicht gespeichert · Training läuft weiter",
    "srcHash": "4a142cc5"
@@ -3472,10 +3476,6 @@
   "result_same_as_last": {
    "text": "Wie letztes Mal",
    "srcHash": "1019bccc"
-  },
-  "result_sets_weighted": {
-   "text": "gewichtete Sätze",
-   "srcHash": "cb3a42f5"
   },
   "result_body_picture": {
    "text": "Heute trainierte Muskeln",

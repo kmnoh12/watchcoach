@@ -153,7 +153,7 @@ class PhoneSessionController(private val store: SessionStore, private val send: 
         return if (edit is PhonePlanEdit.RestoreSet && edit.wasNext) result.goingBackTo(edit.set.setId, before) else result
     }
 
-    /** The set taken back is the one to do again; an ungrouped workout only goes forward and would leave it behind. */
+    /** The set taken back is the one to do again; an ungrouped workout goes forward and would only come back to it at the end. */
     private fun WorkoutSnapshot.goingBackTo(setId: String, before: WorkoutSnapshot): WorkoutSnapshot {
         val restored = plannedSets.single { it.setId == setId }
         // Meanwhile an earlier set may have been opened again; going back past it would leave that one behind.

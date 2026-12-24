@@ -2815,6 +2815,10 @@
    "text": "La serie cambió. Revisa las reps.",
    "srcHash": "49738576"
   },
+  "workout_skip_rest_first": {
+   "text": "Salta el descanso antes de marcar una serie.",
+   "srcHash": "a9b2645b"
+  },
   "workout_complete_save_failed": {
    "text": "No se guardó · la sesión sigue",
    "srcHash": "4a142cc5"
@@ -3472,10 +3476,6 @@
   "result_same_as_last": {
    "text": "Igual que antes",
    "srcHash": "1019bccc"
-  },
-  "result_sets_weighted": {
-   "text": "series ponderadas",
-   "srcHash": "cb3a42f5"
   },
   "result_body_picture": {
    "text": "Músculos trabajados hoy",

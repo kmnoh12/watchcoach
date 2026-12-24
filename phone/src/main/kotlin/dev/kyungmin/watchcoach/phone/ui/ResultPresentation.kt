@@ -68,10 +68,9 @@ internal data class ResultPresentation(val title: String, val date: String, val 
     val avgHeart: String = "—", val maxHeart: String = "—", val kcal: String = "—", val heartPoints: List<Pair<Long, Int>> = emptyList(),
     val muscleLines: List<String> = emptyList(),
     val shortDate: String = date.substringAfter("년 "),
-    /** Sets credited to each body part today, and how strongly each muscle is painted (0..1). */
-    val bodySets: List<Pair<String, Double>> = emptyList(), val muscleLevels: Map<String, Double> = emptyMap()) {
+    /** How strongly each muscle is painted on the body (0..1). */
+    val muscleLevels: Map<String, Double> = emptyMap()) {
     val setCount get() = exercises.sumOf { it.sets.size }
-    fun photoSummary(context: Context) = muscleLines.firstOrNull() ?: context.getString(R.string.result_no_body_comparison)
 }
 
 /** Presentation only: finished snapshots and the existing comparison/record rules remain authoritative. */
@@ -176,5 +175,5 @@ internal fun loadResultPresentation(context: Context, sessionId: String): Result
         context.getString(R.string.result_vitals, heart.average?.toInt()?.toString() ?: "—", heart.maximum?.toString() ?: "—", kcal?.let { context.getString(R.string.result_approx_kcal, it) } ?: "—kcal"), hits.size,
         heart.average?.toInt()?.toString() ?: "—", heart.maximum?.toString() ?: "—", kcal?.toString() ?: "—", heart.points.map { it.receivedAtMs to it.bpm }, muscleLines,
         shortDate = LocaleFormat.formatShortDateTime(date, locale),
-        bodySets = progress.map { it.group to it.sets }, muscleLevels = muscleLevels(current, catalog))
+        muscleLevels = muscleLevels(current, catalog))
 }

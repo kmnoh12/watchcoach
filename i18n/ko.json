@@ -4156,6 +4156,11 @@
       "scope": "phone",
       "context": "Active workout and rest UI"
     },
+    "workout_skip_rest_first": {
+      "text": "휴식 중에는 세트를 체크할 수 없어요. 먼저 휴식을 건너뛰세요.",
+      "scope": "phone",
+      "context": "Toast when a set is checked while its rest is still running"
+    },
     "workout_complete_save_failed": {
       "text": "세트 완료 저장 실패 · 세션은 유지 중",
       "scope": "phone",
@@ -4968,11 +4973,6 @@
     },
     "result_same_as_last": {
       "text": "지난번과 같음",
-      "scope": "phone",
-      "context": "Finished workout results"
-    },
-    "result_sets_weighted": {
-      "text": "환산 세트",
       "scope": "phone",
       "context": "Finished workout results"
     },

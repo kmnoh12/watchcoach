@@ -135,10 +135,20 @@ internal class ProgressionPlanStore(private val context: Context) {
 
     fun logs(snapshot: WorkoutSnapshot, day: Long, analyses: Map<String, SetAnalysisUi> = emptyMap()): List<ExerciseLog> = synchronized(lock) {
         val metadata = prefs.getString("session:${snapshot.sessionId}", null)?.let(::JSONArray)
+        // Sets added during the workout have no row of their own; the body weighed the same for them.
+        val bodyWeight = metadata?.let { array -> (0 until array.length()).map { array.getJSONObject(it) }
+            .firstOrNull { !it.isNull("bodyWeight") }?.getDouble("bodyWeight") }
+        val rowsBySet = buildMap {
+            if (metadata != null && snapshot.plannedSets.isNotEmpty()) {
+                for (index in 0 until metadata.length()) {
+                    val row = metadata.getJSONObject(index)
+                    putIfAbsent(row.optString("sessionSetId"), row)
+                }
+            }
+        }
         snapshot.plannedSets.groupBy { it.exerciseIndex }.map { (index, sets) ->
             ExerciseLog(sets.first().exerciseId, day, sets.sortedBy { it.setIndex }.map { set ->
-                val row = metadata?.let { array -> (0 until array.length()).map { array.getJSONObject(it) }
-                    .firstOrNull { it.optString("sessionSetId") == set.setId } }
+                val row = rowsBySet[set.setId]
                 val analysis = analyses[SetIdentity.key(set.exerciseId, set.setIndex, set.setId, set.attemptId)]
                 // Matches the analyzer's existing adoption threshold; explicit manual input always wins.
                 val eligible = set.repSource != SetRepSource.ESTIMATED &&
@@ -146,7 +156,7 @@ internal class ProgressionPlanStore(private val context: Context) {
                 LoggedSet(set.weightKg, set.performedReps ?: 0, set.targetReps, set.setType == "WARMUP", set.completed,
                     set.performedReps != null, row?.getString("position")?.substringBefore(":")?.let { "$it:${set.setType}:${set.gripType}" }.orEmpty(),
                     maxOf(row?.optInt("upper") ?: 0, ProgressionDefaults.upper(set.pattern) ?: 10, set.targetReps),
-                    row?.let { if (it.isNull("bodyWeight")) null else it.getDouble("bodyWeight") }, progressionLoad(set.exerciseId, set.exerciseName, set.pattern, set.equipment, sets.map { it.weightKg }), eligible, set.completedDurationMs, set.durationSeconds, set.targetDurationSeconds)
+                    row?.takeUnless { it.isNull("bodyWeight") }?.getDouble("bodyWeight") ?: bodyWeight, progressionLoad(set.exerciseId, set.exerciseName, set.pattern, set.equipment, sets.map { it.weightKg }), eligible, set.completedDurationMs, set.durationSeconds, set.targetDurationSeconds)
             }, snapshot.sessionId, snapshot.startedAtMs, snapshot.routineId, index, sets.first().equipment)
         }
     }

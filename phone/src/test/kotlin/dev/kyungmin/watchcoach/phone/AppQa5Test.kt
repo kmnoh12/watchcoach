@@ -153,9 +153,11 @@ class AppQa5Test {
             routines(activity)[2] = routine.copy(lastPerformedEpochDay = newer.toEpochDay())
 
             fun delete(sessionId: String, day: LocalDate) {
-                val removed = mutableMapOf<String, MutableSet<Long>>()
-                assertTrue(call(activity, "deleteRecordNow", WorkoutRecord(day.toString(), routine.name, 40, 1, 100.0, sessionId), removed) as Boolean)
-                call(activity, "afterRecordsDeleted", removed)
+                val record = WorkoutRecord(day.toString(), routine.name, 40, 1, 100.0, sessionId)
+                val outcome = requireNotNull(call(activity, "deleteRecordsNow", listOf(record), null))
+                fun field(name: String) = outcome.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(outcome)
+                assertEquals(0, field("failed"))
+                call(activity, "afterRecordsDeleted", field("days"))
             }
             delete("new", newer)
             assertEquals(older.toEpochDay(), routines(activity)[2].lastPerformedEpochDay)

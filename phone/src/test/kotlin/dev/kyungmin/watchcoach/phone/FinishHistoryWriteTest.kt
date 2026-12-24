@@ -75,4 +75,51 @@ class FinishHistoryWriteTest {
         FinishedWorkoutStore(app).finish(snapshot(), "운동", 10)
         assertEquals(6, history.size)
     }
+    @Test fun bulkDeleteJournalsTheWholeSelectionAndRetriesARefusedProjection() {
+        val store = FinishedWorkoutStore(app)
+        listOf("a", "b", "keep").forEach { store.finish(snapshot(it), "운동", 10) }
+        val storage = Counting(app, failing = 1)
+        assertFalse(FinishedWorkoutStore(storage.context).deleteAll(mapOf("a" to true, "b" to false)))
+        assertFalse(store.has("a"))
+        assertFalse(store.has("b"))
+        assertTrue(store.has("keep"))
+        assertTrue(store.hasInterrupted())
+        assertEquals(setOf("a"), store.pendingDeletions())
+        store.replay()
+        store.replay()
+        assertEquals(setOf("keep"), WorkoutLogStore(app).load().map { it.sessionId }.toSet())
+        assertEquals(setOf("keep"), history.map { it.sessionId }.toSet())
+        assertFalse(store.hasInterrupted())
+    }
+
+    @Test fun aRefusedDeleteJournalCannotStartCleaningHealthData() {
+        val store = FinishedWorkoutStore(app)
+        store.finish(snapshot(), "운동", 10)
+        val real = app.getSharedPreferences("finished-workouts", Context.MODE_PRIVATE)
+        var fail = true
+        val wrapped = object : ContextWrapper(app) {
+            override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences {
+                if (name != "finished-workouts") return super.getSharedPreferences(name, mode)
+                return object : SharedPreferences by real {
+                    override fun edit(): SharedPreferences.Editor {
+                        val inner = real.edit()
+                        return object : SharedPreferences.Editor by inner {
+                            override fun commit(): Boolean {
+                                val saved = inner.commit()
+                                if (!fail) return saved
+                                fail = false
+                                return false // shared memory saw the change before the disk error
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assertFalse(FinishedWorkoutStore(wrapped).delete("one", withData = true))
+        assertTrue(store.has("one"))
+        assertFalse(store.wasDeleted("one"))
+        assertTrue(store.pendingDeletions().isEmpty())
+        assertEquals(listOf("one"), WorkoutLogStore(app).load().map { it.sessionId })
+    }
+
 }
