@@ -99,6 +99,9 @@ object BodyLoad {
      */
     fun partWeights(body: String, pattern: String, exerciseId: String = ""): Map<String, Double> {
         val reference = referencePartWeights(body, pattern, exerciseId)
+        // Pulling down also draws the shoulder blades down and together. Hanging free, the lower back braces the body as well.
+        if (body == "등" && pattern == "vertical_pull") return reference + ("중앙승모" to 0.4) +
+            if (exerciseId in HANGING_PULLS) mapOf("기립근" to 0.2) else emptyMap()
         return when (exerciseId) {
             "farmers_carry" -> reference + mapOf("상부승모" to 0.6, "코어" to 0.4)
             "rack_pull" -> reference + mapOf("상부승모" to 0.6, "중앙승모" to 0.5)
@@ -116,6 +119,8 @@ object BodyLoad {
             else -> reference
         }
     }
+
+    private val HANGING_PULLS = setOf("pull_up", "chin_up", "neutral_grip_pull_up", "weighted_pull_up", "assisted_pull_up", "assisted_chin_up")
 
     private val cleanWeights = mapOf("둔근" to 0.5, "대퇴사두" to 0.5, "햄스트링" to 0.4,
         "기립근" to 0.5, "상부승모" to 0.5, "전면어깨" to 0.4, "코어" to 0.4)
@@ -164,7 +169,7 @@ object BodyLoad {
             else -> emptyMap()
         }
         // Chest presses also load the front shoulder, incline ones the most, decline ones the least.
-        // Lats and teres major work together in every pull. Pulldowns and pull-ups leave the trapezius out; rows add its middle and
+        // Lats and teres major work together in every pull. Pulldowns and pull-ups get the middle and lower trapezius in [partWeights] only; rows add it and
         // the rear shoulder clearly and its upper part a little. Hinges are lower-back work that also drives the legs.
         "등" -> when (pattern) {
             "hinge" -> when (exerciseId) {

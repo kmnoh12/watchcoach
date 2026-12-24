@@ -118,7 +118,10 @@ class MuscleTargetsAssetTest {
             val parts = fatigueWeights(e)
             assertEquals(e.id, 1.0, parts.getValue("광배근"), 0.0)
             assertEquals(e.id, 0.9, parts.getValue("대원근"), 0.0)
-            assertTrue(e.id, "상부승모" !in parts && "중앙승모" !in parts)
+            assertEquals(e.id, 0.4, parts.getValue("중앙승모"), 0.0)
+            assertTrue(e.id, "상부승모" !in parts)
+            // Only the pulls done hanging free brace the lower back.
+            assertEquals(e.id, "pull_up" in e.id || "chin_up" in e.id, "기립근" in parts)
         }
         for (e in rows) {
             val parts = fatigueWeights(e)
