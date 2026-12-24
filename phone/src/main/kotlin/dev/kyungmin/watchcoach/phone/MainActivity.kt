@@ -2401,6 +2401,9 @@ class MainActivity : ComponentActivity() {
         // edit would save the older screen state over it instead of being refused.
         val clockSnapshot = if (activeWorkout === workout) SessionStore(this).loadActive().getOrNull()?.takeIf { it.sessionId == workout.sessionId } else null
         val clockRemaining = clockSnapshot?.let { dev.kyungmin.watchcoach.core.SetClock.remainingMs(it, clockNow, ManualAutoFinishSetting.isEnabled(this)) }
+        // Read through a separate store for the same reason as the clock: the number a row is drawn with is what its
+        // check mark sends, and drawing must not mark a newer commit as already seen by this screen's own store.
+        val revisionStore = if (activeWorkout === workout) SessionStore(this) else null
         return WorkoutUiModel(
             routineName = workout.routine.name,
             isPreview = activeWorkout !== workout,
@@ -2466,6 +2469,7 @@ class MainActivity : ComponentActivity() {
                             label = routineExercise.sets.workSetLabel(setIndex),
                             weightText = formatActiveWeight(set.weightKg, usesPounds(workout, routineExercise.exercise.id)),
                             hold = routineExercise.exercise.kind == ExerciseKind.HOLD,
+                            expectedRevision = revisionStore?.manualSetRevision(workout.sessionId, set.setId, set.attemptId)?.getOrNull(),
                             reps = if (routineExercise.exercise.kind == ExerciseKind.HOLD) { if (set.completed) set.durationSeconds else set.targetDurationSeconds ?: 30 } else if (set.completed) set.performedReps else set.targetReps,
                             completed = set.completed,
                             estimated = set.repSource == SetRepSource.ESTIMATED,
@@ -2719,7 +2723,7 @@ class MainActivity : ComponentActivity() {
             refreshActiveSession()
         }
 
-        override fun onToggleSet(exerciseIndex: Int, setIndex: Int) {
+        override fun onToggleSet(exerciseIndex: Int, setIndex: Int, expectedRevision: Long?) {
             val workout = workout() ?: return
             if (!savePendingWorkoutEdit(workout)) return
             val routineExercise = exercise(exerciseIndex) ?: return
@@ -2734,13 +2738,13 @@ class MainActivity : ComponentActivity() {
                         val startedExercise = startedWorkout.routine.exercises
                             .getOrNull(startedWorkout.exerciseIndex) ?: return@startWorkout
                         val startedSet = startedExercise.sets.getOrNull(setIndex) ?: return@startWorkout
-                        requestSetCompletion(startedWorkout, startedExercise, setIndex, startedSet)
+                        requestSetCompletion(startedWorkout, startedExercise, setIndex, startedSet, expectedRevision)
                     }
                     return
                 }
                 // Checking the first set off during the countdown means it is done: no need to wait the countdown out.
                 if (sessionStore.loadActive().getOrNull()?.let(StartCountdown::isRunning) == true) onSkipRest()
-                requestSetCompletion(workout, routineExercise, setIndex, plannedSet)
+                requestSetCompletion(workout, routineExercise, setIndex, plannedSet, expectedRevision)
             } else {
                 beginWorkoutEdit(workout)
                 renewInterruptedAttempt(workout)
@@ -3048,9 +3052,12 @@ class MainActivity : ComponentActivity() {
         return LocaleFormat.localizeDecimalString((if (usePounds) WeightUnit.LB else WeightUnit.KG).text(weightKg), LocaleFormat.activeLocale(this))
     }
 
-    private fun requestSetCompletion(workout: ActiveWorkout, exercise: RoutineExercise, setIndex: Int, set: PlannedSet) {
+    private fun requestSetCompletion(workout: ActiveWorkout, exercise: RoutineExercise, setIndex: Int, set: PlannedSet,
+                                     screenRevision: Long? = null) {
         if (exercise.exercise.kind == ExerciseKind.HOLD && workout.paused) return
-        val revision = sessionStore.manualSetRevision(workout.sessionId, set.setId, set.attemptId).getOrNull() ?: return
+        // The row carries the conflict number from when it was drawn; a check on an older drawing is refused rather than
+        // landing on whatever the row has become behind the screen (for one-arm, that could finish both sides at once).
+        val revision = screenRevision ?: sessionStore.manualSetRevision(workout.sessionId, set.setId, set.attemptId).getOrNull() ?: return
         // Tapping the phone check mark manually completes the set with the row's rep count (or the watch-side count
         // when finishing the other arm of a unilateral set).
         val count = if (exercise.exercise.kind == ExerciseKind.HOLD) 0 else set.unilateral?.takeIf { it.stage == dev.kyungmin.watchcoach.core.UnilateralStage.OTHER_SIDE_WORKING }?.watchReps ?: set.targetReps
