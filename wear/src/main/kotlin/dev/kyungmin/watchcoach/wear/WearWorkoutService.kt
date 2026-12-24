@@ -901,7 +901,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             if (profile.compatibility.recipe != dev.kyungmin.watchcoach.core.ExerciseMeasurementContracts.resolve(intent.getStringExtra("exerciseId").orEmpty()).recipe)
                 return "PATTERN_NOT_READY"
         }
-        if (!sideHold && pendingCompletion != null && incoming == sessionId && (type in setOf("START", "SET") || (type == "SYNC" && intent.getStringExtra("syncPhase") == "WORKING"))) return "WAITING_COMPLETION"
+        val pendingSession = pendingCompletion?.let(WearSync::parse)?.getOrNull(1).orEmpty()
+        if (!sideHold && pendingCompletion != null && pendingSession == sessionId && incoming == sessionId && (type in setOf("START", "SET") || (type == "SYNC" && intent.getStringExtra("syncPhase") == "WORKING"))) return "WAITING_COMPLETION"
         if (!sideHold && manualOutbox.latest(sessionId, setId, attemptId)?.ack == null &&
             manualOutbox.latest(sessionId, setId, attemptId) != null && incoming == sessionId && sameSet(intent) &&
             (type in setOf("START", "SET", "RESUME") || (type == "SYNC" && intent.getStringExtra("syncPhase") == "WORKING"))) return "WAITING_COMPLETION"

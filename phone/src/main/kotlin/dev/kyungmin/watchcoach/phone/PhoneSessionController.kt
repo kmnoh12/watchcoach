@@ -207,6 +207,13 @@ class PhoneSessionController(private val store: SessionStore, private val send: 
             send(WearSync.PATH_SET_ACK, WearSync.setAck(event.sessionId, event.exerciseId, event.setIndex, completionId, event.setId, event.attemptId))
             return@runCatching null
         }
+        val active = store.loadActive().getOrThrow()
+        if (completionId != null && (active == null || active.sessionId != event.sessionId)) {
+            // A count for a session this phone does not have cannot be stored here; answering stops the watch resending it,
+            // and any workout the phone does have stays as it is.
+            send(WearSync.PATH_SET_ACK, WearSync.setAck(event.sessionId, event.exerciseId, event.setIndex, completionId, event.setId, event.attemptId))
+            return@runCatching null
+        }
         Log.i("WatchCoachEvent", WatchCoachEventTrace.format(WatchCoachEventMarker.SET_COMPLETE_RECEIVED, event.sessionId, event.exerciseId, event.setIndex))
         val result = store.completeWatchSet(event, nowMs, completionId).getOrThrow()
         if (result is SetCompletionResult.Applied) {
