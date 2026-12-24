@@ -148,7 +148,8 @@ private class TwoDevices(private val seed: Int) {
     private var linked = true
     private var good = false
     private val toWatchPaths = setOf(WearSync.PATH_COMMAND, WearSync.PATH_SET_ACK, WearSync.PATH_MANUAL_ACK, WearSync.PATH_WORKOUT_OFFER, WearSync.PATH_WORKOUT_CONTROL_ACK,
-        WearSync.PATH_HEARTBEAT, WearSync.PATH_SET_RECORD, WearSync.PATH_PATTERN_PROFILE, WearSync.PATH_ACK_V3, WearSync.PATH_CLOCK_REQUEST, "/watchcoach/watch/overview")
+        WearSync.PATH_HEARTBEAT, WearSync.PATH_SET_RECORD, WearSync.PATH_PATTERN_PROFILE, WearSync.PATH_ACK_V3, WearSync.PATH_CLOCK_REQUEST, "/watchcoach/watch/overview",
+        WearSync.PATH_PLAN, WearSync.PATH_AWAY_ACK)
 
     private val fromThreads = java.util.concurrent.ConcurrentLinkedQueue<Pair<String, String>>()   // crash reports and the like
 
@@ -157,6 +158,7 @@ private class TwoDevices(private val seed: Int) {
         val toWatch = path in toWatchPaths || path == WearSync.PATH_PAIR && payload.contains("phone")
         val fields = if (path == WearSync.PATH_LIVE) WearSync.parse(payload) else emptyList()
         if (fields.getOrNull(9) == "SET_COMPLETE") measured(fields)
+        if (path == WearSync.PATH_AWAY) doneAway(AwayReport.decode(payload))
         val quiet = path in setOf(WearSync.PATH_STATE, WearSync.PATH_HEARTBEAT) || path == WearSync.PATH_LIVE && fields.getOrNull(9) != "SET_COMPLETE"
         val lost = !linked || !good && random.nextInt(100) < 20
         if (!quiet) note("  ${if (toWatch) "phone>" else "watch>"} ${path.removePrefix("/watchcoach/")} ${payload.take(150)}${if (lost) "  LOST" else ""}")
@@ -309,6 +311,20 @@ private class TwoDevices(private val seed: Int) {
             counted[attempt] = set to fields[5].toInt()
     }
 
+    /** Sets the watch did alone: each must be in the phone's workout in the end, with its count unless somebody chose another. */
+    private fun doneAway(report: AwayReport) {
+        val snapshot = saved()?.takeIf { it.sessionId == report.sessionId } ?: return
+        report.entries.forEach { entry ->
+            if (entry is AwayEntry.Edit) { correcting = true; return@forEach }
+            val done = entry as AwayEntry.Done
+            if (!awayKnown.add(done.id)) return@forEach
+            val set = snapshot.plannedSets.firstOrNull { it.setId == done.setId } ?: return@forEach
+            if (!set.completed) away[done.setId] = done.reps else if (set.repSource == SetRepSource.ESTIMATED) correcting = true
+        }
+    }
+    private val awayKnown = mutableSetOf<String>()
+    private val away = mutableMapOf<String, Int?>()                          // set the watch finished alone -> reps
+
     private fun reachable(snapshot: WorkoutSnapshot): Set<String> {
         val ids = linkedSetOf<String>(); var plan = snapshot
         while (true) {
@@ -381,6 +397,11 @@ private class TwoDevices(private val seed: Int) {
             if (reps == null || set.attemptId != attempt || reps != of.second && !correcting)
                 throw Broken("COUNT LOST: watch counted ${of.second} for ${of.first.take(3)}/${attempt.take(3)}, phone has ${short(set)} ${set.completed} ${set.performedReps}")
         }
+        if (snapshot != null) away.forEach { (id, reps) ->
+            val set = snapshot.plannedSets.firstOrNull { it.setId == id } ?: return@forEach   // deleted on the phone
+            if (!set.completed || set.performedReps != reps && !correcting) throw Broken("AWAY SET LOST: $id done alone with $reps, phone has ${set.completed} ${set.performedReps}")
+        }
+        away.clear()
         counted.clear(); correcting = false
         good = false
     }
@@ -401,7 +422,7 @@ private class TwoDevices(private val seed: Int) {
     }
 
     /** A phone action on one set forgets what was expected of it. */
-    private fun forget(setId: String?) { done.remove(setId); counted.entries.removeAll { it.value.first == setId } }
+    private fun forget(setId: String?) { done.remove(setId); away.remove(setId); counted.entries.removeAll { it.value.first == setId } }
 
     private fun watchCommand(command: String, more: Intent.() -> Unit = {}) {
         val service = watch ?: return
