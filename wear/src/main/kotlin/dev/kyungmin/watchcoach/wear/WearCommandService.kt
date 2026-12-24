@@ -56,6 +56,7 @@ class WearCommandService : WearableListenerService() {
     override fun onPeerConnected(peer: com.google.android.gms.wearable.Node) {
         super.onPeerConnected(peer)
         dev.kyungmin.watchcoach.updates.OtaCoordinator.get(this).recover()
+        askPhoneTime()
         if (hasPendingWorkout()) dispatchCommand("REST_LINK_READY", emptyList())
     }
 
@@ -104,6 +105,11 @@ class WearCommandService : WearableListenerService() {
                 .putExtra(WearWorkoutService.EXTRA_COMMAND, "CALIBRATION_CAMERA_STATE").putExtra("payload", payload))
             return
         }
+        if (path == dev.kyungmin.watchcoach.core.WallClockProbe.PATH_REPLY) {
+            PhoneClock(this).accept(payload)
+            return
+        }
+        if (path == WearSync.PATH_HEARTBEAT || path == WearSync.PATH_PAIR) askPhoneTime()
         if (path == WearSync.PATH_CLOCK_REQUEST) {
             val reply = runCatching {
                 val request = WireCodec.decode(payload)
@@ -221,7 +227,22 @@ class WearCommandService : WearableListenerService() {
         }.start()
     }
 
+    /** On connect and now and then while the phone sends its signal; an older phone never answers. */
+    private fun askPhoneTime() {
+        if (!PhoneClock(this).shouldAsk()) return
+        val path = dev.kyungmin.watchcoach.core.WallClockProbe.PATH_REQUEST
+        Thread {
+            runCatching { Tasks.await(Wearable.getNodeClient(this).connectedNodes, 2, TimeUnit.SECONDS).forEach { node ->
+                // Stamped here, so finding the phone is not counted as part of the trip.
+                val request = dev.kyungmin.watchcoach.core.WallClockProbe.request(android.os.SystemClock.elapsedRealtime())
+                Tasks.await(Wearable.getMessageClient(this).sendMessage(node.id, path, request.toByteArray()), 2, TimeUnit.SECONDS)
+            } }
+            emulatorBridge?.send(path, dev.kyungmin.watchcoach.core.WallClockProbe.request(android.os.SystemClock.elapsedRealtime()))
+        }.start()
+    }
+
     private fun dispatchCommand(type: String, fields: List<String>) {
+        val clock = PhoneClock(this)
         val intent = Intent(this, WearWorkoutService::class.java).apply {
             putExtra(WearWorkoutService.EXTRA_COMMAND, type)
             if (type == "CAPTURE_ACK") {
@@ -234,7 +255,7 @@ class WearCommandService : WearableListenerService() {
                 putExtra("targetReps", fields.getOrNull(6)?.toIntOrNull() ?: 10)
                 putExtra("weightKg", fields.getOrNull(7)?.toDoubleOrNull() ?: Double.NaN)
                 putExtra("restSeconds", fields.getOrNull(8)?.toIntOrNull() ?: 60)
-                putExtra("restEndAtMs", fields.getOrNull(9)?.toLongOrNull() ?: 0L)
+                putExtra("restEndAtMs", clock.toWatch(fields.getOrNull(9)?.toLongOrNull() ?: 0L))
                 putExtra("commandRevision", fields.getOrNull(10)?.toLongOrNull() ?: 0L)
                 putExtra("syncPhase", fields.getOrNull(11).orEmpty())
                 putExtra("pausedRestRemainingMs", fields.getOrNull(12)?.toLongOrNull() ?: 0L)
@@ -248,12 +269,16 @@ class WearCommandService : WearableListenerService() {
                 putExtra("startDirectionSnapshot", fields.getOrNull(20).orEmpty())
                 putExtra("tempoSettings", fields.getOrNull(21).orEmpty())
                 putExtra("unilateralProgress", fields.getOrNull(24).orEmpty())
-                putExtra("setClockValue", fields.getOrNull(25)?.toLongOrNull() ?: -1L)
+                // Running clocks are moments (the phone's); paused ones are durations.
+                val running = fields.getOrNull(27) != "true"
+                val setClock = fields.getOrNull(25)?.toLongOrNull() ?: -1L
+                putExtra("setClockValue", if (running) clock.toWatch(setClock) else setClock)
                 putExtra("setClockTotal", fields.getOrNull(26)?.toLongOrNull() ?: 1L)
                 putExtra("setClockPaused", fields.getOrNull(27) == "true")
                 putExtra("holdExercise", fields.getOrNull(28) == "HOLD")
                 putExtra("holdTargetSeconds", fields.getOrNull(29)?.toIntOrNull() ?: 30)
-                putExtra("holdClockValue", fields.getOrNull(30)?.toLongOrNull() ?: -1L)
+                val holdClock = fields.getOrNull(30)?.toLongOrNull() ?: -1L
+                putExtra("holdClockValue", if (running) clock.toWatch(holdClock) else holdClock)
                 WearSync.repAdjustment(fields)?.let { putExtra("repAdjustment", it) }
                 WearSync.lastSetReps(fields)?.let { putExtra("lastSetReps", it) }
                 WearSync.lastSetWeight(fields)?.let { putExtra("lastSetWeight", it) }

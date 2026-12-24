@@ -530,6 +530,17 @@ class PhoneWearListenerService : WearableListenerService() {
         PersonalizationSetting.deliver(this, path, payload)
     }
 
+    /** Answered at once, off the listener thread: the watch measures how far the two wall clocks differ. */
+    private fun sendWallClock(reply: String) {
+        val path = dev.kyungmin.watchcoach.core.WallClockProbe.PATH_REPLY
+        emulatorBridge?.send(path, reply)
+        Thread {
+            runCatching { com.google.android.gms.tasks.Tasks.await(com.google.android.gms.wearable.Wearable.getNodeClient(this).connectedNodes, 2, java.util.concurrent.TimeUnit.SECONDS).forEach { node ->
+                com.google.android.gms.tasks.Tasks.await(com.google.android.gms.wearable.Wearable.getMessageClient(this).sendMessage(node.id, path, reply.toByteArray()), 2, java.util.concurrent.TimeUnit.SECONDS)
+            } }
+        }.start()
+    }
+
     private fun finishAck(manifest: dev.kyungmin.watchcoach.core.WireEnvelope) {
         val captureId = manifest.payload[WirePayloadKeys.CAPTURE_ID].orEmpty()
         prefs.edit().putBoolean("capture:$captureId:acked", true).commit()
@@ -656,6 +667,10 @@ class PhoneWearListenerService : WearableListenerService() {
                 PhoneWorkoutService.retryPending(this)
                 sendBroadcast(Intent(ACTION_PAIR).setPackage(packageName).putExtra("payload", payload))
                 runCatching { syncPersonalProfiles() }.onFailure { Log.w(EVENT_TAG, "personal profile transfer retained", it) }
+            }
+            dev.kyungmin.watchcoach.core.WallClockProbe.PATH_REQUEST -> {
+                val reply = dev.kyungmin.watchcoach.core.WallClockProbe.reply(payload, System.currentTimeMillis()) ?: return
+                sendWallClock(reply)
             }
             WearSync.PATH_WATCH_UI_READY -> {
                 recoverCachedAssets()

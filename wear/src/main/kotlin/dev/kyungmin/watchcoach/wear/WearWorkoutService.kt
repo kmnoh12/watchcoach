@@ -2576,10 +2576,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         if (!wasCalibration) noteDone(typed ?: (reps + repAdjustment).coerceIn(0, 9_999), true, weightKg)
         if (typed != null) check(checkpoint()) { "Raw capture must be preserved before manual completion" }
         else if (!wasCalibration) {
-            pendingCompletion = WearSync.liveState(sessionId, exerciseId, exerciseName, setIndex, reps, targetReps,
+            pendingCompletion = PhoneClock(this).liveToPhone(WearSync.liveState(sessionId, exerciseId, exerciseName, setIndex, reps, targetReps,
                 weightKg, heartRate, "SET_COMPLETE", false, restEndAtMs, captureSampleCount, trackingProfile.id,
                 trackingProfile.calibrationProfileVersion != null, UUID.randomUUID().toString(), setId, attemptId,
-                firstSideDurationMs = if (hadFirstSideClock && setId.isNotBlank()) firstSideActiveMs else null)
+                firstSideDurationMs = if (hadFirstSideClock && setId.isNotBlank()) firstSideActiveMs else null))
             if (!checkpoint()) {
                 pendingCompletion = null
                 throw java.io.IOException("Completion checkpoint failed; raw capture retained")
@@ -2782,7 +2782,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             trackingProfile.calibrationProfileVersion != null,
             setId = setId, attemptId = attemptId,
             measuredReps = reps.takeIf { it != reportedReps },
-        )
+        ).let(PhoneClock(this)::liveToPhone)
         val state = WearSync.state(sessionId, exerciseId, setIndex, reportedReps, heartRate, recording)
         if (restTelemetry) sendRestTelemetry(live, state, periodicRest, critical)
         else {
@@ -2955,6 +2955,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                     "watchClockId" to epoch.id,
                     "watchDeviceId" to epoch.deviceId,
                     "watchEpochVerified" to epoch.verified.toString(),
+                    // Watch wall clock minus the phone's, and the round trip it came from; blank when unmeasured.
+                    "wallClockOffsetMs" to PhoneClock(this).current()?.offsetMs?.toString().orEmpty(),
+                    "wallClockRttMs" to PhoneClock(this).current()?.roundTripMs?.toString().orEmpty(),
                     "patternShadowCommandId" to patternShadowCommandId,
                     "patternShadowSnapshot" to frozenShadow?.runtime?.let { Base64.getEncoder().encodeToString(dev.kyungmin.watchcoach.core.PatternRuntimeCodec.encode(it)) }.orEmpty(),
                     "patternShadowUsed" to shadowUseConfirmed.toString(),
