@@ -41,7 +41,8 @@ stage.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 const EX = params.get("ex");
 let forceFrame = true, nextRepFrame = null;
-let limitRepFps = params.get("fps") === "60";
+// The phone viewer caps its automatic motion at 60 fps. ?fps=off is the escape hatch for debugging.
+let limitRepFps = params.get("fps") !== "off";
 window.setRepFpsCap = enabled => {
   limitRepFps = enabled === true;
   nextRepFrame = null;
@@ -2756,9 +2757,10 @@ function drawViewer(updateControls = true) {
 }
 
 const REP_FRAME_INTERVAL = 1000/60;
+const REP_FRAME_JITTER_MS = 4; // a 60 Hz WebView frame can arrive a few ms early; do not throw it away
 function repFrameDue(now) {
   // Carry the deadline forward on the original clock to avoid drifting to 48 or 45 fps.
-  const sample = now + .1; // rAF timestamp rounding tolerance, in milliseconds
+  const sample = now + REP_FRAME_JITTER_MS;
   if (nextRepFrame === null) {
     nextRepFrame = now + REP_FRAME_INTERVAL;
     return true;
@@ -2767,13 +2769,21 @@ function repFrameDue(now) {
   nextRepFrame += REP_FRAME_INTERVAL * (1 + Math.floor((sample-nextRepFrame)/REP_FRAME_INTERVAL));
   return true;
 }
+function frameAllowed(now, immediate) {
+  if (!limitRepFps) return true;
+  if (immediate) {
+    nextRepFrame = now + REP_FRAME_INTERVAL;
+    return true;
+  }
+  return repFrameDue(now);
+}
 renderer.domElement.addEventListener("webglcontextrestored", () => { forceFrame = true; });
+// A touch begins turning the camera on the very next frame instead of waiting for the cadence deadline.
+renderer.domElement.addEventListener("pointerdown", () => { forceFrame = true; }, { passive: true });
 renderer.setAnimationLoop(now => {
   if (!window.__ready || !hasSize) return;
-  const cameraMoved = controls.update();
-  const interactive = forceFrame || cameraMoved || transition || pendingExercise?.model || shown.some(m => m.loadRig?.moving);
-  if (limitRepFps && anim && !interactive && !repFrameDue(now)) return;
-  if (interactive) nextRepFrame = null;
+  controls.update();
+  if (!frameAllowed(now, forceFrame)) return;
   if (pausedAt === null) advanceViewer(viewerTime(now));
   drawViewer(false);
   forceFrame = false;
