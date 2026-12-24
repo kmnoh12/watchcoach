@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -89,7 +91,9 @@ class RoutineDetailActions(
 )
 
 /** Larger system text needs taller rows, or the second line is cut. */
-private fun rowScale(fontScale: Float) = fontScale.coerceIn(1f, 1.35f)
+private fun rowScale(fontScale: Float, korean: Boolean) =
+    // Above 1.5 the name and the sets line both wrap; the longer languages need one line more.
+    if (fontScale > 1.5f) fontScale.coerceAtMost(2f) * if (korean) 1.1f else 1.25f else fontScale.coerceIn(1f, 1.35f)
 private val RowHeight = 66.dp
 private val RowStride = 74.dp
 /** Middle of the gap between two pictures, measured from the top of the lower row. */
@@ -124,7 +128,8 @@ fun RoutineDetailScreen(
     var draggedKey by remember { mutableStateOf<Int?>(null) }
     var dragOffset by remember { mutableFloatStateOf(0f) }
     var moved by remember { mutableStateOf(false) }
-    val rowStride = RowStride * rowScale(LocalDensity.current.fontScale)
+    val rowHeight = RowHeight * rowScale(LocalDensity.current.fontScale, dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(androidx.compose.ui.platform.LocalContext.current))
+    val rowStride = RowStride * rowScale(LocalDensity.current.fontScale, dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(androidx.compose.ui.platform.LocalContext.current))
     val stridePx = with(LocalDensity.current) { rowStride.toPx() }
     val haptic = LocalHapticFeedback.current
 
@@ -135,7 +140,7 @@ fun RoutineDetailScreen(
         ) {
             item(key = "top") {
                 Column {
-                    Row(Modifier.fillMaxWidth().height(58.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 58.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(54.dp, 58.dp).pressable { if (settingSupersets) settingSupersets = false else actions.back() }, contentAlignment = Alignment.Center) {
                             KIcon(KIcon.Back, KColors.White, size = 28.dp, contentDescription = stringResource(R.string.cd_back))
                         }
@@ -202,7 +207,7 @@ fun RoutineDetailScreen(
                         .graphicsLayer { if (dragging) translationY = dragOffset }
                         .scale(lift)
                         .alpha(if (dragging) 0.85f else 1f)
-                        .drawBehind { if (!dragging) drawSupersetPanel(linkedAbove, linkedBelow) }
+                        .drawBehind { if (!dragging) drawSupersetPanel(linkedAbove, linkedBelow, rowHeight) }
                         .drawBehind { if (!dragging && !linkedBelow) drawLine(KColors.Hairline, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 1f) },
                 ) {
                     ExerciseRow(
@@ -317,11 +322,11 @@ private fun Chain(linked: Boolean, description: String, modifier: Modifier, onTa
 }
 
 /** One panel behind the rows of a superset: square where it runs on to the next row. */
-private fun DrawScope.drawSupersetPanel(linkedAbove: Boolean, linkedBelow: Boolean) {
+private fun DrawScope.drawSupersetPanel(linkedAbove: Boolean, linkedBelow: Boolean, rowHeight: Dp) {
     if (!linkedAbove && !linkedBelow) return
     val radius = 10.dp.toPx()
     val top = if (linkedAbove) -radius else 0f
-    val bottom = if (linkedBelow) size.height + radius else (RowHeight * rowScale(fontScale)).toPx()
+    val bottom = if (linkedBelow) size.height + radius else rowHeight.toPx()
     clipRect(top = 0f, bottom = size.height, left = 0f, right = size.width) {
         drawRoundRect(if (KTheme.palette.isDark) KColors.Surface else KColors.SurfaceRaised, Offset(0f, top), Size(size.width, bottom - top), CornerRadius(radius))
     }
@@ -339,7 +344,7 @@ private fun ExerciseRow(
     Row(
         modifier
             .fillMaxWidth()
-            .height(RowHeight * rowScale(LocalDensity.current.fontScale))
+            .height(RowHeight * rowScale(LocalDensity.current.fontScale, dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(androidx.compose.ui.platform.LocalContext.current)))
             .pressable(onOpen)
             // Large text gives up the inner margin so both lines under the name fit.
             .padding(horizontal = 4.dp, vertical = if (LocalDensity.current.fontScale > 1.15f) 0.dp else 4.dp),
@@ -352,14 +357,15 @@ private fun ExerciseRow(
         Column(Modifier.weight(1f)) {
             // A long name takes two tighter lines; they fit the fixed row height only up to a slightly enlarged system font.
             var wrapped by remember(row.name) { mutableStateOf(false) }
-            Text(row.name, color = KColors.White, fontSize = 15.sp, lineHeight = if (wrapped) 18.sp else androidx.compose.ui.unit.TextUnit.Unspecified, fontWeight = FontWeight.Medium,
-                maxLines = if (LocalDensity.current.fontScale > 1.15f) 1 else 2, overflow = TextOverflow.Ellipsis, onTextLayout = { wrapped = it.lineCount > 1 })
+            val veryLarge = veryLargeText()
+            Text(row.name, color = KColors.White, fontSize = 15.sp, lineHeight = if (wrapped || veryLarge) 18.sp else androidx.compose.ui.unit.TextUnit.Unspecified, fontWeight = FontWeight.Medium,
+                maxLines = if (LocalDensity.current.fontScale > 1.15f && !veryLarge) 1 else 2, overflow = TextOverflow.Ellipsis, onTextLayout = { wrapped = it.lineCount > 1 })
             if (!wrapped) Spacer(Modifier.height(2.dp))
             // At a large system font the taller row has room for two tight lines, so sets and reps are not lost.
             val twoTight = LocalDensity.current.fontScale > 1.15f && LocalDensity.current.fontScale <= 1.5f
             Text(row.subtitle, color = KColors.Muted, fontSize = 12.sp,
-                lineHeight = if (twoTight) 15.sp else if (wrapped) 16.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
-                maxLines = if (twoTight) 2 else if (wrapped) 1 else longTextLines(), overflow = TextOverflow.Ellipsis)
+                lineHeight = if (twoTight || veryLarge) 15.sp else if (wrapped) 16.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
+                maxLines = if (veryLarge) 3 else if (twoTight) 2 else if (wrapped) 1 else longTextLines(), overflow = TextOverflow.Ellipsis)
         }
         if (row.doneSets != null) {
             val finished = row.plannedSets > 0 && row.doneSets >= row.plannedSets
@@ -371,12 +377,16 @@ private fun ExerciseRow(
                 modifier = Modifier.padding(end = 4.dp),
             )
         }
-        Box(Modifier.size(38.dp, 48.dp).tapClickable(onInfo), contentAlignment = Alignment.Center) {
-            KIcon(KIcon.Info, KColors.Muted, size = 20.dp, contentDescription = stringResource(R.string.cd_item_info, row.name))
+        val buttons = @Composable {
+            Box(Modifier.size(38.dp, 48.dp).tapClickable(onInfo), contentAlignment = Alignment.Center) {
+                KIcon(KIcon.Info, KColors.Muted, size = 20.dp, contentDescription = stringResource(R.string.cd_item_info, row.name))
+            }
+            Box(Modifier.size(40.dp, 48.dp).tapClickable(onMenu), contentAlignment = Alignment.Center) {
+                KIcon(KIcon.Dots, if (showHandle) KColors.Accent else KColors.Muted, size = 22.dp, contentDescription = stringResource(R.string.cd_item_menu, row.name))
+            }
         }
-        Box(Modifier.size(40.dp, 48.dp).tapClickable(onMenu), contentAlignment = Alignment.Center) {
-            KIcon(KIcon.Dots, if (showHandle) KColors.Accent else KColors.Muted, size = 22.dp, contentDescription = stringResource(R.string.cd_item_menu, row.name))
-        }
+        // Stacked at the largest fonts, so the name and the sets line get their width.
+        if (veryLargeText()) Column(horizontalAlignment = Alignment.CenterHorizontally) { buttons() } else buttons()
     }
 }
 
@@ -401,7 +411,7 @@ private fun RoutineButton(
         Row(verticalAlignment = Alignment.CenterVertically) {
             KIcon(icon, content, size = 20.dp)
             Spacer(Modifier.width(8.dp))
-            Text(text, color = content, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+            FitText(text, content, 17.sp, Modifier.weight(1f, fill = false), FontWeight.Medium, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
 }

@@ -1,12 +1,77 @@
 package dev.kyungmin.watchcoach.core
 
+import kotlin.math.abs
 import kotlin.math.acos
 import kotlin.math.sqrt
 
-/** A complete excursion of gravity away from the hanging wrist and back, never a gyro peak. */
-internal class PullUpHangReturn(private val unified: Boolean = false) {
+internal class PullUpHangReturn(
+    private val unified: Boolean = false,
+    private val recoverInitialHang: Boolean = false,
+) {
     companion object {
         const val UNIFIED_MAX_CYCLE_NS = 6_000_000_000L
+        private const val RECOVERY_DEPARTURE_NS = 3_000_000_000L
+    }
+
+    private var active = HangReturnState(unified, watchForNewHang = recoverInitialHang)
+    private var proposed: HangReturnState? = null
+    private var proposedAt = 0L
+    private var recoveryClosed = !recoverInitialHang
+    val candidateStartNs: Long? get() = active.candidateStartNs
+
+    fun reset() {
+        active = HangReturnState(unified, watchForNewHang = recoverInitialHang)
+        proposed = null
+        recoveryClosed = !recoverInitialHang
+    }
+
+    fun prime(samples: Iterable<SensorSample>) {
+        if (active.prime(samples)) {
+            proposed = null
+            recoveryClosed = true
+        }
+    }
+
+    fun add(sample: SensorSample): ProfiledMotionRepEvent? {
+        val event = active.add(sample)
+        if (recoveryClosed) return event
+        // An established return keeps its original time. Recovery never buffers or backfills counts.
+        if (event != null) {
+            proposed = null
+            recoveryClosed = true
+            return event
+        }
+        val alternate = proposed
+        if (alternate == null) {
+            proposed = active.takeReplacement()
+            proposedAt = sample.timestampNs
+            return null
+        }
+        val recovered = alternate.add(sample)
+        if (recovered != null && active.blocked &&
+            recovered.startTimestampNs - proposedAt <= RECOVERY_DEPARTURE_NS) {
+            active = alternate
+            proposed = null
+            recoveryClosed = true
+            return recovered
+        }
+        if (!alternate.anchored || sample.timestampNs - proposedAt > RECOVERY_DEPARTURE_NS &&
+            alternate.candidateStartNs == null) {
+            proposed = null
+            recoveryClosed = true
+        }
+        return null
+    }
+}
+
+/** A complete excursion of gravity away from the hanging wrist and back, never a gyro peak. */
+private class HangReturnState(
+    private val unified: Boolean,
+    private val watchForNewHang: Boolean = false,
+    private val recovered: Boolean = false,
+) {
+    companion object {
+        private const val UNIFIED_MAX_CYCLE_NS = PullUpHangReturn.UNIFIED_MAX_CYCLE_NS
         private const val WINDOW_NS = 300_000_000L
         private const val ANCHOR_SPAN_NS = 240_000_000L
         private const val MAX_GAP_NS = 150_000_000L
@@ -17,6 +82,10 @@ internal class PullUpHangReturn(private val unified: Boolean = false) {
         private const val UNIFIED_RETURN_FRACTION = 0.30
         private const val UNIFIED_RETURN_HOLD_NS = 80_000_000L
         private const val UNIFIED_MIN_REP_NS = 400_000_000L
+        private const val RECOVERED_MIN_REP_NS = 700_000_000L
+        private const val RECOVERED_EARLY_VALLEY_NS = 300_000_000L
+        private const val MAX_OLD_RETURN_DEG =
+            UNIFIED_MAX_BASE_DEG + UNIFIED_RETURN_FRACTION * (UNIFIED_MAX_HANG_DEG - UNIFIED_MAX_BASE_DEG)
         private const val UNIFIED_QUIET_RATE = 0.22
         private const val UNIFIED_QUIET_HOLD_NS = 350_000_000L
         private const val UNIFIED_DYNAMIC_MARGIN = 0.25
@@ -28,7 +97,8 @@ internal class PullUpHangReturn(private val unified: Boolean = false) {
     private val hang = DoubleArray(3)
     private val direction = DoubleArray(3)
     private var hangMagnitude = 9.81
-    private var anchored = false
+    var anchored = false
+        private set
     private var settling = false
     private var displaced = false
     private var quietSince: Long? = null
@@ -44,6 +114,13 @@ internal class PullUpHangReturn(private val unified: Boolean = false) {
     private var observed = 0
     private var speed = 0.0
     private var completed = false
+    private var initialHangWasStill = false
+    private var alternateStillSince: Long? = null
+    val blocked: Boolean get() = !settling && (displaced || returnFarFromHang)
+    private var returnFarFromHang = false
+    private var replacement: HangReturnState? = null
+
+    fun takeReplacement(): HangReturnState? = replacement.also { replacement = null }
     var candidateStartNs: Long? = null
         private set
 
@@ -55,15 +132,19 @@ internal class PullUpHangReturn(private val unified: Boolean = false) {
         settling = false
         quietSince = null
         completed = false
+        initialHangWasStill = false
+        alternateStillSince = null
+        replacement = null
+        returnFarFromHang = false
         localMin = 0.0
         candidateBase = 0.0
         candidateStartNs = null
         returnedAt = null
     }
 
-    /** Uses a still hang captured before counting as the initial gravity base (v25 only). */
-    fun prime(samples: Iterable<SensorSample>) {
-        if (!unified) return
+    /** Uses a still hang captured before counting as the initial gravity base. */
+    fun prime(samples: Iterable<SensorSample>): Boolean {
+        if (!unified) return false
         val sum = DoubleArray(3)
         var magSum = 0.0
         var count = 0
@@ -82,7 +163,9 @@ internal class PullUpHangReturn(private val unified: Boolean = false) {
             sum.copyInto(hang)
             hangMagnitude = (magSum / count).coerceIn(8.5, 11.2)
             anchored = true
+            return true
         }
+        return false
     }
 
     private fun magnitudeOf(s: SensorSample): Double = sqrt(
@@ -245,12 +328,29 @@ internal class PullUpHangReturn(private val unified: Boolean = false) {
                 direction.copyInto(hang)
                 hangMagnitude = windowMeanMagnitude()
                 anchored = true
+                initialHangWasStill = watchForNewHang && !settling && window.all(::isStill)
                 localMin = 0.0
             }
             return null
         }
         val angle = Math.toDegrees(acos(hang.indices.sumOf { hang[it] * direction[it] }.coerceIn(-1.0, 1.0)))
+        returnFarFromHang = angle > MAX_OLD_RETURN_DEG
         if (angle > UNIFIED_MAX_HANG_DEG) displaced = true
+        // A second still pose is only a proposal. Stillness alone cannot submit an event.
+        if (initialHangWasStill && !completed && angle > UNIFIED_MAX_BASE_DEG && isStill(s)) {
+            val stillSince = alternateStillSince ?: t.also { alternateStillSince = it }
+            if (t - stillSince >= ANCHOR_SPAN_NS) {
+                val alternate = HangReturnState(unified = true, recovered = true)
+                direction.copyInto(alternate.hang)
+                alternate.hangMagnitude = windowMeanMagnitude()
+                alternate.anchored = true
+                window.forEach(alternate.window::addLast)
+                replacement = alternate
+                initialHangWasStill = false
+            }
+        } else {
+            alternateStillSince = null
+        }
         if (displaced && !settling && angle <= UNIFIED_MAX_HANG_DEG) {
             quietSince = null
             if (angle < 8.0) {
@@ -268,6 +368,7 @@ internal class PullUpHangReturn(private val unified: Boolean = false) {
             else if (t - (quietSince ?: t.also { quietSince = it }) >= UNIFIED_QUIET_HOLD_NS) {
                 direction.copyInto(hang)
                 hangMagnitude = windowMeanMagnitude()
+                initialHangWasStill = false
                 settling = false
                 displaced = false
                 quietSince = null
@@ -317,14 +418,25 @@ internal class PullUpHangReturn(private val unified: Boolean = false) {
         }
         val crossing = returnedAt ?: t.also { returnedAt = it }
         if (t - crossing < UNIFIED_RETURN_HOLD_NS) return null
+        val minRepNs = if (recovered) RECOVERED_MIN_REP_NS else UNIFIED_MIN_REP_NS
+        // The replacement may put a mid-stroke valley inside the new return band.
+        if (recovered && crossing - start < minRepNs && t - crossing < RECOVERED_EARLY_VALLEY_NS) return null
         candidateStartNs = null
         returnedAt = null
         localMin = angle
         if (minOf(rising, falling) < UNIFIED_MIN_DYNAMIC_SAMPLES) return null
         if (peak - candidateBase < UNIFIED_MIN_PROMINENCE_DEG) return null
-        if (crossing - start !in UNIFIED_MIN_REP_NS..UNIFIED_MAX_CYCLE_NS || peakAt == start) return null
+        if (crossing - start !in minRepNs..UNIFIED_MAX_CYCLE_NS || peakAt == start) return null
         completed = true
         return ProfiledMotionRepEvent(start, peakAt, t, (t - start) / 1_000_000L, speed,
             Math.toRadians(peak - candidateBase), 0.0, .8)
+    }
+
+    private fun isStill(sample: SensorSample): Boolean {
+        val x = sample.gyroscopeX.toDouble()
+        val y = sample.gyroscopeY.toDouble()
+        val z = sample.gyroscopeZ.toDouble()
+        return x * x + y * y + z * z <= UNIFIED_QUIET_RATE * UNIFIED_QUIET_RATE &&
+            abs(magnitudeOf(sample) - 9.81) < 0.35
     }
 }

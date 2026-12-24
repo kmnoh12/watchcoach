@@ -454,7 +454,17 @@ private fun RecordCard(record: WorkoutRecord, selecting: Boolean, checked: Boole
         .padding(start = 12.dp, end = if (selecting) 14.dp else 6.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (selecting) RecordSelectionCircle(checked)
-        Column(Modifier.size(48.dp, 52.dp).clip(RoundedCornerShape(10.dp)).background(KColors.RecordTile),
+        val veryLarge = veryLargeText()
+        val volume: @Composable (Alignment.Horizontal) -> Unit = { side ->
+            Column(horizontalAlignment = side, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(androidx.compose.ui.text.buildAnnotatedString {
+                    append(volumeText(record.volumeKg, record.volumeKnown, locale))
+                    withStyle(androidx.compose.ui.text.SpanStyle(color = KColors.Muted, fontSize = 12.sp, fontWeight = FontWeight.Normal)) { append(" kg") }
+                }, color = KColors.White, fontSize = 17.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.2).sp, style = RecordNumerals)
+                Text(stringResource(R.string.stats_volume), color = KColors.Muted, fontSize = 12.sp)
+            }
+        }
+        Column(Modifier.size(if (veryLarge) 60.dp else 48.dp, if (veryLarge) 84.dp else 52.dp).clip(RoundedCornerShape(10.dp)).background(KColors.RecordTile),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Text("${date.dayOfMonth}", color = KColors.Accent, fontSize = 20.sp, fontWeight = FontWeight.Medium, style = RecordNumerals)
             Text(LocaleFormat.weekdayShorts(locale)[date.dayOfWeek.value - 1],
@@ -462,16 +472,12 @@ private fun RecordCard(record: WorkoutRecord, selecting: Boolean, checked: Boole
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, record.title), color = KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp,
-                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            Text(countLabel(R.plurals.records_duration_sets, record.sets, record.minutes, record.sets), color = KColors.Soft, fontSize = 13.sp, maxLines = 2, style = RecordNumerals)
+                maxLines = if (veryLarge) 3 else 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(countLabel(R.plurals.records_duration_sets, record.sets, record.minutes, record.sets), color = KColors.Soft, fontSize = 13.sp, maxLines = if (veryLarge) 3 else 2, style = RecordNumerals)
+            // At the largest fonts the volume goes under the name, which then gets the row's width.
+            if (veryLarge) volume(Alignment.Start)
         }
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(androidx.compose.ui.text.buildAnnotatedString {
-                append(volumeText(record.volumeKg, record.volumeKnown, locale))
-                withStyle(androidx.compose.ui.text.SpanStyle(color = KColors.Muted, fontSize = 12.sp, fontWeight = FontWeight.Normal)) { append(" kg") }
-            }, color = KColors.White, fontSize = 17.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.2).sp, style = RecordNumerals)
-            Text(stringResource(R.string.stats_volume), color = KColors.Muted, fontSize = 12.sp)
-        }
+        if (!veryLarge) volume(Alignment.End)
         if (!selecting) Box(Modifier.size(30.dp, 40.dp).semantics { contentDescription = menuDescription }.pressable(onMenu),
             contentAlignment = Alignment.Center) { KIcon(KIcon.Dots, KColors.Muted, size = 20.dp) }
     }
@@ -493,10 +499,11 @@ class StatsUi(
 )
 
 @Composable
-private fun StatsPanel(title: String, content: @Composable () -> Unit) {
+private fun StatsPanel(title: String, heading: @Composable (String) -> Unit = { Text(it, color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) },
+    content: @Composable () -> Unit) {
     Spacer(Modifier.height(14.dp))
     Column(Modifier.fillMaxWidth().kPanel(KShape.Panel).padding(horizontal = 14.dp, vertical = 14.dp)) {
-        Text(title, color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        heading(title)
         content()
     }
 }
@@ -525,7 +532,7 @@ fun StatsScreen(ui: StatsUi) {
             StatsWeekChart(week, lastWeek)
             StatsLegend(stringResource(R.string.stats_this_week), stringResource(R.string.stats_last_week))
         }
-        StatsPanel(stringResource(R.string.stats_fatigue)) { StatsFatigue(ui) }
+        StatsPanel(stringResource(R.string.stats_fatigue), { FatigueHeading(it) }) { StatsFatigue(ui) }
         StatsHeading(stringResource(R.string.stats_body_volume), radarDays, { radarDays = it })
         StatsRadarChart(current, previous, radarDays != 0)
         StatsLegend(if (radarDays == 0) stringResource(R.string.stats_all_period) else stringResource(R.string.stats_current_period), if (radarDays == 0) null else stringResource(R.string.stats_previous_period))

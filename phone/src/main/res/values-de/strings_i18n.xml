@@ -85,6 +85,7 @@
     <string name="cd_superset_unlink_pair">%1$s und %2$s trennen</string>
     <string name="cd_workout_menu">Trainingsmenü</string>
     <string name="col_done">Ok</string>
+    <string name="col_previous">Zuletzt</string>
     <string name="col_reps">Wdh.</string>
     <string name="col_set">Satz</string>
     <string name="col_time">Zeit</string>
@@ -145,6 +146,7 @@
     <string name="grip_underhand">Untergriff</string>
     <string name="grip_wide">Weit</string>
     <string name="hold_time_unentered">Zeit offen</string>
+    <string name="home_continue">Weiter</string>
     <string name="home_days_since_routine">Tage seit letztem Training</string>
     <string name="home_free_workout">Freies Training</string>
     <string name="home_last_week">Letzte Woche</string>
@@ -152,8 +154,16 @@
     <string name="home_new_routine">Neuer Plan</string>
     <string name="home_next_week">Nächste Woche</string>
     <string name="home_no_record">Kein Eintrag</string>
+    <string name="home_paused_for">Pausiert · %1$s</string>
     <string name="home_prev_week">Vorige Woche</string>
+    <string name="home_running_at">%1$s · Satz %2$d · Übung %3$d/%4$d</string>
+    <string name="home_running_for">Läuft · %1$s</string>
+    <string name="home_start">Start</string>
     <string name="home_this_week">Diese Woche</string>
+    <string name="home_watch_cd">Uhr: %1$s</string>
+    <string name="home_watch_off">Nicht verbunden</string>
+    <string name="home_watch_on">Verbunden</string>
+    <string name="home_watch_working">Im Training</string>
     <string name="home_week_cd">%1$s %2$s</string>
     <string name="insight_faster">Am Ende %1$d%% schneller</string>
     <string name="insight_slower">Am Ende %1$d%% langsamer</string>
@@ -496,6 +506,7 @@
     <string name="rest_keypad_hint_range">In Sekunden (0–%1$d)</string>
     <string name="rest_long">Lange Pause</string>
     <string name="rest_minus_10s">−10 s</string>
+    <string name="rest_next_short">Nächster: %1$s · %2$s</string>
     <string name="rest_normal">Normale Pause</string>
     <string name="rest_paused">Pause · angehalten</string>
     <string name="rest_plus_10s">+10 s</string>
@@ -516,6 +527,7 @@
     <string name="result_avg_hr">Ø Puls</string>
     <string name="result_best_set">Bester Satz</string>
     <string name="result_body_comparison">Sätze pro Muskel · Vergleich je Übung</string>
+    <string name="result_body_picture">Heute trainierte Muskeln</string>
     <string name="result_calories">Kalorien</string>
     <string name="result_camera_open_failed">Kamera öffnet nicht</string>
     <string name="result_camera_permission">Kamerarecht nötig. In den App-Einstellungen erlauben.</string>
@@ -555,6 +567,7 @@
     <string name="result_open_camera">Kamera öffnen</string>
     <string name="result_other_routine">Vergleich mit anderem Plan</string>
     <string name="result_photo">Trainingsfoto machen</string>
+    <string name="result_photo_button">Trainingsfoto</string>
     <string name="result_photo_exercise_sets">%1$s · %2$d Sätze</string>
     <string name="result_photo_hint">Spiegelfoto mit heutigen Werten</string>
     <string name="result_photo_save_failed">Foto nicht gespeichert</string>
@@ -563,6 +576,7 @@
     <string name="result_pr_count">%1$d Rekorde</string>
     <string name="result_pr_mark">" Rekord"</string>
     <string name="result_previous">Vorher</string>
+    <string name="result_same_as_last">Wie letztes Mal</string>
     <string name="result_save_photo">In Fotos speichern</string>
     <string name="result_saved">Gespeichert</string>
     <string name="result_sets">Sätze</string>
@@ -570,6 +584,7 @@
     <string name="result_share_failed">Teilen-App öffnet nicht</string>
     <string name="result_share_opened">Teilen geöffnet</string>
     <string name="result_share_title">Ergebnis teilen</string>
+    <string name="result_since_last">zum letzten Mal</string>
     <string name="result_take_share">Fotografieren &amp; teilen</string>
     <string name="result_tempo_faster">Wird schneller</string>
     <string name="result_tempo_late">Ende %1$+d%%</string>
@@ -685,6 +700,9 @@
     <string name="stats_decrease">%1$s kg weniger</string>
     <string name="stats_equal">Gleich</string>
     <string name="stats_fatigue">Muskelermüdung</string>
+    <string name="stats_fatigue_estimate">Schätzung</string>
+    <string name="stats_fatigue_high">Hoch</string>
+    <string name="stats_fatigue_low">Niedrig</string>
     <string name="stats_future">in %1$s</string>
     <string name="stats_hours">%1$d h</string>
     <string name="stats_increase">%1$s kg mehr</string>
@@ -810,6 +828,8 @@
     <string name="workout_add_first">Erst Übungen und Sätze hinzufügen</string>
     <string name="workout_apply_choice_failed">Nicht übernommen</string>
     <string name="workout_apply_choice_failed_state">Nicht übernommen. Status prüfen</string>
+    <string name="workout_auto_counting">Zählt automatisch</string>
+    <string name="workout_auto_short">Auto</string>
     <string name="workout_check_watch">Uhrverbindung prüfen.</string>
     <string name="workout_closed_session">Training beendet. Bitte neu starten.</string>
     <string name="workout_complete_all">Alle Sätze abhaken</string>
@@ -835,6 +855,7 @@
     <string name="workout_last_line">Zuletzt %1$s</string>
     <string name="workout_last_volume">Zuletzt %1$s%2$s</string>
     <string name="workout_load_last_sets">Letzte Sätze laden</string>
+    <string name="workout_manual_log">Manuell erfassen</string>
     <string name="workout_measure_side">%1$s messen</string>
     <string name="workout_next_exercise">Nächste Übung</string>
     <string name="workout_next_line">Nächstes: %1$s %2$s · %3$s%4$s</string>
@@ -931,6 +952,10 @@
     <plurals name="home_days_ago_unit">
         <item quantity="one">Tag her</item>
         <item quantity="other">Tage her</item>
+    </plurals>
+    <plurals name="home_rest_days">
+        <item quantity="one">Seit %1$d Tag pausiert</item>
+        <item quantity="other">Seit %1$d Tagen pausiert</item>
     </plurals>
     <plurals name="home_week_count">
         <item quantity="one">%1$d Training</item>

@@ -45,8 +45,10 @@ class PhoneDetectorSupportTest {
         heartbeat(WearSync.heartbeat("phone", detectors = setOf("overhand-hang-return")))
         for (id in overhand) assertEquals(id, "cycle-axis-return-family-v20", detectorOfANewSet(id))
         for (id in otherGrips) assertEquals(id, "cycle-axis-return-family-v15", detectorOfANewSet(id))
-        heartbeat(newPhone)
+        heartbeat(WearSync.heartbeat("phone", detectors = DetectorCompatibility.announced - "recover-initial-hang"))
         for (id in overhand + otherGrips) assertEquals(id, "cycle-axis-return-family-v25", detectorOfANewSet(id))
+        heartbeat(newPhone)
+        for (id in overhand + otherGrips) assertEquals(id, "cycle-axis-return-family-v29", detectorOfANewSet(id))
         heartbeat(oldPhone)
         for (id in overhand + otherGrips) assertEquals(id, "cycle-axis-return-family-v15", detectorOfANewSet(id))
     }

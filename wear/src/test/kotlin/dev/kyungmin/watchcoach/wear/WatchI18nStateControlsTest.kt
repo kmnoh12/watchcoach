@@ -18,23 +18,6 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34])
 class WatchI18nStateControlsTest {
     @Test
-    fun jogBarUsesShowingCountdownFlagInsteadOfKoreanLiteral() {
-        val ctx = RuntimeEnvironment.getApplication()
-        val bar = JogBar(ctx)
-        bar.showingCountdown = false
-        bar.centerLabel = "10s"
-        assertEquals("휴식 시간 10초 조절", bar.contentDescription)
-
-        bar.showingCountdown = true
-        bar.centerLabel = "0:45"
-        assertTrue(bar.contentDescription.toString().contains("0:45"))
-
-        bar.stopwatch = true
-        bar.centerLabel = "0:12"
-        assertTrue(bar.contentDescription.toString().contains("0:12"))
-    }
-
-    @Test
     fun restPillUsesCompletionStyleFlagInsteadOfKoreanLiteral() {
         val ctx = RuntimeEnvironment.getApplication()
         val pill = RestPill(ctx, skip = false)
@@ -56,7 +39,7 @@ class WatchI18nStateControlsTest {
         val doneColor = (fillField.get(pill) as android.graphics.Paint).color
 
         assertEquals(WatchWorkoutFace.YELLOW, actionColor)
-        assertEquals(WatchWorkoutFace.SAGE, doneColor)
+        assertEquals("completion is a dark button with sage text", WatchWorkoutFace.CARD, doneColor)
         assertNotEquals(actionColor, doneColor)
         assertFalse(pill.caption == "완료")
     }

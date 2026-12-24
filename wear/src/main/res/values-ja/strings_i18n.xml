@@ -53,8 +53,6 @@
     <string name="watch_hr_zone">ゾーン%1$d</string>
     <string name="watch_hr_zone_none">心拍ゾーンなし</string>
     <string name="watch_idle">ワークアウト待機中</string>
-    <string name="watch_jog_hold_desc">保持時間 %1$s</string>
-    <string name="watch_jog_left_10s_desc">残り%1$s · 10秒調整</string>
     <string name="watch_jog_rest_10s_desc">休憩を10秒調整</string>
     <string name="watch_just_finished_set">今の%1$dセット</string>
     <string name="watch_just_finished_set_generic">今のセット</string>
@@ -141,6 +139,7 @@
     <string name="watch_set_done_title">%1$dセット完了</string>
     <string name="watch_set_done_with_ex">%1$s · %2$dセット完了</string>
     <string name="watch_set_number">%1$dセット</string>
+    <string name="watch_side_first">時計側から</string>
     <string name="watch_skip">スキップ</string>
     <string name="watch_skip_other_side">%1$sをスキップ</string>
     <string name="watch_stat_avg_hr">平均心拍</string>

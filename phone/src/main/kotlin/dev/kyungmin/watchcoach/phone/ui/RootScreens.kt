@@ -388,7 +388,7 @@ class HomeActions(
     val startRoutine: (WorkoutRoutine) -> Unit,
 )
 
-class RunningUi(val routineName: String, val detail: String, val paused: Boolean, val elapsedSeconds: () -> Long)
+class RunningUi(val routineName: String, val detail: String, val paused: Boolean, val now: RunningNow? = null, val elapsedSeconds: () -> Long)
 
 /** One weekday on the strip. [load] is null for a rest day, otherwise 0..TrainingLoad.MAX_SCORE. */
 class WeekDayUi(val label: String, val load: Double?, val isToday: Boolean, val isFuture: Boolean)
@@ -429,7 +429,7 @@ class HomeUi(
 }
 
 @Composable
-fun HomeScreen(ui: HomeUi, running: RunningUi?, actions: HomeActions) {
+fun HomeScreen(ui: HomeUi, running: RunningUi?, actions: HomeActions, watch: Boolean? = null) {
     // Not saveable on purpose: a fresh home screen always starts on the current week.
     val weeks = remember(ui) { PagerState(currentPage = 0) { ui.weeksBack + 1 } }
     Column(Modifier.fillMaxSize().background(KColors.Bg).centeredContent()) {
@@ -439,16 +439,15 @@ fun HomeScreen(ui: HomeUi, running: RunningUi?, actions: HomeActions) {
                 .verticalScroll(rememberScrollState())
                 .padding(top = 18.dp),
         ) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.Bottom) {
-                Text(stringResource(R.string.tab_home), color = KColors.White, fontSize = 32.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                WeekCount(ui, weeks)
-            }
+            HomeHeader(ui, weeks, watch, running != null)
             Spacer(Modifier.height(10.dp))
             WeekStrip(ui, weeks)
-            ui.longestRest?.let {
-                Spacer(Modifier.height(14.dp))
-                RestHero(it, onClick = { actions.openRoutine(it.routine) },
-                    onStart = if (running == null) ({ actions.startRoutine(it.routine) }) else null)
+            Spacer(Modifier.height(14.dp))
+            val rested = ui.longestRest
+            when {
+                running != null -> HomeRunningCard(running, actions.openRunning)
+                rested != null -> HomeStartCard(rested, onClick = { actions.openRoutine(rested.routine) }, onStart = { actions.startRoutine(rested.routine) })
+                else -> HomeFirstStart(actions.freeWorkout, actions.add)
             }
             Spacer(Modifier.height(14.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -467,18 +466,19 @@ fun HomeScreen(ui: HomeUi, running: RunningUi?, actions: HomeActions) {
             transitionSpec = { fadeIn(Motion.ui()) togetherWith fadeOut(Motion.ui()) },
             label = "homeBottom",
         ) { current ->
-            if (current == null) {
+            // Before any routine has been trained these two sit large at the top instead.
+            if (current == null && ui.longestRest != null) {
                 Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 12.dp)) {
                     // Each button is 10% smaller but keeps the centre of its original 52dp-high slot.
                     Box(Modifier.weight(1f).height(52.dp), contentAlignment = Alignment.Center) {
-                        ActionButton(stringResource(R.string.home_free_workout), KColors.AccentFill, KColors.OnAccent, outlined = false, modifier = Modifier.fillMaxWidth(0.9f).height(47.dp), onClick = actions.freeWorkout)
+                        ActionButton(stringResource(R.string.home_free_workout), KColors.SurfaceRaised, KColors.White, outlined = false, modifier = Modifier.fillMaxWidth(0.9f).height(47.dp), onClick = actions.freeWorkout)
                     }
                     Spacer(Modifier.width(8.dp))
                     Box(Modifier.weight(1f).height(52.dp), contentAlignment = Alignment.Center) {
                         ActionButton(stringResource(R.string.home_new_routine), KColors.SurfaceRaised, KColors.White, outlined = false, modifier = Modifier.fillMaxWidth(0.9f).height(47.dp), onClick = actions.add, icon = KIcon.Plus)
                     }
                 }
-            } else {
+            } else if (current != null) {
                 RunningBar(current, actions)
             }
         }
@@ -488,7 +488,7 @@ fun HomeScreen(ui: HomeUi, running: RunningUi?, actions: HomeActions) {
 /** Brighter than KColors.Hairline so the routine list rows read as separate rows on the near-black home. */
 
 @Composable
-private fun WeekCount(ui: HomeUi, weeks: PagerState) {
+internal fun WeekCount(ui: HomeUi, weeks: PagerState) {
     val page = weeks.currentPage
     val week = remember(ui, page) { ui.week(page) }
     val label = resolveWeekLabel(week.label)
@@ -567,37 +567,6 @@ private fun WeekBars(week: List<WeekDayUi>, entered: Boolean) {
     }
 }
 
-@Composable
-private fun RestHero(row: RoutineRowUi2, onClick: () -> Unit, onStart: (() -> Unit)?) {
-    Row(
-        Modifier
-            .padding(horizontal = 16.dp)
-            .fillMaxWidth()
-            .kOutlinedCard(KShape.Control, KColors.OutlineQuiet)
-            .pressable(onClick)
-            .padding(start = 12.dp, top = 12.dp, end = 8.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        val entered = rememberEntered()
-        val shownDays by animateIntAsState(if (entered) row.daysAgo ?: 0 else 0, tween(700, easing = LinearEasing), label = "heroDays")
-        Text(
-            "$shownDays", color = KColors.Bone, fontSize = 64.sp, fontWeight = FontWeight.Medium,
-            letterSpacing = (-3).sp, lineHeight = 58.sp,
-        )
-        Spacer(Modifier.width(12.dp))
-        val context = androidx.compose.ui.platform.LocalContext.current
-        val emptyExercises = stringResource(R.string.routine_empty_exercises)
-        val countText = countLabel(R.plurals.exercise_count, row.routine.exercises.size)
-        val summary = row.routine.muscleSummary(emptyLabel = emptyExercises, formatPart = { dev.kyungmin.watchcoach.phone.DisplayLabels.bodyPart(context, it) })
-        Column(Modifier.weight(1f).padding(bottom = 2.dp)) {
-            Text(stringResource(R.string.home_days_since_routine), color = KColors.Muted, fontSize = 11.sp)
-            Text(dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, row.routine.name), color = KColors.White, fontSize = 19.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(stringResource(R.string.routine_summary_line, summary, countText), color = KColors.Soft, fontSize = 12.sp, maxLines = longTextLines(), overflow = TextOverflow.Ellipsis)
-        }
-        onStart?.let { RoutineStartButton(dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, row.routine.name), onStart = it) }
-    }
-}
-
 /** [onStart] is null while a workout is running: only one can run at a time. */
 @Composable
 private fun RoutineRow(row: RoutineRowUi2, onClick: () -> Unit, onMenu: () -> Unit, onStart: (() -> Unit)?) {
@@ -615,9 +584,14 @@ private fun RoutineRow(row: RoutineRowUi2, onClick: () -> Unit, onMenu: () -> Un
                 Text(dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, row.routine.name), color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(2.dp))
                 Text(stringResource(R.string.routine_summary_line, summary, countText), color = KColors.Soft, fontSize = 12.sp, maxLines = longTextLines(), overflow = TextOverflow.Ellipsis)
+                // At the largest fonts the last-trained note moves under the name, which then gets the row's width.
+                if (veryLargeText()) Text(
+                    row.daysAgo?.let { "$it " + countLabel(R.plurals.home_days_ago_unit, it) } ?: stringResource(R.string.home_no_record),
+                    color = KColors.Muted, fontSize = 12.sp,
+                )
             }
             Spacer(Modifier.width(10.dp))
-            if (row.daysAgo != null) {
+            if (veryLargeText()) Unit else if (row.daysAgo != null) {
                 Column(horizontalAlignment = Alignment.End) {
                     Text("${row.daysAgo}", color = KColors.White, fontSize = 24.sp, fontWeight = FontWeight.Medium, letterSpacing = (-1).sp)
                     Text(countLabel(R.plurals.home_days_ago_unit, row.daysAgo), color = KColors.Muted, fontSize = 10.sp)
@@ -642,7 +616,7 @@ private fun RoutineStartButton(routineName: String, onStart: () -> Unit) {
 }
 
 @Composable
-private fun ActionButton(text: String, background: Color, content: Color, outlined: Boolean, modifier: Modifier, onClick: () -> Unit, icon: KIcon? = null) {
+internal fun ActionButton(text: String, background: Color, content: Color, outlined: Boolean, modifier: Modifier, onClick: () -> Unit, icon: KIcon? = null) {
     // The scale sits outside clip/background so the fill, border and label shrink together as one piece.
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
@@ -663,7 +637,7 @@ private fun ActionButton(text: String, background: Color, content: Color, outlin
         // The thin plus reads lighter than the label, so an icon+label pair is nudged slightly left to look centred.
         Row(Modifier.then(if (icon != null) Modifier.offset(x = (-1).dp) else Modifier), verticalAlignment = Alignment.CenterVertically) {
             icon?.let {
-                KIcon(it, content, size = 20.dp)
+                KIcon(it, content, size = 20.dp, filled = it == KIcon.Play)
                 Spacer(Modifier.width(6.dp))
             }
             // A label that does not fit (a longer language, a large system font) steps down, never below 14 dp of text.

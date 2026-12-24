@@ -53,8 +53,6 @@
     <string name="watch_hr_zone">Zone %1$d</string>
     <string name="watch_hr_zone_none">Keine Pulszone</string>
     <string name="watch_idle">Warten auf Training</string>
-    <string name="watch_jog_hold_desc">Gehalten: %1$s</string>
-    <string name="watch_jog_left_10s_desc">Noch %1$s · 10 s ändern</string>
     <string name="watch_jog_rest_10s_desc">Pause um 10 s ändern</string>
     <string name="watch_just_finished_set">Satz %1$d fertig</string>
     <string name="watch_just_finished_set_generic">Letzter Satz</string>
@@ -141,6 +139,7 @@
     <string name="watch_set_done_title">Satz %1$d fertig</string>
     <string name="watch_set_done_with_ex">%1$s · Satz %2$d fertig</string>
     <string name="watch_set_number">Satz %1$d</string>
+    <string name="watch_side_first">Uhrseite zuerst</string>
     <string name="watch_skip">Überspr.</string>
     <string name="watch_skip_other_side">%1$s auslassen</string>
     <string name="watch_stat_avg_hr">Ø Puls</string>

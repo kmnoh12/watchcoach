@@ -70,8 +70,10 @@ class OneArmDecisionVisibilityReproTest {
                 }
                 for (text in listOf(face.value, face.subtitle)) {
                     val half = text.paint.measureText(text.text.toString()) / 2
-                    // The line's bottom edge is the narrower chord above the centre; keep it inside the circle.
-                    val dy = maxOf(kotlin.math.abs(text.top - 216f), kotlin.math.abs(text.bottom - 216f)).coerceAtMost(216f)
+                    // The glyphs, not their taller box, must stay inside the circle: check the edge farther from the centre.
+                    val ink = android.graphics.Rect().also { text.paint.getTextBounds(text.text.toString(), 0, text.text.length, it) }
+                    val line = text.top + text.baseline
+                    val dy = maxOf(kotlin.math.abs(line + ink.top - 216f), kotlin.math.abs(line + ink.bottom - 216f)).coerceAtMost(216f)
                     assertTrue("$name '${text.text}' is $half wide", half <= kotlin.math.sqrt(216f * 216f - dy * dy))
                 }
             }
