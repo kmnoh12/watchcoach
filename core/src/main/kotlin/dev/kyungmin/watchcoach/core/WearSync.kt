@@ -185,6 +185,9 @@ object WearSync {
     private const val MAY_GO_ON_INDEX = 35
     private const val DONE_ATTEMPTS_INDEX = 36
     private const val LAST_SET_WEIGHT_INDEX = 37
+    private const val LAST_SET_ID_INDEX = 38
+    private const val LAST_SET_ATTEMPT_INDEX = 39
+    private val SET_ID_PATTERN = Regex("[A-Za-z0-9._-]{1,160}")
 
     /** Optional display offset for a single identified attempt. Sensor telemetry still reports its raw reps. */
     fun withRepAdjustment(payload: String, offset: Int): String {
@@ -210,6 +213,22 @@ object WearSync {
 
     fun lastSetWeight(fields: List<String>): String? =
         fields.getOrNull(LAST_SET_WEIGHT_INDEX)?.takeIf { it == "none" || it.toDoubleOrNull()?.let { kg -> kg.isFinite() && kg >= 0 } == true }
+
+    /** Which set the saved values belong to; an edit typed on the wrist carries it so it cannot land on a later set. */
+    fun withLastSetIdentity(payload: String, setId: String, attemptId: String): String {
+        if (setId.isEmpty() || attemptId.isEmpty()) return payload
+        val fields = parse(payload).toMutableList()
+        if (fields.firstOrNull() != "2") return payload
+        while (fields.size <= LAST_SET_ATTEMPT_INDEX) fields.add(when (fields.size) { 10, 12 -> "0"; else -> "" })
+        fields[LAST_SET_ID_INDEX] = setId; fields[LAST_SET_ATTEMPT_INDEX] = attemptId
+        return fields.joinToString("|")
+    }
+
+    fun lastSetIdentity(fields: List<String>): Pair<String, String>? {
+        val setId = fields.getOrNull(LAST_SET_ID_INDEX)?.takeIf { it.matches(SET_ID_PATTERN) } ?: return null
+        val attemptId = fields.getOrNull(LAST_SET_ATTEMPT_INDEX)?.takeIf { it.matches(SET_ID_PATTERN) } ?: return null
+        return setId to attemptId
+    }
 
     /** Marks a SET/SYNC transition caused by an explicit rest skip so the watch suppresses the 0 s rest-end cue. */
     fun withRestSkipped(payload: String): String {

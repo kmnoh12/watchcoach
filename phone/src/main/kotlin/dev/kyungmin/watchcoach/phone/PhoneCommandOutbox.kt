@@ -21,6 +21,16 @@ class PhoneCommandOutbox(private val context: Context) {
             require(f.size >= 10 && f[0] == "2")
             f.toMutableList()
         }
+        // A rest change saved on the wrist is sent after it is stored; if the phone has already ended that rest and
+        // queued the next set in between, the older rest number must not take the outbox slot from the newer set.
+        val restRev = rich.getOrNull(22)?.toLongOrNull()
+        if (restRev != null) {
+            val active = SessionStore(context).loadActive().getOrNull()?.takeIf { it.sessionId == rich.getOrNull(2) }
+            val sameRest = active?.phase == dev.kyungmin.watchcoach.core.WorkoutPhase.RESTING &&
+                rich.getOrNull(9)?.toLongOrNull() == active.restEndAtMs
+            if (active != null && restRev < active.restRev && !sameRest)
+                return@synchronized prefs.getString("pending", null) ?: payload
+        }
         val revision = Math.addExact(prefs.getLong("revision", 0), 1L)
         if (rich.size == 10) rich.add(revision.toString()) else rich[10] = revision.toString()
         val stamped = WorkoutLiveCount(context).decorateCommand(withWorkoutDisplay(rich))
@@ -45,8 +55,10 @@ class PhoneCommandOutbox(private val context: Context) {
         fun unit(exerciseId: String?) = if (exerciseId in poundExercises) WeightUnit.LB else WeightUnit.KG
         val weighted = if (poundExercises.isEmpty()) payload else WearSync.withWeightUnits(payload, unit(fields[3]), unit(previous?.exerciseId))
         // What is saved for the finished set, however it was counted: the wrist edits it from these.
-        val reps = previous?.takeIf { it.completed }?.performedReps ?: return weighted
-        return WearSync.withLastSetWeight(WearSync.withLastSetReps(weighted, reps), previous.weightKg)
+        val completed = previous?.takeIf { it.completed } ?: return weighted
+        val identified = WearSync.withLastSetIdentity(weighted, completed.setId, completed.attemptId)
+        val reps = completed.performedReps ?: return identified
+        return WearSync.withLastSetWeight(WearSync.withLastSetReps(identified, reps), completed.weightKg)
     }
 
     fun pending(): String? = synchronized(lock) { prefs.getString("pending", null) }

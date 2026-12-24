@@ -109,7 +109,10 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
                     val resting = current.phase == WorkoutPhase.RESTING || current.pausedRestRemainingMs > 0
                     if (done == null && (target?.setId.orEmpty() != command.setId || target?.attemptId.orEmpty() != command.attemptId ||
                             command.which == "CURRENT" && resting)) return@runCatching rejected(WatchWorkoutControlStatus.STALE)
-                    val previous = current.plannedSets.singleOrNull {
+                    // A newer watch names the set the edit was typed for, so another set checked on the phone meanwhile cannot take it.
+                    val previous = if (command.which == "PREVIOUS" && command.editSetId != null)
+                        current.plannedSets.singleOrNull { it.completed && it.setId == command.editSetId && it.attemptId == command.editAttemptId }
+                    else current.plannedSets.singleOrNull {
                         SetIdentity.completionKey(current.sessionId, it) == current.lastCompletedSetKey && it.completed
                     }
                     // There is none in the countdown before the first set, or when it was deleted; the coming set can still be changed.

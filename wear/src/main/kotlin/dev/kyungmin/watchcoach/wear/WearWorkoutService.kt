@@ -242,11 +242,15 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private var doneSession = ""
     /** The set the rest after it leads to; a rest leading elsewhere follows another set. */
     private var doneNext = ""
+    /** The finished set those saved values belong to, as the phone named it; empty with an older phone. */
+    private var doneSetId = ""
+    private var doneAttemptId = ""
 
     private fun noteDone(reps: Int, weightKnown: Boolean, weight: Double?) {
         doneReps = reps; doneWeightKnown = weightKnown; doneWeightKg = weight; doneSession = sessionId; doneNext = ""
+        doneSetId = ""; doneAttemptId = ""
     }
-    private fun forgetDone() { doneReps = -1; doneWeightKnown = false; doneWeightKg = null; doneNext = "" }
+    private fun forgetDone() { doneReps = -1; doneWeightKnown = false; doneWeightKg = null; doneNext = ""; doneSetId = ""; doneAttemptId = "" }
 
     /** An edit of this rest's screen that the phone has not answered yet: its older values must not undo it. */
     private fun unansweredEdit(which: String, reps: Boolean) = workoutControls.pending().any {
@@ -263,6 +267,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         // Also another set's values: an older phone does not send the weight, which must not stay from before.
         if (doneSession != sessionId || doneNext.isNotEmpty() && doneNext != "$setId|$attemptId") forgetDone()
         doneSession = sessionId; doneNext = "$setId|$attemptId"
+        doneSetId = intent.getStringExtra("lastSetId").orEmpty()
+        doneAttemptId = intent.getStringExtra("lastSetAttemptId").orEmpty()
         if (!unansweredEdit("PREVIOUS", reps = true)) doneReps = reps
         val weight = intent.getStringExtra("lastSetWeight") ?: return
         if (!unansweredEdit("PREVIOUS", reps = false)) { doneWeightKg = weight.toDoubleOrNull(); doneWeightKnown = true }
@@ -1168,6 +1174,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 // Like the pause itself: with nothing left it would pass for a paused set, and the phone's next set would be refused.
                 val remaining = (pausedRestRemainingMs + delta.toLong() * 1000L).coerceIn(1, 1_800_000L)
                 val end = if (paused) 0 else (restEndAtMs + delta.toLong() * 1000L).coerceIn(now, now + 1_800_000L)
+                val namedPrevious = !adjusting && intent.getStringExtra("which") == "PREVIOUS" && doneSession == sessionId &&
+                    doneNext == "$setId|$attemptId" && doneSetId.isNotEmpty() && doneAttemptId.isNotEmpty()
                 val request = dev.kyungmin.watchcoach.core.WatchWorkoutControl(
                     java.util.UUID.randomUUID().toString(),
                     if (adjusting) dev.kyungmin.watchcoach.core.WatchWorkoutAction.REST_ADJUST else dev.kyungmin.watchcoach.core.WatchWorkoutAction.EDIT_SET,
@@ -1178,7 +1186,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                     pausedRestRemainingMs = if (adjusting && paused) remaining else null,
                     which = if (adjusting) null else intent.getStringExtra("which"),
                     reps = if (adjusting) -1 else intent.getIntExtra("reps", -1),
-                    weightKg = if (adjusting) null else intent.getDoubleExtra("weightKg", Double.NaN).takeUnless { it.isNaN() })
+                    weightKg = if (adjusting) null else intent.getDoubleExtra("weightKg", Double.NaN).takeUnless { it.isNaN() },
+                    editSetId = if (namedPrevious) doneSetId else null,
+                    editAttemptId = if (namedPrevious) doneAttemptId else null)
                 check(checkpoint())
                 if (!workoutControls.enqueue(request)) {
                     editStatus = "BUSY"; broadcastState(force = true); return
@@ -1300,6 +1310,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             .put("repAdjustment", repAdjustment).put("lastSetReps", lastSetReps)
             .put("doneReps", doneReps).put("doneWeightKg", doneWeightKg ?: JSONObject.NULL).put("doneWeightKnown", doneWeightKnown)
             .put("doneSession", doneSession).put("doneNext", doneNext)
+            .put("doneSetId", doneSetId).put("doneAttemptId", doneAttemptId)
             .put("setClockValue", setClockValue).put("setClockTotal", setClockTotal).put("setClockPaused", setClockPaused)
             .put("holdExercise", holdExercise).put("holdTargetSeconds", holdTargetSeconds).put("holdClockValue", holdClockValue)
             .put("setClockKey", setClockKey).put("setClockWarned", setClockWarned).put("setClockFinished", setClockFinished)
@@ -1374,6 +1385,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             doneReps = state.optInt("doneReps", -1); doneWeightKnown = state.optBoolean("doneWeightKnown")
             doneWeightKg = if (state.isNull("doneWeightKg")) null else state.getDouble("doneWeightKg")
             doneSession = state.optString("doneSession"); doneNext = state.optString("doneNext")
+            doneSetId = state.optString("doneSetId"); doneAttemptId = state.optString("doneAttemptId")
             setClockPaused = state.optBoolean("setClockPaused"); setClockKey = state.optString("setClockKey")
             setClockWarned = state.optBoolean("setClockWarned"); setClockFinished = state.optBoolean("setClockFinished")
             firstSideActiveMs = state.optLong("firstSideActiveMs", 0L)

@@ -86,6 +86,8 @@ data class SetUi(
     val otherSideWorking: Boolean = false,
     val estimated: Boolean = false,
     val hold: Boolean = false,
+    /** The set's conflict number when this row was drawn; a check sends it so a change behind the screen is refused. */
+    val expectedRevision: Long? = null,
 )
 
 enum class SetField { WEIGHT, REPS }
@@ -97,7 +99,7 @@ interface WorkoutActions {
     fun onPageSettled(exerciseIndex: Int)
     fun onEditValue(exerciseIndex: Int, setIndex: Int, field: SetField, value: String)
     fun onEditFinished(): Boolean
-    fun onToggleSet(exerciseIndex: Int, setIndex: Int)
+    fun onToggleSet(exerciseIndex: Int, setIndex: Int, expectedRevision: Long? = null)
     fun onFinishWatchSideOnly(exerciseIndex: Int, setIndex: Int) {}
     fun onSetMenu(exerciseIndex: Int, setIndex: Int)
     fun onAddSet(exerciseIndex: Int)

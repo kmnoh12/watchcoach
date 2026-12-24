@@ -36,7 +36,10 @@ class WatchWorkoutOutbox(private val context: Context) {
             if (rows.any { it.command.sessionId == command.sessionId && it.command.action in restActions && it.command.seq >= command.seq }) return@synchronized false
             rows.removeAll { it.ack == null && it.command.sessionId == command.sessionId && it.command.action in restActions }
         }
-        if (rows.any { it.ack == null && (command.action !in edits || it.command.action !in edits) }) return@synchronized false
+        val pending = rows.filter { it.ack == null }.map { it.command.action }
+        // A typed weight/rep edit waits for the phone without holding back finishing the set or adjusting its time.
+        val blocked = if (command.action in edits) pending.any { it !in edits } else pending.any { it != WatchWorkoutAction.EDIT_SET }
+        if (blocked) return@synchronized false
         if (rows.size >= 256) {
             val finished = rows.indexOfFirst { it.ack != null }
             if (finished < 0) return@synchronized false
@@ -45,6 +48,11 @@ class WatchWorkoutOutbox(private val context: Context) {
         rows += PendingWatchWorkoutControl(command, createdElapsedMs = SystemClock.elapsedRealtime(), boot = boot())
         write(rows)
     }
+    /** A weight/rep edit waiting for the phone does not count; other waiting requests do. */
+    fun pendingBlocksCompletion(): Boolean = synchronized(lock) {
+        read().any { it.ack == null && it.command.action != WatchWorkoutAction.EDIT_SET }
+    }
+
     fun pending(): List<WatchWorkoutControl> = synchronized(lock) { read().filter { it.ack == null }.map { it.command } }
     /** What goes to the phone now: a weight edit also says how long ago it was typed, unless the watch has restarted since. */
     fun payload(command: WatchWorkoutControl): String = synchronized(lock) {

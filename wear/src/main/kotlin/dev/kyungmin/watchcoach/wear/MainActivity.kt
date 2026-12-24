@@ -1244,7 +1244,7 @@ class MainActivity : Activity() {
 
     private fun timedSetControls() = paired && !paused && !resting && sessionId.isNotBlank() &&
         setId.isNotBlank() && attemptId.isNotBlank() && workoutControls.supportsControls() &&
-        workoutControls.pending().isEmpty() && manualStatus !in setOf("PENDING", "CONFLICT", "STALE", "NO_SESSION", "REJECTED")
+        !workoutControls.pendingBlocksCompletion() && manualStatus !in setOf("PENDING", "CONFLICT", "STALE", "NO_SESSION", "REJECTED")
 
     private fun completeTimedSet() {
         if (!face.setTiming || !timedSetControls()) return
