@@ -2530,6 +2530,51 @@
       "context": "Rest hero caption under big day count",
       "maxChars": 28
     },
+    "home_watch_on": {
+      "text": "연결됨",
+      "scope": "phone",
+      "context": "Home"
+    },
+    "home_watch_off": {
+      "text": "연결 안 됨",
+      "scope": "phone",
+      "context": "Home"
+    },
+    "home_watch_working": {
+      "text": "운동 중",
+      "scope": "phone",
+      "context": "Home"
+    },
+    "home_watch_cd": {
+      "text": "워치 %1$s",
+      "scope": "phone",
+      "context": "Home"
+    },
+    "home_start": {
+      "text": "시작",
+      "scope": "phone",
+      "context": "Home"
+    },
+    "home_continue": {
+      "text": "계속 운동",
+      "scope": "phone",
+      "context": "Home"
+    },
+    "home_running_for": {
+      "text": "진행 중 · %1$s",
+      "scope": "phone",
+      "context": "Home"
+    },
+    "home_paused_for": {
+      "text": "일시정지 · %1$s",
+      "scope": "phone",
+      "context": "Home"
+    },
+    "home_running_at": {
+      "text": "%1$s · %2$d세트 · %3$d/%4$d종목",
+      "scope": "phone",
+      "context": "Home"
+    },
     "home_no_record": {
       "text": "기록 없음",
       "scope": "phone",
@@ -4886,6 +4931,46 @@
       "scope": "phone",
       "context": "Finished workout results"
     },
+    "result_photo_button": {
+      "text": "오운완 사진",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_since_last": {
+      "text": "지난번보다",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_same_as_last": {
+      "text": "지난번과 같음",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_sets_weighted": {
+      "text": "환산 세트",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_body_picture": {
+      "text": "오늘 쓴 근육",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "stats_fatigue_estimate": {
+      "text": "추정",
+      "scope": "phone",
+      "context": "Muscle fatigue card"
+    },
+    "stats_fatigue_low": {
+      "text": "낮음",
+      "scope": "phone",
+      "context": "Muscle fatigue legend"
+    },
+    "stats_fatigue_high": {
+      "text": "높음",
+      "scope": "phone",
+      "context": "Muscle fatigue legend"
+    },
     "result_unchanged": {
       "text": "유지",
       "scope": "phone",
@@ -6372,6 +6457,11 @@
       "other": "%1$d회",
       "scope": "phone",
       "context": "Workouts count in week strip"
+    },
+    "home_rest_days": {
+      "other": "%1$d일째 쉬는 루틴",
+      "scope": "phone",
+      "context": "Home start card caption"
     },
     "home_weeks_ago": {
       "other": "%1$d주 전",

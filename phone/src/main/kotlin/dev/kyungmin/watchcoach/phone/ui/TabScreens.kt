@@ -492,10 +492,11 @@ class StatsUi(
 )
 
 @Composable
-private fun StatsPanel(title: String, content: @Composable () -> Unit) {
+private fun StatsPanel(title: String, heading: @Composable (String) -> Unit = { Text(it, color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) },
+    content: @Composable () -> Unit) {
     Spacer(Modifier.height(14.dp))
     Column(Modifier.fillMaxWidth().kPanel(KShape.Panel).padding(horizontal = 14.dp, vertical = 14.dp)) {
-        Text(title, color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        heading(title)
         content()
     }
 }
@@ -524,7 +525,7 @@ fun StatsScreen(ui: StatsUi) {
             StatsWeekChart(week, lastWeek)
             StatsLegend(stringResource(R.string.stats_this_week), stringResource(R.string.stats_last_week))
         }
-        StatsPanel(stringResource(R.string.stats_fatigue)) { StatsFatigue(ui) }
+        StatsPanel(stringResource(R.string.stats_fatigue), { FatigueHeading(it) }) { StatsFatigue(ui) }
         StatsHeading(stringResource(R.string.stats_body_volume), radarDays, { radarDays = it })
         StatsRadarChart(current, previous, radarDays != 0)
         StatsLegend(if (radarDays == 0) stringResource(R.string.stats_all_period) else stringResource(R.string.stats_current_period), if (radarDays == 0) null else stringResource(R.string.stats_previous_period))

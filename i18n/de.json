@@ -1696,6 +1696,42 @@
    "text": "Tage seit letztem Training",
    "srcHash": "53309827"
   },
+  "home_watch_on": {
+   "text": "Verbunden",
+   "srcHash": "90704df7"
+  },
+  "home_watch_off": {
+   "text": "Nicht verbunden",
+   "srcHash": "01f93105"
+  },
+  "home_watch_working": {
+   "text": "Im Training",
+   "srcHash": "3983b484"
+  },
+  "home_watch_cd": {
+   "text": "Uhr: %1$s",
+   "srcHash": "385851f0"
+  },
+  "home_start": {
+   "text": "Start",
+   "srcHash": "b1f28cd2"
+  },
+  "home_continue": {
+   "text": "Weiter",
+   "srcHash": "4e0e59a9"
+  },
+  "home_running_for": {
+   "text": "Läuft · %1$s",
+   "srcHash": "e1cf0321"
+  },
+  "home_paused_for": {
+   "text": "Pausiert · %1$s",
+   "srcHash": "b0348ae3"
+  },
+  "home_running_at": {
+   "text": "%1$s · Satz %2$d · Übung %3$d/%4$d",
+   "srcHash": "0d65b29c"
+  },
   "home_no_record": {
    "text": "Kein Eintrag",
    "srcHash": "852bf68e"
@@ -3405,6 +3441,38 @@
    "text": "%1$skg × %2$s",
    "srcHash": "2e4799b6"
   },
+  "result_photo_button": {
+   "text": "Trainingsfoto",
+   "srcHash": "c4ccc0e1"
+  },
+  "result_since_last": {
+   "text": "zum letzten Mal",
+   "srcHash": "790790a0"
+  },
+  "result_same_as_last": {
+   "text": "Wie letztes Mal",
+   "srcHash": "1019bccc"
+  },
+  "result_sets_weighted": {
+   "text": "gewichtete Sätze",
+   "srcHash": "cb3a42f5"
+  },
+  "result_body_picture": {
+   "text": "Heute trainierte Muskeln",
+   "srcHash": "fd5de9d5"
+  },
+  "stats_fatigue_estimate": {
+   "text": "Schätzung",
+   "srcHash": "a77cf406"
+  },
+  "stats_fatigue_low": {
+   "text": "Niedrig",
+   "srcHash": "9f07b9bc"
+  },
+  "stats_fatigue_high": {
+   "text": "Hoch",
+   "srcHash": "5327dee9"
+  },
   "result_unchanged": {
    "text": "Gleich",
    "srcHash": "d4d15a44"
@@ -4569,6 +4637,11 @@
    "one": "%1$d Training",
    "other": "%1$d Trainings",
    "srcHash": "39c8f010"
+  },
+  "home_rest_days": {
+   "one": "Seit %1$d Tag pausiert",
+   "other": "Seit %1$d Tagen pausiert",
+   "srcHash": "defbf4bf"
   },
   "home_weeks_ago": {
    "one": "vor %1$d Woche",

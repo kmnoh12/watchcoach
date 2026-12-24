@@ -18,7 +18,7 @@ internal data class ResultSet(val number: Int, val today: String, val previous: 
 /** Average seconds per repetition and how the pace moved through the sets: -1 quickening, 0 steady, 1 slowing, null unknown. */
 internal data class ResultTempo(val average: String, val trend: Int?, val change: String?)
 internal data class ResultExercise(val name: String, val best: String, val delta: String, val direction: Int?, val sets: List<ResultSet>, val tempo: ResultTempo? = null, val growth: String? = null, val exerciseId: String = "",
-    val otherRoutine: Boolean = false)
+    val otherRoutine: Boolean = false, val changed: Boolean = false)
 
 /** Wrist-observed repetition times only; the 8% steadiness band matches the in-workout set remarks. */
 internal fun resultTempo(context: Context, metrics: List<ObservedMotionMetrics>): ResultTempo? {
@@ -31,6 +31,20 @@ internal fun resultTempo(context: Context, metrics: List<ObservedMotionMetrics>)
     return ResultTempo(context.getString(R.string.result_tempo_seconds, LocaleFormat.formatFixed1(average / 1000.0, LocaleFormat.activeLocale(context))), trend,
         change?.takeIf { trend != 0 }?.let { context.getString(R.string.result_tempo_late, Math.round(it * 100).toInt()) })
 }
+/** How strongly each muscle is painted for one session: the statistics body's scale, before any recovery. */
+internal fun muscleLevels(snapshot: WorkoutSnapshot, catalog: Map<String, ExerciseDefinition>): Map<String, Double> {
+    val units = HashMap<String, Double>()
+    snapshot.plannedSets.filter { it.completed && it.setType != "WARMUP" &&
+        (if (it.exerciseKind == ExerciseKind.HOLD) it.durationSeconds != 0 else it.performedReps != 0) }.forEach { set ->
+        val fallback = catalog[set.exerciseId]
+        val body = set.bodyCategory.ifBlank { fallback?.bodyCategory.orEmpty() }
+        val weights = BodyLoad.partWeights(body, set.pattern.ifBlank { fallback?.pattern.orEmpty() }, set.exerciseId)
+            .ifEmpty { if (body in BodyLoad.RECOVERY_DAYS) mapOf(body to 1.0) else emptyMap() }
+        for ((part, weight) in weights) if (weight > 0) units.merge(part, weight, Double::plus)
+    }
+    return units.mapValues { (it.value / BodyLoad.FULL_FATIGUE_SETS).coerceIn(0.0, 1.0) }
+}
+
 internal fun MuscleProgressRow.summaryLine(context: Context): String = buildString {
     val locale = LocaleFormat.activeLocale(context)
     fun n(value: Double) = resultNumber(value, locale)
@@ -53,7 +67,9 @@ internal data class ResultPresentation(val title: String, val date: String, val 
     val volume: String, val exercises: List<ResultExercise>, val vitals: String, val recordCount: Int,
     val avgHeart: String = "—", val maxHeart: String = "—", val kcal: String = "—", val heartPoints: List<Pair<Long, Int>> = emptyList(),
     val muscleLines: List<String> = emptyList(),
-    val shortDate: String = date.substringAfter("년 ")) {
+    val shortDate: String = date.substringAfter("년 "),
+    /** Sets credited to each body part today, and how strongly each muscle is painted (0..1). */
+    val bodySets: List<Pair<String, Double>> = emptyList(), val muscleLevels: Map<String, Double> = emptyMap()) {
     val setCount get() = exercises.sumOf { it.sets.size }
     fun photoSummary(context: Context) = muscleLines.firstOrNull() ?: context.getString(R.string.result_no_body_comparison)
 }
@@ -113,8 +129,17 @@ internal fun loadResultPresentation(context: Context, sessionId: String): Result
             .flatMap { (id, grip, found) -> WorkoutComparison.matching(found.snapshot, id, grip).mapNotNull { estimate(found.snapshot, it) } }.maxOrNull()
         val growthRatio = if (nowRm != null && prevRm != null && prevRm > 0) nowRm / prevRm - 1 else null
         val direction = growthRatio?.let { if (it > .005) 1 else if (it < -.005) -1 else 0 } ?: delta?.compareTo(0.0)
-        val label = growthRatio?.let { if (direction == 0) context.getString(R.string.result_unchanged) else "%+.1f%%".format(locale, it * 100) } ?: when { delta == null -> if (doneBefore) "—" else context.getString(R.string.result_first); delta == 0.0 -> context.getString(R.string.result_unchanged); else ->
-            (if (delta > 0) "+" else "−") + resultNumber(kotlin.math.abs(delta), locale) + if (hold) context.getString(R.string.unit_sec_short) else if (weights.isNotEmpty()) "kg" else context.getString(R.string.unit_reps_short) }
+        // The plain change (kg, reps, seconds) when there is one; a percentage of the estimated 1RM only when weight and
+        // reps both moved, so there is no single plain number.
+        val plain = delta != null && delta != 0.0 && (assisted || direction == null || direction == 0 || delta.compareTo(0.0) == direction)
+        val percent = !plain && growthRatio != null && direction != 0
+        val label = when {
+            plain -> (if (delta!! > 0) "+" else "−") + resultNumber(kotlin.math.abs(delta), locale) + if (hold) context.getString(R.string.unit_sec_short) else if (weights.isNotEmpty()) "kg" else context.getString(R.string.unit_reps_short)
+            percent -> "%+.1f%%".format(locale, growthRatio!! * 100)
+            direction == 0 -> context.getString(R.string.result_same_as_last)
+            doneBefore -> "—"
+            else -> context.getString(R.string.result_first)
+        }
         val hit = hits.firstOrNull { it.exerciseId == first.exerciseId }
         val normal = sets.filter { it.setType == "NORMAL" }
         val recordSet = hit?.let { h -> normal.firstOrNull { set ->
@@ -131,7 +156,7 @@ internal fun loadResultPresentation(context: Context, sessionId: String): Result
             ResultSet(s.setIndex + 1, value(s), before.singleOrNull { it.setIndex == s.setIndex && it.setType == s.setType &&
                 it.exerciseId == s.exerciseId && it.gripType == s.gripType }?.let(::value) ?: "—", isRecord)
         }, tempo, if (nowRm != null && prevRm != null) (if (resultNumber(prevRm) == resultNumber(nowRm)) context.getString(R.string.result_1rm, resultNumber(nowRm, locale)) else context.getString(R.string.result_1rm_change, resultNumber(prevRm, locale), resultNumber(nowRm, locale))) else null, first.exerciseId,
-            baselines.any { it.third.otherRoutine })
+            baselines.any { it.third.otherRoutine }, plain || percent)
     }.mapIndexed { i, row -> if (lessIsHarder[i]) row.copy(direction = row.direction?.let { -it }) else row }
     val date = Instant.ofEpochMilli(current.startedAtMs).atZone(ZoneId.systemDefault())
     val heart = WorkoutVitalsStore(context).summary(sessionId, current.startedAtMs, evidence.finishedAtMs)
@@ -141,12 +166,15 @@ internal fun loadResultPresentation(context: Context, sessionId: String): Result
         (WorkoutEnergyStore(context).estimate(evidence, profile).opt("active_kcal") as? Number)?.toInt()
     }.getOrNull()
     val wearing = WorkoutWearingStore(context)
-    val muscleLines = muscleProgress(current, records, WorkoutData.catalog.associateBy { it.id },
-        frozenWeightOf = { wearing.frozenBodyProfile(it, null).getOrNull()?.weightKg }).map { it.summaryLine(context) }
+    val catalog = WorkoutData.catalog.associateBy { it.id }
+    val progress = muscleProgress(current, records, catalog,
+        frozenWeightOf = { wearing.frozenBodyProfile(it, null).getOrNull()?.weightKg })
+    val muscleLines = progress.map { it.summaryLine(context) }
     return ResultPresentation(DisplayLabels.title(context, evidence.title), LocaleFormat.formatFullDateTime(date, locale),
         date.format(DateTimeFormatter.ofPattern("MM.dd EEE", locale)).uppercase(locale), evidence.minutes,
         finishedVolume(current).totalKg.let { volumeText(it ?: 0.0, it != null, locale) }, exercises,
         context.getString(R.string.result_vitals, heart.average?.toInt()?.toString() ?: "—", heart.maximum?.toString() ?: "—", kcal?.let { context.getString(R.string.result_approx_kcal, it) } ?: "—kcal"), hits.size,
         heart.average?.toInt()?.toString() ?: "—", heart.maximum?.toString() ?: "—", kcal?.toString() ?: "—", heart.points.map { it.receivedAtMs to it.bpm }, muscleLines,
-        shortDate = LocaleFormat.formatShortDateTime(date, locale))
+        shortDate = LocaleFormat.formatShortDateTime(date, locale),
+        bodySets = progress.map { it.group to it.sets }, muscleLevels = muscleLevels(current, catalog))
 }

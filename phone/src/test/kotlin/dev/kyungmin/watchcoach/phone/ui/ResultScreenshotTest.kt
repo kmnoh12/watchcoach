@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -51,6 +52,7 @@ class ResultScreenshotTest {
         "128", "156", "310",
         (0 until 120).map { i -> (i * 30_000L) to (112 + (22 * Math.sin(i / 14.0)).toInt() + (i / 8) + (i % 7)) },
         muscleLines = listOf("등 세트 6→7 · 강도 +2%", "팔 세트 7→7.2 · 강도 +1.5%"),
+        bodySets = listOf("등" to 7.0, "팔" to 7.2), muscleLevels = mapOf("광배근" to .5, "이두" to .4),
     )
 
     @Test
@@ -59,14 +61,12 @@ class ResultScreenshotTest {
             Column(Modifier.fillMaxWidth().background(Color.Black).padding(horizontal = 16.dp)) {
                 Text("✕", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(vertical = 4.dp))
                 Spacer(Modifier.height(4.dp))
-                Column(Modifier.fillMaxWidth().height(132.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF3A3833))) {
-                    Text("오운완 사진 남기기", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(12.dp))
-                }
+                ResultPhotoButton(Modifier.align(Alignment.End)) {}
                 Spacer(Modifier.height(18.dp))
                 Text("등·이두 완료", color = ResultBone, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(12.dp))
                 ResultNumbers(data)
-                MuscleProgressCard(data)
+                ResultBody(data)
                 data.exercises.forEachIndexed { i, e -> ExerciseResultCard(e, initiallyExpanded = i == 0) }
             }
         }

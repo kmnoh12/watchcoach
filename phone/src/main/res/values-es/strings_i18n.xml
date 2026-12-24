@@ -145,6 +145,7 @@
     <string name="grip_underhand">Supino</string>
     <string name="grip_wide">Ancho</string>
     <string name="hold_time_unentered">Sin tiempo</string>
+    <string name="home_continue">Continuar</string>
     <string name="home_days_since_routine">días sin hacer la rutina</string>
     <string name="home_free_workout">Entreno libre</string>
     <string name="home_last_week">Semana pasada</string>
@@ -152,8 +153,16 @@
     <string name="home_new_routine">Nueva rutina</string>
     <string name="home_next_week">Semana siguiente</string>
     <string name="home_no_record">Sin registro</string>
+    <string name="home_paused_for">En pausa · %1$s</string>
     <string name="home_prev_week">Semana anterior</string>
+    <string name="home_running_at">%1$s · serie %2$d · ejercicio %3$d/%4$d</string>
+    <string name="home_running_for">En curso · %1$s</string>
+    <string name="home_start">Empezar</string>
     <string name="home_this_week">Esta semana</string>
+    <string name="home_watch_cd">Reloj: %1$s</string>
+    <string name="home_watch_off">Sin conexión</string>
+    <string name="home_watch_on">Conectado</string>
+    <string name="home_watch_working">Entrenando</string>
     <string name="home_week_cd">%1$s %2$s</string>
     <string name="insight_faster">%1$d%% más rápido al final</string>
     <string name="insight_slower">%1$d%% más lento al final</string>
@@ -516,6 +525,7 @@
     <string name="result_avg_hr">Pulso medio</string>
     <string name="result_best_set">Mejor serie</string>
     <string name="result_body_comparison">Series por grupo · vs. última vez</string>
+    <string name="result_body_picture">Músculos trabajados hoy</string>
     <string name="result_calories">Calorías</string>
     <string name="result_camera_open_failed">No se abrió la cámara</string>
     <string name="result_camera_permission">Falta permiso de cámara. Actívalo en ajustes.</string>
@@ -555,6 +565,7 @@
     <string name="result_open_camera">Abrir cámara</string>
     <string name="result_other_routine">Según otra rutina</string>
     <string name="result_photo">Foto del entreno</string>
+    <string name="result_photo_button">Foto del entreno</string>
     <string name="result_photo_exercise_sets">%1$s · %2$d series</string>
     <string name="result_photo_hint">Ante el espejo, con los datos de hoy</string>
     <string name="result_photo_save_failed">No se guardó la foto</string>
@@ -563,13 +574,16 @@
     <string name="result_pr_count">%1$d récords</string>
     <string name="result_pr_mark">" récord"</string>
     <string name="result_previous">Antes</string>
+    <string name="result_same_as_last">Igual que antes</string>
     <string name="result_save_photo">Guardar en fotos</string>
     <string name="result_saved">Guardado</string>
     <string name="result_sets">Series</string>
+    <string name="result_sets_weighted">series ponderadas</string>
     <string name="result_share">Compartir</string>
     <string name="result_share_failed">No se abrió la app</string>
     <string name="result_share_opened">Menú de compartir abierto</string>
     <string name="result_share_title">Compartir resultado</string>
+    <string name="result_since_last">vs. la última</string>
     <string name="result_take_share">Foto y compartir</string>
     <string name="result_tempo_faster">Cada vez más rápido</string>
     <string name="result_tempo_late">Final %1$+d%%</string>
@@ -685,6 +699,9 @@
     <string name="stats_decrease">%1$s kg menos</string>
     <string name="stats_equal">Igual</string>
     <string name="stats_fatigue">Fatiga muscular</string>
+    <string name="stats_fatigue_estimate">Estimado</string>
+    <string name="stats_fatigue_high">Alta</string>
+    <string name="stats_fatigue_low">Baja</string>
     <string name="stats_future">en %1$s</string>
     <string name="stats_hours">%1$d h</string>
     <string name="stats_increase">%1$s kg más</string>
@@ -930,6 +947,10 @@
     <plurals name="home_days_ago_unit">
         <item quantity="one">día atrás</item>
         <item quantity="other">días atrás</item>
+    </plurals>
+    <plurals name="home_rest_days">
+        <item quantity="one">%1$d día sin esta rutina</item>
+        <item quantity="other">%1$d días sin esta rutina</item>
     </plurals>
     <plurals name="home_week_count">
         <item quantity="one">%1$d entreno</item>

@@ -64,9 +64,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The exported picture is always dark, so shared pictures look the same whatever theme the app is in. */
-private val LocalExportPalette = androidx.compose.runtime.compositionLocalOf<KPalette?> { null }
-private val resultPalette: KPalette @Composable get() = LocalExportPalette.current ?: KTheme.palette
+private val resultPalette: KPalette @Composable get() = KTheme.palette
 
 internal val ResultMint: Color @Composable get() = resultPalette.accent
 internal val ResultBone: Color @Composable get() = resultPalette.bone
@@ -167,30 +165,22 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
         Column(Modifier.fillMaxSize().zIndex(1f).nestedScroll(pullConnection)) {
             // The list stays put while the camera is up, so closing returns to the untouched top.
             Column(Modifier.weight(1f).verticalScroll(scroll, enabled = !cameraOpen)) {
-                Row(Modifier.fillMaxWidth().background(KColors.Bg).padding(horizontal = 16.dp).height(33.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("✕", color = KColors.Strong, fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.tapClickable(onClick = back).padding(end = 16.dp))
-                    Text(listOfNotNull(stringResource(R.string.result_saved), read?.shortDate).joinToString(" · "), color = KColors.Strong, fontSize = 14.sp,
-                        maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Row(Modifier.fillMaxWidth().background(KColors.Bg).padding(start = 16.dp, end = 16.dp, top = 4.dp).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("✕", color = KColors.Strong, fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.tapClickable(onClick = back).padding(end = 12.dp))
+                    Text(listOfNotNull(stringResource(R.string.result_saved), read?.shortDate).joinToString(" · "), color = KColors.Strong, fontSize = 13.sp,
+                        maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 8.dp))
+                    // The camera opens out of this button.
+                    ResultPhotoButton(Modifier.onGloballyPositioned { camera?.cardBounds = it.boundsInRoot().translate(-origin); camera?.cardFade = 1f }) { openCamera() }
                     if (onMenu != null) Box(Modifier.offset(x = 11.dp).requiredSize(44.dp).tapClickable(onClick = onMenu), contentAlignment = Alignment.Center) {
                         KIcon(KIcon.Dots, KColors.Strong, size = 22.dp)
                     }
                 }
-                val fade = (scroll.value / (120f * density)).coerceIn(0f, 1f)
-                Box(Modifier.align(Alignment.CenterHorizontally).padding(top = (ResultCameraTop - 33).dp).width(photoCardWidth).height(132.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.35f) + (pullShown / density).dp)
-                    .onGloballyPositioned { camera?.cardBounds = it.boundsInRoot().translate(-origin); camera?.cardFade = fade }
-                    .graphicsLayer { alpha = 1 - fade; translationY = fade * 10 * density; scaleX = 1 - fade * .04f; scaleY = scaleX }
-                    .clip(RoundedCornerShape(ResultCameraRadius.dp))) {
-                    Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                        Column {
-                            Text(stringResource(R.string.result_photo), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                            Text(stringResource(R.string.result_photo_hint), color = Color.White.copy(alpha = .82f), fontSize = 12.sp)
-                        }
-                        ResultButton(stringResource(R.string.result_open_camera), true, Modifier, 13) { openCamera() }
-                    }
-                    PullHint(Modifier.align(Alignment.BottomCenter).padding(bottom = 15.dp), 1f - (pullShown / (30f * density)).coerceIn(0f, 1f))
+                // The pull-down-for-camera gesture: the page gives way and the chevrons show how far to pull.
+                if (pullShown > 0f) Box(Modifier.fillMaxWidth().height((pullShown / density).dp), contentAlignment = Alignment.Center) {
+                    PullHint(Modifier, (pullShown / (30f * density)).coerceIn(0f, 1f), ResultMuted)
                 }
                 Column(Modifier.fillMaxWidth().background(KColors.Bg).padding(horizontal = 16.dp)) {
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(12.dp))
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.result_title_done, dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, result.title)), color = ResultBone, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                         result.carryOver?.let { initial ->
@@ -206,9 +196,12 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
                     }
                     Spacer(Modifier.height(12.dp))
                     read?.let { data ->
-                        ResultNumbers(data)
-                        MuscleProgressCard(data)
+                        ResultHeadlineStats(data)
+                        ResultBody(data)
+                        Spacer(Modifier.height(6.dp))
                         data.exercises.forEach { ExerciseResultCard(it) }
+                        // No watch heart data, no heart card.
+                        if (data.heartPoints.isNotEmpty() || data.avgHeart != "—") { Spacer(Modifier.height(10.dp)); ResultHeartCard(data) }
                         Spacer(Modifier.height(12.dp))
                     } ?: Text(if (readFailed) stringResource(R.string.result_load_failed) else stringResource(R.string.result_loading), color = ResultMuted)
                     if (readFailed) TextButton(onClick = tapAction { retry++ }) { Text(stringResource(R.string.action_retry), color = ResultMint) }
@@ -246,31 +239,20 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
                     Box(Modifier.weight(1f).clip(RoundedCornerShape(6.dp)).background(if (detailed == (i == 1)) KColors.Selected else KColors.Bg).tapClickable { detailed = i == 1 }.padding(7.dp), contentAlignment = Alignment.Center) { Text(label, color = ResultBone, fontSize = 13.sp) }
                 }
             }
-            read?.let { data -> androidx.compose.runtime.CompositionLocalProvider(LocalExportPalette provides KPalette.Dark) {
-                Column(Modifier.fillMaxWidth().testTag("exportPicture").drawWithContent { capture.record { this@drawWithContent.drawContent() }; drawContent() }.clip(RoundedCornerShape(14.dp)).background(resultPalette.resultCard).padding(16.dp, 18.dp)) {
+            read?.let { data ->
+                val picture = Modifier.testTag("exportPicture").drawWithContent { capture.record { this@drawWithContent.drawContent() }; drawContent() }.clip(RoundedCornerShape(14.dp))
+                if (!detailed) ResultSharePicture(data, picture)
+                else Column(picture.fillMaxWidth().background(resultPalette.resultCard).padding(16.dp, 18.dp)) {
                     Text(data.date, color = ResultMuted, fontSize = 12.sp)
                     Text(dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, data.title), color = ResultBone, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(12.dp)); ResultNumbers(data, true)
-                    if (!detailed) {
-                        val record = data.exercises.firstOrNull { e -> e.sets.any { it.record } }
-                        if (record != null) Column(Modifier.padding(vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(resultPalette.accentCard).padding(11.dp, 9.dp)) {
-                            Text(stringResource(R.string.result_pr), color = ResultMint, fontSize = 12.sp); Text("${record.name} ${record.sets.first { it.record }.today}", color = ResultBone, fontSize = 14.sp)
-                        }
-                        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) { Text(stringResource(R.string.result_exercise), color = ResultMuted, fontSize = 11.sp); Text(stringResource(R.string.result_best_set), color = ResultMuted, fontSize = 11.sp) }
-                        data.exercises.forEach { e ->
-                            HorizontalDivider(color = ResultRaised)
-                            Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) { Text(e.name, color = ResultBone, fontSize = 14.sp); Text(countLabel(R.plurals.count_sets, e.sets.size), color = ResultMuted, fontSize = 11.sp) }
-                                Text(e.best, color = ResultBone, fontSize = 13.sp)
-                            }
-                        }
-                    } else data.exercises.forEach { ExerciseResultCard(it, export = true) }
+                    data.exercises.forEach { ExerciseResultCard(it, export = true) }
                     Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(if (detailed) data.vitals else data.muscleLines.joinToString("\n"), color = ResultMuted, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                        Text(data.vitals, color = ResultMuted, fontSize = 10.sp, modifier = Modifier.weight(1f))
                         Text("WatchCoach", color = ResultBone, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
-            } }
+            }
             Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 ResultButton(if (exporting) stringResource(R.string.result_export_processing) else stringResource(R.string.result_share), true, Modifier.weight(1f), 13) { export(true) }
                 ResultButton(stringResource(R.string.result_save_photo), false, Modifier.weight(1f), 13) { export(false) }
@@ -287,7 +269,7 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
 
 /** Two wide, translucent chevrons that drop together and spring back on a loop, hinting that the card can be pulled down. */
 @Composable
-private fun PullHint(modifier: Modifier, visible: Float) {
+private fun PullHint(modifier: Modifier, visible: Float, color: Color) {
     val t by rememberInfiniteTransition(label = "hint").animateFloat(0f, 1f, infiniteRepeatable(tween(1800, easing = LinearEasing)), label = "hintT")
     Canvas(modifier.size(36.dp, 18.dp)) {
         // 0..0.2 drop with ease-out, hold until 0.3, then a quick spring back (one small overshoot, done in about 0.36s), rest.
@@ -302,7 +284,7 @@ private fun PullHint(modifier: Modifier, visible: Float) {
         for (row in 0..1) {
             val y = (2.7f + row * 6.3f) * density + dy
             val path = Path().apply { moveTo(2.7f * density, y); lineTo(18f * density, y + 6.3f * density); lineTo(33.3f * density, y) }
-            drawPath(path, Color.White.copy(alpha = .5f * visible), style = stroke)
+            drawPath(path, color.copy(alpha = .7f * visible), style = stroke)
         }
     }
 }
@@ -315,19 +297,7 @@ internal fun ResultButton(label: String, mint: Boolean, modifier: Modifier = Mod
 }
 
 @Composable
-internal fun MuscleProgressCard(data: ResultPresentation) {
-    Column(Modifier.padding(top = 8.dp, bottom = 4.dp).fillMaxWidth()
-        .then(if (KTheme.palette.isDark) Modifier.clip(RoundedCornerShape(10.dp)).background(KColors.AccentCard) else Modifier.kPanel(KShape.Panel)).padding(13.dp, 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(stringResource(R.string.result_body_comparison), color = ResultMuted, fontSize = 12.sp)
-        data.muscleLines.ifEmpty { listOf(stringResource(R.string.result_no_body_comparison)) }.forEach { line ->
-            Text(line, color = ResultMint, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        }
-        if (data.recordCount > 0) Text(countLabel(R.plurals.result_pr_count, data.recordCount), color = ResultMuted, fontSize = 12.sp)
-    }
-}
-
-@Composable
-private fun ResultHeadlineStats(data: ResultPresentation) {
+internal fun ResultHeadlineStats(data: ResultPresentation) {
     Row(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
         listOf(Triple("${data.minutes}", stringResource(R.string.unit_min_short), stringResource(R.string.result_duration)), Triple(data.volume, "kg", stringResource(R.string.stats_total_volume)), Triple("${data.setCount}", "", stringResource(R.string.result_sets))).forEachIndexed { i, (value, unit, label) ->
             Column(Modifier.weight(if (i == 1) 1.4f else 1f)) {
@@ -467,35 +437,46 @@ internal fun ResultNumbers(data: ResultPresentation, compact: Boolean = false) {
 @Composable
 internal fun ExerciseResultCard(exercise: ResultExercise, export: Boolean = false, initiallyExpanded: Boolean = false) {
     var expanded by remember(exercise) { mutableStateOf(initiallyExpanded) }
-    Column(Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(if (export) 8.dp else 12.dp)).background(ResultRaised)) {
-        Row(Modifier.fillMaxWidth().then(if (export) Modifier else Modifier.tapClickable { expanded = !expanded }).padding(start = if (export) 11.dp else 14.dp, end = if (export) 11.dp else 14.dp, top = if (export) 9.dp else 13.dp, bottom = if (export) 3.dp else 13.dp), verticalAlignment = Alignment.CenterVertically) {
-            val previewContext = LocalContext.current
-            if (!export && exercise.exerciseId.isNotEmpty() && ExercisePreviews.has(previewContext, exercise.exerciseId)) {
-                androidx.compose.ui.viewinterop.AndroidView(
-                    factory = { ExercisePreviewView(it, exercise.exerciseId) },
-                    modifier = Modifier.padding(end = 12.dp).size(44.dp).clip(RoundedCornerShape(ResultCameraRadius.dp)),
-                )
+    Column(Modifier.fillMaxWidth().then(if (export) Modifier.padding(top = 6.dp).clip(RoundedCornerShape(8.dp)).background(ResultRaised) else Modifier)) {
+        val side = if (export) 11.dp else 0.dp
+        BoxWithConstraints(Modifier.fillMaxWidth().then(if (export) Modifier else Modifier.tapClickable { expanded = !expanded })) {
+            // Large text on a narrow screen: the change goes under the name so the name keeps its room.
+            val stacked = !export && maxWidth.value / LocalDensity.current.fontScale < 270f
+            val change: @Composable (Alignment.Horizontal) -> Unit = { align ->
+                Column(horizontalAlignment = align) {
+                    if (exercise.changed && !export) Text(stringResource(R.string.result_since_last), color = ResultMuted, fontSize = 11.sp)
+                    Text(exercise.delta, color = if (exercise.direction == 1) ResultMint else if (exercise.direction == -1) ResultBone else ResultMuted, fontSize = (if (export) 12 else if (exercise.changed) 16 else 13).sp,
+                        fontWeight = if (exercise.changed) FontWeight.SemiBold else FontWeight.Normal)
+                }
             }
-            Column(Modifier.weight(1f)) {
-                Text(exercise.name, color = ResultBone, fontSize = (if (export) 14 else 15).sp, fontWeight = FontWeight.Medium)
-                if (!export) Text(countLabel(R.plurals.result_exercise_best, exercise.sets.size, exercise.sets.size, exercise.best), color = ResultMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(exercise.delta, color = if (exercise.direction == 1) ResultMint else if (exercise.direction == -1) ResultBone else ResultMuted, fontSize = (if (export) 12 else 15).sp, fontWeight = FontWeight.SemiBold)
-            }
-            if (!export) {
-                val turn by animateFloatAsState(if (expanded) 180f else 0f, tween(240, easing = FastOutSlowInEasing), label = "chev")
-                val chevron = ResultMuted
-                Canvas(Modifier.padding(start = 10.dp).size(14.dp, 8.dp).graphicsLayer { rotationZ = turn }) {
-                    val path = Path().apply { moveTo(1f * density, 1.5f * density); lineTo(7f * density, 6.5f * density); lineTo(13f * density, 1.5f * density) }
-                    drawPath(path, chevron, style = Stroke(1.8f * density, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            Row(Modifier.fillMaxWidth().padding(start = side, end = side, top = if (export) 9.dp else 10.dp, bottom = if (export) 3.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                val previewContext = LocalContext.current
+                if (!export && exercise.exerciseId.isNotEmpty() && ExercisePreviews.has(previewContext, exercise.exerciseId)) {
+                    androidx.compose.ui.viewinterop.AndroidView(
+                        factory = { ExercisePreviewView(it, exercise.exerciseId) },
+                        modifier = Modifier.padding(end = 12.dp).size(52.dp).clip(RoundedCornerShape(ResultCameraRadius.dp)),
+                    )
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(exercise.name, color = ResultBone, fontSize = (if (export) 14 else 15).sp, fontWeight = FontWeight.Medium)
+                    if (!export) Text(countLabel(R.plurals.result_exercise_best, exercise.sets.size, exercise.sets.size, exercise.best), color = ResultMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+                    if (stacked) Box(Modifier.padding(top = 3.dp)) { change(Alignment.Start) }
+                }
+                if (!stacked) Box(Modifier.padding(start = 8.dp)) { change(Alignment.End) }
+                if (!export) {
+                    val turn by animateFloatAsState(if (expanded) 180f else 0f, tween(240, easing = FastOutSlowInEasing), label = "chev")
+                    val chevron = ResultMuted
+                    Canvas(Modifier.padding(start = 10.dp).size(14.dp, 8.dp).graphicsLayer { rotationZ = turn }) {
+                        val path = Path().apply { moveTo(1f * density, 1.5f * density); lineTo(7f * density, 6.5f * density); lineTo(13f * density, 1.5f * density) }
+                        drawPath(path, chevron, style = Stroke(1.8f * density, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                    }
                 }
             }
         }
         androidx.compose.animation.AnimatedVisibility(visible = expanded || export,
             enter = androidx.compose.animation.expandVertically(tween(240, easing = FastOutSlowInEasing)) + androidx.compose.animation.fadeIn(tween(200)),
             exit = androidx.compose.animation.shrinkVertically(tween(220, easing = FastOutSlowInEasing)) + androidx.compose.animation.fadeOut(tween(120))) {
-        Column(Modifier.padding(horizontal = if (export) 11.dp else 14.dp).padding(bottom = if (export) 9.dp else 10.dp)) {
+        Column(Modifier.padding(horizontal = if (export) 11.dp else 0.dp).padding(bottom = if (export) 9.dp else 10.dp)) {
             if (!export) exercise.growth?.let { Text(it, color = ResultMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 9.dp)) }
             if (!export && exercise.otherRoutine) Text(stringResource(R.string.result_other_routine), color = ResultMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
             if (!export) exercise.sets.chunked(6).forEach { line ->
@@ -537,6 +518,7 @@ internal fun ExerciseResultCard(exercise: ResultExercise, export: Boolean = fals
             }
         }
         }
+        if (!export) HorizontalDivider(color = ResultHair)
     }
 }
 
