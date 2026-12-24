@@ -111,6 +111,9 @@ class ProfiledMotionRepDetector(
         private const val MAX_SAMPLE_GAP_MS = 450L
         private const val MOTION_GYRO_FLOOR = 0.25
         private const val MOTION_ACCELERATION_FLOOR = 0.25
+        private const val FINISHED_STILL_NS = 2_500_000_000L
+        private const val HELD_REP_STILL_NS = 4_000_000_000L
+        private const val JOLT_NS = 1_500_000_000L
         private const val MOTION_BASELINE_TAU_S = 1.5
         private const val MOTION_SMOOTHING_TAU_S = 0.15
         private const val OVERHEAD_SET_END_MOTION_FRACTION = 0.30
@@ -534,6 +537,25 @@ class ProfiledMotionRepDetector(
     val candidateStartNs: Long? get() = if (plank != null) plank.candidateStartNs else if (hangReturn != null) hangReturn.candidateStartNs else if (gobletCounter != null) gobletCounter.candidateStartNs else if (barCounter?.ownsSignal == true && !pullUpHandedBack && !fallbackCommitted) barCounter.candidateStartNs else if (chinCounter != null) chinCounter.candidateStartNs else arcCounter?.candidateStartNs ?: if (press != null || rowReturnStopCounter != null || cycleCounter != null || hingeCounter != null || excursionCounter != null) null else translationCounter?.candidateStartNs ?: verticalCounter?.candidateStartNs ?: poseCounter?.candidateStartNs ?: pendingStartNs.takeIf { it > 0L }
         ?: lobeStartNs.takeIf { it > 0L && lobeDisplacement >= profile.minimumLobeDisplacement }
 
+    /** Latest sample in which the wrist really turned. */
+    private var lastTurnNs = 0L
+
+    /**
+     * What [SetEndGate] may wait for. Curls and triceps after the target: hands that come to rest away from the starting pose
+     * (bar racked, handle let go) looked like a rep still out and held the set open for up to 12 s. Inside 1,533 recorded reps
+     * the wrist never rested longer than 1.9 s, so an open departure lets go once the wrist has not turned for
+     * [FINISHED_STILL_NS], or [HELD_REP_STILL_NS] when it went as far as a rep (an extra one held at the top).
+     * Before the target nothing changes.
+     */
+    fun setEndCandidateNs(nowNs: Long, targetReached: Boolean): Long? = candidateStartNs?.takeUnless {
+        targetReached && poseCounter != null && lastTurnNs > 0L &&
+            nowNs - lastTurnNs >= if (poseCounter.departed) HELD_REP_STILL_NS else FINISHED_STILL_NS
+    }
+
+    /** The jolt of the last return can read as motion for seconds on a wrist that no longer turns; it counts only briefly. */
+    fun setEndMotionNs(targetReached: Boolean): Long =
+        if (targetReached && poseCounter != null && lastTurnNs > 0L) minOf(lastMotionNs, lastTurnNs + JOLT_NS) else lastMotionNs
+
     fun add(sample: SensorSample): ProfiledMotionRepEvent? {
         if (press == null && algorithmId != SWING_RETURN) trackMotion(sample)
         plank?.let { return it.add(sample) }
@@ -767,7 +789,7 @@ class ProfiledMotionRepDetector(
         pressStopCue?.reset()
         tempoCue?.reset()
         recordedSetCue?.reset()
-        poseRepMs.clear(); poseRepPeakGyro.clear(); raisePeakGyro = 0.0; raisePeakSinceNs = 0L
+        poseRepMs.clear(); poseRepPeakGyro.clear(); raisePeakGyro = 0.0; raisePeakSinceNs = 0L; lastTurnNs = 0L
         arcCounter?.beginCounting()
         translationCounter?.beginCounting()
         verticalCounter?.beginCounting()
@@ -875,6 +897,7 @@ class ProfiledMotionRepDetector(
                 sample.accelerationY.toDouble() * sample.accelerationY +
                 sample.accelerationZ.toDouble() * sample.accelerationZ,
         )
+        if (gyro.isFinite() && gyro >= MOTION_GYRO_FLOOR) lastTurnNs = sample.timestampNs
         if (relativeRaiseMotion && gyro.isFinite()) raisePeakGyro = max(raisePeakGyro, gyro)
         // The accelerometer magnitude of a motionless Watch8 sits 0.07-0.21 m/s^2 off 9.80665 and varies between sessions
         // (recorded captures). Measured against that fixed value a still wrist read as moving a third of the time and the

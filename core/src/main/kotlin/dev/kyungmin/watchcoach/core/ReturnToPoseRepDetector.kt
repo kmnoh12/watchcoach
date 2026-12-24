@@ -32,7 +32,9 @@ internal class ReturnToPoseRepDetector(
     private var lastTimestampNs = 0L
     private var invalidGravitySinceNs = 0L
     private var waitForBottom = false
-    private var departed = false
+    /** The open departure went as far as a rep. */
+    var departed = false
+        private set
     private var startNs = 0L
     private var peakNs = 0L
     private var previousRepTilt = 0.0

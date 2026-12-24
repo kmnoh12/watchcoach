@@ -43,8 +43,8 @@ class SetFinishTest {
         val gate = SetEndGate()
         var reps = 0
         for (s in samples) {
-            if (gate.shouldEnd(s.timestampNs, detector.candidateStartNs, detector.maximumCycleNs,
-                    SetEndGate.waitNs(reps, target, 3_000_000_000L), detector.lastMotionNs))
+            if (gate.shouldEnd(s.timestampNs, detector.setEndCandidateNs(s.timestampNs, reps >= target), detector.maximumCycleNs,
+                    SetEndGate.waitNs(reps, target, 3_000_000_000L), detector.setEndMotionNs(reps >= target)))
                 return Result(reps, (s.timestampNs - samples.first().timestampNs) / 1e9)
             val event = detector.add(s) ?: continue
             if (VerticalRepAmplitude.accepts(event) && gate.rep(event.endTimestampNs)) reps++
@@ -94,6 +94,28 @@ class SetFinishTest {
         val paused = set { stroke(1.0, .4, .5); still(1.6); stroke(1.2, -.4, -.5 / 1.2) }
         assertEquals(reps(paused, "vertical-press-return-family-v3"), reps(paused), "paused last rep, pace $pace")
         assertEquals(9, reps(set { stroke(2.2, .4, .5 / 2.2); stroke(1.6, -.4, -.5 / 1.6) }), "slow last rep, pace $pace")
+    }
+
+    /** Recorded curls and triceps of 2026-10-20..12-22: the bar is put away and the hand rests 25-50 degrees off the starting pose. */
+    @Test fun aHandRestingAwayFromTheStartDoesNotKeepACurlSetOpen() = variants { wrist, pace ->
+        for (id in listOf("ez_biceps_curl", "incline_curl", "cable_pushdown", "rope_overhead_extension")) {
+            fun Motion.turn(degrees: Double, seconds: Double) = stroke(seconds, 0.0, Math.toRadians(degrees) * PI / 2 / seconds)
+            fun set(finish: Motion.() -> Unit) = Motion(wrist, pace).apply {
+                still(1.5); repeat(8) { turn(100.0, 1.1); turn(-100.0, 1.1) }; finish()
+            }
+            val rested = set { turn(35.0, .6) }
+            val stopped = rested.nowS
+            rested.still(15.0)
+            val done = run(id, null, 8, rested.samples)
+            assertEquals(8, done.reps, id)
+            assertTrue(done.endS!! - stopped in 1.0..3.0, "$id pace $pace: closed ${done.endS - stopped} s after the hand stopped")
+            // Two reps still owed: the same rest keeps the set open as long as before.
+            val owed = run(id, null, 10, rested.samples)
+            assertTrue((owed.endS ?: 99.0) - stopped > 5.5, "$id pace $pace: closed ${owed.endS?.minus(stopped)} s into a rest before the target")
+            // One more rep, squeezed for 3 s, still counts (overhead extensions already allowed only 2.5 rep lengths).
+            val extra = set { turn(100.0, 1.1); still(if (id == "rope_overhead_extension") 1.5 else 3.0); turn(-100.0, 1.1); still(6.0) }
+            assertEquals(9, run(id, null, 8, extra.samples).reps, "$id pace $pace")
+        }
     }
 
     @Test fun theQuietAfterTheLastRaiseIsNotCountedLater() {

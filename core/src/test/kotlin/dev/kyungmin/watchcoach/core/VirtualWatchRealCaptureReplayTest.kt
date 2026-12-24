@@ -78,8 +78,8 @@ class VirtualWatchRealCaptureReplayTest {
                         }
                     }
                     if (target != null && gate.shouldEnd(sample.timestampNs,
-                            if (rotation != null) rotation.candidateStartNs else detector.candidateStartNs, detector.maximumCycleNs,
-                            if (detector.rackSettled) 0L else SetEndGate.waitNs(reps, target, 3_000_000_000L), rotation?.lastMotionNs ?: detector.lastMotionNs)) {
+                            if (rotation != null) rotation.candidateStartNs else detector.setEndCandidateNs(sample.timestampNs, target > 0 && reps >= target), detector.maximumCycleNs,
+                            if (detector.rackSettled) 0L else SetEndGate.waitNs(reps, target, 3_000_000_000L), rotation?.lastMotionNs ?: detector.setEndMotionNs(target > 0 && reps >= target))) {
                         text.appendLine("#set_end\t${(sample.timestampNs - first) / 1e9}")
                         ended = true
                         break
