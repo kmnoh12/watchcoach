@@ -67,6 +67,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kyungmin.watchcoach.phone.WorkoutRecord
+import dev.kyungmin.watchcoach.updates.OtaBuild
 import dev.kyungmin.watchcoach.updates.OtaAction
 import dev.kyungmin.watchcoach.updates.OtaCard
 import dev.kyungmin.watchcoach.updates.OtaMessages
@@ -589,21 +590,24 @@ fun MenuScreen(version: String, actions: MenuActions, wearing: dev.kyungmin.watc
             stringResource(R.string.menu_wearing_direction) to when (wearing?.placement) { "OUTSIDE" -> stringResource(R.string.menu_outside); "INSIDE" -> stringResource(R.string.menu_inside); else -> stringResource(R.string.menu_unknown) }))
         Spacer(Modifier.height(28.dp))
         SectionCard(stringResource(R.string.menu_app), listOf(stringResource(R.string.menu_version) to version))
-        Spacer(Modifier.height(28.dp))
-        val card = state.asCard(context)
-        UpdateCard(card) {
-            when (card.action) {
-                OtaAction.WORKING -> Unit
-                OtaAction.INSTALL -> {
-                    // The button answers at once; the coordinator's own states replace this a moment later.
-                    state = UpdateUi(card.headline, true, true, card.copy(headline = context.getString(R.string.menu_updating), action = OtaAction.WORKING, actionLabel = context.getString(R.string.menu_installing)))
-                    val refusal = actions.install()
-                    if (OtaMessages.isRefusal(context, refusal))
-                        state = UpdateUi(refusal!!, false, false, card.copy(headline = refusal, action = OtaAction.CHECK, actionLabel = context.getString(R.string.menu_check_update)))
-                }
-                else -> {
-                    state = UpdateUi(context.getString(R.string.menu_checking_update), false, busy = true)
-                    actions.checkUpdate { result -> state = result }
+        // A store build has no self-update, so no card (the store updates the app).
+        if (OtaBuild.SELF_UPDATE) {
+            Spacer(Modifier.height(28.dp))
+            val card = state.asCard(context)
+            UpdateCard(card) {
+                when (card.action) {
+                    OtaAction.WORKING -> Unit
+                    OtaAction.INSTALL -> {
+                        // The button answers at once; the coordinator's own states replace this a moment later.
+                        state = UpdateUi(card.headline, true, true, card.copy(headline = context.getString(R.string.menu_updating), action = OtaAction.WORKING, actionLabel = context.getString(R.string.menu_installing)))
+                        val refusal = actions.install()
+                        if (OtaMessages.isRefusal(context, refusal))
+                            state = UpdateUi(refusal!!, false, false, card.copy(headline = refusal, action = OtaAction.CHECK, actionLabel = context.getString(R.string.menu_check_update)))
+                    }
+                    else -> {
+                        state = UpdateUi(context.getString(R.string.menu_checking_update), false, busy = true)
+                        actions.checkUpdate { result -> state = result }
+                    }
                 }
             }
         }

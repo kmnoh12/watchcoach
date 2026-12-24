@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Added only with -PstoreBuild=true: takes the self-update pieces out of the app's own manifest. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
+    <!-- The watch's workout notification needs this; in the normal build it arrives with the updates library. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <application>
+        <meta-data android:name="dev.kyungmin.watchcoach.OTA_ROLE" tools:node="remove" />
+        <meta-data android:name="dev.kyungmin.kcoach.OTA_ROLE" tools:node="remove" />
+        <!-- Only the update used the watch's FileProvider. -->
+        <provider android:name="androidx.core.content.FileProvider" tools:node="remove" />
+    </application>
+</manifest>
