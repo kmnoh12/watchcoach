@@ -167,4 +167,25 @@ class SetCompactTelemetryServiceTest {
         sendLive("PAUSED", recording = false, force = true)
         assertEquals(listOf(WearSync.PATH_LIVE, WearSync.PATH_STATE), sentPaths())
     }
+
+    @Test
+    fun countedRepReplacesTheOlderPerSecondReadingStillWaitingToBeSent() {
+        val executor = declared(service, "outboundExecutor").get(service) as ThreadPoolExecutor
+        val gate = java.util.concurrent.CountDownLatch(1)
+        val send = WearWorkoutService::class.java.getDeclaredMethod("sendLiveState", String::class.java,
+            Boolean::class.javaPrimitiveType, Boolean::class.javaPrimitiveType, Boolean::class.javaPrimitiveType,
+            Boolean::class.javaPrimitiveType, Boolean::class.javaPrimitiveType).apply { isAccessible = true }
+        val enqueue = WearWorkoutService::class.java.declaredMethods.first { it.name == "enqueueOutbound" }.apply { isAccessible = true }
+        enqueue.invoke(service, "test-gate", 0, false, { gate.await(5, TimeUnit.SECONDS); Unit })
+        try {
+            declared(service, "lastStateAtMs").set(service, 0L)
+            send.invoke(service, "WORKING", true, false, false, false, false)
+            assertEquals("the per-second reading waits", 1, executor.queue.size)
+            WearWorkoutService::class.java.declaredMethods.first { it.name == "sendToPhone" }.apply { isAccessible = true }
+                .invoke(service, WearSync.PATH_LIVE, "newer-rep", true, null, true)
+            assertEquals("only the newer rep waits", 1, executor.queue.size)
+        } finally { gate.countDown() }
+        waitForOutbound()
+        assertEquals(listOf(WearSync.PATH_LIVE to "newer-rep"), TelemetryCaptureBridge.sent.toList())
+    }
 }

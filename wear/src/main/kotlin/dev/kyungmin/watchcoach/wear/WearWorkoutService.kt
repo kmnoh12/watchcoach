@@ -2947,7 +2947,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 outboundQueue.removeIf { it is OutboundTask && (it.path == PERIODIC_REST_TASK || it.path == IMMEDIATE_REST_TASK) }
             }
             if ((priority == PRIORITY_LIVE || priority == PRIORITY_REP_LIVE) && coalescible) {
-                outboundQueue.removeIf { queued -> queued is OutboundTask && queued.path == path }
+                // The per-second set reading and a counted rep carry the same LIVE message: the newer one replaces the older.
+                val replaced = if (path == SET_TELEMETRY_TASK || path == WearSync.PATH_LIVE) setOf(SET_TELEMETRY_TASK, WearSync.PATH_LIVE) else setOf(path)
+                outboundQueue.removeIf { queued -> queued is OutboundTask && queued.path in replaced }
             }
             if (outboundQueue.size >= MAX_OUTBOUND_QUEUE) {
                 if (priority == PRIORITY_LIVE) return false
