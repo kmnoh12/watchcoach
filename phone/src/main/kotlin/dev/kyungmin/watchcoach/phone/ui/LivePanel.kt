@@ -117,15 +117,17 @@ fun LivePanel(title: LiveLine, telemetry: LiveLine, modifier: Modifier = Modifie
                 fontSize = if (counting) 35.sp else 12.sp,
                 lineHeight = if (counting) 37.sp else 16.sp,
                 fontWeight = FontWeight.Bold,
-                maxLines = 1,
+                maxLines = if (!counting && veryLargeText()) 3 else 1,
                 overflow = TextOverflow.Ellipsis,
+                textAlign = if (veryLargeText()) androidx.compose.ui.text.style.TextAlign.End else null,
             )
             if (counting) {
                 Text(title.suffix, color = KColors.OnViewer, fontSize = 14.sp, lineHeight = 26.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             }
         }
         if (telemetry.text.isNotEmpty()) {
-            Text(telemetry.text, color = telemetry.color, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(telemetry.text, color = telemetry.color, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium,
+                maxLines = if (veryLargeText()) 2 else 1, overflow = TextOverflow.Ellipsis, textAlign = if (veryLargeText()) androidx.compose.ui.text.style.TextAlign.End else null)
         }
         if (title.heartRate in VALID_HEART_RATE) {
             Row(verticalAlignment = Alignment.CenterVertically) {

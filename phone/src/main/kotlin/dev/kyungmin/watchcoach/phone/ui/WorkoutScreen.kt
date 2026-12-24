@@ -505,10 +505,13 @@ fun ActiveWorkoutScreen(
                     val maxRestViewer = minOf(280.dp, maxHeight * 0.42f).coerceAtLeast(minRestViewer)
                     // A low window keeps only a strip for the name, the info button and the watch reading.
                     val strip = 44.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.35f)
+                    val veryLarge = veryLargeText()
                     val viewerHeight = when {
                         lowWindow -> if (editing != null) 0.dp else strip
                         editing != null -> minOf(92.dp, maxHeight * 0.4f)
                         restExpanded -> (screenHeight - 606.dp).coerceIn(minRestViewer, maxRestViewer)
+                        // The watch line wraps at the largest fonts, so the viewer under it is taller.
+                        veryLarge -> minOf(240.dp, maxHeight * 0.5f)
                         else -> minOf(190.dp, maxHeight * 0.4f)
                     }
                     val imageHeight by animateDpAsState(viewerHeight, Motion.panel(), label = "image")
@@ -614,7 +617,8 @@ private fun TopBar(model: WorkoutUiModel, elapsed: Long, actions: WorkoutActions
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(44.dp).tapClickable { actions.onBack() }, contentAlignment = Alignment.Center) { KIcon(KIcon.Back, KColors.White, size = 26.dp, contentDescription = stringResource(R.string.cd_back)) }
         Column(Modifier.weight(1f)) {
-            Text(dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, model.routineName), color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            FitText(dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, model.routineName), KColors.White, 15.sp,
+                fontWeight = FontWeight.Medium, maxLines = if (veryLargeText()) 2 else 1)
             PageDots(model.exercises.map { it.name }, model.exerciseIndex, onSelect = onSelectExercise)
         }
         // Long-press the clock to pause; the timer dims while paused.
@@ -840,7 +844,8 @@ private fun SetRow(
     // The set being worked on swells a little, and shrinks back as soon as its rest starts.
     val grow by animateFloatAsState(if (active) ACTIVE_SET_GROW else 1f, Motion.panel(), label = "activeSet")
     // Larger system text needs a taller row, or the previous-record line under the set number is cut.
-    val rowScale = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+    val veryLarge = veryLargeText()
+    val rowScale = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, if (veryLarge) 1.7f else 1.5f)
     Box(Modifier.fillMaxWidth().height(44.dp * grow * rowScale).testTag("setRow-${set.label}")) {
         Row(
             Modifier.fillMaxSize().padding(vertical = 2.dp),
@@ -848,7 +853,7 @@ private fun SetRow(
         ) {
             val context = LocalContext.current
             val spoken = set.spokenLabel(context)
-            Cell(set.label, Modifier.weight(SetWeights[0]).semantics { contentDescription = context.getString(R.string.cd_item_menu, spoken) }, if (isCurrent) KColors.Sage else KColors.Muted, null, onLabel, sub = set.previous, menu = true, grow = grow)
+            Cell(set.label, Modifier.weight(SetWeights[0]).semantics { contentDescription = context.getString(R.string.cd_item_menu, spoken) }, if (isCurrent) KColors.Sage else KColors.Muted, null, onLabel, sub = set.previous, menu = true, grow = grow, heightScale = if (veryLarge) 1.6f else 1f)
             if (weighted) Cell(set.weightText, Modifier.weight(SetWeights[1]), KColors.White, editingField == SetField.WEIGHT, onWeight, highlighted = isCurrent, editValue = editValue, onEditValueChange = onEditValueChange, grow = grow)
             Cell(set.reps?.let { if (set.hold) dev.kyungmin.watchcoach.core.HoldExercise.time(it) else it.toString() } ?: "—", Modifier.weight(SetWeights[2]), KColors.White, editingField == SetField.REPS, onReps, highlighted = isCurrent, sub = if (set.estimated) stringResource(R.string.workout_set_estimated) else null, editValue = editValue, onEditValueChange = onEditValueChange, grow = grow)
             CheckCell(set.completed, half = set.halfDone, modifier = Modifier.weight(SetWeights[3]).height(40.dp * grow * rowScale)
@@ -876,6 +881,8 @@ private fun Cell(
     editValue: TextFieldValue? = null,
     onEditValueChange: (TextFieldValue) -> Unit = {},
     grow: Float = 1f,
+    /** Extra height for a cell with a second line at the largest fonts. */
+    heightScale: Float = 1f,
 ) {
     val fill by animateColorAsState(
         when (editing) {
@@ -887,7 +894,7 @@ private fun Cell(
         label = "cell",
     )
     Box(
-        modifier.padding(horizontal = 4.dp).height(40.dp * grow)
+        modifier.padding(horizontal = 4.dp).height(40.dp * grow * heightScale)
             .then(if (highlighted && editing == false && !KTheme.palette.isDark) Modifier.lightCardShadow(KShape.Control) else Modifier)
             .clip(KShape.Control).background(fill)
             .then(if (highlighted && editing == false && KTheme.palette.isDark) Modifier.border(1.dp, KColors.Accent.copy(alpha = 0.5f), KShape.Control) else Modifier)

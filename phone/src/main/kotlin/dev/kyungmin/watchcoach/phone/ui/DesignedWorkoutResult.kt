@@ -167,10 +167,11 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
         Column(Modifier.fillMaxSize().zIndex(1f).nestedScroll(pullConnection)) {
             // The list stays put while the camera is up, so closing returns to the untouched top.
             Column(Modifier.weight(1f).verticalScroll(scroll, enabled = !cameraOpen)) {
-                Row(Modifier.fillMaxWidth().background(KColors.Bg).padding(horizontal = 16.dp).height(33.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().background(KColors.Bg).padding(horizontal = 16.dp).heightIn(min = 33.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("✕", color = KColors.Strong, fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.tapClickable(onClick = back).padding(end = 16.dp))
                     Text(listOfNotNull(stringResource(R.string.result_saved), read?.shortDate).joinToString(" · "), color = KColors.Strong, fontSize = 14.sp,
-                        maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        maxLines = if (veryLargeText()) 2 else 1, lineHeight = if (veryLargeText()) 16.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     if (onMenu != null) Box(Modifier.offset(x = 11.dp).requiredSize(44.dp).tapClickable(onClick = onMenu), contentAlignment = Alignment.Center) {
                         KIcon(KIcon.Dots, KColors.Strong, size = 22.dp)
                     }
@@ -498,9 +499,11 @@ internal fun ExerciseResultCard(exercise: ResultExercise, export: Boolean = fals
         Column(Modifier.padding(horizontal = if (export) 11.dp else 14.dp).padding(bottom = if (export) 9.dp else 10.dp)) {
             if (!export) exercise.growth?.let { Text(it, color = ResultMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 9.dp)) }
             if (!export && exercise.otherRoutine) Text(stringResource(R.string.result_other_routine), color = ResultMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
-            if (!export) exercise.sets.chunked(6).forEach { line ->
+            // Six sets a line; fewer at the largest fonts, where "20kg" no longer fits a sixth of the width.
+            val perLine = if (veryLargeText()) 4 else 6
+            if (!export) exercise.sets.chunked(perLine).forEach { line ->
                 Row(Modifier.fillMaxWidth().padding(top = 9.dp).height(IntrinsicSize.Min)) {
-                    for (i in 0 until 6) {
+                    for (i in 0 until perLine) {
                         val set = line.getOrNull(i)
                         Column(Modifier.weight(1f).fillMaxHeight()) {
                             if (set != null) {

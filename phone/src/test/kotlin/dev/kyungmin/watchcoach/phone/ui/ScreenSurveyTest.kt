@@ -64,6 +64,7 @@ class ScreenSurveyTest(private val variant: String, private val w: Int, private 
                 if (w <= 412 || h <= 400) add(arrayOf<Any>("${w}x${h}_f15_light", w, h, 1.5f, false))
                 if ((w == 360 && h == 800) || (w == 768) || (w == 1280)) add(arrayOf<Any>("${w}x${h}_f10_dark", w, h, 1.0f, true))
                 if (w == 360 && h == 800) add(arrayOf<Any>("${w}x${h}_f20_light", w, h, 2.0f, false))
+                if (w == 360 && h == 800) add(arrayOf<Any>("${w}x${h}_f20_dark", w, h, 2.0f, true))
                 if (w == 360 && h == 800) add(arrayOf<Any>("${w}x${h}_f13_light", w, h, 1.3f, false))
             }
         }
@@ -124,13 +125,15 @@ class ScreenSurveyTest(private val variant: String, private val w: Int, private 
                 compose.runOnUiThread { get(results) }
                 results.firstOrNull()?.let { layout ->
                     val cut = layout.multiParagraph.didExceedMaxLines || (0 until layout.lineCount).any { layout.isLineEllipsized(it) }
-                    if (cut) lines += "CUT\t$variant\t$screen\t$text"
+                    // A single unwrapped line wider than its box is lost without an ellipsis.
+                    val clipped = !layout.layoutInput.softWrap && layout.didOverflowWidth
+                    if (cut || clipped) lines += "CUT\t$variant\t$screen\t$text"
                     else if (layout.lineCount > 1 && text.length <= 10 && !text.contains('\n')) lines += "WRAP\t$variant\t$screen\t$text"
                 }
             }
             node.children.forEach(::walk)
         }
-        compose.onAllNodes(isRoot()).fetchSemanticsNodes().forEach(::walk)
+        compose.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().forEach(::walk)
         File("$out/$variant").mkdirs()
         File("$out/$variant/$screen.txt").writeText(lines.distinct().joinToString("\n"))
     }
