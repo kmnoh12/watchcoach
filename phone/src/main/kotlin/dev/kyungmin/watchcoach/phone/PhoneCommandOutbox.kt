@@ -26,7 +26,9 @@ class PhoneCommandOutbox(private val context: Context) {
         val restRev = rich.getOrNull(22)?.toLongOrNull()
         if (restRev != null) {
             val active = SessionStore(context).loadActive().getOrNull()?.takeIf { it.sessionId == rich.getOrNull(2) }
-            if (active != null && restRev < active.restRev)
+            val sameRest = active?.phase == dev.kyungmin.watchcoach.core.WorkoutPhase.RESTING &&
+                rich.getOrNull(9)?.toLongOrNull() == active.restEndAtMs
+            if (active != null && restRev < active.restRev && !sameRest)
                 return@synchronized prefs.getString("pending", null) ?: payload
         }
         val revision = Math.addExact(prefs.getLong("revision", 0), 1L)
