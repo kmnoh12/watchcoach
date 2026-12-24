@@ -81,7 +81,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
             .put("snapshot", WorkoutSnapshotCodec.encode(snapshot))
             .put("title", title).put("minutes", minutes).put("usePounds", usePounds)
             .put("epochDay", Instant.ofEpochMilli(snapshot.startedAtMs).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay())
-            .put("projected", false).put("finishedAtMs", finishTimeMs())
+            .put("projected", false).put("finishedAtMs", nowMs()).put("weightsUnified", true)
         val read = SetAnalysisStore(context).readForSession(snapshot.sessionId)
         val corrected = applyAnalyses(decode(record), read.rows)
         if (record.getString("snapshot") != WorkoutSnapshotCodec.encode(corrected)) record.put("projected", false)
@@ -131,16 +131,6 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         project(key, record)
         context.sendBroadcast(android.content.Intent(PhoneWorkoutService.ACTION_SESSION_CHANGED).setPackage(context.packageName).putExtra("recordsRecovered", true))
         true
-    }
-
-    /**
-     * A record finished up to the 5 kg move's time is read moved ([decode]), and the last moved record can carry exactly
-     * that time ([derivedUnifiedUntil]). So a workout finished after the move, but in its millisecond, takes the next one:
-     * otherwise its weights would be moved here and saved that way.
-     */
-    private fun finishTimeMs(): Long {
-        val now = nowMs()
-        return if (now == ExerciseHistoryStore(context).unifiedAtMs()) now + 1 else now
     }
 
     /**
@@ -205,7 +195,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
             .groupBy { it.exerciseId }.mapValues { (_, list) -> list.sumOf { it.performedReps ?: 0 } })
         record.put("snapshot", WorkoutSnapshotCodec.encode(updated)).put("projected", false)
         // What is stored now already went through the 5 kg move; a weight typed here stays as typed.
-        if (unifiedUntilMs() != null) record.put("weightsUnified", true)
+        record.put("weightsUnified", true)
         if (!prefs.edit().putString(key, record.toString()).commit()) return@synchronized false
         // The list row is replaced by the projection; removing it first would hide the workout if the app died in between.
         ExerciseHistoryStore(context).removeSession(sessionId)
@@ -318,14 +308,20 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         return if (sets == snapshot.plannedSets) snapshot else snapshot.copy(plannedSets = sets)
     }
 
-    /** Finished sessions up to this time belong to the 5 kg move; null when nothing was moved. */
+    /** Keep the released conversion boundary with the originals so loss of the history cache cannot change it. */
     private fun unifiedUntilMs(): Long? = runCatching {
+        val now = System.currentTimeMillis()
+        val kept = prefs.getLong(WEIGHT_CUTOFF, 0L)
+        if (prefs.contains(WEIGHT_CUTOFF) && kept <= now) return@runCatching kept.takeUnless { it == Long.MIN_VALUE }
         val history = ExerciseHistoryStore(context)
-        if (!history.isUnified()) history.load() // runs the one-time move first on an install that has not done it yet
-        if (!history.isUnified()) return@runCatching null // the move failed (storage); try again on a later read
-        val value = history.unifiedAtMs() ?: derivedUnifiedUntil(history).also { history.rememberUnifiedAt(it) }
-        value.takeIf { it != Long.MIN_VALUE }
-    }.getOrNull() // never blocks reading records; they are then read as recorded
+        val value = if (history.isUnified()) {
+            history.unifiedAtMs()?.takeIf { it in 1..now }
+                ?: derivedUnifiedUntil(history).takeIf { it <= now }
+        } else null
+        val cutoff = value ?: Long.MIN_VALUE
+        prefs.edit().putLong(WEIGHT_CUTOFF, cutoff).commit()
+        cutoff.takeUnless { it == Long.MIN_VALUE }
+    }.getOrNull()
 
     /**
      * Installs that moved before the time was kept: the latest finished session whose cached history holds the moved
@@ -337,6 +333,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         prefs.all.filterKeys { it.startsWith("session:") }.forEach { (_, value) ->
             runCatching {
                 val record = JSONObject(value as String)
+                if (record.optBoolean("weightsUnified")) return@runCatching
                 val raw = WorkoutSnapshotCodec.decode(record.getString("snapshot"))
                 val moved = unifyWeights(raw)
                 if (moved == raw) return@runCatching
@@ -390,6 +387,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
 
     companion object {
         private val lock = Any()
+        private const val WEIGHT_CUTOFF = "legacy-weight-cutoff-ms"
         private const val DELETED = "deleted:"
         private const val LATE_COUNT_SLACK_MS = 5_000L
         private fun deletedKey(sessionId: String) = "$DELETED$sessionId"

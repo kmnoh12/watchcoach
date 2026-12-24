@@ -7,7 +7,7 @@ import dev.kyungmin.watchcoach.core.ExerciseLog
 import dev.kyungmin.watchcoach.core.ProgressionDefaults
 
 /** Keeps what was actually done per exercise, on this phone only. */
-class ExerciseHistoryStore(context: Context) {
+class ExerciseHistoryStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("exercise-history", Context.MODE_PRIVATE)
 
     fun load(): ExerciseHistory = synchronized(lock) {
@@ -22,14 +22,17 @@ class ExerciseHistoryStore(context: Context) {
     /** One-time: machine/cable weights typed from pound stacks move to the nearest 5 kg number. */
     private fun unifyOnce(history: ExerciseHistory): ExerciseHistory {
         val equipmentById = WorkoutData.catalog.associate { it.id to it.equipment }
+        val finished = context.getSharedPreferences("finished-workouts", Context.MODE_PRIVATE)
         val updated = ExerciseHistory(history.all.map { log ->
+            // An owned row has an original. A missing cache marker cannot authorize changing its weight.
+            if (log.sessionId?.let { finished.contains("session:$it") } == true) return@map log
             val equipment = log.equipment.ifEmpty { equipmentById[log.exerciseId].orEmpty() }
             log.copy(sets = log.sets.map { set ->
                 set.copy(weightKg = set.weightKg?.let { ProgressionDefaults.unifiedRecordWeight(it, equipment) })
             })
         })
         check(prefs.edit().putString(KEY, ExerciseHistoryCodec.encode(updated.all)).putBoolean(UNIFIED_5KG, true)
-            .putLong(UNIFIED_5KG_AT, System.currentTimeMillis()).commit()) {
+            .putLong(UNIFIED_5KG_AT, Long.MIN_VALUE).commit()) {
             "Failed to save exercise history"
         }
         return updated
@@ -39,11 +42,6 @@ class ExerciseHistoryStore(context: Context) {
 
     /** When the one-time 5 kg move ran; finished sessions up to then are read with the moved numbers. */
     internal fun unifiedAtMs(): Long? = prefs.getLong(UNIFIED_5KG_AT, Long.MIN_VALUE).takeIf { prefs.contains(UNIFIED_5KG_AT) }
-
-    /** Keeps a time derived for installs that moved before the time was saved (Long.MIN_VALUE: nothing moved). */
-    internal fun rememberUnifiedAt(atMs: Long) {
-        if (isUnified()) prefs.edit().putLong(UNIFIED_5KG_AT, atMs).commit()
-    }
 
     private val carryOver = CarryOverStore(context)
 
