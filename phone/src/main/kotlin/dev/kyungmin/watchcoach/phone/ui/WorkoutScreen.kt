@@ -513,15 +513,15 @@ fun ActiveWorkoutScreen(
                     // A low window keeps only a strip for the name, the info button and the watch reading.
                     val strip = 44.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.35f)
                     val baseViewerHeight = minOf(190.dp, maxHeight * 0.4f)
-                    // The running rest bar is taller: the viewer gives up just enough that the volume line stays whole.
+                    // The rest bar must not cut the volume line: the viewer gives up just enough height, more while the bar is taller.
                     val volumeEnd = volumeEnds[activeIndex]?.let { with(androidx.compose.ui.platform.LocalDensity.current) { it.toDp() } }
-                    val restViewerHeight = volumeEnd?.let { maxHeight - it - 20.dp }
-                        ?.takeIf { inRest && it < baseViewerHeight && it >= 96.dp } ?: baseViewerHeight
+                    val fittedViewerHeight = volumeEnd?.let { maxHeight - it - 20.dp }
+                        ?.takeIf { it < baseViewerHeight && it >= 96.dp } ?: baseViewerHeight
                     val viewerHeight = when {
                         lowWindow -> if (editing != null) 0.dp else strip
                         editing != null -> minOf(64.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.3f), maxHeight * 0.4f)
                         restExpanded -> (screenHeight - 606.dp).coerceIn(minRestViewer, maxRestViewer)
-                        else -> restViewerHeight
+                        else -> fittedViewerHeight
                     }
                     val imageHeight by animateDpAsState(viewerHeight, Motion.panel(), label = "image")
                     val collapseWeight by animateFloatAsState(if (restExpanded) 0f else 1f, Motion.panel(), label = "restViewerCollapse")

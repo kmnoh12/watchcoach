@@ -167,8 +167,11 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
             Column(Modifier.weight(1f).verticalScroll(scroll, enabled = !cameraOpen)) {
                 Row(Modifier.fillMaxWidth().background(KColors.Bg).padding(start = 16.dp, end = 16.dp, top = 4.dp).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("✕", color = KColors.Strong, fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.tapClickable(onClick = back).padding(end = 12.dp))
-                    Text(listOfNotNull(stringResource(R.string.result_saved), read?.shortDate).joinToString(" · "), color = KColors.Strong, fontSize = 13.sp,
-                        maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 8.dp))
+                    // Beside the photo button there is often no room for one line: then the date takes the second one whole.
+                    var twoLines by remember(read?.shortDate) { mutableStateOf(false) }
+                    Text(listOfNotNull(stringResource(R.string.result_saved), read?.shortDate).joinToString(if (twoLines) "\n" else " · "), color = KColors.Strong, fontSize = 13.sp,
+                        maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 8.dp),
+                        onTextLayout = { if (it.lineCount > 1) twoLines = true })
                     // The camera opens out of this button.
                     ResultPhotoButton(Modifier.onGloballyPositioned { camera?.cardBounds = it.boundsInRoot().translate(-origin); camera?.cardFade = 1f }) { openCamera() }
                     if (onMenu != null) Box(Modifier.offset(x = 11.dp).requiredSize(44.dp).tapClickable(onClick = onMenu), contentAlignment = Alignment.Center) {

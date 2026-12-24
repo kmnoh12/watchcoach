@@ -632,7 +632,7 @@ internal fun ActionButton(text: String, background: Color, content: Color, outli
         // The thin plus reads lighter than the label, so an icon+label pair is nudged slightly left to look centred.
         Row(Modifier.then(if (icon != null) Modifier.offset(x = (-1).dp) else Modifier), verticalAlignment = Alignment.CenterVertically) {
             icon?.let {
-                KIcon(it, content, size = 20.dp)
+                KIcon(it, content, size = 20.dp, filled = it == KIcon.Play)
                 Spacer(Modifier.width(6.dp))
             }
             // A label that does not fit (a longer language, a large system font) steps down, never below 14 dp of text.

@@ -1,6 +1,5 @@
 package dev.kyungmin.watchcoach.phone.ui
 
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -62,7 +61,7 @@ class ScreenSurveyTest(private val variant: String, private val w: Int, private 
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
-        fun variants(): List<Array<Any>> = SIZES.flatMap { (w, h) ->
+        fun variants(): List<Array<Any>> = listOf(arrayOf<Any>("320x640_f20_de_light", 320, 640, 2.0f, false)) + SIZES.flatMap { (w, h) ->
             buildList {
                 add(arrayOf<Any>("${w}x${h}_f10_light", w, h, 1.0f, false))
                 if (w <= 412 || h <= 400) add(arrayOf<Any>("${w}x${h}_f15_light", w, h, 1.5f, false))
@@ -80,7 +79,7 @@ class ScreenSurveyTest(private val variant: String, private val w: Int, private 
             override fun evaluate() {
                 assumeTrue(System.getenv("SCREEN_SURVEY") != null)
                 assumeTrue(System.getenv("SCREEN_SURVEY_ONLY")?.let { Regex(it).containsMatchIn(variant) } ?: true)
-                RuntimeEnvironment.setQualifiers("${System.getenv("SCREEN_SURVEY_LANG") ?: "ko-rKR"}-w${w}dp-h${h}dp-${if (w > h) "land" else "port"}-xhdpi")
+                RuntimeEnvironment.setQualifiers("${System.getenv("SCREEN_SURVEY_LANG") ?: if ("_de_" in variant) "de-rDE" else "ko-rKR"}-w${w}dp-h${h}dp-${if (w > h) "land" else "port"}-xhdpi")
                 RuntimeEnvironment.setFontScale(font)
                 base.evaluate()
             }
@@ -291,7 +290,10 @@ class ScreenSurveyTest(private val variant: String, private val w: Int, private 
     @Test
     fun savedResultFirst() = savedResult(compared = false)
 
-    private fun savedResult(compared: Boolean) {
+    @Test
+    fun sharePicture() = savedResult(compared = true, share = true)
+
+    private fun savedResult(compared: Boolean, share: Boolean = false) {
         // Language runs are about the labels; this one waits on saved data and can leave the next test spinning.
         assumeTrue(System.getenv("SCREEN_SURVEY_LANG") == null || System.getenv("SCREEN_SURVEY_SAVED") != null)
         val context = RuntimeEnvironment.getApplication()
@@ -314,19 +316,18 @@ class ScreenSurveyTest(private val variant: String, private val w: Int, private 
         }
         if (compared) save("survey-before", 1794394800000L - 7 * 86_400_000L, less = true)
         save("survey", 1794394800000L, less = false)
-        frame(null, bars = false) {
+        if (share) {
+            val data = loadResultPresentation(context, "survey")
+            frame(null, bars = false) {
+                androidx.compose.foundation.layout.Column { ResultSharePicture(data, Modifier) }
+            }
+        } else frame(null, bars = false) {
             WorkoutResultScreen(ResultUi("등·이두", "62분 · 12세트", emptyList(), "", sessionId = "survey"), {}, {})
         }
         try {
             compose.waitUntil(30000) { compose.onAllNodesWithTag("bodyMap").fetchSemanticsNodes().isNotEmpty() }
         } catch (_: ComposeTimeoutException) { }
-        val name = if (compared) "15_result_saved" else "17_result_first"
-        capture(name)
-        compose.onNodeWithText(context.getString(R.string.result_export)).performClick()
-        try {
-            compose.waitUntil(30000) { compose.onAllNodesWithTag("bodyMap").fetchSemanticsNodes().size > 1 }
-        } catch (_: ComposeTimeoutException) { }
-        compose.onNodeWithTag("exportPicture").captureRoboImage("$out/$variant/${name}_share.png")
+        capture(if (share) "18_share_picture" else if (compared) "15_result_saved" else "17_result_first")
     }
 
     private fun placeholder(context: android.content.Context) = android.widget.TextView(context).apply {
