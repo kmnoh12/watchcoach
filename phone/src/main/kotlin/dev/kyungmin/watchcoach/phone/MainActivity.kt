@@ -1356,7 +1356,9 @@ class MainActivity : ComponentActivity() {
                 }
                 dismiss()
                 if (edits.isEmpty()) return@RecordEditSheet
-                if (FinishedWorkoutStore(this).editSets(evidence.snapshot.sessionId, edits)) {
+                val saved = runCatching { FinishedWorkoutStore(this).editSets(evidence.snapshot.sessionId, edits) }
+                    .onFailure { Log.w(EVENT_TAG, "record edit cleanup deferred", it) }.getOrDefault(false)
+                if (saved) {
                     historyCache = null
                     Toast.makeText(this, getString(R.string.record_edit_done), Toast.LENGTH_SHORT).show()
                     afterChange()
@@ -1367,34 +1369,65 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /**
-     * Removes one record and everything that points at it; false when nothing could be removed. The removed session's
-     * routine and day go into [removedDays] so [afterRecordsDeleted] can move that routine's "N일 전" back.
-     */
-    private fun deleteRecordNow(record: WorkoutRecord, removedDays: MutableMap<String, MutableSet<Long>>): Boolean {
-        val sessionId = record.sessionId ?: recordEvidence(record)?.snapshot?.sessionId
-        val evidence = sessionId?.let { id -> runCatching { FinishedWorkoutStore(this).evidenceForSessions(setOf(id)).singleOrNull() }.getOrNull() }
-        val removed = if (sessionId != null)
-            // A row without its own id was matched by day and title; the record goes as before, its other data is not guessed at.
-            // A session that is still open is still collecting, so its data stays too.
-            FinishedWorkoutStore(this).delete(sessionId, withData = record.sessionId != null && activeWorkout?.sessionId != sessionId)
-        else runCatching {
-            // Logs from before sessions were stored: remove the matching row only.
-            val day = LocalDate.parse(record.date).toEpochDay()
-            workoutLogStore.remove { it.sessionId == null && it.epochDay == day && it.title == record.title && it.minutes == record.minutes && it.sets == record.sets }
-        }.isSuccess
-        if (removed) {
-            if (sessionId != null && lastWorkoutResult?.sessionId == sessionId) {
+    private data class RecordDeletion(val sessionIds: Set<String>, val days: Map<String, Set<Long>>, val failed: Int)
+
+    private fun deleteRecordsNow(records: List<WorkoutRecord>, activeSessionId: String?): RecordDeletion {
+        val store = FinishedWorkoutStore(this)
+        val days = mutableMapOf<String, MutableSet<Long>>()
+        var failed = 0
+        val sessions = linkedMapOf<String, Boolean>()
+        val legacy = records.filter { record ->
+            val sessionId = record.sessionId ?: recordEvidence(record)?.snapshot?.sessionId
+            if (sessionId == null) true else {
+                val withData = record.sessionId != null && activeSessionId != sessionId
+                sessions[sessionId] = sessions[sessionId] == true || withData
+                false
+            }
+        }
+        val evidence = store.evidenceForSessions(sessions.keys)
+        if (!store.deleteAll(sessions)) failed += records.size - legacy.size
+        val removed = sessions.keys.filterNot(store::has).toSet()
+        if (legacy.isNotEmpty()) {
+            val rows = legacy.mapNotNull { record ->
+                val day = runCatching { LocalDate.parse(record.date).toEpochDay() }.getOrNull()
+                day?.let { Triple(it, record.title, record.minutes to record.sets) }
+            }.toSet()
+            failed += legacy.count { runCatching { LocalDate.parse(it.date) }.isFailure }
+            if (rows.isNotEmpty() && runCatching {
+                workoutLogStore.remove { it.sessionId == null && Triple(it.epochDay, it.title, it.minutes to it.sets) in rows }
+            }.isFailure) failed = records.size - removed.size
+        }
+        evidence.filter { it.snapshot.sessionId in removed }.forEach {
+            val day = it.epochDay ?: Instant.ofEpochMilli(it.snapshot.startedAtMs).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
+            days.getOrPut(it.snapshot.routineId) { mutableSetOf() } += day
+        }
+        return RecordDeletion(removed, days, failed)
+    }
+
+    private fun deleteConfirmedRecords(records: List<WorkoutRecord>, single: Boolean, afterChange: () -> Unit) {
+        val activeSessionId = activeWorkout?.sessionId
+        lifecycleScope.launch {
+            val outcome = withContext(Dispatchers.IO) {
+                runCatching { deleteRecordsNow(records, activeSessionId) }
+                    .onFailure { Log.w(EVENT_TAG, "record delete cleanup deferred", it) }
+                    .getOrElse { RecordDeletion(emptySet(), emptyMap(), records.size) }
+            }
+            if (lastWorkoutResult?.sessionId in outcome.sessionIds) {
                 lastWorkoutResult = null
                 getSharedPreferences("workout_results", MODE_PRIVATE).edit().remove("last").apply()
             }
             historyCache = null
-            evidence?.let {
-                val day = it.epochDay ?: Instant.ofEpochMilli(it.snapshot.startedAtMs).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
-                removedDays.getOrPut(it.snapshot.routineId) { mutableSetOf() } += day
+            afterRecordsDeleted(outcome.days)
+            val message = if (single) {
+                getString(if (outcome.failed == 0) R.string.record_delete_done else R.string.record_delete_failed)
+            } else if (outcome.failed == 0) {
+                getString(R.string.record_delete_some_done, records.size)
+            } else {
+                getString(R.string.record_delete_some_failed, outcome.failed)
             }
+            Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
+            afterChange()
         }
-        return removed
     }
 
     /**
@@ -1434,11 +1467,7 @@ class MainActivity : ComponentActivity() {
                 positive = getString(R.string.action_delete),
                 dismiss = dismiss,
             ) {
-                val removedDays = mutableMapOf<String, MutableSet<Long>>()
-                val failed = records.count { !deleteRecordNow(it, removedDays) }
-                afterRecordsDeleted(removedDays)
-                Toast.makeText(this, if (failed == 0) getString(R.string.record_delete_some_done, records.size) else getString(R.string.record_delete_some_failed, failed), Toast.LENGTH_SHORT).show()
-                afterChange()
+                deleteConfirmedRecords(records, single = false, afterChange)
             }
         }
     }
@@ -1452,14 +1481,7 @@ class MainActivity : ComponentActivity() {
                 positive = getString(R.string.action_delete),
                 dismiss = dismiss,
             ) {
-                val removedDays = mutableMapOf<String, MutableSet<Long>>()
-                if (deleteRecordNow(record, removedDays)) {
-                    afterRecordsDeleted(removedDays)
-                    Toast.makeText(this, getString(R.string.record_delete_done), Toast.LENGTH_SHORT).show()
-                    afterChange()
-                } else {
-                    Toast.makeText(this, getString(R.string.record_delete_failed), Toast.LENGTH_SHORT).show()
-                }
+                deleteConfirmedRecords(listOf(record), single = true, afterChange)
             }
         }
     }

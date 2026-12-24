@@ -26,10 +26,10 @@ class WorkoutLogStore(private val context: Context) {
     internal fun hasRowFor(sessionIds: Set<String>) = sessionIds.isNotEmpty() && read().any { it.sessionId in sessionIds }
 
     /** Drops every log the predicate matches; used when a record is deleted or about to be re-projected. */
-    fun remove(match: (WorkoutLog) -> Boolean): List<WorkoutLog> = synchronized(lock) {
+    fun remove(retryPending: Boolean = false, match: (WorkoutLog) -> Boolean): List<WorkoutLog> = synchronized(lock) {
         val before = read()
         val updated = before.filterNot(match)
-        if (before == updated) return@synchronized before
+        if (!retryPending && before == updated) return@synchronized before
         check(prefs.edit().putString(KEY, WorkoutLogCodec.encode(updated)).commit()) { "Failed to save workout log" }
         updated
     }

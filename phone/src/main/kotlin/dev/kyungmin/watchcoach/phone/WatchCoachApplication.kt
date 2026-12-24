@@ -24,6 +24,8 @@ class WatchCoachApplication : Application() {
         kotlin.concurrent.thread(isDaemon = true, name = "watchcoach-record-recovery") {
             runCatching { FinishedWorkoutStore(this).let { if (it.hasInterrupted()) it.replay() } }
                 .onFailure { android.util.Log.e("WatchCoachEvent", "workout recording recovery failed", it) }
+            runCatching { DeletedWorkoutData(this).removePending() }
+                .onFailure { android.util.Log.w("WatchCoachEvent", "deleted workout data kept until the next start", it) }
         }
         kotlin.concurrent.thread(isDaemon = true, name = "watchcoach-heart-rate-migration") {
             runCatching { WorkoutVitalsStore(this).migrate() }

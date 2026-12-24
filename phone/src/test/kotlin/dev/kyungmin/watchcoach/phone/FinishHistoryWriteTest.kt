@@ -75,4 +75,21 @@ class FinishHistoryWriteTest {
         FinishedWorkoutStore(app).finish(snapshot(), "운동", 10)
         assertEquals(6, history.size)
     }
+    @Test fun bulkDeleteJournalsTheWholeSelectionAndRetriesARefusedProjection() {
+        val store = FinishedWorkoutStore(app)
+        listOf("a", "b", "keep").forEach { store.finish(snapshot(it), "운동", 10) }
+        val storage = Counting(app, failing = 1)
+        assertFalse(FinishedWorkoutStore(storage.context).deleteAll(mapOf("a" to true, "b" to false)))
+        assertFalse(store.has("a"))
+        assertFalse(store.has("b"))
+        assertTrue(store.has("keep"))
+        assertTrue(store.hasInterrupted())
+        assertEquals(setOf("a"), store.pendingDeletions())
+        store.replay()
+        store.replay()
+        assertEquals(setOf("keep"), WorkoutLogStore(app).load().map { it.sessionId }.toSet())
+        assertEquals(setOf("keep"), history.map { it.sessionId }.toSet())
+        assertFalse(store.hasInterrupted())
+    }
+
 }

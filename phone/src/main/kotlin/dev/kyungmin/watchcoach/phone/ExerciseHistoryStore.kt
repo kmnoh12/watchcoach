@@ -66,8 +66,13 @@ class ExerciseHistoryStore(private val context: Context) {
     }
 
     /** Removes the logs one finished session contributed, so comparisons and records forget it. */
-    fun removeSession(sessionId: String): ExerciseHistory = synchronized(lock) {
-        val updated = ExerciseHistory(load().all.filterNot { it.sessionId == sessionId })
+    fun removeSession(sessionId: String): ExerciseHistory = removeSessions(setOf(sessionId))
+
+    fun removeSessions(sessionIds: Set<String>, retryPending: Boolean = false): ExerciseHistory = synchronized(lock) {
+        val before = load()
+        val remaining = before.all.filterNot { it.sessionId in sessionIds }
+        if (!retryPending && remaining.size == before.all.size) return@synchronized before
+        val updated = ExerciseHistory(remaining)
         check(prefs.edit().putString(KEY, ExerciseHistoryCodec.encode(updated.all)).commit()) { "Failed to save exercise history" }
         updated
     }

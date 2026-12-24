@@ -86,7 +86,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         val corrected = applyAnalyses(decode(record), read.rows)
         if (record.getString("snapshot") != WorkoutSnapshotCodec.encode(corrected)) record.put("projected", false)
         record.put("snapshot", WorkoutSnapshotCodec.encode(corrected)).put("analysisRevision", read.revision)
-        check(prefs.edit().putString(key, record.toString()).remove(deletedKey(snapshot.sessionId)).commit()) { "Failed to save finished session" }
+        check(prefs.edit().putString(key, record.toString()).remove(deletedKey(snapshot.sessionId)).remove(PROJECTION_DELETED + snapshot.sessionId).commit()) { "Failed to save finished session" }
         WorkoutTimeStore(context).close(snapshot.sessionId, record.optLong("finishedAtMs", snapshot.startedAtMs + minutes * 60_000L + snapshot.totalPausedMs))
         project(key, record)
     }
@@ -137,14 +137,35 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
      * Deletes one finished session and everything projected from it (log row, exercise history). With [withData], its heart
      * rate and calories are marked for [DeletedWorkoutData] in the same write, so an interruption cannot lose the mark.
      */
-    fun delete(sessionId: String, withData: Boolean = false): Boolean = synchronized(lock) {
-        val edit = prefs.edit().remove("session:$sessionId")
-        if (withData) edit.putBoolean(deletedKey(sessionId), false)
+    fun delete(sessionId: String, withData: Boolean = false): Boolean =
+        deleteAll(mapOf(sessionId to withData))
+
+    /** The entire selection is journalled in one write before cleaning the derived stores. */
+    fun deleteAll(sessions: Map<String, Boolean>): Boolean = synchronized(lock) {
+        if (sessions.isEmpty()) return@synchronized true
+        val edit = prefs.edit()
+        sessions.forEach { (id, withData) ->
+            edit.remove("session:$id").putBoolean(PROJECTION_DELETED + id, true)
+            if (withData) edit.putBoolean(deletedKey(id), false)
+        }
         if (!edit.commit()) return@synchronized false
-        WorkoutLogStore(context).remove { it.sessionId == sessionId }
-        ExerciseHistoryStore(context).removeSession(sessionId)
-        CarryOverStore(context).setCarry(sessionId, true)   // forget the choice with the session
-        true
+        try {
+            removeDeletedProjections(sessions.keys, sessions.keys)
+            true
+        } catch (error: IllegalStateException) {
+            android.util.Log.w("WatchCoachEvent", "Workout deletion cleanup deferred", error)
+            false
+        }
+    }
+
+    private fun removeDeletedProjections(sessions: Set<String>, pending: Set<String>) {
+        if (sessions.isEmpty()) return
+        WorkoutLogStore(context).remove(retryPending = pending.isNotEmpty()) { it.sessionId in sessions }
+        ExerciseHistoryStore(context).removeSessions(sessions, retryPending = pending.isNotEmpty())
+        check(CarryOverStore(context).forget(sessions, retryPending = pending.isNotEmpty())) { "Failed to clear deleted workout carry-over" }
+        if (pending.isNotEmpty()) {
+            check(prefs.edit().apply { pending.forEach { remove(PROJECTION_DELETED + it) } }.commit())
+        }
     }
 
     /** Deleted with its health data; the id stays so that heart rate the watch still sends for it is not kept. */
@@ -227,12 +248,13 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
     fun hasInterrupted(): Boolean = synchronized(lock) {
         val records = prefs.all
         records.any { (key, value) -> key.startsWith("session:") && (value as? String)?.contains("\"projected\":false") == true } ||
-            WorkoutLogStore(context).hasRowFor(deletedSessions(records))
+            records.keys.any { it.startsWith(PROJECTION_DELETED) } ||
+            WorkoutLogStore(context).hasRowFor(deletedSessions(records, DELETED))
     }
 
-    private fun deletedSessions(records: Map<String, *>) = records.keys.asSequence()
-        .filter { it.startsWith(DELETED) }
-        .map { it.removePrefix(DELETED) }
+    private fun deletedSessions(records: Map<String, *>, prefix: String) = records.keys.asSequence()
+        .filter { it.startsWith(prefix) }
+        .map { it.removePrefix(prefix) }
         .filterNot { records.containsKey("session:$it") }
         .toSet()
 
@@ -241,9 +263,11 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         val analyses = SetAnalysisStore(context)
         analyses.refreshIndex()
         return synchronized(lock) {
-            val removed = deletedSessions(prefs.all)
-            if (removed.isNotEmpty()) WorkoutLogStore(context).remove { it.sessionId in removed }
-            var recovered = 0
+            val records = prefs.all
+            val pending = deletedSessions(records, PROJECTION_DELETED)
+            val removed = deletedSessions(records, DELETED)
+            removeDeletedProjections(pending + removed, pending)
+            var recovered = pending.size
             val unchanged = prefs.edit()
             var needsCommit = false
             prefs.all.filterKeys { it.startsWith("session:") }.forEach { (key, value) ->
@@ -401,6 +425,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         private val lock = Any()
         private const val WEIGHT_CUTOFF = "legacy-weight-cutoff-ms"
         private const val DELETED = "deleted:"
+        private const val PROJECTION_DELETED = "deleted-projection:"
         private const val LATE_COUNT_SLACK_MS = 5_000L
         private fun deletedKey(sessionId: String) = "$DELETED$sessionId"
         /**
