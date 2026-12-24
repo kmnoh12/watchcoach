@@ -3104,10 +3104,6 @@ class MainActivity : ComponentActivity() {
                 val updated = bulkCompleted(current, asked, counts)
                 if (!sessionStore.saveActive(updated)) { refreshActiveSession(); return@ManualCountSheet }
                 applySnapshotToWorkout(workout, updated)
-                if (noSetLeft(updated)) {
-                    finishWorkout()
-                    return@ManualCountSheet
-                }
                 resyncActiveWorkoutToWatch(workout)
                 bumpWorkoutUi()
             }
