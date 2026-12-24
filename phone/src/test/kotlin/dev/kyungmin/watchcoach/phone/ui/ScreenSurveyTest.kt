@@ -348,7 +348,7 @@ class ScreenSurveyTest(private val variant: String, private val w: Int, private 
         }
     } as WorkoutActions
 
-    private fun model(resting: Boolean): WorkoutUiModel {
+    private fun model(resting: Boolean, manual: Boolean = false): WorkoutUiModel {
         val now = System.currentTimeMillis()
         fun set(uid: Int, label: String, kg: String, reps: Int, done: Boolean, prev: String?) =
             SetUi(uid, label, kg, reps, done, false, "", 90, false, null, prev)
@@ -360,6 +360,7 @@ class ScreenSurveyTest(private val variant: String, private val w: Int, private 
             "lat_pull_down", "랫풀다운", "등, 이두", true, 90, 10, 20, 2, 4, 2, sets,
             volumeDone = 1050, volumeTarget = 2100,
             history = HistoryUi("지난번 45×10 · 50×10 · 50×9", 1840, "55kg로 올리기", dev.kyungmin.watchcoach.core.CoachReason.ALL_TOP, true),
+            manual = manual,
         )
         return WorkoutUiModel(
             "등·이두", false, false, now - 21 * 60_000L, 0L, 0L, 0, listOf(exercise),
@@ -368,12 +369,16 @@ class ScreenSurveyTest(private val variant: String, private val w: Int, private 
         )
     }
 
-    private fun workoutFrame(resting: Boolean) = frame(null) {
+    private fun workoutFrame(resting: Boolean, manual: Boolean = false) = frame(null) {
         val context = androidx.compose.ui.platform.LocalContext.current
         ActiveWorkoutScreen(
-            model(resting), noActions(),
-            LiveLine("Watch8 연결됨 · 랫풀다운 · 세트 3", "t").also { it.setTextColor(0xFF63D6DE.toInt()) },
-            LiveLine("7/10회 · 55kg · 심박 112bpm", "t"),
+            model(resting, manual), noActions(),
+            // Counting by the watch: the live count of set 3. By hand: only the connection line.
+            LiveLine("Watch8 연결됨 · 랫풀다운 · 세트 3", "t").also {
+                if (!resting && !manual) it.show(LivePanelText.of(context, "ACTIVE", 7, 10, 112).copy(set = 0 to 2))
+                it.setTextColor(0xFF63D6DE.toInt())
+            },
+            LiveLine("", "t"),
             has3DModel = { false },
         ) { placeholder(context) }
     }
@@ -385,11 +390,17 @@ class ScreenSurveyTest(private val variant: String, private val w: Int, private 
         val row = compose.onNodeWithTag("setRow-3")
         try { row.performScrollTo() } catch (_: AssertionError) { }
         try {
-            row.performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.32f, height / 2f)) }
+            row.performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.45f, height / 2f)) }
             compose.waitForIdle()
         } catch (_: AssertionError) { }
         val opened = compose.onAllNodesWithTag("setValueHero").fetchSemanticsNodes().isNotEmpty()
         capture(if (opened) "04_keypad" else "04_keypad_FAILED_TO_OPEN")
+    }
+
+    @Test
+    fun workoutManual() {
+        workoutFrame(false, manual = true)
+        capture("03b_workout_manual")
     }
 
     @Test
