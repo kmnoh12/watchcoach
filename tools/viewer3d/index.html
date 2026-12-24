@@ -40,11 +40,19 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 stage.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 const EX = params.get("ex");
+let forceFrame = true, nextRepFrame = null;
+let limitRepFps = params.get("fps") === "60";
+window.setRepFpsCap = enabled => {
+  limitRepFps = enabled === true;
+  nextRepFrame = null;
+  forceFrame = true;
+};
 // ?bg=rrggbb: the app's light theme asks for a light backdrop; without it the page is the usual dark one.
 window.setBackdrop = hex => {
   if (!/^[0-9a-f]{6}$/i.test(hex)) return;
   document.documentElement.style.background = document.body.style.background = "#" + hex;
   scene.background = new THREE.Color("#" + hex);
+  forceFrame = true;
 };
 scene.background = new THREE.Color(0x34322e);
 if (params.has("bg")) window.setBackdrop(params.get("bg"));
@@ -107,6 +115,7 @@ function commitLoad(animate) {
   if (transition) return;
   for (const m of shown) applyEquipmentLoad(m, loadKg, animate);
   for (const m of shown) pose(m, act); // Also updates a paused rep; never restart its clock or camera.
+  forceFrame = true;
 }
 window.setLoad = (kg, animate = true) => {
   const next = validLoad(kg);
@@ -115,7 +124,10 @@ window.setLoad = (kg, animate = true) => {
   if (destination) {
     if (destination.kg === next) return;
     destination.kg = next;
-    if (destination === transition && pausedAt !== null) advanceExerciseMorph(viewerTime(performance.now()));
+    if (destination === transition && pausedAt !== null) {
+      advanceExerciseMorph(viewerTime(performance.now()));
+      forceFrame = true;
+    }
     return;
   }
   if (next === loadKg && animate) return;
@@ -2736,16 +2748,35 @@ function advanceViewer(now) {
 }
 
 window.transitionTo = requestExercise;
-function drawViewer() {
-  if (!hasSize) return;
-  controls.update();
+function drawViewer(updateControls = true) {
+  if (!hasSize || renderer.getContext().isContextLost()) return;
+  if (updateControls) controls.update();
   renderer.render(scene, camera);
-  if (shown.length && !renderer.getContext().isContextLost()) window.viewerStartup.frame();
+  if (shown.length) window.viewerStartup.frame();
 }
+
+const REP_FRAME_INTERVAL = 1000/60;
+function repFrameDue(now) {
+  // Carry the deadline forward on the original clock to avoid drifting to 48 or 45 fps.
+  const sample = now + .1; // rAF timestamp rounding tolerance, in milliseconds
+  if (nextRepFrame === null) {
+    nextRepFrame = now + REP_FRAME_INTERVAL;
+    return true;
+  }
+  if (sample < nextRepFrame) return false;
+  nextRepFrame += REP_FRAME_INTERVAL * (1 + Math.floor((sample-nextRepFrame)/REP_FRAME_INTERVAL));
+  return true;
+}
+renderer.domElement.addEventListener("webglcontextrestored", () => { forceFrame = true; });
 renderer.setAnimationLoop(now => {
   if (!window.__ready || !hasSize) return;
+  const cameraMoved = controls.update();
+  const interactive = forceFrame || cameraMoved || transition || pendingExercise?.model || shown.some(m => m.loadRig?.moving);
+  if (limitRepFps && anim && !interactive && !repFrameDue(now)) return;
+  if (interactive) nextRepFrame = null;
   if (pausedAt === null) advanceViewer(viewerTime(now));
-  drawViewer();
+  drawViewer(false);
+  forceFrame = false;
 });
 
 async function start() {
