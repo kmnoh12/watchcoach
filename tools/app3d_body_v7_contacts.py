@@ -786,6 +786,7 @@ ELBOWS = {
                      "cable_curl_single", "barbell_biceps_curl", "ez_biceps_curl", "reverse_curl", "zottman_curl", "drag_curl", "cable_drag_curl",
                      "dumbbell_drag_curl", "hammer_curl", "alternating_hammer_curl", "single_arm_hammer_curl", "dumbbell_curl",
                      "alternating_dumbbell_curl", "single_arm_dumbbell_curl", "dumbbell_reverse_curl", "reverse_grip_pushdown",
+                     "close_grip_bench_press", "smith_close_grip_bench_press",
                      "single_arm_dumbbell_kickback", "kickback_dumbbell", "dumbbell_seated_kickback", "incline_hammer_curl"), BESIDE),
     **dict.fromkeys(("cable_overhead_extension", "rope_overhead_extension", "dumbbell_triceps_extension", "ez_lying_extension",
                      "skullcrusher_barbell", "skullcrusher_dumbbell", "jm_press"), OVERHEAD),
