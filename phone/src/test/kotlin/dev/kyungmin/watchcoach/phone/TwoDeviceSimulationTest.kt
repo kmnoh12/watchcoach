@@ -292,7 +292,6 @@ private class TwoDevices(private val seed: Int) {
 
     // --- What must stay true ------------------------------------------------------------------------------------------
     private var last: WorkoutSnapshot? = null
-    private val leftBehind = mutableSetOf<String>()
     private val done = linkedMapOf<String, Pair<String, Int?>>()             // set -> attempt, reps
     private val counted = linkedMapOf<String, Pair<String, Int>>()           // attempt the watch finished -> set, reps
     private val receipts = mutableMapOf<String, String>()                    // attempt -> completion id
@@ -335,16 +334,9 @@ private class TwoDevices(private val seed: Int) {
             if (set.performedReps != was.second && !correcting) throw Broken("REPS CHANGED: $id had ${was.second}, now ${set.performedReps} after $byUser")
         }
         current.plannedSets.filter { it.completed }.forEach { done[it.setId] = it.attemptId to it.performedReps }
-        // Choosing another exercise or order may leave sets behind on purpose, also when one of them is deleted and brought back.
-        if (before?.sessionId != current.sessionId || byUser?.what in setOf(Do.CHECK, Do.UNCHECK, Do.PAGE, Do.MOVE, Do.ADD, Do.DELETE_EXERCISE)) leftBehind += passedOver(current)
-        else {
-            // A set taken back into an exercise that was left behind stays there with the others.
-            if (byUser?.what == Do.UNDO) leftBehind += passedOver(current).filter { id ->
-                current.plannedSets.any { it.setId in leftBehind && it.exerciseIndex == sets.getValue(id).exerciseIndex }
-            }
-            val left = passedOver(current) - leftBehind
-            if (left.isNotEmpty()) throw Broken("PASSED OVER: $left after $byUser")
-        }
+        // Whatever was chosen, skipped or reordered, the workout must still come to every unfinished set.
+        val left = passedOver(current)
+        if (left.isNotEmpty()) throw Broken("PASSED OVER: $left after $byUser")
     }
     private fun describe(s: WorkoutSnapshot): String = "${s.phase} next=${WorkoutSessionReducer.nextPendingSet(s)?.let { short(it) }} end=${if (s.restEndAtMs > 0) (s.restEndAtMs - began) / 1000.0 else 0} left=${s.pausedRestRemainingMs} rev=${s.restRev}/${s.watchRestSeq} " +
         s.plannedSets.joinToString(" ") { short(it) + (if (it.completed) "=${it.performedReps}" else if (it.unilateral?.holdsRest == true) "~${it.unilateral?.watchReps}" else "") + (it.superset?.let { g -> "($g)" } ?: "") }

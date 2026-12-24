@@ -95,10 +95,10 @@ class SupersetPlannerTest {
 
     // --- Without groups ---------------------------------------------------------------------------------------------
 
-    /** Copy of WorkoutSessionReducer.nextPendingSet from before groups existed. */
+    /** The ungrouped rule written out: forward from the cursor, then back to the first set passed over. */
     private fun before(s: WorkoutSnapshot) = s.plannedSets.firstOrNull {
         !it.completed && (it.exerciseIndex > s.exerciseIndex || (it.exerciseIndex == s.exerciseIndex && it.setIndex >= s.setIndex))
-    }
+    } ?: s.plannedSets.firstOrNull { !it.completed }
 
     @Test fun `an ungrouped workout is step for step what the app did before`() {
         repeat(400) { seed ->

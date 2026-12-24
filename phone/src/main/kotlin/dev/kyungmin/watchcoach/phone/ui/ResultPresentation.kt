@@ -44,7 +44,6 @@ internal fun MuscleProgressRow.summaryLine(context: Context): String = buildStri
     if (intensityPercent != null) {
         val value = n(if (kotlin.math.abs(intensityPercent) < 0.05) 0.0 else intensityPercent)
         append(context.getString(R.string.result_muscle_intensity, (if (intensityPercent > 0 && value != "0") "+" else "") + value))
-        if (compared < exercises) append(context.getString(R.string.result_muscle_compared, compared, exercises))
     } else if (!first && exercises > newExercises) append(context.getString(R.string.result_muscle_compare_unavailable))
     if (newExercises > 0) append(context.getString(R.string.result_muscle_new, newExercises))
 }
@@ -55,7 +54,6 @@ internal data class ResultPresentation(val title: String, val date: String, val 
     val muscleLines: List<String> = emptyList(),
     val shortDate: String = date.substringAfter("년 ")) {
     val setCount get() = exercises.sumOf { it.sets.size }
-    fun photoSummary(context: Context) = muscleLines.firstOrNull() ?: context.getString(R.string.result_no_body_comparison)
 }
 
 /** Presentation only: finished snapshots and the existing comparison/record rules remain authoritative. */

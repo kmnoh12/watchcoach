@@ -439,7 +439,10 @@ fun HomeScreen(ui: HomeUi, running: RunningUi?, actions: HomeActions) {
                 .verticalScroll(rememberScrollState())
                 .padding(top = 18.dp),
         ) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.Bottom) {
+            if (veryLargeText()) Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                Text(stringResource(R.string.tab_home), color = KColors.White, fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Medium)
+                Row(Modifier.align(Alignment.End)) { WeekCount(ui, weeks) }
+            } else Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.Bottom) {
                 Text(stringResource(R.string.tab_home), color = KColors.White, fontSize = 32.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                 WeekCount(ui, weeks)
             }
@@ -615,9 +618,14 @@ private fun RoutineRow(row: RoutineRowUi2, onClick: () -> Unit, onMenu: () -> Un
                 Text(dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, row.routine.name), color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(2.dp))
                 Text(stringResource(R.string.routine_summary_line, summary, countText), color = KColors.Soft, fontSize = 12.sp, maxLines = longTextLines(), overflow = TextOverflow.Ellipsis)
+                // At the largest fonts the last-trained note moves under the name, which then gets the row's width.
+                if (veryLargeText()) Text(
+                    row.daysAgo?.let { "$it " + countLabel(R.plurals.home_days_ago_unit, it) } ?: stringResource(R.string.home_no_record),
+                    color = KColors.Muted, fontSize = 12.sp,
+                )
             }
             Spacer(Modifier.width(10.dp))
-            if (row.daysAgo != null) {
+            if (veryLargeText()) Unit else if (row.daysAgo != null) {
                 Column(horizontalAlignment = Alignment.End) {
                     Text("${row.daysAgo}", color = KColors.White, fontSize = 24.sp, fontWeight = FontWeight.Medium, letterSpacing = (-1).sp)
                     Text(countLabel(R.plurals.home_days_ago_unit, row.daysAgo), color = KColors.Muted, fontSize = 10.sp)

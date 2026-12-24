@@ -14,8 +14,9 @@ import java.io.File
 @Config(sdk = [34])
 class UserProfileMigrationTest {
     private val app get() = RuntimeEnvironment.getApplication()
+    private val profileFile get() = File(app.filesDir, "device-profile/workout-profile.json")
     private fun legacy(device: WorkoutProfile?, accounts: List<WorkoutProfile> = emptyList()) {
-        android.util.AtomicFile(File(app.noBackupFilesDir, "workout-profile.json")).delete()
+        android.util.AtomicFile(profileFile).delete()
         val root = JSONObject().put("version", 1).put("accounts", JSONObject().apply {
             accounts.forEachIndexed { i, value -> put("account-$i", JSONObject().put("profile", value.json()).put("turns", org.json.JSONArray().put("discard this conversation"))) }
         }).put("session_owners", JSONObject().apply { accounts.firstOrNull()?.let { put("old-session", it.id) } })
@@ -33,7 +34,7 @@ class UserProfileMigrationTest {
         assertEquals(WorkoutWearingSelection("RIGHT", "INSIDE"), store.deviceProfile()!!.wearing)
         assertEquals(historical, store.profileForSession("old-session"))
         assertFalse(File(app.noBackupFilesDir, "ai-coach.json").exists())
-        assertFalse(File(app.noBackupFilesDir, "workout-profile.json").readText().contains("conversation"))
+        assertFalse(profileFile.readText().contains("conversation"))
         val wearing = WorkoutWearingStore(app)
         wearing.beginSession("new-session", store.deviceProfile()!!.wearing).getOrThrow()
         val updated = store.saveDeviceProfile(store.deviceProfile()!!.copy(profile = body.copy(weightKg = 80.0)))
@@ -47,7 +48,7 @@ class UserProfileMigrationTest {
         val store = UserProfileStore(app)
         assertNull(store.deviceProfile())
         assertEquals(one, store.profileForSession("old-session"))
-        val saved = JSONObject(File(app.noBackupFilesDir, "workout-profile.json").readText()).getJSONObject("profiles")
+        val saved = JSONObject(profileFile.readText()).getJSONObject("profiles")
         assertEquals(two.json().toString(), saved.getJSONObject(two.id).toString())
     }
     @Test fun uniqueAccountProfileBecomesOfflineDefault() {
@@ -59,11 +60,11 @@ class UserProfileMigrationTest {
         assertEquals(WorkoutWearingSelection("LEFT", "OUTSIDE"), WorkoutWearingStore(app).defaultSelection().getOrThrow())
     }
     @Test fun malformedLegacyFactsAreNotDeletedOrReplacedWithEmptyProfile() {
-        android.util.AtomicFile(File(app.noBackupFilesDir, "workout-profile.json")).delete()
+        android.util.AtomicFile(profileFile).delete()
         val old = File(app.noBackupFilesDir, "ai-coach.json").apply { writeText("broken") }
         assertTrue(runCatching { UserProfileStore(app).migrate() }.isFailure)
         assertEquals("broken", old.readText())
-        assertFalse(File(app.noBackupFilesDir, "workout-profile.json").exists())
+        assertFalse(profileFile.exists())
     }
     @Test fun retiredCredentialsAndCachesAreDeletedWithoutTouchingMeasurements() {
         val keep = File(app.filesDir, "captures").apply { mkdirs() }.resolve("keep.kcs").apply { writeText("sensor") }
@@ -78,5 +79,16 @@ class UserProfileMigrationTest {
         assertEquals("sensor", keep.readText())
         assertFalse(File(app.noBackupFilesDir, "chatgpt-accounts.enc").exists())
         assertTrue(app.getSharedPreferences("ai-task-settings", Context.MODE_PRIVATE).all.isEmpty())
+    }
+
+    @Test fun aShortNewFileFallsBackToTheCompleteOldOne() {
+        val body = WorkoutProfile(heightCm = 180.0, weightKg = 75.0, weightMeasuredOn = "2026-10-16", goal = "keep me")
+        legacy(body)
+        UserProfileStore(app).migrate()
+        val previous = File(app.noBackupFilesDir, "workout-profile.json").apply { writeText(profileFile.readText()) }
+        profileFile.writeText(profileFile.readText().take(20))
+        assertEquals(body, UserProfileStore(app).deviceProfile()!!.profile)
+        assertEquals(body, UserProfileStore(app).deviceProfile()!!.profile)
+        assertFalse(previous.exists())
     }
 }

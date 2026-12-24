@@ -53,7 +53,8 @@
         <activity
             android:name=".ProbeActivity"
             android:exported="false" />
-        <activity android:name=".CalibrationCameraActivity" android:exported="false" android:screenOrientation="portrait" android:configChanges="uiMode">
+        <activity android:name=".CalibrationCameraActivity" android:exported="false" android:screenOrientation="portrait" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode">
+            <!-- Folding or resizing must not rebuild the camera: a running recording and its rep count live in this Activity. -->
             <!-- Targeting 36, a 600dp+ screen would ignore "portrait" and a turn would restart a recording. Honoured until target 37. -->
             <property android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY" android:value="true" />
         </activity>
@@ -78,7 +79,7 @@
             </intent-filter>
             <intent-filter>
                 <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
-                <data android:scheme="wear" android:host="*" android:pathPrefix="/watchcoach/update/" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="${otaPathPrefix}" />
             </intent-filter>
         </service>
         <receiver android:name=".WorkoutNotificationReceiver" android:exported="false" />

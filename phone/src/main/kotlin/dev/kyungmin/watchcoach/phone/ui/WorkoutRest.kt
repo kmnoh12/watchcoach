@@ -213,7 +213,7 @@ private fun RestAction(label: String?, description: String, icon: KIcon, accent:
         KIcon(icon, ink, size = 18.dp)
         if (label != null) {
             Spacer(Modifier.width(6.dp))
-            Text(label, color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2)
+            FitText(label, ink, 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2)
         }
     }
 }
@@ -390,7 +390,7 @@ fun ExpandedRestPanel(
                                             timerFontSize,
                                             KColors.White,
                                         )
-                                        if (active) Text(stringResource(R.string.rest_total_sec, ((rest.totalMs + 999) / 1000).toInt()), color = KColors.Soft, fontSize = 12.sp)
+                                        if (active) FitText(stringResource(R.string.rest_total_sec, ((rest.totalMs + 999) / 1000).toInt()), KColors.Soft, 12.sp, Modifier.widthIn(max = ringSize - 20.dp))
                                     }
                                 }
                                 RestControl(stringResource(R.string.rest_plus_10s), stringResource(R.string.cd_rest_plus_10s)) { onAdjust(10) }
@@ -464,7 +464,7 @@ private fun RestControl(label: String, description: String, modifier: Modifier =
         .background(if (primary) KColors.AccentFill else fill)
         .semantics { contentDescription = description }.tapClickable(onClick).padding(horizontal = 11.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center) {
-        Text(label, color = if (primary) KColors.OnAccent else KColors.White, fontSize = 15.sp,
+        FitText(label, if (primary) KColors.OnAccent else KColors.White, 15.sp,
             fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2)
     }
 }

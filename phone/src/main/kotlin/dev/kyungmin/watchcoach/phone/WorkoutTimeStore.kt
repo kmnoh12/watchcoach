@@ -26,7 +26,11 @@ internal class WorkoutTimeStore(context: Context) {
     }
     fun close(sessionId: String, nowMs: Long) = synchronized(lock) {
         val row = prefs.getString(sessionId, null)?.let(::JSONObject) ?: return@synchronized
-        if (!row.has("end")) check(prefs.edit().putString(sessionId, row.put("end", nowMs).toString()).commit())
+        if (row.has("end")) return@synchronized
+        // A transition saved late (the app was not running) must not stretch the phase before it past the end.
+        val rows = row.getJSONArray("boundaries")
+        while (rows.length() > 0 && rows.getJSONObject(rows.length() - 1).getLong("at") > nowMs) rows.remove(rows.length() - 1)
+        check(prefs.edit().putString(sessionId, row.put("end", nowMs).toString()).commit())
     }
     fun read(sessionId: String): JSONObject? = synchronized(lock) {
         val row = prefs.getString(sessionId, null)?.let(::JSONObject) ?: return@synchronized null

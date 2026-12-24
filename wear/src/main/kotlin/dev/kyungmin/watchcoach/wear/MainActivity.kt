@@ -110,8 +110,10 @@ class MainActivity : Activity() {
     private lateinit var auxPage: AuxPageView
     /** 0 = the set just finished, 1 = the next set; a rest opens on the next set, the one still to be done. */
     private var restEditSegment = 1
-    private var lastWorkingReps = 0
+    // The finished set's saved values come from the service; this screen may not have existed when the set ran.
+    private var lastWorkingReps = -1
     private var lastWorkingWeight: Double? = null
+    private var lastWorkingWeightKnown = false
     private var wasResting = false
     /** 0 while the rest runs, 1 when it is paused; animated over 340 ms when the pause state changes (design 4-1). */
     private var restMorphTarget = 0f
@@ -265,8 +267,9 @@ class MainActivity : Activity() {
         weightKg = intent.getDoubleExtra("weightKg", Double.NaN).takeUnless { it.isNaN() }
         weightUnit = WeightUnit.fromLabel(intent.getStringExtra("weightUnit"))
         previousWeightUnit = WeightUnit.fromLabel(intent.getStringExtra("previousWeightUnit"))
-        val lastSetReps = intent.getIntExtra("lastSetReps", -1)
-        if ((resting || intent.getBooleanExtra("restPaused", false)) && lastSetReps >= 0) lastWorkingReps = lastSetReps
+        lastWorkingReps = intent.getIntExtra("doneReps", -1)
+        lastWorkingWeightKnown = intent.getBooleanExtra("doneWeightKnown", false)
+        lastWorkingWeight = intent.getDoubleExtra("doneWeightKg", Double.NaN).takeUnless { it.isNaN() }
         restSeconds = intent.getIntExtra("restSeconds", restSeconds).coerceAtLeast(0)
         restEndAtMs = intent.getLongExtra("restEndAtMs", restEndAtMs)
         reps = intent.getIntExtra("reps", reps)
@@ -716,6 +719,7 @@ class MainActivity : Activity() {
     private fun editValue(field: EditPageView.Field, delta: Int) {
         if (resting) {
             val which = if (restEditSegment == 0) "PREVIOUS" else "NEXT"
+            if (restEditSegment == 0 && unknownPrevious(field)) return
             if (field == EditPageView.Field.REPS) {
                 val current = if (restEditSegment == 0) lastWorkingReps else targetReps
                 val next = (current + delta).coerceIn(0, 9_999)
@@ -738,11 +742,15 @@ class MainActivity : Activity() {
         updateUi()
     }
 
+    private fun unknownPrevious(field: EditPageView.Field) =
+        if (field == EditPageView.Field.REPS) lastWorkingReps < 0 else !lastWorkingWeightKnown
+
     /** Tapping a value opens the watch's own number keypad for anyone the plus and minus steps do not suit. */
     private fun keypadFor(field: EditPageView.Field) {
         if (field == EditPageView.Field.REPS && !resting) { showManualCount(editOnly = true); return }
         val reps = field == EditPageView.Field.REPS
         val previous = resting && restEditSegment == 0
+        if (previous && unknownPrevious(field)) return
         val unit = if (previous) previousWeightUnit else weightUnit
         val storedKg = if (previous) lastWorkingWeight else weightKg
         val shownSessionId = sessionId
@@ -863,7 +871,6 @@ class MainActivity : Activity() {
         }
         val count = displayedCount()
         val measuring = active && !resting
-        if (measuring) { lastWorkingReps = count ?: reps; lastWorkingWeight = weightKg }
         if (resting && !wasResting) restEditSegment = 1
         wasResting = resting
         val leavingSetClock = face.setTiming && resting && !otherSideShown // the other side already has the rest's layout
@@ -1146,7 +1153,7 @@ class MainActivity : Activity() {
                     else getString(R.string.watch_just_finished_set_generic),
                     getString(R.string.watch_next_set, setIndex + 1),
                     restEditSegment,
-                    repsShown.toString(),
+                    if (previous && lastWorkingReps < 0) "—" else repsShown.toString(),
                     weightShown?.let { editWeightText(it, unit) } ?: "—",
                     unit.label,
                 )

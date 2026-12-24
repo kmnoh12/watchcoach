@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Added only with -PstoreBuild=true: takes the self-update pieces out of the app's own manifest. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
+    <application>
+        <meta-data android:name="dev.kyungmin.watchcoach.OTA_ROLE" tools:node="remove" />
+        <meta-data android:name="dev.kyungmin.kcoach.OTA_ROLE" tools:node="remove" />
+        <!-- The FileProvider stays: sharing a result picture and a measurement record use it. -->
+    </application>
+</manifest>

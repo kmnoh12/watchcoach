@@ -442,7 +442,7 @@ private fun SegmentedBar(options: List<SegOption>, modifier: Modifier = Modifier
             options.forEachIndexed { index, option ->
                 val text by animateColorAsState(if (index == highlighted) KColors.OnChosen else KColors.Soft, Motion.ui(), label = "segText")
                 Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                    Text(option.label, color = text, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    FitText(option.label, text, 13.sp, Modifier.padding(horizontal = 2.dp), FontWeight.Medium)
                 }
             }
         }
