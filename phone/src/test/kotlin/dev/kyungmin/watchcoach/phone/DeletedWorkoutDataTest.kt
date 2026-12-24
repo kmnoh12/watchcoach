@@ -136,7 +136,7 @@ class DeletedWorkoutDataTest {
         assertArrayEquals(original, File(app.filesDir, "captures/cap-reviewed.kcs").readBytes())
         assertFalse(hasHeartRate("cap-plain"))
         assertEquals(withoutHeart, sync.getString("analysis:cap-reviewed", null))
-        assertFalse(prefs("workout-vitals").contains("labelled"))
+        assertFalse("labelled.bin" in heartFiles())
     }
 
     @Test fun aPassCutShortAnywhereIsFinishedByTheNext() {
@@ -243,6 +243,6 @@ class DeletedWorkoutDataTest {
         assertFalse(hasHeartRate("cap-again"))
         workout("again")
         assertFalse(finished.wasDeleted("again"))
-        assertTrue(prefs("workout-vitals").contains("again"))
+        assertTrue("again.bin" in heartFiles())
     }
 }
