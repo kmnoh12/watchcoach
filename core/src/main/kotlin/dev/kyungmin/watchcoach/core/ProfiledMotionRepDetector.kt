@@ -46,9 +46,9 @@ enum class MotionFamily {
         (this == VERTICAL_PRESS_RETURN && id in setOf("vertical-press-return-family-v1", "vertical-press-return-family-v3", "vertical-press-return-family-v4", "vertical-press-return-family-v5")) ||
         (this == FLEXION_EXTENSION && id in setOf("flexion-extension-pose-v4", "flexion-extension-pose-v6", "flexion-extension-pose-v7")) ||
         (this == PRESS_RETURN && id in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6",
-            "press-return-family-v7", "press-return-family-v9")) ||
+            "press-return-family-v7", "press-return-family-v9", "press-return-family-v10")) ||
         (this == PULL_RETURN && id in setOf("pull-return-family-v4", "pull-return-family-v6", "pull-return-family-v7", "pull-return-family-v8", "pull-return-family-v9")) ||
-        (this == MULTI_AXIS_RETURN && id == "multi-axis-return-family-v5") ||
+        (this == MULTI_AXIS_RETURN && id in setOf("multi-axis-return-family-v5", "multi-axis-return-family-v6")) ||
         (this == ARC_RETURN && id == "arc-return-family-v1") ||
         (this == TRANSLATION_PRESS_RETURN && id in setOf(MachineBenchPressPath.ID, MachineBenchPressPath.V2_ID, MachineBenchPressPath.LEGACY_ID, "translation-press-return-family-v1",
             "translation-press-return-family-v2", "translation-press-return-family-v3", "translation-press-return-family-v4",
@@ -59,7 +59,7 @@ enum class MotionFamily {
             "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7",
             "cycle-axis-return-family-v8", "cycle-axis-return-family-v9", "cycle-axis-return-family-v10",
             "cycle-axis-return-family-v11", "cycle-axis-return-family-v12", "cycle-axis-return-family-v13",
-            "cycle-axis-return-family-v14", "cycle-axis-return-family-v16", "cycle-axis-return-family-v17", "cycle-axis-return-family-v18", "cycle-axis-return-family-v19", "cycle-axis-return-family-v20", "cycle-axis-return-family-v21", "cycle-axis-return-family-v22", "cycle-axis-return-family-v23", "cycle-axis-return-family-v24", "cycle-axis-return-family-v25", "cycle-axis-return-family-v26", "cycle-axis-return-family-v27", "cycle-axis-return-family-v30",
+            "cycle-axis-return-family-v14", "cycle-axis-return-family-v16", "cycle-axis-return-family-v17", "cycle-axis-return-family-v18", "cycle-axis-return-family-v19", "cycle-axis-return-family-v20", "cycle-axis-return-family-v21", "cycle-axis-return-family-v22", "cycle-axis-return-family-v23", "cycle-axis-return-family-v24", "cycle-axis-return-family-v25", "cycle-axis-return-family-v26", "cycle-axis-return-family-v27", "cycle-axis-return-family-v30", "cycle-axis-return-family-v32",
         ))
 
     val displayLabel: String
@@ -198,9 +198,10 @@ class ProfiledMotionRepDetector(
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in GUARDED_CABLE_ROWS -> "cycle-axis-return-family-v21"
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in SETTLED_ROWS -> "cycle-axis-return-family-v27"
             family == MotionFamily.CYCLE_AXIS_RETURN &&
-                exerciseId == "dumbbell_lateral_raise" -> "cycle-axis-return-family-v30"
+                exerciseId == "dumbbell_lateral_raise" -> "cycle-axis-return-family-v32"
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId == "single_arm_dumbbell_lateral_raise" ->
                 "cycle-axis-return-family-v19"
+            family == MotionFamily.MULTI_AXIS_RETURN && exerciseId == "machine_fly" -> "multi-axis-return-family-v6"
             family == MotionFamily.MULTI_AXIS_RETURN && exerciseId in SETTLED_FLY_STARTS -> "multi-axis-return-family-v5"
             family == MotionFamily.PULL_RETURN && exerciseId == "lat_pull_down" -> "pull-return-family-v8"
             family == MotionFamily.PULL_RETURN && exerciseId in OPENING_TWITCH_PULLDOWNS -> "pull-return-family-v9"
@@ -214,11 +215,15 @@ class ProfiledMotionRepDetector(
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in PREPARED_PULL_AND_RAISE_RETURNS ->
                 "cycle-axis-return-family-v17"
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in PUSH_UPS -> QUICK_PLANK_RETURN
+            family == MotionFamily.PRESS_RETURN && exerciseId in FOREARM_CHEST_PRESSES -> "press-return-family-v10"
             family == MotionFamily.PRESS_RETURN && exerciseId == "machine_dip" ->
                 "press-return-family-v9"
             family == MotionFamily.FLEXION_EXTENSION && exerciseId in SHORT_RETURN_EXTENSIONS -> "flexion-extension-pose-v6"
             else -> family.sharedAlgorithmId
         }
+
+        /** Press v10 ([AdaptivePressDetector]): the seated chest presses with recorded sets open with a push toward the hand. */
+        private val FOREARM_CHEST_PRESSES = setOf("chest_press", "machine_chest_press_plate")
 
         /** Cycle axis v27 ([RowReturnStopDetector]): the rows with recorded sets of their own on that detector. */
         private val SETTLED_ROWS = setOf("seated_row", "cable_seated_row", "machine_row_plate", "high_row_machine")
@@ -313,7 +318,7 @@ class ProfiledMotionRepDetector(
             algorithmId in setOf("translation-press-return-family-v4", "translation-press-return-family-v5",
                 "translation-press-return-family-v6", "translation-press-return-family-v7") && profile.exerciseId in PREPARED_BENCH_PRESSES ->
                 AdaptivePressDetector.GravityMode.PREPARED
-            algorithmId in setOf("press-return-family-v5", "press-return-family-v6", "press-return-family-v7", "press-return-family-v8") &&
+            algorithmId in setOf("press-return-family-v5", "press-return-family-v6", "press-return-family-v7", "press-return-family-v8", "press-return-family-v10") &&
                 profile.exerciseId in MACHINE_CHEST_PRESSES ->
                 AdaptivePressDetector.GravityMode.PREPARED
             else -> AdaptivePressDetector.GravityMode.NONE
@@ -322,13 +327,14 @@ class ProfiledMotionRepDetector(
         allowSoftLowering = barbellTopStartBench && algorithmId == "translation-press-return-family-v8",
         openingDirection = if (barbellTopStartBench) AdaptivePressDetector.OpeningDirection.DOWN
             else AdaptivePressDetector.OpeningDirection.ANY,
+        openingPushX = if (algorithmId == "press-return-family-v10") handwardX else 0,
     ) else null
     val rackSettled: Boolean get() = plank?.settled == true || press?.rackSettled == true
     // Note #43: machine chest presses release a rep while the handles are still braking; from press v8 the cue waits
     // for the stop. Machine benches take their cue from their own path.
     private val machineBenchStopCue = if (press != null && algorithmId != "press-return-family-v8") machineBench?.stopCue() else null
     // Seated chest presses wait a share of the set's tempo instead; their counting is still press v8.
-    private val seatedChestTempoCue = if (press != null && algorithmId == "press-return-family-v8" && profile.isSeatedChestPress)
+    private val seatedChestTempoCue = if (press != null && algorithmId in setOf("press-return-family-v8", "press-return-family-v10") && profile.isSeatedChestPress)
         RepTempoCue(0.15, firstDelayMs = 300L, maxDelayMs = 500L) else null
     private val pressStopCue = if (press != null && algorithmId == "press-return-family-v8" && seatedChestTempoCue == null)
         PressReturnStopCue() else machineBenchStopCue
@@ -426,21 +432,23 @@ class ProfiledMotionRepDetector(
         phaseKernel = false,
         dynOnly = profile.exerciseId in DYN_ONLY_ROWS,
         requireOpeningRotation = measurementRecipe == MeasurementRecipe.LATERAL_RAISE,
-        validateOpeningLift = cycleVersion in setOf(19, 26, 30),
-        validateResumedRaise = cycleVersion in setOf(26, 30),
-        validateLatePeak = cycleVersion == 30,
+        validateOpeningLift = cycleVersion in setOf(19, 26, 30, 32),
+        validateResumedRaise = cycleVersion in setOf(26, 30, 32),
+        validateLatePeak = cycleVersion in setOf(30, 32),
+        recoverTurnedGrip = cycleVersion == 32,
     ) else null
     private val arcCounter = if (profile.family == MotionFamily.ARC_RETURN) ForearmRotationRepDetector(profile) else null
     private val excursionCounter = if (press == null && !legacyLobes &&
         (algorithmId == profile.family.sharedAlgorithmId ||
             profile.family == MotionFamily.PRESS_RETURN && algorithmId in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6", "press-return-family-v7", "press-return-family-v9") ||
             profile.family == MotionFamily.PULL_RETURN && algorithmId in setOf("pull-return-family-v4", "pull-return-family-v6", "pull-return-family-v7", "pull-return-family-v8", "pull-return-family-v9") ||
-            profile.family == MotionFamily.MULTI_AXIS_RETURN && algorithmId == "multi-axis-return-family-v5") &&
+            profile.family == MotionFamily.MULTI_AXIS_RETURN && algorithmId in setOf("multi-axis-return-family-v5", "multi-axis-return-family-v6")) &&
         profile.family in setOf(MotionFamily.PULL_RETURN, MotionFamily.MULTI_AXIS_RETURN, MotionFamily.PRESS_RETURN)
     ) ExcursionRepDetector(profile, handwardX,
         // v5: a lifter-ended pulldown set counts the last return already past halfway (ENGINE_COMPLAINTS #3).
         countSetEndReturn = algorithmId in setOf("pull-return-family-v5", "pull-return-family-v6", "pull-return-family-v7", "pull-return-family-v8", "pull-return-family-v9") && profile.family == MotionFamily.PULL_RETURN,
-        stabilizeReverseFlyStart = algorithmId == "multi-axis-return-family-v5",
+        stabilizeReverseFlyStart = algorithmId in setOf("multi-axis-return-family-v5", "multi-axis-return-family-v6"),
+        countDistinctCycles = algorithmId == "multi-axis-return-family-v6",
         requireActiveSetEndReturn = algorithmId in setOf("pull-return-family-v6", "pull-return-family-v7", "pull-return-family-v8"),
         // v7: an end-of-set motion that does not finish back in the set's top-of-rep pose is not counted (2026-12-21).
         requireReturnPose = algorithmId in setOf("pull-return-family-v7", "pull-return-family-v8"),
@@ -509,8 +517,9 @@ class ProfiledMotionRepDetector(
     }
     // cycle-axis v30: dumbbells hanging at the sides after the last raise sway at 0.25-0.4 rad/s against 2-3 rad/s in the reps,
     // and kept five of 46 recorded sets open for 11-27 s. The same share of the set's own speed applies.
-    private val relativeRaiseMotion = cycleVersion == 30
+    private val relativeRaiseMotion = cycleVersion in setOf(30, 32)
     private var raisePeakGyro = 0.0
+    private var raisePeakSinceNs = 0L
     private fun poseCandidateBoundNs(): Long {
         if (!boundOverheadCandidate || poseRepMs.size < 2) return 12_000_000_000L
         val sorted = poseRepMs.sorted()
@@ -582,9 +591,10 @@ class ProfiledMotionRepDetector(
             poseRepMs.addLast(event.durationMs); while (poseRepMs.size > 5) poseRepMs.removeFirst()
             poseRepPeakGyro.addLast(event.peakMotionRate); while (poseRepPeakGyro.size > 5) poseRepPeakGyro.removeFirst()
         }
-        if (relativeRaiseMotion) {
+        // Reps held back over a turned grip arrive on consecutive samples: together they show one swing's speed, not several.
+        if (relativeRaiseMotion && sample.timestampNs - raisePeakSinceNs >= 300_000_000L) {
             poseRepPeakGyro.addLast(raisePeakGyro); while (poseRepPeakGyro.size > 5) poseRepPeakGyro.removeFirst()
-            raisePeakGyro = 0.0
+            raisePeakGyro = 0.0; raisePeakSinceNs = sample.timestampNs
         }
         if (preparedWristReturn) fallbackCommitted = true // Never hand off a partially counted set.
         // After the bookkeeping above: overhead extension set-end still needs every rep.
@@ -757,7 +767,7 @@ class ProfiledMotionRepDetector(
         pressStopCue?.reset()
         tempoCue?.reset()
         recordedSetCue?.reset()
-        poseRepMs.clear(); poseRepPeakGyro.clear(); raisePeakGyro = 0.0
+        poseRepMs.clear(); poseRepPeakGyro.clear(); raisePeakGyro = 0.0; raisePeakSinceNs = 0L
         arcCounter?.beginCounting()
         translationCounter?.beginCounting()
         verticalCounter?.beginCounting()

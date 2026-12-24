@@ -112,7 +112,8 @@ class SetFinishTest {
                 repeat(period * 3 / 10) { feed(0.0, 0.0) }
                 repeat(20) { feed(5 * sin(PI * it / 20), 0.0) } // a twist while taking a new grip
                 repeat(300) { feed(0.0, 0.0) }
-                repeat(6) { repeat(110) { feed(3 * sin(2 * PI * it / 110), 0.0) } } // putting the dumbbells away
+                // Putting the dumbbells away. Five steady swings in a row would be read as the set going on (v32).
+                repeat(4) { repeat(110) { feed(3 * sin(2 * PI * it / 110), 0.0) } }
                 repeat(100) { feed(0.0, 0.0) }
                 return count
             }

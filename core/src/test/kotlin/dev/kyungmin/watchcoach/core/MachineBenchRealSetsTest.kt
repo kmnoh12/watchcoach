@@ -174,8 +174,7 @@ class MachineBenchRealSetsTest {
         for (id in listOf("flat_bench", "smith_flat_bench_press", "dumbbell_bench")) {
             assertEquals(MotionFamily.TRANSLATION_PRESS_RETURN.sharedAlgorithmId, ExerciseTrackingProfiles.resolve(id).id, id)
         }
-        for (id in listOf("chest_press", "machine_chest_press_plate", "incline_machine_chest_press_plate",
-            "incline_machine_chest_press_pin", "decline_machine_chest_press")) {
+        for (id in listOf("incline_machine_chest_press_plate", "incline_machine_chest_press_pin", "decline_machine_chest_press")) {
             assertEquals(MotionFamily.PRESS_RETURN.sharedAlgorithmId, ExerciseTrackingProfiles.resolve(id).id, id)
         }
     }

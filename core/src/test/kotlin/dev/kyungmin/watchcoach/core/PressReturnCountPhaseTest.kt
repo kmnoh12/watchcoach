@@ -66,6 +66,39 @@ class PressReturnCountPhaseTest {
 
     @Test fun watchWornTheOtherWayRoundUsesItsOwnHandwardAxis() = assertCountsAtChest(handwardX = -1, sidewaysLead = false)
 
+    /**
+     * Reaching for the handles pulls the hand back first, and the high-pass eats most of a first push that starts slowly.
+     * Press v8 then paired the first return with the second push and counted the whole set at full extension.
+     */
+    @Test fun slowFirstPushAfterAPullBackStillCountsAtTheChest() {
+        val stepNs = 20_000_000L
+        for (side in listOf(1, -1)) {
+            val samples = ArrayList<SensorSample>()
+            var t = 1_000_000_000L
+            fun feed(ax: Double) { samples += SensorSample(t, (side * ax).toFloat(), 0f, 9.80665f, 0f, 0f, 0f, 3); t += stepNs }
+            repeat(50) { feed(0.0) }
+            // Hand drawn back a few centimetres, then the slow first push, then even reps.
+            for (i in 0 until 40) feed(-.5 * sin(2 * PI * i / 40))
+            val turns = ArrayList<Long>()
+            repeat(8) { rep ->
+                val push = if (rep == 0) 110 else 60
+                val wp = PI / (push * .02)
+                for (i in 0 until push) feed(.35 / 2 * wp * wp * cos(PI * i / push))
+                turns += t
+                val wr = PI / 1.2
+                for (i in 0 until 60) feed(-.35 / 2 * wr * wr * cos(PI * i / 60))
+            }
+            repeat(100) { feed(0.0) }
+            val profile = ExerciseTrackingProfiles.resolve("machine_chest_press_plate")
+            assertEquals("press-return-family-v10", profile.id)
+            val detector = ProfiledMotionRepDetector(profile, side)
+            detector.beginCounting()
+            val ends = samples.mapNotNull { detector.add(it) }.map { it.endTimestampNs }
+            assertEquals(8, ends.size, "side $side")
+            ends.forEachIndexed { i, end -> assertTrue(end - turns[i] in 300_000_000L..1_500_000_000L, "rep ${i + 1} not on its return") }
+        }
+    }
+
     @Test fun forearmAxisFollowsWristSideAndDisplayRotation() {
         assertEquals(1, ForearmAxis.handwardX("LEFT", false))
         assertEquals(-1, ForearmAxis.handwardX("RIGHT", false))
