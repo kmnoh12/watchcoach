@@ -80,14 +80,17 @@ camera.position.set(0, -6, 0.9);
 camera.lookAt(0, 0, 0.9);
 const figures = new THREE.Group(); scene.add(figures);
 
+let hasSize = false;
 function drawStats() {
-  if (!figures.children.length || renderer.getContext().isContextLost()) return;
+  if (!hasSize || !figures.children.length || renderer.getContext().isContextLost()) return;
   renderer.render(scene, camera);
   window.viewerStartup.frame();
 }
 
 function resize() {
   const r = stage.getBoundingClientRect();
+  hasSize = r.width > 0 && r.height > 0;
+  if (!hasSize) return;
   renderer.setSize(r.width, r.height);
   const aspect = r.width / r.height;
   // Height 1.8 m plus margin; each figure needs about 1 m of the width (arms out).
@@ -251,6 +254,7 @@ function showMismatch(detail) {
   stage.append(note);
 }
 addEventListener("resize", resize);
+if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
 renderer.domElement.addEventListener("webglcontextrestored", () => requestAnimationFrame(resize));
 load().catch(error => {
   console.error(error);
