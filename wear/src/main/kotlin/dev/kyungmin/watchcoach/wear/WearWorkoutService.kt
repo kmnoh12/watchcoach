@@ -2791,11 +2791,32 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         )
         val state = WearSync.state(sessionId, exerciseId, setIndex, reportedReps, heartRate, recording)
         if (restTelemetry) sendRestTelemetry(live, state, periodicRest, critical)
+        else if (repAnnouncement) {
+            sendToPhone(WearSync.PATH_LIVE, live, coalescible = !critical, repAnnouncement = true)
+        } else if (!force) sendSetTelemetry(live, state, critical)
         else {
-            sendToPhone(WearSync.PATH_LIVE, live, coalescible = !critical, repAnnouncement = repAnnouncement)
-            if (!repAnnouncement) sendToPhone(WearSync.PATH_STATE, state)
+            sendToPhone(WearSync.PATH_LIVE, live, coalescible = !critical)
+            sendToPhone(WearSync.PATH_STATE, state)
         }
         liveStateCount += 1
+    }
+
+    private fun sendSetTelemetry(live: String, state: String, critical: Boolean) {
+        enqueueOutbound(SET_TELEMETRY_TASK, PRIORITY_LIVE, !critical) {
+            fun paths(peer: String) = RestTelemetry.peers.setPaths(peer, android.os.SystemClock.elapsedRealtime())
+            fun payload(path: String) = if (path == WearSync.PATH_LIVE) live else state
+            runCatching {
+                val nodes = Tasks.await(Wearable.getNodeClient(this).connectedNodes, 2, TimeUnit.SECONDS)
+                nodes.forEach { node ->
+                    paths(node.id).forEach { path ->
+                        runCatching {
+                            Tasks.await(Wearable.getMessageClient(this).sendMessage(node.id, path, payload(path).toByteArray()), 2, TimeUnit.SECONDS)
+                        }
+                    }
+                }
+            }
+            if (isEmulator) paths(RestTelemetry.EMULATOR_PEER).forEach { path -> emulatorBridge.send(path, payload(path)) }
+        }
     }
 
     private fun sendRestTelemetry(live: String, state: String, periodic: Boolean, critical: Boolean) {
@@ -3596,6 +3617,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         private const val PERIODIC_REST_TASK = "periodic-rest"
         private const val IMMEDIATE_REST_TASK = "immediate-rest"
         private const val TERMINAL_REST_TASK = "terminal-rest"
+        private const val SET_TELEMETRY_TASK = "set-telemetry"
         private const val PRIORITY_CONTROL = 0
         private const val PRIORITY_REP_LIVE = 1
         private const val PRIORITY_CAPTURE = 2
