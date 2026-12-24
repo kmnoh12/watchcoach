@@ -14,7 +14,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -33,15 +37,21 @@ internal fun ResultBody(data: ResultPresentation, growth: Boolean = true) {
     }
 }
 
-/** The small button in the result header that opens the camera (the old large photo card). */
+/** The small button in the result header that opens the camera (the old large photo card). Where large text leaves no
+ * room for the date beside it, only the camera shows; it keeps its spoken name. */
 @Composable
 internal fun ResultPhotoButton(modifier: Modifier, action: () -> Unit) {
     val ink = ResultBone
+    val label = stringResource(R.string.result_photo_button)
+    val iconOnly = LocalConfiguration.current.screenWidthDp / LocalDensity.current.fontScale < 250f
     Row(modifier.clip(RoundedCornerShape(ResultCameraRadius.dp)).background(ResultRaised).tapClickable(action)
-        .heightIn(min = 40.dp).padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+        .heightIn(min = 40.dp).padding(horizontal = 11.dp, vertical = 7.dp).semantics { if (iconOnly) contentDescription = label },
+        verticalAlignment = Alignment.CenterVertically) {
         CameraGlyph(ink)
-        Spacer(Modifier.width(7.dp))
-        Text(stringResource(R.string.result_photo_button), color = ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        if (!iconOnly) {
+            Spacer(Modifier.width(7.dp))
+            Text(label, color = ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        }
     }
 }
 
