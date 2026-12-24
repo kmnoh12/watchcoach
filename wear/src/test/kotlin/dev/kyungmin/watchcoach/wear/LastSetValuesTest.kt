@@ -70,7 +70,8 @@ class LastSetValuesTest {
     }
 
     @Test fun aSetTheWatchNeverSawFinishCannotBeChangedByPlusAndMinus() {
-        rest()
+        command("START"); rest() // finished on the phone
+        assertTrue(field("resting").getBoolean(service))
         assertTrue(tap(EditPageView.Field.REPS, 1).isEmpty())
         assertTrue(tap(EditPageView.Field.WEIGHT, 1).isEmpty())
     }

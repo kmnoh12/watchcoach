@@ -249,7 +249,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private fun applySavedDone(intent: Intent) {
         val reps = intent.getIntExtra("lastSetReps", -1)
         if (reps < 0) return
-        if (doneSession != sessionId) forgetDone()
+        // Also another set's values: an older phone does not send the weight, which must not stay from before.
+        if (doneSession != sessionId || doneNext.isNotEmpty() && doneNext != "$setId|$attemptId") forgetDone()
         doneSession = sessionId; doneNext = "$setId|$attemptId"
         if (!unansweredEdit("PREVIOUS", reps = true)) doneReps = reps
         val weight = intent.getStringExtra("lastSetWeight") ?: return
