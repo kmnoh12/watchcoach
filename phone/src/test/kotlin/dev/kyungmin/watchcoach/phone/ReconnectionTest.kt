@@ -70,12 +70,11 @@ class ReconnectionTest {
         assertEquals(listOf(WearSync.PATH_SET_ACK), commands.map { it.first })
         assertNull(store.loadActive().getOrThrow())
     }
-    @Test fun failedOrWrongSessionCompletionDoesNotGetAck() {
+    @Test fun aCountOfAWorkoutThisPhoneDoesNotHaveIsAnsweredAndChangesNothing() {
         val store = SessionStore(app); store.saveActive(plan())
         val commands = mutableListOf<Pair<String, String>>()
-        val result = controller(commands).receiveCompletion(completion().replace("reconnect-session", "unrelated-session"), 1_000).getOrThrow()
-        assertTrue(result is SetCompletionResult.Rejected)
-        assertTrue(commands.isEmpty())
+        assertNull(controller(commands).receiveCompletion(completion().replace("reconnect-session", "unrelated-session"), 1_000).getOrThrow())
+        assertEquals("Without an answer the watch would resend it forever", listOf(WearSync.PATH_SET_ACK), commands.map { it.first })
         assertFalse(store.loadActive().getOrThrow()!!.plannedSets.first().completed)
     }
     @Test fun completionTokenDoesNotComparePhoneAndWatchWallClocks() {

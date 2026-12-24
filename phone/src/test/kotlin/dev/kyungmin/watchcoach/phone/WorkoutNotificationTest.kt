@@ -174,6 +174,9 @@ class WorkoutNotificationControlsTest {
 
     @Test fun watchCompletionCommitsTheCorrectedCountWithManualProvenance() {
         assertTrue(store.saveActive(snapshot))
+        // The watch is in touch while the count is corrected; a correction made without it is only a floor.
+        WorkoutLiveCount(app).receive(WearSync.liveState(snapshot.sessionId, sets.last().exerciseId, "x", sets.last().setIndex, 0, 12, 20.0, 0, "WORKING", false,
+            setId = sets.last().setId, attemptId = sets.last().attemptId))
         route(WorkoutNotificationAction.REP_MORE)
         val set = sets.last()
         store.completeWatchSet(SetCompletionEvent(snapshot.sessionId, set.exerciseId, set.setIndex, 10, 0, 0,
