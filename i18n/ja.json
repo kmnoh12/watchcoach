@@ -2744,6 +2744,10 @@
    "text": "セットが変わりました。最新の回数を確認してください。",
    "srcHash": "49738576"
   },
+  "workout_skip_rest_first": {
+   "text": "セットにチェックする前に、休憩をスキップしてください。",
+   "srcHash": "a9b2645b"
+  },
   "workout_complete_save_failed": {
    "text": "セット保存失敗 · セッションは保持",
    "srcHash": "4a142cc5"

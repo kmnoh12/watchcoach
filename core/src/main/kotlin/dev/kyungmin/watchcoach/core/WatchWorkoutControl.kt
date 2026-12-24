@@ -63,6 +63,12 @@ data class WatchWorkoutControl(val commandId: String, val action: WatchWorkoutAc
             "restEndAtMs" to (restEndAtMs?.toString() ?: ""), "which" to which.orEmpty(), "reps" to reps.toString(),
             "weightKg" to (weightKg?.toString() ?: "")) else emptyMap())))
     companion object {
+        /** How long ago the watch made this command, added as it is sent. An extra field, so older phones ignore it and it is
+         * not part of the command's identity. Phone and watch clocks are never compared. */
+        fun withAge(encoded: String, ageMs: Long): String = WireCodec.decode(encoded).let {
+            WireCodec.encode(it.copy(payload = it.payload + ("ageMs" to ageMs.coerceAtLeast(0).toString())))
+        }
+        fun ageMs(encoded: String): Long? = WireCodec.decode(encoded).payload["ageMs"]?.toLongOrNull()?.takeIf { it >= 0 }
         fun decode(value: String): WatchWorkoutControl {
             require(value.length <= 12_000)
             val e = WireCodec.decode(value)

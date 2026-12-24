@@ -66,7 +66,7 @@ class ResultScreenshotTest {
                 Text("등·이두 완료", color = ResultBone, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(12.dp))
                 ResultNumbers(data)
-                MuscleProgressCard(data)
+                if (data.muscleLines.isNotEmpty()) MuscleProgressCard(data)
                 data.exercises.forEachIndexed { i, e -> ExerciseResultCard(e, initiallyExpanded = i == 0) }
             }
         }

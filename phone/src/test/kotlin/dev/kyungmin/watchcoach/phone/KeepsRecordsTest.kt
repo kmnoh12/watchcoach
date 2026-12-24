@@ -62,7 +62,7 @@ class KeepsRecordsTest {
             store.completeWatchSet(SetCompletionEvent("night", last.exerciseId, last.setIndex, 8, 0, 0, SetRepSource.WATCH, last.setId, last.attemptId), started + 40 * 60_000L).getOrThrow()
             WorkoutTermination(app).stop(nowMs = started + 45 * 60_000L).getOrThrow()
             val log = WorkoutLogStore(app).load().single()
-            assertEquals(LocalDate.parse("2026-11-30").toEpochDay(), log.epochDay); assertEquals(45, log.minutes); assertEquals(20, log.sets)
+            assertEquals(LocalDate.parse("2026-11-30").toEpochDay(), log.epochDay); assertEquals(41, log.minutes); assertEquals(20, log.sets) // ended with the last rest, not the later stop
             TimeZone.setDefault(TimeZone.getTimeZone("America/Los_Angeles"))
             FinishedWorkoutStore(app).reconcile("night")
             FinishedWorkoutStore(app).editSets("night", mapOf((0 to 0) to RecordSetEdit(reps = 11)))

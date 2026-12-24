@@ -30,9 +30,9 @@ class BackupRulesTest {
         found
     }
 
-    @Test fun onlyHeartRateAndRawSensorDataAreLeftOutOfTheCloud() {
+    @Test fun healthDataAndRawSensorDataAreLeftOutOfTheCloud() {
         val modern = rules(R.xml.data_extraction_rules)
-        val left = setOf("sharedpref/workout-vitals.xml", "file/captures", "file/calibration-captures",
+        val left = setOf("sharedpref/workout-vitals.xml", "file/workout-heart-rate", "file/device-profile", "file/captures", "file/calibration-captures",
             "sharedpref/calibration-captures.xml", "file/probe")
         // Only exclusions, and only for the cloud: history is included by default and a phone-to-phone transfer has no limits.
         assertEquals(left.map { "cloud-backup/exclude:$it" }.toSet(), modern.toSet())
@@ -44,7 +44,7 @@ class BackupRulesTest {
         WorkoutVitalsStore(app).receive("1|session|1000|120|0|3|WORKING", 10_000)
         WorkoutLogStore(app).add(WorkoutLog(1, "루틴", 30, 3, 100.0, "session", true))
         val prefs = File(app.dataDir, "shared_prefs").list().orEmpty().toList()
-        assertTrue(prefs.toString(), "workout-vitals.xml" in prefs)
+        assertTrue(File(app.filesDir, "workout-heart-rate/session.bin").isFile)
         assertTrue(prefs.toString(), "workout-log.xml" in prefs)
         assertFalse(rules(R.xml.data_extraction_rules).any { "workout-log" in it || "finished-workouts" in it || "exercise-history" in it })
     }
