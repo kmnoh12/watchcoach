@@ -120,14 +120,18 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
             ?.takeUnless(SetClock::isHold) ?: return@synchronized false
         if (set.completed && set.performedReps == event.reps && set.repSource == event.repSource) return@synchronized true
         if (set.completed && set.performedReps != null && (!manual || set.repSource == SetRepSource.MANUAL)) return@synchronized false
+        // A set done before the finish that the phone only hears of now moves the end of the workout to it.
+        val doneActiveMs = countedAtMs?.takeIf { !set.completed && it >= snapshot.startedAtMs }?.let { WorkoutElapsed.activeMsAt(snapshot, it) }
         val sets = snapshot.plannedSets.map {
             if (it !== set) it else it.copy(completed = true, performedReps = event.reps, repSource = event.repSource,
+                completedActiveMs = doneActiveMs ?: it.completedActiveMs,
                 unilateral = it.unilateral?.let { side -> if (set.completed) side.withWatchReps(event.reps, event.repSource) else side.recorded(event.reps, event.repSource, null) })
         }
         val updated = snapshot.copy(plannedSets = sets, performedReps = sets.filter { it.completed }.groupBy { it.exerciseId }
             .mapValues { (_, done) -> done.sumOf { it.performedReps ?: 0 } })
         // The analysis of this set may have arrived first, while the set was still open in the record.
         val confirmed = applyAnalyses(updated, SetAnalysisStore(context).readForSession(event.sessionId, allowLegacyScan = false).rows)
+        if (doneActiveMs != null) record.put("minutes", maxOf(record.getInt("minutes"), (doneActiveMs / 60_000L).toInt()))
         record.put("snapshot", WorkoutSnapshotCodec.encode(confirmed)).put("projected", false)
         check(prefs.edit().putString(key, record.toString()).commit()) { "Failed to save a late count" }
         project(key, record)

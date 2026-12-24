@@ -43,6 +43,12 @@ class AwaySetsTest {
         assertEquals("s02", sync[13]); assertEquals("RESTING", sync[11])
     }
 
+    @Test fun aSetDoneAwayMovesTheEndOfTheWorkout() {
+        begin()
+        away("s02", AwayPhase.RESTING, done("s00", 8, at = now - 300_000), done("s01", 7, at = now - 120_000), restEnd = now + 30_000)
+        assertEquals(480_000L, WorkoutElapsed.lastCompletedActiveMs(saved()))
+    }
+
     @Test fun aRepeatedReportChangesNothingAndDoesNotGoBack() {
         begin()
         away("s01", AwayPhase.RESTING, done("s00", 8), restEnd = now + 1)

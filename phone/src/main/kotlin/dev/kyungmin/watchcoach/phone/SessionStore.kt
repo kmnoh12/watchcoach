@@ -432,7 +432,8 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
         val source = if (typedArm != null || correction != null) SetRepSource.MANUAL else entry.source
         val done = set.copy(completed = true, performedReps = reps, repSource = source,
             unilateral = entry.unilateral?.let { if (reps == null || source == null || reps == entry.reps) it else it.withWatchReps(reps, source) } ?: set.unilateral,
-            durationSeconds = entry.durationSeconds ?: set.durationSeconds, completedDurationMs = entry.completedDurationMs ?: set.completedDurationMs)
+            durationSeconds = entry.durationSeconds ?: set.durationSeconds, completedDurationMs = entry.completedDurationMs ?: set.completedDurationMs,
+            completedActiveMs = if (set.completed) set.completedActiveMs else WorkoutElapsed.activeMsAt(current, entry.atMs))
         val scheduled = !set.completed && WorkoutSessionReducer.nextPendingSet(current)?.setId == set.setId
         val sets = current.plannedSets.map { if (it === set) done else it }
         val filled = current.copy(plannedSets = sets, performedReps = sets.filter { it.completed }.groupBy { it.exerciseId }

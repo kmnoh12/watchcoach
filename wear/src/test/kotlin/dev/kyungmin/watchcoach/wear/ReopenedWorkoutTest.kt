@@ -31,6 +31,17 @@ class ReopenedWorkoutTest {
         service.onStartCommand(shadowOf(app).nextStartedService, 0, ++started)
     }
 
+    /** The phone answers every count, also one of a set deleted there; until then the watch keeps to that count. */
+    private fun answerCount() {
+        val sent = (get("pendingCompletion") as String?)?.let(WearSync::parse) ?: return
+        val listener = Robolectric.buildService(WearCommandService::class.java).get()
+        while (shadowOf(app).nextStartedService != null) Unit
+        WearCommandService::class.java.getDeclaredMethod("handlePayload", String::class.java, String::class.java).apply { isAccessible = true }
+            .invoke(listener, WearSync.PATH_SET_ACK, WearSync.setAck(sent[1], sent[2], sent[4].toInt(), sent[16], sent[17], sent[18]))
+        service.onStartCommand(shadowOf(app).nextStartedService, 0, ++started)
+        assertEquals(null, get("pendingCompletion"))
+    }
+
     /** The end of the workout, or only of its open sets, from a phone that holds [done] as finished attempts. */
     private fun complete(mayGoOn: Boolean, vararg done: String) = WearSync.complete(WorkoutSnapshot(sessionId = "phone-session", routineId = "r",
         exerciseIndex = 0, setIndex = 0, plannedSets = done.mapIndexed { i, attempt -> PlannedSetSnapshot(0, "barbell_biceps_curl", i, 10, 20.0, true,
@@ -87,11 +98,13 @@ class ReopenedWorkoutTest {
         measure("one", 10, at + 1); measure("deleted", 3, at + 2)
         deliver(complete(true, "one"), at + 3)
         assertEquals(1 to 200.0, result())
+        answerCount()
         if (restart) newProcess()
         measure("again", 10, at + 4)
         if (restart) newProcess()
         deliver(complete(true, "one", "again"), at + 5)
         assertEquals("restart $restart", 2 to 400.0, result())
+        answerCount()
     }
 
     @Test fun aLastSetCheckedOffOnThePhoneWhileItWasBeingDoneIsInTheResult() {

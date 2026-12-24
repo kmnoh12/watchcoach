@@ -86,7 +86,7 @@ class LastSetCompletionTimeTest {
         assertEquals(5, dev.kyungmin.watchcoach.core.WorkoutElapsed.finishMinutes(base, 5 * minute))
     }
 
-    @Test fun lateCountAfterFinishDoesNotBreakTheStoredTime() {
+    @Test fun aSetDoneBeforeTheFinishButHeardOfLaterMovesTheEnd() {
         val doneAt = start + 60 * minute
         val active = complete(snapshot(), doneAt)
         assertTrue(SessionStore(app).saveActive(active))
@@ -97,6 +97,6 @@ class LastSetCompletionTimeTest {
             restEndAtMs = 0, sequence = 2, repSource = SetRepSource.MANUAL, setId = lateSet.setId,
             attemptId = lateSet.attemptId, completedAtMs = doneAt + 2 * minute,
         ), doneAt + 2 * minute))
-        assertEquals(60, saved().minutes)
+        assertEquals(62, saved().minutes)
     }
 }
