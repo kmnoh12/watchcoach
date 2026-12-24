@@ -11,16 +11,19 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.ImageView
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.InputStream
@@ -41,7 +44,10 @@ class Exercise3DView(
     /** A kept view left off screen this long tears itself down (0 = never), so a warm viewer cannot linger. */
     private val releaseWhenDetachedMs: Long = 0,
 ) : FrameLayout(context) {
-    private val web = WebView(context)
+    private var web: WebView? = null
+    private var lastRendererDeath: Long? = null
+    private var rendererDisabled = false
+    private val still = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER; visibility = GONE }
     // Hides the previous exercise's last frame while [reload] brings up the next page in the same WebView.
     private val cover = View(context).apply { visibility = GONE }
     private val handler = Handler(Looper.getMainLooper())
@@ -73,8 +79,11 @@ class Exercise3DView(
         currentExerciseId = exerciseId
         pageExerciseId = exerciseId
         pageReady = false
-        cover.visibility = VISIBLE
-        web.loadUrl(viewerUrl(exerciseId))
+        if (rendererDisabled) showStill()
+        else {
+            cover.visibility = VISIBLE
+            web?.loadUrl(viewerUrl(exerciseId))
+        }
     }
 
     private fun viewerUrl(exerciseId: String): String {
@@ -97,13 +106,14 @@ class Exercise3DView(
         val color = backdrop()
         if (destroyed || paintedBackdrop == color) return
         paintedBackdrop = color
-        web.setBackgroundColor(color)
+        web?.setBackgroundColor(color)
+        still.setBackgroundColor(color)
         cover.setBackgroundColor(color)
         (background as? GradientDrawable)?.setColor(color)
         sendBackdrop()
     }
     private fun sendBackdrop() {
-        if (pageReady && !destroyed) web.evaluateJavascript("window.setBackdrop && window.setBackdrop('${hex(backdrop())}')", null)
+        if (pageReady && !destroyed) web?.evaluateJavascript("window.setBackdrop && window.setBackdrop('${hex(backdrop())}')", null)
     }
 
     /** Keep the latest value even when Compose updates before the page finishes loading. */
@@ -115,7 +125,7 @@ class Exercise3DView(
     }
 
     private fun paintFatigue() {
-        if (pageReady && !destroyed) fatigueJson?.let { web.evaluateJavascript("window.setFatigue && window.setFatigue($it)", null) }
+        if (pageReady && !destroyed) fatigueJson?.let { web?.evaluateJavascript("window.setFatigue && window.setFatigue($it)", null) }
     }
 
     fun setLoad(kg: Double?, animate: Boolean = true) {
@@ -133,7 +143,7 @@ class Exercise3DView(
         if (page != null || destroyed) return
         if (exerciseId == currentExerciseId) return
         currentExerciseId = exerciseId
-        paintTransition()
+        if (rendererDisabled) showStill() else paintTransition()
     }
 
     /**
@@ -156,9 +166,9 @@ class Exercise3DView(
         if (destroyed || this.paused == paused) return
         this.paused = paused
         if (paused) {
-            web.onPause()
+            web?.onPause()
         } else {
-            web.onResume()
+            if (isAttachedToWindow) web?.onResume()
             // A move made while the screen was paused still has to show when the app comes back.
             if (currentExerciseId != pageExerciseId) paintTransition()
             paintLoad(animate = false)
@@ -166,18 +176,20 @@ class Exercise3DView(
     }
 
     private val visibleRect = Rect()
-    private fun viewerVisible() = !destroyed && web.isShown && web.windowVisibility == VISIBLE &&
-        web.hasWindowFocus() && web.getGlobalVisibleRect(visibleRect)
+    private fun viewerVisible() = web?.let {
+        !destroyed && !paused && it.isShown && it.windowVisibility == VISIBLE &&
+            it.hasWindowFocus() && it.getGlobalVisibleRect(visibleRect)
+    } == true
 
     private fun paintLoad(animate: Boolean = viewerVisible()) {
         if (pageReady && !destroyed && page == null) {
-            web.evaluateJavascript("window.setLoad && window.setLoad($loadKg, $animate)", null)
+            web?.evaluateJavascript("window.setLoad && window.setLoad($loadKg, $animate)", null)
         }
     }
 
     private fun paintTransition() {
         if (pageReady && !destroyed && page == null) {
-            web.evaluateJavascript(transitionScript(currentExerciseId, ++transitionRequest, loadKg), null)
+            web?.evaluateJavascript(transitionScript(currentExerciseId, ++transitionRequest, loadKg), null)
         }
     }
 
@@ -194,7 +206,27 @@ class Exercise3DView(
     private var downY = 0f
 
     init {
+        addView(still, fillViewer())
+        addView(cover, fillViewer())
         paintBackdrop()
+        openWeb()
+    }
+
+    private fun fillViewer() = LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+
+    private fun showStill() {
+        still.setImageBitmap(if (page == null) ExercisePreviews.firstFrame(context, currentExerciseId) else null)
+        still.visibility = VISIBLE
+        cover.visibility = GONE
+    }
+
+    private fun openWeb() {
+        if (destroyed || rendererDisabled || web != null || activityDestroyed(context)) return
+        val web = WebView(context)
+        this.web = web
+        pageReady = false
+        pageExerciseId = currentExerciseId
+        web.setBackgroundColor(backdrop())
         web.settings.apply {
             javaScriptEnabled = true
             allowFileAccess = false
@@ -206,15 +238,36 @@ class Exercise3DView(
         if (page == null) web.addJavascriptInterface(transitionBridge, "WatchCoachTransitions")
         if (page == null) web.addJavascriptInterface(object {
             @JavascriptInterface fun tick() {
-                web.post { if (viewerVisible()) web.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
+                handler.post {
+                    if (this@Exercise3DView.web === web && viewerVisible()) {
+                        web.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    }
+                }
             }
         }, "WatchCoachHaptics")
         web.webViewClient = object : WebViewClient() {
             // The bridged page is an offline viewer, never a navigation surface.
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = page == null
 
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                // A renderer can back several WebViews. Retire only the view named by Android.
+                if (this@Exercise3DView.web !== view) return true
+                this@Exercise3DView.web = null
+                pageReady = false
+                transitionRequest++
+                removeView(view)
+                view.destroy()
+                val now = SystemClock.elapsedRealtime()
+                rendererDisabled = lastRendererDeath?.let { now - it < RENDERER_RETRY_WINDOW_MS } == true
+                lastRendererDeath = now
+                showStill()
+                if (!rendererDisabled) handler.post { if (isAttachedToWindow) openWeb() }
+                return true
+            }
+
             override fun onPageFinished(view: WebView, url: String) {
-                if (destroyed) return
+                if (destroyed || this@Exercise3DView.web !== view) return
+                still.visibility = GONE
                 if (cover.visibility != GONE) {
                     // An older page still finishing after [reload] must not lift the cover or take the bridge.
                     if (android.net.Uri.parse(url).getQueryParameter("ex") != pageExerciseId) return
@@ -243,9 +296,9 @@ class Exercise3DView(
             }
             false
         }
-        addView(web, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        addView(cover, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        web.loadUrl(viewerUrl(initialExerciseId))
+        addView(web, 0, fillViewer())
+        web.loadUrl(viewerUrl(currentExerciseId))
+        if (paused) web.onPause()
     }
 
     override fun onAttachedToWindow() {
@@ -253,8 +306,9 @@ class Exercise3DView(
         handler.removeCallbacks(release)
         AppTheme.addListener(themeListener)
         paintBackdrop()
+        openWeb()
         if (keepAlive && !destroyed && !paused) {
-            web.onResume()
+            if (isAttachedToWindow) web?.onResume()
             if (currentExerciseId != pageExerciseId) paintTransition() // A move made while detached still shows.
             paintLoad(animate = false) // A resumed preview must not replay a hidden edit or tick.
         }
@@ -264,7 +318,7 @@ class Exercise3DView(
         super.onDetachedFromWindow()
         AppTheme.removeListener(themeListener)
         if (keepAlive) {
-            if (!destroyed) web.onPause()
+            if (!destroyed) web?.onPause()
             if (releaseWhenDetachedMs > 0 && !destroyed) handler.postDelayed(release, releaseWhenDetachedMs)
             return
         }
@@ -289,6 +343,8 @@ class Exercise3DView(
         if (activityDestroyed(context)) return
         handler.removeCallbacks(release)
         destroyed = true
+        val web = web ?: return
+        this.web = null
         if (page == null) {
             web.removeJavascriptInterface("WatchCoachTransitions")
             web.removeJavascriptInterface("WatchCoachHaptics")
@@ -301,6 +357,7 @@ class Exercise3DView(
     }
 
     companion object {
+        private const val RENDERER_RETRY_WINDOW_MS = 60_000L
         private const val HOST = "app3d.local"
 
         private fun validLoad(kg: Double?) = kg?.takeIf { it.isFinite() && it >= 0.0 }
