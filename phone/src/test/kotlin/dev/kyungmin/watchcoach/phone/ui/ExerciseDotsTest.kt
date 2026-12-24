@@ -71,7 +71,7 @@ class ExerciseDotsTest {
 
     @Test fun anOpenKeypadClosesOnTheWay() {
         show()
-        compose.onAllNodesWithTag("setRow-1").onFirst().performScrollTo().performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.32f, height / 2f)) }
+        compose.onAllNodesWithTag("setRow-1").onFirst().performScrollTo().performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.45f, height / 2f)) }
         compose.onNodeWithTag("setValueHero").assertExists()
         dot(3).performClick(); compose.waitForIdle()
         compose.onNodeWithTag("setValueHero").assertDoesNotExist()
