@@ -80,6 +80,7 @@ import dev.kyungmin.watchcoach.phone.ui.RecentLogUi
 import dev.kyungmin.watchcoach.phone.ui.HomeActions
 import dev.kyungmin.watchcoach.phone.ui.HomeUi
 import dev.kyungmin.watchcoach.phone.ui.RoutineRowUi2
+import dev.kyungmin.watchcoach.phone.ui.RunningNow
 import dev.kyungmin.watchcoach.phone.ui.HomeScreen
 import dev.kyungmin.watchcoach.phone.ui.Motion
 import dev.kyungmin.watchcoach.phone.ui.MenuActions
@@ -726,6 +727,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         otaCoordinator.attach(this)
+        refreshHomeWatch()
     }
 
     override fun onTrimMemory(level: Int) {
@@ -805,7 +807,9 @@ class MainActivity : ComponentActivity() {
         val runningUi = running?.let { workout ->
             val current = workout.routine.exercises.getOrNull(workout.exerciseIndex)
             val detail = current?.let { countText(R.plurals.routine_running_detail, it.sets.workSetCount(), DisplayLabels.exerciseName(this, it.exercise), it.sets.completedWorkSetCount(), it.sets.workSetCount()) }.orEmpty()
-            RunningUi(DisplayLabels.title(this, workout.routine.name), detail, workout.paused) { workoutElapsedSeconds(workout) }
+            val now = current?.let { RunningNow(DisplayLabels.exerciseName(this, it.exercise), (it.sets.completedWorkSetCount() + 1).coerceAtMost(it.sets.workSetCount()),
+                workout.exerciseIndex + 1, workout.routine.exercises.size) }
+            RunningUi(DisplayLabels.title(this, workout.routine.name), detail, workout.paused, now) { workoutElapsedSeconds(workout) }
         }
         val today = LocalDate.now()
         val rows = routines.map { RoutineRowUi2(it, it.daysSincePerformed(today)) }
@@ -843,8 +847,9 @@ class MainActivity : ComponentActivity() {
             },
         )
         val home = ComposeView(this).apply {
-            setContent { HomeScreen(homeUi, runningUi, actions) }
+            setContent { HomeScreen(homeUi, runningUi, actions, homeWatch) }
         }
+        refreshHomeWatch()
         showScaffold(home, null, RootTab.HOME)
     }
 
@@ -2381,6 +2386,14 @@ class MainActivity : ComponentActivity() {
             getString(R.string.workout_next_line, DisplayLabels.exerciseName(this, target.exerciseId, target.exerciseName), setLabel, weight, if (target.exerciseKind == ExerciseKind.HOLD) HoldExercise.time(target.targetDurationSeconds ?: 30) else countText(R.plurals.count_reps, target.targetReps))
         }
         val supersetRest = if (activeWorkout === workout) supersetRest(workout) else null
+        val restingSet = if (activeWorkout === workout && (activeRestEndAtMs > 0L || pausedRestRemainingMs > 0L)) {
+            workout.routine.exercises.flatMapIndexed { exerciseIndex, exercise ->
+                exercise.sets.mapIndexedNotNull { setIndex, set ->
+                    val key = "${workout.sessionId}:${SetIdentity.key(exercise.exercise.id, setIndex, set.setId, set.attemptId)}"
+                    if (set.completed && key == workout.lastCompletedSetKey) exerciseIndex to setIndex else null
+                }
+            }.singleOrNull()
+        } else null
         val clockNow = System.currentTimeMillis()
         // Read through a separate store: drawing must not mark a service's commit as seen by this screen, or the next
         // edit would save the older screen state over it instead of being refused.
@@ -2407,14 +2420,19 @@ class MainActivity : ComponentActivity() {
             preparing = activeWorkout === workout && workout.lastCompletedSetKey == null &&
                 (activeRestEndAtMs > 0L || pausedRestRemainingMs > 0L),
             recordBanner = recordBannerFor(workout),
-            restingSet = if (activeWorkout === workout && (activeRestEndAtMs > 0L || pausedRestRemainingMs > 0L)) {
-                workout.routine.exercises.flatMapIndexed { exerciseIndex, exercise ->
-                    exercise.sets.mapIndexedNotNull { setIndex, set ->
-                        val key = "${workout.sessionId}:${SetIdentity.key(exercise.exercise.id, setIndex, set.setId, set.attemptId)}"
-                        if (set.completed && key == workout.lastCompletedSetKey) exerciseIndex to setIndex else null
-                    }
-                }.singleOrNull()
-            } else null,
+            restingSet = restingSet,
+            nextSet = if (restingSet != null) next?.takeIf { it.exerciseId.isNotEmpty() }?.let { it.exerciseIndex to it.setIndex } else null,
+            nextSetShort = next?.takeIf { restingSet != null && it.exerciseId.isNotEmpty() }?.let { target ->
+                // Another exercise (a superset) is named in full; the same one needs only the set and its numbers.
+                if (target.exerciseIndex != restingSet?.first) nextText else {
+                    val exercise = workout.routine.exercises[target.exerciseIndex]
+                    val pounds = usesPounds(workout, target.exerciseId)
+                    val label = exercise.sets.workSetLabel(target.setIndex).let { if (it == "W") getString(R.string.set_type_warmup) else getString(R.string.set_number_label, it) }
+                    val value = if (target.exerciseKind == ExerciseKind.HOLD) HoldExercise.time(target.targetDurationSeconds ?: 30) else "${target.targetReps}"
+                    val weight = target.weightKg?.let { "${formatActiveWeight(it, pounds)}${if (pounds) "lb" else "kg"} × " }.orEmpty()
+                    getString(R.string.rest_next_short, label, weight + value)
+                }
+            },
             exercises = workout.routine.exercises.mapIndexed { exerciseIndex, routineExercise ->
                 val currentSet = if (exerciseIndex == workout.exerciseIndex) workout.setIndex
                 else routineExercise.groupedOpenSet() ?: workout.setIndexByExercise[workoutExerciseKey(routineExercise)]
@@ -2428,6 +2446,8 @@ class MainActivity : ComponentActivity() {
                     restSeconds = routineExercise.restSeconds,
                     superset = routineExercise.sets.lastOrNull()?.superset != null,
                     hold = routineExercise.exercise.kind == ExerciseKind.HOLD,
+                    manual = routineExercise.exercise.kind != ExerciseKind.HOLD &&
+                        ExerciseTrackingProfiles.resolve(routineExercise.exercise.id, routineExercise.exercise.name).mode == TrackingMode.MANUAL_REQUIRED,
                     usePounds = usesPounds(workout, routineExercise.exercise.id),
                     viewerLoadKg = routineExercise.sets.getOrNull(currentSet)?.weightKg,
                     targetReps = routineExercise.sets.sumOf { if (routineExercise.exercise.kind == ExerciseKind.HOLD) it.targetDurationSeconds ?: 30 else it.targetReps },
@@ -2941,6 +2961,17 @@ class MainActivity : ComponentActivity() {
         // Completion and rest progression are committed by the background service.
         // This screen only reads the durable result, including when the notification arrived first.
         if (phase == "SET_COMPLETE") refreshActiveSession()
+    }
+
+    /** Whether a watch is reachable, for the home title; null until the phone has answered, or if it cannot. */
+    private var homeWatch by mutableStateOf<Boolean?>(null)
+
+    private fun refreshHomeWatch() {
+        runCatching {
+            Wearable.getNodeClient(this).connectedNodes
+                .addOnSuccessListener { nodes -> homeWatch = nodes.isNotEmpty() }
+                .addOnFailureListener { homeWatch = null }
+        }
     }
 
     private fun updateWearConnectionStatus() {

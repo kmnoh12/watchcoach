@@ -233,6 +233,8 @@ fun ActiveWorkoutScreen(
     }
 
     val pageScrolls = remember { mutableStateMapOf<Int, ScrollState>() }
+    // Per page, how far below the top of the set table's page its volume bar ends.
+    val volumeEnds = remember { mutableStateMapOf<Int, Int>() }
 
     // Name, muscles, info button and the live watch panel drawn over the shared viewer.
     // [short]: a small phone with the keypad open leaves no height for the panel under the info button, so it sits beside it.
@@ -246,7 +248,7 @@ fun ActiveWorkoutScreen(
             // A squeezed viewer keeps only what still fits without one text on top of another.
             val nameLine = 22.dp * fontScale
             val showName = height >= nameLine
-            val showPanel = !model.isPreview && !(editing != null && (large || tiny)) && !(short && large)
+            val showPanel = !model.isPreview && !(editing != null && (large || short)) && !(short && large)
             if (showName) Column(Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = if (tiny) minOf(10.dp, (height - nameLine) / 2) else 10.dp, end = if (short) 140.dp else 54.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(exercise.name, color = KColors.OnViewer, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1,
@@ -273,6 +275,8 @@ fun ActiveWorkoutScreen(
                         scaleX = k; scaleY = k
                         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 1f)
                     },
+                    manualReps = exercise.sets.getOrNull(exercise.currentSetIndex)
+                        ?.takeIf { exercise.manual && !it.completed && model.restingSet == null && activeIndex == model.exerciseIndex }?.reps,
                     showCount = liveCountVisible(
                         liveTitle.countSet, activeIndex,
                         resting = model.restEndAtMs > 0L || model.pausedRestRemainingMs > 0L,
@@ -361,6 +365,7 @@ fun ActiveWorkoutScreen(
                     idleSeconds = idleRestSeconds,
                     paused = model.paused,
                     onExpand = { if (closeEditor()) restExpanded = true },
+                    next = model.nextSetShort,
                     onAdjust = actions::onAdjustRest,
                     onTogglePause = actions::onTogglePause,
                     onStop = actions::onStop,
@@ -423,6 +428,7 @@ fun ActiveWorkoutScreen(
                         push(SetValueEdit.accept(editValue, incoming, decimals = editing?.field == SetField.WEIGHT))
                     },
                     keypadOpen = editing != null,
+                    live = liveTitle,
                     actions = actions,
                     onOpenEditor = { target -> if (closeEditor()) openEditor(target) },
                     onRemoveSet = { setIndex ->
@@ -436,6 +442,7 @@ fun ActiveWorkoutScreen(
                     landscape = landscape,
                     topSpacerHeight = topSpacerHeight,
                     onRegisterScroll = { scroll -> pageScrolls[page] = scroll },
+                    onVolumeEnd = { volumeEnds[page] = it },
                     stripHeight = stripHeight,
                 )
             }
@@ -510,6 +517,11 @@ fun ActiveWorkoutScreen(
                     val maxRestViewer = minOf(280.dp, maxHeight * 0.42f).coerceAtLeast(minRestViewer)
                     // A low window keeps only a strip for the name, the info button and the watch reading.
                     val strip = 44.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.35f)
+                    val baseViewerHeight = minOf(190.dp, maxHeight * 0.4f)
+                    // The rest bar must not cut the volume line: the viewer gives up just enough height, more while the bar is taller.
+                    val volumeEnd = volumeEnds[activeIndex]?.let { with(androidx.compose.ui.platform.LocalDensity.current) { it.toDp() } }
+                    val fittedViewerHeight = volumeEnd?.let { maxHeight - it - 20.dp }
+                        ?.takeIf { it < baseViewerHeight && it >= 96.dp } ?: baseViewerHeight
                     val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
                     val largeFont = fontScale > 1.15f
                     val viewerHeight = when {
@@ -517,8 +529,8 @@ fun ActiveWorkoutScreen(
                         editing != null -> minOf(92.dp, maxHeight * 0.4f)
                         restExpanded -> (screenHeight - 606.dp).coerceIn(minRestViewer, maxRestViewer)
                         // Enlarged text makes the set rows taller: the viewer gives up height so the current set stays in view.
-                        largeFont -> minOf(190.dp, maxHeight * 0.4f, (maxHeight - currentSetRoom(fontScale)).coerceAtLeast(strip))
-                        else -> minOf(190.dp, maxHeight * 0.4f)
+                        largeFont -> minOf(baseViewerHeight, (maxHeight - currentSetRoom(fontScale)).coerceAtLeast(strip))
+                        else -> fittedViewerHeight
                     }
                     val imageHeight by animateDpAsState(viewerHeight, Motion.panel(), label = "image")
                     val collapseWeight by animateFloatAsState(if (restExpanded) 0f else 1f, Motion.panel(), label = "restViewerCollapse")
@@ -645,7 +657,8 @@ private fun TopBar(model: WorkoutUiModel, elapsed: Long, actions: WorkoutActions
 internal fun isLandscapeWorkout(width: Dp, height: Dp): Boolean = width >= 600.dp && width > height * 1.3f
 
 @Composable
-private fun ExerciseStats(exercise: ExerciseUi, exerciseIndex: Int, actions: WorkoutActions) {
+private fun ExerciseStats(exercise: ExerciseUi, exerciseIndex: Int, actions: WorkoutActions,
+    onVolumePlaced: (androidx.compose.ui.layout.LayoutCoordinates) -> Unit = {}) {
     val unit = stringResource(if (exercise.hold) R.string.unit_sec_short else R.string.unit_reps_short)
     // Korean writes the unit against the number.
     val unitSuffix = if (dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(androidx.compose.ui.platform.LocalContext.current)) unit else " $unit"
@@ -660,7 +673,9 @@ private fun ExerciseStats(exercise: ExerciseUi, exerciseIndex: Int, actions: Wor
     }
     if (exercise.volumeTarget > 0) {
         Spacer(Modifier.height(10.dp))
-        VolumeBar(exercise.volumeDone, exercise.volumeTarget, if (exercise.usePounds) "lb" else "kg", exercise.history?.lastVolume)
+        Box(Modifier.onGloballyPositioned(onVolumePlaced).testTag("volumeLine")) {
+            Column { VolumeBar(exercise.volumeDone, exercise.volumeTarget, if (exercise.usePounds) "lb" else "kg", exercise.history?.lastVolume) }
+        }
     }
     exercise.history?.let { history ->
         Spacer(Modifier.height(6.dp))
@@ -682,6 +697,8 @@ private fun ExercisePage(
     editValue: TextFieldValue,
     onEditValueChange: (TextFieldValue) -> Unit,
     keypadOpen: Boolean,
+    /** The watch's running count, shown in the row it was read for. */
+    live: LiveLine,
     actions: WorkoutActions,
     onOpenEditor: (EditTarget) -> Unit,
     onRemoveSet: (Int) -> Unit,
@@ -689,6 +706,7 @@ private fun ExercisePage(
     landscape: Boolean = false,
     topSpacerHeight: Dp = 0.dp,
     onRegisterScroll: (ScrollState) -> Unit = {},
+    onVolumeEnd: (Int) -> Unit = {},
     stripHeight: Dp = 0.dp,
 ) {
     val exercise = model.exercises.getOrNull(exerciseIndex) ?: return
@@ -727,15 +745,24 @@ private fun ExercisePage(
         }
     }
 
+    // With the keypad up in portrait the rows above the edited one step aside, so the table head is not cut.
+    // A tall phone has room for the one before it too.
+    val rowsAbove = if (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 850) 1 else 0
+    val firstShown = if (keypadOpen && !landscape) ((editing?.setIndex ?: 0) - rowsAbove).coerceAtLeast(0) else 0
+    // Top of the portrait page's content, below the room left for the viewer.
+    var pageTop by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
     // The set to keep in view at enlarged fonts: the one being worked on, or during a rest the one that comes next.
     val shownSet = if (model.isPreview || exerciseIndex != model.exerciseIndex) null else currentSet?.takeIf { !it.completed }
     var shownRow by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
     val table: @Composable (Boolean) -> Unit = { withHeader ->
-        if (withHeader) tableHeading()
+        if (withHeader && !(keypadOpen && !landscape)) tableHeading()
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val columns = setColumns(exercise.sets, maxWidth, androidx.compose.ui.platform.LocalDensity.current.fontScale)
         Column(Modifier.fillMaxWidth().kPanel(KShape.Panel).padding(6.dp)) {
-            if (withHeader) SetHeader(exercise.weighted, exercise.usePounds, exercise.hold)
+            if (withHeader) SetHeader(columns, exercise.weighted, exercise.usePounds, exercise.hold)
             exercise.sets.forEachIndexed { setIndex, set ->
+                if (setIndex < firstShown) return@forEachIndexed
                 androidx.compose.runtime.key(set.uid) {
                     val requester = remember { BringIntoViewRequester() }
                     val focused = editing?.setIndex == setIndex
@@ -747,11 +774,16 @@ private fun ExercisePage(
                         .then(if (set.uid == shownSet?.uid) Modifier.onGloballyPositioned { shownRow = it } else Modifier)) {
                         SetRow(
                             set = set,
+                            columns = columns,
+                            manual = exercise.manual && model.restingSet == null,
+                            liveCount = live.text.takeIf { live.suffix.isNotEmpty() && !model.isPreview && liveCountVisible(live.countSet, exerciseIndex,
+                                resting = model.restEndAtMs > 0L || model.pausedRestRemainingMs > 0L, setCompleted = set.completed) && live.countSet?.second == setIndex },
                             weighted = exercise.weighted,
-                            isCurrent = !model.isPreview && (if (model.restingSet != null) model.restingSet == (exerciseIndex to setIndex)
+                            // A rest points ahead: the set after it is the one to look at (the finished one if none follows).
+                            isCurrent = !model.isPreview && (if (model.restingSet != null) (model.nextSet ?: model.restingSet) == (exerciseIndex to setIndex)
                                 else exerciseIndex == model.exerciseIndex && setIndex == exercise.currentSetIndex && !set.completed),
-                            active = !model.isPreview && !resting && model.restingSet == null &&
-                                exerciseIndex == model.exerciseIndex && setIndex == exercise.currentSetIndex && !set.completed,
+                            active = !model.isPreview && (model.nextSet == (exerciseIndex to setIndex) || !resting && model.restingSet == null &&
+                                exerciseIndex == model.exerciseIndex && setIndex == exercise.currentSetIndex && !set.completed),
                             editingField = editing?.takeIf { it.setIndex == setIndex }?.field,
                             editValue = editValue,
                             onEditValueChange = onEditValueChange,
@@ -773,6 +805,7 @@ private fun ExercisePage(
                 }
             }
         }
+        }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val button = Modifier.weight(1f).kButton(KColors.SurfaceRaised)
@@ -788,7 +821,9 @@ private fun ExercisePage(
         }
         if (!landscape) {
             Spacer(Modifier.height(16.dp))
-            ExerciseStats(exercise, exerciseIndex, actions)
+            ExerciseStats(exercise, exerciseIndex, actions) { volume ->
+                pageTop?.takeIf { it.isAttached && volume.isAttached }?.let { onVolumeEnd(it.localPositionOf(volume, androidx.compose.ui.geometry.Offset.Zero).y.toInt() + volume.size.height) }
+            }
         }
         Spacer(Modifier.height(if (keypadOpen) 24.dp else 40.dp))
     }
@@ -796,8 +831,11 @@ private fun ExercisePage(
     if (landscape) {
         Column(Modifier.fillMaxSize()) {
             tableHeading()
-            Box(Modifier.padding(horizontal = 6.dp)) {
-                SetHeader(exercise.weighted, exercise.usePounds, exercise.hold)
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val columns = setColumns(exercise.sets, maxWidth, androidx.compose.ui.platform.LocalDensity.current.fontScale)
+                Box(Modifier.padding(horizontal = 6.dp)) {
+                    SetHeader(columns, exercise.weighted, exercise.usePounds, exercise.hold)
+                }
             }
             val listScroll = rememberScrollState()
             val density = androidx.compose.ui.platform.LocalDensity.current
@@ -815,6 +853,8 @@ private fun ExercisePage(
 
     val scroll = rememberScrollState()
     onRegisterScroll(scroll)
+    // Opening the keypad starts the short table from its top, under the folded viewer.
+    LaunchedEffect(keypadOpen) { if (keypadOpen) scroll.scrollTo(0) }
     // Scrolls only when the screen opens, the set or a rest changes, or the space for the list changes,
     // so a scroll made by hand stays where it was put.
     var viewport by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -836,22 +876,21 @@ private fun ExercisePage(
     Column(Modifier.fillMaxSize().onGloballyPositioned { viewport = it; viewportHeight = it.size.height }
         .verticalScroll(scroll).padding(horizontal = 16.dp)) {
         Spacer(Modifier.height(topSpacerHeight))
-        table(true)
+        Column(Modifier.fillMaxWidth().onGloballyPositioned { pageTop = it }) { table(true) }
     }
 }
 
 /** Height the current set row needs under the viewer at an enlarged font: the grown row and a little air. */
 private fun currentSetRoom(fontScale: Float): Dp = 44.dp * ACTIVE_SET_GROW * fontScale.coerceIn(1f, 1.7f) + 16.dp
 
-private val SetWeights = listOf(0.85f, 1.25f, 1.15f, 0.8f)
-
 @Composable
-private fun SetHeader(weighted: Boolean, usePounds: Boolean, hold: Boolean) {
-    Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically) {
-        HeaderCell(stringResource(R.string.col_set), SetWeights[0])
-        if (weighted) HeaderCell(if (usePounds) "LB" else "KG", SetWeights[1])
-        HeaderCell(stringResource(if (hold) R.string.col_time_sec else R.string.col_reps), SetWeights[2])
-        HeaderCell(stringResource(R.string.col_done), SetWeights[3])
+private fun SetHeader(columns: SetColumns, weighted: Boolean, usePounds: Boolean, hold: Boolean) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 30.dp), verticalAlignment = Alignment.CenterVertically) {
+        HeaderCell(stringResource(R.string.col_set), columns.label)
+        if (columns.previous > 0f) HeaderCell(stringResource(R.string.col_previous), columns.previous)
+        if (weighted) HeaderCell(if (usePounds) "LB" else "KG", columns.weight)
+        HeaderCell(stringResource(if (hold) R.string.col_time_sec else R.string.col_reps), columns.reps)
+        HeaderCell(stringResource(R.string.col_done), columns.done)
     }
 }
 
@@ -865,6 +904,9 @@ private const val ACTIVE_SET_GROW = 1.25f
 @Composable
 private fun SetRow(
     set: SetUi,
+    columns: SetColumns,
+    manual: Boolean,
+    liveCount: String?,
     weighted: Boolean,
     isCurrent: Boolean,
     active: Boolean,
@@ -888,12 +930,21 @@ private fun SetRow(
         ) {
             val context = LocalContext.current
             val spoken = set.spokenLabel(context)
-            Cell(set.label, Modifier.weight(SetWeights[0]).semantics { contentDescription = context.getString(R.string.cd_item_menu, spoken) }, if (isCurrent) KColors.Sage else KColors.Muted, null, onLabel, sub = set.previous, menu = true, grow = grow, heightScale = if (veryLarge) 1.6f else 1f)
-            if (weighted) Cell(set.weightText, Modifier.weight(SetWeights[1]), KColors.White, editingField == SetField.WEIGHT, onWeight, highlighted = isCurrent, editValue = editValue, onEditValueChange = onEditValueChange, grow = grow)
-            Cell(set.reps?.let { if (set.hold) dev.kyungmin.watchcoach.core.HoldExercise.time(it) else it.toString() } ?: "—", Modifier.weight(SetWeights[2]), KColors.White, editingField == SetField.REPS, onReps, highlighted = isCurrent, sub = if (set.estimated) stringResource(R.string.workout_set_estimated) else null, editValue = editValue, onEditValueChange = onEditValueChange, grow = grow)
-            CheckCell(set.completed, half = set.halfDone, modifier = Modifier.weight(SetWeights[3]).height(40.dp * grow * rowScale)
+            Cell(set.label, Modifier.weight(columns.label).semantics { contentDescription = context.getString(R.string.cd_item_menu, spoken) }, if (isCurrent) KColors.Sage else KColors.Muted, null, onLabel, sub = set.previous.takeIf { columns.previous == 0f }, menu = true, grow = grow, heightScale = if (veryLarge) 1.6f else 1f)
+            if (columns.previous > 0f) PreviousCell(set.previous, Modifier.weight(columns.previous))
+            if (weighted) Cell(set.weightText, Modifier.weight(columns.weight), KColors.White, editingField == SetField.WEIGHT, onWeight, highlighted = isCurrent, editValue = editValue, onEditValueChange = onEditValueChange, grow = grow)
+            val planned = set.reps?.let { if (set.hold) dev.kyungmin.watchcoach.core.HoldExercise.time(it) else it.toString() }
+            Cell(liveCount ?: planned ?: "—", Modifier.weight(columns.reps), KColors.White, editingField == SetField.REPS, onReps, highlighted = isCurrent, sub = if (set.estimated) stringResource(R.string.workout_set_estimated) else null, editValue = editValue, onEditValueChange = onEditValueChange, grow = grow,
+                suffix = planned?.takeIf { liveCount != null }?.let { "/ $it" })
+            val done = Modifier.weight(columns.done).height(40.dp * grow * rowScale)
                 .semantics { contentDescription = context.getString(if (set.completed) R.string.cd_set_completed else R.string.cd_set_complete, spoken) }
-                .tapClickable(onCheck), highlighted = isCurrent, grow = grow)
+                .tapClickable(onCheck)
+            if (manual && active && !set.completed) ManualDoneButton(stringResource(R.string.col_done), done)
+            else if (liveCount != null) Column(done, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                CheckCell(set.completed, half = set.halfDone, highlighted = isCurrent, grow = grow)
+                Text(stringResource(R.string.workout_auto_short), color = KColors.Accent, fontSize = 10.sp, lineHeight = 12.sp,
+                    fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
+            } else CheckCell(set.completed, half = set.halfDone, modifier = done, highlighted = isCurrent, grow = grow)
         }
         if (isCurrent) {
             Box(Modifier.align(Alignment.CenterStart).width(2.dp).height(20.dp * grow)
@@ -916,6 +967,8 @@ private fun Cell(
     editValue: TextFieldValue? = null,
     onEditValueChange: (TextFieldValue) -> Unit = {},
     grow: Float = 1f,
+    /** Smaller text after the value, the planned count beside the live one. */
+    suffix: String? = null,
     /** Extra height for a cell with a second line at the largest fonts. */
     heightScale: Float = 1f,
 ) {
@@ -944,6 +997,8 @@ private fun Cell(
                     // Same width on both sides keeps the number centred under its heading.
                     if (menu) Spacer(Modifier.width(15.dp))
                     FlipText(text, 16.sp, if (highlighted) { if (KTheme.palette.isDark) KColors.Accent else KColors.OnAccent } else color)
+                    if (suffix != null) Text(suffix, color = if (highlighted) { if (KTheme.palette.isDark) KColors.Accent else KColors.OnAccent } else KColors.Muted,
+                        fontSize = 11.sp, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 3.dp))
                     if (menu) { Spacer(Modifier.width(2.dp)); KIcon(KIcon.Down, KColors.Muted, size = 13.dp) }
                 }
                 if (sub != null) Text(sub, color = if (highlighted && !KTheme.palette.isDark) KColors.OnAccent else KColors.Muted, fontSize = 9.sp, maxLines = 1)

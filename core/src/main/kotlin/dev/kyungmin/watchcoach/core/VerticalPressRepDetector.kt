@@ -31,7 +31,19 @@ class VerticalPressRepDetector(
      */
     private val rejectShortPress = profile.id.substringBefore('+') == "vertical-press-return-family-v4"
     private val ascents = ArrayList<Double>()
-    private val rejectStillReturn = rejectShortPress || profile.id.substringBefore('+') == "vertical-press-return-family-v3"
+
+    /**
+     * V5 is v3 with a cleaner finish. The bump of a landing weight opened a press that never came back and kept the set
+     * open for a whole maximum rep (8 s) on a wrist that no longer moved; only a rise the size of this set's presses, or a
+     * wrist still moving, may wait for its return now. Putting the dumbbells down turns the forearm over, see [putDown].
+     */
+    private val cleanFinish = profile.id.substringBefore('+') == "vertical-press-return-family-v5"
+    private val watchPutDown = cleanFinish && profile.exerciseId == "dumbbell_shoulder_press"
+    private val pose = DoubleArray(3) // where gravity points on the watch, 0.25 s average
+    private val repEndPose = DoubleArray(3) // sum of the directions this set's reps ended in
+    private var calmSinceNs = 0L
+    private var longestCalmNs = 0L
+    private val rejectStillReturn = rejectShortPress || cleanFinish || profile.id.substringBefore('+') == "vertical-press-return-family-v3"
     private var slowMagnitude = 0.0
     private var turnActivity = 0.0
     private var shakeActivity = 0.0
@@ -61,7 +73,10 @@ class VerticalPressRepDetector(
     private var ascent: Ascent? = null
     var latestSignal: VerticalPressSignal? = null
         private set
-    val candidateStartNs: Long? get() = ascent?.start ?: startNs.takeIf { direction == 1 }
+    val candidateStartNs: Long? get() = if (cleanFinish) {
+        ascent?.takeUnless { shortRise(it) }?.start
+            ?: startNs.takeIf { direction == 1 && (lastNs ?: 0L) - lastMovingNs < STILL_BEFORE_CLOSE_NS }
+    } else ascent?.start ?: startNs.takeIf { direction == 1 }
 
     fun add(sample: SensorSample): ProfiledMotionRepEvent? {
         val a = doubleArrayOf(sample.accelerationX.toDouble(), sample.accelerationY.toDouble(), sample.accelerationZ.toDouble())
@@ -71,7 +86,7 @@ class VerticalPressRepDetector(
         val previous = lastNs
         if (previous != null && sample.timestampNs <= previous) return null
         if (gravity == null || previous != null && sample.timestampNs - previous > 450_000_000L) {
-            reset(); gravity = a; lastNs = sample.timestampNs; return null
+            reset(); gravity = a; a.copyInto(pose); lastNs = sample.timestampNs; return null
         }
         val t = sample.timestampNs
         val dt = (t - requireNotNull(previous)) / 1e9
@@ -99,6 +114,14 @@ class VerticalPressRepDetector(
             if (turnActivity > stillLevel(repTurns) || shakeActivity > stillLevel(repShakes)) lastMovingNs = t
             repTurnSum += turnActivity; repShakeSum += shakeActivity; repSamples++
         }
+        if (watchPutDown) {
+            for (i in 0..2) pose[i] += (a[i] - pose[i]) * (1.0 - exp(-dt / .25))
+            // Only a hold with the forearm still upright: lying on the thighs afterwards is quiet too.
+            if (repTurns.size >= LEARNED_REPS && !turnedOver() && turnActivity < CALM_FRACTION * repTurns.sorted()[repTurns.size / 2]) {
+                if (calmSinceNs == 0L) calmSinceNs = t
+                longestCalmNs = max(longestCalmNs, t - calmSinceNs)
+            } else calmSinceNs = 0L
+        }
         val phaseRate = if (descending) -smoothed else smoothed
         val next = when { phaseRate > profile.minimumFeatureRate -> 1; phaseRate < -profile.minimumFeatureRate -> -1; else -> 0 }
         var event: ProfiledMotionRepEvent? = null
@@ -122,7 +145,7 @@ class VerticalPressRepDetector(
         }
         if (direction == 0 && next != 0) {
             direction = next; startNs = t; area = 0.0; peak = abs(smoothed); quietNs = null
-            if (next == 1) { repTurnSum = 0.0; repShakeSum = 0.0; repSamples = 0 }
+            if (next == 1) { repTurnSum = 0.0; repShakeSum = 0.0; repSamples = 0; calmSinceNs = 0L; longestCalmNs = 0L }
             brakingImpulse = 0.0
             minimumMagnitude = rawMagnitude; maximumMagnitude = rawMagnitude
         }
@@ -136,7 +159,21 @@ class VerticalPressRepDetector(
         startNs = 0; area = 0.0; peak = 0.0; latestSignal = null
         lastCommittedEndNs = null
         repTurnSum = 0.0; repShakeSum = 0.0; repSamples = 0; ascents.clear(); repTurns.clear(); repShakes.clear()
+        repEndPose.fill(0.0); calmSinceNs = 0L; longestCalmNs = 0L
     }
+
+    private fun turnedOver(): Boolean = pose.indices.sumOf { pose[it] * repEndPose[it] } < 0.0
+
+    private fun shortRise(up: Ascent): Boolean =
+        ascents.size >= LEARNED_REPS && up.area < 0.5 * ascents.sorted()[ascents.size / 2]
+
+    /**
+     * A shoulder press comes back with the forearm upright. When it ends turned over instead, the dumbbells went down to the
+     * thighs: no rep if they were not pressed up first, or were held at the top before. A full press lowered straight down
+     * in one go still counts.
+     */
+    private fun putDown(up: Ascent): Boolean = watchPutDown && ascents.size >= LEARNED_REPS &&
+        turnedOver() && (shortRise(up) || longestCalmNs >= HELD_BEFORE_PUT_DOWN_NS)
 
     private fun close(t: Long): ProfiledMotionRepEvent? {
         if (descending && direction == -1 && brakingImpulse < maxOf(profile.minimumFeatureRate, peak * .35)) {
@@ -156,13 +193,13 @@ class VerticalPressRepDetector(
             val separated = lastCommittedEndNs?.let { up.start - it >= profile.minimumSeparationMs * 1_000_000L } ?: true
             // A small lift while releasing the handles can precede a large drop. Compare the
             // lift alone with this set's completed presses, independent of the target or load.
-            val shortPress = rejectShortPress && ascents.size >= LEARNED_REPS &&
-                up.area < 0.5 * ascents.sorted()[ascents.size / 2]
+            val shortPress = rejectShortPress && shortRise(up) || putDown(up)
             if (!shortPress && t - up.start in profile.minimumRepMs * 1_000_000L..maximumCycleNs && translationSpan >= .35 && separated &&
                 !(rejectStillReturn && t - lastMovingNs >= STILL_BEFORE_CLOSE_NS)) {
                 result = ProfiledMotionRepEvent(up.start, up.turn, t, (t - up.start) / 1_000_000,
                     max(up.peak, peak), up.area + area, 0.0, .65)
-                if (rejectShortPress) ascents += up.area
+                if (rejectShortPress || cleanFinish) ascents += up.area
+                if (watchPutDown) { val size = sqrt(pose.sumOf { it * it }); for (i in 0..2) repEndPose[i] += pose[i] / size }
                 lastCommittedEndNs = t
                 if (rejectStillReturn && repSamples > 0) {
                     repTurns += repTurnSum / repSamples; repShakes += repShakeSum / repSamples
@@ -181,6 +218,9 @@ class VerticalPressRepDetector(
         const val STILL_FRACTION = .25
         const val STILL_BEFORE_CLOSE_NS = 250_000_000L
         const val LEARNED_REPS = 2
+
+        const val CALM_FRACTION = .5
+        const val HELD_BEFORE_PUT_DOWN_NS = 800_000_000L
     }
 
     private fun stillLevel(reps: List<Double>): Double =
@@ -188,6 +228,6 @@ class VerticalPressRepDetector(
 
     private fun reset() {
         slowMagnitude = 0.0; turnActivity = 0.0; shakeActivity = 0.0; lastMovingNs = 0L
-        gravity = null; bias = 9.80665; lastNs = null; beginCounting()
+        pose.fill(0.0); gravity = null; bias = 9.80665; lastNs = null; beginCounting()
     }
 }

@@ -43,7 +43,7 @@ enum class MotionFamily {
         }
 
     fun supportsAlgorithm(id: String): Boolean = id == sharedAlgorithmId || id == legacyAlgorithmId ||
-        (this == VERTICAL_PRESS_RETURN && id in setOf("vertical-press-return-family-v1", "vertical-press-return-family-v3", "vertical-press-return-family-v4")) ||
+        (this == VERTICAL_PRESS_RETURN && id in setOf("vertical-press-return-family-v1", "vertical-press-return-family-v3", "vertical-press-return-family-v4", "vertical-press-return-family-v5")) ||
         (this == FLEXION_EXTENSION && id in setOf("flexion-extension-pose-v4", "flexion-extension-pose-v6", "flexion-extension-pose-v7")) ||
         (this == PRESS_RETURN && id in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6",
             "press-return-family-v7", "press-return-family-v9")) ||
@@ -59,7 +59,7 @@ enum class MotionFamily {
             "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7",
             "cycle-axis-return-family-v8", "cycle-axis-return-family-v9", "cycle-axis-return-family-v10",
             "cycle-axis-return-family-v11", "cycle-axis-return-family-v12", "cycle-axis-return-family-v13",
-            "cycle-axis-return-family-v14", "cycle-axis-return-family-v16", "cycle-axis-return-family-v17", "cycle-axis-return-family-v18", "cycle-axis-return-family-v19", "cycle-axis-return-family-v20", "cycle-axis-return-family-v21", "cycle-axis-return-family-v22", "cycle-axis-return-family-v23", "cycle-axis-return-family-v24", "cycle-axis-return-family-v25", "cycle-axis-return-family-v26", "cycle-axis-return-family-v27",
+            "cycle-axis-return-family-v14", "cycle-axis-return-family-v16", "cycle-axis-return-family-v17", "cycle-axis-return-family-v18", "cycle-axis-return-family-v19", "cycle-axis-return-family-v20", "cycle-axis-return-family-v21", "cycle-axis-return-family-v22", "cycle-axis-return-family-v23", "cycle-axis-return-family-v24", "cycle-axis-return-family-v25", "cycle-axis-return-family-v26", "cycle-axis-return-family-v27", "cycle-axis-return-family-v30",
         ))
 
     val displayLabel: String
@@ -198,7 +198,7 @@ class ProfiledMotionRepDetector(
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in GUARDED_CABLE_ROWS -> "cycle-axis-return-family-v21"
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in SETTLED_ROWS -> "cycle-axis-return-family-v27"
             family == MotionFamily.CYCLE_AXIS_RETURN &&
-                exerciseId == "dumbbell_lateral_raise" -> "cycle-axis-return-family-v26"
+                exerciseId == "dumbbell_lateral_raise" -> "cycle-axis-return-family-v30"
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId == "single_arm_dumbbell_lateral_raise" ->
                 "cycle-axis-return-family-v19"
             family == MotionFamily.MULTI_AXIS_RETURN && exerciseId in SETTLED_FLY_STARTS -> "multi-axis-return-family-v5"
@@ -208,7 +208,7 @@ class ProfiledMotionRepDetector(
             family == MotionFamily.TRANSLATION_PRESS_RETURN && exerciseId == "incline_bench" -> "translation-press-return-family-v8"
             family == MotionFamily.VERTICAL_PRESS_RETURN && exerciseId == "machine_shoulder_press_plate" ->
                 "vertical-press-return-family-v4"
-            family == MotionFamily.VERTICAL_PRESS_RETURN && exerciseId in SHOULDER_PRESSES -> "vertical-press-return-family-v3"
+            family == MotionFamily.VERTICAL_PRESS_RETURN && exerciseId in SHOULDER_PRESSES -> "vertical-press-return-family-v5"
             family == MotionFamily.CYCLE_AXIS_RETURN && (exerciseId == "goblet_squat" || exerciseId in TORSO_LOADED_SQUATS) ->
                 "cycle-axis-return-family-v16"
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in PREPARED_PULL_AND_RAISE_RETURNS ->
@@ -229,7 +229,7 @@ class ProfiledMotionRepDetector(
         /** Pull v9 is v5 plus the opening-twitch check that v8 adds to v7. */
         private val OPENING_TWITCH_PULLDOWNS = setOf("machine_pulldown_plate")
 
-        /** Vertical press v3 ([VerticalPressRepDetector]): only the shoulder presses whose recordings showed the still rep. */
+        /** Vertical press v5 ([VerticalPressRepDetector]): the shoulder presses with recorded sets of their own. */
         private val SHOULDER_PRESSES = setOf("machine_shoulder_press",
             "dumbbell_shoulder_press", "smith_shoulder_press")
 
@@ -426,8 +426,9 @@ class ProfiledMotionRepDetector(
         phaseKernel = false,
         dynOnly = profile.exerciseId in DYN_ONLY_ROWS,
         requireOpeningRotation = measurementRecipe == MeasurementRecipe.LATERAL_RAISE,
-        validateOpeningLift = cycleVersion == 19 || cycleVersion == 26,
-        validateResumedRaise = cycleVersion == 26,
+        validateOpeningLift = cycleVersion in setOf(19, 26, 30),
+        validateResumedRaise = cycleVersion in setOf(26, 30),
+        validateLatePeak = cycleVersion == 30,
     ) else null
     private val arcCounter = if (profile.family == MotionFamily.ARC_RETURN) ForearmRotationRepDetector(profile) else null
     private val excursionCounter = if (press == null && !legacyLobes &&
@@ -501,11 +502,15 @@ class ProfiledMotionRepDetector(
     // reps (2026-12-02: 0.4-1.0 rad/s after the set against 3+ rad/s peaks), which kept refreshing the motion clock.
     // Once two reps are seen, set-end motion has to reach 30% of this set's median rep peak.
     private fun motionScale(): Double {
-        if (!boundOverheadCandidate || poseRepPeakGyro.size < 2) return 1.0
+        if (!boundOverheadCandidate && !relativeRaiseMotion || poseRepPeakGyro.size < 2) return 1.0
         val sorted = poseRepPeakGyro.sorted()
         val median = if (sorted.size % 2 == 1) sorted[sorted.size / 2] else (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2
         return (OVERHEAD_SET_END_MOTION_FRACTION * median / MOTION_GYRO_FLOOR).coerceIn(1.0, OVERHEAD_SET_END_MAX_MOTION_SCALE)
     }
+    // cycle-axis v30: dumbbells hanging at the sides after the last raise sway at 0.25-0.4 rad/s against 2-3 rad/s in the reps,
+    // and kept five of 46 recorded sets open for 11-27 s. The same share of the set's own speed applies.
+    private val relativeRaiseMotion = cycleVersion == 30
+    private var raisePeakGyro = 0.0
     private fun poseCandidateBoundNs(): Long {
         if (!boundOverheadCandidate || poseRepMs.size < 2) return 12_000_000_000L
         val sorted = poseRepMs.sorted()
@@ -576,6 +581,10 @@ class ProfiledMotionRepDetector(
         if (boundOverheadCandidate) {
             poseRepMs.addLast(event.durationMs); while (poseRepMs.size > 5) poseRepMs.removeFirst()
             poseRepPeakGyro.addLast(event.peakMotionRate); while (poseRepPeakGyro.size > 5) poseRepPeakGyro.removeFirst()
+        }
+        if (relativeRaiseMotion) {
+            poseRepPeakGyro.addLast(raisePeakGyro); while (poseRepPeakGyro.size > 5) poseRepPeakGyro.removeFirst()
+            raisePeakGyro = 0.0
         }
         if (preparedWristReturn) fallbackCommitted = true // Never hand off a partially counted set.
         // After the bookkeeping above: overhead extension set-end still needs every rep.
@@ -748,7 +757,7 @@ class ProfiledMotionRepDetector(
         pressStopCue?.reset()
         tempoCue?.reset()
         recordedSetCue?.reset()
-        poseRepMs.clear(); poseRepPeakGyro.clear()
+        poseRepMs.clear(); poseRepPeakGyro.clear(); raisePeakGyro = 0.0
         arcCounter?.beginCounting()
         translationCounter?.beginCounting()
         verticalCounter?.beginCounting()
@@ -856,6 +865,7 @@ class ProfiledMotionRepDetector(
                 sample.accelerationY.toDouble() * sample.accelerationY +
                 sample.accelerationZ.toDouble() * sample.accelerationZ,
         )
+        if (relativeRaiseMotion && gyro.isFinite()) raisePeakGyro = max(raisePeakGyro, gyro)
         // The accelerometer magnitude of a motionless Watch8 sits 0.07-0.21 m/s^2 off 9.80665 and varies between sessions
         // (recorded captures). Measured against that fixed value a still wrist read as moving a third of the time and the
         // set never ended, so movement is a deviation from a slow baseline, smoothed against single noisy samples.

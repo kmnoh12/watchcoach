@@ -53,8 +53,6 @@
     <string name="watch_hr_zone">Zona %1$d</string>
     <string name="watch_hr_zone_none">Sem zona de FC</string>
     <string name="watch_idle">Aguardando treino</string>
-    <string name="watch_jog_hold_desc">Sustentado %1$s</string>
-    <string name="watch_jog_left_10s_desc">Faltam %1$s · ajustar 10 s</string>
     <string name="watch_jog_rest_10s_desc">Ajustar descanso em 10 s</string>
     <string name="watch_just_finished_set">Série %1$d feita</string>
     <string name="watch_just_finished_set_generic">Última série</string>
@@ -141,6 +139,7 @@
     <string name="watch_set_done_title">Série %1$d feita</string>
     <string name="watch_set_done_with_ex">%1$s · série %2$d feita</string>
     <string name="watch_set_number">Série %1$d</string>
+    <string name="watch_side_first">lado do relógio antes</string>
     <string name="watch_skip">Pular</string>
     <string name="watch_skip_other_side">Pular %1$s</string>
     <string name="watch_stat_avg_hr">FC média</string>

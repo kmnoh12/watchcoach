@@ -761,6 +761,10 @@
    "text": "Pular",
    "srcHash": "b6962f6d"
   },
+  "watch_side_first": {
+   "text": "lado do relógio antes",
+   "srcHash": "3a9230b2"
+  },
   "watch_pause": {
    "text": "Pausar",
    "srcHash": "7a39039c"
@@ -908,17 +912,9 @@
    "text": "Editar",
    "srcHash": "ab91122d"
   },
-  "watch_jog_hold_desc": {
-   "text": "Sustentado %1$s",
-   "srcHash": "b9b80f9d"
-  },
   "watch_jog_rest_10s_desc": {
    "text": "Ajustar descanso em 10 s",
    "srcHash": "62d80f56"
-  },
-  "watch_jog_left_10s_desc": {
-   "text": "Faltam %1$s · ajustar 10 s",
-   "srcHash": "c6124fc5"
   },
   "watch_hr_zone_none": {
    "text": "Sem zona de FC",
@@ -1695,6 +1691,62 @@
   "home_days_since_routine": {
    "text": "dias sem fazer esta rotina",
    "srcHash": "53309827"
+  },
+  "home_watch_on": {
+   "text": "Conectado",
+   "srcHash": "90704df7"
+  },
+  "home_watch_off": {
+   "text": "Sem conexão",
+   "srcHash": "01f93105"
+  },
+  "home_watch_working": {
+   "text": "Treinando",
+   "srcHash": "3983b484"
+  },
+  "home_watch_cd": {
+   "text": "Relógio: %1$s",
+   "srcHash": "385851f0"
+  },
+  "home_start": {
+   "text": "Iniciar",
+   "srcHash": "b1f28cd2"
+  },
+  "home_continue": {
+   "text": "Continuar",
+   "srcHash": "4e0e59a9"
+  },
+  "home_running_for": {
+   "text": "Em andamento · %1$s",
+   "srcHash": "e1cf0321"
+  },
+  "home_paused_for": {
+   "text": "Pausado · %1$s",
+   "srcHash": "b0348ae3"
+  },
+  "home_running_at": {
+   "text": "%1$s · série %2$d · exercício %3$d/%4$d",
+   "srcHash": "0d65b29c"
+  },
+  "col_previous": {
+   "text": "Última",
+   "srcHash": "0c2f1df5"
+  },
+  "workout_auto_short": {
+   "text": "Auto",
+   "srcHash": "ca7eb2ef"
+  },
+  "workout_auto_counting": {
+   "text": "Contagem auto",
+   "srcHash": "e7ba9eae"
+  },
+  "workout_manual_log": {
+   "text": "Registro manual",
+   "srcHash": "3f21f799"
+  },
+  "rest_next_short": {
+   "text": "Próxima: %1$s · %2$s",
+   "srcHash": "81ba98bd"
   },
   "home_no_record": {
    "text": "Sem registro",
@@ -3409,6 +3461,34 @@
    "text": "%1$skg × %2$s",
    "srcHash": "2e4799b6"
   },
+  "result_photo_button": {
+   "text": "Foto do treino",
+   "srcHash": "c4ccc0e1"
+  },
+  "result_since_last": {
+   "text": "vs. último",
+   "srcHash": "790790a0"
+  },
+  "result_same_as_last": {
+   "text": "Igual ao último",
+   "srcHash": "1019bccc"
+  },
+  "result_body_picture": {
+   "text": "Músculos trabalhados hoje",
+   "srcHash": "fd5de9d5"
+  },
+  "stats_fatigue_estimate": {
+   "text": "Estimativa",
+   "srcHash": "a77cf406"
+  },
+  "stats_fatigue_low": {
+   "text": "Baixa",
+   "srcHash": "9f07b9bc"
+  },
+  "stats_fatigue_high": {
+   "text": "Alta",
+   "srcHash": "5327dee9"
+  },
   "result_unchanged": {
    "text": "Igual",
    "srcHash": "d4d15a44"
@@ -4573,6 +4653,11 @@
    "one": "%1$d treino",
    "other": "%1$d treinos",
    "srcHash": "39c8f010"
+  },
+  "home_rest_days": {
+   "one": "%1$d dia sem esta rotina",
+   "other": "%1$d dias sem esta rotina",
+   "srcHash": "defbf4bf"
   },
   "home_weeks_ago": {
    "one": "há %1$d semana",

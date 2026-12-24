@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -107,9 +108,16 @@ fun liveCountVisible(countSet: Pair<Int, Int>?, pageIndex: Int, resting: Boolean
 
 /** Sits over the exercise viewer: readable from a distance while the phone lies beside you. */
 @Composable
-fun LivePanel(title: LiveLine, telemetry: LiveLine, modifier: Modifier = Modifier, showCount: Boolean = true) {
+fun LivePanel(title: LiveLine, telemetry: LiveLine, modifier: Modifier = Modifier, showCount: Boolean = true, manualReps: Int? = null) {
     Column(modifier, horizontalAlignment = Alignment.End) {
         val counting = title.suffix.isNotEmpty()
+        // Which way this set is recorded: counted by the watch, or by hand. At the largest fonts these lines would run
+        // into the exercise name, and the set row already says it.
+        val roomForMode = androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.3f
+        if (!roomForMode) Unit else if (manualReps != null && !(counting && showCount)) {
+            Text(stringResource(R.string.workout_manual_log), color = KColors.OnViewerSoft, fontSize = 11.sp, lineHeight = 14.sp)
+            Text(countLabel(R.plurals.count_reps, manualReps), color = KColors.OnViewer, fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold)
+        } else if (counting && showCount) Text("● " + stringResource(R.string.workout_auto_counting), color = KColors.OnViewerSoft, fontSize = 11.sp, lineHeight = 14.sp)
         if (!counting || showCount) Row(verticalAlignment = Alignment.Bottom) {
             val veryLarge = veryLargeText()
             Text(

@@ -15,14 +15,14 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.animation.PathInterpolator
 
 /**
- * One of the rest screen's two buttons (design 4a): a 138 x 70 pill with a 24-unit icon and a 24-unit label.
- * The left one is "정지" and turns into the yellow "계속" as [resume] goes from 0 to 1; the right one is "건너뛰기".
- * A press shrinks it to 93 % and darkens it for 140 ms.
+ * The buttons of the round board: 20-unit corners on the 432 grid, a dark fill and the existing 24-unit icon and label.
+ * The pause button is "정지" and turns into the yellow "계속" as [resume] goes from 0 to 1. A button whose label does not
+ * fit keeps the icon alone (pause, skip) or the label alone (actions). A press shrinks it to 93 % and darkens it.
  */
 internal class RestPill(context: Context, private val skip: Boolean) : View(context) {
     var onClick: () -> Unit = {}
 
-    /** 0 is the dark "정지" pill, 1 the yellow "계속" pill. Only the left pill reacts. */
+    /** 0 is the dark "정지" button, 1 the yellow "계속" button. Only the pause button reacts. */
     var resume = 0f
         set(value) {
             val next = value.coerceIn(0f, 1f)
@@ -32,17 +32,24 @@ internal class RestPill(context: Context, private val skip: Boolean) : View(cont
             invalidate()
         }
 
-    /** Replaces the rest labels: the left pill becomes a yellow action, the right one a plain "skip"-style pill. */
+    /** Replaces the rest labels: the left button becomes a yellow action, the right one a plain "skip"-style button. */
     var caption: String? = null
         set(value) { if (field == value) return; field = value; contentDescription = describe(); invalidate() }
 
-    /** Renders the timed-set completion style (sage fill, centered bold text) regardless of localized caption text. */
+    /** A shorter label to draw when the line above already names what [caption] would repeat. */
+    var shown: String? = null
+        set(value) { if (field == value) return; field = value; invalidate() }
+
+    /** "완료": a dark button with sage text. */
     var completionStyle = false
         set(value) { if (field == value) return; field = value; invalidate() }
 
-    /** Layout height in design units; completion text stays 36 units across set layouts. */
-    var completionHeightUnits = 78f
-    var completionTextScale = 1f
+    /** A plain text button (−10, +10, −, +) with its own text size in design units. */
+    var textUnits = 0f
+        set(value) { if (field == value) return; field = value; invalidate() }
+
+    /** True on the round face: sizes and corners then follow the 432 grid of the parent instead of this button. */
+    var faceUnits = false
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.LEFT }
@@ -103,8 +110,8 @@ internal class RestPill(context: Context, private val skip: Boolean) : View(cont
     override fun onDetachedFromWindow() { stopUiAnimation(); super.onDetachedFromWindow() }
 
     override fun onDraw(canvas: Canvas) {
-        val sign = caption in setOf("−", "+")
-        val k = if (sign) width / 54f else minOf(width / WIDTH_UNITS, height / 70f)
+        val face = parent as? View
+        val k = if (faceUnits && face != null && face.width > 0) minOf(face.width, face.height) / 432f else height / 96f
         val cx = width / 2f; val cy = height / 2f
         val scale = 1f - .07f * pressed
         // A press multiplies every colour by 0.8 at full strength, like CSS brightness(.8).
@@ -113,58 +120,53 @@ internal class RestPill(context: Context, private val skip: Boolean) : View(cont
         fill.colorFilter = filter; label.colorFilter = filter; icon.colorFilter = filter
         canvas.save()
         canvas.scale(scale, scale, cx, cy)
-        val action = caption != null && !skip
-        fill.color = if (completionStyle) WatchWorkoutFace.SAGE else if (sign) WatchWorkoutFace.CARD else if (action) WatchWorkoutFace.YELLOW else if (skip) WatchWorkoutFace.CARD else blend(WatchWorkoutFace.CARD, WatchWorkoutFace.YELLOW, resume)
-        if (!sign) canvas.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), 20 * k, 20 * k, fill)
-        if (sign) {
-            fill.color = WatchWorkoutFace.CARD
-            canvas.drawCircle(cx, cy, minOf(cx, cy), fill)
-            label.textAlign = Paint.Align.CENTER; label.textSize = 32 * k; label.color = WatchWorkoutFace.SAGE
-            canvas.drawText(caption!!, cx, cy - (label.ascent() + label.descent()) / 2, label)
-            label.textAlign = Paint.Align.LEFT
-        } else if (caption != null) {
-            if (completionStyle) {
-                label.typeface = Typeface.DEFAULT_BOLD; label.textAlign = Paint.Align.CENTER
-                label.textSize = 36f * height / completionHeightUnits
-                label.textSize *= minOf(1f, (width - 20f) / label.measureText(caption!!))
-                label.textSize *= completionTextScale
-                label.color = Color.rgb(4, 20, 14)
-                canvas.drawText(caption!!, cx, cy - (label.ascent() + label.descent()) / 2, label)
-                label.textAlign = Paint.Align.LEFT
-            } else if (action) layer(canvas, k, cy, caption!!, Icon.PLAY, Color.rgb(36, 26, 0), Typeface.DEFAULT_BOLD, 1f, 1f)
-            else layer(canvas, k, cy, caption!!, Icon.SKIP, WatchWorkoutFace.WHITE, medium, 1f, 1f)
-        } else if (skip) {
-            layer(canvas, k, cy, context.getString(R.string.watch_skip), Icon.SKIP, WatchWorkoutFace.WHITE, medium, 1f, 1f)
-        } else {
+        val action = caption != null && !skip && !completionStyle && textUnits == 0f
+        fill.color = if (action) WatchWorkoutFace.YELLOW else if (skip || textUnits > 0f || completionStyle) WatchWorkoutFace.CARD
+            else blend(WatchWorkoutFace.CARD, WatchWorkoutFace.YELLOW, resume)
+        canvas.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), CORNER_UNITS * k, CORNER_UNITS * k, fill)
+        val text = shown ?: caption
+        val dark = Color.rgb(36, 26, 0)
+        if (textUnits > 0f) layer(canvas, k, cy, text.orEmpty(), null, WatchWorkoutFace.WHITE, medium, textUnits, 1f, 1f)
+        else if (completionStyle) layer(canvas, k, cy, text.orEmpty(), null, WatchWorkoutFace.SAGE, Typeface.DEFAULT_BOLD, 34f, 1f, 1f)
+        else if (action) layer(canvas, k, cy, text!!, Icon.PLAY, dark, Typeface.DEFAULT_BOLD, 24f, 1f, 1f)
+        else if (skip) layer(canvas, k, cy, text ?: context.getString(R.string.watch_skip), Icon.SKIP, WatchWorkoutFace.WHITE, medium, 24f, 1f, 1f)
+        else {
             // The two faces of the button cross-fade and scale between 80 and 100 %.
             val fade = (resume / FADE_SPAN).coerceAtMost(1f)
-            if (fade < 1f) layer(canvas, k, cy, context.getString(R.string.watch_pause), Icon.PAUSE, WatchWorkoutFace.WHITE, medium, 1f - fade, 1f - .2f * fade)
-            if (fade > 0f) layer(canvas, k, cy, context.getString(R.string.watch_resume), Icon.PLAY, Color.rgb(36, 26, 0), Typeface.DEFAULT_BOLD, fade, .8f + .2f * fade)
+            if (fade < 1f) layer(canvas, k, cy, context.getString(R.string.watch_pause), Icon.PAUSE, WatchWorkoutFace.WHITE, medium, 24f, 1f - fade, 1f - .2f * fade)
+            if (fade > 0f) layer(canvas, k, cy, context.getString(R.string.watch_resume), Icon.PLAY, dark, Typeface.DEFAULT_BOLD, 24f, fade, .8f + .2f * fade)
         }
         canvas.restore()
     }
 
-    /** The icon and the label as one centred group: 24 + 8 + text width, on a line box 24 units high. */
-    private fun layer(canvas: Canvas, k: Float, cy: Float, text: String, glyph: Icon, color: Int, face: Typeface, alpha: Float, scale: Float) {
-        label.typeface = face; label.textSize = 24 * k; label.color = color
-        // Long captions must keep both the icon and text inside the button's padding.
-        val available = (width - 24 * k).coerceAtLeast(1f)
-        val wanted = 32 * k + label.measureText(text)
-        val fit = if (caption != null) minOf(1f, available / wanted) else 1f
-        val contentScale = k * fit
-        label.textSize = 24 * contentScale
+    /** The icon and the label as one centred group on a line box as high as the text. */
+    private fun layer(canvas: Canvas, k: Float, cy: Float, text: String, glyph: Icon?, color: Int, face: Typeface, units: Float, alpha: Float, scale: Float) {
+        label.typeface = face; label.textSize = units * k; label.color = color
+        val available = (width - 12 * k).coerceAtLeast(1f)
         val textWidth = label.measureText(text)
-        val group = 32 * contentScale + textWidth
-        val left = (width - group) / 2f
+        var drawn = glyph
+        var words = true
+        var fit = minOf(1f, available / (textWidth + if (glyph != null) 32 * k else 0f))
+        if (glyph != null && fit < MIN_FIT) {
+            // Too narrow for both: an action keeps its words, pause and skip keep their familiar icon.
+            if (caption != null) { drawn = null; fit = minOf(1f, available / textWidth) } else { words = false; fit = 1.3f }
+        }
+        val content = k * fit
+        label.textSize = units * content
+        val wordWidth = if (words) label.measureText(text) else 0f
+        val iconWidth = if (drawn == null) 0f else (if (words) 32f else 24f) * content
+        val left = (width - wordWidth - iconWidth) / 2f
         val saved = canvas.save()
         canvas.scale(scale, scale, width / 2f, cy)
         val a = (255 * alpha).toInt().coerceIn(0, 255)
         label.alpha = a
         // line-height:1 puts the baseline 0.841 of the size below the top of the box.
-        canvas.drawText(text, left + 32 * contentScale, cy - 12 * contentScale + 0.841f * 24 * contentScale, label)
-        icon.color = color; icon.alpha = a; icon.strokeWidth = 1.75f // in design units: the canvas is scaled to them below
-        canvas.translate(left, cy - 12 * contentScale); canvas.scale(contentScale, contentScale)
-        glyph.draw(canvas, icon)
+        if (words) canvas.drawText(text, left + iconWidth, cy + (0.841f - .5f) * units * content, label)
+        if (drawn != null) {
+            icon.color = color; icon.alpha = a; icon.strokeWidth = 1.75f // in design units: the canvas is scaled to them below
+            canvas.translate(left, cy - 12 * content); canvas.scale(content, content)
+            drawn.draw(canvas, icon)
+        }
         canvas.restoreToCount(saved)
     }
 
@@ -193,8 +195,10 @@ internal class RestPill(context: Context, private val skip: Boolean) : View(cont
         (Color.blue(from) + (Color.blue(to) - Color.blue(from)) * t).toInt())
 
     private companion object {
-        const val WIDTH_UNITS = 138f
+        const val CORNER_UNITS = 20f
         const val PRESS_MS = 140L
+        /** Below this share of its size a label gives up its icon, or the icon its label. */
+        const val MIN_FIT = .72f
         /** The label cross-fade (220 ms) finishes within this share of the 340 ms morph. */
         const val FADE_SPAN = .65f
     }

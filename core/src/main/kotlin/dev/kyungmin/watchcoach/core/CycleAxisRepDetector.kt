@@ -36,6 +36,11 @@ class CycleAxisRepDetector(
     private val requireOpeningRotation: Boolean = false,
     private val validateOpeningLift: Boolean = false,
     private val validateResumedRaise: Boolean = false,
+    /**
+     * V30: the quiet after the last rep is read again once the hand moves (putting the dumbbells away), which could place a
+     * rep in the stillness right after the last one, reported 7-10 s late. A peak found late has to show the set's own swing.
+     */
+    private val validateLatePeak: Boolean = false,
 ) {
     companion object {
         private const val MIN_SAMPLE_GAP_NS = 38_000_000L
@@ -76,6 +81,9 @@ class CycleAxisRepDetector(
         private const val MAX_ADAPTIVE_SEPARATION_NS = 1_350_000_000L
         private const val MAX_PERIOD_INTERVAL_NS = 4_500_000_000L
         private const val RECENT_INTERVAL_WINDOW = 5
+
+        /** A rep inside a set is reported 0.3-0.6 s after its peak. */
+        private const val LATE_REPORT_NS = 1_000_000_000L
     }
 
     private class TrailingMean(private val window: Int) {
@@ -206,6 +214,9 @@ class CycleAxisRepDetector(
                 val period = consensusIntervals.sorted()[consensusIntervals.size / 2]
                 if (selectedPeakNs - prevPeak >= 3 * period &&
                     !phases[matched[matched.size / 2].first].repeatsRaise(prevPeak, selectedPeakNs, period)
+                ) continue
+                if (validateLatePeak && selectedPeakNs - prevPeak < 3 * period && nowNs - selectedPeakNs > LATE_REPORT_NS &&
+                    !phases[matched[matched.size / 2].first].swingsLike(prevPeak, selectedPeakNs, period)
                 ) continue
             }
             val startNs = prevPeak ?: selected.event.startTimestampNs
@@ -358,20 +369,36 @@ class CycleAxisRepDetector(
         var oppositeNs: LongArray = LongArray(0)
     }
 
-    private fun repeatsRaise(previous: Long, peak: Long, period: Long): Boolean {
-        // Average around each peak to tolerate the phase offset of a few samples.
-        fun rotation(center: Long, radius: Long): DoubleArray {
-            val mean = DoubleArray(3)
-            var n = 0
-            for (i in count - 1 downTo 0) {
-                if (times[i] < center - radius) break
-                if (times[i] > center + radius) continue
-                for (axis in 0..2) mean[axis] += gyro[axis].data[i]
-                n++
-            }
-            if (n > 0) for (axis in 0..2) mean[axis] = mean[axis] / n
-            return mean
+    /** Mean rotation around [center]: tolerates the phase offset of a few samples. */
+    private fun rotation(center: Long, radius: Long): DoubleArray {
+        val mean = DoubleArray(3)
+        var n = 0
+        for (i in count - 1 downTo 0) {
+            if (times[i] < center - radius) break
+            if (times[i] > center + radius) continue
+            for (axis in 0..2) mean[axis] += gyro[axis].data[i]
+            n++
         }
+        if (n > 0) for (axis in 0..2) mean[axis] = mean[axis] / n
+        return mean
+    }
+
+    /**
+     * Around [peak] the wrist swings the way it did around the last counted one: within 35 degrees of that axis and at least
+     * half as fast. The strongest moment is compared, because a peak found late can sit half a swing off.
+     */
+    private fun swingsLike(previous: Long, peak: Long, period: Long): Boolean {
+        fun strongest(center: Long) = (-3..3).map { rotation(center + period * it / 10, period / 20) }.maxBy { v -> v.sumOf { it * it } }
+        val reference = strongest(previous)
+        val v = strongest(peak)
+        val power = reference.sumOf { it * it }
+        if (power < GYRO_AMPLITUDE_FLOOR * GYRO_AMPLITUDE_FLOOR) return true
+        val size = v.sumOf { it * it }
+        val along = (0..2).sumOf { reference[it] * v[it] }
+        return size >= 0.25 * power && along * along >= 0.67 * power * size
+    }
+
+    private fun repeatsRaise(previous: Long, peak: Long, period: Long): Boolean {
         val reference = rotation(previous, period / 10)
         fun projection(v: DoubleArray) = (0..2).sumOf { reference[it] * v[it] }
         val power = projection(reference)

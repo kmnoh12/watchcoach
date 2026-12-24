@@ -1138,6 +1138,12 @@
       "context": "Skip rest pill",
       "maxChars": 16
     },
+    "watch_side_first": {
+      "text": "워치 쪽 먼저",
+      "scope": "wear",
+      "context": "One-arm or one-leg set: the side wearing the watch goes first",
+      "maxChars": 24
+    },
     "watch_pause": {
       "text": "정지",
       "scope": "wear",
@@ -1354,23 +1360,11 @@
       "context": "Conflict edit option",
       "maxChars": 20
     },
-    "watch_jog_hold_desc": {
-      "text": "버틴 시간 %1$s",
-      "scope": "wear",
-      "context": "JogBar hold accessibility",
-      "maxChars": 32
-    },
     "watch_jog_rest_10s_desc": {
       "text": "휴식 시간 10초 조절",
       "scope": "wear",
       "context": "JogBar rest adjust accessibility",
       "maxChars": 32
-    },
-    "watch_jog_left_10s_desc": {
-      "text": "남은 시간 %1$s · 10초 조절",
-      "scope": "wear",
-      "context": "JogBar remaining adjust accessibility",
-      "maxChars": 40
     },
     "watch_hr_zone_none": {
       "text": "심박 구간 정보 없음",
@@ -2529,6 +2523,76 @@
       "scope": "phone",
       "context": "Rest hero caption under big day count",
       "maxChars": 28
+    },
+    "home_watch_on": {
+      "text": "연결됨",
+      "scope": "phone",
+      "context": "Home"
+    },
+    "home_watch_off": {
+      "text": "연결 안 됨",
+      "scope": "phone",
+      "context": "Home"
+    },
+    "home_watch_working": {
+      "text": "운동 중",
+      "scope": "phone",
+      "context": "Home"
+    },
+    "home_watch_cd": {
+      "text": "워치 %1$s",
+      "scope": "phone",
+      "context": "Home"
+    },
+    "home_start": {
+      "text": "시작",
+      "scope": "phone",
+      "context": "Home"
+    },
+    "home_continue": {
+      "text": "계속 운동",
+      "scope": "phone",
+      "context": "Home"
+    },
+    "home_running_for": {
+      "text": "진행 중 · %1$s",
+      "scope": "phone",
+      "context": "Home"
+    },
+    "home_paused_for": {
+      "text": "일시정지 · %1$s",
+      "scope": "phone",
+      "context": "Home"
+    },
+    "home_running_at": {
+      "text": "%1$s · %2$d세트 · %3$d/%4$d종목",
+      "scope": "phone",
+      "context": "Home"
+    },
+    "col_previous": {
+      "text": "지난번",
+      "scope": "phone",
+      "context": "Workout set table"
+    },
+    "workout_auto_short": {
+      "text": "자동",
+      "scope": "phone",
+      "context": "Workout set table"
+    },
+    "workout_auto_counting": {
+      "text": "자동 측정",
+      "scope": "phone",
+      "context": "Workout set table"
+    },
+    "workout_manual_log": {
+      "text": "직접 기록",
+      "scope": "phone",
+      "context": "Workout set table"
+    },
+    "rest_next_short": {
+      "text": "다음 %1$s · %2$s",
+      "scope": "phone",
+      "context": "Rest bar: the set after this rest"
     },
     "home_no_record": {
       "text": "기록 없음",
@@ -4891,6 +4955,41 @@
       "scope": "phone",
       "context": "Finished workout results"
     },
+    "result_photo_button": {
+      "text": "오운완 사진",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_since_last": {
+      "text": "지난번보다",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_same_as_last": {
+      "text": "지난번과 같음",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "result_body_picture": {
+      "text": "오늘 쓴 근육",
+      "scope": "phone",
+      "context": "Finished workout results"
+    },
+    "stats_fatigue_estimate": {
+      "text": "추정",
+      "scope": "phone",
+      "context": "Muscle fatigue card"
+    },
+    "stats_fatigue_low": {
+      "text": "낮음",
+      "scope": "phone",
+      "context": "Muscle fatigue legend"
+    },
+    "stats_fatigue_high": {
+      "text": "높음",
+      "scope": "phone",
+      "context": "Muscle fatigue legend"
+    },
     "result_unchanged": {
       "text": "유지",
       "scope": "phone",
@@ -6377,6 +6476,11 @@
       "other": "%1$d회",
       "scope": "phone",
       "context": "Workouts count in week strip"
+    },
+    "home_rest_days": {
+      "other": "%1$d일째 쉬는 루틴",
+      "scope": "phone",
+      "context": "Home start card caption"
     },
     "home_weeks_ago": {
       "other": "%1$d주 전",

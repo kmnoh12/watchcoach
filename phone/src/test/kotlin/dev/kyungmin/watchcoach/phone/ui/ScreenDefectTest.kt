@@ -78,7 +78,7 @@ class ScreenDefectTest {
 
     private fun keypadKeepsThePanelBesideTheInfoButton(name: String) {
         show(model(listOf(exercise("cable_external_rotation", "케이블 익스터널 로테이션"))))
-        compose.onNodeWithTag("setRow-3").performScrollTo().performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.32f, height / 2f)) }
+        compose.onNodeWithTag("setRow-3").performScrollTo().performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.45f, height / 2f)) }
         compose.onNodeWithTag("setValueHero").assertExists()
         val panel = compose.onNodeWithText("Watch8 연결됨").getBoundsInRoot()
         val info = compose.onNodeWithContentDescription("케이블 익스터널 로테이션 정보", useUnmergedTree = true).getBoundsInRoot()
@@ -90,7 +90,7 @@ class ScreenDefectTest {
     /** A low phone with the keypad open leaves a strip too thin for two texts: the watch reading goes, the name stays readable. */
     private fun aSqueezedViewerDrawsNoOverlappingText(name: String) {
         show(model(listOf(exercise("cable_external_rotation", "케이블 익스터널 로테이션"))))
-        compose.onNodeWithTag("setRow-3").performScrollTo().performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.32f, height / 2f)) }
+        compose.onNodeWithTag("setRow-3").performScrollTo().performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.45f, height / 2f)) }
         compose.onNodeWithTag("setValueHero").assertExists()
         compose.onNodeWithText("Watch8 연결됨").assertDoesNotExist()
         compose.onNodeWithContentDescription("케이블 익스터널 로테이션 정보", useUnmergedTree = true).assertExists()
