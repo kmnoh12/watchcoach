@@ -2674,6 +2674,7 @@ async function start() {
   ]);
   exerciseModels = map;
   const [models, , muscles] = await Promise.all([prepareModels(map[EX] || []), cameraReady, MUSCLES ? fetchMuscles() : null]);
+  if (!models.length) throw Error("Exercise model missing");
   if (MUSCLES && models.length === 1) paintMuscles(models[0], EX, muscles);
   showModels(EX,models);
   // Shaders compile on the GPU (KHR_parallel_shader_compile) while the first view is worked out, instead of
@@ -2704,6 +2705,8 @@ window.addEventListener("pageshow", event => {
 });
 if (EX) start().catch(error => {
   console.error(error);
+  window.__pendingTransition = null;
+  window.WatchCoachViewer?.failed(Number(params.get("nav")));
   const empty = document.getElementById("empty"); empty.textContent = "운동 동작을 불러오지 못했어요";
   empty.style.display = "flex";
   const lang = new URLSearchParams(location.search).get("lang");

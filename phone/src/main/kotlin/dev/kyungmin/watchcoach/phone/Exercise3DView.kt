@@ -63,6 +63,8 @@ class Exercise3DView(
     private var transitionRequest = 0
     private var loadKg = validLoad(initialLoadKg)
     private var pageReady = false
+    private var pageFailed = false
+    private var navigation = 0
     private var destroyed = false
     private var paused = false
 
@@ -75,15 +77,18 @@ class Exercise3DView(
      */
     fun reload(exerciseId: String) {
         if (page != null || destroyed) return
-        transitionRequest++
         currentExerciseId = exerciseId
-        pageExerciseId = exerciseId
+        if (rendererDisabled) showStill() else web?.let(::loadPage)
+    }
+
+    private fun loadPage(view: WebView) {
+        transitionRequest++
+        navigation++
+        pageExerciseId = currentExerciseId
         pageReady = false
-        if (rendererDisabled) showStill()
-        else {
-            cover.visibility = VISIBLE
-            web?.loadUrl(viewerUrl(exerciseId))
-        }
+        pageFailed = false
+        cover.visibility = VISIBLE
+        view.loadUrl(viewerUrl(currentExerciseId))
     }
 
     private fun viewerUrl(exerciseId: String): String {
@@ -91,7 +96,7 @@ class Exercise3DView(
         val light = if (KTheme.viewerPalette.isDark) "" else "bg=${hex(backdrop())}"
         // The pages only write text when something fails; Korean needs no parameter.
         val tag = AppLanguage.effectiveTag(context)
-        val query = listOf(light, if (tag == "ko") "" else "lang=$tag").filter { it.isNotEmpty() }.joinToString("&")
+        val query = listOf("nav=$navigation", light, if (tag == "ko") "" else "lang=$tag").filter { it.isNotEmpty() }.joinToString("&")
         return if (page != null) "https://$HOST/$page" + (if (query.isEmpty()) "" else "?$query")
             else "https://$HOST/index.html?ex=$exerciseId&muscles=1$loadQuery" + (if (query.isEmpty()) "" else "&$query")
     }
@@ -143,7 +148,11 @@ class Exercise3DView(
         if (page != null || destroyed) return
         if (exerciseId == currentExerciseId) return
         currentExerciseId = exerciseId
-        if (rendererDisabled) showStill() else paintTransition()
+        when {
+            rendererDisabled -> showStill()
+            pageFailed -> web?.let(::loadPage)
+            else -> paintTransition()
+        }
     }
 
     /**
@@ -235,6 +244,18 @@ class Exercise3DView(
         }
         web.isVerticalScrollBarEnabled = false
         web.isHorizontalScrollBarEnabled = false
+        web.addJavascriptInterface(object {
+            @JavascriptInterface fun failed(nav: Int) {
+                handler.post {
+                    if (this@Exercise3DView.web !== web || nav != navigation || destroyed || pageFailed) return@post
+                    pageFailed = true
+                    pageReady = false
+                    transitionRequest++
+                    if (currentExerciseId != pageExerciseId) loadPage(web)
+                    else showStill()
+                }
+            }
+        }, "WatchCoachViewer")
         if (page == null) web.addJavascriptInterface(transitionBridge, "WatchCoachTransitions")
         if (page == null) web.addJavascriptInterface(object {
             @JavascriptInterface fun tick() {
@@ -266,7 +287,9 @@ class Exercise3DView(
             }
 
             override fun onPageFinished(view: WebView, url: String) {
-                if (destroyed || this@Exercise3DView.web !== view) return
+                if (destroyed || this@Exercise3DView.web !== view || pageFailed ||
+                    android.net.Uri.parse(url).getQueryParameter("nav") != navigation.toString()
+                ) return
                 still.visibility = GONE
                 if (cover.visibility != GONE) {
                     // An older page still finishing after [reload] must not lift the cover or take the bridge.
@@ -297,7 +320,7 @@ class Exercise3DView(
             false
         }
         addView(web, 0, fillViewer())
-        web.loadUrl(viewerUrl(currentExerciseId))
+        loadPage(web)
         if (paused) web.onPause()
     }
 
@@ -349,6 +372,7 @@ class Exercise3DView(
             web.removeJavascriptInterface("WatchCoachTransitions")
             web.removeJavascriptInterface("WatchCoachHaptics")
         }
+        web.removeJavascriptInterface("WatchCoachViewer")
         web.stopLoading()
         web.webViewClient = WebViewClient()
         web.setOnTouchListener(null)
