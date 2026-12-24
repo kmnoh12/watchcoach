@@ -1,6 +1,7 @@
 package dev.kyungmin.watchcoach.phone
 
 import android.content.Context
+import android.os.SystemClock
 import dev.kyungmin.watchcoach.core.*
 import org.json.JSONArray
 import org.json.JSONObject
@@ -60,7 +61,7 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
     }
 
     /** Receipt and state transition are committed together; old NEXT retries cannot skip a later rest. */
-    fun applyWatchControl(command: WatchWorkoutControl, nowMs: Long): Result<WatchWorkoutApplication> = synchronized(lock) {
+    fun applyWatchControl(command: WatchWorkoutControl, nowMs: Long, ageMs: Long? = null): Result<WatchWorkoutApplication> = synchronized(lock) {
         runCatching {
             require(nowMs >= 0)
             val current = read()
@@ -114,7 +115,7 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
                     val order = editOrder(current.sessionId)
                     fun newer(field: String) = command.seq == 0L || command.seq > order.optLong("${edited.setId}:${edited.attemptId}:$field")
                     val reps = command.reps.takeIf { it >= 0 && done == null && newer("reps") }
-                    val weightKg = command.weightKg?.takeIf { newer("weight") }
+                    val weightKg = command.weightKg?.takeIf { newer("weight") && !phoneWeightIsNewer(current.sessionId, edited, ageMs, done != null) }
                     if (reps == null && weightKg == null) return@runCatching rejected(WatchWorkoutControlStatus.DUPLICATE)
                     if (command.seq > 0) {
                         if (reps != null) order.put("${edited.setId}:${edited.attemptId}:reps", command.seq)
@@ -529,6 +530,17 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
             revisions.put(revisionKey(set), before + if (changed) 1 else 0)
         }
         edit.putString(KEY_MANUAL_REVISIONS, revisions.toString())
+        if (watchCommand == null && previous?.sessionId == snapshot.sessionId) {
+            val edits = weightEdits(snapshot.sessionId)
+            var typed = false
+            snapshot.plannedSets.forEach { set ->
+                val before = previous.plannedSets.singleOrNull { set.setId.isNotBlank() && it.setId == set.setId && it.attemptId == set.attemptId }
+                if (before != null && before.weightKg != set.weightKg) {
+                    edits.put("${set.setId}:${set.attemptId}", "$boot,${SystemClock.elapsedRealtime()}"); typed = true
+                }
+            }
+            if (typed) edit.putString(KEY_WEIGHT_EDITS, edits.toString())
+        }
         if (manualCommand != null) {
             val set = SetIdentity.resolve(snapshot, manualCommand.exerciseId, manualCommand.setIndex, manualCommand.setId, manualCommand.attemptId)!!
             val ack = ManualSetAck(manualCommand.commandId, snapshot.sessionId, set.setId, set.attemptId,
@@ -546,6 +558,22 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
     /** The newest wrist edit applied to each set's count and weight in this session. */
     private fun editOrder(sessionId: String): JSONObject = prefs.getString(KEY_EDIT_ORDER, null)
         ?.let { runCatching { JSONObject(it) }.getOrNull() }?.takeIf { it.optString("session") == sessionId } ?: JSONObject().put("session", sessionId)
+
+    /** When each set's weight was last changed on the phone, on the phone's own clock. */
+    private fun weightEdits(sessionId: String): JSONObject = prefs.getString(KEY_WEIGHT_EDITS, null)
+        ?.let { runCatching { JSONObject(it) }.getOrNull() }?.takeIf { it.optString("session") == sessionId } ?: JSONObject().put("session", sessionId)
+
+    /**
+     * Whether the phone's weight was typed after the watch's [ageMs] old edit. A watch that does not say how old its edit is
+     * (an older app, or one restarted since) keeps the earlier behaviour, except on a finished set the phone retyped.
+     */
+    private fun phoneWeightIsNewer(sessionId: String, set: PlannedSetSnapshot, ageMs: Long?, finished: Boolean): Boolean {
+        val typed = weightEdits(sessionId).optString("${set.setId}:${set.attemptId}").split(',').mapNotNull(String::toLongOrNull)
+        if (typed.size != 2) return false
+        if (ageMs == null) return finished
+        val now = SystemClock.elapsedRealtime()
+        return if (typed[0] == clock().first) now - ageMs < typed[1] else ageMs >= now
+    }
 
     private fun revisionKey(set: PlannedSetSnapshot) = SetIdentity.key(set.exerciseId, set.setIndex, set.setId, set.attemptId)
 
@@ -568,6 +596,7 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
         private val lock = WorkoutRuntimeLock.monitor
         private var clockMovedFor: String? = null
         private const val KEY_CLOCK = "clockBase"
+        private const val KEY_WEIGHT_EDITS = "phoneWeightEdits"
         private const val CLOCK_JUMP_MS = 2_000L
         internal const val PREFS_NAME = "workout-session"
         internal const val KEY_ACTIVE_SNAPSHOT = "activeSnapshot"

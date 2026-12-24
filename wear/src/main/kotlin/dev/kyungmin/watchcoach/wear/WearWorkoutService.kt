@@ -1181,7 +1181,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private fun replayWorkoutControls() {
         handler.removeCallbacks(workoutControlRetry)
         val pending = workoutControls.pending()
-        pending.forEach { sendToPhone(WearSync.PATH_WORKOUT_CONTROL, it.encode(), coalescible = false, deliveryKey = it.commandId) }
+        pending.forEach { sendToPhone(WearSync.PATH_WORKOUT_CONTROL, workoutControls.payload(it), coalescible = false, deliveryKey = it.commandId) }
         if (!serviceDestroyed && pending.isNotEmpty()) handler.postDelayed(workoutControlRetry, 3_000L)
     }
 
@@ -3264,7 +3264,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             putExtra("pausedRestRemainingMs", pausedRestRemainingMs)
             putExtra("lastSetReps", lastSetReps)
             val visibleReps = if (running && !resting && !paused && !countingPaused) announcedReps() else reps
-            putExtra("reps", if (repAdjustment == 0 || resting || pausedRestRemainingMs > 0L) visibleReps else (visibleReps + repAdjustment).coerceIn(0, 9_999))
+            // A count sent by hand already holds the phone's correction.
+            val typedByHand = !running && repAdjustment != 0 && manualOutbox.latest(sessionId, setId, attemptId) != null
+            putExtra("reps", if (repAdjustment == 0 || typedByHand || resting || pausedRestRemainingMs > 0L) visibleReps else (visibleReps + repAdjustment).coerceIn(0, 9_999))
             putExtra("heartRate", heartRate)
             putExtra("captureSampleCount", captureSampleCount.coerceAtMost(MAX_CAPTURE_SAMPLES))
             putExtra("phase", currentPhase())
