@@ -274,7 +274,7 @@ private fun ProgressionSection(settings: ProgressionSettings, onChange: (Progres
             Spacer(Modifier.height(14.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Bottom) {
-                Text(stringResource(R.string.settings_progression_speed), color = KColors.Soft, fontSize = 12.sp)
+                Text(stringResource(R.string.settings_progression_speed), color = KColors.Soft, fontSize = 12.sp, modifier = Modifier.weight(1f))
                 Text(current.speed.label(), color = KColors.Accent, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             }
             SpeedSlider(current.speed, current.enabled) { update(current.copy(speed = it)) }

@@ -2,7 +2,11 @@ package dev.kyungmin.watchcoach.phone.ui
 
 import android.graphics.Color
 import android.view.View
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -92,6 +96,27 @@ class CalibrationCameraScreenTest {
     @Test fun fourByThreeScreenKeepsTheWholeFrame() {
         show(waiting.copy(status = "자세 확인 · 곧 촬영을 시작합니다", ready = true))
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/camera_unfolded_ready.png")
+    }
+
+    @Test fun resizingBetweenBothLayoutsKeepsTheSamePreview() {
+        var height by androidx.compose.runtime.mutableStateOf(780)
+        lateinit var preview: View
+        compose.setContent {
+            val context = LocalContext.current
+            preview = remember { View(context) }
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.size(360.dp, height.dp)) {
+                CalibrationCameraScreen(waiting, "덤벨 컬", null, preview, remember { View(context) },
+                    back = {}, openSaved = {}, openWearingSettings = {}, stop = {}, retrySave = {}, requestPermission = {}, copyError = {})
+            }
+        }
+        compose.waitForIdle()
+        val holder = preview.parent
+        for (next in listOf(500, 780, 374)) {
+            height = next
+            compose.waitForIdle()
+            assertSame("height $next", holder, preview.parent)
+            compose.onNodeWithText("워치 왼손 · 손등 쪽").assertExists()
+        }
     }
 
     private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onAllNodesWithTextCount(text: String) =

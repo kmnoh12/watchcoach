@@ -5,8 +5,9 @@ import kotlin.math.*
 import kotlin.test.*
 
 class PullUpHangReturnTest {
-    private class Trace(id: String = "pull_up") {
-        val detector = ProfiledMotionRepDetector(ExerciseTrackingProfiles.resolve(id))
+    private class Trace(id: String = "pull_up", version: String? = null) {
+        private val profile = ExerciseTrackingProfiles.resolve(id)
+        val detector = ProfiledMotionRepDetector(if (version == null) profile else profile.copy(id = version))
         val events = mutableListOf<ProfiledMotionRepEvent>()
         var time = 0L
         var angle = 0.0
@@ -244,9 +245,48 @@ class PullUpHangReturnTest {
         assertEquals(1, events.size)
     }
 
+    @Test fun stillHangAfterWrongSetupRecoversAcrossAllGripsOnTheObservedReturn() {
+        for (id in listOf("pull_up", "weighted_pull_up", "assisted_pull_up", "chin_up", "assisted_chin_up", "neutral_grip_pull_up")) {
+            fun trace(version: String? = null) = Trace(id, version).apply {
+                angle = 40.0
+                move(40.0, 25, loaded = false)
+                move(0.0, 25, loaded = false)
+                move(0.0, 30, loaded = false)
+                assertTrue(events.isEmpty(), "$id setup")
+                repeat(4) { rep ->
+                    move(-24.0, 38)
+                    assertEquals(if (version == null) rep else 0, events.size, "$id ascent")
+                    move(0.0, 38)
+                    move(0.0, 18, loaded = false)
+                    assertEquals(if (version == null) rep + 1 else 0, events.size, "$id return")
+                }
+                move(80.0, 22)
+                move(80.0, 40, loaded = false)
+                assertTrue(detector.finishAll().isEmpty(), "$id finish")
+            }
+            assertEquals(4, trace().events.size, "$id dismount")
+            assertTrue(trace("cycle-axis-return-family-v25").events.isEmpty(), "$id frozen v25")
+        }
+    }
+
+    @Test fun normalReturnKeepsItsTimeAfterAStillPauseAtTheTop() {
+        fun trace(version: String? = null) = Trace(version = version).apply {
+            move(0.0, 30, loaded = false)
+            repeat(3) {
+                move(32.0, 40)
+                move(32.0, 35, loaded = false)
+                move(0.0, 40)
+                move(0.0, 15, loaded = false)
+            }
+        }.events
+        val previous = trace("cycle-axis-return-family-v25")
+        assertEquals(3, previous.size)
+        assertEquals(previous, trace())
+    }
+
     @Test fun snapshotScopeAndPhoneReplay() {
         for (id in listOf("pull_up", "weighted_pull_up", "assisted_pull_up", "chin_up", "assisted_chin_up", "neutral_grip_pull_up")) {
-            assertEquals("cycle-axis-return-family-v25", ExerciseTrackingProfiles.resolve(id).id, id)
+            assertEquals("cycle-axis-return-family-v29", ExerciseTrackingProfiles.resolve(id).id, id)
         }
         val p = ExerciseTrackingProfiles.resolve("pull_up")
         val current = TrackingProfileSnapshot.decode(TrackingProfileSnapshot.encode(p))

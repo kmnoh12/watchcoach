@@ -85,6 +85,7 @@
     <string name="cd_superset_unlink_pair">Separar %1$s e %2$s</string>
     <string name="cd_workout_menu">Menu do treino</string>
     <string name="col_done">Feito</string>
+    <string name="col_previous">Última</string>
     <string name="col_reps">Reps</string>
     <string name="col_set">Série</string>
     <string name="col_time">Tempo</string>
@@ -145,6 +146,7 @@
     <string name="grip_underhand">Supinada</string>
     <string name="grip_wide">Aberta</string>
     <string name="hold_time_unentered">Sem tempo</string>
+    <string name="home_continue">Continuar</string>
     <string name="home_days_since_routine">dias sem fazer esta rotina</string>
     <string name="home_free_workout">Treino livre</string>
     <string name="home_last_week">Semana passada</string>
@@ -152,8 +154,16 @@
     <string name="home_new_routine">Nova rotina</string>
     <string name="home_next_week">Próxima semana</string>
     <string name="home_no_record">Sem registro</string>
+    <string name="home_paused_for">Pausado · %1$s</string>
     <string name="home_prev_week">Semana anterior</string>
+    <string name="home_running_at">%1$s · série %2$d · exercício %3$d/%4$d</string>
+    <string name="home_running_for">Em andamento · %1$s</string>
+    <string name="home_start">Iniciar</string>
     <string name="home_this_week">Esta semana</string>
+    <string name="home_watch_cd">Relógio: %1$s</string>
+    <string name="home_watch_off">Sem conexão</string>
+    <string name="home_watch_on">Conectado</string>
+    <string name="home_watch_working">Treinando</string>
     <string name="home_week_cd">%1$s %2$s</string>
     <string name="insight_faster">%1$d%% mais rápido no fim</string>
     <string name="insight_slower">%1$d%% mais lento no fim</string>
@@ -496,6 +506,7 @@
     <string name="rest_keypad_hint_range">Em segundos (0–%1$d)</string>
     <string name="rest_long">Descanso longo</string>
     <string name="rest_minus_10s">−10 s</string>
+    <string name="rest_next_short">Próxima: %1$s · %2$s</string>
     <string name="rest_normal">Descanso normal</string>
     <string name="rest_paused">Descanso · pausado</string>
     <string name="rest_plus_10s">+10 s</string>
@@ -516,6 +527,7 @@
     <string name="result_avg_hr">FC média</string>
     <string name="result_best_set">Melhor série</string>
     <string name="result_body_comparison">Séries por grupo · vs. última vez</string>
+    <string name="result_body_picture">Músculos trabalhados hoje</string>
     <string name="result_calories">Calorias</string>
     <string name="result_camera_open_failed">Falha ao abrir a câmera</string>
     <string name="result_camera_permission">Permita a câmera nos ajustes do app.</string>
@@ -555,6 +567,7 @@
     <string name="result_open_camera">Abrir câmera</string>
     <string name="result_other_routine">Comparação com outra rotina</string>
     <string name="result_photo">Foto do treino</string>
+    <string name="result_photo_button">Foto do treino</string>
     <string name="result_photo_exercise_sets">%1$s · %2$d séries</string>
     <string name="result_photo_hint">No espelho, com os dados de hoje</string>
     <string name="result_photo_save_failed">Falha ao salvar a foto</string>
@@ -563,6 +576,7 @@
     <string name="result_pr_count">%1$d recordes</string>
     <string name="result_pr_mark">" recorde"</string>
     <string name="result_previous">Antes</string>
+    <string name="result_same_as_last">Igual ao último</string>
     <string name="result_save_photo">Salvar nas fotos</string>
     <string name="result_saved">Salvo</string>
     <string name="result_sets">Séries</string>
@@ -570,6 +584,7 @@
     <string name="result_share_failed">Falha ao abrir o app</string>
     <string name="result_share_opened">Compartilhamento aberto</string>
     <string name="result_share_title">Compartilhar resultado</string>
+    <string name="result_since_last">vs. último</string>
     <string name="result_take_share">Fotografar e compartilhar</string>
     <string name="result_tempo_faster">Ficando mais rápido</string>
     <string name="result_tempo_late">Final %1$+d%%</string>
@@ -685,6 +700,9 @@
     <string name="stats_decrease">%1$s kg a menos</string>
     <string name="stats_equal">Igual</string>
     <string name="stats_fatigue">Fadiga muscular</string>
+    <string name="stats_fatigue_estimate">Estimativa</string>
+    <string name="stats_fatigue_high">Alta</string>
+    <string name="stats_fatigue_low">Baixa</string>
     <string name="stats_future">em %1$s</string>
     <string name="stats_hours">%1$d h</string>
     <string name="stats_increase">%1$s kg a mais</string>
@@ -810,6 +828,8 @@
     <string name="workout_add_first">Adicione exercícios e séries antes</string>
     <string name="workout_apply_choice_failed">Não foi aplicado</string>
     <string name="workout_apply_choice_failed_state">Não aplicado. Confira o estado</string>
+    <string name="workout_auto_counting">Contagem auto</string>
+    <string name="workout_auto_short">Auto</string>
     <string name="workout_check_watch">Confira a conexão do relógio.</string>
     <string name="workout_closed_session">O treino terminou. Comece outro.</string>
     <string name="workout_complete_all">Concluir todas</string>
@@ -835,6 +855,7 @@
     <string name="workout_last_line">Último %1$s</string>
     <string name="workout_last_volume">Último %1$s%2$s</string>
     <string name="workout_load_last_sets">Carregar séries anteriores</string>
+    <string name="workout_manual_log">Registro manual</string>
     <string name="workout_measure_side">Medir %1$s</string>
     <string name="workout_next_exercise">Próximo exercício</string>
     <string name="workout_next_line">A seguir: %1$s %2$s · %3$s%4$s</string>
@@ -931,6 +952,10 @@
     <plurals name="home_days_ago_unit">
         <item quantity="one">dia atrás</item>
         <item quantity="other">dias atrás</item>
+    </plurals>
+    <plurals name="home_rest_days">
+        <item quantity="one">%1$d dia sem esta rotina</item>
+        <item quantity="other">%1$d dias sem esta rotina</item>
     </plurals>
     <plurals name="home_week_count">
         <item quantity="one">%1$d treino</item>

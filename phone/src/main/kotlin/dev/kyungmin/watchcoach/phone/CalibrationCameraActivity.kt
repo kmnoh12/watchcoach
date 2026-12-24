@@ -65,6 +65,7 @@ class CalibrationCameraActivity : ComponentActivity() {
     private var autoStartArmed = true
     private var provider: ProcessCameraProvider? = null
     private var analysis: ImageAnalysis? = null
+    private var cameraPreview: Preview? = null
     private var pose: PoseLandmarker? = null
     @Volatile private var cameraReady = false
     @Volatile private var stopping = false
@@ -160,6 +161,14 @@ class CalibrationCameraActivity : ComponentActivity() {
         if (capture == null && preparedCapture == null && !starting) loadWearing()
     }
 
+    /** Fold, unfold and resize arrive here instead of rebuilding the screen; only the upright direction can change for the camera. */
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val rotation = preview.display?.rotation ?: return
+        cameraPreview?.targetRotation = rotation
+        analysis?.targetRotation = rotation
+    }
+
     private fun loadWearing() {
         val wearingStore = WorkoutWearingStore(this)
         val selection = if (intent.hasExtra("watchOnLeft")) {
@@ -231,6 +240,7 @@ class CalibrationCameraActivity : ComponentActivity() {
                     .setResolutionSelector(resolution)
                     .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888).build()
                 analysis = imageAnalysis
+                this.cameraPreview = cameraPreview
                 val camera = provider!!.bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA,
                     UseCaseGroup.Builder().setViewPort(ViewPort.Builder(android.util.Rational(3, 4),
                         preview.display?.rotation ?: android.view.Surface.ROTATION_0).setScaleType(ViewPort.FIT).build())
