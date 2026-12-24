@@ -47,13 +47,17 @@ enum class AppLanguageChoice(val tag: String) {
 
 /**
  * App-wide language selection:
- * - Android 13+ (API 33+): backed by system [LocaleManager] (syncs automatically with system "App languages").
+ * - Android 13+ (API 33+): system [LocaleManager] is the only source of truth, so a choice made in Android's
+ *   "App languages" replaces an earlier in-app one; Android localizes the resources itself.
  * - Android 10-12 (API 29-32): backed by SharedPreferences + [wrap] on activities, services, and notifications.
  * - Unsupported system languages always resolve to English.
  */
 object AppLanguage {
     private const val PREFS = "app-language"
     private const val KEY_TAG = "tag"
+    /** Set once the saved tag has been handed to [LocaleManager]; from then on it is never read on Android 13+. */
+    private const val KEY_SYSTEM_OWNS = "system-owns"
+    private const val KEY_CHECKED_TAG = "checked-tag"
     private val listeners = mutableSetOf<() -> Unit>()
 
     fun addListener(listener: () -> Unit) {
@@ -65,25 +69,23 @@ object AppLanguage {
     }
 
     fun choice(context: Context): AppLanguageChoice {
-        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (Build.VERSION.SDK_INT >= 33) {
-            val lm = context.getSystemService(LocaleManager::class.java)
-            val appLocales = runCatching { lm?.applicationLocales }.getOrNull()
-            if (appLocales != null && !appLocales.isEmpty) {
-                return AppLanguageChoice.fromTag(appLocales[0].toLanguageTag())
-            }
-            // If LocaleManager says empty (system default), honor empty unless prefs hasn't been synced yet.
-            if (lm != null) {
-                val stored = prefs.getString(KEY_TAG, null)
-                if (stored == null || stored.isEmpty()) return AppLanguageChoice.SYSTEM
-            }
+        val prefs = prefs(context)
+        val saved = AppLanguageChoice.fromTag(prefs.getString(KEY_TAG, ""))
+        if (Build.VERSION.SDK_INT < 33) return saved
+        val lm = context.getSystemService(LocaleManager::class.java) ?: return saved
+        val appLocales = runCatching { lm.applicationLocales }.getOrNull() ?: return saved
+        if (!prefs.getBoolean(KEY_SYSTEM_OWNS, false)) {
+            // A choice saved on Android 12 or earlier moves to the system once, unless one is already there.
+            val migrate = appLocales.isEmpty && saved != AppLanguageChoice.SYSTEM
+            if (migrate && runCatching { lm.applicationLocales = LocaleList.forLanguageTags(saved.tag) }.isFailure) return saved
+            prefs.edit().putBoolean(KEY_SYSTEM_OWNS, true).apply()
+            if (migrate) return saved
         }
-        return AppLanguageChoice.fromTag(prefs.getString(KEY_TAG, ""))
+        return if (appLocales.isEmpty) AppLanguageChoice.SYSTEM else AppLanguageChoice.fromTag(appLocales[0].toLanguageTag())
     }
 
     fun choose(context: Context, choice: AppLanguageChoice): Boolean {
-        val saved = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(KEY_TAG, choice.tag).commit()
+        val saved = prefs(context).edit().putString(KEY_TAG, choice.tag).commit()
         if (!saved) return false
         if (Build.VERSION.SDK_INT >= 33) {
             runCatching {
@@ -91,11 +93,24 @@ object AppLanguage {
                 val list = if (choice == AppLanguageChoice.SYSTEM) LocaleList.getEmptyLocaleList()
                 else LocaleList.forLanguageTags(choice.tag)
                 lm?.applicationLocales = list
+                if (lm != null) prefs(context).edit().putBoolean(KEY_SYSTEM_OWNS, true).apply()
             }
         }
         val snapshot = synchronized(listeners) { listeners.toList() }
         snapshot.forEach { it() }
         return true
+    }
+
+    private fun prefs(context: Context) =
+        (context.applicationContext ?: context).getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** True when the language differs from the last call, e.g. changed in Android settings; the watch needs telling. */
+    fun languageChangedSinceLastCheck(context: Context): Boolean {
+        val tag = effectiveTag(context)
+        val previous = prefs(context).getString(KEY_CHECKED_TAG, null)
+        if (previous == tag) return false
+        prefs(context).edit().putString(KEY_CHECKED_TAG, tag).apply()
+        return previous != null
     }
 
     /** Resolves an explicit choice or system locale list into one of the 6 supported locales (unsupported -> en). */
@@ -138,18 +153,14 @@ object AppLanguage {
         else -> "en"
     }
 
-    /** Wraps an Activity/Service/Receiver context so Android 10-12 (and explicit overrides) resolve matching resources. */
+    /** Wraps an Activity/Service/Receiver context so Android 10-12 resolves matching resources. */
     fun wrap(base: Context): Context {
-        val selected = runCatching {
-            val prefs = base.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            AppLanguageChoice.fromTag(prefs.getString(KEY_TAG, ""))
-        }.getOrDefault(AppLanguageChoice.SYSTEM)
+        val selected = runCatching { choice(base) }.getOrDefault(AppLanguageChoice.SYSTEM)
         val systemLocales = base.resources?.configuration?.locales?.let { list -> (0 until list.size()).map { list[it] } }.orEmpty()
         LabText.korean = resolveLocale(selected, systemLocales).language == "ko"
 
-        if (Build.VERSION.SDK_INT >= 33 && selected == AppLanguageChoice.SYSTEM) {
-            return base
-        }
+        // Android 13+ applies the app language itself; an override here would pin a service to an older choice.
+        if (Build.VERSION.SDK_INT >= 33) return base
         val target = resolveLocale(selected, systemLocales)
         val current = base.resources?.configuration?.locales?.takeIf { !it.isEmpty }?.get(0)
         if (current != null && tagForLocale(current) == tagForLocale(target) && current.language == target.language) {
