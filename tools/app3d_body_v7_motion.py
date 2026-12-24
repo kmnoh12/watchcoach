@@ -5,7 +5,7 @@ their handle, and any machine part that has to follow is moved in the clip's own
 """
 import numpy as np
 
-from app3d_body_v7 import about, aim_leg, joint, leg_to, nrm, place_arm, swing
+from app3d_body_v7 import about, aim_leg, joint, leg_to, nrm, place_arm, rodrigues, swing
 
 
 def play(P, acts, u):
@@ -521,6 +521,160 @@ def arm_clear_of_flank(s, d):
     return fix
 
 
+def neutral_grip(s):
+    """the palm faces the body through the whole rep and the weight turns with the hand; a crosswise dumbbell ran into the thigh"""
+    def fix(rig, c, acts, P, S, info):
+        h, mid, index, pinky = (rig.P[rig.ni[n + s]] for n in ("hand_", "middle_01_", "index_01_", "pinky_01_"))
+        side = 1 if s == "l" else -1
+        n0 = nrm(np.cross(mid - h, pinky - index))
+        n0 = n0 * (1 if n0[0] * side < 0 else -1)
+        w = joint(rig, S, "hand_" + s)
+        ax = nrm(w - info[s]["elbow"])
+        palm = S[:, rig.ni["hand_" + s], :3, :3] @ n0
+        palm = nrm(palm - ax * (palm * ax).sum(1)[:, None])
+        goal = np.array([-side, 0., 0])
+        goal = nrm(goal - ax * (ax @ goal)[:, None])
+        turn = np.unwrap(np.arctan2((ax * np.cross(palm, goal)).sum(1), (palm * goal).sum(1)))
+        turn_hand(rig, S, s, rodrigues(ax * turn[:, None]))
+        place_arm(rig, S, info, s)
+        at = lambda x: np.stack([np.interp(c.acts, acts, x[:, k]) for k in range(x.shape[1])], 1)
+        R, o = rodrigues(nrm(at(ax)) * np.interp(c.acts, acts, turn)[:, None]), at(w)
+        c.rigid([i for i, r in enumerate(c.recs) if len(r["pos"]) > 1], [i for i, x in enumerate(c.objs) if len(x[2]) > 1],
+                R, o - np.einsum("fij,fj->fi", R, o))
+        return P, S, info
+    return fix
+
+
+def bench_rear_foot(rig, c, acts, P, S, info):
+    """the bench's rear cross foot sits 13 cm further in; the standing foot was inside it"""
+    step = np.array([0, -.13, 0])
+    rear = c.pick(lo=(-.31, .24, -.01), hi=(.31, .36, .09))                    # cross foot and its two caps
+    assert len(rear) == 3
+    c.rigid(rear, c.objects("crossfoot.001", "foot_cap.002", "foot_cap.003"), np.eye(3), step)
+    base = next(i for i, n in c.named().items() if n == "base")
+    near, far = sorted(c.ends(base), key=lambda x: x[1])
+    c.aim(base, far + step, near=near)
+    return P, S, info
+
+
+def dumbbells_clear_of_thighs(rig, c, acts, P, S, info):
+    """both hands pass a little further out; the front plates ran into the thighs at the start"""
+    out = nrm(joint(rig, S, "upperarm_l") - joint(rig, S, "upperarm_r"))
+    step = {s: out * (.03 if s == "l" else -.03) for s in "lr"}
+    for s in "lr":
+        place_arm(rig, S, info, s, wrist=joint(rig, S, "hand_" + s) + step[s])
+    carry(c, acts, step)
+    return P, S, info
+
+
+def cable_stays_on_handle(rig, c, acts, P, S, info):
+    """the recorded cable jumped about in the upper third, off its handle and through the thigh: run it from the pulley to the handle"""
+    from scipy.spatial.transform import Rotation
+    named = c.named()
+    cable = [i for i, n in named.items() if n == "cable_out_main"]
+    bridge = c.recs[next(i for i, n in named.items() if n == "handle_main_bridge")]
+    R = Rotation.from_quat(bridge["q"]).as_matrix()
+    pos = np.broadcast_to(bridge["pos"], (len(R), 3))
+    for i in cable:
+        pulley, tip = c.ends(i)                                            # both right in the first frame
+        end = R @ (R[0].T @ (tip - pos[0])) + pos
+        c.hold(i)
+        c.aim(i, end, near=pulley)
+    return P, S, info
+
+
+def shin_brace_low(rig, c, acts, P, S, info):
+    """the preacher frame's cross brace ran through both shins: it goes lower, still between the two uprights"""
+    brace = next(i for i, n in c.named().items() if n == "bearing_cross_brace")
+    upright = next(i for i, n in c.named().items() if n == "bearing_upright_l")
+    lo, hi = sorted(c.ends(upright), key=lambda x: x[2])
+    mid = c.ends(brace).mean(0)
+    step = (hi - lo) * ((.20 - mid[2]) / (hi - lo)[2])                        # along the uprights
+    recs = c.pick(lo=(-.44, mid[1] - .04, mid[2] - .04), hi=(.44, mid[1] + .04, mid[2] + .04))
+    assert brace in recs
+    c.rigid(recs, c.objects("bearing_cross_brace"), np.eye(3), step)
+    return P, S, info
+
+
+def front_cross_past_toes(rig, c, acts, P, S, info):
+    """the floor's front cross bar, its pads and caps go 9 cm further forward; the toes stood inside it"""
+    step = np.array([0, -.09, 0])
+    named = c.named()
+    spine = next(i for i, n in named.items() if n == "base_spine")
+    front = c.pick(lo=(-.5, -.62, -.01), hi=(.5, -.40, .08))
+    assert spine not in front and any(named.get(i) == "base_front_cross" for i in front)
+    c.rigid(front, [i for i, (_, v, M) in enumerate(c.objs) if (v @ M[0, :3, :3] + M[0, 3, :3])[:, 1].max() < -.40
+                    and (v @ M[0, :3, :3] + M[0, 3, :3])[:, 2].max() < .08], np.eye(3), step)
+    near, far = sorted(c.ends(spine), key=lambda x: -x[1])
+    c.aim(spine, far + step, near=near)
+    return P, S, info
+
+
+def ends_over_time(c, i):
+    """(frames,2,3): the two end points of a long part"""
+    r = c.recs[i]
+    v = c.cat[r["pid"]][0]
+    k = int((np.ptp(v, 0) * np.abs(r["s"][0])).argmax())
+    e = np.tile((v.max(0) + v.min(0)) / 2, (2, 1))
+    e[0, k], e[1, k] = v[:, k].min(), v[:, k].max()
+    A, t = c.rec_affine(r)
+    return np.einsum("ej,fjk->fek", e, A) + t[:, None]
+
+
+def handle_faces_pulley(rig, c, acts, P, S, info):
+    """the stirrup turns about its own grip so its ring looks at the pulley; the ring stood above the fist and the
+    cable ran up to it through the forearm"""
+    named = c.named()
+    of = lambda name: [i for i, n in named.items() if n.split(".")[0] == name]
+    grip, links, cable = of("grip"), of("handle_link"), of("cable")
+    cable = [i for i in cable if len(c.recs[i]["pos"]) > 1]
+    bar, run = ends_over_time(c, grip[0]), ends_over_time(c, cable[0])
+    k = int(np.ptp(run[:, 1], 0).sum() > np.ptp(run[:, 0], 0).sum())          # the end that moves is on the handle
+    pulley, ring = run[0, 1 - k], run[:, k]
+    G = bar.mean(1)
+    ax = nrm(bar[:, 1] - bar[:, 0])
+    flat = lambda d: nrm(d - ax * (d * ax).sum(1)[:, None])
+    old, new = flat(ring - G), flat(pulley - G)
+    turn = np.unwrap(np.arctan2((ax * np.cross(old, new)).sum(1), (old * new).sum(1)))
+    R = rodrigues(ax * turn[:, None])
+    t = G - np.einsum("fij,fj->fi", R, G)
+    moving = [i for i, (o, _, M) in enumerate(c.objs) if len(M) > 1 and o["name"].split(".")[0] in ("grip", "handle_link")]
+    c.rigid([*grip, *links], moving, R, t)
+    end = np.einsum("fij,fj->fi", R, ring) + t
+    for i in cable:
+        c.hold(i)
+        c.aim(i, end, near=pulley)
+    stack_follows(c, np.linalg.norm(end - pulley, axis=1))
+    return P, S, info
+
+
+def hand_on_upright_grip(rig, c, acts, P, S, info):
+    """one-arm reverse fly: the working hand turned palm up beside the upright handle; it now holds it, thumb on top"""
+    s = "r"                                                                 # the arm that moves
+    j = rig.ni["hand_" + s]
+    # the grip's middle and its line through the fist, in the resting hand (measured on the two-arm clip's handle)
+    centre, line = np.array([.058, -.042, -.071]), np.array([.876, .25, -.413])
+    if (rig.P[rig.ni["thumb_01_" + s]] - rig.P[j]) @ line < 0:
+        line = -line
+    w = joint(rig, S, "hand_" + s)
+    thumb = (joint(rig, S, "thumb_01_" + s) - w)
+    M = S[:, j, :3, :3].copy()
+    axis = M @ line
+    axis *= np.sign((axis * thumb).sum(1))[:, None]
+    ax = nrm(w - info[s]["elbow"])
+    flat = lambda v: nrm(v - ax * (v * ax).sum(1)[:, None])
+    old, new = flat(axis), flat(np.broadcast_to([0., 0, 1], w.shape))
+    R = rodrigues(ax * np.arctan2((ax * np.cross(old, new)).sum(1), (old * new).sum(1))[:, None])
+    bar = ends_over_time(c, next(i for i, n in c.named().items() if n == "vertical_grip")).mean(1)
+    bar = np.stack([np.interp(acts, c.acts, bar[:, k]) for k in range(3)], 1)
+    goal = np.stack([bar[:, 0], bar[:, 1], np.full(len(S), .94)], 1)           # the fist ends just under the handle's hub
+    step = goal - w - np.einsum("fij,fj->fi", R, M @ centre)
+    turn_hand(rig, S, s, R)
+    place_arm(rig, S, info, s, wrist=w + step)
+    assert info[s]["short_mm"] < 1, "the working arm cannot reach the handle"
+    return P, S, info
+
+
 def grip_to_shoulder(rig, c, acts, P, S, info):
     """one-arm pulldown: the handle comes down in front of the working shoulder; it ended under the chin, the arm in the chest"""
     s = "l"
@@ -742,11 +896,20 @@ def pulley_at_shoulder(rig, c, acts, P, S, info):
 
 
 MOTIONS = {
+    "pec_deck~m=reverse_single": hand_on_upright_grip,
+    "cable_tower~h=low~g=d~p=bayesian": handle_faces_pulley,
+    "preacher_machine": shin_brace_low,
+    "high_row_plate": front_cross_past_toes,
+    "high_row_plate~m=single": front_cross_past_toes,
+    "pulldown_machine~m=pin": both(front_cross_past_toes, end_early(.74)),
+    "cable_tower~h=knee~g=d~p=lateral": cable_stays_on_handle,
+    "kickback_dumbbell": dumbbells_clear_of_thighs,
     "pec_deck~m=reverse": start_late(.08),                                 # the arms start just clear of the chest pad
     "snatch": snatch_past_knees,
     "tate_press": tate_press,
     "spider_curl": spider_legs,
-    "single_arm_dumbbell_kickback": both(kneeling_foot, arm_clear_of_flank("r", .08)),
+    "single_arm_dumbbell_kickback": both(kneeling_foot, neutral_grip("r"), arm_clear_of_flank("r", .08),
+                                         bench_rear_foot),
     "cable_tower~h=low~g=d~p=kick": both(cable_kickback, free_hand_on_thigh),
     "inverted_row": end_early(.78),
     "cable_standing_crunch": end_early(.94),                               # the rope's clip stops short of the chest
