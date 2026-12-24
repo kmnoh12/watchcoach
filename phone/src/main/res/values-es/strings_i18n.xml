@@ -375,6 +375,8 @@
     <string name="notif_title_set">%1$s %2$s · %3$s</string>
     <string name="notif_title_set_reps">%1$d/%2$d reps</string>
     <string name="notif_workout_channel_name">Sesión WatchCoach</string>
+    <string name="notif_workout_idle_text">Han pasado 10 minutos desde tu última serie. Pulsa Finalizar para guardar.</string>
+    <string name="notif_workout_idle_title">¿Terminaste tu entrenamiento?</string>
     <string name="notif_workout_keeping_watch_connected">Manteniendo el reloj conectado</string>
     <string name="one_side_other">Otro lado</string>
     <string name="posture_hint">Indica tu agarre o postura habitual para contar mejor. Sin elegir: «No sé».</string>

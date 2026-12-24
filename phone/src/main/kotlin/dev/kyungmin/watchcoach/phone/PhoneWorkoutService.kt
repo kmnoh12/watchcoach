@@ -183,6 +183,11 @@ class PhoneWorkoutService : Service() {
                     .onSuccess { if (it != null) publishSessionChanged(this@PhoneWorkoutService) }
                     .onFailure { Log.e("WatchCoachEvent", "background rest transition failed", it) }
                 val snapshot = sessionStore.loadActive().getOrNull()
+                if (snapshot != null && WorkoutIdleReminder.maybeNotify(
+                        this@PhoneWorkoutService, snapshot, now, SystemClock.elapsedRealtime()
+                    )) {
+                    publishSessionChanged(this@PhoneWorkoutService)
+                }
                 val elapsed = snapshot?.takeUnless { it.paused }?.let { SetClock.holdElapsedMs(it, now) }
                 var holdWaiting = false
                 if (elapsed != null) {
@@ -210,7 +215,7 @@ class PhoneWorkoutService : Service() {
         if (CalibrationCaptureStore(this).active().getOrElse { return true } != null) return true
         val snapshot = sessionStore.loadActive().getOrElse { return true } ?: return false
         LocalExitDiagnostics.workoutPhase(snapshot.phase.name)
-        return WorkoutSessionReducer.nextPendingSet(snapshot) != null || snapshot.phase == WorkoutPhase.RESTING || snapshot.paused
+        return true
     }
 
     private fun stopIfIdle(nowMs: Long): Boolean {
@@ -299,7 +304,7 @@ class PhoneWorkoutService : Service() {
         const val EXTRA_PAYLOAD = "payload"
         private const val EXTRA_DURABLE_COMMAND = "durableCommand"
         const val ACTION_SESSION_CHANGED = "dev.kyungmin.watchcoach.phone.SESSION_CHANGED"
-        private const val CHANNEL_ID = "watchcoach_workout"
+        internal const val CHANNEL_ID = "watchcoach_workout"
         private const val NOTIFICATION_ID = 4101
         internal const val HEARTBEAT_INTERVAL_MS = 3_000L
         private const val IDLE_DELIVERY_GRACE_MS = 30_000L

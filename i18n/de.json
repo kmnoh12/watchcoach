@@ -1628,7 +1628,15 @@
    "text": "Uhrverbindung wird gehalten",
    "srcHash": "d91d0dc7"
   },
-  "wear_capture_load_failed": {
+    "notif_workout_idle_text": {
+   "text": "Seit dem letzten Satz sind 10 Minuten vergangen. Tippe auf Beenden, um zu speichern.",
+   "srcHash": "090257e1"
+  },
+  "notif_workout_idle_title": {
+   "text": "Training beendet?",
+   "srcHash": "c0fbb3cb"
+  },
+"wear_capture_load_failed": {
    "text": "Uhrdaten konnten nicht geladen werden. Verbinden und erneut versuchen",
    "srcHash": "711b25b4"
   },

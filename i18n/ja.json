@@ -1620,7 +1620,15 @@
    "text": "ウォッチ接続を維持中",
    "srcHash": "d91d0dc7"
   },
-  "wear_capture_load_failed": {
+    "notif_workout_idle_text": {
+   "text": "最後のセットから10分経ちました。終了を押して保存してください。",
+   "srcHash": "090257e1"
+  },
+  "notif_workout_idle_title": {
+   "text": "ワークアウトを終えましたか？",
+   "srcHash": "c0fbb3cb"
+  },
+"wear_capture_load_failed": {
    "text": "ウォッチの記録を読めません。接続して再試行",
    "srcHash": "711b25b4"
   },

@@ -2428,6 +2428,18 @@
       "context": "Foreground service default text",
       "maxChars": 48
     },
+    "notif_workout_idle_text": {
+      "text": "마지막 세트 뒤 10분이 지났어요. 종료를 눌러 저장하세요.",
+      "scope": "phone",
+      "context": "Reminder when a finished workout is left open",
+      "maxChars": 72
+    },
+    "notif_workout_idle_title": {
+      "text": "운동을 끝냈나요?",
+      "scope": "phone",
+      "context": "Reminder notification title when a finished workout is left open",
+      "maxChars": 40
+    },
     "wear_capture_load_failed": {
       "text": "워치 기록을 불러오지 못했습니다. 연결 후 다시 시도해 주세요",
       "scope": "phone",
