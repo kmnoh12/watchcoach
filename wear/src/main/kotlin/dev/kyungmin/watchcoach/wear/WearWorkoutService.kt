@@ -1637,6 +1637,17 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         if (resting || pausedRestRemainingMs > 0L) sendLiveState(currentPhase(), false, force = true, restTelemetry = true)
     }
 
+    private var lastPhoneAskMs = 0L
+
+    /** A paused or hand-counted workout sends nothing by itself, so the phone could never say that it ended it. */
+    private fun askForLostPhone() {
+        if (paired || sessionId.isBlank() || !(running || resting || paused)) return
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastPhoneAskMs < PHONE_ASK_INTERVAL_MS) return
+        lastPhoneAskMs = now
+        sendToPhone(WearSync.PATH_RECONNECT, WearSync.watchUiReady(sessionId), coalescible = false)
+    }
+
     private fun startPhoneWatchdog() {
         phoneWatchdog?.let(handler::removeCallbacks)
         val tick = object : Runnable {
@@ -1647,6 +1658,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                     catch (error: Exception) { runtimeFailure("phone-watchdog", error) }
                 }
                 releaseHeartWhilePhoneAway()
+                askForLostPhone()
                 try { recoverSilentMotion() }
                 catch (error: Exception) { runtimeFailure("sensor-silent", error) }
                 handler.postDelayed(this, PHONE_WATCHDOG_INTERVAL_MS)
@@ -3562,6 +3574,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             "COMPLETE", "SET_COMPLETE", "MANUAL_SUBMIT", "COUNTING_PAUSE", "COUNTING_RESUME", "START_DIRECTION_BYPASS")
         private const val PHONE_HEARTBEAT_TIMEOUT_MS = 12_000L
         private const val PHONE_WATCHDOG_INTERVAL_MS = 3_000L
+        private const val PHONE_ASK_INTERVAL_MS = 30_000L
         private const val CAPTURE_PREFS = "capture-outbox"
         private const val KEY_PENDING_CAPTURE_IDS = "pendingCaptureIds"
         private const val KEY_PENDING_DATA_CLEANUP = "pendingDataCleanup"

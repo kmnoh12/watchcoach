@@ -679,6 +679,11 @@ class PhoneWearListenerService : WearableListenerService() {
                             .onFailure { Log.e(EVENT_TAG, "background set completion failed", it) }
                     }
                 }
+                // A watch still in a workout ended here without it: the heartbeat stopped, so its own message asks again.
+                commandOutbox.pendingForDelivery()?.let(WearSync::parse)?.let { pending ->
+                    if (pending.getOrNull(1) in setOf("STOP", "END", "COMPLETE") &&
+                        pending.getOrNull(2) == WearSync.parse(payload).getOrNull(1)) PhoneWorkoutService.retryPending(this)
+                }
                 sendBroadcast(Intent(ACTION_STATE).setPackage(packageName).putExtra("payload", payload))
                 if (path == WearSync.PATH_LIVE) {
                     sendBroadcast(Intent(ACTION_LIVE).setPackage(packageName).putExtra("payload", payload))
