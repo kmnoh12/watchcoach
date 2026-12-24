@@ -4,23 +4,70 @@ import kotlin.math.abs
 import kotlin.math.acos
 import kotlin.math.sqrt
 
+/** Compact preparation reference shared by live counting, restart and phone replay. */
+class HangReference private constructor(internal val direction: DoubleArray, internal val magnitude: Double) {
+    fun encode() = (direction.toList() + magnitude).joinToString(",")
+
+    companion object {
+        const val KEY = "hangReference"
+
+        fun decode(value: String?): HangReference? {
+            val parts = value?.split(',') ?: return null
+            if (parts.size != 4) return null
+            val values = parts.map { it.toDoubleOrNull() ?: return null }
+            if (values.size != 4 || values.any { !it.isFinite() } || values[3] !in 8.5..11.2) return null
+            val direction = values.take(3).toDoubleArray()
+            if (direction.sumOf { it * it } !in 0.999..1.001) return null
+            return HangReference(direction, values[3])
+        }
+
+        fun from(samples: Iterable<SensorSample>): HangReference? {
+            val sum = DoubleArray(3)
+            var magSum = 0.0
+            var count = 0
+            for (sample in samples) {
+                if (sample.sensorAccuracy == 0) continue
+                val m = magnitudeOf(sample)
+                if (!m.isFinite() || m !in 6.0..14.0) continue
+                sum[0] += sample.accelerationX.toDouble()
+                sum[1] += sample.accelerationY.toDouble()
+                sum[2] += sample.accelerationZ.toDouble()
+                magSum += m
+                count++
+            }
+            val norm = sqrt(sum.sumOf { it * it })
+            if (count < 3 || norm < 0.01) return null
+            for (i in sum.indices) sum[i] /= norm
+            return HangReference(sum, (magSum / count).coerceIn(8.5, 11.2))
+        }
+    }
+}
+
+private fun magnitudeOf(s: SensorSample): Double = sqrt(
+    s.accelerationX.toDouble() * s.accelerationX +
+        s.accelerationY.toDouble() * s.accelerationY +
+        s.accelerationZ.toDouble() * s.accelerationZ,
+)
+
 internal class PullUpHangReturn(
     private val unified: Boolean = false,
     private val recoverInitialHang: Boolean = false,
+    private val distinguishSwing: Boolean = false,
 ) {
     companion object {
         const val UNIFIED_MAX_CYCLE_NS = 6_000_000_000L
         private const val RECOVERY_DEPARTURE_NS = 3_000_000_000L
     }
 
-    private var active = HangReturnState(unified, watchForNewHang = recoverInitialHang)
+    private var active = HangReturnState(unified, watchForNewHang = recoverInitialHang, distinguishSwing = distinguishSwing)
     private var proposed: HangReturnState? = null
     private var proposedAt = 0L
     private var recoveryClosed = !recoverInitialHang
-    val candidateStartNs: Long? get() = active.candidateStartNs
+    val candidateStartNs: Long? get() = active.candidateStartNs?.takeIf { !distinguishSwing || active.working }
+    val lastMotionNs: Long get() = active.lastMotionNs
 
     fun reset() {
-        active = HangReturnState(unified, watchForNewHang = recoverInitialHang)
+        active = HangReturnState(unified, watchForNewHang = recoverInitialHang, distinguishSwing = distinguishSwing)
         proposed = null
         recoveryClosed = !recoverInitialHang
     }
@@ -30,6 +77,12 @@ internal class PullUpHangReturn(
             proposed = null
             recoveryClosed = true
         }
+    }
+
+    fun prime(reference: HangReference) {
+        active.prime(reference)
+        proposed = null
+        recoveryClosed = true
     }
 
     fun add(sample: SensorSample): ProfiledMotionRepEvent? {
@@ -69,6 +122,7 @@ private class HangReturnState(
     private val unified: Boolean,
     private val watchForNewHang: Boolean = false,
     private val recovered: Boolean = false,
+    private val distinguishSwing: Boolean = false,
 ) {
     companion object {
         private const val UNIFIED_MAX_CYCLE_NS = PullUpHangReturn.UNIFIED_MAX_CYCLE_NS
@@ -113,6 +167,15 @@ private class HangReturnState(
     private var falling = 0
     private var observed = 0
     private var speed = 0.0
+    // A pendulum turns the wrist smoothly. Pulling changes the load on the bar,
+    // producing quicker changes in acceleration magnitude even with the same tilt.
+    private var loadVariation = 0.0
+    private var heldAtTop = false
+    private var previousMagnitude = 0.0
+    private val loadedTurn get() = speed >= 0.6 && loadVariation >= 16.0
+    val working get() = loadVariation >= 8.0 || peak - candidateBase >= 16.0
+    var lastMotionNs = 0L
+        private set
     private var completed = false
     private var initialHangWasStill = false
     private var alternateStillSince: Long? = null
@@ -126,6 +189,7 @@ private class HangReturnState(
 
     fun reset() {
         window.clear()
+        lastMotionNs = 0L
         hangMagnitude = 9.81
         anchored = false
         displaced = false
@@ -145,34 +209,17 @@ private class HangReturnState(
     /** Uses a still hang captured before counting as the initial gravity base. */
     fun prime(samples: Iterable<SensorSample>): Boolean {
         if (!unified) return false
-        val sum = DoubleArray(3)
-        var magSum = 0.0
-        var count = 0
-        for (sample in samples) {
-            if (sample.sensorAccuracy == 0) continue
-            val m = magnitudeOf(sample)
-            if (!m.isFinite() || m !in 6.0..14.0) continue
-            sum[0] += sample.accelerationX.toDouble()
-            sum[1] += sample.accelerationY.toDouble()
-            sum[2] += sample.accelerationZ.toDouble()
-            magSum += m
-            count++
-        }
-        if (count >= 3 && normalize(sum)) {
-            reset()
-            sum.copyInto(hang)
-            hangMagnitude = (magSum / count).coerceIn(8.5, 11.2)
-            anchored = true
-            return true
-        }
-        return false
+        val reference = HangReference.from(samples) ?: return false
+        prime(reference)
+        return true
     }
 
-    private fun magnitudeOf(s: SensorSample): Double = sqrt(
-        s.accelerationX.toDouble() * s.accelerationX +
-            s.accelerationY.toDouble() * s.accelerationY +
-            s.accelerationZ.toDouble() * s.accelerationZ,
-    )
+    fun prime(reference: HangReference) {
+        reset()
+        reference.direction.copyInto(hang)
+        hangMagnitude = reference.magnitude
+        anchored = true
+    }
 
     private fun windowMeanMagnitude(): Double {
         var sum = 0.0
@@ -334,13 +381,19 @@ private class HangReturnState(
             return null
         }
         val angle = Math.toDegrees(acos(hang.indices.sumOf { hang[it] * direction[it] }.coerceIn(-1.0, 1.0)))
+        // Protect the next pull even before the smoothed tilt crosses the departure
+        // threshold. A smooth swing alone should not keep resetting the end timer.
+        if (distinguishSwing && previous != null && rate >= 0.5 && angle <= UNIFIED_MAX_HANG_DEG) {
+            val change = abs(magnitudeOf(s) - magnitudeOf(window[window.lastIndex - 1]))
+            if (change >= 17.5 * (t - previous) / 1e9) lastMotionNs = t
+        }
         returnFarFromHang = angle > MAX_OLD_RETURN_DEG
         if (angle > UNIFIED_MAX_HANG_DEG) displaced = true
         // A second still pose is only a proposal. Stillness alone cannot submit an event.
         if (initialHangWasStill && !completed && angle > UNIFIED_MAX_BASE_DEG && isStill(s)) {
             val stillSince = alternateStillSince ?: t.also { alternateStillSince = it }
             if (t - stillSince >= ANCHOR_SPAN_NS) {
-                val alternate = HangReturnState(unified = true, recovered = true)
+                val alternate = HangReturnState(unified = true, recovered = true, distinguishSwing = distinguishSwing)
                 direction.copyInto(alternate.hang)
                 alternate.hangMagnitude = windowMeanMagnitude()
                 alternate.anchored = true
@@ -389,8 +442,13 @@ private class HangReturnState(
                 rising = 0
                 falling = 0
                 speed = rate
+                loadVariation = 0.0
+                heldAtTop = false
+                previousMagnitude = magnitudeOf(window.first())
                 for (sample in window) {
                     val m = magnitudeOf(sample)
+                    loadVariation += abs(m - previousMagnitude)
+                    previousMagnitude = m
                     if (m > hangMagnitude + UNIFIED_DYNAMIC_MARGIN) rising++
                     if (m < hangMagnitude - UNIFIED_DYNAMIC_MARGIN) falling++
                 }
@@ -398,6 +456,8 @@ private class HangReturnState(
             return null
         }
         val magnitude = magnitudeOf(s)
+        loadVariation += abs(magnitude - previousMagnitude)
+        previousMagnitude = magnitude
         if (magnitude > hangMagnitude + UNIFIED_DYNAMIC_MARGIN) rising++
         if (magnitude < hangMagnitude - UNIFIED_DYNAMIC_MARGIN) falling++
         speed = maxOf(speed, rate)
@@ -411,7 +471,12 @@ private class HangReturnState(
             if (angle > UNIFIED_MAX_BASE_DEG) displaced = true else localMin = angle
             return null
         }
-        val returnThreshold = candidateBase + UNIFIED_RETURN_FRACTION * (peak - candidateBase)
+        // A moving hang can lift the valley above the fixed return band. Only
+        // allow that shallower return with independent evidence of a loaded turn.
+        if (rate <= UNIFIED_QUIET_RATE && angle >= peak - 2.0 && t - peakAt > 250_000_000L) heldAtTop = true
+        val normalReturn = candidateBase + UNIFIED_RETURN_FRACTION * (peak - candidateBase)
+        val returnThreshold = if (distinguishSwing && loadedTurn && !heldAtTop)
+            maxOf(normalReturn, minOf(peak * 0.65, peak - 7.0)) else normalReturn
         if (angle > returnThreshold) {
             returnedAt = null
             return null
@@ -424,6 +489,12 @@ private class HangReturnState(
         candidateStartNs = null
         returnedAt = null
         localMin = angle
+        // A slow pull can have little vibration. A short, smooth half-swing
+        // cannot establish a rep just because the wrist reached a large angle.
+        if (distinguishSwing && loadVariation < 8.0 &&
+            (peak - candidateBase < 16.0 || crossing - start < 1_100_000_000L)) return null
+        if (distinguishSwing && crossing - start < 800_000_000L &&
+            peak - candidateBase < 16.0 && loadVariation < 30.0) return null
         if (minOf(rising, falling) < UNIFIED_MIN_DYNAMIC_SAMPLES) return null
         if (peak - candidateBase < UNIFIED_MIN_PROMINENCE_DEG) return null
         if (crossing - start !in minRepNs..UNIFIED_MAX_CYCLE_NS || peakAt == start) return null

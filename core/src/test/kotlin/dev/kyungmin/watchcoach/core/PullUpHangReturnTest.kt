@@ -279,14 +279,35 @@ class PullUpHangReturnTest {
                 move(0.0, 15, loaded = false)
             }
         }.events
-        val previous = trace("cycle-axis-return-family-v25")
+        val previous = trace("cycle-axis-return-family-v29")
         assertEquals(3, previous.size)
         assertEquals(previous, trace())
     }
 
+    @Test fun smoothSwingWithVerticalBobDoesNotCountOrHoldTheSetOpen() {
+        val detector = ProfiledMotionRepDetector(ExerciseTrackingProfiles.resolve("pull_up"))
+        val still = List(60) { i -> SensorSample(i * 20_000_000L, 9.81f, 0f, 0f, 0f, 0f, 0f, 3) }
+        val reference = checkNotNull(HangReference.from(still))
+        detector.primeHang(checkNotNull(HangReference.decode(reference.encode())))
+        val gate = SetEndGate()
+        gate.rep(still.last().timestampNs)
+        val omega = 2 * PI * .59
+        repeat(300) { i ->
+            val t = (i + 60) * 20_000_000L
+            val phase = omega * i * .02
+            val angle = Math.toRadians(12.0) * sin(phase)
+            val magnitude = 9.81 + .06 * omega * omega * sin(phase)
+            val sample = SensorSample(t, (magnitude * cos(angle)).toFloat(), (magnitude * sin(angle)).toFloat(),
+                0f, 0f, 0f, (-Math.toRadians(12.0) * omega * cos(phase)).toFloat(), 3)
+            assertNull(detector.add(sample))
+            if (i == 49) assertTrue(gate.shouldEnd(t, detector.candidateStartNs, detector.maximumCycleNs,
+                SetEndGate.TARGET_HIT_WAIT_NS, detector.lastMotionNs))
+        }
+    }
+
     @Test fun snapshotScopeAndPhoneReplay() {
         for (id in listOf("pull_up", "weighted_pull_up", "assisted_pull_up", "chin_up", "assisted_chin_up", "neutral_grip_pull_up")) {
-            assertEquals("cycle-axis-return-family-v29", ExerciseTrackingProfiles.resolve(id).id, id)
+            assertEquals("cycle-axis-return-family-v31", ExerciseTrackingProfiles.resolve(id).id, id)
         }
         val p = ExerciseTrackingProfiles.resolve("pull_up")
         val current = TrackingProfileSnapshot.decode(TrackingProfileSnapshot.encode(p))
@@ -295,6 +316,12 @@ class PullUpHangReturnTest {
         val doc = SensorCaptureFormat.read(checkNotNull(javaClass.getResourceAsStream("/captures/pullup-20261103-170950.kcs")))
         val now = PhoneRepAnalyzer.analyze(doc, current).events
         val frozen20 = PhoneRepAnalyzer.analyze(doc, v20).events
+        val samples = doc.records.map(SensorRecordQuality::forCounting)
+        val reference = checkNotNull(HangReference.from(samples.take(15)))
+        val restored = ProfiledMotionRepDetector(current)
+        restored.primeHang(checkNotNull(HangReference.decode(reference.encode())))
+        val replay = PhoneRepAnalyzer.analyze(doc, current, hangReference = reference).events
+        assertEquals(samples.mapNotNull { restored.add(it)?.endTimestampNs }, replay.map { it.endTimestampNs })
         val before = PhoneRepAnalyzer.analyze(doc, old).events
         assertEquals(10, before.size)
         assertEquals(10, frozen20.size)

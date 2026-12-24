@@ -120,6 +120,7 @@ object PhoneRepAnalyzer {
         watchDetectedReps: Int? = null,
         handwardX: Int = ForearmAxis.DEFAULT_HANDWARD_X,
         exclusions: List<CountingExclusion> = emptyList(),
+        hangReference: HangReference? = null,
     ): Output {
         if (profile.mode == TrackingMode.MANUAL_REQUIRED) return sanitizeOutput(emptyOutput(watchDetectedReps, profile))
         if (!document.sampleRateRequestedHz.isFinite() || document.sampleRateRequestedHz <= 0.0 ||
@@ -139,6 +140,7 @@ object PhoneRepAnalyzer {
         val finishes = CountingExclusion.endsCounting(records, exclusions)
         val motionEvents = segments.flatMapIndexed { index, segment ->
             val detector = ProfiledMotionRepDetector(profile, handwardX)
+            if (index == 0 && hangReference != null) detector.primeHang(hangReference)
             buildList {
                 for (record in segment) {
                     val event = detector.add(SensorRecordQuality.forCounting(record)) ?: continue

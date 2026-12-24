@@ -54,7 +54,7 @@ enum class MotionFamily {
             "translation-press-return-family-v2", "translation-press-return-family-v3", "translation-press-return-family-v4",
             "translation-press-return-family-v5", "translation-press-return-family-v6", "translation-press-return-family-v8")) ||
         (this == CYCLE_AXIS_RETURN && id in setOf(
-            ProfiledMotionRepDetector.RECOVER_INITIAL_HANG,
+            ProfiledMotionRepDetector.RECOVER_INITIAL_HANG, ProfiledMotionRepDetector.SWING_RETURN,
             "cycle-axis-return-family-v2", "cycle-axis-return-family-v3", "cycle-axis-return-family-v4",
             "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7",
             "cycle-axis-return-family-v8", "cycle-axis-return-family-v9", "cycle-axis-return-family-v10",
@@ -173,22 +173,26 @@ class ProfiledMotionRepDetector(
         private const val HANG_RETURN = "cycle-axis-return-family-v20"
         private const val ALL_GRIP_HANG_RETURN = "cycle-axis-return-family-v25"
         internal const val RECOVER_INITIAL_HANG = "cycle-axis-return-family-v29"
+        internal const val SWING_RETURN = "cycle-axis-return-family-v31"
         private val OVERHAND_PULL_UPS = setOf("pull_up", "weighted_pull_up", "assisted_pull_up")
         internal val ALL_HANG_PULL_UPS = OVERHAND_PULL_UPS + setOf("chin_up", "assisted_chin_up", "neutral_grip_pull_up")
 
         internal fun usesUnifiedHangReturn(profile: ExerciseTrackingProfile) =
             profile.family == MotionFamily.CYCLE_AXIS_RETURN && profile.exerciseId in ALL_HANG_PULL_UPS &&
                 when (profile.id.substringBefore('+')) {
-                    ALL_GRIP_HANG_RETURN, RECOVER_INITIAL_HANG -> true
+                    ALL_GRIP_HANG_RETURN, RECOVER_INITIAL_HANG, SWING_RETURN -> true
                     else -> false
                 }
+
+        fun usesSwingReturn(profile: ExerciseTrackingProfile) =
+            usesUnifiedHangReturn(profile) && profile.id.substringBefore('+') == SWING_RETURN
 
         fun usesHangReturn(profile: ExerciseTrackingProfile) = usesUnifiedHangReturn(profile) ||
             profile.family == MotionFamily.CYCLE_AXIS_RETURN && profile.exerciseId in OVERHAND_PULL_UPS &&
                 profile.id.substringBefore('+') == HANG_RETURN
 
         internal fun currentAlgorithmId(exerciseId: String, family: MotionFamily): String = when {
-            family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in ALL_HANG_PULL_UPS -> RECOVER_INITIAL_HANG
+            family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in ALL_HANG_PULL_UPS -> SWING_RETURN
             family == MotionFamily.FLEXION_EXTENSION && exerciseId == "rope_hammer_curl" ->
                 "flexion-extension-pose-v7"
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in GUARDED_CABLE_ROWS -> "cycle-axis-return-family-v21"
@@ -388,7 +392,8 @@ class ProfiledMotionRepDetector(
     val recoveredPushUps: List<ProfiledMotionRepEvent> get() = plank?.recovered.orEmpty()
     private val hangReturn = if (usesHangReturn(profile)) PullUpHangReturn(
         unified = usesUnifiedHangReturn(profile),
-        recoverInitialHang = profile.id.substringBefore('+') == RECOVER_INITIAL_HANG,
+        recoverInitialHang = algorithmId == RECOVER_INITIAL_HANG || algorithmId == SWING_RETURN,
+        distinguishSwing = algorithmId == SWING_RETURN,
     ) else null
     private val barCounter = if (plank != null || hangReturn != null) null else if (preparedWristReturn) BarGripReturnDetector(
             profile, requireDeparture = true,
@@ -516,9 +521,13 @@ class ProfiledMotionRepDetector(
         ?: lobeStartNs.takeIf { it > 0L && lobeDisplacement >= profile.minimumLobeDisplacement }
 
     fun add(sample: SensorSample): ProfiledMotionRepEvent? {
-        if (press == null) trackMotion(sample)
+        if (press == null && algorithmId != SWING_RETURN) trackMotion(sample)
         plank?.let { return it.add(sample) }
-        hangReturn?.let { return it.add(sample) }
+        hangReturn?.let {
+            val event = it.add(sample)
+            if (algorithmId == SWING_RETURN) lastMotionNs = it.lastMotionNs
+            return event
+        }
         gobletCounter?.let { return it.add(sample) } // Standing is already observed. No predictive cue delay.
         chinCounter?.let { return it.add(sample) } // Already at the observed return; no predictive cue delay.
         if (pullUpHandedBack) return shadowPullUp(sample)
@@ -769,6 +778,11 @@ class ProfiledMotionRepDetector(
         lastTimestampNs = 0L
         lastMotionNs = 0L
         forgetPhase()
+    }
+
+    /** Restore the same prepared hang without counting preparation as movement. */
+    fun primeHang(reference: HangReference) {
+        if (algorithmId == SWING_RETURN) hangReturn?.prime(reference)
     }
 
     /**

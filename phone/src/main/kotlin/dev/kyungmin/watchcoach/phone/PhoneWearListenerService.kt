@@ -444,7 +444,8 @@ class PhoneWearListenerService : WearableListenerService() {
                 "capture active pattern snapshot missing"
             }
             PhoneRepAnalyzer.analyze(document, trackingProfile, watchReps,
-                dev.kyungmin.watchcoach.core.ForearmAxis.decode(manifest.payload[dev.kyungmin.watchcoach.core.ForearmAxis.PAYLOAD_KEY]), exclusions).result
+                dev.kyungmin.watchcoach.core.ForearmAxis.decode(manifest.payload[dev.kyungmin.watchcoach.core.ForearmAxis.PAYLOAD_KEY]), exclusions,
+                dev.kyungmin.watchcoach.core.HangReference.decode(manifest.payload[dev.kyungmin.watchcoach.core.HangReference.KEY])).result
         }
         logEvent(WatchCoachEventMarker.ANALYSIS_FINISHED, manifest)
         SetAnalysisStore(this).persistAnalysis(manifest, encodeAnalysis(analysis))

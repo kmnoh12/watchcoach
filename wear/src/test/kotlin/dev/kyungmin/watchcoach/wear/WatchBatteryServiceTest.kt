@@ -64,8 +64,18 @@ class WatchBatteryServiceTest {
         try {
             PhoneDetectorSupport.onHeartbeat(first.get(), WearSync.heartbeat("phone", detectors = DetectorCompatibility.announced))
             first.get().onStartCommand(cmd("START", 1, exercise), 0, 1)
-            if (exercise == "pull_up") assertEquals(true, field(first.get(), "measurementReady"))
-            else invoke(first.get(), "beginMeasurementCounting")
+            if (exercise == "pull_up") {
+                assertEquals(false, field(first.get(), "measurementReady"))
+                val event = first.get().javaClass.getDeclaredMethod("processSensorEvent", Integer.TYPE, java.lang.Long.TYPE,
+                    Integer.TYPE, FloatArray::class.java).apply { isAccessible = true }
+                repeat(65) {
+                    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20))
+                    val ns = android.os.SystemClock.elapsedRealtimeNanos()
+                    event.invoke(first.get(), android.hardware.Sensor.TYPE_ACCELEROMETER, ns, 3, floatArrayOf(0f, 0f, 9.81f))
+                    event.invoke(first.get(), android.hardware.Sensor.TYPE_GYROSCOPE, ns, 3, FloatArray(3))
+                }
+                assertEquals(true, field(first.get(), "measurementReady"))
+            } else invoke(first.get(), "beginMeasurementCounting")
             invoke(first.get(), "recordDetectedRep")
         } finally { first.destroy() }
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(20))
@@ -73,6 +83,10 @@ class WatchBatteryServiceTest {
         try {
             val service = second.get()
             assertEquals(1, field(service, "reps"))
+            if (exercise == "pull_up") {
+                assertEquals(true, field(service, "measurementReady"))
+                org.junit.Assert.assertNotNull(field(service, "hangReference"))
+            }
             val event = service.javaClass.getDeclaredMethod("processSensorEvent", Integer.TYPE, java.lang.Long.TYPE,
                 Integer.TYPE, FloatArray::class.java).apply { isAccessible = true }
             fun sample() {

@@ -28,6 +28,8 @@ object DetectorCompatibility {
             setOf("chin_up", "assisted_chin_up", "neutral_grip_pull_up")),
         Change("recover-initial-hang", ProfiledMotionRepDetector.RECOVER_INITIAL_HANG, "cycle-axis-return-family-v25",
             ProfiledMotionRepDetector.ALL_HANG_PULL_UPS),
+        Change("swing-hang-return", ProfiledMotionRepDetector.SWING_RETURN, ProfiledMotionRepDetector.RECOVER_INITIAL_HANG,
+            ProfiledMotionRepDetector.ALL_HANG_PULL_UPS),
         Change("push-up-short-hold", "cycle-axis-return-family-v24", "cycle-axis-return-family-v23",
             setOf("push_up", "diamond_push_up", "decline_push_up", "incline_push_up")),
         Change("plank-recovery", "cycle-axis-return-family-v23", "cycle-axis-return-family-v22",

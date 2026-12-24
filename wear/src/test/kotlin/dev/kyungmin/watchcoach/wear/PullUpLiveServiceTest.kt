@@ -50,7 +50,8 @@ class PullUpLiveServiceTest {
             service.onStartCommand(Intent().putExtra("command", "START").putExtra("session", "pull-live-$exerciseId-$rev")
                 .putExtra("exerciseId", exerciseId).putExtra("targetReps", 10)
                 .putExtra("setId", "set-$rev").putExtra("attemptId", "attempt-$rev").putExtra("commandRevision", rev), 0, 1)
-            assertTrue(field("measurementReady").getBoolean(service))
+            loop.idleFor(Duration.ofMillis(250)) // A command waits up to 200 ms for batched samples of the set before it.
+            assertFalse("$exerciseId waits for stillness", field("measurementReady").getBoolean(service))
             assertTrue(field("batchMotion").getBoolean(service))
             fun event(source: Sensor) = SensorEvent::class.java.getDeclaredConstructor(Int::class.javaPrimitiveType)
                 .apply { isAccessible = true }.newInstance(3).apply {
@@ -60,8 +61,11 @@ class PullUpLiveServiceTest {
             val acc = event(accelerometer)
             val gyro = event(gyroscope)
             val origin = SystemClock.elapsedRealtimeNanos()
-            for (s in samples) {
-                val elapsed = s.timestampNs - samples.first().timestampNs
+            val first = samples.first()
+            val preparation = List(65) { i -> first.copy(timestampNs = first.timestampNs - (65 - i) * 20_000_000L,
+                gyroscopeX = 0f, gyroscopeY = 0f, gyroscopeZ = 0f) }
+            for (s in preparation + samples) {
+                val elapsed = s.timestampNs - preparation.first().timestampNs
                 val ns = origin + elapsed
                 loop.idleFor(Duration.ofNanos((ns + latencyMs * 1_000_000L - SystemClock.elapsedRealtimeNanos()).coerceAtLeast(0)))
                 acc.timestamp = ns
@@ -75,17 +79,18 @@ class PullUpLiveServiceTest {
                 service.onSensorChanged(acc)
                 service.onSensorChanged(gyro)
                 loop.idle()
+                if (s == first) assertTrue(field("measurementReady").getBoolean(service))
                 if (counts.getInt(service) != cues.size) {
                     assertEquals(cues.size + 1, counts.getInt(service))
                     assertTrue("No vibration at $elapsed", vibrator.isVibrating)
-                    cues += SystemClock.elapsedRealtimeNanos() - origin
+                    cues += SystemClock.elapsedRealtimeNanos() - origin - 1_300_000_000L
                 }
             }
         } finally { controller.destroy() }
         return cues
     }
 
-    @Test fun startsInMotionAndBuzzesOnEachReturn() {
+    @Test fun startsAfterPreparationAndBuzzesOnEachReturn() {
         val samples = (0..330).map { i ->
             val phase = (i % 110) / 110.0
             val angle = .29 * sin(PI * phase).pow(2)
@@ -110,7 +115,8 @@ class PullUpLiveServiceTest {
         val cues = replay(doc.records.map { it.sample })
         dir.resolve("live-$index").writeText(cues.joinToString(" "))
         assertEquals(expected, cues.size)
-        val phone = PhoneRepAnalyzer.analyze(doc, "pull_up").events
+        val reference = checkNotNull(HangReference.from(List(60) { doc.records.first().sample }))
+        val phone = PhoneRepAnalyzer.analyze(doc, ExerciseTrackingProfiles.resolve("pull_up"), hangReference = reference).events
         assertEquals(expected, phone.size)
         phone.zip(cues).forEach { (event, ns) ->
             assertTrue(abs(event.endTimestampNs - doc.records.first().sample.timestampNs - ns) <= 2_000_000L)

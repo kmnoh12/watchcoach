@@ -443,6 +443,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private var startDirectionSnapshot = ""
     private var startDirectionStatus = "UNCONFIRMED"
     private var countingStartNs: Long? = null
+    private var hangReference: dev.kyungmin.watchcoach.core.HangReference? = null
     private var firstSideActiveMs = 0L
     private var firstSideActiveSinceMs: Long? = null
     private fun freezeFirstSideClock() {
@@ -1297,6 +1298,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             .put("firstSideActiveMs", firstSideActiveMs + (firstSideActiveSinceMs?.let { (android.os.SystemClock.elapsedRealtime() - it).coerceAtLeast(0) } ?: 0))
             .put("firstSideActiveSinceMs", firstSideActiveSinceMs ?: JSONObject.NULL)
             .put("countingStartNs", countingStartNs ?: JSONObject.NULL)
+            .put(dev.kyungmin.watchcoach.core.HangReference.KEY, hangReference?.encode())
             .put("tempoSettings", tempoSettings).put("tempoMuted", tempoMuted).put("tempoHint", tempoHint)
             .put("lastTempoAlertNs", lastTempoAlertNs)
             .put("activeInterrupted", activeInterrupted)
@@ -1408,6 +1410,27 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                     forearmRotationDetector?.beginCounting(); profiledMotionDetector?.beginCounting()
                 }
             }
+            if (!bootChanged && ownsWorkingSet && ProfiledMotionRepDetector.usesSwingReturn(trackingProfile)) {
+                hangReference = dev.kyungmin.watchcoach.core.HangReference.decode(
+                    state.optString(dev.kyungmin.watchcoach.core.HangReference.KEY))
+                hangReference?.let { reference ->
+                    measurementReady = true
+                    measurementArmed = true
+                    profiledMotionDetector?.beginCounting()
+                    if (countingResetAfterNs == 0L) profiledMotionDetector?.primeHang(reference)
+                    // Rebuild the partial cycle without replaying haptics or changing the saved count.
+                    if (!countingPaused && captureSampleCount > 0) {
+                        readCaptureChunks(captureSampleCount).forEach { chunk ->
+                            for (record in chunk.records) {
+                                if (record.sample.timestampNs > countingResetAfterNs &&
+                                    (countingStartNs == null || record.sample.timestampNs >= countingStartNs!!)) {
+                                    profiledMotionDetector?.add(dev.kyungmin.watchcoach.core.SensorRecordQuality.forCounting(record))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             tempoSettings = state.optString("tempoSettings")
             val tempo = tempoSettings.takeIf { it.isNotEmpty() }?.let(dev.kyungmin.watchcoach.core.WorkoutTempoSettingsCodec::decode)
             require(!ownsWorkingSet || tempo == null || tempo.exerciseId == dev.kyungmin.watchcoach.core.ExerciseMotionCatalog.normalizeExerciseId(exerciseId))
@@ -1498,6 +1521,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         captureBootCount = currentBoot
         countingResetAfterNs = 0L
         sensorClockNeedsCheck = false
+        if (hangReference != null) {
+            hangReference = null
+            configureTracking(dev.kyungmin.watchcoach.core.TrackingProfileSnapshot.encode(trackingProfile), forearmHandwardX)
+        }
         if (startDirectionSnapshot.isNotEmpty()) {
             startDirectionStatus = "WAITING"; countingStartNs = null
             measurementReady = false; measurementArmed = true
@@ -1913,6 +1940,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         sensorManager.getSensorList(Sensor.TYPE_ALL).isNotEmpty()
 
     private fun configureTracking(savedSnapshot: String? = null, savedHandwardX: Int? = null) {
+        hangReference = null
         forearmHandwardX = savedHandwardX ?: currentForearmHandwardX()
         setEndGate.reset(); postTargetGuard.reset()
         recoveryQuiet = null
@@ -1965,8 +1993,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         }
     }
 
-    /** Hang-return pull-ups learn the initial pose during motion. Keep explicit direction and calibration gates. */
-    private fun requiresStillStart() = automaticWorkout() && !ProfiledMotionRepDetector.usesHangReturn(trackingProfile)
+    private fun requiresStillStart() = automaticWorkout()
 
     private fun automaticWorkout() = dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId) == dev.kyungmin.watchcoach.core.CapturePurpose.WORKOUT &&
         trackingProfile.mode != TrackingMode.MANUAL_REQUIRED
@@ -2597,13 +2624,19 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         profiledMotionDetector?.let { detector ->
             detector.beginCounting()
             if (preparationPrimeSamples.isNotEmpty()) {
-                detector.prime(preparationPrimeSamples.toList())
+                if (ProfiledMotionRepDetector.usesSwingReturn(trackingProfile)) {
+                    hangReference = dev.kyungmin.watchcoach.core.HangReference.from(preparationPrimeSamples)
+                    hangReference?.let(detector::primeHang)
+                } else {
+                    detector.prime(preparationPrimeSamples.toList())
+                }
             }
         }
         preparationPrimeSamples.clear()
         if (firstSideActiveSinceMs == null) firstSideActiveSinceMs = android.os.SystemClock.elapsedRealtime()
         measurementReady = true
         measurementArmed = true
+        if (hangReference != null) check(checkpoint())
         vibrateReady()
     }
 
@@ -2941,6 +2974,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                     "startDirectionStatus" to startDirectionStatus,
                     "startDirectionSnapshot" to startDirectionSnapshot,
                     "countingStartNs" to countingStartNs?.toString().orEmpty(),
+                    dev.kyungmin.watchcoach.core.HangReference.KEY to hangReference?.encode().orEmpty(),
                     dev.kyungmin.watchcoach.core.CountingExclusion.PAYLOAD_KEY to dev.kyungmin.watchcoach.core.CountingExclusion.encode(
                         countingExclusions + listOfNotNull(countingExcludedAfterNs?.takeIf { it <= endNs }
                             ?.let { dev.kyungmin.watchcoach.core.CountingExclusion(it, endNs) })),
@@ -3215,6 +3249,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         patternShadowCommandId = ""; frozenShadow = null; shadowDetector = null; shadowUseConfirmed = false; shadowCount = 0; shadowInterrupted = false
         patternBinding = ""; patternWearing = ""; patternSelectionMode = ""; frozenActive = null; activeDetector = null; activeUseConfirmed = false; activeInterrupted = false
         startWristContext = ""; startWristDeviceId = ""
+        hangReference = null
         startDirectionSnapshot = ""; countingStartNs = null; startDirectionStatus = "UNCONFIRMED"
         tempoSettings = ""; tempoMuted = false; tempoHint = ""; lastTempoAlertNs = 0L
         tempoPolicy = dev.kyungmin.watchcoach.core.TempoFeedbackPolicy()
