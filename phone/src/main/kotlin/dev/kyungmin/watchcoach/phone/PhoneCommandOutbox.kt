@@ -11,7 +11,7 @@ internal enum class CommandAckResult { IGNORED, APPLIED, RETRY, RESYNC, BLOCKED,
 class PhoneCommandOutbox(private val context: Context) {
     private val prefs = context.getSharedPreferences("wear-command-outbox", Context.MODE_PRIVATE)
 
-    fun enqueue(payload: String): String = synchronized(lock) {
+    fun enqueue(payload: String): String = synchronized(WorkoutRuntimeLock.monitor) { synchronized(lock) {
         val f = WearSync.parse(payload)
         if (f.getOrNull(1) == "QUERY") return@synchronized payload
         val rich = if (f.firstOrNull() == "1") {
@@ -26,7 +26,7 @@ class PhoneCommandOutbox(private val context: Context) {
         val stamped = WorkoutLiveCount(context).decorateCommand(withWorkoutDisplay(rich))
         check(prefs.edit().putLong("revision", revision).putString("pending", stamped).remove("ackStatus").remove("deliveryBlocked").commit()) { "Failed to persist watch command" }
         stamped
-    }
+    } }
 
     private fun withWorkoutDisplay(fields: List<String>): String {
         val payload = fields.joinToString("|")
