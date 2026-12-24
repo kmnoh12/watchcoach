@@ -3697,7 +3697,7 @@ class MainActivity : ComponentActivity() {
         val exercise = routine.exercises.getOrNull(index)?.exercise ?: return
         if (activeWorkout?.routine === routine) {
             if (routine.exercises.size <= 1) return Toast.makeText(this, getString(R.string.routine_only_exercise), Toast.LENGTH_SHORT).show()
-            if (routine.exercises[index].sets.any { it.completed }) return Toast.makeText(this, getString(R.string.routine_completed_exercise_delete), Toast.LENGTH_SHORT).show()
+            if (routine.exercises[index].sets.any { it.completed || it.unilateral?.holdsRest == true }) return Toast.makeText(this, getString(R.string.routine_completed_exercise_delete), Toast.LENGTH_SHORT).show()
         }
         // No "are you sure": remove right away. The list itself shows it, so only a running workout offers to take it back.
         val removed = routine.exercises[index]
@@ -3784,7 +3784,7 @@ class MainActivity : ComponentActivity() {
     internal fun substituteRoutineExercise(routine: WorkoutRoutine, index: Int, replacement: ExerciseDefinition): Boolean {
         val previous = routine.exercises.getOrNull(index) ?: return false
         val running = activeWorkout?.takeIf { it.routine === routine }
-        if (running != null && previous.sets.any { it.completed }) {
+        if (running != null && previous.sets.any { it.completed || it.unilateral?.holdsRest == true }) {
             Toast.makeText(this, getString(R.string.routine_completed_exercise_replace), Toast.LENGTH_SHORT).show()
             return false
         }
