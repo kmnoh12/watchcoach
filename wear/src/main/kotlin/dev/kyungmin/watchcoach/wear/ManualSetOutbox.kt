@@ -30,6 +30,12 @@ class ManualSetOutbox(context: Context) {
 
     fun pending(): List<ManualSetCommand> = synchronized(lock) { read().filter { it.ack == null }.map { it.command } }
 
+    /** The count goes to the phone with the other sets done while it was away. */
+    fun remove(commandId: String): Boolean = synchronized(lock) {
+        val entries = read()
+        entries.none { it.command.commandId == commandId } || write(entries.filter { it.command.commandId != commandId })
+    }
+
     fun unresolved(): List<PendingManualSet> = synchronized(lock) {
         read().filter { it.ack?.status !in setOf(ManualSetStatus.APPLIED, ManualSetStatus.DUPLICATE) }
     }

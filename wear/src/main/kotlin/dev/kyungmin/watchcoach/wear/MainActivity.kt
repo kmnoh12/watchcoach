@@ -55,6 +55,7 @@ class MainActivity : Activity() {
             Build.MODEL.contains("sdk_gwear", ignoreCase = true)
 
     private var paired = false
+    private var goesOnAlone = false
     private var running = false
     private var resting = false
     /** A rest the phone paused: the rest screen stays, with its time frozen at [pausedRestRemainingMs]. */
@@ -239,6 +240,7 @@ class MainActivity : Activity() {
 
     private fun applyRuntimeState(intent: Intent) {
         paired = intent.getBooleanExtra("paired", paired)
+        goesOnAlone = intent.getBooleanExtra("goesOnAlone", false)
         running = intent.getBooleanExtra("running", running)
         restPaused = intent.getBooleanExtra("restPaused", false)
         pausedRestRemainingMs = intent.getLongExtra("pausedRestRemainingMs", 0L)
@@ -689,7 +691,7 @@ class MainActivity : Activity() {
      */
     private fun workoutPauseAction(): dev.kyungmin.watchcoach.core.WatchWorkoutAction? {
         if (pager.page != 0 || resting || restPaused || face.setTiming || otherSideShown || runtimePhase == SIDE_PHASE) return null
-        if (!paired || sessionId.isBlank() || setId.isBlank() || attemptId.isBlank() ||
+        if (!paired && !goesOnAlone || sessionId.isBlank() || setId.isBlank() || attemptId.isBlank() ||
             !workoutControls.supportsControls() || workoutControls.pending().isNotEmpty()) return null
         return when {
             paused -> dev.kyungmin.watchcoach.core.WatchWorkoutAction.WORKOUT_RESUME
@@ -1242,7 +1244,7 @@ class MainActivity : Activity() {
     private fun displayedCount(): Int? = WristCount(this).get(sessionId, setId, attemptId, if (notStarted()) 0 else reps) ?: getSharedPreferences("manual-count-drafts", MODE_PRIVATE).getString(draftKey(), null)?.toIntOrNull()
         ?: if (notStarted() || (manualRequired || sensorLost && reps == 0) && manualStatus.isBlank()) null else reps
 
-    private fun timedSetControls() = paired && !paused && !resting && sessionId.isNotBlank() &&
+    private fun timedSetControls() = (paired || goesOnAlone) && !paused && !resting && sessionId.isNotBlank() &&
         setId.isNotBlank() && attemptId.isNotBlank() && workoutControls.supportsControls() &&
         !workoutControls.pendingBlocksCompletion() && manualStatus !in setOf("PENDING", "CONFLICT", "STALE", "NO_SESSION", "REJECTED")
 

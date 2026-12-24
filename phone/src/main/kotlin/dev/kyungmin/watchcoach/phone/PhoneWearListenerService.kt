@@ -644,7 +644,12 @@ class PhoneWearListenerService : WearableListenerService() {
                     if (result.ack.status == dev.kyungmin.watchcoach.core.ManualSetStatus.APPLIED) PhoneWorkoutService.publishSessionChanged(this)
                 }
                 .onFailure { Log.e(EVENT_TAG, "manual set message retained without acknowledgement", it) }
+            WearSync.PATH_AWAY -> sessionController.receiveAway(payload, System.currentTimeMillis())
+                .onSuccess { if (it != null) PhoneWorkoutService.publishSessionChanged(this) }
+                .onFailure { Log.e(EVENT_TAG, "sets done away from the phone retained on the watch", it) }
+            WearSync.PATH_PLAN_ACK -> WatchPlanSender.held(this, WearSync.parse(payload).getOrNull(1).orEmpty())
             WearSync.PATH_RECONNECT -> {
+                WearSync.heldPlan(payload)?.let { WatchPlanSender.held(this, it) }
                 recoverCachedAssets()
                 sessionController.resync().onFailure { Log.e(EVENT_TAG, "watch resync failed", it) }
                 WatchWorkoutController(this) { outPath, value -> PhoneWorkoutService.send(this, outPath, value) }.sendOffer(System.currentTimeMillis())

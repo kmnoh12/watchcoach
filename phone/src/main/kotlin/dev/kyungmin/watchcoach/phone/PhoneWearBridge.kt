@@ -88,6 +88,14 @@ class PhoneWearBridge(
         compactSet = true,
     )
 
+    private val planSender = WatchPlanSender(context)
+
+    /** With the heartbeat: the coming sets, only when they changed, so the watch can go on if it loses this phone. */
+    fun sendPlanIfChanged() {
+        runCatching { planSender.due()?.let { dispatch(WearSync.PATH_PLAN, it) } }
+            .onFailure { Log.w("WatchCoachEvent", "workout plan for the watch deferred", it) }
+    }
+
     fun sendHeartbeat() {
         sendPath(WearSync.PATH_HEARTBEAT, heartbeatPayload())
         retryPendingCommand()
@@ -178,7 +186,7 @@ class PhoneWearBridge(
         while (true) {
             val message = synchronized(queueLock) {
                 val entry = pendingMessages.entries.minByOrNull {
-                    when (it.value.first) { WearSync.PATH_SET_ACK -> 0; WearSync.PATH_COMMAND -> 1; else -> 2 }
+                    when (it.value.first) { WearSync.PATH_SET_ACK, WearSync.PATH_AWAY_ACK -> 0; WearSync.PATH_COMMAND -> 1; else -> 2 }
                 }
                 if (entry == null || closed) { draining = false; return }
                 pendingMessages.remove(entry.key)
