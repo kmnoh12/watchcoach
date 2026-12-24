@@ -1621,8 +1621,8 @@
    "srcHash": "d91d0dc7"
   },
     "notif_workout_idle_text": {
-   "text": "最後のセットから10分経ちました。終了を押して保存してください。",
-   "srcHash": "090257e1"
+   "text": "最後のセットから10分経ちました。タップして保存してください。",
+   "srcHash": "caf5065d"
   },
   "notif_workout_idle_title": {
    "text": "ワークアウトを終えましたか？",

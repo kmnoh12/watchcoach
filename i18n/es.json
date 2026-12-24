@@ -1629,8 +1629,8 @@
    "srcHash": "d91d0dc7"
   },
     "notif_workout_idle_text": {
-   "text": "Han pasado 10 minutos desde tu última serie. Pulsa Finalizar para guardar.",
-   "srcHash": "090257e1"
+   "text": "Han pasado 10 minutos desde tu última serie. Toca para guardar.",
+   "srcHash": "caf5065d"
   },
   "notif_workout_idle_title": {
    "text": "¿Terminaste tu entrenamiento?",

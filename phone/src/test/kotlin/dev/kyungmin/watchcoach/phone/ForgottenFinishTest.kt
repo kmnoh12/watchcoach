@@ -51,7 +51,8 @@ class ForgottenFinishTest {
         assertEquals(AppLanguage.wrap(app).getString(R.string.notif_workout_idle_text),
             posted.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString())
         assertNotNull("the workout must not finish by itself", store.loadActive().getOrNull())
-        assertFalse("the service stays with the open workout", shadowOf(service).isStoppedBySelf)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(3))
+        assertTrue("nothing is left for the service to do", shadowOf(service).isStoppedBySelf)
 
         // Swiping the reminder away does not make the same idle period remind again.
         manager.cancel(WorkoutIdleReminder.REMINDER_ID)

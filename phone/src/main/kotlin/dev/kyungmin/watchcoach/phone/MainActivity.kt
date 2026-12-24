@@ -628,7 +628,8 @@ class MainActivity : ComponentActivity() {
         activeWorkout?.let { workout ->
             lastCompletedLiveKey = workout.lastCompletedSetKey
             if (!screenRestored) {
-                showActiveWorkout(forceRebuild = true)
+                if (workout.exerciseIndex >= workout.routine.exercises.size) finishWorkout()
+                else showActiveWorkout(forceRebuild = true)
             }
             sendWear(
                 WearSync.PATH_COMMAND,
@@ -639,19 +640,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (openReminderWorkoutIfRequested(intent)) return
-        showRequestedWorkoutResult(intent)
-    }
-
-    private fun openReminderWorkoutIfRequested(intent: Intent?): Boolean {
-        if (intent?.getBooleanExtra(WorkoutIdleReminder.EXTRA_OPEN_ACTIVE_WORKOUT, false) != true) return false
-        intent.removeExtra(WorkoutIdleReminder.EXTRA_OPEN_ACTIVE_WORKOUT)
-        refreshActiveSession()
-        activeWorkout?.let { workout ->
-            WorkoutIdleReminder.markOpenedFromReminder(this, workout.sessionId)
-            showActiveWorkout(forceRebuild = true)
+        // onResume follows and closes a workout with no set left; with sets still open the reminder shows the workout.
+        if (intent.getBooleanExtra(WorkoutIdleReminder.EXTRA_OPEN_ACTIVE_WORKOUT, false)) {
+            refreshActiveSession()
+            if (activeWorkout != null) showActiveWorkout(forceRebuild = true)
+            return
         }
-        return true
+        showRequestedWorkoutResult(intent)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -700,13 +695,7 @@ class MainActivity : ComponentActivity() {
             persistLastWorkoutResult(result)
         }
         refreshVisibleWorkoutResult()
-        val openedFromReminder = intent?.getBooleanExtra(WorkoutIdleReminder.EXTRA_OPEN_ACTIVE_WORKOUT, false) == true
-        if (openedFromReminder) intent?.removeExtra(WorkoutIdleReminder.EXTRA_OPEN_ACTIVE_WORKOUT)
         refreshActiveSession()
-        if (openedFromReminder) activeWorkout?.let { workout ->
-            WorkoutIdleReminder.markOpenedFromReminder(this, workout.sessionId)
-            showActiveWorkout(forceRebuild = true)
-        }
         updateWearConnectionStatus()
         WatchOverviewPublisher.publish(this)
     }
@@ -822,7 +811,6 @@ class MainActivity : ComponentActivity() {
         if (activeWorkout == null) previewWorkout = null
         currentTab = RootTab.HOME
         currentScreen = Screen.ROOT
-        updateKeepScreenOn()
 
         val running = activeWorkout
         val runningUi = running?.let { workout ->
@@ -1926,6 +1914,11 @@ class MainActivity : ComponentActivity() {
     private fun showActiveWorkout(preview: ActiveWorkout? = null, forceRebuild: Boolean = false) {
         if (preview != null) previewWorkout = preview
         val workout = activeWorkout ?: previewWorkout ?: return showHome()
+        if (workout.exerciseIndex >= workout.routine.exercises.size) {
+            // Its last rest ran out while another screen was up: opening it closes it.
+            if (activeWorkout === workout) finishWorkout()
+            return
+        }
         val reuse = currentScreen == Screen.ACTIVE &&
             workoutComposeView?.parent === root &&
             workoutComposeWorkout === workout
@@ -1964,7 +1957,6 @@ class MainActivity : ComponentActivity() {
             updateWearConnectionStatus()
         }
         val isPreview = activeWorkout == null
-        updateKeepScreenOn()
         if (isPreview || ticker != null) return
         ticker = object : Runnable {
             override fun run() {
@@ -1992,14 +1984,6 @@ class MainActivity : ComponentActivity() {
         }.also { handler.post(it) }
     }
 
-    private fun updateKeepScreenOn() {
-        val workout = activeWorkout
-        val keep = workout != null && currentScreen == Screen.ACTIVE &&
-            !WorkoutIdleReminder.isNotified(this, workout.sessionId)
-        if (keep) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-    }
-
     private fun bumpWorkoutUi() {
         workoutVersion.intValue++
     }
@@ -2016,6 +2000,10 @@ class MainActivity : ComponentActivity() {
         }
         if (activeWorkout === workout) {
             if (!persistActiveWorkout(workout)) return false
+            if (workout.exerciseIndex >= workout.routine.exercises.size) {
+                finishWorkout()
+                return true
+            }
             syncWorkingSet(workout)
         } else {
             finishWorkoutEdit(workout, true)
@@ -2117,6 +2105,11 @@ class MainActivity : ComponentActivity() {
         workout.analyses.putAll(SetAnalysisStore(this).loadForSession(workout.sessionId))
         lastCompletedLiveKey = snapshot.lastCompletedSetKey
         askOtherSide(snapshot)
+        if ((snapshot.exerciseIndex >= workout.routine.exercises.size || noSetLeft(snapshot)) &&
+            (currentScreen in setOf(Screen.ACTIVE, Screen.REST) || currentScreen == Screen.ROOT && currentTab == RootTab.HOME)) {
+            finishWorkout()
+            return
+        }
         if (currentScreen == Screen.ACTIVE || currentScreen == Screen.REST) showActiveWorkout()
         else if (currentScreen == Screen.ROUTINE && selectedRoutine?.id == workout.routine.id) {
             showRoutine(workout.routine, active = workout)
@@ -2423,8 +2416,7 @@ class MainActivity : ComponentActivity() {
             startedAtMs = workout.startedAtMs,
             totalPausedMs = workout.totalPausedMs,
             pausedSinceMs = workout.pausedSinceMs,
-            exerciseIndex = (workout.restingPageIndex ?: workout.exerciseIndex)
-                .coerceIn(0, (workout.routine.exercises.size - 1).coerceAtLeast(0)),
+            exerciseIndex = workout.restingPageIndex ?: workout.exerciseIndex,
             setClockEndAtMs = clockRemaining?.takeIf { clockSnapshot?.paused == false }?.plus(clockNow),
             pausedSetClockMs = clockRemaining?.takeIf { clockSnapshot?.paused == true },
             holdElapsedMs = clockSnapshot?.let { dev.kyungmin.watchcoach.core.SetClock.holdElapsedMs(it, clockNow) },
@@ -3104,6 +3096,10 @@ class MainActivity : ComponentActivity() {
                 val updated = bulkCompleted(current, asked, counts)
                 if (!sessionStore.saveActive(updated)) { refreshActiveSession(); return@ManualCountSheet }
                 applySnapshotToWorkout(workout, updated)
+                if (noSetLeft(updated)) {
+                    finishWorkout()
+                    return@ManualCountSheet
+                }
                 resyncActiveWorkoutToWatch(workout)
                 bumpWorkoutUi()
             }
@@ -3543,7 +3539,6 @@ class MainActivity : ComponentActivity() {
         activeRestEndAtMs = 0L
         pausedRestRemainingMs = 0L
         restCueTracker.reset()
-        updateKeepScreenOn()
         carryChoiceSessionId = completedWorkout?.sessionId   // the switch is offered only on this fresh result
         showWorkoutResult(lastWorkoutResult)
     }

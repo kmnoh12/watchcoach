@@ -215,7 +215,9 @@ class PhoneWorkoutService : Service() {
         if (CalibrationCaptureStore(this).active().getOrElse { return true } != null) return true
         val snapshot = sessionStore.loadActive().getOrElse { return true } ?: return false
         LocalExitDiagnostics.workoutPhase(snapshot.phase.name)
-        return true
+        // With every set done the service stays only until the forgotten-finish reminder is out.
+        return WorkoutSessionReducer.nextPendingSet(snapshot) != null || snapshot.phase == WorkoutPhase.RESTING || snapshot.paused ||
+            !WorkoutIdleReminder.isNotified(this, snapshot.sessionId)
     }
 
     private fun stopIfIdle(nowMs: Long): Boolean {

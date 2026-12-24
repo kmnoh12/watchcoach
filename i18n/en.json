@@ -1629,8 +1629,8 @@
    "srcHash": "d91d0dc7"
   },
     "notif_workout_idle_text": {
-   "text": "10 minutes have passed since your last set. Press Finish to save.",
-   "srcHash": "090257e1"
+   "text": "10 minutes have passed since your last set. Tap to save.",
+   "srcHash": "caf5065d"
   },
   "notif_workout_idle_title": {
    "text": "Finished your workout?",

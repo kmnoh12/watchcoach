@@ -46,11 +46,6 @@ internal object WorkoutIdleReminder {
         if (hadReminder) cancelNotification(context)
     }
 
-    /** Opening the workout from the reminder counts as the user responding. */
-    fun markOpenedFromReminder(context: Context, sessionId: String, atElapsedMs: Long = SystemClock.elapsedRealtime()) {
-        markActivity(context, sessionId, atElapsedMs)
-    }
-
     fun isNotified(context: Context, sessionId: String): Boolean {
         val prefs = prefs(context)
         return prefs.getString(KEY_SESSION, null) == sessionId && prefs.getBoolean(KEY_NOTIFIED, false)

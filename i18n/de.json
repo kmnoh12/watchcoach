@@ -1629,8 +1629,8 @@
    "srcHash": "d91d0dc7"
   },
     "notif_workout_idle_text": {
-   "text": "Seit dem letzten Satz sind 10 Minuten vergangen. Tippe auf Beenden, um zu speichern.",
-   "srcHash": "090257e1"
+   "text": "Seit dem letzten Satz sind 10 Minuten vergangen. Zum Speichern tippen.",
+   "srcHash": "caf5065d"
   },
   "notif_workout_idle_title": {
    "text": "Training beendet?",
