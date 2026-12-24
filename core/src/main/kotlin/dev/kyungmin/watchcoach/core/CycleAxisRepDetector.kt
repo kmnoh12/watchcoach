@@ -45,6 +45,8 @@ class CycleAxisRepDetector(
     /**
      * V30: the quiet after the last rep is read again once the hand moves (putting the dumbbells away), which could place a
      * rep in the stillness right after the last one, reported 7-10 s late. A peak found late has to show the set's own swing.
+     * V33 (machine and cable raises, straight-arm pulldown) only drops a late peak when the wrist has rested since: seconds
+     * into a rest the end of the last swing was read as one more rep.
      */
     private val validateLatePeak: Boolean = false,
 ) {
@@ -266,6 +268,14 @@ class CycleAxisRepDetector(
                         return recovered.removeFirst()
                     }
                 }
+            } else if (validateLatePeak && prevPeak != null && nowNs - selectedPeakNs > LATE_REPORT_NS) {
+                // Reps slower than MAX_PERIOD_INTERVAL_NS teach no rhythm.
+                val period = if (consensusIntervals.size >= 3) consensusIntervals.sorted()[consensusIntervals.size / 2] else MAX_PERIOD_INTERVAL_NS
+                val kernel = phases[matched[matched.size / 2].first]
+                // Reps with a short stop are found 1.0-1.1 s late; a rest is more than a second without a swing once this one is over.
+                val swingEndNs = selectedPeakNs + period / 2
+                val rested = nowNs - swingEndNs >= LATE_REPORT_NS && kernel.stillSince(swingEndNs)
+                if (rested) continue
             }
             val startNs = prevPeak ?: selected.event.startTimestampNs
             val durationMs = ((selectedPeakNs - startNs) / 1_000_000L).coerceAtLeast(0L)
@@ -448,6 +458,15 @@ class CycleAxisRepDetector(
         val size = v.sumOf { it * it }
         val along = (0..2).sumOf { reference[it] * v[it] }
         return size >= 0.25 * power && along * along >= 0.67 * power * size
+    }
+
+    /** No swing after [from]: only the analysis window moved on, so a peak found now is not news from the wrist. */
+    private fun stillSince(from: Long): Boolean {
+        for (i in count - 1 downTo 0) {
+            if (times[i] <= from) break
+            if ((0..2).sumOf { gyro[it].data[i] * gyro[it].data[i] } >= GYRO_AMPLITUDE_FLOOR * GYRO_AMPLITUDE_FLOOR) return false
+        }
+        return true
     }
 
     private fun repeatsRaise(previous: Long, peak: Long, period: Long): Boolean {

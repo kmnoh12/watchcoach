@@ -14,6 +14,10 @@ object DetectorCompatibility {
     internal class Change(val name: String, val id: String, val replaces: String, val exercises: Set<String>)
 
     internal val CHANGES = listOf(
+        Change("late-cycle-peak", "cycle-axis-return-family-v33", "cycle-axis-return-family-v15",
+            setOf("machine_lateral_raise", "one_arm_cable_lateral")),
+        Change("late-pulldown-peak", "cycle-axis-return-family-v33", "cycle-axis-return-family-v17",
+            setOf("straight_arm_pulldown")),
         Change("turned-grip-raise", "cycle-axis-return-family-v32", "cycle-axis-return-family-v30",
             setOf("dumbbell_lateral_raise")),
         Change("chest-press-push-first", "press-return-family-v10", "press-return-family-v8",

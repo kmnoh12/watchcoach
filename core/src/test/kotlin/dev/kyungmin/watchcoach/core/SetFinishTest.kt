@@ -58,7 +58,7 @@ class SetFinishTest {
                     SetEndGate.waitNs(reps, target, 3_000_000_000L), detector.setEndMotionNs(reps >= target)))
                 return Result(reps, (s.timestampNs - samples.first().timestampNs) / 1e9)
             val event = detector.add(s) ?: continue
-            if (VerticalRepAmplitude.accepts(event) && gate.rep(event.endTimestampNs)) reps++
+            if ((profile.family != MotionFamily.VERTICAL_PRESS_RETURN || VerticalRepAmplitude.accepts(event)) && gate.rep(event.endTimestampNs)) reps++
         }
         return Result(reps, null)
     }
@@ -145,6 +145,21 @@ class SetFinishTest {
             // Two reps still owed: the same landing keeps the set open as long as before.
             val owed = run(id, null, 10, motion.samples)
             assertTrue((owed.endS ?: 99.0) - stopped > 5.5, "$id pace $pace: closed ${owed.endS?.minus(stopped)} s into a rest before the target")
+        }
+    }
+
+    /** Recorded straight-arm pulldowns and raises of 2026-10-24..12-19: five or more seconds into the rest one more rep came. */
+    @Test fun restingAfterTheLastSwingAddsNoRep() {
+        for (id in listOf("machine_lateral_raise", "one_arm_cable_lateral", "straight_arm_pulldown")) for (wrist in listOf(1, -1)) {
+            fun set(rest: Double) = Motion(wrist, 1.0).apply {
+                fun turn(degrees: Double, seconds: Double) = stroke(seconds, 0.0, Math.toRadians(degrees) * PI / 2 / seconds)
+                still(1.5); repeat(10) { turn(80.0, 1.33); still(.8); turn(-80.0, 2.67) }; still(rest)
+            }.samples
+            // Two reps still owed, so the set waits 7 s.
+            val before = if (id == "straight_arm_pulldown") "cycle-axis-return-family-v17" else "cycle-axis-return-family-v15"
+            println("rest after last swing $id $wrist before=${run(id, before, 12, set(16.0)).reps}")
+            assertEquals(10, run(id, null, 12, set(16.0)).reps, "$id wrist $wrist")
+            assertEquals(10, run(id, null, 12, set(1.5)).reps, "$id wrist $wrist, before the rest")
         }
     }
 
