@@ -244,6 +244,7 @@ function showMismatch(detail) {
   stage.append(note);
 }
 addEventListener("resize", resize);
+renderer.domElement.addEventListener("webglcontextrestored", () => requestAnimationFrame(resize));
 load().catch(error => {
   console.error(error);
   window.viewerStartup.failed();
