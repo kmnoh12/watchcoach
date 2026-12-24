@@ -172,3 +172,18 @@ internal class RoutineLibraryStore(
     private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
     private companion object { val lock = Any() }
 }
+
+/** Refreshes the saved routine's last-done day when a workout closes outside the Activity (for example, swiped away). */
+internal fun markRoutinePerformed(context: Context, routineId: String, startedAtMs: Long) {
+    if (routineId.isBlank()) return
+    val store = RoutineLibraryStore(context)
+    val loaded = store.load().getOrElse { return }
+    if ((loaded?.routines ?: WorkoutData.defaultRoutines()).none { it.id == routineId }) return
+    val performedDay = java.time.Instant.ofEpochMilli(startedAtMs)
+        .atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()
+    store.saveEdited { library ->
+        library.copy(routines = library.routines.map { routine ->
+            if (routine.id == routineId) routine.copy(lastPerformedEpochDay = performedDay) else routine
+        })
+    }.onFailure { android.util.Log.w("WatchCoachEvent", "routine last day update failed", it) }
+}

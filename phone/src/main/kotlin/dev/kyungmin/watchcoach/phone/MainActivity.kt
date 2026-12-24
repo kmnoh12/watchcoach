@@ -278,6 +278,7 @@ class MainActivity : ComponentActivity() {
     private val workoutVersion = mutableIntStateOf(0)
     private var removedPlanSet: Pair<String, PhonePlanEdit.RestoreSet>? = null
     private var lastRemovedSet: Triple<RoutineExercise, Int, PlannedSet>? = null
+    private var finishAfterDeleteTask: Runnable? = null
     private val restCueTracker = PhoneRestCueTracker()
     private val restTone by lazy { android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 80) }
     private val wearReceiver = object : BroadcastReceiver() {
@@ -721,6 +722,7 @@ class MainActivity : ComponentActivity() {
         detailViewer = null
         calibrationSaveTimeoutTask?.let(handler::removeCallbacks)
         calibrationSaveTimeoutTask = null
+        cancelFinishAfterDeletedSet()
         super.onDestroy()
     }
 
@@ -2096,7 +2098,7 @@ class MainActivity : ComponentActivity() {
         workout.analyses.putAll(SetAnalysisStore(this).loadForSession(workout.sessionId))
         lastCompletedLiveKey = snapshot.lastCompletedSetKey
         askOtherSide(snapshot)
-        if (snapshot.exerciseIndex >= workout.routine.exercises.size &&
+        if ((snapshot.exerciseIndex >= workout.routine.exercises.size || noSetLeft(snapshot)) &&
             (currentScreen in setOf(Screen.ACTIVE, Screen.REST) || currentScreen == Screen.ROOT && currentTab == RootTab.HOME)) {
             finishWorkout()
             return
@@ -2612,6 +2614,33 @@ class MainActivity : ComponentActivity() {
         return true
     }
 
+    /** No set is left open and no rest keeps the session alive. */
+    private fun noSetLeft(snapshot: WorkoutSnapshot): Boolean =
+        WorkoutSessionReducer.nextPendingSet(snapshot) == null &&
+            snapshot.plannedSets.any { it.completed } &&
+            snapshot.restEndAtMs <= 0L && snapshot.pausedRestRemainingMs <= 0L
+
+    /**
+     * The undo bar keeps an emptied workout open for a moment. Once it expires with no set restored,
+     * the shared refresh path finishes and records the session.
+     */
+    private fun scheduleFinishAfterDeletedSet(sessionId: String) {
+        cancelFinishAfterDeletedSet()
+        val task = Runnable {
+            finishAfterDeleteTask = null
+            if (activeWorkout?.sessionId != sessionId) return@Runnable
+            val current = sessionStore.loadActive().getOrNull() ?: return@Runnable
+            if (noSetLeft(current)) refreshActiveSession()
+        }
+        finishAfterDeleteTask = task
+        handler.postDelayed(task, FINISH_AFTER_DELETE_MS)
+    }
+
+    private fun cancelFinishAfterDeletedSet() {
+        finishAfterDeleteTask?.let(handler::removeCallbacks)
+        finishAfterDeleteTask = null
+    }
+
     private val workoutActions = object : WorkoutActions {
         private fun workout() = activeWorkout ?: previewWorkout
         private fun exercise(index: Int) = workout()?.routine?.exercises?.getOrNull(index)
@@ -2795,6 +2824,8 @@ class MainActivity : ComponentActivity() {
                     removedPlanSet = workout.sessionId to removed
                     lastRemovedSet = null
                     offerSetUndo(removedLabel)
+                    val saved = SessionStore(this@MainActivity).loadActive().getOrNull()
+                    if (saved != null && noSetLeft(saved)) scheduleFinishAfterDeletedSet(workout.sessionId)
                 }
                 return
             }
@@ -2818,7 +2849,10 @@ class MainActivity : ComponentActivity() {
             val active = activeWorkout
             val removed = removedPlanSet
             if (active != null && removed?.first == active.sessionId) {
-                if (editActivePlan(active, removed.second)) removedPlanSet = null
+                if (editActivePlan(active, removed.second)) {
+                    removedPlanSet = null
+                    cancelFinishAfterDeletedSet()
+                }
                 return
             }
             val (routineExercise, index, set) = lastRemovedSet ?: return
@@ -3049,6 +3083,10 @@ class MainActivity : ComponentActivity() {
                 val updated = bulkCompleted(current, asked, counts)
                 if (!sessionStore.saveActive(updated)) { refreshActiveSession(); return@ManualCountSheet }
                 applySnapshotToWorkout(workout, updated)
+                if (noSetLeft(updated)) {
+                    finishWorkout()
+                    return@ManualCountSheet
+                }
                 resyncActiveWorkoutToWatch(workout)
                 bumpWorkoutUi()
             }
@@ -4573,5 +4611,7 @@ class MainActivity : ComponentActivity() {
         private const val WATCH_PANEL_CONNECTION = "watch-panel-connection"
         private const val WATCH_PANEL_TELEMETRY = "watch-panel-telemetry"
         private const val CALIBRATION_SAVE_TIMEOUT_MS = 20_000L
+        /** Covers the undo notice's visible time and grace before an emptied workout closes. */
+        private const val FINISH_AFTER_DELETE_MS = 2_500L
     }
 }
