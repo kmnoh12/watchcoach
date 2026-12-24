@@ -38,6 +38,12 @@ object WearSync {
     const val PATH_HEARTBEAT = "/watchcoach/heartbeat"
     const val PATH_WATCH_UI_READY = "/watchcoach/watch-ui-ready"
     const val PATH_COMPLETE = "/watchcoach/complete"
+    /** The coming sets, so the watch can go on alone ([WatchPlan]); an older watch ignores it. */
+    const val PATH_PLAN = "/watchcoach/plan"
+    const val PATH_PLAN_ACK = "/watchcoach/plan/ack"
+    /** What the watch did alone ([AwayReport]); only sent to a phone that sent a plan. */
+    const val PATH_AWAY = "/watchcoach/away"
+    const val PATH_AWAY_ACK = "/watchcoach/away/ack"
     const val KEY_PAYLOAD = "payload"
     const val KEY_SESSION = "session"
     const val COMPACT_SET_V1 = "COMPACT_SET_V1"
@@ -284,6 +290,17 @@ object WearSync {
         return WeightUnit.fromLabel(units?.getOrNull(0)) to WeightUnit.fromLabel(units?.getOrNull(1))
     }
 
+    /** The command for where [snapshot] stands. The phone sends it, and a watch out of reach gives itself the same one. */
+    fun workoutCommand(snapshot: WorkoutSnapshot, type: String, restSeconds: Int?, nowMs: Long, manualAutoFinish: Boolean = true): String {
+        val target = WorkoutSessionReducer.nextPendingSet(snapshot)
+        if (target == null && type == "SET") return complete(snapshot, mayGoOn = true)
+        return withSetClock(withUnilateral(withRestVersion(richCommand(type, snapshot.sessionId, target?.exerciseId.orEmpty(),
+            target?.exerciseName?.ifBlank { target.exerciseId } ?: "운동 완료", target?.setIndex ?: 0,
+            target?.targetReps ?: 1, target?.weightKg, restSeconds ?: target?.let { Supersets.restSeconds(snapshot, it) } ?: 0,
+            snapshot.restEndAtMs, target?.setId.orEmpty(), target?.attemptId.orEmpty()), snapshot.restRev, snapshot.watchRestSeq), target?.unilateral),
+            snapshot, nowMs, manualAutoFinish)
+    }
+
     fun hello(device: String): String = listOf("1", device, System.currentTimeMillis()).joinToString("|")
 
     /**
@@ -334,7 +351,11 @@ object WearSync {
             fields.getOrNull(6) == COMPACT_SET_V1
     }
 
-    fun watchUiReady(sessionId: String = ""): String = listOf("1", sessionId, System.currentTimeMillis()).joinToString("|")
+    /** [plan]: the fingerprint of the plan this watch holds, empty for none; null when it does not say. */
+    fun watchUiReady(sessionId: String = "", plan: String? = null): String =
+        (listOf("1", sessionId, System.currentTimeMillis()) + listOfNotNull(plan?.let { "plan=$it" })).joinToString("|")
+
+    fun heldPlan(ready: String): String? = parse(ready).getOrNull(3)?.takeIf { it.startsWith("plan=") }?.removePrefix("plan=")
 
     fun completion(
         sessionId: String,

@@ -161,7 +161,7 @@ class PhoneWorkoutService : Service() {
         val tick = object : Runnable {
             override fun run() {
                 if (stopIfIdle(SystemClock.elapsedRealtime())) return
-                if (hasActiveRuntime()) wearBridge.sendHeartbeat() else wearBridge.retryPendingCommand()
+                if (hasActiveRuntime()) { wearBridge.sendHeartbeat(); wearBridge.sendPlanIfChanged() } else wearBridge.retryPendingCommand()
                 handler.postDelayed(this, HEARTBEAT_INTERVAL_MS)
             }
         }

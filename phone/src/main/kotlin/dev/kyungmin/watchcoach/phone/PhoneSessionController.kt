@@ -235,6 +235,32 @@ class PhoneSessionController(private val store: SessionStore, private val send: 
         result
     }
 
+    /**
+     * What the watch did while this phone was out of reach, in one piece: the sets are stored in order, then the watch hears
+     * where the workout stands now. After the finish they go into the record like any other late count.
+     */
+    fun receiveAway(payload: String, nowMs: Long): Result<WorkoutSnapshot?> = runCatching {
+        val report = AwayReport.decode(payload)
+        fun answer(here: Boolean) = send(WearSync.PATH_AWAY_ACK, AwayAck(report.sessionId, report.seq, here).encode())
+        if (store.isSessionClosed(report.sessionId)) {
+            report.entries.forEachIndexed { index, done ->
+                if (done !is AwayEntry.Done) return@forEachIndexed
+                val typed = report.entries.drop(index + 1).filterIsInstance<AwayEntry.Edit>()
+                    .lastOrNull { it.previous && it.setId == done.setId && it.reps != null }?.reps
+                val source = if (typed != null) SetRepSource.MANUAL else done.source ?: SetRepSource.WATCH
+                val added = store.addToFinished(SetCompletionEvent(report.sessionId, done.exerciseId, done.setIndex, typed ?: done.reps ?: 0, 0, 0,
+                    source, done.setId, done.attemptId, completedAtMs = done.atMs), done.atMs.takeIf { source != SetRepSource.MANUAL })
+                if (!added) Log.w("WatchCoachEvent", "set done away not added to the finished workout set=${done.setId}")
+            }
+            answer(true)
+            return@runCatching null
+        }
+        val applied = store.applyAway(report, nowMs).getOrThrow()
+        answer(applied?.second ?: true) // A workout this phone does not have: answered, so the watch stops resending it.
+        if (applied != null) resync().getOrThrow()
+        applied?.first
+    }
+
     /** UI calls this with the visible set identity. No views, timers or automatic side transitions here. */
     fun unilateralAction(sessionId: String, setId: String, attemptId: String, action: UnilateralAction,
                          nowMs: Long, otherReps: Int? = null, commandId: String = java.util.UUID.randomUUID().toString()): Result<WatchWorkoutApplication> = runCatching {
@@ -297,13 +323,7 @@ class PhoneSessionController(private val store: SessionStore, private val send: 
     }
 
     companion object {
-        fun command(snapshot: WorkoutSnapshot, type: String, restSeconds: Int? = null): String {
-            val target = WorkoutSessionReducer.nextPendingSet(snapshot)
-            if (target == null && type == "SET") return WearSync.complete(snapshot, mayGoOn = true)
-            return WearSync.withSetClock(WearSync.withUnilateral(WearSync.withRestVersion(WearSync.richCommand(type, snapshot.sessionId, target?.exerciseId.orEmpty(),
-                target?.exerciseName?.ifBlank { target.exerciseId } ?: "운동 완료", target?.setIndex ?: 0,
-                target?.targetReps ?: 1, target?.weightKg, restSeconds ?: target?.let { Supersets.restSeconds(snapshot, it) } ?: 0,
-                snapshot.restEndAtMs, target?.setId.orEmpty(), target?.attemptId.orEmpty()), snapshot.restRev, snapshot.watchRestSeq), target?.unilateral), snapshot, System.currentTimeMillis())
-        }
+        fun command(snapshot: WorkoutSnapshot, type: String, restSeconds: Int? = null): String =
+            WearSync.workoutCommand(snapshot, type, restSeconds, System.currentTimeMillis())
     }
 }

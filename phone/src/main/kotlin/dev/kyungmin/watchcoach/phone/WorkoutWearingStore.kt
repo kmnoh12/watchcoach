@@ -98,7 +98,8 @@ class WorkoutWearingStore(private val context: Context) {
         }
     }
 
-    fun bind(payload: String): Result<String> = synchronized(lock) {
+    /** [freeze] false only tells what the attempt would get; its binding is still open to a change of settings. */
+    fun bind(payload: String, freeze: Boolean = true): Result<String> = synchronized(lock) {
         runCatching {
             val fields = WearSync.parse(payload)
             if (fields.firstOrNull() != "2" || fields.getOrNull(1) !in setOf("START", "SET", "SYNC")) return@runCatching payload
@@ -132,7 +133,7 @@ class WorkoutWearingStore(private val context: Context) {
                     .put("startDirectionSnapshot", direction?.let(StartDirectionRuntimeCodec::encode).orEmpty())
                     .put("tempoSettings", if (ExerciseTrackingProfiles.resolve(normalized).mode == TrackingMode.MANUAL_REQUIRED) "" else
                         WorkoutTempoSettingsCodec.encode(WorkoutTempoSettingsStore(context).load(normalized).getOrDefault(WorkoutTempoSettings(normalized)))))
-                check(prefs.edit().putString(sessionKey(session), json.toString()).commit()) { "Could not freeze the set binding" }
+                if (freeze) check(prefs.edit().putString(sessionKey(session), json.toString()).commit()) { "Could not freeze the set binding" }
             }
             val frozen = bindings.getJSONObject(identity)
             val encoded = frozen.getString("binding")

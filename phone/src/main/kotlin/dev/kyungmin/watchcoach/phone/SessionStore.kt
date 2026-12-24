@@ -382,6 +382,113 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
         }
     }
 
+    /** Changes with every saved step of the workout. */
+    fun revision(): Long = prefs.getLong(KEY_REVISION, 0)
+
+    /**
+     * Everything the watch did out of reach, in one commit: each entry once, in order, then the phone goes to where the watch
+     * is. What was done by hand here stands, and so does another next set chosen here. Second: whether both are at the
+     * same set now. Null without this workout.
+     */
+    fun applyAway(report: AwayReport, nowMs: Long): Result<Pair<WorkoutSnapshot, Boolean>?> = synchronized(lock) {
+        runCatching {
+            val before = read()?.takeIf { it.sessionId == report.sessionId } ?: return@runCatching null
+            fun receipts(key: String) = JSONArray(prefs.getString(key, "[]")!!).let { rows -> List(rows.length(), rows::getJSONObject) }
+            val typed = receipts(KEY_MANUAL_RECEIPTS).map { it.getString("id") }.toSet()
+            // Only what was carried out here: a refused tap that then ended a set on the watch still brings its count.
+            val tapped = receipts(KEY_WATCH_CONTROLS).associate { it.getString("id") to (WatchWorkoutControlAck.decode(it.getString("ack")).status == WatchWorkoutControlStatus.APPLIED) }
+            val fresh = report.entries.filter {
+                !hasCompletionReceipt(report.sessionId, it.id) && it.id !in typed && (if (it is AwayEntry.Done) tapped[it.id] != true else it.id !in tapped)
+            }
+            var current = fresh.fold(before) { snapshot, entry -> when (entry) {
+                is AwayEntry.Done -> withAwaySet(snapshot, entry)
+                is AwayEntry.Edit -> withAwayEdit(snapshot, entry, nowMs)
+            } }
+            val (session, seq) = prefs.getString(KEY_AWAY, null)?.split(',')?.takeIf { it.size == 2 } ?: listOf("", "0")
+            val newer = session != report.sessionId || report.seq > (seq.toLongOrNull() ?: 0)
+            // A repeated report tells of a moment that is over.
+            if (newer) current = atWatchPosition(current, report, nowMs, moved = fresh.any { it is AwayEntry.Done })
+            if (newer || fresh.isNotEmpty()) check(commit(current, awayIds = fresh.map { it.id }, awaySeq = report.seq.takeIf { newer })) { "Failed to save the sets done away" }
+            val saved = requireNotNull(read())
+            val next = WorkoutSessionReducer.nextPendingSet(saved)
+            saved to (next?.setId.orEmpty() == report.setId && next?.attemptId.orEmpty() == report.attemptId)
+        }
+    }
+
+    private fun withAwaySet(current: WorkoutSnapshot, entry: AwayEntry.Done): WorkoutSnapshot {
+        // By set, not attempt: leaving the set here meanwhile gave it a new attempt, but it was still done.
+        val set = current.plannedSets.singleOrNull { it.setId == entry.setId && it.exerciseId == entry.exerciseId }
+        if (set == null) {
+            android.util.Log.w("WatchCoachEvent", "set done away was removed on the phone set=${entry.setId} reps=${entry.reps}")
+            return current
+        }
+        // Only a set nobody counted here (its timer closed it) takes the watch's count afterwards.
+        if (set.completed && (SetClock.isHold(set) || set.performedReps != null && set.repSource != SetRepSource.ESTIMATED ||
+                entry.reps == null || entry.source == SetRepSource.ESTIMATED)) return current
+        val typedArm = set.unilateral?.takeIf { it.holdsRest && it.watchRepSource == SetRepSource.MANUAL && entry.source != SetRepSource.MANUAL }?.watchReps
+        val correction = if (set.completed || entry.source != SetRepSource.WATCH || entry.reps == null || set.unilateral?.holdsRest == true) null
+            else WorkoutLiveCount(context).completionOffset(current, set, entry.reps!!)?.takeUnless { it == 0 }
+        val reps = typedArm ?: entry.reps?.let { (it + (correction ?: 0)).coerceIn(0, 9_999) }
+        val source = if (typedArm != null || correction != null) SetRepSource.MANUAL else entry.source
+        val done = set.copy(completed = true, performedReps = reps, repSource = source,
+            unilateral = entry.unilateral?.let { if (reps == null || source == null || reps == entry.reps) it else it.withWatchReps(reps, source) } ?: set.unilateral,
+            durationSeconds = entry.durationSeconds ?: set.durationSeconds, completedDurationMs = entry.completedDurationMs ?: set.completedDurationMs)
+        val scheduled = !set.completed && WorkoutSessionReducer.nextPendingSet(current)?.setId == set.setId
+        val sets = current.plannedSets.map { if (it === set) done else it }
+        val filled = current.copy(plannedSets = sets, performedReps = sets.filter { it.completed }.groupBy { it.exerciseId }
+            .mapValues { (_, values) -> values.sumOf { it.performedReps ?: 0 } })
+        if (!scheduled) return filled // Another set was chosen here meanwhile: that choice stays.
+        return filled.copy(exerciseIndex = set.exerciseIndex,
+            setIndex = (set.setIndex + 1).coerceAtMost(sets.filter { it.exerciseIndex == set.exerciseIndex }.maxOf { it.setIndex }),
+            phase = WorkoutPhase.RESTING, restEndAtMs = (entry.atMs + Supersets.restSeconds(current, set) * 1_000L).coerceAtLeast(1),
+            pausedRestRemainingMs = 0, paused = false, pausedSinceMs = 0,
+            totalPausedMs = current.totalPausedMs + if (current.paused) (entry.atMs - current.pausedSinceMs).coerceAtLeast(0) else 0,
+            lastCompletedSetKey = SetIdentity.completionKey(current.sessionId, set))
+    }
+
+    private fun withAwayEdit(current: WorkoutSnapshot, entry: AwayEntry.Edit, nowMs: Long): WorkoutSnapshot {
+        val set = current.plannedSets.singleOrNull { it.setId == entry.setId && (it.attemptId == entry.attemptId || !entry.previous) } ?: return current
+        val reps = entry.reps?.takeIf { entry.previous == set.completed && !SetClock.isHold(set) }
+        val weightKg = entry.weightKg?.takeUnless { phoneWeightIsNewer(current.sessionId, set, (nowMs - entry.atMs).coerceAtLeast(0), set.completed) }
+        val sets = current.plannedSets.map {
+            if (it !== set) it else it.copy(weightKg = weightKg ?: it.weightKg, targetReps = if (!it.completed) reps ?: it.targetReps else it.targetReps,
+                performedReps = if (it.completed) reps ?: it.performedReps else it.performedReps,
+                repSource = if (it.completed && reps != null) SetRepSource.MANUAL else it.repSource,
+                unilateral = if (it.completed && reps != null) it.unilateral?.withWatchReps(reps, SetRepSource.MANUAL) else it.unilateral)
+        }
+        return current.copy(plannedSets = sets, performedReps = sets.filter { it.completed }.groupBy { it.exerciseId }
+            .mapValues { (_, values) -> values.sumOf { it.performedReps ?: 0 } })
+    }
+
+    private fun atWatchPosition(current: WorkoutSnapshot, report: AwayReport, nowMs: Long, moved: Boolean): WorkoutSnapshot {
+        val heard = current.copy(watchRestSeq = maxOf(current.watchRestSeq, report.watchRestSeq))
+        val next = WorkoutSessionReducer.nextPendingSet(heard)
+        if (next?.setId.orEmpty() != report.setId || next?.attemptId.orEmpty() != report.attemptId) return heard
+        // Paused here while the watch only waits in the set: the pause was meant.
+        if (current.paused && report.phase == AwayPhase.WORKING && report.reps == 0 && !moved) return heard
+        val pausedMs = heard.totalPausedMs + if (heard.paused) (nowMs - heard.pausedSinceMs).coerceAtLeast(0) else 0
+        val going = heard.copy(paused = false, pausedSinceMs = 0, totalPausedMs = pausedMs, pausedRestRemainingMs = 0, restEndAtMs = 0)
+        val pausedRest = report.pausedRestRemainingMs.coerceAtMost(1_800_000L)
+        return when (report.phase) {
+            AwayPhase.WAITING -> heard
+            AwayPhase.RESTING -> if (pausedRest > 0) going.copy(paused = true, phase = WorkoutPhase.PAUSED, pausedSinceMs = nowMs, pausedRestRemainingMs = pausedRest)
+                else going.copy(phase = WorkoutPhase.RESTING, restEndAtMs = report.restEndAtMs.coerceIn(1, nowMs + 1_800_000L))
+            AwayPhase.WORKING, AwayPhase.PAUSED -> {
+                val set = next ?: return heard
+                val paused = report.phase == AwayPhase.PAUSED
+                going.copy(exerciseIndex = set.exerciseIndex, setIndex = set.setIndex, phase = if (paused) WorkoutPhase.PAUSED else WorkoutPhase.WORKING,
+                    paused = paused, pausedSinceMs = if (paused) nowMs else 0,
+                    plannedSets = going.plannedSets.map {
+                        if (it !== set) it else it.copy(
+                            // An arm counted or corrected here already stays.
+                            unilateral = if (it.unilateral?.holdsRest == true && report.unilateral?.holdsRest != true) it.unilateral else report.unilateral ?: it.unilateral,
+                            workingStartedAtMs = report.startedAtMs.takeIf { at -> at > 0 } ?: it.workingStartedAtMs,
+                            workingPausedAtStartMs = if (report.startedAtMs > 0) pausedMs else it.workingPausedAtStartMs)
+                    })
+            }
+        }
+    }
+
     fun adjustSetClock(sessionId: String, deltaSeconds: Int, nowMs: Long): Result<WorkoutSnapshot?> = synchronized(lock) {
         runCatching {
             val current = read()?.takeIf { it.sessionId == sessionId } ?: return@runCatching null
@@ -474,8 +581,8 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
         prefs.getString(KEY_CLOSED_SESSIONS, "").orEmpty().lineSequence().any { it == sessionId }
     }
 
-    private fun receiptList(sessionId: String, completionId: String) =
-        (prefs.getString(KEY_RECEIPTS, "").orEmpty().lines().filter { it.isNotBlank() } + "$sessionId:$completionId").distinct().takeLast(256).joinToString("\n")
+    private fun receiptList(sessionId: String, vararg completionIds: String) =
+        (prefs.getString(KEY_RECEIPTS, "").orEmpty().lines().filter { it.isNotBlank() } + completionIds.map { "$sessionId:$it" }).distinct().takeLast(256).joinToString("\n")
 
     private fun closedList(sessionId: String) =
         (prefs.getString(KEY_CLOSED_SESSIONS, "").orEmpty().lines().filter { it.isNotBlank() } + sessionId).distinct().takeLast(32).joinToString("\n")
@@ -527,7 +634,8 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
     }
 
     private fun commit(incoming: WorkoutSnapshot, completionId: String? = null, manualCommand: ManualSetCommand? = null,
-        watchCommand: WatchWorkoutControl? = null, watchAck: WatchWorkoutControlAck? = null, editOrder: String? = null): Boolean {
+        watchCommand: WatchWorkoutControl? = null, watchAck: WatchWorkoutControlAck? = null, editOrder: String? = null,
+        awayIds: List<String> = emptyList(), awaySeq: Long? = null): Boolean {
         val old = prefs.getString(KEY_ACTIVE_SNAPSHOT, null)?.let { runCatching { WorkoutSnapshotCodec.decode(it) }.getOrNull() }?.takeIf { it.sessionId == incoming.sessionId }
         val candidate = SetClock.prepare(incoming, old, System.currentTimeMillis(), ManualAutoFinishSetting.isEnabled(context), ExerciseHistoryStore(context).load())
         val changed = old?.let { it.restEndAtMs != candidate.restEndAtMs || it.paused != candidate.paused ||
@@ -550,6 +658,8 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
             edit.putString(KEY_CLOCK, "$boot,$offset")
         markEnd(edit, old, snapshot)
         if (completionId != null) edit.putString(KEY_RECEIPTS, receiptList(snapshot.sessionId, completionId))
+        if (awayIds.isNotEmpty()) edit.putString(KEY_RECEIPTS, receiptList(snapshot.sessionId, *awayIds.toTypedArray()))
+        if (awaySeq != null) edit.putString(KEY_AWAY, "${snapshot.sessionId},$awaySeq")
         if (watchCommand != null) {
             edit.putString(KEY_WATCH_CONTROLS, controlReceipts(watchCommand, requireNotNull(watchAck)))
             if (watchCommand.action == WatchWorkoutAction.START_PREPARED) edit.remove(KEY_PREPARED)
@@ -643,6 +753,7 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
         private const val KEY_REVISION = "revision"
         private const val KEY_END = "workoutEnd"
         private const val KEY_RECEIPTS = "completionReceipts"
+        private const val KEY_AWAY = "watchAwaySeq"
         private const val KEY_CLOSED_SESSIONS = "closedSessions"
         private const val KEY_MANUAL_REVISIONS = "manualRevisions"
         private const val KEY_MANUAL_RECEIPTS = "manualReceipts"
