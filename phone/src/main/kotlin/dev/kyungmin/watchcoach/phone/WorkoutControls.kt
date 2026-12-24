@@ -3,6 +3,7 @@ package dev.kyungmin.watchcoach.phone
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import android.util.Log
 import dev.kyungmin.watchcoach.core.ManualSetCommand
 import dev.kyungmin.watchcoach.core.ManualSetOperation
@@ -17,18 +18,39 @@ import dev.kyungmin.watchcoach.core.WorkoutSnapshot
 internal class WorkoutLiveCount(context: Context) {
     val prefs = context.getSharedPreferences("workout-live-count", Context.MODE_PRIVATE)
 
-    fun receive(payload: String) {
+    /** Kept apart from [prefs], which the notification watches: every watch message writes this. */
+    private val link = context.getSharedPreferences("workout-watch-heard", Context.MODE_PRIVATE)
+
+    /** True when this reading settled a correction made out of touch, so the watch needs the new offset. */
+    fun receive(payload: String): Boolean {
         val fields = WearSync.parse(payload)
+        if (fields.size >= 12 && fields[0] == "2") link.edit().putLong(HEARD, SystemClock.elapsedRealtime()).apply()
         val phase = fields.getOrNull(9).orEmpty()
         if (fields.size < 12 || fields[0] != "2" ||
-            !(phase.startsWith("WORKING") || phase in setOf("POSITIONING", "PREPARING", "MANUAL_REQUIRED"))) return
+            !(phase.startsWith("WORKING") || phase in setOf("POSITIONING", "PREPARING", "MANUAL_REQUIRED"))) return false
         val old = WearSync.parse(prefs.getString(READING, "").orEmpty())
         val previousSequence = old.getOrNull(11)?.toLongOrNull() ?: 0
-        val sequence = fields[11].toLongOrNull() ?: return
+        val sequence = fields[11].toLongOrNull() ?: return false
         if (old.getOrNull(1) == fields[1] && old.getOrNull(17) == fields.getOrNull(17) &&
-            old.getOrNull(18) == fields.getOrNull(18) && previousSequence - sequence in 1L..60_000L) return
-        prefs.edit().putString(READING, payload).apply()
+            old.getOrNull(18) == fields.getOrNull(18) && previousSequence - sequence in 1L..60_000L) return false
+        val edit = prefs.edit().putString(READING, payload)
+        val watch = (fields.getOrNull(20) ?: fields.getOrNull(5))?.toIntOrNull()
+        val settles = prefs.getBoolean(AWAY, false) && watch != null &&
+            prefs.getString(ATTEMPT, null) == "${fields[1]}:${fields.getOrNull(17)}:${fields.getOrNull(18)}"
+        if (settles) edit.putInt(OFFSET, settledOffset(watch!!)).putBoolean(AWAY, false)
+        edit.apply()
+        return settles
     }
+
+    /**
+     * A correction made while the watch was silent says what the count is, not how many the watch missed: the watch
+     * may have counted those very reps meanwhile, so the larger number stands.
+     */
+    private fun settledOffset(watch: Int) = maxOf(watch, prefs.getInt(TARGET, 0)) - watch
+
+    /** The offset to add to the finished set's [watchReps]. */
+    fun completionOffset(snapshot: WorkoutSnapshot, set: PlannedSetSnapshot, watchReps: Int): Int? =
+        correction(snapshot, set)?.let { if (prefs.getBoolean(AWAY, false)) settledOffset(watchReps) else it }
 
     private fun raw(snapshot: WorkoutSnapshot, set: PlannedSetSnapshot, measured: Boolean = false): Int? {
         val fields = WearSync.parse(prefs.getString(READING, "").orEmpty())
@@ -72,13 +94,19 @@ internal class WorkoutLiveCount(context: Context) {
         val count = count(snapshot, set) ?: 0
         val adjusted = (count + delta).coerceIn(0, 9_999)
         if (count == adjusted) return false
-        return prefs.edit().putString(ATTEMPT, key(snapshot, set)).putInt(OFFSET, adjusted - raw).commit()
+        val away = SystemClock.elapsedRealtime() - link.getLong(HEARD, -OUT_OF_TOUCH_MS * 2) !in 0..OUT_OF_TOUCH_MS
+        return prefs.edit().putString(ATTEMPT, key(snapshot, set)).putInt(OFFSET, adjusted - raw)
+            .putInt(TARGET, adjusted).putBoolean(AWAY, away).commit()
     }
 
     private companion object {
         const val READING = "reading"
         const val ATTEMPT = "attempt"
         const val OFFSET = "offset"
+        const val TARGET = "target"
+        const val AWAY = "away"
+        const val HEARD = "heardAt"
+        const val OUT_OF_TOUCH_MS = 15_000L
     }
 }
 

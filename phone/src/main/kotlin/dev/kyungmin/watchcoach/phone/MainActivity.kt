@@ -3501,20 +3501,24 @@ class MainActivity : ComponentActivity() {
         }
         lastWorkoutResult?.let(::persistLastWorkoutResult)
         if (completedWorkout != null) {
-            // If the store refuses twice, the records below still carry the user's last edit (kept in memory),
-            // and FinishedWorkoutStore keeps that first record against a later recovery close.
-            if (!persistFinalWorkout(completedWorkout)) {
-                Log.w(EVENT_TAG, "finish: snapshot save failed twice; recording the screen state with the last edit")
-            }
-            // Recording is idempotent per session, so a second attempt cannot duplicate logs.
-            val record = { runCatching { recordWorkoutLog(completedWorkout) } }
-            if (!record().recoverCatching { record().getOrThrow() }.onFailure {
-                    Log.e(EVENT_TAG, "workout recording failed; active session retained", it)
-                    Toast.makeText(this, getString(R.string.workout_result_save_failed), Toast.LENGTH_LONG).show()
-                }.isSuccess) return
-            sendWear(WearSync.PATH_COMMAND, WearSync.complete(workoutSnapshot(completedWorkout), mayGoOn = false))
-            if (!closeFinishedSession(this, sessionStore, completedWorkout.sessionId)) {
-                Toast.makeText(this, getString(R.string.workout_result_saved_finish_reopen), Toast.LENGTH_LONG).show()
+            // One lock from the record to the close: a watch count arriving in between would be saved into the
+            // session that is about to be cleared. It waits, then finds the session closed and joins the record.
+            synchronized(WorkoutRuntimeLock.monitor) {
+                // If the store refuses twice, the records below still carry the user's last edit (kept in memory),
+                // and FinishedWorkoutStore keeps that first record against a later recovery close.
+                if (!persistFinalWorkout(completedWorkout)) {
+                    Log.w(EVENT_TAG, "finish: snapshot save failed twice; recording the screen state with the last edit")
+                }
+                // Recording is idempotent per session, so a second attempt cannot duplicate logs.
+                val record = { runCatching { recordWorkoutLog(completedWorkout) } }
+                if (!record().recoverCatching { record().getOrThrow() }.onFailure {
+                        Log.e(EVENT_TAG, "workout recording failed; active session retained", it)
+                        Toast.makeText(this, getString(R.string.workout_result_save_failed), Toast.LENGTH_LONG).show()
+                    }.isSuccess) return
+                sendWear(WearSync.PATH_COMMAND, WearSync.complete(workoutSnapshot(completedWorkout), mayGoOn = false))
+                if (!closeFinishedSession(this, sessionStore, completedWorkout.sessionId)) {
+                    Toast.makeText(this, getString(R.string.workout_result_saved_finish_reopen), Toast.LENGTH_LONG).show()
+                }
             }
         }
         activeWorkout = null

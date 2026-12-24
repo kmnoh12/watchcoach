@@ -177,7 +177,7 @@ class PhoneSessionController(private val store: SessionStore, private val send: 
 
     fun receiveManual(payload: String, nowMs: Long): Result<ManualSetApplication> = runCatching {
         val command = ManualSetCommand.fromEnvelope(WireCodec.decode(payload))
-        val applied = store.applyManualSet(command, nowMs).getOrThrow().let { result ->
+        val applied = store.applyManualSet(command, nowMs, duringRest = true).getOrThrow().let { result ->
             if (result.ack.status != ManualSetStatus.NO_SESSION || !store.isSessionClosed(command.sessionId) ||
                 !store.addToFinished(SetCompletionEvent(command.sessionId, command.exerciseId, command.setIndex, command.performedReps, 0, 0,
                     SetRepSource.MANUAL, command.setId, command.attemptId, completedAtMs = nowMs), null)) result

@@ -116,8 +116,13 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private val postTargetGuard = dev.kyungmin.watchcoach.core.PostTargetTempoGuard()
     private var learnedRepWaitNs = 3_000_000_000L
     /** Silence that ends a set: 7 s while reps are still owed (a heavy set pausing mid-way), the usual 3 s once the target is met. */
-    private fun setEndWaitNs() = if (activeDetector == null && profiledMotionDetector?.rackSettled == true) 0L else dev.kyungmin.watchcoach.core.SetEndGate.waitNs(reps, targetReps,
+    private fun setEndWaitNs() = if (activeDetector == null && profiledMotionDetector?.rackSettled == true) 0L else dev.kyungmin.watchcoach.core.SetEndGate.waitNs(shownCount(), targetReps,
         if (activeDetector != null) learnedRepWaitNs else 3_000_000_000L)
+    /** The count the wrist shows, with the phone's and the wrist's corrections: what the lifter compares with the target. */
+    private fun shownCount(measured: Int = reps): Int = (measured + repAdjustment).coerceIn(0, 9_999).let {
+        WristCount(this).get(sessionId, setId, attemptId, it) ?: it
+    }
+
     // After process loss only fresh sensor time can establish quiet, until the next accepted rep.
     private var recoveryQuiet: StartPoseStabilityGate? = null
 
@@ -220,6 +225,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private var heldRest: Intent? = null   // the phone's state that an unanswered rest change on the wrist kept out
     private var restEndAtMs = 0L
     private var reps = 0
+    /** When the latest rep of [lastRepSet] was counted: its completion happened then, not when the quiet ran out. */
+    private var lastRepAtMs = 0L
+    private var lastRepSet = ""
     /** Reps already counted in [reps] whose haptic/display announcement is still waiting on cueDelayMs. */
     private var heldBackReps = 0
     private fun announcedReps(): Int = (reps - heldBackReps).coerceAtLeast(0)
@@ -244,6 +252,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         it.action == dev.kyungmin.watchcoach.core.WatchWorkoutAction.EDIT_SET && it.sessionId == sessionId && it.setId == setId &&
             it.attemptId == attemptId && it.which == which && (if (reps) it.reps >= 0 else it.weightKg != null)
     }
+
+    private fun unansweredTarget(reps: Boolean) = unansweredEdit("NEXT", reps) || unansweredEdit("CURRENT", reps)
 
     /** The phone's saved values of the finished set win over the watch's own. */
     private fun applySavedDone(intent: Intent) {
@@ -607,6 +617,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             val incoming = intent.getStringExtra("session").orEmpty()
             if (sessionId.isNotBlank() && incoming != sessionId) {
                 val saved = runCatching {
+                    completeCountedSet()
                     check(checkpoint())
                     if (captureSampleCount > 0) {
                         val capture = saveCapture()
@@ -646,7 +657,12 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             "WORKOUT_CONTROL_ACK" -> {
                 val ack = dev.kyungmin.watchcoach.core.WatchWorkoutControlAck.decode(requireNotNull(intent?.getStringExtra("payload")))
                 val refusedBefore = workoutControls.restRefused(sessionId, mySeq)
+                val refusedEdit = ack.status != dev.kyungmin.watchcoach.core.WatchWorkoutControlStatus.APPLIED && workoutControls.pending().any {
+                    it.commandId == ack.commandId && it.action == dev.kyungmin.watchcoach.core.WatchWorkoutAction.EDIT_SET
+                }
                 if (workoutControls.acknowledge(ack)) {
+                    // The wrist already shows what it sent; the phone's state puts back what it kept instead.
+                    if (refusedEdit) sendToPhone(WearSync.PATH_RECONNECT, WearSync.watchUiReady(sessionId), coalescible = false)
                     // The phone had already moved on: its state, held back or asked for again, replaces the wrist's own rest.
                     if (!refusedBefore && workoutControls.restRefused(sessionId, mySeq)) {
                         phoneRev = 0
@@ -731,8 +747,11 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 tempoPolicy.configure(dev.kyungmin.watchcoach.core.TempoFeedbackPolicy.Config())
                 check(checkpoint()); broadcastState(force = true)
             }
-            "STOP", "END" -> finishSession("STOPPED", startId)
-            "COMPLETE" -> finishSession("COMPLETE", startId, intent.getBooleanExtra("mayGoOn", false), intent.getStringArrayExtra("doneAttempts")?.toSet())
+            "STOP", "END" -> { completeCountedSet(); finishSession("STOPPED", startId) }
+            "COMPLETE" -> {
+                completeCountedSet()
+                finishSession("COMPLETE", startId, intent.getBooleanExtra("mayGoOn", false), intent.getStringArrayExtra("doneAttempts")?.toSet())
+            }
             "CAPTURE_ACK" -> acknowledgeCapture(intent.getStringExtra("captureId").orEmpty())
             "SET_COMPLETE" -> {
                 completeSet(manual = true)
@@ -885,7 +904,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private fun applyWorkoutDisplay(intent: Intent) {
         weightUnit = WeightUnit.fromLabel(intent.getStringExtra("weightUnit"))
         previousWeightUnit = WeightUnit.fromLabel(intent.getStringExtra("previousWeightUnit"))
-        repAdjustment = intent.getIntExtra("repAdjustment", 0)
+        val adjustment = intent.getIntExtra("repAdjustment", 0)
+        // A correction can move the count onto the target: the shorter wait starts now, not at the last rep.
+        if (adjustment != repAdjustment && running && setEndGate.armed) setEndGate.resumeAt(android.os.SystemClock.elapsedRealtimeNanos())
+        repAdjustment = adjustment
         lastSetReps = intent.getIntExtra("lastSetReps", -1)
     }
 
@@ -903,13 +925,17 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         applyWorkoutDisplay(intent)
         val oldDone = Triple(doneReps, doneWeightKg, doneWeightKnown)
         if (resting || pausedRestRemainingMs > 0L) applySavedDone(intent)
+        // A changed target or weight of the same set comes without a new rest.
+        val oldTarget = targetReps to weightKg
+        if (intent.hasExtra("targetReps") && !unansweredTarget(reps = true)) targetReps = intent.getIntExtra("targetReps", targetReps).coerceAtLeast(0)
+        if (intent.hasExtra("weightKg") && !unansweredTarget(reps = false)) weightKg = intent.getDoubleExtra("weightKg", Double.NaN).takeUnless { it.isNaN() }
         lastCommandRevision = revision
         lastAppliedCommand = commandFingerprint(intent)
         if (persistRuntime()) {
             markPhoneAlive()
             if (oldUnit != weightUnit || oldPreviousUnit != previousWeightUnit ||
                 oldRepAdjustment != repAdjustment || oldLastSetReps != lastSetReps ||
-                oldDone != Triple(doneReps, doneWeightKg, doneWeightKnown)) broadcastState(force = true)
+                oldDone != Triple(doneReps, doneWeightKg, doneWeightKnown) || oldTarget != targetReps to weightKg) broadcastState(force = true)
             acknowledgeCommand(intent, "APPLIED")
         } else {
             weightUnit = oldUnit
@@ -1159,6 +1185,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 editStatus = ""
                 if (adjusting) { mySeq = request.seq; restEndAtMs = end; if (paused) pausedRestRemainingMs = remaining }
                 if (editingCurrent) weightKg = request.weightKg
+                if (request.which == "NEXT") {
+                    if (request.reps >= 0) targetReps = request.reps
+                    request.weightKg?.let { weightKg = it }
+                }
                 if (request.which == "PREVIOUS") {
                     if (request.reps >= 0) doneReps = request.reps
                     request.weightKg?.let { doneWeightKg = it }
@@ -1277,6 +1307,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             .put("countingExclusions", dev.kyungmin.watchcoach.core.CountingExclusion.encode(countingExclusions))
             .put("countingExcludedAfterNs", countingExcludedAfterNs ?: JSONObject.NULL)
             .put("running", running).put("resting", resting).put("paused", paused).put("reps", reps).put("heartRate", heartRate)
+            .put("lastRepAtMs", lastRepAtMs).put("lastRepSet", lastRepSet)
             .put("trackingProfileSnapshot", dev.kyungmin.watchcoach.core.TrackingProfileSnapshot.encode(trackingProfile))
             .put("calibrationStage", calibrationStage?.name ?: JSONObject.NULL).put("pendingCompletion", pendingCompletion ?: JSONObject.NULL)
             .put("chunks", JSONArray(captureChunkFiles.map { it.name })).put("captureSampleCount", captureSampleCount)
@@ -1356,6 +1387,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             reps = state.getInt("reps"); heartRate = 0 // A persisted reading is not a new sensor measurement.
             calibrationStage = state.optString("calibrationStage").let { name -> CalibrationStage.entries.firstOrNull { it.name == name } }
             pendingCompletion = if (state.isNull("pendingCompletion")) null else state.getString("pendingCompletion")
+            lastRepAtMs = state.optLong("lastRepAtMs"); lastRepSet = state.optString("lastRepSet")
             finalizingCaptureId = state.optString("finalizingCaptureId").takeIf { it.isNotBlank() && it != "null" }
             lastCaptureTimestampNs = state.optLong("lastCaptureTimestampNs")
             LocalExitDiagnostics.event("recovery-attempt", sessionId, "RECOVERING", lastCaptureTimestampNs)
@@ -1649,6 +1681,17 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         if (resting || pausedRestRemainingMs > 0L) sendLiveState(currentPhase(), false, force = true, restTelemetry = true)
     }
 
+    private var lastPhoneAskMs = 0L
+
+    /** A paused or hand-counted workout sends nothing by itself, so the phone could never say that it ended it. */
+    private fun askForLostPhone() {
+        if (paired || sessionId.isBlank() || !(running || resting || paused)) return
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastPhoneAskMs < PHONE_ASK_INTERVAL_MS) return
+        lastPhoneAskMs = now
+        sendToPhone(WearSync.PATH_RECONNECT, WearSync.watchUiReady(sessionId), coalescible = false)
+    }
+
     private fun startPhoneWatchdog() {
         phoneWatchdog?.let(handler::removeCallbacks)
         val tick = object : Runnable {
@@ -1659,6 +1702,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                     catch (error: Exception) { runtimeFailure("phone-watchdog", error) }
                 }
                 releaseHeartWhilePhoneAway()
+                askForLostPhone()
                 try { recoverSilentMotion() }
                 catch (error: Exception) { runtimeFailure("sensor-silent", error) }
                 handler.postDelayed(this, PHONE_WATCHDOG_INTERVAL_MS)
@@ -2033,8 +2077,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         setIndex = intent.getIntExtra("setIndex", setIndex).coerceAtLeast(0)
         setId = intent.getStringExtra("setId").orEmpty()
         attemptId = intent.getStringExtra("attemptId").orEmpty()
-        targetReps = intent.getIntExtra("targetReps", targetReps).coerceAtLeast(0)
-        weightKg = intent.getDoubleExtra("weightKg", Double.NaN).takeUnless { it.isNaN() }
+        if (!unansweredTarget(reps = true)) targetReps = intent.getIntExtra("targetReps", targetReps).coerceAtLeast(0)
+        if (!unansweredTarget(reps = false)) weightKg = intent.getDoubleExtra("weightKg", Double.NaN).takeUnless { it.isNaN() }
         if (intent.getIntExtra("lastSetReps", -1) >= 0) applySavedDone(intent)
         else if (doneSession != sessionId || doneNext.isNotEmpty() && doneNext != "$setId|$attemptId") forgetDone()
         else doneNext = "$setId|$attemptId"
@@ -2553,8 +2597,22 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             setIndex, setId, attemptId, it, 0L, dev.kyungmin.watchcoach.core.ManualSetOperation.COMPLETE)) }
     }
 
+    /**
+     * The phone ended this workout, or started another, on a set still open here: what was counted or typed goes as
+     * that set's own completion. Without a buzz, and nothing for a set without a count.
+     */
+    private fun completeCountedSet() {
+        val open = running || paused && !resting && pausedRestRemainingMs == 0L
+        if (!open || calibrationStage != null || sessionId.startsWith("calibration-") || setId.isNotBlank() && setEndCueKey == setCueKey()) return
+        if (reps == 0 && WristCount(this).get(sessionId, setId, attemptId, reps + repAdjustment) == null) return
+        endingSet = true
+        try { completeSet() } finally { endingSet = false }
+    }
+
+    private var endingSet = false
+
     private fun completeSet(manual: Boolean = false) {
-        if (!running) return
+        if (!running && !endingSet) return
         handler.removeCallbacks(setEndTicker)
         handler.removeCallbacks(setClockTicker)
         if (countingPaused) resetCountingWindow()
@@ -2576,10 +2634,11 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         if (!wasCalibration) noteDone(typed ?: (reps + repAdjustment).coerceIn(0, 9_999), true, weightKg)
         if (typed != null) check(checkpoint()) { "Raw capture must be preserved before manual completion" }
         else if (!wasCalibration) {
-            pendingCompletion = WearSync.liveState(sessionId, exerciseId, exerciseName, setIndex, reps, targetReps,
+            pendingCompletion = PhoneClock(this).liveToPhone(WearSync.liveState(sessionId, exerciseId, exerciseName, setIndex, reps, targetReps,
                 weightKg, heartRate, "SET_COMPLETE", false, restEndAtMs, captureSampleCount, trackingProfile.id,
                 trackingProfile.calibrationProfileVersion != null, UUID.randomUUID().toString(), setId, attemptId,
                 firstSideDurationMs = if (hadFirstSideClock && setId.isNotBlank()) firstSideActiveMs else null)
+                .let { if (lastRepAtMs > 0 && lastRepSet == setCueKey()) sentAt(it, lastRepAtMs) else it })
             if (!checkpoint()) {
                 pendingCompletion = null
                 throw java.io.IOException("Completion checkpoint failed; raw capture retained")
@@ -2595,7 +2654,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             Log.i(CALIBRATION_TAG, "stage=CALIBRATION_RESULT session=$sessionId exerciseId=$exerciseId reps=$reps")
         }
         if (wasCalibration) sendLiveState("CALIBRATION_RESULT", false, force = true) else if (typed != null) replayManualSets() else replayCompletion()
-        if (wasCalibration) vibrateCompleted() else { vibrateSetComplete(); setEndCueKey = setCueKey() }
+        if (wasCalibration) vibrateCompleted() else { if (!endingSet) vibrateSetComplete(); setEndCueKey = setCueKey() }
         calibrationStage = null
         measurementReady = false
         measurementArmed = false
@@ -2654,7 +2713,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         for (prior in earlier.drop(if (before == 0) repAdjustment.coerceAtLeast(0) else 0)) {
             if (postTargetGuard.accept(prior.endTimestampNs, reps, targetReps) && setEndGate.rep(prior.endTimestampNs)) reps++
         }
-        targetPassedUnannounced = targetReps in (before + 1)..reps
+        targetPassedUnannounced = shownCount(before) < targetReps && shownCount() >= targetReps
     }
 
     private fun recordDetectedRepAt(endNs: Long, turnaroundNs: Long? = null, eventCueDelayMs: Long = 0L) {
@@ -2668,6 +2727,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         scheduleArmedEnd()
         val callbackNs = android.os.SystemClock.elapsedRealtimeNanos()
         reps += 1
+        lastRepAtMs = System.currentTimeMillis(); lastRepSet = setCueKey()
         // Haptic before the synchronous checkpoint writes below. Vertical presses and return-counted rows hold the cue back
         // so it lands near the bottom/full extension. Exactly the target rep gets the double pulse; reps past the target go back to the short tick.
         val cueDelayMs = when {
@@ -2676,7 +2736,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 dev.kyungmin.watchcoach.core.RepCueDelay.delayMs(turnaroundNs, endNs)
             else -> 0L
         }
-        val atTarget = reps == targetReps || targetPassedUnannounced
+        // Crossing, not equality: a correction that already jumped past the target never buzzes late.
+        val atTarget = targetReps > 0 && shownCount(reps - 1) < targetReps && shownCount() >= targetReps || targetPassedUnannounced
         targetPassedUnannounced = false
         // A held-back cue belongs to this working set only: cancelRepCues drops it when the set ends or pauses, so it
         // can never replace the set-complete pattern (a newer vibrate() call cuts the one still playing).
@@ -2708,6 +2769,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             "cueDelayMs=$cueDelayMs vibrateCallMs=${(vibratedNs - callbackNs) / 1_000_000} checkpointMs=${(android.os.SystemClock.elapsedRealtimeNanos() - vibratedNs) / 1_000_000}")
         if (reps >= targetReps && dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId).stopAtTarget) completeSet()
     }
+
+    private fun sentAt(live: String, atMs: Long): String =
+        WearSync.parse(live).toMutableList().also { it[11] = atMs.toString() }.joinToString("|")
 
     private fun cancelRepCues() {
         handler.removeCallbacksAndMessages(REP_CUE_TOKEN)
@@ -2788,7 +2852,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             trackingProfile.calibrationProfileVersion != null,
             setId = setId, attemptId = attemptId,
             measuredReps = reps.takeIf { it != reportedReps },
-        )
+        ).let(PhoneClock(this)::liveToPhone)
         val state = WearSync.state(sessionId, exerciseId, setIndex, reportedReps, heartRate, recording)
         if (restTelemetry) sendRestTelemetry(live, state, periodicRest, critical)
         else {
@@ -2961,6 +3025,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                     "watchClockId" to epoch.id,
                     "watchDeviceId" to epoch.deviceId,
                     "watchEpochVerified" to epoch.verified.toString(),
+                    // Watch wall clock minus the phone's, and the round trip it came from; blank when unmeasured.
+                    "wallClockOffsetMs" to PhoneClock(this).current()?.offsetMs?.toString().orEmpty(),
+                    "wallClockRttMs" to PhoneClock(this).current()?.roundTripMs?.toString().orEmpty(),
                     "patternShadowCommandId" to patternShadowCommandId,
                     "patternShadowSnapshot" to frozenShadow?.runtime?.let { Base64.getEncoder().encodeToString(dev.kyungmin.watchcoach.core.PatternRuntimeCodec.encode(it)) }.orEmpty(),
                     "patternShadowUsed" to shadowUseConfirmed.toString(),
@@ -3582,6 +3649,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             "COMPLETE", "SET_COMPLETE", "MANUAL_SUBMIT", "COUNTING_PAUSE", "COUNTING_RESUME", "START_DIRECTION_BYPASS")
         private const val PHONE_HEARTBEAT_TIMEOUT_MS = 12_000L
         private const val PHONE_WATCHDOG_INTERVAL_MS = 3_000L
+        private const val PHONE_ASK_INTERVAL_MS = 30_000L
         private const val CAPTURE_PREFS = "capture-outbox"
         private const val KEY_PENDING_CAPTURE_IDS = "pendingCaptureIds"
         private const val KEY_PENDING_DATA_CLEANUP = "pendingDataCleanup"

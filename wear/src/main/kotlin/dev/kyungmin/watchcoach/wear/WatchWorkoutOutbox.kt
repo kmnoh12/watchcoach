@@ -50,8 +50,11 @@ class WatchWorkoutOutbox(private val context: Context) {
     fun payload(command: WatchWorkoutControl): String = synchronized(lock) {
         val row = read().firstOrNull { it.command.commandId == command.commandId }
         val created = row?.createdElapsedMs
-        if (command.weightKg == null || created == null || row.boot != boot()) command.encode()
-        else WatchWorkoutControl.withAge(command.encode(), SystemClock.elapsedRealtime() - created)
+        val sent = command.restEndAtMs?.let { command.copy(restEndAtMs = PhoneClock(context).toPhone(it)) } ?: command
+        // A weight and a timed finish both mean the moment of the tap, not of the delivery.
+        val timed = command.action in setOf(WatchWorkoutAction.COMPLETE_MANUAL_SET, WatchWorkoutAction.COMPLETE_OTHER_SIDE)
+        if (command.weightKg == null && !timed || created == null || row.boot != boot()) sent.encode()
+        else WatchWorkoutControl.withAge(sent.encode(), SystemClock.elapsedRealtime() - created)
     }
     private fun boot() = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0)
     fun latest(): PendingWatchWorkoutControl? = synchronized(lock) { read().lastOrNull() }

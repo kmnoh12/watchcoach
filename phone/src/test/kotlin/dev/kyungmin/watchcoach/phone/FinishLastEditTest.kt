@@ -137,6 +137,28 @@ class FinishLastEditTest {
         } finally { controller.pause().stop().destroy() }
     }
 
+    @Test fun aWatchCountArrivingBetweenTheRecordAndTheCloseIsKept() {
+        val controller = activityWithUnsavedEdit(Flaky(app))
+        val count = WearSync.liveState(snapshot.sessionId, "external_rotation", "external_rotation", 1, 9, 10, 5.0, 0, "SET_COMPLETE",
+            false, completionId = "late", setId = "set-1", attemptId = "attempt-1")
+        var listener: Thread? = null
+        val recorded = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            if (listener == null) listener = kotlin.concurrent.thread(isDaemon = true) {
+                PhoneSessionController(SessionStore(app)) { _, _ -> }.receiveCompletion(count, System.currentTimeMillis())
+            }.also { it.join(2_000) }   // the message is handled right here unless the close holds it back
+        }
+        val finished = app.getSharedPreferences("finished-workouts", Context.MODE_PRIVATE)
+        finished.registerOnSharedPreferenceChangeListener(recorded)
+        try {
+            method(controller.get(), "finishWorkout").invoke(controller.get())
+            requireNotNull(listener).join(5_000)
+            assertEquals(9, FinishedWorkoutStore(app).evidenceForSessions(setOf(snapshot.sessionId)).single().snapshot.plannedSets[1].performedReps)
+        } finally {
+            finished.unregisterOnSharedPreferenceChangeListener(recorded)
+            controller.pause().stop().destroy()
+        }
+    }
+
     @Test fun typingTheSameNumberAgainWinsOverAnAnalysisThatArrivesMeanwhile() {
         val typed = snapshot.copy(plannedSets = listOf(set(0, 12, true).copy(repSource = SetRepSource.MANUAL), set(1, null, false)))
         val analysed = WorkoutSessionReducer.confirmReps(snapshot, "external_rotation", 0, 13, "set-0", "attempt-0")
