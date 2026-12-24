@@ -30,9 +30,9 @@ class BackupRulesTest {
         found
     }
 
-    @Test fun onlyHeartRateAndRawSensorDataAreLeftOutOfTheCloud() {
+    @Test fun healthDataAndRawSensorDataAreLeftOutOfTheCloud() {
         val modern = rules(R.xml.data_extraction_rules)
-        val left = setOf("sharedpref/workout-vitals.xml", "file/workout-heart-rate", "file/captures", "file/calibration-captures",
+        val left = setOf("sharedpref/workout-vitals.xml", "file/workout-heart-rate", "file/device-profile", "file/captures", "file/calibration-captures",
             "sharedpref/calibration-captures.xml", "file/probe")
         // Only exclusions, and only for the cloud: history is included by default and a phone-to-phone transfer has no limits.
         assertEquals(left.map { "cloud-backup/exclude:$it" }.toSet(), modern.toSet())

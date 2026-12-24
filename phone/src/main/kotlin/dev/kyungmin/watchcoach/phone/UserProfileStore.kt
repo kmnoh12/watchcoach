@@ -52,17 +52,36 @@ internal data class WorkoutProfile(
     }
 }
 
-/** Body and wearing defaults stored only on this device. */
+/** Body profile and default watch placement. */
 internal data class DeviceWorkoutProfile(val profile: WorkoutProfile, val wearing: WorkoutWearingSelection? = null) {
     init { require(wearing == null || (wearing.deviceTop == null && wearing.startVariants.isEmpty())) }
 }
 
 /** Migrates personal facts before removing the retired integration's storage. */
 internal class UserProfileStore(private val context: Context) {
-    private val file = AtomicFile(File(context.noBackupFilesDir, "workout-profile.json"))
+    private val previous = AtomicFile(File(context.noBackupFilesDir, "workout-profile.json"))
+    private val file = AtomicFile(File(context.filesDir, "device-profile/workout-profile.json"))
+
+    private fun AtomicFile.hasData() = baseFile.exists() || File(baseFile.path + ".bak").exists()
+
+    private fun AtomicFile.readProfileRoot(): JSONObject =
+        JSONObject(String(readFully(), Charsets.UTF_8)).also { require(it.getInt("version") == 1) }
+
     private fun read(): JSONObject {
-        if (file.baseFile.exists() || File(file.baseFile.path + ".bak").exists())
-            return JSONObject(String(file.readFully(), Charsets.UTF_8)).also { require(it.getInt("version") == 1) }
+        if (file.hasData()) {
+            val root = file.readProfileRoot()
+            // A crash after the new file was committed can leave both locations.
+            if (previous.hasData() && runCatching { previous.readProfileRoot().toString() == root.toString() }.getOrDefault(false)) {
+                previous.delete()
+            }
+            return root
+        }
+        if (previous.hasData()) {
+            val root = previous.readProfileRoot()
+            write(root)
+            previous.delete()
+            return root
+        }
         val old = AtomicFile(File(context.noBackupFilesDir, "ai-coach.json"))
         val root = JSONObject().put("version", 1).put("profiles", JSONObject()).put("session_owners", JSONObject())
         if (old.baseFile.exists() || File(old.baseFile.path + ".bak").exists()) {
@@ -98,7 +117,13 @@ internal class UserProfileStore(private val context: Context) {
     }
     private fun write(root: JSONObject) {
         val output = file.startWrite()
-        try { output.write(root.toString().toByteArray(Charsets.UTF_8)); file.finishWrite(output) }
+        try {
+            val bytes = root.toString().toByteArray(Charsets.UTF_8)
+            output.write(bytes)
+            output.fd.sync()
+            file.finishWrite(output)
+            check(file.readFully().contentEquals(bytes)) { "Failed to commit workout profile" }
+        }
         catch (e: Exception) { file.failWrite(output); throw e }
     }
     fun migrate() { synchronized(lock) { read() } }
