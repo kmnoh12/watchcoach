@@ -601,7 +601,7 @@
   "lockYaw": true
  },
  "high_row_machine": {
-  "yaw": 125,
+  "yaw": 105,
   "elev": 15,
   "lockYaw": true,
   "focus": "person",
@@ -661,7 +661,7 @@
   "lockYaw": true
  },
  "incline_dumbbell_bench_press": {
-  "yaw": 150,
+  "yaw": 40,
   "elev": 36,
   "side": 1,
   "lockYaw": true
@@ -1304,7 +1304,7 @@
   "lockYaw": true
  },
  "single_arm_high_row_machine": {
-  "yaw": 120,
+  "yaw": 105,
   "elev": 28,
   "lockYaw": true,
   "focus": "person",
@@ -1417,7 +1417,7 @@
   "side": 1
  },
  "smith_incline_bench_press": {
-  "yaw": 150,
+  "yaw": 40,
   "elev": 35,
   "lockYaw": true,
   "focus": "person",

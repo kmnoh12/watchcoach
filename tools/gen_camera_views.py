@@ -1,5 +1,7 @@
-"""Assign a default 3D camera (yaw, elevation) to every exercise and write tools/viewer3d/camera_views.json.
+"""Fill missing 3D camera angles in tools/viewer3d/camera_views.json.
 
+Keep reviewed angles and focus settings. The viewer fits the projected motion to
+the viewport, so the generated settings do not include per-exercise zoom.
 yaw  = degrees off the front of the person (0 front, 90 pure side, >90 from behind).
        For a lying person the viewer measures it from the SIDE toward the head, so 0 = pure side and 90 = looking from the head.
        RULES are written as "90 = side"; for exercises in LYING they are converted (90 - yaw) when yaw >= 60.
@@ -131,8 +133,13 @@ LYING = {
 
 def main():
     models = json.loads((REPO / 'phone/src/main/assets/viewer3d/exercise_models.json').read_text())
+    out = REPO / 'tools/viewer3d/camera_views.json'
+    existing = json.loads(out.read_text()) if out.exists() else {}
     views, missing = {}, []
     for key in sorted(models):
+        if key in existing:
+            views[key] = {k: v for k, v in existing[key].items() if k != 'zoom'}
+            continue
         for pattern, yaw, elev in RULES:
             if re.search(pattern, key):
                 if key in LYING and yaw >= 60:
@@ -141,7 +148,6 @@ def main():
                 break
         else:
             missing.append(key)
-    out = REPO / 'tools/viewer3d/camera_views.json'
     out.write_text(json.dumps(views, ensure_ascii=False, indent=1) + '\n')
     print(f'{len(views)} assigned, {len(missing)} left on the viewer default: {missing}')
 
