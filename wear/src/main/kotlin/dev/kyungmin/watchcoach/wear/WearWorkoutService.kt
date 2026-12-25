@@ -45,7 +45,6 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import android.util.Log
 import org.json.JSONObject
-import org.json.JSONArray
 import java.util.UUID
 
 /**
@@ -67,15 +66,11 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private var heartRateSensor: Sensor? = null
     private var registeredHeartPeriod: Int? = null
 
-    private data class MotionEvent(val type: Int, val timestampNs: Long, val accuracy: Int, val values: FloatArray)
     private var batchMotion = false
     private var motionRegistrationNs = 0L
-    private val motionOrder = dev.kyungmin.watchcoach.core.MotionBatchOrder<MotionEvent>()
-    private val motionRate = dev.kyungmin.watchcoach.core.MotionRateNormalizer()
+    private val motionPipeline = WearMotionBatchPipeline()
     private val motionDrain = Runnable { drainMotion() }
     private var flushingMotion = false
-    private val flushedMotionSensors = mutableSetOf<Int>()
-    private val deferredWorkCommands = java.util.ArrayDeque<Triple<Intent, Int, Int>>()
     private val finishMotionFlush = Runnable { finishMotionFlush() }
 
     private val calibrationCameraState by lazy { CalibrationWatchStateStore(this) }
@@ -105,8 +100,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private val postTargetGuard = dev.kyungmin.watchcoach.core.PostTargetTempoGuard()
     private var learnedRepWaitNs = 3_000_000_000L
     /** Silence that ends a set: 7 s while reps are still owed (a heavy set pausing mid-way), the usual 3 s once the target is met. */
-    private fun setEndWaitNs() = if (activeDetector == null && profiledMotionDetector?.rackSettled == true) 0L else dev.kyungmin.watchcoach.core.SetEndGate.waitNs(shownCount(), targetReps,
-        if (activeDetector != null) learnedRepWaitNs else 3_000_000_000L)
+    private fun setEndWaitNs() = if (!patterns.hasActiveDetector && profiledMotionDetector?.rackSettled == true) 0L else dev.kyungmin.watchcoach.core.SetEndGate.waitNs(shownCount(), targetReps,
+        if (patterns.hasActiveDetector) learnedRepWaitNs else 3_000_000_000L)
     /** The count the wrist shows, with the phone's and the wrist's corrections: what the lifter compares with the target. */
     private fun shownCount(measured: Int = reps): Int = (measured + repAdjustment).coerceIn(0, 9_999).let {
         WristCount(this).get(sessionId, setId, attemptId, it) ?: it
@@ -122,55 +117,24 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         return quiet.observe(sample, lastAccelerometerNs, lastAccelerometerAccuracy).ready
     }
 
-    // A sensor that goes quiet is not a still wrist. Times of delivery are uptime, so a sleeping CPU never counts as silence.
-    private var motionListeningSinceMs = 0L
-    private var accelerometerHeardMs = 0L
-    private var gyroscopeHeardMs = 0L
-    private var lastAccelerationSampleNs = 0L
-    private var lastRotationSampleNs = 0L
-    private var motionRetries = 0
-    private var sensorLost = false
-
-    private fun resetMotionWatch() {
-        motionListeningSinceMs = 0L; accelerometerHeardMs = 0L; gyroscopeHeardMs = 0L
-        lastAccelerationSampleNs = 0L; lastRotationSampleNs = 0L
-        motionRetries = 0; sensorLost = false
-    }
-
-    /** Both sensors have been heard in this set and one of them is missing now. */
-    private fun motionInterrupted() = minOf(accelerometerHeardMs, gyroscopeHeardMs).let {
-        maxOf(accelerometerHeardMs, gyroscopeHeardMs) > 0L && android.os.SystemClock.uptimeMillis() - it > MOTION_GAP_MS
-    }
-
     private fun noteMotion(acceleration: Boolean, timestampNs: Long) {
-        val previousNs = if (acceleration) lastAccelerationSampleNs else lastRotationSampleNs
-        // Samples that are only late keep their spacing; a hole means unseen time, which is not quiet time.
-        if (previousNs > 0L && timestampNs - previousNs > MOTION_GAP_MS * 1_000_000L && setEndGate.armed)
-            setEndGate.resumeAt(timestampNs)
-        val now = android.os.SystemClock.uptimeMillis()
-        if (acceleration) { lastAccelerationSampleNs = timestampNs; accelerometerHeardMs = now }
-        else { lastRotationSampleNs = timestampNs; gyroscopeHeardMs = now }
-        if (sensorLost && minOf(accelerometerHeardMs, gyroscopeHeardMs) >= motionListeningSinceMs) {
-            sensorLost = false
+        if (motionPipeline.noteMotion(acceleration, timestampNs, setEndGate.armed, setEndGate::resumeAt)) {
             broadcastState(force = true)
         }
     }
 
     /** Runs on the phone watchdog's existing tick, so it adds no wake-up of its own. */
     private fun recoverSilentMotion() {
-        if (isEmulator || motionListeningSinceMs == 0L || !running || paused || captureRecoveryError != null ||
+        if (isEmulator || !running || paused || captureRecoveryError != null ||
             calibrationStage != null || trackingProfile.mode == TrackingMode.MANUAL_REQUIRED ||
             dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId) != dev.kyungmin.watchcoach.core.CapturePurpose.WORKOUT) return
-        val heard = maxOf(minOf(accelerometerHeardMs, gyroscopeHeardMs), motionListeningSinceMs)
-        if (android.os.SystemClock.uptimeMillis() - heard < MOTION_SILENT_MS) return
-        if (!sensorLost) {
-            sensorLost = true
+        val outcome = motionPipeline.checkSilentMotion()
+        if (outcome.newlyLost) {
             LocalExitDiagnostics.event("motion-silent", sessionId, currentPhase(), lastCaptureTimestampNs)
             broadcastState(force = true)
         }
-        if (motionRetries >= MAX_MOTION_RETRIES) return
-        motionRetries += 1
-        Log.w(TAG, "motion sensor silent, registering again attempt=$motionRetries session=$sessionId set=$setIndex reps=$reps")
+        val attempt = outcome.retryAttempt ?: return
+        Log.w(TAG, "motion sensor silent, registering again attempt=$attempt session=$sessionId set=$setIndex reps=$reps")
         // Android ignores a second registration of a live listener, so let go of it first.
         unregisterMotionSensors()
         registerSensors()
@@ -189,10 +153,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             if (running && measurementReady && !flushingMotion &&
                 trackingProfile.mode != TrackingMode.MANUAL_REQUIRED && !paused && !countingPaused) {
                 // A stillness deadline cannot race ahead of motion still inside the hardware FIFO.
-                val nowNs = android.os.SystemClock.elapsedRealtimeNanos() - if (batchMotion) motionOrder.waitNs(MOTION_DELIVERY_NS) else 0L
+                val nowNs = motionPipeline.stillnessNowNs(android.os.SystemClock.elapsedRealtimeNanos(), batchMotion)
                 val candidate = forearmRotationDetector?.candidateStartNs ?: profiledMotionDetector?.setEndCandidateNs(nowNs, targetReached())
                 val lastMotion = forearmRotationDetector?.lastMotionNs ?: profiledMotionDetector?.setEndMotionNs(targetReached())
-                if (!motionInterrupted() && setEndGate.shouldEnd(nowNs, candidate,
+                if (!motionPipeline.isMotionInterrupted() && setEndGate.shouldEnd(nowNs, candidate,
                         profiledMotionDetector?.maximumCycleNs ?: (trackingProfile.maximumRepMs * 1_000_000L),
                         setEndWaitNs(), lastMotion)) {
                     try { completeSet() } catch (error: Exception) { runtimeFailure("set-timer", error) }
@@ -435,18 +399,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     /** The set whose end this service already announced with the long pattern; the screen must not buzz over it. */
     private var setEndCueKey = ""
     private val manualOutbox by lazy { ManualSetOutbox(this) }
-    private val patternProfiles by lazy { PatternProfileStore(this) }
-    private var patternShadowCommandId = ""
-    private var frozenShadow: FrozenPatternProfile? = null
-    private var shadowDetector: dev.kyungmin.watchcoach.core.ReviewedPatternDetector? = null
-    private var shadowUseConfirmed = false
-    private var shadowCount = 0
-    private var shadowInterrupted = false
-    private var shadowSampleCalls = 0L
-    private val shadowProcessingHistogram = LongArray(64)
-    private val shadowEvents = mutableListOf<dev.kyungmin.watchcoach.core.PatternTrialEvent>()
-    private var patternBinding = ""
-    private var patternWearing = ""
+    private val patterns = WearPatternSessionController(this)
     /** Watch X sign toward the hand for this attempt; frozen with the attempt so the phone replays the same press direction. */
     private var forearmHandwardX = dev.kyungmin.watchcoach.core.ForearmAxis.DEFAULT_HANDWARD_X
     private var startWristContext = ""
@@ -461,18 +414,6 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         firstSideActiveSinceMs?.let { firstSideActiveMs += (android.os.SystemClock.elapsedRealtime() - it).coerceAtLeast(0) }
         firstSideActiveSinceMs = null
     }
-    private var tempoSettings = ""
-    private var tempoMuted = false
-    private var tempoHint = ""
-    private var lastTempoAlertNs = 0L
-    private var tempoPolicy = dev.kyungmin.watchcoach.core.TempoFeedbackPolicy()
-    private var patternSelectionMode = ""
-    private var frozenActive: FrozenPatternProfile? = null
-    private var activeDetector: dev.kyungmin.watchcoach.core.ReviewedPatternDetector? = null
-    private var disableUseConfirmed = false
-    private var activeSampleCalls = 0
-    private var activeUseConfirmed = false
-    private var activeInterrupted = false
     private val manualRetry = Runnable { replayManualSets() }
     private val workoutControls by lazy { WatchWorkoutOutbox(this) }
     private val workoutControlRetry = Runnable { replayWorkoutControls() }
@@ -534,13 +475,13 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         }
         if (phoneWatchdog == null) startPhoneWatchdog()
         val type = intent?.getStringExtra(EXTRA_COMMAND)
-        if (intent != null && running && batchMotion && type in MOTION_BOUNDARY_COMMANDS) {
-            deferredWorkCommands.add(Triple(Intent(intent), flags, startId))
+        if (intent != null && running && batchMotion && type in WearMotionBatchPipeline.MOTION_BOUNDARY_COMMANDS) {
+            motionPipeline.deferCommand(Intent(intent), flags, startId)
             if (!flushingMotion) {
                 flushingMotion = true
-                flushedMotionSensors.clear()
+                motionPipeline.resetFlushedSensors()
                 if (runCatching { sensorManager.flush(this) }.getOrDefault(false))
-                    handler.postDelayed(finishMotionFlush, MOTION_FLUSH_TIMEOUT_MS)
+                    handler.postDelayed(finishMotionFlush, WearMotionBatchPipeline.MOTION_FLUSH_TIMEOUT_MS)
                 else finishMotionFlush()
             }
             return restartMode()
@@ -688,19 +629,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 }
             }
             "PATTERN_FRAME_COMMIT" -> {
-                val frozen = frozenShadow
-                val index = intent?.getIntExtra("eventIndex", -1) ?: -1
-                val at = intent?.getLongExtra("feedbackAtNs", -1L) ?: -1L
-                if (frozen != null && intent?.getStringExtra("patternCommandId") == frozen.commandId &&
-                    intent.getStringExtra("session") == sessionId && intent.getStringExtra("setId") == setId &&
-                    intent.getStringExtra("attemptId") == attemptId && index in shadowEvents.indices) {
-                    val event = shadowEvents[index]
-                    if (at >= event.processedAtNs && at <= android.os.SystemClock.elapsedRealtimeNanos() &&
-                        intent.getLongExtra("sourceEmissionNs", -1L) == event.sourceEmissionNs && event.feedbackAtNs == null) {
-                        shadowEvents[index] = event.copy(feedbackAtNs = at)
-                        enqueueCheckpoint()
-                    }
-                }
+                if (patterns.recordFrameCommit(intent, sessionId, setId, attemptId)) enqueueCheckpoint()
             }
             "COUNTING_PAUSE", "COUNTING_RESUME", "REST_ADJUST", "REST_PAUSE", "REST_RESUME", "EDIT_SET" -> handleEditorCommand(intent!!)
             "SYNC" -> applySync(intent!!)
@@ -756,8 +685,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             "TEMPO_MUTE" -> {
                 require(intent.getStringExtra("session") == sessionId && intent.getStringExtra("setId") == setId &&
                     intent.getStringExtra("attemptId") == attemptId)
-                tempoMuted = true; tempoHint = getString(R.string.watch_tempo_muted)
-                tempoPolicy.configure(dev.kyungmin.watchcoach.core.TempoFeedbackPolicy.Config())
+                patterns.muteTempo(getString(R.string.watch_tempo_muted))
                 check(checkpoint()); broadcastState(force = true)
             }
             "STOP", "END" -> { completeCountedSet(); closeAway(); finishSession("STOPPED", startId) }
@@ -824,7 +752,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         handler.removeCallbacks(awayCheck)
         clearMotionDelivery()
         handler.removeCallbacks(finishMotionFlush)
-        deferredWorkCommands.clear()
+        motionPipeline.clearDeferredCommands()
         if (::sensorManager.isInitialized) runCatching { unregisterAllSensors() }
         emulatorBridge.stop()
         persistenceExecutor.shutdown()
@@ -847,15 +775,15 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             lastAppliedCommand = lastAppliedCommand,
             startWristContext = startWristContext,
             startDirectionSnapshot = startDirectionSnapshot,
-            tempoSettings = tempoSettings,
-            patternBinding = patternBinding,
+            tempoSettings = patterns.tempoSettings,
+            patternBinding = patterns.patternBinding,
             pendingCompletion = pendingCompletion,
         ),
         runtimePrefs = runtimePrefs,
         keyMayGoOn = KEY_MAY_GO_ON,
         sameSet = ::sameSet,
         deviceId = { WearClockEpoch.current(this).deviceId },
-        patternProfiles = { patternProfiles },
+        patternProfiles = { patterns.store },
         hasPendingManualSet = { manualOutbox.latest(sessionId, setId, attemptId)?.let { it.ack == null } == true },
     )
 
@@ -915,7 +843,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private fun commandFingerprint(intent: Intent): String = WearCommandContract.commandFingerprint(intent)
 
     private fun acknowledgeCommand(intent: Intent, status: String) {
-        WearCommandContract.buildAckPayload(intent, status, lastCommandRevision, startDirectionSnapshot, tempoSettings)
+        WearCommandContract.buildAckPayload(intent, status, lastCommandRevision, startDirectionSnapshot, patterns.tempoSettings)
             ?.let { sendToPhone(WearSync.PATH_COMMAND_ACK, it, coalescible = false) }
     }
 
@@ -978,13 +906,15 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         // A reconnect can land directly in a paused arm hold; its checkpoint must belong to this exercise.
         trackingProfile = ExerciseTrackingProfiles.resolve(exerciseId, exerciseName)
         calibrationStage = null
-        patternBinding = incomingPatternBinding(intent)
-        patternSelectionMode = intent.getStringExtra("patternSelectionMode").orEmpty()
-        patternWearing = intent.getStringExtra("patternWearing").orEmpty()
+        patterns.applyUnilateralHold(
+            binding = incomingPatternBinding(intent),
+            selectionMode = intent.getStringExtra("patternSelectionMode").orEmpty(),
+            wearing = intent.getStringExtra("patternWearing").orEmpty(),
+            tempo = intent.getStringExtra("tempoSettings").orEmpty(),
+        )
         startWristContext = intent.getStringExtra("startWristContext").orEmpty()
         startWristDeviceId = if (startWristContext.isEmpty()) "" else WearClockEpoch.current(this).deviceId
         startDirectionSnapshot = intent.getStringExtra("startDirectionSnapshot").orEmpty()
-        tempoSettings = intent.getStringExtra("tempoSettings").orEmpty()
         reps = requireNotNull(progress.watchReps)
         resting = false
         paused = intent.getStringExtra("syncPhase") == "PAUSED"
@@ -1052,7 +982,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                     // Queued samples from before the tap are skipped too, so the edit starts at the last recorded one.
                     if (pause) countingExcludedAfterNs = lastCaptureTimestampNs else closeCountingExclusion(countingResetAfterNs)
                     if (!pause && measurementReady) resumeHeldSetEnd()
-                    tempoPolicy.pause()
+                    patterns.pauseTempo()
                     check(checkpoint())
                     if (flushedHeldBack) sendLiveState(currentWorkingPhase(), true, force = true, repAnnouncement = true)
                 }
@@ -1167,8 +1097,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         setEndGate.reset(); postTargetGuard.reset()
         forearmRotationDetector = forearmRotationDetector?.let { ForearmRotationRepDetector(trackingProfile).also { it.beginCounting() } }
         profiledMotionDetector = profiledMotionDetector?.let { ProfiledMotionRepDetector(trackingProfile, forearmHandwardX, cueSeed()).also { it.beginCounting() } }
-        frozenActive?.let { activeDetector = dev.kyungmin.watchcoach.core.ReviewedPatternDetector(exerciseId, it.runtime.compatibility, it.runtime) }
-        frozenShadow?.let { shadowDetector = dev.kyungmin.watchcoach.core.ReviewedPatternDetector(exerciseId, it.runtime.compatibility, it.runtime) }
+        patterns.resetDetectorsForCountingWindow(exerciseId)
         startPoseGate?.reset()
         preparationPrimeSamples.clear()
     }
@@ -1512,51 +1441,97 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private fun checkpoint(): Boolean = flushCaptureChunk(alwaysPersistRuntime = true)
     private val chunkJournal get() = File(filesDir, "capture-checkpoint.json")
 
-    private fun runtimeState(): JSONObject = JSONObject().put("session", sessionId).put("exerciseId", exerciseId).put("exerciseName", exerciseName)
-            .put("setIndex", setIndex).put("setId", setId).put("attemptId", attemptId).put("targetReps", targetReps).put("weightKg", weightKg ?: JSONObject.NULL)
-            .put("weightUnit", weightUnit.label).put("previousWeightUnit", previousWeightUnit.label)
-            .put("phoneRev", phoneRev).put("mySeq", mySeq)
-            .put("unilateralProgress", unilateralProgress?.encode().orEmpty())
-            .put("repAdjustment", repAdjustment).put("lastSetReps", lastSetReps)
-            .put("doneReps", doneReps).put("doneWeightKg", doneWeightKg ?: JSONObject.NULL).put("doneWeightKnown", doneWeightKnown)
-            .put("doneSession", doneSession).put("doneNext", doneNext)
-            .put("doneSetId", doneSetId).put("doneAttemptId", doneAttemptId)
-            .put("setClockValue", setClockValue).put("setClockTotal", setClockTotal).put("setClockPaused", setClockPaused)
-            .put("holdExercise", holdExercise).put("holdTargetSeconds", holdTargetSeconds).put("holdClockValue", holdClockValue)
-            .put("setClockKey", setClockKey).put("setClockWarned", setClockWarned).put("setClockFinished", setClockFinished)
-            .put("restSeconds", restSeconds).put("restEndAtMs", restEndAtMs).put("pausedRestRemainingMs", pausedRestRemainingMs)
-            .put("countingPaused", countingPaused).put("setEndHeld", setEndHeld).put("countingResetAfterNs", countingResetAfterNs).put("editStatus", editStatus)
-            .put("countingExclusions", dev.kyungmin.watchcoach.core.CountingExclusion.encode(countingExclusions))
-            .put("countingExcludedAfterNs", countingExcludedAfterNs ?: JSONObject.NULL)
-            .put("running", running).put("resting", resting).put("paused", paused).put("reps", reps).put("heartRate", heartRate)
-            .put(AwayWorkout.KEY_STATE, away.state()).put("setEndedAtMs", setEndedAtMs).put("setEndedKey", setEndedKey)
-            .put("lastRepAtMs", lastRepAtMs).put("lastRepSet", lastRepSet)
-            .put("trackingProfileSnapshot", dev.kyungmin.watchcoach.core.TrackingProfileSnapshot.encode(trackingProfile))
-            .put("calibrationStage", calibrationStage?.name ?: JSONObject.NULL).put("pendingCompletion", pendingCompletion ?: JSONObject.NULL)
-            .put("chunks", JSONArray(captureChunkFiles.map { it.name })).put("captureSampleCount", captureSampleCount)
-            .put("finalizingCaptureId", finalizingCaptureId ?: JSONObject.NULL)
-            .put("captureRecoveryError", captureRecoveryError ?: JSONObject.NULL).put("lastCaptureTimestampNs", lastCaptureTimestampNs)
-            .put("captureAttemptInterrupted", captureAttemptInterrupted).put("captureSegmentId", captureSegmentId)
-            .put("sensorClockNeedsCheck", sensorClockNeedsCheck)
-            .put("bootCount", captureBootCount ?: currentBootCount() ?: JSONObject.NULL)
-            .put("runtimeElapsedMs", android.os.SystemClock.elapsedRealtime())
-            .put("patternShadowCommandId", patternShadowCommandId).put("shadowUseConfirmed", shadowUseConfirmed)
-            .put("shadowCount", shadowCount).put("shadowInterrupted", shadowInterrupted)
-            .put("patternShadowTrace", shadowTraceSnapshot().orEmpty())
-            .put("patternBinding", patternBinding).put("activeUseConfirmed", activeUseConfirmed)
-            .put("patternWearing", patternWearing)
-            .put("forearmHandwardX", forearmHandwardX)
-            .put("patternSelectionMode", patternSelectionMode)
-            .put("startWristContext", startWristContext).put("startWristDeviceId", startWristDeviceId)
-            .put("startDirectionSnapshot", startDirectionSnapshot).put("startDirectionStatus", startDirectionStatus)
-            .put("firstSideActiveMs", firstSideActiveMs + (firstSideActiveSinceMs?.let { (android.os.SystemClock.elapsedRealtime() - it).coerceAtLeast(0) } ?: 0))
-            .put("firstSideActiveSinceMs", firstSideActiveSinceMs ?: JSONObject.NULL)
-            .put("countingStartNs", countingStartNs ?: JSONObject.NULL)
-            .put(dev.kyungmin.watchcoach.core.HangReference.KEY, hangReference?.encode())
-            .put("tempoSettings", tempoSettings).put("tempoMuted", tempoMuted).put("tempoHint", tempoHint)
-            .put("lastTempoAlertNs", lastTempoAlertNs)
-            .put("activeInterrupted", activeInterrupted)
-            .put("activeSampleCalls", activeSampleCalls)
+    private fun runtimeState(): JSONObject = WearRuntimeStateCodec.encode(
+        WearRuntimeSnapshot(
+            sessionId = sessionId,
+            exerciseId = exerciseId,
+            exerciseName = exerciseName,
+            setIndex = setIndex,
+            setId = setId,
+            attemptId = attemptId,
+            targetReps = targetReps,
+            weightKg = weightKg,
+            weightUnit = weightUnit,
+            previousWeightUnit = previousWeightUnit,
+            phoneRev = phoneRev,
+            mySeq = mySeq,
+            unilateralProgress = unilateralProgress,
+            repAdjustment = repAdjustment,
+            lastSetReps = lastSetReps,
+            doneReps = doneReps,
+            doneWeightKg = doneWeightKg,
+            doneWeightKnown = doneWeightKnown,
+            doneSession = doneSession,
+            doneNext = doneNext,
+            doneSetId = doneSetId,
+            doneAttemptId = doneAttemptId,
+            setClockValue = setClockValue,
+            setClockTotal = setClockTotal,
+            setClockPaused = setClockPaused,
+            holdExercise = holdExercise,
+            holdTargetSeconds = holdTargetSeconds,
+            holdClockValue = holdClockValue,
+            setClockKey = setClockKey,
+            setClockWarned = setClockWarned,
+            setClockFinished = setClockFinished,
+            restSeconds = restSeconds,
+            restEndAtMs = restEndAtMs,
+            pausedRestRemainingMs = pausedRestRemainingMs,
+            countingPaused = countingPaused,
+            setEndHeld = setEndHeld,
+            countingResetAfterNs = countingResetAfterNs,
+            editStatus = editStatus,
+            countingExclusions = countingExclusions,
+            countingExcludedAfterNs = countingExcludedAfterNs,
+            running = running,
+            resting = resting,
+            paused = paused,
+            reps = reps,
+            heartRate = heartRate,
+            awayState = away.state(),
+            setEndedAtMs = setEndedAtMs,
+            setEndedKey = setEndedKey,
+            lastRepAtMs = lastRepAtMs,
+            lastRepSet = lastRepSet,
+            trackingProfile = trackingProfile,
+            calibrationStageName = calibrationStage?.name,
+            pendingCompletion = pendingCompletion,
+            chunkFileNames = captureChunkFiles.map { it.name },
+            captureSampleCount = captureSampleCount,
+            finalizingCaptureId = finalizingCaptureId,
+            captureRecoveryError = captureRecoveryError,
+            lastCaptureTimestampNs = lastCaptureTimestampNs,
+            captureAttemptInterrupted = captureAttemptInterrupted,
+            captureSegmentId = captureSegmentId,
+            sensorClockNeedsCheck = sensorClockNeedsCheck,
+            bootCount = captureBootCount ?: currentBootCount(),
+            runtimeElapsedMs = android.os.SystemClock.elapsedRealtime(),
+            patternShadowCommandId = patterns.patternShadowCommandId,
+            shadowUseConfirmed = patterns.shadowUseConfirmed,
+            shadowCount = patterns.shadowCount,
+            shadowInterrupted = patterns.shadowInterrupted,
+            patternShadowTrace = patterns.shadowTraceSnapshot(isEmulator).orEmpty(),
+            patternBinding = patterns.patternBinding,
+            activeUseConfirmed = patterns.activeUseConfirmed,
+            patternWearing = patterns.patternWearing,
+            forearmHandwardX = forearmHandwardX,
+            patternSelectionMode = patterns.patternSelectionMode,
+            startWristContext = startWristContext,
+            startWristDeviceId = startWristDeviceId,
+            startDirectionSnapshot = startDirectionSnapshot,
+            startDirectionStatus = startDirectionStatus,
+            firstSideActiveMs = firstSideActiveMs + (firstSideActiveSinceMs?.let { (android.os.SystemClock.elapsedRealtime() - it).coerceAtLeast(0) } ?: 0),
+            firstSideActiveSinceMs = firstSideActiveSinceMs,
+            countingStartNs = countingStartNs,
+            hangReferenceEncoded = hangReference?.encode(),
+            tempoSettings = patterns.tempoSettings,
+            tempoMuted = patterns.tempoMuted,
+            tempoHint = patterns.tempoHint,
+            lastTempoAlertNs = patterns.lastTempoAlertNs,
+            activeInterrupted = patterns.activeInterrupted,
+            activeSampleCalls = patterns.activeSampleCalls,
+        ),
+    )
 
     private fun enqueueCheckpoint() {
         if (serviceDestroyed || persistenceExecutor.isShutdown) {
@@ -1677,61 +1652,48 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             return
         } ?: return
         runCatching {
-            val state = JSONObject(encoded)
-            away.restore(state.optJSONObject(AwayWorkout.KEY_STATE))
-            setEndedAtMs = state.optLong("setEndedAtMs"); setEndedKey = state.optString("setEndedKey")
-            sessionId = state.getString("session"); exerciseId = state.getString("exerciseId"); exerciseName = state.getString("exerciseName")
-            setIndex = state.getInt("setIndex"); setId = state.optString("setId"); attemptId = state.optString("attemptId"); targetReps = state.getInt("targetReps")
-            weightKg = if (state.isNull("weightKg")) null else state.getDouble("weightKg")
-            weightUnit = WeightUnit.fromLabel(state.optString("weightUnit"))
-            previousWeightUnit = WeightUnit.fromLabel(state.optString("previousWeightUnit"))
-            phoneRev = state.optLong("phoneRev", 0); mySeq = state.optLong("mySeq", 0)
-            restSeconds = state.getInt("restSeconds"); restEndAtMs = state.getLong("restEndAtMs")
-            pausedRestRemainingMs = state.getLong("pausedRestRemainingMs")
-            running = state.getBoolean("running"); resting = state.getBoolean("resting"); paused = state.getBoolean("paused")
-            unilateralProgress = dev.kyungmin.watchcoach.core.UnilateralProgress.decode(state.optString("unilateralProgress"))
-            holdExercise = state.optBoolean("holdExercise"); holdTargetSeconds = state.optInt("holdTargetSeconds", 30)
-            holdClockValue = state.optLong("holdClockValue", -1L)
-            setClockValue = state.optLong("setClockValue", -1L); setClockTotal = state.optLong("setClockTotal", 1L)
-            repAdjustment = state.optInt("repAdjustment")
-            lastSetReps = state.optInt("lastSetReps", -1)
-            doneReps = state.optInt("doneReps", -1); doneWeightKnown = state.optBoolean("doneWeightKnown")
-            doneWeightKg = if (state.isNull("doneWeightKg")) null else state.getDouble("doneWeightKg")
-            doneSession = state.optString("doneSession"); doneNext = state.optString("doneNext")
-            doneSetId = state.optString("doneSetId"); doneAttemptId = state.optString("doneAttemptId")
-            setClockPaused = state.optBoolean("setClockPaused"); setClockKey = state.optString("setClockKey")
-            setClockWarned = state.optBoolean("setClockWarned"); setClockFinished = state.optBoolean("setClockFinished")
-            firstSideActiveMs = state.optLong("firstSideActiveMs", 0L)
-            firstSideActiveSinceMs = null
-            countingPaused = state.optBoolean("countingPaused") && running && !resting
-            countingResetAfterNs = state.optLong("countingResetAfterNs")
-            countingExclusions.clear()
-            countingExclusions += dev.kyungmin.watchcoach.core.CountingExclusion.decode(state.optString("countingExclusions"))
-            countingExcludedAfterNs = if (state.isNull("countingExcludedAfterNs")) null else state.getLong("countingExcludedAfterNs")
-            setEndHeld = state.optBoolean("setEndHeld") && !resting && (running || (paused && pausedRestRemainingMs == 0L))
-            editStatus = state.optString("editStatus")
-            reps = state.getInt("reps"); heartRate = 0 // A persisted reading is not a new sensor measurement.
-            calibrationStage = state.optString("calibrationStage").let { name -> CalibrationStage.entries.firstOrNull { it.name == name } }
-            pendingCompletion = if (state.isNull("pendingCompletion")) null else state.getString("pendingCompletion")
-            lastRepAtMs = state.optLong("lastRepAtMs"); lastRepSet = state.optString("lastRepSet")
-            finalizingCaptureId = state.optString("finalizingCaptureId").takeIf { it.isNotBlank() && it != "null" }
-            lastCaptureTimestampNs = state.optLong("lastCaptureTimestampNs")
+            val decoded = WearRuntimeStateCodec.decode(encoded)
+            away.restore(decoded.awayState)
+            setEndedAtMs = decoded.setEndedAtMs; setEndedKey = decoded.setEndedKey
+            sessionId = decoded.sessionId; exerciseId = decoded.exerciseId; exerciseName = decoded.exerciseName
+            setIndex = decoded.setIndex; setId = decoded.setId; attemptId = decoded.attemptId; targetReps = decoded.targetReps
+            weightKg = decoded.weightKg
+            weightUnit = decoded.weightUnit; previousWeightUnit = decoded.previousWeightUnit
+            phoneRev = decoded.phoneRev; mySeq = decoded.mySeq
+            restSeconds = decoded.restSeconds; restEndAtMs = decoded.restEndAtMs
+            pausedRestRemainingMs = decoded.pausedRestRemainingMs
+            running = decoded.running; resting = decoded.resting; paused = decoded.paused
+            unilateralProgress = decoded.unilateralProgress
+            holdExercise = decoded.holdExercise; holdTargetSeconds = decoded.holdTargetSeconds; holdClockValue = decoded.holdClockValue
+            setClockValue = decoded.setClockValue; setClockTotal = decoded.setClockTotal
+            repAdjustment = decoded.repAdjustment; lastSetReps = decoded.lastSetReps
+            doneReps = decoded.doneReps; doneWeightKnown = decoded.doneWeightKnown; doneWeightKg = decoded.doneWeightKg
+            doneSession = decoded.doneSession; doneNext = decoded.doneNext
+            doneSetId = decoded.doneSetId; doneAttemptId = decoded.doneAttemptId
+            setClockPaused = decoded.setClockPaused; setClockKey = decoded.setClockKey
+            setClockWarned = decoded.setClockWarned; setClockFinished = decoded.setClockFinished
+            firstSideActiveMs = decoded.firstSideActiveMs; firstSideActiveSinceMs = null
+            countingPaused = decoded.countingPaused; countingResetAfterNs = decoded.countingResetAfterNs
+            countingExclusions.clear(); countingExclusions += decoded.countingExclusions
+            countingExcludedAfterNs = decoded.countingExcludedAfterNs
+            setEndHeld = decoded.setEndHeld; editStatus = decoded.editStatus
+            reps = decoded.reps; heartRate = 0 // A persisted reading is not a new sensor measurement.
+            calibrationStage = CalibrationStage.entries.firstOrNull { it.name == decoded.calibrationStageName }
+            pendingCompletion = decoded.pendingCompletion
+            lastRepAtMs = decoded.lastRepAtMs; lastRepSet = decoded.lastRepSet
+            finalizingCaptureId = decoded.finalizingCaptureId
+            lastCaptureTimestampNs = decoded.lastCaptureTimestampNs
             LocalExitDiagnostics.event("recovery-attempt", sessionId, "RECOVERING", lastCaptureTimestampNs)
-            captureAttemptInterrupted = state.optBoolean("captureAttemptInterrupted", false)
-            captureSegmentId = state.optString("captureSegmentId", "")
-            captureBootCount = if (state.has("bootCount") && !state.isNull("bootCount")) state.getInt("bootCount") else null
+            captureAttemptInterrupted = decoded.captureAttemptInterrupted
+            captureSegmentId = decoded.captureSegmentId
+            captureBootCount = decoded.captureBootCount
             val currentBoot = currentBootCount()
             val bootChanged = if (captureBootCount != null && currentBoot != null) captureBootCount != currentBoot
-                else state.has("runtimeElapsedMs") && android.os.SystemClock.elapsedRealtime() < state.getLong("runtimeElapsedMs")
-            sensorClockNeedsCheck = state.optBoolean("sensorClockNeedsCheck", false) || (!bootChanged && (captureBootCount == null || currentBoot == null) && lastCaptureTimestampNs > 0L)
+                else decoded.runtimeElapsedMs != null && android.os.SystemClock.elapsedRealtime() < decoded.runtimeElapsedMs
+            sensorClockNeedsCheck = decoded.sensorClockNeedsCheckFlag || (!bootChanged && (captureBootCount == null || currentBoot == null) && lastCaptureTimestampNs > 0L)
             captureChunkFiles.clear()
-            val chunks = state.getJSONArray("chunks")
-            for (i in 0 until chunks.length()) {
-                val name = chunks.getString(i)
-                require(name == File(name).name && name.startsWith(".capture-"))
-                captureChunkFiles.add(File(filesDir, name))
-            }
-            val expectedCount = if (state.has("captureSampleCount")) state.getInt("captureSampleCount") else null
+            decoded.chunkFileNames.forEach { captureChunkFiles.add(File(filesDir, it)) }
+            val expectedCount = decoded.expectedCaptureSampleCount
             if (bootChanged) {
                 recoverCaptureChunks(expectedCount) // A bad old chunk still belongs to the previous clock domain.
                 if (!separateSensorBoot(currentBoot)) return@runCatching
@@ -1739,38 +1701,36 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             captureChunkIndex = WearCaptureStorage.nextChunkIndex(captureChunkFiles)
             paired = false; lastPhoneHeartbeatAtMs = 0
             val ownsWorkingSet = running || (paused && pausedRestRemainingMs == 0L)
-            patternSelectionMode = state.optString("patternSelectionMode")
-            patternBinding = state.optString("patternBinding")
-            patternWearing = state.optString("patternWearing")
-            startWristContext = state.optString("startWristContext")
-            startWristDeviceId = state.optString("startWristDeviceId")
+            patterns.patternSelectionMode = decoded.patternSelectionMode
+            patterns.patternBinding = decoded.patternBinding
+            patterns.patternWearing = decoded.patternWearing
+            startWristContext = decoded.startWristContext
+            startWristDeviceId = decoded.startWristDeviceId
             if (startWristContext.isNotEmpty()) {
                 val start = dev.kyungmin.watchcoach.core.StartWristContextCodec.decode(startWristContext)
-                val wearing = dev.kyungmin.watchcoach.core.PatternWearingContext.decode(patternWearing)
+                val wearing = dev.kyungmin.watchcoach.core.PatternWearingContext.decode(patterns.patternWearing)
                 require(start.owner == wearing.owner && start.side == wearing.side && start.placement == wearing.placement)
                 require(startWristDeviceId == WearClockEpoch.current(this).deviceId)
             }
-            startDirectionSnapshot = state.optString("startDirectionSnapshot")
+            startDirectionSnapshot = decoded.startDirectionSnapshot
             if (startDirectionSnapshot.isNotEmpty()) {
                 val profile = dev.kyungmin.watchcoach.core.StartDirectionRuntimeCodec.decode(startDirectionSnapshot)
                 require(profile.key.deviceId == startWristDeviceId &&
                     profile.key.context == dev.kyungmin.watchcoach.core.StartWristContextCodec.decode(startWristContext))
             }
-            configureTracking(state.optString("trackingProfileSnapshot").takeIf { it.isNotBlank() && ownsWorkingSet },
-                state.optString("forearmHandwardX").takeIf { it.isNotBlank() && ownsWorkingSet }?.let(dev.kyungmin.watchcoach.core.ForearmAxis::decode))
+            configureTracking(decoded.trackingProfileSnapshot.takeIf { it.isNotBlank() && ownsWorkingSet },
+                decoded.forearmHandwardXEncoded.takeIf { it.isNotBlank() && ownsWorkingSet }?.let(dev.kyungmin.watchcoach.core.ForearmAxis::decode))
             if (!bootChanged && startDirectionSnapshot.isNotEmpty()) {
-                val previousStatus = state.optString("startDirectionStatus")
-                countingStartNs = if (state.has("countingStartNs") && !state.isNull("countingStartNs")) state.getLong("countingStartNs").also { require(it > 0) } else null
-                require(previousStatus in setOf("WAITING", "CONFIRMED", "BYPASSED"))
-                startDirectionStatus = previousStatus
-                if (previousStatus in setOf("CONFIRMED", "BYPASSED")) {
+                countingStartNs = decoded.countingStartNs?.also { require(it > 0) }
+                require(decoded.startDirectionStatus in setOf("WAITING", "CONFIRMED", "BYPASSED"))
+                startDirectionStatus = decoded.startDirectionStatus
+                if (decoded.startDirectionStatus in setOf("CONFIRMED", "BYPASSED")) {
                     measurementReady = true; measurementArmed = true
                     forearmRotationDetector?.beginCounting(); profiledMotionDetector?.beginCounting()
                 }
             }
             if (!bootChanged && ownsWorkingSet && ProfiledMotionRepDetector.usesSwingReturn(trackingProfile)) {
-                hangReference = dev.kyungmin.watchcoach.core.HangReference.decode(
-                    state.optString(dev.kyungmin.watchcoach.core.HangReference.KEY))
+                hangReference = dev.kyungmin.watchcoach.core.HangReference.decode(decoded.hangReferenceEncoded)
                 hangReference?.let { reference ->
                     measurementReady = true
                     measurementArmed = true
@@ -1789,39 +1749,16 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                     }
                 }
             }
-            tempoSettings = state.optString("tempoSettings")
-            val tempo = tempoSettings.takeIf { it.isNotEmpty() }?.let(dev.kyungmin.watchcoach.core.WorkoutTempoSettingsCodec::decode)
-            require(!ownsWorkingSet || tempo == null || tempo.exerciseId == dev.kyungmin.watchcoach.core.ExerciseMotionCatalog.normalizeExerciseId(exerciseId))
-            tempoMuted = state.optBoolean("tempoMuted"); tempoHint = state.optString("tempoHint")
-            lastTempoAlertNs = if (bootChanged) 0 else state.optLong("lastTempoAlertNs")
-            tempoPolicy.configure(if (tempoMuted || tempo == null) dev.kyungmin.watchcoach.core.TempoFeedbackPolicy.Config() else tempo.policyConfig())
+            patterns.restoreTempo(decoded.tempoSettings, decoded.tempoMuted, decoded.tempoHint,
+                decoded.lastTempoAlertNs, bootChanged, ownsWorkingSet, exerciseId)
             configureActive()
-            activeUseConfirmed = state.optBoolean("activeUseConfirmed")
-            activeInterrupted = state.optBoolean("activeInterrupted")
-            activeSampleCalls = state.optInt("activeSampleCalls")
-            if (activeDetector != null && captureSampleCount > 0)
-                readCaptureChunks(captureSampleCount).forEach { chunk -> chunk.records.filter {
-                    !countingPaused && it.sample.timestampNs > countingResetAfterNs &&
-                        (startDirectionSnapshot.isEmpty() || countingStartNs?.let { start -> it.sample.timestampNs >= start } == true)
-                }.forEach { record -> activeDetector!!.add(if (dev.kyungmin.watchcoach.core.SensorRecordQuality.hasAccelerationFault(record))
-                    record.sample.copy(sensorAccuracy = 0) else record.sample) } }
-            patternShadowCommandId = state.optString("patternShadowCommandId")
-            shadowCount = state.optInt("shadowCount")
-            shadowInterrupted = state.optBoolean("shadowInterrupted") || patternShadowCommandId.isNotEmpty()
-            configureShadow()
-            state.optString("patternShadowTrace").takeIf { it.isNotEmpty() }?.let { encoded ->
-                val trace = dev.kyungmin.watchcoach.core.PatternTrialTraceCodec.decode(encoded)
-                require(trace.runtime == frozenShadow?.runtime && trace.sessionId == sessionId && trace.setId == setId && trace.attemptId == attemptId)
-                shadowSampleCalls = trace.sampleCalls
-                trace.processingHistogram.forEachIndexed { index, count -> shadowProcessingHistogram[index] = count }
-                shadowEvents.addAll(trace.events)
-            }
-            shadowUseConfirmed = state.optBoolean("shadowUseConfirmed")
-            if (shadowDetector != null && captureSampleCount > 0)
-                readCaptureChunks(captureSampleCount).forEach { chunk -> chunk.records.filter { !countingPaused && it.sample.timestampNs > countingResetAfterNs }.forEach { record ->
-                    shadowDetector!!.add(if (dev.kyungmin.watchcoach.core.SensorRecordQuality.hasAccelerationFault(record))
-                        record.sample.copy(sensorAccuracy = 0) else record.sample)
-                } }
+            val activeChunks = if (patterns.hasActiveDetector && captureSampleCount > 0) readCaptureChunks(captureSampleCount) else null
+            patterns.restoreActiveState(decoded.activeUseConfirmed, decoded.activeInterrupted, decoded.activeSampleCalls,
+                activeChunks, countingPaused, countingResetAfterNs, startDirectionSnapshot, countingStartNs)
+            val shadowChunks = if (decoded.patternShadowCommandId.isNotBlank() && captureSampleCount > 0) readCaptureChunks(captureSampleCount) else null
+            patterns.restoreShadowState(decoded.patternShadowCommandId, decoded.shadowCount, decoded.shadowInterruptedFlag,
+                decoded.patternShadowTraceEncoded, decoded.shadowUseConfirmed, sessionId, setId, attemptId, exerciseId,
+                shadowChunks, countingPaused, countingResetAfterNs)
             if (pendingCompletion != null && captureSampleCount > 0) {
                 saveCapture()?.let { sendCaptureToPhone(it); resetCaptureBuffer(deleteChunks = true); persistRuntime() }
             }
@@ -1839,7 +1776,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             if (running && !countingPaused && !setEndHeld && reps > 0 && !resting && !bootChanged &&
                 calibrationStage == null && automaticWorkout()) {
                 recoveryQuiet = StartPoseStabilityGate(StartPoseGateConfig.forProfile(trackingProfile).copy(
-                    requireSetupMotion = false, maxSampleGapMs = MOTION_DELIVERY_NS / 1_000_000L,
+                    requireSetupMotion = false, maxSampleGapMs = WearMotionBatchPipeline.MOTION_DELIVERY_NS / 1_000_000L,
                     stableDurationMs = dev.kyungmin.watchcoach.core.SetEndGate.PAUSE_BEFORE_TARGET_NS / 1_000_000L))
             }
             if (running && !countingPaused && reps >= targetReps && trackingProfile.mode != TrackingMode.MANUAL_REQUIRED &&
@@ -2111,7 +2048,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             heartRate = 0; heartRateTracker.resetSession()
         }
         heartRateTracker.setDiag.reset()
-        if (sessionId != incomingSessionId) { tempoPolicy = dev.kyungmin.watchcoach.core.TempoFeedbackPolicy(); lastTempoAlertNs = 0L }
+        if (sessionId != incomingSessionId) patterns.resetTempoSession()
         WatchHomeStore(this).leaveCompletion()
         val preservingTarget = incomingSessionId == sessionId && sameSet(intent)
         sessionId = incomingSessionId
@@ -2134,29 +2071,22 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         calibrationStage = if (dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId) == dev.kyungmin.watchcoach.core.CapturePurpose.LEGACY_CALIBRATION) CalibrationStage.BASELINE else null
         calibrationCameraState.begin(sessionId, setId, attemptId, exerciseId, exerciseName)
         preparationHoldMs = 0L
-        patternSelectionMode = intent.getStringExtra("patternSelectionMode").orEmpty()
+        patterns.patternSelectionMode = intent.getStringExtra("patternSelectionMode").orEmpty()
         // Any unresolved previous chunks stay on disk instead of being erased
         // when a replacement set starts.
         firstSideActiveMs = 0; firstSideActiveSinceMs = null
         countingPaused = false; countingResetAfterNs = 0L; setEndHeld = false; editStatus = ""
         resetCaptureBuffer(deleteChunks = false)
-        patternWearing = intent.getStringExtra("patternWearing").orEmpty()
+        patterns.patternWearing = intent.getStringExtra("patternWearing").orEmpty()
         startWristContext = intent.getStringExtra("startWristContext").orEmpty()
         startWristDeviceId = if (startWristContext.isEmpty()) "" else WearClockEpoch.current(this).deviceId
         startDirectionSnapshot = intent.getStringExtra("startDirectionSnapshot").orEmpty()
         countingStartNs = null
-        tempoSettings = intent.getStringExtra("tempoSettings").orEmpty()
-        tempoMuted = false; tempoHint = ""
-        tempoPolicy.configure(tempoSettings.takeIf { it.isNotEmpty() }?.let {
-            dev.kyungmin.watchcoach.core.WorkoutTempoSettingsCodec.decode(it).policyConfig()
-        } ?: dev.kyungmin.watchcoach.core.TempoFeedbackPolicy.Config())
+        patterns.configureTempoForSet(intent.getStringExtra("tempoSettings").orEmpty())
         configureTracking()
-        patternBinding = incomingPatternBinding(intent)
+        patterns.patternBinding = incomingPatternBinding(intent)
         configureActive()
-        patternShadowCommandId = intent.getStringExtra("patternShadowCommandId").orEmpty()
-        shadowCount = 0; shadowInterrupted = false
-        shadowSampleCalls = 0L; shadowProcessingHistogram.fill(0); shadowEvents.clear()
-        configureShadow()
+        patterns.beginShadowForSet(intent.getStringExtra("patternShadowCommandId").orEmpty(), sessionId, setId, attemptId, exerciseId)
         sensorEventCount = 0
         uiBroadcastCount = 0
         liveStateCount = 0
@@ -2172,34 +2102,20 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         broadcastState(force = true)
     }
 
-    private fun configureShadow() {
-        frozenShadow = null; shadowDetector = null; shadowUseConfirmed = false
-        if (patternShadowCommandId.isBlank()) return
-        val selected = patternProfiles.beginRequestedShadow(patternShadowCommandId, sessionId, setId, attemptId,
-            WearClockEpoch.current(this).id).getOrThrow()
-        require(selected.runtime.compatibility.recipe == dev.kyungmin.watchcoach.core.ExerciseMeasurementContracts.resolve(exerciseId).recipe)
-        shadowDetector = dev.kyungmin.watchcoach.core.ReviewedPatternDetector(exerciseId, selected.runtime.compatibility, selected.runtime)
-        frozenShadow = selected
-    }
-
     private fun incomingPatternBinding(intent: Intent): String =
         WearCommandContract.incomingPatternBinding(intent) { WearClockEpoch.current(this).deviceId }
 
     private fun configureActive() {
-        disableUseConfirmed = false
-        activeSampleCalls = 0
-        frozenActive = null; activeDetector = null; activeUseConfirmed = false; activeInterrupted = false
-        if (patternBinding.isBlank() || calibrationStage != null || trackingProfile.mode == TrackingMode.MANUAL_REQUIRED ||
-            (!running && !(paused && pausedRestRemainingMs == 0L))) return
-        val key = dev.kyungmin.watchcoach.core.PatternCompatibilityCodec.decode(patternBinding)
-        require(key.recipe == dev.kyungmin.watchcoach.core.ExerciseMeasurementContracts.resolve(exerciseId).recipe)
-        val selected = patternProfiles.beginSet(key, sessionId, setId, attemptId, WearClockEpoch.current(this).id, active = true)
-            .getOrThrow() ?: return
-        activeDetector = dev.kyungmin.watchcoach.core.ReviewedPatternDetector(exerciseId, key, selected.runtime)
-        frozenActive = selected
-        // No partial-cycle evidence is available in this detector. Preserve any cycle
-        // accepted by the frozen profile, plus its 100ms search/120ms emission delay.
-        learnedRepWaitNs = maxOf(3_000_000_000L, selected.runtime.maximumDurationNs + 300_000_000L)
+        val waitNs = patterns.configureActive(
+            sessionId = sessionId,
+            setId = setId,
+            attemptId = attemptId,
+            exerciseId = exerciseId,
+            trackingMode = trackingProfile.mode,
+            calibrationActive = calibrationStage != null,
+            ownsWorkingSet = running || (paused && pausedRestRemainingMs == 0L),
+        ) ?: return
+        learnedRepWaitNs = waitNs
         // A complete learned return supplies its own start/turn/end evidence. Do not run the legacy counter in parallel as primary.
         forearmRotationDetector = null; profiledMotionDetector = null
         // Repetition-pattern selection and wrist preparation are independent. Keep the frozen
@@ -2209,73 +2125,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         }
     }
 
-    private fun observeActive(sample: SensorSample): dev.kyungmin.watchcoach.core.ReviewedPatternDetection? {
-        val detector = activeDetector ?: return null
-        return runCatching {
-            if (activeSampleCalls < 30_000) activeSampleCalls++ else activeInterrupted = true
-            val detection = detector.add(sample)
-            if (dev.kyungmin.watchcoach.core.SignalAxis.entries.any { !it.value(sample).isFinite() } || sample.sensorAccuracy == 0) {
-                activeInterrupted = true
-                return@runCatching null
-            }
-            if (!activeUseConfirmed) {
-                val ack = patternProfiles.confirmUsed(requireNotNull(frozenActive), sample.timestampNs,
-                    android.os.SystemClock.elapsedRealtimeNanos()).getOrThrow()
-                activeUseConfirmed = true
-                sendToPhone(WearSync.PATH_PATTERN_PROFILE_ACK, ack.encode(), coalescible = false)
-                enqueueCheckpoint()
-            }
-            detection
-        }.onFailure { activeInterrupted = true; Log.w(TAG, "Active profile processing failed; snapshot retained", it) }.getOrNull()
-    }
-
-    private fun observeShadow(sample: SensorSample) {
-        val detector = shadowDetector ?: return
-        if (dev.kyungmin.watchcoach.core.SignalAxis.entries.any { !it.value(sample).isFinite() } || sample.sensorAccuracy == 0) {
-            detector.add(sample) // Reset its unfinished window; do not bridge a known invalid interval.
-            shadowInterrupted = true; return
-        }
-        runCatching {
-            val startNs = android.os.SystemClock.elapsedRealtimeNanos()
-            val detection = detector.add(sample)
-            val processedNs = android.os.SystemClock.elapsedRealtimeNanos()
-            require(processedNs >= sample.timestampNs && processedNs >= startNs)
-            if (shadowSampleCalls < 30_000) {
-                shadowSampleCalls++
-                val duration = processedNs - startNs
-                val bucket = if (duration == 0L) 0 else 64 - java.lang.Long.numberOfLeadingZeros(duration)
-                shadowProcessingHistogram[bucket.coerceAtMost(63)]++
-            } else shadowInterrupted = true
-            if (detection != null) {
-                shadowCount++
-                if (shadowEvents.size < 600) shadowEvents += dev.kyungmin.watchcoach.core.PatternTrialEvent(
-                    detection.cycle, detection.emittedAtNs, processedNs, detection.distance)
-                else shadowInterrupted = true
-            }
-            if (!shadowUseConfirmed) {
-                val ack = patternProfiles.confirmUsed(requireNotNull(frozenShadow), sample.timestampNs,
-                    android.os.SystemClock.elapsedRealtimeNanos()).getOrThrow()
-                shadowUseConfirmed = true
-                sendToPhone(WearSync.PATH_PATTERN_PROFILE_ACK, ack.encode(), coalescible = false)
-                enqueueCheckpoint()
-            }
-        }.onFailure { shadowInterrupted = true; Log.w(TAG, "Comparison profile use retained without confirmation", it) }
-    }
-
-    private fun shadowTraceSnapshot(): String? {
-        val frozen = frozenShadow ?: return null
-        val epoch = WearClockEpoch.current(this)
-        return dev.kyungmin.watchcoach.core.PatternTrialTraceCodec.encode(dev.kyungmin.watchcoach.core.PatternTrialTrace(
-            frozen.runtime, frozen.sessionId, frozen.setId, frozen.attemptId, frozen.watchClockId,
-            epoch.verified && epoch.id == frozen.watchClockId,
-            if (isEmulator || Build.FINGERPRINT.contains("robolectric", true)) dev.kyungmin.watchcoach.core.PatternTrialSource.EMULATED
-            else dev.kyungmin.watchcoach.core.PatternTrialSource.WATCH_SENSOR_EVENT,
-            shadowSampleCalls, shadowProcessingHistogram.toList(), shadowEvents.toList(), shadowInterrupted))
-    }
-
     /** Side comes from the confirmed wearing; a display turned upside down means the crown sits the other way. */
     private fun currentForearmHandwardX(): Int {
-        val side = runCatching { dev.kyungmin.watchcoach.core.PatternWearingContext.decode(patternWearing).side }.getOrNull()
+        val side = runCatching { dev.kyungmin.watchcoach.core.PatternWearingContext.decode(patterns.patternWearing).side }.getOrNull()
         val rotated = runCatching {
             (getSystemService(DISPLAY_SERVICE) as android.hardware.display.DisplayManager)
                 .getDisplay(android.view.Display.DEFAULT_DISPLAY)?.rotation == android.view.Surface.ROTATION_180
@@ -2295,7 +2147,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         forearmHandwardX = savedHandwardX ?: currentForearmHandwardX()
         setEndGate.reset(); postTargetGuard.reset()
         recoveryQuiet = null
-        resetMotionWatch()
+        motionPipeline.resetWatch()
         learnedRepWaitNs = 3_000_000_000L
         handler.removeCallbacks(setEndTicker)
         handler.post(setEndTicker)
@@ -2450,7 +2302,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         countingPaused = false
         closeCountingExclusion(android.os.SystemClock.elapsedRealtimeNanos())
         setEndGate.reset(); postTargetGuard.reset()
-        tempoPolicy.pause()
+        patterns.pauseTempo()
         markPhoneAlive()
         if (!running && !resting && unilateralProgress?.holdsRest != true) return
         val wasResting = resting
@@ -2592,12 +2444,11 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             val rotation = gyroscope
             if (batchMotion) unregisterMotionSensors() else clearMotionDelivery()
             motionRegistrationNs = android.os.SystemClock.elapsedRealtimeNanos()
-            batchMotion = auto && acceleration != null && rotation != null &&
-                (acceleration.fifoMaxEventCount > 0 || rotation.fifoMaxEventCount > 0)
-            val latency = if (auto) MOTION_LATENCY_US else 0
+            batchMotion = WearMotionBatchPipeline.shouldBatch(auto, acceleration, rotation)
+            val latency = if (auto) WearMotionBatchPipeline.MOTION_LATENCY_US else 0
             acceleration?.let { registerSensor(it, SensorManager.SENSOR_DELAY_GAME, latency) }
             rotation?.let { registerSensor(it, SensorManager.SENSOR_DELAY_GAME, latency) }
-            motionListeningSinceMs = if (acceleration != null && rotation != null) android.os.SystemClock.uptimeMillis() else 0L
+            motionPipeline.noteListeningStarted(hasBothSensors = acceleration != null && rotation != null)
             registerHeartSensor()
         }
     }
@@ -2608,8 +2459,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
 
     private fun clearMotionDelivery() {
         batchMotion = false
-        motionOrder.clear()
-        motionRate.clear()
+        motionPipeline.clearDelivery()
         handler.removeCallbacks(motionDrain)
     }
 
@@ -2623,53 +2473,37 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         try {
             val type = event.sensor.type
             if (batchMotion && (type == Sensor.TYPE_ACCELEROMETER || type == Sensor.TYPE_GYROSCOPE)) {
-                if (event.timestamp < motionRegistrationNs) return
-                motionOrder.arrived(android.os.SystemClock.elapsedRealtimeNanos() - event.timestamp)
-                val added = motionOrder.add(event.timestamp, type == Sensor.TYPE_ACCELEROMETER,
-                    MotionEvent(type, event.timestamp, event.accuracy, event.values.copyOf()))
-                if (added) drainMotion()
-                else Log.w(TAG, "out-of-order motion after FIFO deadline type=$type")
+                when (motionPipeline.ingestBatchEvent(type, event.timestamp, event.accuracy, event.values, motionRegistrationNs)) {
+                    BatchIngestOutcome.DROPPED_PRE_REGISTRATION -> return
+                    BatchIngestOutcome.ADDED -> drainMotion()
+                    BatchIngestOutcome.OUT_OF_ORDER -> Log.w(TAG, "out-of-order motion after FIFO deadline type=$type")
+                }
             } else deliverMotion(type, event.timestamp, event.accuracy, event.values)
         } catch (error: Exception) { runtimeFailure("sensor", error) }
     }
 
     /** Counting, capture and the start gate all see the same motion, at 50 Hz also on a watch that delivers faster. */
     private fun deliverMotion(type: Int, timestampNs: Long, accuracy: Int, values: FloatArray) {
-        if (type != Sensor.TYPE_ACCELEROMETER && type != Sensor.TYPE_GYROSCOPE)
-            return processSensorEvent(type, timestampNs, accuracy, values)
-        motionRate.add(type == Sensor.TYPE_ACCELEROMETER, timestampNs, accuracy, values) { accelerometer, t, quality, v ->
-            processSensorEvent(if (accelerometer) Sensor.TYPE_ACCELEROMETER else Sensor.TYPE_GYROSCOPE, t, quality, v)
-        }
+        motionPipeline.deliverNormalized(type, timestampNs, accuracy, values, ::processSensorEvent)
     }
 
     private fun drainMotion(flush: Boolean = false) {
         handler.removeCallbacks(motionDrain)
-        val now = android.os.SystemClock.elapsedRealtimeNanos()
-        val wait = motionOrder.waitNs(MOTION_DELIVERY_NS)
-        val through = if (flush) Long.MAX_VALUE else now - wait
         try {
-            motionOrder.drain(through) { deliverMotion(it.type, it.timestampNs, it.accuracy, it.values) }
-            motionOrder.firstPendingNs()?.let { next ->
-                val delay = ((next + wait - now + 999_999L) / 1_000_000L).coerceAtLeast(1L)
-                handler.postDelayed(motionDrain, delay)
-            }
+            val nextDelayMs = motionPipeline.drain(flush) { deliverMotion(it.type, it.timestampNs, it.accuracy, it.values) }
+            if (nextDelayMs != null) handler.postDelayed(motionDrain, nextDelayMs)
         } catch (error: Exception) { runtimeFailure("sensor-batch", error) }
     }
 
     override fun onFlushCompleted(sensor: Sensor) {
-        if (!flushingMotion || sensor.type != Sensor.TYPE_ACCELEROMETER && sensor.type != Sensor.TYPE_GYROSCOPE) return
-        flushedMotionSensors.add(sensor.type)
-        if (flushedMotionSensors.size == 2) finishMotionFlush()
+        if (flushingMotion && motionPipeline.onFlushCompleted(sensor.type)) finishMotionFlush()
     }
 
     private fun finishMotionFlush() {
         handler.removeCallbacks(finishMotionFlush)
         drainMotion(flush = true)
         flushingMotion = false
-        while (deferredWorkCommands.isNotEmpty()) {
-            val (intent, flags, startId) = deferredWorkCommands.removeFirst()
-            applyRuntimeCommand(intent, flags, startId)
-        }
+        motionPipeline.drainDeferredCommands(::applyRuntimeCommand)
     }
 
     private fun runtimeFailure(boundary: String, error: Throwable) {
@@ -2712,7 +2546,13 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                     values[0], values[1], values[2], sensorAccuracy = accuracy)
                 val countingSample = if (accelerationFault) sensorSample.copy(sensorAccuracy = 0) else sensorSample
                 val skipCounting = countingPaused || timestampNs <= countingResetAfterNs
-                if (running && !skipCounting) observeShadow(countingSample)
+                if (running && !skipCounting) {
+                    patterns.observeShadow(
+                        sample = countingSample,
+                        onAck = { sendToPhone(WearSync.PATH_PATTERN_PROFILE_ACK, it, coalescible = false) },
+                        onCheckpoint = ::enqueueCheckpoint,
+                    )
+                }
                 if (running && (skipCounting || dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId).preservePreparation ||
                         startDirectionSnapshot.isNotEmpty())) {
                     captureSensorSample(sensorSample)
@@ -2771,20 +2611,22 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                             completeSet()
                             return
                         }
-                        val marker = if (activeDetector != null) observeActive(countingSample)
-                            else forearmRotationDetector?.add(countingSample) ?: profiledMotionDetector?.add(countingSample)
-                        if (activeDetector == null && patternBinding.isNotBlank() && !disableUseConfirmed &&
-                            (forearmRotationDetector != null || profiledMotionDetector != null) && countingSample.sensorAccuracy != 0 &&
-                            dev.kyungmin.watchcoach.core.SignalAxis.entries.all { it.value(sensorSample).isFinite() }) {
-                            patternProfiles.confirmDisabled(dev.kyungmin.watchcoach.core.PatternCompatibilityCodec.decode(patternBinding),
-                                sessionId, setId, attemptId, WearClockEpoch.current(this).id, sensorSample.timestampNs,
-                                android.os.SystemClock.elapsedRealtimeNanos()).onSuccess { ack ->
-                                if (ack != null) {
-                                    disableUseConfirmed = true
-                                    sendToPhone(WearSync.PATH_PATTERN_PROFILE_ACK, ack.encode(), coalescible = false)
-                                }
-                            }.onFailure { Log.w(TAG, "Basic detector receipt failed", it) }
-                        }
+                        val marker = if (patterns.hasActiveDetector) {
+                            patterns.observeActive(
+                                sample = countingSample,
+                                onAck = { sendToPhone(WearSync.PATH_PATTERN_PROFILE_ACK, it, coalescible = false) },
+                                onCheckpoint = ::enqueueCheckpoint,
+                            )
+                        } else forearmRotationDetector?.add(countingSample) ?: profiledMotionDetector?.add(countingSample)
+                        patterns.confirmDisabledIfNeeded(
+                            sensorSample = sensorSample,
+                            countingSample = countingSample,
+                            hasBasicDetector = forearmRotationDetector != null || profiledMotionDetector != null,
+                            sessionId = sessionId,
+                            setId = setId,
+                            attemptId = attemptId,
+                            onAck = { sendToPhone(WearSync.PATH_PATTERN_PROFILE_ACK, it, coalescible = false) },
+                        )
                         if (marker is dev.kyungmin.watchcoach.core.ProfiledMotionRepEvent &&
                             trackingProfile.family == dev.kyungmin.watchcoach.core.MotionFamily.VERTICAL_PRESS_RETURN &&
                             !dev.kyungmin.watchcoach.core.VerticalRepAmplitude.accepts(marker)) {
@@ -2798,11 +2640,11 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                                 else -> sensorSample.timestampNs
                             }
                             val motionEvent = marker as? dev.kyungmin.watchcoach.core.ProfiledMotionRepEvent
-                            val earlier = if (activeDetector == null && motionEvent != null) profiledMotionDetector?.recoveredPushUps.orEmpty() else emptyList()
+                            val earlier = if (!patterns.hasActiveDetector && motionEvent != null) profiledMotionDetector?.recoveredPushUps.orEmpty() else emptyList()
                             recordEarlierReps(earlier)
                             recordDetectedRepAt(repEndNs, motionEvent?.turnaroundTimestampNs, motionEvent?.cueDelayMs ?: 0L)
-                            if (motionEvent != null && activeDetector == null && forearmRotationDetector == null) rememberCueTiming()
-                            if (activeDetector != null && marker is dev.kyungmin.watchcoach.core.ReviewedPatternDetection)
+                            if (motionEvent != null && !patterns.hasActiveDetector && forearmRotationDetector == null) rememberCueTiming()
+                            if (patterns.hasActiveDetector && marker is dev.kyungmin.watchcoach.core.ReviewedPatternDetection)
                                 observeTempo(marker, countingSample)
                             if (!running) return
                         }
@@ -3052,47 +2894,23 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     }
     private fun setCueKey() = if (setId.isBlank()) "" else "$sessionId|$setId|$attemptId"
 
-    private fun observeTempo(detection:dev.kyungmin.watchcoach.core.ReviewedPatternDetection, sample: SensorSample) {
-        if (tempoSettings.isEmpty() || tempoMuted) return
-        val settings = dev.kyungmin.watchcoach.core.WorkoutTempoSettingsCodec.decode(tempoSettings)
-        val cycle = detection.cycle
-        val feedback = tempoPolicy.observe(dev.kyungmin.watchcoach.core.TempoFeedbackPolicy.Observation(setId, attemptId, reps, cycle.endNs,
-            cycle.durationMs, cycle.concentricMs, cycle.eccentricMs,
-            phasesValidated = activeUseConfirmed && cycle.departurePhase != dev.kyungmin.watchcoach.core.MusclePhase.UNKNOWN,
-            qualitySufficient = activeUseConfirmed && !activeInterrupted && sample.sensorAccuracy in 1..3 && lastAccelerometerAccuracy in 1..3)) ?: return
-        if (lastTempoAlertNs > 0 && (feedback.endNs - lastTempoAlertNs) / 1_000_000 < settings.minimumAlertIntervalMs) return
-        tempoHint = feedback.deviations.joinToString(" · ") { deviation ->
-            val label = getString(
-                when (deviation.metric) {
-                    dev.kyungmin.watchcoach.core.TempoFeedbackPolicy.Metric.REPETITION -> R.string.watch_tempo_rep
-                    dev.kyungmin.watchcoach.core.TempoFeedbackPolicy.Metric.CONCENTRIC -> R.string.watch_tempo_concentric
-                    dev.kyungmin.watchcoach.core.TempoFeedbackPolicy.Metric.ECCENTRIC -> R.string.watch_tempo_eccentric
-                },
-            )
-            val dir = getString(
-                if (deviation.direction == dev.kyungmin.watchcoach.core.TempoFeedbackPolicy.Direction.LONGER) R.string.watch_tempo_slower
-                else R.string.watch_tempo_faster,
-            )
-            getString(R.string.watch_tempo_alert, label, "%.1f".format(resources.configuration.locales[0], deviation.observedMs / 1000.0), dir)
+    private fun observeTempo(detection: dev.kyungmin.watchcoach.core.ReviewedPatternDetection, sample: SensorSample) {
+        if (patterns.observeTempo(detection, sample, lastAccelerometerAccuracy, setId, attemptId, reps)) {
+            haptics.ready(running); broadcastState(force = true); enqueueCheckpoint()
         }
-        lastTempoAlertNs = feedback.endNs
-        haptics.ready(running); broadcastState(force = true); enqueueCheckpoint()
     }
 
-    private fun currentWorkingPhase(): String = when (calibrationStage) {
-        CalibrationStage.BASELINE -> "BASELINE"
-        CalibrationStage.CONTROLLED_REPS -> "CONTROLLED_REPS"
-        null -> when {
-            trackingProfile.mode == TrackingMode.MANUAL_REQUIRED -> "MANUAL_REQUIRED"
-            startDirectionSnapshot.isNotEmpty() && !measurementReady -> "START_DIRECTION_WAITING"
-            startDirectionSnapshot.isNotEmpty() && startDirectionStatus == "CONFIRMED" -> "WORKING_START_CONFIRMED"
-            startDirectionSnapshot.isNotEmpty() && startDirectionStatus == "BYPASSED" -> "WORKING_START_BYPASSED"
-            !measurementReady && !measurementArmed -> "POSITIONING"
-            !measurementReady -> "PREPARING"
-            dev.kyungmin.watchcoach.core.StartWristOrientationPolicy.uncheckedStartStatus(exerciseId) == "UNCONFIRMED" -> "WORKING_START_UNCHECKED"
-            else -> "WORKING"
-        }
-    }
+    private fun currentWorkingPhase(): String = WearBroadcastIntentBuilder.resolveWorkingPhase(
+        WearWorkingPhaseInput(
+            calibrationStageName = calibrationStage?.name,
+            trackingMode = trackingProfile.mode,
+            startDirectionSnapshot = startDirectionSnapshot,
+            startDirectionStatus = startDirectionStatus,
+            measurementReady = measurementReady,
+            measurementArmed = measurementArmed,
+            exerciseId = exerciseId,
+        ),
+    )
 
     private fun sendLiveState(
         phase: String,
@@ -3288,31 +3106,31 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                     clockEpoch = WearClockEpoch.current(this),
                     wallClockOffsetMs = phoneClock?.offsetMs,
                     wallClockRttMs = phoneClock?.roundTripMs,
-                    patternShadowCommandId = patternShadowCommandId,
-                    frozenShadow = frozenShadow,
-                    shadowUseConfirmed = shadowUseConfirmed,
-                    shadowCount = shadowCount,
-                    shadowInterrupted = shadowInterrupted,
-                    shadowTraceSnapshot = shadowTraceSnapshot(),
-                    patternBinding = patternBinding,
-                    patternWearing = patternWearing,
+                    patternShadowCommandId = patterns.patternShadowCommandId,
+                    frozenShadow = patterns.frozenShadow,
+                    shadowUseConfirmed = patterns.shadowUseConfirmed,
+                    shadowCount = patterns.shadowCount,
+                    shadowInterrupted = patterns.shadowInterrupted,
+                    shadowTraceSnapshot = patterns.shadowTraceSnapshot(isEmulator),
+                    patternBinding = patterns.patternBinding,
+                    patternWearing = patterns.patternWearing,
                     forearmHandwardX = forearmHandwardX,
-                    patternSelectionMode = patternSelectionMode,
+                    patternSelectionMode = patterns.patternSelectionMode,
                     startDirectionStatus = startDirectionStatus,
                     startDirectionSnapshot = startDirectionSnapshot,
                     countingStartNs = countingStartNs,
                     hangReference = hangReference,
                     countingExclusions = countingExclusions,
                     countingExcludedAfterNs = countingExcludedAfterNs,
-                    tempoSettings = tempoSettings,
-                    tempoMuted = tempoMuted,
-                    tempoHint = tempoHint,
+                    tempoSettings = patterns.tempoSettings,
+                    tempoMuted = patterns.tempoMuted,
+                    tempoHint = patterns.tempoHint,
                     startWristContext = startWristContext,
                     startWristDeviceId = startWristDeviceId,
-                    frozenActive = frozenActive,
-                    activeSampleCalls = activeSampleCalls,
-                    activeUseConfirmed = activeUseConfirmed,
-                    activeInterrupted = activeInterrupted,
+                    frozenActive = patterns.frozenActive,
+                    activeSampleCalls = patterns.activeSampleCalls,
+                    activeUseConfirmed = patterns.activeUseConfirmed,
+                    activeInterrupted = patterns.activeInterrupted,
                     trackingProfile = trackingProfile,
                 ),
             )
@@ -3554,14 +3372,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         unilateralProgress = null
         firstSideActiveMs = 0; firstSideActiveSinceMs = null
         countingPaused = false; countingResetAfterNs = 0L; setEndHeld = false; editStatus = ""
-        shadowSampleCalls = 0L; shadowProcessingHistogram.fill(0); shadowEvents.clear()
-        patternShadowCommandId = ""; frozenShadow = null; shadowDetector = null; shadowUseConfirmed = false; shadowCount = 0; shadowInterrupted = false
-        patternBinding = ""; patternWearing = ""; patternSelectionMode = ""; frozenActive = null; activeDetector = null; activeUseConfirmed = false; activeInterrupted = false
+        patterns.resetSession()
         startWristContext = ""; startWristDeviceId = ""
         hangReference = null
         startDirectionSnapshot = ""; countingStartNs = null; startDirectionStatus = "UNCONFIRMED"
-        tempoSettings = ""; tempoMuted = false; tempoHint = ""; lastTempoAlertNs = 0L
-        tempoPolicy = dev.kyungmin.watchcoach.core.TempoFeedbackPolicy()
         sessionId = ""
         weightUnit = WeightUnit.KG; previousWeightUnit = WeightUnit.KG
         setId = ""; attemptId = ""
@@ -3604,94 +3418,93 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         WatchSessionTally.get(this).observe(sessionId, setId, attemptId, running, resting, paused, reps, weightKg, heartRate, now)
         recordState.currentRecord()?.let { WatchSessionTally.get(this).noteSetRecord(it.sessionId, it.setId) }
         if (!force && now - lastUiBroadcastAtMs < UI_BROADCAST_INTERVAL_MS) return
-        LocalExitDiagnostics.workoutPhase(currentPhase(), sessionId, lastCaptureTimestampNs)
+        val phase = currentPhase()
+        LocalExitDiagnostics.workoutPhase(phase, sessionId, lastCaptureTimestampNs)
         lastUiBroadcastAtMs = now
         uiBroadcastCount += 1
-        sendBroadcast(Intent(ACTION_STATE).setPackage(packageName).apply {
-            recordState.addExtras(this)
-            putExtra("paired", paired)
-            putExtra("goesOnAlone", away.active || phoneLost && away.plan(sessionId) != null)
-            putExtra("running", running)
-            putExtra("resting", resting)
-            putExtra("paused", paused)
-            putExtra("countingPaused", countingPaused)
-            putExtra("session", sessionId)
-            putExtra("exerciseId", exerciseId)
-            putExtra("exerciseName", exerciseName)
-            putExtra("setIndex", setIndex)
-            putExtra("setId", setId)
-            putExtra("attemptId", attemptId)
-            putExtra("unilateralProgress", unilateralProgress?.encode().orEmpty())
-            putExtra("setEndCued", setEndCueKey.isNotEmpty() && setEndCueKey == setCueKey())
-            putExtra("holdExercise", holdExercise)
-            putExtra("holdTargetSeconds", holdTargetSeconds)
-            putExtra("holdElapsedMs", holdElapsed())
-            putExtra("setClockRemaining", setClockRemaining())
-            putExtra("setClockTotal", setClockTotal)
-            putExtra("unilateralStage", unilateralProgress?.stage?.name.orEmpty())
-            putExtra("otherSideTargetReps", unilateralProgress?.watchReps ?: -1)
-            putExtra("manualRequired", unilateralProgress?.stage == dev.kyungmin.watchcoach.core.UnilateralStage.OTHER_SIDE_WORKING || trackingProfile.mode == TrackingMode.MANUAL_REQUIRED)
-            putExtra("sensorLost", sensorLost && running && !paused)
-            putExtra("manualStatus", editStatus.ifEmpty { workoutControls.latest()?.takeIf {
-                it.command.sessionId == sessionId && it.command.setId == setId && it.command.attemptId == attemptId &&
-                    it.command.action in setOf(dev.kyungmin.watchcoach.core.WatchWorkoutAction.REST_ADJUST, dev.kyungmin.watchcoach.core.WatchWorkoutAction.REST_PAUSE, dev.kyungmin.watchcoach.core.WatchWorkoutAction.REST_RESUME, dev.kyungmin.watchcoach.core.WatchWorkoutAction.EDIT_SET)
-            }?.let { it.ack?.status?.name ?: "PENDING" } ?: run {
-                manualOutbox.latest(sessionId, setId, attemptId)?.let { it.ack?.status?.name ?: "PENDING" }.orEmpty()
-            } })
-            putExtra("targetReps", targetReps)
-            putExtra("weightKg", weightKg ?: Double.NaN)
-            putExtra("weightUnit", weightUnit.label)
-            putExtra("previousWeightUnit", previousWeightUnit.label)
-            putExtra("restSeconds", restSeconds)
-            putExtra("restRev", phoneRev)
-            putExtra("watchRestSeq", mySeq)
-            putExtra("restEndAtMs", restEndAtMs)
-            putExtra("restMaySleep", restMaySleep)
-            // A rest paused from the phone keeps the rest screen, frozen at the time that was left.
-            putExtra("restPaused", paused && pausedRestRemainingMs > 0L)
-            putExtra("pausedRestRemainingMs", pausedRestRemainingMs)
-            putExtra("lastSetReps", lastSetReps)
-            putExtra("doneReps", doneReps)
-            putExtra("doneWeightKnown", doneWeightKnown)
-            putExtra("doneWeightKg", doneWeightKg ?: Double.NaN)
-            val visibleReps = if (running && !resting && !paused && !countingPaused) announcedReps() else reps
-            // A count sent by hand already holds the phone's correction.
-            val typedByHand = !running && repAdjustment != 0 && manualOutbox.latest(sessionId, setId, attemptId) != null
-            putExtra("reps", if (repAdjustment == 0 || typedByHand || resting || pausedRestRemainingMs > 0L) visibleReps else (visibleReps + repAdjustment).coerceIn(0, 9_999))
-            putExtra("heartRate", heartRate)
-            putExtra("captureSampleCount", captureSampleCount.coerceAtMost(MAX_CAPTURE_SAMPLES))
-            putExtra("phase", currentPhase())
-            putExtra("completedSessionId", WatchHomeStore(this@WearWorkoutService).completion()?.sessionId.orEmpty())
-            putExtra("showCompletion", WatchHomeStore(this@WearWorkoutService).showsCompletion())
-            putExtra("trackingProfileId", trackingProfile.id)
-            putExtra("personalized", trackingProfile.calibrationProfileVersion != null)
-            putExtra("patternShadowCommandId", patternShadowCommandId)
-            putExtra("patternShadowCount", shadowCount)
-            putExtra("tempoHint", tempoHint)
-            putExtra("tempoEnabled", tempoSettings.takeIf { it.isNotEmpty() }?.let {
-                dev.kyungmin.watchcoach.core.WorkoutTempoSettingsCodec.decode(it).enabled && !tempoMuted
-            } == true)
-            putExtra("patternShadowEventIndex", shadowEvents.lastIndex)
-            putExtra("patternShadowEmissionNs", shadowEvents.lastOrNull()?.sourceEmissionNs ?: -1L)
-            if (dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId) != dev.kyungmin.watchcoach.core.CapturePurpose.WORKOUT && !measurementReady) {
-                if (running) putExtra("phase", "BASELINE")
-                putExtra("preparationHoldMs", preparationHoldMs)
-                putExtra("preparationHoldTargetMs", if (sessionId.startsWith("calibration-paired-")) StartPoseGateConfig.PAIRED_CALIBRATION_HOLD_MS else StartPoseGateConfig.forProfile(trackingProfile).stableDurationMs)
-            }
-            calibrationCameraState.applyTo(this, sessionId)
-        })
+        val homeStore = WatchHomeStore(this)
+        sendBroadcast(
+            WearBroadcastIntentBuilder.buildStateIntent(
+                packageName = packageName,
+                state = WearBroadcastState(
+                    paired = paired,
+                    goesOnAlone = away.active || phoneLost && away.plan(sessionId) != null,
+                    running = running,
+                    resting = resting,
+                    paused = paused,
+                    countingPaused = countingPaused,
+                    sessionId = sessionId,
+                    exerciseId = exerciseId,
+                    exerciseName = exerciseName,
+                    setIndex = setIndex,
+                    setId = setId,
+                    attemptId = attemptId,
+                    unilateralProgress = unilateralProgress,
+                    setEndCued = setEndCueKey.isNotEmpty() && setEndCueKey == setCueKey(),
+                    holdExercise = holdExercise,
+                    holdTargetSeconds = holdTargetSeconds,
+                    holdElapsedMs = holdElapsed(),
+                    setClockRemaining = setClockRemaining(),
+                    setClockTotal = setClockTotal,
+                    trackingProfile = trackingProfile,
+                    sensorLost = motionPipeline.sensorLost && running && !paused,
+                    editStatus = editStatus,
+                    targetReps = targetReps,
+                    weightKg = weightKg,
+                    weightUnit = weightUnit,
+                    previousWeightUnit = previousWeightUnit,
+                    restSeconds = restSeconds,
+                    phoneRev = phoneRev,
+                    mySeq = mySeq,
+                    restEndAtMs = restEndAtMs,
+                    restMaySleep = restMaySleep,
+                    pausedRestRemainingMs = pausedRestRemainingMs,
+                    lastSetReps = lastSetReps,
+                    doneReps = doneReps,
+                    doneWeightKnown = doneWeightKnown,
+                    doneWeightKg = doneWeightKg,
+                    reps = reps,
+                    announcedReps = announcedReps(),
+                    repAdjustment = repAdjustment,
+                    heartRate = heartRate,
+                    captureSampleCount = captureSampleCount,
+                    maxCaptureSamples = MAX_CAPTURE_SAMPLES,
+                    phase = phase,
+                    completedSessionId = homeStore.completion()?.sessionId.orEmpty(),
+                    showCompletion = homeStore.showsCompletion(),
+                    patternShadowCommandId = patterns.patternShadowCommandId,
+                    shadowCount = patterns.shadowCount,
+                    tempoHint = patterns.tempoHint,
+                    tempoSettings = patterns.tempoSettings,
+                    tempoMuted = patterns.tempoMuted,
+                    shadowLastEventIndex = patterns.lastShadowEventIndex,
+                    shadowLastEmissionNs = patterns.lastShadowEmissionNs,
+                    measurementReady = measurementReady,
+                    preparationHoldMs = preparationHoldMs,
+                ),
+                recordState = recordState,
+                calibrationCameraState = calibrationCameraState,
+                workoutControls = workoutControls,
+                manualOutbox = manualOutbox,
+            ),
+        )
     }
 
-    private fun currentPhase(): String = when {
-        captureRecoveryError != null -> "CAPTURE_RECOVERY_REQUIRED"
-        !resting && manualOutbox.latest(sessionId, setId, attemptId)?.ack?.status == dev.kyungmin.watchcoach.core.ManualSetStatus.CONFLICT -> "MANUAL_CONFLICT"
-        !resting && manualOutbox.latest(sessionId, setId, attemptId)?.let { it.ack == null } == true -> "MANUAL_PENDING"
-        paused -> "PAUSED"
-        resting -> "RESTING"
-        unilateralProgress?.holdsRest == true -> requireNotNull(unilateralProgress).stage.name
-        running -> currentWorkingPhase()
-        sessionId.isNotBlank() -> "READY"
-        else -> "IDLE"
+    private fun currentPhase(): String {
+        val (manualConflict, manualPending) = WearBroadcastIntentBuilder.manualStatusFlags(manualOutbox, sessionId, setId, attemptId)
+        return WearBroadcastIntentBuilder.resolvePhase(
+            WearPhaseInput(
+                captureRecoveryError = captureRecoveryError,
+                resting = resting,
+                paused = paused,
+                running = running,
+                sessionId = sessionId,
+                manualConflict = manualConflict,
+                manualPending = manualPending,
+                unilateralProgress = unilateralProgress,
+                workingPhase = currentWorkingPhase(),
+            ),
+        )
     }
 
     private fun hasBodySensorPermission(): Boolean =
@@ -3737,15 +3550,6 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         /** If the phone's SET arrives this close to the watch's deadline, still play the 0 s rest-end buzz. */
         private const val REST_END_ARRIVAL_TOLERANCE_MS = 750L
         private const val ACTIVE_HEART_PERIOD_US = 200_000
-        private const val MOTION_LATENCY_US = 100_000
-        private const val MOTION_DELIVERY_NS = 125_000_000L
-        /** Longer than any batch is late: the set may not end by stillness across such a hole. */
-        private const val MOTION_GAP_MS = 3_000L
-        private const val MOTION_SILENT_MS = 10_000L
-        private const val MAX_MOTION_RETRIES = 3
-        private const val MOTION_FLUSH_TIMEOUT_MS = 200L
-        private val MOTION_BOUNDARY_COMMANDS = setOf("START", "SET", "REST", "PAUSE", "SYNC", "STOP", "END",
-            "COMPLETE", "SET_COMPLETE", "MANUAL_SUBMIT", "COUNTING_PAUSE", "COUNTING_RESUME", "START_DIRECTION_BYPASS")
         private const val PHONE_HEARTBEAT_TIMEOUT_MS = 12_000L
         private const val PHONE_WATCHDOG_INTERVAL_MS = 3_000L
         private const val PHONE_ASK_INTERVAL_MS = 30_000L
