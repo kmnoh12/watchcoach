@@ -52,14 +52,15 @@ internal class WearForegroundNotifier(private val service: Service) {
         )
     }
 
-    fun enterForeground(isEmulator: Boolean) {
-        // Physical workouts must not also opt into dataSync's background time budget.
-        // The generic emulator has no health runtime permissions and uses its labeled dataSync lane.
-        if (isEmulator || Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+    fun enterForeground(@Suppress("UNUSED_PARAMETER") isEmulator: Boolean) {
+        // WearWorkoutService declares only foregroundServiceType="health"; HIGH_SAMPLING_RATE_SENSORS
+        // (an install-time permission) satisfies Android 14+ health FGS on both physical watches and
+        // emulators without needing runtime BODY_SENSORS or opting into dataSync's 6h cap.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             service.startForeground(
                 NOTIFICATION_ID,
                 foregroundNotification,
-                if (isEmulator) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH,
             )
         } else {
             service.startForeground(NOTIFICATION_ID, foregroundNotification)

@@ -8,7 +8,6 @@
     <uses-permission android:name="android.permission.BODY_SENSORS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Also what lets the "health" foreground service start before the heart-rate permission is granted. -->
     <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
@@ -21,8 +20,9 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
-        android:usesCleartextTraffic="true"
-        android:theme="@style/AppTheme">
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:theme="@style/AppTheme"
+        android:usesCleartextTraffic="false">
         <meta-data android:name="dev.kyungmin.watchcoach.OTA_ROLE" android:value="WATCH" />
         <meta-data android:name="dev.kyungmin.kcoach.OTA_ROLE" android:value="WATCH" />
         <provider
@@ -69,10 +69,10 @@
         <service
             android:name=".ProbeService"
             android:exported="false"
-            android:foregroundServiceType="health|dataSync" />
+            android:foregroundServiceType="health" />
         <service
             android:name=".WearWorkoutService"
             android:exported="false"
-            android:foregroundServiceType="health|dataSync" />
+            android:foregroundServiceType="health" />
     </application>
 </manifest>
