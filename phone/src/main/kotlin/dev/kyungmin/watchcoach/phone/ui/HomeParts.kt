@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -34,8 +35,8 @@ class RunningNow(val exercise: String, val set: Int, val exerciseNumber: Int, va
 /** "Home", the watch beside it, and how often this week. The watch is shown only once the phone has answered. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun HomeHeader(ui: HomeUi, weeks: PagerState, watch: Boolean?, running: Boolean) {
-    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+internal fun HomeHeader(ui: HomeUi, weeks: PagerState, watch: Boolean?, running: Boolean, startPadding: Dp = 16.dp, endPadding: Dp = 16.dp) {
+    FlowRow(Modifier.fillMaxWidth().padding(start = startPadding, end = endPadding), horizontalArrangement = Arrangement.SpaceBetween) {
         Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.tab_home), color = KColors.White, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Medium)
             if (watch != null) WatchState(watch, running)
@@ -85,14 +86,14 @@ private fun LeadButton(label: String, spoken: String, modifier: Modifier, onClic
 
 /** The routine that has rested longest, with its exercises in pictures and the way to start it. */
 @Composable
-internal fun HomeStartCard(row: RoutineRowUi2, onClick: () -> Unit, onStart: () -> Unit) {
+internal fun HomeStartCard(row: RoutineRowUi2, onClick: () -> Unit, onStart: () -> Unit, startPadding: Dp = 16.dp, endPadding: Dp = 16.dp) {
     val context = LocalContext.current
     val name = DisplayLabels.title(context, row.routine.name)
     val emptyExercises = stringResource(R.string.routine_empty_exercises)
     val count = countLabel(R.plurals.exercise_count, row.routine.exercises.size)
     val summary = row.routine.muscleSummary(emptyLabel = emptyExercises, formatPart = { DisplayLabels.bodyPart(context, it) })
     val days = row.daysAgo ?: 0
-    Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().testTag("homeStartCard")
+    Column(Modifier.padding(start = startPadding, end = endPadding).fillMaxWidth().testTag("homeStartCard")
         .kOutlinedCard(KShape.Control, KColors.OutlineQuiet).pressable(onClick).padding(12.dp)) {
         LeadRow({ modifier -> LeadButton(stringResource(R.string.home_start), stringResource(R.string.cd_start_routine, name), modifier, onStart) }) {
             Column {
@@ -126,13 +127,13 @@ internal fun HomeStartCard(row: RoutineRowUi2, onClick: () -> Unit, onStart: () 
 
 /** A workout is already running: going back to it comes first. */
 @Composable
-internal fun HomeRunningCard(running: RunningUi, onContinue: () -> Unit) {
+internal fun HomeRunningCard(running: RunningUi, onContinue: () -> Unit, startPadding: Dp = 16.dp, endPadding: Dp = 16.dp) {
     val elapsed by produceState(running.elapsedSeconds(), running) {
         while (true) { value = running.elapsedSeconds(); delay(1_000) }
     }
     val name = DisplayLabels.title(LocalContext.current, running.routineName)
     val label = stringResource(R.string.home_continue)
-    Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().testTag("homeRunningCard")
+    Box(Modifier.padding(start = startPadding, end = endPadding).fillMaxWidth().testTag("homeRunningCard")
         .kOutlinedCard(KShape.Control, KColors.OutlineQuiet).pressable(onContinue).padding(12.dp)) {
         LeadRow({ modifier -> LeadButton(label, "$label $name", modifier, onContinue) }) {
             Column {
@@ -150,8 +151,8 @@ internal fun HomeRunningCard(running: RunningUi, onContinue: () -> Unit) {
 
 /** Nothing has been trained from a routine yet: a free workout is the way in, watch or not. */
 @Composable
-internal fun HomeFirstStart(free: () -> Unit, add: () -> Unit) {
-    Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+internal fun HomeFirstStart(free: () -> Unit, add: () -> Unit, startPadding: Dp = 16.dp, endPadding: Dp = 16.dp) {
+    Column(Modifier.padding(start = startPadding, end = endPadding).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         ActionButton(stringResource(R.string.home_free_workout), KColors.AccentFill, KColors.OnAccent, outlined = false,
             modifier = Modifier.fillMaxWidth(), onClick = free, icon = KIcon.Play)
         ActionButton(stringResource(R.string.home_new_routine), KColors.SurfaceRaised, KColors.White, outlined = false,

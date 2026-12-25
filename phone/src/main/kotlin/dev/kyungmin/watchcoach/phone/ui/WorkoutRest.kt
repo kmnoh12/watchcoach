@@ -111,9 +111,10 @@ fun RestBar(
 ) {
     val active = rest.resting || rest.pausedRest
     BoxWithConstraints {
-    val compact = maxWidth < 330.dp || LocalDensity.current.fontScale > 1.15f
+    val barWidth = maxWidth
+    val compact = barWidth < 330.dp || LocalDensity.current.fontScale > 1.15f
     // Large text on a narrow window: the ten-second buttons go under the time instead of squeezing it.
-    val stacked = !oneRow && maxWidth / LocalDensity.current.fontScale < 230.dp
+    val stacked = !oneRow && barWidth / LocalDensity.current.fontScale < 230.dp
     Column(
         Modifier.fillMaxWidth()
             .clip(KShape.Sheet).background(KColors.Surface)
@@ -139,7 +140,7 @@ fun RestBar(
             Box(Modifier.width(34.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(KColors.Faint))
         }
         if (active) {
-            RunningRestControls(rest, next, oneRow, stacked, onExpand, onAdjust, onTogglePause, onSkip)
+            RunningRestControls(rest, next, oneRow, compact || barWidth < 380.dp, stacked, onExpand, onAdjust, onTogglePause, onSkip)
         } else {
             IdleRestControls(idleSeconds, paused, compact, stacked, onExpand, onAdjust, onTogglePause)
         }
@@ -195,7 +196,7 @@ private fun IdleRestControls(
  * skipping stays skipping when the rest is paused instead of turning into "end the workout".
  */
 @Composable
-private fun RunningRestControls(rest: RestClock, next: String?, oneRow: Boolean, stacked: Boolean, onExpand: () -> Unit,
+private fun RunningRestControls(rest: RestClock, next: String?, oneRow: Boolean, compact: Boolean, stacked: Boolean, onExpand: () -> Unit,
                                 onAdjust: (Int) -> Unit, onTogglePause: () -> Unit, onSkip: () -> Unit) {
     val name = stringResource(when {
         rest.pausedRest -> if (rest.preparing) R.string.rest_prep_paused else R.string.rest_paused
@@ -216,16 +217,23 @@ private fun RunningRestControls(rest: RestClock, next: String?, oneRow: Boolean,
                 maxLines = if (oneRow) 1 else 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val tightOneRow = oneRow && compact
+    Column(Modifier.fillMaxWidth().padding(horizontal = if (tightOneRow) 12.dp else 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (stacked) time(Modifier.fillMaxWidth())
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (tightOneRow) 6.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
             if (!stacked) time(Modifier.weight(1f))
             val adjust = if (stacked) Modifier.weight(1f) else Modifier
-            RestControl(stringResource(R.string.rest_minus_10s), stringResource(R.string.cd_rest_minus_10s), adjust, fill = KColors.SurfaceRaised) { onAdjust(-10) }
-            RestControl(stringResource(R.string.rest_plus_10s), stringResource(R.string.cd_rest_plus_10s), adjust, fill = KColors.SurfaceRaised) { onAdjust(10) }
+            if (tightOneRow) {
+                RoundButton(KIcon.Minus, KColors.SurfaceRaised, sizeDp = 40) { onAdjust(-10) }
+                RoundButton(KIcon.Plus, KColors.SurfaceRaised, sizeDp = 40) { onAdjust(10) }
+            } else {
+                RestControl(stringResource(R.string.rest_minus_10s), stringResource(R.string.cd_rest_minus_10s), adjust, fill = KColors.SurfaceRaised) { onAdjust(-10) }
+                RestControl(stringResource(R.string.rest_plus_10s), stringResource(R.string.cd_rest_plus_10s), adjust, fill = KColors.SurfaceRaised) { onAdjust(10) }
+            }
             if (oneRow) {
-                RestAction(null, pauseLabel, pauseIcon, false, Modifier.width(48.dp), onTogglePause)
-                RestAction(null, skipLabel, KIcon.Skip, true, Modifier.width(48.dp), onSkip)
+                val actionWidth = if (tightOneRow) 44.dp else 48.dp
+                RestAction(null, pauseLabel, pauseIcon, false, Modifier.width(actionWidth), onTogglePause)
+                RestAction(null, skipLabel, KIcon.Skip, true, Modifier.width(actionWidth), onSkip)
             }
         }
         if (!oneRow) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -282,6 +290,8 @@ fun ExpandedRestPanel(
     nextSetText: String? = null,
     completedSet: String? = null,
     topClearance: Dp? = null,
+    /** Dim what shows above the sheet. Off in a side or tabletop pane where the 3D sits in another pane. */
+    scrim: Boolean = true,
 ) {
     val active = rest.resting || rest.pausedRest
     val isPaused = paused || rest.pausedRest
@@ -296,15 +306,21 @@ fun ExpandedRestPanel(
     BoxWithConstraints(Modifier.fillMaxSize().pullDownToClose(onClose)) {
     if (isLandscapeWorkout(maxWidth, maxHeight)) {
         // Wide and short: the ring on the left, the controls beside it, nothing to scroll.
-        val ringSize = minOf(300.dp, maxHeight - 48.dp)
+        val ringSize = minOf(300.dp, (maxHeight - 48.dp).coerceAtLeast(100.dp))
+        val ringFont = when {
+            ringSize < 150.dp -> 36.sp
+            ringSize < 210.dp -> 52.sp
+            else -> 72.sp
+        }
+        val sidePad = if (maxWidth < 680.dp) 18.dp else 36.dp
         Row(
-            Modifier.fillMaxSize().background(KColors.Surface).padding(horizontal = 36.dp),
-            horizontalArrangement = Arrangement.spacedBy(36.dp),
+            Modifier.fillMaxSize().background(KColors.Surface).padding(horizontal = sidePad),
+            horizontalArrangement = Arrangement.spacedBy(sidePad),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                 RestRing({ if (active) progress() else 1f }, ringSize, 16.dp)
-                FlipText((if (active) rest.leftSeconds else idleSeconds).toString(), 72.sp, KColors.White)
+                FlipText((if (active) rest.leftSeconds else idleSeconds).toString(), ringFont, KColors.White)
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -364,7 +380,7 @@ fun ExpandedRestPanel(
             // Keep the 3D viewer visible above the rest area and close on tap.
             Box(
                 Modifier.fillMaxWidth().height(topGap)
-                    .background(Color.Black.copy(alpha = .3f))
+                    .background(if (scrim) KColors.Scrim.copy(alpha = 0.3f) else Color.Transparent)
                     .tapClickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,

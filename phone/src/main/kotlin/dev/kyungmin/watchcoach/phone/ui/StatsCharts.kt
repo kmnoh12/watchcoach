@@ -54,26 +54,37 @@ private fun weightNumber(value: Double, locale: Locale = Locale.KOREA): String =
 private fun kilos(value: Double, locale: Locale = Locale.KOREA): String =
     dev.kyungmin.watchcoach.phone.LocaleFormat.formatKilos(value, locale)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun StatsHeading(title: String, days: Int? = null, onPeriod: (Int) -> Unit = {}, trailing: String? = null) {
     Spacer(Modifier.height(28.dp))
-    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, color = KColors.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        if (days != null) Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf(7, 30, 90, 0).forEach { period ->
-                val selected = days == period
-                Box(Modifier.clip(KShape.Control)
-                    .background(if (selected) KColors.Chosen else KColors.Surface)
-                    .border(1.dp, if (selected && KTheme.palette.isDark) KColors.Accent else Color.Transparent, KShape.Control)
-                    .tapSelectable(selected, role = Role.RadioButton, onClick = { onPeriod(period) })
-                    .padding(horizontal = 11.dp, vertical = 7.dp)) {
-                    Text(if (period == 0) stringResource(R.string.filter_all) else stringResource(R.string.stats_days, period), fontSize = 13.sp,
-                        color = if (selected) KColors.OnChosen else KColors.Muted,
-                        fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal)
+    if (days != null) {
+        FlowRow(
+            Modifier.fillMaxWidth().padding(bottom = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(title, color = KColors.Muted, fontSize = 13.sp, modifier = Modifier.align(Alignment.CenterVertically).padding(end = 8.dp))
+            Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf(7, 30, 90, 0).forEach { period ->
+                    val selected = days == period
+                    Box(Modifier.clip(KShape.Control)
+                        .background(if (selected) KColors.Chosen else KColors.Surface)
+                        .border(1.dp, if (selected && KTheme.palette.isDark) KColors.Accent else Color.Transparent, KShape.Control)
+                        .tapSelectable(selected, role = Role.RadioButton, onClick = { onPeriod(period) })
+                        .padding(horizontal = 11.dp, vertical = 7.dp)) {
+                        Text(if (period == 0) stringResource(R.string.filter_all) else stringResource(R.string.stats_days, period), fontSize = 13.sp,
+                            color = if (selected) KColors.OnChosen else KColors.Muted,
+                            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal)
+                    }
                 }
             }
         }
-        if (trailing != null) Text(trailing, color = KColors.Muted, fontSize = 13.sp)
+    } else {
+        Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, color = KColors.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            if (trailing != null) Text(trailing, color = KColors.Muted, fontSize = 13.sp)
+        }
     }
     Box(Modifier.fillMaxWidth().height(0.5.dp).background(KColors.Hairline))
 }

@@ -1,5 +1,6 @@
 package dev.kyungmin.watchcoach.phone
 
+import dev.kyungmin.watchcoach.phone.ui.FoldState
 import androidx.compose.ui.graphics.toArgb
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.ComponentActivity
@@ -550,6 +551,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         preparationConnection = getString(R.string.workout_watch_checking)
         onBackPressedDispatcher.addCallback(screenBack)
+        lifecycleScope.launch { followFold(this@MainActivity) }
         // Give the first start after an update a longer icon splash, then show the completion notice in the menu.
         // OEM update overlays have their own timing; this does not guarantee that they expose our splash.
         val startupUpdates = dev.kyungmin.watchcoach.updates.OtaCoordinator.get(this)
@@ -585,6 +587,7 @@ class MainActivity : ComponentActivity() {
             // The system keyboard counts as a bottom bar, so a focused field near the bottom stays above it.
             val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime())
             view.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, keyboard.bottom))
+            FoldState.keyboardPx = (keyboard.bottom - bars.bottom).coerceAtLeast(0)
             WindowInsetsCompat.CONSUMED
         }
         setContentView(root)

@@ -75,6 +75,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
@@ -292,14 +293,15 @@ private fun TabBarBody(selected: Int, onSelect: (Int) -> Unit) {
         val labels = NavItems.map { stringResource(it.second) }
         val longestLabel = labels.maxOf { measurer.measure(it, TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold)).size.width }
         BoxWithConstraints(Modifier.fillMaxWidth().height(48.dp)) {
-            val innerPx = constraints.maxWidth.toFloat()
+            val innerPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
             // Selected button is 86.2 x 45.3 dp, independent of the phone's width. It only grows when the longest name
             // (a longer language, a larger system font) would not fit beside its icon, leaving 40 dp for each other tab.
+            val maxThumb = with(density) { (innerPx - 24.dp.toPx() * (count - 1)).coerceAtLeast(innerPx / count) }
             val thumbWidth = with(density) {
                 maxOf(86.2.dp.toPx(), minOf(longestLabel + 44.dp.toPx(), innerPx - 40.dp.toPx() * (count - 1)))
-            }
-            val unit = (innerPx - thumbWidth) / (count - 1)
-            val expansion = thumbWidth / unit - 1f
+            }.coerceAtMost(maxThumb)
+            val unit = ((innerPx - thumbWidth) / (count - 1)).coerceAtLeast(1f)
+            val expansion = (thumbWidth / unit - 1f).coerceAtLeast(0f)
             // Animate only endpoint widths; skipped tabs never expand.
             val weights = NavItems.indices.map { index ->
                 val weight by animateFloatAsState(
@@ -432,34 +434,19 @@ class HomeUi(
 fun HomeScreen(ui: HomeUi, running: RunningUi?, actions: HomeActions, watch: Boolean? = null) {
     // Not saveable on purpose: a fresh home screen always starts on the current week.
     val weeks = remember(ui) { PagerState(currentPage = 0) { ui.weeksBack + 1 } }
-    Column(Modifier.fillMaxSize().background(KColors.Bg).centeredContent()) {
-        Column(
-            Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(top = 18.dp),
-        ) {
-            HomeHeader(ui, weeks, watch, running != null)
-            Spacer(Modifier.height(10.dp))
-            WeekStrip(ui, weeks)
-            Spacer(Modifier.height(14.dp))
-            val rested = ui.longestRest
-            when {
-                running != null -> HomeRunningCard(running, actions.openRunning)
-                rested != null -> HomeStartCard(rested, onClick = { actions.openRoutine(rested.routine) }, onStart = { actions.startRoutine(rested.routine) })
-                else -> HomeFirstStart(actions.freeWorkout, actions.add)
-            }
-            Spacer(Modifier.height(14.dp))
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.home_my_routines), color = KColors.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
-            }
-            Box(Modifier.fillMaxWidth().height(1.5.dp).background(KColors.Divider))
-            ui.rows.forEach { row ->
-                RoutineRow(row, onClick = { actions.openRoutine(row.routine) }, onMenu = { actions.routineMenu(row.routine) },
-                    onStart = if (running == null) ({ actions.startRoutine(row.routine) }) else null)
-            }
-            Spacer(Modifier.height(12.dp))
+    // One scroll position for single column and one per pane, kept while the window changes shape.
+    val columnScroll = rememberScrollState()
+    val leftScroll = rememberScrollState()
+    val rightScroll = rememberScrollState()
+    val leadCard: @Composable (Dp, Dp) -> Unit = { startPad, endPad ->
+        val rested = ui.longestRest
+        when {
+            running != null -> HomeRunningCard(running, actions.openRunning, startPad, endPad)
+            rested != null -> HomeStartCard(rested, onClick = { actions.openRoutine(rested.routine) }, onStart = { actions.startRoutine(rested.routine) }, startPad, endPad)
+            else -> HomeFirstStart(actions.freeWorkout, actions.add, startPad, endPad)
         }
+    }
+    val bottomBar: @Composable (Dp, Dp) -> Unit = { startPad, endPad ->
         // The bar for a running workout fades in over the idle buttons (and back).
         AnimatedContent(
             targetState = running,
@@ -468,7 +455,7 @@ fun HomeScreen(ui: HomeUi, running: RunningUi?, actions: HomeActions, watch: Boo
         ) { current ->
             // Before any routine has been trained these two sit large at the top instead.
             if (current == null && ui.longestRest != null) {
-                Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 12.dp)) {
+                Row(Modifier.padding(start = startPad, end = endPad, top = 10.dp, bottom = 12.dp)) {
                     // Each button is 10% smaller but keeps the centre of its original 52dp-high slot.
                     Box(Modifier.weight(1f).height(52.dp), contentAlignment = Alignment.Center) {
                         ActionButton(stringResource(R.string.home_free_workout), KColors.SurfaceRaised, KColors.White, outlined = false, modifier = Modifier.fillMaxWidth(0.9f).height(47.dp), onClick = actions.freeWorkout)
@@ -479,7 +466,86 @@ fun HomeScreen(ui: HomeUi, running: RunningUi?, actions: HomeActions, watch: Boo
                     }
                 }
             } else if (current != null) {
-                RunningBar(current, actions)
+                RunningBar(current, actions, startPad, endPad)
+            }
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().background(KColors.Bg)) {
+        if (rememberTwoPanes(maxWidth, maxHeight + HomeTabBarRoom)) {
+            TwoPanes(
+                Modifier.fillMaxSize().centeredContent(1200.dp),
+                left = {
+                    Column(Modifier.fillMaxSize().testTag("leftPane")) {
+                        Column(
+                            Modifier
+                                .weight(1f)
+                                .verticalScroll(leftScroll)
+                                .padding(top = 18.dp),
+                        ) {
+                            HomeHeader(ui, weeks, watch, running != null, PaneEdge, PaneInner)
+                            Spacer(Modifier.height(10.dp))
+                            WeekStrip(ui, weeks, PaneEdge, PaneInner)
+                            Spacer(Modifier.height(14.dp))
+                            leadCard(PaneEdge, PaneInner)
+                            Spacer(Modifier.height(12.dp))
+                        }
+                        bottomBar(PaneEdge, PaneInner)
+                    }
+                },
+                right = {
+                    Column(
+                        Modifier
+                            .fillMaxSize()
+                            .testTag("rightPane")
+                            .verticalScroll(rightScroll)
+                            .padding(top = 18.dp),
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = PaneInner, end = PaneEdge, top = 8.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(stringResource(R.string.home_my_routines), color = KColors.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        }
+                        Box(Modifier.fillMaxWidth().padding(start = PaneInner, end = PaneEdge).height(1.5.dp).background(KColors.Divider))
+                        ui.rows.forEach { row ->
+                            RoutineRow(
+                                row,
+                                onClick = { actions.openRoutine(row.routine) },
+                                onMenu = { actions.routineMenu(row.routine) },
+                                onStart = if (running == null) ({ actions.startRoutine(row.routine) }) else null,
+                                startPadding = PaneInner,
+                                endPadding = PaneEdge,
+                            )
+                        }
+                        Spacer(Modifier.height(12.dp))
+                    }
+                },
+            )
+        } else {
+            Column(Modifier.fillMaxSize().centeredContent()) {
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .verticalScroll(columnScroll)
+                        .padding(top = 18.dp),
+                ) {
+                    HomeHeader(ui, weeks, watch, running != null)
+                    Spacer(Modifier.height(10.dp))
+                    WeekStrip(ui, weeks)
+                    Spacer(Modifier.height(14.dp))
+                    leadCard(16.dp, 16.dp)
+                    Spacer(Modifier.height(14.dp))
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.home_my_routines), color = KColors.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    }
+                    Box(Modifier.fillMaxWidth().height(1.5.dp).background(KColors.Divider))
+                    ui.rows.forEach { row ->
+                        RoutineRow(row, onClick = { actions.openRoutine(row.routine) }, onMenu = { actions.routineMenu(row.routine) },
+                            onStart = if (running == null) ({ actions.startRoutine(row.routine) }) else null)
+                    }
+                    Spacer(Modifier.height(12.dp))
+                }
+                bottomBar(16.dp, 16.dp)
             }
         }
     }
@@ -498,7 +564,7 @@ internal fun WeekCount(ui: HomeUi, weeks: PagerState) {
 
 /** Swipe right for earlier weeks, left to come back; every week uses the same bar scale. */
 @Composable
-private fun WeekStrip(ui: HomeUi, weeks: PagerState) {
+private fun WeekStrip(ui: HomeUi, weeks: PagerState, startPadding: Dp = 16.dp, endPadding: Dp = 16.dp) {
     // Held by the strip, not by a week: bars grow in once with the screen and then just slide with the finger.
     val entered = rememberEntered()
     val scope = rememberCoroutineScope()
@@ -528,16 +594,16 @@ private fun WeekStrip(ui: HomeUi, weeks: PagerState) {
             )
         },
     ) { page ->
-        WeekBars(remember(ui, page) { ui.week(page) }.days, entered)
+        WeekBars(remember(ui, page) { ui.week(page) }.days, entered, startPadding, endPadding)
     }
 }
 
 @Composable
-private fun WeekBars(week: List<WeekDayUi>, entered: Boolean) {
+private fun WeekBars(week: List<WeekDayUi>, entered: Boolean, startPadding: Dp = 16.dp, endPadding: Dp = 16.dp) {
     val maxBar = 28.dp
     val minBar = 4.dp
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(46.dp),
+        Modifier.fillMaxWidth().padding(start = startPadding, end = endPadding).height(46.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
@@ -569,10 +635,10 @@ private fun WeekBars(week: List<WeekDayUi>, entered: Boolean) {
 
 /** [onStart] is null while a workout is running: only one can run at a time. */
 @Composable
-private fun RoutineRow(row: RoutineRowUi2, onClick: () -> Unit, onMenu: () -> Unit, onStart: (() -> Unit)?) {
+private fun RoutineRow(row: RoutineRowUi2, onClick: () -> Unit, onMenu: () -> Unit, onStart: (() -> Unit)?, startPadding: Dp = 16.dp, endPadding: Dp = 0.dp) {
     Column {
         Row(
-            Modifier.fillMaxWidth().pressable(onClick).padding(start = 16.dp, top = 11.dp, bottom = 11.dp),
+            Modifier.fillMaxWidth().pressable(onClick).padding(start = startPadding, end = (endPadding - 12.dp).coerceAtLeast(0.dp), top = 11.dp, bottom = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val context = androidx.compose.ui.platform.LocalContext.current
@@ -604,7 +670,7 @@ private fun RoutineRow(row: RoutineRowUi2, onClick: () -> Unit, onMenu: () -> Un
                 KIcon(KIcon.DotsVertical, KColors.Muted, size = 20.dp, contentDescription = stringResource(R.string.cd_item_menu, dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, row.routine.name)))
             }
         }
-        Box(Modifier.fillMaxWidth().height(1.5.dp).background(KColors.Divider))
+        Box(Modifier.fillMaxWidth().padding(start = if (endPadding > 0.dp) startPadding else 0.dp, end = endPadding).height(1.5.dp).background(KColors.Divider))
     }
 }
 
@@ -651,7 +717,7 @@ internal fun ActionButton(text: String, background: Color, content: Color, outli
 }
 
 @Composable
-private fun RunningBar(running: RunningUi, actions: HomeActions) {
+private fun RunningBar(running: RunningUi, actions: HomeActions, startPadding: Dp = 16.dp, endPadding: Dp = 16.dp) {
     val elapsed by produceState(running.elapsedSeconds(), running) {
         while (true) {
             value = running.elapsedSeconds()
@@ -676,7 +742,7 @@ private fun RunningBar(running: RunningUi, actions: HomeActions) {
                 .fillMaxWidth()
                 .heightIn(min = 78.dp)
                 .background(KColors.Bg)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(start = startPadding, end = endPadding, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f).pressable(actions.openRunning)) {

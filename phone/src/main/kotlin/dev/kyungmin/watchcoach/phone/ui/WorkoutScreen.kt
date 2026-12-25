@@ -47,6 +47,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -63,6 +64,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -233,6 +235,8 @@ fun ActiveWorkoutScreen(
     }
 
     val pageScrolls = remember { mutableStateMapOf<Int, ScrollState>() }
+    // Each layout's list position per page, held here so folding, unfolding and split resizing keep scroll state.
+    val listScrolls = remember { HashMap<String, ScrollState>() }
     // Per page, how far below the top of the set table's page its volume bar ends.
     val volumeEnds = remember { mutableStateMapOf<Int, Int>() }
 
@@ -263,8 +267,9 @@ fun ActiveWorkoutScreen(
                     modifier = Modifier.graphicsLayer { alpha = 1f - collapse() },
                 )
             }
-            Box(Modifier.align(Alignment.TopEnd).size(44.dp).tapClickable { actions.onExerciseInfo(activeIndex) }, contentAlignment = Alignment.Center) {
-                KIcon(KIcon.Info, KColors.OnViewerSoft, size = 20.dp, contentDescription = stringResource(R.string.cd_item_info, exercise.name))
+            val infoSize = minOf(44.dp, height).coerceAtLeast(24.dp)
+            if (height >= 24.dp) Box(Modifier.align(Alignment.TopEnd).size(infoSize).tapClickable { actions.onExerciseInfo(activeIndex) }, contentAlignment = Alignment.Center) {
+                KIcon(KIcon.Info, KColors.OnViewerSoft, size = minOf(20.dp, infoSize * 0.6f), contentDescription = stringResource(R.string.cd_item_info, exercise.name))
             }
             if (showPanel) {
                 LivePanel(
@@ -293,7 +298,7 @@ fun ActiveWorkoutScreen(
             AndroidView(
                 factory = {
                     val existing = shared3D
-                    if (existing != null) {
+                    if (existing != null && !existing.isDestroyed) {
                         (existing.parent as? ViewGroup)?.removeView(existing)
                         existing
                     } else {
@@ -326,24 +331,32 @@ fun ActiveWorkoutScreen(
         }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(KColors.Bg)) {
-    val landscape = isLandscapeWorkout(maxWidth, maxHeight)
+    var rootOriginY by remember { mutableIntStateOf(0) }
+    BoxWithConstraints(
+        Modifier.fillMaxSize().background(KColors.Bg).onGloballyPositioned { rootOriginY = it.positionInWindow().y.roundToInt() },
+    ) {
+    val tabletop = rememberTabletop(maxHeight, rootOriginY)
+    val panes = !tabletop && rememberTwoPanes(maxWidth, maxHeight)
+    val landscape = !tabletop && !panes && isLandscapeWorkout(maxWidth, maxHeight)
     // A tall landscape window (tablet) gets everything a step bigger instead of the phone sizes floating in empty space.
-    val scale = if (landscape) (maxHeight / 520.dp).coerceIn(1f, 1.4f) else 1f
+    // Not a near-square one (an unfolded phone) or tabletop: there the second pane uses the room.
+    val wide = landscape || (panes && maxWidth > maxHeight * 1.5f)
+    val scale = if (wide) (maxHeight / 520.dp).coerceIn(1f, 1.4f) else 1f
     val baseDensity = androidx.compose.ui.platform.LocalDensity.current
     androidx.compose.runtime.CompositionLocalProvider(
         androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(baseDensity.density * scale, baseDensity.fontScale),
     ) {
-    BoxWithConstraints(Modifier.fillMaxSize().centeredContent(if (landscape) 1200.dp else 600.dp)) {
+    BoxWithConstraints(Modifier.fillMaxSize().centeredContent(if (landscape || panes || tabletop) 1200.dp else 600.dp)) {
+        val screenWidth = maxWidth
         val screenHeight = maxHeight
         // Flip cover screen, split screen, a small pop-up window: the list and the keypad need the whole height.
-        val lowWindow = !landscape && screenHeight < 520.dp
+        val lowWindow = !landscape && !panes && !tabletop && screenHeight < 520.dp
         val keypadTakesAll = lowWindow && editing != null
         val keypadHeight = if (keypadTakesAll) screenHeight else (maxHeight - 160.dp).coerceAtLeast(100.dp)
-        var portraitTopPx by remember(landscape) { mutableStateOf(0f) }
-        var portraitViewerBottomPx by remember(landscape) { mutableStateOf<Float?>(null) }
+        var portraitTopPx by remember(landscape, panes, tabletop) { mutableStateOf(0f) }
+        var portraitViewerBottomPx by remember(landscape, panes, tabletop) { mutableStateOf<Float?>(null) }
         // Banner, running set clock and rest bar. Portrait stacks them under the pager; landscape tucks them under the set list.
-        val bars: @Composable () -> Unit = {
+        val bars: @Composable (Boolean, Boolean, Dp) -> Unit = { sideKeypadOpen, forceOneRow, areaHeight ->
             RecordBanner(model.recordBanner)
             val setClockLeft = model.pausedSetClockMs ?: model.setClockEndAtMs?.let { (it - now).coerceAtLeast(0) }
             model.holdElapsedMs?.let { elapsed ->
@@ -352,8 +365,8 @@ fun ActiveWorkoutScreen(
             if (setClockLeft != null) {
                 SetClockBar(setClockLeft, model.paused, actions::onAdjustSetClock)
             }
-            if (editing != null && landscape) {
-                // Landscape keypad: the rest strip stands upright between the set list and the keypad instead (see below).
+            if (editing != null && sideKeypadOpen) {
+                // Landscape / wide tabletop keypad: the rest strip stands upright between the set list and the keypad instead.
             } else if (keypadTakesAll) {
                 // No height for the rest strip: closing the keypad brings the rest bar back.
             } else if (editing != null) {
@@ -370,19 +383,19 @@ fun ActiveWorkoutScreen(
                     onTogglePause = actions::onTogglePause,
                     onSkip = actions::onSkipRest,
                     // A phone on its side or a low window has no height for a second row over the set list.
-                    oneRow = screenHeight < 480.dp && (landscape || androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.15f),
+                    oneRow = areaHeight < 480.dp && (forceOneRow || androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.15f),
                 )
             }
         }
-        val keypad: @Composable (Modifier) -> Unit = { keypadModifier ->
+        val keypad: @Composable (Modifier, Boolean, Boolean, Dp) -> Unit = { keypadModifier, compactPad, lowPad, areaHeight ->
             val target = editing ?: lastEdit
             val exercise = target?.let { model.exercises.getOrNull(it.exerciseIndex) }
             val set = target?.let { exercise?.sets?.getOrNull(it.setIndex) }
             WorkoutKeypad(
                 modifier = keypadModifier,
-                compact = landscape,
-                low = lowWindow,
-                keyHeight = if (lowWindow) 40.dp else if (screenHeight < 620.dp) 48.dp else 58.dp,
+                compact = compactPad,
+                low = lowPad,
+                keyHeight = if (lowPad) 40.dp else if (areaHeight < 620.dp) 48.dp else 58.dp,
                 setName = set?.label?.let { if (it == "W") stringResource(R.string.set_type_warmup) else stringResource(R.string.set_number_label, it) }.orEmpty(),
                 field = target?.field ?: SetField.REPS,
                 seconds = exercise?.hold == true,
@@ -408,7 +421,13 @@ fun ActiveWorkoutScreen(
         }
         // What the flattened viewer still covers at the top of a portrait page.
         var stripHeight by remember { mutableStateOf(0.dp) }
-        val pagerContent: @Composable (Dp) -> Unit = { topSpacerHeight ->
+        val pagerContent: @Composable (Dp, Boolean, Boolean, Dp) -> Unit = { topSpacerHeight, compactTable, hideStatsInTable, availableHeight ->
+            val modeKey = when {
+                tabletop -> "tabletop"
+                panes -> "pane"
+                landscape -> "wide"
+                else -> "tall"
+            }
             HorizontalPager(
                 state = pager,
                 beyondViewportPageCount = 1,
@@ -438,7 +457,13 @@ fun ActiveWorkoutScreen(
                             scope.launch { pager.animateScrollToPage(page + 1, animationSpec = Motion.page()) }
                         }
                     },
-                    landscape = landscape,
+                    landscape = compactTable,
+                    pane = panes,
+                    hideStats = hideStatsInTable,
+                    availableHeight = availableHeight,
+                    listScroll = listScrolls.getOrPut(
+                        "$modeKey:${model.exercises.getOrNull(page)?.id}$page",
+                    ) { ScrollState(0) },
                     topSpacerHeight = topSpacerHeight,
                     onRegisterScroll = { scroll -> pageScrolls[page] = scroll },
                     onVolumeEnd = { volumeEnds[page] = it },
@@ -446,7 +471,152 @@ fun ActiveWorkoutScreen(
                 )
             }
         }
-        if (landscape) {
+        val sideKeypadPanel: @Composable (Dp) -> Unit = { availableWidth ->
+            val keypadWidth = minOf(300.dp, (availableWidth * 0.46f).coerceAtLeast(220.dp))
+            AnimatedVisibility(
+                visible = editing != null,
+                enter = slideInHorizontally(Motion.panel()) { it },
+                exit = slideOutHorizontally(Motion.panel()) { it },
+            ) {
+                Row(Modifier.fillMaxHeight()) {
+                    // Upright rest strip: it separates the set list from the keypad the way the flat strip does in portrait.
+                    Box(
+                        Modifier.width(38.dp).fillMaxHeight().background(KColors.Surface).tapClickable { if (closeEditor()) restExpanded = true },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        // Reads bottom to top, like the label on a book spine.
+                        Text(
+                            stringResource(
+                                R.string.rest_strip_vertical,
+                                stringResource(if (rest.preparing) R.string.notif_break_prep else R.string.notif_break_rest),
+                                if (rest.resting || rest.pausedRest) rest.leftSeconds else idleRestSeconds,
+                            ),
+                            color = if (rest.resting) KColors.Sage else KColors.Soft,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            modifier = Modifier.requiredWidth(120.dp).graphicsLayer { rotationZ = -90f },
+                        )
+                    }
+                    keypad(Modifier.width(keypadWidth).fillMaxHeight(), true, false, screenHeight)
+                }
+            }
+        }
+        val overlayLayers: @Composable BoxScope.() -> Unit = {
+            // Last seconds of rest: drop in the next-set banner.
+            AnimatedVisibility(
+                visible = showNextSet && model.nextSetText != null && !restExpanded && !model.supersetMove,
+                enter = slideInVertically(Motion.panel()) { -it },
+                exit = slideOutVertically(Motion.panel()) { -it },
+            ) {
+                NextSetBanner(model.nextSetText.orEmpty(), preciseRest.leftMs, actions::onSkipRest)
+            }
+
+            AnimatedVisibility(
+                visible = restExpanded,
+                enter = slideInVertically(Motion.panel()) { it },
+                exit = slideOutVertically(Motion.panel()) { it },
+            ) {
+                val topClearance = when {
+                    panes || tabletop -> 0.dp
+                    !landscape -> {
+                        val bottom = portraitViewerBottomPx
+                        if (bottom != null) with(androidx.compose.ui.platform.LocalDensity.current) {
+                            (bottom - portraitTopPx).coerceAtLeast(0f).toDp()
+                        } else null
+                    }
+                    else -> null
+                }
+                Box {
+                    ExpandedRestPanel(
+                        rest = rest,
+                        progress = { preciseRest.fraction },
+                        idleSeconds = idleRestSeconds,
+                        nextSetText = model.nextSetText,
+                        completedSet = model.restingSet?.let { (page, index) ->
+                            model.exercises.getOrNull(page)?.let { exercise ->
+                                exercise.sets.getOrNull(index)?.let { set ->
+                                    val unit = if (exercise.usePounds) "lb" else "kg"
+                                    val weight = if (exercise.weighted) "${set.weightText} $unit × " else ""
+                                    val value = set.reps?.let { if (set.hold) dev.kyungmin.watchcoach.core.HoldExercise.time(it) else countLabel(R.plurals.count_reps, it) } ?: "—"
+                                    val label = if (set.warmup) stringResource(R.string.set_type_warmup) else stringResource(R.string.set_number_label, set.label)
+                                    stringResource(R.string.rest_completed_set_line, exercise.name, label, weight, value)
+                                }
+                            }
+                        },
+                        topClearance = topClearance,
+                        scrim = !panes && !tabletop,
+                        paused = model.paused,
+                        onClose = { restExpanded = false },
+                        onAdjust = actions::onAdjustRest,
+                        onPreset = actions::onRestPreset,
+                        onTogglePause = actions::onTogglePause,
+                        onSkip = { actions.onSkipRest(); restExpanded = false },
+                    )
+                }
+            }
+        }
+        if (tabletop) {
+            WorkoutTabletop(
+                editingOpen = editing != null,
+                topBar = { TopBar(model, elapsed, actions, ::goToExercise) },
+                viewer = { height ->
+                    sharedViewer(Modifier.fillMaxSize())
+                    viewerOverlay(height) { 0f }
+                },
+                table = { wideBottom, bottomHeight ->
+                    Box(Modifier.fillMaxSize().padding(horizontal = if (wideBottom) PaneEdge else 0.dp)) {
+                        pagerContent(0.dp, wideBottom, false, bottomHeight)
+                    }
+                },
+                bars = { wideBottom, bottomHeight ->
+                    Box(Modifier.padding(horizontal = if (wideBottom) PaneEdge else 0.dp)) {
+                        Column { bars(wideBottom, wideBottom, bottomHeight) }
+                    }
+                },
+                wideSideKeypad = { bottomWidth, _ -> sideKeypadPanel(bottomWidth) },
+                narrowBottomKeypad = { bottomHeight, full ->
+                    AnimatedVisibility(
+                        visible = editing != null,
+                        enter = slideInVertically(Motion.panel()) { it },
+                        exit = slideOutVertically(Motion.panel()) { it },
+                    ) {
+                        val maxPad = if (full) bottomHeight else (bottomHeight - 120.dp).coerceAtLeast(100.dp)
+                        keypad(Modifier.heightIn(max = maxPad).verticalScroll(rememberScrollState()), false, bottomHeight < 520.dp, bottomHeight)
+                    }
+                },
+                overlays = overlayLayers,
+            )
+        } else if (panes) {
+            Column(Modifier.fillMaxSize()) {
+                TopBar(model, elapsed, actions, ::goToExercise)
+                WorkoutPanes(
+                    viewer = { height ->
+                        sharedViewer(Modifier.fillMaxSize())
+                        viewerOverlay(height) { 0f }
+                    },
+                    stats = { current?.let { ExerciseStats(it, activeIndex, actions) } },
+                    table = { pagerContent(0.dp, false, true, screenHeight) },
+                    controls = { paneHeight ->
+                        Box(Modifier.padding(start = 3.dp, end = 12.dp)) { Column { bars(false, false, paneHeight) } }
+                        AnimatedVisibility(
+                            visible = editing != null,
+                            enter = slideInVertically(Motion.panel()) { it },
+                            exit = slideOutVertically(Motion.panel()) { it },
+                        ) {
+                            keypad(
+                                Modifier.heightIn(max = (paneHeight - 160.dp).coerceAtLeast(100.dp)).verticalScroll(rememberScrollState()),
+                                false,
+                                paneHeight < 520.dp,
+                                paneHeight,
+                            )
+                        }
+                    },
+                    overlays = overlayLayers,
+                )
+            }
+        } else if (landscape) {
             // Wide and short: shared viewer and stats on the left, swipable set list and rest bar on the right, keypad as a side panel.
             Row(Modifier.fillMaxSize()) {
                 Column(Modifier.weight(1f).fillMaxHeight()) {
@@ -469,40 +639,12 @@ fun ActiveWorkoutScreen(
                             if (editing != null && current != null) {
                                 Text(current.name, color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
                             }
-                            Box(Modifier.weight(1f)) { pagerContent(0.dp) }
-                            bars()
+                            Box(Modifier.weight(1f)) { pagerContent(0.dp, true, true, screenHeight) }
+                            bars(true, true, screenHeight)
                         }
                     }
                 }
-                AnimatedVisibility(
-                    visible = editing != null,
-                    enter = slideInHorizontally(Motion.panel()) { it },
-                    exit = slideOutHorizontally(Motion.panel()) { it },
-                ) {
-                    Row(Modifier.fillMaxHeight()) {
-                        // Upright rest strip: it separates the set list from the keypad the way the flat strip does in portrait.
-                        Box(
-                            Modifier.width(38.dp).fillMaxHeight().background(KColors.Surface).tapClickable { if (closeEditor()) restExpanded = true },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            // Reads bottom to top, like the label on a book spine.
-                            Text(
-                                stringResource(
-                                    R.string.rest_strip_vertical,
-                                    stringResource(if (rest.preparing) R.string.notif_break_prep else R.string.notif_break_rest),
-                                    if (rest.resting || rest.pausedRest) rest.leftSeconds else idleRestSeconds,
-                                ),
-                                color = if (rest.resting) KColors.Sage else KColors.Soft,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                modifier = Modifier.requiredWidth(120.dp).graphicsLayer { rotationZ = -90f },
-                            )
-                        }
-                        keypad(Modifier.width(300.dp).fillMaxHeight())
-                    }
-                }
+                sideKeypadPanel(screenWidth)
             }
         } else {
             Column(Modifier.fillMaxSize().onGloballyPositioned { portraitTopPx = it.positionInRoot().y }) {
@@ -524,7 +666,7 @@ fun ActiveWorkoutScreen(
                     val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
                     val largeFont = fontScale > 1.15f
                     val viewerHeight = when {
-                        lowWindow -> if (editing != null) 0.dp else strip
+                        lowWindow -> if (editing != null) 0.dp else minOf(strip, (maxHeight * 0.42f).coerceAtLeast(0.dp))
                         editing != null -> minOf(92.dp, maxHeight * 0.4f)
                         restExpanded -> (screenHeight - 606.dp).coerceIn(minRestViewer, maxRestViewer)
                         // Enlarged text makes the set rows taller: the viewer gives up height so the current set stays in view.
@@ -536,7 +678,7 @@ fun ActiveWorkoutScreen(
                     val density = androidx.compose.ui.platform.LocalDensity.current
                     // 0 = full viewer, 1 = flattened to half height while the active page's list scrolls under it.
                     // Collapsed viewer is a 19.5:9 (width:height) strip.
-                    val flatHeight = minOf(imageHeight, (maxWidth - 32.dp) * 9f / 19.5f)
+                    val flatHeight = minOf(imageHeight, ((maxWidth - 32.dp).coerceAtLeast(0.dp)) * 9f / 19.5f)
                     val shrinkBy = (imageHeight - flatHeight).coerceAtLeast(0.dp)
                     val collapse: () -> Float = {
                         val room = with(density) { shrinkBy.toPx() }.coerceAtLeast(1f)
@@ -544,13 +686,13 @@ fun ActiveWorkoutScreen(
                         ((scrollPx / room).coerceIn(0f, 1f) * collapseWeight)
                     }
                     stripHeight = flatHeight
-                    pagerContent(imageHeight + 16.dp)
+                    pagerContent(imageHeight + 16.dp, false, false, screenHeight)
                     // Shared sticky viewer above the pager: the list scrolls under it and it flattens to half height.
                     Box(
                         Modifier.fillMaxWidth().background(KColors.Bg).padding(horizontal = 16.dp)
                             .layout { measurable, constraints ->
                                 val full = imageHeight.roundToPx()
-                                val h = full - (shrinkBy.roundToPx() * collapse()).toInt()
+                                val h = (full - (shrinkBy.roundToPx() * collapse()).toInt()).coerceAtLeast(0)
                                 val placeable = measurable.measure(constraints.copy(minHeight = h, maxHeight = h))
                                 layout(placeable.width, placeable.height) { placeable.place(0, 0) }
                             }.testTag("viewerStrip"),
@@ -565,64 +707,18 @@ fun ActiveWorkoutScreen(
                         }
                     }
                 }
-                bars()
+                bars(false, false, screenHeight)
                 AnimatedVisibility(
                     visible = editing != null,
                     enter = slideInVertically(Motion.panel()) { it },
                     exit = slideOutVertically(Motion.panel()) { it },
                 ) {
-                    keypad(Modifier.heightIn(max = keypadHeight).verticalScroll(rememberScrollState()))
+                    keypad(Modifier.heightIn(max = keypadHeight).verticalScroll(rememberScrollState()), false, lowWindow, screenHeight)
                 }
             }
         }
 
-        // Last seconds of rest: drop in the next-set banner.
-        AnimatedVisibility(
-            visible = showNextSet && model.nextSetText != null && !restExpanded && !model.supersetMove,
-            enter = slideInVertically(Motion.panel()) { -it },
-            exit = slideOutVertically(Motion.panel()) { -it },
-        ) {
-            NextSetBanner(model.nextSetText.orEmpty(), preciseRest.leftMs, actions::onSkipRest)
-        }
-
-        AnimatedVisibility(
-            visible = restExpanded,
-            enter = slideInVertically(Motion.panel()) { it },
-            exit = slideOutVertically(Motion.panel()) { it },
-        ) {
-            val topClearance = if (!landscape) {
-                val bottom = portraitViewerBottomPx
-                if (bottom != null) with(androidx.compose.ui.platform.LocalDensity.current) {
-                    (bottom - portraitTopPx).coerceAtLeast(0f).toDp()
-                } else null
-            } else null
-            Box {
-                ExpandedRestPanel(
-                    rest = rest,
-                    progress = { preciseRest.fraction },
-                    idleSeconds = idleRestSeconds,
-                    nextSetText = model.nextSetText,
-                    completedSet = model.restingSet?.let { (page, index) ->
-                        model.exercises.getOrNull(page)?.let { exercise ->
-                            exercise.sets.getOrNull(index)?.let { set ->
-                                val unit = if (exercise.usePounds) "lb" else "kg"
-                                val weight = if (exercise.weighted) "${set.weightText} $unit × " else ""
-                                val value = set.reps?.let { if (set.hold) dev.kyungmin.watchcoach.core.HoldExercise.time(it) else countLabel(R.plurals.count_reps, it) } ?: "—"
-                                val label = if (set.warmup) stringResource(R.string.set_type_warmup) else stringResource(R.string.set_number_label, set.label)
-                                stringResource(R.string.rest_completed_set_line, exercise.name, label, weight, value)
-                            }
-                        }
-                    },
-                    topClearance = topClearance,
-                    paused = model.paused,
-                    onClose = { restExpanded = false },
-                    onAdjust = actions::onAdjustRest,
-                    onPreset = actions::onRestPreset,
-                    onTogglePause = actions::onTogglePause,
-                    onSkip = { actions.onSkipRest(); restExpanded = false },
-                )
-            }
-        }
+        if (!panes && !tabletop) overlayLayers()
 
     }
     }
@@ -703,6 +799,11 @@ private fun ExercisePage(
     onRemoveSet: (Int) -> Unit,
     onNextExercise: () -> Unit,
     landscape: Boolean = false,
+    /** The right pane of an unfolded screen: the phone's table without the figures, which sit under the 3D. */
+    pane: Boolean = false,
+    hideStats: Boolean = landscape || pane,
+    availableHeight: Dp = 800.dp,
+    listScroll: ScrollState = rememberScrollState(),
     topSpacerHeight: Dp = 0.dp,
     onRegisterScroll: (ScrollState) -> Unit = {},
     onVolumeEnd: (Int) -> Unit = {},
@@ -744,10 +845,11 @@ private fun ExercisePage(
         }
     }
 
-    // With the keypad up in portrait the rows above the edited one step aside, so the table head is not cut.
-    // A tall phone has room for the one before it too.
-    val rowsAbove = if (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 850) 1 else 0
-    val firstShown = if (keypadOpen && !landscape) ((editing?.setIndex ?: 0) - rowsAbove).coerceAtLeast(0) else 0
+    // With the keypad up in single-column portrait the rows above the edited one step aside, so the table head is not cut.
+    // Two-pane and landscape modes keep the full table scrollable above/beside the keypad.
+    val trimAboveForKeypad = keypadOpen && !landscape && !pane
+    val rowsAbove = if (availableHeight >= 850.dp) 1 else 0
+    val firstShown = if (trimAboveForKeypad) ((editing?.setIndex ?: 0) - rowsAbove).coerceAtLeast(0) else 0
     // Top of the portrait page's content, below the room left for the viewer.
     var pageTop by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
     // The set to keep in view at enlarged fonts: the one being worked on, or during a rest the one that comes next.
@@ -755,7 +857,7 @@ private fun ExercisePage(
     var shownRow by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
     val table: @Composable (Boolean) -> Unit = { withHeader ->
-        if (withHeader && !(keypadOpen && !landscape)) tableHeading()
+        if (withHeader && !trimAboveForKeypad) tableHeading()
         BoxWithConstraints(Modifier.fillMaxWidth()) {
         val columns = setColumns(exercise.sets, maxWidth, androidx.compose.ui.platform.LocalDensity.current.fontScale)
         Column(Modifier.fillMaxWidth().kPanel(KShape.Panel).padding(6.dp)) {
@@ -818,13 +920,13 @@ private fun ExercisePage(
                 TextAction(stringResource(R.string.workout_next_exercise), KColors.White, button, KIcon.Forward, iconAfter = true) { onNextExercise() }
             }
         }
-        if (!landscape) {
+        if (!hideStats) {
             Spacer(Modifier.height(16.dp))
             ExerciseStats(exercise, exerciseIndex, actions) { volume ->
                 pageTop?.takeIf { it.isAttached && volume.isAttached }?.let { onVolumeEnd(it.localPositionOf(volume, androidx.compose.ui.geometry.Offset.Zero).y.toInt() + volume.size.height) }
             }
         }
-        Spacer(Modifier.height(if (keypadOpen) 24.dp else 40.dp))
+        Spacer(Modifier.height(if (keypadOpen) 24.dp else if (pane) 12.dp else 40.dp))
     }
 
     if (landscape) {
@@ -836,7 +938,6 @@ private fun ExercisePage(
                     SetHeader(columns, exercise.weighted, exercise.usePounds, exercise.hold)
                 }
             }
-            val listScroll = rememberScrollState()
             val density = androidx.compose.ui.platform.LocalDensity.current
             val workingIndex = if (model.isPreview) 0 else exercise.currentSetIndex.coerceAtLeast(0)
             LaunchedEffect(workingIndex, exerciseIndex == model.exerciseIndex) {
@@ -850,10 +951,9 @@ private fun ExercisePage(
         return
     }
 
-    val scroll = rememberScrollState()
-    onRegisterScroll(scroll)
-    // Opening the keypad starts the short table from its top, under the folded viewer.
-    LaunchedEffect(keypadOpen) { if (keypadOpen) scroll.scrollTo(0) }
+    onRegisterScroll(listScroll)
+    // Opening the keypad starts the short portrait table from its top, under the folded viewer.
+    LaunchedEffect(trimAboveForKeypad) { if (trimAboveForKeypad) listScroll.scrollTo(0) }
     // Scrolls only when the screen opens, the set or a rest changes, or the space for the list changes,
     // so a scroll made by hand stays where it was put.
     var viewport by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -865,15 +965,15 @@ private fun ExercisePage(
             delay(Motion.PANEL_MS * 2L)
             val row = shownRow?.takeIf { it.isAttached } ?: return@LaunchedEffect
             val list = viewport?.takeIf { it.isAttached } ?: return@LaunchedEffect
-            val top = (row.positionInRoot().y - list.positionInRoot().y).roundToInt() + scroll.value
+            val top = (row.positionInRoot().y - list.positionInRoot().y).roundToInt() + listScroll.value
             val lowest = top + row.size.height - list.size.height
             val highest = top - with(density) { stripHeight.roundToPx() }
-            val target = scroll.value.coerceAtLeast(lowest).coerceAtMost(highest).coerceAtLeast(0)
-            if (target != scroll.value) scroll.animateScrollTo(target, Motion.panel())
+            val target = listScroll.value.coerceAtLeast(lowest).coerceAtMost(highest).coerceAtLeast(0)
+            if (target != listScroll.value) listScroll.animateScrollTo(target, Motion.panel())
         }
     }
     Column(Modifier.fillMaxSize().onGloballyPositioned { viewport = it; viewportHeight = it.size.height }
-        .verticalScroll(scroll).padding(horizontal = 16.dp)) {
+        .verticalScroll(listScroll).padding(start = if (pane) PaneInner else 16.dp, end = if (pane) PaneEdge else 16.dp)) {
         Spacer(Modifier.height(topSpacerHeight))
         Column(Modifier.fillMaxWidth().onGloballyPositioned { pageTop = it }) { table(true) }
     }

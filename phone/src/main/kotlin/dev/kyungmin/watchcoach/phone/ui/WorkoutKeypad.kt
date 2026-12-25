@@ -9,7 +9,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -76,31 +79,42 @@ fun WorkoutKeypad(
     keyHeight: Dp = 58.dp,
 ) {
     val weight = field == SetField.WEIGHT
-    Column(
-        modifier.fillMaxWidth().then(if (compact) Modifier.clipToBounds() else Modifier).background(KColors.Bg).padding(bottom = if (compact) 8.dp else 12.dp),
-        verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 10.dp),
-    ) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(KColors.Hairline))
-        Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-            Column(Modifier.align(Alignment.CenterStart)) {
-                Text(setName, color = KColors.Bone, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                Text(if (weight) stringResource(R.string.keypad_weight) else if (seconds) stringResource(R.string.col_time) else stringResource(R.string.keypad_reps), color = KColors.Soft, fontSize = 14.sp)
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        // A very short landscape/tabletop side panel scrolls with keys first so digits and Close/Done are never clipped.
+        val compactLow = compact && maxHeight < 330.dp
+        val effectiveLow = low || compactLow
+        val fillKeys = compact && !compactLow
+        val effectiveKeyHeight = if (compactLow) minOf(keyHeight, 36.dp) else keyHeight
+        Column(
+            Modifier.fillMaxWidth()
+                .then(if (fillKeys) Modifier.fillMaxHeight().clipToBounds() else Modifier)
+                .then(if (compactLow) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                .background(KColors.Bg)
+                .padding(bottom = if (compact) 8.dp else 12.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 10.dp),
+        ) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(KColors.Hairline))
+            Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                Column(Modifier.align(Alignment.CenterStart)) {
+                    Text(setName, color = KColors.Bone, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text(if (weight) stringResource(R.string.keypad_weight) else if (seconds) stringResource(R.string.col_time) else stringResource(R.string.keypad_reps), color = KColors.Soft, fontSize = 14.sp)
+                }
+                Hero(value, if (weight) (if (usePounds) "lb" else "kg") else if (seconds) stringResource(R.string.unit_sec_short) else stringResource(R.string.unit_reps_short), onValueChange)
+                if (weight) UnitSwitch(usePounds, onUnit, Modifier.align(Alignment.CenterEnd))
             }
-            Hero(value, if (weight) (if (usePounds) "lb" else "kg") else if (seconds) stringResource(R.string.unit_sec_short) else stringResource(R.string.unit_reps_short), onValueChange)
-            if (weight) UnitSwitch(usePounds, onUnit, Modifier.align(Alignment.CenterEnd))
-        }
-        if (!low) SetValueRuler(value.text, weight, onRulerPick)
-        NumberKeys(weight, onDigit, onBackspace, compact, keyHeight, if (compact) Modifier.weight(1f) else Modifier)
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FootButton(stringResource(R.string.action_close), KColors.SurfaceRaised, KColors.Bone, Modifier.weight(1f), onClose, compact)
-            val go = when {
-                weight -> stringResource(R.string.keypad_next_field, stringResource(if (seconds) R.string.col_time else R.string.keypad_reps))
-                alreadyDone -> stringResource(R.string.action_done)
-                else -> stringResource(R.string.keypad_finish_set, setName)
+            if (!effectiveLow) SetValueRuler(value.text, weight, onRulerPick)
+            NumberKeys(weight, onDigit, onBackspace, fillKeys, effectiveKeyHeight, if (fillKeys) Modifier.weight(1f) else Modifier)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FootButton(stringResource(R.string.action_close), KColors.SurfaceRaised, KColors.Bone, Modifier.weight(1f), onClose, compact)
+                val go = when {
+                    weight -> stringResource(R.string.keypad_next_field, stringResource(if (seconds) R.string.col_time else R.string.keypad_reps))
+                    alreadyDone -> stringResource(R.string.action_done)
+                    else -> stringResource(R.string.keypad_finish_set, setName)
+                }
+                FootButton(go, KColors.AccentFill, KColors.OnAccent, Modifier.weight(2.4f), onGo, compact)
             }
-            FootButton(go, KColors.AccentFill, KColors.OnAccent, Modifier.weight(2.4f), onGo, compact)
+            if (effectiveLow) SetValueRuler(value.text, weight, onRulerPick)
         }
-        if (low) SetValueRuler(value.text, weight, onRulerPick)
     }
 }
 

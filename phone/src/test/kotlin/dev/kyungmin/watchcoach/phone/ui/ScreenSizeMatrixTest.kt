@@ -298,7 +298,7 @@ abstract class ScreenSizeMatrixBase {
         }
         if (System.getenv("SCREEN_CAPTURE_PHASE") == "before") return
         compose.onNodeWithTag("setRow-3").performScrollTo().performTouchInput {
-            click(androidx.compose.ui.geometry.Offset(width * 0.32f, height / 2f))
+            click(androidx.compose.ui.geometry.Offset(width * 0.45f, height / 2f))
         }
         compose.onNodeWithTag("setValueHero").assertExists()
         compose.onRoot().captureRoboImage(output("workout_keypad"))

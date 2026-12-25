@@ -63,9 +63,18 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import dev.kyungmin.watchcoach.phone.WorkoutRecord
 import dev.kyungmin.watchcoach.updates.OtaBuild
 import dev.kyungmin.watchcoach.updates.OtaAction
@@ -78,16 +87,25 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 @Composable
-private fun TabPage(title: String, right: String, rightIcon: KIcon? = null, rightAction: (() -> Unit)? = null, content: @Composable () -> Unit) {
+private fun TabPage(
+    title: String,
+    right: String,
+    rightIcon: KIcon? = null,
+    rightAction: (() -> Unit)? = null,
+    scroll: ScrollState = rememberScrollState(),
+    panes: Boolean = false,
+    content: @Composable () -> Unit,
+) {
     Column(
         Modifier
             .fillMaxSize()
             .background(KColors.Bg)
-            .centeredContent()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 20.dp),
+            .centeredContent(if (panes) 1200.dp else 600.dp)
+            .verticalScroll(scroll)
+            .padding(horizontal = if (panes) PaneEdge else 20.dp, vertical = 20.dp),
     ) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+        // In two columns the title and the month belong to the left column.
+        Row(Modifier.fillMaxWidth(if (panes) 0.49f else 1f).heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(title, color = KColors.White, fontSize = 32.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             if (right.isNotEmpty()) Text(right, color = KColors.Muted, fontSize = 14.sp)
             if (rightIcon != null) {
@@ -128,7 +146,7 @@ fun MetricGrid(metrics: List<Pair<String, String>>) {
         Row(Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
             pair.forEach { (value, title) ->
                 Column(Modifier.weight(1f)) {
-                    Text(value, color = KColors.White, fontSize = 30.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.5).sp)
+                    FitText(value, KColors.White, 30.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                     Spacer(Modifier.height(2.dp))
                     Text(title, color = KColors.Muted, fontSize = 12.sp)
                 }
@@ -164,8 +182,7 @@ fun RecordsScreen(
         records.filter { it.date.startsWith(prefix) }
     }
     androidx.activity.compose.BackHandler(selecting) { selecting = false; selected = emptySet() }
-    Column(Modifier.fillMaxSize().background(KColors.Bg).centeredContent()
-        .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+    val header: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth().height(76.dp).padding(top = 14.dp).testTag("records-header"),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (selecting) {
@@ -184,7 +201,7 @@ fun RecordsScreen(
                     val at = selectionLabel.indexOf(selectionCount)
                     if (at >= 0) addStyle(androidx.compose.ui.text.SpanStyle(color = KColors.Accent, fontWeight = FontWeight.Medium), at, at + selectionCount.length)
                 }, color = KColors.White, fontSize = 21.sp, fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.4).sp, maxLines = 1, style = RecordNumerals, modifier = Modifier.weight(1f))
+                    letterSpacing = (-0.4).sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = RecordNumerals, modifier = Modifier.weight(1f))
                 Box(Modifier.height(40.dp).tapClickable { selecting = false; selected = emptySet() }
                     .padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
                     Text(stringResource(R.string.action_cancel), color = KColors.Soft, fontSize = 15.sp, fontWeight = FontWeight.Medium)
@@ -203,6 +220,8 @@ fun RecordsScreen(
                 Text(stringResource(R.string.records_title), color = KColors.White, fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp)
             }
         }
+    }
+    val calendar: @Composable (dayHeight: Dp) -> Unit = { dayHeight ->
         val swipeStep = with(androidx.compose.ui.platform.LocalDensity.current) { 56.dp.toPx() }
         Column(Modifier.fillMaxWidth().testTag("records-calendar")
             .kPanel(if (KTheme.palette.isDark) RoundedCornerShape(14.dp) else KShape.Panel)
@@ -241,14 +260,18 @@ fun RecordsScreen(
                     fadeIn(tween(Motion.UI_MS, easing = Motion.UiEasing))) togetherWith
                     (slideOutHorizontally(tween(Motion.UI_MS, easing = Motion.UiEasing)) { -it / 3 * dir } +
                         fadeOut(tween(Motion.UI_MS / 2, easing = Motion.UiEasing)))
-            }, label = "calendar") { m -> CalendarGrid(m, records) }
+            }, label = "calendar") { m -> CalendarGrid(m, records, dayHeight) }
         }
-        Row(Modifier.padding(start = 2.dp, top = 24.dp, bottom = 10.dp),
+    }
+    val monthLine: @Composable (Modifier) -> Unit = { monthLineModifier ->
+        Row(monthLineModifier,
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.records_for_month, LocaleFormat.formatMonthShort(month.monthValue, locale)), color = KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text("·", color = KColors.Faint)
             Text(countLabel(R.plurals.home_week_count, monthRecords.size), color = KColors.Soft, fontSize = 14.sp, fontWeight = FontWeight.Medium, style = RecordNumerals)
         }
+    }
+    val list: @Composable () -> Unit = {
         if (monthRecords.isEmpty()) {
             Text(if (records.isEmpty()) stringResource(R.string.records_empty) else stringResource(R.string.records_month_empty), color = KColors.Muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 18.dp))
         }
@@ -262,6 +285,61 @@ fun RecordsScreen(
             }
         }
         Spacer(Modifier.height(100.dp))
+    }
+    // One scroll position for single column and one per pane, kept while the window changes shape.
+    val columnScroll = rememberScrollState()
+    val calendarScroll = rememberScrollState()
+    val listScroll = rememberScrollState()
+    var originY by remember { mutableIntStateOf(0) }
+    BoxWithConstraints(Modifier.fillMaxSize().background(KColors.Bg).onGloballyPositioned { originY = it.positionInWindow().y.roundToInt() }) {
+        val tabletop = rememberTabletop(maxHeight, originY)
+        if (tabletop) {
+            TabletopPanes(
+                Modifier.fillMaxSize().centeredContent(1200.dp),
+                top = {
+                    BoxWithConstraints(Modifier.fillMaxSize().testTag("topPane")) {
+                        val dayHeight = ((maxHeight - 156.dp) / 6).coerceIn(32.dp, 54.dp)
+                        Column(Modifier.fillMaxSize().verticalScroll(calendarScroll).padding(horizontal = PaneEdge, vertical = 4.dp)) {
+                            header()
+                            calendar(dayHeight)
+                        }
+                    }
+                },
+                bottom = {
+                    Column(Modifier.fillMaxSize().verticalScroll(listScroll).padding(horizontal = PaneEdge).testTag("bottomPane")) {
+                        monthLine(Modifier.padding(start = 2.dp, top = 12.dp, bottom = 10.dp))
+                        list()
+                    }
+                },
+            )
+        } else if (rememberTwoPanes(maxWidth, maxHeight + TabBarRoom)) {
+            // Under the header and the calendar's own chrome, the six possible weeks share what is left.
+            val dayHeight = ((maxHeight - 186.dp) / 6).coerceIn(40.dp, 64.dp)
+            TwoPanes(
+                Modifier.fillMaxSize().centeredContent(1200.dp),
+                left = {
+                    Column(Modifier.fillMaxSize().verticalScroll(calendarScroll).padding(start = PaneEdge, end = PaneInner, bottom = 12.dp)
+                        .testTag("leftPane")) {
+                        header()
+                        calendar(dayHeight)
+                    }
+                },
+                right = {
+                    Column(Modifier.fillMaxSize().verticalScroll(listScroll).padding(start = PaneInner, end = PaneEdge)
+                        .testTag("rightPane")) {
+                        monthLine(Modifier.heightIn(min = 76.dp).padding(start = 2.dp, top = 14.dp))
+                        list()
+                    }
+                },
+            )
+        } else {
+            Column(Modifier.fillMaxSize().centeredContent().verticalScroll(columnScroll).padding(horizontal = 16.dp)) {
+                header()
+                calendar(40.dp)
+                monthLine(Modifier.padding(start = 2.dp, top = 24.dp, bottom = 10.dp))
+                list()
+            }
+        }
     }
 }
 
@@ -347,10 +425,11 @@ private fun recordRingProgress(target: DatedRecord, sameRoutineRecords: List<Dat
 }
 
 @Composable
-private fun CalendarGrid(month: YearMonth, records: List<WorkoutRecord>) {
+private fun CalendarGrid(month: YearMonth, records: List<WorkoutRecord>, dayHeight: Dp = 40.dp) {
     val dayProgress = remember(month, records) { calendarMonthRingProgress(month, records) }
     val today = LocalDate.now()
     val cells: List<Int?> = List(month.atDay(1).dayOfWeek.value % 7) { null } + (1..month.lengthOfMonth()).toList()
+    val circleSize = minOf(36.dp, (dayHeight - 2.dp).coerceAtLeast(24.dp))
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(Modifier.fillMaxWidth()) {
             LocaleFormat.calendarWeekdaysSundayFirst(LocaleFormat.activeLocale(LocalContext.current)).forEach {
@@ -362,13 +441,13 @@ private fun CalendarGrid(month: YearMonth, records: List<WorkoutRecord>) {
             Row(Modifier.fillMaxWidth()) {
                 for (i in 0 until 7) {
                     val day = week.getOrNull(i)
-                    Box(Modifier.weight(1f).height(40.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.weight(1f).height(dayHeight), contentAlignment = Alignment.Center) {
                         if (day != null) {
                             val progress = dayProgress[day]
                             val isToday = month.atDay(day) == today
                             Box(
-                                Modifier.size(36.dp).drawBehind {
-                                    val ringRadius = 15.dp.toPx()
+                                Modifier.size(circleSize).drawBehind {
+                                    val ringRadius = minOf(15.dp.toPx(), (size.minDimension / 2f - 2.dp.toPx()).coerceAtLeast(4f))
                                     if (progress != null) {
                                         val strokeWidth = 2.6.dp.toPx()
                                         if (isToday) {
@@ -512,6 +591,7 @@ private fun StatsPanel(title: String, heading: @Composable (String) -> Unit = { 
 fun StatsScreen(ui: StatsUi) {
     val locale = LocaleFormat.activeLocale(LocalContext.current)
     val today = remember(ui) { java.time.Instant.ofEpochMilli(ui.nowMs).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay() }
+    val scroll = rememberScrollState()
     var radarDays by remember { mutableStateOf(7) }
     var cumulativeDays by remember { mutableStateOf(0) }
     val week = remember(ui, today) { dev.kyungmin.watchcoach.core.StatsAnalytics.weekVolumes(ui.workouts, today) }
@@ -526,38 +606,93 @@ fun StatsScreen(ui: StatsUi) {
     val selected = remember(ui, today, cumulativeDays) {
         ui.workouts.filter { dev.kyungmin.watchcoach.core.StatsAnalytics.inPeriod(it.epochDay, today, cumulativeDays) }
     }
-    TabPage(stringResource(R.string.stats_title), ui.monthLabel) {
-        StatsPanel(stringResource(R.string.stats_week_volume)) {
-            StatsWeekSummary(week, lastWeek)
-            StatsWeekChart(week, lastWeek)
-            StatsLegend(stringResource(R.string.stats_this_week), stringResource(R.string.stats_last_week))
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // The stats tab has no spacer for the tab bar under it, so its height is the whole window.
+        val panes = rememberTwoPanes(maxWidth, maxHeight)
+        TabPage(stringResource(R.string.stats_title), ui.monthLabel, scroll = scroll, panes = panes) {
+            StatsColumns(panes, listOf(
+                {
+                    StatsPanel(stringResource(R.string.stats_week_volume)) {
+                        StatsWeekSummary(week, lastWeek)
+                        StatsWeekChart(week, lastWeek)
+                        StatsLegend(stringResource(R.string.stats_this_week), stringResource(R.string.stats_last_week))
+                    }
+                },
+                {
+                    StatsPanel(stringResource(R.string.stats_fatigue), { FatigueHeading(it) }) { StatsFatigue(ui) }
+                },
+                {
+                    StatsHeading(stringResource(R.string.stats_body_volume), radarDays, { radarDays = it })
+                    StatsRadarChart(current, previous, radarDays != 0)
+                    StatsLegend(if (radarDays == 0) stringResource(R.string.stats_all_period) else stringResource(R.string.stats_current_period), if (radarDays == 0) null else stringResource(R.string.stats_previous_period))
+                },
+                {
+                    StatsHeading(stringResource(R.string.stats_new_records))
+                    StatsRecords(records, ui.names, today)
+                },
+                {
+                    StatsHeading(stringResource(R.string.stats_cumulative), cumulativeDays, { cumulativeDays = it })
+                    val totals = run {
+                        listOf(
+                            stringResource(R.string.stats_count_workouts, statsNumber(selected.size.toDouble(), locale)) to stringResource(R.string.stats_workouts),
+                            stringResource(R.string.stats_count_minutes, statsNumber(selected.sumOf { it.minutes.toLong() }.toDouble(), locale)) to stringResource(R.string.stats_total_time),
+                            countLabel(R.plurals.stats_count_sets, if (selected.sumOf { it.sets.toLong() } == 1L) 1 else 2, statsNumber(selected.sumOf { it.sets.toLong() }.toDouble(), locale)) to stringResource(R.string.stats_total_sets),
+                            "${statsNumber(selected.sumOf { it.volumeKg }, locale)}kg" to stringResource(R.string.stats_total_volume),
+                        )
+                    }
+                    MetricGrid(totals)
+                    HairlineRule()
+                },
+                {
+                    StatsHeading(stringResource(R.string.stats_routine_sets), trailing = if (cumulativeDays == 0) stringResource(R.string.filter_all) else stringResource(R.string.stats_recent_days, cumulativeDays))
+                    remember(selected) { dev.kyungmin.watchcoach.core.WorkoutStats.byTitle(selected) }.forEach { (title, sets) ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(title, color = KColors.Soft, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                            Text(countLabel(R.plurals.stats_count_sets, if (sets.toLong() == 1L) 1 else 2, statsNumber(sets.toDouble(), locale)), color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        }
+                        HairlineRule()
+                    }
+                },
+            ))
+            Spacer(Modifier.height(94.dp))
         }
-        StatsPanel(stringResource(R.string.stats_fatigue), { FatigueHeading(it) }) { StatsFatigue(ui) }
-        StatsHeading(stringResource(R.string.stats_body_volume), radarDays, { radarDays = it })
-        StatsRadarChart(current, previous, radarDays != 0)
-        StatsLegend(if (radarDays == 0) stringResource(R.string.stats_all_period) else stringResource(R.string.stats_current_period), if (radarDays == 0) null else stringResource(R.string.stats_previous_period))
-        StatsHeading(stringResource(R.string.stats_new_records))
-        StatsRecords(records, ui.names, today)
-        StatsHeading(stringResource(R.string.stats_cumulative), cumulativeDays, { cumulativeDays = it })
-        val totals = run {
-            listOf(
-                stringResource(R.string.stats_count_workouts, statsNumber(selected.size.toDouble(), locale)) to stringResource(R.string.stats_workouts),
-                stringResource(R.string.stats_count_minutes, statsNumber(selected.sumOf { it.minutes.toLong() }.toDouble(), locale)) to stringResource(R.string.stats_total_time),
-                countLabel(R.plurals.stats_count_sets, if (selected.sumOf { it.sets.toLong() } == 1L) 1 else 2, statsNumber(selected.sumOf { it.sets.toLong() }.toDouble(), locale)) to stringResource(R.string.stats_total_sets),
-                "${statsNumber(selected.sumOf { it.volumeKg }, locale)}kg" to stringResource(R.string.stats_total_volume),
-            )
-        }
-        MetricGrid(totals)
-        HairlineRule()
-        StatsHeading(stringResource(R.string.stats_routine_sets), trailing = if (cumulativeDays == 0) stringResource(R.string.filter_all) else stringResource(R.string.stats_recent_days, cumulativeDays))
-        remember(selected) { dev.kyungmin.watchcoach.core.WorkoutStats.byTitle(selected) }.forEach { (title, sets) ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, color = KColors.Soft, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                Text(countLabel(R.plurals.stats_count_sets, if (sets.toLong() == 1L) 1 else 2, statsNumber(sets.toDouble(), locale)), color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+/** Which column each statistics section takes in two columns; the list order is the single-column order. */
+private val StatsLeft = setOf(0, 2, 3)
+
+/**
+ * The sections stay the same composables whether stacked or in two columns (only their places change), so the chosen
+ * periods, the fatigue slider and the body figure survive folding and split resizing.
+ */
+@Composable
+private fun StatsColumns(panes: Boolean, sections: List<@Composable () -> Unit>) {
+    var originX by remember { mutableIntStateOf(0) }
+    val hinge = FoldState.hinge?.takeIf { it.vertical }
+    Layout(
+        content = {
+            sections.forEachIndexed { index, section ->
+                Column(Modifier.testTag("statsSection-$index")) { section() }
             }
-            HairlineRule()
+        },
+        modifier = Modifier.fillMaxWidth().testTag(if (panes) "statsTwoColumns" else "statsSingleColumn")
+            .onGloballyPositioned { originX = it.positionInWindow().x.roundToInt() },
+    ) { measurables, constraints ->
+        val width = constraints.maxWidth.coerceAtLeast(0)
+        val (start, end) = if (panes) splitAt(width, originX, hinge, PaneInner.roundToPx() * 2) else width to 0
+        val placed = measurables.mapIndexed { index, measurable ->
+            val left = !panes || index in StatsLeft
+            val columnWidth = (if (left) start else width - end).coerceAtLeast(0)
+            measurable.measure(Constraints(minWidth = columnWidth, maxWidth = columnWidth)) to left
         }
-        Spacer(Modifier.height(94.dp))
+        var leftY = 0
+        var rightY = 0
+        val spots = placed.map { (item, left) ->
+            if (left) (item to (0 to leftY)).also { leftY += item.height }
+            else (item to (end to rightY)).also { rightY += item.height }
+        }
+        layout(width, maxOf(leftY, rightY)) { spots.forEach { (item, at) -> item.place(at.first, at.second) } }
     }
 }
 
