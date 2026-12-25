@@ -473,18 +473,35 @@ def idle_foot_down(rig, c, acts, P, S, info):
 
 
 def feet_on_plates(rig, c, acts, P, S, info):
-    """soles flat on the sloping footrests (top: z = .316 + .361 y); only the heels used to touch, the toes stood up"""
-    n = nrm(np.array([0, -.361, 1.]))
+    """flip the backwards-sloped footrests (+20 deg toward toes) and rest both soles flat on them"""
+    theta = np.radians(-40.0)
+    Rx = np.array([[1., 0., 0.], [0., np.cos(theta), -np.sin(theta)], [0., np.sin(theta), np.cos(theta)]])
+    n = nrm(np.array([0., np.sin(np.radians(20.0)), np.cos(np.radians(20.0))]))
+    tang = np.array([0., np.cos(np.radians(20.0)), -np.sin(np.radians(20.0))])
+    bx = c.boxes()
+    top_d = None
+    for name in ("footrest_l", "footrest_r"):
+        recs = c.pick(name)
+        objs = c.objects(name)
+        if not recs:
+            continue
+        lo, hi = np.min([bx[i][0] for i in recs], 0), np.max([bx[i][1] for i in recs], 0)
+        mid = (lo + hi) / 2
+        c.rigid(recs, objs, Rx, mid - Rx @ mid)
+        w = c.part(recs[0]).world(0)
+        d_top = float((w @ n).max())
+        top_d = d_top if top_d is None else max(top_d, d_top)
+    assert top_d is not None, "footrests not found"
     for s in "lr":
         f, b = rig.ni["foot_" + s], rig.ni["ball_" + s]
         ids = np.flatnonzero(rig.VW[:, [f, b]].sum(1) > .9)
         ids = ids[(rig.V[ids, 0] > 0) == (s == "l")]
         R = S[:, f, :3, :3]
         R = swing(R[:, :, 2], np.broadcast_to(n, (len(S), 3)), np.broadcast_to([1., 0, 0], (len(S), 3))) @ R
-        ankle = joint(rig, S, "foot_" + s)
+        ankle = joint(rig, S, "foot_" + s) + 0.03 * tang
         sole = np.einsum("fij,vj->fvi", R, rig.V[ids] - rig.P[f]) + ankle[:, None]
-        low = ((sole - [0, 0, .316]) @ n).min(1)                        # height over the plate
-        stand_foot(rig, S, s, ankle - n * (low + .001)[:, None], R)
+        low = (sole @ n).min(1) - top_d
+        stand_foot(rig, S, s, ankle - n * (low - .002)[:, None], R)
     return P, S, info
 
 
@@ -808,10 +825,19 @@ def ankle_cuff(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def hands_clear_track(rig, c, acts, P, S, info):
+    """nudge both bracing hands off the adjustment track and column flanks (slightly lower so wrists stay clear of the head)"""
+    for s, dx in (("l", -.012), ("r", .012)):
+        place_arm(rig, S, info, s, wrist=joint(rig, S, "hand_" + s) + np.array([dx, -.022, -.040]))
+    return P, S, info
+
+
 def press_up_plate(rig, c, acts, P, S, info):
-    """Slide both soles up the 45-degree plate, beyond the lower crossbar, without changing foot pitch."""
+    """Slide both soles up the 45-degree plate beyond the lower crossbar and sit flush on top of the anti-slip ribs."""
+    n = nrm(np.array([0., 1., -1.]))
+    step = np.array([0., .055, .055]) + .008 * n
     for side in "lr":
-        leg_to(rig, S, side, joint(rig, S, "foot_" + side) + [0, .055, .055])
+        leg_to(rig, S, side, joint(rig, S, "foot_" + side) + step)
     return P, S, info
 
 
@@ -977,7 +1003,7 @@ MOTIONS = {
     "leg_extension": leg_extension,
     "torso_rotation_machine": torso_rotation,
     "pulldown_machine~m=plate": front_pulldown_plate,
-    "cable_donkey_kickback": ankle_cuff,
+    "cable_donkey_kickback": both(ankle_cuff, hands_clear_track),
     "leg_press_45": press_up_plate,
     "single_leg_press": idle_foot_down,
     "plate_row": feet_on_plates,

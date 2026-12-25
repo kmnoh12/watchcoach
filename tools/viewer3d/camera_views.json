@@ -20,7 +20,7 @@
  },
  "arnold_press": {
   "yaw": 15,
-  "elev": 5,
+  "elev": 28,
   "zoom": 0.89,
   "side": 1,
   "lockYaw": true
@@ -56,8 +56,8 @@
   "lockYaw": true
  },
  "barbell_overhead_press": {
-  "yaw": 50,
-  "elev": 5,
+  "yaw": 45,
+  "elev": 28,
   "side": 1,
   "lockYaw": true
  },
@@ -130,8 +130,8 @@
   "side": 1
  },
  "bradford_press": {
-  "yaw": 30,
-  "elev": 5,
+  "yaw": 28,
+  "elev": 28,
   "side": 1,
   "lockYaw": true
  },
@@ -200,11 +200,11 @@
   "lockYaw": true
  },
  "cable_kickback_glute": {
-  "yaw": 20,
-  "elev": 0,
+  "yaw": 0,
+  "elev": 28,
   "focus": "person",
   "zoom": 1.28,
-  "side": 1,
+  "side": -1,
   "lockYaw": true
  },
  "cable_overhead_extension": {
@@ -282,8 +282,8 @@
   "side": 1
  },
  "close_grip_bench_press": {
-  "yaw": 58,
-  "elev": 22,
+  "yaw": 25,
+  "elev": 5,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.35,
@@ -480,8 +480,8 @@
   "lockYaw": true
  },
  "dumbbell_shoulder_press": {
-  "yaw": 35,
-  "elev": 5,
+  "yaw": 50,
+  "elev": 30,
   "side": -1,
   "lockYaw": true
  },
@@ -659,10 +659,12 @@
   "side": 1
  },
  "hip_abduction": {
-  "yaw": 55,
+  "yaw": 135,
   "elev": 5,
-  "side": -1,
-  "lockYaw": true
+  "lockYaw": true,
+  "focus": "person",
+  "zoom": 1.25,
+  "side": -1
  },
  "hip_adduction": {
   "yaw": 55,
@@ -780,8 +782,8 @@
   "side": -1
  },
  "jm_press": {
-  "yaw": 62,
-  "elev": 22,
+  "yaw": 0,
+  "elev": 5,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.4,
@@ -794,11 +796,11 @@
   "lockYaw": true
  },
  "kickback_cable": {
-  "yaw": 78,
-  "elev": 8,
+  "yaw": 68,
+  "elev": 15,
   "lockYaw": true,
   "focus": "person",
-  "zoom": 1.02,
+  "zoom": 1.24,
   "side": -1
  },
  "kickback_dumbbell": {
@@ -815,7 +817,7 @@
  },
  "landmine_shoulder_press": {
   "yaw": 60,
-  "elev": 5,
+  "elev": 28,
   "side": 1,
   "lockYaw": true
  },
@@ -917,12 +919,12 @@
   "side": -1
  },
  "machine_front_pulldown_plate": {
-  "yaw": 115,
+  "yaw": 168,
   "elev": 12,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.22,
-  "side": -1
+  "side": 1
  },
  "machine_glute_kickback": {
   "yaw": 135,
@@ -957,12 +959,12 @@
   "lockYaw": true
  },
  "machine_pullover": {
-  "yaw": 30,
-  "elev": 15,
+  "yaw": 112,
+  "elev": 12,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.22,
-  "side": 1
+  "side": -1
  },
  "machine_reverse_fly": {
   "yaw": 160,
@@ -979,22 +981,24 @@
   "lockYaw": true
  },
  "machine_shoulder_press": {
-  "yaw": 35,
-  "elev": 5,
+  "yaw": 50,
+  "elev": 28,
   "side": 1,
   "lockYaw": true
  },
  "machine_shoulder_press_plate": {
-  "yaw": 15,
-  "elev": 5,
+  "yaw": 20,
+  "elev": 28,
   "side": 1,
   "lockYaw": true
  },
  "machine_shrug": {
-  "yaw": 12,
-  "elev": 0,
-  "side": -1,
-  "lockYaw": true
+  "yaw": 5,
+  "elev": 22,
+  "lockYaw": true,
+  "focus": "person",
+  "zoom": 1.25,
+  "side": -1
  },
  "machine_tbar_row": {
   "yaw": 155,
@@ -1143,9 +1147,9 @@
   "side": 1
  },
  "push_press": {
-  "yaw": 50,
-  "elev": 5,
-  "side": 1,
+  "yaw": 55,
+  "elev": 28,
+  "side": -1,
   "lockYaw": true
  },
  "push_up": {
@@ -1255,9 +1259,9 @@
   "side": 1
  },
  "seated_barbell_overhead_press": {
-  "yaw": 50,
-  "elev": 5,
-  "side": 1,
+  "yaw": 55,
+  "elev": 30,
+  "side": -1,
   "lockYaw": true
  },
  "seated_cable_row_close": {
@@ -1395,8 +1399,8 @@
   "lockYaw": true
  },
  "single_arm_dumbbell_shoulder_press": {
-  "yaw": 30,
-  "elev": 28,
+  "yaw": 35,
+  "elev": 30,
   "zoom": 0.8,
   "side": 1,
   "lockYaw": true
@@ -1511,20 +1515,20 @@
   "lockYaw": true
  },
  "smith_close_grip_bench_press": {
-  "yaw": 66,
-  "elev": 22,
+  "yaw": 0,
+  "elev": 0,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.38,
   "side": 1
  },
  "smith_decline_close_grip_bench_press": {
-  "yaw": 66,
-  "elev": 22,
+  "yaw": 0,
+  "elev": 0,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.38,
-  "side": -1
+  "side": 1
  },
  "smith_flat_bench_press": {
   "yaw": 66,
@@ -1543,22 +1547,22 @@
   "side": 1
  },
  "smith_jm_press": {
-  "yaw": 68,
-  "elev": 22,
+  "yaw": 0,
+  "elev": 0,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.4,
   "side": 1
  },
  "smith_seated_shoulder_press": {
-  "yaw": 35,
-  "elev": 5,
+  "yaw": 28,
+  "elev": 28,
   "side": 1,
   "lockYaw": true
  },
  "smith_shoulder_press": {
-  "yaw": 35,
-  "elev": 5,
+  "yaw": 15,
+  "elev": 24,
   "side": 1,
   "lockYaw": true
  },
@@ -1675,8 +1679,8 @@
   "side": -1
  },
  "viking_press": {
-  "yaw": 75,
-  "elev": 5,
+  "yaw": 58,
+  "elev": 30,
   "focus": "person",
   "zoom": 1.2,
   "side": 1,
