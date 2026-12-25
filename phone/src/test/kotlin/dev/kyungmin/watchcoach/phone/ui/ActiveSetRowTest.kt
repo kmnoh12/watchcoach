@@ -1,11 +1,19 @@
 package dev.kyungmin.watchcoach.phone.ui
 
 import android.view.View
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,13 +30,17 @@ class ActiveSetRowTest {
     private val calls = mutableListOf<String>()
     private val detailed = mutableListOf<String>()
 
-    private fun show(resting: Boolean, preview: Boolean = false) {
-        val now = System.currentTimeMillis()
-        val sets = listOf(
+    private fun show(
+        resting: Boolean,
+        preview: Boolean = false,
+        sets: List<SetUi> = listOf(
             SetUi(1, "1", "50", 10, true, false, "", 60, false),
             SetUi(2, "2", "55", 10, false, false, "", 60, false),
             SetUi(3, "3", "55", 8, false, false, "", 60, false),
-        )
+        ),
+        fontScale: Float = 1f,
+    ) {
+        val now = System.currentTimeMillis()
         val model = WorkoutUiModel("등 루틴", preview, false, now, 0, 0, 0,
             listOf(ExerciseUi("lat_pulldown", "랫풀다운", "등", true, 60, 28, 10, 1, 3, 1, sets, 500, 1500, null)),
             if (resting) now else 0, if (resting) now + 60_000 else 0, 0, if (resting) "다음: 랫풀다운 2세트 · 55kg × 10회" else null,
@@ -45,7 +57,9 @@ class ActiveSetRowTest {
         compose.setContent {
             val context = LocalContext.current
             val live = LivePanelText.of(org.robolectric.RuntimeEnvironment.getApplication(), "WORKING_START_CONFIRMED", 7, 10, 112)
-            ActiveWorkoutScreen(model, actions, LiveLine("", "t").also { it.show(live) }, LiveLine(live.detail, "t")) { View(context) }
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                ActiveWorkoutScreen(model, actions, LiveLine("", "t").also { it.show(live) }, LiveLine(live.detail, "t")) { View(context) }
+            }
         }
         compose.mainClock.advanceTimeBy(600)
         compose.waitForIdle()
@@ -100,6 +114,59 @@ class ActiveSetRowTest {
         compose.runOnIdle {
             org.junit.Assert.assertTrue("onSkipRest" in calls)
             org.junit.Assert.assertFalse("onStop" in calls)
+        }
+    }
+
+    @Test
+    fun setRestRowHasFingerFriendlyTouchTargetAndDoesNotOverlapSetRows() {
+        val sets = listOf(
+            SetUi(1, "1", "50", 10, true, false, "", 120, true, insight = "속도 일정"),
+            SetUi(2, "2", "55", 10, false, false, "", 90, true),
+            SetUi(3, "3", "55", 8, false, false, "", 60, false),
+        )
+        show(resting = false, sets = sets)
+        val row1 = compose.onNodeWithTag("setRow-1").performScrollTo().getUnclippedBoundsInRoot()
+        val rest1 = compose.onNodeWithTag("setRestRow-1").performScrollTo().assertIsDisplayed().getUnclippedBoundsInRoot()
+        val row2 = compose.onNodeWithTag("setRow-2").performScrollTo().getUnclippedBoundsInRoot()
+        val rest2 = compose.onNodeWithTag("setRestRow-2").performScrollTo().assertIsDisplayed().getUnclippedBoundsInRoot()
+
+        assertTrue("setRestRow-1 height should be >= 40dp, was ${rest1.bottom - rest1.top}", (rest1.bottom - rest1.top).value >= 39.9f)
+        assertTrue("setRestRow-2 height should be >= 40dp, was ${rest2.bottom - rest2.top}", (rest2.bottom - rest2.top).value >= 39.9f)
+        assertTrue("setRestRow-1 must sit cleanly between setRow-1 and setRow-2: $row1 $rest1 $row2",
+            rest1.top >= row1.bottom - 0.5.dp && rest1.bottom <= row2.top + 0.5.dp)
+        // Insight with blank grip must not leave a stray leading middot.
+        compose.onNodeWithText("속도 일정", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText(" · 속도 일정", useUnmergedTree = true).assertDoesNotExist()
+
+        compose.onNodeWithTag("setRestRow-1").performClick()
+        compose.onNodeWithContentDescription("2세트 완료").performClick()
+        compose.runOnIdle {
+            assertEquals(listOf("onSetRest:0,0", "onToggleSet:0,1"),
+                detailed.filter { it.substringBefore(':') in setOf("onSetRest", "onToggleSet") })
+        }
+    }
+
+    @Test
+    fun setRestRowStaysReadableAtLargeFontAndInLightTheme() {
+        val previous = KTheme.palette
+        KTheme.palette = KPalette.Light
+        try {
+            val sets = listOf(
+                SetUi(1, "1", "50", 10, true, false, "와이드", 120, true, insight = "속도 일정"),
+                SetUi(2, "2", "55", 10, false, false, "", 60, false),
+            )
+            show(resting = false, sets = sets, fontScale = 1.5f)
+            val restNode = compose.onNodeWithTag("setRestRow-1").performScrollTo().assertIsDisplayed()
+            val restBox = restNode.getUnclippedBoundsInRoot()
+            assertTrue("large font setRestRow height >= 40dp: $restBox", (restBox.bottom - restBox.top).value >= 39.9f)
+            val badge = compose.onNodeWithText("120초 ⏱", useUnmergedTree = true)
+            val layouts = mutableListOf<TextLayoutResult>()
+            badge.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val layout = layouts.single()
+            assertFalse("rest badge clipped/ellipsized", layout.isLineEllipsized(0))
+            assertTrue("rest badge height fits inside row", layout.getLineBottom(0) <= badge.fetchSemanticsNode().size.height + 1f)
+        } finally {
+            KTheme.palette = previous
         }
     }
 }

@@ -368,7 +368,6 @@ fun ActiveWorkoutScreen(
                     next = model.nextSetShort,
                     onAdjust = actions::onAdjustRest,
                     onTogglePause = actions::onTogglePause,
-                    onStop = actions::onStop,
                     onSkip = actions::onSkipRest,
                     // A phone on its side or a low window has no height for a second row over the set list.
                     oneRow = screenHeight < 480.dp && (landscape || androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.15f),
@@ -843,7 +842,7 @@ private fun ExercisePage(
             LaunchedEffect(workingIndex, exerciseIndex == model.exerciseIndex) {
                 // One finished set stays above the working set for context; only custom details add a rest line.
                 val before = exercise.sets.take((workingIndex - 1).coerceAtLeast(0))
-                val target = with(density) { (before.size * 44 + before.count { it.showsRestRow() } * 14).dp.roundToPx() }
+                val target = with(density) { (before.size * 44 + before.count { it.showsRestRow() } * SET_REST_ROW_MIN_HEIGHT.value.toInt()).dp.roundToPx() }
                 listScroll.animateScrollTo(target, Motion.panel())
             }
             Column(Modifier.weight(1f).verticalScroll(listScroll)) { table(false) }
@@ -1050,25 +1049,53 @@ private fun SetStepper(count: Int, removeLabel: String?, modifier: Modifier, onR
     }
 }
 
+private val SET_REST_ROW_MIN_HEIGHT = 40.dp
+
 private fun SetUi.showsRestRow() = customRest || insight != null || (grip.isNotBlank() && grip != dev.kyungmin.watchcoach.phone.DEFAULT_GRIP_STORAGE)
 
 @Composable
 private fun SetRestRow(set: SetUi, onClick: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val gripText = if (set.grip.isBlank()) "" else dev.kyungmin.watchcoach.phone.DisplayLabels.grip(context, set.grip)
+    val meta = listOfNotNull(gripText.takeIf { it.isNotBlank() }, set.insight?.takeIf { it.isNotBlank() }).joinToString(" · ")
+    val clickLabel = stringResource(R.string.workout_rest_after_this_set)
     Row(
-        Modifier.fillMaxWidth().height(14.dp).tapClickable { onClick() }.padding(horizontal = 12.dp),
+        Modifier.fillMaxWidth()
+            .heightIn(min = SET_REST_ROW_MIN_HEIGHT)
+            .testTag("setRestRow-${set.label}")
+            .semantics(mergeDescendants = true) {}
+            .tapClickable(onClickLabel = clickLabel, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            if (set.insight != null) "$gripText · ${set.insight}" else gripText,
-            color = if (set.insight != null) KColors.Soft else KColors.Faint,
-            fontSize = 11.sp,
-            lineHeight = 12.sp,
-            maxLines = 1,
-            modifier = Modifier.weight(1f),
-        )
-        Text(stringResource(R.string.workout_set_rest_badge, set.restSeconds), color = if (set.customRest) KColors.Accent else KColors.Faint, fontSize = 11.sp, lineHeight = 12.sp, maxLines = 1, fontWeight = FontWeight.SemiBold)
+        if (meta.isNotEmpty()) {
+            Text(
+                meta,
+                color = if (set.insight != null) KColors.Soft else KColors.Muted,
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(start = 4.dp, end = 8.dp),
+            )
+        } else {
+            Box(Modifier.weight(1f).padding(start = 4.dp, end = 10.dp).height(1.dp).background(KColors.Hairline))
+        }
+        Box(
+            Modifier.clip(KShape.Control)
+                .background(if (set.customRest) KColors.AccentWash else KColors.SurfaceRaised)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                stringResource(R.string.workout_set_rest_badge, set.restSeconds),
+                color = if (set.customRest) KColors.Accent else KColors.Soft,
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                maxLines = 1,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
     }
 }
 

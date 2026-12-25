@@ -70,4 +70,24 @@ class AccessibilityLabelTest {
         }
         assertEquals(emptyList<String>(), unlabeled())
     }
+
+    @Test fun restBarAndSetRestRowHaveSpokenNames() {
+        val now = System.currentTimeMillis()
+        val sets = listOf(
+            SetUi(1, "1", "10", 8, true, false, "", 120, true),
+            SetUi(2, "2", "10", 8, false, false, "", 60, false),
+        )
+        val model = WorkoutUiModel("팔 루틴", false, true, now, 0, now, 0,
+            listOf(ExerciseUi("dumbbell_curl", "덤벨 컬", "이두", true, 60, 16, 8, 1, 2, 1, sets, 80, 160, null)),
+            0, 0, 45_000L, null, restingSet = 0 to 0)
+        val actions = java.lang.reflect.Proxy.newProxyInstance(WorkoutActions::class.java.classLoader,
+            arrayOf(WorkoutActions::class.java)) { proxy, method, args ->
+            when (method.name) { "equals" -> proxy === args?.get(0); "hashCode" -> 1; "toString" -> "x"; "onEditFinished" -> true; else -> null }
+        } as WorkoutActions
+        compose.setContent {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            ActiveWorkoutScreen(model, actions, LiveLine("워치 연결됨", "title"), LiveLine("", "telemetry")) { android.view.View(context) }
+        }
+        assertEquals(emptyList<String>(), unlabeled())
+    }
 }

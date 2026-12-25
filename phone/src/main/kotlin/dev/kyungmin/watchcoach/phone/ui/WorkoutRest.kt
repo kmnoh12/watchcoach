@@ -103,7 +103,6 @@ fun RestBar(
     onExpand: () -> Unit,
     onAdjust: (Int) -> Unit,
     onTogglePause: () -> Unit,
-    onStop: () -> Unit,
     onSkip: () -> Unit,
     oneRow: Boolean = false,
     progress: () -> Float = { rest.fraction },
@@ -112,7 +111,7 @@ fun RestBar(
 ) {
     val active = rest.resting || rest.pausedRest
     BoxWithConstraints {
-    val compact = maxWidth < 370.dp || LocalDensity.current.fontScale > 1.15f
+    val compact = maxWidth < 330.dp || LocalDensity.current.fontScale > 1.15f
     // Large text on a narrow window: the ten-second buttons go under the time instead of squeezing it.
     val stacked = !oneRow && maxWidth / LocalDensity.current.fontScale < 230.dp
     Column(
@@ -129,35 +128,65 @@ fun RestBar(
                 drawRect(KColors.Sage, size = size.copy(width = size.width * progress()))
             })
         }
-        Box(Modifier.fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.Center) {
-            val expandCd = stringResource(R.string.cd_expand_rest)
-            Box(Modifier.width(34.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(KColors.Faint)
-                .semantics { contentDescription = expandCd }.tapClickable { onExpand() })
+        val expandCd = stringResource(R.string.cd_expand_rest)
+        Box(
+            Modifier.fillMaxWidth()
+                .semantics { contentDescription = expandCd }
+                .tapClickable { onExpand() }
+                .padding(top = 6.dp, bottom = 2.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.width(34.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(KColors.Faint))
         }
         if (active) {
             RunningRestControls(rest, next, oneRow, stacked, onExpand, onAdjust, onTogglePause, onSkip)
-        } else Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f).tapClickable { onExpand() }) {
-                Text(stringResource(R.string.rest_after_set), color = KColors.Soft, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                Row(verticalAlignment = Alignment.Bottom) {
-                    FlipText(idleSeconds.toString(), 26.sp, KColors.White)
-                    Text(stringResource(R.string.unit_sec_spaced), color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.Medium)
-                }
-            }
-            if (compact) RoundButton(KIcon.Minus, KColors.SurfaceRaised) { onAdjust(-10) }
-            else RestControl(stringResource(R.string.rest_minus_10s), stringResource(R.string.cd_rest_minus_10s)) { onAdjust(-10) }
-            Spacer(Modifier.width(10.dp))
-            if (compact) RoundButton(KIcon.Plus, KColors.SurfaceRaised) { onAdjust(10) }
-            else RestControl(stringResource(R.string.rest_plus_10s), stringResource(R.string.cd_rest_plus_10s)) { onAdjust(10) }
-            Spacer(Modifier.width(10.dp))
-            RoundButton(if (paused) KIcon.Play else KIcon.Pause, Color.Transparent) { onTogglePause() }
-            Spacer(Modifier.width(6.dp))
-            RoundButton(KIcon.Stop, Color.Transparent) { onStop() }
+        } else {
+            IdleRestControls(idleSeconds, paused, compact, stacked, onExpand, onAdjust, onTogglePause)
         }
     }
+    }
+}
+
+/**
+ * The bar outside a rest: only adjusts the next rest duration or pauses/resumes. Ending the workout stays in the
+ * top-right menu so the rest bar never confuses rest actions with stopping the session.
+ */
+@Composable
+private fun IdleRestControls(
+    idleSeconds: Int,
+    paused: Boolean,
+    compact: Boolean,
+    stacked: Boolean,
+    onExpand: () -> Unit,
+    onAdjust: (Int) -> Unit,
+    onTogglePause: () -> Unit,
+) {
+    val pauseLabel = stringResource(if (paused) R.string.action_continue else R.string.notif_action_pause)
+    val pauseIcon = if (paused) KIcon.Play else KIcon.Pause
+    val time: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier.tapClickable { onExpand() }) {
+            Text(stringResource(R.string.rest_after_set), color = KColors.Soft, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+            Row(verticalAlignment = Alignment.Bottom) {
+                FlipText(idleSeconds.toString(), 26.sp, KColors.White)
+                Text(stringResource(R.string.unit_sec_spaced), color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+            }
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (stacked) time(Modifier.fillMaxWidth())
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (compact && !stacked) 8.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!stacked) time(Modifier.weight(1f))
+            val adjust = if (stacked) Modifier.weight(1f) else Modifier
+            if (compact && !stacked) {
+                RoundButton(KIcon.Minus, KColors.SurfaceRaised, sizeDp = 44) { onAdjust(-10) }
+                RoundButton(KIcon.Plus, KColors.SurfaceRaised, sizeDp = 44) { onAdjust(10) }
+                RestAction(null, pauseLabel, pauseIcon, false, Modifier.width(44.dp), onTogglePause)
+            } else {
+                RestControl(stringResource(R.string.rest_minus_10s), stringResource(R.string.cd_rest_minus_10s), adjust, fill = KColors.SurfaceRaised) { onAdjust(-10) }
+                RestControl(stringResource(R.string.rest_plus_10s), stringResource(R.string.cd_rest_plus_10s), adjust, fill = KColors.SurfaceRaised) { onAdjust(10) }
+                RestAction(null, pauseLabel, pauseIcon, false, Modifier.width(48.dp), onTogglePause)
+            }
+        }
     }
 }
 
@@ -255,6 +284,15 @@ fun ExpandedRestPanel(
     topClearance: Dp? = null,
 ) {
     val active = rest.resting || rest.pausedRest
+    val isPaused = paused || rest.pausedRest
+    val title = stringResource(when {
+        rest.pausedRest -> if (rest.preparing) R.string.rest_prep_paused else R.string.rest_paused
+        rest.preparing -> R.string.rest_start_prep
+        active -> R.string.rest_in_progress
+        else -> R.string.rest_after_set
+    })
+    val pauseLabel = stringResource(if (isPaused) R.string.action_continue else R.string.notif_action_pause)
+    val skipLabel = stringResource(if (rest.preparing) R.string.rest_skip_prep else R.string.rest_skip)
     BoxWithConstraints(Modifier.fillMaxSize().pullDownToClose(onClose)) {
     if (isLandscapeWorkout(maxWidth, maxHeight)) {
         // Wide and short: the ring on the left, the controls beside it, nothing to scroll.
@@ -270,15 +308,17 @@ fun ExpandedRestPanel(
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(if (rest.preparing) R.string.rest_start_prep else R.string.notif_break_rest), color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                    Box(Modifier.tapClickable { onClose() }.padding(8.dp)) { KIcon(KIcon.Close, KColors.Muted, size = 22.dp) }
+                    Text(title, color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    Box(Modifier.size(44.dp).tapClickable { onClose() }, contentAlignment = Alignment.Center) {
+                        KIcon(KIcon.Close, KColors.Muted, size = 22.dp, contentDescription = stringResource(R.string.cd_collapse_rest))
+                    }
                 }
                 Spacer(Modifier.height(16.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                     RoundButton(KIcon.Minus, KColors.SurfaceRaised, 52) { onAdjust(-10) }
                     RoundButton(KIcon.Plus, KColors.SurfaceRaised, 52) { onAdjust(10) }
-                    RoundButton(if (paused) KIcon.Play else KIcon.Pause, KColors.SurfaceRaised, 52) { onTogglePause() }
-                    if (rest.resting) RoundButton(KIcon.Skip, KColors.SurfaceRaised, 52) { onSkip() }
+                    RoundButton(if (isPaused) KIcon.Play else KIcon.Pause, KColors.SurfaceRaised, 52, contentDescription = pauseLabel) { onTogglePause() }
+                    if (active) RoundButton(KIcon.Skip, KColors.SurfaceRaised, 52, contentDescription = skipLabel) { onSkip() }
                 }
                 Spacer(Modifier.height(20.dp))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -358,7 +398,7 @@ fun ExpandedRestPanel(
                                 Box(Modifier.width(38.dp).height(4.dp).clip(KShape.Control).background(KColors.Faint))
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        stringResource(if (rest.preparing) R.string.rest_start_prep else if (active) R.string.rest_in_progress else R.string.rest_after_set),
+                                        title,
                                         color = KColors.White,
                                         fontSize = 18.sp,
                                         fontWeight = FontWeight.SemiBold,
@@ -444,11 +484,9 @@ fun ExpandedRestPanel(
                                     Modifier.fillMaxWidth().padding(bottom = 6.dp),
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    val pauseText = stringResource(if (paused) R.string.notif_action_resume else R.string.notif_action_pause)
-                                    RestControl(pauseText, pauseText, Modifier.weight(1f), onClick = onTogglePause)
-                                    if (rest.resting) {
-                                        val skipText = stringResource(R.string.rest_skip)
-                                        RestControl(skipText, skipText, Modifier.weight(1.3f), true, onClick = onSkip)
+                                    RestControl(pauseLabel, pauseLabel, Modifier.weight(1f), onClick = onTogglePause)
+                                    if (active) {
+                                        RestControl(skipLabel, skipLabel, Modifier.weight(1.3f), true, onClick = onSkip)
                                     }
                                 }
                             }
@@ -551,7 +589,14 @@ fun NextSetBanner(text: String, leftMs: Long, onSkip: () -> Unit) {
 }
 
 @Composable
-fun RoundButton(icon: KIcon, fill: Color, sizeDp: Int = 38, enabled: Boolean = true, onClick: () -> Unit) {
+fun RoundButton(
+    icon: KIcon,
+    fill: Color,
+    sizeDp: Int = 38,
+    enabled: Boolean = true,
+    contentDescription: String? = null,
+    onClick: () -> Unit,
+) {
     Box(
         Modifier.size(sizeDp.dp).kButton(fill).tapClickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -565,6 +610,6 @@ fun RoundButton(icon: KIcon, fill: Color, sizeDp: Int = 38, enabled: Boolean = t
             KIcon.Skip -> R.string.rest_skip
             else -> null
         }
-        KIcon(icon, KColors.White, size = (sizeDp * 0.52).dp, contentDescription = descRes?.let { stringResource(it) })
+        KIcon(icon, KColors.White, size = (sizeDp * 0.52).dp, contentDescription = contentDescription ?: descRes?.let { stringResource(it) })
     }
 }
