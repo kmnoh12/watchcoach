@@ -1,4 +1,5 @@
 # Hard-coded Korean string baseline (path\tcount\ttext). Shrink as UI strings move to i18n.
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ActiveWorkoutUiPresenter.kt	1	맨몸
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/AppTheme.kt	1	다크
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/AppTheme.kt	1	라이트
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/AppTheme.kt	1	시스템
@@ -240,25 +241,13 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LocaleFormat.kt	2	월
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LocaleFormat.kt	2	일
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LocaleFormat.kt	2	토
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/LocaleFormat.kt	2	화
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	[^0-9A-Za-z가-힣._-]+
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	고블릿 스쿼트
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	2	기록 없음
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	5	대퇴, 둔근
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	덤벨
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	2	맨몸
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	머신
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	2	바벨
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	백 스쿼트
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	사용자 정의
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	선택 운동
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	스미스 스쿼트
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	스쿼트
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	2	오늘
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	자유운동
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	전체
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	커스텀
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	프런트 스쿼트
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	5	하체
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/OneSideSets.kt	1	반대쪽
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/PhoneSessionController.kt	1	운동 완료
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ProgressionPlanStore.kt	2	맨몸
@@ -671,6 +660,7 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutPreparation.kt	1	손�
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutPreparation.kt	1	케이블 리버스 플라이
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutPreparation.kt	1	케이블 익스터널 로테이션
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutPreparation.kt	1	팔을 몸 옆으로 내린 자세에서 시작하나요?
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutRecordCoordinator.kt	1	[^0-9A-Za-z가-힣._-]+
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutRecovery.kt	3	기타
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutRecovery.kt	1	선택 운동
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutRecovery.kt	1	오늘

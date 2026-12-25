@@ -480,7 +480,7 @@ private class TwoDevices(private val seed: Int) {
                     return false
                 }
                 if (field(service, "running") != true) return false
-                if (field(service, "holdExercise") == true) { pass(n * 20L); control(WatchWorkoutAction.COMPLETE_MANUAL_SET); return false }
+                if (field(field(service, "setClock")!!, "holdExercise") == true) { pass(n * 20L); control(WatchWorkoutAction.COMPLETE_MANUAL_SET); return false }
                 declared(service, "measurementReady").set(service, true)
                 val rep = WearWorkoutService::class.java.getDeclaredMethod("recordDetectedRep").apply { isAccessible = true }
                 repeat(if (step.what == Do.REP) 1 + n % 3 else 8 - n % 2) { if (watch === service && field(service, "running") == true) { rep.invoke(service); pass(1_200) } }

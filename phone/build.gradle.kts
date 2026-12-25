@@ -52,7 +52,11 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
         // Keep Compose tests in one graphics backend; mixing legacy/native sandboxes can stall idling.
-        unitTests.all { it.systemProperty("robolectric.graphicsMode", "NATIVE") }
+        unitTests.all {
+            it.systemProperty("robolectric.graphicsMode", "NATIVE")
+            // Loading API 29 resources after the other Robolectric sandboxes exceeds the default 512 MB heap.
+            it.maxHeapSize = "1g"
+        }
     }
     buildTypes {
         // Shrunk build for in-app updates: same debug key, so it installs over debug builds.

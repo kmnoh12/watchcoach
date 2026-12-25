@@ -80,13 +80,20 @@ class ManualWatchFlowTest {
             val command = WatchWorkoutOutbox(RuntimeEnvironment.getApplication()).pending().single()
             assertEquals("CURRENT", command.which); assertEquals(-1, command.reps)
             assertEquals(35.0, command.weightKg!!, 0.0)
-            // Phone resync uses this same attempt and the persisted edited weight.
-            service.onStartCommand(request("SYNC").putExtra("exerciseId", "leg_press")
-                .putExtra("syncPhase", "WORKING").putExtra("targetReps", 12).putExtra("weightKg", 37.5), 0, 3)
+            val sync = request("SYNC").putExtra("exerciseId", "leg_press")
+                .putExtra("syncPhase", "WORKING").putExtra("targetReps", 12).putExtra("weightKg", 37.5)
+            // A sync for the same attempt can predate the watch edit.
+            service.onStartCommand(sync, 0, 3)
+            assertEquals(35.0, state().getDoubleExtra("weightKg", -1.0), 0.0)
+            assertEquals(listOf(command), WatchWorkoutOutbox(RuntimeEnvironment.getApplication()).pending())
+
+            service.onStartCommand(request("WORKOUT_CONTROL_ACK").putExtra("payload", WatchWorkoutControlAck(
+                command.commandId, command.sessionId, command.setId, command.attemptId, WatchWorkoutControlStatus.APPLIED).encode()), 0, 4)
+            assertTrue(WatchWorkoutOutbox(RuntimeEnvironment.getApplication()).pending().isEmpty())
+            service.onStartCommand(sync, 0, 5)
             assertEquals(37.5, state().getDoubleExtra("weightKg", -1.0), 0.0)
             assertEquals(0, state().getIntExtra("reps", -1))
             assertEquals(12, state().getIntExtra("targetReps", -1))
-            assertEquals(listOf(command), WatchWorkoutOutbox(RuntimeEnvironment.getApplication()).pending())
         } finally { controller.destroy() }
     }
 

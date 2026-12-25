@@ -326,16 +326,7 @@ internal object ActiveWorkoutUiPresenter {
         )
     }
 
-    fun calibrationExercises(): List<ExerciseDefinition> {
-        val additional = listOf(
-            ExerciseDefinition("squat", "스쿼트", "대퇴, 둔근", "하체", "맨몸"),
-            ExerciseDefinition("barbell_squat", "백 스쿼트", "대퇴, 둔근", "하체", "바벨"),
-            ExerciseDefinition("front_squat", "프런트 스쿼트", "대퇴, 둔근", "하체", "바벨"),
-            ExerciseDefinition("goblet_squat", "고블릿 스쿼트", "대퇴, 둔근", "하체", "덤벨"),
-            ExerciseDefinition("smith_squat", "스미스 스쿼트", "대퇴, 둔근", "하체", "머신"),
-        )
-        return WorkoutData.catalog + additional.filter { extra -> WorkoutData.catalog.none { it.id == extra.id } }
-    }
+    fun calibrationExercises(): List<ExerciseDefinition> = WorkoutData.catalog
 
     fun hasPersonalProfile(context: Context, exerciseId: String): Boolean =
         context.getSharedPreferences(WEAR_SYNC_PREFS, Context.MODE_PRIVATE)
