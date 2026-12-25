@@ -83,4 +83,18 @@ class NextSetEditTest {
         answer(WatchWorkoutControlStatus.STALE)
         assertTrue(sent.toString(), WearSync.PATH_RECONNECT in sent)
     }
+
+    @Test fun anUnansweredNextEditSurvivesTransitionToSet() {
+        rest()
+        edit(reps = 12); edit(kg = 45.0)
+        fromPhone("SET", 10, 40.0) { putExtra("restRev", 3L) }
+        assertEquals(12 to 45.0, shown())
+    }
+
+    @Test fun anUnansweredCurrentWeightEditSurvivesDuplicateActiveSync() {
+        fromPhone("START", 10, 40.0)
+        command("EDIT_SET") { putExtra("which", "CURRENT"); putExtra("reps", -1); putExtra("weightKg", 42.5) }
+        fromPhone("SYNC", 10, 40.0) { putExtra("syncPhase", "WORKING"); putExtra("restRev", 2L) }
+        assertEquals(10 to 42.5, shown())
+    }
 }

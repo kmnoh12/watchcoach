@@ -111,6 +111,19 @@ class WorkoutSessionReducerTest {
         assertEquals("out_of_order_set", outOfOrder.reason)
     }
 
+    @Test fun holdCompletedBeforeClockStartsRecordsTargetInsteadOfNull() {
+        val holdSet = PlannedSetSnapshot(0, "plank", 0, 0, null, false,
+            setId = "hold-0", attemptId = "try-0", identityRequired = true,
+            exerciseKind = ExerciseKind.HOLD, targetDurationSeconds = 45, workingStartedAtMs = 0L)
+        val base = snapshot().copy(plannedSets = listOf(holdSet))
+        val applied = assertIs<SetCompletionResult.Applied>(WorkoutSessionReducer.completeSet(
+            base,
+            SetCompletionEvent(base.sessionId, "plank", 0, 0, 61_000L, 5L, SetRepSource.MANUAL,
+                setId = "hold-0", attemptId = "try-0", completedAtMs = 1_000L),
+        ))
+        assertEquals(45, applied.snapshot.plannedSets.single().durationSeconds)
+    }
+
 }
 
 class ManualRepEditPrecedenceTest {

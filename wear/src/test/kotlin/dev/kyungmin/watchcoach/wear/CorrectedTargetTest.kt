@@ -76,4 +76,32 @@ class CorrectedTargetTest {
         idle(5_000)
         assertTrue(running)
     }
+
+    @Test fun postTargetTempoGuardFollowsShownCountAfterCorrections() {
+        val recordAt = WearWorkoutService::class.java.getDeclaredMethod(
+            "recordDetectedRepAt", Long::class.javaPrimitiveType, java.lang.Long::class.java, Long::class.javaPrimitiveType,
+        ).apply { isAccessible = true }
+        begin()
+        var t = 1_000_000_000L
+        // 6 steady reps (2 s apart), plus +4 phone correction -> shownCount() == 10 (at target) while raw reps == 6.
+        field("repAdjustment").set(service, 4)
+        repeat(6) {
+            t += 2_000_000_000L
+            recordAt.invoke(service, t, null, 0L)
+        }
+        assertEquals(6, field("reps").getInt(service))
+        // An off-tempo 0.6 s jitter event right after reaching the shown target must be refused even though raw reps < 10.
+        recordAt.invoke(service, t + 600_000_000L, null, 0L)
+        assertEquals(6, field("reps").getInt(service))
+        // Now correct DOWN so shownCount() is below target (10 raw -> 8 shown): a faster real rep before shown target must be accepted.
+        field("repAdjustment").set(service, 0)
+        repeat(4) {
+            t += 2_000_000_000L
+            recordAt.invoke(service, t, null, 0L)
+        }
+        assertEquals(10, field("reps").getInt(service))
+        WristCount(app).set("corrected", "set", "try", 8, 10)
+        recordAt.invoke(service, t + 600_000_000L, null, 0L)
+        assertEquals(11, field("reps").getInt(service))
+    }
 }

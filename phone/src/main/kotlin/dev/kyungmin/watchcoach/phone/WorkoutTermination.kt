@@ -80,7 +80,8 @@ internal class WorkoutTermination(private val context: Context) {
                     .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
                 // The existing finished store skips empty sessions and projects only completed sets.
                 val finished = FinishedWorkoutStore(context)
-                finished.finish(snapshot, snapshot.routineName.ifBlank { "운동" }, minutes)
+                val usePounds = runCatching { WorkoutUnitStore(context).poundExercises(id).isNotEmpty() }.getOrDefault(false)
+                finished.finish(snapshot, snapshot.routineName.ifBlank { "운동" }, minutes, usePounds = usePounds)
                 if (finished.has(id)) markRoutinePerformed(context, snapshot.routineId, snapshot.startedAtMs)
             }
             check(store.clearActive(id)) { "Failed to close stopped workout" }

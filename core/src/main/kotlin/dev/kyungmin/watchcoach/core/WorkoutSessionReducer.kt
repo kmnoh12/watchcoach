@@ -106,10 +106,11 @@ object WorkoutSessionReducer {
                     performedReps = if (SetClock.isHold(set)) 0 else event.reps.takeIf { event.repsKnown },
                     repSource = if (SetClock.isHold(set)) SetRepSource.MANUAL else event.repSource.takeIf { event.repsKnown },
                     // A check in the same second the set clock started (it started the workout, or cut the countdown
-                    // short) reports a hold that was already done, so it counts as the target.
-                    durationSeconds = if (SetClock.isHold(set) && set.workingStartedAtMs > 0) (SetClock.elapsed(snapshot, set,
-                        completionAtMs) / 1000).toInt()
-                        .takeIf { it > 0 } ?: set.targetDurationSeconds else set.durationSeconds,
+                    // short), or a hold finished before its clock started, records the target rather than 0 / empty.
+                    durationSeconds = if (SetClock.isHold(set)) {
+                        (if (set.workingStartedAtMs > 0) (SetClock.elapsed(snapshot, set, completionAtMs) / 1000).toInt() else 0)
+                            .takeIf { it > 0 } ?: set.durationSeconds ?: set.targetDurationSeconds
+                    } else set.durationSeconds,
                     completed = true,
                     completedDurationMs = if (set.workingStartedAtMs > 0) SetClock.elapsed(snapshot, set,
                         completionAtMs) else set.completedDurationMs,

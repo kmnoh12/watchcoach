@@ -87,4 +87,19 @@ class LastSetValuesTest {
         command("REST", "three") { putExtra("restEndAtMs", System.currentTimeMillis() + 60_000) }
         assertEquals(-1, state().getIntExtra("doneReps", 0))
     }
+
+    @Test fun aRestNamingADifferentUncountedSetForgetsTheWatchsOwnValues() {
+        command("START"); field("measurementReady").set(service, true)
+        rep(10)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(3_100))
+        // Before REST for "two" arrived, the phone checked off "two" without reps and sent REST for "three".
+        command("REST", "three") {
+            putExtra("restEndAtMs", System.currentTimeMillis() + 60_000)
+            putExtra("lastSetId", "two")
+            putExtra("lastSetAttemptId", "try-two")
+        }
+        assertEquals(-1, state().getIntExtra("doneReps", 0))
+        assertFalse(state().getBooleanExtra("doneWeightKnown", true))
+        assertTrue(tap(EditPageView.Field.REPS, 1).isEmpty())
+    }
 }

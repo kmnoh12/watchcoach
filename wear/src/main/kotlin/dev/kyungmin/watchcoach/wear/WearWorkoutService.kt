@@ -248,7 +248,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
 
     private fun noteDone(reps: Int, weightKnown: Boolean, weight: Double?) {
         doneReps = reps; doneWeightKnown = weightKnown; doneWeightKg = weight; doneSession = sessionId; doneNext = ""
-        doneSetId = ""; doneAttemptId = ""
+        doneSetId = setId; doneAttemptId = attemptId
     }
     private fun forgetDone() { doneReps = -1; doneWeightKnown = false; doneWeightKg = null; doneNext = ""; doneSetId = ""; doneAttemptId = "" }
 
@@ -980,6 +980,11 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             previousWeightUnit = oldPreviousUnit
             repAdjustment = oldRepAdjustment
             lastSetReps = oldLastSetReps
+            doneReps = oldDone.first
+            doneWeightKg = oldDone.second
+            doneWeightKnown = oldDone.third
+            targetReps = oldTarget.first
+            weightKg = oldTarget.second
             lastCommandRevision = oldRevision
             lastAppliedCommand = oldCommand
             runtimeFailure("command-checkpoint", java.io.IOException("Workout display checkpoint failed"))
@@ -2025,9 +2030,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
 
     private var lastPhoneAskMs = 0L
 
-    /** A paused or hand-counted workout sends nothing by itself, so the phone could never say that it ended it. */
+    /** A paused, waiting, unilateral or hand-counted workout sends nothing by itself, so the phone could never say that it ended it. */
     private fun askForLostPhone() {
-        if (paired || sessionId.isBlank() || !(running || resting || paused)) return
+        if (paired || sessionId.isBlank()) return
         val now = android.os.SystemClock.uptimeMillis()
         if (now - lastPhoneAskMs < PHONE_ASK_INTERVAL_MS) return
         lastPhoneAskMs = now
@@ -2102,8 +2107,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             sameSet(intent)
         ) {
             setIndex = incomingSetIndex
-            targetReps = intent.getIntExtra("targetReps", targetReps).coerceAtLeast(0)
-            weightKg = intent.getDoubleExtra("weightKg", Double.NaN).takeUnless { it.isNaN() }
+            if (!unansweredTarget(reps = true)) targetReps = intent.getIntExtra("targetReps", targetReps).coerceAtLeast(0)
+            if (!unansweredTarget(reps = false)) weightKg = intent.getDoubleExtra("weightKg", Double.NaN).takeUnless { it.isNaN() }
             restSeconds = intent.getIntExtra("restSeconds", restSeconds).coerceAtLeast(0)
             if (resuming) {
                 resumeSession()
@@ -2142,6 +2147,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         setHeartDiag.reset()
         if (sessionId != incomingSessionId) { tempoPolicy = dev.kyungmin.watchcoach.core.TempoFeedbackPolicy(); lastTempoAlertNs = 0L }
         WatchHomeStore(this).leaveCompletion()
+        val preservingTarget = incomingSessionId == sessionId && sameSet(intent)
         sessionId = incomingSessionId
         setEndedKey = ""
         away.markDone(sessionId, intent.getStringExtra("setId").orEmpty(), intent.getStringExtra("attemptId").orEmpty(), done = false)
@@ -2151,8 +2157,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         setIndex = incomingSetIndex
         setId = intent.getStringExtra("setId").orEmpty()
         attemptId = intent.getStringExtra("attemptId").orEmpty()
-        targetReps = intent.getIntExtra("targetReps", 10).coerceAtLeast(0)
-        weightKg = intent.getDoubleExtra("weightKg", Double.NaN).takeUnless { it.isNaN() }
+        if (!preservingTarget || !unansweredTarget(reps = true)) targetReps = intent.getIntExtra("targetReps", 10).coerceAtLeast(0)
+        if (!preservingTarget || !unansweredTarget(reps = false)) weightKg = intent.getDoubleExtra("weightKg", Double.NaN).takeUnless { it.isNaN() }
         restSeconds = intent.getIntExtra("restSeconds", 60).coerceAtLeast(0)
         running = true
         reps = 0
@@ -2426,8 +2432,12 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         attemptId = intent.getStringExtra("attemptId").orEmpty()
         if (!unansweredTarget(reps = true)) targetReps = intent.getIntExtra("targetReps", targetReps).coerceAtLeast(0)
         if (!unansweredTarget(reps = false)) weightKg = intent.getDoubleExtra("weightKg", Double.NaN).takeUnless { it.isNaN() }
+        val incomingLastSetId = intent.getStringExtra("lastSetId").orEmpty()
+        val incomingLastAttemptId = intent.getStringExtra("lastSetAttemptId").orEmpty()
+        val differentLast = incomingLastSetId.isNotEmpty() &&
+            (doneSetId.isEmpty() || incomingLastSetId != doneSetId || incomingLastAttemptId != doneAttemptId)
         if (intent.getIntExtra("lastSetReps", -1) >= 0) applySavedDone(intent)
-        else if (doneSession != sessionId || doneNext.isNotEmpty() && doneNext != "$setId|$attemptId") forgetDone()
+        else if (doneSession != sessionId || differentLast || doneNext.isNotEmpty() && doneNext != "$setId|$attemptId") forgetDone()
         else doneNext = "$setId|$attemptId"
         registerHeartSensor()
         stopRestTicker()
@@ -3063,15 +3073,15 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         val before = reps
         // Reps typed on the phone while nothing was counted are these same strokes.
         for (prior in earlier.drop(if (before == 0) repAdjustment.coerceAtLeast(0) else 0)) {
-            if (postTargetGuard.accept(prior.endTimestampNs, reps, targetReps) && setEndGate.rep(prior.endTimestampNs)) reps++
+            if (postTargetGuard.accept(prior.endTimestampNs, shownCount(), targetReps) && setEndGate.rep(prior.endTimestampNs)) reps++
         }
         targetPassedUnannounced = shownCount(before) < targetReps && shownCount() >= targetReps
     }
 
     private fun recordDetectedRepAt(endNs: Long, turnaroundNs: Long? = null, eventCueDelayMs: Long = 0L) {
         if (!running || countingPaused || trackingProfile.mode == TrackingMode.MANUAL_REQUIRED) return
-        if (!postTargetGuard.accept(endNs, reps, targetReps)) {
-            Log.i(TAG, "post-target rep refused: off-tempo event after rep=$reps target=$targetReps profile=${trackingProfile.id}")
+        if (!postTargetGuard.accept(endNs, shownCount(), targetReps)) {
+            Log.i(TAG, "post-target rep refused: off-tempo event after rep=${shownCount()} target=$targetReps profile=${trackingProfile.id}")
             return
         }
         if (!setEndGate.rep(endNs)) return

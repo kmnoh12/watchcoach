@@ -119,4 +119,26 @@ class FlowFixesTest {
             assertEquals(app.getString(R.string.workout_skip_rest_first), ShadowToast.getTextOfLatestToast())
         }
     }
+
+    @Test fun peekingAtAnotherExerciseKeepsOneArmAttemptIdentity() {
+        val active = oneArmDone().copy(plannedSets = oneArmDone().plannedSets.mapIndexed { i, s ->
+            if (i == 0) s.copy(unilateral = UnilateralProgress(UnilateralStage.OTHER_SIDE_WORKING, 10, SetRepSource.WATCH, otherStartedAtMs = System.currentTimeMillis()))
+            else s
+        })
+        assertTrue(SessionStore(app).saveActive(active))
+        withActivity { activity ->
+            val workout = field(activity, "activeWorkout")!!
+            call(activity, "showWorkoutExercise", workout, 1)
+            assertEquals("attempt-0", stored().plannedSets.first().attemptId)
+            assertEquals(10, stored().plannedSets.first().unilateral?.watchReps)
+        }
+    }
+
+    @Test fun terminationPreservesPoundsUnit() {
+        val done = set("bench_press", 0, true)
+        assertTrue(SessionStore(app).saveActive(session(listOf(done))))
+        WorkoutUnitStore(app).save("flow", setOf("bench_press"))
+        assertTrue(WorkoutTermination(app).stop(saveCompleted = true).isSuccess)
+        assertTrue(FinishedWorkoutStore(app).usePounds("flow"))
+    }
 }

@@ -645,7 +645,11 @@ class PhoneWearListenerService : WearableListenerService() {
                 }
                 .onFailure { Log.e(EVENT_TAG, "manual set message retained without acknowledgement", it) }
             WearSync.PATH_AWAY -> sessionController.receiveAway(payload, System.currentTimeMillis())
-                .onSuccess { if (it != null) PhoneWorkoutService.publishSessionChanged(this) }
+                .onSuccess {
+                    if (it != null) PhoneWorkoutService.publishSessionChanged(this)
+                    else runCatching { dev.kyungmin.watchcoach.core.AwayReport.decode(payload).sessionId }
+                        .getOrNull()?.let(::stopClosedWatchSession)
+                }
                 .onFailure { Log.e(EVENT_TAG, "sets done away from the phone retained on the watch", it) }
             WearSync.PATH_PLAN_ACK -> WatchPlanSender.held(this, WearSync.parse(payload).getOrNull(1).orEmpty())
             WearSync.PATH_RECONNECT -> {
@@ -653,7 +657,7 @@ class PhoneWearListenerService : WearableListenerService() {
                 recoverCachedAssets()
                 sessionController.resync().onFailure { Log.e(EVENT_TAG, "watch resync failed", it) }
                 WatchWorkoutController(this) { outPath, value -> PhoneWorkoutService.send(this, outPath, value) }.sendOffer(System.currentTimeMillis())
-                PhoneWorkoutService.retryPending(this)
+                if (!stopClosedWatchSession(WearSync.parse(payload).getOrNull(1).orEmpty())) PhoneWorkoutService.retryPending(this)
                 runCatching { syncPersonalProfiles() }.onFailure { Log.w(EVENT_TAG, "personal profile transfer retained", it) }
             }
             WearSync.PATH_COMMAND_ACK -> runCatching {
@@ -684,7 +688,7 @@ class PhoneWearListenerService : WearableListenerService() {
                 prefs.edit().putLong("watchUiReadyAt", System.currentTimeMillis()).apply()
                 sessionController.resync().onFailure { Log.e(EVENT_TAG, "ready watch resync failed", it) }
                 WatchWorkoutController(this) { outPath, value -> PhoneWorkoutService.send(this, outPath, value) }.sendOffer(System.currentTimeMillis())
-                PhoneWorkoutService.retryPending(this)
+                if (!stopClosedWatchSession(WearSync.parse(payload).getOrNull(1).orEmpty())) PhoneWorkoutService.retryPending(this)
                 sendBroadcast(Intent(ACTION_WATCH_UI_READY).setPackage(packageName).putExtra("payload", payload))
                 runCatching { syncPersonalProfiles() }.onFailure { Log.w(EVENT_TAG, "personal profile transfer retained", it) }
             }
@@ -702,11 +706,10 @@ class PhoneWearListenerService : WearableListenerService() {
                             .onFailure { Log.e(EVENT_TAG, "background set completion failed", it) }
                     }
                 }
-                // A watch still in a workout ended here without it: the heartbeat stopped, so its own message asks again.
-                commandOutbox.pendingForDelivery()?.let(WearSync::parse)?.let { pending ->
-                    if (pending.getOrNull(1) in setOf("STOP", "END", "COMPLETE") &&
-                        pending.getOrNull(2) == WearSync.parse(payload).getOrNull(1)) PhoneWorkoutService.retryPending(this)
-                }
+                // A watch still in a workout ended here without it: resend its stop/complete even if the outbox moved on.
+                val parsed = WearSync.parse(payload)
+                val livePhase = if (path == WearSync.PATH_LIVE) parsed.getOrNull(9).orEmpty() else ""
+                if (livePhase !in setOf("STOPPED", "COMPLETE")) stopClosedWatchSession(parsed.getOrNull(1).orEmpty())
                 sendBroadcast(Intent(ACTION_STATE).setPackage(packageName).putExtra("payload", payload))
                 if (path == WearSync.PATH_LIVE) {
                     sendBroadcast(Intent(ACTION_LIVE).setPackage(packageName).putExtra("payload", payload))
@@ -733,6 +736,22 @@ class PhoneWearListenerService : WearableListenerService() {
                     .putExtra("payload", payload))
             }
         }
+    }
+
+    private fun stopClosedWatchSession(watchSessionId: String): Boolean {
+        if (watchSessionId.isBlank()) return false
+        val pending = commandOutbox.pendingForDelivery()?.let(WearSync::parse)
+        if (pending?.getOrNull(1) in setOf("STOP", "END", "COMPLETE") && pending?.getOrNull(2) == watchSessionId) {
+            PhoneWorkoutService.retryPending(this)
+            return true
+        }
+        val store = SessionStore(this)
+        if (store.loadActive().getOrNull() != null || !store.isSessionClosed(watchSessionId)) return false
+        val finished = FinishedWorkoutStore(this).evidenceForSessions(setOf(watchSessionId)).firstOrNull()?.snapshot
+        val command = finished?.let { WearSync.complete(it, mayGoOn = false) }
+            ?: WearSync.command("STOP", watchSessionId, "", 0, 0)
+        PhoneWorkoutService.send(this, WearSync.PATH_COMMAND, command)
+        return true
     }
 
     private fun syncPersonalProfiles() {

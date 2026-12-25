@@ -43,4 +43,20 @@ class ReadyScreenCountTest {
             .apply { isAccessible = true }.invoke(activity, EditPageView.Field.REPS, 1)
         assertEquals(1, call(activity, "displayedCount"))
     }
+
+    @Test fun keypadEditOnReadyScreenStartsMeasuredFromZero() {
+        val activity = ready()
+        MainActivity::class.java.getDeclaredMethod("showManualCount", Boolean::class.javaPrimitiveType)
+            .apply { isAccessible = true }.invoke(activity, true)
+        shadowOf(Looper.getMainLooper()).idle()
+        val dialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
+        val input = shadowOf(dialog).view.let { view ->
+            (view as android.view.ViewGroup).getChildAt(0) as android.widget.EditText
+        }
+        input.setText("4")
+        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        // When the next set starts (measured=0 -> 3), those 3 reps must add to 4 instead of being swallowed by the old set's 10.
+        assertEquals(7, WristCount(app).get("ready", "two", "try", 3))
+    }
 }

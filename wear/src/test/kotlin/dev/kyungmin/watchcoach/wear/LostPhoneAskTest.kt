@@ -49,4 +49,17 @@ class LostPhoneAskTest {
         minutes(2)
         assertEquals(0, asks())
     }
+
+    @Test fun aWaitingOrUnilateralWorkoutWithoutThePhoneStillAsks() {
+        service.onStartCommand(Intent().putExtra("command", "START").putExtra("session", "lost-wait")
+            .putExtra("exerciseId", "one_arm_dumbbell_row").putExtra("setId", "set").putExtra("attemptId", "try"), 0, 1)
+        // Simulate READY / OTHER_SIDE_WORKING where running=false, resting=false, paused=false.
+        field("running").set(service, false)
+        field("resting").set(service, false)
+        field("paused").set(service, false)
+        record()
+        field("lastPhoneHeartbeatAtMs").set(service, System.currentTimeMillis() - 60_000)
+        minutes(2)
+        assertTrue("$sent", asks() in 2..5)
+    }
 }

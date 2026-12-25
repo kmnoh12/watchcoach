@@ -773,13 +773,13 @@ class MainActivity : Activity() {
             .setTitle(if (reps) getString(R.string.watch_reps) else getString(R.string.watch_weight_with_unit, unit.label))
             .setView(input).setNegativeButton(getString(R.string.watch_cancel), null)
             .setPositiveButton(getString(R.string.watch_apply)) { _, _ ->
+                if (sessionId != shownSessionId || setId != shownSetId || attemptId != shownAttemptId ||
+                    resting != shownResting || (resting && restEditSegment == 0) != previous) return@setPositiveButton
                 val text = input.text.toString()
                 if (reps) {
                     val value = text.toDoubleOrNull() ?: return@setPositiveButton
                     editValue(field, value.toInt() - (initial.toIntOrNull() ?: 0))
                 } else {
-                    if (sessionId != shownSessionId || setId != shownSetId || attemptId != shownAttemptId ||
-                        resting != shownResting || (resting && restEditSegment == 0) != previous) return@setPositiveButton
                     val value = watchWeightToSave(text, initial, storedKg, unit) ?: return@setPositiveButton
                     if (text == initial) return@setPositiveButton
                     val which = if (previous) "PREVIOUS" else if (resting) "NEXT" else "CURRENT"
@@ -1388,7 +1388,7 @@ class MainActivity : Activity() {
                 return
             }
             if (editOnly) {
-                WristCount(this).set(session, set, attempt, count, reps)
+                WristCount(this).set(session, set, attempt, count, if (notStarted()) 0 else reps)
                 updateUi()
                 return
             }

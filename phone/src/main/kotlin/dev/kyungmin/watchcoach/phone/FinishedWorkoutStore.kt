@@ -98,7 +98,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         active.plannedSets.filter { !it.completed && it.unilateral?.holdsRest == true }.fold(active) { snapshot, set ->
             val at = snapshot.copy(exerciseIndex = set.exerciseIndex, setIndex = set.setIndex, phase = WorkoutPhase.WORKING, paused = false, pausedRestRemainingMs = 0)
             when (val result = UnilateralSetReducer.apply(at, at.sessionId, set.setId, set.attemptId, UnilateralAction.FINISH_WATCH_SIDE_ONLY, nowMs())) {
-                is SetCompletionResult.Applied -> active.copy(plannedSets = result.snapshot.plannedSets, performedReps = result.snapshot.performedReps)
+                is SetCompletionResult.Applied -> snapshot.copy(plannedSets = result.snapshot.plannedSets, performedReps = result.snapshot.performedReps)
                 else -> snapshot
             }
         }

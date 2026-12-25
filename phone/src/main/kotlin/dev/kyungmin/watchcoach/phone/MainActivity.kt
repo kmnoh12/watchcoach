@@ -1345,11 +1345,12 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, getString(R.string.record_no_editable_sets), Toast.LENGTH_SHORT).show()
             return
         }
-        // The record page shows pounds for any workout with an exercise finished in lb.
+        // The latest workout keeps its per-exercise lb choice; older workouts fall back to the session flag.
         val pounds = FinishedWorkoutStore(this).usePounds(evidence.snapshot.sessionId)
+        val poundExercises = runCatching { WorkoutUnitStore(this).poundExercises(evidence.snapshot.sessionId) }
+            .getOrDefault(emptySet())
         val rowPounds = { exerciseId: String ->
-            pounds || exerciseId in runCatching { WorkoutUnitStore(this).poundExercises(evidence.snapshot.sessionId) }
-                .getOrDefault(emptySet())
+            if (poundExercises.isEmpty()) pounds else exerciseId in poundExercises
         }
         val rows = editable.flatMap {
             listOfNotNull(RecordEditRow(
@@ -2758,6 +2759,7 @@ class MainActivity : ComponentActivity() {
                 workout.performedRepsByExercise[routineExercise.exercise.id] =
                     (current - (plannedSet.performedReps ?: 0)).coerceAtLeast(0)
                 plannedSet.durationSeconds = null
+                plannedSet.completedActiveMs = -1L
                 plannedSet.performedReps = null
                 plannedSet.repSource = null
                 plannedSet.attemptId = java.util.UUID.randomUUID().toString()
@@ -3156,7 +3158,7 @@ class MainActivity : ComponentActivity() {
     /** The set being done is left for another one: coming back to it later is a new attempt with its own count and clock. */
     private fun renewInterruptedAttempt(workout: ActiveWorkout) {
         val exercise = workout.routine.exercises.getOrNull(workout.exerciseIndex) ?: return
-        val set = exercise.sets.getOrNull(workout.setIndex)?.takeIf { !it.completed } ?: return
+        val set = exercise.sets.getOrNull(workout.setIndex)?.takeIf { !it.completed && it.unilateral?.holdsRest != true } ?: return
         workout.analyses.remove(SetIdentity.key(exercise.exercise.id, workout.setIndex, set.setId, set.attemptId))
         set.attemptId = java.util.UUID.randomUUID().toString()
         set.identityRequired = true
@@ -3508,7 +3510,7 @@ class MainActivity : ComponentActivity() {
                 sessionId = workout.sessionId,
                 title = workout.routine.name,
                 durationMinutes = WorkoutElapsed.finishMinutes(workoutSnapshot(workout), workoutElapsedSeconds(workout) * 1000L),
-                completedSets = workout.routine.exercises.sumOf { exercise -> exercise.sets.count { it.completed } },
+                completedSets = workout.routine.exercises.sumOf { exercise -> exercise.sets.count { it.completed || it.unilateral?.holdsRest == true } },
                 analyses = workout.analyses.toMutableMap(),
             )
         }
