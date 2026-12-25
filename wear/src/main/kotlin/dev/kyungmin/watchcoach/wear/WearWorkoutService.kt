@@ -1,13 +1,9 @@
 package dev.kyungmin.watchcoach.wear
 
 import android.Manifest
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.pm.ServiceInfo
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener2
@@ -16,18 +12,12 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.os.VibrationEffect
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.io.FileOutputStream
 import androidx.core.content.ContextCompat
-import androidx.core.app.NotificationCompat
 import com.google.android.gms.tasks.Tasks
 import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.Asset
 import com.google.android.gms.wearable.PutDataMapRequest
 import dev.kyungmin.watchcoach.core.EmulatorBridgeClient
-import dev.kyungmin.watchcoach.core.SensorCaptureFormat
 import dev.kyungmin.watchcoach.core.SensorCaptureRecord
 import dev.kyungmin.watchcoach.core.SensorSample
 import dev.kyungmin.watchcoach.core.ExerciseTrackingProfiles
@@ -40,7 +30,6 @@ import dev.kyungmin.watchcoach.core.TrackingMode
 import dev.kyungmin.watchcoach.core.WearSync
 import dev.kyungmin.watchcoach.core.WeightUnit
 import dev.kyungmin.watchcoach.core.WireCodec
-import dev.kyungmin.watchcoach.core.WireMessages
 import dev.kyungmin.watchcoach.core.WatchCoachEventMarker
 import dev.kyungmin.watchcoach.core.WatchCoachEventTrace
 import dev.kyungmin.watchcoach.core.PersonalCalibrationBuilder
@@ -285,13 +274,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private val lastAccel = FloatArray(3)
     private var lastAccelerometerNs: Long? = null
     private var lastAccelerometerAccuracy: Int? = null
-    private var lastHeartRateNs: Long? = null
-    private var lastValidHeartRateNs: Long? = null
-    private val heartGuard = dev.kyungmin.watchcoach.core.HeartRateGuard()
-    private val setHeartDiag = HeartRateDiagnostics()
-    private val sessionHeartDiag = HeartRateDiagnostics()
-    private var lastHeartSentNs = 0L
-    private var lastHeartSentPhase = ""
+    private val haptics = WearHaptics(this)
+    private val foregroundNotifier = WearForegroundNotifier(this)
+    private val heartRateTracker = WearHeartRateTracker()
     private val captureRecords = ArrayList<SensorCaptureRecord>(CAPTURE_CHUNK_SAMPLES)
     private val captureChunkFiles = mutableListOf<File>()
     private var captureSegmentId = ""
@@ -338,17 +323,6 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         ArrayBlockingQueue(4),
         { runnable -> Thread(runnable, "watchcoach-capture-upload").apply { isDaemon = true } },
         ThreadPoolExecutor.AbortPolicy(),
-    )
-    private data class PendingChunkWrite(
-        val file: File,
-        val records: List<SensorCaptureRecord>,
-        val journalStateJson: String,
-    )
-    private data class PersistenceRequest(
-        val chunk: PendingChunkWrite?,
-        val stateJson: String,
-        val commandRevision: Long,
-        val appliedCommand: String,
     )
     private val persistenceExecutor = ThreadPoolExecutor(
         1,
@@ -403,12 +377,12 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             if (holdExercise) {
                 if (holdElapsed() >= holdTargetSeconds * 1_000L) {
                     setClockFinished = true
-                    vibrateSetClock()
+                    haptics.setClock()
                     enqueueCheckpoint()
                 }
             } else if (left == 0L || left in 1..5000 && !setClockWarned) {
                 if (left == 0L) setClockFinished = true else setClockWarned = true
-                vibrateSetClock()
+                haptics.setClock()
                 enqueueCheckpoint()
             }
             broadcastState(force = true)
@@ -430,14 +404,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         }
         handler.postDelayed(setClockTicker, delay.coerceAtLeast(0L))
     }
-    private fun vibrateSetClock() {
-        val vibrator = getSystemService(android.os.Vibrator::class.java)
-        vibrator?.vibrate(android.os.VibrationEffect.createOneShot(120, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
-    }
     private fun applySetClock(intent: Intent, type: String) {
         if (type !in MUTATING_COMMANDS) return
         if (!holdExercise && type == "REST" && setClockValue >= 0 && !setClockFinished && !setClockPaused && setClockRemaining() == 0L) {
-            setClockFinished = true; vibrateSetClock()
+            setClockFinished = true; haptics.setClock()
         }
         if (!intent.hasExtra("setClockValue") && type in setOf("PAUSE", "RESUME")) {
             if (holdExercise && holdClockValue >= 0) {
@@ -527,9 +497,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     }
     private fun createRuntime() {
         serviceDestroyed = false
-        createNotificationChannel()
+        foregroundNotifier.createChannel()
         // Answer the foreground deadline before sensor discovery, recovery, storage or transport work.
-        enterForeground()
+        foregroundNotifier.enterForeground(isEmulator)
         sensorManager = getSystemService(SensorManager::class.java)
         accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         gyroscope = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
@@ -547,25 +517,11 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         expectPhone()
     }
 
-    private fun enterForeground() {
-        // Physical workouts must not also opt into dataSync's background time budget.
-        // The generic emulator has no health runtime permissions and uses its labeled dataSync lane.
-        if (isEmulator || Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(
-                NOTIFICATION_ID,
-                buildNotification(),
-                if (isEmulator) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH,
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, buildNotification())
-        }
-    }
-
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // A foreground request can reach this same instance after an idle stop but before onDestroy, so onCreate
         // alone cannot answer it. Android kills the app when any such request goes unanswered.
         lastStartId = startId
-        try { enterForeground() } catch (error: RuntimeException) {
+        try { foregroundNotifier.enterForeground(isEmulator) } catch (error: RuntimeException) {
             LocalExitDiagnostics.event("fgs-promote-refused", sessionId, currentPhase(), lastCaptureTimestampNs, error)
             // Leave durable state untouched and let the sender retry; an unpromoted owner must not run sensors
             // or acknowledge a command as applied. In particular, do not return START_STICKY and retry forever.
@@ -879,90 +835,29 @@ class WearWorkoutService : Service(), SensorEventListener2 {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private fun commandStatus(intent: Intent): String? {
-        val revision = intent.getLongExtra("commandRevision", 0)
-        val newerRest = intent.hasExtra("restRev") && intent.getStringExtra(EXTRA_COMMAND) in setOf("REST", "SYNC") &&
-            intent.getLongExtra("restRev", 0) > phoneRev
-        if (!newerRest && revision > 0 && revision <= lastCommandRevision) {
-            return if (revision == lastCommandRevision && lastAppliedCommand.isNotBlank() && lastAppliedCommand == commandFingerprint(intent)) "DUPLICATE" else "STALE"
-        }
-        val incoming = intent.getStringExtra("session").orEmpty()
-        val type = intent.getStringExtra(EXTRA_COMMAND).orEmpty()
-        if (incoming.isBlank()) return "INVALID"
-        // Still owning a closed session means the process died while closing it: the phone's newest command decides.
-        if (incoming != sessionId && runtimePrefs.getString("closedSessions", "").orEmpty().lines().contains(incoming)) {
-            if (type in setOf("STOP", "END", "COMPLETE")) {
-                if (!intent.getBooleanExtra("mayGoOn", false) && runtimePrefs.getString(KEY_MAY_GO_ON, null) == incoming)
-                    check(runtimePrefs.edit().remove(KEY_MAY_GO_ON).commit()) { "Failed to close watch session" }
-                return "CLOSED_SESSION"
-            }
-            if (runtimePrefs.getString(KEY_MAY_GO_ON, null) != incoming || revision <= lastCommandRevision) return "CLOSED_SESSION"
-        }
-        if (incoming != sessionId && type !in setOf("START", "SYNC") && !(sessionId.isBlank() && type == "SET")) return "WRONG_SESSION"
-        if (incoming != sessionId && sessionId.isNotBlank() && revision == 0L && lastCommandRevision > 0) return "STALE"
-        if (type == "SYNC" && intent.getStringExtra("syncPhase") !in setOf("WORKING", "RESTING", "PAUSED")) return "INVALID"
-        val incomingUnilateral = runCatching { dev.kyungmin.watchcoach.core.UnilateralProgress.decode(intent.getStringExtra("unilateralProgress").orEmpty()) }
-            .getOrElse { return "INVALID" }
-        val sideHold = type in setOf("START", "SET", "SYNC") && incomingUnilateral?.holdsRest == true
-        val requestedShadow = intent.getStringExtra("patternShadowCommandId").orEmpty()
-        val workingRequest = type in setOf("START", "SET") || type == "SYNC" &&
-            (intent.getStringExtra("syncPhase") == "WORKING" || intent.getStringExtra("syncPhase") == "PAUSED" &&
-                intent.getLongExtra("pausedRestRemainingMs", 0L) == 0L)
-        if (intent.getStringExtra("patternSelectionMode").orEmpty() !in setOf("", "VERIFIED_PATTERN")) return "INVALID"
-        val requestedStart = intent.getStringExtra("startWristContext").orEmpty()
-        if (requestedStart.isNotEmpty()) {
-            val context = runCatching { dev.kyungmin.watchcoach.core.StartWristContextCodec.decode(requestedStart) }.getOrNull() ?: return "INVALID"
-            val wearing = runCatching { dev.kyungmin.watchcoach.core.PatternWearingContext.decode(intent.getStringExtra("patternWearing").orEmpty()) }.getOrNull() ?: return "INVALID"
-            if (context.exerciseId != dev.kyungmin.watchcoach.core.ExerciseMotionCatalog.normalizeExerciseId(intent.getStringExtra("exerciseId").orEmpty()) ||
-                context.owner != wearing.owner || context.side != wearing.side || context.placement != wearing.placement) return "INVALID"
-        }
-        if ((running || paused && pausedRestRemainingMs == 0L) && incoming == sessionId && sameSet(intent) &&
-            workingRequest && requestedStart != startWristContext) return "START_CONTEXT_CHANGED"
-        val requestedDirection = intent.getStringExtra("startDirectionSnapshot").orEmpty()
-        if (workingRequest && requestedDirection.isNotEmpty()) {
-            val profile = runCatching {
-                dev.kyungmin.watchcoach.core.StartDirectionRuntimeCodec.hash(requestedDirection)
-                dev.kyungmin.watchcoach.core.StartDirectionRuntimeCodec.decode(requestedDirection)
-            }.getOrNull() ?: return "INVALID"
-            if (dev.kyungmin.watchcoach.core.CapturePurpose.forSession(incoming) != dev.kyungmin.watchcoach.core.CapturePurpose.WORKOUT ||
-                profile.key.deviceId != WearClockEpoch.current(this).deviceId ||
-                profile.key.context != runCatching { dev.kyungmin.watchcoach.core.StartWristContextCodec.decode(requestedStart) }.getOrNull()) return "INVALID"
-        }
-        if ((running || paused && pausedRestRemainingMs == 0L) && incoming == sessionId && sameSet(intent) &&
-            workingRequest && requestedDirection != startDirectionSnapshot) return "START_PROFILE_CHANGED"
-        val requestedTempo = intent.getStringExtra("tempoSettings").orEmpty()
-        if (workingRequest && requestedTempo.isNotEmpty()) {
-            val settings = runCatching {
-                dev.kyungmin.watchcoach.core.WorkoutTempoSettingsCodec.hash(requestedTempo)
-                dev.kyungmin.watchcoach.core.WorkoutTempoSettingsCodec.decode(requestedTempo)
-            }.getOrNull() ?: return "INVALID"
-            if (dev.kyungmin.watchcoach.core.CapturePurpose.forSession(incoming) != dev.kyungmin.watchcoach.core.CapturePurpose.WORKOUT ||
-                settings.exerciseId != dev.kyungmin.watchcoach.core.ExerciseMotionCatalog.normalizeExerciseId(intent.getStringExtra("exerciseId").orEmpty())) return "INVALID"
-        }
-        if ((running || paused && pausedRestRemainingMs == 0L) && incoming == sessionId && sameSet(intent) &&
-            workingRequest && requestedTempo != tempoSettings) return "TEMPO_SETTINGS_CHANGED"
-        val binding = if (type in setOf("START", "SET", "SYNC")) runCatching { incomingPatternBinding(intent) }.getOrElse { return "INVALID" }
-            else intent.getStringExtra("patternBinding").orEmpty()
-        if (binding.isNotEmpty() && type in setOf("START", "SET", "SYNC")) {
-            val key = runCatching { dev.kyungmin.watchcoach.core.PatternCompatibilityCodec.decode(binding) }.getOrNull() ?: return "INVALID"
-            if (key.deviceId != WearClockEpoch.current(this).deviceId ||
-                key.recipe != dev.kyungmin.watchcoach.core.ExerciseMeasurementContracts.resolve(intent.getStringExtra("exerciseId").orEmpty()).recipe)
-                return "INVALID"
-        }
-        if (running && incoming == sessionId && sameSet(intent) && workingRequest && binding != patternBinding)
-            return "PATTERN_BINDING_CHANGED"
-        if (requestedShadow.isNotEmpty() && type in setOf("START", "SET", "SYNC")) {
-            val profile = patternProfiles.requestedShadow(requestedShadow).getOrNull()?.runtime ?: return "PATTERN_NOT_READY"
-            if (profile.compatibility.recipe != dev.kyungmin.watchcoach.core.ExerciseMeasurementContracts.resolve(intent.getStringExtra("exerciseId").orEmpty()).recipe)
-                return "PATTERN_NOT_READY"
-        }
-        val pendingSession = pendingCompletion?.let(WearSync::parse)?.getOrNull(1).orEmpty()
-        if (!sideHold && pendingCompletion != null && pendingSession == sessionId && incoming == sessionId && (type in setOf("START", "SET") || (type == "SYNC" && intent.getStringExtra("syncPhase") == "WORKING"))) return "WAITING_COMPLETION"
-        if (!sideHold && manualOutbox.latest(sessionId, setId, attemptId)?.ack == null &&
-            manualOutbox.latest(sessionId, setId, attemptId) != null && incoming == sessionId && sameSet(intent) &&
-            (type in setOf("START", "SET", "RESUME") || (type == "SYNC" && intent.getStringExtra("syncPhase") == "WORKING"))) return "WAITING_COMPLETION"
-        return null
-    }
+    private fun commandStatus(intent: Intent): String? = WearCommandContract.validateCommand(
+        intent = intent,
+        state = CommandValidationState(
+            sessionId = sessionId,
+            running = running,
+            paused = paused,
+            pausedRestRemainingMs = pausedRestRemainingMs,
+            phoneRev = phoneRev,
+            lastCommandRevision = lastCommandRevision,
+            lastAppliedCommand = lastAppliedCommand,
+            startWristContext = startWristContext,
+            startDirectionSnapshot = startDirectionSnapshot,
+            tempoSettings = tempoSettings,
+            patternBinding = patternBinding,
+            pendingCompletion = pendingCompletion,
+        ),
+        runtimePrefs = runtimePrefs,
+        keyMayGoOn = KEY_MAY_GO_ON,
+        sameSet = ::sameSet,
+        deviceId = { WearClockEpoch.current(this).deviceId },
+        patternProfiles = { patternProfiles },
+        hasPendingManualSet = { manualOutbox.latest(sessionId, setId, attemptId)?.let { it.ack == null } == true },
+    )
 
     private fun applyWorkoutDisplay(intent: Intent) {
         weightUnit = WeightUnit.fromLabel(intent.getStringExtra("weightUnit"))
@@ -1017,50 +912,11 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         return true
     }
 
-    private fun commandFingerprint(intent: Intent): String {
-        val fields = listOf(
-            intent.getStringExtra(EXTRA_COMMAND).orEmpty(), intent.getStringExtra("session").orEmpty(),
-            intent.getStringExtra("exerciseId").orEmpty(), intent.getStringExtra("exerciseName").orEmpty(),
-            intent.getStringExtra("setId").orEmpty(), intent.getStringExtra("attemptId").orEmpty(),
-            intent.getIntExtra("setIndex", 0).toString(), intent.getIntExtra("targetReps", 10).toString(),
-            intent.getDoubleExtra("weightKg", Double.NaN).toString(), intent.getIntExtra("restSeconds", 60).toString(),
-            intent.getLongExtra("restEndAtMs", 0L).toString(), intent.getStringExtra("syncPhase").orEmpty(),
-            intent.getLongExtra("pausedRestRemainingMs", 0L).toString(),
-            intent.getStringExtra("patternShadowCommandId").orEmpty(),
-            intent.getStringExtra("unilateralProgress").orEmpty(),
-            intent.getLongExtra("setClockValue", -1L).toString(), intent.getLongExtra("setClockTotal", 1L).toString(),
-            intent.getBooleanExtra("setClockPaused", false).toString(),
-            intent.getBooleanExtra("holdExercise", false).toString(), intent.getIntExtra("holdTargetSeconds", 30).toString(), intent.getLongExtra("holdClockValue", -1L).toString(),
-        )
-        var boundFields = intent.getStringExtra("patternBinding")?.takeIf { it.isNotEmpty() }?.let { fields + it } ?: fields
-        intent.getStringExtra("patternWearing")?.takeIf { it.isNotEmpty() }?.let { boundFields = boundFields + it }
-        intent.getStringExtra("patternSelectionMode")?.takeIf { it.isNotEmpty() }?.let { boundFields = boundFields + it }
-        intent.getStringExtra("startWristContext")?.takeIf { it.isNotEmpty() }?.let { boundFields = boundFields + it }
-        intent.getStringExtra("startDirectionSnapshot")?.takeIf { it.isNotEmpty() }?.let { boundFields = boundFields + it }
-        intent.getStringExtra("tempoSettings")?.takeIf { it.isNotEmpty() }?.let { boundFields = boundFields + it }
-        if (intent.hasExtra("restRev")) boundFields = boundFields + intent.getLongExtra("restRev", 0).toString() +
-            intent.getLongExtra("watchRestSeq", 0).toString()
-        val targetUnit = WeightUnit.fromLabel(intent.getStringExtra("weightUnit"))
-        val previousUnit = WeightUnit.fromLabel(intent.getStringExtra("previousWeightUnit"))
-        if (targetUnit != WeightUnit.KG || previousUnit != WeightUnit.KG) boundFields = boundFields + listOf(targetUnit.label, previousUnit.label)
-        if (intent.hasExtra("lastSetReps")) boundFields = boundFields + intent.getIntExtra("lastSetReps", -1).toString()
-        if (intent.hasExtra("repAdjustment")) boundFields = boundFields + intent.getIntExtra("repAdjustment", 0).toString()
-        if (intent.getBooleanExtra("restSkipped", false)) boundFields = boundFields + "restSkipped"
-        return SensorCaptureFormat.sha256(JSONArray(boundFields).toString().toByteArray(Charsets.UTF_8))
-    }
+    private fun commandFingerprint(intent: Intent): String = WearCommandContract.commandFingerprint(intent)
 
     private fun acknowledgeCommand(intent: Intent, status: String) {
-        val revision = intent.getLongExtra("commandRevision", 0)
-        if (revision <= 0) return
-        val receipt = if (status in setOf("APPLIED", "DUPLICATE") &&
-            intent.getStringExtra("startDirectionSnapshot").orEmpty().isNotEmpty() &&
-            intent.getStringExtra("startDirectionSnapshot") == startDirectionSnapshot)
-            dev.kyungmin.watchcoach.core.StartDirectionRuntimeCodec.hash(startDirectionSnapshot) else ""
-        val tempoReceipt = if (status in setOf("APPLIED", "DUPLICATE") && intent.getStringExtra("tempoSettings").orEmpty().isNotEmpty() &&
-            intent.getStringExtra("tempoSettings") == tempoSettings) dev.kyungmin.watchcoach.core.WorkoutTempoSettingsCodec.hash(tempoSettings) else ""
-        val payload = listOf("1", intent.getStringExtra("session").orEmpty(), revision, status, lastCommandRevision)
-            .let { if (tempoReceipt.isNotEmpty()) it + receipt + tempoReceipt else if (receipt.isNotEmpty()) it + receipt else it }.joinToString("|")
-        sendToPhone(WearSync.PATH_COMMAND_ACK, payload, coalescible = false)
+        WearCommandContract.buildAckPayload(intent, status, lastCommandRevision, startDirectionSnapshot, tempoSettings)
+            ?.let { sendToPhone(WearSync.PATH_COMMAND_ACK, it, coalescible = false) }
     }
 
     private fun applySync(intent: Intent) {
@@ -1733,27 +1589,14 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     }
 
     private fun buildChunkWrite(records: List<SensorCaptureRecord>): PendingChunkWrite {
-        val safeSession = sessionId.replace(Regex("[^A-Za-z0-9._-]"), "_").take(80)
-        val identityKey = "$setId:$attemptId" + captureSegmentId.takeIf { it.isNotBlank() }?.let { ":$it" }.orEmpty()
-        val identity = UUID.nameUUIDFromBytes(identityKey.toByteArray(Charsets.UTF_8))
-        val chunk = File(filesDir, ".capture-$safeSession-$identity-${captureChunkIndex}.kcs.part")
+        val chunk = WearCaptureStorage.chunkFile(filesDir, sessionId, setId, attemptId, captureSegmentId, captureChunkIndex)
         captureChunkFiles += chunk
         captureChunkIndex++
         return PendingChunkWrite(chunk, records, runtimeState().toString())
     }
 
-    private fun writeChunkToDisk(chunk: PendingChunkWrite): Boolean = runCatching {
-        val bytes = ByteArrayOutputStream().also { output ->
-            SensorCaptureFormat.write(output, chunk.records, 50.0)
-        }.toByteArray()
-        // The journal pins the original session/set/attempt before the new chunk is committed.
-        atomicWrite(chunkJournal, chunk.journalStateJson.toByteArray(Charsets.UTF_8))
-        atomicWrite(chunk.file, bytes)
-        true
-    }.getOrElse {
-        Log.e(TAG, "capture chunk flush failed", it)
-        false
-    }
+    private fun writeChunkToDisk(chunk: PendingChunkWrite): Boolean =
+        WearCaptureStorage.writeChunkToDisk(chunkJournal, chunk)
 
     private fun retryFailedAsyncChunksLocked(): Boolean {
         if (failedAsyncChunks.isEmpty()) return true
@@ -1893,7 +1736,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 recoverCaptureChunks(expectedCount) // A bad old chunk still belongs to the previous clock domain.
                 if (!separateSensorBoot(currentBoot)) return@runCatching
             } else if (!recoverCaptureChunks(expectedCount)) return@runCatching
-            captureChunkIndex = (captureChunkFiles.mapNotNull { it.name.removeSuffix(".kcs.part").substringAfterLast('-').toIntOrNull() }.maxOrNull() ?: -1) + 1
+            captureChunkIndex = WearCaptureStorage.nextChunkIndex(captureChunkFiles)
             paired = false; lastPhoneHeartbeatAtMs = 0
             val ownsWorkingSet = running || (paused && pausedRestRemainingMs == 0L)
             patternSelectionMode = state.optString("patternSelectionMode")
@@ -2053,24 +1896,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     /** Every referenced chunk must exist and validate before the set can be treated as complete. */
     private fun readCaptureChunks(expectedCount: Int? = null): List<dev.kyungmin.watchcoach.core.SensorCaptureDocument> {
         check(drainPersistence()) { "Pending capture chunk could not be persisted" }
-        val documents = captureChunkFiles.map { file ->
-            require(file.canonicalFile.parentFile == filesDir.canonicalFile && file.name.startsWith(".capture-")) { "Invalid capture chunk path" }
-            require(file.isFile) { "Missing capture chunk: ${file.name}" }
-            require(file.length() in 20L..(20L + MAX_CAPTURE_SAMPLES.toLong() * SensorCaptureFormat.recordBytes())) { "Invalid capture chunk size: ${file.name}" }
-            java.io.DataInputStream(file.inputStream()).use { header ->
-                header.skipBytes(4)
-                val version = header.readInt()
-                val count = header.readInt()
-                require(count in 0..MAX_CAPTURE_SAMPLES && file.length() == 20L + count.toLong() * SensorCaptureFormat.recordBytes(version)) { "Invalid capture chunk header: ${file.name}" }
-            }
-            SensorCaptureFormat.read(file.inputStream())
-        }
-        val count = documents.sumOf { it.sampleCount }
-        require(count <= MAX_CAPTURE_SAMPLES && (expectedCount == null || count == expectedCount)) { "Saved capture sample count mismatch" }
-        documents.zipWithNext().forEach { (a, b) ->
-            require(a.endMonotonicNs == null || b.startMonotonicNs == null || a.endMonotonicNs!! < b.startMonotonicNs!!) { "Capture chunks overlap" }
-        }
-        return documents
+        return WearCaptureStorage.readCaptureChunks(filesDir, captureChunkFiles, MAX_CAPTURE_SAMPLES, expectedCount)
     }
 
     private fun recoverCaptureChunks(expectedCount: Int?): Boolean {
@@ -2083,7 +1909,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 return false
             }
             captureRecoveryError = null
-            captureChunkIndex = (captureChunkFiles.mapNotNull { it.name.removeSuffix(".kcs.part").substringAfterLast('-').toIntOrNull() }.maxOrNull() ?: -1) + 1
+            captureChunkIndex = WearCaptureStorage.nextChunkIndex(captureChunkFiles)
             return true
         }
         // A crash after finalization can leave an old runtime pointing at chunks already replaced by
@@ -2105,31 +1931,33 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     }
 
     private fun recoverFinalizedCapture(expectedCount: Int?): Boolean =
-        capturePrefs.getStringSet(KEY_PENDING_CAPTURE_IDS, emptySet()).orEmpty().any { id ->
-            runCatching {
-                require(id.matches(Regex("[A-Za-z0-9._-]{1,160}")))
-                val raw = File(filesDir, "$id.kcs")
-                require(raw.isFile && raw.length() <= dev.kyungmin.watchcoach.core.CaptureValidator.MAX_CAPTURE_BYTES)
-                val manifest = WireCodec.decode(File(filesDir, "$id.manifest").readText())
-                require(manifest.payload[dev.kyungmin.watchcoach.core.WirePayloadKeys.CAPTURE_ID] == id && manifest.sessionId == sessionId)
-                require(manifest.payload[dev.kyungmin.watchcoach.core.WirePayloadKeys.EXERCISE_ID] == exerciseId)
-                if (setId.isNotBlank()) require(manifest.setId == setId && manifest.payload[dev.kyungmin.watchcoach.core.WirePayloadKeys.ATTEMPT_ID] == attemptId)
-                else require(manifest.payload[dev.kyungmin.watchcoach.core.WirePayloadKeys.ATTEMPT_ID].isNullOrBlank() && manifest.payload[dev.kyungmin.watchcoach.core.WirePayloadKeys.SET_INDEX]?.toIntOrNull() == setIndex)
-                val validated = dev.kyungmin.watchcoach.core.CaptureValidator.validate(manifest, raw.readBytes())
-                require(expectedCount == null || validated.document.sampleCount == expectedCount)
-                require(lastCaptureTimestampNs == 0L || validated.document.endMonotonicNs == lastCaptureTimestampNs)
-                true
-            }.getOrDefault(false)
-        }
+        WearCaptureStorage.recoverFinalizedCapture(
+            filesDir = filesDir,
+            pendingIds = capturePrefs.getStringSet(KEY_PENDING_CAPTURE_IDS, emptySet()).orEmpty(),
+            sessionId = sessionId,
+            exerciseId = exerciseId,
+            setId = setId,
+            attemptId = attemptId,
+            setIndex = setIndex,
+            expectedCount = expectedCount,
+            lastCaptureTimestampNs = lastCaptureTimestampNs,
+        )
 
     /** Retain the incomplete original and its binding before accepting an explicit replacement/end. */
     private fun quarantineIncompleteCapture(): Boolean = runCatching {
         check(flushCaptureChunk()) { "Incomplete original could not be flushed" }
-        val record = JSONObject().put("state", "INCOMPLETE").put("session", sessionId).put("exerciseId", exerciseId)
-            .put("setId", setId).put("attemptId", attemptId).put("setIndex", setIndex).put("expectedSamples", captureSampleCount)
-            .put("reason", captureRecoveryError).put("chunks", JSONArray(captureChunkFiles.map { it.name }))
-            .put("runtime", runtimePrefs.getString("state", null)).put("savedAtMs", System.currentTimeMillis())
-        atomicWrite(File(filesDir, "capture-incomplete-${UUID.randomUUID()}.json"), record.toString().toByteArray(Charsets.UTF_8))
+        WearCaptureStorage.writeIncompleteQuarantine(
+            filesDir = filesDir,
+            sessionId = sessionId,
+            exerciseId = exerciseId,
+            setId = setId,
+            attemptId = attemptId,
+            setIndex = setIndex,
+            expectedSamples = captureSampleCount,
+            reason = captureRecoveryError,
+            chunkFiles = captureChunkFiles,
+            runtimeStateJson = runtimePrefs.getString("state", null),
+        )
         resetCaptureBuffer(deleteChunks = false)
         writeStorageReport()
         true
@@ -2209,7 +2037,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         val sensor = heartRateSensor ?: return
         runCatching { sensorManager.unregisterListener(this, sensor) }
         registeredHeartPeriod = null
-        heartRate = 0; lastHeartRateNs = null; lastValidHeartRateNs = null; heartGuard.reset(); lastHeartSentNs = 0L
+        heartRate = 0; heartRateTracker.resetReading()
         broadcastState(force = true)
     }
 
@@ -2272,7 +2100,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         cancelRepCues()
         stopRestTicker(keepHandoff = followsRest)
         if (followsRest) restWake.holdForSetStart()
-        if (missedRestEndCue) vibrateRestEnd()
+        if (missedRestEndCue) haptics.restEnd()
         lastRestCueSecond = -1L
         cancelMeasurementPreparation()
         resting = false
@@ -2280,10 +2108,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         paused = false
         pausedRestRemainingMs = 0L
         if (incomingSessionId != sessionId) {
-            heartRate = 0; lastHeartRateNs = null; lastValidHeartRateNs = null; heartGuard.reset(); lastHeartSentNs = 0L
-            sessionHeartDiag.reset()
+            heartRate = 0; heartRateTracker.resetSession()
         }
-        setHeartDiag.reset()
+        heartRateTracker.setDiag.reset()
         if (sessionId != incomingSessionId) { tempoPolicy = dev.kyungmin.watchcoach.core.TempoFeedbackPolicy(); lastTempoAlertNs = 0L }
         WatchHomeStore(this).leaveCompletion()
         val preservingTarget = incomingSessionId == sessionId && sameSet(intent)
@@ -2303,7 +2130,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         reps = 0
         forgetDone()
         lastAccel.fill(0f)
-        lastAccelerometerNs = null; lastAccelerometerAccuracy = null; lastHeartRateNs = null
+        lastAccelerometerNs = null; lastAccelerometerAccuracy = null; heartRateTracker.clearLastSampleTimestamp()
         calibrationStage = if (dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId) == dev.kyungmin.watchcoach.core.CapturePurpose.LEGACY_CALIBRATION) CalibrationStage.BASELINE else null
         calibrationCameraState.begin(sessionId, setId, attemptId, exerciseId, exerciseName)
         preparationHoldMs = 0L
@@ -2355,20 +2182,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         frozenShadow = selected
     }
 
-    private fun incomingPatternBinding(intent: Intent): String {
-        val explicit = intent.getStringExtra("patternBinding").orEmpty()
-        val context = intent.getStringExtra("patternWearing").orEmpty()
-        if (context.isEmpty()) return explicit
-        val wearing = dev.kyungmin.watchcoach.core.PatternWearingContext.decode(context)
-        val recipe = dev.kyungmin.watchcoach.core.ExerciseMeasurementContracts.resolve(intent.getStringExtra("exerciseId").orEmpty()).recipe
-        if (recipe in setOf(dev.kyungmin.watchcoach.core.MeasurementRecipe.MANUAL, dev.kyungmin.watchcoach.core.MeasurementRecipe.SQUAT)) {
-            require(explicit.isEmpty())
-            return ""
-        }
-        val actual = dev.kyungmin.watchcoach.core.PatternCompatibilityCodec.encode(wearing.compatibility(recipe, WearClockEpoch.current(this).deviceId))
-        require(explicit.isEmpty() || explicit == actual) { "Explicit binding disagrees with actual device and wearing" }
-        return actual
-    }
+    private fun incomingPatternBinding(intent: Intent): String =
+        WearCommandContract.incomingPatternBinding(intent) { WearClockEpoch.current(this).deviceId }
 
     private fun configureActive() {
         disableUseConfirmed = false
@@ -2546,8 +2361,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         markPhoneAlive()
         intent.getStringExtra("session")?.takeIf { it.isNotBlank() }?.let {
             if (it != sessionId) {
-                heartRate = 0; lastHeartRateNs = null; lastValidHeartRateNs = null; heartGuard.reset(); lastHeartSentNs = 0L
-                sessionHeartDiag.reset()
+                heartRate = 0; heartRateTracker.resetSession()
             }
             sessionId = it
         }
@@ -2605,7 +2419,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             val secondChanged = left != lastRestCueSecond
             if (secondChanged) {
                 lastRestCueSecond = left
-                if (left == 0L) vibrateRestEnd() else if (left <= 3L) vibrateRestCountdown()
+                if (left == 0L) haptics.restEnd() else if (left <= 3L) haptics.restCountdown()
             }
             if (left == 0L) {
                 resting = false
@@ -2650,7 +2464,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         cancelMeasurementPreparation()
         clearMotionDelivery()
         unregisterAllSensors()
-        heartRate = 0; lastHeartRateNs = null; lastValidHeartRateNs = null; heartGuard.reset(); lastHeartSentNs = 0L
+        heartRate = 0; heartRateTracker.resetReading()
         sendLiveState("PAUSED", false, force = true, restTelemetry = wasResting)
         broadcastState(force = true)
     }
@@ -2732,8 +2546,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         if (phase == "COMPLETE" && !sessionId.startsWith("calibration-")) WatchHomeStore(this).complete(sessionId, mayGoOn = mayGoOn, doneAttempts = doneAttempts)
         else WatchHomeStore(this).leaveCompletion()
         restEndAtMs = 0L
-        if (sessionHeartDiag.total > 0) {
-            val summary = sessionHeartDiag.format()
+        if (heartRateTracker.sessionDiag.total > 0) {
+            val summary = heartRateTracker.sessionDiag.format()
             Log.i(TAG, "heart-rate-session session=$sessionId $summary")
             LocalExitDiagnostics.runtimeNote("heart-rate-session", summary, sessionId, phase, lastCaptureTimestampNs)
         }
@@ -3000,67 +2814,23 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 }
             }
             Sensor.TYPE_HEART_RATE -> {
-                val reading = values.firstOrNull()
-                val raw = reading?.takeIf { it.isFinite() && it in 20f..240f }?.toInt() ?: 0
-                val ageMs = (android.os.SystemClock.elapsedRealtimeNanos() - timestampNs) / 1_000_000L
-                val staleEvent = timestampNs > 0L && (ageMs > HEART_MAX_EVENT_AGE_MS || ageMs < -1_000L)
-                val reliableAccuracy = accuracy in 1..3
-                var accepted = false
-                when {
-                    raw == 0 -> {
-                        val noContact = accuracy == SensorManager.SENSOR_STATUS_NO_CONTACT
-                        setHeartDiag.noteZero(noContact)
-                        sessionHeartDiag.noteZero(noContact)
-                        heartRate = 0; lastHeartRateNs = null; lastValidHeartRateNs = null
-                    }
-                    staleEvent -> {
-                        setHeartDiag.noteStale(raw)
-                        sessionHeartDiag.noteStale(raw)
-                    }
-                    !reliableAccuracy -> {
-                        val noContact = accuracy == SensorManager.SENSOR_STATUS_NO_CONTACT
-                        setHeartDiag.noteUnreliable(raw, noContact)
-                        sessionHeartDiag.noteUnreliable(raw, noContact)
-                        val lastGood = lastValidHeartRateNs
-                        val expired = noContact || lastGood == null ||
-                            (timestampNs > 0L && timestampNs - lastGood >= HEART_STALE_CLEAR_NS)
-                        if (expired) {
-                            heartRate = 0; lastHeartRateNs = null; lastValidHeartRateNs = null
-                        }
-                    }
-                    else -> {
-                        // The optical sensor sometimes locks onto half the real rate; hold the last good value and, if it persists,
-                        // restart the sensor (what pause/resume does).
-                        val guarded = heartGuard.offer(timestampNs, raw)
-                        heartRate = guarded.stableBpm
-                        when (guarded.verdict) {
-                            dev.kyungmin.watchcoach.core.HeartRateGuard.Verdict.ACCEPTED -> {
-                                setHeartDiag.noteAccepted(raw)
-                                sessionHeartDiag.noteAccepted(raw)
-                                lastHeartRateNs = timestampNs; lastValidHeartRateNs = timestampNs; accepted = true
-                            }
-                            dev.kyungmin.watchcoach.core.HeartRateGuard.Verdict.SUSPECT -> {
-                                setHeartDiag.noteSuspect(raw)
-                                sessionHeartDiag.noteSuspect(raw)
-                            }
-                            dev.kyungmin.watchcoach.core.HeartRateGuard.Verdict.RESTART_SENSOR -> {
-                                setHeartDiag.noteRestart(raw)
-                                sessionHeartDiag.noteRestart(raw)
-                                LocalExitDiagnostics.runtimeNote("heart-rate-restart", "raw=$raw stable=$heartRate",
-                                    sessionId, currentPhase(), lastCaptureTimestampNs)
-                                restartHeartSensor()
-                            }
-                        }
-                    }
-                }
                 val phaseLabel = if (paused) "PAUSED" else if (resting) "RESTING" else "WORKING"
-                // One sample every few seconds is plenty for the phone's summary (it tolerates gaps up to 15 s) and saves the radio.
-                val due = timestampNs - lastHeartSentNs >= HEART_SAMPLE_SEND_INTERVAL_NS || phaseLabel != lastHeartSentPhase
-                if (accepted && heartRate > 0 && reliableAccuracy && ageMs in 0..HEART_MAX_EVENT_AGE_MS && sessionId.isNotBlank() && due) {
-                    lastHeartSentNs = timestampNs; lastHeartSentPhase = phaseLabel
-                    sendToPhone(WearSync.PATH_HEART_RATE_SAMPLE, listOf("1", sessionId, timestampNs, heartRate, ageMs, accuracy,
-                        phaseLabel).joinToString("|"))
+                val outcome = heartRateTracker.processSample(
+                    currentBpm = heartRate,
+                    reading = values.firstOrNull(),
+                    accuracy = accuracy,
+                    timestampNs = timestampNs,
+                    nowNs = android.os.SystemClock.elapsedRealtimeNanos(),
+                    sessionId = sessionId,
+                    phaseLabel = phaseLabel,
+                )
+                heartRate = outcome.heartRate
+                outcome.restartRaw?.let { raw ->
+                    LocalExitDiagnostics.runtimeNote("heart-rate-restart", "raw=$raw stable=$heartRate",
+                        sessionId, currentPhase(), lastCaptureTimestampNs)
+                    restartHeartSensor()
                 }
+                outcome.phonePayload?.let { sendToPhone(WearSync.PATH_HEART_RATE_SAMPLE, it) }
             }
         }
         if (running) sendLiveState(currentWorkingPhase(), true)
@@ -3070,9 +2840,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private fun captureSensorSample(sample: SensorSample) {
         if (sample.timestampNs <= lastCaptureTimestampNs) return
         lastCaptureTimestampNs = sample.timestampNs
-        appendCaptureRecord(SensorCaptureRecord(sample, heartRate.takeIf { it in 20..240 && lastHeartRateNs != null },
+        val lastHeartNs = heartRateTracker.lastHeartRateNs
+        appendCaptureRecord(SensorCaptureRecord(sample, heartRate.takeIf { it in 20..240 && lastHeartNs != null },
             lastAccelerometerNs, sample.timestampNs, android.os.SystemClock.elapsedRealtimeNanos(), lastAccelerometerAccuracy,
-            lastHeartRateNs))
+            lastHeartNs))
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
@@ -3116,12 +2887,12 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         handler.removeCallbacks(setClockTicker)
         if (countingPaused) resetCountingWindow()
         countingPaused = false
-        Log.i(TAG, "completeSet begin manual=$manual session=$sessionId set=$setIndex reps=$reps samples=$captureSampleCount hr=[${setHeartDiag.format()}]")
+        Log.i(TAG, "completeSet begin manual=$manual session=$sessionId set=$setIndex reps=$reps samples=$captureSampleCount hr=[${heartRateTracker.setDiag.format()}]")
         if (manual && calibrationStage == null && measurementReady) flushForearmRotation()
         val rotationDiagnostics = forearmRotationDetector?.diagnostics()
         val wasCalibration = calibrationStage != null || sessionId.startsWith("calibration-")
-        if (!wasCalibration && setHeartDiag.hasAnomaly) {
-            LocalExitDiagnostics.runtimeNote("heart-rate-set", setHeartDiag.format(), sessionId, "SET_COMPLETE", lastCaptureTimestampNs)
+        if (!wasCalibration && heartRateTracker.setDiag.hasAnomaly) {
+            LocalExitDiagnostics.runtimeNote("heart-rate-set", heartRateTracker.setDiag.format(), sessionId, "SET_COMPLETE", lastCaptureTimestampNs)
         }
         running = false
         cancelRepCues()
@@ -3154,7 +2925,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             Log.i(CALIBRATION_TAG, "stage=CALIBRATION_RESULT session=$sessionId exerciseId=$exerciseId reps=$reps")
         }
         if (wasCalibration) sendLiveState("CALIBRATION_RESULT", false, force = true) else if (typed != null) replayManualSets() else replayCompletion()
-        if (wasCalibration) vibrateCompleted() else { if (!endingSet) vibrateSetComplete(); setEndCueKey = setCueKey() }
+        if (wasCalibration) haptics.completed() else { if (!endingSet) haptics.setComplete(); setEndCueKey = setCueKey() }
         calibrationStage = null
         measurementReady = false
         measurementArmed = false
@@ -3196,7 +2967,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         if (firstSideActiveSinceMs == null) firstSideActiveSinceMs = android.os.SystemClock.elapsedRealtime()
         measurementReady = true
         measurementArmed = true
-        vibrateReady()
+        haptics.ready(running)
         if (hangReference != null) enqueueCheckpoint()
     }
 
@@ -3252,14 +3023,14 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             handler.postDelayed({
                 if (heldBackReps > 0) heldBackReps -= 1
                 if (!running || countingPaused || sessionId != repSessionId || setId != repSetId || attemptId != repAttemptId) return@postDelayed
-                if (atTarget) vibrateTargetReached(force = true) else vibrateShort(force = true)
+                if (atTarget) haptics.targetReached(running, force = true) else haptics.repShort(running, force = true)
                 sendLiveState(currentWorkingPhase(), true, force = true, repAnnouncement = true)
                 broadcastState(force = true)
             }, REP_CUE_TOKEN, cueDelayMs)
             vibratedNs = android.os.SystemClock.elapsedRealtimeNanos()
         } else {
             cancelRepCues()
-            if (atTarget) vibrateTargetReached() else vibrateShort()
+            if (atTarget) haptics.targetReached(running) else haptics.repShort(running)
             vibratedNs = android.os.SystemClock.elapsedRealtimeNanos()
             // The phone's rep number follows the buzz: a new rep skips the 1 s live-state throttle (one message per rep).
             sendLiveState(currentWorkingPhase(), true, force = true, repAnnouncement = true)
@@ -3305,7 +3076,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             getString(R.string.watch_tempo_alert, label, "%.1f".format(resources.configuration.locales[0], deviation.observedMs / 1000.0), dir)
         }
         lastTempoAlertNs = feedback.endNs
-        vibrateReady(); broadcastState(force = true); enqueueCheckpoint()
+        haptics.ready(running); broadcastState(force = true); enqueueCheckpoint()
     }
 
     private fun currentWorkingPhase(): String = when (calibrationStage) {
@@ -3488,13 +3259,6 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         }
     }
 
-    private data class SavedCapture(
-        val captureId: String,
-        val fileName: String,
-        val bytes: ByteArray,
-        val manifest: String,
-    )
-
     private fun saveCapture(): SavedCapture? {
         if (captureSampleCount == 0 || sessionId.isBlank() || captureRecoveryError != null) return null
         if (captureAttemptInterrupted) {
@@ -3508,88 +3272,53 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             check(allRecords.size == captureSampleCount) { "capture chunk sample count mismatch" }
             val captureId = finalizingCaptureId ?: "capture-${UUID.randomUUID()}".also { finalizingCaptureId = it }
             check(persistRuntime()) { "Capture identity checkpoint failed" }
-            require(captureId.matches(Regex("[A-Za-z0-9._-]{1,160}")))
-            val fileName = "$captureId.kcs"
-            val bytes = ByteArrayOutputStream().use { output ->
-                SensorCaptureFormat.write(output, allRecords, 50.0)
-                output.toByteArray()
-            }
-            atomicWrite(File(filesDir, fileName), bytes)
-            val document = SensorCaptureFormat.read(ByteArrayInputStream(bytes))
-            val startNs = document.startMonotonicNs ?: 0L
-            val endNs = document.endMonotonicNs ?: startNs
-            val durationSeconds = ((endNs - startNs).coerceAtLeast(0L)) / 1_000_000_000.0
-            val observedRate = if (document.sampleCount > 1 && durationSeconds > 0.0) {
-                (document.sampleCount - 1) / durationSeconds
-            } else {
-                0.0
-            }
-            val manifest = WireMessages.captureManifest(
-                sessionId = sessionId,
-                exerciseSessionId = exerciseId,
-                setId = setId.ifBlank { "$sessionId-set-$setIndex" },
-                captureId = captureId,
-                formatVersion = SensorCaptureFormat.FORMAT_VERSION,
-                compression = "NONE",
-                sampleCount = document.sampleCount,
-                sampleRateRequestedHz = document.sampleRateRequestedHz,
-                sampleRateObservedHz = observedRate,
-                startMonotonicNs = startNs,
-                endMonotonicNs = endNs,
-                sha256 = SensorCaptureFormat.sha256(bytes),
-                assetSizeBytes = bytes.size.toLong(),
-                watchDetectedReps = reps,
-                exerciseId = exerciseId,
-                exerciseName = exerciseName,
-                setIndex = setIndex,
-                attemptId = attemptId,
-            ).let { manifest ->
-                val epoch = WearClockEpoch.current(this)
-                manifest.copy(payload = manifest.payload + mapOf(
-                    "capturePurpose" to dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId).name,
-                    "watchClockId" to epoch.id,
-                    "watchDeviceId" to epoch.deviceId,
-                    "watchEpochVerified" to epoch.verified.toString(),
-                    // Watch wall clock minus the phone's, and the round trip it came from; blank when unmeasured.
-                    "wallClockOffsetMs" to PhoneClock(this).current()?.offsetMs?.toString().orEmpty(),
-                    "wallClockRttMs" to PhoneClock(this).current()?.roundTripMs?.toString().orEmpty(),
-                    "patternShadowCommandId" to patternShadowCommandId,
-                    "patternShadowSnapshot" to frozenShadow?.runtime?.let { Base64.getEncoder().encodeToString(dev.kyungmin.watchcoach.core.PatternRuntimeCodec.encode(it)) }.orEmpty(),
-                    "patternShadowUsed" to shadowUseConfirmed.toString(),
-                    "patternShadowCount" to shadowCount.toString(),
-                    "patternShadowInterrupted" to shadowInterrupted.toString(),
-                    "patternShadowTrace" to shadowTraceSnapshot().orEmpty(),
-                    "patternBinding" to patternBinding,
-                    "patternWearing" to patternWearing,
-                    dev.kyungmin.watchcoach.core.ForearmAxis.PAYLOAD_KEY to forearmHandwardX.toString(),
-                    "patternSelectionMode" to patternSelectionMode,
-                    "startDirectionStatus" to startDirectionStatus,
-                    "startDirectionSnapshot" to startDirectionSnapshot,
-                    "countingStartNs" to countingStartNs?.toString().orEmpty(),
-                    dev.kyungmin.watchcoach.core.HangReference.KEY to hangReference?.encode().orEmpty(),
-                    dev.kyungmin.watchcoach.core.CountingExclusion.PAYLOAD_KEY to dev.kyungmin.watchcoach.core.CountingExclusion.encode(
-                        countingExclusions + listOfNotNull(countingExcludedAfterNs?.takeIf { it <= endNs }
-                            ?.let { dev.kyungmin.watchcoach.core.CountingExclusion(it, endNs) })),
-                    "tempoSettings" to tempoSettings, "tempoMuted" to tempoMuted.toString(), "lastTempoHint" to tempoHint,
-                    "startDirectionCandidate" to dev.kyungmin.watchcoach.core.StartWristOrientationPolicy.candidate(exerciseId).name,
-                    "startWristContext" to startWristContext,
-                    "startWristDeviceId" to startWristDeviceId,
-                    "patternActiveCommandId" to frozenActive?.commandId.orEmpty(),
-                    "patternBaselineCount" to reps.toString(),
-                    "patternBaselineSampleCalls" to activeSampleCalls.toString(),
-                    "patternActiveCandidateHash" to frozenActive?.runtime?.candidateHash.orEmpty(),
-                    "patternActiveSnapshot" to frozenActive?.runtime?.let { Base64.getEncoder().encodeToString(dev.kyungmin.watchcoach.core.PatternRuntimeCodec.encode(it)) }.orEmpty(),
-                    "patternActiveUsed" to activeUseConfirmed.toString(),
-                    "patternActiveInterrupted" to activeInterrupted.toString(),
-                    dev.kyungmin.watchcoach.core.WirePayloadKeys.TRACKING_PROFILE_ID to trackingProfile.id,
-                    dev.kyungmin.watchcoach.core.WirePayloadKeys.TRACKING_PROFILE_SNAPSHOT to
-                        dev.kyungmin.watchcoach.core.TrackingProfileSnapshot.encode(trackingProfile),
-                ))
-            }.let(WireCodec::encode)
-            atomicWrite(File(filesDir, "$captureId.manifest"), manifest.toByteArray(Charsets.UTF_8))
+            val phoneClock = PhoneClock(this).current()
+            val (saved, sampleCount) = WearCaptureStorage.finalizeCapture(
+                filesDir = filesDir,
+                allRecords = allRecords,
+                input = CaptureManifestInput(
+                    captureId = captureId,
+                    sessionId = sessionId,
+                    exerciseId = exerciseId,
+                    exerciseName = exerciseName,
+                    setId = setId,
+                    setIndex = setIndex,
+                    attemptId = attemptId,
+                    reps = reps,
+                    clockEpoch = WearClockEpoch.current(this),
+                    wallClockOffsetMs = phoneClock?.offsetMs,
+                    wallClockRttMs = phoneClock?.roundTripMs,
+                    patternShadowCommandId = patternShadowCommandId,
+                    frozenShadow = frozenShadow,
+                    shadowUseConfirmed = shadowUseConfirmed,
+                    shadowCount = shadowCount,
+                    shadowInterrupted = shadowInterrupted,
+                    shadowTraceSnapshot = shadowTraceSnapshot(),
+                    patternBinding = patternBinding,
+                    patternWearing = patternWearing,
+                    forearmHandwardX = forearmHandwardX,
+                    patternSelectionMode = patternSelectionMode,
+                    startDirectionStatus = startDirectionStatus,
+                    startDirectionSnapshot = startDirectionSnapshot,
+                    countingStartNs = countingStartNs,
+                    hangReference = hangReference,
+                    countingExclusions = countingExclusions,
+                    countingExcludedAfterNs = countingExcludedAfterNs,
+                    tempoSettings = tempoSettings,
+                    tempoMuted = tempoMuted,
+                    tempoHint = tempoHint,
+                    startWristContext = startWristContext,
+                    startWristDeviceId = startWristDeviceId,
+                    frozenActive = frozenActive,
+                    activeSampleCalls = activeSampleCalls,
+                    activeUseConfirmed = activeUseConfirmed,
+                    activeInterrupted = activeInterrupted,
+                    trackingProfile = trackingProfile,
+                ),
+            )
             rememberPendingCapture(captureId)
             writeStorageReport()
-            Log.i(TAG, "capture saved id=$captureId samples=${document.sampleCount} bytes=${bytes.size}")
+            Log.i(TAG, "capture saved id=$captureId samples=$sampleCount bytes=${saved.bytes.size}")
             val finalizedChunks = captureChunkFiles.toList()
             captureChunkFiles.clear()
             if (!persistRuntime()) {
@@ -3597,23 +3326,14 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 throw java.io.IOException("Finalized capture checkpoint failed")
             }
             finalizedChunks.forEach(File::delete)
-            sendToPhone(WearSync.PATH_CAPTURE_MANIFEST_V3, manifest)
-            SavedCapture(captureId, fileName, bytes, manifest)
+            sendToPhone(WearSync.PATH_CAPTURE_MANIFEST_V3, saved.manifest)
+            saved
         }.onFailure {
             captureRecoveryError = it.message ?: "Capture finalization failed"
             running = false; resting = false; paused = true
             persistRuntime()
             Log.e(TAG, "capture save failed session=$sessionId set=$setIndex samples=$captureSampleCount", it)
         }.getOrNull()
-    }
-
-    private fun atomicWrite(destination: File, bytes: ByteArray) {
-        val temp = File(destination.parentFile, "${destination.name}.incoming")
-        FileOutputStream(temp).use { output ->
-            output.write(bytes)
-            output.fd.sync()
-        }
-        check(temp.renameTo(destination)) { "failed to commit ${destination.name}" }
     }
 
     private fun appendCaptureRecord(record: SensorCaptureRecord) {
@@ -3639,18 +3359,11 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         }
         return synchronized(persistenceLock) {
             runCatching {
-                val safeSession = sessionId.replace(Regex("[^A-Za-z0-9._-]"), "_").take(80)
-                val identityKey = "$setId:$attemptId" + captureSegmentId.takeIf { it.isNotBlank() }?.let { ":$it" }.orEmpty()
-                val identity = UUID.nameUUIDFromBytes(identityKey.toByteArray(Charsets.UTF_8))
-                val chunk = File(filesDir, ".capture-$safeSession-$identity-${captureChunkIndex}.kcs.part")
-                val bytes = ByteArrayOutputStream().also { output ->
-                    SensorCaptureFormat.write(output, captureRecords.toList(), 50.0)
-                }.toByteArray()
+                val chunk = WearCaptureStorage.chunkFile(filesDir, sessionId, setId, attemptId, captureSegmentId, captureChunkIndex)
+                val bytes = WearCaptureStorage.encodeRecords(captureRecords.toList())
                 captureChunkFiles += chunk
                 try {
-                    // The journal pins the original session/set/attempt before the new chunk is committed.
-                    atomicWrite(chunkJournal, runtimeState().toString().toByteArray(Charsets.UTF_8))
-                    atomicWrite(chunk, bytes)
+                    WearCaptureStorage.commitChunkFiles(chunkJournal, chunk, runtimeState().toString(), bytes)
                 } catch (error: Exception) {
                     captureChunkFiles.remove(chunk) // The original records remain in memory for a retry.
                     throw error
@@ -3814,18 +3527,13 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private fun writeStorageReport() {
         runCatching {
             drainPersistence()
-            val pending = capturePrefs.getStringSet(KEY_PENDING_CAPTURE_IDS, emptySet()).orEmpty()
-            val cleanup = capturePrefs.getStringSet(KEY_PENDING_DATA_CLEANUP, emptySet()).orEmpty()
-            val files = filesDir.listFiles().orEmpty().filter { it.isFile && (it.name.endsWith(".kcs") || it.name.endsWith(".manifest") || it.name.endsWith(".kcs.part")) }
-            val referenced = captureChunkFiles.map { it.name }.toSet() + (pending + cleanup).flatMap { listOf("$it.kcs", "$it.manifest") }
-            val incomplete = filesDir.listFiles().orEmpty().filter { it.name.startsWith("capture-incomplete-") && it.name.endsWith(".json") }
-            val report = JSONObject().put("generatedAtMs", System.currentTimeMillis()).put("queuedCaptures", pending.size)
-                .put("incompleteCaptures", incomplete.size).put("captureRecoveryRequired", captureRecoveryError != null)
-                .put("missingRuntimeChunks", captureChunkFiles.count { !it.isFile })
-                .put("missingQueuedFiles", pending.count { !File(filesDir, "$it.kcs").isFile || !File(filesDir, "$it.manifest").isFile })
-                .put("pendingDataCleanup", cleanup.size).put("storedBytes", files.sumOf { it.length() })
-                .put("retainedUnknownBytes", files.filter { it.name !in referenced }.sumOf { it.length() })
-            atomicWrite(File(filesDir, "capture-storage.json"), report.toString().toByteArray(Charsets.UTF_8))
+            WearCaptureStorage.writeStorageReport(
+                filesDir = filesDir,
+                pending = capturePrefs.getStringSet(KEY_PENDING_CAPTURE_IDS, emptySet()).orEmpty(),
+                cleanup = capturePrefs.getStringSet(KEY_PENDING_DATA_CLEANUP, emptySet()).orEmpty(),
+                chunkFiles = captureChunkFiles,
+                captureRecoveryError = captureRecoveryError,
+            )
         }.onFailure { Log.w(TAG, "Watch storage report unavailable", it) }
     }
 
@@ -3837,11 +3545,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private fun retryPendingCaptures() {
         capturePrefs.getStringSet(KEY_PENDING_CAPTURE_IDS, emptySet()).orEmpty().forEach { captureId ->
             queueCaptureTransfer(captureId) {
-                val captureFile = File(filesDir, "$captureId.kcs")
-                val manifestFile = File(filesDir, "$captureId.manifest")
-                if (!captureFile.isFile || !manifestFile.isFile)
-                    throw java.io.FileNotFoundException("Pending capture has missing files; delivery is not acknowledged")
-                SavedCapture(captureId, captureFile.name, captureFile.readBytes(), manifestFile.readText())
+                WearCaptureStorage.loadPendingCapture(filesDir, captureId)
             }
         }
     }
@@ -3869,8 +3573,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         repAdjustment = 0
         lastSetReps = -1
         forgetDone()
-        heartRate = 0; lastHeartRateNs = null; lastValidHeartRateNs = null; heartGuard.reset(); lastHeartSentNs = 0L
-        setHeartDiag.reset(); sessionHeartDiag.reset()
+        heartRate = 0; heartRateTracker.resetAll()
         // A failed finalization must not erase the only durable raw chunks.
         resetCaptureBuffer(deleteChunks = false)
         forearmRotationDetector = null
@@ -3892,12 +3595,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         phoneWatchdog?.let(handler::removeCallbacks)
         phoneWatchdog = null
         if (::sensorManager.isInitialized) unregisterAllSensors()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            stopForeground(STOP_FOREGROUND_REMOVE)
-        } else {
-            @Suppress("DEPRECATION")
-            stopForeground(true)
-        }
+        foregroundNotifier.stopForeground()
     }
 
     private fun broadcastState(force: Boolean = false) {
@@ -4013,148 +3711,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         }
     }
 
-    private fun vibrateRestCountdown() {
-        val vibrator = getSystemService(android.os.Vibrator::class.java) ?: return
-        val amplitude = if (vibrator.hasAmplitudeControl()) 255 else VibrationEffect.DEFAULT_AMPLITUDE
-        vibrator.vibrate(VibrationEffect.createOneShot(70L, amplitude))
-    }
-
-    /** Three short pulses then one long pulse: stronger and longer than a rep tick. */
-    private fun vibrateRestEnd() {
-        val vibrator = getSystemService(android.os.Vibrator::class.java) ?: return
-        val timings = longArrayOf(0L, 100L, 70L, 100L, 70L, 200L)
-        val amplitudes = intArrayOf(0, 255, 0, 255, 0, 255)
-        vibrator.vibrate(
-            if (vibrator.hasAmplitudeControl()) VibrationEffect.createWaveform(timings, amplitudes, -1)
-            else VibrationEffect.createWaveform(timings, -1),
-        )
-    }
-
-    private fun vibrateShort(force: Boolean = false) {
-        if (!running && !force) return
-        val vibrator = getSystemService(android.os.Vibrator::class.java) ?: return
-        // Full strength and 100 ms: a 55 ms pulse barely spins the watch motor up, so it was hard to feel mid-set.
-        // The target pulse stays distinct as two long pulses.
-        val amplitude = if (vibrator.hasAmplitudeControl()) REP_TICK_AMPLITUDE else VibrationEffect.DEFAULT_AMPLITUDE
-        vibrator.vibrate(VibrationEffect.createOneShot(REP_TICK_MS, amplitude))
-    }
-
-    private fun vibrateTargetReached(force: Boolean = false) {
-        if (!running && !force) return
-        val vibrator = getSystemService(android.os.Vibrator::class.java) ?: return
-        // Two long full-strength pulses: the target is reached but the set can still go on.
-        val timings = longArrayOf(0L, 300L, 100L, 300L)
-        vibrator.vibrate(
-            if (vibrator.hasAmplitudeControl()) VibrationEffect.createWaveform(timings, intArrayOf(0, 255, 0, 255), -1)
-            else VibrationEffect.createWaveform(timings, -1),
-        )
-    }
-
-    private fun vibrateSetComplete() {
-        val vibrator = getSystemService(android.os.Vibrator::class.java) ?: return
-        // Three long full-strength pulses (about 1.1 s), like an incoming call: the set is over.
-        val timings = longArrayOf(0L, 300L, 100L, 300L, 100L, 300L)
-        vibrator.vibrate(
-            if (vibrator.hasAmplitudeControl()) VibrationEffect.createWaveform(timings, intArrayOf(0, 255, 0, 255, 0, 255), -1)
-            else VibrationEffect.createWaveform(timings, -1),
-        )
-    }
-
-    private fun vibrateReady() {
-        if (!running) return
-        val vibrator = getSystemService(android.os.Vibrator::class.java) ?: return
-        val timings = longArrayOf(0L, 100L, 70L, 180L)
-        val amplitudes = intArrayOf(0, 255, 0, 255)
-        vibrator.vibrate(
-            if (vibrator.hasAmplitudeControl()) VibrationEffect.createWaveform(timings, amplitudes, -1)
-            else VibrationEffect.createWaveform(timings, -1),
-        )
-    }
-
-    private fun vibrateCompleted() {
-        getSystemService(android.os.Vibrator::class.java)?.vibrate(
-            VibrationEffect.createWaveform(longArrayOf(0L, 150L, 70L, 220L), -1),
-        )
-    }
-
-    private fun createNotificationChannel() {
-        getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, getString(R.string.watch_notif_channel), NotificationManager.IMPORTANCE_LOW),
-        )
-    }
-
-    /**
-     * WEAR-001: when the watch falls back to the watch face, a plain service notification leaves no way back to the
-     * running workout. As an Ongoing Activity it shows on the watch face / recents and one tap reopens the workout.
-     */
-    private val foregroundNotification: Notification by lazy {
-        val open = android.app.PendingIntent.getActivity(this, 0,
-            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
-        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_media_play)
-            .setContentTitle(getString(R.string.app_name))
-            .setContentText(getString(R.string.watch_notif_working))
-            .setOngoing(true)
-            .setCategory(NotificationCompat.CATEGORY_WORKOUT)
-            .setContentIntent(open)
-        runCatching {
-            androidx.wear.ongoing.OngoingActivity.Builder(applicationContext, NOTIFICATION_ID, builder)
-                .setStaticIcon(android.R.drawable.ic_media_play)
-                .setTouchIntent(open)
-                .setStatus(androidx.wear.ongoing.Status.Builder().addTemplate(getString(R.string.watch_ongoing_status)).build())
-                .build()
-                .apply(applicationContext)
-        }.onFailure { Log.w(TAG, "Ongoing activity unavailable; plain foreground notification kept", it) }
-        builder.build()
-    }
-
-    private fun buildNotification(): Notification = foregroundNotification
-
     private val isEmulator: Boolean
         get() = Build.FINGERPRINT.contains("generic", ignoreCase = true) || Build.MODEL.contains("sdk_gwear", ignoreCase = true)
-
-    private class HeartRateDiagnostics {
-        var accepted = 0; private set
-        var unreliable = 0; private set
-        var noContact = 0; private set
-        var zeroOrInvalid = 0; private set
-        var stale = 0; private set
-        var suspect = 0; private set
-        var restarts = 0; private set
-        var rawMin = Int.MAX_VALUE; private set
-        var rawMax = 0; private set
-
-        fun reset() {
-            accepted = 0; unreliable = 0; noContact = 0; zeroOrInvalid = 0
-            stale = 0; suspect = 0; restarts = 0; rawMin = Int.MAX_VALUE; rawMax = 0
-        }
-
-        private fun noteRaw(raw: Int) {
-            if (raw in 20..240) {
-                if (raw < rawMin) rawMin = raw
-                if (raw > rawMax) rawMax = raw
-            }
-        }
-
-        fun noteAccepted(raw: Int) { accepted += 1; noteRaw(raw) }
-        fun noteUnreliable(raw: Int, isNoContact: Boolean) {
-            unreliable += 1; if (isNoContact) noContact += 1; noteRaw(raw)
-        }
-        fun noteZero(isNoContact: Boolean) { zeroOrInvalid += 1; if (isNoContact) noContact += 1 }
-        fun noteStale(raw: Int) { stale += 1; noteRaw(raw) }
-        fun noteSuspect(raw: Int) { suspect += 1; noteRaw(raw) }
-        fun noteRestart(raw: Int) { restarts += 1; noteRaw(raw) }
-
-        val total: Int get() = accepted + unreliable + zeroOrInvalid + stale + suspect + restarts
-        val hasAnomaly: Boolean get() =
-            unreliable > 0 || noContact > 0 || zeroOrInvalid > 0 || stale > 0 || suspect > 0 || restarts > 0 || accepted == 0
-
-        fun format(): String {
-            val range = if (rawMax > 0) "$rawMin..$rawMax" else "none"
-            return "acc=$accepted raw=$range un=$unreliable nc=$noContact z=$zeroOrInvalid st=$stale sus=$suspect rst=$restarts"
-        }
-    }
 
     companion object {
         private val FOLLOWS_PHONE = setOf("START", "SET", "REST", "SYNC", "PAUSE", "RESUME")
@@ -4173,18 +3731,12 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         const val ACTION_STATE = "dev.kyungmin.watchcoach.wear.RUNTIME_STATE"
         const val ACTION_WORKOUT_CONTROL = "dev.kyungmin.watchcoach.wear.WORKOUT_CONTROL"
         const val EXTRA_COMMAND = "command"
-        private const val CHANNEL_ID = "watchcoach_wear_workout"
-        private const val NOTIFICATION_ID = 4102
-        private const val REP_TICK_AMPLITUDE = 255
-        private const val REP_TICK_MS = 100L
         private val REP_CUE_TOKEN = Any()
         /** Lands the rest tick just past a whole second so the countdown has already changed. */
         private const val REST_TICK_SLACK_MS = 5L
         /** If the phone's SET arrives this close to the watch's deadline, still play the 0 s rest-end buzz. */
         private const val REST_END_ARRIVAL_TOLERANCE_MS = 750L
         private const val ACTIVE_HEART_PERIOD_US = 200_000
-        private const val HEART_MAX_EVENT_AGE_MS = 10_000L
-        private const val HEART_STALE_CLEAR_NS = 15_000_000_000L
         private const val MOTION_LATENCY_US = 100_000
         private const val MOTION_DELIVERY_NS = 125_000_000L
         /** Longer than any batch is late: the set may not end by stillness across such a hole. */
@@ -4206,7 +3758,6 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         private const val MAX_CAPTURE_SAMPLES = 60_000
         private const val UI_BROADCAST_INTERVAL_MS = 125L
         private const val MAX_OUTBOUND_QUEUE = 32
-        private const val HEART_SAMPLE_SEND_INTERVAL_NS = 5_000_000_000L
         private const val LIVE_STATE_MIN_INTERVAL_MS = 1_000L
         private const val PERIODIC_REST_TASK = "periodic-rest"
         private const val IMMEDIATE_REST_TASK = "immediate-rest"
