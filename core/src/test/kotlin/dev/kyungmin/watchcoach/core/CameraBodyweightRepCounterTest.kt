@@ -25,11 +25,59 @@ class CameraBodyweightRepCounterTest {
             val counter = assertNotNull(CameraBodyweightRepCounter.forExercise(id))
             assertEquals(CameraBodyweightMode.SQUAT, counter.mode)
         }
+        val lunges = listOf(
+            "lunge",
+            "bodyweight_lunge",
+            "reverse_lunge",
+            "bulgarian_split_squat",
+            "curtsy_lunge",
+            "lateral_lunge",
+            "  Reverse_Lunge ",
+        )
+        for (id in lunges) {
+            assertTrue(CameraBodyweightRepCounter.isSupported(id), "expected supported: $id")
+            val counter = assertNotNull(CameraBodyweightRepCounter.forExercise(id))
+            assertEquals(CameraBodyweightMode.LUNGE, counter.mode)
+        }
+        for (id in listOf("crunch", "sit_up", "decline_sit_up", " SIT_UP ")) {
+            assertTrue(CameraBodyweightRepCounter.isSupported(id), "expected supported: $id")
+            val counter = assertNotNull(CameraBodyweightRepCounter.forExercise(id))
+            assertEquals(CameraBodyweightMode.CRUNCH, counter.mode)
+        }
         assertEquals(
-            setOf("push_up", "incline_push_up", "decline_push_up", "diamond_push_up", "squat", "bodyweight_squat"),
+            setOf(
+                "push_up",
+                "incline_push_up",
+                "decline_push_up",
+                "diamond_push_up",
+                "squat",
+                "bodyweight_squat",
+                "lunge",
+                "bodyweight_lunge",
+                "reverse_lunge",
+                "bulgarian_split_squat",
+                "curtsy_lunge",
+                "lateral_lunge",
+                "crunch",
+                "sit_up",
+                "decline_sit_up",
+            ),
             CameraBodyweightRepCounter.supportedExerciseIds,
         )
-        for (unsupported in listOf("barbell_squat", "bench_press", "pull_up", "dumbbell_curl", "plank", "")) {
+        for (
+            unsupported in listOf(
+                "barbell_squat",
+                "bench_press",
+                "pull_up",
+                "dumbbell_curl",
+                "plank",
+                "walking_lunge_barbell",
+                "walking_lunge_dumbbell",
+                "cable_crunch",
+                "cable_seated_crunch",
+                "",
+            )
+        ) {
             assertFalse(CameraBodyweightRepCounter.isSupported(unsupported), "expected unsupported: $unsupported")
             assertNull(CameraBodyweightRepCounter.forExercise(unsupported))
         }
@@ -736,6 +784,469 @@ class CameraBodyweightRepCounterTest {
     }
 
     // -------------------------------------------------------------------------
+    // 11. Lunge / split-squat variants (side + 45° oblique + alternating + guards)
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun lungeVariantsCountCleanRepsInSideAndObliqueViews() {
+        data class LungeCase(
+            val exerciseId: String,
+            val yawDeg: Double,
+            val rearFootElevated: Boolean = false,
+            val lateralMode: Boolean = false,
+        )
+        val cases = listOf(
+            LungeCase("lunge", 90.0),
+            LungeCase("bodyweight_lunge", 45.0),
+            LungeCase("reverse_lunge", 45.0),
+            LungeCase("bulgarian_split_squat", 45.0, rearFootElevated = true),
+            LungeCase("curtsy_lunge", 50.0),
+            LungeCase("lateral_lunge", 45.0, lateralMode = true),
+        )
+        for (tc in cases) {
+            val counter = assertNotNull(CameraBodyweightRepCounter.forExercise(tc.exerciseId))
+            var tMs = 0L
+            val events = mutableListOf<RepEvent>()
+            fun feed(depth: Double) {
+                val pose = syntheticLungePose(
+                    depth = depth,
+                    frontSide = CameraBodySide.LEFT,
+                    yawDeg = tc.yawDeg,
+                    rearFootElevated = tc.rearFootElevated,
+                    lateralMode = tc.lateralMode,
+                )
+                counter.observe(msToNs(tMs), pose.image, pose.world).repEvent?.let { events += it }
+                tMs += 50L
+            }
+
+            repeat(16) { feed(0.0) }
+            assertTrue(counter.snapshot(msToNs(tMs)).ready, "${tc.exerciseId} yaw=${tc.yawDeg} should arm")
+
+            repeat(4) {
+                for (i in 1..10) feed(i / 10.0)
+                for (i in 9 downTo 0) feed(i / 10.0)
+                repeat(2) { feed(0.0) }
+            }
+
+            assertEquals(4, counter.reps, "${tc.exerciseId} yaw=${tc.yawDeg} rep count")
+            assertEquals(4, events.size)
+            assertTrue(events.all { it.amplitude >= 45.0 && (it.eccentricMs ?: 0L) >= 200L && (it.concentricMs ?: 0L) >= 200L })
+        }
+    }
+
+    @Test
+    fun alternatingLeftRightLungesCountStablyWithBothLegsAndSingleSideFallback() {
+        // 1) Both legs visible at 45° oblique: alternate LEFT -> RIGHT -> LEFT -> RIGHT -> LEFT -> RIGHT
+        val bilateral = assertNotNull(CameraBodyweightRepCounter.forExercise("reverse_lunge"))
+        var tMs = 0L
+        val events = mutableListOf<RepEvent>()
+        fun feedBilateral(depth: Double, frontSide: CameraBodySide, leftConf: Double = 0.95, rightConf: Double = 0.92) {
+            val pose = syntheticLungePose(
+                depth = depth,
+                frontSide = frontSide,
+                yawDeg = 45.0,
+                leftConf = leftConf,
+                rightConf = rightConf,
+            )
+            bilateral.observe(msToNs(tMs), pose.image, pose.world).repEvent?.let { events += it }
+            tMs += 50L
+        }
+
+        repeat(16) { feedBilateral(0.0, CameraBodySide.LEFT) }
+        assertTrue(bilateral.snapshot(msToNs(tMs)).ready)
+
+        repeat(6) { repIdx ->
+            val front = if (repIdx % 2 == 0) CameraBodySide.LEFT else CameraBodySide.RIGHT
+            // Even when confidence shifts slightly toward whichever leg steps closer to camera
+            val lConf = if (front == CameraBodySide.LEFT) 0.96 else 0.80
+            val rConf = if (front == CameraBodySide.RIGHT) 0.96 else 0.80
+            for (i in 1..10) feedBilateral(i / 10.0, front, lConf, rConf)
+            for (i in 9 downTo 0) feedBilateral(i / 10.0, front, lConf, rConf)
+            repeat(2) { feedBilateral(0.0, front, lConf, rConf) }
+        }
+        assertEquals(6, bilateral.reps, "alternating lunges must count every left/right rep")
+        assertEquals(6, events.size)
+
+        // 2) Strict side view where far leg (RIGHT) is occluded: LEFT alternates between front leg and rear leg
+        val sideView = assertNotNull(CameraBodyweightRepCounter.forExercise("bodyweight_lunge"))
+        tMs = 0L
+        fun feedSideOnly(depth: Double, frontSide: CameraBodySide) {
+            val pose = syntheticLungePose(
+                depth = depth,
+                frontSide = frontSide,
+                yawDeg = 90.0,
+                leftConf = 0.95,
+                rightConf = 0.15, // far leg occluded
+            )
+            sideView.observe(msToNs(tMs), pose.image, pose.world)
+            tMs += 50L
+        }
+        repeat(16) { feedSideOnly(0.0, CameraBodySide.LEFT) }
+        assertTrue(sideView.snapshot(msToNs(tMs)).ready)
+        repeat(4) { repIdx ->
+            val front = if (repIdx % 2 == 0) CameraBodySide.LEFT else CameraBodySide.RIGHT
+            for (i in 1..10) feedSideOnly(i / 10.0, front)
+            for (i in 9 downTo 0) feedSideOnly(i / 10.0, front)
+            repeat(2) { feedSideOnly(0.0, front) }
+        }
+        assertEquals(4, sideView.reps, "side-only alternating lunges must count both front-leg and rear-leg reps")
+    }
+
+    @Test
+    fun lungeRejectsInvalidStartPosturesStandingKicksPartialDipsAndBottomBounces() {
+        val counter = assertNotNull(CameraBodyweightRepCounter.forExercise("lunge"))
+        var tMs = 0L
+
+        // Lying supine or prone plank must NEVER arm lunge counter
+        repeat(18) {
+            val p = syntheticCrunchPose(depth = 0.0)
+            counter.observe(msToNs(tMs), p.image, p.world); tMs += 50L
+        }
+        repeat(18) {
+            val p = syntheticPushUpPose(depth = 0.0, torsoTiltDeg = 85.0)
+            counter.observe(msToNs(tMs), p.image, p.world); tMs += 50L
+        }
+        assertFalse(counter.snapshot(msToNs(tMs)).ready)
+        assertEquals(0, counter.reps)
+
+        // Stand steadily to arm
+        repeat(16) {
+            val p = syntheticLungePose(depth = 0.0)
+            counter.observe(msToNs(tMs), p.image, p.world); tMs += 50L
+        }
+        assertTrue(counter.snapshot(msToNs(tMs)).ready)
+
+        // Standing butt-kick (knee bends to 90° without hip dropping) -> 0 reps
+        repeat(2) {
+            for (i in 1..10) {
+                val p = syntheticLungePose(depth = i / 10.0, standingKneeKickOnly = true)
+                counter.observe(msToNs(tMs), p.image, p.world); tMs += 50L
+            }
+            for (i in 9 downTo 0) {
+                val p = syntheticLungePose(depth = i / 10.0, standingKneeKickOnly = true)
+                counter.observe(msToNs(tMs), p.image, p.world); tMs += 50L
+            }
+        }
+        assertEquals(0, counter.reps, "standing knee bend without hip drop must not count")
+
+        // Hip-only good-morning hinge -> 0 reps
+        for (i in 1..10) {
+            val p = syntheticSquatPose(depth = i / 10.0, hipOnlyHinge = true)
+            counter.observe(msToNs(tMs), p.image, p.world); tMs += 50L
+        }
+        for (i in 9 downTo 0) {
+            val p = syntheticSquatPose(depth = i / 10.0, hipOnlyHinge = true)
+            counter.observe(msToNs(tMs), p.image, p.world); tMs += 50L
+        }
+        assertEquals(0, counter.reps)
+
+        // Shallow partial dip (depth 0.30) -> 0 reps
+        for (i in 1..3) {
+            val p = syntheticLungePose(depth = i * 0.1)
+            counter.observe(msToNs(tMs), p.image, p.world); tMs += 50L
+        }
+        for (i in 2 downTo 0) {
+            val p = syntheticLungePose(depth = i * 0.1)
+            counter.observe(msToNs(tMs), p.image, p.world); tMs += 50L
+        }
+        assertEquals(0, counter.reps)
+
+        // Bottom bounce (1.0 -> 0.55 -> 1.0 -> 0.0) -> strictly 1 rep
+        for (i in 1..10) {
+            val p = syntheticLungePose(depth = i / 10.0)
+            counter.observe(msToNs(tMs), p.image, p.world); tMs += 50L
+        }
+        for (i in 9 downTo 5) {
+            val p = syntheticLungePose(depth = i / 10.0)
+            counter.observe(msToNs(tMs), p.image, p.world); tMs += 50L
+        }
+        for (i in 6..10) {
+            val p = syntheticLungePose(depth = i / 10.0)
+            counter.observe(msToNs(tMs), p.image, p.world); tMs += 50L
+        }
+        for (i in 9 downTo 0) {
+            val p = syntheticLungePose(depth = i / 10.0)
+            counter.observe(msToNs(tMs), p.image, p.world); tMs += 50L
+        }
+        assertEquals(1, counter.reps)
+    }
+
+    @Test
+    fun lungeAutoEndsOnWalkingOffStanceAndLeavingFrame() {
+        // 1) Walk off stance after completing reps -> POSTURE_EXIT
+        val stanceCounter = assertNotNull(CameraBodyweightRepCounter.forExercise("reverse_lunge"))
+        val stanceGate = SetEndGate()
+        var tMs = 0L
+        repeat(16) {
+            val p = syntheticLungePose(depth = 0.0)
+            stanceCounter.observe(msToNs(tMs), p.image, p.world); tMs += 50L
+        }
+        repeat(2) {
+            for (i in 1..10) {
+                val p = syntheticLungePose(depth = i / 10.0)
+                stanceCounter.observe(msToNs(tMs), p.image, p.world); tMs += 50L
+            }
+            for (i in 9 downTo 0) {
+                val p = syntheticLungePose(depth = i / 10.0)
+                stanceCounter.observe(msToNs(tMs), p.image, p.world).repEvent?.let { stanceGate.rep(it.endTimestampNs) }
+                tMs += 50L
+            }
+        }
+        assertEquals(2, stanceCounter.reps)
+
+        repeat(28) {
+            val p = syntheticLungePose(depth = 0.0, xShift = 0.24)
+            stanceCounter.observe(msToNs(tMs), p.image, p.world); tMs += 50L
+        }
+        assertEquals(CameraBodyweightPhase.AUTO_ENDED, stanceCounter.phase)
+        assertEquals(CameraAutoEndReason.POSTURE_EXIT, stanceCounter.autoEndReason)
+        assertEquals(CameraSetEndReason.POSTURE_EXIT, stanceCounter.evaluateSetEnd(stanceGate, msToNs(tMs)).reason)
+
+        // 2) Walk out of frame -> OUT_OF_FRAME
+        val oobCounter = assertNotNull(CameraBodyweightRepCounter.forExercise("bodyweight_lunge"))
+        val oobGate = SetEndGate()
+        tMs = 0L
+        repeat(16) {
+            val p = syntheticLungePose(depth = 0.0)
+            oobCounter.observe(msToNs(tMs), p.image, p.world); tMs += 50L
+        }
+        for (i in 1..10) {
+            val p = syntheticLungePose(depth = i / 10.0)
+            oobCounter.observe(msToNs(tMs), p.image, p.world); tMs += 50L
+        }
+        for (i in 9 downTo 0) {
+            val p = syntheticLungePose(depth = i / 10.0)
+            oobCounter.observe(msToNs(tMs), p.image, p.world).repEvent?.let { oobGate.rep(it.endTimestampNs) }
+            tMs += 50L
+        }
+        assertEquals(1, oobCounter.reps)
+
+        repeat(52) {
+            oobCounter.observe(msToNs(tMs), null, null, peopleCount = 0); tMs += 50L
+        }
+        assertEquals(CameraBodyweightPhase.AUTO_ENDED, oobCounter.phase)
+        assertEquals(CameraAutoEndReason.OUT_OF_FRAME, oobCounter.autoEndReason)
+        assertEquals(CameraSetEndReason.OUT_OF_FRAME, oobCounter.evaluateSetEnd(oobGate, msToNs(tMs)).reason)
+    }
+
+    // -------------------------------------------------------------------------
+    // 12. Crunch / Sit-up / Decline Sit-up (side + 45° oblique + guards + auto-end)
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun crunchSitUpAndDeclineSitUpCountCleanRepsInSideAndObliqueViews() {
+        data class CrunchCase(
+            val exerciseId: String,
+            val yawDeg: Double,
+            val fullSitUp: Boolean,
+            val benchDeclineDeg: Double = 0.0,
+        )
+        val cases = listOf(
+            CrunchCase("crunch", 90.0, fullSitUp = false),
+            CrunchCase("crunch", 45.0, fullSitUp = false),
+            CrunchCase("sit_up", 90.0, fullSitUp = true),
+            CrunchCase("sit_up", 45.0, fullSitUp = true),
+            CrunchCase("decline_sit_up", 45.0, fullSitUp = true, benchDeclineDeg = 20.0),
+        )
+        for (tc in cases) {
+            val counter = assertNotNull(CameraBodyweightRepCounter.forExercise(tc.exerciseId))
+            var tMs = 0L
+            val events = mutableListOf<RepEvent>()
+            fun feed(depth: Double) {
+                val pose = syntheticCrunchPose(
+                    depth = depth,
+                    fullSitUp = tc.fullSitUp,
+                    benchDeclineDeg = tc.benchDeclineDeg,
+                    yawDeg = tc.yawDeg,
+                )
+                counter.observe(msToNs(tMs), pose.image, pose.world).repEvent?.let { events += it }
+                tMs += 50L
+            }
+
+            repeat(16) { feed(0.0) }
+            assertTrue(counter.snapshot(msToNs(tMs)).ready, "${tc.exerciseId} yaw=${tc.yawDeg} should arm supine")
+
+            repeat(4) {
+                for (i in 1..10) feed(i / 10.0)
+                for (i in 9 downTo 0) feed(i / 10.0)
+                repeat(2) { feed(0.0) }
+            }
+
+            assertEquals(4, counter.reps, "${tc.exerciseId} yaw=${tc.yawDeg} rep count")
+            assertEquals(4, events.size)
+            events.forEachIndexed { idx, ev ->
+                assertEquals(idx + 1, ev.repIndex)
+                assertTrue((ev.concentricMs ?: 0L) >= 200L, "${tc.exerciseId} concentric=${ev.concentricMs}")
+                assertTrue((ev.eccentricMs ?: 0L) >= 200L, "${tc.exerciseId} eccentric=${ev.eccentricMs}")
+                assertTrue(ev.amplitude >= 24.0, "${tc.exerciseId} amplitude=${ev.amplitude}")
+            }
+        }
+    }
+
+    @Test
+    fun crunchRejectsStandingPronePlankKneeTuckPartialRepsAndPeakBounces() {
+        val counter = assertNotNull(CameraBodyweightRepCounter.forExercise("crunch"))
+        var tMs = 0L
+
+        // 1) Standing upright & squatting must NEVER arm crunch counter
+        repeat(18) { i ->
+            val pose = syntheticSquatPose(depth = (i % 6) / 6.0)
+            counter.observe(msToNs(tMs), pose.image, pose.world); tMs += 50L
+        }
+        assertFalse(counter.snapshot(msToNs(tMs)).ready, "standing/squatting must not arm crunch")
+
+        // 2) Prone push-up (flat, incline, decline) must NEVER arm crunch counter
+        for (tilt in listOf(85.0, 45.0, 110.0)) {
+            repeat(18) { i ->
+                val pose = syntheticPushUpPose(depth = (i % 6) / 6.0, torsoTiltDeg = tilt)
+                counter.observe(msToNs(tMs), pose.image, pose.world); tMs += 50L
+            }
+        }
+        assertFalse(counter.snapshot(msToNs(tMs)).ready, "prone push-up must not arm crunch")
+        assertEquals(0, counter.reps)
+
+        // 3) Lie supine with knees bent -> arms cleanly
+        repeat(16) {
+            val pose = syntheticCrunchPose(depth = 0.0)
+            counter.observe(msToNs(tMs), pose.image, pose.world); tMs += 50L
+        }
+        assertTrue(counter.snapshot(msToNs(tMs)).ready)
+
+        // 4) Knee tuck only (shoulders stay on floor, torsoTilt flat) -> 0 reps
+        repeat(2) {
+            for (i in 1..10) {
+                val pose = syntheticCrunchPose(depth = i / 10.0, kneeTuckOnly = true)
+                counter.observe(msToNs(tMs), pose.image, pose.world); tMs += 50L
+            }
+            for (i in 9 downTo 0) {
+                val pose = syntheticCrunchPose(depth = i / 10.0, kneeTuckOnly = true)
+                counter.observe(msToNs(tMs), pose.image, pose.world); tMs += 50L
+            }
+        }
+        assertEquals(0, counter.reps, "knee tuck without shoulder rise must not count")
+
+        // 5) Shallow shoulder twitch (depth 0.30) -> 0 reps
+        for (i in 1..3) {
+            val pose = syntheticCrunchPose(depth = i * 0.1)
+            counter.observe(msToNs(tMs), pose.image, pose.world); tMs += 50L
+        }
+        for (i in 2 downTo 0) {
+            val pose = syntheticCrunchPose(depth = i * 0.1)
+            counter.observe(msToNs(tMs), pose.image, pose.world); tMs += 50L
+        }
+        assertEquals(0, counter.reps)
+
+        // 6) Peak bounce (1.0 -> 0.55 -> 1.0 -> 0.0) -> strictly 1 rep
+        for (i in 1..10) {
+            val pose = syntheticCrunchPose(depth = i / 10.0)
+            counter.observe(msToNs(tMs), pose.image, pose.world); tMs += 50L
+        }
+        for (i in 9 downTo 5) {
+            val pose = syntheticCrunchPose(depth = i / 10.0)
+            counter.observe(msToNs(tMs), pose.image, pose.world); tMs += 50L
+        }
+        for (i in 6..10) {
+            val pose = syntheticCrunchPose(depth = i / 10.0)
+            counter.observe(msToNs(tMs), pose.image, pose.world); tMs += 50L
+        }
+        for (i in 9 downTo 0) {
+            val pose = syntheticCrunchPose(depth = i / 10.0)
+            counter.observe(msToNs(tMs), pose.image, pose.world); tMs += 50L
+        }
+        assertEquals(1, counter.reps)
+    }
+
+    @Test
+    fun standingUpRollingProneOrLeavingFrameAfterCrunchesTriggersAutoEndWithoutPhantomRep() {
+        // 1) Stand up after sit-ups (transitioning through sitting up -> standing) -> POSTURE_EXIT, no phantom rep
+        val sitUp = assertNotNull(CameraBodyweightRepCounter.forExercise("sit_up"))
+        val gate = SetEndGate()
+        var tMs = 0L
+        fun feed(pose: SyntheticPose) {
+            sitUp.observe(msToNs(tMs), pose.image, pose.world).repEvent?.let { gate.rep(it.endTimestampNs) }
+            tMs += 50L
+        }
+
+        repeat(16) { feed(syntheticCrunchPose(depth = 0.0, fullSitUp = true)) }
+        // Standing up BEFORE completing rep 1 must NOT auto-end the set
+        repeat(28) { feed(syntheticStandingPose()) }
+        assertNotEquals(CameraBodyweightPhase.AUTO_ENDED, sitUp.phase)
+        assertNull(sitUp.autoEndReason)
+
+        // Return to supine and complete 3 clean sit-ups
+        repeat(6) { feed(syntheticCrunchPose(depth = 0.0, fullSitUp = true)) }
+        repeat(3) {
+            for (i in 1..10) feed(syntheticCrunchPose(depth = i / 10.0, fullSitUp = true))
+            for (i in 9 downTo 0) feed(syntheticCrunchPose(depth = i / 10.0, fullSitUp = true))
+            repeat(2) { feed(syntheticCrunchPose(depth = 0.0, fullSitUp = true)) }
+        }
+        assertEquals(3, sitUp.reps)
+
+        // User sits up to get off the mat, then stands upright for 1.4 s
+        for (i in 1..10) feed(syntheticCrunchPose(depth = i / 10.0, fullSitUp = true))
+        repeat(28) { feed(syntheticStandingPose()) }
+
+        assertEquals(3, sitUp.reps, "standing up after sit-ups must not add a phantom rep")
+        assertEquals(CameraBodyweightPhase.AUTO_ENDED, sitUp.phase)
+        assertEquals(CameraAutoEndReason.POSTURE_EXIT, sitUp.autoEndReason)
+        val decision = sitUp.evaluateSetEnd(gate, msToNs(tMs), targetReps = 10)
+        assertTrue(decision.shouldEnd)
+        assertEquals(CameraSetEndReason.POSTURE_EXIT, decision.reason)
+
+        // 2) Roll onto stomach (prone plank) after crunches -> POSTURE_EXIT
+        val crunchProne = assertNotNull(CameraBodyweightRepCounter.forExercise("crunch"))
+        val proneGate = SetEndGate()
+        tMs = 0L
+        repeat(16) {
+            val p = syntheticCrunchPose(depth = 0.0)
+            crunchProne.observe(msToNs(tMs), p.image, p.world); tMs += 50L
+        }
+        for (i in 1..10) {
+            val p = syntheticCrunchPose(depth = i / 10.0)
+            crunchProne.observe(msToNs(tMs), p.image, p.world); tMs += 50L
+        }
+        for (i in 9 downTo 0) {
+            val p = syntheticCrunchPose(depth = i / 10.0)
+            crunchProne.observe(msToNs(tMs), p.image, p.world).repEvent?.let { proneGate.rep(it.endTimestampNs) }
+            tMs += 50L
+        }
+        assertEquals(1, crunchProne.reps)
+        repeat(28) {
+            val p = syntheticPushUpPose(depth = 0.0, torsoTiltDeg = 85.0)
+            crunchProne.observe(msToNs(tMs), p.image, p.world); tMs += 50L
+        }
+        assertEquals(1, crunchProne.reps)
+        assertEquals(CameraBodyweightPhase.AUTO_ENDED, crunchProne.phase)
+        assertEquals(CameraAutoEndReason.POSTURE_EXIT, crunchProne.autoEndReason)
+        assertEquals(CameraSetEndReason.POSTURE_EXIT, crunchProne.evaluateSetEnd(proneGate, msToNs(tMs)).reason)
+
+        // 3) Walk out of frame after crunches -> OUT_OF_FRAME
+        val crunchOob = assertNotNull(CameraBodyweightRepCounter.forExercise("decline_sit_up"))
+        val oobGate = SetEndGate()
+        tMs = 0L
+        repeat(16) {
+            val p = syntheticCrunchPose(depth = 0.0, fullSitUp = true, benchDeclineDeg = 20.0)
+            crunchOob.observe(msToNs(tMs), p.image, p.world); tMs += 50L
+        }
+        for (i in 1..10) {
+            val p = syntheticCrunchPose(depth = i / 10.0, fullSitUp = true, benchDeclineDeg = 20.0)
+            crunchOob.observe(msToNs(tMs), p.image, p.world); tMs += 50L
+        }
+        for (i in 9 downTo 0) {
+            val p = syntheticCrunchPose(depth = i / 10.0, fullSitUp = true, benchDeclineDeg = 20.0)
+            crunchOob.observe(msToNs(tMs), p.image, p.world).repEvent?.let { oobGate.rep(it.endTimestampNs) }
+            tMs += 50L
+        }
+        assertEquals(1, crunchOob.reps)
+        repeat(52) {
+            crunchOob.observe(msToNs(tMs), null, null, peopleCount = 0); tMs += 50L
+        }
+        assertEquals(CameraBodyweightPhase.AUTO_ENDED, crunchOob.phase)
+        assertEquals(CameraAutoEndReason.OUT_OF_FRAME, crunchOob.autoEndReason)
+        assertEquals(CameraSetEndReason.OUT_OF_FRAME, crunchOob.evaluateSetEnd(oobGate, msToNs(tMs)).reason)
+    }
+
+    // -------------------------------------------------------------------------
     // Biomechanical synthetic MediaPipe pose builders (y increases downward)
     // -------------------------------------------------------------------------
 
@@ -966,6 +1477,224 @@ class CameraBodyweightRepCounterTest {
             image[23 + side] = CameraLandmark(x, 0.48, 0.0, 0.95, 0.95)
             image[25 + side] = CameraLandmark(x, 0.68, 0.0, 0.95, 0.95)
             image[27 + side] = CameraLandmark(x, 0.88, 0.0, 0.95, 0.95)
+        }
+        return SyntheticPose(image, world)
+    }
+
+    /**
+     * Generates a physically consistent lunge / split-squat pose in normalized image space and 3D world space.
+     * [depth] = 0.0 is standing top; [depth] = 1.0 is deep lunge (~90° front knee, hip drops vertically).
+     * [frontSide] selects which leg is stepping/working so alternating Left/Right sequences can be tested.
+     */
+    private fun syntheticLungePose(
+        depth: Double,
+        frontSide: CameraBodySide = CameraBodySide.LEFT,
+        yawDeg: Double = 90.0,
+        leftConf: Double = 0.95,
+        rightConf: Double = 0.95,
+        xShift: Double = 0.0,
+        rearFootElevated: Boolean = false,
+        lateralMode: Boolean = false,
+        standingKneeKickOnly: Boolean = false,
+    ): SyntheticPose {
+        val d = depth.coerceIn(0.0, 1.15)
+        val torsoLen = 0.48
+        val thighLen = 0.44
+        val shankLen = 0.44
+
+        val torsoTiltDeg = if (standingKneeKickOnly) 6.0 else 6.0 + d * 12.0
+        val torsoRad = Math.toRadians(torsoTiltDeg)
+        val shX = torsoLen * sin(torsoRad)
+        val shY = -torsoLen * cos(torsoRad)
+
+        val rotRad = Math.toRadians(90.0 - yawDeg)
+        fun rot(x: Double, y: Double, z: Double): Triple<Double, Double, Double> {
+            val rx = x * cos(rotRad) + z * sin(rotRad)
+            val rz = -x * sin(rotRad) + z * cos(rotRad)
+            return Triple(rx, y, rz)
+        }
+
+        val world = MutableList(33) { CameraLandmark(0.0, 0.0, 0.0, 0.95, 0.95) }
+        val image = MutableList(33) { CameraLandmark(0.5, 0.5, 0.0, 0.95, 0.95) }
+
+        val ankleFloorImgY = 0.88
+        val standingHipImgY = 0.46
+        val hipDrop = if (standingKneeKickOnly) 0.0 else d * 0.19
+        val hipImgY = standingHipImgY + hipDrop
+        val shoulderImgY = (hipImgY - 0.24 * cos(torsoRad)).coerceIn(0.05, hipImgY - 0.04)
+
+        for (sideIdx in 0..1) {
+            val side = if (sideIdx == 0) CameraBodySide.LEFT else CameraBodySide.RIGHT
+            val isFront = side == frontSide
+            val zOff = if (sideIdx == 0) 0.14 else -0.14
+            val conf = if (sideIdx == 0) leftConf else rightConf
+            val sIdx = 11 + sideIdx
+            val hIdx = 23 + sideIdx
+            val kIdx = 25 + sideIdx
+            val aIdx = 27 + sideIdx
+
+            val kneeX: Double
+            val kneeY: Double
+            val ankleX: Double
+            val ankleY: Double
+            if (isFront) {
+                if (standingKneeKickOnly) {
+                    val thighRad = Math.toRadians(5.0)
+                    kneeX = thighLen * sin(thighRad)
+                    kneeY = thighLen * cos(thighRad)
+                    val shankBackRad = Math.toRadians(5.0 + d * 85.0)
+                    ankleX = kneeX - shankLen * sin(shankBackRad)
+                    ankleY = kneeY + shankLen * cos(shankBackRad)
+                } else {
+                    val thighFwdRad = Math.toRadians(3.0 + d * 77.0)
+                    kneeX = thighLen * sin(thighFwdRad)
+                    kneeY = thighLen * cos(thighFwdRad)
+                    val shankBackRad = Math.toRadians(3.0 + d * 10.0)
+                    ankleX = kneeX - shankLen * sin(shankBackRad)
+                    ankleY = kneeY + shankLen * cos(shankBackRad)
+                }
+            } else {
+                when {
+                    lateralMode -> {
+                        val thighRad = Math.toRadians(-4.0 - d * 14.0)
+                        kneeX = thighLen * sin(thighRad)
+                        kneeY = thighLen * cos(thighRad)
+                        val shankRad = Math.toRadians(-2.0 - d * 14.0)
+                        ankleX = kneeX + shankLen * sin(shankRad)
+                        ankleY = kneeY + shankLen * cos(shankRad)
+                    }
+                    rearFootElevated -> {
+                        // Bulgarian split squat: rear foot elevated on bench, knee starts ~135° at top -> ~92° at bottom
+                        val thighBackRad = Math.toRadians(-16.0 - d * 10.0)
+                        kneeX = thighLen * sin(thighBackRad)
+                        kneeY = thighLen * cos(thighBackRad)
+                        val shankBackRad = Math.toRadians(61.0 + d * 37.0)
+                        ankleX = kneeX - shankLen * sin(shankBackRad)
+                        ankleY = kneeY + shankLen * cos(shankBackRad)
+                    }
+                    else -> {
+                        // Standard/reverse lunge rear leg: thigh stays near vertical while shin goes ~horizontal (~95° knee)
+                        val thighBackRad = Math.toRadians(-3.0 - d * 4.0)
+                        kneeX = thighLen * sin(thighBackRad)
+                        kneeY = thighLen * cos(thighBackRad)
+                        val shankBackRad = Math.toRadians(3.0 + d * 89.0)
+                        ankleX = kneeX - shankLen * sin(shankBackRad)
+                        ankleY = kneeY + shankLen * cos(shankBackRad)
+                    }
+                }
+            }
+
+            fun setWorld(idx: Int, x: Double, y: Double, z: Double) {
+                val (rx, ry, rz) = rot(x, y, z)
+                world[idx] = CameraLandmark(rx, ry, rz, conf, conf)
+            }
+            setWorld(sIdx, shX, shY, zOff)
+            setWorld(hIdx, 0.0, 0.0, zOff)
+            setWorld(kIdx, kneeX, kneeY, zOff)
+            setWorld(aIdx, ankleX, ankleY, zOff)
+
+            val sideXOff = if (sideIdx == 0) 0.02 else -0.02
+            val baseX = (0.48 + xShift + sideXOff).coerceIn(0.08, 0.92)
+            val kneeImgX = if (isFront) baseX + 0.10 * d else baseX - 0.10 * d
+            val ankleImgX = if (isFront) baseX + 0.10 * d else baseX - 0.18 * d
+            val kneeImgY = if (isFront) {
+                (hipImgY + 0.21 * cos(Math.toRadians(if (standingKneeKickOnly) 5.0 else 3.0 + d * 60.0))).coerceIn(hipImgY + 0.03, 0.84)
+            } else {
+                (hipImgY + 0.20).coerceIn(hipImgY + 0.03, 0.85)
+            }
+            val ankleImgY = when {
+                !isFront && rearFootElevated -> 0.72
+                isFront && standingKneeKickOnly -> (ankleFloorImgY - 0.15 * d).coerceAtLeast(kneeImgY + 0.04)
+                else -> ankleFloorImgY
+            }
+
+            image[sIdx] = CameraLandmark((baseX + 0.04 * sin(torsoRad)).coerceIn(0.05, 0.95), shoulderImgY, 0.0, conf, conf)
+            image[hIdx] = CameraLandmark(baseX, hipImgY, 0.0, conf, conf)
+            image[kIdx] = CameraLandmark(kneeImgX.coerceIn(0.05, 0.95), kneeImgY, 0.0, conf, conf)
+            image[aIdx] = CameraLandmark(ankleImgX.coerceIn(0.05, 0.95), ankleImgY, 0.0, conf, conf)
+        }
+        return SyntheticPose(image, world)
+    }
+
+    /**
+     * Generates a physically consistent supine crunch / sit-up / decline sit-up pose.
+     * [depth] = 0.0 is lying supine with knees bent; [depth] = 1.0 is peak crunch (~34° torso rise)
+     * or full sit-up (~62° torso rise).
+     */
+    private fun syntheticCrunchPose(
+        depth: Double,
+        fullSitUp: Boolean = false,
+        benchDeclineDeg: Double = 0.0,
+        yawDeg: Double = 90.0,
+        leftConf: Double = 0.95,
+        rightConf: Double = 0.95,
+        xShift: Double = 0.0,
+        kneeTuckOnly: Boolean = false,
+    ): SyntheticPose {
+        val d = depth.coerceIn(0.0, 1.15)
+        val torsoLen = 0.48
+        val thighLen = 0.44
+        val shankLen = 0.44
+
+        val startTorsoTiltDeg = 86.0 + benchDeclineDeg
+        val riseDeg = if (kneeTuckOnly) 0.0 else d * (if (fullSitUp) 62.0 else 34.0)
+        val torsoTiltDeg = (startTorsoTiltDeg - riseDeg).coerceIn(15.0, 132.0)
+        val torsoRad = Math.toRadians(torsoTiltDeg)
+
+        val shX = -torsoLen * sin(torsoRad)
+        val shY = -torsoLen * cos(torsoRad)
+
+        val thighElevDeg = 46.0 + (if (kneeTuckOnly) d * 35.0 else 0.0)
+        val thighRad = Math.toRadians(thighElevDeg)
+        val kneeX = thighLen * cos(thighRad)
+        val kneeY = -thighLen * sin(thighRad)
+
+        val shankDownRad = Math.toRadians(46.0)
+        val ankleX = kneeX + shankLen * cos(shankDownRad)
+        val ankleY = kneeY + shankLen * sin(shankDownRad)
+
+        val rotRad = Math.toRadians(90.0 - yawDeg)
+        fun rot(x: Double, y: Double, z: Double): Triple<Double, Double, Double> {
+            val rx = x * cos(rotRad) + z * sin(rotRad)
+            val rz = -x * sin(rotRad) + z * cos(rotRad)
+            return Triple(rx, y, rz)
+        }
+
+        val world = MutableList(33) { CameraLandmark(0.0, 0.0, 0.0, 0.95, 0.95) }
+        val image = MutableList(33) { CameraLandmark(0.5, 0.5, 0.0, 0.95, 0.95) }
+
+        val hipImgY = if (benchDeclineDeg > 0.0) 0.72 else 0.80
+        val kneeImgY = hipImgY - 0.22
+        val ankleImgY = hipImgY
+        val shoulderImgY = (hipImgY - 0.28 * cos(torsoRad)).coerceIn(0.08, 0.92)
+
+        for (sideIdx in 0..1) {
+            val zOff = if (sideIdx == 0) 0.14 else -0.14
+            val conf = if (sideIdx == 0) leftConf else rightConf
+            val sIdx = 11 + sideIdx
+            val hIdx = 23 + sideIdx
+            val kIdx = 25 + sideIdx
+            val aIdx = 27 + sideIdx
+
+            fun setWorld(idx: Int, x: Double, y: Double, z: Double) {
+                val (rx, ry, rz) = rot(x, y, z)
+                world[idx] = CameraLandmark(rx, ry, rz, conf, conf)
+            }
+            setWorld(sIdx, shX, shY, zOff)
+            setWorld(hIdx, 0.0, 0.0, zOff)
+            setWorld(kIdx, kneeX, kneeY, zOff)
+            setWorld(aIdx, ankleX, ankleY, zOff)
+
+            val sideXOff = if (sideIdx == 0) 0.015 else -0.015
+            val hipImgX = (0.50 + xShift + sideXOff).coerceIn(0.15, 0.85)
+            val shoulderImgX = (hipImgX - 0.24 * sin(torsoRad)).coerceIn(0.05, 0.95)
+            val kneeImgX = (hipImgX + 0.16 * cos(thighRad)).coerceIn(0.05, 0.95)
+            val ankleImgX = (hipImgX + 0.30).coerceIn(0.05, 0.95)
+
+            image[sIdx] = CameraLandmark(shoulderImgX, shoulderImgY, 0.0, conf, conf)
+            image[hIdx] = CameraLandmark(hipImgX, hipImgY, 0.0, conf, conf)
+            image[kIdx] = CameraLandmark(kneeImgX, kneeImgY, 0.0, conf, conf)
+            image[aIdx] = CameraLandmark(ankleImgX, ankleImgY, 0.0, conf, conf)
         }
         return SyntheticPose(image, world)
     }

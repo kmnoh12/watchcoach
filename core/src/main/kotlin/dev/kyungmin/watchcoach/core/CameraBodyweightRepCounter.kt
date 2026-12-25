@@ -10,6 +10,8 @@ import kotlin.math.min
 enum class CameraBodyweightMode {
     PUSH_UP,
     SQUAT,
+    LUNGE,
+    CRUNCH,
 }
 
 /** Supported beta exercise IDs mapped to their camera counting mode. */
@@ -22,7 +24,16 @@ enum class CameraBodyweightVariant(
     DECLINE_PUSH_UP("decline_push_up", CameraBodyweightMode.PUSH_UP),
     DIAMOND_PUSH_UP("diamond_push_up", CameraBodyweightMode.PUSH_UP),
     SQUAT("squat", CameraBodyweightMode.SQUAT),
-    BODYWEIGHT_SQUAT("bodyweight_squat", CameraBodyweightMode.SQUAT);
+    BODYWEIGHT_SQUAT("bodyweight_squat", CameraBodyweightMode.SQUAT),
+    LUNGE("lunge", CameraBodyweightMode.LUNGE),
+    BODYWEIGHT_LUNGE("bodyweight_lunge", CameraBodyweightMode.LUNGE),
+    REVERSE_LUNGE("reverse_lunge", CameraBodyweightMode.LUNGE),
+    BULGARIAN_SPLIT_SQUAT("bulgarian_split_squat", CameraBodyweightMode.LUNGE),
+    CURTSY_LUNGE("curtsy_lunge", CameraBodyweightMode.LUNGE),
+    LATERAL_LUNGE("lateral_lunge", CameraBodyweightMode.LUNGE),
+    CRUNCH("crunch", CameraBodyweightMode.CRUNCH),
+    SIT_UP("sit_up", CameraBodyweightMode.CRUNCH),
+    DECLINE_SIT_UP("decline_sit_up", CameraBodyweightMode.CRUNCH);
 
     companion object {
         private val byId = entries.associateBy { it.exerciseId }
@@ -119,6 +130,27 @@ data class CameraBodyweightConfig(
     val squatBottomHeightRatioMax: Double = 0.65,
     val squatTopHeightRatioMin: Double = 0.80,
     val squatMaxStandingTorsoTiltDeg: Double = 38.0,
+    // Lunge angle & hip-to-floor height ratio gates
+    val lungeTopKneeMinDeg: Double = 150.0,
+    val lungeTopHipMinDeg: Double = 145.0,
+    val lungeDescentStartKneeDeg: Double = 140.0,
+    val lungeBottomKneeMaxDeg: Double = 120.0,
+    val lungeMinKneeExcursionDeg: Double = 28.0,
+    val lungeBottomHeightRatioMax: Double = 0.78,
+    val lungeTopHeightRatioMin: Double = 0.84,
+    val lungeMaxStandingTorsoTiltDeg: Double = 35.0,
+    val lungeStanceExitDrift: Double = 0.18,
+    // Crunch / sit-up supine angle & shoulder-to-knee rise ratio gates
+    val crunchMinHipExcursionDeg: Double = 20.0,
+    val crunchMinTorsoRiseDeg: Double = 18.0,
+    val crunchBottomHeightRatioMax: Double = 0.78,
+    val sitUpMinHipExcursionDeg: Double = 32.0,
+    val sitUpMinTorsoRiseDeg: Double = 30.0,
+    val sitUpBottomHeightRatioMax: Double = 0.65,
+    val crunchTopHeightRatioMin: Double = 0.86,
+    val crunchTopReturnToleranceDeg: Double = 10.0,
+    val crunchMaxStartKneeDeg: Double = 148.0,
+    val crunchMatExitDrift: Double = 0.22,
 ) {
     init {
         require(minJointConfidence in 0.0..1.0)
@@ -129,6 +161,10 @@ data class CameraBodyweightConfig(
         require(pushUpBottomHeightRatioMax < pushUpTopHeightRatioMin)
         require(squatBottomKneeMaxDeg < squatDescentStartKneeDeg && squatDescentStartKneeDeg < squatTopKneeMinDeg)
         require(squatBottomHeightRatioMax < squatTopHeightRatioMin)
+        require(lungeBottomKneeMaxDeg < lungeDescentStartKneeDeg && lungeDescentStartKneeDeg < lungeTopKneeMinDeg)
+        require(lungeBottomHeightRatioMax < lungeTopHeightRatioMin)
+        require(crunchBottomHeightRatioMax < crunchTopHeightRatioMin && sitUpBottomHeightRatioMax < crunchTopHeightRatioMin)
+        require(crunchMinHipExcursionDeg > crunchTopReturnToleranceDeg && sitUpMinHipExcursionDeg > crunchTopReturnToleranceDeg)
     }
 }
 
@@ -161,7 +197,8 @@ data class CameraBodyweightStep(
 )
 
 /**
- * Watch-free phone-camera bodyweight repetition counter (beta: push-up variants + bodyweight squat).
+ * Watch-free phone-camera bodyweight repetition counter
+ * (beta: push-up variants, bodyweight squat, lunge/split-squat variants, and supine crunch/sit-up variants).
  *
  * Completely independent from the watch IMU engine ([ProfiledMotionRepDetector]) and reuses the
  * MediaPipe Pose Landmarker 33-joint data model ([CameraLandmark], [CameraPoseFrame]) already used
@@ -170,15 +207,15 @@ data class CameraBodyweightStep(
  * Key properties:
  * - Works in both side (90°) and oblique (45°) camera angles using 3D world-landmark joint angles
  *   plus normalized vertical relative-height ratios (shoulder-to-wrist for push-ups; hip-to-knee
- *   for squats).
+ *   for squats; hip-to-floor-ankle for lunges; shoulder-to-knee rise for crunches/sit-ups).
  * - Automatically picks the side (left/right) with higher joint visibility, with hysteresis against
- *   mid-rep side flip-flopping.
+ *   mid-rep side flip-flopping, and uses bilateral knee/hip aggregation for alternating lunges.
  * - Requires a steady start-pose hold before arming so walking into frame or adjusting the phone
  *   does not generate false counts.
  * - Applies median-of-3 smoothing and wide top/bottom hysteresis to block jitter and partial-bounce
  *   double counts.
- * - Detects post-set posture exit (e.g. standing up after push-ups, walking off stance after squats)
- *   and out-of-frame departure, and exposes state compatible with [SetEndGate].
+ * - Detects post-set posture exit (e.g. standing up after push-ups or crunches, walking off stance
+ *   after squats/lunges) and out-of-frame departure, and exposes state compatible with [SetEndGate].
  */
 class CameraBodyweightRepCounter(
     val variant: CameraBodyweightVariant,
@@ -225,8 +262,8 @@ class CameraBodyweightRepCounter(
     // Baselines anchored at stabilized start pose (and gently refreshed at clean rest)
     private var leftBaselineSpan: Double? = null
     private var rightBaselineSpan: Double? = null
-    private var topPrimaryAngleBaseline: Double = if (mode == CameraBodyweightMode.PUSH_UP) 165.0 else 170.0
-    private var topSecondaryAngleBaseline: Double = 170.0
+    private var topPrimaryAngleBaseline: Double = defaultTopPrimaryAngle()
+    private var topSecondaryAngleBaseline: Double = defaultTopSecondaryAngle()
     private var stanceAnchorX: Double? = null
     private var stanceAnchorY: Double? = null
 
@@ -280,8 +317,8 @@ class CameraBodyweightRepCounter(
         resetStabilization()
         leftBaselineSpan = null
         rightBaselineSpan = null
-        topPrimaryAngleBaseline = if (mode == CameraBodyweightMode.PUSH_UP) 165.0 else 170.0
-        topSecondaryAngleBaseline = 170.0
+        topPrimaryAngleBaseline = defaultTopPrimaryAngle()
+        topSecondaryAngleBaseline = defaultTopSecondaryAngle()
         stanceAnchorX = null
         stanceAnchorY = null
         clearSmoothing()
@@ -372,7 +409,10 @@ class CameraBodyweightRepCounter(
         activeSide = chosen.side
         lastSideConfidence = chosen.averageConfidence
 
-        if (recoveryAfterDropout || sideChanged) {
+        val bilateralLunge = mode == CameraBodyweightMode.LUNGE && leftObs != null && rightObs != null
+        val effectiveObs = resolveEffectiveObservation(chosen, leftObs, rightObs)
+
+        if (recoveryAfterDropout || (sideChanged && !bilateralLunge)) {
             clearSmoothing()
             prevSmoothedPrimaryAngle = null
             prevSmoothedTimestampNs = null
@@ -383,17 +423,17 @@ class CameraBodyweightRepCounter(
             }
         }
 
-        val baselineSpan = resolveBaselineSpan(chosen.side, leftObs, rightObs)
+        val baselineSpan = resolveBaselineSpan(effectiveObs, leftObs, rightObs)
         val rawHeightRatio = if (baselineSpan != null && baselineSpan > 1e-6) {
-            chosen.verticalSpan / baselineSpan
+            effectiveObs.verticalSpan / baselineSpan
         } else {
             1.0
         }
 
-        val primaryAngle = pushMedian(primaryAngleWindow, chosen.primaryAngleDeg)
-        val secondaryAngle = chosen.secondaryAngleDeg?.let { pushMedian(secondaryAngleWindow, it) }
+        val primaryAngle = pushMedian(primaryAngleWindow, effectiveObs.primaryAngleDeg)
+        val secondaryAngle = effectiveObs.secondaryAngleDeg?.let { pushMedian(secondaryAngleWindow, it) }
         val heightRatio = pushMedian(heightRatioWindow, rawHeightRatio)
-        val torsoTilt = pushMedian(torsoTiltWindow, chosen.torsoTiltDeg)
+        val torsoTilt = pushMedian(torsoTiltWindow, effectiveObs.torsoTiltDeg)
 
         lastPrimaryAngle = primaryAngle
         lastSecondaryAngle = secondaryAngle
@@ -401,11 +441,11 @@ class CameraBodyweightRepCounter(
         lastTorsoTilt = torsoTilt
 
         if (!readyArmed) {
-            return processStabilization(timestampNs, chosen, leftObs, rightObs, primaryAngle, secondaryAngle, torsoTilt)
+            return processStabilization(timestampNs, effectiveObs, leftObs, rightObs, primaryAngle, secondaryAngle, torsoTilt)
         }
 
         // Already armed: check whether the user has exited the exercise posture after completing at least 1 rep.
-        if (reps > 0 && isPostureExited(chosen, primaryAngle, secondaryAngle, torsoTilt)) {
+        if (reps > 0 && isPostureExited(effectiveObs, primaryAngle, secondaryAngle, torsoTilt)) {
             val since = postureExitSinceNs ?: timestampNs.also { postureExitSinceNs = it }
             val exitHeldMs = (timestampNs - since) / NS_PER_MS
             if (exitHeldMs >= POSTURE_EXIT_CANCEL_REP_MS) {
@@ -422,7 +462,7 @@ class CameraBodyweightRepCounter(
         }
 
         // Guard against completely invalid posture while armed (e.g., before rep 1 or brief awkward pose).
-        if (!isWorkingPosturePlausible(chosen, secondaryAngle, torsoTilt)) {
+        if (!isWorkingPosturePlausible(effectiveObs, secondaryAngle, torsoTilt)) {
             if (repStartNs != null) awaitingTopReturn = true
             clearActiveRep()
             phase = CameraBodyweightPhase.READY
@@ -449,7 +489,8 @@ class CameraBodyweightRepCounter(
             secondaryAngle = secondaryAngle,
             heightRatio = heightRatio,
             angularSpeedDegPerSec = angularSpeed,
-            confidence = chosen.averageConfidence,
+            confidence = effectiveObs.averageConfidence,
+            effectiveObs = effectiveObs,
             leftObs = leftObs,
             rightObs = rightObs,
         )
@@ -607,8 +648,15 @@ class CameraBodyweightRepCounter(
             }
         }
 
-        leftObs?.takeIf { it.verticalSpan >= config.minImageVerticalSpan }?.let { stabilizeLeftSpans.addLast(it.verticalSpan) }
-        rightObs?.takeIf { it.verticalSpan >= config.minImageVerticalSpan }?.let { stabilizeRightSpans.addLast(it.verticalSpan) }
+        if (mode == CameraBodyweightMode.LUNGE && leftObs != null && rightObs != null) {
+            if (chosen.verticalSpan >= config.minImageVerticalSpan) {
+                stabilizeLeftSpans.addLast(chosen.verticalSpan)
+                stabilizeRightSpans.addLast(chosen.verticalSpan)
+            }
+        } else {
+            leftObs?.takeIf { it.verticalSpan >= config.minImageVerticalSpan }?.let { stabilizeLeftSpans.addLast(it.verticalSpan) }
+            rightObs?.takeIf { it.verticalSpan >= config.minImageVerticalSpan }?.let { stabilizeRightSpans.addLast(it.verticalSpan) }
+        }
         stabilizePrimaryAngles.addLast(primaryAngle)
         secondaryAngle?.let { stabilizeSecondaryAngles.addLast(it) }
 
@@ -641,6 +689,7 @@ class CameraBodyweightRepCounter(
         heightRatio: Double,
         angularSpeedDegPerSec: Double,
         confidence: Double,
+        effectiveObs: SideObservation,
         leftObs: SideObservation?,
         rightObs: SideObservation?,
     ): RepEvent? {
@@ -662,7 +711,7 @@ class CameraBodyweightRepCounter(
                     awaitingTopReturn = false
                     phase = CameraBodyweightPhase.READY
                     lastTopTimestampNs = timestampNs
-                    gentlyRefreshTopBaseline(primaryAngle, secondaryAngle, heightRatio, leftObs, rightObs)
+                    gentlyRefreshTopBaseline(primaryAngle, secondaryAngle, heightRatio, effectiveObs, leftObs, rightObs)
                 } else if (!awaitingTopReturn && departedTop) {
                     val startNs = lastTopTimestampNs?.takeIf { timestampNs - it <= config.maxFrameGapMs * NS_PER_MS }
                         ?: timestampNs
@@ -736,8 +785,8 @@ class CameraBodyweightRepCounter(
                             turnaroundTimestampNs = turnNs,
                             endTimestampNs = timestampNs,
                             durationMs = durationMs,
-                            concentricMs = ascentMs,
-                            eccentricMs = descentMs,
+                            concentricMs = if (mode == CameraBodyweightMode.CRUNCH) descentMs else ascentMs,
+                            eccentricMs = if (mode == CameraBodyweightMode.CRUNCH) ascentMs else descentMs,
                             amplitude = (topPrimaryAngleBaseline - repMinPrimaryAngle).coerceAtLeast(0.0),
                             peakAngularVelocity = repPeakAngularVelocity,
                             confidence = avgConf,
@@ -784,6 +833,17 @@ class CameraBodyweightRepCounter(
         repConfidenceSamples++
     }
 
+    private fun defaultTopPrimaryAngle(): Double = when (mode) {
+        CameraBodyweightMode.PUSH_UP -> 165.0
+        CameraBodyweightMode.SQUAT, CameraBodyweightMode.LUNGE -> 170.0
+        CameraBodyweightMode.CRUNCH -> if (variant == CameraBodyweightVariant.DECLINE_SIT_UP) 155.0 else 135.0
+    }
+
+    private fun defaultTopSecondaryAngle(): Double = when (mode) {
+        CameraBodyweightMode.CRUNCH -> if (variant == CameraBodyweightVariant.DECLINE_SIT_UP) 105.0 else 85.0
+        else -> 170.0
+    }
+
     private fun isAtTop(primaryAngle: Double, secondaryAngle: Double?, heightRatio: Double): Boolean = when (mode) {
         CameraBodyweightMode.PUSH_UP ->
             primaryAngle >= config.pushUpTopElbowMinDeg && heightRatio >= config.pushUpTopHeightRatioMin
@@ -791,6 +851,18 @@ class CameraBodyweightRepCounter(
             primaryAngle >= config.squatTopKneeMinDeg &&
                 (secondaryAngle == null || secondaryAngle >= config.squatTopHipMinDeg) &&
                 heightRatio >= config.squatTopHeightRatioMin
+        CameraBodyweightMode.LUNGE ->
+            primaryAngle >= config.lungeTopKneeMinDeg &&
+                heightRatio >= config.lungeTopHeightRatioMin
+        CameraBodyweightMode.CRUNCH -> {
+            val restHipDelta = topPrimaryAngleBaseline - primaryAngle
+            val restTorsoDelta = secondaryAngle?.let { topSecondaryAngleBaseline - it } ?: Double.POSITIVE_INFINITY
+            restHipDelta <= config.crunchTopReturnToleranceDeg &&
+                secondaryAngle != null &&
+                secondaryAngle >= crunchStartTiltRange().start &&
+                restTorsoDelta <= config.crunchTopReturnToleranceDeg + 2.0 &&
+                heightRatio >= config.crunchTopHeightRatioMin
+        }
     }
 
     private fun hasDepartedTop(primaryAngle: Double, heightRatio: Double): Boolean = when (mode) {
@@ -798,6 +870,11 @@ class CameraBodyweightRepCounter(
             primaryAngle <= config.pushUpDescentStartElbowDeg || heightRatio <= config.pushUpTopHeightRatioMin - 0.06
         CameraBodyweightMode.SQUAT ->
             primaryAngle <= config.squatDescentStartKneeDeg || heightRatio <= config.squatTopHeightRatioMin - 0.08
+        CameraBodyweightMode.LUNGE ->
+            primaryAngle <= config.lungeDescentStartKneeDeg || heightRatio <= config.lungeTopHeightRatioMin - 0.06
+        CameraBodyweightMode.CRUNCH ->
+            (topPrimaryAngleBaseline - primaryAngle) >= config.crunchTopReturnToleranceDeg + 2.0 ||
+                heightRatio <= config.crunchTopHeightRatioMin - 0.08
     }
 
     private fun isAtBottom(primaryAngle: Double, secondaryAngle: Double?, heightRatio: Double): Boolean = when (mode) {
@@ -808,6 +885,16 @@ class CameraBodyweightRepCounter(
             primaryAngle <= config.squatBottomKneeMaxDeg &&
                 (secondaryAngle != null && secondaryAngle <= config.squatBottomHipMaxDeg) &&
                 heightRatio <= config.squatBottomHeightRatioMax
+        CameraBodyweightMode.LUNGE ->
+            primaryAngle <= config.lungeBottomKneeMaxDeg &&
+                heightRatio <= config.lungeBottomHeightRatioMax
+        CameraBodyweightMode.CRUNCH -> {
+            val hipDrop = topPrimaryAngleBaseline - primaryAngle
+            val torsoRise = secondaryAngle?.let { topSecondaryAngleBaseline - it } ?: 0.0
+            hipDrop >= crunchMinHipExcursion() &&
+                torsoRise >= crunchMinTorsoRise() &&
+                heightRatio <= crunchBottomHeightRatioMax()
+        }
     }
 
     private fun hasSufficientExcursion(minPrimary: Double, minSecondary: Double): Boolean = when (mode) {
@@ -816,6 +903,11 @@ class CameraBodyweightRepCounter(
         CameraBodyweightMode.SQUAT ->
             (topPrimaryAngleBaseline - minPrimary) >= config.squatMinKneeExcursionDeg &&
                 (topSecondaryAngleBaseline - minSecondary) >= config.squatMinHipExcursionDeg
+        CameraBodyweightMode.LUNGE ->
+            (topPrimaryAngleBaseline - minPrimary) >= config.lungeMinKneeExcursionDeg
+        CameraBodyweightMode.CRUNCH ->
+            (topPrimaryAngleBaseline - minPrimary) >= crunchMinHipExcursion() &&
+                (topSecondaryAngleBaseline - minSecondary) >= crunchMinTorsoRise()
     }
 
     private fun isStartPoseValid(
@@ -838,6 +930,19 @@ class CameraBodyweightRepCounter(
                 primaryAngle >= config.squatTopKneeMinDeg &&
                 (secondaryAngle != null && secondaryAngle >= config.squatTopHipMinDeg)
         }
+        CameraBodyweightMode.LUNGE -> {
+            obs.uprightVerticalOrder &&
+                obs.verticalSpan >= config.minImageVerticalSpan &&
+                torsoTilt <= config.lungeMaxStandingTorsoTiltDeg &&
+                primaryAngle >= config.lungeTopKneeMinDeg &&
+                (secondaryAngle == null || secondaryAngle >= config.lungeTopHipMinDeg)
+        }
+        CameraBodyweightMode.CRUNCH -> {
+            obs.supineStartOrder &&
+                obs.verticalSpan >= config.minImageVerticalSpan &&
+                torsoTilt in crunchStartTiltRange() &&
+                primaryAngle in crunchStartHipRange()
+        }
     }
 
     private fun isWorkingPosturePlausible(
@@ -853,6 +958,12 @@ class CameraBodyweightRepCounter(
         }
         CameraBodyweightMode.SQUAT -> {
             obs.squatWorkingOrder && torsoTilt <= 65.0
+        }
+        CameraBodyweightMode.LUNGE -> {
+            obs.lungeWorkingOrder && torsoTilt <= 60.0
+        }
+        CameraBodyweightMode.CRUNCH -> {
+            obs.crunchWorkingOrder && torsoTilt in 12.0..142.0
         }
     }
 
@@ -878,6 +989,24 @@ class CameraBodyweightRepCounter(
                 hypot(obs.stanceX - stanceAnchorX!!, obs.stanceY - stanceAnchorY!!) > config.squatStanceExitDrift
             notUprightOrLying || walkedOffStance
         }
+        CameraBodyweightMode.LUNGE -> {
+            val notUprightOrLying = !obs.lungeWorkingOrder || torsoTilt > 60.0
+            val walkedOffStance = stanceAnchorX != null && stanceAnchorY != null &&
+                phase == CameraBodyweightPhase.READY &&
+                primaryAngle >= config.lungeTopKneeMinDeg - 5.0 &&
+                hypot(obs.stanceX - stanceAnchorX!!, obs.stanceY - stanceAnchorY!!) > config.lungeStanceExitDrift
+            notUprightOrLying || walkedOffStance
+        }
+        CameraBodyweightMode.CRUNCH -> {
+            val stoodUp = obs.uprightVerticalOrder ||
+                obs.hipAboveKnee ||
+                (torsoTilt < 38.0 && obs.kneeAngleDeg > 150.0)
+            val rolledProne = obs.kneeAngleDeg > 152.0 && !obs.kneeAboveHip && torsoTilt >= 45.0
+            val shiftedOffMat = stanceAnchorX != null && stanceAnchorY != null &&
+                phase == CameraBodyweightPhase.READY &&
+                hypot(obs.stanceX - stanceAnchorX!!, obs.stanceY - stanceAnchorY!!) > config.crunchMatExitDrift
+            stoodUp || rolledProne || shiftedOffMat
+        }
     }
 
     private fun pushUpWorkingTiltRange(): ClosedFloatingPointRange<Double> = when (variant) {
@@ -890,6 +1019,31 @@ class CameraBodyweightRepCounter(
         CameraBodyweightVariant.INCLINE_PUSH_UP -> 18.0
         CameraBodyweightVariant.DECLINE_PUSH_UP -> 40.0
         else -> 35.0
+    }
+
+    private fun crunchStartTiltRange(): ClosedFloatingPointRange<Double> = when (variant) {
+        CameraBodyweightVariant.DECLINE_SIT_UP -> 70.0..138.0
+        else -> 60.0..112.0
+    }
+
+    private fun crunchStartHipRange(): ClosedFloatingPointRange<Double> = when (variant) {
+        CameraBodyweightVariant.DECLINE_SIT_UP -> 95.0..178.0
+        else -> 95.0..162.0
+    }
+
+    private fun crunchMinHipExcursion(): Double = when (variant) {
+        CameraBodyweightVariant.CRUNCH -> config.crunchMinHipExcursionDeg
+        else -> config.sitUpMinHipExcursionDeg
+    }
+
+    private fun crunchMinTorsoRise(): Double = when (variant) {
+        CameraBodyweightVariant.CRUNCH -> config.crunchMinTorsoRiseDeg
+        else -> config.sitUpMinTorsoRiseDeg
+    }
+
+    private fun crunchBottomHeightRatioMax(): Double = when (variant) {
+        CameraBodyweightVariant.CRUNCH -> config.crunchBottomHeightRatioMax
+        else -> config.sitUpBottomHeightRatioMax
     }
 
     private fun updateWorkingMotion(timestampNs: Long, primaryAngle: Double, heightRatio: Double) {
@@ -913,6 +1067,7 @@ class CameraBodyweightRepCounter(
         primaryAngle: Double,
         secondaryAngle: Double?,
         heightRatio: Double,
+        effectiveObs: SideObservation,
         leftObs: SideObservation?,
         rightObs: SideObservation?,
     ) {
@@ -920,6 +1075,13 @@ class CameraBodyweightRepCounter(
         topPrimaryAngleBaseline = topPrimaryAngleBaseline * 0.92 + primaryAngle * 0.08
         if (secondaryAngle != null) {
             topSecondaryAngleBaseline = topSecondaryAngleBaseline * 0.92 + secondaryAngle * 0.08
+        }
+        if (mode == CameraBodyweightMode.LUNGE && leftObs != null && rightObs != null) {
+            if (effectiveObs.verticalSpan >= config.minImageVerticalSpan) {
+                leftBaselineSpan = leftBaselineSpan?.let { it * 0.92 + effectiveObs.verticalSpan * 0.08 } ?: effectiveObs.verticalSpan
+                rightBaselineSpan = rightBaselineSpan?.let { it * 0.92 + effectiveObs.verticalSpan * 0.08 } ?: effectiveObs.verticalSpan
+            }
+            return
         }
         leftObs?.takeIf { it.verticalSpan >= config.minImageVerticalSpan }?.let { obs ->
             leftBaselineSpan = leftBaselineSpan?.let { it * 0.92 + obs.verticalSpan * 0.08 } ?: obs.verticalSpan
@@ -930,16 +1092,74 @@ class CameraBodyweightRepCounter(
     }
 
     private fun resolveBaselineSpan(
-        side: CameraBodySide,
+        effectiveObs: SideObservation,
         leftObs: SideObservation?,
         rightObs: SideObservation?,
     ): Double? {
-        val own = if (side == CameraBodySide.LEFT) leftBaselineSpan else rightBaselineSpan
+        val own = if (effectiveObs.side == CameraBodySide.LEFT) leftBaselineSpan else rightBaselineSpan
         if (own != null) return own
-        val other = if (side == CameraBodySide.LEFT) rightBaselineSpan else leftBaselineSpan
+        val other = if (effectiveObs.side == CameraBodySide.LEFT) rightBaselineSpan else leftBaselineSpan
         if (other != null) return other
-        return (if (side == CameraBodySide.LEFT) leftObs else rightObs)?.verticalSpan
+        if (mode == CameraBodyweightMode.LUNGE && leftObs != null && rightObs != null) {
+            return effectiveObs.verticalSpan.takeIf { it >= config.minImageVerticalSpan }
+        }
+        return (if (effectiveObs.side == CameraBodySide.LEFT) leftObs else rightObs)?.verticalSpan
             ?.takeIf { it >= config.minImageVerticalSpan }
+    }
+
+    /**
+     * For alternating and split-stance lunges, combines both visible legs into a side-symmetric
+     * observation so Left->Right alternation produces a continuous knee flexion and hip-drop signal
+     * without losing tracking when the working leg switches.
+     */
+    private fun resolveEffectiveObservation(
+        chosen: SideObservation,
+        leftObs: SideObservation?,
+        rightObs: SideObservation?,
+    ): SideObservation {
+        if (mode != CameraBodyweightMode.LUNGE || leftObs == null || rightObs == null) {
+            return chosen
+        }
+        val rearFootElevated = variant == CameraBodyweightVariant.BULGARIAN_SPLIT_SQUAT &&
+            abs(leftObs.stanceY - rightObs.stanceY) >= 0.04
+        val grounded = if (leftObs.stanceY >= rightObs.stanceY) leftObs else rightObs
+        val primaryKnee = if (rearFootElevated) {
+            grounded.primaryAngleDeg
+        } else {
+            min(leftObs.primaryAngleDeg, rightObs.primaryAngleDeg)
+        }
+        val secondaryHip = if (rearFootElevated) {
+            grounded.secondaryAngleDeg
+        } else {
+            when {
+                leftObs.secondaryAngleDeg != null && rightObs.secondaryAngleDeg != null ->
+                    min(leftObs.secondaryAngleDeg, rightObs.secondaryAngleDeg)
+                else -> leftObs.secondaryAngleDeg ?: rightObs.secondaryAngleDeg
+            }
+        }
+        val midHipX = (leftObs.anchorX + rightObs.anchorX) / 2.0
+        val midHipY = (leftObs.anchorY + rightObs.anchorY) / 2.0
+        val floorAnkleY = max(leftObs.stanceY, rightObs.stanceY)
+        val stanceX = if (rearFootElevated) grounded.stanceX else (leftObs.stanceX + rightObs.stanceX) / 2.0
+        val uprightOrder = if (rearFootElevated) {
+            grounded.uprightVerticalOrder
+        } else {
+            leftObs.uprightVerticalOrder && rightObs.uprightVerticalOrder
+        }
+        return chosen.copy(
+            primaryAngleDeg = primaryKnee,
+            secondaryAngleDeg = secondaryHip,
+            verticalSpan = floorAnkleY - midHipY,
+            torsoTiltDeg = (leftObs.torsoTiltDeg + rightObs.torsoTiltDeg) / 2.0,
+            anchorX = midHipX,
+            anchorY = midHipY,
+            stanceX = stanceX,
+            stanceY = floorAnkleY,
+            uprightVerticalOrder = uprightOrder,
+            lungeWorkingOrder = leftObs.lungeWorkingOrder || rightObs.lungeWorkingOrder,
+            minConfidence = min(leftObs.minConfidence, rightObs.minConfidence),
+            averageConfidence = (leftObs.averageConfidence + rightObs.averageConfidence) / 2.0,
+        )
     }
 
     private fun chooseSide(
@@ -985,7 +1205,10 @@ class CameraBodyweightRepCounter(
 
         val required = when (mode) {
             CameraBodyweightMode.PUSH_UP -> intArrayOf(shoulder, elbow, wrist, hip)
-            CameraBodyweightMode.SQUAT -> intArrayOf(shoulder, hip, knee, ankle)
+            CameraBodyweightMode.SQUAT,
+            CameraBodyweightMode.LUNGE,
+            CameraBodyweightMode.CRUNCH,
+            -> intArrayOf(shoulder, hip, knee, ankle)
         }
         val confidences = DoubleArray(required.size)
         for (idx in required.indices) {
@@ -1046,6 +1269,75 @@ class CameraBodyweightRepCounter(
                     stanceY = image[ankle].y,
                     uprightVerticalOrder = uprightOrder,
                     squatWorkingOrder = workingOrder,
+                    minConfidence = confidences.min(),
+                    averageConfidence = confidences.average(),
+                )
+            }
+
+            CameraBodyweightMode.LUNGE -> {
+                val kneeAngle = UpperBodyPoseGeometry.angle(worldPoints, hip, knee, ankle) ?: return null
+                val hipAngle = UpperBodyPoseGeometry.angle(worldPoints, shoulder, hip, knee) ?: return null
+                val verticalSpan = image[ankle].y - image[hip].y
+                val uprightOrder = image[shoulder].y < image[hip].y &&
+                    image[hip].y < image[knee].y &&
+                    image[knee].y < image[ankle].y
+                val lungeWorkingOrder = image[shoulder].y < image[hip].y &&
+                    image[shoulder].y < image[ankle].y &&
+                    image[hip].y < image[ankle].y
+                SideObservation(
+                    side = side,
+                    primaryAngleDeg = kneeAngle,
+                    secondaryAngleDeg = hipAngle,
+                    verticalSpan = verticalSpan,
+                    torsoTiltDeg = torsoTilt,
+                    anchorX = image[hip].x,
+                    anchorY = image[hip].y,
+                    stanceX = image[ankle].x,
+                    stanceY = image[ankle].y,
+                    uprightVerticalOrder = uprightOrder,
+                    squatWorkingOrder = false,
+                    lungeWorkingOrder = lungeWorkingOrder,
+                    kneeAngleDeg = kneeAngle,
+                    minConfidence = confidences.min(),
+                    averageConfidence = confidences.average(),
+                )
+            }
+
+            CameraBodyweightMode.CRUNCH -> {
+                val kneeAngle = UpperBodyPoseGeometry.angle(worldPoints, hip, knee, ankle) ?: return null
+                val hipAngle = UpperBodyPoseGeometry.angle(worldPoints, shoulder, hip, knee) ?: return null
+                val verticalSpan = image[shoulder].y - image[knee].y
+                val uprightOrder = image[shoulder].y < image[hip].y &&
+                    image[hip].y < image[knee].y &&
+                    image[knee].y < image[ankle].y
+                val kneeAboveHip = world[knee].y < world[hip].y - 0.03 &&
+                    image[knee].y <= image[hip].y + 0.02
+                val hipAboveKnee = world[hip].y < world[knee].y - 0.03 &&
+                    image[hip].y < image[knee].y - 0.02
+                val supineStartOrder = kneeAngle <= config.crunchMaxStartKneeDeg &&
+                    kneeAboveHip &&
+                    image[knee].y < image[ankle].y
+                val crunchWorkingOrder = kneeAngle <= config.crunchMaxStartKneeDeg + 7.0 &&
+                    world[knee].y < world[hip].y - 0.02 &&
+                    image[knee].y <= image[hip].y + 0.04
+                SideObservation(
+                    side = side,
+                    primaryAngleDeg = hipAngle,
+                    secondaryAngleDeg = torsoTilt,
+                    verticalSpan = verticalSpan,
+                    torsoTiltDeg = torsoTilt,
+                    anchorX = image[hip].x,
+                    anchorY = image[hip].y,
+                    stanceX = image[hip].x,
+                    stanceY = image[hip].y,
+                    uprightVerticalOrder = uprightOrder,
+                    squatWorkingOrder = false,
+                    lungeWorkingOrder = false,
+                    kneeAngleDeg = kneeAngle,
+                    kneeAboveHip = kneeAboveHip,
+                    hipAboveKnee = hipAboveKnee,
+                    supineStartOrder = supineStartOrder,
+                    crunchWorkingOrder = crunchWorkingOrder,
                     minConfidence = confidences.min(),
                     averageConfidence = confidences.average(),
                 )
@@ -1151,6 +1443,12 @@ class CameraBodyweightRepCounter(
         val stanceY: Double,
         val uprightVerticalOrder: Boolean,
         val squatWorkingOrder: Boolean,
+        val lungeWorkingOrder: Boolean = false,
+        val kneeAngleDeg: Double = 180.0,
+        val kneeAboveHip: Boolean = false,
+        val hipAboveKnee: Boolean = false,
+        val supineStartOrder: Boolean = false,
+        val crunchWorkingOrder: Boolean = false,
         val minConfidence: Double,
         val averageConfidence: Double,
     )
