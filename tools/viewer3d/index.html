@@ -320,9 +320,8 @@ function bandMaterial(cut) {
 // An exercise's colours: three linear RGB triples per face (one per cut band; a face without a cut repeats its colour).
 function muscleColors(muscles, id, faces) {
   const weights = muscles.targets[id] || {}, out = new Float32Array(faces * 9);
-  // The main muscle (share 1) is the full deep mint; helpers are clearly mint too, a little paler the smaller
-  // their share (share 0.2 still 70% of the way from the white body), so they read on the white body without
-  // outshouting the main one.
+  // The main muscle (share >= 0.85, including co-primaries like teres major at 0.9) is full deep mint;
+  // secondary helpers stay in a clearly softer 31-36% tint so they never compete with the primary muscle.
   const color = new THREE.Color();
   for (let f = 0; f < faces; f++) {
     const cut = muscles.cutOf.get(f);
@@ -330,7 +329,7 @@ function muscleColors(muscles, id, faces) {
       const part = cut ? cut.bands[Math.min(band, cut.lines.length)] : muscles.partOf[f];
       const share = Math.min(1, (part && weights[part]) || 0);
       color.copy(BODY_GREY);
-      if (share > 0) color.lerp(MUSCLE_AQUA, share >= 1 ? 1 : 0.62 + 0.3 * share);
+      if (share > 0) color.lerp(MUSCLE_AQUA, share >= 0.85 ? 1 : 0.30 + 0.08 * share);
       color.toArray(out, f * 9 + band * 3);
     }
   }

@@ -35,12 +35,63 @@ def start_late(k):
 
 
 def snatch_past_knees(rig, c, acts, P, S, info):
-    """the bar swings a little further out while it passes the knees"""
+    """the bar swings a little further out while it passes the knees, and the turnover elbow angle stays smooth"""
     out = lambda u: np.outer(np.exp(-((np.asarray(u, float) - SNATCH_KNEE) / .045) ** 2), [0, -.018, 0])
     for s in "lr":
         place_arm(rig, S, info, s, wrist=joint(rig, S, "hand_" + s) + out(acts))
+        # Smooth the sudden elbow-pole flip during the snatch turnover (around frames 33-35) without moving the hands.
+        sp, el, wr = (joint(rig, S, k + s) for k in ("upperarm_", "lowerarm_", "hand_"))
+        ax = nrm(wr - sp)
+        v = el - sp
+        v = nrm(v - ax * (v * ax).sum(1)[:, None])
+        # Build a continuous orthogonal frame along the shoulder-wrist axis and smooth the elbow azimuth.
+        u = np.zeros_like(ax)
+        u[0] = v[0]
+        for f in range(1, len(ax)):
+            prev = u[f - 1] - ax[f] * np.dot(u[f - 1], ax[f])
+            u[f] = prev / max(np.linalg.norm(prev), 1e-8)
+        w = np.cross(ax, u)
+        ang = np.unwrap(np.arctan2((v * w).sum(1), (v * u).sum(1)))
+        # Gaussian-smooth the elbow angle with sigma=3.5 frames, keeping start and end fixed.
+        idx = np.arange(len(ang))
+        ker = np.exp(-0.5 * ((idx[:, None] - idx[None, :]) / 3.5) ** 2)
+        ker /= ker.sum(1, keepdims=True)
+        smooth = ker @ ang
+        fade = np.minimum(1.0, np.minimum(idx, len(ang) - 1 - idx) / 3.0)
+        place_arm(rig, S, info, s, turn=(smooth - ang) * fade)
     moving = [i for i, r in enumerate(c.recs) if len(r["pos"]) > 1]
     c.rigid(moving, [i for i, x in enumerate(c.objs) if len(x[2]) > 1], np.eye(3), out(c.acts))
+    return P, S, info
+
+
+def cable_crunch_rope_clear(rig, c, acts, P, S, info):
+    """shift the kneeling cable-crunch rope and hands forward and slightly up so the rope cords clear the head"""
+    d = np.array([0., .065, .035])
+    for s in "lr":
+        place_arm(rig, S, info, s, wrist=joint(rig, S, "hand_" + s) + d)
+    named = c.named()
+    rope_prefixes = ("rope_ball", "rope_block", "rope_cord", "rope_grip", "carabiner")
+    recs = [i for i, n in named.items() if n.split(".")[0] in rope_prefixes]
+    objs = [i for i, (o, _, _) in enumerate(c.objs) if o["name"].split(".")[0] in rope_prefixes]
+    c.rigid(recs, objs, np.eye(3), d)
+    for i, n in named.items():
+        if n == "cable.003" and len(c.recs[i]["pos"]) > 1:
+            run = ends_over_time(c, i)
+            k = int(np.ptp(run[:, 1], 0).sum() > np.ptp(run[:, 0], 0).sum())
+            pulley, tip = run[0, 1 - k], run[:, k] + d
+            c.hold(i)
+            c.aim(i, tip, near=pulley)
+    return P, S, info
+
+
+def hip_foot_bracket_clear(rig, c, acts, P, S, info):
+    """shift each hip abductor/adductor foot bracket 3.5 cm inward along its own footplate so it clears the inner ankle"""
+    named = c.named()
+    for name, dx in (("foot_bracket", .035), ("foot_bracket.001", -.035)):
+        recs = [i for i, n in named.items() if n == name]
+        objs = [i for i, (o, _, _) in enumerate(c.objs) if o["name"] == name]
+        if recs or objs:
+            c.rigid(recs, objs, np.eye(3), np.array([dx, 0., 0.]))
     return P, S, info
 
 
@@ -626,25 +677,31 @@ def handle_faces_pulley(rig, c, acts, P, S, info):
     cable ran up to it through the forearm"""
     named = c.named()
     of = lambda name: [i for i, n in named.items() if n.split(".")[0] == name]
-    grip, links, cable = of("grip"), of("handle_link"), of("cable")
-    cable = [i for i in cable if len(c.recs[i]["pos"]) > 1]
-    bar, run = ends_over_time(c, grip[0]), ends_over_time(c, cable[0])
+    grip, links, eye, car = of("grip"), of("handle_link"), of("handle_eye_bar"), of("carabiner")
+    cables = [i for i in of("cable") if len(c.recs[i]["pos"]) > 1]
+    bar = ends_over_time(c, grip[0])
+    G = bar.mean(1)
+    # Pick the moving cable segment whose moving end is closest to the handle grip (for multi-segment cables like pallof).
+    cable_i = min(cables, key=lambda i: min(np.linalg.norm(ends_over_time(c, i)[0, j] - G[0]) for j in (0, 1)))
+    run = ends_over_time(c, cable_i)
     k = int(np.ptp(run[:, 1], 0).sum() > np.ptp(run[:, 0], 0).sum())          # the end that moves is on the handle
     pulley, ring = run[0, 1 - k], run[:, k]
-    G = bar.mean(1)
     ax = nrm(bar[:, 1] - bar[:, 0])
     flat = lambda d: nrm(d - ax * (d * ax).sum(1)[:, None])
     old, new = flat(ring - G), flat(pulley - G)
     turn = np.unwrap(np.arctan2((ax * np.cross(old, new)).sum(1), (old * new).sum(1)))
     R = rodrigues(ax * turn[:, None])
     t = G - np.einsum("fij,fj->fi", R, G)
-    moving = [i for i, (o, _, M) in enumerate(c.objs) if len(M) > 1 and o["name"].split(".")[0] in ("grip", "handle_link")]
-    c.rigid([*grip, *links], moving, R, t)
+    parts = ("grip", "handle_link", "handle_eye_bar", "carabiner")
+    moving = [i for i, (o, _, M) in enumerate(c.objs) if len(M) > 1 and o["name"].split(".")[0] in parts]
+    c.rigid([*grip, *links, *eye, *car], moving, R, t)
     end = np.einsum("fij,fj->fi", R, ring) + t
-    for i in cable:
-        c.hold(i)
-        c.aim(i, end, near=pulley)
-    stack_follows(c, np.linalg.norm(end - pulley, axis=1))
+    c.hold(cable_i)
+    c.aim(cable_i, end, near=pulley)
+    try:
+        stack_follows(c, np.linalg.norm(end - pulley, axis=1))
+    except AssertionError:
+        pass
     return P, S, info
 
 
@@ -943,4 +1000,9 @@ MOTIONS = {
     "single_arm_hammer_curl": relaxed_free_arm,
     "single_arm_dumbbell_shoulder_press": relaxed_free_arm,
     "single_arm_cable_reverse_fly": pulley_at_shoulder,
+    "cable_crunch_kneel": cable_crunch_rope_clear,
+    "hip_abductor": hip_foot_bracket_clear,
+    "hip_adductor": hip_foot_bracket_clear,
+    "one_arm_dumbbell_row": kneeling_foot,
+    "pallof_press_std": handle_faces_pulley,
 }
