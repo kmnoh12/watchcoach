@@ -558,8 +558,8 @@ class ProfiledMotionRepDetector(
      * Before the target nothing changes.
      */
     fun setEndCandidateNs(nowNs: Long, targetReached: Boolean): Long? = candidateStartNs?.takeUnless {
-        targetReached && (poseCounter != null || turningPress) && lastTurnNs > 0L &&
-            nowNs - lastTurnNs >= if (poseCounter?.departed == false) FINISHED_STILL_NS else HELD_REP_STILL_NS
+        targetReached && (poseCounter != null || turningPress || plank != null) && lastTurnNs > 0L &&
+            nowNs - lastTurnNs >= if (poseCounter?.departed == false || plank != null) FINISHED_STILL_NS else HELD_REP_STILL_NS
     }
 
     /** The jolt of the last return can read as motion for seconds on a wrist that no longer turns; it counts only briefly. */

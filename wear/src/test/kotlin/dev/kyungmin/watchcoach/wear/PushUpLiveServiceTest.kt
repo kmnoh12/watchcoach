@@ -165,4 +165,15 @@ class PushUpLiveServiceTest {
             assertFalse(w.running)
         }
     }
+
+    @Test fun restingDownAfterTargetEndsTheSetWithoutCountingStandUp() = Watch(5).use { w ->
+        w.move(0.0, 60)
+        w.pushUp(5)
+        assertEquals(5, w.reps)
+        // Lower to the floor right after hitting target, rest still for 2.8 s, then push up.
+        w.move(.4, 25)
+        w.move(.4, 140)
+        assertFalse("Stillness at the bottom after target must close the set", w.running)
+        assertEquals(5, w.reps)
+    }
 }

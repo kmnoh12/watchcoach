@@ -126,4 +126,36 @@ class PushUpReturnTest {
             }
         }
     }
+
+    @Test fun offAxisStandUpTwistAfterCompletedRepsIsNotCounted() {
+        val w = Wrist("push_up", 1)
+        w.move(0.0, 25)
+        repeat(5) { w.move(.35, 18); w.move(0.0, 18) }
+        assertEquals(5, w.count)
+        // Simulate standing up right after the last rep: a quick excursion along the learned Z axis
+        // combined with a larger twist onto the orthogonal X/Y axes so 3D travel far exceeds peak.
+        for (i in 1..15) {
+            w.time += 20_000_000
+            val u = PI * i / 15
+            val gz = (if (i <= 8) 1.4 else -1.4) * sin(u)
+            val gx = 2.6
+            w.detector.add(SensorSample(w.time, -8.2f, -3.5f, 4.0f, gx.toFloat(), 0f, gz.toFloat(), 3))?.let {
+                w.count += 1 + w.detector.recoveredPushUps.size
+            }
+        }
+        assertEquals(5, w.count)
+    }
+
+    @Test fun restingDownAfterTargetReleasesSetEndCandidateWhileBeforeTargetKeepsIt() {
+        val w = Wrist("push_up", 1)
+        w.move(0.0, 25)
+        repeat(5) { w.move(.35, 18); w.move(0.0, 18) }
+        assertEquals(5, w.count)
+        // Lower to the floor and stay completely still for 2.6 s.
+        w.move(.35, 18)
+        w.move(.35, 130)
+        assertTrue(w.detector.candidateStartNs != null)
+        assertTrue(w.detector.setEndCandidateNs(w.time, targetReached = false) != null)
+        assertEquals(null, w.detector.setEndCandidateNs(w.time, targetReached = true))
+    }
 }

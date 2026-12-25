@@ -186,7 +186,10 @@ internal class PushUpReturn(private val recover: Boolean, quickStart: Boolean) {
         // Reject a twist around gravity or an unfinished first return before learning the axis.
         val openingReturn = tilt < .23 && distance < peak * .83 && peak < 1.13 &&
             abs(top.indices.sumOf { top[it] * summit[it] }) < peak * .72
-        val event = if ((completed || openingReturn) && maxRate >= .12 &&
+        // After learning the axis, a real return still comes back toward the start pose;
+        // turning the wrist onto another axis while standing up leaves 3D travel well past peak.
+        val completedReturn = completed && distance < peak * 1.35
+        val event = if ((completedReturn || !completed && openingReturn) && maxRate >= .12 &&
             peak >= maxOf(if (completed) .125 else openingAmplitude, amplitude * .43) && t - start >= 250_000_000L &&
             peakTime - start >= 50_000_000L && t - peakTime >= 65_000_000L) {
             if (!completed) {
