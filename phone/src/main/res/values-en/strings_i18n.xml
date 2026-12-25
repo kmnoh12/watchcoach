@@ -375,6 +375,8 @@
     <string name="notif_title_set">%1$s %2$s · %3$s</string>
     <string name="notif_title_set_reps">%1$d/%2$d reps</string>
     <string name="notif_workout_channel_name">WatchCoach workout session</string>
+    <string name="notif_workout_idle_text">10 minutes have passed since your last set. Tap to save.</string>
+    <string name="notif_workout_idle_title">Finished your workout?</string>
     <string name="notif_workout_keeping_watch_connected">Keeping the watch connected</string>
     <string name="one_side_other">Other side</string>
     <string name="posture_hint">Tell us your usual grip or posture to count reps better. Unset exercises start as \'Not sure\'.</string>
@@ -443,7 +445,12 @@
     <string name="record_delete_confirm">Delete this workout record?</string>
     <string name="record_delete_done">Record deleted</string>
     <string name="record_delete_failed">Couldn\'t delete record</string>
-    <string name="record_delete_notice">Deleted records can\'t be restored and leave comparisons and stats.</string>
+    <string name="record_delete_notice">Records, heart rate, and calories are removed from history and stats.</string>
+    <string name="record_delete_raw_keep_detail">%1$d files · %2$s · kept without heart rate</string>
+    <string name="record_delete_raw_protected_note">%1$d files (%2$s) shared with calibration stay kept.</string>
+    <string name="record_delete_raw_protected_title">Raw sensor data kept</string>
+    <string name="record_delete_raw_purge_detail">%1$d files · %2$s · deleted permanently</string>
+    <string name="record_delete_raw_toggle">Also delete raw sensor data</string>
     <string name="record_delete_some_confirm">Delete %1$d workout records?</string>
     <string name="record_delete_some_done">%1$d records deleted</string>
     <string name="record_delete_some_failed">%1$d could not be deleted</string>

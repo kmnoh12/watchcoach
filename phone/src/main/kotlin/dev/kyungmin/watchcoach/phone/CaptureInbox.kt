@@ -22,6 +22,21 @@ data class ReceivedCapture(
     val rawFile: File,
 )
 
+internal data class RawCaptureDeletionSummary(
+    val removableCount: Int = 0,
+    val removableBytes: Long = 0L,
+    val protectedCount: Int = 0,
+    val protectedBytes: Long = 0L,
+) {
+    val totalCount: Int get() = removableCount + protectedCount
+    val totalBytes: Long get() = removableBytes + protectedBytes
+}
+
+internal data class CapturePurgeResult(
+    val deletedIds: Set<String>,
+    val keptProtectedIds: Set<String>,
+)
+
 /**
  * Durable phone-side inbox. Raw bytes are atomically committed before parsing
  * and analysis, so a parser/analyzer failure never destroys the original set.
@@ -232,28 +247,109 @@ class CaptureInbox(
     }
 
     /**
+     * Counts stored raw captures belonging to [sessionIds] and their on-disk bytes, separating removable workout captures
+     * from captures protected by calibration/review references or calibration purpose.
+     */
+    internal fun summaryForSessions(
+        sessionIds: Set<String>,
+        protectedIds: Set<String>,
+        unknownProtection: Boolean = false,
+    ): RawCaptureDeletionSummary = synchronized(lock) {
+        if (sessionIds.isEmpty()) return@synchronized RawCaptureDeletionSummary()
+        val all = prefs.all
+        var removableCount = 0; var removableBytes = 0L
+        var protectedCount = 0; var protectedBytes = 0L
+        all.keys.forEach { key ->
+            if (!key.startsWith("capture:") || !key.endsWith(":path")) return@forEach
+            val id = key.removePrefix("capture:").removeSuffix(":path")
+            val manifest = runCatching { WireCodec.decode(all[manifestKey(id)] as? String ?: return@forEach) }.getOrNull() ?: return@forEach
+            if (manifest.sessionId !in sessionIds) return@forEach
+            val bytes = captureDiskBytes(id)
+            if (unknownProtection || id in protectedIds || isCalibrationManifest(manifest)) {
+                protectedCount++
+                protectedBytes += bytes
+            } else {
+                removableCount++
+                removableBytes += bytes
+            }
+        }
+        RawCaptureDeletionSummary(removableCount, removableBytes, protectedCount, protectedBytes)
+    }
+
+    /**
+     * Permanently removes raw capture files and inbox metadata for [sessionIds], except captures in [protectedIds] or
+     * marked for calibration. Raw files are removed first; all metadata keys are cleared in a single commit afterwards so
+     * an interruption leaves metadata intact for retry rather than orphaning files on disk.
+     */
+    internal fun deleteForSessions(sessionIds: Set<String>, protectedIds: Set<String>): CapturePurgeResult = synchronized(lock) {
+        if (sessionIds.isEmpty()) return@synchronized CapturePurgeResult(emptySet(), emptySet())
+        val all = prefs.all
+        val deletable = linkedSetOf<String>()
+        val keptProtected = linkedSetOf<String>()
+        all.keys.forEach { key ->
+            if (!key.startsWith("capture:") || !key.endsWith(":path")) return@forEach
+            val id = key.removePrefix("capture:").removeSuffix(":path")
+            val manifest = runCatching { WireCodec.decode(all[manifestKey(id)] as? String ?: return@forEach) }.getOrNull() ?: return@forEach
+            if (manifest.sessionId !in sessionIds) return@forEach
+            if (id in protectedIds || isCalibrationManifest(manifest)) keptProtected += id else deletable += id
+        }
+        if (deletable.isEmpty()) return@synchronized CapturePurgeResult(emptySet(), keptProtected)
+        val dir = File(context.filesDir, "captures")
+        deletable.forEach { id ->
+            val files = buildList {
+                runCatching { captureFile(id) }.getOrNull()?.let(::add)
+                add(File(dir, "$id.kcs"))
+                add(File(dir, "$id.kcs.gz"))
+                add(File(dir, "$id.kcs.incoming"))
+                add(File(dir, "$id.kcs.gz.incoming"))
+            }.distinctBy { it.path }
+            files.forEach(File::delete)
+            check(files.none(File::exists)) { "raw capture file could not be removed id=$id" }
+        }
+        val keysToRemove = all.keys.filter { key ->
+            key.startsWith("capture:") && key.removePrefix("capture:").substringBefore(':') in deletable
+        }
+        if (keysToRemove.isNotEmpty()) {
+            val edit = prefs.edit()
+            keysToRemove.forEach(edit::remove)
+            check(edit.commit()) { "failed to clear deleted raw capture metadata" }
+        }
+        CapturePurgeResult(deletable, keptProtected)
+    }
+
+    /**
      * Rewrites these workouts' captures without their heart-rate columns; every motion sample and clock stays as recorded, and
      * the manifest gets the new checksum, so reading and exporting go on as before. [evidence] is pinned to its original
-     * bytes and stays. The new copy takes the other file name and the metadata switches over in one write: an interruption
-     * leaves either the old capture or the new one, and the next pass removes the spare file. The old copy goes only after the
-     * new one was read back from storage with the same motion. Unreadable files are left alone.
+     * bytes and stays. Each new copy takes the other file name and all prepared metadata switches over in one batched write:
+     * an interruption leaves either the old capture or the new one, and the next pass removes the spare file. The old copy
+     * goes only after the new one was read back from storage with the same motion. Unreadable files are left alone.
      */
-    internal fun removeHeartRate(sessionIds: Set<String>, evidence: Set<String>) = synchronized(lock) {
-        (idsOf(sessionIds) - evidence).forEach { id ->
+    internal fun removeHeartRate(
+        sessionIds: Set<String>,
+        evidence: Set<String>,
+        precomputedIds: Set<String>? = null,
+    ) = synchronized(lock) {
+        data class PreparedSwap(
+            val id: String,
+            val current: File,
+            val spare: File,
+            val strippedManifest: WireEnvelope,
+            val originalManifest: WireEnvelope,
+        )
+        val prepared = mutableListOf<PreparedSwap>()
+        ((precomputedIds ?: idsOf(sessionIds)) - evidence).forEach { id ->
             val current = runCatching { captureFile(id) }.getOrNull() ?: return@forEach
             val spare = File(current.parentFile, if (current.name.endsWith(".gz")) "$id.kcs" else "$id.kcs.gz")
             if (!prefs.getBoolean(heartRateRemovedKey(id), false)) {
                 val capture = readCapture(id).getOrElse {
                     android.util.Log.w("WatchCoachEvent", "unreadable capture left as it is id=$id", it); return@forEach
                 }
+                if (isCalibrationManifest(capture.manifest)) return@forEach
                 val bytes = withoutHeartRate(capture.validated)
                 val manifest = capture.manifest.copy(payload = capture.manifest.payload + (WirePayloadKeys.SHA256 to SensorCaptureFormat.sha256(bytes)))
                 writeCaptureBytes(spare, bytes)
                 check(sameMotion(CaptureValidator.validate(manifest, readCaptureBytes(spare)), capture.validated)) { "motion changed without heart rate" }
-                check(prefs.edit().putString(pathKey(id), spare.absolutePath).putString(manifestKey(id), WireCodec.encode(manifest))
-                    .putString(originalManifestKey(id), WireCodec.encode(capture.manifest))
-                    .putBoolean(heartRateRemovedKey(id), true).commit()) { "failed to save capture without heart rate" }
-                check(current.delete() || !current.exists()) { "original capture could not be removed" }
+                prepared += PreparedSwap(id, current, spare, manifest, capture.manifest)
             } else if (spare.exists()) {
                 // Interrupted after the switch: the old copy is the only good one if the new file did not survive.
                 // It is the watch's original, or an already rewritten file that later compression could not remove.
@@ -267,6 +363,29 @@ class CaptureInbox(
                 check(spare.delete() || !spare.exists()) { "original capture could not be removed" }
             }
         }
+        if (prepared.isNotEmpty()) {
+            val edit = prefs.edit()
+            prepared.forEach { swap ->
+                edit.putString(pathKey(swap.id), swap.spare.absolutePath)
+                    .putString(manifestKey(swap.id), WireCodec.encode(swap.strippedManifest))
+                    .putString(originalManifestKey(swap.id), WireCodec.encode(swap.originalManifest))
+                    .putBoolean(heartRateRemovedKey(swap.id), true)
+            }
+            check(edit.commit()) { "failed to save capture without heart rate" }
+            prepared.forEach { swap ->
+                check(swap.current.delete() || !swap.current.exists()) { "original capture could not be removed" }
+            }
+        }
+    }
+
+    private fun isCalibrationManifest(manifest: WireEnvelope): Boolean {
+        val purpose = manifest.payload["capturePurpose"].orEmpty()
+        return purpose.isNotBlank() && purpose != dev.kyungmin.watchcoach.core.CapturePurpose.WORKOUT.name
+    }
+
+    private fun captureDiskBytes(id: String): Long {
+        val dir = File(context.filesDir, "captures")
+        return listOf(File(dir, "$id.kcs"), File(dir, "$id.kcs.gz")).sumOf { if (it.isFile) it.length() else 0L }
     }
 
     private fun withoutHeartRate(capture: ValidatedCapture): ByteArray = ByteArrayOutputStream().also { output ->

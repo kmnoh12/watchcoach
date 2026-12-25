@@ -1628,7 +1628,7 @@
    "text": "Uhrverbindung wird gehalten",
    "srcHash": "d91d0dc7"
   },
-    "notif_workout_idle_text": {
+  "notif_workout_idle_text": {
    "text": "Seit dem letzten Satz sind 10 Minuten vergangen. Zum Speichern tippen.",
    "srcHash": "caf5065d"
   },
@@ -1636,7 +1636,7 @@
    "text": "Training beendet?",
    "srcHash": "c0fbb3cb"
   },
-"wear_capture_load_failed": {
+  "wear_capture_load_failed": {
    "text": "Uhrdaten konnten nicht geladen werden. Verbinden und erneut versuchen",
    "srcHash": "711b25b4"
   },
@@ -3668,8 +3668,8 @@
    "srcHash": "aae5dbda"
   },
   "record_delete_notice": {
-   "text": "Nicht wiederherstellbar. Auch aus Vergleichen und Statistik entfernt.",
-   "srcHash": "891bfe8b"
+   "text": "Einträge, Herzfrequenz und Kalorien werden aus Verlauf und Statistik entfernt.",
+   "srcHash": "b926bee1"
   },
   "record_delete_confirm": {
    "text": "Eintrag löschen?",
@@ -4614,6 +4614,26 @@
   "live_hr_waiting": {
    "text": "Warte auf Puls",
    "srcHash": "005a3947"
+  },
+  "record_delete_raw_toggle": {
+   "text": "Roh-Sensordaten ebenfalls löschen",
+   "srcHash": "217426da"
+  },
+  "record_delete_raw_keep_detail": {
+   "text": "%1$d Dateien · %2$s · ohne Herzfrequenz behalten",
+   "srcHash": "72320ec3"
+  },
+  "record_delete_raw_purge_detail": {
+   "text": "%1$d Dateien · %2$s · dauerhaft gelöscht",
+   "srcHash": "c14b6dca"
+  },
+  "record_delete_raw_protected_title": {
+   "text": "Roh-Sensordaten bleiben erhalten",
+   "srcHash": "9411d46d"
+  },
+  "record_delete_raw_protected_note": {
+   "text": "%1$d Dateien (%2$s) für die Kalibrierung bleiben geschützt.",
+   "srcHash": "2312e2c0"
   }
  },
  "plurals": {

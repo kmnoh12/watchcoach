@@ -240,6 +240,23 @@ class CalibrationCaptureStore(private val context: Context) {
         }
     }
 
+    /** Raw capture ids in the shared inbox currently linked by any calibration clip folder. */
+    fun linkedSensorCaptureIds(): Result<Set<String>> = synchronized(lock) {
+        runCatching {
+            if (!root.exists()) return@runCatching emptySet()
+            check(root.isDirectory) { "Calibration capture root is not a directory" }
+            buildSet {
+                root.listFiles().orEmpty().filter { it.isDirectory }.forEach { dir ->
+                    val link = File(dir, "sensor.json")
+                    if (!link.exists()) return@forEach
+                    val id = JSONObject(link.readText()).getString("captureId")
+                    require(id.isNotBlank()) { "Linked calibration capture id missing in ${dir.name}" }
+                    add(id)
+                }
+            }
+        }
+    }
+
     /** Removes one capture's folder (video, frames, reviews, sensor link). The raw watch file in the shared inbox is left alone. */
     fun delete(id: String): Result<Unit> = synchronized(lock) {
         runCatching {

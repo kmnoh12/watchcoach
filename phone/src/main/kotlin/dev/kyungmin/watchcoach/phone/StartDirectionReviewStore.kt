@@ -74,7 +74,24 @@ internal class StartDirectionReviewStore(context: Context) {
         }.toList()
     } }
     /** Captures a saved review, and every candidate built from it, still replays. */
-    fun reviewedCaptureIds(): Result<Set<String>> = synchronized(lock) { runCatching { read().getJSONObject("reviews").keys().asSequence().toSet() } }
+    fun reviewedCaptureIds(): Result<Set<String>> = synchronized(lock) {
+        runCatching {
+            val root = read()
+            buildSet {
+                root.getJSONObject("reviews").keys().forEach(::add)
+                val candidates = root.optJSONObject("candidates") ?: return@buildSet
+                candidates.keys().forEach { key ->
+                    val row = candidates.optJSONObject(key) ?: return@forEach
+                    listOf("training", "validation").forEach { field ->
+                        val refs = row.optJSONArray(field) ?: return@forEach
+                        for (i in 0 until refs.length()) {
+                            refs.optJSONObject(i)?.optString("capture_id")?.takeIf { it.isNotBlank() }?.let(::add)
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     private fun reviewId(id: String): String = if (CapturePurpose.forSession(id) == CapturePurpose.PAIRED_REFERENCE)
         CalibrationCaptureStore(app).sensor(id).getOrNull()?.validated?.captureId ?: id else id

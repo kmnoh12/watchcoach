@@ -86,7 +86,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         val corrected = applyAnalyses(decode(record), read.rows)
         if (record.getString("snapshot") != WorkoutSnapshotCodec.encode(corrected)) record.put("projected", false)
         record.put("snapshot", WorkoutSnapshotCodec.encode(corrected)).put("analysisRevision", read.revision)
-        check(prefs.edit().putString(key, record.toString()).remove(deletedKey(snapshot.sessionId)).remove(PROJECTION_DELETED + snapshot.sessionId).commit()) { "Failed to save finished session" }
+        check(prefs.edit().putString(key, record.toString()).remove(deletedKey(snapshot.sessionId)).remove(deleteRawKey(snapshot.sessionId)).remove(PROJECTION_DELETED + snapshot.sessionId).commit()) { "Failed to save finished session" }
         val closedAt = record.optLong("finishedAtMs", snapshot.startedAtMs + minutes * 60_000L + snapshot.totalPausedMs)
         WorkoutTimeStore(context).close(snapshot.sessionId,
             minOf(closedAt, SessionStore(context).endOf(snapshot.sessionId)?.atMs ?: closedAt))
@@ -142,18 +142,22 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
     /**
      * Deletes one finished session and everything projected from it (log row, exercise history). With [withData], its heart
      * rate and calories are marked for [DeletedWorkoutData] in the same write, so an interruption cannot lose the mark.
+     * With [deleteRaw] (when [withData] is also true), non-calibration raw sensor captures are marked for removal too.
      */
-    fun delete(sessionId: String, withData: Boolean = false): Boolean =
-        deleteAll(mapOf(sessionId to withData))
+    fun delete(sessionId: String, withData: Boolean = false, deleteRaw: Boolean = false): Boolean =
+        deleteAll(mapOf(sessionId to withData), if (withData && deleteRaw) setOf(sessionId) else emptySet())
 
     /** The entire selection is journalled in one write before cleaning the derived stores. */
-    fun deleteAll(sessions: Map<String, Boolean>): Boolean = synchronized(lock) {
+    fun deleteAll(sessions: Map<String, Boolean>, deleteRawSessions: Set<String> = emptySet()): Boolean = synchronized(lock) {
         if (sessions.isEmpty()) return@synchronized true
         val before = prefs.all
         val edit = prefs.edit()
         sessions.forEach { (id, withData) ->
             edit.remove("session:$id").putBoolean(PROJECTION_DELETED + id, true)
-            if (withData) edit.putBoolean(deletedKey(id), false)
+            if (withData) {
+                edit.putBoolean(deletedKey(id), false)
+                if (id in deleteRawSessions) edit.putBoolean(deleteRawKey(id), true)
+            }
         }
         if (!edit.commit()) {
             // SharedPreferences can have applied the edit in memory even when the disk write fails.
@@ -162,7 +166,13 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
             sessions.forEach { (id, withData) ->
                 val sessionKey = "session:$id"
                 restore.putString(sessionKey, before[sessionKey] as? String)
-                val markers = if (withData) listOf(PROJECTION_DELETED + id, deletedKey(id)) else listOf(PROJECTION_DELETED + id)
+                val markers = buildList {
+                    add(PROJECTION_DELETED + id)
+                    if (withData) {
+                        add(deletedKey(id))
+                        if (id in deleteRawSessions) add(deleteRawKey(id))
+                    }
+                }
                 markers.forEach { key ->
                     val value = before[key] as? Boolean
                     if (value == null) restore.remove(key) else restore.putBoolean(key, value)
@@ -192,6 +202,9 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
 
     /** Deleted with its health data; the id stays so that heart rate the watch still sends for it is not kept. */
     fun wasDeleted(sessionId: String): Boolean = prefs.contains(deletedKey(sessionId))
+
+    /** True when the user also asked to remove non-calibration raw sensor captures for this deleted session. */
+    fun deletesRaw(sessionId: String): Boolean = prefs.getBoolean(deleteRawKey(sessionId), false)
 
     fun pendingDeletions(): Set<String> = synchronized(lock) {
         prefs.all.filter { it.key.startsWith(DELETED) && it.value == false }
@@ -449,9 +462,11 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         private val lock = Any()
         private const val WEIGHT_CUTOFF = "legacy-weight-cutoff-ms"
         private const val DELETED = "deleted:"
+        private const val DELETE_RAW = "deleted-raw:"
         private const val PROJECTION_DELETED = "deleted-projection:"
         private const val LATE_COUNT_SLACK_MS = 5_000L
         private fun deletedKey(sessionId: String) = "$DELETED$sessionId"
+        private fun deleteRawKey(sessionId: String) = "$DELETE_RAW$sessionId"
         /**
          * Decoding is nearly the whole cost of a full read, and finished workouts rarely change. An entry holds everything
          * it was decoded from, so it is valid only while the stored text is the same; nothing has to invalidate it. Guarded by [lock].

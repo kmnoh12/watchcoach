@@ -68,6 +68,19 @@ class PatternBenchmarkStore(context: Context) {
             .map { load(it.name.removeSuffix(".benchmark.json")).getOrThrow() }.filter { it.compatibility == key }.sortedBy { it.createdAtMs } }
     }
 
+    /** Capture ids pinned by any frozen regression benchmark. */
+    fun referencedCaptureIds(): Result<Set<String>> = synchronized(lock) {
+        runCatching {
+            if (!root.exists()) return@runCatching emptySet()
+            check(root.isDirectory) { "Pattern benchmark root is not a directory" }
+            buildSet {
+                root.listFiles().orEmpty().filter { it.name.endsWith(".benchmark.json") }.forEach { file ->
+                    load(file.name.removeSuffix(".benchmark.json")).getOrThrow().entries.forEach { add(it.captureId) }
+                }
+            }
+        }
+    }
+
     fun compare(id: String, candidate: PatternRuntimeProfile, previous: PatternRuntimeProfile?,
         current: List<HeldOutPatternSet>): Result<PatternRegressionReport> = synchronized(lock) {
         runCatching {

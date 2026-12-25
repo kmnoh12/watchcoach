@@ -445,7 +445,12 @@
     <string name="record_delete_confirm">Excluir o registro?</string>
     <string name="record_delete_done">Registro excluído</string>
     <string name="record_delete_failed">Falha ao excluir</string>
-    <string name="record_delete_notice">Não dá para desfazer. Os registros serão excluídos das comparações e estatísticas.</string>
+    <string name="record_delete_notice">Registros, frequência cardíaca e calorias serão removidos do histórico e das estatísticas.</string>
+    <string name="record_delete_raw_keep_detail">%1$d arquivos · %2$s · mantidos sem pulso</string>
+    <string name="record_delete_raw_protected_note">%1$d arquivos (%2$s) usados na calibração são mantidos.</string>
+    <string name="record_delete_raw_protected_title">Dados brutos do sensor mantidos</string>
+    <string name="record_delete_raw_purge_detail">%1$d arquivos · %2$s · apagados permanentemente</string>
+    <string name="record_delete_raw_toggle">Apagar também os dados brutos do sensor</string>
     <string name="record_delete_some_confirm">Excluir %1$d registros?</string>
     <string name="record_delete_some_done">%1$d registros excluídos</string>
     <string name="record_delete_some_failed">%1$d não foram excluídos</string>

@@ -100,10 +100,12 @@ internal class SetAnalysisStore(private val context: Context) {
     /** Result, session index and recovery revision are committed together before any reconciliation. */
     fun persistAnalysis(manifest: WireEnvelope, result: String) = synchronized(lock) {
         ensureIndex()
-        // An analysis already under way when its workout was deleted still finishes, without the heart rate.
-        val encoded = if (FinishedWorkoutStore(context).wasDeleted(manifest.sessionId)) withoutHeartRate(result) else result
         val id = manifest.payload[WirePayloadKeys.CAPTURE_ID].orEmpty()
         require(id.matches(Regex("[A-Za-z0-9._-]{1,160}")))
+        val finished = FinishedWorkoutStore(context)
+        if (finished.deletesRaw(manifest.sessionId) && !prefs.contains(CaptureInbox.manifestKey(id))) return@synchronized
+        // An analysis already under way when its workout was deleted still finishes, without the heart rate.
+        val encoded = if (finished.wasDeleted(manifest.sessionId)) withoutHeartRate(result) else result
         val ids = prefs.getStringSet(indexKey(manifest.sessionId), emptySet()).orEmpty().toMutableSet().apply { add(id) }
         val storedManifest = prefs.getString(CaptureInbox.manifestKey(id), null) ?: error("Missing durable capture manifest")
         val hash = fingerprint(encoded, storedManifest, prefs.getLong(CaptureInbox.receivedAtKey(id), 0L))
@@ -117,9 +119,49 @@ internal class SetAnalysisStore(private val context: Context) {
 
     /** Blanks the average and peak heart rate in these captures' results; the motion results stay. */
     fun removeHeartRate(captureIds: Set<String>) = synchronized(lock) {
+        if (captureIds.isEmpty()) return@synchronized
         val edit = prefs.edit()
-        captureIds.forEach { id -> prefs.getString("analysis:$id", null)?.let { edit.putString("analysis:$id", withoutHeartRate(it)) } }
-        check(edit.commit()) { "Failed to remove heart rate from capture analysis" }
+        var changed = false
+        captureIds.forEach { id ->
+            val current = prefs.getString("analysis:$id", null) ?: return@forEach
+            val stripped = withoutHeartRate(current)
+            if (stripped != current) {
+                edit.putString("analysis:$id", stripped)
+                changed = true
+            }
+        }
+        if (changed) check(edit.commit()) { "Failed to remove heart rate from capture analysis" }
+    }
+
+    /** Removes analysis rows and indexes for deleted raw captures in a single batched write. */
+    fun discardCaptures(sessionIds: Set<String>, captureIds: Set<String>) = synchronized(lock) {
+        if (sessionIds.isEmpty() && captureIds.isEmpty()) return@synchronized
+        val edit = prefs.edit()
+        var changed = false
+        captureIds.forEach { id ->
+            if (prefs.contains("analysis:$id")) { edit.remove("analysis:$id"); changed = true }
+            if (prefs.contains(fingerprintKey(id))) { edit.remove(fingerprintKey(id)); changed = true }
+        }
+        sessionIds.forEach { session ->
+            val idxKey = indexKey(session)
+            val revKey = revisionKey(session)
+            val existing = prefs.getStringSet(idxKey, null)
+            if (existing != null) {
+                val remaining = existing - captureIds
+                if (remaining.isEmpty()) {
+                    edit.remove(idxKey)
+                    if (prefs.contains(revKey)) edit.remove(revKey)
+                    changed = true
+                } else if (remaining.size != existing.size) {
+                    edit.putStringSet(idxKey, remaining)
+                    changed = true
+                }
+            } else if (captureIds.isNotEmpty() && prefs.contains(revKey)) {
+                edit.remove(revKey)
+                changed = true
+            }
+        }
+        if (changed) check(edit.commit()) { "Failed to discard deleted capture analysis" }
     }
 
     private fun withoutHeartRate(encoded: String): String =

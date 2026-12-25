@@ -21,8 +21,10 @@ internal class WorkoutTimeStore(context: Context) {
         rows.put(JSONObject().put("at", at).put("phase", phase))
         check(prefs.edit().putString(snapshot.sessionId, row.toString()).commit())
     }
-    fun discard(sessionId: String) = synchronized(lock) {
-        check(prefs.edit().remove(sessionId).commit())
+    fun discard(sessionId: String) = discard(setOf(sessionId))
+    fun discard(sessionIds: Set<String>) = synchronized(lock) {
+        val present = sessionIds.filter(prefs::contains)
+        if (present.isNotEmpty()) check(prefs.edit().apply { present.forEach(::remove) }.commit())
     }
     fun close(sessionId: String, nowMs: Long) = synchronized(lock) {
         val row = prefs.getString(sessionId, null)?.let(::JSONObject) ?: return@synchronized

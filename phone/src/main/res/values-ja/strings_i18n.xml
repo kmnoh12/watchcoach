@@ -445,7 +445,12 @@
     <string name="record_delete_confirm">運動記録を削除しますか？</string>
     <string name="record_delete_done">記録を削除しました</string>
     <string name="record_delete_failed">記録の削除に失敗</string>
-    <string name="record_delete_notice">削除した記録は戻せません。比較や統計からも外れます。</string>
+    <string name="record_delete_notice">記録・心拍・カロリーが削除され、比較や統計からも外れます。</string>
+    <string name="record_delete_raw_keep_detail">%1$d件 · %2$s · 基本: 心拍を除いて保持</string>
+    <string name="record_delete_raw_protected_note">補正データと共有中の原本%1$d件（%2$s）は保持されます。</string>
+    <string name="record_delete_raw_protected_title">センサー原本を保持</string>
+    <string name="record_delete_raw_purge_detail">%1$d件 · %2$s · 記録と一緒に完全削除</string>
+    <string name="record_delete_raw_toggle">センサー原本も一緒に削除</string>
     <string name="record_delete_some_confirm">記録%1$d件を削除しますか？</string>
     <string name="record_delete_some_done">記録%1$d件を削除しました</string>
     <string name="record_delete_some_failed">%1$d件は削除できませんでした</string>

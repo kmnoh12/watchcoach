@@ -78,6 +78,16 @@ object LocaleFormat {
     fun formatKilos(value: Double, locale: Locale): String =
         String.format(locale, "%.1fk", value / 1000.0)
 
+    fun formatStorageBytes(bytes: Long, locale: Locale): String {
+        val safe = bytes.coerceAtLeast(0L)
+        return when {
+            safe < 1024L -> "${formatInteger(safe, locale)} B"
+            safe < 1024L * 1024L -> "${formatDecimal(safe / 1024.0, locale, if (safe < 10L * 1024L) 1 else 0)} KB"
+            safe < 1024L * 1024L * 1024L -> "${formatFixed1(safe / (1024.0 * 1024.0), locale)} MB"
+            else -> "${formatDecimal(safe / (1024.0 * 1024.0 * 1024.0), locale, 2)} GB"
+        }
+    }
+
     /** Monday-first 7 weekday labels (keeps exact Korean single-char "월".."일"). */
     fun weekdayShorts(locale: Locale): List<String> = when (locale.language.lowercase(Locale.ROOT)) {
         "ko" -> listOf("월", "화", "수", "목", "금", "토", "일")

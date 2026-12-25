@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import dev.kyungmin.watchcoach.phone.ui.ChoiceSheet
 import dev.kyungmin.watchcoach.phone.ui.ConfirmDialog
+import dev.kyungmin.watchcoach.phone.ui.DeleteRecordsDialog
 import dev.kyungmin.watchcoach.phone.ui.RecordBannerUi
 import dev.kyungmin.watchcoach.phone.ui.RecordUi
 import dev.kyungmin.watchcoach.phone.ui.StopWorkoutDialog
@@ -1386,13 +1387,17 @@ class MainActivity : ComponentActivity() {
 
     private data class RecordDeletion(val sessionIds: Set<String>, val days: Map<String, Set<Long>>, val failed: Int)
 
-    private fun deleteRecordsNow(records: List<WorkoutRecord>, activeSessionId: String?): RecordDeletion {
+    private fun deleteRecordsNow(records: List<WorkoutRecord>, activeSessionId: String?): RecordDeletion =
+        deleteRecordsNow(records, activeSessionId, deleteRaw = false)
+
+    private fun deleteRecordsNow(records: List<WorkoutRecord>, activeSessionId: String?, deleteRaw: Boolean): RecordDeletion {
         val store = FinishedWorkoutStore(this)
         val days = mutableMapOf<String, MutableSet<Long>>()
         var failed = 0
         val sessions = linkedMapOf<String, Boolean>()
+        val allLegacyEvidence by lazy { store.allEvidence() }
         val legacy = records.filter { record ->
-            val sessionId = record.sessionId ?: recordEvidence(record)?.snapshot?.sessionId
+            val sessionId = record.sessionId ?: recordEvidenceFrom(record, allLegacyEvidence)?.snapshot?.sessionId
             if (sessionId == null) true else {
                 val withData = record.sessionId != null && activeSessionId != sessionId
                 sessions[sessionId] = sessions[sessionId] == true || withData
@@ -1400,7 +1405,8 @@ class MainActivity : ComponentActivity() {
             }
         }
         val evidence = store.evidenceForSessions(sessions.keys)
-        if (!store.deleteAll(sessions)) failed += records.size - legacy.size
+        val deleteRawSessions = if (deleteRaw) sessions.filterValues { it }.keys else emptySet()
+        if (!store.deleteAll(sessions, deleteRawSessions)) failed += records.size - legacy.size
         val removed = sessions.keys.filterNot(store::has).toSet()
         if (legacy.isNotEmpty()) {
             val rows = legacy.mapNotNull { record ->
@@ -1420,11 +1426,21 @@ class MainActivity : ComponentActivity() {
         return RecordDeletion(removed, days, failed)
     }
 
-    private fun deleteConfirmedRecords(records: List<WorkoutRecord>, single: Boolean, afterChange: () -> Unit) {
+    private fun recordEvidenceFrom(record: WorkoutRecord, all: List<FinishedWorkoutStore.Evidence>): FinishedWorkoutStore.Evidence? {
+        val day = runCatching { LocalDate.parse(record.date).toEpochDay() }.getOrNull() ?: return null
+        val candidates = all.filter {
+            Instant.ofEpochMilli(it.snapshot.startedAtMs).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay() == day
+        }
+        return candidates.firstOrNull { it.title == record.title }
+            ?: candidates.firstOrNull { it.minutes == record.minutes }
+            ?: candidates.singleOrNull()
+    }
+
+    private fun deleteConfirmedRecords(records: List<WorkoutRecord>, single: Boolean, deleteRaw: Boolean, afterChange: () -> Unit) {
         val activeSessionId = activeWorkout?.sessionId
         lifecycleScope.launch {
             val outcome = withContext(Dispatchers.IO) {
-                runCatching { deleteRecordsNow(records, activeSessionId) }
+                runCatching { deleteRecordsNow(records, activeSessionId, deleteRaw) }
                     .onFailure { Log.w(EVENT_TAG, "record delete cleanup deferred", it) }
                     .getOrElse { RecordDeletion(emptySet(), emptyMap(), records.size) }
             }
@@ -1474,30 +1490,52 @@ class MainActivity : ComponentActivity() {
 
     private fun confirmDeleteRecords(records: List<WorkoutRecord>, all: Boolean, afterChange: () -> Unit) {
         if (records.isEmpty()) return
-        showPopup { dismiss ->
-            ConfirmDialog(
-                title = if (all) getString(R.string.record_delete_all_confirm) else getString(R.string.record_delete_some_confirm, records.size),
-                message = (if (all) getString(R.string.record_delete_all_notice, records.size) else "") +
-                    getString(R.string.record_delete_notice),
-                negative = getString(R.string.action_cancel),
-                positive = getString(R.string.action_delete),
-                dismiss = dismiss,
-            ) {
-                deleteConfirmedRecords(records, single = false, afterChange)
-            }
-        }
+        showDeleteRecordsDialog(
+            records = records,
+            single = false,
+            title = if (all) getString(R.string.record_delete_all_confirm) else getString(R.string.record_delete_some_confirm, records.size),
+            message = (if (all) getString(R.string.record_delete_all_notice, records.size) else "") +
+                getString(R.string.record_delete_notice),
+            afterChange = afterChange,
+        )
     }
 
     private fun confirmDeleteRecord(record: WorkoutRecord, afterChange: () -> Unit) {
-        showPopup { dismiss ->
-            ConfirmDialog(
-                title = getString(R.string.record_delete_confirm),
-                message = getString(R.string.record_delete_notice),
-                negative = getString(R.string.action_cancel),
-                positive = getString(R.string.action_delete),
-                dismiss = dismiss,
-            ) {
-                deleteConfirmedRecords(listOf(record), single = true, afterChange)
+        showDeleteRecordsDialog(
+            records = listOf(record),
+            single = true,
+            title = getString(R.string.record_delete_confirm),
+            message = getString(R.string.record_delete_notice),
+            afterChange = afterChange,
+        )
+    }
+
+    private fun showDeleteRecordsDialog(
+        records: List<WorkoutRecord>,
+        single: Boolean,
+        title: String,
+        message: String,
+        afterChange: () -> Unit,
+    ) {
+        val activeSessionId = activeWorkout?.sessionId
+        val targetSessions = records.mapNotNull { it.sessionId }.filter { it != activeSessionId }.toSet()
+        lifecycleScope.launch {
+            val rawSummary = withContext(Dispatchers.IO) {
+                runCatching { DeletedWorkoutData(applicationContext).inspectRawCaptures(targetSessions) }
+                    .getOrDefault(RawCaptureDeletionSummary())
+            }
+            if (isFinishing || isDestroyed) return@launch
+            showPopup { dismiss ->
+                DeleteRecordsDialog(
+                    title = title,
+                    message = message,
+                    rawSummary = rawSummary,
+                    negative = getString(R.string.action_cancel),
+                    positive = getString(R.string.action_delete),
+                    dismiss = dismiss,
+                ) { deleteRaw ->
+                    deleteConfirmedRecords(records, single = single, deleteRaw = deleteRaw, afterChange = afterChange)
+                }
             }
         }
     }

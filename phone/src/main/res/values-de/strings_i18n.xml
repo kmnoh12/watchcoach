@@ -445,7 +445,12 @@
     <string name="record_delete_confirm">Eintrag löschen?</string>
     <string name="record_delete_done">Eintrag gelöscht</string>
     <string name="record_delete_failed">Löschen fehlgeschlagen</string>
-    <string name="record_delete_notice">Nicht wiederherstellbar. Auch aus Vergleichen und Statistik entfernt.</string>
+    <string name="record_delete_notice">Einträge, Herzfrequenz und Kalorien werden aus Verlauf und Statistik entfernt.</string>
+    <string name="record_delete_raw_keep_detail">%1$d Dateien · %2$s · ohne Herzfrequenz behalten</string>
+    <string name="record_delete_raw_protected_note">%1$d Dateien (%2$s) für die Kalibrierung bleiben geschützt.</string>
+    <string name="record_delete_raw_protected_title">Roh-Sensordaten bleiben erhalten</string>
+    <string name="record_delete_raw_purge_detail">%1$d Dateien · %2$s · dauerhaft gelöscht</string>
+    <string name="record_delete_raw_toggle">Roh-Sensordaten ebenfalls löschen</string>
     <string name="record_delete_some_confirm">%1$d Einträge löschen?</string>
     <string name="record_delete_some_done">%1$d Einträge gelöscht</string>
     <string name="record_delete_some_failed">%1$d nicht gelöscht</string>

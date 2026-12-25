@@ -1,6 +1,8 @@
 package dev.kyungmin.watchcoach.phone
 
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.SharedPreferences
 import dev.kyungmin.watchcoach.core.*
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -243,6 +245,183 @@ class DeletedWorkoutDataTest {
         assertFalse(hasHeartRate("cap-again"))
         workout("again")
         assertFalse(finished.wasDeleted("again"))
+        assertFalse(finished.deletesRaw("again"))
         assertTrue("again.bin" in heartFiles())
+    }
+
+    @Test fun deletingWithRawOptInRemovesRawFilesMetadataAndAnalysis() {
+        workout("day-1"); capture("cap-1", "day-1"); capture("cap-1b", "day-1")
+        workout("day-2"); capture("cap-2", "day-2")
+        capture("cap-paired", "calibration-paired-1")
+        inbox.markAnalysisAttempted("cap-1b", true)
+        sync.edit().putBoolean("capture:cap-1b:acked", true).commit()
+        assertEquals(1, inbox.compressSuccessfulCaptures())
+
+        assertTrue(finished.delete("day-1", withData = true, deleteRaw = true))
+        assertTrue(finished.deletesRaw("day-1"))
+        assertEquals(1, DeletedWorkoutData(app).removePending())
+
+        assertEquals(setOf("cap-2.kcs", "cap-paired.kcs"), captureFiles())
+        assertTrue(sync.all.keys.none { it.startsWith("capture:cap-1:") || it.startsWith("capture:cap-1b:") })
+        assertNull(sync.getString("analysis:cap-1", null))
+        assertNull(sync.getString("analysis:cap-1b", null))
+        assertNull(sync.getString("analysis-fingerprint:cap-1", null))
+        assertFalse(sync.contains("analysis-captures:day-1"))
+        assertFalse(sync.contains("analysis-revision:day-1"))
+        assertTrue(hasHeartRate("cap-2"))
+        assertTrue(hasHeartRate("cap-paired"))
+        assertEquals(2, inbox.exportAll(ByteArrayOutputStream()))
+        assertEquals(0, DeletedWorkoutData(app).removePending())
+    }
+
+    @Test fun rawDeletionProtectsCalibrationLinkedAndReviewedCaptures() {
+        workout("mixed")
+        capture("cap-plain", "mixed")
+        capture("cap-reviewed", "mixed")
+        capture("cap-cal-linked", "mixed")
+        val reviewedOriginal = File(app.filesDir, "captures/cap-reviewed.kcs").readBytes()
+        val linkedOriginal = File(app.filesDir, "captures/cap-cal-linked.kcs").readBytes()
+        val plainSize = File(app.filesDir, "captures/cap-plain.kcs").length()
+
+        File(app.noBackupFilesDir.apply { mkdirs() }, "start-direction-reviews.json").writeText(
+            JSONObject().put("version", 1)
+                .put("reviews", JSONObject().put("cap-reviewed", JSONObject().put("revision", 1)))
+                .put("candidates", JSONObject()).toString(),
+        )
+        val calDir = File(app.filesDir, "calibration-captures/calibration-paired-1").apply { mkdirs() }
+        File(calDir, "sensor.json").writeText(JSONObject().put("captureId", "cap-cal-linked").toString())
+
+        val summary = DeletedWorkoutData(app).inspectRawCaptures(setOf("mixed"))
+        assertEquals(1, summary.removableCount)
+        assertEquals(plainSize, summary.removableBytes)
+        assertEquals(2, summary.protectedCount)
+        assertEquals(reviewedOriginal.size.toLong() + linkedOriginal.size.toLong(), summary.protectedBytes)
+
+        assertTrue(finished.delete("mixed", withData = true, deleteRaw = true))
+        assertEquals(1, DeletedWorkoutData(app).removePending())
+
+        assertEquals(setOf("cap-reviewed.kcs", "cap-cal-linked.kcs"), captureFiles())
+        assertArrayEquals(reviewedOriginal, File(app.filesDir, "captures/cap-reviewed.kcs").readBytes())
+        assertArrayEquals(linkedOriginal, File(app.filesDir, "captures/cap-cal-linked.kcs").readBytes())
+        assertNull(sync.getString("analysis:cap-plain", null))
+        assertEquals(withoutHeart, sync.getString("analysis:cap-reviewed", null))
+        assertEquals(withoutHeart, sync.getString("analysis:cap-cal-linked", null))
+        assertEquals(setOf("cap-reviewed", "cap-cal-linked"), sync.getStringSet("analysis-captures:mixed", emptySet()))
+    }
+
+    @Test fun unknownCalibrationLinkageFailsClosedAndProtectsCaptures() {
+        workout("guard"); capture("cap-guard", "guard")
+        val badCalDir = File(app.filesDir, "calibration-captures/calibration-paired-bad").apply { mkdirs() }
+        val badSensor = File(badCalDir, "sensor.json").apply { writeText("not json") }
+
+        val summary = DeletedWorkoutData(app).inspectRawCaptures(setOf("guard"))
+        assertEquals(0, summary.removableCount)
+        assertEquals(1, summary.protectedCount)
+
+        assertTrue(finished.delete("guard", withData = true, deleteRaw = true))
+        assertTrue(runCatching { DeletedWorkoutData(app).removePending() }.isFailure)
+        assertEquals(setOf("cap-guard.kcs"), captureFiles())
+        assertEquals(setOf("guard"), finished.pendingDeletions())
+
+        badSensor.delete()
+        assertEquals(1, DeletedWorkoutData(app).removePending())
+        assertTrue(captureFiles().isEmpty())
+    }
+
+    @Test fun lateCaptureForRawDeletedWorkoutIsDiscardedAndAcknowledged() {
+        workout("gone")
+        assertTrue(finished.delete("gone", withData = true, deleteRaw = true))
+        assertEquals(1, DeletedWorkoutData(app).removePending())
+
+        val (late, bytes) = manifest("cap-late", "gone")
+        assertNull(DeletedWorkoutData(app).receiveIncoming(inbox, late, bytes).getOrThrow())
+        assertTrue(captureFiles().isEmpty())
+        assertFalse(sync.contains(CaptureInbox.manifestKey("cap-late")))
+
+        // In-flight analysis finishing after raw purge writes no orphan entry.
+        SetAnalysisStore(app).persistAnalysis(late, analysis)
+        assertNull(sync.getString("analysis:cap-late", null))
+
+        // Listener acknowledges the watch so the watch outbox does not loop forever.
+        val controller = Robolectric.buildService(PhoneWearListenerService::class.java).create()
+        try {
+            var acknowledged = false
+            val enqueue = PhoneWearListenerService::class.java.getDeclaredMethod(
+                "enqueueCapture", WireEnvelope::class.java, ByteArray::class.java, Function0::class.java,
+            ).apply { isAccessible = true }
+            enqueue.invoke(controller.get(), late, bytes, { acknowledged = true })
+            assertTrue(acknowledged)
+            assertTrue(captureFiles().isEmpty())
+        } finally {
+            controller.destroy()
+        }
+
+        // Refinishing clears the raw-deletion mark.
+        workout("gone")
+        assertFalse(finished.deletesRaw("gone"))
+    }
+
+    @Test fun bulkDeletionBatchesStoreWritesAcrossManySessions() {
+        val commitsByStore = linkedMapOf<String, Int>()
+        val countingContext = object : ContextWrapper(app) {
+            override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences {
+                val real = super.getSharedPreferences(name, mode)
+                val storeName = name.orEmpty()
+                return object : SharedPreferences by real {
+                    override fun edit(): SharedPreferences.Editor {
+                        val inner = real.edit()
+                        return object : SharedPreferences.Editor by inner {
+                            override fun putString(key: String?, value: String?) = apply { inner.putString(key, value) }
+                            override fun putStringSet(key: String?, values: MutableSet<String>?) = apply { inner.putStringSet(key, values) }
+                            override fun putInt(key: String?, value: Int) = apply { inner.putInt(key, value) }
+                            override fun putLong(key: String?, value: Long) = apply { inner.putLong(key, value) }
+                            override fun putFloat(key: String?, value: Float) = apply { inner.putFloat(key, value) }
+                            override fun putBoolean(key: String?, value: Boolean) = apply { inner.putBoolean(key, value) }
+                            override fun remove(key: String?) = apply { inner.remove(key) }
+                            override fun clear() = apply { inner.clear() }
+                            override fun commit(): Boolean {
+                                commitsByStore[storeName] = (commitsByStore[storeName] ?: 0) + 1
+                                return inner.commit()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Bulk keep-motion delete: 5 sessions, 10 captures -> batched commits, never per-session or per-capture.
+        val keepIds = (1..5).map { "keep-$it" }
+        keepIds.forEach { s -> workout(s); capture("$s-a", s); capture("$s-b", s) }
+        commitsByStore.clear()
+        assertTrue(FinishedWorkoutStore(countingContext).deleteAll(keepIds.associateWith { true }))
+        assertEquals(5, DeletedWorkoutData(countingContext).removePending())
+        assertEquals(1, commitsByStore["workout-phase-times"] ?: 0)
+        assertEquals(1, commitsByStore["workout-energy"] ?: 0)
+        assertTrue("wear-sync commits should be batched, was ${commitsByStore["wear-sync"]}", (commitsByStore["wear-sync"] ?: 0) <= 2)
+        keepIds.forEach { s -> assertFalse(hasHeartRate("$s-a")); assertFalse(hasHeartRate("$s-b")) }
+
+        // Bulk raw-purge delete: 5 sessions, 10 captures -> batched commits too.
+        val purgeIds = (1..5).map { "purge-$it" }
+        purgeIds.forEach { s -> workout(s); capture("$s-a", s); capture("$s-b", s) }
+        commitsByStore.clear()
+        assertTrue(FinishedWorkoutStore(countingContext).deleteAll(purgeIds.associateWith { true }, purgeIds.toSet()))
+        assertEquals(5, DeletedWorkoutData(countingContext).removePending())
+        assertEquals(1, commitsByStore["workout-phase-times"] ?: 0)
+        assertEquals(1, commitsByStore["workout-energy"] ?: 0)
+        assertTrue("wear-sync commits should be batched, was ${commitsByStore["wear-sync"]}", (commitsByStore["wear-sync"] ?: 0) <= 2)
+        purgeIds.forEach { s ->
+            assertFalse(sync.contains(CaptureInbox.manifestKey("$s-a")))
+            assertFalse(sync.contains("analysis:$s-a"))
+        }
+    }
+
+    @Test fun storageBytesFormatAcrossUnitsAndLocales() {
+        assertEquals("0 B", LocaleFormat.formatStorageBytes(0L, java.util.Locale.KOREA))
+        assertEquals("512 B", LocaleFormat.formatStorageBytes(512L, java.util.Locale.KOREA))
+        assertEquals("1.5 KB", LocaleFormat.formatStorageBytes(1536L, java.util.Locale.KOREA))
+        assertEquals("1,5 KB", LocaleFormat.formatStorageBytes(1536L, java.util.Locale.GERMANY))
+        assertEquals("24 KB", LocaleFormat.formatStorageBytes(24L * 1024L, java.util.Locale.US))
+        assertEquals("1.5 MB", LocaleFormat.formatStorageBytes(1536L * 1024L, java.util.Locale.KOREA))
+        assertEquals("1,5 MB", LocaleFormat.formatStorageBytes(1536L * 1024L, java.util.Locale.GERMANY))
     }
 }

@@ -445,7 +445,12 @@
     <string name="record_delete_confirm">운동 기록을 삭제할까요?</string>
     <string name="record_delete_done">운동 기록 삭제 완료</string>
     <string name="record_delete_failed">운동 기록 삭제 실패</string>
-    <string name="record_delete_notice">삭제한 기록은 되돌릴 수 없습니다. 기록 비교와 통계에서도 빠집니다.</string>
+    <string name="record_delete_notice">기록·심박·칼로리가 삭제되고 비교와 통계에서도 빠집니다.</string>
+    <string name="record_delete_raw_keep_detail">%1$d개 · %2$s · 기본: 심박 제외 후 유지</string>
+    <string name="record_delete_raw_protected_note">보정 자료와 공유 중인 원본 %1$d개(%2$s)는 유지됩니다.</string>
+    <string name="record_delete_raw_protected_title">센서 원본 유지</string>
+    <string name="record_delete_raw_purge_detail">%1$d개 · %2$s · 기록과 함께 영구 삭제</string>
+    <string name="record_delete_raw_toggle">센서 원본도 함께 삭제</string>
     <string name="record_delete_some_confirm">운동 기록 %1$d개를 삭제할까요?</string>
     <string name="record_delete_some_done">운동 기록 %1$d개 삭제 완료</string>
     <string name="record_delete_some_failed">%1$d개는 삭제하지 못했습니다</string>

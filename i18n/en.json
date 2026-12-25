@@ -1628,7 +1628,7 @@
    "text": "Keeping the watch connected",
    "srcHash": "d91d0dc7"
   },
-    "notif_workout_idle_text": {
+  "notif_workout_idle_text": {
    "text": "10 minutes have passed since your last set. Tap to save.",
    "srcHash": "caf5065d"
   },
@@ -1636,7 +1636,7 @@
    "text": "Finished your workout?",
    "srcHash": "c0fbb3cb"
   },
-"wear_capture_load_failed": {
+  "wear_capture_load_failed": {
    "text": "Couldn't load watch data. Connect and retry",
    "srcHash": "711b25b4"
   },
@@ -3668,8 +3668,8 @@
    "srcHash": "aae5dbda"
   },
   "record_delete_notice": {
-   "text": "Deleted records can't be restored and leave comparisons and stats.",
-   "srcHash": "891bfe8b"
+   "text": "Records, heart rate, and calories are removed from history and stats.",
+   "srcHash": "b926bee1"
   },
   "record_delete_confirm": {
    "text": "Delete this workout record?",
@@ -4614,6 +4614,26 @@
   "live_hr_waiting": {
    "text": "Waiting for heart rate",
    "srcHash": "005a3947"
+  },
+  "record_delete_raw_toggle": {
+   "text": "Also delete raw sensor data",
+   "srcHash": "217426da"
+  },
+  "record_delete_raw_keep_detail": {
+   "text": "%1$d files · %2$s · kept without heart rate",
+   "srcHash": "72320ec3"
+  },
+  "record_delete_raw_purge_detail": {
+   "text": "%1$d files · %2$s · deleted permanently",
+   "srcHash": "c14b6dca"
+  },
+  "record_delete_raw_protected_title": {
+   "text": "Raw sensor data kept",
+   "srcHash": "9411d46d"
+  },
+  "record_delete_raw_protected_note": {
+   "text": "%1$d files (%2$s) shared with calibration stay kept.",
+   "srcHash": "2312e2c0"
   }
  },
  "plurals": {

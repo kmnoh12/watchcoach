@@ -322,8 +322,12 @@ class PhoneWearListenerService : WearableListenerService() {
         acknowledge: () -> Unit,
     ) {
         val captureId = manifest.payload[WirePayloadKeys.CAPTURE_ID].orEmpty()
-        val received = DeletedWorkoutData(this).receive(captureInbox, manifest, bytes).getOrElse {
+        val received = DeletedWorkoutData(this).receiveIncoming(captureInbox, manifest, bytes).getOrElse {
             reportCaptureError(manifest, it, "validation")
+            return
+        }
+        if (received == null) {
+            runCatching(acknowledge).onFailure { reportCaptureError(manifest, it, "ack") }
             return
         }
         if (prefs.getBoolean("capture:$captureId:acked", false) || captureInbox.analysisSucceeded(captureId) ||

@@ -77,6 +77,27 @@ class PatternCandidateStore(private val context: Context) {
             .map { load(it.name.removeSuffix(".candidate.json")).getOrThrow() }.sortedByDescending { it.createdAtMs } }
     }
 
+    /** Capture ids pinned by any saved calibration candidate or its verification reports. */
+    fun referencedCaptureIds(): Result<Set<String>> = synchronized(lock) {
+        runCatching {
+            if (!root.exists()) return@runCatching emptySet()
+            check(root.isDirectory) { "Pattern candidate root is not a directory" }
+            buildSet {
+                list().getOrThrow().forEach { candidate ->
+                    candidate.profile.sources.forEach { add(it.captureId) }
+                    listOf("validation", "native-validation", "regression").forEach { kind ->
+                        reportFiles(candidate.profile.id, kind).forEach { file ->
+                            val rows = JSONObject(file.readText()).optJSONArray("rows") ?: return@forEach
+                            for (i in 0 until rows.length()) {
+                                rows.optJSONObject(i)?.optString("captureId")?.takeIf { it.isNotBlank() }?.let(::add)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /** Every compatible reviewed clip collected so far can join the next training version. */
     fun buildForCapture(captureId: String): Result<PatternCandidate> = synchronized(lock) {
         runCatching {

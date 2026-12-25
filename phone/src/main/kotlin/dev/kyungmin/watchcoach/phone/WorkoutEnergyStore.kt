@@ -38,9 +38,12 @@ internal class WorkoutEnergyStore(context: Context) {
         if (previous?.toString() != row.toString()) check(prefs.edit().putString(evidence.snapshot.sessionId, row.toString()).commit())
         return row.put("reason_code", reasonCode)
     }
-    fun discard(sessionIds: Set<String>) {
+    fun discard(sessionIds: Set<String>) = synchronized(lock) {
+        val present = sessionIds.filter(prefs::contains)
+        if (present.isEmpty()) return@synchronized
         val edit = prefs.edit()
-        sessionIds.forEach(edit::remove)
+        present.forEach(edit::remove)
         check(edit.commit())
     }
+    companion object { private val lock = Any() }
 }

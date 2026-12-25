@@ -1628,7 +1628,7 @@
    "text": "Mantendo o relógio conectado",
    "srcHash": "d91d0dc7"
   },
-    "notif_workout_idle_text": {
+  "notif_workout_idle_text": {
    "text": "Passaram 10 minutos desde a última série. Toque para salvar.",
    "srcHash": "caf5065d"
   },
@@ -1636,7 +1636,7 @@
    "text": "Terminou o treino?",
    "srcHash": "c0fbb3cb"
   },
-"wear_capture_load_failed": {
+  "wear_capture_load_failed": {
    "text": "Falha ao carregar dados do relógio. Conecte e tente novamente",
    "srcHash": "711b25b4"
   },
@@ -3668,8 +3668,8 @@
    "srcHash": "aae5dbda"
   },
   "record_delete_notice": {
-   "text": "Não dá para desfazer. Os registros serão excluídos das comparações e estatísticas.",
-   "srcHash": "891bfe8b"
+   "text": "Registros, frequência cardíaca e calorias serão removidos do histórico e das estatísticas.",
+   "srcHash": "b926bee1"
   },
   "record_delete_confirm": {
    "text": "Excluir o registro?",
@@ -4614,6 +4614,26 @@
   "live_hr_waiting": {
    "text": "Aguardando FC",
    "srcHash": "005a3947"
+  },
+  "record_delete_raw_toggle": {
+   "text": "Apagar também os dados brutos do sensor",
+   "srcHash": "217426da"
+  },
+  "record_delete_raw_keep_detail": {
+   "text": "%1$d arquivos · %2$s · mantidos sem pulso",
+   "srcHash": "72320ec3"
+  },
+  "record_delete_raw_purge_detail": {
+   "text": "%1$d arquivos · %2$s · apagados permanentemente",
+   "srcHash": "c14b6dca"
+  },
+  "record_delete_raw_protected_title": {
+   "text": "Dados brutos do sensor mantidos",
+   "srcHash": "9411d46d"
+  },
+  "record_delete_raw_protected_note": {
+   "text": "%1$d arquivos (%2$s) usados na calibração são mantidos.",
+   "srcHash": "2312e2c0"
   }
  },
  "plurals": {

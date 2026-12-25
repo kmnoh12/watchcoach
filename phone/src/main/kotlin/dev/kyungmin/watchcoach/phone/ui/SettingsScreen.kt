@@ -289,11 +289,19 @@ private fun ProgressionSection(settings: ProgressionSettings, onChange: (Progres
 /** The app's one switch: the settings rows and the result screen's "루틴 저장" both draw it. */
 @Composable
 internal fun SquareSwitch(on: Boolean, description: String, onChange: (Boolean) -> Unit) {
-    val position by animateFloatAsState(if (on) 1f else 0f, tween(200), label = "switch")
-    Box(
-        Modifier.size(width = 44.dp, height = 26.dp).clip(KShape.Control).background(if (on) KColors.AccentFill else KColors.Hairline)
+    SquareSwitchVisual(
+        on = on,
+        modifier = Modifier
             .tapToggleable(on, remember { MutableInteractionSource() }, indication = null, role = Role.Switch, onValueChange = onChange)
             .semantics { contentDescription = description },
+    )
+}
+
+@Composable
+internal fun SquareSwitchVisual(on: Boolean, modifier: Modifier = Modifier) {
+    val position by animateFloatAsState(if (on) 1f else 0f, tween(200), label = "switch")
+    Box(
+        modifier.size(width = 44.dp, height = 26.dp).clip(KShape.Control).background(if (on) KColors.AccentFill else KColors.Hairline),
     ) {
         Box(
             Modifier.offset(x = (3 + 18 * position).dp, y = 3.dp).size(20.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp))

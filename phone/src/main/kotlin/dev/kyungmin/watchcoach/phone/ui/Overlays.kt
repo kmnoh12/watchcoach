@@ -63,7 +63,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import dev.kyungmin.watchcoach.phone.LocaleFormat
+import dev.kyungmin.watchcoach.phone.RawCaptureDeletionSummary
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -581,6 +587,82 @@ fun ConfirmDialog(
         TextAction(positive) {
             dismiss()
             onPositive()
+        }
+    }
+}
+
+/** Confirms workout record deletion with exact scope, raw sensor storage size, calibration protection, and optional raw purge. */
+@Composable
+internal fun DeleteRecordsDialog(
+    title: String,
+    message: String,
+    rawSummary: RawCaptureDeletionSummary,
+    negative: String,
+    positive: String,
+    dismiss: () -> Unit,
+    onDelete: (deleteRaw: Boolean) -> Unit,
+) {
+    val locale = LocaleFormat.activeLocale(LocalContext.current)
+    var deleteRaw by remember(rawSummary) { mutableStateOf(false) }
+    Text(title, color = KColors.White, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+    Spacer(Modifier.height(12.dp))
+    Text(message, color = KColors.Muted, fontSize = 15.sp)
+    if (rawSummary.totalCount > 0) {
+        Spacer(Modifier.height(14.dp))
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(KShape.Control)
+                .background(KColors.SurfaceRaised)
+                .border(1.dp, KColors.OutlineQuiet, KShape.Control)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (rawSummary.removableCount > 0) {
+                val toggleLabel = stringResource(R.string.record_delete_raw_toggle)
+                val sizeText = LocaleFormat.formatStorageBytes(rawSummary.removableBytes, locale)
+                val detail = stringResource(
+                    if (deleteRaw) R.string.record_delete_raw_purge_detail else R.string.record_delete_raw_keep_detail,
+                    rawSummary.removableCount,
+                    sizeText,
+                )
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("delete-raw-toggle")
+                        .semantics(mergeDescendants = true) { contentDescription = toggleLabel }
+                        .tapToggleable(deleteRaw, remember { MutableInteractionSource() }, indication = null, role = Role.Switch) { deleteRaw = it },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(toggleLabel, color = KColors.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text(detail, color = if (deleteRaw) KColors.Red else KColors.Soft, fontSize = 12.5.sp)
+                    }
+                    SquareSwitchVisual(deleteRaw)
+                }
+            }
+            if (rawSummary.protectedCount > 0) {
+                val protectedSize = LocaleFormat.formatStorageBytes(rawSummary.protectedBytes, locale)
+                Column(Modifier.fillMaxWidth().testTag("delete-raw-protected"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (rawSummary.removableCount == 0) {
+                        Text(stringResource(R.string.record_delete_raw_protected_title), color = KColors.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    }
+                    Text(
+                        stringResource(R.string.record_delete_raw_protected_note, rawSummary.protectedCount, protectedSize),
+                        color = if (rawSummary.removableCount == 0) KColors.Soft else KColors.Accent,
+                        fontSize = 12.5.sp,
+                    )
+                }
+            }
+        }
+    }
+    DialogButtons {
+        TextAction(negative, KColors.Muted, dismiss)
+        TextAction(positive, KColors.Red) {
+            dismiss()
+            onDelete(deleteRaw && rawSummary.removableCount > 0)
         }
     }
 }

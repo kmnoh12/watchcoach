@@ -445,7 +445,12 @@
     <string name="record_delete_confirm">Delete this workout record?</string>
     <string name="record_delete_done">Record deleted</string>
     <string name="record_delete_failed">Couldn\'t delete record</string>
-    <string name="record_delete_notice">Deleted records can\'t be restored and leave comparisons and stats.</string>
+    <string name="record_delete_notice">Records, heart rate, and calories are removed from history and stats.</string>
+    <string name="record_delete_raw_keep_detail">%1$d files · %2$s · kept without heart rate</string>
+    <string name="record_delete_raw_protected_note">%1$d files (%2$s) shared with calibration stay kept.</string>
+    <string name="record_delete_raw_protected_title">Raw sensor data kept</string>
+    <string name="record_delete_raw_purge_detail">%1$d files · %2$s · deleted permanently</string>
+    <string name="record_delete_raw_toggle">Also delete raw sensor data</string>
     <string name="record_delete_some_confirm">Delete %1$d workout records?</string>
     <string name="record_delete_some_done">%1$d records deleted</string>
     <string name="record_delete_some_failed">%1$d could not be deleted</string>

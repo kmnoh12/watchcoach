@@ -445,7 +445,12 @@
     <string name="record_delete_confirm">¿Borrar el registro?</string>
     <string name="record_delete_done">Registro eliminado</string>
     <string name="record_delete_failed">No se pudo borrar</string>
-    <string name="record_delete_notice">No se puede deshacer. Los registros se excluirán de las comparaciones y estadísticas.</string>
+    <string name="record_delete_notice">Se borrarán los registros, el pulso y las calorías del historial y las estadísticas.</string>
+    <string name="record_delete_raw_keep_detail">%1$d archivos · %2$s · se conservan sin pulso</string>
+    <string name="record_delete_raw_protected_note">Se conservan %1$d archivos (%2$s) compartidos con la calibración.</string>
+    <string name="record_delete_raw_protected_title">Datos brutos del sensor conservados</string>
+    <string name="record_delete_raw_purge_detail">%1$d archivos · %2$s · se borrarán para siempre</string>
+    <string name="record_delete_raw_toggle">Borrar también los datos brutos del sensor</string>
     <string name="record_delete_some_confirm">¿Borrar %1$d registros?</string>
     <string name="record_delete_some_done">%1$d registros eliminados</string>
     <string name="record_delete_some_failed">No se borraron %1$d</string>

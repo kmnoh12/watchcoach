@@ -1620,7 +1620,7 @@
    "text": "ウォッチ接続を維持中",
    "srcHash": "d91d0dc7"
   },
-    "notif_workout_idle_text": {
+  "notif_workout_idle_text": {
    "text": "最後のセットから10分経ちました。タップして保存してください。",
    "srcHash": "caf5065d"
   },
@@ -1628,7 +1628,7 @@
    "text": "ワークアウトを終えましたか？",
    "srcHash": "c0fbb3cb"
   },
-"wear_capture_load_failed": {
+  "wear_capture_load_failed": {
    "text": "ウォッチの記録を読めません。接続して再試行",
    "srcHash": "711b25b4"
   },
@@ -3645,8 +3645,8 @@
    "srcHash": "aae5dbda"
   },
   "record_delete_notice": {
-   "text": "削除した記録は戻せません。比較や統計からも外れます。",
-   "srcHash": "891bfe8b"
+   "text": "記録・心拍・カロリーが削除され、比較や統計からも外れます。",
+   "srcHash": "b926bee1"
   },
   "record_delete_confirm": {
    "text": "運動記録を削除しますか？",
@@ -4587,6 +4587,26 @@
   "live_hr_waiting": {
    "text": "心拍の測定待ち",
    "srcHash": "005a3947"
+  },
+  "record_delete_raw_toggle": {
+   "text": "センサー原本も一緒に削除",
+   "srcHash": "217426da"
+  },
+  "record_delete_raw_keep_detail": {
+   "text": "%1$d件 · %2$s · 基本: 心拍を除いて保持",
+   "srcHash": "72320ec3"
+  },
+  "record_delete_raw_purge_detail": {
+   "text": "%1$d件 · %2$s · 記録と一緒に完全削除",
+   "srcHash": "c14b6dca"
+  },
+  "record_delete_raw_protected_title": {
+   "text": "センサー原本を保持",
+   "srcHash": "9411d46d"
+  },
+  "record_delete_raw_protected_note": {
+   "text": "補正データと共有中の原本%1$d件（%2$s）は保持されます。",
+   "srcHash": "2312e2c0"
   }
  },
  "plurals": {
