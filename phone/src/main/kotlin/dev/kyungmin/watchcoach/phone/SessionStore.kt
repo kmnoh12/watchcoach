@@ -401,9 +401,13 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
                 return@runCatching WatchCompletionOutcome.AddedToFinished
             }
             val current = read()
-            if (current == null || current.sessionId != event.sessionId) {
+            if (current == null) {
                 return@runCatching if (completionId != null) WatchCompletionOutcome.UnknownSession
                 else error("Missing active workout snapshot")
+            }
+            if (current.sessionId != event.sessionId) {
+                return@runCatching if (completionId != null) WatchCompletionOutcome.UnknownSession
+                else WatchCompletionOutcome.Evaluated(SetCompletionResult.Rejected(current, "unknown_session"))
             }
             val result = completeWatchSetLocked(current, event, nowMs, completionId)
             if (completionId != null && result is SetCompletionResult.Rejected && result.reason != "unknown_session") {
