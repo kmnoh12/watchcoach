@@ -978,6 +978,143 @@ def pulley_at_shoulder(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def crunch_rope_clear(dy, dz):
+    """shift standing/seated cable-crunch rope and hands forward and slightly up so rope_block and cords clear the head"""
+    def fix(rig, c, acts, P, S, info):
+        d = np.array([0., dy, dz])
+        for s in "lr":
+            place_arm(rig, S, info, s, wrist=joint(rig, S, "hand_" + s) + d)
+        named = c.named()
+        rope_prefixes = ("rope_ball", "rope_block", "rope_cord", "rope_grip", "carabiner")
+        recs = [i for i, n in named.items() if n.split(".")[0] in rope_prefixes]
+        objs = [i for i, (o, _, _) in enumerate(c.objs) if o["name"].split(".")[0] in rope_prefixes]
+        c.rigid(recs, objs, np.eye(3), d)
+        for i, n in named.items():
+            if n in ("cable", "cable.003") and len(c.recs[i]["pos"]) > 1:
+                run = ends_over_time(c, i)
+                k = int(np.ptp(run[:, 1], 0).sum() > np.ptp(run[:, 0], 0).sum())
+                pulley, tip = run[0, 1 - k], run[:, k] + d
+                c.hold(i)
+                c.aim(i, tip, near=pulley)
+        return P, S, info
+    return fix
+
+
+def dumbbell_triceps_clear(rig, c, acts, P, S, info):
+    """widen the overhead dumbbell heads outward along the handle axis so hands and forearms stay clear of the rubber heads"""
+    named = c.named()
+    h_pos = [i for i, n in named.items() if n == "dumbbell_head_1"]
+    h_neg = [i for i, n in named.items() if n == "dumbbell_head_-1"]
+    h_bar = [i for i, n in named.items() if n == "handle"]
+    if not (h_pos and h_neg and h_bar):
+        return P, S, info
+    o_pos = c.objects("dumbbell_head_1")
+    o_neg = c.objects("dumbbell_head_-1")
+    o_bar = c.objects("handle")
+    axis = nrm(c.recs[h_pos[0]]["pos"] - c.recs[h_neg[0]]["pos"])
+    pad = .044
+    c.rigid(h_pos, o_pos, np.eye(3), axis * pad)
+    c.rigid(h_neg, o_neg, np.eye(3), -axis * pad)
+    # Stretch the handle bar along its long local axis so it bridges the widened heads seamlessly.
+    for i in h_bar:
+        r = c.recs[i]
+        v = c.cat[r["pid"]][0]
+        ex = np.ptp(v, 0) * np.abs(r["s"][0])
+        k = int(ex.argmax())
+        cur_len = np.ptp(v[:, k]) * np.abs(r["s"][:, k])
+        r["s"] = r["s"].copy()
+        r["s"][:, k] *= (cur_len + 2 * pad) / np.maximum(cur_len, 1e-6)
+        r["edited"] = True
+    for i in o_bar:
+        o, v, M = c.objs[i]
+        M = M.copy()
+        cur_len = np.ptp(v[:, 0]) * np.linalg.norm(M[:, 0, :3], axis=1)
+        scale = (cur_len + 2 * pad) / np.maximum(cur_len, 1e-6)
+        M[:, 0, :3] *= scale[:, None]
+        c.objs[i] = (o, v, M)
+    c.dirty = True
+    return P, S, info
+
+
+def barbell_clear_back(dist=.032):
+    """lift a back-loaded barbell and both hands along the upper-back outward normal so the shaft clears V7 traps/upperarms"""
+    def fix(rig, c, acts, P, S, info):
+        back = nrm(S[:, rig.ni["spine_03"], :3, :3] @ np.array([0., 1., .25]))
+        step = back * dist
+        for s in "lr":
+            place_arm(rig, S, info, s, wrist=joint(rig, S, "hand_" + s) + step)
+        at = np.stack([np.interp(c.acts, acts, step[:, k]) for k in range(3)], 1)
+        moving = [i for i, r in enumerate(c.recs) if len(r["pos"]) > 1]
+        mobjs = [i for i, x in enumerate(c.objs) if len(x[2]) > 1]
+        c.rigid(moving, mobjs, np.eye(3), at)
+        return P, S, info
+    return fix
+
+
+def goblet_clear_chest(rig, c, acts, P, S, info):
+    """shift the goblet dumbbell forward clear of the chest and slightly up so fingers cup beneath the top hex head"""
+    d_hand = np.array([0., -.038, 0.])
+    d_db = np.array([0., -.038, .026])
+    for s in "lr":
+        place_arm(rig, S, info, s, wrist=joint(rig, S, "hand_" + s) + d_hand)
+    moving = [i for i, r in enumerate(c.recs) if len(r["pos"]) > 1]
+    mobjs = [i for i, x in enumerate(c.objs) if len(x[2]) > 1]
+    c.rigid(moving, mobjs, np.eye(3), d_db)
+    return P, S, info
+
+
+def feet_on_platform(z_top, sides="lr"):
+    """raise foot soles cleanly onto a horizontal platform or step surface at height z_top"""
+    def fix(rig, c, acts, P, S, info):
+        Q = rig.pose(P, S, info)
+        for s in sides:
+            fi, bi = rig.ni["foot_" + s], rig.ni["ball_" + s]
+            ids = np.flatnonzero(rig.VW[:, [fi, bi]].sum(1) > .8)
+            ids = ids[(rig.V[ids, 0] > 0) == (s == "l")]
+            dz = np.maximum(0., (z_top + .003) - Q[:, ids, 2].min(1))
+            if dz.max() > 1e-4:
+                step = np.zeros((len(S), 3))
+                step[:, 2] = dz
+                leg_to(rig, S, s, joint(rig, S, "foot_" + s) + step)
+        return P, S, info
+    return fix
+
+
+def bench_hinge_clear(rig, c, acts, P, S, info):
+    """tuck the incline bench's steel hinge and top of hinge_post 3.2 cm down beneath the cushion seam"""
+    drop = np.array([0., 0., -.032])
+    named = c.named()
+    h_recs = [i for i, n in named.items() if n == "hinge"]
+    h_objs = [i for i, (o, _, _) in enumerate(c.objs) if o["name"].split(".")[0] == "hinge"]
+    if h_recs or h_objs:
+        c.rigid(h_recs, h_objs, np.eye(3), drop)
+    for i, n in named.items():
+        if n == "hinge_post":
+            a, b = c.ends(i)
+            top, bot = (b, a) if b[2] > a[2] else (a, b)
+            c.aim(i, top + drop, near=bot)
+    return P, S, info
+
+
+def step_up_clear_box(rig, c, acts, P, S, info):
+    """lift the step-up body and held dumbbells 2.0 cm so soles sit flush on both floor and plyo box top_panel"""
+    dz = .020
+    S[:, :, 2, 3] += dz
+    for s in "lr":
+        info[s]["elbow"][:, 2] += dz
+    moving = [i for i, r in enumerate(c.recs) if len(r["pos"]) > 1]
+    mobjs = [i for i, x in enumerate(c.objs) if len(x[2]) > 1]
+    c.rigid(moving, mobjs, np.eye(3), np.array([0., 0., dz]))
+    return P, S, info
+
+
+def feet_clear_crossfoot(rig, c, acts, P, S, info):
+    """slide both seated feet 7.5 cm forward so heels plant on the floor clear of the bench front crossfoot"""
+    for s in "lr":
+        leg_to(rig, S, s, joint(rig, S, "foot_" + s) + np.array([0., -.075, 0.]))
+    return P, S, info
+
+
 MOTIONS = {
     "pec_deck~m=reverse_single": hand_on_upright_grip,
     "cable_tower~h=low~g=d~p=bayesian": handle_faces_pulley,
@@ -995,7 +1132,17 @@ MOTIONS = {
                                          bench_rear_foot),
     "cable_tower~h=low~g=d~p=kick": both(cable_kickback, free_hand_on_thigh),
     "inverted_row": end_early(.78),
-    "cable_standing_crunch": end_early(.94),                               # the rope's clip stops short of the chest
+    "cable_standing_crunch": both(end_early(.94), crunch_rope_clear(-.118, .088)),
+    "cable_seated_crunch": crunch_rope_clear(-.095, .070),
+    "dumbbell_triceps_extension": dumbbell_triceps_clear,
+    "good_morning": barbell_clear_back(.032),
+    "box_squat": both(end_early(.92), barbell_clear_back(.032)),
+    "dumbbell_goblet_squat": goblet_clear_chest,
+    "wide_pulldown_machine": feet_on_platform(.090),
+    "incline_dumbbell_fly": bench_hinge_clear,
+    "step_up": step_up_clear_box,
+    "rdf_seated": feet_clear_crossfoot,
+    "standing_leg_curl": feet_on_platform(.193, sides="r"),
     "bicycle_crunch": bicycle,
     "chest_supported_tbar": lying_tbar,
     "seated_calf": seated_calf,

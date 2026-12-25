@@ -323,8 +323,8 @@
   "side": 1
  },
  "crunch": {
-  "yaw": 22,
-  "elev": 15,
+  "yaw": 0,
+  "elev": 55,
   "lockYaw": true,
   "zoom": 0.92,
   "side": 1
@@ -448,9 +448,9 @@
   "lockYaw": true
  },
  "dumbbell_lateral_raise": {
-  "yaw": 55,
-  "elev": 5,
-  "side": -1,
+  "yaw": 75,
+  "elev": 36,
+  "side": 1,
   "lockYaw": true
  },
  "dumbbell_pullover": {
@@ -683,11 +683,11 @@
   "lockYaw": true
  },
  "hip_thrust_machine": {
-  "yaw": 50,
+  "yaw": 120,
   "elev": 0,
   "focus": "person",
   "zoom": 1.28,
-  "side": -1,
+  "side": 1,
   "lockYaw": true
  },
  "hollow_hold": {
@@ -704,11 +704,11 @@
   "lockYaw": true
  },
  "incline_bench": {
-  "yaw": 35,
-  "elev": 12,
+  "yaw": 135,
+  "elev": 36,
   "focus": "person",
   "zoom": 1.2,
-  "side": 1,
+  "side": -1,
   "lockYaw": true
  },
  "incline_curl": {
@@ -718,10 +718,10 @@
   "lockYaw": true
  },
  "incline_dumbbell_bench_press": {
-  "yaw": 15,
-  "elev": 12,
-  "zoom": 0.89,
-  "side": -1,
+  "yaw": 150,
+  "elev": 36,
+  "zoom": 1.15,
+  "side": 1,
   "lockYaw": true
  },
  "incline_dumbbell_fly": {
@@ -844,8 +844,8 @@
   "side": 1
  },
  "leg_press": {
-  "yaw": 110,
-  "elev": 0,
+  "yaw": 150,
+  "elev": 28,
   "focus": "person",
   "zoom": 1.3,
   "side": -1,
@@ -1287,12 +1287,12 @@
   "side": 1
  },
  "seated_leg_curl": {
-  "yaw": 90,
-  "elev": 18,
+  "yaw": 105,
+  "elev": 0,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.25,
-  "side": 1
+  "side": -1
  },
  "seated_row": {
   "yaw": 155,
@@ -1386,10 +1386,10 @@
   "side": -1
  },
  "single_arm_dumbbell_lateral_raise": {
-  "yaw": 35,
-  "elev": 28,
+  "yaw": 75,
+  "elev": 36,
   "zoom": 0.89,
-  "side": 1,
+  "side": -1,
   "lockYaw": true
  },
  "single_arm_dumbbell_preacher_curl": {
@@ -1539,12 +1539,12 @@
   "side": 1
  },
  "smith_incline_bench_press": {
-  "yaw": 42,
-  "elev": 16,
+  "yaw": 150,
+  "elev": 35,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.24,
-  "side": 1
+  "side": -1
  },
  "smith_jm_press": {
   "yaw": 0,
@@ -1699,12 +1699,12 @@
   "lockYaw": true
  },
  "weighted_dip": {
-  "yaw": 135,
-  "elev": 10,
+  "yaw": 15,
+  "elev": 8,
   "lockYaw": true,
   "focus": "person",
   "zoom": 1.32,
-  "side": -1
+  "side": 1
  },
  "weighted_pull_up": {
   "yaw": 148,
