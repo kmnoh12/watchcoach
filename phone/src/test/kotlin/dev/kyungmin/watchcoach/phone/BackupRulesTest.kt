@@ -42,9 +42,12 @@ class BackupRulesTest {
     /** The rule names files by hand, so it has to follow the stores. */
     @Test fun theExcludedNamesAreWhereTheStoresWrite() {
         WorkoutVitalsStore(app).receive("1|session|1000|120|0|3|WORKING", 10_000)
+        UserProfileStore(app).saveDeviceProfile(DeviceWorkoutProfile(WorkoutProfile(weightKg = 70.0, weightMeasuredOn = "2026-12-24")))
         WorkoutLogStore(app).add(WorkoutLog(1, "루틴", 30, 3, 100.0, "session", true))
         val prefs = File(app.dataDir, "shared_prefs").list().orEmpty().toList()
         assertTrue(File(app.filesDir, "workout-heart-rate/session.bin").isFile)
+        assertTrue(File(app.filesDir, "device-profile/workout-profile.json").isFile)
+        assertFalse(File(app.noBackupFilesDir, "workout-profile.json").exists())
         assertTrue(prefs.toString(), "workout-log.xml" in prefs)
         assertFalse(rules(R.xml.data_extraction_rules).any { "workout-log" in it || "finished-workouts" in it || "exercise-history" in it })
     }

@@ -18,29 +18,54 @@ import dev.kyungmin.watchcoach.core.WorkoutSnapshot
 internal class WorkoutLiveCount(context: Context) {
     val prefs = context.getSharedPreferences("workout-live-count", Context.MODE_PRIVATE)
 
-    /** Kept apart from [prefs], which the notification watches: every watch message writes this. */
+    /** Kept apart from [prefs], which the notification watches: throttled so per-second heartbeats do not rewrite disk every second. */
     private val link = context.getSharedPreferences("workout-watch-heard", Context.MODE_PRIVATE)
 
     /** True when this reading settled a correction made out of touch, so the watch needs the new offset. */
-    fun receive(payload: String): Boolean {
+    fun receive(payload: String): Boolean = synchronized(lock) {
         val fields = WearSync.parse(payload)
-        if (fields.size >= 12 && fields[0] == "2") link.edit().putLong(HEARD, SystemClock.elapsedRealtime()).apply()
+        if (fields.size >= 12 && fields[0] == "2") noteHeard(SystemClock.elapsedRealtime())
         val phase = fields.getOrNull(9).orEmpty()
         if (fields.size < 12 || fields[0] != "2" ||
-            !(phase.startsWith("WORKING") || phase in setOf("POSITIONING", "PREPARING", "MANUAL_REQUIRED"))) return false
+            !(phase.startsWith("WORKING") || phase in setOf("POSITIONING", "PREPARING", "MANUAL_REQUIRED"))) return@synchronized false
         val old = WearSync.parse(prefs.getString(READING, "").orEmpty())
-        val previousSequence = old.getOrNull(11)?.toLongOrNull() ?: 0
-        val sequence = fields[11].toLongOrNull() ?: return false
-        if (old.getOrNull(1) == fields[1] && old.getOrNull(17) == fields.getOrNull(17) &&
-            old.getOrNull(18) == fields.getOrNull(18) && previousSequence - sequence in 1L..60_000L) return false
-        val edit = prefs.edit().putString(READING, payload)
+        val sequence = fields[11].toLongOrNull() ?: return@synchronized false
+        val attemptKey = "${fields[1]}:${fields.getOrNull(17)}:${fields.getOrNull(18)}"
+        val sameAttempt = old.getOrNull(1) == fields[1] && old.getOrNull(17) == fields.getOrNull(17) &&
+            old.getOrNull(18) == fields.getOrNull(18)
+        val readingState = readingStateFor(prefs)
+        val storedSequence = if (sameAttempt) old.getOrNull(11)?.toLongOrNull() ?: 0L else 0L
+        val cachedSequence = if (sameAttempt && readingState.attemptKey == attemptKey) readingState.sequence else 0L
+        val previousSequence = maxOf(storedSequence, cachedSequence)
+        if (sameAttempt && previousSequence - sequence in 1L..60_000L) return@synchronized false
         val watch = (fields.getOrNull(20) ?: fields.getOrNull(5))?.toIntOrNull()
         val settles = prefs.getBoolean(AWAY, false) && watch != null &&
-            prefs.getString(ATTEMPT, null) == "${fields[1]}:${fields.getOrNull(17)}:${fields.getOrNull(18)}"
+            prefs.getString(ATTEMPT, null) == attemptKey
+        readingState.attemptKey = attemptKey
+        readingState.sequence = sequence
+        if (!settles && sameReading(old, fields)) return@synchronized false
+        val edit = prefs.edit().putString(READING, payload)
         if (settles) edit.putInt(OFFSET, settledOffset(watch!!)).putBoolean(AWAY, false)
         edit.apply()
-        return settles
+        settles
     }
+
+    private fun noteHeard(now: Long) {
+        val state = linkStateFor(link)
+        state.heardAt = now
+        val persisted = state.persistedAt
+        if (!link.contains(HEARD) || persisted == null || now - persisted !in 0 until HEARD_WRITE_INTERVAL_MS) {
+            link.edit().putLong(HEARD, now).apply()
+            state.persistedAt = now
+        }
+    }
+
+    private fun sameReading(old: List<String>, incoming: List<String>): Boolean =
+        old.size >= 12 && incoming.size >= 12 &&
+            old[1] == incoming[1] && old[2] == incoming[2] && old[4] == incoming[4] && old[5] == incoming[5] &&
+            old.getOrNull(17).orEmpty() == incoming.getOrNull(17).orEmpty() &&
+            old.getOrNull(18).orEmpty() == incoming.getOrNull(18).orEmpty() &&
+            old.getOrNull(20).orEmpty() == incoming.getOrNull(20).orEmpty()
 
     /**
      * A correction made while the watch was silent says what the count is, not how many the watch missed: the watch
@@ -89,15 +114,21 @@ internal class WorkoutLiveCount(context: Context) {
         return WearSync.withRepAdjustment(payload, offset)
     }
 
-    fun adjust(snapshot: WorkoutSnapshot, set: PlannedSetSnapshot, delta: Int): Boolean {
+    fun adjust(snapshot: WorkoutSnapshot, set: PlannedSetSnapshot, delta: Int): Boolean = synchronized(lock) {
         val raw = raw(snapshot, set) ?: 0
         val count = count(snapshot, set) ?: 0
         val adjusted = (count + delta).coerceIn(0, 9_999)
-        if (count == adjusted) return false
-        val away = SystemClock.elapsedRealtime() - link.getLong(HEARD, -OUT_OF_TOUCH_MS * 2) !in 0..OUT_OF_TOUCH_MS
-        return prefs.edit().putString(ATTEMPT, key(snapshot, set)).putInt(OFFSET, adjusted - raw)
+        if (count == adjusted) return@synchronized false
+        val persisted = link.getLong(HEARD, -OUT_OF_TOUCH_MS * 2)
+        val cached = linkStates[link]?.heardAt
+        val heard = if (cached != null && link.contains(HEARD) && cached >= persisted) cached else persisted
+        val away = SystemClock.elapsedRealtime() - heard !in 0..OUT_OF_TOUCH_MS
+        prefs.edit().putString(ATTEMPT, key(snapshot, set)).putInt(OFFSET, adjusted - raw)
             .putInt(TARGET, adjusted).putBoolean(AWAY, away).commit()
     }
+
+    private class LinkState(var heardAt: Long? = null, var persistedAt: Long? = null)
+    private class ReadingState(var attemptKey: String? = null, var sequence: Long = 0L)
 
     private companion object {
         const val READING = "reading"
@@ -107,6 +138,12 @@ internal class WorkoutLiveCount(context: Context) {
         const val AWAY = "away"
         const val HEARD = "heardAt"
         const val OUT_OF_TOUCH_MS = 15_000L
+        const val HEARD_WRITE_INTERVAL_MS = 5_000L
+        val lock = Any()
+        val linkStates = java.util.WeakHashMap<android.content.SharedPreferences, LinkState>()
+        val readingStates = java.util.WeakHashMap<android.content.SharedPreferences, ReadingState>()
+        fun linkStateFor(prefs: android.content.SharedPreferences) = linkStates.getOrPut(prefs) { LinkState() }
+        fun readingStateFor(prefs: android.content.SharedPreferences) = readingStates.getOrPut(prefs) { ReadingState() }
     }
 }
 
