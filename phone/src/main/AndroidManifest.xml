@@ -7,6 +7,10 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- Store review note (targetSdk 36): PhoneWorkoutService uses dataSync because the phone app does not
+         declare ACTIVITY_RECOGNITION/BODY_SENSORS (required for health) or BLUETOOTH_CONNECT (connectedDevice).
+         Before Play Store submission, either migrate to specialUse (+ PROPERTY_SPECIAL_USE_FGS_SUBTYPE) or
+         add runtime ACTIVITY_RECOGNITION for health, and submit the Play Console FGS declaration + demo video. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
     <!-- Back is handled through OnBackPressedDispatcher everywhere. The "false" only keeps the system's swipe-back preview animation off the
@@ -20,8 +24,9 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:theme="@style/AppTheme"
-        android:usesCleartextTraffic="true">
+        android:usesCleartextTraffic="false">
         <meta-data android:name="dev.kyungmin.watchcoach.OTA_ROLE" android:value="PHONE" />
         <meta-data android:name="dev.kyungmin.kcoach.OTA_ROLE" android:value="PHONE" />
         <provider
@@ -83,6 +88,8 @@
             </intent-filter>
         </service>
         <receiver android:name=".WorkoutNotificationReceiver" android:exported="false" />
+        <!-- Active workout rest timer, ongoing notification, and Wear Data Layer bridge; implements onTimeout
+             for Android 15+'s dataSync 6h cap. Re-evaluate type (specialUse or health) at Play Store launch. -->
         <service
             android:name=".PhoneWorkoutService"
             android:stopWithTask="false"
