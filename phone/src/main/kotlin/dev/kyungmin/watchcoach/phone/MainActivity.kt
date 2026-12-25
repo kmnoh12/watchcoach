@@ -15,11 +15,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import dev.kyungmin.watchcoach.phone.ui.CalibrationActions
-import dev.kyungmin.watchcoach.phone.ui.RecordEditRow
 import dev.kyungmin.watchcoach.core.cleanWeightText
 import dev.kyungmin.watchcoach.core.POUNDS_PER_KG
-import dev.kyungmin.watchcoach.core.WeightUnit
-import dev.kyungmin.watchcoach.phone.ui.recordEditWeightText
 import dev.kyungmin.watchcoach.phone.ui.freeWorkoutTitle
 import dev.kyungmin.watchcoach.phone.ui.RecordEditSheet
 import dev.kyungmin.watchcoach.phone.ui.RecordMenuItem
@@ -28,8 +25,6 @@ import dev.kyungmin.watchcoach.phone.ui.CalibrationButtonUi
 import dev.kyungmin.watchcoach.phone.ui.LiveLine
 import dev.kyungmin.watchcoach.phone.ui.LivePanelText
 import dev.kyungmin.watchcoach.phone.ui.CalibrationScreen
-import dev.kyungmin.watchcoach.phone.ui.CalibrationUi
-import dev.kyungmin.watchcoach.phone.ui.ResultSectionUi
 import dev.kyungmin.watchcoach.phone.ui.ResultUi
 import dev.kyungmin.watchcoach.phone.ui.WorkoutResultScreen
 import androidx.compose.runtime.Composable
@@ -44,13 +39,10 @@ import dev.kyungmin.watchcoach.phone.ui.InputDialog
 import dev.kyungmin.watchcoach.phone.ui.ExerciseInfoScreen
 import dev.kyungmin.watchcoach.phone.ui.ExerciseInfoUi
 import dev.kyungmin.watchcoach.phone.ui.ExerciseRecordScreen
-import dev.kyungmin.watchcoach.phone.ui.ExerciseRecordUi
 import dev.kyungmin.watchcoach.phone.ui.KColors
 import dev.kyungmin.watchcoach.phone.ui.KIcon
-import dev.kyungmin.watchcoach.phone.ui.RecordSetUi
 import dev.kyungmin.watchcoach.phone.ui.LibraryActions
 import dev.kyungmin.watchcoach.phone.ui.FavoriteUi
-import dev.kyungmin.watchcoach.phone.ui.LibraryEntry
 import dev.kyungmin.watchcoach.phone.ui.LibraryScreen
 import dev.kyungmin.watchcoach.phone.ui.LibraryState
 import dev.kyungmin.watchcoach.phone.ui.ChoiceOption
@@ -64,22 +56,14 @@ import dev.kyungmin.watchcoach.phone.ui.SheetItem
 import dev.kyungmin.watchcoach.phone.ui.SheetOptions
 import androidx.compose.ui.platform.ComposeView
 import dev.kyungmin.watchcoach.phone.ui.ActiveWorkoutScreen
-import dev.kyungmin.watchcoach.phone.ui.ExerciseUi
-import dev.kyungmin.watchcoach.core.TrainingLoad
-import dev.kyungmin.watchcoach.core.BodyLoad
 import dev.kyungmin.watchcoach.core.PersonalRecords
 import dev.kyungmin.watchcoach.core.SetRecordCommand
-import dev.kyungmin.watchcoach.core.RecordKind
 import dev.kyungmin.watchcoach.core.WorkoutElapsed
-import dev.kyungmin.watchcoach.core.WorkoutLog
-import dev.kyungmin.watchcoach.core.WorkoutStats
 import dev.kyungmin.watchcoach.core.ExerciseHistory
 import dev.kyungmin.watchcoach.core.ExerciseLog
-import dev.kyungmin.watchcoach.core.ExerciseTaxonomy
 import dev.kyungmin.watchcoach.core.StartCountdown
 import dev.kyungmin.watchcoach.core.Supersets
 import dev.kyungmin.watchcoach.phone.ui.HistoryUi
-import dev.kyungmin.watchcoach.phone.ui.RecentLogUi
 import dev.kyungmin.watchcoach.phone.ui.HomeActions
 import dev.kyungmin.watchcoach.phone.ui.HomeUi
 import dev.kyungmin.watchcoach.phone.ui.RoutineRowUi2
@@ -99,7 +83,6 @@ import dev.kyungmin.watchcoach.phone.ui.RunningUi
 import dev.kyungmin.watchcoach.phone.ui.MAX_SET_REST_SECONDS
 import dev.kyungmin.watchcoach.phone.ui.SetField
 import dev.kyungmin.watchcoach.phone.ui.SetRestConfig
-import dev.kyungmin.watchcoach.phone.ui.SetUi
 import dev.kyungmin.watchcoach.phone.ui.StatsScreen
 import dev.kyungmin.watchcoach.phone.ui.SetSheet
 import dev.kyungmin.watchcoach.phone.ui.SheetAction
@@ -109,37 +92,25 @@ import dev.kyungmin.watchcoach.phone.ui.StatsUi
 import dev.kyungmin.watchcoach.phone.ui.UpdateUi
 import dev.kyungmin.watchcoach.phone.ui.WorkoutActions
 import dev.kyungmin.watchcoach.phone.ui.WorkoutUiModel
-import android.app.Dialog
-import android.content.ClipData
 import android.content.Context
 import android.content.BroadcastReceiver
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.text.Editable
-import android.text.InputType
-import android.text.TextWatcher
-import android.util.Base64
 import android.util.Log
 import android.view.Gravity
-import android.view.DragEvent
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.Window
 import android.view.animation.PathInterpolator
 import android.widget.Button
-import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.GridLayout
-import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Space
@@ -147,7 +118,6 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.children
 import dev.kyungmin.watchcoach.core.WearSync
 import dev.kyungmin.watchcoach.core.WatchCoachEventMarker
 import dev.kyungmin.watchcoach.core.WatchCoachEventTrace
@@ -160,24 +130,15 @@ import dev.kyungmin.watchcoach.core.WorkoutSnapshot
 import dev.kyungmin.watchcoach.core.WorkoutSessionReducer
 import dev.kyungmin.watchcoach.core.WireCodec
 import dev.kyungmin.watchcoach.core.WirePayloadKeys
-import dev.kyungmin.watchcoach.core.SetCompletionEvent
 import dev.kyungmin.watchcoach.core.SetIdentity
 import dev.kyungmin.watchcoach.core.SetRepSource
-import dev.kyungmin.watchcoach.core.SetCompletionResult
 import dev.kyungmin.watchcoach.core.ExerciseTrackingProfiles
-import dev.kyungmin.watchcoach.core.ExerciseMeasurementContracts
-import dev.kyungmin.watchcoach.core.PersonalCalibrationBuilder
-import dev.kyungmin.watchcoach.core.PersonalCalibrationProfileCodec
 import dev.kyungmin.watchcoach.core.TrackingMode
-import dev.kyungmin.watchcoach.core.WorkoutVolume
 import com.google.android.gms.wearable.Wearable
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import kotlin.math.max
 
 class MainActivity : ComponentActivity() {
@@ -191,10 +152,7 @@ class MainActivity : ComponentActivity() {
         sensorExportSessionId = null
         if (uri != null && sessionId != null) lifecycleScope.launch {
             val saved = withContext(Dispatchers.IO) {
-                runCatching {
-                    val output = contentResolver.openOutputStream(uri, "wt") ?: error("Cannot open selected document")
-                    output.use { CaptureInbox(applicationContext, getSharedPreferences("wear-sync", MODE_PRIVATE)).exportAll(it, sessionId) }
-                }
+                WorkoutRecordCoordinator.exportSessionSensorZip(this@MainActivity, uri, sessionId)
             }
             Toast.makeText(this@MainActivity,
                 saved.getOrNull()?.let { getString(R.string.record_sensor_saved, it) }
@@ -205,7 +163,7 @@ class MainActivity : ComponentActivity() {
     /** Plain system prompt (Android 13+), asked once; the answer needs no handling here. */
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
-    private data class WorkoutResultUi(
+    internal data class WorkoutResultUi(
         val sessionId: String,
         val title: String,
         val durationMinutes: Int,
@@ -213,7 +171,7 @@ class MainActivity : ComponentActivity() {
         val analyses: MutableMap<String, SetAnalysisUi> = mutableMapOf(),
     )
 
-    private data class ActiveWorkout(
+    internal data class ActiveWorkout(
         val routine: WorkoutRoutine,
         var startedAtMs: Long = System.currentTimeMillis(),
         val sessionId: String = "phone-${System.currentTimeMillis()}",
@@ -336,13 +294,7 @@ class MainActivity : ComponentActivity() {
                     if (fields.getOrNull(1) == calibrationSessionId) {
                         val phase = fields.getOrNull(9).orEmpty()
                         val reps = fields.getOrNull(5)?.toIntOrNull() ?: 0
-                        val liveText = when (phase) {
-                            "BASELINE" -> lab("기준 자세 유지 중…", "Hold the start pose…")
-                            "CONTROLLED_REPS" -> lab("자연스러운 왕복 $reps/5회", "Natural reps $reps/5")
-                            "CALIBRATION_RESULT" -> lab("원본을 폰으로 전송 중…", "Sending raw data to phone…")
-                            else -> null
-                        }
-                        if (liveText != null) {
+                        ActiveWorkoutUiPresenter.formatCalibrationLivePhase(phase, reps)?.let { liveText ->
                             calibrationButtonOverride.value = CalibrationButtonUi(liveText, calibrationButtonOverride.value?.enabled ?: true)
                         }
                     } else {
@@ -356,15 +308,7 @@ class MainActivity : ComponentActivity() {
                         currentScreen != Screen.ACTIVE &&
                         wearLiveStatus?.tag != WATCH_PANEL_TELEMETRY
                     ) {
-                        val reps = fields[4].toIntOrNull()
-                        val bpm = fields[5].toIntOrNull() ?: 0
-                        val heart = if (bpm in 20..240) getString(R.string.live_hr_bpm, bpm) else getString(R.string.live_hr_waiting)
-                        val active = fields[6].toBooleanStrictOrNull() == true
-                        wearLiveStatus?.text = if (active && reps != null) {
-                            countText(R.plurals.workout_watch_count, reps, reps, heart)
-                        } else {
-                            getString(R.string.workout_watch_heart, heart)
-                        }
+                        wearLiveStatus?.text = ActiveWorkoutUiPresenter.formatWatchStateText(this@MainActivity, fields)
                         wearLiveStatus?.setTextColor(green)
                     }
                 }
@@ -985,13 +929,7 @@ class MainActivity : ComponentActivity() {
         }
         fun restoreFree(): Boolean {
             if (running != null) return false
-            freeExercises.clear()
-            freeIds.forEachIndexed { index, id ->
-                val exercise = WorkoutData.catalog.firstOrNull { it.id == id } ?: return@forEachIndexed
-                val group = freeSupersets.getOrNull(index)?.takeIf { it.isNotEmpty() }
-                freeExercises += newRoutineExercise(exercise).also { item -> item.sets.forEach { it.superset = group } }
-            }
-            freeExercises.repairSupersets()
+            RoutineListEditor.restoreFreeExercises(freeExercises, freeIds, freeSupersets, ::newRoutineExercise)
             return true
         }
         when {
@@ -1093,109 +1031,11 @@ class MainActivity : ComponentActivity() {
         })
     }
 
-    private fun persistLastWorkoutResult(result: WorkoutResultUi) {
-        val encode = { value: String -> Base64.encodeToString(value.toByteArray(Charsets.UTF_8), Base64.NO_WRAP) }
-        val analyses = result.analyses.values.joinToString(";") { analysis ->
-            listOf(
-                analysis.exerciseId,
-                analysis.exerciseName,
-                analysis.setIndex.toString(),
-                analysis.watchReps?.toString() ?: "",
-                analysis.phoneReps?.toString() ?: "",
-                analysis.confirmedReps?.toString() ?: "",
-                analysis.confidence.toString(),
-                analysis.trackingMode,
-                analysis.trackingProfileId,
-                analysis.trackingStatus,
-                analysis.capabilityTier,
-                analysis.repConfidence?.toString() ?: "",
-                analysis.wristMotionSpeed?.toString() ?: "",
-                analysis.wristMotionRange?.toString() ?: "",
-                analysis.tempoConsistency?.toString() ?: "",
-                analysis.signalQuality?.toString() ?: "",
-                analysis.averageSpeed?.toString() ?: "",
-                analysis.relativeRom?.toString() ?: "",
-                analysis.lateDrift?.toString() ?: "",
-                analysis.setId,
-                analysis.attemptId,
-                analysis.captureId,
-                analysis.motionMetrics?.let(dev.kyungmin.watchcoach.core.ObservedMotionMetricsCodec::encode) ?: "",
-            ).joinToString(",", transform = encode)
-        }
-        getSharedPreferences("workout_results", MODE_PRIVATE).edit()
-            .putString("last", listOf(encode(result.sessionId), encode(result.title), result.durationMinutes, result.completedSets, analyses).joinToString("#"))
-            .apply()
-    }
+    private fun persistLastWorkoutResult(result: WorkoutResultUi) =
+        WorkoutRecordCoordinator.persistLastWorkoutResult(this, result)
 
-    private fun restoreLastWorkoutResult(): WorkoutResultUi? {
-        val raw = getSharedPreferences("workout_results", MODE_PRIVATE).getString("last", null) ?: return null
-        return runCatching {
-            val fields = raw.split("#", limit = 5)
-            require(fields.size == 5)
-            val decode = { value: String -> String(Base64.decode(value, Base64.NO_WRAP), Charsets.UTF_8) }
-            val analyses = mutableMapOf<String, SetAnalysisUi>()
-            fields[4].takeIf { it.isNotBlank() }?.split(';')?.forEach { encoded ->
-                val values = encoded.split(',', limit = 40)
-                if (values.size == 7 || values.size == 15 || values.size == 18 || values.size == 19 || values.size == 21 || values.size == 22 || values.size == 23 || values.size == 24 || values.size >= 30) {
-                    val currentFormat = values.size == 18 || values.size == 19 || values.size == 21 || values.size == 22 || values.size == 23
-                    val legacyExpanded = values.size >= 30
-                    val tempoIndex = when {
-                        currentFormat -> 14
-                        legacyExpanded -> 21
-                        else -> 20
-                    }
-                    val signalIndex = when {
-                        currentFormat -> 15
-                        legacyExpanded -> 22
-                        else -> 21
-                    }
-                    val speedIndex = when {
-                        currentFormat -> 16
-                        legacyExpanded -> 25
-                        else -> 22
-                    }
-                    val rangeIndex = when {
-                        currentFormat -> 17
-                        legacyExpanded -> 26
-                        else -> 23
-                    }
-                    val analysis = SetAnalysisUi(
-                        exerciseId = decode(values[0]),
-                        exerciseName = decode(values[1]),
-                        setIndex = decode(values[2]).toInt(),
-                        watchReps = decode(values[3]).toIntOrNull()?.takeIf { it >= 0 },
-                        phoneReps = decode(values[4]).toIntOrNull()?.takeIf { it >= 0 },
-                        confirmedReps = decode(values[5]).toIntOrNull()?.takeIf { it >= 0 },
-                        confidence = decode(values[6]).toDouble(),
-                        trackingMode = values.getOrNull(7)?.let(decode).orEmpty().ifBlank { "WRIST_IMU_CAUTION" },
-                        trackingProfileId = values.getOrNull(8)?.let(decode).orEmpty().ifBlank { "generic-wrist" },
-                        trackingStatus = values.getOrNull(9)?.let(decode).orEmpty(),
-                        capabilityTier = values.getOrNull(10)?.let(decode).orEmpty().ifBlank { "C_PERSONALIZED_AUTO_COUNT_BETA" },
-                        repConfidence = values.getOrNull(11)?.let(decode)?.toDoubleOrNull(),
-                        wristMotionSpeed = values.getOrNull(12)?.let(decode)?.toDoubleOrNull(),
-                        wristMotionRange = values.getOrNull(13)?.let(decode)?.toDoubleOrNull(),
-                        tempoConsistency = values.getOrNull(tempoIndex)?.let(decode)?.toIntOrNull(),
-                        signalQuality = values.getOrNull(signalIndex)?.let(decode)?.toDoubleOrNull(),
-                        averageSpeed = values.getOrNull(speedIndex)?.let(decode)?.toDoubleOrNull(),
-                        relativeRom = values.getOrNull(rangeIndex)?.let(decode)?.toDoubleOrNull(),
-                        lateDrift = if (values.size == 19 || values.size == 21 || values.size == 22 || values.size == 23) values[18].let(decode).toDoubleOrNull() else null,
-                        setId = if (values.size == 21 || values.size == 22 || values.size == 23) values[19].let(decode) else "",
-                        attemptId = if (values.size == 21 || values.size == 22 || values.size == 23) values[20].let(decode) else "",
-                        captureId = if (values.size == 22 || values.size == 23) values[21].let(decode) else "",
-                        motionMetrics = if (values.size == 23) values[22].let(decode).takeIf { it.isNotBlank() }?.let { runCatching { dev.kyungmin.watchcoach.core.ObservedMotionMetricsCodec.decode(it) }.getOrNull() } else null,
-                    )
-                    analyses[analysis.key] = analysis
-                }
-            }
-            WorkoutResultUi(
-                sessionId = decode(fields[0]),
-                title = decode(fields[1]),
-                durationMinutes = fields[2].toInt(),
-                completedSets = fields[3].toInt(),
-                analyses = SetAnalysisStore(this@MainActivity).matchingSaved(decode(fields[0]), analyses.values).toMutableMap().apply { putAll(SetAnalysisStore(this@MainActivity).loadForSession(decode(fields[0]))) },
-            )
-        }.getOrNull()
-    }
+    private fun restoreLastWorkoutResult(): WorkoutResultUi? =
+        WorkoutRecordCoordinator.restoreLastWorkoutResult(this)
 
     private fun showRecords() {
         visibleWorkoutResultSessionId = null
@@ -1216,24 +1056,14 @@ class MainActivity : ComponentActivity() {
         }, null, RootTab.RECORDS)
     }
 
-    private fun hydrateResultAnalyses(result: WorkoutResultUi) {
-        val store = SetAnalysisStore(this)
-        val matching = store.matchingSaved(result.sessionId, result.analyses.values)
-        result.analyses.clear()
-        result.analyses.putAll(matching)
-        result.analyses.putAll(store.loadForSession(result.sessionId))
-    }
+    private fun hydrateResultAnalyses(result: WorkoutResultUi) =
+        WorkoutRecordCoordinator.hydrateResultAnalyses(this, result)
 
-    private fun loadFinishedWorkoutResult(sessionId: String): WorkoutResultUi? {
-        val saved = FinishedWorkoutStore(this).evidenceForSessions(setOf(sessionId)).singleOrNull() ?: return null
-        return resultFromEvidence(saved)
-    }
+    private fun loadFinishedWorkoutResult(sessionId: String): WorkoutResultUi? =
+        WorkoutRecordCoordinator.loadFinishedWorkoutResult(this, sessionId)
 
-    private fun resultFromEvidence(saved: FinishedWorkoutStore.Evidence): WorkoutResultUi {
-        val sessionId = saved.snapshot.sessionId
-        return WorkoutResultUi(sessionId, saved.title, saved.minutes, saved.snapshot.plannedSets.count { it.completed },
-            SetAnalysisStore(this).loadForSession(sessionId).toMutableMap())
-    }
+    private fun resultFromEvidence(saved: FinishedWorkoutStore.Evidence): WorkoutResultUi =
+        WorkoutRecordCoordinator.resultFromEvidence(this, saved)
 
     private fun openRecordResult(record: WorkoutRecord) {
         val result = runCatching { loadRecordResult(record) }.getOrNull()
@@ -1245,28 +1075,18 @@ class MainActivity : ComponentActivity() {
     }
 
     /** The saved session behind a record row; pre-session logs fall back to that day's session. */
-    private fun recordEvidence(record: WorkoutRecord): FinishedWorkoutStore.Evidence? {
-        val store = FinishedWorkoutStore(this)
-        record.sessionId?.let { id -> return store.evidenceForSessions(setOf(id)).singleOrNull() }
-        val day = runCatching { LocalDate.parse(record.date).toEpochDay() }.getOrNull() ?: return null
-        val candidates = store.allEvidence().filter {
-            Instant.ofEpochMilli(it.snapshot.startedAtMs).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay() == day
-        }
-        return candidates.firstOrNull { it.title == record.title }
-            ?: candidates.firstOrNull { it.minutes == record.minutes }
-            ?: candidates.singleOrNull()
-    }
+    private fun recordEvidence(record: WorkoutRecord): FinishedWorkoutStore.Evidence? =
+        WorkoutRecordCoordinator.recordEvidence(this, record)
 
     /** Saves only this workout's raw watch sensor captures as one ZIP, same layout as the full export. */
     private fun exportSessionSensorLogs(sessionId: String?, title: String) {
-        val count = sessionId?.let { CaptureInbox(applicationContext, getSharedPreferences("wear-sync", MODE_PRIVATE)).captureIds(it).size } ?: 0
+        val count = WorkoutRecordCoordinator.sessionSensorCaptureCount(this, sessionId)
         if (sessionId == null || count == 0) {
             Toast.makeText(this, getString(R.string.record_sensor_missing), Toast.LENGTH_SHORT).show()
             return
         }
         sensorExportSessionId = sessionId
-        val name = title.replace(Regex("[^0-9A-Za-z가-힣._-]+"), "_").trim('_').ifBlank { "workout" }
-        saveSessionSensorLogs.launch("watchcoach-sensor-${name}-${System.currentTimeMillis()}.zip")
+        saveSessionSensorLogs.launch(WorkoutRecordCoordinator.sensorExportFileName(title))
     }
 
     /** A record row opens the same result screen as the newest workout. */
@@ -1341,41 +1161,21 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, getString(R.string.record_sets_missing), Toast.LENGTH_SHORT).show()
             return
         }
-        val done = evidence.snapshot.plannedSets.filter { it.completed }
-        // Timed sets carry extra state, so they stay as recorded.
-        val editable = done.filter { it.exerciseKind != dev.kyungmin.watchcoach.core.ExerciseKind.HOLD }
-            .sortedWith(compareBy({ it.exerciseIndex }, { it.setIndex }))
-        if (editable.isEmpty()) {
+        val draft = WorkoutRecordCoordinator.buildRecordEditDraft(this, evidence)
+        if (draft == null) {
             Toast.makeText(this, getString(R.string.record_no_editable_sets), Toast.LENGTH_SHORT).show()
             return
         }
-        // The latest workout keeps its per-exercise lb choice; older workouts fall back to the session flag.
-        val pounds = FinishedWorkoutStore(this).usePounds(evidence.snapshot.sessionId)
-        val poundExercises = runCatching { WorkoutUnitStore(this).poundExercises(evidence.snapshot.sessionId) }
-            .getOrDefault(emptySet())
-        val rowPounds = { exerciseId: String ->
-            if (poundExercises.isEmpty()) pounds else exerciseId in poundExercises
-        }
-        val rows = editable.flatMap {
-            listOfNotNull(RecordEditRow(
-                it.exerciseIndex, it.setIndex, DisplayLabels.exerciseName(this, it.exerciseId, it.exerciseName.ifBlank { it.exerciseId }), getString(R.string.set_number_label, (it.setIndex + 1).toString()),
-                showsWeight = it.weightKg != null,
-                weight = it.weightKg?.let { kg -> LocaleFormat.localizeDecimalString(recordEditWeightText(kg, rowPounds(it.exerciseId)), LocaleFormat.activeLocale(this)) }.orEmpty(),
-                reps = it.performedReps?.toString().orEmpty(),
-                usePounds = rowPounds(it.exerciseId),
-            ), otherSideEditRow(it, getString(R.string.one_side_other), DisplayLabels.exerciseName(this, it.exerciseId, it.exerciseName.ifBlank { it.exerciseId })))
-        }
-        val note = if (editable.size < done.size) getString(R.string.record_hold_edit_unavailable) else null
         showSheet { dismiss ->
-            RecordEditSheet(getString(R.string.record_edit), rows, note, onCancel = dismiss, onSave = {
-                val edits = dev.kyungmin.watchcoach.phone.ui.recordEdits(rows)
+            RecordEditSheet(getString(R.string.record_edit), draft.rows, draft.note, onCancel = dismiss, onSave = {
+                val edits = dev.kyungmin.watchcoach.phone.ui.recordEdits(draft.rows)
                 if (edits == null) {
                     Toast.makeText(this, getString(R.string.record_invalid_input), Toast.LENGTH_SHORT).show()
                     return@RecordEditSheet
                 }
                 dismiss()
                 if (edits.isEmpty()) return@RecordEditSheet
-                val saved = runCatching { FinishedWorkoutStore(this).editSets(evidence.snapshot.sessionId, edits) }
+                val saved = runCatching { FinishedWorkoutStore(this).editSets(draft.sessionId, edits) }
                     .onFailure { Log.w(EVENT_TAG, "record edit cleanup deferred", it) }.getOrDefault(false)
                 if (saved) {
                     historyCache = null
@@ -1388,56 +1188,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private data class RecordDeletion(val sessionIds: Set<String>, val days: Map<String, Set<Long>>, val failed: Int)
+    internal data class RecordDeletion(val sessionIds: Set<String>, val days: Map<String, Set<Long>>, val failed: Int)
 
     private fun deleteRecordsNow(records: List<WorkoutRecord>, activeSessionId: String?): RecordDeletion =
         deleteRecordsNow(records, activeSessionId, deleteRaw = false)
 
-    private fun deleteRecordsNow(records: List<WorkoutRecord>, activeSessionId: String?, deleteRaw: Boolean): RecordDeletion {
-        val store = FinishedWorkoutStore(this)
-        val days = mutableMapOf<String, MutableSet<Long>>()
-        var failed = 0
-        val sessions = linkedMapOf<String, Boolean>()
-        val allLegacyEvidence by lazy { store.allEvidence() }
-        val legacy = records.filter { record ->
-            val sessionId = record.sessionId ?: recordEvidenceFrom(record, allLegacyEvidence)?.snapshot?.sessionId
-            if (sessionId == null) true else {
-                val withData = record.sessionId != null && activeSessionId != sessionId
-                sessions[sessionId] = sessions[sessionId] == true || withData
-                false
-            }
-        }
-        val evidence = store.evidenceForSessions(sessions.keys)
-        val deleteRawSessions = if (deleteRaw) sessions.filterValues { it }.keys else emptySet()
-        if (!store.deleteAll(sessions, deleteRawSessions)) failed += records.size - legacy.size
-        val removed = sessions.keys.filterNot(store::has).toSet()
-        if (legacy.isNotEmpty()) {
-            val rows = legacy.mapNotNull { record ->
-                val day = runCatching { LocalDate.parse(record.date).toEpochDay() }.getOrNull()
-                day?.let { Triple(it, record.title, record.minutes to record.sets) }
-            }.toSet()
-            val invalidRows = legacy.count { runCatching { LocalDate.parse(it.date) }.isFailure }
-            failed += invalidRows
-            if (rows.isNotEmpty() && runCatching {
-                workoutLogStore.remove { it.sessionId == null && Triple(it.epochDay, it.title, it.minutes to it.sets) in rows }
-            }.isFailure) failed += legacy.size - invalidRows
-        }
-        evidence.filter { it.snapshot.sessionId in removed }.forEach {
-            val day = it.epochDay ?: Instant.ofEpochMilli(it.snapshot.startedAtMs).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
-            days.getOrPut(it.snapshot.routineId) { mutableSetOf() } += day
-        }
-        return RecordDeletion(removed, days, failed)
-    }
-
-    private fun recordEvidenceFrom(record: WorkoutRecord, all: List<FinishedWorkoutStore.Evidence>): FinishedWorkoutStore.Evidence? {
-        val day = runCatching { LocalDate.parse(record.date).toEpochDay() }.getOrNull() ?: return null
-        val candidates = all.filter {
-            Instant.ofEpochMilli(it.snapshot.startedAtMs).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay() == day
-        }
-        return candidates.firstOrNull { it.title == record.title }
-            ?: candidates.firstOrNull { it.minutes == record.minutes }
-            ?: candidates.singleOrNull()
-    }
+    private fun deleteRecordsNow(records: List<WorkoutRecord>, activeSessionId: String?, deleteRaw: Boolean): RecordDeletion =
+        WorkoutRecordCoordinator.deleteRecordsNow(this, workoutLogStore, records, activeSessionId, deleteRaw)
 
     private fun deleteConfirmedRecords(records: List<WorkoutRecord>, single: Boolean, deleteRaw: Boolean, afterChange: () -> Unit) {
         val activeSessionId = activeWorkout?.sessionId
@@ -1449,17 +1206,11 @@ class MainActivity : ComponentActivity() {
             }
             if (lastWorkoutResult?.sessionId in outcome.sessionIds) {
                 lastWorkoutResult = null
-                getSharedPreferences("workout_results", MODE_PRIVATE).edit().remove("last").apply()
+                WorkoutRecordCoordinator.clearLastWorkoutResult(this@MainActivity)
             }
             historyCache = null
             afterRecordsDeleted(outcome.days)
-            val message = if (single) {
-                getString(if (outcome.failed == 0) R.string.record_delete_done else R.string.record_delete_failed)
-            } else if (outcome.failed == 0) {
-                getString(R.string.record_delete_some_done, records.size)
-            } else {
-                getString(R.string.record_delete_some_failed, outcome.failed)
-            }
+            val message = WorkoutRecordCoordinator.deleteToastMessage(this@MainActivity, single, records.size, outcome.failed)
             Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
             afterChange()
         }
@@ -1472,23 +1223,8 @@ class MainActivity : ComponentActivity() {
     private fun afterRecordsDeleted(removedDays: Map<String, Set<Long>>) {
         WatchOverviewPublisher.publish(this)
         DeletedWorkoutData.removePendingInBackground(this)
-        if (removedDays.isEmpty()) return
-        val remaining = runCatching { FinishedWorkoutStore(this).allEvidence() }.getOrElse {
-            Log.w(EVENT_TAG, "routine last day not refreshed after record delete", it); return
-        }
-        val candidate = routines.toMutableList()
-        var changed = false
-        candidate.forEachIndexed { index, routine ->
-            val current = routine.lastPerformedEpochDay ?: return@forEachIndexed
-            if (current !in removedDays[routine.id].orEmpty()) return@forEachIndexed
-            val latest = remaining.filter { it.snapshot.routineId == routine.id }.maxOfOrNull {
-                it.epochDay ?: Instant.ofEpochMilli(it.snapshot.startedAtMs).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
-            }
-            if (latest == current) return@forEachIndexed
-            candidate[index] = routine.copy(lastPerformedEpochDay = latest)
-            changed = true
-        }
-        if (changed && saveRoutineLibrary(candidate)) candidate.forEachIndexed { index, routine -> routines[index] = routine }
+        val candidate = WorkoutRecordCoordinator.refreshRoutinesAfterRecordDelete(this, routines, removedDays) ?: return
+        if (saveRoutineLibrary(candidate)) candidate.forEachIndexed { index, routine -> routines[index] = routine }
     }
 
     private fun confirmDeleteRecords(records: List<WorkoutRecord>, all: Boolean, afterChange: () -> Unit) {
@@ -1571,24 +1307,13 @@ class MainActivity : ComponentActivity() {
         hydrateResultAnalyses(result)
         if (lastWorkoutResult?.sessionId == result.sessionId) {
             lastWorkoutResult = result
-            val store = FinishedWorkoutStore(this)
-            val pounds = store.usePounds(result.sessionId)
-            // The session flag only says "some exercise in lb"; the latest workout still has its per-exercise choice.
-            val poundExercises = runCatching { WorkoutUnitStore(this).poundExercises(result.sessionId) }.getOrDefault(emptySet())
-            lastWorkoutRecords = store.recordHits(result.sessionId).map { (name, hit) ->
-                recordDisplay(name, hit, if (poundExercises.isEmpty()) pounds else hit.exerciseId in poundExercises)
-            }
+            lastWorkoutRecords = WorkoutRecordCoordinator.loadLastWorkoutRecords(this, result.sessionId)
         }
         if (lastWorkoutResult?.sessionId == result.sessionId) persistLastWorkoutResult(result)
         stopTicker()
         currentTab = RootTab.RECORDS
         currentScreen = Screen.ROOT
-        val sections = result.analyses.values.sortedWith(compareBy<SetAnalysisUi> { it.exerciseName }.thenBy { it.setIndex })
-            .mapNotNull { analysis ->
-                val rows = analysis.workoutResultRows(this)
-                if (rows.isEmpty()) null else ResultSectionUi(getString(R.string.record_section_set, DisplayLabels.exerciseName(this, analysis.exerciseId, analysis.exerciseName), analysis.setIndex + 1), rows,
-                    analysis.motionMetrics?.reps?.map { it.durationMs / 1000.0 }.orEmpty())
-            }
+        val sections = WorkoutRecordCoordinator.buildResultSections(this, result)
         val ui = ResultUi(
             title = DisplayLabels.title(this, result.title),
             subtitle = countText(R.plurals.records_duration_sets, result.completedSets, result.durationMinutes, result.completedSets),
@@ -1674,56 +1399,21 @@ class MainActivity : ComponentActivity() {
         calibrationSaveTimeoutTask = null
     }
 
-    private fun calibrationExercises(): List<ExerciseDefinition> {
-        val additional = listOf(
-            ExerciseDefinition("squat", "스쿼트", "대퇴, 둔근", "하체", "맨몸"),
-            ExerciseDefinition("barbell_squat", "백 스쿼트", "대퇴, 둔근", "하체", "바벨"),
-            ExerciseDefinition("front_squat", "프런트 스쿼트", "대퇴, 둔근", "하체", "바벨"),
-            ExerciseDefinition("goblet_squat", "고블릿 스쿼트", "대퇴, 둔근", "하체", "덤벨"),
-            ExerciseDefinition("smith_squat", "스미스 스쿼트", "대퇴, 둔근", "하체", "머신"))
-        return WorkoutData.catalog + additional.filter { extra -> WorkoutData.catalog.none { it.id == extra.id } }
-    }
+    private fun calibrationExercises(): List<ExerciseDefinition> =
+        ActiveWorkoutUiPresenter.calibrationExercises()
 
     private fun showCalibration() {
         stopTicker()
         currentTab = RootTab.CALIBRATION
         currentScreen = Screen.ROOT
         val selectable = calibrationExercises()
-        val calibrationPrefs = getSharedPreferences("wear-sync", MODE_PRIVATE)
-        fun hasPersonalProfile(id: String) = calibrationPrefs.getString("personalProfile:$id", null)
-            ?.let { runCatching { PersonalCalibrationProfileCodec.decode(it) }.getOrNull() } != null
-        fun canCapture(exercise: ExerciseDefinition) =
-            ExerciseTrackingProfiles.resolve(exercise.id, exercise.name).mode != TrackingMode.MANUAL_REQUIRED ||
-                ExerciseMeasurementContracts.resolve(exercise.id).recipe == dev.kyungmin.watchcoach.core.MeasurementRecipe.SQUAT
-        val ui = CalibrationUi(
-            catalog = selectable.map { exercise ->
-                val (order, title) = ExerciseTaxonomy.section(exercise.bodyCategory, exercise.pattern)
-                LibraryEntry(exercise, order, title, ExerciseTaxonomy.bodyRank(exercise.bodyCategory))
-            },
-            instructions = lab("워치와 폰 셀카 카메라로 내 동작을 함께 기록합니다.\n", "The watch and the phone's selfie camera record your movement together.\n") +
-                lab("확인·검증한 기록으로 반복 시간과 손목 신호의 크기·방향 기준을 맞춥니다. 적용 범위는 측정 방식마다 다릅니다.\n", "Reviewed data sets your personal rep-time and wrist-signal size/direction references. How they apply depends on the measurement method.\n") +
-                lab("워치 착용 위치 교정이나 자세 평가는 하지 않습니다.", "It doesn't correct watch placement or judge form."),
-            selectableIds = selectable.filter(::canCapture).map { it.id }.toSet(),
-            statuses = selectable.associate { exercise ->
-                val status = when {
-                    !canCapture(exercise) -> lab("수동 기록만", "Manual only")
-                    hasPersonalProfile(exercise.id) -> lab("보정 저장됨 · 길게 눌러 삭제", "Calibration saved · hold to delete")
-                    ExerciseMeasurementContracts.resolve(exercise.id).recipe == dev.kyungmin.watchcoach.core.MeasurementRecipe.SQUAT -> lab("전신 촬영", "Full-body video")
-                    else -> when (calibrationPrefs.getString("calibration:${exercise.id}:status", null)) {
-                        "CALIBRATION_FAILED" -> lab("보정 실패 · 다시 촬영", "Calibration failed · record again")
-                        "RAW_SAVED" -> lab("원본 저장됨 · 보정 처리 중", "Raw saved · processing")
-                        else -> lab("촬영하여 보정", "Record to calibrate")
-                    }
-                }
-                exercise.id to if (!canCapture(exercise) && hasPersonalProfile(exercise.id)) lab("$status · 보정 저장됨", "$status · calibrated") else status
-            },
-        )
+        val ui = ActiveWorkoutUiPresenter.buildCalibrationUi(this, selectable)
         val actions = CalibrationActions(
             toggle = ::startOrStopCalibration,
             deleteProfile = { id ->
-                selectable.firstOrNull { it.id == id }?.takeIf { hasPersonalProfile(id) }?.let {
-                    confirmDeletePersonalProfile(it.id, it.name)
-                }
+                selectable.firstOrNull { it.id == id }
+                    ?.takeIf { ActiveWorkoutUiPresenter.hasPersonalProfile(this, id) }
+                    ?.let { confirmDeletePersonalProfile(it.id, it.name) }
             },
             openSensorView = ::showSensorView,
             openCaptureReview = { startActivity(Intent(this, CalibrationResultActivity::class.java)) },
@@ -2239,7 +1929,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun effectiveRestSeconds(routineExercise: RoutineExercise, setIndex: Int): Int =
-        routineExercise.sets.getOrNull(setIndex)?.restSeconds ?: routineExercise.restSeconds
+        ActiveWorkoutUiPresenter.effectiveRestSeconds(routineExercise, setIndex)
 
     private fun usesPounds(workout: ActiveWorkout, exerciseId: String) = exerciseId in workout.poundExercises
 
@@ -2360,25 +2050,8 @@ class MainActivity : ComponentActivity() {
         if (target != null && setRoutineExercises(saved, target)) WatchOverviewPublisher.publish(this)
     }
 
-    private fun statsUi(): StatsUi {
-        val today = LocalDate.now()
-        val month = YearMonth.from(today)
-        val logs = workoutLogStore.load()
-        val catalog = WorkoutData.catalog
-        return StatsUi(
-            monthLabel = LocaleFormat.formatMonthShort(month.monthValue, LocaleFormat.activeLocale(this)),
-            workouts = logs,
-            // Whole owned history: the fast cache keeps 20 sessions per routine slot, so 90-day/all-time volume came out
-            // short and an evicted best let a lower lift show as a new record.
-            history = runCatching { FinishedWorkoutStore(this).historyForRecords().all }.getOrElse {
-                Log.w(EVENT_TAG, "stats history fell back to the cache", it); history.all
-            },
-            bodies = catalog.associate { it.id to it.bodyCategory },
-            weights = catalog.associate { it.id to BodyLoad.partWeights(it.bodyCategory, it.pattern, it.id) },
-            names = catalog.associate { it.id to DisplayLabels.exerciseName(this, it) },
-            figure = { statsFigure() },
-        )
-    }
+    private fun statsUi(): StatsUi =
+        ActiveWorkoutUiPresenter.buildStatsUi(this, workoutLogStore, { history }, ::statsFigure)
 
     private var statsFigureView: Exercise3DView? = null
 
@@ -2398,27 +2071,12 @@ class MainActivity : ComponentActivity() {
             .onFailure { Log.e(EVENT_TAG, "progression prefill failed", it) }
     }
 
-    private fun historyUi(item: RoutineExercise, workout: ActiveWorkout, last: ExerciseLog?): HistoryUi? {
-        last ?: return null
-        val performed = last.sets.filter { it.completed && it.repsEntered }
-        if (performed.isEmpty()) return null
-        val lastSets = performed.take(4).joinToString(" · ") { set ->
-            // This exercise's own unit (the rest of the card shows it), not "any exercise in pounds".
-            val pounds = usesPounds(workout, item.exercise.id)
-            val unit = if (pounds) "lb" else "kg"
-            if (set.durationSeconds != null) (set.weightKg?.let { "${formatActiveWeight(it, pounds)}$unit × " }.orEmpty() + HoldExercise.time(requireNotNull(set.durationSeconds))) else if (set.weightKg == null) countText(R.plurals.count_reps, set.reps) else "${formatActiveWeight(set.weightKg, pounds)}×${set.reps}"
-        } + if (performed.size > 4) " …" else ""
-        return HistoryUi(getString(R.string.workout_last_line, lastSets), WorkoutVolume.display(last.volume.totalKg ?: 0.0, volumeUnit(workout, item.exercise.id)), null, null, false)
-    }
+    private fun historyUi(item: RoutineExercise, workout: ActiveWorkout, last: ExerciseLog?): HistoryUi? =
+        ActiveWorkoutUiPresenter.historyUi(this, item, workout, last)
 
     /** Replaces the not-yet-started sets of an exercise with what was done last time. */
-    private fun loadLastSets(item: RoutineExercise, last: ExerciseLog) {
-        if (item.sets.any { it.completed }) return
-        val group = item.sets.lastOrNull()?.superset
-        item.sets.clear()
-        last.sets.forEach { item.sets += PlannedSet(it.weightKg, it.targetReps ?: it.reps,
-            setType = if (it.isWarmup) SetType.WARMUP else SetType.NORMAL, targetDurationSeconds = it.targetDurationSeconds, superset = group) }
-    }
+    private fun loadLastSets(item: RoutineExercise, last: ExerciseLog) =
+        RoutineListEditor.loadLastSets(item, last)
 
     /** The rest after a grouped set and whether a running one is only a move; null leaves it to the exercise's own rest. */
     private fun supersetRest(workout: ActiveWorkout): Pair<Int, Boolean>? {
@@ -2430,112 +2088,18 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun buildWorkoutModel(workout: ActiveWorkout): WorkoutUiModel {
-        val next = if (activeWorkout === workout) nextWorkoutTarget(workout) else null
-        val nextText = next?.takeIf { it.exerciseId.isNotEmpty() }?.let { target ->
-            val exercise = workout.routine.exercises.getOrNull(target.exerciseIndex)
-            val setLabel = exercise?.sets?.workSetLabel(target.setIndex)?.let { if (it == "W") getString(R.string.set_type_warmup) else getString(R.string.set_number_label, it) }.orEmpty()
-            val weight = target.weightKg?.let { "${formatActiveWeight(it, usesPounds(workout, target.exerciseId))}${if (usesPounds(workout, target.exerciseId)) "lb" else "kg"} × " }.orEmpty()
-            getString(R.string.workout_next_line, DisplayLabels.exerciseName(this, target.exerciseId, target.exerciseName), setLabel, weight, if (target.exerciseKind == ExerciseKind.HOLD) HoldExercise.time(target.targetDurationSeconds ?: 30) else countText(R.plurals.count_reps, target.targetReps))
-        }
-        val supersetRest = if (activeWorkout === workout) supersetRest(workout) else null
-        val restingSet = if (activeWorkout === workout && (activeRestEndAtMs > 0L || pausedRestRemainingMs > 0L)) {
-            workout.routine.exercises.flatMapIndexed { exerciseIndex, exercise ->
-                exercise.sets.mapIndexedNotNull { setIndex, set ->
-                    val key = "${workout.sessionId}:${SetIdentity.key(exercise.exercise.id, setIndex, set.setId, set.attemptId)}"
-                    if (set.completed && key == workout.lastCompletedSetKey) exerciseIndex to setIndex else null
-                }
-            }.singleOrNull()
-        } else null
-        val clockNow = System.currentTimeMillis()
-        // Read through a separate store: drawing must not mark a service's commit as seen by this screen, or the next
-        // edit would save the older screen state over it instead of being refused.
-        val clockSnapshot = if (activeWorkout === workout) SessionStore(this).loadActive().getOrNull()?.takeIf { it.sessionId == workout.sessionId } else null
-        val clockRemaining = clockSnapshot?.let { dev.kyungmin.watchcoach.core.SetClock.remainingMs(it, clockNow, ManualAutoFinishSetting.isEnabled(this)) }
-        return WorkoutUiModel(
-            routineName = workout.routine.name,
-            isPreview = activeWorkout !== workout,
-            paused = workout.paused,
-            startedAtMs = workout.startedAtMs,
-            totalPausedMs = workout.totalPausedMs,
-            pausedSinceMs = workout.pausedSinceMs,
-            exerciseIndex = workout.restingPageIndex ?: workout.exerciseIndex,
-            setClockEndAtMs = clockRemaining?.takeIf { clockSnapshot?.paused == false }?.plus(clockNow),
-            pausedSetClockMs = clockRemaining?.takeIf { clockSnapshot?.paused == true },
-            holdElapsedMs = clockSnapshot?.let { dev.kyungmin.watchcoach.core.SetClock.holdElapsedMs(it, clockNow) },
-            holdReadAtMs = clockNow,
-            restStartAtMs = activeRestStartAtMs,
-            restEndAtMs = activeRestEndAtMs,
+        val isActive = activeWorkout === workout
+        return ActiveWorkoutUiPresenter.buildWorkoutModel(
+            context = this,
+            workout = workout,
+            isActive = isActive,
+            activeRestStartAtMs = activeRestStartAtMs,
+            activeRestEndAtMs = activeRestEndAtMs,
             pausedRestRemainingMs = pausedRestRemainingMs,
-            nextSetText = nextText,
-            supersetRestSeconds = supersetRest?.first,
-            supersetMove = supersetRest?.second == true,
-            preparing = activeWorkout === workout && workout.lastCompletedSetKey == null &&
-                (activeRestEndAtMs > 0L || pausedRestRemainingMs > 0L),
+            carryHistory = carryHistory,
+            nextTarget = if (isActive) nextWorkoutTarget(workout) else null,
+            supersetRest = if (isActive) supersetRest(workout) else null,
             recordBanner = recordBannerFor(workout),
-            restingSet = restingSet,
-            nextSet = if (restingSet != null) next?.takeIf { it.exerciseId.isNotEmpty() }?.let { it.exerciseIndex to it.setIndex } else null,
-            nextSetShort = next?.takeIf { restingSet != null && it.exerciseId.isNotEmpty() }?.let { target ->
-                // Another exercise (a superset) is named in full; the same one needs only the set and its numbers.
-                if (target.exerciseIndex != restingSet?.first) nextText else {
-                    val exercise = workout.routine.exercises[target.exerciseIndex]
-                    val pounds = usesPounds(workout, target.exerciseId)
-                    val label = exercise.sets.workSetLabel(target.setIndex).let { if (it == "W") getString(R.string.set_type_warmup) else getString(R.string.set_number_label, it) }
-                    val value = if (target.exerciseKind == ExerciseKind.HOLD) HoldExercise.time(target.targetDurationSeconds ?: 30) else "${target.targetReps}"
-                    val weight = target.weightKg?.let { "${formatActiveWeight(it, pounds)}${if (pounds) "lb" else "kg"} × " }.orEmpty()
-                    getString(R.string.rest_next_short, label, weight + value)
-                }
-            },
-            exercises = workout.routine.exercises.mapIndexed { exerciseIndex, routineExercise ->
-                val currentSet = if (exerciseIndex == workout.exerciseIndex) workout.setIndex
-                else routineExercise.groupedOpenSet() ?: workout.setIndexByExercise[workoutExerciseKey(routineExercise)]
-                    ?: routineExercise.sets.indexOfFirst { !it.completed }.coerceAtLeast(0)
-                val last = carryHistory.lastDone(routineExercise.exercise.id, workout.routine.id, exerciseIndex, routineExercise.exercise.equipment)
-                ExerciseUi(
-                    id = routineExercise.exercise.id,
-                    name = DisplayLabels.exerciseName(this, routineExercise.exercise),
-                    muscles = DisplayLabels.muscleLine(this, routineExercise.exercise.muscles),
-                    weighted = routineExercise.exercise.equipment != "맨몸",
-                    restSeconds = routineExercise.restSeconds,
-                    superset = routineExercise.sets.lastOrNull()?.superset != null,
-                    hold = routineExercise.exercise.kind == ExerciseKind.HOLD,
-                    manual = routineExercise.exercise.kind != ExerciseKind.HOLD &&
-                        ExerciseTrackingProfiles.resolve(routineExercise.exercise.id, routineExercise.exercise.name).mode == TrackingMode.MANUAL_REQUIRED,
-                    usePounds = usesPounds(workout, routineExercise.exercise.id),
-                    viewerLoadKg = routineExercise.sets.getOrNull(currentSet)?.weightKg,
-                    targetReps = routineExercise.sets.sumOf { if (routineExercise.exercise.kind == ExerciseKind.HOLD) it.targetDurationSeconds ?: 30 else it.targetReps },
-                    performedReps = routineExercise.sets.filter { it.completed }.sumOf { if (routineExercise.exercise.kind == ExerciseKind.HOLD) it.durationSeconds ?: 0 else it.performedReps ?: 0 },
-                    completedWorkSets = routineExercise.sets.completedWorkSetCount(),
-                    workSetCount = routineExercise.sets.workSetCount(),
-                    currentSetIndex = currentSet,
-                    volumeDone = WorkoutVolume.display(routineExercise.sets.filter { it.completed }.sumOf { (it.weightKg ?: 0.0) * (it.performedReps ?: 0) }, volumeUnit(workout, routineExercise.exercise.id)),
-                    volumeTarget = if (routineExercise.exercise.kind == ExerciseKind.HOLD) 0 else WorkoutVolume.display(routineExercise.sets.sumOf { (it.weightKg ?: 0.0) * it.targetReps }, volumeUnit(workout, routineExercise.exercise.id)),
-                    history = historyUi(routineExercise, workout, last),
-                    sets = routineExercise.sets.mapIndexed { setIndex, set ->
-                        SetUi(
-                            uid = System.identityHashCode(set),
-                            label = routineExercise.sets.workSetLabel(setIndex),
-                            weightText = formatActiveWeight(set.weightKg, usesPounds(workout, routineExercise.exercise.id)),
-                            hold = routineExercise.exercise.kind == ExerciseKind.HOLD,
-                            reps = if (routineExercise.exercise.kind == ExerciseKind.HOLD) { if (set.completed) set.durationSeconds else set.targetDurationSeconds ?: 30 } else if (set.completed) set.performedReps else set.targetReps,
-                            completed = set.completed,
-                            estimated = set.repSource == SetRepSource.ESTIMATED,
-                            halfDone = !set.completed && set.unilateral?.holdsRest == true,
-                            otherSideWorking = !set.completed && set.unilateral?.stage == dev.kyungmin.watchcoach.core.UnilateralStage.OTHER_SIDE_WORKING,
-                            warmup = set.setType == SetType.WARMUP,
-                            grip = set.gripType,
-                            restSeconds = effectiveRestSeconds(routineExercise, setIndex),
-                            customRest = set.restSeconds != null,
-                            insight = (workout.analyses[SetIdentity.key(routineExercise.exercise.id, setIndex, set.setId, set.attemptId)]
-                                ?: if (!set.identityRequired) workout.analyses["${routineExercise.exercise.id}:$setIndex"] else null)
-                                ?.let { CoreLocalizedLabels.setInsight(this, it.tempoConsistency, it.lateDrift) },
-                            previous = last?.sets?.getOrNull(setIndex)?.takeIf { it.durationSeconds != null || it.repsEntered }?.let { last ->
-                                val weight = last.weightKg
-                                if (last.durationSeconds != null) (weight?.let { "${formatActiveWeight(it, usesPounds(workout, routineExercise.exercise.id))}${if (usesPounds(workout, routineExercise.exercise.id)) "lb" else "kg"} × " }.orEmpty() + HoldExercise.time(requireNotNull(last.durationSeconds))) else if (weight == null) countText(R.plurals.count_reps, last.reps) else "${formatActiveWeight(weight, usesPounds(workout, routineExercise.exercise.id))}×${last.reps}"
-                            },
-                        )
-                    },
-                )
-            },
         )
     }
 
@@ -2547,46 +2111,14 @@ class MainActivity : ComponentActivity() {
     private fun beginWorkoutEdit(workout: ActiveWorkout) {
         if (pendingWorkoutRollback?.first === workout) return
         pendingWorkoutBase = runCatching { workoutSnapshot(workout) }.getOrNull()
-        val exercises = workout.routine.exercises.map { item ->
-            item to item.copy(sets = item.sets.map { it.copy() }.toMutableList())
-        }
-        val before = workout.copy(
-            performedRepsByExercise = workout.performedRepsByExercise.toMutableMap(),
-            analyses = workout.analyses.toMutableMap(),
-            setIndexByExercise = workout.setIndexByExercise.toMutableMap(),
-            selectedSetIndexByExercise = workout.selectedSetIndexByExercise.toMutableMap(),
-            scrollYByExercise = workout.scrollYByExercise.toMutableMap(),
-        )
-        val restStart = activeRestStartAtMs
-        val restEnd = activeRestEndAtMs
-        val pausedRest = pausedRestRemainingMs
-        val liveKey = lastCompletedLiveKey
-        val removed = lastRemovedSet
-        pendingWorkoutRollback = workout to {
-            workout.routine.exercises.clear()
-            exercises.forEach { (item, saved) ->
-                item.restSeconds = saved.restSeconds
-                item.sets.clear()
-                item.sets.addAll(saved.sets)
-                workout.routine.exercises.add(item)
-            }
-            workout.exerciseIndex = before.exerciseIndex
-            workout.setIndex = before.setIndex
-            workout.selectedEditSetIndex = before.selectedEditSetIndex
-            workout.restingPageIndex = before.restingPageIndex
-            workout.scrollY = before.scrollY
-            workout.setIndexByExercise.clear()
-            workout.setIndexByExercise.putAll(before.setIndexByExercise)
-            workout.selectedSetIndexByExercise.clear()
-            workout.selectedSetIndexByExercise.putAll(before.selectedSetIndexByExercise)
-            workout.scrollYByExercise.clear()
-            workout.scrollYByExercise.putAll(before.scrollYByExercise)
-            workout.phase = before.phase
-            workout.lastCompletedSetKey = before.lastCompletedSetKey
-            workout.performedRepsByExercise.clear()
-            workout.performedRepsByExercise.putAll(before.performedRepsByExercise)
-            workout.analyses.clear()
-            workout.analyses.putAll(before.analyses)
+        pendingWorkoutRollback = workout to ActiveWorkoutSnapshotMapper.captureRollback(
+            workout = workout,
+            restStartAtMs = activeRestStartAtMs,
+            restEndAtMs = activeRestEndAtMs,
+            pausedRestRemainingMs = pausedRestRemainingMs,
+            lastCompletedLiveKey = lastCompletedLiveKey,
+            lastRemovedSet = lastRemovedSet,
+        ) { restStart, restEnd, pausedRest, liveKey, removed ->
             activeRestStartAtMs = restStart
             activeRestEndAtMs = restEnd
             pausedRestRemainingMs = pausedRest
@@ -2638,21 +2170,10 @@ class MainActivity : ComponentActivity() {
         }.editPlan({ workoutSnapshot(workout) }, edit)
         val applied = result.getOrElse { return false }
         finishWorkoutEdit(workout, true)
-        val navigation = workout.routine.exercises.map { exercise ->
-            val key = workoutExerciseKey(exercise)
-            Triple(exercise.sets.map { it.setId },
-                workout.setIndexByExercise[key]?.let { exercise.sets.getOrNull(it)?.setId },
-                workout.selectedSetIndexByExercise[key]?.let { exercise.sets.getOrNull(it)?.setId })
-        }
+        val navigation = ActiveWorkoutSnapshotMapper.captureNavigation(workout)
         val restStartedAt = activeRestStartAtMs
         applySnapshotToWorkout(workout, applied.snapshot)
-        navigation.forEach { (ids, cursorId, selectedId) ->
-            val exercise = workout.routine.exercises.firstOrNull { item -> item.sets.any { it.setId in ids } }
-                ?: return@forEach
-            val key = workoutExerciseKey(exercise)
-            exercise.sets.indexOfFirst { it.setId == cursorId }.takeIf { it >= 0 }?.let { workout.setIndexByExercise[key] = it }
-            exercise.sets.indexOfFirst { it.setId == selectedId }.takeIf { it >= 0 }?.let { workout.selectedSetIndexByExercise[key] = it }
-        }
+        ActiveWorkoutSnapshotMapper.restoreNavigation(workout, navigation)
         // Preserve the running rest's progress origin when changing a future preset.
         activeRestStartAtMs = restStartedAt
         workout.selectedEditSetIndex = workout.selectedEditSetIndex.coerceAtMost(
@@ -3094,10 +2615,8 @@ class MainActivity : ComponentActivity() {
         showActiveWorkout(forceRebuild = true)
     }
 
-    private fun formatActiveWeight(weightKg: Double?, usePounds: Boolean): String {
-        if (weightKg == null) return "-"
-        return LocaleFormat.localizeDecimalString((if (usePounds) WeightUnit.LB else WeightUnit.KG).text(weightKg), LocaleFormat.activeLocale(this))
-    }
+    private fun formatActiveWeight(weightKg: Double?, usePounds: Boolean): String =
+        ActiveWorkoutUiPresenter.formatActiveWeight(this, weightKg, usePounds)
 
     private fun requestSetCompletion(workout: ActiveWorkout, exercise: RoutineExercise, setIndex: Int, set: PlannedSet) {
         if (exercise.exercise.kind == ExerciseKind.HOLD && workout.paused) return
@@ -3194,7 +2713,8 @@ class MainActivity : ComponentActivity() {
         else { resyncActiveWorkoutToWatch(workout); showActiveWorkout(forceRebuild = true) }
     }
 
-    private fun workoutExerciseKey(exercise: RoutineExercise): String = exercise.sets.firstOrNull()?.setId ?: exercise.exercise.id
+    private fun workoutExerciseKey(exercise: RoutineExercise): String =
+        ActiveWorkoutSnapshotMapper.workoutExerciseKey(exercise)
 
     /** The set being done is left for another one: coming back to it later is a new attempt with its own count and clock. */
     private fun renewInterruptedAttempt(workout: ActiveWorkout) {
@@ -3604,40 +3124,8 @@ class MainActivity : ComponentActivity() {
         val routineExercise = routine.exercises.getOrNull(index) ?: return
         stopTicker()
         currentScreen = Screen.EXERCISE_RECORD
-        // Same whole history as the exercise info card; the cache drops old bests and still holds skipped "0회" days.
-        val history = runCatching { FinishedWorkoutStore(this).historyForRecords() }.getOrElse { history }
         returnFromExerciseRecord = onReturn
-
-        val record = ExerciseRecordUi(
-            name = DisplayLabels.exerciseName(this, routineExercise.exercise),
-            hold = routineExercise.exercise.kind == ExerciseKind.HOLD,
-            muscles = DisplayLabels.muscleLine(this, routineExercise.exercise.muscles),
-            targetTotal = routineExercise.sets.sumOf { if (routineExercise.exercise.kind == ExerciseKind.HOLD) it.targetDurationSeconds ?: 30 else it.targetReps },
-            performed = if (routineExercise.exercise.kind == ExerciseKind.HOLD) routineExercise.sets.sumOf { it.durationSeconds ?: 0 } else active?.performedRepsByExercise?.get(routineExercise.exercise.id) ?: 0,
-            sets = routineExercise.sets.mapIndexed { setIndex, set ->
-                RecordSetUi(
-                    setIndex,
-                    if (routineExercise.exercise.kind == ExerciseKind.HOLD) set.durationSeconds ?: set.targetDurationSeconds ?: 30 else set.targetReps,
-                    active != null && setIndex < active.completedSets && active.routine === routine && active.exerciseIndex > index,
-                )
-            },
-            restSeconds = routineExercise.restSeconds,
-            recent = history.recent(routineExercise.exercise.id, 4).map { log ->
-                RecentLogUi(
-                    date = LocaleFormat.formatMonthDay(LocalDate.ofEpochDay(log.epochDay), LocaleFormat.activeLocale(this)),
-                    lines = log.sets.mapIndexed { i, set ->
-                        val weight = set.weightKg
-                        "${i + 1}  ${if (weight == null) "" else cleanWeight(weight) + "kg × "}${set.durationSeconds?.let(HoldExercise::time) ?: countText(R.plurals.count_reps, set.reps)}"
-                    }.take(5).joinToString("\n"),
-                )
-            },
-            best = buildList {
-                history.heaviestSet(routineExercise.exercise.id)?.let { (day, set) ->
-                    add(getString(R.string.exercise_best_weight) to getString(R.string.result_weight_reps, cleanWeight(set.weightKg!!), set.reps.toString()))
-                }
-                history.bestVolume(routineExercise.exercise.id)?.let { add(getString(R.string.exercise_best_volume) to "${dev.kyungmin.watchcoach.phone.ui.resultNumber(it.volumeKg)}kg") }
-            },
-        )
+        val record = ActiveWorkoutUiPresenter.buildExerciseRecordUi(this, routine, index, active) { history } ?: return
         showStandalone(ComposeView(this).apply {
             setContent {
                 ExerciseRecordScreen(
@@ -3789,14 +3277,7 @@ class MainActivity : ComponentActivity() {
     ) {
         if (from !in routine.exercises.indices || to !in routine.exercises.indices || from == to) return
         active?.takeIf { it.routine === routine }?.let(::beginWorkoutEdit)
-        val item = routine.exercises.removeAt(from)
-        routine.exercises.add(to, item)
-        active?.let {
-            if (it.routine === routine) {
-                it.exerciseIndex = adjustedIndexAfterMove(it.exerciseIndex, from, to)
-                it.restingPageIndex = it.restingPageIndex?.let { page -> adjustedIndexAfterMove(page, from, to) }
-            }
-        }
+        if (!RoutineListEditor.moveExercise(routine, from, to, active)) return
         if (announce) Toast.makeText(this, getString(R.string.routine_order_saved), Toast.LENGTH_SHORT).show()
     }
 
@@ -3805,39 +3286,30 @@ class MainActivity : ComponentActivity() {
         if (routine.exercises.chainStates().getOrNull(index) == null) return null
         val workout = active?.takeIf { it.routine === routine }
         workout?.let(::beginWorkoutEdit)
-        val before = routine.exercises.toList()
-        val links = before.supersetSets().map { sets -> sets.map { it.group } }
-        val order = routine.exercises.toggleSuperset(index, workout?.exerciseIndex,
-            resting = workout != null && (activeRestEndAtMs > 0L || pausedRestRemainingMs > 0L)) ?: return null
-        workout?.let {
-            order.indexOf(it.exerciseIndex).takeIf { i -> i >= 0 }?.let { i -> it.exerciseIndex = i }
-            // Let the rest page follow the new next exercise.
-            it.restingPageIndex = null
-            midRestStartAtMs = 0L
-        }
+        val toggled = RoutineListEditor.applySupersetToggle(
+            routine = routine,
+            index = index,
+            workout = workout,
+            resting = workout != null && (activeRestEndAtMs > 0L || pausedRestRemainingMs > 0L),
+        ) ?: return null
+        if (workout != null) midRestStartAtMs = 0L
         if (routines.any { it === routine } && !saveRoutineLibrary()) {
-            before.forEachIndexed { i, item -> routine.exercises[i] = item }
-            before.applySupersets(links)
+            RoutineListEditor.rollbackSupersetToggle(routine, toggled)
             return null
         }
         if (!commitRunningRoutineEdit(routine)) return null
         refreshWatchOffer(routine)
-        return order
+        return toggled.order
     }
 
     /** Returns whether the list on screen has to be rebuilt because the workout needed another order. */
     private fun finishRoutineMove(routine: WorkoutRoutine): Boolean {
         val workout = activeWorkout?.takeIf { it.routine === routine }
-        val page = workout?.restingPageIndex?.let { routine.exercises.getOrNull(it) }
-        val current = workout?.let { routine.exercises.repairAfterMove(it.exerciseIndex) }
-        if (workout != null && current != null) {
-            workout.exerciseIndex = current
-            workout.restingPageIndex = page?.let { shown -> routine.exercises.indexOfFirst { it === shown } }
-        }
-        if (!commitRunningRoutineEdit(routine)) return current != null
-        if (routines.any { it === routine } && !saveRoutineLibrary()) return current != null
+        val reordered = RoutineListEditor.repairAfterMove(routine, workout)
+        if (!commitRunningRoutineEdit(routine)) return reordered
+        if (routines.any { it === routine } && !saveRoutineLibrary()) return reordered
         refreshWatchOffer(routine)
-        return current != null
+        return reordered
     }
 
     /** The list was edited in place: a workout started from the watch must use it as it is now, not as it was opened. */
@@ -3873,63 +3345,20 @@ class MainActivity : ComponentActivity() {
             if (routine.exercises[index].sets.any { it.completed || it.unilateral?.holdsRest == true }) return Toast.makeText(this, getString(R.string.routine_completed_exercise_delete), Toast.LENGTH_SHORT).show()
         }
         // No "are you sure": remove right away. The list itself shows it, so only a running workout offers to take it back.
-        val removed = routine.exercises[index]
-        val removedGroup = removed.sets.lastOrNull()?.superset
-        val partners = routine.exercises.flatMap { it.sets }.filter { removedGroup != null && it.superset == removedGroup }.map { it.setId }.toSet()
         val runningBeforeRemoval = activeWorkout?.takeIf { it.routine === routine }
-        val removedBrowsedPage = runningBeforeRemoval?.restingPageIndex == index
-        val removedCurrentSet = runningBeforeRemoval?.takeIf { it.exerciseIndex == index }?.setIndex
         runningBeforeRemoval?.let(::beginWorkoutEdit)
-        routine.exercises.removeAt(index)
-        active?.let {
-            if (it.routine === routine) {
-                val removedCurrent = it.exerciseIndex == index
-                if (it.exerciseIndex > index) it.exerciseIndex -= 1
-                else if (it.exerciseIndex >= routine.exercises.size) it.exerciseIndex = max(0, routine.exercises.lastIndex)
-                if (removedCurrent) it.setIndex = 0
-                // Its superset partners may stand before it with open sets; going on past the group would leave those behind.
-                if (removedCurrent && routine.exercises.getOrNull(index)?.sets?.none { set -> set.setId in partners } != false) {
-                    routine.exercises.indexOfFirst { item -> item.sets.any { set -> set.setId in partners && !set.completed } }.takeIf { i -> i >= 0 }?.let { i ->
-                        it.exerciseIndex = i
-                        it.setIndex = routine.exercises[i].groupedOpenSet() ?: 0
-                    }
-                }
-                // A removed exercise can be a rest-time page; keep browsing the same one when it was at or after it.
-                val page = it.restingPageIndex ?: return@let
-                it.restingPageIndex = when {
-                    page == index -> null
-                    page > index -> page - 1
-                    else -> page
-                }
-            }
-        }
+        val plan = RoutineListEditor.applyExerciseRemoval(routine, index, active, runningBeforeRemoval)
         if (routines.any { it === routine } && !saveRoutineLibrary()) {
             // Not saved: put it back rather than offer an undo for a removal the file never got.
-            routine.exercises.add(index, removed)
-            routine.exercises.relink(partners, removedGroup)
+            routine.exercises.add(index, plan.removed)
+            routine.exercises.relink(plan.partners, plan.removedGroup)
             onReturn(); return
         }
         if (!commitRunningRoutineEdit(routine)) { onReturn(); return }
         if (offerUndo && runningBeforeRemoval != null) overlays.showUndo(UndoNotice(getString(R.string.routine_exercise_deleted, DisplayLabels.exerciseName(this, exercise)), onUndo = {
-            if (routine.exercises.any { item -> item.sets.any { set -> removed.sets.any { it.setId == set.setId } } }) return@UndoNotice
             val running = activeWorkout?.takeIf { it.routine === routine }
-            val currentExercise = running?.let { routine.exercises.getOrNull(it.exerciseIndex) }
-            val currentPage = running?.restingPageIndex?.let { routine.exercises.getOrNull(it) }
-            running?.let(::beginWorkoutEdit)
-            val working = activeRestEndAtMs <= 0L && pausedRestRemainingMs <= 0L
-            if (removedCurrentSet != null && working) running?.let(::renewInterruptedAttempt)
-            routine.exercises.add(index.coerceAtMost(routine.exercises.size), removed)
-            routine.exercises.relink(partners, removedGroup)
-            running?.let { workout ->
-                currentExercise?.let { current -> workout.exerciseIndex = routine.exercises.indexOfFirst { it === current } }
-                if (removedCurrentSet != null) {   // It was the one being done, so it is again, from the start of its set.
-                    workout.exerciseIndex = routine.exercises.indexOfFirst { it === removed }
-                    workout.setIndex = removedCurrentSet
-                    if (working) renewInterruptedAttempt(workout)
-                }
-                val page = currentPage ?: removed.takeIf { removedBrowsedPage &&
-                    (activeRestEndAtMs > 0L || pausedRestRemainingMs > 0L) }
-                workout.restingPageIndex = page?.let { current -> routine.exercises.indexOfFirst { it === current }.takeIf { it >= 0 } }
+            if (!RoutineListEditor.restoreRemovedExercise(routine, index, plan, running, activeRestEndAtMs, pausedRestRemainingMs, ::beginWorkoutEdit, ::renewInterruptedAttempt)) {
+                return@UndoNotice
             }
             if (routines.any { it === routine }) saveRoutineLibrary()
             commitRunningRoutineEdit(routine)
@@ -3961,23 +3390,7 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, getString(R.string.routine_completed_exercise_replace), Toast.LENGTH_SHORT).show()
             return false
         }
-        val next = newRoutineExercise(replacement).copy(restSeconds = previous.restSeconds).takingSupersetOf(previous)
-        if (running != null) {
-            beginWorkoutEdit(running)
-            previous.sets.forEachIndexed { setIndex, set ->
-                running.analyses.remove(SetIdentity.key(previous.exercise.id, setIndex, set.setId, set.attemptId))
-            }
-            val key = workoutExerciseKey(previous)
-            running.setIndexByExercise.remove(key)
-            running.selectedSetIndexByExercise.remove(key)
-            running.scrollYByExercise.remove(key)
-            if (running.exerciseIndex == index) {
-                running.setIndex = 0
-                running.selectedEditSetIndex = 0
-                running.scrollY = 0
-            }
-        }
-        routine.exercises[index] = next
+        RoutineListEditor.applySubstitution(routine, index, replacement, running, ::newRoutineExercise, ::beginWorkoutEdit)
         if (running != null) return commitRunningRoutineEdit(routine)
         if (routines.any { it === routine } && !saveRoutineLibrary()) {
             routine.exercises[index] = previous
@@ -4003,22 +3416,7 @@ class MainActivity : ComponentActivity() {
     private fun restoreRoutineLibrary() {
         routineLibraryStore.load().onSuccess { saved ->
             if (saved != null) {
-                routines.clear()
-                routines.addAll(saved.routines)
-                routines.forEach { routine ->
-                    routine.exercises.replaceAll { item ->
-                        WorkoutData.retiredExerciseReplacements[item.exercise.id]
-                            ?.let { id -> WorkoutData.catalog.firstOrNull { it.id == id } }
-                            ?.let { newRoutineExercise(it).copy(restSeconds = item.restSeconds).takingSupersetOf(item) } ?: item
-                    }
-                }
-                WorkoutData.catalog.removeAll { it.id !in WorkoutData.builtInExerciseIds }
-                WorkoutData.catalog.addAll(saved.customExercises.filter { it.id !in WorkoutData.retiredExerciseReplacements })
-                // Keep inline definitions usable too, without inventing a new ID.
-                saved.routines.flatMap { it.exercises }.forEach { item ->
-                    if (WorkoutData.catalog.none { it.id == item.exercise.id }) WorkoutData.catalog += item.exercise
-                }
-                DefaultRestSetting.liftSavedRoutines(this, routines) { saveRoutineLibrary() }   // one time: 3-tier rest floor
+                RoutineListEditor.applyRestoredLibrary(this, routines, saved, ::newRoutineExercise) { saveRoutineLibrary() }
             }
         }.onFailure {
             Log.e(EVENT_TAG, "routine library load failed; file retained", it)
@@ -4433,61 +3831,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun workoutSnapshot(workout: ActiveWorkout): WorkoutSnapshot = WorkoutSnapshot(
-        sessionId = workout.sessionId,
-        routineId = workout.routine.id,
-        routineName = workout.routine.name,
-        exerciseIndex = workout.exerciseIndex,
-        setIndex = workout.setIndex,
-        plannedSets = workout.routine.exercises.flatMapIndexed { exerciseIndex, exercise ->
-            exercise.sets.mapIndexed { setIndex, set ->
-                PlannedSetSnapshot(
-                    exerciseIndex = exerciseIndex,
-                    exerciseId = exercise.exercise.id,
-                    setIndex = setIndex,
-                    targetReps = set.targetReps,
-                    weightKg = set.weightKg,
-                    completed = set.completed,
-                    exerciseKind = exercise.exercise.kind,
-                    targetDurationSeconds = if (exercise.exercise.kind == ExerciseKind.HOLD) set.targetDurationSeconds ?: 30 else null,
-                    durationSeconds = set.durationSeconds,
-                    setType = set.setType.storageValue,
-                    exerciseName = exercise.exercise.name,
-                    restSeconds = set.restSeconds ?: exercise.restSeconds,
-                    exerciseRestSeconds = exercise.restSeconds,
-                    restOverrideSeconds = set.restSeconds,
-                    performedReps = set.performedReps,
-                    repSource = set.repSource,
-                    exerciseMuscles = exercise.exercise.muscles,
-                    bodyCategory = exercise.exercise.bodyCategory,
-                    equipment = exercise.exercise.equipment,
-                    pattern = exercise.exercise.pattern,
-                    family = exercise.exercise.family,
-                    gripType = set.gripType,
-                    rpe = set.rpe,
-                    setId = set.setId,
-                    attemptId = set.attemptId,
-                    identityRequired = set.identityRequired,
-                    unilateral = set.unilateral ?: dev.kyungmin.watchcoach.core.UnilateralExercises.initial(exercise.exercise.id, set.completed),
-                    superset = set.superset,
-                    completedActiveMs = set.completedActiveMs,
-                )
-            }
-        },
-        performedReps = workout.performedRepsByExercise.toMap(),
-        phase = workout.phase,
-        restEndAtMs = activeRestEndAtMs,
-        pausedRestRemainingMs = pausedRestRemainingMs,
-        paused = workout.paused,
-        startedAtMs = workout.startedAtMs,
-        pausedSinceMs = workout.pausedSinceMs,
-        totalPausedMs = workout.totalPausedMs,
-        lastSequence = workout.lastSequence,
-        lastCompletedSetKey = workout.lastCompletedSetKey,
-        captureStates = workout.captureStates.toMap(),
-        restRev = SessionStore(this).loadActive().getOrNull()?.takeIf { it.sessionId == workout.sessionId }?.restRev ?: 0,
-        watchRestSeq = SessionStore(this).loadActive().getOrNull()?.takeIf { it.sessionId == workout.sessionId }?.watchRestSeq ?: 0,
-    )
+    private fun workoutSnapshot(workout: ActiveWorkout): WorkoutSnapshot =
+        ActiveWorkoutSnapshotMapper.toSnapshot(this, workout, activeRestEndAtMs, pausedRestRemainingMs)
 
     private fun persistActiveWorkout(workout: ActiveWorkout): Boolean {
         val saved = runCatching {
@@ -4496,16 +3841,8 @@ class MainActivity : ComponentActivity() {
                 workoutSnapshot(workout) // Validate preview edits before saving the library too.
                 return@runCatching if (routines.any { it === workout.routine }) saveRoutineLibrary() else true
             }
-            val previous = SessionStore(this).loadActive().getOrNull()?.takeIf { it.sessionId == workout.sessionId }
-            val oldLayout = previous?.plannedSets?.map { Triple(it.setId.ifBlank { SetIdentity.migratedId(workout.sessionId, it.exerciseIndex, it.setIndex) }, it.exerciseId, it.exerciseIndex to it.setIndex) }
-            val newLayout = workout.routine.exercises.flatMapIndexed { ei, item -> item.sets.mapIndexed { si, set -> Triple(set.setId, item.exercise.id, ei to si) } }
-            if (oldLayout != null && oldLayout != newLayout) workout.routine.exercises.forEach { item -> item.sets.forEach { it.identityRequired = true } }
-            workout.performedRepsByExercise.clear()
-            workout.routine.exercises.groupBy { it.exercise.id }.forEach { (id, items) ->
-                workout.performedRepsByExercise[id] = items.sumOf { item -> item.sets.filter { it.completed }.sumOf { it.performedReps ?: 0 } }
-            }
-            val snapshot = workoutSnapshot(workout)
-            sessionStore.saveActive(snapshot)
+            ActiveWorkoutSnapshotMapper.prepareForPersist(this, workout)
+            sessionStore.saveActive(workoutSnapshot(workout))
         }.getOrElse {
             Log.e(EVENT_TAG, "workout snapshot creation or save failed", it)
             false
@@ -4531,136 +3868,34 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun restoreActiveWorkout(): ActiveWorkout? {
-        if (WorkoutTermination(this).pending()) return null
-        val snapshot = sessionStore.loadActive().getOrElse { error ->
-            Log.e(EVENT_TAG, "active snapshot load failed", error)
-            return null
-        } ?: return null
-        val routine = runCatching { restoreWorkoutRoutine(snapshot, routines.firstOrNull { it.id == snapshot.routineId }) }
-            .getOrElse { Log.e(EVENT_TAG, "active routine recovery failed", it); return null }
-        activeRestEndAtMs = snapshot.restEndAtMs
-        pausedRestRemainingMs = snapshot.pausedRestRemainingMs
-        restCueTracker.onRestState(
-            snapshot.sessionId,
-            snapshot.lastCompletedSetKey,
-            snapshot.phase,
-            snapshot.paused,
-            snapshot.restEndAtMs,
-            System.currentTimeMillis(),
-        )
-        if (snapshot.phase == WorkoutPhase.RESTING && snapshot.restEndAtMs > 0L) {
-            val restSeconds = if (StartCountdown.isRunning(snapshot)) StartCountdown.SECONDS
-                else Supersets.restingSet(snapshot)?.takeIf { it.superset != null }?.let { Supersets.restSeconds(snapshot, it) }
-                ?: routine.exercises.getOrNull(snapshot.exerciseIndex)?.restSeconds ?: 0
-            activeRestStartAtMs = snapshot.restEndAtMs - restSeconds * 1_000L
-        }
-        val (restoredExerciseIndex, restoredSetIndex) = restoredCursor(snapshot, routine)
-        return ActiveWorkout(
-            routine = routine,
-            startedAtMs = snapshot.startedAtMs,
-            sessionId = snapshot.sessionId,
-            exerciseIndex = restoredExerciseIndex,
-            setIndex = restoredSetIndex,
-            performedRepsByExercise = snapshot.performedReps.toMutableMap(),
-            paused = snapshot.paused,
-            pausedSinceMs = snapshot.pausedSinceMs,
-            totalPausedMs = snapshot.totalPausedMs,
-            phase = snapshot.phase,
-            lastSequence = snapshot.lastSequence,
-            lastCompletedSetKey = snapshot.lastCompletedSetKey,
-            captureStates = snapshot.captureStates.toMutableMap(),
-            analyses = SetAnalysisStore(this).loadForSession(snapshot.sessionId).toMutableMap(),
-            poundExercises = runCatching { WorkoutUnitStore(this).poundExercises(snapshot.sessionId) }.getOrDefault(emptySet()).toMutableSet(),
-        )
+        val restored = ActiveWorkoutSnapshotMapper.restore(this, sessionStore, routines, restCueTracker) ?: return null
+        restored.restStartAtMs?.let { activeRestStartAtMs = it }
+        activeRestEndAtMs = restored.restEndAtMs
+        pausedRestRemainingMs = restored.pausedRestRemainingMs
+        return restored.workout
     }
 
     private fun applySnapshotToWorkout(workout: ActiveWorkout, snapshot: WorkoutSnapshot) {
-        workout.startedAtMs = snapshot.startedAtMs
-        val browsedSetIds = workout.restingPageIndex?.let { workout.routine.exercises.getOrNull(it)?.sets?.map { set -> set.setId } }.orEmpty()
-        val currentLayout = workout.routine.exercises.flatMapIndexed { ei, item -> item.sets.mapIndexed { si, set ->
-            Triple(set.setId, item.exercise.id, ei to si)
-        } }
-        val savedLayout = snapshot.plannedSets.map { Triple(it.setId.ifBlank {
-            SetIdentity.migratedId(snapshot.sessionId, it.exerciseIndex, it.setIndex)
-        }, it.exerciseId, it.exerciseIndex to it.setIndex) }
-        if (currentLayout != savedLayout) {
-            val restored = runCatching { restoreWorkoutRoutine(snapshot, workout.routine) }.getOrElse {
-                // A stale or corrupt layout must not kill the running screen; keep the in-memory plan.
-                Log.e(EVENT_TAG, "saved set layout rejected; current workout retained", it)
+        val applied = ActiveWorkoutSnapshotMapper.applySnapshot(
+            workout = workout,
+            snapshot = snapshot,
+            currentRestEndAtMs = activeRestEndAtMs,
+            restCueTracker = restCueTracker,
+            onLayoutRejected = {
                 activeLiveStatus?.apply {
                     text = getString(R.string.workout_set_read_failed)
                     setTextColor(amber)
                 }
-                return
-            }
-            workout.routine.exercises.clear()
-            workout.routine.exercises.addAll(restored.exercises)
-            workout.setIndexByExercise.clear()
-            workout.selectedSetIndexByExercise.clear()
-            workout.scrollYByExercise.clear()
-            val validAnalysisKeys = snapshot.plannedSets.map { SetIdentity.key(it.exerciseId, it.setIndex, it.setId, it.attemptId) }.toSet()
-            workout.analyses.keys.retainAll(validAnalysisKeys)
-        }
-        snapshot.plannedSets.forEach { savedSet ->
-            val exercise = workout.routine.exercises.getOrNull(savedSet.exerciseIndex) ?: return@forEach
-            if (exercise.exercise.id != savedSet.exerciseId) return@forEach
-            if (savedSet.exerciseName.isNotBlank()) exercise.restSeconds = savedSet.exerciseRestSeconds
-            exercise.sets.getOrNull(savedSet.setIndex)?.apply {
-                targetDurationSeconds = savedSet.targetDurationSeconds
-                durationSeconds = savedSet.durationSeconds
-                targetReps = savedSet.targetReps
-                weightKg = savedSet.weightKg
-                unilateral = savedSet.unilateral
-                completed = savedSet.completed
-                performedReps = savedSet.performedReps
-                repSource = savedSet.repSource
-                gripType = savedSet.gripType
-                rpe = savedSet.rpe
-                attemptId = savedSet.attemptId.ifBlank { SetIdentity.migratedId(snapshot.sessionId, savedSet.exerciseIndex, savedSet.setIndex, true) }
-                identityRequired = savedSet.identityRequired
-                setType = SetType.fromStorage(savedSet.setType)
-                superset = savedSet.superset
-                completedActiveMs = savedSet.completedActiveMs
-                if (savedSet.exerciseName.isNotBlank()) restSeconds = savedSet.restOverrideSeconds
-            }
-        }
-        workout.exerciseIndex = snapshot.exerciseIndex.coerceAtMost(workout.routine.exercises.size)
-        workout.restingPageIndex = if (snapshot.restEndAtMs > 0L || snapshot.pausedRestRemainingMs > 0L) {
-            snapshot.plannedSets.firstOrNull { it.setId in browsedSetIds }?.exerciseIndex
-        } else null
-        workout.setIndex = snapshot.setIndex
-        workout.performedRepsByExercise.clear()
-        workout.performedRepsByExercise.putAll(snapshot.performedReps)
-        workout.paused = snapshot.paused
-        workout.pausedSinceMs = snapshot.pausedSinceMs
-        workout.totalPausedMs = snapshot.totalPausedMs
-        workout.phase = snapshot.phase
-        activeRestStartAtMs = if (snapshot.restEndAtMs > 0L) {
-            val completedRest = snapshot.plannedSets.firstOrNull {
-                SetIdentity.completionKey(snapshot.sessionId, it) == snapshot.lastCompletedSetKey
-            }?.let { Supersets.restSeconds(snapshot, it) } ?: if (StartCountdown.isRunning(snapshot)) StartCountdown.SECONDS else 90
-            snapshot.restEndAtMs - completedRest * 1_000L
-        } else 0L
-        workout.lastSequence = snapshot.lastSequence
-        workout.lastCompletedSetKey = snapshot.lastCompletedSetKey
-        workout.captureStates.clear()
-        workout.captureStates.putAll(snapshot.captureStates)
-        val previousRestEndAtMs = activeRestEndAtMs
-        activeRestEndAtMs = snapshot.restEndAtMs
-        pausedRestRemainingMs = snapshot.pausedRestRemainingMs
-        val missedZeroCue = restCueTracker.onRestState(
-            snapshot.sessionId,
-            snapshot.lastCompletedSetKey,
-            snapshot.phase,
-            snapshot.paused,
-            snapshot.restEndAtMs,
-            System.currentTimeMillis(),
-        )
-        if (missedZeroCue != null && activeWorkout === workout && currentScreen == Screen.ACTIVE &&
+            },
+        ) ?: return
+        activeRestStartAtMs = applied.restStartAtMs
+        activeRestEndAtMs = applied.restEndAtMs
+        pausedRestRemainingMs = applied.pausedRestRemainingMs
+        if (applied.missedZeroCue != null && activeWorkout === workout && currentScreen == Screen.ACTIVE &&
             lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
-            playRestCue(missedZeroCue)
+            playRestCue(applied.missedZeroCue)
         }
-        if (previousRestEndAtMs != activeRestEndAtMs && activeWorkout === workout && currentScreen == Screen.ACTIVE) {
+        if (applied.restEndChanged && activeWorkout === workout && currentScreen == Screen.ACTIVE) {
             rescheduleTicker()
         }
     }
