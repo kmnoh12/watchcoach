@@ -47,7 +47,7 @@ enum class MotionFamily {
         (this == FLEXION_EXTENSION && id in setOf("flexion-extension-pose-v4", "flexion-extension-pose-v6", "flexion-extension-pose-v7")) ||
         (this == PRESS_RETURN && id in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6",
             "press-return-family-v7", "press-return-family-v9", "press-return-family-v10")) ||
-        (this == PULL_RETURN && id in setOf("pull-return-family-v4", "pull-return-family-v6", "pull-return-family-v7", "pull-return-family-v8", "pull-return-family-v9")) ||
+        (this == PULL_RETURN && id in setOf("pull-return-family-v4", "pull-return-family-v6", "pull-return-family-v7", "pull-return-family-v8", "pull-return-family-v9", "pull-return-family-v10")) ||
         (this == MULTI_AXIS_RETURN && id in setOf("multi-axis-return-family-v5", "multi-axis-return-family-v6")) ||
         (this == ARC_RETURN && id == "arc-return-family-v1") ||
         (this == TRANSLATION_PRESS_RETURN && id in setOf(MachineBenchPressPath.ID, MachineBenchPressPath.V2_ID, MachineBenchPressPath.LEGACY_ID, "translation-press-return-family-v1",
@@ -207,7 +207,7 @@ class ProfiledMotionRepDetector(
                 "cycle-axis-return-family-v19"
             family == MotionFamily.MULTI_AXIS_RETURN && exerciseId == "machine_fly" -> "multi-axis-return-family-v6"
             family == MotionFamily.MULTI_AXIS_RETURN && exerciseId in SETTLED_FLY_STARTS -> "multi-axis-return-family-v5"
-            family == MotionFamily.PULL_RETURN && exerciseId == "lat_pull_down" -> "pull-return-family-v8"
+            family == MotionFamily.PULL_RETURN && exerciseId == "lat_pull_down" -> "pull-return-family-v10"
             family == MotionFamily.PULL_RETURN && exerciseId in OPENING_TWITCH_PULLDOWNS -> "pull-return-family-v9"
             family == MotionFamily.PULL_RETURN && exerciseId in RETURN_POSE_PULLDOWNS -> "pull-return-family-v7"
             family == MotionFamily.TRANSLATION_PRESS_RETURN && exerciseId == "incline_bench" -> "translation-press-return-family-v8"
@@ -451,18 +451,19 @@ class ProfiledMotionRepDetector(
     private val excursionCounter = if (press == null && !legacyLobes &&
         (algorithmId == profile.family.sharedAlgorithmId ||
             profile.family == MotionFamily.PRESS_RETURN && algorithmId in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6", "press-return-family-v7", "press-return-family-v9") ||
-            profile.family == MotionFamily.PULL_RETURN && algorithmId in setOf("pull-return-family-v4", "pull-return-family-v6", "pull-return-family-v7", "pull-return-family-v8", "pull-return-family-v9") ||
+            profile.family == MotionFamily.PULL_RETURN && algorithmId in setOf("pull-return-family-v4", "pull-return-family-v6", "pull-return-family-v7", "pull-return-family-v8", "pull-return-family-v9", "pull-return-family-v10") ||
             profile.family == MotionFamily.MULTI_AXIS_RETURN && algorithmId in setOf("multi-axis-return-family-v5", "multi-axis-return-family-v6")) &&
         profile.family in setOf(MotionFamily.PULL_RETURN, MotionFamily.MULTI_AXIS_RETURN, MotionFamily.PRESS_RETURN)
     ) ExcursionRepDetector(profile, handwardX,
         // v5: a lifter-ended pulldown set counts the last return already past halfway (ENGINE_COMPLAINTS #3).
-        countSetEndReturn = algorithmId in setOf("pull-return-family-v5", "pull-return-family-v6", "pull-return-family-v7", "pull-return-family-v8", "pull-return-family-v9") && profile.family == MotionFamily.PULL_RETURN,
+        countSetEndReturn = algorithmId in setOf("pull-return-family-v5", "pull-return-family-v6", "pull-return-family-v7", "pull-return-family-v8", "pull-return-family-v9", "pull-return-family-v10") && profile.family == MotionFamily.PULL_RETURN,
         stabilizeReverseFlyStart = algorithmId in setOf("multi-axis-return-family-v5", "multi-axis-return-family-v6"),
         countDistinctCycles = algorithmId == "multi-axis-return-family-v6",
-        requireActiveSetEndReturn = algorithmId in setOf("pull-return-family-v6", "pull-return-family-v7", "pull-return-family-v8"),
+        requireActiveSetEndReturn = algorithmId in setOf("pull-return-family-v6", "pull-return-family-v7", "pull-return-family-v8", "pull-return-family-v10"),
         // v7: an end-of-set motion that does not finish back in the set's top-of-rep pose is not counted (2026-12-21).
-        requireReturnPose = algorithmId in setOf("pull-return-family-v7", "pull-return-family-v8"),
-        rejectOpeningTwitch = algorithmId in setOf("pull-return-family-v8", "pull-return-family-v9"),
+        requireReturnPose = algorithmId in setOf("pull-return-family-v7", "pull-return-family-v8", "pull-return-family-v10"),
+        requireFullPull = algorithmId == "pull-return-family-v10",
+        rejectOpeningTwitch = algorithmId in setOf("pull-return-family-v8", "pull-return-family-v9", "pull-return-family-v10"),
     ) else null
     private val cueScheduler = UnifiedCueScheduler(
         family = profile.family,

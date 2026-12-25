@@ -61,6 +61,7 @@ object DetectorCompatibility {
             setOf("single_arm_cable_seated_row", "seated_cable_row_close")),
         Change("single-arm-raise-opening", "cycle-axis-return-family-v19", "cycle-axis-return-family-v15",
             setOf("single_arm_dumbbell_lateral_raise")),
+        Change("lat-return-travel", "pull-return-family-v10", "pull-return-family-v8", setOf("lat_pull_down")),
         Change("lat-opening-twitch", "pull-return-family-v8", "pull-return-family-v7", setOf("lat_pull_down")),
         Change("pulldown-opening-twitch", "pull-return-family-v9", "pull-return-family-v5",
             setOf("machine_pulldown_plate")),

@@ -26,8 +26,72 @@ class PulldownReturnPoseTest {
     }
 
     @Test fun latPulldownUsesTheReturnPoseVersion() {
-        assertEquals("pull-return-family-v8", ExerciseTrackingProfiles.resolve("lat_pull_down").id.substringBefore('+'))
+        assertEquals("pull-return-family-v10", ExerciseTrackingProfiles.resolve("lat_pull_down").id.substringBefore('+'))
         assertEquals("pull-return-family-v7", ExerciseTrackingProfiles.resolve("one_arm_lat_pull_down").id.substringBefore('+'))
+    }
+
+    @Test fun rackingAfterTheTargetDoesNotCountAndStillnessEndsTheSet() {
+        val real = capture("latpull-20261027-164649.kcs")
+        val previous = replay(real, "lat_pull_down", "pull-return-family-v8")
+        val prefix = real.takeWhile { it.timestampNs <= previous.last().endTimestampNs + 120_000_000L }
+        val tail = rackAndLowerArms(prefix)
+        val samples = prefix + tail
+        assertEquals(11, replay(samples, "lat_pull_down", "pull-return-family-v8").size)
+        assertEquals(previous, replay(samples, "lat_pull_down", null))
+
+        val detector = ProfiledMotionRepDetector(ExerciseTrackingProfiles.resolve("lat_pull_down"))
+        val gate = SetEndGate()
+        val guard = PostTargetTempoGuard()
+        val target = previous.size
+        var count = 0
+        val end = samples.first { sample ->
+            val now = sample.timestampNs
+            val reached = count >= target
+            if (gate.shouldEnd(now, detector.setEndCandidateNs(now, reached), detector.maximumCycleNs,
+                    SetEndGate.waitNs(count, target, 3_000_000_000L), detector.setEndMotionNs(reached))) {
+                true
+            } else {
+                val event = detector.add(sample)
+                if (event != null && guard.accept(event.endTimestampNs, count, target) && gate.rep(event.endTimestampNs)) count++
+                false
+            }
+        }
+        assertEquals(target, count)
+        val stoppedAt = tail.last { it.gyroscopeX != 0f }.timestampNs
+        assertTrue(end.timestampNs >= stoppedAt + SetEndGate.TARGET_HIT_WAIT_NS)
+        assertEquals(emptyList(), detector.finishAll())
+    }
+
+    @Test fun aFullExtraPullStillCounts() {
+        val samples = pulldown(reps = 11, tiltedRep = -1, tiltDeg = 0.0)
+        val events = replay(samples, "lat_pull_down", null)
+        assertEquals(11, events.size)
+        val guard = PostTargetTempoGuard()
+        events.forEachIndexed { count, event -> assertTrue(guard.accept(event.endTimestampNs, count, 10)) }
+    }
+
+    /** Lift the bar another 14 cm, let go, then lower the hands 42 cm without pulling back up. */
+    private fun rackAndLowerArms(prefix: List<SensorSample>) = buildList {
+        val recent = prefix.takeLast(12)
+        val x = recent.map { it.accelerationX }.average()
+        val y = recent.map { it.accelerationY }.average()
+        val z = recent.map { it.accelerationZ }.average()
+        val gravity = kotlin.math.sqrt(x * x + y * y + z * z)
+        var time = prefix.last().timestampNs
+        fun move(distance: Double, steps: Int) {
+            val frequency = PI / (steps * 0.02)
+            repeat(steps) { i ->
+                time += 20_000_000L
+                val phase = PI * (i + 0.5) / steps
+                val scale = (9.81 - distance * frequency * frequency * cos(phase) / 2) / gravity
+                add(SensorSample(time, (scale * x).toFloat(), (scale * y).toFloat(), (scale * z).toFloat(),
+                    (distance * 2 * sin(phase)).toFloat(), 0.01f, 0f, 3))
+            }
+        }
+        move(0.14, 30)
+        move(0.0, 8)
+        move(-0.42, 44)
+        move(0.0, 180)
     }
 
     /** 10 reps typed after the set; v6 counted the spiky handle return 2.3 s after rep 10 as an 11th rep. */

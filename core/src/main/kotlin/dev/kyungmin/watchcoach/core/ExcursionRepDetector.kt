@@ -36,6 +36,8 @@ internal class ExcursionRepDetector(
      * return. An opening cycle in which the wrist barely turned waits, and counts only if the next one is as small.
      */
     private val rejectOpeningTwitch: Boolean = false,
+    /** Lat pulldown v10: a hand dropping after the bar is racked can slow down enough to look like a return. */
+    private val requireFullPull: Boolean = false,
     /**
      * Multi-axis v6 (machine fly): a pace that picks up mid-set can make the period estimate span two reps, and its spacing
      * then dropped a real rep. A separate full-size out-and-back needs only the fixed spacing floor.
@@ -78,8 +80,9 @@ internal class ExcursionRepDetector(
     /** The pulldown still on its way back up at the last analysis, when it already came back at least halfway. */
     private var openReturn: ProfiledMotionRepEvent? = null
     private var openReturnPose: DoubleArray? = null
-    /** Gravity direction (unit) at the end of the most recent counted returns: the set's own top-of-rep wrist pose. */
-    private val returnPoses = ArrayDeque<DoubleArray>()
+    /** The set's own top-of-rep wrist pose (unit gravity direction) and peak-to-trough excursion. */
+    private class Return(val pose: DoubleArray, val excursion: Double)
+    private val recentReturns = ArrayDeque<Return>()
     /** An off-pose return waiting for a following rep; never released means it was not a rep. */
     private var heldReturn: ProfiledMotionRepEvent? = null
     private var heldPose: DoubleArray? = null
@@ -97,7 +100,7 @@ internal class ExcursionRepDetector(
     }
 
     private fun clearReturnPose() {
-        openReturnPose = null; returnPoses.clear(); heldReturn = null; heldPose = null; heldWaitNs = 0L
+        openReturnPose = null; recentReturns.clear(); heldReturn = null; heldPose = null; heldWaitNs = 0L
     }
 
     /**
@@ -199,24 +202,31 @@ internal class ExcursionRepDetector(
     fun finishOpenReturn(): ProfiledMotionRepEvent? {
         val open = openReturn?.takeIf { countSetEndReturn && pending.isEmpty() } ?: return null
         openReturn = null
-        // Nothing follows a set-end return, so an off-pose one is simply not a rep.
-        if (offPose(openReturnPose)) return null
+        // Nothing follows a set-end return to confirm an off-pose or undersized motion.
+        if (offPose(openReturnPose) || tooSmall(open)) return null
         deliveredNs = open.endTimestampNs
         return open
     }
 
     /** True when [pose] is clearly away from the set's recent return poses (needs a few counted returns first). */
     private fun offPose(pose: DoubleArray?): Boolean {
-        if (!requireReturnPose || pose == null || returnPoses.size < RETURN_POSE_MIN_REPS) return false
-        val mean = DoubleArray(3) { c -> returnPoses.sumOf { it[c] } }
+        if (!requireReturnPose || pose == null || recentReturns.size < RETURN_POSE_MIN_REPS) return false
+        val mean = DoubleArray(3) { c -> recentReturns.sumOf { it.pose[c] } }
         val norm = sqrt(mean.sumOf { it * it }).coerceAtLeast(1e-9)
         val cos = (0..2).sumOf { pose[it] * mean[it] } / norm
         return cos < RETURN_POSE_MIN_COS
     }
 
-    private fun rememberPose(pose: DoubleArray) {
-        returnPoses.addLast(pose)
-        while (returnPoses.size > RETURN_POSE_WINDOW) returnPoses.removeFirst()
+    private fun rememberReturn(event: ProfiledMotionRepEvent, pose: DoubleArray) {
+        recentReturns.addLast(Return(pose, event.motionDisplacement))
+        while (recentReturns.size > RETURN_POSE_WINDOW) recentReturns.removeFirst()
+    }
+
+    /** A small reversal at the end of a hand drop can clear the local hysteresis without a full pull. */
+    private fun tooSmall(event: ProfiledMotionRepEvent): Boolean {
+        if (!requireFullPull || recentReturns.size < RETURN_POSE_MIN_REPS) return false
+        val typical = recentReturns.map { it.excursion }.sorted()[recentReturns.size / 2]
+        return event.motionDisplacement < ACCEL_RETURN_FRACTION * typical
     }
 
     /**
@@ -229,9 +239,9 @@ internal class ExcursionRepDetector(
             heldReturn = null
             if (event.endTimestampNs - held.endTimestampNs <= heldWaitNs) {
                 pending.addLast(held)
-                heldPose?.let(::rememberPose)
+                heldPose?.let { rememberReturn(held, it) }
                 pending.addLast(event)
-                rememberPose(pose)
+                rememberReturn(event, pose)
                 return
             }
         }
@@ -242,7 +252,7 @@ internal class ExcursionRepDetector(
             return
         }
         pending.addLast(event)
-        if (requireReturnPose) rememberPose(pose)
+        if (requireReturnPose) rememberReturn(event, pose)
     }
 
     private fun analyze() {
@@ -340,7 +350,7 @@ internal class ExcursionRepDetector(
             aMax - aMin
         }
         val spanFrac = if (useAccel) 0.42 else 0.45
-        val retFrac = if (useAccel) 0.60 else 0.70
+        val retFrac = if (useAccel) ACCEL_RETURN_FRACTION else 0.70
         val sepFrac = if (useAccel) 0.74 else 0.60
         val minSepS = if (useAccel) 1.30 else 0.90
         val absThr = if (useAccel) 0.04 else 0.025
@@ -405,6 +415,7 @@ internal class ExcursionRepDetector(
                     lastRepIntervalNs = minOf(event.endTimestampNs - first.endTimestampNs, MAX_GUARD_INTERVAL_NS)
                 }
             }
+            if (gravityOriented && tooSmall(event)) return
             deliver(event, history[to].up)
             if (deliveredNs != Long.MIN_VALUE) lastRepIntervalNs = minOf(event.endTimestampNs - deliveredNs, MAX_GUARD_INTERVAL_NS)
             deliveredNs = event.endTimestampNs
@@ -610,6 +621,7 @@ internal class ExcursionRepDetector(
          * after the last rep that v6 counted as an extra rep ended 11.7, 11.7, 39 and 93 deg away. 8.5 deg is between.
          */
         val RETURN_POSE_MIN_COS = kotlin.math.cos(Math.toRadians(8.5))
+        const val ACCEL_RETURN_FRACTION = 0.60
         const val RETURN_POSE_MIN_REPS = 3
         const val RETURN_POSE_WINDOW = 5
 
