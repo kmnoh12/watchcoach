@@ -162,6 +162,9 @@ class MainActivity : ComponentActivity() {
     private val handledResultRequests = mutableSetOf<String>()
     /** Plain system prompt (Android 13+), asked once; the answer needs no handling here. */
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    private val cameraBodyweightLauncher = registerForActivityResult(CameraBodyweightContract()) { result ->
+        if (result != null) applyCameraBodyweightResult(result)
+    }
 
     internal data class WorkoutResultUi(
         val sessionId: String,
@@ -2825,14 +2828,75 @@ class MainActivity : ComponentActivity() {
                         dismiss()
                         removeExerciseWithUndo(workout.routine, pageIndex, workout) { showActiveWorkout(forceRebuild = true) }
                     },
-                ) + if (last != null && routineExercise.sets.none { it.completed }) listOf(
+                ) + (if (dev.kyungmin.watchcoach.core.CameraBodyweightRepCounter.isSupported(routineExercise.exercise.id) &&
+                    routineExercise.sets.any { !it.completed }) listOf(
+                    SheetItem(KIcon.Phone, lab("카메라 자동 측정 (베타)", "Camera auto count (Beta)")) {
+                        dismiss()
+                        launchCameraBodyweight(workout, pageIndex, routineExercise)
+                    },
+                ) else emptyList()) + (if (last != null && routineExercise.sets.none { it.completed }) listOf(
                     SheetItem(KIcon.Reload, getString(R.string.workout_load_last_sets)) {
                         dismiss()
                         loadLastSets(routineExercise, last)
                         saveWorkoutChanges(workout, forceRebuild = true)
                     },
-                ) else emptyList(),
+                ) else emptyList()),
             )
+        }
+    }
+
+    private fun launchCameraBodyweight(workout: ActiveWorkout, exerciseIndex: Int, routineExercise: RoutineExercise) {
+        val targetSetIndex = routineExercise.sets.indexOfFirst { !it.completed }.takeIf { it >= 0 } ?: return
+        if (activeWorkout !== workout) {
+            startWorkout(routine = workout.routine, startExerciseIndex = exerciseIndex, startSetIndex = targetSetIndex) { started ->
+                val startedExercise = started.routine.exercises.getOrNull(started.exerciseIndex) ?: return@startWorkout
+                launchCameraBodyweight(started, started.exerciseIndex, startedExercise)
+            }
+            return
+        }
+        val set = routineExercise.sets.getOrNull(targetSetIndex) ?: return
+        cameraBodyweightLauncher.launch(
+            CameraBodyweightLaunchRequest(
+                exerciseId = routineExercise.exercise.id,
+                exerciseName = DisplayLabels.exerciseName(this, routineExercise.exercise),
+                targetReps = set.targetReps,
+                sessionId = workout.sessionId,
+                exerciseIndex = exerciseIndex,
+                setIndex = targetSetIndex,
+                setId = set.setId,
+                attemptId = set.attemptId,
+            ),
+        )
+    }
+
+    private fun applyCameraBodyweightResult(result: CameraBodyweightResult) {
+        val transaction = CameraBodyweightSetCompletion.apply(sessionStore, result, System.currentTimeMillis()).getOrElse {
+            Toast.makeText(this, getString(R.string.workout_complete_save_failed), Toast.LENGTH_LONG).show()
+            return
+        }
+        if (transaction.ack.status != dev.kyungmin.watchcoach.core.ManualSetStatus.APPLIED) {
+            val resting = sessionStore.loadActive().getOrNull()?.takeIf { it.sessionId == result.sessionId }
+                ?.let { it.phase == WorkoutPhase.RESTING || it.pausedRestRemainingMs > 0 } == true
+            val refusedByRest = resting && transaction.ack.status == dev.kyungmin.watchcoach.core.ManualSetStatus.REJECTED
+            Toast.makeText(this, getString(if (refusedByRest) R.string.workout_skip_rest_first else R.string.workout_set_changed), Toast.LENGTH_LONG).show()
+            refreshActiveSession()
+            return
+        }
+        val workout = activeWorkout?.takeIf { it.sessionId == result.sessionId } ?: run { refreshActiveSession(); return }
+        val saved = requireNotNull(transaction.snapshot)
+        val routineExercise = workout.routine.exercises.getOrNull(result.exerciseIndex)
+        val restSeconds = Supersets.restingSet(saved)?.takeIf { it.superset != null }?.let { Supersets.restSeconds(saved, it) }
+            ?: routineExercise?.let { effectiveRestSeconds(it, result.setIndex) } ?: 60
+        applySnapshotToWorkout(workout, saved)
+        lastCompletedLiveKey = workout.lastCompletedSetKey
+        activeRestStartAtMs = if (saved.restEndAtMs > 0) saved.restEndAtMs - restSeconds * 1_000L else 0L
+        activeRestEndAtMs = saved.restEndAtMs
+        if (transaction.restStarted && !saved.paused) {
+            sendWear(WearSync.PATH_COMMAND, PhoneSessionController.command(saved, "REST", restSeconds))
+            showRest(restSeconds, saved.restEndAtMs)
+        } else {
+            resyncActiveWorkoutToWatch(workout)
+            showActiveWorkout(forceRebuild = true)
         }
     }
 
