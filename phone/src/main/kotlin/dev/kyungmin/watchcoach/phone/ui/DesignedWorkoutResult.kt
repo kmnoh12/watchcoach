@@ -199,6 +199,7 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
                     }
                     Spacer(Modifier.height(12.dp))
                     read?.let { data ->
+                        ResultChangeSummaryCard(data)
                         ResultHeadlineStats(data)
                         ResultBody(data)
                         Spacer(Modifier.height(6.dp))
@@ -300,9 +301,153 @@ internal fun ResultButton(label: String, mint: Boolean, modifier: Modifier = Mod
 }
 
 @Composable
+internal fun ResultChangeSummaryCard(data: ResultPresentation) {
+    val hasRecords = data.records.isNotEmpty()
+    val delta = data.sessionDelta
+    val hasGoals = data.nextGoals.isNotEmpty()
+    if (!hasRecords && delta == null && !hasGoals) return
+    val large = veryLargeText()
+    val cardSurface = if (KTheme.palette.isDark) {
+        Modifier.clip(KShape.Panel).background(if (hasRecords) KColors.AccentCard else KColors.Surface)
+    } else {
+        Modifier.kPanel(KShape.Panel)
+    }
+    Column(
+        Modifier.fillMaxWidth().padding(bottom = 14.dp).then(cardSurface)
+            .padding(horizontal = 14.dp, vertical = 13.dp)
+            .testTag("resultChangeSummary"),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (hasRecords) {
+            Column(Modifier.fillMaxWidth().testTag("resultChangePrSection"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val heading = if (data.records.size == 1) stringResource(R.string.result_pr)
+                else countLabel(R.plurals.result_pr_count, data.records.size, data.records.size)
+                Box(
+                    Modifier.clip(RoundedCornerShape(6.dp)).background(KColors.AccentFill)
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                ) {
+                    Text(heading, color = KColors.OnAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+                data.records.forEach { record ->
+                    if (large) {
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(record.name, color = KColors.Bone, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Text(record.headline, color = KColors.Accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            if (record.detail.isNotEmpty()) Text(record.detail, color = KColors.ResultMuted, fontSize = 11.sp)
+                        }
+                    } else {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                record.name, color = KColors.Bone, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f).padding(end = 10.dp),
+                            )
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(record.headline, color = KColors.Accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                if (record.detail.isNotEmpty()) {
+                                    Text(record.detail, color = KColors.ResultMuted, fontSize = 11.sp, maxLines = 2)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (delta != null) {
+            if (hasRecords) HorizontalDivider(color = KColors.ResultHair)
+            Column(Modifier.fillMaxWidth().testTag("resultChangeDeltaSection"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(R.string.result_since_last), color = KColors.ResultMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                val tone: (Int) -> Color = { dir ->
+                    when (dir) {
+                        1 -> KColors.Accent
+                        -1 -> KColors.Bone
+                        else -> KColors.ResultMuted
+                    }
+                }
+                val volumeBlock: @Composable (Modifier) -> Unit = { mod ->
+                    Column(mod) {
+                        Text(stringResource(R.string.stats_volume), color = KColors.ResultMuted, fontSize = 11.sp)
+                        Text(
+                            androidx.compose.ui.text.buildAnnotatedString {
+                                append(delta.volumeDelta.orEmpty())
+                                delta.volumePercent?.let { pct ->
+                                    pushStyle(androidx.compose.ui.text.SpanStyle(
+                                        fontSize = 12.sp,
+                                        color = if (delta.volumeDirection == 1) KColors.Accent else KColors.ResultMuted,
+                                        fontWeight = FontWeight.Medium,
+                                    ))
+                                    append(" $pct")
+                                    pop()
+                                }
+                            },
+                            color = tone(delta.volumeDirection),
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 2,
+                        )
+                    }
+                }
+                val repsBlock: @Composable (Modifier) -> Unit = { mod ->
+                    Column(mod) {
+                        Text(stringResource(R.string.keypad_reps), color = KColors.ResultMuted, fontSize = 11.sp)
+                        Text(
+                            delta.repsDelta.orEmpty(),
+                            color = tone(delta.repsDirection),
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 2,
+                        )
+                    }
+                }
+                if (large) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (delta.volumeDelta != null) volumeBlock(Modifier.fillMaxWidth())
+                        if (delta.repsDelta != null) repsBlock(Modifier.fillMaxWidth())
+                    }
+                } else {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (delta.volumeDelta != null) volumeBlock(Modifier.weight(1.25f))
+                        if (delta.repsDelta != null) repsBlock(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+        if (hasGoals) {
+            if (hasRecords || delta != null) HorizontalDivider(color = KColors.ResultHair)
+            Column(Modifier.fillMaxWidth().testTag("resultChangeNextSection"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(R.string.settings_next_target), color = KColors.ResultMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                data.nextGoals.forEach { goal ->
+                    if (large) {
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(goal.name, color = KColors.Bone, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(goal.target, color = KColors.Bone, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                goal.delta?.let { d -> Text(d, color = KColors.Accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+                            }
+                        }
+                    } else {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                goal.name, color = KColors.Bone, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f).padding(end = 10.dp),
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(goal.target, color = KColors.Bone, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                goal.delta?.let { d -> Text(d, color = KColors.Accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 internal fun MuscleProgressCard(data: ResultPresentation) {
     Column(Modifier.padding(top = 8.dp, bottom = 4.dp).fillMaxWidth()
-        .then(if (KTheme.palette.isDark) Modifier.clip(RoundedCornerShape(10.dp)).background(KColors.AccentCard) else Modifier.kPanel(KShape.Panel)).padding(13.dp, 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        .then(if (KTheme.palette.isDark) Modifier.clip(RoundedCornerShape(10.dp)).background(KColors.AccentCard) else Modifier.kPanel(KShape.Panel)).padding(13.dp, 11.dp).testTag("muscleProgressCard"), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         data.muscleLines.forEach { line ->
             Text(line, color = ResultMint, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
@@ -311,7 +456,7 @@ internal fun MuscleProgressCard(data: ResultPresentation) {
 
 @Composable
 internal fun ResultHeadlineStats(data: ResultPresentation) {
-    Row(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 14.dp).testTag("resultHeadlineStats")) {
         listOf(Triple("${data.minutes}", stringResource(R.string.unit_min_short), stringResource(R.string.result_duration)), Triple(data.volume, "kg", stringResource(R.string.stats_total_volume)), Triple("${data.setCount}", "", stringResource(R.string.result_sets))).forEachIndexed { i, (value, unit, label) ->
             Column(Modifier.weight(if (i == 1) 1.4f else 1f)) {
                 Text(androidx.compose.ui.text.buildAnnotatedString {
@@ -471,7 +616,20 @@ internal fun ExerciseResultCard(exercise: ResultExercise, export: Boolean = fals
                     )
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(exercise.name, color = ResultBone, fontSize = (if (export) 14 else 15).sp, fontWeight = FontWeight.Medium)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(exercise.name, color = ResultBone, fontSize = (if (export) 14 else 15).sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f, fill = false))
+                        if (!export && exercise.sets.any { it.record }) {
+                            Box(
+                                Modifier.clip(RoundedCornerShape(5.dp)).background(KColors.RecordToday)
+                                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                            ) {
+                                Text(
+                                    stringResource(R.string.result_pr_mark).trim(),
+                                    color = KColors.Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                                )
+                            }
+                        }
+                    }
                     if (!export) Text(countLabel(R.plurals.result_exercise_best, exercise.sets.size, exercise.sets.size, exercise.best), color = ResultMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
                     if (stacked) Box(Modifier.padding(top = 3.dp)) { change(Alignment.Start) }
                 }

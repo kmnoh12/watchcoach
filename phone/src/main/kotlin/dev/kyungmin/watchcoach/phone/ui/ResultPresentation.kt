@@ -19,6 +19,232 @@ internal data class ResultSet(val number: Int, val today: String, val previous: 
 internal data class ResultTempo(val average: String, val trend: Int?, val change: String?)
 internal data class ResultExercise(val name: String, val best: String, val delta: String, val direction: Int?, val sets: List<ResultSet>, val tempo: ResultTempo? = null, val growth: String? = null, val exerciseId: String = "",
     val otherRoutine: Boolean = false, val changed: Boolean = false)
+internal data class ResultRecord(val exerciseId: String, val name: String, val tier: RecordTier, val headline: String, val detail: String)
+internal data class ResultSessionDelta(
+    val volumeDelta: String?,
+    val volumePercent: String?,
+    val volumeDirection: Int,
+    val repsDelta: String?,
+    val repsDirection: Int,
+)
+internal data class ResultNextGoal(
+    val exerciseId: String,
+    val name: String,
+    val target: String,
+    val delta: String?,
+    val steppedUp: Boolean,
+)
+
+/** Only rows where sets or strength intensity actually increased belong on the result screen's growth card. */
+internal fun MuscleProgressRow.hasGrowth(): Boolean =
+    (previousSets != null && sets > previousSets + 1e-6) ||
+        (intensityPercent != null && intensityPercent >= 0.05)
+
+internal fun resultRecords(
+    context: Context,
+    hits: List<Pair<String, RecordHit>>,
+    pounds: Boolean,
+    poundExercises: Set<String> = emptySet(),
+): List<ResultRecord> {
+    val locale = LocaleFormat.activeLocale(context)
+    return hits.map { (rawName, hit) ->
+        val name = DisplayLabels.exerciseName(context, hit.exerciseId, rawName)
+        val useLb = if (poundExercises.isEmpty()) pounds else hit.exerciseId in poundExercises
+        val ui = RecordPresentation.record(context, name, hit, useLb)
+        val detail = if (hit.kind == RecordKind.HEAVIEST_WEIGHT && hit.value < hit.previous) {
+            val unit = if (useLb) POUNDS_PER_KG else 1.0
+            val suffix = if (useLb) "lb" else "kg"
+            val prevText = LocaleFormat.formatDecimal(hit.previous * unit, locale)
+            val diffText = LocaleFormat.formatDecimal((hit.previous - hit.value) * unit, locale)
+            "${context.getString(R.string.result_previous)} $prevText$suffix · −$diffText$suffix"
+        } else ui.detail
+        ResultRecord(hit.exerciseId, name, ui.tier, ui.headline, detail)
+    }.sortedBy { it.tier.ordinal }
+}
+
+internal fun resultSessionDelta(
+    context: Context,
+    current: WorkoutSnapshot,
+    comparisons: List<WorkoutConditionComparison>,
+    locale: Locale = LocaleFormat.activeLocale(context),
+): ResultSessionDelta? {
+    val compared = comparisons.filter { it.previous != null }
+    if (compared.isEmpty()) return null
+    val holdConditions = current.plannedSets
+        .filter { it.completed && it.setType == "NORMAL" && it.exerciseKind == ExerciseKind.HOLD }
+        .map(WorkoutCondition::of)
+        .toSet()
+    val volumeCompared = compared.filter { it.current.volumeKgReps != null && it.previous?.volumeKgReps != null }
+    var volumeDelta: String? = null
+    var volumePercent: String? = null
+    var volumeDirection = 0
+    if (volumeCompared.isNotEmpty()) {
+        val prevVol = volumeCompared.sumOf { it.previous!!.volumeKgReps!! }
+        val currVol = volumeCompared.sumOf { it.current.volumeKgReps!! }
+        val diffKg = currVol - prevVol
+        volumeDirection = when {
+            diffKg >= 0.05 -> 1
+            diffKg <= -0.05 -> -1
+            else -> 0
+        }
+        volumeDelta = if (volumeDirection == 0) context.getString(R.string.result_unchanged)
+        else (if (volumeDirection > 0) "+" else "−") + resultNumber(kotlin.math.abs(diffKg), locale) + "kg"
+        if (volumeDirection != 0 && prevVol > 0.0) {
+            val pct = (diffKg / prevVol * 100.0).takeIf { it.isFinite() }
+            if (pct != null && kotlin.math.abs(pct) >= 0.05) {
+                volumePercent = "%+.1f%%".format(locale, pct)
+            }
+        }
+    }
+    val repsCompared = compared.filter {
+        it.condition !in holdConditions &&
+            it.current.reps != null &&
+            it.previous?.reps != null &&
+            (it.current.reps!! > 0L || it.previous!!.reps!! > 0L)
+    }
+    var repsDelta: String? = null
+    var repsDirection = 0
+    if (repsCompared.isNotEmpty()) {
+        val prevReps = repsCompared.sumOf { it.previous!!.reps!! }
+        val currReps = repsCompared.sumOf { it.current.reps!! }
+        val diffReps = currReps - prevReps
+        repsDirection = diffReps.compareTo(0L)
+        repsDelta = when {
+            diffReps == 0L -> context.getString(R.string.result_unchanged)
+            diffReps > 0L -> "+$diffReps${context.getString(R.string.unit_reps_short)}"
+            else -> "−${-diffReps}${context.getString(R.string.unit_reps_short)}"
+        }
+    }
+    if (volumeDelta == null && repsDelta == null) return null
+    return ResultSessionDelta(volumeDelta, volumePercent, volumeDirection, repsDelta, repsDirection)
+}
+
+internal fun resultNextGoals(
+    context: Context,
+    current: WorkoutSnapshot,
+    currentLogs: List<ExerciseLog>,
+    earlierHistory: List<ExerciseLog>,
+    settings: ProgressionSettings,
+    catalog: Map<String, ExerciseDefinition>,
+    locale: Locale = LocaleFormat.activeLocale(context),
+): List<ResultNextGoal> {
+    if (!settings.enabled) return emptyList()
+    val incrementStore = ProgressionIncrementStore(context)
+    val engine = ProgressionEngine()
+    val logsByIndex = currentLogs.associateBy { it.exerciseIndex }
+
+    fun formatTarget(weightKg: Double?, reps: Int, load: ProgressionLoad): String =
+        if (weightKg == null || (load == ProgressionLoad.BODYWEIGHT && weightKg == 0.0)) {
+            context.getString(R.string.unit_reps_format, reps)
+        } else {
+            context.getString(R.string.result_weight_reps, resultNumber(weightKg, locale), reps.toString())
+        }
+
+    val candidates = current.plannedSets.filter { it.completed }
+        .groupBy { it.exerciseIndex }
+        .values
+        .mapNotNull { group ->
+            val sets = group.sortedBy { it.setIndex }
+            val first = sets.first()
+            val def = catalog[first.exerciseId]
+            val name = DisplayLabels.exerciseName(context, first.exerciseId, first.exerciseName.ifBlank { first.exerciseId })
+            if (first.exerciseKind == ExerciseKind.HOLD) {
+                val work = sets.filter { it.setType != "WARMUP" }
+                if (work.isEmpty()) return@mapNotNull null
+                val currentTarget = work.mapNotNull { it.targetDurationSeconds ?: it.durationSeconds }.maxOrNull() ?: 30
+                val logged = work.map {
+                    LoggedSet(
+                        it.weightKg, 0, isWarmup = false, completed = it.completed, repsEntered = true,
+                        durationSeconds = it.durationSeconds, targetDurationSeconds = it.targetDurationSeconds ?: currentTarget,
+                    )
+                }
+                val nextSec = HoldExercise.nextTarget(logged, currentTarget)
+                val steppedUp = nextSec > currentTarget
+                val delta = if (steppedUp) "+${nextSec - currentTarget}${context.getString(R.string.unit_sec_short)}" else null
+                return@mapNotNull ResultNextGoal(
+                    first.exerciseId, name, context.getString(R.string.result_value_seconds, nextSec.toString()),
+                    delta, steppedUp,
+                )
+            }
+            val currentLog = logsByIndex[first.exerciseIndex] ?: return@mapNotNull null
+            val equipment = first.equipment.ifBlank { def?.equipment.orEmpty() }
+            val pattern = first.pattern.ifBlank { def?.pattern.orEmpty() }
+            val defaultUpper = ProgressionDefaults.upper(pattern) ?: return@mapNotNull null
+            val load = progressionLoad(
+                first.exerciseId, first.exerciseName.ifBlank { def?.name.orEmpty() },
+                pattern, equipment, sets.map { it.weightKg },
+            )
+            val allSetsForExercise = current.plannedSets.filter { it.exerciseIndex == first.exerciseIndex }.sortedBy { it.setIndex }
+            val planSets = currentLog.sets.mapIndexed { i, s ->
+                val targetReps = s.targetReps?.takeIf { it > 0 } ?: s.reps.takeIf { it > 0 } ?: defaultUpper
+                val upper = maxOf(s.upperReps ?: 0, defaultUpper, targetReps)
+                val pos = s.positionKey.ifEmpty {
+                    val raw = allSetsForExercise.getOrNull(i)
+                    "${raw?.setId ?: i}:${if (s.isWarmup) "WARMUP" else "NORMAL"}:${raw?.gripType.orEmpty()}"
+                }
+                ProgressionSetTarget(pos, s.weightKg, targetReps, s.isWarmup, upper)
+            }
+            val normalizedCurrent = currentLog.copy(
+                equipment = equipment,
+                sets = currentLog.sets.zip(planSets).map { (s, p) ->
+                    s.copy(
+                        positionKey = p.positionKey,
+                        targetReps = s.targetReps?.takeIf { it > 0 } ?: p.targetReps,
+                        upperReps = s.upperReps ?: p.upperReps,
+                    )
+                },
+            )
+            val ownHistory = earlierHistory
+                .filter { it.exerciseId == first.exerciseId }
+                .map { log ->
+                    val normEquip = log.equipment.ifBlank { def?.equipment.orEmpty() }
+                    if (normEquip == log.equipment) log else log.copy(equipment = normEquip)
+                }
+                .filter { it.equipment == equipment } + normalizedCurrent
+            val increment = incrementStore.candidate(
+                first.exerciseId, equipment, ownHistory.flatMap { it.sets }.mapNotNull { it.weightKg },
+            ).getOrDefault(ProgressionDefaults.increment(equipment))
+            val plan = ProgressionPlan(
+                ProgressionKey(current.routineId, first.exerciseId, first.exerciseIndex, equipment),
+                planSets, pattern, load,
+            )
+            val next = engine.nextTargets(plan, ownHistory, settings, increment) ?: return@mapNotNull null
+            val workPairs = planSets.zip(next).filter { !it.first.isWarmup }
+            if (workPairs.isEmpty()) return@mapNotNull null
+            val assisted = AssistedExercise.isAssisted(load)
+            val weightChanged = workPairs.filter { (old, nxt) -> old.weightKg != nxt.weightKg }
+                .maxByOrNull { (_, nxt) -> if (assisted) -(nxt.weightKg ?: Double.MAX_VALUE) else nxt.weightKg ?: -1.0 }
+            if (weightChanged != null) {
+                val (old, nxt) = weightChanged
+                val diffKg = if (old.weightKg != null && nxt.weightKg != null) nxt.weightKg!! - old.weightKg!! else null
+                val delta = diffKg?.takeIf { kotlin.math.abs(it) >= 0.05 }?.let {
+                    (if (it > 0) "+" else "−") + resultNumber(kotlin.math.abs(it), locale) + "kg"
+                }
+                return@mapNotNull ResultNextGoal(
+                    first.exerciseId, name, formatTarget(nxt.weightKg, nxt.targetReps, load), delta, steppedUp = true,
+                )
+            }
+            val repsChanged = workPairs.firstOrNull { (old, nxt) -> nxt.targetReps > old.targetReps }
+            if (repsChanged != null) {
+                val (old, nxt) = repsChanged
+                val diffReps = nxt.targetReps - old.targetReps
+                return@mapNotNull ResultNextGoal(
+                    first.exerciseId, name, formatTarget(nxt.weightKg, nxt.targetReps, load),
+                    "+$diffReps${context.getString(R.string.unit_reps_short)}", steppedUp = true,
+                )
+            }
+            val holdTarget = workPairs.map { it.second }
+                .maxWithOrNull(compareBy<ProgressionSetTarget> {
+                    if (assisted) -(it.weightKg ?: Double.MAX_VALUE) else it.weightKg ?: -1.0
+                }.thenBy { it.targetReps }) ?: return@mapNotNull null
+            ResultNextGoal(
+                first.exerciseId, name, formatTarget(holdTarget.weightKg, holdTarget.targetReps, load),
+                delta = null, steppedUp = false,
+            )
+        }
+    val stepped = candidates.filter { it.steppedUp }
+    return (if (stepped.isNotEmpty()) stepped else candidates).take(3)
+}
 
 /** Wrist-observed repetition times only; the 8% steadiness band matches the in-workout set remarks. */
 internal fun resultTempo(context: Context, metrics: List<ObservedMotionMetrics>): ResultTempo? {
@@ -68,7 +294,10 @@ internal data class ResultPresentation(val title: String, val date: String, val 
     val muscleLines: List<String> = emptyList(),
     val shortDate: String = date.substringAfter("년 "),
     /** How strongly each muscle is painted on the body (0..1). */
-    val muscleLevels: Map<String, Double> = emptyMap()) {
+    val muscleLevels: Map<String, Double> = emptyMap(),
+    val records: List<ResultRecord> = emptyList(),
+    val sessionDelta: ResultSessionDelta? = null,
+    val nextGoals: List<ResultNextGoal> = emptyList()) {
     val setCount get() = exercises.sumOf { it.sets.size }
 }
 
@@ -81,7 +310,12 @@ internal fun loadResultPresentation(context: Context, sessionId: String): Result
     val current = evidence.snapshot
     val records = all.map { it.snapshot }
     val comparisons = WorkoutComparison.compare(current, records)
-    val hits = store.recordHits(sessionId).map { it.second }
+    val rawHits = store.recordHits(sessionId)
+    val hits = rawHits.map { it.second }
+    val pounds = store.usePounds(sessionId)
+    val poundExercises = runCatching { WorkoutUnitStore(context).poundExercises(sessionId) }.getOrDefault(emptySet())
+    val recordItems = resultRecords(context, rawHits, pounds, poundExercises)
+    val sessionDelta = resultSessionDelta(context, current, comparisons, locale)
     fun value(s: PlannedSetSnapshot): String = if (s.exerciseKind == ExerciseKind.HOLD)
         context.getString(R.string.result_value_seconds, s.durationSeconds?.toString() ?: "—") else
         context.getString(R.string.result_weight_reps, s.weightKg?.let { resultNumber(it, locale) } ?: "—", s.performedReps?.toString() ?: "—")
@@ -173,12 +407,24 @@ internal fun loadResultPresentation(context: Context, sessionId: String): Result
     val catalog = WorkoutData.catalog.associateBy { it.id }
     val progress = muscleProgress(current, records, catalog,
         frozenWeightOf = { wearing.frozenBodyProfile(it, null).getOrNull()?.weightKg })
-    val muscleLines = progress.map { it.summaryLine(context) }
+    val muscleLines = progress.filter { it.hasGrowth() }.map { it.summaryLine(context) }
+    val progressionSettings = ProgressionSettingsStore(context).load().getOrDefault(ProgressionSettings())
+    val nextGoals = if (progressionSettings.enabled) {
+        val currentDay = evidence.epochDay ?: date.toLocalDate().toEpochDay()
+        val currentLogs = ProgressionPlanStore(context).logs(current, currentDay, analyses)
+        val earlierHistory = store.historyForRecords().all.filter {
+            it.sessionId != current.sessionId && (it.startedAtMs == 0L || it.startedAtMs < current.startedAtMs)
+        }
+        resultNextGoals(context, current, currentLogs, earlierHistory, progressionSettings, catalog, locale)
+    } else emptyList()
     return ResultPresentation(DisplayLabels.title(context, evidence.title), LocaleFormat.formatFullDateTime(date, locale),
         date.format(DateTimeFormatter.ofPattern("MM.dd EEE", locale)).uppercase(locale), evidence.minutes,
         finishedVolume(current).totalKg.let { volumeText(it ?: 0.0, it != null, locale) }, exercises,
         context.getString(R.string.result_vitals, heart.average?.toInt()?.toString() ?: "—", heart.maximum?.toString() ?: "—", kcal?.let { context.getString(R.string.result_approx_kcal, it) } ?: "—kcal"), hits.size,
         heart.average?.toInt()?.toString() ?: "—", heart.maximum?.toString() ?: "—", kcal?.toString() ?: "—", heart.points.map { it.receivedAtMs to it.bpm }, muscleLines,
         shortDate = LocaleFormat.formatShortDateTime(date, locale),
-        muscleLevels = muscleLevels(current, catalog))
+        muscleLevels = muscleLevels(current, catalog),
+        records = recordItems,
+        sessionDelta = sessionDelta,
+        nextGoals = nextGoals)
 }
