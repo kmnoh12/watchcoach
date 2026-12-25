@@ -314,8 +314,11 @@ internal object CameraBodyweightGuidance {
                 when (mode) {
                     CameraBodyweightMode.PUSH_UP ->
                         lab("어깨·팔꿈치·손목·골반이 잘 보이게 맞춰 주세요", "Keep shoulders, elbows, wrists and hips visible")
-                    CameraBodyweightMode.SQUAT ->
+                    CameraBodyweightMode.SQUAT,
+                    CameraBodyweightMode.LUNGE ->
                         lab("머리부터 발목까지 전신이 잘 보이게 맞춰 주세요", "Keep your full body from head to ankles visible")
+                    CameraBodyweightMode.CRUNCH ->
+                        lab("어깨·골반·무릎이 옆에서 잘 보이게 맞춰 주세요", "Keep shoulders, hips and knees visible from the side")
                     null ->
                         lab("전신이 잘 보이게 맞춰 주세요", "Keep your full body visible")
                 }
@@ -325,6 +328,10 @@ internal object CameraBodyweightGuidance {
                         lab("팔을 편 푸시업 시작 자세를 잡아 주세요", "Take the push-up top start position")
                     CameraBodyweightMode.SQUAT ->
                         lab("바르게 선 스쿼트 시작 자세를 잡아 주세요", "Stand tall in the squat start position")
+                    CameraBodyweightMode.LUNGE ->
+                        lab("바르게 선 런지 시작 자세를 잡아 주세요", "Stand tall in the lunge start position")
+                    CameraBodyweightMode.CRUNCH ->
+                        lab("무릎을 세우고 누운 시작 자세를 잡아 주세요", "Lie down with knees bent to start")
                     null ->
                         lab("시작 자세를 잡아 주세요", "Take the start position")
                 }
@@ -353,8 +360,11 @@ internal object CameraBodyweightGuidance {
     fun angleTipFor(mode: CameraBodyweightMode?): String = when (mode) {
         CameraBodyweightMode.PUSH_UP ->
             lab("옆모습(90°) 또는 45° 각도로 바닥에 세워 두면 가장 정확합니다", "Side (90°) or 45° angle works best for push-ups")
-        CameraBodyweightMode.SQUAT ->
+        CameraBodyweightMode.SQUAT,
+        CameraBodyweightMode.LUNGE ->
             lab("옆모습(90°) 또는 45° 각도로 전신이 보이게 세워 두세요", "Place phone at a side (90°) or 45° angle showing full body")
+        CameraBodyweightMode.CRUNCH ->
+            lab("옆모습(90°) 또는 45° 각도로 매트 전체가 보이게 세워 두세요", "Place phone at a side (90°) or 45° angle showing the mat")
         null ->
             lab("이 운동은 아직 카메라 자동 측정(베타)을 지원하지 않습니다", "Camera auto count (beta) is not supported for this exercise yet")
     }
