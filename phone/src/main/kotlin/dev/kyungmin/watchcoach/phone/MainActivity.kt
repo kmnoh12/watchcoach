@@ -4154,7 +4154,9 @@ class MainActivity : ComponentActivity() {
         column.addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         actions?.let { column.addView(it) }
         // Room under the content for the floating bar, which is drawn by the app-level tab bar view.
-        if (selected != RootTab.STATS) column.addView(View(this), matchParams(86))
+        // The bar is 80dp tall but its pill starts 12dp below the top, so home reserves only up to the pill (68dp);
+        // the home buttons' own 12dp bottom padding then leaves the gap. Other tabs keep 86dp.
+        if (selected != RootTab.STATS) column.addView(View(this), matchParams(if (selected == RootTab.HOME) 68 else 86))
         root.addView(column, FrameLayout.LayoutParams(-1, -1))
         navSelected.intValue = selected.ordinal
         navVisible.value = true
