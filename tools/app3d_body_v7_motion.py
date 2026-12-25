@@ -85,13 +85,14 @@ def cable_crunch_rope_clear(rig, c, acts, P, S, info):
 
 
 def hip_foot_bracket_clear(rig, c, acts, P, S, info):
-    """shift each hip abductor/adductor foot bracket 3.5 cm inward along its own footplate so it clears the inner ankle"""
-    named = c.named()
-    for name, dx in (("foot_bracket", .035), ("foot_bracket.001", -.035)):
-        recs = [i for i, n in named.items() if n == name]
-        objs = [i for i, (o, _, _) in enumerate(c.objs) if o["name"] == name]
+    """shift each hip abductor/adductor foot bracket inward 2.2 cm and widen both feet 3.2 cm on their footplates"""
+    for name, dx in (("foot_bracket", .022), ("foot_bracket.001", -.022)):
+        recs = c.pick(name)
+        objs = c.objects(name)
         if recs or objs:
             c.rigid(recs, objs, np.eye(3), np.array([dx, 0., 0.]))
+    for s, dx in (("l", .032), ("r", -.032)):
+        leg_to(rig, S, s, joint(rig, S, "foot_" + s) + np.array([dx, 0., 0.]))
     return P, S, info
 
 
@@ -626,9 +627,9 @@ def bench_rear_foot(rig, c, acts, P, S, info):
 
 
 def dumbbells_clear_of_thighs(rig, c, acts, P, S, info):
-    """both hands pass a little further out; the front plates ran into the thighs at the start"""
+    """both hands pass further out so the inner dumbbell heads stay clear of the V7 thighs"""
     out = nrm(joint(rig, S, "upperarm_l") - joint(rig, S, "upperarm_r"))
-    step = {s: out * (.03 if s == "l" else -.03) for s in "lr"}
+    step = {s: out * (.055 if s == "l" else -.055) for s in "lr"}
     for s in "lr":
         place_arm(rig, S, info, s, wrist=joint(rig, S, "hand_" + s) + step[s])
     carry(c, acts, step)
@@ -698,8 +699,10 @@ def handle_faces_pulley(rig, c, acts, P, S, info):
     cables = [i for i in of("cable") if len(c.recs[i]["pos"]) > 1]
     bar = ends_over_time(c, grip[0])
     G = bar.mean(1)
-    # Pick the moving cable segment whose moving end is closest to the handle grip (for multi-segment cables like pallof).
-    cable_i = min(cables, key=lambda i: min(np.linalg.norm(ends_over_time(c, i)[0, j] - G[0]) for j in (0, 1)))
+    # Pick all moving cable records whose moving end meets the handle grip (some clips store duplicate sheaths).
+    cdist = {i: min(np.linalg.norm(ends_over_time(c, i)[0, j] - G[0]) for j in (0, 1)) for i in cables}
+    cable_i = min(cables, key=cdist.get)
+    out_cables = [i for i in cables if cdist[i] <= cdist[cable_i] + .02]
     run = ends_over_time(c, cable_i)
     k = int(np.ptp(run[:, 1], 0).sum() > np.ptp(run[:, 0], 0).sum())          # the end that moves is on the handle
     pulley, ring = run[0, 1 - k], run[:, k]
@@ -713,8 +716,9 @@ def handle_faces_pulley(rig, c, acts, P, S, info):
     moving = [i for i, (o, _, M) in enumerate(c.objs) if len(M) > 1 and o["name"].split(".")[0] in parts]
     c.rigid([*grip, *links, *eye, *car], moving, R, t)
     end = np.einsum("fij,fj->fi", R, ring) + t
-    c.hold(cable_i)
-    c.aim(cable_i, end, near=pulley)
+    for ci in out_cables:
+        c.hold(ci)
+        c.aim(ci, end, near=pulley)
     try:
         stack_follows(c, np.linalg.norm(end - pulley, axis=1))
     except AssertionError:
@@ -1115,6 +1119,99 @@ def feet_clear_crossfoot(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def pallof_align_and_face(dx=-1.15):
+    """align the Pallof press stance with the pulley so the cable pulls perpendicular in front of the chest, clearing arm and torso"""
+    def fix(rig, c, acts, P, S, info):
+        d = np.array([dx, 0., 0.])
+        S[:, :, 0, 3] += dx
+        for s in "lr":
+            info[s]["elbow"][:, 0] += dx
+        # Tuck the left elbow slightly down so the left forearm passes cleanly below the stirrup links while holding the grip.
+        sh_l, wr_l, el_l = joint(rig, S, "upperarm_l"), joint(rig, S, "hand_l"), info["l"]["elbow"]
+        ax_l = nrm(wr_l - sh_l)
+        v_l = nrm(el_l - sh_l - ax_l * ((el_l - sh_l) * ax_l).sum(1)[:, None])
+        sign_l = -1. if np.cross(ax_l, v_l)[:, 2].mean() >= 0 else 1.
+        place_arm(rig, S, info, "l", wrist=wr_l + np.array([0., -.022, -.028]), turn=np.full(len(S), sign_l * np.radians(24.)))
+        named = c.named()
+        of = lambda name: [i for i, n in named.items() if n.split(".")[0] == name]
+        grip, links, eye, car = of("grip"), of("handle_link"), of("handle_eye_bar"), of("carabiner")
+        cables = [i for i in of("cable") if len(c.recs[i]["pos"]) > 1]
+        bar0 = ends_over_time(c, grip[0])
+        G0 = bar0.mean(1)
+        cdist = {i: min(np.linalg.norm(ends_over_time(c, i)[0, j] - G0[0]) for j in (0, 1)) for i in cables}
+        cable_i = min(cables, key=cdist.get)
+        out_cables = [i for i in cables if cdist[i] <= cdist[cable_i] + .02]
+        run = ends_over_time(c, cable_i)
+        k = int(np.ptp(run[:, 1], 0).sum() > np.ptp(run[:, 0], 0).sum())
+        pulley, ring0 = run[0, 1 - k], run[:, k]
+        G = G0 + d
+        ax = nrm(bar0[:, 1] - bar0[:, 0])
+        flat = lambda v: nrm(v - ax * (v * ax).sum(1)[:, None])
+        old, new = flat(ring0 - G0), flat(pulley - G)
+        turn = np.unwrap(np.arctan2((ax * np.cross(old, new)).sum(1), (old * new).sum(1)))
+        R = rodrigues(ax * turn[:, None])
+        t = G - np.einsum("fij,fj->fi", R, G0)
+        parts = ("grip", "handle_link", "handle_eye_bar", "carabiner")
+        moving = [i for i, (o, _, M) in enumerate(c.objs) if len(M) > 1 and o["name"].split(".")[0] in parts]
+        c.rigid([*grip, *links, *eye, *car], moving, R, t)
+        end = np.einsum("fij,fj->fi", R, ring0) + t
+        for ci in out_cables:
+            c.hold(ci)
+            c.aim(ci, end, near=pulley)
+        try:
+            stack_follows(c, np.linalg.norm(end - pulley, axis=1))
+        except AssertionError:
+            pass
+        return P, S, info
+    return fix
+
+
+def zercher_barbell_clear(rig, c, acts, P, S, info):
+    """seat the Zercher barbell cleanly on the front of the elbow crook and clear of the thighs at the bottom"""
+    step = S[:, rig.ni["spine_03"], :3, :3] @ np.array([0., -.062, .072])
+    at = np.stack([np.interp(c.acts, acts, step[:, k]) for k in range(3)], 1)
+    moving = [i for i, r in enumerate(c.recs) if len(r["pos"]) > 1]
+    mobjs = [i for i, x in enumerate(c.objs) if len(x[2]) > 1]
+    c.rigid(moving, mobjs, np.eye(3), at)
+    return P, S, info
+
+
+def barbell_clear_front(dy=-.042, dz=.042):
+    """shift a front-racked barbell forward/up onto the anterior delts while wrists stay tucked underneath so shaft clears torso, delts, and forearms"""
+    def fix(rig, c, acts, P, S, info):
+        step = S[:, rig.ni["spine_03"], :3, :3] @ np.array([0., dy, dz])
+        at = np.stack([np.interp(c.acts, acts, step[:, k]) for k in range(3)], 1)
+        moving = [i for i, r in enumerate(c.recs) if len(r["pos"]) > 1]
+        mobjs = [i for i, x in enumerate(c.objs) if len(x[2]) > 1]
+        c.rigid(moving, mobjs, np.eye(3), at)
+        return P, S, info
+    return fix
+
+
+def upright_row_db_clear(rig, c, acts, P, S, info):
+    """raise both elbows slightly along the shoulder-wrist axis and shift dumbbells slightly forward so outer hex heads clear the forearms"""
+    for s in "lr":
+        sh = joint(rig, S, "upperarm_" + s)
+        wr = joint(rig, S, "hand_" + s)
+        el = info[s]["elbow"]
+        ax = nrm(wr - sh)
+        # Positive turn raises the elbow (+Z) for whichever side we're on
+        v = nrm(el - sh - ax * ((el - sh) * ax).sum(1)[:, None])
+        w = np.cross(ax, v)
+        sign = 1. if w[:, 2].mean() >= 0 else -1.
+        place_arm(rig, S, info, s, turn=np.full(len(S), sign * np.radians(22.)))
+    return P, S, info
+
+
+def leg_press_calf_clear(rig, c, acts, P, S, info):
+    """lift both feet along the 45-degree sled plate normal so the balls of the feet rest flush on top of the plate and ribs"""
+    n = nrm(np.array([0., 1., -1.]))
+    step = .020 * n
+    for s in "lr":
+        leg_to(rig, S, s, joint(rig, S, "foot_" + s) + step)
+    return P, S, info
+
+
 MOTIONS = {
     "pec_deck~m=reverse_single": hand_on_upright_grip,
     "cable_tower~h=low~g=d~p=bayesian": handle_faces_pulley,
@@ -1177,5 +1274,9 @@ MOTIONS = {
     "hip_abductor": hip_foot_bracket_clear,
     "hip_adductor": hip_foot_bracket_clear,
     "one_arm_dumbbell_row": kneeling_foot,
-    "pallof_press_std": handle_faces_pulley,
+    "pallof_press_std": pallof_align_and_face(-1.15),
+    "zercher_squat": zercher_barbell_clear,
+    "front_squat": barbell_clear_front(-.068, .000),
+    "upright_row_dumbbell": upright_row_db_clear,
+    "leg_press_calf": leg_press_calf_clear,
 }

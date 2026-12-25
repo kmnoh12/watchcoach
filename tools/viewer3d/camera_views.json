@@ -208,10 +208,12 @@
   "lockYaw": true
  },
  "cable_overhead_extension": {
-  "yaw": 110,
-  "elev": 0,
-  "side": 1,
-  "lockYaw": true
+  "yaw": 60,
+  "elev": 36,
+  "lockYaw": true,
+  "focus": "person",
+  "zoom": 1.17,
+  "side": 1
  },
  "cable_pullover": {
   "yaw": 20,
@@ -246,10 +248,12 @@
   "lockYaw": true
  },
  "cable_upright_row": {
-  "yaw": 60,
-  "elev": 15,
-  "side": -1,
-  "lockYaw": true
+  "yaw": 25,
+  "elev": 36,
+  "lockYaw": true,
+  "focus": "person",
+  "zoom": 1.29,
+  "side": 1
  },
  "chest_dip": {
   "yaw": 70,
@@ -774,12 +778,12 @@
   "side": 1
  },
  "inverted_row": {
-  "yaw": 22,
-  "elev": 14,
+  "yaw": 135,
+  "elev": -8,
   "lockYaw": true,
   "focus": "person",
-  "zoom": 1.35,
-  "side": -1
+  "zoom": 1.4,
+  "side": 1
  },
  "jm_press": {
   "yaw": 0,
@@ -993,12 +997,12 @@
   "lockYaw": true
  },
  "machine_shrug": {
-  "yaw": 5,
-  "elev": 22,
+  "yaw": 75,
+  "elev": 42,
   "lockYaw": true,
   "focus": "person",
-  "zoom": 1.25,
-  "side": -1
+  "zoom": 1.42,
+  "side": 1
  },
  "machine_tbar_row": {
   "yaw": 155,
@@ -1049,10 +1053,12 @@
   "lockYaw": true
  },
  "one_arm_cable_lateral": {
-  "yaw": 35,
-  "elev": 5,
-  "side": -1,
-  "lockYaw": true
+  "yaw": 40,
+  "elev": 36,
+  "lockYaw": true,
+  "focus": "person",
+  "zoom": 1.42,
+  "side": 1
  },
  "one_arm_cable_row": {
   "yaw": 155,
@@ -1328,10 +1334,12 @@
   "lockYaw": true
  },
  "single_arm_cable_front_raise": {
-  "yaw": 75,
-  "elev": 15,
-  "side": 1,
-  "lockYaw": true
+  "yaw": 45,
+  "elev": 36,
+  "lockYaw": true,
+  "focus": "person",
+  "zoom": 1.26,
+  "side": 1
  },
  "single_arm_cable_overhead_extension": {
   "yaw": 135,
@@ -1555,10 +1563,12 @@
   "side": 1
  },
  "smith_seated_shoulder_press": {
-  "yaw": 28,
-  "elev": 28,
-  "side": 1,
-  "lockYaw": true
+  "yaw": 70,
+  "elev": 36,
+  "lockYaw": true,
+  "focus": "person",
+  "zoom": 1.25,
+  "side": -1
  },
  "smith_shoulder_press": {
   "yaw": 15,
@@ -1679,12 +1689,12 @@
   "side": -1
  },
  "viking_press": {
-  "yaw": 58,
-  "elev": 30,
+  "yaw": 0,
+  "elev": 38,
+  "lockYaw": true,
   "focus": "person",
-  "zoom": 1.2,
-  "side": 1,
-  "lockYaw": true
+  "zoom": 1.31,
+  "side": 1
  },
  "walking_lunge_barbell": {
   "yaw": 50,
