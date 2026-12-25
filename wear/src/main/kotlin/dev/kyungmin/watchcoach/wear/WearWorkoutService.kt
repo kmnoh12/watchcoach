@@ -13,10 +13,6 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import androidx.core.content.ContextCompat
-import com.google.android.gms.tasks.Tasks
-import com.google.android.gms.wearable.Wearable
-import com.google.android.gms.wearable.Asset
-import com.google.android.gms.wearable.PutDataMapRequest
 import dev.kyungmin.watchcoach.core.EmulatorBridgeClient
 import dev.kyungmin.watchcoach.core.SensorCaptureRecord
 import dev.kyungmin.watchcoach.core.SensorSample
@@ -30,19 +26,11 @@ import dev.kyungmin.watchcoach.core.TrackingMode
 import dev.kyungmin.watchcoach.core.WearSync
 import dev.kyungmin.watchcoach.core.WeightUnit
 import dev.kyungmin.watchcoach.core.WireCodec
-import dev.kyungmin.watchcoach.core.WatchCoachEventMarker
-import dev.kyungmin.watchcoach.core.WatchCoachEventTrace
-import dev.kyungmin.watchcoach.core.PersonalCalibrationBuilder
-import dev.kyungmin.watchcoach.core.PersonalCalibrationProfileCodec
-import kotlin.math.sqrt
 import java.io.File
-import java.util.Base64
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.PriorityBlockingQueue
-import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicLong
 import android.util.Log
 import org.json.JSONObject
 import java.util.UUID
@@ -95,7 +83,6 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private var setIndex = 0
     private var setId = ""
     private var attemptId = ""
-    private val dataCleanupInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
     private val setEndGate = dev.kyungmin.watchcoach.core.SetEndGate()
     private val postTargetGuard = dev.kyungmin.watchcoach.core.PostTargetTempoGuard()
     private var learnedRepWaitNs = 3_000_000_000L
@@ -233,7 +220,6 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private var sensorEventCount = 0
     private var uiBroadcastCount = 0
     private var liveStateCount = 0
-    private var maxObservedOutboundQueue = 0
     private var lastCaptureTimestampNs = 0L
     private val lastAccel = FloatArray(3)
     private var lastAccelerometerNs: Long? = null
@@ -267,9 +253,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private val preparationPrimeSamples = ArrayDeque<SensorSample>()
     /** How long the wrist has been held still so far (calibration countdown on the watch screen). */
     private var preparationHoldMs = 0L
-    private val capturePrefs by lazy { getSharedPreferences(CAPTURE_PREFS, MODE_PRIVATE) }
-    private val captureSendInFlight = mutableSetOf<String>()
-    private val outboundSequence = AtomicLong()
+    private val capturePrefs by lazy { getSharedPreferences(WearCaptureTransferCoordinator.CAPTURE_PREFS, MODE_PRIVATE) }
     private val outboundQueue = PriorityBlockingQueue<Runnable>()
     private val outboundExecutor = ThreadPoolExecutor(
         1,
@@ -296,12 +280,21 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         java.util.concurrent.LinkedBlockingQueue(),
         { runnable -> Thread(runnable, "watchcoach-persistence").apply { isDaemon = true } },
     )
-    private val persistenceLock = Any()
-    private val pendingPersistenceTasks = java.util.concurrent.atomic.AtomicInteger(0)
-    private val failedAsyncChunks = ArrayList<PendingChunkWrite>()
-    private var asyncRuntimeDirty = false
     @Volatile private var serviceDestroyed = false
     private val runtimePrefs by lazy { getSharedPreferences("workout-runtime", MODE_PRIVATE) }
+    private val persistence: WearPersistenceCoordinator = WearPersistenceCoordinator(
+        filesDirProvider = { filesDir },
+        runtimePrefsProvider = { runtimePrefs },
+        executorProvider = { persistenceExecutor },
+        captureRecords = captureRecords,
+        captureChunkFiles = captureChunkFiles,
+        isServiceDestroyed = { serviceDestroyed },
+        buildStateJson = { runtimeState().toString() },
+        commandRevisionProvider = { lastCommandRevision },
+        appliedCommandProvider = { lastAppliedCommand },
+        nextChunkFileProvider = { WearCaptureStorage.chunkFile(filesDir, sessionId, setId, attemptId, captureSegmentId, captureChunkIndex) },
+        onChunkIndexIncremented = { captureChunkIndex++ },
+    )
     // This lifter's return timing per exercise and counter version, so rep 1 of the next set buzzes on their beat.
     private val cueTimingPrefs by lazy { getSharedPreferences("cue-timing", MODE_PRIVATE) }
     private var savedCueTiming: String? = null
@@ -321,79 +314,36 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private var lastCommandRevision = 0L
     private val completionBackoff = DeliveryBackoff()
     private val pendingDeliveryKeys = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val outbound: WearOutboundDispatcher = WearOutboundDispatcher(
+        context = this,
+        outboundQueue = outboundQueue,
+        executorProvider = { outboundExecutor },
+        pendingDeliveryKeys = pendingDeliveryKeys,
+        emulatorBridge = emulatorBridge,
+        isEmulator = { isEmulator },
+    )
     private val completionRetry = Runnable { replayCompletion() }
-    private var holdExercise = false
-    private var holdTargetSeconds = 30
     private var holdClockValue = -1L
-    private fun holdElapsed() = if (holdClockValue < 0) -1L else
-        (if (setClockPaused) holdClockValue else System.currentTimeMillis() - holdClockValue).coerceAtLeast(0)
     private var setClockValue = -1L
-    private var setClockTotal = 1L
-    private var setClockPaused = false
-    private var setClockKey = ""
     private var setClockWarned = false
     private var setClockFinished = false
-    private fun setClockRemaining() = if (setClockValue < 0) -1L else
-        (if (setClockPaused) setClockValue else setClockValue - System.currentTimeMillis()).coerceAtLeast(0)
-    private val setClockTicker = Runnable {
-        if (setClockActive() && !setClockFinished) {
-            val left = setClockRemaining()
-            if (holdExercise) {
-                if (holdElapsed() >= holdTargetSeconds * 1_000L) {
-                    setClockFinished = true
-                    haptics.setClock()
-                    enqueueCheckpoint()
-                }
-            } else if (left == 0L || left in 1..5000 && !setClockWarned) {
-                if (left == 0L) setClockFinished = true else setClockWarned = true
-                haptics.setClock()
-                enqueueCheckpoint()
-            }
-            broadcastState(force = true)
-            scheduleSetClockTicker()
-            if (setClockFinished) expectPhone()
-        }
-    }
-
-    private fun setClockActive() = !serviceDestroyed && !paused && !setClockPaused &&
-        (running || unilateralProgress?.stage == dev.kyungmin.watchcoach.core.UnilateralStage.OTHER_SIDE_WORKING)
-
-    private fun scheduleSetClockTicker() {
-        handler.removeCallbacks(setClockTicker)
-        if (!setClockActive() || setClockFinished) return
-        val delay = when {
-            holdExercise && holdClockValue >= 0L -> holdTargetSeconds * 1_000L - holdElapsed()
-            !holdExercise && setClockValue >= 0L -> setClockRemaining() - if (setClockWarned) 0L else 5_000L
-            else -> return
-        }
-        handler.postDelayed(setClockTicker, delay.coerceAtLeast(0L))
-    }
-    private fun applySetClock(intent: Intent, type: String) {
-        if (type !in MUTATING_COMMANDS) return
-        if (!holdExercise && type == "REST" && setClockValue >= 0 && !setClockFinished && !setClockPaused && setClockRemaining() == 0L) {
-            setClockFinished = true; haptics.setClock()
-        }
-        if (!intent.hasExtra("setClockValue") && type in setOf("PAUSE", "RESUME")) {
-            if (holdExercise && holdClockValue >= 0) {
-                if (type == "PAUSE" && !setClockPaused) { holdClockValue = holdElapsed(); setClockPaused = true }
-                else if (type == "RESUME" && setClockPaused) { holdClockValue = System.currentTimeMillis() - holdClockValue; setClockPaused = false }
-            }
-            if (type == "PAUSE" && setClockValue >= 0 && !setClockPaused) {
-                setClockValue = setClockRemaining(); setClockPaused = true
-            } else if (type == "RESUME" && setClockValue >= 0 && setClockPaused) {
-                setClockValue += System.currentTimeMillis(); setClockPaused = false
-            }
-            return
-        }
-        val key = listOf(intent.getStringExtra("session"), intent.getStringExtra("setId"), intent.getStringExtra("attemptId")).joinToString(":")
-        if (key != setClockKey) { setClockKey = key; setClockWarned = false; setClockFinished = false }
-        holdExercise = intent.getBooleanExtra("holdExercise", false)
-        holdTargetSeconds = intent.getIntExtra("holdTargetSeconds", 30)
-        holdClockValue = intent.getLongExtra("holdClockValue", -1L)
-        setClockValue = intent.getLongExtra("setClockValue", -1L)
-        setClockTotal = intent.getLongExtra("setClockTotal", 1L).coerceAtLeast(1)
-        setClockPaused = intent.getBooleanExtra("setClockPaused", false)
-    }
+    private val setClockTicker: Runnable = Runnable { setClock.onTick() }
+    private val setClock: WearSetClockController = WearSetClockController(
+        handler = handler,
+        host = object : WearSetClockHost {
+            override var holdClockValue get() = this@WearWorkoutService.holdClockValue; set(v) { this@WearWorkoutService.holdClockValue = v }
+            override var setClockValue get() = this@WearWorkoutService.setClockValue; set(v) { this@WearWorkoutService.setClockValue = v }
+            override var setClockWarned get() = this@WearWorkoutService.setClockWarned; set(v) { this@WearWorkoutService.setClockWarned = v }
+            override var setClockFinished get() = this@WearWorkoutService.setClockFinished; set(v) { this@WearWorkoutService.setClockFinished = v }
+            override val setClockTicker get() = this@WearWorkoutService.setClockTicker
+            override fun isSetClockActive() = !serviceDestroyed && !paused &&
+                (running || unilateralProgress?.stage == dev.kyungmin.watchcoach.core.UnilateralStage.OTHER_SIDE_WORKING)
+            override fun onSetClockCue() = haptics.setClock()
+            override fun onSetClockCheckpoint() = enqueueCheckpoint()
+            override fun onSetClockBroadcast() = broadcastState(force = true)
+            override fun onSetClockFinished() = awayCoordinator.expectPhone()
+        },
+    )
 
     private var unilateralProgress: dev.kyungmin.watchcoach.core.UnilateralProgress? = null
     /** The set whose end this service already announced with the long pattern; the screen must not buzz over it. */
@@ -417,8 +367,22 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private val manualRetry = Runnable { replayManualSets() }
     private val workoutControls by lazy { WatchWorkoutOutbox(this) }
     private val workoutControlRetry = Runnable { replayWorkoutControls() }
-    private val captureBackoff = DeliveryBackoff()
-    private val pendingCaptureRetry = Runnable { retryPendingCaptures() }
+    private val pendingCaptureRetry: Runnable = Runnable { retryPendingCaptures() }
+    private val captureTransfer: WearCaptureTransferCoordinator = WearCaptureTransferCoordinator(
+        context = this,
+        handler = handler,
+        pendingCaptureRetry = pendingCaptureRetry,
+        capturePrefsProvider = { capturePrefs },
+        executorProvider = { captureTransferExecutor },
+        emulatorBridge = emulatorBridge,
+        isEmulator = { isEmulator },
+        isServiceDestroyed = { serviceDestroyed },
+        isPaired = { paired },
+        drainPersistence = ::drainPersistence,
+        chunkFilesProvider = { captureChunkFiles },
+        captureRecoveryErrorProvider = { captureRecoveryError },
+        onPendingDrained = { if (restartMode() == START_NOT_STICKY) stopRuntimeService() },
+    )
 
     private var startupFailed = false
     // Newest start request this instance has seen; stops are only valid against it.
@@ -447,15 +411,15 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         heartRateSensor = sensorManager.getDefaultSensor(Sensor.TYPE_HEART_RATE)
         if (isEmulator) emulatorBridge.start()
         restoreRuntime()
-        retryDataCleanup()
-        writeStorageReport()
+        captureTransfer.retryDataCleanup()
+        captureTransfer.writeStorageReport()
         startPhoneWatchdog()
         retryPendingCaptures()
         broadcastState(force = true)
         if (pendingCompletion != null || away.unanswered()) replayCompletion()
         replayManualSets()
         replayWorkoutControls()
-        expectPhone()
+        awayCoordinator.expectPhone()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -499,21 +463,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
 
     private fun handleStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val type = intent?.getStringExtra(EXTRA_COMMAND)
-        if (away.active && intent != null && type in FOLLOWS_PHONE && intent.getStringExtra("session") == sessionId) {
-            markPhoneAlive()
-            if (!away.caughtUp(sessionId, countingAway())) {
-                // The phone has everything and is at another set. One that waits here for a tap, or that nobody is doing
-                // any more, would keep it out forever: it ends as counted.
-                if (away.caughtUp(sessionId, false) && (!running ||
-                    System.currentTimeMillis() - maxOf(away.steppedAtMs, lastRepAtMs) > ABANDONED_SET_MS)) endWaitingSet()
-                // Sent before the phone knew what was done here: it would take the watch back.
-                acknowledgeCommand(intent, "WAITING_COMPLETION")
-                replayCompletion()
-                return restartMode()
-            }
-            phoneRev = 0; heldRest = null
-            if (intent.hasExtra("restRev")) mySeq = intent.getLongExtra("watchRestSeq", 0)
-        }
+        if (awayCoordinator.handleIncomingFollowsPhone(intent, type)) return restartMode()
         if (intent != null && type in setOf("REST", "SYNC") && (intent.hasExtra("restRev") || phoneRev > 0)) {
             val sameSession = intent.getStringExtra("session") == sessionId
             val rev = intent.getLongExtra("restRev", 0)
@@ -562,12 +512,12 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             if (sessionId.isNotBlank() && incoming != sessionId) {
                 val saved = runCatching {
                     completeCountedSet()
-                    closeAway()
+                    awayCoordinator.closeAway()
                     check(checkpoint())
                     if (captureSampleCount > 0) {
                         val capture = saveCapture()
                         check(captureSampleCount == 0 || capture != null) { "Previous session capture could not be saved" }
-                        capture?.let(::sendCaptureToPhone); resetCaptureBuffer(deleteChunks = true)
+                        capture?.let(captureTransfer::sendCaptureToPhone); resetCaptureBuffer(deleteChunks = true)
                     }
                     closeSessionId(sessionId)
                     replayCompletion() // The phone files a last undelivered count under the finished workout.
@@ -577,7 +527,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             }
         }
         val applied = runCatching {
-        if (intent != null) applySetClock(intent, type.orEmpty())
+        if (intent != null) setClock.applyCommand(intent, type.orEmpty(), MUTATING_COMMANDS)
         if (type in MUTATING_COMMANDS && intent != null) {
             if (intent.getStringExtra("session") != sessionId) { phoneRev = 0; mySeq = 0; reopenSessionId(intent.getStringExtra("session").orEmpty()) }
             if (intent.hasExtra("restRev")) {
@@ -597,7 +547,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 check(checkpoint()) { "Preserve raw before requesting a workout transition" }
                 check(workoutControls.enqueue(request)) { "A workout request is already waiting" }
                 replayWorkoutControls()
-                expectPhone()
+                awayCoordinator.expectPhone()
                 sendBroadcast(Intent(ACTION_WORKOUT_CONTROL).setPackage(packageName))
             }
             "AWAY_ACK" -> {
@@ -658,7 +608,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 // Phone heartbeat messages can arrive after COMPLETE and would
                 // otherwise recreate the foreground workout service forever.
                 // Keep the service alive only while a session is still owned.
-                if (sessionId.isBlank() && pendingCompletion == null && !away.hasEntries() && manualOutbox.pending().isEmpty() && workoutControls.pending().isEmpty() && capturePrefs.getStringSet(KEY_PENDING_CAPTURE_IDS, emptySet()).orEmpty().isEmpty()) {
+                if (sessionId.isBlank() && pendingCompletion == null && !away.hasEntries() && manualOutbox.pending().isEmpty() && workoutControls.pending().isEmpty() && !captureTransfer.hasPendingCaptures()) {
                     stopRuntimeService(startId)
                 }
             }
@@ -688,13 +638,13 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 patterns.muteTempo(getString(R.string.watch_tempo_muted))
                 check(checkpoint()); broadcastState(force = true)
             }
-            "STOP", "END" -> { completeCountedSet(); closeAway(); finishSession("STOPPED", startId) }
+            "STOP", "END" -> { completeCountedSet(); awayCoordinator.closeAway(); finishSession("STOPPED", startId) }
             "COMPLETE" -> {
                 completeCountedSet()
-                closeAway()
+                awayCoordinator.closeAway()
                 finishSession("COMPLETE", startId, intent.getBooleanExtra("mayGoOn", false), intent.getStringArrayExtra("doneAttempts")?.toSet())
             }
-            "CAPTURE_ACK" -> acknowledgeCapture(intent.getStringExtra("captureId").orEmpty())
+            "CAPTURE_ACK" -> captureTransfer.acknowledgeCapture(intent.getStringExtra("captureId").orEmpty())
             "SET_COMPLETE" -> {
                 completeSet(manual = true)
                 // A local first-arm finish must wait for the phone's side decision, not start its own rest.
@@ -710,12 +660,12 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             return restartMode()
         }
         if (type in MUTATING_COMMANDS && intent != null) {
-            scheduleSetClockTicker()
+            setClock.schedule()
             val previousRevision = lastCommandRevision
             val previousCommand = lastAppliedCommand
             lastCommandRevision = maxOf(lastCommandRevision, intent.getLongExtra("commandRevision", 0))
             lastAppliedCommand = commandFingerprint(intent)
-            if (type in FOLLOWS_PHONE) away.end()
+            if (type in WearAwayCoordinator.FOLLOWS_PHONE) away.end()
             if (checkpoint()) acknowledgeCommand(intent, "APPLIED") else {
                 lastCommandRevision = previousRevision
                 lastAppliedCommand = previousCommand
@@ -734,7 +684,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     }
 
     override fun onDestroy() {
-        handler.removeCallbacks(setClockTicker)
+        setClock.cancel()
         cancelRepCues()
         serviceDestroyed = true
         handler.removeCallbacks(setEndTicker)
@@ -749,7 +699,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         handler.removeCallbacks(completionRetry)
         handler.removeCallbacks(manualRetry)
         handler.removeCallbacks(workoutControlRetry)
-        handler.removeCallbacks(awayCheck)
+        awayCoordinator.cancelChecks()
         clearMotionDelivery()
         handler.removeCallbacks(finishMotionFlush)
         motionPipeline.clearDeferredCommands()
@@ -890,7 +840,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         if (captureSampleCount > 0) {
             val capture = saveCapture()
             check(capture != null) { "First-arm capture must be retained before changing sides" }
-            sendCaptureToPhone(capture)
+            captureTransfer.sendCaptureToPhone(capture)
             resetCaptureBuffer(deleteChunks = true)
         }
         sessionId = intent.getStringExtra("session").orEmpty()
@@ -930,7 +880,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
 
     private fun replayCompletion() {
         handler.removeCallbacks(completionRetry)
-        val report = away.report(sessionId, awayPosition())
+        val report = away.report(sessionId, awayCoordinator.awayPosition())
         if (report != null) sendToPhone(WearSync.PATH_AWAY, report.encode(), coalescible = false, deliveryKey = "${report.sessionId}:${report.seq}")
         val payload = pendingCompletion.takeUnless { away.active } ?: if (report == null) return else null
         if (captureRecoveryError == null && payload != null) {
@@ -946,19 +896,19 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             command.setId == setId && command.attemptId == attemptId && calibrationStage == null && !resting && pausedRestRemainingMs == 0L)
         check(checkpoint()) { "Raw capture must be preserved before manual completion" }
         check(manualOutbox.enqueue(command)) { "Manual count is already pending or belongs to an older revision" }
-        setClockValue = -1L; holdClockValue = -1L; handler.removeCallbacks(setClockTicker)
+        setClock.clear()
         countingPaused = false
         running = false
         cancelRepCues()
         noteDone(command.performedReps, true, weightKg)
         reps = command.performedReps
-        noteSetEnded()
+        awayCoordinator.noteSetEnded()
         unregisterMotionSensors()
         cancelMeasurementPreparation()
         check(checkpoint())
         replayManualSets()
         broadcastState(force = true)
-        expectPhone()
+        awayCoordinator.expectPhone()
     }
 
     /** Local UI requests have attempt guards, but never advance the phone command revision. */
@@ -1003,14 +953,14 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 check(workoutControls.enqueue(request))
                 mySeq = nextSeq
                 // Out of reach the wrist's own tap says nothing about the phone.
-                ownStep = away.active || phoneLost
-                try { if (pause) {
-                    if (completedRest) { resting = true; restEndAtMs = now }
-                    pauseSession(); pausedRestRemainingMs = remaining; restEndAtMs = 0
+                awayCoordinator.runOwnStep(away.active || awayCoordinator.phoneLost) {
+                    if (pause) {
+                        if (completedRest) { resting = true; restEndAtMs = now }
+                        pauseSession(); pausedRestRemainingMs = remaining; restEndAtMs = 0
+                    } else resumeSession(request.restEndAtMs)
                 }
-                else resumeSession(request.restEndAtMs) } finally { ownStep = false }
                 check(checkpoint()); replayWorkoutControls()
-                scheduleSetClockTicker()
+                setClock.schedule()
             }
             "REST_ADJUST", "EDIT_SET" -> {
                 val adjusting = intent.getStringExtra(EXTRA_COMMAND) == "REST_ADJUST"
@@ -1072,7 +1022,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 }
             }
         }
-        if (away.active) expectPhone()
+        if (away.active) awayCoordinator.expectPhone()
         broadcastState(force = true)
     }
 
@@ -1152,294 +1102,69 @@ class WearWorkoutService : Service(), SensorEventListener2 {
 
     // --- Going on without the phone -----------------------------------------------------------------------------------
     private val away by lazy { AwayWorkout(this) }
-    /** Its signal stopped; false right after a start, when nothing is known yet. */
-    private var phoneLost = false
-    /** A step the watch takes itself must not pass for a sign of the phone. */
-    private var ownStep = false
-    private var setEndedAtMs = 0L
-    private var setEndedKey = ""
-    private val awayCheck: Runnable = Runnable {
-        if (!serviceDestroyed) try { goOnAlone() } catch (error: Exception) { runtimeFailure("away", error) }
-    }
-
-    private fun noteSetEnded() {
-        setEndedAtMs = System.currentTimeMillis(); setEndedKey = setCueKey()
-        if (unilateralProgress == null) away.markDone(sessionId, setId, attemptId, done = true)
-    }
-
-    /** The next word is the phone's. When it is known to be away, or stays silent, the watch follows the plan it holds. */
-    private fun expectPhone() {
-        if (sessionId.isBlank() || calibrationStage != null || !away.active && away.plan(sessionId) == null) return
-        handler.removeCallbacks(awayCheck)
-        restWake.holdForSetStart()
-        handler.postDelayed(awayCheck, if (away.active || phoneLost) 0L else PHONE_ANSWER_MS)
-    }
-
-    /** Reps already counted (or the first arm done) in the open set: it is finished before the phone may lead elsewhere. */
-    private fun countingAway() = unilateralProgress?.holdsRest == true || (running || paused && pausedRestRemainingMs == 0L) && shownCount() > 0
-
-    private fun phoneNow(atMs: Long = System.currentTimeMillis()) = PhoneClock(this).toPhone(atMs)
-
-    /** When the open set's own clock began, on the phone's clock; 0 without one. */
-    private fun setClockStart(): Long = when {
-        unilateralProgress?.holdsRest == true -> 0L
-        holdExercise && holdClockValue >= 0 -> phoneNow() - holdElapsed()
-        !holdExercise && setClockValue >= 0 -> phoneNow() - (setClockTotal - setClockRemaining()).coerceAtLeast(0)
-        else -> 0L
-    }
-
-    private fun awayPosition(): dev.kyungmin.watchcoach.core.AwayReport {
-        val phase = when {
-            resting || paused && pausedRestRemainingMs > 0L -> dev.kyungmin.watchcoach.core.AwayPhase.RESTING
-            paused -> dev.kyungmin.watchcoach.core.AwayPhase.PAUSED
-            running || unilateralProgress?.holdsRest == true -> dev.kyungmin.watchcoach.core.AwayPhase.WORKING
-            else -> dev.kyungmin.watchcoach.core.AwayPhase.WAITING
-        }
-        val open = phase == dev.kyungmin.watchcoach.core.AwayPhase.WORKING || phase == dev.kyungmin.watchcoach.core.AwayPhase.PAUSED
-        return dev.kyungmin.watchcoach.core.AwayReport(sessionId, 0, setId, attemptId, phase,
-            restEndAtMs = if (resting) PhoneClock(this).toPhone(restEndAtMs) else 0, pausedRestRemainingMs = pausedRestRemainingMs,
-            reps = if (open) shownCount() else 0, unilateral = unilateralProgress.takeIf { open },
-            startedAtMs = if (open) setClockStart() else 0, watchRestSeq = mySeq)
-    }
-
-    /** The plan with this set open, as it is shown here; a set the plan no longer has stands by itself. */
-    private fun standing(): dev.kyungmin.watchcoach.core.WorkoutSnapshot {
-        val planned = away.at(sessionId, setId, attemptId) ?: dev.kyungmin.watchcoach.core.WorkoutSnapshot(sessionId = sessionId, routineId = "away",
-            exerciseIndex = 0, setIndex = setIndex, plannedSets = listOf(dev.kyungmin.watchcoach.core.PlannedSetSnapshot(0, exerciseId, setIndex, targetReps,
-                weightKg, false, exerciseName = exerciseName, restSeconds = restSeconds, setId = setId, attemptId = attemptId, identityRequired = true)),
-            performedReps = emptyMap(), phase = dev.kyungmin.watchcoach.core.WorkoutPhase.WORKING, restEndAtMs = 0, pausedRestRemainingMs = 0, paused = false,
-            startedAtMs = 1, pausedSinceMs = 0, totalPausedMs = 0, lastSequence = 0, lastCompletedSetKey = null, captureStates = emptyMap())
-        val started = setClockStart()
-        return planned.copy(plannedSets = planned.plannedSets.map {
-            if (it.setId != setId) it else it.copy(targetReps = targetReps, weightKg = weightKg, unilateral = unilateralProgress ?: it.unilateral, workingStartedAtMs = started)
-        })
-    }
-
-    private fun goOnAlone() {
-        handler.removeCallbacks(awayCheck)
-        if (sessionId.isBlank() || flushingMotion || captureRecoveryError != null || calibrationStage != null) return
-        val between = !running && !resting && !paused && unilateralProgress?.holdsRest != true
-        val requests = workoutControls.unanswered(sessionId)
-        // While the other arm works, a count still waiting for its answer is the first arm's, which the phone already has.
-        val firstArmStored = unilateralProgress?.holdsRest == true
-        val sent = pendingCompletion?.let(WearSync::parse)?.takeIf { it.getOrNull(1) == sessionId }
-        val thisSet = sent?.takeIf { it.getOrNull(17) == setId && it.getOrNull(18) == attemptId }
-        val finished = thisSet?.takeUnless { firstArmStored }
-        val typedHere = manualOutbox.pending().firstOrNull { it.sessionId == sessionId && it.setId == setId && it.attemptId == attemptId }
-        val typed = typedHere?.takeUnless { firstArmStored }
-        val clockOut = setClockFinished && !holdExercise && setClockValue >= 0 && !between && !resting && !paused
-        // Ended here and answered: only when the phone is really gone does nothing more come from it.
-        val answered = between && finished == null && typed == null && setEndedKey.isNotEmpty() && setEndedKey == setCueKey()
-        val waiting = between && setId.isNotBlank() && (!answered || away.active || phoneLost) || finished != null || typed != null || clockOut ||
-            requests.any { away.active || it.first.action !in WRIST_EDITS }
-        if (!waiting) return
-        if (!away.active) {
-            if (away.at(sessionId, setId, attemptId) == null) return // Nothing to follow: wait for the phone, as without a plan.
-            Log.i(TAG, "phone silent, going on alone session=$sessionId set=$setIndex")
-            away.begin()
-        }
-        if (sent != null && thisSet == null) { keepUndelivered(sent); pendingCompletion = null }
-        if (firstArmStored) { pendingCompletion = null; typedHere?.let { check(manualOutbox.remove(it.commandId)) } }
-        manualOutbox.pending().filter { it.sessionId == sessionId && (it.setId != setId || it.attemptId != attemptId) }.forEach { keepTyped(it) }
-        requests.forEach { (request, ageMs) -> keepEdit(request, ageMs) }
-        when {
-            typed != null -> {
-                val corrects = typed.operation == dev.kyungmin.watchcoach.core.ManualSetOperation.EDIT
-                val typedAt = phoneNow(setEndedAt())
-                if (corrects) keepCorrection(typed, typedAt)
-                finishSetAlone(typed.commandId, typed.performedReps, dev.kyungmin.watchcoach.core.SetRepSource.MANUAL, typedAt)
-                check(manualOutbox.remove(typed.commandId))
+    private val awayCoordinator: WearAwayCoordinator = WearAwayCoordinator(
+        context = this,
+        handler = handler,
+        host = object : WearAwayHost {
+            override val away get() = this@WearWorkoutService.away
+            override val manualOutbox get() = this@WearWorkoutService.manualOutbox
+            override val workoutControls get() = this@WearWorkoutService.workoutControls
+            override var pendingCompletion get() = this@WearWorkoutService.pendingCompletion; set(v) { this@WearWorkoutService.pendingCompletion = v }
+            override fun snapshot() = WearAwayState(
+                sessionId = sessionId, exerciseId = exerciseId, exerciseName = exerciseName,
+                setIndex = setIndex, setId = setId, attemptId = attemptId, targetReps = targetReps,
+                weightKg = weightKg, restSeconds = restSeconds, running = running, resting = resting,
+                paused = paused, pausedRestRemainingMs = pausedRestRemainingMs, restEndAtMs = restEndAtMs,
+                mySeq = mySeq, reps = reps, repAdjustment = repAdjustment, doneReps = doneReps,
+                lastRepAtMs = lastRepAtMs, firstSideActiveMs = firstSideActiveMs,
+                unilateralProgress = unilateralProgress, trackingMode = trackingProfile.mode,
+                calibrationActive = calibrationStage != null, flushingMotion = flushingMotion,
+                hasCaptureRecoveryError = captureRecoveryError != null, serviceDestroyed = serviceDestroyed,
+                holdExercise = setClock.holdExercise,
+                setClockTimedOut = setClock.isTimedOut(
+                    between = !running && !resting && !paused && unilateralProgress?.holdsRest != true,
+                    resting = resting,
+                    paused = paused,
+                ),
+                setCueKey = setCueKey(),
+                shownCount = shownCount(),
+                setClockStartMs = setClock.startedAtPhoneMs(unilateralProgress?.holdsRest == true, PhoneClock(this@WearWorkoutService).toPhone(System.currentTimeMillis())),
+            )
+            override fun onAwayCaughtUp(intent: Intent) {
+                phoneRev = 0; heldRest = null
+                if (intent.hasExtra("restRev")) mySeq = intent.getLongExtra("watchRestSeq", 0)
             }
-            finished != null -> finishSetAlone(finished[16], finished[5].toInt(), dev.kyungmin.watchcoach.core.SetRepSource.WATCH,
-                finished[11].toLong(), finished.getOrNull(19)?.toLongOrNull())
-            clockOut -> {
-                setEndedAtMs = System.currentTimeMillis()
-                finishSetAlone(UUID.randomUUID().toString(), if (unilateralProgress != null) null else targetReps, dev.kyungmin.watchcoach.core.SetRepSource.ESTIMATED, phoneNow())
+            override fun markPhoneAlive() = this@WearWorkoutService.markPhoneAlive()
+            override fun acknowledgeCommand(intent: Intent, status: String) = this@WearWorkoutService.acknowledgeCommand(intent, status)
+            override fun replayCompletion() = this@WearWorkoutService.replayCompletion()
+            override fun resetCompletionBackoff() = completionBackoff.reset()
+            override fun checkpoint() = this@WearWorkoutService.checkpoint()
+            override fun broadcastStateForce() = broadcastState(force = true)
+            override fun holdRestWakeForSetStart() = restWake.holdForSetStart()
+            override fun runtimeFailure(boundary: String, error: Throwable) = this@WearWorkoutService.runtimeFailure(boundary, error)
+            override fun pauseSession() = this@WearWorkoutService.pauseSession()
+            override fun resumeSession() = this@WearWorkoutService.resumeSession()
+            override fun adjustSetClock(deltaSeconds: Int) = setClock.adjust(deltaSeconds)
+            override fun applyOwnStep(type: String, intent: Intent) {
+                setClock.applyCommand(intent, type, MUTATING_COMMANDS)
+                applyWorkoutDisplay(intent)
+                when (type) {
+                    "SET" -> startSession(intent)
+                    "REST" -> startRest(intent)
+                    else -> applyUnilateralHold(
+                        intent.putExtra("syncPhase", "WORKING"),
+                        requireNotNull(dev.kyungmin.watchcoach.core.UnilateralProgress.decode(intent.getStringExtra("unilateralProgress").orEmpty())),
+                    )
+                }
+                setClock.schedule()
             }
-            requests.any { it.first.action !in WRIST_EDITS && it.first.setId == setId && it.first.attemptId == attemptId } ->
-                requests.filter { it.first.action !in WRIST_EDITS && it.first.setId == setId && it.first.attemptId == attemptId }.take(1)
-                    .forEach { (request, ageMs) -> carryOut(request, ageMs ?: 0L) }
-            answered -> finishSetAlone("ended-$attemptId", doneReps.takeIf { it >= 0 } ?: reps,
-                dev.kyungmin.watchcoach.core.SetRepSource.WATCH, phoneNow(setEndedAt()), firstSideActiveMs.takeIf { it > 0 })
-            between && setId.isNotBlank() -> startNextAlone(skip = false)
-        }
-        if (requests.isNotEmpty()) { away.step(); check(checkpoint()); check(workoutControls.remove(requests.map { it.first.commandId }.toSet())) }
-        completionBackoff.reset()
-        replayCompletion()
-        broadcastState(force = true)
-    }
+            override fun completeCountedSet() = this@WearWorkoutService.completeCountedSet()
+        },
+    )
 
-    private fun setEndedAt() = System.currentTimeMillis().let { now -> setEndedAtMs.takeIf { it in 1..now && setEndedKey == setCueKey() } ?: now }
-
-    /** Out of the ordinary order: a count of an earlier set the phone has not confirmed. */
-    private fun keepUndelivered(sent: List<String>) {
-        val reps = sent[5].toInt()
-        val arm = dev.kyungmin.watchcoach.core.UnilateralExercises.initial(sent[2])?.recorded(reps, dev.kyungmin.watchcoach.core.SetRepSource.WATCH, null)
-        if (sent.getOrNull(17).isNullOrBlank()) return
-        away.keep(sent[1], dev.kyungmin.watchcoach.core.AwayEntry.Done(sent[16], sent[17], sent[18], sent[11].toLong(), sent[2], sent[4].toInt(), reps,
-            dev.kyungmin.watchcoach.core.SetRepSource.WATCH, arm, null, null))
-    }
-
-    /** A count typed for an earlier set that the phone has not confirmed. */
-    private fun keepTyped(typed: dev.kyungmin.watchcoach.core.ManualSetCommand) {
-        val at = phoneNow()
-        val manual = dev.kyungmin.watchcoach.core.SetRepSource.MANUAL
-        if (typed.operation == dev.kyungmin.watchcoach.core.ManualSetOperation.EDIT) keepCorrection(typed, at)
-        else away.keep(sessionId, dev.kyungmin.watchcoach.core.AwayEntry.Done(typed.commandId, typed.setId, typed.attemptId, at, typed.exerciseId, typed.setIndex,
-            typed.performedReps, manual, dev.kyungmin.watchcoach.core.UnilateralExercises.initial(typed.exerciseId)?.recorded(typed.performedReps, manual, null), null, null))
-        check(checkpoint()); check(manualOutbox.remove(typed.commandId))
-    }
-
-    /** The phone already has this set as finished: only its count changes. */
-    private fun keepCorrection(typed: dev.kyungmin.watchcoach.core.ManualSetCommand, atMs: Long) = away.keep(sessionId,
-        dev.kyungmin.watchcoach.core.AwayEntry.Edit("${typed.commandId}-edit", typed.setId, typed.attemptId, atMs, true, typed.performedReps, null))
-
-    private fun keepEdit(request: dev.kyungmin.watchcoach.core.WatchWorkoutControl, ageMs: Long?) {
-        if (request.action != dev.kyungmin.watchcoach.core.WatchWorkoutAction.EDIT_SET) return
-        val previous = request.which == "PREVIOUS"
-        val set = if (previous) request.editSetId ?: return else request.setId
-        val attempt = if (previous) request.editAttemptId ?: return else request.attemptId
-        away.keep(sessionId, dev.kyungmin.watchcoach.core.AwayEntry.Edit(request.commandId, set, attempt, phoneNow(System.currentTimeMillis() - (ageMs ?: 0L)),
-            previous, request.reps.takeIf { it >= 0 }, request.weightKg))
-    }
-
-    /** A tap the phone would have carried out. */
-    private fun carryOut(request: dev.kyungmin.watchcoach.core.WatchWorkoutControl, ageMs: Long) {
-        val tappedAt = System.currentTimeMillis() - ageMs
-        val pausedSet = paused && pausedRestRemainingMs == 0L
-        fun own(step: () -> Unit) { ownStep = true; try { step() } finally { ownStep = false }; away.step() }
-        when (request.action) {
-            dev.kyungmin.watchcoach.core.WatchWorkoutAction.NEXT_SET -> if (resting || paused && !pausedSet) startNextAlone(skip = true)
-            dev.kyungmin.watchcoach.core.WatchWorkoutAction.COMPLETE_MANUAL_SET -> if (running && trackingProfile.mode == TrackingMode.MANUAL_REQUIRED) {
-                setEndedAtMs = tappedAt; setEndedKey = setCueKey()
-                finishSetAlone(request.commandId, if (holdExercise) 0 else targetReps, if (holdExercise) dev.kyungmin.watchcoach.core.SetRepSource.MANUAL
-                    else dev.kyungmin.watchcoach.core.SetRepSource.ESTIMATED, phoneNow(tappedAt))
-            }
-            dev.kyungmin.watchcoach.core.WatchWorkoutAction.START_OTHER_SIDE, dev.kyungmin.watchcoach.core.WatchWorkoutAction.FINISH_WATCH_SIDE_ONLY,
-            dev.kyungmin.watchcoach.core.WatchWorkoutAction.COMPLETE_OTHER_SIDE -> if (unilateralProgress?.holdsRest == true && !paused) {
-                setEndedAtMs = tappedAt; setEndedKey = setCueKey()
-                val standing = standing()
-                afterSetAlone(standing, dev.kyungmin.watchcoach.core.UnilateralSetReducer.apply(standing, sessionId, setId, attemptId,
-                    dev.kyungmin.watchcoach.core.UnilateralAction.valueOf(request.action.name), phoneNow(tappedAt), request.reps.takeIf { it >= 0 }),
-                    request.commandId, phoneNow(tappedAt))
-            }
-            dev.kyungmin.watchcoach.core.WatchWorkoutAction.WORKOUT_PAUSE -> if (running) own { pauseSession() }
-            dev.kyungmin.watchcoach.core.WatchWorkoutAction.WORKOUT_RESUME -> if (pausedSet) own { resumeSession() }
-            dev.kyungmin.watchcoach.core.WatchWorkoutAction.SET_ADJUST -> if (setClockValue >= 0) {
-                val left = setClockRemaining()
-                val applied = (left + (request.deltaSeconds ?: 0) * 1_000L).coerceIn(0, dev.kyungmin.watchcoach.core.SetClock.MAX_LIMIT_MS) - left
-                setClockValue += applied; setClockTotal = (setClockTotal + applied).coerceAtLeast(1)
-                setClockFinished = false; setClockWarned = false
-                scheduleSetClockTicker()
-            }
-            else -> Unit
-        }
-    }
-
-    /** Null [reps] on the other arm means the same count as the first. */
-    private fun finishSetAlone(id: String, reps: Int?, source: dev.kyungmin.watchcoach.core.SetRepSource, countedAtMs: Long, firstSideMs: Long? = null) {
-        val standing = standing()
-        val set = requireNotNull(dev.kyungmin.watchcoach.core.WorkoutSessionReducer.nextPendingSet(standing))
-        val endedAt = phoneNow(setEndedAt())
-        val result = if (set.unilateral?.stage == dev.kyungmin.watchcoach.core.UnilateralStage.OTHER_SIDE_WORKING)
-            dev.kyungmin.watchcoach.core.UnilateralSetReducer.apply(standing, sessionId, setId, attemptId,
-                dev.kyungmin.watchcoach.core.UnilateralAction.COMPLETE_OTHER_SIDE, endedAt, reps)
-        else dev.kyungmin.watchcoach.core.WorkoutSessionReducer.completeSet(standing, dev.kyungmin.watchcoach.core.SetCompletionEvent(sessionId, set.exerciseId,
-            set.setIndex, requireNotNull(reps), endedAt + dev.kyungmin.watchcoach.core.Supersets.restSeconds(standing, set) * 1_000L, 0, source, setId, attemptId,
-            firstSideDurationMs = firstSideMs, completedAtMs = endedAt), away.plan(sessionId)?.policy ?: dev.kyungmin.watchcoach.core.UnilateralFirstSidePolicy.BOTH_SIDES)
-        afterSetAlone(standing, result, id, countedAtMs)
-    }
-
-    private fun afterSetAlone(before: dev.kyungmin.watchcoach.core.WorkoutSnapshot, result: dev.kyungmin.watchcoach.core.SetCompletionResult, id: String, countedAtMs: Long) {
-        check(result is dev.kyungmin.watchcoach.core.SetCompletionResult.Applied) { "Set not finished alone: ${(result as? dev.kyungmin.watchcoach.core.SetCompletionResult.Rejected)?.reason}" }
-        val set = result.snapshot.plannedSets.single { it.setId == setId }
-        if (!set.completed) {
-            pendingCompletion = null // Its count is now the first arm's, saved together with it below.
-            takeOwnStep("SYNC", bound(WearSync.workoutCommand(result.snapshot, "SYNC", null, phoneNow(), autoFinish()), setId))
-            return
-        }
-        val undelivered = pendingCompletion
-        away.keep(sessionId, doneEntry(id, set, countedAtMs))
-        pendingCompletion = null
-        if (!checkpoint()) { pendingCompletion = undelivered; throw java.io.IOException("Finished set could not be kept") }
-        away.markDone(sessionId, setId, attemptId, done = true)
-        val rest = dev.kyungmin.watchcoach.core.Supersets.restSeconds(before, before.plannedSets.single { it.setId == setId })
-        val command = WearSync.withLastSetIdentity(WearSync.workoutCommand(result.snapshot, "REST", rest, phoneNow()), set.setId, set.attemptId)
-        val shown = set.performedReps?.let { (it + if (set.repSource == dev.kyungmin.watchcoach.core.SetRepSource.WATCH) repAdjustment else 0).coerceIn(0, 9_999) }
-        val valued = if (shown == null) command else WearSync.withLastSetWeight(WearSync.withLastSetReps(command, shown), set.weightKg)
-        takeOwnStep("REST", withUnits(valued, set.exerciseId))
-    }
-
-    private fun doneEntry(id: String, set: dev.kyungmin.watchcoach.core.PlannedSetSnapshot, countedAtMs: Long) = dev.kyungmin.watchcoach.core.AwayEntry.Done(
-        id, set.setId, set.attemptId, countedAtMs, set.exerciseId, set.setIndex, set.performedReps, set.repSource, set.unilateral, set.durationSeconds, set.completedDurationMs)
-
-    private fun startNextAlone(skip: Boolean) {
-        if (away.at(sessionId, setId, attemptId) == null) return // Removed from the plan meanwhile; the phone says what is next.
-        val ready = dev.kyungmin.watchcoach.core.SetClock.prepare(standing(), null, phoneNow(), autoFinish())
-        val command = withUnits(bound(WearSync.workoutCommand(ready, "SET", null, phoneNow(), autoFinish()), setId), null)
-        takeOwnStep("SET", if (skip) WearSync.withRestSkipped(command) else command)
-    }
-
-    private fun autoFinish() = away.plan(sessionId)?.manualAutoFinish ?: true
-
-    private fun bound(command: String, setId: String): String {
-        val binding = away.plan(sessionId)?.bindings?.get(setId)?.split('|')?.takeIf { it.size == 5 } ?: return command
-        return WearSync.parse(command).toMutableList().also { fields -> binding.forEachIndexed { i, value -> fields[17 + i] = value } }.joinToString("|")
-    }
-
-    private fun withUnits(command: String, previousExercise: String?): String {
-        val pounds = away.plan(sessionId)?.poundExercises.orEmpty()
-        fun unit(exercise: String?) = if (exercise in pounds) WeightUnit.LB else WeightUnit.KG
-        return WearSync.withWeightUnits(command, unit(WearSync.parse(command)[3]), unit(previousExercise))
-    }
-
-    /** The same command the phone would have sent, applied without its number or an answer. */
-    private fun takeOwnStep(type: String, command: String) {
-        val intent = WearCommandService.commandIntent(this, type, WearSync.parse(command))
-        away.step()
-        ownStep = true
-        try {
-            applySetClock(intent, type)
-            applyWorkoutDisplay(intent)
-            when (type) {
-                "SET" -> startSession(intent)
-                "REST" -> startRest(intent)
-                else -> applyUnilateralHold(intent.putExtra("syncPhase", "WORKING"),
-                    requireNotNull(dev.kyungmin.watchcoach.core.UnilateralProgress.decode(intent.getStringExtra("unilateralProgress").orEmpty())))
-            }
-        } finally { ownStep = false }
-        scheduleSetClockTicker()
-        check(checkpoint()) { "Own step could not be saved" }
-    }
-
-    private fun endWaitingSet() {
-        if (unilateralProgress?.holdsRest != true) { completeCountedSet(); return }
-        val standing = standing()
-        val at = phoneNow()
-        afterSetAlone(standing, dev.kyungmin.watchcoach.core.UnilateralSetReducer.apply(standing, sessionId, setId, attemptId,
-            dev.kyungmin.watchcoach.core.UnilateralAction.FINISH_WATCH_SIDE_ONLY, at), UUID.randomUUID().toString(), at)
-    }
-
-    /** The phone ended or replaced this workout: what was done alone stays kept for it, also a first arm without the other. */
-    private fun closeAway() {
-        if (!away.active) return
-        if (unilateralProgress?.holdsRest == true) {
-            val standing = standing()
-            val result = dev.kyungmin.watchcoach.core.UnilateralSetReducer.apply(standing, sessionId, setId, attemptId,
-                dev.kyungmin.watchcoach.core.UnilateralAction.FINISH_WATCH_SIDE_ONLY, phoneNow())
-            if (result is dev.kyungmin.watchcoach.core.SetCompletionResult.Applied) away.keep(sessionId, doneEntry(UUID.randomUUID().toString(),
-                result.snapshot.plannedSets.single { it.setId == setId }, phoneNow(setEndedAt())))
-        }
-        pendingCompletion?.let(WearSync::parse)?.takeIf { it.getOrNull(1) == sessionId && !it.getOrNull(17).isNullOrBlank() }?.let {
-            keepUndelivered(it); pendingCompletion = null
-        }
-        away.end()
-    }
-
-    private fun restartMode(): Int = if (sessionId.isNotBlank() || pendingCompletion != null || away.hasEntries() || manualOutbox.pending().isNotEmpty() || workoutControls.pending().isNotEmpty() || capturePrefs.getStringSet(KEY_PENDING_CAPTURE_IDS, emptySet()).orEmpty().isNotEmpty()) START_STICKY else START_NOT_STICKY
+    private fun restartMode(): Int = if (sessionId.isNotBlank() || pendingCompletion != null || away.hasEntries() || manualOutbox.pending().isNotEmpty() || workoutControls.pending().isNotEmpty() || captureTransfer.hasPendingCaptures()) START_STICKY else START_NOT_STICKY
 
     private fun checkpoint(): Boolean = flushCaptureChunk(alwaysPersistRuntime = true)
-    private val chunkJournal get() = File(filesDir, "capture-checkpoint.json")
 
     private fun runtimeState(): JSONObject = WearRuntimeStateCodec.encode(
         WearRuntimeSnapshot(
@@ -1466,12 +1191,12 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             doneSetId = doneSetId,
             doneAttemptId = doneAttemptId,
             setClockValue = setClockValue,
-            setClockTotal = setClockTotal,
-            setClockPaused = setClockPaused,
-            holdExercise = holdExercise,
-            holdTargetSeconds = holdTargetSeconds,
+            setClockTotal = setClock.setClockTotal,
+            setClockPaused = setClock.setClockPaused,
+            holdExercise = setClock.holdExercise,
+            holdTargetSeconds = setClock.holdTargetSeconds,
             holdClockValue = holdClockValue,
-            setClockKey = setClockKey,
+            setClockKey = setClock.setClockKey,
             setClockWarned = setClockWarned,
             setClockFinished = setClockFinished,
             restSeconds = restSeconds,
@@ -1489,8 +1214,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             reps = reps,
             heartRate = heartRate,
             awayState = away.state(),
-            setEndedAtMs = setEndedAtMs,
-            setEndedKey = setEndedKey,
+            setEndedAtMs = awayCoordinator.setEndedAtMs,
+            setEndedKey = awayCoordinator.setEndedKey,
             lastRepAtMs = lastRepAtMs,
             lastRepSet = lastRepSet,
             trackingProfile = trackingProfile,
@@ -1533,118 +1258,17 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         ),
     )
 
-    private fun enqueueCheckpoint() {
-        if (serviceDestroyed || persistenceExecutor.isShutdown) {
-            checkpoint()
-            return
-        }
-        val chunk = if (captureRecords.isNotEmpty()) {
-            val records = captureRecords.toList()
-            captureRecords.clear()
-            buildChunkWrite(records)
-        } else null
-        val stateJson = chunk?.journalStateJson ?: runtimeState().toString()
-        val request = PersistenceRequest(chunk, stateJson, lastCommandRevision, lastAppliedCommand)
-        pendingPersistenceTasks.incrementAndGet()
-        try {
-            persistenceExecutor.execute {
-                try {
-                    runPersistenceRequest(request)
-                } finally {
-                    pendingPersistenceTasks.decrementAndGet()
-                }
-            }
-        } catch (_: RejectedExecutionException) {
-            try {
-                runPersistenceRequest(request)
-            } finally {
-                pendingPersistenceTasks.decrementAndGet()
-            }
-        }
-    }
+    private fun enqueueCheckpoint(): Unit = persistence.enqueueCheckpoint()
 
-    private fun buildChunkWrite(records: List<SensorCaptureRecord>): PendingChunkWrite {
-        val chunk = WearCaptureStorage.chunkFile(filesDir, sessionId, setId, attemptId, captureSegmentId, captureChunkIndex)
-        captureChunkFiles += chunk
-        captureChunkIndex++
-        return PendingChunkWrite(chunk, records, runtimeState().toString())
-    }
+    internal fun drainPersistence(): Boolean = persistence.drain()
 
-    private fun writeChunkToDisk(chunk: PendingChunkWrite): Boolean =
-        WearCaptureStorage.writeChunkToDisk(chunkJournal, chunk)
-
-    private fun retryFailedAsyncChunksLocked(): Boolean {
-        if (failedAsyncChunks.isEmpty()) return true
-        val remaining = ArrayList<PendingChunkWrite>()
-        var ok = true
-        for (chunk in failedAsyncChunks) {
-            if (ok && writeChunkToDisk(chunk)) continue
-            ok = false
-            remaining += chunk
-        }
-        failedAsyncChunks.clear()
-        failedAsyncChunks.addAll(remaining)
-        return ok
-    }
-
-    private fun runPersistenceRequest(request: PersistenceRequest): Boolean = synchronized(persistenceLock) {
-        if (!retryFailedAsyncChunksLocked()) {
-            request.chunk?.let { failedAsyncChunks += it }
-            asyncRuntimeDirty = true
-            return false
-        }
-        if (request.chunk != null && !writeChunkToDisk(request.chunk)) {
-            failedAsyncChunks += request.chunk
-            asyncRuntimeDirty = true
-            return false
-        }
-        val persisted = commitRuntimeState(request.stateJson, request.commandRevision, request.appliedCommand)
-        asyncRuntimeDirty = !persisted
-        persisted
-    }
-
-    internal fun drainPersistence(): Boolean {
-        if (pendingPersistenceTasks.get() > 0 && !persistenceExecutor.isShutdown) {
-            val barrier = java.util.concurrent.CountDownLatch(1)
-            try {
-                persistenceExecutor.execute { barrier.countDown() }
-                barrier.await()
-            } catch (_: RejectedExecutionException) {
-                // Executor shut down concurrently; verify retained chunks below.
-            } catch (_: InterruptedException) {
-                Thread.currentThread().interrupt()
-                return false
-            }
-        }
-        return synchronized(persistenceLock) { retryFailedAsyncChunksLocked() }
-    }
-
-    private fun commitRuntimeState(stateJson: String, commandRevision: Long, appliedCommand: String): Boolean = runCatching {
-        val saved = runtimePrefs.edit()
-            .putString("state", stateJson)
-            .putLong("commandRevision", commandRevision)
-            .putString("lastAppliedCommand", appliedCommand)
-            .commit()
-        if (saved && chunkJournal.exists()) check(chunkJournal.delete()) { "Chunk checkpoint journal could not be retired" }
-        saved
-    }.onFailure { Log.e(TAG, "watch runtime persistence failed", it) }.getOrDefault(false)
-
-    private fun persistRuntimeLocked(): Boolean {
-        val saved = commitRuntimeState(runtimeState().toString(), lastCommandRevision, lastAppliedCommand)
-        asyncRuntimeDirty = !saved
-        return saved
-    }
-
-    private fun persistRuntime(): Boolean {
-        if (!drainPersistence()) return false
-        return synchronized(persistenceLock) { persistRuntimeLocked() }
-    }
+    private fun persistRuntime(): Boolean = persistence.persistRuntime()
 
     private fun restoreRuntime() {
         lastCommandRevision = runtimePrefs.getLong("commandRevision", 0)
         lastAppliedCommand = runtimePrefs.getString("lastAppliedCommand", "").orEmpty()
         val encoded = runCatching {
-            if (chunkJournal.isFile) chunkJournal.readText() else runtimePrefs.getString("state", null)
+            if (persistence.chunkJournal.isFile) persistence.chunkJournal.readText() else runtimePrefs.getString("state", null)
         }.getOrElse {
             captureRecoveryError = "Chunk checkpoint cannot be read"
             paused = true
@@ -1654,7 +1278,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         runCatching {
             val decoded = WearRuntimeStateCodec.decode(encoded)
             away.restore(decoded.awayState)
-            setEndedAtMs = decoded.setEndedAtMs; setEndedKey = decoded.setEndedKey
+            awayCoordinator.setEndedAtMs = decoded.setEndedAtMs; awayCoordinator.setEndedKey = decoded.setEndedKey
             sessionId = decoded.sessionId; exerciseId = decoded.exerciseId; exerciseName = decoded.exerciseName
             setIndex = decoded.setIndex; setId = decoded.setId; attemptId = decoded.attemptId; targetReps = decoded.targetReps
             weightKg = decoded.weightKg
@@ -1664,14 +1288,11 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             pausedRestRemainingMs = decoded.pausedRestRemainingMs
             running = decoded.running; resting = decoded.resting; paused = decoded.paused
             unilateralProgress = decoded.unilateralProgress
-            holdExercise = decoded.holdExercise; holdTargetSeconds = decoded.holdTargetSeconds; holdClockValue = decoded.holdClockValue
-            setClockValue = decoded.setClockValue; setClockTotal = decoded.setClockTotal
+            setClock.restore(decoded)
             repAdjustment = decoded.repAdjustment; lastSetReps = decoded.lastSetReps
             doneReps = decoded.doneReps; doneWeightKnown = decoded.doneWeightKnown; doneWeightKg = decoded.doneWeightKg
             doneSession = decoded.doneSession; doneNext = decoded.doneNext
             doneSetId = decoded.doneSetId; doneAttemptId = decoded.doneAttemptId
-            setClockPaused = decoded.setClockPaused; setClockKey = decoded.setClockKey
-            setClockWarned = decoded.setClockWarned; setClockFinished = decoded.setClockFinished
             firstSideActiveMs = decoded.firstSideActiveMs; firstSideActiveSinceMs = null
             countingPaused = decoded.countingPaused; countingResetAfterNs = decoded.countingResetAfterNs
             countingExclusions.clear(); countingExclusions += decoded.countingExclusions
@@ -1760,7 +1381,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 decoded.patternShadowTraceEncoded, decoded.shadowUseConfirmed, sessionId, setId, attemptId, exerciseId,
                 shadowChunks, countingPaused, countingResetAfterNs)
             if (pendingCompletion != null && captureSampleCount > 0) {
-                saveCapture()?.let { sendCaptureToPhone(it); resetCaptureBuffer(deleteChunks = true); persistRuntime() }
+                saveCapture()?.let { captureTransfer.sendCaptureToPhone(it); resetCaptureBuffer(deleteChunks = true); persistRuntime() }
             }
             val manual = manualOutbox.latest(sessionId, setId, attemptId)
             if (manual != null && !resting) {
@@ -1785,7 +1406,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 registerHeartSensor()
                 startRestClock()
             }
-            scheduleSetClockTicker()
+            setClock.schedule()
             LocalExitDiagnostics.event("recovery-restored", sessionId, currentPhase(), lastCaptureTimestampNs)
             // Recovery is an interruption. No samples are invented for the process downtime.
             // The phone resynchronizes an unfinished rest when the heartbeat reconnects.
@@ -1870,7 +1491,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private fun recoverFinalizedCapture(expectedCount: Int?): Boolean =
         WearCaptureStorage.recoverFinalizedCapture(
             filesDir = filesDir,
-            pendingIds = capturePrefs.getStringSet(KEY_PENDING_CAPTURE_IDS, emptySet()).orEmpty(),
+            pendingIds = captureTransfer.pendingIds(),
             sessionId = sessionId,
             exerciseId = exerciseId,
             setId = setId,
@@ -1896,13 +1517,13 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             runtimeStateJson = runtimePrefs.getString("state", null),
         )
         resetCaptureBuffer(deleteChunks = false)
-        writeStorageReport()
+        captureTransfer.writeStorageReport()
         true
     }.onFailure { Log.e(TAG, "incomplete capture quarantine failed; runtime retained", it) }.getOrDefault(false)
 
     private fun markPhoneAlive() {
-        if (ownStep) return
-        phoneLost = false
+        if (awayCoordinator.ownStep) return
+        awayCoordinator.phoneLost = false
         val reconnected = !paired
         lastPhoneHeartbeatAtMs = System.currentTimeMillis()
         if (!paired) paired = true
@@ -1921,11 +1542,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
 
     private fun retryDeliveryOnReconnect() {
         completionBackoff.reset()
-        captureBackoff.reset()
-        handler.removeCallbacks(pendingCaptureRetry)
-        retryDataCleanup()
         replayCompletion()
-        retryPendingCaptures()
+        captureTransfer.resetBackoffAndRetry()
     }
 
     private fun sendRestStateOnReconnect() {
@@ -1952,7 +1570,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                     try { resetForPhoneDisconnect() }
                     catch (error: Exception) { runtimeFailure("phone-watchdog", error) }
                 }
-                if (away.active || phoneLost) awayCheck.run()
+                awayCoordinator.tickFromWatchdog()
                 releaseHeartWhilePhoneAway()
                 askForLostPhone()
                 try { recoverSilentMotion() }
@@ -1981,9 +1599,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private fun resetForPhoneDisconnect() {
         if (!paired && !running && !resting && !paused) return
         paired = false
-        phoneLost = true
+        awayCoordinator.phoneLost = true
         lastPhoneHeartbeatAtMs = 0L
-        expectPhone()
+        awayCoordinator.expectPhone()
         check(checkpoint()) { "Disconnect checkpoint failed" }
         broadcastState(force = true)
     }
@@ -2026,7 +1644,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         if (captureSampleCount > 0 && (incomingSessionId != sessionId || incomingExerciseId != exerciseId || !sameSet(intent))) {
             val oldCapture = saveCapture()
             check(captureSampleCount == 0 || oldCapture != null) { "Previous capture could not be saved" }
-            oldCapture?.let(::sendCaptureToPhone)
+            oldCapture?.let(captureTransfer::sendCaptureToPhone)
             resetCaptureBuffer(deleteChunks = true)
         }
         val followsRest = resting || lastRestCueSecond == 0L && incomingSessionId == sessionId
@@ -2052,7 +1670,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         WatchHomeStore(this).leaveCompletion()
         val preservingTarget = incomingSessionId == sessionId && sameSet(intent)
         sessionId = incomingSessionId
-        setEndedKey = ""
+        awayCoordinator.setEndedKey = ""
         away.markDone(sessionId, intent.getStringExtra("setId").orEmpty(), intent.getStringExtra("attemptId").orEmpty(), done = false)
         unilateralProgress = dev.kyungmin.watchcoach.core.UnilateralProgress.decode(intent.getStringExtra("unilateralProgress").orEmpty())
         exerciseId = incomingExerciseId
@@ -2090,7 +1708,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         sensorEventCount = 0
         uiBroadcastCount = 0
         liveStateCount = 0
-        maxObservedOutboundQueue = 0
+        outbound.maxObservedQueue = 0
         if (sessionId.isBlank()) sessionId = "watch-${System.currentTimeMillis()}"
         registerSensors()
         sendLiveState(currentWorkingPhase(), true, force = true)
@@ -2152,7 +1770,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         handler.removeCallbacks(setEndTicker)
         handler.post(setEndTicker)
         val genericProfile = ExerciseTrackingProfiles.resolve(exerciseId, exerciseName).let {
-            if (holdExercise || motionSensorMissing()) it.copy(mode = TrackingMode.MANUAL_REQUIRED, signal = TrackingSignal.UNOBSERVABLE_FROM_WRIST, countMode = dev.kyungmin.watchcoach.core.CountMode.MANUAL_REQUIRED) else it
+            if (setClock.holdExercise || motionSensorMissing()) it.copy(mode = TrackingMode.MANUAL_REQUIRED, signal = TrackingSignal.UNOBSERVABLE_FROM_WRIST, countMode = dev.kyungmin.watchcoach.core.CountMode.MANUAL_REQUIRED) else it
         }
         // Legacy self-labeled threshold profiles have no reviewed non-regression evidence.
         // A restored in-progress attempt keeps its snapshot; a new attempt starts generic.
@@ -2161,7 +1779,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 require(it.exerciseId == genericProfile.exerciseId) { "recorded profile belongs to another exercise" }
             }
         } else PhoneDetectorSupport.profile(this, genericProfile)
-        if (holdExercise || motionSensorMissing()) trackingProfile = genericProfile
+        if (setClock.holdExercise || motionSensorMissing()) trackingProfile = genericProfile
         forearmRotationDetector = if (trackingProfile.signal == TrackingSignal.FOREARM_ROTATION) {
             ForearmRotationRepDetector(trackingProfile)
         } else {
@@ -2208,7 +1826,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         if (captureSampleCount > 0 && (!sameSet(intent) || intent.getStringExtra("exerciseId").orEmpty().let { it.isNotBlank() && it != exerciseId })) {
             val oldCapture = saveCapture()
             check(captureSampleCount == 0 || oldCapture != null) { "Completed capture must be saved before rest changes its identity" }
-            oldCapture?.let(::sendCaptureToPhone); resetCaptureBuffer(deleteChunks = true)
+            oldCapture?.let(captureTransfer::sendCaptureToPhone); resetCaptureBuffer(deleteChunks = true)
         }
         markPhoneAlive()
         intent.getStringExtra("session")?.takeIf { it.isNotBlank() }?.let {
@@ -2281,7 +1899,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 check(persistRuntime()) { "Rest completion checkpoint failed" }
                 sendLiveState("REST_COMPLETE", false, force = true, restTelemetry = true)
                 broadcastState(force = true)
-                expectPhone()
+                awayCoordinator.expectPhone()
             } else {
                 if (immediate || secondChanged) {
                     sendLiveState("RESTING", false, force = true, restTelemetry = true, periodicRest = !immediate)
@@ -2308,7 +1926,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         val wasResting = resting
         if (wasResting) pausedRestRemainingMs = (restEndAtMs - System.currentTimeMillis()).coerceAtLeast(1L)
         handler.removeCallbacks(setEndTicker)
-        handler.removeCallbacks(setClockTicker)
+        setClock.cancel()
         running = false
         resting = false
         paused = true
@@ -2367,7 +1985,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     }
 
     private fun finishSession(phase: String, startId: Int = 0, mayGoOn: Boolean = false, doneAttempts: Set<String>? = null) {
-        setClockValue = -1L; holdClockValue = -1L; handler.removeCallbacks(setClockTicker)
+        setClock.clear()
         unilateralProgress = null
         markPhoneAlive()
         if (sessionId.isBlank()) {
@@ -2388,7 +2006,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         unregisterAllSensors()
         val savedCapture = saveCapture()
         check(captureSampleCount == 0 || savedCapture != null) { "Session end deferred; original capture retained" }
-        savedCapture?.let(::sendCaptureToPhone)
+        savedCapture?.let(captureTransfer::sendCaptureToPhone)
         calibrationCameraState.finish(sessionId, reps)
         sendLiveState(phase, false, force = true, restTelemetry = wasResting)
         sendToPhone(
@@ -2512,7 +2130,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         cancelRepCues()
         captureRecoveryError = "Runtime interrupted at $boundary"
         handler.removeCallbacks(setEndTicker)
-        handler.removeCallbacks(setClockTicker)
+        setClock.cancel()
         stopRestTicker()
         cancelMeasurementPreparation()
         clearMotionDelivery()
@@ -2695,9 +2313,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         restMaySleep = false
         restTicker?.let(handler::removeCallbacks)
         restTicker = null
-        synchronized(outboundQueue) {
-            outboundQueue.removeIf { it is OutboundTask && it.path == PERIODIC_REST_TASK }
-        }
+        outbound.removePeriodicRestTasks()
     }
 
     /** A count typed on the wrist during this set, with the reps done after it, goes out as the user's own count. */
@@ -2726,7 +2342,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private fun completeSet(manual: Boolean = false) {
         if (!running && !endingSet) return
         handler.removeCallbacks(setEndTicker)
-        handler.removeCallbacks(setClockTicker)
+        setClock.cancel()
         if (countingPaused) resetCountingWindow()
         countingPaused = false
         Log.i(TAG, "completeSet begin manual=$manual session=$sessionId set=$setIndex reps=$reps samples=$captureSampleCount hr=[${heartRateTracker.setDiag.format()}]")
@@ -2744,7 +2360,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         freezeFirstSideClock()
         val typed = if (wasCalibration) null else enqueueTypedCount()
         if (!wasCalibration) noteDone(typed ?: (reps + repAdjustment).coerceIn(0, 9_999), true, weightKg)
-        if (!wasCalibration) noteSetEnded()
+        if (!wasCalibration) awayCoordinator.noteSetEnded()
         if (typed != null) check(checkpoint()) { "Raw capture must be preserved before manual completion" }
         else if (!wasCalibration) {
             pendingCompletion = PhoneClock(this).liveToPhone(WearSync.liveState(sessionId, exerciseId, exerciseName, setIndex, reps, targetReps,
@@ -2761,7 +2377,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         // A failed save must not throw out of the set-end timer (that kills the app mid-workout). The raw chunks and
         // pendingCompletion stay on disk and retryPendingCaptures delivers them later.
         if (captureSampleCount != 0 && savedCapture == null) Log.e(TAG, "completion capture save failed; raw chunks retained for retry session=$sessionId set=$setIndex")
-        savedCapture?.let(::sendCaptureToPhone)
+        savedCapture?.let(captureTransfer::sendCaptureToPhone)
         if (typed != null) reps = typed // The capture above keeps what was measured.
         if (wasCalibration) {
             Log.i(CALIBRATION_TAG, "stage=CALIBRATION_RESULT session=$sessionId exerciseId=$exerciseId reps=$reps")
@@ -2775,11 +2391,11 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         broadcastState(force = true)
         if (savedCapture != null || captureSampleCount == 0) resetCaptureBuffer(deleteChunks = true)
         persistRuntime()
-        if (!wasCalibration) expectPhone()
+        if (!wasCalibration) awayCoordinator.expectPhone()
         Log.i(
             TAG,
             "runtime load sensorEvents=$sensorEventCount uiBroadcasts=$uiBroadcastCount " +
-                "liveStates=$liveStateCount maxOutboundQueue=$maxObservedOutboundQueue",
+                "liveStates=$liveStateCount maxOutboundQueue=${outbound.maxObservedQueue}",
         )
         if (rotationDiagnostics != null) {
             Log.i(TAG, "forearm rotation diagnostics=$rotationDiagnostics")
@@ -2921,90 +2537,24 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         repAnnouncement: Boolean = false,
     ) {
         val now = System.currentTimeMillis()
-        if (!force && now - lastStateAtMs < LIVE_STATE_MIN_INTERVAL_MS) return
+        if (!force && now - lastStateAtMs < WearOutboundDispatcher.LIVE_STATE_MIN_INTERVAL_MS) return
         lastStateAtMs = now
-        val critical = phase == "SET_COMPLETE" || phase == "CALIBRATION_RESULT" || phase == "REST_COMPLETE" ||
-            restTelemetry && phase in setOf("STOPPED", "COMPLETE")
         val reportedReps = if (recording && !countingPaused) announcedReps() else reps
-        val live = WearSync.liveState(
-            sessionId,
-            exerciseId,
-            exerciseName,
-            setIndex,
-            reportedReps,
-            targetReps,
-            weightKg,
-            heartRate,
-            phase,
-            recording,
-            restEndAtMs,
-            captureSampleCount,
-            trackingProfile.id,
-            trackingProfile.calibrationProfileVersion != null,
+        outbound.dispatchLiveState(
+            sessionId = sessionId, exerciseId = exerciseId, exerciseName = exerciseName,
+            setIndex = setIndex, reportedReps = reportedReps, measuredReps = reps, targetReps = targetReps,
+            weightKg = weightKg, heartRate = heartRate, phase = phase, recording = recording,
+            restEndAtMs = restEndAtMs, captureSampleCount = captureSampleCount,
+            trackingProfileId = trackingProfile.id,
+            calibrated = trackingProfile.calibrationProfileVersion != null,
             setId = setId, attemptId = attemptId,
-            measuredReps = reps.takeIf { it != reportedReps },
-        ).let(PhoneClock(this)::liveToPhone)
-        val state = WearSync.state(sessionId, exerciseId, setIndex, reportedReps, heartRate, recording)
-        if (restTelemetry) sendRestTelemetry(live, state, periodicRest, critical)
-        else if (repAnnouncement) {
-            sendToPhone(WearSync.PATH_LIVE, live, coalescible = !critical, repAnnouncement = true)
-        } else if (!force) sendSetTelemetry(live, state, critical)
-        else {
-            sendToPhone(WearSync.PATH_LIVE, live, coalescible = !critical)
-            sendToPhone(WearSync.PATH_STATE, state)
-        }
+            force = force, restTelemetry = restTelemetry, periodicRest = periodicRest, repAnnouncement = repAnnouncement,
+        )
         liveStateCount += 1
     }
 
-    private fun sendSetTelemetry(live: String, state: String, critical: Boolean) {
-        enqueueOutbound(SET_TELEMETRY_TASK, PRIORITY_LIVE, !critical) {
-            fun paths(peer: String) = RestTelemetry.peers.setPaths(peer, android.os.SystemClock.elapsedRealtime())
-            fun payload(path: String) = if (path == WearSync.PATH_LIVE) live else state
-            runCatching {
-                val nodes = Tasks.await(Wearable.getNodeClient(this).connectedNodes, 2, TimeUnit.SECONDS)
-                nodes.forEach { node ->
-                    paths(node.id).forEach { path ->
-                        runCatching {
-                            Tasks.await(Wearable.getMessageClient(this).sendMessage(node.id, path, payload(path).toByteArray()), 2, TimeUnit.SECONDS)
-                        }
-                    }
-                }
-            }
-            if (isEmulator) paths(RestTelemetry.EMULATOR_PEER).forEach { path -> emulatorBridge.send(path, payload(path)) }
-        }
-    }
-
-    private fun sendRestTelemetry(live: String, state: String, periodic: Boolean, critical: Boolean) {
-        val key = when {
-            periodic -> PERIODIC_REST_TASK
-            critical -> TERMINAL_REST_TASK
-            else -> IMMEDIATE_REST_TASK
-        }
-        enqueueOutbound(key, if (periodic) PRIORITY_LIVE else PRIORITY_CONTROL, !critical) {
-            fun paths(peer: String) = RestTelemetry.peers.paths(peer, android.os.SystemClock.elapsedRealtime(), immediate = !periodic)
-            fun payload(path: String) = if (path == WearSync.PATH_LIVE) live else state
-            runCatching {
-                val nodes = Tasks.await(Wearable.getNodeClient(this).connectedNodes, 2, TimeUnit.SECONDS)
-                nodes.forEach { node ->
-                    paths(node.id).forEach { path ->
-                        runCatching {
-                            Tasks.await(Wearable.getMessageClient(this).sendMessage(node.id, path, payload(path).toByteArray()), 2, TimeUnit.SECONDS)
-                        }
-                    }
-                }
-            }
-            if (isEmulator) paths(RestTelemetry.EMULATOR_PEER).forEach { path -> emulatorBridge.send(path, payload(path)) }
-        }
-    }
-
-    private fun outboundPriority(path: String, coalescible: Boolean, repAnnouncement: Boolean = false): Int = when {
-        !coalescible -> PRIORITY_CONTROL
-        repAnnouncement && path == WearSync.PATH_LIVE -> PRIORITY_REP_LIVE
-        path == WearSync.PATH_CAPTURE_MANIFEST_V3 -> PRIORITY_CAPTURE
-        path == WearSync.PATH_LIVE || path == WearSync.PATH_STATE || path == WearSync.PATH_SAMPLE ||
-            path == WearSync.PATH_HEART_RATE_SAMPLE -> PRIORITY_LIVE
-        else -> PRIORITY_CONTROL
-    }
+    private fun outboundPriority(path: String, coalescible: Boolean, repAnnouncement: Boolean = false): Int =
+        outbound.outboundPriority(path, coalescible, repAnnouncement)
 
     private fun sendToPhone(
         path: String,
@@ -3012,70 +2562,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         coalescible: Boolean = true,
         deliveryKey: String? = null,
         repAnnouncement: Boolean = false,
-    ) {
-        val key = deliveryKey?.let { "$path:$it" }
-        if (key != null && !pendingDeliveryKeys.add(key)) return
-        val priority = outboundPriority(path, coalescible, repAnnouncement)
-        val queued = enqueueOutbound(path, priority, coalescible) {
-            try {
-                runCatching {
-                    Tasks.await(Wearable.getNodeClient(this).connectedNodes, 2, TimeUnit.SECONDS).forEach { node ->
-                        Tasks.await(Wearable.getMessageClient(this).sendMessage(node.id, path, payload.toByteArray()), 2, TimeUnit.SECONDS)
-                    }
-                }
-                if (isEmulator) emulatorBridge.send(path, payload)
-            } finally {
-                if (key != null) pendingDeliveryKeys.remove(key)
-            }
-        }
-        if (!queued && key != null) pendingDeliveryKeys.remove(key)
-    }
+    ) = outbound.sendToPhone(path, payload, coalescible, deliveryKey, repAnnouncement)
 
-    private fun enqueueOutbound(path: String, priority: Int, coalescible: Boolean, action: () -> Unit): Boolean {
-        val task = OutboundTask(path, priority, outboundSequence.incrementAndGet(), action)
-        synchronized(outboundQueue) {
-            if (path == IMMEDIATE_REST_TASK || path == TERMINAL_REST_TASK) {
-                outboundQueue.removeIf { it is OutboundTask && (it.path == PERIODIC_REST_TASK || it.path == IMMEDIATE_REST_TASK) }
-            }
-            if ((priority == PRIORITY_LIVE || priority == PRIORITY_REP_LIVE) && coalescible) {
-                // The per-second set reading and a counted rep carry the same LIVE message: the newer one replaces the older.
-                val replaced = if (path == SET_TELEMETRY_TASK || path == WearSync.PATH_LIVE) setOf(SET_TELEMETRY_TASK, WearSync.PATH_LIVE) else setOf(path)
-                outboundQueue.removeIf { queued -> queued is OutboundTask && queued.path in replaced }
-            }
-            if (outboundQueue.size >= MAX_OUTBOUND_QUEUE) {
-                if (priority == PRIORITY_LIVE) return false
-                val disposable = outboundQueue
-                    .filterIsInstance<OutboundTask>()
-                    .filter { it.priority > priority }
-                    .maxByOrNull { it.sequence }
-                if (disposable != null) outboundQueue.remove(disposable) else {
-                    Log.w(TAG, "outbound queue full path=$path")
-                    return false
-                }
-            }
-            try {
-                outboundExecutor.execute(task)
-            } catch (_: RejectedExecutionException) {
-                return false
-            }
-            maxObservedOutboundQueue = maxOf(maxObservedOutboundQueue, outboundQueue.size)
-            return true
-        }
-    }
-
-    private class OutboundTask(
-        val path: String,
-        val priority: Int,
-        val sequence: Long,
-        private val action: () -> Unit,
-    ) : Runnable, Comparable<OutboundTask> {
-        override fun run() = action()
-
-        override fun compareTo(other: OutboundTask): Int {
-            val priorityOrder = priority.compareTo(other.priority)
-            return if (priorityOrder != 0) priorityOrder else sequence.compareTo(other.sequence)
-        }
-    }
+    private fun enqueueOutbound(path: String, priority: Int, coalescible: Boolean, action: () -> Unit): Boolean =
+        outbound.enqueueOutbound(path, priority, coalescible, action)
 
     private fun saveCapture(): SavedCapture? {
         if (captureSampleCount == 0 || sessionId.isBlank() || captureRecoveryError != null) return null
@@ -3134,8 +2624,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                     trackingProfile = trackingProfile,
                 ),
             )
-            rememberPendingCapture(captureId)
-            writeStorageReport()
+            captureTransfer.rememberPendingCapture(captureId)
+            captureTransfer.writeStorageReport()
             Log.i(TAG, "capture saved id=$captureId samples=$sampleCount bytes=${saved.bytes.size}")
             val finalizedChunks = captureChunkFiles.toList()
             captureChunkFiles.clear()
@@ -3169,39 +2659,11 @@ class WearWorkoutService : Service(), SensorEventListener2 {
 
     private fun flushCaptureChunk(): Boolean = flushCaptureChunk(alwaysPersistRuntime = false)
 
-    private fun flushCaptureChunk(alwaysPersistRuntime: Boolean): Boolean {
-        if (!drainPersistence()) return false
-        if (captureRecords.isEmpty()) {
-            val needsPersist = alwaysPersistRuntime || chunkJournal.isFile || synchronized(persistenceLock) { asyncRuntimeDirty }
-            return !needsPersist || synchronized(persistenceLock) { persistRuntimeLocked() }
-        }
-        return synchronized(persistenceLock) {
-            runCatching {
-                val chunk = WearCaptureStorage.chunkFile(filesDir, sessionId, setId, attemptId, captureSegmentId, captureChunkIndex)
-                val bytes = WearCaptureStorage.encodeRecords(captureRecords.toList())
-                captureChunkFiles += chunk
-                try {
-                    WearCaptureStorage.commitChunkFiles(chunkJournal, chunk, runtimeState().toString(), bytes)
-                } catch (error: Exception) {
-                    captureChunkFiles.remove(chunk) // The original records remain in memory for a retry.
-                    throw error
-                }
-                captureChunkIndex++
-                captureRecords.clear()
-                persistRuntimeLocked()
-            }.getOrElse {
-                Log.e(TAG, "capture chunk flush failed", it)
-                false
-            }
-        }
-    }
+    private fun flushCaptureChunk(alwaysPersistRuntime: Boolean): Boolean =
+        persistence.flushCaptureChunk(alwaysPersistRuntime)
 
     private fun resetCaptureBuffer(deleteChunks: Boolean) {
-        drainPersistence()
-        synchronized(persistenceLock) {
-            failedAsyncChunks.clear()
-            asyncRuntimeDirty = false
-        }
+        persistence.clearAsyncState()
         captureSegmentId = UUID.randomUUID().toString()
         captureBootCount = currentBootCount()
         sensorClockNeedsCheck = false
@@ -3219,154 +2681,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         countingExcludedAfterNs = if (countingPaused) 0L else null
     }
 
-    private fun sendCaptureToPhone(capture: SavedCapture) = queueCaptureTransfer(capture.captureId) { capture }
+    private fun writeStorageReport(): Unit = captureTransfer.writeStorageReport()
 
-    /** Reserve on the owner thread; load and encode at most once on the bounded transfer worker. */
-    private fun queueCaptureTransfer(captureId: String, load: () -> SavedCapture) {
-        if (serviceDestroyed || !captureSendInFlight.add(captureId)) return
-        submitCaptureTransfer(captureId) {
-            if (serviceDestroyed) return@submitCaptureTransfer
-            val emulator = isEmulator
-            var missingOriginal = false
-            runCatching {
-                val capture = load()
-                check(captureId in capturePrefs.getStringSet(KEY_PENDING_CAPTURE_IDS, emptySet()).orEmpty()) {
-                    "Capture already acknowledged"
-                }
-                if (emulator) {
-                    // Base64 is only the emulator relay format. Physical watches send the original Asset bytes.
-                    val payload = listOf(captureId,
-                        Base64.getEncoder().encodeToString(capture.manifest.toByteArray(Charsets.UTF_8)),
-                        Base64.getEncoder().encodeToString(capture.bytes)).joinToString("|")
-                    val relayWrite = emulatorBridge.send(WearSync.PATH_CAPTURE_ASSET_EMULATOR, payload)
-                    Log.i(TAG, "capture send id=$captureId emulator=true relayWrite=$relayWrite bytes=${capture.bytes.size}")
-                } else {
-                    val request = PutDataMapRequest.create(WearSync.captureAssetPath(captureId))
-                    request.dataMap.putString("wireManifest", capture.manifest)
-                    request.dataMap.putAsset("captureAsset", Asset.createFromBytes(capture.bytes))
-                    request.dataMap.putLong("updatedAt", System.currentTimeMillis())
-                    Tasks.await(Wearable.getDataClient(this).putDataItem(request.asPutDataRequest().setUrgent()),
-                        CAPTURE_TRANSFER_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-                }
-            }.onFailure {
-                missingOriginal = it is java.io.FileNotFoundException
-                Log.w(TAG, "capture transfer deferred id=$captureId", it)
-            }
-            handler.post {
-                if (serviceDestroyed) return@post
-                val settle = Runnable {
-                    captureSendInFlight.remove(captureId)
-                    if (serviceDestroyed) return@Runnable
-                    // Neither a relay write nor a DataItem write is a durable phone ACK.
-                    val pending = capturePrefs.getStringSet(KEY_PENDING_CAPTURE_IDS, emptySet()).orEmpty().contains(captureId)
-                    if (pending && !missingOriginal) schedulePendingCaptureRetry()
-                    else if (!pending && !emulator && capturePrefs.getString(KEY_ACKED_CAPTURE_IDS, "").orEmpty().lines().contains(captureId)) {
-                        val cleanup = capturePrefs.getStringSet(KEY_PENDING_DATA_CLEANUP, emptySet()).orEmpty().toMutableSet()
-                        cleanup.add(captureId)
-                        if (capturePrefs.edit().putStringSet(KEY_PENDING_DATA_CLEANUP, cleanup).commit()) retryDataCleanup()
-                    }
-                }
-                settle.run()
-            }
-        }
-    }
-
-    private fun submitCaptureTransfer(captureId: String, action: () -> Unit) {
-        try {
-            captureTransferExecutor.execute(Runnable { action() })
-        } catch (error: RejectedExecutionException) {
-            captureSendInFlight.remove(captureId)
-            Log.w(TAG, "capture upload queue full id=$captureId", error)
-            schedulePendingCaptureRetry()
-        }
-    }
-
-    private fun schedulePendingCaptureRetry() {
-        if (serviceDestroyed || handler.hasCallbacks(pendingCaptureRetry)) return
-        handler.postDelayed(pendingCaptureRetry, captureBackoff.next(paired))
-    }
-
-    private fun acknowledgeCapture(captureId: String) {
-        if (!captureId.matches(Regex("[A-Za-z0-9._-]{1,160}"))) return
-        val pending = capturePrefs.getStringSet(KEY_PENDING_CAPTURE_IDS, emptySet()).orEmpty().toMutableSet()
-        if (!pending.remove(captureId)) return
-        val cleanup = capturePrefs.getStringSet(KEY_PENDING_DATA_CLEANUP, emptySet()).orEmpty().toMutableSet()
-        if (!isEmulator) cleanup.add(captureId)
-        val acked = (capturePrefs.getString(KEY_ACKED_CAPTURE_IDS, "").orEmpty().lines().filter { it.isNotBlank() } + captureId).distinct().takeLast(256)
-        check(capturePrefs.edit().putStringSet(KEY_PENDING_CAPTURE_IDS, pending).putStringSet(KEY_PENDING_DATA_CLEANUP, cleanup)
-            .putString(KEY_ACKED_CAPTURE_IDS, acked.joinToString("\n")).commit()) { "Failed to persist capture acknowledgement" }
-        deleteFile("$captureId.kcs"); deleteFile("$captureId.manifest")
-        captureSendInFlight.remove(captureId)
-        retryDataCleanup(); writeStorageReport()
-        if (pending.isEmpty()) {
-            handler.removeCallbacks(pendingCaptureRetry)
-            captureBackoff.reset()
-        }
-        if (restartMode() == START_NOT_STICKY) stopRuntimeService()
-    }
-
-    /** Only transport copies with a durable phone ACK may be removed. Failed removals stay queued. */
-    private fun retryDataCleanup() {
-        if (serviceDestroyed || !dataCleanupInFlight.compareAndSet(false, true)) return
-        val id = capturePrefs.getStringSet(KEY_PENDING_DATA_CLEANUP, emptySet()).orEmpty().firstOrNull()
-        if (id == null) { dataCleanupInFlight.set(false); return }
-        val settled = java.util.concurrent.atomic.AtomicBoolean(false)
-        val timeout = Runnable {
-            if (settled.compareAndSet(false, true)) {
-                dataCleanupInFlight.set(false)
-                Log.w(TAG, "DataItem cleanup timed out; retained id=$id")
-            }
-        }
-        handler.postDelayed(timeout, CAPTURE_TRANSFER_TIMEOUT_MS)
-        runCatching {
-            val uri = android.net.Uri.parse("wear://*${WearSync.captureAssetPath(id)}")
-            com.google.android.gms.wearable.Wearable.getDataClient(this)
-                .deleteDataItems(uri, com.google.android.gms.wearable.DataClient.FILTER_LITERAL)
-                .addOnCompleteListener { task ->
-                    if (!settled.compareAndSet(false, true)) return@addOnCompleteListener
-                    handler.removeCallbacks(timeout)
-                    dataCleanupInFlight.set(false)
-                    if (task.isSuccessful) {
-                        val raw = File(filesDir, "$id.kcs"); val manifest = File(filesDir, "$id.manifest")
-                        if ((raw.isFile && !raw.delete()) || (manifest.isFile && !manifest.delete())) return@addOnCompleteListener
-                        val latest = capturePrefs.getStringSet(KEY_PENDING_DATA_CLEANUP, emptySet()).orEmpty().toMutableSet()
-                        latest.remove(id)
-                        if (capturePrefs.edit().putStringSet(KEY_PENDING_DATA_CLEANUP, latest).commit()) {
-                            writeStorageReport(); retryDataCleanup()
-                        }
-                    } else Log.w(TAG, "Acknowledged DataItem cleanup deferred id=$id", task.exception)
-                }
-        }.onFailure {
-            if (settled.compareAndSet(false, true)) { handler.removeCallbacks(timeout); dataCleanupInFlight.set(false) }
-            Log.w(TAG, "DataItem cleanup retained id=$id", it)
-        }
-    }
-
-    private fun writeStorageReport() {
-        runCatching {
-            drainPersistence()
-            WearCaptureStorage.writeStorageReport(
-                filesDir = filesDir,
-                pending = capturePrefs.getStringSet(KEY_PENDING_CAPTURE_IDS, emptySet()).orEmpty(),
-                cleanup = capturePrefs.getStringSet(KEY_PENDING_DATA_CLEANUP, emptySet()).orEmpty(),
-                chunkFiles = captureChunkFiles,
-                captureRecoveryError = captureRecoveryError,
-            )
-        }.onFailure { Log.w(TAG, "Watch storage report unavailable", it) }
-    }
-
-    private fun rememberPendingCapture(captureId: String) {
-        val pending = capturePrefs.getStringSet(KEY_PENDING_CAPTURE_IDS, emptySet()).orEmpty().toMutableSet()
-        if (pending.add(captureId)) check(capturePrefs.edit().putStringSet(KEY_PENDING_CAPTURE_IDS, pending).commit()) { "Failed to save pending capture" }
-    }
-
-    private fun retryPendingCaptures() {
-        capturePrefs.getStringSet(KEY_PENDING_CAPTURE_IDS, emptySet()).orEmpty().forEach { captureId ->
-            queueCaptureTransfer(captureId) {
-                WearCaptureStorage.loadPendingCapture(filesDir, captureId)
-            }
-        }
-    }
+    private fun retryPendingCaptures(): Unit = captureTransfer.retryPendingCaptures()
 
     private fun resetSessionFields() {
         unilateralProgress = null
@@ -3404,7 +2721,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         // Stop first: if Android already queued a newer start, this is refused and foreground must stay up for it.
         if (startId <= 0 || startId != lastStartId || !stopSelfResult(startId)) return
         handler.removeCallbacks(setEndTicker)
-        handler.removeCallbacks(setClockTicker)
+        setClock.cancel()
         stopRestTicker()
         phoneWatchdog?.let(handler::removeCallbacks)
         phoneWatchdog = null
@@ -3428,7 +2745,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 packageName = packageName,
                 state = WearBroadcastState(
                     paired = paired,
-                    goesOnAlone = away.active || phoneLost && away.plan(sessionId) != null,
+                    goesOnAlone = awayCoordinator.goesOnAlone(sessionId),
                     running = running,
                     resting = resting,
                     paused = paused,
@@ -3441,11 +2758,11 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                     attemptId = attemptId,
                     unilateralProgress = unilateralProgress,
                     setEndCued = setEndCueKey.isNotEmpty() && setEndCueKey == setCueKey(),
-                    holdExercise = holdExercise,
-                    holdTargetSeconds = holdTargetSeconds,
-                    holdElapsedMs = holdElapsed(),
-                    setClockRemaining = setClockRemaining(),
-                    setClockTotal = setClockTotal,
+                    holdExercise = setClock.holdExercise,
+                    holdTargetSeconds = setClock.holdTargetSeconds,
+                    holdElapsedMs = setClock.holdElapsed(),
+                    setClockRemaining = setClock.remaining(),
+                    setClockTotal = setClock.setClockTotal,
                     trackingProfile = trackingProfile,
                     sensorLost = motionPipeline.sensorLost && running && !paused,
                     editStatus = editStatus,
@@ -3528,18 +2845,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         get() = Build.FINGERPRINT.contains("generic", ignoreCase = true) || Build.MODEL.contains("sdk_gwear", ignoreCase = true)
 
     companion object {
-        private val FOLLOWS_PHONE = setOf("START", "SET", "REST", "SYNC", "PAUSE", "RESUME")
-        /** A phone in reach answers within a second and sends again after three. */
-        private const val PHONE_ANSWER_MS = 5_000L
-        /** Far longer than the quiet that ends a set by itself. */
-        private const val ABANDONED_SET_MS = 30_000L
-        /** Changes the wrist shows at once; they never keep it waiting. */
-        private val WRIST_EDITS = setOf(dev.kyungmin.watchcoach.core.WatchWorkoutAction.EDIT_SET, dev.kyungmin.watchcoach.core.WatchWorkoutAction.REST_ADJUST,
-            dev.kyungmin.watchcoach.core.WatchWorkoutAction.REST_PAUSE, dev.kyungmin.watchcoach.core.WatchWorkoutAction.REST_RESUME)
         private val MUTATING_COMMANDS = setOf("START", "SET", "SYNC", "REST", "PAUSE", "RESUME", "STOP", "END", "COMPLETE", "SET_COMPLETE")
         private const val KEY_MAY_GO_ON = "sessionMayGoOn"
         private const val TAG = "WatchCoachCapture"
-        private const val EVENT_TAG = "WatchCoachEvent"
         private const val CALIBRATION_TAG = "WatchCoachCalibration"
         const val ACTION_STATE = "dev.kyungmin.watchcoach.wear.RUNTIME_STATE"
         const val ACTION_WORKOUT_CONTROL = "dev.kyungmin.watchcoach.wear.WORKOUT_CONTROL"
@@ -3553,26 +2861,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         private const val PHONE_HEARTBEAT_TIMEOUT_MS = 12_000L
         private const val PHONE_WATCHDOG_INTERVAL_MS = 3_000L
         private const val PHONE_ASK_INTERVAL_MS = 30_000L
-        private const val CAPTURE_PREFS = "capture-outbox"
-        private const val KEY_PENDING_CAPTURE_IDS = "pendingCaptureIds"
-        private const val KEY_PENDING_DATA_CLEANUP = "pendingDataCleanup"
-        private const val KEY_ACKED_CAPTURE_IDS = "ackedCaptureIds"
-        private const val CAPTURE_TRANSFER_TIMEOUT_MS = 12_000L
         private const val CAPTURE_CHUNK_SAMPLES = 1000
         private const val MAX_CAPTURE_SAMPLES = 60_000
         private const val UI_BROADCAST_INTERVAL_MS = 125L
-        private const val MAX_OUTBOUND_QUEUE = 32
-        private const val LIVE_STATE_MIN_INTERVAL_MS = 1_000L
-        private const val PERIODIC_REST_TASK = "periodic-rest"
-        private const val IMMEDIATE_REST_TASK = "immediate-rest"
-        private const val TERMINAL_REST_TASK = "terminal-rest"
-        private const val SET_TELEMETRY_TASK = "set-telemetry"
-        private const val PRIORITY_CONTROL = 0
-        private const val PRIORITY_REP_LIVE = 1
-        private const val PRIORITY_CAPTURE = 2
-        private const val PRIORITY_LIVE = 3
-        private const val CALIBRATION_BASELINE_MS = 2_000L
-        private const val MEASUREMENT_PREPARATION_MS = 2_000L
         private const val PREPARATION_PRIME_WINDOW_NS = 1_200_000_000L
         private const val MAX_PREPARATION_PRIME_SAMPLES = 150
     }
