@@ -138,6 +138,18 @@ class ResultChangeSummaryPresentationTest {
     }
 
     @Test
+    fun missedTopSetShowsOneMoreThanActualEvenWhenAnotherTopSetHitItsGoal() {
+        finish("row", 1_000_000L, listOf(
+            set(0, "seated_row", 0, 40.0, reps = 8),
+            set(0, "seated_row", 1, 50.0, reps = 10),
+            set(0, "seated_row", 2, 50.0, reps = 6, targetReps = 10),
+        ))
+        val goal = loadResultPresentation(context, "row").nextGoals.single()
+        assertEquals("50kg × 7회", goal.target)
+        assertEquals("+1회", goal.delta)
+    }
+
+    @Test
     fun weightIncreaseNextGoalAppearsAfterConfirmationStreak() {
         val sets = listOf(
             set(0, "lat_pull_down", 0, 55.0, reps = 10, targetReps = 10, name = "랫풀다운"),

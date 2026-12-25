@@ -209,7 +209,12 @@ internal fun resultNextGoals(
                 planSets, pattern, load,
             )
             val next = engine.nextTargets(plan, ownHistory, settings, increment) ?: return@mapNotNull null
-            val workPairs = planSets.zip(next).filter { !it.first.isWarmup }
+            // The next goal's delta is relative to the completed set, including a retry after a miss.
+            val workPairs = planSets.indices.mapNotNull { i ->
+                val row = normalizedCurrent.sets[i]
+                if (row.isWarmup || !row.completed || !row.repsEntered || !row.progressionEligible || row.reps <= 0) null
+                else planSets[i].copy(targetReps = row.reps) to next[i]
+            }
             if (workPairs.isEmpty()) return@mapNotNull null
             val assisted = AssistedExercise.isAssisted(load)
             val weightChanged = workPairs.filter { (old, nxt) -> old.weightKg != nxt.weightKg }

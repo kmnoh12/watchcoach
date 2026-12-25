@@ -179,6 +179,8 @@ internal object ActiveWorkoutUiPresenter {
                 else routineExercise.groupedOpenSet() ?: workout.setIndexByExercise[ActiveWorkoutSnapshotMapper.workoutExerciseKey(routineExercise)]
                     ?: routineExercise.sets.indexOfFirst { !it.completed }.coerceAtLeast(0)
                 val last = carryHistory.lastDone(routineExercise.exercise.id, workout.routine.id, exerciseIndex, routineExercise.exercise.equipment)
+                // Keep unfinished slots in place and count warmups separately, just like the next targets.
+                val previousByType = last?.sets.orEmpty().groupBy { it.isWarmup }.mapValues { it.value.iterator() }
                 val exercisePounds = usesPounds(routineExercise.exercise.id)
                 ExerciseUi(
                     id = routineExercise.exercise.id,
@@ -226,7 +228,8 @@ internal object ActiveWorkoutUiPresenter {
                             insight = (workout.analyses[SetIdentity.key(routineExercise.exercise.id, setIndex, set.setId, set.attemptId)]
                                 ?: if (!set.identityRequired) workout.analyses["${routineExercise.exercise.id}:$setIndex"] else null)
                                 ?.let { CoreLocalizedLabels.setInsight(context, it.tempoConsistency, it.lateDrift) },
-                            previous = last?.sets?.getOrNull(setIndex)?.takeIf { it.durationSeconds != null || it.repsEntered }?.let { prev ->
+                            previous = previousByType[set.setType == SetType.WARMUP]?.takeIf { it.hasNext() }?.next()
+                                ?.takeIf { it.durationSeconds != null || it.repsEntered }?.let { prev ->
                                 val weight = prev.weightKg
                                 if (prev.durationSeconds != null) {
                                     weight?.let { "${formatActiveWeight(context, it, exercisePounds)}${if (exercisePounds) "lb" else "kg"} × " }.orEmpty() +

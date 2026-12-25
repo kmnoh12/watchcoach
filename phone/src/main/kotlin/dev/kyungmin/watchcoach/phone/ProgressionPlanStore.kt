@@ -58,13 +58,18 @@ internal class ProgressionPlanStore(private val context: Context) {
             val sessionSource = source?.let { "${it.sessionId}:${it.epochDay}:${it.startedAtMs}" }.orEmpty()
             val evidenceToken = source?.let { ExerciseHistoryCodec.encode(listOf(it)) }.orEmpty()
             val sameLayout = repaired == null && saved?.optString("layout") == signature
-            val oldTargets = if (sameLayout) saved?.optJSONArray("targets") else null
-            val oldUpper = if (sameLayout) saved?.optJSONArray("upper") else null
+            // A warmup or a new set can change array indices. Keep edits and ceilings with their original set.
+            val positions = saved?.optString("layout").orEmpty().split('|')
+            val savedIndices = item.sets.map { set ->
+                if (repaired != null) -1 else positions.indexOfFirst { it.substringBefore(':') == set.setId }
+            }
+            val oldTargets = saved?.optJSONArray("targets")
+            val oldUpper = saved?.optJSONArray("upper")
             val sets = item.sets.mapIndexed { i, set ->
-                val previous = oldTargets?.optJSONObject(i)
+                val previous = oldTargets?.optJSONObject(savedIndices[i])
                 val editedReps = previous != null && previous.getInt("reps") != set.targetReps
                 val upper = if (editedReps) maxOf(ProgressionDefaults.upper(item.exercise.pattern) ?: 10, set.targetReps)
-                    else oldUpper?.optInt(i)?.takeIf { it > 0 } ?: maxOf(ProgressionDefaults.upper(item.exercise.pattern) ?: 10, set.targetReps)
+                    else oldUpper?.optInt(savedIndices[i])?.takeIf { it > 0 } ?: maxOf(ProgressionDefaults.upper(item.exercise.pattern) ?: 10, set.targetReps)
                 ProgressionSetTarget("${set.setId}:${set.setType}:${set.gripType}", set.weightKg, set.targetReps, set.setType == SetType.WARMUP, upper)
             }
             val plan = ProgressionPlan(ProgressionKey(routine.id, item.exercise.id, index, item.exercise.equipment), sets, item.exercise.pattern, load(item))
@@ -72,29 +77,19 @@ internal class ProgressionPlanStore(private val context: Context) {
                 ownHistory.flatMap { it.sets }.mapNotNull { it.weightKg }).getOrThrow()
             // ENGINE_RULES changes whenever engine rules change, so targets saved by an older rule are recomputed once.
             val token = "$ENGINE_RULES/$evidenceToken/${settings.speed.name}/${increment.kg}/${increment.needsConfirmation}/${increment.observedSteps}/${increment.confirmed}"
-            val previousPositions = saved?.optString("layout").orEmpty().split('|').map { it.substringBefore(':') }.toSet()
-            // "루틴 저장" carries sets added that day; their positions were never registered, so the latest record
-            // lines up with the new layout only by order. Such a layout came from that record, not from an edit.
-            val dayLayout = source?.let { dayLayout(it, sets) }
-            val changedExistingLayout = saved != null && !sameLayout && item.sets.any { it.setId in previousPositions } &&
-                (dayLayout == null || saved.optString("sessionSource") == sessionSource)
             val output = if (repaired != null || !settings.enabled ||
-                (sameLayout && saved?.optString("source") == token) || changedExistingLayout
+                (sameLayout && saved?.optString("source") == token)
             ) null else ProgressionEngine().nextTargets(plan, ownHistory, settings, increment)
-                // Never keep an older plan the latest record cannot explain: compare against that record set by set.
-                ?: dayLayout?.let { ProgressionEngine().nextTargets(plan, listOf(it), settings, increment) }
             val manual = sets.mapIndexed { i, target ->
-                val old = oldTargets?.optJSONObject(i)
+                val old = oldTargets?.optJSONObject(savedIndices[i])
                 val edited = old != null && (target.weightKg != old.nullableDouble("weight") || target.targetReps != old.getInt("reps"))
-                edited || (sameLayout && saved?.optString("sessionSource") == sessionSource && saved?.optJSONArray("manual")?.optBoolean(i) == true)
+                edited || (saved?.optString("sessionSource") == sessionSource && saved?.optJSONArray("manual")?.optBoolean(savedIndices[i]) == true)
             }
             val next = sets.mapIndexed { i, target ->
-                val old = oldTargets?.optJSONObject(i)
-                val unchanged = old == null || (target.weightKg == old.nullableDouble("weight") && target.targetReps == old.getInt("reps"))
                 // Explicit user edits win, and working sets sharing that weight stay with them so one group never splits.
                 val groupEdited = target.weightKg != null && !target.isWarmup && sets.indices.any { j ->
                     manual[j] && !sets[j].isWarmup && sets[j].weightKg == target.weightKg }
-                if (unchanged && !manual[i] && !groupEdited) output?.getOrNull(i) ?: target else target
+                if (!manual[i] && !groupEdited) output?.getOrNull(i) ?: target else target
             }
             val record = JSONObject().put("equipment", definition.equipment).put("layout", signature).put("source", token).put("evidence", evidenceToken).put("sessionSource", sessionSource).put("manual", JSONArray(manual))
                 .put("upper", JSONArray(next.map { it.upperReps }))
@@ -216,20 +211,6 @@ internal class ProgressionPlanStore(private val context: Context) {
         }
     }
 
-    /**
-     * The latest record re-keyed to this plan when it has the same shape and every set either kept its registered
-     * position or had none (added during that workout). Any known but different position means a real reorder.
-     */
-    private fun dayLayout(log: ExerciseLog, plan: List<ProgressionSetTarget>): ExerciseLog? {
-        val ids = plan.map { it.positionKey.substringBefore(':') }.toSet()
-        if (log.sets.size != plan.size || ExerciseDefaults.workingSets(log).isEmpty()) return null
-        val fits = log.sets.zip(plan).all { (old, target) ->
-            old.isWarmup == target.isWarmup && (old.positionKey == target.positionKey ||
-                old.positionKey.isEmpty() || old.positionKey.substringBefore(':') !in ids)
-        }
-        return if (fits) log.copy(sets = log.sets.zip(plan).map { (old, target) -> old.copy(positionKey = target.positionKey) }) else null
-    }
-
     private fun layout(item: RoutineExercise): String =
         item.sets.joinToString("|") { "${it.setId}:${it.setType}:${it.gripType}" }
 
@@ -249,8 +230,9 @@ internal class ProgressionPlanStore(private val context: Context) {
          * 4: repair copied targets only when the destination already had usable history.
          * 5: a plan the latest record cannot explain (sets added that day) is rebuilt from that record (#41).
          * 6: a weight raise moves one set first, with reps estimated from the old load.
+         * 7: rebuild from actual working sets, including missed top sets, independently of warmups.
          */
-        private const val ENGINE_RULES = "rules6"
+        private const val ENGINE_RULES = "rules7"
     }
 }
 

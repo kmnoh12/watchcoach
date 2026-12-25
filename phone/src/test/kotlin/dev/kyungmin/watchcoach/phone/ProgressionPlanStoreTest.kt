@@ -143,12 +143,13 @@ class ProgressionPlanStoreTest {
         assertFalse(rows[1].completed)
         assertEquals(8, rows[1].targetReps)
     }
-    @Test fun changedLayoutStartsFreshAndSameExerciseAtTwoPositionsIsPreserved() {
+    @Test fun movingTheWarmupKeepsWorkProgressAndBothExercisePositions() {
         val r = routine()
         record(r)
         r.exercises[0].sets.reverse()
         ProgressionPlanStore(context).prefill(r).getOrThrow()
-        assertEquals(8, r.exercises[0].sets[0].targetReps)
+        assertEquals(9, r.exercises[0].sets[0].targetReps)
+        assertEquals(15, r.exercises[0].sets[1].targetReps)
         val history = ExerciseHistoryStore(context)
         val existing = history.load().all.single()
         history.add(existing.copy(exerciseIndex = 1))
@@ -320,6 +321,44 @@ class ProgressionPlanStoreTest {
         r.exercises[0].sets[2].weightKg = 55.0
         store.prefill(r).getOrThrow()
         assertEquals(listOf(40.0, 40.0, 55.0, 60.0), r.exercises[0].sets.map { it.weightKg })
+    }
+
+    @Test fun staleSeatedRowIsRebuiltByWorkOrderAndManualEditsSurviveAnAddedWarmup() {
+        val r = routine()
+        val stale = listOf(40.0 to 12, 50.0 to 10, 50.0 to 10, 60.0 to 9, 68.0 to 7)
+        val rows = stale.mapIndexed { i, (kg, reps) -> PlannedSet(kg, reps, setId = "s$i") }.toMutableList()
+        val exercise = WorkoutData.catalog.single { it.id == "seated_row" }
+        r.exercises[0] = RoutineExercise(exercise, rows)
+        val store = ProgressionPlanStore(context)
+        val actual = listOf(50.0 to 10, 50.0 to 10, 60.0 to 9, 68.0 to 7, 68.0 to 7)
+        val log = ExerciseLog(exercise.id, 1, actual.mapIndexed { i, (kg, reps) ->
+            LoggedSet(kg, reps, reps, positionKey = if (i == 4) "" else "s${i + 1}:NORMAL:노멀")
+        }, "row-day", equipment = exercise.equipment)
+        ExerciseHistoryStore(context).add(log)
+        store.prefill(r).getOrThrow()
+        val prefs = context.getSharedPreferences("progression-plans", 0)
+        val key = "plan:r:0:seated_row"
+        val saved = org.json.JSONObject(prefs.getString(key, null)!!)
+        saved.put("source", "rules6/" + saved.getString("source").substringAfter('/'))
+        saved.put("targets", org.json.JSONArray(stale.map { (kg, reps) ->
+            org.json.JSONObject().put("weight", kg).put("reps", reps)
+        }))
+        prefs.edit().putString(key, saved.toString()).commit()
+        stale.forEachIndexed { i, (kg, reps) -> rows[i].weightKg = kg; rows[i].targetReps = reps }
+        store.prefill(r).getOrThrow()
+        val expected = listOf(50.0 to 10, 50.0 to 10, 60.0 to 9, 68.0 to 8, 68.0 to 7)
+        assertEquals(expected, rows.map { it.weightKg to it.targetReps })
+        rows[2].targetReps = 6
+        rows.add(0, PlannedSet(40.0, 12, setType = SetType.WARMUP))
+        repeat(2) { store.prefill(r).getOrThrow() }
+        assertEquals(listOf(40.0 to 12, 50.0 to 10, 50.0 to 10, 60.0 to 6, 68.0 to 8, 68.0 to 7),
+            rows.map { it.weightKg to it.targetReps })
+        val preview = ActiveWorkoutUiPresenter.buildWorkoutModel(
+            context, MainActivity.ActiveWorkout(routine = r, exerciseIndex = 0), false, 0, 0, 0,
+            ExerciseHistoryStore(context).loadForCarry(), null, null, null,
+        )
+        assertEquals(listOf(null, "50×10", "50×10", "60×9", "68×7", "68×7"),
+            preview.exercises.single().sets.map { it.previous })
     }
 
     @Test fun stalePlanAlreadySavedByTheOlderRuleIsReplacedFromLastTime() {

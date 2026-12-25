@@ -117,13 +117,53 @@ class ProgressionTargetsTest {
         val differentMain = old.copy(sets = old.sets.mapIndexed { i, s -> if (i == 2) s.copy(weightKg = 15.0) else s })
         assertEquals(listOf(5.0, 20.0, 30.0), next(current, log(current, 1), log(differentMain, 2), log(current, 3))!!.map { it.weightKg })
     }
-    @Test fun incompleteGroupDoesNotGainReps() {
+    @Test fun onlyMissedTopSetsRebuildFromActualReps() {
         val p = plan(70.0 to 8, 70.0 to 4, 70.0 to 10)
-        assertEquals(p.sets, next(p, log(p, reps = listOf(8, 3, 10)))!!.map { it.copy(upperReps = null) })
+        assertEquals(listOf(8, 4, 7), next(p, log(p, reps = listOf(8, 3, 6)))!!.map { it.targetReps })
     }
-    @Test fun heavierMissAllowsSuccessfulBackoffGroup() {
+    @Test fun heavierMissHoldsEvenASuccessfulBackoffGroup() {
         val p = plan(60.0 to 8, 70.0 to 8)
-        assertEquals(listOf(9, 8), next(p, log(p, reps = listOf(8, 7)))!!.map { it.targetReps })
+        assertEquals(listOf(8, 8), next(p, log(p, reps = listOf(8, 7)))!!.map { it.targetReps })
+    }
+    @Test fun rowMissBlocksLighterWeightRaiseAndClimbsAgainFromActualReps() {
+        val p = plan(30.0 to 12, 40.0 to 12, 50.0 to 10, pattern = "row")
+        val miss = log(p, 2, listOf(12, 12, 6))
+        val retry = p.copy(sets = next(p, log(p, 1), miss)!!)
+        assertEquals(listOf(30.0 to 12, 40.0 to 12, 50.0 to 7), retry.sets.map { it.weightKg to it.targetReps })
+        val missedAgain = log(retry, 3, listOf(12, 12, 5))
+        assertEquals(50.0 to 6, next(retry, miss, missedAgain)!!.last().let { it.weightKg to it.targetReps })
+        assertEquals(listOf(12, 12, 10), next(retry, miss, log(retry, 3, listOf(12, 12, 9)))!!.map { it.targetReps })
+        assertEquals(listOf(12, 12, 10), next(p, log(p, reps = listOf(12, 12, 9)))!!.map { it.targetReps })
+        assertEquals(listOf(12, 12, 10), next(p, log(p))!!.map { it.targetReps })
+        assertEquals(55.0, next(p, log(p, 1), log(p, 2))!!.last().weightKg)
+    }
+    @Test fun skippedTopSetKeepsItsPlanAndDoesNotAdvanceLighterSets() {
+        val p = plan(40.0 to 8, 50.0 to 10)
+        val old = log(p)
+        val skipped = old.copy(sets = listOf(old.sets.first(), old.sets.last().copy(
+            weightKg = 55.0, reps = 0, completed = false, repsEntered = false)))
+        assertEquals(listOf(40.0 to 8, 50.0 to 10), next(p, skipped)!!.map { it.weightKg to it.targetReps })
+        val missed = old.copy(sets = listOf(
+            old.sets.first().copy(reps = 0, completed = false, repsEntered = false),
+            old.sets.last().copy(reps = 6),
+        ))
+        assertEquals(listOf(8, 7), next(p, missed)!!.map { it.targetReps })
+    }
+    @Test fun previousWarmupDoesNotDisplaceWorkSetsWithTheSameIds() {
+        val old = plan(40.0 to 12, 50.0 to 10, 68.0 to 7, 68.0 to 7, warmup = true)
+        val current = old.copy(sets = old.sets.drop(1))
+        val result = next(current, log(old))!!
+        assertEquals(listOf(50.0 to 10, 68.0 to 8, 68.0 to 7), result.map { it.weightKg to it.targetReps })
+    }
+    @Test fun exceedingARepetitionGoalUsesActualRepsAcrossTheWholeRamp() {
+        val p = plan(40.0 to 8, 50.0 to 7, 50.0 to 7)
+        val result = next(p, log(p, reps = listOf(9, 9, 8)))!!
+        assertEquals(listOf(9, 10, 8), result.map { it.targetReps })
+    }
+    @Test fun leastAssistanceIsTheTopSetOnAMiss() {
+        val p = plan(40.0 to 8, 30.0 to 10, load = ProgressionLoad.ASSISTANCE)
+        val result = next(p, log(p, reps = listOf(8, 6)))!!
+        assertEquals(listOf(40.0 to 8, 30.0 to 7), result.map { it.weightKg to it.targetReps })
     }
     @Test fun missingRepsDoNotResetStreakOrCountAsSuccess() {
         val p = plan(70.0 to 10)

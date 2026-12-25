@@ -21,22 +21,40 @@ class ProgressionEngine {
             .thenByDescending { it.sessionId.orEmpty() }.thenByDescending { it.exerciseIndex }
             .thenByDescending { it.routineId.orEmpty() })
             .distinctBy { it.sessionId ?: "legacy:${it.epochDay}:${it.startedAtMs}" }
-        val positionIds = plan.sets.map { it.positionKey.substringBefore(':') }.toSet()
+        val work = plan.sets.filterNot { it.isWarmup }
+        if (work.isEmpty()) return null
+        val positions = work.indices.associateBy { work[it].positionKey.substringBefore(':') }
         fun align(log: ExerciseLog): ExerciseLog? {
-            val sharedPositions = log.sets.any { it.positionKey.isNotEmpty() && it.positionKey.substringBefore(':') in positionIds }
-            val rows = if (!sharedPositions && plan.sets.none { it.isWarmup }) log.sets.filter { !it.isWarmup } else log.sets
-            if (rows.size != plan.sets.size) return null
-            val matches = rows.zip(plan.sets).all { (old, target) ->
-                old.isWarmup == target.isWarmup && (!sharedPositions || old.positionKey == target.positionKey)
+            val rows = log.sets.filterNot { it.isWarmup }
+            if (rows.size != work.size) return null
+            // Replaced sets can shift the indices. Only a change in relative order or set type breaks the match.
+            var lastIndex = -1
+            for (row in rows) {
+                if (row.positionKey.isEmpty()) continue
+                val index = positions[row.positionKey.substringBefore(':')] ?: continue
+                if (index <= lastIndex || row.positionKey != work[index].positionKey) return null
+                lastIndex = index
             }
-            return log.copy(sets = rows).takeIf { matches }
+            return log.copy(sets = rows)
         }
-        // Existing set identities still detect reorders. Recreated sets inherit by working-set order.
         val comparable = sessions.map(::align).takeWhile { it != null }.filterNotNull()
-        val latest = comparable.firstOrNull() ?: return null
+        if (comparable.isEmpty()) return null
+        val next = nextWorkTargets(plan.copy(sets = work), comparable, settings, increment, defaultUpper).iterator()
+        return plan.sets.map { set ->
+            if (set.isWarmup) set.copy(upperReps = set.upperReps ?: maxOf(defaultUpper, set.targetReps))
+            else next.next()
+        }
+    }
+
+    private fun nextWorkTargets(
+        plan: ProgressionPlan, comparable: List<ExerciseLog>, settings: ProgressionSettings,
+        increment: IncrementCandidate, defaultUpper: Int,
+    ): List<ProgressionSetTarget> {
+        val latest = comparable.first()
         val targets = plan.sets.mapIndexed { i, set ->
             val previous = latest.sets[i]
             val upper = set.upperReps ?: previous.upperReps ?: maxOf(defaultUpper, set.targetReps)
+            if (!previous.completed || !previous.repsEntered) return@mapIndexed set.copy(upperReps = upper)
             val weight = previous.weightKg
             val nextWeight = weight?.let { ProgressionDefaults.nextWeight(it, increment, plan.load == ProgressionLoad.ASSISTANCE) }
             // Compare the actual hardware stage (including snapping), in either load direction.
@@ -44,11 +62,26 @@ class ProgressionEngine {
             val largeJump = plan.load != ProgressionLoad.BODYWEIGHT && !increment.needsConfirmation &&
                 weight != null && weight > 0.0 && nextWeight != null &&
                 kotlin.math.abs(nextWeight - weight) > weight * 0.15
-            set.copy(weightKg = weight, targetReps = previous.targetReps ?: set.targetReps,
-                upperReps = if (largeJump && !set.isWarmup) maxOf(upper, 20) else upper)
+            val reps = if (previous.progressionEligible && previous.reps > 0) previous.reps
+                else previous.targetReps ?: set.targetReps
+            set.copy(weightKg = weight, targetReps = reps,
+                upperReps = if (largeJump) maxOf(upper, 20) else upper)
         }.toMutableList()
-        val groups = targets.indices.filter { !targets[it].isWarmup }.groupBy { targets[it].weightKg }
+        val groups = targets.indices.groupBy { targets[it].weightKg }
             .entries.sortedByDescending { if (plan.load == ProgressionLoad.ASSISTANCE) -(it.key ?: 0.0) else it.key ?: 0.0 }
+        fun confirmed(row: LoggedSet) = row.completed && row.repsEntered && row.progressionEligible &&
+            row.reps > 0 && row.targetReps != null
+        // Rebuild each missed top set from the reps actually done. Keep every other set at its last performance.
+        val missed = groups.first().value.filter { i ->
+            val row = latest.sets[i]
+            confirmed(row) && row.reps < row.targetReps!!
+        }
+        if (missed.isNotEmpty()) {
+            missed.forEach { i -> targets[i] = targets[i].copy(targetReps = latest.sets[i].reps + 1) }
+            return targets
+        }
+        // An unfinished or uncertain set cannot confirm a progression or count as a miss.
+        if (latest.sets.any { !confirmed(it) }) return targets
         fun stepped(weight: Double?) = weight?.let { ProgressionDefaults.nextWeight(it, increment, plan.load == ProgressionLoad.ASSISTANCE) }
         // A raise moves one set first. History tells it apart from a planned ramp: these sets last shared the lighter weight.
         fun splitFrom(heavy: Map.Entry<Double?, List<Int>>, light: Map.Entry<Double?, List<Int>>): Boolean {
@@ -60,11 +93,6 @@ class ProgressionEngine {
             val (weight, indices) = group
             // Waits until the heavier set it was split from reaches its target.
             if (groups.any { splitFrom(it, group) }) continue
-            val current = indices.map { latest.sets[it] }
-            // Missing and unfinished sets are neither success nor a zero-rep failure.
-            if (current.any { !it.completed || !it.repsEntered || it.targetReps == null }) continue
-            if (current.any { it.reps < it.targetReps!! }) continue
-            if (current.any { !it.progressionEligible }) return targets
             val waiting = groups.filter { splitFrom(group, it) }.flatMap { it.value }
             if (waiting.isNotEmpty()) {
                 val reps = indices.minOf { targets[it].targetReps }
@@ -79,18 +107,17 @@ class ProgressionEngine {
             var streak = 0
             for (log in comparable) {
                 val historicalIndices = if (weight == groups.first().key) {
-                    val main = log.sets.indices.filter { !log.sets[it].isWarmup }.groupBy { log.sets[it].weightKg }
+                    val main = log.sets.indices.groupBy { log.sets[it].weightKg }
                         .entries.maxByOrNull { if (plan.load == ProgressionLoad.ASSISTANCE) -(it.key ?: 0.0) else it.key ?: 0.0 }
                     if (main == null || main.key != weight) break
                     main.value
                 } else {
-                    val sameWeight = log.sets.indices.filter { !log.sets[it].isWarmup && log.sets[it].weightKg == weight }
+                    val sameWeight = log.sets.indices.filter { log.sets[it].weightKg == weight }
                     if (sameWeight != indices) break
                     sameWeight
                 }
                 val rows = historicalIndices.map { log.sets[it] }
-                if (rows.any { !it.completed || !it.repsEntered || it.targetReps == null }) continue
-                if (rows.any { !it.progressionEligible }) continue
+                if (rows.any { !confirmed(it) }) continue
                 if (historicalIndices.any { log.sets[it].reps < targets[it].upperReps!! || log.sets[it].reps < log.sets[it].targetReps!! }) break
                 streak++
             }
