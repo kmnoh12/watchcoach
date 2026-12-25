@@ -3542,7 +3542,36 @@ class MainActivity : ComponentActivity() {
     private fun finishWorkout() {
         stopTicker()
         val completedWorkout = activeWorkout
-        completedWorkout?.let { it.analyses.putAll(SetAnalysisStore(this).loadForSession(it.sessionId)) }
+        var enqueuedComplete = false
+        if (completedWorkout != null) {
+            // One lock from the record to the close: a watch count arriving in between would be saved into the
+            // session that is about to be cleared. It waits, then finds the session closed and joins the record.
+            // Keep WorkoutWearingStore.bind() outside this lock (strict lock order avoids UI-thread ANR deadlocks).
+            synchronized(WorkoutRuntimeLock.monitor) {
+                // If the store refuses twice, the records below still carry the user's last edit (kept in memory),
+                // and FinishedWorkoutStore keeps that first record against a later recovery close.
+                if (!persistFinalWorkout(completedWorkout)) {
+                    Log.w(EVENT_TAG, "finish: snapshot save failed twice; recording the screen state with the last edit")
+                }
+                completedWorkout.analyses.putAll(SetAnalysisStore(this).loadForSession(completedWorkout.sessionId))
+                // Recording is idempotent per session, so a second attempt cannot duplicate logs.
+                val record = { runCatching { recordWorkoutLog(completedWorkout) } }
+                if (!record().recoverCatching { record().getOrThrow() }.onFailure {
+                        Log.e(EVENT_TAG, "workout recording failed; active session retained", it)
+                        Toast.makeText(this, getString(R.string.workout_result_save_failed), Toast.LENGTH_LONG).show()
+                    }.isSuccess) return
+                val completePayload = WearSync.complete(workoutSnapshot(completedWorkout), mayGoOn = false)
+                enqueuedComplete = runCatching { PhoneCommandOutbox(this).enqueue(completePayload) }.onFailure {
+                    Log.w("WatchCoachEvent", "watch complete command could not be persisted; app kept running", it)
+                    Toast.makeText(this, getString(R.string.workout_sync_failed_reopen), Toast.LENGTH_SHORT).show()
+                }.isSuccess
+                if (!closeFinishedSession(this, sessionStore, completedWorkout.sessionId)) {
+                    Toast.makeText(this, getString(R.string.workout_result_saved_finish_reopen), Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+        // Build the displayed result AFTER persistFinalWorkout so any watch completion merged at the finish
+        // instant is reflected immediately on the result screen.
         lastWorkoutResult = completedWorkout?.let { workout ->
             WorkoutResultUi(
                 sessionId = workout.sessionId,
@@ -3553,27 +3582,7 @@ class MainActivity : ComponentActivity() {
             )
         }
         lastWorkoutResult?.let(::persistLastWorkoutResult)
-        if (completedWorkout != null) {
-            // One lock from the record to the close: a watch count arriving in between would be saved into the
-            // session that is about to be cleared. It waits, then finds the session closed and joins the record.
-            synchronized(WorkoutRuntimeLock.monitor) {
-                // If the store refuses twice, the records below still carry the user's last edit (kept in memory),
-                // and FinishedWorkoutStore keeps that first record against a later recovery close.
-                if (!persistFinalWorkout(completedWorkout)) {
-                    Log.w(EVENT_TAG, "finish: snapshot save failed twice; recording the screen state with the last edit")
-                }
-                // Recording is idempotent per session, so a second attempt cannot duplicate logs.
-                val record = { runCatching { recordWorkoutLog(completedWorkout) } }
-                if (!record().recoverCatching { record().getOrThrow() }.onFailure {
-                        Log.e(EVENT_TAG, "workout recording failed; active session retained", it)
-                        Toast.makeText(this, getString(R.string.workout_result_save_failed), Toast.LENGTH_LONG).show()
-                    }.isSuccess) return
-                sendWear(WearSync.PATH_COMMAND, WearSync.complete(workoutSnapshot(completedWorkout), mayGoOn = false))
-                if (!closeFinishedSession(this, sessionStore, completedWorkout.sessionId)) {
-                    Toast.makeText(this, getString(R.string.workout_result_saved_finish_reopen), Toast.LENGTH_LONG).show()
-                }
-            }
-        }
+        if (enqueuedComplete) PhoneWorkoutService.flushPending(this)
         activeWorkout = null
         activeRestStartAtMs = 0L
         activeRestEndAtMs = 0L
@@ -4163,16 +4172,21 @@ class MainActivity : ComponentActivity() {
     private fun endWorkout(save: Boolean) {
         val stoppedWorkout = activeWorkout
         if (stoppedWorkout != null) {
-            // A second refused save still stops; the termination journal carries the screen state with the
-            // user's last edit, so the saved record does not fall back to the older stored snapshot.
-            val finalSnapshot = if (save && !persistFinalWorkout(stoppedWorkout)) {
-                Log.w(EVENT_TAG, "stop: snapshot save failed twice; journalling the screen state with the last edit")
-                runCatching { workoutSnapshot(stoppedWorkout) }.getOrNull()
-            } else null
             val termination = WorkoutTermination(this)
-            if (termination.stop(saveCompleted = save, finalSnapshot = finalSnapshot).onFailure {
+            val stopped = synchronized(WorkoutRuntimeLock.monitor) {
+                // A second refused save still stops; the termination journal carries the screen state with the
+                // user's last edit, so the saved record does not fall back to the older stored snapshot.
+                // Holding WorkoutRuntimeLock across persistFinalWorkout and termination.stop keeps a watch
+                // count arriving at this instant from slipping in between and being dropped.
+                val finalSnapshot = if (save && !persistFinalWorkout(stoppedWorkout)) {
+                    Log.w(EVENT_TAG, "stop: snapshot save failed twice; journalling the screen state with the last edit")
+                    runCatching { workoutSnapshot(stoppedWorkout) }.getOrNull()
+                } else null
+                !(termination.stop(saveCompleted = save, finalSnapshot = finalSnapshot).onFailure {
                     Log.e(EVENT_TAG, "workout stop failed; journal retained", it)
-                }.isFailure && !termination.pending()) {
+                }.isFailure && !termination.pending())
+            }
+            if (!stopped) {
                 Toast.makeText(this, getString(R.string.workout_end_save_failed), Toast.LENGTH_LONG).show()
                 return
             }

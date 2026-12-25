@@ -99,15 +99,17 @@ class WorkoutWearingStore(private val context: Context) {
     }
 
     /** [freeze] false only tells what the attempt would get; its binding is still open to a change of settings. */
-    fun bind(payload: String, freeze: Boolean = true): Result<String> = synchronized(lock) {
-        runCatching {
-            val fields = WearSync.parse(payload)
-            if (fields.firstOrNull() != "2" || fields.getOrNull(1) !in setOf("START", "SET", "SYNC")) return@runCatching payload
-            val session = fields.getOrNull(2).orEmpty()
-            if (CapturePurpose.forSession(session) != CapturePurpose.WORKOUT) return@runCatching payload
-            if (fields[1] == "SYNC" && (fields.getOrNull(11) == "RESTING" || (fields.getOrNull(12)?.toLongOrNull() ?: 0) > 0))
-                return@runCatching payload
-            val json = read(session) ?: return@runCatching payload // Existing workouts retain the legacy path.
+    fun bind(payload: String, freeze: Boolean = true): Result<String> {
+        val pre = runCatching { WearSync.parse(payload) }.getOrElse { return Result.failure(it) }
+        if (pre.firstOrNull() != "2" || pre.getOrNull(1) !in setOf("START", "SET", "SYNC")) return Result.success(payload)
+        if (CapturePurpose.forSession(pre.getOrNull(2).orEmpty()) != CapturePurpose.WORKOUT) return Result.success(payload)
+        if (pre[1] == "SYNC" && (pre.getOrNull(11) == "RESTING" || (pre.getOrNull(12)?.toLongOrNull() ?: 0) > 0))
+            return Result.success(payload)
+        return synchronized(lock) {
+            runCatching {
+                val fields = pre
+                val session = fields.getOrNull(2).orEmpty()
+                val json = read(session) ?: return@runCatching payload // Existing workouts retain the legacy path.
             val set = fields.getOrNull(13).orEmpty(); val attempt = fields.getOrNull(14).orEmpty()
             if (!set.matches(ID) || !attempt.matches(ID)) return@runCatching payload
             val exercise = fields[3]
@@ -152,6 +154,7 @@ class WorkoutWearingStore(private val context: Context) {
             val tempo = frozen.optString("tempoSettings")
             require(fields.getOrNull(21).isNullOrEmpty() || fields[21] == tempo) { "Set tempo settings changed" }
             if (tempo.isEmpty()) withDirection else WearSync.withTempoSettings(withDirection, WorkoutTempoSettingsCodec.decode(tempo))
+        }
         }
     }
 

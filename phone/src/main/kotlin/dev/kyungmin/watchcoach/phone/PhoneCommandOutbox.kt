@@ -1,9 +1,16 @@
 package dev.kyungmin.watchcoach.phone
 
 import android.content.Context
+import android.os.SystemClock
 import dev.kyungmin.watchcoach.core.SetIdentity
+import dev.kyungmin.watchcoach.core.WatchAckDisposition
+import dev.kyungmin.watchcoach.core.WatchOwnershipRank
+import dev.kyungmin.watchcoach.core.WatchPeerRecord
+import dev.kyungmin.watchcoach.core.WatchPeerState
+import dev.kyungmin.watchcoach.core.WatchPeerTracker
 import dev.kyungmin.watchcoach.core.WearSync
 import dev.kyungmin.watchcoach.core.WeightUnit
+import org.json.JSONObject
 
 /** The latest desired command stays durable until the watch commits and acknowledges it. */
 internal enum class CommandAckResult { IGNORED, APPLIED, RETRY, RESYNC, BLOCKED, ALREADY_CLOSED }
@@ -11,7 +18,9 @@ internal enum class CommandAckResult { IGNORED, APPLIED, RETRY, RESYNC, BLOCKED,
 class PhoneCommandOutbox(private val context: Context) {
     private val prefs = context.getSharedPreferences("wear-command-outbox", Context.MODE_PRIVATE)
 
-    fun enqueue(payload: String): String = synchronized(WorkoutRuntimeLock.monitor) { synchronized(lock) {
+    fun enqueue(payload: String): String = enqueueForNode(payload, null)
+
+    internal fun enqueueForNode(payload: String, targetNodeId: String?): String = synchronized(WorkoutRuntimeLock.monitor) { synchronized(lock) {
         val f = WearSync.parse(payload)
         if (f.getOrNull(1) == "QUERY") return@synchronized payload
         val rich = if (f.firstOrNull() == "1") {
@@ -33,7 +42,9 @@ class PhoneCommandOutbox(private val context: Context) {
         val revision = Math.addExact(prefs.getLong("revision", 0), 1L)
         if (rich.size == 10) rich.add(revision.toString()) else rich[10] = revision.toString()
         val stamped = WorkoutLiveCount(context).decorateCommand(withWorkoutDisplay(rich))
-        check(prefs.edit().putLong("revision", revision).putString("pending", stamped).remove("ackStatus").remove("deliveryBlocked").commit()) { "Failed to persist watch command" }
+        val edit = prefs.edit().putLong("revision", revision).putString("pending", stamped).remove("ackStatus").remove("deliveryBlocked")
+        if (targetNodeId.isNullOrBlank()) edit.remove(KEY_TARGET_NODE) else edit.putString(KEY_TARGET_NODE, targetNodeId)
+        check(edit.commit()) { "Failed to persist watch command" }
         stamped
     } }
 
@@ -71,9 +82,46 @@ class PhoneCommandOutbox(private val context: Context) {
         if (prefs.getBoolean("deliveryBlocked", false)) null else prefs.getString("pending", null)
     }
 
-    fun acknowledge(payload: String): Boolean = receiveAck(payload) in setOf(CommandAckResult.APPLIED, CommandAckResult.ALREADY_CLOSED)
+    internal fun observePeer(
+        sessionId: String,
+        nodeId: String?,
+        rank: WatchOwnershipRank,
+        nowElapsedMs: Long = SystemClock.elapsedRealtime(),
+    ): Boolean = synchronized(lock) {
+        if (nodeId.isNullOrBlank()) return@synchronized true
+        val current = readPeerState()
+        val (updated, accepted) = WatchPeerTracker.observeActivity(current, sessionId, nodeId, rank, nowElapsedMs)
+        if (updated != current) {
+            prefs.edit().putString(KEY_PEER_STATE, encodePeerState(updated)).apply()
+        }
+        accepted
+    }
 
-    internal fun receiveAck(payload: String): CommandAckResult = synchronized(lock) {
+    internal fun activeNodeId(sessionId: String): String? = synchronized(lock) {
+        WatchPeerTracker.activeNodeFor(readPeerState(), sessionId)
+    }
+
+    internal fun peerState(): WatchPeerState = synchronized(lock) { readPeerState() }
+
+    internal fun shouldDeliverTo(nodeId: String, payload: String): Boolean = synchronized(lock) {
+        val fields = WearSync.parse(payload)
+        if (fields.firstOrNull() != "2" || fields.size < 11) return@synchronized true
+        val sessionId = fields[2]
+        val revision = fields[10].toLongOrNull() ?: return@synchronized true
+        val pending = prefs.getString("pending", null)
+        val targetNode = if (pending == payload) prefs.getString(KEY_TARGET_NODE, null) else null
+        WatchPeerTracker.shouldDeliverTo(readPeerState(), nodeId, sessionId, revision, targetNode)
+    }
+
+    fun acknowledge(payload: String): Boolean = receiveAck(payload, null) in setOf(CommandAckResult.APPLIED, CommandAckResult.ALREADY_CLOSED)
+
+    internal fun receiveAck(payload: String): CommandAckResult = receiveAck(payload, null)
+
+    internal fun receiveAck(
+        payload: String,
+        sourceNodeId: String?,
+        nowElapsedMs: Long = SystemClock.elapsedRealtime(),
+    ): CommandAckResult = synchronized(lock) {
         val ack = WearSync.parse(payload)
         val pending = prefs.getString("pending", null)?.let(WearSync::parse) ?: return@synchronized CommandAckResult.IGNORED
         if (ack.size !in 4..7 || ack[0] != "1" || ack[1] != pending[2] || ack[2] != pending.getOrNull(10)) return@synchronized CommandAckResult.IGNORED
@@ -85,23 +133,48 @@ class PhoneCommandOutbox(private val context: Context) {
             ack.getOrNull(6) != dev.kyungmin.watchcoach.core.WorkoutTempoSettingsCodec.hash(tempo)) return@synchronized CommandAckResult.IGNORED
         val peerRevision = if (ack.size >= 5) ack[4].toLongOrNull()?.takeIf { it in 0 until Long.MAX_VALUE }
             ?: return@synchronized CommandAckResult.IGNORED else null
-        if (peerRevision != null && ack[3] in setOf("APPLIED", "DUPLICATE") && peerRevision != ack[2].toLong()) return@synchronized CommandAckResult.IGNORED
-        val result = when (ack[3]) {
-            "APPLIED", "DUPLICATE" -> CommandAckResult.APPLIED
-            "WAITING_COMPLETION", "CAPTURE_RECOVERY_REQUIRED" -> CommandAckResult.RETRY
-            "WRONG_SESSION" -> CommandAckResult.RESYNC
-            "STALE" -> if (peerRevision != null && peerRevision >= ack[2].toLong()) CommandAckResult.RESYNC else CommandAckResult.BLOCKED
-            "CLOSED_SESSION" -> if (pending[1] in setOf("STOP", "END", "COMPLETE")) CommandAckResult.ALREADY_CLOSED else CommandAckResult.BLOCKED
-            "INVALID", "PATTERN_NOT_READY", "PATTERN_BINDING_CHANGED", "START_CONTEXT_CHANGED", "START_PROFILE_CHANGED", "TEMPO_SETTINGS_CHANGED" -> CommandAckResult.BLOCKED
-            else -> return@synchronized CommandAckResult.IGNORED
+        val pendingRevision = pending.getOrNull(10)?.toLongOrNull() ?: return@synchronized CommandAckResult.IGNORED
+        val ackRevision = ack[2].toLongOrNull() ?: return@synchronized CommandAckResult.IGNORED
+        val currentPeers = readPeerState()
+        val decision = WatchPeerTracker.evaluateCommandAck(
+            state = currentPeers,
+            pendingSessionId = pending[2],
+            pendingCommandType = pending[1],
+            pendingRevision = pendingRevision,
+            targetNodeId = prefs.getString(KEY_TARGET_NODE, null),
+            sourceNodeId = sourceNodeId,
+            ackSessionId = ack[1],
+            ackRevision = ackRevision,
+            ackStatus = ack[3],
+            peerRevision = peerRevision,
+            nowElapsedMs = nowElapsedMs,
+        )
+        val result = when (decision.disposition) {
+            WatchAckDisposition.IGNORED -> CommandAckResult.IGNORED
+            WatchAckDisposition.APPLIED -> CommandAckResult.APPLIED
+            WatchAckDisposition.RETRY -> CommandAckResult.RETRY
+            WatchAckDisposition.RESYNC -> CommandAckResult.RESYNC
+            WatchAckDisposition.BLOCKED -> CommandAckResult.BLOCKED
+            WatchAckDisposition.ALREADY_CLOSED -> CommandAckResult.ALREADY_CLOSED
+        }
+        if (result == CommandAckResult.IGNORED) {
+            if (decision.state != currentPeers) {
+                check(prefs.edit().putString(KEY_PEER_STATE, encodePeerState(decision.state)).commit()) {
+                    "Failed to persist secondary watch acknowledgement state"
+                }
+            }
+            return@synchronized CommandAckResult.IGNORED
         }
         val edit = prefs.edit().putString("ackStatus", ack[3])
+        if (decision.state != currentPeers) {
+            edit.putString(KEY_PEER_STATE, encodePeerState(decision.state))
+        }
         if (result == CommandAckResult.APPLIED && direction.isNotEmpty()) {
             edit.putString("directionStoredHash", ack[5]).putString("directionStoredSession", pending[2])
                 .putLong("directionStoredAtMs", System.currentTimeMillis())
         }
         when (result) {
-            CommandAckResult.APPLIED, CommandAckResult.ALREADY_CLOSED -> edit.remove("pending").remove("deliveryBlocked")
+            CommandAckResult.APPLIED, CommandAckResult.ALREADY_CLOSED -> edit.remove("pending").remove("deliveryBlocked").remove(KEY_TARGET_NODE)
             CommandAckResult.RESYNC, CommandAckResult.BLOCKED -> edit.putBoolean("deliveryBlocked", true)
             CommandAckResult.RETRY -> edit.putBoolean("deliveryBlocked", false)
             else -> Unit
@@ -113,5 +186,59 @@ class PhoneCommandOutbox(private val context: Context) {
         result
     }
 
-    companion object { private val lock = Any() }
+    private fun readPeerState(): WatchPeerState {
+        val raw = prefs.getString(KEY_PEER_STATE, null) ?: return WatchPeerState()
+        return runCatching {
+            val root = JSONObject(raw)
+            val peersJson = root.optJSONObject("peers") ?: JSONObject()
+            val peers = linkedMapOf<String, WatchPeerRecord>()
+            peersJson.keys().forEach { id ->
+                val row = peersJson.optJSONObject(id) ?: return@forEach
+                peers[id] = WatchPeerRecord(
+                    nodeId = id,
+                    sessionId = row.optString("sessionId"),
+                    lastAckedRevision = row.optLong("lastAckedRevision", 0L),
+                    lastPeerRevision = row.optLong("lastPeerRevision", 0L),
+                    lastAckStatus = row.optString("lastAckStatus"),
+                    lastSeenElapsedMs = row.optLong("lastSeenElapsedMs", 0L),
+                    rank = runCatching { WatchOwnershipRank.valueOf(row.optString("rank", "PASSIVE")) }
+                        .getOrDefault(WatchOwnershipRank.PASSIVE),
+                )
+            }
+            WatchPeerState(
+                sessionId = root.optString("sessionId"),
+                activeNodeId = root.optString("activeNodeId").takeIf { it.isNotBlank() },
+                activeRank = runCatching { WatchOwnershipRank.valueOf(root.optString("activeRank", "PASSIVE")) }
+                    .getOrDefault(WatchOwnershipRank.PASSIVE),
+                activeLastSeenElapsedMs = root.optLong("activeLastSeenElapsedMs", 0L),
+                peers = peers,
+            )
+        }.getOrDefault(WatchPeerState())
+    }
+
+    private fun encodePeerState(state: WatchPeerState): String {
+        val peersJson = JSONObject()
+        state.peers.forEach { (id, peer) ->
+            peersJson.put(id, JSONObject()
+                .put("sessionId", peer.sessionId)
+                .put("lastAckedRevision", peer.lastAckedRevision)
+                .put("lastPeerRevision", peer.lastPeerRevision)
+                .put("lastAckStatus", peer.lastAckStatus)
+                .put("lastSeenElapsedMs", peer.lastSeenElapsedMs)
+                .put("rank", peer.rank.name))
+        }
+        return JSONObject()
+            .put("sessionId", state.sessionId)
+            .put("activeNodeId", state.activeNodeId.orEmpty())
+            .put("activeRank", state.activeRank.name)
+            .put("activeLastSeenElapsedMs", state.activeLastSeenElapsedMs)
+            .put("peers", peersJson)
+            .toString()
+    }
+
+    companion object {
+        private val lock = Any()
+        private const val KEY_PEER_STATE = "peerState"
+        private const val KEY_TARGET_NODE = "targetNode"
+    }
 }

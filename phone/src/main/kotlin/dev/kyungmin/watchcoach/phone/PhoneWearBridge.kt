@@ -215,6 +215,9 @@ class PhoneWearBridge(
                 emptyList()
             }
             nodes.forEach { node ->
+                if (path == WearSync.PATH_COMMAND && commandType != "QUERY" && !commandOutbox.shouldDeliverTo(node, payload)) {
+                    return@forEach
+                }
                 runCatching { sendToNode(node, path, payload) }
                     .onFailure { Log.w("WatchCoachEvent", "watch command delivery deferred node=$node path=$path", it) }
             }

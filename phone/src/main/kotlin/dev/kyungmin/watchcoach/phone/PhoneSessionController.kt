@@ -202,37 +202,37 @@ class PhoneSessionController(private val store: SessionStore, private val send: 
         val event = SetCompletionEvent(fields[1], fields[2], fields[4].toInt(), fields[5].toInt(), 0,
             if (completionId == null) fields[11].toLong() else 0L, setId = fields.getOrNull(17).orEmpty(), attemptId = fields.getOrNull(18).orEmpty(),
             firstSideDurationMs = fields.getOrNull(19)?.toLongOrNull()?.takeIf { it in 0..86_400_000L }, completedAtMs = nowMs)
-        if (completionId != null && (store.hasCompletionReceipt(event.sessionId, completionId) || store.isSessionClosed(event.sessionId))) {
-            if (store.isSessionClosed(event.sessionId)) store.addToFinished(event.copy(repSource = SetRepSource.WATCH), fields[11].toLongOrNull())
-            send(WearSync.PATH_SET_ACK, WearSync.setAck(event.sessionId, event.exerciseId, event.setIndex, completionId, event.setId, event.attemptId))
-            return@runCatching null
+        val outcome = store.receiveWatchCompletion(event, nowMs, completionId, fields[11].toLongOrNull()).getOrThrow()
+        when (outcome) {
+            WatchCompletionOutcome.AlreadyHandled,
+            WatchCompletionOutcome.AddedToFinished,
+            WatchCompletionOutcome.UnknownSession,
+            -> {
+                if (completionId != null) {
+                    send(WearSync.PATH_SET_ACK, WearSync.setAck(event.sessionId, event.exerciseId, event.setIndex, completionId, event.setId, event.attemptId))
+                }
+                return@runCatching null
+            }
+            is WatchCompletionOutcome.Evaluated -> {
+                Log.i("WatchCoachEvent", WatchCoachEventTrace.format(WatchCoachEventMarker.SET_COMPLETE_RECEIVED, event.sessionId, event.exerciseId, event.setIndex))
+                val result = outcome.result
+                if (result is SetCompletionResult.Applied) {
+                    Log.i("WatchCoachEvent", WatchCoachEventTrace.format(WatchCoachEventMarker.SNAPSHOT_SAVED, event.sessionId, event.exerciseId, event.setIndex))
+                    val completed = SetIdentity.resolve(result.snapshot, event.exerciseId, event.setIndex, event.setId, event.attemptId)!!
+                    if (result.snapshot.paused || result.snapshot.phase != WorkoutPhase.RESTING) resync().getOrThrow()
+                    else send(WearSync.PATH_COMMAND, command(result.snapshot, "REST", Supersets.restSeconds(result.snapshot, completed)))
+                    Log.i("WatchCoachEvent", WatchCoachEventTrace.format(WatchCoachEventMarker.REST_COMMAND_SENT, event.sessionId, event.exerciseId, event.setIndex,
+                        detail = if (result.snapshot.paused) "command=SYNC_PAUSED" else if (result.snapshot.phase != WorkoutPhase.RESTING) "command=SYNC_UNILATERAL" else "command=REST"))
+                } else if (result is SetCompletionResult.Rejected) {
+                    Log.w("WatchCoachEvent", WatchCoachEventTrace.format(WatchCoachEventMarker.EVENT_FAILED, event.sessionId, event.exerciseId, event.setIndex, detail = "set_rejected:${result.reason}"))
+                }
+                if (completionId != null && !(result is SetCompletionResult.Rejected && result.reason == "unknown_session")) {
+                    send(WearSync.PATH_SET_ACK, WearSync.setAck(event.sessionId, event.exerciseId, event.setIndex, completionId, event.setId, event.attemptId))
+                    if (result is SetCompletionResult.Rejected) resync().getOrThrow()
+                }
+                result
+            }
         }
-        val active = store.loadActive().getOrThrow()
-        if (completionId != null && (active == null || active.sessionId != event.sessionId)) {
-            // A count for a session this phone does not have cannot be stored here; answering stops the watch resending it,
-            // and any workout the phone does have stays as it is.
-            send(WearSync.PATH_SET_ACK, WearSync.setAck(event.sessionId, event.exerciseId, event.setIndex, completionId, event.setId, event.attemptId))
-            return@runCatching null
-        }
-        Log.i("WatchCoachEvent", WatchCoachEventTrace.format(WatchCoachEventMarker.SET_COMPLETE_RECEIVED, event.sessionId, event.exerciseId, event.setIndex))
-        val result = store.completeWatchSet(event, nowMs, completionId).getOrThrow()
-        if (result is SetCompletionResult.Applied) {
-            Log.i("WatchCoachEvent", WatchCoachEventTrace.format(WatchCoachEventMarker.SNAPSHOT_SAVED, event.sessionId, event.exerciseId, event.setIndex))
-            val completed = SetIdentity.resolve(result.snapshot, event.exerciseId, event.setIndex, event.setId, event.attemptId)!!
-            if (result.snapshot.paused || result.snapshot.phase != WorkoutPhase.RESTING) resync().getOrThrow()
-            else send(WearSync.PATH_COMMAND, command(result.snapshot, "REST", Supersets.restSeconds(result.snapshot, completed)))
-            Log.i("WatchCoachEvent", WatchCoachEventTrace.format(WatchCoachEventMarker.REST_COMMAND_SENT, event.sessionId, event.exerciseId, event.setIndex,
-                detail = if (result.snapshot.paused) "command=SYNC_PAUSED" else if (result.snapshot.phase != WorkoutPhase.RESTING) "command=SYNC_UNILATERAL" else "command=REST"))
-        } else if (result is SetCompletionResult.Rejected) {
-            Log.w("WatchCoachEvent", WatchCoachEventTrace.format(WatchCoachEventMarker.EVENT_FAILED, event.sessionId, event.exerciseId, event.setIndex, detail = "set_rejected:${result.reason}"))
-        }
-        if (completionId != null && !(result is SetCompletionResult.Rejected && result.reason == "unknown_session")) {
-            if (result is SetCompletionResult.Rejected) check(store.rememberCompletionReceipt(event.sessionId, completionId))
-
-            send(WearSync.PATH_SET_ACK, WearSync.setAck(event.sessionId, event.exerciseId, event.setIndex, completionId, event.setId, event.attemptId))
-            if (result is SetCompletionResult.Rejected) resync().getOrThrow()
-        }
-        result
     }
 
     /**
@@ -242,23 +242,17 @@ class PhoneSessionController(private val store: SessionStore, private val send: 
     fun receiveAway(payload: String, nowMs: Long): Result<WorkoutSnapshot?> = runCatching {
         val report = AwayReport.decode(payload)
         fun answer(here: Boolean) = send(WearSync.PATH_AWAY_ACK, AwayAck(report.sessionId, report.seq, here).encode())
-        if (store.isSessionClosed(report.sessionId)) {
-            report.entries.forEachIndexed { index, done ->
-                if (done !is AwayEntry.Done) return@forEachIndexed
-                val typed = report.entries.drop(index + 1).filterIsInstance<AwayEntry.Edit>()
-                    .lastOrNull { it.previous && it.setId == done.setId && it.reps != null }?.reps
-                val source = if (typed != null) SetRepSource.MANUAL else done.source ?: SetRepSource.WATCH
-                val added = store.addToFinished(SetCompletionEvent(report.sessionId, done.exerciseId, done.setIndex, typed ?: done.reps ?: 0, 0, 0,
-                    source, done.setId, done.attemptId, completedAtMs = done.atMs), done.atMs.takeIf { source != SetRepSource.MANUAL })
-                if (!added) Log.w("WatchCoachEvent", "set done away not added to the finished workout set=${done.setId}")
+        when (val outcome = store.applyAwayOrFinish(report, nowMs).getOrThrow()) {
+            AwayApplyOutcome.ClosedSession, AwayApplyOutcome.UnknownSession -> {
+                answer(true) // Closed (already added to finished record) or unknown session: stop resending.
+                null
             }
-            answer(true)
-            return@runCatching null
+            is AwayApplyOutcome.Applied -> {
+                answer(outcome.here)
+                resync().getOrThrow()
+                outcome.snapshot
+            }
         }
-        val applied = store.applyAway(report, nowMs).getOrThrow()
-        answer(applied?.second ?: true) // A workout this phone does not have: answered, so the watch stops resending it.
-        if (applied != null) resync().getOrThrow()
-        applied?.first
     }
 
     /** UI calls this with the visible set identity. No views, timers or automatic side transitions here. */

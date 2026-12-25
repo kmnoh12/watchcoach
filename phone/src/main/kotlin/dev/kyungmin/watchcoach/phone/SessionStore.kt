@@ -10,6 +10,21 @@ import java.security.MessageDigest
 data class ManualSetApplication(val ack: ManualSetAck, val snapshot: WorkoutSnapshot?, val restStarted: Boolean = false)
 data class WatchWorkoutApplication(val ack: WatchWorkoutControlAck, val snapshot: WorkoutSnapshot?)
 
+/** Atomic outcome of delivering a watch set completion under [WorkoutRuntimeLock.monitor]. */
+internal sealed interface WatchCompletionOutcome {
+    data object AlreadyHandled : WatchCompletionOutcome
+    data object AddedToFinished : WatchCompletionOutcome
+    data object UnknownSession : WatchCompletionOutcome
+    data class Evaluated(val result: SetCompletionResult) : WatchCompletionOutcome
+}
+
+/** Atomic outcome of delivering a watch away report under [WorkoutRuntimeLock.monitor]. */
+internal sealed interface AwayApplyOutcome {
+    data object ClosedSession : AwayApplyOutcome
+    data object UnknownSession : AwayApplyOutcome
+    data class Applied(val snapshot: WorkoutSnapshot, val here: Boolean) : AwayApplyOutcome
+}
+
 /** [atMs] is when the last set's rest ran out; [pausedMs] is the pause total up to then. */
 internal data class WorkoutEnd(val atMs: Long, val pausedMs: Long) {
     fun activeMs(startedAtMs: Long, nowMs: Long): Long = (minOf(nowMs, atMs) - startedAtMs - pausedMs).coerceAtLeast(0)
@@ -363,22 +378,81 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
     fun completeWatchSet(event: SetCompletionEvent, nowMs: Long, completionId: String? = null): Result<SetCompletionResult> = synchronized(lock) {
         runCatching {
             val current = read() ?: error("Missing active workout snapshot")
-            val set = SetIdentity.resolve(current, event.exerciseId, event.setIndex, event.setId, event.attemptId)
-            val filled = WorkoutSessionReducer.fillUnknownReps(current, event.copy(repSource = SetRepSource.WATCH))
-            if (filled != current) {
-                check(commit(filled, completionId)) { "Failed to fill a late watch count" }
-                return@runCatching SetCompletionResult.Duplicate(requireNotNull(read()))
+            completeWatchSetLocked(current, event, nowMs, completionId)
+        }
+    }
+
+    /**
+     * Evaluates a watch set completion atomically under [lock] so a concurrent finish cannot leave a gap
+     * between checking [isSessionClosed] and applying to the active session.
+     */
+    internal fun receiveWatchCompletion(
+        event: SetCompletionEvent,
+        nowMs: Long,
+        completionId: String?,
+        countedAtMs: Long?,
+    ): Result<WatchCompletionOutcome> = synchronized(lock) {
+        runCatching {
+            if (completionId != null && hasCompletionReceipt(event.sessionId, completionId)) {
+                return@runCatching WatchCompletionOutcome.AlreadyHandled
             }
-            if (event.sessionId == current.sessionId && completionId != null && set?.completed == true) {
-                check(prefs.edit().putString(KEY_RECEIPTS, receiptList(event.sessionId, completionId)).commit())
-                return@runCatching SetCompletionResult.Duplicate(current)
+            if (isSessionClosed(event.sessionId)) {
+                addToFinished(event.copy(repSource = SetRepSource.WATCH), countedAtMs)
+                return@runCatching WatchCompletionOutcome.AddedToFinished
             }
-            val restMs = (set?.let { Supersets.restSeconds(current, it) } ?: 90) * 1_000L
-            val correction = set?.takeUnless(SetClock::isHold)?.let { WorkoutLiveCount(context).completionOffset(current, it, event.reps)?.takeUnless { offset -> offset == 0 } }
-            val corrected = event.copy(restEndAtMs = nowMs + restMs,
-                reps = correction?.let { (event.reps + it).coerceIn(0, 9_999) } ?: event.reps,
-                repSource = if (correction == null) SetRepSource.WATCH else SetRepSource.MANUAL)
-            complete(current, corrected, completionId, if (current.paused) restMs else null)
+            val current = read()
+            if (current == null || current.sessionId != event.sessionId) {
+                return@runCatching if (completionId != null) WatchCompletionOutcome.UnknownSession
+                else error("Missing active workout snapshot")
+            }
+            val result = completeWatchSetLocked(current, event, nowMs, completionId)
+            if (completionId != null && result is SetCompletionResult.Rejected && result.reason != "unknown_session") {
+                check(rememberCompletionReceipt(event.sessionId, completionId))
+            }
+            WatchCompletionOutcome.Evaluated(result)
+        }
+    }
+
+    private fun completeWatchSetLocked(current: WorkoutSnapshot, event: SetCompletionEvent, nowMs: Long, completionId: String?): SetCompletionResult {
+        val set = SetIdentity.resolve(current, event.exerciseId, event.setIndex, event.setId, event.attemptId)
+        val filled = WorkoutSessionReducer.fillUnknownReps(current, event.copy(repSource = SetRepSource.WATCH))
+        if (filled != current) {
+            check(commit(filled, completionId)) { "Failed to fill a late watch count" }
+            return SetCompletionResult.Duplicate(requireNotNull(read()))
+        }
+        if (event.sessionId == current.sessionId && completionId != null && set?.completed == true) {
+            check(prefs.edit().putString(KEY_RECEIPTS, receiptList(event.sessionId, completionId)).commit())
+            return SetCompletionResult.Duplicate(current)
+        }
+        val restMs = (set?.let { Supersets.restSeconds(current, it) } ?: 90) * 1_000L
+        val correction = set?.takeUnless(SetClock::isHold)?.let { WorkoutLiveCount(context).completionOffset(current, it, event.reps)?.takeUnless { offset -> offset == 0 } }
+        val corrected = event.copy(restEndAtMs = nowMs + restMs,
+            reps = correction?.let { (event.reps + it).coerceIn(0, 9_999) } ?: event.reps,
+            repSource = if (correction == null) SetRepSource.WATCH else SetRepSource.MANUAL)
+        return complete(current, corrected, completionId, if (current.paused) restMs else null)
+    }
+
+    /**
+     * Applies an away report atomically under [lock]: if the session finished right before this report arrived,
+     * the sets done away are routed into [FinishedWorkoutStore] instead of being silently acknowledged and dropped.
+     */
+    internal fun applyAwayOrFinish(report: AwayReport, nowMs: Long): Result<AwayApplyOutcome> = synchronized(lock) {
+        runCatching {
+            if (isSessionClosed(report.sessionId)) {
+                report.entries.forEachIndexed { index, done ->
+                    if (done !is AwayEntry.Done) return@forEachIndexed
+                    val typed = report.entries.drop(index + 1).filterIsInstance<AwayEntry.Edit>()
+                        .lastOrNull { it.previous && it.setId == done.setId && it.reps != null }?.reps
+                    val source = if (typed != null) SetRepSource.MANUAL else done.source ?: SetRepSource.WATCH
+                    val added = addToFinished(SetCompletionEvent(report.sessionId, done.exerciseId, done.setIndex, typed ?: done.reps ?: 0, 0, 0,
+                        source, done.setId, done.attemptId, completedAtMs = done.atMs), done.atMs.takeIf { source != SetRepSource.MANUAL })
+                    if (!added) android.util.Log.w("WatchCoachEvent", "set done away not added to the finished workout set=${done.setId}")
+                }
+                return@runCatching AwayApplyOutcome.ClosedSession
+            }
+            val applied = applyAway(report, nowMs).getOrThrow()
+            if (applied == null) AwayApplyOutcome.UnknownSession
+            else AwayApplyOutcome.Applied(applied.first, applied.second)
         }
     }
 

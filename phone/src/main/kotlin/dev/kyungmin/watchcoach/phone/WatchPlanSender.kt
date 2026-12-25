@@ -29,9 +29,11 @@ internal class WatchPlanSender(private val context: Context) {
             builtFrom = from
         }
         val current = plan ?: return null
+        val activeNode = PhoneCommandOutbox(context).activeNodeId(snapshot.sessionId)
+        val attemptKey = "${activeNode.orEmpty()}:${current.fingerprint}"
         synchronized(lock) {
-            if (context.prefs().getString(KEY_HELD, "") == current.fingerprint) return null
-            if (tried != current.fingerprint) { tried = current.fingerprint; tries = 0 }
+            if (context.prefs().getString(heldKey(activeNode), "") == current.fingerprint) return null
+            if (tried != attemptKey) { tried = attemptKey; tries = 0 }
             if (tries >= MAX_TRIES) return null
             tries += 1
         }
@@ -45,11 +47,20 @@ internal class WatchPlanSender(private val context: Context) {
         private const val MAX_TRIES = 5
         private const val KEY_HELD = "held"
         private fun Context.prefs() = getSharedPreferences("watch-plan", Context.MODE_PRIVATE)
+        private fun heldKey(nodeId: String?) = if (nodeId.isNullOrBlank()) KEY_HELD else "$KEY_HELD:$nodeId"
 
         /** The watch says which plan it holds, by answering one or when it comes back. */
-        fun held(context: Context, fingerprint: String) = synchronized(lock) {
-            tries = 0
-            if (context.prefs().getString(KEY_HELD, "") != fingerprint) context.prefs().edit().putString(KEY_HELD, fingerprint).apply()
+        fun held(context: Context, fingerprint: String) = held(context, fingerprint, null)
+
+        fun held(context: Context, fingerprint: String, sourceNodeId: String?) = synchronized(lock) {
+            val key = heldKey(sourceNodeId)
+            val prefs = context.prefs()
+            if (prefs.getString(key, "") != fingerprint) {
+                if (tried.startsWith("${sourceNodeId.orEmpty()}:")) tries = 0
+                prefs.edit().putString(key, fingerprint).apply()
+            } else if (sourceNodeId.isNullOrBlank()) {
+                tries = 0
+            }
         }
     }
 }

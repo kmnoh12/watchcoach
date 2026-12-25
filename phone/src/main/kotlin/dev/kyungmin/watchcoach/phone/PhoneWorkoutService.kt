@@ -320,12 +320,24 @@ class PhoneWorkoutService : Service() {
             }.onFailure { Log.w("WatchCoachEvent", "watch command retry retained until service can start", it) }
         }
 
+        /** Triggers delivery of an already-enqueued outbox command even if the active session close was journalled. */
+        internal fun flushPending(context: android.content.Context) {
+            if (PhoneCommandOutbox(context).pendingForDelivery() == null) return
+            runCatching {
+                androidx.core.content.ContextCompat.startForegroundService(context,
+                    Intent(context, PhoneWorkoutService::class.java).putExtra(EXTRA_ACTION, ACTION_RETRY))
+            }.onFailure { Log.w("WatchCoachEvent", "watch command flush retained until service can start", it) }
+        }
+
         fun publishSessionChanged(context: android.content.Context) {
             context.sendBroadcast(Intent(ACTION_SESSION_CHANGED).setPackage(context.packageName))
         }
 
         /** Returns false when the command could not be frozen or handed to the service; never throws for those cases. */
-        fun send(context: android.content.Context, path: String, payload: String): Boolean {
+        fun send(context: android.content.Context, path: String, payload: String): Boolean =
+            sendToNode(context, path, payload, null)
+
+        internal fun sendToNode(context: android.content.Context, path: String, payload: String, targetNodeId: String?): Boolean {
             val type = runCatching { WearSync.parse(payload).getOrNull(1) }.getOrNull()
             if (path == WearSync.PATH_COMMAND && type == null) {
                 Log.w("WatchCoachEvent", "watch command rejected: invalid payload")
@@ -345,7 +357,7 @@ class PhoneWorkoutService : Service() {
             } else payload
             if (durable) {
                 try {
-                    PhoneCommandOutbox(context).enqueue(bound)
+                    PhoneCommandOutbox(context).enqueueForNode(bound, targetNodeId)
                 } catch (error: RuntimeException) {
                     Log.w("WatchCoachEvent", "watch command could not be persisted", error)
                     notifyCommandRejected(context, "OUTBOX")
