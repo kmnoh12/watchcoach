@@ -75,6 +75,7 @@ class RepCueSyncTest {
     }
 
     private fun latestPersistedReps(service: WearWorkoutService): Int {
+        assertTrue(service.drainPersistence())
         val raw = service.getSharedPreferences("workout-runtime", Context.MODE_PRIVATE).getString("state", null)
         assertNotNull(raw)
         return org.json.JSONObject(raw!!).getInt("reps")

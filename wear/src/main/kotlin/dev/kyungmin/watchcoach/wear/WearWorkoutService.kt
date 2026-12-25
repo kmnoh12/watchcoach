@@ -339,6 +339,29 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         { runnable -> Thread(runnable, "watchcoach-capture-upload").apply { isDaemon = true } },
         ThreadPoolExecutor.AbortPolicy(),
     )
+    private data class PendingChunkWrite(
+        val file: File,
+        val records: List<SensorCaptureRecord>,
+        val journalStateJson: String,
+    )
+    private data class PersistenceRequest(
+        val chunk: PendingChunkWrite?,
+        val stateJson: String,
+        val commandRevision: Long,
+        val appliedCommand: String,
+    )
+    private val persistenceExecutor = ThreadPoolExecutor(
+        1,
+        1,
+        30L,
+        TimeUnit.SECONDS,
+        java.util.concurrent.LinkedBlockingQueue(),
+        { runnable -> Thread(runnable, "watchcoach-persistence").apply { isDaemon = true } },
+    )
+    private val persistenceLock = Any()
+    private val pendingPersistenceTasks = java.util.concurrent.atomic.AtomicInteger(0)
+    private val failedAsyncChunks = ArrayList<PendingChunkWrite>()
+    private var asyncRuntimeDirty = false
     @Volatile private var serviceDestroyed = false
     private val runtimePrefs by lazy { getSharedPreferences("workout-runtime", MODE_PRIVATE) }
     // This lifter's return timing per exercise and counter version, so rep 1 of the next set buzzes on their beat.
@@ -380,13 +403,13 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             if (holdExercise) {
                 if (holdElapsed() >= holdTargetSeconds * 1_000L) {
                     setClockFinished = true
-                    checkpoint()
                     vibrateSetClock()
+                    enqueueCheckpoint()
                 }
             } else if (left == 0L || left in 1..5000 && !setClockWarned) {
                 if (left == 0L) setClockFinished = true else setClockWarned = true
-                checkpoint()
                 vibrateSetClock()
+                enqueueCheckpoint()
             }
             broadcastState(force = true)
             scheduleSetClockTicker()
@@ -719,7 +742,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                     if (at >= event.processedAtNs && at <= android.os.SystemClock.elapsedRealtimeNanos() &&
                         intent.getLongExtra("sourceEmissionNs", -1L) == event.sourceEmissionNs && event.feedbackAtNs == null) {
                         shadowEvents[index] = event.copy(feedbackAtNs = at)
-                        persistRuntime()
+                        enqueueCheckpoint()
                     }
                 }
             }
@@ -832,6 +855,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         serviceDestroyed = true
         handler.removeCallbacks(setEndTicker)
         if (!startupFailed) checkpoint() // A failed startup has not restored the original owner yet.
+        else drainPersistence()
         LocalExitDiagnostics.event("service-destroyed", sessionId, currentPhase(), lastCaptureTimestampNs)
         CrashReportRelay.relayAsyncIfDirty(applicationContext, force = true)
         stopRestTicker()
@@ -847,6 +871,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         deferredWorkCommands.clear()
         if (::sensorManager.isInitialized) runCatching { unregisterAllSensors() }
         emulatorBridge.stop()
+        persistenceExecutor.shutdown()
         outboundExecutor.shutdown()
         captureTransferExecutor.shutdown()
         super.onDestroy()
@@ -1628,7 +1653,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
 
     private fun restartMode(): Int = if (sessionId.isNotBlank() || pendingCompletion != null || away.hasEntries() || manualOutbox.pending().isNotEmpty() || workoutControls.pending().isNotEmpty() || capturePrefs.getStringSet(KEY_PENDING_CAPTURE_IDS, emptySet()).orEmpty().isNotEmpty()) START_STICKY else START_NOT_STICKY
 
-    private fun checkpoint(): Boolean = flushCaptureChunk() && persistRuntime()
+    private fun checkpoint(): Boolean = flushCaptureChunk(alwaysPersistRuntime = true)
     private val chunkJournal get() = File(filesDir, "capture-checkpoint.json")
 
     private fun runtimeState(): JSONObject = JSONObject().put("session", sessionId).put("exerciseId", exerciseId).put("exerciseName", exerciseName)
@@ -1677,12 +1702,125 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             .put("activeInterrupted", activeInterrupted)
             .put("activeSampleCalls", activeSampleCalls)
 
-    private fun persistRuntime(): Boolean = runCatching {
-        val state = runtimeState()
-        val saved = runtimePrefs.edit().putString("state", state.toString()).putLong("commandRevision", lastCommandRevision).putString("lastAppliedCommand", lastAppliedCommand).commit()
+    private fun enqueueCheckpoint() {
+        if (serviceDestroyed || persistenceExecutor.isShutdown) {
+            checkpoint()
+            return
+        }
+        val chunk = if (captureRecords.isNotEmpty()) {
+            val records = captureRecords.toList()
+            captureRecords.clear()
+            buildChunkWrite(records)
+        } else null
+        val stateJson = chunk?.journalStateJson ?: runtimeState().toString()
+        val request = PersistenceRequest(chunk, stateJson, lastCommandRevision, lastAppliedCommand)
+        pendingPersistenceTasks.incrementAndGet()
+        try {
+            persistenceExecutor.execute {
+                try {
+                    runPersistenceRequest(request)
+                } finally {
+                    pendingPersistenceTasks.decrementAndGet()
+                }
+            }
+        } catch (_: RejectedExecutionException) {
+            try {
+                runPersistenceRequest(request)
+            } finally {
+                pendingPersistenceTasks.decrementAndGet()
+            }
+        }
+    }
+
+    private fun buildChunkWrite(records: List<SensorCaptureRecord>): PendingChunkWrite {
+        val safeSession = sessionId.replace(Regex("[^A-Za-z0-9._-]"), "_").take(80)
+        val identityKey = "$setId:$attemptId" + captureSegmentId.takeIf { it.isNotBlank() }?.let { ":$it" }.orEmpty()
+        val identity = UUID.nameUUIDFromBytes(identityKey.toByteArray(Charsets.UTF_8))
+        val chunk = File(filesDir, ".capture-$safeSession-$identity-${captureChunkIndex}.kcs.part")
+        captureChunkFiles += chunk
+        captureChunkIndex++
+        return PendingChunkWrite(chunk, records, runtimeState().toString())
+    }
+
+    private fun writeChunkToDisk(chunk: PendingChunkWrite): Boolean = runCatching {
+        val bytes = ByteArrayOutputStream().also { output ->
+            SensorCaptureFormat.write(output, chunk.records, 50.0)
+        }.toByteArray()
+        // The journal pins the original session/set/attempt before the new chunk is committed.
+        atomicWrite(chunkJournal, chunk.journalStateJson.toByteArray(Charsets.UTF_8))
+        atomicWrite(chunk.file, bytes)
+        true
+    }.getOrElse {
+        Log.e(TAG, "capture chunk flush failed", it)
+        false
+    }
+
+    private fun retryFailedAsyncChunksLocked(): Boolean {
+        if (failedAsyncChunks.isEmpty()) return true
+        val remaining = ArrayList<PendingChunkWrite>()
+        var ok = true
+        for (chunk in failedAsyncChunks) {
+            if (ok && writeChunkToDisk(chunk)) continue
+            ok = false
+            remaining += chunk
+        }
+        failedAsyncChunks.clear()
+        failedAsyncChunks.addAll(remaining)
+        return ok
+    }
+
+    private fun runPersistenceRequest(request: PersistenceRequest): Boolean = synchronized(persistenceLock) {
+        if (!retryFailedAsyncChunksLocked()) {
+            request.chunk?.let { failedAsyncChunks += it }
+            asyncRuntimeDirty = true
+            return false
+        }
+        if (request.chunk != null && !writeChunkToDisk(request.chunk)) {
+            failedAsyncChunks += request.chunk
+            asyncRuntimeDirty = true
+            return false
+        }
+        val persisted = commitRuntimeState(request.stateJson, request.commandRevision, request.appliedCommand)
+        asyncRuntimeDirty = !persisted
+        persisted
+    }
+
+    internal fun drainPersistence(): Boolean {
+        if (pendingPersistenceTasks.get() > 0 && !persistenceExecutor.isShutdown) {
+            val barrier = java.util.concurrent.CountDownLatch(1)
+            try {
+                persistenceExecutor.execute { barrier.countDown() }
+                barrier.await()
+            } catch (_: RejectedExecutionException) {
+                // Executor shut down concurrently; verify retained chunks below.
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                return false
+            }
+        }
+        return synchronized(persistenceLock) { retryFailedAsyncChunksLocked() }
+    }
+
+    private fun commitRuntimeState(stateJson: String, commandRevision: Long, appliedCommand: String): Boolean = runCatching {
+        val saved = runtimePrefs.edit()
+            .putString("state", stateJson)
+            .putLong("commandRevision", commandRevision)
+            .putString("lastAppliedCommand", appliedCommand)
+            .commit()
         if (saved && chunkJournal.exists()) check(chunkJournal.delete()) { "Chunk checkpoint journal could not be retired" }
         saved
     }.onFailure { Log.e(TAG, "watch runtime persistence failed", it) }.getOrDefault(false)
+
+    private fun persistRuntimeLocked(): Boolean {
+        val saved = commitRuntimeState(runtimeState().toString(), lastCommandRevision, lastAppliedCommand)
+        asyncRuntimeDirty = !saved
+        return saved
+    }
+
+    private fun persistRuntime(): Boolean {
+        if (!drainPersistence()) return false
+        return synchronized(persistenceLock) { persistRuntimeLocked() }
+    }
 
     private fun restoreRuntime() {
         lastCommandRevision = runtimePrefs.getLong("commandRevision", 0)
@@ -1914,6 +2052,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
 
     /** Every referenced chunk must exist and validate before the set can be treated as complete. */
     private fun readCaptureChunks(expectedCount: Int? = null): List<dev.kyungmin.watchcoach.core.SensorCaptureDocument> {
+        check(drainPersistence()) { "Pending capture chunk could not be persisted" }
         val documents = captureChunkFiles.map { file ->
             require(file.canonicalFile.parentFile == filesDir.canonicalFile && file.name.startsWith(".capture-")) { "Invalid capture chunk path" }
             require(file.isFile) { "Missing capture chunk: ${file.name}" }
@@ -2269,7 +2408,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                     android.os.SystemClock.elapsedRealtimeNanos()).getOrThrow()
                 activeUseConfirmed = true
                 sendToPhone(WearSync.PATH_PATTERN_PROFILE_ACK, ack.encode(), coalescible = false)
-                persistRuntime()
+                enqueueCheckpoint()
             }
             detection
         }.onFailure { activeInterrupted = true; Log.w(TAG, "Active profile processing failed; snapshot retained", it) }.getOrNull()
@@ -2303,7 +2442,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                     android.os.SystemClock.elapsedRealtimeNanos()).getOrThrow()
                 shadowUseConfirmed = true
                 sendToPhone(WearSync.PATH_PATTERN_PROFILE_ACK, ack.encode(), coalescible = false)
-                persistRuntime()
+                enqueueCheckpoint()
             }
         }.onFailure { shadowInterrupted = true; Log.w(TAG, "Comparison profile use retained without confirmation", it) }
     }
@@ -2793,7 +2932,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                                 Log.i(CALIBRATION_TAG, "stage=CONTROLLED_REPS session=$sessionId exerciseId=$exerciseId")
                             }
                             beginMeasurementCounting()
-                            if (startDirectionSnapshot.isNotEmpty()) check(checkpoint())
+                            if (startDirectionSnapshot.isNotEmpty()) enqueueCheckpoint()
                             sendLiveState(currentWorkingPhase(), true, force = true)
                             broadcastState(force = true)
                         }
@@ -2802,7 +2941,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                         if (startDirectionSnapshot.isNotEmpty() && countingStartNs == null) {
                             require(startDirectionStatus in setOf("CONFIRMED", "BYPASSED"))
                             countingStartNs = sensorSample.timestampNs
-                            check(checkpoint())
+                            enqueueCheckpoint()
                         }
                         // Persist the same sample used by the live detector before it can
                         // complete the set. Callback delivery time must not discard a batch.
@@ -3057,8 +3196,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         if (firstSideActiveSinceMs == null) firstSideActiveSinceMs = android.os.SystemClock.elapsedRealtime()
         measurementReady = true
         measurementArmed = true
-        if (hangReference != null) check(checkpoint())
         vibrateReady()
+        if (hangReference != null) enqueueCheckpoint()
     }
 
     private fun cancelMeasurementPreparation() {
@@ -3126,10 +3265,11 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             sendLiveState(currentWorkingPhase(), true, force = true, repAnnouncement = true)
             broadcastState(force = true)
         }
-        checkpoint()
+        val completesNow = reps >= targetReps && dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId).stopAtTarget
+        if (!completesNow) enqueueCheckpoint()
         Log.i(TAG, "rep=$reps profile=${trackingProfile.id} eventNs=$endNs detectLagMs=${(callbackNs - endNs) / 1_000_000} " +
             "cueDelayMs=$cueDelayMs vibrateCallMs=${(vibratedNs - callbackNs) / 1_000_000} checkpointMs=${(android.os.SystemClock.elapsedRealtimeNanos() - vibratedNs) / 1_000_000}")
-        if (reps >= targetReps && dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId).stopAtTarget) completeSet()
+        if (completesNow) completeSet()
     }
 
     private fun sentAt(live: String, atMs: Long): String =
@@ -3165,7 +3305,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             getString(R.string.watch_tempo_alert, label, "%.1f".format(resources.configuration.locales[0], deviation.observedMs / 1000.0), dir)
         }
         lastTempoAlertNs = feedback.endNs
-        vibrateReady(); check(checkpoint()); broadcastState(force = true)
+        vibrateReady(); broadcastState(force = true); enqueueCheckpoint()
     }
 
     private fun currentWorkingPhase(): String = when (calibrationStage) {
@@ -3486,39 +3626,51 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         }
         captureRecords += record
         captureSampleCount += 1
-        if (captureRecords.size >= CAPTURE_CHUNK_SAMPLES && !flushCaptureChunk())
-            throw java.io.IOException("Capture checkpoint failed")
+        if (captureRecords.size >= CAPTURE_CHUNK_SAMPLES) enqueueCheckpoint()
     }
 
-    private fun flushCaptureChunk(): Boolean {
-        if (captureRecords.isEmpty()) return !chunkJournal.isFile || persistRuntime()
-        return runCatching {
-            val safeSession = sessionId.replace(Regex("[^A-Za-z0-9._-]"), "_").take(80)
-            val identityKey = "$setId:$attemptId" + captureSegmentId.takeIf { it.isNotBlank() }?.let { ":$it" }.orEmpty()
-            val identity = UUID.nameUUIDFromBytes(identityKey.toByteArray(Charsets.UTF_8))
-            val chunk = File(filesDir, ".capture-$safeSession-$identity-${captureChunkIndex}.kcs.part")
-            val bytes = ByteArrayOutputStream().also { output ->
-                SensorCaptureFormat.write(output, captureRecords.toList(), 50.0)
-            }.toByteArray()
-            captureChunkFiles += chunk
-            try {
-                // The journal pins the original session/set/attempt before the new chunk is committed.
-                atomicWrite(chunkJournal, runtimeState().toString().toByteArray(Charsets.UTF_8))
-                atomicWrite(chunk, bytes)
-            } catch (error: Exception) {
-                captureChunkFiles.remove(chunk) // The original records remain in memory for a retry.
-                throw error
+    private fun flushCaptureChunk(): Boolean = flushCaptureChunk(alwaysPersistRuntime = false)
+
+    private fun flushCaptureChunk(alwaysPersistRuntime: Boolean): Boolean {
+        if (!drainPersistence()) return false
+        if (captureRecords.isEmpty()) {
+            val needsPersist = alwaysPersistRuntime || chunkJournal.isFile || synchronized(persistenceLock) { asyncRuntimeDirty }
+            return !needsPersist || synchronized(persistenceLock) { persistRuntimeLocked() }
+        }
+        return synchronized(persistenceLock) {
+            runCatching {
+                val safeSession = sessionId.replace(Regex("[^A-Za-z0-9._-]"), "_").take(80)
+                val identityKey = "$setId:$attemptId" + captureSegmentId.takeIf { it.isNotBlank() }?.let { ":$it" }.orEmpty()
+                val identity = UUID.nameUUIDFromBytes(identityKey.toByteArray(Charsets.UTF_8))
+                val chunk = File(filesDir, ".capture-$safeSession-$identity-${captureChunkIndex}.kcs.part")
+                val bytes = ByteArrayOutputStream().also { output ->
+                    SensorCaptureFormat.write(output, captureRecords.toList(), 50.0)
+                }.toByteArray()
+                captureChunkFiles += chunk
+                try {
+                    // The journal pins the original session/set/attempt before the new chunk is committed.
+                    atomicWrite(chunkJournal, runtimeState().toString().toByteArray(Charsets.UTF_8))
+                    atomicWrite(chunk, bytes)
+                } catch (error: Exception) {
+                    captureChunkFiles.remove(chunk) // The original records remain in memory for a retry.
+                    throw error
+                }
+                captureChunkIndex++
+                captureRecords.clear()
+                persistRuntimeLocked()
+            }.getOrElse {
+                Log.e(TAG, "capture chunk flush failed", it)
+                false
             }
-            captureChunkIndex++
-            captureRecords.clear()
-            persistRuntime()
-        }.getOrElse {
-            Log.e(TAG, "capture chunk flush failed", it)
-            false
         }
     }
 
     private fun resetCaptureBuffer(deleteChunks: Boolean) {
+        drainPersistence()
+        synchronized(persistenceLock) {
+            failedAsyncChunks.clear()
+            asyncRuntimeDirty = false
+        }
         captureSegmentId = UUID.randomUUID().toString()
         captureBootCount = currentBootCount()
         sensorClockNeedsCheck = false
@@ -3661,6 +3813,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
 
     private fun writeStorageReport() {
         runCatching {
+            drainPersistence()
             val pending = capturePrefs.getStringSet(KEY_PENDING_CAPTURE_IDS, emptySet()).orEmpty()
             val cleanup = capturePrefs.getStringSet(KEY_PENDING_DATA_CLEANUP, emptySet()).orEmpty()
             val files = filesDir.listFiles().orEmpty().filter { it.isFile && (it.name.endsWith(".kcs") || it.name.endsWith(".manifest") || it.name.endsWith(".kcs.part")) }
