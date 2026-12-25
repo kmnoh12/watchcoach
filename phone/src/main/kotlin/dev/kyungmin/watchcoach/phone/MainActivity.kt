@@ -15,27 +15,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import dev.kyungmin.watchcoach.phone.ui.CalibrationActions
-import dev.kyungmin.watchcoach.core.cleanWeightText
 import dev.kyungmin.watchcoach.core.POUNDS_PER_KG
 import dev.kyungmin.watchcoach.phone.ui.freeWorkoutTitle
-import dev.kyungmin.watchcoach.phone.ui.RecordEditSheet
-import dev.kyungmin.watchcoach.phone.ui.RecordMenuItem
-import dev.kyungmin.watchcoach.phone.ui.RecordMenuSheet
 import dev.kyungmin.watchcoach.phone.ui.CalibrationButtonUi
 import dev.kyungmin.watchcoach.phone.ui.LiveLine
-import dev.kyungmin.watchcoach.phone.ui.LivePanelText
 import dev.kyungmin.watchcoach.phone.ui.CalibrationScreen
 import dev.kyungmin.watchcoach.phone.ui.ResultUi
 import dev.kyungmin.watchcoach.phone.ui.WorkoutResultScreen
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.unit.dp
 import dev.kyungmin.watchcoach.phone.ui.ChoiceSheet
-import dev.kyungmin.watchcoach.phone.ui.ConfirmDialog
 import dev.kyungmin.watchcoach.phone.ui.DeleteRecordsDialog
 import dev.kyungmin.watchcoach.phone.ui.RecordBannerUi
 import dev.kyungmin.watchcoach.phone.ui.RecordUi
-import dev.kyungmin.watchcoach.phone.ui.StopWorkoutDialog
-import dev.kyungmin.watchcoach.phone.ui.InputDialog
 import dev.kyungmin.watchcoach.phone.ui.ExerciseInfoScreen
 import dev.kyungmin.watchcoach.phone.ui.ExerciseInfoUi
 import dev.kyungmin.watchcoach.phone.ui.ExerciseRecordScreen
@@ -45,15 +36,10 @@ import dev.kyungmin.watchcoach.phone.ui.LibraryActions
 import dev.kyungmin.watchcoach.phone.ui.FavoriteUi
 import dev.kyungmin.watchcoach.phone.ui.LibraryScreen
 import dev.kyungmin.watchcoach.phone.ui.LibraryState
-import dev.kyungmin.watchcoach.phone.ui.ChoiceOption
-import dev.kyungmin.watchcoach.phone.ui.KeyedChoiceSheet
 import dev.kyungmin.watchcoach.phone.ui.Overlay
 import dev.kyungmin.watchcoach.phone.ui.OverlayHost
 import dev.kyungmin.watchcoach.phone.ui.UndoNotice
 import dev.kyungmin.watchcoach.phone.ui.OverlayState
-import dev.kyungmin.watchcoach.phone.ui.PickDialog
-import dev.kyungmin.watchcoach.phone.ui.SheetItem
-import dev.kyungmin.watchcoach.phone.ui.SheetOptions
 import androidx.compose.ui.platform.ComposeView
 import dev.kyungmin.watchcoach.phone.ui.ActiveWorkoutScreen
 import dev.kyungmin.watchcoach.core.PersonalRecords
@@ -82,12 +68,7 @@ import dev.kyungmin.watchcoach.phone.ui.RoutineRowUi
 import dev.kyungmin.watchcoach.phone.ui.RunningUi
 import dev.kyungmin.watchcoach.phone.ui.MAX_SET_REST_SECONDS
 import dev.kyungmin.watchcoach.phone.ui.SetField
-import dev.kyungmin.watchcoach.phone.ui.SetRestConfig
 import dev.kyungmin.watchcoach.phone.ui.StatsScreen
-import dev.kyungmin.watchcoach.phone.ui.SetSheet
-import dev.kyungmin.watchcoach.phone.ui.SheetAction
-import dev.kyungmin.watchcoach.phone.ui.SegGroup
-import dev.kyungmin.watchcoach.phone.ui.SegOption
 import dev.kyungmin.watchcoach.phone.ui.StatsUi
 import dev.kyungmin.watchcoach.phone.ui.UpdateUi
 import dev.kyungmin.watchcoach.phone.ui.WorkoutActions
@@ -95,12 +76,8 @@ import dev.kyungmin.watchcoach.phone.ui.WorkoutUiModel
 import android.content.Context
 import android.content.BroadcastReceiver
 import android.content.Intent
-import android.content.IntentFilter
 import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -108,12 +85,9 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.PathInterpolator
-import android.widget.Button
 import android.widget.FrameLayout
-import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.Space
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.view.ViewCompat
@@ -123,22 +97,17 @@ import dev.kyungmin.watchcoach.core.WatchCoachEventMarker
 import dev.kyungmin.watchcoach.core.WatchCoachEventTrace
 import dev.kyungmin.watchcoach.core.CaptureState
 import dev.kyungmin.watchcoach.core.ExerciseKind
-import dev.kyungmin.watchcoach.core.HoldExercise
 import dev.kyungmin.watchcoach.core.PlannedSetSnapshot
 import dev.kyungmin.watchcoach.core.WorkoutPhase
 import dev.kyungmin.watchcoach.core.WorkoutSnapshot
 import dev.kyungmin.watchcoach.core.WorkoutSessionReducer
-import dev.kyungmin.watchcoach.core.WireCodec
-import dev.kyungmin.watchcoach.core.WirePayloadKeys
 import dev.kyungmin.watchcoach.core.SetIdentity
 import dev.kyungmin.watchcoach.core.SetRepSource
 import dev.kyungmin.watchcoach.core.ExerciseTrackingProfiles
 import dev.kyungmin.watchcoach.core.TrackingMode
 import com.google.android.gms.wearable.Wearable
-import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.ZoneId
 import kotlin.math.max
 
 class MainActivity : ComponentActivity() {
@@ -204,15 +173,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private val bg get() = KColors.Bg.toArgb()
-    private val surface = Color.rgb(14, 14, 13)
-    private val surfaceRaised = Color.rgb(28, 27, 25)
-    private val white = Color.rgb(237, 232, 220)
-    private val muted = Color.rgb(143, 139, 130)
-    private val faint = Color.rgb(92, 89, 82)
     private val amber = Color.rgb(99, 214, 222)
-    private val amberDark = Color.rgb(99, 214, 222)
-    private val blue = Color.rgb(163, 159, 152)
-    private val green = Color.rgb(99, 214, 222)
 
     private val routines = WorkoutData.defaultRoutines()
     private val routineLibraryStore by lazy { RoutineLibraryStore(this) }
@@ -226,227 +187,133 @@ class MainActivity : ComponentActivity() {
     private var activeRestEndAtMs = 0L
     private var pausedRestRemainingMs = 0L
     private var lastCompletedLiveKey: String? = null
-    private var lastWearLiveSessionId = ""
-    private var lastWearLive: LivePanelText? = null
     private var detailTransitionRunning = false
     private var workoutComposeView: ComposeView? = null
     private var workoutComposeWorkout: ActiveWorkout? = null
-    /** The workout screen's one 3D viewer; it morphs into the next exercise instead of being rebuilt per page. */
-    private var workoutViewer: Exercise3DView? = null
-    /**
-     * The exercise record and info screens' one 3D viewer. Hopping record -> info -> record (or reopening the same
-     * exercise) reuses the running page; another exercise reloads it in place. Off screen it is paused and, after
-     * [DETAIL_VIEWER_IDLE_MS], torn down, so a warm WebView never lingers.
-     */
-    private var detailViewer: Exercise3DView? = null
+    private val viewerPool = ExerciseViewerPool(this)
     private val workoutVersion = mutableIntStateOf(0)
     private var removedPlanSet: Pair<String, PhonePlanEdit.RestoreSet>? = null
     private var lastRemovedSet: Triple<RoutineExercise, Int, PlannedSet>? = null
     private var finishAfterDeleteTask: Runnable? = null
     private val restCueTracker = PhoneRestCueTracker()
     private val restTone by lazy { android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 80) }
-    private val wearReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            try {
-                val payload = intent.getStringExtra("payload").orEmpty()
-                when (intent.action) {
-                PhoneWorkoutService.ACTION_SESSION_CHANGED -> {
-                    if (intent.getBooleanExtra("recordsRecovered", false)) {
-                        historyCache = null
-                        lastWorkoutResult?.let(::hydrateResultAnalyses)
-                        if (currentScreen == Screen.ROOT) when (currentTab) {
-                            RootTab.HOME -> showHome()
-                            RootTab.RECORDS -> if (visibleWorkoutResultSessionId == null) showRecords() else refreshVisibleWorkoutResult()
-                            RootTab.STATS -> showStats()
-                            else -> Unit
-                        }
-                    }
-                    refreshActiveSession()
-                }
-                PhoneWearListenerService.ACTION_COMMAND_REJECTED -> {
-                    val reason = intent.getStringExtra("reason")
-                    Log.w(EVENT_TAG, "watch command rejected: $reason")
-                    // Diagnostics must not replace the live count/heart rate over the viewer.
-                    val message = if (reason == "CLOSED_SESSION") getString(R.string.workout_closed_session)
-                        else getString(R.string.workout_check_watch)
-                    Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
-                }
-                PhoneWearListenerService.ACTION_PAIR -> {
-                    updateWearConnectionStatus()
-                    wearLiveStatus?.apply {
-                        if (tag != WATCH_PANEL_TELEMETRY) {
-                            text = getString(R.string.workout_watch8_connected)
-                            setTextColor(green)
-                        }
-                    }
-                }
-                PhoneWearListenerService.ACTION_WATCH_UI_READY -> {
-                    watchUiReady = true
-                    updateWearConnectionStatus()
-                    wearLiveStatus?.apply {
-                        if (tag != WATCH_PANEL_TELEMETRY) {
-                            text = getString(R.string.workout_watch8_ready)
-                            setTextColor(green)
-                        }
-                    }
-                    // The set checked off to start the workout is over by now, so send where the workout stands.
-                    activeWorkout?.let(::resyncActiveWorkoutToWatch)
-                }
-                PhoneWearListenerService.ACTION_LIVE -> {
-                    val fields = WearSync.parse(payload)
-                    if (fields.getOrNull(1) == calibrationSessionId) {
-                        val phase = fields.getOrNull(9).orEmpty()
-                        val reps = fields.getOrNull(5)?.toIntOrNull() ?: 0
-                        ActiveWorkoutUiPresenter.formatCalibrationLivePhase(phase, reps)?.let { liveText ->
-                            calibrationButtonOverride.value = CalibrationButtonUi(liveText, calibrationButtonOverride.value?.enabled ?: true)
-                        }
-                    } else {
-                        handleLivePayload(payload)
-                    }
-                }
-                PhoneWearListenerService.ACTION_STATE -> {
-                    val fields = WearSync.parse(payload)
-                    if (
-                        fields.size >= 7 &&
-                        currentScreen != Screen.ACTIVE &&
-                        wearLiveStatus?.tag != WATCH_PANEL_TELEMETRY
-                    ) {
-                        wearLiveStatus?.text = ActiveWorkoutUiPresenter.formatWatchStateText(this@MainActivity, fields)
-                        wearLiveStatus?.setTextColor(green)
-                    }
-                }
-                PhoneWearListenerService.ACTION_COMPLETE -> {
-                    val fields = WearSync.parse(payload)
-                    val phase = fields.getOrNull(6).orEmpty()
-                    wearLiveStatus?.takeIf { it.tag != WATCH_PANEL_TELEMETRY }?.apply {
-                        text = if (phase == "COMPLETE") getString(R.string.workout_watch8_finished_data) else getString(R.string.workout_watch8_finished)
-                        setTextColor(green)
-                    }
-                }
-                PhoneWearListenerService.ACTION_CAPTURE_MANIFEST -> {
-                    runCatching { WireCodec.decode(payload) }.getOrNull()?.let { manifest ->
-                        val captureId = manifest.payload[WirePayloadKeys.CAPTURE_ID].orEmpty()
-                        activeWorkout?.takeIf { it.sessionId == manifest.sessionId }?.let { workout ->
-                            if (captureId.isNotBlank()) workout.captureStates[captureId] = CaptureState.PENDING_UPLOAD
-                            persistActiveWorkout(workout)
-                        }
-                    }
-                }
-                PhoneWearListenerService.ACTION_CAPTURE_STATE -> {
-                    val captureId = intent.getStringExtra("captureId").orEmpty()
-                    val sessionId = intent.getStringExtra("sessionId").orEmpty()
-                    val state = intent.getStringExtra("captureState")
-                        ?.let { name -> CaptureState.entries.firstOrNull { it.name == name } }
-                        ?: return
-                    activeWorkout?.takeIf { it.sessionId == sessionId }?.let { workout ->
-                        if (captureId.isNotBlank()) workout.captureStates[captureId] = state
-                        persistActiveWorkout(workout)
-                    }
-                    if (state == CaptureState.ANALYZING) {
-                        activeLiveStatus
-                            ?.takeIf { it.tag != WATCH_PANEL_TELEMETRY }
-                            ?.text = lab("센서 원본 저장 완료 · 분석 중", "Raw sensor data saved · analyzing")
-                    }
-                }
-                PhoneWearListenerService.ACTION_CALIBRATION_RAW_SAVED -> {
-                    if (intent.getStringExtra("sessionId").orEmpty() == calibrationSessionId) {
-                        calibrationButtonOverride.value = CalibrationButtonUi(lab("원본 저장 완료 · 보정 설정 만드는 중…", "Raw data saved · building calibration…"), false)
-                    }
-                }
-                PhoneWearListenerService.ACTION_CALIBRATION_RESULT -> {
-                    val sessionId = intent.getStringExtra("sessionId").orEmpty()
-                    if (sessionId != calibrationSessionId) return
-                    cancelCalibrationSaveTimeout()
-                    val succeeded = intent.getBooleanExtra("succeeded", false)
-                    val validReps = intent.getIntExtra("validReps", 0)
-                    if (succeeded) {
-                        Toast.makeText(
-                            this@MainActivity,
-                            lab("보정 설정 저장 완료 · 감지 ${validReps}회", "Calibration saved · ${validReps} detected"),
-                            Toast.LENGTH_LONG,
-                        ).show()
-                    } else {
-                        Toast.makeText(this@MainActivity, lab("유효 반복 ${validReps}회로 프로필 미생성 · 다시 보정해 주세요", "No profile from ${validReps} valid reps · calibrate again"), Toast.LENGTH_LONG).show()
-                    }
-                    calibrationSessionId = null
-                    activeCalibrationExerciseId = null
-                    calibrationStopRequested = false
-                    if (currentTab == RootTab.CALIBRATION) showCalibration()
-                }
-                PhoneWearListenerService.ACTION_CAPTURE -> {
-                    historyCache = null
-                    refreshActiveSession()
-                    val captureId = intent.getStringExtra("captureId").orEmpty()
-                    val sessionId = intent.getStringExtra("sessionId").orEmpty()
-                    val exerciseId = intent.getStringExtra("exerciseId").orEmpty()
-                    val exerciseName = intent.getStringExtra("exerciseName").orEmpty().ifBlank { lab("운동", "Exercise") }
-                    val setIndex = intent.getIntExtra("setIndex", 0)
-                    if (calibrationSessionId == sessionId) {
-                        val calibratedName = WorkoutData.catalog
-                            .firstOrNull { it.id == activeCalibrationExerciseId }
-                            ?.name ?: exerciseName
-                        calibrationSessionId = null
-                        activeCalibrationExerciseId = null
-                        calibrationStopRequested = false
-                        Toast.makeText(this@MainActivity, lab("$calibratedName 보정 기록 저장 완료", "Calibration record for $calibratedName saved"), Toast.LENGTH_LONG).show()
-                        if (currentTab == RootTab.CALIBRATION) showCalibration()
-                        return@onReceive
-                    }
-                    val analysis = SetAnalysisStore(this@MainActivity).loadForSession(sessionId).values.firstOrNull { it.captureId == captureId } ?: return@onReceive
-                    activeWorkout?.takeIf { it.sessionId == sessionId }?.let { workout ->
-                        workout.analyses[analysis.key] = analysis
-                        if (
-                            captureId.isNotBlank() &&
-                            workout.captureStates[captureId] != CaptureState.ACKED
-                        ) {
-                            workout.captureStates[captureId] = CaptureState.RECEIVED
-                        }
-                        persistActiveWorkout(workout)
-                    }
-                    lastWorkoutResult?.takeIf { it.sessionId == sessionId }?.analyses?.set(analysis.key, analysis)
-                    lastWorkoutResult?.takeIf { it.sessionId == sessionId }?.let(::persistLastWorkoutResult)
-                    wearLiveStatus?.takeIf { it.tag != WATCH_PANEL_TELEMETRY }?.apply {
-                        text = getString(R.string.workout_set_analysis_done, (analysis.confirmedReps ?: analysis.watchReps)?.let { countText(R.plurals.count_reps, it) } ?: getString(R.string.workout_reps_unmeasured))
-                        setTextColor(green)
-                    }
-                    if (visibleWorkoutResultSessionId == sessionId) refreshVisibleWorkoutResult()
-                }
-                PhoneWearListenerService.ACTION_CAPTURE_ERROR -> {
-                    val captureId = intent.getStringExtra("captureId").orEmpty()
-                    val stage = intent.getStringExtra("stage").orEmpty()
-                    if (intent.getStringExtra("sessionId").orEmpty() == calibrationSessionId) {
-                        cancelCalibrationSaveTimeout()
-                        calibrationStopRequested = false
-                        calibrationButtonOverride.value = CalibrationButtonUi(lab("보정 종료·저장", "Stop & save calibration"), true)
-                    }
-                    activeWorkout?.let { workout ->
-                        if (captureId.isNotBlank()) workout.captureStates[captureId] = CaptureState.ANALYSIS_FAILED
-                        persistActiveWorkout(workout)
-                    }
-                    wearLiveStatus?.takeIf { it.tag != WATCH_PANEL_TELEMETRY }?.apply {
-                        text = if (stage == "analysis") {
-                            lab("센서 원본 저장 완료 · 분석만 실패", "Raw sensor data saved · analysis failed")
-                        } else {
-                            lab("센서 원본 검증 실패 · 재전송 대기", "Raw data check failed · waiting to resend")
-                        }
-                        setTextColor(amber)
-                    }
-                }
-                }
-            } catch (error: Throwable) {
-                Log.e(EVENT_TAG, "wear UI event failed action=${intent.action}", error)
-                getSharedPreferences("wear-sync", MODE_PRIVATE).edit()
-                    .putString("lastUiError", "${intent.action}:${error.message}")
-                    .putLong("lastUiErrorAt", System.currentTimeMillis())
-                    .apply()
-                if (!isFinishing && !isDestroyed) {
-                    Toast.makeText(this@MainActivity, getString(R.string.workout_watch_data_display_error), Toast.LENGTH_LONG).show()
+    private val wearEventHandler: MainWearEventHandler = MainWearEventHandler(
+        activity = this,
+        host = object : MainWearEventHandler.Host {
+            override val wearLiveStatus get() = this@MainActivity.wearLiveStatus
+            override val activeLiveStatus get() = this@MainActivity.activeLiveStatus
+            override val restHeartStatus get() = this@MainActivity.restHeartStatus
+            override val activeWorkout get() = this@MainActivity.activeWorkout
+            override val lastWorkoutResult get() = this@MainActivity.lastWorkoutResult
+            override val isOnActiveScreen get() = currentScreen == Screen.ACTIVE
+            override val calibrationSessionId get() = this@MainActivity.calibrationSessionId
+            override val activeCalibrationExerciseId get() = this@MainActivity.activeCalibrationExerciseId
+            override val calibrationButtonEnabled get() = calibrationButtonOverride.value?.enabled ?: true
+            override val visibleWorkoutResultSessionId get() = this@MainActivity.visibleWorkoutResultSessionId
+
+            override fun onRecordsRecovered() {
+                historyCache = null
+                lastWorkoutResult?.let(::hydrateResultAnalyses)
+                if (currentScreen == Screen.ROOT) when (currentTab) {
+                    RootTab.HOME -> showHome()
+                    RootTab.RECORDS -> if (this@MainActivity.visibleWorkoutResultSessionId == null) showRecords() else refreshVisibleWorkoutResult()
+                    RootTab.STATS -> showStats()
+                    else -> Unit
                 }
             }
+
+            override fun invalidateHistoryCache() { historyCache = null }
+            override fun refreshActiveSession() = this@MainActivity.refreshActiveSession()
+            override fun persistActiveWorkout(workout: ActiveWorkout) { this@MainActivity.persistActiveWorkout(workout) }
+            override fun persistLastWorkoutResult(result: WorkoutResultUi) = this@MainActivity.persistLastWorkoutResult(result)
+            override fun resyncActiveWorkoutToWatch(workout: ActiveWorkout) = this@MainActivity.resyncActiveWorkoutToWatch(workout)
+            override fun onWatchUiReady() { watchUiReady = true }
+            override fun workoutSnapshot(workout: ActiveWorkout): WorkoutSnapshot = this@MainActivity.workoutSnapshot(workout)
+            override fun nextWorkoutTarget(workout: ActiveWorkout): PlannedSetSnapshot? = this@MainActivity.nextWorkoutTarget(workout)
+            override fun onPreparationConnectionChanged(status: String) { preparationConnection = status }
+            override fun updateCalibrationButton(override: CalibrationButtonUi) { calibrationButtonOverride.value = override }
+            override fun cancelCalibrationSaveTimeout() = this@MainActivity.cancelCalibrationSaveTimeout()
+
+            override fun onCalibrationFinished() {
+                this@MainActivity.calibrationSessionId = null
+                this@MainActivity.activeCalibrationExerciseId = null
+                calibrationStopRequested = false
+                if (currentTab == RootTab.CALIBRATION) showCalibration()
+            }
+
+            override fun onCalibrationCaptureError() {
+                cancelCalibrationSaveTimeout()
+                calibrationStopRequested = false
+                calibrationButtonOverride.value = CalibrationButtonUi(lab("보정 종료·저장", "Stop & save calibration"), true)
+            }
+
+            override fun refreshVisibleWorkoutResult() = this@MainActivity.refreshVisibleWorkoutResult()
+        },
+    )
+    private val wearReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            wearEventHandler.onReceive(intent)
         }
     }
     private lateinit var root: FrameLayout
     private val overlays = OverlayState()
+    private val sheetCoordinator: WorkoutSheetCoordinator = WorkoutSheetCoordinator(
+        context = this,
+        overlays = overlays,
+        host = object : WorkoutSheetCoordinator.Host {
+            override fun isActiveWorkout(workout: ActiveWorkout) = activeWorkout === workout
+            override fun usesPounds(workout: ActiveWorkout, exerciseId: String) = this@MainActivity.usesPounds(workout, exerciseId)
+            override fun toggleExerciseUnit(workout: ActiveWorkout, exerciseId: String) = this@MainActivity.toggleExerciseUnit(workout, exerciseId)
+            override fun showActiveWorkout(forceRebuild: Boolean) = this@MainActivity.showActiveWorkout(forceRebuild = forceRebuild)
+            override fun editActivePlan(workout: ActiveWorkout, edit: PhonePlanEdit) = this@MainActivity.editActivePlan(workout, edit)
+            override fun saveRoutineIfSaved(routine: WorkoutRoutine) { if (routines.any { it === routine }) saveRoutineLibrary() }
+            override fun saveWorkoutChanges(workout: ActiveWorkout, forceRebuild: Boolean) = this@MainActivity.saveWorkoutChanges(workout, forceRebuild)
+            override fun beginWorkoutEdit(workout: ActiveWorkout) = this@MainActivity.beginWorkoutEdit(workout)
+            override fun resolveSetLocation(sessionId: String, exerciseId: String, setId: String) = this@MainActivity.resolveSetLocation(sessionId, exerciseId, setId)
+            override fun applySetRest(workout: ActiveWorkout, exerciseIndex: Int, setIndex: Int, seconds: Int?) = this@MainActivity.applySetRest(workout, exerciseIndex, setIndex, seconds)
+            override fun onRemoveSet(exerciseIndex: Int, setIndex: Int) = workoutActions.onRemoveSet(exerciseIndex, setIndex)
+            override fun returnToBrowsedWorkoutPage(workout: ActiveWorkout, pageIndex: Int) = this@MainActivity.returnToBrowsedWorkoutPage(workout, pageIndex)
+            override fun openWorkoutAddLibrary(workout: ActiveWorkout, pageIndex: Int) {
+                openLibrary(
+                    onSelect = {
+                        workout.routine.exercises += newRoutineExercise(it)
+                        commitRunningRoutineEdit(workout.routine)
+                    },
+                    onRemove = { index -> takeBackExercise(workout.routine, index) },
+                    onReturn = { returnToBrowsedWorkoutPage(workout, pageIndex) },
+                    inWorkout = { workout.routine.exercises },
+                )
+            }
+            override fun removeExerciseWithUndo(routine: WorkoutRoutine, index: Int, active: ActiveWorkout?, onReturn: () -> Unit) =
+                this@MainActivity.removeExerciseWithUndo(routine, index, active, onReturn)
+            override fun launchCameraBodyweight(workout: ActiveWorkout, exerciseIndex: Int, routineExercise: RoutineExercise) =
+                this@MainActivity.launchCameraBodyweight(workout, exerciseIndex, routineExercise)
+            override fun loadLastSets(routineExercise: RoutineExercise, last: ExerciseLog) = this@MainActivity.loadLastSets(routineExercise, last)
+            override fun lastDone(exerciseId: String, routineId: String, pageIndex: Int, equipment: String) =
+                carryHistory.lastDone(exerciseId, routineId, pageIndex, equipment)
+            override fun allHistory() = history.all
+            override fun substituteRoutineExercise(routine: WorkoutRoutine, index: Int, replacement: ExerciseDefinition) =
+                this@MainActivity.substituteRoutineExercise(routine, index, replacement)
+            override fun showExerciseInfo(exercise: ExerciseDefinition, onReturn: () -> Unit) = this@MainActivity.showExerciseInfo(exercise, onReturn)
+            override fun showRoutine(routine: WorkoutRoutine) = this@MainActivity.showRoutine(routine)
+            override fun openRoutineLibrary(routine: WorkoutRoutine, active: ActiveWorkout?) = this@MainActivity.openRoutineLibrary(routine, active)
+            override fun deleteRoutineWithUndo(routine: WorkoutRoutine) = this@MainActivity.deleteRoutineWithUndo(routine)
+            override fun isRunningRoutine(routine: WorkoutRoutine) = activeWorkout?.routine === routine
+            override fun recordEvidence(record: WorkoutRecord) = this@MainActivity.recordEvidence(record)
+            override fun startWorkoutFromRecord(record: WorkoutRecord) = this@MainActivity.startWorkoutFromRecord(record)
+            override fun createRoutineFromRecord(record: WorkoutRecord) = this@MainActivity.createRoutineFromRecord(record)
+            override fun exportSessionSensorLogs(sessionId: String?, title: String) = this@MainActivity.exportSessionSensorLogs(sessionId, title)
+            override fun confirmDeleteRecord(record: WorkoutRecord, afterChange: () -> Unit) = this@MainActivity.confirmDeleteRecord(record, afterChange)
+            override fun invalidateHistoryCache() { historyCache = null }
+            override fun confirmStopWorkout() = this@MainActivity.confirmStopWorkout()
+            override fun endWorkout(save: Boolean) = this@MainActivity.endWorkout(save)
+            override fun showRecords() = this@MainActivity.showRecords()
+            override fun renameRoutine(routine: WorkoutRoutine, typed: String, onDone: () -> Unit) = this@MainActivity.renameRoutine(routine, typed, onDone)
+            override fun createNewRoutine(typed: String) = this@MainActivity.createNewRoutine(typed)
+            override fun createCustomExercise(kind: ExerciseKind, name: String, onSelect: (ExerciseDefinition) -> Boolean, onReturn: () -> Unit) =
+                this@MainActivity.createCustomExercise(kind, name, onSelect, onReturn)
+        },
+    )
     private val historyStore by lazy { ExerciseHistoryStore(applicationContext) }
     private var historyCache: ExerciseHistory? = null
         set(value) { field = value; carryHistoryCache = null }
@@ -619,21 +486,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         registerReceiver(
             wearReceiver,
-            IntentFilter().apply {
-                addAction(PhoneWearListenerService.ACTION_PAIR)
-                addAction(PhoneWearListenerService.ACTION_COMMAND_REJECTED)
-                addAction(PhoneWorkoutService.ACTION_SESSION_CHANGED)
-                addAction(PhoneWearListenerService.ACTION_WATCH_UI_READY)
-                addAction(PhoneWearListenerService.ACTION_STATE)
-                addAction(PhoneWearListenerService.ACTION_LIVE)
-                addAction(PhoneWearListenerService.ACTION_COMPLETE)
-                addAction(PhoneWearListenerService.ACTION_CAPTURE_MANIFEST)
-                addAction(PhoneWearListenerService.ACTION_CAPTURE_STATE)
-                addAction(PhoneWearListenerService.ACTION_CALIBRATION_RAW_SAVED)
-                addAction(PhoneWearListenerService.ACTION_CALIBRATION_RESULT)
-                addAction(PhoneWearListenerService.ACTION_CAPTURE)
-                addAction(PhoneWearListenerService.ACTION_CAPTURE_ERROR)
-            },
+            wearEventHandler.buildIntentFilter(),
             Context.RECEIVER_NOT_EXPORTED,
         )
         historyCache = null
@@ -672,12 +525,7 @@ class MainActivity : ComponentActivity() {
         AppTheme.removeListener(themeListener)
         AppLanguage.removeListener(languageListener)
         if (::otaCoordinator.isInitialized) otaCoordinator.detach(this)
-        statsFigureView?.destroyNow()
-        statsFigureView = null
-        workoutViewer?.destroyNow()
-        workoutViewer = null
-        detailViewer?.destroyNow()
-        detailViewer = null
+        viewerPool.destroy()
         calibrationSaveTimeoutTask?.let(handler::removeCallbacks)
         calibrationSaveTimeoutTask = null
         cancelFinishAfterDeletedSet()
@@ -692,13 +540,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        // Hidden or short of memory: a parked detail viewer and the inflated viewer assets are only a speed-up.
-        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN ||
-            level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
-            level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) {
-            detailViewer?.takeIf { !it.isAttachedToWindow }?.let { it.destroyNow(); if (it.isDestroyed) detailViewer = null }
-            Exercise3DView.trimAssetCache()
-        }
+        viewerPool.onTrimMemory(level)
     }
 
     override fun onPause() {
@@ -791,9 +633,9 @@ class MainActivity : ComponentActivity() {
                 selectedRoutine = running?.routine ?: routine
                 showRoutine(running?.routine ?: routine, active = running, animateIn = true)
             },
-            routineMenu = ::showRoutineMenu,
+            routineMenu = sheetCoordinator::showRoutineMenu,
             freeWorkout = ::showFreeWorkout,
-            add = ::showAddSheet,
+            add = sheetCoordinator::showAddSheet,
             openRunning = { showActiveWorkout() },
             openRunningList = { running?.let { showRoutine(it.routine, active = it, animateFromBottom = true) } },
             togglePause = {
@@ -842,7 +684,7 @@ class MainActivity : ComponentActivity() {
                 key = index,
                 name = DisplayLabels.exerciseName(this, item.exercise),
                 subtitle = countText(R.plurals.routine_exercise_subtitle, item.sets.workSetCount(), DisplayLabels.muscleLine(this, item.exercise.muscles), item.sets.workSetCount(), if (item.exercise.kind == ExerciseKind.HOLD) getString(R.string.unit_sec_format, item.sets.sumOf { it.targetDurationSeconds ?: 30 }) else countText(R.plurals.count_reps, item.sets.sumOf { it.targetReps })),
-                thumbnail = { exerciseAnimationView(item.exercise, 58, compact = true) },
+                thumbnail = { viewerPool.exerciseAnimationView(item.exercise, 58, compact = true) },
                 doneSets = active?.takeIf { it.routine === routine }?.let { item.sets.completedWorkSetCount() },
                 plannedSets = item.sets.workSetCount(),
             )
@@ -855,7 +697,7 @@ class MainActivity : ComponentActivity() {
                 } else showExercisePreview(routine, index)
             },
             info = { index -> showExerciseInfo(routine.exercises[index].exercise, reload) },
-            menu = { index -> showExerciseMenu(routine, index, active, reload) },
+            menu = { index -> sheetCoordinator.showExerciseMenu(routine, index, active, reload) },
             chains = { routine.exercises.chainStates() },
             toggleChain = { index -> toggleSupersetChain(routine, index, active) },
             move = { from, to -> moveRoutineExercise(routine, from, to, active, announce = false) },
@@ -873,10 +715,10 @@ class MainActivity : ComponentActivity() {
                     showHandle = reorderMode,
                     actions = actions,
                     preparationContent = if (active == null) ({ RoutinePreparation(routine) }) else null,
-                    onRename = { showRenameRoutineDialog(routine, reload) },
+                    onRename = { sheetCoordinator.showRenameRoutineDialog(routine, reload) },
                     elapsedSeconds = active?.let { running -> { workoutElapsedSeconds(running) } },
                     paused = active?.paused == true,
-                    onMore = if (active != null) ({ startSetup -> showWorkoutMenu(startSetup) }) else null,
+                    onMore = if (active != null) ({ startSetup -> sheetCoordinator.showRunningWorkoutMenu(startSetup) }) else null,
                 )
             }
         }
@@ -961,14 +803,14 @@ class MainActivity : ComponentActivity() {
                 key = index,
                 name = DisplayLabels.exerciseName(this, item.exercise),
                 subtitle = countText(R.plurals.routine_exercise_subtitle, item.sets.workSetCount(), DisplayLabels.muscleLine(this, item.exercise.muscles), item.sets.workSetCount(), if (item.exercise.kind == ExerciseKind.HOLD) getString(R.string.unit_sec_format, item.sets.sumOf { it.targetDurationSeconds ?: 30 }) else countText(R.plurals.count_reps, item.sets.sumOf { it.targetReps })),
-                thumbnail = { exerciseAnimationView(item.exercise, 58, compact = true) },
+                thumbnail = { viewerPool.exerciseAnimationView(item.exercise, 58, compact = true) },
             )
         }
         val actions = RoutineDetailActions(
             back = { onBackPressedDispatcher.onBackPressed() },
             open = { index -> showExercisePreview(freeRoutine(), index) },
             info = { index -> showExerciseInfo(freeExercises[index].exercise, reload) },
-            menu = { index -> showExerciseMenu(freeRoutine(), index, null, reload) },
+            menu = { index -> sheetCoordinator.showExerciseMenu(freeRoutine(), index, null, reload) },
             chains = { freeExercises.chainStates() },
             toggleChain = { index -> freeExercises.toggleSuperset(index) },
             move = { from, to -> freeExercises.add(to, freeExercises.removeAt(from)) },
@@ -1018,7 +860,7 @@ class MainActivity : ComponentActivity() {
                     catalog = WorkoutData.catalog,
                     actions = LibraryActions(
                         back = onReturn,
-                        custom = { showCustomExerciseDialog(onSelect, onReturn) },
+                        custom = { sheetCoordinator.showCustomExerciseDialog(onSelect, onReturn) },
                         add = { picks.toggle(it); added = picks.added(); removable = picks.removable() },
                         info = { row ->
                             // Start with the one he does; the others are one tap away on the info screen.
@@ -1029,7 +871,7 @@ class MainActivity : ComponentActivity() {
                     history = done, added = added, removable = removable,
                     favorites = FavoriteUi(favoriteIds) { id -> favoriteIds = favoriteStore.toggle(id) },
                     state = state,
-                ) { exerciseAnimationView(it, 56, compact = true) }
+                ) { viewerPool.exerciseAnimationView(it, 56, compact = true) }
             }
         })
     }
@@ -1050,7 +892,7 @@ class MainActivity : ComponentActivity() {
             openResult = { showWorkoutResult(lastWorkoutResult) },
             openRecord = { record -> openRecordResult(record) },
             monthChanged = { recordMonth = it },
-            recordMenu = { record -> showRecordMenu(record) { showRecords() } },
+            recordMenu = { record -> sheetCoordinator.showRecordMenu(record) { showRecords() } },
             deleteRecords = { list, all -> confirmDeleteRecords(list, all) { showRecords() } },
         )
         val title = lastWorkoutResult?.title
@@ -1098,25 +940,6 @@ class MainActivity : ComponentActivity() {
         return resultFromEvidence(evidence)
     }
 
-    /** Three-dot menu of a finished record in the records list. */
-    private fun showRecordMenu(record: WorkoutRecord, afterChange: () -> Unit) {
-        showSheet { dismiss ->
-            RecordMenuSheet(
-                "${DisplayLabels.title(this, record.title)} · ${record.date.replace("-", ".")}",
-                listOf(RecordMenuItem(getString(R.string.record_start)), RecordMenuItem(getString(R.string.record_make_routine)), RecordMenuItem(getString(R.string.record_edit)), RecordMenuItem(getString(R.string.record_export_sensors)), RecordMenuItem(getString(R.string.record_delete), destructive = true)),
-            ) { index ->
-                dismiss()
-                when (index) {
-                    0 -> startWorkoutFromRecord(record)
-                    1 -> createRoutineFromRecord(record)
-                    2 -> showRecordEditor(record, afterChange)
-                    3 -> exportSessionSensorLogs(recordEvidence(record)?.snapshot?.sessionId, record.title)
-                    else -> confirmDeleteRecord(record, afterChange)
-                }
-            }
-        }
-    }
-
     /** Same conversion as getString(R.string.routine_load_record), but saved right away as a new routine and opened. */
     private fun createRoutineFromRecord(record: WorkoutRecord) {
         val evidence = recordEvidence(record)
@@ -1156,39 +979,6 @@ class MainActivity : ComponentActivity() {
         }
         val muscles = exercises.map { it.exercise.muscles }.distinct().joinToString("·")
         startWorkout(WorkoutRoutine("record:${evidence.snapshot.sessionId}", record.title, muscles, "오늘", exercises.toMutableList()))
-    }
-
-    private fun showRecordEditor(record: WorkoutRecord, afterChange: () -> Unit) {
-        val evidence = recordEvidence(record)
-        if (evidence == null) {
-            Toast.makeText(this, getString(R.string.record_sets_missing), Toast.LENGTH_SHORT).show()
-            return
-        }
-        val draft = WorkoutRecordCoordinator.buildRecordEditDraft(this, evidence)
-        if (draft == null) {
-            Toast.makeText(this, getString(R.string.record_no_editable_sets), Toast.LENGTH_SHORT).show()
-            return
-        }
-        showSheet { dismiss ->
-            RecordEditSheet(getString(R.string.record_edit), draft.rows, draft.note, onCancel = dismiss, onSave = {
-                val edits = dev.kyungmin.watchcoach.phone.ui.recordEdits(draft.rows)
-                if (edits == null) {
-                    Toast.makeText(this, getString(R.string.record_invalid_input), Toast.LENGTH_SHORT).show()
-                    return@RecordEditSheet
-                }
-                dismiss()
-                if (edits.isEmpty()) return@RecordEditSheet
-                val saved = runCatching { FinishedWorkoutStore(this).editSets(draft.sessionId, edits) }
-                    .onFailure { Log.w(EVENT_TAG, "record edit cleanup deferred", it) }.getOrDefault(false)
-                if (saved) {
-                    historyCache = null
-                    Toast.makeText(this, getString(R.string.record_edit_done), Toast.LENGTH_SHORT).show()
-                    afterChange()
-                } else {
-                    Toast.makeText(this, getString(R.string.record_edit_failed), Toast.LENGTH_SHORT).show()
-                }
-            })
-        }
     }
 
     internal data class RecordDeletion(val sessionIds: Set<String>, val days: Map<String, Set<Long>>, val failed: Int)
@@ -1339,15 +1129,15 @@ class MainActivity : ComponentActivity() {
                     onMenu = {
                         val record = workoutRecords().firstOrNull { it.sessionId == result.sessionId }
                             ?: WorkoutRecord(LocalDate.now().toString(), result.title, result.durationMinutes, result.completedSets, 0.0, result.sessionId)
-                        showSheet { dismiss ->
-                            RecordMenuSheet(result.title, listOf(RecordMenuItem(getString(R.string.record_edit_action)), RecordMenuItem(getString(R.string.record_export_sensors)))) { index ->
-                                dismiss()
-                                if (index == 1) exportSessionSensorLogs(result.sessionId, result.title)
-                                else showRecordEditor(record) {
+                        sheetCoordinator.showResultMenu(
+                            title = result.title,
+                            onEdit = {
+                                sheetCoordinator.showRecordEditor(record) {
                                     showWorkoutResult(loadFinishedWorkoutResult(result.sessionId))
                                 }
-                            }
-                        }
+                            },
+                            onExportSensors = { exportSessionSensorLogs(result.sessionId, result.title) },
+                        )
                     },
                 )
             }
@@ -1439,7 +1229,7 @@ class MainActivity : ComponentActivity() {
                         )
                     },
                     actions = actions,
-                    thumbnail = { exerciseAnimationView(it, 56, compact = true) },
+                    thumbnail = { viewerPool.exerciseAnimationView(it, 56, compact = true) },
                 )
             }
         }, null, RootTab.CALIBRATION)
@@ -1454,33 +1244,24 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun confirmDeletePersonalProfile(exerciseId: String, exerciseName: String) {
-        showPopup { dismiss ->
-            ConfirmDialog(
-                title = lab("보정된 기록 삭제", "Delete calibration record"),
-                message = lab("$exerciseName 보정 기록을 폰과 워치에서 삭제할까요?\n", "Delete the $exerciseName calibration record from phone and watch?\n") +
-                    lab("삭제하면 이 운동은 일반 기준으로 측정됩니다.", "This exercise will then use the general model."),
-                negative = lab("취소", "Cancel"),
-                positive = lab("삭제", "Delete"),
-                dismiss = dismiss,
-            ) {
-                val prefs = getSharedPreferences("wear-sync", MODE_PRIVATE)
-                prefs.edit()
-                    .remove("personalProfile:$exerciseId")
-                    .remove("calibration:$exerciseId:status")
-                    .remove("calibration:$exerciseId:rawSavedAt")
-                    .remove("calibration:$exerciseId:completedAt")
-                    .remove("calibration:$exerciseId:error")
-                    .apply()
-                sendWear(WearSync.PATH_PERSONAL_PROFILE_DELETE, exerciseId)
-                Toast.makeText(this, lab("$exerciseName 보정 기록 삭제 완료", "$exerciseName calibration record deleted"), Toast.LENGTH_LONG).show()
-                showCalibration()
-            }
+        sheetCoordinator.confirmDeletePersonalProfile(exerciseName) {
+            val prefs = getSharedPreferences("wear-sync", MODE_PRIVATE)
+            prefs.edit()
+                .remove("personalProfile:$exerciseId")
+                .remove("calibration:$exerciseId:status")
+                .remove("calibration:$exerciseId:rawSavedAt")
+                .remove("calibration:$exerciseId:completedAt")
+                .remove("calibration:$exerciseId:error")
+                .apply()
+            sendWear(WearSync.PATH_PERSONAL_PROFILE_DELETE, exerciseId)
+            Toast.makeText(this, lab("$exerciseName 보정 기록 삭제 완료", "$exerciseName calibration record deleted"), Toast.LENGTH_LONG).show()
+            showCalibration()
         }
     }
 
-    private fun showSheet(content: @Composable (dismiss: () -> Unit) -> Unit) = overlays.show(Overlay(true, content))
+    private fun showSheet(content: @Composable (dismiss: () -> Unit) -> Unit) = sheetCoordinator.showSheet(content)
 
-    private fun showPopup(content: @Composable (dismiss: () -> Unit) -> Unit) = overlays.show(Overlay(false, content))
+    private fun showPopup(content: @Composable (dismiss: () -> Unit) -> Unit) = sheetCoordinator.showPopup(content)
 
     private fun showMenu() {
         stopTicker()
@@ -1642,7 +1423,7 @@ class MainActivity : ComponentActivity() {
             .onFailure { Log.e(EVENT_TAG, "active watch resync failed", it) }
         activeLiveStatus?.apply {
             text = getString(R.string.workout_watch_resyncing)
-            tag = WATCH_PANEL_CONNECTION
+            tag = MainWearEventHandler.WATCH_PANEL_CONNECTION
         }
     }
 
@@ -1678,7 +1459,7 @@ class MainActivity : ComponentActivity() {
                         has3DModel = { id -> Exercise3DView.has(this@MainActivity, id) },
                         animationView = { index ->
                             current.routine.exercises.getOrNull(index)?.let {
-                                workoutViewer(it.exercise, model.exercises.getOrNull(index)?.viewerLoadKg)
+                                viewerPool.workoutViewer(it.exercise, model.exercises.getOrNull(index)?.viewerLoadKg)
                             }
                                 ?: android.view.View(this@MainActivity)
                         },
@@ -1920,12 +1701,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun buildLivePanel(workout: ActiveWorkout): Pair<LiveLine, LiveLine> {
-        val cached = lastWearLive.takeIf { lastWearLiveSessionId == workout.sessionId }
-        val tag = if (cached != null) WATCH_PANEL_TELEMETRY else WATCH_PANEL_CONNECTION
-        val title = LiveLine(getString(R.string.workout_watch8_checking), tag)
-        cached?.let(title::show)
-        val telemetry = LiveLine(cached?.detail ?: getString(R.string.workout_watch_waiting), tag)
-        if (cached == null) telemetry.setTextColor(muted)
+        val (title, telemetry) = wearEventHandler.buildLivePanel(workout.sessionId)
         activeLiveStatus = telemetry
         wearLiveStatus = title
         return title to telemetry
@@ -2054,13 +1830,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun statsUi(): StatsUi =
-        ActiveWorkoutUiPresenter.buildStatsUi(this, workoutLogStore, { history }, ::statsFigure)
-
-    private var statsFigureView: Exercise3DView? = null
-
-    /** One body-figure WebView for the whole activity: tab switches only move it, so fast switching builds nothing. */
-    private fun statsFigure(): Exercise3DView =
-        statsFigureView ?: Exercise3DView(this, "", "human_stats.html", keepAlive = true).also { statsFigureView = it }
+        ActiveWorkoutUiPresenter.buildStatsUi(this, workoutLogStore, { history }, viewerPool::statsFigure)
 
     private fun newRoutineExercise(exercise: ExerciseDefinition): RoutineExercise =
         ExerciseDefaults.newExercise(exercise, UserProfileStore(this).deviceProfile()?.profile,
@@ -2215,7 +1985,7 @@ class MainActivity : ComponentActivity() {
         finishAfterDeleteTask = null
     }
 
-    private val workoutActions = object : WorkoutActions {
+    private val workoutActions: WorkoutActions = object : WorkoutActions {
         private fun workout() = activeWorkout ?: previewWorkout
         private fun exercise(index: Int) = workout()?.routine?.exercises?.getOrNull(index)
 
@@ -2230,7 +2000,7 @@ class MainActivity : ComponentActivity() {
         }
 
         override fun onMenu() {
-            workout()?.let(::showWorkoutMenu)
+            workout()?.let(sheetCoordinator::showWorkoutMenu)
         }
 
         override fun onExerciseInfo(exerciseIndex: Int) {
@@ -2352,7 +2122,7 @@ class MainActivity : ComponentActivity() {
             if (!savePendingWorkoutEdit(workout)) return
             val routineExercise = exercise(exerciseIndex) ?: return
             workout.selectedEditSetIndex = setIndex
-            showSetMenu(workout, routineExercise, setIndex)
+            sheetCoordinator.showSetMenu(workout, routineExercise, setIndex)
         }
 
         override fun onApplySuggestion(exerciseIndex: Int) {
@@ -2450,13 +2220,8 @@ class MainActivity : ComponentActivity() {
             val sessionId = workout.sessionId
             val exerciseId = routineExercise.exercise.id
             val setId = set.setId
-            showKeyedChoiceSheet(
-                getString(R.string.workout_rest_after_this_set),
-                selected = set.restSeconds,
-                items = listOf(ChoiceOption<Int?>(null, getString(R.string.action_default), getString(R.string.workout_default_rest, routineExercise.restSeconds))) +
-                    DefaultRestSetting.choices.map { ChoiceOption<Int?>(it, getString(R.string.unit_sec_format, it)) },
-            ) { seconds ->
-                val (currentWorkout, ei, si) = resolveSetLocation(sessionId, exerciseId, setId) ?: return@showKeyedChoiceSheet
+            sheetCoordinator.showSetRestSheet(routineExercise.restSeconds, set.restSeconds) { seconds ->
+                val (currentWorkout, ei, si) = resolveSetLocation(sessionId, exerciseId, setId) ?: return@showSetRestSheet
                 applySetRest(currentWorkout, ei, si, seconds)
             }
         }
@@ -2517,60 +2282,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private var telemetrySessionId = ""
-    private var telemetrySequence = 0L
-
-    private fun handleLivePayload(payload: String) {
-        val fields = WearSync.parse(payload)
-        if (fields.size < 12 || fields[0] != "2") return
-        val sessionId = fields[1]
-        val exerciseName = fields[3]
-        val setIndex = fields[4].toIntOrNull() ?: return
-        val reps = fields[5].toIntOrNull() ?: 0
-        val targetReps = fields[6].toIntOrNull() ?: 0
-        val weight = fields[7].takeIf { it.isNotBlank() }?.toDoubleOrNull()
-        val heartRate = fields[8].toIntOrNull() ?: 0
-        val phase = fields[9]
-        val sequence = fields[11].toLongOrNull() ?: 0L
-        val personalizedTracking = fields.getOrNull(15)?.toBooleanStrictOrNull() == true
-        val workout = activeWorkout ?: return
-        if (workout.sessionId != sessionId) return
-        val observed = SetIdentity.resolve(workoutSnapshot(workout), fields[2], setIndex, fields.getOrNull(17).orEmpty(), fields.getOrNull(18).orEmpty()) ?: return
-        // The watch's telemetry clock must never be compared with a phone-side completion timestamp.
-        if (sessionId != telemetrySessionId) {
-            telemetrySessionId = sessionId
-            telemetrySequence = 0L
-        }
-        if (phase != "SET_COMPLETE") {
-            val target = nextWorkoutTarget(workout) ?: return
-            if (fields[2] != target.exerciseId || observed.setId != target.setId || observed.attemptId != target.attemptId) return
-            // The order key is the watch's wall clock. A small step back is a late message; a big one is the
-            // watch clock being set back, and waiting for it to catch up would freeze the live count.
-            if (sequence > 0L && sequence < telemetrySequence && telemetrySequence - sequence < TELEMETRY_CLOCK_JUMP_MS) return
-            telemetrySequence = sequence
-        }
-
-        val live = LivePanelText.of(this, phase, reps, targetReps, heartRate)
-            .copy(set = observed.exerciseIndex to observed.setIndex)
-            .let { if (phase == "RESTING" && workout.lastCompletedSetKey == null) it.copy(title = getString(R.string.rest_start_prep)) else it }
-        lastWearLiveSessionId = sessionId
-        lastWearLive = live
-        activeLiveStatus?.apply {
-            text = live.detail
-            tag = WATCH_PANEL_TELEMETRY
-            setTextColor(green)
-        }
-        restHeartStatus?.text = if (heartRate in 20..240) getString(R.string.workout_hr_value, heartRate) else getString(R.string.workout_hr_waiting)
-        wearLiveStatus?.apply {
-            show(live)
-            tag = WATCH_PANEL_TELEMETRY
-            setTextColor(green)
-        }
-
-        // Completion and rest progression are committed by the background service.
-        // This screen only reads the durable result, including when the notification arrived first.
-        if (phase == "SET_COMPLETE") refreshActiveSession()
-    }
+    private fun handleLivePayload(payload: String) = wearEventHandler.handleLivePayload(payload)
 
     /** Whether a watch is reachable, for the home title; null until the phone has answered, or if it cannot. */
     private var homeWatch by mutableStateOf<Boolean?>(null)
@@ -2583,27 +2295,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun updateWearConnectionStatus() {
-        Wearable.getNodeClient(this).connectedNodes
-            .addOnSuccessListener { nodes ->
-                preparationConnection = if (nodes.isNotEmpty()) getString(R.string.workout_watch_connected) else getString(R.string.workout_watch_disconnected_auto)
-                wearLiveStatus?.takeIf { it.tag == WATCH_PANEL_CONNECTION }?.apply {
-                    text = if (nodes.isNotEmpty()) {
-                        getString(R.string.workout_watch8_ready)
-                    } else {
-                        getString(R.string.workout_watch8_disconnected)
-                    }
-                    setTextColor(if (nodes.isNotEmpty()) green else muted)
-                }
-            }
-            .addOnFailureListener {
-                preparationConnection = getString(R.string.workout_watch_check_failed)
-                wearLiveStatus?.takeIf { it.tag == WATCH_PANEL_CONNECTION }?.apply {
-                    text = getString(R.string.workout_watch8_disconnected)
-                    setTextColor(muted)
-                }
-            }
-    }
+    private fun updateWearConnectionStatus() = wearEventHandler.updateConnectionStatus()
 
     private fun workoutElapsedSeconds(workout: ActiveWorkout, now: Long = System.currentTimeMillis()): Long {
         sessionStore.endOf(workout.sessionId)?.let { return it.activeMs(workout.startedAtMs, now) / 1000 }
@@ -2684,7 +2376,7 @@ class MainActivity : ComponentActivity() {
                 routineExercise.exercise.id, setIndex, plannedSet.setId, plannedSet.attemptId,
                 performedReps, expectedRevision, dev.kyungmin.watchcoach.core.ManualSetOperation.COMPLETE), System.currentTimeMillis(),
         ).getOrElse {
-            activeLiveStatus?.takeIf { it.tag != WATCH_PANEL_TELEMETRY }?.apply {
+            activeLiveStatus?.takeIf { it.tag != MainWearEventHandler.WATCH_PANEL_TELEMETRY }?.apply {
                 text = getString(R.string.workout_complete_save_failed)
                 setTextColor(amber)
             }
@@ -2772,79 +2464,6 @@ class MainActivity : ComponentActivity() {
         showActiveWorkout(forceRebuild = true)
     }
 
-    private fun showWorkoutMenu(workout: ActiveWorkout) {
-        val pageIndex = workout.restingPageIndex ?: workout.exerciseIndex
-        val routineExercise = workout.routine.exercises.getOrNull(pageIndex) ?: return
-        val last = carryHistory.lastDone(routineExercise.exercise.id, workout.routine.id, pageIndex, routineExercise.exercise.equipment)
-        showSheet { dismiss ->
-            SheetOptions(
-                DisplayLabels.exerciseName(this, routineExercise.exercise),
-                listOf(
-                    SheetItem(KIcon.Sliders, if (usesPounds(workout, routineExercise.exercise.id)) getString(R.string.workout_unit_kg) else getString(R.string.workout_unit_lb)) {
-                        toggleExerciseUnit(workout, routineExercise.exercise.id)
-                        dismiss()
-                        showActiveWorkout()
-                    },
-                    SheetItem(KIcon.Clock, getString(R.string.label_rest_time), featured = true, value = getString(R.string.unit_sec_format, routineExercise.restSeconds)) {
-                        showKeyedChoiceSheet(
-                            getString(R.string.label_rest_time),
-                            selected = routineExercise.restSeconds,
-                            items = listOf(
-                                ChoiceOption(30, getString(R.string.unit_sec_format, 30), getString(R.string.rest_short)),
-                                ChoiceOption(60, getString(R.string.unit_sec_format, 60), getString(R.string.rest_normal)),
-                                ChoiceOption(90, getString(R.string.unit_sec_format, 90), getString(R.string.rest_hypertrophy)),
-                                ChoiceOption(120, getString(R.string.unit_sec_format, 120), getString(R.string.rest_heavy)),
-                                ChoiceOption(160, getString(R.string.unit_sec_format, 160), getString(R.string.rest_long)),
-                            ),
-                        ) { seconds ->
-                            if (activeWorkout === workout) {
-                                if (editActivePlan(workout, PhonePlanEdit.ExerciseRest(pageIndex, seconds))) {
-                                    if (routines.any { it === workout.routine }) saveRoutineLibrary()
-                                    showActiveWorkout()
-                                }
-                            } else {
-                                routineExercise.restSeconds = seconds
-                                saveWorkoutChanges(workout)
-                            }
-                        }
-                    },
-                    SheetItem(KIcon.Swap, getString(R.string.action_replace_exercise), featured = true) {
-                        dismiss()
-                        showExerciseAlternatives(workout.routine, pageIndex) { returnToBrowsedWorkoutPage(workout, pageIndex) }
-                    },
-                    SheetItem(KIcon.Plus, getString(R.string.routine_add_exercise), featured = true) {
-                        dismiss()
-                        openLibrary(
-                            onSelect = {
-                                workout.routine.exercises += newRoutineExercise(it)
-                                commitRunningRoutineEdit(workout.routine)
-                            },
-                            onRemove = { index -> takeBackExercise(workout.routine, index) },
-                            onReturn = { returnToBrowsedWorkoutPage(workout, pageIndex) },
-                            inWorkout = { workout.routine.exercises },
-                        )
-                    },
-                    SheetItem(KIcon.Trash, getString(R.string.action_delete_exercise), destructive = true) {
-                        dismiss()
-                        removeExerciseWithUndo(workout.routine, pageIndex, workout) { showActiveWorkout(forceRebuild = true) }
-                    },
-                ) + (if (dev.kyungmin.watchcoach.core.CameraBodyweightRepCounter.isSupported(routineExercise.exercise.id) &&
-                    routineExercise.sets.any { !it.completed }) listOf(
-                    SheetItem(KIcon.Phone, lab("카메라 자동 측정 (베타)", "Camera auto count (Beta)")) {
-                        dismiss()
-                        launchCameraBodyweight(workout, pageIndex, routineExercise)
-                    },
-                ) else emptyList()) + (if (last != null && routineExercise.sets.none { it.completed }) listOf(
-                    SheetItem(KIcon.Reload, getString(R.string.workout_load_last_sets)) {
-                        dismiss()
-                        loadLastSets(routineExercise, last)
-                        saveWorkoutChanges(workout, forceRebuild = true)
-                    },
-                ) else emptyList()),
-            )
-        }
-    }
-
     private fun launchCameraBodyweight(workout: ActiveWorkout, exerciseIndex: Int, routineExercise: RoutineExercise) {
         val targetSetIndex = routineExercise.sets.indexOfFirst { !it.completed }.takeIf { it >= 0 } ?: return
         if (activeWorkout !== workout) {
@@ -2923,164 +2542,6 @@ class MainActivity : ComponentActivity() {
         if (!persistActiveWorkout(workout)) return false
         bumpWorkoutUi()
         return true
-    }
-
-    private fun showSetMenu(workout: ActiveWorkout, routineExercise: RoutineExercise, setIndex: Int) {
-        val set = routineExercise.sets.getOrNull(setIndex) ?: return
-        val setLabel = routineExercise.sets.workSetLabel(setIndex).let { if (it == "W") getString(R.string.set_type_warmup) else getString(R.string.set_number_label, it) }
-        val subtitle = "${DisplayLabels.exerciseName(this, routineExercise.exercise)} · ${if (routineExercise.exercise.kind == ExerciseKind.HOLD) HoldExercise.time(set.targetDurationSeconds ?: 30) else countText(R.plurals.count_reps, set.targetReps)}"
-        val sessionId = workout.sessionId
-        val targetExerciseId = routineExercise.exercise.id
-        val targetSetId = set.setId
-        val initialType = set.setType
-        val initialRpe = set.rpe
-        val initialRestOverride = set.restSeconds
-        val defaultRestSeconds = routineExercise.restSeconds
-        // Keep Activity-owned edit callbacks outside the composable lambda and resolve by setId
-        // so snapshot refreshes or undo/reorder never write to a stale or shifted set.
-        val saveRest: (Int?) -> Boolean = { seconds ->
-            val target = resolveSetLocation(sessionId, targetExerciseId, targetSetId)
-            if (target == null) false
-            else applySetRest(target.first, target.second, target.third, seconds)
-        }
-        val saveSetType: (SetType) -> Boolean = { next ->
-            val target = resolveSetLocation(sessionId, targetExerciseId, targetSetId)
-            if (target == null) false
-            else {
-                val (currentWorkout, ei, si) = target
-                val liveSet = currentWorkout.routine.exercises.getOrNull(ei)?.sets?.getOrNull(si)
-                if (liveSet == null) false
-                else {
-                    beginWorkoutEdit(currentWorkout)
-                    liveSet.setType = next
-                    saveWorkoutChanges(currentWorkout)
-                }
-            }
-        }
-        val saveRpe: (String?) -> Boolean = { next ->
-            val target = resolveSetLocation(sessionId, targetExerciseId, targetSetId)
-            if (target == null) false
-            else {
-                val (currentWorkout, ei, si) = target
-                val liveSet = currentWorkout.routine.exercises.getOrNull(ei)?.sets?.getOrNull(si)
-                if (liveSet == null) false
-                else {
-                    beginWorkoutEdit(currentWorkout)
-                    liveSet.rpe = next
-                    saveWorkoutChanges(currentWorkout)
-                }
-            }
-        }
-        val openRpeDetail: (String?) -> Unit = { currentRpe ->
-            showKeyedChoiceSheet(
-                getString(R.string.workout_rpe),
-                selected = currentRpe,
-                items = listOf(
-                    ChoiceOption<String?>(null, getString(R.string.action_none), ""),
-                    ChoiceOption("10", "10", getString(R.string.rpe_10)),
-                    ChoiceOption("9.5", "9.5", getString(R.string.rpe_95)),
-                    ChoiceOption("9", "9", getString(R.string.rpe_9)),
-                    ChoiceOption("8.5", "8.5", getString(R.string.rpe_85)),
-                    ChoiceOption("8", "8", getString(R.string.rpe_8)),
-                    ChoiceOption("7", "7", getString(R.string.rpe_7)),
-                    ChoiceOption("6", "6", getString(R.string.rpe_6)),
-                ),
-            ) { value ->
-                saveRpe(value)
-            }
-        }
-        val duplicateSet: () -> Unit = duplicate@{
-            val (currentWorkout, exerciseIndex, liveSetIndex) = resolveSetLocation(sessionId, targetExerciseId, targetSetId) ?: return@duplicate
-            if (activeWorkout === currentWorkout) {
-                editActivePlan(currentWorkout, PhonePlanEdit.DuplicateSet(exerciseIndex, liveSetIndex))
-            } else {
-                beginWorkoutEdit(currentWorkout)
-                val liveExercise = currentWorkout.routine.exercises.getOrNull(exerciseIndex) ?: return@duplicate
-                if (liveExercise.sets.duplicateAfter(liveSetIndex) != null) saveWorkoutChanges(currentWorkout)
-            }
-        }
-        val removeSet: () -> Unit = remove@{
-            val (_, exerciseIndex, liveSetIndex) = resolveSetLocation(sessionId, targetExerciseId, targetSetId) ?: return@remove
-            workoutActions.onRemoveSet(exerciseIndex, liveSetIndex)
-        }
-        val restConfig = SetRestConfig(
-            initialOverrideSeconds = initialRestOverride,
-            defaultSeconds = defaultRestSeconds,
-            onCommit = saveRest,
-            key = targetSetId,
-        )
-        showSheet { dismiss ->
-            var type by remember { mutableStateOf(initialType) }
-            var rpe by remember { mutableStateOf(initialRpe) }
-            // Supersets are made with the chain between exercises; the old label only stays where a set already has it.
-            val quickTypes = SetType.entries.filter { it != SetType.SUPER || initialType == SetType.SUPER }
-            val quickRpe = listOf("6", "7", "8", "9", "10")
-            val typeNotes = mapOf(
-                SetType.NORMAL to getString(R.string.set_normal_note),
-                SetType.WARMUP to getString(R.string.set_warmup_note),
-                SetType.SUPER to getString(R.string.set_super_note),
-                SetType.DROP to getString(R.string.set_drop_note),
-                SetType.FAILURE to getString(R.string.set_failure_note),
-                SetType.ASSISTED to getString(R.string.set_assisted_note),
-            )
-            val rpeNotes = mapOf("10" to getString(R.string.rpe_10), "9.5" to getString(R.string.rpe_95), "9" to getString(R.string.rpe_9), "8.5" to getString(R.string.rpe_85), "8" to getString(R.string.rpe_8), "7" to getString(R.string.rpe_7), "6" to getString(R.string.rpe_6))
-            SetSheet(
-                title = setLabel,
-                subtitle = subtitle,
-                groups = listOf(
-                    SegGroup(
-                        getString(R.string.workout_set_type),
-                        note = typeNotes[type] ?: "",
-                        options = quickTypes.map { option ->
-                            SegOption(DisplayLabels.setType(this, option), type == option) {
-                                if (saveSetType(option)) type = option
-                            }
-                        },
-                    ),
-                    SegGroup(
-                        getString(R.string.workout_rpe),
-                        note = rpeNotes[rpe] ?: getString(R.string.action_not_recorded),
-                        options = listOf(SegOption("-", rpe == null) {
-                            if (saveRpe(null)) rpe = null
-                        }) + quickRpe.map { value ->
-                            SegOption(value, rpe == value) {
-                                if (saveRpe(value)) rpe = value
-                            }
-                        } + SegOption(if (rpe != null && rpe !in quickRpe) rpe!! else getString(R.string.action_details), rpe != null && rpe !in quickRpe) {
-                            openRpeDetail(rpe)
-                        },
-                    ),
-                ),
-                actions = listOf(
-                    SheetAction(getString(R.string.workout_duplicate_set), false) { dismiss(); duplicateSet() },
-                    SheetAction(getString(R.string.workout_delete_set), true) { dismiss(); removeSet() },
-                ),
-                rest = restConfig,
-            )
-        }
-    }
-
-    private fun <T> showKeyedChoiceSheet(
-        title: String,
-        items: List<ChoiceOption<T>>,
-        selected: T? = null,
-        onSelect: (T) -> Unit,
-    ) {
-        showSheet { dismiss ->
-            KeyedChoiceSheet(title, items, selected) { value ->
-                dismiss()
-                onSelect(value)
-            }
-        }
-    }
-
-    private fun showChoiceSheet(title: String, items: List<Pair<String, String>>, selected: String? = null, onSelect: (String) -> Unit) {
-        showSheet { dismiss ->
-            ChoiceSheet(title, items, selected) { value ->
-                dismiss()
-                onSelect(value)
-            }
-        }
     }
 
     private fun nextWorkoutTarget(workout: ActiveWorkout): PlannedSetSnapshot? =
@@ -3196,7 +2657,7 @@ class MainActivity : ComponentActivity() {
                     record,
                     back = onReturn,
                     openInfo = { showExerciseInfo(routineExercise.exercise) { showExerciseRecord(routine, index, active, onReturn) } },
-                    animation = { height -> exerciseAnimationView(routineExercise.exercise, height) },
+                    animation = { height -> viewerPool.exerciseAnimationView(routineExercise.exercise, height) },
                 )
             }
         })
@@ -3207,89 +2668,6 @@ class MainActivity : ComponentActivity() {
         if (activeWorkout == null) prefillProgression(routine)
         val pounds = previewWorkout?.takeIf { it.routine === routine }?.poundExercises.orEmpty().toMutableSet()
         showActiveWorkout(ActiveWorkout(routine = routine, exerciseIndex = index, poundExercises = pounds))
-    }
-
-    private fun anatomyPlaceholder(heightDp: Int): View = FrameLayout(this).apply {
-        minimumHeight = dp(heightDp)
-        background = rounded(KColors.Viewer.toArgb(), 20)
-        outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
-        clipToOutline = true
-    }
-
-    /** ActiveWorkoutScreen creates its shared viewer once and forwards exercise changes in place. */
-    private fun workoutViewer(exercise: ExerciseDefinition, loadKg: Double?): View {
-        return exerciseAnimationView(exercise, 190, keepAlive = true, loadKg = loadKg).also { view ->
-            if (view is Exercise3DView) workoutViewer = view
-        }
-    }
-
-    /** The kept detail viewer showing [exerciseId], taken from the screen that last held it. */
-    private fun detailViewer(exerciseId: String): Exercise3DView {
-        val kept = detailViewer?.takeIf { !it.isDestroyed && !it.isAttachedToWindow }
-        // Still on screen (two detail screens at once) or gone: this screen gets its own viewer, as before.
-        if (kept == null && detailViewer?.isAttachedToWindow == true) return Exercise3DView(this, exerciseId)
-        val view = kept ?: Exercise3DView(this, exerciseId, keepAlive = true, releaseWhenDetachedMs = DETAIL_VIEWER_IDLE_MS).also { created ->
-            detailViewer = created
-            created.onAbandoned = { if (detailViewer === it) detailViewer = null }
-        }
-        if (view.exerciseId != exerciseId) view.reload(exerciseId)
-        (view.parent as? ViewGroup)?.removeView(view)
-        return view
-    }
-
-    private fun exerciseAnimationView(
-        exercise: ExerciseDefinition,
-        heightDp: Int,
-        compact: Boolean = false,
-        loadKg: Double? = null,
-        keepAlive: Boolean = false,
-    ): View {
-        // Lists only ever get the light preview; a live 3D view per row is what made scrolling break.
-        if (compact && ExercisePreviews.has(this, exercise.id)) return ExercisePreviewView(this, exercise.id)
-        if (!compact && Exercise3DView.has(this, exercise.id)) {
-            val radiusDp = if (compact) 12 else 10 // same as the sticky viewer clip (KShape.Panel, 10dp)
-            val view = if (keepAlive) Exercise3DView(this, exercise.id, keepAlive = true, initialLoadKg = loadKg)
-                else detailViewer(exercise.id)
-            return view.apply {
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(heightDp))
-                background = rounded(KColors.Viewer.toArgb(), radiusDp)
-                outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
-                clipToOutline = true
-                contentDescription = getString(R.string.cd_exercise_3d, DisplayLabels.exerciseName(context, exercise))
-                if (keepAlive) onAbandoned = { if (workoutViewer === it) workoutViewer = null }
-            }
-        }
-        return anatomyPlaceholder(heightDp)
-    }
-
-    private fun detailTopBar(title: String): View = row().apply {
-        gravity = Gravity.CENTER_VERTICAL
-        addView(label("‹", 48f, white).apply {
-            gravity = Gravity.CENTER
-            setOnTapClickListener { onBackPressedDispatcher.onBackPressed() }
-        }, fixedParams(54, 58))
-        addView(label(title, 25f, white, bold = true), weightParams(1f, -2))
-        addView(label("•••", 18f, muted, bold = true).apply { gravity = Gravity.CENTER }, fixedParams(54, 58))
-    }
-
-    private fun showExerciseMenu(
-        routine: WorkoutRoutine,
-        index: Int,
-        active: ActiveWorkout?,
-        onReturn: () -> Unit,
-    ) {
-        val exercise = routine.exercises.getOrNull(index)?.exercise ?: return
-        showSheet { dismiss ->
-            SheetOptions(
-                DisplayLabels.exerciseName(this, exercise),
-                listOf(
-                    SheetItem(KIcon.Play, getString(R.string.exercise_animation)) { dismiss(); showExerciseInfo(exercise, onReturn) },
-                    SheetItem(KIcon.Info, getString(R.string.exercise_info), featured = true) { dismiss(); showExerciseInfo(exercise, onReturn) },
-                    SheetItem(KIcon.Trash, getString(R.string.action_delete_exercise), destructive = true) { dismiss(); removeExerciseWithUndo(routine, index, active, onReturn) },
-                    SheetItem(KIcon.Swap, getString(R.string.action_replace_exercise), featured = true) { dismiss(); showExerciseAlternatives(routine, index, onReturn) },
-                ),
-            )
-        }
     }
 
     private fun showExerciseInfo(exercise: ExerciseDefinition, onReturn: () -> Unit) = showExerciseInfo(exercise, emptyList(), onReturn)
@@ -3326,7 +2704,7 @@ class MainActivity : ComponentActivity() {
                         info, back = onReturn,
                         variants = variants.map { (name, item) -> Triple(name, item.id == exercise.id) { exercise = item } },
                         favorite = if (variants.isEmpty()) null else (exercise.id in favoriteIds) to { favoriteIds = favoriteStore.toggle(exercise.id) },
-                    ) { height -> exerciseAnimationView(exercise, height) }
+                    ) { height -> viewerPool.exerciseAnimationView(exercise, height) }
                 }
             }
         })
@@ -3431,22 +2809,6 @@ class MainActivity : ComponentActivity() {
         onReturn()
     }
 
-    private fun showExerciseAlternatives(routine: WorkoutRoutine, index: Int, onReturn: () -> Unit) {
-        val current = routine.exercises.getOrNull(index)?.exercise ?: return
-        val alternatives = exerciseAlternatives(current, history.all, FavoriteExercises(this).all())
-        val labels = alternatives.map { "${DisplayLabels.exerciseName(this, it)}\n${DisplayLabels.muscleLine(this, it.muscles)} · ${DisplayLabels.equipment(this, it.equipment)}" }
-        showPopup { dismiss ->
-            PickDialog(getString(R.string.routine_replace_title, DisplayLabels.exerciseName(this, current)), labels, dismiss) { which ->
-                if (which !in alternatives.indices || index !in routine.exercises.indices) { dismiss(); return@PickDialog }
-                val replacement = alternatives[which]
-                if (routine.exercises[index].exercise == current && substituteRoutineExercise(routine, index, replacement)) {
-                    Toast.makeText(this, getString(R.string.routine_replaced, DisplayLabels.exerciseName(this, replacement)), Toast.LENGTH_SHORT).show()
-                }
-                onReturn()
-            }
-        }
-    }
-
     internal fun substituteRoutineExercise(routine: WorkoutRoutine, index: Int, replacement: ExerciseDefinition): Boolean {
         val previous = routine.exercises.getOrNull(index) ?: return false
         val running = activeWorkout?.takeIf { it.routine === routine }
@@ -3461,18 +2823,6 @@ class MainActivity : ComponentActivity() {
             return false
         }
         return true
-    }
-
-    private fun showAddSheet() {
-        showSheet { dismiss ->
-            SheetOptions(
-                getString(R.string.routine_new_title),
-                listOf(
-                    SheetItem(KIcon.Plus, getString(R.string.routine_add_custom)) { dismiss(); showNewRoutineDialog() },
-                    SheetItem(KIcon.Reload, getString(R.string.routine_load_record)) { dismiss(); showRecords() },
-                ),
-            )
-        }
     }
 
     private fun customExercises() = WorkoutData.catalog.filter { it.id !in WorkoutData.builtInExerciseIds }
@@ -3496,93 +2846,58 @@ class MainActivity : ComponentActivity() {
         Toast.makeText(this, getString(R.string.routine_save_failed), Toast.LENGTH_LONG).show()
     }.isSuccess
 
-    private fun showRenameRoutineDialog(routine: WorkoutRoutine, onDone: () -> Unit) {
-        showPopup { dismiss ->
-            InputDialog(getString(R.string.routine_rename), getString(R.string.routine_name), dismiss, initial = routine.name, confirm = getString(R.string.action_save)) { typed ->
-                val name = typed.trim()
-                if (name.isEmpty() || name == routine.name) return@InputDialog
-                // The running workout works on a copy of the saved routine; keep both names in step.
-                val saved = routines.filter { it.id == routine.id }
-                val previous = routine.name
-                routine.name = name
-                saved.forEach { it.name = name }
-                if (saved.isNotEmpty() && !saveRoutineLibrary()) {
-                    routine.name = previous
-                    saved.forEach { it.name = previous }
-                    return@InputDialog
-                }
-                activeWorkout?.takeIf { it.routine === routine }?.let(::persistActiveWorkout)
-                onDone()
-            }
+    private fun renameRoutine(routine: WorkoutRoutine, typed: String, onDone: () -> Unit) {
+        val name = typed.trim()
+        if (name.isEmpty() || name == routine.name) return
+        // The running workout works on a copy of the saved routine; keep both names in step.
+        val saved = routines.filter { it.id == routine.id }
+        val previous = routine.name
+        routine.name = name
+        saved.forEach { it.name = name }
+        if (saved.isNotEmpty() && !saveRoutineLibrary()) {
+            routine.name = previous
+            saved.forEach { it.name = previous }
+            return
         }
+        activeWorkout?.takeIf { it.routine === routine }?.let(::persistActiveWorkout)
+        onDone()
     }
 
-    private fun showNewRoutineDialog() {
-        showPopup { dismiss ->
-            InputDialog(getString(R.string.routine_add_custom), getString(R.string.routine_name), dismiss) { typed ->
-                val routine = WorkoutRoutine(
-                    id = "custom_${System.currentTimeMillis()}",
-                    name = typed.ifBlank { getString(R.string.home_new_routine) },
-                    muscles = "",
-                    lastPerformed = "기록 없음",
-                    exercises = mutableListOf(),
-                )
-                if (!saveRoutineLibrary(routines + routine)) return@InputDialog
-                routines += routine
-                selectedRoutine = routine
-                showRoutine(routine)
-            }
-        }
+    private fun showNewRoutineDialog() = sheetCoordinator.showNewRoutineDialog()
+
+    private fun createNewRoutine(typed: String) {
+        val routine = WorkoutRoutine(
+            id = "custom_${System.currentTimeMillis()}",
+            name = typed.ifBlank { getString(R.string.home_new_routine) },
+            muscles = "",
+            lastPerformed = "기록 없음",
+            exercises = mutableListOf(),
+        )
+        if (!saveRoutineLibrary(routines + routine)) return
+        routines += routine
+        selectedRoutine = routine
+        showRoutine(routine)
     }
 
-    private fun showCustomExerciseDialog(onSelect: (ExerciseDefinition) -> Boolean, onReturn: () -> Unit) {
-        showSheet { dismiss ->
-            SheetOptions(getString(R.string.exercise_record_type), listOf(
-                SheetItem(KIcon.Plus, getString(R.string.exercise_count_kind)) { dismiss(); showCustomExerciseName(ExerciseKind.RESISTANCE, onSelect, onReturn) },
-                SheetItem(KIcon.Plus, getString(R.string.exercise_time_kind)) { dismiss(); showCustomExerciseName(ExerciseKind.HOLD, onSelect, onReturn) },
-            ))
-        }
-    }
-
-    private fun showCustomExerciseName(kind: ExerciseKind, onSelect: (ExerciseDefinition) -> Boolean, onReturn: () -> Unit) {
-        showPopup { dismiss ->
-            InputDialog(getString(R.string.exercise_custom_add), getString(R.string.exercise_name), dismiss) { name ->
-                if (name.isNotEmpty()) {
-                    val custom = ExerciseDefinition(
-                        id = "custom_${System.currentTimeMillis()}",
-                        name = name,
-                        muscles = "사용자 정의",
-                        bodyCategory = "전체",
-                        equipment = "커스텀",
-                        kind = kind,
-                    )
-                    if (!saveRoutineLibrary(customExercises = customExercises() + custom)) return@InputDialog
-                    WorkoutData.catalog += custom
-                    onSelect(custom)
-                    onReturn()
-                }
-            }
-        }
-    }
-
-    private fun showRoutineMenu(routine: WorkoutRoutine) {
-        showSheet { dismiss ->
-            SheetOptions(
-                DisplayLabels.title(this, routine.name),
-                listOf(
-                    SheetItem(KIcon.Menu, getString(R.string.action_view_details), featured = true) { dismiss(); showRoutine(routine) },
-                    SheetItem(KIcon.Plus, getString(R.string.routine_add_exercise), featured = true) {
-                        dismiss()
-                        openRoutineLibrary(routine, null)
-                    },
-                ) + if (activeWorkout?.routine === routine) emptyList<SheetItem>() else listOf(
-                    SheetItem(KIcon.Trash, getString(R.string.action_delete), destructive = true) {
-                        dismiss()
-                        deleteRoutineWithUndo(routine)
-                    },
-                ),
-            )
-        }
+    private fun createCustomExercise(
+        kind: ExerciseKind,
+        name: String,
+        onSelect: (ExerciseDefinition) -> Boolean,
+        onReturn: () -> Unit,
+    ) {
+        if (name.isEmpty()) return
+        val custom = ExerciseDefinition(
+            id = "custom_${System.currentTimeMillis()}",
+            name = name,
+            muscles = "사용자 정의",
+            bodyCategory = "전체",
+            equipment = "커스텀",
+            kind = kind,
+        )
+        if (!saveRoutineLibrary(customExercises = customExercises() + custom)) return
+        WorkoutData.catalog += custom
+        onSelect(custom)
+        onReturn()
     }
 
     /** Removes a routine right away (no "are you sure") and leaves a short window to put it back where it was. */
@@ -3607,30 +2922,9 @@ class MainActivity : ComponentActivity() {
         showHome()
     }
 
-    /** Three-dot menu on the running-workout screen; getString(R.string.workout_stop) opens the same save/discard dialog as the home bar's stop button. */
-    private fun showWorkoutMenu(startSupersetSetup: () -> Unit) {
-        showSheet { dismiss ->
-            SheetOptions(
-                getString(R.string.cd_workout_menu),
-                listOf(
-                    SheetItem(KIcon.Link, getString(R.string.workout_superset_settings)) { dismiss(); startSupersetSetup() },
-                    SheetItem(KIcon.Stop, getString(R.string.workout_stop), destructive = true) { dismiss(); confirmStopWorkout() },
-                ),
-            )
-        }
-    }
-
     private fun confirmStopWorkout() {
-        val workout = activeWorkout
-        val completed = workout?.routine?.exercises?.sumOf { it.sets.completedWorkSetCount() } ?: 0
-        showPopup { dismiss ->
-            if (completed == 0) {
-                ConfirmDialog(getString(R.string.workout_stop_confirm), getString(R.string.workout_no_done_sets), getString(R.string.workout_continue), getString(R.string.workout_end), dismiss) { endWorkout(save = false) }
-            } else {
-                StopWorkoutDialog(getString(R.string.workout_stop_confirm), getString(R.string.workout_save_done_sets, completed), dismiss,
-                    onSave = { endWorkout(save = true) }, onDiscard = { endWorkout(save = false) })
-            }
-        }
+        val completed = activeWorkout?.routine?.exercises?.sumOf { it.sets.completedWorkSetCount() } ?: 0
+        sheetCoordinator.confirmStopWorkout(completed)
     }
 
     /** Ends the running workout from inside the app; [save] keeps the finished sets, otherwise everything is dropped. */
@@ -3798,83 +3092,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun progressBar(index: Int, total: Int): View = row().apply {
-        repeat(total) { item ->
-            addView(View(this@MainActivity).apply {
-                background = rounded(if (item <= index) amberDark else surfaceRaised, 3)
-            }, weightParams(1f, 5).apply {
-                marginEnd = if (item == total - 1) 0 else dp(5)
-            })
-        }
-    }
-
-    private fun primaryButton(
-        text: String,
-        backgroundColor: Int,
-        textColor: Int = white,
-        onClick: () -> Unit,
-    ) = Button(this).apply {
-        this.text = text
-        setTextColor(textColor)
-        textSize = 18f
-        isAllCaps = false
-        typeface = Typeface.DEFAULT_BOLD
-        backgroundTintList = null
-        background = rounded(backgroundColor, 18)
-        stateListAnimator = null
-        setOnTapClickListener { onClick() }
-    }
-
-    private fun horizontalCard() = row().apply { background = rounded(surface, 22) }
     private fun vertical() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-    private fun row() = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-
-    private fun label(text: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
-        this.text = text
-        textSize = size
-        setTextColor(color)
-        if (bold) typeface = Typeface.DEFAULT_BOLD
-        includeFontPadding = false
-    }
-
-    private fun space(sizeDp: Int) = Space(this).apply {
-        layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
-    }
-
-    private fun weightSpace() = Space(this).apply {
-        layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
-    }
-
-    private fun Int.toDrawable() = android.graphics.drawable.ColorDrawable(this)
-
-    private fun rounded(color: Int, radiusDp: Int, strokeColor: Int? = null, strokeDp: Int = 0) =
-        GradientDrawable().apply {
-            setColor(color)
-            cornerRadius = dp(radiusDp).toFloat()
-            if (strokeColor != null) setStroke(dp(strokeDp), strokeColor)
-        }
-
-    private fun fixedParams(widthDp: Int, heightDp: Int) =
-        LinearLayout.LayoutParams(if (widthDp < 0) widthDp else dp(widthDp), if (heightDp < 0) heightDp else dp(heightDp))
 
     private fun matchParams(heightDp: Int) =
         LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, if (heightDp < 0) heightDp else dp(heightDp))
 
-    private fun weightParams(weight: Float, heightDp: Int) =
-        LinearLayout.LayoutParams(0, if (heightDp <= 0) heightDp else dp(heightDp), weight)
-
-    private fun gridParams() = GridLayout.LayoutParams().apply {
-        width = 0
-        height = dp(54)
-        columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
-    }
-
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
-
-    private fun cleanWeight(value: Double): String = cleanWeightText(value)
-
-    private fun timeText(totalSeconds: Long): String =
-        "%02d:%02d".format(totalSeconds / 60, totalSeconds % 60)
 
     private fun stopTicker() {
         ticker?.let(handler::removeCallbacks)
@@ -3965,10 +3188,7 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
-        private const val TELEMETRY_CLOCK_JUMP_MS = 60_000L
         private const val EVENT_TAG = "WatchCoachEvent"
-        /** How long the parked detail viewer waits off screen before it is torn down. */
-        private const val DETAIL_VIEWER_IDLE_MS = 30_000L
         private const val RECORD_BANNER_MODEL_MS = 6_000L
         private const val SPLASH_MIN_MS = 300L
         private const val SPLASH_AFTER_UPDATE_MS = 1_200L
@@ -3985,8 +3205,6 @@ class MainActivity : ComponentActivity() {
         private const val PLACE_FREE_LIBRARY = "freeLibrary"
         private const val STATE_CALIBRATION_EXERCISE = "selectedCalibrationExercise"
         private const val STATE_HANDLED_RESULT_REQUESTS = "handledWorkoutResultRequests"
-        private const val WATCH_PANEL_CONNECTION = "watch-panel-connection"
-        private const val WATCH_PANEL_TELEMETRY = "watch-panel-telemetry"
         private const val CALIBRATION_SAVE_TIMEOUT_MS = 20_000L
         /** Covers the undo notice's visible time and grace before an emptied workout closes. */
         private const val FINISH_AFTER_DELETE_MS = 2_500L
