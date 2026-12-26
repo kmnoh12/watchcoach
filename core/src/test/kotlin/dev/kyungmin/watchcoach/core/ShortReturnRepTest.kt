@@ -63,6 +63,23 @@ class ShortReturnRepTest {
     private val set3Peaks = listOf(132.0, 137.0, 133.0, 129.0, 128.0, 127.0, 127.0, 125.0, 126.0, 127.0)
     private val set3Returns = listOf(26.0, 24.0, 27.0, 19.0, 19.0, 16.0, 12.0, 19.0, 16.0, 3.0)
 
+    @Test fun theHoldBeforeTheBuzzCannotMoveTheWorkingPose() {
+        val samples = set(List(10) { 80.0 }, List(10) { 0.0 })
+        for (exercise in listOf("ez_biceps_curl", "incline_hammer_curl", "rope_hammer_curl", "cable_pushdown")) {
+            val profile = ExerciseTrackingProfiles.resolve(exercise)
+            val expected = events(samples, profile.id, exercise)
+            assertEquals(10, expected.size, exercise)
+            for (offset in listOf(-30.0, 30.0)) {
+                val detector = ProfiledMotionRepDetector(profile)
+                detector.beginCounting()
+                detector.prime(Motion().apply { angle = offset; hold(1.2) }.samples.map {
+                    it.copy(timestampNs = it.timestampNs - 1_200_000_000L)
+                })
+                assertEquals(expected, samples.mapNotNull(detector::add), "$exercise offset=$offset")
+            }
+        }
+    }
+
     @Test fun repeatedReturnsRecoverFromAnOffsetReadyPose() {
         for (exercise in listOf("barbell_biceps_curl", "cable_overhead_extension", "rope_hammer_curl", "cable_pushdown")) {
             for (offset in listOf(-35.0, 30.0, 40.0)) {
@@ -183,9 +200,10 @@ class ShortReturnRepTest {
 
     /** Short returns are limited to the exercises whose recordings showed merged reps. */
     @Test fun otherFlexionExtensionsKeepTheOrdinaryReturn() {
-        for (exercise in listOf("ez_biceps_curl", "preacher_curl", "incline_hammer_curl", "cable_overhead_extension",
-            "cable_pushdown", "rope_extension"))
+        for (exercise in listOf("preacher_curl", "cable_overhead_extension", "rope_extension"))
             assertEquals("flexion-extension-pose-v8", ExerciseTrackingProfiles.resolve(exercise).id, exercise)
+        for (exercise in listOf("ez_biceps_curl", "incline_hammer_curl", "cable_pushdown", "rope_hammer_curl"))
+            assertEquals("flexion-extension-pose-v9", ExerciseTrackingProfiles.resolve(exercise).id, exercise)
         assertEquals("flexion-extension-pose-v5", ExerciseTrackingProfiles.resolve("zottman_curl").id)
     }
 

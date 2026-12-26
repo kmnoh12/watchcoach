@@ -42,16 +42,17 @@ class DetectorCompatibilityTest {
             "dumbbell_lateral_raise", "incline_bench", "lat_pull_down", "machine_pulldown_plate", "machine_fly", "machine_shoulder_press", "machine_shoulder_press_plate",
             "dumbbell_shoulder_press", "smith_shoulder_press", "chest_press", "machine_chest_press_plate",
             "machine_lateral_raise", "one_arm_cable_lateral", "straight_arm_pulldown") +
-            profiles.filter { it.id == "flexion-extension-pose-v8" }.map { it.exerciseId },
+            profiles.filter { it.id in setOf("flexion-extension-pose-v8", "flexion-extension-pose-v9") }.map { it.exerciseId },
             profiles.filter { DetectorCompatibility.forPhone(it, setOf("something-newer")).id != it.id }.map { it.exerciseId }.toSet())
     }
 
     @Test fun recoveryFallsBackToThePreviousPoseRulesForEachExercise() {
-        val older = DetectorCompatibility.announced.filterNot { it.startsWith("recover-") }.toSet()
+        val beforeCountedStart = DetectorCompatibility.announced - "counted-start-pose"
+        val older = beforeCountedStart.filterNot { it.startsWith("recover-") }.toSet()
         for ((exercise, version) in mapOf("barbell_biceps_curl" to 5, "cable_overhead_extension" to 5,
             "cable_pushdown" to 6, "machine_triceps_extension" to 6, "rope_hammer_curl" to 7)) {
             val profile = ExerciseTrackingProfiles.resolve(exercise)
-            assertEquals("flexion-extension-pose-v8", profile.id)
+            assertEquals("flexion-extension-pose-v8", DetectorCompatibility.forPhone(profile, beforeCountedStart).id)
             assertEquals("flexion-extension-pose-v$version", DetectorCompatibility.forPhone(profile, older).id)
         }
     }
