@@ -124,7 +124,7 @@ class MainActivity : ComponentActivity() {
                 WorkoutRecordCoordinator.exportSessionSensorZip(this@MainActivity, uri, sessionId)
             }
             Toast.makeText(this@MainActivity,
-                saved.getOrNull()?.let { getString(R.string.record_sensor_saved, it) }
+                saved.getOrNull()?.let { countText(R.plurals.record_sensor_saved, it) }
                     ?: getString(R.string.settings_sensor_save_failed), Toast.LENGTH_LONG).show()
         }
     }
@@ -1025,7 +1025,7 @@ class MainActivity : ComponentActivity() {
         showDeleteRecordsDialog(
             records = records,
             single = false,
-            title = if (all) getString(R.string.record_delete_all_confirm) else getString(R.string.record_delete_some_confirm, records.size),
+            title = if (all) getString(R.string.record_delete_all_confirm) else countText(R.plurals.record_delete_some_confirm, records.size),
             message = (if (all) getString(R.string.record_delete_all_notice, records.size) else "") +
                 getString(R.string.record_delete_notice),
             afterChange = afterChange,

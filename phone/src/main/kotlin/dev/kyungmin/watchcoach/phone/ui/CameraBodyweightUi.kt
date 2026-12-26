@@ -42,7 +42,9 @@ import dev.kyungmin.watchcoach.core.CameraBodyweightMode
 import dev.kyungmin.watchcoach.core.CameraBodyweightNotice
 import dev.kyungmin.watchcoach.core.CameraBodyweightPhase
 import dev.kyungmin.watchcoach.phone.CameraBodyweightGuidance
-import dev.kyungmin.watchcoach.phone.lab
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import dev.kyungmin.watchcoach.phone.R
 import kotlin.math.roundToInt
 
 /** Immutable UI state rendered by [CameraBodyweightScreen]. */
@@ -60,7 +62,7 @@ data class CameraBodyweightUiState(
     val canSwitchCamera: Boolean = true,
     val cameraReady: Boolean = false,
     val permissionNeeded: Boolean = false,
-    val statusText: String = lab("카메라를 준비하는 중…", "Starting camera…"),
+    val statusText: String = "",
     val guidanceHint: String = "",
     val autoEndText: String? = null,
     val failureReport: String? = null,
@@ -158,7 +160,7 @@ private fun CameraBetaTopBar(
                 .tapClickable(onClick = onCancel),
             contentAlignment = Alignment.Center,
         ) {
-            KIcon(KIcon.Back, KColors.OnPhoto, contentDescription = lab("닫기", "Close"))
+            KIcon(KIcon.Back, KColors.OnPhoto, contentDescription = stringResource(R.string.action_close))
         }
 
         Column(
@@ -168,7 +170,7 @@ private fun CameraBetaTopBar(
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
-                text = lab("카메라 자동 측정 (베타)", "Camera Auto Count (Beta)"),
+                text = stringResource(R.string.camera_beta_title),
                 color = KColors.OnAccent,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
@@ -191,8 +193,8 @@ private fun CameraBetaTopBar(
         }
 
         if (ui.supported && ui.canSwitchCamera && !ui.permissionNeeded) {
-            val switchLabel = if (ui.isFrontCamera) lab("전면", "Front") else lab("후면", "Rear")
-            val switchSpoken = lab("전면/후면 카메라 전환", "Switch front or rear camera")
+            val switchLabel = if (ui.isFrontCamera) stringResource(R.string.camera_beta_front) else stringResource(R.string.camera_beta_rear)
+            val switchSpoken = stringResource(R.string.camera_beta_switch)
             Row(
                 modifier = Modifier
                     .testTag("camera-switch-button")
@@ -234,7 +236,7 @@ private fun CameraOverlayHud(
             )
             SetupChecklistRow(ui)
         } else {
-            val phaseText = ui.autoEndText ?: CameraBodyweightGuidance.phaseLabel(ui.phase)
+            val phaseText = ui.autoEndText ?: CameraBodyweightGuidance.phaseLabel(LocalContext.current, ui.phase)
             val pillBg = when {
                 ui.autoEndText != null -> Color(0xCC24A148)
                 ui.notice == CameraBodyweightNotice.MULTIPLE_PEOPLE ||
@@ -294,7 +296,7 @@ private fun StabilizationRing(
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = if (stabilizing) "${pct}%" else lab("준비", "Ready"),
+                text = if (stabilizing) "${pct}%" else stringResource(R.string.camera_beta_ready),
                 color = KColors.OnPhoto,
                 fontSize = if (stabilizing) 16.sp else 13.sp,
                 fontWeight = FontWeight.Bold,
@@ -315,17 +317,17 @@ private fun SetupChecklistRow(ui: CameraBodyweightUiState) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SetupChip(
-            label = lab("한 사람만", "1 person"),
+            label = stringResource(R.string.camera_beta_one_person),
             alert = onePersonAlert,
             good = !onePersonAlert && !fullBodyAlert,
         )
         SetupChip(
-            label = lab("전신 보이게", "Full body"),
+            label = stringResource(R.string.camera_beta_full_body),
             alert = fullBodyAlert,
             good = !fullBodyAlert && !onePersonAlert,
         )
         SetupChip(
-            label = lab("시작 자세 유지", "Hold start pose"),
+            label = stringResource(R.string.camera_beta_hold_pose),
             alert = holdPoseAlert,
             good = holdPoseActive,
         )
@@ -385,9 +387,9 @@ private fun CameraBetaControlPanel(
                     )
                     Spacer(Modifier.width(6.dp))
                     val targetSuffix = if (ui.targetReps > 0) {
-                        lab("/ ${ui.targetReps}회", "/ ${ui.targetReps}")
+                        stringResource(R.string.camera_beta_target, ui.targetReps)
                     } else {
-                        lab("회", "reps")
+                        countLabel(R.plurals.unit_reps_short, ui.reps)
                     }
                     Text(
                         text = targetSuffix,
@@ -406,7 +408,7 @@ private fun CameraBetaControlPanel(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(
-                        text = ui.autoEndText ?: ui.statusText,
+                        text = ui.autoEndText ?: ui.statusText.ifEmpty { stringResource(R.string.camera_beta_starting) },
                         color = if (ui.ready || ui.autoEndText != null) KColors.Accent else KColors.White,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
@@ -426,7 +428,7 @@ private fun CameraBetaControlPanel(
             }
         } else {
             Text(
-                text = ui.statusText,
+                text = ui.statusText.ifEmpty { stringResource(R.string.camera_beta_starting) },
                 color = KColors.White,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
@@ -442,7 +444,7 @@ private fun CameraBetaControlPanel(
 
         ui.failureReport?.let {
             CameraBetaButton(
-                label = lab("오류 정보 복사", "Copy error info"),
+                label = stringResource(R.string.camera_beta_copy_error),
                 bg = KColors.SurfaceRaised,
                 fg = KColors.White,
                 onClick = onCopyError,
@@ -453,7 +455,7 @@ private fun CameraBetaControlPanel(
         when {
             !ui.supported -> {
                 CameraBetaButton(
-                    label = lab("돌아가기", "Go back"),
+                    label = stringResource(R.string.profile_back),
                     bg = KColors.SurfaceRaised,
                     fg = KColors.White,
                     onClick = onCancel,
@@ -463,14 +465,14 @@ private fun CameraBetaControlPanel(
             ui.permissionNeeded -> {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CameraBetaButton(
-                        label = lab("취소", "Cancel"),
+                        label = stringResource(R.string.action_cancel),
                         bg = KColors.SurfaceRaised,
                         fg = KColors.White,
                         onClick = onCancel,
                         modifier = Modifier.weight(1f).testTag("camera-cancel-button"),
                     )
                     CameraBetaButton(
-                        label = lab("카메라 권한 허용", "Allow camera"),
+                        label = stringResource(R.string.camera_beta_allow),
                         bg = KColors.AccentFill,
                         fg = KColors.OnAccent,
                         onClick = onRequestPermission,
@@ -481,16 +483,16 @@ private fun CameraBetaControlPanel(
             else -> {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CameraBetaButton(
-                        label = lab("취소", "Cancel"),
+                        label = stringResource(R.string.action_cancel),
                         bg = KColors.SurfaceRaised,
                         fg = KColors.White,
                         onClick = onCancel,
                         modifier = Modifier.weight(1f).testTag("camera-cancel-button"),
                     )
                     val completeLabel = if (ui.reps > 0) {
-                        lab("${ui.reps}회 완료", "Finish (${ui.reps})")
+                        stringResource(R.string.camera_beta_finish_count, ui.reps)
                     } else {
-                        lab("세트 완료", "Finish set")
+                        stringResource(R.string.camera_beta_finish)
                     }
                     CameraBetaButton(
                         label = completeLabel,

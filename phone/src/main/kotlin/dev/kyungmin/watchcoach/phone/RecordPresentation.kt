@@ -28,7 +28,7 @@ object RecordPresentation {
                     value = hit.value * unit, previous = hit.previous * unit)
             }
             RecordKind.SAME_WEIGHT_REPS -> RecordUi(name, RecordTier.REPS,
-                context.getString(R.string.record_weight_reps, hit.weightKg?.let { "${weight(it)}$suffix " }.orEmpty(), clean(hit.value)),
+                context.countText(R.plurals.record_weight_reps, hit.value.toInt(), hit.weightKg?.let { "${weight(it)}$suffix " }.orEmpty(), clean(hit.value)),
                 context.getString(R.string.record_same_weight_pr, clean(hit.previous)), reps = hit.value.toInt(), previousReps = hit.previous.toInt())
             RecordKind.ESTIMATED_ONE_REP_MAX -> RecordUi(name, RecordTier.ESTIMATE,
                 context.getString(R.string.record_1rm_change, weight(hit.previous), weight(hit.value), suffix), "")

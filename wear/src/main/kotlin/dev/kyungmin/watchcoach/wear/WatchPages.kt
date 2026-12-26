@@ -365,7 +365,7 @@ internal class EditPageView(context: Context) : Grid432(context) {
     fun bindMeasure(exercise: String, setNumber: Int, reps: String, weight: String, finishText: String, canFinish: Boolean, weightUnit: String = "kg", countingPaused: Boolean = false) {
         this.countingPaused = countingPaused
         name.text = exercise; sub.text = context.getString(R.string.watch_edit_set_sub, setNumber); sub.setTextColor(WatchWorkoutFace.MUTED)
-        show(repsRow.value, reps, context.getString(R.string.watch_unit_reps_short)); show(weightRow.value, weight, weightUnit)
+        show(repsRow.value, reps, context.countText(R.plurals.watch_unit_reps_short, reps.toIntOrNull() ?: 0)); show(weightRow.value, weight, weightUnit)
         finish.text = finishText; finish.alpha = if (canFinish) 1f else .4f; finish.isEnabled = canFinish
     }
 
@@ -380,7 +380,7 @@ internal class EditPageView(context: Context) : Grid432(context) {
         segNext.typeface = Typeface.create(Typeface.DEFAULT, if (onFirst) 500 else 700, false)
         segPrevious.background = if (onFirst) round(WatchWorkoutFace.PREVIOUS_SELECTED, 9) else null
         segNext.background = if (onFirst) null else round(WatchWorkoutFace.SAGE_WASH, 9)
-        show(repsRow.value, reps, context.getString(R.string.watch_unit_reps_short)); show(weightRow.value, weight, weightUnit)
+        show(repsRow.value, reps, context.countText(R.plurals.watch_unit_reps_short, reps.toIntOrNull() ?: 0)); show(weightRow.value, weight, weightUnit)
     }
 }
 

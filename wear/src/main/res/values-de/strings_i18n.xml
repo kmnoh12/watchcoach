@@ -211,4 +211,8 @@
         <item quantity="one">/ %1$d Wdh.</item>
         <item quantity="other">/ %1$d Wdh.</item>
     </plurals>
+    <plurals name="watch_unit_reps_short">
+        <item quantity="one">Wdh.</item>
+        <item quantity="other">Wdh.</item>
+    </plurals>
 </resources>

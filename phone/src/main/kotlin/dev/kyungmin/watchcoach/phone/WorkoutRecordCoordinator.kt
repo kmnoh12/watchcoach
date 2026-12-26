@@ -347,7 +347,7 @@ internal object WorkoutRecordCoordinator {
 
     fun deleteToastMessage(context: Context, single: Boolean, totalCount: Int, failed: Int): String = when {
         single -> context.getString(if (failed == 0) R.string.record_delete_done else R.string.record_delete_failed)
-        failed == 0 -> context.getString(R.string.record_delete_some_done, totalCount)
-        else -> context.getString(R.string.record_delete_some_failed, failed)
+        failed == 0 -> context.countText(R.plurals.record_delete_some_done, totalCount)
+        else -> context.countText(R.plurals.record_delete_some_failed, failed)
     }
 }

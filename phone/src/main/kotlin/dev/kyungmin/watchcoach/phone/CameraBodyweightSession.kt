@@ -301,92 +301,92 @@ object CameraBodyweightSetCompletion {
 
 /** Localized user-facing guidance strings for the watch-free camera bodyweight beta screen. */
 internal object CameraBodyweightGuidance {
-    fun statusFor(snapshot: CameraBodyweightSnapshot?, mode: CameraBodyweightMode?): String {
+    fun statusFor(context: Context, snapshot: CameraBodyweightSnapshot?, mode: CameraBodyweightMode?): String {
         if (snapshot == null) {
-            return lab("카메라를 준비하는 중…", "Starting camera…")
+            return context.getString(R.string.camera_beta_starting)
         }
         return when (snapshot.notice) {
             CameraBodyweightNotice.MULTIPLE_PEOPLE ->
-                lab("한 사람만 화면에 들어오게 해 주세요", "Only one person in frame, please")
+                context.getString(R.string.camera_beta_multiple_people)
             CameraBodyweightNotice.NO_PERSON ->
-                lab("전신이 화면 안에 보이게 서 주세요", "Step into frame so your full body is visible")
+                context.getString(R.string.camera_beta_no_person)
             CameraBodyweightNotice.LOW_VISIBILITY ->
                 when (mode) {
                     CameraBodyweightMode.PUSH_UP ->
-                        lab("어깨·팔꿈치·손목·골반이 잘 보이게 맞춰 주세요", "Keep shoulders, elbows, wrists and hips visible")
+                        context.getString(R.string.camera_beta_show_arms)
                     CameraBodyweightMode.SQUAT,
                     CameraBodyweightMode.LUNGE ->
-                        lab("머리부터 발목까지 전신이 잘 보이게 맞춰 주세요", "Keep your full body from head to ankles visible")
+                        context.getString(R.string.camera_beta_show_ankles)
                     CameraBodyweightMode.CRUNCH ->
-                        lab("어깨·골반·무릎이 옆에서 잘 보이게 맞춰 주세요", "Keep shoulders, hips and knees visible from the side")
+                        context.getString(R.string.camera_beta_show_side)
                     null ->
-                        lab("전신이 잘 보이게 맞춰 주세요", "Keep your full body visible")
+                        context.getString(R.string.camera_beta_show_body)
                 }
             CameraBodyweightNotice.POSTURE_NOT_READY ->
                 when (mode) {
                     CameraBodyweightMode.PUSH_UP ->
-                        lab("팔을 편 푸시업 시작 자세를 잡아 주세요", "Take the push-up top start position")
+                        context.getString(R.string.camera_beta_start_pushup)
                     CameraBodyweightMode.SQUAT ->
-                        lab("바르게 선 스쿼트 시작 자세를 잡아 주세요", "Stand tall in the squat start position")
+                        context.getString(R.string.camera_beta_start_squat)
                     CameraBodyweightMode.LUNGE ->
-                        lab("바르게 선 런지 시작 자세를 잡아 주세요", "Stand tall in the lunge start position")
+                        context.getString(R.string.camera_beta_start_lunge)
                     CameraBodyweightMode.CRUNCH ->
-                        lab("무릎을 세우고 누운 시작 자세를 잡아 주세요", "Lie down with knees bent to start")
+                        context.getString(R.string.camera_beta_start_crunch)
                     null ->
-                        lab("시작 자세를 잡아 주세요", "Take the start position")
+                        context.getString(R.string.camera_beta_start_pose)
                 }
             CameraBodyweightNotice.HOLD_STILL_TO_START ->
-                lab("시작 자세를 잠깐 유지해 주세요", "Hold the start position briefly")
+                context.getString(R.string.camera_beta_hold_still)
             CameraBodyweightNotice.POSTURE_EXITED ->
-                lab("자세 종료 감지 중…", "Detecting set finish…")
+                context.getString(R.string.camera_beta_detect_finish)
             CameraBodyweightNotice.OUT_OF_FRAME_ENDED ->
-                lab("화면 이탈 감지 · 세트를 종료합니다", "Left frame · finishing set")
+                context.getString(R.string.camera_beta_left_frame)
             CameraBodyweightNotice.NON_MONOTONIC_TIMESTAMP ->
-                lab("카메라 프레임 동기화 중…", "Syncing camera frames…")
+                context.getString(R.string.camera_beta_syncing)
             CameraBodyweightNotice.OK -> when (snapshot.phase) {
                 CameraBodyweightPhase.READY ->
-                    if (snapshot.reps == 0) lab("준비 완료 · 동작을 시작하세요", "Ready · start your reps")
-                    else lab("측정 중 · 끝나면 자세를 풀거나 잠시 멈추세요", "Counting · relax posture or pause when done")
-                CameraBodyweightPhase.DESCENDING -> lab("내려가는 중", "Going down")
-                CameraBodyweightPhase.BOTTOM -> lab("최저점 확인", "Bottom reached")
-                CameraBodyweightPhase.ASCENDING -> lab("올라오는 중", "Coming up")
-                CameraBodyweightPhase.AUTO_ENDED -> lab("자동 측정 완료", "Auto count complete")
-                CameraBodyweightPhase.STABILIZING -> lab("시작 자세를 잠깐 유지해 주세요", "Hold the start position briefly")
-                CameraBodyweightPhase.WAITING_FOR_POSE -> lab("시작 자세를 잡아 주세요", "Take the start position")
+                    if (snapshot.reps == 0) context.getString(R.string.camera_beta_start_reps)
+                    else context.getString(R.string.camera_beta_counting)
+                CameraBodyweightPhase.DESCENDING -> context.getString(R.string.camera_beta_descending)
+                CameraBodyweightPhase.BOTTOM -> context.getString(R.string.camera_beta_bottom)
+                CameraBodyweightPhase.ASCENDING -> context.getString(R.string.camera_beta_ascending)
+                CameraBodyweightPhase.AUTO_ENDED -> context.getString(R.string.camera_beta_complete)
+                CameraBodyweightPhase.STABILIZING -> context.getString(R.string.camera_beta_hold_still)
+                CameraBodyweightPhase.WAITING_FOR_POSE -> context.getString(R.string.camera_beta_start_pose)
             }
         }
     }
 
-    fun angleTipFor(mode: CameraBodyweightMode?): String = when (mode) {
+    fun angleTipFor(context: Context, mode: CameraBodyweightMode?): String = when (mode) {
         CameraBodyweightMode.PUSH_UP ->
-            lab("옆모습(90°) 또는 45° 각도로 바닥에 세워 두면 가장 정확합니다", "Side (90°) or 45° angle works best for push-ups")
+            context.getString(R.string.camera_beta_angle_pushup)
         CameraBodyweightMode.SQUAT,
         CameraBodyweightMode.LUNGE ->
-            lab("옆모습(90°) 또는 45° 각도로 전신이 보이게 세워 두세요", "Place phone at a side (90°) or 45° angle showing full body")
+            context.getString(R.string.camera_beta_angle_body)
         CameraBodyweightMode.CRUNCH ->
-            lab("옆모습(90°) 또는 45° 각도로 매트 전체가 보이게 세워 두세요", "Place phone at a side (90°) or 45° angle showing the mat")
+            context.getString(R.string.camera_beta_angle_mat)
         null ->
-            lab("이 운동은 아직 카메라 자동 측정(베타)을 지원하지 않습니다", "Camera auto count (beta) is not supported for this exercise yet")
+            context.getString(R.string.camera_beta_unsupported_tip)
     }
 
-    fun phaseLabel(phase: CameraBodyweightPhase): String = when (phase) {
-        CameraBodyweightPhase.WAITING_FOR_POSE -> lab("자세 대기", "Waiting")
-        CameraBodyweightPhase.STABILIZING -> lab("안정화 중", "Stabilizing")
-        CameraBodyweightPhase.READY -> lab("측정 준비", "Ready")
-        CameraBodyweightPhase.DESCENDING -> lab("하강", "Down")
-        CameraBodyweightPhase.BOTTOM -> lab("최저점", "Bottom")
-        CameraBodyweightPhase.ASCENDING -> lab("상승", "Up")
-        CameraBodyweightPhase.AUTO_ENDED -> lab("자동 완료", "Completed")
+    fun phaseLabel(context: Context, phase: CameraBodyweightPhase): String = when (phase) {
+        CameraBodyweightPhase.WAITING_FOR_POSE -> context.getString(R.string.camera_beta_waiting)
+        CameraBodyweightPhase.STABILIZING -> context.getString(R.string.camera_beta_stabilizing)
+        CameraBodyweightPhase.READY -> context.getString(R.string.camera_beta_phase_ready)
+        CameraBodyweightPhase.DESCENDING -> context.getString(R.string.camera_beta_down)
+        CameraBodyweightPhase.BOTTOM -> context.getString(R.string.camera_beta_low)
+        CameraBodyweightPhase.ASCENDING -> context.getString(R.string.camera_beta_up)
+        CameraBodyweightPhase.AUTO_ENDED -> context.getString(R.string.camera_beta_done)
     }
 
-    fun autoEndMessage(endMode: CameraBodyweightEndMode, reps: Int): String = when (endMode) {
+    fun autoEndMessage(context: Context, endMode: CameraBodyweightEndMode, reps: Int): String = when (endMode) {
         CameraBodyweightEndMode.AUTO_POSTURE_EXIT ->
-            lab("자세 종료 감지 · ${reps}회 저장합니다", "Posture exit · saving $reps reps")
+            context.countText(R.plurals.camera_beta_end_pose, reps)
         CameraBodyweightEndMode.AUTO_OUT_OF_FRAME ->
-            lab("화면 이탈 감지 · ${reps}회 저장합니다", "Out of frame · saving $reps reps")
+            context.countText(R.plurals.camera_beta_end_frame, reps)
         CameraBodyweightEndMode.AUTO_INACTIVITY ->
-            lab("동작 종료 감지 · ${reps}회 저장합니다", "Set finished · saving $reps reps")
+            context.countText(R.plurals.camera_beta_end_set, reps)
         CameraBodyweightEndMode.MANUAL_COMPLETE ->
-            lab("${reps}회 완료합니다", "Finishing with $reps reps")
+            context.countText(R.plurals.camera_beta_end_manual, reps)
     }
 }

@@ -1424,7 +1424,7 @@ internal class ResultCameraView(context: Context, private val owner: LifecycleOw
             val headWidth = maxOf(
                 width("${data.photoDate} · ${data.title}", 2.8f),
                 width("${data.minutes}", 11.8f) + width(context.getString(R.string.unit_min_short), 4.6f) + .5f * u,
-                width(context.countText(R.plurals.result_photo_volume_sets, data.setCount, data.volume, data.setCount), 3.1f),
+                width(context.countText(R.plurals.result_photo_volume_sets, data.setCount, data.volumeWithUnit, data.setCount), 3.1f),
             )
             val markWidth = width("WATCHCOACH", 2.6f)
             val listWidth = data.exercises.maxOfOrNull {
@@ -1461,7 +1461,7 @@ internal class ResultCameraView(context: Context, private val owner: LifecycleOw
             paint.textSize = 11.8f * u; paint.typeface = typefaceBold
             val numWidth = paint.measureText("${data.minutes}")
             text(c, context.getString(R.string.unit_min_short), x + numWidth + .5f * u, y + 10.8f * u, 4.6f * u, ink(colors[0]), true, opacity = opacity)
-            text(c, context.countText(R.plurals.result_photo_volume_sets, data.setCount, data.volume, data.setCount), x, y + 17.72f * u, 3.1f * u, ink(colors[0]), true, opacity = opacity)
+            text(c, context.countText(R.plurals.result_photo_volume_sets, data.setCount, data.volumeWithUnit, data.setCount), x, y + 17.72f * u, 3.1f * u, ink(colors[0]), true, opacity = opacity)
             text(c, "WATCHCOACH", safe.right - 3.6f * u, y + .2f * u, 2.6f * u, ink(colors[1]), true, true, opacity * .85f)
             val line = 3.1f * u * 1.55f
             data.exercises.forEachIndexed { i, e ->

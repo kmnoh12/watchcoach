@@ -329,7 +329,7 @@ internal object ActiveWorkoutUiPresenter {
                 history.heaviestSet(routineExercise.exercise.id)?.let { (_, set) ->
                     add(
                         context.getString(R.string.exercise_best_weight) to
-                            context.getString(R.string.result_weight_reps, cleanWeightText(set.weightKg!!), set.reps.toString()),
+                            context.getString(R.string.result_weight_reps, cleanWeightText(set.weightKg!!) + "kg", set.reps.toString()),
                     )
                 }
                 history.bestVolume(routineExercise.exercise.id)?.let {

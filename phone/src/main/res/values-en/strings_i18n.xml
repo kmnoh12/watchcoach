@@ -40,6 +40,65 @@
     <string name="body_legs">Legs</string>
     <string name="body_shoulders">Shoulders</string>
     <string name="body_triceps">Triceps</string>
+    <string name="camera_beta_allow">Allow camera</string>
+    <string name="camera_beta_angle_body">Place phone at a side (90°) or 45° angle showing full body</string>
+    <string name="camera_beta_angle_mat">Place phone at a side (90°) or 45° angle showing the mat</string>
+    <string name="camera_beta_angle_pushup">Side (90°) or 45° angle works best for push-ups</string>
+    <string name="camera_beta_ascending">Coming up</string>
+    <string name="camera_beta_bottom">Bottom reached</string>
+    <string name="camera_beta_complete">Auto count complete</string>
+    <string name="camera_beta_copied">Error info copied</string>
+    <string name="camera_beta_copy_error">Copy error info</string>
+    <string name="camera_beta_counting">Counting · relax posture or pause when done</string>
+    <string name="camera_beta_descending">Going down</string>
+    <string name="camera_beta_detect_finish">Detecting set finish…</string>
+    <string name="camera_beta_done">Completed</string>
+    <string name="camera_beta_down">Down</string>
+    <string name="camera_beta_end_frame">Out of frame · saving %1$d reps</string>
+    <string name="camera_beta_end_manual">Finishing with %1$d reps</string>
+    <string name="camera_beta_end_pose">Posture exit · saving %1$d reps</string>
+    <string name="camera_beta_end_set">Set finished · saving %1$d reps</string>
+    <string name="camera_beta_finish">Finish set</string>
+    <string name="camera_beta_finish_count">Finish (%1$d)</string>
+    <string name="camera_beta_frame_error">Couldn\'t process camera frames. Check the error info</string>
+    <string name="camera_beta_front">Front</string>
+    <string name="camera_beta_full_body">Full body</string>
+    <string name="camera_beta_hold_pose">Hold start pose</string>
+    <string name="camera_beta_hold_still">Hold the start position briefly</string>
+    <string name="camera_beta_init_error">Camera init error</string>
+    <string name="camera_beta_left_frame">Left frame · finishing set</string>
+    <string name="camera_beta_low">Bottom</string>
+    <string name="camera_beta_multiple_people">Only one person in frame, please</string>
+    <string name="camera_beta_no_person">Step into frame so your full body is visible</string>
+    <string name="camera_beta_one_person">1 person</string>
+    <string name="camera_beta_permission_needed">Camera permission is required for auto count</string>
+    <string name="camera_beta_permission_settings">Allow camera in Settings › Permissions</string>
+    <string name="camera_beta_phase_ready">Ready</string>
+    <string name="camera_beta_pose_error">Joint detection didn\'t start. Copy the error info</string>
+    <string name="camera_beta_ready">Ready</string>
+    <string name="camera_beta_rear">Rear</string>
+    <string name="camera_beta_show_ankles">Keep your full body from head to ankles visible</string>
+    <string name="camera_beta_show_arms">Keep shoulders, elbows, wrists and hips visible</string>
+    <string name="camera_beta_show_body">Keep your full body visible</string>
+    <string name="camera_beta_show_side">Keep shoulders, hips and knees visible from the side</string>
+    <string name="camera_beta_stabilizing">Stabilizing</string>
+    <string name="camera_beta_start_crunch">Lie down with knees bent to start</string>
+    <string name="camera_beta_start_error">Camera didn\'t start. Copy the error info</string>
+    <string name="camera_beta_start_lunge">Stand tall in the lunge start position</string>
+    <string name="camera_beta_start_pose">Take the start position</string>
+    <string name="camera_beta_start_pushup">Take the push-up top start position</string>
+    <string name="camera_beta_start_reps">Ready · start your reps</string>
+    <string name="camera_beta_start_squat">Stand tall in the squat start position</string>
+    <string name="camera_beta_starting">Starting camera…</string>
+    <string name="camera_beta_switch">Switch front or rear camera</string>
+    <string name="camera_beta_switch_error">Failed to switch camera. Copy the error info</string>
+    <string name="camera_beta_syncing">Syncing camera frames…</string>
+    <string name="camera_beta_target">/ %1$d</string>
+    <string name="camera_beta_title">Camera Auto Count (Beta)</string>
+    <string name="camera_beta_unsupported">This exercise does not support camera auto count (beta)</string>
+    <string name="camera_beta_unsupported_tip">Camera auto count (beta) is not supported for this exercise yet</string>
+    <string name="camera_beta_up">Up</string>
+    <string name="camera_beta_waiting">Waiting</string>
     <string name="capture_only_prep_recorded">Only setup recorded · enter your reps</string>
     <string name="capture_status_analyzing">Analyzing speed and motion</string>
     <string name="capture_status_empty">No sensor data confirmed</string>
@@ -527,8 +586,8 @@
     <string name="rest_start_prep">Get ready</string>
     <string name="rest_strip_vertical">%1$s %2$ds</string>
     <string name="rest_total_sec">%1$ds total</string>
-    <string name="result_1rm">Est. 1RM %1$skg</string>
-    <string name="result_1rm_change">Est. 1RM %1$s → %2$skg</string>
+    <string name="result_1rm">Est. 1RM %1$s</string>
+    <string name="result_1rm_change">Est. 1RM %1$s → %2$s</string>
     <string name="result_approx_kcal">~%1$dkcal</string>
     <string name="result_average_rep">Avg rep time</string>
     <string name="result_avg_hr">Avg heart rate</string>
@@ -548,7 +607,7 @@
     <string name="result_export">Export</string>
     <string name="result_export_details">Detailed</string>
     <string name="result_export_failed">Image export failed</string>
-    <string name="result_export_overview">%1$d min · %2$skg · %3$d sets</string>
+    <string name="result_export_overview">%1$d min · %2$s · %3$d sets</string>
     <string name="result_export_processing">Working…</string>
     <string name="result_export_summary">Summary</string>
     <string name="result_first">First</string>
@@ -578,7 +637,7 @@
     <string name="result_photo_exercise_sets">%1$s · %2$d sets</string>
     <string name="result_photo_hint">A mirror shot includes today\'s log</string>
     <string name="result_photo_save_failed">Couldn\'t save photo</string>
-    <string name="result_photo_volume_sets">%1$skg · %2$d sets</string>
+    <string name="result_photo_volume_sets">%1$s · %2$d sets</string>
     <string name="result_pr">PR</string>
     <string name="result_pr_count">%1$d PRs</string>
     <string name="result_pr_mark">" PR"</string>
@@ -604,7 +663,7 @@
     <string name="result_value_seconds">%1$ss</string>
     <string name="result_vitals">Avg HR %1$s · max %2$s · %3$s</string>
     <string name="result_weight_pr">New weight PR · %1$s</string>
-    <string name="result_weight_reps">%1$skg × %2$s</string>
+    <string name="result_weight_reps">%1$s × %2$s</string>
     <string name="routine_add_custom">Add my own routine</string>
     <string name="routine_add_exercise">Add exercise</string>
     <string name="routine_completed_exercise_delete">Exercises with done sets can\'t be deleted</string>
@@ -744,11 +803,11 @@
     <string name="summary_measured_spans">Measured · work %1$d / rest %2$d / paused %3$d min%4$s</string>
     <string name="summary_missing_conditions">Some equipment or setup missing · compared like with like</string>
     <string name="summary_partial_suffix">" · partial"</string>
-    <string name="summary_prev_same_cond_delta">vs. last with same setup %1$s kg · work sets</string>
+    <string name="summary_prev_same_cond_delta">vs. last with same setup %1$s · work sets</string>
     <string name="summary_prev_same_cond_none">No earlier record with same setup</string>
     <string name="summary_removed_exercises">Exercises omitted this time · %1$s</string>
-    <string name="summary_same_reps_delta">%1$d reps · weight %2$s → %3$s kg</string>
-    <string name="summary_same_weight_delta">%1$s kg · same number of sets: %2$d → %3$d reps (%4$s)</string>
+    <string name="summary_same_reps_delta">%1$d reps · weight %2$s → %3$s</string>
+    <string name="summary_same_weight_delta">%1$s · same number of sets: %2$d → %3$d reps (%4$s)</string>
     <string name="summary_saved_note">Workout saved. Analysis continues if you leave.</string>
     <string name="summary_set_count_changed">Different number of work sets · more volume alone isn\'t progress</string>
     <string name="summary_set_line">Set %1$d · %2$s%3$s</string>
@@ -920,6 +979,22 @@
     <string name="workout_wearing_load_failed">Couldn\'t load wearing settings. Check your profile.</string>
     <string name="workout_wearing_save_failed">Couldn\'t save wearing state. Start again.</string>
     <string name="workout_weight_invalid">Enter a weight of 0 or more</string>
+    <plurals name="camera_beta_end_frame">
+        <item quantity="one">Out of frame · saving %1$d rep</item>
+        <item quantity="other">Out of frame · saving %1$d reps</item>
+    </plurals>
+    <plurals name="camera_beta_end_manual">
+        <item quantity="one">Finishing with %1$d rep</item>
+        <item quantity="other">Finishing with %1$d reps</item>
+    </plurals>
+    <plurals name="camera_beta_end_pose">
+        <item quantity="one">Posture exit · saving %1$d rep</item>
+        <item quantity="other">Posture exit · saving %1$d reps</item>
+    </plurals>
+    <plurals name="camera_beta_end_set">
+        <item quantity="one">Set finished · saving %1$d rep</item>
+        <item quantity="other">Set finished · saving %1$d reps</item>
+    </plurals>
     <plurals name="count_days">
         <item quantity="one">%1$d day</item>
         <item quantity="other">%1$d days</item>
@@ -996,6 +1071,26 @@
         <item quantity="one">+%1$d more set</item>
         <item quantity="other">+%1$d more sets</item>
     </plurals>
+    <plurals name="record_delete_some_confirm">
+        <item quantity="one">Delete %1$d workout record?</item>
+        <item quantity="other">Delete %1$d workout records?</item>
+    </plurals>
+    <plurals name="record_delete_some_done">
+        <item quantity="one">%1$d record deleted</item>
+        <item quantity="other">%1$d records deleted</item>
+    </plurals>
+    <plurals name="record_delete_some_failed">
+        <item quantity="one">%1$d could not be deleted</item>
+        <item quantity="other">%1$d could not be deleted</item>
+    </plurals>
+    <plurals name="record_sensor_saved">
+        <item quantity="one">%1$d sensor record for this workout saved. Attach the ZIP in the chat.</item>
+        <item quantity="other">%1$d sensor records for this workout saved. Attach the ZIP in the chat.</item>
+    </plurals>
+    <plurals name="record_weight_reps">
+        <item quantity="one">%1$s%2$s rep</item>
+        <item quantity="other">%1$s%2$s reps</item>
+    </plurals>
     <plurals name="records_duration_sets">
         <item quantity="one">%1$d min · %2$d set</item>
         <item quantity="other">%1$d min · %2$d sets</item>
@@ -1005,16 +1100,24 @@
         <item quantity="other">%1$d sets · best %2$s</item>
     </plurals>
     <plurals name="result_export_overview">
-        <item quantity="one">%1$d min · %2$skg · %3$d set</item>
-        <item quantity="other">%1$d min · %2$skg · %3$d sets</item>
+        <item quantity="one">%1$d min · %2$s · %3$d set</item>
+        <item quantity="other">%1$d min · %2$s · %3$d sets</item>
+    </plurals>
+    <plurals name="result_muscle_new">
+        <item quantity="one">" · %1$d new"</item>
+        <item quantity="other">" · %1$d new"</item>
+    </plurals>
+    <plurals name="result_muscle_sets">
+        <item quantity="one">%1$s %2$s set</item>
+        <item quantity="other">%1$s %2$s sets</item>
     </plurals>
     <plurals name="result_photo_exercise_sets">
         <item quantity="one">%1$s · %2$d set</item>
         <item quantity="other">%1$s · %2$d sets</item>
     </plurals>
     <plurals name="result_photo_volume_sets">
-        <item quantity="one">%1$skg · %2$d set</item>
-        <item quantity="other">%1$skg · %2$d sets</item>
+        <item quantity="one">%1$s · %2$d set</item>
+        <item quantity="other">%1$s · %2$d sets</item>
     </plurals>
     <plurals name="result_pr_count">
         <item quantity="one">%1$d PR</item>
@@ -1028,6 +1131,10 @@
         <item quantity="one">%1$s · %2$d/%3$d set</item>
         <item quantity="other">%1$s · %2$d/%3$d sets</item>
     </plurals>
+    <plurals name="settings_sensor_saved">
+        <item quantity="one">%1$d sensor record saved. Attach the ZIP in the chat.</item>
+        <item quantity="other">%1$d sensor records saved. Attach the ZIP in the chat.</item>
+    </plurals>
     <plurals name="stats_count_sets">
         <item quantity="one">%1$s set</item>
         <item quantity="other">%1$s sets</item>
@@ -1036,9 +1143,25 @@
         <item quantity="one">+%1$d rep</item>
         <item quantity="other">+%1$d reps</item>
     </plurals>
+    <plurals name="stats_recent_days">
+        <item quantity="one">Last %1$d day</item>
+        <item quantity="other">Last %1$d days</item>
+    </plurals>
     <plurals name="summary_same_reps_delta">
-        <item quantity="one">%1$d rep · weight %2$s → %3$s kg</item>
-        <item quantity="other">%1$d reps · weight %2$s → %3$s kg</item>
+        <item quantity="one">%1$d rep · weight %2$s → %3$s</item>
+        <item quantity="other">%1$d reps · weight %2$s → %3$s</item>
+    </plurals>
+    <plurals name="summary_same_weight_delta">
+        <item quantity="one">%1$s · same number of sets: %2$d → %3$d rep (%4$s)</item>
+        <item quantity="other">%1$s · same number of sets: %2$d → %3$d reps (%4$s)</item>
+    </plurals>
+    <plurals name="summary_sets_breakdown">
+        <item quantity="one">Excl. pauses · %1$d work / %2$d warm-up set</item>
+        <item quantity="other">Excl. pauses · %1$d work / %2$d warm-up sets</item>
+    </plurals>
+    <plurals name="unit_reps_short">
+        <item quantity="one">rep</item>
+        <item quantity="other">reps</item>
     </plurals>
     <plurals name="workout_heading_completed_sets">
         <item quantity="one">%1$d / %2$d set done</item>
@@ -1047,6 +1170,10 @@
     <plurals name="workout_heading_plan">
         <item quantity="one">Plan · %1$d set</item>
         <item quantity="other">Plan · %1$d sets</item>
+    </plurals>
+    <plurals name="workout_save_done_sets">
+        <item quantity="one">%1$d completed set can be saved.</item>
+        <item quantity="other">%1$d completed sets can be saved.</item>
     </plurals>
     <plurals name="workout_watch_count">
         <item quantity="one">Watch8 connected · %1$d rep · %2$s</item>

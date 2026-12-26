@@ -40,6 +40,65 @@
     <string name="body_legs">脚</string>
     <string name="body_shoulders">肩</string>
     <string name="body_triceps">三頭</string>
+    <string name="camera_beta_allow">カメラを許可</string>
+    <string name="camera_beta_angle_body">真横（90°）か45°から全身が映るようにスマホを置いてください</string>
+    <string name="camera_beta_angle_mat">真横（90°）か45°からマット全体が映るようにスマホを置いてください</string>
+    <string name="camera_beta_angle_pushup">床にスマホを立てて真横（90°）か45°から撮ると最も正確です</string>
+    <string name="camera_beta_ascending">上昇中</string>
+    <string name="camera_beta_bottom">最下点に到達</string>
+    <string name="camera_beta_complete">自動カウント完了</string>
+    <string name="camera_beta_copied">エラー情報をコピーしました</string>
+    <string name="camera_beta_copy_error">エラー情報をコピー</string>
+    <string name="camera_beta_counting">カウント中 · 終わったら姿勢を崩すか少し止まってください</string>
+    <string name="camera_beta_descending">下降中</string>
+    <string name="camera_beta_detect_finish">セット終了を検出中…</string>
+    <string name="camera_beta_done">自動完了</string>
+    <string name="camera_beta_down">下降</string>
+    <string name="camera_beta_end_frame">画面外に移動 · %1$d回を保存します</string>
+    <string name="camera_beta_end_manual">%1$d回で完了します</string>
+    <string name="camera_beta_end_pose">姿勢の終了を検出 · %1$d回を保存します</string>
+    <string name="camera_beta_end_set">動作の終了を検出 · %1$d回を保存します</string>
+    <string name="camera_beta_finish">セット完了</string>
+    <string name="camera_beta_finish_count">%1$d回で完了</string>
+    <string name="camera_beta_frame_error">カメラ映像を処理できませんでした。エラー情報を確認してください</string>
+    <string name="camera_beta_front">前面</string>
+    <string name="camera_beta_full_body">全身を映す</string>
+    <string name="camera_beta_hold_pose">開始姿勢を保つ</string>
+    <string name="camera_beta_hold_still">開始姿勢を少し保ってください</string>
+    <string name="camera_beta_init_error">カメラ初期化エラー</string>
+    <string name="camera_beta_left_frame">画面外に移動したためセットを終了します</string>
+    <string name="camera_beta_low">最下点</string>
+    <string name="camera_beta_multiple_people">画面に1人だけ映るようにしてください</string>
+    <string name="camera_beta_no_person">全身が画面に収まる位置に立ってください</string>
+    <string name="camera_beta_one_person">1人だけ</string>
+    <string name="camera_beta_permission_needed">自動カウントにはカメラの権限が必要です</string>
+    <string name="camera_beta_permission_settings">設定 › 権限でカメラを許可してください</string>
+    <string name="camera_beta_phase_ready">準備完了</string>
+    <string name="camera_beta_pose_error">関節の検出を開始できませんでした。エラー情報をコピーしてください</string>
+    <string name="camera_beta_ready">準備</string>
+    <string name="camera_beta_rear">背面</string>
+    <string name="camera_beta_show_ankles">頭から足首まで全身を映してください</string>
+    <string name="camera_beta_show_arms">肩・肘・手首・腰が見えるようにしてください</string>
+    <string name="camera_beta_show_body">全身が見えるようにしてください</string>
+    <string name="camera_beta_show_side">肩・腰・膝が横から見えるようにしてください</string>
+    <string name="camera_beta_stabilizing">安定化中</string>
+    <string name="camera_beta_start_crunch">膝を立てて仰向けになってください</string>
+    <string name="camera_beta_start_error">カメラを起動できませんでした。エラー情報をコピーしてください</string>
+    <string name="camera_beta_start_lunge">まっすぐ立ってランジの開始姿勢を取ってください</string>
+    <string name="camera_beta_start_pose">開始姿勢を取ってください</string>
+    <string name="camera_beta_start_pushup">腕を伸ばして腕立て伏せの開始姿勢を取ってください</string>
+    <string name="camera_beta_start_reps">準備完了 · 動作を始めてください</string>
+    <string name="camera_beta_start_squat">まっすぐ立ってスクワットの開始姿勢を取ってください</string>
+    <string name="camera_beta_starting">カメラを準備中…</string>
+    <string name="camera_beta_switch">前面・背面カメラを切り替える</string>
+    <string name="camera_beta_switch_error">カメラを切り替えられませんでした。エラー情報をコピーしてください</string>
+    <string name="camera_beta_syncing">カメラ映像を同期中…</string>
+    <string name="camera_beta_target">/ %1$d回</string>
+    <string name="camera_beta_title">カメラ自動カウント（ベータ）</string>
+    <string name="camera_beta_unsupported">この種目はカメラ自動カウント（ベータ）に対応していません</string>
+    <string name="camera_beta_unsupported_tip">この種目はまだカメラ自動カウント（ベータ）に対応していません</string>
+    <string name="camera_beta_up">上昇</string>
+    <string name="camera_beta_waiting">姿勢待ち</string>
     <string name="capture_only_prep_recorded">準備のみ記録 · 実際の回数を入力</string>
     <string name="capture_status_analyzing">速度と動きを分析中</string>
     <string name="capture_status_empty">確認できるセンサー記録なし</string>
@@ -527,8 +586,8 @@
     <string name="rest_start_prep">開始準備</string>
     <string name="rest_strip_vertical">%1$s %2$d秒</string>
     <string name="rest_total_sec">計%1$d秒</string>
-    <string name="result_1rm">推定1RM %1$skg</string>
-    <string name="result_1rm_change">推定1RM %1$s → %2$skg</string>
+    <string name="result_1rm">推定1RM %1$s</string>
+    <string name="result_1rm_change">推定1RM %1$s → %2$s</string>
     <string name="result_approx_kcal">約%1$dkcal</string>
     <string name="result_average_rep">平均レップ時間</string>
     <string name="result_avg_hr">平均心拍数</string>
@@ -548,7 +607,7 @@
     <string name="result_export">書き出し</string>
     <string name="result_export_details">詳細</string>
     <string name="result_export_failed">画像の書き出し失敗</string>
-    <string name="result_export_overview">%1$d分 · %2$skg · %3$dセット</string>
+    <string name="result_export_overview">%1$d分 · %2$s · %3$dセット</string>
     <string name="result_export_processing">処理中</string>
     <string name="result_export_summary">要約</string>
     <string name="result_first">初記録</string>
@@ -578,7 +637,7 @@
     <string name="result_photo_exercise_sets">%1$s · %2$dセット</string>
     <string name="result_photo_hint">鏡の前で撮ると今日の記録入り</string>
     <string name="result_photo_save_failed">写真の保存失敗</string>
-    <string name="result_photo_volume_sets">%1$skg · %2$dセット</string>
+    <string name="result_photo_volume_sets">%1$s · %2$dセット</string>
     <string name="result_pr">最高記録</string>
     <string name="result_pr_count">最高記録 %1$d件</string>
     <string name="result_pr_mark">" 最高"</string>
@@ -604,7 +663,7 @@
     <string name="result_value_seconds">%1$s秒</string>
     <string name="result_vitals">平均心拍 %1$s · 最高 %2$s · %3$s</string>
     <string name="result_weight_pr">最高重量更新 · %1$s</string>
-    <string name="result_weight_reps">%1$skg × %2$s回</string>
+    <string name="result_weight_reps">%1$s × %2$s回</string>
     <string name="routine_add_custom">オリジナルルーティン追加</string>
     <string name="routine_add_exercise">種目を追加</string>
     <string name="routine_completed_exercise_delete">完了セットのある種目は削除できません</string>
@@ -744,11 +803,11 @@
     <string name="summary_measured_spans">計測 · 運動%1$d分 / 休憩%2$d分 / 停止%3$d分%4$s</string>
     <string name="summary_missing_conditions">器具・条件の一部未入力 · 同じ入力範囲の比較</string>
     <string name="summary_partial_suffix">" · 一部区間"</string>
-    <string name="summary_prev_same_cond_delta">同条件の前回比 %1$s kg · 通常セット</string>
+    <string name="summary_prev_same_cond_delta">同条件の前回比 %1$s · 通常セット</string>
     <string name="summary_prev_same_cond_none">同条件の過去記録なし</string>
     <string name="summary_removed_exercises">前回から抜けた種目 · %1$s</string>
-    <string name="summary_same_reps_delta">%1$d回 · 重量 %2$s → %3$s kg</string>
-    <string name="summary_same_weight_delta">%1$s kg · 同セット数で%2$d → %3$d回 (%4$s)</string>
+    <string name="summary_same_reps_delta">%1$d回 · 重量 %2$s → %3$s</string>
+    <string name="summary_same_weight_delta">%1$s · 同セット数で%2$d → %3$d回 (%4$s)</string>
     <string name="summary_saved_note">記録を保存しました。画面を離れても分析は続きます。</string>
     <string name="summary_set_count_changed">メインセット数が違うため、ボリューム増だけでは向上と判断しません</string>
     <string name="summary_set_line">%1$dセット目 · %2$s%3$s</string>
@@ -920,6 +979,18 @@
     <string name="workout_wearing_load_failed">装着設定を読み込めません。プロフィールを確認してください。</string>
     <string name="workout_wearing_save_failed">装着状態を保存できません。もう一度開始してください。</string>
     <string name="workout_weight_invalid">重量は0以上の数字で入力</string>
+    <plurals name="camera_beta_end_frame">
+        <item quantity="other">画面外に移動 · %1$d回を保存します</item>
+    </plurals>
+    <plurals name="camera_beta_end_manual">
+        <item quantity="other">%1$d回で完了します</item>
+    </plurals>
+    <plurals name="camera_beta_end_pose">
+        <item quantity="other">姿勢の終了を検出 · %1$d回を保存します</item>
+    </plurals>
+    <plurals name="camera_beta_end_set">
+        <item quantity="other">動作の終了を検出 · %1$d回を保存します</item>
+    </plurals>
     <plurals name="count_days">
         <item quantity="other">%1$d日</item>
     </plurals>
@@ -977,6 +1048,21 @@
     <plurals name="rec_more_sets">
         <item quantity="other">他%1$dセット</item>
     </plurals>
+    <plurals name="record_delete_some_confirm">
+        <item quantity="other">記録%1$d件を削除しますか？</item>
+    </plurals>
+    <plurals name="record_delete_some_done">
+        <item quantity="other">記録%1$d件を削除しました</item>
+    </plurals>
+    <plurals name="record_delete_some_failed">
+        <item quantity="other">%1$d件は削除できませんでした</item>
+    </plurals>
+    <plurals name="record_sensor_saved">
+        <item quantity="other">この運動のセンサー記録%1$d件を保存。ZIPをチャットに添付してください。</item>
+    </plurals>
+    <plurals name="record_weight_reps">
+        <item quantity="other">%1$s%2$s回</item>
+    </plurals>
     <plurals name="records_duration_sets">
         <item quantity="other">%1$d分 · %2$dセット</item>
     </plurals>
@@ -984,13 +1070,19 @@
         <item quantity="other">%1$dセット · 最高%2$s</item>
     </plurals>
     <plurals name="result_export_overview">
-        <item quantity="other">%1$d分 · %2$skg · %3$dセット</item>
+        <item quantity="other">%1$d分 · %2$s · %3$dセット</item>
+    </plurals>
+    <plurals name="result_muscle_new">
+        <item quantity="other">" · 新種目%1$d"</item>
+    </plurals>
+    <plurals name="result_muscle_sets">
+        <item quantity="other">%1$s %2$sセット</item>
     </plurals>
     <plurals name="result_photo_exercise_sets">
         <item quantity="other">%1$s · %2$dセット</item>
     </plurals>
     <plurals name="result_photo_volume_sets">
-        <item quantity="other">%1$skg · %2$dセット</item>
+        <item quantity="other">%1$s · %2$dセット</item>
     </plurals>
     <plurals name="result_pr_count">
         <item quantity="other">最高記録 %1$d件</item>
@@ -1001,20 +1093,38 @@
     <plurals name="routine_running_detail">
         <item quantity="other">%1$s · %2$d/%3$dセット</item>
     </plurals>
+    <plurals name="settings_sensor_saved">
+        <item quantity="other">センサー記録%1$d件を保存。ZIPをチャットに添付してください。</item>
+    </plurals>
     <plurals name="stats_count_sets">
         <item quantity="other">%1$sセット</item>
     </plurals>
     <plurals name="stats_pr_reps">
         <item quantity="other">+%1$d回</item>
     </plurals>
+    <plurals name="stats_recent_days">
+        <item quantity="other">直近%1$d日</item>
+    </plurals>
     <plurals name="summary_same_reps_delta">
-        <item quantity="other">%1$d回 · 重量 %2$s → %3$s kg</item>
+        <item quantity="other">%1$d回 · 重量 %2$s → %3$s</item>
+    </plurals>
+    <plurals name="summary_same_weight_delta">
+        <item quantity="other">%1$s · 同セット数で%2$d → %3$d回 (%4$s)</item>
+    </plurals>
+    <plurals name="summary_sets_breakdown">
+        <item quantity="other">一時停止を除く · 通常%1$d / ウォームアップ%2$dセット</item>
+    </plurals>
+    <plurals name="unit_reps_short">
+        <item quantity="other">回</item>
     </plurals>
     <plurals name="workout_heading_completed_sets">
         <item quantity="other">完了 %1$d / %2$dセット</item>
     </plurals>
     <plurals name="workout_heading_plan">
         <item quantity="other">運動プラン · %1$dセット</item>
+    </plurals>
+    <plurals name="workout_save_done_sets">
+        <item quantity="other">完了した%1$dセットを記録として保存できます。</item>
     </plurals>
     <plurals name="workout_watch_count">
         <item quantity="other">Watch8 接続 · %1$d回 · %2$s</item>

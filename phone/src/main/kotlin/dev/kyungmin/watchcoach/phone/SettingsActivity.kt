@@ -50,7 +50,7 @@ class SettingsActivity : ComponentActivity() {
                 }
             }
             Toast.makeText(this@SettingsActivity,
-                saved.getOrNull()?.let { getString(R.string.settings_sensor_saved, it) }
+                saved.getOrNull()?.let { countText(R.plurals.settings_sensor_saved, it) }
                     ?: getString(R.string.settings_sensor_save_failed), Toast.LENGTH_LONG).show()
         }
     }

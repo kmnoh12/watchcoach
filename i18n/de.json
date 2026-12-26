@@ -934,7 +934,8 @@
   },
   "watch_unit_reps_short": {
    "text": "Wdh.",
-   "srcHash": "0ef6c01e"
+   "srcHash": "0ef6c01e",
+   "one": "Wdh."
   },
   "watch_elapsed_label": {
    "text": "Dauer",
@@ -2186,7 +2187,8 @@
   },
   "unit_reps_short": {
    "text": "Wdh.",
-   "srcHash": "0ef6c01e"
+   "srcHash": "0ef6c01e",
+   "one": "Wdh."
   },
   "workout_heading_plan": {
    "text": "Plan · %1$d Sätze",
@@ -2420,7 +2422,8 @@
   },
   "summary_sets_breakdown": {
    "text": "Ohne Pausen · %1$d Arbeits- / %2$d Aufwärmsätze",
-   "srcHash": "67aed249"
+   "srcHash": "67aed249",
+   "one": "Ohne Pausen · %1$d Arbeits- / %2$d Aufwärmsatz"
   },
   "summary_measured_spans": {
    "text": "Gemessen · Training %1$d / Pause %2$d / Stopp %3$d Min.%4$s",
@@ -2475,8 +2478,8 @@
    "srcHash": "5a019fe3"
   },
   "summary_prev_same_cond_delta": {
-   "text": "Zum letzten Training unter gleichen Bedingungen %1$s kg · Arbeitssätze",
-   "srcHash": "152545ae"
+   "text": "Zum letzten Training unter gleichen Bedingungen %1$s · Arbeitssätze",
+   "srcHash": "4a23ef83"
   },
   "summary_prev_same_cond_none": {
    "text": "Kein früherer Eintrag unter gleichen Bedingungen",
@@ -2487,13 +2490,14 @@
    "srcHash": "ba4ac6f7"
   },
   "summary_same_weight_delta": {
-   "text": "%1$s kg · gleiche Satzzahl: %2$d → %3$d Wdh. (%4$s)",
-   "srcHash": "7918b371"
+   "text": "%1$s · gleiche Satzzahl: %2$d → %3$d Wdh. (%4$s)",
+   "srcHash": "c5dbf438",
+   "one": "%1$s · gleiche Satzzahl: %2$d → %3$d Wdh. (%4$s)"
   },
   "summary_same_reps_delta": {
-   "text": "%1$d Wdh. · Gewicht %2$s → %3$s kg",
-   "srcHash": "c60cb982",
-   "one": "%1$d Wdh. · Gewicht %2$s → %3$s kg"
+   "text": "%1$d Wdh. · Gewicht %2$s → %3$s",
+   "srcHash": "159638f1",
+   "one": "%1$d Wdh. · Gewicht %2$s → %3$s"
   },
   "summary_set_line": {
    "text": "Satz %1$d · %2$s%3$s",
@@ -3159,7 +3163,8 @@
   },
   "stats_recent_days": {
    "text": "Letzte %1$d Tage",
-   "srcHash": "0c308dbf"
+   "srcHash": "0c308dbf",
+   "one": "Letzter %1$d Tag"
   },
   "stats_days": {
    "text": "%1$d T",
@@ -3409,9 +3414,9 @@
    "srcHash": "b3b00160"
   },
   "result_export_overview": {
-   "text": "%1$d Min. · %2$skg · %3$d Sätze",
-   "srcHash": "372ae3b5",
-   "one": "%1$d Min. · %2$skg · %3$d Satz"
+   "text": "%1$d Min. · %2$s · %3$d Sätze",
+   "srcHash": "0676f057",
+   "one": "%1$d Min. · %2$s · %3$d Satz"
   },
   "result_previous": {
    "text": "Vorher",
@@ -3435,7 +3440,8 @@
   },
   "result_muscle_sets": {
    "text": "%1$s %2$s Sätze",
-   "srcHash": "d982fff3"
+   "srcHash": "d982fff3",
+   "one": "%1$s %2$s Satz"
   },
   "result_muscle_first": {
    "text": " · erstmals",
@@ -3459,15 +3465,16 @@
   },
   "result_muscle_new": {
    "text": " · %1$d neu",
-   "srcHash": "bb6ded5b"
+   "srcHash": "bb6ded5b",
+   "one": " · %1$d neu"
   },
   "result_value_seconds": {
    "text": "%1$s s",
    "srcHash": "6fe5e22c"
   },
   "result_weight_reps": {
-   "text": "%1$skg × %2$s",
-   "srcHash": "2e4799b6"
+   "text": "%1$s × %2$s",
+   "srcHash": "6402487a"
   },
   "result_photo_button": {
    "text": "Trainingsfoto",
@@ -3506,12 +3513,12 @@
    "srcHash": "ce78586d"
   },
   "result_1rm": {
-   "text": "Gesch. 1RM %1$skg",
-   "srcHash": "cc8deb4f"
+   "text": "Gesch. 1RM %1$s",
+   "srcHash": "24f896c6"
   },
   "result_1rm_change": {
-   "text": "Gesch. 1RM %1$s → %2$skg",
-   "srcHash": "01b10c43"
+   "text": "Gesch. 1RM %1$s → %2$s",
+   "srcHash": "5b6a7910"
   },
   "result_approx_kcal": {
    "text": "ca. %1$dkcal",
@@ -3558,9 +3565,9 @@
    "srcHash": "0ceb5073"
   },
   "result_photo_volume_sets": {
-   "text": "%1$skg · %2$d Sätze",
-   "srcHash": "dff536df",
-   "one": "%1$skg · %2$d Satz"
+   "text": "%1$s · %2$d Sätze",
+   "srcHash": "947af3d5",
+   "one": "%1$s · %2$d Satz"
   },
   "result_photo_exercise_sets": {
    "text": "%1$s · %2$d Sätze",
@@ -3585,7 +3592,8 @@
   },
   "record_weight_reps": {
    "text": "%1$s%2$s Wdh.",
-   "srcHash": "d8687ab8"
+   "srcHash": "d8687ab8",
+   "one": "%1$s%2$s Wdh."
   },
   "record_same_weight_pr": {
    "text": "Meiste Wdh. bei diesem Gewicht · vorher %1$s",
@@ -3701,7 +3709,8 @@
   },
   "record_delete_some_confirm": {
    "text": "%1$d Einträge löschen?",
-   "srcHash": "bec274c9"
+   "srcHash": "bec274c9",
+   "one": "%1$d Eintrag löschen?"
   },
   "record_delete_all_notice": {
    "text": "Alle Einträge (%1$d) werden gelöscht. ",
@@ -3709,11 +3718,13 @@
   },
   "record_delete_some_done": {
    "text": "%1$d Einträge gelöscht",
-   "srcHash": "de573fe6"
+   "srcHash": "de573fe6",
+   "one": "%1$d Eintrag gelöscht"
   },
   "record_delete_some_failed": {
    "text": "%1$d nicht gelöscht",
-   "srcHash": "efb3ad24"
+   "srcHash": "efb3ad24",
+   "one": "%1$d nicht gelöscht"
   },
   "record_section_set": {
    "text": "%1$s · Satz %2$d",
@@ -3885,7 +3896,8 @@
   },
   "settings_sensor_saved": {
    "text": "%1$d Sensordateien gespeichert. ZIP im Chat anhängen.",
-   "srcHash": "d4fe4e75"
+   "srcHash": "d4fe4e75",
+   "one": "%1$d Sensordatei gespeichert. ZIP im Chat anhängen."
   },
   "settings_default_rest_group": {
    "text": "Standardpause %1$s",
@@ -4269,7 +4281,8 @@
   },
   "record_sensor_saved": {
    "text": "%1$d Sensordateien gespeichert. ZIP im Chat anhängen.",
-   "srcHash": "ad0c39db"
+   "srcHash": "ad0c39db",
+   "one": "%1$d Sensordatei gespeichert. ZIP im Chat anhängen."
   },
   "workout_watch_count": {
    "text": "Watch8 · %1$d Wdh. · %2$s",
@@ -4304,7 +4317,8 @@
   },
   "workout_save_done_sets": {
    "text": "%1$d fertige Sätze speicherbar.",
-   "srcHash": "d12261bd"
+   "srcHash": "d12261bd",
+   "one": "%1$d fertiger Satz speicherbar."
   },
   "exercise_best_weight": {
    "text": "Max. Gewicht",
@@ -4634,6 +4648,246 @@
   "record_delete_raw_protected_note": {
    "text": "%1$d Dateien (%2$s) für die Kalibrierung bleiben geschützt.",
    "srcHash": "2312e2c0"
+  },
+  "camera_beta_title": {
+   "text": "Kamera-Zählung (Beta)",
+   "srcHash": "ef28cc81"
+  },
+  "camera_beta_starting": {
+   "text": "Kamera wird gestartet…",
+   "srcHash": "eca62ef7"
+  },
+  "camera_beta_permission_settings": {
+   "text": "Erlaube den Kamerazugriff unter Einstellungen › Berechtigungen",
+   "srcHash": "82df3e2f"
+  },
+  "camera_beta_permission_needed": {
+   "text": "Zum automatischen Zählen ist Kamerazugriff nötig",
+   "srcHash": "519bb9f8"
+  },
+  "camera_beta_unsupported": {
+   "text": "Diese Übung unterstützt die Kamera-Zählung (Beta) nicht",
+   "srcHash": "900df379"
+  },
+  "camera_beta_unsupported_tip": {
+   "text": "Die Kamera-Zählung (Beta) ist für diese Übung noch nicht verfügbar",
+   "srcHash": "8ed46d0b"
+  },
+  "camera_beta_init_error": {
+   "text": "Fehler beim Kamerastart",
+   "srcHash": "cadc3534"
+  },
+  "camera_beta_copied": {
+   "text": "Fehlerinfos kopiert",
+   "srcHash": "139aa8ee"
+  },
+  "camera_beta_start_error": {
+   "text": "Kamera konnte nicht starten. Kopiere die Fehlerinfos",
+   "srcHash": "cdf05a66"
+  },
+  "camera_beta_pose_error": {
+   "text": "Gelenkerkennung konnte nicht starten. Kopiere die Fehlerinfos",
+   "srcHash": "14bb69a7"
+  },
+  "camera_beta_switch_error": {
+   "text": "Kamerawechsel fehlgeschlagen. Kopiere die Fehlerinfos",
+   "srcHash": "dc2e4a8a"
+  },
+  "camera_beta_frame_error": {
+   "text": "Kamerabild konnte nicht verarbeitet werden. Prüfe die Fehlerinfos",
+   "srcHash": "e641f0ca"
+  },
+  "camera_beta_front": {
+   "text": "Vorne",
+   "srcHash": "f8537619"
+  },
+  "camera_beta_rear": {
+   "text": "Hinten",
+   "srcHash": "08c8952d"
+  },
+  "camera_beta_switch": {
+   "text": "Zwischen Front- und Rückkamera wechseln",
+   "srcHash": "1bffa7eb"
+  },
+  "camera_beta_ready": {
+   "text": "Bereit",
+   "srcHash": "9ce364fc"
+  },
+  "camera_beta_one_person": {
+   "text": "1 Person",
+   "srcHash": "fac68b19"
+  },
+  "camera_beta_full_body": {
+   "text": "Ganzer Körper",
+   "srcHash": "6c6b9965"
+  },
+  "camera_beta_hold_pose": {
+   "text": "Position halten",
+   "srcHash": "475fceb6"
+  },
+  "camera_beta_copy_error": {
+   "text": "Fehlerinfos kopieren",
+   "srcHash": "7c2e4fb5"
+  },
+  "camera_beta_allow": {
+   "text": "Kamera erlauben",
+   "srcHash": "7b8c3496"
+  },
+  "camera_beta_finish": {
+   "text": "Satz beenden",
+   "srcHash": "4102a8fd"
+  },
+  "camera_beta_finish_count": {
+   "text": "Beenden (%1$d)",
+   "srcHash": "abb5357f"
+  },
+  "camera_beta_target": {
+   "text": "/ %1$d",
+   "srcHash": "b89226dc"
+  },
+  "camera_beta_multiple_people": {
+   "text": "Nur eine Person darf im Bild sein",
+   "srcHash": "357b06d3"
+  },
+  "camera_beta_no_person": {
+   "text": "Stell dich so hin, dass dein ganzer Körper im Bild ist",
+   "srcHash": "c1739253"
+  },
+  "camera_beta_show_arms": {
+   "text": "Schultern, Ellbogen, Handgelenke und Hüfte müssen sichtbar sein",
+   "srcHash": "46682f5a"
+  },
+  "camera_beta_show_ankles": {
+   "text": "Kopf bis Knöchel müssen im Bild sein",
+   "srcHash": "59923870"
+  },
+  "camera_beta_show_side": {
+   "text": "Schultern, Hüfte und Knie müssen von der Seite sichtbar sein",
+   "srcHash": "f7a3e55a"
+  },
+  "camera_beta_show_body": {
+   "text": "Bleib mit dem ganzen Körper im Bild",
+   "srcHash": "a28b3eae"
+  },
+  "camera_beta_start_pushup": {
+   "text": "Nimm die Liegestützposition mit gestreckten Armen ein",
+   "srcHash": "62b8e303"
+  },
+  "camera_beta_start_squat": {
+   "text": "Stell dich für die Kniebeuge aufrecht hin",
+   "srcHash": "c5fc6e21"
+  },
+  "camera_beta_start_lunge": {
+   "text": "Stell dich für den Ausfallschritt aufrecht hin",
+   "srcHash": "5fc5fbfa"
+  },
+  "camera_beta_start_crunch": {
+   "text": "Leg dich mit angewinkelten Knien hin",
+   "srcHash": "b4e8e5b8"
+  },
+  "camera_beta_start_pose": {
+   "text": "Nimm die Startposition ein",
+   "srcHash": "4b93cec5"
+  },
+  "camera_beta_hold_still": {
+   "text": "Halte die Startposition kurz",
+   "srcHash": "240dba3f"
+  },
+  "camera_beta_detect_finish": {
+   "text": "Satzende wird erkannt…",
+   "srcHash": "e154548a"
+  },
+  "camera_beta_left_frame": {
+   "text": "Außerhalb des Bildes · Satz endet",
+   "srcHash": "8cf76602"
+  },
+  "camera_beta_syncing": {
+   "text": "Kamerabilder werden synchronisiert…",
+   "srcHash": "f37c5194"
+  },
+  "camera_beta_start_reps": {
+   "text": "Bereit · Starte die Wiederholungen",
+   "srcHash": "59d2f042"
+  },
+  "camera_beta_counting": {
+   "text": "Zählung läuft · Löse die Haltung oder pausiere kurz am Ende",
+   "srcHash": "46f608d2"
+  },
+  "camera_beta_descending": {
+   "text": "Abwärts",
+   "srcHash": "bd62ef5f"
+  },
+  "camera_beta_bottom": {
+   "text": "Tiefpunkt erreicht",
+   "srcHash": "4de6822b"
+  },
+  "camera_beta_ascending": {
+   "text": "Aufwärts",
+   "srcHash": "ddf3ab27"
+  },
+  "camera_beta_complete": {
+   "text": "Automatische Zählung beendet",
+   "srcHash": "aac89344"
+  },
+  "camera_beta_angle_pushup": {
+   "text": "Stell das Handy seitlich (90°) oder im 45°-Winkel auf den Boden",
+   "srcHash": "14b033c5"
+  },
+  "camera_beta_angle_body": {
+   "text": "Stell das Handy seitlich (90°) oder im 45°-Winkel auf, sodass du ganz im Bild bist",
+   "srcHash": "7cc01140"
+  },
+  "camera_beta_angle_mat": {
+   "text": "Stell das Handy seitlich (90°) oder im 45°-Winkel auf, sodass die ganze Matte im Bild ist",
+   "srcHash": "fa0655ff"
+  },
+  "camera_beta_waiting": {
+   "text": "Warten",
+   "srcHash": "ff238654"
+  },
+  "camera_beta_stabilizing": {
+   "text": "Stabilisierung",
+   "srcHash": "c098caa2"
+  },
+  "camera_beta_phase_ready": {
+   "text": "Bereit",
+   "srcHash": "91b0b544"
+  },
+  "camera_beta_down": {
+   "text": "Abwärts",
+   "srcHash": "48381e39"
+  },
+  "camera_beta_low": {
+   "text": "Tiefpunkt",
+   "srcHash": "1bdc0557"
+  },
+  "camera_beta_up": {
+   "text": "Aufwärts",
+   "srcHash": "1dab4755"
+  },
+  "camera_beta_done": {
+   "text": "Beendet",
+   "srcHash": "0e4378c6"
+  },
+  "camera_beta_end_pose": {
+   "text": "Haltung gelöst · %1$d Wdh. speichern",
+   "srcHash": "aaa4a3f6",
+   "one": "Haltung gelöst · %1$d Wdh. speichern"
+  },
+  "camera_beta_end_frame": {
+   "text": "Außerhalb des Bildes · %1$d Wdh. speichern",
+   "srcHash": "16af8c7e",
+   "one": "Außerhalb des Bildes · %1$d Wdh. speichern"
+  },
+  "camera_beta_end_set": {
+   "text": "Satz beendet · %1$d Wdh. speichern",
+   "srcHash": "9d052976",
+   "one": "Satz beendet · %1$d Wdh. speichern"
+  },
+  "camera_beta_end_manual": {
+   "text": "Abschluss mit %1$d Wdh.",
+   "srcHash": "bdf5f7d6",
+   "one": "Abschluss mit %1$d Wdh."
   }
  },
  "plurals": {

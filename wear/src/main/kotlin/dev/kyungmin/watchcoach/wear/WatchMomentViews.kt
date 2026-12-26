@@ -392,7 +392,7 @@ internal class SetDoneView(context: Context) : Grid432(context) {
                 placeText(label, 60, 372, 100.5f); label.text = context.getString(R.string.watch_pr_reps_title)
                 load.text = record?.weightKg?.let { "${watchWeightText(it, moment.weightUnit)}${moment.weightUnit.label}" }.orEmpty()
                 load.visibility = if (load.text.isEmpty()) GONE else VISIBLE
-                count.text = Moment.valueWithUnit(today.toString(), context.getString(R.string.watch_unit_reps_short), 34f / 112f, WatchWorkoutFace.SOFT, gapEm = 6f / 112f)
+                count.text = Moment.valueWithUnit(today.toString(), context.countText(R.plurals.watch_unit_reps_short, today), 34f / 112f, WatchWorkoutFace.SOFT, gapEm = 6f / 112f)
                 dots = today; litFrom = before
                 previousReps.text = context.getString(R.string.watch_pr_reps_prev, before, today - before)
                 placeText(exercise, 104, 328, 388f, fit = true); sizeUnits(exercise, 19f); exercise.text = finished

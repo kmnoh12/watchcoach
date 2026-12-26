@@ -211,4 +211,8 @@
         <item quantity="one">/ %1$d rep</item>
         <item quantity="other">/ %1$d reps</item>
     </plurals>
+    <plurals name="watch_unit_reps_short">
+        <item quantity="one">rep</item>
+        <item quantity="other">reps</item>
+    </plurals>
 </resources>

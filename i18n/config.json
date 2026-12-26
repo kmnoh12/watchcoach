@@ -92,7 +92,25 @@
     "workout_watch_count",
     "stats_pr_reps",
     "summary_same_reps_delta",
-    "watch_pr_reps_desc"
+    "watch_pr_reps_desc",
+    "camera_beta_end_pose",
+    "camera_beta_end_frame",
+    "camera_beta_end_set",
+    "camera_beta_end_manual",
+    "workout_save_done_sets",
+    "record_weight_reps",
+    "result_muscle_sets",
+    "result_muscle_new",
+    "stats_recent_days",
+    "record_delete_some_confirm",
+    "record_delete_some_done",
+    "record_delete_some_failed",
+    "settings_sensor_saved",
+    "record_sensor_saved",
+    "summary_sets_breakdown",
+    "summary_same_weight_delta",
+    "unit_reps_short",
+    "watch_unit_reps_short"
   ],
   "wearPlurals": [
     "home_week_count"

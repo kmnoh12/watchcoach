@@ -644,7 +644,7 @@ fun StatsScreen(ui: StatsUi) {
                     HairlineRule()
                 },
                 {
-                    StatsHeading(stringResource(R.string.stats_routine_sets), trailing = if (cumulativeDays == 0) stringResource(R.string.filter_all) else stringResource(R.string.stats_recent_days, cumulativeDays))
+                    StatsHeading(stringResource(R.string.stats_routine_sets), trailing = if (cumulativeDays == 0) stringResource(R.string.filter_all) else countLabel(R.plurals.stats_recent_days, cumulativeDays))
                     remember(selected) { dev.kyungmin.watchcoach.core.WorkoutStats.byTitle(selected) }.forEach { (title, sets) ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(title, color = KColors.Soft, fontSize = 15.sp, modifier = Modifier.weight(1f))

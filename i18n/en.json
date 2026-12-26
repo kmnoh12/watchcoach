@@ -934,7 +934,8 @@
   },
   "watch_unit_reps_short": {
    "text": "reps",
-   "srcHash": "0ef6c01e"
+   "srcHash": "0ef6c01e",
+   "one": "rep"
   },
   "watch_elapsed_label": {
    "text": "Duration",
@@ -2186,7 +2187,8 @@
   },
   "unit_reps_short": {
    "text": "reps",
-   "srcHash": "0ef6c01e"
+   "srcHash": "0ef6c01e",
+   "one": "rep"
   },
   "workout_heading_plan": {
    "text": "Plan · %1$d sets",
@@ -2420,7 +2422,8 @@
   },
   "summary_sets_breakdown": {
    "text": "Excl. pauses · %1$d work / %2$d warm-up sets",
-   "srcHash": "67aed249"
+   "srcHash": "67aed249",
+   "one": "Excl. pauses · %1$d work / %2$d warm-up set"
   },
   "summary_measured_spans": {
    "text": "Measured · work %1$d / rest %2$d / paused %3$d min%4$s",
@@ -2475,8 +2478,8 @@
    "srcHash": "5a019fe3"
   },
   "summary_prev_same_cond_delta": {
-   "text": "vs. last with same setup %1$s kg · work sets",
-   "srcHash": "152545ae"
+   "text": "vs. last with same setup %1$s · work sets",
+   "srcHash": "4a23ef83"
   },
   "summary_prev_same_cond_none": {
    "text": "No earlier record with same setup",
@@ -2487,13 +2490,14 @@
    "srcHash": "ba4ac6f7"
   },
   "summary_same_weight_delta": {
-   "text": "%1$s kg · same number of sets: %2$d → %3$d reps (%4$s)",
-   "srcHash": "7918b371"
+   "text": "%1$s · same number of sets: %2$d → %3$d reps (%4$s)",
+   "srcHash": "c5dbf438",
+   "one": "%1$s · same number of sets: %2$d → %3$d rep (%4$s)"
   },
   "summary_same_reps_delta": {
-   "text": "%1$d reps · weight %2$s → %3$s kg",
-   "srcHash": "c60cb982",
-   "one": "%1$d rep · weight %2$s → %3$s kg"
+   "text": "%1$d reps · weight %2$s → %3$s",
+   "srcHash": "159638f1",
+   "one": "%1$d rep · weight %2$s → %3$s"
   },
   "summary_set_line": {
    "text": "Set %1$d · %2$s%3$s",
@@ -3159,7 +3163,8 @@
   },
   "stats_recent_days": {
    "text": "Last %1$d days",
-   "srcHash": "0c308dbf"
+   "srcHash": "0c308dbf",
+   "one": "Last %1$d day"
   },
   "stats_days": {
    "text": "%1$dd",
@@ -3409,9 +3414,9 @@
    "srcHash": "b3b00160"
   },
   "result_export_overview": {
-   "text": "%1$d min · %2$skg · %3$d sets",
-   "srcHash": "372ae3b5",
-   "one": "%1$d min · %2$skg · %3$d set"
+   "text": "%1$d min · %2$s · %3$d sets",
+   "srcHash": "0676f057",
+   "one": "%1$d min · %2$s · %3$d set"
   },
   "result_previous": {
    "text": "Before",
@@ -3435,7 +3440,8 @@
   },
   "result_muscle_sets": {
    "text": "%1$s %2$s sets",
-   "srcHash": "d982fff3"
+   "srcHash": "d982fff3",
+   "one": "%1$s %2$s set"
   },
   "result_muscle_first": {
    "text": " · first time",
@@ -3459,15 +3465,16 @@
   },
   "result_muscle_new": {
    "text": " · %1$d new",
-   "srcHash": "bb6ded5b"
+   "srcHash": "bb6ded5b",
+   "one": " · %1$d new"
   },
   "result_value_seconds": {
    "text": "%1$ss",
    "srcHash": "6fe5e22c"
   },
   "result_weight_reps": {
-   "text": "%1$skg × %2$s",
-   "srcHash": "2e4799b6"
+   "text": "%1$s × %2$s",
+   "srcHash": "6402487a"
   },
   "result_photo_button": {
    "text": "Workout photo",
@@ -3506,12 +3513,12 @@
    "srcHash": "ce78586d"
   },
   "result_1rm": {
-   "text": "Est. 1RM %1$skg",
-   "srcHash": "cc8deb4f"
+   "text": "Est. 1RM %1$s",
+   "srcHash": "24f896c6"
   },
   "result_1rm_change": {
-   "text": "Est. 1RM %1$s → %2$skg",
-   "srcHash": "01b10c43"
+   "text": "Est. 1RM %1$s → %2$s",
+   "srcHash": "5b6a7910"
   },
   "result_approx_kcal": {
    "text": "~%1$dkcal",
@@ -3558,9 +3565,9 @@
    "srcHash": "0ceb5073"
   },
   "result_photo_volume_sets": {
-   "text": "%1$skg · %2$d sets",
-   "srcHash": "dff536df",
-   "one": "%1$skg · %2$d set"
+   "text": "%1$s · %2$d sets",
+   "srcHash": "947af3d5",
+   "one": "%1$s · %2$d set"
   },
   "result_photo_exercise_sets": {
    "text": "%1$s · %2$d sets",
@@ -3585,7 +3592,8 @@
   },
   "record_weight_reps": {
    "text": "%1$s%2$s reps",
-   "srcHash": "d8687ab8"
+   "srcHash": "d8687ab8",
+   "one": "%1$s%2$s rep"
   },
   "record_same_weight_pr": {
    "text": "Most reps at this weight · before %1$s",
@@ -3701,7 +3709,8 @@
   },
   "record_delete_some_confirm": {
    "text": "Delete %1$d workout records?",
-   "srcHash": "bec274c9"
+   "srcHash": "bec274c9",
+   "one": "Delete %1$d workout record?"
   },
   "record_delete_all_notice": {
    "text": "All saved records (%1$d) will be deleted. ",
@@ -3709,11 +3718,13 @@
   },
   "record_delete_some_done": {
    "text": "%1$d records deleted",
-   "srcHash": "de573fe6"
+   "srcHash": "de573fe6",
+   "one": "%1$d record deleted"
   },
   "record_delete_some_failed": {
    "text": "%1$d could not be deleted",
-   "srcHash": "efb3ad24"
+   "srcHash": "efb3ad24",
+   "one": "%1$d could not be deleted"
   },
   "record_section_set": {
    "text": "%1$s · set %2$d",
@@ -3885,7 +3896,8 @@
   },
   "settings_sensor_saved": {
    "text": "%1$d sensor records saved. Attach the ZIP in the chat.",
-   "srcHash": "d4fe4e75"
+   "srcHash": "d4fe4e75",
+   "one": "%1$d sensor record saved. Attach the ZIP in the chat."
   },
   "settings_default_rest_group": {
    "text": "%1$s default rest",
@@ -4269,7 +4281,8 @@
   },
   "record_sensor_saved": {
    "text": "%1$d sensor records for this workout saved. Attach the ZIP in the chat.",
-   "srcHash": "ad0c39db"
+   "srcHash": "ad0c39db",
+   "one": "%1$d sensor record for this workout saved. Attach the ZIP in the chat."
   },
   "workout_watch_count": {
    "text": "Watch8 connected · %1$d reps · %2$s",
@@ -4304,7 +4317,8 @@
   },
   "workout_save_done_sets": {
    "text": "%1$d completed sets can be saved.",
-   "srcHash": "d12261bd"
+   "srcHash": "d12261bd",
+   "one": "%1$d completed set can be saved."
   },
   "exercise_best_weight": {
    "text": "Best weight",
@@ -4634,6 +4648,246 @@
   "record_delete_raw_protected_note": {
    "text": "%1$d files (%2$s) shared with calibration stay kept.",
    "srcHash": "2312e2c0"
+  },
+  "camera_beta_title": {
+   "text": "Camera Auto Count (Beta)",
+   "srcHash": "ef28cc81"
+  },
+  "camera_beta_starting": {
+   "text": "Starting camera…",
+   "srcHash": "eca62ef7"
+  },
+  "camera_beta_permission_settings": {
+   "text": "Allow camera in Settings › Permissions",
+   "srcHash": "82df3e2f"
+  },
+  "camera_beta_permission_needed": {
+   "text": "Camera permission is required for auto count",
+   "srcHash": "519bb9f8"
+  },
+  "camera_beta_unsupported": {
+   "text": "This exercise does not support camera auto count (beta)",
+   "srcHash": "900df379"
+  },
+  "camera_beta_unsupported_tip": {
+   "text": "Camera auto count (beta) is not supported for this exercise yet",
+   "srcHash": "8ed46d0b"
+  },
+  "camera_beta_init_error": {
+   "text": "Camera init error",
+   "srcHash": "cadc3534"
+  },
+  "camera_beta_copied": {
+   "text": "Error info copied",
+   "srcHash": "139aa8ee"
+  },
+  "camera_beta_start_error": {
+   "text": "Camera didn't start. Copy the error info",
+   "srcHash": "cdf05a66"
+  },
+  "camera_beta_pose_error": {
+   "text": "Joint detection didn't start. Copy the error info",
+   "srcHash": "14bb69a7"
+  },
+  "camera_beta_switch_error": {
+   "text": "Failed to switch camera. Copy the error info",
+   "srcHash": "dc2e4a8a"
+  },
+  "camera_beta_frame_error": {
+   "text": "Couldn't process camera frames. Check the error info",
+   "srcHash": "e641f0ca"
+  },
+  "camera_beta_front": {
+   "text": "Front",
+   "srcHash": "f8537619"
+  },
+  "camera_beta_rear": {
+   "text": "Rear",
+   "srcHash": "08c8952d"
+  },
+  "camera_beta_switch": {
+   "text": "Switch front or rear camera",
+   "srcHash": "1bffa7eb"
+  },
+  "camera_beta_ready": {
+   "text": "Ready",
+   "srcHash": "9ce364fc"
+  },
+  "camera_beta_one_person": {
+   "text": "1 person",
+   "srcHash": "fac68b19"
+  },
+  "camera_beta_full_body": {
+   "text": "Full body",
+   "srcHash": "6c6b9965"
+  },
+  "camera_beta_hold_pose": {
+   "text": "Hold start pose",
+   "srcHash": "475fceb6"
+  },
+  "camera_beta_copy_error": {
+   "text": "Copy error info",
+   "srcHash": "7c2e4fb5"
+  },
+  "camera_beta_allow": {
+   "text": "Allow camera",
+   "srcHash": "7b8c3496"
+  },
+  "camera_beta_finish": {
+   "text": "Finish set",
+   "srcHash": "4102a8fd"
+  },
+  "camera_beta_finish_count": {
+   "text": "Finish (%1$d)",
+   "srcHash": "abb5357f"
+  },
+  "camera_beta_target": {
+   "text": "/ %1$d",
+   "srcHash": "b89226dc"
+  },
+  "camera_beta_multiple_people": {
+   "text": "Only one person in frame, please",
+   "srcHash": "357b06d3"
+  },
+  "camera_beta_no_person": {
+   "text": "Step into frame so your full body is visible",
+   "srcHash": "c1739253"
+  },
+  "camera_beta_show_arms": {
+   "text": "Keep shoulders, elbows, wrists and hips visible",
+   "srcHash": "46682f5a"
+  },
+  "camera_beta_show_ankles": {
+   "text": "Keep your full body from head to ankles visible",
+   "srcHash": "59923870"
+  },
+  "camera_beta_show_side": {
+   "text": "Keep shoulders, hips and knees visible from the side",
+   "srcHash": "f7a3e55a"
+  },
+  "camera_beta_show_body": {
+   "text": "Keep your full body visible",
+   "srcHash": "a28b3eae"
+  },
+  "camera_beta_start_pushup": {
+   "text": "Take the push-up top start position",
+   "srcHash": "62b8e303"
+  },
+  "camera_beta_start_squat": {
+   "text": "Stand tall in the squat start position",
+   "srcHash": "c5fc6e21"
+  },
+  "camera_beta_start_lunge": {
+   "text": "Stand tall in the lunge start position",
+   "srcHash": "5fc5fbfa"
+  },
+  "camera_beta_start_crunch": {
+   "text": "Lie down with knees bent to start",
+   "srcHash": "b4e8e5b8"
+  },
+  "camera_beta_start_pose": {
+   "text": "Take the start position",
+   "srcHash": "4b93cec5"
+  },
+  "camera_beta_hold_still": {
+   "text": "Hold the start position briefly",
+   "srcHash": "240dba3f"
+  },
+  "camera_beta_detect_finish": {
+   "text": "Detecting set finish…",
+   "srcHash": "e154548a"
+  },
+  "camera_beta_left_frame": {
+   "text": "Left frame · finishing set",
+   "srcHash": "8cf76602"
+  },
+  "camera_beta_syncing": {
+   "text": "Syncing camera frames…",
+   "srcHash": "f37c5194"
+  },
+  "camera_beta_start_reps": {
+   "text": "Ready · start your reps",
+   "srcHash": "59d2f042"
+  },
+  "camera_beta_counting": {
+   "text": "Counting · relax posture or pause when done",
+   "srcHash": "46f608d2"
+  },
+  "camera_beta_descending": {
+   "text": "Going down",
+   "srcHash": "bd62ef5f"
+  },
+  "camera_beta_bottom": {
+   "text": "Bottom reached",
+   "srcHash": "4de6822b"
+  },
+  "camera_beta_ascending": {
+   "text": "Coming up",
+   "srcHash": "ddf3ab27"
+  },
+  "camera_beta_complete": {
+   "text": "Auto count complete",
+   "srcHash": "aac89344"
+  },
+  "camera_beta_angle_pushup": {
+   "text": "Side (90°) or 45° angle works best for push-ups",
+   "srcHash": "14b033c5"
+  },
+  "camera_beta_angle_body": {
+   "text": "Place phone at a side (90°) or 45° angle showing full body",
+   "srcHash": "7cc01140"
+  },
+  "camera_beta_angle_mat": {
+   "text": "Place phone at a side (90°) or 45° angle showing the mat",
+   "srcHash": "fa0655ff"
+  },
+  "camera_beta_waiting": {
+   "text": "Waiting",
+   "srcHash": "ff238654"
+  },
+  "camera_beta_stabilizing": {
+   "text": "Stabilizing",
+   "srcHash": "c098caa2"
+  },
+  "camera_beta_phase_ready": {
+   "text": "Ready",
+   "srcHash": "91b0b544"
+  },
+  "camera_beta_down": {
+   "text": "Down",
+   "srcHash": "48381e39"
+  },
+  "camera_beta_low": {
+   "text": "Bottom",
+   "srcHash": "1bdc0557"
+  },
+  "camera_beta_up": {
+   "text": "Up",
+   "srcHash": "1dab4755"
+  },
+  "camera_beta_done": {
+   "text": "Completed",
+   "srcHash": "0e4378c6"
+  },
+  "camera_beta_end_pose": {
+   "text": "Posture exit · saving %1$d reps",
+   "srcHash": "aaa4a3f6",
+   "one": "Posture exit · saving %1$d rep"
+  },
+  "camera_beta_end_frame": {
+   "text": "Out of frame · saving %1$d reps",
+   "srcHash": "16af8c7e",
+   "one": "Out of frame · saving %1$d rep"
+  },
+  "camera_beta_end_set": {
+   "text": "Set finished · saving %1$d reps",
+   "srcHash": "9d052976",
+   "one": "Set finished · saving %1$d rep"
+  },
+  "camera_beta_end_manual": {
+   "text": "Finishing with %1$d reps",
+   "srcHash": "bdf5f7d6",
+   "one": "Finishing with %1$d rep"
   }
  },
  "plurals": {

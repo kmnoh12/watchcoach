@@ -98,16 +98,16 @@ class CameraBodyweightActivity : ComponentActivity() {
     private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
             permissionBlocked = false
-            ui = ui.copy(permissionNeeded = false, statusText = lab("카메라를 준비하는 중…", "Starting camera…"))
+            ui = ui.copy(permissionNeeded = false, statusText = getString(R.string.camera_beta_starting))
             startCameraPipeline()
         } else {
             permissionBlocked = !shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)
             ui = ui.copy(
                 permissionNeeded = true,
                 statusText = if (permissionBlocked) {
-                    lab("설정 › 권한에서 카메라를 허용해 주세요", "Allow camera in Settings › Permissions")
+                    getString(R.string.camera_beta_permission_settings)
                 } else {
-                    lab("자동 측정을 시작하려면 카메라 권한이 필요합니다", "Camera permission is required for auto count")
+                    getString(R.string.camera_beta_permission_needed)
                 },
             )
         }
@@ -139,11 +139,11 @@ class CameraBodyweightActivity : ComponentActivity() {
             targetReps = request.targetReps,
             isFrontCamera = lensFacing == CameraSelector.LENS_FACING_FRONT,
             statusText = if (session.supported) {
-                lab("카메라를 준비하는 중…", "Starting camera…")
+                getString(R.string.camera_beta_starting)
             } else {
-                lab("이 운동은 카메라 자동 측정(베타)을 지원하지 않습니다", "This exercise does not support camera auto count (beta)")
+                getString(R.string.camera_beta_unsupported)
             },
-            guidanceHint = CameraBodyweightGuidance.angleTipFor(session.mode),
+            guidanceHint = CameraBodyweightGuidance.angleTipFor(this, session.mode),
         )
 
         setContent {
@@ -166,7 +166,7 @@ class CameraBodyweightActivity : ComponentActivity() {
         } else {
             ui = ui.copy(
                 permissionNeeded = true,
-                statusText = lab("자동 측정을 시작하려면 카메라 권한이 필요합니다", "Camera permission is required for auto count"),
+                statusText = getString(R.string.camera_beta_permission_needed),
             )
             permissionLauncher.launch(Manifest.permission.CAMERA)
         }
@@ -178,7 +178,7 @@ class CameraBodyweightActivity : ComponentActivity() {
             ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
         ) {
             permissionBlocked = false
-            ui = ui.copy(permissionNeeded = false, statusText = lab("카메라를 준비하는 중…", "Starting camera…"))
+            ui = ui.copy(permissionNeeded = false, statusText = getString(R.string.camera_beta_starting))
             startCameraPipeline()
         }
     }
@@ -228,8 +228,8 @@ class CameraBodyweightActivity : ComponentActivity() {
     private fun copyFailureReport() {
         val report = ui.failureReport ?: return
         (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
-            .setPrimaryClip(ClipData.newPlainText(lab("카메라 초기화 오류", "Camera init error"), report))
-        Toast.makeText(this, lab("오류 정보를 복사했습니다", "Error info copied"), Toast.LENGTH_SHORT).show()
+            .setPrimaryClip(ClipData.newPlainText(getString(R.string.camera_beta_init_error), report))
+        Toast.makeText(this, getString(R.string.camera_beta_copied), Toast.LENGTH_SHORT).show()
     }
 
     private fun startCameraPipeline() {
@@ -256,7 +256,7 @@ class CameraBodyweightActivity : ComponentActivity() {
                 ui = ui.copy(
                     cameraReady = false,
                     failureReport = report,
-                    statusText = lab("카메라를 시작하지 못했습니다. 오류 정보를 복사해 주세요", "Camera didn't start. Copy the error info"),
+                    statusText = getString(R.string.camera_beta_start_error),
                 )
             }
         }, ContextCompat.getMainExecutor(this))
@@ -326,7 +326,7 @@ class CameraBodyweightActivity : ComponentActivity() {
                         ui = ui.copy(
                             cameraReady = true,
                             failureReport = null,
-                            statusText = CameraBodyweightGuidance.statusFor(session.latestSnapshot, session.mode),
+                            statusText = CameraBodyweightGuidance.statusFor(this, session.latestSnapshot, session.mode),
                         )
                     }
                 }
@@ -337,7 +337,7 @@ class CameraBodyweightActivity : ComponentActivity() {
                         ui = ui.copy(
                             cameraReady = false,
                             failureReport = report,
-                            statusText = lab("관절 인식을 시작하지 못했습니다. 오류 정보를 복사해 주세요", "Joint detection didn't start. Copy the error info"),
+                            statusText = getString(R.string.camera_beta_pose_error),
                         )
                     }
                 }
@@ -372,7 +372,7 @@ class CameraBodyweightActivity : ComponentActivity() {
                         notice = snap.notice,
                         ready = snap.ready,
                         stabilizationProgress = snap.stabilizationProgress.toFloat(),
-                        statusText = CameraBodyweightGuidance.statusFor(snap, session.mode),
+                        statusText = CameraBodyweightGuidance.statusFor(this, snap, session.mode),
                     )
                 }
             }
@@ -381,7 +381,7 @@ class CameraBodyweightActivity : ComponentActivity() {
             val report = CameraInitializationFailure.save(this, "CAMERA_BIND", error)
             ui = ui.copy(
                 failureReport = report,
-                statusText = lab("카메라 전환에 실패했습니다. 오류 정보를 복사해 주세요", "Failed to switch camera. Copy the error info"),
+                statusText = getString(R.string.camera_beta_switch_error),
             )
         }
     }
@@ -482,8 +482,8 @@ class CameraBodyweightActivity : ComponentActivity() {
                         notice = snapshot.notice,
                         ready = snapshot.ready,
                         stabilizationProgress = snapshot.stabilizationProgress.toFloat(),
-                        statusText = CameraBodyweightGuidance.statusFor(snapshot, session.mode),
-                        autoEndText = completed?.let { CameraBodyweightGuidance.autoEndMessage(it.endMode, it.reps) },
+                        statusText = CameraBodyweightGuidance.statusFor(this, snapshot, session.mode),
+                        autoEndText = completed?.let { CameraBodyweightGuidance.autoEndMessage(this, it.endMode, it.reps) },
                     )
                 }
                 if (completed != null && pendingAutoEndResult == null && !resultDelivered) {
@@ -498,7 +498,7 @@ class CameraBodyweightActivity : ComponentActivity() {
                 if (!closing && !resultDelivered) {
                     ui = ui.copy(
                         failureReport = report,
-                        statusText = lab("카메라 프레임을 처리하지 못했습니다. 오류 정보를 확인해 주세요", "Couldn't process camera frames. Check the error info"),
+                        statusText = getString(R.string.camera_beta_frame_error),
                     )
                 }
             }

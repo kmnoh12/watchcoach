@@ -263,7 +263,7 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
                 ResultButton(stringResource(R.string.result_save_photo), false, Modifier.weight(1f), 13, sheetSecondarySurface) { export(false) }
                 ResultButton(stringResource(R.string.result_copy_text), false, Modifier.weight(1f), 13, sheetSecondarySurface) {
                     read?.let { data -> (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(data.title,
-                        "${data.date}\n${data.title}\n${context.countText(R.plurals.result_export_overview, data.setCount, data.minutes, data.volume, data.setCount)}\n" + data.exercises.joinToString("\n") { e -> e.name + " · " + if (detailed) e.sets.joinToString(" / ") { it.today } else e.best })) }
+                        "${data.date}\n${data.title}\n${context.countText(R.plurals.result_export_overview, data.setCount, data.minutes, data.volumeWithUnit, data.setCount)}\n" + data.exercises.joinToString("\n") { e -> e.name + " · " + if (detailed) e.sets.joinToString(" / ") { it.today } else e.best })) }
                 }
             }
             ResultButton(stringResource(R.string.result_take_share), true, Modifier.fillMaxWidth()) { openCamera() }
@@ -465,7 +465,7 @@ internal fun ResultHeadlineStats(data: ResultPresentation) {
         val valueSp = (30f * minOf(1f, 1.25f / fontScale) * widthCap).sp
         val unitSp = (14f * minOf(1f, 1.25f / fontScale) * widthCap).sp
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(Triple("${data.minutes}", stringResource(R.string.unit_min_short), stringResource(R.string.result_duration)), Triple(data.volume, "kg", stringResource(R.string.stats_total_volume)), Triple("${data.setCount}", "", stringResource(R.string.result_sets))).forEachIndexed { i, (value, unit, label) ->
+            listOf(Triple("${data.minutes}", stringResource(R.string.unit_min_short), stringResource(R.string.result_duration)), Triple(data.volume, data.volumeUnit, stringResource(R.string.stats_total_volume)), Triple("${data.setCount}", "", stringResource(R.string.result_sets))).forEachIndexed { i, (value, unit, label) ->
                 Column(Modifier.weight(if (i == 1) 1.4f else 1f)) {
                     Text(androidx.compose.ui.text.buildAnnotatedString {
                         append(value)
@@ -587,7 +587,7 @@ internal fun ResultNumbers(data: ResultPresentation, compact: Boolean = false) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(
             Triple("${data.minutes}", stringResource(R.string.unit_min_short), stringResource(R.string.result_duration)),
-            Triple(data.volume, "kg", stringResource(R.string.stats_total_volume)),
+            Triple(data.volume, data.volumeUnit, stringResource(R.string.stats_total_volume)),
             Triple("${data.setCount}", "", stringResource(R.string.result_sets)),
         ).forEach { (number, unit, label) ->
             Column(Modifier.weight(1f).clip(RoundedCornerShape(if (compact) 8.dp else 10.dp)).background(ResultRaised).padding(if (compact) 10.dp else 11.dp)) {
@@ -712,7 +712,7 @@ private fun resultSetText(value: String, unitSize: Int): androidx.compose.ui.tex
     val reps = stringResource(R.string.unit_reps_short)
     val seconds = stringResource(R.string.unit_sec_short)
     return androidx.compose.ui.text.buildAnnotatedString {
-        val units = Regex(listOf("kg", reps, seconds, "×").joinToString("|") { Regex.escape(it) })
+        val units = Regex(listOf("kg", "lb", reps, seconds, "×").joinToString("|") { Regex.escape(it) })
         var at = 0
         units.findAll(value).forEach { match ->
             append(value.substring(at,match.range.first))

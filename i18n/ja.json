@@ -2465,8 +2465,8 @@
    "srcHash": "5a019fe3"
   },
   "summary_prev_same_cond_delta": {
-   "text": "同条件の前回比 %1$s kg · 通常セット",
-   "srcHash": "152545ae"
+   "text": "同条件の前回比 %1$s · 通常セット",
+   "srcHash": "4a23ef83"
   },
   "summary_prev_same_cond_none": {
    "text": "同条件の過去記録なし",
@@ -2477,12 +2477,12 @@
    "srcHash": "ba4ac6f7"
   },
   "summary_same_weight_delta": {
-   "text": "%1$s kg · 同セット数で%2$d → %3$d回 (%4$s)",
-   "srcHash": "7918b371"
+   "text": "%1$s · 同セット数で%2$d → %3$d回 (%4$s)",
+   "srcHash": "c5dbf438"
   },
   "summary_same_reps_delta": {
-   "text": "%1$d回 · 重量 %2$s → %3$s kg",
-   "srcHash": "c60cb982"
+   "text": "%1$d回 · 重量 %2$s → %3$s",
+   "srcHash": "159638f1"
   },
   "summary_set_line": {
    "text": "%1$dセット目 · %2$s%3$s",
@@ -3389,8 +3389,8 @@
    "srcHash": "b3b00160"
   },
   "result_export_overview": {
-   "text": "%1$d分 · %2$skg · %3$dセット",
-   "srcHash": "372ae3b5"
+   "text": "%1$d分 · %2$s · %3$dセット",
+   "srcHash": "0676f057"
   },
   "result_previous": {
    "text": "前回",
@@ -3445,8 +3445,8 @@
    "srcHash": "6fe5e22c"
   },
   "result_weight_reps": {
-   "text": "%1$skg × %2$s回",
-   "srcHash": "2e4799b6"
+   "text": "%1$s × %2$s回",
+   "srcHash": "6402487a"
   },
   "result_photo_button": {
    "text": "トレ後の写真",
@@ -3485,12 +3485,12 @@
    "srcHash": "ce78586d"
   },
   "result_1rm": {
-   "text": "推定1RM %1$skg",
-   "srcHash": "cc8deb4f"
+   "text": "推定1RM %1$s",
+   "srcHash": "24f896c6"
   },
   "result_1rm_change": {
-   "text": "推定1RM %1$s → %2$skg",
-   "srcHash": "01b10c43"
+   "text": "推定1RM %1$s → %2$s",
+   "srcHash": "5b6a7910"
   },
   "result_approx_kcal": {
    "text": "約%1$dkcal",
@@ -3537,8 +3537,8 @@
    "srcHash": "0ceb5073"
   },
   "result_photo_volume_sets": {
-   "text": "%1$skg · %2$dセット",
-   "srcHash": "dff536df"
+   "text": "%1$s · %2$dセット",
+   "srcHash": "947af3d5"
   },
   "result_photo_exercise_sets": {
    "text": "%1$s · %2$dセット",
@@ -4607,6 +4607,242 @@
   "record_delete_raw_protected_note": {
    "text": "補正データと共有中の原本%1$d件（%2$s）は保持されます。",
    "srcHash": "2312e2c0"
+  },
+  "camera_beta_title": {
+   "text": "カメラ自動カウント（ベータ）",
+   "srcHash": "ef28cc81"
+  },
+  "camera_beta_starting": {
+   "text": "カメラを準備中…",
+   "srcHash": "eca62ef7"
+  },
+  "camera_beta_permission_settings": {
+   "text": "設定 › 権限でカメラを許可してください",
+   "srcHash": "82df3e2f"
+  },
+  "camera_beta_permission_needed": {
+   "text": "自動カウントにはカメラの権限が必要です",
+   "srcHash": "519bb9f8"
+  },
+  "camera_beta_unsupported": {
+   "text": "この種目はカメラ自動カウント（ベータ）に対応していません",
+   "srcHash": "900df379"
+  },
+  "camera_beta_unsupported_tip": {
+   "text": "この種目はまだカメラ自動カウント（ベータ）に対応していません",
+   "srcHash": "8ed46d0b"
+  },
+  "camera_beta_init_error": {
+   "text": "カメラ初期化エラー",
+   "srcHash": "cadc3534"
+  },
+  "camera_beta_copied": {
+   "text": "エラー情報をコピーしました",
+   "srcHash": "139aa8ee"
+  },
+  "camera_beta_start_error": {
+   "text": "カメラを起動できませんでした。エラー情報をコピーしてください",
+   "srcHash": "cdf05a66"
+  },
+  "camera_beta_pose_error": {
+   "text": "関節の検出を開始できませんでした。エラー情報をコピーしてください",
+   "srcHash": "14bb69a7"
+  },
+  "camera_beta_switch_error": {
+   "text": "カメラを切り替えられませんでした。エラー情報をコピーしてください",
+   "srcHash": "dc2e4a8a"
+  },
+  "camera_beta_frame_error": {
+   "text": "カメラ映像を処理できませんでした。エラー情報を確認してください",
+   "srcHash": "e641f0ca"
+  },
+  "camera_beta_front": {
+   "text": "前面",
+   "srcHash": "f8537619"
+  },
+  "camera_beta_rear": {
+   "text": "背面",
+   "srcHash": "08c8952d"
+  },
+  "camera_beta_switch": {
+   "text": "前面・背面カメラを切り替える",
+   "srcHash": "1bffa7eb"
+  },
+  "camera_beta_ready": {
+   "text": "準備",
+   "srcHash": "9ce364fc"
+  },
+  "camera_beta_one_person": {
+   "text": "1人だけ",
+   "srcHash": "fac68b19"
+  },
+  "camera_beta_full_body": {
+   "text": "全身を映す",
+   "srcHash": "6c6b9965"
+  },
+  "camera_beta_hold_pose": {
+   "text": "開始姿勢を保つ",
+   "srcHash": "475fceb6"
+  },
+  "camera_beta_copy_error": {
+   "text": "エラー情報をコピー",
+   "srcHash": "7c2e4fb5"
+  },
+  "camera_beta_allow": {
+   "text": "カメラを許可",
+   "srcHash": "7b8c3496"
+  },
+  "camera_beta_finish": {
+   "text": "セット完了",
+   "srcHash": "4102a8fd"
+  },
+  "camera_beta_finish_count": {
+   "text": "%1$d回で完了",
+   "srcHash": "abb5357f"
+  },
+  "camera_beta_target": {
+   "text": "/ %1$d回",
+   "srcHash": "b89226dc"
+  },
+  "camera_beta_multiple_people": {
+   "text": "画面に1人だけ映るようにしてください",
+   "srcHash": "357b06d3"
+  },
+  "camera_beta_no_person": {
+   "text": "全身が画面に収まる位置に立ってください",
+   "srcHash": "c1739253"
+  },
+  "camera_beta_show_arms": {
+   "text": "肩・肘・手首・腰が見えるようにしてください",
+   "srcHash": "46682f5a"
+  },
+  "camera_beta_show_ankles": {
+   "text": "頭から足首まで全身を映してください",
+   "srcHash": "59923870"
+  },
+  "camera_beta_show_side": {
+   "text": "肩・腰・膝が横から見えるようにしてください",
+   "srcHash": "f7a3e55a"
+  },
+  "camera_beta_show_body": {
+   "text": "全身が見えるようにしてください",
+   "srcHash": "a28b3eae"
+  },
+  "camera_beta_start_pushup": {
+   "text": "腕を伸ばして腕立て伏せの開始姿勢を取ってください",
+   "srcHash": "62b8e303"
+  },
+  "camera_beta_start_squat": {
+   "text": "まっすぐ立ってスクワットの開始姿勢を取ってください",
+   "srcHash": "c5fc6e21"
+  },
+  "camera_beta_start_lunge": {
+   "text": "まっすぐ立ってランジの開始姿勢を取ってください",
+   "srcHash": "5fc5fbfa"
+  },
+  "camera_beta_start_crunch": {
+   "text": "膝を立てて仰向けになってください",
+   "srcHash": "b4e8e5b8"
+  },
+  "camera_beta_start_pose": {
+   "text": "開始姿勢を取ってください",
+   "srcHash": "4b93cec5"
+  },
+  "camera_beta_hold_still": {
+   "text": "開始姿勢を少し保ってください",
+   "srcHash": "240dba3f"
+  },
+  "camera_beta_detect_finish": {
+   "text": "セット終了を検出中…",
+   "srcHash": "e154548a"
+  },
+  "camera_beta_left_frame": {
+   "text": "画面外に移動したためセットを終了します",
+   "srcHash": "8cf76602"
+  },
+  "camera_beta_syncing": {
+   "text": "カメラ映像を同期中…",
+   "srcHash": "f37c5194"
+  },
+  "camera_beta_start_reps": {
+   "text": "準備完了 · 動作を始めてください",
+   "srcHash": "59d2f042"
+  },
+  "camera_beta_counting": {
+   "text": "カウント中 · 終わったら姿勢を崩すか少し止まってください",
+   "srcHash": "46f608d2"
+  },
+  "camera_beta_descending": {
+   "text": "下降中",
+   "srcHash": "bd62ef5f"
+  },
+  "camera_beta_bottom": {
+   "text": "最下点に到達",
+   "srcHash": "4de6822b"
+  },
+  "camera_beta_ascending": {
+   "text": "上昇中",
+   "srcHash": "ddf3ab27"
+  },
+  "camera_beta_complete": {
+   "text": "自動カウント完了",
+   "srcHash": "aac89344"
+  },
+  "camera_beta_angle_pushup": {
+   "text": "床にスマホを立てて真横（90°）か45°から撮ると最も正確です",
+   "srcHash": "14b033c5"
+  },
+  "camera_beta_angle_body": {
+   "text": "真横（90°）か45°から全身が映るようにスマホを置いてください",
+   "srcHash": "7cc01140"
+  },
+  "camera_beta_angle_mat": {
+   "text": "真横（90°）か45°からマット全体が映るようにスマホを置いてください",
+   "srcHash": "fa0655ff"
+  },
+  "camera_beta_waiting": {
+   "text": "姿勢待ち",
+   "srcHash": "ff238654"
+  },
+  "camera_beta_stabilizing": {
+   "text": "安定化中",
+   "srcHash": "c098caa2"
+  },
+  "camera_beta_phase_ready": {
+   "text": "準備完了",
+   "srcHash": "91b0b544"
+  },
+  "camera_beta_down": {
+   "text": "下降",
+   "srcHash": "48381e39"
+  },
+  "camera_beta_low": {
+   "text": "最下点",
+   "srcHash": "1bdc0557"
+  },
+  "camera_beta_up": {
+   "text": "上昇",
+   "srcHash": "1dab4755"
+  },
+  "camera_beta_done": {
+   "text": "自動完了",
+   "srcHash": "0e4378c6"
+  },
+  "camera_beta_end_pose": {
+   "text": "姿勢の終了を検出 · %1$d回を保存します",
+   "srcHash": "aaa4a3f6"
+  },
+  "camera_beta_end_frame": {
+   "text": "画面外に移動 · %1$d回を保存します",
+   "srcHash": "16af8c7e"
+  },
+  "camera_beta_end_set": {
+   "text": "動作の終了を検出 · %1$d回を保存します",
+   "srcHash": "9d052976"
+  },
+  "camera_beta_end_manual": {
+   "text": "%1$d回で完了します",
+   "srcHash": "bdf5f7d6"
   }
  },
  "plurals": {

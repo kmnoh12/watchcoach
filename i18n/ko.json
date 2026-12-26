@@ -3681,7 +3681,7 @@
       "maxChars": 76
     },
     "summary_prev_same_cond_delta": {
-      "text": "같은 수행 조건의 지난 기록 대비 %1$s kg · 일반 세트",
+      "text": "같은 수행 조건의 지난 기록 대비 %1$s · 일반 세트",
       "scope": "phone",
       "context": "Same-condition volume delta",
       "maxChars": 72
@@ -3699,13 +3699,13 @@
       "maxChars": 80
     },
     "summary_same_weight_delta": {
-      "text": "%1$s kg · 같은 세트 수에서 %2$d → %3$d회 (%4$s)",
+      "text": "%1$s · 같은 세트 수에서 %2$d → %3$d회 (%4$s)",
       "scope": "phone",
       "context": "Same weight rep comparison",
       "maxChars": 64
     },
     "summary_same_reps_delta": {
-      "text": "%1$d회 · 중량 %2$s → %3$s kg",
+      "text": "%1$d회 · 중량 %2$s → %3$s",
       "scope": "phone",
       "context": "Same reps weight comparison",
       "maxChars": 64
@@ -4893,7 +4893,7 @@
       "context": "Finished workout results"
     },
     "result_export_overview": {
-      "text": "%1$d분 · %2$skg · %3$d세트",
+      "text": "%1$d분 · %2$s · %3$d세트",
       "scope": "phone",
       "context": "Finished workout results"
     },
@@ -4963,7 +4963,7 @@
       "context": "Finished workout results"
     },
     "result_weight_reps": {
-      "text": "%1$skg × %2$s회",
+      "text": "%1$s × %2$s회",
       "scope": "phone",
       "context": "Finished workout results"
     },
@@ -5013,12 +5013,12 @@
       "context": "Finished workout results"
     },
     "result_1rm": {
-      "text": "추정 1RM %1$skg",
+      "text": "추정 1RM %1$s",
       "scope": "phone",
       "context": "Finished workout results"
     },
     "result_1rm_change": {
-      "text": "추정 1RM %1$s → %2$skg",
+      "text": "추정 1RM %1$s → %2$s",
       "scope": "phone",
       "context": "Finished workout results"
     },
@@ -5078,7 +5078,7 @@
       "context": "Result photo and sharing"
     },
     "result_photo_volume_sets": {
-      "text": "%1$skg · %2$d세트",
+      "text": "%1$s · %2$d세트",
       "scope": "phone",
       "context": "Result photo and sharing"
     },
@@ -6458,6 +6458,301 @@
       "text": "보정 자료와 공유 중인 원본 %1$d개(%2$s)는 유지됩니다.",
       "scope": "phone",
       "context": "Record and result presentation"
+    },
+    "camera_beta_title": {
+      "text": "카메라 자동 측정 (베타)",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_starting": {
+      "text": "카메라를 준비하는 중…",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_permission_settings": {
+      "text": "설정 › 권한에서 카메라를 허용해 주세요",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_permission_needed": {
+      "text": "자동 측정을 시작하려면 카메라 권한이 필요합니다",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_unsupported": {
+      "text": "이 운동은 카메라 자동 측정(베타)을 지원하지 않습니다",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_unsupported_tip": {
+      "text": "이 운동은 아직 카메라 자동 측정(베타)을 지원하지 않습니다",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_init_error": {
+      "text": "카메라 초기화 오류",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_copied": {
+      "text": "오류 정보를 복사했습니다",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_start_error": {
+      "text": "카메라를 시작하지 못했습니다. 오류 정보를 복사해 주세요",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_pose_error": {
+      "text": "관절 인식을 시작하지 못했습니다. 오류 정보를 복사해 주세요",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_switch_error": {
+      "text": "카메라 전환에 실패했습니다. 오류 정보를 복사해 주세요",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_frame_error": {
+      "text": "카메라 프레임을 처리하지 못했습니다. 오류 정보를 확인해 주세요",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_front": {
+      "text": "전면",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_rear": {
+      "text": "후면",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_switch": {
+      "text": "전면/후면 카메라 전환",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_ready": {
+      "text": "준비",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_one_person": {
+      "text": "한 사람만",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_full_body": {
+      "text": "전신 보이게",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_hold_pose": {
+      "text": "시작 자세 유지",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_copy_error": {
+      "text": "오류 정보 복사",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_allow": {
+      "text": "카메라 권한 허용",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_finish": {
+      "text": "세트 완료",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_finish_count": {
+      "text": "%1$d회 완료",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_target": {
+      "text": "/ %1$d회",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_multiple_people": {
+      "text": "한 사람만 화면에 들어오게 해 주세요",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_no_person": {
+      "text": "전신이 화면 안에 보이게 서 주세요",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_show_arms": {
+      "text": "어깨·팔꿈치·손목·골반이 잘 보이게 맞춰 주세요",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_show_ankles": {
+      "text": "머리부터 발목까지 전신이 잘 보이게 맞춰 주세요",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_show_side": {
+      "text": "어깨·골반·무릎이 옆에서 잘 보이게 맞춰 주세요",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_show_body": {
+      "text": "전신이 잘 보이게 맞춰 주세요",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_start_pushup": {
+      "text": "팔을 편 푸시업 시작 자세를 잡아 주세요",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_start_squat": {
+      "text": "바르게 선 스쿼트 시작 자세를 잡아 주세요",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_start_lunge": {
+      "text": "바르게 선 런지 시작 자세를 잡아 주세요",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_start_crunch": {
+      "text": "무릎을 세우고 누운 시작 자세를 잡아 주세요",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_start_pose": {
+      "text": "시작 자세를 잡아 주세요",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_hold_still": {
+      "text": "시작 자세를 잠깐 유지해 주세요",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_detect_finish": {
+      "text": "자세 종료 감지 중…",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_left_frame": {
+      "text": "화면 이탈 감지 · 세트를 종료합니다",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_syncing": {
+      "text": "카메라 프레임 동기화 중…",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_start_reps": {
+      "text": "준비 완료 · 동작을 시작하세요",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_counting": {
+      "text": "측정 중 · 끝나면 자세를 풀거나 잠시 멈추세요",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_descending": {
+      "text": "내려가는 중",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_bottom": {
+      "text": "최저점 확인",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_ascending": {
+      "text": "올라오는 중",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_complete": {
+      "text": "자동 측정 완료",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_angle_pushup": {
+      "text": "옆모습(90°) 또는 45° 각도로 바닥에 세워 두면 가장 정확합니다",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_angle_body": {
+      "text": "옆모습(90°) 또는 45° 각도로 전신이 보이게 세워 두세요",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_angle_mat": {
+      "text": "옆모습(90°) 또는 45° 각도로 매트 전체가 보이게 세워 두세요",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_waiting": {
+      "text": "자세 대기",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_stabilizing": {
+      "text": "안정화 중",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_phase_ready": {
+      "text": "측정 준비",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_down": {
+      "text": "하강",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_low": {
+      "text": "최저점",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_up": {
+      "text": "상승",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_done": {
+      "text": "자동 완료",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_end_pose": {
+      "text": "자세 종료 감지 · %1$d회 저장합니다",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_end_frame": {
+      "text": "화면 이탈 감지 · %1$d회 저장합니다",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_end_set": {
+      "text": "동작 종료 감지 · %1$d회 저장합니다",
+      "scope": "phone",
+      "context": "Camera auto count beta"
+    },
+    "camera_beta_end_manual": {
+      "text": "%1$d회 완료합니다",
+      "scope": "phone",
+      "context": "Camera auto count beta"
     }
   },
   "plurals": {

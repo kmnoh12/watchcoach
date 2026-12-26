@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import dev.kyungmin.watchcoach.core.WeightUnit
 import dev.kyungmin.watchcoach.core.WorkoutComparison
 import dev.kyungmin.watchcoach.phone.*
 import dev.kyungmin.watchcoach.phone.R
@@ -52,16 +53,24 @@ internal fun WorkoutSummaryContent(read: WorkoutSummaryRead) {
     val locale = LocaleFormat.activeLocale(context)
     val done = read.record.snapshot.plannedSets.filter { it.completed }
     val total = finishedVolume(read.record.snapshot)
+    val sessionId = read.record.snapshot.sessionId
+    val pounds = remember(sessionId) { FinishedWorkoutStore(context).usePounds(sessionId) }
+    val poundExercises = remember(sessionId) { WorkoutUnitStore(context).poundExercises(sessionId) }
+    val totalUnit = if (pounds) WeightUnit.LB else WeightUnit.KG
     var expanded by remember { mutableStateOf<String?>(null) }
     var showDetails by remember { mutableStateOf(false) }
     fun n(value: Double) = LocaleFormat.formatFixed1(value, locale)
+    fun weight(value: Double, unit: WeightUnit) = n(unit.fromKg(value)) + " " + unit.label
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (showDetails) Text(context.getString(R.string.summary_sets_breakdown, done.count { it.setType == "NORMAL" }, done.count { it.setType == "WARMUP" }), color = KColors.Muted, fontSize = 12.sp)
+        if (showDetails) {
+            val warmup = done.count { it.setType == "WARMUP" }
+            Text(context.countText(R.plurals.summary_sets_breakdown, warmup, done.count { it.setType == "NORMAL" }, warmup), color = KColors.Muted, fontSize = 12.sp)
+        }
         if (showDetails) read.times?.let { time ->
             val partial = if (time.getBoolean("partial")) context.getString(R.string.summary_partial_suffix) else ""
             Text(context.getString(R.string.summary_measured_spans, time.optLong("working_ms") / 60_000, time.optLong("resting_ms") / 60_000, time.optLong("paused_ms") / 60_000, partial), color = KColors.Muted, fontSize = 12.sp)
         }
-        Text(context.getString(R.string.summary_total_volume, total.totalKg?.let { n(it) + " kg" } ?: "—"), color = KColors.White, fontSize = 22.sp)
+        Text(context.getString(R.string.summary_total_volume, total.totalKg?.let { weight(it, totalUnit) } ?: "—"), color = KColors.White, fontSize = 22.sp)
         if (showDetails) Text(context.getString(R.string.summary_volume_note), color = KColors.Muted, fontSize = 12.sp)
         val kcal = read.energy.opt("active_kcal") as? Number
         Text(context.getString(R.string.summary_est_kcal, kcal?.let { context.getString(R.string.summary_approx_kcal, it.toDouble().toInt()) } ?: context.getString(when (read.energy.optString("reason_code")) {
@@ -80,6 +89,7 @@ internal fun WorkoutSummaryContent(read: WorkoutSummaryRead) {
         if (showDetails) Text(context.getString(if (read.heart.hasGaps) R.string.summary_hr_gaps else R.string.summary_hr_phone_time), color = KColors.Muted, fontSize = 12.sp)
         Text(context.getString(R.string.summary_by_exercise), color = KColors.White, fontSize = 20.sp)
         done.groupBy { it.exerciseId }.forEach { (id, sets) ->
+            val unit = resultWeightUnit(id, pounds, poundExercises)
             Row(Modifier.fillMaxWidth()) {
                 ResultExerciseAnimation(id)
                 Spacer(Modifier.width(12.dp))
@@ -91,20 +101,20 @@ internal fun WorkoutSummaryContent(read: WorkoutSummaryRead) {
                     val setsLabel = context.countText(R.plurals.count_sets, sets.size)
                     if (sets.first().exerciseKind == dev.kyungmin.watchcoach.core.ExerciseKind.HOLD) {
                         Text("$setsLabel · ${dev.kyungmin.watchcoach.core.HoldExercise.time(sets.sumOf { it.durationSeconds ?: 0 })}", color = KColors.Muted, fontSize = 13.sp)
-                    } else Text("$setsLabel · ${volume?.let { n(it) + " kg" } ?: context.getString(R.string.summary_volume_unknown)}", color = KColors.Muted, fontSize = 13.sp)
+                    } else Text("$setsLabel · ${volume?.let { weight(it, unit) } ?: context.getString(R.string.summary_volume_unknown)}", color = KColors.Muted, fontSize = 13.sp)
                     if (expanded == id) {
                         val changes = if (sets.first().exerciseKind == dev.kyungmin.watchcoach.core.ExerciseKind.HOLD) emptyList() else read.comparisons.filter { it.condition.exerciseId == id }
                         if (changes.any { it.condition.missingFields.isNotEmpty() }) Text(context.getString(R.string.summary_missing_conditions), color = KColors.Muted, fontSize = 12.sp)
                         changes.forEach { change ->
-                            Text(change.volumeChange?.let { context.getString(R.string.summary_prev_same_cond_delta, (if (it >= 0) "+" else "") + n(it)) }
+                            Text(change.volumeChange?.let { context.getString(R.string.summary_prev_same_cond_delta, (if (it >= 0) "+" else "") + weight(it, unit)) }
                                 ?: context.getString(R.string.summary_prev_same_cond_none), color = KColors.Soft, fontSize = 13.sp)
                             if (change.setCountChanged) Text(context.getString(R.string.summary_set_count_changed), color = KColors.Muted, fontSize = 12.sp)
                             change.sameWeight.filter { it.comparableSetCount }.forEach { same ->
                                 val delta = same.currentReps - same.previousReps
-                                Text(context.getString(R.string.summary_same_weight_delta, n(same.weightKg), same.previousReps, same.currentReps, (if (delta >= 0) "+" else "") + delta), color = KColors.Soft, fontSize = 13.sp)
+                                Text(context.countText(R.plurals.summary_same_weight_delta, if (same.currentReps == 1L) 1 else 2, weight(same.weightKg, unit), same.previousReps, same.currentReps, (if (delta >= 0) "+" else "") + delta), color = KColors.Soft, fontSize = 13.sp)
                             }
                             change.sameReps.forEach { same ->
-                                Text(context.countText(R.plurals.summary_same_reps_delta, same.reps, same.reps, same.previousWeightsKg.joinToString { n(it) }, same.currentWeightsKg.joinToString { n(it) }), color = KColors.Soft, fontSize = 13.sp)
+                                Text(context.countText(R.plurals.summary_same_reps_delta, same.reps, same.reps, same.previousWeightsKg.joinToString { n(unit.fromKg(it)) }, same.currentWeightsKg.joinToString { n(unit.fromKg(it)) } + " " + unit.label), color = KColors.Soft, fontSize = 13.sp)
                             }
                         }
                     }
@@ -112,7 +122,7 @@ internal fun WorkoutSummaryContent(read: WorkoutSummaryRead) {
             }
             sets.forEach { set ->
                 val warmupPrefix = if (set.setType == "WARMUP") context.getString(R.string.summary_warmup_prefix) else ""
-                Text(context.getString(R.string.summary_set_line, set.setIndex + 1, warmupPrefix, CoreLocalizedLabels.holdRecord(context, set)), color = KColors.Soft, fontSize = 14.sp)
+                Text(context.getString(R.string.summary_set_line, set.setIndex + 1, warmupPrefix, CoreLocalizedLabels.holdRecord(context, set, unit)), color = KColors.Soft, fontSize = 14.sp)
             }
         }
         val removed = read.previous?.snapshot?.plannedSets?.filter { it.completed }?.map { it.exerciseId }?.toSet().orEmpty() - done.map { it.exerciseId }.toSet()

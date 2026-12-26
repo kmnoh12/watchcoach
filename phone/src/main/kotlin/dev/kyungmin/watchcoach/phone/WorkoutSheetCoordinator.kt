@@ -186,7 +186,7 @@ internal class WorkoutSheetCoordinator(
                     routineExercise.sets.any { !it.completed }
                 ) {
                     listOf(
-                        SheetItem(KIcon.Phone, lab("카메라 자동 측정 (베타)", "Camera auto count (Beta)")) {
+                        SheetItem(KIcon.Phone, context.getString(R.string.camera_beta_title)) {
                             dismiss()
                             host.launchCameraBodyweight(workout, pageIndex, routineExercise)
                         },
@@ -597,7 +597,7 @@ internal class WorkoutSheetCoordinator(
             } else {
                 StopWorkoutDialog(
                     context.getString(R.string.workout_stop_confirm),
-                    context.getString(R.string.workout_save_done_sets, completedSets),
+                    context.countText(R.plurals.workout_save_done_sets, completedSets),
                     dismiss,
                     onSave = { host.endWorkout(save = true) },
                     onDiscard = { host.endWorkout(save = false) },

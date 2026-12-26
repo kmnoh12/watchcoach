@@ -754,17 +754,19 @@ internal fun isLandscapeWorkout(width: Dp, height: Dp): Boolean = width >= 600.d
 @Composable
 private fun ExerciseStats(exercise: ExerciseUi, exerciseIndex: Int, actions: WorkoutActions,
     onVolumePlaced: (androidx.compose.ui.layout.LayoutCoordinates) -> Unit = {}) {
-    val unit = stringResource(if (exercise.hold) R.string.unit_sec_short else R.string.unit_reps_short)
-    // Korean writes the unit against the number.
-    val unitSuffix = if (dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(androidx.compose.ui.platform.LocalContext.current)) unit else " $unit"
+    val korean = dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(androidx.compose.ui.platform.LocalContext.current)
+    val seconds = if (exercise.hold) stringResource(R.string.unit_sec_short) else null
+    val targetUnit = seconds ?: countLabel(R.plurals.unit_reps_short, exercise.targetReps)
+    val doneUnit = seconds ?: countLabel(R.plurals.unit_reps_short, exercise.performedReps)
+    val space = if (korean) "" else " "
     Row(verticalAlignment = Alignment.Bottom) {
         Text(stringResource(R.string.workout_stat_target_prefix), color = KColors.Accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         FlipText(exercise.targetReps.toString(), 14.sp, KColors.Accent)
-        Text(unitSuffix, color = KColors.Accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        Text(space + targetUnit, color = KColors.Accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.weight(1f))
         Text(stringResource(R.string.workout_stat_done_prefix), color = if (exercise.performedReps > 0) KColors.Sage else KColors.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         FlipText(exercise.performedReps.toString(), 14.sp, if (exercise.performedReps > 0) KColors.Sage else KColors.Muted)
-        Text(unitSuffix, color = if (exercise.performedReps > 0) KColors.Sage else KColors.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        Text(space + doneUnit, color = if (exercise.performedReps > 0) KColors.Sage else KColors.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
     }
     if (exercise.volumeTarget > 0) {
         Spacer(Modifier.height(10.dp))

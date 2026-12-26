@@ -99,7 +99,7 @@ fun WorkoutKeypad(
                     Text(setName, color = KColors.Bone, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     Text(if (weight) stringResource(R.string.keypad_weight) else if (seconds) stringResource(R.string.col_time) else stringResource(R.string.keypad_reps), color = KColors.Soft, fontSize = 14.sp)
                 }
-                Hero(value, if (weight) (if (usePounds) "lb" else "kg") else if (seconds) stringResource(R.string.unit_sec_short) else stringResource(R.string.unit_reps_short), onValueChange)
+                Hero(value, if (weight) (if (usePounds) "lb" else "kg") else if (seconds) stringResource(R.string.unit_sec_short) else countLabel(R.plurals.unit_reps_short, value.text.toIntOrNull() ?: 0), onValueChange)
                 if (weight) UnitSwitch(usePounds, onUnit, Modifier.align(Alignment.CenterEnd))
             }
             if (!effectiveLow) SetValueRuler(value.text, weight, onRulerPick)

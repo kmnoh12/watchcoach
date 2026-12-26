@@ -40,6 +40,65 @@
     <string name="body_legs">하체</string>
     <string name="body_shoulders">어깨</string>
     <string name="body_triceps">삼두</string>
+    <string name="camera_beta_allow">카메라 권한 허용</string>
+    <string name="camera_beta_angle_body">옆모습(90°) 또는 45° 각도로 전신이 보이게 세워 두세요</string>
+    <string name="camera_beta_angle_mat">옆모습(90°) 또는 45° 각도로 매트 전체가 보이게 세워 두세요</string>
+    <string name="camera_beta_angle_pushup">옆모습(90°) 또는 45° 각도로 바닥에 세워 두면 가장 정확합니다</string>
+    <string name="camera_beta_ascending">올라오는 중</string>
+    <string name="camera_beta_bottom">최저점 확인</string>
+    <string name="camera_beta_complete">자동 측정 완료</string>
+    <string name="camera_beta_copied">오류 정보를 복사했습니다</string>
+    <string name="camera_beta_copy_error">오류 정보 복사</string>
+    <string name="camera_beta_counting">측정 중 · 끝나면 자세를 풀거나 잠시 멈추세요</string>
+    <string name="camera_beta_descending">내려가는 중</string>
+    <string name="camera_beta_detect_finish">자세 종료 감지 중…</string>
+    <string name="camera_beta_done">자동 완료</string>
+    <string name="camera_beta_down">하강</string>
+    <string name="camera_beta_end_frame">화면 이탈 감지 · %1$d회 저장합니다</string>
+    <string name="camera_beta_end_manual">%1$d회 완료합니다</string>
+    <string name="camera_beta_end_pose">자세 종료 감지 · %1$d회 저장합니다</string>
+    <string name="camera_beta_end_set">동작 종료 감지 · %1$d회 저장합니다</string>
+    <string name="camera_beta_finish">세트 완료</string>
+    <string name="camera_beta_finish_count">%1$d회 완료</string>
+    <string name="camera_beta_frame_error">카메라 프레임을 처리하지 못했습니다. 오류 정보를 확인해 주세요</string>
+    <string name="camera_beta_front">전면</string>
+    <string name="camera_beta_full_body">전신 보이게</string>
+    <string name="camera_beta_hold_pose">시작 자세 유지</string>
+    <string name="camera_beta_hold_still">시작 자세를 잠깐 유지해 주세요</string>
+    <string name="camera_beta_init_error">카메라 초기화 오류</string>
+    <string name="camera_beta_left_frame">화면 이탈 감지 · 세트를 종료합니다</string>
+    <string name="camera_beta_low">최저점</string>
+    <string name="camera_beta_multiple_people">한 사람만 화면에 들어오게 해 주세요</string>
+    <string name="camera_beta_no_person">전신이 화면 안에 보이게 서 주세요</string>
+    <string name="camera_beta_one_person">한 사람만</string>
+    <string name="camera_beta_permission_needed">자동 측정을 시작하려면 카메라 권한이 필요합니다</string>
+    <string name="camera_beta_permission_settings">설정 › 권한에서 카메라를 허용해 주세요</string>
+    <string name="camera_beta_phase_ready">측정 준비</string>
+    <string name="camera_beta_pose_error">관절 인식을 시작하지 못했습니다. 오류 정보를 복사해 주세요</string>
+    <string name="camera_beta_ready">준비</string>
+    <string name="camera_beta_rear">후면</string>
+    <string name="camera_beta_show_ankles">머리부터 발목까지 전신이 잘 보이게 맞춰 주세요</string>
+    <string name="camera_beta_show_arms">어깨·팔꿈치·손목·골반이 잘 보이게 맞춰 주세요</string>
+    <string name="camera_beta_show_body">전신이 잘 보이게 맞춰 주세요</string>
+    <string name="camera_beta_show_side">어깨·골반·무릎이 옆에서 잘 보이게 맞춰 주세요</string>
+    <string name="camera_beta_stabilizing">안정화 중</string>
+    <string name="camera_beta_start_crunch">무릎을 세우고 누운 시작 자세를 잡아 주세요</string>
+    <string name="camera_beta_start_error">카메라를 시작하지 못했습니다. 오류 정보를 복사해 주세요</string>
+    <string name="camera_beta_start_lunge">바르게 선 런지 시작 자세를 잡아 주세요</string>
+    <string name="camera_beta_start_pose">시작 자세를 잡아 주세요</string>
+    <string name="camera_beta_start_pushup">팔을 편 푸시업 시작 자세를 잡아 주세요</string>
+    <string name="camera_beta_start_reps">준비 완료 · 동작을 시작하세요</string>
+    <string name="camera_beta_start_squat">바르게 선 스쿼트 시작 자세를 잡아 주세요</string>
+    <string name="camera_beta_starting">카메라를 준비하는 중…</string>
+    <string name="camera_beta_switch">전면/후면 카메라 전환</string>
+    <string name="camera_beta_switch_error">카메라 전환에 실패했습니다. 오류 정보를 복사해 주세요</string>
+    <string name="camera_beta_syncing">카메라 프레임 동기화 중…</string>
+    <string name="camera_beta_target">/ %1$d회</string>
+    <string name="camera_beta_title">카메라 자동 측정 (베타)</string>
+    <string name="camera_beta_unsupported">이 운동은 카메라 자동 측정(베타)을 지원하지 않습니다</string>
+    <string name="camera_beta_unsupported_tip">이 운동은 아직 카메라 자동 측정(베타)을 지원하지 않습니다</string>
+    <string name="camera_beta_up">상승</string>
+    <string name="camera_beta_waiting">자세 대기</string>
     <string name="capture_only_prep_recorded">준비만 기록됨 · 실제 횟수 입력 필요</string>
     <string name="capture_status_analyzing">속도와 움직임 분석 중</string>
     <string name="capture_status_empty">확인된 센서 원본 없음</string>
@@ -527,8 +586,8 @@
     <string name="rest_start_prep">시작 준비</string>
     <string name="rest_strip_vertical">%1$s %2$d초</string>
     <string name="rest_total_sec">총 %1$d초</string>
-    <string name="result_1rm">추정 1RM %1$skg</string>
-    <string name="result_1rm_change">추정 1RM %1$s → %2$skg</string>
+    <string name="result_1rm">추정 1RM %1$s</string>
+    <string name="result_1rm_change">추정 1RM %1$s → %2$s</string>
     <string name="result_approx_kcal">약 %1$dkcal</string>
     <string name="result_average_rep">평균 반복 시간</string>
     <string name="result_avg_hr">평균 심박수</string>
@@ -548,7 +607,7 @@
     <string name="result_export">내보내기</string>
     <string name="result_export_details">상세형</string>
     <string name="result_export_failed">이미지 내보내기 실패</string>
-    <string name="result_export_overview">%1$d분 · %2$skg · %3$d세트</string>
+    <string name="result_export_overview">%1$d분 · %2$s · %3$d세트</string>
     <string name="result_export_processing">처리 중</string>
     <string name="result_export_summary">요약형</string>
     <string name="result_first">첫 기록</string>
@@ -578,7 +637,7 @@
     <string name="result_photo_exercise_sets">%1$s · %2$d세트</string>
     <string name="result_photo_hint">거울 앞 촬영 시 오늘 기록 포함</string>
     <string name="result_photo_save_failed">사진 저장 실패</string>
-    <string name="result_photo_volume_sets">%1$skg · %2$d세트</string>
+    <string name="result_photo_volume_sets">%1$s · %2$d세트</string>
     <string name="result_pr">최고 기록</string>
     <string name="result_pr_count">최고 기록 %1$d개</string>
     <string name="result_pr_mark">" 최고"</string>
@@ -604,7 +663,7 @@
     <string name="result_value_seconds">%1$s초</string>
     <string name="result_vitals">평균 심박 %1$s · 최고 %2$s · %3$s</string>
     <string name="result_weight_pr">최고 중량 갱신 · %1$s</string>
-    <string name="result_weight_reps">%1$skg × %2$s회</string>
+    <string name="result_weight_reps">%1$s × %2$s회</string>
     <string name="routine_add_custom">나만의 루틴 추가</string>
     <string name="routine_add_exercise">운동 추가</string>
     <string name="routine_completed_exercise_delete">완료한 세트가 있는 운동은 삭제할 수 없습니다</string>
@@ -744,11 +803,11 @@
     <string name="summary_measured_spans">측정 구간 · 운동 %1$d분 / 휴식 %2$d분 / 정지 %3$d분%4$s</string>
     <string name="summary_missing_conditions">기구·수행 조건 일부 미입력 · 입력이 같은 범위의 비교입니다</string>
     <string name="summary_partial_suffix">" · 일부 구간"</string>
-    <string name="summary_prev_same_cond_delta">같은 수행 조건의 지난 기록 대비 %1$s kg · 일반 세트</string>
+    <string name="summary_prev_same_cond_delta">같은 수행 조건의 지난 기록 대비 %1$s · 일반 세트</string>
     <string name="summary_prev_same_cond_none">같은 수행 조건의 이전 기록 없음</string>
     <string name="summary_removed_exercises">지난 기록에서 빠진 운동 · %1$s</string>
-    <string name="summary_same_reps_delta">%1$d회 · 중량 %2$s → %3$s kg</string>
-    <string name="summary_same_weight_delta">%1$s kg · 같은 세트 수에서 %2$d → %3$d회 (%4$s)</string>
+    <string name="summary_same_reps_delta">%1$d회 · 중량 %2$s → %3$s</string>
+    <string name="summary_same_weight_delta">%1$s · 같은 세트 수에서 %2$d → %3$d회 (%4$s)</string>
     <string name="summary_saved_note">운동 기록 저장 완료. 이 화면을 나가도 분석은 계속됩니다.</string>
     <string name="summary_set_count_changed">완료한 본세트 수 다름 · 볼륨 증가만으로 수행 향상을 판단하지 않습니다</string>
     <string name="summary_set_line">%1$d세트 · %2$s%3$s</string>
@@ -920,6 +979,18 @@
     <string name="workout_wearing_load_failed">착용 설정을 불러오지 못했습니다. 프로필 설정을 확인해 주세요.</string>
     <string name="workout_wearing_save_failed">착용 상태 저장 실패. 다시 시작해 주세요.</string>
     <string name="workout_weight_invalid">무게는 0 이상의 숫자로 입력해 주세요</string>
+    <plurals name="camera_beta_end_frame">
+        <item quantity="other">화면 이탈 감지 · %1$d회 저장합니다</item>
+    </plurals>
+    <plurals name="camera_beta_end_manual">
+        <item quantity="other">%1$d회 완료합니다</item>
+    </plurals>
+    <plurals name="camera_beta_end_pose">
+        <item quantity="other">자세 종료 감지 · %1$d회 저장합니다</item>
+    </plurals>
+    <plurals name="camera_beta_end_set">
+        <item quantity="other">동작 종료 감지 · %1$d회 저장합니다</item>
+    </plurals>
     <plurals name="count_days">
         <item quantity="other">%1$d일</item>
     </plurals>
@@ -977,6 +1048,21 @@
     <plurals name="rec_more_sets">
         <item quantity="other">외 %1$d세트</item>
     </plurals>
+    <plurals name="record_delete_some_confirm">
+        <item quantity="other">운동 기록 %1$d개를 삭제할까요?</item>
+    </plurals>
+    <plurals name="record_delete_some_done">
+        <item quantity="other">운동 기록 %1$d개 삭제 완료</item>
+    </plurals>
+    <plurals name="record_delete_some_failed">
+        <item quantity="other">%1$d개는 삭제하지 못했습니다</item>
+    </plurals>
+    <plurals name="record_sensor_saved">
+        <item quantity="other">이 운동 센서 기록 %1$d개 저장 완료. 저장한 ZIP 파일을 채팅에 첨부해 주세요.</item>
+    </plurals>
+    <plurals name="record_weight_reps">
+        <item quantity="other">%1$s%2$s회</item>
+    </plurals>
     <plurals name="records_duration_sets">
         <item quantity="other">%1$d분 · %2$d세트</item>
     </plurals>
@@ -984,13 +1070,19 @@
         <item quantity="other">%1$d세트 · 최고 %2$s</item>
     </plurals>
     <plurals name="result_export_overview">
-        <item quantity="other">%1$d분 · %2$skg · %3$d세트</item>
+        <item quantity="other">%1$d분 · %2$s · %3$d세트</item>
+    </plurals>
+    <plurals name="result_muscle_new">
+        <item quantity="other">" · 새 종목 %1$d개"</item>
+    </plurals>
+    <plurals name="result_muscle_sets">
+        <item quantity="other">%1$s %2$s세트</item>
     </plurals>
     <plurals name="result_photo_exercise_sets">
         <item quantity="other">%1$s · %2$d세트</item>
     </plurals>
     <plurals name="result_photo_volume_sets">
-        <item quantity="other">%1$skg · %2$d세트</item>
+        <item quantity="other">%1$s · %2$d세트</item>
     </plurals>
     <plurals name="result_pr_count">
         <item quantity="other">최고 기록 %1$d개</item>
@@ -1001,20 +1093,38 @@
     <plurals name="routine_running_detail">
         <item quantity="other">%1$s · %2$d/%3$d세트</item>
     </plurals>
+    <plurals name="settings_sensor_saved">
+        <item quantity="other">센서 기록 %1$d개 저장 완료. 저장한 ZIP 파일을 채팅에 첨부해 주세요.</item>
+    </plurals>
     <plurals name="stats_count_sets">
         <item quantity="other">%1$s세트</item>
     </plurals>
     <plurals name="stats_pr_reps">
         <item quantity="other">+%1$d회</item>
     </plurals>
+    <plurals name="stats_recent_days">
+        <item quantity="other">최근 %1$d일</item>
+    </plurals>
     <plurals name="summary_same_reps_delta">
-        <item quantity="other">%1$d회 · 중량 %2$s → %3$s kg</item>
+        <item quantity="other">%1$d회 · 중량 %2$s → %3$s</item>
+    </plurals>
+    <plurals name="summary_same_weight_delta">
+        <item quantity="other">%1$s · 같은 세트 수에서 %2$d → %3$d회 (%4$s)</item>
+    </plurals>
+    <plurals name="summary_sets_breakdown">
+        <item quantity="other">일시정지 제외 · 일반 %1$d / 웜업 %2$d세트</item>
+    </plurals>
+    <plurals name="unit_reps_short">
+        <item quantity="other">회</item>
     </plurals>
     <plurals name="workout_heading_completed_sets">
         <item quantity="other">완료 %1$d / %2$d세트</item>
     </plurals>
     <plurals name="workout_heading_plan">
         <item quantity="other">운동 계획 · %1$d세트</item>
+    </plurals>
+    <plurals name="workout_save_done_sets">
+        <item quantity="other">완료한 %1$d세트를 기록으로 저장할 수 있습니다.</item>
     </plurals>
     <plurals name="workout_watch_count">
         <item quantity="other">Watch8 연결됨 · %1$d회 · %2$s</item>

@@ -37,13 +37,12 @@ object CoreLocalizedLabels {
         return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
     }
 
-    fun holdRecord(context: Context, set: PlannedSetSnapshot): String {
+    fun holdRecord(context: Context, set: PlannedSetSnapshot, unit: dev.kyungmin.watchcoach.core.WeightUnit): String {
         val ctx = AppLanguage.wrap(context)
         val locale = LocaleFormat.activeLocale(ctx)
         val weight = set.weightKg?.let {
-            val formatted = if (it % 1.0 == 0.0) it.toInt().toString()
-            else LocaleFormat.localizeDecimalString(it.toString(), locale)
-            "${formatted}kg × "
+            val formatted = LocaleFormat.localizeDecimalString(unit.text(it), locale)
+            "${formatted}${unit.label} × "
         }.orEmpty()
         return weight + if (set.exerciseKind == ExerciseKind.HOLD) {
             set.durationSeconds?.let(HoldExercise::time) ?: ctx.getString(R.string.hold_time_unentered)

@@ -199,4 +199,7 @@
     <plurals name="watch_target_reps_slash">
         <item quantity="other">/ %1$d회</item>
     </plurals>
+    <plurals name="watch_unit_reps_short">
+        <item quantity="other">회</item>
+    </plurals>
 </resources>
