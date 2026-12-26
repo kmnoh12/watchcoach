@@ -1896,7 +1896,23 @@ function camSpec(id, overrides) {
 }
 // Fit camera distance and screen-space centering to the actual projected extent of `points` along `dirVec`
 // so standing, seated, and lying poses fill the card consistently without clipping on any viewport aspect ratio.
-function fitViewToPoints(samples, c0, dirVec, aspect, zoom) {
+const MAX_EQ_PULLBACK = 1.15;   // equipment may pull the camera out at most 15% beyond person-only framing
+function projectExtent(points, c0, right, up, d, tx, ty) {
+  let uLo = Infinity, uHi = -Infinity, vLo = Infinity, vHi = -Infinity, wMax = -Infinity;
+  for (let i = 0; i < points.length; i += 3) {
+    const px = points[i] - c0.x, py = points[i + 1] - c0.y, pz = points[i + 2] - c0.z;
+    const u = px * right.x + py * right.y + pz * right.z;
+    const v = px * up.x + py * up.y + pz * up.z;
+    const w = px * d.x + py * d.y + pz * d.z;
+    if (w > wMax) wMax = w;
+    if (u - tx * w < uLo) uLo = u - tx * w;
+    if (u + tx * w > uHi) uHi = u + tx * w;
+    if (v - ty * w < vLo) vLo = v - ty * w;
+    if (v + ty * w > vHi) vHi = v + ty * w;
+  }
+  return { uLo, uHi, vLo, vHi, wMax };
+}
+function fitViewToPoints(samples, c0, dirVec, aspect, zoom, clampExtra = false) {
   const d = dirVec.clone().normalize();
   const right = new THREE.Vector3().crossVectors(UP, d);
   if (right.lengthSq() < 1e-6) right.set(1, 0, 0);
@@ -1907,29 +1923,38 @@ function fitViewToPoints(samples, c0, dirVec, aspect, zoom) {
   const tx = FRAME_FILL_X * tanHalf * aspect;
   // At depth w, the horizontal limit is tx * (distance - w). Intersect
   // the allowed target intervals on both axes, including the non-limiting axis.
-  let uLo = Infinity, uHi = -Infinity, vLo = Infinity, vHi = -Infinity, wMax = -Infinity;
-  for (const points of samples) {
-    for (let i = 0; i < points.length; i += 3) {
-      const px = points[i] - c0.x, py = points[i + 1] - c0.y, pz = points[i + 2] - c0.z;
-      const u = px * right.x + py * right.y + pz * right.z;
-      const v = px * up.x + py * up.y + pz * up.z;
-      const w = px * d.x + py * d.y + pz * d.z;
-      wMax = Math.max(wMax, w);
-      uLo = Math.min(uLo, u - tx * w);
-      uHi = Math.max(uHi, u + tx * w);
-      vLo = Math.min(vLo, v - ty * w);
-      vHi = Math.max(vHi, v + ty * w);
+  const primary = samples[0]?.length ? projectExtent(samples[0], c0, right, up, d, tx, ty) : null;
+  let uLo = primary ? primary.uLo : Infinity, uHi = primary ? primary.uHi : -Infinity;
+  let vLo = primary ? primary.vLo : Infinity, vHi = primary ? primary.vHi : -Infinity;
+  let wMax = primary ? primary.wMax : -Infinity;
+  for (let s = primary ? 1 : 0; s < samples.length; s++) {
+    if (!samples[s]?.length) continue;
+    const e = projectExtent(samples[s], c0, right, up, d, tx, ty);
+    if (e.wMax > wMax) wMax = e.wMax;
+    if (e.uLo < uLo) uLo = e.uLo;
+    if (e.uHi > uHi) uHi = e.uHi;
+    if (e.vLo < vLo) vLo = e.vLo;
+    if (e.vHi > vHi) vHi = e.vHi;
+  }
+  const fullDist = Math.max((uHi - uLo) / (2 * tx), (vHi - vLo) / (2 * ty), wMax + 0.15);
+  let dist = fullDist, du = (uLo + uHi) / 2, dv = (vLo + vHi) / 2;
+  if (clampExtra && primary && samples.length > 1 && samples[1]?.length) {
+    const personDist = Math.max((primary.uHi - primary.uLo) / (2 * tx), (primary.vHi - primary.vLo) / (2 * ty), primary.wMax + 0.15);
+    const cap = personDist * MAX_EQ_PULLBACK;
+    if (fullDist > cap) {
+      dist = cap;
+      // Keep every person vertex inside FRAME_FILL_X / FRAME_FILL_Y while leaning toward the equipment.
+      du = Math.min(primary.uLo + tx * dist, Math.max(primary.uHi - tx * dist, du));
+      dv = Math.min(primary.vLo + ty * dist, Math.max(primary.vHi - ty * dist, dv));
     }
   }
-  const distX = (uHi - uLo) / (2 * tx), distY = (vHi - vLo) / (2 * ty);
-  const dist = Math.max(distX, distY, wMax + 0.15) / zoom;
-  const du = (uLo + uHi) / 2, dv = (vLo + vHi) / 2;
+  dist /= zoom;
   const target = c0.clone().addScaledVector(right, du).addScaledVector(up, dv);
   return {
     target,
     offset: d.clone().multiplyScalar(dist),
     aspect,
-    refit: nextAspect => fitViewToPoints(samples, c0, d, nextAspect, zoom),
+    refit: nextAspect => fitViewToPoints(samples, c0, d, nextAspect, zoom, clampExtra),
   };
 }
 function exerciseView(id, models, a, overrides = false) {
@@ -1942,7 +1967,8 @@ function exerciseView(id, models, a, overrides = false) {
   const approxDistance = size * 1.25;
   const dir = qViewDir(human, spec, { center: c, distance: approxDistance }, models, a) || [0.9, cableFront ? -0.8 : 0.8, 0.45];
   const dirVec = Array.isArray(dir) ? new THREE.Vector3(...dir) : dir;
-  if (points.some(p => p.length)) return fitViewToPoints(points, c, dirVec, camera.aspect, spec.zoom || 1);
+  const clampExtra = Boolean(human) && spec.focus !== "machine";
+  if (points.some(p => p.length)) return fitViewToPoints(points, c, dirVec, camera.aspect, spec.zoom || 1, clampExtra);
   return { target:c, offset:dirVec.clone().normalize().multiplyScalar(approxDistance) };
 }
 function setView(view) {
