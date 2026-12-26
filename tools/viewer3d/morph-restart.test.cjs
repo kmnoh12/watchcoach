@@ -215,7 +215,7 @@ async function main() {
       const r = await run(tab, [[T0, id]], END);
       const human = await tab.evaluate(() => morphQA.human());
       await tab.close();
-      return { state: r.state, human };
+      return { state: r.state, human, frames: r.frames };
     }
 
     const scenarios = {
@@ -228,8 +228,12 @@ async function main() {
     for (const [name, schedule] of Object.entries(scenarios)) {
       if (process.env.SCENARIO && process.env.SCENARIO !== name) continue;
       const last = schedule.at(-1);
+      // Returning to the in-flight destination cancels the pending load and reuses the
+      // first morph and its promise. The intermediate exercise never gets a frame.
+      const resumed = name === 'backToMorphing';
+      const start = resumed ? T0 : last[0];
       const { tab, errors } = await open(START);
-      const r = await run(tab, schedule, last[0] + 2000 + 200);
+      const r = await run(tab, schedule, start + 2000 + 200);
       const human = await tab.evaluate(() => morphQA.human());
       await tab.close();
       const want = await direct(last[1]);
@@ -238,24 +242,36 @@ async function main() {
       assert.equal(r.state.transition, null);
       assert.equal(r.state.pending, null);
       assert.equal(r.frames.find(f => f.now >= T0).transition, schedule[0][1], name + ' starts during the rep');
-      assert.equal(r.frames.find(f => f.now >= last[0] + 1950).transition, last[1], name + ' gives the latest request two seconds');
-      assert.equal(r.frames.find(f => f.now >= last[0] + 2000).transition, null, name + ' ends after two seconds');
+      assert.equal(r.frames.find(f => f.now >= start + 1950).transition, last[1], name + ' morph still running');
+      assert.equal(r.frames.find(f => f.now >= start + 2000).transition, null, name + ' ends after two seconds');
       assert.equal(r.state.controls, true, name + ' controls back on');
       assert.equal(r.state.damping, true);
       assert.ok(close(r.state.view.t, want.state.view.t, 1e-6) && close(r.state.view.o, want.state.view.o, 1e-6), name + ' default view');
       assert.ok(close(r.state.target, want.state.target, 1e-4) && close(r.state.pos, want.state.pos, 1e-4), name + ' camera at default view');
       const off = Math.max(...human.map((x, i) => Math.abs(x - want.human[i])));
       assert.ok(off <= 1e-5, `${name} final pose off by ${off}`);
-      assert.deepEqual(r.state.results.map(x => x.ok), schedule.map((_, i) => i === schedule.length - 1), name + ' promises');
+      assert.deepEqual(r.state.results.map(x => x.ok), resumed ? [true, false, true] :
+        schedule.map((_, i) => i === schedule.length - 1), name + ' promises');
       // Only the final model is still alive, nothing extra is in the scene, and GPU geometry is no higher than a direct switch.
       assert.equal(r.state.created - r.state.disposed, 1, name + ' live models');
       assert.equal(r.state.worldChildren, 1, name + ' scene children');
       assert.ok(r.state.geometries <= want.state.geometries + 2, `${name} geometries ${r.state.geometries} vs ${want.state.geometries}`);
       const worst = {};
-      for (const [at] of schedule.slice(1)) {
-        for (const [k, v] of Object.entries(noPop(r.frames, at, name))) worst[k] = Math.max(worst[k] ?? 0, v);
+      if (resumed) {
+        // A cancelled load must not perturb even one frame of the original path.
+        r.frames.forEach((frame, i) => {
+          const directFrame = want.frames[i];
+          assert.equal(frame.transition, directFrame.transition);
+          for (const key of ['cam', 'tgt', 'vMax']) {
+            assert.ok(Math.abs(frame[key] - directFrame[key]) < 1e-7, `${name} frame ${i} ${key}`);
+          }
+        });
+      } else {
+        for (const [at] of schedule.slice(1)) {
+          for (const [k, v] of Object.entries(noPop(r.frames, at, name))) worst[k] = Math.max(worst[k] ?? 0, v);
+        }
       }
-      report[name] = { final: last[1], restarts: schedule.length - 1, worstAtRestart: worst,
+      report[name] = { final: last[1], restarts: resumed ? 0 : schedule.length - 1, worstAtRestart: worst,
         geometries: [r.state.geometries, want.state.geometries], created: r.state.created, disposed: r.state.disposed };
     }
 
