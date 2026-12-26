@@ -203,7 +203,9 @@ class PhoneSessionController(private val store: SessionStore, private val send: 
         val event = SetCompletionEvent(fields[1], fields[2], fields[4].toInt(), fields[5].toInt(), 0,
             if (completionId == null) fields[11].toLong() else 0L, setId = fields.getOrNull(17).orEmpty(), attemptId = fields.getOrNull(18).orEmpty(),
             firstSideDurationMs = fields.getOrNull(19)?.toLongOrNull()?.takeIf { it in 0..86_400_000L }, completedAtMs = nowMs)
-        val outcome = store.receiveWatchCompletion(event, nowMs, completionId, fields[11].toLongOrNull()).getOrThrow()
+        val countedAt = WearSync.completionAge(fields)?.takeIf { it < nowMs }?.let { nowMs - it }
+            ?: fields[11].toLongOrNull()
+        val outcome = store.receiveWatchCompletion(event, nowMs, completionId, countedAt).getOrThrow()
         when (outcome) {
             WatchCompletionOutcome.AlreadyHandled,
             WatchCompletionOutcome.AddedToFinished,

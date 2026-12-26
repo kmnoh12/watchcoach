@@ -402,6 +402,20 @@ object WearSync {
         .let { fields -> if (measuredReps == null) fields else fields + List((20 - fields.size).coerceAtLeast(0)) { "" } + measuredReps }
         .joinToString("|")
 
+    // Keep the absolute timestamp for older phones. Only an unmeasured watch adds the elapsed age.
+    private const val COMPLETION_AGE_INDEX = 21
+    private const val COMPLETION_AGE_PREFIX = "ageMs:"
+
+    fun withCompletionAge(fields: MutableList<String>, watchNowMs: Long) {
+        val countedAt = fields[11].toLongOrNull()?.takeIf { it in 1..watchNowMs } ?: return
+        while (fields.size <= COMPLETION_AGE_INDEX) fields.add("")
+        fields[COMPLETION_AGE_INDEX] = COMPLETION_AGE_PREFIX + (watchNowMs - countedAt)
+    }
+
+    fun completionAge(fields: List<String>): Long? = fields.getOrNull(COMPLETION_AGE_INDEX)
+        ?.takeIf { it.startsWith(COMPLETION_AGE_PREFIX) }?.removePrefix(COMPLETION_AGE_PREFIX)
+        ?.toLongOrNull()?.takeIf { it >= 0L }
+
     fun setAck(sessionId: String, exerciseId: String, setIndex: Int, completionId: String, setId: String = "", attemptId: String = ""): String =
         listOf("1", sessionId, exerciseId, setIndex, completionId).let { if (setId.isBlank() && attemptId.isBlank()) it else it + listOf(setId, attemptId) }.joinToString("|")
 

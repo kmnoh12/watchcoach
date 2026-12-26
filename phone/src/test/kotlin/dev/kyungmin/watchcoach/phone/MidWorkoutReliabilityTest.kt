@@ -236,6 +236,34 @@ class MidWorkoutReliabilityTest {
         assertFalse("ending hangs", ending.isAlive); assertFalse(analysis.isAlive)
     }
 
+    @Test fun unmeasuredClockEightSecondsAhead() {
+        begin()
+        controller().receiveCompletion(counted(0, 9), 2_000).getOrThrow()
+        store.advanceAfterRest(3_000, skip = true).getOrThrow()
+        val fields = WearSync.parse(counted(1, 7)).toMutableList()
+        val countedAt = System.currentTimeMillis() - 1_000
+        finish()
+        val receivedAt = System.currentTimeMillis() + 10_000
+        fields[11] = (countedAt + 8_000).toString()
+        WearSync.withCompletionAge(fields, receivedAt + 8_000)
+        val sent = mutableListOf<Pair<String, String>>()
+        controller(sent).receiveCompletion(fields.joinToString("|"), receivedAt).getOrThrow()
+        assertEquals(WearSync.PATH_SET_ACK, sent.single().first)
+        assertEquals(7, record().plannedSets[1].performedReps)
+    }
+
+    @Test fun unmeasuredClockBehindDoesNotAdmitASetDoneAfterFinish() {
+        begin()
+        controller().receiveCompletion(counted(0, 9), 2_000).getOrThrow()
+        finish()
+        val receivedAt = System.currentTimeMillis() + 12_000
+        val fields = WearSync.parse(counted(1, 7)).toMutableList()
+        fields[11] = (receivedAt - 9_000).toString()
+        WearSync.withCompletionAge(fields, receivedAt - 8_000)
+        controller().receiveCompletion(fields.joinToString("|"), receivedAt).getOrThrow()
+        assertFalse(record().plannedSets[1].completed)
+    }
+
     /** The watch can go on for a moment after a finish it has not heard of; that is not part of the workout. */
     @Test fun aCountMadeAfterTheFinishIsNotAddedToTheRecord() {
         begin()

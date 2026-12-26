@@ -55,9 +55,28 @@ internal class PhoneClock(context: Context) {
     fun liveToPhone(payload: String): String {
         val fields = WearSync.parse(payload).toMutableList()
         if (fields.size < 13 || fields[0] != "2") return payload
-        fields[11].toLongOrNull()?.takeIf { it > 0 }?.let { fields[11] = (it - offsetMs()).toString() }
+        val sample = current()
+        fields[11].toLongOrNull()?.takeIf { it > 0 }?.let { fields[11] = (it - (sample?.offsetMs ?: 0L)).toString() }
+        if (sample == null && fields[9] == "SET_COMPLETE" && !fields.getOrNull(16).isNullOrBlank()) {
+            WearSync.withCompletionAge(fields, System.currentTimeMillis())
+        }
         fields[12].toLongOrNull()?.let { fields[12] = toPhone(it).toString() }
         return fields.joinToString("|")
+    }
+
+    /** The saved count is unchanged. A retry may have a clock sample now, or a longer delay since the last rep. */
+    fun completionForDelivery(payload: String): String {
+        val fields = WearSync.parse(payload)
+        if (WearSync.completionAge(fields) == null) return payload
+        val updated = fields.toMutableList()
+        val sample = current()
+        if (sample != null) {
+            updated[11] = (fields[11].toLong() - sample.offsetMs).toString()
+            updated.removeAt(updated.lastIndex)
+        } else {
+            WearSync.withCompletionAge(updated, System.currentTimeMillis())
+        }
+        return updated.joinToString("|")
     }
 
     /** True when it is time to ask again: often until there is a recent answer, rarely after, for the battery. */

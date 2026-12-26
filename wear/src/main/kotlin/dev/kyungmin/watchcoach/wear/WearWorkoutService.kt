@@ -885,7 +885,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         val payload = pendingCompletion.takeUnless { away.active } ?: if (report == null) return else null
         if (captureRecoveryError == null && payload != null) {
             // Completion is checkpointed before its first send. Retries reuse the same durable payload.
-            sendToPhone(WearSync.PATH_LIVE, payload, coalescible = false, deliveryKey = payload)
+            sendToPhone(WearSync.PATH_LIVE, PhoneClock(this).completionForDelivery(payload), coalescible = false, deliveryKey = payload)
         }
         if (!serviceDestroyed) handler.postDelayed(completionRetry, completionBackoff.next(paired))
     }
