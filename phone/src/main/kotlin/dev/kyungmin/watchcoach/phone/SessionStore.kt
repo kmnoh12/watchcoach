@@ -652,7 +652,8 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
     }
 
     /** A count the watch could only deliver after its workout was finished here; see [FinishedWorkoutStore.addLateCount]. */
-    fun addToFinished(event: SetCompletionEvent, countedAtMs: Long?): Boolean = FinishedWorkoutStore(context).addLateCount(event, countedAtMs)
+    fun addToFinished(event: SetCompletionEvent, countedAtMs: Long?, editOnly: Boolean = false): Boolean =
+        FinishedWorkoutStore(context).addLateCount(event, countedAtMs, editOnly)
 
     fun rememberCompletionReceipt(sessionId: String, completionId: String): Boolean = synchronized(lock) {
         prefs.edit().putString(KEY_RECEIPTS, receiptList(sessionId, completionId)).commit()

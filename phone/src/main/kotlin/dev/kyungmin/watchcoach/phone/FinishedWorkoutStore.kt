@@ -154,7 +154,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
      * ([SetRepSource.MANUAL]) also replaces a measured one; a measured one only fills a set that has none, and not when
      * the watch went on with it after the finish ([countedAtMs]). True when the record holds this count now.
      */
-    fun addLateCount(event: SetCompletionEvent, countedAtMs: Long?): Boolean = synchronized(lock) {
+    fun addLateCount(event: SetCompletionEvent, countedAtMs: Long?, editOnly: Boolean = false): Boolean = synchronized(lock) {
         val key = "session:${event.sessionId}"
         val record = prefs.getString(key, null)?.let(::JSONObject) ?: return@synchronized false
         val manual = event.repSource == SetRepSource.MANUAL
@@ -164,6 +164,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         val snapshot = decode(record)
         val set = snapshot.plannedSets.singleOrNull { it.setId == event.setId && it.attemptId == event.attemptId && it.exerciseId == event.exerciseId }
             ?.takeUnless(SetClock::isHold) ?: return@synchronized false
+        if (editOnly && !set.completed) return@synchronized false
         if (set.completed && set.performedReps == event.reps && set.repSource == event.repSource) return@synchronized true
         if (set.completed && set.performedReps != null && (!manual || set.repSource == SetRepSource.MANUAL)) return@synchronized false
         // A set done before the finish that the phone only hears of now moves the end of the workout to it.

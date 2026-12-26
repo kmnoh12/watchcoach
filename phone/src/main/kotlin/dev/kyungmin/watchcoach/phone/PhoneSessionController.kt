@@ -180,7 +180,8 @@ class PhoneSessionController(private val store: SessionStore, private val send: 
         val applied = store.applyManualSet(command, nowMs, duringRest = true).getOrThrow().let { result ->
             if (result.ack.status != ManualSetStatus.NO_SESSION || !store.isSessionClosed(command.sessionId) ||
                 !store.addToFinished(SetCompletionEvent(command.sessionId, command.exerciseId, command.setIndex, command.performedReps, 0, 0,
-                    SetRepSource.MANUAL, command.setId, command.attemptId, completedAtMs = nowMs), null)) result
+                    SetRepSource.MANUAL, command.setId, command.attemptId, completedAtMs = nowMs), null,
+                    editOnly = command.operation == ManualSetOperation.EDIT)) result
             else result.copy(ack = result.ack.copy(status = ManualSetStatus.APPLIED, currentRevision = 1, currentReps = command.performedReps))
         }
         send(WearSync.PATH_MANUAL_ACK, applied.ack.encode(android.os.SystemClock.elapsedRealtime(), nowMs))

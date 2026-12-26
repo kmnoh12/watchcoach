@@ -156,6 +156,29 @@ class MidWorkoutReliabilityTest {
         assertTrue(FinishedWorkoutStore(app).allEvidence().isEmpty()); assertTrue(WorkoutLogStore(app).load().isEmpty())
     }
 
+    @Test fun aLateEditCannotCompleteAnOpenSetOrOverwriteThePhonesManualCount() {
+        begin()
+        store.applyManualSet(typed(0, 8, 0, ManualSetOperation.COMPLETE), 2_000).getOrThrow()
+        finish()
+        fun deliver(command: ManualSetCommand) = controller().receiveManual(
+            WireCodec.encode(command.toEnvelope(1, 1)), 9_000).getOrThrow().ack.status
+        assertEquals(ManualSetStatus.NO_SESSION, deliver(typed(1, 6, 0)))
+        assertFalse(record().plannedSets[1].completed)
+        assertEquals(ManualSetStatus.NO_SESSION, deliver(typed(0, 12, 0)))
+        assertEquals(8, record().plannedSets[0].performedReps)
+        assertEquals(1, WorkoutLogStore(app).load().single().sets)
+    }
+
+    @Test fun aLateEditCanStillCorrectACompletedMeasuredSet() {
+        begin()
+        controller().receiveCompletion(counted(0, 9), 2_000).getOrThrow()
+        finish()
+        val edit = WireCodec.encode(typed(0, 8, 0).toEnvelope(1, 1))
+        assertEquals(ManualSetStatus.APPLIED, controller().receiveManual(edit, 9_000).getOrThrow().ack.status)
+        assertEquals(8, record().plannedSets[0].performedReps)
+        assertEquals(SetRepSource.MANUAL, record().plannedSets[0].repSource)
+    }
+
     @Test fun aCountTypedOnTheWatchBeforeTheFinishReachesTheRecordWhenItArrivesLate() {
         begin()
         controller().receiveCompletion(counted(0, 9), 2_000).getOrThrow()
