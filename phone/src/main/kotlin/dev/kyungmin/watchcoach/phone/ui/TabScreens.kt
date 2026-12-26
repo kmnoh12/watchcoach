@@ -539,6 +539,8 @@ private fun RecordCard(record: WorkoutRecord, selecting: Boolean, checked: Boole
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (selecting) RecordSelectionCircle(checked)
         val veryLarge = veryLargeText()
+        val stackVolume = veryLarge || (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.15f &&
+            !dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(androidx.compose.ui.platform.LocalContext.current))
         val volume: @Composable (Alignment.Horizontal) -> Unit = { side ->
             Column(horizontalAlignment = side, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(androidx.compose.ui.text.buildAnnotatedString {
@@ -556,12 +558,12 @@ private fun RecordCard(record: WorkoutRecord, selecting: Boolean, checked: Boole
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, record.title), color = KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp,
-                maxLines = if (veryLarge) 3 else 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                maxLines = if (stackVolume) 3 else longTextLines(), overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Text(countLabel(R.plurals.records_duration_sets, record.sets, record.minutes, record.sets), color = KColors.Soft, fontSize = 13.sp, maxLines = if (veryLarge) 3 else 2, style = RecordNumerals)
             // At the largest fonts the volume goes under the name, which then gets the row's width.
-            if (veryLarge) volume(Alignment.Start)
+            if (stackVolume) volume(Alignment.Start)
         }
-        if (!veryLarge) volume(Alignment.End)
+        if (!stackVolume) volume(Alignment.End)
         if (!selecting) Box(Modifier.size(30.dp, 40.dp).semantics { contentDescription = menuDescription }.pressable(onMenu),
             contentAlignment = Alignment.Center) { KIcon(KIcon.Dots, KColors.Muted, size = 20.dp) }
     }

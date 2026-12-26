@@ -93,7 +93,8 @@ class RoutineDetailActions(
 /** Larger system text needs taller rows, or the second line is cut. */
 private fun rowScale(fontScale: Float, korean: Boolean) =
     // Above 1.5 the name and the sets line both wrap; the longer languages need one line more.
-    if (fontScale > 1.5f) fontScale.coerceAtMost(2f) * if (korean) 1.1f else 1.25f else fontScale.coerceIn(1f, 1.35f)
+    if (!korean && fontScale > 1.15f) fontScale.coerceAtMost(2f) * 1.4f
+    else if (fontScale > 1.5f) fontScale.coerceAtMost(2f) * 1.1f else fontScale.coerceIn(1f, 1.35f)
 private val RowHeight = 66.dp
 private val RowStride = 74.dp
 /** Middle of the gap between two pictures, measured from the top of the lower row. */
@@ -341,10 +342,13 @@ private fun ExerciseRow(
     onMenu: () -> Unit,
     modifier: Modifier,
 ) {
+    val fontScale = LocalDensity.current.fontScale
+    val korean = dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(androidx.compose.ui.platform.LocalContext.current)
+    val veryLarge = fontScale > 1.5f || (!korean && fontScale > 1.15f)
     Row(
         modifier
             .fillMaxWidth()
-            .height(RowHeight * rowScale(LocalDensity.current.fontScale, dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(androidx.compose.ui.platform.LocalContext.current)))
+            .height(RowHeight * rowScale(fontScale, korean))
             .pressable(onOpen)
             // Large text gives up the inner margin so both lines under the name fit.
             .padding(horizontal = 4.dp, vertical = if (LocalDensity.current.fontScale > 1.15f) 0.dp else 4.dp),
@@ -357,9 +361,8 @@ private fun ExerciseRow(
         Column(Modifier.weight(1f)) {
             // A long name takes two tighter lines; they fit the fixed row height only up to a slightly enlarged system font.
             var wrapped by remember(row.name) { mutableStateOf(false) }
-            val veryLarge = veryLargeText()
             Text(row.name, color = KColors.White, fontSize = 15.sp, lineHeight = if (wrapped || veryLarge) 18.sp else androidx.compose.ui.unit.TextUnit.Unspecified, fontWeight = FontWeight.Medium,
-                maxLines = if (LocalDensity.current.fontScale > 1.15f && !veryLarge) 1 else 2, overflow = TextOverflow.Ellipsis, onTextLayout = { wrapped = it.lineCount > 1 })
+                maxLines = if (veryLarge && !korean) 3 else if (fontScale > 1.15f && !veryLarge) 1 else 2, overflow = TextOverflow.Ellipsis, onTextLayout = { wrapped = it.lineCount > 1 })
             if (!wrapped) Spacer(Modifier.height(2.dp))
             // At a large system font the taller row has room for two tight lines, so sets and reps are not lost.
             val twoTight = LocalDensity.current.fontScale > 1.15f && LocalDensity.current.fontScale <= 1.5f
@@ -386,7 +389,9 @@ private fun ExerciseRow(
             }
         }
         // Stacked at the largest fonts, so the name and the sets line get their width.
-        if (veryLargeText()) Column(horizontalAlignment = Alignment.CenterHorizontally) { buttons() } else buttons()
+        if (veryLarge) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) { buttons() }
+        } else buttons()
     }
 }
 
