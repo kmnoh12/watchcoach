@@ -385,7 +385,7 @@
    "srcHash": "e24ea9ef"
   },
   "lib_group_machine_front_pulldown": {
-   "text": "Maschinen-Frontzug",
+   "text": "Front-Latzug (Maschine)",
    "srcHash": "bfdf1747"
   },
   "lib_group_machine_high_row": {
@@ -1753,7 +1753,7 @@
    "srcHash": "3f21f799"
   },
   "rest_next_short": {
-   "text": "Nächster: %1$s · %2$s",
+   "text": "Danach: %1$s · %2$s",
    "srcHash": "81ba98bd"
   },
   "home_no_record": {
@@ -1821,23 +1821,23 @@
    "srcHash": "b04e246e"
   },
   "free_workout_morning": {
-   "text": "Morgentraining",
+   "text": "Morgen",
    "srcHash": "2fdd7365"
   },
   "free_workout_afternoon": {
-   "text": "Nachmittagstraining",
+   "text": "Nachmittag",
    "srcHash": "7575a29f"
   },
   "free_workout_evening": {
-   "text": "Abendtraining",
+   "text": "Abend",
    "srcHash": "8d3c5470"
   },
   "free_workout_night": {
-   "text": "Nachttraining",
+   "text": "Nacht",
    "srcHash": "da9e5304"
   },
   "free_workout_title": {
-   "text": "%1$s, %2$s",
+   "text": "Training: %1$s, %2$s",
    "srcHash": "89f43be1"
   },
   "library_my_exercises": {
@@ -3588,7 +3588,7 @@
    "srcHash": "d8687ab8"
   },
   "record_same_weight_pr": {
-   "text": "Meiste Wdh. bei Gewicht · vorher %1$s",
+   "text": "Meiste Wdh. bei diesem Gewicht · vorher %1$s",
    "srcHash": "b989dee7"
   },
   "record_1rm_change": {

@@ -405,7 +405,7 @@
    "srcHash": "14a0eb03"
   },
   "lib_group_barbell_squat_variations": {
-   "text": "Variações agachamento com barra",
+   "text": "Variações de agachamento (barra)",
    "srcHash": "be505a9e"
   },
   "lib_group_barbell_overhead_press": {
@@ -493,7 +493,7 @@
    "srcHash": "fd1dc870"
   },
   "lib_group_chest_press": {
-   "text": "Chest press",
+   "text": "Supino máquina",
    "srcHash": "42ef7fa0"
   },
   "lib_group_calf": {
@@ -993,9 +993,9 @@
    "srcHash": "03fab09f"
   },
   "watch_pr_reps_desc": {
-   "text": "Recorde de reps, %1$s %2$d, antes %3$d, %4$s",
+   "text": "Recorde de reps, %1$s %2$d reps, antes %3$d, %4$s",
    "srcHash": "939eccc8",
-   "one": "Recorde de rep, %1$s %2$d, antes %3$d, %4$s"
+   "one": "Recorde de reps, %1$s %2$d rep, antes %3$d, %4$s"
   },
   "watch_open_on_phone": {
    "text": "Ver no celular",
@@ -2656,7 +2656,7 @@
    "srcHash": "bb402443"
   },
   "rest_group_large_hint": {
-   "text": "Demais peito, costas, pernas (chest press, puxada)",
+   "text": "Demais peito, costas, pernas (supino máquina, puxada)",
    "srcHash": "82f3efa0"
   },
   "rest_group_small": {
@@ -4552,7 +4552,7 @@
    "srcHash": "2da52e43"
   },
   "analysis_rep_variation": {
-   "text": "Variação tempo por rep",
+   "text": "Variação de tempo/rep",
    "srcHash": "dac3b64d"
   },
   "analysis_late_speed": {

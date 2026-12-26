@@ -28,7 +28,7 @@
     <string name="action_view_details">Ver detalhes</string>
     <string name="analysis_avg_rep">Tempo médio por rep</string>
     <string name="analysis_late_speed">Ritmo no final</string>
-    <string name="analysis_rep_variation">Variação tempo por rep</string>
+    <string name="analysis_rep_variation">Variação de tempo/rep</string>
     <string name="app_name">WatchCoach</string>
     <string name="body_arms">Braços</string>
     <string name="body_back">Costas</string>
@@ -191,12 +191,12 @@
     <string name="lib_group_barbell_ez_curl">Rosca com barra e barra W</string>
     <string name="lib_group_barbell_overhead_press">Desenvolvimento com barra</string>
     <string name="lib_group_barbell_row">Remada com barra</string>
-    <string name="lib_group_barbell_squat_variations">Variações agachamento com barra</string>
+    <string name="lib_group_barbell_squat_variations">Variações de agachamento (barra)</string>
     <string name="lib_group_cable_curl">Rosca na polia</string>
     <string name="lib_group_cable_row">Remada na polia</string>
     <string name="lib_group_calf">Panturrilhas</string>
     <string name="lib_group_calf_raise">Elevação de panturrilha</string>
-    <string name="lib_group_chest_press">Chest press</string>
+    <string name="lib_group_chest_press">Supino máquina</string>
     <string name="lib_group_clean_snatch">Clean e arranco</string>
     <string name="lib_group_clean_snatch_swing">Clean, arranco e swing</string>
     <string name="lib_group_close_grip_press">Supino fechado</string>
@@ -503,7 +503,7 @@
     <string name="rest_group_heavy">Compostos com carga alta</string>
     <string name="rest_group_heavy_hint">Supino, cavalinho, agachamento, leg press etc.</string>
     <string name="rest_group_large">Músculos grandes</string>
-    <string name="rest_group_large_hint">Demais peito, costas, pernas (chest press, puxada)</string>
+    <string name="rest_group_large_hint">Demais peito, costas, pernas (supino máquina, puxada)</string>
     <string name="rest_group_small">Músculos pequenos</string>
     <string name="rest_group_small_hint">Braços, ombros, abdômen, panturrilhas etc.</string>
     <string name="rest_heavy">Descanso para séries pesadas</string>

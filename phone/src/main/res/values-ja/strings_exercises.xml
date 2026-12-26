@@ -85,7 +85,7 @@
     <string name="ex_name_floor_press_barbell">バーベルフロアプレス</string>
     <string name="ex_name_front_squat">フロントスクワット</string>
     <string name="ex_name_glute_bridge">グルートブリッジ</string>
-    <string name="ex_name_goblet_squat">KBゴブレットスクワット</string>
+    <string name="ex_name_goblet_squat">ケトルベルゴブレットスクワット</string>
     <string name="ex_name_good_morning">グッドモーニング</string>
     <string name="ex_name_guillotine_press">ギロチンプレス</string>
     <string name="ex_name_hack_squat">ハックスクワット</string>
@@ -110,7 +110,7 @@
     <string name="ex_name_incline_hammer_curl">インクラインハンマーカール</string>
     <string name="ex_name_incline_machine_bench_press_plate">マシンインクラインベンチ</string>
     <string name="ex_name_incline_machine_chest_press_pin">インクラインチェスト(ピン)</string>
-    <string name="ex_name_incline_machine_chest_press_plate">インクライン胸(プレート)</string>
+    <string name="ex_name_incline_machine_chest_press_plate">インクラインチェスト(プレート)</string>
     <string name="ex_name_incline_push_up">インクライン腕立て伏せ</string>
     <string name="ex_name_inverted_row">インバーテッドロー</string>
     <string name="ex_name_jm_press">JMプレス</string>
@@ -132,7 +132,7 @@
     <string name="ex_name_machine_dip">マシンディップス</string>
     <string name="ex_name_machine_fly">ペックデックフライ</string>
     <string name="ex_name_machine_front_pulldown_pin">フロントプルダウン(ピン)</string>
-    <string name="ex_name_machine_front_pulldown_plate">フロントプル(プレート)</string>
+    <string name="ex_name_machine_front_pulldown_plate">フロントプルダウン(プレート)</string>
     <string name="ex_name_machine_glute_kickback">マシングルートキックバック</string>
     <string name="ex_name_machine_lateral_raise">マシンサイドレイズ</string>
     <string name="ex_name_machine_pulldown_pin">マシンプルダウン(ピン)</string>
@@ -145,7 +145,7 @@
     <string name="ex_name_machine_shrug">マシンシュラッグ</string>
     <string name="ex_name_machine_tbar_row">マシンTバーロー</string>
     <string name="ex_name_machine_torso_rotation">トーソローテーション</string>
-    <string name="ex_name_machine_triceps_extension">マシントライセプス(ピン)</string>
+    <string name="ex_name_machine_triceps_extension">トライセプスエクステンション(ピン)</string>
     <string name="ex_name_mag_grip_lat_pulldown">マググリップラットプルダウン</string>
     <string name="ex_name_meadows_row">メドウズロー</string>
     <string name="ex_name_neutral_grip_pull_up">ニュートラルプルアップ</string>
@@ -174,7 +174,7 @@
     <string name="ex_name_reverse_wrist_curl">リバースリストカール</string>
     <string name="ex_name_rolling_triceps_extension">ローリングトライセプス</string>
     <string name="ex_name_romanian_deadlift_barbell">ルーマニアンデッドリフト</string>
-    <string name="ex_name_romanian_deadlift_dumbbell">ダンベルルーマニアンDL</string>
+    <string name="ex_name_romanian_deadlift_dumbbell">ダンベルルーマニアンデッドリフト</string>
     <string name="ex_name_rope_extension">ローププレスダウン</string>
     <string name="ex_name_rope_hammer_curl">ロープハンマーカール</string>
     <string name="ex_name_rope_lat_pulldown">ロープラットプルダウン</string>
@@ -197,7 +197,7 @@
     <string name="ex_name_single_arm_cable_reverse_fly">片手ケーブルリバースフライ</string>
     <string name="ex_name_single_arm_cable_seated_row">片手シーテッドケーブルロー</string>
     <string name="ex_name_single_arm_chest_supported_dumbbell_row">片手チェストサポートロー</string>
-    <string name="ex_name_single_arm_dumbbell_bench_press">ワンアームダンベルプレス</string>
+    <string name="ex_name_single_arm_dumbbell_bench_press">片手ダンベルベンチプレス</string>
     <string name="ex_name_single_arm_dumbbell_curl">ワンアームダンベルカール</string>
     <string name="ex_name_single_arm_dumbbell_kickback">ワンアームキックバック</string>
     <string name="ex_name_single_arm_dumbbell_lateral_raise">ワンアームサイドレイズ</string>
@@ -232,7 +232,7 @@
     <string name="ex_name_standing_calf_raise">スタンディングカーフレイズ</string>
     <string name="ex_name_standing_leg_curl">スタンディングレッグカール</string>
     <string name="ex_name_step_up">ステップアップ</string>
-    <string name="ex_name_stiff_leg_deadlift">スティッフレッグDL</string>
+    <string name="ex_name_stiff_leg_deadlift">スティッフレッグデッドリフト</string>
     <string name="ex_name_straight_arm_pulldown">ストレートアームプルダウン</string>
     <string name="ex_name_sumo_deadlift">スモウデッドリフト</string>
     <string name="ex_name_tate_press">テイトプレス</string>

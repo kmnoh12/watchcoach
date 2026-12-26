@@ -301,7 +301,7 @@
    "srcHash": "faa6465d"
   },
   "lib_group_dumbbell_bench_press": {
-   "text": "Press con mancuernas",
+   "text": "Press de banca con mancuernas",
    "srcHash": "bd789444"
   },
   "lib_group_dumbbell_shoulder_press": {
@@ -405,7 +405,7 @@
    "srcHash": "14a0eb03"
   },
   "lib_group_barbell_squat_variations": {
-   "text": "Variantes sentadilla con barra",
+   "text": "Sentadilla con barra (variantes)",
    "srcHash": "be505a9e"
   },
   "lib_group_barbell_overhead_press": {
@@ -681,7 +681,7 @@
    "srcHash": "3f21f799"
   },
   "watch_auto_count": {
-   "text": "Reps automáticas",
+   "text": "Conteo auto",
    "srcHash": "e7ba9eae"
   },
   "watch_target_reps_slash": {
@@ -993,9 +993,9 @@
    "srcHash": "03fab09f"
   },
   "watch_pr_reps_desc": {
-   "text": "Récord de reps, %1$s %2$d, antes %3$d, %4$s",
+   "text": "Récord de reps, %1$s %2$d reps, antes %3$d, %4$s",
    "srcHash": "939eccc8",
-   "one": "Récord de rep, %1$s %2$d, antes %3$d, %4$s"
+   "one": "Récord de reps, %1$s %2$d rep, antes %3$d, %4$s"
   },
   "watch_open_on_phone": {
    "text": "Ver en el móvil",
@@ -1548,7 +1548,7 @@
    "srcHash": "6695935f"
   },
   "notif_action_pause": {
-   "text": "Pausa",
+   "text": "Pausar",
    "srcHash": "4f51c0c8"
   },
   "notif_action_resume": {
@@ -3474,7 +3474,7 @@
    "srcHash": "c4ccc0e1"
   },
   "result_since_last": {
-   "text": "vs. la última",
+   "text": "vs. última vez",
    "srcHash": "790790a0"
   },
   "result_same_as_last": {
@@ -3704,7 +3704,7 @@
    "srcHash": "bec274c9"
   },
   "record_delete_all_notice": {
-   "text": "Se borrarán todos (%1$d). ",
+   "text": "Se borrarán todos los registros (%1$d). ",
    "srcHash": "eb161d59"
   },
   "record_delete_some_done": {
@@ -4552,7 +4552,7 @@
    "srcHash": "2da52e43"
   },
   "analysis_rep_variation": {
-   "text": "Variación tiempo por rep",
+   "text": "Variación de tiempo/rep",
    "srcHash": "dac3b64d"
   },
   "analysis_late_speed": {

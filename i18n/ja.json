@@ -673,7 +673,7 @@
    "srcHash": "4f51c0c8"
   },
   "watch_set_number": {
-   "text": "%1$dセット",
+   "text": "%1$dセット目",
    "srcHash": "c6f3b535"
   },
   "watch_manual_entry": {
@@ -837,7 +837,7 @@
    "srcHash": "27dd5330"
   },
   "watch_just_finished_set": {
-   "text": "今の%1$dセット",
+   "text": "今の%1$dセット目",
    "srcHash": "508dded9"
   },
   "watch_just_finished_set_generic": {
@@ -845,7 +845,7 @@
    "srcHash": "9aaa30ff"
   },
   "watch_next_set": {
-   "text": "次は%1$dセット",
+   "text": "次は%1$dセット目",
    "srcHash": "7df9e3c2"
   },
   "watch_check_reps": {
@@ -885,7 +885,7 @@
    "srcHash": "7c25e50d"
   },
   "watch_manual_dialog_title": {
-   "text": "%1$dセット · 目標%2$d回",
+   "text": "%1$dセット目 · 目標%2$d回",
    "srcHash": "4e09d66a"
   },
   "watch_enter_actual_reps": {
@@ -925,7 +925,7 @@
    "srcHash": "1b6b5c15"
   },
   "watch_edit_set_sub": {
-   "text": "%1$dセットを編集",
+   "text": "%1$dセット目を編集",
    "srcHash": "436e0f58"
   },
   "watch_unit_reps_short": {
@@ -961,11 +961,11 @@
    "srcHash": "bb6c2590"
   },
   "watch_set_done_with_ex": {
-   "text": "%1$s · %2$dセット完了",
+   "text": "%1$s · %2$dセット目完了",
    "srcHash": "459e0b05"
   },
   "watch_set_done_title": {
-   "text": "%1$dセット完了",
+   "text": "%1$dセット目完了",
    "srcHash": "c3fd56d2"
   },
   "watch_previous": {
@@ -1141,7 +1141,7 @@
    "srcHash": "5a627a3b"
   },
   "watch_probe_exit_self": {
-   "text": "アプリが自分で終了",
+   "text": "アプリが自ら終了",
    "srcHash": "a4ba3289"
   },
   "watch_probe_exit_signaled": {
@@ -1173,7 +1173,7 @@
    "srcHash": "5336e811"
   },
   "watch_probe_exit_resource": {
-   "text": "リソース使いすぎ",
+   "text": "リソース過剰使用",
    "srcHash": "e9598992"
   },
   "watch_probe_exit_user": {
@@ -1241,7 +1241,7 @@
    "srcHash": "32d16a29"
   },
   "ota_nothing_to_install": {
-   "text": "インストールする新版はありません",
+   "text": "インストールする新しいバージョンはありません",
    "srcHash": "9f199615"
   },
   "ota_device_phone": {
@@ -1481,7 +1481,7 @@
    "srcHash": "515c4884"
   },
   "ota_err_cancelled_or_failed": {
-   "text": "インストールが取消か失敗しました",
+   "text": "インストールが中止または失敗しました",
    "srcHash": "c64afa74"
   },
   "ota_err_wrong_device_url": {
@@ -1501,7 +1501,7 @@
    "srcHash": "8736a7ba"
   },
   "ota_err_wrong_app_version": {
-   "text": "アプリの種類・版が合いません",
+   "text": "アプリの種類・バージョンが合いません",
    "srcHash": "65469f8c"
   },
   "ota_err_save_failed": {
@@ -1585,7 +1585,7 @@
    "srcHash": "e7a47d27"
   },
   "notif_next_set": {
-   "text": "次 %1$s%2$dセット %3$s",
+   "text": "次 %1$s%2$dセット目 %3$s",
    "srcHash": "7dad6419"
   },
   "notif_rest_end_finishes": {
@@ -1725,7 +1725,7 @@
    "srcHash": "b0348ae3"
   },
   "home_running_at": {
-   "text": "%1$s · %2$dセット · %3$d/%4$d種目",
+   "text": "%1$s · %2$dセット目 · %3$d/%4$d種目",
    "srcHash": "0d65b29c"
   },
   "col_previous": {
@@ -2149,7 +2149,7 @@
    "srcHash": "d58d69db"
   },
   "set_number_label": {
-   "text": "%1$sセット",
+   "text": "%1$sセット目",
    "srcHash": "c5144b4c"
   },
   "rest_strip_vertical": {
@@ -2357,7 +2357,7 @@
    "srcHash": "c0128255"
   },
   "cd_stop_action": {
-   "text": "停止",
+   "text": "一時停止",
    "srcHash": "7a39039c"
   },
   "prep_panel_title": {
@@ -2485,7 +2485,7 @@
    "srcHash": "c60cb982"
   },
   "summary_set_line": {
-   "text": "%1$dセット · %2$s%3$s",
+   "text": "%1$dセット目 · %2$s%3$s",
    "srcHash": "a2c55fff"
   },
   "summary_warmup_prefix": {
@@ -2541,7 +2541,7 @@
    "srcHash": "5b9984b5"
   },
   "manual_count_hint_unilateral": {
-   "text": "やらなかった側は0を入力。",
+   "text": "行わなかった側は0を入力。",
    "srcHash": "fce01c7c"
   },
   "manual_count_hint_zero": {
@@ -2549,7 +2549,7 @@
    "srcHash": "9a5f75a8"
   },
   "manual_count_set_target": {
-   "text": "%1$dセット%2$s · 目標%3$d回",
+   "text": "%1$dセット目%2$s · 目標%3$d回",
    "srcHash": "030bd917"
   },
   "manual_count_placeholder": {
@@ -2689,7 +2689,7 @@
    "srcHash": "e232f198"
   },
   "rest_reason_near_failure": {
-   "text": "直前のセットは限界に近かったです",
+   "text": "直前のセットは限界に近い強度でした",
    "srcHash": "7b419664"
   },
   "workout_stop_calibration_first": {
@@ -3693,11 +3693,11 @@
    "srcHash": "efb3ad24"
   },
   "record_section_set": {
-   "text": "%1$s · %2$dセット",
+   "text": "%1$s · %2$dセット目",
    "srcHash": "947af3d5"
   },
   "record_set_with_type": {
-   "text": "%1$dセット (%2$s)",
+   "text": "%1$dセット目 (%2$s)",
    "srcHash": "52a44e27"
   },
   "record_weight_missing": {

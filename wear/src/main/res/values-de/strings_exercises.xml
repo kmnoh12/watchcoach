@@ -54,7 +54,7 @@
     <string name="ex_name_dead_bug">Dead Bug</string>
     <string name="ex_name_decline_barbell_bench_press">Negativ-Bankdrücken (LH)</string>
     <string name="ex_name_decline_dumbbell_bench_press">Negativ-Bankdrücken (KH)</string>
-    <string name="ex_name_decline_machine_bench_press_plate">Negativ-Bank Gerät (Plate)</string>
+    <string name="ex_name_decline_machine_bench_press_plate">Negativ-Bankdrücken (Plate-Loaded)</string>
     <string name="ex_name_decline_machine_chest_press">Negativ-Brustpresse (Gerät)</string>
     <string name="ex_name_decline_push_up">Liegestütze mit erhöhten Füßen</string>
     <string name="ex_name_decline_sit_up">Negative Sit-ups</string>
@@ -108,9 +108,9 @@
     <string name="ex_name_incline_dumbbell_fly">Schrägbank-Fliegende (KH)</string>
     <string name="ex_name_incline_dumbbell_rear_delt_fly">Reverse Flys (Schrägbank)</string>
     <string name="ex_name_incline_hammer_curl">Schrägbank-Hammercurls</string>
-    <string name="ex_name_incline_machine_bench_press_plate">Schrägbankdr. Gerät (Plate)</string>
+    <string name="ex_name_incline_machine_bench_press_plate">Schrägbankdrücken (Plate-Loaded)</string>
     <string name="ex_name_incline_machine_chest_press_pin">Schräg-Brustpr. (Steckgew.)</string>
-    <string name="ex_name_incline_machine_chest_press_plate">Schräg-Brustpresse (Plate)</string>
+    <string name="ex_name_incline_machine_chest_press_plate">Schräg-Brustpresse (Plate-Loaded)</string>
     <string name="ex_name_incline_push_up">Liegestütze mit erhöhten Händen</string>
     <string name="ex_name_inverted_row">Körpergewichtsrudern</string>
     <string name="ex_name_jm_press">JM Press</string>
@@ -124,7 +124,7 @@
     <string name="ex_name_leg_extension">Beinstrecker</string>
     <string name="ex_name_leg_press">Beinpresse</string>
     <string name="ex_name_leg_press_calf_raise">Wadenheben an der Beinpresse</string>
-    <string name="ex_name_leg_press_horizontal">Horizontale Beinpresse (Pin)</string>
+    <string name="ex_name_leg_press_horizontal">Beinpresse horizontal (Steckgew.)</string>
     <string name="ex_name_lying_leg_curl">Beinbeugen liegend</string>
     <string name="ex_name_lying_leg_raise">Beinheben liegend</string>
     <string name="ex_name_lying_tbar_row">T-Bar-Rudern (Brustauflage)</string>
@@ -141,7 +141,7 @@
     <string name="ex_name_machine_reverse_fly">Reverse Butterfly (Gerät)</string>
     <string name="ex_name_machine_row_plate">Rudern sitz. (Plate-Loaded)</string>
     <string name="ex_name_machine_shoulder_press">Schulterpresse (Steckgew.)</string>
-    <string name="ex_name_machine_shoulder_press_plate">Schulterpresse (Plate)</string>
+    <string name="ex_name_machine_shoulder_press_plate">Schulterpresse (Plate-Loaded)</string>
     <string name="ex_name_machine_shrug">Shrugs am Gerät</string>
     <string name="ex_name_machine_tbar_row">T-Bar-Rudern am Gerät</string>
     <string name="ex_name_machine_torso_rotation">Rumpfrotation am Gerät</string>
@@ -219,12 +219,12 @@
     <string name="ex_name_skullcrusher_barbell">Stirndrücken (Langhantel)</string>
     <string name="ex_name_skullcrusher_dumbbell">Stirndrücken (Kurzhanteln)</string>
     <string name="ex_name_smith_close_grip_bench_press">Enges Bankdrücken (Multipr.)</string>
-    <string name="ex_name_smith_decline_close_grip_bench_press">Enges Negativ-BD (Multipr.)</string>
+    <string name="ex_name_smith_decline_close_grip_bench_press">Enges Negativ-Bankdr. (Multipr.)</string>
     <string name="ex_name_smith_flat_bench_press">Bankdrücken (Multipresse)</string>
     <string name="ex_name_smith_incline_bench_press">Schrägbankdrücken (Multipr.)</string>
     <string name="ex_name_smith_jm_press">JM Press an der Multipresse</string>
-    <string name="ex_name_smith_seated_shoulder_press">Schulterdr. sitz. (Multipr.)</string>
-    <string name="ex_name_smith_shoulder_press">Schulterdr. steh. (Multipr.)</string>
+    <string name="ex_name_smith_seated_shoulder_press">Schulterdrücken sitz. (Multipr.)</string>
+    <string name="ex_name_smith_shoulder_press">Schulterdrücken steh. (Multipr.)</string>
     <string name="ex_name_smith_squat">Kniebeuge an der Multipresse</string>
     <string name="ex_name_snatch">Reißen (Snatch)</string>
     <string name="ex_name_spider_curl">Spider Curls</string>
