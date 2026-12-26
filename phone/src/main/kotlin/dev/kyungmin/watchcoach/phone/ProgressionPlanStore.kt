@@ -51,9 +51,9 @@ internal class ProgressionPlanStore(private val context: Context) {
                 return@forEachIndexed
             }
             val signature = layout(item)
-            val source = ownHistory
-                .maxWithOrNull(compareBy<ExerciseLog> { it.epochDay }.thenBy { it.startedAtMs }
-                    .thenBy { it.sessionId.orEmpty() }.thenBy { it.exerciseIndex }.thenBy { it.routineId.orEmpty() })
+            val engine = ProgressionEngine()
+            val planKey = ProgressionKey(routine.id, item.exercise.id, index, item.exercise.equipment)
+            val source = engine.sessions(planKey, ownHistory).firstOrNull()
             // Include corrected evidence so a late manual correction is recalculated once.
             val sessionSource = source?.let { "${it.sessionId}:${it.epochDay}:${it.startedAtMs}" }.orEmpty()
             val evidenceToken = source?.let { ExerciseHistoryCodec.encode(listOf(it)) }.orEmpty()
@@ -70,16 +70,16 @@ internal class ProgressionPlanStore(private val context: Context) {
                 val editedReps = previous != null && previous.getInt("reps") != set.targetReps
                 val upper = if (editedReps) maxOf(ProgressionDefaults.upper(item.exercise.pattern) ?: 10, set.targetReps)
                     else oldUpper?.optInt(savedIndices[i])?.takeIf { it > 0 } ?: maxOf(ProgressionDefaults.upper(item.exercise.pattern) ?: 10, set.targetReps)
-                ProgressionSetTarget("${set.setId}:${set.setType}:${set.gripType}", set.weightKg, set.targetReps, set.setType == SetType.WARMUP, upper)
+                ProgressionSetTarget(set.positionKey(), set.weightKg, set.targetReps, set.setType == SetType.WARMUP, upper)
             }
-            val plan = ProgressionPlan(ProgressionKey(routine.id, item.exercise.id, index, item.exercise.equipment), sets, item.exercise.pattern, load(item))
+            val plan = ProgressionPlan(planKey, sets, item.exercise.pattern, load(item))
             val increment = ProgressionIncrementStore(context).candidate(item.exercise.id, item.exercise.equipment,
                 ownHistory.flatMap { it.sets }.mapNotNull { it.weightKg }).getOrThrow()
             // ENGINE_RULES changes whenever engine rules change, so targets saved by an older rule are recomputed once.
             val token = "$ENGINE_RULES/$evidenceToken/${settings.speed.name}/${increment.kg}/${increment.needsConfirmation}/${increment.observedSteps}/${increment.confirmed}"
             val output = if (repaired != null || !settings.enabled ||
                 (sameLayout && saved?.optString("source") == token)
-            ) null else ProgressionEngine().nextTargets(plan, ownHistory, settings, increment)
+            ) null else engine.nextTargets(plan, ownHistory, settings, increment)
             val manual = sets.mapIndexed { i, target ->
                 val old = oldTargets?.optJSONObject(savedIndices[i])
                 val edited = old != null && (target.weightKg != old.nullableDouble("weight") || target.targetReps != old.getInt("reps"))
@@ -121,7 +121,7 @@ internal class ProgressionPlanStore(private val context: Context) {
                     it.optString("layout") == layout(item) }
             item.sets.mapIndexed { i, set -> JSONObject().put("exerciseIndex", index).put("setIndex", i)
                 .put("sessionSetId", sessionSets[offset++]).put("bodyWeight", bodyWeight ?: JSONObject.NULL)
-                .put("position", "${set.setId}:${set.setType}:${set.gripType}")
+                .put("position", set.positionKey())
                 .put("upper", saved?.optJSONArray("upper")?.optInt(i)?.takeIf { it > 0 }
                     ?: maxOf(ProgressionDefaults.upper(item.exercise.pattern) ?: 10, set.targetReps)) }
         }
@@ -212,7 +212,7 @@ internal class ProgressionPlanStore(private val context: Context) {
     }
 
     private fun layout(item: RoutineExercise): String =
-        item.sets.joinToString("|") { "${it.setId}:${it.setType}:${it.gripType}" }
+        item.sets.joinToString("|") { it.positionKey() }
 
     private fun repairedSets(item: RoutineExercise, history: List<ExerciseLog>): MutableList<PlannedSet> {
         val fresh = ExerciseDefaults.newExercise(item.exercise, UserProfileStore(context).deviceProfile()?.profile, history)
@@ -231,10 +231,13 @@ internal class ProgressionPlanStore(private val context: Context) {
          * 5: a plan the latest record cannot explain (sets added that day) is rebuilt from that record (#41).
          * 6: a weight raise moves one set first, with reps estimated from the old load.
          * 7: rebuild from actual working sets, including missed top sets, independently of warmups.
+         * 8: retry a missed top set still in the routine after a one-off change in set count.
          */
-        private const val ENGINE_RULES = "rules7"
+        private const val ENGINE_RULES = "rules8"
     }
 }
+
+internal fun PlannedSet.positionKey() = "$setId:$setType:$gripType"
 
 internal fun progressionLoad(id: String, name: String, pattern: String, equipment: String, weights: List<Double?>): ProgressionLoad = when {
     pattern in setOf("plank", "time", "duration") -> ProgressionLoad.TIME

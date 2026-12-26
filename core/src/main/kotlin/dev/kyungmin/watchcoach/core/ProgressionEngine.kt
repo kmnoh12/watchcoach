@@ -8,6 +8,15 @@ sealed interface ProgressionDecision {
 }
 
 class ProgressionEngine {
+    /** One confirmation per session. For repeated exercises prefer the same slot, as in lastDone. */
+    fun sessions(key: ProgressionKey, history: List<ExerciseLog>): List<ExerciseLog> =
+        history.filter { it.exerciseId == key.exerciseId && it.equipment == key.equipment }
+            .sortedWith(compareByDescending<ExerciseLog> { it.epochDay }.thenByDescending { it.startedAtMs }
+                .thenByDescending { it.sessionId.orEmpty() }
+                .thenByDescending { it.routineId == key.routineId && it.exerciseIndex == key.exerciseIndex }
+                .thenByDescending { it.exerciseIndex }.thenByDescending { it.routineId.orEmpty() })
+            .distinctBy { it.sessionId ?: "legacy:${it.epochDay}:${it.startedAtMs}" }
+
     /** Pure: only confirmed historical sets drive a next plan. Never mutates its input or lowers a load. */
     fun nextTargets(
         plan: ProgressionPlan, history: List<ExerciseLog>,
@@ -15,15 +24,24 @@ class ProgressionEngine {
     ): List<ProgressionSetTarget>? {
         if (!settings.enabled || plan.load == ProgressionLoad.TIME) return null
         val defaultUpper = ProgressionDefaults.upper(plan.pattern) ?: return null
-        val sessions = history.filter {
-            it.exerciseId == plan.key.exerciseId && it.equipment == plan.key.equipment
-        }.sortedWith(compareByDescending<ExerciseLog> { it.epochDay }.thenByDescending { it.startedAtMs }
-            .thenByDescending { it.sessionId.orEmpty() }.thenByDescending { it.exerciseIndex }
-            .thenByDescending { it.routineId.orEmpty() })
-            .distinctBy { it.sessionId ?: "legacy:${it.epochDay}:${it.startedAtMs}" }
+        val sessions = sessions(plan.key, history)
         val work = plan.sets.filterNot { it.isWarmup }
         if (work.isEmpty()) return null
         val positions = work.indices.associateBy { work[it].positionKey.substringBefore(':') }
+        val latestWork = sessions.firstOrNull()?.sets?.filterNot { it.isWarmup } ?: return null
+        if (latestWork.size != work.size) {
+            // A one-off set can change the count. Only retry a missed top set that still exists
+            // in the routine, and only transfer results to its original slots.
+            val missed = missedTopSets(latestWork, plan.load)
+            val byPosition = latestWork.filter { it.positionKey.isNotEmpty() }.associateBy { it.positionKey }
+            if (missed.none { row -> row.positionKey.isNotEmpty() && work.any { it.positionKey == row.positionKey } }) return null
+            return plan.sets.map { target ->
+                val row = byPosition[target.positionKey]
+                if (target.isWarmup || row == null || !row.completed || !row.repsEntered ||
+                    !row.progressionEligible || row.reps <= 0
+                ) target else target.copy(weightKg = row.weightKg, targetReps = row.reps + if (row in missed) 1 else 0)
+            }
+        }
         fun align(log: ExerciseLog): ExerciseLog? {
             val rows = log.sets.filterNot { it.isWarmup }
             if (rows.size != work.size) return null
@@ -69,15 +87,12 @@ class ProgressionEngine {
         }.toMutableList()
         val groups = targets.indices.groupBy { targets[it].weightKg }
             .entries.sortedByDescending { if (plan.load == ProgressionLoad.ASSISTANCE) -(it.key ?: 0.0) else it.key ?: 0.0 }
-        fun confirmed(row: LoggedSet) = row.completed && row.repsEntered && row.progressionEligible &&
-            row.reps > 0 && row.targetReps != null
         // Rebuild each missed top set from the reps actually done. Keep every other set at its last performance.
-        val missed = groups.first().value.filter { i ->
-            val row = latest.sets[i]
-            confirmed(row) && row.reps < row.targetReps!!
-        }
+        val missed = missedTopSets(latest.sets, plan.load)
         if (missed.isNotEmpty()) {
-            missed.forEach { i -> targets[i] = targets[i].copy(targetReps = latest.sets[i].reps + 1) }
+            latest.sets.forEachIndexed { i, row ->
+                if (row in missed) targets[i] = targets[i].copy(targetReps = row.reps + 1)
+            }
             return targets
         }
         // An unfinished or uncertain set cannot confirm a progression or count as a miss.
@@ -140,6 +155,15 @@ class ProgressionEngine {
             return targets
         }
         return targets
+    }
+
+    private fun confirmed(row: LoggedSet) = row.completed && row.repsEntered && row.progressionEligible &&
+        row.reps > 0 && row.targetReps != null
+
+    private fun missedTopSets(rows: List<LoggedSet>, load: ProgressionLoad): List<LoggedSet> {
+        val performed = rows.filter { it.completed && it.repsEntered && it.reps > 0 }
+        val top = AssistedExercise.bestWeight(load == ProgressionLoad.ASSISTANCE, performed.map { it.weightKg })
+        return performed.filter { it.weightKg == top && confirmed(it) && it.reps < it.targetReps!! }
     }
 
     @Deprecated("Use nextTargets with exercise-scoped confirmed history")

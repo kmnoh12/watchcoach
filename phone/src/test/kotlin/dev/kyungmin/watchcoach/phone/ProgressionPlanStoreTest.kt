@@ -26,7 +26,8 @@ class ProgressionPlanStoreTest {
         plannedSets = routine.exercises.flatMapIndexed { ei, item -> item.sets.mapIndexed { si, set ->
             PlannedSetSnapshot(ei, item.exercise.id, si, set.targetReps, set.weightKg, true,
                 setType = set.setType.name, performedReps = set.targetReps, repSource = SetRepSource.MANUAL,
-                equipment = item.exercise.equipment, pattern = item.exercise.pattern, setId = "$id-$si", attemptId = "a")
+                equipment = item.exercise.equipment, pattern = item.exercise.pattern,
+                setId = if (ei == 0) "$id-$si" else "$id-$ei-$si", attemptId = "a")
         } }, performedReps = emptyMap(), phase = WorkoutPhase.WORKING, restEndAtMs = 0, pausedRestRemainingMs = 0,
         paused = false, startedAtMs = start, pausedSinceMs = 0, totalPausedMs = 0, lastSequence = 0,
         lastCompletedSetKey = null, captureStates = emptyMap())
@@ -378,5 +379,50 @@ class ProgressionPlanStoreTest {
         store.prefill(r).getOrThrow()
         assertEquals(listOf(40.0, 40.0, 50.0, 60.0), r.exercises[0].sets.map { it.weightKg })
         assertEquals(listOf(12, 12, 10, 9), r.exercises[0].sets.map { it.targetReps })
+    }
+
+    @Test fun aDropAddedForOneDayDoesNotHideTheMissedTopSetInTheSavedRoutine() {
+        val r = routine()
+        val rows = r.exercises.single().sets
+        rows.add(1, PlannedSet(60.0, 10, setId = "lighter"))
+        rows.last().targetReps = 10
+        val store = ProgressionPlanStore(context)
+        store.prefill(r).getOrThrow()
+        val start = completed(r, "day")
+        store.register("day", r, start.plannedSets.map { it.setId }).getOrThrow()
+        val day = start.copy(plannedSets = start.plannedSets.mapIndexed { i, set ->
+            set.copy(performedReps = listOf(15, 9, 6)[i])
+        }.map { if (it.setIndex == 2) it.copy(setIndex = 3) else it } +
+            start.plannedSets.last().copy(setId = "extra", setIndex = 2, weightKg = 40.0,
+            targetReps = 12, performedReps = 12, setType = "DROP"))
+        ExerciseHistoryStore(context).addAll(store.logs(day, 1))
+        repeat(2) { store.prefill(r).getOrThrow() }
+        val preview = ActiveWorkoutUiPresenter.buildWorkoutModel(
+            context, MainActivity.ActiveWorkout(routine = r, exerciseIndex = 0), false, 0, 0, 0,
+            ExerciseHistoryStore(context).loadForCarry(), null, null, null,
+        )
+        assertEquals(listOf(15, 9, 7), preview.exercises.single().sets.map { it.reps })
+        assertEquals(listOf("20×15", "60×9", "70×6"), preview.exercises.single().sets.map { it.previous })
+    }
+
+    @Test fun repeatedExerciseUsesItsOwnPositionForTheRetryAndThePreviousSet() {
+        val r = routine()
+        r.exercises.add(routine().exercises.single().let { item ->
+            item.copy(sets = item.sets.map { it.copy(setId = "second-${it.setId}") }.toMutableList())
+        })
+        val store = ProgressionPlanStore(context)
+        store.prefill(r).getOrThrow()
+        val session = completed(r, "day")
+        val snapshot = session.copy(plannedSets = session.plannedSets.mapIndexed { i, row ->
+            row.copy(performedReps = listOf(15, 6, 15, 4)[i])
+        })
+        store.register("day", r, snapshot.plannedSets.map { it.setId }).getOrThrow()
+        val history = ExerciseHistoryStore(context)
+        history.addAll(store.logs(snapshot, 1))
+        repeat(2) { store.prefill(r).getOrThrow() }
+        assertEquals(listOf(6, 4), r.exercises.indices.map { index ->
+            history.loadForCarry().lastDone("bench", r.id, index, "바벨")!!.sets.last().reps
+        })
+        assertEquals(listOf(7, 5), r.exercises.map { it.sets.last().targetReps })
     }
 }

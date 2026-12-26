@@ -364,4 +364,17 @@ class ProgressionTargetsTest {
         assertNull(EstimatedOneRepMax.epley(70.0, 11))
         assertEquals(40.0, EstimatedOneRepMax.epley(30.0, 10))
     }
+
+    @Test fun countChangesRetryOnlyIdentifiableTopSetsAndNeverMoveAnExtraSetIntoTheRoutine() {
+        val p = plan(40.0 to 8, 50.0 to 10)
+        val day = log(p, reps = listOf(9, 6))
+        val extra = LoggedSet(30.0, 12, 12)
+        val withDrop = day.copy(sets = day.sets + extra)
+        val added = p.copy(sets = listOf(p.sets.first(), ProgressionSetTarget("extra", 45.0, 8), p.sets.last()))
+        assertEquals(listOf(9, 8, 7), next(added, day)!!.map { it.targetReps })
+        assertEquals(listOf(9, 7), next(p, withDrop)!!.map { it.targetReps })
+        assertNull(next(p, withDrop.copy(sets = withDrop.sets.map { it.copy(positionKey = "") })))
+        assertNull(next(p.copy(sets = p.sets.take(1)), day))
+        assertNull(next(p, withDrop.copy(sets = day.sets + extra.copy(weightKg = 55.0))))
+    }
 }
