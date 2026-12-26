@@ -42,6 +42,7 @@ android {
         targetSdk = 35
         versionCode = 80
         versionName = "0.2.44"
+        buildConfigField("boolean", "STORE_BUILD", storeBuild.toString())
         buildConfigField(
             "String",
             "UPDATE_MANIFEST_URL",

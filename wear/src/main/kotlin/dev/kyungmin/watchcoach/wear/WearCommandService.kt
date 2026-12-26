@@ -166,7 +166,7 @@ class WearCommandService : WearableListenerService() {
             return
         }
         if (path == WearSync.PATH_PROBE_START || path == WearSync.PATH_PROBE_STOP) {
-            handleProbe(start = path == WearSync.PATH_PROBE_START)
+            if (!BuildConfig.STORE_BUILD) handleProbe(start = path == WearSync.PATH_PROBE_START)
             return
         }
         if (path == WearSync.PATH_HEARTBEAT) {

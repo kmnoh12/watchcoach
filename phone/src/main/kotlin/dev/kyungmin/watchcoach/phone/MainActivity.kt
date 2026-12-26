@@ -1208,7 +1208,7 @@ class MainActivity : ComponentActivity() {
                     ?.takeIf { ActiveWorkoutUiPresenter.hasPersonalProfile(this, id) }
                     ?.let { confirmDeletePersonalProfile(it.id, it.name) }
             },
-            openSensorView = ::showSensorView,
+            openSensorView = if (BuildConfig.STORE_BUILD) null else ::showSensorView,
             openCaptureReview = { startActivity(Intent(this, CalibrationResultActivity::class.java)) },
             select = { id ->
                 if (calibrationSessionId == null && id in ui.selectableIds) {
