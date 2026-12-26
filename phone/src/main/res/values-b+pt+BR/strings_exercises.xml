@@ -68,7 +68,7 @@
     <string name="ex_name_dumbbell_goblet_squat">Goblet squat com halter</string>
     <string name="ex_name_dumbbell_lateral_raise">Elevação lateral (halteres)</string>
     <string name="ex_name_dumbbell_pullover">Pullover com halter</string>
-    <string name="ex_name_dumbbell_rear_delt_fly">Crucifixo inv. em pé halter</string>
+    <string name="ex_name_dumbbell_rear_delt_fly">Crucifixo inverso em pé (halter)</string>
     <string name="ex_name_dumbbell_reverse_curl">Rosca inversa com halteres</string>
     <string name="ex_name_dumbbell_seated_kickback">Tríceps coice sentado halter</string>
     <string name="ex_name_dumbbell_shoulder_press">Desenvolvimento com halteres</string>
@@ -105,11 +105,11 @@
     <string name="ex_name_incline_bench">Supino inclinado com barra</string>
     <string name="ex_name_incline_curl">Rosca inclinada com halteres</string>
     <string name="ex_name_incline_dumbbell_bench_press">Supino inclinado (halteres)</string>
-    <string name="ex_name_incline_dumbbell_fly">Crucifixo incl. com halteres</string>
-    <string name="ex_name_incline_dumbbell_rear_delt_fly">Crucifixo inv. incl. halter</string>
+    <string name="ex_name_incline_dumbbell_fly">Crucifixo inclinado (halteres)</string>
+    <string name="ex_name_incline_dumbbell_rear_delt_fly">Crucifixo inverso banco inclinado</string>
     <string name="ex_name_incline_hammer_curl">Rosca martelo inclinada</string>
     <string name="ex_name_incline_machine_bench_press_plate">Supino inclinado (discos)</string>
-    <string name="ex_name_incline_machine_chest_press_pin">Supino incl. máq. (placas)</string>
+    <string name="ex_name_incline_machine_chest_press_pin">Supino inclinado máq. (placas)</string>
     <string name="ex_name_incline_machine_chest_press_plate">Supino inclinado articulado</string>
     <string name="ex_name_incline_push_up">Flexão inclinada</string>
     <string name="ex_name_inverted_row">Remada invertida</string>
@@ -184,7 +184,7 @@
     <string name="ex_name_seated_barbell_overhead_press">Desenv. sentado com barra</string>
     <string name="ex_name_seated_cable_row_close">Remada baixa pegada aberta</string>
     <string name="ex_name_seated_calf_raise">Panturrilha sentada</string>
-    <string name="ex_name_seated_dumbbell_rear_delt_fly">Crucifixo inv. sent. halter</string>
+    <string name="ex_name_seated_dumbbell_rear_delt_fly">Crucifixo inverso sentado (halter)</string>
     <string name="ex_name_seated_leg_curl">Cadeira flexora</string>
     <string name="ex_name_seated_row">Remada sentada máq. (placas)</string>
     <string name="ex_name_side_plank">Prancha lateral</string>
@@ -205,7 +205,7 @@
     <string name="ex_name_single_arm_dumbbell_shoulder_press">Desenv. unilateral (halter)</string>
     <string name="ex_name_single_arm_hammer_curl">Rosca martelo unilateral</string>
     <string name="ex_name_single_arm_high_row_machine">High row unilat. máquina</string>
-    <string name="ex_name_single_arm_incline_bench_curl">Rosca incl. em pé unilateral</string>
+    <string name="ex_name_single_arm_incline_bench_curl">Rosca inclinada em pé (unilat.)</string>
     <string name="ex_name_single_arm_landmine_press">Press landmine unilateral</string>
     <string name="ex_name_single_arm_machine_lateral_raise">Elev. lateral unilat. máq.</string>
     <string name="ex_name_single_arm_machine_pulldown_pin">Puxada unilat. máq. (placas)</string>
@@ -219,7 +219,7 @@
     <string name="ex_name_skullcrusher_barbell">Tríceps testa com barra</string>
     <string name="ex_name_skullcrusher_dumbbell">Tríceps testa com halteres</string>
     <string name="ex_name_smith_close_grip_bench_press">Supino fechado no Smith</string>
-    <string name="ex_name_smith_decline_close_grip_bench_press">Supino decl. fechado Smith</string>
+    <string name="ex_name_smith_decline_close_grip_bench_press">Supino declinado fechado Smith</string>
     <string name="ex_name_smith_flat_bench_press">Supino reto no Smith</string>
     <string name="ex_name_smith_incline_bench_press">Supino inclinado no Smith</string>
     <string name="ex_name_smith_jm_press">Press JM no Smith</string>
