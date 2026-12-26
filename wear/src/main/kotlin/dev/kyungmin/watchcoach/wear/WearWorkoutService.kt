@@ -1584,6 +1584,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 }
                 awayCoordinator.tickFromWatchdog()
                 releaseHeartWhilePhoneAway()
+                if (expireSilentHeart()) broadcastState(force = true)
                 askForLostPhone()
                 try { recoverSilentMotion() }
                 catch (error: Exception) { runtimeFailure("sensor-silent", error) }
@@ -2306,12 +2307,20 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         broadcastState()
     }
 
+    private fun expireSilentHeart(nowNs: Long = android.os.SystemClock.elapsedRealtimeNanos()): Boolean {
+        if (!heartRateTracker.expireIfSilent(nowNs)) return false
+        heartRate = 0
+        return true
+    }
+
     private fun captureSensorSample(sample: SensorSample) {
         if (sample.timestampNs <= lastCaptureTimestampNs) return
         lastCaptureTimestampNs = sample.timestampNs
+        val receivedNs = android.os.SystemClock.elapsedRealtimeNanos()
+        expireSilentHeart(receivedNs)
         val lastHeartNs = heartRateTracker.lastHeartRateNs
         appendCaptureRecord(SensorCaptureRecord(sample, heartRate.takeIf { it in 20..240 && lastHeartNs != null },
-            lastAccelerometerNs, sample.timestampNs, android.os.SystemClock.elapsedRealtimeNanos(), lastAccelerometerAccuracy,
+            lastAccelerometerNs, sample.timestampNs, receivedNs, lastAccelerometerAccuracy,
             lastHeartNs))
     }
 
@@ -2358,6 +2367,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         if (manual && calibrationStage == null && measurementReady) flushForearmRotation()
         val rotationDiagnostics = forearmRotationDetector?.diagnostics()
         val wasCalibration = calibrationStage != null || sessionId.startsWith("calibration-")
+        expireSilentHeart()
         if (!wasCalibration) {
             heartRateTracker.lowSetDetail(setIndex)?.let {
                 LocalExitDiagnostics.runtimeNote("heart-rate-low", it, sessionId, "SET_COMPLETE", lastCaptureTimestampNs)
@@ -2552,6 +2562,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     ) {
         val now = System.currentTimeMillis()
         if (!force && now - lastStateAtMs < WearOutboundDispatcher.LIVE_STATE_MIN_INTERVAL_MS) return
+        expireSilentHeart()
         lastStateAtMs = now
         val reportedReps = if (recording && !countingPaused) announcedReps() else reps
         outbound.dispatchLiveState(
@@ -2751,6 +2762,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             patterns.patternShadowCommandId.isBlank()) WearOutboundDispatcher.LIVE_STATE_MIN_INTERVAL_MS
         else UI_BROADCAST_INTERVAL_MS
         if (!force && elapsed - lastUiBroadcastElapsedMs < interval) return
+        expireSilentHeart()
         lastUiBroadcastElapsedMs = elapsed
         val now = System.currentTimeMillis()
         recordState.observe(sessionId, setId, attemptId, running || paused && !resting && pausedRestRemainingMs == 0L)

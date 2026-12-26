@@ -142,6 +142,22 @@ class HeartRateTest {
         assertTrue(runtime.contains("accepted=73..76"))
     }
 
+    @Test fun silentSensorExpiresAtTheSameLimitAsUnreliableReadings() {
+        val s = service()
+        start(s)
+        val broadcast = WearWorkoutService::class.java.getDeclaredMethod("broadcastState", Boolean::class.javaPrimitiveType)
+            .apply { isAccessible = true }
+        sendHeartEvent(s, 119f)
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(14))
+        broadcast.invoke(s, true)
+        assertEquals(119, get(s, "heartRate"))
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(1))
+        broadcast.invoke(s, true)
+        assertEquals(0, get(s, "heartRate"))
+        sendHeartEvent(s, 116f)
+        assertEquals(116, get(s, "heartRate"))
+    }
+
     @Test fun pauseAndNewSessionWaitForNewHeartRate() {
         val s = service(); start(s); set(s, "heartRate", 120)
         s.onStartCommand(command("PAUSE", revision = 2), 0, 2)

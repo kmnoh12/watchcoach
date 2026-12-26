@@ -67,6 +67,7 @@ internal class WearHeartRateTracker {
     var lastHeartRateNs: Long? = null
         private set
     private var lastValidHeartRateNs: Long? = null
+    private var lastFreshEventNs: Long? = null
     private val heartGuard = HeartRateGuard()
     val setDiag = Diagnostics()
     val sessionDiag = Diagnostics()
@@ -103,8 +104,18 @@ internal class WearHeartRateTracker {
         lastHeartRateNs = null
     }
 
+    fun expireIfSilent(nowNs: Long): Boolean {
+        val last = lastFreshEventNs ?: return false
+        if (nowNs - last < HEART_STALE_CLEAR_NS) return false
+        lastFreshEventNs = null
+        lastHeartRateNs = null
+        lastValidHeartRateNs = null
+        return true
+    }
+
     fun resetReading() {
         restSamples.clear()
+        lastFreshEventNs = null
         lastHeartRateNs = null
         lastValidHeartRateNs = null
         heartGuard.reset()
@@ -183,6 +194,7 @@ internal class WearHeartRateTracker {
                 }
             }
         }
+        if (!staleEvent) lastFreshEventNs = timestampNs.takeIf { heartRate > 0 }
         if (phaseLabel == "RESTING") {
             while (restSamples.isNotEmpty() && (nowNs - restSamples.first().timeNs >= 6 * TEN_SECONDS_NS || restSamples.size >= 300)) {
                 restSamples.removeFirst()
