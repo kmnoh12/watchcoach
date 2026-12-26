@@ -45,12 +45,15 @@ class PhoneDetectorSupportTest {
         heartbeat(WearSync.heartbeat("phone", detectors = setOf("overhand-hang-return")))
         for (id in overhand) assertEquals(id, "cycle-axis-return-family-v20", detectorOfANewSet(id))
         for (id in otherGrips) assertEquals(id, "cycle-axis-return-family-v15", detectorOfANewSet(id))
-        heartbeat(WearSync.heartbeat("phone", detectors = DetectorCompatibility.announced - setOf("recover-initial-hang", "swing-hang-return")))
+        val beforePreparedHang = DetectorCompatibility.announced - "recover-prepared-hang"
+        heartbeat(WearSync.heartbeat("phone", detectors = beforePreparedHang - setOf("recover-initial-hang", "swing-hang-return")))
         for (id in overhand + otherGrips) assertEquals(id, "cycle-axis-return-family-v25", detectorOfANewSet(id))
-        heartbeat(WearSync.heartbeat("phone", detectors = DetectorCompatibility.announced - "swing-hang-return"))
+        heartbeat(WearSync.heartbeat("phone", detectors = beforePreparedHang - "swing-hang-return"))
         for (id in overhand + otherGrips) assertEquals(id, "cycle-axis-return-family-v29", detectorOfANewSet(id))
-        heartbeat(newPhone)
+        heartbeat(WearSync.heartbeat("phone", detectors = beforePreparedHang))
         for (id in overhand + otherGrips) assertEquals(id, "cycle-axis-return-family-v31", detectorOfANewSet(id))
+        heartbeat(newPhone)
+        for (id in overhand + otherGrips) assertEquals(id, "cycle-axis-return-family-v35", detectorOfANewSet(id))
         heartbeat(oldPhone)
         for (id in overhand + otherGrips) assertEquals(id, "cycle-axis-return-family-v15", detectorOfANewSet(id))
     }

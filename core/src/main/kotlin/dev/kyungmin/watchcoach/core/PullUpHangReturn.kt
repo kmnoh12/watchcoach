@@ -53,6 +53,7 @@ internal class PullUpHangReturn(
     private val unified: Boolean = false,
     private val recoverInitialHang: Boolean = false,
     private val distinguishSwing: Boolean = false,
+    private val recoverPreparedHang: Boolean = false,
 ) {
     companion object {
         const val UNIFIED_MAX_CYCLE_NS = 6_000_000_000L
@@ -73,16 +74,14 @@ internal class PullUpHangReturn(
     }
 
     fun prime(samples: Iterable<SensorSample>) {
-        if (active.prime(samples)) {
-            proposed = null
-            recoveryClosed = true
-        }
+        val reference = HangReference.from(samples)
+        if (unified && reference != null) prime(reference)
     }
 
     fun prime(reference: HangReference) {
-        active.prime(reference)
+        active.prime(reference, recoverPreparedHang)
         proposed = null
-        recoveryClosed = true
+        recoveryClosed = !recoverPreparedHang
     }
 
     fun add(sample: SensorSample): ProfiledMotionRepEvent? {
@@ -178,6 +177,7 @@ private class HangReturnState(
         private set
     private var completed = false
     private var initialHangWasStill = false
+    private var preparedHang = false
     private var alternateStillSince: Long? = null
     val blocked: Boolean get() = !settling && (displaced || returnFarFromHang)
     private var returnFarFromHang = false
@@ -197,6 +197,7 @@ private class HangReturnState(
         quietSince = null
         completed = false
         initialHangWasStill = false
+        preparedHang = false
         alternateStillSince = null
         replacement = null
         returnFarFromHang = false
@@ -207,18 +208,15 @@ private class HangReturnState(
     }
 
     /** Uses a still hang captured before counting as the initial gravity base. */
-    fun prime(samples: Iterable<SensorSample>): Boolean {
-        if (!unified) return false
-        val reference = HangReference.from(samples) ?: return false
-        prime(reference)
-        return true
-    }
-
-    fun prime(reference: HangReference) {
+    fun prime(reference: HangReference, allowReplacement: Boolean) {
         reset()
         reference.direction.copyInto(hang)
         hangMagnitude = reference.magnitude
         anchored = true
+        // The prepared grip may precede the actual hang. Use the same stillness
+        // proposal and loaded return checks as for an unprimed start.
+        initialHangWasStill = allowReplacement
+        preparedHang = allowReplacement
     }
 
     private fun windowMeanMagnitude(): Double {
@@ -390,9 +388,12 @@ private class HangReturnState(
         returnFarFromHang = angle > MAX_OLD_RETURN_DEG
         if (angle > UNIFIED_MAX_HANG_DEG) displaced = true
         // A second still pose is only a proposal. Stillness alone cannot submit an event.
-        if (initialHangWasStill && !completed && angle > UNIFIED_MAX_BASE_DEG && isStill(s)) {
+        if (initialHangWasStill && !completed && angle > UNIFIED_MAX_BASE_DEG &&
+            (if (preparedHang) rate <= UNIFIED_QUIET_RATE else isStill(s))) {
             val stillSince = alternateStillSince ?: t.also { alternateStillSince = it }
-            if (t - stillSince >= ANCHOR_SPAN_NS) {
+            // A few noisy accelerometer readings need not erase a steady grip.
+            // Require a quiet wrist throughout and a majority near gravity.
+            if (t - stillSince >= ANCHOR_SPAN_NS && (!preparedHang || window.count(::isStill) > window.size / 2)) {
                 val alternate = HangReturnState(unified = true, recovered = true, distinguishSwing = distinguishSwing)
                 direction.copyInto(alternate.hang)
                 alternate.hangMagnitude = windowMeanMagnitude()

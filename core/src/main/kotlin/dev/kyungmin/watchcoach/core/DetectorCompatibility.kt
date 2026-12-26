@@ -14,6 +14,8 @@ object DetectorCompatibility {
     internal class Change(val name: String, val id: String, val replaces: String, val exercises: Set<String>)
 
     internal val CHANGES = listOf(
+        Change("recover-prepared-hang", ProfiledMotionRepDetector.RECOVER_PREPARED_HANG, ProfiledMotionRepDetector.SWING_RETURN,
+            ProfiledMotionRepDetector.ALL_HANG_PULL_UPS),
         Change("recover-curl-bottom", "flexion-extension-pose-v8", "flexion-extension-pose-v5",
             ProfiledMotionRepDetector.RECOVERABLE_POSES - ProfiledMotionRepDetector.SHORT_RETURN_EXTENSIONS - "rope_hammer_curl"),
         Change("recover-extension-bottom", "flexion-extension-pose-v8", "flexion-extension-pose-v6",

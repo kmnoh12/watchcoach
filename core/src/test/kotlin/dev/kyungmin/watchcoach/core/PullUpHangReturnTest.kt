@@ -269,6 +269,33 @@ class PullUpHangReturnTest {
         }
     }
 
+    @Test fun wrongPreparedHangCanRecoverOnlyAfterARealPullAndReturn() {
+        for (offset in listOf(-40.0, 30.0, 40.0)) {
+            fun trace(version: String? = null) = Trace(version = version).apply {
+                val angleRad = Math.toRadians(offset)
+                val hold = (1..30).map {
+                    SensorSample(it * 20_000_000L, (9.81 * cos(angleRad)).toFloat(),
+                        (9.81 * sin(angleRad)).toFloat(), 0f, 0f, 0f, 0f, 3)
+                }
+                detector.beginCounting()
+                detector.primeHang(checkNotNull(HangReference.from(hold)))
+                angle = offset
+                move(0.0, 30, loaded = false)
+                move(0.0, 30, loaded = false)
+                assertTrue(events.isEmpty())
+                repeat(4) {
+                    move(-24.0, 38)
+                    move(0.0, 38)
+                    move(0.0, 18, loaded = false)
+                }
+                move(80.0, 22, loaded = false)
+                move(80.0, 40, loaded = false)
+            }
+            assertEquals(4, trace().events.size, "offset=$offset")
+            assertTrue(trace("cycle-axis-return-family-v31").events.isEmpty(), "offset=$offset")
+        }
+    }
+
     @Test fun normalReturnKeepsItsTimeAfterAStillPauseAtTheTop() {
         fun trace(version: String? = null) = Trace(version = version).apply {
             move(0.0, 30, loaded = false)
@@ -307,7 +334,7 @@ class PullUpHangReturnTest {
 
     @Test fun snapshotScopeAndPhoneReplay() {
         for (id in listOf("pull_up", "weighted_pull_up", "assisted_pull_up", "chin_up", "assisted_chin_up", "neutral_grip_pull_up")) {
-            assertEquals("cycle-axis-return-family-v31", ExerciseTrackingProfiles.resolve(id).id, id)
+            assertEquals("cycle-axis-return-family-v35", ExerciseTrackingProfiles.resolve(id).id, id)
         }
         val p = ExerciseTrackingProfiles.resolve("pull_up")
         val current = TrackingProfileSnapshot.decode(TrackingProfileSnapshot.encode(p))
