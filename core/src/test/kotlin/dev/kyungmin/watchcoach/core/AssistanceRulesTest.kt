@@ -49,6 +49,12 @@ class AssistanceRulesTest {
         val logOnly = helpLog("assisted_pull_up", assistedSet(30.0, 10))
         assertNull(logOnly.volume.totalKg)
         assertEquals(0.0, logOnly.volume.knownKg)
+        val assistedSetType = WorkoutVolume.of(listOf(
+            PlannedSetSnapshot(0, "pull_up", 0, 10, 25.0, true, setType = "ASSISTED", performedReps = 10, equipment = "머신"),
+            PlannedSetSnapshot(1, "bench", 0, 10, 20.0, true, performedReps = 10, equipment = "바벨"),
+        ))
+        assertEquals(200.0, assistedSetType.totalKg)
+        assertEquals(200.0, assistedSetType.knownKg)
     }
 
     private fun helpLog(id: String, vararg sets: LoggedSet) = ExerciseLog(id, 1, sets.toList())

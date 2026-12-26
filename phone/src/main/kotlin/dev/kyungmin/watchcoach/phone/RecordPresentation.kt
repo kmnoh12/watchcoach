@@ -1,6 +1,7 @@
 package dev.kyungmin.watchcoach.phone
 
 import android.content.Context
+import dev.kyungmin.watchcoach.core.AssistedExercise
 import dev.kyungmin.watchcoach.core.RecordHit
 import dev.kyungmin.watchcoach.core.RecordKind
 import dev.kyungmin.watchcoach.core.POUNDS_PER_KG
@@ -17,9 +18,15 @@ object RecordPresentation {
         val locale = LocaleFormat.activeLocale(context)
         fun weight(kg: Double) = LocaleFormat.formatDecimal(kg * unit, locale)
         return when (hit.kind) {
-            RecordKind.HEAVIEST_WEIGHT -> RecordUi(name, RecordTier.MAX_WEIGHT, "${weight(hit.value)}$suffix",
-                context.getString(R.string.record_previous_weight, weight(hit.previous), suffix, weight(hit.value - hit.previous)),
-                value = hit.value * unit, previous = hit.previous * unit)
+            RecordKind.HEAVIEST_WEIGHT -> {
+                val detail = if (hit.value < hit.previous) {
+                    "${context.getString(R.string.result_previous)} ${weight(hit.previous)}$suffix · −${weight(hit.previous - hit.value)}$suffix"
+                } else {
+                    context.getString(R.string.record_previous_weight, weight(hit.previous), suffix, weight(hit.value - hit.previous))
+                }
+                RecordUi(name, RecordTier.MAX_WEIGHT, "${weight(hit.value)}$suffix", detail,
+                    value = hit.value * unit, previous = hit.previous * unit)
+            }
             RecordKind.SAME_WEIGHT_REPS -> RecordUi(name, RecordTier.REPS,
                 context.getString(R.string.record_weight_reps, hit.weightKg?.let { "${weight(it)}$suffix " }.orEmpty(), clean(hit.value)),
                 context.getString(R.string.record_same_weight_pr, clean(hit.previous)), reps = hit.value.toInt(), previousReps = hit.previous.toInt())
@@ -44,13 +51,18 @@ class RecordBannerTracker {
     fun reset() = shown.clear()
 
     fun pick(hits: List<RecordHit>): RecordHit? {
-        val hit = hits.minWithOrNull(compareBy<RecordHit> { rank(it.kind) }.thenByDescending { it.value }) ?: return null
+        val hit = hits.minWithOrNull(compareBy<RecordHit> { rank(it.kind) }.thenByDescending { strengthKey(it) }) ?: return null
         val last = shown[hit.exerciseId]
-        val stronger = last == null || rank(hit.kind) < last.first || (rank(hit.kind) == last.first && hit.value > last.second)
+        val key = strengthKey(hit)
+        val stronger = last == null || rank(hit.kind) < last.first || (rank(hit.kind) == last.first && key > last.second)
         if (!stronger) return null
-        shown[hit.exerciseId] = rank(hit.kind) to hit.value
+        shown[hit.exerciseId] = rank(hit.kind) to key
         return hit
     }
+
+    private fun strengthKey(hit: RecordHit): Double =
+        if (hit.kind == RecordKind.HEAVIEST_WEIGHT && (AssistedExercise.matches(hit.exerciseId) || hit.value < hit.previous)) -hit.value
+        else hit.value
 
     private fun rank(kind: RecordKind) = when (kind) {
         RecordKind.HEAVIEST_WEIGHT -> 0

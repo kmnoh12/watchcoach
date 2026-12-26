@@ -14,7 +14,7 @@ import org.json.JSONObject
  */
 internal class WatchSessionTally private constructor(private val app: Context) {
     private val prefs = app.getSharedPreferences("watch-session-tally", Context.MODE_PRIVATE)
-    private data class SetEntry(val key: String, val reps: Int, val weightKg: Double?)
+    private data class SetEntry(val key: String, val reps: Int, val weightKg: Double?, val assisted: Boolean = false)
 
     private var sessionId = ""
     private var startedAtMs = 0L
@@ -34,7 +34,7 @@ internal class WatchSessionTally private constructor(private val app: Context) {
     /** Called with every state the workout service broadcasts. Cheap: it only writes when something changed. */
     @Synchronized
     fun observe(session: String, setId: String, attemptId: String, running: Boolean, resting: Boolean, paused: Boolean,
-        reps: Int, weightKg: Double?, heartRate: Int, nowMs: Long = System.currentTimeMillis()) {
+        reps: Int, weightKg: Double?, heartRate: Int, nowMs: Long = System.currentTimeMillis(), assisted: Boolean = false) {
         if (session.isBlank() || session.startsWith("calibration-")) return
         if (session != sessionId) {
             if (!running && !resting && !paused) return
@@ -46,11 +46,11 @@ internal class WatchSessionTally private constructor(private val app: Context) {
         if (running && !paused && setId.isNotBlank()) {
             // The phone moved straight on to another set: the one measured until now is over.
             if (current != null && current.key != key && current.reps > 0) { sets[current.key] = current; lastKey = current.key; changed = true }
-            open = SetEntry(key, reps, weightKg)
+            open = SetEntry(key, reps, weightKg, assisted)
         } else if (current != null && !paused) {
             // The set this watch was measuring is over. When the state still names that set, its final count
             // (the automatic count, or the count the user submitted) is the one to keep.
-            val finalEntry = if (current.key == key) SetEntry(key, reps, weightKg) else current
+            val finalEntry = if (current.key == key) SetEntry(key, reps, weightKg, assisted || current.assisted) else current
             if (finalEntry.reps > 0) { sets[finalEntry.key] = finalEntry; lastKey = finalEntry.key }
             open = null; changed = true
         }
@@ -99,7 +99,7 @@ internal class WatchSessionTally private constructor(private val app: Context) {
         }
         // A set deleted or left while being done was measured too; the phone says which attempts were finished.
         val done = sets.values.filter { doneAttempts == null || it.key.substringAfter('|') in doneAttempts }
-        val loaded = done.filter { (it.weightKg ?: 0.0) > 0.0 }
+        val loaded = done.filter { !it.assisted && (it.weightKg ?: 0.0) > 0.0 }
         val summary = WatchHomeStore.Summary(
             elapsedMs = (nowMs - startedAtMs).coerceAtLeast(0L),
             sets = done.size.takeIf { it > 0 },
@@ -124,14 +124,14 @@ internal class WatchSessionTally private constructor(private val app: Context) {
         val json = JSONObject().put("session", sessionId).put("startedAt", startedAtMs).put("lastKey", lastKey)
             .put("heartWeighted", heartWeighted).put("heartMs", heartMs)
             .put("records", JSONArray(records.toList())).put("recordSets", JSONArray(recordSets.toList()))
-            .put("sets", JSONArray(sets.values.map { JSONObject().put("key", it.key).put("reps", it.reps).put("weight", it.weightKg ?: JSONObject.NULL) }))
-        open?.let { json.put("open", JSONObject().put("key", it.key).put("reps", it.reps).put("weight", it.weightKg ?: JSONObject.NULL)) }
+            .put("sets", JSONArray(sets.values.map { JSONObject().put("key", it.key).put("reps", it.reps).put("weight", it.weightKg ?: JSONObject.NULL).put("assisted", it.assisted) }))
+        open?.let { json.put("open", JSONObject().put("key", it.key).put("reps", it.reps).put("weight", it.weightKg ?: JSONObject.NULL).put("assisted", it.assisted)) }
         prefs.edit().putString("tally", json.toString()).apply()
     }
 
     private fun restore() {
         val json = prefs.getString("tally", null)?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return
-        fun entry(o: JSONObject) = SetEntry(o.getString("key"), o.getInt("reps"), if (o.isNull("weight")) null else o.getDouble("weight"))
+        fun entry(o: JSONObject) = SetEntry(o.getString("key"), o.getInt("reps"), if (o.isNull("weight")) null else o.getDouble("weight"), o.optBoolean("assisted", false))
         runCatching {
             sessionId = json.getString("session"); startedAtMs = json.getLong("startedAt"); lastKey = json.optString("lastKey")
             heartWeighted = json.getDouble("heartWeighted"); heartMs = json.getLong("heartMs")

@@ -52,4 +52,19 @@ class WatchSessionTallyTest {
         val summary = requireNotNull(tally.finish("r", 11_000L))
         assertEquals(1, summary.sets); assertEquals(160.0, summary.volumeKg!!, 1e-9)
     }
+
+    @Test fun assistedSetsAreCountedAsSetsWithoutAddingAssistanceWeightToVolume() {
+        tally.observe("assist", "a", "1", true, false, false, 10, 30.0, 0, 1_000L, assisted = true)
+        tally.observe("assist", "b", "1", false, true, false, 10, 30.0, 0, 2_000L, assisted = true)
+        val onlyAssisted = requireNotNull(tally.finish("assist", 3_000L))
+        assertEquals(1, onlyAssisted.sets)
+        assertNull("assisted weight must not count as lifted volume", onlyAssisted.volumeKg)
+
+        tally.observe("mix", "a", "1", true, false, false, 10, 30.0, 0, 1_000L, assisted = true)
+        tally.observe("mix", "b", "1", true, false, false, 10, 40.0, 0, 2_000L, assisted = false)
+        tally.observe("mix", "c", "1", false, true, false, 10, 40.0, 0, 3_000L, assisted = false)
+        val mixed = requireNotNull(tally.finish("mix", 4_000L))
+        assertEquals(2, mixed.sets)
+        assertEquals(400.0, mixed.volumeKg!!, 1e-9)
+    }
 }

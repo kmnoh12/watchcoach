@@ -2,6 +2,7 @@ package dev.kyungmin.watchcoach.phone
 
 import android.content.Context
 import android.util.Log
+import dev.kyungmin.watchcoach.core.AssistedExercise
 import dev.kyungmin.watchcoach.core.BodyLoad
 import dev.kyungmin.watchcoach.core.ExerciseHistory
 import dev.kyungmin.watchcoach.core.ExerciseKind
@@ -182,6 +183,7 @@ internal object ActiveWorkoutUiPresenter {
                 // Keep unfinished slots in place and count warmups separately, just like the next targets.
                 val previousByType = last?.sets.orEmpty().groupBy { it.isWarmup }.mapValues { it.value.iterator() }
                 val exercisePounds = usesPounds(routineExercise.exercise.id)
+                val assisted = AssistedExercise.matches(routineExercise.exercise.id, routineExercise.exercise.name)
                 ExerciseUi(
                     id = routineExercise.exercise.id,
                     name = DisplayLabels.exerciseName(context, routineExercise.exercise),
@@ -199,12 +201,12 @@ internal object ActiveWorkoutUiPresenter {
                     completedWorkSets = routineExercise.sets.completedWorkSetCount(),
                     workSetCount = routineExercise.sets.workSetCount(),
                     currentSetIndex = currentSet,
-                    volumeDone = WorkoutVolume.display(
-                        routineExercise.sets.filter { it.completed }.sumOf { (it.weightKg ?: 0.0) * (it.performedReps ?: 0) },
+                    volumeDone = if (routineExercise.exercise.kind == ExerciseKind.HOLD || assisted) 0 else WorkoutVolume.display(
+                        routineExercise.sets.filter { it.completed && it.setType != SetType.ASSISTED }.sumOf { (it.weightKg ?: 0.0) * (it.performedReps ?: 0) },
                         volumeUnit(routineExercise.exercise.id),
                     ),
-                    volumeTarget = if (routineExercise.exercise.kind == ExerciseKind.HOLD) 0 else WorkoutVolume.display(
-                        routineExercise.sets.sumOf { (it.weightKg ?: 0.0) * it.targetReps },
+                    volumeTarget = if (routineExercise.exercise.kind == ExerciseKind.HOLD || assisted) 0 else WorkoutVolume.display(
+                        routineExercise.sets.filter { it.setType != SetType.ASSISTED }.sumOf { (it.weightKg ?: 0.0) * it.targetReps },
                         volumeUnit(routineExercise.exercise.id),
                     ),
                     history = historyUi(context, routineExercise, workout, last),
