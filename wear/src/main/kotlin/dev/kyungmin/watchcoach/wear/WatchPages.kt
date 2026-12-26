@@ -52,6 +52,9 @@ internal open class Grid432(context: Context) : FrameLayout(context) {
         return place(view, l, baseline.toInt() - 40, r, baseline.toInt() + 20)
     }
 
+    /** Shrinks [view] horizontally when its text would otherwise overflow its placed box. */
+    protected fun fitWidth(view: TextView) { fitting += view }
+
     /** Changes a text's size, in design units of the 432 grid (the design sheet's `calc(var(--u)*N)`). */
     fun sizeUnits(view: TextView, units: Float) {
         if (designSp[view] != units / 2f) { designSp[view] = units / 2f; requestLayout() }
@@ -325,7 +328,7 @@ internal class EditPageView(context: Context) : Grid432(context) {
         var x = 38
         place(row.buttons[0], x, top, x + 62, top + h); x += 70
         place(row.buttons[1], x, top, x + 62, top + h); x += 70
-        place(row.value, x, top, x + 76, top + h); x += 84
+        place(row.value, x, top, x + 76, top + h); fitWidth(row.value); x += 84
         place(row.buttons[2], x, top, x + 62, top + h); x += 70
         place(row.buttons[3], x, top, x + 62, top + h)
     }

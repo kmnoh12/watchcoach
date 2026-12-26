@@ -110,6 +110,19 @@ class WatchBoardLayoutTest(private val language: String, private val dp: Int, pr
             val time = listOf(face.value.left, face.value.baseline + face.value.top)
             state(long, "RESTING", resting = true); check("rest long name")
             state(long, "RESTING", resting = true, paired = false); check("rest disconnected")
+            // Switching exercises while disconnected puts 3 lines above the buttons; clock and time must stay clear.
+            state("leg_press", "WORKING", running = true)
+            state(long, "RESTING", resting = true, paired = false); check("rest changed exercise disconnected")
+
+            // Large decimal weights (e.g. 102.5 kg) must shrink to fit the editor value box without ellipsis.
+            val editor = EditPageView(app).apply {
+                applyMode(EditPageView.Mode.REST)
+                bindRest("휴식 0:45", "02:05", "방금 1세트", "다음 2세트", 1, "105", "102.5", "kg")
+                measure(View.MeasureSpec.makeMeasureSpec(px, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(px, View.MeasureSpec.EXACTLY))
+                layout(0, 0, px, px)
+            }
+            assertEquals("$language $dp edit weight cut", 0, editor.weightValue.layout.getEllipsisCount(0))
+            assertEquals("$language $dp edit reps cut", 0, editor.repsValue.layout.getEllipsisCount(0))
 
             for (id in listOf("concentration_curl", "standing_leg_curl")) {
                 for (paired in listOf(true, false)) {
