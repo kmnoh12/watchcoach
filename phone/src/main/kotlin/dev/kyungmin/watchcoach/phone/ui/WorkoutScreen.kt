@@ -997,7 +997,7 @@ private fun SetHeader(columns: SetColumns, weighted: Boolean, usePounds: Boolean
 
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.HeaderCell(text: String, weight: Float) {
-    Text(text, color = KColors.Muted, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(weight), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    FitText(text, KColors.Muted, 12.sp, Modifier.weight(weight), FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
 }
 
 private const val ACTIVE_SET_GROW = 1.25f
@@ -1082,7 +1082,7 @@ private fun Cell(
         Motion.ui(),
         label = "cell",
     )
-    Box(
+    BoxWithConstraints(
         modifier.padding(horizontal = 4.dp).height(40.dp * grow * heightScale)
             .then(if (highlighted && editing == false && !KTheme.palette.isDark) Modifier.lightCardShadow(KShape.Control) else Modifier)
             .clip(KShape.Control).background(fill)
@@ -1093,8 +1093,22 @@ private fun Cell(
         if (editing == true && editValue != null) {
             SetValueField(editValue, onEditValueChange, SetValueLook.Cell, fontSize = SetValueLook.Cell.fontSize * grow)
         } else {
+            // The active row grows after layout. Leave room for that growth and for the planned count.
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            val available = with(density) { (maxWidth - 8.dp).toPx() } / grow
             Column(Modifier.graphicsLayer { scaleX = grow; scaleY = grow }, horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.layout { measurable, constraints ->
+                    // Measure the animated digits and the target together so neither is clipped.
+                    val number = measurable.measure(constraints.copy(minWidth = 0, maxWidth = androidx.compose.ui.unit.Constraints.Infinity))
+                    val fit = minOf(1f, available / number.width.coerceAtLeast(1))
+                    val width = minOf(number.width, constraints.maxWidth)
+                    layout(width, number.height) {
+                        number.placeRelativeWithLayer((width - number.width) / 2, 0) {
+                            scaleX = fit
+                            scaleY = fit
+                        }
+                    }
+                }, verticalAlignment = Alignment.CenterVertically) {
                     // Same width on both sides keeps the number centred under its heading.
                     if (menu) Spacer(Modifier.width(15.dp))
                     FlipText(text, 16.sp, if (highlighted) { if (KTheme.palette.isDark) KColors.Accent else KColors.OnAccent } else color)
@@ -1102,7 +1116,7 @@ private fun Cell(
                         fontSize = 11.sp, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 3.dp))
                     if (menu) { Spacer(Modifier.width(2.dp)); KIcon(KIcon.Down, KColors.Muted, size = 13.dp) }
                 }
-                if (sub != null) Text(sub, color = if (highlighted && !KTheme.palette.isDark) KColors.OnAccent else KColors.Muted, fontSize = 9.sp, maxLines = 1)
+                if (sub != null) FitText(sub, if (highlighted && !KTheme.palette.isDark) KColors.OnAccent else KColors.Muted, 9.sp, Modifier.width(with(density) { available.toDp() }), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
     }

@@ -107,6 +107,7 @@ fun SetValueRuler(value: String, weight: Boolean, onPick: (String) -> Unit, modi
         pick(text)
     }
 
+    val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
     Canvas(
         modifier.fillMaxWidth().height(54.dp).testTag("setValueRuler").pointerInput(weight) {
             val unit = unitDp.dp.toPx()
@@ -167,9 +168,10 @@ fun SetValueRuler(value: String, weight: Boolean, onPick: (String) -> Unit, modi
         val radius = size.width * DRUM_RADIUS
         val middle = size.width / 2f
         val baseline = LABEL_BASELINE_DP.dp.toPx()
-        val currentStyle = TextStyle(color = KColors.Sage, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-        val tenStyle = TextStyle(color = KColors.Bone, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-        val fiveStyle = TextStyle(color = KColors.Muted, fontSize = 12.sp, fontWeight = FontWeight.Normal)
+        val scale = minOf(1f, 1.2f / fontScale)
+        val currentStyle = TextStyle(color = KColors.Sage, fontSize = 15.sp * scale, fontWeight = FontWeight.Bold)
+        val tenStyle = TextStyle(color = KColors.Bone, fontSize = 15.sp * scale, fontWeight = FontWeight.Bold)
+        val fiveStyle = TextStyle(color = KColors.Muted, fontSize = 12.sp * scale, fontWeight = FontWeight.Normal)
         val current = value.takeIf { it.isNotEmpty() }?.let { measurer.measure(it, currentStyle) }
 
         fun tick(mark: Float) {
@@ -199,7 +201,7 @@ fun SetValueRuler(value: String, weight: Boolean, onPick: (String) -> Unit, modi
                 val label = measurer.measure(whole.toString(), if (ten) tenStyle else fiveStyle)
                 // Only a label that would actually touch the sage value gives way.
                 val clear = (label.size.width + (current?.size?.width ?: 0)) / 2f + 3.dp.toPx()
-                if (abs(x - middle) > clear) {
+                if (abs(x - middle) > clear && x >= label.size.width / 2f && x <= size.width - label.size.width / 2f) {
                     drawText(label, topLeft = Offset(x - label.size.width / 2f, baseline - label.firstBaseline), alpha = depth)
                 }
             }

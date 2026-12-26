@@ -94,13 +94,16 @@ fun WorkoutKeypad(
             verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 10.dp),
         ) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(KColors.Hairline))
-            Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                Column(Modifier.align(Alignment.CenterStart)) {
-                    Text(setName, color = KColors.Bone, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                    Text(if (weight) stringResource(R.string.keypad_weight) else if (seconds) stringResource(R.string.col_time) else stringResource(R.string.keypad_reps), color = KColors.Soft, fontSize = 14.sp)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    FitText(setName, KColors.Bone, 15.sp, fontWeight = FontWeight.Medium)
+                    FitText(if (weight) stringResource(R.string.keypad_weight) else if (seconds) stringResource(R.string.col_time) else stringResource(R.string.keypad_reps), KColors.Soft, 14.sp)
                 }
-                Hero(value, if (weight) (if (usePounds) "lb" else "kg") else if (seconds) stringResource(R.string.unit_sec_short) else countLabel(R.plurals.unit_reps_short, value.text.toIntOrNull() ?: 0), onValueChange)
-                if (weight) UnitSwitch(usePounds, onUnit, Modifier.align(Alignment.CenterEnd))
+                // The switch already shows the unit. Keep its space clear even for a six-digit entry.
+                Hero(value, if (weight) null else if (seconds) stringResource(R.string.unit_sec_short) else countLabel(R.plurals.unit_reps_short, value.text.toIntOrNull() ?: 0), onValueChange, Modifier.weight(1.6f))
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    if (weight) UnitSwitch(usePounds, onUnit, Modifier)
+                }
             }
             if (!effectiveLow) SetValueRuler(value.text, weight, onRulerPick)
             NumberKeys(weight, onDigit, onBackspace, fillKeys, effectiveKeyHeight, if (fillKeys) Modifier.weight(1f) else Modifier)
@@ -120,15 +123,18 @@ fun WorkoutKeypad(
 
 /** The big number stays centred under the needle; its unit hangs off the right edge of the digits. */
 @Composable
-private fun Hero(value: TextFieldValue, unit: String, onValueChange: (TextFieldValue) -> Unit) {
+private fun Hero(value: TextFieldValue, unit: String?, onValueChange: (TextFieldValue) -> Unit, modifier: Modifier) {
     val measurer = rememberTextMeasurer()
-    // Very large system text would push the unit under the kg/lb switch, so the big number stops growing at 1.2x.
-    val heroSize = HeroFontSize * minOf(1f, 1.2f / LocalDensity.current.fontScale)
-    val digitsWidth = measurer.measure(value.text, TextStyle(fontSize = heroSize, fontWeight = FontWeight.Bold)).size.width
-    val gap = with(LocalDensity.current) { 5.dp.roundToPx() }
-    Box(contentAlignment = Alignment.Center) {
-        SetValueField(value, onValueChange, SetValueLook.Hero, autoFocus = true, fontSize = heroSize, modifier = Modifier.width(170.dp).testTag("setValueHero"))
-        Text(
+    val density = LocalDensity.current
+    val gap = with(density) { 5.dp.roundToPx() }
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val size = HeroFontSize * minOf(1f, 1.2f / density.fontScale)
+        val style = TextStyle(fontSize = size, fontWeight = FontWeight.Bold)
+        val naturalWidth = measurer.measure(value.text, style).size.width
+        val heroSize = size * minOf(1f, (constraints.maxWidth - gap).toFloat() / (naturalWidth + 1))
+        val digitsWidth = measurer.measure(value.text, style.copy(fontSize = heroSize)).size.width
+        SetValueField(value, onValueChange, SetValueLook.Hero, autoFocus = true, fontSize = heroSize, modifier = Modifier.testTag("setValueHero"))
+        if (unit != null) Text(
             unit,
             color = KColors.Muted,
             fontSize = 15.sp,
@@ -151,7 +157,7 @@ private fun UnitSwitch(usePounds: Boolean, onUnit: (Boolean) -> Unit, modifier: 
             Text(
                 text,
                 color = if (selected) KColors.OnChosen else KColors.Muted,
-                fontSize = 13.sp,
+                fontSize = 13.sp * minOf(1f, 1.2f / LocalDensity.current.fontScale),
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                 modifier = Modifier
                     .clip(KShape.Control)
