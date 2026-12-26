@@ -1212,6 +1212,15 @@ def leg_press_calf_clear(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def russian_twist_arms_clear(rig, c, acts, P, S, info):
+    """hold both hands slightly forward and up so elbows/forearms clear the thighs and ribs through the twist"""
+    d = np.array([0., .05, .12])
+    for s, sign in (("l", 1), ("r", -1)):
+        turn = np.full(len(S), np.radians(20 * sign))
+        place_arm(rig, S, info, s, wrist=joint(rig, S, "hand_" + s) + d, turn=turn)
+    return P, S, info
+
+
 MOTIONS = {
     "pec_deck~m=reverse_single": hand_on_upright_grip,
     "cable_tower~h=low~g=d~p=bayesian": handle_faces_pulley,
@@ -1279,4 +1288,5 @@ MOTIONS = {
     "front_squat": barbell_clear_front(-.068, .000),
     "upright_row_dumbbell": upright_row_db_clear,
     "leg_press_calf": leg_press_calf_clear,
+    "russian_twist": russian_twist_arms_clear,
 }
