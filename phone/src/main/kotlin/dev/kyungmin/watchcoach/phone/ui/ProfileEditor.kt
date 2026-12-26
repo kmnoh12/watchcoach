@@ -94,7 +94,14 @@ internal fun ProfileEditor(profile: WorkoutProfile, onDismiss: () -> Unit,
 
 @Composable
 private fun ProfileField(label: String, value: String, decimal: Boolean = false, change: (String) -> Unit) {
-    OutlinedTextField(value = value, onValueChange = { if (it.length <= 2_000) change(it) }, label = { Text(label) },
+    OutlinedTextField(value = value, onValueChange = { if (it.length <= 2_000) change(it) },
+        label = { FitText(label, LocalContentColor.current, LocalTextStyle.current.fontSize) },
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedTextColor = KColors.White, unfocusedTextColor = KColors.White,
+            focusedLabelColor = KColors.Accent, unfocusedLabelColor = KColors.Soft,
+            focusedBorderColor = KColors.Accent, unfocusedBorderColor = KColors.Faint,
+            cursorColor = KColors.Accent,
+        ),
         keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Text),
         modifier = Modifier.fillMaxWidth(), singleLine = decimal, maxLines = if (decimal) 1 else 4)
 }

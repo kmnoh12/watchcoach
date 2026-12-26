@@ -693,13 +693,20 @@ internal fun ExerciseResultCard(exercise: ResultExercise, export: Boolean = fals
             }
             if (!export) exercise.tempo?.let { tempo ->
                 HorizontalDivider(color = ResultHair, modifier = Modifier.padding(top = 6.dp))
-                Row(Modifier.fillMaxWidth().padding(top = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.result_average_rep), color = ResultMuted, fontSize = 12.sp)
-                    Text(stringResource(R.string.result_tempo_per_rep, tempo.average), color = ResultBone, fontSize = if (export) 13.sp else 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    Modifier.fillMaxWidth().padding(top = 9.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(stringResource(R.string.result_average_rep), color = ResultMuted, fontSize = 12.sp, modifier = Modifier.alignByBaseline())
+                    Text(stringResource(R.string.result_tempo_per_rep, tempo.average), color = ResultBone, fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium, modifier = Modifier.alignByBaseline())
                     tempo.trend?.let { trend ->
                         val label = when (trend) { 1 -> stringResource(R.string.result_tempo_slower); -1 -> stringResource(R.string.result_tempo_faster); else -> stringResource(R.string.result_tempo_steady) }
-                        Text(label, color = if (trend == 0) ResultMint else ResultBone, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        tempo.change?.let { Text(" $it", color = ResultMuted, fontSize = 11.sp) }
+                        Text(label, color = if (trend == 0) ResultMint else ResultBone, fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold, modifier = Modifier.alignByBaseline())
+                        tempo.change?.let { Text(it, color = ResultMuted, fontSize = 11.sp, modifier = Modifier.alignByBaseline()) }
                     }
                 }
             }

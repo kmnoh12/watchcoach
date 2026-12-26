@@ -140,7 +140,7 @@ private fun TopBar(title: String, back: () -> Unit, onTitleLongPress: () -> Unit
         Box(Modifier.size(48.dp).pressable(back).semantics { contentDescription = lab("뒤로", "Back") }, contentAlignment = Alignment.Center) {
             KIcon(KIcon.Back, KColors.White, size = 28.dp)
         }
-        Text(title, color = KColors.White, fontSize = 22.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        Text(title, color = KColors.White, fontSize = 22.sp, maxLines = longTextLines(), overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).tapCombinedClickable(hapticOnClick = false, onClick = {}, onLongClick = onTitleLongPress).padding(horizontal = 4.dp))
         trailing()
     }
@@ -178,7 +178,7 @@ private fun CaptureRow(row: CaptureRowUi, selecting: Boolean, picked: Boolean, c
         verticalAlignment = Alignment.CenterVertically) {
         if (selecting) { Check(picked); Spacer(Modifier.width(14.dp)) }
         Column(Modifier.weight(1f)) {
-            Text(row.name, color = KColors.White, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(row.name, color = KColors.White, fontSize = 17.sp, maxLines = longTextLines(), overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(2.dp))
             Text(row.meta, color = KColors.Muted, fontSize = 13.sp)
         }
@@ -216,6 +216,7 @@ private fun ClipDetail(
         OutlinedTextField(number, { setNumber(it.filter(Char::isDigit).take(4)) }, label = { Text(lab("실제 횟수", "Actual reps")) },
             modifier = Modifier.fillMaxWidth(), singleLine = true, shape = KShape.Control,
             colors = OutlinedTextFieldDefaults.colors(focusedTextColor = KColors.White, unfocusedTextColor = KColors.White,
+                focusedLabelColor = KColors.Accent, unfocusedLabelColor = KColors.Soft,
                 cursorColor = KColors.Accent, focusedBorderColor = KColors.Accent, unfocusedBorderColor = KColors.Hairline))
         ResultAction(lab("횟수 저장", "Save count"), enabled = !busy && number.toIntOrNull() != null) { number.toIntOrNull()?.let(answer) }
     }
