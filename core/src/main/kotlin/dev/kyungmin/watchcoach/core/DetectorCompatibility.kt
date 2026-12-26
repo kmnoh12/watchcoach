@@ -40,6 +40,8 @@ object DetectorCompatibility {
             setOf("seated_row", "cable_seated_row", "machine_row_plate", "high_row_machine")),
         Change("resumed-lateral-raise", "cycle-axis-return-family-v26", "cycle-axis-return-family-v19",
             setOf("dumbbell_lateral_raise")),
+        Change("incline-first-descent", "translation-press-return-family-v9", "translation-press-return-family-v8",
+            setOf("incline_bench")),
         Change("incline-soft-lowering", "translation-press-return-family-v8", "translation-press-return-family-v7",
             setOf("incline_bench")),
         Change("plate-press-travel", "vertical-press-return-family-v4", "vertical-press-return-family-v3",

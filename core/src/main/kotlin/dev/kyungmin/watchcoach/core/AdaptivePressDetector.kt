@@ -19,6 +19,8 @@ internal class AdaptivePressDetector(
     private val checkBenchOpeningReturn: Boolean = false,
     private val recoverBenchOpeningBoundary: Boolean = false,
     private val allowSoftLowering: Boolean = false,
+    // Incline v9: check gravity-relative travel before recovering a weak or misdirected first descent.
+    private val verifyFirstDescent: Boolean = false,
     private val openingDirection: OpeningDirection = if (watchPrime || streamGravity) OpeningDirection.UP else OpeningDirection.ANY,
     /**
      * Press v10, seated chest presses: the handles start at the chest and the push drives the forearm toward the hand, so the
@@ -660,19 +662,20 @@ internal class AdaptivePressDetector(
         val turn = backStart - BENCH_OPENING_FILTER_LAG_NS
         var last = history.firstOrNull()?.t ?: return false
         var duration = 0.0
-        var rise = 0.0
-        var fall = 0.0
+        var outwardTravel = 0.0
+        var returnTravel = 0.0
         var rotationEnergy = 0.0
         for (frame in history) {
             val dt = (frame.t - max(start, last)) / 1e9
             last = frame.t
             if (dt <= 0.0) continue
-            if (frame.t <= backStart) rise += max(0.0, frame.openingVerticalVelocity) * dt
-            if (frame.t >= turn) fall += max(0.0, -frame.openingVerticalVelocity) * dt
+            val outward = if (verifyFirstDescent) -frame.openingVerticalVelocity else frame.openingVerticalVelocity
+            if (frame.t <= backStart) outwardTravel += max(0.0, outward) * dt
+            if (frame.t >= turn) returnTravel += max(0.0, -outward) * dt
             rotationEnergy += frame.gyro.sumOf { it * it } * dt
             duration += dt
         }
-        return rise >= BENCH_OPENING_TRAVEL && fall >= BENCH_OPENING_TRAVEL &&
+        return outwardTravel >= BENCH_OPENING_TRAVEL && returnTravel >= BENCH_OPENING_TRAVEL &&
             rotationEnergy <= BENCH_OPENING_MAX_GYRO_RMS.pow(2) * duration
     }
 
@@ -794,7 +797,7 @@ internal class AdaptivePressDetector(
             smooth[i] += lp * (filter[i] - smooth[i])
             quickVelocity[i] += alpha(0.055) * (vel[i] - mean[i] - quickVelocity[i])
         }
-        if (checkBenchOpeningReturn && direction == 0 && hasGravity) {
+        if ((checkBenchOpeningReturn || verifyFirstDescent) && direction == 0 && hasGravity) {
             // Project acceleration into the gyro-carried vertical before integrating. Leaks keep sensor
             // offset and old setup motion from accumulating into a long apparent stroke.
             val gravitySize = sqrt(base.sumOf { it * it })
@@ -879,8 +882,9 @@ internal class AdaptivePressDetector(
             // From rest the high-pass filter can attenuate a slow first descent. Keep a
             // gravity-confirmed one separately so a small dip cannot erase a full stroke.
             val validDuration = l.end - l.start in 160_000_000L..4_500_000_000L
+            val descentFloor = if (verifyFirstDescent) 0.008 else 0.016
             if (allowSoftLowering && repCount == 0 && hasGravity && validDuration &&
-                l.area in 0.016..<0.032 && l.sign * upness() < -UPWARD_PRESS
+                l.area in descentFloor..<0.032 && l.sign * upness() < -UPWARD_PRESS
             ) softDescent = l
             // Seated chest press: the same loss on the first push. The large return right after it shows the hand had gone out.
             if (openingPushX != 0 && !helper && repCount == 0 && validDuration &&
@@ -889,10 +893,12 @@ internal class AdaptivePressDetector(
             val push = openingPushX != 0 && repCount == 0 && validDuration && l.area >= SOFT_PUSH_AREA &&
                 l.sign * axis[0] * openingPushX > FAINT_PUSH
             if (validDuration && l.area >= max(0.032, RELATIVE_LOBE * typical)) {
-                val p = softDescent?.takeIf {
-                    it.sign != l.sign && it.sign * upness() < -UPWARD_PRESS &&
-                        it.area >= 0.13 * l.area && it.area + l.area >= 0.13
-                } ?: softPush?.takeIf {
+                val descent = softDescent?.takeIf {
+                    it.sign != l.sign && it.sign * upness() < -UPWARD_PRESS && it.area + l.area >= 0.13
+                }
+                val recoveredDescent = verifyFirstDescent && descent != null && descent.area < 0.13 * l.area &&
+                    hasBenchOpeningReturn(descent.start, l.start)
+                val p = descent?.takeIf { it.area >= 0.13 * l.area || recoveredDescent } ?: softPush?.takeIf {
                     it.sign != l.sign && l.start - it.end < SOFT_PUSH_GAP_NS && it.area >= SOFT_PUSH_BALANCE * l.area
                 } ?: first
                 val softOpening = p != null && p === softPush
@@ -926,11 +932,20 @@ internal class AdaptivePressDetector(
                 // Seated chest press after two reps: arms sinking onto the lap after the last rep give a far smaller return.
                 // The push may be small: the high-pass attenuates the first one after a breather.
                 val tooSmall = openingPushX != 0 && repCount >= 2 && l.sign != direction && l.area < SMALL_RETURN * typical
+                // A slow lowering can be attenuated by the high-pass filter, or the learned axis can
+                // turn while the bar descends. Require independent down-and-up travel for either case.
+                val verifiedDescent = recoveredDescent || verifyFirstDescent && wrongOpeningDirection && p != null &&
+                    hasBenchOpeningReturn(p.start, l.start)
+                val balance = when {
+                    softOpening -> SOFT_PUSH_BALANCE
+                    repCount == 0 && !confirmedOpening -> INITIAL_BALANCE
+                    else -> 0.13
+                }
                 if (p != null && !partialReturn && !tooSmall && p.sign != l.sign && l.start - p.end < MAX_FIRST_LOBE_LAG_NS &&
                     l.end - p.start in 650_000_000L..8_000_000_000L &&
-                    min(l.area, p.area) >= (if (softOpening) SOFT_PUSH_BALANCE else if (repCount == 0 && !confirmedOpening) INITIAL_BALANCE else 0.13) * max(l.area, p.area) &&
+                    (verifiedDescent || min(l.area, p.area) >= balance * max(l.area, p.area)) &&
                     l.area + p.area >= 0.13 && (direction == 0 || direction == p.sign) &&
-                    !wrongOpeningDirection
+                    (!wrongOpeningDirection || verifiedDescent)
                 ) {
                     first = null
                     // Machine bench v1: a jolt right after a release is the stack reaching its stops at the bottom of
