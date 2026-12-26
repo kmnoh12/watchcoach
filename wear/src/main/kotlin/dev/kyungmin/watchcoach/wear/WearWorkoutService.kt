@@ -604,7 +604,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 sendLiveState(currentPhase(), running, force = true, restTelemetry = resting || pausedRestRemainingMs > 0L)
             }
             "HEARTBEAT" -> {
-                markPhoneAlive()
+                markPhoneAlive(heartbeatOnly = true)
                 // Phone heartbeat messages can arrive after COMPLETE and would
                 // otherwise recreate the foreground workout service forever.
                 // Keep the service alive only while a session is still owned.
@@ -1533,13 +1533,14 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         true
     }.onFailure { Log.e(TAG, "incomplete capture quarantine failed; runtime retained", it) }.getOrDefault(false)
 
-    private fun markPhoneAlive() {
+    private fun markPhoneAlive(heartbeatOnly: Boolean = false) {
         if (awayCoordinator.ownStep) return
         awayCoordinator.phoneLost = false
         val reconnected = !paired
         lastPhoneHeartbeatAtMs = System.currentTimeMillis()
         if (!paired) paired = true
-        broadcastState(force = true)
+        // A steady heartbeat only extends the watchdog deadline. The next sensor or clock tick owns the UI.
+        if (!heartbeatOnly || reconnected) broadcastState(force = true)
         if (reconnected) {
             // A crash report that found no phone at launch goes out as soon as one is reachable.
             Thread({ runCatching { CrashReportRelay.relayIfUndelivered(applicationContext) } }, "crash-report-retry").start()

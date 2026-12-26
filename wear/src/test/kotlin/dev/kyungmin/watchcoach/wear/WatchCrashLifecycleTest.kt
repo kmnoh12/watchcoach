@@ -140,6 +140,30 @@ class WatchCrashLifecycleTest {
         }
     }
 
+    @Test fun steadyHeartbeatsRefreshLivenessWithoutRedrawingTheWorkout() {
+        val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+        try {
+            val service = controller.get()
+            service.onStartCommand(start(), 0, 1)
+            val heartbeat = Intent().putExtra("command", "HEARTBEAT")
+            val before = field(service, "uiBroadcastCount") as Int
+            WearWorkoutService::class.java.getDeclaredField("lastPhoneHeartbeatAtMs")
+                .apply { isAccessible = true }.setLong(service, 1L)
+            repeat(3) { index ->
+                service.onStartCommand(heartbeat, 0, index + 2)
+            }
+            assertTrue((field(service, "lastPhoneHeartbeatAtMs") as Long) > 1L)
+            assertEquals(before, field(service, "uiBroadcastCount"))
+
+            WearWorkoutService::class.java.getDeclaredMethod("resetForPhoneDisconnect")
+                .apply { isAccessible = true }.invoke(service)
+            val disconnected = field(service, "uiBroadcastCount") as Int
+            service.onStartCommand(heartbeat, 0, 5)
+            assertEquals(true, field(service, "paired"))
+            assertEquals(disconnected + 1, field(service, "uiBroadcastCount"))
+        } finally { controller.destroy() }
+    }
+
     @Test fun pairMessageStillRecoversADurablyOwnedSession() {
         val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
         try {
