@@ -96,7 +96,8 @@ private fun TopBar(ui: CalibrationCameraUi, exerciseName: String, back: () -> Un
                 Box(Modifier.size(40.dp).clip(KShape.Control).tapClickable(onClick = back), contentAlignment = Alignment.Center) {
                     KIcon(KIcon.Back, KColors.OnPhoto)
                 }
-                Text(exerciseName, color = KColors.OnPhoto, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                FitText(softHyphenated(exerciseName, androidx.compose.ui.platform.LocalContext.current.resources.configuration.locales[0].language),
+                    KColors.OnPhoto, 17.sp, Modifier.weight(1f), FontWeight.Bold, maxLines = 2)
                 Text(lab("저장한 촬영", "Saved recordings"), color = KColors.OnPhoto, fontSize = 13.sp,
                     modifier = Modifier.clip(KShape.Control).tapClickable(onClick = openSaved).padding(horizontal = 10.dp, vertical = 8.dp))
             }
@@ -129,7 +130,7 @@ private fun Controls(
                     modifier = Modifier.weight(1f))
                 if (ui.wearingFromSettings) Text(if (ui.wearingSummary == null) lab("설정에서 저장  ›", "Save in settings  ›") else lab("설정에서 변경  ›", "Change in settings  ›"),
                     color = KColors.Accent, fontSize = 13.sp,
-                    modifier = Modifier.clip(KShape.Control).tapClickable(onClick = openWearingSettings).padding(6.dp))
+                    modifier = Modifier.clip(KShape.Control).tapClickable(onClick = openWearingSettings).padding(6.dp).weight(1f))
             }
         }
         if (ui.candidateWearingInvalid && !ui.recording) ActionButton(lab("뒤로 가서 후보 시험 다시 선택", "Go back and pick the candidate trial again"), KColors.AccentFill, KColors.OnAccent, back)
@@ -144,7 +145,7 @@ private fun Controls(
 private fun ActionButton(label: String, color: Color, content: Color, onClick: () -> Unit, enabled: Boolean = true) {
     Box(Modifier.fillMaxWidth().height(50.dp).clip(KShape.Control).background(if (enabled) color else KColors.SurfaceRaised)
         .tapClickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) {
-        Text(label, color = if (enabled) content else KColors.Muted, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        FitText(label, if (enabled) content else KColors.Muted, 15.sp, fontWeight = FontWeight.Bold, maxLines = 2)
     }
 }
 

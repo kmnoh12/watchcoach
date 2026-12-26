@@ -98,18 +98,11 @@ fun CameraBodyweightScreen(
             Box(Modifier.align(Alignment.TopCenter).size(frameWidth, frameHeight).background(Color.Black)) {
                 AndroidView({ preview }, Modifier.fillMaxSize())
                 AndroidView({ overlay }, Modifier.fillMaxSize())
-                CameraBetaTopBar(
-                    ui = ui,
-                    onCancel = onCancel,
-                    onSwitchCamera = onSwitchCamera,
-                )
-                if (ui.supported && !ui.permissionNeeded) {
-                    CameraOverlayHud(
-                        ui = ui,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = 66.dp, start = 12.dp, end = 12.dp),
-                    )
+                Column(Modifier.fillMaxWidth()) {
+                    CameraBetaTopBar(ui, onCancel, onSwitchCamera)
+                    if (ui.supported && !ui.permissionNeeded) {
+                        CameraOverlayHud(ui, Modifier.padding(top = 6.dp, start = 12.dp, end = 12.dp))
+                    }
                 }
             }
 
@@ -181,14 +174,8 @@ private fun CameraBetaTopBar(
                     .padding(horizontal = 8.dp, vertical = 2.dp),
             )
             if (ui.exerciseName.isNotBlank()) {
-                Text(
-                    text = ui.exerciseName,
-                    color = KColors.OnPhoto,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                FitText(softHyphenated(ui.exerciseName, androidx.compose.ui.platform.LocalContext.current.resources.configuration.locales[0].language),
+                    KColors.OnPhoto, 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
             }
         }
 
@@ -306,15 +293,16 @@ private fun StabilizationRing(
 }
 
 @Composable
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 private fun SetupChecklistRow(ui: CameraBodyweightUiState) {
     val onePersonAlert = ui.notice == CameraBodyweightNotice.MULTIPLE_PEOPLE
     val fullBodyAlert = ui.notice == CameraBodyweightNotice.NO_PERSON || ui.notice == CameraBodyweightNotice.LOW_VISIBILITY
     val holdPoseActive = ui.phase == CameraBodyweightPhase.STABILIZING || ui.notice == CameraBodyweightNotice.HOLD_STILL_TO_START
     val holdPoseAlert = ui.notice == CameraBodyweightNotice.POSTURE_NOT_READY
 
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    androidx.compose.foundation.layout.FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         SetupChip(
             label = stringResource(R.string.camera_beta_one_person),
@@ -380,8 +368,8 @@ private fun CameraBetaControlPanel(
                     Text(
                         text = ui.reps.toString(),
                         color = if (ui.ready || ui.reps > 0) KColors.Accent else KColors.White,
-                        fontSize = 56.sp,
-                        lineHeight = 58.sp,
+                        fontSize = 56.sp * minOf(1f, 1.2f / androidx.compose.ui.platform.LocalDensity.current.fontScale),
+                        lineHeight = 58.sp * minOf(1f, 1.2f / androidx.compose.ui.platform.LocalDensity.current.fontScale),
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.testTag("camera-rep-count"),
                     )
@@ -407,14 +395,9 @@ private fun CameraBetaControlPanel(
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    Text(
-                        text = ui.autoEndText ?: ui.statusText.ifEmpty { stringResource(R.string.camera_beta_starting) },
-                        color = if (ui.ready || ui.autoEndText != null) KColors.Accent else KColors.White,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    FitText(ui.autoEndText ?: ui.statusText.ifEmpty { stringResource(R.string.camera_beta_starting) },
+                        if (ui.ready || ui.autoEndText != null) KColors.Accent else KColors.White,
+                        15.sp, fontWeight = FontWeight.Bold, maxLines = 2)
                     if (ui.guidanceHint.isNotBlank()) {
                         Text(
                             text = ui.guidanceHint,
@@ -525,13 +508,7 @@ private fun CameraBetaButton(
             .tapClickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = label,
-            color = if (enabled) fg else KColors.Muted,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        FitText(label, if (enabled) fg else KColors.Muted, 15.sp, fontWeight = FontWeight.Bold, maxLines = 2,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
