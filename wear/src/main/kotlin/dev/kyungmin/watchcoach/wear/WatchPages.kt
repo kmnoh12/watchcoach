@@ -224,7 +224,9 @@ internal class EditPageView(context: Context) : Grid432(context) {
     val segPrevious = text(10f, WatchWorkoutFace.WHITE, bold = true)
     val segNext = text(10f, WatchWorkoutFace.MUTED, medium = true)
     private val segTrack = View(context).apply { background = round(WatchWorkoutFace.CARD, 12) }
-    val finish = text(12f, Color.rgb(23, 22, 18), bold = true).apply { background = round(WatchWorkoutFace.BONE, 14) }
+    val finish = text(12f, Color.rgb(23, 22, 18), bold = true).apply {
+        background = touchBackground(WatchWorkoutFace.BONE, 14, 0, 16)
+    }
     val chevronDown = ChevronView(context, false)
     private val repsRow = Row(Field.REPS)
     private val weightRow = Row(Field.WEIGHT)
@@ -235,15 +237,23 @@ internal class EditPageView(context: Context) : Grid432(context) {
         setColor(color); cornerRadius = radiusUnits * density * 0.5f * (resources.displayMetrics.widthPixels.coerceAtLeast(1) / 432f) * 2f / density
     }
 
+    // The outer bounds receive taps. Keep the visible button and its label inside the original grid cell.
+    private fun touchBackground(color: Int, radius: Int, horizontal: Int, vertical: Int): android.graphics.drawable.InsetDrawable {
+        val scale = resources.displayMetrics.widthPixels / 432f
+        val x = (horizontal * scale).roundToInt()
+        val y = (vertical * scale).roundToInt()
+        return android.graphics.drawable.InsetDrawable(round(color, radius), x, y, x, y)
+    }
+
     private inner class Row(val field: Field) {
         val value = text(15.5f, WatchWorkoutFace.WHITE, medium = true).apply {
-            background = round(WatchWorkoutFace.CARD, 12); isClickable = true; isFocusable = true
+            background = touchBackground(WatchWorkoutFace.CARD, 12, 4, 5); isClickable = true; isFocusable = true
             setOnClickListener { onKeypad(field) }
         }
         val buttons = listOf(-5, -1, 1, 5).map { delta ->
             text(11f, WatchWorkoutFace.BONE).apply { typeface = Typeface.create(Typeface.DEFAULT, 600, false) }.also { b ->
                 b.text = when (delta) { -5 -> "−5"; -1 -> "−"; 1 -> "+"; else -> "+5" }
-                b.background = round(if (abs(delta) == 5) WatchWorkoutFace.LARGE_STEP else WatchWorkoutFace.CONTROL, 12)
+                b.background = touchBackground(if (abs(delta) == 5) WatchWorkoutFace.LARGE_STEP else WatchWorkoutFace.CONTROL, 12, 4, 5)
                 b.isClickable = true; b.isFocusable = true
                 b.contentDescription = context.getString(
                     if (field == Field.REPS) R.string.watch_edit_reps_prefix else R.string.watch_edit_weight_prefix,
@@ -325,18 +335,19 @@ internal class EditPageView(context: Context) : Grid432(context) {
         place(segTrack, 50, 108, 382, 152); place(segPrevious, 54, 112, 214, 148); place(segNext, 218, 112, 378, 148)
         val firstTop = if (measure) 134 else 166; val secondTop = if (measure) 206 else 238
         layoutRow(repsRow, firstTop); layoutRow(weightRow, secondTop)
-        place(finish, 76, 298, 356, 362)
+        place(finish, 76, 282, 356, 378)
         place(chevronDown, 199, 398, 233, 415)
     }
 
     private fun layoutRow(row: Row, top: Int) {
-        val h = 62
-        var x = 38
-        place(row.buttons[0], x, top, x + 62, top + h); x += 70
-        place(row.buttons[1], x, top, x + 62, top + h); x += 70
-        place(row.value, x, top, x + 76, top + h); fitWidth(row.value); x += 84
-        place(row.buttons[2], x, top, x + 62, top + h); x += 70
-        place(row.buttons[3], x, top, x + 62, top + h)
+        val controls = listOf(row.buttons[0], row.buttons[1], row.value, row.buttons[2], row.buttons[3])
+        var x = 34
+        for (control in controls) {
+            val width = if (control === row.value) 84 else 70
+            place(control, x, top - 5, x + width, top + 67)
+            x += width
+        }
+        fitWidth(row.value)
     }
 
     /** Shows a value as a large number with a small unit, e.g. 12 회, 20 kg, 105 kg. */
