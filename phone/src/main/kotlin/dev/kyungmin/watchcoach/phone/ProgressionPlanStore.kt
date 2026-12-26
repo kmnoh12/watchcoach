@@ -51,9 +51,9 @@ internal class ProgressionPlanStore(private val context: Context) {
                 return@forEachIndexed
             }
             val signature = layout(item)
-            val source = ownHistory
-                .maxWithOrNull(compareBy<ExerciseLog> { it.epochDay }.thenBy { it.startedAtMs }
-                    .thenBy { it.sessionId.orEmpty() }.thenBy { it.exerciseIndex }.thenBy { it.routineId.orEmpty() })
+            val engine = ProgressionEngine()
+            val planKey = ProgressionKey(routine.id, item.exercise.id, index, item.exercise.equipment)
+            val source = engine.sessions(planKey, ownHistory).firstOrNull()
             // Include corrected evidence so a late manual correction is recalculated once.
             val sessionSource = source?.let { "${it.sessionId}:${it.epochDay}:${it.startedAtMs}" }.orEmpty()
             val evidenceToken = source?.let { ExerciseHistoryCodec.encode(listOf(it)) }.orEmpty()
@@ -72,14 +72,14 @@ internal class ProgressionPlanStore(private val context: Context) {
                     else oldUpper?.optInt(savedIndices[i])?.takeIf { it > 0 } ?: maxOf(ProgressionDefaults.upper(item.exercise.pattern) ?: 10, set.targetReps)
                 ProgressionSetTarget("${set.setId}:${set.setType}:${set.gripType}", set.weightKg, set.targetReps, set.setType == SetType.WARMUP, upper)
             }
-            val plan = ProgressionPlan(ProgressionKey(routine.id, item.exercise.id, index, item.exercise.equipment), sets, item.exercise.pattern, load(item))
+            val plan = ProgressionPlan(planKey, sets, item.exercise.pattern, load(item))
             val increment = ProgressionIncrementStore(context).candidate(item.exercise.id, item.exercise.equipment,
                 ownHistory.flatMap { it.sets }.mapNotNull { it.weightKg }).getOrThrow()
             // ENGINE_RULES changes whenever engine rules change, so targets saved by an older rule are recomputed once.
             val token = "$ENGINE_RULES/$evidenceToken/${settings.speed.name}/${increment.kg}/${increment.needsConfirmation}/${increment.observedSteps}/${increment.confirmed}"
             val output = if (repaired != null || !settings.enabled ||
                 (sameLayout && saved?.optString("source") == token)
-            ) null else ProgressionEngine().nextTargets(plan, ownHistory, settings, increment)
+            ) null else engine.nextTargets(plan, ownHistory, settings, increment)
             val manual = sets.mapIndexed { i, target ->
                 val old = oldTargets?.optJSONObject(savedIndices[i])
                 val edited = old != null && (target.weightKg != old.nullableDouble("weight") || target.targetReps != old.getInt("reps"))

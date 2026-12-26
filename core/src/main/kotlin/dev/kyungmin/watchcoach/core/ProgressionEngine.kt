@@ -8,6 +8,15 @@ sealed interface ProgressionDecision {
 }
 
 class ProgressionEngine {
+    /** One confirmation per session. For repeated exercises prefer the same slot, as in lastDone. */
+    fun sessions(key: ProgressionKey, history: List<ExerciseLog>): List<ExerciseLog> =
+        history.filter { it.exerciseId == key.exerciseId && it.equipment == key.equipment }
+            .sortedWith(compareByDescending<ExerciseLog> { it.epochDay }.thenByDescending { it.startedAtMs }
+                .thenByDescending { it.sessionId.orEmpty() }
+                .thenByDescending { it.routineId == key.routineId && it.exerciseIndex == key.exerciseIndex }
+                .thenByDescending { it.exerciseIndex }.thenByDescending { it.routineId.orEmpty() })
+            .distinctBy { it.sessionId ?: "legacy:${it.epochDay}:${it.startedAtMs}" }
+
     /** Pure: only confirmed historical sets drive a next plan. Never mutates its input or lowers a load. */
     fun nextTargets(
         plan: ProgressionPlan, history: List<ExerciseLog>,
@@ -15,12 +24,7 @@ class ProgressionEngine {
     ): List<ProgressionSetTarget>? {
         if (!settings.enabled || plan.load == ProgressionLoad.TIME) return null
         val defaultUpper = ProgressionDefaults.upper(plan.pattern) ?: return null
-        val sessions = history.filter {
-            it.exerciseId == plan.key.exerciseId && it.equipment == plan.key.equipment
-        }.sortedWith(compareByDescending<ExerciseLog> { it.epochDay }.thenByDescending { it.startedAtMs }
-            .thenByDescending { it.sessionId.orEmpty() }.thenByDescending { it.exerciseIndex }
-            .thenByDescending { it.routineId.orEmpty() })
-            .distinctBy { it.sessionId ?: "legacy:${it.epochDay}:${it.startedAtMs}" }
+        val sessions = sessions(plan.key, history)
         val work = plan.sets.filterNot { it.isWarmup }
         if (work.isEmpty()) return null
         val positions = work.indices.associateBy { work[it].positionKey.substringBefore(':') }

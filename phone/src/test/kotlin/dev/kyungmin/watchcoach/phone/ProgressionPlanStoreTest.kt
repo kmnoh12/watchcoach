@@ -26,7 +26,8 @@ class ProgressionPlanStoreTest {
         plannedSets = routine.exercises.flatMapIndexed { ei, item -> item.sets.mapIndexed { si, set ->
             PlannedSetSnapshot(ei, item.exercise.id, si, set.targetReps, set.weightKg, true,
                 setType = set.setType.name, performedReps = set.targetReps, repSource = SetRepSource.MANUAL,
-                equipment = item.exercise.equipment, pattern = item.exercise.pattern, setId = "$id-$si", attemptId = "a")
+                equipment = item.exercise.equipment, pattern = item.exercise.pattern,
+                setId = if (ei == 0) "$id-$si" else "$id-$ei-$si", attemptId = "a")
         } }, performedReps = emptyMap(), phase = WorkoutPhase.WORKING, restEndAtMs = 0, pausedRestRemainingMs = 0,
         paused = false, startedAtMs = start, pausedSinceMs = 0, totalPausedMs = 0, lastSequence = 0,
         lastCompletedSetKey = null, captureStates = emptyMap())
@@ -400,5 +401,26 @@ class ProgressionPlanStoreTest {
             ExerciseHistoryStore(context).loadForCarry(), null, null, null,
         )
         assertEquals(listOf(15, 9, 7), preview.exercises.single().sets.map { it.reps })
+    }
+
+    @Test fun repeatedExerciseUsesItsOwnPositionForTheRetryAndThePreviousSet() {
+        val r = routine()
+        r.exercises.add(routine().exercises.single().let { item ->
+            item.copy(sets = item.sets.map { it.copy(setId = "second-${it.setId}") }.toMutableList())
+        })
+        val store = ProgressionPlanStore(context)
+        store.prefill(r).getOrThrow()
+        val session = completed(r, "day")
+        val snapshot = session.copy(plannedSets = session.plannedSets.mapIndexed { i, row ->
+            row.copy(performedReps = listOf(15, 6, 15, 4)[i])
+        })
+        store.register("day", r, snapshot.plannedSets.map { it.setId }).getOrThrow()
+        val history = ExerciseHistoryStore(context)
+        history.addAll(store.logs(snapshot, 1))
+        repeat(2) { store.prefill(r).getOrThrow() }
+        assertEquals(listOf(6, 4), r.exercises.indices.map { index ->
+            history.loadForCarry().lastDone("bench", r.id, index, "바벨")!!.sets.last().reps
+        })
+        assertEquals(listOf(7, 5), r.exercises.map { it.sets.last().targetReps })
     }
 }
