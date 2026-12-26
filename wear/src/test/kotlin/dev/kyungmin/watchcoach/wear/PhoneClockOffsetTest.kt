@@ -88,6 +88,17 @@ class PhoneClockOffsetTest {
         assertNear(phoneEnd + 60_000 + ahead, rest(phoneEnd + 60_000))
     }
 
+    @Test fun aLostFirstProbeCanBeRetriedDuringTheStartCountdown() {
+        val clock = PhoneClock(app)
+        assertTrue(clock.shouldAsk())
+        assertFalse(clock.shouldAsk())
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(3))
+        assertTrue(clock.shouldAsk())
+        measure()
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(3))
+        assertFalse(clock.shouldAsk())
+    }
+
     @Test fun aSlowReplyIsNotBelieved() {
         deliver("/watchcoach/time-reply", "1|${SystemClock.elapsedRealtime() - 30_000}|${phoneNow()}")
         val phoneEnd = phoneNow() + 30_000

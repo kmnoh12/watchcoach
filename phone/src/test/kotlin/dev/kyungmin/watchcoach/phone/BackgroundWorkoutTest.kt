@@ -29,6 +29,7 @@ class BackgroundWorkoutTest {
         assertEquals(3_000L, restWatchIntervalMs(initial.copy(paused = true), 1_000L, holdWaiting = true, manualAutoFinish = true))
         val rest = initial.copy(phase = WorkoutPhase.RESTING, restEndAtMs = 60_000L)
         assertEquals(250L, restWatchIntervalMs(rest, 1_000L, holdWaiting = false, manualAutoFinish = true))
+        assertEquals(37L, restWatchIntervalMs(rest, 59_963L, holdWaiting = false, manualAutoFinish = true))
         val set = initial.plannedSets.first().copy(exerciseId = "leg_press", workingStartedAtMs = 1_000L, setTimerLimitMs = 30_000L)
         val timed = initial.copy(plannedSets = listOf(set))
         assertEquals(250L, restWatchIntervalMs(timed, 1_000L, holdWaiting = false, manualAutoFinish = true))

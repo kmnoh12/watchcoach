@@ -71,18 +71,51 @@ class SilentSensorRecoveryTest {
 
     // --- process death mid-set ---
 
+    @Test fun quietCountingDoesNotRedrawTheWatchOnEverySensorTick() {
+        start()
+        try {
+            feed(500)
+            val before = field("uiBroadcastCount").getInt(service)
+            val samples = field("captureSampleCount").getInt(service)
+            feed(2_000)
+            assertEquals(100, field("captureSampleCount").getInt(service) - samples)
+            assertEquals(2, field("uiBroadcastCount").getInt(service) - before)
+            rep(1)
+            assertEquals(3, field("uiBroadcastCount").getInt(service) - before)
+        } finally { controller.destroy() }
+    }
+
     @Test fun aRestoredSetAtItsTargetEndsOnceTheWristIsStill() = restoredSetEnds(10)
 
     @Test fun aRestoredSetShortOfItsTargetEndsOnceTheWristIsStill() = restoredSetEnds(8)
+
+    @Test fun aRestoredSetWithOnlyAPhoneCorrectionCanFinish() {
+        start()
+        try {
+            feed(500)
+            field("repAdjustment").setInt(service, 8)
+            restart()
+            assertEquals(0, reps)
+            assertTrue(field("measurementReady").getBoolean(service))
+            feed(6_000)
+            assertTrue(running)
+            feed(1_500)
+            assertFalse(running)
+            assertEquals(8, field("doneReps").getInt(service))
+        } finally { controller.destroy() }
+    }
 
     private fun restoredSetEnds(count: Int) {
         start()
         try {
             feed(500); rep(count); restart()
             assertEquals(count, reps)
+            assertTrue("already counting before the restart", field("measurementReady").getBoolean(service))
+            idle(8_000)
+            assertTrue("time without sensor samples cannot end the set", running)
             feed(6_000)
             assertTrue("not before a full quiet wait", running)
-            feed(5_000)
+            feed(1_500)
             assertFalse(running)
             assertEquals("$count", completedCount())
         } finally { controller.destroy() }

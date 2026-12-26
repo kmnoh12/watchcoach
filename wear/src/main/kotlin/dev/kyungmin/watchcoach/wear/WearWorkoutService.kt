@@ -216,7 +216,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private var heartRate = 0
     private var lastPeakAtMs = 0L
     private var lastStateAtMs = 0L
-    private var lastUiBroadcastAtMs = 0L
+    private var lastUiBroadcastElapsedMs = 0L
     private var sensorEventCount = 0
     private var uiBroadcastCount = 0
     private var liveStateCount = 0
@@ -1394,11 +1394,23 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 cancelMeasurementPreparation()
             }
             // An explicit edit/pause already owns a saved deadline that restarts on resume.
-            if (running && !countingPaused && !setEndHeld && reps > 0 && !resting && !bootChanged &&
+            if (running && !countingPaused && !setEndHeld && !resting && !bootChanged &&
                 calibrationStage == null && automaticWorkout()) {
-                recoveryQuiet = StartPoseStabilityGate(StartPoseGateConfig.forProfile(trackingProfile).copy(
-                    requireSetupMotion = false, maxSampleGapMs = WearMotionBatchPipeline.MOTION_DELIVERY_NS / 1_000_000L,
-                    stableDurationMs = dev.kyungmin.watchcoach.core.SetEndGate.PAUSE_BEFORE_TARGET_NS / 1_000_000L))
+                // A counted rep or a normal workout's capture proves the start gate was passed.
+                // Direction checks and hang references have their own restore paths above.
+                if (!measurementReady && startDirectionSnapshot.isEmpty() &&
+                    !ProfiledMotionRepDetector.usesSwingReturn(trackingProfile) && (reps > 0 || captureSampleCount > 0)) {
+                    startPoseGate = null
+                    measurementReady = true
+                    measurementArmed = true
+                    forearmRotationDetector?.beginCounting()
+                    profiledMotionDetector?.beginCounting()
+                }
+                if (reps > 0 || shownCount() > 0) {
+                    recoveryQuiet = StartPoseStabilityGate(StartPoseGateConfig.forProfile(trackingProfile).copy(
+                        requireSetupMotion = false, maxSampleGapMs = WearMotionBatchPipeline.MOTION_DELIVERY_NS / 1_000_000L,
+                        stableDurationMs = dev.kyungmin.watchcoach.core.SetEndGate.PAUSE_BEFORE_TARGET_NS / 1_000_000L))
+                }
             }
             if (running && !countingPaused && reps >= targetReps && trackingProfile.mode != TrackingMode.MANUAL_REQUIRED &&
                 dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId).stopAtTarget) completeSet() else if (running) registerSensors()
@@ -1901,10 +1913,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             } else {
                 if (immediate || secondChanged) {
                     sendLiveState("RESTING", false, force = true, restTelemetry = true, periodicRest = !immediate)
-                    broadcastState(force = immediate)
+                    broadcastState(force = immediate || left <= 3L)
                 }
-                val untilBoundary = (remaining % 1_000L).takeIf { it > 0L } ?: 1_000L
-                restTicker?.let { handler.postDelayed(it, untilBoundary + REST_TICK_SLACK_MS) }
+                restTicker?.let { handler.postDelayed(it, restBoundaryDelayMs(remaining)) }
             }
         } catch (error: Exception) { runtimeFailure("rest-timer", error) }
     }
@@ -2728,6 +2739,14 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     }
 
     private fun broadcastState(force: Boolean = false) {
+        val elapsed = android.os.SystemClock.elapsedRealtime()
+        // Count changes and phase transitions force an immediate update. Between them only the
+        // sample count changes on every motion event. Keep fast updates for preparation and calibration.
+        val interval = if (running && measurementReady && calibrationStage == null &&
+            patterns.patternShadowCommandId.isBlank()) WearOutboundDispatcher.LIVE_STATE_MIN_INTERVAL_MS
+        else UI_BROADCAST_INTERVAL_MS
+        if (!force && elapsed - lastUiBroadcastElapsedMs < interval) return
+        lastUiBroadcastElapsedMs = elapsed
         val now = System.currentTimeMillis()
         recordState.observe(sessionId, setId, attemptId, running || paused && !resting && pausedRestRemainingMs == 0L)
         WatchSessionTally.get(this).observe(
@@ -2735,10 +2754,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             assisted = dev.kyungmin.watchcoach.core.AssistedExercise.matches(exerciseId, exerciseName),
         )
         recordState.currentRecord()?.let { WatchSessionTally.get(this).noteSetRecord(it.sessionId, it.setId) }
-        if (!force && now - lastUiBroadcastAtMs < UI_BROADCAST_INTERVAL_MS) return
         val phase = currentPhase()
         LocalExitDiagnostics.workoutPhase(phase, sessionId, lastCaptureTimestampNs)
-        lastUiBroadcastAtMs = now
         uiBroadcastCount += 1
         val homeStore = WatchHomeStore(this)
         sendBroadcast(
@@ -2856,6 +2873,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         private val REP_CUE_TOKEN = Any()
         /** Lands the rest tick just past a whole second so the countdown has already changed. */
         private const val REST_TICK_SLACK_MS = 5L
+        internal fun restBoundaryDelayMs(leftMs: Long): Long {
+            val untilBoundary = (leftMs % 1_000L).takeIf { it > 0L } ?: 1_000L
+            return untilBoundary + REST_TICK_SLACK_MS
+        }
         /** If the phone's SET arrives this close to the watch's deadline, still play the 0 s rest-end buzz. */
         private const val REST_END_ARRIVAL_TOLERANCE_MS = 750L
         private const val ACTIVE_HEART_PERIOD_US = 200_000

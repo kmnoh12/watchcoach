@@ -31,6 +31,10 @@ internal fun promoteForegroundSafely(start: () -> Unit): Boolean = try {
 
 internal fun restWatchIntervalMs(snapshot: WorkoutSnapshot?, nowMs: Long, holdWaiting: Boolean, manualAutoFinish: Boolean): Long {
     val active = snapshot?.takeUnless { it.paused }
+    if (active?.phase == WorkoutPhase.RESTING) {
+        val leftMs = active.restEndAtMs - nowMs
+        if (leftMs in 1L..250L) return leftMs
+    }
     val hasDeadline = active != null && (holdWaiting || active.phase == WorkoutPhase.RESTING ||
         SetClock.remainingMs(active, nowMs, manualAutoFinish) != null)
     return if (hasDeadline) 250L else PhoneWorkoutService.HEARTBEAT_INTERVAL_MS

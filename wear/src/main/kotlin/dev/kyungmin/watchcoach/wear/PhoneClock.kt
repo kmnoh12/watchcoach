@@ -65,8 +65,14 @@ internal class PhoneClock(context: Context) {
         val now = SystemClock.elapsedRealtime()
         val fresh = current() != null && now - prefs.getLong("takenAt", 0) < REFRESH_MS
         val since = now - prefs.getLong("askedAt", -REFRESH_MS)
-        if (since in 0 until if (fresh) REFRESH_MS else RETRY_MS) return@synchronized false
-        prefs.edit().putLong("askedAt", now).apply()
+        // Retry a lost first probe on the next heartbeat, then back off for phones without clock support.
+        val interval = when {
+            fresh -> REFRESH_MS
+            prefs.getBoolean("firstProbe", false) -> FIRST_RETRY_MS
+            else -> RETRY_MS
+        }
+        if (since in 0 until interval) return@synchronized false
+        prefs.edit().putLong("askedAt", now).putBoolean("firstProbe", since !in 0 until REFRESH_MS).apply()
         true
     }
 
@@ -78,6 +84,7 @@ internal class PhoneClock(context: Context) {
         const val MAX_AGE_MS = 86_400_000L
         const val MAX_OWN_CLOCK_MOVE_MS = 2_000L
         const val REFRESH_MS = 300_000L
+        const val FIRST_RETRY_MS = 3_000L
         const val RETRY_MS = 15_000L
         const val KEPT_PAIRS = 16
     }

@@ -242,6 +242,11 @@ class RepCueSyncTest {
         }
     }
 
+    @Test fun restNumberWakesJustAfterTheSameBoundaryAsTheCue() {
+        assertEquals(355L, WearWorkoutService.restBoundaryDelayMs(3_350L))
+        assertEquals(1_005L, WearWorkoutService.restBoundaryDelayMs(3_000L))
+    }
+
     @Test fun restEndVibrationStillFiresWhenPhoneSetArrivesSlightlyBeforeWatchDeadline() {
         val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
         val service = controller.get()
