@@ -1206,7 +1206,10 @@ class MainActivity : Activity() {
             if (runtimePhase == "READY") restRing.clearProgress()
             else restRing.setProgress(requireNotNull(count).toFloat() / targetReps)
             restRing.visibility = View.VISIBLE
-        } else restRing.visibility = View.GONE
+        } else {
+            restRing.clearProgress()
+            restRing.visibility = View.GONE
+        }
         rollCountIfChanged(measuring && !setTiming)
         val presentation = if (active) "active" else if (complete) "complete" else "home"
         if (lastPresentation != presentation) {

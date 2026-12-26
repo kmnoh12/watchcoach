@@ -71,11 +71,17 @@ internal open class Grid432(context: Context) : FrameLayout(context) {
         val scale = minOf(measuredWidth, measuredHeight) / 432f
         designSp.forEach { (view, sp) ->
             var px = sp * 2f * scale
-            val box = positions[view]?.width()?.times(scale)
-            if (view in fitting && box != null && box > 0f && px > 0f) {
+            val box = positions[view]?.width()?.times(scale)?.toInt()?.minus(view.compoundPaddingLeft + view.compoundPaddingRight)?.toFloat()
+            if (view in fitting && box != null && box > 2f && px > 0f) {
+                val target = box - 2f
                 view.paint.textSize = px
                 val wanted = android.text.Layout.getDesiredWidth(view.text, view.paint)
-                if (wanted > box) px *= box / wanted * 0.98f
+                if (wanted > target) {
+                    px *= target / wanted * 0.96f
+                    view.paint.textSize = px
+                    val retry = android.text.Layout.getDesiredWidth(view.text, view.paint)
+                    if (retry > target) px *= target / retry * 0.96f
+                }
             }
             view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px)
         }
