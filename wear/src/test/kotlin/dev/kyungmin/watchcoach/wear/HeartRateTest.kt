@@ -114,6 +114,34 @@ class HeartRateTest {
         assertTrue(runtime.contains("acc=1 raw=62..114 un=1 nc=0 z=0 st=1 sus=0 rst=0"))
         assertFalse(runtime.contains("external_rotation"))
     }
+    @Test fun lowSetRecordsPrecedingRawRangesAndAcceptedValuesEvenWithGoodAccuracy() {
+        val app = RuntimeEnvironment.getApplication()
+        LocalExitDiagnostics.install(app)
+        val s = service()
+        start(s)
+        s.onStartCommand(command("REST", revision = 2), 0, 2)
+        fun advance(seconds: Long) = org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(seconds))
+        sendHeartEvent(s, 120f)
+        advance(65)
+        sendHeartEvent(s, 112f)
+        advance(20)
+        sendHeartEvent(s, 90f)
+        advance(10)
+        sendHeartEvent(s, 69f, SensorManager.SENSOR_STATUS_UNRELIABLE)
+        advance(1)
+        sendHeartEvent(s, 75f)
+        advance(1)
+        s.onStartCommand(command("SET", revision = 3).putExtra("setIndex", 3), 0, 3)
+        sendHeartEvent(s, 73f)
+        advance(1)
+        sendHeartEvent(s, 76f)
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod<Any>(s, "completeSet",
+            org.robolectric.util.ReflectionHelpers.ClassParameter.from(Boolean::class.javaPrimitiveType, true))
+        val runtime = LocalExitDiagnostics.readReports().getOrThrow().getValue("runtime-events.json")
+        assertTrue(runtime.contains("set=4 pre10=-,-,112,-,90,69..75!"))
+        assertTrue(runtime.contains("accepted=73..76"))
+    }
+
     @Test fun pauseAndNewSessionWaitForNewHeartRate() {
         val s = service(); start(s); set(s, "heartRate", 120)
         s.onStartCommand(command("PAUSE", revision = 2), 0, 2)

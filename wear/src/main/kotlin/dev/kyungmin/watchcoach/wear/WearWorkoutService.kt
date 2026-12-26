@@ -1677,7 +1677,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         if (incomingSessionId != sessionId) {
             heartRate = 0; heartRateTracker.resetSession()
         }
-        heartRateTracker.setDiag.reset()
+        heartRateTracker.beginSet(android.os.SystemClock.elapsedRealtimeNanos())
         if (sessionId != incomingSessionId) patterns.resetTempoSession()
         WatchHomeStore(this).leaveCompletion()
         val preservingTarget = incomingSessionId == sessionId && sameSet(intent)
@@ -2358,6 +2358,11 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         if (manual && calibrationStage == null && measurementReady) flushForearmRotation()
         val rotationDiagnostics = forearmRotationDetector?.diagnostics()
         val wasCalibration = calibrationStage != null || sessionId.startsWith("calibration-")
+        if (!wasCalibration) {
+            heartRateTracker.lowSetDetail(setIndex)?.let {
+                LocalExitDiagnostics.runtimeNote("heart-rate-low", it, sessionId, "SET_COMPLETE", lastCaptureTimestampNs)
+            }
+        }
         if (!wasCalibration && heartRateTracker.setDiag.hasAnomaly) {
             LocalExitDiagnostics.runtimeNote("heart-rate-set", heartRateTracker.setDiag.format(), sessionId, "SET_COMPLETE", lastCaptureTimestampNs)
         }
