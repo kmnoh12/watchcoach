@@ -61,6 +61,20 @@ class WatchCrashLifecycleTest {
             .apply { isAccessible = true }.invoke(listener, path, payload)
     }
 
+    @Test fun refusedProbePromotionStopsWithoutStartingSensorsOrAStickyRetry() {
+        ForegroundService.reject = true
+        val controller = Robolectric.buildService(ProbeService::class.java).create()
+        try {
+            val service = controller.get()
+            assertEquals(Service.START_NOT_STICKY, service.onStartCommand(Intent(), 0, 1))
+            assertTrue(shadowOf(service).isStoppedBySelf)
+            assertFalse(ProbeStatus.running)
+            assertFalse(ProbeStatus.connected)
+        } finally {
+            controller.destroy()
+        }
+    }
+
     @Test fun staleCompletionAcknowledgementsDoNotStartAnIdleOwner() {
         val listener = Robolectric.buildService(WearCommandService::class.java).get()
         val ack = WearSync.setAck("finished", "leg_press", 1, "already-acked")

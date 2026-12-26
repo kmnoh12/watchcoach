@@ -443,14 +443,11 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
     internal fun applyAwayOrFinish(report: AwayReport, nowMs: Long): Result<AwayApplyOutcome> = synchronized(lock) {
         runCatching {
             if (isSessionClosed(report.sessionId)) {
-                report.entries.forEachIndexed { index, done ->
-                    if (done !is AwayEntry.Done) return@forEachIndexed
-                    val typed = report.entries.drop(index + 1).filterIsInstance<AwayEntry.Edit>()
-                        .lastOrNull { it.previous && it.setId == done.setId && it.reps != null }?.reps
-                    val source = if (typed != null) SetRepSource.MANUAL else done.source ?: SetRepSource.WATCH
-                    val added = addToFinished(SetCompletionEvent(report.sessionId, done.exerciseId, done.setIndex, typed ?: done.reps ?: 0, 0, 0,
-                        source, done.setId, done.attemptId, completedAtMs = done.atMs), done.atMs.takeIf { source != SetRepSource.MANUAL })
-                    if (!added) android.util.Log.w("WatchCoachEvent", "set done away not added to the finished workout set=${done.setId}")
+                FinishedWorkoutStore(context).applyLateAway(report.sessionId, freshAwayEntries(report)) { snapshot, entry ->
+                    when (entry) {
+                        is AwayEntry.Done -> withAwaySet(snapshot, entry, finished = true)
+                        is AwayEntry.Edit -> withAwayEdit(snapshot, entry, nowMs)
+                    }
                 }
                 return@runCatching AwayApplyOutcome.ClosedSession
             }
@@ -471,13 +468,7 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
     fun applyAway(report: AwayReport, nowMs: Long): Result<Pair<WorkoutSnapshot, Boolean>?> = synchronized(lock) {
         runCatching {
             val before = read()?.takeIf { it.sessionId == report.sessionId } ?: return@runCatching null
-            fun receipts(key: String) = JSONArray(prefs.getString(key, "[]")!!).let { rows -> List(rows.length(), rows::getJSONObject) }
-            val typed = receipts(KEY_MANUAL_RECEIPTS).map { it.getString("id") }.toSet()
-            // Only what was carried out here: a refused tap that then ended a set on the watch still brings its count.
-            val tapped = receipts(KEY_WATCH_CONTROLS).associate { it.getString("id") to (WatchWorkoutControlAck.decode(it.getString("ack")).status == WatchWorkoutControlStatus.APPLIED) }
-            val fresh = report.entries.filter {
-                !hasCompletionReceipt(report.sessionId, it.id) && it.id !in typed && (if (it is AwayEntry.Done) tapped[it.id] != true else it.id !in tapped)
-            }
+            val fresh = freshAwayEntries(report)
             var current = fresh.fold(before) { snapshot, entry -> when (entry) {
                 is AwayEntry.Done -> withAwaySet(snapshot, entry)
                 is AwayEntry.Edit -> withAwayEdit(snapshot, entry, nowMs)
@@ -493,7 +484,17 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
         }
     }
 
-    private fun withAwaySet(current: WorkoutSnapshot, entry: AwayEntry.Done): WorkoutSnapshot {
+    private fun freshAwayEntries(report: AwayReport): List<AwayEntry> {
+        fun receipts(key: String) = JSONArray(prefs.getString(key, "[]")!!).let { rows -> List(rows.length(), rows::getJSONObject) }
+        val typed = receipts(KEY_MANUAL_RECEIPTS).map { it.getString("id") }.toSet()
+        // Only what was carried out here: a refused tap that then ended a set on the watch still brings its count.
+        val tapped = receipts(KEY_WATCH_CONTROLS).associate { it.getString("id") to (WatchWorkoutControlAck.decode(it.getString("ack")).status == WatchWorkoutControlStatus.APPLIED) }
+        return report.entries.filter {
+            !hasCompletionReceipt(report.sessionId, it.id) && it.id !in typed && (if (it is AwayEntry.Done) tapped[it.id] != true else it.id !in tapped)
+        }
+    }
+
+    private fun withAwaySet(current: WorkoutSnapshot, entry: AwayEntry.Done, finished: Boolean = false): WorkoutSnapshot {
         // By set, not attempt: leaving the set here meanwhile gave it a new attempt, but it was still done.
         val set = current.plannedSets.singleOrNull { it.setId == entry.setId && it.exerciseId == entry.exerciseId }
         if (set == null) {
@@ -512,7 +513,7 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
             unilateral = entry.unilateral?.let { if (reps == null || source == null || reps == entry.reps) it else it.withWatchReps(reps, source) } ?: set.unilateral,
             durationSeconds = entry.durationSeconds ?: set.durationSeconds, completedDurationMs = entry.completedDurationMs ?: set.completedDurationMs,
             completedActiveMs = if (set.completed) set.completedActiveMs else WorkoutElapsed.activeMsAt(current, entry.atMs))
-        val scheduled = !set.completed && WorkoutSessionReducer.nextPendingSet(current)?.setId == set.setId
+        val scheduled = !finished && !set.completed && WorkoutSessionReducer.nextPendingSet(current)?.setId == set.setId
         val sets = current.plannedSets.map { if (it === set) done else it }
         val filled = current.copy(plannedSets = sets, performedReps = sets.filter { it.completed }.groupBy { it.exerciseId }
             .mapValues { (_, values) -> values.sumOf { it.performedReps ?: 0 } })
@@ -651,7 +652,8 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
     }
 
     /** A count the watch could only deliver after its workout was finished here; see [FinishedWorkoutStore.addLateCount]. */
-    fun addToFinished(event: SetCompletionEvent, countedAtMs: Long?): Boolean = FinishedWorkoutStore(context).addLateCount(event, countedAtMs)
+    fun addToFinished(event: SetCompletionEvent, countedAtMs: Long?, editOnly: Boolean = false): Boolean =
+        FinishedWorkoutStore(context).addLateCount(event, countedAtMs, editOnly)
 
     fun rememberCompletionReceipt(sessionId: String, completionId: String): Boolean = synchronized(lock) {
         prefs.edit().putString(KEY_RECEIPTS, receiptList(sessionId, completionId)).commit()

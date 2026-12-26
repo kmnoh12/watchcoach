@@ -22,7 +22,7 @@ object WorkoutVolume {
         }
 
     fun of(log: ExerciseLog): Total =
-        sum(log.sets.filter { it.completed && it.durationSeconds == null && it.load != ProgressionLoad.TIME &&
+        sum(log.sets.filter { it.completed && !it.assistedSet && it.durationSeconds == null && it.load != ProgressionLoad.TIME &&
                 !AssistedExercise.matches(log.exerciseId) && it.load != ProgressionLoad.ASSISTANCE },
             { it.weightKg }, { set -> set.reps.takeIf { set.repsEntered } }) {
             it.load == ProgressionLoad.BODYWEIGHT || it.load == ProgressionLoad.WEIGHTED_BODYWEIGHT

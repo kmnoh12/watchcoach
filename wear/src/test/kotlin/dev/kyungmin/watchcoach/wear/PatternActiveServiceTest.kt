@@ -89,7 +89,8 @@ class PatternActiveServiceTest {
         val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
         controller.get().onStartCommand(dispatched, 0, 1)
         val state = shadowOf(app).broadcastIntents.last { it.action == WearWorkoutService.ACTION_STATE }
-        assertEquals(ExerciseTrackingProfiles.resolve("dumbbell_curl", "컬").id, state.getStringExtra("trackingProfileId"))
+        assertEquals(dev.kyungmin.watchcoach.core.DetectorCompatibility.forPhone(ExerciseTrackingProfiles.resolve("dumbbell_curl", "컬"), emptySet()).id,
+            state.getStringExtra("trackingProfileId"))
         assertFalse(state.getBooleanExtra("personalized", true))
         controller.destroy()
     }

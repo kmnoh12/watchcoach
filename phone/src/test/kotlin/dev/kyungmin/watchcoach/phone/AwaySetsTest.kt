@@ -86,6 +86,52 @@ class AwaySetsTest {
         assertEquals(mapOf("s00" to 8), reps()); assertEquals("new", next()); assertFalse(answer().here)
     }
 
+    @Test fun aLateCorrectionIsSavedOnceEvenIfTheAcknowledgementIsLost() {
+        begin()
+        val finished = FinishedWorkoutStore(app)
+        val snapshot = saved()
+        finished.finish(snapshot.copy(plannedSets = snapshot.plannedSets.map {
+            if (it.setId == "s00") it.copy(completed = true, performedReps = 8, repSource = SetRepSource.WATCH) else it
+        }), "운동", 10)
+        assertTrue(store.clearActive("w"))
+        val edit = AwayEntry.Edit("edit-1", "s00", "a00", now - 1000, true, 9, 25.0)
+        away("", AwayPhase.WAITING, edit)
+        fun first() = finished.evidenceForSessions(setOf("w")).single().snapshot.plannedSets.first()
+        assertEquals(9, first().performedReps)
+        assertEquals(25.0, first().weightKg!!, 0.0)
+        assertEquals(SetRepSource.MANUAL, first().repSource)
+        assertTrue(answer().here)
+        assertTrue(finished.editSets("w", mapOf((0 to 0) to RecordSetEdit(reps = 11, weightKg = 30.0))))
+        away("", AwayPhase.WAITING, edit)
+        assertEquals(11, first().performedReps)
+        assertEquals(30.0, first().weightKg!!, 0.0)
+    }
+
+    @Test fun lateSetsKeepTheirTimingAndBothArmsAndRespectPhoneEdits() {
+        begin(listOf(set(0, "single_arm_dumbbell_curl", 0), set(0, "single_arm_dumbbell_curl", 1)))
+        val finished = FinishedWorkoutStore(app)
+        val snapshot = saved()
+        finished.finish(snapshot.copy(plannedSets = snapshot.plannedSets.map {
+            if (it.setId == "s00") it.copy(completed = true, performedReps = 8, repSource = SetRepSource.WATCH,
+                unilateral = UnilateralProgress(UnilateralStage.BOTH_COMPLETE, 8, SetRepSource.WATCH, 8, SetRepSource.WATCH)) else it
+        }), "운동", 10)
+        assertTrue(store.clearActive("w"))
+        assertTrue(finished.editSets("w", mapOf((0 to 0) to RecordSetEdit(weightKg = 30.0, reps = 11))))
+        val arm = UnilateralProgress(UnilateralStage.BOTH_COMPLETE, 8, SetRepSource.WATCH, 7, SetRepSource.MANUAL)
+        away("", AwayPhase.WAITING,
+            AwayEntry.Edit("edit-1", "s00", "a00", now - 1000, true, 9, 25.0),
+            AwayEntry.Edit("edit-2", "s01", "a01", now - 1000, false, null, 15.0),
+            done("s01", 8, exercise = "single_arm_dumbbell_curl").copy(unilateral = arm, completedDurationMs = 20_000),
+            AwayEntry.Edit("edit-3", "s01", "a01", now - 500, true, 9, null))
+        val sets = finished.evidenceForSessions(setOf("w")).single().snapshot.plannedSets
+        assertEquals(11, sets[0].performedReps)
+        assertEquals(30.0, sets[0].weightKg!!, 0.0)
+        assertEquals(15.0, sets[1].weightKg!!, 0.0)
+        assertEquals(9, sets[1].performedReps)
+        assertEquals(7, sets[1].unilateral?.otherReps)
+        assertEquals(20_000L, sets[1].completedDurationMs)
+    }
+
     @Test fun aFinishedWorkoutGetsTheSetsOnce() {
         begin()
         val snapshot = saved()

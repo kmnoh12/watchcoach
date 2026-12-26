@@ -23,3 +23,6 @@
 # Keep this small logging dependency; the rest of the app still uses shrinking.
 # https://github.com/google-ai-edge/mediapipe/issues/6138
 -keep class com.google.common.flogger.** { *; }
+
+# Skip R8 code optimization: a release build takes about 40s instead of 110s, for a few MB of APK. Unused code and resources are still removed.
+-dontoptimize

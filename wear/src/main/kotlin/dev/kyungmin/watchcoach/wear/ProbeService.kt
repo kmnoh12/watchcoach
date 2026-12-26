@@ -54,6 +54,7 @@ class ProbeService : Service(), SensorEventListener {
     private val writeLock = Any()
     @Volatile private var stopping = false
     private var senderThread: Thread? = null
+    private var startupFailed = false
 
     private var accelWindowStart = 0L
     private var accelWindowCount = 0
@@ -70,7 +71,13 @@ class ProbeService : Service(), SensorEventListener {
         super.onCreate()
         sensorManager = getSystemService(SensorManager::class.java)
         powerManager = getSystemService(PowerManager::class.java)
-        startInForeground()
+        try {
+            startInForeground()
+        } catch (error: RuntimeException) {
+            startupFailed = true
+            android.util.Log.w("WatchCoachWear", "Probe foreground start refused", error)
+            return
+        }
         wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "WatchCoach:Probe").apply {
             setReferenceCounted(false)
             acquire(60 * 60 * 1000L)
@@ -93,7 +100,10 @@ class ProbeService : Service(), SensorEventListener {
         senderThread = Thread(::sendLoop, "watchcoach-probe-sender").also { it.start() }
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_NOT_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (startupFailed) stopSelfResult(startId)
+        return START_NOT_STICKY
+    }
 
     override fun onDestroy() {
         stopping = true

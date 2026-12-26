@@ -68,7 +68,9 @@ class CurlCaptureTest {
             java.io.File(capture.parentFile, capture.nameWithoutExtension + ".manifest").readText())
         val frozen = dev.kyungmin.watchcoach.core.TrackingProfileSnapshot.decode(
             manifest.payload.getValue(dev.kyungmin.watchcoach.core.WirePayloadKeys.TRACKING_PROFILE_SNAPSHOT))
-        assertEquals(dev.kyungmin.watchcoach.core.ExerciseTrackingProfiles.resolve("barbell_biceps_curl").id, frozen.id)
+        // No phone has named its detectors in this test, so the watch counts the way it did before the newer versions.
+        assertEquals(dev.kyungmin.watchcoach.core.DetectorCompatibility.forPhone(
+            dev.kyungmin.watchcoach.core.ExerciseTrackingProfiles.resolve("barbell_biceps_curl"), emptySet()).id, frozen.id)
         val document = SensorCaptureFormat.read(capture.inputStream())
         assertTrue("Sensor-time samples lost during fast callback delivery: ${document.sampleCount}", document.sampleCount >= 950)
         assertEquals((document.endMonotonicNs!! - document.startMonotonicNs!!) / 20_000_000L + 1L, document.sampleCount.toLong())

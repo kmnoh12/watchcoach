@@ -57,6 +57,13 @@ class AssistanceRulesTest {
         assertEquals(200.0, assistedSetType.knownKg)
     }
 
+    @Test fun olderHistoryUsesTheSavedSetTypeWhenAvailable() {
+        val encoded = "bench\t1\t40:8:8:false:true:true:one%3ANORMAL%3Awide,40:6:8:false:true:true:two%3AASSISTED%3Awide"
+        val log = ExerciseHistoryCodec.decode(encoded).single()
+        assertEquals(320.0, log.volume.totalKg)
+        assertEquals(14, log.totalReps)
+    }
+
     private fun helpLog(id: String, vararg sets: LoggedSet) = ExerciseLog(id, 1, sets.toList())
 
     @Test fun leastAssistanceIsTheBestSetInHistory() {

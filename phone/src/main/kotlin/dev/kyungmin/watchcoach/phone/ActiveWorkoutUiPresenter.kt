@@ -23,6 +23,7 @@ import dev.kyungmin.watchcoach.core.UnilateralStage
 import dev.kyungmin.watchcoach.core.WeightUnit
 import dev.kyungmin.watchcoach.core.WorkoutVolume
 import dev.kyungmin.watchcoach.core.cleanWeightText
+import dev.kyungmin.watchcoach.core.needsPositionMatching
 import dev.kyungmin.watchcoach.phone.ui.CalibrationUi
 import dev.kyungmin.watchcoach.phone.ui.ExerciseRecordUi
 import dev.kyungmin.watchcoach.phone.ui.ExerciseUi
@@ -181,15 +182,15 @@ internal object ActiveWorkoutUiPresenter {
                     ?: routineExercise.sets.indexOfFirst { !it.completed }.coerceAtLeast(0)
                 val last = carryHistory.lastDone(routineExercise.exercise.id, workout.routine.id, exerciseIndex, routineExercise.exercise.equipment)
                 // A temporary drop or an inserted set can shift the work order. Match the same
-                // saved positions as progression when the work count changed and IDs survived.
+                // saved positions as progression when the work order changed and IDs survived.
                 val previousByType = last?.sets.orEmpty().groupBy { it.isWarmup }
                 val previousWork = previousByType[false].orEmpty()
                 val workByPosition = previousWork.filter { it.positionKey.isNotEmpty() }.associateBy { it.positionKey }
-                val matchPositions = previousWork.size != routineExercise.sets.workSetCount() &&
-                    routineExercise.sets.any { it.setType != SetType.WARMUP && it.positionKey() in workByPosition }
+                val positions = routineExercise.sets.filterNot { it.setType == SetType.WARMUP }.map { it.positionKey() }
+                val assisted = AssistedExercise.matches(routineExercise.exercise.id, routineExercise.exercise.name)
+                val matchPositions = previousWork.needsPositionMatching(positions, assisted) && positions.any { it in workByPosition }
                 val previousInOrder = previousByType.mapValues { it.value.iterator() }
                 val exercisePounds = usesPounds(routineExercise.exercise.id)
-                val assisted = AssistedExercise.matches(routineExercise.exercise.id, routineExercise.exercise.name)
                 ExerciseUi(
                     id = routineExercise.exercise.id,
                     name = DisplayLabels.exerciseName(context, routineExercise.exercise),

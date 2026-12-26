@@ -405,6 +405,31 @@ class ProgressionPlanStoreTest {
         assertEquals(listOf("20×15", "60×9", "70×6"), preview.exercises.single().sets.map { it.previous })
     }
 
+    @Test fun replacingOneSetWithADropDoesNotMoveTheRetryToAnotherSlot() {
+        val r = routine()
+        val rows = r.exercises.single().sets
+        rows.add(1, PlannedSet(60.0, 10, setId = "lighter"))
+        val store = ProgressionPlanStore(context)
+        store.prefill(r).getOrThrow()
+        val start = completed(r, "day")
+        store.register("day", r, start.plannedSets.map { it.setId }).getOrThrow()
+        val top = start.plannedSets.last().copy(setIndex = 1, performedReps = 6)
+        val drop = top.copy(setId = "extra", setIndex = 2, weightKg = 40.0,
+            targetReps = 12, performedReps = 12, setType = "DROP")
+        val day = start.copy(plannedSets = listOf(start.plannedSets.first(), top, drop))
+        val history = ExerciseHistoryStore(context)
+        history.addAll(store.logs(day, 1))
+        repeat(2) { store.prefill(r).getOrThrow() }
+        val preview = ActiveWorkoutUiPresenter.buildWorkoutModel(
+            context, MainActivity.ActiveWorkout(routine = r, exerciseIndex = 0), false, 0, 0, 0,
+            history.loadForCarry(), null, null, null,
+        )
+        val sets = preview.exercises.single().sets
+        assertEquals(listOf(20.0, 60.0, 70.0), rows.map { it.weightKg })
+        assertEquals(listOf(15, 10, 7), sets.map { it.reps })
+        assertEquals(listOf("20×15", null, "70×6"), sets.map { it.previous })
+    }
+
     @Test fun repeatedExerciseUsesItsOwnPositionForTheRetryAndThePreviousSet() {
         val r = routine()
         r.exercises.add(routine().exercises.single().let { item ->

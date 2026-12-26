@@ -151,7 +151,10 @@ internal class ProgressionPlanStore(private val context: Context) {
                 LoggedSet(set.weightKg, set.performedReps ?: 0, set.targetReps, set.setType == "WARMUP", set.completed,
                     set.performedReps != null, row?.getString("position")?.substringBefore(":")?.let { "$it:${set.setType}:${set.gripType}" }.orEmpty(),
                     maxOf(row?.optInt("upper") ?: 0, ProgressionDefaults.upper(set.pattern) ?: 10, set.targetReps),
-                    row?.takeUnless { it.isNull("bodyWeight") }?.getDouble("bodyWeight") ?: bodyWeight, progressionLoad(set.exerciseId, set.exerciseName, set.pattern, set.equipment, sets.map { it.weightKg }), eligible, set.completedDurationMs, set.durationSeconds, set.targetDurationSeconds)
+                    row?.takeUnless { it.isNull("bodyWeight") }?.getDouble("bodyWeight") ?: bodyWeight,
+                    progressionLoad(set.exerciseId, set.exerciseName, set.pattern, set.equipment, sets.map { it.weightKg }),
+                    eligible, set.completedDurationMs, set.durationSeconds, set.targetDurationSeconds,
+                    assistedSet = set.setType == "ASSISTED")
             }, snapshot.sessionId, snapshot.startedAtMs, snapshot.routineId, index, sets.first().equipment)
         }
     }
@@ -232,8 +235,9 @@ internal class ProgressionPlanStore(private val context: Context) {
          * 6: a weight raise moves one set first, with reps estimated from the old load.
          * 7: rebuild from actual working sets, including missed top sets, independently of warmups.
          * 8: retry a missed top set still in the routine after a one-off change in set count.
+         * 9: also retry a missed top set shifted by a replacement at the same count.
          */
-        private const val ENGINE_RULES = "rules8"
+        private const val ENGINE_RULES = "rules9"
     }
 }
 

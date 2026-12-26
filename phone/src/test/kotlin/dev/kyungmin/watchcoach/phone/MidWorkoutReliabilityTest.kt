@@ -145,6 +145,31 @@ class MidWorkoutReliabilityTest {
         assertNull(store.loadActive().getOrThrow())
     }
 
+    @Test fun retryAfterInterruptedHistoryWriteRepairsTheSummaryBeforeAcknowledging() {
+        begin()
+        controller().receiveCompletion(counted(0, 9), 2_000).getOrThrow()
+        finish()
+        val prefs = app.getSharedPreferences("exercise-history", Context.MODE_PRIVATE)
+        val interrupt = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            error("interrupted between exercise history and workout summary")
+        }
+        val sent = mutableListOf<Pair<String, String>>()
+        val late = counted(1, 7)
+        prefs.registerOnSharedPreferenceChangeListener(interrupt)
+        try {
+            assertTrue(controller(sent).receiveCompletion(late, 9_000).isFailure)
+        } finally {
+            prefs.unregisterOnSharedPreferenceChangeListener(interrupt)
+        }
+        assertTrue(sent.isEmpty())
+        assertEquals(7, record().plannedSets[1].performedReps)
+        assertEquals(1, WorkoutLogStore(app).load().single().sets)
+        controller(sent).receiveCompletion(late, 10_000).getOrThrow()
+        assertEquals(2, WorkoutLogStore(app).load().single().sets)
+        assertEquals(1, ExerciseHistoryStore(app).load().all.count { it.sessionId == session })
+        assertEquals(WearSync.PATH_SET_ACK, sent.single().first)
+    }
+
     @Test fun aLateCountNeverChangesARecordedSetADeletedRecordOrADiscardedWorkout() {
         begin()
         store.applyManualSet(typed(0, 8, 0, ManualSetOperation.COMPLETE), 2_000).getOrThrow()
@@ -154,6 +179,29 @@ class MidWorkoutReliabilityTest {
         FinishedWorkoutStore(app).delete(session)
         controller().receiveCompletion(counted(1, 12), 9_500).getOrThrow()
         assertTrue(FinishedWorkoutStore(app).allEvidence().isEmpty()); assertTrue(WorkoutLogStore(app).load().isEmpty())
+    }
+
+    @Test fun aLateEditCannotCompleteAnOpenSetOrOverwriteThePhonesManualCount() {
+        begin()
+        store.applyManualSet(typed(0, 8, 0, ManualSetOperation.COMPLETE), 2_000).getOrThrow()
+        finish()
+        fun deliver(command: ManualSetCommand) = controller().receiveManual(
+            WireCodec.encode(command.toEnvelope(1, 1)), 9_000).getOrThrow().ack.status
+        assertEquals(ManualSetStatus.NO_SESSION, deliver(typed(1, 6, 0)))
+        assertFalse(record().plannedSets[1].completed)
+        assertEquals(ManualSetStatus.NO_SESSION, deliver(typed(0, 12, 0)))
+        assertEquals(8, record().plannedSets[0].performedReps)
+        assertEquals(1, WorkoutLogStore(app).load().single().sets)
+    }
+
+    @Test fun aLateEditCanStillCorrectACompletedMeasuredSet() {
+        begin()
+        controller().receiveCompletion(counted(0, 9), 2_000).getOrThrow()
+        finish()
+        val edit = WireCodec.encode(typed(0, 8, 0).toEnvelope(1, 1))
+        assertEquals(ManualSetStatus.APPLIED, controller().receiveManual(edit, 9_000).getOrThrow().ack.status)
+        assertEquals(8, record().plannedSets[0].performedReps)
+        assertEquals(SetRepSource.MANUAL, record().plannedSets[0].repSource)
     }
 
     @Test fun aCountTypedOnTheWatchBeforeTheFinishReachesTheRecordWhenItArrivesLate() {

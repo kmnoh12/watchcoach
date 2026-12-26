@@ -24,10 +24,13 @@ internal class WearHeartRateTracker {
         var restarts = 0; private set
         var rawMin = Int.MAX_VALUE; private set
         var rawMax = 0; private set
+        var acceptedMin = Int.MAX_VALUE; private set
+        var acceptedMax = 0; private set
 
         fun reset() {
             accepted = 0; unreliable = 0; noContact = 0; zeroOrInvalid = 0
             stale = 0; suspect = 0; restarts = 0; rawMin = Int.MAX_VALUE; rawMax = 0
+            acceptedMin = Int.MAX_VALUE; acceptedMax = 0
         }
 
         private fun noteRaw(raw: Int) {
@@ -37,7 +40,12 @@ internal class WearHeartRateTracker {
             }
         }
 
-        fun noteAccepted(raw: Int) { accepted += 1; noteRaw(raw) }
+        fun noteAccepted(raw: Int) {
+            accepted += 1
+            noteRaw(raw)
+            acceptedMin = minOf(acceptedMin, raw)
+            acceptedMax = maxOf(acceptedMax, raw)
+        }
         fun noteUnreliable(raw: Int, isNoContact: Boolean) {
             unreliable += 1; if (isNoContact) noContact += 1; noteRaw(raw)
         }
@@ -59,17 +67,55 @@ internal class WearHeartRateTracker {
     var lastHeartRateNs: Long? = null
         private set
     private var lastValidHeartRateNs: Long? = null
+    private var lastFreshEventNs: Long? = null
     private val heartGuard = HeartRateGuard()
     val setDiag = Diagnostics()
     val sessionDiag = Diagnostics()
     private var lastHeartSentNs = 0L
     private var lastHeartSentPhase = ""
 
+    // The capture contains filtered set readings only. Keep the preceding minute in memory,
+    // using callback time so a stale sensor event cannot masquerade as a fresh reading.
+    private data class RestSample(val timeNs: Long, val raw: Int, val accepted: Boolean)
+    private val restSamples = ArrayDeque<RestSample>()
+    private var beforeSet = ""
+
+    fun beginSet(nowNs: Long) {
+        setDiag.reset()
+        // Oldest first. "-" means no callback, 0 an invalid reading, "!" at least one rejection.
+        beforeSet = (6 downTo 1).joinToString(",") { bucket ->
+            val samples = restSamples.filter { nowNs - it.timeNs in (bucket - 1) * TEN_SECONDS_NS until bucket * TEN_SECONDS_NS }
+            if (samples.isEmpty()) return@joinToString "-"
+            val low = samples.minOf { it.raw }
+            val high = samples.maxOf { it.raw }
+            val range = if (low == high) "$low" else "$low..$high"
+            if (samples.any { !it.accepted }) "$range!" else range
+        }
+        restSamples.clear()
+    }
+
+    fun lowSetDetail(setIndex: Int): String? {
+        // Use the guard's existing baseline floor only to select diagnostics, never to alter BPM.
+        if (setDiag.acceptedMin >= HeartRateGuard.BASELINE_FLOOR) return null
+        return "set=${setIndex + 1} pre10=$beforeSet accepted=${setDiag.acceptedMin}..${setDiag.acceptedMax}"
+    }
+
     fun clearLastSampleTimestamp() {
         lastHeartRateNs = null
     }
 
+    fun expireIfSilent(nowNs: Long): Boolean {
+        val last = lastFreshEventNs ?: return false
+        if (nowNs - last < HEART_STALE_CLEAR_NS) return false
+        lastFreshEventNs = null
+        lastHeartRateNs = null
+        lastValidHeartRateNs = null
+        return true
+    }
+
     fun resetReading() {
+        restSamples.clear()
+        lastFreshEventNs = null
         lastHeartRateNs = null
         lastValidHeartRateNs = null
         heartGuard.reset()
@@ -78,13 +124,13 @@ internal class WearHeartRateTracker {
 
     fun resetSession() {
         resetReading()
+        beforeSet = ""
         sessionDiag.reset()
     }
 
     fun resetAll() {
-        resetReading()
+        resetSession()
         setDiag.reset()
-        sessionDiag.reset()
     }
 
     fun processSample(
@@ -148,6 +194,13 @@ internal class WearHeartRateTracker {
                 }
             }
         }
+        if (!staleEvent) lastFreshEventNs = timestampNs.takeIf { heartRate > 0 }
+        if (phaseLabel == "RESTING") {
+            while (restSamples.isNotEmpty() && (nowNs - restSamples.first().timeNs >= 6 * TEN_SECONDS_NS || restSamples.size >= 300)) {
+                restSamples.removeFirst()
+            }
+            restSamples.addLast(RestSample(nowNs, raw, accepted))
+        }
         // One sample every few seconds is plenty for the phone's summary (it tolerates gaps up to 15 s) and saves the radio.
         val due = timestampNs - lastHeartSentNs >= HEART_SAMPLE_SEND_INTERVAL_NS || phaseLabel != lastHeartSentPhase
         val phonePayload = if (accepted && heartRate > 0 && reliableAccuracy && ageMs in 0..HEART_MAX_EVENT_AGE_MS && sessionId.isNotBlank() && due) {
@@ -159,6 +212,7 @@ internal class WearHeartRateTracker {
     }
 
     companion object {
+        private const val TEN_SECONDS_NS = 10_000_000_000L
         private const val HEART_MAX_EVENT_AGE_MS = 10_000L
         private const val HEART_STALE_CLEAR_NS = 15_000_000_000L
         private const val HEART_SAMPLE_SEND_INTERVAL_NS = 5_000_000_000L

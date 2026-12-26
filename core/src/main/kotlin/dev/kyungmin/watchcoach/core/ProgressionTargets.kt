@@ -4,6 +4,25 @@ enum class ProgressionSpeed(val confirmations: Int) { SLOW(3), NORMAL(2), FAST(1
 data class ProgressionSettings(val enabled: Boolean = true, val speed: ProgressionSpeed = ProgressionSpeed.NORMAL)
 enum class ProgressionLoad { EXTERNAL, BODYWEIGHT, WEIGHTED_BODYWEIGHT, ASSISTANCE, TIME }
 data class ProgressionKey(val routineId: String, val exerciseId: String, val exerciseIndex: Int, val equipment: String)
+
+/** Keep the usual work order unless the count changed or a missed top set moved to another slot. */
+fun List<LoggedSet>.needsPositionMatching(positions: List<String>, assisted: Boolean): Boolean {
+    if (size != positions.size) return true
+    val missed = missedTopSets(assisted)
+    return indices.any { index ->
+        val key = this[index].positionKey
+        key.isNotEmpty() && key != positions[index] && key in positions && this[index] in missed
+    }
+}
+
+internal fun LoggedSet.confirmed() = completed && repsEntered && progressionEligible && reps > 0 && targetReps != null
+
+internal fun List<LoggedSet>.missedTopSets(assisted: Boolean): List<LoggedSet> {
+    val performed = filter { it.completed && it.repsEntered && it.reps > 0 }
+    val top = AssistedExercise.bestWeight(assisted, performed.map { it.weightKg })
+    return performed.filter { it.weightKg == top && it.confirmed() && it.reps < it.targetReps!! }
+}
+
 data class ProgressionSetTarget(
     val positionKey: String, val weightKg: Double?, val targetReps: Int,
     val isWarmup: Boolean = false, val upperReps: Int? = null, val lowerReps: Int? = null,
