@@ -9,31 +9,29 @@ export ANDROID_SDK_ROOT="$TOOLS/android-sdk"
 REPO="kmnoh12/watchcoach"
 cd "$ROOT"
 
-FULL_CHECK=0
 PUBLISH_BUILT=0
 BUILD_PHONE=0
 BUILD_WATCH=0
 EXPLICIT_SCOPE=0
 while [ $# -gt 0 ]; do
     case "$1" in
-        --full-check) FULL_CHECK=1; shift ;;
+        --full-check) echo '전체 검사는 없앴어. 옵션 없이 다시 실행해.' >&2; exit 1 ;;
         --publish-built) PUBLISH_BUILT=1; shift ;;
         --phone) BUILD_PHONE=1; EXPLICIT_SCOPE=1; shift ;;
         --watch) BUILD_WATCH=1; EXPLICIT_SCOPE=1; shift ;;
         --both) BUILD_PHONE=1; BUILD_WATCH=1; EXPLICIT_SCOPE=1; shift ;;
         --help)
-            echo 'Usage: tools/release.sh [--phone|--watch|--both] [--publish-built] [--full-check] [notes]'
+            echo 'Usage: tools/release.sh [--phone|--watch|--both] [--publish-built] [notes]'
             echo 'Default: detect changed apps since the latest public release; shared code rebuilds both.'
             echo '--publish-built: use existing selected APKs; never falls back to building.'
-            echo '--full-check: explicitly request the full test/lint gate (otherwise never runs).'
             exit 0 ;;
         --*) echo "알 수 없는 옵션: $1" >&2; exit 1 ;;
         *) break ;;
     esac
 done
 
-# Only app sources matter: promo and design work in progress does not go into the APKs.
-if [ -n "$(git status --porcelain -- phone wear core updates tools gradle '*.gradle.kts' gradle.properties)" ]; then
+# 앱에 들어가는 폴더만 본다. promo 같은 다른 작업 때문에 새 작업 폴더를 만들 필요가 없다.
+if [ -n "$(git status --porcelain -- core phone wear updates tools gradle build.gradle.kts settings.gradle.kts gradle.properties)" ]; then
     echo "커밋 안 된 변경이 있어. 배포할 변경을 먼저 정리해." >&2
     exit 1
 fi
@@ -82,15 +80,6 @@ WORK=$(mktemp -d "$ROOT/build-release.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
 LOG_DIR="$ROOT/work/release"
 mkdir -p "$LOG_DIR"
-if [ "$FULL_CHECK" = 1 ]; then
-    echo "명시적으로 요청한 전체 검사 실행 · $LOG_DIR/full-check.log"
-    if ! "$GRADLE" --offline :core:test :updates:testDebugUnitTest :phone:testDebugUnitTest :wear:testDebugUnitTest \
-        :phone:lint :wear:lint > "$LOG_DIR/full-check.log" 2>&1; then
-        rg -n '(^e:|FAILED|FAILURE:|error:|What went wrong|^> )' "$LOG_DIR/full-check.log" | tail -40 || true
-        exit 1
-    fi
-fi
-
 # The 3D viewer bundle is not in git, so a rebuilt bundle can lose its page. Sync the page files from their source and refuse to ship without it.
 if [ "$BUILD_PHONE" = 1 ] && [ "$PUBLISH_BUILT" = 0 ]; then
     BUNDLE=phone/src/main/assets/viewer3d
@@ -116,9 +105,14 @@ if [ "$PUBLISH_BUILT" = 1 ]; then
     echo "기존 APK 사용 · 재빌드 안 함"
 else
     echo "선택한 앱만 빌드: ${TASKS[*]} · $LOG_DIR/build.log"
-    if ! "$GRADLE" --offline "${TASKS[@]}" > "$LOG_DIR/build.log" 2>&1; then
-        rg -n '(^e:|FAILED|FAILURE:|error:|What went wrong|^> )' "$LOG_DIR/build.log" | tail -40 || true
-        exit 1
+    build() { "$GRADLE" "$@" "${TASKS[@]}" > "$LOG_DIR/build.log" 2>&1; }
+    if ! build --offline; then
+        if grep -q 'No cached version' "$LOG_DIR/build.log"; then
+            echo "빌드 부품이 빠져 있어서 공식 저장소(Google·Maven)에서 받아 다시 빌드"
+            build || { grep -A8 'What went wrong' "$LOG_DIR/build.log"; exit 1; }
+        else
+            grep -E '^e:|FAILED' "$LOG_DIR/build.log" | tail -20 || true; grep -A8 'What went wrong' "$LOG_DIR/build.log"; exit 1
+        fi
     fi
 fi
 

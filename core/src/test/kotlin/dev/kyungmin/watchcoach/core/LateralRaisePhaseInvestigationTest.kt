@@ -67,7 +67,7 @@ class LateralRaisePhaseInvestigationTest {
 
     @Test fun reportAllAvailableMmFitSets() {
         val dir = File("../work/datasets/mmfit-probe")
-        require(dir.isDirectory) { "MM-Fit probe CSVs required for this investigation" }
+        org.junit.jupiter.api.Assumptions.assumeTrue(dir.isDirectory)
         val report = File("build/latraise-investigation").apply { mkdirs() }
         val summary = mutableListOf("session,set,labelReps,reports,peakLift,peakReturn,deliveryLift,deliveryMiddle,deliveryReturn,source,sign,fallback,firstSameMs,firstOtherMs,gyroAxis,gyroOnlyReports,gyroOnlyLift,accelOnlyReports,accelOnlyLift,lockChanges")
         val details = mutableListOf("session,set,rep,peakMs,deliveryMs,peakPhase,deliveryPhase,source,sign,fallback")
