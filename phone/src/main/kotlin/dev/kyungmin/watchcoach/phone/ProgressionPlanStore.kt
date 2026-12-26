@@ -231,8 +231,9 @@ internal class ProgressionPlanStore(private val context: Context) {
          * 5: a plan the latest record cannot explain (sets added that day) is rebuilt from that record (#41).
          * 6: a weight raise moves one set first, with reps estimated from the old load.
          * 7: rebuild from actual working sets, including missed top sets, independently of warmups.
+         * 8: retry a missed top set still in the routine after a one-off change in set count.
          */
-        private const val ENGINE_RULES = "rules7"
+        private const val ENGINE_RULES = "rules8"
     }
 }
 

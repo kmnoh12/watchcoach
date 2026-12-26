@@ -379,4 +379,26 @@ class ProgressionPlanStoreTest {
         assertEquals(listOf(40.0, 40.0, 50.0, 60.0), r.exercises[0].sets.map { it.weightKg })
         assertEquals(listOf(12, 12, 10, 9), r.exercises[0].sets.map { it.targetReps })
     }
+
+    @Test fun aDropAddedForOneDayDoesNotHideTheMissedTopSetInTheSavedRoutine() {
+        val r = routine()
+        val rows = r.exercises.single().sets
+        rows.add(1, PlannedSet(60.0, 10, setId = "lighter"))
+        rows.last().targetReps = 10
+        val store = ProgressionPlanStore(context)
+        store.prefill(r).getOrThrow()
+        val start = completed(r, "day")
+        store.register("day", r, start.plannedSets.map { it.setId }).getOrThrow()
+        val day = start.copy(plannedSets = start.plannedSets.mapIndexed { i, set ->
+            set.copy(performedReps = listOf(15, 9, 6)[i])
+        } + start.plannedSets.last().copy(setId = "extra", setIndex = 3, weightKg = 40.0,
+            targetReps = 12, performedReps = 12, setType = "DROP"))
+        ExerciseHistoryStore(context).addAll(store.logs(day, 1))
+        repeat(2) { store.prefill(r).getOrThrow() }
+        val preview = ActiveWorkoutUiPresenter.buildWorkoutModel(
+            context, MainActivity.ActiveWorkout(routine = r, exerciseIndex = 0), false, 0, 0, 0,
+            ExerciseHistoryStore(context).loadForCarry(), null, null, null,
+        )
+        assertEquals(listOf(15, 9, 7), preview.exercises.single().sets.map { it.reps })
+    }
 }
