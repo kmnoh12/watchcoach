@@ -471,7 +471,7 @@ internal fun ResultHeadlineStats(data: ResultPresentation) {
                         append(value)
                         if (unit.isNotEmpty()) { pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = unitSp, color = ResultMuted, fontWeight = FontWeight.Normal)); append(" $unit"); pop() }
                     }, color = ResultMint, fontSize = valueSp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    Text(label, color = ResultMuted, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    FitText(label, ResultMuted, 12.sp, maxLines = 2)
                 }
             }
         }
@@ -522,8 +522,10 @@ private fun BeatingHeart(bpm: Int?, size: androidx.compose.ui.unit.Dp) {
 private fun ResultHeartCard(data: ResultPresentation) {
     val fontScale = LocalDensity.current.fontScale
     val avgSp = (28f * minOf(1f, 1.25f / fontScale)).sp
+    val compact = veryLargeText()
+    val detailScale = minOf(1f, 1.2f / fontScale)
     Row(Modifier.fillMaxWidth().heightIn(min = 128.dp).height(IntrinsicSize.Min).then(if (resultPalette.isDark) Modifier.clip(RoundedCornerShape(10.dp)).background(ResultRaised) else Modifier.kPanel(KShape.Panel)).padding(14.dp)) {
-        Column(Modifier.weight(1.15f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
+        Column(Modifier.weight(if (compact) 2f else 1.15f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
             Column {
                 Text(stringResource(R.string.result_avg_hr), color = ResultMuted, fontSize = 11.sp)
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -531,7 +533,7 @@ private fun ResultHeartCard(data: ResultPresentation) {
                     Spacer(Modifier.width(6.dp))
                     Text(androidx.compose.ui.text.buildAnnotatedString {
                         append(data.avgHeart)
-                        pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = 12.sp, color = ResultMuted, fontWeight = FontWeight.Normal)); append(" bpm"); pop()
+                        pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = 12.sp * detailScale, color = ResultMuted, fontWeight = FontWeight.Normal)); append(" bpm"); pop()
                     }, color = ResultBone, fontSize = avgSp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
@@ -539,19 +541,19 @@ private fun ResultHeartCard(data: ResultPresentation) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf(Triple(stringResource(R.string.result_max_hr), data.maxHeart, "bpm"), Triple(stringResource(R.string.result_calories), data.kcal, "kcal")).forEach { (label, value, unit) ->
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Text(label, color = ResultMuted, fontSize = 10.5.sp, modifier = Modifier.widthIn(min = 54.dp).padding(end = 4.dp), maxLines = 1, softWrap = false)
+                        FitText(label, ResultMuted, 10.5.sp * detailScale, Modifier.widthIn(min = 54.dp).padding(end = 4.dp))
                         if (unit == "bpm") BeatingHeart(value.toIntOrNull(), 12.dp) else Spacer(Modifier.width(12.dp))   // same slot, so the numbers line up
                         Spacer(Modifier.width(4.dp))
                         Text(androidx.compose.ui.text.buildAnnotatedString {
                             append(value)
-                            pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = 10.sp, color = ResultMuted, fontWeight = FontWeight.Normal)); append(" $unit"); pop()
-                        }, color = ResultBone, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = 10.sp * detailScale, color = ResultMuted, fontWeight = FontWeight.Normal)); append(" $unit"); pop()
+                        }, color = ResultBone, fontSize = 14.sp * detailScale, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                 }
             }
         }
         Spacer(Modifier.width(14.dp))
-        Box(Modifier.weight(1.35f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+        Box(Modifier.weight(if (compact) 1f else 1.35f).fillMaxHeight(), contentAlignment = Alignment.Center) {
             if (data.heartPoints.size < 2) Text(stringResource(R.string.result_no_hr_graph), color = ResultMuted, fontSize = 11.sp)
             else { val peakColor = ResultBone; val barColor = ResultMint.copy(alpha = .75f); Canvas(Modifier.fillMaxSize()) {
                 val pts = data.heartPoints
