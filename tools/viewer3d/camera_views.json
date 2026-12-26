@@ -628,18 +628,18 @@
   "side": 1
  },
  "hip_thrust_barbell": {
-  "yaw": 48,
-  "elev": 25,
+  "yaw": 50,
+  "elev": 0,
   "focus": "person",
-  "side": 1,
+  "side": -1,
   "lockYaw": true
  },
  "hip_thrust_machine": {
-  "yaw": 90,
-  "elev": 32,
-  "lockYaw": true,
+  "yaw": 120,
+  "elev": 0,
   "focus": "person",
-  "side": 1
+  "side": 1,
+  "lockYaw": true
  },
  "hollow_hold": {
   "yaw": 24,
@@ -1584,11 +1584,11 @@
   "lockYaw": true
  },
  "weighted_dip": {
-  "yaw": 145,
-  "elev": 14,
+  "yaw": 15,
+  "elev": 8,
   "lockYaw": true,
   "focus": "person",
-  "side": -1
+  "side": 1
  },
  "weighted_pull_up": {
   "yaw": 148,
