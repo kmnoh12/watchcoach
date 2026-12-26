@@ -121,6 +121,30 @@ class CycleAxisRepDetectorTest {
     }
 
     @Test
+    fun dumbbellRowKeepsCountingAfterAnOffsetDuringPreparation() {
+        val samples = mutableListOf<SensorSample>()
+        fun add(ax: Double) {
+            samples += SensorSample((samples.size + 1) * 20_000_000L, ax.toFloat(), 0f, 9.80665f, 0f, 0f, 0f, 3)
+        }
+        repeat(50) { add(2.0) }
+        repeat(8) {
+            for (i in 0 until 50) add(-3.2 * sin(2 * PI * i / 50))
+            for (i in 0 until 50) add(3.2 * sin(2 * PI * i / 50))
+            repeat(10) { add(0.0) }
+        }
+        repeat(60) { add(0.0) }
+        val profile = ExerciseTrackingProfiles.resolve("one_arm_dumbbell_row")
+        fun replay(p: ExerciseTrackingProfile): Int {
+            val detector = ProfiledMotionRepDetector(p)
+            detector.beginCounting()
+            detector.prime(samples.take(50))
+            return samples.drop(50).count { detector.add(it) != null } + detector.finishAll().size
+        }
+        assertEquals(5, replay(profile.copy(id = "cycle-axis-return-family-v15")))
+        assertEquals(8, replay(profile))
+    }
+
+    @Test
     fun rowsLateralRaisesAndTricepsUseTheCycleAxisEngine() {
         for (id in listOf("seated_row", "cable_seated_row", "barbell_row", "one_arm_dumbbell_row", "lying_tbar_row",
             "dumbbell_lateral_raise", "one_arm_cable_lateral", "dumbbell_triceps_extension", "pull_up",
@@ -136,6 +160,7 @@ class CycleAxisRepDetectorTest {
                 "dumbbell_lateral_raise" -> 32
                 "one_arm_cable_lateral", "machine_lateral_raise" -> 33
                 "seated_row", "cable_seated_row" -> 27
+                "one_arm_dumbbell_row" -> 36
                 else -> 15
             }
             assertEquals("cycle-axis-return-family-v$version", profile.id, id)

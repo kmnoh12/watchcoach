@@ -47,6 +47,9 @@ class RowReturnStopDetector(
     private val holdTurnedReturn: Boolean = false,
     /** The second counter of [watchForMissedReturns]: measured strokes only, without the synthetic-stream fallback. */
     private val cold: Boolean = false,
+    // A freely moving dumbbell can change the wrist's tilt throughout the set. Follow the resulting
+    // slow velocity drift before it hides the reversal of the next stroke.
+    private val recenterVelocity: Boolean = false,
 ) {
     companion object {
         private const val MIN_DT_S = 0.008
@@ -67,6 +70,7 @@ class RowReturnStopDetector(
         private const val TAU_VEL_S = 3.0
         private const val TAU_VBASE_WARMUP_S = 1.2
         private const val TAU_VBASE_STEADY_S = 4.8
+        private const val TAU_VBASE_DUMBBELL_S = 1.0
         private const val TAU_COV_S = 8.0
 
         // ZUPT during stillness so the final rep's velocity settles promptly to zero.
@@ -468,7 +472,11 @@ class RowReturnStopDetector(
             for (c in 0..2) vW[c] += (vBase[c] - vW[c]) * kZupt
         }
 
-        val tvb = if (activeElapsedS < WARMUP_VB_S) TAU_VBASE_WARMUP_S else TAU_VBASE_STEADY_S
+        val tvb = when {
+            recenterVelocity -> TAU_VBASE_DUMBBELL_S
+            activeElapsedS < WARMUP_VB_S -> TAU_VBASE_WARMUP_S
+            else -> TAU_VBASE_STEADY_S
+        }
         val alphaVb = 1.0 - exp(-step / tvb)
         for (c in 0..2) vBase[c] += (vW[c] - vBase[c]) * alphaVb
 

@@ -57,6 +57,7 @@ enum class MotionFamily {
         (this == CYCLE_AXIS_RETURN && id in setOf(
             ProfiledMotionRepDetector.RECOVER_INITIAL_HANG, ProfiledMotionRepDetector.SWING_RETURN,
             ProfiledMotionRepDetector.RECOVER_PREPARED_HANG,
+            ProfiledMotionRepDetector.RECENTER_DUMBBELL_ROW,
             "cycle-axis-return-family-v2", "cycle-axis-return-family-v3", "cycle-axis-return-family-v4",
             "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7",
             "cycle-axis-return-family-v8", "cycle-axis-return-family-v9", "cycle-axis-return-family-v10",
@@ -181,6 +182,7 @@ class ProfiledMotionRepDetector(
         internal const val RECOVER_INITIAL_HANG = "cycle-axis-return-family-v29"
         internal const val SWING_RETURN = "cycle-axis-return-family-v31"
         internal const val RECOVER_PREPARED_HANG = "cycle-axis-return-family-v35"
+        internal const val RECENTER_DUMBBELL_ROW = "cycle-axis-return-family-v36"
         private val OVERHAND_PULL_UPS = setOf("pull_up", "weighted_pull_up", "assisted_pull_up")
         internal val ALL_HANG_PULL_UPS = OVERHAND_PULL_UPS + setOf("chin_up", "assisted_chin_up", "neutral_grip_pull_up")
 
@@ -200,6 +202,7 @@ class ProfiledMotionRepDetector(
 
         internal fun currentAlgorithmId(exerciseId: String, family: MotionFamily): String = when {
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in ALL_HANG_PULL_UPS -> RECOVER_PREPARED_HANG
+            family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId == "one_arm_dumbbell_row" -> RECENTER_DUMBBELL_ROW
             family == MotionFamily.FLEXION_EXTENSION && exerciseId in COUNTED_START_POSES -> "flexion-extension-pose-v9"
             family == MotionFamily.FLEXION_EXTENSION && exerciseId in RECOVERABLE_POSES -> "flexion-extension-pose-v8"
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in GUARDED_CABLE_ROWS -> "cycle-axis-return-family-v21"
@@ -448,6 +451,7 @@ class ProfiledMotionRepDetector(
         profile.exerciseId in ROW_RETURN_STOP_EXERCISES
     ) RowReturnStopDetector(
         dynOnly = profile.exerciseId in DYN_ONLY_ROWS,
+        recenterVelocity = algorithmId == RECENTER_DUMBBELL_ROW && profile.exerciseId == "one_arm_dumbbell_row",
         requireMeasuredStroke = cycleVersion >= 4 &&
             (profile.exerciseId == "seated_row" || profile.exerciseId == "cable_seated_row" ||
                 cycleVersion >= 21 && profile.exerciseId in GUARDED_CABLE_ROWS),

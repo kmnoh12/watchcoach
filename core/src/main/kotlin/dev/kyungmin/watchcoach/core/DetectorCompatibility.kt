@@ -38,6 +38,8 @@ object DetectorCompatibility {
             setOf("machine_shoulder_press", "dumbbell_shoulder_press", "smith_shoulder_press")),
         Change("late-raise-peak", "cycle-axis-return-family-v30", "cycle-axis-return-family-v26",
             setOf("dumbbell_lateral_raise")),
+        Change("dumbbell-row-velocity", ProfiledMotionRepDetector.RECENTER_DUMBBELL_ROW, "cycle-axis-return-family-v15",
+            setOf("one_arm_dumbbell_row")),
         Change("row-missed-returns", "cycle-axis-return-family-v27", "cycle-axis-return-family-v15",
             setOf("seated_row", "cable_seated_row", "machine_row_plate", "high_row_machine")),
         Change("resumed-lateral-raise", "cycle-axis-return-family-v26", "cycle-axis-return-family-v19",
