@@ -482,7 +482,7 @@ fun SheetOptions(title: String, items: List<SheetItem>, subtitle: String? = null
                     Column(
                         Modifier
                             .weight(1f)
-                            .height(92.dp)
+                            .heightIn(min = 92.dp)
                             .clip(KShape.Control)
                             .background(KColors.SurfaceRaised)
                             .pressable(item.onClick)
@@ -491,9 +491,9 @@ fun SheetOptions(title: String, items: List<SheetItem>, subtitle: String? = null
                     ) {
                         KIcon(item.icon, KColors.Accent, size = 24.dp)
                         Column {
-                            Text(item.title, color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                            FitText(item.title, KColors.White, 15.sp, fontWeight = FontWeight.Medium, maxLines = 2)
                             // Always reserve the value line so titles sit at the same height across tiles.
-                            Text(item.value ?: " ", color = KColors.Muted, fontSize = 12.sp, maxLines = 1)
+                            FitText(item.value ?: " ", KColors.Muted, 12.sp)
                         }
                     }
                 }
@@ -501,7 +501,7 @@ fun SheetOptions(title: String, items: List<SheetItem>, subtitle: String? = null
         }
         (plain + danger).forEach { item ->
             Box(Modifier.padding(horizontal = 22.dp).fillMaxWidth().height(0.5.dp).background(KColors.Hairline))
-            Box(Modifier.fillMaxWidth().height(52.dp).pressable(item.onClick).padding(horizontal = 22.dp), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).pressable(item.onClick).padding(horizontal = 22.dp, vertical = 8.dp), contentAlignment = Alignment.CenterStart) {
                 Text(item.title, color = if (item.destructive) KColors.Red else KColors.Soft, fontSize = 15.sp)
             }
         }
@@ -536,7 +536,8 @@ fun <T> KeyedChoiceSheet(
                     .padding(horizontal = 14.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(item.label, color = if (chosen) KColors.OnChosen else KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.width(valueWidth))
+                FitText(item.label, if (chosen) KColors.OnChosen else KColors.White, 16.sp,
+                    Modifier.width(valueWidth).padding(end = 6.dp), FontWeight.Medium, maxLines = 2)
                 if (item.description.isNotBlank()) Text(item.description, color = if (!chosen) KColors.Muted else if (KTheme.palette.isDark) KColors.Soft else KColors.OnAccent, fontSize = 13.sp, modifier = Modifier.weight(1f))
             }
         }

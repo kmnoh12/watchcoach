@@ -55,7 +55,7 @@ internal fun ProfileEditor(profile: WorkoutProfile, onDismiss: () -> Unit,
                         colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
                         containerColor = if (gender == value && !KTheme.palette.isDark) KColors.Chosen else androidx.compose.ui.graphics.Color.Transparent),
                         border = androidx.compose.foundation.BorderStroke(1.dp, if (KTheme.palette.isDark) { if (gender == value) KColors.Accent else KColors.Hairline } else if (gender == value) KColors.Chosen else KColors.Faint)) {
-                        Text(label, color = if (gender == value) KColors.OnChosen else KColors.Soft, fontSize = 12.sp)
+                        FitText(label, if (gender == value) KColors.OnChosen else KColors.Soft, 12.sp)
                     }
                 }
             }
@@ -77,7 +77,7 @@ internal fun ProfileEditor(profile: WorkoutProfile, onDismiss: () -> Unit,
             if (error.isNotBlank()) Text(error, color = KColors.Red, fontSize = 13.sp)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = tapAction(onDismiss)) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(onClick = tapAction(onDismiss)) { FitText(stringResource(R.string.action_cancel), KColors.Accent, 14.sp) }
             TextButton(onClick = tapAction {
                 try {
                     fun number(value: String) = value.trim().takeIf { it.isNotEmpty() }?.let { requireNotNull(LocaleFormat.parseDecimal(it)) }
@@ -87,7 +87,7 @@ internal fun ProfileEditor(profile: WorkoutProfile, onDismiss: () -> Unit,
                         gender = gender, skeletalMuscleKg = number(muscle))
                     save(draft)
                 } catch (_: Exception) { error = context.getString(R.string.profile_invalid) }
-            }) { Text(stringResource(R.string.action_save)) }
+            }) { FitText(stringResource(R.string.action_save), KColors.Accent, 14.sp) }
         }
     }
 }
@@ -98,4 +98,3 @@ private fun ProfileField(label: String, value: String, decimal: Boolean = false,
         keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Text),
         modifier = Modifier.fillMaxWidth(), singleLine = decimal, maxLines = if (decimal) 1 else 4)
 }
-

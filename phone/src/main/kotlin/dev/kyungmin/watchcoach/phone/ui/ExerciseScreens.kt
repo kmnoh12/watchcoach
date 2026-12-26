@@ -85,15 +85,15 @@ fun ExerciseInfoScreen(
         Spacer(Modifier.height(6.dp))
         AndroidView(factory = { animation(220) }, modifier = Modifier.fillMaxWidth().height(220.dp))
         Spacer(Modifier.height(6.dp))
-        Text(info.name, color = KColors.White, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+        Text(info.name, color = KColors.White, fontSize = 20.sp, fontWeight = FontWeight.Medium, style = hyphenatedStyle())
         Spacer(Modifier.height(2.dp))
         Text(info.muscles, color = KColors.Muted, fontSize = 13.sp)
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth()) {
             listOf(R.string.ex_info_tab_desc, R.string.ex_info_tab_record, R.string.ex_info_tab_stats).forEachIndexed { index, titleRes ->
                 val color by animateColorAsState(if (index == tab) KColors.Accent else KColors.White, Motion.ui(), label = "infoTab")
-                Text(
-                    stringResource(titleRes), color = color, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
+                FitText(
+                    stringResource(titleRes), color = color, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 2,
                     modifier = Modifier.weight(1f).pressable { tab = index }.padding(vertical = 12.dp),
                 )
             }
