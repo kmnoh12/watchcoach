@@ -32,6 +32,8 @@ android {
         targetSdk = 36
         versionCode = 97
         versionName = "0.2.58"
+        // Play shares one version space across both devices. Keep the OTA counter independent.
+        if (storeBuild) versionCode = versionCode!! * 2
         buildConfigField("boolean", "STORE_BUILD", storeBuild.toString())
         buildConfigField(
             "String",
