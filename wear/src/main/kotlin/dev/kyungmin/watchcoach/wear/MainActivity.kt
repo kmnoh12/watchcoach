@@ -1430,17 +1430,28 @@ class MainActivity : Activity() {
                     override fun afterTextChanged(s: Editable?) = Unit
                 })
             }
-            val controls = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(input) }
-            controls.addView(LinearLayout(this).apply {
-                listOf("−" to -1, "+" to 1).forEach { (label, delta) ->
-                    addView(this@MainActivity.label(label, 22f, WatchWorkoutFace.BONE, true).apply {
-                        gravity = Gravity.CENTER
-                        setPadding(12, 8, 12, 8)
-                        setOnClickListener { input.setText(((input.text.toString().toIntOrNull() ?: 0) + delta).coerceIn(0, 9_999).toString()) }
-                    }, LinearLayout.LayoutParams(0, -2, 1f))
+            // A second row can disappear under the dialog buttons on small round screens.
+            val controls = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            fun step(symbol: String, delta: Int) {
+                val button = label(symbol, 22f, WatchWorkoutFace.BONE, true).apply {
+                    gravity = Gravity.CENTER
+                    setOnClickListener { input.setText(((input.text.toString().toIntOrNull() ?: 0) + delta).coerceIn(0, 9_999).toString()) }
                 }
-            })
-            val dialog = AlertDialog.Builder(this).setTitle(countText(R.plurals.watch_manual_dialog_title, targetReps, index + 1, targetReps))
+                controls.addView(button, LinearLayout.LayoutParams(dp(48), dp(48)))
+            }
+            step("−", -1)
+            input.gravity = Gravity.CENTER
+            input.maxLines = 1
+            input.textSize = 16f
+            controls.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
+            step("+", 1)
+            val title = label(countText(R.plurals.watch_manual_dialog_title, targetReps, index + 1, targetReps), 16f, WatchWorkoutFace.WHITE, true).apply {
+                gravity = Gravity.CENTER
+                maxLines = 1
+                setPadding(dp(8), dp(12), dp(8), dp(4))
+                setAutoSizeTextTypeUniformWithConfiguration(11, 16, 1, android.util.TypedValue.COMPLEX_UNIT_DIP)
+            }
+            val dialog = AlertDialog.Builder(this).setCustomTitle(title)
                 .setView(controls).setNegativeButton(getString(R.string.watch_cancel), null)
                 .setPositiveButton(getString(if (editOnly) R.string.watch_apply else R.string.watch_record), null).create()
             dialog.setOnShowListener {
