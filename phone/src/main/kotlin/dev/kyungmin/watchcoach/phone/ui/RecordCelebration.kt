@@ -103,7 +103,11 @@ private fun HeaviestRecord(record: RecordUi, modifier: Modifier, compact: Boolea
     LaunchedEffect(record) {
         if (reduced) rise.snapTo(1f) else { rise.snapTo(0f); rise.animateTo(1f, tween(620, easing = CubicBezierEasing(.2f, .8f, .2f, 1f))) }
     }
-    val gain = if (record.value > 0.0) ((record.value - record.previous) / record.value).toFloat() else 0f
+    val gain = when {
+        record.value < record.previous && record.previous > 0.0 -> ((record.previous - record.value) / record.previous).toFloat()
+        record.value > 0.0 -> ((record.value - record.previous) / record.value).toFloat()
+        else -> 0f
+    }
     // Today's bar is always full height; the previous bar is shorter in proportion to the gain, so a small gain still shows.
     val previousShare = (1f - 4.8f * gain).coerceIn(.45f, .92f)
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(18.dp)) {

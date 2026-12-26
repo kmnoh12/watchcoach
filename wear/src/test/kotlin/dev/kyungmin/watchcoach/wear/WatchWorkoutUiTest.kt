@@ -92,4 +92,64 @@ class WatchWorkoutUiTest {
         assertFalse(WireCodec.decode(command.encode()).payload.containsKey("performedReps"))
         controller.pause().stop().destroy()
     }
+
+    @Test fun watchDistinguishesPrepProgressEditPauseDisconnectAndSensorErrorQuietly() {
+        val app = RuntimeEnvironment.getApplication()
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val activity = controller.get()
+        fun <T> field(obj: Any, name: String): T = obj.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(obj) as T
+        val face: WatchWorkoutFace = field(activity, "face")
+        val editPage: EditPageView = field(activity, "editPage")
+        val restRing: View = field(activity, "restRing")
+        val pager: WatchPager = field(activity, "pager")
+
+        // 1) Preparation progress fills the rim ring without extra text.
+        app.sendBroadcast(Intent(WearWorkoutService.ACTION_STATE).setPackage(app.packageName)
+            .putExtra("session", "s").putExtra("setId", "set-1").putExtra("attemptId", "a-1")
+            .putExtra("exerciseId", "dumbbell_curl").putExtra("exerciseName", "덤벨 컬")
+            .putExtra("paired", true).putExtra("running", true).putExtra("phase", "PREPARING")
+            .putExtra("reps", 0).putExtra("targetReps", 10)
+            .putExtra("preparationHoldMs", 1_000L).putExtra("preparationHoldTargetMs", 2_000L))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(0.5f, field<Float?>(restRing, "preparationProgress")!!, 0.01f)
+        assertFalse(face.disconnectedMark)
+
+        // 2) Opening the editor pauses auto counting and sets the quiet pause mark on EditPageView.
+        app.sendBroadcast(Intent(WearWorkoutService.ACTION_STATE).setPackage(app.packageName)
+            .putExtra("session", "s").putExtra("setId", "set-1").putExtra("attemptId", "a-1")
+            .putExtra("exerciseId", "dumbbell_curl").putExtra("exerciseName", "덤벨 컬")
+            .putExtra("paired", true).putExtra("running", true).putExtra("phase", "WORKING")
+            .putExtra("reps", 4).putExtra("targetReps", 10).putExtra("countingPaused", true))
+        pager.show(-1)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(editPage.countingPaused)
+        pager.show(0)
+
+        // 3) Disconnected active workout turns on the quiet amber mark beside the clock.
+        app.sendBroadcast(Intent(WearWorkoutService.ACTION_STATE).setPackage(app.packageName)
+            .putExtra("session", "s").putExtra("setId", "set-1").putExtra("attemptId", "a-1")
+            .putExtra("exerciseId", "dumbbell_curl").putExtra("exerciseName", "덤벨 컬")
+            .putExtra("paired", false).putExtra("running", true).putExtra("phase", "WORKING")
+            .putExtra("reps", 4).putExtra("targetReps", 10))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(face.disconnectedMark)
+
+        // 4) Sensor error activates the red rim cue while preserving manual entry and keeping normal manual distinct.
+        app.sendBroadcast(Intent(WearWorkoutService.ACTION_STATE).setPackage(app.packageName)
+            .putExtra("session", "s").putExtra("setId", "set-1").putExtra("attemptId", "a-1")
+            .putExtra("exerciseId", "dumbbell_curl").putExtra("exerciseName", "덤벨 컬")
+            .putExtra("paired", true).putExtra("running", true).putExtra("phase", "WORKING")
+            .putExtra("reps", 4).putExtra("targetReps", 10).putExtra("sensorLost", true))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(field<Boolean>(restRing, "sensorError"))
+
+        app.sendBroadcast(Intent(WearWorkoutService.ACTION_STATE).setPackage(app.packageName)
+            .putExtra("session", "s").putExtra("setId", "set-2").putExtra("attemptId", "a-2")
+            .putExtra("exerciseId", "leg_press").putExtra("exerciseName", "레그 프레스")
+            .putExtra("paired", true).putExtra("running", true).putExtra("phase", "WORKING")
+            .putExtra("reps", 4).putExtra("targetReps", 10).putExtra("manualRequired", true).putExtra("sensorLost", false))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse(field<Boolean>(restRing, "sensorError"))
+        controller.pause().stop().destroy()
+    }
 }

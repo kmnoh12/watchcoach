@@ -58,4 +58,17 @@ class RecordPresentationTest {
         assertNotNull(tracker.pick(listOf(heaviest)))
         assertNotNull(tracker.pick(listOf(heaviest.copy(exerciseId = "squat"))))
     }
+
+    @Test fun assistedRecordsShowMinusReductionAndTrackLowerHelpAsStronger() {
+        val assistedHit = RecordHit("assisted_pull_up", RecordKind.HEAVIEST_WEIGHT, 25.0, 30.0)
+        val ui = RecordPresentation.record(org.robolectric.RuntimeEnvironment.getApplication(), "어시스티드 풀업", assistedHit, pounds = false)
+        assertEquals("25kg", ui.headline)
+        assertEquals("이전 30kg · −5kg", ui.detail)
+
+        val tracker = RecordBannerTracker()
+        assertNotNull(tracker.pick(listOf(assistedHit)))
+        assertNull("more help is not stronger", tracker.pick(listOf(assistedHit.copy(value = 28.0))))
+        assertNull("same help is not repeated", tracker.pick(listOf(assistedHit)))
+        assertNotNull("less help is stronger", tracker.pick(listOf(assistedHit.copy(value = 20.0))))
+    }
 }

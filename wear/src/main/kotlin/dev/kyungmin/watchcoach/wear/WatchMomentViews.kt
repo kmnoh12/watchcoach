@@ -1,5 +1,6 @@
 package dev.kyungmin.watchcoach.wear
 
+import dev.kyungmin.watchcoach.core.AssistedExercise
 import dev.kyungmin.watchcoach.core.WeightUnit
 
 import android.animation.ValueAnimator
@@ -239,8 +240,10 @@ internal class RollingNumberView(context: Context, private val windowUnits: Floa
 
 /** The record or completion facts the watch can show for a finished set. */
 internal data class SetRecord(val kind: String, val weightKg: Double?, val previousWeightKg: Double?, val reps: Int?, val previousReps: Int?) {
-    /** Screen 7 needs both loads, today's heavier. */
-    val showsWeightBars get() = kind == "HEAVIEST_WEIGHT" && weightKg != null && previousWeightKg != null && weightKg > previousWeightKg && previousWeightKg > 0.0
+    /** Screen 7 needs both loads: heavier today, or less assistance today for assisted work. */
+    fun showsWeightBars(assisted: Boolean): Boolean = kind == "HEAVIEST_WEIGHT" && weightKg != null && previousWeightKg != null &&
+        previousWeightKg > 0.0 && if (assisted) weightKg < previousWeightKg else weightKg > previousWeightKg
+    val showsWeightBars get() = showsWeightBars(false)
     /** Screen 8 needs both counts, today's higher. */
     val showsRepDots get() = kind == "SAME_WEIGHT_REPS" && reps != null && previousReps != null && reps > previousReps && previousReps >= 0
     /** The one-line note on the plain set-done screen. */
@@ -338,7 +341,9 @@ internal class SetDoneView(context: Context) : Grid432(context) {
     fun bind(moment: SetMoment, clockText: String) {
         clock.text = clockText
         val record = moment.record
-        look = when { record?.showsWeightBars == true -> Look.HEAVIEST; record?.showsRepDots == true -> Look.REPS; else -> Look.DONE }
+        val assisted = AssistedExercise.matches(moment.exerciseId, moment.exerciseName) ||
+            (record?.kind == "HEAVIEST_WEIGHT" && record.weightKg != null && record.previousWeightKg != null && record.weightKg < record.previousWeightKg)
+        look = when { record?.showsWeightBars(assisted) == true -> Look.HEAVIEST; record?.showsRepDots == true -> Look.REPS; else -> Look.DONE }
         val done = look == Look.DONE
         listOf(check, title, detail).forEach { it.visibility = if (done) VISIBLE else GONE }
         val recordNote = record?.line(context)
@@ -369,12 +374,14 @@ internal class SetDoneView(context: Context) : Grid432(context) {
             Look.HEAVIEST -> {
                 val today = requireNotNull(record?.weightKg); val before = requireNotNull(record?.previousWeightKg)
                 placeText(label, 60, 372, 102.5f); label.text = context.getString(R.string.watch_pr_heaviest)
-                previousBar = barFor(today, before)
+                previousBar = barFor(today, before, assisted)
                 placeText(previousValue, 106, 206, 300f - previousBar - 28.5f)
                 previousValue.text = watchWeightText(before, moment.weightUnit)
                 todayValue.text = Moment.valueWithUnit(watchWeightText(today, moment.weightUnit), moment.weightUnit.label, 18f / 40f, WatchWorkoutFace.SOFT, gapEm = 3f / 40f)
                 previousLabel.text = context.getString(R.string.watch_previous); todayLabel.text = context.getString(R.string.watch_today)
-                delta.text = Moment.withIcon(IconSpan.Kind.UP, "+${watchWeightText(today - before, moment.weightUnit)}${moment.weightUnit.label}", 1f, 6f / 26f, WatchWorkoutFace.SAGE)
+                val diffText = if (assisted) "−${watchWeightText(before - today, moment.weightUnit)}${moment.weightUnit.label}"
+                else "+${watchWeightText(today - before, moment.weightUnit)}${moment.weightUnit.label}"
+                delta.text = Moment.withIcon(IconSpan.Kind.UP, diffText, 1f, 6f / 26f, WatchWorkoutFace.SAGE)
                 placeText(exercise, 108, 324, 393.1f, fit = true); sizeUnits(exercise, 18f); exercise.text = finished
                 val beforeStr = "${watchWeightText(before, moment.weightUnit)}${moment.weightUnit.label}"
                 val todayStr = "${watchWeightText(today, moment.weightUnit)}${moment.weightUnit.label}"
@@ -396,7 +403,10 @@ internal class SetDoneView(context: Context) : Grid432(context) {
     }
 
     /** Today's bar is always full height; the previous bar is shorter in proportion to the gain, so a small gain still shows. */
-    private fun barFor(today: Double, before: Double): Float = (114f * (1f - 4.8f * ((today - before) / today).toFloat())).coerceIn(52f, 108f)
+    private fun barFor(today: Double, before: Double, assisted: Boolean = false): Float {
+        val ratio = if (assisted && before > 0.0) (before - today) / before else if (today > 0.0) (today - before) / today else 0.0
+        return (114f * (1f - 4.8f * ratio.toFloat())).coerceIn(52f, 108f)
+    }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)

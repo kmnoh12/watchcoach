@@ -257,10 +257,11 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
                     }
                 }
             }
+            val sheetSecondarySurface = if (KTheme.palette.isDark) KColors.Selected else KColors.Bg
             Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 ResultButton(if (exporting) stringResource(R.string.result_export_processing) else stringResource(R.string.result_share), true, Modifier.weight(1f), 13) { export(true) }
-                ResultButton(stringResource(R.string.result_save_photo), false, Modifier.weight(1f), 13) { export(false) }
-                ResultButton(stringResource(R.string.result_copy_text), false, Modifier.weight(1f), 13) {
+                ResultButton(stringResource(R.string.result_save_photo), false, Modifier.weight(1f), 13, sheetSecondarySurface) { export(false) }
+                ResultButton(stringResource(R.string.result_copy_text), false, Modifier.weight(1f), 13, sheetSecondarySurface) {
                     read?.let { data -> (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(data.title,
                         "${data.date}\n${data.title}\n${context.countText(R.plurals.result_export_overview, data.setCount, data.minutes, data.volume, data.setCount)}\n" + data.exercises.joinToString("\n") { e -> e.name + " · " + if (detailed) e.sets.joinToString(" / ") { it.today } else e.best })) }
                 }
@@ -294,9 +295,9 @@ private fun PullHint(modifier: Modifier, visible: Float, color: Color) {
 }
 
 @Composable
-internal fun ResultButton(label: String, mint: Boolean, modifier: Modifier = Modifier, font: Int = 15, action: () -> Unit) {
-    Box(modifier.clip(RoundedCornerShape(ResultCameraRadius.dp)).background(if (mint) KColors.AccentFill else ResultRaised).tapClickable(action).padding(horizontal = 12.dp, vertical = 13.dp), contentAlignment = Alignment.Center) {
-        Text(label, color = if (mint) KColors.OnAccent else ResultBone, fontSize = font.sp, fontWeight = FontWeight.SemiBold)
+internal fun ResultButton(label: String, mint: Boolean, modifier: Modifier = Modifier, font: Int = 15, surface: Color = ResultRaised, action: () -> Unit) {
+    Box(modifier.clip(RoundedCornerShape(ResultCameraRadius.dp)).background(if (mint) KColors.AccentFill else surface).tapClickable(action).padding(horizontal = 12.dp, vertical = 13.dp), contentAlignment = Alignment.Center) {
+        FitText(label, if (mint) KColors.OnAccent else ResultBone, font.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
@@ -306,12 +307,13 @@ internal fun ResultChangeSummaryCard(data: ResultPresentation) {
     val delta = data.sessionDelta
     val hasGoals = data.nextGoals.isNotEmpty()
     if (!hasRecords && delta == null && !hasGoals) return
-    val large = veryLargeText()
     val cardSurface = if (KTheme.palette.isDark) {
         Modifier.clip(KShape.Panel).background(if (hasRecords) KColors.AccentCard else KColors.Surface)
     } else {
         Modifier.kPanel(KShape.Panel)
     }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val large = veryLargeText() || maxWidth.value / LocalDensity.current.fontScale < 260f
     Column(
         Modifier.fillMaxWidth().padding(bottom = 14.dp).then(cardSurface)
             .padding(horizontal = 14.dp, vertical = 13.dp)
@@ -442,6 +444,7 @@ internal fun ResultChangeSummaryCard(data: ResultPresentation) {
             }
         }
     }
+    }
 }
 
 @Composable
@@ -456,14 +459,20 @@ internal fun MuscleProgressCard(data: ResultPresentation) {
 
 @Composable
 internal fun ResultHeadlineStats(data: ResultPresentation) {
-    Row(Modifier.fillMaxWidth().padding(bottom = 14.dp).testTag("resultHeadlineStats")) {
-        listOf(Triple("${data.minutes}", stringResource(R.string.unit_min_short), stringResource(R.string.result_duration)), Triple(data.volume, "kg", stringResource(R.string.stats_total_volume)), Triple("${data.setCount}", "", stringResource(R.string.result_sets))).forEachIndexed { i, (value, unit, label) ->
-            Column(Modifier.weight(if (i == 1) 1.4f else 1f)) {
-                Text(androidx.compose.ui.text.buildAnnotatedString {
-                    append(value)
-                    if (unit.isNotEmpty()) { pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = 14.sp, color = ResultMuted, fontWeight = FontWeight.Normal)); append(" $unit"); pop() }
-                }, color = ResultMint, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                Text(label, color = ResultMuted, fontSize = 12.sp)
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 14.dp).testTag("resultHeadlineStats")) {
+        val fontScale = LocalDensity.current.fontScale
+        val widthCap = (maxWidth.value / 328f).coerceIn(0.82f, 1f)
+        val valueSp = (30f * minOf(1f, 1.25f / fontScale) * widthCap).sp
+        val unitSp = (14f * minOf(1f, 1.25f / fontScale) * widthCap).sp
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(Triple("${data.minutes}", stringResource(R.string.unit_min_short), stringResource(R.string.result_duration)), Triple(data.volume, "kg", stringResource(R.string.stats_total_volume)), Triple("${data.setCount}", "", stringResource(R.string.result_sets))).forEachIndexed { i, (value, unit, label) ->
+                Column(Modifier.weight(if (i == 1) 1.4f else 1f)) {
+                    Text(androidx.compose.ui.text.buildAnnotatedString {
+                        append(value)
+                        if (unit.isNotEmpty()) { pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = unitSp, color = ResultMuted, fontWeight = FontWeight.Normal)); append(" $unit"); pop() }
+                    }, color = ResultMint, fontSize = valueSp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(label, color = ResultMuted, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
             }
         }
     }
@@ -511,7 +520,9 @@ private fun BeatingHeart(bpm: Int?, size: androidx.compose.ui.unit.Dp) {
 
 @Composable
 private fun ResultHeartCard(data: ResultPresentation) {
-    Row(Modifier.fillMaxWidth().height(128.dp).then(if (resultPalette.isDark) Modifier.clip(RoundedCornerShape(10.dp)).background(ResultRaised) else Modifier.kPanel(KShape.Panel)).padding(14.dp)) {
+    val fontScale = LocalDensity.current.fontScale
+    val avgSp = (28f * minOf(1f, 1.25f / fontScale)).sp
+    Row(Modifier.fillMaxWidth().heightIn(min = 128.dp).height(IntrinsicSize.Min).then(if (resultPalette.isDark) Modifier.clip(RoundedCornerShape(10.dp)).background(ResultRaised) else Modifier.kPanel(KShape.Panel)).padding(14.dp)) {
         Column(Modifier.weight(1.15f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
             Column {
                 Text(stringResource(R.string.result_avg_hr), color = ResultMuted, fontSize = 11.sp)
@@ -521,19 +532,20 @@ private fun ResultHeartCard(data: ResultPresentation) {
                     Text(androidx.compose.ui.text.buildAnnotatedString {
                         append(data.avgHeart)
                         pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = 12.sp, color = ResultMuted, fontWeight = FontWeight.Normal)); append(" bpm"); pop()
-                    }, color = ResultBone, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    }, color = ResultBone, fontSize = avgSp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
+            Spacer(Modifier.height(6.dp))
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf(Triple(stringResource(R.string.result_max_hr), data.maxHeart, "bpm"), Triple(stringResource(R.string.result_calories), data.kcal, "kcal")).forEach { (label, value, unit) ->
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Text(label, color = ResultMuted, fontSize = 10.5.sp, modifier = Modifier.width(54.dp), maxLines = 1, softWrap = false)
+                        Text(label, color = ResultMuted, fontSize = 10.5.sp, modifier = Modifier.widthIn(min = 54.dp).padding(end = 4.dp), maxLines = 1, softWrap = false)
                         if (unit == "bpm") BeatingHeart(value.toIntOrNull(), 12.dp) else Spacer(Modifier.width(12.dp))   // same slot, so the numbers line up
                         Spacer(Modifier.width(4.dp))
                         Text(androidx.compose.ui.text.buildAnnotatedString {
                             append(value)
                             pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = 10.sp, color = ResultMuted, fontWeight = FontWeight.Normal)); append(" $unit"); pop()
-                        }, color = ResultBone, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                        }, color = ResultBone, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                 }
             }

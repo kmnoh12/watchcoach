@@ -2732,7 +2732,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private fun broadcastState(force: Boolean = false) {
         val now = System.currentTimeMillis()
         recordState.observe(sessionId, setId, attemptId, running || paused && !resting && pausedRestRemainingMs == 0L)
-        WatchSessionTally.get(this).observe(sessionId, setId, attemptId, running, resting, paused, reps, weightKg, heartRate, now)
+        WatchSessionTally.get(this).observe(
+            sessionId, setId, attemptId, running, resting, paused, reps, weightKg, heartRate, now,
+            assisted = dev.kyungmin.watchcoach.core.AssistedExercise.matches(exerciseId, exerciseName),
+        )
         recordState.currentRecord()?.let { WatchSessionTally.get(this).noteSetRecord(it.sessionId, it.setId) }
         if (!force && now - lastUiBroadcastAtMs < UI_BROADCAST_INTERVAL_MS) return
         val phase = currentPhase()

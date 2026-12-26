@@ -169,4 +169,39 @@ class ScreenDefectTest {
         compose.onNodeWithText("맞습니다").assertDoesNotExist()
         shot("capture")
     }
+
+    @Test @Config(qualifiers = "ko-rKR-w320dp-h640dp-xxhdpi")
+    fun smallScreenLargeFontResultAndRestKeepControlsReadableInLightAndDark() {
+        val sample = ResultPresentation(
+            "등·이두", "2026년 11월 11일 수요일 · 오전 11:59", "11.11 WED", 68, "10,450",
+            listOf(ResultExercise("랫풀다운", "55kg × 10회", "+5kg", 1, listOf(ResultSet(1, "55kg × 10회", "50kg × 10회", record = true)), changed = true)),
+            "평균 132bpm", 1, avgHeart = "132", maxHeart = "168", kcal = "412",
+            heartPoints = listOf(0L to 110, 60_000L to 145, 120_000L to 168),
+            records = listOf(ResultRecord("lat_pull_down", "랫풀다운", RecordTier.MAX_WEIGHT, "55kg", "이전 50kg · +5kg")),
+            sessionDelta = ResultSessionDelta("+420kg", "+6.0%", 1, "+8회", 1),
+            nextGoals = listOf(ResultNextGoal("lat_pull_down", "랫풀다운", "60kg × 8회", "+5kg", steppedUp = true)),
+        )
+        try {
+            compose.setContent {
+                val base = androidx.compose.ui.platform.LocalDensity.current
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(base.density, fontScale = 1.5f),
+                ) {
+                    androidx.compose.foundation.layout.Column {
+                        ResultChangeSummaryCard(sample)
+                        ResultHeadlineStats(sample)
+                    }
+                }
+            }
+            for (palette in listOf(KPalette.Dark, KPalette.Light)) {
+                compose.runOnUiThread { KTheme.palette = palette }
+                compose.waitForIdle()
+                compose.onNodeWithTag("resultChangeSummary").assertIsDisplayed()
+                compose.onNodeWithTag("resultHeadlineStats").assertIsDisplayed()
+                assertWhole(compose.onNodeWithText("10,450 kg", useUnmergedTree = true))
+            }
+        } finally {
+            KTheme.palette = KPalette.Dark
+        }
+    }
 }

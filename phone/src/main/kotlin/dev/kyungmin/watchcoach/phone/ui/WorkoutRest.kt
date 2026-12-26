@@ -358,8 +358,8 @@ fun ExpandedRestPanel(
         }
     } else {
         val fontScale = LocalDensity.current.fontScale
-        // On a low phone the sheet covers more of the viewer, so pause and skip are not cut off at the bottom.
-        val sheetRoom = if (maxHeight < 620.dp) 440.dp else 200.dp
+        // On a low phone (including 640dp compact phones) the sheet covers more of the viewer so pause and skip stay visible.
+        val sheetRoom = if (maxHeight <= 660.dp) 440.dp else 200.dp
         val topGap = (topClearance ?: (maxHeight * 0.4f)).coerceIn(0.dp, (maxHeight - sheetRoom).coerceAtLeast(0.dp))
         val sideAllowance = (190f * fontScale.coerceIn(1f, 1.45f)).dp
         val ringSize = minOf(194.dp, (maxWidth - sideAllowance).coerceAtLeast(100.dp))
@@ -375,7 +375,7 @@ fun ExpandedRestPanel(
             maxWidth < 350.dp -> 13.sp
             else -> 14.sp
         }
-        val scrollPresets = fontScale > 1.25f
+        val scrollPresets = fontScale > 1.15f || maxWidth < 330.dp
         Column(Modifier.fillMaxSize()) {
             // Keep the 3D viewer visible above the rest area and close on tap.
             Box(
@@ -439,9 +439,9 @@ fun ExpandedRestPanel(
                             Row(
                                 Modifier.fillMaxWidth().padding(vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                             ) {
-                                RestControl(stringResource(R.string.rest_minus_10s), stringResource(R.string.cd_rest_minus_10s)) { onAdjust(-10) }
+                                RestControl(stringResource(R.string.rest_minus_10s), stringResource(R.string.cd_rest_minus_10s), Modifier.weight(1f)) { onAdjust(-10) }
                                 Box(contentAlignment = Alignment.Center) {
                                     RestRing({ if (active) progress() else 1f }, ringSize, 10.dp)
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -453,7 +453,7 @@ fun ExpandedRestPanel(
                                         if (active) FitText(stringResource(R.string.rest_total_sec, ((rest.totalMs + 999) / 1000).toInt()), KColors.Soft, 12.sp, Modifier.widthIn(max = ringSize - 20.dp))
                                     }
                                 }
-                                RestControl(stringResource(R.string.rest_plus_10s), stringResource(R.string.cd_rest_plus_10s)) { onAdjust(10) }
+                                RestControl(stringResource(R.string.rest_plus_10s), stringResource(R.string.cd_rest_plus_10s), Modifier.weight(1f)) { onAdjust(10) }
                             }
                             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                                 if (active && nextSetText != null) {

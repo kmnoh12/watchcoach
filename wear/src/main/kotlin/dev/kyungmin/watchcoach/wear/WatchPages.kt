@@ -52,6 +52,9 @@ internal open class Grid432(context: Context) : FrameLayout(context) {
         return place(view, l, baseline.toInt() - 40, r, baseline.toInt() + 20)
     }
 
+    /** Shrinks [view] horizontally when its text would otherwise overflow its placed box. */
+    protected fun fitWidth(view: TextView) { fitting += view }
+
     /** Changes a text's size, in design units of the 432 grid (the design sheet's `calc(var(--u)*N)`). */
     fun sizeUnits(view: TextView, units: Float) {
         if (designSp[view] != units / 2f) { designSp[view] = units / 2f; requestLayout() }
@@ -68,11 +71,17 @@ internal open class Grid432(context: Context) : FrameLayout(context) {
         val scale = minOf(measuredWidth, measuredHeight) / 432f
         designSp.forEach { (view, sp) ->
             var px = sp * 2f * scale
-            val box = positions[view]?.width()?.times(scale)
-            if (view in fitting && box != null && box > 0f && px > 0f) {
+            val box = positions[view]?.width()?.times(scale)?.toInt()?.minus(view.compoundPaddingLeft + view.compoundPaddingRight)?.toFloat()
+            if (view in fitting && box != null && box > 2f && px > 0f) {
+                val target = box - 2f
                 view.paint.textSize = px
                 val wanted = android.text.Layout.getDesiredWidth(view.text, view.paint)
-                if (wanted > box) px *= box / wanted * 0.98f
+                if (wanted > target) {
+                    px *= target / wanted * 0.96f
+                    view.paint.textSize = px
+                    val retry = android.text.Layout.getDesiredWidth(view.text, view.paint)
+                    if (retry > target) px *= target / retry * 0.96f
+                }
             }
             view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px)
         }
@@ -205,6 +214,10 @@ internal class EditPageView(context: Context) : Grid432(context) {
 
     private var mode = Mode.MEASURE
     private val handler = Handler(Looper.getMainLooper())
+    private val pausePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    /** True while opening the editor paused automatic rep counting; drawn quietly with no extra text. */
+    var countingPaused = false
+        set(value) { if (field != value) { field = value; invalidate() } }
     val clock = text(13f, WatchWorkoutFace.WHITE, medium = true)
     val name = text(15f, WatchWorkoutFace.WHITE, bold = true)
     val sub = text(11f, WatchWorkoutFace.MUTED)
@@ -265,9 +278,36 @@ internal class EditPageView(context: Context) : Grid432(context) {
 
     init {
         setBackgroundColor(Color.BLACK)
+        setWillNotDraw(false)
         segPrevious.setOnClickListener { onSegment(0) }; segNext.setOnClickListener { onSegment(1) }
         finish.setOnClickListener { onFinish() }
         applyMode(Mode.MEASURE)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        if (mode != Mode.MEASURE || !countingPaused) return
+        val side = minOf(width, height).toFloat()
+        if (side <= 0f) return
+        val k = side / 432f
+        val ox = (width - side) / 2f
+        val oy = (height - side) / 2f
+        // Subtle yellow rim accent + crisp pause bars where the clock is hidden in measure-edit mode.
+        pausePaint.style = Paint.Style.STROKE
+        pausePaint.strokeWidth = 6f * k
+        pausePaint.strokeCap = Paint.Cap.ROUND
+        pausePaint.color = WatchWorkoutFace.YELLOW
+        pausePaint.alpha = 180
+        val r = 209f * k
+        canvas.drawArc(RectF(width / 2f - r, height / 2f - r, width / 2f + r, height / 2f + r), -108f, 36f, false, pausePaint)
+        pausePaint.style = Paint.Style.FILL
+        pausePaint.alpha = 235
+        val barTop = oy + 32f * k
+        val barBottom = oy + 50f * k
+        val barRadius = 1.6f * k
+        canvas.drawRoundRect(RectF(ox + 207f * k, barTop, ox + 213f * k, barBottom), barRadius, barRadius, pausePaint)
+        canvas.drawRoundRect(RectF(ox + 219f * k, barTop, ox + 225f * k, barBottom), barRadius, barRadius, pausePaint)
+        pausePaint.alpha = 255
     }
 
     fun applyMode(newMode: Mode) {
@@ -294,7 +334,7 @@ internal class EditPageView(context: Context) : Grid432(context) {
         var x = 38
         place(row.buttons[0], x, top, x + 62, top + h); x += 70
         place(row.buttons[1], x, top, x + 62, top + h); x += 70
-        place(row.value, x, top, x + 76, top + h); x += 84
+        place(row.value, x, top, x + 76, top + h); fitWidth(row.value); x += 84
         place(row.buttons[2], x, top, x + 62, top + h); x += 70
         place(row.buttons[3], x, top, x + 62, top + h)
     }
@@ -311,7 +351,8 @@ internal class EditPageView(context: Context) : Grid432(context) {
         }
     }
 
-    fun bindMeasure(exercise: String, setNumber: Int, reps: String, weight: String, finishText: String, canFinish: Boolean, weightUnit: String = "kg") {
+    fun bindMeasure(exercise: String, setNumber: Int, reps: String, weight: String, finishText: String, canFinish: Boolean, weightUnit: String = "kg", countingPaused: Boolean = false) {
+        this.countingPaused = countingPaused
         name.text = exercise; sub.text = context.getString(R.string.watch_edit_set_sub, setNumber); sub.setTextColor(WatchWorkoutFace.MUTED)
         show(repsRow.value, reps, context.getString(R.string.watch_unit_reps_short)); show(weightRow.value, weight, weightUnit)
         finish.text = finishText; finish.alpha = if (canFinish) 1f else .4f; finish.isEnabled = canFinish

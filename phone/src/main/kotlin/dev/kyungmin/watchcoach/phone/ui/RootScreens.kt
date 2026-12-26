@@ -576,12 +576,13 @@ private fun WeekStrip(ui: HomeUi, weeks: PagerState, startPadding: Dp = 16.dp, e
     val weekCd = stringResource(R.string.home_week_cd, spokenLabel, spokenCount)
     val prevWeekLabel = stringResource(R.string.home_prev_week)
     val nextWeekLabel = stringResource(R.string.home_next_week)
+    val stripHeight = 31.dp + 15.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
     HorizontalPager(
         state = weeks,
         // Page 0 is this week and sits at the right end; older weeks come in from the left.
         reverseLayout = true,
         flingBehavior = PagerDefaults.flingBehavior(weeks, snapAnimationSpec = Motion.page()),
-        modifier = Modifier.fillMaxWidth().height(46.dp).clearAndSetSemantics {
+        modifier = Modifier.fillMaxWidth().height(stripHeight).clearAndSetSemantics {
             testTag = "week-strip"
             contentDescription = weekCd
             fun go(label: String, target: Int) = CustomAccessibilityAction(label) {
@@ -602,8 +603,9 @@ private fun WeekStrip(ui: HomeUi, weeks: PagerState, startPadding: Dp = 16.dp, e
 private fun WeekBars(week: List<WeekDayUi>, entered: Boolean, startPadding: Dp = 16.dp, endPadding: Dp = 16.dp) {
     val maxBar = 28.dp
     val minBar = 4.dp
+    val stripHeight = 31.dp + 15.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
     Row(
-        Modifier.fillMaxWidth().padding(start = startPadding, end = endPadding).height(46.dp),
+        Modifier.fillMaxWidth().padding(start = startPadding, end = endPadding).height(stripHeight),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.Bottom,
     ) {

@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import dev.kyungmin.watchcoach.core.AssistedExercise
 import dev.kyungmin.watchcoach.core.BodyLoad
 import dev.kyungmin.watchcoach.core.StatsAnalytics
 import java.time.Instant
@@ -316,8 +317,10 @@ internal fun StatsRecords(records: List<StatsAnalytics.Record>, names: Map<Strin
     records.forEach { record ->
         val best = record.best; val previous = record.previous
         val kg = requireNotNull(best.weightKg); val oldKg = requireNotNull(previous.weightKg)
+        val assisted = AssistedExercise.matches(record.exerciseId) || AssistedExercise.isAssisted(best.load)
         val delta = when {
             kg == oldKg -> countLabel(R.plurals.stats_pr_reps, best.reps - previous.reps)
+            assisted -> "−${weightNumber(oldKg - kg, locale)}kg"
             best.reps == previous.reps -> "+${weightNumber(kg - oldKg, locale)}kg"
             else -> stringResource(R.string.stats_pr_volume, weightNumber(kg * best.reps - oldKg * previous.reps, locale))
         }

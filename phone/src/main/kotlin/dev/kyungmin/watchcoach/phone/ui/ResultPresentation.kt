@@ -358,13 +358,22 @@ internal fun loadResultPresentation(context: Context, sessionId: String): Result
             }
         }.thenBy { it.performedReps ?: -1 })
         val changes = comparisons.filter { it.condition in conditions }
-        val weights = changes.flatMap { it.sameReps }.map { it.currentWeightsKg.max() - it.previousWeightsKg.max() }.filter { it != 0.0 }
+        val weights = changes.flatMap { it.sameReps }.map {
+            if (assisted) it.currentWeightsKg.min() - it.previousWeightsKg.min()
+            else it.currentWeightsKg.max() - it.previousWeightsKg.max()
+        }.filter { it != 0.0 }
         val reps = changes.flatMap { it.sameWeight }.filter { it.comparableSetCount }.sumOf { it.currentReps - it.previousReps }
         val hold = first.exerciseKind == ExerciseKind.HOLD
         val seconds = if (hold && before.size == sets.size && before.isNotEmpty() && (before + sets).all { it.durationSeconds != null })
             sets.sumOf { it.durationSeconds!! } - before.sumOf { it.durationSeconds!! } else null
         val comparableReps = changes.flatMap { it.sameWeight }.filter { it.comparableSetCount }
-        val delta: Double? = if (hold) seconds?.toDouble() else weights.maxOrNull() ?: reps.toDouble().takeIf { comparableReps.isNotEmpty() && changes.all { it.previous != null && !it.setCountChanged && it.current.volumeKgReps != null && it.previous?.volumeKgReps != null } }
+        val weightDelta = if (assisted) weights.minOrNull() else weights.maxOrNull()
+        val delta: Double? = if (hold) seconds?.toDouble() else weightDelta ?: reps.toDouble().takeIf {
+            comparableReps.isNotEmpty() && changes.all {
+                it.previous != null && !it.setCountChanged &&
+                    (assisted || (it.current.volumeKgReps != null && it.previous?.volumeKgReps != null))
+            }
+        }
         val nowRm = if (hold) null else sets.filter { it.setType == "NORMAL" }.mapNotNull { estimate(current, it) }.maxOrNull()
         val prevRm = if (hold || changes.any { it.previous == null }) null else baselines
             .flatMap { (id, grip, found) -> WorkoutComparison.matching(found.snapshot, id, grip).mapNotNull { estimate(found.snapshot, it) } }.maxOrNull()
@@ -392,7 +401,7 @@ internal fun loadResultPresentation(context: Context, sessionId: String): Result
                 RecordKind.ESTIMATED_ONE_REP_MAX -> estimate(current, set)?.let { kotlin.math.abs(it - h.value) < .001 } == true
                 RecordKind.BEST_VOLUME -> false
             }
-        } ?: normal.maxWithOrNull(compareBy<PlannedSetSnapshot> { it.weightKg ?: -1.0 }.thenBy { it.performedReps ?: -1 }) }
+        } ?: normal.maxWithOrNull(compareBy<PlannedSetSnapshot> { if (assisted) -AssistedExercise.helpKg(it.weightKg) else it.weightKg ?: -1.0 }.thenBy { it.performedReps ?: -1 }) }
         val tempo = resultTempo(context, sets.mapNotNull { s -> analyses[SetIdentity.key(s.exerciseId, s.setIndex, s.setId, s.attemptId)]?.takeIf { it.trackingMode != "MANUAL_REQUIRED" }?.motionMetrics })
         ResultExercise(DisplayLabels.exerciseName(context, first.exerciseId, first.exerciseName.ifBlank { first.exerciseId }), value(best), label, direction, sets.map { s ->
             val isRecord = s === recordSet

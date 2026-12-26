@@ -54,13 +54,14 @@ internal fun WatchWorkoutFace.layoutBoard() {
     if (board == WatchBoard.REST) {
         // Text above, −10 / +10 and then pause / skip below.
         val three = keepSubtitle && steps && hint.visibility == View.VISIBLE && hint.text.isNotEmpty()
-        val line2 = grid.upperTop - 10f
-        val line1 = line2 - if (three) 34f else 36f
-        val notice = line1 - 28f
+        val tightThree = three && small
+        val line2 = grid.upperTop - if (tightThree) 6f else 10f
+        val line1 = line2 - if (tightThree) 28f else if (three) 34f else 36f
+        val notice = line1 - if (tightThree) 24f else 28f
         val time = if (three) notice - 22f else line1 - 30f
         place(stepDown, 40, grid.upperTop, 212, grid.upperBottom)
         place(stepUp, 220, grid.upperTop, 392, grid.upperBottom)
-        val timeSize = if (three) (if (small) 46f else 60f) else if (small) 72f else 88f
+        val timeSize = if (tightThree) 44f else if (three) 60f else if (small) 72f else 88f
         val word = value.text.firstOrNull()?.isDigit() != true // no timer: the side's name in its place
         numbers.forEach { units(it, if (word) timeSize * .66f else timeSize); place(it, 56, (time - 70).toInt(), 376, time.toInt() + 20); baseline(it, time) }
         units(subtitle, if (three) 22f else 26f); subtitleFloor = 20f; place(subtitle, 52, (line1 - 28).toInt(), 380, (line1 + 10).toInt()); baseline(subtitle, line1)

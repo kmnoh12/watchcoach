@@ -1029,12 +1029,12 @@ private fun SetRow(
         ) {
             val context = LocalContext.current
             val spoken = set.spokenLabel(context)
-            Cell(set.label, Modifier.weight(columns.label).semantics { contentDescription = context.getString(R.string.cd_item_menu, spoken) }, if (isCurrent) KColors.Sage else KColors.Muted, null, onLabel, sub = set.previous.takeIf { columns.previous == 0f }, menu = true, grow = grow, heightScale = if (veryLarge) 1.6f else 1f)
+            Cell(set.label, Modifier.weight(columns.label).semantics { contentDescription = context.getString(R.string.cd_item_menu, spoken) }, if (isCurrent) KColors.Sage else KColors.Muted, null, onLabel, sub = set.previous.takeIf { columns.previous == 0f }, menu = true, grow = grow, heightScale = maxOf(rowScale, if (veryLarge) 1.6f else 1f))
             if (columns.previous > 0f) PreviousCell(set.previous, Modifier.weight(columns.previous))
-            if (weighted) Cell(set.weightText, Modifier.weight(columns.weight), KColors.White, editingField == SetField.WEIGHT, onWeight, highlighted = isCurrent, editValue = editValue, onEditValueChange = onEditValueChange, grow = grow)
+            if (weighted) Cell(set.weightText, Modifier.weight(columns.weight), KColors.White, editingField == SetField.WEIGHT, onWeight, highlighted = isCurrent, editValue = editValue, onEditValueChange = onEditValueChange, grow = grow, heightScale = rowScale)
             val planned = set.reps?.let { if (set.hold) dev.kyungmin.watchcoach.core.HoldExercise.time(it) else it.toString() }
             Cell(liveCount ?: planned ?: "—", Modifier.weight(columns.reps), KColors.White, editingField == SetField.REPS, onReps, highlighted = isCurrent, sub = if (set.estimated) stringResource(R.string.workout_set_estimated) else null, editValue = editValue, onEditValueChange = onEditValueChange, grow = grow,
-                suffix = planned?.takeIf { liveCount != null }?.let { "/ $it" })
+                suffix = planned?.takeIf { liveCount != null }?.let { "/ $it" }, heightScale = rowScale)
             val done = Modifier.weight(columns.done).height(40.dp * grow * rowScale)
                 .semantics { contentDescription = context.getString(if (set.completed) R.string.cd_set_completed else R.string.cd_set_complete, spoken) }
                 .tapClickable(onCheck)
@@ -1136,15 +1136,18 @@ private fun SetUi.spokenLabel(context: android.content.Context) =
 /** Adds and removes sets in place: minus drops the last open set, plus copies the last one. */
 @Composable
 private fun SetStepper(count: Int, removeLabel: String?, modifier: Modifier, onRemove: () -> Unit, onAdd: () -> Unit) {
-    Row(modifier.height(46.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(52.dp).fillMaxHeight().tapClickable(enabled = removeLabel != null) { onRemove() }, contentAlignment = Alignment.Center) {
-            KIcon(KIcon.Minus, if (removeLabel != null) KColors.White else KColors.Faint, size = 20.dp,
-                contentDescription = removeLabel?.let { stringResource(R.string.cd_delete_item, it) } ?: stringResource(R.string.cd_no_set_to_delete))
-        }
-        Text(countLabel(R.plurals.count_sets, count), color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f))
-        Box(Modifier.width(52.dp).fillMaxHeight().tapClickable { onAdd() }, contentAlignment = Alignment.Center) {
-            KIcon(KIcon.Plus, KColors.Accent, size = 20.dp, contentDescription = stringResource(R.string.action_add_set))
+    BoxWithConstraints(modifier.heightIn(min = 46.dp)) {
+        val side = if (maxWidth < 160.dp) 40.dp else 52.dp
+        Row(Modifier.fillMaxWidth().height(46.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(side).fillMaxHeight().tapClickable(enabled = removeLabel != null) { onRemove() }, contentAlignment = Alignment.Center) {
+                KIcon(KIcon.Minus, if (removeLabel != null) KColors.White else KColors.Faint, size = 20.dp,
+                    contentDescription = removeLabel?.let { stringResource(R.string.cd_delete_item, it) } ?: stringResource(R.string.cd_no_set_to_delete))
+            }
+            FitText(countLabel(R.plurals.count_sets, count), KColors.White, 15.sp, Modifier.weight(1f), FontWeight.Medium, maxLines = 1,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Box(Modifier.width(side).fillMaxHeight().tapClickable { onAdd() }, contentAlignment = Alignment.Center) {
+                KIcon(KIcon.Plus, KColors.Accent, size = 20.dp, contentDescription = stringResource(R.string.action_add_set))
+            }
         }
     }
 }
@@ -1209,10 +1212,10 @@ private fun TextAction(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    Box(modifier.height(46.dp).clip(KShape.Control).tapClickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(modifier.heightIn(min = 46.dp).clip(KShape.Control).tapClickable(enabled = enabled, onClick = onClick).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (icon != null && !iconAfter) { KIcon(icon, color, size = 18.dp); Spacer(Modifier.width(6.dp)) }
-            Text(text, color = color, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            FitText(text, color, 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             if (icon != null && iconAfter) { Spacer(Modifier.width(4.dp)); KIcon(icon, color, size = 18.dp) }
         }
     }

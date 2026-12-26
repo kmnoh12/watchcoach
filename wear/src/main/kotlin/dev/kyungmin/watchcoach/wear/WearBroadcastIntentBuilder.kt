@@ -265,8 +265,10 @@ internal object WearBroadcastIntentBuilder {
         )
         putExtra("patternShadowEventIndex", state.shadowLastEventIndex)
         putExtra("patternShadowEmissionNs", state.shadowLastEmissionNs)
-        if (CapturePurpose.forSession(state.sessionId) != CapturePurpose.WORKOUT && !state.measurementReady) {
-            if (state.running) putExtra("phase", "BASELINE")
+        if (!state.measurementReady && (state.running || CapturePurpose.forSession(state.sessionId) != CapturePurpose.WORKOUT)) {
+            if (CapturePurpose.forSession(state.sessionId) != CapturePurpose.WORKOUT && state.running) {
+                putExtra("phase", "BASELINE")
+            }
             putExtra("preparationHoldMs", state.preparationHoldMs)
             putExtra(
                 "preparationHoldTargetMs",
