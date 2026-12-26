@@ -778,7 +778,10 @@ internal class AdaptivePressDetector(
             if (observeRest(s)) useRestGravity()
             else if (restSamples == 0 || sign != 0) opening = false
         }
-        if (hasGravity) advanceBaseline(s, dt)
+        // Seated chest press: carry the baseline with the gyro even when no quiet start measured gravity. A wrist that
+        // turns on the handle moves gravity across the watch axes, which read as a large stroke and swallowed a rep
+        // (2026-12-26: 12 counted as 11 and 10 as 9).
+        if (hasGravity || openingPushX != 0) advanceBaseline(s, dt)
         if (hasGravity && gravityMode == GravityMode.PREPARED) constrainToMeasuredTravel(a, b, f)
         for (i in 0..2) {
             val hi = a[i] - fast[i]

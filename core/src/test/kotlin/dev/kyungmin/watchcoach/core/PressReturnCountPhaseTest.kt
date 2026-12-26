@@ -38,7 +38,9 @@ class PressReturnCountPhaseTest {
             val s = i * 0.02
             val ax = handwardX * 0.35 / 2 * w * w * cos(w * s)
             val gx = 0.4 * sin(w * s)
-            out += SensorSample(t, ax.toFloat(), 0f, 9.80665f, gx.toFloat(), 0f, 0f, 3); t += stepNs
+            // The wrist rolls a little with each stroke, so gravity moves across the watch axes as the gyro says it does.
+            val roll = 0.4 / w * (1 - cos(w * s))
+            out += SensorSample(t, ax.toFloat(), (9.80665 * sin(roll)).toFloat(), (9.80665 * cos(roll)).toFloat(), gx.toFloat(), 0f, 0f, 3); t += stepNs
         }
         repeat(150) { out += SensorSample(t, 0f, 0f, 9.80665f, 0f, 0f, 0f, 3); t += stepNs }
         return out to firstPushNs
