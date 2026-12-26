@@ -365,8 +365,9 @@ class ProfiledMotionRepDetector(
             relativeRopeCurl = algorithmId in setOf("flexion-extension-pose-v7", "flexion-extension-pose-v8") &&
                 profile.exerciseId == "rope_hammer_curl",
             allowShallowRopeCurl = algorithmId == "flexion-extension-pose-v6" && profile.exerciseId == "rope_hammer_curl",
-            // Overhead, the wrist tilts less per rep: full reps of 56-59 degrees went uncounted (2026-12-26: 10 as 8 and 3).
-            departureTilt = if (profile.exerciseId in OVERHEAD_EXTENSIONS) PI / 4 else PI / 3,
+            // Overhead, the wrist tilts less per rep: full reps of 56-59 degrees went uncounted, and the first of a set
+            // only 45 (2026-12-26: 10 counted as 8 and 3).
+            departureTilt = if (profile.exerciseId in OVERHEAD_EXTENSIONS) 2 * PI / 9 else PI / 3,
         ) else null
     private val verticalCounter = if (profile.family == MotionFamily.VERTICAL_PRESS_RETURN) VerticalPressRepDetector(profile) else null
     // Recorded shoulder presses, whose wrist turns in every rep: see [setEndCandidateNs].
@@ -890,7 +891,9 @@ class ProfiledMotionRepDetector(
             }
             rowReturnStopCounter != null -> rowReturnStopCounter.prime(samples)
             cycleCounter != null -> cycleCounter.prime(samples)
-            poseCounter != null -> while (iterator.hasNext()) poseCounter.add(iterator.next())
+            // Overhead extensions take their starting pose from the first counted samples: the still hold before the buzz
+            // can be taken before the arms are in place, and a reference off by 25 degrees left 3 of 10 reps (2026-12-26).
+            poseCounter != null -> if (profile.exerciseId !in OVERHEAD_EXTENSIONS) while (iterator.hasNext()) poseCounter.add(iterator.next())
             excursionCounter != null -> excursionCounter.prime(samples)
             else -> while (iterator.hasNext()) {
                 val sample = iterator.next()
