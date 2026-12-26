@@ -70,7 +70,7 @@ internal class ProgressionPlanStore(private val context: Context) {
                 val editedReps = previous != null && previous.getInt("reps") != set.targetReps
                 val upper = if (editedReps) maxOf(ProgressionDefaults.upper(item.exercise.pattern) ?: 10, set.targetReps)
                     else oldUpper?.optInt(savedIndices[i])?.takeIf { it > 0 } ?: maxOf(ProgressionDefaults.upper(item.exercise.pattern) ?: 10, set.targetReps)
-                ProgressionSetTarget("${set.setId}:${set.setType}:${set.gripType}", set.weightKg, set.targetReps, set.setType == SetType.WARMUP, upper)
+                ProgressionSetTarget(set.positionKey(), set.weightKg, set.targetReps, set.setType == SetType.WARMUP, upper)
             }
             val plan = ProgressionPlan(planKey, sets, item.exercise.pattern, load(item))
             val increment = ProgressionIncrementStore(context).candidate(item.exercise.id, item.exercise.equipment,
@@ -121,7 +121,7 @@ internal class ProgressionPlanStore(private val context: Context) {
                     it.optString("layout") == layout(item) }
             item.sets.mapIndexed { i, set -> JSONObject().put("exerciseIndex", index).put("setIndex", i)
                 .put("sessionSetId", sessionSets[offset++]).put("bodyWeight", bodyWeight ?: JSONObject.NULL)
-                .put("position", "${set.setId}:${set.setType}:${set.gripType}")
+                .put("position", set.positionKey())
                 .put("upper", saved?.optJSONArray("upper")?.optInt(i)?.takeIf { it > 0 }
                     ?: maxOf(ProgressionDefaults.upper(item.exercise.pattern) ?: 10, set.targetReps)) }
         }
@@ -212,7 +212,7 @@ internal class ProgressionPlanStore(private val context: Context) {
     }
 
     private fun layout(item: RoutineExercise): String =
-        item.sets.joinToString("|") { "${it.setId}:${it.setType}:${it.gripType}" }
+        item.sets.joinToString("|") { it.positionKey() }
 
     private fun repairedSets(item: RoutineExercise, history: List<ExerciseLog>): MutableList<PlannedSet> {
         val fresh = ExerciseDefaults.newExercise(item.exercise, UserProfileStore(context).deviceProfile()?.profile, history)
@@ -236,6 +236,8 @@ internal class ProgressionPlanStore(private val context: Context) {
         private const val ENGINE_RULES = "rules8"
     }
 }
+
+internal fun PlannedSet.positionKey() = "$setId:$setType:$gripType"
 
 internal fun progressionLoad(id: String, name: String, pattern: String, equipment: String, weights: List<Double?>): ProgressionLoad = when {
     pattern in setOf("plank", "time", "duration") -> ProgressionLoad.TIME

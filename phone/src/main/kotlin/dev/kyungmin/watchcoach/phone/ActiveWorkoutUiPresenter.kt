@@ -179,8 +179,14 @@ internal object ActiveWorkoutUiPresenter {
                 else routineExercise.groupedOpenSet() ?: workout.setIndexByExercise[ActiveWorkoutSnapshotMapper.workoutExerciseKey(routineExercise)]
                     ?: routineExercise.sets.indexOfFirst { !it.completed }.coerceAtLeast(0)
                 val last = carryHistory.lastDone(routineExercise.exercise.id, workout.routine.id, exerciseIndex, routineExercise.exercise.equipment)
-                // Keep unfinished slots in place and count warmups separately, just like the next targets.
-                val previousByType = last?.sets.orEmpty().groupBy { it.isWarmup }.mapValues { it.value.iterator() }
+                // A temporary drop or an inserted set can shift the work order. Match the same
+                // saved positions as progression when the work count changed and IDs survived.
+                val previousByType = last?.sets.orEmpty().groupBy { it.isWarmup }
+                val previousWork = previousByType[false].orEmpty()
+                val workByPosition = previousWork.filter { it.positionKey.isNotEmpty() }.associateBy { it.positionKey }
+                val matchPositions = previousWork.size != routineExercise.sets.workSetCount() &&
+                    routineExercise.sets.any { it.setType != SetType.WARMUP && it.positionKey() in workByPosition }
+                val previousInOrder = previousByType.mapValues { it.value.iterator() }
                 val exercisePounds = usesPounds(routineExercise.exercise.id)
                 ExerciseUi(
                     id = routineExercise.exercise.id,
@@ -228,7 +234,11 @@ internal object ActiveWorkoutUiPresenter {
                             insight = (workout.analyses[SetIdentity.key(routineExercise.exercise.id, setIndex, set.setId, set.attemptId)]
                                 ?: if (!set.identityRequired) workout.analyses["${routineExercise.exercise.id}:$setIndex"] else null)
                                 ?.let { CoreLocalizedLabels.setInsight(context, it.tempoConsistency, it.lateDrift) },
-                            previous = previousByType[set.setType == SetType.WARMUP]?.takeIf { it.hasNext() }?.next()
+                            previous = (if (matchPositions && set.setType != SetType.WARMUP) {
+                                workByPosition[set.positionKey()]
+                            } else {
+                                previousInOrder[set.setType == SetType.WARMUP]?.takeIf { it.hasNext() }?.next()
+                            })
                                 ?.takeIf { it.durationSeconds != null || it.repsEntered }?.let { prev ->
                                 val weight = prev.weightKg
                                 if (prev.durationSeconds != null) {

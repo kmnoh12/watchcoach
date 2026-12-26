@@ -392,7 +392,8 @@ class ProgressionPlanStoreTest {
         store.register("day", r, start.plannedSets.map { it.setId }).getOrThrow()
         val day = start.copy(plannedSets = start.plannedSets.mapIndexed { i, set ->
             set.copy(performedReps = listOf(15, 9, 6)[i])
-        } + start.plannedSets.last().copy(setId = "extra", setIndex = 3, weightKg = 40.0,
+        }.map { if (it.setIndex == 2) it.copy(setIndex = 3) else it } +
+            start.plannedSets.last().copy(setId = "extra", setIndex = 2, weightKg = 40.0,
             targetReps = 12, performedReps = 12, setType = "DROP"))
         ExerciseHistoryStore(context).addAll(store.logs(day, 1))
         repeat(2) { store.prefill(r).getOrThrow() }
@@ -401,6 +402,7 @@ class ProgressionPlanStoreTest {
             ExerciseHistoryStore(context).loadForCarry(), null, null, null,
         )
         assertEquals(listOf(15, 9, 7), preview.exercises.single().sets.map { it.reps })
+        assertEquals(listOf("20×15", "60×9", "70×6"), preview.exercises.single().sets.map { it.previous })
     }
 
     @Test fun repeatedExerciseUsesItsOwnPositionForTheRetryAndThePreviousSet() {
