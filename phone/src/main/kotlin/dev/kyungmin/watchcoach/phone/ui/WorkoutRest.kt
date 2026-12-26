@@ -436,6 +436,8 @@ fun ExpandedRestPanel(
                                 }
                             }
                             val secondsLeft = if (active) rest.leftSeconds else idleSeconds
+                            val total = if (active) stringResource(R.string.rest_total_sec, ((rest.totalMs + 999) / 1000).toInt()) else null
+                            val totalBelowRing = ringSize < 140.dp
                             Row(
                                 Modifier.fillMaxWidth().padding(vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -450,10 +452,15 @@ fun ExpandedRestPanel(
                                             timerFontSize,
                                             KColors.White,
                                         )
-                                        if (active) FitText(stringResource(R.string.rest_total_sec, ((rest.totalMs + 999) / 1000).toInt()), KColors.Soft, 12.sp, Modifier.widthIn(max = ringSize - 20.dp))
+                                        if (total != null && !totalBelowRing) {
+                                            FitText(total, KColors.Soft, 12.sp, Modifier.widthIn(max = ringSize - 20.dp))
+                                        }
                                     }
                                 }
                                 RestControl(stringResource(R.string.rest_plus_10s), stringResource(R.string.cd_rest_plus_10s), Modifier.weight(1f)) { onAdjust(10) }
+                            }
+                            if (total != null && totalBelowRing) {
+                                Text(total, color = KColors.Soft, fontSize = 12.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                             }
                             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                                 if (active && nextSetText != null) {
