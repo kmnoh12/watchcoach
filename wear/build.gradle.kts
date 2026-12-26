@@ -48,13 +48,14 @@ android {
             "UPDATE_MANIFEST_URL",
             if (storeBuild) "\"\"" else "\"https://github.com/kmnoh12/watchcoach/releases/latest/download/update-watch.json\"",
         )
-        // A store build listens on a path nothing sends to instead of the self-update one.
-        manifestPlaceholders["otaPathPrefix"] = if (storeBuild) "/watchcoach/none/" else "/watchcoach/update/"
     }
 }
 
 androidComponents {
-    if (storeBuild) onVariants { variant -> variant.sources.manifests.addStaticManifestFile("src/store/AndroidManifest.xml") }
+    onVariants { variant ->
+        val channel = if (storeBuild) "store" else "self"
+        variant.sources.manifests.addStaticManifestFile("src/$channel/AndroidManifest.xml")
+    }
 }
 
 dependencies {
