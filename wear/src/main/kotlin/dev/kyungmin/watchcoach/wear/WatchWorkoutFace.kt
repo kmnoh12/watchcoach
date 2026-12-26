@@ -27,9 +27,8 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
     fun size(view: TextView, sp: Float) { designSp[view] = sp; applyTextSize(view) }
     /** A shrinking line never gets smaller than this many design units; it ends in an ellipsis instead. */
     var subtitleFloor = 0f
-    private fun applyTextSize(view: TextView) {
+    private fun applyTextSize(view: TextView, scale: Float = minOf(width, height) / 432f) {
         val sp = designSp[view] ?: return
-        val scale = minOf(width, height) / 432f
         if (scale <= 0f) { view.textSize = sp; return }
         var px = sp * 2f * scale
         // On a board the fit keeps 2 px to spare: the laid-out box is whole pixels, up to 1 px narrower than the design one.
@@ -111,7 +110,7 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
         val scale = minOf(measuredWidth, measuredHeight) / 432f
-        designSp.keys.forEach { applyTextSize(it) }
+        designSp.keys.forEach { applyTextSize(it, scale) }
         // Long exercise names shrink to fit one line, between 11 and 17 design sp.
         androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(title, (22f * scale).toInt().coerceAtLeast(8), (34f * scale).toInt().coerceAtLeast(10), 1, android.util.TypedValue.COMPLEX_UNIT_PX)
         positions.forEach { (view, rect) ->
@@ -348,9 +347,9 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
     /** A tappable notice (retained counts, an update waiting for approval) shown in the hint line. */
     var noticeAction: (() -> Unit)? = null
     fun homeLayout(home: Boolean) {
-        // At home the notice is two lines in the middle; otherwise one line that ends above the bottom arrow, as wide as the round screen is there.
-        val rect = if (home) android.graphics.Rect(60, 290, 372, 377) else android.graphics.Rect(102, 370, 330, 400)
-        if (positions[hint] != rect) { positions[hint] = rect; hint.maxLines = if (home) 2 else 1; requestLayout() }
+        // Leave a separate line for the date even when the workout name wraps.
+        val rect = if (home) android.graphics.Rect(60, 282, 372, 390) else android.graphics.Rect(102, 370, 330, 400)
+        if (positions[hint] != rect) { positions[hint] = rect; hint.maxLines = if (home) 3 else 1; requestLayout() }
         baseline(hint, if (home) null else 392f)
         if (home) fitting -= hint else fitting += hint
     }
