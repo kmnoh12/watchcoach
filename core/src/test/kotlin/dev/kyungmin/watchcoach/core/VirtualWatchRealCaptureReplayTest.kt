@@ -87,11 +87,15 @@ class VirtualWatchRealCaptureReplayTest {
                     val event = (if (rotation != null) rotation.add(sample)?.profiled() else detector.add(sample)) ?: continue
                     val accepted = profile.family != MotionFamily.VERTICAL_PRESS_RETURN || VerticalRepAmplitude.accepts(event)
                     if (!accepted) continue
-                    if (target != null) {
-                        if (!guard.accept(event.endTimestampNs, reps, target) || !gate.rep(event.endTimestampNs)) continue
-                        reps++
+                    // The watch credits recovered opening push-ups at the first verified return.
+                    // Keep their original end times, but publish them at the same sample.
+                    for (rep in detector.recoveredPushUps + event) {
+                        if (target != null) {
+                            if (!guard.accept(rep.endTimestampNs, reps, target) || !gate.rep(rep.endTimestampNs)) continue
+                            reps++
+                        }
+                        emit(rep, sample.timestampNs)
                     }
-                    emit(event, sample.timestampNs)
                 }
                 val lastNs = records.last().sample.timestampNs
                 if (!ended) (if (rotation != null) listOfNotNull(rotation.finish()?.profiled()) else detector.finishAll()).forEach { emit(it, lastNs) }
