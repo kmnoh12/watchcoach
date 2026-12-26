@@ -21,7 +21,11 @@ object SetClock {
         .coerceIn(20_000L, 90_000L)
 
     fun prepare(snapshot: WorkoutSnapshot, old: WorkoutSnapshot?, nowMs: Long, enabled: Boolean,
-        history: ExerciseHistory = ExerciseHistory()): WorkoutSnapshot {
+        history: ExerciseHistory = ExerciseHistory()): WorkoutSnapshot =
+        prepare(snapshot, old, nowMs, enabled) { history }
+
+    fun prepare(snapshot: WorkoutSnapshot, old: WorkoutSnapshot?, nowMs: Long, enabled: Boolean,
+        loadHistory: () -> ExerciseHistory): WorkoutSnapshot {
         val targetIndex = snapshot.plannedSets.indexOf(WorkoutSessionReducer.nextPendingSet(snapshot))
         // UI plans omit clock metadata. Merge by attempt before deriving the preceding duration.
         val merged = snapshot.plannedSets.map { candidate ->
@@ -40,7 +44,7 @@ object SetClock {
                 if (enabled && isManual(set) && !isHold(set) && set.setTimerLimitMs == null) {
                     val prior = merged.filter { it.exerciseIndex == set.exerciseIndex && it.exerciseId == set.exerciseId &&
                         it.setIndex < set.setIndex && it.completed && it.setType != "WARMUP" }.maxByOrNull { it.setIndex }
-                    val previousSessionDuration = if (prior == null) history.recent(set.exerciseId, Int.MAX_VALUE)
+                    val previousSessionDuration = if (prior == null) loadHistory().recent(set.exerciseId, Int.MAX_VALUE)
                         .firstOrNull { it.sessionId != snapshot.sessionId }
                         ?.sets?.firstOrNull { !it.isWarmup }?.takeIf { it.completed }?.completedDurationMs else null
                     val duration = prior?.completedDurationMs ?: previousSessionDuration

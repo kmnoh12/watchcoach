@@ -305,13 +305,14 @@ class PhoneSessionController(private val store: SessionStore, private val send: 
     }
 
     fun advanceRest(nowMs: Long, skip: Boolean = false, expectedSessionId: String? = null): Result<WorkoutSnapshot?> = runCatching {
-        val auto = if (skip) null else store.advanceOtherSide(nowMs).getOrThrow()
-        if (auto != null) {
-            send(WearSync.PATH_COMMAND, command(auto, "REST",
-                Supersets.restingSet(auto)?.takeIf { it.superset != null }?.let { Supersets.restSeconds(auto, it) }))
-            return@runCatching auto
+        val next = if (skip) store.advanceAfterRest(nowMs, skip = true, expectedSessionId).getOrThrow()
+            else store.advanceTimers(nowMs, expectedSessionId).getOrThrow()
+        if (next == null) return@runCatching null
+        if (next.phase == WorkoutPhase.RESTING) {
+            send(WearSync.PATH_COMMAND, command(next, "REST",
+                Supersets.restingSet(next)?.takeIf { it.superset != null }?.let { Supersets.restSeconds(next, it) }))
+            return@runCatching next
         }
-        val next = store.advanceAfterRest(nowMs, skip, expectedSessionId).getOrThrow() ?: return@runCatching null
         val payload = command(next, "SET").let { if (skip) WearSync.withRestSkipped(it) else it }
         send(WearSync.PATH_COMMAND, payload)
         next

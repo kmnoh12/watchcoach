@@ -578,22 +578,29 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
         }
     }
 
-    fun advanceOtherSide(nowMs: Long): Result<WorkoutSnapshot?> = synchronized(lock) {
-        runCatching {
-            val current = read() ?: return@runCatching null
-            val next = SetClock.autoComplete(current, nowMs, ManualAutoFinishSetting.isEnabled(context)) ?: return@runCatching null
-            check(commit(next)) { "Failed to commit opposite-side timeout" }
-            read()
-        }
+    fun advanceOtherSide(nowMs: Long): Result<WorkoutSnapshot?> = advanceTimer { current ->
+        SetClock.autoComplete(current, nowMs, ManualAutoFinishSetting.isEnabled(context))
     }
 
     /** Only one timer can claim a rest transition, including after a service restart. */
-    fun advanceAfterRest(nowMs: Long, skip: Boolean = false, expectedSessionId: String? = null): Result<WorkoutSnapshot?> = synchronized(lock) {
+    fun advanceAfterRest(nowMs: Long, skip: Boolean = false, expectedSessionId: String? = null): Result<WorkoutSnapshot?> =
+        advanceTimer { current ->
+            if (expectedSessionId != null && current.sessionId != expectedSessionId) null
+            else WorkoutSessionReducer.advanceAfterRest(current, nowMs, skip)
+        }
+
+    /** Check both deadlines against one revision. A set timeout takes priority over rest. */
+    internal fun advanceTimers(nowMs: Long, expectedSessionId: String?): Result<WorkoutSnapshot?> = advanceTimer { current ->
+        SetClock.autoComplete(current, nowMs, ManualAutoFinishSetting.isEnabled(context))
+            ?: current.takeIf { expectedSessionId == null || it.sessionId == expectedSessionId }
+                ?.let { WorkoutSessionReducer.advanceAfterRest(it, nowMs) }
+    }
+
+    private fun advanceTimer(transition: (WorkoutSnapshot) -> WorkoutSnapshot?): Result<WorkoutSnapshot?> = synchronized(lock) {
         runCatching {
             val current = read() ?: return@runCatching null
-            if (expectedSessionId != null && current.sessionId != expectedSessionId) return@runCatching null
-            val next = WorkoutSessionReducer.advanceAfterRest(current, nowMs, skip) ?: return@runCatching null
-            check(commit(next)) { "Failed to commit rest transition" }
+            val next = transition(current) ?: return@runCatching null
+            check(commit(next)) { "Failed to commit timer transition" }
             read()
         }
     }
@@ -703,6 +710,8 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
 
     /** True once after the times moved with the clock: the screen and the watch still hold the old ones. */
     fun takeClockMoved(): Boolean = synchronized(lock) {
+        followClock()
+        if (clockMovedFor == null) return@synchronized false
         val active = read()?.sessionId
         (active != null && clockMovedFor == active).also { clockMovedFor = null }
     }
@@ -722,8 +731,14 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
     private fun commit(incoming: WorkoutSnapshot, completionId: String? = null, manualCommand: ManualSetCommand? = null,
         watchCommand: WatchWorkoutControl? = null, watchAck: WatchWorkoutControlAck? = null, editOrder: String? = null,
         awayIds: List<String> = emptyList(), awaySeq: Long? = null): Boolean {
-        val old = prefs.getString(KEY_ACTIVE_SNAPSHOT, null)?.let { runCatching { WorkoutSnapshotCodec.decode(it) }.getOrNull() }?.takeIf { it.sessionId == incoming.sessionId }
-        val candidate = SetClock.prepare(incoming, old, System.currentTimeMillis(), ManualAutoFinishSetting.isEnabled(context), ExerciseHistoryStore(context).load())
+        val previous = prefs.getString(KEY_ACTIVE_SNAPSHOT, null)?.let { runCatching { WorkoutSnapshotCodec.decode(it) }.getOrNull() }
+        val old = previous?.takeIf { it.sessionId == incoming.sessionId }
+        val history = ExerciseHistoryStore(context)
+        // Preserve the one-time weight migration even when this set needs no timing history.
+        val pendingMigration = if (history.isUnified()) null else history.load()
+        val candidate = SetClock.prepare(incoming, old, System.currentTimeMillis(), ManualAutoFinishSetting.isEnabled(context)) {
+            pendingMigration ?: history.load()
+        }
         val changed = old?.let { it.restEndAtMs != candidate.restEndAtMs || it.paused != candidate.paused ||
             it.pausedRestRemainingMs != candidate.pausedRestRemainingMs || it.watchRestSeq != candidate.watchRestSeq } ?: (candidate.restEndAtMs > 0 || candidate.paused)
         // A different current or next set must also bump the revision, or the watch drops the resync as a duplicate and
@@ -751,26 +766,25 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
             if (watchCommand.action == WatchWorkoutAction.START_PREPARED) edit.remove(KEY_PREPARED)
             if (editOrder != null) edit.putString(KEY_EDIT_ORDER, editOrder)
         }
-        val previous = prefs.getString(KEY_ACTIVE_SNAPSHOT, null)?.let { runCatching { WorkoutSnapshotCodec.decode(it) }.getOrNull() }
         if (previous != null && previous.sessionId != snapshot.sessionId) edit.putString(KEY_CLOSED_SESSIONS, closedList(previous.sessionId))
         val revisions = JSONObject()
         snapshot.plannedSets.forEach { set ->
             // Deleting or adding an earlier set moves this one; its corrections move along, or an older count would pass as current.
-            val old = previous?.takeIf { it.sessionId == snapshot.sessionId }?.plannedSets?.singleOrNull {
+            val previousSet = old?.plannedSets?.singleOrNull {
                 it.setId == set.setId && it.attemptId == set.attemptId && it.exerciseId == set.exerciseId &&
                     (set.setId.isNotBlank() || it.setIndex == set.setIndex)
             }
-            val before = old?.let(::manualRevision) ?: 0L
-            val changed = old != null && old.unilateral != set.unilateral || set.repSource == SetRepSource.MANUAL && set.performedReps != null &&
-                (old?.repSource != SetRepSource.MANUAL || old.performedReps != set.performedReps)
+            val before = previousSet?.let(::manualRevision) ?: 0L
+            val changed = previousSet != null && previousSet.unilateral != set.unilateral || set.repSource == SetRepSource.MANUAL && set.performedReps != null &&
+                (previousSet?.repSource != SetRepSource.MANUAL || previousSet.performedReps != set.performedReps)
             revisions.put(revisionKey(set), before + if (changed) 1 else 0)
         }
         edit.putString(KEY_MANUAL_REVISIONS, revisions.toString())
-        if (watchCommand == null && previous?.sessionId == snapshot.sessionId) {
+        if (watchCommand == null && old != null) {
             val edits = weightEdits(snapshot.sessionId)
             var typed = false
             snapshot.plannedSets.forEach { set ->
-                val before = previous.plannedSets.singleOrNull { set.setId.isNotBlank() && it.setId == set.setId && it.attemptId == set.attemptId }
+                val before = old.plannedSets.singleOrNull { set.setId.isNotBlank() && it.setId == set.setId && it.attemptId == set.attemptId }
                 if (before != null && before.weightKg != set.weightKg) {
                     edits.put("${set.setId}:${set.attemptId}", "$boot,${SystemClock.elapsedRealtime()}"); typed = true
                 }
