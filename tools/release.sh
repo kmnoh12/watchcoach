@@ -32,7 +32,8 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-if [ -n "$(git status --porcelain)" ]; then
+# Only app sources matter: promo and design work in progress does not go into the APKs.
+if [ -n "$(git status --porcelain -- phone wear core updates tools gradle '*.gradle.kts' gradle.properties)" ]; then
     echo "커밋 안 된 변경이 있어. 배포할 변경을 먼저 정리해." >&2
     exit 1
 fi
