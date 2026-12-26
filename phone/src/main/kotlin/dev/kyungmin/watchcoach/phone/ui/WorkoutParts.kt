@@ -26,8 +26,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -173,6 +176,7 @@ fun RestRing(fraction: () -> Float, diameter: Dp, stroke: Dp, modifier: Modifier
 }
 
 /** Today's volume against the plan: rolling number plus a thin progress track. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VolumeBar(done: Int, target: Int, unit: String, lastVolume: Int? = null, modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -183,16 +187,22 @@ fun VolumeBar(done: Int, target: Int, unit: String, lastVolume: Int? = null, mod
         label = "volume",
     )
     Column(modifier) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(stringResource(R.string.workout_volume_prefix), color = KColors.Muted, fontSize = 13.sp)
-            FlipText(LocaleFormat.formatInteger(done.toLong(), locale), 15.sp, if (done > 0) KColors.White else KColors.Muted)
-            Text(" / ${LocaleFormat.formatInteger(target.toLong(), locale)}$unit", color = KColors.Muted, fontSize = 13.sp)
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(end = 8.dp)) {
+                Text(stringResource(R.string.workout_volume_prefix), color = KColors.Muted, fontSize = 13.sp)
+                FlipText(LocaleFormat.formatInteger(done.toLong(), locale), 15.sp, if (done > 0) KColors.White else KColors.Muted)
+                Text(" / ${LocaleFormat.formatInteger(target.toLong(), locale)}$unit", color = KColors.Muted, fontSize = 13.sp)
+            }
             if (lastVolume != null && lastVolume > 0) {
-                Spacer(Modifier.weight(1f))
                 Text(
                     stringResource(R.string.workout_last_volume, LocaleFormat.formatInteger(lastVolume.toLong(), locale), unit),
                     color = if (done > lastVolume) KColors.Sage else KColors.Muted,
                     fontSize = 12.sp,
+                    modifier = Modifier.align(Alignment.Bottom),
                 )
             }
         }
