@@ -174,7 +174,7 @@ class MainActivity : Activity() {
         val left = clockLeft(now)
         val timingSet = running || runtimePhase == "OTHER_SIDE_WORKING"
         val delay = when {
-            resting && restEndAtMs > now -> countdownBoundary(restEndAtMs - now)
+            resting && restEndAtMs > now -> WearWorkoutService.restBoundaryDelayMs(restEndAtMs - now)
             timingSet && holdExercise && holdElapsedMs >= 0 -> 1_000L - holdTime(now) % 1_000L
             timingSet && left > 0 -> countdownBoundary(left)
             else -> return

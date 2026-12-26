@@ -1913,10 +1913,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             } else {
                 if (immediate || secondChanged) {
                     sendLiveState("RESTING", false, force = true, restTelemetry = true, periodicRest = !immediate)
-                    broadcastState(force = immediate)
+                    broadcastState(force = immediate || left <= 3L)
                 }
-                val untilBoundary = (remaining % 1_000L).takeIf { it > 0L } ?: 1_000L
-                restTicker?.let { handler.postDelayed(it, untilBoundary + REST_TICK_SLACK_MS) }
+                restTicker?.let { handler.postDelayed(it, restBoundaryDelayMs(remaining)) }
             }
         } catch (error: Exception) { runtimeFailure("rest-timer", error) }
     }
@@ -2871,6 +2870,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         private val REP_CUE_TOKEN = Any()
         /** Lands the rest tick just past a whole second so the countdown has already changed. */
         private const val REST_TICK_SLACK_MS = 5L
+        internal fun restBoundaryDelayMs(leftMs: Long): Long {
+            val untilBoundary = (leftMs % 1_000L).takeIf { it > 0L } ?: 1_000L
+            return untilBoundary + REST_TICK_SLACK_MS
+        }
         /** If the phone's SET arrives this close to the watch's deadline, still play the 0 s rest-end buzz. */
         private const val REST_END_ARRIVAL_TOLERANCE_MS = 750L
         private const val ACTIVE_HEART_PERIOD_US = 200_000
