@@ -59,8 +59,8 @@
   "side": 1
  },
  "barbell_pullover": {
-  "yaw": 30,
-  "elev": 28,
+  "yaw": 45,
+  "elev": 25,
   "side": 1,
   "lockYaw": true
  },
@@ -190,7 +190,7 @@
  },
  "cable_kickback_glute": {
   "yaw": 0,
-  "elev": 28,
+  "elev": 10,
   "focus": "person",
   "side": -1,
   "lockYaw": true
@@ -614,8 +614,8 @@
   "side": 1
  },
  "hip_abduction": {
-  "yaw": 115,
-  "elev": 26,
+  "yaw": 75,
+  "elev": 35,
   "lockYaw": true,
   "focus": "person",
   "side": -1
@@ -628,18 +628,18 @@
   "side": 1
  },
  "hip_thrust_barbell": {
-  "yaw": 50,
-  "elev": 0,
+  "yaw": 48,
+  "elev": 25,
   "focus": "person",
-  "side": -1,
+  "side": 1,
   "lockYaw": true
  },
  "hip_thrust_machine": {
-  "yaw": 30,
-  "elev": 24,
+  "yaw": 90,
+  "elev": 32,
   "lockYaw": true,
   "focus": "person",
-  "side": -1
+  "side": 1
  },
  "hollow_hold": {
   "yaw": 24,
@@ -851,8 +851,8 @@
   "side": -1
  },
  "machine_front_pulldown_plate": {
-  "yaw": 175,
-  "elev": 26,
+  "yaw": 65,
+  "elev": 15,
   "lockYaw": true,
   "focus": "person",
   "side": 1
@@ -886,8 +886,8 @@
   "lockYaw": true
  },
  "machine_pullover": {
-  "yaw": 148,
-  "elev": 26,
+  "yaw": 55,
+  "elev": 30,
   "lockYaw": true,
   "focus": "person",
   "side": 1
@@ -1137,7 +1137,7 @@
   "lockYaw": true
  },
  "rope_hammer_curl": {
-  "yaw": 48,
+  "yaw": 62,
   "elev": 0,
   "side": -1,
   "lockYaw": true
@@ -1166,7 +1166,7 @@
   "yaw": 25,
   "elev": 24,
   "lockYaw": true,
-  "focus": "person",
+  "focus": "machine",
   "side": 1
  },
  "seated_barbell_overhead_press": {
@@ -1437,8 +1437,8 @@
   "side": -1
  },
  "smith_jm_press": {
-  "yaw": 115,
-  "elev": 24,
+  "yaw": 105,
+  "elev": 34,
   "lockYaw": true,
   "focus": "person",
   "side": 1
