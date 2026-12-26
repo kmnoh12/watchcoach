@@ -34,6 +34,19 @@ class NumberAuditPhoneTest {
         app.getSharedPreferences("progression-plans", Context.MODE_PRIVATE).edit().putString("session:$session", rows).commit()
     }
 
+    @Test fun assistedSetsStayOutOfVolumeAfterSavingAndReloadingHistory() {
+        val sets = listOf(
+            set("bench", 0, 40.0, 8, "바벨", "one"),
+            set("bench", 1, 40.0, 6, "바벨", "one").copy(setType = "ASSISTED"),
+        )
+        finish(snapshot("one", 1_000, sets))
+        val history = ExerciseHistoryStore(app).load().last("bench")!!
+        assertEquals(320.0, WorkoutVolume.of(sets).totalKg!!, 0.0)
+        assertEquals(320.0, history.volumeKg, 0.0)
+        assertEquals(320.0, history.volume.totalKg!!, 0.0)
+        assertEquals(14, history.totalReps)
+    }
+
     @Test fun moreAssistanceIsNotShownAsProgress() {
         finish(snapshot("one", 1_000, listOf(set("assisted_pull_up", 0, 30.0, 8, "머신", "one"))))
         finish(snapshot("two", 2_000, listOf(set("assisted_pull_up", 0, 35.0, 8, "머신", "two"))))
