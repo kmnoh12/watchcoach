@@ -21,12 +21,14 @@ class ExerciseTrackingProfileTest {
         "cycle-axis-return-family-v19" to setOf("single_arm_dumbbell_lateral_raise"),
         "cycle-axis-return-family-v21" to setOf("single_arm_cable_seated_row", "seated_cable_row_close"),
         "cycle-axis-return-family-v27" to setOf("seated_row", "cable_seated_row", "machine_row_plate", "high_row_machine"),
-        "flexion-extension-pose-v7" to setOf("rope_hammer_curl"),
+        "flexion-extension-pose-v8" to ExerciseMotionCatalog.explicitBindings.filter {
+            it.family == MotionFamily.FLEXION_EXTENSION && it.recipe in setOf(MeasurementRecipe.CURL, MeasurementRecipe.TRICEPS_EXTENSION) &&
+                it.exerciseId !in setOf("zottman_curl", "tate_press")
+        }.map { it.exerciseId }.toSet(),
         "multi-axis-return-family-v5" to setOf("machine_reverse_fly"),
         "multi-axis-return-family-v6" to setOf("machine_fly"),
         "press-return-family-v9" to setOf("machine_dip"),
         "press-return-family-v10" to setOf("chest_press", "machine_chest_press_plate"),
-        "flexion-extension-pose-v6" to setOf("machine_triceps_extension", "cable_pushdown", "rope_extension"),
         "pull-return-family-v7" to setOf("one_arm_lat_pull_down"),
         "pull-return-family-v10" to setOf("lat_pull_down"),
         "pull-return-family-v9" to setOf("machine_pulldown_plate"),

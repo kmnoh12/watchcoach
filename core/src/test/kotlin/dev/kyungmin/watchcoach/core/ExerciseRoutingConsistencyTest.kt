@@ -54,8 +54,8 @@ class ExerciseRoutingConsistencyTest {
         val reference = ExerciseTrackingProfiles.resolve("ez_lying_extension")
         assertEquals(MotionFamily.FLEXION_EXTENSION, machine.family)
         assertEquals(CountMode.AUTO_LIMITED_METRICS, machine.countMode)
-        // Same counting; v6 only adds returns that turn around short of the start (ShortReturnRepTest).
-        assertEquals(reference.copy(exerciseId = id, id = "flexion-extension-pose-v6", label = machine.label), machine)
+        // The pin machine retains the short-return rule within the shared pose version.
+        assertEquals(reference.copy(exerciseId = id, label = machine.label), machine)
         assertEquals(MeasurementRecipe.TRICEPS_EXTENSION, ExerciseMeasurementContracts.resolve(id).recipe)
         assertEquals(CameraPoseFamily.PADDED_EXTENSION_SIDE, CameraPoseGuide.familyFor(id))
     }

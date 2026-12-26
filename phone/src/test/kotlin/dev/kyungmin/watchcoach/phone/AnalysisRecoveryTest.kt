@@ -45,7 +45,7 @@ class AnalysisRecoveryTest {
     @Test fun setRejectedForItsDetectorVersionIsAnalysedAfterThePhoneUpdate() {
         val prefs = app.getSharedPreferences("wear-sync", Context.MODE_PRIVATE)
         val profile = ExerciseTrackingProfiles.resolve("machine_triceps_extension")
-        assertEquals("flexion-extension-pose-v6", profile.id)
+        assertEquals("flexion-extension-pose-v8", profile.id)
         val (base, bytes) = fixture()
         val manifest = base.copy(exerciseSessionId = profile.exerciseId, payload = base.payload + mapOf(
             WirePayloadKeys.EXERCISE_ID to profile.exerciseId, WirePayloadKeys.TRACKING_PROFILE_ID to profile.id,

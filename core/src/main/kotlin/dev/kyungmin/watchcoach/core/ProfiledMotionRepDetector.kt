@@ -44,7 +44,7 @@ enum class MotionFamily {
 
     fun supportsAlgorithm(id: String): Boolean = id == sharedAlgorithmId || id == legacyAlgorithmId ||
         (this == VERTICAL_PRESS_RETURN && id in setOf("vertical-press-return-family-v1", "vertical-press-return-family-v3", "vertical-press-return-family-v4", "vertical-press-return-family-v5")) ||
-        (this == FLEXION_EXTENSION && id in setOf("flexion-extension-pose-v4", "flexion-extension-pose-v6", "flexion-extension-pose-v7")) ||
+        (this == FLEXION_EXTENSION && id in setOf("flexion-extension-pose-v4", "flexion-extension-pose-v6", "flexion-extension-pose-v7", "flexion-extension-pose-v8")) ||
         (this == PRESS_RETURN && id in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6",
             "press-return-family-v7", "press-return-family-v9", "press-return-family-v10")) ||
         (this == PULL_RETURN && id in setOf("pull-return-family-v4", "pull-return-family-v6", "pull-return-family-v7", "pull-return-family-v8", "pull-return-family-v9", "pull-return-family-v10")) ||
@@ -196,8 +196,7 @@ class ProfiledMotionRepDetector(
 
         internal fun currentAlgorithmId(exerciseId: String, family: MotionFamily): String = when {
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in ALL_HANG_PULL_UPS -> SWING_RETURN
-            family == MotionFamily.FLEXION_EXTENSION && exerciseId == "rope_hammer_curl" ->
-                "flexion-extension-pose-v7"
+            family == MotionFamily.FLEXION_EXTENSION && exerciseId in RECOVERABLE_POSES -> "flexion-extension-pose-v8"
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in GUARDED_CABLE_ROWS -> "cycle-axis-return-family-v21"
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in SETTLED_ROWS -> "cycle-axis-return-family-v27"
             family == MotionFamily.CYCLE_AXIS_RETURN &&
@@ -222,7 +221,6 @@ class ProfiledMotionRepDetector(
             family == MotionFamily.PRESS_RETURN && exerciseId in FOREARM_CHEST_PRESSES -> "press-return-family-v10"
             family == MotionFamily.PRESS_RETURN && exerciseId == "machine_dip" ->
                 "press-return-family-v9"
-            family == MotionFamily.FLEXION_EXTENSION && exerciseId in SHORT_RETURN_EXTENSIONS -> "flexion-extension-pose-v6"
             else -> family.sharedAlgorithmId
         }
 
@@ -253,7 +251,11 @@ class ProfiledMotionRepDetector(
          * Only where recorded sets showed such reps merging (2026-10-17, 11-03, 12-22): elsewhere it gained no rep in the
          * recordings, and handling the grip can look the same, so add an exercise only with a recorded set that needs it.
          */
-        private val SHORT_RETURN_EXTENSIONS = setOf("machine_triceps_extension", "cable_pushdown", "rope_extension")
+        internal val SHORT_RETURN_EXTENSIONS = setOf("machine_triceps_extension", "cable_pushdown", "rope_extension")
+        internal val RECOVERABLE_POSES = ExerciseMotionCatalog.explicitBindings
+            .filter { it.family == MotionFamily.FLEXION_EXTENSION && it.exerciseId !in PRONATION_INVARIANT_POSES &&
+                !it.exerciseId.endsWith("_press") }
+            .map { it.exerciseId }.toSet()
 
         private val BAR_PULL_UPS = setOf("pull_up", "weighted_pull_up", "neutral_grip_pull_up", "assisted_pull_up")
 
@@ -352,8 +354,11 @@ class ProfiledMotionRepDetector(
         ReturnToPoseRepDetector(
             profile.minimumRepMs,
             pronationInvariant = profile.exerciseId in PRONATION_INVARIANT_POSES,
-            countShortReturns = algorithmId == "flexion-extension-pose-v6" && profile.exerciseId in SHORT_RETURN_EXTENSIONS,
-            relativeRopeCurl = algorithmId == "flexion-extension-pose-v7" && profile.exerciseId == "rope_hammer_curl",
+            recoverBottom = algorithmId == "flexion-extension-pose-v8",
+            countShortReturns = algorithmId in setOf("flexion-extension-pose-v6", "flexion-extension-pose-v8") &&
+                profile.exerciseId in SHORT_RETURN_EXTENSIONS,
+            relativeRopeCurl = algorithmId in setOf("flexion-extension-pose-v7", "flexion-extension-pose-v8") &&
+                profile.exerciseId == "rope_hammer_curl",
             allowShallowRopeCurl = algorithmId == "flexion-extension-pose-v6" && profile.exerciseId == "rope_hammer_curl",
         ) else null
     private val verticalCounter = if (profile.family == MotionFamily.VERTICAL_PRESS_RETURN) VerticalPressRepDetector(profile) else null
@@ -514,7 +519,8 @@ class ProfiledMotionRepDetector(
     // flexion-extension v5, overhead extensions only: an open departure holds the set open for 2.5 of this set's own
     // reps (3-12 s) instead of always 12 s. Lowering the bar after the last rep is such a departure, so with the 12 s
     // bound and the small motion of holding a cable overhead the set waited 10-19 s (2026-12-02 sets) to end.
-    private val boundOverheadCandidate = algorithmId == "flexion-extension-pose-v5" && profile.exerciseId in OVERHEAD_EXTENSIONS
+    private val boundOverheadCandidate = algorithmId in setOf("flexion-extension-pose-v5", "flexion-extension-pose-v8") &&
+        profile.exerciseId in OVERHEAD_EXTENSIONS
     private val poseRepMs = ArrayDeque<Long>()
     private val poseRepPeakGyro = ArrayDeque<Double>()
     // Holding a cable overhead (or racking it) after the set keeps the wrist at a few tenths of rad/s, far below the

@@ -24,11 +24,14 @@ internal class ReturnToPoseRepDetector(
      * closed them and two reps merged into one. Such a return counts once it has stopped, see [closeShortReturn].
      */
     private val countShortReturns: Boolean = false,
+    private val recoverBottom: Boolean = false,
 ) {
     private val filtered = DoubleArray(3)
     private val baselineSum = DoubleArray(3)
     private var baselineCount = 0
     private var baseline: DoubleArray? = null
+    private var recovery: BottomRecovery? = null
+    private var recoveredSwing = 0.0
     private var lastTimestampNs = 0L
     private var invalidGravitySinceNs = 0L
     private var waitForBottom = false
@@ -63,6 +66,8 @@ internal class ReturnToPoseRepDetector(
     fun reset() {
         previousRepTilt = 0.0
         baseline = null
+        recovery = null
+        recoveredSwing = 0.0
         baselineCount = 0
         baselineSum.fill(0.0)
         lastTimestampNs = 0L
@@ -97,6 +102,11 @@ internal class ReturnToPoseRepDetector(
             for (axis in 0..2) filtered[axis] = baselineSum[axis] / baselineCount
             val mean = norm(filtered)
             baseline = DoubleArray(3) { filtered[it] / mean }
+            if (recoverBottom) {
+                // Before the first usable pose there is no swing to interrupt.
+                waitForBottom = false
+                recovery = BottomRecovery(baseline!!)
+            }
             return null
         }
         if (dt > 0.45) {
@@ -158,26 +168,21 @@ internal class ReturnToPoseRepDetector(
             val uy = filtered[1] / magnitude
             val uz = filtered[2] / magnitude
             val rawTilt = acos((ux * reference[0] + uy * reference[1] + uz * reference[2]).coerceIn(-1.0, 1.0))
-            if (axisReady) {
-                val ax = rotationAxis[0]; val ay = rotationAxis[1]; val az = rotationAxis[2]
-                val uDot = ux * ax + uy * ay + uz * az
-                val rDot = reference[0] * ax + reference[1] * ay + reference[2] * az
-                val upx = ux - uDot * ax; val upy = uy - uDot * ay; val upz = uz - uDot * az
-                val rpx = reference[0] - rDot * ax; val rpy = reference[1] - rDot * ay; val rpz = reference[2] - rDot * az
-                val upn = sqrt(upx * upx + upy * upy + upz * upz)
-                val rpn = sqrt(rpx * rpx + rpy * rpy + rpz * rpz)
-                if (upn >= MIN_PLANE_PROJECTION && rpn >= MIN_PLANE_PROJECTION) {
-                    val projTilt = acos(((upx * rpx + upy * rpy + upz * rpz) / (upn * rpn)).coerceIn(-1.0, 1.0))
-                    minOf(projTilt, rawTilt * MAX_PROJECTION_GAIN).also { stray = abs(rawTilt - it) }
-                } else {
-                    rawTilt
-                }
-            } else {
-                rawTilt
-            }
+            projectedTilt(reference, ux, uy, uz, rawTilt).also { stray = abs(rawTilt - it) }
         }
         if (waitForBottom) {
+            recovery = null
             if (tilt <= RETURN_TILT) waitForBottom = false
+            return null
+        }
+        recovery?.observe(filtered, magnitude, gyroRate)?.let { swing ->
+            val bottom = swing.bottom
+            val peak = swing.peak
+            baseline = bottom
+            // Apply the rack guard in the same swing plane as the rep counter.
+            recoveredSwing = projectedTilt(bottom, peak[0], peak[1], peak[2], swing.span)
+            recovery = null
+            resetCycle()
             return null
         }
         if (tilt > restTilt + RETURN_TILT && startNs == 0L) startNs = t
@@ -196,12 +201,13 @@ internal class ReturnToPoseRepDetector(
             allowShallowRopeCurl -> durationMs >= 2 * minimumRepMs // frozen v6
             else -> false
         }
-        val event = if ((departed || shallowCurl) && durationMs >= minimumRepMs) {
+        val event = if ((departed || shallowCurl) && durationMs >= minimumRepMs && withinRecoveredSwing()) {
             ProfiledMotionRepEvent(startNs, peakNs, t, durationMs, peakGyro, peakTilt * 2.0, 0.0,
                 // Internal excursion score only; this is not an accuracy probability.
                 (peakTilt / (PI / 2)).coerceIn(0.0, 1.0))
         } else null
         if (event != null && relativeRopeCurl) previousRepTilt = peakTilt
+        if (event != null) recovery = null
         lastReturnWasShort = false
         resetCycle()
         return event
@@ -219,13 +225,14 @@ internal class ReturnToPoseRepDetector(
      * list that uses short returns; it does not replace it. A refused return merges with the next rep, as before v6.
      */
     private fun closeShortReturn(t: Long): ProfiledMotionRepEvent? {
-        if (offPlane > SHORT_RETURN_MAX_OFF_PLANE) return null
+        if (offPlane > SHORT_RETURN_MAX_OFF_PLANE || !withinRecoveredSwing()) return null
         if (!departed || troughTilt > peakTilt * RETURN_TILT / DEPARTURE_TILT || t - troughNs < SHORT_RETURN_SETTLE_NS) return null
         val durationMs = (troughNs - startNs) / 1_000_000L
         if (startNs == 0L || durationMs < minimumRepMs) return null
         val event = ProfiledMotionRepEvent(startNs, peakNs, troughNs, durationMs, peakGyro, peakTilt * 2.0, 0.0,
             (peakTilt / (PI / 2)).coerceIn(0.0, 1.0))
         val rest = troughTilt
+        recovery = null
         resetCycle()
         restTilt = rest
         lastReturnWasShort = true
@@ -237,7 +244,72 @@ internal class ReturnToPoseRepDetector(
         departed = false; startNs = 0L; peakNs = 0L; peakTilt = 0.0; peakGyro = 0.0
     }
 
+    private fun projectedTilt(reference: DoubleArray, ux: Double, uy: Double, uz: Double, rawTilt: Double): Double {
+        if (!axisReady) return rawTilt
+        val ax = rotationAxis[0]; val ay = rotationAxis[1]; val az = rotationAxis[2]
+        val uDot = ux * ax + uy * ay + uz * az
+        val rDot = reference[0] * ax + reference[1] * ay + reference[2] * az
+        val upx = ux - uDot * ax; val upy = uy - uDot * ay; val upz = uz - uDot * az
+        val rpx = reference[0] - rDot * ax; val rpy = reference[1] - rDot * ay; val rpz = reference[2] - rDot * az
+        val upn = sqrt(upx * upx + upy * upy + upz * upz)
+        val rpn = sqrt(rpx * rpx + rpy * rpy + rpz * rpz)
+        if (upn < MIN_PLANE_PROJECTION || rpn < MIN_PLANE_PROJECTION) return rawTilt
+        val projTilt = acos(((upx * rpx + upy * rpy + upz * rpz) / (upn * rpn)).coerceIn(-1.0, 1.0))
+        return minOf(projTilt, rawTilt * MAX_PROJECTION_GAIN)
+    }
+
     private fun norm(v: DoubleArray) = sqrt(v.sumOf { it * it })
+
+    // After a recovery there is less evidence for the correct bottom. A much larger
+    // excursion (e.g. lowering an overhead cable to the rack) cannot close a rep.
+    private fun withinRecoveredSwing() = recoveredSwing == 0.0 || peakTilt <= 1.5 * recoveredSwing
+
+    /**
+     * A misplaced ready pose can hide every return. Look for two matching turnarounds at
+     * each end of the swing, using the angle between poses rather than distance to the
+     * ready pose. Only the nearer end can become the bottom. Never count the evidence
+     * used to move the reference, or move it after a normal rep (e.g. while racking).
+     */
+    private class BottomRecovery(private val ready: DoubleArray) {
+        private val turns = ArrayDeque<DoubleArray>()
+        private var origin = ready
+        private var farthest = ready
+        private var travel = 0.0
+        private var peakRate = 0.0
+
+        class Swing(val bottom: DoubleArray, val peak: DoubleArray, val span: Double)
+
+        fun observe(gravity: DoubleArray, magnitude: Double, rate: Double): Swing? {
+            val pose = DoubleArray(3) { gravity[it] / magnitude }
+            val distance = angle(origin, pose)
+            peakRate = max(peakRate, rate)
+            if (distance > travel) {
+                travel = distance
+                farthest = pose
+            }
+            if (travel < PI / 6 || angle(farthest, pose) < PI / 12) return null
+            if (peakRate < 0.5 || turns.isNotEmpty() && travel < PI / 4) turns.clear()
+            turns.addLast(farthest)
+            origin = farthest
+            farthest = pose
+            travel = angle(origin, pose)
+            peakRate = rate
+            if (turns.size < 4) return null
+            val first = turns.removeFirst()
+            val other = turns[0]
+            val previous = turns[1]
+            val bottom = turns[2]
+            if (angle(first, previous) > RETURN_TILT || angle(other, bottom) > RETURN_TILT) return null
+            val span = angle(previous, bottom)
+            if (angle(first, other) < PI / 4 || angle(other, previous) < PI / 4 || span < PI / 4) return null
+            val offset = angle(ready, bottom)
+            if (offset <= RETURN_TILT || offset + PI / 18 >= angle(ready, previous)) return null
+            return Swing(bottom, previous, span)
+        }
+
+        private fun angle(a: DoubleArray, b: DoubleArray) =
+            acos(a.indices.sumOf { a[it] * b[it] }.coerceIn(-1.0, 1.0))
+    }
 
     companion object {
         private const val BASELINE_SAMPLES = 10
