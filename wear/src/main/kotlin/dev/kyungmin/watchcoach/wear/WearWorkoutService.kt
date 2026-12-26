@@ -216,7 +216,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private var heartRate = 0
     private var lastPeakAtMs = 0L
     private var lastStateAtMs = 0L
-    private var lastUiBroadcastAtMs = 0L
+    private var lastUiBroadcastElapsedMs = 0L
     private var sensorEventCount = 0
     private var uiBroadcastCount = 0
     private var liveStateCount = 0
@@ -2740,14 +2740,20 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     }
 
     private fun broadcastState(force: Boolean = false) {
+        val elapsed = android.os.SystemClock.elapsedRealtime()
+        // Count changes and phase transitions force an immediate update. Between them only the
+        // sample count changes on every motion event. Keep fast updates for preparation and calibration.
+        val interval = if (running && measurementReady && calibrationStage == null &&
+            patterns.patternShadowCommandId.isBlank()) WearOutboundDispatcher.LIVE_STATE_MIN_INTERVAL_MS
+        else UI_BROADCAST_INTERVAL_MS
+        if (!force && elapsed - lastUiBroadcastElapsedMs < interval) return
+        lastUiBroadcastElapsedMs = elapsed
         val now = System.currentTimeMillis()
         recordState.observe(sessionId, setId, attemptId, running || paused && !resting && pausedRestRemainingMs == 0L)
         WatchSessionTally.get(this).observe(sessionId, setId, attemptId, running, resting, paused, reps, weightKg, heartRate, now)
         recordState.currentRecord()?.let { WatchSessionTally.get(this).noteSetRecord(it.sessionId, it.setId) }
-        if (!force && now - lastUiBroadcastAtMs < UI_BROADCAST_INTERVAL_MS) return
         val phase = currentPhase()
         LocalExitDiagnostics.workoutPhase(phase, sessionId, lastCaptureTimestampNs)
-        lastUiBroadcastAtMs = now
         uiBroadcastCount += 1
         val homeStore = WatchHomeStore(this)
         sendBroadcast(

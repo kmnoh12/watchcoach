@@ -71,6 +71,20 @@ class SilentSensorRecoveryTest {
 
     // --- process death mid-set ---
 
+    @Test fun quietCountingDoesNotRedrawTheWatchOnEverySensorTick() {
+        start()
+        try {
+            feed(500)
+            val before = field("uiBroadcastCount").getInt(service)
+            val samples = field("captureSampleCount").getInt(service)
+            feed(2_000)
+            assertEquals(100, field("captureSampleCount").getInt(service) - samples)
+            assertEquals(2, field("uiBroadcastCount").getInt(service) - before)
+            rep(1)
+            assertEquals(3, field("uiBroadcastCount").getInt(service) - before)
+        } finally { controller.destroy() }
+    }
+
     @Test fun aRestoredSetAtItsTargetEndsOnceTheWristIsStill() = restoredSetEnds(10)
 
     @Test fun aRestoredSetShortOfItsTargetEndsOnceTheWristIsStill() = restoredSetEnds(8)
