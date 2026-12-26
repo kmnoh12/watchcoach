@@ -1,5 +1,6 @@
 package dev.kyungmin.watchcoach.core
 
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
@@ -364,6 +365,8 @@ class ProfiledMotionRepDetector(
             relativeRopeCurl = algorithmId in setOf("flexion-extension-pose-v7", "flexion-extension-pose-v8") &&
                 profile.exerciseId == "rope_hammer_curl",
             allowShallowRopeCurl = algorithmId == "flexion-extension-pose-v6" && profile.exerciseId == "rope_hammer_curl",
+            // Overhead, the wrist tilts less per rep: full reps of 56-59 degrees went uncounted (2026-12-26: 10 as 8 and 3).
+            departureTilt = if (profile.exerciseId in OVERHEAD_EXTENSIONS) PI / 4 else PI / 3,
         ) else null
     private val verticalCounter = if (profile.family == MotionFamily.VERTICAL_PRESS_RETURN) VerticalPressRepDetector(profile) else null
     // Recorded shoulder presses, whose wrist turns in every rep: see [setEndCandidateNs].

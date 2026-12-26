@@ -25,6 +25,8 @@ internal class ReturnToPoseRepDetector(
      */
     private val countShortReturns: Boolean = false,
     private val recoverBottom: Boolean = false,
+    /** How far from the starting tilt a rep has to go. */
+    private val departureTilt: Double = DEPARTURE_TILT,
 ) {
     private val filtered = DoubleArray(3)
     private val baselineSum = DoubleArray(3)
@@ -190,7 +192,7 @@ internal class ReturnToPoseRepDetector(
         if (tilt < troughTilt - SHORT_RETURN_STILL) { troughTilt = tilt; troughNs = t }
         peakGyro = max(peakGyro, norm(gyro))
         if (startNs != 0L) offPlane = max(offPlane, stray)
-        if (tilt >= max(DEPARTURE_TILT, restTilt + DEPARTURE_TILT - RETURN_TILT)) departed = true
+        if (tilt >= max(departureTilt, restTilt + departureTilt - RETURN_TILT)) departed = true
         if (tilt > RETURN_TILT) return if (countShortReturns) closeShortReturn(t) else null
 
         val durationMs = if (startNs == 0L) 0L else (t - startNs) / 1_000_000L
@@ -226,7 +228,7 @@ internal class ReturnToPoseRepDetector(
      */
     private fun closeShortReturn(t: Long): ProfiledMotionRepEvent? {
         if (offPlane > SHORT_RETURN_MAX_OFF_PLANE || !withinRecoveredSwing()) return null
-        if (!departed || troughTilt > peakTilt * RETURN_TILT / DEPARTURE_TILT || t - troughNs < SHORT_RETURN_SETTLE_NS) return null
+        if (!departed || troughTilt > peakTilt * RETURN_TILT / departureTilt || t - troughNs < SHORT_RETURN_SETTLE_NS) return null
         val durationMs = (troughNs - startNs) / 1_000_000L
         if (startNs == 0L || durationMs < minimumRepMs) return null
         val event = ProfiledMotionRepEvent(startNs, peakNs, troughNs, durationMs, peakGyro, peakTilt * 2.0, 0.0,
