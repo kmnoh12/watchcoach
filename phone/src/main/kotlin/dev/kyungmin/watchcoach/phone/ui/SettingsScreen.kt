@@ -10,6 +10,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -344,8 +345,18 @@ private fun SpeedSlider(speed: ProgressionSpeed, enabled: Boolean, onSpeed: (Pro
         }
         Box(Modifier.align(Alignment.CenterStart).offset(x = travel * fraction).size(THUMB).clip(KShape.Control).background(KColors.Graphic))
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween) {
-        all.forEach { Text(it.label(), color = if (it == speed) KColors.White else KColors.Muted, fontSize = 12.sp) }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        all.forEachIndexed { i, option ->
+            FitText(
+                option.label(), if (option == speed) KColors.White else KColors.Muted, 12.sp,
+                modifier = Modifier.weight(1f),
+                textAlign = when (i) {
+                    0 -> androidx.compose.ui.text.style.TextAlign.Start
+                    all.lastIndex -> androidx.compose.ui.text.style.TextAlign.End
+                    else -> androidx.compose.ui.text.style.TextAlign.Center
+                },
+            )
+        }
     }
 }
 
