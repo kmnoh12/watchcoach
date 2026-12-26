@@ -120,6 +120,7 @@ class MainActivity : Activity() {
     private var restMorphTarget = 0f
     private var restMorphAnimator: android.animation.ValueAnimator? = null
     private var countingPausedForEdit = false
+    private var serviceCountingPaused = false
     private var rotaryRemainder = 0f
     private val homeStore by lazy { WatchHomeStore(this) }
     private var phoneResultStatus = ""
@@ -287,7 +288,8 @@ class MainActivity : Activity() {
         phoneCameraRecording = intent.getBooleanExtra("phoneCameraRecording", false)
         calibrationConfirmedReps = intent.getIntExtra("calibrationConfirmedReps", -1).takeIf { it >= 0 }
         trackSetEnd(intent)
-        releaseOrphanedCountingPause(intent.getBooleanExtra("countingPaused", false))
+        serviceCountingPaused = intent.getBooleanExtra("countingPaused", false)
+        releaseOrphanedCountingPause(serviceCountingPaused)
         if (running || resting || paused || sessionId.isNotBlank()) {
             homeStore.leaveCompletion()
             resultGeneration += 1; phoneResultPending = false; phoneResultStatus = ""
@@ -948,7 +950,7 @@ class MainActivity : Activity() {
                 getString(R.string.watch_set_number, setIndex + 1),
                 weightKg?.let { "${watchWeightText(it, weightUnit)}${weightUnit.label}" },
                 getString(if (manualRequired || sensorLost) R.string.watch_manual_entry else R.string.watch_auto_count),
-                dot = if (!manualRequired && !sensorLost && running) WatchWorkoutFace.SAGE else null,
+                dot = if (sensorLost) WatchWorkoutFace.RED else if (!manualRequired && running) WatchWorkoutFace.SAGE else null,
             )
             face.target.showPlainText(countText(R.plurals.watch_target_reps_slash, targetReps))
             face.value.text = count?.toString() ?: "—"
@@ -1070,7 +1072,7 @@ class MainActivity : Activity() {
                     weightKg?.takeIf { it > 0 }?.let { "${watchWeightText(it, weightUnit)}${weightUnit.label}" },
                     getString(if (dev.kyungmin.watchcoach.core.UnilateralExercises.initial(exerciseId) != null) R.string.watch_side_first
                         else R.string.watch_manual_entry),
-                    dot = null,
+                    dot = if (sensorLost) WatchWorkoutFace.RED else null,
                 )
             }
             if (paused && !restPaused) face.hint.text = getString(if (workoutPauseAction() != null) R.string.watch_long_press_resume else R.string.watch_resume_on_phone)
@@ -1120,6 +1122,7 @@ class MainActivity : Activity() {
             "MANUAL_CONFLICT" -> getString(R.string.watch_check_phone_watch_reps)
             else -> ""
         }
+        face.disconnectedMark = active && !paired
         if (active && !resting && phaseMessage.isNotEmpty()) { face.hint.text = phaseMessage; face.hint.alpha = 1f; face.hint.setTextColor(WatchWorkoutFace.ORANGE) }
         else if (active && !paired) { face.hint.text = getString(R.string.watch_disconnected_saved); face.hint.alpha = 1f; face.hint.setTextColor(WatchWorkoutFace.ORANGE) }
         else if (updateWaiting()) { face.hint.text = getString(R.string.watch_continue_update); face.hint.setTextColor(WatchWorkoutFace.SAGE); face.noticeAction = { otaCoordinator.confirmInstall(this) } }
@@ -1169,7 +1172,8 @@ class MainActivity : Activity() {
                     else -> if (count == null) getString(R.string.watch_enter_reps) else countText(R.plurals.watch_finish_set_with_reps, count)
                 }
                 editPage.bindMeasure(exerciseName, setIndex + 1, count?.toString() ?: if (notStarted()) "—" else reps.toString(),
-                    weightKg?.let { editWeightText(it, weightUnit) } ?: "—", finishText, !pending && !paused, weightUnit.label)
+                    weightKg?.let { editWeightText(it, weightUnit) } ?: "—", finishText, !pending && !paused, weightUnit.label,
+                    countingPaused = (countingPausedForEdit || serviceCountingPaused) && running && !manualRequired && !sensorLost)
             }
             val started = sessionStartedAt()
             val elapsed = ((now - started) / 1_000L).coerceAtLeast(0L)
@@ -1189,9 +1193,17 @@ class MainActivity : Activity() {
         } else if (resting && restEnd(now) > now) {
             restRing.setCountdown(restEnd(now) - now, restSeconds.coerceAtLeast(1) * 1_000L)
             restRing.visibility = View.VISIBLE
+        } else if (active && !resting && !paused && sensorLost) {
+            restRing.setSensorError()
+            restRing.visibility = View.VISIBLE
+        } else if (active && !resting && !paused && running && runtimePhase in GET_READY_PHASES) {
+            val fraction = if (preparationHoldTargetMs > 0L && preparationHoldMs > 0L)
+                (preparationHoldMs.toFloat() / preparationHoldTargetMs).coerceIn(0f, 1f) else 0f
+            restRing.setPreparationProgress(fraction)
+            restRing.visibility = View.VISIBLE
         } else if (active && !resting && !paused && (count != null || notStarted()) && targetReps > 0) {
             // Until the set is being counted the count in memory is the previous set's: the rim stays empty.
-            if (runtimePhase == "READY" || running && runtimePhase in GET_READY_PHASES) restRing.clearProgress()
+            if (runtimePhase == "READY") restRing.clearProgress()
             else restRing.setProgress(requireNotNull(count).toFloat() / targetReps)
             restRing.visibility = View.VISIBLE
         } else restRing.visibility = View.GONE
@@ -1461,6 +1473,8 @@ class MainActivity : Activity() {
             set(value) { if (field != value) { field = value; invalidate() } }
         private var progress: Float? = null
         private var timedProgress = 0f
+        private var preparationProgress: Float? = null
+        private var sensorError = false
         /** 0 while the rest runs, 1 when it is paused: the yellow arc drops to 35 % (design 4-1), the rim behind it stays. */
         var fade = 0f
             set(value) { if (field != value) { field = value; invalidate() } }
@@ -1472,15 +1486,35 @@ class MainActivity : Activity() {
 
         fun setTimedProgress(fraction: Float) {
             val clamped = fraction.coerceIn(0f, 1f)
-            if (progress == null && timedProgress == clamped) return
-            progress = null
+            if (progress == null && preparationProgress == null && !sensorError && timedProgress == clamped) return
+            progress = null; preparationProgress = null; sensorError = false
             timedProgress = clamped
+            invalidate()
+        }
+
+        /** Quiet rim fill while the wrist holds still before rep counting starts. */
+        fun setPreparationProgress(fraction: Float) {
+            val clamped = fraction.coerceIn(0f, 1f)
+            sweepAnimator?.cancel(); lapAnimator?.cancel()
+            if (progress == null && !sensorError && preparationProgress == clamped && sweep == 0f && lapShown == 0f) return
+            progress = null; sensorError = false; sweep = 0f; lapShown = 0f
+            preparationProgress = clamped
+            invalidate()
+        }
+
+        /** Subtle red bezel cue when motion sensor delivery stopped and the set fell back to manual entry. */
+        fun setSensorError() {
+            sweepAnimator?.cancel(); lapAnimator?.cancel()
+            if (progress == null && preparationProgress == null && sensorError) return
+            progress = null; preparationProgress = null; sweep = 0f; lapShown = 0f
+            sensorError = true
             invalidate()
         }
 
         /** Measuring: the rim fills toward the target; past the target a second, darker lap builds on top. */
         fun setProgress(fraction: Float) {
-            if (progress == fraction) return
+            if (progress == fraction && preparationProgress == null && !sensorError) return
+            preparationProgress = null; sensorError = false
             val wasOver = (progress ?: 0f) > 1f
             progress = fraction
             val nowOver = fraction > 1f
@@ -1494,8 +1528,8 @@ class MainActivity : Activity() {
         /** An empty rim at once, with nothing of an earlier count left to animate away. */
         fun clearProgress() {
             sweepAnimator?.cancel(); lapAnimator?.cancel()
-            if (progress == 0f && sweep == 0f && lapShown == 0f) return
-            progress = 0f; sweep = 0f; lapShown = 0f
+            if (progress == 0f && preparationProgress == null && !sensorError && sweep == 0f && lapShown == 0f) return
+            progress = 0f; preparationProgress = null; sensorError = false; sweep = 0f; lapShown = 0f
             invalidate()
         }
 
@@ -1529,8 +1563,9 @@ class MainActivity : Activity() {
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
             val measured = progress
-            if (measured == null && timedProgress <= 0f) return
-            val fraction = measured?.coerceIn(0f, 1f) ?: timedProgress
+            val prep = preparationProgress
+            if (measured == null && prep == null && !sensorError && timedProgress <= 0f) return
+            val fraction = measured?.coerceIn(0f, 1f) ?: prep ?: timedProgress
             // A real round Wear display is normally square. Some emulator profiles
             // expose a tall canvas, so use the top square display region instead of
             // centering the ring in the entire scrollable-height surface.
@@ -1555,6 +1590,20 @@ class MainActivity : Activity() {
             // -90 degrees is 12 o'clock: the ring advances clockwise from the
             // top-center of the circular watch face.
             val oval = RectF(left, top, right, bottom)
+            if (sensorError) {
+                paint.color = WatchWorkoutFace.TRACK; canvas.drawArc(oval, -90f, 360f, false, paint)
+                paint.color = WatchWorkoutFace.RED; paint.alpha = 180
+                canvas.drawArc(oval, -90f, 360f, false, paint); paint.alpha = 255
+                return
+            }
+            if (prep != null) {
+                paint.color = WatchWorkoutFace.TRACK; canvas.drawArc(oval, -90f, 360f, false, paint)
+                if (prep > 0.003f) {
+                    paint.color = WatchWorkoutFace.SAGE; paint.alpha = 168
+                    canvas.drawArc(oval, -90f, 360f * prep, false, paint); paint.alpha = 255
+                }
+                return
+            }
             if (measured != null) {
                 paint.color = WatchWorkoutFace.TRACK; canvas.drawArc(oval, -90f, 360f, false, paint)
                 // Sage fills up to a full ring at the target. Past it the whole ring turns amber, quickly and

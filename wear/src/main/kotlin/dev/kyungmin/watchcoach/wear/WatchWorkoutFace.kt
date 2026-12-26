@@ -86,6 +86,10 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
         listOf(stepDown, stepUp, restPause, restSkip).forEach { it.faceUnits = true }
     }
     var showDivider = true
+    /** Quiet amber mark beside the clock while an active workout is disconnected from the phone. */
+    var disconnectedMark = false
+        set(value) { if (field != value) { field = value; invalidate() } }
+    private val statusPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
     init { setBackgroundColor(Color.BLACK); setWillNotDraw(false) }
     private fun label(sp: Float, color: Int, left: Int, top: Int, right: Int, bottom: Int, bold: Boolean = false) =
         TextView(context).apply {
@@ -357,6 +361,15 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
         if (showDivider) {
             divider.strokeWidth = 1.5f * scale
             canvas.drawLine(x + 96 * scale, y + 322.75f * scale, x + 336 * scale, y + 322.75f * scale, divider)
+        }
+        if (disconnectedMark) {
+            val cx = x + 268f * scale
+            val cy = y + (if (board == WatchBoard.NONE) 54f else 35f) * scale
+            val r = 5.5f * scale
+            statusPaint.color = ORANGE
+            statusPaint.strokeWidth = 2f * scale
+            canvas.drawCircle(cx, cy, r, statusPaint)
+            canvas.drawLine(cx - r * 1.15f, cy + r * 1.15f, cx + r * 1.15f, cy - r * 1.15f, statusPaint)
         }
     }
     companion object {
