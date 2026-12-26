@@ -40,7 +40,7 @@
     <string name="watch_done">完了</string>
     <string name="watch_edit_record">記録を修正</string>
     <string name="watch_edit_reps_prefix">回数 %1$s</string>
-    <string name="watch_edit_set_sub">%1$dセットを編集</string>
+    <string name="watch_edit_set_sub">%1$dセット目を編集</string>
     <string name="watch_edit_weight_prefix">重量 %1$s</string>
     <string name="watch_elapsed_label">運動時間</string>
     <string name="watch_enter_actual_reps">実際の回数を入力</string>
@@ -54,12 +54,12 @@
     <string name="watch_hr_zone_none">心拍ゾーンなし</string>
     <string name="watch_idle">ワークアウト待機中</string>
     <string name="watch_jog_rest_10s_desc">休憩を10秒調整</string>
-    <string name="watch_just_finished_set">今の%1$dセット</string>
+    <string name="watch_just_finished_set">今の%1$dセット目</string>
     <string name="watch_just_finished_set_generic">今のセット</string>
     <string name="watch_long_press_resume">長押しで再開</string>
-    <string name="watch_manual_dialog_title">%1$dセット · 目標%2$d回</string>
+    <string name="watch_manual_dialog_title">%1$dセット目 · 目標%2$d回</string>
     <string name="watch_manual_entry">手入力</string>
-    <string name="watch_next_set">次は%1$dセット</string>
+    <string name="watch_next_set">次は%1$dセット目</string>
     <string name="watch_no_recent">最近の記録なし</string>
     <string name="watch_notif_channel">WatchCoach ウォッチ運動</string>
     <string name="watch_notif_working">運動中</string>
@@ -95,8 +95,8 @@
     <string name="watch_probe_exit_native_crash">ネイティブクラッシュ</string>
     <string name="watch_probe_exit_other">その他のシステム理由</string>
     <string name="watch_probe_exit_perm">権限の変更</string>
-    <string name="watch_probe_exit_resource">リソース使いすぎ</string>
-    <string name="watch_probe_exit_self">アプリが自分で終了</string>
+    <string name="watch_probe_exit_resource">リソース過剰使用</string>
+    <string name="watch_probe_exit_self">アプリが自ら終了</string>
     <string name="watch_probe_exit_signaled">システム信号で終了</string>
     <string name="watch_probe_exit_stop">強制停止</string>
     <string name="watch_probe_exit_user">ユーザー/設定で終了</string>
@@ -136,9 +136,9 @@
     <string name="watch_routine_shoulders">肩集中</string>
     <string name="watch_sending_to_phone">スマホへ送信中</string>
     <string name="watch_set_changed_check">セットが変わりました。現在のセットを確認</string>
-    <string name="watch_set_done_title">%1$dセット完了</string>
-    <string name="watch_set_done_with_ex">%1$s · %2$dセット完了</string>
-    <string name="watch_set_number">%1$dセット</string>
+    <string name="watch_set_done_title">%1$dセット目完了</string>
+    <string name="watch_set_done_with_ex">%1$s · %2$dセット目完了</string>
+    <string name="watch_set_number">%1$dセット目</string>
     <string name="watch_side_first">時計側から</string>
     <string name="watch_skip">スキップ</string>
     <string name="watch_skip_other_side">%1$sをスキップ</string>
@@ -191,7 +191,7 @@
         <item quantity="other">%1$d回でセット完了</item>
     </plurals>
     <plurals name="watch_manual_dialog_title">
-        <item quantity="other">%1$dセット · 目標%2$d回</item>
+        <item quantity="other">%1$dセット目 · 目標%2$d回</item>
     </plurals>
     <plurals name="watch_pr_reps_desc">
         <item quantity="other">回数更新、%1$s %2$d回、前回%3$d回、%4$s</item>

@@ -10,13 +10,13 @@
     <string name="ota_device_phone">スマホ</string>
     <string name="ota_device_watch">ウォッチ</string>
     <string name="ota_err_apk_verify">APKの検証に失敗</string>
-    <string name="ota_err_cancelled_or_failed">インストールが取消か失敗しました</string>
+    <string name="ota_err_cancelled_or_failed">インストールが中止または失敗しました</string>
     <string name="ota_err_file_missing">更新ファイルがありません。再確認が必要</string>
     <string name="ota_err_file_too_large">更新ファイルが大きすぎます</string>
     <string name="ota_err_no_confirm_screen">確認画面がありません</string>
     <string name="ota_err_save_failed">更新ファイルの保存に失敗</string>
     <string name="ota_err_server_status">更新サーバー応答 %1$d</string>
-    <string name="ota_err_wrong_app_version">アプリの種類・版が合いません</string>
+    <string name="ota_err_wrong_app_version">アプリの種類・バージョンが合いません</string>
     <string name="ota_err_wrong_device_url">端末に合わない更新先です</string>
     <string name="ota_headline_checking">更新を確認中</string>
     <string name="ota_headline_failed">更新できませんでした</string>
@@ -42,7 +42,7 @@
     <string name="ota_msg_verified_installed">インストール済みバージョンを確認</string>
     <string name="ota_msg_version_reply_waiting">インストール済みバージョンの応答待ち</string>
     <string name="ota_msg_watch_requested">スマホから依頼 · ウォッチで確認</string>
-    <string name="ota_nothing_to_install">インストールする新版はありません</string>
+    <string name="ota_nothing_to_install">インストールする新しいバージョンはありません</string>
     <string name="ota_notif_downloading">更新をダウンロード中</string>
     <string name="ota_notif_offer_confirm">更新のインストールを確認</string>
     <string name="ota_notif_offer_version">%1$s · インストールを確認</string>

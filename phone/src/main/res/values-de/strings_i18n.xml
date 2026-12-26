@@ -133,11 +133,11 @@
     <string name="exercise_record_type">Erfassung</string>
     <string name="exercise_time_kind">Nach Zeit</string>
     <string name="filter_all">Alle</string>
-    <string name="free_workout_afternoon">Nachmittagstraining</string>
-    <string name="free_workout_evening">Abendtraining</string>
-    <string name="free_workout_morning">Morgentraining</string>
-    <string name="free_workout_night">Nachttraining</string>
-    <string name="free_workout_title">%1$s, %2$s</string>
+    <string name="free_workout_afternoon">Nachmittag</string>
+    <string name="free_workout_evening">Abend</string>
+    <string name="free_workout_morning">Morgen</string>
+    <string name="free_workout_night">Nacht</string>
+    <string name="free_workout_title">Training: %1$s, %2$s</string>
     <string name="grip_alternate">Wechselgriff</string>
     <string name="grip_close">Eng</string>
     <string name="grip_neutral">Neutral</string>
@@ -236,7 +236,7 @@
     <string name="lib_group_leg_raise">Beinheben</string>
     <string name="lib_group_lunge_step_up">Ausfallschritt &amp; Step-up</string>
     <string name="lib_group_machine_bench_press">Maschinen-Bankdrücken</string>
-    <string name="lib_group_machine_front_pulldown">Maschinen-Frontzug</string>
+    <string name="lib_group_machine_front_pulldown">Front-Latzug (Maschine)</string>
     <string name="lib_group_machine_high_row">High Row Maschine</string>
     <string name="lib_group_machine_pulldown">Maschinen-Latzug</string>
     <string name="lib_group_machine_seated_row">Sitzendes Maschinenrudern</string>
@@ -472,7 +472,7 @@
     <string name="record_result_missing">Ergebnis nicht gefunden. Verlauf prüfen.</string>
     <string name="record_routine_created">Plan erstellt</string>
     <string name="record_routine_missing">Kein Plan aus diesem Eintrag möglich</string>
-    <string name="record_same_weight_pr">Meiste Wdh. bei Gewicht · vorher %1$s</string>
+    <string name="record_same_weight_pr">Meiste Wdh. bei diesem Gewicht · vorher %1$s</string>
     <string name="record_section_set">%1$s · Satz %2$d</string>
     <string name="record_sensor_missing">Keine Sensordaten gespeichert</string>
     <string name="record_sensor_saved">%1$d Sensordateien gespeichert. ZIP im Chat anhängen.</string>
@@ -513,7 +513,7 @@
     <string name="rest_keypad_hint_range">In Sekunden (0–%1$d)</string>
     <string name="rest_long">Lange Pause</string>
     <string name="rest_minus_10s">−10 s</string>
-    <string name="rest_next_short">Nächster: %1$s · %2$s</string>
+    <string name="rest_next_short">Danach: %1$s · %2$s</string>
     <string name="rest_normal">Normale Pause</string>
     <string name="rest_paused">Pause · angehalten</string>
     <string name="rest_plus_10s">+10 s</string>

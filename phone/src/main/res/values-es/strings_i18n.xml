@@ -28,7 +28,7 @@
     <string name="action_view_details">Ver detalles</string>
     <string name="analysis_avg_rep">Tiempo medio por rep</string>
     <string name="analysis_late_speed">Ritmo final</string>
-    <string name="analysis_rep_variation">Variación tiempo por rep</string>
+    <string name="analysis_rep_variation">Variación de tiempo/rep</string>
     <string name="app_name">WatchCoach</string>
     <string name="body_arms">Brazos</string>
     <string name="body_back">Espalda</string>
@@ -191,7 +191,7 @@
     <string name="lib_group_barbell_ez_curl">Curl con barra y barra Z</string>
     <string name="lib_group_barbell_overhead_press">Press militar con barra</string>
     <string name="lib_group_barbell_row">Remo con barra</string>
-    <string name="lib_group_barbell_squat_variations">Variantes sentadilla con barra</string>
+    <string name="lib_group_barbell_squat_variations">Sentadilla con barra (variantes)</string>
     <string name="lib_group_cable_curl">Curl en polea</string>
     <string name="lib_group_cable_row">Remo en polea</string>
     <string name="lib_group_calf">Gemelos</string>
@@ -208,7 +208,7 @@
     <string name="lib_group_deadlift">Peso muerto</string>
     <string name="lib_group_dips">Fondos</string>
     <string name="lib_group_drag_curl">Drag curl</string>
-    <string name="lib_group_dumbbell_bench_press">Press con mancuernas</string>
+    <string name="lib_group_dumbbell_bench_press">Press de banca con mancuernas</string>
     <string name="lib_group_dumbbell_curl">Curl con mancuernas</string>
     <string name="lib_group_dumbbell_row">Remo con mancuerna</string>
     <string name="lib_group_dumbbell_shoulder_press">Press de hombro con mancuernas</string>
@@ -351,7 +351,7 @@
     <string name="muscle_traps">Trapecio</string>
     <string name="muscle_triceps">Tríceps</string>
     <string name="muscle_upper_traps">Trapecio sup.</string>
-    <string name="notif_action_pause">Pausa</string>
+    <string name="notif_action_pause">Pausar</string>
     <string name="notif_action_rep_less">−1 rep</string>
     <string name="notif_action_rep_more">+1 rep</string>
     <string name="notif_action_rest_less">−30 s</string>
@@ -441,7 +441,7 @@
     <string name="record_carry_save_failed">No se cambió el guardado de rutina</string>
     <string name="record_delete">Eliminar registro</string>
     <string name="record_delete_all_confirm">¿Borrar todos los registros?</string>
-    <string name="record_delete_all_notice">"Se borrarán todos (%1$d). "</string>
+    <string name="record_delete_all_notice">"Se borrarán todos los registros (%1$d). "</string>
     <string name="record_delete_confirm">¿Borrar el registro?</string>
     <string name="record_delete_done">Registro eliminado</string>
     <string name="record_delete_failed">No se pudo borrar</string>
@@ -591,7 +591,7 @@
     <string name="result_share_failed">No se abrió la app</string>
     <string name="result_share_opened">Menú de compartir abierto</string>
     <string name="result_share_title">Compartir resultado</string>
-    <string name="result_since_last">vs. la última</string>
+    <string name="result_since_last">vs. última vez</string>
     <string name="result_take_share">Foto y compartir</string>
     <string name="result_tempo_faster">Cada vez más rápido</string>
     <string name="result_tempo_late">Final %1$+d%%</string>

@@ -4,7 +4,7 @@
     <string name="i18n_active_lang" translatable="false">es</string>
     <string name="app_name">WatchCoach</string>
     <string name="watch_apply">Aplicar</string>
-    <string name="watch_auto_count">Reps automáticas</string>
+    <string name="watch_auto_count">Conteo auto</string>
     <string name="watch_calib_check_phone">Resultado en el móvil</string>
     <string name="watch_calib_compare">Comp. calib. · %1$d reps</string>
     <string name="watch_calib_confirmed">Confirmado</string>
@@ -75,7 +75,7 @@
     <string name="watch_pr_e1rm">Nuevo 1RM est.</string>
     <string name="watch_pr_heaviest">Récord de peso</string>
     <string name="watch_pr_heaviest_desc">Récord de peso, antes %1$s, hoy %2$s, %3$s</string>
-    <string name="watch_pr_reps_desc">Récord de reps, %1$s %2$d, antes %3$d, %4$s</string>
+    <string name="watch_pr_reps_desc">Récord de reps, %1$s %2$d reps, antes %3$d, %4$s</string>
     <string name="watch_pr_reps_prev">Antes %1$d · +%2$d</string>
     <string name="watch_pr_reps_title">Récord de reps</string>
     <string name="watch_pr_same_weight_reps">Récord de reps con este peso</string>
@@ -204,8 +204,8 @@
         <item quantity="other">Serie %1$d · meta %2$d reps</item>
     </plurals>
     <plurals name="watch_pr_reps_desc">
-        <item quantity="one">Récord de rep, %1$s %2$d, antes %3$d, %4$s</item>
-        <item quantity="other">Récord de reps, %1$s %2$d, antes %3$d, %4$s</item>
+        <item quantity="one">Récord de reps, %1$s %2$d rep, antes %3$d, %4$s</item>
+        <item quantity="other">Récord de reps, %1$s %2$d reps, antes %3$d, %4$s</item>
     </plurals>
     <plurals name="watch_target_reps_slash">
         <item quantity="one">/ %1$d rep</item>
