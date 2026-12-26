@@ -235,8 +235,9 @@ internal class ProgressionPlanStore(private val context: Context) {
          * 6: a weight raise moves one set first, with reps estimated from the old load.
          * 7: rebuild from actual working sets, including missed top sets, independently of warmups.
          * 8: retry a missed top set still in the routine after a one-off change in set count.
+         * 9: also retry a missed top set shifted by a replacement at the same count.
          */
-        private const val ENGINE_RULES = "rules8"
+        private const val ENGINE_RULES = "rules9"
     }
 }
 
