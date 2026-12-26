@@ -8,21 +8,24 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class PushUpReturnTest {
-    private class Wrist(id: String, val side: Int) {
-        val profile = ExerciseTrackingProfiles.resolve(id)
+    private class Wrist(
+        id: String,
+        val side: Int,
+        val profile: ExerciseTrackingProfile = ExerciseTrackingProfiles.resolve(id),
+    ) {
         val detector = ProfiledMotionRepDetector(profile, side)
         var time = 1_000_000_000L
         var count = 0
         var angle = 0.0
-        fun move(to: Double, frames: Int) {
+        fun move(to: Double, frames: Int, magnitude: Double = 9.81) {
             val from = angle
             for (i in 1..frames) {
                 time += 20_000_000
                 val u = PI * i / frames
                 angle = from + (to - from) * (1 - cos(u)) / 2
                 val rate = (to - from) * PI * 25 * sin(u) / frames
-                val sample = SensorSample(time, (-side * 9.81 * cos(angle)).toFloat(),
-                    (9.81 * sin(angle)).toFloat(), 0f, 0f, 0f, (side * rate).toFloat(), 3)
+                val sample = SensorSample(time, (-side * magnitude * cos(angle)).toFloat(),
+                    (magnitude * sin(angle)).toFloat(), 0f, 0f, 0f, (side * rate).toFloat(), 3)
                 detector.add(sample)?.let {
                     assertEquals(time, it.endTimestampNs)
                     assertEquals(0L, it.cueDelayMs)
@@ -35,7 +38,8 @@ class PushUpReturnTest {
     @Test fun shortTopPauseNeedsARealOpeningStrokeAndAnUpdatedPhone() {
         for (side in listOf(-1, 1)) {
             val w = Wrist("push_up", side)
-            val old = DetectorCompatibility.forPhone(w.profile, DetectorCompatibility.announced - "push-up-short-hold")
+            val old = DetectorCompatibility.forPhone(w.profile,
+                DetectorCompatibility.announced - "push-up-impact-return" - "push-up-short-hold")
             assertEquals("cycle-axis-return-family-v23", old.id)
             assertEquals(400L, StartPoseGateConfig.workoutHoldMs(old))
             assertEquals(250L, StartPoseGateConfig.workoutHoldMs(w.profile))
@@ -144,6 +148,26 @@ class PushUpReturnTest {
             }
         }
         assertEquals(5, w.count)
+    }
+
+    @Test fun shortImpactOnStandingDoesNotCountButSmallReturnsStillDo() {
+        val profile = ExerciseTrackingProfiles.resolve("push_up")
+        val old = DetectorCompatibility.forPhone(profile, DetectorCompatibility.announced - "push-up-impact-return")
+        assertEquals("cycle-axis-return-family-v24", old.id)
+        for (side in listOf(-1, 1)) {
+            fun count(version: ExerciseTrackingProfile, depth: Double, magnitude: Double): Int {
+                val wrist = Wrist("push_up", side, version)
+                wrist.move(0.0, 25)
+                repeat(5) { wrist.move(.4, 25); wrist.move(0.0, 25) }
+                wrist.move(depth, 18)
+                wrist.move(0.0, 18, magnitude)
+                return wrist.count
+            }
+            assertEquals(6, count(old, .22, 11.0))
+            assertEquals(5, count(profile, .22, 11.0))
+            assertEquals(6, count(profile, .22, 9.81))
+            assertEquals(6, count(profile, .4, 11.0))
+        }
     }
 
     @Test fun restingDownAfterTargetReleasesSetEndCandidateWhileBeforeTargetKeepsIt() {

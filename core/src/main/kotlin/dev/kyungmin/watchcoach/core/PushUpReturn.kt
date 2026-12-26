@@ -5,7 +5,11 @@ import kotlin.math.sqrt
 
 /** Fixed hands: integrate one short wrist excursion, learn its axis, count on the return.
  * The sign comes from the first stroke, so either wrist and display orientation work. */
-internal class PushUpReturn(private val recover: Boolean, quickStart: Boolean) {
+internal class PushUpReturn(
+    private val recover: Boolean,
+    quickStart: Boolean,
+    private val rejectImpactReturn: Boolean,
+) {
     // A short top pause can establish the reference. Require a clearer first excursion
     // so a small adjustment during setup does not teach the wrong axis.
     private val referenceHoldNs = if (quickStart) 180_000_000L else 380_000_000L
@@ -188,7 +192,10 @@ internal class PushUpReturn(private val recover: Boolean, quickStart: Boolean) {
             abs(top.indices.sumOf { top[it] * summit[it] }) < peak * .72
         // After learning the axis, a real return still comes back toward the start pose;
         // turning the wrist onto another axis while standing up leaves 3D travel well past peak.
-        val completedReturn = completed && distance < peak * 1.35
+        // Pushing off the floor can reverse the learned axis in a short jolt.
+        // Keep small strokes when the hand is steady and full strokes even on a hard return.
+        val impact = rejectImpactReturn && returns >= 3 && peak < amplitude * .70 && gravity > 10.7
+        val completedReturn = completed && distance < peak * 1.35 && !impact
         val event = if ((completedReturn || !completed && openingReturn) && maxRate >= .12 &&
             peak >= maxOf(if (completed) .125 else openingAmplitude, amplitude * .43) && t - start >= 250_000_000L &&
             peakTime - start >= 50_000_000L && t - peakTime >= 65_000_000L) {
