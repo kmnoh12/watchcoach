@@ -142,11 +142,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
             }
             check(prefs.edit().putString(key, record.toString()).commit()) { "Failed to save late watch report" }
         }
-        if (!record.optBoolean("projected")) {
-            project(key, record)
-            context.sendBroadcast(android.content.Intent(PhoneWorkoutService.ACTION_SESSION_CHANGED)
-                .setPackage(context.packageName).putExtra("recordsRecovered", true))
-        }
+        projectLateRecord(key, record)
     }
 
     /**
@@ -165,6 +161,8 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         val set = snapshot.plannedSets.singleOrNull { it.setId == event.setId && it.attemptId == event.attemptId && it.exerciseId == event.exerciseId }
             ?.takeUnless(SetClock::isHold) ?: return@synchronized false
         if (editOnly && !set.completed) return@synchronized false
+        // The original write may have saved the count but failed before updating the summary.
+        projectLateRecord(key, record)
         if (set.completed && set.performedReps == event.reps && set.repSource == event.repSource) return@synchronized true
         if (set.completed && set.performedReps != null && (!manual || set.repSource == SetRepSource.MANUAL)) return@synchronized false
         // A set done before the finish that the phone only hears of now moves the end of the workout to it.
@@ -181,9 +179,15 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         if (doneActiveMs != null) record.put("minutes", maxOf(record.getInt("minutes"), (doneActiveMs / 60_000L).toInt()))
         record.put("snapshot", WorkoutSnapshotCodec.encode(confirmed)).put("projected", false)
         check(prefs.edit().putString(key, record.toString()).commit()) { "Failed to save a late count" }
-        project(key, record)
-        context.sendBroadcast(android.content.Intent(PhoneWorkoutService.ACTION_SESSION_CHANGED).setPackage(context.packageName).putExtra("recordsRecovered", true))
+        projectLateRecord(key, record)
         true
+    }
+
+    private fun projectLateRecord(key: String, record: JSONObject) {
+        if (record.optBoolean("projected")) return
+        project(key, record)
+        context.sendBroadcast(android.content.Intent(PhoneWorkoutService.ACTION_SESSION_CHANGED)
+            .setPackage(context.packageName).putExtra("recordsRecovered", true))
     }
 
     /**

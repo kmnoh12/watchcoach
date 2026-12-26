@@ -145,6 +145,31 @@ class MidWorkoutReliabilityTest {
         assertNull(store.loadActive().getOrThrow())
     }
 
+    @Test fun retryAfterInterruptedHistoryWriteRepairsTheSummaryBeforeAcknowledging() {
+        begin()
+        controller().receiveCompletion(counted(0, 9), 2_000).getOrThrow()
+        finish()
+        val prefs = app.getSharedPreferences("exercise-history", Context.MODE_PRIVATE)
+        val interrupt = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            error("interrupted between exercise history and workout summary")
+        }
+        val sent = mutableListOf<Pair<String, String>>()
+        val late = counted(1, 7)
+        prefs.registerOnSharedPreferenceChangeListener(interrupt)
+        try {
+            assertTrue(controller(sent).receiveCompletion(late, 9_000).isFailure)
+        } finally {
+            prefs.unregisterOnSharedPreferenceChangeListener(interrupt)
+        }
+        assertTrue(sent.isEmpty())
+        assertEquals(7, record().plannedSets[1].performedReps)
+        assertEquals(1, WorkoutLogStore(app).load().single().sets)
+        controller(sent).receiveCompletion(late, 10_000).getOrThrow()
+        assertEquals(2, WorkoutLogStore(app).load().single().sets)
+        assertEquals(1, ExerciseHistoryStore(app).load().all.count { it.sessionId == session })
+        assertEquals(WearSync.PATH_SET_ACK, sent.single().first)
+    }
+
     @Test fun aLateCountNeverChangesARecordedSetADeletedRecordOrADiscardedWorkout() {
         begin()
         store.applyManualSet(typed(0, 8, 0, ManualSetOperation.COMPLETE), 2_000).getOrThrow()
