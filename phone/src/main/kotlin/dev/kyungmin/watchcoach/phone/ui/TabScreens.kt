@@ -120,13 +120,15 @@ private fun TabPage(
 }
 
 @Composable
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 fun SectionCard(title: String, values: List<Pair<String, String>>, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth()) {
         Text(title, color = KColors.Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
         HairlineRule()
         values.forEach { (name, value) ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(name, color = KColors.Soft, fontSize = 15.sp, modifier = Modifier.weight(1f))
+            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(vertical = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(name, color = KColors.Soft, fontSize = 15.sp, modifier = Modifier.padding(end = 8.dp))
                 Text(value, color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             }
             HairlineRule()
@@ -264,11 +266,14 @@ fun RecordsScreen(
         }
     }
     val monthLine: @Composable (Modifier) -> Unit = { monthLineModifier ->
-        Row(monthLineModifier,
-            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(monthLineModifier,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(stringResource(R.string.records_for_month, LocaleFormat.formatMonthShort(month.monthValue, locale)), color = KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Text("·", color = KColors.Faint)
-            Text(countLabel(R.plurals.home_week_count, monthRecords.size), color = KColors.Soft, fontSize = 14.sp, fontWeight = FontWeight.Medium, style = RecordNumerals)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("·", color = KColors.Faint)
+                Text(countLabel(R.plurals.home_week_count, monthRecords.size), color = KColors.Soft, fontSize = 14.sp, fontWeight = FontWeight.Medium, style = RecordNumerals)
+            }
         }
     }
     val list: @Composable () -> Unit = {

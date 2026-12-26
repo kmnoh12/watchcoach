@@ -251,8 +251,10 @@ internal fun StatsWeekChart(current: List<Double>, previous: List<Double>) {
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 internal fun StatsLegend(current: String, previous: String?) {
-    Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
         listOfNotNull(current to KColors.Graphic, previous?.let { it to KColors.Faint }).forEach { (text, color) ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box(Modifier.size(14.dp, 3.dp).background(color, KShape.Control))

@@ -88,7 +88,7 @@ internal fun SettingsScreen(
         Column(Modifier.fillMaxSize().background(KColors.Bg).centeredContent().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = tapAction(actions.back)) { KIcon(KIcon.Back, KColors.White) }
-                Text(stringResource(R.string.cd_settings), color = KColors.White, fontSize = 28.sp, fontWeight = FontWeight.Medium)
+                FitText(stringResource(R.string.cd_settings), KColors.White, 28.sp, Modifier.weight(1f), FontWeight.Medium)
             }
             Spacer(Modifier.height(28.dp))
             ThemeSection(theme, onThemeChange)

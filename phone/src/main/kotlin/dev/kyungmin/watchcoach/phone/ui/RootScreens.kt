@@ -328,6 +328,8 @@ private fun TabBarBody(selected: Int, onSelect: (Int) -> Unit) {
             Row(Modifier.fillMaxSize()) {
                 NavItems.forEachIndexed { index, (icon, titleRes) ->
                     val title = stringResource(titleRes)
+                    val titleWidth = measurer.measure(title, TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold)).size.width
+                    val labelScale = minOf(1f, (thumbWidth - with(density) { 36.dp.toPx() }) / titleWidth.coerceAtLeast(1))
                     val chosen = if (expansion != 0f) ((weight(index) - 1f) / expansion).coerceIn(0f, 1f) else if (index == target) 1f else 0f
                     val tint = lerp(KColors.Bone, KColors.OnAccent, chosen)
                     Row(
@@ -347,7 +349,7 @@ private fun TabBarBody(selected: Int, onSelect: (Int) -> Unit) {
                             filled = !KTheme.palette.isDark && index == target)
                         // The name opens with its tab: its width (and the gap before it) grows with the tab, so the icon
                         // slides aside smoothly instead of jumping when the text appears, and the name fades in as it opens.
-                        Text(title, color = tint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+                        Text(title, color = tint, fontSize = 14.sp * labelScale, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
                             modifier = Modifier
                                 .layout { measurable, _ ->
                                     val natural = measurable.measure(androidx.compose.ui.unit.Constraints())
