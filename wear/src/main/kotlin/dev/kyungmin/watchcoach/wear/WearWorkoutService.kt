@@ -1394,11 +1394,23 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 cancelMeasurementPreparation()
             }
             // An explicit edit/pause already owns a saved deadline that restarts on resume.
-            if (running && !countingPaused && !setEndHeld && reps > 0 && !resting && !bootChanged &&
+            if (running && !countingPaused && !setEndHeld && !resting && !bootChanged &&
                 calibrationStage == null && automaticWorkout()) {
-                recoveryQuiet = StartPoseStabilityGate(StartPoseGateConfig.forProfile(trackingProfile).copy(
-                    requireSetupMotion = false, maxSampleGapMs = WearMotionBatchPipeline.MOTION_DELIVERY_NS / 1_000_000L,
-                    stableDurationMs = dev.kyungmin.watchcoach.core.SetEndGate.PAUSE_BEFORE_TARGET_NS / 1_000_000L))
+                // A counted rep or a normal workout's capture proves the start gate was passed.
+                // Direction checks and hang references have their own restore paths above.
+                if (!measurementReady && startDirectionSnapshot.isEmpty() &&
+                    !ProfiledMotionRepDetector.usesSwingReturn(trackingProfile) && (reps > 0 || captureSampleCount > 0)) {
+                    startPoseGate = null
+                    measurementReady = true
+                    measurementArmed = true
+                    forearmRotationDetector?.beginCounting()
+                    profiledMotionDetector?.beginCounting()
+                }
+                if (reps > 0 || shownCount() > 0) {
+                    recoveryQuiet = StartPoseStabilityGate(StartPoseGateConfig.forProfile(trackingProfile).copy(
+                        requireSetupMotion = false, maxSampleGapMs = WearMotionBatchPipeline.MOTION_DELIVERY_NS / 1_000_000L,
+                        stableDurationMs = dev.kyungmin.watchcoach.core.SetEndGate.PAUSE_BEFORE_TARGET_NS / 1_000_000L))
+                }
             }
             if (running && !countingPaused && reps >= targetReps && trackingProfile.mode != TrackingMode.MANUAL_REQUIRED &&
                 dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId).stopAtTarget) completeSet() else if (running) registerSensors()

@@ -75,14 +75,33 @@ class SilentSensorRecoveryTest {
 
     @Test fun aRestoredSetShortOfItsTargetEndsOnceTheWristIsStill() = restoredSetEnds(8)
 
+    @Test fun aRestoredSetWithOnlyAPhoneCorrectionCanFinish() {
+        start()
+        try {
+            feed(500)
+            field("repAdjustment").setInt(service, 8)
+            restart()
+            assertEquals(0, reps)
+            assertTrue(field("measurementReady").getBoolean(service))
+            feed(6_000)
+            assertTrue(running)
+            feed(1_500)
+            assertFalse(running)
+            assertEquals(8, field("doneReps").getInt(service))
+        } finally { controller.destroy() }
+    }
+
     private fun restoredSetEnds(count: Int) {
         start()
         try {
             feed(500); rep(count); restart()
             assertEquals(count, reps)
+            assertTrue("already counting before the restart", field("measurementReady").getBoolean(service))
+            idle(8_000)
+            assertTrue("time without sensor samples cannot end the set", running)
             feed(6_000)
             assertTrue("not before a full quiet wait", running)
-            feed(5_000)
+            feed(1_500)
             assertFalse(running)
             assertEquals("$count", completedCount())
         } finally { controller.destroy() }
