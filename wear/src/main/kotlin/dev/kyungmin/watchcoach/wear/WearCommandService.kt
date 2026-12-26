@@ -13,6 +13,7 @@ import dev.kyungmin.watchcoach.core.PersonalCalibrationProfileCodec
 import org.json.JSONObject
 import com.google.android.gms.tasks.Tasks
 import com.google.android.gms.wearable.Wearable
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 class WearCommandService : WearableListenerService() {
@@ -120,12 +121,12 @@ class WearCommandService : WearableListenerService() {
                     "patternShadowCaptureSupported" to "true", "patternProfileFormat" to "1", "patternActiveBindingSupported" to "true",
                     "startWristContextFormat" to "1", "startDirectionProfileFormat" to "1", "tempoSettingsFormat" to "1", "calibrationCameraStateFormat" to "1")))
             }.getOrNull() ?: return
-            Thread {
+            replies.execute {
                 runCatching { Tasks.await(Wearable.getNodeClient(this).connectedNodes, 2, TimeUnit.SECONDS).forEach { node ->
                     Tasks.await(Wearable.getMessageClient(this).sendMessage(node.id, WearSync.PATH_CLOCK_REPLY, reply.toByteArray()), 2, TimeUnit.SECONDS)
                 } }
                 emulatorBridge?.send(WearSync.PATH_CLOCK_REPLY, reply)
-            }.start()
+            }
             return
         }
         if (path == WearSync.PATH_MANUAL_ACK) {
@@ -136,13 +137,13 @@ class WearCommandService : WearableListenerService() {
         }
         if (path == WearSync.PATH_PLAN) {
             val fingerprint = AwayWorkout.receive(this, payload) ?: return
-            Thread {
+            replies.execute {
                 val ack = "1|$fingerprint"
                 runCatching { Tasks.await(Wearable.getNodeClient(this).connectedNodes, 2, TimeUnit.SECONDS).forEach { node ->
                     Tasks.await(Wearable.getMessageClient(this).sendMessage(node.id, WearSync.PATH_PLAN_ACK, ack.toByteArray()), 2, TimeUnit.SECONDS)
                 } }
                 emulatorBridge?.send(WearSync.PATH_PLAN_ACK, ack)
-            }.start()
+            }
             return
         }
         if (path == WearSync.PATH_AWAY_ACK) {
@@ -233,7 +234,7 @@ class WearCommandService : WearableListenerService() {
             return
         }
         val encoded = response.encode()
-        Thread {
+        replies.execute {
             runCatching {
                 val nodes = sourceNodeId?.takeIf { it.isNotBlank() }?.let(::listOf)
                     ?: Tasks.await(Wearable.getNodeClient(this).connectedNodes, 2, TimeUnit.SECONDS).map { it.id }
@@ -241,26 +242,29 @@ class WearCommandService : WearableListenerService() {
                     WearSync.PATH_PATTERN_PROFILE_ACK, encoded.toByteArray()), 2, TimeUnit.SECONDS) }
             }
             emulatorBridge?.send(WearSync.PATH_PATTERN_PROFILE_ACK, encoded)
-        }.start()
+        }
     }
 
     /** On connect and now and then while the phone sends its signal; an older phone never answers. */
     private fun askPhoneTime() {
         if (!PhoneClock(this).shouldAsk()) return
         val path = dev.kyungmin.watchcoach.core.WallClockProbe.PATH_REQUEST
-        Thread {
+        replies.execute {
             runCatching { Tasks.await(Wearable.getNodeClient(this).connectedNodes, 2, TimeUnit.SECONDS).forEach { node ->
                 // Stamped here, so finding the phone is not counted as part of the trip.
                 val request = dev.kyungmin.watchcoach.core.WallClockProbe.request(android.os.SystemClock.elapsedRealtime())
                 Tasks.await(Wearable.getMessageClient(this).sendMessage(node.id, path, request.toByteArray()), 2, TimeUnit.SECONDS)
             } }
             emulatorBridge?.send(path, dev.kyungmin.watchcoach.core.WallClockProbe.request(android.os.SystemClock.elapsedRealtime()))
-        }.start()
+        }
     }
 
     private fun dispatchCommand(type: String, fields: List<String>) = startWorkoutOwner(commandIntent(this, type, fields))
 
     companion object {
+        // Replies can outlive a listener instance. Reuse idle threads without queuing clock probes behind a slow ACK.
+        private val replies = Executors.newCachedThreadPool { task -> Thread(task, "watchcoach-listener-reply") }
+
         /** The service's form of a phone command, its times on this watch's clock. */
         internal fun commandIntent(context: android.content.Context, type: String, fields: List<String>): Intent {
             val clock = PhoneClock(context)
@@ -351,10 +355,10 @@ class WearCommandService : WearableListenerService() {
     }
 
     private fun sendPairHello() {
-        Thread {
+        replies.execute {
             runCatching {
                 emulatorBridge?.send(WearSync.PATH_PAIR, WearSync.hello("watch"))
             }
-        }.start()
+        }
     }
 }
