@@ -45,19 +45,22 @@ class PhoneDetectorSupportTest {
         heartbeat(WearSync.heartbeat("phone", detectors = setOf("overhand-hang-return")))
         for (id in overhand) assertEquals(id, "cycle-axis-return-family-v20", detectorOfANewSet(id))
         for (id in otherGrips) assertEquals(id, "cycle-axis-return-family-v15", detectorOfANewSet(id))
-        heartbeat(WearSync.heartbeat("phone", detectors = DetectorCompatibility.announced - setOf("recover-initial-hang", "swing-hang-return")))
+        val beforePreparedHang = DetectorCompatibility.announced - "recover-prepared-hang"
+        heartbeat(WearSync.heartbeat("phone", detectors = beforePreparedHang - setOf("recover-initial-hang", "swing-hang-return")))
         for (id in overhand + otherGrips) assertEquals(id, "cycle-axis-return-family-v25", detectorOfANewSet(id))
-        heartbeat(WearSync.heartbeat("phone", detectors = DetectorCompatibility.announced - "swing-hang-return"))
+        heartbeat(WearSync.heartbeat("phone", detectors = beforePreparedHang - "swing-hang-return"))
         for (id in overhand + otherGrips) assertEquals(id, "cycle-axis-return-family-v29", detectorOfANewSet(id))
-        heartbeat(newPhone)
+        heartbeat(WearSync.heartbeat("phone", detectors = beforePreparedHang))
         for (id in overhand + otherGrips) assertEquals(id, "cycle-axis-return-family-v31", detectorOfANewSet(id))
+        heartbeat(newPhone)
+        for (id in overhand + otherGrips) assertEquals(id, "cycle-axis-return-family-v35", detectorOfANewSet(id))
         heartbeat(oldPhone)
         for (id in overhand + otherGrips) assertEquals(id, "cycle-axis-return-family-v15", detectorOfANewSet(id))
     }
 
     @Test fun ropeRowsAndRaiseFollowThePhonesAnnouncedChanges() {
         val versions = mapOf(
-            "rope_hammer_curl" to ("flexion-extension-pose-v5" to "flexion-extension-pose-v7"),
+            "rope_hammer_curl" to ("flexion-extension-pose-v5" to "flexion-extension-pose-v8"),
             "single_arm_cable_seated_row" to ("cycle-axis-return-family-v15" to "cycle-axis-return-family-v21"),
             "seated_cable_row_close" to ("cycle-axis-return-family-v15" to "cycle-axis-return-family-v21"),
             "single_arm_dumbbell_lateral_raise" to ("cycle-axis-return-family-v15" to "cycle-axis-return-family-v19"),
@@ -77,10 +80,10 @@ class PhoneDetectorSupportTest {
         assertEquals("flexion-extension-pose-v5", detectorOfANewSet("machine_triceps_extension"))
         heartbeat(newPhone)
         for (id in listOf("machine_triceps_extension", "cable_pushdown", "rope_extension"))
-            assertEquals(id, "flexion-extension-pose-v6", detectorOfANewSet(id))
+            assertEquals(id, "flexion-extension-pose-v8", detectorOfANewSet(id))
         assertEquals(ExerciseTrackingProfiles.resolve("machine_fly").id, detectorOfANewSet("machine_fly"))
         heartbeat(WearSync.heartbeat("watch"))
-        assertEquals("only a phone decides", "flexion-extension-pose-v6", detectorOfANewSet("cable_pushdown"))
+        assertEquals("only a phone decides", "flexion-extension-pose-v8", detectorOfANewSet("cable_pushdown"))
         heartbeat(oldPhone)
         assertEquals("an older phone withdraws it", "flexion-extension-pose-v5", detectorOfANewSet("cable_pushdown"))
     }

@@ -44,7 +44,7 @@ enum class MotionFamily {
 
     fun supportsAlgorithm(id: String): Boolean = id == sharedAlgorithmId || id == legacyAlgorithmId ||
         (this == VERTICAL_PRESS_RETURN && id in setOf("vertical-press-return-family-v1", "vertical-press-return-family-v3", "vertical-press-return-family-v4", "vertical-press-return-family-v5")) ||
-        (this == FLEXION_EXTENSION && id in setOf("flexion-extension-pose-v4", "flexion-extension-pose-v6", "flexion-extension-pose-v7")) ||
+        (this == FLEXION_EXTENSION && id in setOf("flexion-extension-pose-v4", "flexion-extension-pose-v6", "flexion-extension-pose-v7", "flexion-extension-pose-v8")) ||
         (this == PRESS_RETURN && id in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6",
             "press-return-family-v7", "press-return-family-v9", "press-return-family-v10")) ||
         (this == PULL_RETURN && id in setOf("pull-return-family-v4", "pull-return-family-v6", "pull-return-family-v7", "pull-return-family-v8", "pull-return-family-v9", "pull-return-family-v10")) ||
@@ -55,6 +55,7 @@ enum class MotionFamily {
             "translation-press-return-family-v5", "translation-press-return-family-v6", "translation-press-return-family-v8")) ||
         (this == CYCLE_AXIS_RETURN && id in setOf(
             ProfiledMotionRepDetector.RECOVER_INITIAL_HANG, ProfiledMotionRepDetector.SWING_RETURN,
+            ProfiledMotionRepDetector.RECOVER_PREPARED_HANG,
             "cycle-axis-return-family-v2", "cycle-axis-return-family-v3", "cycle-axis-return-family-v4",
             "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7",
             "cycle-axis-return-family-v8", "cycle-axis-return-family-v9", "cycle-axis-return-family-v10",
@@ -178,27 +179,27 @@ class ProfiledMotionRepDetector(
         private const val ALL_GRIP_HANG_RETURN = "cycle-axis-return-family-v25"
         internal const val RECOVER_INITIAL_HANG = "cycle-axis-return-family-v29"
         internal const val SWING_RETURN = "cycle-axis-return-family-v31"
+        internal const val RECOVER_PREPARED_HANG = "cycle-axis-return-family-v35"
         private val OVERHAND_PULL_UPS = setOf("pull_up", "weighted_pull_up", "assisted_pull_up")
         internal val ALL_HANG_PULL_UPS = OVERHAND_PULL_UPS + setOf("chin_up", "assisted_chin_up", "neutral_grip_pull_up")
 
         internal fun usesUnifiedHangReturn(profile: ExerciseTrackingProfile) =
             profile.family == MotionFamily.CYCLE_AXIS_RETURN && profile.exerciseId in ALL_HANG_PULL_UPS &&
                 when (profile.id.substringBefore('+')) {
-                    ALL_GRIP_HANG_RETURN, RECOVER_INITIAL_HANG, SWING_RETURN -> true
+                    ALL_GRIP_HANG_RETURN, RECOVER_INITIAL_HANG, SWING_RETURN, RECOVER_PREPARED_HANG -> true
                     else -> false
                 }
 
         fun usesSwingReturn(profile: ExerciseTrackingProfile) =
-            usesUnifiedHangReturn(profile) && profile.id.substringBefore('+') == SWING_RETURN
+            usesUnifiedHangReturn(profile) && profile.id.substringBefore('+') in setOf(SWING_RETURN, RECOVER_PREPARED_HANG)
 
         fun usesHangReturn(profile: ExerciseTrackingProfile) = usesUnifiedHangReturn(profile) ||
             profile.family == MotionFamily.CYCLE_AXIS_RETURN && profile.exerciseId in OVERHAND_PULL_UPS &&
                 profile.id.substringBefore('+') == HANG_RETURN
 
         internal fun currentAlgorithmId(exerciseId: String, family: MotionFamily): String = when {
-            family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in ALL_HANG_PULL_UPS -> SWING_RETURN
-            family == MotionFamily.FLEXION_EXTENSION && exerciseId == "rope_hammer_curl" ->
-                "flexion-extension-pose-v7"
+            family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in ALL_HANG_PULL_UPS -> RECOVER_PREPARED_HANG
+            family == MotionFamily.FLEXION_EXTENSION && exerciseId in RECOVERABLE_POSES -> "flexion-extension-pose-v8"
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in GUARDED_CABLE_ROWS -> "cycle-axis-return-family-v21"
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in SETTLED_ROWS -> "cycle-axis-return-family-v27"
             family == MotionFamily.CYCLE_AXIS_RETURN &&
@@ -224,7 +225,6 @@ class ProfiledMotionRepDetector(
             family == MotionFamily.PRESS_RETURN && exerciseId in FOREARM_CHEST_PRESSES -> "press-return-family-v10"
             family == MotionFamily.PRESS_RETURN && exerciseId == "machine_dip" ->
                 "press-return-family-v9"
-            family == MotionFamily.FLEXION_EXTENSION && exerciseId in SHORT_RETURN_EXTENSIONS -> "flexion-extension-pose-v6"
             else -> family.sharedAlgorithmId
         }
 
@@ -255,7 +255,11 @@ class ProfiledMotionRepDetector(
          * Only where recorded sets showed such reps merging (2026-10-17, 11-03, 12-22): elsewhere it gained no rep in the
          * recordings, and handling the grip can look the same, so add an exercise only with a recorded set that needs it.
          */
-        private val SHORT_RETURN_EXTENSIONS = setOf("machine_triceps_extension", "cable_pushdown", "rope_extension")
+        internal val SHORT_RETURN_EXTENSIONS = setOf("machine_triceps_extension", "cable_pushdown", "rope_extension")
+        internal val RECOVERABLE_POSES = ExerciseMotionCatalog.explicitBindings
+            .filter { it.family == MotionFamily.FLEXION_EXTENSION && it.exerciseId !in PRONATION_INVARIANT_POSES &&
+                !it.exerciseId.endsWith("_press") }
+            .map { it.exerciseId }.toSet()
 
         private val BAR_PULL_UPS = setOf("pull_up", "weighted_pull_up", "neutral_grip_pull_up", "assisted_pull_up")
 
@@ -354,8 +358,11 @@ class ProfiledMotionRepDetector(
         ReturnToPoseRepDetector(
             profile.minimumRepMs,
             pronationInvariant = profile.exerciseId in PRONATION_INVARIANT_POSES,
-            countShortReturns = algorithmId == "flexion-extension-pose-v6" && profile.exerciseId in SHORT_RETURN_EXTENSIONS,
-            relativeRopeCurl = algorithmId == "flexion-extension-pose-v7" && profile.exerciseId == "rope_hammer_curl",
+            recoverBottom = algorithmId == "flexion-extension-pose-v8",
+            countShortReturns = algorithmId in setOf("flexion-extension-pose-v6", "flexion-extension-pose-v8") &&
+                profile.exerciseId in SHORT_RETURN_EXTENSIONS,
+            relativeRopeCurl = algorithmId in setOf("flexion-extension-pose-v7", "flexion-extension-pose-v8") &&
+                profile.exerciseId == "rope_hammer_curl",
             allowShallowRopeCurl = algorithmId == "flexion-extension-pose-v6" && profile.exerciseId == "rope_hammer_curl",
         ) else null
     private val verticalCounter = if (profile.family == MotionFamily.VERTICAL_PRESS_RETURN) VerticalPressRepDetector(profile) else null
@@ -412,10 +419,12 @@ class ProfiledMotionRepDetector(
     ) else null
     /** Earlier strokes confirmed by this sample. Consume with the current return, once. */
     val recoveredPushUps: List<ProfiledMotionRepEvent> get() = plank?.recovered.orEmpty()
+    private val swingReturn = usesSwingReturn(profile)
     private val hangReturn = if (usesHangReturn(profile)) PullUpHangReturn(
         unified = usesUnifiedHangReturn(profile),
-        recoverInitialHang = algorithmId == RECOVER_INITIAL_HANG || algorithmId == SWING_RETURN,
-        distinguishSwing = algorithmId == SWING_RETURN,
+        recoverInitialHang = algorithmId == RECOVER_INITIAL_HANG || swingReturn,
+        distinguishSwing = swingReturn,
+        recoverPreparedHang = algorithmId == RECOVER_PREPARED_HANG,
     ) else null
     private val barCounter = if (plank != null || hangReturn != null) null else if (preparedWristReturn) BarGripReturnDetector(
             profile, requireDeparture = true,
@@ -520,7 +529,8 @@ class ProfiledMotionRepDetector(
     // flexion-extension v5, overhead extensions only: an open departure holds the set open for 2.5 of this set's own
     // reps (3-12 s) instead of always 12 s. Lowering the bar after the last rep is such a departure, so with the 12 s
     // bound and the small motion of holding a cable overhead the set waited 10-19 s (2026-12-02 sets) to end.
-    private val boundOverheadCandidate = algorithmId == "flexion-extension-pose-v5" && profile.exerciseId in OVERHEAD_EXTENSIONS
+    private val boundOverheadCandidate = algorithmId in setOf("flexion-extension-pose-v5", "flexion-extension-pose-v8") &&
+        profile.exerciseId in OVERHEAD_EXTENSIONS
     private val poseRepMs = ArrayDeque<Long>()
     private val poseRepPeakGyro = ArrayDeque<Double>()
     // Holding a cable overhead (or racking it) after the set keeps the wrist at a few tenths of rad/s, far below the
@@ -574,11 +584,11 @@ class ProfiledMotionRepDetector(
         if (targetReached && poseCounter != null && lastTurnNs > 0L) minOf(lastMotionNs, lastTurnNs + JOLT_NS) else lastMotionNs
 
     fun add(sample: SensorSample): ProfiledMotionRepEvent? {
-        if (press == null && algorithmId != SWING_RETURN) trackMotion(sample)
+        if (press == null && !swingReturn) trackMotion(sample)
         plank?.let { return it.add(sample) }
         hangReturn?.let {
             val event = it.add(sample)
-            if (algorithmId == SWING_RETURN) lastMotionNs = it.lastMotionNs
+            if (swingReturn) lastMotionNs = it.lastMotionNs
             return event
         }
         gobletCounter?.let { return it.add(sample) } // Standing is already observed. No predictive cue delay.
@@ -840,7 +850,7 @@ class ProfiledMotionRepDetector(
 
     /** Restore the same prepared hang without counting preparation as movement. */
     fun primeHang(reference: HangReference) {
-        if (algorithmId == SWING_RETURN) hangReturn?.prime(reference)
+        if (swingReturn) hangReturn?.prime(reference)
     }
 
     /**

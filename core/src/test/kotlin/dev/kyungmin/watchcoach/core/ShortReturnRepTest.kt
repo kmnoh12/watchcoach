@@ -63,8 +63,78 @@ class ShortReturnRepTest {
     private val set3Peaks = listOf(132.0, 137.0, 133.0, 129.0, 128.0, 127.0, 127.0, 125.0, 126.0, 127.0)
     private val set3Returns = listOf(26.0, 24.0, 27.0, 19.0, 19.0, 16.0, 12.0, 19.0, 16.0, 3.0)
 
+    @Test fun repeatedReturnsRecoverFromAnOffsetReadyPose() {
+        for (exercise in listOf("barbell_biceps_curl", "cable_overhead_extension", "rope_hammer_curl", "cable_pushdown")) {
+            for (offset in listOf(-35.0, 30.0, 40.0)) {
+                val motion = Motion().apply {
+                    hold(1.2)
+                    move(offset, 0.6)
+                    repeat(10) {
+                        move(offset + 90.0, 1.0)
+                        move(offset, 1.2)
+                    }
+                    hold(0.5)
+                }
+                val current = ExerciseTrackingProfiles.resolve(exercise).id
+                val found = events(motion.samples, current, exercise)
+                assertTrue(found.size in 8..10, "$exercise offset=$offset count=${found.size}")
+                for (event in found) {
+                    val end = (event.endTimestampNs - motion.samples.first().timestampNs) / step
+                    val phase = (end - 90) % 110
+                    assertTrue(phase in 81..109 || phase in 0..12, "$exercise offset=$offset phase=$phase")
+                }
+            }
+        }
+    }
+
+    @Test fun setupAndRackingAloneCannotEstablishAWorkingBottom() {
+        val motion = Motion().apply {
+            hold(1.2)
+            move(30.0, 0.6)
+            move(120.0, 1.0)
+            move(30.0, 1.2)
+            hold(1.0)
+            moveOffPlane(110.0, 45.0, 1.0)
+            hold(1.0)
+        }
+        val id = "cable_overhead_extension"
+        assertTrue(events(motion.samples, ExerciseTrackingProfiles.resolve(id).id, id).isEmpty())
+    }
+
+    @Test fun invalidSampleBeforeTheFirstPoseDoesNotDisableRecovery() {
+        val motion = Motion().apply {
+            hold(1.2)
+            move(30.0, 0.6)
+            repeat(8) { move(120.0, 1.0); move(30.0, 1.2) }
+            hold(0.5)
+        }
+        val id = "barbell_biceps_curl"
+        val current = ExerciseTrackingProfiles.resolve(id).id
+        val invalid = motion.samples.first().copy(timestampNs = 0L)
+        val expected = events(motion.samples, current, id).map { it.endTimestampNs }
+        assertEquals(6, expected.size)
+        assertEquals(expected, events(listOf(invalid) + motion.samples, current, id).map { it.endTimestampNs })
+        assertTrue(events(motion.samples, "flexion-extension-pose-v5", id).isEmpty())
+    }
+
+    @Test fun loweringTheCableAfterRecoveryIsNotAnExtraExtension() {
+        val motion = Motion().apply {
+            hold(1.2)
+            move(30.0, 0.6)
+            repeat(8) { move(110.0, 1.0); move(30.0, 1.2) }
+            hold(0.5)
+            move(175.0, 1.5)
+            move(30.0, 1.8)
+            hold(0.5)
+        }
+        val id = "cable_overhead_extension"
+        val found = events(motion.samples, ExerciseTrackingProfiles.resolve(id).id, id)
+        assertEquals(6, found.size)
+        assertTrue(found.last().endTimestampNs < motion.samples[970].timestampNs)
+    }
+
     @Test fun currentProfileUsesShortReturns() =
-        assertEquals("flexion-extension-pose-v6", ExerciseTrackingProfiles.resolve("machine_triceps_extension").id)
+        assertEquals("flexion-extension-pose-v8", ExerciseTrackingProfiles.resolve("machine_triceps_extension").id)
 
     @Test fun repsThatTurnAroundShortOfTheStartEachCount() {
         val samples = set(set3Peaks, set3Returns)
@@ -113,10 +183,10 @@ class ShortReturnRepTest {
 
     /** Short returns are limited to the exercises whose recordings showed merged reps. */
     @Test fun otherFlexionExtensionsKeepTheOrdinaryReturn() {
-        for (exercise in listOf("ez_biceps_curl", "preacher_curl", "incline_hammer_curl", "cable_overhead_extension", "zottman_curl"))
-            assertEquals("flexion-extension-pose-v5", ExerciseTrackingProfiles.resolve(exercise).id, exercise)
-        for (exercise in listOf("cable_pushdown", "rope_extension"))
-            assertEquals("flexion-extension-pose-v6", ExerciseTrackingProfiles.resolve(exercise).id, exercise)
+        for (exercise in listOf("ez_biceps_curl", "preacher_curl", "incline_hammer_curl", "cable_overhead_extension",
+            "cable_pushdown", "rope_extension"))
+            assertEquals("flexion-extension-pose-v8", ExerciseTrackingProfiles.resolve(exercise).id, exercise)
+        assertEquals("flexion-extension-pose-v5", ExerciseTrackingProfiles.resolve("zottman_curl").id)
     }
 
     /** After a short return a small wobble around its resting angle must not read as the next departure. */

@@ -16,6 +16,13 @@ object DetectorCompatibility {
     internal val CHANGES = listOf(
         Change("push-up-impact-return", "cycle-axis-return-family-v34", "cycle-axis-return-family-v24",
             setOf("push_up")),
+        Change("recover-prepared-hang", ProfiledMotionRepDetector.RECOVER_PREPARED_HANG, ProfiledMotionRepDetector.SWING_RETURN,
+            ProfiledMotionRepDetector.ALL_HANG_PULL_UPS),
+        Change("recover-curl-bottom", "flexion-extension-pose-v8", "flexion-extension-pose-v5",
+            ProfiledMotionRepDetector.RECOVERABLE_POSES - ProfiledMotionRepDetector.SHORT_RETURN_EXTENSIONS - "rope_hammer_curl"),
+        Change("recover-extension-bottom", "flexion-extension-pose-v8", "flexion-extension-pose-v6",
+            ProfiledMotionRepDetector.SHORT_RETURN_EXTENSIONS),
+        Change("recover-rope-bottom", "flexion-extension-pose-v8", "flexion-extension-pose-v7", setOf("rope_hammer_curl")),
         Change("late-cycle-peak", "cycle-axis-return-family-v33", "cycle-axis-return-family-v15",
             setOf("machine_lateral_raise", "one_arm_cable_lateral")),
         Change("late-pulldown-peak", "cycle-axis-return-family-v33", "cycle-axis-return-family-v17",
