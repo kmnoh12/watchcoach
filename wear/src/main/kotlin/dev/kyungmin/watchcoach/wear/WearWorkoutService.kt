@@ -1714,8 +1714,6 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         sendLiveState(currentWorkingPhase(), true, force = true)
         if (calibrationStage == CalibrationStage.BASELINE) {
             Log.i(CALIBRATION_TAG, "stage=BASELINE session=$sessionId exerciseId=$exerciseId")
-        } else if (!measurementReady) {
-            sendLiveState(currentWorkingPhase(), true, force = true)
         }
         broadcastState(force = true)
     }

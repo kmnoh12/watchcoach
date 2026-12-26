@@ -171,12 +171,14 @@ class SetCompactTelemetryServiceTest {
     @Test
     fun countedRepReplacesTheOlderPerSecondReadingStillWaitingToBeSent() {
         val executor = declared(service, "outboundExecutor").get(service) as ThreadPoolExecutor
+        val entered = java.util.concurrent.CountDownLatch(1)
         val gate = java.util.concurrent.CountDownLatch(1)
         val send = WearWorkoutService::class.java.getDeclaredMethod("sendLiveState", String::class.java,
             Boolean::class.javaPrimitiveType, Boolean::class.javaPrimitiveType, Boolean::class.javaPrimitiveType,
             Boolean::class.javaPrimitiveType, Boolean::class.javaPrimitiveType).apply { isAccessible = true }
         val enqueue = WearWorkoutService::class.java.declaredMethods.first { it.name == "enqueueOutbound" }.apply { isAccessible = true }
-        enqueue.invoke(service, "test-gate", 0, false, { gate.await(5, TimeUnit.SECONDS); Unit })
+        enqueue.invoke(service, "test-gate", 0, false, { entered.countDown(); gate.await(5, TimeUnit.SECONDS); Unit })
+        assertTrue(entered.await(5, TimeUnit.SECONDS))
         try {
             declared(service, "lastStateAtMs").set(service, 0L)
             send.invoke(service, "WORKING", true, false, false, false, false)
@@ -187,5 +189,26 @@ class SetCompactTelemetryServiceTest {
         } finally { gate.countDown() }
         waitForOutbound()
         assertEquals(listOf(WearSync.PATH_LIVE to "newer-rep"), TelemetryCaptureBridge.sent.toList())
+    }
+
+    @Test
+    fun preparingSetStartSendsLiveStateOnceWhenWristIsNotReady() {
+        TelemetryCaptureBridge.sent.clear()
+        val nextSet = startIntent()
+            .putExtra("command", "SET")
+            .putExtra("setId", "set-2")
+            .putExtra("attemptId", "attempt-2")
+            .putExtra("setIndex", 1)
+            .putExtra("commandRevision", 2L)
+        service.onStartCommand(nextSet, 0, 2)
+        shadowOf(Looper.getMainLooper()).idle()
+        waitForOutbound()
+
+        assertEquals(false, declared(service, "measurementReady").get(service))
+        assertEquals(1, declared(service, "liveStateCount").get(service))
+        assertEquals(
+            listOf(WearSync.PATH_LIVE, WearSync.PATH_STATE),
+            sentPaths().filter { it == WearSync.PATH_LIVE || it == WearSync.PATH_STATE },
+        )
     }
 }
