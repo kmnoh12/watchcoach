@@ -32,6 +32,8 @@ object LocaleFormat {
             "es" -> Locale.forLanguageTag("es-ES")
             "de" -> Locale.GERMANY
             "pt-BR" -> Locale.forLanguageTag("pt-BR")
+            "zh-Hans" -> Locale.SIMPLIFIED_CHINESE
+            "zh-Hant" -> Locale.TRADITIONAL_CHINESE
             else -> context.resources?.configuration?.locales?.takeIf { !it.isEmpty }?.get(0) ?: Locale.getDefault()
         }
     }
@@ -92,6 +94,7 @@ object LocaleFormat {
     fun weekdayShorts(locale: Locale): List<String> = when (locale.language.lowercase(Locale.ROOT)) {
         "ko" -> listOf("월", "화", "수", "목", "금", "토", "일")
         "ja" -> listOf("月", "火", "水", "木", "金", "土", "日")
+        "zh" -> listOf("一", "二", "三", "四", "五", "六", "日")
         else -> DayOfWeek.entries.map { day ->
             day.getDisplayName(TextStyle.SHORT_STANDALONE, locale).removeSuffix(".")
         }
@@ -101,6 +104,7 @@ object LocaleFormat {
     fun calendarWeekdaysSundayFirst(locale: Locale): List<String> = when (locale.language.lowercase(Locale.ROOT)) {
         "ko" -> listOf("일", "월", "화", "수", "목", "금", "토")
         "ja" -> listOf("日", "月", "火", "水", "木", "金", "土")
+        "zh" -> listOf("日", "一", "二", "三", "四", "五", "六")
         else -> listOf(
             DayOfWeek.SUNDAY, DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY,
             DayOfWeek.THURSDAY, DayOfWeek.FRIDAY, DayOfWeek.SATURDAY,
@@ -116,6 +120,7 @@ object LocaleFormat {
     fun formatMonthTitle(ym: YearMonth, locale: Locale): String = when (locale.language.lowercase(Locale.ROOT)) {
         "ko" -> "${ym.year}년 ${ym.monthValue}월"
         "ja" -> "${ym.year}年${ym.monthValue}月"
+        "zh" -> "${ym.year}年${ym.monthValue}月"
         else -> ym.atDay(1).format(DateTimeFormatter.ofPattern("LLLL yyyy", locale))
             .replaceFirstChar { it.titlecase(locale) }
     }
@@ -123,6 +128,7 @@ object LocaleFormat {
     fun formatMonthShort(month: Int, locale: Locale): String = when (locale.language.lowercase(Locale.ROOT)) {
         "ko" -> "${month}월"
         "ja" -> "${month}月"
+        "zh" -> "${month}月"
         else -> LocalDate.of(2026, month.coerceIn(1, 12), 1)
             .format(DateTimeFormatter.ofPattern("MMM", locale))
             .removeSuffix(".")
@@ -135,6 +141,7 @@ object LocaleFormat {
         "de" -> zdt.format(DateTimeFormatter.ofPattern("EEEE, d. MMM yyyy · HH:mm", Locale.GERMANY))
         "es" -> zdt.format(DateTimeFormatter.ofPattern("EEEE, d MMM yyyy · H:mm", Locale.forLanguageTag("es-ES")))
         "pt" -> zdt.format(DateTimeFormatter.ofPattern("EEEE, d 'de' MMM 'de' yyyy · HH:mm", Locale.forLanguageTag("pt-BR")))
+        "zh" -> zdt.format(DateTimeFormatter.ofPattern("yyyy年M月d日 EEEE · H:mm", locale))
         else -> zdt.format(DateTimeFormatter.ofPattern("EEE, MMM d, yyyy · h:mm a", Locale.US))
     }
 
@@ -144,6 +151,7 @@ object LocaleFormat {
         "de" -> zdt.format(DateTimeFormatter.ofPattern("E, d. MMM · HH:mm", Locale.GERMANY))
         "es" -> zdt.format(DateTimeFormatter.ofPattern("E, d MMM · H:mm", Locale.forLanguageTag("es-ES")))
         "pt" -> zdt.format(DateTimeFormatter.ofPattern("E, d MMM · HH:mm", Locale.forLanguageTag("pt-BR")))
+        "zh" -> zdt.format(DateTimeFormatter.ofPattern("M月d日 EEEE · H:mm", locale))
         else -> zdt.format(DateTimeFormatter.ofPattern("EEE, MMM d · h:mm a", Locale.US))
     }
 
@@ -153,6 +161,7 @@ object LocaleFormat {
         "de" -> zdt.format(DateTimeFormatter.ofPattern("E, d. MMM HH:00", Locale.GERMANY))
         "es" -> zdt.format(DateTimeFormatter.ofPattern("E, d MMM H:00", Locale.forLanguageTag("es-ES")))
         "pt" -> zdt.format(DateTimeFormatter.ofPattern("E, d MMM HH:00", Locale.forLanguageTag("pt-BR")))
+        "zh" -> zdt.format(DateTimeFormatter.ofPattern(if (chineseTag(locale) == "zh-Hant") "M月d日(E) H時" else "M月d日(E) H时", locale))
         else -> zdt.format(DateTimeFormatter.ofPattern("EEE, MMM d · h a", Locale.US))
     }
 
@@ -162,11 +171,12 @@ object LocaleFormat {
         "de" -> date.format(DateTimeFormatter.ofPattern("E, d. MMM", Locale.GERMANY))
         "es" -> date.format(DateTimeFormatter.ofPattern("E, d MMM", Locale.forLanguageTag("es-ES")))
         "pt" -> date.format(DateTimeFormatter.ofPattern("E, d MMM", Locale.forLanguageTag("pt-BR")))
+        "zh" -> date.format(DateTimeFormatter.ofPattern("M月d日(E)", locale))
         else -> date.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.US))
     }
 
     fun formatWeekSpan(start: LocalDate, end: LocalDate, locale: Locale): String = when (locale.language.lowercase(Locale.ROOT)) {
-        "ko", "ja" -> "${start.monthValue}.${start.dayOfMonth}–${end.monthValue}.${end.dayOfMonth}"
+        "ko", "ja", "zh" -> "${start.monthValue}.${start.dayOfMonth}–${end.monthValue}.${end.dayOfMonth}"
         else -> "${start.format(DateTimeFormatter.ofPattern("MMM d", locale))}–${end.format(DateTimeFormatter.ofPattern("MMM d", locale))}"
     }
 
@@ -176,6 +186,7 @@ object LocaleFormat {
         "de" -> date.format(DateTimeFormatter.ofPattern("d. MMM", Locale.GERMANY))
         "es" -> date.format(DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("es-ES")))
         "pt" -> date.format(DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("pt-BR")))
+        "zh" -> "${date.monthValue}月${date.dayOfMonth}日"
         else -> date.format(DateTimeFormatter.ofPattern("MMM d", Locale.US))
     }
 

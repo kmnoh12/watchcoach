@@ -7,6 +7,17 @@ import android.os.Build
 import android.os.LocaleList
 import java.util.Locale
 
+/**
+ * "zh-Hant" or "zh-Hans" for a Chinese locale: the script decides when it is given; otherwise Taiwan, Hong Kong and
+ * Macau read Traditional and everyone else (mainland, Singapore, Malaysia, overseas) reads Simplified.
+ */
+internal fun chineseTag(locale: Locale): String = when {
+    locale.script.equals("Hant", ignoreCase = true) -> "zh-Hant"
+    locale.script.equals("Hans", ignoreCase = true) -> "zh-Hans"
+    locale.country.uppercase(Locale.ROOT) in setOf("TW", "HK", "MO") -> "zh-Hant"
+    else -> "zh-Hans"
+}
+
 enum class AppLanguageChoice(val tag: String) {
     SYSTEM(""),
     KO("ko"),
@@ -14,7 +25,9 @@ enum class AppLanguageChoice(val tag: String) {
     JA("ja"),
     ES("es"),
     DE("de"),
-    PT_BR("pt-BR");
+    PT_BR("pt-BR"),
+    ZH_HANS("zh-Hans"),
+    ZH_HANT("zh-Hant");
 
     fun toLocale(): Locale? = when (this) {
         SYSTEM -> null
@@ -24,6 +37,7 @@ enum class AppLanguageChoice(val tag: String) {
         ES -> Locale.forLanguageTag("es")
         DE -> Locale.GERMAN
         PT_BR -> Locale.forLanguageTag("pt-BR")
+        ZH_HANS, ZH_HANT -> Locale.forLanguageTag(tag)
     }
 
     companion object {
@@ -39,6 +53,7 @@ enum class AppLanguageChoice(val tag: String) {
                 "es" -> ES
                 "de" -> DE
                 "pt" -> PT_BR
+                "zh" -> if (chineseTag(Locale.forLanguageTag(clean.replace('_', '-'))) == ZH_HANT.tag) ZH_HANT else ZH_HANS
                 else -> SYSTEM
             }
         }
@@ -113,7 +128,7 @@ object AppLanguage {
         return previous != null
     }
 
-    /** Resolves an explicit choice or system locale list into one of the 6 supported locales (unsupported -> en). */
+    /** Resolves an explicit choice or system locale list into one of the 8 supported locales (unsupported -> en). */
     fun resolveLocale(choice: AppLanguageChoice, systemLocales: List<Locale>): Locale {
         choice.toLocale()?.let { return it }
         for (loc in systemLocales) {
@@ -124,6 +139,7 @@ object AppLanguage {
                 "es" -> return Locale.forLanguageTag("es")
                 "de" -> return Locale.GERMAN
                 "pt" -> return Locale.forLanguageTag("pt-BR")
+                "zh" -> return Locale.forLanguageTag(chineseTag(loc))
             }
         }
         return Locale.ENGLISH
@@ -141,7 +157,7 @@ object AppLanguage {
         return resolveLocale(choice(context), sys)
     }
 
-    /** Canonical BCP-47 tag sent to the watch and 3D viewer: ko, en, ja, es, de, or pt-BR. */
+    /** Canonical BCP-47 tag sent to the watch and 3D viewer: ko, en, ja, es, de, pt-BR, zh-Hans, or zh-Hant. */
     fun effectiveTag(context: Context): String = tagForLocale(effectiveLocale(context))
 
     fun tagForLocale(locale: Locale): String = when (locale.language.lowercase(Locale.ROOT)) {
@@ -150,6 +166,7 @@ object AppLanguage {
         "es" -> "es"
         "de" -> "de"
         "pt" -> "pt-BR"
+        "zh" -> chineseTag(locale)
         else -> "en"
     }
 
@@ -158,6 +175,14 @@ object AppLanguage {
         val selected = runCatching { choice(base) }.getOrDefault(AppLanguageChoice.SYSTEM)
         val systemLocales = base.resources?.configuration?.locales?.let { list -> (0 until list.size()).map { list[it] } }.orEmpty()
         LabText.korean = resolveLocale(selected, systemLocales).language == "ko"
+
+        // A Chinese locale without a script (zh-MY) can be matched to the wrong one by Android, so name the script.
+        val own = base.resources?.configuration?.locales?.takeIf { !it.isEmpty }?.get(0)
+        if (selected == AppLanguageChoice.SYSTEM && own != null && own.language == "zh" && own.script.isEmpty()) {
+            val config = Configuration(base.resources.configuration)
+            config.setLocales(LocaleList(Locale.Builder().setLocale(own).setScript(chineseTag(own).substringAfter('-')).build()))
+            return base.createConfigurationContext(config)
+        }
 
         // Android 13+ applies the app language itself; an override here would pin a service to an older choice.
         if (Build.VERSION.SDK_INT >= 33) return base
@@ -179,5 +204,7 @@ object AppLanguage {
         AppLanguageChoice.ES -> context.getString(R.string.lang_spanish)
         AppLanguageChoice.DE -> context.getString(R.string.lang_german)
         AppLanguageChoice.PT_BR -> context.getString(R.string.lang_portuguese_br)
+        AppLanguageChoice.ZH_HANS -> context.getString(R.string.lang_chinese_simplified)
+        AppLanguageChoice.ZH_HANT -> context.getString(R.string.lang_chinese_traditional)
     }
 }

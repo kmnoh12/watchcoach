@@ -58,6 +58,18 @@
       "context": "Brazilian Portuguese autonym",
       "maxChars": 24
     },
+    "lang_chinese_simplified": {
+      "text": "简体中文",
+      "scope": "phone",
+      "context": "Simplified Chinese autonym",
+      "maxChars": 24
+    },
+    "lang_chinese_traditional": {
+      "text": "繁體中文",
+      "scope": "phone",
+      "context": "Traditional Chinese autonym",
+      "maxChars": 24
+    },
     "filter_all": {
       "text": "전체",
       "scope": "phone",

@@ -25,7 +25,7 @@ class LanguageAndLocaleFormatTest {
     @Test
     fun unsupportedSystemLanguagesResolveToEnglish() {
         assertEquals(Locale.ENGLISH, AppLanguage.resolveLocale(AppLanguageChoice.SYSTEM, listOf(Locale.FRENCH)))
-        assertEquals(Locale.ENGLISH, AppLanguage.resolveLocale(AppLanguageChoice.SYSTEM, listOf(Locale.CHINESE)))
+        assertEquals(Locale.ENGLISH, AppLanguage.resolveLocale(AppLanguageChoice.SYSTEM, listOf(Locale.FRENCH, Locale.ITALIAN)))
         assertEquals(Locale.ENGLISH, AppLanguage.resolveLocale(AppLanguageChoice.SYSTEM, listOf(Locale.forLanguageTag("ar-SA"))))
         assertEquals(Locale.KOREAN, AppLanguage.resolveLocale(AppLanguageChoice.SYSTEM, listOf(Locale.KOREA)))
         assertEquals(Locale.GERMAN, AppLanguage.resolveLocale(AppLanguageChoice.SYSTEM, listOf(Locale.GERMANY)))
@@ -61,7 +61,7 @@ class LanguageAndLocaleFormatTest {
     }
 
     @Test
-    fun datesWeekdaysAndUnitsFormatAcrossAllSixLocales() {
+    fun datesWeekdaysAndUnitsFormatAcrossSupportedLocales() {
         val ym = YearMonth.of(2026, 10)
         assertEquals("2026년 10월", LocaleFormat.formatMonthTitle(ym, Locale.KOREA))
         assertEquals("2026年10月", LocaleFormat.formatMonthTitle(ym, Locale.JAPAN))
@@ -69,7 +69,7 @@ class LanguageAndLocaleFormatTest {
         assertTrue(LocaleFormat.formatMonthTitle(ym, Locale.GERMANY).contains("2026"))
 
         val zdt = ZonedDateTime.of(2026, 10, 15, 18, 30, 0, 0, ZoneId.of("UTC"))
-        for (loc in listOf(Locale.KOREA, Locale.US, Locale.JAPAN, Locale.GERMANY, Locale.forLanguageTag("es-ES"), Locale.forLanguageTag("pt-BR"))) {
+        for (loc in listOf(Locale.KOREA, Locale.US, Locale.JAPAN, Locale.GERMANY, Locale.forLanguageTag("es-ES"), Locale.forLanguageTag("pt-BR"), Locale.SIMPLIFIED_CHINESE, Locale.TRADITIONAL_CHINESE)) {
             assertEquals(7, LocaleFormat.weekdayShorts(loc).size)
             assertEquals(7, LocaleFormat.calendarWeekdaysSundayFirst(loc).size)
             assertTrue(LocaleFormat.formatFullDateTime(zdt, loc).isNotBlank())
@@ -104,5 +104,31 @@ class LanguageAndLocaleFormatTest {
         assertEquals(AppLanguageChoice.DE, AppLanguage.choice(ctx))
         assertEquals("de", AppLanguage.effectiveTag(ctx))
         assertTrue(AppLanguage.choose(ctx, AppLanguageChoice.SYSTEM))
+    }
+
+    @Test
+    fun chineseRegionsResolveToSimplifiedOrTraditional() {
+        val app = RuntimeEnvironment.getApplication()
+        val expected = mapOf(
+            "zh" to "zh-Hans", "zh-CN" to "zh-Hans", "zh-SG" to "zh-Hans", "zh-MY" to "zh-Hans", "zh-US" to "zh-Hans",
+            "zh-TW" to "zh-Hant", "zh-HK" to "zh-Hant", "zh-MO" to "zh-Hant",
+            "zh-Hans-HK" to "zh-Hans", "zh-Hant-CN" to "zh-Hant",
+        )
+        for ((tag, want) in expected) {
+            val locale = Locale.forLanguageTag(tag)
+            assertEquals(tag, want, AppLanguage.tagForLocale(AppLanguage.resolveLocale(AppLanguageChoice.SYSTEM, listOf(locale))))
+            // The text an activity actually shows on a phone set to this language.
+            val config = android.content.res.Configuration(app.resources.configuration).apply { setLocales(android.os.LocaleList(locale)) }
+            val context = AppLanguage.wrap(app.createConfigurationContext(config))
+            assertEquals(tag, want, context.getString(R.string.i18n_active_lang))
+            assertEquals(tag, if (want == "zh-Hant") "繁體中文" else "简体中文",
+                context.getString(if (want == "zh-Hant") R.string.lang_chinese_traditional else R.string.lang_chinese_simplified))
+        }
+        assertEquals(AppLanguageChoice.ZH_HANT, AppLanguageChoice.fromTag("zh-HK"))
+        assertEquals(AppLanguageChoice.ZH_HANS, AppLanguageChoice.fromTag("zh-SG"))
+        assertEquals(AppLanguageChoice.ZH_HANT, AppLanguageChoice.fromTag("zh-Hant-TW"))
+        assertEquals("zh-Hans", AppLanguage.tagForLocale(AppLanguageChoice.ZH_HANS.toLocale()!!))
+        assertEquals("zh-Hant", AppLanguage.tagForLocale(AppLanguageChoice.ZH_HANT.toLocale()!!))
+        assertEquals("2026年10月", LocaleFormat.formatMonthTitle(YearMonth.of(2026, 10), Locale.TRADITIONAL_CHINESE))
     }
 }

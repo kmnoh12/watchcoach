@@ -15,6 +15,9 @@ object ExerciseSearch {
         "サイドレイズ" to "ラテラルレイズ", "ラテラルレイズ" to "サイドレイズ",
         "Latziehen" to "Latzug", "Voador" to "Peck Deck", "Pec Deck" to "Peck Deck",
         "Smith" to "Multipower", "tumbado" to "acostado", "gemelos" to "pantorrillas",
+        "绳索" to "龙门架", "绳索" to "拉索", "反向飞鸟" to "反向蝴蝶机", "俯卧撑" to "掌上压", "腿举" to "倒蹬",
+        "纜繩" to "滑輪", "纜繩" to "繩索", "伏地挺身" to "掌上壓", "硬舉" to "硬拉", "腿推" to "腿舉",
+        "史密斯" to "史密夫", "健腹轮" to "滚轮", "健腹輪" to "滾輪",
     )
     private val combining = Regex("[\\p{Mn}&&[^\u3099\u309A]]")
 

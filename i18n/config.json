@@ -7,7 +7,9 @@
     "ja",
     "es",
     "de",
-    "pt-BR"
+    "pt-BR",
+    "zh-Hans",
+    "zh-Hant"
   ],
   "allTargetLanguages": [
     "ko",
@@ -15,7 +17,9 @@
     "ja",
     "es",
     "de",
-    "pt-BR"
+    "pt-BR",
+    "zh-Hans",
+    "zh-Hant"
   ],
   "qualifiers": {
     "ko": [
@@ -36,6 +40,12 @@
     "pt-BR": [
       "values-b+pt+BR",
       "values-pt"
+    ],
+    "zh-Hans": [
+      "values-b+zh+Hans"
+    ],
+    "zh-Hant": [
+      "values-b+zh+Hant"
     ]
   },
   "pluralForms": {
@@ -59,6 +69,12 @@
     ],
     "pt-BR": [
       "one",
+      "other"
+    ],
+    "zh-Hans": [
+      "other"
+    ],
+    "zh-Hant": [
       "other"
     ]
   },

@@ -18,7 +18,9 @@ class CountTextTest {
             "es-rES" to listOf("0 entrenos", "1 entreno", "2 entrenos"),
             "ja-rJP" to listOf("0回", "1回", "2回"),
             "ko-rKR" to listOf("0회", "1회", "2회"),
-            "zh-rCN" to listOf("0 workouts", "1 workout", "2 workouts")
+            "fr-rFR" to listOf("0 workouts", "1 workout", "2 workouts"),
+            "zh-rCN" to listOf("0次", "1次", "2次"),
+            "zh-rTW" to listOf("0次", "1次", "2次")
         )
         val sets = mapOf(
             "en-rUS" to listOf("0 sets", "1 set", "2 sets"),
@@ -27,7 +29,9 @@ class CountTextTest {
             "es-rES" to listOf("0 series", "1 serie", "2 series"),
             "ja-rJP" to listOf("0セット", "1セット", "2セット"),
             "ko-rKR" to listOf("0세트", "1세트", "2세트"),
-            "zh-rCN" to listOf("0 sets", "1 set", "2 sets")
+            "fr-rFR" to listOf("0 sets", "1 set", "2 sets"),
+            "zh-rCN" to listOf("0组", "1组", "2组"),
+            "zh-rTW" to listOf("0組", "1組", "2組")
         )
         val reps = mapOf(
             "en-rUS" to listOf("0 reps", "1 rep", "2 reps"),
@@ -36,7 +40,9 @@ class CountTextTest {
             "es-rES" to listOf("0 reps", "1 rep", "2 reps"),
             "ja-rJP" to listOf("0回", "1回", "2回"),
             "ko-rKR" to listOf("0회", "1회", "2회"),
-            "zh-rCN" to listOf("0 reps", "1 rep", "2 reps")
+            "fr-rFR" to listOf("0 reps", "1 rep", "2 reps"),
+            "zh-rCN" to listOf("0次", "1次", "2次"),
+            "zh-rTW" to listOf("0次", "1次", "2次")
         )
         for ((qualifier, labels) in expected) {
             RuntimeEnvironment.setQualifiers(qualifier)

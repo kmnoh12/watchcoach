@@ -57,7 +57,9 @@ object WatchLanguage {
         }
         watchDecimalComma = target.language in setOf("de", "es", "pt")
         val current = base.resources?.configuration?.locales?.takeIf { !it.isEmpty }?.get(0)
-        if (current != null && normalizeSupported(current.toLanguageTag()) == normalizeSupported(target.toLanguageTag())) {
+        // A Chinese locale without a script (zh-MY) can be matched to the wrong one by Android, so it is replaced.
+        if (current != null && !(current.language == "zh" && current.script.isEmpty()) &&
+            normalizeSupported(current.toLanguageTag()) == normalizeSupported(target.toLanguageTag())) {
             return base
         }
         val config = Configuration(base.resources.configuration)
@@ -75,8 +77,17 @@ object WatchLanguage {
             "es" -> "es"
             "de" -> "de"
             "pt" -> "pt-BR"
+            "zh" -> chineseTag(Locale.forLanguageTag(clean.replace('_', '-')))
             else -> null
         }
+    }
+
+    /** Same rule as the phone: script first, then Taiwan, Hong Kong and Macau read Traditional. */
+    private fun chineseTag(locale: Locale): String = when {
+        locale.script.equals("Hant", ignoreCase = true) -> "zh-Hant"
+        locale.script.equals("Hans", ignoreCase = true) -> "zh-Hans"
+        locale.country.uppercase(Locale.ROOT) in setOf("TW", "HK", "MO") -> "zh-Hant"
+        else -> "zh-Hans"
     }
 
     private fun localeForTag(tag: String): Locale = when (tag) {
@@ -85,6 +96,7 @@ object WatchLanguage {
         "es" -> Locale.forLanguageTag("es")
         "de" -> Locale.GERMAN
         "pt-BR" -> Locale.forLanguageTag("pt-BR")
+        "zh-Hans", "zh-Hant" -> Locale.forLanguageTag(tag)
         else -> Locale.ENGLISH
     }
 }

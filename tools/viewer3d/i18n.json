@@ -34,5 +34,17 @@
     "stats_body_title": "Estatísticas musculares · WatchCoach",
     "viewer_load_error": "Não foi possível carregar o movimento",
     "viewer_title": "Visualizador de aparelhos WatchCoach"
+  },
+  "zh-Hans": {
+    "stats_body_mismatch": "人体模型不匹配 · ",
+    "stats_body_title": "WatchCoach 身体统计",
+    "viewer_load_error": "动作演示加载失败",
+    "viewer_title": "WatchCoach 器械查看器"
+  },
+  "zh-Hant": {
+    "stats_body_mismatch": "人體模型不匹配 · ",
+    "stats_body_title": "WatchCoach 身體統計",
+    "viewer_load_error": "動作演示載入失敗",
+    "viewer_title": "WatchCoach 器械查看器"
   }
 }

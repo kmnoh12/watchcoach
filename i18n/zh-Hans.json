@@ -1,0 +1,4910 @@
+{
+ "meta": {
+  "lang": "zh-Hans",
+  "version": 1
+ },
+ "strings": {
+  "app_name": {
+   "text": "WatchCoach",
+   "srcHash": "338c3bdf"
+  },
+  "lang_setting_title": {
+   "text": "语言",
+   "srcHash": "d870406c"
+  },
+  "lang_system": {
+   "text": "手机设置",
+   "srcHash": "69056a25"
+  },
+  "lang_korean": {
+   "text": "한국어",
+   "srcHash": "ea325228"
+  },
+  "lang_english": {
+   "text": "English",
+   "srcHash": "ba118bf7"
+  },
+  "lang_japanese": {
+   "text": "日本語",
+   "srcHash": "77710aed"
+  },
+  "lang_spanish": {
+   "text": "Español",
+   "srcHash": "94b382b6"
+  },
+  "lang_german": {
+   "text": "Deutsch",
+   "srcHash": "801cfe0f"
+  },
+  "lang_portuguese_br": {
+   "text": "Português (Brasil)",
+   "srcHash": "25c0623b"
+  },
+  "lang_chinese_simplified": {
+   "text": "简体中文",
+   "srcHash": "9937e365"
+  },
+  "lang_chinese_traditional": {
+   "text": "繁體中文",
+   "srcHash": "1c95ab9b"
+  },
+  "filter_all": {
+   "text": "全部",
+   "srcHash": "a4b69faf"
+  },
+  "body_chest": {
+   "text": "胸",
+   "srcHash": "1bfa2a79"
+  },
+  "body_back": {
+   "text": "背",
+   "srcHash": "ad8c9dea"
+  },
+  "body_shoulders": {
+   "text": "肩",
+   "srcHash": "7881b57e"
+  },
+  "body_triceps": {
+   "text": "三头",
+   "srcHash": "c7d7534f"
+  },
+  "body_biceps": {
+   "text": "二头",
+   "srcHash": "0d5bb31e"
+  },
+  "body_legs": {
+   "text": "腿",
+   "srcHash": "781bd7f0"
+  },
+  "body_core": {
+   "text": "核心",
+   "srcHash": "1c8fd4ae"
+  },
+  "body_forearms": {
+   "text": "小臂",
+   "srcHash": "9f5fc247"
+  },
+  "body_full_body": {
+   "text": "全身",
+   "srcHash": "469e80d8"
+  },
+  "body_arms": {
+   "text": "手臂",
+   "srcHash": "aab1afda"
+  },
+  "equip_bodyweight": {
+   "text": "自重",
+   "srcHash": "97c47891"
+  },
+  "equip_dumbbell": {
+   "text": "哑铃",
+   "srcHash": "aa7b052e"
+  },
+  "equip_barbell": {
+   "text": "杠铃",
+   "srcHash": "53bf2a47"
+  },
+  "equip_machine": {
+   "text": "器械",
+   "srcHash": "e01e39b1"
+  },
+  "equip_cable": {
+   "text": "绳索",
+   "srcHash": "7a864661"
+  },
+  "equip_pin_machine": {
+   "text": "插片器械",
+   "srcHash": "c6ae8f53"
+  },
+  "equip_other": {
+   "text": "其他",
+   "srcHash": "2991f61c"
+  },
+  "muscle_chest": {
+   "text": "胸",
+   "srcHash": "1bfa2a79"
+  },
+  "muscle_lats": {
+   "text": "背阔肌",
+   "srcHash": "6ecc0cda"
+  },
+  "muscle_teres_major": {
+   "text": "大圆肌",
+   "srcHash": "474c7189"
+  },
+  "muscle_middle_traps": {
+   "text": "中斜方肌",
+   "srcHash": "4302dc51"
+  },
+  "muscle_upper_traps": {
+   "text": "上斜方肌",
+   "srcHash": "b5a23fcd"
+  },
+  "muscle_traps": {
+   "text": "斜方肌",
+   "srcHash": "d7023869"
+  },
+  "muscle_erectors": {
+   "text": "竖脊肌",
+   "srcHash": "152ba282"
+  },
+  "muscle_front_delts": {
+   "text": "前束",
+   "srcHash": "9479e7b9"
+  },
+  "muscle_side_delts": {
+   "text": "中束",
+   "srcHash": "ac3af375"
+  },
+  "muscle_rear_delts": {
+   "text": "后束",
+   "srcHash": "69c2ef7a"
+  },
+  "muscle_shoulders": {
+   "text": "肩",
+   "srcHash": "7881b57e"
+  },
+  "muscle_biceps": {
+   "text": "肱二头肌",
+   "srcHash": "0d5bb31e"
+  },
+  "muscle_triceps": {
+   "text": "肱三头肌",
+   "srcHash": "c7d7534f"
+  },
+  "muscle_forearms": {
+   "text": "小臂",
+   "srcHash": "9f5fc247"
+  },
+  "muscle_core": {
+   "text": "核心",
+   "srcHash": "1c8fd4ae"
+  },
+  "muscle_obliques": {
+   "text": "腹斜肌",
+   "srcHash": "d75c1208"
+  },
+  "muscle_quads": {
+   "text": "股四头肌",
+   "srcHash": "7dfbdf9d"
+  },
+  "muscle_hamstrings": {
+   "text": "腘绳肌",
+   "srcHash": "f52a5e23"
+  },
+  "muscle_glutes": {
+   "text": "臀肌",
+   "srcHash": "0b4e3c93"
+  },
+  "muscle_adductors": {
+   "text": "内收肌",
+   "srcHash": "13798ad3"
+  },
+  "muscle_calves": {
+   "text": "小腿",
+   "srcHash": "36e89c66"
+  },
+  "muscle_back": {
+   "text": "背",
+   "srcHash": "ad8c9dea"
+  },
+  "muscle_legs": {
+   "text": "腿",
+   "srcHash": "781bd7f0"
+  },
+  "muscle_full_body": {
+   "text": "全身",
+   "srcHash": "469e80d8"
+  },
+  "muscle_arms": {
+   "text": "手臂",
+   "srcHash": "aab1afda"
+  },
+  "grip_normal": {
+   "text": "常规",
+   "srcHash": "1dfa77ae"
+  },
+  "grip_overhand": {
+   "text": "正握",
+   "srcHash": "a3a2b3a4"
+  },
+  "grip_underhand": {
+   "text": "反握",
+   "srcHash": "131c6b61"
+  },
+  "grip_neutral": {
+   "text": "对握",
+   "srcHash": "31ac9a79"
+  },
+  "grip_wide": {
+   "text": "宽握",
+   "srcHash": "5839fad8"
+  },
+  "grip_close": {
+   "text": "窄握",
+   "srcHash": "42822ebf"
+  },
+  "grip_alternate": {
+   "text": "正反握",
+   "srcHash": "3d640a00"
+  },
+  "set_type_normal": {
+   "text": "正式组",
+   "srcHash": "51298979"
+  },
+  "set_type_warmup": {
+   "text": "热身组",
+   "srcHash": "493a1921"
+  },
+  "set_type_super": {
+   "text": "超级组",
+   "srcHash": "5f344ae3"
+  },
+  "set_type_drop": {
+   "text": "递减组",
+   "srcHash": "37550b4f"
+  },
+  "set_type_failure": {
+   "text": "力竭组",
+   "srcHash": "2743911f"
+  },
+  "set_type_assisted": {
+   "text": "辅助组",
+   "srcHash": "931b1921"
+  },
+  "viewer_title": {
+   "text": "WatchCoach 器械查看器",
+   "srcHash": "d5547488"
+  },
+  "viewer_load_error": {
+   "text": "动作演示加载失败",
+   "srcHash": "22e2eb05"
+  },
+  "stats_body_title": {
+   "text": "WatchCoach 身体统计",
+   "srcHash": "bf955898"
+  },
+  "stats_body_mismatch": {
+   "text": "人体模型不匹配 · ",
+   "srcHash": "70566a28"
+  },
+  "lib_group_goblet_squat": {
+   "text": "高脚杯深蹲",
+   "srcHash": "31362471"
+  },
+  "lib_group_others": {
+   "text": "其他动作",
+   "srcHash": "6eb26e22"
+  },
+  "lib_group_glute_kickback": {
+   "text": "臀部后踢",
+   "srcHash": "e420497b"
+  },
+  "lib_group_misc": {
+   "text": "其他",
+   "srcHash": "2991f61c"
+  },
+  "lib_group_dumbbell_row": {
+   "text": "哑铃划船",
+   "srcHash": "faa6465d"
+  },
+  "lib_group_dumbbell_bench_press": {
+   "text": "哑铃卧推",
+   "srcHash": "bd789444"
+  },
+  "lib_group_dumbbell_shoulder_press": {
+   "text": "哑铃推肩",
+   "srcHash": "be536547"
+  },
+  "lib_group_dumbbell_curl": {
+   "text": "哑铃弯举",
+   "srcHash": "e8c28e2f"
+  },
+  "lib_group_deadlift": {
+   "text": "硬拉",
+   "srcHash": "b17cf0cc"
+  },
+  "lib_group_drag_curl": {
+   "text": "拖拽弯举",
+   "srcHash": "15c72a94"
+  },
+  "lib_group_dips": {
+   "text": "臂屈伸",
+   "srcHash": "0a40e754"
+  },
+  "lib_group_landmine_press": {
+   "text": "地雷管推举",
+   "srcHash": "85ac7b3a"
+  },
+  "lib_group_lat_pulldown": {
+   "text": "高位下拉",
+   "srcHash": "e5a41de9"
+  },
+  "lib_group_lunge_step_up": {
+   "text": "箭步蹲·登阶",
+   "srcHash": "52974de5"
+  },
+  "lib_group_leg_curl": {
+   "text": "腿弯举",
+   "srcHash": "4610c637"
+  },
+  "lib_group_leg_curl_extension": {
+   "text": "腿弯举·腿屈伸",
+   "srcHash": "6637a4d7"
+  },
+  "lib_group_leg_press": {
+   "text": "腿举",
+   "srcHash": "9727a033"
+  },
+  "lib_group_leg_raise": {
+   "text": "举腿",
+   "srcHash": "feb40e63"
+  },
+  "lib_group_lateral_raise": {
+   "text": "侧平举",
+   "srcHash": "efa17e32"
+  },
+  "lib_group_romanian_deadlift": {
+   "text": "罗马尼亚硬拉",
+   "srcHash": "7b25fbe8"
+  },
+  "lib_group_reverse_fly": {
+   "text": "反向飞鸟",
+   "srcHash": "9c674253"
+  },
+  "lib_group_machine_bench_press": {
+   "text": "器械卧推",
+   "srcHash": "63440e09"
+  },
+  "lib_group_machine_shoulder_press": {
+   "text": "器械推肩",
+   "srcHash": "ea61b303"
+  },
+  "lib_group_machine_squat": {
+   "text": "器械深蹲",
+   "srcHash": "01d0299d"
+  },
+  "lib_group_machine_seated_row": {
+   "text": "器械坐姿划船",
+   "srcHash": "0037c95b"
+  },
+  "lib_group_machine_pulldown": {
+   "text": "器械下拉",
+   "srcHash": "e24ea9ef"
+  },
+  "lib_group_machine_front_pulldown": {
+   "text": "器械正面下拉",
+   "srcHash": "bfdf1747"
+  },
+  "lib_group_machine_high_row": {
+   "text": "器械高位划船",
+   "srcHash": "44c0660d"
+  },
+  "lib_group_core_flexion": {
+   "text": "躯干屈曲",
+   "srcHash": "14e307df"
+  },
+  "lib_group_barbell_row": {
+   "text": "杠铃划船",
+   "srcHash": "38cbfeed"
+  },
+  "lib_group_barbell_bench_press": {
+   "text": "杠铃卧推",
+   "srcHash": "14a0eb03"
+  },
+  "lib_group_barbell_squat_variations": {
+   "text": "杠铃深蹲变式",
+   "srcHash": "be505a9e"
+  },
+  "lib_group_barbell_overhead_press": {
+   "text": "杠铃过顶推举",
+   "srcHash": "f91911c7"
+  },
+  "lib_group_barbell_ez_curl": {
+   "text": "杠铃·曲杆弯举",
+   "srcHash": "6fa230a6"
+  },
+  "lib_group_barbell_bodyweight_row": {
+   "text": "杠铃·自重划船",
+   "srcHash": "e7e5610e"
+  },
+  "lib_group_side_raise": {
+   "text": "侧平举",
+   "srcHash": "2b2ceca6"
+  },
+  "lib_group_vertical_pull": {
+   "text": "垂直拉",
+   "srcHash": "e9c5d987"
+  },
+  "lib_group_horizontal_pull": {
+   "text": "水平拉",
+   "srcHash": "1db6f66a"
+  },
+  "lib_group_shrug": {
+   "text": "耸肩",
+   "srcHash": "3ff86583"
+  },
+  "lib_group_smith_bench_press": {
+   "text": "史密斯卧推",
+   "srcHash": "308bd23a"
+  },
+  "lib_group_skullcrusher": {
+   "text": "仰卧臂屈伸",
+   "srcHash": "231d84cf"
+  },
+  "lib_group_skullcrusher_extension": {
+   "text": "仰卧臂屈伸·臂屈伸",
+   "srcHash": "2d23f729"
+  },
+  "lib_group_squat": {
+   "text": "深蹲",
+   "srcHash": "9286d7f6"
+  },
+  "lib_group_split_lateral_squat": {
+   "text": "分腿蹲·侧向深蹲",
+   "srcHash": "b30f51c4"
+  },
+  "lib_group_sit_up": {
+   "text": "仰卧起坐",
+   "srcHash": "38929b78"
+  },
+  "lib_group_upright_row": {
+   "text": "直立划船",
+   "srcHash": "ee9d721e"
+  },
+  "lib_group_overhead_extension": {
+   "text": "过顶臂屈伸",
+   "srcHash": "997373a9"
+  },
+  "lib_group_external_rotation": {
+   "text": "肩外旋",
+   "srcHash": "03d0bc07"
+  },
+  "lib_group_one_arm_row": {
+   "text": "单臂划船",
+   "srcHash": "92bc7a4b"
+  },
+  "lib_group_extension": {
+   "text": "臂屈伸",
+   "srcHash": "072e68b7"
+  },
+  "lib_group_incline_curl": {
+   "text": "上斜弯举",
+   "srcHash": "65243f12"
+  },
+  "lib_group_full_body_moves": {
+   "text": "全身动作",
+   "srcHash": "3d55a28f"
+  },
+  "lib_group_forearm_moves": {
+   "text": "小臂动作",
+   "srcHash": "fd1dc870"
+  },
+  "lib_group_chest_press": {
+   "text": "推胸",
+   "srcHash": "42ef7fa0"
+  },
+  "lib_group_calf": {
+   "text": "小腿",
+   "srcHash": "1bd8bfba"
+  },
+  "lib_group_calf_raise": {
+   "text": "提踵",
+   "srcHash": "d5894a6f"
+  },
+  "lib_group_curl": {
+   "text": "弯举",
+   "srcHash": "ca0c3286"
+  },
+  "lib_group_cable_row": {
+   "text": "绳索划船",
+   "srcHash": "ec20b0f3"
+  },
+  "lib_group_cable_curl": {
+   "text": "绳索弯举",
+   "srcHash": "fcf36120"
+  },
+  "lib_group_core_stability": {
+   "text": "核心稳定",
+   "srcHash": "cd77080a"
+  },
+  "lib_group_core_rotation": {
+   "text": "核心旋转",
+   "srcHash": "6abb604d"
+  },
+  "lib_group_crunch_sit_up": {
+   "text": "卷腹·仰卧起坐",
+   "srcHash": "d5fa9aaa"
+  },
+  "lib_group_close_grip_press": {
+   "text": "窄距推举",
+   "srcHash": "270092cb"
+  },
+  "lib_group_clean_snatch": {
+   "text": "高翻·抓举",
+   "srcHash": "733d2b16"
+  },
+  "lib_group_clean_snatch_swing": {
+   "text": "高翻·抓举·摆荡",
+   "srcHash": "4a3ee8db"
+  },
+  "lib_group_kickback": {
+   "text": "后踢·臂后伸",
+   "srcHash": "213bcd5b"
+  },
+  "lib_group_torso_rotation": {
+   "text": "躯干旋转",
+   "srcHash": "33e74169"
+  },
+  "lib_group_triceps_pushdown": {
+   "text": "绳索下压",
+   "srcHash": "4b7dd929"
+  },
+  "lib_group_tbar_row": {
+   "text": "T杠划船",
+   "srcHash": "8b97ba8b"
+  },
+  "lib_group_pushdown": {
+   "text": "下压",
+   "srcHash": "9cbe31c2"
+  },
+  "lib_group_push_up": {
+   "text": "俯卧撑",
+   "srcHash": "c5414781"
+  },
+  "lib_group_pull_up": {
+   "text": "引体向上",
+   "srcHash": "4deccd36"
+  },
+  "lib_group_pullover": {
+   "text": "仰卧上拉",
+   "srcHash": "6180698d"
+  },
+  "lib_group_press": {
+   "text": "推举",
+   "srcHash": "e33b1c76"
+  },
+  "lib_group_front_raise": {
+   "text": "前平举",
+   "srcHash": "0de94ede"
+  },
+  "lib_group_preacher_curl": {
+   "text": "牧师凳弯举",
+   "srcHash": "2e5cff0d"
+  },
+  "lib_group_fly": {
+   "text": "飞鸟",
+   "srcHash": "25d915b8"
+  },
+  "lib_group_plank_hold": {
+   "text": "平板支撑·静力",
+   "srcHash": "519856c4"
+  },
+  "lib_group_back_extension": {
+   "text": "腰背伸展",
+   "srcHash": "da3acd9e"
+  },
+  "lib_group_back_hinge": {
+   "text": "下背·髋铰链",
+   "srcHash": "0ffa4e06"
+  },
+  "lib_group_rotation": {
+   "text": "旋转",
+   "srcHash": "96bc6266"
+  },
+  "lib_group_rear_delt": {
+   "text": "后束",
+   "srcHash": "b9ceeda5"
+  },
+  "lib_group_hinge": {
+   "text": "髋铰链",
+   "srcHash": "06765fd2"
+  },
+  "lib_group_hinge_swing": {
+   "text": "髋铰链·摆荡",
+   "srcHash": "d60c0fd7"
+  },
+  "lib_group_hip": {
+   "text": "臀部",
+   "srcHash": "ccfb21da"
+  },
+  "lib_group_hip_moves": {
+   "text": "臀部动作",
+   "srcHash": "a52fb26f"
+  },
+  "watch_idle": {
+   "text": "等待开始训练",
+   "srcHash": "3f504321"
+  },
+  "watch_reselect_routine": {
+   "text": "请在手机上重新选择训练计划",
+   "srcHash": "69e09922"
+  },
+  "watch_check_active_on_phone": {
+   "text": "请在手机上查看进行中的训练",
+   "srcHash": "ae854fa1"
+  },
+  "watch_requested_set_changed": {
+   "text": "请求的组已变更",
+   "srcHash": "48314f5c"
+  },
+  "watch_state_unavailable": {
+   "text": "无法获取手表状态\n请在手机上查看训练\n点按重试",
+   "srcHash": "04320070"
+  },
+  "watch_reps": {
+   "text": "次数",
+   "srcHash": "58d5faf4"
+  },
+  "watch_weight_with_unit": {
+   "text": "重量 (%1$s)",
+   "srcHash": "2512c9a6"
+  },
+  "watch_cancel": {
+   "text": "取消",
+   "srcHash": "be876433"
+  },
+  "watch_apply": {
+   "text": "应用",
+   "srcHash": "6a1c963d"
+  },
+  "watch_record": {
+   "text": "记录",
+   "srcHash": "6e8b375a"
+  },
+  "watch_step_10s": {
+   "text": "10秒",
+   "srcHash": "9fe307a6"
+  },
+  "watch_paused": {
+   "text": "已暂停",
+   "srcHash": "4f51c0c8"
+  },
+  "watch_set_number": {
+   "text": "第%1$d组",
+   "srcHash": "c6f3b535"
+  },
+  "watch_manual_entry": {
+   "text": "手动记录",
+   "srcHash": "3f21f799"
+  },
+  "watch_auto_count": {
+   "text": "自动计数",
+   "srcHash": "e7ba9eae"
+  },
+  "watch_target_reps_slash": {
+   "text": "/ %1$d次",
+   "srcHash": "b89226dc"
+  },
+  "watch_over_target": {
+   "text": "超过目标",
+   "srcHash": "b26ff877"
+  },
+  "watch_swipe_up_reps": {
+   "text": "上滑 · 记录次数",
+   "srcHash": "6a8bff37"
+  },
+  "watch_ready": {
+   "text": "准备",
+   "srcHash": "9ce364fc"
+  },
+  "watch_check_wrist_tap_start": {
+   "text": "确认手腕朝向 · 点按开始",
+   "srcHash": "437230d3"
+  },
+  "watch_hold_wrist_still": {
+   "text": "手腕请保持静止",
+   "srcHash": "d8a3e308"
+  },
+  "watch_prepare_next_set": {
+   "text": "请准备下一组",
+   "srcHash": "7d6165e3"
+  },
+  "watch_rest_paused": {
+   "text": "休息 · 已暂停",
+   "srcHash": "37671d29"
+  },
+  "watch_one_side_done": {
+   "text": "单侧完成",
+   "srcHash": "6f405a7d"
+  },
+  "watch_other_leg": {
+   "text": "换另一条腿",
+   "srcHash": "9b0c0f82"
+  },
+  "watch_other_hand": {
+   "text": "换另一只手",
+   "srcHash": "607dd4e3"
+  },
+  "watch_choose_or_rest_2m": {
+   "text": "请选择 · 2分钟后休息",
+   "srcHash": "f582e799"
+  },
+  "watch_choose_on_phone": {
+   "text": "在手机上选择",
+   "srcHash": "5ba5dc0a"
+  },
+  "watch_rest": {
+   "text": "休息",
+   "srcHash": "5c75df71"
+  },
+  "watch_other_side_manual": {
+   "text": "%1$s · 手动记录",
+   "srcHash": "472376db"
+  },
+  "watch_enter_reps_on_phone": {
+   "text": "请在手机上记录次数",
+   "srcHash": "76e2d3d4"
+  },
+  "watch_skip_other_side": {
+   "text": "跳过%1$s",
+   "srcHash": "5e61e1d4"
+  },
+  "watch_done": {
+   "text": "完成",
+   "srcHash": "727333ab"
+  },
+  "watch_skip": {
+   "text": "跳过",
+   "srcHash": "b6962f6d"
+  },
+  "watch_side_first": {
+   "text": "手表侧先做",
+   "srcHash": "3a9230b2"
+  },
+  "watch_pause": {
+   "text": "暂停",
+   "srcHash": "7a39039c"
+  },
+  "watch_resume": {
+   "text": "继续",
+   "srcHash": "23a9f022"
+  },
+  "watch_long_press_resume": {
+   "text": "长按继续",
+   "srcHash": "96293672"
+  },
+  "watch_resume_on_phone": {
+   "text": "也可在手机上继续",
+   "srcHash": "cad516f7"
+  },
+  "watch_workout_complete": {
+   "text": "训练完成",
+   "srcHash": "00e27010"
+  },
+  "watch_well_done": {
+   "text": "辛苦了",
+   "srcHash": "02a46c3c"
+  },
+  "watch_check_records": {
+   "text": "查看记录",
+   "srcHash": "4516583c"
+  },
+  "watch_this_week": {
+   "text": "本周训练",
+   "srcHash": "2c147e48"
+  },
+  "watch_recent_workout": {
+   "text": "最近 · %1$s\n%2$s",
+   "srcHash": "57f82223"
+  },
+  "watch_no_recent": {
+   "text": "暂无最近记录",
+   "srcHash": "6b895796"
+  },
+  "watch_check_on_phone": {
+   "text": "请在手机上\n查看记录",
+   "srcHash": "d0abed77"
+  },
+  "watch_capture_recovery": {
+   "text": "需要恢复传感器数据",
+   "srcHash": "3b021028"
+  },
+  "watch_sending_to_phone": {
+   "text": "正在发送到手机",
+   "srcHash": "4e64c5e4"
+  },
+  "watch_check_phone_watch_reps": {
+   "text": "请核对手机和手表的次数",
+   "srcHash": "1695be14"
+  },
+  "watch_disconnected_saved": {
+   "text": "手机已断开 · 数据已保存",
+   "srcHash": "7995cae6"
+  },
+  "watch_continue_update": {
+   "text": "继续手机请求的更新",
+   "srcHash": "ada6f1c5"
+  },
+  "watch_calib_compare": {
+   "text": "校准对比 · %1$d次",
+   "srcHash": "d140dada"
+  },
+  "watch_rest_time": {
+   "text": "休息 %1$s",
+   "srcHash": "27dd5330"
+  },
+  "watch_just_finished_set": {
+   "text": "刚做完第%1$d组",
+   "srcHash": "508dded9"
+  },
+  "watch_just_finished_set_generic": {
+   "text": "刚做完的组",
+   "srcHash": "9aaa30ff"
+  },
+  "watch_next_set": {
+   "text": "下一组：第%1$d组",
+   "srcHash": "7df9e3c2"
+  },
+  "watch_check_reps": {
+   "text": "确认次数",
+   "srcHash": "56706334"
+  },
+  "watch_check_set_on_phone": {
+   "text": "请在手机上确认本组",
+   "srcHash": "91255c1d"
+  },
+  "watch_edit_record": {
+   "text": "修改记录",
+   "srcHash": "2a0a68eb"
+  },
+  "watch_enter_reps": {
+   "text": "输入次数",
+   "srcHash": "83726eb7"
+  },
+  "watch_finish_set_with_reps": {
+   "text": "以%1$d次完成本组",
+   "srcHash": "8b593693"
+  },
+  "watch_requesting_phone": {
+   "text": "正在向手机请求",
+   "srcHash": "7caa7e50"
+  },
+  "watch_check_phone_prompt": {
+   "text": "请在手机上确认",
+   "srcHash": "43ce22b2"
+  },
+  "watch_check_link_retry": {
+   "text": "请检查连接后再点一次",
+   "srcHash": "595e863b"
+  },
+  "watch_set_changed_check": {
+   "text": "组已变更，请确认当前组",
+   "srcHash": "7c25e50d"
+  },
+  "watch_manual_dialog_title": {
+   "text": "第%1$d组 · 目标%2$d次",
+   "srcHash": "4e09d66a"
+  },
+  "watch_enter_actual_reps": {
+   "text": "请输入实际次数",
+   "srcHash": "65d17839"
+  },
+  "watch_conflict_title": {
+   "text": "记录哪个次数？",
+   "srcHash": "82109f31"
+  },
+  "watch_conflict_keep_phone": {
+   "text": "保留手机的%1$s次",
+   "srcHash": "2ce93866"
+  },
+  "watch_conflict_use_watch": {
+   "text": "采用手表的%1$d次",
+   "srcHash": "b1d5fe75"
+  },
+  "watch_conflict_edit": {
+   "text": "手动修改",
+   "srcHash": "ab91122d"
+  },
+  "watch_jog_rest_10s_desc": {
+   "text": "休息时间调整10秒",
+   "srcHash": "62d80f56"
+  },
+  "watch_hr_zone_none": {
+   "text": "无心率区间信息",
+   "srcHash": "e32c9c1c"
+  },
+  "watch_edit_reps_prefix": {
+   "text": "次数 %1$s",
+   "srcHash": "a011ac4a"
+  },
+  "watch_edit_weight_prefix": {
+   "text": "重量 %1$s",
+   "srcHash": "1b6b5c15"
+  },
+  "watch_edit_set_sub": {
+   "text": "编辑第%1$d组",
+   "srcHash": "436e0f58"
+  },
+  "watch_unit_reps_short": {
+   "text": "次",
+   "srcHash": "0ef6c01e"
+  },
+  "watch_elapsed_label": {
+   "text": "训练时长",
+   "srcHash": "6dfbdf97"
+  },
+  "watch_completed_sets_label": {
+   "text": "完成组数",
+   "srcHash": "5805b320"
+  },
+  "watch_hr_none": {
+   "text": "无心率数据",
+   "srcHash": "45f06145"
+  },
+  "watch_pr_heaviest": {
+   "text": "最大重量新纪录",
+   "srcHash": "5ea9b236"
+  },
+  "watch_pr_same_weight_reps": {
+   "text": "同重量次数新纪录",
+   "srcHash": "8ed8939a"
+  },
+  "watch_pr_e1rm": {
+   "text": "预估1RM新纪录",
+   "srcHash": "834713ba"
+  },
+  "watch_pr_volume": {
+   "text": "容量新纪录",
+   "srcHash": "bb6c2590"
+  },
+  "watch_set_done_with_ex": {
+   "text": "%1$s · 第%2$d组完成",
+   "srcHash": "459e0b05"
+  },
+  "watch_set_done_title": {
+   "text": "第%1$d组完成",
+   "srcHash": "c3fd56d2"
+  },
+  "watch_previous": {
+   "text": "之前",
+   "srcHash": "da7e61c6"
+  },
+  "watch_today": {
+   "text": "今天",
+   "srcHash": "3bc6235e"
+  },
+  "watch_pr_heaviest_desc": {
+   "text": "最大重量新纪录，之前%1$s，今天%2$s，%3$s",
+   "srcHash": "aaac52dc"
+  },
+  "watch_pr_reps_title": {
+   "text": "次数新纪录",
+   "srcHash": "407afe34"
+  },
+  "watch_pr_reps_prev": {
+   "text": "之前%1$d次 · +%2$d次",
+   "srcHash": "03fab09f"
+  },
+  "watch_pr_reps_desc": {
+   "text": "次数新纪录，%1$s %2$d次，之前%3$d次，%4$s",
+   "srcHash": "939eccc8"
+  },
+  "watch_open_on_phone": {
+   "text": "在手机上看详情",
+   "srcHash": "6c09a598"
+  },
+  "watch_stat_sets": {
+   "text": "组数",
+   "srcHash": "00e29806"
+  },
+  "watch_stat_volume_kg": {
+   "text": "容量 kg",
+   "srcHash": "63cf450c"
+  },
+  "watch_stat_avg_hr": {
+   "text": "平均心率",
+   "srcHash": "7baa01c4"
+  },
+  "watch_records_broken": {
+   "text": "今日打破纪录 %1$d项",
+   "srcHash": "f5ef72a2"
+  },
+  "watch_calib_phone_camera": {
+   "text": "手机相机拍摄中",
+   "srcHash": "819295eb"
+  },
+  "watch_calib_title": {
+   "text": "校准",
+   "srcHash": "b69a41c3"
+  },
+  "watch_calib_hold_still": {
+   "text": "保持起始姿势不动",
+   "srcHash": "d9de4dc3"
+  },
+  "watch_calib_goal": {
+   "text": "校准 · 目标%1$d次",
+   "srcHash": "47220ffa"
+  },
+  "watch_calib_slow": {
+   "text": "像平时一样慢慢做",
+   "srcHash": "1faca566"
+  },
+  "watch_calib_done": {
+   "text": "校准完成",
+   "srcHash": "7c79ca5e"
+  },
+  "watch_calib_sensor": {
+   "text": "传感器",
+   "srcHash": "e8b0f084"
+  },
+  "watch_calib_confirmed": {
+   "text": "已确认",
+   "srcHash": "1aacb54c"
+  },
+  "watch_calib_match": {
+   "text": "一致",
+   "srcHash": "ad49d69d"
+  },
+  "watch_calib_diff": {
+   "text": "相差%1$d次",
+   "srcHash": "fac0c8c4"
+  },
+  "watch_calib_check_phone": {
+   "text": "请在手机上查看结果",
+   "srcHash": "eb260fe8"
+  },
+  "watch_tempo_muted": {
+   "text": "本组节奏提醒已关闭",
+   "srcHash": "e10209d1"
+  },
+  "watch_tempo_rep": {
+   "text": "1次",
+   "srcHash": "4da4b59c"
+  },
+  "watch_tempo_concentric": {
+   "text": "发力阶段",
+   "srcHash": "4a2c7e2a"
+  },
+  "watch_tempo_eccentric": {
+   "text": "还原阶段",
+   "srcHash": "ea2aab57"
+  },
+  "watch_tempo_slower": {
+   "text": "偏慢",
+   "srcHash": "c783e981"
+  },
+  "watch_tempo_faster": {
+   "text": "偏快",
+   "srcHash": "32a8354e"
+  },
+  "watch_tempo_alert": {
+   "text": "%1$s %2$s秒 · 比目标%3$s",
+   "srcHash": "100df22d"
+  },
+  "watch_notif_channel": {
+   "text": "WatchCoach 手表训练",
+   "srcHash": "2f2abfa5"
+  },
+  "watch_notif_working": {
+   "text": "训练中",
+   "srcHash": "3983b484"
+  },
+  "watch_ongoing_status": {
+   "text": "WatchCoach 训练进行中",
+   "srcHash": "8c00e4b9"
+  },
+  "watch_probe_title": {
+   "text": "WATCHCOACH 实测",
+   "srcHash": "39c9bdfb"
+  },
+  "watch_probe_start": {
+   "text": "开始",
+   "srcHash": "b1f28cd2"
+  },
+  "watch_probe_keep_on": {
+   "text": "屏幕常亮：开",
+   "srcHash": "a89f7382"
+  },
+  "watch_probe_keep_off": {
+   "text": "屏幕常亮：关",
+   "srcHash": "d872021b"
+  },
+  "watch_probe_auto_hint": {
+   "text": "在手机上打开实测页面后自动开始",
+   "srcHash": "c833f9e4"
+  },
+  "watch_probe_connected": {
+   "text": "● 手机已连接\n",
+   "srcHash": "05bc2fda"
+  },
+  "watch_probe_rates": {
+   "text": "加速度 %1$.0fHz · 陀螺仪 %2$.0fHz\n",
+   "srcHash": "3a39ff68"
+  },
+  "watch_probe_sent_queued": {
+   "text": "已发 %1$d · 待发 %2$d",
+   "srcHash": "bd57af73"
+  },
+  "watch_probe_dropped": {
+   "text": "\n丢弃 %1$d",
+   "srcHash": "b85c157e"
+  },
+  "watch_probe_min_interval": {
+   "text": "\n最小周期 %1$d/%2$dµs",
+   "srcHash": "bb5c06e5"
+  },
+  "watch_probe_no_exit": {
+   "text": "没有上次退出记录",
+   "srcHash": "5a627a3b"
+  },
+  "watch_probe_exit_self": {
+   "text": "应用自行退出",
+   "srcHash": "a4ba3289"
+  },
+  "watch_probe_exit_signaled": {
+   "text": "被系统信号终止",
+   "srcHash": "86670752"
+  },
+  "watch_probe_exit_low_mem": {
+   "text": "内存不足",
+   "srcHash": "4c69827d"
+  },
+  "watch_probe_exit_crash": {
+   "text": "应用错误（崩溃）",
+   "srcHash": "886d0a58"
+  },
+  "watch_probe_exit_native_crash": {
+   "text": "原生层崩溃",
+   "srcHash": "7fb7bc29"
+  },
+  "watch_probe_exit_anr": {
+   "text": "无响应（ANR）",
+   "srcHash": "8f827463"
+  },
+  "watch_probe_exit_init": {
+   "text": "启动失败",
+   "srcHash": "af93ee95"
+  },
+  "watch_probe_exit_perm": {
+   "text": "权限变更",
+   "srcHash": "5336e811"
+  },
+  "watch_probe_exit_resource": {
+   "text": "资源占用过多",
+   "srcHash": "e9598992"
+  },
+  "watch_probe_exit_user": {
+   "text": "由用户/设置关闭",
+   "srcHash": "6715becc"
+  },
+  "watch_probe_exit_stop": {
+   "text": "被用户强行停止",
+   "srcHash": "17926e88"
+  },
+  "watch_probe_exit_dep": {
+   "text": "关联进程结束",
+   "srcHash": "08726bfd"
+  },
+  "watch_probe_exit_other": {
+   "text": "其他系统原因",
+   "srcHash": "63e9fddf"
+  },
+  "watch_probe_exit_freezer": {
+   "text": "被系统冻结",
+   "srcHash": "90a24ff5"
+  },
+  "watch_probe_exit_code": {
+   "text": "代码 %1$d",
+   "srcHash": "bc6086f0"
+  },
+  "watch_probe_last_exit": {
+   "text": "上次退出 %1$s · %2$s\n%3$s",
+   "srcHash": "551d448a"
+  },
+  "watch_probe_sensor_start": {
+   "text": "正在启动传感器",
+   "srcHash": "e78d042a"
+  },
+  "watch_probe_finding_phone": {
+   "text": "正在查找手机",
+   "srcHash": "b308a038"
+  },
+  "watch_probe_no_phone": {
+   "text": "没有已连接的手机",
+   "srcHash": "cacebcfe"
+  },
+  "watch_probe_sending": {
+   "text": "正在发送到手机",
+   "srcHash": "8cfedcb0"
+  },
+  "watch_probe_reconnecting": {
+   "text": "等待重连：%1$s",
+   "srcHash": "0bda8f64"
+  },
+  "watch_probe_notif_title": {
+   "text": "WatchCoach 实测",
+   "srcHash": "79a4663a"
+  },
+  "watch_probe_notif_text": {
+   "text": "正在向手机发送传感器数据",
+   "srcHash": "d972ed5e"
+  },
+  "watch_probe_ongoing": {
+   "text": "WatchCoach 实测中",
+   "srcHash": "057c792e"
+  },
+  "ota_check_first": {
+   "text": "请先检查更新",
+   "srcHash": "32d16a29"
+  },
+  "ota_nothing_to_install": {
+   "text": "没有可安装的新版本",
+   "srcHash": "9f199615"
+  },
+  "ota_device_phone": {
+   "text": "手机",
+   "srcHash": "8ce3e5c1"
+  },
+  "ota_device_watch": {
+   "text": "手表",
+   "srcHash": "7af5a77f"
+  },
+  "ota_row_waiting_reply": {
+   "text": "等待回应",
+   "srcHash": "2ce739d0"
+  },
+  "ota_row_queued": {
+   "text": "等待中",
+   "srcHash": "6a0a0fec"
+  },
+  "ota_row_checking": {
+   "text": "检查中",
+   "srcHash": "414f13ed"
+  },
+  "ota_row_downloading": {
+   "text": "下载中 %1$d%%",
+   "srcHash": "6b83b9ff"
+  },
+  "ota_row_ready": {
+   "text": "%1$s 可安装",
+   "srcHash": "1af53955"
+  },
+  "ota_row_up_to_date": {
+   "text": "已是最新 · %1$s",
+   "srcHash": "cddd98c1"
+  },
+  "ota_row_installing": {
+   "text": "安装中",
+   "srcHash": "cd1eac01"
+  },
+  "ota_row_installed": {
+   "text": "已安装 · %1$s",
+   "srcHash": "de518c8a"
+  },
+  "ota_row_failed": {
+   "text": "失败 · %1$s",
+   "srcHash": "ecb48acc"
+  },
+  "ota_stage_peer": {
+   "text": "手表发出请求后安装",
+   "srcHash": "6bd660cb"
+  },
+  "ota_stage_commit": {
+   "text": "开始安装",
+   "srcHash": "99d5ac5c"
+  },
+  "ota_stage_os": {
+   "text": "确认安装",
+   "srcHash": "542ee3de"
+  },
+  "ota_watch_requesting": {
+   "text": "正在请求安装",
+   "srcHash": "5151fef6"
+  },
+  "ota_watch_confirm_on_watch": {
+   "text": "请在手表上确认安装",
+   "srcHash": "0b0ba646"
+  },
+  "ota_action_installing": {
+   "text": "安装中",
+   "srcHash": "cd1eac01"
+  },
+  "ota_action_install": {
+   "text": "安装",
+   "srcHash": "6a28baa5"
+  },
+  "ota_action_checking": {
+   "text": "检查中",
+   "srcHash": "414f13ed"
+  },
+  "ota_action_retry": {
+   "text": "重试",
+   "srcHash": "196856a6"
+  },
+  "ota_action_check": {
+   "text": "检查更新",
+   "srcHash": "a97573d0"
+  },
+  "ota_headline_installing": {
+   "text": "正在更新",
+   "srcHash": "c994f5bd"
+  },
+  "ota_headline_ready_version": {
+   "text": "%1$s 更新已就绪",
+   "srcHash": "41e243bb"
+  },
+  "ota_headline_ready": {
+   "text": "更新已就绪",
+   "srcHash": "25e00a7a"
+  },
+  "ota_headline_checking": {
+   "text": "正在检查更新",
+   "srcHash": "265b7566"
+  },
+  "ota_headline_failed": {
+   "text": "更新失败",
+   "srcHash": "d89871c3"
+  },
+  "ota_headline_installed": {
+   "text": "更新完成",
+   "srcHash": "7154e7d5"
+  },
+  "ota_headline_up_to_date": {
+   "text": "已是最新版本",
+   "srcHash": "d52d9733"
+  },
+  "ota_headline_idle": {
+   "text": "检查一下更新吧",
+   "srcHash": "7db0c0c1"
+  },
+  "ota_sum_waiting_reply": {
+   "text": "等待回应 · 请求已保存",
+   "srcHash": "04ecb3ca"
+  },
+  "ota_sum_up_to_date": {
+   "text": "最新 (%1$s)",
+   "srcHash": "240cc456"
+  },
+  "ota_sum_installed": {
+   "text": "已确认安装 (%1$s)",
+   "srcHash": "3773826a"
+  },
+  "ota_sum_user_action": {
+   "text": "需要确认安装",
+   "srcHash": "d98ee930"
+  },
+  "ota_sum_installing": {
+   "text": "安装进行中 · 等待版本确认",
+   "srcHash": "53b225a6"
+  },
+  "ota_sum_queued": {
+   "text": "等待网络或任务启动",
+   "srcHash": "1ead82a0"
+  },
+  "ota_sum_checking": {
+   "text": "正在检查最新版本",
+   "srcHash": "e6da9eaa"
+  },
+  "ota_sum_both_devices": {
+   "text": "手机：%1$s\n手表：%2$s",
+   "srcHash": "58cabd66"
+  },
+  "ota_sum_awaiting_watch": {
+   "text": "%1$s\n等待手表接收安装请求",
+   "srcHash": "a8fd4101"
+  },
+  "ota_idle_watch": {
+   "text": "请在手机应用中查看更新",
+   "srcHash": "f76e4c33"
+  },
+  "ota_idle_phone": {
+   "text": "可以检查手机和手表的更新",
+   "srcHash": "90280f27"
+  },
+  "ota_watch_request_saved": {
+   "text": "手表安装请求已保存，请在手表上确认安装",
+   "srcHash": "ef713b2f"
+  },
+  "ota_phone_install_started": {
+   "text": "开始在手机上安装",
+   "srcHash": "0c3ff86d"
+  },
+  "ota_msg_watch_requested": {
+   "text": "手机已请求安装 · 请在手表上确认",
+   "srcHash": "8540104d"
+  },
+  "ota_msg_verified_installed": {
+   "text": "已确认实际安装版本",
+   "srcHash": "d827e0b3"
+  },
+  "ota_msg_interrupted_retry": {
+   "text": "安装被中断，可以重新安装",
+   "srcHash": "b209eec3"
+  },
+  "ota_msg_open_screen_failed": {
+   "text": "无法打开安装界面",
+   "srcHash": "8476615e"
+  },
+  "ota_msg_os_confirm_waiting": {
+   "text": "等待系统安装确认",
+   "srcHash": "ed18e330"
+  },
+  "ota_msg_start_failed": {
+   "text": "无法开始安装",
+   "srcHash": "d538c783"
+  },
+  "ota_notif_title": {
+   "text": "WatchCoach 更新",
+   "srcHash": "58e7b813"
+  },
+  "ota_notif_downloading": {
+   "text": "正在下载更新",
+   "srcHash": "3e830c24"
+  },
+  "ota_notif_offer_version": {
+   "text": "%1$s · 请确认安装",
+   "srcHash": "a6863d99"
+  },
+  "ota_notif_offer_confirm": {
+   "text": "请确认安装更新",
+   "srcHash": "e06cda5e"
+  },
+  "ota_msg_permission_needed": {
+   "text": "需要应用安装权限",
+   "srcHash": "7a134a5e"
+  },
+  "ota_msg_permission_denied": {
+   "text": "未获得安装权限",
+   "srcHash": "1dc29659"
+  },
+  "ota_err_file_missing": {
+   "text": "更新文件缺失，请重新检查",
+   "srcHash": "20730eeb"
+  },
+  "ota_err_apk_verify": {
+   "text": "APK 文件校验失败",
+   "srcHash": "a4d9393e"
+  },
+  "ota_err_no_confirm_screen": {
+   "text": "没有安装确认界面",
+   "srcHash": "5fdbf4ee"
+  },
+  "ota_msg_os_confirm_needed": {
+   "text": "需要系统安装确认",
+   "srcHash": "e3f42a48"
+  },
+  "ota_msg_version_reply_waiting": {
+   "text": "等待实际安装版本回应",
+   "srcHash": "515c4884"
+  },
+  "ota_err_cancelled_or_failed": {
+   "text": "安装已取消或失败",
+   "srcHash": "c64afa74"
+  },
+  "ota_err_wrong_device_url": {
+   "text": "更新地址与本设备不兼容",
+   "srcHash": "be3738a3"
+  },
+  "ota_msg_up_to_date_checked": {
+   "text": "已确认最新版本",
+   "srcHash": "c6c46d68"
+  },
+  "ota_msg_downloading": {
+   "text": "下载中",
+   "srcHash": "0bdefe6f"
+  },
+  "ota_err_file_too_large": {
+   "text": "更新文件过大",
+   "srcHash": "8736a7ba"
+  },
+  "ota_err_wrong_app_version": {
+   "text": "应用类型或版本不匹配",
+   "srcHash": "65469f8c"
+  },
+  "ota_err_save_failed": {
+   "text": "更新文件保存失败",
+   "srcHash": "24434002"
+  },
+  "ota_msg_preparing_install": {
+   "text": "正在准备安装",
+   "srcHash": "c82ad6dc"
+  },
+  "ota_msg_download_verified": {
+   "text": "下载及文件校验完成",
+   "srcHash": "cfbf6133"
+  },
+  "ota_err_server_status": {
+   "text": "更新服务器返回 %1$d",
+   "srcHash": "ae05c8f0"
+  },
+  "notif_action_rest_less": {
+   "text": "−30秒",
+   "srcHash": "c4719494"
+  },
+  "notif_action_rest_more": {
+   "text": "+30秒",
+   "srcHash": "d3974c8c"
+  },
+  "notif_action_start_now": {
+   "text": "立即开始",
+   "srcHash": "9cb0ac27"
+  },
+  "notif_action_rep_less": {
+   "text": "−1次",
+   "srcHash": "07ba5970"
+  },
+  "notif_action_rep_more": {
+   "text": "+1次",
+   "srcHash": "6695935f"
+  },
+  "notif_action_pause": {
+   "text": "暂停",
+   "srcHash": "4f51c0c8"
+  },
+  "notif_action_resume": {
+   "text": "恢复",
+   "srcHash": "422cd7e0"
+  },
+  "notif_break_prep": {
+   "text": "准备",
+   "srcHash": "9ce364fc"
+  },
+  "notif_break_rest": {
+   "text": "休息",
+   "srcHash": "5c75df71"
+  },
+  "notif_reps_unentered": {
+   "text": "未填次数",
+   "srcHash": "1631f5d3"
+  },
+  "notif_reps_count": {
+   "text": "%1$d次",
+   "srcHash": "c3a32dff"
+  },
+  "notif_set_fraction": {
+   "text": "第%1$d/%2$d组",
+   "srcHash": "444d80d7"
+  },
+  "notif_title_set": {
+   "text": "%1$s %2$s · %3$s",
+   "srcHash": "e7a47d27"
+  },
+  "notif_title_set_reps": {
+   "text": "%1$d/%2$d次",
+   "srcHash": "9ed54740"
+  },
+  "notif_title_rest_done": {
+   "text": "%1$s %2$s 结束 · %3$s",
+   "srcHash": "b3d28ecc"
+  },
+  "notif_title_rest_break": {
+   "text": "%1$s %2$s · %3$s",
+   "srcHash": "e7a47d27"
+  },
+  "notif_next_set": {
+   "text": "下一个 %1$s第%2$d组 %3$s",
+   "srcHash": "7dad6419"
+  },
+  "notif_rest_end_finishes": {
+   "text": "休息结束后训练完成",
+   "srcHash": "e2e2ecc6"
+  },
+  "notif_state_paused": {
+   "text": "已暂停",
+   "srcHash": "4f51c0c8"
+  },
+  "notif_state_hold": {
+   "text": "计时动作",
+   "srcHash": "f39ced00"
+  },
+  "notif_state_manual": {
+   "text": "手动输入",
+   "srcHash": "ce34b4ff"
+  },
+  "notif_state_watch_counting": {
+   "text": "手表计数中",
+   "srcHash": "845c6b6c"
+  },
+  "notif_paused_rest_line": {
+   "text": "%1$s 已暂停 · %2$s",
+   "srcHash": "aeab8baf"
+  },
+  "notif_workout_channel_name": {
+   "text": "WatchCoach 训练会话",
+   "srcHash": "7a5f077d"
+  },
+  "notif_workout_keeping_watch_connected": {
+   "text": "正在保持与手表的连接",
+   "srcHash": "d91d0dc7"
+  },
+  "notif_workout_idle_text": {
+   "text": "距最后一组已过10分钟，点按保存。",
+   "srcHash": "caf5065d"
+  },
+  "notif_workout_idle_title": {
+   "text": "训练结束了吗？",
+   "srcHash": "c0fbb3cb"
+  },
+  "wear_capture_load_failed": {
+   "text": "无法读取手表记录，请连接后重试",
+   "srcHash": "711b25b4"
+  },
+  "capture_only_prep_recorded": {
+   "text": "只记录了准备阶段 · 需输入实际次数",
+   "srcHash": "9003b627"
+  },
+  "tab_home": {
+   "text": "首页",
+   "srcHash": "034999fa"
+  },
+  "tab_records": {
+   "text": "记录",
+   "srcHash": "6e8b375a"
+  },
+  "tab_stats": {
+   "text": "统计",
+   "srcHash": "a3352d32"
+  },
+  "tab_calibrate": {
+   "text": "校准",
+   "srcHash": "b69a41c3"
+  },
+  "tab_menu": {
+   "text": "菜单",
+   "srcHash": "13b36d6d"
+  },
+  "home_this_week": {
+   "text": "本周",
+   "srcHash": "3252b25f"
+  },
+  "home_last_week": {
+   "text": "上周",
+   "srcHash": "7d3f1e16"
+  },
+  "home_my_routines": {
+   "text": "我的计划",
+   "srcHash": "26be5410"
+  },
+  "home_free_workout": {
+   "text": "自由训练",
+   "srcHash": "2c4f826e"
+  },
+  "home_new_routine": {
+   "text": "新建计划",
+   "srcHash": "db6bcc39"
+  },
+  "home_week_cd": {
+   "text": "%1$s %2$s",
+   "srcHash": "391b1cc6"
+  },
+  "home_prev_week": {
+   "text": "上一周",
+   "srcHash": "7c3d8bdc"
+  },
+  "home_next_week": {
+   "text": "下一周",
+   "srcHash": "78c8f11d"
+  },
+  "home_days_since_routine": {
+   "text": "天没练的计划",
+   "srcHash": "53309827"
+  },
+  "home_watch_on": {
+   "text": "已连接",
+   "srcHash": "90704df7"
+  },
+  "home_watch_off": {
+   "text": "未连接",
+   "srcHash": "01f93105"
+  },
+  "home_watch_working": {
+   "text": "训练中",
+   "srcHash": "3983b484"
+  },
+  "home_watch_cd": {
+   "text": "手表 %1$s",
+   "srcHash": "385851f0"
+  },
+  "home_start": {
+   "text": "开始",
+   "srcHash": "b1f28cd2"
+  },
+  "home_continue": {
+   "text": "继续训练",
+   "srcHash": "4e0e59a9"
+  },
+  "home_running_for": {
+   "text": "进行中 · %1$s",
+   "srcHash": "e1cf0321"
+  },
+  "home_paused_for": {
+   "text": "已暂停 · %1$s",
+   "srcHash": "b0348ae3"
+  },
+  "home_running_at": {
+   "text": "%1$s · 第%2$d组 · 第%3$d/%4$d个动作",
+   "srcHash": "0d65b29c"
+  },
+  "col_previous": {
+   "text": "上次",
+   "srcHash": "0c2f1df5"
+  },
+  "workout_auto_short": {
+   "text": "自动",
+   "srcHash": "ca7eb2ef"
+  },
+  "workout_auto_counting": {
+   "text": "自动计数",
+   "srcHash": "e7ba9eae"
+  },
+  "workout_manual_log": {
+   "text": "手动记录",
+   "srcHash": "3f21f799"
+  },
+  "rest_next_short": {
+   "text": "下一个 %1$s · %2$s",
+   "srcHash": "81ba98bd"
+  },
+  "home_no_record": {
+   "text": "无记录",
+   "srcHash": "852bf68e"
+  },
+  "routine_empty_exercises": {
+   "text": "没有动作",
+   "srcHash": "e867a568"
+  },
+  "routine_summary_line": {
+   "text": "%1$s · %2$s",
+   "srcHash": "fed2d9b8"
+  },
+  "cd_item_menu": {
+   "text": "%1$s菜单",
+   "srcHash": "7ef55ae1"
+  },
+  "cd_item_info": {
+   "text": "%1$s详情",
+   "srcHash": "a35c1963"
+  },
+  "cd_start_routine": {
+   "text": "开始%1$s",
+   "srcHash": "19c561d0"
+  },
+  "cd_back": {
+   "text": "返回",
+   "srcHash": "2df06869"
+  },
+  "cd_rename_routine": {
+   "text": "重命名计划",
+   "srcHash": "85ae7320"
+  },
+  "cd_workout_menu": {
+   "text": "训练菜单",
+   "srcHash": "e2fc136b"
+  },
+  "action_done": {
+   "text": "完成",
+   "srcHash": "727333ab"
+  },
+  "action_add": {
+   "text": "添加",
+   "srcHash": "b73accca"
+  },
+  "action_deselect": {
+   "text": "取消选择",
+   "srcHash": "3d983bad"
+  },
+  "routine_superset_setup": {
+   "text": "超级组设置",
+   "srcHash": "bef45179"
+  },
+  "cd_superset_unlink_pair": {
+   "text": "拆开%1$s和%2$s",
+   "srcHash": "3721a356"
+  },
+  "cd_superset_link_pair": {
+   "text": "组合%1$s和%2$s",
+   "srcHash": "776965cd"
+  },
+  "routine_add_exercise": {
+   "text": "添加动作",
+   "srcHash": "b04e246e"
+  },
+  "free_workout_morning": {
+   "text": "早晨",
+   "srcHash": "2fdd7365"
+  },
+  "free_workout_afternoon": {
+   "text": "下午",
+   "srcHash": "7575a29f"
+  },
+  "free_workout_evening": {
+   "text": "傍晚",
+   "srcHash": "8d3c5470"
+  },
+  "free_workout_night": {
+   "text": "夜间",
+   "srcHash": "da9e5304"
+  },
+  "free_workout_title": {
+   "text": "%1$s%2$s训练",
+   "srcHash": "89f43be1"
+  },
+  "library_my_exercises": {
+   "text": "我的动作",
+   "srcHash": "d4eada66"
+  },
+  "library_mode_recent": {
+   "text": "最近",
+   "srcHash": "8124e886"
+  },
+  "library_mode_frequent": {
+   "text": "常练",
+   "srcHash": "604b383d"
+  },
+  "library_mode_favorite": {
+   "text": "收藏",
+   "srcHash": "2b4807c2"
+  },
+  "library_mode_custom": {
+   "text": "自定义",
+   "srcHash": "d734129f"
+  },
+  "library_search_results": {
+   "text": "搜索结果",
+   "srcHash": "7b003a42"
+  },
+  "library_search_hint": {
+   "text": "搜索动作",
+   "srcHash": "8cb6ca58"
+  },
+  "cd_exercise_info": {
+   "text": "动作详情",
+   "srcHash": "c7754374"
+  },
+  "cd_add_custom_exercise": {
+   "text": "添加自定义动作",
+   "srcHash": "9d5319d4"
+  },
+  "library_empty_search": {
+   "text": "没有匹配的动作，换个关键词或筛选条件试试。",
+   "srcHash": "8039329e"
+  },
+  "library_empty_favorite": {
+   "text": "长按动作即可收藏到这里。",
+   "srcHash": "765286d7"
+  },
+  "library_empty_frequent": {
+   "text": "做过两次以上的动作会出现在这里。",
+   "srcHash": "a6f407ee"
+  },
+  "library_empty_recent": {
+   "text": "完成训练后，动作会出现在这里。",
+   "srcHash": "732190fa"
+  },
+  "cd_remove_favorite": {
+   "text": "取消收藏",
+   "srcHash": "eb3a0c02"
+  },
+  "cd_add_favorite": {
+   "text": "加入收藏",
+   "srcHash": "e62785d8"
+  },
+  "state_added": {
+   "text": "已添加",
+   "srcHash": "058dfd15"
+  },
+  "state_favorite": {
+   "text": "收藏动作",
+   "srcHash": "cc793a19"
+  },
+  "state_on": {
+   "text": "开",
+   "srcHash": "f4a53b27"
+  },
+  "state_off": {
+   "text": "关",
+   "srcHash": "6609ccb1"
+  },
+  "variant_default": {
+   "text": "默认",
+   "srcHash": "3603b458"
+  },
+  "variant_more_count": {
+   "text": " 等%1$d个",
+   "srcHash": "15599870"
+  },
+  "tax_section_vertical_pull": {
+   "text": "垂直拉",
+   "srcHash": "e9c5d987"
+  },
+  "tax_section_horizontal_pull": {
+   "text": "水平拉",
+   "srcHash": "1db6f66a"
+  },
+  "tax_section_pullover": {
+   "text": "仰卧上拉",
+   "srcHash": "6180698d"
+  },
+  "tax_section_hinge": {
+   "text": "髋铰链",
+   "srcHash": "06765fd2"
+  },
+  "tax_section_press": {
+   "text": "推举",
+   "srcHash": "e33b1c76"
+  },
+  "tax_section_fly": {
+   "text": "飞鸟",
+   "srcHash": "25d915b8"
+  },
+  "tax_section_push_up": {
+   "text": "俯卧撑",
+   "srcHash": "c5414781"
+  },
+  "tax_section_dips": {
+   "text": "臂屈伸",
+   "srcHash": "0a40e754"
+  },
+  "tax_section_side_raise": {
+   "text": "侧平举",
+   "srcHash": "2b2ceca6"
+  },
+  "tax_section_rear_delt": {
+   "text": "后束",
+   "srcHash": "b9ceeda5"
+  },
+  "tax_section_front_raise": {
+   "text": "前平举",
+   "srcHash": "0de94ede"
+  },
+  "tax_section_shrug": {
+   "text": "耸肩",
+   "srcHash": "3ff86583"
+  },
+  "tax_section_upright_row": {
+   "text": "直立划船",
+   "srcHash": "ee9d721e"
+  },
+  "tax_section_rotation": {
+   "text": "旋转",
+   "srcHash": "96bc6266"
+  },
+  "tax_section_curl": {
+   "text": "弯举",
+   "srcHash": "ca0c3286"
+  },
+  "tax_section_pushdown": {
+   "text": "下压",
+   "srcHash": "9cbe31c2"
+  },
+  "tax_section_extension": {
+   "text": "臂屈伸",
+   "srcHash": "072e68b7"
+  },
+  "tax_section_hip": {
+   "text": "臀部",
+   "srcHash": "ccfb21da"
+  },
+  "tax_section_squat": {
+   "text": "深蹲",
+   "srcHash": "9286d7f6"
+  },
+  "tax_section_lunge_step_up": {
+   "text": "箭步蹲·登阶",
+   "srcHash": "52974de5"
+  },
+  "tax_section_calf": {
+   "text": "小腿",
+   "srcHash": "1bd8bfba"
+  },
+  "tax_section_sit_up": {
+   "text": "仰卧起坐",
+   "srcHash": "38929b78"
+  },
+  "tax_section_core_flexion": {
+   "text": "躯干屈曲",
+   "srcHash": "14e307df"
+  },
+  "tax_section_core_stability": {
+   "text": "核心稳定",
+   "srcHash": "cd77080a"
+  },
+  "tax_section_forearm": {
+   "text": "小臂动作",
+   "srcHash": "fd1dc870"
+  },
+  "tax_section_full_body": {
+   "text": "全身动作",
+   "srcHash": "3d55a28f"
+  },
+  "tax_section_hinge_swing": {
+   "text": "髋铰链·摆荡",
+   "srcHash": "d60c0fd7"
+  },
+  "tax_section_other": {
+   "text": "其他",
+   "srcHash": "2991f61c"
+  },
+  "ex_info_tab_desc": {
+   "text": "动作讲解",
+   "srcHash": "8c3f651d"
+  },
+  "ex_info_tab_record": {
+   "text": "我的记录",
+   "srcHash": "49d481f3"
+  },
+  "ex_info_tab_stats": {
+   "text": "统计",
+   "srcHash": "a3352d32"
+  },
+  "ex_info_analysis_note": {
+   "text": "分析备注",
+   "srcHash": "58045138"
+  },
+  "ex_record_target_sec": {
+   "text": "目标 %1$d秒",
+   "srcHash": "72d54596"
+  },
+  "ex_record_target_reps": {
+   "text": "次数 %1$d次",
+   "srcHash": "62729b93"
+  },
+  "unit_sec_format": {
+   "text": "%1$d秒",
+   "srcHash": "62c10f40"
+  },
+  "unit_reps_format": {
+   "text": "%1$d次",
+   "srcHash": "c3a32dff"
+  },
+  "label_memo": {
+   "text": "备注",
+   "srcHash": "c8a14bcd"
+  },
+  "label_record": {
+   "text": "记录",
+   "srcHash": "6e8b375a"
+  },
+  "col_set": {
+   "text": "组",
+   "srcHash": "00e29806"
+  },
+  "col_time": {
+   "text": "时间",
+   "srcHash": "4692cef5"
+  },
+  "col_reps": {
+   "text": "次",
+   "srcHash": "0ef6c01e"
+  },
+  "col_done": {
+   "text": "完成",
+   "srcHash": "727333ab"
+  },
+  "action_add_set": {
+   "text": "加一组",
+   "srcHash": "1be20378"
+  },
+  "action_remove_set": {
+   "text": "删一组",
+   "srcHash": "4d86579c"
+  },
+  "ex_record_current": {
+   "text": "当前记录",
+   "srcHash": "bbe21e7a"
+  },
+  "ex_record_total_time": {
+   "text": "累计时间",
+   "srcHash": "f743a7f2"
+  },
+  "ex_record_target_time": {
+   "text": "目标时间",
+   "srcHash": "c1d7752d"
+  },
+  "ex_record_max_reps": {
+   "text": "单组最多次数",
+   "srcHash": "48340d76"
+  },
+  "ex_record_total_reps": {
+   "text": "总次数",
+   "srcHash": "a1af0c9a"
+  },
+  "ex_record_recent": {
+   "text": "最近记录",
+   "srcHash": "dec5d6b6"
+  },
+  "ex_record_best": {
+   "text": "最佳记录",
+   "srcHash": "3575b8af"
+  },
+  "label_rest_time": {
+   "text": "休息时间",
+   "srcHash": "e7ed94ca"
+  },
+  "desc_pull_up": {
+   "text": "● 提示\n\n引体向上是同时强化背部、肩部和手臂的动作。握距和掌心方向不同，各肌肉受到的刺激比例也不同。不要一开始就追求次数，先让每次的起始和结束姿势保持一致。\n\n● 动作讲解\n\n- 准备\n\n1. 正握横杆，握距略宽于肩。\n2. 手臂完全伸直，肩膀下沉远离耳朵，腹部和臀部轻轻收紧。\n3. 双腿不要前后晃动，脚踝交叉，让躯干保持为一个结实的整体。\n\n- 动作\n\n1. 胸部向横杆方向上拉，同时手肘向下、向后拉。\n2. 不要只伸下巴，要让胸部抬起，并避免耸肩。\n3. 在顶端稍作停顿，然后慢慢伸直手肘回到起始姿势。下放阶段也控制住，才算完成1次。\n\n- 呼吸\n\n上拉时呼气，下放时吸气。动作中不要长时间憋气，保持均匀呼吸。\n\n● 注意事项\n\n1. 肩、肘、手腕感到疼痛时立即停止。\n2. 不要借力蹬腿摆荡，也不要过度塌腰。\n3. 动作幅度做不完整时，减少次数，或用辅助器械、弹力带降低难度。",
+   "srcHash": "6e238c79"
+  },
+  "desc_generic_hold": {
+   "text": "● 提示\n\n%1$s是锻炼%2$s的静力支撑动作。比起延长时间，更重要的是固定躯干、始终保持起始姿势。感受目标肌肉发力，保持呼吸均匀。\n\n● 动作讲解\n\n- 准备\n\n1. 手和脚放在舒适的位置，稳定躯干。\n2. 不要耸肩，找到关节舒适的位置。\n3. 先做一组短时间支撑，检查是否疼痛以及姿势是否正确。\n\n- 支撑\n\n1. 目标肌肉收紧，摆好姿势后保持不动。\n2. 如果躯干晃动或姿势走样，缩短时间并重新调整。\n3. 只有能把同一姿势保持到最后，才增加下一组的时间。\n\n- 呼吸\n\n不要憋气，短促均匀地呼吸，同时保持腹部收紧。\n\n● 注意事项\n\n1. 出现刺痛、麻木或关节不适时立即停止。\n2. 不要靠塌腰或扭转身体硬撑时间。\n3. 姿势开始走样就结束本组，下一组调整时间。",
+   "srcHash": "a94cc8b8"
+  },
+  "desc_generic_bodyweight": {
+   "text": "● 提示\n\n%1$s是锻炼%2$s的动作。比起增加次数，更重要的是固定躯干、让每次的起始和结束姿势保持一致。感受目标肌肉发力，保持呼吸和速度稳定。\n\n● 动作讲解\n\n- 准备\n\n1. 手和脚放在舒适的位置，稳定双脚、骨盆和躯干。\n2. 不要耸肩，找到关节能自然活动的位置。\n3. 先做一组少量次数，检查是否疼痛以及动作幅度。\n\n- 动作\n\n1. 用目标肌肉发力，用1～2秒完成动作。\n2. 在收缩点不借力地稍作停顿，保持张力慢慢还原。\n3. 如果躯干晃动或关节抢先发力，减少次数并重新调整轨迹。\n4. 只有能把同一姿势保持到最后一次，才增加下一组的次数。\n\n- 呼吸\n\n发力时呼气，回到起始位置时吸气。吃力时也不要长时间憋气，腹部收紧和呼吸要同时保持。\n\n● 注意事项\n\n1. 出现刺痛、麻木或关节不适时立即停止。\n2. 不要靠快速借力或塌腰硬凑次数。\n3. 姿势开始走样就结束本组，下一组调整次数或幅度。",
+   "srcHash": "a35eeac0"
+  },
+  "desc_generic_weighted": {
+   "text": "● 提示\n\n%1$s是锻炼%2$s的动作。比起加重量，更重要的是固定躯干、让每次的起始和结束姿势保持一致。感受目标肌肉发力，保持呼吸和速度稳定。\n\n● 动作讲解\n\n- 准备\n\n1. 舒适地握住器械，稳定双脚、骨盆和躯干。\n2. 不要耸肩，找到关节能自然活动的位置。\n3. 先用轻重量做一组，检查是否疼痛以及动作幅度。\n\n- 动作\n\n1. 用目标肌肉发力，用1～2秒举起或拉动重量。\n2. 在收缩点不借力地稍作停顿，控制住重量慢慢还原。\n3. 如果躯干晃动或关节抢先发力，降低重量和次数并重新调整轨迹。\n4. 只有能把同一姿势保持到最后一次，才增加下一组的重量。\n\n- 呼吸\n\n发力时呼气，回到起始位置时吸气。重量大时也不要长时间憋气，腹部收紧和呼吸要同时保持。\n\n● 注意事项\n\n1. 出现刺痛、麻木或关节不适时立即停止。\n2. 不要靠快速借力、超重或塌腰硬凑次数。\n3. 姿势开始走样就结束本组，下一组调整重量或幅度。",
+   "srcHash": "f0be1dde"
+  },
+  "cd_superset": {
+   "text": "超级组",
+   "srcHash": "4e75fbdc"
+  },
+  "cd_exercise_3d": {
+   "text": "%1$s 3D演示",
+   "srcHash": "d58d69db"
+  },
+  "set_number_label": {
+   "text": "第%1$s组",
+   "srcHash": "c5144b4c"
+  },
+  "rest_strip_vertical": {
+   "text": "%1$s %2$d秒",
+   "srcHash": "16b1ea96"
+  },
+  "rest_completed_set_line": {
+   "text": "%1$s · %2$s 完成   %3$s%4$s",
+   "srcHash": "51583fdb"
+  },
+  "workout_stat_target_prefix": {
+   "text": "目标 ",
+   "srcHash": "474455ff"
+  },
+  "workout_stat_done_prefix": {
+   "text": "完成 ",
+   "srcHash": "2fe35d7a"
+  },
+  "unit_sec_short": {
+   "text": "秒",
+   "srcHash": "1fd639e1"
+  },
+  "unit_min_short": {
+   "text": "分",
+   "srcHash": "ca4a1878"
+  },
+  "unit_reps_short": {
+   "text": "次",
+   "srcHash": "0ef6c01e"
+  },
+  "workout_heading_plan": {
+   "text": "训练安排 · %1$d组",
+   "srcHash": "7617004b"
+  },
+  "workout_heading_rest_after_set": {
+   "text": "第%1$s组后休息",
+   "srcHash": "123ce015"
+  },
+  "workout_heading_completed_sets": {
+   "text": "已完成 %1$d / %2$d组",
+   "srcHash": "764fc0e6"
+  },
+  "workout_heading_prep_warmup": {
+   "text": "准备热身",
+   "srcHash": "6878260b"
+  },
+  "workout_heading_prep_set": {
+   "text": "准备第%1$s组",
+   "srcHash": "2f2e3712"
+  },
+  "workout_heading_set_in_progress": {
+   "text": "第%1$s组进行中",
+   "srcHash": "66ddf9aa"
+  },
+  "workout_action_start_and_finish_all": {
+   "text": "开始并全部完成",
+   "srcHash": "95ec8145"
+  },
+  "workout_action_finish_remaining": {
+   "text": "完成剩余组",
+   "srcHash": "6dcef7ac"
+  },
+  "workout_skip_other_side": {
+   "text": "跳过%1$s",
+   "srcHash": "5e61e1d4"
+  },
+  "workout_other_arm": {
+   "text": "另一只手臂",
+   "srcHash": "2ddcbc93"
+  },
+  "workout_other_leg": {
+   "text": "另一条腿",
+   "srcHash": "7d0c7454"
+  },
+  "workout_next_exercise": {
+   "text": "下一个动作",
+   "srcHash": "c9ce4c98"
+  },
+  "col_time_sec": {
+   "text": "时间(秒)",
+   "srcHash": "abe83774"
+  },
+  "workout_set_estimated": {
+   "text": "预估",
+   "srcHash": "a77cf406"
+  },
+  "cd_set_completed": {
+   "text": "%1$s 已完成",
+   "srcHash": "09579f04"
+  },
+  "cd_set_complete": {
+   "text": "完成%1$s",
+   "srcHash": "b379a01a"
+  },
+  "workout_next_target_prefix": {
+   "text": "下次目标  ",
+   "srcHash": "f2463008"
+  },
+  "action_apply": {
+   "text": "应用",
+   "srcHash": "6a1c963d"
+  },
+  "cd_delete_item": {
+   "text": "删除%1$s",
+   "srcHash": "a8e4c5c9"
+  },
+  "cd_no_set_to_delete": {
+   "text": "没有可删除的组",
+   "srcHash": "27324fb9"
+  },
+  "unit_sets_format": {
+   "text": "%1$d组",
+   "srcHash": "c6f3b535"
+  },
+  "workout_set_rest_badge": {
+   "text": "%1$d秒 ⏱",
+   "srcHash": "698c08fc"
+  },
+  "cd_exercise_dot": {
+   "text": "第%1$d个动作 %2$s",
+   "srcHash": "91011551"
+  },
+  "workout_volume_prefix": {
+   "text": "容量 ",
+   "srcHash": "e416c16f"
+  },
+  "workout_last_volume": {
+   "text": "上次 %1$s%2$s",
+   "srcHash": "cde83f83"
+  },
+  "rest_start_prep": {
+   "text": "准备开始",
+   "srcHash": "27106fe0"
+  },
+  "cd_expand_rest": {
+   "text": "展开休息",
+   "srcHash": "8582dc34"
+  },
+  "cd_collapse_rest": {
+   "text": "收起休息",
+   "srcHash": "6e0a240d"
+  },
+  "rest_after_set": {
+   "text": "组后休息",
+   "srcHash": "e84d5cf1"
+  },
+  "unit_sec_spaced": {
+   "text": " 秒",
+   "srcHash": "ff5a5451"
+  },
+  "rest_minus_10s": {
+   "text": "−10秒",
+   "srcHash": "c2d9ca26"
+  },
+  "rest_plus_10s": {
+   "text": "+10秒",
+   "srcHash": "84157967"
+  },
+  "cd_rest_minus_10s": {
+   "text": "减少10秒",
+   "srcHash": "99a05d15"
+  },
+  "cd_rest_plus_10s": {
+   "text": "增加10秒",
+   "srcHash": "ec147302"
+  },
+  "rest_prep_paused": {
+   "text": "准备开始 · 已暂停",
+   "srcHash": "f18c33b5"
+  },
+  "rest_paused": {
+   "text": "休息 · 已暂停",
+   "srcHash": "37671d29"
+  },
+  "rest_in_progress": {
+   "text": "休息中",
+   "srcHash": "176f5713"
+  },
+  "action_continue": {
+   "text": "继续",
+   "srcHash": "23a9f022"
+  },
+  "rest_skip_prep": {
+   "text": "跳过准备",
+   "srcHash": "92f135a0"
+  },
+  "rest_skip": {
+   "text": "跳过休息",
+   "srcHash": "8c0b281f"
+  },
+  "set_clock_in_progress": {
+   "text": "本组进行中  %1$s",
+   "srcHash": "defdea88"
+  },
+  "rest_total_sec": {
+   "text": "共%1$d秒",
+   "srcHash": "fa6ae138"
+  },
+  "action_skip": {
+   "text": "跳过",
+   "srcHash": "b6962f6d"
+  },
+  "cd_resume_action": {
+   "text": "重新开始",
+   "srcHash": "c0128255"
+  },
+  "cd_stop_action": {
+   "text": "暂停",
+   "srcHash": "7a39039c"
+  },
+  "prep_panel_title": {
+   "text": "训练准备",
+   "srcHash": "eb36cca3"
+  },
+  "prep_read_failed": {
+   "text": "无法读取准备设置，请检查存储状态。",
+   "srcHash": "cea3600b"
+  },
+  "prep_wearing_unset": {
+   "text": "未设置佩戴信息 · 不做个人校准直接开始",
+   "srcHash": "60868d96"
+  },
+  "wearing_left": {
+   "text": "左手",
+   "srcHash": "a980a213"
+  },
+  "wearing_right": {
+   "text": "右手",
+   "srcHash": "3e8c5f7f"
+  },
+  "wearing_outside": {
+   "text": "手背侧",
+   "srcHash": "395ae875"
+  },
+  "wearing_inside": {
+   "text": "手心侧",
+   "srcHash": "baa24e23"
+  },
+  "wearing_unknown": {
+   "text": "未确认",
+   "srcHash": "dc0c487c"
+  },
+  "prep_open_profile": {
+   "text": "个人资料·佩戴设置",
+   "srcHash": "663fde92"
+  },
+  "prep_q_external_rotation": {
+   "text": "是否掌心朝上、小臂水平地开始？",
+   "srcHash": "f0d28366"
+  },
+  "prep_q_reverse_fly": {
+   "text": "是否以手背朝上的握法开始？",
+   "srcHash": "5ddf51ad"
+  },
+  "prep_q_lateral_raise": {
+   "text": "是否从手臂垂于身体两侧的姿势开始？",
+   "srcHash": "63af0cc7"
+  },
+  "summary_sets_breakdown": {
+   "text": "不含暂停 · 正式组 %1$d / 热身组 %2$d",
+   "srcHash": "67aed249"
+  },
+  "summary_measured_spans": {
+   "text": "测量时段 · 训练%1$d分 / 休息%2$d分 / 暂停%3$d分%4$s",
+   "srcHash": "d5a110d1"
+  },
+  "summary_partial_suffix": {
+   "text": " · 部分时段",
+   "srcHash": "c0ef552c"
+  },
+  "summary_total_volume": {
+   "text": "总容量 · %1$s",
+   "srcHash": "b707cd3f"
+  },
+  "summary_volume_note": {
+   "text": "输入重量 × 完成次数之和 · 按记录时的输入口径（自重、辅助重量等）",
+   "srcHash": "e93c7a5a"
+  },
+  "summary_est_kcal": {
+   "text": "预估活动消耗 · %1$s",
+   "srcHash": "12954a45"
+  },
+  "summary_approx_kcal": {
+   "text": "约%1$d千卡",
+   "srcHash": "c63e5946"
+  },
+  "summary_hr_line": {
+   "text": "平均心率 %1$s · 最高 %2$s bpm",
+   "srcHash": "5ce69723"
+  },
+  "summary_unmeasured": {
+   "text": "未测量",
+   "srcHash": "9f56cd0f"
+  },
+  "summary_hr_gaps": {
+   "text": "部分心率缺失 · 空白处不连线",
+   "srcHash": "2b56893a"
+  },
+  "summary_hr_phone_time": {
+   "text": "训练心率 · 以手机接收时间为准",
+   "srcHash": "24219922"
+  },
+  "summary_by_exercise": {
+   "text": "各动作记录",
+   "srcHash": "7df4aa30"
+  },
+  "summary_volume_unknown": {
+   "text": "容量未确认",
+   "srcHash": "3cdb59ac"
+  },
+  "summary_missing_conditions": {
+   "text": "部分器械或条件未填写 · 仅比较填写相同的部分",
+   "srcHash": "5a019fe3"
+  },
+  "summary_prev_same_cond_delta": {
+   "text": "与同等条件的上次记录相比 %1$s · 正式组",
+   "srcHash": "4a23ef83"
+  },
+  "summary_prev_same_cond_none": {
+   "text": "没有同等条件的历史记录",
+   "srcHash": "9c02d4e4"
+  },
+  "summary_set_count_changed": {
+   "text": "完成的正式组数不同 · 不能仅凭容量增加判断进步",
+   "srcHash": "ba4ac6f7"
+  },
+  "summary_same_weight_delta": {
+   "text": "%1$s · 组数相同时 %2$d → %3$d次 (%4$s)",
+   "srcHash": "c5dbf438"
+  },
+  "summary_same_reps_delta": {
+   "text": "%1$d次 · 重量 %2$s → %3$s",
+   "srcHash": "159638f1"
+  },
+  "summary_set_line": {
+   "text": "第%1$d组 · %2$s%3$s",
+   "srcHash": "a2c55fff"
+  },
+  "summary_warmup_prefix": {
+   "text": "热身 · ",
+   "srcHash": "caeff55c"
+  },
+  "summary_removed_exercises": {
+   "text": "本次没做的动作 · %1$s",
+   "srcHash": "9caac16a"
+  },
+  "summary_hide_details": {
+   "text": "收起记录说明",
+   "srcHash": "e53cb94e"
+  },
+  "summary_show_details": {
+   "text": "记录说明",
+   "srcHash": "cd390536"
+  },
+  "summary_saved_note": {
+   "text": "训练记录已保存。离开此页面后分析仍会继续。",
+   "srcHash": "20b38da0"
+  },
+  "hold_time_unentered": {
+   "text": "未填时间",
+   "srcHash": "2a354da7"
+  },
+  "live_preparing": {
+   "text": "正在准备测量",
+   "srcHash": "19fe3710"
+  },
+  "live_wrist_steady": {
+   "text": "正在确认手腕稳定",
+   "srcHash": "0a1822f6"
+  },
+  "live_hold_steady": {
+   "text": "保持不动1.2秒",
+   "srcHash": "0aefeb14"
+  },
+  "live_check_direction": {
+   "text": "确认手腕朝向",
+   "srcHash": "3acd7706"
+  },
+  "live_hold_or_start": {
+   "text": "保持2秒，或直接在手表上开始",
+   "srcHash": "4887bf68"
+  },
+  "live_reps_done_suffix": {
+   "text": "次完成",
+   "srcHash": "2ab0aba9"
+  },
+  "live_reps_target_suffix": {
+   "text": "/%1$d次",
+   "srcHash": "5b9984b5"
+  },
+  "manual_count_hint_unilateral": {
+   "text": "没做的一侧请填0。",
+   "srcHash": "fce01c7c"
+  },
+  "manual_count_hint_zero": {
+   "text": "也可以记录0次。",
+   "srcHash": "9a5f75a8"
+  },
+  "manual_count_set_target": {
+   "text": "第%1$d组%2$s · 目标%3$d次",
+   "srcHash": "030bd917"
+  },
+  "manual_count_placeholder": {
+   "text": "实际次数",
+   "srcHash": "725ab01b"
+  },
+  "manual_count_submit_entered": {
+   "text": "按输入次数完成",
+   "srcHash": "30f28e06"
+  },
+  "manual_count_submit_target_one": {
+   "text": "按目标%1$d次记录",
+   "srcHash": "c42922be"
+  },
+  "manual_count_submit_target_all": {
+   "text": "全部按目标次数记录",
+   "srcHash": "d9fa81d1"
+  },
+  "rest_readout_min_sec": {
+   "text": "%1$d分%2$d秒",
+   "srcHash": "4db12f08"
+  },
+  "rest_dial_reset": {
+   "text": "恢复默认值",
+   "srcHash": "13ea0bb0"
+  },
+  "cd_rest_readout_input": {
+   "text": "组后休息 %1$s，直接输入秒数",
+   "srcHash": "0a6570fd"
+  },
+  "cd_rest_dial": {
+   "text": "组后休息转盘 %1$s",
+   "srcHash": "585ed94b"
+  },
+  "rest_keypad_hint_range": {
+   "text": "按秒输入 (0～%1$d秒)",
+   "srcHash": "45869de1"
+  },
+  "rest_keypad_hint_max": {
+   "text": "按上限%1$d秒 (%2$s) 应用",
+   "srcHash": "b5423261"
+  },
+  "cd_backspace": {
+   "text": "删除",
+   "srcHash": "c8dbc399"
+  },
+  "action_cancel": {
+   "text": "取消",
+   "srcHash": "be876433"
+  },
+  "keypad_weight": {
+   "text": "重量",
+   "srcHash": "35f53854"
+  },
+  "keypad_reps": {
+   "text": "次数",
+   "srcHash": "58d5faf4"
+  },
+  "action_close": {
+   "text": "关闭",
+   "srcHash": "1e8c1020"
+  },
+  "keypad_next_field": {
+   "text": "下一个 · %1$s",
+   "srcHash": "213c8bd9"
+  },
+  "keypad_finish_set": {
+   "text": "完成%1$s",
+   "srcHash": "b379a01a"
+  },
+  "rest_group_deadlift": {
+   "text": "硬拉",
+   "srcHash": "b17cf0cc"
+  },
+  "rest_group_deadlift_hint": {
+   "text": "传统硬拉、相扑硬拉、六角杠硬拉",
+   "srcHash": "da13d3ff"
+  },
+  "rest_group_heavy": {
+   "text": "大重量复合动作",
+   "srcHash": "3cb2bfac"
+  },
+  "rest_group_heavy_hint": {
+   "text": "卧推、T杠划船、深蹲、腿举等",
+   "srcHash": "61b5857f"
+  },
+  "rest_group_large": {
+   "text": "大肌群",
+   "srcHash": "bb402443"
+  },
+  "rest_group_large_hint": {
+   "text": "其他胸、背、腿（推胸、下拉等）",
+   "srcHash": "82f3efa0"
+  },
+  "rest_group_small": {
+   "text": "小肌群",
+   "srcHash": "a83b1702"
+  },
+  "rest_group_small_hint": {
+   "text": "手臂、肩、腹肌、小腿等",
+   "srcHash": "d3ac269f"
+  },
+  "insight_tempo": {
+   "text": "节奏 %1$d",
+   "srcHash": "6ed159cc"
+  },
+  "insight_slower": {
+   "text": "后段变慢%1$d%%",
+   "srcHash": "28366923"
+  },
+  "insight_faster": {
+   "text": "后段变快%1$d%%",
+   "srcHash": "91dde0a4"
+  },
+  "insight_steady": {
+   "text": "速度稳定",
+   "srcHash": "edf01f44"
+  },
+  "prog_reason_bodyweight_add_rep": {
+   "text": "自重动作，试着多做1次",
+   "srcHash": "4428d067"
+  },
+  "prog_reason_all_top": {
+   "text": "所有正式组都达到了目标次数",
+   "srcHash": "5eac5d32"
+  },
+  "prog_reason_below_min": {
+   "text": "保持重量，让所有正式组都达到最低次数",
+   "srcHash": "e9022575"
+  },
+  "prog_reason_add_rep": {
+   "text": "用当前重量，总次数试着只多做1次",
+   "srcHash": "f52cf0e3"
+  },
+  "rest_reason_hr_high": {
+   "text": "心率还没有充分恢复",
+   "srcHash": "e232f198"
+  },
+  "rest_reason_near_failure": {
+   "text": "上一组接近力竭",
+   "srcHash": "7b419664"
+  },
+  "workout_stop_calibration_first": {
+   "text": "请结束校准后再开始训练",
+   "srcHash": "8a7d55f2"
+  },
+  "workout_add_first": {
+   "text": "请先添加动作和组",
+   "srcHash": "27ffbcc7"
+  },
+  "workout_wearing_load_failed": {
+   "text": "无法读取佩戴设置，请检查个人资料设置。",
+   "srcHash": "70f9a5f7"
+  },
+  "workout_wearing_save_failed": {
+   "text": "佩戴状态保存失败，请重新开始。",
+   "srcHash": "48891da2"
+  },
+  "workout_watch_app_ready": {
+   "text": "手表应用已就绪 · 开始训练",
+   "srcHash": "0485c589"
+  },
+  "workout_open_watch_app": {
+   "text": "请打开手表应用",
+   "srcHash": "54fb4dd6"
+  },
+  "workout_watch_connecting": {
+   "text": "正在连接手表",
+   "srcHash": "87c2922b"
+  },
+  "workout_watch_resyncing": {
+   "text": "正在与手表重新同步训练状态",
+   "srcHash": "97c1f310"
+  },
+  "workout_state_changed": {
+   "text": "训练状态已变更，请确认当前状态",
+   "srcHash": "f6ec08b6"
+  },
+  "workout_apply_choice_failed_state": {
+   "text": "应用选择失败，请确认当前状态",
+   "srcHash": "3ee3ba4e"
+  },
+  "workout_apply_choice_failed": {
+   "text": "应用选择失败",
+   "srcHash": "b14679b9"
+  },
+  "workout_watch8_checking": {
+   "text": "正在确认Watch8连接",
+   "srcHash": "4936c11d"
+  },
+  "workout_watch_waiting": {
+   "text": "等待手表训练状态",
+   "srcHash": "d308af5c"
+  },
+  "workout_saved_watch_sync_failed": {
+   "text": "已保存 · 手表同步失败",
+   "srcHash": "c042c37b"
+  },
+  "workout_weight_invalid": {
+   "text": "重量请输入0以上的数字",
+   "srcHash": "c294388c"
+  },
+  "workout_set_delete_failed": {
+   "text": "无法读取组设置，未删除",
+   "srcHash": "0ea8e818"
+  },
+  "action_undo": {
+   "text": "撤销",
+   "srcHash": "b9bfec48"
+  },
+  "workout_rest_after_this_set": {
+   "text": "本组后的休息",
+   "srcHash": "dbe594d7"
+  },
+  "action_default": {
+   "text": "默认值",
+   "srcHash": "10ccf42a"
+  },
+  "workout_hr_waiting": {
+   "text": "等待手表心率",
+   "srcHash": "608e0020"
+  },
+  "workout_watch_connected": {
+   "text": "手表已连接",
+   "srcHash": "7102a060"
+  },
+  "workout_watch_disconnected_auto": {
+   "text": "手表未连接 · 连接后自动发送",
+   "srcHash": "8f5aa3c6"
+  },
+  "workout_watch8_ready": {
+   "text": "Watch8已连接 · 可以开始训练",
+   "srcHash": "c6a4e136"
+  },
+  "workout_watch8_disconnected": {
+   "text": "Watch8未连接",
+   "srcHash": "6b37aea1"
+  },
+  "workout_watch_check_failed": {
+   "text": "手表连接检查失败",
+   "srcHash": "160efbc1"
+  },
+  "workout_hold_complete_one": {
+   "text": "计时动作请用秒表逐组完成",
+   "srcHash": "c0f4fe15"
+  },
+  "workout_complete_all": {
+   "text": "完成所有组",
+   "srcHash": "24206734"
+  },
+  "workout_set_changed": {
+   "text": "组已变更，请确认最新次数。",
+   "srcHash": "49738576"
+  },
+  "workout_skip_rest_first": {
+   "text": "休息中无法勾选组，请先跳过休息。",
+   "srcHash": "a9b2645b"
+  },
+  "workout_complete_save_failed": {
+   "text": "组完成保存失败 · 训练仍保留",
+   "srcHash": "4a142cc5"
+  },
+  "workout_unit_kg": {
+   "text": "切换为公斤",
+   "srcHash": "a4980cd4"
+  },
+  "workout_unit_lb": {
+   "text": "切换为磅",
+   "srcHash": "d9187749"
+  },
+  "rest_short": {
+   "text": "短休息",
+   "srcHash": "d7cc3eff"
+  },
+  "rest_normal": {
+   "text": "常规休息",
+   "srcHash": "af73eb96"
+  },
+  "rest_hypertrophy": {
+   "text": "增肌常用",
+   "srcHash": "3a636774"
+  },
+  "rest_heavy": {
+   "text": "大重量休息",
+   "srcHash": "12baa31d"
+  },
+  "rest_long": {
+   "text": "长休息",
+   "srcHash": "33a04b38"
+  },
+  "action_replace_exercise": {
+   "text": "替换动作",
+   "srcHash": "b904ee1b"
+  },
+  "action_delete_exercise": {
+   "text": "删除动作",
+   "srcHash": "1e9385d2"
+  },
+  "workout_load_last_sets": {
+   "text": "载入上次的组",
+   "srcHash": "43ef89bb"
+  },
+  "workout_rpe": {
+   "text": "训练强度 (RPE)",
+   "srcHash": "b204027e"
+  },
+  "action_none": {
+   "text": "不评价",
+   "srcHash": "f1be19b8"
+  },
+  "rpe_10": {
+   "text": "一次也做不动了",
+   "srcHash": "f4448621"
+  },
+  "rpe_95": {
+   "text": "大概还能做1次",
+   "srcHash": "1978344d"
+  },
+  "rpe_9": {
+   "text": "肯定还能做1次",
+   "srcHash": "7f297c5f"
+  },
+  "rpe_85": {
+   "text": "大概还能做2次",
+   "srcHash": "3fe6c2f0"
+  },
+  "rpe_8": {
+   "text": "肯定还能做2次",
+   "srcHash": "56ced9dc"
+  },
+  "rpe_7": {
+   "text": "比较轻松",
+   "srcHash": "72dc379f"
+  },
+  "rpe_6": {
+   "text": "热身水平",
+   "srcHash": "b192685b"
+  },
+  "set_normal_note": {
+   "text": "常规正式组",
+   "srcHash": "82e98260"
+  },
+  "set_warmup_note": {
+   "text": "唤醒肌肉的热身",
+   "srcHash": "b6b9b809"
+  },
+  "set_super_note": {
+   "text": "两个动作不休息连做",
+   "srcHash": "e2044987"
+  },
+  "set_drop_note": {
+   "text": "减重后不休息接着做",
+   "srcHash": "c2d25f22"
+  },
+  "set_failure_note": {
+   "text": "做到力竭的组",
+   "srcHash": "71d762e7"
+  },
+  "set_assisted_note": {
+   "text": "借助他人完成的组",
+   "srcHash": "56ea85ab"
+  },
+  "workout_set_type": {
+   "text": "组类型",
+   "srcHash": "354bab41"
+  },
+  "action_not_recorded": {
+   "text": "不记录",
+   "srcHash": "9693f6c8"
+  },
+  "action_details": {
+   "text": "详情",
+   "srcHash": "d211d97f"
+  },
+  "workout_duplicate_set": {
+   "text": "复制到下一组",
+   "srcHash": "6678a2c9"
+  },
+  "workout_delete_set": {
+   "text": "删除本组",
+   "srcHash": "4d86579c"
+  },
+  "workout_result_save_failed": {
+   "text": "训练记录保存失败 · 请重新打开应用",
+   "srcHash": "1ef4647e"
+  },
+  "workout_result_saved_finish_reopen": {
+   "text": "记录已保存 · 重新打开应用即可完成结束",
+   "srcHash": "0be06ce9"
+  },
+  "workout_measure_side": {
+   "text": "测量%1$s",
+   "srcHash": "ee7ac6c7"
+  },
+  "workout_item_deleted": {
+   "text": "已删除%1$s",
+   "srcHash": "44ec86b5"
+  },
+  "workout_default_rest": {
+   "text": "动作默认休息 %1$d秒",
+   "srcHash": "d4d019ba"
+  },
+  "workout_hr_value": {
+   "text": "手表心率  %1$d bpm",
+   "srcHash": "3c0e6d2e"
+  },
+  "workout_next_line": {
+   "text": "下一个：%1$s %2$s · %3$s%4$s",
+   "srcHash": "15feaeb9"
+  },
+  "workout_last_line": {
+   "text": "上次 %1$s",
+   "srcHash": "ee6e08da"
+  },
+  "energy_reason_profile_missing": {
+   "text": "请先填写个人资料",
+   "srcHash": "9effa47c"
+  },
+  "energy_reason_age": {
+   "text": "估算仅适用于19～59岁成年人",
+   "srcHash": "768497eb"
+  },
+  "energy_reason_weight_date": {
+   "text": "需要训练日前90天内的体重",
+   "srcHash": "f94a032c"
+  },
+  "energy_reason_basis": {
+   "text": "请在个人资料中选择消耗估算基准",
+   "srcHash": "852ae2fa"
+  },
+  "energy_reason_duration": {
+   "text": "训练时长未确认",
+   "srcHash": "51cea940"
+  },
+  "energy_reason_average": {
+   "text": "一般力量训练的整场平均估算",
+   "srcHash": "8eecc329"
+  },
+  "energy_method": {
+   "text": "按你选择的多动作、8～15次力量训练整场平均3.5 MET估算。使用不含暂停、含休息的经过时间，并扣除1 MET静息消耗。非个人实测。",
+   "srcHash": "bcb68d49"
+  },
+  "capture_status_pending": {
+   "text": "正在接收手表记录 · 已知原始数据 %1$d/%2$d",
+   "srcHash": "6d2a6d55"
+  },
+  "capture_status_analyzing": {
+   "text": "正在分析速度和动作",
+   "srcHash": "d1733a1e"
+  },
+  "capture_status_failed": {
+   "text": "部分组未分析完",
+   "srcHash": "b99a0fe8"
+  },
+  "capture_status_empty": {
+   "text": "没有确认到传感器原始数据",
+   "srcHash": "a51567b1"
+  },
+  "capture_status_received": {
+   "text": "可查看已接收数据的详细分析",
+   "srcHash": "033354be"
+  },
+  "action_delete": {
+   "text": "删除",
+   "srcHash": "6139b6c3"
+  },
+  "records_title": {
+   "text": "训练记录",
+   "srcHash": "8fbba777"
+  },
+  "records_empty": {
+   "text": "还没有记录",
+   "srcHash": "4b3c5131"
+  },
+  "records_month_empty": {
+   "text": "本月没有记录",
+   "srcHash": "c36b1b2d"
+  },
+  "stats_volume": {
+   "text": "容量",
+   "srcHash": "bfdbce68"
+  },
+  "stats_title": {
+   "text": "统计",
+   "srcHash": "a3352d32"
+  },
+  "stats_week_volume": {
+   "text": "本周容量",
+   "srcHash": "19f3896d"
+  },
+  "stats_this_week": {
+   "text": "本周",
+   "srcHash": "3252b25f"
+  },
+  "stats_last_week": {
+   "text": "上周",
+   "srcHash": "7d3f1e16"
+  },
+  "stats_fatigue": {
+   "text": "肌肉疲劳度",
+   "srcHash": "ba446ca0"
+  },
+  "stats_body_volume": {
+   "text": "各部位容量",
+   "srcHash": "10239b1a"
+  },
+  "stats_all_period": {
+   "text": "全部时间",
+   "srcHash": "13f05d98"
+  },
+  "stats_current_period": {
+   "text": "本期",
+   "srcHash": "e7d6bf90"
+  },
+  "stats_previous_period": {
+   "text": "上期",
+   "srcHash": "68e26e61"
+  },
+  "stats_new_records": {
+   "text": "新纪录",
+   "srcHash": "8dcf252e"
+  },
+  "stats_cumulative": {
+   "text": "累计",
+   "srcHash": "40a2e500"
+  },
+  "stats_workouts": {
+   "text": "训练",
+   "srcHash": "d697e1a4"
+  },
+  "stats_total_time": {
+   "text": "总时长",
+   "srcHash": "36fee88d"
+  },
+  "stats_total_sets": {
+   "text": "总组数",
+   "srcHash": "1ad8c271"
+  },
+  "stats_total_volume": {
+   "text": "总容量",
+   "srcHash": "39eab3f9"
+  },
+  "stats_routine_sets": {
+   "text": "各计划组数",
+   "srcHash": "c6c5f380"
+  },
+  "cd_settings": {
+   "text": "设置",
+   "srcHash": "115bced4"
+  },
+  "records_selected": {
+   "text": "已选%1$s项",
+   "srcHash": "f578cdd9"
+  },
+  "records_year": {
+   "text": "%1$d年",
+   "srcHash": "381126b0"
+  },
+  "records_for_month": {
+   "text": "%1$s的记录",
+   "srcHash": "45b99951"
+  },
+  "cd_prev_month": {
+   "text": "上个月",
+   "srcHash": "77f9e608"
+  },
+  "cd_next_month": {
+   "text": "下个月",
+   "srcHash": "4c33c6a0"
+  },
+  "cd_record_menu": {
+   "text": "%1$s菜单",
+   "srcHash": "7ef55ae1"
+  },
+  "records_duration_sets": {
+   "text": "%1$d分钟 · %2$d组",
+   "srcHash": "f02a6139"
+  },
+  "stats_count_workouts": {
+   "text": "%1$s次",
+   "srcHash": "b918eafb"
+  },
+  "stats_count_minutes": {
+   "text": "%1$s分钟",
+   "srcHash": "49ab5a35"
+  },
+  "stats_count_sets": {
+   "text": "%1$s组",
+   "srcHash": "c5144b4c"
+  },
+  "stats_recent_days": {
+   "text": "最近%1$d天",
+   "srcHash": "0c308dbf"
+  },
+  "stats_days": {
+   "text": "%1$d天",
+   "srcHash": "e7fb1d72"
+  },
+  "stats_hours": {
+   "text": "%1$d小时",
+   "srcHash": "002a0a18"
+  },
+  "cd_stats_body": {
+   "text": "肌肉疲劳度3D人体，两个模型可分别左右旋转",
+   "srcHash": "97a4f24e"
+  },
+  "stats_all_recovered": {
+   "text": "全部已恢复",
+   "srcHash": "07ffd451"
+  },
+  "stats_recovering": {
+   "text": "恢复中 · %1$s",
+   "srcHash": "084540d3"
+  },
+  "stats_now": {
+   "text": "现在",
+   "srcHash": "df159f47"
+  },
+  "stats_future": {
+   "text": "%1$s后",
+   "srcHash": "f9a6f0e4"
+  },
+  "stats_past": {
+   "text": "%1$s前",
+   "srcHash": "5ec86fea"
+  },
+  "cd_stats_fatigue_time": {
+   "text": "时间：以现在为准前后4天，每3小时一档",
+   "srcHash": "d753e0cc"
+  },
+  "stats_equal": {
+   "text": "持平",
+   "srcHash": "30c0c8d6"
+  },
+  "stats_increase": {
+   "text": "增加%1$s kg",
+   "srcHash": "d02ad997"
+  },
+  "stats_decrease": {
+   "text": "减少%1$s kg",
+   "srcHash": "b291a522"
+  },
+  "stats_week_compare": {
+   "text": "较上周同期（至%1$s）  %2$s",
+   "srcHash": "906bebd0"
+  },
+  "cd_stats_week": {
+   "text": "按星期累计容量。本周%1$skg，上周%2$skg",
+   "srcHash": "2c1deb27"
+  },
+  "cd_stats_previous_volume": {
+   "text": "，上期%1$skg",
+   "srcHash": "1944f601"
+  },
+  "cd_stats_radar": {
+   "text": "各部位容量。%1$s",
+   "srcHash": "4c2456d1"
+  },
+  "stats_no_new_records": {
+   "text": "还没有新纪录",
+   "srcHash": "cf4962e1"
+  },
+  "stats_pr_reps": {
+   "text": "+%1$d次",
+   "srcHash": "32ed58ea"
+  },
+  "stats_pr_volume": {
+   "text": "+%1$skg·次",
+   "srcHash": "9e1b0fe6"
+  },
+  "stats_today": {
+   "text": "今天",
+   "srcHash": "3bc6235e"
+  },
+  "result_saved": {
+   "text": "已保存",
+   "srcHash": "f700b8ce"
+  },
+  "result_photo": {
+   "text": "拍一张训练打卡照",
+   "srcHash": "bd45543d"
+  },
+  "result_photo_hint": {
+   "text": "对着镜子拍，会带上今天的记录",
+   "srcHash": "56f8f7b5"
+  },
+  "result_open_camera": {
+   "text": "打开相机",
+   "srcHash": "95fbd658"
+  },
+  "result_carry_routine": {
+   "text": "保存为计划",
+   "srcHash": "2e66e493"
+  },
+  "result_load_failed": {
+   "text": "训练记录读取失败",
+   "srcHash": "deaba240"
+  },
+  "result_loading": {
+   "text": "正在读取训练记录",
+   "srcHash": "744fdc73"
+  },
+  "action_retry": {
+   "text": "重试",
+   "srcHash": "196856a6"
+  },
+  "result_export": {
+   "text": "导出",
+   "srcHash": "0c273764"
+  },
+  "action_confirm": {
+   "text": "确定",
+   "srcHash": "1aacb54c"
+  },
+  "result_export_summary": {
+   "text": "简洁版",
+   "srcHash": "86adccbd"
+  },
+  "result_export_details": {
+   "text": "详细版",
+   "srcHash": "f36ddacc"
+  },
+  "result_pr": {
+   "text": "最佳记录",
+   "srcHash": "3575b8af"
+  },
+  "result_exercise": {
+   "text": "动作",
+   "srcHash": "85a81ce1"
+  },
+  "result_export_processing": {
+   "text": "处理中",
+   "srcHash": "9dec678a"
+  },
+  "result_share": {
+   "text": "分享",
+   "srcHash": "d62648e1"
+  },
+  "result_save_photo": {
+   "text": "保存到相册",
+   "srcHash": "f97f8bd7"
+  },
+  "result_copy_text": {
+   "text": "复制文字",
+   "srcHash": "03a1596f"
+  },
+  "result_take_share": {
+   "text": "拍照分享",
+   "srcHash": "01fe6801"
+  },
+  "result_body_comparison": {
+   "text": "各部位正式组 · 与各动作上次记录对比",
+   "srcHash": "16b2ba2c"
+  },
+  "result_no_body_comparison": {
+   "text": "没有可对比的部位数据",
+   "srcHash": "7945fbd3"
+  },
+  "result_duration": {
+   "text": "训练时长",
+   "srcHash": "6dfbdf97"
+  },
+  "result_sets": {
+   "text": "组数",
+   "srcHash": "00e29806"
+  },
+  "result_avg_hr": {
+   "text": "平均心率",
+   "srcHash": "438949fd"
+  },
+  "result_max_hr": {
+   "text": "最高心率",
+   "srcHash": "ff442e63"
+  },
+  "result_calories": {
+   "text": "消耗热量",
+   "srcHash": "63d31465"
+  },
+  "result_no_hr_graph": {
+   "text": "心率数据不足，无法绘图",
+   "srcHash": "eee332b8"
+  },
+  "result_other_routine": {
+   "text": "按其他计划对比",
+   "srcHash": "70ef1d9f"
+  },
+  "result_pr_mark": {
+   "text": " 最佳",
+   "srcHash": "b5a5d36b"
+  },
+  "result_average_rep": {
+   "text": "平均每次用时",
+   "srcHash": "2da52e43"
+  },
+  "result_tempo_slower": {
+   "text": "逐渐变慢",
+   "srcHash": "ea4d8448"
+  },
+  "result_tempo_faster": {
+   "text": "逐渐变快",
+   "srcHash": "29695fb6"
+  },
+  "result_tempo_steady": {
+   "text": "保持稳定",
+   "srcHash": "0cb5613f"
+  },
+  "result_camera_permission": {
+   "text": "需要相机权限，请在应用设置中授权。",
+   "srcHash": "565a1f5f"
+  },
+  "result_share_opened": {
+   "text": "已打开分享界面",
+   "srcHash": "8074f2fe"
+  },
+  "result_gallery_saved": {
+   "text": "已保存到相册",
+   "srcHash": "78848ab8"
+  },
+  "result_export_failed": {
+   "text": "图片导出失败",
+   "srcHash": "96a7dd2c"
+  },
+  "result_title_done": {
+   "text": "%1$s 完成",
+   "srcHash": "b379a01a"
+  },
+  "result_pr_count": {
+   "text": "最佳记录%1$d项",
+   "srcHash": "2b53d10d"
+  },
+  "result_exercise_best": {
+   "text": "%1$d组 · 最佳%2$s",
+   "srcHash": "4fed714c"
+  },
+  "result_tempo_per_rep": {
+   "text": " %1$s/次",
+   "srcHash": "b3b00160"
+  },
+  "result_export_overview": {
+   "text": "%1$d分钟 · %2$s · %3$d组",
+   "srcHash": "0676f057"
+  },
+  "result_previous": {
+   "text": "之前",
+   "srcHash": "da7e61c6"
+  },
+  "result_weight_pr": {
+   "text": "最大重量新纪录 · %1$s",
+   "srcHash": "aff3fc7b"
+  },
+  "result_tempo_seconds": {
+   "text": "%1$s秒",
+   "srcHash": "6fe5e22c"
+  },
+  "result_tempo_late": {
+   "text": "后段 %1$+d%%",
+   "srcHash": "5e55852d"
+  },
+  "result_muscle_previous": {
+   "text": "%1$s 组数 %2$s→%3$s",
+   "srcHash": "49d6c756"
+  },
+  "result_muscle_sets": {
+   "text": "%1$s %2$s组",
+   "srcHash": "d982fff3"
+  },
+  "result_muscle_first": {
+   "text": " · 首次记录",
+   "srcHash": "ad6cbce4"
+  },
+  "result_muscle_history_unknown": {
+   "text": " · 历史记录不明确",
+   "srcHash": "bb2b99e0"
+  },
+  "result_muscle_intensity": {
+   "text": " · 强度 %1$s%%",
+   "srcHash": "fbe13639"
+  },
+  "result_muscle_compared": {
+   "text": " (%1$d/%2$d个动作)",
+   "srcHash": "70c613f4"
+  },
+  "result_muscle_compare_unavailable": {
+   "text": " · 强度无法比较",
+   "srcHash": "2f777b04"
+  },
+  "result_muscle_new": {
+   "text": " · 新动作%1$d个",
+   "srcHash": "bb6ded5b"
+  },
+  "result_value_seconds": {
+   "text": "%1$s秒",
+   "srcHash": "6fe5e22c"
+  },
+  "result_weight_reps": {
+   "text": "%1$s × %2$s次",
+   "srcHash": "6402487a"
+  },
+  "result_photo_button": {
+   "text": "训练打卡照",
+   "srcHash": "c4ccc0e1"
+  },
+  "result_since_last": {
+   "text": "比上次",
+   "srcHash": "790790a0"
+  },
+  "result_same_as_last": {
+   "text": "与上次相同",
+   "srcHash": "1019bccc"
+  },
+  "result_body_picture": {
+   "text": "今天练到的肌肉",
+   "srcHash": "fd5de9d5"
+  },
+  "stats_fatigue_estimate": {
+   "text": "预估",
+   "srcHash": "a77cf406"
+  },
+  "stats_fatigue_low": {
+   "text": "低",
+   "srcHash": "9f07b9bc"
+  },
+  "stats_fatigue_high": {
+   "text": "高",
+   "srcHash": "5327dee9"
+  },
+  "result_unchanged": {
+   "text": "持平",
+   "srcHash": "d4d15a44"
+  },
+  "result_first": {
+   "text": "首次记录",
+   "srcHash": "ce78586d"
+  },
+  "result_1rm": {
+   "text": "预估1RM %1$s",
+   "srcHash": "24f896c6"
+  },
+  "result_1rm_change": {
+   "text": "预估1RM %1$s → %2$s",
+   "srcHash": "5b6a7910"
+  },
+  "result_approx_kcal": {
+   "text": "约%1$d千卡",
+   "srcHash": "daf84ec0"
+  },
+  "result_vitals": {
+   "text": "平均心率 %1$s · 最高 %2$s · %3$s",
+   "srcHash": "fa25ded3"
+  },
+  "result_camera_open_failed": {
+   "text": "相机打开失败",
+   "srcHash": "7b16e514"
+  },
+  "result_camera_save": {
+   "text": "保存照片",
+   "srcHash": "b765245f"
+  },
+  "result_instagram": {
+   "text": "Instagram 快拍",
+   "srcHash": "90dfe047"
+  },
+  "result_kakao": {
+   "text": "KakaoTalk",
+   "srcHash": "5270764e"
+  },
+  "result_more": {
+   "text": "更多",
+   "srcHash": "6e50bef7"
+  },
+  "result_camera_shot_failed": {
+   "text": "拍摄失败",
+   "srcHash": "61bcd5a8"
+  },
+  "result_photo_save_failed": {
+   "text": "照片保存失败",
+   "srcHash": "2b0fdda6"
+  },
+  "result_share_failed": {
+   "text": "无法打开分享应用",
+   "srcHash": "cd895943"
+  },
+  "result_image_failed": {
+   "text": "图片生成失败",
+   "srcHash": "0ceb5073"
+  },
+  "result_photo_volume_sets": {
+   "text": "%1$s · %2$d组",
+   "srcHash": "947af3d5"
+  },
+  "result_photo_exercise_sets": {
+   "text": "%1$s · %2$d组",
+   "srcHash": "947af3d5"
+  },
+  "result_best_set": {
+   "text": "最佳组",
+   "srcHash": "9de0c642"
+  },
+  "result_image_clip": {
+   "text": "训练照片",
+   "srcHash": "6ad412f5"
+  },
+  "result_share_title": {
+   "text": "分享训练成果",
+   "srcHash": "4ee41c4f"
+  },
+  "record_previous_weight": {
+   "text": "之前%1$s%2$s · +%3$s%2$s",
+   "srcHash": "5e598eca"
+  },
+  "record_weight_reps": {
+   "text": "%1$s%2$s次",
+   "srcHash": "d8687ab8"
+  },
+  "record_same_weight_pr": {
+   "text": "该重量最多次数 · 之前%1$s次",
+   "srcHash": "b989dee7"
+  },
+  "record_1rm_change": {
+   "text": "预估1RM %1$s → %2$s%3$s",
+   "srcHash": "76b17f8e"
+  },
+  "record_volume_change": {
+   "text": "最大容量 %1$s → %2$s%3$s",
+   "srcHash": "649be8cf"
+  },
+  "record_detail_missing": {
+   "text": "没有找到这条记录的详细结果",
+   "srcHash": "70b90623"
+  },
+  "record_sensor_missing": {
+   "text": "本次训练没有保存传感器记录",
+   "srcHash": "32c7c62f"
+  },
+  "record_start": {
+   "text": "按这条记录开始训练",
+   "srcHash": "ff601065"
+  },
+  "record_make_routine": {
+   "text": "用这条记录新建计划",
+   "srcHash": "8c773d8d"
+  },
+  "record_edit": {
+   "text": "修改训练记录",
+   "srcHash": "436118e7"
+  },
+  "record_export_sensors": {
+   "text": "保存传感器记录 ZIP",
+   "srcHash": "5814878d"
+  },
+  "record_delete": {
+   "text": "删除训练记录",
+   "srcHash": "50d0292a"
+  },
+  "record_sets_missing": {
+   "text": "没有找到这条记录的组信息",
+   "srcHash": "af8e6c60"
+  },
+  "record_routine_missing": {
+   "text": "这条记录无法生成计划",
+   "srcHash": "6c511d38"
+  },
+  "record_routine_created": {
+   "text": "已创建计划",
+   "srcHash": "56420a7d"
+  },
+  "record_workout_missing": {
+   "text": "这条记录没有可开始的动作",
+   "srcHash": "b599b785"
+  },
+  "record_no_editable_sets": {
+   "text": "没有可修改的组",
+   "srcHash": "d324dc03"
+  },
+  "record_hold_edit_unavailable": {
+   "text": "计时组无法在此修改",
+   "srcHash": "9b8d135b"
+  },
+  "record_invalid_input": {
+   "text": "请检查输入内容",
+   "srcHash": "571667cc"
+  },
+  "record_edit_done": {
+   "text": "训练记录已修改",
+   "srcHash": "794079be"
+  },
+  "record_edit_failed": {
+   "text": "训练记录修改失败",
+   "srcHash": "f5d0c795"
+  },
+  "record_delete_all_confirm": {
+   "text": "要删除全部训练记录吗？",
+   "srcHash": "aae5dbda"
+  },
+  "record_delete_notice": {
+   "text": "记录、心率和热量会被删除，也不再计入对比和统计。",
+   "srcHash": "b926bee1"
+  },
+  "record_delete_confirm": {
+   "text": "要删除这条训练记录吗？",
+   "srcHash": "131bdb7c"
+  },
+  "record_delete_done": {
+   "text": "训练记录已删除",
+   "srcHash": "d9d1b05e"
+  },
+  "record_delete_failed": {
+   "text": "训练记录删除失败",
+   "srcHash": "9f257b62"
+  },
+  "record_result_missing": {
+   "text": "没有找到已完成的训练结果，请查看训练记录。",
+   "srcHash": "e281087f"
+  },
+  "record_rep_time_note": {
+   "text": "每次用时按手表动作计算。",
+   "srcHash": "7a202c8a"
+  },
+  "record_carry_save_failed": {
+   "text": "无法更改计划保存设置",
+   "srcHash": "0cd5132b"
+  },
+  "record_edit_action": {
+   "text": "修改",
+   "srcHash": "ae5b4377"
+  },
+  "record_delete_some_confirm": {
+   "text": "要删除%1$d条训练记录吗？",
+   "srcHash": "bec274c9"
+  },
+  "record_delete_all_notice": {
+   "text": "将删除全部已保存记录（%1$d条）。",
+   "srcHash": "eb161d59"
+  },
+  "record_delete_some_done": {
+   "text": "已删除%1$d条训练记录",
+   "srcHash": "de573fe6"
+  },
+  "record_delete_some_failed": {
+   "text": "%1$d条未能删除",
+   "srcHash": "efb3ad24"
+  },
+  "record_section_set": {
+   "text": "%1$s · 第%2$d组",
+   "srcHash": "947af3d5"
+  },
+  "record_set_with_type": {
+   "text": "第%1$d组 (%2$s)",
+   "srcHash": "52a44e27"
+  },
+  "record_weight_missing": {
+   "text": "未填重量",
+   "srcHash": "91a9c7fe"
+  },
+  "settings_profile_wearing": {
+   "text": "个人资料 · 手表佩戴",
+   "srcHash": "d513a68f"
+  },
+  "settings_profile_hint": {
+   "text": "身体信息和平时的佩戴习惯保存在手机上，无需登录即可设置。",
+   "srcHash": "56371fa3"
+  },
+  "settings_error_export": {
+   "text": "保存错误日志",
+   "srcHash": "1944be35"
+  },
+  "settings_error_export_note": {
+   "text": "保存用于排查应用退出原因的 ZIP 文件，请在聊天中附上该文件。",
+   "srcHash": "97e8b684"
+  },
+  "settings_sensor_export": {
+   "text": "导出全部传感器记录",
+   "srcHash": "bbc5212a"
+  },
+  "settings_sensor_export_note": {
+   "text": "将手机上积累的手表传感器原始数据按日期分文件夹打包为 ZIP 保存。请在聊天中附上该文件。",
+   "srcHash": "7afce571"
+  },
+  "settings_theme": {
+   "text": "界面主题",
+   "srcHash": "eabd1acb"
+  },
+  "settings_default_rest": {
+   "text": "默认休息时间",
+   "srcHash": "d1b17dbd"
+  },
+  "settings_default_rest_note": {
+   "text": "添加还没有训练记录的动作时使用",
+   "srcHash": "4f2a9f12"
+  },
+  "settings_calibration": {
+   "text": "使用个人校准",
+   "srcHash": "9d9232b3"
+  },
+  "settings_calibration_hint": {
+   "text": "校准过的动作按你的标准计数，关闭则使用通用标准",
+   "srcHash": "e5743123"
+  },
+  "settings_one_arm": {
+   "text": "单臂动作只练一侧",
+   "srcHash": "f6265b07"
+  },
+  "settings_one_arm_hint": {
+   "text": "关闭时，第一只手（腿）完成后需手动记录另一侧",
+   "srcHash": "22d9691f"
+  },
+  "settings_auto_finish": {
+   "text": "手动组自动结束",
+   "srcHash": "24deb476"
+  },
+  "settings_auto_finish_hint": {
+   "text": "超过上一组用时10秒后，按预估次数自动完成",
+   "srcHash": "0fc116c5"
+  },
+  "settings_progression": {
+   "text": "启用渐进超负荷",
+   "srcHash": "0bba321d"
+  },
+  "settings_progression_hint": {
+   "text": "根据训练结果自动填入下次目标",
+   "srcHash": "f0696339"
+  },
+  "settings_example": {
+   "text": "示例",
+   "srcHash": "fc21b1af"
+  },
+  "settings_example_bench": {
+   "text": "卧推 · 目标6～10次",
+   "srcHash": "60b14bdf"
+  },
+  "settings_example_situation": {
+   "text": "出现这种情况时",
+   "srcHash": "47697580"
+  },
+  "settings_next_target": {
+   "text": "下次目标",
+   "srcHash": "9b69f33c"
+  },
+  "settings_example_first": {
+   "text": "第一次做满10次",
+   "srcHash": "774497ee"
+  },
+  "settings_example_second": {
+   "text": "连续2次训练做满10次",
+   "srcHash": "f2356a4d"
+  },
+  "settings_progression_speed": {
+   "text": "进阶速度",
+   "srcHash": "e31a0038"
+  },
+  "theme_system": {
+   "text": "跟随系统",
+   "srcHash": "3e1b8796"
+  },
+  "theme_light": {
+   "text": "浅色",
+   "srcHash": "5fe991c6"
+  },
+  "theme_dark": {
+   "text": "深色",
+   "srcHash": "f1c3b573"
+  },
+  "speed_slow": {
+   "text": "慢",
+   "srcHash": "71c0b7db"
+  },
+  "speed_normal": {
+   "text": "适中",
+   "srcHash": "666599fe"
+  },
+  "speed_fast": {
+   "text": "快",
+   "srcHash": "adaf9daf"
+  },
+  "speed_slow_hint": {
+   "text": "连续3次训练达到目标次数后加重量。",
+   "srcHash": "cf5a9a21"
+  },
+  "speed_normal_hint": {
+   "text": "连续2次训练达到目标次数后加重量。",
+   "srcHash": "4eb7bb62"
+  },
+  "speed_fast_hint": {
+   "text": "一达到目标次数就加重量。",
+   "srcHash": "901908ca"
+  },
+  "speed_example_raise": {
+   "text": "85kg 6次",
+   "srcHash": "69e5a12a"
+  },
+  "speed_example_keep": {
+   "text": "80kg 10次",
+   "srcHash": "27a80d84"
+  },
+  "settings_error_saved": {
+   "text": "错误日志已保存，请在聊天中附上 ZIP 文件。",
+   "srcHash": "cf6b043c"
+  },
+  "settings_error_save_failed": {
+   "text": "错误日志保存失败，请换个保存位置重试。",
+   "srcHash": "ec657edd"
+  },
+  "settings_sensor_save_failed": {
+   "text": "传感器记录保存失败，请换个保存位置重试。",
+   "srcHash": "c4497341"
+  },
+  "settings_save_failed": {
+   "text": "设置保存失败，请重试。",
+   "srcHash": "5bd97ea7"
+  },
+  "settings_sensor_saved": {
+   "text": "已保存%1$d条传感器记录，请在聊天中附上 ZIP 文件。",
+   "srcHash": "d4fe4e75"
+  },
+  "settings_default_rest_group": {
+   "text": "%1$s默认休息时间",
+   "srcHash": "63029c93"
+  },
+  "profile_title": {
+   "text": "个人资料",
+   "srcHash": "3cf861da"
+  },
+  "profile_optional": {
+   "text": "所有项目均为选填，未填写的信息不会推测补全。",
+   "srcHash": "5526967e"
+  },
+  "profile_age": {
+   "text": "年龄（选填，用于估算整场平均热量）",
+   "srcHash": "871a3c03"
+  },
+  "profile_sex": {
+   "text": "性别",
+   "srcHash": "b6eec494"
+  },
+  "profile_unspecified": {
+   "text": "未填写",
+   "srcHash": "fcea7da6"
+  },
+  "profile_male": {
+   "text": "男",
+   "srcHash": "5b225182"
+  },
+  "profile_female": {
+   "text": "女",
+   "srcHash": "f414772f"
+  },
+  "profile_other": {
+   "text": "其他",
+   "srcHash": "2991f61c"
+  },
+  "profile_energy": {
+   "text": "按多动作、8～15次的一般力量训练估算活动消耗",
+   "srcHash": "c4b7f635"
+  },
+  "profile_energy_note": {
+   "text": "年龄19～59岁且有训练前90天内测量的体重时，按一般力量训练的平均消耗计算，并非个人实测热量。",
+   "srcHash": "c069e322"
+  },
+  "profile_height": {
+   "text": "身高 (cm)",
+   "srcHash": "1eaafbe0"
+  },
+  "profile_weight": {
+   "text": "体重 (kg)",
+   "srcHash": "49028169"
+  },
+  "profile_weigh_date": {
+   "text": "体重测量日期（例：2026-01-31）",
+   "srcHash": "b9d1d452"
+  },
+  "profile_fat": {
+   "text": "体脂率 (%)",
+   "srcHash": "c2c4af57"
+  },
+  "profile_muscle": {
+   "text": "骨骼肌量（kg，选填）",
+   "srcHash": "68daa331"
+  },
+  "profile_goal": {
+   "text": "目标",
+   "srcHash": "3182dd7d"
+  },
+  "profile_experience": {
+   "text": "训练经验",
+   "srcHash": "ec479556"
+  },
+  "profile_constraints": {
+   "text": "限制与注意事项",
+   "srcHash": "33a536a4"
+  },
+  "profile_equipment": {
+   "text": "常用器械与加重单位",
+   "srcHash": "fa8b5c4a"
+  },
+  "action_save": {
+   "text": "保存",
+   "srcHash": "5fb92622"
+  },
+  "profile_invalid": {
+   "text": "请检查数字、体重测量日期和手表佩戴设置。如果保存期间在其他页面做过改动，请重新打开。",
+   "srcHash": "e20c4500"
+  },
+  "workout_save_exit": {
+   "text": "保存并结束",
+   "srcHash": "9cf2b537"
+  },
+  "workout_discard_exit": {
+   "text": "不保存直接结束",
+   "srcHash": "38ef6603"
+  },
+  "workout_continue": {
+   "text": "继续训练",
+   "srcHash": "4e0e59a9"
+  },
+  "action_cancel_undo": {
+   "text": "撤销",
+   "srcHash": "62ba665d"
+  },
+  "menu_phone": {
+   "text": "手机",
+   "srcHash": "8ce3e5c1"
+  },
+  "menu_watch": {
+   "text": "手表",
+   "srcHash": "7af5a77f"
+  },
+  "menu_checking": {
+   "text": "检查中",
+   "srcHash": "414f13ed"
+  },
+  "menu_unchecked": {
+   "text": "未检查",
+   "srcHash": "8be20227"
+  },
+  "menu_install": {
+   "text": "安装",
+   "srcHash": "6a28baa5"
+  },
+  "menu_check_update": {
+   "text": "检查更新",
+   "srcHash": "a97573d0"
+  },
+  "menu_check_latest": {
+   "text": "检查最新版本",
+   "srcHash": "c6c46d68"
+  },
+  "menu_updating": {
+   "text": "正在更新",
+   "srcHash": "c994f5bd"
+  },
+  "menu_installing": {
+   "text": "安装中",
+   "srcHash": "cd1eac01"
+  },
+  "menu_checking_update": {
+   "text": "正在检查更新",
+   "srcHash": "265b7566"
+  },
+  "menu_title": {
+   "text": "菜单",
+   "srcHash": "13b36d6d"
+  },
+  "menu_devices": {
+   "text": "设备",
+   "srcHash": "e3299f2d"
+  },
+  "menu_wearing_hand": {
+   "text": "确认的佩戴手",
+   "srcHash": "92425b56"
+  },
+  "menu_left": {
+   "text": "左手",
+   "srcHash": "a980a213"
+  },
+  "menu_right": {
+   "text": "右手",
+   "srcHash": "3e8c5f7f"
+  },
+  "menu_unknown": {
+   "text": "未确认",
+   "srcHash": "dc0c487c"
+  },
+  "menu_wearing_direction": {
+   "text": "确认的屏幕方向",
+   "srcHash": "92b46d53"
+  },
+  "menu_outside": {
+   "text": "手背侧",
+   "srcHash": "395ae875"
+  },
+  "menu_inside": {
+   "text": "手心侧",
+   "srcHash": "baa24e23"
+  },
+  "menu_app": {
+   "text": "应用",
+   "srcHash": "1ccc7940"
+  },
+  "menu_version": {
+   "text": "当前版本",
+   "srcHash": "be3e3166"
+  },
+  "menu_update": {
+   "text": "更新",
+   "srcHash": "9ea9bd59"
+  },
+  "menu_disconnected": {
+   "text": "未连接",
+   "srcHash": "01f93105"
+  },
+  "menu_updated_to": {
+   "text": "已更新到%1$s",
+   "srcHash": "fc832032"
+  },
+  "menu_updated_from": {
+   "text": "上一版本 %1$s",
+   "srcHash": "a32428d0"
+  },
+  "menu_tip_wearing": {
+   "text": "把手表在手腕上戴紧，\n传感器读取动作会更准确。",
+   "srcHash": "2a107083"
+  },
+  "menu_tip_calibration": {
+   "text": "训练前先做测量校准，\n就能按你的动作计数。",
+   "srcHash": "29359639"
+  },
+  "menu_tip_privacy": {
+   "text": "记录只保存在本机，无需登录。\n传感器仅在训练和校准时开启。",
+   "srcHash": "029ec84d"
+  },
+  "workout_closed_session": {
+   "text": "训练已结束，请开始新的训练。",
+   "srcHash": "ed6e0f78"
+  },
+  "workout_check_watch": {
+   "text": "请检查手表连接。",
+   "srcHash": "b0b418d2"
+  },
+  "workout_watch8_connected": {
+   "text": "Watch8已连接",
+   "srcHash": "c1e26741"
+  },
+  "workout_watch8_finished_data": {
+   "text": "已接收Watch8训练数据",
+   "srcHash": "22e8479b"
+  },
+  "workout_watch8_finished": {
+   "text": "Watch8训练结束",
+   "srcHash": "209fa8ce"
+  },
+  "workout_watch_data_display_error": {
+   "text": "手表数据显示出错 · 训练记录不受影响",
+   "srcHash": "d39e6213"
+  },
+  "workout_finish": {
+   "text": "结束训练",
+   "srcHash": "00e27010"
+  },
+  "workout_start": {
+   "text": "开始",
+   "srcHash": "b1f28cd2"
+  },
+  "exercise_animation": {
+   "text": "动作演示",
+   "srcHash": "b073b134"
+  },
+  "exercise_info": {
+   "text": "动作详情",
+   "srcHash": "c7754374"
+  },
+  "record_load_failed": {
+   "text": "记录读取失败",
+   "srcHash": "8ba9aed6"
+  },
+  "record_reload_later": {
+   "text": "请稍后重新打开。",
+   "srcHash": "0a54c544"
+  },
+  "record_loading": {
+   "text": "正在读取记录",
+   "srcHash": "ced36759"
+  },
+  "exercise_manual_count_note": {
+   "text": "请在手机或手表上输入实际次数。不根据手腕信号判断次数和腿部姿势。",
+   "srcHash": "a9e073c3"
+  },
+  "routine_order_saved": {
+   "text": "顺序已保存",
+   "srcHash": "36cb600c"
+  },
+  "routine_only_exercise": {
+   "text": "只有一个动作，无法删除",
+   "srcHash": "183e8968"
+  },
+  "routine_completed_exercise_delete": {
+   "text": "有已完成组的动作无法删除",
+   "srcHash": "73c2f3df"
+  },
+  "routine_completed_exercise_replace": {
+   "text": "有已完成组的动作无法替换",
+   "srcHash": "4136f76d"
+  },
+  "routine_add_custom": {
+   "text": "添加我的计划",
+   "srcHash": "5d2869e5"
+  },
+  "routine_load_record": {
+   "text": "从记录载入",
+   "srcHash": "b3c3197e"
+  },
+  "routine_read_failed": {
+   "text": "计划读取失败。原文件会保留，不会被覆盖。",
+   "srcHash": "e4244599"
+  },
+  "routine_save_failed": {
+   "text": "保存失败，之前的数据仍然保留。",
+   "srcHash": "36f1e698"
+  },
+  "routine_rename": {
+   "text": "重命名计划",
+   "srcHash": "faa3291c"
+  },
+  "routine_name": {
+   "text": "计划名称",
+   "srcHash": "bc88068c"
+  },
+  "exercise_record_type": {
+   "text": "记录方式",
+   "srcHash": "98104f33"
+  },
+  "exercise_count_kind": {
+   "text": "计次动作",
+   "srcHash": "f4582146"
+  },
+  "exercise_time_kind": {
+   "text": "计时动作",
+   "srcHash": "f39ced00"
+  },
+  "exercise_custom_add": {
+   "text": "添加自定义动作",
+   "srcHash": "9d5319d4"
+  },
+  "exercise_name": {
+   "text": "动作名称",
+   "srcHash": "22d7057e"
+  },
+  "action_view_details": {
+   "text": "查看详情",
+   "srcHash": "bc63a54b"
+  },
+  "action_deleted": {
+   "text": "已删除",
+   "srcHash": "e7455f5d"
+  },
+  "routine_restore_failed": {
+   "text": "计划恢复失败",
+   "srcHash": "77057eae"
+  },
+  "workout_superset_settings": {
+   "text": "超级组设置",
+   "srcHash": "bef45179"
+  },
+  "workout_stop": {
+   "text": "中止训练",
+   "srcHash": "39d8071a"
+  },
+  "workout_stop_confirm": {
+   "text": "要结束训练吗？",
+   "srcHash": "45f6fe5c"
+  },
+  "workout_no_done_sets": {
+   "text": "没有已完成的组，因此没有可保存的记录。",
+   "srcHash": "bb34fbf0"
+  },
+  "workout_end": {
+   "text": "结束",
+   "srcHash": "086bb533"
+  },
+  "workout_end_save_failed": {
+   "text": "结束训练保存失败 · 请再点一次",
+   "srcHash": "21100b95"
+  },
+  "workout_sync_failed_reopen": {
+   "text": "手表同步失败，请重新打开该组",
+   "srcHash": "1aec82ed"
+  },
+  "workout_set_read_failed": {
+   "text": "已保存的组设置读取失败 · 当前训练保留",
+   "srcHash": "c89bc14d"
+  },
+  "workout_watch_checking": {
+   "text": "正在检查手表连接",
+   "srcHash": "cfa3c7da"
+  },
+  "record_sensor_saved": {
+   "text": "已保存本次训练的%1$d条传感器记录，请在聊天中附上 ZIP 文件。",
+   "srcHash": "ad0c39db"
+  },
+  "workout_watch_count": {
+   "text": "Watch8已连接 · %1$d次 · %2$s",
+   "srcHash": "58900301"
+  },
+  "workout_watch_heart": {
+   "text": "Watch8已连接 · %1$s",
+   "srcHash": "f3e3586f"
+  },
+  "routine_running_detail": {
+   "text": "%1$s · %2$d/%3$d组",
+   "srcHash": "2ec3936a"
+  },
+  "routine_exercise_subtitle": {
+   "text": "%1$s · %2$d组 · 共%3$s",
+   "srcHash": "f7464a6d"
+  },
+  "routine_exercise_deleted": {
+   "text": "已删除%1$s",
+   "srcHash": "ab4c8df7"
+  },
+  "routine_replace_title": {
+   "text": "替换动作\n%1$s",
+   "srcHash": "1b14fdac"
+  },
+  "routine_replaced": {
+   "text": "已换成%1$s",
+   "srcHash": "8dcde779"
+  },
+  "workout_save_done_sets": {
+   "text": "可将已完成的%1$d组保存为记录。",
+   "srcHash": "d12261bd"
+  },
+  "exercise_best_weight": {
+   "text": "最大重量",
+   "srcHash": "49fb23cd"
+  },
+  "exercise_best_volume": {
+   "text": "最大容量",
+   "srcHash": "68131a45"
+  },
+  "routine_new_title": {
+   "text": "新建计划",
+   "srcHash": "db6bcc39"
+  },
+  "workout_set_analysis_done": {
+   "text": "组完成 · %1$s",
+   "srcHash": "08a6f7c6"
+  },
+  "workout_reps_unmeasured": {
+   "text": "次数未测量",
+   "srcHash": "b8202e22"
+  },
+  "profile_load_failed": {
+   "text": "无法打开已保存的个人资料，原有信息仍保留。",
+   "srcHash": "e14bf132"
+  },
+  "profile_back": {
+   "text": "返回",
+   "srcHash": "f090ebd5"
+  },
+  "profile_watch_wearing": {
+   "text": "平时的手表佩戴",
+   "srcHash": "619f228f"
+  },
+  "profile_watch_default_note": {
+   "text": "这是新训练的默认值，进行中训练的佩戴条件不变。",
+   "srcHash": "24728ac1"
+  },
+  "profile_watch_outside": {
+   "text": "请将手表戴在手背一侧。",
+   "srcHash": "e7747233"
+  },
+  "profile_watch_unset": {
+   "text": "未设置佩戴状态",
+   "srcHash": "f5858b7e"
+  },
+  "profile_storage_note": {
+   "text": "个人资料保存在手机上，以往训练中记录的身体信息不会改变。",
+   "srcHash": "c5efe236"
+  },
+  "posture_title": {
+   "text": "各动作的姿势",
+   "srcHash": "393a1734"
+  },
+  "posture_hint": {
+   "text": "告诉我们你常用的握法或姿势，次数识别会更准确。未设置的动作按“不确定”开始。",
+   "srcHash": "855d0eb2"
+  },
+  "posture_this": {
+   "text": "这种做法",
+   "srcHash": "14823f50"
+  },
+  "posture_other": {
+   "text": "另一种做法",
+   "srcHash": "d0712280"
+  },
+  "posture_unknown": {
+   "text": "不确定",
+   "srcHash": "0e4b2023"
+  },
+  "tempo_title": {
+   "text": "各动作节奏提醒",
+   "srcHash": "ca33e841"
+  },
+  "tempo_intro": {
+   "text": "默认关闭。连续超出你设定的时间范围时，手表会提醒你。从使用经过验证的个人计次测量的新组开始生效。",
+   "srcHash": "41b3e4d1"
+  },
+  "tempo_alert": {
+   "text": "节奏提醒",
+   "srcHash": "5ad15df1"
+  },
+  "tempo_range_hint": {
+   "text": "请以秒为单位输入时间范围。留空的项目不提醒。目标时间不是训练处方，也不是动作评分。",
+   "srcHash": "0200e047"
+  },
+  "tempo_rep": {
+   "text": "单次总时长",
+   "srcHash": "7cbe72f5"
+  },
+  "tempo_concentric": {
+   "text": "发力阶段时长",
+   "srcHash": "b8b15ad1"
+  },
+  "tempo_eccentric": {
+   "text": "还原阶段时长",
+   "srcHash": "0632868e"
+  },
+  "tempo_min": {
+   "text": "最短秒数",
+   "srcHash": "493e7222"
+  },
+  "tempo_max": {
+   "text": "最长秒数",
+   "srcHash": "12548602"
+  },
+  "tempo_consecutive": {
+   "text": "连续次数 (1～100次)",
+   "srcHash": "155d3516"
+  },
+  "tempo_interval": {
+   "text": "两次提醒最短间隔（秒）",
+   "srcHash": "3e22b7ff"
+  },
+  "tempo_unconfirmed": {
+   "text": "未经确认的发力和还原时间不用于提醒。",
+   "srcHash": "aae5b55a"
+  },
+  "tempo_invalid": {
+   "text": "请检查时间范围、连续次数和提醒间隔。开启提醒需要设置时间范围。",
+   "srcHash": "e680dc8b"
+  },
+  "tempo_save": {
+   "text": "保存 · 从下一个新组生效",
+   "srcHash": "329f16d9"
+  },
+  "tempo_back_settings": {
+   "text": "返回设置",
+   "srcHash": "2bcff1a7"
+  },
+  "tempo_exercises": {
+   "text": "动作列表",
+   "srcHash": "3919d8ed"
+  },
+  "tempo_saved": {
+   "text": "节奏提醒设置已保存",
+   "srcHash": "82844131"
+  },
+  "posture_save_failed": {
+   "text": "姿势设置保存失败，原选择保持不变。",
+   "srcHash": "3225fcb6"
+  },
+  "tempo_exercise_title": {
+   "text": "%1$s · 节奏",
+   "srcHash": "cf8abf4b"
+  },
+  "posture_q_external_rotation": {
+   "text": "是否掌心朝上、小臂水平地开始？",
+   "srcHash": "f0d28366"
+  },
+  "posture_q_reverse_fly": {
+   "text": "是否以手背朝上的握法开始？",
+   "srcHash": "5ddf51ad"
+  },
+  "posture_q_lateral_raise": {
+   "text": "是否从手臂垂于身体两侧的姿势开始？",
+   "srcHash": "63af0cc7"
+  },
+  "rep_time_label": {
+   "text": "每次用时",
+   "srcHash": "6cdfa74f"
+  },
+  "rep_time_avg": {
+   "text": "平均 %1$s",
+   "srcHash": "11697014"
+  },
+  "rep_time_fastest": {
+   "text": "最快 %1$s",
+   "srcHash": "4cd70b9a"
+  },
+  "rep_time_slowest": {
+   "text": "最慢 %1$s",
+   "srcHash": "dc483ff4"
+  },
+  "rep_time_value": {
+   "text": "%1$s秒",
+   "srcHash": "6fe5e22c"
+  },
+  "rec_warmup_suffix": {
+   "text": " · 热身",
+   "srcHash": "3b67d506"
+  },
+  "rec_more_sets": {
+   "text": "另有%1$d组",
+   "srcHash": "4a3730bc"
+  },
+  "rec_none_title": {
+   "text": "还没有完成的记录",
+   "srcHash": "a5b884c6"
+  },
+  "rec_none_body": {
+   "text": "完成训练后，记录会在这里积累。",
+   "srcHash": "023a05c2"
+  },
+  "rec_days_value": {
+   "text": "%1$d天",
+   "srcHash": "e7fb1d72"
+  },
+  "rec_days_trained": {
+   "text": "训练天数",
+   "srcHash": "da8c56f0"
+  },
+  "rec_sets_value": {
+   "text": "%1$d组",
+   "srcHash": "c6f3b535"
+  },
+  "rec_sets_done": {
+   "text": "完成组数",
+   "srcHash": "5805b320"
+  },
+  "rec_total_time": {
+   "text": "累计时间",
+   "srcHash": "f743a7f2"
+  },
+  "rec_total_reps": {
+   "text": "总次数",
+   "srcHash": "0ca53c4c"
+  },
+  "rec_last": {
+   "text": "最近训练",
+   "srcHash": "ed3ca6c2"
+  },
+  "save_folder": {
+   "text": "WatchCoach",
+   "srcHash": "338c3bdf"
+  },
+  "save_workout_fallback": {
+   "text": "训练",
+   "srcHash": "d697e1a4"
+  },
+  "one_side_other": {
+   "text": "另一侧",
+   "srcHash": "81a8b1a6"
+  },
+  "muscle_custom": {
+   "text": "自定义",
+   "srcHash": "71026d4e"
+  },
+  "equip_custom": {
+   "text": "自定义",
+   "srcHash": "d734129f"
+  },
+  "analysis_avg_rep": {
+   "text": "平均每次用时",
+   "srcHash": "2da52e43"
+  },
+  "analysis_rep_variation": {
+   "text": "每次用时波动",
+   "srcHash": "dac3b64d"
+  },
+  "analysis_late_speed": {
+   "text": "后段速度",
+   "srcHash": "d33a8e6a"
+  },
+  "cd_record_unit_reps": {
+   "text": "次",
+   "srcHash": "0ef6c01e"
+  },
+  "watch_free_workout": {
+   "text": "自由训练",
+   "srcHash": "2c4f826e"
+  },
+  "watch_workout_fallback": {
+   "text": "训练",
+   "srcHash": "d697e1a4"
+  },
+  "routine_default_shoulders": {
+   "text": "肩部专项",
+   "srcHash": "e16cf300"
+  },
+  "routine_default_back_biceps": {
+   "text": "背·二头",
+   "srcHash": "30c34fcd"
+  },
+  "routine_default_chest_triceps": {
+   "text": "胸·三头",
+   "srcHash": "148ffc91"
+  },
+  "routine_default_arms_legs": {
+   "text": "手臂·腿",
+   "srcHash": "b4e25b85"
+  },
+  "watch_routine_shoulders": {
+   "text": "肩部专项",
+   "srcHash": "e16cf300"
+  },
+  "watch_routine_back_biceps": {
+   "text": "背·二头",
+   "srcHash": "30c34fcd"
+  },
+  "watch_routine_chest_triceps": {
+   "text": "胸·三头",
+   "srcHash": "148ffc91"
+  },
+  "watch_routine_arms_legs": {
+   "text": "手臂·腿",
+   "srcHash": "b4e25b85"
+  },
+  "watch_hr_zone": {
+   "text": "区间%1$d",
+   "srcHash": "96c016b6"
+  },
+  "live_hr_bpm": {
+   "text": "心率 %1$dbpm",
+   "srcHash": "b29e10ea"
+  },
+  "live_hr_waiting": {
+   "text": "等待心率测量",
+   "srcHash": "005a3947"
+  },
+  "record_delete_raw_toggle": {
+   "text": "同时删除传感器原始数据",
+   "srcHash": "217426da"
+  },
+  "record_delete_raw_keep_detail": {
+   "text": "%1$d个 · %2$s · 默认：去除心率后保留",
+   "srcHash": "72320ec3"
+  },
+  "record_delete_raw_purge_detail": {
+   "text": "%1$d个 · %2$s · 与记录一起永久删除",
+   "srcHash": "c14b6dca"
+  },
+  "record_delete_raw_protected_title": {
+   "text": "保留传感器原始数据",
+   "srcHash": "9411d46d"
+  },
+  "record_delete_raw_protected_note": {
+   "text": "与校准资料共用的%1$d个原始文件（%2$s）会保留。",
+   "srcHash": "2312e2c0"
+  },
+  "camera_beta_title": {
+   "text": "相机自动计数（测试版）",
+   "srcHash": "ef28cc81"
+  },
+  "camera_beta_starting": {
+   "text": "正在启动相机…",
+   "srcHash": "eca62ef7"
+  },
+  "camera_beta_permission_settings": {
+   "text": "请在设置 › 权限中允许使用相机",
+   "srcHash": "82df3e2f"
+  },
+  "camera_beta_permission_needed": {
+   "text": "自动计数需要相机权限",
+   "srcHash": "519bb9f8"
+  },
+  "camera_beta_unsupported": {
+   "text": "该动作不支持相机自动计数（测试版）",
+   "srcHash": "900df379"
+  },
+  "camera_beta_unsupported_tip": {
+   "text": "该动作暂不支持相机自动计数（测试版）",
+   "srcHash": "8ed46d0b"
+  },
+  "camera_beta_init_error": {
+   "text": "相机初始化错误",
+   "srcHash": "cadc3534"
+  },
+  "camera_beta_copied": {
+   "text": "错误信息已复制",
+   "srcHash": "139aa8ee"
+  },
+  "camera_beta_start_error": {
+   "text": "相机启动失败，请复制错误信息",
+   "srcHash": "cdf05a66"
+  },
+  "camera_beta_pose_error": {
+   "text": "关节识别启动失败，请复制错误信息",
+   "srcHash": "14bb69a7"
+  },
+  "camera_beta_switch_error": {
+   "text": "相机切换失败，请复制错误信息",
+   "srcHash": "dc2e4a8a"
+  },
+  "camera_beta_frame_error": {
+   "text": "无法处理相机画面，请查看错误信息",
+   "srcHash": "e641f0ca"
+  },
+  "camera_beta_front": {
+   "text": "前置",
+   "srcHash": "f8537619"
+  },
+  "camera_beta_rear": {
+   "text": "后置",
+   "srcHash": "08c8952d"
+  },
+  "camera_beta_switch": {
+   "text": "切换前后摄像头",
+   "srcHash": "1bffa7eb"
+  },
+  "camera_beta_ready": {
+   "text": "准备",
+   "srcHash": "9ce364fc"
+  },
+  "camera_beta_one_person": {
+   "text": "仅限1人",
+   "srcHash": "fac68b19"
+  },
+  "camera_beta_full_body": {
+   "text": "全身入镜",
+   "srcHash": "6c6b9965"
+  },
+  "camera_beta_hold_pose": {
+   "text": "保持起始姿势",
+   "srcHash": "475fceb6"
+  },
+  "camera_beta_copy_error": {
+   "text": "复制错误信息",
+   "srcHash": "7c2e4fb5"
+  },
+  "camera_beta_allow": {
+   "text": "允许使用相机",
+   "srcHash": "7b8c3496"
+  },
+  "camera_beta_finish": {
+   "text": "完成本组",
+   "srcHash": "4102a8fd"
+  },
+  "camera_beta_finish_count": {
+   "text": "完成 %1$d次",
+   "srcHash": "abb5357f"
+  },
+  "camera_beta_target": {
+   "text": "/ %1$d次",
+   "srcHash": "b89226dc"
+  },
+  "camera_beta_multiple_people": {
+   "text": "请只让一个人进入画面",
+   "srcHash": "357b06d3"
+  },
+  "camera_beta_no_person": {
+   "text": "请站到全身都能入镜的位置",
+   "srcHash": "c1739253"
+  },
+  "camera_beta_show_arms": {
+   "text": "请让肩、肘、手腕和髋部清晰可见",
+   "srcHash": "46682f5a"
+  },
+  "camera_beta_show_ankles": {
+   "text": "请让从头到脚踝的全身清晰可见",
+   "srcHash": "59923870"
+  },
+  "camera_beta_show_side": {
+   "text": "请从侧面让肩、髋、膝清晰可见",
+   "srcHash": "f7a3e55a"
+  },
+  "camera_beta_show_body": {
+   "text": "请让全身清晰可见",
+   "srcHash": "a28b3eae"
+  },
+  "camera_beta_start_pushup": {
+   "text": "请做好手臂伸直的俯卧撑起始姿势",
+   "srcHash": "62b8e303"
+  },
+  "camera_beta_start_squat": {
+   "text": "请做好直立的深蹲起始姿势",
+   "srcHash": "c5fc6e21"
+  },
+  "camera_beta_start_lunge": {
+   "text": "请做好直立的箭步蹲起始姿势",
+   "srcHash": "5fc5fbfa"
+  },
+  "camera_beta_start_crunch": {
+   "text": "请屈膝仰卧，做好起始姿势",
+   "srcHash": "b4e8e5b8"
+  },
+  "camera_beta_start_pose": {
+   "text": "请做好起始姿势",
+   "srcHash": "4b93cec5"
+  },
+  "camera_beta_hold_still": {
+   "text": "请短暂保持起始姿势",
+   "srcHash": "240dba3f"
+  },
+  "camera_beta_detect_finish": {
+   "text": "正在检测结束姿势…",
+   "srcHash": "e154548a"
+  },
+  "camera_beta_left_frame": {
+   "text": "检测到离开画面 · 结束本组",
+   "srcHash": "8cf76602"
+  },
+  "camera_beta_syncing": {
+   "text": "正在同步相机画面…",
+   "srcHash": "f37c5194"
+  },
+  "camera_beta_start_reps": {
+   "text": "准备完毕 · 开始动作",
+   "srcHash": "59d2f042"
+  },
+  "camera_beta_counting": {
+   "text": "计数中 · 做完后放松姿势或稍停",
+   "srcHash": "46f608d2"
+  },
+  "camera_beta_descending": {
+   "text": "下放中",
+   "srcHash": "bd62ef5f"
+  },
+  "camera_beta_bottom": {
+   "text": "已到最低点",
+   "srcHash": "4de6822b"
+  },
+  "camera_beta_ascending": {
+   "text": "上升中",
+   "srcHash": "ddf3ab27"
+  },
+  "camera_beta_complete": {
+   "text": "自动计数完成",
+   "srcHash": "aac89344"
+  },
+  "camera_beta_angle_pushup": {
+   "text": "将手机立在地上，从侧面（90°）或45°角拍摄最准确",
+   "srcHash": "14b033c5"
+  },
+  "camera_beta_angle_body": {
+   "text": "将手机立在侧面（90°）或45°角，让全身入镜",
+   "srcHash": "7cc01140"
+  },
+  "camera_beta_angle_mat": {
+   "text": "将手机立在侧面（90°）或45°角，让整张垫子入镜",
+   "srcHash": "fa0655ff"
+  },
+  "camera_beta_waiting": {
+   "text": "等待姿势",
+   "srcHash": "ff238654"
+  },
+  "camera_beta_stabilizing": {
+   "text": "稳定中",
+   "srcHash": "c098caa2"
+  },
+  "camera_beta_phase_ready": {
+   "text": "准备计数",
+   "srcHash": "91b0b544"
+  },
+  "camera_beta_down": {
+   "text": "下降",
+   "srcHash": "48381e39"
+  },
+  "camera_beta_low": {
+   "text": "最低点",
+   "srcHash": "1bdc0557"
+  },
+  "camera_beta_up": {
+   "text": "上升",
+   "srcHash": "1dab4755"
+  },
+  "camera_beta_done": {
+   "text": "自动完成",
+   "srcHash": "0e4378c6"
+  },
+  "camera_beta_end_pose": {
+   "text": "检测到结束姿势 · 保存%1$d次",
+   "srcHash": "aaa4a3f6"
+  },
+  "camera_beta_end_frame": {
+   "text": "检测到离开画面 · 保存%1$d次",
+   "srcHash": "16af8c7e"
+  },
+  "camera_beta_end_set": {
+   "text": "检测到动作结束 · 保存%1$d次",
+   "srcHash": "9d052976"
+  },
+  "camera_beta_end_manual": {
+   "text": "完成%1$d次",
+   "srcHash": "bdf5f7d6"
+  }
+ },
+ "plurals": {
+  "count_sets": {
+   "other": "%1$d组",
+   "srcHash": "60192a82"
+  },
+  "count_reps": {
+   "other": "%1$d次",
+   "srcHash": "39c8f010"
+  },
+  "count_exercises": {
+   "other": "%1$d个动作",
+   "srcHash": "34160008"
+  },
+  "count_days_ago": {
+   "other": "%1$d天前",
+   "srcHash": "804d9680"
+  },
+  "count_minutes": {
+   "other": "%1$d分钟",
+   "srcHash": "fc537e95"
+  },
+  "count_seconds": {
+   "other": "%1$d秒",
+   "srcHash": "1969c599"
+  },
+  "count_days": {
+   "other": "%1$d天",
+   "srcHash": "2eed4e78"
+  },
+  "count_hours": {
+   "other": "%1$d小时",
+   "srcHash": "6ea67f1a"
+  },
+  "home_week_count": {
+   "other": "%1$d次",
+   "srcHash": "39c8f010"
+  },
+  "home_rest_days": {
+   "other": "%1$d天没练的计划",
+   "srcHash": "defbf4bf"
+  },
+  "home_weeks_ago": {
+   "other": "%1$d周前",
+   "srcHash": "ee6315f5"
+  },
+  "home_days_ago_unit": {
+   "other": "天前",
+   "srcHash": "18471b3e"
+  },
+  "exercise_count": {
+   "other": "%1$d个动作",
+   "srcHash": "34160008"
+  }
+ }
+}

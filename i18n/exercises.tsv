@@ -1,252 +1,252 @@
-id	ko	en	ja	es	de	pt-BR
-pull_up	풀업	Pull-Up	懸垂（プルアップ）	Dominadas	Klimmzüge	Barra fixa pronada
-assisted_pull_up	어시스티드 머신 풀업	Assisted Pull-Up	アシストプルアップ	Dominadas asistidas	Assistierte Klimmzüge	Barra fixa assistida
-assisted_chin_up	어시스티드 머신 친업	Assisted Chin-Up	アシストチンアップ	Dominadas supinas asistidas	Assist. Klimmzüge Untergriff	Barra supinada assistida
-weighted_pull_up	중량 풀업	Weighted Pull-Up	加重プルアップ	Dominadas con lastre	Klimmzüge mit Zusatzgewicht	Barra fixa com carga
-lying_tbar_row	라잉 티바 로우	Chest-Supported T-Bar Row	チェストサポートTバーロー	Remo en barra T con apoyo	T-Bar-Rudern (Brustauflage)	Remada cavalinho com apoio
-lat_pull_down	랫풀다운	Lat Pulldown	ラットプルダウン	Jalón al pecho	Latziehen	Puxada frontal
-machine_pulldown_pin	머신 풀다운(핀식)	Machine Pulldown (Pin)	マシンプルダウン(ピン)	Jalón en máquina (placas)	Latzug-Maschine (Steckgew.)	Puxada máquina (placas)
-single_arm_machine_pulldown_pin	원암 머신 풀다운(핀식)	1-Arm Machine Pulldown (Pin)	ワンアームプルダウン(ピン)	Jalón máq. 1 mano (placas)	1-Arm Latzug (Steckgew.)	Puxada unilat. máq. (placas)
-machine_pulldown_plate	머신 풀다운(플레이트식)	Machine Pulldown (Plate)	マシンプルダウン(プレート)	Jalón en máquina (discos)	Latzug-Masch. (Plate-Loaded)	Puxada articulada
-machine_front_pulldown_pin	머신 프론트 풀다운(핀식)	Machine Front Pulldown (Pin)	フロントプルダウン(ピン)	Jalón frontal máq. (placas)	Front-Latzug (Steckgewicht)	Puxada frontal máq. (placas)
-machine_front_pulldown_plate	머신 프론트 풀다운(플레이트식)	Front Pulldown (Plate)	フロントプルダウン(プレート)	Jalón frontal máq. (discos)	Front-Latzug (Plate-Loaded)	Puxada frontal articulada
-single_arm_machine_pulldown_plate	원암 머신 풀다운(플레이트식)	1-Arm Pulldown (Plate)	片手プルダウン(プレート)	Jalón máq. 1 mano (discos)	1-Arm Latzug (Plate-Loaded)	Puxada unilateral articulada
-reverse_lat_pull_down	언더 그립 랫풀다운	Underhand Lat Pulldown	リバースラットプルダウン	Jalón al pecho supino	Latziehen im Untergriff	Puxada frontal supinada
-one_arm_lat_pull_down	원암 랫풀다운	One-Arm Lat Pulldown	ワンアームラットプルダウン	Jalón al pecho a una mano	Einarmiges Latziehen	Puxada unilateral na polia
-seated_row	머신 시티드 로우(핀식)	Machine Seated Row (Pin)	シーテッドロー(ピン)	Remo sentado máq. (placas)	Rudern sitzend (Steckgew.)	Remada sentada máq. (placas)
-single_arm_machine_seated_row	원암 머신 시티드 로우(핀식)	One-Arm Machine Row (Pin)	ワンアームマシンロー(ピン)	Remo máq. 1 mano (placas)	1-Arm Rudern (Steckgewicht)	Remada unilat. máq. (placas)
-single_arm_cable_seated_row	원암 케이블 시티드 로우	One-Arm Seated Cable Row	片手シーテッドケーブルロー	Remo sentado polea (1 mano)	1-Arm Rudern sitz. am Kabel	Remada baixa unilat. polia
-cable_seated_row	케이블 시티드 로우	Seated Cable Row	シーテッドケーブルロー	Remo en polea sentado	Rudern sitzend am Kabelzug	Remada baixa na polia
-barbell_row	바벨 로우	Barbell Row	バーベルロー	Remo con barra	Langhantelrudern	Remada curvada com barra
-bent_over_dumbbell_row	덤벨 로우	Dumbbell Row	ダンベルロー	Remo con mancuernas	Kurzhantelrudern	Remada curvada com halteres
-one_arm_dumbbell_row	원암 덤벨 로우	One-Arm Dumbbell Row	ワンアームダンベルロー	Remo con mancuerna (1 mano)	Einarmiges Kurzhantelrudern	Remada unilateral com halter
-ez_biceps_curl	이지바 바이셉 컬	EZ-Bar Biceps Curl	EZバーカール	Curl de bíceps con barra Z	Bizepscurls mit SZ-Stange	Rosca direta com barra W
-barbell_biceps_curl	바벨 바이셉 컬	Barbell Biceps Curl	バーベルカール	Curl de bíceps con barra	Bizepscurls mit Langhantel	Rosca direta com barra
-preacher_curl	머신 프리처 컬	Machine Preacher Curl	マシンプリーチャーカール	Curl predicador en máquina	Preacher Curls am Gerät	Rosca Scott na máquina
-incline_curl	덤벨 인클라인 컬	Incline Dumbbell Curl	インクラインダンベルカール	Curl inclinado (mancuernas)	Schrägbank-Curls (KH)	Rosca inclinada com halteres
-incline_hammer_curl	덤벨 인클라인 해머 컬	Incline Hammer Curl	インクラインハンマーカール	Curl martillo inclinado	Schrägbank-Hammercurls	Rosca martelo inclinada
-dumbbell_curl	덤벨 바이셉 컬	Dumbbell Biceps Curl	ダンベルカール	Curl con mancuernas	Bizepscurls mit Kurzhanteln	Rosca direta com halteres
-dumbbell_pullover	라잉 덤벨 풀오버	Dumbbell Pullover	ダンベルプルオーバー	Pullover con mancuerna	Kurzhantel-Überzüge	Pullover com halter
-barbell_pullover	라잉 바벨 풀오버	Barbell Pullover	バーベルプルオーバー	Pullover con barra	Langhantel-Überzüge	Pullover com barra
-flat_bench	바벨 플랫 벤치 프레스	Barbell Bench Press	ベンチプレス	Press de banca	Bankdrücken	Supino reto
-incline_bench	바벨 인클라인 벤치 프레스	Incline Barbell Bench Press	インクラインベンチプレス	Press inclinado con barra	Schrägbankdrücken (LH)	Supino inclinado com barra
-chest_press	체스트 프레스(핀식)	Machine Chest Press (Pin)	チェストプレス(ピン)	Press pecho máq. (placas)	Brustpresse (Steckgewicht)	Supino máquina (placas)
-dumbbell_bench	덤벨 벤치 프레스	Dumbbell Bench Press	ダンベルベンチプレス	Press banca con mancuernas	Kurzhantel-Bankdrücken	Supino reto com halteres
-machine_fly	머신 플라이	Machine Chest Fly (Pec Deck)	ペックデックフライ	Aperturas en máquina	Butterfly (Gerät)	Voador
-cable_pushdown	케이블 스트레이트바 트라이셉 푸시다운	Triceps Pushdown (Bar)	プレスダウン(バー)	Jalón tríceps (barra recta)	Trizepsdrücken (Stange)	Tríceps pulley barra reta
-cable_overhead_extension	케이블 스트레이트바 오버헤드 트라이셉 익스텐션	Cable Overhead Triceps (Bar)	ケーブルフレンチ(バー)	Tríceps sobre cabeza (barra)	Trizeps über Kopf (Stange)	Tríceps francês polia barra
-single_arm_cable_overhead_extension	원암 케이블 오버헤드 익스텐션	1-Arm Cable Overhead Triceps	片手ケーブルフレンチプレス	Tríceps sobre cabeza 1 mano	1-Arm Trizeps über Kopf	Francês unilateral na polia
-rope_extension	케이블 로프 트라이셉 푸시다운	Rope Triceps Pushdown	ローププレスダウン	Jalón de tríceps con cuerda	Trizepsdrücken am Seil	Tríceps corda na polia
-rope_overhead_extension	케이블 로프 오버헤드 트라이셉 익스텐션	Cable Rope Overhead Extension	ロープフレンチプレス	Tríceps sobre cabeza cuerda	Trizeps über Kopf (Seil)	Tríceps francês com corda
-dumbbell_triceps_extension	덤벨 트라이셉스 익스텐션	Dumbbell Triceps Extension	ダンベルフレンチプレス	Extensión tríceps mancuerna	Trizepsstrecken (Kurzhantel)	Tríceps francês com halter
-machine_triceps_extension	머신 트라이셉스 익스텐션(핀식)	Triceps Extension (Pin)	トライセプスエクステンション(ピン)	Tríceps en máquina (placas)	Trizeps-Maschine (Steckgew.)	Tríceps máquina (placas)
-ez_lying_extension	이지바 라잉 트라이셉스 익스텐션	EZ-Bar Lying Triceps Extension	EZライイングトライセプス	Press francés con barra Z	Stirndrücken (SZ-Stange)	Tríceps testa com barra W
-external_rotation	케이블 익스터널 로테이션	Cable External Rotation	ケーブル外旋	Rotación externa en polea	Außenrotation am Kabelzug	Rotação externa na polia
-single_arm_cable_external_rotation	원암 케이블 익스터널 로테이션	1-Arm Cable External Rotation	ワンアームケーブル外旋	Rotación ext. polea (1 mano)	1-Arm Außenrotation am Kabel	Rotação ext. unilat. polia
-crossover_reverse_fly	케이블 리버스 플라이	Cable Reverse Fly	ケーブルリバースフライ	Aperturas inversas en polea	Reverse Flys am Kabelzug	Crucifixo inverso na polia
-smith_shoulder_press	스미스 스탠딩 숄더 프레스	Smith Standing Overhead Press	スミス立位ショルダープレス	Press militar de pie Multipower	Schulterdrücken steh. (Multipr.)	Desenv. em pé no Smith
-smith_seated_shoulder_press	스미스 시티드 숄더 프레스	Smith Seated Shoulder Press	スミス座位ショルダープレス	Press hombros sentado (Multipower)	Schulterdrücken sitz. (Multipr.)	Desenv. sentado no Smith
-machine_shoulder_press	머신 숄더 프레스(핀식)	Machine Shoulder Press (Pin)	ショルダープレス(ピン)	Press hombros máq. (placas)	Schulterpresse (Steckgew.)	Desenv. máquina (placas)
-dumbbell_shoulder_press	덤벨 숄더 프레스	Dumbbell Shoulder Press	ダンベルショルダープレス	Press hombros con mancuernas	Schulterdrücken (KH)	Desenvolvimento com halteres
-dumbbell_lateral_raise	덤벨 레터럴 레이즈	Dumbbell Lateral Raise	サイドレイズ	Elev. laterales (mancuernas)	Seitheben mit Kurzhanteln	Elevação lateral (halteres)
-single_arm_dumbbell_lateral_raise	원암 덤벨 레터럴 레이즈	1-Arm Dumbbell Lateral Raise	ワンアームサイドレイズ	Elev. lateral manc. (1 mano)	1-Arm Seitheben (Kurzhantel)	Elev. lateral unilat. halter
-one_arm_cable_lateral	원암 케이블 레터럴 레이즈	One-Arm Cable Lateral Raise	片手ケーブルサイドレイズ	Elev. lateral polea (1 mano)	1-Arm Seitheben am Kabelzug	Elev. lateral unilat. polia
-machine_reverse_fly	머신 리버스 플라이	Machine Reverse Fly	マシンリバースフライ	Pájaros en máquina	Reverse Butterfly (Gerät)	Crucifixo inverso na máquina
-single_arm_reverse_pec_deck	원암 머신 리버스 플라이	One-Arm Machine Reverse Fly	ワンアームリバースフライ	Pájaros en máquina (1 mano)	1-Arm Reverse Butterfly	Crucifixo inv. unilat. máq.
-leg_press	머신 레그 프레스	Machine Leg Press	レッグプレス	Prensa de piernas	Beinpresse	Leg press 45°
-seated_leg_curl	시티드 레그 컬	Seated Leg Curl	シーテッドレッグカール	Curl femoral sentado	Beinbeugen sitzend	Cadeira flexora
-leg_extension	레그 익스텐션	Leg Extension	レッグエクステンション	Extensión de piernas	Beinstrecker	Cadeira extensora
-hip_adduction	힙 어덕션(이너 타이)	Hip Adduction Machine	ヒップアダクション	Aductores en máquina	Adduktoren-Maschine	Cadeira adutora
-hip_abduction	힙 어브덕션(아웃 타이)	Hip Abduction Machine	ヒップアブダクション	Abductores en máquina	Abduktoren-Maschine	Cadeira abdutora
-push_up	푸시업	Push-Up	腕立て伏せ	Flexiones	Liegestütze	Flexão de braços
-sit_up	싯업	Sit-Up	シットアップ	Abdominales clásicos	Sit-ups	Abdominal tradicional
-squat	스쿼트	Bodyweight Squat	自重スクワット	Sentadilla con peso corporal	Kniebeuge (Körpergewicht)	Agachamento peso corporal
-barbell_squat	백 스쿼트	Barbell Back Squat	バーベルスクワット	Sentadilla con barra	Kniebeuge (Langhantel)	Agachamento livre
-front_squat	프런트 스쿼트	Barbell Front Squat	フロントスクワット	Sentadilla frontal	Frontkniebeuge	Agachamento frontal
-goblet_squat	케틀벨 고블릿 스쿼트	Kettlebell Goblet Squat	ケトルベルゴブレットスクワット	Sentadilla goblet pesa rusa	Goblet Squat mit Kettlebell	Goblet squat com kettlebell
-dumbbell_goblet_squat	덤벨 고블릿 스쿼트	Dumbbell Goblet Squat	ダンベルゴブレットスクワット	Sentadilla goblet mancuerna	Goblet Squat mit Kurzhantel	Goblet squat com halter
-smith_squat	스미스 스쿼트	Smith Machine Squat	スミススクワット	Sentadilla en Multipower	Kniebeuge an der Multipresse	Agachamento no Smith
-decline_barbell_bench_press	디클라인 바벨 벤치프레스	Decline Barbell Bench Press	デクラインベンチプレス	Press declinado con barra	Negativ-Bankdrücken (LH)	Supino declinado com barra
-incline_dumbbell_bench_press	인클라인 덤벨 벤치프레스	Incline Dumbbell Press	インクラインダンベルプレス	Press inclinado (mancuernas)	Schrägbankdrücken (KH)	Supino inclinado (halteres)
-decline_dumbbell_bench_press	디클라인 덤벨 벤치프레스	Decline Dumbbell Press	デクラインダンベルプレス	Press declinado (mancuernas)	Negativ-Bankdrücken (KH)	Supino declinado (halteres)
-smith_flat_bench_press	스미스 플랫 벤치프레스	Smith Flat Bench Press	スミスベンチプレス	Press de banca en Multipower	Bankdrücken (Multipresse)	Supino reto no Smith
-smith_incline_bench_press	스미스 인클라인 벤치프레스	Smith Incline Bench Press	スミスインクラインプレス	Press inclinado (Multipower)	Schrägbankdrücken (Multipr.)	Supino inclinado no Smith
-machine_chest_press_plate	체스트 프레스(플레이트식)	Machine Chest Press (Plate)	チェストプレス(プレート)	Press pecho máq. (discos)	Brustpresse (Plate-Loaded)	Supino articulado
-incline_machine_chest_press_pin	인클라인 체스트 프레스(핀식)	Incline Chest Press (Pin)	インクラインチェスト(ピン)	Press inclinado máq. (placas)	Schräg-Brustpr. (Steckgew.)	Supino inclinado máq. (placas)
-incline_machine_chest_press_plate	인클라인 체스트 프레스(플레이트식)	Incline Chest Press (Plate)	インクラインチェスト(プレート)	Press inclinado máq. (discos)	Schräg-Brustpresse (Plate-Loaded)	Supino inclinado articulado
-decline_machine_chest_press	디클라인 체스트 프레스	Decline Chest Press Machine	デクラインチェストプレス	Press declinado en máquina	Negativ-Brustpresse (Gerät)	Supino declinado na máquina
-flat_machine_bench_press	머신 플랫 벤치 프레스	Machine Flat Bench Press	マシンフラットベンチプレス	Press banca plano en máquina	Flachbankdrücken am Gerät	Supino reto na máquina
-incline_machine_bench_press_plate	머신 인클라인 벤치 프레스	Incline Bench Mach. (Plate)	マシンインクラインベンチ	Press banca incl. (discos)	Schrägbankdrücken (Plate-Loaded)	Supino inclinado (discos)
-decline_machine_bench_press_plate	머신 디클라인 벤치 프레스	Decline Bench Mach. (Plate)	マシンデクラインベンチ	Press banca decl. (discos)	Negativ-Bankdrücken (Plate-Loaded)	Supino declinado articulado
-cable_fly_high	케이블 플라이(하이)	High-to-Low Cable Fly	ハイケーブルフライ	Cruces en polea alta	Cable Flys von oben	Crucifixo na polia alta
-cable_fly_mid	케이블 플라이(미들)	Mid Cable Fly	ミドルケーブルフライ	Cruces en polea media	Cable Flys auf Brusthöhe	Crucifixo na polia média
-cable_fly_low	케이블 플라이(로우)	Low-to-High Cable Fly	ローケーブルフライ	Cruces en polea baja	Cable Flys von unten	Crucifixo na polia baixa
-incline_dumbbell_fly	인클라인 덤벨 플라이	Incline Dumbbell Fly	インクラインダンベルフライ	Aperturas inclinadas (mancuernas)	Schrägbank-Fliegende (KH)	Crucifixo inclinado (halteres)
-incline_push_up	인클라인 푸쉬업	Incline Push-Up	インクライン腕立て伏せ	Flexiones inclinadas	Liegestütze mit erhöhten Händen	Flexão inclinada
-decline_push_up	디클라인 푸쉬업	Decline Push-Up	デクライン腕立て伏せ	Flexiones declinadas	Liegestütze mit erhöhten Füßen	Flexão declinada
-chest_dip	딥스	Chest Dip	ディップス	Fondos en paralelas	Dips	Paralelas
-weighted_dip	중량 딥스	Weighted Dip	加重ディップス	Fondos con lastre	Dips mit Zusatzgewicht	Paralelas com carga
-floor_press_barbell	플로어 프레스(바벨)	Barbell Floor Press	バーベルフロアプレス	Press en el suelo con barra	Floor Press (Langhantel)	Supino no chão com barra
-hex_press	헥스 프레스	Dumbbell Hex Press	ヘックスプレス	Press hexagonal con mancuernas	Hex Press	Supino hex com halteres
-landmine_press	랜드마인 프레스	Landmine Chest Press	ランドマインプレス	Press landmine	Landmine Press	Press landmine
-single_arm_landmine_press	원암 랜드마인 프레스	One-Arm Landmine Press	ワンアームランドマインプレス	Press landmine a una mano	Einarmige Landmine Press	Press landmine unilateral
-guillotine_press	길로틴 프레스	Guillotine Press	ギロチンプレス	Press guillotina	Guillotine Press	Supino guilhotina
-single_arm_dumbbell_bench_press	원암 덤벨 벤치프레스	One-Arm Dumbbell Bench Press	片手ダンベルベンチプレス	Press banca manc. (1 mano)	1-Arm Bankdrücken (KH)	Supino unilateral com halter
-chin_up	친업	Chin-Up	チンアップ	Dominadas supinas	Klimmzüge im Untergriff	Barra fixa supinada
-neutral_grip_pull_up	뉴트럴그립 풀업	Neutral-Grip Pull-Up	ニュートラルプルアップ	Dominadas con agarre neutro	Klimmzüge im neutralen Griff	Barra fixa pegada neutra
-straight_arm_pulldown	스트레이트 암 풀다운	Straight-Arm Pulldown	ストレートアームプルダウン	Jalón con brazos rectos	Latziehen mit gestreckten Armen	Pulldown de braço reto
-seated_cable_row_close	와이드 그립 케이블 시티드 로우	Wide-Grip Seated Cable Row	ワイドシーテッドケーブルロー	Remo polea agarre ancho	Rudern Kabel (weiter Griff)	Remada baixa pegada aberta
-one_arm_cable_row	원암 케이블 로우	One-Arm Cable Row	ワンアームケーブルロー	Remo en polea a una mano	Einarmiges Rudern am Kabelzug	Remada unilateral na polia
-tbar_row_landmine	랜드마인 티바 로우	Landmine T-Bar Row	ランドマインTバーロー	Remo en barra T (landmine)	T-Bar-Rudern (Landmine)	Remada cavalinho na barra
-chest_supported_dumbbell_row	체스트 서포티드 덤벨 로우	Chest-Supported Dumbbell Row	チェストサポートダンベルロー	Remo con apoyo (mancuernas)	KH-Rudern mit Brustauflage	Remada apoiada com halteres
-single_arm_chest_supported_dumbbell_row	원암 체스트 서포티드 덤벨 로우	One-Arm Chest-Supported Row	片手チェストサポートロー	Remo con apoyo a una mano	1-Arm KH-Rudern (Brustaufl.)	Remada apoiada unilateral
-machine_row_plate	머신 시티드 로우(플레이트식)	Machine Seated Row (Plate)	シーテッドロー(プレート)	Remo sentado máq. (discos)	Rudern sitz. (Plate-Loaded)	Remada articulada
-single_arm_plate_loaded_row	원암 머신 시티드 로우(플레이트식)	One-Arm Machine Row (Plate)	片手マシンロー(プレート)	Remo máq. 1 mano (discos)	1-Arm Rudern (Plate-Loaded)	Remada unilateral articulada
-high_row_machine	머신 하이 로우	Machine High Row	マシンハイロー	Remo alto en máquina	High Row am Gerät	High row articulada
-single_arm_high_row_machine	원암 머신 하이 로우	One-Arm Machine High Row	ワンアームマシンハイロー	Remo alto máquina (1 mano)	Einarmige High Row am Gerät	High row unilat. máquina
-seal_row	씰 로우	Barbell Seal Row	シールロー	Remo foca (seal row)	Seal Row	Remada foca (seal row)
-meadows_row	메도우스 로우	Meadows Row	メドウズロー	Remo Meadows	Meadows Row	Remada Meadows
-inverted_row	인버티드 로우	Inverted Row	インバーテッドロー	Remo invertido	Körpergewichtsrudern	Remada invertida
-hyperextension	하이퍼익스텐션	Back Extension	バックエクステンション	Hiperextensiones	Rückenstrecker (Hyperext.)	Extensão lombar no banco
-good_morning	굿모닝	Barbell Good Morning	グッドモーニング	Buenos días con barra	Good Mornings	Bom dia com barra
-rack_pull	랙풀	Rack Pull	ラックプル	Rack pull	Rack Pulls	Rack pull
-cable_pullover	케이블 풀오버	Cable Pullover	ケーブルプルオーバー	Pullover en polea	Überzüge am Kabelzug	Pullover na polia
-v_bar_lat_pulldown	뉴트럴 그립 랫풀다운	V-Bar Lat Pulldown	Vバーラットプルダウン	Jalón al pecho con triángulo	Latziehen mit V-Griff	Puxada frontal com triângulo
-mag_grip_lat_pulldown	맥 그립 랫풀다운	MAG-Grip Lat Pulldown	マググリップラットプルダウン	Jalón al pecho agarre MAG	Latziehen mit MAG-Griff	Puxada frontal pegada MAG
-machine_pullover	머신 풀오버	Machine Pullover	マシンプルオーバー	Pullover en máquina	Pullover-Maschine	Pullover na máquina
-dumbbell_deadlift	덤벨 데드리프트	Dumbbell Deadlift	ダンベルデッドリフト	Peso muerto con mancuernas	Kreuzheben mit Kurzhanteln	Terra com halteres
-behind_neck_lat_pulldown	비하인드넥 랫풀다운	Behind-the-Neck Lat Pulldown	ビハインドネックプルダウン	Jalón tras nuca	Latziehen in den Nacken	Puxada por trás da nuca
-wide_pulldown_machine	와이드 풀다운 머신	Wide-Grip Machine Pulldown	ワイドプルダウンマシン	Jalón ancho en máquina	Latzugmaschine (weiter Griff)	Puxada aberta na máquina
-machine_tbar_row	머신 티바 로우	Machine T-Bar Row	マシンTバーロー	Remo en barra T en máquina	T-Bar-Rudern am Gerät	Remada cavalinho na máquina
-barbell_overhead_press	스탠딩 바벨 오버헤드 프레스	Barbell Overhead Press	バーベルオーバーヘッドプレス	Press militar con barra	Schulterdrücken stehend (LH)	Desenv. em pé com barra
-seated_barbell_overhead_press	시티드 바벨 오버헤드 프레스	Seated Barbell Overhead Press	座位バーベルショルダープレス	Press militar sentado barra	Schulterdrücken sitzend (LH)	Desenv. sentado com barra
-arnold_press	아놀드 프레스	Arnold Press	アーノルドプレス	Press Arnold	Arnold Press	Desenvolvimento Arnold
-machine_shoulder_press_plate	머신 숄더 프레스(플레이트식)	Shoulder Press (Plate)	ショルダープレス(プレート)	Press hombros máq. (discos)	Schulterpresse (Plate-Loaded)	Desenvolvimento articulado
-machine_lateral_raise	머신 레터럴 레이즈	Machine Lateral Raise	マシンサイドレイズ	Elev. laterales en máquina	Seitheben am Gerät	Elevação lateral na máquina
-single_arm_machine_lateral_raise	원암 머신 레터럴 레이즈	1-Arm Machine Lateral Raise	ワンアームマシンサイドレイズ	Elev. lateral máq. (1 mano)	1-Arm Seitheben am Gerät	Elev. lateral unilat. máq.
-dumbbell_front_raise	덤벨 프론트 레이즈	Dumbbell Front Raise	ダンベルフロントレイズ	Elev. frontales (mancuernas)	Frontheben mit Kurzhanteln	Elevação frontal (halteres)
-cable_front_raise	케이블 프론트 레이즈	Cable Front Raise	ケーブルフロントレイズ	Elev. frontales en polea	Frontheben am Kabelzug	Elevação frontal na polia
-single_arm_cable_front_raise	원암 케이블 프론트 레이즈	One-Arm Cable Front Raise	片手ケーブルフロントレイズ	Elev. frontal polea (1 mano)	1-Arm Frontheben am Kabelzug	Elev. frontal unilat. polia
-plate_front_raise	원판 프론트 레이즈	Plate Front Raise	プレートフロントレイズ	Elev. frontales con disco	Frontheben mit Hantelscheibe	Elevação frontal com anilha
-dumbbell_rear_delt_fly	스탠딩 덤벨 리어델트 플라이	Dumbbell Rear Delt Fly	立位リアデルトフライ	Pájaros de pie (mancuernas)	Vorgebeugtes Seitheben	Crucifixo inverso em pé (halter)
-seated_dumbbell_rear_delt_fly	시티드 덤벨 리어델트 플라이	Seated Dumbbell Rear Delt Fly	座位リアデルトフライ	Pájaros sentado (mancuernas)	Vorgeb. Seitheben sitzend	Crucifixo inverso sentado (halter)
-incline_dumbbell_rear_delt_fly	인클라인 덤벨 리어델트 플라이	Incline Dumbbell Rear Delt Fly	インクラインリアデルトフライ	Pájaros en banco inclinado	Reverse Flys (Schrägbank)	Crucifixo inverso banco inclinado
-single_arm_cable_reverse_fly	원암 케이블 리버스 플라이	One-Arm Cable Reverse Fly	片手ケーブルリバースフライ	Pájaros en polea (1 mano)	1-Arm Reverse Flys am Kabel	Crucifixo inv. unilat. polia
-face_pull	페이스풀	Face Pull	フェイスプル	Face pull	Face Pull	Face pull
-barbell_shrug	바벨 슈러그	Barbell Shrug	バーベルシュラッグ	Encogimientos con barra	Shrugs mit Langhantel	Encolhimento com barra
-dumbbell_shrug	덤벨 슈러그	Dumbbell Shrug	ダンベルシュラッグ	Encogimientos con mancuernas	Shrugs mit Kurzhanteln	Encolhimento com halteres
-machine_shrug	머신 슈러그	Machine Shrug	マシンシュラッグ	Encogimientos en máquina	Shrugs am Gerät	Encolhimento na máquina
-upright_row_barbell	바벨 업라이트 로우	Barbell Upright Row	バーベルアップライトロー	Remo al mentón con barra	Aufrechtes Rudern (LH)	Remada alta com barra
-upright_row_dumbbell	덤벨 업라이트 로우	Dumbbell Upright Row	ダンベルアップライトロー	Remo al mentón (mancuernas)	Aufrechtes Rudern (KH)	Remada alta com halteres
-cable_upright_row	케이블 업라이트 로우	Cable Upright Row	ケーブルアップライトロー	Remo al mentón en polea	Aufrechtes Rudern am Kabel	Remada alta na polia
-landmine_shoulder_press	랜드마인 숄더프레스	Landmine Shoulder Press	ランドマインショルダープレス	Press de hombros landmine	Landmine-Schulterdrücken	Desenvolvimento landmine
-viking_press	바이킹 프레스	Viking Press	バイキングプレス	Press vikingo	Viking Press	Desenvolvimento viking
-push_press	푸시 프레스	Barbell Push Press	プッシュプレス	Push press	Push Press	Push press
-bradford_press	브래드포드 프레스	Bradford Press	ブラッドフォードプレス	Press Bradford	Bradford Press	Desenvolvimento Bradford
-cuban_press	큐반 프레스	Cuban Press	キューバンプレス	Press cubano	Cuban Press	Press cubano
-single_arm_dumbbell_shoulder_press	원암 덤벨 숄더프레스	1-Arm Dumbbell Shoulder Press	ワンアームショルダープレス	Press hombros manc. (1 mano)	1-Arm Schulterdrücken (KH)	Desenv. unilateral (halter)
-hammer_curl	해머 컬	Hammer Curl	ハンマーカール	Curl martillo	Hammercurls	Rosca martelo
-single_arm_dumbbell_curl	원암 덤벨 컬	One-Arm Dumbbell Curl	ワンアームダンベルカール	Curl con mancuerna (1 mano)	Einarmige Kurzhantel-Curls	Rosca unilateral com halter
-alternating_dumbbell_curl	교대 덤벨 컬	Alternating Dumbbell Curl	オルタネイトダンベルカール	Curl alterno con mancuernas	Alternierende Curls (KH)	Rosca alternada com halteres
-single_arm_hammer_curl	원암 해머 컬	One-Arm Hammer Curl	ワンアームハンマーカール	Curl martillo a una mano	Einarmige Hammercurls	Rosca martelo unilateral
-alternating_hammer_curl	교대 해머 컬	Alternating Hammer Curl	オルタネイトハンマーカール	Curl martillo alterno	Alternierende Hammercurls	Rosca martelo alternada
-preacher_curl_dumbbell	프리처 컬(덤벨)	Dumbbell Preacher Curl	ダンベルプリーチャーカール	Curl predicador (mancuerna)	Preacher Curls (Kurzhantel)	Rosca Scott com halter
-single_arm_dumbbell_preacher_curl	원암 덤벨 프리처 컬	1-Arm Dumbbell Preacher Curl	ワンアームプリーチャーカール	Curl predicador a una mano	1-Arm Preacher Curls (KH)	Rosca Scott unilat. (halter)
-single_arm_incline_bench_curl	덤벨 스탠딩 원암 인클라인 벤치 컬	1-Arm Standing Incline Curl	片手立位インクラインカール	Curl incl. de pie (1 mano)	1-Arm Schrägbank-Curls steh.	Rosca inclinada em pé (unilat.)
-concentration_curl	컨센트레이션 컬	Concentration Curl	コンセントレーションカール	Curl concentrado	Konzentrationscurls	Rosca concentrada
-cable_curl	케이블 컬	Cable Biceps Curl	ケーブルカール	Curl de bíceps en polea	Bizepscurls am Kabelzug	Rosca direta na polia
-single_arm_cable_curl	원암 케이블 컬	One-Arm Cable Curl	ワンアームケーブルカール	Curl en polea a una mano	1-Arm Bizepscurls am Kabel	Rosca unilateral na polia
-rope_hammer_curl	로프 해머 컬	Cable Rope Hammer Curl	ロープハンマーカール	Curl martillo con cuerda	Hammercurls am Seil	Rosca martelo com corda
-reverse_curl	리버스 컬	Barbell Reverse Curl	バーベルリバースカール	Curl inverso con barra	Reverse Curls (Langhantel)	Rosca inversa com barra
-dumbbell_reverse_curl	덤벨 리버스 컬	Dumbbell Reverse Curl	ダンベルリバースカール	Curl inverso con mancuernas	Reverse Curls (Kurzhanteln)	Rosca inversa com halteres
-spider_curl	스파이더 컬	Spider Curl	スパイダーカール	Curl araña (spider curl)	Spider Curls	Rosca spider
-drag_curl	바벨 드래그 컬	Barbell Drag Curl	バーベルドラッグカール	Drag curl con barra	Drag Curls (Langhantel)	Rosca drag com barra
-dumbbell_drag_curl	덤벨 드래그 컬	Dumbbell Drag Curl	ダンベルドラッグカール	Drag curl con mancuernas	Drag Curls (Kurzhanteln)	Rosca drag com halteres
-cable_drag_curl	케이블 드래그 컬	Cable Drag Curl	ケーブルドラッグカール	Drag curl en polea	Drag Curls am Kabelzug	Rosca drag na polia
-zottman_curl	조트맨 컬	Zottman Curl	ゾットマンカール	Curl Zottman	Zottman Curls	Rosca Zottman
-bayesian_curl	베이시안 컬	Bayesian Cable Curl	ベイジアンカール	Curl bayesiano en polea	Bayesian Curls	Rosca bayesian na polia
-single_arm_bayesian_curl	원암 베이시안 컬	One-Arm Bayesian Curl	ワンアームベイジアンカール	Curl bayesiano a una mano	Einarmige Bayesian Curls	Rosca bayesian unilateral
-cross_body_hammer_curl	크로스바디 해머 컬	Cross-Body Hammer Curl	クロスボディハンマーカール	Curl martillo cruzado	Cross-Body Hammercurls	Rosca martelo cruzada
-reverse_grip_pushdown	케이블 리버스그립 트라이셉 푸시다운	Reverse-Grip Cable Pushdown	リバースグリッププレスダウン	Jalón tríceps agarre supino	Trizepsdrücken im Untergriff	Tríceps pulley supinado
-single_arm_cable_pushdown	원암 케이블 트라이셉 푸시다운	One-Arm Cable Pushdown	ワンアームプレスダウン	Jalón tríceps polea (1 mano)	1-Arm Trizepsdrücken (Kabel)	Tríceps pulley unilateral
-skullcrusher_barbell	스컬크러셔(바벨)	Barbell Skull Crusher	バーベルスカルクラッシャー	Press francés con barra	Stirndrücken (Langhantel)	Tríceps testa com barra
-skullcrusher_dumbbell	스컬크러셔(덤벨)	Dumbbell Skull Crusher	ダンベルスカルクラッシャー	Press francés con mancuernas	Stirndrücken (Kurzhanteln)	Tríceps testa com halteres
-close_grip_bench_press	클로즈그립 벤치프레스	Close-Grip Bench Press	ナローベンチプレス	Press de banca agarre cerrado	Enges Bankdrücken	Supino fechado com barra
-diamond_push_up	다이아몬드 푸쉬업	Diamond Push-Up	ダイヤモンド腕立て伏せ	Flexiones diamante	Diamant-Liegestütze	Flexão diamante
-kickback_dumbbell	스탠딩 덤벨 킥백	Standing Dumbbell Kickback	立位ダンベルキックバック	Patada de tríceps de pie (manc.)	Trizeps-Kickbacks stehend	Tríceps coice em pé (halter)
-dumbbell_seated_kickback	덤벨 시티드 킥백	Seated Dumbbell Kickback	座位ダンベルキックバック	Patada de tríceps sentado (manc.)	Trizeps-Kickbacks sitzend	Tríceps coice sentado halter
-single_arm_dumbbell_kickback	원암 덤벨 킥백	One-Arm Dumbbell Kickback	ワンアームキックバック	Patada de tríceps a una mano	Einarmige Trizeps-Kickbacks	Tríceps coice unilat. halter
-kickback_cable	케이블 트라이셉스 킥백	Cable Triceps Kickback	ケーブルキックバック	Patada de tríceps en polea	Trizeps-Kickbacks am Kabel	Tríceps coice na polia
-jm_press	JM 프레스	Barbell JM Press	JMプレス	Press JM	JM Press	Press JM
-smith_jm_press	스미스 JM 프레스	Smith Machine JM Press	スミスJMプレス	Press JM en Multipower	JM Press an der Multipresse	Press JM no Smith
-smith_close_grip_bench_press	스미스 클로즈그립 벤치프레스	Smith Close-Grip Bench Press	スミスナローベンチプレス	Press cerrado en Multipower	Enges Bankdrücken (Multipr.)	Supino fechado no Smith
-smith_decline_close_grip_bench_press	스미스 디클라인 클로즈그립 벤치프레스	Smith Decline Close-Grip Press	スミスデクラインナローベンチ	Press declinado cerrado Multipower	Enges Negativ-Bankdr. (Multipr.)	Supino declinado fechado Smith
-machine_dip	머신 딥스	Machine Dip	マシンディップス	Fondos en máquina	Dip-Maschine	Mergulho na máquina
-assisted_dip	어시스티드 딥스	Assisted Dip	アシストディップス	Fondos asistidos	Assistierte Dips	Paralelas assistidas
-tate_press	테이트 프레스	Tate Press	テイトプレス	Press Tate	Tate Press	Press Tate
-rolling_triceps_extension	롤링 트라이셉스 익스텐션	Rolling Triceps Extension	ローリングトライセプス	Extensión de tríceps rolling	Rolling Triceps Extensions	Tríceps testa rolado halter
-dumbbell_squat	덤벨 스쿼트	Dumbbell Squat	ダンベルスクワット	Sentadilla con mancuernas	Kniebeuge mit Kurzhanteln	Agachamento com halteres
-hack_squat	핵스쿼트	Hack Squat	ハックスクワット	Sentadilla hack	Hackenschmidt-Kniebeuge	Agachamento hack
-pendulum_squat	펜듈럼 스쿼트	Pendulum Squat	ペンデュラムスクワット	Sentadilla péndulo	Pendulum Squat	Agachamento pêndulo
-box_squat	박스 스쿼트	Box Squat	ボックススクワット	Sentadilla al cajón	Box Squat	Agachamento na caixa
-leg_press_horizontal	수평 레그프레스(핀식)	Horizontal Leg Press (Pin)	水平レッグプレス(ピン)	Prensa horizontal (placas)	Beinpresse horizontal (Steckgew.)	Leg press horizontal
-single_leg_press	싱글 레그프레스	Single-Leg Press	片脚レッグプレス	Prensa a una pierna	Einbeinige Beinpresse	Leg press unilateral
-belt_squat	벨트 스쿼트	Belt Squat	ベルトスクワット	Sentadilla con cinturón	Belt Squat	Agachamento com cinto
-bulgarian_split_squat	불가리안 스플릿 스쿼트	Bulgarian Split Squat	ブルガリアンスクワット	Sentadilla búlgara	Bulgarian Split Squat	Agachamento búlgaro
-walking_lunge_dumbbell	워킹 런지(덤벨)	Dumbbell Walking Lunge	ダンベルウォーキングランジ	Zancadas caminando (manc.)	Ausfallschritte gehend (KH)	Avanço andando com halteres
-walking_lunge_barbell	워킹 런지(바벨)	Barbell Walking Lunge	バーベルウォーキングランジ	Zancadas caminando con barra	Ausfallschritte gehend (LH)	Avanço andando com barra
-reverse_lunge	리버스 런지	Dumbbell Reverse Lunge	リバースランジ	Zancadas hacia atrás	Ausfallschritte rückwärts	Afundo reverso com halteres
-lateral_lunge	레터럴 런지	Dumbbell Lateral Lunge	サイドランジ	Zancada lateral	Seitliche Ausfallschritte	Avanço lateral com halteres
-curtsy_lunge	커티시 런지	Dumbbell Curtsy Lunge	カーツィーランジ	Zancada cruzada	Curtsy Lunges	Afundo cruzado com halteres
-step_up	스텝업	Dumbbell Step-Up	ステップアップ	Subidas al cajón	Step-ups mit Kurzhanteln	Subida no banco com halteres
-sissy_squat	시시 스쿼트	Sissy Squat	シシースクワット	Sentadilla sissy	Sissy Squat	Agachamento sissy
-zercher_squat	저처 스쿼트	Zercher Squat	ザーチャースクワット	Sentadilla Zercher	Zercher Squat	Agachamento Zercher
-overhead_squat	오버헤드 스쿼트	Overhead Squat	オーバーヘッドスクワット	Sentadilla sobre cabeza	Überkopfkniebeuge	Agachamento overhead
-cossack_squat	코사크 스쿼트	Cossack Squat	コサックスクワット	Sentadilla cosaca	Cossack Squat	Agachamento cossaco
-romanian_deadlift_barbell	루마니안 데드리프트(바벨)	Romanian Deadlift (Barbell)	ルーマニアンデッドリフト	Peso muerto rumano	Rumänisches Kreuzheben	Levantamento terra romeno
-romanian_deadlift_dumbbell	루마니안 데드리프트(덤벨)	Romanian Deadlift (Dumbbell)	ダンベルルーマニアンデッドリフト	Peso muerto rumano (manc.)	Rumänisches Kreuzheben (KH)	Terra romeno com halteres
-stiff_leg_deadlift	스티프 레그 데드리프트	Stiff-Legged Deadlift	スティッフレッグデッドリフト	Peso muerto piernas rígidas	Kreuzheben gestreckte Beine	Stiff com barra
-conventional_deadlift	컨벤셔널 데드리프트	Conventional Deadlift	デッドリフト	Peso muerto convencional	Klassisches Kreuzheben	Levantamento terra
-sumo_deadlift	스모 데드리프트	Sumo Deadlift	スモウデッドリフト	Peso muerto sumo	Sumo-Kreuzheben	Levantamento terra sumô
-trap_bar_deadlift	트랩바 데드리프트	Trap Bar Deadlift	トラップバーデッドリフト	Peso muerto barra hexagonal	Trap-Bar-Kreuzheben	Terra com barra hexagonal
-lying_leg_curl	라잉 레그컬	Lying Leg Curl	ライイングレッグカール	Curl femoral tumbado	Beinbeugen liegend	Mesa flexora
-standing_leg_curl	스탠딩 레그컬	Standing Leg Curl	スタンディングレッグカール	Curl femoral de pie	Beinbeugen stehend	Flexora em pé na máquina
-nordic_curl	노르딕 컬	Nordic Hamstring Curl	ノルディックハムカール	Curl nórdico	Nordic Hamstring Curls	Flexão nórdica
-hip_thrust_barbell	바벨 힙쓰러스트	Barbell Hip Thrust	バーベルヒップスラスト	Hip thrust	Hip Thrust	Elevação pélvica com barra
-hip_thrust_machine	머신 힙쓰러스트	Machine Hip Thrust	マシンヒップスラスト	Hip thrust en máquina	Hip Thrust am Gerät	Elevação pélvica na máquina
-glute_bridge	글루트 브릿지	Glute Bridge	グルートブリッジ	Puente de glúteos	Glute Bridge	Ponte de glúteos
-cable_kickback_glute	케이블 킥백(덩키 킥)	Cable Donkey Kick	ケーブルドンキーキック	Patada de glúteo 4 apoyos en polea	Donkey Kicks am Kabelzug	Glúteo 4 apoios na polia
-cable_glute_kickback	케이블 글루트 킥백	Cable Glute Kickback	ケーブルグルートキックバック	Patada de glúteo en polea	Glute Kickbacks am Kabelzug	Coice para glúteo na polia
-machine_glute_kickback	머신 글루트 킥백	Machine Glute Kickback	マシングルートキックバック	Patada de glúteo en máquina	Glute-Kickback-Maschine	Glúteo coice na máquina
-standing_calf_raise	스탠딩 카프레이즈	Standing Calf Raise	スタンディングカーフレイズ	Elevación de talones de pie	Wadenheben stehend	Panturrilha em pé na máquina
-seated_calf_raise	시티드 카프레이즈	Seated Calf Raise	シーテッドカーフレイズ	Elevación de talones sentado	Wadenheben sitzend	Panturrilha sentada
-leg_press_calf_raise	레그프레스 카프레이즈	Leg Press Calf Raise	レッグプレスカーフレイズ	Gemelos en prensa	Wadenheben an der Beinpresse	Panturrilha no leg press
-crunch	크런치	Crunch	クランチ	Crunch abdominal	Crunches	Abdominal crunch
-cable_crunch	케이블 크런치	Kneeling Cable Crunch	ケーブルクランチ	Crunch en polea	Crunches am Kabelzug	Abdominal na polia
-cable_seated_crunch	케이블 시티드 크런치	Seated Cable Crunch	シーテッドケーブルクランチ	Crunch sentado en polea	Crunches sitzend am Kabelzug	Abdominal sentado na polia
-cable_standing_crunch	케이블 스탠딩 크런치	Standing Cable Crunch	立位ケーブルクランチ	Crunch de pie en polea	Crunches stehend am Kabelzug	Abdominal em pé na polia
-hanging_leg_raise	행잉 레그레이즈	Hanging Leg Raise	ハンギングレッグレイズ	Elevación de piernas colgado	Hängendes Beinheben	Elevação de pernas na barra
-hanging_knee_raise	행잉 니레이즈	Hanging Knee Raise	ハンギングニーレイズ	Elevación de rodillas colgado	Hängendes Knieheben	Elevação de joelhos na barra
-lying_leg_raise	라잉 레그레이즈	Lying Leg Raise	ライイングレッグレイズ	Elevación de piernas tumbado	Beinheben liegend	Elevação de pernas deitado
-decline_sit_up	디클라인 싯업	Decline Sit-Up	デクラインシットアップ	Abdominales declinados	Negative Sit-ups	Abdominal declinado
-russian_twist	러시안 트위스트	Russian Twist	ロシアンツイスト	Giro ruso	Russian Twist	Torção russa
-machine_torso_rotation	머신 토르소 로테이션	Machine Torso Rotation	トーソローテーション	Rotación de torso en máquina	Rumpfrotation am Gerät	Rotação de tronco na máquina
-plank	플랭크	Plank	プランク	Plancha	Plank	Prancha
-side_plank	사이드 플랭크	Side Plank	サイドプランク	Plancha lateral	Seitstütz	Prancha lateral
-ab_wheel_rollout	앱휠 롤아웃	Ab Wheel Rollout	腹筋ローラー	Rueda abdominal	Ab-Roller Rollout	Roda abdominal
-woodchopper_cable	케이블 우드찹	Cable Woodchopper	ケーブルウッドチョッパー	Leñador en polea	Woodchopper am Kabelzug	Lenhador na polia
-pallof_press	팔로프 프레스	Pallof Press	パロフプレス	Press Pallof	Pallof Press	Press Pallof
-dead_bug	데드버그	Dead Bug	デッドバグ	Bicho muerto (dead bug)	Dead Bug	Dead bug
-bicycle_crunch	바이시클 크런치	Bicycle Crunch	バイシクルクランチ	Abdominales bicicleta	Bicycle Crunches	Abdominal bicicleta
-hanging_windshield_wiper	행잉 윈드실드 와이퍼	Hanging Windshield Wiper	ハンギングワイパー	Limpiaparabrisas colgado	Hängende Scheibenwischer	Limpador de para-brisa na barra
-hollow_hold	할로우 홀드	Hollow Body Hold	ホローホールド	Hollow hold	Hollow Hold	Hollow hold
-wrist_curl	리스트 컬	Barbell Wrist Curl	リストカール	Curl de muñeca con barra	Handgelenkcurls (Langhantel)	Rosca punho com barra
-reverse_wrist_curl	리버스 리스트 컬	Barbell Reverse Wrist Curl	リバースリストカール	Curl de muñeca inverso	Reverse Handgelenkcurls	Rosca punho inversa (barra)
-plate_pinch	플레이트 핀치	Plate Pinch Hold	プレートピンチ	Agarre de discos	Plate Pinch	Pinça com anilha
-farmers_carry	파머 캐리	Farmer's Carry	ファーマーズキャリー	Paseo del granjero	Farmer's Walk	Caminhada do fazendeiro
-power_clean	파워 클린	Power Clean	パワークリーン	Cargada de potencia	Power Clean	Power clean
-hang_clean	행 클린	Hang Clean	ハングクリーン	Hang clean	Hang Clean	Hang clean
-snatch	스내치	Barbell Snatch	スナッチ	Arrancada	Reißen (Snatch)	Arranco (snatch)
-thruster	쓰러스터	Barbell Thruster	スラスター	Thruster con barra	Thruster	Thruster com barra
-kettlebell_swing	케틀벨 스윙	Kettlebell Swing	ケトルベルスイング	Balanceo con pesa rusa	Kettlebell Swing	Swing com kettlebell
-rope_lat_pulldown	로프 랫풀다운	Rope Lat Pulldown	ロープラットプルダウン	Jalón al pecho con cuerda	Latziehen am Seil	Puxada frontal com corda
+id	ko	en	ja	es	de	pt-BR	zh-Hans	zh-Hant
+pull_up	풀업	Pull-Up	懸垂（プルアップ）	Dominadas	Klimmzüge	Barra fixa pronada	引体向上	引體向上
+assisted_pull_up	어시스티드 머신 풀업	Assisted Pull-Up	アシストプルアップ	Dominadas asistidas	Assistierte Klimmzüge	Barra fixa assistida	辅助引体向上	輔助引體向上
+assisted_chin_up	어시스티드 머신 친업	Assisted Chin-Up	アシストチンアップ	Dominadas supinas asistidas	Assist. Klimmzüge Untergriff	Barra supinada assistida	辅助反握引体向上	輔助反握引體向上
+weighted_pull_up	중량 풀업	Weighted Pull-Up	加重プルアップ	Dominadas con lastre	Klimmzüge mit Zusatzgewicht	Barra fixa com carga	负重引体向上	負重引體向上
+lying_tbar_row	라잉 티바 로우	Chest-Supported T-Bar Row	チェストサポートTバーロー	Remo en barra T con apoyo	T-Bar-Rudern (Brustauflage)	Remada cavalinho com apoio	胸托T杠划船	胸托T槓划船
+lat_pull_down	랫풀다운	Lat Pulldown	ラットプルダウン	Jalón al pecho	Latziehen	Puxada frontal	高位下拉	滑輪下拉
+machine_pulldown_pin	머신 풀다운(핀식)	Machine Pulldown (Pin)	マシンプルダウン(ピン)	Jalón en máquina (placas)	Latzug-Maschine (Steckgew.)	Puxada máquina (placas)	器械下拉（插片）	器械下拉（插銷）
+single_arm_machine_pulldown_pin	원암 머신 풀다운(핀식)	1-Arm Machine Pulldown (Pin)	ワンアームプルダウン(ピン)	Jalón máq. 1 mano (placas)	1-Arm Latzug (Steckgew.)	Puxada unilat. máq. (placas)	单臂器械下拉（插片）	單臂器械下拉（插銷）
+machine_pulldown_plate	머신 풀다운(플레이트식)	Machine Pulldown (Plate)	マシンプルダウン(プレート)	Jalón en máquina (discos)	Latzug-Masch. (Plate-Loaded)	Puxada articulada	器械下拉（挂片）	器械下拉（掛片）
+machine_front_pulldown_pin	머신 프론트 풀다운(핀식)	Machine Front Pulldown (Pin)	フロントプルダウン(ピン)	Jalón frontal máq. (placas)	Front-Latzug (Steckgewicht)	Puxada frontal máq. (placas)	器械正面下拉（插片）	器械正面下拉（插銷）
+machine_front_pulldown_plate	머신 프론트 풀다운(플레이트식)	Front Pulldown (Plate)	フロントプルダウン(プレート)	Jalón frontal máq. (discos)	Front-Latzug (Plate-Loaded)	Puxada frontal articulada	器械正面下拉（挂片）	器械正面下拉（掛片）
+single_arm_machine_pulldown_plate	원암 머신 풀다운(플레이트식)	1-Arm Pulldown (Plate)	片手プルダウン(プレート)	Jalón máq. 1 mano (discos)	1-Arm Latzug (Plate-Loaded)	Puxada unilateral articulada	单臂器械下拉（挂片）	單臂器械下拉（掛片）
+reverse_lat_pull_down	언더 그립 랫풀다운	Underhand Lat Pulldown	リバースラットプルダウン	Jalón al pecho supino	Latziehen im Untergriff	Puxada frontal supinada	反握高位下拉	反握滑輪下拉
+one_arm_lat_pull_down	원암 랫풀다운	One-Arm Lat Pulldown	ワンアームラットプルダウン	Jalón al pecho a una mano	Einarmiges Latziehen	Puxada unilateral na polia	单臂高位下拉	單臂滑輪下拉
+seated_row	머신 시티드 로우(핀식)	Machine Seated Row (Pin)	シーテッドロー(ピン)	Remo sentado máq. (placas)	Rudern sitzend (Steckgew.)	Remada sentada máq. (placas)	器械坐姿划船（插片）	器械坐姿划船（插銷）
+single_arm_machine_seated_row	원암 머신 시티드 로우(핀식)	One-Arm Machine Row (Pin)	ワンアームマシンロー(ピン)	Remo máq. 1 mano (placas)	1-Arm Rudern (Steckgewicht)	Remada unilat. máq. (placas)	单臂器械坐姿划船（插片）	單臂器械坐姿划船（插銷）
+single_arm_cable_seated_row	원암 케이블 시티드 로우	One-Arm Seated Cable Row	片手シーテッドケーブルロー	Remo sentado polea (1 mano)	1-Arm Rudern sitz. am Kabel	Remada baixa unilat. polia	单臂绳索坐姿划船	單臂纜繩坐姿划船
+cable_seated_row	케이블 시티드 로우	Seated Cable Row	シーテッドケーブルロー	Remo en polea sentado	Rudern sitzend am Kabelzug	Remada baixa na polia	绳索坐姿划船	纜繩坐姿划船
+barbell_row	바벨 로우	Barbell Row	バーベルロー	Remo con barra	Langhantelrudern	Remada curvada com barra	杠铃划船	槓鈴划船
+bent_over_dumbbell_row	덤벨 로우	Dumbbell Row	ダンベルロー	Remo con mancuernas	Kurzhantelrudern	Remada curvada com halteres	哑铃划船	啞鈴划船
+one_arm_dumbbell_row	원암 덤벨 로우	One-Arm Dumbbell Row	ワンアームダンベルロー	Remo con mancuerna (1 mano)	Einarmiges Kurzhantelrudern	Remada unilateral com halter	单臂哑铃划船	單臂啞鈴划船
+ez_biceps_curl	이지바 바이셉 컬	EZ-Bar Biceps Curl	EZバーカール	Curl de bíceps con barra Z	Bizepscurls mit SZ-Stange	Rosca direta com barra W	曲杆弯举	曲桿彎舉
+barbell_biceps_curl	바벨 바이셉 컬	Barbell Biceps Curl	バーベルカール	Curl de bíceps con barra	Bizepscurls mit Langhantel	Rosca direta com barra	杠铃弯举	槓鈴彎舉
+preacher_curl	머신 프리처 컬	Machine Preacher Curl	マシンプリーチャーカール	Curl predicador en máquina	Preacher Curls am Gerät	Rosca Scott na máquina	器械牧师凳弯举	器械牧師凳彎舉
+incline_curl	덤벨 인클라인 컬	Incline Dumbbell Curl	インクラインダンベルカール	Curl inclinado (mancuernas)	Schrägbank-Curls (KH)	Rosca inclinada com halteres	哑铃上斜弯举	啞鈴上斜彎舉
+incline_hammer_curl	덤벨 인클라인 해머 컬	Incline Hammer Curl	インクラインハンマーカール	Curl martillo inclinado	Schrägbank-Hammercurls	Rosca martelo inclinada	上斜哑铃锤式弯举	上斜啞鈴錘式彎舉
+dumbbell_curl	덤벨 바이셉 컬	Dumbbell Biceps Curl	ダンベルカール	Curl con mancuernas	Bizepscurls mit Kurzhanteln	Rosca direta com halteres	哑铃弯举	啞鈴彎舉
+dumbbell_pullover	라잉 덤벨 풀오버	Dumbbell Pullover	ダンベルプルオーバー	Pullover con mancuerna	Kurzhantel-Überzüge	Pullover com halter	哑铃仰卧上拉	啞鈴仰臥上拉
+barbell_pullover	라잉 바벨 풀오버	Barbell Pullover	バーベルプルオーバー	Pullover con barra	Langhantel-Überzüge	Pullover com barra	杠铃仰卧上拉	槓鈴仰臥上拉
+flat_bench	바벨 플랫 벤치 프레스	Barbell Bench Press	ベンチプレス	Press de banca	Bankdrücken	Supino reto	杠铃平板卧推	槓鈴平板臥推
+incline_bench	바벨 인클라인 벤치 프레스	Incline Barbell Bench Press	インクラインベンチプレス	Press inclinado con barra	Schrägbankdrücken (LH)	Supino inclinado com barra	杠铃上斜卧推	槓鈴上斜臥推
+chest_press	체스트 프레스(핀식)	Machine Chest Press (Pin)	チェストプレス(ピン)	Press pecho máq. (placas)	Brustpresse (Steckgewicht)	Supino máquina (placas)	器械推胸（插片）	器械推胸（插銷）
+dumbbell_bench	덤벨 벤치 프레스	Dumbbell Bench Press	ダンベルベンチプレス	Press banca con mancuernas	Kurzhantel-Bankdrücken	Supino reto com halteres	哑铃卧推	啞鈴臥推
+machine_fly	머신 플라이	Machine Chest Fly (Pec Deck)	ペックデックフライ	Aperturas en máquina	Butterfly (Gerät)	Voador	蝴蝶机夹胸	蝴蝶機夾胸
+cable_pushdown	케이블 스트레이트바 트라이셉 푸시다운	Triceps Pushdown (Bar)	プレスダウン(バー)	Jalón tríceps (barra recta)	Trizepsdrücken (Stange)	Tríceps pulley barra reta	绳索直杆下压	纜繩直桿下壓
+cable_overhead_extension	케이블 스트레이트바 오버헤드 트라이셉 익스텐션	Cable Overhead Triceps (Bar)	ケーブルフレンチ(バー)	Tríceps sobre cabeza (barra)	Trizeps über Kopf (Stange)	Tríceps francês polia barra	绳索直杆过顶臂屈伸	纜繩直桿過頂三頭伸展
+single_arm_cable_overhead_extension	원암 케이블 오버헤드 익스텐션	1-Arm Cable Overhead Triceps	片手ケーブルフレンチプレス	Tríceps sobre cabeza 1 mano	1-Arm Trizeps über Kopf	Francês unilateral na polia	单臂绳索过顶臂屈伸	單臂纜繩過頂三頭伸展
+rope_extension	케이블 로프 트라이셉 푸시다운	Rope Triceps Pushdown	ローププレスダウン	Jalón de tríceps con cuerda	Trizepsdrücken am Seil	Tríceps corda na polia	绳索下压（双头绳）	纜繩下壓（雙頭繩）
+rope_overhead_extension	케이블 로프 오버헤드 트라이셉 익스텐션	Cable Rope Overhead Extension	ロープフレンチプレス	Tríceps sobre cabeza cuerda	Trizeps über Kopf (Seil)	Tríceps francês com corda	绳索过顶臂屈伸（双头绳）	纜繩過頂三頭伸展（雙頭繩）
+dumbbell_triceps_extension	덤벨 트라이셉스 익스텐션	Dumbbell Triceps Extension	ダンベルフレンチプレス	Extensión tríceps mancuerna	Trizepsstrecken (Kurzhantel)	Tríceps francês com halter	哑铃臂屈伸	啞鈴三頭伸展
+machine_triceps_extension	머신 트라이셉스 익스텐션(핀식)	Triceps Extension (Pin)	トライセプスエクステンション(ピン)	Tríceps en máquina (placas)	Trizeps-Maschine (Steckgew.)	Tríceps máquina (placas)	器械臂屈伸（插片）	器械三頭伸展（插銷）
+ez_lying_extension	이지바 라잉 트라이셉스 익스텐션	EZ-Bar Lying Triceps Extension	EZライイングトライセプス	Press francés con barra Z	Stirndrücken (SZ-Stange)	Tríceps testa com barra W	曲杆仰卧臂屈伸	曲桿仰臥三頭伸展
+external_rotation	케이블 익스터널 로테이션	Cable External Rotation	ケーブル外旋	Rotación externa en polea	Außenrotation am Kabelzug	Rotação externa na polia	绳索肩外旋	纜繩肩外旋
+single_arm_cable_external_rotation	원암 케이블 익스터널 로테이션	1-Arm Cable External Rotation	ワンアームケーブル外旋	Rotación ext. polea (1 mano)	1-Arm Außenrotation am Kabel	Rotação ext. unilat. polia	单臂绳索肩外旋	單臂纜繩肩外旋
+crossover_reverse_fly	케이블 리버스 플라이	Cable Reverse Fly	ケーブルリバースフライ	Aperturas inversas en polea	Reverse Flys am Kabelzug	Crucifixo inverso na polia	绳索反向飞鸟	纜繩反向飛鳥
+smith_shoulder_press	스미스 스탠딩 숄더 프레스	Smith Standing Overhead Press	スミス立位ショルダープレス	Press militar de pie Multipower	Schulterdrücken steh. (Multipr.)	Desenv. em pé no Smith	史密斯站姿推肩	史密斯站姿肩推
+smith_seated_shoulder_press	스미스 시티드 숄더 프레스	Smith Seated Shoulder Press	スミス座位ショルダープレス	Press hombros sentado (Multipower)	Schulterdrücken sitz. (Multipr.)	Desenv. sentado no Smith	史密斯坐姿推肩	史密斯坐姿肩推
+machine_shoulder_press	머신 숄더 프레스(핀식)	Machine Shoulder Press (Pin)	ショルダープレス(ピン)	Press hombros máq. (placas)	Schulterpresse (Steckgew.)	Desenv. máquina (placas)	器械推肩（插片）	器械肩推（插銷）
+dumbbell_shoulder_press	덤벨 숄더 프레스	Dumbbell Shoulder Press	ダンベルショルダープレス	Press hombros con mancuernas	Schulterdrücken (KH)	Desenvolvimento com halteres	哑铃推肩	啞鈴肩推
+dumbbell_lateral_raise	덤벨 레터럴 레이즈	Dumbbell Lateral Raise	サイドレイズ	Elev. laterales (mancuernas)	Seitheben mit Kurzhanteln	Elevação lateral (halteres)	哑铃侧平举	啞鈴側平舉
+single_arm_dumbbell_lateral_raise	원암 덤벨 레터럴 레이즈	1-Arm Dumbbell Lateral Raise	ワンアームサイドレイズ	Elev. lateral manc. (1 mano)	1-Arm Seitheben (Kurzhantel)	Elev. lateral unilat. halter	单臂哑铃侧平举	單臂啞鈴側平舉
+one_arm_cable_lateral	원암 케이블 레터럴 레이즈	One-Arm Cable Lateral Raise	片手ケーブルサイドレイズ	Elev. lateral polea (1 mano)	1-Arm Seitheben am Kabelzug	Elev. lateral unilat. polia	单臂绳索侧平举	單臂纜繩側平舉
+machine_reverse_fly	머신 리버스 플라이	Machine Reverse Fly	マシンリバースフライ	Pájaros en máquina	Reverse Butterfly (Gerät)	Crucifixo inverso na máquina	器械反向飞鸟	器械反向飛鳥
+single_arm_reverse_pec_deck	원암 머신 리버스 플라이	One-Arm Machine Reverse Fly	ワンアームリバースフライ	Pájaros en máquina (1 mano)	1-Arm Reverse Butterfly	Crucifixo inv. unilat. máq.	单臂器械反向飞鸟	單臂器械反向飛鳥
+leg_press	머신 레그 프레스	Machine Leg Press	レッグプレス	Prensa de piernas	Beinpresse	Leg press 45°	器械腿举	器械腿推
+seated_leg_curl	시티드 레그 컬	Seated Leg Curl	シーテッドレッグカール	Curl femoral sentado	Beinbeugen sitzend	Cadeira flexora	坐姿腿弯举	坐姿腿彎舉
+leg_extension	레그 익스텐션	Leg Extension	レッグエクステンション	Extensión de piernas	Beinstrecker	Cadeira extensora	腿屈伸	腿屈伸
+hip_adduction	힙 어덕션(이너 타이)	Hip Adduction Machine	ヒップアダクション	Aductores en máquina	Adduktoren-Maschine	Cadeira adutora	器械髋内收（夹腿）	器械髖內收（夾腿）
+hip_abduction	힙 어브덕션(아웃 타이)	Hip Abduction Machine	ヒップアブダクション	Abductores en máquina	Abduktoren-Maschine	Cadeira abdutora	器械髋外展（分腿）	器械髖外展（分腿）
+push_up	푸시업	Push-Up	腕立て伏せ	Flexiones	Liegestütze	Flexão de braços	俯卧撑	伏地挺身
+sit_up	싯업	Sit-Up	シットアップ	Abdominales clásicos	Sit-ups	Abdominal tradicional	仰卧起坐	仰臥起坐
+squat	스쿼트	Bodyweight Squat	自重スクワット	Sentadilla con peso corporal	Kniebeuge (Körpergewicht)	Agachamento peso corporal	自重深蹲	自重深蹲
+barbell_squat	백 스쿼트	Barbell Back Squat	バーベルスクワット	Sentadilla con barra	Kniebeuge (Langhantel)	Agachamento livre	杠铃颈后深蹲	槓鈴頸後深蹲
+front_squat	프런트 스쿼트	Barbell Front Squat	フロントスクワット	Sentadilla frontal	Frontkniebeuge	Agachamento frontal	杠铃颈前深蹲	槓鈴頸前深蹲
+goblet_squat	케틀벨 고블릿 스쿼트	Kettlebell Goblet Squat	ケトルベルゴブレットスクワット	Sentadilla goblet pesa rusa	Goblet Squat mit Kettlebell	Goblet squat com kettlebell	壶铃高脚杯深蹲	壺鈴高腳杯深蹲
+dumbbell_goblet_squat	덤벨 고블릿 스쿼트	Dumbbell Goblet Squat	ダンベルゴブレットスクワット	Sentadilla goblet mancuerna	Goblet Squat mit Kurzhantel	Goblet squat com halter	哑铃高脚杯深蹲	啞鈴高腳杯深蹲
+smith_squat	스미스 스쿼트	Smith Machine Squat	スミススクワット	Sentadilla en Multipower	Kniebeuge an der Multipresse	Agachamento no Smith	史密斯深蹲	史密斯深蹲
+decline_barbell_bench_press	디클라인 바벨 벤치프레스	Decline Barbell Bench Press	デクラインベンチプレス	Press declinado con barra	Negativ-Bankdrücken (LH)	Supino declinado com barra	杠铃下斜卧推	槓鈴下斜臥推
+incline_dumbbell_bench_press	인클라인 덤벨 벤치프레스	Incline Dumbbell Press	インクラインダンベルプレス	Press inclinado (mancuernas)	Schrägbankdrücken (KH)	Supino inclinado (halteres)	哑铃上斜卧推	啞鈴上斜臥推
+decline_dumbbell_bench_press	디클라인 덤벨 벤치프레스	Decline Dumbbell Press	デクラインダンベルプレス	Press declinado (mancuernas)	Negativ-Bankdrücken (KH)	Supino declinado (halteres)	哑铃下斜卧推	啞鈴下斜臥推
+smith_flat_bench_press	스미스 플랫 벤치프레스	Smith Flat Bench Press	スミスベンチプレス	Press de banca en Multipower	Bankdrücken (Multipresse)	Supino reto no Smith	史密斯平板卧推	史密斯平板臥推
+smith_incline_bench_press	스미스 인클라인 벤치프레스	Smith Incline Bench Press	スミスインクラインプレス	Press inclinado (Multipower)	Schrägbankdrücken (Multipr.)	Supino inclinado no Smith	史密斯上斜卧推	史密斯上斜臥推
+machine_chest_press_plate	체스트 프레스(플레이트식)	Machine Chest Press (Plate)	チェストプレス(プレート)	Press pecho máq. (discos)	Brustpresse (Plate-Loaded)	Supino articulado	器械推胸（挂片）	器械推胸（掛片）
+incline_machine_chest_press_pin	인클라인 체스트 프레스(핀식)	Incline Chest Press (Pin)	インクラインチェスト(ピン)	Press inclinado máq. (placas)	Schräg-Brustpr. (Steckgew.)	Supino inclinado máq. (placas)	器械上斜推胸（插片）	器械上斜推胸（插銷）
+incline_machine_chest_press_plate	인클라인 체스트 프레스(플레이트식)	Incline Chest Press (Plate)	インクラインチェスト(プレート)	Press inclinado máq. (discos)	Schräg-Brustpresse (Plate-Loaded)	Supino inclinado articulado	器械上斜推胸（挂片）	器械上斜推胸（掛片）
+decline_machine_chest_press	디클라인 체스트 프레스	Decline Chest Press Machine	デクラインチェストプレス	Press declinado en máquina	Negativ-Brustpresse (Gerät)	Supino declinado na máquina	器械下斜推胸	器械下斜推胸
+flat_machine_bench_press	머신 플랫 벤치 프레스	Machine Flat Bench Press	マシンフラットベンチプレス	Press banca plano en máquina	Flachbankdrücken am Gerät	Supino reto na máquina	器械平板卧推	器械平板臥推
+incline_machine_bench_press_plate	머신 인클라인 벤치 프레스	Incline Bench Mach. (Plate)	マシンインクラインベンチ	Press banca incl. (discos)	Schrägbankdrücken (Plate-Loaded)	Supino inclinado (discos)	器械上斜卧推	器械上斜臥推
+decline_machine_bench_press_plate	머신 디클라인 벤치 프레스	Decline Bench Mach. (Plate)	マシンデクラインベンチ	Press banca decl. (discos)	Negativ-Bankdrücken (Plate-Loaded)	Supino declinado articulado	器械下斜卧推	器械下斜臥推
+cable_fly_high	케이블 플라이(하이)	High-to-Low Cable Fly	ハイケーブルフライ	Cruces en polea alta	Cable Flys von oben	Crucifixo na polia alta	绳索夹胸（高位）	纜繩夾胸（高位）
+cable_fly_mid	케이블 플라이(미들)	Mid Cable Fly	ミドルケーブルフライ	Cruces en polea media	Cable Flys auf Brusthöhe	Crucifixo na polia média	绳索夹胸（中位）	纜繩夾胸（中位）
+cable_fly_low	케이블 플라이(로우)	Low-to-High Cable Fly	ローケーブルフライ	Cruces en polea baja	Cable Flys von unten	Crucifixo na polia baixa	绳索夹胸（低位）	纜繩夾胸（低位）
+incline_dumbbell_fly	인클라인 덤벨 플라이	Incline Dumbbell Fly	インクラインダンベルフライ	Aperturas inclinadas (mancuernas)	Schrägbank-Fliegende (KH)	Crucifixo inclinado (halteres)	哑铃上斜飞鸟	啞鈴上斜飛鳥
+incline_push_up	인클라인 푸쉬업	Incline Push-Up	インクライン腕立て伏せ	Flexiones inclinadas	Liegestütze mit erhöhten Händen	Flexão inclinada	上斜俯卧撑	上斜伏地挺身
+decline_push_up	디클라인 푸쉬업	Decline Push-Up	デクライン腕立て伏せ	Flexiones declinadas	Liegestütze mit erhöhten Füßen	Flexão declinada	下斜俯卧撑	下斜伏地挺身
+chest_dip	딥스	Chest Dip	ディップス	Fondos en paralelas	Dips	Paralelas	双杠臂屈伸	雙槓撐體
+weighted_dip	중량 딥스	Weighted Dip	加重ディップス	Fondos con lastre	Dips mit Zusatzgewicht	Paralelas com carga	负重双杠臂屈伸	負重雙槓撐體
+floor_press_barbell	플로어 프레스(바벨)	Barbell Floor Press	バーベルフロアプレス	Press en el suelo con barra	Floor Press (Langhantel)	Supino no chão com barra	杠铃地板卧推	槓鈴地板臥推
+hex_press	헥스 프레스	Dumbbell Hex Press	ヘックスプレス	Press hexagonal con mancuernas	Hex Press	Supino hex com halteres	哑铃对握卧推	啞鈴對握臥推
+landmine_press	랜드마인 프레스	Landmine Chest Press	ランドマインプレス	Press landmine	Landmine Press	Press landmine	地雷管推胸	地雷管推胸
+single_arm_landmine_press	원암 랜드마인 프레스	One-Arm Landmine Press	ワンアームランドマインプレス	Press landmine a una mano	Einarmige Landmine Press	Press landmine unilateral	单臂地雷管推举	單臂地雷管推舉
+guillotine_press	길로틴 프레스	Guillotine Press	ギロチンプレス	Press guillotina	Guillotine Press	Supino guilhotina	断头台卧推	斷頭台臥推
+single_arm_dumbbell_bench_press	원암 덤벨 벤치프레스	One-Arm Dumbbell Bench Press	片手ダンベルベンチプレス	Press banca manc. (1 mano)	1-Arm Bankdrücken (KH)	Supino unilateral com halter	单臂哑铃卧推	單臂啞鈴臥推
+chin_up	친업	Chin-Up	チンアップ	Dominadas supinas	Klimmzüge im Untergriff	Barra fixa supinada	反握引体向上	反握引體向上
+neutral_grip_pull_up	뉴트럴그립 풀업	Neutral-Grip Pull-Up	ニュートラルプルアップ	Dominadas con agarre neutro	Klimmzüge im neutralen Griff	Barra fixa pegada neutra	对握引体向上	對握引體向上
+straight_arm_pulldown	스트레이트 암 풀다운	Straight-Arm Pulldown	ストレートアームプルダウン	Jalón con brazos rectos	Latziehen mit gestreckten Armen	Pulldown de braço reto	直臂下压	直臂下壓
+seated_cable_row_close	와이드 그립 케이블 시티드 로우	Wide-Grip Seated Cable Row	ワイドシーテッドケーブルロー	Remo polea agarre ancho	Rudern Kabel (weiter Griff)	Remada baixa pegada aberta	宽握绳索坐姿划船	寬握纜繩坐姿划船
+one_arm_cable_row	원암 케이블 로우	One-Arm Cable Row	ワンアームケーブルロー	Remo en polea a una mano	Einarmiges Rudern am Kabelzug	Remada unilateral na polia	单臂绳索划船	單臂纜繩划船
+tbar_row_landmine	랜드마인 티바 로우	Landmine T-Bar Row	ランドマインTバーロー	Remo en barra T (landmine)	T-Bar-Rudern (Landmine)	Remada cavalinho na barra	地雷管T杠划船	地雷管T槓划船
+chest_supported_dumbbell_row	체스트 서포티드 덤벨 로우	Chest-Supported Dumbbell Row	チェストサポートダンベルロー	Remo con apoyo (mancuernas)	KH-Rudern mit Brustauflage	Remada apoiada com halteres	胸托哑铃划船	胸托啞鈴划船
+single_arm_chest_supported_dumbbell_row	원암 체스트 서포티드 덤벨 로우	One-Arm Chest-Supported Row	片手チェストサポートロー	Remo con apoyo a una mano	1-Arm KH-Rudern (Brustaufl.)	Remada apoiada unilateral	单臂胸托哑铃划船	單臂胸托啞鈴划船
+machine_row_plate	머신 시티드 로우(플레이트식)	Machine Seated Row (Plate)	シーテッドロー(プレート)	Remo sentado máq. (discos)	Rudern sitz. (Plate-Loaded)	Remada articulada	器械坐姿划船（挂片）	器械坐姿划船（掛片）
+single_arm_plate_loaded_row	원암 머신 시티드 로우(플레이트식)	One-Arm Machine Row (Plate)	片手マシンロー(プレート)	Remo máq. 1 mano (discos)	1-Arm Rudern (Plate-Loaded)	Remada unilateral articulada	单臂器械坐姿划船（挂片）	單臂器械坐姿划船（掛片）
+high_row_machine	머신 하이 로우	Machine High Row	マシンハイロー	Remo alto en máquina	High Row am Gerät	High row articulada	器械高位划船	器械高位划船
+single_arm_high_row_machine	원암 머신 하이 로우	One-Arm Machine High Row	ワンアームマシンハイロー	Remo alto máquina (1 mano)	Einarmige High Row am Gerät	High row unilat. máquina	单臂器械高位划船	單臂器械高位划船
+seal_row	씰 로우	Barbell Seal Row	シールロー	Remo foca (seal row)	Seal Row	Remada foca (seal row)	海豹划船	海豹划船
+meadows_row	메도우스 로우	Meadows Row	メドウズロー	Remo Meadows	Meadows Row	Remada Meadows	Meadows划船	Meadows划船
+inverted_row	인버티드 로우	Inverted Row	インバーテッドロー	Remo invertido	Körpergewichtsrudern	Remada invertida	反向划船	反向划船
+hyperextension	하이퍼익스텐션	Back Extension	バックエクステンション	Hiperextensiones	Rückenstrecker (Hyperext.)	Extensão lombar no banco	山羊挺身	山羊挺身
+good_morning	굿모닝	Barbell Good Morning	グッドモーニング	Buenos días con barra	Good Mornings	Bom dia com barra	早安式体前屈	早安式體前屈
+rack_pull	랙풀	Rack Pull	ラックプル	Rack pull	Rack Pulls	Rack pull	架上硬拉	架上硬舉
+cable_pullover	케이블 풀오버	Cable Pullover	ケーブルプルオーバー	Pullover en polea	Überzüge am Kabelzug	Pullover na polia	绳索仰卧上拉	纜繩仰臥上拉
+v_bar_lat_pulldown	뉴트럴 그립 랫풀다운	V-Bar Lat Pulldown	Vバーラットプルダウン	Jalón al pecho con triángulo	Latziehen mit V-Griff	Puxada frontal com triângulo	V把对握高位下拉	V把對握滑輪下拉
+mag_grip_lat_pulldown	맥 그립 랫풀다운	MAG-Grip Lat Pulldown	マググリップラットプルダウン	Jalón al pecho agarre MAG	Latziehen mit MAG-Griff	Puxada frontal pegada MAG	MAG握把高位下拉	MAG握把滑輪下拉
+machine_pullover	머신 풀오버	Machine Pullover	マシンプルオーバー	Pullover en máquina	Pullover-Maschine	Pullover na máquina	器械仰卧上拉	器械仰臥上拉
+dumbbell_deadlift	덤벨 데드리프트	Dumbbell Deadlift	ダンベルデッドリフト	Peso muerto con mancuernas	Kreuzheben mit Kurzhanteln	Terra com halteres	哑铃硬拉	啞鈴硬舉
+behind_neck_lat_pulldown	비하인드넥 랫풀다운	Behind-the-Neck Lat Pulldown	ビハインドネックプルダウン	Jalón tras nuca	Latziehen in den Nacken	Puxada por trás da nuca	颈后高位下拉	頸後滑輪下拉
+wide_pulldown_machine	와이드 풀다운 머신	Wide-Grip Machine Pulldown	ワイドプルダウンマシン	Jalón ancho en máquina	Latzugmaschine (weiter Griff)	Puxada aberta na máquina	器械宽握下拉	器械寬握下拉
+machine_tbar_row	머신 티바 로우	Machine T-Bar Row	マシンTバーロー	Remo en barra T en máquina	T-Bar-Rudern am Gerät	Remada cavalinho na máquina	器械T杠划船	器械T槓划船
+barbell_overhead_press	스탠딩 바벨 오버헤드 프레스	Barbell Overhead Press	バーベルオーバーヘッドプレス	Press militar con barra	Schulterdrücken stehend (LH)	Desenv. em pé com barra	杠铃站姿推举	槓鈴站姿推舉
+seated_barbell_overhead_press	시티드 바벨 오버헤드 프레스	Seated Barbell Overhead Press	座位バーベルショルダープレス	Press militar sentado barra	Schulterdrücken sitzend (LH)	Desenv. sentado com barra	杠铃坐姿推举	槓鈴坐姿推舉
+arnold_press	아놀드 프레스	Arnold Press	アーノルドプレス	Press Arnold	Arnold Press	Desenvolvimento Arnold	阿诺德推举	阿諾德推舉
+machine_shoulder_press_plate	머신 숄더 프레스(플레이트식)	Shoulder Press (Plate)	ショルダープレス(プレート)	Press hombros máq. (discos)	Schulterpresse (Plate-Loaded)	Desenvolvimento articulado	器械推肩（挂片）	器械肩推（掛片）
+machine_lateral_raise	머신 레터럴 레이즈	Machine Lateral Raise	マシンサイドレイズ	Elev. laterales en máquina	Seitheben am Gerät	Elevação lateral na máquina	器械侧平举	器械側平舉
+single_arm_machine_lateral_raise	원암 머신 레터럴 레이즈	1-Arm Machine Lateral Raise	ワンアームマシンサイドレイズ	Elev. lateral máq. (1 mano)	1-Arm Seitheben am Gerät	Elev. lateral unilat. máq.	单臂器械侧平举	單臂器械側平舉
+dumbbell_front_raise	덤벨 프론트 레이즈	Dumbbell Front Raise	ダンベルフロントレイズ	Elev. frontales (mancuernas)	Frontheben mit Kurzhanteln	Elevação frontal (halteres)	哑铃前平举	啞鈴前平舉
+cable_front_raise	케이블 프론트 레이즈	Cable Front Raise	ケーブルフロントレイズ	Elev. frontales en polea	Frontheben am Kabelzug	Elevação frontal na polia	绳索前平举	纜繩前平舉
+single_arm_cable_front_raise	원암 케이블 프론트 레이즈	One-Arm Cable Front Raise	片手ケーブルフロントレイズ	Elev. frontal polea (1 mano)	1-Arm Frontheben am Kabelzug	Elev. frontal unilat. polia	单臂绳索前平举	單臂纜繩前平舉
+plate_front_raise	원판 프론트 레이즈	Plate Front Raise	プレートフロントレイズ	Elev. frontales con disco	Frontheben mit Hantelscheibe	Elevação frontal com anilha	杠铃片前平举	槓片前平舉
+dumbbell_rear_delt_fly	스탠딩 덤벨 리어델트 플라이	Dumbbell Rear Delt Fly	立位リアデルトフライ	Pájaros de pie (mancuernas)	Vorgebeugtes Seitheben	Crucifixo inverso em pé (halter)	哑铃站姿俯身飞鸟	啞鈴站姿俯身飛鳥
+seated_dumbbell_rear_delt_fly	시티드 덤벨 리어델트 플라이	Seated Dumbbell Rear Delt Fly	座位リアデルトフライ	Pájaros sentado (mancuernas)	Vorgeb. Seitheben sitzend	Crucifixo inverso sentado (halter)	哑铃坐姿俯身飞鸟	啞鈴坐姿俯身飛鳥
+incline_dumbbell_rear_delt_fly	인클라인 덤벨 리어델트 플라이	Incline Dumbbell Rear Delt Fly	インクラインリアデルトフライ	Pájaros en banco inclinado	Reverse Flys (Schrägbank)	Crucifixo inverso banco inclinado	上斜哑铃反向飞鸟	上斜啞鈴反向飛鳥
+single_arm_cable_reverse_fly	원암 케이블 리버스 플라이	One-Arm Cable Reverse Fly	片手ケーブルリバースフライ	Pájaros en polea (1 mano)	1-Arm Reverse Flys am Kabel	Crucifixo inv. unilat. polia	单臂绳索反向飞鸟	單臂纜繩反向飛鳥
+face_pull	페이스풀	Face Pull	フェイスプル	Face pull	Face Pull	Face pull	面拉	面拉
+barbell_shrug	바벨 슈러그	Barbell Shrug	バーベルシュラッグ	Encogimientos con barra	Shrugs mit Langhantel	Encolhimento com barra	杠铃耸肩	槓鈴聳肩
+dumbbell_shrug	덤벨 슈러그	Dumbbell Shrug	ダンベルシュラッグ	Encogimientos con mancuernas	Shrugs mit Kurzhanteln	Encolhimento com halteres	哑铃耸肩	啞鈴聳肩
+machine_shrug	머신 슈러그	Machine Shrug	マシンシュラッグ	Encogimientos en máquina	Shrugs am Gerät	Encolhimento na máquina	器械耸肩	器械聳肩
+upright_row_barbell	바벨 업라이트 로우	Barbell Upright Row	バーベルアップライトロー	Remo al mentón con barra	Aufrechtes Rudern (LH)	Remada alta com barra	杠铃直立划船	槓鈴直立划船
+upright_row_dumbbell	덤벨 업라이트 로우	Dumbbell Upright Row	ダンベルアップライトロー	Remo al mentón (mancuernas)	Aufrechtes Rudern (KH)	Remada alta com halteres	哑铃直立划船	啞鈴直立划船
+cable_upright_row	케이블 업라이트 로우	Cable Upright Row	ケーブルアップライトロー	Remo al mentón en polea	Aufrechtes Rudern am Kabel	Remada alta na polia	绳索直立划船	纜繩直立划船
+landmine_shoulder_press	랜드마인 숄더프레스	Landmine Shoulder Press	ランドマインショルダープレス	Press de hombros landmine	Landmine-Schulterdrücken	Desenvolvimento landmine	地雷管推肩	地雷管肩推
+viking_press	바이킹 프레스	Viking Press	バイキングプレス	Press vikingo	Viking Press	Desenvolvimento viking	维京推举	維京推舉
+push_press	푸시 프레스	Barbell Push Press	プッシュプレス	Push press	Push Press	Push press	借力推举	借力推舉
+bradford_press	브래드포드 프레스	Bradford Press	ブラッドフォードプレス	Press Bradford	Bradford Press	Desenvolvimento Bradford	布拉德福德推举	布拉德福德推舉
+cuban_press	큐반 프레스	Cuban Press	キューバンプレス	Press cubano	Cuban Press	Press cubano	古巴推举	古巴推舉
+single_arm_dumbbell_shoulder_press	원암 덤벨 숄더프레스	1-Arm Dumbbell Shoulder Press	ワンアームショルダープレス	Press hombros manc. (1 mano)	1-Arm Schulterdrücken (KH)	Desenv. unilateral (halter)	单臂哑铃推肩	單臂啞鈴肩推
+hammer_curl	해머 컬	Hammer Curl	ハンマーカール	Curl martillo	Hammercurls	Rosca martelo	锤式弯举	錘式彎舉
+single_arm_dumbbell_curl	원암 덤벨 컬	One-Arm Dumbbell Curl	ワンアームダンベルカール	Curl con mancuerna (1 mano)	Einarmige Kurzhantel-Curls	Rosca unilateral com halter	单臂哑铃弯举	單臂啞鈴彎舉
+alternating_dumbbell_curl	교대 덤벨 컬	Alternating Dumbbell Curl	オルタネイトダンベルカール	Curl alterno con mancuernas	Alternierende Curls (KH)	Rosca alternada com halteres	哑铃交替弯举	啞鈴交替彎舉
+single_arm_hammer_curl	원암 해머 컬	One-Arm Hammer Curl	ワンアームハンマーカール	Curl martillo a una mano	Einarmige Hammercurls	Rosca martelo unilateral	单臂锤式弯举	單臂錘式彎舉
+alternating_hammer_curl	교대 해머 컬	Alternating Hammer Curl	オルタネイトハンマーカール	Curl martillo alterno	Alternierende Hammercurls	Rosca martelo alternada	交替锤式弯举	交替錘式彎舉
+preacher_curl_dumbbell	프리처 컬(덤벨)	Dumbbell Preacher Curl	ダンベルプリーチャーカール	Curl predicador (mancuerna)	Preacher Curls (Kurzhantel)	Rosca Scott com halter	哑铃牧师凳弯举	啞鈴牧師凳彎舉
+single_arm_dumbbell_preacher_curl	원암 덤벨 프리처 컬	1-Arm Dumbbell Preacher Curl	ワンアームプリーチャーカール	Curl predicador a una mano	1-Arm Preacher Curls (KH)	Rosca Scott unilat. (halter)	单臂哑铃牧师凳弯举	單臂啞鈴牧師凳彎舉
+single_arm_incline_bench_curl	덤벨 스탠딩 원암 인클라인 벤치 컬	1-Arm Standing Incline Curl	片手立位インクラインカール	Curl incl. de pie (1 mano)	1-Arm Schrägbank-Curls steh.	Rosca inclinada em pé (unilat.)	单臂哑铃站姿靠凳弯举	單臂啞鈴站姿靠凳彎舉
+concentration_curl	컨센트레이션 컬	Concentration Curl	コンセントレーションカール	Curl concentrado	Konzentrationscurls	Rosca concentrada	集中弯举	集中彎舉
+cable_curl	케이블 컬	Cable Biceps Curl	ケーブルカール	Curl de bíceps en polea	Bizepscurls am Kabelzug	Rosca direta na polia	绳索弯举	纜繩彎舉
+single_arm_cable_curl	원암 케이블 컬	One-Arm Cable Curl	ワンアームケーブルカール	Curl en polea a una mano	1-Arm Bizepscurls am Kabel	Rosca unilateral na polia	单臂绳索弯举	單臂纜繩彎舉
+rope_hammer_curl	로프 해머 컬	Cable Rope Hammer Curl	ロープハンマーカール	Curl martillo con cuerda	Hammercurls am Seil	Rosca martelo com corda	绳索锤式弯举	纜繩錘式彎舉
+reverse_curl	리버스 컬	Barbell Reverse Curl	バーベルリバースカール	Curl inverso con barra	Reverse Curls (Langhantel)	Rosca inversa com barra	杠铃反握弯举	槓鈴反握彎舉
+dumbbell_reverse_curl	덤벨 리버스 컬	Dumbbell Reverse Curl	ダンベルリバースカール	Curl inverso con mancuernas	Reverse Curls (Kurzhanteln)	Rosca inversa com halteres	哑铃反握弯举	啞鈴反握彎舉
+spider_curl	스파이더 컬	Spider Curl	スパイダーカール	Curl araña (spider curl)	Spider Curls	Rosca spider	蜘蛛弯举	蜘蛛彎舉
+drag_curl	바벨 드래그 컬	Barbell Drag Curl	バーベルドラッグカール	Drag curl con barra	Drag Curls (Langhantel)	Rosca drag com barra	杠铃拖拽弯举	槓鈴拖拽彎舉
+dumbbell_drag_curl	덤벨 드래그 컬	Dumbbell Drag Curl	ダンベルドラッグカール	Drag curl con mancuernas	Drag Curls (Kurzhanteln)	Rosca drag com halteres	哑铃拖拽弯举	啞鈴拖拽彎舉
+cable_drag_curl	케이블 드래그 컬	Cable Drag Curl	ケーブルドラッグカール	Drag curl en polea	Drag Curls am Kabelzug	Rosca drag na polia	绳索拖拽弯举	纜繩拖拽彎舉
+zottman_curl	조트맨 컬	Zottman Curl	ゾットマンカール	Curl Zottman	Zottman Curls	Rosca Zottman	佐特曼弯举	佐特曼彎舉
+bayesian_curl	베이시안 컬	Bayesian Cable Curl	ベイジアンカール	Curl bayesiano en polea	Bayesian Curls	Rosca bayesian na polia	贝叶斯弯举	貝葉斯彎舉
+single_arm_bayesian_curl	원암 베이시안 컬	One-Arm Bayesian Curl	ワンアームベイジアンカール	Curl bayesiano a una mano	Einarmige Bayesian Curls	Rosca bayesian unilateral	单臂贝叶斯弯举	單臂貝葉斯彎舉
+cross_body_hammer_curl	크로스바디 해머 컬	Cross-Body Hammer Curl	クロスボディハンマーカール	Curl martillo cruzado	Cross-Body Hammercurls	Rosca martelo cruzada	交叉锤式弯举	交叉錘式彎舉
+reverse_grip_pushdown	케이블 리버스그립 트라이셉 푸시다운	Reverse-Grip Cable Pushdown	リバースグリッププレスダウン	Jalón tríceps agarre supino	Trizepsdrücken im Untergriff	Tríceps pulley supinado	绳索反握下压	纜繩反握下壓
+single_arm_cable_pushdown	원암 케이블 트라이셉 푸시다운	One-Arm Cable Pushdown	ワンアームプレスダウン	Jalón tríceps polea (1 mano)	1-Arm Trizepsdrücken (Kabel)	Tríceps pulley unilateral	单臂绳索下压	單臂纜繩下壓
+skullcrusher_barbell	스컬크러셔(바벨)	Barbell Skull Crusher	バーベルスカルクラッシャー	Press francés con barra	Stirndrücken (Langhantel)	Tríceps testa com barra	杠铃仰卧臂屈伸	槓鈴仰臥三頭伸展
+skullcrusher_dumbbell	스컬크러셔(덤벨)	Dumbbell Skull Crusher	ダンベルスカルクラッシャー	Press francés con mancuernas	Stirndrücken (Kurzhanteln)	Tríceps testa com halteres	哑铃仰卧臂屈伸	啞鈴仰臥三頭伸展
+close_grip_bench_press	클로즈그립 벤치프레스	Close-Grip Bench Press	ナローベンチプレス	Press de banca agarre cerrado	Enges Bankdrücken	Supino fechado com barra	窄距卧推	窄距臥推
+diamond_push_up	다이아몬드 푸쉬업	Diamond Push-Up	ダイヤモンド腕立て伏せ	Flexiones diamante	Diamant-Liegestütze	Flexão diamante	钻石俯卧撑	鑽石伏地挺身
+kickback_dumbbell	스탠딩 덤벨 킥백	Standing Dumbbell Kickback	立位ダンベルキックバック	Patada de tríceps de pie (manc.)	Trizeps-Kickbacks stehend	Tríceps coice em pé (halter)	哑铃站姿臂后伸	啞鈴站姿臂後伸
+dumbbell_seated_kickback	덤벨 시티드 킥백	Seated Dumbbell Kickback	座位ダンベルキックバック	Patada de tríceps sentado (manc.)	Trizeps-Kickbacks sitzend	Tríceps coice sentado halter	哑铃坐姿臂后伸	啞鈴坐姿臂後伸
+single_arm_dumbbell_kickback	원암 덤벨 킥백	One-Arm Dumbbell Kickback	ワンアームキックバック	Patada de tríceps a una mano	Einarmige Trizeps-Kickbacks	Tríceps coice unilat. halter	单臂哑铃臂后伸	單臂啞鈴臂後伸
+kickback_cable	케이블 트라이셉스 킥백	Cable Triceps Kickback	ケーブルキックバック	Patada de tríceps en polea	Trizeps-Kickbacks am Kabel	Tríceps coice na polia	绳索臂后伸	纜繩臂後伸
+jm_press	JM 프레스	Barbell JM Press	JMプレス	Press JM	JM Press	Press JM	JM推举	JM推舉
+smith_jm_press	스미스 JM 프레스	Smith Machine JM Press	スミスJMプレス	Press JM en Multipower	JM Press an der Multipresse	Press JM no Smith	史密斯JM推举	史密斯JM推舉
+smith_close_grip_bench_press	스미스 클로즈그립 벤치프레스	Smith Close-Grip Bench Press	スミスナローベンチプレス	Press cerrado en Multipower	Enges Bankdrücken (Multipr.)	Supino fechado no Smith	史密斯窄距卧推	史密斯窄距臥推
+smith_decline_close_grip_bench_press	스미스 디클라인 클로즈그립 벤치프레스	Smith Decline Close-Grip Press	スミスデクラインナローベンチ	Press declinado cerrado Multipower	Enges Negativ-Bankdr. (Multipr.)	Supino declinado fechado Smith	史密斯下斜窄距卧推	史密斯下斜窄距臥推
+machine_dip	머신 딥스	Machine Dip	マシンディップス	Fondos en máquina	Dip-Maschine	Mergulho na máquina	器械臂屈伸下压	器械三頭伸展下壓
+assisted_dip	어시스티드 딥스	Assisted Dip	アシストディップス	Fondos asistidos	Assistierte Dips	Paralelas assistidas	辅助双杠臂屈伸	輔助雙槓撐體
+tate_press	테이트 프레스	Tate Press	テイトプレス	Press Tate	Tate Press	Press Tate	Tate推举	Tate推舉
+rolling_triceps_extension	롤링 트라이셉스 익스텐션	Rolling Triceps Extension	ローリングトライセプス	Extensión de tríceps rolling	Rolling Triceps Extensions	Tríceps testa rolado halter	滚动臂屈伸	滾動三頭伸展
+dumbbell_squat	덤벨 스쿼트	Dumbbell Squat	ダンベルスクワット	Sentadilla con mancuernas	Kniebeuge mit Kurzhanteln	Agachamento com halteres	哑铃深蹲	啞鈴深蹲
+hack_squat	핵스쿼트	Hack Squat	ハックスクワット	Sentadilla hack	Hackenschmidt-Kniebeuge	Agachamento hack	哈克深蹲	哈克深蹲
+pendulum_squat	펜듈럼 스쿼트	Pendulum Squat	ペンデュラムスクワット	Sentadilla péndulo	Pendulum Squat	Agachamento pêndulo	钟摆深蹲	鐘擺深蹲
+box_squat	박스 스쿼트	Box Squat	ボックススクワット	Sentadilla al cajón	Box Squat	Agachamento na caixa	箱式深蹲	箱式深蹲
+leg_press_horizontal	수평 레그프레스(핀식)	Horizontal Leg Press (Pin)	水平レッグプレス(ピン)	Prensa horizontal (placas)	Beinpresse horizontal (Steckgew.)	Leg press horizontal	水平腿举（插片）	水平腿推（插銷）
+single_leg_press	싱글 레그프레스	Single-Leg Press	片脚レッグプレス	Prensa a una pierna	Einbeinige Beinpresse	Leg press unilateral	单腿腿举	單腿腿推
+belt_squat	벨트 스쿼트	Belt Squat	ベルトスクワット	Sentadilla con cinturón	Belt Squat	Agachamento com cinto	腰带深蹲	腰帶深蹲
+bulgarian_split_squat	불가리안 스플릿 스쿼트	Bulgarian Split Squat	ブルガリアンスクワット	Sentadilla búlgara	Bulgarian Split Squat	Agachamento búlgaro	保加利亚分腿蹲	保加利亞分腿蹲
+walking_lunge_dumbbell	워킹 런지(덤벨)	Dumbbell Walking Lunge	ダンベルウォーキングランジ	Zancadas caminando (manc.)	Ausfallschritte gehend (KH)	Avanço andando com halteres	哑铃行走箭步蹲	啞鈴行走弓箭步
+walking_lunge_barbell	워킹 런지(바벨)	Barbell Walking Lunge	バーベルウォーキングランジ	Zancadas caminando con barra	Ausfallschritte gehend (LH)	Avanço andando com barra	杠铃行走箭步蹲	槓鈴行走弓箭步
+reverse_lunge	리버스 런지	Dumbbell Reverse Lunge	リバースランジ	Zancadas hacia atrás	Ausfallschritte rückwärts	Afundo reverso com halteres	后撤箭步蹲	後撤弓箭步
+lateral_lunge	레터럴 런지	Dumbbell Lateral Lunge	サイドランジ	Zancada lateral	Seitliche Ausfallschritte	Avanço lateral com halteres	侧弓步	側弓步
+curtsy_lunge	커티시 런지	Dumbbell Curtsy Lunge	カーツィーランジ	Zancada cruzada	Curtsy Lunges	Afundo cruzado com halteres	屈膝礼箭步蹲	屈膝禮弓箭步
+step_up	스텝업	Dumbbell Step-Up	ステップアップ	Subidas al cajón	Step-ups mit Kurzhanteln	Subida no banco com halteres	登阶	登階
+sissy_squat	시시 스쿼트	Sissy Squat	シシースクワット	Sentadilla sissy	Sissy Squat	Agachamento sissy	西西深蹲	西西深蹲
+zercher_squat	저처 스쿼트	Zercher Squat	ザーチャースクワット	Sentadilla Zercher	Zercher Squat	Agachamento Zercher	泽奇深蹲	澤奇深蹲
+overhead_squat	오버헤드 스쿼트	Overhead Squat	オーバーヘッドスクワット	Sentadilla sobre cabeza	Überkopfkniebeuge	Agachamento overhead	过顶深蹲	過頂深蹲
+cossack_squat	코사크 스쿼트	Cossack Squat	コサックスクワット	Sentadilla cosaca	Cossack Squat	Agachamento cossaco	哥萨克深蹲	哥薩克深蹲
+romanian_deadlift_barbell	루마니안 데드리프트(바벨)	Romanian Deadlift (Barbell)	ルーマニアンデッドリフト	Peso muerto rumano	Rumänisches Kreuzheben	Levantamento terra romeno	杠铃罗马尼亚硬拉	槓鈴羅馬尼亞硬舉
+romanian_deadlift_dumbbell	루마니안 데드리프트(덤벨)	Romanian Deadlift (Dumbbell)	ダンベルルーマニアンデッドリフト	Peso muerto rumano (manc.)	Rumänisches Kreuzheben (KH)	Terra romeno com halteres	哑铃罗马尼亚硬拉	啞鈴羅馬尼亞硬舉
+stiff_leg_deadlift	스티프 레그 데드리프트	Stiff-Legged Deadlift	スティッフレッグデッドリフト	Peso muerto piernas rígidas	Kreuzheben gestreckte Beine	Stiff com barra	直腿硬拉	直腿硬舉
+conventional_deadlift	컨벤셔널 데드리프트	Conventional Deadlift	デッドリフト	Peso muerto convencional	Klassisches Kreuzheben	Levantamento terra	传统硬拉	傳統硬舉
+sumo_deadlift	스모 데드리프트	Sumo Deadlift	スモウデッドリフト	Peso muerto sumo	Sumo-Kreuzheben	Levantamento terra sumô	相扑硬拉	相撲硬舉
+trap_bar_deadlift	트랩바 데드리프트	Trap Bar Deadlift	トラップバーデッドリフト	Peso muerto barra hexagonal	Trap-Bar-Kreuzheben	Terra com barra hexagonal	六角杠硬拉	六角槓硬舉
+lying_leg_curl	라잉 레그컬	Lying Leg Curl	ライイングレッグカール	Curl femoral tumbado	Beinbeugen liegend	Mesa flexora	俯卧腿弯举	俯臥腿彎舉
+standing_leg_curl	스탠딩 레그컬	Standing Leg Curl	スタンディングレッグカール	Curl femoral de pie	Beinbeugen stehend	Flexora em pé na máquina	站姿腿弯举	站姿腿彎舉
+nordic_curl	노르딕 컬	Nordic Hamstring Curl	ノルディックハムカール	Curl nórdico	Nordic Hamstring Curls	Flexão nórdica	北欧腿弯举	北歐腿彎舉
+hip_thrust_barbell	바벨 힙쓰러스트	Barbell Hip Thrust	バーベルヒップスラスト	Hip thrust	Hip Thrust	Elevação pélvica com barra	杠铃臀推	槓鈴臀推
+hip_thrust_machine	머신 힙쓰러스트	Machine Hip Thrust	マシンヒップスラスト	Hip thrust en máquina	Hip Thrust am Gerät	Elevação pélvica na máquina	器械臀推	器械臀推
+glute_bridge	글루트 브릿지	Glute Bridge	グルートブリッジ	Puente de glúteos	Glute Bridge	Ponte de glúteos	臀桥	臀橋
+cable_kickback_glute	케이블 킥백(덩키 킥)	Cable Donkey Kick	ケーブルドンキーキック	Patada de glúteo 4 apoyos en polea	Donkey Kicks am Kabelzug	Glúteo 4 apoios na polia	绳索后踢（驴踢）	纜繩後踢（驢踢）
+cable_glute_kickback	케이블 글루트 킥백	Cable Glute Kickback	ケーブルグルートキックバック	Patada de glúteo en polea	Glute Kickbacks am Kabelzug	Coice para glúteo na polia	绳索臀部后踢	纜繩臀部後踢
+machine_glute_kickback	머신 글루트 킥백	Machine Glute Kickback	マシングルートキックバック	Patada de glúteo en máquina	Glute-Kickback-Maschine	Glúteo coice na máquina	器械臀部后踢	器械臀部後踢
+standing_calf_raise	스탠딩 카프레이즈	Standing Calf Raise	スタンディングカーフレイズ	Elevación de talones de pie	Wadenheben stehend	Panturrilha em pé na máquina	站姿提踵	站姿提踵
+seated_calf_raise	시티드 카프레이즈	Seated Calf Raise	シーテッドカーフレイズ	Elevación de talones sentado	Wadenheben sitzend	Panturrilha sentada	坐姿提踵	坐姿提踵
+leg_press_calf_raise	레그프레스 카프레이즈	Leg Press Calf Raise	レッグプレスカーフレイズ	Gemelos en prensa	Wadenheben an der Beinpresse	Panturrilha no leg press	腿举机提踵	腿推機提踵
+crunch	크런치	Crunch	クランチ	Crunch abdominal	Crunches	Abdominal crunch	卷腹	捲腹
+cable_crunch	케이블 크런치	Kneeling Cable Crunch	ケーブルクランチ	Crunch en polea	Crunches am Kabelzug	Abdominal na polia	绳索跪姿卷腹	纜繩跪姿捲腹
+cable_seated_crunch	케이블 시티드 크런치	Seated Cable Crunch	シーテッドケーブルクランチ	Crunch sentado en polea	Crunches sitzend am Kabelzug	Abdominal sentado na polia	绳索坐姿卷腹	纜繩坐姿捲腹
+cable_standing_crunch	케이블 스탠딩 크런치	Standing Cable Crunch	立位ケーブルクランチ	Crunch de pie en polea	Crunches stehend am Kabelzug	Abdominal em pé na polia	绳索站姿卷腹	纜繩站姿捲腹
+hanging_leg_raise	행잉 레그레이즈	Hanging Leg Raise	ハンギングレッグレイズ	Elevación de piernas colgado	Hängendes Beinheben	Elevação de pernas na barra	悬垂举腿	懸垂舉腿
+hanging_knee_raise	행잉 니레이즈	Hanging Knee Raise	ハンギングニーレイズ	Elevación de rodillas colgado	Hängendes Knieheben	Elevação de joelhos na barra	悬垂提膝	懸垂提膝
+lying_leg_raise	라잉 레그레이즈	Lying Leg Raise	ライイングレッグレイズ	Elevación de piernas tumbado	Beinheben liegend	Elevação de pernas deitado	仰卧举腿	仰臥舉腿
+decline_sit_up	디클라인 싯업	Decline Sit-Up	デクラインシットアップ	Abdominales declinados	Negative Sit-ups	Abdominal declinado	下斜仰卧起坐	下斜仰臥起坐
+russian_twist	러시안 트위스트	Russian Twist	ロシアンツイスト	Giro ruso	Russian Twist	Torção russa	俄罗斯转体	俄羅斯轉體
+machine_torso_rotation	머신 토르소 로테이션	Machine Torso Rotation	トーソローテーション	Rotación de torso en máquina	Rumpfrotation am Gerät	Rotação de tronco na máquina	器械躯干旋转	器械軀幹旋轉
+plank	플랭크	Plank	プランク	Plancha	Plank	Prancha	平板支撑	棒式
+side_plank	사이드 플랭크	Side Plank	サイドプランク	Plancha lateral	Seitstütz	Prancha lateral	侧平板支撑	側棒式
+ab_wheel_rollout	앱휠 롤아웃	Ab Wheel Rollout	腹筋ローラー	Rueda abdominal	Ab-Roller Rollout	Roda abdominal	健腹轮	健腹輪
+woodchopper_cable	케이블 우드찹	Cable Woodchopper	ケーブルウッドチョッパー	Leñador en polea	Woodchopper am Kabelzug	Lenhador na polia	绳索伐木	纜繩伐木
+pallof_press	팔로프 프레스	Pallof Press	パロフプレス	Press Pallof	Pallof Press	Press Pallof	帕洛夫推	帕洛夫推
+dead_bug	데드버그	Dead Bug	デッドバグ	Bicho muerto (dead bug)	Dead Bug	Dead bug	死虫式	死蟲式
+bicycle_crunch	바이시클 크런치	Bicycle Crunch	バイシクルクランチ	Abdominales bicicleta	Bicycle Crunches	Abdominal bicicleta	自行车卷腹	自行車捲腹
+hanging_windshield_wiper	행잉 윈드실드 와이퍼	Hanging Windshield Wiper	ハンギングワイパー	Limpiaparabrisas colgado	Hängende Scheibenwischer	Limpador de para-brisa na barra	悬垂雨刷	懸垂雨刷
+hollow_hold	할로우 홀드	Hollow Body Hold	ホローホールド	Hollow hold	Hollow Hold	Hollow hold	空心支撑	空心支撐
+wrist_curl	리스트 컬	Barbell Wrist Curl	リストカール	Curl de muñeca con barra	Handgelenkcurls (Langhantel)	Rosca punho com barra	杠铃腕弯举	槓鈴腕彎舉
+reverse_wrist_curl	리버스 리스트 컬	Barbell Reverse Wrist Curl	リバースリストカール	Curl de muñeca inverso	Reverse Handgelenkcurls	Rosca punho inversa (barra)	杠铃反握腕弯举	槓鈴反握腕彎舉
+plate_pinch	플레이트 핀치	Plate Pinch Hold	プレートピンチ	Agarre de discos	Plate Pinch	Pinça com anilha	杠铃片捏握	槓片捏握
+farmers_carry	파머 캐리	Farmer's Carry	ファーマーズキャリー	Paseo del granjero	Farmer's Walk	Caminhada do fazendeiro	农夫行走	農夫行走
+power_clean	파워 클린	Power Clean	パワークリーン	Cargada de potencia	Power Clean	Power clean	高翻	高翻
+hang_clean	행 클린	Hang Clean	ハングクリーン	Hang clean	Hang Clean	Hang clean	悬垂高翻	懸垂高翻
+snatch	스내치	Barbell Snatch	スナッチ	Arrancada	Reißen (Snatch)	Arranco (snatch)	抓举	抓舉
+thruster	쓰러스터	Barbell Thruster	スラスター	Thruster con barra	Thruster	Thruster com barra	火箭推	火箭推
+kettlebell_swing	케틀벨 스윙	Kettlebell Swing	ケトルベルスイング	Balanceo con pesa rusa	Kettlebell Swing	Swing com kettlebell	壶铃摆荡	壺鈴擺蕩
+rope_lat_pulldown	로프 랫풀다운	Rope Lat Pulldown	ロープラットプルダウン	Jalón al pecho con cuerda	Latziehen am Seil	Puxada frontal com corda	绳索高位下拉（双头绳）	纜繩滑輪下拉（雙頭繩）

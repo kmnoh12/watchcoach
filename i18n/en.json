@@ -40,6 +40,14 @@
    "text": "Português (Brasil)",
    "srcHash": "25c0623b"
   },
+  "lang_chinese_simplified": {
+   "text": "简体中文",
+   "srcHash": "9937e365"
+  },
+  "lang_chinese_traditional": {
+   "text": "繁體中文",
+   "srcHash": "1c95ab9b"
+  },
   "filter_all": {
    "text": "All",
    "srcHash": "a4b69faf"
