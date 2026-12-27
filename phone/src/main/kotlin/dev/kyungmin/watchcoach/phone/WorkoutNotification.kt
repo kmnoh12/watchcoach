@@ -87,7 +87,9 @@ internal data class WorkoutControlState(
             else (count.toDouble() / set.targetReps * SET_PROGRESS).roundToInt().coerceIn(0, SET_PROGRESS)
         val progress = sets.count { it.completed } * SET_PROGRESS + fraction
         val countdown = workout.restEndAtMs.takeIf { resting && !workout.paused && it > 0 }
-        val repChip = if (SetClock.isHold(set)) countText(ctx, set, false) else ctx.countText(R.plurals.notif_title_set_reps, set.targetReps, count, set.targetReps)
+        // Paused before the first rep: still getting ready, not "0/10".
+        val repChip = if (workout.paused && !resting && count == 0 && !SetClock.isHold(set)) ctx.getString(R.string.notif_break_prep)
+        else if (SetClock.isHold(set)) countText(ctx, set, false) else ctx.countText(R.plurals.notif_title_set_reps, set.targetReps, count, set.targetReps)
         val setTitle = ctx.getString(R.string.notif_title_set, name, number, repChip)
         val breakText = breakLabel(ctx)
         val restTitle = previous?.let { ctx.getString(R.string.notif_title_rest_done, name, number, countText(ctx, it, true)) }
