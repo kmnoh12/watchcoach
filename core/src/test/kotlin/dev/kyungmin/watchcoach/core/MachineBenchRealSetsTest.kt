@@ -131,6 +131,7 @@ class MachineBenchRealSetsTest {
             val old = replay(set, prime, "machine-bench-press-v3")
             val current = replay(set, prime)
             assertEquals(old.size, current.size, set.resource)
+            val previousError = oldErrors.size
             current.forEachIndexed { i, cue ->
                 assertEquals(0L, cue.delayMs)
                 val stop = set.stops[i]
@@ -139,6 +140,9 @@ class MachineBenchRealSetsTest {
                 assertTrue(cue.cueS >= old[i].emittedS, "rep announced before detection")
                 set.unders[i]?.let { assertTrue(cue.cueS < it, "${set.resource} rep ${i + 1}: ${cue.cueS} vs $it") }
             }
+            val oldTotal = oldErrors.drop(previousError).sum()
+            val currentTotal = errors.drop(previousError).sum()
+            assertTrue(currentTotal <= oldTotal, "${set.resource}: total cue error $currentTotal vs $oldTotal")
         }
         assertTrue(errors.count { it > 0.10 } < oldErrors.count { it > 0.10 })
         val median = errors.sorted()[errors.size / 2]

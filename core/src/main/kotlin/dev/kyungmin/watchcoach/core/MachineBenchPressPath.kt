@@ -157,6 +157,7 @@ internal class MachineBenchReturn {
     private var velocity = 0.0
     private var filtered = 0.0
     private var braking = 0.0
+    private var brakingSeconds = 0.0
     private var quietSeconds = 0.0
     private var pending: ProfiledMotionRepEvent? = null
 
@@ -165,6 +166,7 @@ internal class MachineBenchReturn {
         velocity = 0.0
         filtered = 0.0
         braking = 0.0
+        brakingSeconds = 0.0
         quietSeconds = 0.0
         pending = null
     }
@@ -177,6 +179,7 @@ internal class MachineBenchReturn {
         // At the last return the hand can stay on the handles. Drift can leave a small
         // negative velocity even after braking has ended and acceleration has settled.
         braking += (1 - exp(-dt / 0.06)) * (verticalAcceleration - bias - braking)
+        brakingSeconds = if (braking > 0.25) brakingSeconds + dt else 0.0
         quietSeconds = if (abs(braking) < 0.45) quietSeconds + dt else 0.0
     }
 
@@ -189,7 +192,10 @@ internal class MachineBenchReturn {
         val rep = pending ?: return null
         val elapsed = now - rep.endTimestampNs
         val settled = quietSeconds >= 0.08 && filtered > -0.06 && elapsed >= 400_000_000L
-        val drifted = quietSeconds >= 0.25 && filtered > -0.20 && elapsed >= 600_000_000L
+        // A sustained slowdown followed by quiet can leave a larger residual velocity.
+        // In that case the braking history already supplies evidence of the return.
+        val slowed = brakingSeconds >= 0.50 && quietSeconds >= 0.08 && elapsed >= 500_000_000L
+        val drifted = filtered > -0.20 && (slowed || quietSeconds >= 0.25 && elapsed >= 600_000_000L)
         if (filtered < 0 && !settled && !drifted && elapsed < 1_100_000_000L) return null
         return finish()
     }
