@@ -1,0 +1,79 @@
+package dev.kyungmin.watchcoach.core
+
+import kotlin.math.roundToInt
+
+enum class CardioMachine { TREADMILL, INCLINE, STAIRS, BIKE }
+
+data class CardioSettings(
+    val machine: CardioMachine,
+    val speedTenths: Int = 40,
+    val gradeHalves: Int = if (machine == CardioMachine.INCLINE) 30 else 0,
+    val level: Int = 7,
+    val watts: Int = 0,
+) {
+    init {
+        require(speedTenths in 3..200 && gradeHalves in 0..100)
+        require(machine != CardioMachine.INCLINE || gradeHalves % 2 == 0)
+        require(level in 1..20 && watts in 0..999)
+    }
+
+    val treadmill get() = machine == CardioMachine.TREADMILL || machine == CardioMachine.INCLINE
+    val primary get() = if (treadmill) (speedTenths / 10.0).toString() else level.toString()
+    val secondary get() = when {
+        treadmill -> if (gradeHalves % 2 == 0) (gradeHalves / 2).toString() else (gradeHalves / 2.0).toString()
+        machine == CardioMachine.BIKE -> watts.toString()
+        else -> null
+    }
+
+    fun adjust(second: Boolean, delta: Int): CardioSettings = when {
+        !second && treadmill -> copy(speedTenths = (speedTenths + delta).coerceIn(3, 200))
+        !second -> copy(level = (level + delta).coerceIn(1, 20))
+        treadmill -> {
+            val step = if (machine == CardioMachine.INCLINE) 2 else 1
+            copy(gradeHalves = (gradeHalves + step * delta).coerceIn(0, 100))
+        }
+        machine == CardioMachine.BIKE -> copy(watts = (watts + delta).coerceIn(0, 999))
+        else -> this
+    }
+
+    fun encode() = listOf(machine.name, speedTenths, gradeHalves, level, watts).joinToString(",")
+
+    companion object {
+        fun decode(encoded: String): CardioSettings {
+            val parts = encoded.split(',')
+            require(parts.size == 5)
+            return CardioSettings(CardioMachine.valueOf(parts[0]), parts[1].toInt(), parts[2].toInt(),
+                parts[3].toInt(), parts[4].toInt())
+        }
+    }
+}
+
+// Approximate cadence without a step signal. Level 7 follows the mockup, not a calibrated machine.
+private val stairRates = intArrayOf(32, 37, 42, 47, 52, 57, 62, 67, 72, 77, 82, 87, 92, 97, 102, 107, 112, 117, 122, 127)
+
+fun CardioSettings.stairRate(minutes: Double, steps: Int?): Double =
+    if (minutes > 0 && steps != null && steps > 0) steps / minutes else stairRates[level - 1].toDouble()
+
+fun CardioSettings.calories(elapsedMs: Long, weightKg: Double?, steps: Int?, averageBpm: Int?): Int {
+    val kg = weightKg?.takeIf { it.isFinite() && it > 0 } ?: 70.0
+    val minutes = elapsedMs.coerceAtLeast(0) / 60_000.0
+    val oxygen = when (machine) {
+        CardioMachine.TREADMILL, CardioMachine.INCLINE -> {
+            val speed = speedTenths / 10.0
+            val metersPerMinute = speed * 1000 / 60
+            val grade = gradeHalves / 200.0
+            val walk = 0.1 * metersPerMinute + 1.8 * metersPerMinute * grade + 3.5
+            val run = 0.2 * metersPerMinute + 0.9 * metersPerMinute * grade + 3.5
+            val fraction = ((speed - 6.4) / 1.6).coerceIn(0.0, 1.0)
+            walk + (run - walk) * fraction
+        }
+        CardioMachine.STAIRS -> (0.2 + 1.33 * 1.8 * 0.2) * stairRate(minutes, steps) + 3.5
+        CardioMachine.BIKE -> if (watts > 0) 10.8 * watts / kg + 7 else 3.5 * when (level) {
+            in 1..7 -> 3.5
+            in 8..14 -> 6.0
+            else -> 8.5
+        }
+    }
+    val correction = averageBpm?.takeIf { it > 0 }?.let { ((it - 130) / 500.0).coerceIn(-0.1, 0.1) } ?: 0.0
+    return (oxygen * kg / 1000 * 5 * minutes * (1 + correction)).roundToInt()
+}

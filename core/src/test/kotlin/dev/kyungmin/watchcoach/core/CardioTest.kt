@@ -1,0 +1,46 @@
+package dev.kyungmin.watchcoach.core
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class CardioTest {
+    private fun CardioSettings.estimate(bpm: Int? = null, steps: Int? = null) =
+        calories(600_000, null, steps, bpm)
+
+    @Test fun treadmillEndpointsAndInterpolation() {
+        val flat = CardioSettings(CardioMachine.TREADMILL)
+        assertEquals(50, flat.copy(speedTenths = 64).estimate())
+        assertEquals(75, flat.copy(speedTenths = 72).estimate())
+        assertEquals(106, flat.copy(speedTenths = 80).estimate())
+        assertEquals(99, CardioSettings(CardioMachine.INCLINE).estimate())
+        assertEquals(0, flat.calories(0, 80.0, null, null))
+    }
+
+    @Test fun stairCadenceAndFallback() {
+        val stairs = CardioSettings(CardioMachine.STAIRS)
+        assertEquals(160, stairs.estimate())
+        assertEquals(160, stairs.estimate(steps = 620))
+        assertEquals(250, stairs.estimate(steps = 1000))
+    }
+
+    @Test fun cyclingAndBoundedHeartCorrection() {
+        val bike = CardioSettings(CardioMachine.BIKE, watts = 100)
+        assertEquals(79, bike.estimate())
+        assertEquals(82, bike.calories(600_000, 80.0, null, null))
+        assertEquals(71, bike.estimate(60))
+        assertEquals(86, bike.estimate(200))
+        assertEquals(79, bike.estimate(0))
+        for ((level, kcal) in listOf(1 to 43, 7 to 43, 8 to 74, 14 to 74, 15 to 104, 20 to 104)) {
+            assertEquals(kcal, bike.copy(level = level, watts = 0).estimate())
+        }
+    }
+
+    @Test fun editingAndRoundTrip() {
+        val incline = CardioSettings(CardioMachine.INCLINE)
+        assertEquals("16", incline.adjust(true, 1).secondary)
+        assertEquals("0.3", incline.adjust(false, -100).primary)
+        assertEquals("50", incline.adjust(true, 100).secondary)
+        assertEquals("0.5", CardioSettings(CardioMachine.TREADMILL).adjust(true, 1).secondary)
+        assertEquals(incline, CardioSettings.decode(incline.encode()))
+    }
+}
