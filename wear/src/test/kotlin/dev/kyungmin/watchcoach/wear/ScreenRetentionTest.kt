@@ -53,4 +53,12 @@ class ScreenRetentionTest {
         state(activity, paused = true, restPaused = true)
         assertTrue(isKeptOn(activity))
     }
+
+    @Test fun theWaitingScreenStaysLitForTwoMinutesThenTimesOut() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        assertTrue(isKeptOn(controller.get()))
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(121))
+        assertFalse(isKeptOn(controller.get()))
+        controller.pause().stop().destroy()
+    }
 }

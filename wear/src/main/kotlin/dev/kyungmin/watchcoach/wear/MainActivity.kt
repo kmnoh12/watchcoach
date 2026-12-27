@@ -18,6 +18,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -303,6 +304,7 @@ class MainActivity : Activity() {
         // Creation already queried the owner. Only a return from pause needs another snapshot.
         val returning = !uiVisible
         uiVisible = true
+        stayAwakeWhileWaiting()
         unsubscribeUpdates = otaCoordinator.observe { state ->
             if (uiVisible) {
                 updateStateText?.text = state.message
@@ -319,6 +321,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         uiVisible = false
+        handler.removeCallbacks(idleAwakeEnd)
         handler.removeCallbacks(clockTicker)
         handler.removeCallbacks(restUiTicker)
         handler.removeCallbacks(preparationFlashEnd)
@@ -655,7 +658,10 @@ class MainActivity : Activity() {
     override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
         // Any touch lights the whole rest (or opposite-arm) screen and still does what it touched (pause, resume, skip work first time).
         if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN && (resting || otherSideShown)) wakeRestScreen()
-        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) longPressFired = false
+        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+            longPressFired = false
+            stayAwakeWhileWaiting(); updateScreenPolicy()
+        }
         workoutPauseGesture.onTouchEvent(event)
         if (longPressFired) {
             // The long-press owns the rest of this touch: children see one cancel instead of a click.
@@ -805,10 +811,21 @@ class MainActivity : Activity() {
         if (missing.isNotEmpty()) ActivityCompat.requestPermissions(this, missing.toTypedArray(), 42)
     }
 
+    /** The waiting screen stays lit for a while after opening or touching it, then follows the watch's own timeout. */
+    private var idleAwakeUntilMs = 0L
+    private val idleAwakeEnd = Runnable { updateScreenPolicy() }
+
+    private fun stayAwakeWhileWaiting() {
+        idleAwakeUntilMs = SystemClock.elapsedRealtime() + IDLE_AWAKE_MS
+        handler.removeCallbacks(idleAwakeEnd)
+        handler.postDelayed(idleAwakeEnd, IDLE_AWAKE_MS)
+    }
+
     private fun updateScreenPolicy() {
         // The whole routine stays awake (set, rest, pause): those screens are already dimmed to the key number, so the
-        // watch's own sleep adds nothing but a screen to wake (Kyungmin, 2026-12-04). Home and finished time out.
-        val keepOn = resting || restPaused || running || sessionId.isNotBlank() && setId.isNotBlank()
+        // watch's own sleep adds nothing but a screen to wake (Kyungmin, 2026-12-04). Home and finished time out later.
+        val keepOn = resting || restPaused || running || sessionId.isNotBlank() && setId.isNotBlank() ||
+            SystemClock.elapsedRealtime() < idleAwakeUntilMs
         if (keepOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // Dim only while a set is actively being measured; rest, pause and idle use the normal brightness.
@@ -1644,6 +1661,7 @@ class MainActivity : Activity() {
 }
 
 private const val WORKING_BRIGHTNESS = 0.1f   // 2% was too dark to read the count mid-set
+private const val IDLE_AWAKE_MS = 120_000L
 /** How long a touch keeps the whole rest screen lit. */
 private const val REST_WAKE_MS = 5_000L
 /** The rest screen is fully lit for its last seconds. */
