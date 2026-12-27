@@ -107,7 +107,7 @@ internal object ExerciseDefaults {
             exercise.equipment == "바벨" && exercise.pattern == "row" -> listOf(1.0, 1.25, 1.6, 2.0)
             exercise.pattern in isolationPatterns -> listOf(1.0, 1.25, 1.75, 2.0)
             exercise.pattern in lowerCompoundPatterns -> listOf(1.0, 1.35, 1.9, 2.4)
-            else -> listOf(1.0, 1.5, 2.25, 2.75)
+            else -> listOf(1.0, 1.5, 2.25, 3.0) // 75 kg man, bench: 20, 30, 45, 60
         }[level.ordinal]
         val kg = base * gender * age * angle * experience * bodyFactor(profile)
         return roundGeneratedWeight(kg, exercise, dumbbellStep = true)
