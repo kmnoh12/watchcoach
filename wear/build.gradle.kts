@@ -40,8 +40,8 @@ android {
         applicationId = "dev.kyungmin.kcoach"
         minSdk = 30
         targetSdk = 35
-        versionCode = 80
-        versionName = "0.2.44"
+        versionCode = 81
+        versionName = "0.2.45"
         // Play shares one version space across both devices. Keep the OTA counter independent.
         if (storeBuild) versionCode = versionCode!! * 2 + 1
         buildConfigField("boolean", "STORE_BUILD", storeBuild.toString())
