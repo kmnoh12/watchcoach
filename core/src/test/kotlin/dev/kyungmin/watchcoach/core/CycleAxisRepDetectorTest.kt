@@ -176,8 +176,9 @@ class CycleAxisRepDetectorTest {
                 "goblet_squat" -> 16
                 "lying_tbar_row" -> 17
                 "incline_push_up" -> 24
-                "dumbbell_lateral_raise" -> 32
-                "one_arm_cable_lateral", "machine_lateral_raise" -> 33
+                "dumbbell_lateral_raise" -> 41
+                "one_arm_cable_lateral" -> 40
+                "machine_lateral_raise" -> 33
                 "seated_row", "cable_seated_row" -> 27
                 "one_arm_dumbbell_row" -> 36
                 "dumbbell_triceps_extension" -> 38
@@ -186,6 +187,57 @@ class CycleAxisRepDetectorTest {
             assertEquals("cycle-axis-return-family-v$version", profile.id, id)
         }
         assertEquals(MotionFamily.PULL_RETURN, ExerciseTrackingProfiles.resolve("lat_pull_down").family)
+    }
+
+    /** 2026-12-27 one_arm_cable_lateral set0 & set3: wrist axis near the orthogonal plane of [1, 0.7, 0.3] flipped 180° mid-set. */
+    @Test
+    fun aSlightWristDriftAcrossTheSeedPlaneDoesNotFlipRaisePhaseMidSet() {
+        for (exId in listOf("one_arm_cable_lateral", "dumbbell_lateral_raise")) {
+            val profile = ExerciseTrackingProfiles.resolve(exId)
+            val oldId = if (exId == "one_arm_cable_lateral") "cycle-axis-return-family-v33" else "cycle-axis-return-family-v32"
+            val liftPeaks = mutableListOf<Long>()
+            val returnPeaks = mutableListOf<Long>()
+            val samples = mutableListOf<SensorSample>()
+            var t = 1_000_000_000L
+            fun addSample(rate: Double, axis: DoubleArray) {
+                samples += SensorSample(t, 0f, 0f, 9.80665f,
+                    (rate * axis[0]).toFloat(), (rate * axis[1]).toFloat(), (rate * axis[2]).toFloat(), 3)
+                t += 20_000_000L
+            }
+            val a1 = doubleArrayOf(-0.48, 0.84, -0.24) // dot([1, 0.7, 0.3]) = +0.036
+            val a2 = doubleArrayOf(-0.56, 0.79, -0.25) // dot([1, 0.7, 0.3]) = -0.082
+            repeat(60) { addSample(0.0, a1) }
+            val primeCount = samples.size
+            repeat(18) { rep ->
+                val frac = (rep - 5).coerceIn(0, 8) / 8.0
+                val raw = DoubleArray(3) { c -> a1[c] * (1.0 - frac) + a2[c] * frac }
+                val norm = kotlin.math.sqrt(raw.sumOf { it * it })
+                val axis = DoubleArray(3) { raw[it] / norm }
+                val liftStart = t
+                for (i in 0 until 55) addSample(3.2 * sin(PI * i / 55), axis)
+                liftPeaks += liftStart + 27 * 20_000_000L
+                val retStart = t
+                for (i in 0 until 65) addSample(-1.8 * sin(PI * i / 65), axis)
+                returnPeaks += retStart + 32 * 20_000_000L
+                repeat(15) { addSample(0.0, axis) }
+            }
+            repeat(80) { addSample(0.0, a2) }
+
+            fun run(p: ExerciseTrackingProfile): List<ProfiledMotionRepEvent> {
+                val det = ProfiledMotionRepDetector(p).apply { beginCounting() }
+                det.prime(samples.take(primeCount))
+                return samples.drop(primeCount).mapNotNull(det::add)
+            }
+
+            val oldEvents = run(profile.copy(id = oldId))
+            val newEvents = run(profile)
+            fun liftCount(events: List<ProfiledMotionRepEvent>) = events.count { e ->
+                liftPeaks.minOf { abs(it - e.endTimestampNs) } < returnPeaks.minOf { abs(it - e.endTimestampNs) }
+            }
+            assertTrue(liftCount(oldEvents) > 0, "$exId ($oldId) baseline should flip onto lift peaks when crossing seed plane")
+            assertEquals(18, newEvents.size, "$exId must count all 18 reps")
+            assertEquals(0, liftCount(newEvents), "$exId must keep every rep on the return lobe across the axis drift")
+        }
     }
 
     @Test

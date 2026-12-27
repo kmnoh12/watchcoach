@@ -51,6 +51,8 @@ class CycleAxisRepDetector(
     private val validateLatePeak: Boolean = false,
     /** An extension can reverse before the usual history is full. Require measured travel both ways. */
     private val confirmOpeningReversal: Boolean = false,
+    /** Keep PCA eigenvector sign continuous across sliding windows so a near-orthogonal wrist axis cannot flip 180° mid-set. */
+    private val stableAxisSign: Boolean = false,
 ) {
     companion object {
         private const val MIN_SAMPLE_GAP_NS = 38_000_000L
@@ -125,7 +127,7 @@ class CycleAxisRepDetector(
     private data class PhaseEvent(val event: ProfiledMotionRepEvent, val emittedNs: Long, val lock: KernelLock?)
     private val phases = if (phaseKernel) emptyList() else List(4) {
         CycleAxisRepDetector(countOnReturn, true, dynOnly, requireOpeningRotation, validateOpeningLift,
-            confirmOpeningReversal = confirmOpeningReversal)
+            confirmOpeningReversal = confirmOpeningReversal, stableAxisSign = stableAxisSign)
     }
     private val phaseEvents = Array(4) { ArrayDeque<PhaseEvent>() }
     private val phaseLocks = arrayOfNulls<KernelLock>(4)
@@ -185,7 +187,11 @@ class CycleAxisRepDetector(
                                 .mapNotNull { phaseEvents[it].firstOrNull()?.event?.endTimestampNs }.minOrNull() ?: Long.MAX_VALUE
                             val t2 = phaseEvents.indices.filter { phaseLocks[it] == l2 }
                                 .mapNotNull { phaseEvents[it].firstOrNull()?.event?.endTimestampNs }.minOrNull() ?: Long.MAX_VALUE
-                            if (t1 <= t2) l1 else l2
+                            if (stableAxisSign && countOnReturn && t1 != Long.MAX_VALUE && t2 != Long.MAX_VALUE) {
+                                if (t1 >= t2) l1 else l2
+                            } else {
+                                if (t1 <= t2) l1 else l2
+                            }
                         }
                     }
                 }
@@ -317,6 +323,8 @@ class CycleAxisRepDetector(
     private var locked = false
     private var secondDelivered = false
     private var primeEndNs = Long.MIN_VALUE
+    private var lastGyroAxis: DoubleArray? = null
+    private var lastDynAxis: DoubleArray? = null
     private val pending = ArrayDeque<ProfiledMotionRepEvent>()
 
     private var openingMotion: OpeningMotion? = null
@@ -344,7 +352,8 @@ class CycleAxisRepDetector(
         count = 0; gyro.forEach { it.clear() }; dyn.forEach { it.clear() }
         gyroMean = TrailingMean(GYRO_SMOOTH); gravityMean = TrailingMean(GRAVITY_WINDOW); dynMean = TrailingMean(GYRO_SMOOTH)
         lastNs = 0L; startNs = 0L; nextAnalysisNs = 0L; lastPeakNs = null
-        lockedGyro = false; lockedSign = 0; locked = false; secondDelivered = false; primeEndNs = Long.MIN_VALUE; pending.clear()
+        lockedGyro = false; lockedSign = 0; locked = false; secondDelivered = false; primeEndNs = Long.MIN_VALUE
+        lastGyroAxis = null; lastDynAxis = null; pending.clear()
     }
 
     /**
@@ -380,6 +389,8 @@ class CycleAxisRepDetector(
         locked = false
         secondDelivered = false
         primeEndNs = primedThroughNs
+        lastGyroAxis = null
+        lastDynAxis = null
         pending.clear()
     }
 
@@ -711,6 +722,17 @@ class CycleAxisRepDetector(
             val w = DoubleArray(3) { a -> cov[a][0] * v[0] + cov[a][1] * v[1] + cov[a][2] * v[2] }
             val norm = sqrt(w.sumOf { it * it }).let { if (it == 0.0) 1.0 else it }
             v = DoubleArray(3) { w[it] / norm }
+        }
+        if (stableAxisSign) {
+            val isGyro = series === gyro
+            val prev = if (isGyro) lastGyroAxis else lastDynAxis
+            if (prev != null && prev[0] * v[0] + prev[1] * v[1] + prev[2] * v[2] < 0.0) {
+                v = doubleArrayOf(-v[0], -v[1], -v[2])
+            }
+            val floor = if (isGyro) GYRO_AMPLITUDE_FLOOR else DYN_AMPLITUDE_FLOOR
+            if (cov[0][0] + cov[1][1] + cov[2][2] >= floor * floor * 0.25) {
+                if (isGyro) lastGyroAxis = v else lastDynAxis = v
+            }
         }
         val raw = DoubleArray(n) { i -> (0..2).sumOf { c -> (series[c].data[from + i] - mean[c]) * v[c] } }
         val smoothed = DoubleArray(n)

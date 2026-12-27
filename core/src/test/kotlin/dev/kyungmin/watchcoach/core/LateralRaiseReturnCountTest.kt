@@ -61,7 +61,8 @@ class LateralRaiseReturnCountTest {
     /** Pausing and taking the dumbbells back in a turned grip moves the swing to other watch axes; v26-v30 then lost the rest. */
     @Test fun aTurnedGripAfterAPauseKeepsCounting() {
         val profile = ExerciseTrackingProfiles.resolve("dumbbell_lateral_raise")
-        val v30 = DetectorCompatibility.forPhone(profile, DetectorCompatibility.announced - "turned-grip-raise")
+        val v30 = DetectorCompatibility.forPhone(profile,
+            DetectorCompatibility.announced - "stable-dumbbell-lateral-axis" - "turned-grip-raise")
         assertEquals("cycle-axis-return-family-v30", v30.id)
         fun run(p: ExerciseTrackingProfile, turn: Double, after: Int, wrist: Int, pause: Int = 330): Int {
             val detector = ProfiledMotionRepDetector(p, wrist)

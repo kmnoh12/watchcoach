@@ -60,6 +60,7 @@ enum class MotionFamily {
             ProfiledMotionRepDetector.RECENTER_DUMBBELL_ROW,
             ProfiledMotionRepDetector.REFRESH_PUSH_UP_REFERENCE,
             ProfiledMotionRepDetector.EXTENSION_OPENING_REVERSAL, "cycle-axis-return-family-v39",
+            ProfiledMotionRepDetector.STABLE_CABLE_RAISE, ProfiledMotionRepDetector.STABLE_DUMBBELL_RAISE,
             "cycle-axis-return-family-v2", "cycle-axis-return-family-v3", "cycle-axis-return-family-v4",
             "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7",
             "cycle-axis-return-family-v8", "cycle-axis-return-family-v9", "cycle-axis-return-family-v10",
@@ -186,6 +187,8 @@ class ProfiledMotionRepDetector(
         internal const val SWING_RETURN = "cycle-axis-return-family-v31"
         internal const val RECOVER_PREPARED_HANG = "cycle-axis-return-family-v35"
         internal const val EXTENSION_OPENING_REVERSAL = "cycle-axis-return-family-v38"
+        internal const val STABLE_CABLE_RAISE = "cycle-axis-return-family-v40"
+        internal const val STABLE_DUMBBELL_RAISE = "cycle-axis-return-family-v41"
         internal const val RECENTER_DUMBBELL_ROW = "cycle-axis-return-family-v36"
         private val OVERHAND_PULL_UPS = setOf("pull_up", "weighted_pull_up", "assisted_pull_up")
         internal val ALL_HANG_PULL_UPS = OVERHAND_PULL_UPS + setOf("chin_up", "assisted_chin_up", "neutral_grip_pull_up")
@@ -221,7 +224,9 @@ class ProfiledMotionRepDetector(
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in GUARDED_CABLE_ROWS -> "cycle-axis-return-family-v21"
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in SETTLED_ROWS -> "cycle-axis-return-family-v27"
             family == MotionFamily.CYCLE_AXIS_RETURN &&
-                exerciseId == "dumbbell_lateral_raise" -> "cycle-axis-return-family-v32"
+                exerciseId == "dumbbell_lateral_raise" -> STABLE_DUMBBELL_RAISE
+            family == MotionFamily.CYCLE_AXIS_RETURN &&
+                exerciseId == "one_arm_cable_lateral" -> STABLE_CABLE_RAISE
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in LATE_PEAK_CYCLES -> "cycle-axis-return-family-v33"
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId == "single_arm_dumbbell_lateral_raise" ->
                 "cycle-axis-return-family-v19"
@@ -492,11 +497,12 @@ class ProfiledMotionRepDetector(
         phaseKernel = false,
         dynOnly = profile.exerciseId in DYN_ONLY_ROWS,
         requireOpeningRotation = measurementRecipe == MeasurementRecipe.LATERAL_RAISE,
-        validateOpeningLift = cycleVersion in setOf(19, 26, 30, 32),
-        validateResumedRaise = cycleVersion in setOf(26, 30, 32),
-        validateLatePeak = cycleVersion in setOf(30, 32, 33),
-        recoverTurnedGrip = cycleVersion == 32,
+        validateOpeningLift = cycleVersion in setOf(19, 26, 30, 32, 41),
+        validateResumedRaise = cycleVersion in setOf(26, 30, 32, 41),
+        validateLatePeak = cycleVersion in setOf(30, 32, 33, 40, 41),
+        recoverTurnedGrip = cycleVersion in setOf(32, 41),
         confirmOpeningReversal = algorithmId == EXTENSION_OPENING_REVERSAL,
+        stableAxisSign = algorithmId in setOf(STABLE_CABLE_RAISE, STABLE_DUMBBELL_RAISE),
     ).also { if (gripGuard != null) it.guardOpening() } else null
     private val arcCounter = if (profile.family == MotionFamily.ARC_RETURN) ForearmRotationRepDetector(profile) else null
     private val excursionCounter = if (press == null && !legacyLobes &&
@@ -581,7 +587,7 @@ class ProfiledMotionRepDetector(
     }
     // cycle-axis v30: dumbbells hanging at the sides after the last raise sway at 0.25-0.4 rad/s against 2-3 rad/s in the reps,
     // and kept five of 46 recorded sets open for 11-27 s. The same share of the set's own speed applies.
-    private val relativeRaiseMotion = cycleVersion in setOf(30, 32)
+    private val relativeRaiseMotion = cycleVersion in setOf(30, 32, 41)
     private var raisePeakGyro = 0.0
     private var raisePeakSinceNs = 0L
     private fun poseCandidateBoundNs(): Long {
