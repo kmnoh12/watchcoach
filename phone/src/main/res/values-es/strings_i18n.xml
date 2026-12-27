@@ -30,6 +30,15 @@
     <string name="analysis_late_speed">Ritmo final</string>
     <string name="analysis_rep_variation">Variación de tiempo/rep</string>
     <string name="app_name">WatchCoach</string>
+    <string name="backup_export">Exportar registros</string>
+    <string name="backup_export_failed">No se guardó. Prueba otra carpeta.</string>
+    <string name="backup_exported">Registros guardados.</string>
+    <string name="backup_import">Importar registros</string>
+    <string name="backup_import_busy">Termina el entrenamiento antes de importar.</string>
+    <string name="backup_import_failed">No se importó. Tus registros no cambiaron.</string>
+    <string name="backup_imported">Registros importados.</string>
+    <string name="backup_replace">Reemplazar</string>
+    <string name="backup_replace_title">¿Reemplazar tus registros con este archivo?</string>
     <string name="body_arms">Brazos</string>
     <string name="body_back">Espalda</string>
     <string name="body_biceps">Bíceps</string>

@@ -30,6 +30,15 @@
     <string name="analysis_late_speed">Late-set speed</string>
     <string name="analysis_rep_variation">Rep time variation</string>
     <string name="app_name">WatchCoach</string>
+    <string name="backup_export">Export records</string>
+    <string name="backup_export_failed">Couldn\'t save records. Try another location.</string>
+    <string name="backup_exported">Records saved.</string>
+    <string name="backup_import">Import records</string>
+    <string name="backup_import_busy">Finish the workout before importing.</string>
+    <string name="backup_import_failed">Couldn\'t import. Your records are unchanged.</string>
+    <string name="backup_imported">Records imported.</string>
+    <string name="backup_replace">Replace</string>
+    <string name="backup_replace_title">Replace current records with this file?</string>
     <string name="body_arms">Arms</string>
     <string name="body_back">Back</string>
     <string name="body_biceps">Biceps</string>

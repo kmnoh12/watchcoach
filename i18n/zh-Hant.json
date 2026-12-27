@@ -2592,6 +2592,42 @@
    "text": "刪除",
    "srcHash": "c8dbc399"
   },
+  "backup_export": {
+    "text": "匯出紀錄",
+    "srcHash": "b2414736"
+  },
+  "backup_import": {
+    "text": "匯入紀錄",
+    "srcHash": "f05cd861"
+  },
+  "backup_exported": {
+    "text": "紀錄已儲存。",
+    "srcHash": "f7b93a62"
+  },
+  "backup_export_failed": {
+    "text": "儲存失敗，請換個儲存位置重試。",
+    "srcHash": "e6803b19"
+  },
+  "backup_replace_title": {
+    "text": "用此檔案取代目前的紀錄？",
+    "srcHash": "24fb534a"
+  },
+  "backup_replace": {
+    "text": "取代",
+    "srcHash": "59d39a39"
+  },
+  "backup_imported": {
+    "text": "紀錄已匯入。",
+    "srcHash": "3d088f5a"
+  },
+  "backup_import_failed": {
+    "text": "匯入失敗，原有紀錄未變動。",
+    "srcHash": "ae52df90"
+  },
+  "backup_import_busy": {
+    "text": "請結束訓練後再匯入。",
+    "srcHash": "91ecec3a"
+  },
   "action_cancel": {
    "text": "取消",
    "srcHash": "be876433"

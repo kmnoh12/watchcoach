@@ -30,6 +30,15 @@
     <string name="analysis_late_speed">後半の速度</string>
     <string name="analysis_rep_variation">レップ時間のばらつき</string>
     <string name="app_name">WatchCoach</string>
+    <string name="backup_export">記録を書き出す</string>
+    <string name="backup_export_failed">保存に失敗。保存先を変えてください。</string>
+    <string name="backup_exported">記録を保存しました。</string>
+    <string name="backup_import">記録を読み込む</string>
+    <string name="backup_import_busy">ワークアウト終了後に読み込んでください。</string>
+    <string name="backup_import_failed">読み込めませんでした。記録はそのままです。</string>
+    <string name="backup_imported">記録を読み込みました。</string>
+    <string name="backup_replace">置き換える</string>
+    <string name="backup_replace_title">現在の記録をこのファイルに置き換えますか？</string>
     <string name="body_arms">腕</string>
     <string name="body_back">背中</string>
     <string name="body_biceps">二頭</string>

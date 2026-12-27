@@ -2592,6 +2592,42 @@
    "text": "删除",
    "srcHash": "c8dbc399"
   },
+  "backup_export": {
+    "text": "导出记录",
+    "srcHash": "b2414736"
+  },
+  "backup_import": {
+    "text": "导入记录",
+    "srcHash": "f05cd861"
+  },
+  "backup_exported": {
+    "text": "记录已保存。",
+    "srcHash": "f7b93a62"
+  },
+  "backup_export_failed": {
+    "text": "保存失败，请换个保存位置重试。",
+    "srcHash": "e6803b19"
+  },
+  "backup_replace_title": {
+    "text": "用此文件替换当前记录？",
+    "srcHash": "24fb534a"
+  },
+  "backup_replace": {
+    "text": "替换",
+    "srcHash": "59d39a39"
+  },
+  "backup_imported": {
+    "text": "记录已导入。",
+    "srcHash": "3d088f5a"
+  },
+  "backup_import_failed": {
+    "text": "导入失败，原有记录未改动。",
+    "srcHash": "ae52df90"
+  },
+  "backup_import_busy": {
+    "text": "请结束训练后再导入。",
+    "srcHash": "91ecec3a"
+  },
   "action_cancel": {
    "text": "取消",
    "srcHash": "be876433"

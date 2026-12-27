@@ -55,6 +55,71 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
+    private val overlays = OverlayState()
+
+    private val saveBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) lifecycleScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching {
+                    val output = contentResolver.openOutputStream(uri, "wt") ?: error("Cannot open selected document")
+                    output.use { UserBackup(applicationContext).export(it) }
+                }.onFailure { Log.e("WatchCoachEvent", "backup not saved", it) }
+            }
+            toast(if (saved.isSuccess) R.string.backup_exported else R.string.backup_export_failed)
+        }
+    }
+
+    private val openBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) lifecycleScope.launch {
+            val read = withContext(Dispatchers.IO) {
+                runCatching {
+                    val input = contentResolver.openInputStream(uri) ?: error("Cannot open selected document")
+                    input.use { UserBackup(applicationContext).read(it) }
+                }.onFailure { Log.w("WatchCoachEvent", "backup refused", it) }
+            }
+            read.getOrNull()?.let(::askToReplace) ?: toast(R.string.backup_import_failed)
+        }
+    }
+
+    private fun askToReplace(contents: UserBackup.Contents) {
+        overlays.show(Overlay(true) { dismiss ->
+            dev.kyungmin.watchcoach.phone.ui.KeyedChoiceSheet(
+                title = getString(R.string.backup_replace_title),
+                items = listOf(
+                    dev.kyungmin.watchcoach.phone.ui.ChoiceOption(true, getString(R.string.backup_replace)),
+                    dev.kyungmin.watchcoach.phone.ui.ChoiceOption(false, getString(R.string.action_cancel)),
+                ),
+                selected = false,
+            ) { replace ->
+                dismiss()
+                if (replace) restore(contents)
+            }
+        })
+    }
+
+    private fun restore(contents: UserBackup.Contents) {
+        lifecycleScope.launch {
+            val restored = withContext(Dispatchers.IO) {
+                runCatching { UserBackup(applicationContext).restore(contents) }
+                    .onFailure { Log.e("WatchCoachEvent", "backup not restored", it) }
+            }
+            restored.exceptionOrNull()?.let {
+                toast(if (it is UserBackup.Busy) R.string.backup_import_busy else R.string.backup_import_failed)
+                return@launch
+            }
+            toast(R.string.backup_imported)
+            AppTheme.choose(applicationContext, AppTheme.choice(applicationContext))
+            AppLanguage.choose(applicationContext, AppLanguageChoice.fromTag(
+                applicationContext.getSharedPreferences("app-language", MODE_PRIVATE).getString("tag", "")))
+            PersonalizationSetting.pushToWatch(applicationContext)
+            // Every open screen still holds the old data.
+            startActivity(Intent(this@SettingsActivity, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        }
+    }
+
+    private fun toast(message: Int) = Toast.makeText(this, getString(message), Toast.LENGTH_LONG).show()
+
     private fun saveFailed() = Toast.makeText(this, getString(R.string.settings_save_failed), Toast.LENGTH_LONG).show()
 
     override fun attachBaseContext(newBase: android.content.Context) {
@@ -68,14 +133,15 @@ class SettingsActivity : ComponentActivity() {
             posture = { startActivity(Intent(this, WorkoutPostureActivity::class.java)) },
             profile = { startActivity(Intent(this, WorkoutProfileActivity::class.java)) },
             diagnostics = { saveDiagnostics.launch("watchcoach-errors-${System.currentTimeMillis()}.zip") },
-            sensorLogs = { saveSensorLogs.launch("watchcoach-sensor-logs-${System.currentTimeMillis()}.zip") })
+            sensorLogs = { saveSensorLogs.launch("watchcoach-sensor-logs-${System.currentTimeMillis()}.zip") },
+            backupExport = { saveBackup.launch("watchcoach-backup-${java.time.LocalDate.now()}.zip") },
+            backupImport = { openBackup.launch(arrayOf("*/*")) })
         val store = ProgressionSettingsStore(this)
         val progression = store.load().getOrElse {
             Log.w("WatchCoachEvent", "progression settings unreadable; using defaults", it)
             ProgressionSettings()
         }
         setContent {
-            val overlays = remember { OverlayState() }
             var language by remember { mutableStateOf(AppLanguage.choice(this@SettingsActivity)) }
             var restSeconds by remember { mutableStateOf(RestMuscleGroup.entries.associateWith {
                 DefaultRestSetting.seconds(this@SettingsActivity, it)

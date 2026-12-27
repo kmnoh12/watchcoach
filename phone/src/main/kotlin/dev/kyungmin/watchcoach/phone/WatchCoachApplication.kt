@@ -6,6 +6,9 @@ import dev.kyungmin.watchcoach.updates.*
 class WatchCoachApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        // Before anything reads app data: a restore the process did not survive is undone.
+        runCatching { UserBackup(this).recoverInterrupted() }
+            .onFailure { android.util.Log.e("WatchCoach", "Interrupted restore not undone yet", it) }
         // First, while a new install still has no data of its own.
         runCatching { StarterRoutines.seedIfFreshInstall(this) }
             .onFailure { android.util.Log.e("WatchCoach", "Starter routines were not written", it) }

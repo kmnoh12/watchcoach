@@ -63,7 +63,8 @@ import dev.kyungmin.watchcoach.phone.RestMuscleGroup
 import kotlin.math.roundToInt
 
 class SettingsActions(val back: () -> Unit, val profile: () -> Unit = {}, val tempo: () -> Unit = {}, val posture: () -> Unit = {},
-    val diagnostics: () -> Unit = {}, val sensorLogs: () -> Unit = {})
+    val diagnostics: () -> Unit = {}, val sensorLogs: () -> Unit = {},
+    val backupExport: () -> Unit = {}, val backupImport: () -> Unit = {})
 
 @Composable
 internal fun SettingsScreen(
@@ -112,6 +113,14 @@ internal fun SettingsScreen(
                 Text(stringResource(R.string.settings_profile_wearing), color = KColors.White)
             }
             Text(stringResource(R.string.settings_profile_hint), color = KColors.Muted, fontSize = 13.sp)
+            Spacer(Modifier.height(24.dp))
+            OutlinedButton(onClick = tapAction(actions.backupExport), modifier = Modifier.fillMaxWidth().height(50.dp), shape = KShape.Control) {
+                Text(stringResource(R.string.backup_export), color = KColors.White)
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = tapAction(actions.backupImport), modifier = Modifier.fillMaxWidth().height(50.dp), shape = KShape.Control) {
+                Text(stringResource(R.string.backup_import), color = KColors.White)
+            }
             Spacer(Modifier.height(24.dp))
             OutlinedButton(onClick = tapAction(actions.diagnostics), modifier = Modifier.fillMaxWidth().height(50.dp), shape = KShape.Control) {
                 Text(stringResource(R.string.settings_error_export), color = KColors.White)

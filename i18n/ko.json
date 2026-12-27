@@ -3872,6 +3872,51 @@
       "context": "TalkBack backspace key",
       "maxChars": 16
     },
+    "backup_export": {
+      "text": "기록 내보내기",
+      "scope": "phone",
+      "context": "Settings, menu and sheets"
+    },
+    "backup_import": {
+      "text": "기록 불러오기",
+      "scope": "phone",
+      "context": "Settings, menu and sheets"
+    },
+    "backup_exported": {
+      "text": "기록을 저장했어요.",
+      "scope": "phone",
+      "context": "Settings, menu and sheets"
+    },
+    "backup_export_failed": {
+      "text": "저장 실패. 저장 위치를 바꿔 다시 시도해 주세요.",
+      "scope": "phone",
+      "context": "Settings, menu and sheets"
+    },
+    "backup_replace_title": {
+      "text": "지금 기록을 파일 내용으로 바꿀까요?",
+      "scope": "phone",
+      "context": "Settings, menu and sheets"
+    },
+    "backup_replace": {
+      "text": "바꾸기",
+      "scope": "phone",
+      "context": "Settings, menu and sheets"
+    },
+    "backup_imported": {
+      "text": "기록을 불러왔어요.",
+      "scope": "phone",
+      "context": "Settings, menu and sheets"
+    },
+    "backup_import_failed": {
+      "text": "불러오지 못했어요. 기존 기록은 그대로예요.",
+      "scope": "phone",
+      "context": "Settings, menu and sheets"
+    },
+    "backup_import_busy": {
+      "text": "운동을 끝낸 뒤 불러와 주세요.",
+      "scope": "phone",
+      "context": "Settings, menu and sheets"
+    },
     "action_cancel": {
       "text": "취소",
       "scope": "phone",

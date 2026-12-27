@@ -2592,6 +2592,42 @@
    "text": "消去",
    "srcHash": "c8dbc399"
   },
+  "backup_export": {
+    "text": "記録を書き出す",
+    "srcHash": "b2414736"
+  },
+  "backup_import": {
+    "text": "記録を読み込む",
+    "srcHash": "f05cd861"
+  },
+  "backup_exported": {
+    "text": "記録を保存しました。",
+    "srcHash": "f7b93a62"
+  },
+  "backup_export_failed": {
+    "text": "保存に失敗。保存先を変えてください。",
+    "srcHash": "e6803b19"
+  },
+  "backup_replace_title": {
+    "text": "現在の記録をこのファイルに置き換えますか？",
+    "srcHash": "24fb534a"
+  },
+  "backup_replace": {
+    "text": "置き換える",
+    "srcHash": "59d39a39"
+  },
+  "backup_imported": {
+    "text": "記録を読み込みました。",
+    "srcHash": "3d088f5a"
+  },
+  "backup_import_failed": {
+    "text": "読み込めませんでした。記録はそのままです。",
+    "srcHash": "ae52df90"
+  },
+  "backup_import_busy": {
+    "text": "ワークアウト終了後に読み込んでください。",
+    "srcHash": "91ecec3a"
+  },
   "action_cancel": {
    "text": "キャンセル",
    "srcHash": "be876433"

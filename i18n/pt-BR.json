@@ -2611,6 +2611,42 @@
    "text": "Apagar",
    "srcHash": "c8dbc399"
   },
+  "backup_export": {
+    "text": "Exportar registros",
+    "srcHash": "b2414736"
+  },
+  "backup_import": {
+    "text": "Importar registros",
+    "srcHash": "f05cd861"
+  },
+  "backup_exported": {
+    "text": "Registros salvos.",
+    "srcHash": "f7b93a62"
+  },
+  "backup_export_failed": {
+    "text": "Não salvou. Tente outro local.",
+    "srcHash": "e6803b19"
+  },
+  "backup_replace_title": {
+    "text": "Substituir os registros atuais por este arquivo?",
+    "srcHash": "24fb534a"
+  },
+  "backup_replace": {
+    "text": "Substituir",
+    "srcHash": "59d39a39"
+  },
+  "backup_imported": {
+    "text": "Registros importados.",
+    "srcHash": "3d088f5a"
+  },
+  "backup_import_failed": {
+    "text": "Não importou. Seus registros não mudaram.",
+    "srcHash": "ae52df90"
+  },
+  "backup_import_busy": {
+    "text": "Termine o treino antes de importar.",
+    "srcHash": "91ecec3a"
+  },
   "action_cancel": {
    "text": "Cancelar",
    "srcHash": "be876433"

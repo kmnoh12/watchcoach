@@ -30,6 +30,15 @@
     <string name="analysis_late_speed">後段速度</string>
     <string name="analysis_rep_variation">每次用時波動</string>
     <string name="app_name">WatchCoach</string>
+    <string name="backup_export">匯出紀錄</string>
+    <string name="backup_export_failed">儲存失敗，請換個儲存位置重試。</string>
+    <string name="backup_exported">紀錄已儲存。</string>
+    <string name="backup_import">匯入紀錄</string>
+    <string name="backup_import_busy">請結束訓練後再匯入。</string>
+    <string name="backup_import_failed">匯入失敗，原有紀錄未變動。</string>
+    <string name="backup_imported">紀錄已匯入。</string>
+    <string name="backup_replace">取代</string>
+    <string name="backup_replace_title">用此檔案取代目前的紀錄？</string>
     <string name="body_arms">手臂</string>
     <string name="body_back">背</string>
     <string name="body_biceps">二頭</string>

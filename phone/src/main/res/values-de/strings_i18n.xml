@@ -30,6 +30,15 @@
     <string name="analysis_late_speed">Tempo am Ende</string>
     <string name="analysis_rep_variation">Streuung der Wdh.-Zeit</string>
     <string name="app_name">WatchCoach</string>
+    <string name="backup_export">Daten exportieren</string>
+    <string name="backup_export_failed">Speichern fehlgeschlagen. Anderen Ort wählen.</string>
+    <string name="backup_exported">Daten gespeichert.</string>
+    <string name="backup_import">Daten importieren</string>
+    <string name="backup_import_busy">Bitte erst das Training beenden.</string>
+    <string name="backup_import_failed">Import fehlgeschlagen. Daten unverändert.</string>
+    <string name="backup_imported">Daten importiert.</string>
+    <string name="backup_replace">Ersetzen</string>
+    <string name="backup_replace_title">Aktuelle Daten durch diese Datei ersetzen?</string>
     <string name="body_arms">Arme</string>
     <string name="body_back">Rücken</string>
     <string name="body_biceps">Bizeps</string>

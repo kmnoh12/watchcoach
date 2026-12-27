@@ -2611,6 +2611,42 @@
    "text": "Delete",
    "srcHash": "c8dbc399"
   },
+  "backup_export": {
+    "text": "Export records",
+    "srcHash": "b2414736"
+  },
+  "backup_import": {
+    "text": "Import records",
+    "srcHash": "f05cd861"
+  },
+  "backup_exported": {
+    "text": "Records saved.",
+    "srcHash": "f7b93a62"
+  },
+  "backup_export_failed": {
+    "text": "Couldn't save records. Try another location.",
+    "srcHash": "e6803b19"
+  },
+  "backup_replace_title": {
+    "text": "Replace current records with this file?",
+    "srcHash": "24fb534a"
+  },
+  "backup_replace": {
+    "text": "Replace",
+    "srcHash": "59d39a39"
+  },
+  "backup_imported": {
+    "text": "Records imported.",
+    "srcHash": "3d088f5a"
+  },
+  "backup_import_failed": {
+    "text": "Couldn't import. Your records are unchanged.",
+    "srcHash": "ae52df90"
+  },
+  "backup_import_busy": {
+    "text": "Finish the workout before importing.",
+    "srcHash": "91ecec3a"
+  },
   "action_cancel": {
    "text": "Cancel",
    "srcHash": "be876433"

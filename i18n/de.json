@@ -2611,6 +2611,42 @@
    "text": "Löschen",
    "srcHash": "c8dbc399"
   },
+  "backup_export": {
+    "text": "Daten exportieren",
+    "srcHash": "b2414736"
+  },
+  "backup_import": {
+    "text": "Daten importieren",
+    "srcHash": "f05cd861"
+  },
+  "backup_exported": {
+    "text": "Daten gespeichert.",
+    "srcHash": "f7b93a62"
+  },
+  "backup_export_failed": {
+    "text": "Speichern fehlgeschlagen. Anderen Ort wählen.",
+    "srcHash": "e6803b19"
+  },
+  "backup_replace_title": {
+    "text": "Aktuelle Daten durch diese Datei ersetzen?",
+    "srcHash": "24fb534a"
+  },
+  "backup_replace": {
+    "text": "Ersetzen",
+    "srcHash": "59d39a39"
+  },
+  "backup_imported": {
+    "text": "Daten importiert.",
+    "srcHash": "3d088f5a"
+  },
+  "backup_import_failed": {
+    "text": "Import fehlgeschlagen. Daten unverändert.",
+    "srcHash": "ae52df90"
+  },
+  "backup_import_busy": {
+    "text": "Bitte erst das Training beenden.",
+    "srcHash": "91ecec3a"
+  },
   "action_cancel": {
    "text": "Abbrechen",
    "srcHash": "be876433"
