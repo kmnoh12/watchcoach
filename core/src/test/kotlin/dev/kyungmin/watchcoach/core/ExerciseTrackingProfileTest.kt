@@ -36,7 +36,8 @@ class ExerciseTrackingProfileTest {
             it.family == MotionFamily.FLEXION_EXTENSION && it.recipe in setOf(MeasurementRecipe.CURL, MeasurementRecipe.TRICEPS_EXTENSION) &&
                 it.exerciseId !in countedStartExercises && it.exerciseId !in setOf("zottman_curl", "tate_press")
         }.map { it.exerciseId }.toSet(),
-        "multi-axis-return-family-v7" to setOf("machine_reverse_fly", "crossover_reverse_fly", "single_arm_cable_reverse_fly"),
+        "multi-axis-return-family-v8" to setOf("machine_reverse_fly", "single_arm_cable_reverse_fly"),
+        "multi-axis-return-family-v7" to setOf("crossover_reverse_fly"),
         "multi-axis-return-family-v6" to setOf("machine_fly"),
         "press-return-family-v11" to setOf("machine_dip"),
         "press-return-family-v10" to setOf("chest_press", "machine_chest_press_plate"),

@@ -27,7 +27,10 @@ object DetectorCompatibility {
         Change("grip-dip", "press-return-family-v11", "press-return-family-v9", setOf("machine_dip")),
     )
 
-    internal val CHANGES = gripGuards + listOf(
+    internal val CHANGES = listOf(
+        Change("reverse-fly-pause-return", "multi-axis-return-family-v8", "multi-axis-return-family-v7",
+            setOf("machine_reverse_fly", "single_arm_cable_reverse_fly")),
+    ) + gripGuards + listOf(
         Change("stable-cable-lateral-axis", ProfiledMotionRepDetector.STABLE_CABLE_RAISE, "cycle-axis-return-family-v33",
             setOf("one_arm_cable_lateral")),
         Change("stable-dumbbell-lateral-axis", ProfiledMotionRepDetector.STABLE_DUMBBELL_RAISE, "cycle-axis-return-family-v32",
