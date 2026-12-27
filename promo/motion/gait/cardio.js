@@ -92,6 +92,23 @@ function hold(s, sign, target, point, thumb, pole) {
     wrist.add(target.clone().sub(grip(s)));
   }
 }
+// free arm, `t` from -1 (back) to 1 (forward), palm toward the body
+function swing(s, sign, t) {
+  const dir = a => V(sign * .13, -Math.cos(a), Math.sin(a)), fore = .75 + .5 * t;
+  aim(`upperarm_${s}`, `lowerarm_${s}`, dir(.05 + .42 * t));
+  const turn = () => {
+    const axis = at(`hand_${s}`).sub(at(`lowerarm_${s}`)).normalize();
+    const palm = at(`index_01_${s}`).sub(at(`pinky_01_${s}`)).cross(at(`middle_01_${s}`).sub(at(`hand_${s}`)));
+    if (palm.dot(at(`thumb_01_${s}`).sub(at(`hand_${s}`))) < 0) palm.negate();
+    const want = V(-sign, 0, 0);
+    palm.addScaledVector(axis, -palm.dot(axis)).normalize(); want.addScaledVector(axis, -want.dot(axis)).normalize();
+    return Math.atan2(axis.dot(palm.clone().cross(want)), palm.dot(want));
+  };
+  aim(`lowerarm_${s}`, `hand_${s}`, dir(fore));
+  roll(`upperarm_${s}`, `lowerarm_${s}`, turn() * .5);
+  aim(`lowerarm_${s}`, `hand_${s}`, dir(fore));
+  roll(`lowerarm_${s}`, `hand_${s}`, turn());
+}
 // foot whose ball rests on `sole`, toes pitched down by `pitch`
 function step(s, sole, pitch) {
   const length = at(`ball_${s}`).distanceTo(at(`foot_${s}`));
@@ -124,18 +141,6 @@ const treads = parts(stairs, 'Step_carrier');
 // see-through side covers so the feet on the steps stay visible
 for (const part of [...parts(stairs, 'Stair_drive_fairing'), ...parts(stairs, 'Swept_silver_insert')])
   part.traverse(n => { if (n.isMesh) { n.material = n.material.clone(); Object.assign(n.material, { transparent: true, opacity: .22, depthWrite: false }); } });
-// hands go exactly on the handrail: its centre where it crosses this depth
-const RAIL_Z = .27, rail = (() => {
-  stairs.updateMatrixWorld(true);
-  const found = { '1': [], '-1': [] };
-  for (const part of parts(stairs, 'Continuous_side_handrail')) part.traverse(n => {
-    if (!n.isMesh) return;
-    const pos = n.geometry.attributes.position;
-    for (let i = 0; i < pos.count; i++) { const v = V().fromBufferAttribute(pos, i).applyMatrix4(n.matrixWorld);
-      if (Math.abs(v.z - RAIL_Z) < .045 && v.y > 1.3) found[Math.sign(v.x)].push(v); }
-  });
-  return Object.fromEntries(Object.entries(found).map(([k, list]) => [k, list.reduce((t, v) => t.add(v), V()).divideScalar(list.length)]));
-})();
 const smooth = t => t * t * (3 - 2 * t), STANCE = .6, LAND = 2.75;
 function climb(cycles) {
   const moved = cycles * 2 + .25; // two treads pass per left+right step
@@ -152,8 +157,8 @@ function climb(cycles) {
   const wave = Math.cos(cycles * TAU * 2), shift = Math.sin(cycles * TAU);
   body(V(.02 * shift, 1.54 + .016 * wave, -.04), .26, .08);
   for (const [s, sign] of [['l', 1], ['r', -1]]) step(s, feet[s].p.clone().add(V(sign * .11, 0, 0)), feet[s].pitch);
-  for (const [s, sign] of [['l', 1], ['r', -1]])
-    hold(s, sign, rail[sign].clone(), V(-sign * .12, -.6, .8), V(-sign * .15, .8, .6), V(sign * .3, -.3, -1));
+  // hands off the rails: the arms swing against the legs
+  for (const [s, sign] of [['l', 1], ['r', -1]]) swing(s, sign, -Math.cos(cycles * TAU) * sign);
 }
 
 const modes = { cycle: { machine: bike, run: cycle, min: 40, max: 120, start: 70, unit: 'rpm', per: 60, center: V(0, .92, .04), size: 2.05 },
@@ -189,7 +194,7 @@ window.sheet = (name, views = ['side', 'quarter']) => {
   out.style.cssText = 'position:fixed;left:0;top:0;width:100vw;z-index:9;background:#fff';
   document.body.appendChild(out);
 };
-window.debug = { hero, at, grip, cycle, climb, pedals, treads, rail };
+window.debug = { hero, at, grip, cycle, climb, pedals, treads };
 window.zoom = (name, phases, center, size, v = 'side') => {
   playing = false; renderer.setAnimationLoop(null); choose(name); view = v;
   const m = modes[name], keep = [m.center, m.size]; m.center = V(...center); m.size = size;
