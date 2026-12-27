@@ -62,7 +62,7 @@ class WatchWorkoutPagesTest {
         val pager = pagerOf(root)
         assertTrue(pager.topEnabled); assertTrue(pager.bottomEnabled)
         pager.show(-1); measure(root); shot(root, "working-edit")
-        val finish = descendants(root).filterIsInstance<TextView>().single { it.text.endsWith("세트 마치기") || it.text == "횟수 입력" }
+        val finish = descendants(root).filterIsInstance<TextView>().single { it.text.endsWith("회로 완료") || it.text == "횟수 입력" }
         assertTrue("The finish button must be on screen on the editor page", finish.getGlobalVisibleRect(android.graphics.Rect()))
         pager.show(1); measure(root); shot(root, "working-aux")
         update(); measure(root)
@@ -88,7 +88,7 @@ class WatchWorkoutPagesTest {
             .map { spanned.subSequence(spanned.getSpanStart(it), spanned.getSpanEnd(it)).toString() }
         assertEquals(listOf("1세트", "20kg"), bright)
         assertEquals("112", face.heartRate.text.toString()); assertEquals("bpm", face.bpm.text.toString())
-        assertTrue(descendants(root).filterIsInstance<TextView>().none { it.text.toString() == "20kg" || it.text.toString() == "20" })
+        assertTrue("the counter itself shows the weight only on its line", descendants(face).filterIsInstance<TextView>().none { it.text.toString() == "20kg" || it.text.toString() == "20" })
         activity.finish()
     }
 

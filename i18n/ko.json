@@ -1289,7 +1289,7 @@
       "maxChars": 20
     },
     "watch_finish_set_with_reps": {
-      "text": "%1$d회로 세트 마치기",
+      "text": "%1$d회로 완료",
       "scope": "wear",
       "context": "Finish set with count action",
       "maxChars": 28

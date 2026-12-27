@@ -10,10 +10,6 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
-import android.text.SpannableStringBuilder
-import android.text.Spanned
-import android.text.style.RelativeSizeSpan
-import android.text.style.ForegroundColorSpan
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
@@ -22,7 +18,6 @@ import android.view.ViewConfiguration
 import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.TextView
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** A page laid out on the 432-unit round design grid, so every position matches the design sheet. */
@@ -203,6 +198,8 @@ internal class ZoneBar(context: Context) : View(context) {
     private companion object { val ZONE_SAMPLE_BPM = intArrayOf(100, 120, 140, 160, 180) }
 }
 
+private val UNCHOSEN = Color.rgb(21, 21, 21)
+
 /** The set editor: the current set while measuring, or the set just finished / the next one while resting. */
 internal class EditPageView(context: Context) : Grid432(context) {
     enum class Mode { MEASURE, REST }
@@ -219,50 +216,66 @@ internal class EditPageView(context: Context) : Grid432(context) {
     var countingPaused = false
         set(value) { if (field != value) { field = value; invalidate() } }
     val clock = text(13f, WatchWorkoutFace.WHITE, medium = true)
-    val name = text(15f, WatchWorkoutFace.WHITE, bold = true)
+    val name = text(18f, WatchWorkoutFace.BOARD_WHITE, bold = true)
     val sub = text(11f, WatchWorkoutFace.MUTED)
     val segPrevious = text(10f, WatchWorkoutFace.WHITE, bold = true)
     val segNext = text(10f, WatchWorkoutFace.MUTED, medium = true)
     private val segTrack = View(context).apply { background = round(WatchWorkoutFace.CARD, 12) }
-    val finish = text(12f, Color.rgb(23, 22, 18), bold = true).apply {
-        background = touchBackground(WatchWorkoutFace.BONE, 14, 0, 16)
+    val finish = text(15f, WatchWorkoutFace.SAGE, bold = true).apply {
+        background = round(WatchWorkoutFace.BOARD_BUTTON, 28); isClickable = true; isFocusable = true
     }
     val chevronDown = ChevronView(context, false)
-    private val repsRow = Row(Field.REPS)
-    private val weightRow = Row(Field.WEIGHT)
-    val repsValue get() = repsRow.value
-    val weightValue get() = weightRow.value
+    private var selected = Field.REPS
+    private var shownSet = -1
+    private var repsNumber = ""
+    private var weightNumber = ""
+    // Two chips choose what to change; one big number with − and + changes it, like the rest screen.
+    private val repsChip = chip(Field.REPS)
+    private val weightChip = chip(Field.WEIGHT)
+    val repsValue get() = repsChip
+    val weightValue get() = weightChip
+    private val number = text(56f, WatchWorkoutFace.SAGE, bold = true).apply {
+        typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+        isClickable = true; isFocusable = true
+        setOnClickListener { onKeypad(selected) }
+    }
+    private val minus = stepButton("−", -1)
+    private val plus = stepButton("+", 1)
+
+    private fun chip(field: Field) = text(14f, WatchWorkoutFace.BOARD_MUTED, bold = true).apply {
+        isClickable = true; isFocusable = true
+        // The first tap chooses the value, a tap on the chosen one opens the keypad.
+        setOnClickListener { if (selected == field) onKeypad(field) else { selected = field; showSelection() } }
+    }
+
+    private fun stepButton(symbol: String, delta: Int) = text(24f, WatchWorkoutFace.BOARD_WHITE, bold = true).apply {
+        text = symbol; background = round(WatchWorkoutFace.BOARD_BUTTON, 28); isClickable = true; isFocusable = true
+        setOnClickListener { onDelta(selected, delta) }
+        holdToRepeat(this) { onDelta(selected, delta) }
+    }
+
+    /** The drawn chip sits low in its view, so that the touch area above it is 48 dp on a small screen too. */
+    private fun chipBackground(chosen: Boolean): android.graphics.drawable.Drawable {
+        val scale = resources.displayMetrics.widthPixels / 432f
+        return android.graphics.drawable.InsetDrawable(round(if (chosen) WatchWorkoutFace.BOARD_BUTTON else UNCHOSEN, 18),
+            (3 * scale).roundToInt(), (20 * scale).roundToInt(), (3 * scale).roundToInt(), (4 * scale).roundToInt())
+    }
+
+    private fun showSelection() {
+        val reps = selected == Field.REPS
+        listOf(repsChip to reps, weightChip to !reps).forEach { (chip, chosen) ->
+            chip.background = chipBackground(chosen)
+            chip.setTextColor(if (chosen) WatchWorkoutFace.SAGE else WatchWorkoutFace.BOARD_MUTED)
+        }
+        number.text = if (reps) repsNumber else weightNumber
+        listOf(minus, plus).forEach {
+            it.contentDescription = context.getString(
+                if (reps) R.string.watch_edit_reps_prefix else R.string.watch_edit_weight_prefix, it.text.toString())
+        }
+    }
 
     private fun round(color: Int, radiusUnits: Int) = android.graphics.drawable.GradientDrawable().apply {
         setColor(color); cornerRadius = radiusUnits * density * 0.5f * (resources.displayMetrics.widthPixels.coerceAtLeast(1) / 432f) * 2f / density
-    }
-
-    // The outer bounds receive taps. Keep the visible button and its label inside the original grid cell.
-    private fun touchBackground(color: Int, radius: Int, horizontal: Int, vertical: Int): android.graphics.drawable.InsetDrawable {
-        val scale = resources.displayMetrics.widthPixels / 432f
-        val x = (horizontal * scale).roundToInt()
-        val y = (vertical * scale).roundToInt()
-        return android.graphics.drawable.InsetDrawable(round(color, radius), x, y, x, y)
-    }
-
-    private inner class Row(val field: Field) {
-        val value = text(15.5f, WatchWorkoutFace.WHITE, medium = true).apply {
-            background = touchBackground(WatchWorkoutFace.CARD, 12, 4, 5); isClickable = true; isFocusable = true
-            setOnClickListener { onKeypad(field) }
-        }
-        val buttons = listOf(-5, -1, 1, 5).map { delta ->
-            text(11f, WatchWorkoutFace.BONE).apply { typeface = Typeface.create(Typeface.DEFAULT, 600, false) }.also { b ->
-                b.text = when (delta) { -5 -> "−5"; -1 -> "−"; 1 -> "+"; else -> "+5" }
-                b.background = touchBackground(if (abs(delta) == 5) WatchWorkoutFace.LARGE_STEP else WatchWorkoutFace.CONTROL, 12, 4, 5)
-                b.isClickable = true; b.isFocusable = true
-                b.contentDescription = context.getString(
-                    if (field == Field.REPS) R.string.watch_edit_reps_prefix else R.string.watch_edit_weight_prefix,
-                    b.text.toString(),
-                )
-                b.setOnClickListener { onDelta(field, delta) }
-                holdToRepeat(b) { onDelta(field, delta) }
-            }
-        }
     }
 
     /** A long press keeps repeating the step, quickly enough to cover a large change. */
@@ -292,6 +305,7 @@ internal class EditPageView(context: Context) : Grid432(context) {
         segPrevious.setOnClickListener { onSegment(0) }; segNext.setOnClickListener { onSegment(1) }
         finish.setOnClickListener { onFinish() }
         applyMode(Mode.MEASURE)
+        showSelection()
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -329,44 +343,35 @@ internal class EditPageView(context: Context) : Grid432(context) {
         segPrevious.visibility = segTrack.visibility; segNext.visibility = segTrack.visibility
         finish.visibility = if (measure) VISIBLE else GONE
         // Baselines from the design sheet (top + 0.841 x size).
-        placeText(clock, 116, 316, WatchWorkoutFace.CLOCK_BASELINE); placeText(name, 63, 369, 83.2f, fit = true)
-        placeText(sub, 52, 380, if (measure) 116.5f else 94.5f)
+        placeText(clock, 116, 316, WatchWorkoutFace.CLOCK_BASELINE); placeText(name, 63, 369, 88f, fit = true)
+        placeText(sub, 52, 380, if (measure) 116.5f else 90f)
         sub.typeface = if (measure) Typeface.DEFAULT else Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        place(segTrack, 50, 108, 382, 152); place(segPrevious, 54, 112, 214, 148); place(segNext, 218, 112, 378, 148)
-        val firstTop = if (measure) 134 else 166; val secondTop = if (measure) 206 else 238
-        layoutRow(repsRow, firstTop); layoutRow(weightRow, secondTop)
-        place(finish, 76, 282, 356, 378)
+        val segTop = 102
+        place(segTrack, 50, segTop, 382, segTop + 44); place(segPrevious, 54, segTop + 4, 214, segTop + 40); place(segNext, 218, segTop + 4, 378, segTop + 40)
+        // While resting the previous / next switch takes a row of its own, so the editor sits lower.
+        val chipTop = if (measure) 108 else 132
+        place(repsChip, 93, chipTop, 213, chipTop + 80); place(weightChip, 219, chipTop, 339, chipTop + 80)
+        val stepTop = if (measure) 192 else 216
+        place(minus, 30, stepTop, 118, stepTop + 88); place(plus, 314, stepTop, 402, stepTop + 88)
+        placeText(number, 122, 310, stepTop + 78f, fit = true)
+        place(finish, 105, 297, 327, 379)
+        fitWidth(repsChip); fitWidth(weightChip); fitWidth(finish)
         place(chevronDown, 199, WatchWorkoutFace.CHEVRON_DOWN_TOP, 233, WatchWorkoutFace.CHEVRON_DOWN_TOP + WatchWorkoutFace.CHEVRON_HEIGHT)
     }
 
-    private fun layoutRow(row: Row, top: Int) {
-        val controls = listOf(row.buttons[0], row.buttons[1], row.value, row.buttons[2], row.buttons[3])
-        var x = 34
-        for (control in controls) {
-            val width = if (control === row.value) 84 else 70
-            place(control, x, top - 5, x + width, top + 67)
-            x += width
-        }
-        fitWidth(row.value)
-    }
-
-    /** Shows a value as a large number with a small unit, e.g. 12 회, 20 kg, 105 kg. */
-    private fun show(view: TextView, number: String, unit: String) {
-        view.text = SpannableStringBuilder(number).apply {
-            // The design keeps 4 units between the number and its unit.
-            val gap = length; append(Moment.GAP); setSpan(GapSpan(4f / 31f), gap, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            val start = length
-            append(unit)
-            setSpan(RelativeSizeSpan(0.52f), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            setSpan(ForegroundColorSpan(WatchWorkoutFace.MUTED), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        }
+    private fun show(reps: String, weight: String, weightUnit: String) {
+        repsNumber = reps; weightNumber = weight
+        repsChip.text = reps + context.countText(R.plurals.watch_unit_reps_short, reps.toIntOrNull() ?: 0)
+        weightChip.text = weight + weightUnit
+        showSelection()
     }
 
     fun bindMeasure(exercise: String, setNumber: Int, reps: String, weight: String, finishText: String, canFinish: Boolean, weightUnit: String = "kg", countingPaused: Boolean = false) {
         this.countingPaused = countingPaused
+        if (setNumber != shownSet) { shownSet = setNumber; selected = Field.REPS }
         name.text = exercise; sub.text = context.getString(R.string.watch_edit_set_sub, setNumber); sub.setTextColor(WatchWorkoutFace.MUTED)
-        show(repsRow.value, reps, context.countText(R.plurals.watch_unit_reps_short, reps.toIntOrNull() ?: 0)); show(weightRow.value, weight, weightUnit)
-        finish.text = finishText; finish.alpha = if (canFinish) 1f else .4f; finish.isEnabled = canFinish
+        show(reps, weight, weightUnit)
+        finish.text = finishText; requestLayout(); finish.alpha = if (canFinish) 1f else .4f; finish.isEnabled = canFinish
     }
 
     fun bindRest(left: String, clockText: String, previousLabel: String, nextLabel: String, selected: Int, reps: String, weight: String, weightUnit: String = "kg") {
@@ -380,7 +385,7 @@ internal class EditPageView(context: Context) : Grid432(context) {
         segNext.typeface = Typeface.create(Typeface.DEFAULT, if (onFirst) 500 else 700, false)
         segPrevious.background = if (onFirst) round(WatchWorkoutFace.PREVIOUS_SELECTED, 9) else null
         segNext.background = if (onFirst) null else round(WatchWorkoutFace.SAGE_WASH, 9)
-        show(repsRow.value, reps, context.countText(R.plurals.watch_unit_reps_short, reps.toIntOrNull() ?: 0)); show(weightRow.value, weight, weightUnit)
+        show(reps, weight, weightUnit)
     }
 }
 

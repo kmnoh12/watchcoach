@@ -51,7 +51,7 @@ class ReadyScreenCountTest {
         shadowOf(Looper.getMainLooper()).idle()
         val dialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
         val input = shadowOf(dialog).view.let { view ->
-            (view as android.view.ViewGroup).getChildAt(0) as android.widget.EditText
+            (view as android.view.ViewGroup).let { row -> (0 until row.childCount).map(row::getChildAt).filterIsInstance<android.widget.EditText>().single() }
         }
         input.setText("4")
         dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick()
