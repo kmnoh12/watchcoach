@@ -61,7 +61,7 @@
     <string name="watch_enter_actual_reps">実際の回数を入力</string>
     <string name="watch_enter_reps">回数を入力</string>
     <string name="watch_enter_reps_on_phone">スマホで回数入力</string>
-    <string name="watch_finish_set_with_reps">%1$d回でセット完了</string>
+    <string name="watch_finish_set_with_reps">%1$d回で完了</string>
     <string name="watch_free_workout">フリートレーニング</string>
     <string name="watch_hold_wrist_still">手首を動かさないでください</string>
     <string name="watch_hr_none">心拍データなし</string>
@@ -202,7 +202,7 @@
         <item quantity="other">補正 · 目標%1$d回</item>
     </plurals>
     <plurals name="watch_finish_set_with_reps">
-        <item quantity="other">%1$d回でセット完了</item>
+        <item quantity="other">%1$d回で完了</item>
     </plurals>
     <plurals name="watch_manual_dialog_title">
         <item quantity="other">%1$dセット目 · 目標%2$d回</item>

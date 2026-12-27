@@ -61,7 +61,7 @@
     <string name="watch_enter_actual_reps">Tatsächliche Wdh. eingeben</string>
     <string name="watch_enter_reps">Wdh. eingeben</string>
     <string name="watch_enter_reps_on_phone">Wdh. am Handy</string>
-    <string name="watch_finish_set_with_reps">Satz mit %1$d Wdh. fertig</string>
+    <string name="watch_finish_set_with_reps">Fertig: %1$d Wdh.</string>
     <string name="watch_free_workout">Freies Training</string>
     <string name="watch_hold_wrist_still">Handgelenk ruhig halten</string>
     <string name="watch_hr_none">Keine Pulsdaten</string>
@@ -210,8 +210,8 @@
         <item quantity="other">Kalibr. · Ziel %1$d Wdh.</item>
     </plurals>
     <plurals name="watch_finish_set_with_reps">
-        <item quantity="one">Satz mit %1$d Wdh. fertig</item>
-        <item quantity="other">Satz mit %1$d Wdh. fertig</item>
+        <item quantity="one">Fertig: %1$d Wdh.</item>
+        <item quantity="other">Fertig: %1$d Wdh.</item>
     </plurals>
     <plurals name="watch_manual_dialog_title">
         <item quantity="one">Satz %1$d · Ziel %2$d Wdh.</item>

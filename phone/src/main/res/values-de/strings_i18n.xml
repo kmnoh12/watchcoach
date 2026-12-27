@@ -782,6 +782,7 @@
     <string name="settings_sensor_save_failed">Sensordaten nicht gespeichert. Anderen Ort wählen.</string>
     <string name="settings_sensor_saved">%1$d Sensordateien gespeichert. ZIP im Chat anhängen.</string>
     <string name="settings_theme">Design</string>
+    <string name="settings_weight_unit">Gewichtseinheit</string>
     <string name="speed_example_keep">80kg × 10</string>
     <string name="speed_example_raise">85kg × 6</string>
     <string name="speed_fast">Schnell</string>
@@ -1226,5 +1227,4 @@
         <item quantity="one">Uhr · %1$d Wdh. · %2$s</item>
         <item quantity="other">Uhr · %1$d Wdh. · %2$s</item>
     </plurals>
-    <string name="settings_weight_unit">Gewichtseinheit</string>
 </resources>

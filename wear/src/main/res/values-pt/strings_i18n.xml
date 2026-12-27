@@ -61,7 +61,7 @@
     <string name="watch_enter_actual_reps">Informe as reps realizadas</string>
     <string name="watch_enter_reps">Informar reps</string>
     <string name="watch_enter_reps_on_phone">Anote reps no celular</string>
-    <string name="watch_finish_set_with_reps">Concluir com %1$d reps</string>
+    <string name="watch_finish_set_with_reps">Feito: %1$d reps</string>
     <string name="watch_free_workout">Treino livre</string>
     <string name="watch_hold_wrist_still">Mantenha o pulso parado</string>
     <string name="watch_hr_none">Sem dados de FC</string>
@@ -210,8 +210,8 @@
         <item quantity="other">Calib. · meta %1$d reps</item>
     </plurals>
     <plurals name="watch_finish_set_with_reps">
-        <item quantity="one">Concluir com %1$d rep</item>
-        <item quantity="other">Concluir com %1$d reps</item>
+        <item quantity="one">Feito: %1$d rep</item>
+        <item quantity="other">Feito: %1$d reps</item>
     </plurals>
     <plurals name="watch_manual_dialog_title">
         <item quantity="one">Série %1$d · meta %2$d rep</item>

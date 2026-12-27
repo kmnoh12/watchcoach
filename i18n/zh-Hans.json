@@ -889,8 +889,8 @@
    "srcHash": "83726eb7"
   },
   "watch_finish_set_with_reps": {
-   "text": "以%1$d次完成本组",
-   "srcHash": "8b593693"
+   "text": "%1$d次完成",
+   "srcHash": "54c428dc"
   },
   "watch_requesting_phone": {
    "text": "正在向手机请求",
@@ -4297,8 +4297,8 @@
    "srcHash": "2ec3936a"
   },
   "routine_exercise_subtitle": {
-   "text": "%1$s · %2$d组 · 共%3$s",
-   "srcHash": "f7464a6d"
+   "text": "%1$s · %2$d组",
+   "srcHash": "947af3d5"
   },
   "routine_exercise_deleted": {
    "text": "已删除%1$s",
@@ -4910,71 +4910,71 @@
   },
   "cardio_home": {
    "text": "有氧运动",
-   "srcHash": "c4315826"
+   "srcHash": "a62f2f1d"
   },
   "cardio_treadmill": {
    "text": "跑步机",
-   "srcHash": "b5606f1c"
+   "srcHash": "5eebede9"
   },
   "cardio_incline": {
    "text": "坡度跑步机",
-   "srcHash": "d83ac534"
+   "srcHash": "3c8a58a2"
   },
   "cardio_stairs": {
    "text": "登阶机",
-   "srcHash": "c1654bbb"
+   "srcHash": "f1d1bb67"
   },
   "cardio_bike": {
    "text": "室内单车",
-   "srcHash": "7b25f62a"
+   "srcHash": "12fe19a1"
   },
   "cardio_speed": {
    "text": "速度",
-   "srcHash": "29948254"
+   "srcHash": "c03f7e87"
   },
   "cardio_grade": {
    "text": "坡度",
-   "srcHash": "bfeb3ab6"
+   "srcHash": "120b18d0"
   },
   "cardio_level": {
    "text": "速度档位",
-   "srcHash": "4fd1bca6"
+   "srcHash": "82a11e60"
   },
   "cardio_intensity": {
    "text": "强度",
-   "srcHash": "66f0eb64"
+   "srcHash": "7866fc07"
   },
   "cardio_watts": {
    "text": "平均 W",
-   "srcHash": "fbf6e0bd"
+   "srcHash": "4523da0f"
   },
   "cardio_start": {
    "text": "开始",
-   "srcHash": "ebbf9845"
+   "srcHash": "b1f28cd2"
   },
   "cardio_end": {
    "text": "结束",
-   "srcHash": "548e922b"
+   "srcHash": "086bb533"
   },
   "cardio_save": {
    "text": "保存",
-   "srcHash": "13ccd8a9"
+   "srcHash": "5fb92622"
   },
   "cardio_steps": {
    "text": "%1$s步",
-   "srcHash": "a1d0a365"
+   "srcHash": "2224c1a5"
   },
   "cardio_flights": {
    "text": "%1$s阶",
-   "srcHash": "75206d20"
+   "srcHash": "8b715905"
   },
   "cardio_rate": {
    "text": "每分钟%1$d阶",
-   "srcHash": "de9f91f2"
+   "srcHash": "b109beb7"
   },
   "cardio_estimate": {
    "text": "估算热量",
-   "srcHash": "8b2caec1"
+   "srcHash": "9a0334d2"
   },
   "onboarding_experience_title": {
    "text": "你健身\n多久了？",
@@ -5019,6 +5019,10 @@
   "onboarding_level_advanced_note": {
    "text": "自己决定重量",
    "srcHash": "09b8a8ba"
+  },
+  "settings_weight_unit": {
+   "text": "重量单位",
+   "srcHash": "3182b785"
   }
  },
  "plurals": {

@@ -101,7 +101,7 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ExerciseDefaults.kt	4	덤벨
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ExerciseDefaults.kt	1	등
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ExerciseDefaults.kt	1	맨몸
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ExerciseDefaults.kt	2	머신
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ExerciseDefaults.kt	1	바벨
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ExerciseDefaults.kt	3	바벨
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ExerciseDefaults.kt	5	케이블
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ExerciseDefaults.kt	2	핀 머신
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ExerciseDefaults.kt	1	하체
@@ -249,10 +249,7 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	자유운�
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	전체
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/MainActivity.kt	1	커스텀
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/OneSideSets.kt	1	반대쪽
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/PhoneSessionController.kt	1	운동 완료
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ProgressionPlanStore.kt	2	맨몸
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ProgressionPlanStore.kt	1	어시스트
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ProgressionPlanStore.kt	1	어시스티드
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/RoutineLibraryStore.kt	1	기타
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/SetAnalysisStore.kt	1	${...}회
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/SetAnalysisStore.kt	1	${...}회 · 손목 신호의 완전한 왕복 구간
@@ -711,7 +708,6 @@ tools/viewer3d/human_stats.html	1	코어
 tools/viewer3d/human_stats.html	1	통계 인체 모델 불일치 ·
 tools/viewer3d/human_stats.html	1	햄스트링
 tools/viewer3d/human_stats.html	3	후면어깨
-tools/viewer3d/index.html	1	운동 동작을 불러오지 못했어요
 tools/viewer3d/index.html	1	워치코치 기구 뷰어
 wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/MainActivity.kt	1	${...}월 ${...}일
 wear/src/main/kotlin/dev/kyungmin/watchcoach/wear/MainActivity.kt	1	가슴·삼두

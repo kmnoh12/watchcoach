@@ -61,7 +61,7 @@
     <string name="watch_enter_actual_reps">Enter your actual reps</string>
     <string name="watch_enter_reps">Enter reps</string>
     <string name="watch_enter_reps_on_phone">Log reps on phone</string>
-    <string name="watch_finish_set_with_reps">Finish set: %1$d reps</string>
+    <string name="watch_finish_set_with_reps">Done: %1$d reps</string>
     <string name="watch_free_workout">Quick workout</string>
     <string name="watch_hold_wrist_still">Hold your wrist still</string>
     <string name="watch_hr_none">No HR data</string>
@@ -210,8 +210,8 @@
         <item quantity="other">Calib. · goal %1$d reps</item>
     </plurals>
     <plurals name="watch_finish_set_with_reps">
-        <item quantity="one">Finish set: %1$d rep</item>
-        <item quantity="other">Finish set: %1$d reps</item>
+        <item quantity="one">Done: %1$d rep</item>
+        <item quantity="other">Done: %1$d reps</item>
     </plurals>
     <plurals name="watch_manual_dialog_title">
         <item quantity="one">Set %1$d · goal %2$d rep</item>

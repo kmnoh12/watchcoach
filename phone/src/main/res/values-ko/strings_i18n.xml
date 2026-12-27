@@ -782,6 +782,7 @@
     <string name="settings_sensor_save_failed">센서 기록 저장 실패. 저장 위치를 바꿔 다시 시도해 주세요.</string>
     <string name="settings_sensor_saved">센서 기록 %1$d개 저장 완료. 저장한 ZIP 파일을 채팅에 첨부해 주세요.</string>
     <string name="settings_theme">화면 테마</string>
+    <string name="settings_weight_unit">무게 단위</string>
     <string name="speed_example_keep">80kg 10회</string>
     <string name="speed_example_raise">85kg 6회</string>
     <string name="speed_fast">빠르게</string>
@@ -1176,5 +1177,4 @@
     <plurals name="workout_watch_count">
         <item quantity="other">워치 연결됨 · %1$d회 · %2$s</item>
     </plurals>
-    <string name="settings_weight_unit">무게 단위</string>
 </resources>

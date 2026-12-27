@@ -889,8 +889,8 @@
    "srcHash": "83726eb7"
   },
   "watch_finish_set_with_reps": {
-   "text": "%1$d回でセット完了",
-   "srcHash": "8b593693"
+   "text": "%1$d回で完了",
+   "srcHash": "54c428dc"
   },
   "watch_requesting_phone": {
    "text": "スマホに要求中",
@@ -4297,8 +4297,8 @@
    "srcHash": "2ec3936a"
   },
   "routine_exercise_subtitle": {
-   "text": "%2$dセット · 計%3$s · %1$s",
-   "srcHash": "f7464a6d"
+   "text": "%2$dセット · %1$s",
+   "srcHash": "947af3d5"
   },
   "routine_exercise_deleted": {
    "text": "%1$s 削除完了",
@@ -4910,71 +4910,71 @@
   },
   "cardio_home": {
    "text": "有酸素運動",
-   "srcHash": "c4315826"
+   "srcHash": "a62f2f1d"
   },
   "cardio_treadmill": {
    "text": "ランニングマシン",
-   "srcHash": "b5606f1c"
+   "srcHash": "5eebede9"
   },
   "cardio_incline": {
    "text": "傾斜ランニングマシン",
-   "srcHash": "d83ac534"
+   "srcHash": "3c8a58a2"
   },
   "cardio_stairs": {
    "text": "階段マシン",
-   "srcHash": "c1654bbb"
+   "srcHash": "f1d1bb67"
   },
   "cardio_bike": {
    "text": "室内バイク",
-   "srcHash": "7b25f62a"
+   "srcHash": "12fe19a1"
   },
   "cardio_speed": {
    "text": "速度",
-   "srcHash": "29948254"
+   "srcHash": "c03f7e87"
   },
   "cardio_grade": {
    "text": "傾斜",
-   "srcHash": "bfeb3ab6"
+   "srcHash": "120b18d0"
   },
   "cardio_level": {
    "text": "速度段階",
-   "srcHash": "4fd1bca6"
+   "srcHash": "82a11e60"
   },
   "cardio_intensity": {
    "text": "強度",
-   "srcHash": "66f0eb64"
+   "srcHash": "7866fc07"
   },
   "cardio_watts": {
    "text": "平均 W",
-   "srcHash": "fbf6e0bd"
+   "srcHash": "4523da0f"
   },
   "cardio_start": {
    "text": "開始",
-   "srcHash": "ebbf9845"
+   "srcHash": "b1f28cd2"
   },
   "cardio_end": {
    "text": "終了",
-   "srcHash": "548e922b"
+   "srcHash": "086bb533"
   },
   "cardio_save": {
    "text": "保存",
-   "srcHash": "13ccd8a9"
+   "srcHash": "5fb92622"
   },
   "cardio_steps": {
    "text": "%1$s歩",
-   "srcHash": "a1d0a365"
+   "srcHash": "2224c1a5"
   },
   "cardio_flights": {
    "text": "%1$s段",
-   "srcHash": "75206d20"
+   "srcHash": "8b715905"
   },
   "cardio_rate": {
    "text": "毎分%1$d段",
-   "srcHash": "de9f91f2"
+   "srcHash": "b109beb7"
   },
   "cardio_estimate": {
    "text": "推定カロリー",
-   "srcHash": "8b2caec1"
+   "srcHash": "9a0334d2"
   },
   "onboarding_experience_title": {
    "text": "トレーニング歴は\nどれくらいですか？",
@@ -5019,6 +5019,10 @@
   "onboarding_level_advanced_note": {
    "text": "重量は自分で決めます",
    "srcHash": "09b8a8ba"
+  },
+  "settings_weight_unit": {
+   "text": "重量の単位",
+   "srcHash": "3182b785"
   }
  },
  "plurals": {

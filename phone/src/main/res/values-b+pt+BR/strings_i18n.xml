@@ -782,6 +782,7 @@
     <string name="settings_sensor_save_failed">Dados não salvos. Tente outro local.</string>
     <string name="settings_sensor_saved">%1$d registros salvos. Anexe o ZIP no chat.</string>
     <string name="settings_theme">Tema</string>
+    <string name="settings_weight_unit">Unidade de peso</string>
     <string name="speed_example_keep">80kg × 10</string>
     <string name="speed_example_raise">85kg × 6</string>
     <string name="speed_fast">Rápido</string>
@@ -1226,5 +1227,4 @@
         <item quantity="one">Relógio · %1$d rep · %2$s</item>
         <item quantity="other">Relógio · %1$d reps · %2$s</item>
     </plurals>
-    <string name="settings_weight_unit">Unidade de peso</string>
 </resources>

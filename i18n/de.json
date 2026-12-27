@@ -891,9 +891,9 @@
    "srcHash": "83726eb7"
   },
   "watch_finish_set_with_reps": {
-   "text": "Satz mit %1$d Wdh. fertig",
-   "srcHash": "8b593693",
-   "one": "Satz mit %1$d Wdh. fertig"
+   "text": "Fertig: %1$d Wdh.",
+   "one": "Fertig: %1$d Wdh.",
+   "srcHash": "54c428dc"
   },
   "watch_requesting_phone": {
    "text": "Anfrage ans Handy",
@@ -4335,9 +4335,9 @@
    "one": "%1$s · %2$d/%3$d Satz"
   },
   "routine_exercise_subtitle": {
-   "text": "%2$d Sätze · %3$s · %1$s",
-   "srcHash": "f7464a6d",
-   "one": "%2$d Satz · %3$s · %1$s"
+   "text": "%2$d Sätze · %1$s",
+   "one": "%2$d Satz · %1$s",
+   "srcHash": "947af3d5"
   },
   "routine_exercise_deleted": {
    "text": "%1$s gelöscht",
@@ -4955,71 +4955,71 @@
   },
   "cardio_home": {
    "text": "Cardio",
-   "srcHash": "c4315826"
+   "srcHash": "a62f2f1d"
   },
   "cardio_treadmill": {
    "text": "Laufband",
-   "srcHash": "b5606f1c"
+   "srcHash": "5eebede9"
   },
   "cardio_incline": {
    "text": "Steigungslaufband",
-   "srcHash": "d83ac534"
+   "srcHash": "3c8a58a2"
   },
   "cardio_stairs": {
    "text": "Treppensteiger",
-   "srcHash": "c1654bbb"
+   "srcHash": "f1d1bb67"
   },
   "cardio_bike": {
    "text": "Heimtrainer",
-   "srcHash": "7b25f62a"
+   "srcHash": "12fe19a1"
   },
   "cardio_speed": {
    "text": "Tempo",
-   "srcHash": "29948254"
+   "srcHash": "c03f7e87"
   },
   "cardio_grade": {
    "text": "Steigung",
-   "srcHash": "bfeb3ab6"
+   "srcHash": "120b18d0"
   },
   "cardio_level": {
    "text": "Stufe",
-   "srcHash": "4fd1bca6"
+   "srcHash": "82a11e60"
   },
   "cardio_intensity": {
    "text": "Stufe",
-   "srcHash": "66f0eb64"
+   "srcHash": "7866fc07"
   },
   "cardio_watts": {
    "text": "Ø W",
-   "srcHash": "fbf6e0bd"
+   "srcHash": "4523da0f"
   },
   "cardio_start": {
    "text": "Start",
-   "srcHash": "ebbf9845"
+   "srcHash": "b1f28cd2"
   },
   "cardio_end": {
    "text": "Ende",
-   "srcHash": "548e922b"
+   "srcHash": "086bb533"
   },
   "cardio_save": {
    "text": "Speichern",
-   "srcHash": "13ccd8a9"
+   "srcHash": "5fb92622"
   },
   "cardio_steps": {
    "text": "%1$s Schritte",
-   "srcHash": "a1d0a365"
+   "srcHash": "2224c1a5"
   },
   "cardio_flights": {
    "text": "%1$s Stufen",
-   "srcHash": "75206d20"
+   "srcHash": "8b715905"
   },
   "cardio_rate": {
    "text": "%1$d Stufen/min",
-   "srcHash": "de9f91f2"
+   "srcHash": "b109beb7"
   },
   "cardio_estimate": {
    "text": "Geschätzte Kalorien",
-   "srcHash": "8b2caec1"
+   "srcHash": "9a0334d2"
   },
   "onboarding_experience_title": {
    "text": "Wie lange\ntrainierst du schon?",
@@ -5064,6 +5064,10 @@
   "onboarding_level_advanced_note": {
    "text": "Ich wähle Gewichte selbst",
    "srcHash": "09b8a8ba"
+  },
+  "settings_weight_unit": {
+   "text": "Gewichtseinheit",
+   "srcHash": "3182b785"
   }
  },
  "plurals": {

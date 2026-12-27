@@ -6027,7 +6027,7 @@
       "context": "Routine, settings, exercise and watch status"
     },
     "routine_exercise_subtitle": {
-      "text": "%1$s · %2$d세트 · 총 %3$s",
+      "text": "%1$s · %2$d세트",
       "scope": "phone",
       "context": "Routine, settings, exercise and watch status"
     },
@@ -6994,6 +6994,12 @@
       "text": "무게를 스스로 정해요",
       "scope": "phone",
       "context": "First-launch profile steps"
+    },
+    "settings_weight_unit": {
+      "text": "무게 단위",
+      "scope": "phone",
+      "context": "Weight unit setting label (kg/lb)",
+      "maxChars": 24
     }
   },
   "plurals": {

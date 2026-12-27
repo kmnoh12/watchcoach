@@ -61,7 +61,7 @@
     <string name="watch_enter_actual_reps">請輸入實際次數</string>
     <string name="watch_enter_reps">輸入次數</string>
     <string name="watch_enter_reps_on_phone">請在手機上記錄次數</string>
-    <string name="watch_finish_set_with_reps">以%1$d次完成本組</string>
+    <string name="watch_finish_set_with_reps">%1$d次完成</string>
     <string name="watch_free_workout">自由訓練</string>
     <string name="watch_hold_wrist_still">手腕請保持靜止</string>
     <string name="watch_hr_none">無心率資料</string>
@@ -202,7 +202,7 @@
         <item quantity="other">校正 · 目標%1$d次</item>
     </plurals>
     <plurals name="watch_finish_set_with_reps">
-        <item quantity="other">以%1$d次完成本組</item>
+        <item quantity="other">%1$d次完成</item>
     </plurals>
     <plurals name="watch_manual_dialog_title">
         <item quantity="other">第%1$d組 · 目標%2$d次</item>
