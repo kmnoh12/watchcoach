@@ -15,7 +15,7 @@ renderer.setPixelRatio(Math.min(2, devicePixelRatio));
 const scene = new THREE.Scene();
 scene.add(new THREE.HemisphereLight('#ffffff', dark ? '#6d838b' : '#8fa4ab', dark ? 2.6 : 2.2));
 const sun = new THREE.DirectionalLight('#fff8ed', 1.8); sun.position.set(3, 4, 2); scene.add(sun);
-if (dark) { const rim = new THREE.DirectionalLight('#bfe4ea', 2.4); rim.position.set(-4, 3, -3); const side = rim.clone(); side.position.set(4, 1.5, -1); scene.add(rim, side); } // keeps the dark machines off the black screen
+if (dark) { const rim = new THREE.DirectionalLight('#bfe4ea', 1.4); rim.position.set(-4, 3, -3); const side = rim.clone(); side.position.set(4, 1.5, -1); scene.add(rim, side); } // keeps the dark machines off the black screen
 const floor = new THREE.Mesh(new THREE.CircleGeometry(1.35, 64), new THREE.MeshBasicMaterial({ color: dark ? '#22343c' : '#d6e2e4' }));
 floor.rotation.x = -Math.PI / 2; scene.add(floor);
 const camera = new THREE.OrthographicCamera();
