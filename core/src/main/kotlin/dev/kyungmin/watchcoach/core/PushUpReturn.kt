@@ -9,6 +9,7 @@ internal class PushUpReturn(
     private val recover: Boolean,
     quickStart: Boolean,
     private val rejectImpactReturn: Boolean,
+    private val refreshOpening: Boolean,
 ) {
     // A short top pause can establish the reference. Require a clearer first excursion
     // so a small adjustment during setup does not teach the wrong axis.
@@ -182,6 +183,16 @@ internal class PushUpReturn(
             travel.copyInto(summit)
         }
         if (start == null) return null
+        // A setup movement can leave a large, unclosed excursion while the wrist
+        // is already cycling around a new pose. Refresh only after a reversal and
+        // a sustained offset, once the wrist stops returning toward the original pose.
+        if (refreshOpening && !completed && t - peakTime >= 1_000_000_000L &&
+            stroke < peak * .8 && tilt > .225 && speed < .46 && gravity in 8.4..11.2 &&
+            rate.indices.sumOf { rate[it] * summit[it] } >= 0.0) {
+            for (i in top.indices) top[i] = smooth[i] / m
+            clearStroke()
+            return null
+        }
         if (t - start > MAX_CYCLE_NS) {
             clearStroke()
             return null

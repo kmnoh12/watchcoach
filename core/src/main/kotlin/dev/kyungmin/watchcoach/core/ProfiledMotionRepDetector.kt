@@ -58,6 +58,7 @@ enum class MotionFamily {
             ProfiledMotionRepDetector.RECOVER_INITIAL_HANG, ProfiledMotionRepDetector.SWING_RETURN,
             ProfiledMotionRepDetector.RECOVER_PREPARED_HANG,
             ProfiledMotionRepDetector.RECENTER_DUMBBELL_ROW,
+            ProfiledMotionRepDetector.REFRESH_PUSH_UP_REFERENCE,
             "cycle-axis-return-family-v2", "cycle-axis-return-family-v3", "cycle-axis-return-family-v4",
             "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7",
             "cycle-axis-return-family-v8", "cycle-axis-return-family-v9", "cycle-axis-return-family-v10",
@@ -169,9 +170,10 @@ class ProfiledMotionRepDetector(
         private const val PLANK_RETURN = "cycle-axis-return-family-v23"
         private const val QUICK_PLANK_RETURN = "cycle-axis-return-family-v24"
         private const val IMPACT_GUARDED_PUSH_UP = "cycle-axis-return-family-v34"
+        internal const val REFRESH_PUSH_UP_REFERENCE = "cycle-axis-return-family-v37"
         internal fun usesQuickPushUp(profile: ExerciseTrackingProfile) =
             profile.family == MotionFamily.CYCLE_AXIS_RETURN && profile.exerciseId in PUSH_UPS &&
-                profile.id.substringBefore('+') in setOf(QUICK_PLANK_RETURN, IMPACT_GUARDED_PUSH_UP)
+                profile.id.substringBefore('+') in setOf(QUICK_PLANK_RETURN, IMPACT_GUARDED_PUSH_UP, REFRESH_PUSH_UP_REFERENCE)
 
         fun usesPlankReturn(profile: ExerciseTrackingProfile) = usesQuickPushUp(profile) ||
             profile.family == MotionFamily.CYCLE_AXIS_RETURN && profile.exerciseId in PUSH_UPS &&
@@ -226,7 +228,7 @@ class ProfiledMotionRepDetector(
                 "cycle-axis-return-family-v16"
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in PREPARED_PULL_AND_RAISE_RETURNS ->
                 "cycle-axis-return-family-v17"
-            family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId == "push_up" -> IMPACT_GUARDED_PUSH_UP
+            family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId == "push_up" -> REFRESH_PUSH_UP_REFERENCE
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in PUSH_UPS -> QUICK_PLANK_RETURN
             family == MotionFamily.PRESS_RETURN && exerciseId in FOREARM_CHEST_PRESSES -> "press-return-family-v10"
             family == MotionFamily.PRESS_RETURN && exerciseId == "machine_dip" ->
@@ -432,7 +434,8 @@ class ProfiledMotionRepDetector(
     private val plank = if (usesPlankReturn(profile)) PushUpReturn(
         recover = cycleVersion >= 23,
         quickStart = usesQuickPushUp(profile),
-        rejectImpactReturn = algorithmId == IMPACT_GUARDED_PUSH_UP,
+        rejectImpactReturn = algorithmId == IMPACT_GUARDED_PUSH_UP || algorithmId == REFRESH_PUSH_UP_REFERENCE,
+        refreshOpening = algorithmId == REFRESH_PUSH_UP_REFERENCE,
     ) else null
     /** Earlier strokes confirmed by this sample. Consume with the current return, once. */
     val recoveredPushUps: List<ProfiledMotionRepEvent> get() = plank?.recovered.orEmpty()

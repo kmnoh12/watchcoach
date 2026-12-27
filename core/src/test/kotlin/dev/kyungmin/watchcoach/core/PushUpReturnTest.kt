@@ -39,7 +39,7 @@ class PushUpReturnTest {
         for (side in listOf(-1, 1)) {
             val w = Wrist("push_up", side)
             val old = DetectorCompatibility.forPhone(w.profile,
-                DetectorCompatibility.announced - "push-up-impact-return" - "push-up-short-hold")
+                DetectorCompatibility.announced - "push-up-refresh-reference" - "push-up-impact-return" - "push-up-short-hold")
             assertEquals("cycle-axis-return-family-v23", old.id)
             assertEquals(400L, StartPoseGateConfig.workoutHoldMs(old))
             assertEquals(250L, StartPoseGateConfig.workoutHoldMs(w.profile))
@@ -56,6 +56,25 @@ class PushUpReturnTest {
             assertEquals(250L, StartPoseGateConfig.workoutHoldMs(profile))
             val old = DetectorCompatibility.forPhone(profile, DetectorCompatibility.announced - "push-up-short-hold")
             assertEquals("cycle-axis-return-family-v23", old.id)
+        }
+    }
+
+    @Test fun staleSetupPoseCanRefreshAfterAReversal() {
+        val profile = ExerciseTrackingProfiles.resolve("push_up")
+        val old = DetectorCompatibility.forPhone(profile, DetectorCompatibility.announced - "push-up-refresh-reference")
+        assertEquals("cycle-axis-return-family-v34", old.id)
+        for (side in listOf(-1, 1)) {
+            for (version in listOf(profile, old)) {
+                val w = Wrist("push_up", side, version)
+                w.move(0.0, 25)
+                w.move(.7, 22)
+                w.move(.5, 12)
+                w.move(.5, 52)
+                w.move(.66, 18); w.move(.5, 18)
+                assertEquals(0, w.count)
+                repeat(6) { w.move(.9, 18); w.move(.5, 18) }
+                assertEquals(if (version == profile) 6 else 0, w.count)
+            }
         }
     }
 
@@ -152,7 +171,7 @@ class PushUpReturnTest {
 
     @Test fun shortImpactOnStandingDoesNotCountButSmallReturnsStillDo() {
         val profile = ExerciseTrackingProfiles.resolve("push_up")
-        val old = DetectorCompatibility.forPhone(profile, DetectorCompatibility.announced - "push-up-impact-return")
+        val old = DetectorCompatibility.forPhone(profile, DetectorCompatibility.announced - "push-up-refresh-reference" - "push-up-impact-return")
         assertEquals("cycle-axis-return-family-v24", old.id)
         for (side in listOf(-1, 1)) {
             fun count(version: ExerciseTrackingProfile, depth: Double, magnitude: Double): Int {
