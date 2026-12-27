@@ -24,6 +24,7 @@ class PhoneDetectorSupportTest {
 
     /** A set already under way keeps the version it started with, so every check starts its own workout. */
     private var sessions = 0
+    private var lastId = ""
     private fun detectorOfANewSet(exerciseId: String): String {
         val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
         return try {
@@ -31,7 +32,7 @@ class PhoneDetectorSupportTest {
             service.onStartCommand(Intent().putExtra("command", "START").putExtra("session", "session-${++sessions}")
                 .putExtra("exerciseId", exerciseId).putExtra("targetReps", 10), 0, 1)
             (WearWorkoutService::class.java.getDeclaredField("trackingProfile").apply { isAccessible = true }
-                .get(service) as ExerciseTrackingProfile).id
+                .get(service) as ExerciseTrackingProfile).id.also { lastId = it }.substringBefore('+')
         } finally { controller.destroy() }
     }
 
@@ -83,6 +84,7 @@ class PhoneDetectorSupportTest {
         assertEquals("flexion-extension-pose-v9", detectorOfANewSet("rope_extension"))
         assertEquals("flexion-extension-pose-v9", detectorOfANewSet("cable_pushdown"))
         assertEquals(ExerciseTrackingProfiles.resolve("machine_fly").id, detectorOfANewSet("machine_fly"))
+        assertTrue("a phone that reads rest removal gets the mark", "+rest1" in lastId)
         heartbeat(WearSync.heartbeat("watch"))
         assertEquals("only a phone decides", "flexion-extension-pose-v9", detectorOfANewSet("cable_pushdown"))
         heartbeat(oldPhone)

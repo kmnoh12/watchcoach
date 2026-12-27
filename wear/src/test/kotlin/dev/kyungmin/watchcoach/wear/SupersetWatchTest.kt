@@ -113,7 +113,7 @@ class SupersetWatchTest {
             while (true) {
                 val set = WorkoutSessionReducer.nextPendingSet(plan)!!
                 assertEquals(set.exerciseId, field("exerciseId").get(service)); assertEquals(set.setId, field("setId").get(service))
-                val profile = field("trackingProfile").get(service)
+                val profile = (field("trackingProfile").get(service) as ExerciseTrackingProfile).let { it.copy(id = it.id.substringBefore('+')) }
                 assertEquals(ExerciseTrackingProfiles.resolve(set.exerciseId, set.exerciseName), profile)
                 assertEquals(0, field("reps").getInt(service))
                 assertFalse("A new set waits for a still wrist before it counts", field("measurementReady").getBoolean(service))

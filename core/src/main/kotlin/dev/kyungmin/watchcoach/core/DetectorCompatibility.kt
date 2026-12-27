@@ -116,8 +116,32 @@ object DetectorCompatibility {
             setOf("machine_triceps_extension", "cable_pushdown", "rope_extension")),
     )
 
+    /**
+     * A rest in the middle of a set is taken out of the detector's clock ([RestCompressor]). A profile carries it as the
+     * id marker `+rest1`, which a phone gets only if it announces [REST_CHANGE]; an older phone keeps the clock as it was.
+     */
+    const val REST_CHANGE = "rest-compression"
+    internal const val REST_MARK = "rest1"
+
+    /**
+     * Engines on which replays showed that taking rests out helps and loses nothing. Left out because a stored set or an
+     * inserted pause got worse: translation-press v7, cycle-axis v27 (seated rows), v41 (dumbbell lateral raise) and
+     * v17 (lying T-bar row). Engines with neither a stored set nor a synthetic check are left out too.
+     */
+    private val REST_ENGINES: Set<String> = setOf(
+        "flexion-extension-pose-v8", "flexion-extension-pose-v9",
+        "press-return-family-v10", "press-return-family-v11", "machine-bench-press-v4",
+        "translation-press-return-family-v9",
+        "vertical-press-return-family-v2", "vertical-press-return-family-v4", "vertical-press-return-family-v5",
+        "multi-axis-return-family-v4", "multi-axis-return-family-v6", "multi-axis-return-family-v7",
+        "multi-axis-return-family-v8", "arc-return-family-v2", "forearm-rotation-family-v4", "pull-return-family-v11",
+    ) + listOf(15, 16, 33, 35, 37, 38, 39, 40).map { "cycle-axis-return-family-v$it" }
+
+    internal fun restCompressed(profile: ExerciseTrackingProfile): Boolean =
+        profile.id.substringAfter('+', "").split('+').contains(REST_MARK)
+
     /** What this build tells the watch it knows. */
-    val announced: Set<String> = CHANGES.map { it.name }.toSet()
+    val announced: Set<String> = CHANGES.map { it.name }.toSet() + REST_CHANGE
 
     fun forPhone(profile: ExerciseTrackingProfile, phoneKnows: Set<String>): ExerciseTrackingProfile =
         forPhone(profile, phoneKnows, CHANGES)
@@ -128,6 +152,10 @@ object DetectorCompatibility {
         repeat(changes.size) {
             val change = changes.firstOrNull { it.id == id && profile.exerciseId in it.exercises } ?: return@repeat
             if (change.name !in phoneKnows) id = change.replaces
+        }
+        val base = id.substringBefore('+')
+        if (REST_CHANGE in phoneKnows && base in REST_ENGINES && !restCompressed(profile)) {
+            id = base + "+" + REST_MARK + id.substring(base.length)
         }
         return if (id == profile.id) profile else profile.copy(id = id)
     }

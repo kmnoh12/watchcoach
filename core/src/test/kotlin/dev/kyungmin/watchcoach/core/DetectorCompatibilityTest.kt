@@ -6,6 +6,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DetectorCompatibilityTest {
+    /** Versioned changes only: the rest mark sits beside the version id and is checked in [RestCompressorTest]. */
+    private val versionChanges = DetectorCompatibility.announced - DetectorCompatibility.REST_CHANGE
+
     private val profiles = ExerciseCapabilityMatrix.standardExerciseIds().map { ExerciseTrackingProfiles.resolve(it) }
 
     /** Versions phones already read before they announced any change (0.2 builds up to 2026-12-23). Frozen: never add to it. */
@@ -23,13 +26,13 @@ class DetectorCompatibilityTest {
             assertTrue(old.id in beforeAnnouncing, "${profile.exerciseId} uses ${old.id}: add a DetectorCompatibility change for it")
             assertEquals(profile.copy(id = old.id), old)
             assertEquals(old, TrackingProfileSnapshot.decode(TrackingProfileSnapshot.encode(old)))
-            assertEquals(profile, DetectorCompatibility.forPhone(profile, DetectorCompatibility.announced))
+            assertEquals(profile, DetectorCompatibility.forPhone(profile, versionChanges))
         }
     }
 
     @Test fun changesAreNamedOnceAndSafeOnTheWire() {
         val changes = DetectorCompatibility.CHANGES
-        assertEquals(changes.size, DetectorCompatibility.announced.size)
+        assertEquals(changes.size, versionChanges.size)
         assertTrue(changes.all { it.name.matches(Regex("[a-z0-9-]+")) && it.id != it.replaces })
     }
 
@@ -48,7 +51,7 @@ class DetectorCompatibilityTest {
     }
 
     @Test fun recoveryFallsBackToThePreviousPoseRulesForEachExercise() {
-        val beforeCountedStart = DetectorCompatibility.announced - "counted-start-pose" - "additional-counted-start-poses"
+        val beforeCountedStart = versionChanges - "counted-start-pose" - "additional-counted-start-poses"
         val older = beforeCountedStart.filterNot { it.startsWith("recover-") }.toSet()
         for ((exercise, version) in mapOf("barbell_biceps_curl" to 5, "cable_overhead_extension" to 5,
             "cable_pushdown" to 6, "machine_triceps_extension" to 6, "rope_extension" to 6, "rope_hammer_curl" to 7)) {
@@ -59,7 +62,7 @@ class DetectorCompatibilityTest {
     }
 
     @Test fun theFirstCountedStartPhoneOnlyKnowsTheOriginalExercises() {
-        val phone = DetectorCompatibility.announced - "additional-counted-start-poses"
+        val phone = versionChanges - "additional-counted-start-poses"
         for (exercise in listOf("barbell_biceps_curl", "preacher_curl", "incline_curl", "dumbbell_curl", "rope_extension", "ez_lying_extension")) {
             val profile = ExerciseTrackingProfiles.resolve(exercise)
             assertEquals("flexion-extension-pose-v8", DetectorCompatibility.forPhone(profile, phone).id, exercise)

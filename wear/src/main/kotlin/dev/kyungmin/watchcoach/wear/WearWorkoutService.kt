@@ -298,7 +298,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     // This lifter's return timing per exercise and counter version, so rep 1 of the next set buzzes on their beat.
     private val cueTimingPrefs by lazy { getSharedPreferences("cue-timing", MODE_PRIVATE) }
     private var savedCueTiming: String? = null
-    private fun cueTimingKey() = "${trackingProfile.exerciseId}|${trackingProfile.id}"
+    // The rest mark is not a counter version: what was learnt before it arrived stays.
+    private fun cueTimingKey() = "${trackingProfile.exerciseId}|${trackingProfile.id.replace("+rest1", "")}"
     private fun cueSeed(): dev.kyungmin.watchcoach.core.CueTiming? = runCatching {
         dev.kyungmin.watchcoach.core.CueTiming.decode(cueTimingPrefs.getString(cueTimingKey(), null))
     }.getOrNull()

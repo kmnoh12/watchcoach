@@ -34,6 +34,8 @@ data class ForearmRotationDiagnostics(
 
 class ForearmRotationRepDetector(
     private val profile: ExerciseTrackingProfile? = null,
+    /** False when an outer detector already keeps mid-set rests out of the clock it feeds this one. */
+    compressRest: Boolean = true,
 ) {
     companion object {
         private const val DEFAULT_MIN_PROJECTED_RATE = 0.12
@@ -55,6 +57,13 @@ class ForearmRotationRepDetector(
 
     private val preferredAxis = profile?.preferredAxis?.takeIf { it in 0..2 }
     private val algorithmId = profile?.id?.substringBefore('+')
+    // A rest in the middle of a set is left out of the clock this counter sees; see [RestCompressor].
+    private val rest = if (compressRest && profile != null && DetectorCompatibility.restCompressed(profile)) RestCompressor() else null
+    private fun real(shiftedNs: Long) = rest?.toReal(shiftedNs) ?: shiftedNs
+    private fun ForearmRotationRepEvent.inRealTime() = if (rest == null) this else copy(
+        startTimestampNs = real(startTimestampNs), turnaroundTimestampNs = real(turnaroundTimestampNs),
+        endTimestampNs = real(endTimestampNs),
+    )
     private val legacyLobes = profile != null && algorithmId == MotionFamily.FOREARM_ROTATION.legacyAlgorithmId
     private val arcV2 = profile?.family == MotionFamily.ARC_RETURN && algorithmId == "arc-return-family-v2"
     private val minimumProjectedRate = max(
@@ -90,8 +99,8 @@ class ForearmRotationRepDetector(
     private var quietSinceNs = 0L
     private val recentPeakRates = ArrayDeque<Double>()
     private val recentDisplacements = ArrayDeque<Double>()
-    var lastMotionNs: Long = 0L
-        private set
+    private var motionNs: Long = 0L
+    val lastMotionNs: Long get() = real(motionNs)
 
     private var lowRateSamples = 0
     private var misalignedSamples = 0
@@ -106,10 +115,18 @@ class ForearmRotationRepDetector(
         preferredAxis?.let { setAxisBasis(it) }
     }
 
-    val candidateStartNs: Long? get() = firstLobeStartNs.takeIf { it > 0L }
-        ?: lobeStartNs.takeIf { it > 0L && lobeAngle >= minimumLobeAngle }
+    val candidateStartNs: Long? get() = (firstLobeStartNs.takeIf { it > 0L }
+        ?: lobeStartNs.takeIf { it > 0L && lobeAngle >= minimumLobeAngle })?.let(::real)
 
     fun add(sample: SensorSample): ForearmRotationRepEvent? {
+        if (rest == null) return addShifted(sample)
+        val shifted = rest.map(sample) ?: return null
+        val event = addShifted(shifted)
+        if (event != null) rest.armed = true
+        return event?.inRealTime()
+    }
+
+    private fun addShifted(sample: SensorSample): ForearmRotationRepEvent? {
         if (sample.sensorAccuracy == 0) {
             resetMotion(releaseAxis = preferredAxis == null); lastTimestampNs = 0L
             return null
@@ -170,7 +187,7 @@ class ForearmRotationRepDetector(
         }
 
         quietSinceNs = 0L
-        lastMotionNs = timestampNs
+        motionNs = timestampNs
         val nextDirection = if (projected > 0.0) 1 else -1
         val magnitude = abs(projected)
         if (direction == 0) {
@@ -189,15 +206,18 @@ class ForearmRotationRepDetector(
     }
 
     /** New engines require observed settling/reversal; a manual stop cannot fabricate a return. */
-    fun finish(): ForearmRotationRepEvent? {
+    fun finish(): ForearmRotationRepEvent? = finishShifted()?.inRealTime()
+
+    private fun finishShifted(): ForearmRotationRepEvent? {
         if (!legacyLobes) { resetMotion(releaseAxis = false); return null }
         if (direction == 0 || lastTimestampNs == 0L) return null
-        val completed = closeLobe(lastMotionNs.takeIf { it > 0L } ?: lastTimestampNs)
+        val completed = closeLobe(motionNs.takeIf { it > 0L } ?: lastTimestampNs)
         resetMotion(releaseAxis = false)
         return completed
     }
 
     fun beginCounting() {
+        rest?.reset()
         recentPeakRates.clear()
         recentDisplacements.clear()
         resetMotion(releaseAxis = preferredAxis == null)
@@ -230,7 +250,7 @@ class ForearmRotationRepDetector(
         learningSamples += 1
         if (dtMs in 1..MAX_SAMPLE_GAP_MS) learningAngle += norm * (dtMs / 1_000.0)
         learningPeakRate = max(learningPeakRate, norm)
-        lastMotionNs = timestampNs
+        motionNs = timestampNs
         quietSinceNs = 0L
         if (learningSamples < AXIS_LEARNING_SAMPLES) return null
 
@@ -341,11 +361,11 @@ class ForearmRotationRepDetector(
             }
             return null
         }
-        if (direction == 0 || lastMotionNs == 0L) return null
+        if (direction == 0 || motionNs == 0L) return null
         if (quietSinceNs == 0L) quietSinceNs = timestampNs
         if ((timestampNs - quietSinceNs) / 1_000_000L < END_SETTLE_MS) return null
 
-        val completed = closeLobe(lastMotionNs)
+        val completed = closeLobe(motionNs)
         clearActiveLobe()
         quietSinceNs = 0L
         return completed
@@ -362,7 +382,7 @@ class ForearmRotationRepDetector(
         clearActiveLobe()
         clearFirstLobe()
         quietSinceNs = 0L
-        lastMotionNs = 0L
+        motionNs = 0L
         resetAxisLearning(countReset = false)
         if (releaseAxis) releaseLearnedAxis()
     }

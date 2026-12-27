@@ -53,7 +53,7 @@ class ReverseFlyPauseReturnTest {
         }
         for (exercise in listOf("machine_reverse_fly", "single_arm_cable_reverse_fly")) {
             val current = ExerciseTrackingProfiles.resolve(exercise)
-            val v7 = DetectorCompatibility.forPhone(current, DetectorCompatibility.announced - "reverse-fly-pause-return")
+            val v7 = DetectorCompatibility.forPhone(current, DetectorCompatibility.announced - "reverse-fly-pause-return" - DetectorCompatibility.REST_CHANGE)
             assertEquals("multi-axis-return-family-v8", current.id, exercise)
             assertEquals("multi-axis-return-family-v7", v7.id, exercise)
             for (side in listOf(1, -1)) {
