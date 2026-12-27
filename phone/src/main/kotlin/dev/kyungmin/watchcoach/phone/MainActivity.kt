@@ -732,7 +732,7 @@ class MainActivity : ComponentActivity() {
             RoutineRowUi(
                 key = index,
                 name = DisplayLabels.exerciseName(this, item.exercise),
-                subtitle = countText(R.plurals.routine_exercise_subtitle, item.sets.workSetCount(), DisplayLabels.muscleLine(this, item.exercise.muscles), item.sets.workSetCount(), if (item.exercise.kind == ExerciseKind.HOLD) getString(R.string.unit_sec_format, item.sets.sumOf { it.targetDurationSeconds ?: 30 }) else countText(R.plurals.count_reps, item.sets.sumOf { it.targetReps })),
+                subtitle = countText(R.plurals.routine_exercise_subtitle, item.sets.workSetCount(), DisplayLabels.muscleLine(this, item.exercise.muscles), item.sets.workSetCount()),
                 thumbnail = { viewerPool.exerciseAnimationView(item.exercise, 58, compact = true) },
                 doneSets = active?.takeIf { it.routine === routine }?.let { item.sets.completedWorkSetCount() },
                 plannedSets = item.sets.workSetCount(),
@@ -851,7 +851,7 @@ class MainActivity : ComponentActivity() {
             RoutineRowUi(
                 key = index,
                 name = DisplayLabels.exerciseName(this, item.exercise),
-                subtitle = countText(R.plurals.routine_exercise_subtitle, item.sets.workSetCount(), DisplayLabels.muscleLine(this, item.exercise.muscles), item.sets.workSetCount(), if (item.exercise.kind == ExerciseKind.HOLD) getString(R.string.unit_sec_format, item.sets.sumOf { it.targetDurationSeconds ?: 30 }) else countText(R.plurals.count_reps, item.sets.sumOf { it.targetReps })),
+                subtitle = countText(R.plurals.routine_exercise_subtitle, item.sets.workSetCount(), DisplayLabels.muscleLine(this, item.exercise.muscles), item.sets.workSetCount()),
                 thumbnail = { viewerPool.exerciseAnimationView(item.exercise, 58, compact = true) },
             )
         }

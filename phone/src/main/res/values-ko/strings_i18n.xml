@@ -714,7 +714,7 @@
     <string name="routine_default_shoulders">어깨전문</string>
     <string name="routine_empty_exercises">운동 없음</string>
     <string name="routine_exercise_deleted">%1$s 삭제 완료</string>
-    <string name="routine_exercise_subtitle">%1$s · %2$d세트 · 총 %3$s</string>
+    <string name="routine_exercise_subtitle">%1$s · %2$d세트</string>
     <string name="routine_load_record">기록에서 불러오기</string>
     <string name="routine_name">루틴 이름</string>
     <string name="routine_new_title">새 루틴</string>
@@ -1135,7 +1135,7 @@
         <item quantity="other">최고 기록 %1$d개</item>
     </plurals>
     <plurals name="routine_exercise_subtitle">
-        <item quantity="other">%1$s · %2$d세트 · 총 %3$s</item>
+        <item quantity="other">%1$s · %2$d세트</item>
     </plurals>
     <plurals name="routine_running_detail">
         <item quantity="other">%1$s · %2$d/%3$d세트</item>

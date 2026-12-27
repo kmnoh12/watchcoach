@@ -714,7 +714,7 @@
     <string name="routine_default_shoulders">Schulter-Fokus</string>
     <string name="routine_empty_exercises">Keine Übungen</string>
     <string name="routine_exercise_deleted">%1$s gelöscht</string>
-    <string name="routine_exercise_subtitle">%2$d Sätze · %3$s · %1$s</string>
+    <string name="routine_exercise_subtitle">%2$d Sätze · %1$s</string>
     <string name="routine_load_record">Aus Verlauf laden</string>
     <string name="routine_name">Planname</string>
     <string name="routine_new_title">Neuer Plan</string>
@@ -1171,8 +1171,8 @@
         <item quantity="other">%1$d Rekorde</item>
     </plurals>
     <plurals name="routine_exercise_subtitle">
-        <item quantity="one">%2$d Satz · %3$s · %1$s</item>
-        <item quantity="other">%2$d Sätze · %3$s · %1$s</item>
+        <item quantity="one">%2$d Satz · %1$s</item>
+        <item quantity="other">%2$d Sätze · %1$s</item>
     </plurals>
     <plurals name="routine_running_detail">
         <item quantity="one">%1$s · %2$d/%3$d Satz</item>

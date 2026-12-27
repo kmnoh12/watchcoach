@@ -714,7 +714,7 @@
     <string name="routine_default_shoulders">Foco em ombros</string>
     <string name="routine_empty_exercises">Sem exercícios</string>
     <string name="routine_exercise_deleted">%1$s excluído</string>
-    <string name="routine_exercise_subtitle">%2$d séries · %3$s · %1$s</string>
+    <string name="routine_exercise_subtitle">%2$d séries · %1$s</string>
     <string name="routine_load_record">Carregar do histórico</string>
     <string name="routine_name">Nome da rotina</string>
     <string name="routine_new_title">Nova rotina</string>
@@ -1171,8 +1171,8 @@
         <item quantity="other">%1$d recordes</item>
     </plurals>
     <plurals name="routine_exercise_subtitle">
-        <item quantity="one">%2$d série · %3$s · %1$s</item>
-        <item quantity="other">%2$d séries · %3$s · %1$s</item>
+        <item quantity="one">%2$d série · %1$s</item>
+        <item quantity="other">%2$d séries · %1$s</item>
     </plurals>
     <plurals name="routine_running_detail">
         <item quantity="one">%1$s · %2$d/%3$d série</item>
