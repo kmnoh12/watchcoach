@@ -4055,14 +4055,6 @@
    "text": "Menu",
    "srcHash": "13b36d6d"
   },
-  "menu_devices": {
-   "text": "Devices",
-   "srcHash": "e3299f2d"
-  },
-  "menu_wearing_hand": {
-   "text": "Watch wrist",
-   "srcHash": "92425b56"
-  },
   "menu_left": {
    "text": "Left",
    "srcHash": "a980a213"
@@ -4070,22 +4062,6 @@
   "menu_right": {
    "text": "Right",
    "srcHash": "3e8c5f7f"
-  },
-  "menu_unknown": {
-   "text": "Unknown",
-   "srcHash": "dc0c487c"
-  },
-  "menu_wearing_direction": {
-   "text": "Screen direction",
-   "srcHash": "92b46d53"
-  },
-  "menu_outside": {
-   "text": "Back of wrist",
-   "srcHash": "395ae875"
-  },
-  "menu_inside": {
-   "text": "Palm side",
-   "srcHash": "baa24e23"
   },
   "menu_app": {
    "text": "App",

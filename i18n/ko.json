@@ -5684,16 +5684,6 @@
       "scope": "phone",
       "context": "Menu and workout settings"
     },
-    "menu_devices": {
-      "text": "기기",
-      "scope": "phone",
-      "context": "Menu and workout settings"
-    },
-    "menu_wearing_hand": {
-      "text": "확인한 착용 손",
-      "scope": "phone",
-      "context": "Menu and workout settings"
-    },
     "menu_left": {
       "text": "왼손",
       "scope": "phone",
@@ -5701,26 +5691,6 @@
     },
     "menu_right": {
       "text": "오른손",
-      "scope": "phone",
-      "context": "Menu and workout settings"
-    },
-    "menu_unknown": {
-      "text": "미확인",
-      "scope": "phone",
-      "context": "Menu and workout settings"
-    },
-    "menu_wearing_direction": {
-      "text": "확인한 화면 방향",
-      "scope": "phone",
-      "context": "Menu and workout settings"
-    },
-    "menu_outside": {
-      "text": "손등 쪽",
-      "scope": "phone",
-      "context": "Menu and workout settings"
-    },
-    "menu_inside": {
-      "text": "손바닥 쪽",
       "scope": "phone",
       "context": "Menu and workout settings"
     },

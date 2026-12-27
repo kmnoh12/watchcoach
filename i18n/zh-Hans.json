@@ -4020,14 +4020,6 @@
    "text": "菜单",
    "srcHash": "13b36d6d"
   },
-  "menu_devices": {
-   "text": "设备",
-   "srcHash": "e3299f2d"
-  },
-  "menu_wearing_hand": {
-   "text": "确认的佩戴手",
-   "srcHash": "92425b56"
-  },
   "menu_left": {
    "text": "左手",
    "srcHash": "a980a213"
@@ -4035,22 +4027,6 @@
   "menu_right": {
    "text": "右手",
    "srcHash": "3e8c5f7f"
-  },
-  "menu_unknown": {
-   "text": "未确认",
-   "srcHash": "dc0c487c"
-  },
-  "menu_wearing_direction": {
-   "text": "确认的屏幕方向",
-   "srcHash": "92b46d53"
-  },
-  "menu_outside": {
-   "text": "手背侧",
-   "srcHash": "395ae875"
-  },
-  "menu_inside": {
-   "text": "手心侧",
-   "srcHash": "baa24e23"
   },
   "menu_app": {
    "text": "应用",
