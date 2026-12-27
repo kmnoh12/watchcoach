@@ -93,7 +93,8 @@ class WorkoutSessionReducerTest {
         assertEquals(false, skipped.paused)
         assertEquals(0L, skipped.pausedRestRemainingMs)
         assertEquals(0L, skipped.pausedSinceMs)
-        assertEquals(5_000L + 15_000L, skipped.totalPausedMs)
+        assertEquals(5_000L, skipped.totalPausedMs) // a paused rest counts as workout time
+        assertEquals(24_999L - 5_000L, WorkoutElapsed.activeMsAt(pausedRest, 25_000L))
         // A workout paused during a set (no rest left) is not a rest and cannot be skipped.
         assertEquals(null, WorkoutSessionReducer.advanceAfterRest(pausedRest.copy(pausedRestRemainingMs = 0L), 25_000L, skip = true))
     }

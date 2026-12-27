@@ -142,7 +142,7 @@ fun ActiveWorkoutScreen(
             while (true) {
                 val time = System.currentTimeMillis()
                 value = time
-                if (model.paused) break
+                if (model.paused && model.pausedRestRemainingMs <= 0L) break // a paused rest still counts
                 delay(when {
                     model.restEndAtMs > time -> 50L
                     hasSetTimer -> 500L
@@ -166,7 +166,7 @@ fun ActiveWorkoutScreen(
     val showNextSet by remember(model) { derivedStateOf { preciseRest.resting && preciseRest.leftMs in 1..5_999 } }
     val elapsed by remember(model) {
         derivedStateOf {
-            val time = if (model.paused && model.pausedSinceMs > 0L) model.pausedSinceMs else now
+            val time = now - dev.kyungmin.watchcoach.core.WorkoutElapsed.excludedPauseMs(model.paused, model.pausedSinceMs, model.pausedRestRemainingMs, now)
             if (model.isPreview) 0L else ((time - model.startedAtMs - model.totalPausedMs) / 1000L).coerceAtLeast(0L)
         }
     }

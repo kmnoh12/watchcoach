@@ -76,8 +76,7 @@ internal class WorkoutTermination(private val context: Context) {
         loaded.getOrThrow()
         if (snapshot?.sessionId == id) {
             if (saveCompleted) {
-                val pausedMs = snapshot.totalPausedMs + if (snapshot.pausedSinceMs > 0)
-                    (nowMs - snapshot.pausedSinceMs).coerceAtLeast(0) else 0
+                val pausedMs = snapshot.totalPausedMs + WorkoutElapsed.excludedPauseMs(snapshot, nowMs)
                 val activeMs = WorkoutElapsed.lastCompletedActiveMs(snapshot)
                     ?: store.endOf(id)?.activeMs(snapshot.startedAtMs, nowMs)
                     ?: (nowMs - snapshot.startedAtMs - pausedMs).coerceAtLeast(0)

@@ -179,13 +179,13 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
                     if (boundaryPause) current.copy(watchRestSeq = command.seq, paused = pause,
                         phase = if (pause) WorkoutPhase.PAUSED else WorkoutPhase.WORKING,
                         pausedSinceMs = if (pause) current.pausedSinceMs.takeIf { current.paused } ?: nowMs else 0,
-                        totalPausedMs = current.totalPausedMs + if (current.paused && !pause) (nowMs - current.pausedSinceMs).coerceAtLeast(0) else 0)
+                        totalPausedMs = current.totalPausedMs + if (pause) 0 else dev.kyungmin.watchcoach.core.WorkoutElapsed.excludedPauseMs(current, nowMs))
                     else current.copy(watchRestSeq = command.seq,
                         restEndAtMs = if (pause) 0 else requireNotNull(command.restEndAtMs).coerceIn(0, nowMs + 1_800_000L),
                         paused = pause, pausedRestRemainingMs = if (pause) remaining else 0,
                         phase = if (pause) WorkoutPhase.PAUSED else WorkoutPhase.RESTING,
                         pausedSinceMs = if (pause) current.pausedSinceMs.takeIf { current.paused } ?: nowMs else 0,
-                        totalPausedMs = current.totalPausedMs + if (current.paused && !pause) (nowMs - current.pausedSinceMs).coerceAtLeast(0) else 0)
+                        totalPausedMs = current.totalPausedMs + if (pause) 0 else dev.kyungmin.watchcoach.core.WorkoutElapsed.excludedPauseMs(current, nowMs))
                 }
                 WatchWorkoutAction.COMPLETE_MANUAL_SET -> {
                     if (current?.sessionId != command.sessionId || current.paused || current.phase != WorkoutPhase.WORKING)
@@ -232,7 +232,7 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
                         return@runCatching rejected(WatchWorkoutControlStatus.STALE)
                     current.copy(paused = pause, phase = if (pause) WorkoutPhase.PAUSED else WorkoutPhase.WORKING,
                         restEndAtMs = 0, pausedRestRemainingMs = 0, pausedSinceMs = if (pause) nowMs else 0,
-                        totalPausedMs = current.totalPausedMs + if (pause) 0 else (nowMs - current.pausedSinceMs).coerceAtLeast(0))
+                        totalPausedMs = current.totalPausedMs + if (pause) 0 else dev.kyungmin.watchcoach.core.WorkoutElapsed.excludedPauseMs(current, nowMs))
                 }
                 WatchWorkoutAction.NEXT_SET -> {
                     if (current?.sessionId != command.sessionId) return@runCatching rejected(WatchWorkoutControlStatus.STALE)
@@ -276,7 +276,7 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
                 restEndAtMs = if (pause) 0 else if (remaining > 0) nowMs + remaining else 0,
                 pausedRestRemainingMs = if (pause) remaining else 0,
                 pausedSinceMs = if (pause) nowMs else 0,
-                totalPausedMs = current.totalPausedMs + if (pause) 0 else (nowMs - current.pausedSinceMs).coerceAtLeast(0))
+                totalPausedMs = current.totalPausedMs + if (pause) 0 else dev.kyungmin.watchcoach.core.WorkoutElapsed.excludedPauseMs(current, nowMs))
             check(commit(next)); read()
         }
     }
@@ -556,7 +556,7 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
             setIndex = (set.setIndex + 1).coerceAtMost(sets.filter { it.exerciseIndex == set.exerciseIndex }.maxOf { it.setIndex }),
             phase = WorkoutPhase.RESTING, restEndAtMs = (entry.atMs + Supersets.restSeconds(current, set) * 1_000L).coerceAtLeast(1),
             pausedRestRemainingMs = 0, paused = false, pausedSinceMs = 0,
-            totalPausedMs = current.totalPausedMs + if (current.paused) (entry.atMs - current.pausedSinceMs).coerceAtLeast(0) else 0,
+            totalPausedMs = current.totalPausedMs + dev.kyungmin.watchcoach.core.WorkoutElapsed.excludedPauseMs(current, entry.atMs),
             lastCompletedSetKey = SetIdentity.completionKey(current.sessionId, set))
     }
 
@@ -580,7 +580,7 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
         if (next?.setId.orEmpty() != report.setId || next?.attemptId.orEmpty() != report.attemptId) return heard
         // Paused here while the watch only waits in the set: the pause was meant.
         if (current.paused && report.phase == AwayPhase.WORKING && report.reps == 0 && !moved) return heard
-        val pausedMs = heard.totalPausedMs + if (heard.paused) (nowMs - heard.pausedSinceMs).coerceAtLeast(0) else 0
+        val pausedMs = heard.totalPausedMs + dev.kyungmin.watchcoach.core.WorkoutElapsed.excludedPauseMs(heard, nowMs)
         val going = heard.copy(paused = false, pausedSinceMs = 0, totalPausedMs = pausedMs, pausedRestRemainingMs = 0, restEndAtMs = 0)
         val pausedRest = report.pausedRestRemainingMs.coerceAtMost(1_800_000L)
         return when (report.phase) {

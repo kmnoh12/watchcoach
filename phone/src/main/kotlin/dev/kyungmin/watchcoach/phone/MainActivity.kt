@@ -2261,7 +2261,7 @@ class MainActivity : ComponentActivity() {
 
     private fun workoutElapsedSeconds(workout: ActiveWorkout, now: Long = System.currentTimeMillis()): Long {
         sessionStore.endOf(workout.sessionId)?.let { return it.activeMs(workout.startedAtMs, now) / 1000 }
-        val pausedNow = if (workout.paused) now - workout.pausedSinceMs else 0L
+        val pausedNow = dev.kyungmin.watchcoach.core.WorkoutElapsed.excludedPauseMs(workout.paused, workout.pausedSinceMs, pausedRestRemainingMs, now)
         return ((now - workout.startedAtMs - workout.totalPausedMs - pausedNow) / 1000).coerceAtLeast(0)
     }
 

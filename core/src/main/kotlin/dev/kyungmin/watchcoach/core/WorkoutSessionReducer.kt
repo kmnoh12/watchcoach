@@ -40,8 +40,7 @@ object WorkoutSessionReducer {
         val pending = nextPendingSet(snapshot)
         val finishedIndex = (snapshot.plannedSets.maxOfOrNull { it.exerciseIndex } ?: snapshot.exerciseIndex) + 1
         return snapshot.copy(exerciseIndex = pending?.exerciseIndex ?: finishedIndex, setIndex = pending?.setIndex ?: 0,
-            phase = WorkoutPhase.WORKING, restEndAtMs = 0, pausedRestRemainingMs = 0, paused = false, pausedSinceMs = 0,
-            totalPausedMs = snapshot.totalPausedMs + if (snapshot.paused) (nowMs - snapshot.pausedSinceMs).coerceAtLeast(0) else 0)
+            phase = WorkoutPhase.WORKING, restEndAtMs = 0, pausedRestRemainingMs = 0, paused = false, pausedSinceMs = 0)
     }
 
     fun completeSet(
