@@ -150,6 +150,7 @@ class WatchBoardLayoutTest(private val language: String, private val dp: Int, pr
             state("leg_press", "WORKING", running = true) { putExtra("manualRequired", true) }
             assertEquals(WatchBoard.MANUAL, face.board); check("manual")
             state(long, "WORKING", running = true, paired = false) { putExtra("manualRequired", true) }; check("manual long disconnected")
+            assertEquals("a hand-typed set starts from the target", "10", face.value.text.toString())
             state("leg_press", "WORKING", running = true) { putExtra("manualRequired", true); putExtra("setClockRemaining", 42_000L); putExtra("setClockTotal", 60_000L) }
             assertEquals(WatchBoard.TIMED, face.board); check("timed")
             state("plank", "WORKING", running = true) { putExtra("holdExercise", true); putExtra("holdElapsedMs", 12_000L) }; check("timed hold")

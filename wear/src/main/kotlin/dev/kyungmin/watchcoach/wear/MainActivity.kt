@@ -732,7 +732,7 @@ class MainActivity : Activity() {
                 sendWorkoutCommand("EDIT_SET") { putExtra("which", which); putExtra("reps", -1); putExtra("weightKg", next) }
             }
         } else if (field == EditPageView.Field.REPS) {
-            val next = ((displayedCount() ?: if (notStarted()) 0 else reps) + delta).coerceIn(0, 9_999)
+            val next = ((manualCount() ?: if (notStarted()) 0 else reps) + delta).coerceIn(0, 9_999)
             WristCount(this).set(sessionId, setId, attemptId, next, if (notStarted()) 0 else reps)
         } else {
             val next = stepWatchWeight(weightKg ?: 0.0, delta, weightUnit)
@@ -759,7 +759,7 @@ class MainActivity : Activity() {
         val shownResting = resting
         val initial = when {
             reps && resting -> (if (restEditSegment == 0) lastWorkingReps else targetReps).toString()
-            reps -> (displayedCount() ?: if (notStarted()) 0 else this.reps).toString()
+            reps -> (manualCount() ?: if (notStarted()) 0 else this.reps).toString()
             else -> storedKg?.let { watchWeightInputText(it, unit) }.orEmpty()
         }
         val input = EditText(this).apply {
@@ -960,6 +960,7 @@ class MainActivity : Activity() {
             listOf(face.clock, face.title, face.target, face.heartRate, face.bpm, face.hint, face.down).forEach { it.alpha = dimAlpha }
             // Past the target the line under the name says so in the over-target colour (the design's screen 2).
             if (running && !paused && count != null && count > targetReps) face.setSubtitle(getString(R.string.watch_over_target), WatchWorkoutFace.ORANGE, medium = true)
+            if (manualSet) face.value.text = manualCount()?.toString() ?: "—"
             if (sensorLost || manualRequired && count == null) face.hint.text = getString(R.string.watch_swipe_up_reps)
             if (sensorLost) face.hint.alpha = 1f
             if (running && !sensorLost && runtimePhase in GET_READY_PHASES) {
@@ -1171,9 +1172,9 @@ class MainActivity : Activity() {
                     "CONFLICT" -> getString(R.string.watch_check_reps)
                     "STALE", "NO_SESSION", "REJECTED" -> getString(R.string.watch_check_set_on_phone)
                     "APPLIED", "DUPLICATE" -> getString(R.string.watch_edit_record)
-                    else -> if (count == null) getString(R.string.watch_enter_reps) else countText(R.plurals.watch_finish_set_with_reps, count)
+                    else -> manualCount()?.let { countText(R.plurals.watch_finish_set_with_reps, it) } ?: getString(R.string.watch_enter_reps)
                 }
-                editPage.bindMeasure(exerciseName, setIndex + 1, count?.toString() ?: if (notStarted()) "—" else reps.toString(),
+                editPage.bindMeasure(exerciseName, setIndex + 1, manualCount()?.toString() ?: if (notStarted()) "—" else reps.toString(),
                     weightKg?.let { editWeightText(it, weightUnit) } ?: "—", finishText, !pending && !paused, weightUnit.label,
                     countingPaused = (countingPausedForEdit || serviceCountingPaused) && running && !manualRequired && !sensorLost)
             }
@@ -1261,6 +1262,10 @@ class MainActivity : Activity() {
     private fun displayedCount(): Int? = WristCount(this).get(sessionId, setId, attemptId, if (notStarted()) 0 else reps) ?: getSharedPreferences("manual-count-drafts", MODE_PRIVATE).getString(draftKey(), null)?.toIntOrNull()
         ?: if (notStarted() || (manualRequired || sensorLost && reps == 0) && manualStatus.isBlank()) null else reps
 
+    /** What a set typed by hand starts from: the target, so that usually only "완료" or a few − / + taps are left. */
+    private fun manualCount(): Int? = displayedCount()
+        ?: targetReps.takeIf { (manualRequired || sensorLost) && !notStarted() && it > 0 }
+
     private fun timedSetControls() = (paired || goesOnAlone) && !paused && !resting && sessionId.isNotBlank() &&
         setId.isNotBlank() && attemptId.isNotBlank() && workoutControls.supportsControls() &&
         !workoutControls.pendingBlocksCompletion() && manualStatus !in setOf("PENDING", "CONFLICT", "STALE", "NO_SESSION", "REJECTED")
@@ -1276,8 +1281,8 @@ class MainActivity : Activity() {
 
     private fun finishCurrentSet() {
         if (paused || resting || setId.isBlank() || attemptId.isBlank() || manualStatus in setOf("PENDING", "STALE", "NO_SESSION", "REJECTED")) return
-        if (manualStatus == "CONFLICT" || displayedCount() == null) { showManualCount(); return }
-        val count = requireNotNull(displayedCount())
+        if (manualStatus == "CONFLICT" || manualCount() == null) { showManualCount(); return }
+        val count = requireNotNull(manualCount())
         val existing = manualOutbox.latest(sessionId, setId, attemptId)
         val command = ManualSetCommand(java.util.UUID.randomUUID().toString(), sessionId, exerciseId, setIndex, setId, attemptId,
             count, existing?.ack?.currentRevision ?: 0L, if (existing?.ack != null) ManualSetOperation.EDIT else ManualSetOperation.COMPLETE)
@@ -1398,7 +1403,7 @@ class MainActivity : Activity() {
                 inputType = InputType.TYPE_CLASS_NUMBER
                 filters = arrayOf(InputFilter.LengthFilter(4))
                 hint = getString(R.string.watch_reps)
-                setText(draftPrefs.getString(key, null) ?: existing?.command?.performedReps?.toString() ?: if (!manualRequired && !notStarted()) reps.toString() else "")
+                setText(draftPrefs.getString(key, null) ?: existing?.command?.performedReps?.toString() ?: if (!manualRequired && !notStarted()) reps.toString() else manualCount()?.toString().orEmpty())
                 addTextChangedListener(object : TextWatcher {
                     override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
                     override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
