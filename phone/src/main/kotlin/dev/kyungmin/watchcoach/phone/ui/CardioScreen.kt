@@ -34,7 +34,8 @@ internal fun CardioSetup(initial: CardioSettings, back: () -> Unit, start: (Card
             Text(initial.machine.title(LocalContext.current), color = KColors.White, fontSize = 24.sp,
                 fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 18.dp)) {
+        CardioViewer(values, playing = true, Modifier.weight(1f).fillMaxWidth())
+        Column(Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState())) {
             val primary = when {
                 values.treadmill -> R.string.cardio_speed
                 values.machine == CardioMachine.BIKE -> R.string.cardio_intensity
@@ -103,7 +104,8 @@ internal fun CardioRunning(
     }
     Column(Modifier.fillMaxSize().background(KColors.Bg).centeredContent().padding(18.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        CardioViewer(command.settings, playing = !paused, Modifier.weight(1f).fillMaxWidth())
+        Column(Modifier.padding(bottom = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(command.settings.machine.title(LocalContext.current), color = KColors.White, fontSize = 22.sp)
             Text(if (seconds >= 3600) "%d:%02d:%02d".format(seconds / 3600, seconds / 60 % 60, seconds % 60)
                 else "%02d:%02d".format(seconds / 60, seconds % 60), color = KColors.Accent,
