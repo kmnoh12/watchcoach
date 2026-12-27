@@ -36,7 +36,7 @@ let clip = new URLSearchParams(location.search).get('clip') ?? 'flat';
 const size = () => { renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
   const a = canvas.clientWidth / canvas.clientHeight; camera.left = -1.15 * a; camera.right = 1.15 * a; camera.updateProjectionMatrix(); };
 new ResizeObserver(size).observe(canvas); size();
-const load = name => { clip = name; video.src = `./src-${name}.mp4`; video.play(); };
+const load = async name => { clip = name; video.src = URL.createObjectURL(await (await fetch(`./src-${name}.mp4`)).blob()); await video.play(); };
 for (const id of ['flat', 'inc']) document.getElementById(id).onclick = () => load(id);
 document.getElementById('slow').onclick = () => { video.playbackRate = video.playbackRate === 1 ? .25 : 1; };
 document.getElementById('pause').onclick = () => (video.paused ? video.play() : video.pause());
@@ -108,8 +108,8 @@ window.overlay = async (frames) => {
   for (const [i, f] of frames.entries()) {
     video.currentTime = (f + .5) / 24; await new Promise(r => video.onseeked = r); video.pause(); pose(clip, f);
     const hip = at('thigh_l').add(at('thigh_r')).multiplyScalar(.5), torso = at('neck_01').distanceTo(hip);
-    const s = hip.clone().setX(0).project(camera);
-    const [vx, vy, vt] = hips[f], k = 190 / vt, x = (i % 4) * 300 + 150, y = Math.floor(i / 4) * 700 + 380;
+    const s = hero.scene.localToWorld(hip.clone().setX(0)).project(camera);
+    const [vx, vy, vt] = hips[clip][f], k = 190 / vt, x = (i % 4) * 300 + 150, y = Math.floor(i / 4) * 700 + 380;
     g.save(); g.beginPath(); g.rect(x - 150, y - 380, 300, 700); g.clip();
     g.drawImage(video, x - vx * k, y - vy * k, video.videoWidth * k, video.videoHeight * k);
     const c = 190 / (torso / 2.3 * canvas.height * camera.zoom);

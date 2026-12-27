@@ -30,8 +30,8 @@ for n in ['flat','inc']:
     ankles=np.maximum(tr('right_foot_joint')[:,1],tr('left_foot_joint')[:,1])
     leg=np.median(np.linalg.norm(tr('right_leg_joint')-tr('right_upLeg_joint'),axis=1)+np.linalg.norm(tr('right_foot_joint')-tr('right_leg_joint'),axis=1))
     if n=='inc':
-        t=math.tan(math.radians(6)); ankles=np.maximum(tr('right_foot_joint')[:,1]+t*tr('right_foot_joint')[:,0],tr('left_foot_joint')[:,1]+t*tr('left_foot_joint')[:,0])
+        t=math.tan(math.radians(9.3)); ankles=np.maximum(tr('right_foot_joint')[:,1]+t*tr('right_foot_joint')[:,0],tr('left_foot_joint')[:,1]+t*tr('left_foot_joint')[:,0])
     o['lift']=smooth(np.clip((np.percentile(ankles,85)-ankles)/leg,0,.25))
     r4=lambda v:[round(float(x),4) for x in v]
-    out[n]={'r':{k:r4(v) for k,v in o['r'].items()},'l':{k:r4(v) for k,v in o['l'].items()},'torso':r4(o['torso']),'lift':r4(o['lift']),'slope':0 if n=='flat' else math.radians(6)}
+    out[n]={'r':{k:r4(v) for k,v in o['r'].items()},'l':{k:r4(v) for k,v in o['l'].items()},'torso':r4(o['torso']),'lift':r4(o['lift']),'slope':0 if n=='flat' else math.radians(9.3)}
 json.dump(out,open(sys.argv[1],'w'))
