@@ -28,8 +28,6 @@
     <string name="watch_check_reps">Conferir reps</string>
     <string name="watch_check_set_on_phone">Confira a série no celular</string>
     <string name="watch_check_wrist_tap_start">Confira o pulso · toque</string>
-    <string name="watch_choose_on_phone">Escolher no celular</string>
-    <string name="watch_choose_or_rest_2m">Escolha · descanso em 2 min</string>
     <string name="watch_completed_sets_label">Séries feitas</string>
     <string name="watch_conflict_edit">Editar</string>
     <string name="watch_conflict_keep_phone">Celular: %1$s</string>
@@ -63,7 +61,6 @@
     <string name="watch_no_recent">Sem registros recentes</string>
     <string name="watch_notif_channel">Treino WatchCoach no relógio</string>
     <string name="watch_notif_working">Treinando</string>
-    <string name="watch_one_side_done">Um lado feito</string>
     <string name="watch_ongoing_status">WatchCoach treinando</string>
     <string name="watch_open_on_phone">Ver no celular</string>
     <string name="watch_other_hand">Outra mão</string>

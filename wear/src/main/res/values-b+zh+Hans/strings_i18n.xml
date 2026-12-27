@@ -28,8 +28,6 @@
     <string name="watch_check_reps">确认次数</string>
     <string name="watch_check_set_on_phone">请在手机上确认本组</string>
     <string name="watch_check_wrist_tap_start">确认手腕朝向 · 点按开始</string>
-    <string name="watch_choose_on_phone">在手机上选择</string>
-    <string name="watch_choose_or_rest_2m">请选择 · 2分钟后休息</string>
     <string name="watch_completed_sets_label">完成组数</string>
     <string name="watch_conflict_edit">手动修改</string>
     <string name="watch_conflict_keep_phone">保留手机的%1$s次</string>
@@ -63,7 +61,6 @@
     <string name="watch_no_recent">暂无最近记录</string>
     <string name="watch_notif_channel">WatchCoach 手表训练</string>
     <string name="watch_notif_working">训练中</string>
-    <string name="watch_one_side_done">单侧完成</string>
     <string name="watch_ongoing_status">WatchCoach 训练进行中</string>
     <string name="watch_open_on_phone">在手机上看详情</string>
     <string name="watch_other_hand">换另一只手</string>

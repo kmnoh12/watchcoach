@@ -37,15 +37,15 @@ class WatchSetClockPreviewTest {
         root.draw(Canvas(bitmap))
         val face = descendants(root).filterIsInstance<WatchWorkoutFace>().first()
         if (name.startsWith("setclock-") && face.setTiming) {
-            if (name == "setclock-other-side") {
-                assertEquals("The other side looks like the rest", WatchBoard.REST, face.board)
-                assertTrue("$name: the time sits above the weight and reps, as on the rest",
-                    face.value.top + face.value.baseline < face.goal.top + face.goal.baseline - face.goal.textSize * .75f)
-            } else assertTrue("$name: the goal sits above the time",
-                face.goal.top + face.goal.baseline < face.value.top + face.value.baseline - face.value.textSize * .75f)
+            // The other side looks like the rest (set, weight and reps under the name); a timed set keeps them above the time.
+            val line = if (name == "setclock-other-side") face.subtitle else face.goal
+            if (name == "setclock-other-side") assertEquals(WatchBoard.REST, face.board)
+            assertTrue("$name: the set's values sit above the time",
+                line.top + line.baseline < face.value.top + face.value.baseline - face.value.textSize * .75f)
             assertEquals(View.VISIBLE, face.value.visibility)
-            assertEquals("Goal must be fully visible", 0, face.goal.layout.getEllipsisCount(0))
-            assertEquals(if (name.startsWith("setclock-hold-")) "40kg × 0:30" else "40kg × 12회", face.goal.text.toString())
+            assertEquals("The values must be fully visible", 0, line.layout.getEllipsisCount(0))
+            val values = if (name.startsWith("setclock-hold-")) "40kg × 0:30" else "40kg × 12회"
+            assertTrue("$name: ${line.text}", line.text.toString().endsWith(values))
             assertEquals("완료", face.restPause.caption)
             assertEquals("A stopwatch takes no ten-second steps", if (name.startsWith("setclock-hold-")) View.GONE else View.VISIBLE, face.stepDown.visibility)
             assertEquals(View.GONE, face.hint.visibility.takeIf { face.hint.text.isNotEmpty() } ?: View.GONE)
@@ -53,8 +53,12 @@ class WatchSetClockPreviewTest {
             assertEquals(View.GONE, face.heartRate.visibility)
             for (button in listOf(face.stepDown, face.stepUp, face.restPause, face.restSkip).filter { it.visibility == View.VISIBLE }) {
                 assertTrue("$name: at least 48dp high", button.height >= 96)
-                val radius = face.width / 2f; val corner = 20f
-                for (x in listOf(button.left + corner, button.right - corner)) for (y in listOf(button.top + corner, button.bottom - corner)) {
+                val radius = face.width / 2f
+                val drawn = button.drawn
+                val corner = if (drawn == null) 20f else 28f
+                val l = button.left + (drawn?.left ?: 0f); val r = if (drawn == null) button.right.toFloat() else button.left + drawn.right
+                val t = button.top + (drawn?.top ?: 0f); val b = if (drawn == null) button.bottom.toFloat() else button.top + drawn.bottom
+                for (x in listOf(l + corner, r - corner)) for (y in listOf(t + corner, b - corner)) {
                     assertTrue("Buttons must stay clear of the round ring", kotlin.math.hypot(x - radius, y - radius) + corner < radius - 10f)
                 }
             }
@@ -109,7 +113,7 @@ class WatchSetClockPreviewTest {
             state("single_arm_cable_reverse_fly", "원암", "OTHER_SIDE_WORKING", running = false) {
                 putExtra("setClockRemaining", 38_000L); putExtra("weightKg", Double.NaN)
             }
-            assertEquals("12회", face.goal.text.toString())
+            assertTrue(face.subtitle.text.toString().endsWith("· 12회"))
             face.restPause.performClick(); face.restSkip.performClick()
             assertEquals(listOf(dev.kyungmin.watchcoach.core.WatchWorkoutAction.COMPLETE_OTHER_SIDE,
                 dev.kyungmin.watchcoach.core.WatchWorkoutAction.FINISH_WATCH_SIDE_ONLY), requests().map { it.action })
@@ -141,7 +145,8 @@ class WatchSetClockPreviewTest {
             assertEquals(1f, face.setRestProgress)
             assertEquals(1f, face.value.scaleX)
             assertEquals(0f, face.value.translationY)
-            assertEquals("40kg × 12회", face.goal.text.toString())
+            assertTrue(face.subtitle.text.toString().endsWith("40kg × 12회"))
+            assertEquals("휴식", face.goal.text.toString())
             assertNull(face.restPause.caption)
             assertEquals(0f, face.restPause.translationY)
             assertEquals(0f, face.restSkip.translationY)

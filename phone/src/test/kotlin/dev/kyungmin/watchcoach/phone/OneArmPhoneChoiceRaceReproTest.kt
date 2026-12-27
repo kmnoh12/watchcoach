@@ -6,7 +6,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Robolectric
-import org.robolectric.shadows.ShadowToast
 import dev.kyungmin.watchcoach.phone.ui.OverlayState
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -16,11 +15,8 @@ import org.robolectric.annotation.Config
 class OneArmPhoneChoiceRaceReproTest {
     private fun field(activity: MainActivity, name: String): Any? = MainActivity::class.java
         .getDeclaredField(name).apply { isAccessible = true }.get(activity)
-    private fun choose(activity: MainActivity) = MainActivity::class.java.getDeclaredMethod("chooseOtherSide",
-        String::class.java, String::class.java, String::class.java, String::class.java)
-        .apply { isAccessible = true }.invoke(activity, "s", "set", "a", "start")
-    private fun ask(activity: MainActivity, snapshot: WorkoutSnapshot) = MainActivity::class.java
-        .getDeclaredMethod("askOtherSide", WorkoutSnapshot::class.java).apply { isAccessible = true }.invoke(activity, snapshot)
+    private fun resolve(activity: MainActivity, snapshot: WorkoutSnapshot) = MainActivity::class.java
+        .getDeclaredMethod("resolveOtherSide", WorkoutSnapshot::class.java).apply { isAccessible = true }.invoke(activity, snapshot)
 
     private fun completedFirstArm(legacy: Boolean = false, manual: Boolean = false, oneArmOnly: Boolean = false): Pair<SessionStore, PhoneSessionController> {
         assertTrue(OneArmSetting.setEnabled(RuntimeEnvironment.getApplication(), oneArmOnly))
@@ -61,7 +57,7 @@ class OneArmPhoneChoiceRaceReproTest {
         controller.resync().getOrThrow()
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup()
         try {
-            ask(activity.get(), store.loadActive().getOrThrow()!!)
+            resolve(activity.get(), store.loadActive().getOrThrow()!!)
             assertNull((field(activity.get(), "overlays") as OverlayState).current)
             val selected = store.loadActive().getOrThrow()!!
             assertEquals(UnilateralStage.OTHER_SIDE_WORKING, selected.plannedSets.single().unilateral!!.stage)
@@ -71,37 +67,15 @@ class OneArmPhoneChoiceRaceReproTest {
         } finally { activity.pause().stop().destroy() }
     }
 
-    @Test fun phoneOtherSideChoiceMustNotBeSilentlyLostAfterWatchQuestionTimeout() {
+    @Test fun anOldWaitingSnapshotMovesOnToTheOtherArmWithoutAsking() {
         val (store, _) = completedFirstArm(legacy = true)
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup()
         try {
-        ask(activity.get(), store.loadActive().getOrThrow()!!)
-        val overlays = field(activity.get(), "overlays") as OverlayState
-        assertNotNull(overlays.current)
-        val timedOut = store.applyWatchControl(WatchWorkoutControl("watch-timeout",
-            WatchWorkoutAction.FINISH_WATCH_SIDE_ONLY, "s", "set", "a"), 121_000).getOrThrow()
-        assertEquals(WatchWorkoutControlStatus.APPLIED, timedOut.ack.status)
-        choose(activity.get()) // The actual sheet callback re-reads the snapshot and explains a stale choice.
-        assertEquals("운동 상태가 변경되었습니다. 현재 상태를 확인해 주세요", ShadowToast.getTextOfLatestToast())
-        assertNull(overlays.current)
-        val latest = store.loadActive().getOrThrow()!!
-        assertEquals(UnilateralStage.WATCH_SIDE_ONLY, latest.plannedSets.single().unilateral!!.stage)
-        assertEquals(WorkoutPhase.RESTING, latest.phase)
-        assertEquals(181_000L, latest.restEndAtMs)
-        } finally { activity.pause().stop().destroy() }
-    }
-
-    @Test fun watchChoiceClosesPhoneSheetOnSnapshotRefresh() {
-        val (store, controller) = completedFirstArm(legacy = true)
-        val activity = Robolectric.buildActivity(MainActivity::class.java).setup()
-        try {
-            ask(activity.get(), store.loadActive().getOrThrow()!!)
-            assertNotNull((field(activity.get(), "overlays") as OverlayState).current)
-            controller.unilateralAction("s", "set", "a", UnilateralAction.START_OTHER_SIDE, 2_000).getOrThrow()
-            MainActivity::class.java.getDeclaredMethod("refreshActiveSession").apply { isAccessible = true }.invoke(activity.get())
+            resolve(activity.get(), store.loadActive().getOrThrow()!!)
             assertNull((field(activity.get(), "overlays") as OverlayState).current)
-            assertEquals(UnilateralStage.OTHER_SIDE_WORKING, store.loadActive().getOrThrow()!!.plannedSets.single().unilateral!!.stage)
-            assertEquals(0L, store.loadActive().getOrThrow()!!.restEndAtMs)
+            val latest = store.loadActive().getOrThrow()!!
+            assertEquals(UnilateralStage.OTHER_SIDE_WORKING, latest.plannedSets.single().unilateral!!.stage)
+            assertEquals(0L, latest.restEndAtMs)
         } finally { activity.pause().stop().destroy() }
     }
 

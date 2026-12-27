@@ -28,8 +28,6 @@
     <string name="watch_check_reps">回数を確認</string>
     <string name="watch_check_set_on_phone">スマホでセットを確認</string>
     <string name="watch_check_wrist_tap_start">手首の向きを確認 · タップ</string>
-    <string name="watch_choose_on_phone">スマホで選択</string>
-    <string name="watch_choose_or_rest_2m">選択してください · 2分後に休憩</string>
     <string name="watch_completed_sets_label">完了セット</string>
     <string name="watch_conflict_edit">直接修正</string>
     <string name="watch_conflict_keep_phone">スマホの%1$s回</string>
@@ -63,7 +61,6 @@
     <string name="watch_no_recent">最近の記録なし</string>
     <string name="watch_notif_channel">WatchCoach ウォッチ運動</string>
     <string name="watch_notif_working">運動中</string>
-    <string name="watch_one_side_done">片側完了</string>
     <string name="watch_ongoing_status">WatchCoach 運動中</string>
     <string name="watch_open_on_phone">スマホで詳細</string>
     <string name="watch_other_hand">反対の手</string>

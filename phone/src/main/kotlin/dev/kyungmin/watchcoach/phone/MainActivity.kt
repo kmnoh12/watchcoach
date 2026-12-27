@@ -1544,60 +1544,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private var otherSideAskedKey: String? = null
-    private var otherSideSheet: Overlay? = null
-
-    private fun dismissOtherSideSheet() {
-        if (otherSideSheet != null && overlays.current === otherSideSheet) overlays.dismiss()
-        otherSideSheet = null
-    }
-
-    /** Legacy AWAITING snapshots only. New completions apply the global preference atomically in SessionStore. */
-    private fun askOtherSide(snapshot: WorkoutSnapshot) {
+    /** A snapshot saved before the one-arm setting existed can still wait for a side: move it on by that setting, without asking. */
+    private fun resolveOtherSide(snapshot: WorkoutSnapshot) {
+        if (snapshot.paused || snapshot.phase != WorkoutPhase.WORKING) return
         val set = snapshot.plannedSets.firstOrNull {
             !it.completed && it.unilateral?.stage == dev.kyungmin.watchcoach.core.UnilateralStage.AWAITING_OTHER_SIDE
-        }
-        if (set == null) { otherSideAskedKey = null; dismissOtherSideSheet(); return }
-        val key = "${snapshot.sessionId}|${set.setId}|${set.attemptId}"
-        if (key == otherSideAskedKey) return
-        otherSideAskedKey = key
-        dismissOtherSideSheet()
-        val sheet = Overlay(true) { dismiss ->
-            val measure = getString(R.string.workout_measure_side, CoreLocalizedLabels.otherSideName(this, set.exerciseId))
-            ChoiceSheet(measure, listOf("start" to measure, "rest" to getString(R.string.notif_break_rest))) { value ->
-                dismiss()
-                chooseOtherSide(snapshot.sessionId, set.setId, set.attemptId, value)
-            }
-        }
-        otherSideSheet = sheet
-        overlays.show(sheet)
-    }
-
-    private fun chooseOtherSide(sessionId: String, setId: String, attemptId: String, value: String) {
-        dismissOtherSideSheet()
-        val latest = sessionStore.loadActive().getOrNull()
-        val set = latest?.takeIf { it.sessionId == sessionId }?.plannedSets?.singleOrNull {
-            it.setId == setId && it.attemptId == attemptId
-        }
-        if (latest == null || set == null || set.completed ||
-            set.unilateral?.stage != dev.kyungmin.watchcoach.core.UnilateralStage.AWAITING_OTHER_SIDE ||
-            latest.paused || latest.phase != WorkoutPhase.WORKING) {
-            Toast.makeText(this, getString(R.string.workout_state_changed), Toast.LENGTH_SHORT).show()
-            refreshActiveSession()
-            return
-        }
-        val action = if (value == "start") dev.kyungmin.watchcoach.core.UnilateralAction.START_OTHER_SIDE
-            else dev.kyungmin.watchcoach.core.UnilateralAction.FINISH_WATCH_SIDE_ONLY
+        } ?: return
+        val action = if (OneArmSetting.isEnabled(this)) dev.kyungmin.watchcoach.core.UnilateralAction.FINISH_WATCH_SIDE_ONLY
+            else dev.kyungmin.watchcoach.core.UnilateralAction.START_OTHER_SIDE
         PhoneSessionController(sessionStore, ::sendWear)
-            .unilateralAction(sessionId, setId, attemptId, action, System.currentTimeMillis())
-            .onSuccess {
-                if (it.ack.status != dev.kyungmin.watchcoach.core.WatchWorkoutControlStatus.APPLIED)
-                    Toast.makeText(this, getString(R.string.workout_state_changed), Toast.LENGTH_SHORT).show()
-            }.onFailure {
-                Log.e(EVENT_TAG, "other side choice failed", it)
-                Toast.makeText(this, getString(R.string.workout_apply_choice_failed_state), Toast.LENGTH_SHORT).show()
-            }
-        refreshActiveSession()
+            .unilateralAction(snapshot.sessionId, set.setId, set.attemptId, action, System.currentTimeMillis())
+            .onSuccess { refreshActiveSession() }
+            .onFailure { Log.e(EVENT_TAG, "legacy other side failed", it) }
     }
 
     private fun refreshActiveSession() {
@@ -1624,7 +1582,7 @@ class MainActivity : ComponentActivity() {
         workout.analyses.clear()
         workout.analyses.putAll(SetAnalysisStore(this).loadForSession(workout.sessionId))
         lastCompletedLiveKey = snapshot.lastCompletedSetKey
-        askOtherSide(snapshot)
+        resolveOtherSide(snapshot)
         if ((snapshot.exerciseIndex >= workout.routine.exercises.size || noSetLeft(snapshot)) &&
             (currentScreen in setOf(Screen.ACTIVE, Screen.REST) || currentScreen == Screen.ROOT && currentTab == RootTab.HOME)) {
             finishWorkout()

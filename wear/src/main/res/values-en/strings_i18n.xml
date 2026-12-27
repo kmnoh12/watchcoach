@@ -28,8 +28,6 @@
     <string name="watch_check_reps">Check reps</string>
     <string name="watch_check_set_on_phone">Check the set on phone</string>
     <string name="watch_check_wrist_tap_start">Check wrist · tap to start</string>
-    <string name="watch_choose_on_phone">Choose on phone</string>
-    <string name="watch_choose_or_rest_2m">Choose · rest starts in 2 min</string>
     <string name="watch_completed_sets_label">Sets done</string>
     <string name="watch_conflict_edit">Edit</string>
     <string name="watch_conflict_keep_phone">Keep phone: %1$s</string>
@@ -63,7 +61,6 @@
     <string name="watch_no_recent">No recent records</string>
     <string name="watch_notif_channel">WatchCoach watch workout</string>
     <string name="watch_notif_working">Working out</string>
-    <string name="watch_one_side_done">One side done</string>
     <string name="watch_ongoing_status">WatchCoach workout active</string>
     <string name="watch_open_on_phone">Details on phone</string>
     <string name="watch_other_hand">Other hand</string>

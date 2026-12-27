@@ -725,10 +725,6 @@
    "text": "Pause · angehalten",
    "srcHash": "37671d29"
   },
-  "watch_one_side_done": {
-   "text": "Eine Seite fertig",
-   "srcHash": "6f405a7d"
-  },
   "watch_other_leg": {
    "text": "Anderes Bein",
    "srcHash": "9b0c0f82"
@@ -736,14 +732,6 @@
   "watch_other_hand": {
    "text": "Andere Hand",
    "srcHash": "607dd4e3"
-  },
-  "watch_choose_or_rest_2m": {
-   "text": "Bitte wählen · Pause in 2 Min.",
-   "srcHash": "f582e799"
-  },
-  "watch_choose_on_phone": {
-   "text": "Am Handy wählen",
-   "srcHash": "5ba5dc0a"
   },
   "watch_rest": {
    "text": "Pause",

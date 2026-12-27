@@ -28,8 +28,6 @@
     <string name="watch_check_reps">횟수 확인</string>
     <string name="watch_check_set_on_phone">폰에서 세트를 확인하세요</string>
     <string name="watch_check_wrist_tap_start">손목 방향 확인 · 눌러서 시작</string>
-    <string name="watch_choose_on_phone">폰에서 선택</string>
-    <string name="watch_choose_or_rest_2m">선택해 주세요 · 2분 후 휴식</string>
     <string name="watch_completed_sets_label">완료 세트</string>
     <string name="watch_conflict_edit">직접 수정</string>
     <string name="watch_conflict_keep_phone">폰 %1$s회 유지</string>
@@ -63,7 +61,6 @@
     <string name="watch_no_recent">최근 기록 없음</string>
     <string name="watch_notif_channel">워치코치 워치 운동</string>
     <string name="watch_notif_working">운동 중</string>
-    <string name="watch_one_side_done">한쪽 완료</string>
     <string name="watch_ongoing_status">워치코치 운동 중</string>
     <string name="watch_open_on_phone">폰에서 자세히 보기</string>
     <string name="watch_other_hand">반대손</string>

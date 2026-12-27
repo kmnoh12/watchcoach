@@ -216,9 +216,9 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
         if (board != WatchBoard.REST && board != WatchBoard.TIMED) return
         val p = if (board == WatchBoard.REST) restMorph else 0f
         val t = setRestProgress
-        val shrink = 1f - .148f * p
+        val shrink = if (board == WatchBoard.REST) 1f else 1f - .148f * p
         listOf(value, valueGhost).forEach {
-            val color = blend(boardColor, WHITE, p)
+            val color = blend(boardColor, if (board == WatchBoard.REST) BOARD_WHITE else WHITE, p)
             it.setTextColor(if (t < 1f) blend(morphFrom, color, t) else color)
             it.scaleX = shrink; it.scaleY = shrink
             if (it.width > 0) { it.pivotX = it.width / 2f; it.pivotY = it.height / 2f }
@@ -363,7 +363,7 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
         }
         if (disconnectedMark) {
             val cx = x + 268f * scale
-            val cy = y + (if (board == WatchBoard.NONE) 54f else 35f) * scale
+            val cy = y + (if (board == WatchBoard.NONE) 54f else if (board == WatchBoard.REST) 47f else 35f) * scale
             val r = 5.5f * scale
             statusPaint.color = ORANGE
             statusPaint.strokeWidth = 2f * scale
@@ -388,6 +388,10 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
         val RED = Color.rgb(229, 72, 59)
         val WHITE = Color.rgb(237, 232, 220)
         val MUTED = Color.rgb(143, 139, 130)
+        /** The rest board's neutral (untinted) button grey, white and muted grey. */
+        val BOARD_BUTTON = Color.rgb(43, 43, 43)
+        val BOARD_WHITE = Color.rgb(242, 242, 242)
+        val BOARD_MUTED = Color.rgb(140, 140, 140)
         val SOFT = Color.rgb(163, 159, 152)
         val CARD = Color.rgb(28, 27, 25)
         val HAIRLINE = Color.rgb(30, 29, 26)

@@ -1084,12 +1084,6 @@
       "context": "Rest paused subtitle",
       "maxChars": 24
     },
-    "watch_one_side_done": {
-      "text": "한쪽 완료",
-      "scope": "wear",
-      "context": "Unilateral first side done",
-      "maxChars": 20
-    },
     "watch_other_leg": {
       "text": "반대쪽 다리",
       "scope": "common",
@@ -1101,18 +1095,6 @@
       "scope": "common",
       "context": "Opposite hand label",
       "maxChars": 20
-    },
-    "watch_choose_or_rest_2m": {
-      "text": "선택해 주세요 · 2분 후 휴식",
-      "scope": "wear",
-      "context": "Unilateral awaiting hint",
-      "maxChars": 40
-    },
-    "watch_choose_on_phone": {
-      "text": "폰에서 선택",
-      "scope": "wear",
-      "context": "Unilateral choose on phone",
-      "maxChars": 24
     },
     "watch_rest": {
       "text": "휴식",

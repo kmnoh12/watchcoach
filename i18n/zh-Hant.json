@@ -724,10 +724,6 @@
    "text": "休息 · 已暫停",
    "srcHash": "37671d29"
   },
-  "watch_one_side_done": {
-   "text": "單側完成",
-   "srcHash": "6f405a7d"
-  },
   "watch_other_leg": {
    "text": "換另一條腿",
    "srcHash": "9b0c0f82"
@@ -735,14 +731,6 @@
   "watch_other_hand": {
    "text": "換另一隻手",
    "srcHash": "607dd4e3"
-  },
-  "watch_choose_or_rest_2m": {
-   "text": "請選擇 · 2分鐘後休息",
-   "srcHash": "f582e799"
-  },
-  "watch_choose_on_phone": {
-   "text": "在手機上選擇",
-   "srcHash": "5ba5dc0a"
   },
   "watch_rest": {
    "text": "休息",

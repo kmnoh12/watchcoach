@@ -60,11 +60,16 @@ class WatchBoardLayoutTest(private val language: String, private val dp: Int, pr
         val tag = "$language $dp $screen"
         val radius = px / 2f
         val ring = radius * (205.5f / 216f)
-        val corner = radius * (20f / 216f)
         for (button in buttons()) {
+            // The ring check is about what is drawn; the touch area may reach further out on a small screen.
+            val unit = px / 432f
+            val drawn = button.drawn
+            val l = button.left + (drawn?.left ?: 0f) * unit; val r = if (drawn == null) button.right.toFloat() else button.left + drawn.right * unit
+            val t = button.top + (drawn?.top ?: 0f) * unit; val b = if (drawn == null) button.bottom.toFloat() else button.top + drawn.bottom * unit
+            val corner = (if (drawn == null) 20f else 28f) * unit
             assertTrue("$tag: a button is ${button.height}px high, under 48dp", button.height >= 96 - 1)
             assertTrue("$tag: a button is ${button.width}px wide, under 48dp", button.width >= 96 - 3)
-            for (x in listOf(button.left + corner, button.right - corner)) for (y in listOf(button.top + corner, button.bottom - corner))
+            for (x in listOf(l + corner, r - corner)) for (y in listOf(t + corner, b - corner))
                 assertTrue("$tag: a button touches the ring", hypot(x - radius, y - radius) + corner <= ring)
         }
         val all = buttons()
@@ -127,14 +132,15 @@ class WatchBoardLayoutTest(private val language: String, private val dp: Int, pr
             for (id in listOf("concentration_curl", "standing_leg_curl")) {
                 for (paired in listOf(true, false)) {
                     state(id, "AWAITING_OTHER_SIDE", paired = paired); assertEquals(WatchBoard.REST, face.board); check("$id awaiting $paired")
-                    assertEquals("same places as the rest", rest.takeLast(2), places())
+                    assertEquals("an old waiting snapshot asks nothing", listOf(face.restSkip), buttons())
                     state(id, "OTHER_SIDE_WORKING", paired = paired); check("$id working $paired")
-                    assertEquals(listOf(rest.last()), places())
+                    assertEquals("skip alone is centred", listOf(face.restSkip), buttons())
+                    assertEquals(px / 2f, face.restSkip.left + face.restSkip.drawn!!.centerX() * px / 432f, 2f)
                     state(id, "OTHER_SIDE_WORKING", paired = paired) { putExtra("setClockRemaining", 42_000L); putExtra("setClockTotal", 60_000L) }
                     check("$id countdown $paired")
                     assertEquals(rest, places())
                     assertEquals("the time stays where the rest has it", time, listOf(face.value.left, face.value.baseline + face.value.top))
-                    assertEquals(WatchWorkoutFace.YELLOW, face.value.currentTextColor)
+                    assertEquals("the other arm is not a rest: aqua", WatchWorkoutFace.SAGE, face.value.currentTextColor)
                     state(id, "OTHER_SIDE_WORKING", paired = paired) { putExtra("holdExercise", true); putExtra("holdElapsedMs", 12_000L) }
                     check("$id hold $paired")
                     assertEquals("no ten-second steps on a stopwatch", rest.takeLast(2), places())

@@ -725,10 +725,6 @@
    "text": "Descanso · pausado",
    "srcHash": "37671d29"
   },
-  "watch_one_side_done": {
-   "text": "Um lado feito",
-   "srcHash": "6f405a7d"
-  },
   "watch_other_leg": {
    "text": "Outra perna",
    "srcHash": "9b0c0f82"
@@ -736,14 +732,6 @@
   "watch_other_hand": {
    "text": "Outra mão",
    "srcHash": "607dd4e3"
-  },
-  "watch_choose_or_rest_2m": {
-   "text": "Escolha · descanso em 2 min",
-   "srcHash": "f582e799"
-  },
-  "watch_choose_on_phone": {
-   "text": "Escolher no celular",
-   "srcHash": "5ba5dc0a"
   },
   "watch_rest": {
    "text": "Descanso",

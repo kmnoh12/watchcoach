@@ -35,50 +35,57 @@ internal fun WatchWorkoutFace.layoutBoard() {
     val side = minOf(width, height).takeIf { it > 0 } ?: minOf(metrics.widthPixels, metrics.heightPixels)
     val grid = BoardGrid(side / metrics.density)
     val small = grid.row > 96
-    val steps = stepDown.visibility == View.VISIBLE
     fun units(view: android.widget.TextView, u: Float) = size(view, u / 2f)
-    units(clock, 24f); place(clock, 116, 20, 316, 50); baseline(clock, 44f)
-    place(chevronUp, 199, 8, 233, 25); place(chevronDown, 199, 400, 233, 417)
-
+    title.setTextColor(WatchWorkoutFace.WHITE)
     val left = 216 - grid.lowerHalf
     val right = 216 + grid.lowerHalf
-    // On a rest-like board pause / complete keeps the left place even when there is nothing to skip.
-    if (restSkip.visibility == View.VISIBLE || board == WatchBoard.REST) {
-        val split = left + if (small) grid.row else 96
-        place(restPause, left, grid.lowerTop, split, grid.lowerBottom)
-        place(restSkip, split + grid.gap, grid.lowerTop, right, grid.lowerBottom)
-    } else place(restPause, maxOf(left, 100), grid.lowerTop, minOf(right, 332), grid.lowerBottom)
+    place(chevronUp, 199, 8, 233, 25); place(chevronDown, 199, 400, 233, 417)
+    val rest = board == WatchBoard.REST
+    listOf(stepDown, stepUp, restPause, restSkip).forEach { it.boardStyle = rest; if (!rest) it.drawn = null }
 
     val numbers = listOf(value, valueGhost)
-    numbers.forEach { it.letterSpacing = -3f / 108f; it.typeface = Typeface.DEFAULT_BOLD }
-    if (board == WatchBoard.REST) {
-        // Text above, −10 / +10 and then pause / skip below.
-        val three = keepSubtitle && steps && hint.visibility == View.VISIBLE && hint.text.isNotEmpty()
-        val tightThree = three && small
-        val line2 = grid.upperTop - if (tightThree) 6f else 10f
-        val line1 = line2 - if (tightThree) 28f else if (three) 34f else 36f
-        val notice = line1 - if (tightThree) 24f else 28f
-        val time = if (three) notice - 22f else line1 - 30f
-        place(stepDown, 40, grid.upperTop, 212, grid.upperBottom)
-        place(stepUp, 220, grid.upperTop, 392, grid.upperBottom)
-        val timeSize = if (tightThree) 44f else if (three) 60f else if (small) 72f else 88f
+    if (rest) {
+        // The name, the coming set and one state word on top, -10 / time / +10, then pause (or done) and skip.
+        units(clock, 26f); place(clock, 116, 30, 316, 64); baseline(clock, 56f)
+        // A button is drawn at its design size; its touch area grows outwards to 48 dp where the screen is small.
+        val touch = kotlin.math.ceil(48f * 432f / (side / metrics.density) - .01f).toInt()
+        fun put(button: RestPill, left: Int, top: Int, right: Int, bottom: Int, growLeft: Boolean, growBothWays: Boolean) {
+            val moreWidth = maxOf(0, touch - (right - left))
+            val moreHeight = maxOf(0, touch - (bottom - top))
+            val l = if (growLeft) left - moreWidth else left
+            val t = if (growBothWays) top - moreHeight / 2 else top
+            place(button, l, t, l + maxOf(right - left, touch), t + maxOf(bottom - top, touch))
+            button.drawn = android.graphics.RectF((left - l).toFloat(), (top - t).toFloat(), (right - l).toFloat(), (bottom - t).toFloat())
+        }
+        put(stepDown, 30, 186, 118, 274, growLeft = true, growBothWays = true)
+        put(stepUp, 314, 186, 402, 274, growLeft = false, growBothWays = true)
+        put(restPause, 105, 297, 187, 379, growLeft = true, growBothWays = false)
+        // Skip alone (the other arm without a timer) sits in the middle.
+        val skipLeft = if (restPause.visibility == View.VISIBLE) 195 else 150
+        put(restSkip, skipLeft, 297, skipLeft + 132, 379, growLeft = false, growBothWays = false)
+
         val word = value.text.firstOrNull()?.isDigit() != true // no timer: the side's name in its place
-        numbers.forEach { units(it, if (word) timeSize * .66f else timeSize); place(it, 56, (time - 70).toInt(), 376, time.toInt() + 20); baseline(it, time) }
-        units(subtitle, if (three) 22f else 26f); subtitleFloor = 20f; place(subtitle, 52, (line1 - 28).toInt(), 380, (line1 + 10).toInt()); baseline(subtitle, line1)
-        units(goal, if (three) 29f else 34f); place(goal, 40, (line2 - 36).toInt(), 392, (line2 + 10).toInt()); baseline(goal, line2)
+        numbers.forEach {
+            it.letterSpacing = 0f; it.typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+            units(it, if (word) 68f else 112f); place(it, 124, 182, 308, 278); baseline(it, 270f)
+        }
+        place(title, 60, 70, 372, 108); baseline(title, 102f); title.setTextColor(WatchWorkoutFace.BOARD_WHITE)
+        units(subtitle, 25f); subtitleFloor = 18f; place(subtitle, 48, 114, 384, 148); baseline(subtitle, 140f)
+        units(goal, 22f); goal.typeface = Typeface.DEFAULT; goal.setTextColor(WatchWorkoutFace.BOARD_MUTED)
+        place(goal, 56, 150, 376, 178); baseline(goal, 172f)
+        // A notice or instruction takes the state word's line.
         if (hint.visibility == View.VISIBLE && hint.text.isNotEmpty()) {
-            // A notice or instruction takes the empty upper row; with −10 / +10 there it takes the first line.
-            units(hint, if (three) 20f else 24f)
-            if (three) {
-                place(hint, 52, (notice - 22).toInt(), 380, (notice + 6).toInt()); baseline(hint, notice)
-            } else if (steps) {
-                subtitle.visibility = View.INVISIBLE
-                place(hint, 52, (line1 - 28).toInt(), 380, (line1 + 10).toInt()); baseline(hint, line1)
-            } else {
-                place(hint, 56, grid.upperTop, 376, grid.upperBottom); baseline(hint, (grid.upperTop + grid.upperBottom) / 2f + 8f)
-            }
+            goal.visibility = View.INVISIBLE
+            units(hint, 21f); place(hint, 56, 150, 376, 178); baseline(hint, 172f)
         }
     } else {
+        units(clock, 24f); place(clock, 116, 20, 316, 50); baseline(clock, 44f)
+        if (restSkip.visibility == View.VISIBLE) {
+            val split = left + if (small) grid.row else 96
+            place(restPause, left, grid.lowerTop, split, grid.lowerBottom)
+            place(restSkip, split + grid.gap, grid.lowerTop, right, grid.lowerBottom)
+        } else place(restPause, maxOf(left, 100), grid.lowerTop, minOf(right, 332), grid.lowerBottom)
+        numbers.forEach { it.letterSpacing = -3f / 108f; it.typeface = Typeface.DEFAULT_BOLD }
         // Exercise and set on top, the number between − and +, the single action below.
         val info = grid.upperTop - 14f
         val line = info - 34f

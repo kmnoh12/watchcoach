@@ -725,10 +725,6 @@
    "text": "Rest · paused",
    "srcHash": "37671d29"
   },
-  "watch_one_side_done": {
-   "text": "One side done",
-   "srcHash": "6f405a7d"
-  },
   "watch_other_leg": {
    "text": "Other leg",
    "srcHash": "9b0c0f82"
@@ -736,14 +732,6 @@
   "watch_other_hand": {
    "text": "Other hand",
    "srcHash": "607dd4e3"
-  },
-  "watch_choose_or_rest_2m": {
-   "text": "Choose · rest starts in 2 min",
-   "srcHash": "f582e799"
-  },
-  "watch_choose_on_phone": {
-   "text": "Choose on phone",
-   "srcHash": "5ba5dc0a"
   },
   "watch_rest": {
    "text": "Rest",

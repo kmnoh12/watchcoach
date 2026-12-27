@@ -48,6 +48,15 @@ internal class RestPill(context: Context, private val skip: Boolean) : View(cont
     var textUnits = 0f
         set(value) { if (field == value) return; field = value; invalidate() }
 
+    /** The rest / other-side board: neutral grey buttons; pause is a bare icon and skip and done are [tint]ed words. */
+    var boardStyle = false
+        set(value) { if (field == value) return; field = value; invalidate() }
+    var tint = WatchWorkoutFace.YELLOW
+        set(value) { if (field == value) return; field = value; invalidate() }
+    /** The drawn shape inside the view, in 432-grid units; the view itself is the (never smaller than 48 dp) touch area. */
+    var drawn: RectF? = null
+        set(value) { if (field == value) return; field = value; invalidate() }
+
     /** True on the round face: sizes and corners then follow the 432 grid of the parent instead of this button. */
     var faceUnits = false
 
@@ -112,7 +121,8 @@ internal class RestPill(context: Context, private val skip: Boolean) : View(cont
     override fun onDraw(canvas: Canvas) {
         val face = parent as? View
         val k = if (faceUnits && face != null && face.width > 0) minOf(face.width, face.height) / 432f else height / 96f
-        val cx = width / 2f; val cy = height / 2f
+        val shape = drawn?.let { RectF(it.left * k, it.top * k, it.right * k, it.bottom * k) } ?: RectF(0f, 0f, width.toFloat(), height.toFloat())
+        val cx = shape.centerX(); val cy = shape.centerY()
         val scale = 1f - .07f * pressed
         // A press multiplies every colour by 0.8 at full strength, like CSS brightness(.8).
         val shade = (255 * (1f - .2f * pressed)).toInt()
@@ -121,6 +131,13 @@ internal class RestPill(context: Context, private val skip: Boolean) : View(cont
         canvas.save()
         canvas.scale(scale, scale, cx, cy)
         val action = caption != null && !skip && !completionStyle && textUnits == 0f
+        if (boardStyle) {
+            fill.color = WatchWorkoutFace.BOARD_BUTTON
+            canvas.drawRoundRect(shape, BOARD_CORNER_UNITS * k, BOARD_CORNER_UNITS * k, fill)
+            drawBoardFace(canvas, k, shape)
+            canvas.restore()
+            return
+        }
         fill.color = if (action) WatchWorkoutFace.YELLOW else if (skip || textUnits > 0f || completionStyle) WatchWorkoutFace.CARD
             else blend(WatchWorkoutFace.CARD, WatchWorkoutFace.YELLOW, resume)
         canvas.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), CORNER_UNITS * k, CORNER_UNITS * k, fill)
@@ -137,6 +154,26 @@ internal class RestPill(context: Context, private val skip: Boolean) : View(cont
             if (fade > 0f) layer(canvas, k, cy, context.getString(R.string.watch_resume), Icon.PLAY, dark, Typeface.DEFAULT_BOLD, 24f, fade, .8f + .2f * fade)
         }
         canvas.restore()
+    }
+
+    private fun drawBoardFace(canvas: Canvas, k: Float, shape: RectF) {
+        val words = shown ?: caption ?: if (skip) context.getString(R.string.watch_skip) else null
+        if (words == null) {
+            val size = 1.5f * k
+            icon.color = WatchWorkoutFace.BOARD_WHITE; icon.strokeWidth = 1.75f
+            canvas.save()
+            canvas.translate(shape.centerX() - 12 * size, shape.centerY() - 12 * size); canvas.scale(size, size)
+            (if (resume >= .5f) Icon.PLAY else Icon.PAUSE).draw(canvas, icon)
+            canvas.restore()
+            return
+        }
+        val tinted = textUnits == 0f && (skip || completionStyle)
+        label.typeface = Typeface.DEFAULT_BOLD; label.color = if (tinted) tint else WatchWorkoutFace.BOARD_WHITE
+        label.textSize = (if (textUnits > 0f) textUnits else 30f) * k
+        val room = shape.width() - 12 * k
+        val wide = label.measureText(words)
+        if (wide > room) label.textSize *= room / wide
+        canvas.drawText(words, shape.centerX() - label.measureText(words) / 2f, shape.centerY() - (label.ascent() + label.descent()) / 2f, label)
     }
 
     /** The icon and the label as one centred group on a line box as high as the text. */
@@ -196,6 +233,7 @@ internal class RestPill(context: Context, private val skip: Boolean) : View(cont
 
     private companion object {
         const val CORNER_UNITS = 20f
+        const val BOARD_CORNER_UNITS = 28f
         const val PRESS_MS = 140L
         /** Below this share of its size a label gives up its icon, or the icon its label. */
         const val MIN_FIT = .72f

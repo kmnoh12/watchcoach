@@ -303,7 +303,6 @@ class MainActivity : Activity() {
         // Creation already queried the owner. Only a return from pause needs another snapshot.
         val returning = !uiVisible
         uiVisible = true
-        sideDecisionVisible = true
         unsubscribeUpdates = otaCoordinator.observe { state ->
             if (uiVisible) {
                 updateStateText?.text = state.message
@@ -320,8 +319,6 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         uiVisible = false
-        sideDecisionVisible = false
-        handler.removeCallbacks(sideDecisionTimeout)
         handler.removeCallbacks(clockTicker)
         handler.removeCallbacks(restUiTicker)
         handler.removeCallbacks(preparationFlashEnd)
@@ -358,7 +355,6 @@ class MainActivity : Activity() {
         handler.removeCallbacks(clockTicker)
         unsubscribeUpdates?.invoke()
         handler.removeCallbacks(restUiTicker)
-        handler.removeCallbacks(sideDecisionTimeout)
         runCatching { unregisterReceiver(runtimeStateReceiver) }
         super.onDestroy()
     }
@@ -367,7 +363,7 @@ class MainActivity : Activity() {
         face = WatchWorkoutFace(this)
         face.action.setOnClickListener { openFinishedWorkout() }
         face.restSkip.onClick = { if (face.setTiming && !timedSetControls()) Unit else if (runtimePhase in setOf(SIDE_PHASE, "OTHER_SIDE_WORKING")) sendSideDecision(dev.kyungmin.watchcoach.core.WatchWorkoutAction.FINISH_WATCH_SIDE_ONLY) else requestWorkoutControl() }
-        face.restPause.onClick = { if (face.setTiming) completeTimedSet() else if (face.board == WatchBoard.MANUAL) finishCurrentSet() else if (runtimePhase == SIDE_PHASE) sendSideDecision(dev.kyungmin.watchcoach.core.WatchWorkoutAction.START_OTHER_SIDE) else toggleRestPause() }
+        face.restPause.onClick = { if (face.setTiming) completeTimedSet() else if (face.board == WatchBoard.MANUAL) finishCurrentSet() else toggleRestPause() }
         listOf(face.stepDown to -1, face.stepUp to 1).forEach { (button, sign) ->
             button.onClick = {
                 button.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
@@ -883,11 +879,11 @@ class MainActivity : Activity() {
         val setTiming = active && !resting && (running || paused || runtimePhase == "OTHER_SIDE_WORKING") &&
             (setClockRemaining >= 0 || holdExercise && holdElapsedMs >= 0)
         face.setTiming = setTiming
-        val otherSideWorking = active && !resting && !paused && runtimePhase == "OTHER_SIDE_WORKING"
-        val awaitingSide = active && !resting && !paused && runtimePhase == SIDE_PHASE
+        // An old AWAITING snapshot looks the same: the phone moves it on by the one-arm setting, nothing is asked.
+        val otherSideWorking = active && !resting && !paused && runtimePhase in setOf(SIDE_PHASE, "OTHER_SIDE_WORKING")
         // A pause hides the phase, so the saved stage says it was the other side that got paused.
         val pausedSide = active && !resting && paused && unilateralStage in setOf(SIDE_PHASE, "OTHER_SIDE_WORKING")
-        val otherStage = awaitingSide || otherSideWorking || pausedSide
+        val otherStage = otherSideWorking || pausedSide
         val manualSet = active && !resting && !setTiming && !otherStage && (manualRequired || sensorLost) &&
             setId.isNotBlank() && attemptId.isNotBlank() && !sessionId.startsWith("calibration-") &&
             runtimePhase != "READY" && runtimePhase != "CAPTURE_RECOVERY_REQUIRED" && !(running && runtimePhase in GET_READY_PHASES)
@@ -901,7 +897,7 @@ class MainActivity : Activity() {
         face.board = board
         face.keepSubtitle = false
         // A paused other side turns white like a paused rest does.
-        face.boardColor = if (pausedSide) WatchWorkoutFace.WHITE else if (board == WatchBoard.REST) WatchWorkoutFace.YELLOW else WatchWorkoutFace.SAGE
+        face.boardColor = if (pausedSide) WatchWorkoutFace.WHITE else if (board == WatchBoard.REST && !otherStage) WatchWorkoutFace.YELLOW else WatchWorkoutFace.SAGE
         face.primary(if (board != WatchBoard.NONE) 2 else if (active) 0 else 1)
         if (running && !resting) workedExerciseId = exerciseId
         face.homeLayout(!active && !complete)
@@ -982,19 +978,6 @@ class MainActivity : Activity() {
                 val left = RestCountdownCalculator.calculate(now, restEnd(now), restSeconds).remainingSeconds
                 face.value.text = String.format("%d:%02d", left / 60, left % 60)
                 face.target.visibility = View.GONE
-                // The first line names what is coming: the set number, or the exercise when it changes.
-                val changed = workedExerciseId != exerciseId
-                val oneArm = dev.kyungmin.watchcoach.core.UnilateralExercises.initial(exerciseId) != null
-                val next = if (changed) exerciseName else getString(R.string.watch_next_set, setIndex + 1) +
-                    if (oneArm) " · ${getString(R.string.watch_side_first)}" else ""
-                // A new exercise's name stays even when paused (the white time and "계속" already say that).
-                face.setSubtitle(if (restPaused && !changed) getString(R.string.watch_rest_paused) else next,
-                    if (changed) WatchWorkoutFace.WHITE else WatchWorkoutFace.MUTED, medium = true)
-                face.keepSubtitle = changed
-                face.goal.text = if (!changed && (restPaused || !paired || updateWaiting()))
-                    "${getString(R.string.watch_next_set, setIndex + 1)} · ${setValues()}" else setValues()
-                face.goal.setTextColor(if (restPaused) WatchWorkoutFace.WHITE else WatchWorkoutFace.YELLOW)
-                face.goal.visibility = View.VISIBLE
                 showSteps(seconds = true, enabled = true)
                 listOf(face.restPause, face.restSkip).forEach {
                     it.visibility = View.VISIBLE; it.isEnabled = restControls; it.alpha = if (restControls) 1f else .4f
@@ -1008,18 +991,9 @@ class MainActivity : Activity() {
             val otherSide = getString(if (legs) R.string.watch_other_leg else R.string.watch_other_hand)
             if (otherStage) {
                 face.target.visibility = View.GONE
-                face.goal.text = setValues(); face.goal.setTextColor(WatchWorkoutFace.YELLOW); face.goal.visibility = View.VISIBLE
                 face.heart.show(0); face.heartRate.visibility = View.GONE; face.bpm.visibility = View.GONE
                 // Without a timer the side's name stands where the time would; the watch never makes one up.
                 face.value.text = otherSide
-            }
-            if (awaitingSide) {
-                // Recovery of legacy AWAITING snapshots only; new sessions follow the phone's global preference.
-                val controls = workoutControls.supportsControls() && setId.isNotBlank() && attemptId.isNotBlank()
-                face.setSubtitle(getString(R.string.watch_one_side_done), WatchWorkoutFace.MUTED, medium = true)
-                face.hint.text = getString(if (controls) R.string.watch_choose_or_rest_2m else R.string.watch_choose_on_phone)
-                face.restPause.caption = otherSide; face.restSkip.caption = getString(R.string.watch_rest)
-                listOf(face.restPause, face.restSkip).forEach { it.visibility = View.VISIBLE; it.isEnabled = controls; it.alpha = if (controls) 1f else .4f }
             }
             if (otherSideWorking) {
                 face.setSubtitle("", WatchWorkoutFace.MUTED)
@@ -1114,7 +1088,6 @@ class MainActivity : Activity() {
             if (homeStore.overview() == null) face.hint.text = getString(R.string.watch_check_on_phone)
             face.heart.show(0)
         }
-        armSideDecision(awaitingSide)
         // One status line under the numbers, most urgent first; every message here used to be its own control.
         val phaseMessage = when (runtimePhase) {
             "CAPTURE_RECOVERY_REQUIRED" -> getString(R.string.watch_capture_recovery)
@@ -1126,8 +1099,23 @@ class MainActivity : Activity() {
         if (active && !resting && phaseMessage.isNotEmpty()) { face.hint.text = phaseMessage; face.hint.alpha = 1f; face.hint.setTextColor(WatchWorkoutFace.ORANGE) }
         else if (active && !paired) { face.hint.text = getString(R.string.watch_disconnected_saved); face.hint.alpha = 1f; face.hint.setTextColor(WatchWorkoutFace.ORANGE) }
         else if (updateWaiting()) { face.hint.text = getString(R.string.watch_continue_update); face.hint.setTextColor(WatchWorkoutFace.SAGE); face.noticeAction = { otaCoordinator.confirmInstall(this) } }
-        // A notice that takes the first line must not take the side's name with it.
-        if (otherStage && setTiming && face.hint.text.isNotEmpty()) face.goal.text = "${face.subtitle.text} · ${face.goal.text}"
+        if (board == WatchBoard.REST && active) {
+            val side = dev.kyungmin.watchcoach.core.UnilateralExercises.isLegExercise(exerciseId)
+            val otherName = getString(if (side) R.string.watch_other_leg else R.string.watch_other_hand)
+            val oneArm = dev.kyungmin.watchcoach.core.UnilateralExercises.initial(exerciseId) != null
+            face.title.visibility = View.VISIBLE
+            face.setSubtitle("${getString(R.string.watch_set_number, setIndex + 1)} · ${setValues()}",
+                WatchWorkoutFace.BOARD_WHITE, dot = if (pausedSide) WatchWorkoutFace.BOARD_WHITE else face.boardColor, medium = true)
+            face.goal.text = when {
+                pausedSide -> "$otherName · ${getString(R.string.watch_paused)}"
+                otherStage -> if (face.value.text.toString() == otherName) "" else otherName
+                restPaused -> getString(R.string.watch_rest_paused)
+                oneArm && workedExerciseId == exerciseId -> "${getString(R.string.watch_rest)} · ${getString(R.string.watch_side_first)}"
+                else -> getString(R.string.watch_rest)
+            }
+            face.goal.visibility = View.VISIBLE
+            listOf(face.restPause, face.restSkip).forEach { it.tint = if (otherStage) WatchWorkoutFace.SAGE else WatchWorkoutFace.YELLOW }
+        }
         if (board != WatchBoard.NONE) face.layoutBoard() // after the notices: they take a board line
         else if (active) face.layoutMetrics() // after the notices: the heart row makes room for them
         face.hint.isClickable = face.noticeAction != null || runtimePhase == "START_DIRECTION_WAITING"
@@ -1180,7 +1168,7 @@ class MainActivity : Activity() {
             auxPage.bind(shownHeart, if (elapsed >= 3600) "%d:%02d:%02d".format(elapsed / 3600, elapsed % 3600 / 60, elapsed % 60) else "%d:%02d".format(elapsed / 60, elapsed % 60), setIndex, clockText)
         }
         if (!active) face.heart.show(0)
-        restRing.timerColor = if (setTiming && !otherStage) WatchWorkoutFace.SAGE else WatchWorkoutFace.YELLOW
+        restRing.timerColor = if (setTiming || otherStage) WatchWorkoutFace.SAGE else WatchWorkoutFace.YELLOW
         if (setTiming && holdExercise) {
             restRing.setTimedProgress((holdTime(now) / 1_000L).toFloat() / holdTargetSeconds.coerceAtLeast(1))
             restRing.visibility = View.VISIBLE
@@ -1325,36 +1313,11 @@ class MainActivity : Activity() {
         shadowText.invalidate()
     }
 
-    private val sideDecisionTimeout = Runnable { sendSideDecision(dev.kyungmin.watchcoach.core.WatchWorkoutAction.FINISH_WATCH_SIDE_ONLY) }
-    private var sideDecisionKey: String? = null
-    private var sideDecisionDeadlineMs = 0L
-    private var sideDecisionVisible = false
-
-    /** Start only when the question is exposed in the foreground, once per attempt. */
-    private fun armSideDecision(waiting: Boolean) {
-        if (!waiting) {
-            handler.removeCallbacks(sideDecisionTimeout); sideDecisionKey = null; sideDecisionDeadlineMs = 0L
-            return
-        }
-        if (!sideDecisionVisible) return
-        val key = "$sessionId|$setId|$attemptId"
-        if (key != sideDecisionKey) {
-            sideDecisionKey = key
-            sideDecisionDeadlineMs = android.os.SystemClock.uptimeMillis() + SIDE_DECISION_MS
-            pager.show(0)
-            buzzOnce()
-        }
-        handler.removeCallbacks(sideDecisionTimeout)
-        if (workoutControls.pending().isEmpty()) handler.postDelayed(sideDecisionTimeout,
-            (sideDecisionDeadlineMs - android.os.SystemClock.uptimeMillis()).coerceAtLeast(0L))
-    }
-
     private fun sendSideDecision(action: dev.kyungmin.watchcoach.core.WatchWorkoutAction) {
         val allowed = runtimePhase == SIDE_PHASE || runtimePhase == "OTHER_SIDE_WORKING" &&
             action == dev.kyungmin.watchcoach.core.WatchWorkoutAction.FINISH_WATCH_SIDE_ONLY
         if (!allowed || workoutControls.pending().isNotEmpty() || !workoutControls.supportsControls() ||
             sessionId.isBlank() || setId.isBlank() || attemptId.isBlank()) return
-        handler.removeCallbacks(sideDecisionTimeout)
         val request = dev.kyungmin.watchcoach.core.WatchWorkoutControl(java.util.UUID.randomUUID().toString(), action, sessionId, setId, attemptId)
         startServiceSafely(Intent(this, WearWorkoutService::class.java).putExtra(WearWorkoutService.EXTRA_COMMAND, "WORKOUT_CONTROL_SUBMIT")
             .putExtra("payload", request.encode()))
@@ -1670,4 +1633,3 @@ private const val REST_BRIGHT_LAST_SECONDS = 5
 private const val SIDE_PHASE = "AWAITING_OTHER_SIDE"
 /** Phases of a started set that is not being counted yet. */
 private val GET_READY_PHASES = setOf("POSITIONING", "PREPARING", "BASELINE", "START_DIRECTION_WAITING")
-private const val SIDE_DECISION_MS = 120_000L

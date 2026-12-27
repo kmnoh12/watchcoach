@@ -210,12 +210,10 @@ class WearScreenSurveyTest(private val variant: String, private val dp: Int, pri
                 putExtra("holdExercise", hold); putExtra("holdElapsedMs", if (hold) 12_000L else -1L); putExtra("holdTargetSeconds", 45)
                 putExtra("setClockRemaining", left); putExtra("setClockTotal", 60_000L)
             }
-        side("side_1_awaiting", phase = "AWAITING_OTHER_SIDE")
         side("side_2_no_timer")
         side("side_3_countdown", left = 42_000L)
         dimmed("side_3_dimmed")
         side("side_4_hold", hold = true)
-        side("side_5_leg_awaiting", id = leg, phase = "AWAITING_OTHER_SIDE")
         side("side_6_leg_no_timer", id = leg)
         side("side_7_leg_countdown_disconnected", id = leg, left = 42_000L, paired = false)
         side("side_8_no_timer_disconnected", paired = false)
