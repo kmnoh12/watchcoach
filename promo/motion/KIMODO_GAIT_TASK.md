@@ -37,3 +37,4 @@
 ## 진행 상황
 - 2026-12-27: 지시서 작성. 아직 시작 전.
 - 2026-12-27 (윈도우, Claude): 걷기·빠른걸음·조깅·달리기 × 평지·오르막 × seed 3 = 24개 생성(`promo/motion/kimodo_gait/generate.py`, 원본 `work/kimodo_gait/raw`), 옆모습 8칸 영상 `work/kimodo_gait/gait_side_8.mp4`(`render_side.py`). 합격 전. 문제: 위팔이 뒤에 치우쳐 앞으로 거의 안 나옴(리타게팅 전 원본부터), 오르막 프롬프트는 골반이 안 올라가고 상체·고개만 숙임, 속도가 프롬프트와 잘 안 맞음. 대안 검토 중: 옆에서 찍은 러닝머신 영상에서 관절 추출, Mixamo.
+- 2026-12-27 밤: 경민이 Kimodo 결과를 폐기. Meta Muse 옆모습 영상 2개에서 관절을 따는 방식으로 전환. 시험판은 브랜치 `cx-gait` 의 `promo/motion/gait/mocap.html`. 위 Kimodo 작업은 경민이 다시 시키기 전에는 하지 않는다.
