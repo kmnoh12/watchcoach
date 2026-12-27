@@ -51,7 +51,7 @@ enum class MotionFamily {
         (this == PULL_RETURN && id in setOf("pull-return-family-v4", "pull-return-family-v6", "pull-return-family-v7", "pull-return-family-v8", "pull-return-family-v9", "pull-return-family-v10")) ||
         (this == MULTI_AXIS_RETURN && id in setOf("multi-axis-return-family-v5", "multi-axis-return-family-v6")) ||
         (this == ARC_RETURN && id == "arc-return-family-v1") ||
-        (this == TRANSLATION_PRESS_RETURN && id in setOf(MachineBenchPressPath.ID, MachineBenchPressPath.V2_ID, MachineBenchPressPath.LEGACY_ID, "translation-press-return-family-v1",
+        (this == TRANSLATION_PRESS_RETURN && id in setOf(MachineBenchPressPath.ID, MachineBenchPressPath.V3_ID, MachineBenchPressPath.V2_ID, MachineBenchPressPath.LEGACY_ID, "translation-press-return-family-v1",
             "translation-press-return-family-v2", "translation-press-return-family-v3", "translation-press-return-family-v4",
             "translation-press-return-family-v5", "translation-press-return-family-v6", "translation-press-return-family-v8", "translation-press-return-family-v9")) ||
         (this == CYCLE_AXIS_RETURN && id in setOf(
@@ -797,7 +797,8 @@ class ProfiledMotionRepDetector(
         if (plank != null || hangReturn != null) return null
         arcCounter?.let { return it.finish()?.asProfiledEvent() }
         excursionCounter?.let { return it.finishOpenReturn() } // null unless a v5 pulldown return was cut off
-        if (press != null || translationCounter != null || verticalCounter != null || rowReturnStopCounter != null || cycleCounter != null || hingeCounter != null || chinCounter != null || gobletCounter != null || excursionCounter != null) return null
+        press?.let { return it.finish() }
+        if (translationCounter != null || verticalCounter != null || rowReturnStopCounter != null || cycleCounter != null || hingeCounter != null || chinCounter != null || gobletCounter != null || excursionCounter != null) return null
         if (poseCounter != null) return null // A partial return never becomes a rep when the set ends.
         if (!legacyLobes) { resetAll(); return null } // Only observed quiet/reversal closes a new-engine lobe.
         if (direction == 0 || lastTimestampNs == 0L) return null

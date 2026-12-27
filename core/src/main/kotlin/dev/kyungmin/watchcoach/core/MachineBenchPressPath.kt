@@ -1,5 +1,8 @@
 package dev.kyungmin.watchcoach.core
 
+import kotlin.math.abs
+import kotlin.math.exp
+
 /**
  * Machine bench presses: the lifter lies on the bench and the handles start at the chest, so a set opens with a
  * press and every rep ends with a lowering. Free, smith and dumbbell benches can start at the top and keep the shared
@@ -29,6 +32,7 @@ package dev.kyungmin.watchcoach.core
  * v2 requires evidence of vertical travel in both halves of the opening pair. It also rejects large
  * wrist turns that can distort that evidence while the lifter is getting set up.
  * v3 (flat only) can recheck the opening vertical travel using the validated fast filter boundaries.
+ * v4 keeps those pairs and waits for the lowering to slow to a stop before announcing them.
  */
 internal class MachineBenchPressPath private constructor(private val algorithmId: String, private val exerciseId: String) {
     companion object {
@@ -36,7 +40,8 @@ internal class MachineBenchPressPath private constructor(private val algorithmId
         val EXERCISES = setOf(FLAT, "incline_machine_bench_press_plate", "decline_machine_bench_press_plate")
         const val LEGACY_ID = "machine-bench-press-v1"
         const val V2_ID = "machine-bench-press-v2"
-        const val ID = "machine-bench-press-v3"
+        const val V3_ID = "machine-bench-press-v3"
+        const val ID = "machine-bench-press-v4"
 
         /** Current detector id of a machine bench; other exercises keep their family's shared id. */
         fun currentAlgorithmId(exerciseId: String, family: MotionFamily): String? =
@@ -59,7 +64,7 @@ internal class MachineBenchPressPath private constructor(private val algorithmId
         private const val V6 = "translation-press-return-family-v6"
     }
 
-    private val usesStreamGravity = algorithmId in setOf(LEGACY_ID, V2_ID, ID)
+    private val usesStreamGravity = algorithmId in setOf(LEGACY_ID, V2_ID, V3_ID, ID)
 
     fun pressDetector(): AdaptivePressDetector = AdaptivePressDetector(
         bench = true,
@@ -69,8 +74,9 @@ internal class MachineBenchPressPath private constructor(private val algorithmId
         // Handles start at the chest, so a set opens with a press and ends after a lowering.
         watchPrime = algorithmId in WATCH_PRIME,
         streamGravity = usesStreamGravity,
-        checkBenchOpeningReturn = algorithmId == V2_ID || algorithmId == ID,
-        recoverBenchOpeningBoundary = algorithmId == ID,
+        checkBenchOpeningReturn = algorithmId in setOf(V2_ID, V3_ID, ID),
+        recoverBenchOpeningBoundary = algorithmId == V3_ID || algorithmId == ID,
+        waitForBenchReturn = algorithmId == ID,
     )
 
     /**
@@ -90,8 +96,8 @@ internal class MachineBenchPressPath private constructor(private val algorithmId
      * so rep 1 alone still buzzed early on 34 of 36 sets (2026-12-23). It now waits what a 2.4 s rep would.
      */
     fun tempoCue(): RepTempoCue? = when {
-        !usesStreamGravity -> null
-        algorithmId in setOf(V2_ID, ID) && exerciseId == FLAT -> RepTempoCue(0.19, firstDelayMs = 450L, maxDelayMs = 500L)
+        !usesStreamGravity || algorithmId == ID -> null
+        algorithmId in setOf(V2_ID, V3_ID) && exerciseId == FLAT -> RepTempoCue(0.19, firstDelayMs = 450L, maxDelayMs = 500L)
         else -> RepTempoCue(0.16)
     }
 }
@@ -142,4 +148,51 @@ internal class RepTempoCue(
         val median = if (sorted.size % 2 == 1) sorted[mid] else (sorted[mid - 1] + sorted[mid]) / 2
         return (periodShare * median / 1_000_000L).toLong().coerceIn(0L, maxDelayMs)
     }
+}
+
+/** A flat bench pair is already counted by the press detector. Follow the current return, including the
+ * first one, instead of estimating its remaining time from the period of earlier presses. */
+internal class MachineBenchReturn {
+    private var bias = 0.0
+    private var velocity = 0.0
+    private var filtered = 0.0
+    private var braking = 0.0
+    private var quietSeconds = 0.0
+    private var pending: ProfiledMotionRepEvent? = null
+
+    fun reset() {
+        bias = 0.0
+        velocity = 0.0
+        filtered = 0.0
+        braking = 0.0
+        quietSeconds = 0.0
+        pending = null
+    }
+
+    fun observe(verticalAcceleration: Double, dt: Double) {
+        // Remove slow offset and leak old velocity so drift from the setup cannot accumulate across a set.
+        bias += (1 - exp(-dt / 3.0)) * (verticalAcceleration - bias)
+        velocity = exp(-dt / 4.0) * velocity + (verticalAcceleration - bias) * dt
+        filtered += (1 - exp(-dt / 0.04)) * (velocity - filtered)
+        // At the last return the hand can stay on the handles. Drift can leave a small
+        // negative velocity even after braking has ended and acceleration has settled.
+        braking += (1 - exp(-dt / 0.06)) * (verticalAcceleration - bias - braking)
+        quietSeconds = if (abs(braking) < 0.45) quietSeconds + dt else 0.0
+    }
+
+    fun release(now: Long, event: ProfiledMotionRepEvent?): ProfiledMotionRepEvent? {
+        val previous = pending
+        if (event != null) pending = event
+        // A second pair must never overwrite an unannounced rep. Bound the wait if the wrist
+        // keeps moving in the same direction or the velocity estimate never crosses zero.
+        if (previous != null && event != null) return previous
+        val rep = pending ?: return null
+        val elapsed = now - rep.endTimestampNs
+        val settled = quietSeconds >= 0.08 && filtered > -0.06 && elapsed >= 400_000_000L
+        val drifted = quietSeconds >= 0.25 && filtered > -0.20 && elapsed >= 600_000_000L
+        if (filtered < 0 && !settled && !drifted && elapsed < 1_100_000_000L) return null
+        return finish()
+    }
+
+    fun finish(): ProfiledMotionRepEvent? = pending.also { pending = null }
 }

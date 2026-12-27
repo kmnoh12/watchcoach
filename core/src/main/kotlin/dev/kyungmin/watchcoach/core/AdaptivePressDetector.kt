@@ -29,6 +29,7 @@ internal class AdaptivePressDetector(
      * then counted every rep half a cycle early, while still pushing.
      */
     private val openingPushX: Int = 0,
+    waitForBenchReturn: Boolean = false,
 ) {
     enum class GravityMode { NONE, QUIET_START, PREPARED }
     enum class OpeningDirection { ANY, UP, DOWN }
@@ -528,7 +529,16 @@ internal class AdaptivePressDetector(
         )
     }
 
+    private val benchReturn = if (waitForBenchReturn) MachineBenchReturn() else null
+
+    fun finish(): ProfiledMotionRepEvent? = benchReturn?.finish()
+
     fun reset() {
+        benchReturn?.reset()
+        resetSignal()
+    }
+
+    private fun resetSignal() {
         rest?.reset(); restSamples = 0; hasGravity = false; opening = gravityMode == GravityMode.QUIET_START
         resetShapes()
         latestQuick = null
@@ -693,6 +703,18 @@ internal class AdaptivePressDetector(
     }
 
     fun add(s: SensorSample): ProfiledMotionRepEvent? {
+        val event = detect(s)
+        if (benchReturn == null) return event
+        // A gap or invalid sample clears the velocity estimate, but the pair was already detected.
+        if (tLast < 0 || !hasGravity || tLast == readyAt) {
+            val pending = benchReturn.finish()
+            benchReturn.reset()
+            return pending
+        }
+        return benchReturn.release(s.timestampNs, event)
+    }
+
+    private fun detect(s: SensorSample): ProfiledMotionRepEvent? {
         val previousQuick = latestQuick
         val rapid = quick?.add(s)
         if (rapid != null) latestQuick = rapid
@@ -736,13 +758,13 @@ internal class AdaptivePressDetector(
                 s.gyroscopeZ.toDouble() * s.gyroscopeZ,
         )
         if (t < 0 || !g.isFinite() || s.sensorAccuracy == 0 || a.any { !it.isFinite() }) {
-            reset()
+            resetSignal()
             return null
         }
         if (gravityMode == GravityMode.PREPARED && t - tLast !in 1..REST_GAP_MS * 1_000_000L) opening = false
         if (t <= tLast) return null
         if (tLast < 0 || t - tLast > 450_000_000L) {
-            reset()
+            resetSignal()
             seed(s)
             // Machine bench: the first counted sample is the hand on the handles at the chest. Carry it with the gyro
             // as gravity and start the travel axis along it, so the first press reads as up whatever the prime held.
@@ -785,6 +807,11 @@ internal class AdaptivePressDetector(
         // turns on the handle moves gravity across the watch axes, which read as a large stroke and swallowed a rep
         // (2026-12-26: 12 counted as 11 and 10 as 9).
         if (hasGravity || openingPushX != 0) advanceBaseline(s, dt)
+        if (hasGravity && benchReturn != null) {
+            // Project before the baseline absorbs this sample's linear acceleration.
+            val size = sqrt(base.sumOf { it * it })
+            if (size > 1e-6) benchReturn.observe(a.indices.sumOf { a[it] * base[it] } / size - GRAVITY, dt)
+        }
         if (hasGravity && gravityMode == GravityMode.PREPARED) constrainToMeasuredTravel(a, b, f)
         for (i in 0..2) {
             val hi = a[i] - fast[i]

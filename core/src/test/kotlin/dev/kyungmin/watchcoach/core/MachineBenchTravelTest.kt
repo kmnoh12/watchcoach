@@ -32,8 +32,8 @@ class MachineBenchTravelTest {
     }
 
     private fun replay(samples: List<SensorSample>, version: Int? = null, prep: Int = 150,
-        exercise: String = "flat_machine_bench_press"): List<Long> {
-        val p = ExerciseTrackingProfiles.resolve(exercise)
+        exercise: String = "flat_machine_bench_press", algorithmId: String? = null): List<Long> {
+        val p = ExerciseTrackingProfiles.resolve(exercise).let { if (algorithmId == null) it else it.copy(id = algorithmId) }
         val d = ProfiledMotionRepDetector(if (version == null) p else TrackingProfileSnapshot.decode(
             TrackingProfileSnapshot.encode(p.copy(id = p.family.sharedAlgorithmId.substringBeforeLast('v') + "v$version"))))
         d.beginCounting(); if (prep > 0) d.prime(samples.take(prep))
@@ -74,8 +74,9 @@ class MachineBenchTravelTest {
         assertEquals(12, current.size)
         // Machine bench v1 averages gravity over the first 0.2 s instead of taking v3's quiet start: same reps, released
         // at most one sample apart.
-        replay(samples, version = 3).also { v3 -> assertEquals(v3.size, current.size)
-            v3.zip(current).forEach { (a, b) -> assertTrue(abs(a - b) <= 20_000_000L, "flat machine bench keeps its quiet start") } }
+        val previous = replay(samples, algorithmId = "machine-bench-press-v3")
+        replay(samples, version = 3).also { v3 -> assertEquals(v3.size, previous.size)
+            v3.zip(previous).forEach { (a, b) -> assertTrue(abs(a - b) <= 20_000_000L, "flat machine bench keeps its quiet start") } }
         replay(samples, prep = 0).also { live -> assertEquals(current.size, live.size)
             live.zip(current).forEach { (a, b) -> assertTrue(abs(a - b) <= 20_000_000L, "a quiet start delivered live also establishes gravity") } }
         current.forEachIndexed { i, emitted ->

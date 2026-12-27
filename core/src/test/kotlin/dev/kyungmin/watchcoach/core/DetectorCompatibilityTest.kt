@@ -34,7 +34,7 @@ class DetectorCompatibilityTest {
     }
 
     @Test fun onlyRegisteredExercisesFallBack() {
-        assertEquals(setOf("push_up", "incline_push_up", "diamond_push_up", "decline_push_up",
+        assertEquals(setOf("flat_machine_bench_press", "push_up", "incline_push_up", "diamond_push_up", "decline_push_up",
             "machine_triceps_extension", "cable_pushdown", "rope_extension",
             "pull_up", "weighted_pull_up", "assisted_pull_up", "chin_up", "assisted_chin_up", "neutral_grip_pull_up",
             "seated_row", "cable_seated_row", "machine_row_plate", "high_row_machine", "one_arm_dumbbell_row",

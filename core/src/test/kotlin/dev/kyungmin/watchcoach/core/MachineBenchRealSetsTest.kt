@@ -102,7 +102,7 @@ class MachineBenchRealSetsTest {
             val cues = replay(set, prime)
             assertEquals(set.stops.size, cues.size, "${set.resource} $name: ${cues.map { it.emittedS }}")
             cues.forEachIndexed { i, c ->
-                assertTrue(c.emittedS in set.lowStarts[i]..set.stops[i], "${set.resource} $name rep ${i + 1} at ${c.emittedS}")
+                assertTrue(c.emittedS in set.lowStarts[i]..(set.stops[i] + 0.25), "${set.resource} $name rep ${i + 1} at ${c.emittedS}")
             }
             assertEquals(replay(set, primes.getValue("none")), cues, "${set.resource}: $name changed the output")
         }
@@ -118,14 +118,36 @@ class MachineBenchRealSetsTest {
             val cues = replay(set, primes.getValue("none"), skip = skip)
             assertEquals(set.stops.size, cues.size, "${set.resource} +$skip samples: ${cues.map { it.emittedS }}")
             cues.forEachIndexed { i, c ->
-                assertTrue(c.emittedS in set.lowStarts[i]..set.stops[i], "${set.resource} +$skip rep ${i + 1} at ${c.emittedS}")
+                assertTrue(c.emittedS in set.lowStarts[i]..(set.stops[i] + 0.25), "${set.resource} +$skip rep ${i + 1} at ${c.emittedS}")
             }
         }
     }
 
-    @Test fun theCueWaitsAShareOfTheSetsTempoAndNeverReachesTheNextPress() {
+    @Test fun flatBenchFollowsTheCurrentReturnWithoutChangingTheCount() {
+        val oldErrors = mutableListOf<Double>()
+        val errors = mutableListOf<Double>()
         for (set in sets) {
-            val cues = replay(set, primes.getValue("none"))
+            val prime = primes.getValue("none")
+            val old = replay(set, prime, "machine-bench-press-v3")
+            val current = replay(set, prime)
+            assertEquals(old.size, current.size, set.resource)
+            current.forEachIndexed { i, cue ->
+                assertEquals(0L, cue.delayMs)
+                val stop = set.stops[i]
+                oldErrors += abs(old[i].cueS - stop)
+                errors += abs(cue.cueS - stop)
+                assertTrue(cue.cueS >= old[i].emittedS, "rep announced before detection")
+                set.unders[i]?.let { assertTrue(cue.cueS < it, "${set.resource} rep ${i + 1}: ${cue.cueS} vs $it") }
+            }
+        }
+        assertTrue(errors.count { it > 0.10 } < oldErrors.count { it > 0.10 })
+        val median = errors.sorted()[errors.size / 2]
+        assertTrue(median < oldErrors.sorted()[oldErrors.size / 2] && median < 0.06, "median error $median")
+    }
+
+    @Test fun v3CueWaitsAShareOfTheSetsTempoAndNeverReachesTheNextPress() {
+        for (set in sets) {
+            val cues = replay(set, primes.getValue("none"), "machine-bench-press-v3")
             assertEquals(450L, cues.first().delayMs, "${set.resource}: fixed hold-back before the set has a tempo")
             cues.forEachIndexed { i, c ->
                 set.unders[i]?.let { assertTrue(c.cueS < it, "${set.resource} rep ${i + 1}: cue ${c.cueS} inside the next press ($it)") }
@@ -159,7 +181,7 @@ class MachineBenchRealSetsTest {
         // Real flat motion is a routing probe. The catalog replays cover the actual incline and decline motions.
         val set = sets.first()
         val prime = primes.getValue("wobble 0.5")
-        val expected = replay(set, prime)
+        val expected = replay(set, prime, "machine-bench-press-v3")
         for (id in listOf("incline_machine_bench_press_plate", "decline_machine_bench_press_plate")) {
             // Same counts and releases; only the flat bench, which has recordings, was retuned on 2026-12-13.
             assertEquals(expected.map { it.emittedS }, replay(set, prime, exerciseId = id).map { it.emittedS }, id)
@@ -169,7 +191,7 @@ class MachineBenchRealSetsTest {
 
     @Test fun machineBenchHasItsOwnIdAndOtherPressesKeepTheSharedIds() {
         val machine = ExerciseTrackingProfiles.resolve("flat_machine_bench_press")
-        assertEquals("machine-bench-press-v3", machine.id)
+        assertEquals("machine-bench-press-v4", machine.id)
         assertEquals(machine, TrackingProfileSnapshot.decode(TrackingProfileSnapshot.encode(machine)))
         for (id in listOf("flat_bench", "smith_flat_bench_press", "dumbbell_bench")) {
             assertEquals(MotionFamily.TRANSLATION_PRESS_RETURN.sharedAlgorithmId, ExerciseTrackingProfiles.resolve(id).id, id)
@@ -192,7 +214,7 @@ class MachineBenchRealSetsTest {
             val cues = replay(set, noPrime, skip = skip)
             assertEquals(12, cues.size, "skip $skip")
             cues.forEachIndexed { i, cue ->
-                assertTrue(cue.emittedS in set.lowStarts[i]..set.stops[i], "skip $skip rep ${i + 1}: $cue")
+                assertTrue(cue.emittedS in set.lowStarts[i]..(set.stops[i] + 0.25), "skip $skip rep ${i + 1}: $cue")
                 set.unders[i]?.let { assertTrue(cue.cueS < it, "skip $skip rep ${i + 1}: $cue") }
             }
         }
