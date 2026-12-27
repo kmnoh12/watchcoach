@@ -48,7 +48,7 @@ enum class MotionFamily {
         (this == FLEXION_EXTENSION && id in setOf("flexion-extension-pose-v4", "flexion-extension-pose-v6", "flexion-extension-pose-v7", "flexion-extension-pose-v8", "flexion-extension-pose-v9")) ||
         (this == PRESS_RETURN && id in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6",
             "press-return-family-v7", "press-return-family-v9", "press-return-family-v10", "press-return-family-v11")) ||
-        (this == PULL_RETURN && id in setOf("pull-return-family-v4", "pull-return-family-v6", "pull-return-family-v7", "pull-return-family-v8", "pull-return-family-v9", "pull-return-family-v10", "pull-return-family-v11")) ||
+        (this == PULL_RETURN && id in setOf("pull-return-family-v4", "pull-return-family-v6", "pull-return-family-v7", "pull-return-family-v8", "pull-return-family-v9", "pull-return-family-v10", "pull-return-family-v11", "pull-return-family-v12")) ||
         (this == MULTI_AXIS_RETURN && id in setOf("multi-axis-return-family-v5", "multi-axis-return-family-v6", "multi-axis-return-family-v7", "multi-axis-return-family-v8")) ||
         (this == ARC_RETURN && id == "arc-return-family-v1") ||
         (this == TRANSLATION_PRESS_RETURN && id in setOf(MachineBenchPressPath.ID, MachineBenchPressPath.V3_ID, MachineBenchPressPath.V2_ID, MachineBenchPressPath.LEGACY_ID, "translation-press-return-family-v1",
@@ -209,9 +209,11 @@ class ProfiledMotionRepDetector(
 
         internal fun currentAlgorithmId(exerciseId: String, family: MotionFamily): String {
             val base = baseAlgorithmId(exerciseId, family)
-            return DetectorCompatibility.gripGuards.firstOrNull {
+            val guarded = DetectorCompatibility.gripGuards.firstOrNull {
                 it.replaces == base && exerciseId in it.exercises
             }?.id ?: base
+            val tilt = DetectorCompatibility.latReturnTilt
+            return if (guarded == tilt.replaces && exerciseId in tilt.exercises) tilt.id else guarded
         }
 
         private fun baseAlgorithmId(exerciseId: String, family: MotionFamily): String = when {
@@ -353,8 +355,10 @@ class ProfiledMotionRepDetector(
         startTimestampNs = real(startTimestampNs), turnaroundTimestampNs = real(turnaroundTimestampNs),
         endTimestampNs = real(endTimestampNs),
     )
+    private val trackReturnTilt = wireId == DetectorCompatibility.latReturnTilt.id && profile.exerciseId in DetectorCompatibility.latReturnTilt.exercises
+    private val guardedId = if (trackReturnTilt) DetectorCompatibility.latReturnTilt.replaces else wireId
     private val gripGuard = DetectorCompatibility.gripGuards.firstOrNull {
-        it.id == wireId && profile.exerciseId in it.exercises
+        it.id == guardedId && profile.exerciseId in it.exercises
     }
     private val algorithmId = gripGuard?.replaces ?: wireId
     // Saved snapshots select the behavior that existed at that revision, including the v4 row guard.
@@ -533,6 +537,7 @@ class ProfiledMotionRepDetector(
         // v7: an end-of-set motion that does not finish back in the set's top-of-rep pose is not counted (2026-12-21).
         requireReturnPose = algorithmId in setOf("pull-return-family-v7", "pull-return-family-v8", "pull-return-family-v10"),
         requireFullPull = algorithmId == "pull-return-family-v10",
+        trackReturnTilt = trackReturnTilt,
         rejectOpeningTwitch = algorithmId in setOf("pull-return-family-v8", "pull-return-family-v9", "pull-return-family-v10"),
     ) else null
     private val cueScheduler = UnifiedCueScheduler(

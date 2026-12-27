@@ -41,7 +41,8 @@ class ExerciseTrackingProfileTest {
         "multi-axis-return-family-v6" to setOf("machine_fly"),
         "press-return-family-v11" to setOf("machine_dip"),
         "press-return-family-v10" to setOf("chest_press", "machine_chest_press_plate"),
-        "pull-return-family-v11" to setOf("one_arm_lat_pull_down", "lat_pull_down", "machine_pulldown_plate"),
+        "pull-return-family-v12" to setOf("lat_pull_down"),
+        "pull-return-family-v11" to setOf("one_arm_lat_pull_down", "machine_pulldown_plate"),
         "translation-press-return-family-v9" to setOf("incline_bench"),
         "vertical-press-return-family-v4" to setOf("machine_shoulder_press_plate"),
         "vertical-press-return-family-v5" to setOf("machine_shoulder_press",
@@ -176,7 +177,7 @@ class ExerciseTrackingProfileTest {
         )
         assertEquals(3, output.result.phoneReanalyzedReps)
         assertEquals(3, output.events.size)
-        assertEquals("pull-return-family-v11", output.result.algorithmVersion)
+        assertEquals("pull-return-family-v12", output.result.algorithmVersion)
         assertEquals(CapabilityTier.B_AUTO_COUNT_LIMITED_METRICS, output.result.capabilityTier)
         assertTrue(output.result.signalQuality != null)
     }

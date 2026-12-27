@@ -26,7 +26,7 @@ class PulldownReturnPoseTest {
     }
 
     @Test fun latPulldownUsesTheReturnPoseVersion() {
-        assertEquals("pull-return-family-v11", ExerciseTrackingProfiles.resolve("lat_pull_down").id.substringBefore('+'))
+        assertEquals("pull-return-family-v12", ExerciseTrackingProfiles.resolve("lat_pull_down").id.substringBefore('+'))
         assertEquals("pull-return-family-v11", ExerciseTrackingProfiles.resolve("one_arm_lat_pull_down").id.substringBefore('+'))
     }
 
@@ -60,6 +60,24 @@ class PulldownReturnPoseTest {
         val stoppedAt = tail.last { it.gyroscopeX != 0f }.timestampNs
         assertTrue(end.timestampNs >= stoppedAt + SetEndGate.TARGET_HIT_WAIT_NS)
         assertEquals(emptyList(), detector.finishAll())
+    }
+
+    @Test fun aFastWristTurnAtReleaseIsVisibleBeforeGravityCatchesUp() {
+        val samples = pulldown(reps = 8, tiltedRep = -1, tiltDeg = 0.0)
+        val previous = "pull-return-family-v11"
+        val end = replay(samples, "lat_pull_down", previous).last().endTimestampNs
+        val release = samples.map { sample ->
+            val elapsed = (sample.timestampNs - end + 140_000_000L) / 1e9
+            if (elapsed < 0.0) return@map sample
+            val angle = 3.0 * elapsed.coerceAtMost(0.25)
+            sample.copy(
+                accelerationY = (sample.accelerationY * cos(angle) + sample.accelerationZ * sin(angle)).toFloat(),
+                accelerationZ = (sample.accelerationZ * cos(angle) - sample.accelerationY * sin(angle)).toFloat(),
+                gyroscopeX = if (elapsed < 0.25) 3f else 0f,
+            )
+        }
+        assertEquals(8, replay(release, "lat_pull_down", previous).size)
+        assertEquals(7, replay(release, "lat_pull_down", null).size)
     }
 
     @Test fun aFullExtraPullStillCounts() {

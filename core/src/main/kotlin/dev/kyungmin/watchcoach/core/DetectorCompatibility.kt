@@ -27,7 +27,10 @@ object DetectorCompatibility {
         Change("grip-dip", "press-return-family-v11", "press-return-family-v9", setOf("machine_dip")),
     )
 
+    internal val latReturnTilt = Change("lat-return-tilt", "pull-return-family-v12", "pull-return-family-v11", setOf("lat_pull_down"))
+
     internal val CHANGES = listOf(
+        latReturnTilt,
         Change("reverse-fly-pause-return", "multi-axis-return-family-v8", "multi-axis-return-family-v7",
             setOf("machine_reverse_fly", "single_arm_cable_reverse_fly")),
     ) + gripGuards + listOf(
@@ -132,7 +135,7 @@ object DetectorCompatibility {
         "translation-press-return-family-v9",
         "vertical-press-return-family-v2", "vertical-press-return-family-v4", "vertical-press-return-family-v5",
         "multi-axis-return-family-v4", "multi-axis-return-family-v6", "multi-axis-return-family-v7",
-        "multi-axis-return-family-v8", "arc-return-family-v2", "forearm-rotation-family-v4", "pull-return-family-v11",
+        "multi-axis-return-family-v8", "arc-return-family-v2", "forearm-rotation-family-v4", "pull-return-family-v11", "pull-return-family-v12",
     ) + listOf(15, 16, 33, 35, 37, 38, 39, 40).map { "cycle-axis-return-family-v$it" }
 
     // The same clock change added a rep on flat bench, lost reps on Smith incline
