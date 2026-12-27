@@ -1221,7 +1221,54 @@ def russian_twist_arms_clear(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def cable_front_raise_away(cx=0., cy=-.54, widen=.08, hand_dx=0., hand_dy=0.):
+    """face away from the low cable tower and straddle the cable cleanly between the legs so the bar/hand clears the post"""
+    def fix(rig, c, acts, P, S, info):
+        pelv0 = joint(rig, S, "pelvis")[0]
+        Rz = np.diag([-1., -1., 1.])
+        t = np.array([cx, cy, 0.]) - Rz @ np.array([pelv0[0], pelv0[1], 0.])
+        P = P @ Rz.T + t
+        S, info = rig.skeleton(P)
+        for s in "lr":
+            f = joint(rig, S, "foot_" + s)
+            out_s = 1. if f[0, 0] > cx else -1.
+            leg_to(rig, S, s, f + np.array([out_s * widen, 0., 0.]))
+        hand_d = np.array([hand_dx, hand_dy, 0.])
+        if hand_dx or hand_dy:
+            place_arm(rig, S, info, "l", wrist=joint(rig, S, "hand_l") + hand_d)
+        named = c.named()
+        of = lambda *names: [i for i, n in named.items() if n.split(".")[0] in names]
+        grip_recs = of("bar", "grip")
+        link_recs = of("handle_stem", "handle_link")
+        grip_objs = [i for i, (o, _, _) in enumerate(c.objs) if o["name"].split(".")[0] in ("bar", "grip")]
+        link_objs = [i for i, (o, _, _) in enumerate(c.objs) if o["name"].split(".")[0] in ("handle_stem", "handle_link")]
+        cables = [i for i in of("cable") if len(c.recs[i]["pos"]) > 1]
+        run0 = ends_over_time(c, cables[0])
+        k = int(np.ptp(run0[:, 1], 0).sum() > np.ptp(run0[:, 0], 0).sum())
+        pulley, eye0 = run0[0, 1 - k], run0[:, k]
+        bar0 = ends_over_time(c, grip_recs[0])
+        G0, ax0 = bar0.mean(1), nrm(bar0[:, 1] - bar0[:, 0])
+        t_h = t + hand_d
+        c.rigid([*grip_recs, *link_recs], [*grip_objs, *link_objs], Rz, t_h)
+        G, ax, eye_rot = G0 @ Rz.T + t_h, ax0 @ Rz.T, eye0 @ Rz.T + t_h
+        flat = lambda v: nrm(v - ax * (v * ax).sum(1)[:, None])
+        old_dir, new_dir = flat(eye_rot - G), flat(pulley - G)
+        turn = np.unwrap(np.arctan2((ax * np.cross(old_dir, new_dir)).sum(1), (old_dir * new_dir).sum(1)))
+        R_turn = rodrigues(ax * turn[:, None])
+        t_turn = G - np.einsum("fij,fj->fi", R_turn, G)
+        c.rigid(link_recs, link_objs, R_turn, t_turn)
+        eye = np.einsum("fij,fj->fi", R_turn, eye_rot) + t_turn
+        for ci in cables:
+            c.hold(ci)
+            c.aim(ci, eye, near=pulley)
+        stack_follows(c, np.linalg.norm(eye - pulley, axis=1))
+        return P, S, info
+    return fix
+
+
 MOTIONS = {
+    "cable_tower~h=low~g=straight~p=up": cable_front_raise_away(cy=-.54, widen=.08),
+    "cable_tower~h=low~g=d~p=up": cable_front_raise_away(cx=.05, cy=-.54, widen=.09, hand_dx=-.06, hand_dy=-.04),
     "pec_deck~m=reverse_single": hand_on_upright_grip,
     "cable_tower~h=low~g=d~p=bayesian": handle_faces_pulley,
     "preacher_machine": shin_brace_low,
