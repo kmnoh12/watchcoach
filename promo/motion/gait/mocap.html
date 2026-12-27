@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>워치코치 · 러닝머신</title>
+  <script type="importmap">
+    {"imports":{"three":"./node_modules/three/build/three.module.js","three/":"./node_modules/three/"}}
+  </script>
+  <style>
+    * { box-sizing: border-box }
+    body { background:#101c24; color:#f1f7f7; font: 15px system-ui; margin:0; font-variant-numeric:tabular-nums }
+    main { max-width:1200px; margin:auto; padding:clamp(16px,4vw,52px); display:grid; grid-template-columns: 1.6fr 1fr; gap:clamp(18px,4vw,56px); align-items:center }
+    section { position:relative }
+    #view { width:100%; aspect-ratio: 1.18; display:block; border-radius:18px }
+    nav { position:absolute; left:16px; top:16px; display:flex; gap:5px }
+    button { color:inherit; background:#243a45; border:0; border-radius:8px; padding:10px 14px; cursor:pointer; font:inherit }
+    button[aria-pressed="true"] { background:#65d9d9; color:#102329 }
+    h1 { font-size:22px; margin:0 0 22px }
+    output { display:flex; justify-content:space-between; font-size:clamp(22px,2.6vw,38px); font-weight:650; color:#6ce5df }
+    small { font-size:15px; font-weight:400; color:#b9cfd3 }
+    #chart { margin:34px 14px 34px 42px; position:relative; height:clamp(170px,25vw,290px); touch-action:none; cursor:crosshair;
+      background:linear-gradient(#6c879337 1px,transparent 1px) 0 0/100% 20%,linear-gradient(90deg,#6c879337 1px,transparent 1px) 0 0/25% 100%,#1a303c; border:1px solid #527380 }
+    #dot { position:absolute; width:18px; height:18px; background:#6ce5df; border:3px solid white; border-radius:50%; transform:translate(-50%,-50%); box-shadow:0 0 0 6px #6ce5df38 }
+    #chart span { position:absolute; color:#a5c0c8; font-size:13px; pointer-events:none }
+    .y { right:calc(100% + 10px); transform:translateY(-50%) }
+    .x { top:calc(100% + 8px); transform:translateX(-50%) }
+    footer { color:#bfced3; display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px }
+    @media(max-width:780px) { main { grid-template-columns:1fr; max-width:580px; padding-top:12px } h1 { display:none } }
+  </style>
+</head>
+<body>
+  <main>
+    <section>
+      <canvas id="view"></canvas>
+      <nav>
+        <button id="side" aria-pressed="true">옆</button>
+        <button id="angled" aria-pressed="false">사선</button>
+        <button id="pause">일시정지</button>
+      </nav>
+    </section>
+    <section>
+      <h1>러닝머신</h1>
+      <output><span><b id="speed"></b> <small>km/h</small></span><span><b id="grade"></b> <small>% 경사</small></span></output>
+      <div id="chart" tabindex="0" role="group" aria-label="가로 속도, 세로 경사. 방향키로 조절">
+        <span class="y" style="top:0">50%</span><span class="y" style="top:50%">25%</span><span class="y" style="top:100%">0%</span>
+        <span class="x" style="left:0">0.3</span><span class="x" style="left:24%">5</span><span class="x" style="left:49%">10</span><span class="x" style="left:75%">15</span><span class="x" style="left:100%">20</span>
+        <div id="dot"></div>
+      </div>
+      <footer><span id="cadence"></span><span id="step"></span><span id="contact"></span></footer>
+    </section>
+  </main>
+  <script type="module" src="./mocap-preview.js"></script>
+</body>
+</html>
