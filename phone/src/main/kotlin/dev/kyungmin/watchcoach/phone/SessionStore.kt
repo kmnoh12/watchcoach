@@ -409,12 +409,46 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
                 return@runCatching if (completionId != null) WatchCompletionOutcome.UnknownSession
                 else WatchCompletionOutcome.Evaluated(SetCompletionResult.Rejected(current, "unknown_session"))
             }
+            completeLeftSet(current, event, countedAtMs, completionId)?.let { return@runCatching WatchCompletionOutcome.Evaluated(it) }
             val result = completeWatchSetLocked(current, event, nowMs, completionId)
             if (completionId != null && result is SetCompletionResult.Rejected && result.reason != "unknown_session") {
                 check(rememberCompletionReceipt(event.sessionId, completionId))
             }
             WatchCompletionOutcome.Evaluated(result)
         }
+    }
+
+    /**
+     * The count of a set the phone left for another exercise while the watch was still sending it. The set gets the
+     * count; where the workout stands does not change.
+     */
+    private fun completeLeftSet(current: WorkoutSnapshot, event: SetCompletionEvent, countedAtMs: Long?, completionId: String?): SetCompletionResult? {
+        if (event.reps !in 1..9_999 || event.setId.isBlank() || event.attemptId.isBlank()) return null
+        val set = current.plannedSets.singleOrNull { it.setId == event.setId && it.exerciseId == event.exerciseId }
+            ?.takeUnless { it.completed || it.attemptId == event.attemptId || it.unilateral != null || SetClock.isHold(it) } ?: return null
+        val leftAt = prefs.getString(KEY_LEFT, "").orEmpty().lineSequence()
+            .firstOrNull { it.startsWith("${current.sessionId},${set.setId},${event.attemptId},") }
+            ?.substringAfterLast(',')?.toLongOrNull() ?: return null
+        if (countedAtMs != null && countedAtMs > leftAt + LEFT_COUNT_SLACK_MS) return null
+        val done = set.copy(completed = true, performedReps = event.reps, repSource = SetRepSource.WATCH,
+            completedActiveMs = WorkoutElapsed.activeMsAt(current, countedAtMs ?: leftAt))
+        val sets = current.plannedSets.map { if (it === set) done else it }
+        val filled = current.copy(plannedSets = sets, performedReps = sets.filter { it.completed }.groupBy { it.exerciseId }
+            .mapValues { (_, values) -> values.sumOf { it.performedReps ?: 0 } })
+        check(commit(filled, completionId)) { "Failed to add the count of the set left behind" }
+        return SetCompletionResult.Duplicate(requireNotNull(read()))
+    }
+
+    /** Remember the attempt an open set had when it was left, so a count still on its way can find the set. */
+    private fun rememberLeftAttempts(edit: android.content.SharedPreferences.Editor, old: WorkoutSnapshot?, snapshot: WorkoutSnapshot) {
+        if (old == null) return
+        val now = System.currentTimeMillis()
+        val left = old.plannedSets.filter { before ->
+            !before.completed && before.setId.isNotBlank() && before.attemptId.isNotBlank() &&
+                snapshot.plannedSets.any { it.setId == before.setId && !it.completed && it.attemptId != before.attemptId }
+        }.map { "${snapshot.sessionId},${it.setId},${it.attemptId},$now" }
+        if (left.isNotEmpty()) edit.putString(KEY_LEFT,
+            (prefs.getString(KEY_LEFT, "").orEmpty().lines().filter { it.isNotBlank() } + left).takeLast(16).joinToString("\n"))
     }
 
     private fun completeWatchSetLocked(current: WorkoutSnapshot, event: SetCompletionEvent, nowMs: Long, completionId: String?): SetCompletionResult {
@@ -758,6 +792,7 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
         if (old == null || clockBase?.size != 2 || clockBase[0] != boot || kotlin.math.abs(offset - clockBase[1]) >= CLOCK_JUMP_MS)
             edit.putString(KEY_CLOCK, "$boot,$offset")
         markEnd(edit, old, snapshot)
+        rememberLeftAttempts(edit, old, snapshot)
         if (completionId != null) edit.putString(KEY_RECEIPTS, receiptList(snapshot.sessionId, completionId))
         if (awayIds.isNotEmpty()) edit.putString(KEY_RECEIPTS, receiptList(snapshot.sessionId, *awayIds.toTypedArray()))
         if (awaySeq != null) edit.putString(KEY_AWAY, "${snapshot.sessionId},$awaySeq")
@@ -868,6 +903,8 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
         private const val KEY_END = "workoutEnd"
         private const val KEY_RECEIPTS = "completionReceipts"
         private const val KEY_AWAY = "watchAwaySeq"
+        private const val KEY_LEFT = "leftAttempts"
+        private const val LEFT_COUNT_SLACK_MS = 5_000L
         private const val KEY_CLOSED_SESSIONS = "closedSessions"
         private const val KEY_MANUAL_REVISIONS = "manualRevisions"
         private const val KEY_MANUAL_RECEIPTS = "manualReceipts"

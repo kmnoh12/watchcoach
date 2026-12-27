@@ -76,8 +76,11 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
 
     fun finish(active: WorkoutSnapshot, title: String, minutes: Int, usePounds: Boolean = false) = synchronized(lock) {
         val snapshot = withFinishedArm(active)
-        if (snapshot.plannedSets.none { it.completed }) return@synchronized
         val key = "session:${snapshot.sessionId}"
+        if (snapshot.plannedSets.none { it.completed }) {
+            keepUnrecorded(snapshot, title, minutes, usePounds)
+            return@synchronized
+        }
         val record = prefs.getString(key, null)?.let(::JSONObject) ?: JSONObject()
             .put("snapshot", WorkoutSnapshotCodec.encode(snapshot))
             .put("title", title).put("minutes", minutes).put("usePounds", usePounds)
@@ -99,6 +102,37 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         project(key, record)
     }
 
+    /**
+     * Nothing was done as far as this phone knows, but the watch's count of the first set may still be on its way.
+     * Only the latest such workout is kept; it becomes a record when a completed set arrives for it.
+     */
+    private fun keepUnrecorded(snapshot: WorkoutSnapshot, title: String, minutes: Int, usePounds: Boolean) {
+        val key = "session:${snapshot.sessionId}"
+        if (prefs.contains(key)) return
+        val record = JSONObject().put("snapshot", WorkoutSnapshotCodec.encode(snapshot))
+            .put("title", title).put("minutes", minutes).put("usePounds", usePounds)
+            .put("epochDay", Instant.ofEpochMilli(snapshot.startedAtMs).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay())
+            .put("projected", false).put("finishedAtMs", nowMs()).put("weightsUnified", true)
+        if (usePounds) {
+            val pounds = WorkoutUnitStore(context).poundExercises(snapshot.sessionId)
+            if (pounds.isNotEmpty()) record.put("poundExercises", JSONArray(pounds.sorted()))
+        }
+        val edit = prefs.edit()
+        prefs.all.keys.filter { it.startsWith(UNRECORDED) }.forEach(edit::remove)
+        check(edit.putString(UNRECORDED + snapshot.sessionId, record.toString()).commit()) { "Failed to keep the unrecorded workout" }
+    }
+
+    /** The finished record, or the empty workout still waiting for its first count. */
+    private fun lateRecord(sessionId: String): JSONObject? =
+        (prefs.getString("session:$sessionId", null) ?: prefs.getString(UNRECORDED + sessionId, null))?.let(::JSONObject)
+
+    private fun saveLate(sessionId: String, record: JSONObject, message: String) {
+        val key = "session:$sessionId"
+        val first = !prefs.contains(key)
+        check(prefs.edit().putString(key, record.toString()).remove(UNRECORDED + sessionId).commit()) { message }
+        if (first) WorkoutTimeStore(context).close(sessionId, record.getLong("finishedAtMs"))
+    }
+
     /** The arm that is done counts, also when the workout ends before the other one. */
     private fun withFinishedArm(active: WorkoutSnapshot): WorkoutSnapshot =
         active.plannedSets.filter { !it.completed && it.unilateral?.holdsRest == true }.fold(active) { snapshot, set ->
@@ -113,7 +147,8 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
     fun applyLateAway(sessionId: String, entries: List<AwayEntry>,
                       apply: (WorkoutSnapshot, AwayEntry) -> WorkoutSnapshot) = synchronized(lock) {
         val key = "session:$sessionId"
-        val record = prefs.getString(key, null)?.let(::JSONObject) ?: return@synchronized
+        val record = lateRecord(sessionId) ?: return@synchronized
+        val unrecorded = !prefs.contains(key)
         val receipts = record.optJSONArray("awayReceipts") ?: JSONArray()
         val seen = (0 until receipts.length()).mapTo(mutableSetOf()) { receipts.getString(it) }
         val receiptCount = receipts.length()
@@ -136,6 +171,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
             } else entry
             current = apply(current, change)
         }
+        if (unrecorded && current.plannedSets.none { it.completed }) return@synchronized
         if (receipts.length() != receiptCount) {
             record.put("awayReceipts", receipts)
             if (current != before) {
@@ -145,7 +181,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
                 }
                 record.put("snapshot", WorkoutSnapshotCodec.encode(confirmed)).put("projected", false).put("weightsUnified", true)
             }
-            check(prefs.edit().putString(key, record.toString()).commit()) { "Failed to save late watch report" }
+            saveLate(sessionId, record, "Failed to save late watch report")
         }
         projectLateRecord(key, record)
     }
@@ -157,7 +193,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
      */
     fun addLateCount(event: SetCompletionEvent, countedAtMs: Long?, editOnly: Boolean = false): Boolean = synchronized(lock) {
         val key = "session:${event.sessionId}"
-        val record = prefs.getString(key, null)?.let(::JSONObject) ?: return@synchronized false
+        val record = lateRecord(event.sessionId) ?: return@synchronized false
         val manual = event.repSource == SetRepSource.MANUAL
         val finishedAt = record.optLong("finishedAtMs", 0L).takeIf { it > 0L }
         if (event.reps !in (if (manual) 0 else 1)..9_999 || event.setId.isBlank() ||
@@ -167,7 +203,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
             ?.takeUnless(SetClock::isHold) ?: return@synchronized false
         if (editOnly && !set.completed) return@synchronized false
         // The original write may have saved the count but failed before updating the summary.
-        projectLateRecord(key, record)
+        if (prefs.contains(key)) projectLateRecord(key, record)
         if (set.completed && set.performedReps == event.reps && set.repSource == event.repSource) return@synchronized true
         if (set.completed && set.performedReps != null && (!manual || set.repSource == SetRepSource.MANUAL)) return@synchronized false
         // A set done before the finish that the phone only hears of now moves the end of the workout to it.
@@ -183,7 +219,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         val confirmed = applyAnalyses(updated, SetAnalysisStore(context).readForSession(event.sessionId, allowLegacyScan = false).rows)
         if (doneActiveMs != null) record.put("minutes", maxOf(record.getInt("minutes"), (doneActiveMs / 60_000L).toInt()))
         record.put("snapshot", WorkoutSnapshotCodec.encode(confirmed)).put("projected", false)
-        check(prefs.edit().putString(key, record.toString()).commit()) { "Failed to save a late count" }
+        saveLate(event.sessionId, record, "Failed to save a late count")
         projectLateRecord(key, record)
         true
     }
@@ -531,6 +567,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         private val lock = Any()
         private const val WEIGHT_CUTOFF = "legacy-weight-cutoff-ms"
         private const val DELETED = "deleted:"
+        private const val UNRECORDED = "unrecorded:"
         private const val DELETE_RAW = "deleted-raw:"
         private const val PROJECTION_DELETED = "deleted-projection:"
         private const val LATE_COUNT_SLACK_MS = 5_000L
