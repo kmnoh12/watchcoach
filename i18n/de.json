@@ -4,6 +4,34 @@
   "version": 1
  },
  "strings": {
+  "store_wearing_unset": {
+   "text": "Trageposition nicht festgelegt",
+   "srcHash": "51ffadb6"
+  },
+  "store_camera_error": {
+   "text": "Kameramessung fehlgeschlagen. Öffne die Kamera erneut.",
+   "srcHash": "e756a4a7"
+  },
+  "store_privacy": {
+   "text": "Datenschutzerklärung",
+   "srcHash": "9fb41de3"
+  },
+  "store_health": {
+   "text": "Messwerte und Gesundheit",
+   "srcHash": "dfd226ce"
+  },
+  "store_licenses": {
+   "text": "Open-Source-Lizenzen",
+   "srcHash": "9273f56e"
+  },
+  "store_health_text": {
+   "text": "WatchCoach ist kein Medizinprodukt und dient weder zur Diagnose noch zur Behandlung, Heilung oder Vorbeugung von Krankheiten. Wiederholungen, Herzfrequenz, Kalorienschätzungen und Trainingsanalysen dienen nur zur Orientierung. Medizinischen Rat erhältst du bei medizinischem Fachpersonal.",
+   "srcHash": "74079a26"
+  },
+  "store_privacy_text": {
+   "text": "WatchCoach zeichnet Trainings ohne Konto auf und analysiert sie. Trainingsdaten werden nicht an einen Server des Entwicklers gesendet.\n\nTraining und Profil\nDas Smartphone speichert Routinen, Datum und Uhrzeit, Gewichte, Wiederholungen, Pausen, Analysen, Einstellungen sowie Geräte- und Trainingskennungen. Freiwillige Angaben zu Größe, Gewicht und Messtag, Alter, Geschlecht, Körperfett, Skelettmuskelmasse, Zielen, Erfahrung, Einschränkungen, Ausstattung und Trageposition dienen der Trainingsplanung und Kalorienschätzung.\n\nVerbindung zur Uhr\nGekoppelte Geräte tauschen Pläne, Einstellungen, Fortschritt und Ergebnisse über die Wear OS-Datenschicht der Google Play-Dienste aus. Die Uhr misst beim Training Bewegungen und mit Erlaubnis die Herzfrequenz. Das Smartphone speichert Sensorrohdaten und Herzfrequenzwerte zum Zählen und Analysieren. Noch nicht übertragene Daten können auf der Uhr bleiben.\n\nKamera und Diagnose\nBeim Zählen mit der Kamera analysiert MediaPipe die Körperhaltung auf dem Gerät. Diese Funktion speichert keine Videos und sendet sie nicht an Google. MediaPipe sendet Nutzungs- und Leistungsdaten an Google, darunter App-Name und Version, Gerätemodell, Sprache, Land, Ländercode des Mobilfunkanbieters und Verarbeitungszeit. Google nutzt sie zur Leistungsmessung, Fehlerbehebung und Verbesserung von MediaPipe. Die App protokolliert Fehler und Beendigungen auf dem Gerät.\n\nSicherung und Teilen\nJe nach Android-Einstellungen können Verlauf und Einstellungen automatisch gesichert oder zwischen Geräten übertragen werden. Herzfrequenzrohdaten, Sensordateien und Geräteprofildateien des Smartphones sind von der automatischen Cloud-Sicherung ausgenommen, können aber direkt übertragen werden. Manuelle ZIP-Sicherungen enthalten Trainings, Herzfrequenz, Profil und Einstellungen. Du wählst den Speicherort, auch in der Cloud. Beim Speichern oder Teilen von Ergebnisbildern und Fotos oder Kopieren von Text können Kopien in der Galerie, der gewählten App oder der Zwischenablage bleiben.\n\nAufbewahrung und Löschung\nLokale Daten bleiben bis zur Löschung oder zum Löschen der App-Daten erhalten. Beim Löschen eines Trainings kannst du auch Sensorrohdaten löschen. Geschützte Dateien können erhalten bleiben. Lösche App-Daten auf jedem Gerät sowie externe Kopien und Sicherungen separat. Google verarbeitet und speichert Messdaten gemäß seiner Datenschutzerklärung.",
+   "srcHash": "a818d570"
+  },
   "app_name": {
    "text": "WatchCoach",
    "srcHash": "338c3bdf"
@@ -2788,8 +2816,8 @@
    "srcHash": "b14679b9"
   },
   "workout_watch8_checking": {
-   "text": "Prüfe Watch8",
-   "srcHash": "4936c11d"
+   "text": "Prüfe Uhr",
+   "srcHash": "cfa3c7da"
   },
   "workout_watch_waiting": {
    "text": "Warte auf Uhrstatus",
@@ -2832,12 +2860,12 @@
    "srcHash": "8f5aa3c6"
   },
   "workout_watch8_ready": {
-   "text": "Watch8 verbunden · startklar",
-   "srcHash": "c6a4e136"
+   "text": "Uhr verbunden · startklar",
+   "srcHash": "4154c39d"
   },
   "workout_watch8_disconnected": {
-   "text": "Watch8 nicht verbunden",
-   "srcHash": "6b37aea1"
+   "text": "Uhr nicht verbunden",
+   "srcHash": "d36fe9aa"
   },
   "workout_watch_check_failed": {
    "text": "Verbindungsprüfung fehlgeschlagen",
@@ -4132,16 +4160,16 @@
    "srcHash": "b0b418d2"
   },
   "workout_watch8_connected": {
-   "text": "Watch8 verbunden",
-   "srcHash": "c1e26741"
+   "text": "Uhr verbunden",
+   "srcHash": "7102a060"
   },
   "workout_watch8_finished_data": {
-   "text": "Watch8-Daten empfangen",
-   "srcHash": "22e8479b"
+   "text": "Uhr-Daten empfangen",
+   "srcHash": "c63607ca"
   },
   "workout_watch8_finished": {
-   "text": "Watch8-Training beendet",
-   "srcHash": "209fa8ce"
+   "text": "Uhr-Training beendet",
+   "srcHash": "3b837632"
   },
   "workout_watch_data_display_error": {
    "text": "Uhrdaten nicht angezeigt · Verlauf bleibt",
@@ -4293,13 +4321,13 @@
    "one": "%1$d Sensordatei gespeichert. ZIP im Chat anhängen."
   },
   "workout_watch_count": {
-   "text": "Watch8 · %1$d Wdh. · %2$s",
-   "srcHash": "58900301",
-   "one": "Watch8 · %1$d Wdh. · %2$s"
+   "text": "Uhr · %1$d Wdh. · %2$s",
+   "srcHash": "a272f219",
+   "one": "Uhr · %1$d Wdh. · %2$s"
   },
   "workout_watch_heart": {
-   "text": "Watch8 verbunden · %1$s",
-   "srcHash": "f3e3586f"
+   "text": "Uhr verbunden · %1$s",
+   "srcHash": "0dfe7706"
   },
   "routine_running_detail": {
    "text": "%1$s · %2$d/%3$d Sätze",

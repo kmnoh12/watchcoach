@@ -458,23 +458,24 @@ internal class WorkoutSheetCoordinator(
     /** Three-dot menu of a finished record in the records list. */
     fun showRecordMenu(record: WorkoutRecord, afterChange: () -> Unit) {
         showSheet { dismiss ->
+            val items = buildList {
+                add(RecordMenuItem(context.getString(R.string.record_start)))
+                add(RecordMenuItem(context.getString(R.string.record_make_routine)))
+                add(RecordMenuItem(context.getString(R.string.record_edit)))
+                if (!BuildConfig.STORE_BUILD) add(RecordMenuItem(context.getString(R.string.record_export_sensors)))
+                add(RecordMenuItem(context.getString(R.string.record_delete), destructive = true))
+            }
             RecordMenuSheet(
                 "${DisplayLabels.title(context, record.title)} · ${record.date.replace("-", ".")}",
-                listOf(
-                    RecordMenuItem(context.getString(R.string.record_start)),
-                    RecordMenuItem(context.getString(R.string.record_make_routine)),
-                    RecordMenuItem(context.getString(R.string.record_edit)),
-                    RecordMenuItem(context.getString(R.string.record_export_sensors)),
-                    RecordMenuItem(context.getString(R.string.record_delete), destructive = true),
-                ),
+                items,
             ) { index ->
                 dismiss()
                 when (index) {
                     0 -> host.startWorkoutFromRecord(record)
                     1 -> host.createRoutineFromRecord(record)
                     2 -> showRecordEditor(record, afterChange)
-                    3 -> host.exportSessionSensorLogs(host.recordEvidence(record)?.snapshot?.sessionId, record.title)
-                    else -> host.confirmDeleteRecord(record, afterChange)
+                    items.lastIndex -> host.confirmDeleteRecord(record, afterChange)
+                    else -> host.exportSessionSensorLogs(host.recordEvidence(record)?.snapshot?.sessionId, record.title)
                 }
             }
         }
@@ -484,10 +485,10 @@ internal class WorkoutSheetCoordinator(
         showSheet { dismiss ->
             RecordMenuSheet(
                 title,
-                listOf(
-                    RecordMenuItem(context.getString(R.string.record_edit_action)),
-                    RecordMenuItem(context.getString(R.string.record_export_sensors)),
-                ),
+                buildList {
+                    add(RecordMenuItem(context.getString(R.string.record_edit_action)))
+                    if (!BuildConfig.STORE_BUILD) add(RecordMenuItem(context.getString(R.string.record_export_sensors)))
+                },
             ) { index ->
                 dismiss()
                 if (index == 1) onExportSensors() else onEdit()

@@ -820,6 +820,13 @@
     <string name="stats_week_compare">"先週比（%1$sまで）  %2$s"</string>
     <string name="stats_week_volume">今週のボリューム</string>
     <string name="stats_workouts">運動</string>
+    <string name="store_camera_error">カメラで計測できませんでした。カメラを開き直してください。</string>
+    <string name="store_health">計測と健康情報</string>
+    <string name="store_health_text">WatchCoachは医療機器ではなく、疾患の診断、治療、治癒、予防を行いません。回数、心拍数、消費カロリー、運動分析は参考情報です。医療に関する判断は医療専門家に相談してください。</string>
+    <string name="store_licenses">オープンソースライセンス</string>
+    <string name="store_privacy">プライバシーポリシー</string>
+    <string name="store_privacy_text">WatchCoachはアカウントなしで運動を記録・分析します。運動記録を開発者のサーバーに送信しません。\n\n運動とプロフィール\nスマートフォンにルーティン、日時、重量、回数、休憩、分析結果、設定、端末と運動の識別子を保存します。任意の身長、体重と測定日、年齢、性別、体脂肪率、骨格筋量、目標、経験、制約、器具、ウォッチの装着情報は運動設定や消費カロリーの推定に使います。\n\nウォッチとの接続\nGoogle Play開発者サービスのWear OSデータレイヤを使い、ペアリングした端末間で計画、設定、進行状況、結果を交換します。運動中にウォッチが動きと許可された心拍数を測ります。スマートフォンは回数の計測と分析のためにセンサーの生データと心拍記録を保存します。送信待ちのデータはウォッチにも残ることがあります。\n\nカメラと診断\nカメラで回数を数える際、MediaPipeは端末内で姿勢を分析します。この機能は動画を保存せず、Googleにも送信しません。MediaPipeは使用状況と性能の統計（アプリ名・バージョン、端末モデル、言語、国、通信事業者の国コード、処理時間など）をGoogleに送信します。Googleは性能測定、問題解決と改善に利用します。アプリはエラーと終了情報を端末に記録します。\n\nバックアップと共有\nAndroidの設定により、運動記録や設定が自動バックアップまたは端末間で移行されることがあります。スマートフォンの心拍の生データ、センサーファイル、端末プロフィールはクラウドへの自動バックアップ対象外ですが、直接移行には含まれる場合があります。手動のZIPには運動記録、心拍数、プロフィール、設定が含まれ、クラウドを含む保存先を選べます。結果画像や写真の保存・共有、テキストのコピーにより、ギャラリー、選択したアプリ、クリップボードにコピーが残る場合があります。\n\n保存と削除\n端末の記録は削除またはアプリデータの消去まで保持されます。運動の削除時にセンサーの生データも削除できます。保護されたファイルは残る場合があります。各端末のアプリデータと外部のコピーやバックアップは別々に削除してください。統計の保存と処理にはGoogleのプライバシーポリシーが適用されます。</string>
+    <string name="store_wearing_unset">装着情報は未設定です</string>
     <string name="summary_approx_kcal">約%1$d kcal</string>
     <string name="summary_by_exercise">種目別記録</string>
     <string name="summary_est_kcal">推定活動消費カロリー · %1$s</string>
@@ -986,21 +993,21 @@
     <string name="workout_unit_kg">キログラムに変更</string>
     <string name="workout_unit_lb">ポンドに変更</string>
     <string name="workout_volume_prefix">"ボリューム "</string>
-    <string name="workout_watch8_checking">Watch8 接続確認中</string>
-    <string name="workout_watch8_connected">Watch8 接続済み</string>
-    <string name="workout_watch8_disconnected">Watch8 未接続</string>
-    <string name="workout_watch8_finished">Watch8の運動終了</string>
-    <string name="workout_watch8_finished_data">Watch8の運動データ受信完了</string>
-    <string name="workout_watch8_ready">Watch8 接続済み · 開始可能</string>
+    <string name="workout_watch8_checking">ウォッチ 接続確認中</string>
+    <string name="workout_watch8_connected">ウォッチ 接続済み</string>
+    <string name="workout_watch8_disconnected">ウォッチ 未接続</string>
+    <string name="workout_watch8_finished">ウォッチの運動終了</string>
+    <string name="workout_watch8_finished_data">ウォッチの運動データ受信完了</string>
+    <string name="workout_watch8_ready">ウォッチ 接続済み · 開始可能</string>
     <string name="workout_watch_app_ready">ウォッチ準備完了 · 開始</string>
     <string name="workout_watch_check_failed">接続確認に失敗</string>
     <string name="workout_watch_checking">ウォッチ接続を確認中</string>
     <string name="workout_watch_connected">ウォッチ接続済み</string>
     <string name="workout_watch_connecting">ウォッチ接続中</string>
-    <string name="workout_watch_count">Watch8 接続 · %1$d回 · %2$s</string>
+    <string name="workout_watch_count">ウォッチ 接続 · %1$d回 · %2$s</string>
     <string name="workout_watch_data_display_error">ウォッチ表示エラー · 記録は保持されます</string>
     <string name="workout_watch_disconnected_auto">ウォッチ未接続 · 接続後に自動送信</string>
-    <string name="workout_watch_heart">Watch8 接続 · %1$s</string>
+    <string name="workout_watch_heart">ウォッチ 接続 · %1$s</string>
     <string name="workout_watch_resyncing">ウォッチと再同期中</string>
     <string name="workout_watch_waiting">ウォッチの状態を受信待ち</string>
     <string name="workout_wearing_load_failed">装着設定を読み込めません。プロフィールを確認してください。</string>
@@ -1154,6 +1161,6 @@
         <item quantity="other">完了した%1$dセットを記録として保存できます。</item>
     </plurals>
     <plurals name="workout_watch_count">
-        <item quantity="other">Watch8 接続 · %1$d回 · %2$s</item>
+        <item quantity="other">ウォッチ 接続 · %1$d回 · %2$s</item>
     </plurals>
 </resources>

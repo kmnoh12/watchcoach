@@ -2,6 +2,10 @@ package dev.kyungmin.watchcoach.phone.ui
 
 import dev.kyungmin.watchcoach.phone.summary
 import dev.kyungmin.watchcoach.phone.day
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.Role
+import dev.kyungmin.watchcoach.phone.BuildConfig
 import dev.kyungmin.watchcoach.phone.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
@@ -96,6 +100,7 @@ private fun TabPage(
     rightAction: (() -> Unit)? = null,
     scroll: ScrollState = rememberScrollState(),
     panes: Boolean = false,
+    back: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     Column(
@@ -108,6 +113,11 @@ private fun TabPage(
     ) {
         // In two columns the title and the month belong to the left column.
         Row(Modifier.fillMaxWidth(if (panes) 0.49f else 1f).heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (back != null) {
+                Box(Modifier.size(48.dp).tapClickable(onClick = back), contentAlignment = Alignment.Center) {
+                    KIcon(KIcon.Back, KColors.White, size = 26.dp, contentDescription = stringResource(R.string.cd_back))
+                }
+            }
             Text(title, color = KColors.White, fontSize = 32.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             if (right.isNotEmpty()) Text(right, color = KColors.Muted, fontSize = 14.sp)
             if (rightIcon != null) {
@@ -738,12 +748,30 @@ fun MenuScreen(version: String, actions: MenuActions, notice: OtaNotice? = null,
         val unsubscribe = actions.observeUpdate?.invoke { state = it }
         onDispose { unsubscribe?.invoke() }
     }
+    var document by rememberSaveable { mutableStateOf<Int?>(null) }
+    if (BuildConfig.STORE_BUILD && document != null) {
+        val close = { document = null }
+        BackHandler(onBack = close)
+        StoreDocument(document!!, close)
+        return
+    }
     TabPage(stringResource(R.string.menu_title), "", KIcon.Settings, actions.openSettings) {
         Spacer(Modifier.height(20.dp))
         UpdatedBanner(notice, onNoticeShown)
-        MenuTipBox()
+        if (!BuildConfig.STORE_BUILD) MenuTipBox()
         Spacer(Modifier.height(28.dp))
         SectionCard(stringResource(R.string.menu_app), listOf(stringResource(R.string.menu_version) to version))
+        if (BuildConfig.STORE_BUILD) {
+            Spacer(Modifier.height(24.dp))
+            for (title in listOf(R.string.store_privacy, R.string.store_health, R.string.store_licenses)) {
+                HairlineRule()
+                Text(
+                    stringResource(title), color = KColors.White, fontSize = 16.sp,
+                    modifier = Modifier.fillMaxWidth().tapClickable(role = Role.Button) { document = title }
+                        .padding(vertical = 16.dp),
+                )
+            }
+        }
         // A store build has no self-update, so no card (the store updates the app).
         if (OtaBuild.SELF_UPDATE) {
             Spacer(Modifier.height(28.dp))
@@ -765,6 +793,22 @@ fun MenuScreen(version: String, actions: MenuActions, notice: OtaNotice? = null,
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun StoreDocument(title: Int, close: () -> Unit) {
+    val resources = LocalContext.current.resources
+    val body = when (title) {
+        R.string.store_privacy -> stringResource(R.string.store_privacy_text)
+        R.string.store_health -> stringResource(R.string.store_health_text)
+        else -> remember(resources) {
+            resources.openRawResource(R.raw.store_licenses).bufferedReader().use { it.readText() }
+        }
+    }
+    TabPage(stringResource(title), "", back = close) {
+        Spacer(Modifier.height(20.dp))
+        Text(body, color = KColors.Soft, fontSize = 16.sp, lineHeight = 25.sp)
     }
 }
 

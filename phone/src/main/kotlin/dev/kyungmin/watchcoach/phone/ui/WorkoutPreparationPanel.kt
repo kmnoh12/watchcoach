@@ -10,6 +10,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.kyungmin.watchcoach.phone.BuildConfig
 import dev.kyungmin.watchcoach.phone.R
 import dev.kyungmin.watchcoach.phone.WorkoutWearingSelection
 
@@ -21,7 +22,7 @@ internal fun WorkoutPreparationPanel(wearing: WorkoutWearingSelection?,
         Text(connection, color = KColors.Soft, fontSize = 14.sp)
         val summary = when {
             wearingReadFailed -> stringResource(R.string.prep_read_failed)
-            wearing == null -> stringResource(R.string.prep_wearing_unset)
+            wearing == null -> stringResource(if (BuildConfig.STORE_BUILD) R.string.store_wearing_unset else R.string.prep_wearing_unset)
             else -> "${stringResource(if (wearing.side == "LEFT") R.string.wearing_left else R.string.wearing_right)} · ${stringResource(if (wearing.placement == "OUTSIDE") R.string.wearing_outside else R.string.wearing_inside)}"
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

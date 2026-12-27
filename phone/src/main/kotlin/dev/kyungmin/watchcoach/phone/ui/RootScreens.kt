@@ -81,6 +81,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import dev.kyungmin.watchcoach.phone.HomeWeeks
 import dev.kyungmin.watchcoach.phone.LocaleFormat
+import dev.kyungmin.watchcoach.phone.BuildConfig
 import dev.kyungmin.watchcoach.phone.R
 import dev.kyungmin.watchcoach.phone.WorkoutRoutine
 import dev.kyungmin.watchcoach.phone.muscleSummary
@@ -103,14 +104,15 @@ import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
-/** Tab order matches MainActivity.RootTab. */
-private val NavItems = listOf(
-    KIcon.Home to R.string.tab_home,
-    KIcon.Records to R.string.tab_records,
-    KIcon.Stats to R.string.tab_stats,
-    KIcon.Calibrate to R.string.tab_calibrate,
-    KIcon.Menu to R.string.tab_menu,
-)
+internal enum class RootTab(val icon: KIcon, val title: Int) {
+    HOME(KIcon.Home, R.string.tab_home),
+    RECORDS(KIcon.Records, R.string.tab_records),
+    STATS(KIcon.Stats, R.string.tab_stats),
+    CALIBRATION(KIcon.Calibrate, R.string.tab_calibrate),
+    MENU(KIcon.Menu, R.string.tab_menu),
+}
+
+internal val visibleTabs = RootTab.entries.filterNot { BuildConfig.STORE_BUILD && it == RootTab.CALIBRATION }
 
 /** False on the first frame, true right after: lets values animate in when a screen opens. */
 @Composable
@@ -260,7 +262,7 @@ fun FloatingTabBar(selected: Int, visible: Boolean, onSelect: (Int) -> Unit) {
 
 @Composable
 private fun TabBarBody(selected: Int, onSelect: (Int) -> Unit) {
-    val count = NavItems.size
+    val count = visibleTabs.size
     val density = LocalDensity.current
     var preview by remember { mutableStateOf<Int?>(null) }
     val target = preview ?: selected
@@ -269,7 +271,7 @@ private fun TabBarBody(selected: Int, onSelect: (Int) -> Unit) {
     // Pressing the already selected button squashes it a little and it springs back.
     val pressScale by animateFloatAsState(if (preview != null && preview == selected) 0.94f else 1f, Motion.pressSquash(), label = "pillPress")
     // Each icon dips a little from its current size and comes back once when its tab is picked (no sudden shrink).
-    val pops = remember { List(NavItems.size) { androidx.compose.animation.core.Animatable(1f) } }
+    val pops = remember { List(visibleTabs.size) { androidx.compose.animation.core.Animatable(1f) } }
     var lastTarget by remember { mutableIntStateOf(target) }
     LaunchedEffect(target) {
         if (target != lastTarget) {
@@ -290,7 +292,7 @@ private fun TabBarBody(selected: Int, onSelect: (Int) -> Unit) {
             .padding(4.dp),
     ) {
         val measurer = rememberTextMeasurer()
-        val labels = NavItems.map { stringResource(it.second) }
+        val labels = visibleTabs.map { stringResource(it.title) }
         val longestLabel = labels.maxOf { measurer.measure(it, TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold)).size.width }
         BoxWithConstraints(Modifier.fillMaxWidth().height(48.dp)) {
             val innerPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
@@ -303,7 +305,7 @@ private fun TabBarBody(selected: Int, onSelect: (Int) -> Unit) {
             val unit = ((innerPx - thumbWidth) / (count - 1)).coerceAtLeast(1f)
             val expansion = (thumbWidth / unit - 1f).coerceAtLeast(0f)
             // Animate only endpoint widths; skipped tabs never expand.
-            val weights = NavItems.indices.map { index ->
+            val weights = visibleTabs.indices.map { index ->
                 val weight by animateFloatAsState(
                     if (index == target) 1f + expansion else 1f, Motion.labelOpen(), label = "tabWeight$index",
                 )
@@ -326,7 +328,9 @@ private fun TabBarBody(selected: Int, onSelect: (Int) -> Unit) {
                     .clip(KShape.Control).then(if (KTheme.palette.isDark) Modifier.background(Brush.linearGradient(listOf(KColors.NavPillTop, KColors.NavPillBottom))) else Modifier.background(KColors.NavPillTop)),
             )
             Row(Modifier.fillMaxSize()) {
-                NavItems.forEachIndexed { index, (icon, titleRes) ->
+                visibleTabs.forEachIndexed { index, tab ->
+                    val icon = tab.icon
+                    val titleRes = tab.title
                     val title = stringResource(titleRes)
                     val titleWidth = measurer.measure(title, TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold)).size.width
                     val labelScale = minOf(1f, (thumbWidth - with(density) { 36.dp.toPx() }) / titleWidth.coerceAtLeast(1))
@@ -369,7 +373,7 @@ private fun TabBarBody(selected: Int, onSelect: (Int) -> Unit) {
                     .slidingSelection(
                         selected = selected,
                         indexAt = { x ->
-                            NavItems.indices.firstOrNull { x < start(it) + weight(it) * unit } ?: count - 1
+                            visibleTabs.indices.firstOrNull { x < start(it) + weight(it) * unit } ?: count - 1
                         },
                         preview = { preview = it },
                         onSelect = onSelect,

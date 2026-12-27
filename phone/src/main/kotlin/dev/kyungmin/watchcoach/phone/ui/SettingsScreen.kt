@@ -1,6 +1,7 @@
 package dev.kyungmin.watchcoach.phone.ui
 
 import androidx.compose.ui.res.stringResource
+import dev.kyungmin.watchcoach.phone.BuildConfig
 import dev.kyungmin.watchcoach.phone.R
 import dev.kyungmin.watchcoach.phone.ThemeChoice
 import androidx.compose.animation.core.animateFloatAsState
@@ -102,8 +103,10 @@ internal fun SettingsScreen(
             ProgressionSection(progression, onProgressionChange)
             Spacer(Modifier.height(16.dp))
             DefaultRestSection(restSeconds, onRestClick)
-            Spacer(Modifier.height(16.dp))
-            PersonalizationSection(personalization, onPersonalizationChange)
+            if (!BuildConfig.STORE_BUILD) {
+                Spacer(Modifier.height(16.dp))
+                PersonalizationSection(personalization, onPersonalizationChange)
+            }
             Spacer(Modifier.height(16.dp))
             OneArmSection(oneArmOnly, onOneArmOnlyChange)
             Spacer(Modifier.height(16.dp))
@@ -121,16 +124,18 @@ internal fun SettingsScreen(
             OutlinedButton(onClick = tapAction(actions.backupImport), modifier = Modifier.fillMaxWidth().height(50.dp), shape = KShape.Control) {
                 Text(stringResource(R.string.backup_import), color = KColors.White)
             }
-            Spacer(Modifier.height(24.dp))
-            OutlinedButton(onClick = tapAction(actions.diagnostics), modifier = Modifier.fillMaxWidth().height(50.dp), shape = KShape.Control) {
-                Text(stringResource(R.string.settings_error_export), color = KColors.White)
+            if (!BuildConfig.STORE_BUILD) {
+                Spacer(Modifier.height(24.dp))
+                OutlinedButton(onClick = tapAction(actions.diagnostics), modifier = Modifier.fillMaxWidth().height(50.dp), shape = KShape.Control) {
+                    Text(stringResource(R.string.settings_error_export), color = KColors.White)
+                }
+                Text(stringResource(R.string.settings_error_export_note), color = KColors.Muted, fontSize = 13.sp)
+                Spacer(Modifier.height(24.dp))
+                OutlinedButton(onClick = tapAction(actions.sensorLogs), modifier = Modifier.fillMaxWidth().height(50.dp), shape = KShape.Control) {
+                    Text(stringResource(R.string.settings_sensor_export), color = KColors.White)
+                }
+                Text(stringResource(R.string.settings_sensor_export_note), color = KColors.Muted, fontSize = 13.sp)
             }
-            Text(stringResource(R.string.settings_error_export_note), color = KColors.Muted, fontSize = 13.sp)
-            Spacer(Modifier.height(24.dp))
-            OutlinedButton(onClick = tapAction(actions.sensorLogs), modifier = Modifier.fillMaxWidth().height(50.dp), shape = KShape.Control) {
-                Text(stringResource(R.string.settings_sensor_export), color = KColors.White)
-            }
-            Text(stringResource(R.string.settings_sensor_export_note), color = KColors.Muted, fontSize = 13.sp)
         }
     }
 }

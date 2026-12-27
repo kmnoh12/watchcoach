@@ -4,6 +4,34 @@
   "version": 1
  },
  "strings": {
+  "store_wearing_unset": {
+   "text": "尚未設定佩戴資訊",
+   "srcHash": "51ffadb6"
+  },
+  "store_camera_error": {
+   "text": "相機計數失敗。請重新開啟相機。",
+   "srcHash": "e756a4a7"
+  },
+  "store_privacy": {
+   "text": "隱私權政策",
+   "srcHash": "9fb41de3"
+  },
+  "store_health": {
+   "text": "測量與健康資訊",
+   "srcHash": "dfd226ce"
+  },
+  "store_licenses": {
+   "text": "開放原始碼授權",
+   "srcHash": "9273f56e"
+  },
+  "store_health_text": {
+   "text": "WatchCoach 並非醫療器材，不用於診斷、治療、治癒或預防任何疾病。次數、心率、熱量估算和運動分析僅供參考。醫療相關問題請諮詢醫療專業人員。",
+   "srcHash": "74079a26"
+  },
+  "store_privacy_text": {
+   "text": "WatchCoach 無須註冊即可記錄和分析運動。運動紀錄不會傳送至開發者的伺服器。\n\n運動與個人資料\n手機儲存訓練計畫、日期和時間、重量、次數、休息、分析結果、設定以及裝置和訓練識別碼。選填資料包括身高、體重和測量日期、年齡、性別、體脂率、骨骼肌量、目標、經驗、限制、器材和手錶佩戴資訊，用於設定訓練和估算熱量。\n\n手錶連線\n配對裝置透過 Google Play 服務的 Wear OS 資料層交換計畫、設定、進度和結果。運動時手錶測量動作，並在獲得許可後測量心率。手機儲存原始感測器資料和心率紀錄，用於計數和運動分析。待傳送資料可能保留在手錶上。\n\n相機與診斷\n使用相機計數時，MediaPipe 在裝置上分析姿勢。此功能不會儲存影片或將影片傳送給 Google。MediaPipe 會向 Google 傳送使用和效能統計資料，包括應用程式名稱和版本、裝置型號、語言、國家、電信業者國家代碼和處理時間。Google 使用這些資料評估效能、排除問題和改進 MediaPipe。應用程式會在裝置上記錄錯誤和結束資訊。\n\n備份與分享\n依 Android 設定，運動紀錄和設定可能自動備份或在裝置間移轉。手機上的原始心率資料、感測器檔案和裝置個人資料檔案不包含在自動雲端備份中，但可能在裝置間直接移轉。手動 ZIP 備份包含運動紀錄、心率、個人資料和設定。你可以選擇儲存位置，包括雲端。儲存或分享結果圖片或照片、複製文字時，副本可能保留在相簿、所選應用程式或剪貼簿中。\n\n保留與刪除\n本機紀錄會保留到你刪除紀錄或清除應用程式資料為止。刪除運動時可選擇一併刪除原始感測器資料。受保護的檔案可能保留。請分別清除各裝置的應用程式資料，並另行刪除外部副本和備份。Google 依其隱私權政策處理和保留統計資料。",
+   "srcHash": "a818d570"
+  },
   "app_name": {
    "text": "WatchCoach",
    "srcHash": "338c3bdf"
@@ -2769,8 +2797,8 @@
    "srcHash": "b14679b9"
   },
   "workout_watch8_checking": {
-   "text": "正在確認Watch8連線",
-   "srcHash": "4936c11d"
+   "text": "正在確認手錶連線",
+   "srcHash": "cfa3c7da"
   },
   "workout_watch_waiting": {
    "text": "等待手錶訓練狀態",
@@ -2813,12 +2841,12 @@
    "srcHash": "8f5aa3c6"
   },
   "workout_watch8_ready": {
-   "text": "Watch8已連線 · 可以開始訓練",
-   "srcHash": "c6a4e136"
+   "text": "手錶已連線 · 可以開始訓練",
+   "srcHash": "4154c39d"
   },
   "workout_watch8_disconnected": {
-   "text": "Watch8未連線",
-   "srcHash": "6b37aea1"
+   "text": "手錶未連線",
+   "srcHash": "d36fe9aa"
   },
   "workout_watch_check_failed": {
    "text": "手錶連線檢查失敗",
@@ -4097,16 +4125,16 @@
    "srcHash": "b0b418d2"
   },
   "workout_watch8_connected": {
-   "text": "Watch8已連線",
-   "srcHash": "c1e26741"
+   "text": "手錶已連線",
+   "srcHash": "7102a060"
   },
   "workout_watch8_finished_data": {
-   "text": "已接收Watch8訓練資料",
-   "srcHash": "22e8479b"
+   "text": "已接收手錶訓練資料",
+   "srcHash": "c63607ca"
   },
   "workout_watch8_finished": {
-   "text": "Watch8訓練結束",
-   "srcHash": "209fa8ce"
+   "text": "手錶訓練結束",
+   "srcHash": "3b837632"
   },
   "workout_watch_data_display_error": {
    "text": "手錶資料顯示出錯 · 訓練記錄不受影響",
@@ -4257,12 +4285,12 @@
    "srcHash": "ad0c39db"
   },
   "workout_watch_count": {
-   "text": "Watch8已連線 · %1$d次 · %2$s",
-   "srcHash": "58900301"
+   "text": "手錶已連線 · %1$d次 · %2$s",
+   "srcHash": "a272f219"
   },
   "workout_watch_heart": {
-   "text": "Watch8已連線 · %1$s",
-   "srcHash": "f3e3586f"
+   "text": "手錶已連線 · %1$s",
+   "srcHash": "0dfe7706"
   },
   "routine_running_detail": {
    "text": "%1$s · %2$d/%3$d組",

@@ -14,6 +14,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import dev.kyungmin.watchcoach.phone.ui.RootTab
+import dev.kyungmin.watchcoach.phone.ui.visibleTabs
 import dev.kyungmin.watchcoach.phone.ui.CalibrationActions
 import dev.kyungmin.watchcoach.core.POUNDS_PER_KG
 import dev.kyungmin.watchcoach.phone.ui.freeWorkoutTitle
@@ -111,7 +113,6 @@ import java.time.YearMonth
 import kotlin.math.max
 
 class MainActivity : ComponentActivity() {
-    private enum class RootTab { HOME, RECORDS, STATS, CALIBRATION, MENU }
     private enum class Screen { ROOT, ROUTINE, FREE, LIBRARY, EXERCISE_INFO, EXERCISE_RECORD, ACTIVE, REST }
 
     private var visibleWorkoutResultSessionId: String? = null
@@ -429,7 +430,7 @@ class MainActivity : ComponentActivity() {
             ?: selectedCalibrationExerciseId
         val restoredTab = if (pendingUpdateNotice != null && activeWorkout == null) RootTab.MENU else
             restorationState?.getString(STATE_ROOT_TAB)
-                ?.let { saved -> RootTab.values().firstOrNull { it.name == saved } }
+                ?.let { saved -> visibleTabs.firstOrNull { it.name == saved } }
         if (!resultShown && restoredTab != null) {
             when (restoredTab) {
                 RootTab.HOME -> showHome()
@@ -2959,7 +2960,7 @@ class MainActivity : ComponentActivity() {
         // the home buttons' own 12dp bottom padding then leaves the gap. Other tabs keep 86dp.
         if (selected != RootTab.STATS) column.addView(View(this), matchParams(if (selected == RootTab.HOME) 68 else 86))
         root.addView(column, FrameLayout.LayoutParams(-1, -1))
-        navSelected.intValue = selected.ordinal
+        navSelected.intValue = visibleTabs.indexOf(selected)
         navVisible.value = true
         if (switchingTab) {
             body.alpha = 0f
@@ -3068,7 +3069,7 @@ class MainActivity : ComponentActivity() {
     private fun tabBarView(): View = ComposeView(this).apply {
         setContent {
             FloatingTabBar(navSelected.intValue, navVisible.value) { index ->
-                when (RootTab.values()[index]) {
+                when (visibleTabs[index]) {
                     RootTab.HOME -> showHome()
                     // Coming from another tab always opens the current month; tapping the tab again keeps the month being browsed.
                     RootTab.RECORDS -> { if (currentTab != RootTab.RECORDS) recordMonth = YearMonth.now(); showRecords() }

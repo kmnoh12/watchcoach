@@ -44,6 +44,7 @@ import dev.kyungmin.watchcoach.core.CameraBodyweightPhase
 import dev.kyungmin.watchcoach.phone.CameraBodyweightGuidance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import dev.kyungmin.watchcoach.phone.BuildConfig
 import dev.kyungmin.watchcoach.phone.R
 import kotlin.math.roundToInt
 
@@ -411,7 +412,11 @@ private fun CameraBetaControlPanel(
             }
         } else {
             Text(
-                text = ui.statusText.ifEmpty { stringResource(R.string.camera_beta_starting) },
+                text = if (BuildConfig.STORE_BUILD && ui.failureReport != null) {
+                    stringResource(R.string.store_camera_error)
+                } else {
+                    ui.statusText.ifEmpty { stringResource(R.string.camera_beta_starting) }
+                },
                 color = KColors.White,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
@@ -425,7 +430,7 @@ private fun CameraBetaControlPanel(
             }
         }
 
-        ui.failureReport?.let {
+        if (!BuildConfig.STORE_BUILD && ui.failureReport != null) {
             CameraBetaButton(
                 label = stringResource(R.string.camera_beta_copy_error),
                 bg = KColors.SurfaceRaised,

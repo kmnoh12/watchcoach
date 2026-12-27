@@ -820,6 +820,13 @@
     <string name="stats_week_compare">"Vs. semana pasada al %1$s  %2$s"</string>
     <string name="stats_week_volume">Volumen semanal</string>
     <string name="stats_workouts">Entrenos</string>
+    <string name="store_camera_error">No se pudo medir con la cámara. Vuelve a abrirla.</string>
+    <string name="store_health">Mediciones y salud</string>
+    <string name="store_health_text">WatchCoach no es un dispositivo médico. No diagnostica, trata, cura ni previene enfermedades. Las repeticiones, la frecuencia cardíaca, las calorías estimadas y los análisis son orientativos. Consulta a un profesional sanitario para recibir asesoramiento médico.</string>
+    <string name="store_licenses">Licencias de código abierto</string>
+    <string name="store_privacy">Política de privacidad</string>
+    <string name="store_privacy_text">WatchCoach registra y analiza entrenamientos sin cuenta. No envía los registros a un servidor del desarrollador.\n\nEntrenamientos y perfil\nEl teléfono guarda rutinas, fechas y horas, pesos, repeticiones, descansos, análisis, ajustes e identificadores del dispositivo y del entrenamiento. Los datos opcionales incluyen altura, peso y fecha de medición, edad, género, grasa corporal, masa muscular esquelética, objetivos, experiencia, limitaciones, equipo y colocación del reloj. Sirven para configurar el entrenamiento y estimar calorías.\n\nConexión con el reloj\nLos dispositivos vinculados intercambian planes, ajustes, progreso y resultados mediante la capa de datos de Wear OS de los Servicios de Google Play. El reloj mide el movimiento y, con permiso, la frecuencia cardíaca durante el ejercicio. El teléfono guarda datos brutos de sensores y registros cardíacos para contar repeticiones y analizar el ejercicio. Las transferencias pendientes pueden permanecer en el reloj.\n\nCámara y diagnóstico\nAl contar repeticiones con la cámara, MediaPipe analiza la postura en el dispositivo. Esta función no guarda vídeos ni los envía a Google. MediaPipe envía a Google métricas de uso y rendimiento, como nombre y versión de la app, modelo, idioma, país, código de país del operador y tiempo de procesamiento. Google las usa para medir el rendimiento, solucionar problemas y mejorar MediaPipe. La app registra errores y cierres en el dispositivo.\n\nCopias y uso compartido\nSegún los ajustes de Android, el historial y los ajustes pueden copiarse automáticamente o transferirse entre dispositivos. Los datos cardíacos brutos, archivos de sensores y archivos de perfil del teléfono se excluyen de la copia automática en la nube, pero pueden incluirse en la transferencia directa. La copia ZIP manual incluye entrenamientos, frecuencia cardíaca, perfil y ajustes. Tú eliges el destino, incluida la nube. Al guardar o compartir imágenes de resultados o fotos, o copiar texto, pueden quedar copias en la galería, la app elegida o el portapapeles.\n\nConservación y eliminación\nLos registros locales se conservan hasta que los elimines o borres los datos de la app. Al eliminar un entrenamiento puedes borrar también los datos brutos de los sensores. Los archivos protegidos pueden permanecer. Borra los datos en cada dispositivo y elimina por separado las copias externas y de seguridad. Google conserva y trata las métricas según su política de privacidad.</string>
+    <string name="store_wearing_unset">Colocación del reloj sin configurar</string>
     <string name="summary_approx_kcal">aprox. %1$d kcal</string>
     <string name="summary_by_exercise">Por ejercicio</string>
     <string name="summary_est_kcal">Calorías activas est. · %1$s</string>
@@ -986,21 +993,21 @@
     <string name="workout_unit_kg">Cambiar a kilos</string>
     <string name="workout_unit_lb">Cambiar a libras</string>
     <string name="workout_volume_prefix">"Volumen "</string>
-    <string name="workout_watch8_checking">Comprobando Watch8</string>
-    <string name="workout_watch8_connected">Watch8 conectado</string>
-    <string name="workout_watch8_disconnected">Watch8 sin conexión</string>
-    <string name="workout_watch8_finished">Entreno del Watch8 terminado</string>
-    <string name="workout_watch8_finished_data">Datos del Watch8 recibidos</string>
-    <string name="workout_watch8_ready">Watch8 conectado · listo</string>
+    <string name="workout_watch8_checking">Comprobando el reloj</string>
+    <string name="workout_watch8_connected">Reloj conectado</string>
+    <string name="workout_watch8_disconnected">Reloj sin conexión</string>
+    <string name="workout_watch8_finished">Entreno del reloj terminado</string>
+    <string name="workout_watch8_finished_data">Datos del reloj recibidos</string>
+    <string name="workout_watch8_ready">Reloj conectado · listo</string>
     <string name="workout_watch_app_ready">App del reloj lista · empezamos</string>
     <string name="workout_watch_check_failed">No se pudo comprobar el reloj</string>
-    <string name="workout_watch_checking">Comprobando reloj</string>
+    <string name="workout_watch_checking">Comprobando el reloj</string>
     <string name="workout_watch_connected">Reloj conectado</string>
     <string name="workout_watch_connecting">Conectando reloj</string>
-    <string name="workout_watch_count">Watch8 · %1$d reps · %2$s</string>
+    <string name="workout_watch_count">Reloj · %1$d reps · %2$s</string>
     <string name="workout_watch_data_display_error">No se muestran datos · registro a salvo</string>
     <string name="workout_watch_disconnected_auto">Sin reloj · se enviará al conectar</string>
-    <string name="workout_watch_heart">Watch8 conectado · %1$s</string>
+    <string name="workout_watch_heart">Reloj conectado · %1$s</string>
     <string name="workout_watch_resyncing">Sincronizando con el reloj</string>
     <string name="workout_watch_waiting">Esperando estado del reloj</string>
     <string name="workout_wearing_load_failed">No se cargó el ajuste del reloj. Revisa el perfil.</string>
@@ -1203,7 +1210,7 @@
         <item quantity="other">Puedes guardar %1$d series hechas.</item>
     </plurals>
     <plurals name="workout_watch_count">
-        <item quantity="one">Watch8 · %1$d rep · %2$s</item>
-        <item quantity="other">Watch8 · %1$d reps · %2$s</item>
+        <item quantity="one">Reloj · %1$d rep · %2$s</item>
+        <item quantity="other">Reloj · %1$d reps · %2$s</item>
     </plurals>
 </resources>

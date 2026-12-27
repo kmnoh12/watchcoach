@@ -4,6 +4,34 @@
   "version": 1
  },
  "strings": {
+  "store_wearing_unset": {
+   "text": "装着情報は未設定です",
+   "srcHash": "51ffadb6"
+  },
+  "store_camera_error": {
+   "text": "カメラで計測できませんでした。カメラを開き直してください。",
+   "srcHash": "e756a4a7"
+  },
+  "store_privacy": {
+   "text": "プライバシーポリシー",
+   "srcHash": "9fb41de3"
+  },
+  "store_health": {
+   "text": "計測と健康情報",
+   "srcHash": "dfd226ce"
+  },
+  "store_licenses": {
+   "text": "オープンソースライセンス",
+   "srcHash": "9273f56e"
+  },
+  "store_health_text": {
+   "text": "WatchCoachは医療機器ではなく、疾患の診断、治療、治癒、予防を行いません。回数、心拍数、消費カロリー、運動分析は参考情報です。医療に関する判断は医療専門家に相談してください。",
+   "srcHash": "74079a26"
+  },
+  "store_privacy_text": {
+   "text": "WatchCoachはアカウントなしで運動を記録・分析します。運動記録を開発者のサーバーに送信しません。\n\n運動とプロフィール\nスマートフォンにルーティン、日時、重量、回数、休憩、分析結果、設定、端末と運動の識別子を保存します。任意の身長、体重と測定日、年齢、性別、体脂肪率、骨格筋量、目標、経験、制約、器具、ウォッチの装着情報は運動設定や消費カロリーの推定に使います。\n\nウォッチとの接続\nGoogle Play開発者サービスのWear OSデータレイヤを使い、ペアリングした端末間で計画、設定、進行状況、結果を交換します。運動中にウォッチが動きと許可された心拍数を測ります。スマートフォンは回数の計測と分析のためにセンサーの生データと心拍記録を保存します。送信待ちのデータはウォッチにも残ることがあります。\n\nカメラと診断\nカメラで回数を数える際、MediaPipeは端末内で姿勢を分析します。この機能は動画を保存せず、Googleにも送信しません。MediaPipeは使用状況と性能の統計（アプリ名・バージョン、端末モデル、言語、国、通信事業者の国コード、処理時間など）をGoogleに送信します。Googleは性能測定、問題解決と改善に利用します。アプリはエラーと終了情報を端末に記録します。\n\nバックアップと共有\nAndroidの設定により、運動記録や設定が自動バックアップまたは端末間で移行されることがあります。スマートフォンの心拍の生データ、センサーファイル、端末プロフィールはクラウドへの自動バックアップ対象外ですが、直接移行には含まれる場合があります。手動のZIPには運動記録、心拍数、プロフィール、設定が含まれ、クラウドを含む保存先を選べます。結果画像や写真の保存・共有、テキストのコピーにより、ギャラリー、選択したアプリ、クリップボードにコピーが残る場合があります。\n\n保存と削除\n端末の記録は削除またはアプリデータの消去まで保持されます。運動の削除時にセンサーの生データも削除できます。保護されたファイルは残る場合があります。各端末のアプリデータと外部のコピーやバックアップは別々に削除してください。統計の保存と処理にはGoogleのプライバシーポリシーが適用されます。",
+   "srcHash": "a818d570"
+  },
   "app_name": {
    "text": "WatchCoach",
    "srcHash": "338c3bdf"
@@ -2769,8 +2797,8 @@
    "srcHash": "b14679b9"
   },
   "workout_watch8_checking": {
-   "text": "Watch8 接続確認中",
-   "srcHash": "4936c11d"
+   "text": "ウォッチ 接続確認中",
+   "srcHash": "cfa3c7da"
   },
   "workout_watch_waiting": {
    "text": "ウォッチの状態を受信待ち",
@@ -2813,12 +2841,12 @@
    "srcHash": "8f5aa3c6"
   },
   "workout_watch8_ready": {
-   "text": "Watch8 接続済み · 開始可能",
-   "srcHash": "c6a4e136"
+   "text": "ウォッチ 接続済み · 開始可能",
+   "srcHash": "4154c39d"
   },
   "workout_watch8_disconnected": {
-   "text": "Watch8 未接続",
-   "srcHash": "6b37aea1"
+   "text": "ウォッチ 未接続",
+   "srcHash": "d36fe9aa"
   },
   "workout_watch_check_failed": {
    "text": "接続確認に失敗",
@@ -4097,16 +4125,16 @@
    "srcHash": "b0b418d2"
   },
   "workout_watch8_connected": {
-   "text": "Watch8 接続済み",
-   "srcHash": "c1e26741"
+   "text": "ウォッチ 接続済み",
+   "srcHash": "7102a060"
   },
   "workout_watch8_finished_data": {
-   "text": "Watch8の運動データ受信完了",
-   "srcHash": "22e8479b"
+   "text": "ウォッチの運動データ受信完了",
+   "srcHash": "c63607ca"
   },
   "workout_watch8_finished": {
-   "text": "Watch8の運動終了",
-   "srcHash": "209fa8ce"
+   "text": "ウォッチの運動終了",
+   "srcHash": "3b837632"
   },
   "workout_watch_data_display_error": {
    "text": "ウォッチ表示エラー · 記録は保持されます",
@@ -4257,12 +4285,12 @@
    "srcHash": "ad0c39db"
   },
   "workout_watch_count": {
-   "text": "Watch8 接続 · %1$d回 · %2$s",
-   "srcHash": "58900301"
+   "text": "ウォッチ 接続 · %1$d回 · %2$s",
+   "srcHash": "a272f219"
   },
   "workout_watch_heart": {
-   "text": "Watch8 接続 · %1$s",
-   "srcHash": "f3e3586f"
+   "text": "ウォッチ 接続 · %1$s",
+   "srcHash": "0dfe7706"
   },
   "routine_running_detail": {
    "text": "%1$s · %2$d/%3$dセット",

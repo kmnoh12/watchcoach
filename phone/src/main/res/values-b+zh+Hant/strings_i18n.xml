@@ -820,6 +820,13 @@
     <string name="stats_week_compare">"較上週同期（至%1$s）  %2$s"</string>
     <string name="stats_week_volume">本週容量</string>
     <string name="stats_workouts">訓練</string>
+    <string name="store_camera_error">相機計數失敗。請重新開啟相機。</string>
+    <string name="store_health">測量與健康資訊</string>
+    <string name="store_health_text">WatchCoach 並非醫療器材，不用於診斷、治療、治癒或預防任何疾病。次數、心率、熱量估算和運動分析僅供參考。醫療相關問題請諮詢醫療專業人員。</string>
+    <string name="store_licenses">開放原始碼授權</string>
+    <string name="store_privacy">隱私權政策</string>
+    <string name="store_privacy_text">WatchCoach 無須註冊即可記錄和分析運動。運動紀錄不會傳送至開發者的伺服器。\n\n運動與個人資料\n手機儲存訓練計畫、日期和時間、重量、次數、休息、分析結果、設定以及裝置和訓練識別碼。選填資料包括身高、體重和測量日期、年齡、性別、體脂率、骨骼肌量、目標、經驗、限制、器材和手錶佩戴資訊，用於設定訓練和估算熱量。\n\n手錶連線\n配對裝置透過 Google Play 服務的 Wear OS 資料層交換計畫、設定、進度和結果。運動時手錶測量動作，並在獲得許可後測量心率。手機儲存原始感測器資料和心率紀錄，用於計數和運動分析。待傳送資料可能保留在手錶上。\n\n相機與診斷\n使用相機計數時，MediaPipe 在裝置上分析姿勢。此功能不會儲存影片或將影片傳送給 Google。MediaPipe 會向 Google 傳送使用和效能統計資料，包括應用程式名稱和版本、裝置型號、語言、國家、電信業者國家代碼和處理時間。Google 使用這些資料評估效能、排除問題和改進 MediaPipe。應用程式會在裝置上記錄錯誤和結束資訊。\n\n備份與分享\n依 Android 設定，運動紀錄和設定可能自動備份或在裝置間移轉。手機上的原始心率資料、感測器檔案和裝置個人資料檔案不包含在自動雲端備份中，但可能在裝置間直接移轉。手動 ZIP 備份包含運動紀錄、心率、個人資料和設定。你可以選擇儲存位置，包括雲端。儲存或分享結果圖片或照片、複製文字時，副本可能保留在相簿、所選應用程式或剪貼簿中。\n\n保留與刪除\n本機紀錄會保留到你刪除紀錄或清除應用程式資料為止。刪除運動時可選擇一併刪除原始感測器資料。受保護的檔案可能保留。請分別清除各裝置的應用程式資料，並另行刪除外部副本和備份。Google 依其隱私權政策處理和保留統計資料。</string>
+    <string name="store_wearing_unset">尚未設定佩戴資訊</string>
     <string name="summary_approx_kcal">約%1$d千卡</string>
     <string name="summary_by_exercise">各動作記錄</string>
     <string name="summary_est_kcal">預估活動消耗 · %1$s</string>
@@ -986,21 +993,21 @@
     <string name="workout_unit_kg">切換為公斤</string>
     <string name="workout_unit_lb">切換為磅</string>
     <string name="workout_volume_prefix">"容量 "</string>
-    <string name="workout_watch8_checking">正在確認Watch8連線</string>
-    <string name="workout_watch8_connected">Watch8已連線</string>
-    <string name="workout_watch8_disconnected">Watch8未連線</string>
-    <string name="workout_watch8_finished">Watch8訓練結束</string>
-    <string name="workout_watch8_finished_data">已接收Watch8訓練資料</string>
-    <string name="workout_watch8_ready">Watch8已連線 · 可以開始訓練</string>
+    <string name="workout_watch8_checking">正在確認手錶連線</string>
+    <string name="workout_watch8_connected">手錶已連線</string>
+    <string name="workout_watch8_disconnected">手錶未連線</string>
+    <string name="workout_watch8_finished">手錶訓練結束</string>
+    <string name="workout_watch8_finished_data">已接收手錶訓練資料</string>
+    <string name="workout_watch8_ready">手錶已連線 · 可以開始訓練</string>
     <string name="workout_watch_app_ready">手錶 App已就緒 · 開始訓練</string>
     <string name="workout_watch_check_failed">手錶連線檢查失敗</string>
     <string name="workout_watch_checking">正在檢查手錶連線</string>
     <string name="workout_watch_connected">手錶已連線</string>
     <string name="workout_watch_connecting">正在連線手錶</string>
-    <string name="workout_watch_count">Watch8已連線 · %1$d次 · %2$s</string>
+    <string name="workout_watch_count">手錶已連線 · %1$d次 · %2$s</string>
     <string name="workout_watch_data_display_error">手錶資料顯示出錯 · 訓練記錄不受影響</string>
     <string name="workout_watch_disconnected_auto">手錶未連線 · 連線後自動發送</string>
-    <string name="workout_watch_heart">Watch8已連線 · %1$s</string>
+    <string name="workout_watch_heart">手錶已連線 · %1$s</string>
     <string name="workout_watch_resyncing">正在與手錶重新同步訓練狀態</string>
     <string name="workout_watch_waiting">等待手錶訓練狀態</string>
     <string name="workout_wearing_load_failed">無法讀取佩戴設定，請檢查個人資料設定。</string>
@@ -1154,6 +1161,6 @@
         <item quantity="other">可將已完成的%1$d組儲存為記錄。</item>
     </plurals>
     <plurals name="workout_watch_count">
-        <item quantity="other">Watch8已連線 · %1$d次 · %2$s</item>
+        <item quantity="other">手錶已連線 · %1$d次 · %2$s</item>
     </plurals>
 </resources>
