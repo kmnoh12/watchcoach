@@ -319,9 +319,17 @@ class CycleAxisRepDetector(
     private var primeEndNs = Long.MIN_VALUE
     private val pending = ArrayDeque<ProfiledMotionRepEvent>()
 
+    private var openingMotion: OpeningMotion? = null
+
+    internal fun guardOpening() {
+        openingMotion = OpeningMotion()
+        phases.forEach { it.guardOpening() }
+    }
+
     val maximumCycleNs: Long get() = (MAX_MEDIAN_S * 1e9).toLong()
 
     fun beginCounting() {
+        openingMotion?.reset()
         phases.forEach { it.beginCounting() }
         phaseEvents.forEach { it.clear() }
         phaseLocks.fill(null)
@@ -356,6 +364,7 @@ class CycleAxisRepDetector(
     }
 
     private fun clearDetections(primedThroughNs: Long) {
+        openingMotion?.reset()
         phases.forEach { it.clearDetections(primedThroughNs) }
         phaseEvents.forEach { it.clear() }
         phaseLocks.fill(null)
@@ -375,6 +384,7 @@ class CycleAxisRepDetector(
     }
 
     fun add(sample: SensorSample): ProfiledMotionRepEvent? {
+        openingMotion?.observe(sample)
         if (phases.isNotEmpty()) {
             val t = sample.timestampNs
             if (sample.sensorAccuracy != 0 && t >= 0L) {
@@ -570,6 +580,7 @@ class CycleAxisRepDetector(
                 if (best == null || candidate.score < best.score) best = candidate
             }
         }
+        if (openingMotion?.confirmed == false) return
         var chosen = best ?: return
         if (countOnReturn && lastPeakNs == null) chosen = returnLobeDelivery(chosen, nowNs) ?: return
         for (peak in chosen.peaksNs) {

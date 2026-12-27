@@ -13,7 +13,21 @@ object DetectorCompatibility {
     /** [exercises] moved from version [replaces] to [id]. [name] goes on the wire: unique, without `,` or `|`. */
     internal class Change(val name: String, val id: String, val replaces: String, val exercises: Set<String>)
 
-    internal val CHANGES = listOf(
+    // Each opening guard keeps the underlying detector's return rules and the previous wire version.
+    internal val gripGuards = listOf(
+        Change("grip-reverse-fly", "multi-axis-return-family-v7", "multi-axis-return-family-v4",
+            setOf("crossover_reverse_fly", "single_arm_cable_reverse_fly")),
+        Change("grip-machine-reverse-fly", "multi-axis-return-family-v7", "multi-axis-return-family-v5",
+            setOf("machine_reverse_fly")),
+        Change("grip-lat-pull", "pull-return-family-v11", "pull-return-family-v10", setOf("lat_pull_down")),
+        Change("grip-plate-pull", "pull-return-family-v11", "pull-return-family-v9", setOf("machine_pulldown_plate")),
+        Change("grip-one-arm-pull", "pull-return-family-v11", "pull-return-family-v7", setOf("one_arm_lat_pull_down")),
+        Change("grip-straight-arm", "cycle-axis-return-family-v39", "cycle-axis-return-family-v33",
+            setOf("straight_arm_pulldown")),
+        Change("grip-dip", "press-return-family-v11", "press-return-family-v9", setOf("machine_dip")),
+    )
+
+    internal val CHANGES = gripGuards + listOf(
         Change("flat-machine-bench-return", MachineBenchPressPath.ID, MachineBenchPressPath.V3_ID,
             setOf("flat_machine_bench_press")),
         Change("extension-opening-reversal", ProfiledMotionRepDetector.EXTENSION_OPENING_REVERSAL, "cycle-axis-return-family-v15",

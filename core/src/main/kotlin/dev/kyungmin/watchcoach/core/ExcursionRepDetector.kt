@@ -43,6 +43,7 @@ internal class ExcursionRepDetector(
      * then dropped a real rep. A separate full-size out-and-back needs only the fixed spacing floor.
      */
     private val countDistinctCycles: Boolean = false,
+    private val openingMotion: OpeningMotion? = null,
 ) {
     /** [turned] is the wrist's total rotation (rad) since the detector started. */
     private class Point(val t: Long, val g: DoubleArray, val a: DoubleArray, val up: DoubleArray, val turned: Double)
@@ -96,6 +97,7 @@ internal class ExcursionRepDetector(
         gravInit = false; grav.fill(0.0); aBias.fill(0.0); aPos.fill(0.0); aSmooth.fill(0.0)
         hasSample = false; lastNs = 0L; analyzedNs = Long.MIN_VALUE; deliveredNs = Long.MIN_VALUE
         gAxis = null; aAxis = null; maxGyroRate = 0.0; period = 2.5; primeEndNs = Long.MIN_VALUE; flipGuardNs = Long.MIN_VALUE; lastRepIntervalNs = 0L; lastActiveMotionNs = Long.MIN_VALUE; pending.clear(); openReturn = null
+        openingMotion?.reset()
         clearReturnPose()
     }
 
@@ -120,6 +122,7 @@ internal class ExcursionRepDetector(
         lastActiveMotionNs = Long.MIN_VALUE
         pending.clear()
         openReturn = null
+        openingMotion?.reset()
         clearReturnPose()
     }
 
@@ -149,6 +152,7 @@ internal class ExcursionRepDetector(
         }
         if (hasSample && t <= lastNs) return null
         if (hasSample && t - lastNs > 450_000_000L) reset()
+        openingMotion?.observe(sample)
         val dt = if (!hasSample) 0.02 else (t - lastNs) / 1e9
         hasSample = true
         lastNs = t
@@ -402,6 +406,7 @@ internal class ExcursionRepDetector(
         var twitchTurned = 0.0
         var twitchPose: DoubleArray? = null
         fun commit(event: ProfiledMotionRepEvent, from: Int, to: Int) {
+            if (openingMotion?.confirmed == false) return
             if (rejectOpeningTwitch && deliveredNs == Long.MIN_VALUE) {
                 val turnedInRep = history[to].turned - history[from].turned
                 val first = twitch

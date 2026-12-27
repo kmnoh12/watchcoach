@@ -24,7 +24,8 @@ class ExerciseTrackingProfileTest {
         "cycle-axis-return-family-v35" to setOf("pull_up", "weighted_pull_up", "assisted_pull_up",
             "chin_up", "assisted_chin_up", "neutral_grip_pull_up"),
         "cycle-axis-return-family-v32" to setOf("dumbbell_lateral_raise"),
-        "cycle-axis-return-family-v33" to setOf("machine_lateral_raise", "one_arm_cable_lateral", "straight_arm_pulldown"),
+        "cycle-axis-return-family-v33" to setOf("machine_lateral_raise", "one_arm_cable_lateral"),
+        "cycle-axis-return-family-v39" to setOf("straight_arm_pulldown"),
         "cycle-axis-return-family-v19" to setOf("single_arm_dumbbell_lateral_raise"),
         "cycle-axis-return-family-v21" to setOf("single_arm_cable_seated_row", "seated_cable_row_close"),
         "cycle-axis-return-family-v27" to setOf("seated_row", "cable_seated_row", "machine_row_plate", "high_row_machine"),
@@ -34,13 +35,11 @@ class ExerciseTrackingProfileTest {
             it.family == MotionFamily.FLEXION_EXTENSION && it.recipe in setOf(MeasurementRecipe.CURL, MeasurementRecipe.TRICEPS_EXTENSION) &&
                 it.exerciseId !in countedStartExercises && it.exerciseId !in setOf("zottman_curl", "tate_press")
         }.map { it.exerciseId }.toSet(),
-        "multi-axis-return-family-v5" to setOf("machine_reverse_fly"),
+        "multi-axis-return-family-v7" to setOf("machine_reverse_fly", "crossover_reverse_fly", "single_arm_cable_reverse_fly"),
         "multi-axis-return-family-v6" to setOf("machine_fly"),
-        "press-return-family-v9" to setOf("machine_dip"),
+        "press-return-family-v11" to setOf("machine_dip"),
         "press-return-family-v10" to setOf("chest_press", "machine_chest_press_plate"),
-        "pull-return-family-v7" to setOf("one_arm_lat_pull_down"),
-        "pull-return-family-v10" to setOf("lat_pull_down"),
-        "pull-return-family-v9" to setOf("machine_pulldown_plate"),
+        "pull-return-family-v11" to setOf("one_arm_lat_pull_down", "lat_pull_down", "machine_pulldown_plate"),
         "translation-press-return-family-v9" to setOf("incline_bench"),
         "vertical-press-return-family-v4" to setOf("machine_shoulder_press_plate"),
         "vertical-press-return-family-v5" to setOf("machine_shoulder_press",
@@ -175,7 +174,7 @@ class ExerciseTrackingProfileTest {
         )
         assertEquals(3, output.result.phoneReanalyzedReps)
         assertEquals(3, output.events.size)
-        assertEquals("pull-return-family-v10", output.result.algorithmVersion)
+        assertEquals("pull-return-family-v11", output.result.algorithmVersion)
         assertEquals(CapabilityTier.B_AUTO_COUNT_LIMITED_METRICS, output.result.capabilityTier)
         assertTrue(output.result.signalQuality != null)
     }

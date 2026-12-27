@@ -47,9 +47,9 @@ enum class MotionFamily {
         (this == VERTICAL_PRESS_RETURN && id in setOf("vertical-press-return-family-v1", "vertical-press-return-family-v3", "vertical-press-return-family-v4", "vertical-press-return-family-v5")) ||
         (this == FLEXION_EXTENSION && id in setOf("flexion-extension-pose-v4", "flexion-extension-pose-v6", "flexion-extension-pose-v7", "flexion-extension-pose-v8", "flexion-extension-pose-v9")) ||
         (this == PRESS_RETURN && id in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6",
-            "press-return-family-v7", "press-return-family-v9", "press-return-family-v10")) ||
-        (this == PULL_RETURN && id in setOf("pull-return-family-v4", "pull-return-family-v6", "pull-return-family-v7", "pull-return-family-v8", "pull-return-family-v9", "pull-return-family-v10")) ||
-        (this == MULTI_AXIS_RETURN && id in setOf("multi-axis-return-family-v5", "multi-axis-return-family-v6")) ||
+            "press-return-family-v7", "press-return-family-v9", "press-return-family-v10", "press-return-family-v11")) ||
+        (this == PULL_RETURN && id in setOf("pull-return-family-v4", "pull-return-family-v6", "pull-return-family-v7", "pull-return-family-v8", "pull-return-family-v9", "pull-return-family-v10", "pull-return-family-v11")) ||
+        (this == MULTI_AXIS_RETURN && id in setOf("multi-axis-return-family-v5", "multi-axis-return-family-v6", "multi-axis-return-family-v7")) ||
         (this == ARC_RETURN && id == "arc-return-family-v1") ||
         (this == TRANSLATION_PRESS_RETURN && id in setOf(MachineBenchPressPath.ID, MachineBenchPressPath.V3_ID, MachineBenchPressPath.V2_ID, MachineBenchPressPath.LEGACY_ID, "translation-press-return-family-v1",
             "translation-press-return-family-v2", "translation-press-return-family-v3", "translation-press-return-family-v4",
@@ -59,7 +59,7 @@ enum class MotionFamily {
             ProfiledMotionRepDetector.RECOVER_PREPARED_HANG,
             ProfiledMotionRepDetector.RECENTER_DUMBBELL_ROW,
             ProfiledMotionRepDetector.REFRESH_PUSH_UP_REFERENCE,
-            ProfiledMotionRepDetector.EXTENSION_OPENING_REVERSAL,
+            ProfiledMotionRepDetector.EXTENSION_OPENING_REVERSAL, "cycle-axis-return-family-v39",
             "cycle-axis-return-family-v2", "cycle-axis-return-family-v3", "cycle-axis-return-family-v4",
             "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7",
             "cycle-axis-return-family-v8", "cycle-axis-return-family-v9", "cycle-axis-return-family-v10",
@@ -204,7 +204,14 @@ class ProfiledMotionRepDetector(
             profile.family == MotionFamily.CYCLE_AXIS_RETURN && profile.exerciseId in OVERHAND_PULL_UPS &&
                 profile.id.substringBefore('+') == HANG_RETURN
 
-        internal fun currentAlgorithmId(exerciseId: String, family: MotionFamily): String = when {
+        internal fun currentAlgorithmId(exerciseId: String, family: MotionFamily): String {
+            val base = baseAlgorithmId(exerciseId, family)
+            return DetectorCompatibility.gripGuards.firstOrNull {
+                it.replaces == base && exerciseId in it.exercises
+            }?.id ?: base
+        }
+
+        private fun baseAlgorithmId(exerciseId: String, family: MotionFamily): String = when {
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in ALL_HANG_PULL_UPS -> RECOVER_PREPARED_HANG
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId == "dumbbell_triceps_extension" -> EXTENSION_OPENING_REVERSAL
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId == "one_arm_dumbbell_row" -> RECENTER_DUMBBELL_ROW
@@ -329,7 +336,11 @@ class ProfiledMotionRepDetector(
     }
 
     private val measurementRecipe = ExerciseMeasurementContracts.resolve(profile.exerciseId).recipe
-    private val algorithmId = profile.id.substringBefore('+')
+    private val wireId = profile.id.substringBefore('+')
+    private val gripGuard = DetectorCompatibility.gripGuards.firstOrNull {
+        it.id == wireId && profile.exerciseId in it.exercises
+    }
+    private val algorithmId = gripGuard?.replaces ?: wireId
     // Saved snapshots select the behavior that existed at that revision, including the v4 row guard.
     private val cycleVersion = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN && profile.family.supportsAlgorithm(algorithmId))
         algorithmId.substringAfterLast('v').toInt() else 0
@@ -486,7 +497,7 @@ class ProfiledMotionRepDetector(
         validateLatePeak = cycleVersion in setOf(30, 32, 33),
         recoverTurnedGrip = cycleVersion == 32,
         confirmOpeningReversal = algorithmId == EXTENSION_OPENING_REVERSAL,
-    ) else null
+    ).also { if (gripGuard != null) it.guardOpening() } else null
     private val arcCounter = if (profile.family == MotionFamily.ARC_RETURN) ForearmRotationRepDetector(profile) else null
     private val excursionCounter = if (press == null && !legacyLobes &&
         (algorithmId == profile.family.sharedAlgorithmId ||
@@ -495,6 +506,7 @@ class ProfiledMotionRepDetector(
             profile.family == MotionFamily.MULTI_AXIS_RETURN && algorithmId in setOf("multi-axis-return-family-v5", "multi-axis-return-family-v6")) &&
         profile.family in setOf(MotionFamily.PULL_RETURN, MotionFamily.MULTI_AXIS_RETURN, MotionFamily.PRESS_RETURN)
     ) ExcursionRepDetector(profile, handwardX,
+        openingMotion = if (gripGuard != null) OpeningMotion() else null,
         // v5: a lifter-ended pulldown set counts the last return already past halfway (ENGINE_COMPLAINTS #3).
         countSetEndReturn = algorithmId in setOf("pull-return-family-v5", "pull-return-family-v6", "pull-return-family-v7", "pull-return-family-v8", "pull-return-family-v9", "pull-return-family-v10") && profile.family == MotionFamily.PULL_RETURN,
         stabilizeReverseFlyStart = algorithmId in setOf("multi-axis-return-family-v5", "multi-axis-return-family-v6"),

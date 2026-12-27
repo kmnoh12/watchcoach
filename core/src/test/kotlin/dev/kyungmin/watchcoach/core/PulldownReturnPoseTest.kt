@@ -26,8 +26,8 @@ class PulldownReturnPoseTest {
     }
 
     @Test fun latPulldownUsesTheReturnPoseVersion() {
-        assertEquals("pull-return-family-v10", ExerciseTrackingProfiles.resolve("lat_pull_down").id.substringBefore('+'))
-        assertEquals("pull-return-family-v7", ExerciseTrackingProfiles.resolve("one_arm_lat_pull_down").id.substringBefore('+'))
+        assertEquals("pull-return-family-v11", ExerciseTrackingProfiles.resolve("lat_pull_down").id.substringBefore('+'))
+        assertEquals("pull-return-family-v11", ExerciseTrackingProfiles.resolve("one_arm_lat_pull_down").id.substringBefore('+'))
     }
 
     @Test fun rackingAfterTheTargetDoesNotCountAndStillnessEndsTheSet() {

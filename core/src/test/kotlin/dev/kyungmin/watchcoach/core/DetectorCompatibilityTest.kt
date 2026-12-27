@@ -41,7 +41,8 @@ class DetectorCompatibilityTest {
             "rope_hammer_curl", "single_arm_cable_seated_row", "seated_cable_row_close", "single_arm_dumbbell_lateral_raise",
             "dumbbell_lateral_raise", "incline_bench", "lat_pull_down", "machine_pulldown_plate", "machine_fly", "machine_shoulder_press", "machine_shoulder_press_plate",
             "dumbbell_shoulder_press", "smith_shoulder_press", "chest_press", "machine_chest_press_plate",
-            "machine_lateral_raise", "one_arm_cable_lateral", "straight_arm_pulldown") +
+            "machine_lateral_raise", "one_arm_cable_lateral", "straight_arm_pulldown",
+            "crossover_reverse_fly", "single_arm_cable_reverse_fly", "machine_reverse_fly", "machine_dip", "one_arm_lat_pull_down") +
             profiles.filter { it.id in setOf("flexion-extension-pose-v8", "flexion-extension-pose-v9") }.map { it.exerciseId },
             profiles.filter { DetectorCompatibility.forPhone(it, setOf("something-newer")).id != it.id }.map { it.exerciseId }.toSet())
     }
