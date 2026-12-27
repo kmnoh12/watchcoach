@@ -260,6 +260,9 @@ fun FloatingTabBar(selected: Int, visible: Boolean, onSelect: (Int) -> Unit) {
     }
 }
 
+/** Four tabs do not need the whole screen; this includes the 14 dp margin on each side. */
+private val TabBarMaxWidth = 300.dp
+
 @Composable
 private fun TabBarBody(selected: Int, onSelect: (Int) -> Unit) {
     val count = visibleTabs.size
@@ -283,7 +286,7 @@ private fun TabBarBody(selected: Int, onSelect: (Int) -> Unit) {
     val shape = KShape.Panel
     Box(
         Modifier
-            .centeredContent()
+            .centeredContent(TabBarMaxWidth)
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(horizontal = 14.dp, vertical = 12.dp)
             .then(if (!KTheme.palette.isDark) Modifier.lightCardShadow(shape) else Modifier)
