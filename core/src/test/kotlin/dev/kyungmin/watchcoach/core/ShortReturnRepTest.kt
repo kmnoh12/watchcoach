@@ -15,6 +15,10 @@ import kotlin.test.assertTrue
  */
 class ShortReturnRepTest {
     private val step = 20_000_000L
+    private val countedStartExercises = listOf(
+        "ez_biceps_curl", "incline_hammer_curl", "rope_hammer_curl", "cable_pushdown",
+        "barbell_biceps_curl", "preacher_curl", "incline_curl", "dumbbell_curl", "rope_extension", "ez_lying_extension",
+    )
 
     private class Motion {
         val samples = ArrayList<SensorSample>()
@@ -65,7 +69,7 @@ class ShortReturnRepTest {
 
     @Test fun theHoldBeforeTheBuzzCannotMoveTheWorkingPose() {
         val samples = set(List(10) { 80.0 }, List(10) { 0.0 })
-        for (exercise in listOf("ez_biceps_curl", "incline_hammer_curl", "rope_hammer_curl", "cable_pushdown")) {
+        for (exercise in countedStartExercises) {
             val profile = ExerciseTrackingProfiles.resolve(exercise)
             val expected = events(samples, profile.id, exercise)
             assertEquals(10, expected.size, exercise)
@@ -200,9 +204,9 @@ class ShortReturnRepTest {
 
     /** Short returns are limited to the exercises whose recordings showed merged reps. */
     @Test fun otherFlexionExtensionsKeepTheOrdinaryReturn() {
-        for (exercise in listOf("preacher_curl", "cable_overhead_extension", "rope_extension"))
+        for (exercise in listOf("cable_overhead_extension", "machine_triceps_extension"))
             assertEquals("flexion-extension-pose-v8", ExerciseTrackingProfiles.resolve(exercise).id, exercise)
-        for (exercise in listOf("ez_biceps_curl", "incline_hammer_curl", "cable_pushdown", "rope_hammer_curl"))
+        for (exercise in countedStartExercises)
             assertEquals("flexion-extension-pose-v9", ExerciseTrackingProfiles.resolve(exercise).id, exercise)
         assertEquals("flexion-extension-pose-v5", ExerciseTrackingProfiles.resolve("zottman_curl").id)
     }

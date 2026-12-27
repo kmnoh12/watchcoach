@@ -22,6 +22,8 @@ object DetectorCompatibility {
             ProfiledMotionRepDetector.ALL_HANG_PULL_UPS),
         Change("counted-start-pose", "flexion-extension-pose-v9", "flexion-extension-pose-v8",
             ProfiledMotionRepDetector.COUNTED_START_POSES),
+        Change("additional-counted-start-poses", "flexion-extension-pose-v9", "flexion-extension-pose-v8",
+            ProfiledMotionRepDetector.ADDITIONAL_COUNTED_START_POSES),
         Change("recover-curl-bottom", "flexion-extension-pose-v8", "flexion-extension-pose-v5",
             ProfiledMotionRepDetector.RECOVERABLE_POSES - ProfiledMotionRepDetector.SHORT_RETURN_EXTENSIONS - "rope_hammer_curl"),
         Change("recover-extension-bottom", "flexion-extension-pose-v8", "flexion-extension-pose-v6",

@@ -47,14 +47,24 @@ class DetectorCompatibilityTest {
     }
 
     @Test fun recoveryFallsBackToThePreviousPoseRulesForEachExercise() {
-        val beforeCountedStart = DetectorCompatibility.announced - "counted-start-pose"
+        val beforeCountedStart = DetectorCompatibility.announced - "counted-start-pose" - "additional-counted-start-poses"
         val older = beforeCountedStart.filterNot { it.startsWith("recover-") }.toSet()
         for ((exercise, version) in mapOf("barbell_biceps_curl" to 5, "cable_overhead_extension" to 5,
-            "cable_pushdown" to 6, "machine_triceps_extension" to 6, "rope_hammer_curl" to 7)) {
+            "cable_pushdown" to 6, "machine_triceps_extension" to 6, "rope_extension" to 6, "rope_hammer_curl" to 7)) {
             val profile = ExerciseTrackingProfiles.resolve(exercise)
             assertEquals("flexion-extension-pose-v8", DetectorCompatibility.forPhone(profile, beforeCountedStart).id)
             assertEquals("flexion-extension-pose-v$version", DetectorCompatibility.forPhone(profile, older).id)
         }
+    }
+
+    @Test fun theFirstCountedStartPhoneOnlyKnowsTheOriginalExercises() {
+        val phone = DetectorCompatibility.announced - "additional-counted-start-poses"
+        for (exercise in listOf("barbell_biceps_curl", "preacher_curl", "incline_curl", "dumbbell_curl", "rope_extension", "ez_lying_extension")) {
+            val profile = ExerciseTrackingProfiles.resolve(exercise)
+            assertEquals("flexion-extension-pose-v8", DetectorCompatibility.forPhone(profile, phone).id, exercise)
+        }
+        val original = ExerciseTrackingProfiles.resolve("ez_biceps_curl")
+        assertEquals("flexion-extension-pose-v9", DetectorCompatibility.forPhone(original, phone).id)
     }
 
     /** Two branches gave v20 to different exercises, and one exercise can change twice between phone updates. */

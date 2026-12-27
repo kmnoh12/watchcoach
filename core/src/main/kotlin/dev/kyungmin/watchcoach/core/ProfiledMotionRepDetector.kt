@@ -203,7 +203,8 @@ class ProfiledMotionRepDetector(
         internal fun currentAlgorithmId(exerciseId: String, family: MotionFamily): String = when {
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in ALL_HANG_PULL_UPS -> RECOVER_PREPARED_HANG
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId == "one_arm_dumbbell_row" -> RECENTER_DUMBBELL_ROW
-            family == MotionFamily.FLEXION_EXTENSION && exerciseId in COUNTED_START_POSES -> "flexion-extension-pose-v9"
+            family == MotionFamily.FLEXION_EXTENSION &&
+                (exerciseId in COUNTED_START_POSES || exerciseId in ADDITIONAL_COUNTED_START_POSES) -> "flexion-extension-pose-v9"
             family == MotionFamily.FLEXION_EXTENSION && exerciseId in RECOVERABLE_POSES -> "flexion-extension-pose-v8"
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in GUARDED_CABLE_ROWS -> "cycle-axis-return-family-v21"
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in SETTLED_ROWS -> "cycle-axis-return-family-v27"
@@ -263,6 +264,10 @@ class ProfiledMotionRepDetector(
         internal val SHORT_RETURN_EXTENSIONS = setOf("machine_triceps_extension", "cable_pushdown", "rope_extension")
         // A still hold 20–30 degrees from the working pose hid returns on recorded sets of these exercises.
         internal val COUNTED_START_POSES = setOf("ez_biceps_curl", "incline_hammer_curl", "rope_hammer_curl", "cable_pushdown")
+        // A tilted hold hid at least half the returns in saved motion or MM-Fit curls.
+        internal val ADDITIONAL_COUNTED_START_POSES = setOf(
+            "barbell_biceps_curl", "preacher_curl", "incline_curl", "dumbbell_curl", "rope_extension", "ez_lying_extension",
+        )
         internal val RECOVERABLE_POSES = ExerciseMotionCatalog.explicitBindings
             .filter { it.family == MotionFamily.FLEXION_EXTENSION && it.exerciseId !in PRONATION_INVARIANT_POSES &&
                 !it.exerciseId.endsWith("_press") }
