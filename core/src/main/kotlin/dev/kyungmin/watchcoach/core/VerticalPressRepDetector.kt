@@ -31,6 +31,7 @@ class VerticalPressRepDetector(
      */
     private val rejectShortPress = profile.id.substringBefore('+') == "vertical-press-return-family-v4"
     private val ascents = ArrayList<Double>()
+    private val ascentPeaks = ArrayList<Double>()
 
     /**
      * V5 is v3 with a cleaner finish. The bump of a landing weight opened a press that never came back and kept the set
@@ -74,7 +75,7 @@ class VerticalPressRepDetector(
     var latestSignal: VerticalPressSignal? = null
         private set
     val candidateStartNs: Long? get() = if (cleanFinish) {
-        ascent?.takeUnless { shortRise(it) }?.start
+        ascent?.takeUnless { reboundRise(it) }?.start
             ?: startNs.takeIf { direction == 1 && (lastNs ?: 0L) - lastMovingNs < STILL_BEFORE_CLOSE_NS }
     } else ascent?.start ?: startNs.takeIf { direction == 1 }
 
@@ -158,7 +159,7 @@ class VerticalPressRepDetector(
         velocity = 0.0; smoothed = 0.0; direction = 0; ascent = null; quietNs = null
         startNs = 0; area = 0.0; peak = 0.0; latestSignal = null
         lastCommittedEndNs = null
-        repTurnSum = 0.0; repShakeSum = 0.0; repSamples = 0; ascents.clear(); repTurns.clear(); repShakes.clear()
+        repTurnSum = 0.0; repShakeSum = 0.0; repSamples = 0; ascents.clear(); ascentPeaks.clear(); repTurns.clear(); repShakes.clear()
         repEndPose.fill(0.0); calmSinceNs = 0L; longestCalmNs = 0L
     }
 
@@ -166,6 +167,16 @@ class VerticalPressRepDetector(
 
     private fun shortRise(up: Ascent): Boolean =
         ascents.size >= LEARNED_REPS && up.area < 0.5 * ascents.sorted()[ascents.size / 2]
+
+    /**
+     * A stack landing decelerates briskly and then decays in the 0.75 s leaky filter while the wrist sits still; its
+     * tail can push [Ascent.area] slightly past half of a real press even though its peak stays weak. Only suppresses
+     * set-end waiting; counting still accepts any real return.
+     */
+    private fun reboundRise(up: Ascent): Boolean = shortRise(up) ||
+        ascents.size >= LEARNED_REPS &&
+        up.area < 0.65 * ascents.sorted()[ascents.size / 2] &&
+        up.peak < 0.55 * ascentPeaks.sorted()[ascentPeaks.size / 2]
 
     /**
      * A shoulder press comes back with the forearm upright. When it ends turned over instead, the dumbbells went down to the
@@ -198,7 +209,7 @@ class VerticalPressRepDetector(
                 !(rejectStillReturn && t - lastMovingNs >= STILL_BEFORE_CLOSE_NS)) {
                 result = ProfiledMotionRepEvent(up.start, up.turn, t, (t - up.start) / 1_000_000,
                     max(up.peak, peak), up.area + area, 0.0, .65)
-                if (rejectShortPress || cleanFinish) ascents += up.area
+                if (rejectShortPress || cleanFinish) { ascents += up.area; ascentPeaks += up.peak }
                 if (watchPutDown) { val size = sqrt(pose.sumOf { it * it }); for (i in 0..2) repEndPose[i] += pose[i] / size }
                 lastCommittedEndNs = t
                 if (rejectStillReturn && repSamples > 0) {

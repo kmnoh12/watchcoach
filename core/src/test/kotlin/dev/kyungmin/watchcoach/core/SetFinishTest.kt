@@ -79,6 +79,25 @@ class SetFinishTest {
         assertTrue(now.endS!! - stopped in 0.8..1.8, "pace $pace: closed ${now.endS - stopped} s after the stop, v3 ${old.endS?.minus(stopped)}")
     }
 
+    /** 2026-12-27 machine_shoulder_press set2: a weak-peak landing rebound whose leaky tail crosses 0.5x area must not hold the set open. */
+    @Test fun aWeakPeakLandingReboundDoesNotStallSetEnd() = variants { wrist, pace ->
+        val motion = Motion(wrist, pace)
+        motion.still(1.5)
+        repeat(8) { motion.press() }
+        // Weak upward rebound (small peak, long leaky tail) when the stack lands, then a wrist glance 3.5 s later.
+        motion.stroke(0.9, 0.10, 0.25)
+        val stopped = motion.nowS
+        motion.still(3.5)
+        motion.stroke(0.3, 0.0, 0.45) // glancing at the watch while waiting
+        motion.still(8.0)
+        val old = run("machine_shoulder_press", "vertical-press-return-family-v3", 8, motion.samples)
+        val now = run("machine_shoulder_press", null, 8, motion.samples)
+        assertEquals(8, now.reps)
+        assertTrue((old.endS ?: 99.0) - stopped > 5.0, "v3 baseline must stall on pace $pace")
+        assertTrue(now.endS != null && now.endS - stopped < 3.4,
+            "pace $pace: closed ${now.endS?.minus(stopped)} s after stop (stalled past the 3.5 s glance)")
+    }
+
     @Test fun restingAtTheTopOfAnExtraPressEndsNoEarlierThanBefore() = variants { wrist, pace ->
         val motion = Motion(wrist, pace)
         motion.still(1.5)
