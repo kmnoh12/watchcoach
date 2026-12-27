@@ -1,20 +1,18 @@
 // Walking/running taken from two generated side videos: four measured step cycles, blended by speed and grade.
 import follow from './follow-data.json' with { type: 'json' };
+import cycles from './cycles.json' with { type: 'json' };
 import { rig } from './rig.js';
 import { gait } from './gait.js';
 
 const tau = Math.PI * 2, wrap = p => p - Math.floor(p), mix = (a, b, t) => a + (b - a) * t;
 const smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 const base = gait(4, 0, 0);
-// four real step cycles cut out of the two videos, kept sample for sample
-const cycles = { walk: ['flat', 30, 60], run: ['flat', 114, 129], walkUp: ['inc', 10, 38], runUp: ['inc', 120, 134] };
+// four step cycles measured from the two videos, already seamless (see cycles.py)
 const turn = a => Math.atan2(Math.sin(a), Math.cos(a));
 const mixAngle = (a, b, t) => a + turn(b - a) * t;
 function read(name, list, phase) {
-  const [clip, from, to] = cycles[name], v = list(follow[clip]), n = to - from;
-  const at = wrap(phase) * n, i = Math.floor(at);
-  const sample = k => v[from + k] - turn(v[to] - v[from]) * k / n; // close the loop
-  return mixAngle(sample(i), i + 1 < n ? sample(i + 1) : sample(0), at - i);
+  const v = list(cycles[name]), n = v.length, at = wrap(phase) * n, i = Math.floor(at);
+  return mixAngle(v[i % n], v[(i + 1) % n], at - i);
 }
 
 export function motion(speed, grade, phase) {
@@ -25,7 +23,7 @@ export function motion(speed, grade, phase) {
     mixAngle(read('run', list, p), read('runUp', list, p), up), run);
   const sides = {};
   for (const [side, offset] of [['r', 0], ['l', .5]]) // the near limbs, half a stride apart
-    sides[side] = Object.fromEntries(['thigh', 'shank', 'upper', 'fore', 'reach'].map(k => [k, at(d => d.r[k], phase + offset)]));
+    sides[side] = Object.fromEntries(['thigh', 'shank', 'upper', 'fore', 'reach'].map(k => [k, at(d => d[k], phase + offset)]));
   const hz = mix(.55 + .07 * speed, 1.3 + .022 * speed, run);
   return { bones: base.bones, root: base.root.clone(), slope, sides, torso: at(d => d.torso, phase),
     lift: Math.max(0, at(d => d.lift, phase)) * run, hz, cadence: hz * 120, stride: speed / 3.6 / hz, duty: mix(.62, .38, run) };
