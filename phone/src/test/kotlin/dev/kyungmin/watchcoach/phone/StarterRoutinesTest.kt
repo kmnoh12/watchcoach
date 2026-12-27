@@ -89,7 +89,7 @@ class StarterRoutinesTest {
         val woman = WorkoutProfile(gender = "FEMALE", experience = "NEW", weightKg = 55.0, weightMeasuredOn = "2026-12-27")
         val man = WorkoutProfile(gender = "MALE", experience = "INTERMEDIATE", weightKg = 75.0, weightMeasuredOn = "2026-12-27")
         assertEquals(20.0, kg("flat_bench", woman), 0.0)
-        assertEquals(45.0, kg("flat_bench", man), 0.0)
+        assertEquals(50.0, kg("flat_bench", man), 0.0)
         assertTrue(kg("assisted_pull_up", woman) > kg("assisted_pull_up", man))
         for (id in listOf("leg_press", "lat_pull_down", "dumbbell_lateral_raise", "barbell_row")) {
             assertTrue(id, kg(id, woman) < kg(id, man))

@@ -139,9 +139,12 @@ internal object ExerciseDefaults {
     private fun emptyBar(exercise: ExerciseDefinition) =
         if (exercise.pattern in setOf("curl", "triceps_extension", "rotation", "forearm")) 10.0 else 20.0
 
-    /** Rounds to a weight the gym really has: barbells move in 2.5 kg plates a side and never go below the bar. */
+    /** Rounds to a weight that is easy to load: barbells in 10 kg steps (arm work 5 kg) and never below the bar. */
     private fun roundGeneratedWeight(weightKg: Double, exercise: ExerciseDefinition, dumbbellStep: Boolean = false): Double = when {
-        exercise.equipment == "바벨" -> (kotlin.math.floor(weightKg / 5 + 0.5) * 5).coerceAtLeast(emptyBar(exercise))
+        exercise.equipment == "바벨" -> emptyBar(exercise).let { bar ->
+            val step = if (bar < 20.0) 5.0 else 10.0
+            (kotlin.math.floor(weightKg / step + 0.5) * step).coerceAtLeast(bar)
+        }
         exercise.equipment == "덤벨" && !dumbbellStep -> kotlin.math.floor(weightKg + 0.5).coerceAtLeast(1.0)
         else -> ProgressionDefaults.roundWeight(weightKg, exercise.equipment)
     }
