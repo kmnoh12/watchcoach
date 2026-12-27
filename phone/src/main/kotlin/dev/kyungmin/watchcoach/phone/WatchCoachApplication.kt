@@ -6,6 +6,7 @@ import dev.kyungmin.watchcoach.updates.*
 class WatchCoachApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        ExerciseDefaults.poundSteps = WorkoutUnitStore(this).defaultUnitIsPounds()
         // Before anything reads app data: a restore the process did not survive is undone.
         runCatching { UserBackup(this).recoverInterrupted() }
             .onFailure { android.util.Log.e("WatchCoach", "Interrupted restore not undone yet", it) }

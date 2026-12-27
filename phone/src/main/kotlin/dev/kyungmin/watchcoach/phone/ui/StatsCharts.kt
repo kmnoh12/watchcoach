@@ -1,5 +1,7 @@
 package dev.kyungmin.watchcoach.phone.ui
 
+import androidx.compose.runtime.remember
+import dev.kyungmin.watchcoach.core.WeightUnit
 import dev.kyungmin.watchcoach.phone.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
@@ -52,6 +54,16 @@ internal fun statsNumber(value: Double, locale: Locale = Locale.KOREA): String =
     dev.kyungmin.watchcoach.phone.LocaleFormat.formatInteger(value, locale)
 private fun weightNumber(value: Double, locale: Locale = Locale.KOREA): String =
     if (value == floor(value)) statsNumber(value, locale) else dev.kyungmin.watchcoach.phone.LocaleFormat.formatDecimal(value, locale, 1)
+/** The unit picked in Settings; stored volumes and loads stay in kilograms. */
+@Composable
+internal fun statsUnit(): WeightUnit {
+    val context = LocalContext.current
+    return remember { if (dev.kyungmin.watchcoach.phone.WorkoutUnitStore(context).defaultUnitIsPounds()) WeightUnit.LB else WeightUnit.KG }
+}
+
+/** The translated sentences spell "kg" next to their number. */
+private fun String.inUnit(unit: WeightUnit) = replace("kg", unit.label)
+
 private fun kilos(value: Double, locale: Locale = Locale.KOREA): String =
     dev.kyungmin.watchcoach.phone.LocaleFormat.formatKilos(value, locale)
 
@@ -161,17 +173,18 @@ internal fun StatsFatigue(ui: StatsUi) {
 
 @Composable
 internal fun StatsWeekSummary(current: List<Double>, previous: List<Double>) {
+    val unit = statsUnit()
     val context = androidx.compose.ui.platform.LocalContext.current
     val locale = dev.kyungmin.watchcoach.phone.LocaleFormat.activeLocale(context)
     val day = current.lastIndex
-    val delta = current.last() - previous[day]
+    val delta = unit.fromKg(current.last() - previous[day]).let { kotlin.math.round(it) }
     val weekday = LocaleFormat.weekdayFull(day, locale)
-    Text("${statsNumber(current.last(), locale)} kg", color = KColors.White, fontSize = 30.sp,
+    Text("${statsNumber(kotlin.math.round(unit.fromKg(current.last())), locale)} ${unit.label}", color = KColors.White, fontSize = 30.sp,
         fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
     val comparison = when {
         delta == 0.0 -> stringResource(R.string.stats_equal)
-        delta > 0 -> stringResource(R.string.stats_increase, statsNumber(delta, locale))
-        else -> stringResource(R.string.stats_decrease, statsNumber(abs(delta), locale))
+        delta > 0 -> stringResource(R.string.stats_increase, statsNumber(delta, locale)).inUnit(unit)
+        else -> stringResource(R.string.stats_decrease, statsNumber(abs(delta), locale)).inUnit(unit)
     }
     Text(stringResource(R.string.stats_week_compare, weekday, comparison), color = KColors.Accent, fontSize = 14.sp,
         modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
@@ -219,11 +232,12 @@ private fun smooth(points: List<Offset>): Path = Path().apply {
 
 @Composable
 internal fun StatsWeekChart(current: List<Double>, previous: List<Double>) {
+    val unit = statsUnit()
     val context = androidx.compose.ui.platform.LocalContext.current
     val locale = dev.kyungmin.watchcoach.phone.LocaleFormat.activeLocale(context)
     val weekdays = remember(locale) { dev.kyungmin.watchcoach.phone.LocaleFormat.weekdayShorts(locale) }
     Canvas(Modifier.fillMaxWidth().aspectRatio(360f / 190).semantics {
-        contentDescription = context.getString(R.string.cd_stats_week, current.joinToString { statsNumber(it, locale) }, previous.joinToString { statsNumber(it, locale) })
+        contentDescription = context.getString(R.string.cd_stats_week, current.joinToString { statsNumber(kotlin.math.round(unit.fromKg(it)), locale) }, previous.joinToString { statsNumber(kotlin.math.round(unit.fromKg(it)), locale) }).inUnit(unit)
     }) {
         scale(size.width / 360, size.height / 190, Offset.Zero) {
             val max = niceMax(maxOf(current.last(), previous.last()) * 1.05)
@@ -271,6 +285,7 @@ private fun polygon(points: List<Offset>) = Path().apply {
 
 @Composable
 internal fun StatsRadarChart(current: List<Double>, previous: List<Double>, compare: Boolean) {
+    val unit = statsUnit()
     val context = androidx.compose.ui.platform.LocalContext.current
     val locale = dev.kyungmin.watchcoach.phone.LocaleFormat.activeLocale(context)
     val groupLabels = remember(context) { StatsAnalytics.GROUPS.map { dev.kyungmin.watchcoach.phone.DisplayLabels.bodyPart(context, it) } }
@@ -281,7 +296,7 @@ internal fun StatsRadarChart(current: List<Double>, previous: List<Double>, comp
     }
     Canvas(Modifier.fillMaxWidth().aspectRatio(360f / 300).semantics {
         contentDescription = context.getString(R.string.cd_stats_radar, groupLabels.mapIndexed { i, name ->
-            "$name ${statsNumber(current[i], locale)}kg" + if (compare) context.getString(R.string.cd_stats_previous_volume, statsNumber(previous[i], locale)) else ""
+            "$name ${statsNumber(kotlin.math.round(unit.fromKg(current[i])), locale)}${unit.label}" + if (compare) context.getString(R.string.cd_stats_previous_volume, statsNumber(kotlin.math.round(unit.fromKg(previous[i])), locale)).inUnit(unit) else ""
         }.joinToString(". "))
     }) {
         scale(size.width / 360, size.height / 300, Offset.Zero) {
@@ -296,7 +311,7 @@ internal fun StatsRadarChart(current: List<Double>, previous: List<Double>, comp
                 drawLine(KColors.Selected, Offset(180f, 152f), point(i, 1f), 0.6f)
                 val p = point(i, 1.24f)
                 label(name, p.x, p.y, KColors.White, 12.5f, medium = true)
-                label(kilos(current[i], locale), p.x, p.y + 14, textSize = 11f)
+                label(kilos(unit.fromKg(current[i]), locale), p.x, p.y + 14, textSize = 11f)
             }
             if (compare) {
                 val old = polygon(List(6) { point(it, animated[it + 6]) })
@@ -315,6 +330,8 @@ internal fun StatsRadarChart(current: List<Double>, previous: List<Double>, comp
 internal fun StatsRecords(records: List<StatsAnalytics.Record>, names: Map<String, String>, today: Long) {
     val context = LocalContext.current
     val locale = LocaleFormat.activeLocale(context)
+    val unit = statsUnit()
+    fun load(kg: Double) = weightNumber(kotlin.math.round(unit.fromKg(kg) * 10) / 10.0, locale)
     if (records.isEmpty()) Text(stringResource(R.string.stats_no_new_records), color = KColors.Muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 14.dp))
     records.forEach { record ->
         val best = record.best; val previous = record.previous
@@ -322,9 +339,9 @@ internal fun StatsRecords(records: List<StatsAnalytics.Record>, names: Map<Strin
         val assisted = AssistedExercise.matches(record.exerciseId) || AssistedExercise.isAssisted(best.load)
         val delta = when {
             kg == oldKg -> countLabel(R.plurals.stats_pr_reps, best.reps - previous.reps)
-            assisted -> "−${weightNumber(oldKg - kg, locale)}kg"
-            best.reps == previous.reps -> "+${weightNumber(kg - oldKg, locale)}kg"
-            else -> stringResource(R.string.stats_pr_volume, weightNumber(kg * best.reps - oldKg * previous.reps, locale))
+            assisted -> "−${load(oldKg - kg)}${unit.label}"
+            best.reps == previous.reps -> "+${load(kg - oldKg)}${unit.label}"
+            else -> stringResource(R.string.stats_pr_volume, load(kg * best.reps - oldKg * previous.reps)).inUnit(unit)
         }
         Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -334,7 +351,7 @@ internal fun StatsRecords(records: List<StatsAnalytics.Record>, names: Map<Strin
                     color = KColors.Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text("${weightNumber(kg, locale)}kg × ${best.reps}", color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Text("${load(kg)}${unit.label} × ${best.reps}", color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 Text(delta, color = KColors.Accent, fontSize = 12.sp)
             }
         }

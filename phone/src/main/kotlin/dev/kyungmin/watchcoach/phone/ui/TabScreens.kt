@@ -557,8 +557,9 @@ private fun RecordCard(record: WorkoutRecord, selecting: Boolean, checked: Boole
         val volume: @Composable (Alignment.Horizontal) -> Unit = { side ->
             Column(horizontalAlignment = side, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(androidx.compose.ui.text.buildAnnotatedString {
-                    append(volumeText(record.volumeKg, record.volumeKnown, locale))
-                    withStyle(androidx.compose.ui.text.SpanStyle(color = KColors.Muted, fontSize = 12.sp, fontWeight = FontWeight.Normal)) { append(" kg") }
+                    val unit = statsUnit()
+                    append(volumeText(kotlin.math.round(unit.fromKg(record.volumeKg)), record.volumeKnown, locale))
+                    withStyle(androidx.compose.ui.text.SpanStyle(color = KColors.Muted, fontSize = 12.sp, fontWeight = FontWeight.Normal)) { append(" ${unit.label}") }
                 }, color = KColors.White, fontSize = 17.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.2).sp, style = RecordNumerals)
                 Text(stringResource(R.string.stats_volume), color = KColors.Muted, fontSize = 12.sp)
             }
@@ -663,7 +664,7 @@ fun StatsScreen(ui: StatsUi) {
                             stringResource(R.string.stats_count_workouts, statsNumber((selected.size + cardio.size).toDouble(), locale)) to stringResource(R.string.stats_workouts),
                             stringResource(R.string.stats_count_minutes, statsNumber(minutes.toDouble(), locale)) to stringResource(R.string.stats_total_time),
                             countLabel(R.plurals.stats_count_sets, if (selected.sumOf { it.sets.toLong() } == 1L) 1 else 2, statsNumber(selected.sumOf { it.sets.toLong() }.toDouble(), locale)) to stringResource(R.string.stats_total_sets),
-                            "${statsNumber(selected.sumOf { it.volumeKg }, locale)}kg" to stringResource(R.string.stats_total_volume),
+                            statsUnit().let { "${statsNumber(kotlin.math.round(it.fromKg(selected.sumOf { row -> row.volumeKg })), locale)}${it.label}" } to stringResource(R.string.stats_total_volume),
                         )
                     }
                     MetricGrid(totals)

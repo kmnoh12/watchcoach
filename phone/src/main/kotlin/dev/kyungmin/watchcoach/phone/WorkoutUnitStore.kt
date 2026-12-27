@@ -32,6 +32,7 @@ internal class WorkoutUnitStore(context: Context) {
 
     fun saveDefaultUnitIsPounds(pounds: Boolean) {
         prefs.edit().putBoolean(KEY_DEFAULT_POUNDS, pounds).apply()
+        ExerciseDefaults.poundSteps = pounds
     }
 
     private companion object {

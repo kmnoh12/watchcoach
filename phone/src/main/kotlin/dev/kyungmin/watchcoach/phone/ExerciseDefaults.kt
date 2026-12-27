@@ -1,5 +1,6 @@
 package dev.kyungmin.watchcoach.phone
 
+import dev.kyungmin.watchcoach.core.WeightUnit
 import dev.kyungmin.watchcoach.core.AssistedExercise
 import dev.kyungmin.watchcoach.core.ExerciseHistoryCodec
 import dev.kyungmin.watchcoach.core.ExerciseLog
@@ -140,7 +141,17 @@ internal object ExerciseDefaults {
         if (exercise.pattern in setOf("curl", "triceps_extension", "rotation", "forearm")) 10.0 else 20.0
 
     /** Rounds to a weight that is easy to load: barbells in 10 kg steps (arm work 5 kg) and never below the bar. */
-    private fun roundGeneratedWeight(weightKg: Double, exercise: ExerciseDefinition, dumbbellStep: Boolean = false): Double = when {
+    private fun roundGeneratedWeight(weightKg: Double, exercise: ExerciseDefinition, dumbbellStep: Boolean = false): Double {
+        val rounded = kilogramStep(weightKg, exercise, dumbbellStep)
+        if (!poundSteps || rounded <= 0) return rounded
+        // A plate or pin in a pound gym: whole 5 lb, so 20 kg shows as 45 and not 44.1.
+        return WeightUnit.LB.toKg((kotlin.math.floor(WeightUnit.LB.fromKg(rounded) / 5 + 0.5) * 5).coerceAtLeast(5.0))
+    }
+
+    /** Set from the unit picked in Settings when the app starts and when it changes. */
+    @Volatile var poundSteps = false
+
+    private fun kilogramStep(weightKg: Double, exercise: ExerciseDefinition, dumbbellStep: Boolean): Double = when {
         exercise.equipment == "바벨" -> emptyBar(exercise).let { bar ->
             val step = if (bar < 20.0) 5.0 else 10.0
             (kotlin.math.floor(weightKg / step + 0.5) * step).coerceAtLeast(bar)

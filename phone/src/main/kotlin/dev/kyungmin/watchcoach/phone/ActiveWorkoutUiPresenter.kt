@@ -297,6 +297,8 @@ internal object ActiveWorkoutUiPresenter {
         val routineExercise = routine.exercises.getOrNull(index) ?: return null
         // Same whole history as the exercise info card; the cache drops old bests and still holds skipped "0회" days.
         val history = runCatching { FinishedWorkoutStore(context).historyForRecords() }.getOrElse { fallbackHistory() }
+        val unit = if (active?.poundExercises?.contains(routineExercise.exercise.id)
+                ?: WorkoutUnitStore(context).defaultUnitIsPounds()) WeightUnit.LB else WeightUnit.KG
         return ExerciseRecordUi(
             name = DisplayLabels.exerciseName(context, routineExercise.exercise),
             hold = routineExercise.exercise.kind == ExerciseKind.HOLD,
@@ -322,7 +324,7 @@ internal object ActiveWorkoutUiPresenter {
                     date = LocaleFormat.formatMonthDay(LocalDate.ofEpochDay(log.epochDay), LocaleFormat.activeLocale(context)),
                     lines = log.sets.mapIndexed { i, set ->
                         val weight = set.weightKg
-                        "${i + 1}  ${if (weight == null) "" else cleanWeightText(weight) + "kg × "}${set.durationSeconds?.let(HoldExercise::time) ?: context.countText(R.plurals.count_reps, set.reps)}"
+                        "${i + 1}  ${if (weight == null) "" else unit.text(weight) + unit.label + " × "}${set.durationSeconds?.let(HoldExercise::time) ?: context.countText(R.plurals.count_reps, set.reps)}"
                     }.take(5).joinToString("\n"),
                 )
             },
@@ -330,11 +332,11 @@ internal object ActiveWorkoutUiPresenter {
                 history.heaviestSet(routineExercise.exercise.id)?.let { (_, set) ->
                     add(
                         context.getString(R.string.exercise_best_weight) to
-                            context.getString(R.string.result_weight_reps, cleanWeightText(set.weightKg!!) + "kg", set.reps.toString()),
+                            context.getString(R.string.result_weight_reps, unit.text(set.weightKg!!) + unit.label, set.reps.toString()),
                     )
                 }
                 history.bestVolume(routineExercise.exercise.id)?.let {
-                    add(context.getString(R.string.exercise_best_volume) to "${resultNumber(it.volumeKg)}kg")
+                    add(context.getString(R.string.exercise_best_volume) to "${resultNumber(kotlin.math.round(unit.fromKg(it.volumeKg)))}${unit.label}")
                 }
             },
         )
