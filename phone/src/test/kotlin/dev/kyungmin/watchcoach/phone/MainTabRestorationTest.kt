@@ -1,5 +1,6 @@
 package dev.kyungmin.watchcoach.phone
 
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -27,7 +28,7 @@ class MainTabRestorationTest {
         }
     }
 
-    @Test fun calibrationTabSurvivesActivityRecreation() {
+    @Test fun hiddenCalibrationTabIsNotRestored() {
         val controller = Robolectric.buildActivity(MainActivity::class.java).create().start().resume().visible()
         try {
             val exercise = MainActivity::class.java.getDeclaredField("selectedCalibrationExerciseId")
@@ -42,9 +43,7 @@ class MainTabRestorationTest {
             val tab = MainActivity::class.java.getDeclaredField("currentTab").apply { isAccessible = true }
             assertEquals("CALIBRATION", tab.get(controller.get()).toString())
             controller.recreate()
-            assertEquals("Activity recreation must preserve the selected calibration tab",
-                "CALIBRATION", tab.get(controller.get()).toString())
-            assertEquals("smith_squat", exercise.get(controller.get()))
+            assertNotEquals("A removed tab must not come back", "CALIBRATION", tab.get(controller.get()).toString())
         } finally {
             controller.pause().stop().destroy()
         }

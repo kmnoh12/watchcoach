@@ -103,10 +103,6 @@ internal fun SettingsScreen(
             ProgressionSection(progression, onProgressionChange)
             Spacer(Modifier.height(16.dp))
             DefaultRestSection(restSeconds, onRestClick)
-            if (!BuildConfig.STORE_BUILD) {
-                Spacer(Modifier.height(16.dp))
-                PersonalizationSection(personalization, onPersonalizationChange)
-            }
             Spacer(Modifier.height(16.dp))
             OneArmSection(oneArmOnly, onOneArmOnlyChange)
             Spacer(Modifier.height(16.dp))

@@ -68,15 +68,9 @@ class StoreManifestAuditTest {
         assertTrue("dev.kyungmin.kcoach.OTA_ROLE" in removedMeta)
     }
 
-    @Test fun storeManifestRunsWorkoutServiceAsSpecialUseWithAReason() {
-        val doc = parseXml(phoneDir().resolve("src/store/AndroidManifest.xml"))
-        val permissions = doc.elements("uses-permission").associate {
-            it.getAttributeNS(androidNs, "name") to it.getAttributeNS(toolsNs, "node")
-        }
-        assertEquals("remove", permissions["android.permission.FOREGROUND_SERVICE_DATA_SYNC"])
-        assertEquals("", permissions["android.permission.FOREGROUND_SERVICE_SPECIAL_USE"])
+    @Test fun bothBuildsDeclareWhyTheWorkoutServiceIsSpecialUse() {
+        val doc = parseXml(phoneDir().resolve("src/main/AndroidManifest.xml"))
         val service = doc.elements("service").single { it.getAttributeNS(androidNs, "name") == ".PhoneWorkoutService" }
-        assertEquals("specialUse", service.getAttributeNS(androidNs, "foregroundServiceType"))
         val reason = service.getElementsByTagName("property").item(0) as Element
         assertEquals("android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE", reason.getAttributeNS(androidNs, "name"))
         assertTrue(reason.getAttributeNS(androidNs, "value").isNotBlank())
@@ -107,12 +101,12 @@ class StoreManifestAuditTest {
             .map { it.getAttributeNS(androidNs, "name") }
             .toSet()
         assertTrue("android.permission.FOREGROUND_SERVICE" in permissions)
-        assertTrue("android.permission.FOREGROUND_SERVICE_DATA_SYNC" in permissions)
+        assertTrue("android.permission.FOREGROUND_SERVICE_SPECIAL_USE" in permissions)
 
         val workoutService = doc.elements("service")
             .single { it.getAttributeNS(androidNs, "name") == ".PhoneWorkoutService" }
         val fgsType = workoutService.getAttributeNS(androidNs, "foregroundServiceType")
-        assertEquals("dataSync", fgsType)
+        assertEquals("specialUse", fgsType)
         // Guard against blindly declaring health/connectedDevice on phone without the backing permissions required on API 34+.
         assertFalse("health" in fgsType && "android.permission.ACTIVITY_RECOGNITION" !in permissions &&
             "android.permission.BODY_SENSORS" !in permissions && "android.permission.HIGH_SAMPLING_RATE_SENSORS" !in permissions)

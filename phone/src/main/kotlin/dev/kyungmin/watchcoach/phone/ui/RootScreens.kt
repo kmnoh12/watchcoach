@@ -112,7 +112,7 @@ internal enum class RootTab(val icon: KIcon, val title: Int) {
     MENU(KIcon.Menu, R.string.tab_menu),
 }
 
-internal val visibleTabs = RootTab.entries.filterNot { BuildConfig.STORE_BUILD && it == RootTab.CALIBRATION }
+internal val visibleTabs = RootTab.entries.filterNot { it == RootTab.CALIBRATION }
 
 /** False on the first frame, true right after: lets values animate in when a screen opens. */
 @Composable

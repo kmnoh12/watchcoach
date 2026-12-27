@@ -749,7 +749,7 @@ fun MenuScreen(version: String, actions: MenuActions, notice: OtaNotice? = null,
         onDispose { unsubscribe?.invoke() }
     }
     var document by rememberSaveable { mutableStateOf<Int?>(null) }
-    if (BuildConfig.STORE_BUILD && document != null) {
+    if (document != null) {
         val close = { document = null }
         BackHandler(onBack = close)
         StoreDocument(document!!, close)
@@ -758,19 +758,16 @@ fun MenuScreen(version: String, actions: MenuActions, notice: OtaNotice? = null,
     TabPage(stringResource(R.string.menu_title), "", KIcon.Settings, actions.openSettings) {
         Spacer(Modifier.height(20.dp))
         UpdatedBanner(notice, onNoticeShown)
-        if (!BuildConfig.STORE_BUILD) MenuTipBox()
         Spacer(Modifier.height(28.dp))
         SectionCard(stringResource(R.string.menu_app), listOf(stringResource(R.string.menu_version) to version))
-        if (BuildConfig.STORE_BUILD) {
-            Spacer(Modifier.height(24.dp))
-            for (title in listOf(R.string.store_privacy, R.string.store_health, R.string.store_licenses)) {
-                HairlineRule()
-                Text(
-                    stringResource(title), color = KColors.White, fontSize = 16.sp,
-                    modifier = Modifier.fillMaxWidth().tapClickable(role = Role.Button) { document = title }
-                        .padding(vertical = 16.dp),
-                )
-            }
+        Spacer(Modifier.height(24.dp))
+        for (title in listOf(R.string.store_privacy, R.string.store_health, R.string.store_licenses)) {
+            HairlineRule()
+            Text(
+                stringResource(title), color = KColors.White, fontSize = 16.sp,
+                modifier = Modifier.fillMaxWidth().tapClickable(role = Role.Button) { document = title }
+                    .padding(vertical = 16.dp),
+            )
         }
         // A store build has no self-update, so no card (the store updates the app).
         if (OtaBuild.SELF_UPDATE) {
@@ -922,26 +919,4 @@ private fun UpdateButton(action: OtaAction, label: String, onClick: () -> Unit) 
     }
 }
 
-private val MENU_TIPS = listOf(
-    R.string.menu_tip_wearing,
-    R.string.menu_tip_calibration,
-    R.string.menu_tip_privacy,
-)
 
-@Composable
-private fun MenuTipBox() {
-    var index by remember { mutableStateOf(0) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            kotlinx.coroutines.delay(5_000)
-            index = (index + 1) % MENU_TIPS.size
-        }
-    }
-    Box(
-        Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(KShape.Control)
-            .border(0.5.dp, KColors.Outline, KShape.Control).padding(horizontal = 16.dp, vertical = 14.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Text(stringResource(MENU_TIPS[index]), color = KColors.Soft, fontSize = 14.sp)
-    }
-}

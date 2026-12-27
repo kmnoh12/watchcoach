@@ -267,9 +267,8 @@ class PhoneWorkoutService : Service() {
                 this,
                 NOTIFICATION_ID,
                 buildNotification(postedWorkout),
-                // Store build: src/store/AndroidManifest.xml declares specialUse (ServiceCompat drops it below Android 14).
-                if (BuildConfig.STORE_BUILD) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-                else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+                // Declared specialUse in the manifest; ServiceCompat drops it below Android 14.
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
             )
         }
         if (promoted) {
