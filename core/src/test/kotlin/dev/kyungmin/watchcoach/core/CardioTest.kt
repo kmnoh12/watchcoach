@@ -42,5 +42,7 @@ class CardioTest {
         assertEquals("50", incline.adjust(true, 100).secondary)
         assertEquals("0.5", CardioSettings(CardioMachine.TREADMILL).adjust(true, 1).secondary)
         assertEquals(incline, CardioSettings.decode(incline.encode()))
+        val row = CardioRecord(java.util.UUID.randomUUID().toString(), 100, 60000, incline, null, 10, null)
+        assertEquals(row, CardioRecord.decode(row.encode()))
     }
 }

@@ -77,3 +77,35 @@ fun CardioSettings.calories(elapsedMs: Long, weightKg: Double?, steps: Int?, ave
     val correction = averageBpm?.takeIf { it > 0 }?.let { ((it - 130) / 500.0).coerceIn(-0.1, 0.1) } ?: 0.0
     return (oxygen * kg / 1000 * 5 * minutes * (1 + correction)).roundToInt()
 }
+
+data class CardioRecord(
+    val id: String,
+    val startedMs: Long,
+    val elapsedMs: Long,
+    val settings: CardioSettings,
+    val steps: Int?,
+    val kcal: Int,
+    val averageBpm: Int?,
+) {
+    init {
+        require(id == java.util.UUID.fromString(id).toString())
+        require(startedMs in 1..253402300799999L && elapsedMs >= 0)
+        require(steps == null || steps >= 0 && settings.machine != CardioMachine.BIKE)
+        require(kcal >= 0 && (averageBpm == null || averageBpm in 20..240))
+    }
+
+    fun encode() = listOf(id, startedMs, elapsedMs, settings.encode(), steps ?: -1, kcal, averageBpm ?: 0).joinToString("|")
+
+    companion object {
+        const val PATH = "/watchcoach/cardio"
+        const val ACK = "/watchcoach/cardio/ack"
+
+        fun decode(raw: String): CardioRecord {
+            require(raw.length <= 256)
+            val fields = raw.split('|')
+            require(fields.size == 7)
+            return CardioRecord(fields[0], fields[1].toLong(), fields[2].toLong(), CardioSettings.decode(fields[3]),
+                fields[4].toInt().takeUnless { it == -1 }, fields[5].toInt(), fields[6].toInt().takeUnless { it == 0 })
+        }
+    }
+}
