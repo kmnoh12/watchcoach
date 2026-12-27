@@ -39,7 +39,11 @@ class RestCompressorTest {
             DetectorCompatibility.forPhone(ExerciseTrackingProfiles.resolve(exercise), knows).id
         assertTrue("+rest1" in id("machine_fly"))
         assertFalse("+rest1" in id("machine_fly", DetectorCompatibility.announced - DetectorCompatibility.REST_CHANGE))
-        for (excluded in listOf("flat_bench", "seated_row", "dumbbell_lateral_raise", "lying_tbar_row")) {
+        for (exercise in listOf("smith_flat_bench_press", "cable_seated_row")) {
+            assertTrue("+rest1" in id(exercise), exercise)
+            assertFalse("+rest1" in id(exercise, DetectorCompatibility.announced - DetectorCompatibility.REST_CHANGE), exercise)
+        }
+        for (excluded in listOf("flat_bench", "smith_incline_bench_press", "seated_row", "dumbbell_lateral_raise", "lying_tbar_row")) {
             assertFalse("+rest1" in id(excluded), excluded)
         }
     }

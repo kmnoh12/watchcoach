@@ -124,9 +124,7 @@ object DetectorCompatibility {
     internal const val REST_MARK = "rest1"
 
     /**
-     * Engines on which replays showed that taking rests out helps and loses nothing. Left out because a stored set or an
-     * inserted pause got worse: translation-press v7, cycle-axis v27 (seated rows), v41 (dumbbell lateral raise) and
-     * v17 (lying T-bar row). Engines with neither a stored set nor a synthetic check are left out too.
+     * Engines checked as a group. Some shared versions need a narrower exercise check below.
      */
     private val REST_ENGINES: Set<String> = setOf(
         "flexion-extension-pose-v8", "flexion-extension-pose-v9",
@@ -136,6 +134,13 @@ object DetectorCompatibility {
         "multi-axis-return-family-v4", "multi-axis-return-family-v6", "multi-axis-return-family-v7",
         "multi-axis-return-family-v8", "arc-return-family-v2", "forearm-rotation-family-v4", "pull-return-family-v11",
     ) + listOf(15, 16, 33, 35, 37, 38, 39, 40).map { "cycle-axis-return-family-v$it" }
+
+    // The same clock change added a rep on flat bench, lost reps on Smith incline
+    // and introduced misses on seated row. Keep those paths on their original clock.
+    private val REST_EXERCISES = mapOf(
+        "smith_flat_bench_press" to "translation-press-return-family-v7",
+        "cable_seated_row" to "cycle-axis-return-family-v27",
+    )
 
     internal fun restCompressed(profile: ExerciseTrackingProfile): Boolean =
         profile.id.substringAfter('+', "").split('+').contains(REST_MARK)
@@ -154,7 +159,8 @@ object DetectorCompatibility {
             if (change.name !in phoneKnows) id = change.replaces
         }
         val base = id.substringBefore('+')
-        if (REST_CHANGE in phoneKnows && base in REST_ENGINES && !restCompressed(profile)) {
+        val checked = base in REST_ENGINES || REST_EXERCISES[profile.exerciseId] == base
+        if (REST_CHANGE in phoneKnows && checked && !restCompressed(profile)) {
             id = base + "+" + REST_MARK + id.substring(base.length)
         }
         return if (id == profile.id) profile else profile.copy(id = id)
