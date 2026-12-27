@@ -1,6 +1,6 @@
 // Aims every limb of the character at measured side-view angles.
 import * as THREE from 'three';
-import hands from './hands.json' with { type: 'json' };
+import gripped from './body.json' with { type: 'json' };
 
 export function rig(hero, bind, deck) {
 const X = new THREE.Vector3(1, 0, 0), at = name => hero.scene.worldToLocal(hero.bones[name].getWorldPosition(new THREE.Vector3()));
@@ -14,38 +14,25 @@ function aim(name, child, angle, out) {
   bone.quaternion.premultiply(frame.clone().invert().multiply(turn).multiply(frame));
   deck.updateWorldMatrix(true, true);
 }
-// Hands: the app viewer's gripping hand (the one that holds dumbbell handles) replaces this model's open hand.
-for (const [n, q] of Object.entries(bind)) hero.bones[n].quaternion.copy(q);
-hero.scene.updateMatrixWorld(true);
-let skin = null;
-hero.scene.traverse(mesh => {
-  if (!mesh.isSkinnedMesh) return;
-  const names = mesh.skeleton.bones.map(b => b.name), geo = mesh.geometry;
-  const j = geo.attributes.skinIndex, w = geo.attributes.skinWeight;
-  const handy = v => [0, 1, 2, 3].reduce((sum, k) =>
-    sum + (/^(hand|index|middle|ring|pinky|thumb)_/.test(names[j.getComponent(v, k)]) ? w.getComponent(v, k) : 0), 0) > .6;
-  const index = geo.index ? Array.from(geo.index.array) : Array.from({ length: geo.attributes.position.count }, (_, i) => i);
-  const keep = [];
-  for (let t = 0; t < index.length; t += 3) {
-    const tri = index.slice(t, t + 3);
-    if (tri.filter(handy).length < 3) keep.push(...tri); else skin = mesh.material;
-  }
-  if (keep.length !== index.length) geo.setIndex(keep);
-});
-for (const side of ['l', 'r']) {
-  const hand = hero.bones[`hand_${side}`];
-  const local = n => hand.worldToLocal(hero.bones[`${n}_${side}`].getWorldPosition(new THREE.Vector3()));
-  const middle = local('middle_01'), along = middle.clone().normalize();
-  const across = local('index_01').sub(local('pinky_01')); across.addScaledVector(along, -across.dot(along)).normalize();
-  const palm = new THREE.Vector3().crossVectors(across, along).normalize();
-  if (palm.dot(local('thumb_01')) < 0) palm.negate();
-  const source = hands[side], scale = middle.length() / source.knuckle;
-  const points = source.points.map(([x, y, z]) => across.clone().multiplyScalar(x).addScaledVector(along, y).addScaledVector(palm, z).multiplyScalar(scale));
-  const geometry = new THREE.BufferGeometry().setFromPoints(source.faces.flatMap(f => f.map(i => points[i])));
+// Body: the app viewer's mesh with its hands closed. One continuous skin, so there is no wrist seam.
+let body = null;
+hero.scene.traverse(mesh => { if (mesh.isSkinnedMesh && mesh.name === 'V5_Body') body = mesh; });
+if (body && !body.userData.gripped) {
+  const order = body.skeleton.bones.map(b => b.name), joints = [], weights = [];
+  gripped.joints.forEach((row, v) => {
+    const top = row.map((j, k) => [gripped.weights[v][k], order.indexOf(gripped.bones[j])])
+      .filter(([w, j]) => w > 0 && j >= 0).sort((x, y) => y[0] - x[0]).slice(0, 4);
+    const sum = top.reduce((t, [w]) => t + w, 0);
+    for (let k = 0; k < 4; k++) { weights.push(top[k] ? top[k][0] / sum : 0); joints.push(top[k] ? top[k][1] : 0); }
+  });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(gripped.points.flatMap(([x, y, z]) => [x, z, -y]), 3));
+  geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(joints, 4));
+  geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(weights, 4));
+  geometry.setIndex(gripped.triangles.flat());
   geometry.computeVertexNormals();
-  const mesh = new THREE.Mesh(geometry, skin);
-  mesh.castShadow = mesh.receiveShadow = true;
-  hand.add(mesh);
+  body.geometry = geometry;
+  body.userData.gripped = true;
 }
 let home;
 // sample: { r, l: { thigh, shank, upper, fore }, torso, lift, slope } in radians

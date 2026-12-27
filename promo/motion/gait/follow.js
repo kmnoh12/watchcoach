@@ -52,7 +52,7 @@ window.check = async (frames) => {
     video.currentTime = (f + .5) / 24; await new Promise(r => video.onseeked = r); video.pause();
     const wide = video.videoWidth > video.videoHeight, sw = video.videoWidth * (wide ? .36 : .62);
     g.drawImage(video, video.videoWidth * (wide ? .25 : .2), video.videoHeight * .08, sw, video.videoHeight * .84, i * 300, 0, 300, 400);
-    pose(clip, f);
+    renderer.setScissor(0, 0, 0, 0); pose(clip, f);
     const h = canvas.height, w = h * .75; g.drawImage(canvas, (canvas.width - w) / 2, 0, w, h, i * 300, 400, 300, 400);
     const deg = (a, b) => { const p = at(a), q = at(b); return Math.round(Math.atan2(q.z - p.z, p.y - q.y) * 180 / Math.PI); };
     rows.push({ f, got: [deg('upperarm_r', 'lowerarm_r'), deg('lowerarm_r', 'hand_r')],
@@ -78,6 +78,22 @@ window.hand4 = () => {
   [[-1, 0, 0], [0, 0, 1], [1, 0, 0], [0, -.3, -1]].forEach((d, i) => {
     const c = new THREE.PerspectiveCamera(20, w / h, .01, 9);
     c.position.copy(p).addScaledVector(new THREE.Vector3(...d).normalize(), .8); c.lookAt(p);
+    renderer.setViewport((i % 2) * w / 2, (i < 2 ? 1 : 0) * h / 2, w / 2, h / 2);
+    renderer.setScissor((i % 2) * w / 2, (i < 2 ? 1 : 0) * h / 2, w / 2, h / 2);
+    renderer.render(scene, c);
+  });
+  renderer.setScissorTest(false); renderer.setViewport(0, 0, w, h);
+};
+// wrists up close: two moments, seen from the side and from the front
+window.wrists = () => {
+  video.pause();
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  renderer.setScissorTest(true);
+  [[45, [-1, 0, 0]], [118, [-1, 0, 0]], [45, [0, 0, 1]], [118, [-.5, .2, 1]]].forEach(([f, d], i) => {
+    renderer.setScissor(0, 0, 0, 0); pose(clip, f);
+    const p = at('hand_r');
+    const c = new THREE.PerspectiveCamera(26, w / h, .01, 9);
+    c.position.copy(p).addScaledVector(new THREE.Vector3(...d).normalize(), .85); c.lookAt(p);
     renderer.setViewport((i % 2) * w / 2, (i < 2 ? 1 : 0) * h / 2, w / 2, h / 2);
     renderer.setScissor((i % 2) * w / 2, (i < 2 ? 1 : 0) * h / 2, w / 2, h / 2);
     renderer.render(scene, c);
