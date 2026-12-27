@@ -60,15 +60,20 @@ internal class WorkoutTermination(private val context: Context) {
 
     private fun finishAndClear(nowMs: Long) {
         val id = prefs.getString("session", null) ?: return
-        // Local discard must not depend on watch availability or outbox write success.
-        val queued = runCatching {
-            PhoneCommandOutbox(context).enqueue(WearSync.command("STOP", id, "", 0, 0))
-        }
         val store = SessionStore(context)
         val saveCompleted = prefs.getBoolean("saveCompleted", true)
-        val stored = store.loadActive().getOrThrow()
+        val loaded = store.loadActive()
+        val stored = loaded.getOrNull()
         val journalled = prefs.getString("snapshot", null)?.let { runCatching { WorkoutSnapshotCodec.decode(it) }.getOrNull() }
         val snapshot = journalled?.takeIf { it.sessionId == id && stored?.sessionId == id } ?: stored
+        // A saved workout ends on the watch with its result screen; a dropped or empty one just stops.
+        // Local discard must not depend on watch availability or outbox write success.
+        val queued = runCatching {
+            val done = snapshot?.takeIf { saveCompleted && it.sessionId == id && it.plannedSets.any { set -> set.completed } }
+            PhoneCommandOutbox(context).enqueue(done?.let { WearSync.complete(it, mayGoOn = false) }
+                ?: WearSync.command("STOP", id, "", 0, 0))
+        }
+        loaded.getOrThrow()
         if (snapshot?.sessionId == id) {
             if (saveCompleted) {
                 val pausedMs = snapshot.totalPausedMs + if (snapshot.pausedSinceMs > 0)
@@ -87,7 +92,7 @@ internal class WorkoutTermination(private val context: Context) {
             check(store.clearActive(id)) { "Failed to close stopped workout" }
         }
         if (!saveCompleted || snapshot?.plannedSets?.none { it.completed } == true) WorkoutTimeStore(context).discard(id)
-        queued.getOrThrow() // Leave the journal for durable STOP retry if enqueue failed.
+        queued.getOrThrow() // Leave the journal for durable retry of the watch command if enqueue failed.
         check(prefs.edit().remove("session").remove("saveCompleted").remove("snapshot").commit())
     }
 }

@@ -116,7 +116,7 @@ class WorkoutTerminationTest {
         assertFalse(saved.snapshot.plannedSets.last().completed)
         assertEquals(1, saved.minutes)
         assertEquals(1, WorkoutLogStore(app).load().size)
-        assertEquals("STOP", WearSync.parse(PhoneCommandOutbox(app).pending()!!)[1])
+        assertEquals("COMPLETE", WearSync.parse(PhoneCommandOutbox(app).pending()!!)[1])
     }
 
     @Test fun saveCompletedStopWithNoCompletedSetsCreatesNoHistory() {
@@ -134,7 +134,7 @@ class WorkoutTerminationTest {
         assertTrue(WorkoutTermination(app).stop(saveCompleted = true).isFailure)
         assertNotNull(SessionStore(app).loadActive().getOrThrow())
         assertTrue(WorkoutTermination(app).pending())
-        assertEquals("STOP", WearSync.parse(PhoneCommandOutbox(app).pending()!!)[1])
+        assertEquals("COMPLETE", WearSync.parse(PhoneCommandOutbox(app).pending()!!)[1])
         prefs.edit().remove("session:task-removed").commit()
         assertTrue(WorkoutTermination(app).recover(61_000).isSuccess)
         assertNull(SessionStore(app).loadActive().getOrThrow())
