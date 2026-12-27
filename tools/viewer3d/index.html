@@ -2861,6 +2861,11 @@ function dropGhost(g) {
 }
 
 function advanceViewer(now) {
+  if (cardio) {
+    cardio.update(cardioLast === null ? 0 : Math.min(.05, Math.max(0, now - cardioLast) / 1000));
+    cardioLast = now;
+    return;
+  }
   if (transition) {
     if (pendingExercise?.model) beginExerciseMorph(now);
     else advanceExerciseMorph(now);
@@ -2896,7 +2901,7 @@ function drawViewer(updateControls = true) {
   if (!hasSize || renderer.getContext().isContextLost()) return;
   if (updateControls) controls.update();
   renderer.render(scene, camera);
-  if (shown.length) window.viewerStartup.frame();
+  if (shown.length || cardio) window.viewerStartup.frame();
 }
 
 const REP_FRAME_INTERVAL = 1000/60;
@@ -2932,6 +2937,27 @@ renderer.setAnimationLoop(now => {
   forceFrame = false;
 });
 
+// cardio_<machine> exercises: posed live from the two numbers in the app (speed/incline, or level/watts).
+const CARDIO = /^cardio_(treadmill|incline|stairs|bike)$/.exec(EX || "")?.[1];
+let cardio = null, cardioLast = null, cardioValues = [Number(params.get("a")) || 4, Number(params.get("b")) || 0];
+window.setCardio = (a, b) => { cardioValues = [a, b]; cardio?.set(a, b); };
+async function startCardio() {
+  const [{ createCardio, CARDIO_MUSCLES }, base, watch, muscles] = await Promise.all([
+    import("./cardio/cardio.js"), fetchHumanBase(), fetchWatch(), MUSCLES ? fetchMuscles() : null]);
+  const scene3d = await createCardio(CARDIO, base, transitionBind, watch, ...cardioValues);
+  scene3d.set(...cardioValues);
+  if (muscles) { muscles.targets[EX] = CARDIO_MUSCLES[CARDIO]; paintMuscles(scene3d.model, EX, muscles); }
+  world.add(scene3d.group);
+  cardio = scene3d;
+  resize();
+  const corners = cardio.corners(), centre = new THREE.Box3().setFromPoints(corners).getCenter(new THREE.Vector3());
+  defaultView = fitViewToPoints([corners.flatMap(v => v.toArray())], centre, new THREE.Vector3(...cardio.direction), camera.aspect, 1);
+  userOrbited = false;
+  setView(defaultView);
+  if (!window.viewerStartup.ready()) return;
+  drawViewer();
+  window.__ready = true;
+}
 async function start() {
   const cameraReady = fetch("camera_views.json", { cache: "no-store" })
     .then(r => r.ok ? r.json() : {})
@@ -2976,7 +3002,7 @@ async function start() {
 window.addEventListener("pageshow", event => {
   if (event.persisted) location.replace(location.href.replace(/([?&])__restore=\d+/, "$1__restore=" + Date.now()));
 });
-if (EX) start().catch(error => {
+if (EX) (CARDIO ? startCardio() : start()).catch(error => {
   console.error(error);
   renderer.setAnimationLoop(null);
   window.viewerStartup.failed();

@@ -43,6 +43,8 @@ class Exercise3DView(
     initialLoadKg: Double? = null,
     /** A kept view left off screen this long tears itself down (0 = never), so a warm viewer cannot linger. */
     private val releaseWhenDetachedMs: Long = 0,
+    /** The two numbers of a `cardio_*` exercise: speed and incline, or level and watts. */
+    private var cardio: Pair<Double, Double>? = null,
 ) : FrameLayout(context) {
     private var web: WebView? = null
     private var lastRendererDeath: Long? = null
@@ -100,8 +102,9 @@ class Exercise3DView(
         val query = listOf(light, if (tag == "ko") "" else "lang=$tag").filter { it.isNotEmpty() }.joinToString("&")
         val navQuery = "nav=$navigation" + if (paused) "&paused=1" else ""
         val fps = if (LIMIT_REP_FPS) "&fps=60" else "" // capped at 60 fps on every phone, including 90/120 Hz
+        val cardioQuery = cardio?.let { "&a=${it.first}&b=${it.second}" }.orEmpty()
         val url = if (page != null) "https://$HOST/$page?$navQuery"
-            else "https://$HOST/index.html?$navQuery$fps&ex=$exerciseId&muscles=1$loadQuery"
+            else "https://$HOST/index.html?$navQuery$fps&ex=$exerciseId&muscles=1$loadQuery$cardioQuery"
         return url + if (query.isEmpty()) "" else "&$query"
     }
 
@@ -135,6 +138,17 @@ class Exercise3DView(
 
     private fun paintFatigue() {
         if (pageReady && !destroyed) fatigueJson?.let { web?.evaluateJavascript("window.setFatigue && window.setFatigue($it)", null) }
+    }
+
+    /** A cardio machine's pace changed; the page keeps moving at the new one. */
+    fun setCardio(first: Double, second: Double) {
+        if (cardio == first to second) return
+        cardio = first to second
+        paintCardio()
+    }
+
+    private fun paintCardio() {
+        if (pageReady && !destroyed) cardio?.let { web?.evaluateJavascript("window.setCardio && window.setCardio(${it.first}, ${it.second})", null) }
     }
 
     fun setLoad(kg: Double?, animate: Boolean = true) {
@@ -320,6 +334,7 @@ class Exercise3DView(
                 pageReady = true
                 paintPause(paused || !isAttachedToWindow)
                 sendBackdrop() // the theme may have changed while the page was loading
+                paintCardio()
                 paintFatigue()
                 if (currentExerciseId != pageExerciseId) paintTransition()
                 else paintLoad(animate = false)

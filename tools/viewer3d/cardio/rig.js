@@ -1,8 +1,5 @@
 // Aims every limb of the character at measured side-view angles.
 import * as THREE from 'three';
-const load = async file => (await fetch(new URL(file, import.meta.url))).json();
-const gripped = await load('./body.json'), watch = await load('./watch.json');
-
 export function rig(hero, bind, deck) {
 const X = new THREE.Vector3(1, 0, 0), at = name => hero.scene.worldToLocal(hero.bones[name].getWorldPosition(new THREE.Vector3()));
 // point the bone so its side view matches the angle exactly; `out` keeps it slightly away from the body
@@ -56,40 +53,6 @@ function palmError(side, sign) {
   palm.addScaledVector(axis, -palm.dot(axis)).normalize();
   want.addScaledVector(axis, -want.dot(axis)).normalize();
   return Math.atan2(axis.dot(new THREE.Vector3().crossVectors(palm, want)), palm.dot(want));
-}
-// Body: the app viewer's mesh with its hands closed. One continuous skin, so there is no wrist seam.
-let body = null;
-hero.scene.traverse(mesh => { if (mesh.isSkinnedMesh && mesh.name === 'V5_Body') body = mesh; });
-if (body && !body.userData.gripped) {
-  const order = body.skeleton.bones.map(b => b.name), joints = [], weights = [];
-  gripped.joints.forEach((row, v) => {
-    const top = row.map((j, k) => [gripped.weights[v][k], order.indexOf(gripped.bones[j])])
-      .filter(([w, j]) => w > 0 && j >= 0).sort((x, y) => y[0] - x[0]).slice(0, 4);
-    const sum = top.reduce((t, [w]) => t + w, 0);
-    for (let k = 0; k < 4; k++) { weights.push(top[k] ? top[k][0] / sum : 0); joints.push(top[k] ? top[k][1] : 0); }
-  });
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(gripped.points.flatMap(([x, y, z]) => [x, z, -y]), 3));
-  geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(joints, 4));
-  geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(weights, 4));
-  geometry.setIndex(gripped.triangles.flat());
-  geometry.computeVertexNormals();
-  body.geometry = geometry;
-  body.userData.gripped = true;
-  // the reel character's watch hangs loose on the wrist, so wear the app viewer's fitted one instead
-  hero.scene.traverse(mesh => { if (mesh.isMesh && mesh.material.name?.startsWith('Watch')) mesh.visible = false; });
-  const forearm = order.indexOf('lowerarm_l');
-  for (const part of watch.parts) {
-    const shape = new THREE.BufferGeometry(), count = part.verts.length / 3;
-    const points = []; for (let i = 0; i < part.verts.length; i += 3) points.push(part.verts[i], part.verts[i + 2], -part.verts[i + 1]);
-    shape.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
-    shape.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(Array.from({ length: count * 4 }, (_, i) => i % 4 ? 0 : forearm), 4));
-    shape.setAttribute('skinWeight', new THREE.Float32BufferAttribute(Array.from({ length: count * 4 }, (_, i) => i % 4 ? 0 : 1), 4));
-    shape.setIndex(part.tris);
-    const mesh = new THREE.SkinnedMesh(shape, new THREE.MeshStandardMaterial({ color: new THREE.Color(...part.color), roughness: .6, flatShading: true, name: `App_${part.name}` }));
-    mesh.position.copy(body.position); mesh.quaternion.copy(body.quaternion); mesh.scale.copy(body.scale);
-    mesh.frustumCulled = false; body.parent.add(mesh); mesh.bind(body.skeleton, body.bindMatrix);
-  }
 }
 let home;
 // sample: { r, l: { thigh, shank, upper, fore }, torso, lift, slope } in radians

@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Pack what the phone's cardio 3D view needs into phone/src/main/assets/cardio.
+"""Take the three cardio machines out of the gym scene for the exercise viewer.
 
-  python3 tools/build_cardio_assets.py
+  python3 tools/build_cardio_machines.py
 
-Takes only the three cardio machines out of the gym scene, and copies the character, the fitted watch and
-the closed-hand body next to the page. The pages (index.html, *.js, cycles.json) are edited there directly.
+Writes tools/viewer3d/cardio/machines.glb. Also there, edited by hand: the viewer's cardio scripts and hands.json
+(the body's points with closed hands, same order as human_v5/base.json).
 """
-import json, shutil, struct
+import json, struct
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-OUT = REPO / "phone/src/main/assets/cardio"
+OUT = REPO / "tools/viewer3d/cardio"
 MACHINES = ["P_treadmill", "Rotating stair climber", "Upright exercise cycle"]
 
 
@@ -99,7 +99,4 @@ def extract(source: Path, names: list[str], target: Path) -> None:
 
 OUT.mkdir(parents=True, exist_ok=True)
 extract(REPO / "promo/sim/public/assets/gym_world.glb", MACHINES, OUT / "machines.glb")
-shutil.copy(REPO / "promo/sim/public/assets/player_v5.glb", OUT / "player.glb")
-shutil.copy(REPO / "tools/viewer3d/watch_v5.json", OUT / "watch.json")
-for name in ("machines.glb", "player.glb", "watch.json"):
-    print(name, (OUT / name).stat().st_size // 1024, "KB")
+print("machines.glb", (OUT / "machines.glb").stat().st_size // 1024, "KB")

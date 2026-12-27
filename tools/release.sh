@@ -86,6 +86,7 @@ if [ "$BUILD_PHONE" = 1 ] && [ "$PUBLISH_BUILT" = 0 ]; then
     if [ -d "$BUNDLE" ]; then
         for f in index.html human_stats.html viewer_startup.js camera_views.json muscle_targets.json i18n.json; do cp "tools/viewer3d/$f" "$BUNDLE/$f" || exit 1; done
         cp tools/viewer3d/plate_faces_extra.webp "$BUNDLE/data/plate_faces_extra.webp" || exit 1
+        rm -rf "$BUNDLE/cardio" && cp -R tools/viewer3d/cardio "$BUNDLE/cardio" || exit 1
         python3 tools/check_stats_faces.py "$BUNDLE" || exit 1
     fi
     if [ ! -f "$BUNDLE/index.html" ]; then

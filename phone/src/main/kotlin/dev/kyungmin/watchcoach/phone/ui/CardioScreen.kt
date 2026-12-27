@@ -14,6 +14,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import dev.kyungmin.watchcoach.phone.Exercise3DView
 import dev.kyungmin.watchcoach.core.CardioMachine
 import dev.kyungmin.watchcoach.core.CardioPhase
 import dev.kyungmin.watchcoach.core.CardioSettings
@@ -52,6 +54,21 @@ internal fun CardioSetup(initial: CardioSettings, back: () -> Unit, start: (Card
         }
         RoutineButton(stringResource(R.string.cardio_start), KIcon.Play, KColors.AccentFill, KColors.OnAccent,
             Modifier.fillMaxWidth()) { start(values) }
+    }
+}
+
+@Composable
+private fun CardioViewer(settings: CardioSettings, playing: Boolean, modifier: Modifier) {
+    // The same viewer as every other exercise; the machine and the person are posed from the two numbers.
+    val first = if (settings.treadmill) settings.speedTenths / 10.0 else settings.level.toDouble()
+    val second = if (settings.treadmill) settings.gradeHalves / 2.0 else settings.watts.toDouble()
+    key(settings.machine) {
+        AndroidView(
+            modifier = modifier,
+            factory = { Exercise3DView(it, "cardio_${settings.machine.name.lowercase()}", cardio = first to second) },
+            update = { it.setCardio(first, second); it.setPaused(!playing) },
+            onRelease = { it.destroyNow() },
+        )
     }
 }
 

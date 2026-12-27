@@ -192,6 +192,7 @@ def main():
     shutil.copyfile(REPO / "tools/viewer3d/index.html", stage / "index.html")
     shutil.copyfile(REPO / "tools/viewer3d/viewer_startup.js", stage / "viewer_startup.js")
     shutil.copyfile(REPO / "tools/viewer3d/camera_views.json", stage / "camera_views.json")
+    shutil.copytree(REPO / "tools/viewer3d/cardio", stage / "cardio", dirs_exist_ok=True)
     stage0 = disk.scan()
     runner = Runner(stage, REPO, store, disk, stage0, keys,
                     old_steps=record and record["steps"], old_stage0=record and record["stage0"], dirty=dirty)
