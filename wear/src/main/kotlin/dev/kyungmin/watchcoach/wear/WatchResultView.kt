@@ -25,7 +25,7 @@ internal class WorkoutResultView(context: Context) : Grid432(context) {
 
     init {
         setBackgroundColor(Color.BLACK); setWillNotDraw(false)
-        placeText(clock, 116, 316, 63.9f)
+        placeText(clock, 116, 316, WatchWorkoutFace.CLOCK_BASELINE)
         placeText(heading, 60, 372, 95.5f)
         placeText(time, 40, 392, 180f, fit = true)
         placeText(timeLabel, 100, 332, 215.1f)

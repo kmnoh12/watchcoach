@@ -39,14 +39,14 @@ internal fun WatchWorkoutFace.layoutBoard() {
     title.setTextColor(WatchWorkoutFace.WHITE)
     val left = 216 - grid.lowerHalf
     val right = 216 + grid.lowerHalf
-    place(chevronUp, 199, 8, 233, 25); place(chevronDown, 199, 400, 233, 417)
     val rest = board == WatchBoard.REST
     listOf(stepDown, stepUp, restPause, restSkip).forEach { it.boardStyle = rest; if (!rest) it.drawn = null }
 
+    place(clock, 116, 30, 316, 64); baseline(clock, WatchWorkoutFace.CLOCK_BASELINE)
     val numbers = listOf(value, valueGhost)
     if (rest) {
         // The name, the coming set and one state word on top, -10 / time / +10, then pause (or done) and skip.
-        units(clock, 26f); place(clock, 116, 30, 316, 64); baseline(clock, 56f)
+        units(clock, 26f)
         // A button is drawn at its design size; its touch area grows outwards to 48 dp where the screen is small.
         val touch = kotlin.math.ceil(48f * 432f / (side / metrics.density) - .01f).toInt()
         fun put(button: RestPill, left: Int, top: Int, right: Int, bottom: Int, growLeft: Boolean, growBothWays: Boolean) {
@@ -79,7 +79,7 @@ internal fun WatchWorkoutFace.layoutBoard() {
             units(hint, 21f); place(hint, 56, 150, 376, 178); baseline(hint, 172f)
         }
     } else {
-        units(clock, 24f); place(clock, 116, 20, 316, 50); baseline(clock, 44f)
+        units(clock, 26f)
         if (restSkip.visibility == View.VISIBLE) {
             val split = left + if (small) grid.row else 96
             place(restPause, left, grid.lowerTop, split, grid.lowerBottom)

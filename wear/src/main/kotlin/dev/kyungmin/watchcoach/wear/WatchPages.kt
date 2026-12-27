@@ -329,14 +329,14 @@ internal class EditPageView(context: Context) : Grid432(context) {
         segPrevious.visibility = segTrack.visibility; segNext.visibility = segTrack.visibility
         finish.visibility = if (measure) VISIBLE else GONE
         // Baselines from the design sheet (top + 0.841 x size).
-        placeText(clock, 116, 316, 63.9f); placeText(name, 63, 369, 83.2f, fit = true)
+        placeText(clock, 116, 316, WatchWorkoutFace.CLOCK_BASELINE); placeText(name, 63, 369, 83.2f, fit = true)
         placeText(sub, 52, 380, if (measure) 116.5f else 94.5f)
         sub.typeface = if (measure) Typeface.DEFAULT else Typeface.create("sans-serif-medium", Typeface.NORMAL)
         place(segTrack, 50, 108, 382, 152); place(segPrevious, 54, 112, 214, 148); place(segNext, 218, 112, 378, 148)
         val firstTop = if (measure) 134 else 166; val secondTop = if (measure) 206 else 238
         layoutRow(repsRow, firstTop); layoutRow(weightRow, secondTop)
         place(finish, 76, 282, 356, 378)
-        place(chevronDown, 199, 398, 233, 415)
+        place(chevronDown, 199, WatchWorkoutFace.CHEVRON_DOWN_TOP, 233, WatchWorkoutFace.CHEVRON_DOWN_TOP + WatchWorkoutFace.CHEVRON_HEIGHT)
     }
 
     private fun layoutRow(row: Row, top: Int) {
@@ -387,7 +387,7 @@ internal class EditPageView(context: Context) : Grid432(context) {
 /** The page below the counter while measuring: heart rate with its zone, workout time and finished sets. */
 internal class AuxPageView(context: Context) : Grid432(context) {
     val zoneBar = place(ZoneBar(context), 0, 0, 432, 432)
-    val clock = placeText(text(13f, WatchWorkoutFace.WHITE, medium = true), 116, 316, 63.9f)
+    val clock = placeText(text(13f, WatchWorkoutFace.WHITE, medium = true), 116, 316, WatchWorkoutFace.CLOCK_BASELINE)
     val elapsed = placeText(text(18f, WatchWorkoutFace.BONE, medium = true), 82, 204, 140f)
     val sets = placeText(text(18f, WatchWorkoutFace.BONE, medium = true), 228, 350, 140f)
     private val elapsedLabel = placeText(text(9f, WatchWorkoutFace.MUTED), 82, 204, 101f).apply { text = context.getString(R.string.watch_elapsed_label) }
@@ -397,7 +397,7 @@ internal class AuxPageView(context: Context) : Grid432(context) {
     val heartRate = placeText(text(48f, WatchWorkoutFace.BONE, medium = true).apply { letterSpacing = -3f / 96f }, 142, 338, 280f, fit = true)
     private val heart = place(HeartView(context), 91, 226, 133, 268)
     val zoneLabel = placeText(text(12f, WatchWorkoutFace.MUTED, medium = true), 116, 316, 345f)
-    val chevronUp = place(ChevronView(context, true), 199, 14, 233, 31)
+    val chevronUp = place(ChevronView(context, true), 199, WatchWorkoutFace.CHEVRON_UP_TOP, 233, WatchWorkoutFace.CHEVRON_UP_TOP + WatchWorkoutFace.CHEVRON_HEIGHT)
     private var colorTransition: ValueAnimator? = null
     init { setBackgroundColor(Color.BLACK) }
     fun stopUiAnimations() {

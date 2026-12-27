@@ -325,7 +325,7 @@ internal class SetDoneView(context: Context) : Grid432(context) {
 
     init {
         setBackgroundColor(Color.BLACK); setWillNotDraw(false)
-        placeText(clock, 116, 316, 63.9f)
+        placeText(clock, 116, 316, WatchWorkoutFace.CLOCK_BASELINE)
         place(check, 164, 104, 268, 208)
         placeText(title, 40, 392, 266.3f)
         placeText(detail, 70, 362, 307.5f, fit = true)

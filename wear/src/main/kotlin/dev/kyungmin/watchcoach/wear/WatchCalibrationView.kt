@@ -97,7 +97,7 @@ internal class CalibrationView(context: Context) : Grid432(context) {
 
     init {
         setBackgroundColor(Color.BLACK); setWillNotDraw(false)
-        placeText(clock, 116, 316, 63.9f)
+        placeText(clock, 116, 316, WatchWorkoutFace.CLOCK_BASELINE)
         placeText(title, 60, 372, 94.5f, fit = true)
         place(countdown, 141, 152, 291, 280)
         placeText(waiting, 126, 306, 228f)

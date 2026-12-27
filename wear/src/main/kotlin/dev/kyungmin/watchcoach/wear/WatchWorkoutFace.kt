@@ -43,7 +43,7 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
     }
     private val divider = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = HAIRLINE; strokeWidth = 1.5f }
     private val medium = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-    val clock = label(13f, WHITE, 116, 42, 316, 72)
+    val clock = label(13f, WHITE, 116, 30, 316, 64)
     val title = label(17f, WHITE, 63, 74, 369, 110, true).apply { maxLines = 1 }
     val subtitle = label(11f, MUTED, 52, 72, 380, 142)
     val goal = label(25f, WHITE, 40, 116, 392, 184, true).apply { visibility = GONE }
@@ -59,8 +59,8 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
     /** The left button is "정지" (and "계속" while the rest is paused), the right one skips the rest. */
     val restPause = RestPill(context, false).also { positions[it] = android.graphics.Rect(97, 296, 193, 392); addView(it, LayoutParams(1, 1)); it.visibility = GONE }
     val restSkip = RestPill(context, true).also { positions[it] = android.graphics.Rect(201, 296, 335, 392); addView(it, LayoutParams(1, 1)); it.visibility = GONE }
-    val chevronUp = ChevronView(context, true).also { positions[it] = android.graphics.Rect(199, 14, 233, 31); addView(it, LayoutParams(1, 1)); it.visibility = GONE }
-    val chevronDown = ChevronView(context, false).also { positions[it] = android.graphics.Rect(199, 398, 233, 415); addView(it, LayoutParams(1, 1)); it.visibility = GONE }
+    val chevronUp = ChevronView(context, true).also { positions[it] = android.graphics.Rect(199, CHEVRON_UP_TOP, 233, CHEVRON_UP_TOP + CHEVRON_HEIGHT); addView(it, LayoutParams(1, 1)); it.visibility = GONE }
+    val chevronDown = ChevronView(context, false).also { positions[it] = android.graphics.Rect(199, CHEVRON_DOWN_TOP, 233, CHEVRON_DOWN_TOP + CHEVRON_HEIGHT); addView(it, LayoutParams(1, 1)); it.visibility = GONE }
     val valueGhost = label(88f, SAGE, 50, 140, 270, 320, false).apply { alpha = 0f; isClickable = false; importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
     val value = label(88f, SAGE, 50, 140, 270, 320, false)
     val target = label(15f, WHITE, 270, 232, 382, 292)   // "/ 12회" beside the live count: bright enough to read mid-set
@@ -79,7 +79,7 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
     init {
         listOf(heartRate, clock, value, valueGhost).forEach { it.typeface = medium }
         // Design baselines: top + 0.841 x size for the sheet's line-height:1 text.
-        baselines[clock] = 63.9f; baselines[title] = 100.6f; baselines[subtitle] = 134.5f
+        baselines[clock] = CLOCK_BASELINE; baselines[title] = 100.6f; baselines[subtitle] = 134.5f
         baselines[hint] = 392f
         fitting += listOf(goal, value, valueGhost, hint, subtitle)
         listOf(stepDown, stepUp, restPause, restSkip).forEach { it.faceUnits = true }
@@ -254,12 +254,12 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
         if (mode != 2) {
             resetRestMorph()
             // Leaving a board: everything it moved goes back to the measuring and home positions.
-            place(clock, 116, 42, 316, 72); baseline(clock, 63.9f)
+            place(clock, 116, 30, 316, 64); baseline(clock, CLOCK_BASELINE)
             place(title, 63, 74, 369, 110); baseline(title, 100.6f)
             place(subtitle, 52, 72, 380, 142); baseline(subtitle, 134.5f); subtitle.isClickable = false; subtitleFloor = 0f
             place(goal, 40, 116, 392, 184); baseline(goal, null); size(goal, 25f); goal.setTextColor(WHITE); goal.typeface = Typeface.DEFAULT_BOLD
             size(clock, 13f); size(target, 15f); size(hint, 11f); size(subtitle, 11f); size(heartRate, 18.7f); size(bpm, 10f)
-            place(chevronUp, 199, 14, 233, 31); place(chevronDown, 199, 398, 233, 415)
+            place(chevronUp, 199, CHEVRON_UP_TOP, 233, CHEVRON_UP_TOP + CHEVRON_HEIGHT); place(chevronDown, 199, CHEVRON_DOWN_TOP, 233, CHEVRON_DOWN_TOP + CHEVRON_HEIGHT)
         }
     }
 
@@ -363,7 +363,7 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
         }
         if (disconnectedMark) {
             val cx = x + 268f * scale
-            val cy = y + (if (board == WatchBoard.NONE) 54f else if (board == WatchBoard.REST) 47f else 35f) * scale
+            val cy = y + (CLOCK_BASELINE - 9f) * scale
             val r = 5.5f * scale
             statusPaint.color = ORANGE
             statusPaint.strokeWidth = 2f * scale
@@ -372,6 +372,11 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
         }
     }
     companion object {
+        /** Every screen puts the arrows and the clock at these places (432 grid), so the gap between them never changes. */
+        const val CHEVRON_UP_TOP = 14
+        const val CHEVRON_DOWN_TOP = 398
+        const val CHEVRON_HEIGHT = 17
+        const val CLOCK_BASELINE = 57f
         /** Light left on everything except the remaining time while a rest runs untouched. */
         const val REST_DIM_ALPHA = .35f
         const val REST_DIM_VALUE_ALPHA = .6f
