@@ -60,6 +60,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -241,53 +242,89 @@ fun ActiveWorkoutScreen(
     val volumeEnds = remember { mutableStateMapOf<Int, Int>() }
 
     // Name, muscles, info button and the live watch panel drawn over the shared viewer.
-    // [short]: a small phone with the keypad open leaves no height for the panel under the info button, so it sits beside it.
-    // [height]: the portrait viewer's height, unbounded in the landscape pane.
-    val viewerOverlay: @Composable BoxScope.(height: Dp, collapse: () -> Float) -> Unit = { height, collapse ->
+    val viewerOverlay: @Composable BoxScope.(collapse: () -> Float) -> Unit = { collapse ->
         current?.let { exercise ->
-            val short = height < 80.dp
-            val tiny = height < 56.dp
             val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
             val large = fontScale > 1.15f
-            // A squeezed viewer keeps only what still fits without one text on top of another.
-            val nameLine = 22.dp * fontScale
-            val showName = height >= nameLine
-            val showPanel = !model.isPreview && !(editing != null && (large || short)) && !(short && large)
-            if (showName) Column(Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = if (tiny) minOf(10.dp, (height - nameLine) / 2) else 10.dp, end = if (short) 140.dp else 54.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(exercise.name, color = KColors.OnViewer, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    if (exercise.superset) {
-                        Spacer(Modifier.width(6.dp))
-                        KIcon(KIcon.Link, KColors.OnViewerAccent, size = 18.dp, contentDescription = stringResource(R.string.cd_superset))
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val short = maxHeight < 80.dp
+                val tiny = maxHeight < 56.dp
+                val nameLine = 22.dp * fontScale
+                val showName = maxHeight >= nameLine
+                val showPanel = !model.isPreview && !(editing != null && (large || short)) && !(short && large)
+                val showMuscles = !short && !(showPanel && fontScale > 1.5f && maxHeight < 220.dp)
+                val infoSize = minOf(44.dp, maxHeight).coerceAtLeast(24.dp)
+                val inset = if (short) 4.dp else 12.dp
+                val panelScale = 1f - 0.3f * collapse()
+                Layout(
+                    modifier = Modifier.fillMaxSize(),
+                    content = {
+                        Column(Modifier.padding(start = 14.dp, top = if (tiny) 0.dp else 10.dp)) {
+                            if (showName) Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(exercise.name, color = KColors.OnViewer, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                                    style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(
+                                        color = androidx.compose.ui.graphics.Color.Black, blurRadius = 6f,
+                                    )),
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                                if (exercise.superset) {
+                                    Spacer(Modifier.width(6.dp))
+                                    KIcon(KIcon.Link, KColors.OnViewerAccent, size = 18.dp, contentDescription = stringResource(R.string.cd_superset))
+                                }
+                            }
+                            if (showMuscles) Text(
+                                exercise.muscles, color = KColors.OnViewerSoft, fontSize = 12.sp, maxLines = 1,
+                                modifier = Modifier.graphicsLayer { alpha = 1f - collapse() },
+                            )
+                        }
+                        if (showPanel) LivePanel(
+                            liveTitle, liveTelemetry,
+                            otherSide = exercise.sets.getOrNull(exercise.currentSetIndex)
+                                ?.takeIf { it.otherSideWorking && !model.isPreview }
+                                ?.let { CoreLocalizedLabels.otherSideName(LocalContext.current, exercise.id) },
+                            modifier = Modifier.testTag("livePanel"),
+                            manualReps = exercise.sets.getOrNull(exercise.currentSetIndex)
+                                ?.takeIf { exercise.manual && !it.completed && model.restingSet == null && activeIndex == model.exerciseIndex }?.reps,
+                            showCount = liveCountVisible(
+                                liveTitle.countSet, activeIndex,
+                                resting = model.restEndAtMs > 0L || model.pausedRestRemainingMs > 0L,
+                                setCompleted = liveTitle.countSet?.let { exercise.sets.getOrNull(it.second)?.completed },
+                            ),
+                        )
+                    },
+                ) { children, bounds ->
+                    val width = bounds.maxWidth
+                    val height = bounds.maxHeight
+                    val space = bounds.copy(minWidth = 0, minHeight = 0)
+                    val bottom = inset.roundToPx()
+                    val panel = children.getOrNull(1)?.measure(space.copy(
+                        maxWidth = (width - bottom).coerceAtLeast(0),
+                        maxHeight = androidx.compose.ui.unit.Constraints.Infinity,
+                    ))
+                    var scale = panelScale
+                    if (panel != null) {
+                        scale = minOf(scale, (height - bottom).coerceAtLeast(0).toFloat() / panel.height.coerceAtLeast(1))
+                    }
+                    val panelTop = height - bottom - ((panel?.height ?: 0) * scale).roundToInt()
+                    val right = if (panelTop < infoSize.roundToPx()) infoSize.roundToPx() else bottom
+                    // If the readings reach the title, reserve their measured width beside it.
+                    val titleHeight = (nameLine + 10.dp + if (showMuscles) 16.dp * fontScale else 0.dp).roundToPx()
+                    val reserve = if (panel != null && panelTop < titleHeight) {
+                        scale = minOf(scale, width * 0.5f / panel.width.coerceAtLeast(1))
+                        maxOf(infoSize.roundToPx(), right + (panel.width * scale).roundToInt())
+                    } else infoSize.roundToPx()
+                    val title = children.first().measure(space.copy(maxWidth = (width - reserve - 8.dp.roundToPx()).coerceAtLeast(0)))
+                    layout(width, height) {
+                        title.placeRelative(0, if (tiny) (height - title.height) / 2 else 0)
+                        panel?.placeRelativeWithLayer(width - right - panel.width, height - bottom - panel.height) {
+                            scaleX = scale
+                            scaleY = scale
+                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 1f)
+                        }
                     }
                 }
-                if (!tiny && !(short && large) && !(showPanel && fontScale > 1.5f && height < 220.dp)) Text(
-                    exercise.muscles, color = KColors.OnViewerSoft, fontSize = 12.sp, maxLines = 1,
-                    modifier = Modifier.graphicsLayer { alpha = 1f - collapse() },
-                )
-            }
-            val infoSize = minOf(44.dp, height).coerceAtLeast(24.dp)
-            if (height >= 24.dp) Box(Modifier.align(Alignment.TopEnd).size(infoSize).tapClickable { actions.onExerciseInfo(activeIndex) }, contentAlignment = Alignment.Center) {
-                KIcon(KIcon.Info, KColors.OnViewerSoft, size = minOf(20.dp, infoSize * 0.6f), contentDescription = stringResource(R.string.cd_item_info, exercise.name))
-            }
-            if (showPanel) {
-                LivePanel(
-                    liveTitle, liveTelemetry,
-                    Modifier.align(Alignment.BottomEnd)
-                        .then(if (short) Modifier.padding(end = 44.dp, bottom = 4.dp) else Modifier.padding(12.dp)).testTag("livePanel").graphicsLayer {
-                        val k = 1f - 0.3f * collapse()
-                        scaleX = k; scaleY = k
-                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 1f)
-                    },
-                    manualReps = exercise.sets.getOrNull(exercise.currentSetIndex)
-                        ?.takeIf { exercise.manual && !it.completed && model.restingSet == null && activeIndex == model.exerciseIndex }?.reps,
-                    showCount = liveCountVisible(
-                        liveTitle.countSet, activeIndex,
-                        resting = model.restEndAtMs > 0L || model.pausedRestRemainingMs > 0L,
-                        setCompleted = liveTitle.countSet?.let { exercise.sets.getOrNull(it.second)?.completed },
-                    ),
-                )
+                if (maxHeight >= 24.dp) Box(Modifier.align(Alignment.TopEnd).size(infoSize).tapClickable { actions.onExerciseInfo(activeIndex) }, contentAlignment = Alignment.Center) {
+                    KIcon(KIcon.Info, KColors.OnViewerSoft, size = minOf(20.dp, infoSize * 0.6f), contentDescription = stringResource(R.string.cd_item_info, exercise.name))
+                }
             }
         }
     }
@@ -561,9 +598,9 @@ fun ActiveWorkoutScreen(
             WorkoutTabletop(
                 editingOpen = editing != null,
                 topBar = { TopBar(model, elapsed, actions, ::goToExercise) },
-                viewer = { height ->
+                viewer = { _ ->
                     sharedViewer(Modifier.fillMaxSize())
-                    viewerOverlay(height) { 0f }
+                    viewerOverlay { 0f }
                 },
                 table = { wideBottom, bottomHeight ->
                     Box(Modifier.fillMaxSize().padding(horizontal = if (wideBottom) PaneEdge else 0.dp)) {
@@ -592,9 +629,9 @@ fun ActiveWorkoutScreen(
             Column(Modifier.fillMaxSize()) {
                 TopBar(model, elapsed, actions, ::goToExercise)
                 WorkoutPanes(
-                    viewer = { height ->
+                    viewer = { _ ->
                         sharedViewer(Modifier.fillMaxSize())
-                        viewerOverlay(height) { 0f }
+                        viewerOverlay { 0f }
                     },
                     stats = { current?.let { ExerciseStats(it, activeIndex, actions) } },
                     table = { pagerContent(0.dp, false, true, screenHeight) },
@@ -628,7 +665,7 @@ fun ActiveWorkoutScreen(
                         if (editing == null) Column(Modifier.weight(0.44f).fillMaxHeight()) {
                             Box(Modifier.weight(1f).fillMaxWidth().clip(KShape.Panel)) {
                                 sharedViewer(Modifier.fillMaxSize())
-                                viewerOverlay(Dp.Infinity) { 0f }
+                                viewerOverlay { 0f }
                             }
                             Spacer(Modifier.height(8.dp))
                             Column(Modifier.heightIn(max = 150.dp).verticalScroll(rememberScrollState())) {
@@ -703,7 +740,7 @@ fun ActiveWorkoutScreen(
                                 .onGloballyPositioned { portraitViewerBottomPx = it.positionInRoot().y + it.size.height },
                         ) {
                             sharedViewer(Modifier.align(Alignment.Center).fillMaxWidth().requiredHeight(imageHeight))
-                            viewerOverlay(viewerHeight, collapse)
+                            viewerOverlay(collapse)
                         }
                     }
                 }
@@ -1041,7 +1078,7 @@ private fun SetRow(
                 .semantics { contentDescription = context.getString(if (set.completed) R.string.cd_set_completed else R.string.cd_set_complete, spoken) }
                 .tapClickable(onCheck)
             if (manual && active && !set.completed) ManualDoneButton(stringResource(R.string.col_done), done)
-            else if (liveCount != null) Column(done, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            else if (liveCount != null && !set.otherSideWorking) Column(done, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 CheckCell(set.completed, half = set.halfDone, highlighted = isCurrent, grow = grow)
                 Text(stringResource(R.string.workout_auto_short), color = KColors.Accent, fontSize = 10.sp, lineHeight = 12.sp,
                     fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
