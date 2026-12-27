@@ -68,6 +68,20 @@ class StoreManifestAuditTest {
         assertTrue("dev.kyungmin.kcoach.OTA_ROLE" in removedMeta)
     }
 
+    @Test fun storeManifestRunsWorkoutServiceAsSpecialUseWithAReason() {
+        val doc = parseXml(phoneDir().resolve("src/store/AndroidManifest.xml"))
+        val permissions = doc.elements("uses-permission").associate {
+            it.getAttributeNS(androidNs, "name") to it.getAttributeNS(toolsNs, "node")
+        }
+        assertEquals("remove", permissions["android.permission.FOREGROUND_SERVICE_DATA_SYNC"])
+        assertEquals("", permissions["android.permission.FOREGROUND_SERVICE_SPECIAL_USE"])
+        val service = doc.elements("service").single { it.getAttributeNS(androidNs, "name") == ".PhoneWorkoutService" }
+        assertEquals("specialUse", service.getAttributeNS(androidNs, "foregroundServiceType"))
+        val reason = service.getElementsByTagName("property").item(0) as Element
+        assertEquals("android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE", reason.getAttributeNS(androidNs, "name"))
+        assertTrue(reason.getAttributeNS(androidNs, "value").isNotBlank())
+    }
+
     @Test fun onlyExpectedComponentsAreExported() {
         val doc = parseXml(phoneDir().resolve("src/main/AndroidManifest.xml"))
         val componentTags = listOf("activity", "service", "receiver", "provider")

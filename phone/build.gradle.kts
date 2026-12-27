@@ -32,8 +32,9 @@ android {
         targetSdk = 36
         versionCode = 98
         versionName = "0.2.59"
-        // Play shares one version space across both devices. Keep the OTA counter independent.
-        if (storeBuild) versionCode = versionCode!! * 2
+        // Play shares one version space across both devices: the store build uses its own band per device
+        // (phone 1xx, watch 2xx - a watch is served the highest code it can run). The OTA counter is untouched.
+        if (storeBuild) versionCode = 100_000_000 + versionCode!!
         buildConfigField("boolean", "STORE_BUILD", storeBuild.toString())
         buildConfigField(
             "String",
@@ -59,7 +60,27 @@ android {
             it.maxHeapSize = "1g"
         }
     }
+    signingConfigs {
+        @Suppress("UNCHECKED_CAST")
+        val upload = rootProject.extra["uploadSigning"] as Map<String, String>
+        if (storeBuild && upload.size == 4) create("upload") {
+            storeFile = file(upload.getValue("storeFile"))
+            storePassword = upload.getValue("storePassword")
+            keyAlias = upload.getValue("keyAlias")
+            keyPassword = upload.getValue("keyPassword")
+        }
+    }
     buildTypes {
+        // Only the Play Store build shrinks and signs "release"; without -PstoreBuild it stays as it was.
+        if (storeBuild) getByName("release") {
+            signingConfig = signingConfigs.findByName("upload")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+        }
         // Shrunk build for in-app updates: same debug key, so it installs over debug builds.
         create("ota") {
             initWith(getByName("debug"))
