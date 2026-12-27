@@ -44,18 +44,16 @@ object PhoneRepAnalyzer {
         var quality = calculateSignalQuality(continuous, document.sampleRateRequestedHz)
         if (continuous.zipWithNext().any { (a, b) -> b.sample.timestampNs - a.sample.timestampNs > 60_000_000 } ||
             records.any { it.sample.sensorAccuracy == 0 }) quality = quality.coerceAtMost(.70)
-        fun angularRate(sample: SensorSample) = sqrt(sample.gyroscopeX.toDouble() * sample.gyroscopeX +
-            sample.gyroscopeY.toDouble() * sample.gyroscopeY + sample.gyroscopeZ.toDouble() * sample.gyroscopeZ)
         val events = detections.mapIndexed { index, detection ->
             val cycle = detection.cycle
             val window = records.filter { it.sample.timestampNs in cycle.startNs..cycle.endNs }
             // Integrate observed wrist angular speed in radians; never call this a joint ROM or load path.
             val angularTravel = window.zipWithNext().sumOf { (a, b) ->
-                angularRate(a.sample) * (b.sample.timestampNs - a.sample.timestampNs) / 1_000_000_000.0
+                a.sample.gyroMagnitude * (b.sample.timestampNs - a.sample.timestampNs) / 1_000_000_000.0
             }
             RepEvent(index + 1, cycle.startNs, cycle.turnaroundNs, cycle.endNs, cycle.durationMs,
                 requireNotNull(cycle.concentricMs), requireNotNull(cycle.eccentricMs), angularTravel,
-                window.maxOfOrNull { angularRate(it.sample) } ?: 0.0, quality)
+                window.maxOfOrNull { it.sample.gyroMagnitude } ?: 0.0, quality)
         }
         val measured = if (used && !interrupted && quality >= .85) observedMetrics(document, segments, detections.map { it.cycle }, "PERSONAL_WRIST_CANDIDATE") else null
         val metrics = measured?.let { observed -> observed.copy(wristMotionComparison = wristMotionBaseline?.let {
@@ -193,7 +191,10 @@ object PhoneRepAnalyzer {
         val result = SetAnalysisResult(
             watchDetectedReps = watchDetectedReps,
             phoneReanalyzedReps = events.size,
-            confirmedReps = events.size.takeIf { confidence >= 0.72 && it > 0 && replayMayConfirm(profile, watchDetectedReps, events) },
+            confirmedReps = events.size.takeIf {
+                confidence >= 0.72 && it > 0 && replayMayConfirm(profile, watchDetectedReps, events) &&
+                    (watchDetectedReps != 0 || hasMotionEvidence(records, events))
+            },
             repSource = RepSource.CUSTOM_IMU,
             averageRepDurationMs = avgDuration,
             tempoVariance = tempoVariance,
@@ -220,6 +221,21 @@ object PhoneRepAnalyzer {
         )
         return Output(events, CapabilityOutputPolicy.sanitize(result))
     }
+
+    // A relative excursion can look periodic even at rest. To override zero, require at least
+    // one cycle with sustained motion above the watch's activity floor. A straight press can
+    // move the wrist without rotating it, so also check acceleration around its local baseline.
+    private fun hasMotionEvidence(records: List<SensorCaptureRecord>, events: List<RepEvent>): Boolean =
+        events.any { event ->
+            val samples = records.asSequence().map { it.sample }
+                .filter { it.timestampNs in event.startTimestampNs..event.endTimestampNs }
+            if (samples.map { it.gyroMagnitude }.average() >= ProfiledMotionRepDetector.MOTION_GYRO_FLOOR) {
+                return@any true
+            }
+            val acceleration = samples.map { it.accelerationMagnitude }.toList()
+            val baseline = acceleration.average()
+            acceleration.map { kotlin.math.abs(it - baseline) }.average() >= ProfiledMotionRepDetector.MOTION_ACCELERATION_FLOOR
+        }
 
     private fun joined(segments: List<List<SensorCaptureRecord>>, document: SensorCaptureDocument) =
         CountingExclusion.joined(segments, (1_000_000_000.0 / document.sampleRateRequestedHz).toLong())
@@ -276,7 +292,8 @@ object PhoneRepAnalyzer {
         val metrics = observedGenericMetrics(document, segments, events)
         val durations = events.map { it.durationMs.toDouble() }
         val amplitudes = events.map { it.amplitude }
-        val heartRates = segments.flatten().mapNotNull { it.heartRateBpm }.filter { it in 20..240 }
+        val records = segments.flatten()
+        val heartRates = records.mapNotNull { it.heartRateBpm }.filter { it in 20..240 }
         val signalQuality = calculateSignalQuality(joined(segments, document), document.sampleRateRequestedHz)
         val rawConfidence = events.map { it.confidence }.average().takeUnless { it.isNaN() } ?: 0.0
         val confidence = (rawConfidence * signalQuality * 0.90).coerceIn(0.0, 1.0)
@@ -284,7 +301,10 @@ object PhoneRepAnalyzer {
         val result = SetAnalysisResult(
             watchDetectedReps = watchDetectedReps,
             phoneReanalyzedReps = events.size,
-            confirmedReps = events.size.takeIf { confidence >= 0.72 && it > 0 && replayMayConfirm(watchDetectedReps, it) },
+            confirmedReps = events.size.takeIf {
+                confidence >= 0.72 && it > 0 && replayMayConfirm(watchDetectedReps, it) &&
+                    (watchDetectedReps != 0 || hasMotionEvidence(records, events))
+            },
             repSource = RepSource.CUSTOM_IMU,
             averageRepDurationMs = durations.average().takeUnless { it.isNaN() },
             tempoVariance = variance(durations),

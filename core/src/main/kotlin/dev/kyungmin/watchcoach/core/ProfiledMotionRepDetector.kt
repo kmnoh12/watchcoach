@@ -112,8 +112,8 @@ class ProfiledMotionRepDetector(
     companion object {
         private const val GRAVITY_FILTER_ALPHA = 0.10
         private const val MAX_SAMPLE_GAP_MS = 450L
-        private const val MOTION_GYRO_FLOOR = 0.25
-        private const val MOTION_ACCELERATION_FLOOR = 0.25
+        internal const val MOTION_GYRO_FLOOR = 0.25
+        internal const val MOTION_ACCELERATION_FLOOR = 0.25
         private const val FINISHED_STILL_NS = 2_500_000_000L
         private const val HELD_REP_STILL_NS = 4_000_000_000L
         private const val JOLT_NS = 1_500_000_000L
@@ -931,16 +931,8 @@ class ProfiledMotionRepDetector(
 
     private fun trackMotion(sample: SensorSample) {
         if (sample.sensorAccuracy == 0) return
-        val gyro = sqrt(
-            sample.gyroscopeX.toDouble() * sample.gyroscopeX +
-                sample.gyroscopeY.toDouble() * sample.gyroscopeY +
-                sample.gyroscopeZ.toDouble() * sample.gyroscopeZ,
-        )
-        val acceleration = sqrt(
-            sample.accelerationX.toDouble() * sample.accelerationX +
-                sample.accelerationY.toDouble() * sample.accelerationY +
-                sample.accelerationZ.toDouble() * sample.accelerationZ,
-        )
+        val gyro = sample.gyroMagnitude
+        val acceleration = sample.accelerationMagnitude
         if (gyro.isFinite() && gyro >= MOTION_GYRO_FLOOR) lastTurnNs = sample.timestampNs
         if (relativeRaiseMotion && gyro.isFinite()) raisePeakGyro = max(raisePeakGyro, gyro)
         // The accelerometer magnitude of a motionless Watch8 sits 0.07-0.21 m/s^2 off 9.80665 and varies between sessions

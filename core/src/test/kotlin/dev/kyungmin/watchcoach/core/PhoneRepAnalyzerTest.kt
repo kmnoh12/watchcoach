@@ -6,6 +6,30 @@ import kotlin.test.assertTrue
 
 class PhoneRepAnalyzerTest {
     @Test
+    fun zeroWatchCountNeedsMotionInsideTheDetectedCycle() {
+        val profile = ExerciseTrackingProfiles.resolve("crossover_reverse_fly")
+        fun replay(rate: Float, watch: Int, acceleration: Float = 0f): SetAnalysisResult {
+            val records = (0..250).map { i ->
+                val speed = when (i) {
+                    in 50..89 -> rate
+                    in 90..129 -> -rate
+                    else -> 0f
+                }
+                val vertical = 9.8f + acceleration * kotlin.math.sign(speed)
+                SensorCaptureRecord(SensorSample(i * 20_000_000L, 0f, 0f, vertical, speed, 0f, 0f, 3))
+            }
+            return PhoneRepAnalyzer.analyze(SensorCaptureDocument(2, 50.0, records), profile, watch).result
+        }
+
+        val quiet = replay(0.2f, 0)
+        assertEquals(1, quiet.phoneReanalyzedReps)
+        assertEquals(null, quiet.confirmedReps)
+        assertEquals(1, replay(1.2f, 0).confirmedReps)
+        assertEquals(1, replay(0.2f, 0, acceleration = 1f).confirmedReps)
+        assertEquals(1, replay(0.2f, 1).confirmedReps)
+    }
+
+    @Test
     fun refusesUnqualifiedGenericMotionInsteadOfFabricatingReps() {
         val records = buildList {
             var timestamp = 0L

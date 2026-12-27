@@ -73,6 +73,14 @@ data class HeartRateSnapshot(
     val secondsSinceSet: Int,
 )
 
+internal val SensorSample.gyroMagnitude: Double
+    get() = kotlin.math.sqrt(gyroscopeX.toDouble() * gyroscopeX +
+        gyroscopeY.toDouble() * gyroscopeY + gyroscopeZ.toDouble() * gyroscopeZ)
+
+internal val SensorSample.accelerationMagnitude: Double
+    get() = kotlin.math.sqrt(accelerationX.toDouble() * accelerationX +
+        accelerationY.toDouble() * accelerationY + accelerationZ.toDouble() * accelerationZ)
+
 data class SensorSample(
     val timestampNs: Long,
     val accelerationX: Float,
