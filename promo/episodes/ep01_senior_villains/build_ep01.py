@@ -22,20 +22,21 @@ OUT_BLEND = REPO / "promo/scenes/reels/ep01_senior_villains.blend"
 
 BONE_NAMES = json.loads((MOTION / "v5_motion_pilot/base.json").read_text())["bone_names"]
 
-# (cut_name, first_frame, last_frame, stride) on 30fps timeline (465 frames = 15.50s)
+# (cut_name, first_frame, last_frame, stride, loop_period) on 30fps timeline (14.80s = 444 output frames)
+# Villain cuts play 2.5s (75f) via 1-cycle loop reuse; Aqua cuts & 1.8s Pin close-up run at full 30fps!
 CUTS = [
-    ("1_grandma", 1, 90, 1),        # 30fps, 90 imgs: Grandma 90-deg bent cable stretch
-    ("2_aqua_lr", 91, 135, 2.5),    # 12fps, 18 imgs: Aqua bench look left -> right + sweat
-    ("3_grandpa", 136, 225, 1),     # 30fps, 90 imgs: Grandpa 10kg layback bouncy lat pulldown
-    ("4_pin10kg", 226, 255, 5),     #  6fps,  6 imgs: 10kg weight stack pin punch-in
-    ("5_aqua_rf", 256, 300, 2.5),   # 12fps, 18 imgs: Aqua look right -> front + ?! shock
-    ("6_ajumma", 301, 390, 1),      # 30fps, 90 imgs: Ajumma leg press 5cm 2x/sec + phone
-    ("7_aqua_end", 391, 465, 2.5),  # 12fps, 30 imgs: Aqua slumped + blue gloom curtain
+    ("1_grandma", 1, 90, 1, 12),       # 30fps, 2.5s play (12 unique imgs looped): Grandma 90-deg cable sway
+    ("2_aqua_lr", 91, 135, 1, 0),      # 30fps, 1.5s (45 unique imgs): Aqua solo front look left -> right + sweat
+    ("3_grandpa", 136, 225, 1, 24),    # 30fps, 2.5s play (24 unique imgs looped): Grandpa + stack + Grandma
+    ("4_pin10kg", 226, 279, 1, 0),     # 30fps, 1.8s (54 unique imgs): wide stack -> zoom-in on 7.5kg yellow pin
+    ("5_aqua_rf", 280, 324, 1, 0),     # 30fps, 1.5s (45 unique imgs): Aqua look right -> front + ?! shock
+    ("6_ajumma", 325, 414, 1, 15),     # 30fps, 2.5s play (15 unique imgs looped): Ajumma leg press 5cm + phone
+    ("7_aqua_end", 415, 489, 1, 0),    # 30fps, 2.5s (75 unique imgs): Aqua slumped + blue gloom curtain
 ]
 
 
 # Grandma remains visible behind Grandpa in the lat-pulldown cut.
-GRANDMA_SWING_END = next(last for name, _, last, _ in CUTS if name == "3_grandpa")
+GRANDMA_SWING_END = next(last for name, _, last, _, _ in CUTS if name == "3_grandpa")
 
 
 def cut_frames(first, last, stride):
@@ -378,7 +379,8 @@ def animate_grandma(arm, bar, cable):
     apply_pose(arm, rest, pose)
     bpy.context.view_layer.update()
     feet = sum((arm.matrix_world @ arm.pose.bones[f"foot_{side}"].head for side in ("l", "r")), Vector()) / 2
-    arm.location = Vector((-1.65, 1.40, 0.08)) - feet
+    # Move 50cm closer to cable column (-1.65 -> -2.15) without touching a single bone rotation or grip!
+    arm.location = Vector((-2.15, 1.40, 0.08)) - feet
 
     frame = 1
     apply_pose(arm, rest, pose, frame=frame, extra_euler={
@@ -442,7 +444,8 @@ def animate_grandma_swing(arm, bar, cable):
     rotations = {bone.name: bone.rotation_quaternion.copy() for bone in arm.pose.bones}
 
     for frame in range(1, GRANDMA_SWING_END + 1):
-        phase = math.tau * 2.2 * (frame - 1) / 30
+        # Exact 12-frame period (2.5 Hz @ 30fps) so both Cut 1 (12f) and Cut 3 background (24f = 2 cycles) loop seamlessly!
+        phase = math.tau * ((frame - 1) % 12) / 12.0
         # Each end of the bar alternately leads. Both hands share the same rigid motion.
         turn = Quaternion((0.0, 0.0, 1.0), math.radians(23.0) * math.sin(phase))
         for name, rotation in rotations.items():
@@ -470,7 +473,7 @@ def setup_grandma(scene):
         head_plate.driver_remove("location")
         base = head_plate.location.copy()
         for frame in range(1, GRANDMA_SWING_END + 1):
-            sway = math.sin(2 * math.pi * 2.2 * (frame - 1) / 30)
+            sway = math.sin(math.tau * ((frame - 1) % 12) / 12.0)
             head_plate.location = (base.x, base.y, base.z + 0.08 + 0.06 * abs(sway))
             head_plate.keyframe_insert("location", frame=frame)
     return arm
@@ -518,7 +521,20 @@ def setup_grandpa(scene):
     # Animate VIOLENT full-layback bouncy pulldown matching the exact 3-stage sketch:
     # Upright app-viewer start -> 45 deg -> completely flat horizontal,
     # with BOTH ARMS staying stretched straight toward the top pulley along the cable line!
-    for f in range(136, 256):
+    # Make lat pulldown acrylic shield much clearer so weight stack numbers & yellow pin are crisp and readable
+    acr = bpy.data.materials.get("Ddetail6_LP_Acrylic")
+    if acr is not None:
+        acr.diffuse_color = (0.78, 0.84, 0.90, 0.08)
+        if acr.node_tree:
+            bsdf = next((n for n in acr.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+            if bsdf is not None:
+                for lnk in list(bsdf.inputs["Alpha"].links):
+                    acr.node_tree.links.remove(lnk)
+                bsdf.inputs["Alpha"].default_value = 0.09
+                bsdf.inputs["Roughness"].default_value = 0.08
+
+    # Animate from F91 (Cut 2) through F279 (Cut 4, 1.8s)
+    for f in range(91, 280):
         phase = ((f - 136) % 24) / 24.0
         pull = (0.5 - 0.5 * math.cos(2.0 * math.pi * phase)) ** 0.72
 
@@ -569,7 +585,7 @@ def animate_phone_grip(scene, arm, phone):
     phone_rotation = phone_space.to_quaternion()
 
     grip = {}
-    for frame in range(301, 391):
+    for frame in range(325, 415):
         scene.frame_set(frame)
         for side, sign in (("l", -1), ("r", 1)):
             along = phone_rotation @ Vector((-0.52 * sign, 0.0, 0.85))
@@ -596,7 +612,7 @@ def animate_phone_grip(scene, arm, phone):
             orient_arm(arm, side, upper_dir, lower_dir, upper_dir.cross(lower_dir), frame)
             set_world_rotation(arm, hand, hand_rotation @ hand.bone.matrix_local.to_quaternion(), frame)
 
-            if frame == 301:
+            if frame == 325:
                 for bone in arm.pose.bones:
                     if bone.name.endswith("_" + side) and bone.name.startswith(
                         ("thumb_", "index_", "middle_", "ring_", "pinky_")
@@ -654,8 +670,8 @@ def setup_ajumma(scene):
     # Animate 5cm ultra-fast leg micro-bounce (2 reps/sec = 15 frames period @ 30fps) at straight-leg lockout!
     dist = 0.045
     d45 = dist * 0.7071
-    for f in range(301, 391):
-        phase = ((f - 301) % 15) / 15.0
+    for f in range(325, 415):
+        phase = ((f - 325) % 15) / 15.0
         push = 0.5 - 0.5 * math.cos(2.0 * math.pi * phase)
         c_idx = 22.5 + push * 1.5
         i0 = int(c_idx)
@@ -680,14 +696,16 @@ def setup_ajumma(scene):
 
 
 def setup_aqua(scene):
-    """Cuts 2, 5, 7: Aqua seated naturally on center flat bench using real lat_pulldown lower-body sit pose!"""
+    """Cuts 2, 5, 7: Aqua seated in mid-gym facing camera (+X/-Y) so Cut 2 frames Aqua in foreground
+    with BOTH Grandpa (lat pulldown) and Grandma (cable crossover) visible in the background!"""
     arm, _, col = append_model("hero_rookie.blend", "Aqua")
     rest, poses = load_clip_poses(arm, "lat_pulldown~g=lat.input.npz")
     sit_base = poses[0]
 
-    # Center gym area (clear of cable crossover, clean gym background!)
-    bx, by, bz = 0.15, 2.85, 0.45
-    arm.rotation_euler = (0.0, 0.0, 0.0)  # faces -Y
+    # Position Aqua at (0.35, -0.35, 0.45) facing (+0.91, -0.42) toward camera so (-3.20, 0.25) Grandpa
+    # and (-1.65, 1.40) Grandma sit cleanly behind his shoulders in Cut 2!
+    bx, by, bz = 0.35, -0.35, 0.45
+    arm.rotation_euler = (0.0, 0.0, math.radians(-115.0))
     apply_pose(arm, rest, sit_base)
     bpy.context.view_layer.update()
     pelv0 = arm.matrix_world @ arm.pose.bones["pelvis"].head
@@ -707,13 +725,13 @@ def setup_aqua(scene):
         (110, 36, -2, 0),
         (126, -36, -2, 2),
         (135, -36, -2, 2),
-        (256, -36, -2, 2),
-        (272, -36, -2, 2),
-        (282, 0, -6, 0),
-        (300, 0, -6, 0),
-        (391, 0, -4, 0),
-        (415, 0, 8, 10),
-        (465, 0, 12, 14),
+        (280, -36, -2, 2),
+        (296, -36, -2, 2),
+        (306, 0, -6, 0),
+        (324, 0, -6, 0),
+        (415, 0, -4, 0),
+        (439, 0, 8, 10),
+        (489, 0, 12, 14),
     ]:
         extra = {
             "upperarm_l": (-18.0, 0.0, 28.0),
@@ -748,41 +766,44 @@ def setup_cameras(scene, aqua_pos):
 
     bx, by, bz = aqua_pos
 
-    # 1. Grandma at cable crossover (-1.65, 1.40) -> clean oblique profile showing full ㄱ자 body + stretched arms + long cable
-    c1 = make_camera("EP01 1", (-0.80, -0.35, 1.32), (-2.43, 1.40, 0.88), 26, col)
-    c1.keyframe_insert("location", frame=1)
-    c1.location = (-1.00, -0.20, 1.28)
-    c1.keyframe_insert("location", frame=90)
+    # 1. Grandma at cable crossover (-2.15, 1.40) -> fixed clean oblique profile for seamless 12-frame loop!
+    c1 = make_camera("EP01 1", (-1.28, -0.22, 1.30), (-2.85, 1.40, 0.88), 26, col)
 
-    # 2. Aqua seated at (bx, by) facing -Y
-    c2 = make_camera("EP01 2", (bx, by - 1.50, bz + 0.72), (bx, by, bz + 0.68), 50, col)
+    # 2. Aqua clean solo front-facing shot (left -> right head turn + sweat drop)
+    fwd = Vector((math.sin(math.radians(115.0)), -math.cos(math.radians(115.0)), 0.0))  # (+0.906, -0.423, 0)
+    p2 = Vector((bx, by, bz + 0.72)) + fwd * 1.48
+    c2 = make_camera("EP01 2", p2, (bx, by, bz + 0.68), 50, col)
 
-    # 3. Grandpa at lat pulldown (-3.20, 0.25) facing -X -> full horizontal layback arc + top pulley cable
-    c3 = make_camera("EP01 3", (-2.65, -2.15, 1.18), (-3.00, 0.25, 1.08), 26, col)
+    # 3. Grandpa-centered oblique from right: weight stack+pin (left) + Grandpa (center!) + Grandma (-2.15, right!)
+    c3 = make_camera("EP01 3", (-2.05, -2.30, 1.28), (-3.22, 0.50, 1.00), 23, col)
 
-    # 4. 7.5/10kg pin tight punch-in on P_lat_pulldown stack (-4.33, 0.25, 0.85)
-    c4 = make_camera("EP01 4", (-3.55, -0.35, 0.88), (-4.25, 0.25, 0.84), 65, col)
+    # 4. 7.5kg yellow pin (1.8s = F226..F279): wide establishing view of whole weight stack -> smooth zoom-in to pin!
+    c4 = make_camera("EP01 4", (-2.95, -1.20, 1.05), (-4.28, 0.25, 0.96), 24, col)
     c4.data.keyframe_insert("lens", frame=226)
-    c4.data.lens = 82
-    c4.data.keyframe_insert("lens", frame=236)
+    c4.data.keyframe_insert("lens", frame=234)
+    c4.data.lens = 68
+    c4.data.keyframe_insert("lens", frame=254)
+    c4.data.keyframe_insert("lens", frame=279)
 
-    # 5. Aqua closer shot (right -> front snap)
-    c5 = make_camera("EP01 5", (bx, by - 1.22, bz + 0.76), (bx, by, bz + 0.74), 52, col)
-    c5.data.keyframe_insert("lens", frame=256)
-    c5.data.keyframe_insert("lens", frame=276)
+    # 5. Aqua closer front-facing shot (right -> front snap)
+    p5 = Vector((bx, by, bz + 0.76)) + fwd * 1.25
+    c5 = make_camera("EP01 5", p5, (bx, by, bz + 0.74), 52, col)
+    c5.data.keyframe_insert("lens", frame=280)
+    c5.data.keyframe_insert("lens", frame=300)
     c5.data.lens = 62
-    c5.data.keyframe_insert("lens", frame=284)
+    c5.data.keyframe_insert("lens", frame=308)
 
     # 6. Ajumma on leg press (5.45, -2.52) facing +Y -> oblique side showing phone + 5cm footplate bounce!
     c6 = make_camera("EP01 6", (3.65, -1.60, 1.18), (5.45, -2.35, 0.82), 34, col)
 
     # 7. Aqua ending tight slow zoom-in + blue gloom curtain
-    c7 = make_camera("EP01 7", (bx, by - 1.15, bz + 0.78), (bx, by, bz + 0.74), 52, col)
-    c7.data.keyframe_insert("lens", frame=391)
+    p7 = Vector((bx, by, bz + 0.78)) + fwd * 1.18
+    c7 = make_camera("EP01 7", p7, (bx, by, bz + 0.74), 52, col)
+    c7.data.keyframe_insert("lens", frame=415)
     c7.data.lens = 68
-    c7.data.keyframe_insert("lens", frame=465)
+    c7.data.keyframe_insert("lens", frame=489)
 
-    for frame, cam in [(1, c1), (91, c2), (136, c3), (226, c4), (256, c5), (301, c6), (391, c7)]:
+    for frame, cam in [(1, c1), (91, c2), (136, c3), (226, c4), (280, c5), (325, c6), (415, c7)]:
         m = scene.timeline_markers.new(cam.name, frame=frame)
         m.camera = cam
     scene.frame_set(1)
@@ -794,7 +815,7 @@ def main():
     scene.render.fps = 30
     scene.render.fps_base = 1.0
     scene.frame_start = 1
-    scene.frame_end = 465
+    scene.frame_end = 489
     scene.render.resolution_x = 1080
     scene.render.resolution_y = 1920
     scene.render.resolution_percentage = 50
