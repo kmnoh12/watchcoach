@@ -6735,6 +6735,36 @@
       "text": "%1$d회 완료합니다",
       "scope": "phone",
       "context": "Camera auto count beta"
+    },
+    "profile_level_new": {
+      "text": "처음",
+      "scope": "phone",
+      "context": "Training experience choice in the profile",
+      "maxChars": 20
+    },
+    "profile_level_novice": {
+      "text": "1년 미만",
+      "scope": "phone",
+      "context": "Training experience choice in the profile",
+      "maxChars": 20
+    },
+    "profile_level_intermediate": {
+      "text": "1~3년",
+      "scope": "phone",
+      "context": "Training experience choice in the profile",
+      "maxChars": 20
+    },
+    "profile_level_advanced": {
+      "text": "3년 이상",
+      "scope": "phone",
+      "context": "Training experience choice in the profile",
+      "maxChars": 20
+    },
+    "profile_age_short": {
+      "text": "나이",
+      "scope": "phone",
+      "context": "Age field on the first-launch profile step",
+      "maxChars": 20
     }
   },
   "plurals": {

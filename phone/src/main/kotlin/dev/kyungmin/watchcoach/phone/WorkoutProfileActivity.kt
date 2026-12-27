@@ -17,6 +17,8 @@ import dev.kyungmin.watchcoach.phone.ui.*
 
 /** Local body and wearing defaults. */
 class WorkoutProfileActivity : ComponentActivity() {
+    companion object { const val FIRST_RUN = "firstRun" }
+
     override fun attachBaseContext(newBase: android.content.Context) {
         super.attachBaseContext(AppLanguage.wrap(newBase))
     }
@@ -26,19 +28,27 @@ class WorkoutProfileActivity : ComponentActivity() {
         val store = UserProfileStore(applicationContext)
         val loaded = runCatching { store.deviceProfile() }
         val wearing = runCatching { WorkoutWearingStore(this).defaultSelection().getOrThrow() }
+        val firstRun = intent.getBooleanExtra(FIRST_RUN, false)
+        // Leaving the first-launch step any way counts as skipping, so it never comes back.
+        fun leave() {
+            if (firstRun) runCatching { StarterRoutines.finishProfileStep(applicationContext, null) }
+            finish()
+        }
         setContent {
             WorkoutProfileTheme {
+                androidx.activity.compose.BackHandler(firstRun) { leave() }
                 if (loaded.isFailure || wearing.isFailure) {
                     Column(Modifier.safeDrawingPadding().padding(20.dp)) {
                         Text(stringResource(R.string.profile_load_failed), color = KColors.White)
-                        TextButton(onClick = tapAction(::finish)) { Text(stringResource(R.string.profile_back)) }
+                        TextButton(onClick = tapAction(::leave)) { Text(stringResource(R.string.profile_back)) }
                     }
                 } else {
                     val profile = remember { loaded.getOrNull()?.profile ?: WorkoutProfile() }
-                    WorkoutProfileEditor(profile, wearing.getOrNull(), ::finish) { value ->
-                        store.saveDeviceProfile(value)
+                    WorkoutProfileEditor(profile, wearing.getOrNull(), ::leave, firstRun = firstRun, save = { value ->
+                        val saved = store.saveDeviceProfile(value)
+                        if (firstRun) StarterRoutines.finishProfileStep(applicationContext, saved.profile)
                         finish()
-                    }
+                    })
                 }
             }
         }
@@ -53,9 +63,9 @@ internal fun WorkoutProfileTheme(content: @Composable () -> Unit) {
 
 @Composable
 internal fun WorkoutProfileEditor(profile: WorkoutProfile, previous: WorkoutWearingSelection?,
-    back: () -> Unit, save: (DeviceWorkoutProfile) -> Unit) {
+    back: () -> Unit, save: (DeviceWorkoutProfile) -> Unit, firstRun: Boolean = false) {
     var side by rememberSaveable { mutableStateOf(previous?.side) }
-    ProfileEditor(profile, onDismiss = back, extraContent = {
+    ProfileEditor(profile, onDismiss = back, firstRun = firstRun, extraContent = {
         Text(stringResource(R.string.profile_watch_wearing), color = KColors.White, fontSize = 17.sp)
         Text(stringResource(R.string.profile_watch_default_note), color = KColors.Muted, fontSize = 13.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

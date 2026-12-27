@@ -451,6 +451,7 @@
     <string name="prep_read_failed">준비 설정을 불러오지 못했습니다. 저장 상태를 확인해 주세요.</string>
     <string name="prep_wearing_unset">착용 정보 미설정 · 개인 보정 없이 시작</string>
     <string name="profile_age">나이 (선택, 세션 평균 칼로리 기준용)</string>
+    <string name="profile_age_short">나이</string>
     <string name="profile_back">돌아가기</string>
     <string name="profile_constraints">제약·주의할 점</string>
     <string name="profile_energy">다종목 8~15회 일반 근력운동 기준으로 활동 칼로리 추정</string>
@@ -462,6 +463,10 @@
     <string name="profile_goal">목표</string>
     <string name="profile_height">키 (cm)</string>
     <string name="profile_invalid">입력 숫자·체중 측정일과 워치 착용 상태를 확인해 주세요. 저장 중 다른 화면에서 바뀌었다면 다시 열어 주세요</string>
+    <string name="profile_level_advanced">3년 이상</string>
+    <string name="profile_level_intermediate">1~3년</string>
+    <string name="profile_level_new">처음</string>
+    <string name="profile_level_novice">1년 미만</string>
     <string name="profile_load_failed">저장한 프로필을 열지 못했습니다. 기존 정보는 유지됩니다.</string>
     <string name="profile_male">남성</string>
     <string name="profile_muscle">골격근량 (kg, 선택)</string>

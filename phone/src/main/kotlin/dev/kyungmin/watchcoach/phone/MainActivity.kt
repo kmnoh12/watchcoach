@@ -535,6 +535,12 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         otaCoordinator.attach(this)
+        if (StarterRoutines.profileStepPending(this)) {
+            startActivity(Intent(this, WorkoutProfileActivity::class.java).putExtra(WorkoutProfileActivity.FIRST_RUN, true))
+        } else if (StarterRoutines.consumeReload(this)) {
+            restoreRoutineLibrary()
+            showHome()
+        }
         refreshHomeWatch()
     }
 

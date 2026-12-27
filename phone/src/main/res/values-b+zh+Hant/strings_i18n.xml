@@ -451,6 +451,7 @@
     <string name="prep_read_failed">無法讀取準備設定，請檢查儲存狀態。</string>
     <string name="prep_wearing_unset">未設定佩戴資訊 · 不做個人校正直接開始</string>
     <string name="profile_age">年齡（選填，用於估算整場平均熱量）</string>
+    <string name="profile_age_short">年齡</string>
     <string name="profile_back">返回</string>
     <string name="profile_constraints">限制與注意事項</string>
     <string name="profile_energy">按多動作、8～15次的一般力量訓練估算活動消耗</string>
@@ -462,6 +463,10 @@
     <string name="profile_goal">目標</string>
     <string name="profile_height">身高 (cm)</string>
     <string name="profile_invalid">請檢查數字、體重測量日期和手錶佩戴設定。如果儲存期間在其他頁面做過改動，請重新開啟。</string>
+    <string name="profile_level_advanced">3年以上</string>
+    <string name="profile_level_intermediate">1–3年</string>
+    <string name="profile_level_new">剛開始</string>
+    <string name="profile_level_novice">不到1年</string>
     <string name="profile_load_failed">無法開啟已儲存的個人資料，原有資訊仍保留。</string>
     <string name="profile_male">男</string>
     <string name="profile_muscle">骨骼肌量（kg，選填）</string>

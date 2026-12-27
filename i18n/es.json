@@ -4872,6 +4872,26 @@
    "text": "Terminando con %1$d reps",
    "srcHash": "bdf5f7d6",
    "one": "Terminando con %1$d rep"
+  },
+  "profile_level_new": {
+   "text": "Empiezo ahora",
+   "srcHash": "91390ead"
+  },
+  "profile_level_novice": {
+   "text": "Menos de 1 año",
+   "srcHash": "86a1e756"
+  },
+  "profile_level_intermediate": {
+   "text": "1–3 años",
+   "srcHash": "edbf1cdc"
+  },
+  "profile_level_advanced": {
+   "text": "Más de 3 años",
+   "srcHash": "ef2455e9"
+  },
+  "profile_age_short": {
+   "text": "Edad",
+   "srcHash": "9584bdb8"
   }
  },
  "plurals": {

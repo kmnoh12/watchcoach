@@ -6,6 +6,9 @@ import dev.kyungmin.watchcoach.updates.*
 class WatchCoachApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        // First, while a new install still has no data of its own.
+        runCatching { StarterRoutines.seedIfFreshInstall(this) }
+            .onFailure { android.util.Log.e("WatchCoach", "Starter routines were not written", it) }
         AppTheme.install(this)
         LocalExitDiagnostics.install(this)
         WorkoutLaunchRecovery(this).recover().onFailure {

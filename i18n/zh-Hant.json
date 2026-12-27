@@ -4827,6 +4827,26 @@
   "camera_beta_end_manual": {
    "text": "完成%1$d次",
    "srcHash": "bdf5f7d6"
+  },
+  "profile_level_new": {
+   "text": "剛開始",
+   "srcHash": "91390ead"
+  },
+  "profile_level_novice": {
+   "text": "不到1年",
+   "srcHash": "86a1e756"
+  },
+  "profile_level_intermediate": {
+   "text": "1–3年",
+   "srcHash": "edbf1cdc"
+  },
+  "profile_level_advanced": {
+   "text": "3年以上",
+   "srcHash": "ef2455e9"
+  },
+  "profile_age_short": {
+   "text": "年齡",
+   "srcHash": "9584bdb8"
   }
  },
  "plurals": {

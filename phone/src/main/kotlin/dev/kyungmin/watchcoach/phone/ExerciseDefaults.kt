@@ -1,5 +1,6 @@
 package dev.kyungmin.watchcoach.phone
 
+import dev.kyungmin.watchcoach.core.AssistedExercise
 import dev.kyungmin.watchcoach.core.ExerciseHistoryCodec
 import dev.kyungmin.watchcoach.core.ExerciseLog
 import dev.kyungmin.watchcoach.core.ProgressionDefaults
@@ -44,8 +45,29 @@ internal object ExerciseDefaults {
     fun restSeconds(exercise: ExerciseDefinition): Int =
         if (exercise.pattern == "rotation") WARMUP_REST_SECONDS else restGroup(exercise).defaultSeconds
 
+    /** Stored in [WorkoutProfile.experience]; anything else (blank or older free text) counts as [NEW]. */
+    enum class TrainingLevel { NEW, NOVICE, INTERMEDIATE, ADVANCED }
+
+    private val isolationPatterns = setOf("curl", "triceps_pushdown", "triceps_extension", "lateral_raise", "front_raise",
+        "rear_delt", "rotation", "chest_fly", "pullover", "leg_extension", "leg_curl", "calf", "shrug", "forearm",
+        "core_flexion", "core_stability", "core_rotation")
+    private val lowerCompoundPatterns = setOf("leg_press", "squat", "hinge", "hip", "lunge")
+
+    /**
+     * Estimated weight for about ten controlled repetitions, deliberately on the light side. The base numbers are a
+     * first-month 75 kg lifter; the level multipliers follow the spread between the beginner, novice and intermediate
+     * standards published by strengthlevel.com, held below them. Every profile field is optional.
+     * For assisted machines the number is the assistance, so it falls as the lifter gets stronger.
+     */
     fun startingWeight(exercise: ExerciseDefinition, profile: WorkoutProfile? = null): Double? {
         if (exercise.equipment == "맨몸" && exercise.id !in setOf("weighted_dip", "weighted_pull_up")) return null
+        val female = profile?.gender == "FEMALE"
+        val level = TrainingLevel.entries.firstOrNull { it.name == profile?.experience } ?: TrainingLevel.NEW
+        if (AssistedExercise.matches(exercise.id, exercise.name)) {
+            val share = (if (female) listOf(0.7, 0.6, 0.45, 0.3) else listOf(0.6, 0.5, 0.3, 0.2))[level.ordinal] +
+                (if ((profile?.ageYears ?: 0) >= 60) 0.05 else 0.0)
+            return ProgressionDefaults.roundWeight((profile?.weightKg ?: if (female) 60.0 else 75.0) * share, exercise.equipment)
+        }
         val base = when {
             exercise.id in setOf("weighted_dip", "weighted_pull_up") -> 5.0
             exercise.equipment == "덤벨" -> when (exercise.pattern) {
@@ -59,8 +81,8 @@ internal object ExerciseDefaults {
                 "curl", "triceps_extension", "rotation" -> 10.0
                 else -> 20.0
             }
-            // A cable lateral raise always starts at 5 kg for everyone; body-based scaling would only make it heavier.
-            exercise.equipment == "케이블" && exercise.pattern == "lateral_raise" -> return 5.0
+            // Cable lateral raises and external rotations start at 5 kg for everyone; scaling would only make them heavier.
+            exercise.equipment == "케이블" && exercise.pattern in setOf("lateral_raise", "rotation") -> return 5.0
             exercise.equipment == "케이블" && exercise.pattern in cableSmallMuscle -> 10.0
             exercise.equipment in setOf("머신", "핀 머신", "케이블") -> when (exercise.pattern) {
                 "leg_press" -> 60.0
@@ -71,11 +93,62 @@ internal object ExerciseDefaults {
             else -> 10.0
         }
         // Upper-body machine and cable work starts at about half the men's weight for women (20 kg -> 10, 10 kg -> 5).
-        val upperMachine = exercise.equipment in setOf("머신", "핀 머신", "케이블") && exercise.pattern !in setOf("leg_press", "squat", "hinge", "hip")
-        val gender = if (profile?.gender == "FEMALE") (if (upperMachine) 0.5 else 0.65) else 1.0
-        val age = when (profile?.ageYears) { in 1..17 -> 0.75; in 60..120 -> 0.8; else -> 1.0 }
-        val body = ((profile?.weightKg ?: 75.0) / 75.0).coerceIn(0.6, 1.4)
-        return ProgressionDefaults.roundWeight(base * gender * age * body, exercise.equipment)
+        val upperMachine = exercise.equipment in setOf("머신", "핀 머신", "케이블") &&
+            exercise.pattern !in lowerCompoundPatterns && exercise.pattern !in setOf("leg_extension", "leg_curl", "calf")
+        val gender = if (female) (if (upperMachine) 0.5 else 0.65) else 1.0
+        val age = when (profile?.ageYears) { in 1..17 -> 0.75; in 40..59 -> 0.9; in 60..120 -> 0.8; else -> 1.0 }
+        // Overhead and incline pressing is weaker than flat pressing.
+        val angle = when {
+            exercise.pattern == "shoulder_press" && upperMachine -> 0.75
+            exercise.id.startsWith("incline_") && exercise.pattern == "chest_press" -> 0.85
+            else -> 1.0
+        }
+        val experience = when {
+            exercise.equipment == "바벨" && exercise.pattern == "row" -> listOf(1.0, 1.25, 1.6, 2.0)
+            exercise.pattern in isolationPatterns -> listOf(1.0, 1.25, 1.75, 2.0)
+            exercise.pattern in lowerCompoundPatterns -> listOf(1.0, 1.35, 1.9, 2.4)
+            else -> listOf(1.0, 1.5, 2.25, 2.75)
+        }[level.ordinal]
+        val kg = base * gender * age * angle * experience * bodyFactor(profile)
+        return roundGeneratedWeight(kg, exercise, dumbbellStep = true)
+    }
+
+    /**
+     * Body size relative to the reference lifter (75 kg man, 60 kg woman). Muscle mass is the best clue, then body
+     * fat, then body weight; with a height, weight above a healthy BMI does not count as strength.
+     */
+    private fun bodyFactor(profile: WorkoutProfile?): Double {
+        if (profile == null) return 1.0
+        val female = profile.gender == "FEMALE"
+        val reference = if (female) 60.0 else 75.0
+        val weight = profile.weightKg
+        val muscle = profile.skeletalMuscleKg
+        val fat = profile.bodyFatPercent
+        val height = profile.heightCm?.div(100)
+        val equivalent = when {
+            muscle != null -> muscle / if (female) 0.39 else 0.45
+            weight == null -> reference
+            fat != null -> weight * (1 - fat / 100) / if (female) 0.72 else 0.83
+            height != null -> minOf(weight, (if (female) 23.0 else 25.0) * height * height)
+            else -> weight
+        }
+        return (equivalent / reference).coerceIn(0.6, 1.4)
+    }
+
+    /** The empty bar: 20 kg for presses, squats and rows, 10 kg (EZ or short bar) for arm work. */
+    private fun emptyBar(exercise: ExerciseDefinition) =
+        if (exercise.pattern in setOf("curl", "triceps_extension", "rotation", "forearm")) 10.0 else 20.0
+
+    /** Rounds to a weight the gym really has: barbells move in 2.5 kg plates a side and never go below the bar. */
+    private fun roundGeneratedWeight(weightKg: Double, exercise: ExerciseDefinition, dumbbellStep: Boolean = false): Double = when {
+        exercise.equipment == "바벨" -> (kotlin.math.floor(weightKg / 5 + 0.5) * 5).coerceAtLeast(emptyBar(exercise))
+        exercise.equipment == "덤벨" && !dumbbellStep -> kotlin.math.floor(weightKg + 0.5).coerceAtLeast(1.0)
+        else -> ProgressionDefaults.roundWeight(weightKg, exercise.equipment)
+    }
+
+    /** Warm-up load before [working]; an assisted machine warms up with one step more help, not less weight. */
+    fun warmupWeight(exercise: ExerciseDefinition, working: Double?, fraction: Double = 0.5): Double? = working?.let {
+        if (AssistedExercise.matches(exercise.id, exercise.name)) it + 10.0 else roundGeneratedWeight(it * fraction, exercise)
     }
 
     fun newExercise(exercise: ExerciseDefinition, profile: WorkoutProfile? = null,
@@ -103,7 +176,10 @@ internal object ExerciseDefaults {
         val fractions = listOf(0.5, 0.7, 0.85, 1.0)
         val reps = listOf(15, 12, 10, 8)
         return RoutineExercise(exercise, fractions.mapIndexed { index, fraction ->
-            PlannedSet(starting?.let { roundGeneratedWeight(it * fraction, exercise.equipment) }, reps[index],
+            val weight = if (index == 0) warmupWeight(exercise, starting, fraction) else starting?.let {
+                if (AssistedExercise.matches(exercise.id, exercise.name)) it else roundGeneratedWeight(it * fraction, exercise)
+            }
+            PlannedSet(weight, reps[index],
                 setType = if (index == 0 && starting != null) SetType.WARMUP else SetType.NORMAL)
         }.toMutableList(), rest)
     }
@@ -119,17 +195,13 @@ internal object ExerciseDefaults {
             set.weightKg?.let { it.isFinite() && it >= 0 } != false
     }
 
-    private fun roundGeneratedWeight(weightKg: Double, equipment: String): Double =
-        if (equipment == "덤벨") kotlin.math.floor(weightKg + 0.5).coerceAtLeast(1.0)
-        else ProgressionDefaults.roundWeight(weightKg, equipment)
-
     /** Starting estimate for a different exercise in the same movement pattern. */
     internal fun relatedWeight(weightKg: Double?, sourceEquipment: String, exercise: ExerciseDefinition): Double? {
         if (weightKg == null || weightKg == 0.0) return weightKg
         val converted = when {
             sourceEquipment == exercise.equipment -> weightKg
-            exercise.equipment == "덤벨" -> roundGeneratedWeight(weightKg / 3, exercise.equipment)
-            sourceEquipment == "덤벨" -> roundGeneratedWeight(weightKg * 3, exercise.equipment)
+            exercise.equipment == "덤벨" -> roundGeneratedWeight(weightKg / 3, exercise)
+            sourceEquipment == "덤벨" -> ProgressionDefaults.roundWeight(weightKg * 3, exercise.equipment)
             else -> weightKg
         }
         // Related shoulder work must not seed a cable lateral raise above its fixed starting load.

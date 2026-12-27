@@ -451,6 +451,7 @@
     <string name="prep_read_failed">Einstellungen nicht geladen. Speicher prüfen.</string>
     <string name="prep_wearing_unset">Trageseite offen · ohne Kalibrierung</string>
     <string name="profile_age">Alter (optional, für Kalorien)</string>
+    <string name="profile_age_short">Alter</string>
     <string name="profile_back">Zurück</string>
     <string name="profile_constraints">Einschränkungen</string>
     <string name="profile_energy">Aktivkalorien für Krafttraining mit mehreren Übungen à 8–15 Wdh. schätzen</string>
@@ -462,6 +463,10 @@
     <string name="profile_goal">Ziel</string>
     <string name="profile_height">Größe (cm)</string>
     <string name="profile_invalid">Zahlen, Wiegedatum und Trageweise prüfen. Ggf. neu öffnen.</string>
+    <string name="profile_level_advanced">Über 3 Jahre</string>
+    <string name="profile_level_intermediate">1–3 Jahre</string>
+    <string name="profile_level_new">Neu dabei</string>
+    <string name="profile_level_novice">Unter 1 Jahr</string>
     <string name="profile_load_failed">Profil nicht geöffnet. Daten bleiben erhalten.</string>
     <string name="profile_male">Männlich</string>
     <string name="profile_muscle">Skelettmuskelmasse (kg, optional)</string>

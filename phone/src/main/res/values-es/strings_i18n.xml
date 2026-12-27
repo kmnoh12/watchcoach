@@ -451,6 +451,7 @@
     <string name="prep_read_failed">No se cargó la preparación. Revisa el almacenamiento.</string>
     <string name="prep_wearing_unset">Reloj sin configurar · sin calibración</string>
     <string name="profile_age">Edad (opcional, para calorías)</string>
+    <string name="profile_age_short">Edad</string>
     <string name="profile_back">Volver</string>
     <string name="profile_constraints">Limitaciones</string>
     <string name="profile_energy">Estimar calorías activas de fuerza con varios ejercicios de 8–15 reps</string>
@@ -462,6 +463,10 @@
     <string name="profile_goal">Objetivo</string>
     <string name="profile_height">Altura (cm)</string>
     <string name="profile_invalid">Revisa números, fecha y uso del reloj. Si cambió, reábrelo.</string>
+    <string name="profile_level_advanced">Más de 3 años</string>
+    <string name="profile_level_intermediate">1–3 años</string>
+    <string name="profile_level_new">Empiezo ahora</string>
+    <string name="profile_level_novice">Menos de 1 año</string>
     <string name="profile_load_failed">No se abrió el perfil. Los datos se conservan.</string>
     <string name="profile_male">Hombre</string>
     <string name="profile_muscle">Masa muscular esquelética (kg, opc.)</string>

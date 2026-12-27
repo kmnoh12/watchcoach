@@ -451,6 +451,7 @@
     <string name="prep_read_failed">準備設定を読み込めません。保存状態を確認してください。</string>
     <string name="prep_wearing_unset">装着未設定 · 個人補正なしで開始</string>
     <string name="profile_age">年齢 (任意、平均カロリー基準用)</string>
+    <string name="profile_age_short">年齢</string>
     <string name="profile_back">戻る</string>
     <string name="profile_constraints">制限・注意点</string>
     <string name="profile_energy">多種目8～15回の一般的な筋トレ基準で活動消費カロリーを推定</string>
@@ -462,6 +463,10 @@
     <string name="profile_goal">目標</string>
     <string name="profile_height">身長 (cm)</string>
     <string name="profile_invalid">数値・測定日・装着状態を確認してください。別の画面で変わった場合は開き直してください。</string>
+    <string name="profile_level_advanced">3年以上</string>
+    <string name="profile_level_intermediate">1〜3年</string>
+    <string name="profile_level_new">初めて</string>
+    <string name="profile_level_novice">1年未満</string>
     <string name="profile_load_failed">保存したプロフィールを開けません。情報は保持されます。</string>
     <string name="profile_male">男性</string>
     <string name="profile_muscle">骨格筋量 (kg、任意)</string>

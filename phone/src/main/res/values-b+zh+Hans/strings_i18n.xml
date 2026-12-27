@@ -451,6 +451,7 @@
     <string name="prep_read_failed">无法读取准备设置，请检查存储状态。</string>
     <string name="prep_wearing_unset">未设置佩戴信息 · 不做个人校准直接开始</string>
     <string name="profile_age">年龄（选填，用于估算整场平均热量）</string>
+    <string name="profile_age_short">年龄</string>
     <string name="profile_back">返回</string>
     <string name="profile_constraints">限制与注意事项</string>
     <string name="profile_energy">按多动作、8～15次的一般力量训练估算活动消耗</string>
@@ -462,6 +463,10 @@
     <string name="profile_goal">目标</string>
     <string name="profile_height">身高 (cm)</string>
     <string name="profile_invalid">请检查数字、体重测量日期和手表佩戴设置。如果保存期间在其他页面做过改动，请重新打开。</string>
+    <string name="profile_level_advanced">3年以上</string>
+    <string name="profile_level_intermediate">1–3年</string>
+    <string name="profile_level_new">刚开始</string>
+    <string name="profile_level_novice">不到1年</string>
     <string name="profile_load_failed">无法打开已保存的个人资料，原有信息仍保留。</string>
     <string name="profile_male">男</string>
     <string name="profile_muscle">骨骼肌量（kg，选填）</string>

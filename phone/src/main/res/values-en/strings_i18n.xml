@@ -451,6 +451,7 @@
     <string name="prep_read_failed">Couldn\'t load setup. Check your storage.</string>
     <string name="prep_wearing_unset">Watch placement unset · no personal calibration</string>
     <string name="profile_age">Age (optional, for calorie average)</string>
+    <string name="profile_age_short">Age</string>
     <string name="profile_back">Go back</string>
     <string name="profile_constraints">Limits or cautions</string>
     <string name="profile_energy">Estimate active calories for multi-exercise 8–15 rep strength training</string>
@@ -462,6 +463,10 @@
     <string name="profile_goal">Goal</string>
     <string name="profile_height">Height (cm)</string>
     <string name="profile_invalid">Check numbers, weigh date and watch placement. If it changed elsewhere, reopen it.</string>
+    <string name="profile_level_advanced">Over 3 years</string>
+    <string name="profile_level_intermediate">1–3 years</string>
+    <string name="profile_level_new">Just starting</string>
+    <string name="profile_level_novice">Under 1 year</string>
     <string name="profile_load_failed">Couldn\'t open your profile. Saved data is kept.</string>
     <string name="profile_male">Male</string>
     <string name="profile_muscle">Skeletal muscle mass (kg, optional)</string>

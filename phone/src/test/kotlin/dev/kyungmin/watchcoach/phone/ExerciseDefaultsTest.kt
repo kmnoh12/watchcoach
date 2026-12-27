@@ -102,7 +102,7 @@ class ExerciseDefaultsTest {
         for (e in WorkoutData.catalog.filter { it.equipment != "맨몸" }) {
             val kg = ExerciseDefaults.startingWeight(e, WorkoutProfile(gender = "FEMALE", ageYears = 65, weightKg = 50.0, weightMeasuredOn = "2026-10-30"))!!
             val step = if (e.equipment in setOf("머신", "케이블", "핀 머신")) 5.0
-                else if (e.equipment in setOf("바벨", "덤벨")) 2.0 else 1.0
+                else if (e.equipment == "바벨") 5.0 else if (e.equipment == "덤벨") 2.0 else 1.0
             assertTrue(e.id, kg > 0 && kg % step == 0.0)
         }
     }
@@ -262,7 +262,8 @@ class ExerciseDefaultsTest {
 
     @Test fun noRelatedHistoryCreatesFourRoundedRampSetsWithWarmupFirst() {
         val cases = listOf(
-            exercise("chest_press", "바벨") to listOf(10.0, 14.0, 18.0, 20.0),
+            // Nothing loads below the 20 kg bar.
+            exercise("chest_press", "바벨") to listOf(20.0, 20.0, 20.0, 20.0),
             exercise("leg_press", "머신") to listOf(30.0, 40.0, 50.0, 60.0),
             exercise("chest_press", "덤벨") to listOf(4.0, 6.0, 7.0, 8.0))
         for ((target, weights) in cases) {

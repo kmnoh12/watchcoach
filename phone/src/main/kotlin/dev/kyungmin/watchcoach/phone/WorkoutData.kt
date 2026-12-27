@@ -833,6 +833,10 @@ object WorkoutData {
     private fun sets(vararg values: Pair<Double?, Int>) =
         values.mapTo(mutableListOf()) { PlannedSet(weightKg = it.first, targetReps = it.second) }
 
+    /**
+     * The routines every install up to this version showed. Phones that already have the app keep seeing these even
+     * without a saved routine file, so do not change them; new installs get [StarterRoutines].
+     */
     fun defaultRoutines(): MutableList<WorkoutRoutine> = mutableListOf(
         WorkoutRoutine(
             id = "shoulders",
