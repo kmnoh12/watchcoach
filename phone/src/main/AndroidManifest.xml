@@ -80,6 +80,7 @@
             <intent-filter>
                 <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
                 <data android:scheme="wear" android:host="*" android:pathPrefix="/watchcoach/v3/capture" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/watchcoach/cardio/trace" />
             </intent-filter>
         </service>
         <receiver android:name=".WorkoutNotificationReceiver" android:exported="false" />

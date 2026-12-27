@@ -124,6 +124,11 @@ class PhoneWearListenerService : WearableListenerService() {
     override fun onDataChanged(dataEvents: DataEventBuffer) {
         runCatching { dev.kyungmin.watchcoach.updates.OtaDataLayer.receive(this, dataEvents) }
             .onFailure { Log.w(TAG, "update data rejected; capture scan continues", it) }
+        // This callback already runs on a background thread.
+        dataEvents.filter { it.type == DataEvent.TYPE_CHANGED && it.dataItem.uri.path.orEmpty().startsWith(dev.kyungmin.watchcoach.core.CardioIntervals.PATH_TRACE) }
+            .map { it.dataItem.freeze() }.forEach { item ->
+                runCatching { CardioTraceInbox.receive(this, item) }.onFailure { Log.w(TAG, "cardio trace deferred", it) }
+            }
         if (dataEvents.any { it.type == DataEvent.TYPE_CHANGED && it.dataItem.uri.path.orEmpty().startsWith(WearSync.PATH_CAPTURE_ASSET_V3) }) {
             runCatching { recoverCachedAssets() }.onFailure { Log.w(TAG, "cached capture scan deferred", it) }
         }

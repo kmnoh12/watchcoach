@@ -127,6 +127,7 @@ internal class CardioStore(private val context: Context) {
     fun acknowledge(id: String) = synchronized(lock) { prefs.edit().remove("queue:" + id).commit() }
 
     fun retry() {
+        CardioTrace.send(context, ::closed)
         val rows = pending()
         if (rows.isEmpty()) return
         if (android.os.SystemClock.elapsedRealtime() - lastAttempt < 10_000 && lastAttempt > 0) return

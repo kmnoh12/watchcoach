@@ -26,7 +26,8 @@ class CardioService : Service(), SensorEventListener {
     private var counterBase: Int? = null
     private var wakeLock: android.os.PowerManager.WakeLock? = null
     private var lastSaved = 0L
-    private val checkpoint = Runnable { persist() }
+    private val checkpoint = Runnable { persist(); trace?.flush() }
+    private var trace: CardioTrace? = null
 
     override fun onBind(intent: Intent?) = null
 
@@ -83,6 +84,14 @@ class CardioService : Service(), SensorEventListener {
                 session = session?.let { it.copy(steps = it.steps ?: 0) }
             }
         }
+        // Raw wrist motion for the interval estimate: development build, treadmills only.
+        val running = session
+        if (!BuildConfig.STORE_BUILD && running?.settings?.treadmill == true) {
+            trace = CardioTrace(this, running.id)
+            listOf(Sensor.TYPE_ACCELEROMETER, Sensor.TYPE_GYROSCOPE).mapNotNull(sensors::getDefaultSensor).forEach {
+                if (sensors.registerListener(this, it, 40_000)) needsWakeLock = true
+            }
+        }
         if (needsWakeLock) {
             val power = getSystemService(android.os.PowerManager::class.java)
             wakeLock = power.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "watchcoach:cardio").apply {
@@ -93,6 +102,8 @@ class CardioService : Service(), SensorEventListener {
 
     private fun unregister() {
         sensors.unregisterListener(this)
+        trace?.close()
+        trace = null
         registered = false
         counterBase = null
         wakeLock?.takeIf { it.isHeld }?.release()
@@ -106,8 +117,17 @@ class CardioService : Service(), SensorEventListener {
         val current = session ?: return
         val since = current.runningSince ?: return
         if (event.timestamp / 1_000_000 < since) return
+        val at = current.elapsed(event.timestamp / 1_000_000)
+        if (event.sensor.type == Sensor.TYPE_ACCELEROMETER || event.sensor.type == Sensor.TYPE_GYROSCOPE) {
+            trace?.motion(if (event.sensor.type == Sensor.TYPE_ACCELEROMETER) 'a' else 'g', at, event.values)
+            if (!handler.hasCallbacks(checkpoint)) handler.postDelayed(checkpoint, 10_000)
+            return
+        }
         when (event.sensor.type) {
-            Sensor.TYPE_STEP_DETECTOR -> session = current.sample(true, null)
+            Sensor.TYPE_STEP_DETECTOR -> {
+                trace?.step(at)
+                session = current.sample(true, null)
+            }
             Sensor.TYPE_STEP_COUNTER -> {
                 val count = event.values[0].toInt()
                 val previous = counterBase
@@ -120,7 +140,10 @@ class CardioService : Service(), SensorEventListener {
                 pulse = result.heartRate
                 latestPulse = pulse
                 lastPulseAt = SystemClock.elapsedRealtime()
-                if (result.phonePayload != null) session = current.sample(false, pulse)
+                if (result.phonePayload != null) {
+                    trace?.heart(at, pulse)
+                    session = current.sample(false, pulse)
+                }
                 if (result.restartRaw != null) {
                     sensors.unregisterListener(this, event.sensor)
                     sensors.registerListener(this, event.sensor, SensorManager.SENSOR_DELAY_NORMAL)

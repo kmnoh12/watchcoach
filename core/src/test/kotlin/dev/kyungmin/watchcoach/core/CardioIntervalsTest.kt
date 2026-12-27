@@ -1,0 +1,44 @@
+package dev.kyungmin.watchcoach.core
+
+import kotlin.math.PI
+import kotlin.math.sin
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.test.Test
+
+class CardioIntervalsTest {
+    /** Made-up wrist signal: (seconds, steps per minute, swing strength). It only checks the arithmetic, not real runs. */
+    private fun trace(vararg parts: Triple<Int, Int, Double>): CardioIntervals.Trace {
+        val lines = ArrayList<String>()
+        var t = 0L
+        var phase = 0.0
+        for ((seconds, cadence, strength) in parts) repeat(seconds * 25) {
+            phase += 2 * PI * cadence / 60.0 / 25
+            val z = 9.81 + strength * sin(phase) + strength * 0.3 * sin(phase / 2)
+            lines += "a,$t,0,0,$z"
+            t += 40
+        }
+        lines += "h,1000,101"
+        return CardioIntervals.parse(lines.asSequence())
+    }
+
+    @Test fun walkRunWalk() {
+        val segments = CardioIntervals.analyze(trace(Triple(90, 110, 2.5), Triple(60, 165, 7.0), Triple(90, 110, 2.5)), 4.5)
+        assertEquals(listOf(CardioIntervals.Gait.WALK, CardioIntervals.Gait.RUN, CardioIntervals.Gait.WALK), segments.map { it.gait })
+        assertTrue(segments[1].startMs in 82_000..98_000 && segments[1].endMs in 142_000..158_000)
+        assertTrue(segments[0].cadence in 105..115 && segments[1].cadence in 158..172)
+        assertTrue(segments[0].speedKmh!! in 4.2..4.8)
+        assertEquals(101, segments[0].averageBpm)
+    }
+
+    @Test fun fasterRunIsItsOwnInterval() {
+        val segments = CardioIntervals.analyze(trace(Triple(80, 158, 6.0), Triple(80, 178, 7.0)))
+        assertEquals(2, segments.size)
+        assertTrue(segments[0].endMs in 70_000..92_000)
+    }
+
+    @Test fun stillAndTooShort() {
+        assertEquals(listOf(CardioIntervals.Gait.STILL), CardioIntervals.analyze(trace(Triple(40, 100, 0.1))).map { it.gait })
+        assertTrue(CardioIntervals.analyze(trace(Triple(3, 110, 2.5))).isEmpty())
+    }
+}
