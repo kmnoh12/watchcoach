@@ -1103,6 +1103,16 @@ class MainActivity : Activity() {
         if (active && !resting && phaseMessage.isNotEmpty()) { face.hint.text = phaseMessage; face.hint.alpha = 1f; face.hint.setTextColor(WatchWorkoutFace.ORANGE) }
         else if (active && !paired) { face.hint.text = getString(R.string.watch_disconnected_saved); face.hint.alpha = 1f; face.hint.setTextColor(WatchWorkoutFace.ORANGE) }
         else if (updateWaiting()) { face.hint.text = getString(R.string.watch_continue_update); face.hint.setTextColor(WatchWorkoutFace.SAGE); face.noticeAction = { otaCoordinator.confirmInstall(this) } }
+        if ((board == WatchBoard.TIMED || board == WatchBoard.MANUAL) && active) {
+            face.title.visibility = View.VISIBLE
+            if (board == WatchBoard.TIMED) {
+                face.setSubtitle("${getString(R.string.watch_set_number, setIndex + 1)} · ${setValues()}",
+                    WatchWorkoutFace.BOARD_WHITE, dot = WatchWorkoutFace.SAGE, medium = true)
+                face.goal.text = if (paused) getString(R.string.watch_paused) else ""
+                face.goal.visibility = View.VISIBLE
+            }
+            listOf(face.restPause, face.restSkip).forEach { it.tint = WatchWorkoutFace.SAGE }
+        }
         if (board == WatchBoard.REST && active) {
             val side = dev.kyungmin.watchcoach.core.UnilateralExercises.isLegExercise(exerciseId)
             val otherName = getString(if (side) R.string.watch_other_leg else R.string.watch_other_hand)

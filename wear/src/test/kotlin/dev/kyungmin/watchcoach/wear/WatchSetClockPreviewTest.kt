@@ -37,8 +37,8 @@ class WatchSetClockPreviewTest {
         root.draw(Canvas(bitmap))
         val face = descendants(root).filterIsInstance<WatchWorkoutFace>().first()
         if (name.startsWith("setclock-") && face.setTiming) {
-            // The other side looks like the rest (set, weight and reps under the name); a timed set keeps them above the time.
-            val line = if (name == "setclock-other-side") face.subtitle else face.goal
+            // Timed and other-side screens look like the rest: set, weight and reps under the name.
+            val line = face.subtitle
             if (name == "setclock-other-side") assertEquals(WatchBoard.REST, face.board)
             assertTrue("$name: the set's values sit above the time",
                 line.top + line.baseline < face.value.top + face.value.baseline - face.value.textSize * .75f)
