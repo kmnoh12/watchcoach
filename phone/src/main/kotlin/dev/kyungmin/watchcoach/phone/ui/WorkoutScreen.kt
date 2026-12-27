@@ -69,8 +69,10 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -389,7 +391,6 @@ fun ActiveWorkoutScreen(
         // Flip cover screen, split screen, a small pop-up window: the list and the keypad need the whole height.
         val lowWindow = !landscape && !panes && !tabletop && screenHeight < 520.dp
         val keypadTakesAll = lowWindow && editing != null
-        val keypadHeight = if (keypadTakesAll) screenHeight else (maxHeight - 160.dp).coerceAtLeast(100.dp)
         var portraitTopPx by remember(landscape, panes, tabletop) { mutableStateOf(0f) }
         var portraitViewerBottomPx by remember(landscape, panes, tabletop) { mutableStateOf<Float?>(null) }
         // Banner, running set clock and rest bar. Portrait stacks them under the pager; landscape tucks them under the set list.
@@ -704,7 +705,10 @@ fun ActiveWorkoutScreen(
                     val largeFont = fontScale > 1.15f
                     val viewerHeight = when {
                         lowWindow -> if (editing != null) 0.dp else minOf(strip, (maxHeight * 0.42f).coerceAtLeast(0.dp))
-                        editing != null -> minOf(92.dp, maxHeight * 0.4f)
+                        editing != null -> {
+                            val room = maxHeight - keypadRowRoom(fontScale) - 36.dp
+                            minOf(92.dp, room).takeIf { it >= 56.dp } ?: 0.dp
+                        }
                         restExpanded -> (screenHeight - 606.dp).coerceIn(minRestViewer, maxRestViewer)
                         // Enlarged text makes the set rows taller: the viewer gives up height so the current set stays in view.
                         largeFont -> minOf(baseViewerHeight, (maxHeight - currentSetRoom(fontScale)).coerceAtLeast(strip))
@@ -723,7 +727,7 @@ fun ActiveWorkoutScreen(
                         ((scrollPx / room).coerceIn(0f, 1f) * collapseWeight)
                     }
                     stripHeight = flatHeight
-                    pagerContent(imageHeight + 16.dp, false, false, screenHeight)
+                    pagerContent(imageHeight + 16.dp, false, false, maxHeight - imageHeight)
                     // Shared sticky viewer above the pager: the list scrolls under it and it flattens to half height.
                     Box(
                         Modifier.fillMaxWidth().background(KColors.Bg).padding(horizontal = 16.dp)
@@ -750,7 +754,17 @@ fun ActiveWorkoutScreen(
                     enter = slideInVertically(Motion.panel()) { it },
                     exit = slideOutVertically(Motion.panel()) { it },
                 ) {
-                    keypad(Modifier.heightIn(max = keypadHeight).verticalScroll(rememberScrollState()), false, lowWindow, screenHeight)
+                    BoxWithConstraints {
+                        // The column has already measured the top bar, timer and rest strip.
+                        val rowRoom = keypadRowRoom(androidx.compose.ui.platform.LocalDensity.current.fontScale)
+                        val maxPad = if (keypadTakesAll) maxHeight else (maxHeight - rowRoom).coerceAtLeast(100.dp)
+                        val compact = maxPad < 330.dp
+                        val pad = Modifier.heightIn(max = maxPad)
+                        keypad(
+                            if (compact) pad else pad.verticalScroll(rememberScrollState()),
+                            compact, lowWindow || maxPad < 390.dp, screenHeight,
+                        )
+                    }
                 }
             }
         }
@@ -887,7 +901,9 @@ private fun ExercisePage(
     // With the keypad up in single-column portrait the rows above the edited one step aside, so the table head is not cut.
     // Two-pane and landscape modes keep the full table scrollable above/beside the keypad.
     val trimAboveForKeypad = keypadOpen && !landscape && !pane
-    val rowsAbove = if (availableHeight >= 850.dp) 1 else 0
+    val rowRoom = keypadRowRoom(androidx.compose.ui.platform.LocalDensity.current.fontScale)
+    val showHeader = !trimAboveForKeypad || availableHeight >= rowRoom + 36.dp
+    val rowsAbove = if (availableHeight >= rowRoom * 2 + 36.dp) 1 else 0
     val firstShown = if (trimAboveForKeypad) ((editing?.setIndex ?: 0) - rowsAbove).coerceAtLeast(0) else 0
     // Top of the portrait page's content, below the room left for the viewer.
     var pageTop by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
@@ -900,7 +916,7 @@ private fun ExercisePage(
         BoxWithConstraints(Modifier.fillMaxWidth()) {
         val columns = setColumns(exercise.sets, maxWidth, androidx.compose.ui.platform.LocalDensity.current.fontScale)
         Column(Modifier.fillMaxWidth().kPanel(KShape.Panel).padding(6.dp)) {
-            if (withHeader) SetHeader(columns, exercise.weighted, exercise.usePounds, exercise.hold)
+            if (withHeader && showHeader) SetHeader(columns, exercise.weighted, exercise.usePounds, exercise.hold)
             exercise.sets.forEachIndexed { setIndex, set ->
                 if (setIndex < firstShown) return@forEachIndexed
                 androidx.compose.runtime.key(set.uid) {
@@ -1021,6 +1037,9 @@ private fun ExercisePage(
 /** Height the current set row needs under the viewer at an enlarged font: the grown row and a little air. */
 private fun currentSetRoom(fontScale: Float): Dp = 44.dp * ACTIVE_SET_GROW * fontScale.coerceIn(1f, 1.7f) + 16.dp
 
+/** The keypad table also has 6dp of padding before its first row. */
+private fun keypadRowRoom(fontScale: Float): Dp = currentSetRoom(fontScale) + 6.dp
+
 @Composable
 private fun SetHeader(columns: SetColumns, weighted: Boolean, usePounds: Boolean, hold: Boolean) {
     Row(Modifier.fillMaxWidth().heightIn(min = 30.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1128,7 +1147,12 @@ private fun Cell(
         contentAlignment = Alignment.Center,
     ) {
         if (editing == true && editValue != null) {
-            SetValueField(editValue, onEditValueChange, SetValueLook.Cell, fontSize = SetValueLook.Cell.fontSize * grow)
+            val size = SetValueLook.Cell.fontSize * grow
+            val style = TextStyle(fontSize = size, fontWeight = FontWeight.Bold)
+            val digits = rememberTextMeasurer().measure(editValue.text, style).size.width
+            val available = with(androidx.compose.ui.platform.LocalDensity.current) { (maxWidth - 8.dp).toPx() }
+            val fit = (available / (digits + 1)).coerceIn(0f, 1f)
+            SetValueField(editValue, onEditValueChange, SetValueLook.Cell, fontSize = size * fit)
         } else {
             // The active row grows after layout. Leave room for that growth and for the planned count.
             val density = androidx.compose.ui.platform.LocalDensity.current
