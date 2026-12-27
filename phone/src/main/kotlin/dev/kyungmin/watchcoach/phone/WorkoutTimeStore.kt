@@ -15,10 +15,13 @@ internal class WorkoutTimeStore(context: Context) {
         if (row.has("end")) return@synchronized
         val rows = row.getJSONArray("boundaries")
         val phase = if (snapshot.paused) "PAUSED" else snapshot.phase.name
-        if (rows.length() > 0 && rows.getJSONObject(rows.length() - 1).getString("phase") == phase) return@synchronized
+        // A paused rest counts into the workout time, but is kept apart so that intensity analysis can leave it out.
+        val restPause = snapshot.paused && snapshot.pausedRestRemainingMs > 0
+        if (rows.length() > 0 && rows.getJSONObject(rows.length() - 1).let {
+                it.getString("phase") == phase && it.optBoolean("rest") == restPause }) return@synchronized
         val at = if (rows.length() == 0 && !row.getBoolean("partial")) snapshot.startedAtMs else nowMs
         if (rows.length() > 0 && at <= rows.getJSONObject(rows.length() - 1).getLong("at")) return@synchronized
-        rows.put(JSONObject().put("at", at).put("phase", phase))
+        rows.put(JSONObject().put("at", at).put("phase", phase).put("rest", restPause))
         check(prefs.edit().putString(snapshot.sessionId, row.toString()).commit())
     }
     fun discard(sessionId: String) = discard(setOf(sessionId))
@@ -42,7 +45,10 @@ internal class WorkoutTimeStore(context: Context) {
             val a = rows.getJSONObject(i)
             val end = if (i + 1 < rows.length()) rows.getJSONObject(i + 1).getLong("at") else row.optLong("end", a.getLong("at"))
             val key = a.getString("phase").lowercase() + "_ms"
-            result.put(key, result.optLong(key) + (end - a.getLong("at")).coerceAtLeast(0))
+            val span = (end - a.getLong("at")).coerceAtLeast(0)
+            result.put(key, result.optLong(key) + span)
+            // Also part of paused_ms: how much of the pauses was inside a rest.
+            if (a.optBoolean("rest")) result.put("rest_paused_ms", result.optLong("rest_paused_ms") + span)
         }
         result
     }

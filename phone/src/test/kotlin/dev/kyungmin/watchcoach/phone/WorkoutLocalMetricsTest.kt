@@ -66,5 +66,16 @@ class WorkoutLocalMetricsTest {
         val read = store.read("time")!!
         assertEquals(2000, read.getLong("working_ms")); assertEquals(2000, read.getLong("resting_ms")); assertEquals(1000, read.getLong("paused_ms"))
         assertFalse(read.getBoolean("partial"))
+        assertFalse(read.has("rest_paused_ms"))
+    }
+    @Test fun aPausedRestIsKeptApartFromOtherPauses() {
+        val s = snapshot("rest-pause", 1000); val store = WorkoutTimeStore(app)
+        store.record(s, 1000)
+        store.record(s.copy(phase = WorkoutPhase.PAUSED, paused = true), 2000)
+        store.record(s.copy(phase = WorkoutPhase.RESTING), 3000)
+        store.record(s.copy(phase = WorkoutPhase.PAUSED, paused = true, pausedRestRemainingMs = 30_000), 4000)
+        store.close("rest-pause", 7000)
+        val read = store.read("rest-pause")!!
+        assertEquals(4000, read.getLong("paused_ms")); assertEquals(3000, read.getLong("rest_paused_ms"))
     }
 }
