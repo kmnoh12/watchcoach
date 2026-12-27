@@ -748,27 +748,11 @@ fun MenuScreen(version: String, actions: MenuActions, notice: OtaNotice? = null,
         val unsubscribe = actions.observeUpdate?.invoke { state = it }
         onDispose { unsubscribe?.invoke() }
     }
-    var document by rememberSaveable { mutableStateOf<Int?>(null) }
-    if (document != null) {
-        val close = { document = null }
-        BackHandler(onBack = close)
-        StoreDocument(document!!, close)
-        return
-    }
     TabPage(stringResource(R.string.menu_title), "", KIcon.Settings, actions.openSettings) {
         Spacer(Modifier.height(20.dp))
         UpdatedBanner(notice, onNoticeShown)
         Spacer(Modifier.height(28.dp))
         SectionCard(stringResource(R.string.menu_app), listOf(stringResource(R.string.menu_version) to version))
-        Spacer(Modifier.height(24.dp))
-        for (title in listOf(R.string.store_privacy, R.string.store_health, R.string.store_licenses)) {
-            HairlineRule()
-            Text(
-                stringResource(title), color = KColors.White, fontSize = 16.sp,
-                modifier = Modifier.fillMaxWidth().tapClickable(role = Role.Button) { document = title }
-                    .padding(vertical = 16.dp),
-            )
-        }
         // A store build has no self-update, so no card (the store updates the app).
         if (OtaBuild.SELF_UPDATE) {
             Spacer(Modifier.height(28.dp))
@@ -794,7 +778,7 @@ fun MenuScreen(version: String, actions: MenuActions, notice: OtaNotice? = null,
 }
 
 @Composable
-private fun StoreDocument(title: Int, close: () -> Unit) {
+internal fun StoreDocument(title: Int, close: () -> Unit) {
     val resources = LocalContext.current.resources
     val body = when (title) {
         R.string.store_privacy -> stringResource(R.string.store_privacy_text)

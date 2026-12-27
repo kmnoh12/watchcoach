@@ -1,5 +1,7 @@
 package dev.kyungmin.watchcoach.phone.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.res.stringResource
 import dev.kyungmin.watchcoach.phone.BuildConfig
 import dev.kyungmin.watchcoach.phone.R
@@ -88,7 +90,15 @@ internal fun SettingsScreen(
 ) {
     MaterialTheme(colorScheme = kColorScheme(darkColorScheme(primary = KColors.Accent, onPrimary = KColors.OnAccent,
         background = KColors.Bg, surface = KColors.Surface, onSurface = KColors.White, outline = KColors.Hairline))) {
-        Column(Modifier.fillMaxSize().background(KColors.Bg).centeredContent().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp)) {
+        // Kept out here so the page is still at the bottom after a document is closed.
+        val scroll = rememberScrollState()
+        var document by rememberSaveable { mutableStateOf<Int?>(null) }
+        document?.let { title ->
+            BackHandler { document = null }
+            Box(Modifier.fillMaxSize().background(KColors.Bg).safeDrawingPadding()) { StoreDocument(title) { document = null } }
+            return@MaterialTheme
+        }
+        Column(Modifier.fillMaxSize().background(KColors.Bg).centeredContent().safeDrawingPadding().verticalScroll(scroll).padding(20.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = tapAction(actions.back)) { KIcon(KIcon.Back, KColors.White) }
                 FitText(stringResource(R.string.cd_settings), KColors.White, 28.sp, Modifier.weight(1f), FontWeight.Medium)
@@ -131,6 +141,13 @@ internal fun SettingsScreen(
                     Text(stringResource(R.string.settings_sensor_export), color = KColors.White)
                 }
                 Text(stringResource(R.string.settings_sensor_export_note), color = KColors.Muted, fontSize = 13.sp)
+            }
+            Spacer(Modifier.height(32.dp))
+            for (title in listOf(R.string.store_privacy, R.string.store_health, R.string.store_licenses)) {
+                Text(
+                    stringResource(title), color = KColors.Muted, fontSize = 13.sp,
+                    modifier = Modifier.fillMaxWidth().tapClickable(role = Role.Button) { document = title }.padding(vertical = 10.dp),
+                )
             }
         }
     }
