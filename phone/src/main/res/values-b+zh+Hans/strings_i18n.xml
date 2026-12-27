@@ -1176,4 +1176,5 @@
     <plurals name="workout_watch_count">
         <item quantity="other">手表已连接 · %1$d次 · %2$s</item>
     </plurals>
+    <string name="settings_weight_unit">重量单位</string>
 </resources>

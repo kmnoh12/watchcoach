@@ -1226,4 +1226,5 @@
         <item quantity="one">Watch connected · %1$d rep · %2$s</item>
         <item quantity="other">Watch connected · %1$d reps · %2$s</item>
     </plurals>
+    <string name="settings_weight_unit">Weight unit</string>
 </resources>

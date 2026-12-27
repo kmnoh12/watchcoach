@@ -32,10 +32,7 @@ internal fun ProfileEditor(profile: WorkoutProfile, onDismiss: () -> Unit,
     var fat by rememberSaveable { mutableStateOf(LocaleFormat.localizeDecimalString(profile.bodyFatPercent?.toString().orEmpty(), locale)) }
     var gender by rememberSaveable { mutableStateOf(profile.gender) }
     var muscle by rememberSaveable { mutableStateOf(LocaleFormat.localizeDecimalString(profile.skeletalMuscleKg?.toString().orEmpty(), locale)) }
-    var goal by rememberSaveable { mutableStateOf(profile.goal) }
     var experience by rememberSaveable { mutableStateOf(profile.experience) }
-    var constraints by rememberSaveable { mutableStateOf(profile.constraints) }
-    var equipment by rememberSaveable { mutableStateOf(profile.equipment) }
     var error by rememberSaveable { mutableStateOf("") }
     Column(Modifier.fillMaxSize().background(KColors.Bg).centeredContent().safeDrawingPadding().imePadding().padding(20.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -43,7 +40,6 @@ internal fun ProfileEditor(profile: WorkoutProfile, onDismiss: () -> Unit,
             Text(stringResource(R.string.profile_title), color = KColors.White, fontSize = 25.sp)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.profile_optional), color = KColors.Muted, fontSize = 13.sp)
             ProfileField(stringResource(R.string.profile_age), age, true) { age = it }
             Text(stringResource(R.string.profile_sex), color = KColors.Soft, fontSize = 13.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -70,16 +66,12 @@ internal fun ProfileEditor(profile: WorkoutProfile, onDismiss: () -> Unit,
                     Checkbox(energy, onCheckedChange = tapValueChange { energy = it })
                     Text(stringResource(R.string.profile_energy), color = KColors.Soft, fontSize = 13.sp)
                 }
-                Text(stringResource(R.string.profile_energy_note), color = KColors.Muted, fontSize = 12.sp)
             ProfileField(stringResource(R.string.profile_height), height, true) { height = it }
             ProfileField(stringResource(R.string.profile_weight), weight, true) { weight = it }
             ProfileField(stringResource(R.string.profile_weigh_date), measured) { measured = it }
             ProfileField(stringResource(R.string.profile_fat), fat, true) { fat = it }
             ProfileField(stringResource(R.string.profile_muscle), muscle, true) { muscle = it }
                 extraContent()
-                ProfileField(stringResource(R.string.profile_goal), goal) { goal = it }
-                ProfileField(stringResource(R.string.profile_constraints), constraints) { constraints = it }
-                ProfileField(stringResource(R.string.profile_equipment), equipment) { equipment = it }
             if (error.isNotBlank()) Text(error, color = KColors.Red, fontSize = 13.sp)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -89,7 +81,7 @@ internal fun ProfileEditor(profile: WorkoutProfile, onDismiss: () -> Unit,
                     fun number(value: String) = value.trim().takeIf { it.isNotEmpty() }?.let { requireNotNull(LocaleFormat.parseDecimal(it)) }
                     val draft = profile.copy(ageYears = if (age.isBlank()) null else age.trim().toInt(), calorieBasis = if (energy) "RESISTANCE_MULTIPLE_8_15" else "", heightCm = number(height), weightKg = number(weight),
                         weightMeasuredOn = if (weight.isBlank()) "" else measured.trim(), bodyFatPercent = number(fat),
-                        goal = goal.trim(), experience = experience.trim(), constraints = constraints.trim(), equipment = equipment.trim(),
+                        experience = experience.trim(),
                         gender = gender, skeletalMuscleKg = number(muscle))
                     save(draft)
                 } catch (_: Exception) { error = context.getString(R.string.profile_invalid) }

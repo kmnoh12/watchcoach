@@ -1404,7 +1404,7 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, getString(R.string.workout_wearing_load_failed), Toast.LENGTH_LONG).show()
             return
         }
-        val previewPounds = previewWorkout?.takeIf { it.routine === routine }?.poundExercises.orEmpty().toSet()
+        val previewPounds = previewWorkout?.takeIf { it.routine === routine }?.poundExercises?.toSet()
         previewWorkout = null
         val safeExerciseIndex = startExerciseIndex.coerceIn(
             0,
@@ -1428,8 +1428,8 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, getString(R.string.workout_wearing_save_failed), Toast.LENGTH_LONG).show()
             return
         }
-        if (previewPounds.isNotEmpty()) {
-            workout.poundExercises += previewPounds
+        workout.poundExercises += previewPounds ?: WorkoutUnitStore(this).defaultPoundExercises()
+        if (previewPounds != null || workout.poundExercises.isNotEmpty()) {
             runCatching { WorkoutUnitStore(this).save(workout.sessionId, workout.poundExercises) }
         }
         activeWorkout = workout
@@ -2703,7 +2703,8 @@ class MainActivity : ComponentActivity() {
     private fun showExercisePreview(routine: WorkoutRoutine, index: Int) {
         if (index !in routine.exercises.indices) return
         if (activeWorkout == null) prefillProgression(routine)
-        val pounds = previewWorkout?.takeIf { it.routine === routine }?.poundExercises.orEmpty().toMutableSet()
+        val pounds = (previewWorkout?.takeIf { it.routine === routine }?.poundExercises
+            ?: WorkoutUnitStore(this).defaultPoundExercises()).toMutableSet()
         showActiveWorkout(ActiveWorkout(routine = routine, exerciseIndex = index, poundExercises = pounds))
     }
 

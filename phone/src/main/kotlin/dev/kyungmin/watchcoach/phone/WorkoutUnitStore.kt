@@ -10,15 +10,23 @@ import android.content.Context
 internal class WorkoutUnitStore(context: Context) {
     internal val prefs = context.applicationContext.getSharedPreferences("workout-units", Context.MODE_PRIVATE)
 
+    /** A session with no saved choice yet shows the unit picked in Settings. */
     fun poundExercises(sessionId: String): Set<String> =
+        if (prefs.getString(KEY_SESSION, null) == sessionId) savedPoundExercises(sessionId) else defaultPoundExercises()
+
+    /** Only what was saved for this session: an old record must not change its unit with the setting. */
+    fun savedPoundExercises(sessionId: String): Set<String> =
         if (prefs.getString(KEY_SESSION, null) == sessionId) prefs.getStringSet(KEY_POUNDS, null).orEmpty().toSet() else emptySet()
+
+    fun defaultPoundExercises(): Set<String> =
+        if (defaultUnitIsPounds()) WorkoutData.catalog.mapTo(HashSet()) { it.id } else emptySet()
 
     fun save(sessionId: String, poundExercises: Set<String>) {
         prefs.edit().putString(KEY_SESSION, sessionId).putStringSet(KEY_POUNDS, HashSet(poundExercises)).apply()
     }
 
-    /** First-time default unit follows region (US -> lb, others -> kg) until the user chooses otherwise. */
-    fun defaultUnitIsPounds(locale: java.util.Locale = java.util.Locale.getDefault()): Boolean =
+    /** First-time default unit follows the phone's region (US -> lb, others -> kg) until the user chooses otherwise. */
+    fun defaultUnitIsPounds(locale: java.util.Locale = android.content.res.Resources.getSystem().configuration.locales[0]): Boolean =
         if (prefs.contains(KEY_DEFAULT_POUNDS)) prefs.getBoolean(KEY_DEFAULT_POUNDS, false)
         else LocaleFormat.defaultWeightUnitIsPounds(locale)
 

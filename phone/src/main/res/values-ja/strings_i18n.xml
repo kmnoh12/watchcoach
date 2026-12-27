@@ -1176,4 +1176,5 @@
     <plurals name="workout_watch_count">
         <item quantity="other">ウォッチ 接続 · %1$d回 · %2$s</item>
     </plurals>
+    <string name="settings_weight_unit">重量の単位</string>
 </resources>

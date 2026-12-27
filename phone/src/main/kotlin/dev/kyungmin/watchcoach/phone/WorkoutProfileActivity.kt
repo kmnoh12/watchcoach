@@ -72,17 +72,13 @@ internal fun WorkoutProfileEditor(profile: WorkoutProfile, previous: WorkoutWear
     var side by rememberSaveable { mutableStateOf(previous?.side) }
     ProfileEditor(profile, onDismiss = back, extraContent = {
         Text(stringResource(R.string.profile_watch_wearing), color = KColors.White, fontSize = 17.sp)
-        Text(stringResource(R.string.profile_watch_default_note), color = KColors.Muted, fontSize = 13.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("LEFT" to stringResource(R.string.menu_left), "RIGHT" to stringResource(R.string.menu_right)).forEach { (value, label) ->
                 OutlinedButton(onClick = tapAction { side = value }, modifier = Modifier.weight(1f), shape = KShape.Control,
                     border = BorderStroke(1.dp, if (side == value) KColors.Accent else KColors.Hairline)) { Text(label) }
             }
         }
-        Text(stringResource(R.string.profile_watch_outside), color = KColors.Muted, fontSize = 13.sp)
         TextButton(onClick = tapAction { side = null }) { Text(stringResource(R.string.profile_watch_unset)) }
-        Text(stringResource(R.string.profile_storage_note),
-            color = KColors.Muted, fontSize = 12.sp)
     }) { draft ->
         save(DeviceWorkoutProfile(draft, side?.let { WorkoutWearingSelection(it, "OUTSIDE") }))
     }

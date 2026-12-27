@@ -188,6 +188,8 @@ class SettingsActivity : ComponentActivity() {
                     onOneArmOnlyChange = { on -> OneArmSetting.setEnabled(this@SettingsActivity, on).also { if (!it) saveFailed() } },
                     manualAutoFinish = ManualAutoFinishSetting.isEnabled(this@SettingsActivity),
                     onManualAutoFinishChange = { on -> ManualAutoFinishSetting.setEnabled(this@SettingsActivity, on).also { if (!it) saveFailed() } },
+                    pounds = WorkoutUnitStore(this@SettingsActivity).defaultUnitIsPounds(),
+                    onPoundsChange = { WorkoutUnitStore(this@SettingsActivity).saveDefaultUnitIsPounds(it) },
                     theme = AppTheme.choice(this@SettingsActivity),
                     onThemeChange = { next -> AppTheme.choose(this@SettingsActivity, next).also { if (!it) saveFailed() } },
                     restSeconds = restSeconds,

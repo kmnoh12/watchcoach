@@ -83,6 +83,8 @@ internal fun SettingsScreen(
     onRestClick: (RestMuscleGroup) -> Unit = {},
     theme: ThemeChoice = ThemeChoice.DARK,
     onThemeChange: (ThemeChoice) -> Boolean = { true },
+    pounds: Boolean = false,
+    onPoundsChange: (Boolean) -> Unit = {},
     languageLabel: String? = null,
     onLanguageClick: (() -> Unit)? = null,
     /** Each change callback returns whether the setting was saved; a refused save leaves the control where it was. */
@@ -105,6 +107,8 @@ internal fun SettingsScreen(
             }
             Spacer(Modifier.height(28.dp))
             ThemeSection(theme, onThemeChange)
+            Spacer(Modifier.height(16.dp))
+            WeightUnitSection(pounds, onPoundsChange)
             if (languageLabel != null && onLanguageClick != null) {
                 Spacer(Modifier.height(16.dp))
                 LanguageRow(languageLabel, onLanguageClick)
@@ -148,6 +152,28 @@ internal fun SettingsScreen(
                     stringResource(title), color = KColors.Muted, fontSize = 13.sp,
                     modifier = Modifier.fillMaxWidth().tapClickable(role = Role.Button) { document = title }.padding(vertical = 10.dp),
                 )
+            }
+        }
+    }
+}
+
+/** The unit a workout starts in; each exercise can still be switched while training. */
+@Composable
+private fun WeightUnitSection(pounds: Boolean, onChange: (Boolean) -> Unit) {
+    var current by rememberSaveable { mutableStateOf(pounds) }
+    Row(
+        Modifier.fillMaxWidth().kOutlinedCard(KShape.Panel, KColors.Outline).padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.settings_weight_unit), color = KColors.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
+        Row(Modifier.clip(RoundedCornerShape(8.dp)).background(KColors.SurfaceRaised).padding(3.dp)) {
+            listOf("kg" to false, "lb" to true).forEach { (label, value) ->
+                Box(
+                    Modifier.size(64.dp, 42.dp).clip(KShape.Control)
+                        .then(if (current == value) Modifier.background(if (KTheme.palette.isDark) KColors.Outline else KColors.Bg) else Modifier)
+                        .tapClickable(role = Role.RadioButton) { current = value; onChange(value) },
+                    contentAlignment = Alignment.Center,
+                ) { Text(label, color = if (current == value) KColors.White else KColors.Muted, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
             }
         }
     }

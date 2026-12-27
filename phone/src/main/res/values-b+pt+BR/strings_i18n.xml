@@ -1226,4 +1226,5 @@
         <item quantity="one">Relógio · %1$d rep · %2$s</item>
         <item quantity="other">Relógio · %1$d reps · %2$s</item>
     </plurals>
+    <string name="settings_weight_unit">Unidade de peso</string>
 </resources>
