@@ -45,4 +45,30 @@ class WorkoutProfileUiTest {
         compose.onNodeWithText("저장").performClick()
         assertNotNull(saved); assertNull(saved!!.wearing)
     }
+
+    @Test fun firstRunAsksInThreeStepsAndKeepsUnansweredFieldsEmpty() = walkThroughFirstRun(KPalette.Dark, "dark")
+
+    @Test fun firstRunReadsInTheLightThemeToo() = walkThroughFirstRun(KPalette.Light, "light")
+
+    private fun walkThroughFirstRun(palette: KPalette, name: String) {
+        var saved: DeviceWorkoutProfile? = null
+        KTheme.palette = palette
+        compose.setContent { WorkoutProfileTheme { WorkoutProfileEditor(WorkoutProfile(), null, {}, { saved = it }, firstRun = true) } }
+        fun shot(step: Int) = compose.onRoot().captureRoboImage("build/outputs/roborazzi/onboarding-$name-$step.png")
+        compose.onNodeWithText("1~3년").performClick()
+        shot(1)
+        compose.onNodeWithText("다음").performClick()
+        compose.onNodeWithText("남성").performClick()
+        compose.onNodeWithText("+").performClick()
+        compose.onNodeWithText("+").performClick()
+        shot(2)
+        compose.onNodeWithText("다음").performClick()
+        shot(3)
+        compose.onNodeWithText("모르겠어요, 그냥 시작").performClick()
+        KTheme.palette = KPalette.Dark
+        assertEquals("INTERMEDIATE", saved!!.profile.experience)
+        assertEquals("MALE", saved!!.profile.gender)
+        assertEquals(71.0, saved!!.profile.weightKg!!, 0.0)
+        assertNull(saved!!.profile.heightCm); assertNull(saved!!.profile.bodyFatPercent); assertNull(saved!!.wearing)
+    }
 }

@@ -459,6 +459,17 @@
     <string name="notif_workout_idle_text">最後のセットから10分経ちました。タップして保存してください。</string>
     <string name="notif_workout_idle_title">ワークアウトを終えましたか？</string>
     <string name="notif_workout_keeping_watch_connected">ウォッチ接続を維持中</string>
+    <string name="onboarding_body_title">体の情報を\n教えてください</string>
+    <string name="onboarding_composition_note">入力すると開始重量がより正確になります。</string>
+    <string name="onboarding_composition_title">体組成の数値は\nわかりますか？</string>
+    <string name="onboarding_experience_title">トレーニング歴は\nどれくらいですか？</string>
+    <string name="onboarding_just_start">わからないので始める</string>
+    <string name="onboarding_level_advanced_note">重量は自分で決めます</string>
+    <string name="onboarding_level_intermediate_note">ルーティンを続けています</string>
+    <string name="onboarding_level_new_note">ジムはまだ慣れていません</string>
+    <string name="onboarding_level_novice_note">基本の動きはわかります</string>
+    <string name="onboarding_make_routine">ルーティンを作成</string>
+    <string name="onboarding_next">次へ</string>
     <string name="one_side_other">反対側</string>
     <string name="posture_hint">普段のグリップや姿勢を教えると回数認識が正確になります。未設定は「不明」で始まります。</string>
     <string name="posture_other">別の方法</string>

@@ -459,6 +459,17 @@
     <string name="notif_workout_idle_text">마지막 세트 뒤 10분이 지났어요. 눌러서 저장하세요.</string>
     <string name="notif_workout_idle_title">운동을 끝냈나요?</string>
     <string name="notif_workout_keeping_watch_connected">워치 연결 상태를 유지하는 중</string>
+    <string name="onboarding_body_title">몸 정보를\n알려주세요</string>
+    <string name="onboarding_composition_note">있으면 시작 무게가 더 정확해져요.</string>
+    <string name="onboarding_composition_title">체성분 수치를\n알고 계세요?</string>
+    <string name="onboarding_experience_title">운동을 얼마나\n해보셨어요?</string>
+    <string name="onboarding_just_start">모르겠어요, 그냥 시작</string>
+    <string name="onboarding_level_advanced_note">무게를 스스로 정해요</string>
+    <string name="onboarding_level_intermediate_note">루틴대로 꾸준히 해요</string>
+    <string name="onboarding_level_new_note">헬스장이 아직 낯설어요</string>
+    <string name="onboarding_level_novice_note">기본 동작은 알아요</string>
+    <string name="onboarding_make_routine">루틴 만들기</string>
+    <string name="onboarding_next">다음</string>
     <string name="one_side_other">반대쪽</string>
     <string name="posture_hint">평소 하는 그립이나 자세를 알려 주면 횟수 인식이 더 정확해집니다. 정하지 않은 운동은 \'모름\'으로 시작합니다.</string>
     <string name="posture_other">다른 방식</string>

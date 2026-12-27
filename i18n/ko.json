@@ -6929,6 +6929,61 @@
       "scope": "common",
       "context": "Cardio estimate",
       "maxChars": 30
+    },
+    "onboarding_experience_title": {
+      "text": "운동을 얼마나\n해보셨어요?",
+      "scope": "phone",
+      "context": "First-launch profile steps"
+    },
+    "onboarding_body_title": {
+      "text": "몸 정보를\n알려주세요",
+      "scope": "phone",
+      "context": "First-launch profile steps"
+    },
+    "onboarding_composition_title": {
+      "text": "체성분 수치를\n알고 계세요?",
+      "scope": "phone",
+      "context": "First-launch profile steps"
+    },
+    "onboarding_composition_note": {
+      "text": "있으면 시작 무게가 더 정확해져요.",
+      "scope": "phone",
+      "context": "First-launch profile steps"
+    },
+    "onboarding_next": {
+      "text": "다음",
+      "scope": "phone",
+      "context": "First-launch profile steps"
+    },
+    "onboarding_make_routine": {
+      "text": "루틴 만들기",
+      "scope": "phone",
+      "context": "First-launch profile steps"
+    },
+    "onboarding_just_start": {
+      "text": "모르겠어요, 그냥 시작",
+      "scope": "phone",
+      "context": "First-launch profile steps"
+    },
+    "onboarding_level_new_note": {
+      "text": "헬스장이 아직 낯설어요",
+      "scope": "phone",
+      "context": "First-launch profile steps"
+    },
+    "onboarding_level_novice_note": {
+      "text": "기본 동작은 알아요",
+      "scope": "phone",
+      "context": "First-launch profile steps"
+    },
+    "onboarding_level_intermediate_note": {
+      "text": "루틴대로 꾸준히 해요",
+      "scope": "phone",
+      "context": "First-launch profile steps"
+    },
+    "onboarding_level_advanced_note": {
+      "text": "무게를 스스로 정해요",
+      "scope": "phone",
+      "context": "First-launch profile steps"
     }
   },
   "plurals": {

@@ -459,6 +459,17 @@
     <string name="notif_workout_idle_text">距最後一組已過10分鐘，點按儲存。</string>
     <string name="notif_workout_idle_title">訓練結束了嗎？</string>
     <string name="notif_workout_keeping_watch_connected">正在保持與手錶的連線</string>
+    <string name="onboarding_body_title">告訴我們\n你的身體資訊</string>
+    <string name="onboarding_composition_note">填寫後起始重量更準確。</string>
+    <string name="onboarding_composition_title">知道你的\n身體組成數據嗎？</string>
+    <string name="onboarding_experience_title">你健身\n多久了？</string>
+    <string name="onboarding_just_start">不清楚，直接開始</string>
+    <string name="onboarding_level_advanced_note">自己決定重量</string>
+    <string name="onboarding_level_intermediate_note">按菜單持續訓練</string>
+    <string name="onboarding_level_new_note">對健身房還不熟悉</string>
+    <string name="onboarding_level_novice_note">會基本動作</string>
+    <string name="onboarding_make_routine">建立訓練菜單</string>
+    <string name="onboarding_next">下一步</string>
     <string name="one_side_other">另一側</string>
     <string name="posture_hint">告訴我們你常用的握法或姿勢，次數辨識會更準確。未設定的動作按“不確定”開始。</string>
     <string name="posture_other">另一種做法</string>

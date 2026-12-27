@@ -459,6 +459,17 @@
     <string name="notif_workout_idle_text">Seit dem letzten Satz sind 10 Minuten vergangen. Zum Speichern tippen.</string>
     <string name="notif_workout_idle_title">Training beendet?</string>
     <string name="notif_workout_keeping_watch_connected">Uhrverbindung wird gehalten</string>
+    <string name="onboarding_body_title">Erzähl uns von\ndeinem Körper</string>
+    <string name="onboarding_composition_note">Damit werden die Startgewichte genauer.</string>
+    <string name="onboarding_composition_title">Kennst du deine\nKörperzusammensetzung?</string>
+    <string name="onboarding_experience_title">Wie lange\ntrainierst du schon?</string>
+    <string name="onboarding_just_start">Weiß ich nicht, los</string>
+    <string name="onboarding_level_advanced_note">Ich wähle Gewichte selbst</string>
+    <string name="onboarding_level_intermediate_note">Ich trainiere nach Plan</string>
+    <string name="onboarding_level_new_note">Das Studio ist noch neu</string>
+    <string name="onboarding_level_novice_note">Die Grundübungen kenne ich</string>
+    <string name="onboarding_make_routine">Routinen erstellen</string>
+    <string name="onboarding_next">Weiter</string>
     <string name="one_side_other">Andere Seite</string>
     <string name="posture_hint">Gib deinen üblichen Griff oder deine Haltung an, dann wird genauer gezählt. Offen = „Unklar“.</string>
     <string name="posture_other">Anders</string>

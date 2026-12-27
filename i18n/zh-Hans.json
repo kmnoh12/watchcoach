@@ -2621,40 +2621,40 @@
    "srcHash": "c8dbc399"
   },
   "backup_export": {
-    "text": "导出记录",
-    "srcHash": "b2414736"
+   "text": "导出记录",
+   "srcHash": "b2414736"
   },
   "backup_import": {
-    "text": "导入记录",
-    "srcHash": "f05cd861"
+   "text": "导入记录",
+   "srcHash": "f05cd861"
   },
   "backup_exported": {
-    "text": "记录已保存。",
-    "srcHash": "f7b93a62"
+   "text": "记录已保存。",
+   "srcHash": "f7b93a62"
   },
   "backup_export_failed": {
-    "text": "保存失败，请换个保存位置重试。",
-    "srcHash": "e6803b19"
+   "text": "保存失败，请换个保存位置重试。",
+   "srcHash": "e6803b19"
   },
   "backup_replace_title": {
-    "text": "用此文件替换当前记录？",
-    "srcHash": "24fb534a"
+   "text": "用此文件替换当前记录？",
+   "srcHash": "24fb534a"
   },
   "backup_replace": {
-    "text": "替换",
-    "srcHash": "59d39a39"
+   "text": "替换",
+   "srcHash": "59d39a39"
   },
   "backup_imported": {
-    "text": "记录已导入。",
-    "srcHash": "3d088f5a"
+   "text": "记录已导入。",
+   "srcHash": "3d088f5a"
   },
   "backup_import_failed": {
-    "text": "导入失败，原有记录未改动。",
-    "srcHash": "ae52df90"
+   "text": "导入失败，原有记录未改动。",
+   "srcHash": "ae52df90"
   },
   "backup_import_busy": {
-    "text": "请结束训练后再导入。",
-    "srcHash": "91ecec3a"
+   "text": "请结束训练后再导入。",
+   "srcHash": "91ecec3a"
   },
   "action_cancel": {
    "text": "取消",
@@ -4967,6 +4967,50 @@
   "cardio_estimate": {
    "text": "估算热量",
    "srcHash": "8b2caec1"
+  },
+  "onboarding_experience_title": {
+   "text": "你健身\n多久了？",
+   "srcHash": "6ff87c8d"
+  },
+  "onboarding_body_title": {
+   "text": "告诉我们\n你的身体信息",
+   "srcHash": "d745da02"
+  },
+  "onboarding_composition_title": {
+   "text": "知道你的\n体成分数据吗？",
+   "srcHash": "f961a512"
+  },
+  "onboarding_composition_note": {
+   "text": "填写后起始重量更准确。",
+   "srcHash": "147da0b8"
+  },
+  "onboarding_next": {
+   "text": "下一步",
+   "srcHash": "aef613c6"
+  },
+  "onboarding_make_routine": {
+   "text": "生成训练计划",
+   "srcHash": "6afbf7f2"
+  },
+  "onboarding_just_start": {
+   "text": "不清楚，直接开始",
+   "srcHash": "434b2d60"
+  },
+  "onboarding_level_new_note": {
+   "text": "对健身房还不熟悉",
+   "srcHash": "56d75b37"
+  },
+  "onboarding_level_novice_note": {
+   "text": "会基本动作",
+   "srcHash": "5fbf966d"
+  },
+  "onboarding_level_intermediate_note": {
+   "text": "按计划坚持训练",
+   "srcHash": "091d5642"
+  },
+  "onboarding_level_advanced_note": {
+   "text": "自己决定重量",
+   "srcHash": "09b8a8ba"
   }
  },
  "plurals": {

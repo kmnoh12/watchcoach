@@ -59,7 +59,7 @@ private fun DetailHeader(title: String, back: () -> Unit, menu: (@Composable () 
 }
 
 @Composable
-private fun WideButton(text: String, background: Color, content: Color, height: Int, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun WideButton(text: String, background: Color, content: Color, height: Int, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
         Modifier
             .fillMaxWidth()

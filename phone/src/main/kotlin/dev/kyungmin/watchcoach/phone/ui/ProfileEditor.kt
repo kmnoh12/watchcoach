@@ -21,7 +21,7 @@ import java.time.LocalDate
 
 @Composable
 internal fun ProfileEditor(profile: WorkoutProfile, onDismiss: () -> Unit,
-    extraContent: @Composable () -> Unit = {}, firstRun: Boolean = false, save: (WorkoutProfile) -> Unit) {
+    extraContent: @Composable () -> Unit = {}, save: (WorkoutProfile) -> Unit) {
     val context = LocalContext.current
     val locale = LocaleFormat.activeLocale(context)
     var age by rememberSaveable { mutableStateOf(profile.ageYears?.toString().orEmpty()) }
@@ -39,12 +39,12 @@ internal fun ProfileEditor(profile: WorkoutProfile, onDismiss: () -> Unit,
     var error by rememberSaveable { mutableStateOf("") }
     Column(Modifier.fillMaxSize().background(KColors.Bg).centeredContent().safeDrawingPadding().imePadding().padding(20.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (!firstRun) TextButton(onClick = tapAction(onDismiss)) { KIcon(KIcon.Back, KColors.White) }
+            TextButton(onClick = tapAction(onDismiss)) { KIcon(KIcon.Back, KColors.White) }
             Text(stringResource(R.string.profile_title), color = KColors.White, fontSize = 25.sp)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (!firstRun) Text(stringResource(R.string.profile_optional), color = KColors.Muted, fontSize = 13.sp)
-            ProfileField(stringResource(if (firstRun) R.string.profile_age_short else R.string.profile_age), age, true) { age = it }
+            Text(stringResource(R.string.profile_optional), color = KColors.Muted, fontSize = 13.sp)
+            ProfileField(stringResource(R.string.profile_age), age, true) { age = it }
             Text(stringResource(R.string.profile_sex), color = KColors.Soft, fontSize = 13.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf("" to stringResource(R.string.profile_unspecified), "MALE" to stringResource(R.string.profile_male), "FEMALE" to stringResource(R.string.profile_female), "OTHER" to stringResource(R.string.profile_other)).forEach { (value, label) ->
@@ -66,28 +66,24 @@ internal fun ProfileEditor(profile: WorkoutProfile, onDismiss: () -> Unit,
             // Text typed before the choices existed stays visible and editable.
             if (experience.isNotBlank() && ExerciseDefaults.TrainingLevel.entries.none { it.name == experience })
                 ProfileField(stringResource(R.string.profile_experience), experience) { experience = it }
-            if (!firstRun) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(energy, onCheckedChange = tapValueChange { energy = it })
                     Text(stringResource(R.string.profile_energy), color = KColors.Soft, fontSize = 13.sp)
                 }
                 Text(stringResource(R.string.profile_energy_note), color = KColors.Muted, fontSize = 12.sp)
-            }
             ProfileField(stringResource(R.string.profile_height), height, true) { height = it }
             ProfileField(stringResource(R.string.profile_weight), weight, true) { weight = it }
-            if (!firstRun) ProfileField(stringResource(R.string.profile_weigh_date), measured) { measured = it }
+            ProfileField(stringResource(R.string.profile_weigh_date), measured) { measured = it }
             ProfileField(stringResource(R.string.profile_fat), fat, true) { fat = it }
             ProfileField(stringResource(R.string.profile_muscle), muscle, true) { muscle = it }
-            if (!firstRun) {
                 extraContent()
                 ProfileField(stringResource(R.string.profile_goal), goal) { goal = it }
                 ProfileField(stringResource(R.string.profile_constraints), constraints) { constraints = it }
                 ProfileField(stringResource(R.string.profile_equipment), equipment) { equipment = it }
-            }
             if (error.isNotBlank()) Text(error, color = KColors.Red, fontSize = 13.sp)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = tapAction(onDismiss)) { FitText(stringResource(if (firstRun) R.string.action_skip else R.string.action_cancel), KColors.Accent, 14.sp) }
+            TextButton(onClick = tapAction(onDismiss)) { FitText(stringResource(R.string.action_cancel), KColors.Accent, 14.sp) }
             TextButton(onClick = tapAction {
                 try {
                     fun number(value: String) = value.trim().takeIf { it.isNotEmpty() }?.let { requireNotNull(LocaleFormat.parseDecimal(it)) }

@@ -2640,40 +2640,40 @@
    "srcHash": "c8dbc399"
   },
   "backup_export": {
-    "text": "Exportar registros",
-    "srcHash": "b2414736"
+   "text": "Exportar registros",
+   "srcHash": "b2414736"
   },
   "backup_import": {
-    "text": "Importar registros",
-    "srcHash": "f05cd861"
+   "text": "Importar registros",
+   "srcHash": "f05cd861"
   },
   "backup_exported": {
-    "text": "Registros salvos.",
-    "srcHash": "f7b93a62"
+   "text": "Registros salvos.",
+   "srcHash": "f7b93a62"
   },
   "backup_export_failed": {
-    "text": "Não salvou. Tente outro local.",
-    "srcHash": "e6803b19"
+   "text": "Não salvou. Tente outro local.",
+   "srcHash": "e6803b19"
   },
   "backup_replace_title": {
-    "text": "Substituir os registros atuais por este arquivo?",
-    "srcHash": "24fb534a"
+   "text": "Substituir os registros atuais por este arquivo?",
+   "srcHash": "24fb534a"
   },
   "backup_replace": {
-    "text": "Substituir",
-    "srcHash": "59d39a39"
+   "text": "Substituir",
+   "srcHash": "59d39a39"
   },
   "backup_imported": {
-    "text": "Registros importados.",
-    "srcHash": "3d088f5a"
+   "text": "Registros importados.",
+   "srcHash": "3d088f5a"
   },
   "backup_import_failed": {
-    "text": "Não importou. Seus registros não mudaram.",
-    "srcHash": "ae52df90"
+   "text": "Não importou. Seus registros não mudaram.",
+   "srcHash": "ae52df90"
   },
   "backup_import_busy": {
-    "text": "Termine o treino antes de importar.",
-    "srcHash": "91ecec3a"
+   "text": "Termine o treino antes de importar.",
+   "srcHash": "91ecec3a"
   },
   "action_cancel": {
    "text": "Cancelar",
@@ -5012,6 +5012,50 @@
   "cardio_estimate": {
    "text": "Calorias estimadas",
    "srcHash": "8b2caec1"
+  },
+  "onboarding_experience_title": {
+   "text": "Há quanto tempo\nvocê treina?",
+   "srcHash": "6ff87c8d"
+  },
+  "onboarding_body_title": {
+   "text": "Conte sobre\nseu corpo",
+   "srcHash": "d745da02"
+  },
+  "onboarding_composition_title": {
+   "text": "Você sabe sua\ncomposição corporal?",
+   "srcHash": "f961a512"
+  },
+  "onboarding_composition_note": {
+   "text": "Assim as cargas iniciais ficam mais precisas.",
+   "srcHash": "147da0b8"
+  },
+  "onboarding_next": {
+   "text": "Avançar",
+   "srcHash": "aef613c6"
+  },
+  "onboarding_make_routine": {
+   "text": "Criar meus treinos",
+   "srcHash": "6afbf7f2"
+  },
+  "onboarding_just_start": {
+   "text": "Não sei, começar",
+   "srcHash": "434b2d60"
+  },
+  "onboarding_level_new_note": {
+   "text": "A academia ainda é novidade",
+   "srcHash": "56d75b37"
+  },
+  "onboarding_level_novice_note": {
+   "text": "Conheço o básico",
+   "srcHash": "5fbf966d"
+  },
+  "onboarding_level_intermediate_note": {
+   "text": "Sigo um treino",
+   "srcHash": "091d5642"
+  },
+  "onboarding_level_advanced_note": {
+   "text": "Escolho minhas cargas",
+   "srcHash": "09b8a8ba"
   }
  },
  "plurals": {

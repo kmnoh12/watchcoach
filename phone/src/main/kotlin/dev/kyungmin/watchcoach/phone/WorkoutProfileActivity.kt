@@ -65,8 +65,12 @@ internal fun WorkoutProfileTheme(content: @Composable () -> Unit) {
 @Composable
 internal fun WorkoutProfileEditor(profile: WorkoutProfile, previous: WorkoutWearingSelection?,
     back: () -> Unit, save: (DeviceWorkoutProfile) -> Unit, firstRun: Boolean = false) {
+    if (firstRun) {
+        ProfileOnboarding(profile, onSkip = back) { draft -> save(DeviceWorkoutProfile(draft, previous)) }
+        return
+    }
     var side by rememberSaveable { mutableStateOf(previous?.side) }
-    ProfileEditor(profile, onDismiss = back, firstRun = firstRun, extraContent = {
+    ProfileEditor(profile, onDismiss = back, extraContent = {
         Text(stringResource(R.string.profile_watch_wearing), color = KColors.White, fontSize = 17.sp)
         Text(stringResource(R.string.profile_watch_default_note), color = KColors.Muted, fontSize = 13.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -459,6 +459,17 @@
     <string name="notif_workout_idle_text">10 minutes have passed since your last set. Tap to save.</string>
     <string name="notif_workout_idle_title">Finished your workout?</string>
     <string name="notif_workout_keeping_watch_connected">Keeping the watch connected</string>
+    <string name="onboarding_body_title">Tell us about\nyour body</string>
+    <string name="onboarding_composition_note">It makes your starting weights more accurate.</string>
+    <string name="onboarding_composition_title">Do you know your\nbody composition?</string>
+    <string name="onboarding_experience_title">How long have you\nbeen lifting?</string>
+    <string name="onboarding_just_start">Not sure, just start</string>
+    <string name="onboarding_level_advanced_note">I pick my own weights</string>
+    <string name="onboarding_level_intermediate_note">I follow a routine</string>
+    <string name="onboarding_level_new_note">The gym is still new to me</string>
+    <string name="onboarding_level_novice_note">I know the basic moves</string>
+    <string name="onboarding_make_routine">Create my routines</string>
+    <string name="onboarding_next">Next</string>
     <string name="one_side_other">Other side</string>
     <string name="posture_hint">Tell us your usual grip or posture to count reps better. Unset exercises start as \'Not sure\'.</string>
     <string name="posture_other">Another way</string>

@@ -459,6 +459,17 @@
     <string name="notif_workout_idle_text">Han pasado 10 minutos desde tu última serie. Toca para guardar.</string>
     <string name="notif_workout_idle_title">¿Terminaste tu entrenamiento?</string>
     <string name="notif_workout_keeping_watch_connected">Manteniendo el reloj conectado</string>
+    <string name="onboarding_body_title">Cuéntanos\nsobre tu cuerpo</string>
+    <string name="onboarding_composition_note">Así los pesos iniciales serán más precisos.</string>
+    <string name="onboarding_composition_title">¿Conoces tu\ncomposición corporal?</string>
+    <string name="onboarding_experience_title">¿Cuánto tiempo\nllevas entrenando?</string>
+    <string name="onboarding_just_start">No lo sé, empezar</string>
+    <string name="onboarding_level_advanced_note">Elijo mis propios pesos</string>
+    <string name="onboarding_level_intermediate_note">Sigo una rutina</string>
+    <string name="onboarding_level_new_note">El gimnasio aún es nuevo</string>
+    <string name="onboarding_level_novice_note">Conozco lo básico</string>
+    <string name="onboarding_make_routine">Crear mis rutinas</string>
+    <string name="onboarding_next">Siguiente</string>
     <string name="one_side_other">Otro lado</string>
     <string name="posture_hint">Indica tu agarre o postura habitual para contar mejor. Sin elegir: «No sé».</string>
     <string name="posture_other">Otra</string>
