@@ -14,6 +14,29 @@ function aim(name, child, angle, out) {
   bone.quaternion.premultiply(frame.clone().invert().multiply(turn).multiply(frame));
   deck.updateWorldMatrix(true, true);
 }
+// tip the whole upper body from the pelvis until hip-to-neck matches the video: no kink at the waist
+function leanFromHips(target) {
+  const pelvis = hero.bones.pelvis;
+  for (let i = 0; i < 4; i++) {
+    const v = at('neck_01').sub(at('thigh_l').add(at('thigh_r')).multiplyScalar(.5));
+    const now = Math.atan2(v.z, -v.y);
+    const turn = new THREE.Quaternion().setFromAxisAngle(X, Math.atan2(Math.sin(now - target), Math.cos(now - target)));
+    const frame = hero.scene.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(pelvis.parent.getWorldQuaternion(new THREE.Quaternion()));
+    pelvis.quaternion.premultiply(frame.clone().invert().multiply(turn).multiply(frame));
+    deck.updateWorldMatrix(true, true);
+  }
+}
+// swing the shoulder forward and back with the video, through the collar bone
+function shoulder(side, reach) {
+  const torso = at('neck_01').distanceTo(at('thigh_l').add(at('thigh_r')).multiplyScalar(.5));
+  const from = at(`clavicle_${side}`), now = at(`upperarm_${side}`).sub(from);
+  const want = now.clone().add(new THREE.Vector3(0, .04 * torso, (reach + .05) * torso));
+  const bone = hero.bones[`clavicle_${side}`];
+  const turn = new THREE.Quaternion().setFromUnitVectors(now.normalize(), want.normalize());
+  const frame = hero.scene.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(bone.parent.getWorldQuaternion(new THREE.Quaternion()));
+  bone.quaternion.premultiply(frame.clone().invert().multiply(turn).multiply(frame));
+  deck.updateWorldMatrix(true, true);
+}
 // rotate a bone about its own length
 function roll(name, child, amount) {
   const bone = hero.bones[name], axis = at(child).sub(at(name)).normalize();
@@ -63,10 +86,11 @@ function pose(d) {
   deck.updateWorldMatrix(true, true);
   const local = a => a - d.slope;
   const lean = local(v(d.torso));
-  aim('spine_01', 'spine_02', lean, 0); aim('spine_02', 'spine_03', lean, 0); aim('spine_03', 'neck_01', lean, 0);
-  aim('neck_01', 'head', Math.PI - .2 - d.slope, 0);
+  leanFromHips(lean);
+  aim('neck_01', 'head', Math.PI - .27 - d.slope, 0);
   for (const [side, sign] of [['l', 1], ['r', -1]]) {
     const s = d[side];
+    shoulder(side, s.reach ?? 0);
     aim(`thigh_${side}`, `calf_${side}`, local(v(s.thigh)), 0);
     aim(`calf_${side}`, `foot_${side}`, local(v(s.shank)), 0);
     aim(`upperarm_${side}`, `lowerarm_${side}`, local(v(s.upper)), sign * .14);

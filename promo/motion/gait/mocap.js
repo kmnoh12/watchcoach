@@ -25,7 +25,7 @@ export function motion(speed, grade, phase) {
     mixAngle(read('run', list, p), read('runUp', list, p), up), run);
   const sides = {};
   for (const [side, offset] of [['r', 0], ['l', .5]]) // the near limbs, half a stride apart
-    sides[side] = Object.fromEntries(['thigh', 'shank', 'upper', 'fore'].map(k => [k, at(d => d.r[k], phase + offset)]));
+    sides[side] = Object.fromEntries(['thigh', 'shank', 'upper', 'fore', 'reach'].map(k => [k, at(d => d.r[k], phase + offset)]));
   const hz = mix(.55 + .07 * speed, 1.3 + .022 * speed, run);
   return { bones: base.bones, root: base.root.clone(), slope, sides, torso: at(d => d.torso, phase),
     lift: Math.max(0, at(d => d.lift, phase)) * run, hz, cadence: hz * 120, stride: speed / 3.6 / hz, duty: mix(.62, .38, run) };

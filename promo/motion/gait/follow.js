@@ -24,7 +24,7 @@ const mixAngle = (x, y, t) => x + Math.atan2(Math.sin(y - x), Math.cos(y - x)) *
 export function pose(name, frame) {
   const d = data[name], last = d.torso.length - 1, i = Math.max(0, Math.min(last, frame));
   const i0 = Math.floor(i), i1 = Math.min(last, i0 + 1), v = l => mixAngle(l[i0], l[i1], i - i0);
-  const side = s => ({ thigh: v(d[s].thigh), shank: v(d[s].shank), upper: v(d[s].upper), fore: v(d[s].fore) });
+  const side = s => ({ thigh: v(d[s].thigh), shank: v(d[s].shank), upper: v(d[s].upper), fore: v(d[s].fore), reach: d[s].reach[i0] });
   deck.rotation.x = -d.slope;
   body.pose({ r: side('r'), l: side('l'), torso: v(d.torso), lift: v(d.lift), slope: d.slope });
   renderer.render(scene, camera);
@@ -99,4 +99,23 @@ window.wrists = () => {
     renderer.render(scene, c);
   });
   renderer.setScissorTest(false); renderer.setViewport(0, 0, w, h);
+};
+// the character drawn half transparent over the video frame, hip on hip
+window.overlay = async (frames) => {
+  video.pause(); const out = document.createElement('canvas'); out.width = 1200; out.height = 700 * Math.ceil(frames.length / 4) * .5 * 2;
+  const g = out.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, out.width, out.height);
+  const hips = await (await fetch('./hips.json')).json(); scene.background = null; belt.visible = false; renderer.setClearColor(0, 0);
+  for (const [i, f] of frames.entries()) {
+    video.currentTime = (f + .5) / 24; await new Promise(r => video.onseeked = r); video.pause(); pose(clip, f);
+    const hip = at('thigh_l').add(at('thigh_r')).multiplyScalar(.5), torso = at('neck_01').distanceTo(hip);
+    const s = hip.clone().setX(0).project(camera);
+    const [vx, vy, vt] = hips[f], k = 190 / vt, x = (i % 4) * 300 + 150, y = Math.floor(i / 4) * 700 + 380;
+    g.save(); g.beginPath(); g.rect(x - 150, y - 380, 300, 700); g.clip();
+    g.drawImage(video, x - vx * k, y - vy * k, video.videoWidth * k, video.videoHeight * k);
+    const c = 190 / (torso / 2.3 * canvas.height * camera.zoom);
+    g.globalAlpha = .55; g.drawImage(canvas, x - (s.x + 1) / 2 * canvas.width * c, y - (1 - s.y) / 2 * canvas.height * c, canvas.width * c, canvas.height * c);
+    g.restore(); g.globalAlpha = 1;
+  }
+  out.style.cssText = 'position:fixed;left:0;top:0;width:100vw;z-index:9';
+  document.body.appendChild(out);
 };
