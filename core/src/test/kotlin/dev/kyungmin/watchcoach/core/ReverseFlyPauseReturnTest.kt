@@ -76,4 +76,49 @@ class ReverseFlyPauseReturnTest {
         assertEquals("multi-axis-return-family-v7", DetectorCompatibility.forPhone(cable, setOf("grip-reverse-fly")).id)
         assertEquals("multi-axis-return-family-v4", DetectorCompatibility.forPhone(cable, emptySet()).id)
     }
+
+    @Test fun recordedMachineReverseFlyCuesLandNearReturnStops() {
+        // Independent zero-phase gyro-axis return stops (10% of peak return angular speed) on reverse-fly-20261117-172650.kcs.
+        val stops = listOf(3.47, 5.77, 8.21, 10.74, 13.22, 15.74, 18.23, 20.65, 23.05, 25.52, 27.96, 30.39, 32.89, 35.27, 37.68)
+        val records = SensorCaptureFormat.read(
+            checkNotNull(javaClass.getResourceAsStream("/captures/reverse-fly-20261117-172650.kcs")),
+        ).records
+        val firstNs = records.first().sample.timestampNs
+        val samples = records.drop(1).map(SensorRecordQuality::forCounting)
+        val first = samples.first()
+        val hold = (60 downTo 1).map {
+            first.copy(timestampNs = first.timestampNs - it * 20_000_000L, gyroscopeX = 0f, gyroscopeY = 0f, gyroscopeZ = 0f)
+        }
+        val detector = ProfiledMotionRepDetector(ExerciseTrackingProfiles.resolve("machine_reverse_fly"))
+        detector.beginCounting()
+        detector.prime(hold)
+        val cues = samples.mapNotNull { s -> detector.add(s)?.let { (s.timestampNs - firstNs) / 1e9 + it.cueDelayMs / 1e3 } }
+        assertEquals(stops.size, cues.size)
+        val offMs = cues.zip(stops).map { (cue, stop) -> ((cue - stop) * 1000).toInt() }
+        assertTrue(offMs.all { it in -250..150 }, "cue-to-stop ms $offMs")
+        assertTrue(offMs.sorted()[offMs.size / 2] in -150..50, "median cue-to-stop ms $offMs")
+    }
+
+    @Test fun cableReverseFlyUsesTempoCueWithoutAffectingCounts() {
+        val detector = ProfiledMotionRepDetector(ExerciseTrackingProfiles.resolve("single_arm_cable_reverse_fly"))
+        detector.beginCounting()
+        val delays = mutableListOf<Long>()
+        var t = 1_000_000_000L
+        fun feed(rate: Double) {
+            detector.add(
+                SensorSample(t, 0f, 0f, 9.81f, (0.2 * rate).toFloat(), (0.9 * rate).toFloat(), (0.3 * rate).toFloat(), 3),
+            )?.let { delays += it.cueDelayMs }
+            t += 20_000_000L
+        }
+        repeat(50) { feed(0.0) }
+        repeat(5) {
+            val n = 130
+            repeat(n) { feed(1.5 * sin(2 * PI * it / n)) }
+            repeat(5) { feed(0.0) }
+        }
+        repeat(100) { feed(0.0) }
+        assertEquals(5, delays.size)
+        assertEquals(550L, delays.first())
+        assertTrue(delays.drop(1).all { it in 300L..450L }, "cable reverse fly tempo delays=$delays")
+    }
 }
