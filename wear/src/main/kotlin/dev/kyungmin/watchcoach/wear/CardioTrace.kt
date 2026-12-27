@@ -17,7 +17,7 @@ import java.util.zip.GZIPOutputStream
 internal class CardioTrace(context: Context, id: String) {
     private val writer = file(context, id).also { it.parentFile?.mkdirs() }.let { java.io.FileOutputStream(it, true).bufferedWriter() }
 
-    fun motion(kind: Char, atMs: Long, values: FloatArray) = line("$kind,$atMs,${values[0]},${values[1]},${values[2]}")
+    fun motion(atMs: Long, values: FloatArray) = line("a,$atMs,${values[0]},${values[1]},${values[2]}")
     fun heart(atMs: Long, bpm: Int) = line("h,$atMs,$bpm")
     fun step(atMs: Long) = line("s,$atMs")
     fun flush() { runCatching { writer.flush() } }

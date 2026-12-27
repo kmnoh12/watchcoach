@@ -88,9 +88,8 @@ class CardioService : Service(), SensorEventListener {
         val running = session
         if (!BuildConfig.STORE_BUILD && running?.settings?.treadmill == true) {
             trace = CardioTrace(this, running.id)
-            listOf(Sensor.TYPE_ACCELEROMETER, Sensor.TYPE_GYROSCOPE).mapNotNull(sensors::getDefaultSensor).forEach {
-                if (sensors.registerListener(this, it, 40_000)) needsWakeLock = true
-            }
+            val motion = sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+            if (motion != null && sensors.registerListener(this, motion, 40_000)) needsWakeLock = true
         }
         if (needsWakeLock) {
             val power = getSystemService(android.os.PowerManager::class.java)
@@ -118,8 +117,8 @@ class CardioService : Service(), SensorEventListener {
         val since = current.runningSince ?: return
         if (event.timestamp / 1_000_000 < since) return
         val at = current.elapsed(event.timestamp / 1_000_000)
-        if (event.sensor.type == Sensor.TYPE_ACCELEROMETER || event.sensor.type == Sensor.TYPE_GYROSCOPE) {
-            trace?.motion(if (event.sensor.type == Sensor.TYPE_ACCELEROMETER) 'a' else 'g', at, event.values)
+        if (event.sensor.type == Sensor.TYPE_ACCELEROMETER) {
+            trace?.motion(at, event.values)
             if (!handler.hasCallbacks(checkpoint)) handler.postDelayed(checkpoint, 10_000)
             return
         }

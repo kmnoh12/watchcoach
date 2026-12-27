@@ -15,7 +15,7 @@ object CardioIntervals {
 
     class Trace(val times: LongArray, val magnitudes: DoubleArray, val heart: List<Pair<Long, Int>>)
 
-    /** Lines are `a,ms,x,y,z` (accelerometer), `g,ms,x,y,z` (gyroscope), `h,ms,bpm` and `s,ms` (step). */
+    /** Lines are `a,ms,x,y,z` (accelerometer), `h,ms,bpm` and `s,ms` (step). */
     fun parse(lines: Sequence<String>): Trace {
         var size = 0
         var times = LongArray(1024)
