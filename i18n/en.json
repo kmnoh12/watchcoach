@@ -4880,6 +4880,74 @@
   "profile_age_short": {
    "text": "Age",
    "srcHash": "9584bdb8"
+  },
+  "cardio_home": {
+   "text": "Cardio",
+   "srcHash": "c4315826"
+  },
+  "cardio_treadmill": {
+   "text": "Treadmill",
+   "srcHash": "b5606f1c"
+  },
+  "cardio_incline": {
+   "text": "Incline treadmill",
+   "srcHash": "d83ac534"
+  },
+  "cardio_stairs": {
+   "text": "Stair climber",
+   "srcHash": "c1654bbb"
+  },
+  "cardio_bike": {
+   "text": "Indoor bike",
+   "srcHash": "7b25f62a"
+  },
+  "cardio_speed": {
+   "text": "Speed",
+   "srcHash": "29948254"
+  },
+  "cardio_grade": {
+   "text": "Grade",
+   "srcHash": "bfeb3ab6"
+  },
+  "cardio_level": {
+   "text": "Level",
+   "srcHash": "4fd1bca6"
+  },
+  "cardio_intensity": {
+   "text": "Level",
+   "srcHash": "66f0eb64"
+  },
+  "cardio_watts": {
+   "text": "Avg W",
+   "srcHash": "fbf6e0bd"
+  },
+  "cardio_start": {
+   "text": "Start",
+   "srcHash": "ebbf9845"
+  },
+  "cardio_end": {
+   "text": "End",
+   "srcHash": "548e922b"
+  },
+  "cardio_save": {
+   "text": "Save",
+   "srcHash": "13ccd8a9"
+  },
+  "cardio_steps": {
+   "text": "%1$s steps",
+   "srcHash": "a1d0a365"
+  },
+  "cardio_flights": {
+   "text": "%1$s stairs",
+   "srcHash": "75206d20"
+  },
+  "cardio_rate": {
+   "text": "%1$d stairs/min",
+   "srcHash": "de9f91f2"
+  },
+  "cardio_estimate": {
+   "text": "Estimated calories",
+   "srcHash": "8b2caec1"
   }
  },
  "plurals": {

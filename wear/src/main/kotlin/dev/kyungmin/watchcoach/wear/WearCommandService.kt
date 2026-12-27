@@ -45,6 +45,10 @@ class WearCommandService : WearableListenerService() {
             receivePatternProfile(String(event.data), event.sourceNodeId)
             return
         }
+        if (event.path == dev.kyungmin.watchcoach.core.CardioRecord.ACK) {
+            CardioStore(this).acknowledge(String(event.data))
+            return
+        }
         val payload = String(event.data)
         observeRestHeartbeat(event.path, payload, event.sourceNodeId)
         handlePayload(event.path, payload)
@@ -56,6 +60,7 @@ class WearCommandService : WearableListenerService() {
 
     override fun onPeerConnected(peer: com.google.android.gms.wearable.Node) {
         super.onPeerConnected(peer)
+        CardioStore(this).retry()
         dev.kyungmin.watchcoach.updates.OtaCoordinator.get(this).recover()
         askPhoneTime()
         if (hasPendingWorkout()) dispatchCommand("REST_LINK_READY", emptyList())
@@ -68,6 +73,7 @@ class WearCommandService : WearableListenerService() {
 
     private fun observeRestHeartbeat(path: String, payload: String, nodeId: String) {
         if (path != WearSync.PATH_HEARTBEAT) return
+        CardioStore(this).retry()
         RestTelemetry.peers.onHeartbeat(nodeId, payload, android.os.SystemClock.elapsedRealtime())
         PhoneDetectorSupport.onHeartbeat(this, payload)
         WearSync.phoneLanguage(payload)?.let { tag ->
@@ -80,6 +86,7 @@ class WearCommandService : WearableListenerService() {
     private fun handlePayload(path: String, payload: String) {
         val receivedNs = android.os.SystemClock.elapsedRealtimeNanos()
         if (path == WatchHomeStore.PATH_OVERVIEW) {
+            CardioStore(this).retry()
             if (WatchHomeStore(this).receiveOverview(payload))
                 sendBroadcast(Intent(WatchHomeStore.ACTION_OVERVIEW).setPackage(packageName))
             return

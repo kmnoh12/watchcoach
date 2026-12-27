@@ -16,7 +16,7 @@ import androidx.wear.ongoing.Status
 /**
  * Builds and manages the foreground service notification channel and Wear Ongoing Activity.
  */
-internal class WearForegroundNotifier(private val service: Service) {
+internal class WearForegroundNotifier(private val service: Service, private val notificationId: Int = 4102) {
     /**
      * WEAR-001: when the watch falls back to the watch face, a plain service notification leaves no way back to the
      * running workout. As an Ongoing Activity it shows on the watch face / recents and one tap reopens the workout.
@@ -36,7 +36,7 @@ internal class WearForegroundNotifier(private val service: Service) {
             .setCategory(NotificationCompat.CATEGORY_WORKOUT)
             .setContentIntent(open)
         runCatching {
-            OngoingActivity.Builder(service.applicationContext, NOTIFICATION_ID, builder)
+            OngoingActivity.Builder(service.applicationContext, notificationId, builder)
                 .setStaticIcon(android.R.drawable.ic_media_play)
                 .setTouchIntent(open)
                 .setStatus(Status.Builder().addTemplate(service.getString(R.string.watch_ongoing_status)).build())
@@ -58,12 +58,12 @@ internal class WearForegroundNotifier(private val service: Service) {
         // emulators without needing runtime BODY_SENSORS or opting into dataSync's 6h cap.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             service.startForeground(
-                NOTIFICATION_ID,
+                notificationId,
                 foregroundNotification,
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH,
             )
         } else {
-            service.startForeground(NOTIFICATION_ID, foregroundNotification)
+            service.startForeground(notificationId, foregroundNotification)
         }
     }
 
@@ -79,6 +79,5 @@ internal class WearForegroundNotifier(private val service: Service) {
     companion object {
         private const val TAG = "WatchCoachCapture"
         private const val CHANNEL_ID = "watchcoach_wear_workout"
-        private const val NOTIFICATION_ID = 4102
     }
 }

@@ -6,6 +6,7 @@
     <include domain="file" path="pattern-runtime" />
     <exclude domain="sharedpref" path="capture-outbox.xml" />
     <exclude domain="sharedpref" path="watch-home.xml" />
+    <exclude domain="sharedpref" path="cardio.xml" />
     <exclude domain="sharedpref" path="watch-session-tally.xml" />
     <exclude domain="sharedpref" path="workout-runtime.xml" />
 </full-backup-content>

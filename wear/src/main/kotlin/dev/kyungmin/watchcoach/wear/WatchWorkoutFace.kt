@@ -346,9 +346,25 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
 
     /** A tappable notice (retained counts, an update waiting for approval) shown in the hint line. */
     var noticeAction: (() -> Unit)? = null
+    val cardio = RestPill(context, true).apply {
+        boardStyle = true
+        faceUnits = true
+        tint = SAGE
+        caption = context.getString(R.string.cardio_home)
+        visibility = GONE
+        addView(this, LayoutParams(1, 1))
+        positions[this] = android.graphics.Rect(105, 297, 327, 379)
+    }
+
     fun homeLayout(home: Boolean) {
         // Leave a separate line for the date even when the workout name wraps.
-        val rect = if (home) android.graphics.Rect(60, 282, 372, 390) else android.graphics.Rect(102, 370, 330, 400)
+        cardio.visibility = if (home) VISIBLE else GONE
+        if (home) {
+            place(value, 60, 105, 372, 205)
+            baseline(value, 186f)
+            size(hint, 10f)
+        }
+        val rect = if (home) android.graphics.Rect(42, 201, 390, 291) else android.graphics.Rect(102, 370, 330, 400)
         if (positions[hint] != rect) { positions[hint] = rect; hint.maxLines = if (home) 3 else 1; requestLayout() }
         baseline(hint, if (home) null else 392f)
         if (home) fitting -= hint else fitting += hint

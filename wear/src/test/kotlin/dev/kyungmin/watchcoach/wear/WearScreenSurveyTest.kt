@@ -96,6 +96,39 @@ class WearScreenSurveyTest(private val variant: String, private val dp: Int, pri
         return controller to controller.get().findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
     }
 
+    @Test fun cardio() {
+        val context = WatchLanguage.wrap(app)
+        val editor = EditPageView(context)
+        val board = CardioBoard(context)
+        val home = WatchWorkoutFace(context).apply {
+            primary(1)
+            homeLayout(true)
+            title.text = context.getString(R.string.watch_this_week)
+            value.text = "3"
+            size(value, 40f)
+            hint.text = context.getString(R.string.watch_no_recent)
+            listOf(target, heart, heartRate, bpm, action, down).forEach { it.visibility = View.GONE }
+            showDivider = false
+        }
+        shot(home, "cardio_home")
+        shot(CardioMenu(context) {}.apply { clock.text = "14:00" }, "cardio_menu")
+        for (machine in dev.kyungmin.watchcoach.core.CardioMachine.entries) {
+            val settings = dev.kyungmin.watchcoach.core.CardioSettings(machine, speedTenths = 45,
+                gradeHalves = 30, watts = if (machine.name == "BIKE") 120 else 0)
+            editor.cardio("14:00", settings)
+            shot(editor, "cardio_setup_" + machine.name)
+            val session = CardioSession(settings, 70.0, 100, 0, steps = if (machine.name == "BIKE") null else 1240)
+            board.bind("14:00", session, 754000, 128)
+            shot(board, "cardio_active_" + machine.name)
+            board.bind("14:00", session.pause(754000), 800000, 0)
+            shot(board, "cardio_pause_" + machine.name)
+            editor.weightValue.performClick()
+            editor.cardio("14:30", settings, session.record(1800000))
+            shot(editor, "cardio_finish_" + machine.name)
+            editor.repsValue.performClick()
+        }
+    }
+
     @Test fun workoutPages() {
         assumeTrue(System.getenv("SCREEN_SURVEY") != null)
         WatchWorkoutOutbox(app).receivePhoneHello(listOf("1", "phone", "0", "WORKOUT_CONTROL_V1"))

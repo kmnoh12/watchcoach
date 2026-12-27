@@ -3,6 +3,23 @@
 <resources>
     <string name="i18n_active_lang" translatable="false">pt-BR</string>
     <string name="app_name">WatchCoach</string>
+    <string name="cardio_bike">Bike ergométrica</string>
+    <string name="cardio_end">Fim</string>
+    <string name="cardio_estimate">Calorias estimadas</string>
+    <string name="cardio_flights">%1$s degraus</string>
+    <string name="cardio_grade">Inclinação</string>
+    <string name="cardio_home">Cardio</string>
+    <string name="cardio_incline">Esteira inclinada</string>
+    <string name="cardio_intensity">Nível</string>
+    <string name="cardio_level">Nível</string>
+    <string name="cardio_rate">%1$d degraus/min</string>
+    <string name="cardio_save">Salvar</string>
+    <string name="cardio_speed">Velocidade</string>
+    <string name="cardio_stairs">Simulador de escada</string>
+    <string name="cardio_start">Iniciar</string>
+    <string name="cardio_steps">%1$s passos</string>
+    <string name="cardio_treadmill">Esteira</string>
+    <string name="cardio_watts">W méd.</string>
     <string name="watch_apply">Aplicar</string>
     <string name="watch_auto_count">Contagem auto</string>
     <string name="watch_calib_check_phone">Resultado no celular</string>

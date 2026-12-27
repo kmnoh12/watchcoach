@@ -6747,6 +6747,108 @@
       "scope": "phone",
       "context": "Age field on the first-launch profile step",
       "maxChars": 20
+    },
+    "cardio_home": {
+      "text": "유산소",
+      "scope": "common",
+      "context": "Cardio home",
+      "maxChars": 30
+    },
+    "cardio_treadmill": {
+      "text": "러닝머신",
+      "scope": "common",
+      "context": "Cardio treadmill",
+      "maxChars": 30
+    },
+    "cardio_incline": {
+      "text": "인클라인 러닝머신",
+      "scope": "common",
+      "context": "Cardio incline",
+      "maxChars": 30
+    },
+    "cardio_stairs": {
+      "text": "천국의 계단",
+      "scope": "common",
+      "context": "Cardio stairs",
+      "maxChars": 30
+    },
+    "cardio_bike": {
+      "text": "실내 자전거",
+      "scope": "common",
+      "context": "Cardio bike",
+      "maxChars": 30
+    },
+    "cardio_speed": {
+      "text": "속도",
+      "scope": "common",
+      "context": "Cardio speed",
+      "maxChars": 30
+    },
+    "cardio_grade": {
+      "text": "경사",
+      "scope": "common",
+      "context": "Cardio grade",
+      "maxChars": 30
+    },
+    "cardio_level": {
+      "text": "속도 단계",
+      "scope": "common",
+      "context": "Cardio level",
+      "maxChars": 30
+    },
+    "cardio_intensity": {
+      "text": "강도",
+      "scope": "common",
+      "context": "Cardio intensity",
+      "maxChars": 30
+    },
+    "cardio_watts": {
+      "text": "평균 W",
+      "scope": "common",
+      "context": "Cardio watts",
+      "maxChars": 30
+    },
+    "cardio_start": {
+      "text": "시작",
+      "scope": "common",
+      "context": "Cardio start",
+      "maxChars": 30
+    },
+    "cardio_end": {
+      "text": "종료",
+      "scope": "common",
+      "context": "Cardio end",
+      "maxChars": 30
+    },
+    "cardio_save": {
+      "text": "저장",
+      "scope": "common",
+      "context": "Cardio save",
+      "maxChars": 30
+    },
+    "cardio_steps": {
+      "text": "%1$s걸음",
+      "scope": "common",
+      "context": "Cardio steps",
+      "maxChars": 30
+    },
+    "cardio_flights": {
+      "text": "%1$s계단",
+      "scope": "common",
+      "context": "Cardio flights",
+      "maxChars": 30
+    },
+    "cardio_rate": {
+      "text": "분당 %1$d계단",
+      "scope": "common",
+      "context": "Cardio rate",
+      "maxChars": 30
+    },
+    "cardio_estimate": {
+      "text": "칼로리 추정",
+      "scope": "common",
+      "context": "Cardio estimate",
+      "maxChars": 30
     }
   },
   "plurals": {

@@ -4880,6 +4880,74 @@
   "profile_age_short": {
    "text": "Idade",
    "srcHash": "9584bdb8"
+  },
+  "cardio_home": {
+   "text": "Cardio",
+   "srcHash": "c4315826"
+  },
+  "cardio_treadmill": {
+   "text": "Esteira",
+   "srcHash": "b5606f1c"
+  },
+  "cardio_incline": {
+   "text": "Esteira inclinada",
+   "srcHash": "d83ac534"
+  },
+  "cardio_stairs": {
+   "text": "Simulador de escada",
+   "srcHash": "c1654bbb"
+  },
+  "cardio_bike": {
+   "text": "Bike ergométrica",
+   "srcHash": "7b25f62a"
+  },
+  "cardio_speed": {
+   "text": "Velocidade",
+   "srcHash": "29948254"
+  },
+  "cardio_grade": {
+   "text": "Inclinação",
+   "srcHash": "bfeb3ab6"
+  },
+  "cardio_level": {
+   "text": "Nível",
+   "srcHash": "4fd1bca6"
+  },
+  "cardio_intensity": {
+   "text": "Nível",
+   "srcHash": "66f0eb64"
+  },
+  "cardio_watts": {
+   "text": "W méd.",
+   "srcHash": "fbf6e0bd"
+  },
+  "cardio_start": {
+   "text": "Iniciar",
+   "srcHash": "ebbf9845"
+  },
+  "cardio_end": {
+   "text": "Fim",
+   "srcHash": "548e922b"
+  },
+  "cardio_save": {
+   "text": "Salvar",
+   "srcHash": "13ccd8a9"
+  },
+  "cardio_steps": {
+   "text": "%1$s passos",
+   "srcHash": "a1d0a365"
+  },
+  "cardio_flights": {
+   "text": "%1$s degraus",
+   "srcHash": "75206d20"
+  },
+  "cardio_rate": {
+   "text": "%1$d degraus/min",
+   "srcHash": "de9f91f2"
+  },
+  "cardio_estimate": {
+   "text": "Calorias estimadas",
+   "srcHash": "8b2caec1"
   }
  },
  "plurals": {

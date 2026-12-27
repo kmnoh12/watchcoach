@@ -4880,6 +4880,74 @@
   "profile_age_short": {
    "text": "Edad",
    "srcHash": "9584bdb8"
+  },
+  "cardio_home": {
+   "text": "Cardio",
+   "srcHash": "c4315826"
+  },
+  "cardio_treadmill": {
+   "text": "Cinta de correr",
+   "srcHash": "b5606f1c"
+  },
+  "cardio_incline": {
+   "text": "Cinta inclinada",
+   "srcHash": "d83ac534"
+  },
+  "cardio_stairs": {
+   "text": "Escaladora",
+   "srcHash": "c1654bbb"
+  },
+  "cardio_bike": {
+   "text": "Bici estática",
+   "srcHash": "7b25f62a"
+  },
+  "cardio_speed": {
+   "text": "Velocidad",
+   "srcHash": "29948254"
+  },
+  "cardio_grade": {
+   "text": "Pendiente",
+   "srcHash": "bfeb3ab6"
+  },
+  "cardio_level": {
+   "text": "Nivel",
+   "srcHash": "4fd1bca6"
+  },
+  "cardio_intensity": {
+   "text": "Nivel",
+   "srcHash": "66f0eb64"
+  },
+  "cardio_watts": {
+   "text": "W med.",
+   "srcHash": "fbf6e0bd"
+  },
+  "cardio_start": {
+   "text": "Iniciar",
+   "srcHash": "ebbf9845"
+  },
+  "cardio_end": {
+   "text": "Fin",
+   "srcHash": "548e922b"
+  },
+  "cardio_save": {
+   "text": "Guardar",
+   "srcHash": "13ccd8a9"
+  },
+  "cardio_steps": {
+   "text": "%1$s pasos",
+   "srcHash": "a1d0a365"
+  },
+  "cardio_flights": {
+   "text": "%1$s escalones",
+   "srcHash": "75206d20"
+  },
+  "cardio_rate": {
+   "text": "%1$d escalones/min",
+   "srcHash": "de9f91f2"
+  },
+  "cardio_estimate": {
+   "text": "Calorías estimadas",
+   "srcHash": "8b2caec1"
   }
  },
  "plurals": {

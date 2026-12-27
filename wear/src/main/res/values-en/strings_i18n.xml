@@ -3,6 +3,23 @@
 <resources>
     <string name="i18n_active_lang" translatable="false">en</string>
     <string name="app_name">WatchCoach</string>
+    <string name="cardio_bike">Indoor bike</string>
+    <string name="cardio_end">End</string>
+    <string name="cardio_estimate">Estimated calories</string>
+    <string name="cardio_flights">%1$s stairs</string>
+    <string name="cardio_grade">Grade</string>
+    <string name="cardio_home">Cardio</string>
+    <string name="cardio_incline">Incline treadmill</string>
+    <string name="cardio_intensity">Level</string>
+    <string name="cardio_level">Level</string>
+    <string name="cardio_rate">%1$d stairs/min</string>
+    <string name="cardio_save">Save</string>
+    <string name="cardio_speed">Speed</string>
+    <string name="cardio_stairs">Stair climber</string>
+    <string name="cardio_start">Start</string>
+    <string name="cardio_steps">%1$s steps</string>
+    <string name="cardio_treadmill">Treadmill</string>
+    <string name="cardio_watts">Avg W</string>
     <string name="watch_apply">Apply</string>
     <string name="watch_auto_count">Auto count</string>
     <string name="watch_calib_check_phone">See the result on your phone</string>

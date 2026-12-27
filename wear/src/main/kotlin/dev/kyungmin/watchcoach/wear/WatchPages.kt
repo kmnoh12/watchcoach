@@ -269,7 +269,9 @@ internal class EditPageView(context: Context) : Grid432(context) {
         }
         number.text = if (reps) repsNumber else weightNumber
         listOf(minus, plus).forEach {
-            it.contentDescription = context.getString(
+            it.contentDescription = if (clock.visibility == VISIBLE && mode == Mode.MEASURE) {
+                (if (reps) repsChip else weightChip).text.toString() + " " + it.text
+            } else context.getString(
                 if (reps) R.string.watch_edit_reps_prefix else R.string.watch_edit_weight_prefix, it.text.toString())
         }
     }
@@ -357,6 +359,31 @@ internal class EditPageView(context: Context) : Grid432(context) {
         place(finish, 105, 297, 327, 379)
         fitWidth(repsChip); fitWidth(weightChip); fitWidth(finish)
         place(chevronDown, 199, WatchWorkoutFace.CHEVRON_DOWN_TOP, 233, WatchWorkoutFace.CHEVRON_DOWN_TOP + WatchWorkoutFace.CHEVRON_HEIGHT)
+    }
+
+    fun bindCardio(clockText: String, title: String, first: String, second: String?, primary: String,
+                   secondary: String?, action: String) {
+        clock.visibility = VISIBLE
+        clock.text = clockText
+        name.text = title
+        placeText(name, 60, 372, 102f, fit = true)
+        sub.visibility = GONE
+        chevronDown.visibility = GONE
+        repsNumber = primary
+        weightNumber = secondary.orEmpty()
+        repsChip.text = first
+        weightChip.text = second.orEmpty()
+        weightChip.visibility = if (second == null) GONE else VISIBLE
+        if (second == null) {
+            selected = Field.REPS
+            place(repsChip, 132, 108, 300, 188)
+        } else {
+            place(repsChip, 93, 108, 213, 188)
+        }
+        number.isClickable = false
+        finish.text = action
+        showSelection()
+        requestLayout()
     }
 
     private fun show(reps: String, weight: String, weightUnit: String) {

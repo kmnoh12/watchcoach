@@ -4835,6 +4835,74 @@
   "profile_age_short": {
    "text": "年齢",
    "srcHash": "9584bdb8"
+  },
+  "cardio_home": {
+   "text": "有酸素運動",
+   "srcHash": "c4315826"
+  },
+  "cardio_treadmill": {
+   "text": "ランニングマシン",
+   "srcHash": "b5606f1c"
+  },
+  "cardio_incline": {
+   "text": "傾斜ランニングマシン",
+   "srcHash": "d83ac534"
+  },
+  "cardio_stairs": {
+   "text": "階段マシン",
+   "srcHash": "c1654bbb"
+  },
+  "cardio_bike": {
+   "text": "室内バイク",
+   "srcHash": "7b25f62a"
+  },
+  "cardio_speed": {
+   "text": "速度",
+   "srcHash": "29948254"
+  },
+  "cardio_grade": {
+   "text": "傾斜",
+   "srcHash": "bfeb3ab6"
+  },
+  "cardio_level": {
+   "text": "速度段階",
+   "srcHash": "4fd1bca6"
+  },
+  "cardio_intensity": {
+   "text": "強度",
+   "srcHash": "66f0eb64"
+  },
+  "cardio_watts": {
+   "text": "平均 W",
+   "srcHash": "fbf6e0bd"
+  },
+  "cardio_start": {
+   "text": "開始",
+   "srcHash": "ebbf9845"
+  },
+  "cardio_end": {
+   "text": "終了",
+   "srcHash": "548e922b"
+  },
+  "cardio_save": {
+   "text": "保存",
+   "srcHash": "13ccd8a9"
+  },
+  "cardio_steps": {
+   "text": "%1$s歩",
+   "srcHash": "a1d0a365"
+  },
+  "cardio_flights": {
+   "text": "%1$s段",
+   "srcHash": "75206d20"
+  },
+  "cardio_rate": {
+   "text": "毎分%1$d段",
+   "srcHash": "de9f91f2"
+  },
+  "cardio_estimate": {
+   "text": "推定カロリー",
+   "srcHash": "8b2caec1"
   }
  },
  "plurals": {

@@ -6,6 +6,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.BODY_SENSORS" />
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
     <uses-permission android:name="android.permission.VIBRATE" />
@@ -59,11 +60,19 @@
             </intent-filter>
         </service>
         <activity
+            android:name=".CardioActivity"
+            android:exported="false"
+            android:launchMode="singleTop" />
+        <activity
             android:name=".ProbeActivity"
             android:exported="false"
             android:taskAffinity="" />
         <service
             android:name=".ProbeService"
+            android:exported="false"
+            android:foregroundServiceType="health" />
+        <service
+            android:name=".CardioService"
             android:exported="false"
             android:foregroundServiceType="health" />
         <service

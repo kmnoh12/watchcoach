@@ -301,6 +301,9 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        val cardio = CardioStore(this)
+        cardio.retry()
+        if (cardio.current() != null) startActivity(Intent(this, CardioActivity::class.java))
         // Creation already queried the owner. Only a return from pause needs another snapshot.
         val returning = !uiVisible
         uiVisible = true
@@ -364,6 +367,7 @@ class MainActivity : Activity() {
 
     private fun buildUi(): View {
         face = WatchWorkoutFace(this)
+        face.cardio.onClick = { if (sessionId.isBlank()) startActivity(Intent(this, CardioActivity::class.java)) }
         face.action.setOnClickListener { openFinishedWorkout() }
         face.restSkip.onClick = { if (face.setTiming && !timedSetControls()) Unit else if (runtimePhase in setOf(SIDE_PHASE, "OTHER_SIDE_WORKING")) sendSideDecision(dev.kyungmin.watchcoach.core.WatchWorkoutAction.FINISH_WATCH_SIDE_ONLY) else requestWorkoutControl() }
         face.restPause.onClick = { if (face.setTiming) completeTimedSet() else if (face.board == WatchBoard.MANUAL) finishCurrentSet() else toggleRestPause() }
@@ -918,6 +922,7 @@ class MainActivity : Activity() {
         face.primary(if (board != WatchBoard.NONE) 2 else if (active) 0 else 1)
         if (running && !resting) workedExerciseId = exerciseId
         face.homeLayout(!active && !complete)
+        if (sessionId.isNotBlank()) face.cardio.visibility = View.GONE
         face.value.maxLines = if (complete) 2 else 1
         face.showDivider = measuring && board == WatchBoard.NONE
         face.invalidate()
