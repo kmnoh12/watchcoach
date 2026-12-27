@@ -1,0 +1,203 @@
+// Upright cycle and stair climber: the machine moves, feet and hands are solved onto its parts.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { player, rest } from './models.js';
+import { rig } from './rig.js';
+
+const V = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2;
+const loader = new GLTFLoader(), assets = new URL('../../sim/public/assets/', import.meta.url);
+
+async function machine(name) {
+  const raw = await (await fetch(new URL('gym_world.glb', assets))).arrayBuffer();
+  const length = new DataView(raw).getUint32(12, true);
+  const gltf = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 20, length)));
+  gltf.scenes = [{ nodes: [gltf.nodes.findIndex(n => n.name === name)] }];
+  gltf.scene = 0; gltf.animations = [];
+  const url = URL.createObjectURL(new Blob([new Uint8Array(raw, 28 + length)]));
+  gltf.buffers[0].uri = url;
+  const { scene } = await loader.parseAsync(gltf, '');
+  URL.revokeObjectURL(url);
+  const root = scene.children[0];
+  root.position.set(0, 0, 0); root.quaternion.identity();
+  return root;
+}
+const parts = (root, prefix) => { const list = []; root.traverse(o => { if (o.name.startsWith(prefix)) list.push(o); }); return list; };
+
+const canvas = document.querySelector('canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(devicePixelRatio);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#e4edee');
+scene.add(new THREE.HemisphereLight('#ffffff', '#56666b', 2.2));
+const sun = new THREE.DirectionalLight('#ffffff', 1.6); sun.position.set(3, 4, 2); scene.add(sun);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.MeshStandardMaterial({ color: '#cfdcde' }));
+floor.rotation.x = -Math.PI / 2; scene.add(floor);
+const camera = new THREE.OrthographicCamera();
+
+const hero = await player(), bind = rest(hero);
+scene.add(hero.scene); hero.scene.updateMatrixWorld(true);
+rig(hero, bind, hero.scene); // swaps in the body with closed hands
+hero.scene.traverse(n => { if (n.isSkinnedMesh && !n.material.name) n.material = new THREE.MeshStandardMaterial({ color: 0x4bc1cb, roughness: .8, flatShading: true }); });
+const home = hero.bones.pelvis.position.clone();
+const [bike, stairs] = await Promise.all([machine('Upright exercise cycle'), machine('Rotating stair climber')]);
+scene.add(bike, stairs);
+
+const at = n => hero.bones[n].getWorldPosition(V());
+function turnBone(name, turn) {
+  const bone = hero.bones[name], parent = bone.parent.getWorldQuaternion(new THREE.Quaternion());
+  bone.quaternion.premultiply(parent.clone().invert().multiply(turn).multiply(parent));
+  hero.scene.updateMatrixWorld(true);
+}
+const aim = (name, child, dir) => turnBone(name, new THREE.Quaternion().setFromUnitVectors(at(child).sub(at(name)).normalize(), dir.clone().normalize()));
+// two bones reaching a target, the middle joint bending toward `pole`
+function reach(a, b, c, target, pole) {
+  const A = at(a), l1 = at(b).distanceTo(A), l2 = at(c).distanceTo(at(b));
+  const to = target.clone().sub(A), d = Math.min(to.length(), (l1 + l2) * .999), u = to.normalize();
+  const side = pole.clone().addScaledVector(u, -pole.dot(u)).normalize();
+  const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - x * x));
+  const mid = A.clone().addScaledVector(u, x).addScaledVector(side, h);
+  aim(a, b, mid.sub(A));
+  aim(b, c, A.clone().addScaledVector(u, d).sub(at(b)));
+}
+function body(hip, lean, look) {
+  for (const [n, q] of Object.entries(bind)) hero.bones[n].quaternion.copy(q);
+  hero.bones.pelvis.position.copy(home);
+  hero.scene.updateMatrixWorld(true);
+  const middle = () => at('thigh_l').add(at('thigh_r')).multiplyScalar(.5);
+  const up = at('neck_01').sub(middle());
+  turnBone('pelvis', new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), lean - Math.atan2(up.z, up.y)));
+  const goal = at('pelvis').add(hip.clone().sub(middle()));
+  hero.bones.pelvis.position.copy(hero.bones.pelvis.parent.worldToLocal(goal));
+  hero.scene.updateMatrixWorld(true);
+  aim('neck_01', 'head', V(0, Math.cos(look), Math.sin(look)));
+}
+function roll(name, child, amount) {
+  turnBone(name, new THREE.Quaternion().setFromAxisAngle(at(child).sub(at(name)).normalize(), amount));
+}
+const grip = s => at(`index_02_${s}`).add(at(`thumb_02_${s}`)).add(at(`middle_02_${s}`)).divideScalar(3).lerp(at(`middle_01_${s}`), .3);
+// close the fist around a bar: knuckles along `point`, thumb side along `thumb`
+function hold(s, sign, target, point, thumb, pole) {
+  let wrist = target.clone().addScaledVector(point.clone().normalize(), -.08);
+  for (let i = 0; i < 4; i++) {
+    for (const n of [`upperarm_${s}`, `lowerarm_${s}`, `hand_${s}`]) hero.bones[n].quaternion.copy(bind[n]);
+    hero.scene.updateMatrixWorld(true);
+    reach(`upperarm_${s}`, `lowerarm_${s}`, `hand_${s}`, wrist, pole);
+    aim(`hand_${s}`, `middle_01_${s}`, point);
+    const axis = at(`middle_01_${s}`).sub(at(`hand_${s}`)).normalize();
+    const now = at(`index_01_${s}`).sub(at(`pinky_01_${s}`)), want = thumb.clone();
+    now.addScaledVector(axis, -now.dot(axis)).normalize(); want.addScaledVector(axis, -want.dot(axis)).normalize();
+    const twist = Math.atan2(axis.dot(now.clone().cross(want)), now.dot(want));
+    // the forearm takes most of the turn so the wrist does not wring
+    roll(`lowerarm_${s}`, `hand_${s}`, twist * .8);
+    roll(`hand_${s}`, `middle_01_${s}`, twist * .2);
+    wrist.add(target.clone().sub(grip(s)));
+  }
+}
+// foot whose ball rests on `sole`, toes pitched down by `pitch`
+function step(s, sole, pitch) {
+  const length = at(`ball_${s}`).distanceTo(at(`foot_${s}`));
+  const dir = V(0, -Math.sin(pitch + .45), Math.cos(pitch + .45));
+  const ankle = sole.clone().add(V(0, .028, 0)).addScaledVector(dir, -length);
+  reach(`thigh_${s}`, `calf_${s}`, `foot_${s}`, ankle, V(0, 0, 1));
+  aim(`foot_${s}`, `ball_${s}`, dir);
+}
+
+// --- bike
+const crank = parts(bike, 'Crank_axle')[0], pedals = parts(bike, 'Pedal_bearing');
+function cycle(turns) {
+  const angle = turns * TAU;
+  crank.rotation.x = angle; for (const p of pedals) p.rotation.x = -angle;
+  bike.updateMatrixWorld(true);
+  const sway = Math.sin(angle);
+  body(V(0, 1.035, -.305), .56 + .012 * Math.cos(angle * 2), .2);
+  for (const [s, sign] of [['l', 1], ['r', -1]]) {
+    const pedal = pedals.map(p => p.getWorldPosition(V())).find(p => p.x * sign > 0);
+    step(s, pedal.clone().add(V(-sign * .03, .016, 0)), .06 + .2 * Math.cos(Math.atan2(pedal.z + .23, pedal.y - .34) - 2.4));
+  }
+  for (const [s, sign] of [['l', 1], ['r', -1]])
+    hold(s, sign, V(sign * .234, 1.235, .437), V(-sign * .1, -.35, 1), V(0, 1, .35), V(sign * .5, -1, -.2));
+}
+// --- stair climber: seven treads on a closed chain (same path as the reel machine)
+const track = [[.52, .267], [.245, .463], [-.03, .659], [-.305, .855], [-.57, 1.045], [-.53, .76], [.29, .18]];
+const place = p => { p = ((p % 7) + 7) % 7; const i = Math.floor(p), f = p - i, a = track[i], b = track[(i + 1) % 7];
+  return V(0, a[1] + (b[1] - a[1]) * f, -(a[0] + (b[0] - a[0]) * f)); };
+const treads = parts(stairs, 'Step_carrier');
+// see-through side covers so the feet on the steps stay visible
+for (const part of [...parts(stairs, 'Stair_drive_fairing'), ...parts(stairs, 'Swept_silver_insert')])
+  part.traverse(n => { if (n.isMesh) { n.material = n.material.clone(); Object.assign(n.material, { transparent: true, opacity: .22, depthWrite: false }); } });
+// hands go exactly on the handrail: its centre where it crosses this depth
+const RAIL_Z = .27, rail = (() => {
+  stairs.updateMatrixWorld(true);
+  const found = { '1': [], '-1': [] };
+  for (const part of parts(stairs, 'Continuous_side_handrail')) part.traverse(n => {
+    if (!n.isMesh) return;
+    const pos = n.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) { const v = V().fromBufferAttribute(pos, i).applyMatrix4(n.matrixWorld);
+      if (Math.abs(v.z - RAIL_Z) < .045 && v.y > 1.3) found[Math.sign(v.x)].push(v); }
+  });
+  return Object.fromEntries(Object.entries(found).map(([k, list]) => [k, list.reduce((t, v) => t.add(v), V()).divideScalar(list.length)]));
+})();
+const smooth = t => t * t * (3 - 2 * t), STANCE = .6, LAND = 2.75;
+function climb(cycles) {
+  const moved = cycles * 2 + .25; // two treads pass per left+right step
+  treads.forEach((t, i) => { t.position.copy(place(i - moved)); const p = (((i - moved) % 7) + 7) % 7; t.visible = p < 4.3 || p > 6.7; }); // hide the return run
+  stairs.updateMatrixWorld(true);
+  const feet = {};
+  for (const [s, offset] of [['l', 0], ['r', .5]]) {
+    const u = (((cycles + offset) % 1) + 1) % 1, top = place(LAND), off = place(LAND - 2 * STANCE);
+    let p, pitch = 0;
+    if (u < STANCE) p = place(LAND - 2 * u);
+    else { const t = (u - STANCE) / (1 - STANCE); p = off.clone().lerp(top, smooth(t)); p.y += .15 * Math.sin(Math.PI * t); pitch = .35 * Math.sin(Math.PI * t); }
+    feet[s] = { p: p.add(V(0, .03, 0)), pitch };
+  }
+  const wave = Math.cos(cycles * TAU * 2), shift = Math.sin(cycles * TAU);
+  body(V(.02 * shift, 1.54 + .016 * wave, -.04), .26, .08);
+  for (const [s, sign] of [['l', 1], ['r', -1]]) step(s, feet[s].p.clone().add(V(sign * .11, 0, 0)), feet[s].pitch);
+  for (const [s, sign] of [['l', 1], ['r', -1]])
+    hold(s, sign, rail[sign].clone(), V(-sign * .12, -.6, .8), V(-sign * .15, .8, .6), V(sign * .3, -.3, -1));
+}
+
+const modes = { cycle: { machine: bike, run: cycle, min: 40, max: 120, start: 70, unit: 'rpm', per: 60, center: V(0, .92, .04), size: 2.05 },
+  stairs: { machine: stairs, run: climb, min: 20, max: 140, start: 55, unit: '계단/분', per: 120, center: V(0, 1.25, 0), size: 2.75 } };
+const query = new URLSearchParams(location.search), $ = id => document.getElementById(id);
+let mode, pace, view = query.get('view') ?? 'side', playing = true, phase = 0, last = performance.now();
+function frame() {
+  const w = canvas.clientWidth, h = canvas.clientHeight; renderer.setSize(w, h, false);
+  const m = modes[mode], half = m.size / 2, dir = view === 'side' ? V(1, .03, 0) : view === 'front' ? V(0, .15, 1) : V(.8, .35, .6);
+  camera.left = -half * w / h; camera.right = half * w / h; camera.top = half; camera.bottom = -half; camera.updateProjectionMatrix();
+  camera.position.copy(dir.normalize().multiplyScalar(6).add(m.center)); camera.lookAt(m.center);
+  renderer.render(scene, camera);
+}
+function choose(name) {
+  mode = name; const m = modes[name];
+  bike.visible = m.machine === bike; stairs.visible = m.machine === stairs;
+  Object.assign($('pace'), { min: m.min, max: m.max }); $('pace').value = pace = m.start; $('unit').textContent = m.unit; $('value').textContent = pace;
+  for (const b of document.querySelectorAll('[data-mode]')) b.classList.toggle('on', b.dataset.mode === name);
+}
+for (const b of document.querySelectorAll('[data-mode]')) b.onclick = () => choose(b.dataset.mode);
+for (const b of document.querySelectorAll('[data-view]')) b.onclick = () => view = b.dataset.view;
+$('pause').onclick = () => playing = !playing;
+$('pace').oninput = e => { pace = +e.target.value; $('value').textContent = pace; };
+choose(query.get('m') ?? 'cycle');
+renderer.setAnimationLoop(now => { if (playing) phase += Math.min(.05, (now - last) / 1000) * pace / modes[mode].per; last = now; modes[mode].run(phase); frame(); });
+
+// review helpers: a sheet of phases, and how far feet/hands miss their targets
+window.sheet = (name, views = ['side', 'quarter']) => {
+  playing = false; renderer.setAnimationLoop(null); choose(name);
+  const out = document.createElement('canvas'); out.width = 1600; out.height = 500 * views.length;
+  const g = out.getContext('2d');
+  views.forEach((v, row) => { view = v; for (let i = 0; i < 4; i++) { modes[mode].run(i / 4 + .01); frame(); const c = canvas.width * .5; g.drawImage(canvas, (canvas.width - c) / 2, 0, c, canvas.height, i * 400, row * 500, 400, 500); } });
+  out.style.cssText = 'position:fixed;left:0;top:0;width:100vw;z-index:9;background:#fff';
+  document.body.appendChild(out);
+};
+window.debug = { hero, at, grip, cycle, climb, pedals, treads, rail };
+window.zoom = (name, phases, center, size, v = 'side') => {
+  playing = false; renderer.setAnimationLoop(null); choose(name); view = v;
+  const m = modes[name], keep = [m.center, m.size]; m.center = V(...center); m.size = size;
+  const out = document.createElement('canvas'); out.width = 1200; out.height = 1200;
+  const g = out.getContext('2d');
+  phases.forEach((p, i) => { m.run(p); frame(); const c = Math.min(canvas.width, canvas.height); g.drawImage(canvas, (canvas.width - c) / 2, (canvas.height - c) / 2, c, c, (i % 2) * 600, Math.floor(i / 2) * 600, 600, 600); });
+  [m.center, m.size] = keep;
+  document.querySelectorAll('.zoom').forEach(e => e.remove()); out.className = 'zoom';
+  out.style.cssText = 'position:fixed;left:0;top:0;height:100vh;z-index:9;background:#fff';
+  document.body.appendChild(out);
+};

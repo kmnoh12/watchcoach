@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>워치코치 · 사이클 · 천국의 계단</title>
+<style>
+body{margin:0;background:#0f1c24;color:#eef4f5;font:15px -apple-system,sans-serif;padding:14px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
+button{background:#243b45;color:inherit;border:0;border-radius:10px;padding:10px 16px;font:inherit}
+button.on{background:#63d6de;color:#08252a}
+canvas{display:block;width:100%;height:calc(100vh - 130px);border-radius:16px}
+input{flex:1;min-width:160px}
+</style>
+<nav><button data-mode="cycle">사이클</button><button data-mode="stairs">천국의 계단</button>
+<button data-view="side">옆</button><button data-view="quarter">사선</button><button data-view="front">앞</button><button id="pause">멈춤/재생</button></nav>
+<nav><input id="pace" type="range"><b id="value"></b><span id="unit"></span></nav>
+<canvas></canvas>
+<script type="importmap">
+    {"imports":{"three":"./node_modules/three/build/three.module.js","three/":"./node_modules/three/"}}
+  </script>
+<script type="module" src="./cardio.js"></script>
