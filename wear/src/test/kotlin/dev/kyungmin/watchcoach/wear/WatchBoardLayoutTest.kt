@@ -154,6 +154,12 @@ class WatchBoardLayoutTest(private val language: String, private val dp: Int, pr
             assertEquals(WatchBoard.TIMED, face.board); check("timed")
             state("plank", "WORKING", running = true) { putExtra("holdExercise", true); putExtra("holdElapsedMs", 12_000L) }; check("timed hold")
 
+            state("dumbbell_curl", "PAUSED") { putExtra("paused", true); putExtra("reps", 0) }
+            assertEquals("paused before the first rep is still getting ready",
+                controller.get().getString(R.string.watch_ready), face.value.text.toString())
+            state("dumbbell_curl", "PAUSED") { putExtra("paused", true); putExtra("reps", 4) }
+            assertEquals("4", face.value.text.toString())
+
             state("dumbbell_curl", "WORKING", running = true)
             assertEquals("counting keeps its own screen", WatchBoard.NONE, face.board)
             assertTrue(buttons().isEmpty())

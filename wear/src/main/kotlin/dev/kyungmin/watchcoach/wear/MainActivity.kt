@@ -967,6 +967,10 @@ class MainActivity : Activity() {
                 face.value.setTextColor(WatchWorkoutFace.SAGE)
                 face.hint.text = getString(if (runtimePhase == "START_DIRECTION_WAITING") R.string.watch_check_wrist_tap_start else R.string.watch_hold_wrist_still)
                 face.hint.alpha = 1f // an instruction to act on now, unlike the dimmed set details
+            } else if (paused && board == WatchBoard.NONE && (count ?: 0) == 0) {
+                // Paused before the first rep (usually during get-ready): still "ready", not "0 / 10".
+                face.value.text = getString(R.string.watch_ready); face.size(face.value, 40f)
+                face.value.setTextColor(WatchWorkoutFace.SAGE)
             } else if (!resting && runtimePhase == "READY") {
                 // Between rest completion and the next SET the previous set's count is still in memory.
                 // Never paint it as the next set's live count.
