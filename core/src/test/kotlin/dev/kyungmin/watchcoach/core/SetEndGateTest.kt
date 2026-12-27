@@ -203,4 +203,12 @@ class StillWristMotionTest {
     }
 
     private fun assertTrue(condition: Boolean, message: String = "") = kotlin.test.assertTrue(condition, message)
+
+    @Test fun lateralRaisesWaitLongerOnlyBelowTheTarget() {
+        val base = 3_000_000_000L
+        assertEquals(10_000_000_000L, SetEndGate.waitNs(30, 40, base, "dumbbell_lateral_raise"))
+        assertEquals(10_000_000_000L, SetEndGate.waitNs(3, 20, base, "one_arm_cable_lateral"))
+        assertEquals(7_000_000_000L, SetEndGate.waitNs(3, 20, base, "flat_bench_press"))
+        assertEquals(SetEndGate.TARGET_HIT_WAIT_NS, SetEndGate.waitNs(20, 20, base, "dumbbell_lateral_raise"))
+    }
 }

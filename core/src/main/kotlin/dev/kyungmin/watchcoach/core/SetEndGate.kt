@@ -39,6 +39,15 @@ class SetEndGate(private val silenceNs: Long = 3_000_000_000L) {
         /** Before the target is reached a pause is usually a hard set catching its breath, so the set stays open this long. */
         const val PAUSE_BEFORE_TARGET_NS = 7_000_000_000L
 
+        /** Lateral raises are often broken up: the lifter sets the weight down, regrips and goes on. */
+        const val LATERAL_PAUSE_BEFORE_TARGET_NS = 10_000_000_000L
+
+        private val LATERAL_RAISES = setOf("dumbbell_lateral_raise", "single_arm_dumbbell_lateral_raise",
+            "one_arm_cable_lateral", "machine_lateral_raise", "single_arm_machine_lateral_raise")
+
+        fun pauseBeforeTargetNs(exerciseId: String?): Long =
+            if (exerciseId in LATERAL_RAISES) LATERAL_PAUSE_BEFORE_TARGET_NS else PAUSE_BEFORE_TARGET_NS
+
         /** Landing exactly on the planned reps: the lifter is done, so a short stillness closes the set. */
         const val TARGET_HIT_WAIT_NS = 1_000_000_000L
 
@@ -46,9 +55,9 @@ class SetEndGate(private val silenceNs: Long = 3_000_000_000L) {
          * How long without a rep ends the set: the longer mid-set pause until [targetReps] is reached,
          * a short one on exactly the target, and [baseWaitNs] once the lifter keeps going past it.
          */
-        fun waitNs(reps: Int, targetReps: Int, baseWaitNs: Long): Long = when {
+        fun waitNs(reps: Int, targetReps: Int, baseWaitNs: Long, exerciseId: String? = null): Long = when {
             targetReps <= 0 -> baseWaitNs
-            reps < targetReps -> maxOf(baseWaitNs, PAUSE_BEFORE_TARGET_NS)
+            reps < targetReps -> maxOf(baseWaitNs, pauseBeforeTargetNs(exerciseId))
             reps == targetReps -> TARGET_HIT_WAIT_NS
             else -> baseWaitNs
         }

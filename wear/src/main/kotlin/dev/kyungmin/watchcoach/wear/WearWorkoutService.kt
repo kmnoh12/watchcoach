@@ -86,9 +86,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private val setEndGate = dev.kyungmin.watchcoach.core.SetEndGate()
     private val postTargetGuard = dev.kyungmin.watchcoach.core.PostTargetTempoGuard()
     private var learnedRepWaitNs = 3_000_000_000L
-    /** Silence that ends a set: 7 s while reps are still owed (a heavy set pausing mid-way), the usual 3 s once the target is met. */
+    /** Silence that ends a set: 7 s (lateral raises 10 s) while reps are still owed (a heavy set pausing mid-way), the usual 3 s once the target is met. */
     private fun setEndWaitNs() = if (!patterns.hasActiveDetector && profiledMotionDetector?.rackSettled == true) 0L else dev.kyungmin.watchcoach.core.SetEndGate.waitNs(shownCount(), targetReps,
-        if (patterns.hasActiveDetector) learnedRepWaitNs else 3_000_000_000L)
+        if (patterns.hasActiveDetector) learnedRepWaitNs else 3_000_000_000L, trackingProfile.exerciseId)
     /** The count the wrist shows, with the phone's and the wrist's corrections: what the lifter compares with the target. */
     private fun shownCount(measured: Int = reps): Int = (measured + repAdjustment).coerceIn(0, 9_999).let {
         WristCount(this).get(sessionId, setId, attemptId, it) ?: it
@@ -1409,7 +1409,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 if (reps > 0 || shownCount() > 0) {
                     recoveryQuiet = StartPoseStabilityGate(StartPoseGateConfig.forProfile(trackingProfile).copy(
                         requireSetupMotion = false, maxSampleGapMs = WearMotionBatchPipeline.MOTION_DELIVERY_NS / 1_000_000L,
-                        stableDurationMs = dev.kyungmin.watchcoach.core.SetEndGate.PAUSE_BEFORE_TARGET_NS / 1_000_000L))
+                        stableDurationMs = dev.kyungmin.watchcoach.core.SetEndGate.pauseBeforeTargetNs(trackingProfile.exerciseId) / 1_000_000L))
                 }
             }
             if (running && !countingPaused && reps >= targetReps && trackingProfile.mode != TrackingMode.MANUAL_REQUIRED &&
