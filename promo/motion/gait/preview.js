@@ -1,0 +1,124 @@
+import * as THREE from 'three';
+import { setupInclineTreadmill, applyTreadmillGeometry } from '../../sim/src/treadmill.js';
+import { gait, advance } from './gait.js';
+import { applyPose, player, treadmill } from './models.js';
+
+const byId = id => document.getElementById(id);
+const canvas = byId('view');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xe3edee);
+const camera = new THREE.OrthographicCamera(-1.4, 1.4, 1.2, -1.2, .1, 20);
+const sun = new THREE.DirectionalLight(0xfff8ed, 2.4);
+sun.position.set(-3, 5, 3);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.normalBias = .001;
+scene.add(sun, new THREE.HemisphereLight(0xf4faff, 0xa0b9c2, 1.75));
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.MeshStandardMaterial({ color: 0xc7d6d9 }));
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+const [hero, model] = await Promise.all([player(), treadmill()]);
+scene.add(model);
+const machine = setupInclineTreadmill(model, new Set());
+const belt = model.getObjectByProperty('name', 'Running_belt');
+const surface = belt.geometry.attributes.position;
+const uv = belt.geometry.attributes.uv;
+for (let i = 0; i < surface.count; i++) {
+  uv.setXY(i, surface.getX(i) * 1.6 + .5, surface.getZ(i) * .65);
+}
+machine.deckPivot.add(hero.scene);
+hero.scene.position.set(0, .1705 - .055, .94 - .14);
+scene.traverse(node => {
+  if (node.isMesh && node !== floor) node.castShadow = node.receiveShadow = true;
+  if (node.isSkinnedMesh && !node.material.name) {
+    node.material = new THREE.MeshStandardMaterial({ color: 0x4bc1cb, roughness: .8, flatShading: true });
+  }
+});
+
+let angled = false;
+export function frame(pose, distance) {
+  machine.currentInclineDeg = THREE.MathUtils.radToDeg(pose.slope);
+  applyTreadmillGeometry(machine);
+  machine.beltTex.offset.y = (distance * .65) % 1;
+  applyPose(hero, pose);
+  const center = 1 + .46 * Math.sin(pose.slope);
+  const height = 2.25 + .89 * Math.sin(pose.slope);
+  const aspect = canvas.clientWidth / canvas.clientHeight;
+  camera.top = height / 2;
+  camera.bottom = -height / 2;
+  camera.right = height * aspect / 2;
+  camera.left = -camera.right;
+  camera.updateProjectionMatrix();
+  camera.position.set(-5, center + (angled ? 1.4 : .1), angled ? 3.4 : 0);
+  camera.lookAt(0, center, -.05);
+  renderer.render(scene, camera);
+}
+
+const chart = byId('chart');
+let speed = 4.5, grade = 0;
+function select(x, y) {
+  speed = Math.round(10 * THREE.MathUtils.clamp(x, .3, 20)) / 10;
+  grade = Math.round(2 * THREE.MathUtils.clamp(y, 0, 50)) / 2;
+  byId('dot').style.left = (speed - .3) / 19.7 * 100 + '%';
+  byId('dot').style.top = (100 - grade * 2) + '%';
+  byId('speed').textContent = speed.toFixed(1);
+  byId('grade').textContent = grade;
+}
+function drag(event) {
+  const rect = chart.getBoundingClientRect();
+  select(.3 + 19.7 * (event.clientX - rect.left) / rect.width, 50 * (rect.bottom - event.clientY) / rect.height);
+}
+chart.onpointerdown = event => {
+  chart.setPointerCapture(event.pointerId);
+  drag(event);
+};
+chart.onpointermove = event => {
+  if (chart.hasPointerCapture(event.pointerId)) drag(event);
+};
+chart.onkeydown = event => {
+  const offset = { ArrowUp: [0, .5], ArrowDown: [0, -.5], ArrowLeft: [-.1, 0], ArrowRight: [.1, 0] }[event.key];
+  if (offset) {
+    event.preventDefault();
+    select(speed + offset[0], grade + offset[1]);
+  }
+};
+select(speed, grade);
+let state = { pose: gait(speed, grade, 0), distance: 0 };
+let paused = false;
+byId('pause').onclick = () => {
+  paused = !paused;
+  byId('pause').textContent = paused ? '재생' : '일시정지';
+};
+for (const id of ['side', 'angled']) {
+  byId(id).onclick = () => {
+    angled = id === 'angled';
+    byId('angled').setAttribute('aria-pressed', angled);
+    byId('side').setAttribute('aria-pressed', !angled);
+    frame(state.pose, state.distance);
+  };
+}
+new ResizeObserver(() => {
+  renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+  frame(state.pose, state.distance);
+}).observe(canvas);
+let last = performance.now();
+function tick(now) {
+  const dt = Math.min(.08, (now - last) / 1000);
+  last = now;
+  if (!paused) {
+    state = advance(state, speed, grade, dt);
+    const pose = state.pose;
+    byId('cadence').textContent = Math.round(pose.cadence) + ' 걸음/분';
+    byId('step').textContent = '보폭 ' + Math.round(pose.stride * 50) + ' cm';
+    byId('contact').textContent = '접지 ' + Math.round(pose.duty * 100) + '%';
+    frame(pose, state.distance);
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
