@@ -73,24 +73,55 @@ function body(hip, lean, look) {
 function roll(name, child, amount) {
   turnBone(name, new THREE.Quaternion().setFromAxisAngle(at(child).sub(at(name)).normalize(), amount));
 }
-const grip = s => at(`index_02_${s}`).add(at(`thumb_02_${s}`)).add(at(`middle_02_${s}`)).divideScalar(3).lerp(at(`middle_01_${s}`), .3);
-// close the fist around a bar: knuckles along `point`, thumb side along `thumb`
-function hold(s, sign, target, point, thumb, pole) {
-  let wrist = target.clone().addScaledVector(point.clone().normalize(), -.08);
+// Where the closed fist really holds a bar: measured on the mesh, not on the (still open) finger bones.
+let skin; hero.scene.traverse(n => { if (n.isSkinnedMesh && n.name === 'V5_Body') skin = n; });
+const fists = Object.fromEntries(['l', 'r'].map(s => {
+  const hand = hero.bones[`hand_${s}`], wrist = at(`hand_${s}`);
+  const axis = at(`index_01_${s}`).sub(at(`pinky_01_${s}`)).normalize(), knuckle = at(`middle_01_${s}`).sub(wrist);
+  knuckle.addScaledVector(axis, -knuckle.dot(axis)).normalize();
+  const side = axis.clone().cross(knuckle).normalize();
+  const mine = new Set(skin.skeleton.bones.map((b, i) => [b.name, i]).filter(([n]) => n.endsWith(`_${s}`) && /^(hand|thumb|index|middle|ring|pinky)/.test(n)).map(([, i]) => i));
+  const { skinIndex, skinWeight, position } = skin.geometry.attributes, points = [];
+  for (let i = 0; i < position.count; i++) {
+    let w = 0; for (let k = 0; k < 4; k++) if (mine.has(skinIndex.getComponent(i, k))) w += skinWeight.getComponent(i, k);
+    if (w < .5) continue;
+    const p = skin.localToWorld(skin.getVertexPosition(i, V())).sub(wrist);
+    points.push([p.dot(knuckle), p.dot(side), p.dot(axis)]);
+  }
+  const span = [at(`pinky_01_${s}`).sub(wrist).dot(axis), at(`index_01_${s}`).sub(wrist).dot(axis)];
+  const slice = points.filter(p => p[2] > span[0] - .005 && p[2] < span[1] + .005);
+  // the hole is the biggest empty circle that has hand surface all around it
+  let best = [0, 0, 0];
+  for (let x = .02; x <= .13; x += .002) for (let y = -.07; y <= .07; y += .002) {
+    let near = 1, around = new Set();
+    for (const p of slice) { const d = Math.hypot(p[0] - x, p[1] - y); near = Math.min(near, d); if (d < .045) around.add(Math.floor((Math.atan2(p[1] - y, p[0] - x) + Math.PI) / (Math.PI / 4))); }
+    if (around.size >= 7 && near > best[2]) best = [x, y, near];
+  }
+  const centre = knuckle.clone().multiplyScalar(best[0]).addScaledVector(side, best[1]).addScaledVector(axis, (span[0] + span[1]) / 2);
+  const inverse = hand.getWorldQuaternion(new THREE.Quaternion()).invert();
+  return [s, { radius: best[2], centre: centre.applyQuaternion(inverse), axis: axis.applyQuaternion(inverse), knuckle: knuckle.applyQuaternion(inverse) }];
+}));
+const frameOf = (axis, knuckle) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(axis, knuckle, axis.clone().cross(knuckle)));
+const holeAt = s => at(`hand_${s}`).add(fists[s].centre.clone().applyQuaternion(hero.bones[`hand_${s}`].getWorldQuaternion(new THREE.Quaternion())));
+// wrap the fist round a bar: `centre` on the bar, `along` its direction (thumb end)
+function hold(s, centre, along, pole) {
+  const f = fists[s], bar = along.clone().normalize(), hand = hero.bones[`hand_${s}`];
+  let forward = centre.clone().sub(at(`upperarm_${s}`)), want;
   for (let i = 0; i < 4; i++) {
     for (const n of [`upperarm_${s}`, `lowerarm_${s}`, `hand_${s}`]) hero.bones[n].quaternion.copy(bind[n]);
     hero.scene.updateMatrixWorld(true);
+    const knuckle = forward.clone().addScaledVector(bar, -forward.dot(bar)).normalize();
+    want = frameOf(bar, knuckle).multiply(frameOf(f.axis, f.knuckle).invert());
+    const wrist = centre.clone().sub(f.centre.clone().applyQuaternion(want));
     reach(`upperarm_${s}`, `lowerarm_${s}`, `hand_${s}`, wrist, pole);
-    aim(`hand_${s}`, `middle_01_${s}`, point);
-    const axis = at(`middle_01_${s}`).sub(at(`hand_${s}`)).normalize();
-    const now = at(`index_01_${s}`).sub(at(`pinky_01_${s}`)), want = thumb.clone();
-    now.addScaledVector(axis, -now.dot(axis)).normalize(); want.addScaledVector(axis, -want.dot(axis)).normalize();
-    const twist = Math.atan2(axis.dot(now.clone().cross(want)), now.dot(want));
-    // the forearm takes most of the turn so the wrist does not wring
-    roll(`lowerarm_${s}`, `hand_${s}`, twist * .8);
-    roll(`hand_${s}`, `middle_01_${s}`, twist * .2);
-    wrist.add(target.clone().sub(grip(s)));
+    forward = at(`hand_${s}`).sub(at(`lowerarm_${s}`));
   }
+  // the forearm takes most of the turn so the wrist does not wring
+  const axis = at(`hand_${s}`).sub(at(`lowerarm_${s}`)).normalize();
+  const delta = want.clone().multiply(hand.getWorldQuaternion(new THREE.Quaternion()).invert());
+  const twist = 2 * Math.atan2(V(delta.x, delta.y, delta.z).dot(axis), delta.w);
+  roll(`lowerarm_${s}`, `hand_${s}`, Math.atan2(Math.sin(twist), Math.cos(twist)) * .85);
+  turnBone(`hand_${s}`, want.multiply(hand.getWorldQuaternion(new THREE.Quaternion()).invert()));
 }
 // free arm, `t` from -1 (back) to 1 (forward), palm toward the body
 function swing(s, sign, t) {
@@ -119,6 +150,17 @@ function step(s, sole, pitch) {
 }
 
 // --- bike
+const bars = (() => {
+  bike.updateMatrixWorld(true);
+  const tube = [];
+  for (const part of parts(bike, 'Multi_position_cycle_grip')) part.traverse(n => {
+    if (!n.isMesh) return;
+    const p = n.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) tube.push(V().fromBufferAttribute(p, i).applyMatrix4(n.matrixWorld));
+  });
+  const slice = (sign, y) => { const list = tube.filter(v => v.x * sign > .18 && v.z < .52 && Math.abs(v.y - y) < .012); return list.reduce((t, v) => t.add(v), V()).divideScalar(list.length); };
+  return Object.fromEntries([['l', 1], ['r', -1]].map(([s, sign]) => [s, { centre: slice(sign, 1.255), along: slice(sign, 1.29).sub(slice(sign, 1.22)).normalize() }]));
+})();
 const crank = parts(bike, 'Crank_axle')[0], pedals = parts(bike, 'Pedal_bearing');
 function cycle(turns) {
   const angle = turns * TAU;
@@ -130,8 +172,7 @@ function cycle(turns) {
     const pedal = pedals.map(p => p.getWorldPosition(V())).find(p => p.x * sign > 0);
     step(s, pedal.clone().add(V(-sign * .03, .016, 0)), .06 + .2 * Math.cos(Math.atan2(pedal.z + .23, pedal.y - .34) - 2.4));
   }
-  for (const [s, sign] of [['l', 1], ['r', -1]])
-    hold(s, sign, V(sign * .234, 1.235, .437), V(-sign * .1, -.35, 1), V(0, 1, .35), V(sign * .5, -1, -.2));
+  for (const [s, sign] of [['l', 1], ['r', -1]]) hold(s, bars[s].centre, bars[s].along, V(sign * .45, -1, -.2));
 }
 // --- stair climber: seven treads on a closed chain (same path as the reel machine)
 const track = [[.52, .267], [.245, .463], [-.03, .659], [-.305, .855], [-.57, 1.045], [-.53, .76], [.29, .18]];
@@ -194,7 +235,7 @@ window.sheet = (name, views = ['side', 'quarter']) => {
   out.style.cssText = 'position:fixed;left:0;top:0;width:100vw;z-index:9;background:#fff';
   document.body.appendChild(out);
 };
-window.debug = { hero, at, grip, cycle, climb, pedals, treads };
+window.debug = { hero, at, holeAt, fists, bars, cycle, climb, pedals, treads };
 window.zoom = (name, phases, center, size, v = 'side') => {
   playing = false; renderer.setAnimationLoop(null); choose(name); view = v;
   const m = modes[name], keep = [m.center, m.size]; m.center = V(...center); m.size = size;
