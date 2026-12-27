@@ -601,9 +601,11 @@ class MainActivity : ComponentActivity() {
     private val workoutLogStore by lazy { WorkoutLogStore(applicationContext) }
 
     private fun workoutRecords(): List<WorkoutRecord> =
-        workoutLogStore.load().sortedByDescending { it.epochDay }.map {
+        (workoutLogStore.load().map {
             WorkoutRecord(LocalDate.ofEpochDay(it.epochDay).toString(), it.title, it.minutes, it.sets, it.volumeKg, it.sessionId, it.volumeKnown)
-        }
+        } + CardioHistory(this).load().map {
+            WorkoutRecord(it.day.toString(), it.title(this), (it.elapsedMs / 60000).toInt(), 0, 0.0, it.id, false, it)
+        }).sortedByDescending { it.date }
 
     private fun showHome() {
         stopTicker()
@@ -898,7 +900,10 @@ class MainActivity : ComponentActivity() {
             openResult = { showWorkoutResult(lastWorkoutResult) },
             openRecord = { record -> openRecordResult(record) },
             monthChanged = { recordMonth = it },
-            recordMenu = { record -> sheetCoordinator.showRecordMenu(record) { showRecords() } },
+            recordMenu = { record ->
+                if (record.cardio != null) openRecordResult(record)
+                else sheetCoordinator.showRecordMenu(record) { showRecords() }
+            },
             deleteRecords = { list, all -> confirmDeleteRecords(list, all) { showRecords() } },
         )
         val title = lastWorkoutResult?.title
@@ -917,6 +922,18 @@ class MainActivity : ComponentActivity() {
         WorkoutRecordCoordinator.resultFromEvidence(this, saved)
 
     private fun openRecordResult(record: WorkoutRecord) {
+        record.cardio?.let { row ->
+            showPopup { dismiss ->
+                dev.kyungmin.watchcoach.phone.ui.ConfirmDialog(
+                    title = record.title,
+                    message = row.summary(this) + "\n" + getString(R.string.cardio_estimate),
+                    negative = getString(R.string.action_cancel),
+                    positive = getString(R.string.action_delete),
+                    dismiss = dismiss,
+                ) { deleteConfirmedRecords(listOf(record), single = true, deleteRaw = false) { showRecords() } }
+            }
+            return
+        }
         val result = runCatching { loadRecordResult(record) }.getOrNull()
         if (result == null) {
             Toast.makeText(this, getString(R.string.record_detail_missing), Toast.LENGTH_SHORT).show()
@@ -992,8 +1009,17 @@ class MainActivity : ComponentActivity() {
     private fun deleteRecordsNow(records: List<WorkoutRecord>, activeSessionId: String?): RecordDeletion =
         deleteRecordsNow(records, activeSessionId, deleteRaw = false)
 
-    private fun deleteRecordsNow(records: List<WorkoutRecord>, activeSessionId: String?, deleteRaw: Boolean): RecordDeletion =
-        WorkoutRecordCoordinator.deleteRecordsNow(this, workoutLogStore, records, activeSessionId, deleteRaw)
+    private fun deleteRecordsNow(records: List<WorkoutRecord>, activeSessionId: String?, deleteRaw: Boolean): RecordDeletion {
+        val cardio = records.mapNotNull { it.cardio?.id }
+        val strength = records.filter { it.cardio == null }
+        val result = if (strength.isEmpty()) RecordDeletion(emptySet(), emptyMap(), 0)
+            else WorkoutRecordCoordinator.deleteRecordsNow(this, workoutLogStore, strength, activeSessionId, deleteRaw)
+        if (cardio.isEmpty()) return result
+        return runCatching { CardioHistory(this).delete(cardio) }.fold(
+            onSuccess = { result.copy(sessionIds = result.sessionIds + cardio) },
+            onFailure = { result.copy(failed = result.failed + cardio.size) },
+        )
+    }
 
     private fun deleteConfirmedRecords(records: List<WorkoutRecord>, single: Boolean, deleteRaw: Boolean, afterChange: () -> Unit) {
         val activeSessionId = activeWorkout?.sessionId

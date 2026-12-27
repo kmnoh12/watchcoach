@@ -46,6 +46,7 @@ class WorkoutProfileActivity : ComponentActivity() {
                     val profile = remember { loaded.getOrNull()?.profile ?: WorkoutProfile() }
                     WorkoutProfileEditor(profile, wearing.getOrNull(), ::leave, firstRun = firstRun, save = { value ->
                         val saved = store.saveDeviceProfile(value)
+                        WatchOverviewPublisher.publish(applicationContext)
                         if (firstRun) StarterRoutines.finishProfileStep(applicationContext, saved.profile)
                         finish()
                     })

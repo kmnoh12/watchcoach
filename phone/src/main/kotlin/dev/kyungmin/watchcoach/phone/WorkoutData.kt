@@ -124,6 +124,7 @@ data class WorkoutRecord(
     /** The finished session behind this row; null on logs written before sessions were stored. */
     val sessionId: String? = null,
     val volumeKnown: Boolean = true,
+    val cardio: dev.kyungmin.watchcoach.core.CardioRecord? = null,
 )
 
 object WorkoutData {

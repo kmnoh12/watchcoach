@@ -4,6 +4,7 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="workout-vitals.xml" />
+        <exclude domain="sharedpref" path="cardio-pulse.xml" />
         <exclude domain="file" path="workout-heart-rate" />
         <exclude domain="file" path="device-profile" />
         <exclude domain="file" path="captures" />

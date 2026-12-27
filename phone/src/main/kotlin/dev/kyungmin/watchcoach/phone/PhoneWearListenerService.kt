@@ -648,6 +648,19 @@ class PhoneWearListenerService : WearableListenerService() {
     private fun handlePayload(path: String, payload: String, sourceNodeId: String?) {
         val receivedNs = android.os.SystemClock.elapsedRealtimeNanos()
         when (path) {
+            dev.kyungmin.watchcoach.core.CardioRecord.PATH -> {
+                val row = dev.kyungmin.watchcoach.core.CardioRecord.decode(payload)
+                val inserted = CardioHistory(this).receive(row)
+                if (sourceNodeId != null) {
+                    Wearable.getMessageClient(this).sendMessage(sourceNodeId,
+                        dev.kyungmin.watchcoach.core.CardioRecord.ACK, row.id.toByteArray())
+                }
+                if (inserted) {
+                    sendBroadcast(Intent(PhoneWorkoutService.ACTION_SESSION_CHANGED).setPackage(packageName)
+                        .putExtra("recordsRecovered", true))
+                    WatchOverviewPublisher.publish(this)
+                }
+            }
             WearSync.PATH_WORKOUT_CONTROL -> WatchWorkoutController(this) { outPath, value ->
                 PhoneWorkoutService.send(this, outPath, value)
             }.receive(payload, System.currentTimeMillis()).onSuccess { result ->
@@ -723,6 +736,7 @@ class PhoneWearListenerService : WearableListenerService() {
                 sendWallClock(payload, sourceNodeId)
             }
             WearSync.PATH_WATCH_UI_READY -> {
+                WatchOverviewPublisher.publish(this)
                 recoverCachedAssets()
                 prefs.edit().putLong("watchUiReadyAt", System.currentTimeMillis()).apply()
                 val watchSession = WearSync.parse(payload).getOrNull(1).orEmpty()

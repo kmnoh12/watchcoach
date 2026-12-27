@@ -35,11 +35,14 @@ internal object WatchOverviewPublisher {
         val monday = today.minusDays((today.dayOfWeek.value - 1).toLong())
         // Match the phone home screen, including legacy records without a session ID.
         val count = WorkoutLogStore(context).load().count { it.epochDay in monday.toEpochDay()..monday.plusDays(6).toEpochDay() }
+        val cardio = CardioHistory(context).load()
         val recent = FinishedWorkoutStore(context).allEvidence()
             .filter { sessionId.matches(it.snapshot.sessionId) && it.finishedAtMs in 1..nowMs }
             .maxByOrNull { it.finishedAtMs }
         return JSONObject().put("schemaVersion", 1).put("generatedAtMs", nowMs)
-            .put("weekStartDate", monday.toString()).put("weekWorkoutCount", count.coerceAtMost(10_000))
+            .put("weightKg", UserProfileStore(context).deviceProfile()?.profile?.weightKg)
+            .put("weekStartDate", monday.toString())
+            .put("weekWorkoutCount", (count + cardio.count { it.day in monday..monday.plusDays(6) }).coerceAtMost(10_000))
             .put("recent", recent?.let {
                 JSONObject().put("sessionId", it.snapshot.sessionId)
                     .put("routineName", it.title.trim().take(120).ifBlank { "운동" })
