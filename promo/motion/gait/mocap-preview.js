@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { setupInclineTreadmill, applyTreadmillGeometry } from '../../sim/src/treadmill.js';
 import { motion as gait, advance, retarget } from './mocap.js';
-import { applyPose, player, treadmill } from './models.js';
+import { player, rest, treadmill } from './models.js';
 
 const byId = id => document.getElementById(id);
 const canvas = byId('view');
@@ -24,6 +24,7 @@ floor.receiveShadow = true;
 scene.add(floor);
 
 const [hero, model] = await Promise.all([player(), treadmill()]);
+hero.bind = rest(hero);
 scene.add(model);
 const machine = setupInclineTreadmill(model, new Set());
 const belt = model.getObjectByProperty('name', 'Running_belt');
@@ -46,7 +47,6 @@ export function frame(pose, distance) {
   machine.currentInclineDeg = THREE.MathUtils.radToDeg(pose.slope);
   applyTreadmillGeometry(machine);
   machine.beltTex.offset.y = (distance * .65) % 1;
-  applyPose(hero, pose);
   retarget(hero, pose);
   const center = 1 + .46 * Math.sin(pose.slope);
   const height = 2.25 + .89 * Math.sin(pose.slope);
@@ -142,4 +142,26 @@ window.sheet = rows => {
   out.style.cssText = 'position:fixed;left:0;top:0;width:100vw;z-index:9;background:#fff';
   document.body.appendChild(out);
   return [out.width, out.height];
+};
+
+// source frames above, the character at the same eight phases below
+window.compare = async (name, speed, grade = 0) => {
+  paused = true;
+  const src = new Image(); src.src = `./${name}-src.png?${Date.now()}`; await src.decode();
+  document.getElementById('cmp')?.remove();
+  const out = document.createElement('canvas'); out.id = 'cmp';
+  const w = src.width / 8; out.width = src.width; out.height = src.height * 2;
+  const g = out.getContext('2d'); g.drawImage(src, 0, 0);
+  const sw = canvas.width, sh = canvas.height;
+  const measured = [];
+  for (let i = 0; i < 8; i++) {
+    const pose = gait(speed, grade, i / 8); frame(pose, 0);
+    g.drawImage(canvas, sw * .22, 0, sw * .46, sh, i * w, src.height, w, src.height);
+    measured.push(['r', 'l'].map(side => ['upperarm', 'lowerarm', 'hand'].map(n => {
+      const p = hero.bones[`${n}_${side}`].getWorldPosition(new THREE.Vector3()); hero.scene.worldToLocal(p); return p; }))
+      .map(([s, e, h]) => [Math.atan2(e.z - s.z, s.y - e.y), Math.atan2(h.z - e.z, e.y - h.y), h.x - s.x].map((v, k) => k < 2 ? Math.round(v * 180 / Math.PI) : +v.toFixed(2))));
+  }
+  out.style.cssText = 'position:fixed;left:0;top:0;width:100vw;z-index:9;background:#fff';
+  document.body.appendChild(out);
+  return JSON.stringify(measured);
 };

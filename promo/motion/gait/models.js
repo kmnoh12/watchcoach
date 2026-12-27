@@ -30,13 +30,13 @@ export async function treadmill() {
 
 export async function player() {
   const response = await fetch(new URL('player_v5.glb', assets));
-  const { scene } = await loader.parseAsync(await response.arrayBuffer(), '');
+  const { scene, animations } = await loader.parseAsync(await response.arrayBuffer(), '');
   const bones = {};
   scene.traverse(node => {
     if (node.isBone) bones[node.name] = node;
     if (node.isSkinnedMesh) node.frustumCulled = false;
   });
-  return { scene, bones };
+  return { scene, bones, animations };
 }
 
 export function applyPose(player, pose) {
@@ -46,3 +46,5 @@ export function applyPose(player, pose) {
   }
   player.scene.updateMatrixWorld(true);
 }
+
+export const rest = hero => Object.fromEntries(Object.entries(hero.bones).map(([n, b]) => [n, b.quaternion.clone()]));
