@@ -24,19 +24,34 @@ class CardioStoreTest {
         assertEquals(done, CardioSession.decode(done.encode()))
     }
 
+    @Test fun duplicateCommandsCannotUndoWatchPauseOrRestartFinishedWorkout() {
+        val start = CardioCommand(java.util.UUID.randomUUID().toString(), 100, CardioSettings(CardioMachine.STAIRS))
+        val current = CardioSession(start.settings, 70.0, start.startedMs, 1000, start.id, revision = start.revision)
+        val paused = current.pause(4000).copy(watchSequence = 1)
+        assertEquals(paused, paused.apply(start, 5000))
+        val resumed = paused.apply(start.copy(revision = 2), 6000)
+        assertEquals(0L, resumed.watchSequence)
+        assertEquals(4000L, resumed.elapsed(7000))
+        val finished = resumed.apply(start.copy(phase = CardioPhase.FINISHED, revision = 3), 8000)
+        assertTrue(finished.editing)
+        assertEquals(finished, finished.apply(start.copy(revision = 4), 9000))
+        assertEquals(finished, CardioSession.decode(finished.encode()))
+    }
+
     @Test fun offlineQueueSurvivesUntilMatchingAck() {
         val context = RuntimeEnvironment.getApplication()
         val store = CardioStore(context)
         val values = CardioSettings(CardioMachine.BIKE)
-        assertTrue(store.start(values))
-        assertFalse(store.start(values))
+        val command = CardioCommand(java.util.UUID.randomUUID().toString(), 100, values)
+        assertTrue(store.start(command))
+        assertFalse(store.start(command))
         assertTrue(store.persist(store.current()!!.finish(60000)))
         val edited = values.copy(watts = 120)
         assertTrue(store.save(edited))
         assertFalse(store.save(edited))
         val restarted = CardioStore(context)
         assertNull(restarted.current())
-        assertEquals(edited, restarted.previous(values.machine))
+        assertFalse(restarted.start(command))
         val row = restarted.pending().single()
         assertEquals(edited, row.settings)
         assertNull(row.steps)

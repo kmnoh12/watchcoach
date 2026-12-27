@@ -97,6 +97,10 @@ class WearScreenSurveyTest(private val variant: String, private val dp: Int, pri
     }
 
     @Test fun cardio() {
+        assumeTrue(System.getenv("SCREEN_SURVEY") != null)
+        assumeTrue(System.getenv("SCREEN_SURVEY_ONLY")?.let { Regex(it).containsMatchIn(variant) } ?: true)
+        RuntimeEnvironment.setQualifiers("ko-rKR-w${dp}dp-h${dp}dp-round-xhdpi")
+        RuntimeEnvironment.setFontScale(font)
         val context = WatchLanguage.wrap(app)
         val editor = EditPageView(context)
         val board = CardioBoard(context)
@@ -111,12 +115,12 @@ class WearScreenSurveyTest(private val variant: String, private val dp: Int, pri
             showDivider = false
         }
         shot(home, "cardio_home")
-        shot(CardioMenu(context) {}.apply { clock.text = "14:00" }, "cardio_menu")
+        val (controller, root) = launch()
+        shot(root, "watch_home")
+        controller.pause().stop().destroy()
         for (machine in dev.kyungmin.watchcoach.core.CardioMachine.entries) {
             val settings = dev.kyungmin.watchcoach.core.CardioSettings(machine, speedTenths = 45,
                 gradeHalves = 30, watts = if (machine.name == "BIKE") 120 else 0)
-            editor.cardio("14:00", settings)
-            shot(editor, "cardio_setup_" + machine.name)
             val session = CardioSession(settings, 70.0, 100, 0, steps = if (machine.name == "BIKE") null else 1240)
             board.bind("14:00", session, 754000, 128)
             shot(board, "cardio_active_" + machine.name)

@@ -218,6 +218,7 @@ class PhoneWorkoutService : Service() {
 
     private fun hasActiveRuntime(): Boolean {
         if (taskRemoved || WorkoutTermination(this).pending()) return false
+        if (PhoneCardio(this).current() != null) return true
         if (CalibrationCaptureStore(this).active().getOrElse { return true } != null) return true
         val snapshot = sessionStore.loadActive().getOrElse { return true } ?: return false
         LocalExitDiagnostics.workoutPhase(snapshot.phase.name)
@@ -326,8 +327,12 @@ class PhoneWorkoutService : Service() {
         private const val IDLE_DELIVERY_GRACE_MS = 30_000L
 
         fun retryPending(context: android.content.Context) {
-            if ((PhoneCommandOutbox(context).pendingForDelivery() == null && PatternTransferOutbox(context).pending().getOrElse { emptyList() }.isEmpty()) ||
-                SessionStore(context).loadActive().getOrNull() != null) return
+            val cardioPending = PhoneCardio(context).pending().isNotEmpty()
+            if (!cardioPending) {
+                if (SessionStore(context).loadActive().getOrNull() != null) return
+                if (PhoneCommandOutbox(context).pendingForDelivery() == null &&
+                    PatternTransferOutbox(context).pending().getOrElse { emptyList() }.isEmpty()) return
+            }
             runCatching {
                 androidx.core.content.ContextCompat.startForegroundService(context,
                     Intent(context, PhoneWorkoutService::class.java).putExtra(EXTRA_ACTION, ACTION_RETRY))

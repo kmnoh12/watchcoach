@@ -119,6 +119,7 @@
     <string name="cardio_estimate">Geschätzte Kalorien</string>
     <string name="cardio_flights">%1$s Stufen</string>
     <string name="cardio_grade">Steigung</string>
+    <string name="cardio_grade_value">%1$s %%</string>
     <string name="cardio_home">Cardio</string>
     <string name="cardio_incline">Steigungslaufband</string>
     <string name="cardio_intensity">Stufe</string>
@@ -126,6 +127,7 @@
     <string name="cardio_rate">%1$d Stufen/min</string>
     <string name="cardio_save">Speichern</string>
     <string name="cardio_speed">Tempo</string>
+    <string name="cardio_speed_value">%1$s km/h</string>
     <string name="cardio_stairs">Treppensteiger</string>
     <string name="cardio_start">Start</string>
     <string name="cardio_steps">%1$s Schritte</string>

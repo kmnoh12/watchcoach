@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -374,23 +375,39 @@ private fun ExerciseRow(
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
-    Row(
-        modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.45f)
+    val context = LocalContext.current
+    ExerciseChoiceRow(
+        name = dev.kyungmin.watchcoach.phone.DisplayLabels.exerciseName(context, exercise),
+        modifier = modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.45f)
             .then(if (onLongClick != null) Modifier.tapCombinedClickable(
                 enabled = enabled, onClick = onClick, onLongClick = onLongClick,
-            ) else Modifier.pressable(enabled = enabled, onClick = onClick))
-            .padding(vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            ) else Modifier.pressable(enabled = enabled, onClick = onClick)),
+        leading = {
+            AndroidView(factory = { thumbnail(exercise) }, modifier = Modifier.size(thumbSize.dp))
+            Spacer(Modifier.width(10.dp))
+        },
     ) {
-        AndroidView(factory = { thumbnail(exercise) }, modifier = Modifier.size(thumbSize.dp))
-        Spacer(Modifier.width(10.dp))
-        val context = LocalContext.current
+        Spacer(Modifier.height(2.dp))
+        Text("${dev.kyungmin.watchcoach.phone.DisplayLabels.muscleLine(context, exercise.muscles)} · ${dev.kyungmin.watchcoach.phone.DisplayLabels.equipment(context, exercise.equipment)}", color = KColors.Muted, fontSize = 12.sp)
+        status?.let { Text(it, color = if (enabled) KColors.Accent else KColors.Muted, fontSize = 12.sp) }
+    }
+}
+
+@Composable
+internal fun ExerciseChoiceRow(
+    name: String,
+    modifier: Modifier,
+    leading: @Composable () -> Unit = {},
+    trailing: @Composable () -> Unit = {},
+    detail: @Composable () -> Unit = {},
+) {
+    Row(modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        leading()
         Column(Modifier.weight(1f)) {
-            Text(dev.kyungmin.watchcoach.phone.DisplayLabels.exerciseName(context, exercise), color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-            Spacer(Modifier.height(2.dp))
-            Text("${dev.kyungmin.watchcoach.phone.DisplayLabels.muscleLine(context, exercise.muscles)} · ${dev.kyungmin.watchcoach.phone.DisplayLabels.equipment(context, exercise.equipment)}", color = KColors.Muted, fontSize = 12.sp)
-            status?.let { Text(it, color = if (enabled) KColors.Accent else KColors.Muted, fontSize = 12.sp) }
+            Text(name, color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            detail()
         }
+        trailing()
     }
 }
 

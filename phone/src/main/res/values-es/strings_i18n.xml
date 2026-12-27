@@ -119,6 +119,7 @@
     <string name="cardio_estimate">Calorías estimadas</string>
     <string name="cardio_flights">%1$s escalones</string>
     <string name="cardio_grade">Pendiente</string>
+    <string name="cardio_grade_value">%1$s%%</string>
     <string name="cardio_home">Cardio</string>
     <string name="cardio_incline">Cinta inclinada</string>
     <string name="cardio_intensity">Nivel</string>
@@ -126,6 +127,7 @@
     <string name="cardio_rate">%1$d escalones/min</string>
     <string name="cardio_save">Guardar</string>
     <string name="cardio_speed">Velocidad</string>
+    <string name="cardio_speed_value">%1$s km/h</string>
     <string name="cardio_stairs">Escaladora</string>
     <string name="cardio_start">Iniciar</string>
     <string name="cardio_steps">%1$s pasos</string>

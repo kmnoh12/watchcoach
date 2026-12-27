@@ -21,6 +21,8 @@ internal data class CardioSession(
     val pulseCount: Int = 0,
     val editing: Boolean = false,
     val boot: Int = 0,
+    val revision: Long = 0,
+    val watchSequence: Long = 0,
 ) {
     fun elapsed(now: Long) = elapsedMs + (runningSince?.let { (now - it).coerceAtLeast(0) } ?: 0)
     val average get() = if (pulseCount == 0) null else (pulseSum.toDouble() / pulseCount).roundToInt()
@@ -30,6 +32,16 @@ internal data class CardioSession(
     fun pause(now: Long) = copy(elapsedMs = elapsed(now), runningSince = null)
     fun resume(now: Long) = if (editing || runningSince != null) this else copy(runningSince = now)
     fun finish(now: Long) = pause(now).copy(editing = true)
+    fun apply(command: CardioCommand, now: Long): CardioSession {
+        if (editing || command.id != id || command.revision <= revision) return this
+        val next = when (command.phase) {
+            CardioPhase.RUNNING -> resume(now)
+            CardioPhase.PAUSED -> pause(now)
+            CardioPhase.FINISHED -> finish(now)
+        }
+        return next.copy(revision = command.revision, watchSequence = 0)
+    }
+
     fun sample(step: Boolean, bpm: Int?) = if (runningSince == null) this else copy(
         steps = if (step) (steps ?: 0) + 1 else steps,
         pulseSum = pulseSum + (bpm ?: 0),
@@ -38,7 +50,8 @@ internal data class CardioSession(
 
     fun encode() = JSONObject().put("record", record(runningSince ?: 0).encode())
         .put("since", runningSince ?: -1).put("kg", weightKg).put("sum", pulseSum)
-        .put("count", pulseCount).put("editing", editing).put("boot", boot).toString()
+        .put("count", pulseCount).put("editing", editing).put("boot", boot)
+        .put("revision", revision).put("sequence", watchSequence).toString()
 
     companion object {
         fun decode(raw: String): CardioSession {
@@ -46,7 +59,8 @@ internal data class CardioSession(
             val row = CardioRecord.decode(json.getString("record"))
             return CardioSession(row.settings, json.getDouble("kg"), row.startedMs,
                 json.getLong("since").takeIf { it >= 0 }, row.id, row.elapsedMs, row.steps,
-                json.getLong("sum"), json.getInt("count"), json.getBoolean("editing"), json.getInt("boot"))
+                json.getLong("sum"), json.getInt("count"), json.getBoolean("editing"), json.getInt("boot"),
+                json.optLong("revision"), json.optLong("sequence"))
         }
     }
 }
@@ -61,14 +75,38 @@ internal class CardioStore(private val context: Context) {
         else session.copy(runningSince = null, boot = boot())
     }
 
-    fun previous(machine: CardioMachine) = prefs.getString(machine.name, null)?.let(CardioSettings::decode)
-        ?: CardioSettings(machine)
-
-    fun start(settings: CardioSettings): Boolean = synchronized(lock) {
-        if (current() != null) return@synchronized false
+    fun start(command: CardioCommand): Boolean = synchronized(lock) {
+        if (current() != null || prefs.contains("closed:" + command.id)) return@synchronized false
+        if (command.phase == CardioPhase.FINISHED) {
+            prefs.edit().putBoolean("closed:" + command.id, true).commit()
+            return@synchronized false
+        }
         val weight = WatchHomeStore(context).overview()?.optDouble("weightKg")?.takeIf { it in 1.0..300.0 } ?: 70.0
-        val session = CardioSession(settings, weight, System.currentTimeMillis(), SystemClock.elapsedRealtime(), boot = boot())
+        val running = SystemClock.elapsedRealtime().takeIf { command.phase == CardioPhase.RUNNING }
+        val session = CardioSession(command.settings, weight, command.startedMs, running, command.id,
+            elapsedMs = command.elapsedMs, boot = boot(), revision = command.revision)
         prefs.edit().putString("active", session.encode()).commit()
+    }
+
+    fun closed(id: String) = prefs.contains("closed:$id")
+
+    fun sendState(session: CardioSession) {
+        val phase = when {
+            session.editing -> CardioPhase.FINISHED
+            session.runningSince == null -> CardioPhase.PAUSED
+            else -> CardioPhase.RUNNING
+        }
+        val state = CardioCommand(session.id, session.startedMs, session.settings, phase,
+            session.elapsed(SystemClock.elapsedRealtime()), session.revision, session.watchSequence)
+        sendState(state)
+    }
+
+    fun sendState(state: CardioCommand) {
+        Wearable.getNodeClient(context).connectedNodes.addOnSuccessListener { nodes ->
+            nodes.forEach { node ->
+                Wearable.getMessageClient(context).sendMessage(node.id, CardioCommand.STATE, state.encode().toByteArray())
+            }
+        }
     }
 
     fun persist(session: CardioSession): Boolean = synchronized(lock) {
@@ -81,7 +119,7 @@ internal class CardioStore(private val context: Context) {
     fun save(settings: CardioSettings): Boolean = synchronized(lock) {
         val session = current()?.takeIf { it.editing && it.settings.machine == settings.machine } ?: return@synchronized false
         val row = session.copy(settings = settings).record(0)
-        prefs.edit().remove("active").putString(settings.machine.name, settings.encode())
+        prefs.edit().remove("active").putBoolean("closed:" + row.id, true)
             .putString("queue:" + row.id, row.encode()).commit()
     }
 

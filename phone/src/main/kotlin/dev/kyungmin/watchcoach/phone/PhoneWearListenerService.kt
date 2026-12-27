@@ -133,6 +133,10 @@ class PhoneWearListenerService : WearableListenerService() {
         super.onPeerConnected(peer)
         dev.kyungmin.watchcoach.updates.OtaCoordinator.get(this).recover()
         WatchOverviewPublisher.publish(this)
+        PhoneCardio(this).pending().forEach { command ->
+            Wearable.getMessageClient(this).sendMessage(peer.id,
+                dev.kyungmin.watchcoach.core.CardioCommand.CONTROL, command.encode().toByteArray())
+        }
     }
 
     /** Identical retransmissions need not produce another change event; also inspect the cache on restart. */
@@ -648,9 +652,17 @@ class PhoneWearListenerService : WearableListenerService() {
     private fun handlePayload(path: String, payload: String, sourceNodeId: String?) {
         val receivedNs = android.os.SystemClock.elapsedRealtimeNanos()
         when (path) {
+            dev.kyungmin.watchcoach.core.CardioCommand.STATE -> {
+                val state = dev.kyungmin.watchcoach.core.CardioCommand.decode(payload)
+                PhoneCardio(this).receive(state)
+                if (state.phase == dev.kyungmin.watchcoach.core.CardioPhase.FINISHED) {
+                    PhoneWorkoutService.publishSessionChanged(this)
+                }
+            }
             dev.kyungmin.watchcoach.core.CardioRecord.PATH -> {
                 val row = dev.kyungmin.watchcoach.core.CardioRecord.decode(payload)
                 val inserted = CardioHistory(this).receive(row)
+                PhoneCardio(this).delivered(row.id)
                 if (sourceNodeId != null) {
                     Wearable.getMessageClient(this).sendMessage(sourceNodeId,
                         dev.kyungmin.watchcoach.core.CardioRecord.ACK, row.id.toByteArray())

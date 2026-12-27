@@ -6828,6 +6828,16 @@
       "context": "Age field on the first-launch profile step",
       "maxChars": 20
     },
+    "cardio_speed_value": {
+      "text": "%1$s km/h",
+      "scope": "phone",
+      "context": "Cardio setting with unit"
+    },
+    "cardio_grade_value": {
+      "text": "%1$s%%",
+      "scope": "phone",
+      "context": "Cardio setting with unit"
+    },
     "cardio_home": {
       "text": "유산소",
       "scope": "common",

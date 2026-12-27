@@ -34,6 +34,10 @@ import dev.kyungmin.watchcoach.phone.ui.ExerciseInfoUi
 import dev.kyungmin.watchcoach.phone.ui.ExerciseRecordScreen
 import dev.kyungmin.watchcoach.phone.ui.KColors
 import dev.kyungmin.watchcoach.phone.ui.KIcon
+import dev.kyungmin.watchcoach.phone.ui.CardioSetup
+import dev.kyungmin.watchcoach.phone.ui.CardioRunning
+import dev.kyungmin.watchcoach.core.CardioMachine
+import dev.kyungmin.watchcoach.core.CardioPhase
 import dev.kyungmin.watchcoach.phone.ui.LibraryActions
 import dev.kyungmin.watchcoach.phone.ui.FavoriteUi
 import dev.kyungmin.watchcoach.phone.ui.LibraryScreen
@@ -113,7 +117,7 @@ import java.time.YearMonth
 import kotlin.math.max
 
 class MainActivity : ComponentActivity() {
-    private enum class Screen { ROOT, ROUTINE, FREE, LIBRARY, EXERCISE_INFO, EXERCISE_RECORD, ACTIVE, REST }
+    private enum class Screen { CARDIO, ROOT, ROUTINE, FREE, LIBRARY, EXERCISE_INFO, EXERCISE_RECORD, ACTIVE, REST }
 
     private var visibleWorkoutResultSessionId: String? = null
     private var sensorExportSessionId: String? = null
@@ -584,6 +588,7 @@ class MainActivity : ComponentActivity() {
                 else if (activeWorkout != null) confirmStopWorkout()
                 else systemBack()
             }
+            Screen.CARDIO -> systemBack()
             Screen.ROUTINE, Screen.FREE -> showHome()
             Screen.LIBRARY -> returnFromLibrary?.invoke() ?: showHome()
             Screen.EXERCISE_INFO -> returnFromExerciseInfo?.invoke() ?: showHome()
@@ -608,7 +613,42 @@ class MainActivity : ComponentActivity() {
             WorkoutRecord(it.day.toString(), it.title(this), (it.elapsedMs / 60000).toInt(), 0, 0.0, it.id, false, it)
         }).sortedByDescending { it.date }
 
+    private val cardio by lazy { PhoneCardio(applicationContext) }
+
+    private fun showCardioSetup(machine: CardioMachine, back: () -> Unit) {
+        val initial = cardio.previous(machine)
+        returnFromLibrary = back
+        showStandalone(ComposeView(this).apply {
+            setContent {
+                CardioSetup(initial, back) { values ->
+                    if (activeWorkout == null && calibrationSessionId == null && cardio.start(values)) {
+                        PhoneWorkoutService.retryPending(this@MainActivity)
+                        showCardio()
+                    }
+                }
+            }
+        })
+    }
+
+    private fun showCardio() {
+        stopTicker()
+        currentScreen = Screen.CARDIO
+        showStandalone(ComposeView(this).apply {
+            setContent {
+                CardioRunning(cardio, homeWatch, ::refreshHomeWatch, control = { id, phase ->
+                    cardio.change(id, phase)
+                    PhoneWorkoutService.retryPending(this@MainActivity)
+                    if (phase == CardioPhase.FINISHED) {
+                        WatchOverviewPublisher.publish(this@MainActivity)
+                        showHome()
+                    }
+                }, closed = { if (currentScreen == Screen.CARDIO) showHome() })
+            }
+        })
+    }
+
     private fun showHome() {
+        if (activeWorkout == null && cardio.current() != null) return showCardio()
         stopTicker()
         if (activeWorkout == null) previewWorkout = null
         currentTab = RootTab.HOME
@@ -869,6 +909,13 @@ class MainActivity : ComponentActivity() {
                     catalog = WorkoutData.catalog,
                     actions = LibraryActions(
                         back = onReturn,
+                        cardio = if (place == PLACE_FREE_LIBRARY && activeWorkout == null && calibrationSessionId == null) {
+                            { machine ->
+                                showCardioSetup(machine) {
+                                    openLibrary(onSelect, onReturn, inWorkout, place, state, onRemove, visit)
+                                }
+                            }
+                        } else null,
                         custom = { sheetCoordinator.showCustomExerciseDialog(onSelect, onReturn) },
                         add = { picks.toggle(it); added = picks.added(); removable = picks.removable() },
                         info = { row ->
@@ -1334,6 +1381,7 @@ class MainActivity : ComponentActivity() {
         startSetIndex: Int = 0,
         onStarted: ((ActiveWorkout) -> Unit)? = null,
     ) {
+        if (cardio.current() != null) return showCardio()
         if (calibrationSessionId != null) {
             Toast.makeText(this, getString(R.string.workout_stop_calibration_first), Toast.LENGTH_LONG).show()
             return

@@ -89,6 +89,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.kyungmin.watchcoach.core.ExerciseTaxonomy
+import dev.kyungmin.watchcoach.core.CardioMachine
+import dev.kyungmin.watchcoach.phone.title
 import dev.kyungmin.watchcoach.phone.ExerciseDefinition
 import dev.kyungmin.watchcoach.phone.ExercisePreviews
 import dev.kyungmin.watchcoach.phone.LibraryGroups
@@ -100,6 +102,7 @@ class LibraryActions(
     val add: (ExerciseDefinition) -> Unit,
     /** Opens the info of a row: its exercises, with the names shown on the tiles. */
     val info: (List<Pair<String, ExerciseDefinition>>) -> Unit = {},
+    val cardio: ((CardioMachine) -> Unit)? = null,
 )
 
 /** The user's favourite ids and the tap that flips one. */
@@ -117,6 +120,7 @@ class LibraryState {
     internal fun list(body: String, equipment: String): LazyListState = lists.getOrPut("$body/$equipment/$mode/$query") { LazyListState() }
 
     internal companion object {
+        const val CARDIO = "cardio"
         const val MINE = "내 운동"
         const val ALL = "전체"
         const val RECENT = "최근"
@@ -147,7 +151,11 @@ fun LibraryScreen(
 ) {
     dev.kyungmin.watchcoach.phone.ExerciseSearch.load(androidx.compose.ui.platform.LocalContext.current)
     val searching = state.query.isNotBlank()
-    val bodyNames = remember { listOf(LibraryState.MINE) + ExerciseTaxonomy.bodyOrder }
+    val hasCardio = actions.cardio != null
+    val bodyNames = remember(hasCardio) {
+        val names = listOf(LibraryState.MINE) + ExerciseTaxonomy.bodyOrder
+        if (hasCardio) names + LibraryState.CARDIO else names
+    }
     val bodyPager = rememberPagerState(initialPage = bodyNames.indexOf(state.body)) { bodyNames.size }
     val scope = rememberCoroutineScope()
 
@@ -277,7 +285,8 @@ private fun LibraryBody(
             else -> catalog.filter { it.id in favorites.ids }
         }
     }
-    val count = flat?.size ?: catalog.count {
+    val cardio = body == LibraryState.CARDIO && !searching
+    val count = if (cardio) CardioMachine.entries.size else flat?.size ?: catalog.count {
         (equipment == LibraryState.ALL || it.equipment == equipment) && body in ExerciseTaxonomy.bodies(it.bodyCategory, it.pattern, it.id)
     }
 
@@ -286,6 +295,7 @@ private fun LibraryBody(
             Row(Modifier.weight(1f).padding(vertical = 4.dp)) {
                 val context = LocalContext.current
                 val bodyDisplay = if (body == LibraryState.MINE) stringResource(R.string.library_my_exercises)
+                    else if (cardio) stringResource(R.string.cardio_home)
                     else dev.kyungmin.watchcoach.phone.DisplayLabels.bodyPart(context, body)
                 Text(if (searching) stringResource(R.string.library_search_results) else bodyDisplay, color = KColors.White, fontSize = 26.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.alignByBaseline().semantics { heading() })
@@ -297,7 +307,19 @@ private fun LibraryBody(
                 InfoButton(stringResource(R.string.cd_exercise_info)) { actions.info(flat.map { dev.kyungmin.watchcoach.phone.DisplayLabels.exerciseName(context, it) to it }) }
             }
         }
-        if (mine) {
+        if (cardio) {
+            val context = LocalContext.current
+            LazyColumn(Modifier.fillMaxSize().padding(horizontal = ContentStart)) {
+                items(CardioMachine.entries) { machine ->
+                    ExerciseChoiceRow(
+                        name = machine.title(context),
+                        modifier = Modifier.pressable { actions.cardio?.invoke(machine) },
+                        trailing = { KIcon(KIcon.Forward, KColors.Muted, size = 20.dp) },
+                    )
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(KColors.Hairline))
+                }
+            }
+        } else if (mine) {
             val context = LocalContext.current
             val modes = listOfNotNull(LibraryState.RECENT, LibraryState.FREQUENT, LibraryState.FAVORITE,
                 LibraryState.CUSTOM.takeIf { catalog.any { it.id.startsWith("custom_") } })
@@ -493,7 +515,8 @@ private fun BodyRail(values: List<String>, position: Float, modifier: Modifier, 
                         KIcon(KIcon.Heart, lerp(KColors.Soft, KColors.Accent, strength), size = 20.dp, filled = on)
                         Spacer(Modifier.height(4.dp))
                         FitText(stringResource(R.string.library_my_exercises), color, 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                    } else FitText(dev.kyungmin.watchcoach.phone.DisplayLabels.bodyPart(context, body), color, // Long single words ("Unterarme") fit the rail one step smaller instead of breaking.
+                    } else FitText(if (body == LibraryState.CARDIO) stringResource(R.string.cardio_home)
+                        else dev.kyungmin.watchcoach.phone.DisplayLabels.bodyPart(context, body), color, // Long single words ("Unterarme") fit the rail one step smaller instead of breaking.
                         if (dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(context)) 15.sp else 13.sp,
                         fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,

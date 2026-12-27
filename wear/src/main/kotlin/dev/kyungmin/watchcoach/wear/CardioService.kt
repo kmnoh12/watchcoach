@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import dev.kyungmin.watchcoach.core.CardioMachine
+import dev.kyungmin.watchcoach.core.CardioCommand
 
 class CardioService : Service(), SensorEventListener {
     private val store by lazy { CardioStore(this) }
@@ -38,14 +39,21 @@ class CardioService : Service(), SensorEventListener {
             return START_NOT_STICKY
         }
         val now = SystemClock.elapsedRealtime()
-        session = when (intent?.action) {
-            PAUSE -> current.pause(now)
-            RESUME -> current.resume(now)
-            FINISH -> current.finish(now)
+        val command = intent?.getStringExtra("control")?.let(CardioCommand::decode)
+        session = when {
+            command != null -> current.apply(command, now)
+            intent?.action == PAUSE -> current.pause(now).copy(watchSequence = current.watchSequence + 1)
+            intent?.action == RESUME -> current.resume(now).copy(watchSequence = current.watchSequence + 1)
+            intent?.action == FINISH -> current.finish(now).copy(watchSequence = current.watchSequence + 1)
             else -> current
         }
+        if (intent?.action == REFRESH_SENSORS) unregister()
         if (session?.runningSince != null) register() else unregister()
-        persist()
+        if (!persist()) {
+            stopSelfResult(startId)
+            return START_NOT_STICKY
+        }
+        session?.takeIf { it.revision > 0 }?.let(store::sendState)
         if (session?.editing == true) {
             stopSelfResult(startId)
             return START_NOT_STICKY
@@ -125,12 +133,14 @@ class CardioService : Service(), SensorEventListener {
         }
     }
 
-    private fun persist() {
+    private fun persist(): Boolean {
         handler.removeCallbacks(checkpoint)
-        session?.let { store.persist(it) }
+        val snapshot = session ?: return false
+        if (!store.persist(snapshot)) return false
         lastSaved = SystemClock.elapsedRealtime()
         live = session
         sendBroadcast(Intent(STATE).setPackage(packageName))
+        return true
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
@@ -149,6 +159,7 @@ class CardioService : Service(), SensorEventListener {
         const val PAUSE = "pause"
         const val RESUME = "resume"
         const val FINISH = "finish"
+        const val REFRESH_SENSORS = "refresh_sensors"
         private var latestPulse = 0
         private var lastPulseAt = 0L
         internal var live: CardioSession? = null

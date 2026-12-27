@@ -19,28 +19,20 @@ class CardioActivity : Activity() {
     private val clock = DateTimeFormatter.ofPattern("HH:mm")
     private var settings: CardioSettings? = null
     private var editor: EditPageView? = null
-    private var menu: CardioMenu? = null
     private var board: CardioBoard? = null
-    private var strengthActive = false
     private var visible = false
+    private var requestedSteps = false
     private val state = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == WearWorkoutService.ACTION_STATE) {
-                strengthActive = !intent.getStringExtra("session").isNullOrBlank() ||
-                    listOf("running", "resting", "paused", "restPaused").any { intent.getBooleanExtra(it, false) }
-                if (strengthActive && store.current() == null) finish()
-            } else restore()
+            restore()
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        registerReceiver(state, IntentFilter(CardioService.STATE).apply {
-            addAction(WearWorkoutService.ACTION_STATE)
-        }, Context.RECEIVER_NOT_EXPORTED)
+        registerReceiver(state, IntentFilter(CardioService.STATE), Context.RECEIVER_NOT_EXPORTED)
         val draft = savedInstanceState?.getString("settings")?.let(CardioSettings::decode)
-        if (draft != null && store.current()?.runningSince == null) edit(draft)
-        else if (store.current() == null) showMenu()
+        if (draft != null && store.current()?.editing == true) edit(draft)
         else restore()
     }
 
@@ -53,7 +45,6 @@ class CardioActivity : Activity() {
         super.onResume()
         visible = true
         restore()
-        render()
     }
 
     override fun onPause() {
@@ -68,17 +59,8 @@ class CardioActivity : Activity() {
         super.onDestroy()
     }
 
-    private fun showMenu() {
-        settings = null
-        editor = null
-        menu = CardioMenu(this) { edit(store.previous(it)) }
-        setContentView(menu)
-        render()
-    }
-
     private fun edit(values: CardioSettings) {
         settings = values
-        menu = null
         board = null
         editor = EditPageView(this).apply {
             onDelta = { field, delta ->
@@ -93,29 +75,16 @@ class CardioActivity : Activity() {
 
     private fun submit() {
         val values = settings ?: return
-        if (store.current()?.editing == true) {
-            if (store.save(values)) {
-                store.retry()
-                finish()
-            }
-        } else if (!strengthActive) {
-            val prefs = getSharedPreferences("cardio", MODE_PRIVATE)
-            if (values.machine != CardioMachine.BIKE && !prefs.getBoolean("asked", false) &&
-                checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED) {
-                prefs.edit().putBoolean("asked", true).apply()
-                requestPermissions(arrayOf(Manifest.permission.ACTIVITY_RECOGNITION), 43)
-            } else start()
+        if (store.save(values)) {
+            store.retry()
+            finish()
         }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 43) start()
-    }
-
-    private fun start() {
-        val values = settings ?: return
-        if (!strengthActive && !isFinishing && store.start(values)) restore()
+        if (requestCode == 43 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED &&
+            store.current()?.runningSince != null) command(CardioService.REFRESH_SENSORS)
     }
 
     private fun command(action: String?) {
@@ -123,11 +92,18 @@ class CardioActivity : Activity() {
     }
 
     private fun restore() {
-        val session = store.current() ?: return
+        val session = store.current() ?: return finish()
         if (session.editing) {
             if (editor == null) edit(session.settings)
         } else {
             if (CardioService.live == null && visible) command(null)
+            val prefs = getSharedPreferences("cardio", MODE_PRIVATE)
+            if (visible && !requestedSteps && session.settings.machine != CardioMachine.BIKE && !prefs.getBoolean("asked", false) &&
+                checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED) {
+                requestedSteps = true
+                prefs.edit().putBoolean("asked", true).apply()
+                requestPermissions(arrayOf(Manifest.permission.ACTIVITY_RECOGNITION), 43)
+            }
             if (board == null) {
                 settings = null
                 editor = null
@@ -148,20 +124,14 @@ class CardioActivity : Activity() {
         handler.removeCallbacks(tick)
         if (!visible) return
         val time = LocalTime.now().format(clock)
-        menu?.clock?.text = time
         settings?.let { values ->
             val result = store.current()?.takeIf { it.editing }?.copy(settings = values)?.record(0)
-            editor?.cardio(time, values, result)
+            if (result != null) editor?.cardio(time, values, result)
         }
         board?.let {
             val session = CardioService.live ?: store.current() ?: return
             it.bind(time, session, SystemClock.elapsedRealtime(), CardioService.pulse())
         }
         handler.postDelayed(tick, 1000)
-    }
-
-    @Deprecated("Back returns from setup to the machine list")
-    override fun onBackPressed() {
-        if (settings != null && store.current() == null) showMenu() else super.onBackPressed()
     }
 }

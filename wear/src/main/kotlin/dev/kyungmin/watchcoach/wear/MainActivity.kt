@@ -146,7 +146,9 @@ class MainActivity : Activity() {
             uiBoundary("runtime receiver") {
                 if (intent.action == WatchLanguage.ACTION_LANGUAGE_CHANGED) { recreate(); return@uiBoundary }
                 if (intent.action == WearWorkoutService.ACTION_STATE) applyRuntimeState(intent)
-                else if (intent.action == WatchHomeStore.ACTION_OVERVIEW) updateUi()
+                else if (intent.action == CardioService.STATE && uiVisible && CardioStore(this@MainActivity).current() != null) {
+                    startActivity(Intent(this@MainActivity, CardioActivity::class.java))
+                } else if (intent.action == WatchHomeStore.ACTION_OVERVIEW) updateUi()
                 else if (intent.action == WearWorkoutService.ACTION_WORKOUT_CONTROL) {
                     updateUi()
                     val message = when (intent.getStringExtra("status")) {
@@ -196,6 +198,7 @@ class MainActivity : Activity() {
         setContentView(buildUi())
         startServiceSafely(Intent(this, WearCommandService::class.java))
         registerReceiver(runtimeStateReceiver, IntentFilter(WearWorkoutService.ACTION_STATE).apply {
+            addAction(CardioService.STATE)
             addAction(WearWorkoutService.ACTION_WORKOUT_CONTROL)
             addAction(WatchHomeStore.ACTION_OVERVIEW)
             addAction(WatchLanguage.ACTION_LANGUAGE_CHANGED)
@@ -367,7 +370,6 @@ class MainActivity : Activity() {
 
     private fun buildUi(): View {
         face = WatchWorkoutFace(this)
-        face.cardio.onClick = { if (sessionId.isBlank()) startActivity(Intent(this, CardioActivity::class.java)) }
         face.action.setOnClickListener { openFinishedWorkout() }
         face.restSkip.onClick = { if (face.setTiming && !timedSetControls()) Unit else if (runtimePhase in setOf(SIDE_PHASE, "OTHER_SIDE_WORKING")) sendSideDecision(dev.kyungmin.watchcoach.core.WatchWorkoutAction.FINISH_WATCH_SIDE_ONLY) else requestWorkoutControl() }
         face.restPause.onClick = { if (face.setTiming) completeTimedSet() else if (face.board == WatchBoard.MANUAL) finishCurrentSet() else toggleRestPause() }
@@ -922,7 +924,6 @@ class MainActivity : Activity() {
         face.primary(if (board != WatchBoard.NONE) 2 else if (active) 0 else 1)
         if (running && !resting) workedExerciseId = exerciseId
         face.homeLayout(!active && !complete)
-        if (sessionId.isNotBlank()) face.cardio.visibility = View.GONE
         face.value.maxLines = if (complete) 2 else 1
         face.showDivider = measuring && board == WatchBoard.NONE
         face.invalidate()

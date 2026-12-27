@@ -119,6 +119,7 @@
     <string name="cardio_estimate">칼로리 추정</string>
     <string name="cardio_flights">%1$s계단</string>
     <string name="cardio_grade">경사</string>
+    <string name="cardio_grade_value">%1$s%%</string>
     <string name="cardio_home">유산소</string>
     <string name="cardio_incline">인클라인 러닝머신</string>
     <string name="cardio_intensity">강도</string>
@@ -126,6 +127,7 @@
     <string name="cardio_rate">분당 %1$d계단</string>
     <string name="cardio_save">저장</string>
     <string name="cardio_speed">속도</string>
+    <string name="cardio_speed_value">%1$s km/h</string>
     <string name="cardio_stairs">천국의 계단</string>
     <string name="cardio_start">시작</string>
     <string name="cardio_steps">%1$s걸음</string>

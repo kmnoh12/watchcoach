@@ -396,7 +396,7 @@ private fun ExerciseRow(
 }
 
 @Composable
-private fun RoutineButton(
+internal fun RoutineButton(
     text: String,
     icon: KIcon,
     background: Color,

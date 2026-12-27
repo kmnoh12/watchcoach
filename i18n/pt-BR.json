@@ -4945,6 +4945,14 @@
    "text": "Idade",
    "srcHash": "9584bdb8"
   },
+  "cardio_speed_value": {
+   "text": "%1$s km/h",
+   "srcHash": "c3833786"
+  },
+  "cardio_grade_value": {
+   "text": "%1$s%%",
+   "srcHash": "b6bb55a3"
+  },
   "cardio_home": {
    "text": "Cardio",
    "srcHash": "c4315826"

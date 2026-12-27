@@ -119,6 +119,7 @@
     <string name="cardio_estimate">估算热量</string>
     <string name="cardio_flights">%1$s阶</string>
     <string name="cardio_grade">坡度</string>
+    <string name="cardio_grade_value">%1$s%%</string>
     <string name="cardio_home">有氧运动</string>
     <string name="cardio_incline">坡度跑步机</string>
     <string name="cardio_intensity">强度</string>
@@ -126,6 +127,7 @@
     <string name="cardio_rate">每分钟%1$d阶</string>
     <string name="cardio_save">保存</string>
     <string name="cardio_speed">速度</string>
+    <string name="cardio_speed_value">%1$s 公里/小时</string>
     <string name="cardio_stairs">登阶机</string>
     <string name="cardio_start">开始</string>
     <string name="cardio_steps">%1$s步</string>

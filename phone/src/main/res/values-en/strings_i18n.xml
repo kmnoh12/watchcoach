@@ -119,6 +119,7 @@
     <string name="cardio_estimate">Estimated calories</string>
     <string name="cardio_flights">%1$s stairs</string>
     <string name="cardio_grade">Grade</string>
+    <string name="cardio_grade_value">%1$s%%</string>
     <string name="cardio_home">Cardio</string>
     <string name="cardio_incline">Incline treadmill</string>
     <string name="cardio_intensity">Level</string>
@@ -126,6 +127,7 @@
     <string name="cardio_rate">%1$d stairs/min</string>
     <string name="cardio_save">Save</string>
     <string name="cardio_speed">Speed</string>
+    <string name="cardio_speed_value">%1$s km/h</string>
     <string name="cardio_stairs">Stair climber</string>
     <string name="cardio_start">Start</string>
     <string name="cardio_steps">%1$s steps</string>

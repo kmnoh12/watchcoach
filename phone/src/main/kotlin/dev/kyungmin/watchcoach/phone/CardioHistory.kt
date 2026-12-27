@@ -13,12 +13,20 @@ internal class CardioHistory(private val context: Context) {
     private val history = context.getSharedPreferences("cardio-history", Context.MODE_PRIVATE)
     private val pulse = context.getSharedPreferences("cardio-pulse", Context.MODE_PRIVATE)
 
+    fun provisional(record: CardioRecord) = synchronized(lock) {
+        if (history.contains(record.id)) return@synchronized
+        check(pulse.edit().putBoolean("provisional:${record.id}", true).commit())
+        check(history.edit().putString(record.id, record.encode()).commit())
+    }
+
     // A deleted ID still acknowledges a retry when the first receipt was lost.
     fun receive(record: CardioRecord): Boolean = synchronized(lock) {
-        if (history.contains(record.id)) return@synchronized false
+        val provisional = "provisional:${record.id}"
+        if (history.contains(record.id) && !pulse.getBoolean(provisional, false)) return@synchronized false
         val bpm = record.averageBpm
         if (bpm != null) check(pulse.edit().putInt(record.id, bpm).commit())
         check(history.edit().putString(record.id, record.copy(averageBpm = null).encode()).commit())
+        check(pulse.edit().remove(provisional).commit())
         true
     }
 
@@ -35,7 +43,7 @@ internal class CardioHistory(private val context: Context) {
         val removePulse = pulse.edit()
         val removeRows = history.edit()
         for (id in ids) {
-            removePulse.remove(id)
+            removePulse.remove(id).remove("provisional:$id")
             removeRows.putString(id, "")
         }
         check(removePulse.commit())
@@ -45,7 +53,9 @@ internal class CardioHistory(private val context: Context) {
     companion object { private val lock = Any() }
 }
 
-internal fun CardioRecord.title(context: Context) = context.getString(when (settings.machine) {
+internal fun CardioRecord.title(context: Context) = settings.machine.title(context)
+
+internal fun CardioMachine.title(context: Context) = context.getString(when (this) {
     CardioMachine.TREADMILL -> R.string.cardio_treadmill
     CardioMachine.INCLINE -> R.string.cardio_incline
     CardioMachine.STAIRS -> R.string.cardio_stairs

@@ -28,36 +28,17 @@ private fun Context.labels(settings: CardioSettings): Pair<String, String?> {
     return first + (if (settings.machine == CardioMachine.STAIRS) "" else " " + settings.primary) to second
 }
 
-internal fun EditPageView.cardio(clock: String, settings: CardioSettings, result: CardioRecord? = null) {
+internal fun EditPageView.cardio(clock: String, settings: CardioSettings, result: CardioRecord) {
     val (first, second) = context.labels(settings)
-    val title = if (result == null) context.machineName(settings.machine)
-        else "${cardioTime(result.elapsedMs)} · ${result.kcal}kcal"
+    val title = "${cardioTime(result.elapsedMs)} · ${result.kcal}kcal"
     bindCardio(clock, title, first, second, settings.primary, settings.secondary,
-        context.getString(if (result == null) R.string.cardio_start else R.string.cardio_save))
+        context.getString(R.string.cardio_save))
 }
 
 private fun cardioTime(ms: Long): String {
     val seconds = ms / 1000
     return if (seconds >= 3600) "%d:%02d:%02d".format(seconds / 3600, seconds / 60 % 60, seconds % 60)
         else "%02d:%02d".format(seconds / 60, seconds % 60)
-}
-
-internal class CardioMenu(context: Context, select: (CardioMachine) -> Unit) : Grid432(context) {
-    val clock = placeText(text(13f, WatchWorkoutFace.WHITE, medium = true), 116, 316, WatchWorkoutFace.CLOCK_BASELINE)
-    init {
-        setBackgroundColor(android.graphics.Color.BLACK)
-        CardioMachine.entries.forEachIndexed { index, machine ->
-            val top = 76 + index * 76
-            val inset = if (index == 0 || index == 3) 83 else 48
-            place(RestPill(context, true).apply {
-                faceUnits = true
-                boardStyle = true
-                caption = context.machineName(machine)
-                tint = WatchWorkoutFace.SAGE
-                onClick = { select(machine) }
-            }, inset, top, 432 - inset, top + 68)
-        }
-    }
 }
 
 internal class CardioBoard(context: Context) : Grid432(context) {

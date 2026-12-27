@@ -5,6 +5,8 @@ import android.os.Build
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.WearableListenerService
 import androidx.core.content.ContextCompat
+import dev.kyungmin.watchcoach.core.CardioCommand
+import dev.kyungmin.watchcoach.core.CardioPhase
 import dev.kyungmin.watchcoach.core.EmulatorBridgeClient
 import dev.kyungmin.watchcoach.core.WearSync
 import dev.kyungmin.watchcoach.core.WireCodec
@@ -85,6 +87,35 @@ class WearCommandService : WearableListenerService() {
 
     private fun handlePayload(path: String, payload: String) {
         val receivedNs = android.os.SystemClock.elapsedRealtimeNanos()
+        if (path == CardioCommand.CONTROL) {
+            val command = runCatching { CardioCommand.decode(payload) }.getOrNull() ?: return
+            val store = CardioStore(this)
+            val current = store.current()
+            if (current == null) {
+                val strengthSession = getSharedPreferences("workout-runtime", MODE_PRIVATE).getString("state", null)
+                    ?.let { runCatching { JSONObject(it).optString("session") }.getOrNull() }.orEmpty()
+                if (strengthSession.isNotBlank() || !store.start(command)) {
+                    if (store.closed(command.id)) store.sendState(command.copy(phase = CardioPhase.FINISHED))
+                    return
+                }
+            } else if (current.id != command.id) return
+            else if (current.editing) {
+                store.sendState(current.copy(revision = maxOf(current.revision, command.revision)))
+                return
+            }
+            val live = CardioService.live
+            if (live != null && live.id == command.id && live.revision >= command.revision) {
+                store.sendState(live)
+                return
+            }
+            try {
+                ContextCompat.startForegroundService(this, Intent(this, CardioService::class.java)
+                    .putExtra("control", payload))
+            } catch (error: RuntimeException) {
+                android.util.Log.w("WatchCoachWear", "Cardio delivery deferred until retry", error)
+            }
+            return
+        }
         if (path == WatchHomeStore.PATH_OVERVIEW) {
             CardioStore(this).retry()
             if (WatchHomeStore(this).receiveOverview(payload))

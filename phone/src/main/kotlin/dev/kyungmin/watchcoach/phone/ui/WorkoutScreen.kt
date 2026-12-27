@@ -1213,17 +1213,25 @@ private fun SetUi.spokenLabel(context: android.content.Context) =
 /** Adds and removes sets in place: minus drops the last open set, plus copies the last one. */
 @Composable
 private fun SetStepper(count: Int, removeLabel: String?, modifier: Modifier, onRemove: () -> Unit, onAdd: () -> Unit) {
+    NumberStepper(countLabel(R.plurals.count_sets, count),
+        removeLabel?.let { stringResource(R.string.cd_delete_item, it) } ?: stringResource(R.string.cd_no_set_to_delete),
+        stringResource(R.string.action_add_set), modifier, removeLabel != null, onRemove, onAdd)
+}
+
+@Composable
+internal fun NumberStepper(value: String, minus: String, plus: String, modifier: Modifier, canRemove: Boolean,
+                           onRemove: () -> Unit, onAdd: () -> Unit) {
     BoxWithConstraints(modifier.heightIn(min = 46.dp)) {
         val side = if (maxWidth < 160.dp) 40.dp else 52.dp
         Row(Modifier.fillMaxWidth().height(46.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(side).fillMaxHeight().tapClickable(enabled = removeLabel != null) { onRemove() }, contentAlignment = Alignment.Center) {
-                KIcon(KIcon.Minus, if (removeLabel != null) KColors.White else KColors.Faint, size = 20.dp,
-                    contentDescription = removeLabel?.let { stringResource(R.string.cd_delete_item, it) } ?: stringResource(R.string.cd_no_set_to_delete))
+            Box(Modifier.width(side).fillMaxHeight().tapClickable(enabled = canRemove) { onRemove() }, contentAlignment = Alignment.Center) {
+                KIcon(KIcon.Minus, if (canRemove) KColors.White else KColors.Faint, size = 20.dp,
+                    contentDescription = minus)
             }
-            FitText(countLabel(R.plurals.count_sets, count), KColors.White, 15.sp, Modifier.weight(1f), FontWeight.Medium, maxLines = 1,
+            FitText(value, KColors.White, 15.sp, Modifier.weight(1f), FontWeight.Medium, maxLines = 1,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             Box(Modifier.width(side).fillMaxHeight().tapClickable { onAdd() }, contentAlignment = Alignment.Center) {
-                KIcon(KIcon.Plus, KColors.Accent, size = 20.dp, contentDescription = stringResource(R.string.action_add_set))
+                KIcon(KIcon.Plus, KColors.Accent, size = 20.dp, contentDescription = plus)
             }
         }
     }
