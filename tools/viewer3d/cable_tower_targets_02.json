@@ -1464,5 +1464,159 @@
       "stack_guard.001",
       "shroud_panel__001"
     ]
+  },
+  "cable_crossover~h=low~g=d~p=bayesian": {
+    "24": [
+      "selected_plate",
+      "selected_stack_plate__001"
+    ],
+    "25": [
+      "selected_plate.001",
+      "selected_stack_plate__001"
+    ],
+    "26": [
+      "selected_plate.002",
+      "selected_stack_plate__001"
+    ],
+    "29": [
+      "selected_plate.003",
+      "selected_stack_plate__001"
+    ],
+    "30": [
+      "selected_plate.004",
+      "selected_stack_plate__001"
+    ],
+    "31": [
+      "selected_plate.005",
+      "selected_stack_plate__001"
+    ],
+    "34": [
+      "pulley",
+      "pulley_wheel__002"
+    ],
+    "35": [
+      "pulley.001",
+      "pulley_wheel__002"
+    ],
+    "36": [
+      "pulley.002",
+      "pulley_wheel__002"
+    ],
+    "37": [
+      "pulley.003",
+      "pulley_wheel__002"
+    ],
+    "38": [
+      "pulley.004",
+      "pulley_wheel__002"
+    ],
+    "39": [
+      "pulley.005",
+      "pulley_wheel__002"
+    ],
+    "40": [
+      "pulley.006",
+      "pulley_wheel__002"
+    ],
+    "41": [
+      "pulley.007",
+      "pulley_wheel__002"
+    ],
+    "42": [
+      "pulley_hub",
+      "pulley_hub__002"
+    ],
+    "43": [
+      "pulley_hub.001",
+      "pulley_hub__003"
+    ],
+    "44": [
+      "pulley_hub.002",
+      "pulley_hub__003"
+    ],
+    "45": [
+      "pulley_hub.003",
+      "pulley_hub__003"
+    ],
+    "46": [
+      "pulley_hub.004",
+      "pulley_hub__002"
+    ],
+    "47": [
+      "pulley_hub.005",
+      "pulley_hub__003"
+    ],
+    "48": [
+      "pulley_hub.006",
+      "pulley_hub__003"
+    ],
+    "49": [
+      "pulley_hub.007",
+      "pulley_hub__003"
+    ],
+    "56": [
+      "rest_plate",
+      "rest_stack_plate__001"
+    ],
+    "57": [
+      "rest_plate.001",
+      "rest_stack_plate__001"
+    ],
+    "58": [
+      "rest_plate.002",
+      "rest_stack_plate__001"
+    ],
+    "59": [
+      "rest_plate.003",
+      "rest_stack_plate__001"
+    ],
+    "60": [
+      "rest_plate.004",
+      "rest_stack_plate__001"
+    ],
+    "61": [
+      "rest_plate.005",
+      "rest_stack_plate__001"
+    ],
+    "62": [
+      "rest_plate.006",
+      "rest_stack_plate__001"
+    ],
+    "63": [
+      "rest_plate.007",
+      "rest_stack_plate__001"
+    ],
+    "64": [
+      "rest_plate.008",
+      "rest_stack_plate__001"
+    ],
+    "65": [
+      "rest_plate.009",
+      "rest_stack_plate__001"
+    ],
+    "66": [
+      "rest_plate.010",
+      "rest_stack_plate__001"
+    ],
+    "67": [
+      "rest_plate.011",
+      "rest_stack_plate__001"
+    ],
+    "68": [
+      "rest_plate.012",
+      "rest_stack_plate__001"
+    ],
+    "69": [
+      "rest_plate.013",
+      "rest_stack_plate__001"
+    ],
+    "72": [
+      "stack_guard",
+      "shroud_panel__001"
+    ],
+    "73": [
+      "stack_guard.001",
+      "shroud_panel__001"
+    ]
   }
 }

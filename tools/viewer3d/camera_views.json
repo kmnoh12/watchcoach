@@ -84,10 +84,11 @@
   "side": -1
  },
  "bayesian_curl": {
-  "yaw": 60,
-  "elev": 5,
-  "side": -1,
-  "lockYaw": true
+  "yaw": 35,
+  "elev": 12,
+  "lockYaw": true,
+  "focus": "person",
+  "side": 1
  },
  "behind_neck_lat_pulldown": {
   "yaw": 150,

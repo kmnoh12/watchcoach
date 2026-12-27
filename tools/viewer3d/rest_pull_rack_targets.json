@@ -676,5 +676,217 @@
       33,
       "frame_post__003"
     ]
+  },
+  "hanging_leg_raise": {
+    "anchor_plate": [
+      0,
+      "floor_anchor__001"
+    ],
+    "anchor_plate.001": [
+      1,
+      "floor_anchor__001"
+    ],
+    "anchor_plate.002": [
+      2,
+      "floor_anchor__001"
+    ],
+    "anchor_plate.003": [
+      3,
+      "floor_anchor__001"
+    ],
+    "bar_mount": [
+      4,
+      "handle_mount__003"
+    ],
+    "bar_mount.001": [
+      5,
+      "handle_mount__003"
+    ],
+    "bar_mount.002": [
+      6,
+      "handle_mount__003"
+    ],
+    "bar_mount.003": [
+      7,
+      "handle_mount__003"
+    ],
+    "floor_bolt": [
+      8,
+      "fastener__002"
+    ],
+    "floor_bolt.001": [
+      9,
+      "fastener__002"
+    ],
+    "floor_bolt.002": [
+      10,
+      "fastener__002"
+    ],
+    "floor_bolt.003": [
+      11,
+      "fastener__002"
+    ],
+    "floor_bolt.004": [
+      12,
+      "fastener__002"
+    ],
+    "floor_bolt.005": [
+      13,
+      "fastener__002"
+    ],
+    "floor_bolt.006": [
+      14,
+      "fastener__002"
+    ],
+    "floor_bolt.007": [
+      15,
+      "fastener__002"
+    ],
+    "front_pullup_bar": [
+      16,
+      "pullup_bar__001"
+    ],
+    "rear_pullup_bar": [
+      17,
+      "pullup_bar__001"
+    ],
+    "top_gusset": [
+      18,
+      "frame_gusset__002"
+    ],
+    "top_gusset.001": [
+      19,
+      "frame_gusset__002"
+    ],
+    "top_side": [
+      20,
+      "top_beam__002"
+    ],
+    "top_side.001": [
+      21,
+      "top_beam__002"
+    ],
+    "upright": [
+      22,
+      "frame_post__003"
+    ],
+    "upright.001": [
+      23,
+      "frame_post__003"
+    ],
+    "upright.002": [
+      24,
+      "frame_post__003"
+    ],
+    "upright.003": [
+      25,
+      "frame_post__003"
+    ]
+  },
+  "hanging_knee_raise": {
+    "anchor_plate": [
+      0,
+      "floor_anchor__001"
+    ],
+    "anchor_plate.001": [
+      1,
+      "floor_anchor__001"
+    ],
+    "anchor_plate.002": [
+      2,
+      "floor_anchor__001"
+    ],
+    "anchor_plate.003": [
+      3,
+      "floor_anchor__001"
+    ],
+    "bar_mount": [
+      4,
+      "handle_mount__003"
+    ],
+    "bar_mount.001": [
+      5,
+      "handle_mount__003"
+    ],
+    "bar_mount.002": [
+      6,
+      "handle_mount__003"
+    ],
+    "bar_mount.003": [
+      7,
+      "handle_mount__003"
+    ],
+    "floor_bolt": [
+      8,
+      "fastener__002"
+    ],
+    "floor_bolt.001": [
+      9,
+      "fastener__002"
+    ],
+    "floor_bolt.002": [
+      10,
+      "fastener__002"
+    ],
+    "floor_bolt.003": [
+      11,
+      "fastener__002"
+    ],
+    "floor_bolt.004": [
+      12,
+      "fastener__002"
+    ],
+    "floor_bolt.005": [
+      13,
+      "fastener__002"
+    ],
+    "floor_bolt.006": [
+      14,
+      "fastener__002"
+    ],
+    "floor_bolt.007": [
+      15,
+      "fastener__002"
+    ],
+    "front_pullup_bar": [
+      16,
+      "pullup_bar__001"
+    ],
+    "rear_pullup_bar": [
+      17,
+      "pullup_bar__001"
+    ],
+    "top_gusset": [
+      18,
+      "frame_gusset__002"
+    ],
+    "top_gusset.001": [
+      19,
+      "frame_gusset__002"
+    ],
+    "top_side": [
+      20,
+      "top_beam__002"
+    ],
+    "top_side.001": [
+      21,
+      "top_beam__002"
+    ],
+    "upright": [
+      22,
+      "frame_post__003"
+    ],
+    "upright.001": [
+      23,
+      "frame_post__003"
+    ],
+    "upright.002": [
+      24,
+      "frame_post__003"
+    ],
+    "upright.003": [
+      25,
+      "frame_post__003"
+    ]
   }
 }
