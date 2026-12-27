@@ -95,6 +95,25 @@ class CycleAxisRepDetectorTest {
     }
 
     @Test
+    fun fastExtensionsReportTheFirstReversalBeforeTheNextRep() {
+        val profile = ExerciseTrackingProfiles.resolve("dumbbell_triceps_extension")
+        val samples = obliqueSet(5, 1.4, 2.5)
+        val detector = ProfiledMotionRepDetector(profile)
+        detector.beginCounting()
+        val reports = samples.filter { detector.add(it) != null }.map { it.timestampNs - samples.first().timestampNs }
+        assertEquals(5, reports.size)
+        assertTrue(reports.first() < 1_400_000_000L, reports.toString())
+        assertTrue(reports.zipWithNext().all { (a, b) -> b - a > 1_000_000_000L }, reports.toString())
+
+        val lift = ProfiledMotionRepDetector(profile)
+        lift.beginCounting()
+        val oneWay = samples.take(35) + samples.drop(35).take(38).map {
+            it.copy(gyroscopeX = 0f, gyroscopeY = 0f, gyroscopeZ = 0f)
+        }
+        assertTrue(oneWay.none { lift.add(it) != null })
+    }
+
+    @Test
     fun theFirstRepIsNotDelayedUntilThreePeaksExist() {
         val samples = withLeadingStill(obliqueSet(10, 2.3, 0.8), 2.0)
         val detector = ProfiledMotionRepDetector(ExerciseTrackingProfiles.resolve("cable_seated_row"))
@@ -161,6 +180,7 @@ class CycleAxisRepDetectorTest {
                 "one_arm_cable_lateral", "machine_lateral_raise" -> 33
                 "seated_row", "cable_seated_row" -> 27
                 "one_arm_dumbbell_row" -> 36
+                "dumbbell_triceps_extension" -> 38
                 else -> 15
             }
             assertEquals("cycle-axis-return-family-v$version", profile.id, id)

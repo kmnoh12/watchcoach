@@ -59,6 +59,7 @@ enum class MotionFamily {
             ProfiledMotionRepDetector.RECOVER_PREPARED_HANG,
             ProfiledMotionRepDetector.RECENTER_DUMBBELL_ROW,
             ProfiledMotionRepDetector.REFRESH_PUSH_UP_REFERENCE,
+            ProfiledMotionRepDetector.EXTENSION_OPENING_REVERSAL,
             "cycle-axis-return-family-v2", "cycle-axis-return-family-v3", "cycle-axis-return-family-v4",
             "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7",
             "cycle-axis-return-family-v8", "cycle-axis-return-family-v9", "cycle-axis-return-family-v10",
@@ -184,6 +185,7 @@ class ProfiledMotionRepDetector(
         internal const val RECOVER_INITIAL_HANG = "cycle-axis-return-family-v29"
         internal const val SWING_RETURN = "cycle-axis-return-family-v31"
         internal const val RECOVER_PREPARED_HANG = "cycle-axis-return-family-v35"
+        internal const val EXTENSION_OPENING_REVERSAL = "cycle-axis-return-family-v38"
         internal const val RECENTER_DUMBBELL_ROW = "cycle-axis-return-family-v36"
         private val OVERHAND_PULL_UPS = setOf("pull_up", "weighted_pull_up", "assisted_pull_up")
         internal val ALL_HANG_PULL_UPS = OVERHAND_PULL_UPS + setOf("chin_up", "assisted_chin_up", "neutral_grip_pull_up")
@@ -204,6 +206,7 @@ class ProfiledMotionRepDetector(
 
         internal fun currentAlgorithmId(exerciseId: String, family: MotionFamily): String = when {
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in ALL_HANG_PULL_UPS -> RECOVER_PREPARED_HANG
+            family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId == "dumbbell_triceps_extension" -> EXTENSION_OPENING_REVERSAL
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId == "one_arm_dumbbell_row" -> RECENTER_DUMBBELL_ROW
             family == MotionFamily.FLEXION_EXTENSION &&
                 (exerciseId in COUNTED_START_POSES || exerciseId in ADDITIONAL_COUNTED_START_POSES) -> "flexion-extension-pose-v9"
@@ -482,6 +485,7 @@ class ProfiledMotionRepDetector(
         validateResumedRaise = cycleVersion in setOf(26, 30, 32),
         validateLatePeak = cycleVersion in setOf(30, 32, 33),
         recoverTurnedGrip = cycleVersion == 32,
+        confirmOpeningReversal = algorithmId == EXTENSION_OPENING_REVERSAL,
     ) else null
     private val arcCounter = if (profile.family == MotionFamily.ARC_RETURN) ForearmRotationRepDetector(profile) else null
     private val excursionCounter = if (press == null && !legacyLobes &&

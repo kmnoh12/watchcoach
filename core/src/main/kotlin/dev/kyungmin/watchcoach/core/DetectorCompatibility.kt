@@ -16,6 +16,8 @@ object DetectorCompatibility {
     internal val CHANGES = listOf(
         Change("flat-machine-bench-return", MachineBenchPressPath.ID, MachineBenchPressPath.V3_ID,
             setOf("flat_machine_bench_press")),
+        Change("extension-opening-reversal", ProfiledMotionRepDetector.EXTENSION_OPENING_REVERSAL, "cycle-axis-return-family-v15",
+            setOf("dumbbell_triceps_extension")),
         Change("push-up-refresh-reference", ProfiledMotionRepDetector.REFRESH_PUSH_UP_REFERENCE, "cycle-axis-return-family-v34",
             setOf("push_up")),
         Change("push-up-impact-return", "cycle-axis-return-family-v34", "cycle-axis-return-family-v24",

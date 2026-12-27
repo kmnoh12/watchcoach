@@ -49,6 +49,8 @@ class CycleAxisRepDetector(
      * into a rest the end of the last swing was read as one more rep.
      */
     private val validateLatePeak: Boolean = false,
+    /** An extension can reverse before the usual history is full. Require measured travel both ways. */
+    private val confirmOpeningReversal: Boolean = false,
 ) {
     companion object {
         private const val MIN_SAMPLE_GAP_NS = 38_000_000L
@@ -122,7 +124,8 @@ class CycleAxisRepDetector(
     private data class KernelLock(val gyroSource: Boolean, val sign: Int)
     private data class PhaseEvent(val event: ProfiledMotionRepEvent, val emittedNs: Long, val lock: KernelLock?)
     private val phases = if (phaseKernel) emptyList() else List(4) {
-        CycleAxisRepDetector(countOnReturn, true, dynOnly, requireOpeningRotation, validateOpeningLift)
+        CycleAxisRepDetector(countOnReturn, true, dynOnly, requireOpeningRotation, validateOpeningLift,
+            confirmOpeningReversal = confirmOpeningReversal)
     }
     private val phaseEvents = Array(4) { ArrayDeque<PhaseEvent>() }
     private val phaseLocks = arrayOfNulls<KernelLock>(4)
@@ -540,11 +543,12 @@ class CycleAxisRepDetector(
     }
 
     private fun analyze(nowNs: Long, confirmNs: Long) {
-        if (count < 40) return
+        val minimumHistory = if (confirmOpeningReversal) 2 * PEAK_HALF_WINDOW + 1 else 40
+        if (count < minimumHistory) return
         val last = lastPeakNs
         if (locked && last != null && nowNs - last > UNLOCK_NS) locked = false
         val from = windowStart(nowNs)
-        if (count - from < 40) return
+        if (count - from < minimumHistory) return
         var best: Candidate? = null
         val sources = if (dynOnly) booleanArrayOf(false) else booleanArrayOf(true, false)
         for (gyroSource in sources) {
@@ -571,6 +575,7 @@ class CycleAxisRepDetector(
         for (peak in chosen.peaksNs) {
             if (peak > nowNs - confirmNs) break
             val delivered = lastPeakNs
+            if (count < 40 && (!chosen.gyroSource || !openingReversed(peak))) continue
             if (delivered == null && requireOpeningRotation && primeEndNs != Long.MIN_VALUE && chosen.gyroSource &&
                 !hasOpeningRotationAt(peak)
             ) continue
@@ -584,6 +589,23 @@ class CycleAxisRepDetector(
             lastPeakNs = peak
             if (!locked) { locked = true; lockedGyro = chosen.gyroSource; lockedSign = chosen.sign }
         }
+    }
+
+    // The peak window can be complete well before the usual 40 samples. A change of
+    // sign in a mean-centred signal alone can also be a single lift from rest.
+    private fun openingReversed(peak: Long): Boolean {
+        val before = DoubleArray(3)
+        val after = DoubleArray(3)
+        for (i in 1 until count) {
+            if (times[i] <= primeEndNs) continue
+            val gap = times[i] - times[i - 1]
+            if (gap > MAX_ROTATION_SAMPLE_GAP_NS) return false
+            val rotation = if (times[i] <= peak) before else after
+            for (axis in rotation.indices) rotation[axis] += gyro[axis].data[i] * gap / 1e9
+        }
+        val magnitude = sqrt(before.sumOf { it * it })
+        return magnitude >= MIN_OPENING_ROTATION_RAD &&
+            before.indices.sumOf { before[it] * after[it] } <= -magnitude * MIN_OPENING_ROTATION_RAD
     }
 
     /**

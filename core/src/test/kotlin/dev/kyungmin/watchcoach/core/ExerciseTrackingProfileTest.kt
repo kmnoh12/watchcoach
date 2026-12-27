@@ -17,6 +17,7 @@ class ExerciseTrackingProfileTest {
             "dumbbell_goblet_squat", "overhead_squat", "smith_squat", "zercher_squat"),
         "cycle-axis-return-family-v17" to setOf("inverted_row", "lying_tbar_row", "cable_upright_row",
             "cable_front_raise", "single_arm_cable_front_raise"),
+        "cycle-axis-return-family-v38" to setOf("dumbbell_triceps_extension"),
         "cycle-axis-return-family-v37" to setOf("push_up"),
         "cycle-axis-return-family-v24" to setOf("incline_push_up", "diamond_push_up", "decline_push_up"),
         // One relative hang-return engine for all bar grips (overhand, chin-up, neutral-grip).
