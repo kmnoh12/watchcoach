@@ -721,7 +721,7 @@ class MenuActions(
 )
 
 @Composable
-fun MenuScreen(version: String, actions: MenuActions, wearing: dev.kyungmin.watchcoach.phone.WorkoutWearingSelection? = null, notice: OtaNotice? = null,
+fun MenuScreen(version: String, actions: MenuActions, notice: OtaNotice? = null,
     onNoticeShown: () -> Unit = {}) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var state by remember { mutableStateOf(UpdateUi(context.getString(R.string.menu_check_latest), false)) }
@@ -733,10 +733,6 @@ fun MenuScreen(version: String, actions: MenuActions, wearing: dev.kyungmin.watc
         Spacer(Modifier.height(20.dp))
         UpdatedBanner(notice, onNoticeShown)
         MenuTipBox()
-        Spacer(Modifier.height(28.dp))
-        SectionCard(stringResource(R.string.menu_devices), listOf(
-            stringResource(R.string.menu_wearing_hand) to when (wearing?.side) { "LEFT" -> stringResource(R.string.menu_left); "RIGHT" -> stringResource(R.string.menu_right); else -> stringResource(R.string.menu_unknown) },
-            stringResource(R.string.menu_wearing_direction) to when (wearing?.placement) { "OUTSIDE" -> stringResource(R.string.menu_outside); "INSIDE" -> stringResource(R.string.menu_inside); else -> stringResource(R.string.menu_unknown) }))
         Spacer(Modifier.height(28.dp))
         SectionCard(stringResource(R.string.menu_app), listOf(stringResource(R.string.menu_version) to version))
         // A store build has no self-update, so no card (the store updates the app).

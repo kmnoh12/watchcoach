@@ -1279,9 +1279,7 @@ class MainActivity : ComponentActivity() {
         )
         showScaffold(ComposeView(this).apply {
             setContent {
-                val wearing = if (activeWorkout != null) WorkoutWearingStore(this@MainActivity).selection(activeWorkout!!.sessionId).getOrNull()
-                    else defaultWorkoutWearing
-                MenuScreen(BuildConfig.VERSION_NAME, actions, wearing, pendingUpdateNotice) {
+                MenuScreen(BuildConfig.VERSION_NAME, actions, pendingUpdateNotice) {
                     otaCoordinator.store.clearNotice(); pendingUpdateNotice = null
                 }
             }
