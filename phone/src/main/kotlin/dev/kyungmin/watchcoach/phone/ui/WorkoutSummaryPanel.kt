@@ -55,7 +55,7 @@ internal fun WorkoutSummaryContent(read: WorkoutSummaryRead) {
     val total = finishedVolume(read.record.snapshot)
     val sessionId = read.record.snapshot.sessionId
     val pounds = remember(sessionId) { FinishedWorkoutStore(context).usePounds(sessionId) }
-    val poundExercises = remember(sessionId) { WorkoutUnitStore(context).poundExercises(sessionId) }
+    val poundExercises = remember(sessionId) { FinishedWorkoutStore(context).poundExercises(sessionId) }
     val totalUnit = if (pounds) WeightUnit.LB else WeightUnit.KG
     var expanded by remember { mutableStateOf<String?>(null) }
     var showDetails by remember { mutableStateOf(false) }

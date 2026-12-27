@@ -177,7 +177,7 @@ internal object WorkoutRecordCoordinator {
         val store = FinishedWorkoutStore(context)
         val pounds = store.usePounds(sessionId)
         // The session flag only says "some exercise in lb"; the latest workout still has its per-exercise choice.
-        val poundExercises = runCatching { WorkoutUnitStore(context).poundExercises(sessionId) }.getOrDefault(emptySet())
+        val poundExercises = store.poundExercises(sessionId)
         return store.recordHits(sessionId).map { (name, hit) ->
             RecordPresentation.record(
                 context,
@@ -243,9 +243,9 @@ internal object WorkoutRecordCoordinator {
             .sortedWith(compareBy({ it.exerciseIndex }, { it.setIndex }))
         if (editable.isEmpty()) return null
         // The latest workout keeps its per-exercise lb choice; older workouts fall back to the session flag.
-        val pounds = FinishedWorkoutStore(context).usePounds(evidence.snapshot.sessionId)
-        val poundExercises = runCatching { WorkoutUnitStore(context).poundExercises(evidence.snapshot.sessionId) }
-            .getOrDefault(emptySet())
+        val store = FinishedWorkoutStore(context)
+        val pounds = store.usePounds(evidence.snapshot.sessionId)
+        val poundExercises = store.poundExercises(evidence.snapshot.sessionId)
         val rowPounds = { exerciseId: String ->
             if (poundExercises.isEmpty()) pounds else exerciseId in poundExercises
         }

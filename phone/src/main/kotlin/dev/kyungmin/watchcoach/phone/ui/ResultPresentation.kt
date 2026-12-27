@@ -329,7 +329,7 @@ internal fun loadResultPresentation(context: Context, sessionId: String): Result
     val rawHits = store.recordHits(sessionId)
     val hits = rawHits.map { it.second }
     val pounds = store.usePounds(sessionId)
-    val poundExercises = runCatching { WorkoutUnitStore(context).poundExercises(sessionId) }.getOrDefault(emptySet())
+    val poundExercises = store.poundExercises(sessionId)
     val recordItems = resultRecords(context, rawHits, pounds, poundExercises)
     val volumeUnit = if (pounds) WeightUnit.LB else WeightUnit.KG
     val sessionDelta = resultSessionDelta(context, current, comparisons, locale, volumeUnit)

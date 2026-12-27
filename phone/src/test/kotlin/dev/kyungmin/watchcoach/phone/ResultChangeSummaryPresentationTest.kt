@@ -21,6 +21,7 @@ class ResultChangeSummaryPresentationTest {
     fun clear() {
         listOf(
             "finished-workouts",
+            "workout-units",
             "exercise-history",
             "workout-log",
             "progression-plans",
@@ -68,7 +69,7 @@ class ResultChangeSummaryPresentationTest {
         )
     }
 
-    private fun finish(id: String, startedAtMs: Long, sets: List<PlannedSetSnapshot>, routineId: String = "back") {
+    private fun finish(id: String, startedAtMs: Long, sets: List<PlannedSetSnapshot>, routineId: String = "back", usePounds: Boolean = false) {
         val snapshot = WorkoutSnapshot(
             sessionId = id,
             routineId = routineId,
@@ -87,7 +88,22 @@ class ResultChangeSummaryPresentationTest {
             lastCompletedSetKey = null,
             captureStates = emptyMap(),
         )
-        FinishedWorkoutStore(context).finish(snapshot, "등·이두", 45)
+        FinishedWorkoutStore(context).finish(snapshot, "등·이두", 45, usePounds)
+    }
+
+    @Test
+    fun mixedUnitsSurviveTheNextWorkout() {
+        val units = WorkoutUnitStore(context)
+        units.save("mixed", setOf("lat_pull_down"))
+        finish("mixed", 1_000_000L, listOf(
+            set(0, "lat_pull_down", 0, 20.0, 10),
+            set(1, "seated_row", 0, 30.0, 10),
+        ), usePounds = true)
+        val original = loadResultPresentation(context, "mixed").exercises.map { it.best }
+        assertEquals(listOf("44.1lb × 10회", "30kg × 10회"), original)
+
+        units.save("next", setOf("seated_row"))
+        assertEquals(original, loadResultPresentation(context, "mixed").exercises.map { it.best })
     }
 
     @Test

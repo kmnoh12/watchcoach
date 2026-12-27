@@ -83,6 +83,11 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
             .put("title", title).put("minutes", minutes).put("usePounds", usePounds)
             .put("epochDay", Instant.ofEpochMilli(snapshot.startedAtMs).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay())
             .put("projected", false).put("finishedAtMs", nowMs()).put("weightsUnified", true)
+        // The running workout's unit slot is reused by the next session.
+        if (usePounds && !record.has("poundExercises")) {
+            val pounds = WorkoutUnitStore(context).poundExercises(snapshot.sessionId)
+            if (pounds.isNotEmpty()) record.put("poundExercises", JSONArray(pounds.sorted()))
+        }
         val read = SetAnalysisStore(context).readForSession(snapshot.sessionId)
         val corrected = applyAnalyses(decode(record), read.rows)
         if (record.getString("snapshot") != WorkoutSnapshotCodec.encode(corrected)) record.put("projected", false)
@@ -483,6 +488,14 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         evidenceForSessions(sessionIds).associate { it.snapshot.sessionId to finishedVolume(it.snapshot) }
 
     private fun hasDoneSet(log: ExerciseLog) = log.sets.any { it.completed && it.repsEntered }
+
+    fun poundExercises(sessionId: String): Set<String> = synchronized(lock) {
+        runCatching {
+            val saved = prefs.getString("session:$sessionId", null)?.let(::JSONObject)?.optJSONArray("poundExercises")
+            if (saved == null) WorkoutUnitStore(context).poundExercises(sessionId)
+            else (0 until saved.length()).map { saved.getString(it) }.toSet()
+        }.getOrDefault(emptySet())
+    }
 
     fun usePounds(sessionId: String): Boolean = synchronized(lock) {
         runCatching {
