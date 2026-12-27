@@ -53,3 +53,7 @@ python3 tools/check_store_build.py
 - 폰 운동 서비스는 `specialUse`다. Play Console의 포그라운드 서비스 신고에 사유와 시연 영상을 낸다.
 - release는 R8 축소와 리소스 축소를 쓴다.
 - 개발판(디버그 키)과 서명이 달라 덮어 설치할 수 없다. 옮기기 전에 기록 백업이 필요하다.
+
+## 앱 ID
+
+스토어판(`-PstoreBuild=true`)의 앱 ID 는 `app.watchcoach.android` (폰·워치 동일, 첫 업로드 뒤에는 바꿀 수 없음). 개발판은 `dev.kyungmin.kcoach` 그대로라 한 기기에 함께 설치된다.

@@ -58,6 +58,8 @@ android {
     defaultConfig {
         // Must stay the package the installed apps already have; a different id is a separate app with no data and no OTA path.
         applicationId = "dev.kyungmin.kcoach"
+        // The store listing has its own permanent id, so it installs beside the OTA build.
+        if (storeBuild) applicationId = "app.watchcoach.android"
         minSdk = 30
         targetSdk = 35
         versionCode = 81
