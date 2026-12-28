@@ -1327,7 +1327,30 @@ def standing_leg_curl(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def hip_thrust_barbell(rig, c, acts, P, S, info):
+    """Keep the padded shaft resting on the hip crease as the pelvis rises."""
+    pad = c.pick("hip_bar_pad")[0]
+    centre = ends_over_time(c, pad).mean(1)
+    radius = c.part(pad).ext[1] / 2
+    # Find the highest contact with the cylindrical pad, excluding the hands.
+    body = rig.pose(P, S, info)
+    bones = [rig.ni[n] for n in ("pelvis", "spine_01", "thigh_l", "thigh_r")]
+    hips = body[:, rig.VW[:, bones].sum(1) > .1]
+    dy = hips[:, :, 1] - centre[:, None, 1]
+    top = hips[:, :, 2] + np.sqrt(np.maximum(0, radius ** 2 - dy ** 2))
+    height = np.where(abs(dy) < radius, top, -np.inf).max(1)
+    if not np.isfinite(height).all():
+        raise ValueError("Hip thrust pad is outside the hip crease")
+    delta = np.outer(height - centre[:, 2], [0, 0, 1])
+    moving = [i for i, r in enumerate(c.recs) if len(r["pos"]) > 1]
+    c.rigid(moving, [i for i, (_, _, m) in enumerate(c.objs) if len(m) > 1], np.eye(3), delta)
+    for side in "lr":
+        place_arm(rig, S, info, side, wrist=joint(rig, S, "hand_" + side) + delta)
+    return P, S, info
+
+
 MOTIONS = {
+    "hip_thrust_barbell": hip_thrust_barbell,
     "cable_tower~h=high~g=straight~p=straight_arm": straight_arm_pulldown,
     "cable_tower~h=low~g=straight~p=up": cable_front_raise_away(cy=-.54, widen=.08),
     "cable_tower~h=low~g=d~p=up": cable_front_raise_away(cx=.05, cy=-.54, widen=.09, hand_dx=-.06, hand_dy=-.04),
