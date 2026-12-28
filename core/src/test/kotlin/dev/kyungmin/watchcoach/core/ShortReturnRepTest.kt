@@ -207,9 +207,27 @@ class ShortReturnRepTest {
         for (exercise in listOf("cable_overhead_extension", "machine_triceps_extension"))
             assertEquals("flexion-extension-pose-v8", ExerciseTrackingProfiles.resolve(exercise).id, exercise)
         assertEquals("flexion-extension-pose-v10", ExerciseTrackingProfiles.resolve("ez_lying_extension").id)
-        for (exercise in countedStartExercises - "ez_lying_extension")
+        assertEquals("flexion-extension-pose-v11", ExerciseTrackingProfiles.resolve("cable_pushdown").id)
+        for (exercise in countedStartExercises - setOf("ez_lying_extension", "cable_pushdown"))
             assertEquals("flexion-extension-pose-v9", ExerciseTrackingProfiles.resolve(exercise).id, exercise)
         assertEquals("flexion-extension-pose-v5", ExerciseTrackingProfiles.resolve("zottman_curl").id)
+    }
+
+    @Test fun pushdownDoesNotCountAContinuousExcursionBeyondTheRepDuration() {
+        val exercise = "cable_pushdown"
+        val profile = ExerciseTrackingProfiles.resolve(exercise)
+        val old = DetectorCompatibility.forPhone(profile, DetectorCompatibility.announced - "pushdown-rep-duration")
+        assertEquals("flexion-extension-pose-v9+rest1", old.id)
+        val samples = Motion().apply {
+            hold(0.6)
+            move(90.0, 1.0); move(0.0, 1.0)
+            move(90.0, 3.0); move(0.0, 3.0)
+            move(90.0, 1.0); move(0.0, 1.0)
+            hold(1.0)
+        }.samples
+        val before = events(samples, old.id, exercise)
+        assertEquals(3, before.size)
+        assertEquals(listOf(before.first(), before.last()), events(samples, profile.id, exercise))
     }
 
     @Test fun lyingExtensionCountsANearReturnButNotAnUnfinishedSwing() {

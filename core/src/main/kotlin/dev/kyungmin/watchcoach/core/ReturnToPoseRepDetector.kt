@@ -28,6 +28,7 @@ internal class ReturnToPoseRepDetector(
     /** How far from the starting tilt a rep has to go. */
     private val departureTilt: Double = DEPARTURE_TILT,
     private val returnTilt: Double = RETURN_TILT,
+    private val maximumRepMs: Long = Long.MAX_VALUE,
 ) {
     private val filtered = DoubleArray(3)
     private val baselineSum = DoubleArray(3)
@@ -204,7 +205,7 @@ internal class ReturnToPoseRepDetector(
             allowShallowRopeCurl -> durationMs >= 2 * minimumRepMs // frozen v6
             else -> false
         }
-        val event = if ((departed || shallowCurl) && durationMs >= minimumRepMs && withinRecoveredSwing()) {
+        val event = if ((departed || shallowCurl) && durationMs in minimumRepMs..maximumRepMs && withinRecoveredSwing()) {
             ProfiledMotionRepEvent(startNs, peakNs, t, durationMs, peakGyro, peakTilt * 2.0, 0.0,
                 // Internal excursion score only; this is not an accuracy probability.
                 (peakTilt / (PI / 2)).coerceIn(0.0, 1.0))
@@ -231,7 +232,7 @@ internal class ReturnToPoseRepDetector(
         if (offPlane > SHORT_RETURN_MAX_OFF_PLANE || !withinRecoveredSwing()) return null
         if (!departed || troughTilt > peakTilt * RETURN_TILT / departureTilt || t - troughNs < SHORT_RETURN_SETTLE_NS) return null
         val durationMs = (troughNs - startNs) / 1_000_000L
-        if (startNs == 0L || durationMs < minimumRepMs) return null
+        if (startNs == 0L || durationMs !in minimumRepMs..maximumRepMs) return null
         val event = ProfiledMotionRepEvent(startNs, peakNs, troughNs, durationMs, peakGyro, peakTilt * 2.0, 0.0,
             (peakTilt / (PI / 2)).coerceIn(0.0, 1.0))
         val rest = troughTilt

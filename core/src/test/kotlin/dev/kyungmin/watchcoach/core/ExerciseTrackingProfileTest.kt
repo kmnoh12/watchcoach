@@ -32,7 +32,8 @@ class ExerciseTrackingProfileTest {
         "cycle-axis-return-family-v27" to setOf("seated_row", "cable_seated_row", "machine_row_plate", "high_row_machine"),
         "cycle-axis-return-family-v36" to setOf("one_arm_dumbbell_row"),
         "flexion-extension-pose-v10" to setOf("ez_lying_extension"),
-        "flexion-extension-pose-v9" to (countedStartExercises - "ez_lying_extension"),
+        "flexion-extension-pose-v11" to setOf("cable_pushdown"),
+        "flexion-extension-pose-v9" to (countedStartExercises - setOf("ez_lying_extension", "cable_pushdown")),
         "flexion-extension-pose-v8" to ExerciseMotionCatalog.explicitBindings.filter {
             it.family == MotionFamily.FLEXION_EXTENSION && it.recipe in setOf(MeasurementRecipe.CURL, MeasurementRecipe.TRICEPS_EXTENSION) &&
                 it.exerciseId !in countedStartExercises && it.exerciseId !in setOf("zottman_curl", "tate_press")
