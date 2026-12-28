@@ -186,3 +186,24 @@ incurred by, or claims asserted against, such Contributor by reason
 of your accepting any such warranty or additional liability.
 
 END OF TERMS AND CONDITIONS
+
+Sensor datasets used for running speed estimation and validation
+
+Estimating Running Speed From Wrist- or Waist-Worn Wearable Accelerometer Data:
+A Machine Learning Approach. Davis, J., Oeding, B., and Gruber, A. (2022).
+https://doi.org/10.1123/jmpb.2022-0011
+SEAR wrist data: https://doi.org/10.6084/m9.figshare.21507180
+
+MIMSunit cohort in SEAR
+An Open-Source Monitor-Independent Movement Summary for Accelerometer Data Processing.
+John, D., Tang, Q., Albinali, F., and Intille, S. (2019).
+https://doi.org/10.1123/jmpb.2018-0068
+
+Stair and lift detection
+Raising the Bar(ometer) (2024). https://arxiv.org/abs/2410.02790
+https://github.com/iiMox/project_work_stairs_lift_detection
+CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+
+The running data were used only to fit and test the speed estimates.
+The stair data were used only to tune and test stair and lift detection.
+No original sensor recordings are included in the app.
