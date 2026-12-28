@@ -44,7 +44,7 @@ class MuscleTargetsAssetTest {
 
     @Test
     fun `all 251 exercises retain their previous regional set credits and volume`() {
-        val catalogue = WorkoutData.catalog
+        val catalogue = WorkoutData.catalog.filter { it.cardioMachine == null }
         assertEquals(251, catalogue.size)
         // Digest of the actual pre-correction muscle_targets.json, rather than a second copy of the table.
         val digest = MessageDigest.getInstance("SHA-256").digest(expected(::referenceWeights).toByteArray())
@@ -95,7 +95,7 @@ class MuscleTargetsAssetTest {
 
     @Test
     fun `all catalogue substitute lists retain their previous ranking`() {
-        val catalogue = WorkoutData.catalog
+        val catalogue = WorkoutData.catalog.filter { it.cardioMachine == null }
         val favorites = catalogue.filter { it.favorite }.map { it.id }.toSet()
         val today = 20_000L
         val candidates = catalogue.map { e ->

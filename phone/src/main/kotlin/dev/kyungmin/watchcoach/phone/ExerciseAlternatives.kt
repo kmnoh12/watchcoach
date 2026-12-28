@@ -17,7 +17,8 @@ internal fun exerciseAlternatives(
     favorites: Set<String> = WorkoutData.catalog.filter { it.favorite }.map { it.id }.toSet(),
     today: Long = java.time.LocalDate.now().toEpochDay(),
 ): List<ExerciseDefinition> {
-    val byId = WorkoutData.catalog.associateBy { it.id }
+    if (exercise.cardioMachine != null) return emptyList()
+    val byId = WorkoutData.catalog.filter { it.cardioMachine == null }.associateBy { it.id }
     val days = history.filter { log -> log.sets.any { it.completed && !it.isWarmup } }.groupBy({ it.exerciseId }, { it.epochDay })
     fun candidate(e: ExerciseDefinition): SubstituteCandidate {
         val known = if (ExerciseTraits.of(e.id) != null) e
@@ -29,7 +30,7 @@ internal fun exerciseAlternatives(
             ExerciseSubstitutes.preference(days[e.id].orEmpty(), today, e.id in favorites), listedMuscles(e),
         )
     }
-    return ExerciseSubstitutes.rank(candidate(byId[exercise.id] ?: exercise), WorkoutData.catalog.map(::candidate)).mapNotNull { byId[it.id] }
+    return ExerciseSubstitutes.rank(candidate(byId[exercise.id] ?: exercise), byId.values.map(::candidate)).mapNotNull { byId[it.id] }
 }
 
 private val muscleNames: Set<String> by lazy {

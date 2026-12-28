@@ -178,6 +178,10 @@ internal object ExerciseDefaults {
         val exerciseHistory = history.filter { it.exerciseId == exercise.id }
         val hasCompletedSet = exerciseHistory.any { log -> log.sets.any { it.completed } }
         val rest = if (hasCompletedSet) restSeconds(exercise) else firstWorkoutRestSeconds
+        exercise.cardioMachine?.let { machine ->
+            return RoutineExercise(exercise, mutableListOf(PlannedSet(null, 0,
+                cardioSettings = dev.kyungmin.watchcoach.core.CardioSettings(machine))), rest)
+        }
         if (exercise.kind == dev.kyungmin.watchcoach.core.ExerciseKind.HOLD) return RoutineExercise(exercise,
             MutableList(3) { PlannedSet(startingWeight(exercise, profile), 0, targetDurationSeconds = 30) }, rest)
         val ownHistory = exerciseHistory.filter { targetHistoryEquipment(it.exerciseId, it.equipment, exercise) == exercise.equipment }

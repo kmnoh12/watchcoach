@@ -35,7 +35,7 @@ class CardioScreenTest {
         compose.setContent {
             val machine = selected.value
             if (machine == null) {
-                LibraryScreen(WorkoutData.catalog, LibraryActions({}, {}, {}, cardio = { selected.value = it })) {
+                LibraryScreen(WorkoutData.catalog, LibraryActions({}, {}, { selected.value = it.cardioMachine })) {
                     android.view.View(androidx.test.core.app.ApplicationProvider.getApplicationContext())
                 }
             } else CardioSetup(CardioSettings(machine), { selected.value = null }) { started = it }
@@ -43,7 +43,7 @@ class CardioScreenTest {
         compose.onNodeWithText("유산소").performClick()
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/cardio_library.png")
-        compose.onNodeWithText("인클라인 러닝머신").performClick()
+        compose.onNodeWithContentDescription("인클라인 러닝머신").performClick()
         compose.onNodeWithContentDescription("속도 +").performClick()
         compose.onNodeWithContentDescription("경사 −").performClick()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/cardio_setup.png")

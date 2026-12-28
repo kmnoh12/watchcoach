@@ -2,7 +2,18 @@ package dev.kyungmin.watchcoach.core
 
 import kotlin.math.roundToInt
 
-enum class CardioMachine { TREADMILL, INCLINE, STAIRS, BIKE }
+enum class CardioMachine(val kind: ExerciseKind) {
+    TREADMILL(ExerciseKind.TREADMILL),
+    INCLINE(ExerciseKind.INCLINE_TREADMILL),
+    STAIRS(ExerciseKind.STAIRS),
+    BIKE(ExerciseKind.BIKE);
+
+    val exerciseId = "cardio_" + name.lowercase()
+
+    companion object {
+        fun fromId(id: String) = entries.firstOrNull { it.exerciseId == id }
+    }
+}
 
 data class CardioSettings(
     val machine: CardioMachine,

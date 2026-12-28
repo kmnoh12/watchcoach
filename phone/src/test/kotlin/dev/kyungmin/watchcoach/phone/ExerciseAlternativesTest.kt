@@ -19,6 +19,10 @@ class ExerciseAlternativesTest {
             fun parts(e: ExerciseDefinition) = BodyLoad.partWeights(e.bodyCategory, e.pattern, e.id)
             val offered = exerciseAlternatives(exercise)
             report.append(exercise.id).append(": ").append(offered.joinToString { it.id }).append('\n')
+            if (exercise.cardioMachine != null) {
+                assertTrue(offered.isEmpty())
+                continue
+            }
             assertTrue(exercise.id, offered.size >= 2)
             for (other in offered) assertTrue("${exercise.id} -> ${other.id}", parts(exercise).keys.any { it in parts(other) })
         }
@@ -47,7 +51,7 @@ class ExerciseAlternativesTest {
 
     @Test
     fun `every catalogue exercise has its traits`() {
-        assertEquals(WorkoutData.builtInExerciseIds, ExerciseTraits.ids)
+        assertEquals(WorkoutData.catalog.filter { it.cardioMachine == null }.map { it.id }.toSet(), ExerciseTraits.ids)
     }
 
     @Test

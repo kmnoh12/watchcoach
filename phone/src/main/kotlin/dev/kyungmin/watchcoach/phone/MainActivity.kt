@@ -946,13 +946,6 @@ class MainActivity : ComponentActivity() {
                     catalog = WorkoutData.catalog,
                     actions = LibraryActions(
                         back = onReturn,
-                        cardio = if (place == PLACE_FREE_LIBRARY && activeWorkout == null && calibrationSessionId == null) {
-                            { machine ->
-                                showCardioSetup(machine) {
-                                    openLibrary(onSelect, onReturn, inWorkout, place, state, onRemove, visit)
-                                }
-                            }
-                        } else null,
                         custom = { sheetCoordinator.showCustomExerciseDialog(onSelect, onReturn) },
                         add = { picks.toggle(it); added = picks.added(); removable = picks.removable() },
                         info = { row ->
