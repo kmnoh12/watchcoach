@@ -109,7 +109,10 @@ class WearScreenSurveyTest(private val variant: String, private val dp: Int, pri
         for (machine in dev.kyungmin.watchcoach.core.CardioMachine.entries) {
             val settings = dev.kyungmin.watchcoach.core.CardioSettings(machine, speedTenths = 45,
                 gradeHalves = 30, watts = if (machine.name == "BIKE") 120 else 0)
-            val session = CardioSession(settings, 70.0, 100, 0, java.util.UUID.randomUUID().toString(), steps = if (machine.name == "BIKE") null else 1240)
+            val stairwell = machine.name == "STAIRWELL"
+            val session = CardioSession(settings, 70.0, 100, 0, java.util.UUID.randomUUID().toString(),
+                steps = if (machine.name == "BIKE") null else 1240, climbedM = 30.0.takeIf { stairwell },
+                descendedM = 12.0.takeIf { stairwell })
             state(running = true, name = names.getValue(machine), reps = 0, target = 0) {
                 putExtra("exerciseId", machine.exerciseId)
                 putExtra("holdExercise", true)
@@ -119,6 +122,10 @@ class WearScreenSurveyTest(private val variant: String, private val dp: Int, pri
             }
             idle(500)
             shot(root, "cardio_active_" + machine.name)
+            if (stairwell) {
+                val subtitle = views(root).filterIsInstance<WatchWorkoutFace>().single().subtitle.text.toString()
+                org.junit.Assert.assertFalse(subtitle.endsWith("·"))
+            }
             pager.show(-1)
             shot(root, "cardio_edit_" + machine.name)
             pager.show(0)

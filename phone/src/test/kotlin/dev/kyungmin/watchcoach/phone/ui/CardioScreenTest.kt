@@ -2,6 +2,8 @@ package dev.kyungmin.watchcoach.phone.ui
 
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -11,6 +13,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.kyungmin.watchcoach.core.CardioMachine
+import dev.kyungmin.watchcoach.core.CardioPace
+import dev.kyungmin.watchcoach.core.LiveCardioPace
+import dev.kyungmin.watchcoach.phone.LiveCardioPaceState
 import dev.kyungmin.watchcoach.core.CardioSettings
 import dev.kyungmin.watchcoach.core.CardioRecord
 import dev.kyungmin.watchcoach.phone.CardioHistory
@@ -96,6 +101,92 @@ class CardioScreenTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/cardio_running.png")
         shown.value = model(false)
         compose.onNodeWithText("26:46").assertExists()
+    }
+
+    private fun runningCardio(settings: CardioSettings, attempt: String, now: Long): WorkoutUiModel {
+        val item = WorkoutData.catalog.single { it.id == settings.machine.exerciseId }
+        return WorkoutUiModel("자유운동", false, false, now - 63_000, 0, 0, 0,
+            listOf(ExerciseUi(item.id, item.name, "", false, 90, 0, 0, 0, 1, 0,
+                listOf(SetUi(1, "1", "", null, false, false, "", 90, false)), 0, 0, null,
+                hold = true, cardio = settings, attemptId = attempt)), 0, 0, 0, null,
+            holdElapsedMs = 63_000, holdReadAtMs = now)
+    }
+
+    private val noCardioActions = java.lang.reflect.Proxy.newProxyInstance(WorkoutActions::class.java.classLoader,
+        arrayOf(WorkoutActions::class.java)) { proxy, method, args ->
+        when (method.name) {
+            "equals" -> proxy === args?.get(0)
+            "hashCode" -> System.identityHashCode(proxy)
+            "toString" -> "NoActions"
+            "onEditFinished" -> true
+            else -> null
+        }
+    } as WorkoutActions
+
+    @Test fun everyCardioMachineHasItsOwnLiveCardAndResult() {
+        val now = System.currentTimeMillis()
+        val attempt = java.util.UUID.randomUUID().toString()
+        val machine = mutableStateOf(CardioMachine.TREADMILL)
+        val result = mutableStateOf<CardioRecord?>(null)
+        compose.setContent {
+            val record = result.value
+            if (record == null) {
+                ActiveWorkoutScreen(runningCardio(CardioSettings(machine.value), attempt, now), noCardioActions,
+                    LiveLine("", "t"), LiveLine("", "t")) { android.view.View(appContext()) }
+            } else {
+                val data = ResultPresentation(record.settings.machine.name, "", "", 10, "", emptyList(), "", 0, cardio = record)
+                ResultBody(data)
+            }
+        }
+        for (kind in CardioMachine.entries) {
+            machine.value = kind
+            result.value = null
+            val settings = CardioSettings(kind)
+            val value = if (settings.treadmill) 65 else 9
+            if (settings.livePace) {
+                LiveCardioPaceState.receive(LiveCardioPace(attempt, kind, settings.paceValue, value, now).encode())
+                LiveCardioPaceState.receive(LiveCardioPace(attempt, kind, settings.paceValue, settings.paceValue, now - 1).encode())
+            }
+            compose.waitForIdle()
+            compose.onNodeWithTag("cardioClock").assertIsDisplayed()
+            if (settings.livePace) {
+                compose.onNodeWithText(if (settings.treadmill) "6.5 km/h" else "9단계").assertIsDisplayed()
+            } else compose.onNodeWithTag("cardioPace").assertDoesNotExist()
+            compose.onRoot().captureRoboImage("build/outputs/roborazzi/cardio_live_${kind.name}.png")
+
+            val pace = if (settings.livePace) CardioPace().add(300_000, settings, settings.paceValue, null)
+                .add(300_000, settings, value, if (settings.treadmill) null else 75) else null
+            val realStairs = kind == CardioMachine.STAIRWELL
+            result.value = CardioRecord(attempt, now, 600_000, settings, if (kind == CardioMachine.BIKE) null else 650,
+                120, 135, climbedM = 30.takeIf { realStairs }, descendedM = 12.takeIf { realStairs }, pace = pace)
+            compose.waitForIdle()
+            if (settings.treadmill) {
+                compose.onNodeWithText("5.25 km/h").assertExists()
+                compose.onNodeWithText("0.88 km").assertExists()
+            } else if (realStairs) {
+                compose.onNodeWithText("650걸음 · ↑ 10층 · ↓ 4층").assertExists()
+            }
+            compose.onRoot().captureRoboImage("build/outputs/roborazzi/cardio_result_${kind.name}.png")
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "ko-rKR-w320dp-h390dp-xhdpi")
+    fun largeTextShortWindowLeavesTheCardioControlsClear() {
+        RuntimeEnvironment.setFontScale(2.0f)
+        val now = System.currentTimeMillis()
+        val machine = mutableStateOf(CardioMachine.INCLINE)
+        compose.setContent {
+            ActiveWorkoutScreen(runningCardio(CardioSettings(machine.value), "", now), noCardioActions,
+                LiveLine("", "t"), LiveLine("", "t")) { android.view.View(appContext()) }
+        }
+        compose.onNodeWithText("세트 후 휴식").assertDoesNotExist()
+        compose.onNodeWithText("일시정지").assertIsDisplayed()
+        compose.onNodeWithText("종료").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/cardio_short_INCLINE.png")
+        machine.value = CardioMachine.STAIRS
+        compose.onNodeWithText("단계").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/cardio_short_STAIRS.png")
     }
 
     @Test fun tappingTheSpeedTypesItAndSavesOnlyTheFinishedNumber() {

@@ -1150,7 +1150,7 @@ class MainActivity : Activity() {
         if ((board == WatchBoard.TIMED || board == WatchBoard.MANUAL) && active) {
             face.title.visibility = View.VISIBLE
             if (board == WatchBoard.TIMED) {
-                face.setSubtitle("${getString(R.string.watch_set_number, setIndex + 1)} · ${setValues()}",
+                face.setSubtitle(listOfNotNull(getString(R.string.watch_set_number, setIndex + 1), setValues().ifEmpty { null }).joinToString(" · "),
                     WatchWorkoutFace.BOARD_WHITE, dot = WatchWorkoutFace.SAGE, medium = true)
                 face.goal.text = if (paused) getString(R.string.watch_paused) else ""
                 face.goal.visibility = View.VISIBLE
@@ -1162,7 +1162,7 @@ class MainActivity : Activity() {
             val otherName = getString(if (side) R.string.watch_other_leg else R.string.watch_other_hand)
             val oneArm = dev.kyungmin.watchcoach.core.UnilateralExercises.initial(exerciseId) != null
             face.title.visibility = View.VISIBLE
-            face.setSubtitle("${getString(R.string.watch_set_number, setIndex + 1)} · ${setValues()}",
+            face.setSubtitle(listOfNotNull(getString(R.string.watch_set_number, setIndex + 1), setValues().ifEmpty { null }).joinToString(" · "),
                 WatchWorkoutFace.BOARD_WHITE, dot = if (pausedSide) WatchWorkoutFace.BOARD_WHITE else face.boardColor, medium = true)
             face.goal.text = when {
                 pausedSide -> "$otherName · ${getString(R.string.watch_paused)}"

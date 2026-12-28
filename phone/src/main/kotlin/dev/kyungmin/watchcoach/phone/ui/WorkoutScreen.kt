@@ -204,6 +204,7 @@ fun ActiveWorkoutScreen(
     }
     val activeIndex = model.exerciseIndex.coerceIn(0, model.exercises.lastIndex.coerceAtLeast(0))
     val current = model.exercises.getOrNull(activeIndex)
+    val showRestBar = current?.cardio == null || inRest
     val idleRestSeconds = model.supersetRestSeconds ?: current?.restSeconds ?: 0
 
     val pager = rememberPagerState(initialPage = activeIndex) { model.exercises.size }
@@ -321,6 +322,7 @@ fun ActiveWorkoutScreen(
                 subtitle = exercise.muscles,
                 superset = exercise.superset,
                 collapse = collapse,
+                cardioTitle = exercise.cardio != null,
                 showLive = { short, large -> if (exercise.cardio != null) cardioRunning || cardioDone != null else !model.isPreview && !(editing != null && (large || short)) && !(short && large) },
                 onInfo = { if (closeEditor()) actions.onExerciseInfo(activeIndex) },
             ) {
@@ -437,7 +439,7 @@ fun ActiveWorkoutScreen(
             if (setClockLeft != null) {
                 SetClockBar(setClockLeft, model.paused, actions::onAdjustSetClock)
             }
-            if (editing != null && sideKeypadOpen) {
+            if (!showRestBar || editing != null && sideKeypadOpen) {
                 // Landscape / wide tabletop keypad: the rest strip stands upright between the set list and the keypad instead.
             } else if (keypadTakesAll) {
                 // No height for the rest strip: closing the keypad brings the rest bar back.
@@ -562,7 +564,7 @@ fun ActiveWorkoutScreen(
             ) {
                 Row(Modifier.fillMaxHeight()) {
                     // Upright rest strip: it separates the set list from the keypad the way the flat strip does in portrait.
-                    Box(
+                    if (showRestBar) Box(
                         Modifier.width(38.dp).fillMaxHeight().background(KColors.Surface).tapClickable { if (closeEditor()) restExpanded = true },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -828,6 +830,7 @@ internal fun WorkoutViewerOverlay(
     showLive: (Boolean, Boolean) -> Boolean,
     superset: Boolean = false,
     onInfo: (() -> Unit)? = null,
+    cardioTitle: Boolean = false,
     panel: @Composable () -> Unit,
 ) {
     val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
@@ -837,6 +840,7 @@ internal fun WorkoutViewerOverlay(
         val tiny = maxHeight < 56.dp
         val nameLine = 22.dp * fontScale
         val showName = maxHeight >= nameLine
+        val titleLines = if (cardioTitle && maxHeight >= nameLine * 2 + 12.dp) 2 else 1
         val showPanel = showLive(short, large)
         val showMuscles = !short && !(showPanel && fontScale > 1.5f && maxHeight < 220.dp)
         val infoSize = if (onInfo == null) 0.dp else minOf(44.dp, maxHeight).coerceAtLeast(24.dp)
@@ -847,7 +851,9 @@ internal fun WorkoutViewerOverlay(
             content = {
                 Column(Modifier.padding(start = 14.dp, top = if (tiny) 0.dp else 10.dp)) {
                     if (showName) Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(name, color = KColors.OnViewer, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                        if (cardioTitle) FitText(name, KColors.OnViewer, 17.sp, Modifier.weight(1f, fill = false),
+                            fontWeight = FontWeight.Medium, maxLines = titleLines, lineHeight = 21.sp)
+                        else Text(name, color = KColors.OnViewer, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1,
                             style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(
                                 color = androidx.compose.ui.graphics.Color.Black, blurRadius = 6f,
                             )),
@@ -880,7 +886,7 @@ internal fun WorkoutViewerOverlay(
             val panelTop = height - bottom - ((panel?.height ?: 0) * scale).roundToInt()
             val right = if (panelTop < infoSize.roundToPx()) infoSize.roundToPx() else bottom
             // If the readings reach the title, reserve their measured width beside it.
-            val titleHeight = (nameLine + 10.dp + if (showMuscles) 16.dp * fontScale else 0.dp).roundToPx()
+            val titleHeight = (nameLine * titleLines + 10.dp + if (showMuscles) 16.dp * fontScale else 0.dp).roundToPx()
             val reserve = if (panel != null && panelTop < titleHeight) {
                 scale = minOf(scale, width * 0.5f / panel.width.coerceAtLeast(1))
                 maxOf(infoSize.roundToPx(), right + (panel.width * scale).roundToInt())

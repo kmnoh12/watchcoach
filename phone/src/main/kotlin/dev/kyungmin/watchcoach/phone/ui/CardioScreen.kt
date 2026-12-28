@@ -42,7 +42,7 @@ internal fun CardioControls(
             editing == SetField.CARDIO_MAIN, if (canEdit) ({ onType(SetField.CARDIO_MAIN) }) else null) { if (canEdit) onAdjust(values.adjust(false, it)) }
         values.secondary?.let {
             CardioField(stringResource(if (values.treadmill) R.string.cardio_grade else R.string.cardio_watts),
-                if (values.treadmill) stringResource(R.string.cardio_grade_value, it) else it,
+                if (values.treadmill) stringResource(R.string.cardio_grade_value, it) else "$it W",
                 canEdit && values != values.adjust(true, -1), null,
                 editing == SetField.CARDIO_SECOND, if (canEdit) ({ onType(SetField.CARDIO_SECOND) }) else null) { delta ->
                 if (canEdit) onAdjust(values.adjust(true, delta))
@@ -77,7 +77,12 @@ internal fun CardioSettings.keypad(field: SetField): CardioKeypad {
     val secondLabel = if (secondary == null) null else stringResource(if (treadmill) R.string.cardio_grade else R.string.cardio_watts)
     return CardioKeypad(
         label = if (second) secondLabel.orEmpty() else stringResource(primaryLabel()),
-        unit = if (!treadmill) null else if (second) "%" else "km/h",
+        unit = when {
+            treadmill && second -> "%"
+            treadmill -> "km/h"
+            second && secondary != null -> "W"
+            else -> null
+        },
         decimals = takesDecimals(second),
         next = secondLabel.takeIf { !second },
     )
@@ -95,7 +100,8 @@ private fun CardioField(label: String, value: String, canRemove: Boolean, emphas
                         editing: Boolean, onType: (() -> Unit)?, change: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 68.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 8.dp)) {
-            Text(emphasis?.first ?: label, fontSize = 16.sp, color = KColors.White)
+            if (emphasis == null) FitText(label, KColors.White, 16.sp)
+            else Text(emphasis.first, fontSize = 16.sp, color = KColors.White)
             emphasis?.let { Text(it.second, fontSize = 12.sp, lineHeight = 16.sp, color = KColors.Accent) }
         }
         NumberStepper(value, "$label −", "$label +",
