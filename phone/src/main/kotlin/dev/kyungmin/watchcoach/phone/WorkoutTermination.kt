@@ -135,16 +135,20 @@ internal fun reapplyUnsavedSetEdits(stored: WorkoutSnapshot, base: WorkoutSnapsh
         fun <T> pick(field: (PlannedSetSnapshot) -> T): T = if (field(e) != field(b)) field(e) else field(s)
         // A count typed again with the same number is still typed: a count that arrived meanwhile does not replace it.
         val typed = e.repSource != b.repSource && e.repSource == SetRepSource.MANUAL
+        val completed = pick { it.completed }
+        val record = if (completed) s.cardioRecord else null
         s.copy(
-            targetReps = pick { it.targetReps }, weightKg = pick { it.weightKg }, completed = pick { it.completed },
+            targetReps = pick { it.targetReps }, weightKg = pick { it.weightKg }, completed = completed,
             performedReps = if (typed) e.performedReps else pick { it.performedReps }, repSource = pick { it.repSource }, setType = pick { it.setType },
             restSeconds = pick { it.restSeconds }, restOverrideSeconds = pick { it.restOverrideSeconds },
             gripType = pick { it.gripType }, rpe = pick { it.rpe }, unilateral = if (typed) e.unilateral else pick { it.unilateral },
-            cardioSettings = pick { it.cardioSettings },
+            // A completed cardio record freezes its settings (onCardioChange only edits open sets).
+            cardioSettings = if (record != null) s.cardioSettings else pick { it.cardioSettings },
+            cardioRecord = record,
             targetDurationSeconds = pick { it.targetDurationSeconds }, durationSeconds = pick { it.durationSeconds },
         )
     }
     if (sets == stored.plannedSets) return stored
-    return stored.copy(plannedSets = sets, performedReps = sets.filter { it.completed }.groupBy { it.exerciseId }
+    return stored.copy(plannedSets = sets, performedReps = sets.filter { it.completed && it.cardioSettings == null }.groupBy { it.exerciseId }
         .mapValues { (_, done) -> done.sumOf { it.performedReps ?: 0 } })
 }

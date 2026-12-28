@@ -103,4 +103,24 @@ class CardioEndTest {
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         assertEquals(1, MainActivity::class.java.getDeclaredMethod("savableSets").apply { isAccessible = true }.invoke(activity))
     }
+
+    @Test fun reapplyingConcurrentCardioEditsPreservesSnapshotInvariants() {
+        val base = workout(cardio())
+        val doneRecord = CardioRecord(attempt, start + 10_000, 600_000, settings, 900, 99, 130)
+        val storedCompleted = workout(
+            cardio().copy(completed = true, durationSeconds = 600, completedDurationMs = 600_000, cardioRecord = doneRecord),
+        )
+        // 1) User adjusted speed on phone right as watch completed cardio in the store.
+        val editedSpeed = workout(cardio().copy(cardioSettings = settings.adjust(false, 5)))
+        val mergedSpeed = reapplyUnsavedSetEdits(storedCompleted, base, editedSpeed)
+        assertEquals(doneRecord, mergedSpeed.plannedSets.single().cardioRecord)
+        assertEquals(settings, mergedSpeed.plannedSets.single().cardioSettings)
+        assertTrue(mergedSpeed.performedReps.isEmpty())
+
+        // 2) User unchecked a completed cardio set while a concurrent background save still holds cardioRecord.
+        val editedUnchecked = workout(cardio().copy(completed = false, durationSeconds = null))
+        val mergedUnchecked = reapplyUnsavedSetEdits(storedCompleted, storedCompleted, editedUnchecked)
+        assertFalse(mergedUnchecked.plannedSets.single().completed)
+        assertNull(mergedUnchecked.plannedSets.single().cardioRecord)
+    }
 }
