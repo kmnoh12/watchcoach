@@ -158,8 +158,16 @@ class Transfer:
         return out, q, t
 
 
-def grip_objects(objs):
+def grip_objects(objs, key=None):
     import re
+
+    # The tower exports these moving handles with Blender's numbered suffixes.
+    # Match the actual grip only, excluding the stem, rope block and end stops.
+    attachments = {
+        "cable_tower~h=high~g=straight~p=straight_arm": {"bar.005"},
+    }
+    if key in attachments:
+        return [o for o in objs if o["name"] in attachments[key]]
 
     select = re.compile(
         r"grip|handle|shaft|pullup|bar_main|^bar$|^barbell|^pull_up|dip_bar|^rope_cord"
@@ -533,7 +541,7 @@ def convert(clip, apk, outdir, tr):
         machine = json.loads(z.read(PREFIX + "data/" + key + ".json"))
         acts, points = decode(z.read(PREFIX + "human_v5/" + key + ".bin"))
         result, q, t = tr.skin(points)
-        options = handles(grip_objects(machine["objects"]), acts, machine.get("acts"))
+        options = handles(grip_objects(machine["objects"], key), acts, machine.get("acts"))
         row = {}
         chosen = {}
         for side in "lr":
@@ -595,7 +603,7 @@ def convert(clip, apk, outdir, tr):
                     again = True
             if not again:
                 break
-            options = handles(grip_objects(machine["objects"]), acts, machine.get("acts"))
+            options = handles(grip_objects(machine["objects"], key), acts, machine.get("acts"))
         for side, part in chosen.items():
             if part in shifted:
                 row[side]["handle_shift_mm"], row[side]["shifted_parts"] = shifted[part]

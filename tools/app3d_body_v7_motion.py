@@ -1266,7 +1266,56 @@ def cable_front_raise_away(cx=0., cy=-.54, widen=.08, hand_dx=0., hand_dy=0.):
     return fix
 
 
+def straight_arm_pulldown(rig, c, acts, P, S, info):
+    """Carry the fitted starting grip on an arc around the shoulders."""
+    # Reuse the initial grasp so the fingers never slide around the shaft.
+    offset = np.array([0, -.12, 0])
+    P = np.repeat(P[:1], len(acts), 0) + offset
+    S, info = rig.skeleton(P)
+    bar = c.pick("bar.005")
+    stem = c.pick("handle_stem")
+    cable_name = "cable.024"
+    cables = c.pick(cable_name)
+    pulley, eye = sorted(c.ends(cables[0]), key=lambda p: -p[2])
+    centre = c.ends(bar[0]).mean(0)
+    pivot = "upperarm_"
+    axis = (joint(rig, S, pivot + "l")[0] + joint(rig, S, pivot + "r")[0]) / 2
+    angle = np.radians(-115 * acts)
+    R = rodrigues(np.outer(angle, [1, 0, 0]))
+    for side in "lr":
+        origin = joint(rig, S, pivot + side)
+        wrist = joint(rig, S, "hand_" + side)
+        elbow = info[side]["elbow"]
+        turn_hand(rig, S, side, R)
+        info[side]["elbow"] = origin + np.einsum("fij,fj->fi", R, elbow - origin)
+        place_arm(rig, S, info, side, wrist=origin + np.einsum("fij,fj->fi", R, wrist - origin))
+
+    # The stem swivels around the bar so its eye always points at the pulley.
+    rotation = rodrigues(np.outer(np.interp(c.acts, acts, angle), [1, 0, 0]))
+    target = axis + rotation @ (centre + offset - axis)
+    direction = nrm(pulley - target)
+    tip = target + np.linalg.norm(eye - centre) * direction
+    swivel = rodrigues(np.outer(np.arctan2(-direction[:, 1], direction[:, 2]), [1, 0, 0]))
+    for i in bar + stem + cables:
+        c.hold(i)
+    for i in c.objects("bar.005", "handle_stem"):
+        c.objs[i] = (*c.objs[i][:2], c.objs[i][2][:1])
+    c.rigid(bar, c.objects("bar.005"), np.eye(3), target - centre)
+    c.rigid(stem, c.objects("handle_stem"), swivel, target - swivel @ centre)
+    for i in cables:
+        c.aim(i, tip, near=pulley)
+    from retarget_app3d_cable_hands import span
+    for i in c.objects(cable_name):
+        obj, verts, matrices = c.objs[i]
+        radius = np.linalg.norm(matrices[0, 0, :3])
+        span(obj, np.broadcast_to(pulley, tip.shape), tip, radial=radius)
+        c.objs[i] = (obj, verts, np.asarray(obj["m"]).reshape(-1, 4, 4))
+    stack_follows(c, np.linalg.norm(tip - pulley, axis=1))
+    return P, S, info
+
+
 MOTIONS = {
+    "cable_tower~h=high~g=straight~p=straight_arm": straight_arm_pulldown,
     "cable_tower~h=low~g=straight~p=up": cable_front_raise_away(cy=-.54, widen=.08),
     "cable_tower~h=low~g=d~p=up": cable_front_raise_away(cx=.05, cy=-.54, widen=.09, hand_dx=-.06, hand_dy=-.04),
     "pec_deck~m=reverse_single": hand_on_upright_grip,
