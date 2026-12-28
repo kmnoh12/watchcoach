@@ -447,6 +447,12 @@ class ProgressionTargetsTest {
             assertEquals(listOf(16, 16), next(first, log(p, 1), log(p, 2), log(first, 3))!!.map { it.targetReps }, pattern)
         }
     }
+    @Test fun bodyweightRowsLegCurlsAndBridgesKeepGainingRepsWithoutWeight() {
+        for (pattern in listOf("row", "leg_curl", "hip")) {
+            val p = plan(null to 15, null to 15, pattern = pattern, load = ProgressionLoad.BODYWEIGHT)
+            assertEquals(listOf(16, 15), next(p, log(p, 1), log(p, 2))!!.map { it.targetReps }, pattern)
+        }
+    }
     @Test fun carriesAndOlympicLiftsStayOutOfProgression() {
         val base = plan(20.0 to 10, pattern = "forearm")
         val carry = base.copy(key = base.key.copy(exerciseId = "farmers_carry"))

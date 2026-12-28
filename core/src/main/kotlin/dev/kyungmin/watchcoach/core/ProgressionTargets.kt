@@ -52,7 +52,7 @@ object ProgressionDefaults {
     /** Small shoulder muscles: weight is not raised automatically when one step is more than 15% of the load. */
     val cautiousPatterns = setOf("lateral_raise", "rear_delt", "rotation", "front_raise")
     /** Without added weight these only gain reps, also past the usual ceiling. */
-    val repsOnlyPatterns = setOf("push_up", "dip", "vertical_pull", "squat", "core_flexion", "core_stability", "core_rotation")
+    val repsOnlyPatterns = setOf("push_up", "dip", "vertical_pull", "squat", "row", "leg_curl", "hip", "core_flexion", "core_stability", "core_rotation")
     /** Recorded in reps for now, but its measure is distance or time. */
     val excludedIds = setOf("farmers_carry")
     fun upper(pattern: String): Int? = when (pattern) { in compound -> 10; in isolation -> 12; else -> null }
