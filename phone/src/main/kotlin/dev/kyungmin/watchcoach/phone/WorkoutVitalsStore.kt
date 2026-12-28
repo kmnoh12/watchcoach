@@ -39,7 +39,10 @@ internal class WorkoutVitalsStore(private val context: Context) {
             if (end > 0) {
                 output.seek(end - RECORD_BYTES)
                 val previous = requireNotNull(readSample(output))
-                if (sourceNs <= previous.sourceNs || at - previous.point.receivedAtMs < 2_000) return@synchronized
+                val gapMs = at - previous.point.receivedAtMs
+                // The watch sends the first valid reading of a new phase ahead of its normal sampling interval.
+                if (sourceNs <= previous.sourceNs || gapMs <= 0 ||
+                    (phase == previous.point.phase && gapMs < 2_000)) return@synchronized
             }
             // Drop an incomplete tail left by an interrupted write before appending.
             if (output.length() != end) output.setLength(end)
