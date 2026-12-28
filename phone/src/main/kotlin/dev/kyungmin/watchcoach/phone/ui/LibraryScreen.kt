@@ -278,8 +278,10 @@ private fun LibraryBody(
             else -> catalog.filter { it.id in favorites.ids }
         }
     }
-    val count = flat?.size ?: catalog.count {
-        (equipment == LibraryState.ALL || it.equipment == equipment) && body in ExerciseTaxonomy.bodies(it.bodyCategory, it.pattern, it.id)
+    val count = flat?.size ?: remember(catalog, catalog.size, equipment, body) {
+        catalog.count {
+            (equipment == LibraryState.ALL || it.equipment == equipment) && body in ExerciseTaxonomy.bodies(it.bodyCategory, it.pattern, it.id)
+        }
     }
 
     Column(Modifier.fillMaxSize().then(if (edgeScroll != null) Modifier.nestedScroll(edgeScroll) else Modifier)) {

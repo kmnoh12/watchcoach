@@ -137,10 +137,11 @@ fun ExerciseBrowser(
                         add(LibRow.Header("$bodyName/${key.second}", key.second, inSection.size))
                         // Stable sort: favorites first, otherwise the catalog's own order (basic grip before the variations).
                         val sorted = inSection.sortedByDescending { it.exercise.favorite }
+                        val families = sorted.groupBy({ it.exercise.family }, { it.exercise })
                         val emitted = mutableSetOf<String>()
                         sorted.forEach { entry ->
                             val family = entry.exercise.family
-                            val members = sorted.filter { it.exercise.family == family }.map { it.exercise }
+                            val members = families.getValue(family)
                             if (family.isNotEmpty() && members.size >= 2) {
                                 if (emitted.add(family)) {
                                     val familyKey = "$bodyName/$family"
