@@ -31,7 +31,9 @@ android {
         // The store listing has its own permanent id, so it installs beside the OTA build.
         if (storeBuild) applicationId = "app.watchcoach.android"
         // The everyday OTA build sits beside the store build: inverted icon and its own name tell them apart.
-        manifestPlaceholders["appIcon"] = if (storeBuild) "@mipmap/ic_launcher" else "@mipmap/ic_launcher_dev"
+        val launcherIcon = if (storeBuild) "@mipmap/ic_launcher" else "@mipmap/ic_launcher_dev"
+        manifestPlaceholders["appIcon"] = launcherIcon
+        resValue("drawable", "ic_splash", launcherIcon)
         manifestPlaceholders["appIconRound"] = if (storeBuild) "@mipmap/ic_launcher_round" else "@mipmap/ic_launcher_dev_round"
         manifestPlaceholders["appLabel"] = if (storeBuild) "@string/app_name" else "워치코치 개발판"
         minSdk = 29
