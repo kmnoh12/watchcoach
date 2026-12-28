@@ -1619,8 +1619,8 @@ def zercher_barbell_clear(rig, c, acts, P, S, info):
     return P, S, info
 
 
-def clean_front_rack(ramp_in, ramp_out, d_rack):
-    """Lift both elbows high and forward into a front-squat rack during the clean catch while keeping hands locked on the bar."""
+def clean_front_rack(ramp_in, ramp_out, d_rack, el_dz=-.012, hand_tilt_deg=0.0):
+    """Catch the barbell on the anterior delts (collarbone height) with nearly horizontal forward upper arms."""
     def smoothstep(x):
         x = np.clip(x, 0.0, 1.0)
         return x * x * (3.0 - 2.0 * x)
@@ -1634,14 +1634,32 @@ def clean_front_rack(ramp_in, ramp_out, d_rack):
     def fix(rig, c, acts, P, S, info):
         F = len(S)
         w = env(np.asarray(acts, float))
-        step_body = np.outer(w, d_rack)
+        # Lift and whip elbows forward first, then tuck (+Y) onto the collarbone so the bar clears chest/forearms during turnover.
+        w_vec = np.stack([w, w * w, w], 1)
+        step_body = w_vec * np.asarray(d_rack, float)
+        wr_mid0 = 0.5 * (joint(rig, S, "hand_l") + joint(rig, S, "hand_r"))
+        wr_mid = wr_mid0 + step_body
 
-        # Move the barbell rigidly with the wrists during the catch so the grip stays locked and clears the chest/neck.
+        # Optional rigid pitch around X through the wrists so the bar seats on the collarbone while keeping grip locked.
         wc = env(np.asarray(c.acts, float))
-        step_c = np.outer(wc, d_rack)
+        wc_vec = np.stack([wc, wc * wc, wc], 1)
+        step_c = wc_vec * np.asarray(d_rack, float)
         moving_recs = [i for i, r in enumerate(c.recs) if len(r["pos"]) > 1]
         moving_objs = [i for i, (_, _, m) in enumerate(c.objs) if len(m) > 1]
-        c.rigid(moving_recs, moving_objs, np.eye(3), step_c)
+        if abs(hand_tilt_deg) > 1e-3:
+            ang_b = w * np.radians(hand_tilt_deg)
+            R_b = rodrigues(np.outer(ang_b, [1.0, 0.0, 0.0]))
+            ang_c = wc * np.radians(hand_tilt_deg)
+            R_c = rodrigues(np.outer(ang_c, [1.0, 0.0, 0.0]))
+            piv_c = np.stack([np.interp(c.acts, acts, wr_mid[:, k]) for k in range(3)], 1)
+            piv0_c = np.stack([np.interp(c.acts, acts, wr_mid0[:, k]) for k in range(3)], 1)
+            # x_new = R_c @ (x + step_c - piv_c) + piv_c = R_c @ (x - piv0_c) + piv_c
+            t_c = piv_c - np.einsum("fij,fj->fi", R_c, piv0_c)
+            c.rigid(moving_recs, moving_objs, R_c, t_c)
+            for side in "lr":
+                turn_hand(rig, S, side, R_b)
+        else:
+            c.rigid(moving_recs, moving_objs, np.eye(3), step_c)
 
         Lu = np.linalg.norm(rig.P[rig.ni["lowerarm_l"]] - rig.P[rig.ni["upperarm_l"]])
         Lf = np.linalg.norm(rig.P[rig.ni["hand_l"]] - rig.P[rig.ni["lowerarm_l"]])
@@ -1651,7 +1669,7 @@ def clean_front_rack(ramp_in, ramp_out, d_rack):
             wr = joint(rig, S, "hand_" + side) + step_body
             old_el = info[side]["elbow"].copy()
 
-            # Compute target high front-rack elbow on the exact 2-bone IK circle (elbows high and straight forward).
+            # Exact 2-bone IK elbow circle: solve closed-form for forward (-Y) upper arm at height sh_z + el_dz.
             chord = wr - sh
             d = np.linalg.norm(chord, axis=1)
             u = chord / np.maximum(d, 1e-6)[:, None]
@@ -1660,26 +1678,33 @@ def clean_front_rack(ramp_in, ramp_out, d_rack):
             r_ring = np.sqrt(np.maximum(0.0, Lu ** 2 - along ** 2))
             c_ring = sh + along[:, None] * u
 
-            # Unit perpendicular directions on the elbow circle: match front_squat's high-forward rack elbow direction.
+            # Orthonormal basis on the elbow circle: e1 is horizontal pointing forward (-Y), e2 points upward (+Z).
+            e1 = np.cross(u, np.broadcast_to([0.0, 0.0, 1.0], u.shape))
+            e1_n = np.linalg.norm(e1, axis=1, keepdims=True)
+            e1 = np.where(e1_n > 1e-6, e1 / np.maximum(e1_n, 1e-6), np.array([0.0, -1.0, 0.0]))
+            e1 = np.where(e1[:, 1:2] > 0.0, -e1, e1)
+            e2 = nrm(np.cross(u, e1))
+            e2 = np.where(e2[:, 2:3] < 0.0, -e2, e2)
+            sin_th = np.clip((sh[:, 2] + el_dz - c_ring[:, 2]) / np.maximum(r_ring * e2[:, 2], 1e-6), -.98, .98)
+            cos_th = np.sqrt(np.maximum(0.0, 1.0 - sin_th ** 2))
+            p_goal = cos_th[:, None] * e1 + sin_th[:, None] * e2
+
             p_old = old_el - sh
             p_old = nrm(p_old - (p_old * u).sum(1)[:, None] * u)
-            hint = np.broadcast_to(nrm(np.array([sign * .38, -.85, .36])), (F, 3))
-            p_goal = nrm(hint - (hint * u).sum(1)[:, None] * u)
 
-            # Rotate smoothly along the circle (going outward through +sign*X rather than inward through the chest).
+            # Rotate smoothly along the circle (always whipping underneath/forward, never over the top of the bar).
             q_old = np.cross(u, p_old)
             ang = np.arctan2((q_old * p_goal).sum(1), (p_old * p_goal).sum(1))
-            # Check midpoint at ang/2; if it swings inward across x=0 toward the chest, take the outward arc.
             mid_dir = np.cos(ang / 2)[:, None] * p_old + np.sin(ang / 2)[:, None] * q_old
-            flip = (mid_dir[:, 0] * sign) < -.25
+            flip = mid_dir[:, 2] > .35
             ang = np.where(flip, ang - np.sign(ang) * 2.0 * np.pi, ang)
 
             p_blend = np.cos(w * ang)[:, None] * p_old + np.sin(w * ang)[:, None] * q_old
-            info[side]["elbow"] = c_ring + r_ring[:, None] * p_blend
+            # Move wrist first so x0 == x, then set the exact target elbow on the 2-bone circle.
             place_arm(rig, S, info, side, wrist=wr)
+            info[side]["elbow"] = c_ring + r_ring[:, None] * p_blend
+            place_arm(rig, S, info, side)
 
-            # Ensure wrist stays naturally extended under the bar in front rack without forearm twist spike.
-            # (Hands were moved rigidly with wr via place_arm; keep hand orientation matching the catch grip.)
         return P, S, info
     return fix
 
@@ -2330,7 +2355,7 @@ MOTIONS = {
     "pallof_press_std": pallof_align_and_face(-1.15),
     "zercher_squat": zercher_barbell_clear,
     "front_squat": barbell_clear_front(-.068, .000),
-    "hang_clean": clean_front_rack((.15, .25), (.83, .92), (0.0, -.030, -.045)),
+    "hang_clean": clean_front_rack((.18, .28), (.83, .92), (0.0, .042, .050), el_dz=-.025, hand_tilt_deg=0.0),
     "power_clean": clean_front_rack((.54, .68), None, (0.0, -.040, -.074)),
     "upright_row_dumbbell": upright_row_db_clear,
     "leg_press_calf": leg_press_calf_clear,
