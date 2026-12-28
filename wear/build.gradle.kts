@@ -93,10 +93,9 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.14.1")
     implementation(project(":core"))
     implementation("androidx.core:core-ktx:1.16.0")
-    implementation("androidx.health:health-services-client:1.1.0-rc02")
     implementation("androidx.wear:wear-ongoing:1.0.0")
     implementation("androidx.wear:wear-remote-interactions:1.1.0")
-    // Health Services already brings this at runtime; expose its Future API when compiling remote launch calls.
+    // Remote launch calls use Guava's ListenableFuture.
     implementation("com.google.guava:guava:32.0.1-android")
     implementation("com.google.android.gms:play-services-wearable:20.0.1")
 }
