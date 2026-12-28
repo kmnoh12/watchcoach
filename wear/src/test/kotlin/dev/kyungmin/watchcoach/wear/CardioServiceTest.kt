@@ -237,4 +237,53 @@ class CardioServiceTest {
         assertEquals(expected.toDouble(), shown.kcal.toDouble(), 2.0)
         assertEquals(expected.toDouble(), saved.kcal.toDouble(), 2.0)
     }
+
+    @Test fun liveStairsMessagesUseLivePriorityCoalesceAndNeverBlockControlCommands() {
+        val app = RuntimeEnvironment.getApplication()
+        val queue = java.util.concurrent.PriorityBlockingQueue<Runnable>()
+        val gate = java.util.concurrent.CountDownLatch(1)
+        val started = java.util.concurrent.CountDownLatch(1)
+        val executor = java.util.concurrent.ThreadPoolExecutor(
+            1, 1, 0L, java.util.concurrent.TimeUnit.MILLISECONDS, queue,
+        )
+        try {
+            val dispatcher = WearOutboundDispatcher(
+                context = app,
+                outboundQueue = queue,
+                executorProvider = { executor },
+                pendingDeliveryKeys = java.util.Collections.synchronizedSet(mutableSetOf()),
+                emulatorBridge = EmulatorBridgeClient { _, _ -> },
+                isEmulator = { false },
+            )
+            assertEquals(
+                WearOutboundDispatcher.PRIORITY_LIVE,
+                dispatcher.outboundPriority(LiveStairs.PATH, coalescible = true),
+            )
+            // Block the single worker thread so queued messages pile up as on a weak link.
+            executor.execute { started.countDown(); gate.await(5, java.util.concurrent.TimeUnit.SECONDS) }
+            assertTrue(started.await(5, java.util.concurrent.TimeUnit.SECONDS))
+
+            val ran = mutableListOf<String>()
+            repeat(WearOutboundDispatcher.MAX_OUTBOUND_QUEUE + 5) { i ->
+                val p = dispatcher.outboundPriority(LiveStairs.PATH, coalescible = true)
+                dispatcher.enqueueOutbound(LiveStairs.PATH, p, coalescible = true) { ran += "stairs-$i" }
+            }
+            // All live stairs messages coalesce into a single latest entry.
+            assertEquals(1, queue.size)
+            val controlAccepted = dispatcher.enqueueOutbound(
+                WearSync.PATH_WORKOUT_CONTROL,
+                dispatcher.outboundPriority(WearSync.PATH_WORKOUT_CONTROL, coalescible = false),
+                coalescible = false,
+            ) { ran += "control" }
+            assertTrue(controlAccepted)
+            gate.countDown()
+            executor.shutdown()
+            assertTrue(executor.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS))
+            // Control runs before live stairs, and only the newest stairs message runs.
+            assertEquals(listOf("control", "stairs-${WearOutboundDispatcher.MAX_OUTBOUND_QUEUE + 4}"), ran)
+        } finally {
+            gate.countDown()
+            executor.shutdownNow()
+        }
+    }
 }

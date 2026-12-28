@@ -129,7 +129,7 @@ internal class WearOutboundDispatcher(
         repAnnouncement && path == WearSync.PATH_LIVE -> PRIORITY_REP_LIVE
         path == WearSync.PATH_CAPTURE_MANIFEST_V3 -> PRIORITY_CAPTURE
         path == WearSync.PATH_LIVE || path == WearSync.PATH_STATE || path == WearSync.PATH_SAMPLE ||
-            path == WearSync.PATH_HEART_RATE_SAMPLE -> PRIORITY_LIVE
+            path == WearSync.PATH_HEART_RATE_SAMPLE || path == dev.kyungmin.watchcoach.core.LiveStairs.PATH -> PRIORITY_LIVE
         else -> PRIORITY_CONTROL
     }
 
