@@ -1595,7 +1595,55 @@ def ez_lying_extension(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def plate_front_raise(rig, c, acts, P, S, info):
+    """Raise the plate on a front-raise arc with nearly straight arms instead of curling the elbows."""
+    t = acts
+    theta = np.radians(34 + 58 * t)  # 0: clear of thighs (34 deg forward), 1: shoulder height (92 deg)
+    # Direction along the arm raise arc in YZ (character faces -Y).
+    arm_dir = np.stack([np.zeros_like(t), -np.sin(theta), -np.cos(theta)], 1)
+    # Normal to the arc pointing downward/forward-outward for a subtle ~15 deg soft elbow bend.
+    bend_dir = np.stack([np.zeros_like(t), np.cos(theta), -np.sin(theta)], 1)
+
+    grips = []
+    for side, sign in zip("lr", (1, -1)):
+        shoulder = joint(rig, S, "upperarm_" + side)
+        upper, lower, hand = (rig.P[rig.ni[n + side]] for n in ("upperarm_", "lowerarm_", "hand_"))
+        Lu, Lf = np.linalg.norm(lower - upper), np.linalg.norm(hand - lower)
+        # Keep a slight soft bend (~16 deg) so arms look natural and straight rather than curled.
+        reach = .98 * (Lu + Lf)
+        wx = sign * (.205 + .031)
+        dx = wx - shoulder[:, 0]
+        yz_reach = np.sqrt(np.maximum(.04, reach ** 2 - dx ** 2))
+        wrist = shoulder + np.stack([dx, np.zeros_like(t), np.zeros_like(t)], 1) + yz_reach[:, None] * arm_dir
+        # Solve exact elbow position with subtle outward+downward bend.
+        chord = wrist - shoulder
+        d = np.linalg.norm(chord, axis=1)
+        u = chord / d[:, None]
+        along = (Lu ** 2 + d ** 2 - Lf ** 2) / (2 * d)
+        out = np.sqrt(np.maximum(0.0, Lu ** 2 - along ** 2))
+        hint = nrm(np.stack([sign * .55 * np.ones_like(t), np.zeros_like(t), np.zeros_like(t)], 1) + .85 * bend_dir)
+        perp = nrm(hint - (hint * u).sum(1)[:, None] * u)
+        elbow = shoulder + along[:, None] * u + out[:, None] * perp
+        info[side]["elbow"] = elbow
+        fingers = arm_dir
+        palm = np.broadcast_to(np.array([-sign, 0.0, 0.0]), arm_dir.shape).copy()
+        grips.append(grasp(rig, P, S, info, side, wrist, fingers, palm, .019, (.070, .031), curl=True))
+
+    centre = (grips[0] + grips[1]) / 2
+    centre_c = play(centre[:, None], acts, c.acts)[:, 0]
+    alpha_c = np.radians(90) - np.interp(c.acts, acts, theta)
+    R_c = rodrigues(np.outer(alpha_c, [1, 0, 0]))
+    face_i = c.objects("plate_face")[0]
+    orig_loc = c.objs[face_i][2][:, 3, :3]
+    moving_recs = [i for i, r in enumerate(c.recs) if len(r["pos"]) > 1]
+    moving_objs = [i for i, (_, _, m) in enumerate(c.objs) if len(m) > 1]
+    t_delta = centre_c - np.einsum("fij,fj->fi", R_c, orig_loc)
+    c.rigid(moving_recs, moving_objs, R_c, t_delta)
+    return P, S, info
+
+
 MOTIONS = {
+    "plate_front_raise": plate_front_raise,
     "ez_lying_extension": ez_lying_extension,
     "cable_tower~h=high~g=rope~p=face_pull": face_pull,
     "cable_tower~h=high~g=rope~p=down": rope_extension,
