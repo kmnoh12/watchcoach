@@ -21,7 +21,7 @@ class ProgressionEngine {
     /** Pure: only confirmed historical sets drive a next plan. Never mutates its input or lowers a load. */
     fun nextTargets(
         plan: ProgressionPlan, history: List<ExerciseLog>,
-        settings: ProgressionSettings = ProgressionSettings(), increment: IncrementCandidate = ProgressionDefaults.increment(plan.key.equipment),
+        settings: ProgressionSettings = ProgressionSettings(), increment: IncrementCandidate = ProgressionDefaults.increment(plan.key.equipment, exerciseId = plan.key.exerciseId),
     ): List<ProgressionSetTarget>? {
         if (!settings.enabled || plan.load == ProgressionLoad.TIME || plan.key.exerciseId in ProgressionDefaults.excludedIds) return null
         val defaultUpper = ProgressionDefaults.upper(plan.pattern) ?: return null
@@ -85,7 +85,8 @@ class ProgressionEngine {
             val nextWeight = weight?.let { ProgressionDefaults.nextWeight(it, increment, plan.load == ProgressionLoad.ASSISTANCE) }
             // Compare the actual hardware stage (including snapping), in either load direction.
             // Confirming a step confirms availability, not that a large relative jump is easy.
-            val largeJump = plan.load != ProgressionLoad.BODYWEIGHT && !increment.needsConfirmation &&
+            // A plate hung on the body is a small part of what is lifted, so it is never a large jump.
+            val largeJump = plan.load != ProgressionLoad.BODYWEIGHT && plan.load != ProgressionLoad.WEIGHTED_BODYWEIGHT && !increment.needsConfirmation &&
                 weight != null && weight > 0.0 && nextWeight != null &&
                 kotlin.math.abs(nextWeight - weight) > weight * 0.15
             val reps = if (previous.progressionEligible && previous.reps > 0) previous.reps

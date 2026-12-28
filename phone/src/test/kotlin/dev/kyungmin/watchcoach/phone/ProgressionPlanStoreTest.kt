@@ -523,4 +523,28 @@ class ProgressionPlanStoreTest {
         )
         assertEquals(listOf("70×9", "50×8"), preview.exercises.map { it.sets.single().previous })
     }
+
+    @Test fun platesAndKettlebellsRaiseByTheirOwnStep() {
+        val units = WorkoutUnitStore(context)
+        fun raise(id: String, weight: Double, pounds: Boolean): Double {
+            clear()
+            units.saveDefaultUnitIsPounds(pounds)
+            val unit = if (pounds) WeightUnit.LB else WeightUnit.KG
+            val r = routine()
+            r.exercises[0] = RoutineExercise(WorkoutData.catalog.single { it.id == id }, mutableListOf(PlannedSet(unit.toKg(weight), 10, setId = "work")))
+            record(r, "one", 1)
+            record(r, "two", 2)
+            ProgressionPlanStore(context).prefill(r).getOrThrow()
+            return unit.fromKg(r.exercises[0].sets.single().weightKg!!)
+        }
+        try {
+            for ((id, from, to) in listOf(Triple("weighted_pull_up", 10.0, 12.5), Triple("weighted_dip", 20.0, 22.5), Triple("goblet_squat", 28.0, 32.0),
+                Triple("kettlebell_swing", 32.0, 36.0), Triple("trap_bar_deadlift", 100.0, 105.0))) assertEquals(id, to, raise(id, from, false), 1e-6)
+            for ((id, from, to) in listOf(Triple("weighted_pull_up", 25.0, 30.0), Triple("weighted_dip", 45.0, 50.0), Triple("goblet_squat", 80.0, 90.0),
+                Triple("trap_bar_deadlift", 225.0, 235.0))) assertEquals(id, to, raise(id, from, true), 1e-6)
+        } finally {
+            units.prefs.edit().clear().commit()
+            ExerciseDefaults.poundSteps = false
+        }
+    }
 }

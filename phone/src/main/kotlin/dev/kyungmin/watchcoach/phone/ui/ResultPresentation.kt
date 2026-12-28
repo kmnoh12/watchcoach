@@ -212,7 +212,7 @@ internal fun resultNextGoals(
                 .filter { it.equipment == equipment } + normalizedCurrent
             val increment = incrementStore.candidate(
                 first.exerciseId, equipment, ownHistory.flatMap { it.sets }.mapNotNull { it.weightKg }, unit,
-            ).getOrDefault(ProgressionDefaults.increment(equipment, unit = unit))
+            ).getOrDefault(ProgressionDefaults.increment(equipment, unit = unit, exerciseId = first.exerciseId))
             val plan = ProgressionPlan(
                 ProgressionKey(current.routineId, first.exerciseId, first.exerciseIndex, equipment,
                     current.plannedSets.filter { it.exerciseId == first.exerciseId && it.exerciseIndex != first.exerciseIndex }.mapTo(mutableSetOf()) { it.exerciseIndex }),

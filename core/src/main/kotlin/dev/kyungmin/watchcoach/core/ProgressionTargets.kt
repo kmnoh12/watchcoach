@@ -59,7 +59,7 @@ object ProgressionDefaults {
     fun lower(pattern: String, upper: Int): Int = (upper - if (pattern in compound) 4 else 6).coerceAtLeast(1)
     fun increment(
         equipment: String, observedWeights: List<Double> = emptyList(), confirmedKg: Double? = null,
-        unit: WeightUnit = WeightUnit.KG,
+        unit: WeightUnit = WeightUnit.KG, exerciseId: String = "",
     ): IncrementCandidate {
         if (confirmedKg != null) {
             require(confirmedKg.isFinite() && confirmedKg > 0)
@@ -67,7 +67,12 @@ object ProgressionDefaults {
         val stepKg = confirmedKg ?: when (equipment) {
             "바벨", "머신", "케이블", "핀 머신" -> 5.0
             "덤벨" -> 2.0
-            else -> return IncrementCandidate(null, true)
+            else -> when (exerciseId) {
+                "weighted_pull_up", "weighted_dip", "plate_front_raise" -> 2.5 // one small plate
+                "goblet_squat", "kettlebell_swing" -> 4.0 // kettlebell sizes: 12, 16, 20...
+                "trap_bar_deadlift" -> 5.0 // loaded like a barbell
+                else -> return IncrementCandidate(null, true)
+            }
         }
         // In a pound gym the same steps are 10 lb and 5 lb respectively.
         val step = if (unit == WeightUnit.LB) unit.toKg(roundPounds(unit.fromKg(stepKg)).coerceAtLeast(5.0)) else stepKg
