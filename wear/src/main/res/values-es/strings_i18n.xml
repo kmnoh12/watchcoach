@@ -149,6 +149,7 @@
     <string name="watch_stat_avg_hr">Pulso medio</string>
     <string name="watch_stat_sets">Series</string>
     <string name="watch_stat_volume_kg">Volumen kg</string>
+    <string name="watch_stat_volume_lb">Volumen lb</string>
     <string name="watch_state_unavailable">Estado no disponible\nRevisa el móvil\nToca para reintentar</string>
     <string name="watch_step_10s">10 s</string>
     <string name="watch_swipe_up_reps">Desliza ↑ · anota reps</string>

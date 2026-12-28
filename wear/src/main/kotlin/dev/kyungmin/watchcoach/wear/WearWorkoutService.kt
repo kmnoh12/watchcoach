@@ -2816,6 +2816,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         WatchSessionTally.get(this).observe(
             sessionId, setId, attemptId, running, resting, paused, reps, weightKg, heartRate, now,
             assisted = dev.kyungmin.watchcoach.core.AssistedExercise.matches(exerciseId, exerciseName),
+            pounds = weightUnit == WeightUnit.LB,
         )
         recordState.currentRecord()?.let { WatchSessionTally.get(this).noteSetRecord(it.sessionId, it.setId) }
         val phase = currentPhase()

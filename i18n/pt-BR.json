@@ -1034,6 +1034,10 @@
    "text": "Volume kg",
    "srcHash": "63cf450c"
   },
+  "watch_stat_volume_lb": {
+   "text": "Volume lb",
+   "srcHash": "e5931725"
+  },
   "watch_stat_avg_hr": {
    "text": "FC média",
    "srcHash": "7baa01c4"

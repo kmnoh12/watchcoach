@@ -10,17 +10,20 @@ import java.time.temporal.TemporalAdjusters
 internal class WatchHomeStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("watch-home", Context.MODE_PRIVATE)
     /** What the watch itself measured for the finished workout; a value it never saw is null, not zero. */
-    data class Summary(val elapsedMs: Long?, val sets: Int?, val volumeKg: Double?, val averageHeartRate: Int?, val recordsBroken: Int?) {
+    data class Summary(val elapsedMs: Long?, val sets: Int?, val volumeKg: Double?, val averageHeartRate: Int?, val recordsBroken: Int?,
+        val volumeInPounds: Boolean = false) {
         fun encode(): String = JSONObject().apply {
             elapsedMs?.let { put("elapsedMs", it) }; sets?.let { put("sets", it) }; volumeKg?.let { put("volumeKg", it) }
             averageHeartRate?.let { put("averageHeartRate", it) }; recordsBroken?.let { put("recordsBroken", it) }
+            if (volumeInPounds) put("volumeInPounds", true)
         }.toString()
         companion object {
             fun decode(raw: String): Summary? = runCatching {
                 val json = JSONObject(raw)
                 Summary(json.optLong("elapsedMs", -1L).takeIf { it >= 0 }, json.optInt("sets", -1).takeIf { it >= 0 },
                     json.optDouble("volumeKg", Double.NaN).takeIf { it.isFinite() && it >= 0.0 },
-                    json.optInt("averageHeartRate", -1).takeIf { it in 20..240 }, json.optInt("recordsBroken", -1).takeIf { it >= 0 })
+                    json.optInt("averageHeartRate", -1).takeIf { it in 20..240 }, json.optInt("recordsBroken", -1).takeIf { it >= 0 },
+                    json.optBoolean("volumeInPounds", false))
             }.getOrNull()
         }
     }

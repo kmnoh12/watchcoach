@@ -1028,6 +1028,10 @@
    "text": "ボリュームkg",
    "srcHash": "63cf450c"
   },
+  "watch_stat_volume_lb": {
+   "text": "ボリュームlb",
+   "srcHash": "e5931725"
+  },
   "watch_stat_avg_hr": {
    "text": "平均心拍",
    "srcHash": "7baa01c4"

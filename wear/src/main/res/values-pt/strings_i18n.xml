@@ -149,6 +149,7 @@
     <string name="watch_stat_avg_hr">FC média</string>
     <string name="watch_stat_sets">Séries</string>
     <string name="watch_stat_volume_kg">Volume kg</string>
+    <string name="watch_stat_volume_lb">Volume lb</string>
     <string name="watch_state_unavailable">Status indisponível\nVeja no celular\nToque para tentar</string>
     <string name="watch_step_10s">10 s</string>
     <string name="watch_swipe_up_reps">Deslize ↑ · anote reps</string>

@@ -149,6 +149,7 @@
     <string name="watch_stat_avg_hr">平均心率</string>
     <string name="watch_stat_sets">组数</string>
     <string name="watch_stat_volume_kg">容量 kg</string>
+    <string name="watch_stat_volume_lb">容量 lb</string>
     <string name="watch_state_unavailable">无法获取手表状态\n请在手机上查看训练\n点按重试</string>
     <string name="watch_step_10s">10秒</string>
     <string name="watch_swipe_up_reps">上滑 · 记录次数</string>

@@ -149,6 +149,7 @@
     <string name="watch_stat_avg_hr">Ø Puls</string>
     <string name="watch_stat_sets">Sätze</string>
     <string name="watch_stat_volume_kg">Volumen kg</string>
+    <string name="watch_stat_volume_lb">Volumen lb</string>
     <string name="watch_state_unavailable">Status unbekannt\nAm Handy prüfen\nTippen: erneut</string>
     <string name="watch_step_10s">10 s</string>
     <string name="watch_swipe_up_reps">Hoch · Wdh.</string>

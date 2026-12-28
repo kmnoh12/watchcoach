@@ -149,6 +149,7 @@
     <string name="watch_stat_avg_hr">평균 심박</string>
     <string name="watch_stat_sets">세트</string>
     <string name="watch_stat_volume_kg">볼륨 kg</string>
+    <string name="watch_stat_volume_lb">볼륨 lb</string>
     <string name="watch_state_unavailable">워치 상태 확인 불가\n폰에서 운동을 확인해 주세요\n눌러서 다시 확인</string>
     <string name="watch_step_10s">10초</string>
     <string name="watch_swipe_up_reps">위로 · 횟수 기록</string>

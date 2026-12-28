@@ -1034,6 +1034,10 @@
    "text": "Volumen kg",
    "srcHash": "63cf450c"
   },
+  "watch_stat_volume_lb": {
+   "text": "Volumen lb",
+   "srcHash": "e5931725"
+  },
   "watch_stat_avg_hr": {
    "text": "Ø Puls",
    "srcHash": "7baa01c4"

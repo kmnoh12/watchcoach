@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
+import dev.kyungmin.watchcoach.core.WeightUnit
 
 /**
  * Screen 12, the workout result: time on top, then sets, volume and average heart rate in one row, today's
@@ -51,7 +52,11 @@ internal class WorkoutResultView(context: Context) : Grid432(context) {
         time.text = summary?.elapsedMs?.let(::duration) ?: "—"
         stats.bind(listOfNotNull(
             summary?.sets?.let { it.toString() to context.getString(R.string.watch_stat_sets) },
-            summary?.volumeKg?.let { "%,d".format(context.resources.configuration.locales[0], Math.round(it)) to context.getString(R.string.watch_stat_volume_kg) },
+            summary?.volumeKg?.let {
+                val unit = if (summary.volumeInPounds) WeightUnit.LB else WeightUnit.KG
+                "%,d".format(context.resources.configuration.locales[0], Math.round(unit.fromKg(it))) to
+                    context.getString(if (summary.volumeInPounds) R.string.watch_stat_volume_lb else R.string.watch_stat_volume_kg)
+            },
             summary?.averageHeartRate?.let { it.toString() to context.getString(R.string.watch_stat_avg_hr) },
         ))
         val records = summary?.recordsBroken?.takeIf { it > 0 }

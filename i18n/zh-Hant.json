@@ -1028,6 +1028,10 @@
    "text": "容量 kg",
    "srcHash": "63cf450c"
   },
+  "watch_stat_volume_lb": {
+   "text": "容量 lb",
+   "srcHash": "e5931725"
+  },
   "watch_stat_avg_hr": {
    "text": "平均心率",
    "srcHash": "7baa01c4"

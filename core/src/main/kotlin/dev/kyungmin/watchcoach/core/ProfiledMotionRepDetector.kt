@@ -516,7 +516,7 @@ class ProfiledMotionRepDetector(
     )
     private val dumbbellExtension = if (algorithmId == DUMBBELL_EXTENSION_RETURN &&
         profile.exerciseId == "dumbbell_triceps_extension"
-    ) DumbbellExtensionReturn() else null
+    ) DumbbellExtensionReturn(handwardX) else null
     private val cycleCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN && dumbbellExtension == null &&
         plank == null && hangReturn == null && hingeCounter == null && rowReturnStopCounter == null && chinCounter == null && gobletCounter == null
     ) CycleAxisRepDetector(

@@ -149,6 +149,7 @@
     <string name="watch_stat_avg_hr">Avg HR</string>
     <string name="watch_stat_sets">Sets</string>
     <string name="watch_stat_volume_kg">Volume kg</string>
+    <string name="watch_stat_volume_lb">Volume lb</string>
     <string name="watch_state_unavailable">Status unknown\nCheck your phone\nTap to retry</string>
     <string name="watch_step_10s">10s</string>
     <string name="watch_swipe_up_reps">Swipe up · log reps</string>

@@ -139,6 +139,20 @@ class CycleAxisRepDetectorTest {
     }
 
     @Test
+    fun extensionsCountTheSameOnTheRightWrist() {
+        val profile = ExerciseTrackingProfiles.resolve("dumbbell_triceps_extension")
+        fun ends(samples: List<SensorSample>, handwardX: Int): List<Long> {
+            val detector = ProfiledMotionRepDetector(profile, handwardX)
+            detector.beginCounting()
+            return samples.mapNotNull { detector.add(it)?.endTimestampNs }
+        }
+        val left = overheadSwing(5)
+        val right = left.map { it.copy(accelerationX = -it.accelerationX, gyroscopeY = -it.gyroscopeY, gyroscopeZ = -it.gyroscopeZ) }
+        assertEquals(5, ends(left, 1).size)
+        assertEquals(ends(left, 1), ends(right, ForearmAxis.handwardX("RIGHT", false)))
+    }
+
+    @Test
     fun extensionFinishOnlyClosesACompletedReturnOnce() {
         val profile = ExerciseTrackingProfiles.resolve("dumbbell_triceps_extension")
         val detector = ProfiledMotionRepDetector(profile)

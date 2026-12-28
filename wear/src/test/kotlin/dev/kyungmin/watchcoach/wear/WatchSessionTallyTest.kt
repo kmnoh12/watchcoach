@@ -25,6 +25,21 @@ class WatchSessionTallyTest {
         assertNull("No records were announced", summary.recordsBroken)
     }
 
+    @Test fun aPoundSetMakesTheResultShowPoundsEvenAfterARestart() {
+        tally.observe("lb", "a", "1", true, false, false, 10, 45.359237, 0, 1_000L, pounds = true)
+        tally.observe("lb", "a", "1", false, true, false, 10, 45.359237, 0, 2_000L)
+        WatchSessionTally::class.java.getDeclaredField("instance").apply { isAccessible = true }.set(null, null)
+        val summary = WatchHomeStore.Summary.decode(requireNotNull(tally.finish("lb", 3_000L)).encode())!!
+        assertTrue(summary.volumeInPounds)
+        val app = RuntimeEnvironment.getApplication()
+        val view = WorkoutResultView(app)
+        view.bind("12:00", summary, "", 0, false)
+        assertEquals("1,000", view.stats.values[1].text.toString())
+        assertEquals(app.getString(R.string.watch_stat_volume_lb), view.stats.labels[1].text.toString())
+        tally.observe("kg", "a", "1", true, false, false, 10, 45.0, 0, 1_000L)
+        assertFalse(tally.finish("kg", 2_000L)!!.volumeInPounds)
+    }
+
     @Test fun recordsCountDistinctSetsSurviveRestartAndIgnoreOtherSessions() {
         tally.observe("records", "a", "1", true, false, false, 8, 20.0, 0, 1_000L)
         tally.noteSetRecord("records", "a")

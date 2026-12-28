@@ -1533,6 +1533,12 @@
       "context": "Result volume stat label",
       "maxChars": 16
     },
+    "watch_stat_volume_lb": {
+      "text": "볼륨 lb",
+      "scope": "wear",
+      "context": "Result volume stat label",
+      "maxChars": 16
+    },
     "watch_stat_avg_hr": {
       "text": "평균 심박",
       "scope": "wear",

@@ -7,8 +7,11 @@ import kotlin.math.min
  * On the left wrist the overhead swing rotates mainly around Y and Z. Gravity moves
  * toward +X as the elbow bends and back toward +Y as it straightens. Require both
  * signals: a wrist turn alone can also be the dumbbell passing in front of the head.
+ *
+ * The right wrist makes the mirrored movement: watch X points to the elbow there ([handwardX] is -1), so X
+ * gravity and the Y/Z turn change sign while Y gravity stays the same.
  */
-internal class DumbbellExtensionReturn {
+internal class DumbbellExtensionReturn(private val handwardX: Int = ForearmAxis.DEFAULT_HANDWARD_X) {
     private var lastNs = 0L
     private var firstSample = true
     private var startNs = 0L
@@ -39,10 +42,10 @@ internal class DumbbellExtensionReturn {
 
     fun add(sample: SensorSample): ProfiledMotionRepEvent? {
         val now = sample.timestampNs
-        val x = sample.accelerationX.toDouble()
+        val x = sample.accelerationX.toDouble() * handwardX
         val y = sample.accelerationY.toDouble()
         val z = sample.accelerationZ.toDouble()
-        val swing = (sample.gyroscopeY + sample.gyroscopeZ) * 0.70710678
+        val swing = (sample.gyroscopeY + sample.gyroscopeZ) * 0.70710678 * handwardX
         if (sample.sensorAccuracy == 0 || !x.isFinite() || !y.isFinite() || !z.isFinite() || !swing.isFinite()) {
             clearStroke()
             lastNs = 0L
