@@ -74,18 +74,45 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         true
     }
 
-    fun receiveCardio(measurement: CardioMeasurement): Boolean = synchronized(lock) {
+    fun receiveCardio(measurement: CardioMeasurement): Boolean =
+        receiveCardioOutcome(measurement, sessionClosed = false) == CardioReceiveOutcome.SAVED
+
+    internal fun receiveCardioOutcome(measurement: CardioMeasurement, sessionClosed: Boolean): CardioReceiveOutcome = synchronized(lock) {
         val id = measurement.sessionId
         val key = "session:$id"
-        if (prefs.contains(PROJECTION_DELETED + id) || prefs.contains("cardio-deleted:$id")) return@synchronized true
-        val record = prefs.getString(key, null)?.let(::JSONObject) ?: return@synchronized false
-        val stored = decode(record)
-        val updated = stored.withMeasurement(measurement) ?: return@synchronized false
-        if (stored != updated) {
-            record.put("snapshot", WorkoutSnapshotCodec.encode(updated))
-            check(prefs.edit().putString(key, record.toString()).commit())
+        if (prefs.contains(PROJECTION_DELETED + id) || prefs.contains("cardio-deleted:$id") || wasDeleted(id)) {
+            return@synchronized CardioReceiveOutcome.DISCARDED
         }
-        true
+        val raw = prefs.getString(key, null)
+        if (raw != null) {
+            val record = runCatching { JSONObject(raw) }.getOrElse { return@synchronized CardioReceiveOutcome.RETRY }
+            val stored = runCatching { decode(record) }.getOrElse { return@synchronized CardioReceiveOutcome.RETRY }
+            val set = stored.plannedSets.singleOrNull { it.setId == measurement.setId && it.attemptId == measurement.attemptId }
+                ?: return@synchronized CardioReceiveOutcome.DISCARDED
+            val machine = measurement.record.settings.machine
+            if (set.cardioSettings?.machine != machine) return@synchronized CardioReceiveOutcome.DISCARDED
+            val saved = set.cardioRecord ?: return@synchronized CardioReceiveOutcome.RETRY
+            if (saved.settings.machine != machine) return@synchronized CardioReceiveOutcome.DISCARDED
+            val updated = stored.withMeasurement(measurement) ?: return@synchronized CardioReceiveOutcome.DISCARDED
+            if (stored != updated) {
+                record.put("snapshot", WorkoutSnapshotCodec.encode(updated))
+                if (!prefs.edit().putString(key, record.toString()).commit()) return@synchronized CardioReceiveOutcome.RETRY
+            }
+            return@synchronized CardioReceiveOutcome.SAVED
+        }
+        val unrecordedRaw = prefs.getString(UNRECORDED + id, null)
+        if (unrecordedRaw != null) {
+            val record = runCatching { JSONObject(unrecordedRaw) }.getOrElse { return@synchronized CardioReceiveOutcome.RETRY }
+            val stored = runCatching { decode(record) }.getOrElse { return@synchronized CardioReceiveOutcome.RETRY }
+            val set = stored.plannedSets.singleOrNull { it.setId == measurement.setId && it.attemptId == measurement.attemptId }
+                ?: return@synchronized CardioReceiveOutcome.DISCARDED
+            return@synchronized if (set.cardioSettings?.machine == measurement.record.settings.machine) {
+                CardioReceiveOutcome.RETRY
+            } else {
+                CardioReceiveOutcome.DISCARDED
+            }
+        }
+        if (sessionClosed) CardioReceiveOutcome.DISCARDED else CardioReceiveOutcome.RETRY
     }
 
     /** Old watch retries and backups use the original UUID as their session identity. */

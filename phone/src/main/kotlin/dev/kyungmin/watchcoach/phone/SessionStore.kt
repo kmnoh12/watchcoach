@@ -25,6 +25,9 @@ internal sealed interface AwayApplyOutcome {
     data class Applied(val snapshot: WorkoutSnapshot, val here: Boolean) : AwayApplyOutcome
 }
 
+/** Whether a watch cardio measurement was applied, permanently inapplicable (ACK to stop retries), or deferred. */
+internal enum class CardioReceiveOutcome { SAVED, DISCARDED, RETRY }
+
 /** [atMs] is when the last set's rest ran out; [pausedMs] is the pause total up to then. */
 internal data class WorkoutEnd(val atMs: Long, val pausedMs: Long) {
     fun activeMs(startedAtMs: Long, nowMs: Long): Long = (minOf(nowMs, atMs) - startedAtMs - pausedMs).coerceAtLeast(0)
@@ -508,11 +511,22 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
         }
     }
 
-    fun receiveCardio(measurement: CardioMeasurement): Boolean = synchronized(lock) {
-        val active = read()
-        if (active?.sessionId != measurement.sessionId) return@synchronized FinishedWorkoutStore(context).receiveCardio(measurement)
-        val updated = active.withMeasurement(measurement) ?: return@synchronized false
-        updated == active || commit(updated)
+    fun receiveCardio(measurement: CardioMeasurement): Boolean =
+        receiveCardioOutcome(measurement) == CardioReceiveOutcome.SAVED
+
+    internal fun receiveCardioOutcome(measurement: CardioMeasurement): CardioReceiveOutcome = synchronized(lock) {
+        val active = runCatching { read() }.getOrElse { return@synchronized CardioReceiveOutcome.RETRY }
+        if (active?.sessionId == measurement.sessionId) {
+            val set = active.plannedSets.singleOrNull { it.setId == measurement.setId && it.attemptId == measurement.attemptId }
+                ?: return@synchronized CardioReceiveOutcome.DISCARDED
+            val machine = measurement.record.settings.machine
+            if (set.cardioSettings?.machine != machine) return@synchronized CardioReceiveOutcome.DISCARDED
+            val saved = set.cardioRecord ?: return@synchronized CardioReceiveOutcome.RETRY
+            if (saved.settings.machine != machine) return@synchronized CardioReceiveOutcome.DISCARDED
+            val updated = active.withMeasurement(measurement) ?: return@synchronized CardioReceiveOutcome.DISCARDED
+            return@synchronized if (updated == active || commit(updated)) CardioReceiveOutcome.SAVED else CardioReceiveOutcome.RETRY
+        }
+        FinishedWorkoutStore(context).receiveCardioOutcome(measurement, isSessionClosed(measurement.sessionId))
     }
 
     /** Changes with every saved step of the workout. */
