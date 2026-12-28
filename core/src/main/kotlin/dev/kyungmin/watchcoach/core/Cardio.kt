@@ -170,13 +170,28 @@ data class CardioRecord(
 }
 
 /** A measurement belongs to one attempt, even when the phone is already on another exercise. */
-data class CardioMeasurement(val sessionId: String, val setId: String, val attemptId: String, val record: CardioRecord) {
+data class CardioMeasurement(
+    val sessionId: String,
+    val setId: String,
+    val attemptId: String,
+    val record: CardioRecord,
+    /** Time the watch actually had sensors running for this attempt, or null from older watches. */
+    val measuredMs: Long? = null,
+) {
     init {
         require(listOf(sessionId, setId, attemptId).all { it.matches(Regex("[A-Za-z0-9._-]{1,160}")) })
         require(record.id == attemptId)
+        require(measuredMs == null || measuredMs in 0..record.elapsedMs)
     }
 
-    fun encode() = "1|$sessionId|$setId|$attemptId|${record.encode()}"
+    /** V1 format readable by every phone version (omits [measuredMs]). */
+    fun encodeV1() = "1|$sessionId|$setId|$attemptId|${record.encode()}"
+
+    fun encode() = if (measuredMs != null && measuredMs != record.elapsedMs) {
+        "2|$sessionId|$setId|$attemptId|$measuredMs|${record.encode()}"
+    } else {
+        encodeV1()
+    }
 
     companion object {
         const val PATH = "/watchcoach/workout/cardio-measurement"
@@ -184,9 +199,19 @@ data class CardioMeasurement(val sessionId: String, val setId: String, val attem
 
         fun decode(payload: String): CardioMeasurement {
             require(payload.length <= 800)
-            val fields = payload.split('|', limit = 5)
-            require(fields.size == 5 && fields[0] == "1")
-            return CardioMeasurement(fields[1], fields[2], fields[3], CardioRecord.decode(fields[4]))
+            return when {
+                payload.startsWith("1|") -> {
+                    val fields = payload.split('|', limit = 5)
+                    require(fields.size == 5)
+                    CardioMeasurement(fields[1], fields[2], fields[3], CardioRecord.decode(fields[4]), measuredMs = null)
+                }
+                payload.startsWith("2|") -> {
+                    val fields = payload.split('|', limit = 6)
+                    require(fields.size == 6)
+                    CardioMeasurement(fields[1], fields[2], fields[3], CardioRecord.decode(fields[5]), measuredMs = fields[4].toLong())
+                }
+                else -> throw IllegalArgumentException("Unsupported CardioMeasurement format")
+            }
         }
     }
 }
@@ -201,6 +226,7 @@ fun WorkoutSnapshot.withMeasurement(measurement: CardioMeasurement, weightKg: Do
     // The phone clock and the user's latest settings are authoritative. When the watch only observed
     // a different span or older settings, recompute calories for the phone's full exercise time
     // without fabricating steps or climbed/descended metres for the unmeasured part.
+    val observedMs = (measurement.measuredMs ?: measured.elapsedMs).coerceIn(0, saved.elapsedMs)
     val kcal = if (kotlin.math.abs(saved.elapsedMs - measured.elapsedMs) >= 5_000L || saved.settings != measured.settings) {
         saved.settings.calories(
             saved.elapsedMs,
@@ -209,7 +235,7 @@ fun WorkoutSnapshot.withMeasurement(measurement: CardioMeasurement, weightKg: Do
             measured.averageBpm,
             measured.climbedM?.toDouble(),
             measured.descendedM?.toDouble(),
-            measuredMs = minOf(measured.elapsedMs, saved.elapsedMs),
+            measuredMs = observedMs,
         )
     } else {
         measured.kcal

@@ -229,13 +229,21 @@ class CardioServiceTest {
                 .getStringExtra("cardioRecord")!!,
         )
         send("COMPLETE") { putExtra("exerciseId", ""); putExtra("setId", ""); putExtra("attemptId", ""); putExtra("doneAttempts", arrayOf(attempt)) }
-        val saved = queued().single().record
+        val queuedPacket = queued().single()
+        val saved = queuedPacket.record
 
         val expected = stairs.calories(phoneElapsedMs + watchRunMs, 70.0, null, null)
         assertEquals(watchSteps, shown.steps)
         assertEquals(watchSteps, saved.steps)
         assertEquals(expected.toDouble(), shown.kcal.toDouble(), 2.0)
         assertEquals(expected.toDouble(), saved.kcal.toDouble(), 2.0)
+        assertNotNull(queuedPacket.measuredMs)
+        assertTrue(
+            "queued measuredMs=${queuedPacket.measuredMs} should reflect 5 min watch window",
+            queuedPacket.measuredMs!! in (watchRunMs - 2_000L)..(watchRunMs + 2_000L),
+        )
+        assertTrue(queuedPacket.encode().startsWith("2|"))
+        assertTrue(queuedPacket.encodeV1().startsWith("1|"))
     }
 
     @Test fun liveStairsMessagesUseLivePriorityCoalesceAndNeverBlockControlCommands() {

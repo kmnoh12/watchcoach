@@ -47,6 +47,7 @@ object WearSync {
     const val KEY_PAYLOAD = "payload"
     const val KEY_SESSION = "session"
     const val COMPACT_SET_V1 = "COMPACT_SET_V1"
+    const val CARDIO_MEASURED_V1 = "CARDIO_MEASURED_V1"
 
     fun captureAssetPath(captureId: String): String {
         require(captureId.matches(Regex("[A-Za-z0-9._-]{1,160}"))) { "Invalid capture id" }
@@ -319,11 +320,14 @@ object WearSync {
         detectors: Set<String> = emptySet(),
         languageTag: String = "",
         compactSet: Boolean = false,
+        cardioMeasured: Boolean = false,
     ): String {
         val base = listOf("1", device, System.currentTimeMillis()).joinToString("|")
-        if (!compactRest && detectors.isEmpty() && languageTag.isBlank() && !compactSet) return base
+        if (!compactRest && detectors.isEmpty() && languageTag.isBlank() && !compactSet && !cardioMeasured) return base
         val f3 = if (compactRest) "COMPACT_REST_V1" else ""
         val f4 = detectors.sorted().joinToString(",")
+        val f6 = if (compactSet) COMPACT_SET_V1 else ""
+        if (cardioMeasured) return "$base|$f3|$f4|${languageTag.trim()}|$f6|$CARDIO_MEASURED_V1"
         if (compactSet) return "$base|$f3|$f4|${languageTag.trim()}|$COMPACT_SET_V1"
         return if (languageTag.isNotBlank()) "$base|$f3|$f4|${languageTag.trim()}"
         else if (f4.isNotEmpty()) "$base|$f3|$f4"
@@ -354,6 +358,12 @@ object WearSync {
         val fields = parse(heartbeat)
         return fields.getOrNull(0) == "1" && fields.getOrNull(1) == "phone" &&
             fields.getOrNull(6) == COMPACT_SET_V1
+    }
+
+    fun supportsCardioMeasured(heartbeat: String): Boolean {
+        val fields = parse(heartbeat)
+        return fields.getOrNull(0) == "1" && fields.getOrNull(1) == "phone" &&
+            fields.getOrNull(7) == CARDIO_MEASURED_V1
     }
 
     /** [plan]: the fingerprint of the plan this watch holds, empty for none; null when it does not say. */

@@ -77,7 +77,10 @@ class WearCommandService : WearableListenerService() {
 
     private fun observeRestHeartbeat(path: String, payload: String, nodeId: String) {
         if (path != WearSync.PATH_HEARTBEAT) return
-        CardioStore(this).retry()
+        CardioStore(this).apply {
+            onPhoneHeartbeat(payload)
+            retry()
+        }
         RestTelemetry.peers.onHeartbeat(nodeId, payload, android.os.SystemClock.elapsedRealtime())
         PhoneDetectorSupport.onHeartbeat(this, payload)
         WearSync.phoneLanguage(payload)?.let { tag ->

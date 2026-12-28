@@ -69,4 +69,30 @@ class CardioStoreTest {
         CardioStore(context).retry()
         assertEquals("broken", prefs.getString("active", null))
     }
+
+    @Test fun outgoingMeasurementMatchesPhoneHeartbeatCapability() {
+        val store = CardioStore(context)
+        val packet = CardioMeasurement(
+            "session", "set", id,
+            CardioRecord(id, 100, 1_500_000L, CardioSettings(CardioMachine.STAIRS, level = 7), 310, 399, 130),
+            measuredMs = 300_000L,
+        )
+        val stored = packet.encode()
+        assertTrue(stored.startsWith("2|"))
+
+        // Before any phone heartbeat or with an old phone heartbeat: downgrade cleanly to v1.
+        assertEquals(packet.encodeV1(), store.outgoingPayload(stored))
+        store.onPhoneHeartbeat(WearSync.heartbeat("phone", compactRest = true, compactSet = true))
+        assertEquals(packet.encodeV1(), store.outgoingPayload(stored))
+
+        // New phone heartbeat: send v2 with measuredMs.
+        store.onPhoneHeartbeat(WearSync.heartbeat("phone", compactRest = true, compactSet = true, cardioMeasured = true))
+        assertEquals(stored, store.outgoingPayload(stored))
+
+        // Watch heartbeat does not overwrite phone capability; old phone heartbeat withdraws it.
+        store.onPhoneHeartbeat(WearSync.heartbeat("watch"))
+        assertEquals(stored, store.outgoingPayload(stored))
+        store.onPhoneHeartbeat(WearSync.heartbeat("phone", compactRest = true))
+        assertEquals(packet.encodeV1(), store.outgoingPayload(stored))
+    }
 }

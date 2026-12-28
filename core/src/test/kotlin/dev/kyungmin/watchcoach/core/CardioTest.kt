@@ -183,4 +183,60 @@ class CardioTest {
         checkMachine(CardioSettings(CardioMachine.STAIRS, level = 7), watchSteps = 310)
         checkMachine(CardioSettings(CardioMachine.STAIRWELL), watchSteps = 300, climbedM = 25, descendedM = 25)
     }
+
+    @Test fun lateConnectedWatchWithChangedSettingsUsesActualMeasuredTimeInsteadOfFullElapsed() {
+        val attempt = java.util.UUID.randomUUID().toString()
+        val now = 1_798_450_000_000L
+        val totalMs = 25 * 60_000L
+        val measuredMs = 5 * 60_000L
+        val phoneSettings = CardioSettings(CardioMachine.STAIRS, level = 10) // changed on phone!
+        val watchSettings = CardioSettings(CardioMachine.STAIRS, level = 7)  // older level on watch!
+        val watchSteps = 310 // 62 steps/min for the 5 min watch actually observed
+
+        val saved = CardioRecord(attempt, now - totalMs, totalMs, phoneSettings, null,
+            phoneSettings.calories(totalMs, 70.0, null, null), null)
+        val set = PlannedSetSnapshot(
+            exerciseIndex = 0, exerciseId = phoneSettings.machine.exerciseId, setIndex = 0,
+            targetReps = 0, weightKg = null, completed = true,
+            exerciseKind = phoneSettings.machine.kind, cardioSettings = phoneSettings, cardioRecord = saved,
+            setId = "cardio", attemptId = attempt, identityRequired = true,
+            workingStartedAtMs = now - totalMs, completedDurationMs = totalMs, durationSeconds = 1500,
+        )
+        val snapshot = WorkoutSnapshot(
+            sessionId = "late-level-change", routineId = "free", exerciseIndex = 0, setIndex = 0,
+            plannedSets = listOf(set), performedReps = emptyMap(), phase = WorkoutPhase.WORKING,
+            restEndAtMs = 0, pausedRestRemainingMs = 0, paused = false,
+            startedAtMs = now - totalMs, pausedSinceMs = 0, totalPausedMs = 0,
+            lastSequence = 0, lastCompletedSetKey = null, captureStates = emptyMap(),
+        )
+        // Watch record carries totalMs (25 min) from phone clock, while actual watch measuredMs is only 5 min.
+        val watchRecord = CardioRecord(
+            attempt, now - totalMs, totalMs, watchSettings, watchSteps,
+            watchSettings.calories(totalMs, 70.0, watchSteps, 130, measuredMs = measuredMs), 130,
+        )
+        val packet = CardioMeasurement("late-level-change", "cardio", attempt, watchRecord, measuredMs = measuredMs)
+        assertEquals(true, packet.encode().startsWith("2|"))
+        assertEquals(true, packet.encodeV1().startsWith("1|"))
+        assertEquals(packet, CardioMeasurement.decode(packet.encode()))
+        assertEquals(packet.copy(measuredMs = null), CardioMeasurement.decode(packet.encodeV1()))
+
+        val merged = snapshot.withMeasurement(packet, 70.0)!!.plannedSets.single().cardioRecord!!
+        val expected = phoneSettings.calories(totalMs, 70.0, watchSteps, 130, measuredMs = measuredMs)
+        assertEquals(expected, merged.kcal)
+        assertEquals(watchSteps, merged.steps)
+
+        // Old watch (v1, no measuredMs) keeps previous fallback behavior without error.
+        val oldWatchPacket = CardioMeasurement.decode(packet.encodeV1())
+        assertEquals(null, oldWatchPacket.measuredMs)
+        val oldMerged = snapshot.withMeasurement(oldWatchPacket, 70.0)!!.plannedSets.single().cardioRecord!!
+        assertEquals(phoneSettings.calories(totalMs, 70.0, watchSteps, 130, measuredMs = totalMs), oldMerged.kcal)
+
+        // Heartbeat capability flag is additive and does not break existing fields.
+        val hbNew = WearSync.heartbeat("phone", compactRest = true, compactSet = true, cardioMeasured = true)
+        val hbOld = WearSync.heartbeat("phone", compactRest = true, compactSet = true)
+        assertEquals(true, WearSync.supportsCardioMeasured(hbNew))
+        assertEquals(true, WearSync.supportsCompactSet(hbNew))
+        assertEquals(false, WearSync.supportsCardioMeasured(hbOld))
+        assertEquals(false, WearSync.supportsCardioMeasured(WearSync.heartbeat("watch", cardioMeasured = true)))
+    }
 }

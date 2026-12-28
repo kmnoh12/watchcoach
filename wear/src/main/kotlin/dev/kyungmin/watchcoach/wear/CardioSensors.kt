@@ -129,8 +129,11 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
     fun finish(sessionId: String, setId: String, attemptId: String, completed: Boolean) {
         val current = session ?: return
         pause()
-        if (completed && current.id == attemptId && sessionId.isNotEmpty() && setId.isNotEmpty())
-            store.queue(CardioMeasurement(sessionId, setId, attemptId, requireNotNull(session).record(0)))
+        val paused = requireNotNull(session)
+        if (completed && current.id == attemptId && sessionId.isNotEmpty() && setId.isNotEmpty()) {
+            val record = paused.record(0)
+            store.queue(CardioMeasurement(sessionId, setId, attemptId, record, measuredMs = paused.measuredMs.coerceIn(0, record.elapsedMs)))
+        }
         session = null
     }
 

@@ -82,6 +82,21 @@ internal class CardioStore(private val context: Context) {
 
     fun acknowledgeMeasurement(id: String) = synchronized(lock) { prefs.edit().remove("measurement:$id").commit() }
 
+    /** Tracks whether the paired phone announced v2 cardio measured-time support in its heartbeat. */
+    fun onPhoneHeartbeat(payload: String) = synchronized(lock) {
+        val fields = WearSync.parse(payload)
+        if (fields.getOrNull(0) != "1" || fields.getOrNull(1) != "phone") return@synchronized
+        val supported = WearSync.supportsCardioMeasured(payload)
+        if (prefs.getBoolean(KEY_PHONE_MEASURED, false) != supported) {
+            prefs.edit().putBoolean(KEY_PHONE_MEASURED, supported).apply()
+        }
+    }
+
+    internal fun outgoingPayload(stored: String): String {
+        if (prefs.getBoolean(KEY_PHONE_MEASURED, false)) return stored
+        return runCatching { CardioMeasurement.decode(stored).encodeV1() }.getOrDefault(stored)
+    }
+
     /** "queue:" rows and "active" were written by the separate cardio screen of older versions; nothing adds new ones. */
     fun oldResults() = prefs.all.filterKeys { it.startsWith("queue:") }.values.map { CardioRecord.decode(it as String) }
     fun acknowledgeOld(id: String) = synchronized(lock) { prefs.edit().remove("queue:$id").commit() }
@@ -101,8 +116,9 @@ internal class CardioStore(private val context: Context) {
         runCatching { finishOldActive() }
             .onFailure { android.util.Log.w("WatchCoachCardio", "old running cardio kept for a later try", it) }
         CardioTrace.send(context, ::closed)
-        val messages = prefs.all.filterKeys { it.startsWith("measurement:") }.values.map { CardioMeasurement.PATH to it as String } +
-            oldResults().map { CardioRecord.PATH to it.encode() }
+        val messages = prefs.all.filterKeys { it.startsWith("measurement:") }.values.map { raw ->
+            CardioMeasurement.PATH to outgoingPayload(raw as String)
+        } + oldResults().map { CardioRecord.PATH to it.encode() }
         if (messages.isEmpty()) return
         if (SystemClock.elapsedRealtime() - lastAttempt < 10_000 && lastAttempt > 0) return
         lastAttempt = SystemClock.elapsedRealtime()
@@ -117,6 +133,7 @@ internal class CardioStore(private val context: Context) {
 
     companion object {
         private val lock = Any()
+        private const val KEY_PHONE_MEASURED = "phoneSupportsMeasured"
         @Volatile private var lastAttempt = 0L
     }
 }

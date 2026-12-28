@@ -183,4 +183,92 @@ class CardioMeasurementAckTest {
         deliver(measurement("s-corrupt", UUID.randomUUID().toString()))
         assertTrue(acks().isEmpty())
     }
+
+    @Test fun allThreePhoneWatchVersionPairsSaveOnceAndAckCleanly() {
+        val totalMs = 25 * 60_000L
+        val measuredMs = 5 * 60_000L
+        val phoneStairs = CardioSettings(CardioMachine.STAIRS, level = 10)
+        val watchStairs = CardioSettings(CardioMachine.STAIRS, level = 7)
+        val watchSteps = 310
+        val expectedV2Kcal = phoneStairs.calories(totalMs, null, watchSteps, 130, measuredMs = measuredMs)
+        val expectedV1Kcal = phoneStairs.calories(totalMs, null, watchSteps, 130, measuredMs = totalMs)
+
+        fun setupFinished(sid: String, att: String): CardioRecord {
+            val doneRecord = CardioRecord(att, start, totalMs, phoneStairs, null,
+                phoneStairs.calories(totalMs, null, null, null), null)
+            val set = PlannedSetSnapshot(
+                0, phoneStairs.machine.exerciseId, 0, 0, null, true,
+                exerciseName = "천국의 계단", exerciseKind = phoneStairs.machine.kind,
+                cardioSettings = phoneStairs, cardioRecord = doneRecord,
+                setId = "cardio-1", attemptId = att, identityRequired = true,
+                workingStartedAtMs = start, completedDurationMs = totalMs, durationSeconds = 1500,
+            )
+            val snap = snapshot(sid, set)
+            val sessionStore = SessionStore(app)
+            check(sessionStore.saveActive(snap))
+            FinishedWorkoutStore(app).finish(snap, "천국의 계단", 25)
+            check(sessionStore.clearActive(sid))
+            return CardioRecord(att, start, totalMs, watchStairs, watchSteps,
+                watchStairs.calories(totalMs, null, watchSteps, 130, measuredMs = measuredMs), 130)
+        }
+
+        fun deliverRaw(payload: String) {
+            val listener = Robolectric.buildService(PhoneWearListenerService::class.java).get()
+            PhoneWearListenerService::class.java
+                .getDeclaredMethod("handlePayload", String::class.java, String::class.java, String::class.java)
+                .apply { isAccessible = true }
+                .invoke(listener, CardioMeasurement.PATH, payload, "watch-1")
+        }
+
+        // 1) New phone + old watch (v1 payload without measuredMs): saved once, 1 ACK, v1 fallback calories.
+        val att1 = UUID.randomUUID().toString()
+        val rec1 = setupFinished("s-new-phone-old-watch", att1)
+        val v1Payload = CardioMeasurement("s-new-phone-old-watch", "cardio-1", att1, rec1).encodeV1()
+        val broadcastsBefore1 = recoveredBroadcasts().size
+        deliverRaw(v1Payload)
+        val saved1 = FinishedWorkoutStore(app).evidenceForSessions(setOf("s-new-phone-old-watch")).single()
+            .snapshot.plannedSets.single().cardioRecord!!
+        assertEquals(expectedV1Kcal, saved1.kcal)
+        assertEquals(watchSteps, saved1.steps)
+        assertEquals(listOf(att1), acks().map { it.third })
+        assertEquals(broadcastsBefore1 + 1, recoveredBroadcasts().size)
+
+        // 2) Old phone + new watch (old phone heartbeat without CARDIO_MEASURED_V1):
+        // watch downgrades to strict v1 payload readable by old phone's v1 decoder, saved once, 1 ACK.
+        RecordingWearable.sent.clear()
+        val att2 = UUID.randomUUID().toString()
+        val rec2 = setupFinished("s-old-phone-new-watch", att2)
+        val oldPhoneHeartbeat = WearSync.heartbeat("phone", compactRest = true, compactSet = true)
+        assertFalse(WearSync.supportsCardioMeasured(oldPhoneHeartbeat))
+        val packet2 = CardioMeasurement("s-old-phone-new-watch", "cardio-1", att2, rec2, measuredMs = measuredMs)
+        val wireForOldPhone = if (WearSync.supportsCardioMeasured(oldPhoneHeartbeat)) packet2.encode() else packet2.encodeV1()
+        // Strict old-phone v1 decoder check: version "1", 5 fields, valid CardioRecord.
+        val oldFields = wireForOldPhone.split('|', limit = 5)
+        assertEquals(5, oldFields.size)
+        assertEquals("1", oldFields[0])
+        assertEquals(rec2, CardioRecord.decode(oldFields[4]))
+        val broadcastsBefore2 = recoveredBroadcasts().size
+        deliverRaw(wireForOldPhone)
+        assertEquals(listOf(att2), acks().map { it.third })
+        assertEquals(broadcastsBefore2 + 1, recoveredBroadcasts().size)
+
+        // 3) New phone + new watch (new phone heartbeat announces CARDIO_MEASURED_V1):
+        // watch emits v2 payload with measuredMs on same PATH, new phone saves once with exact calories & 1 ACK.
+        RecordingWearable.sent.clear()
+        val att3 = UUID.randomUUID().toString()
+        val rec3 = setupFinished("s-new-phone-new-watch", att3)
+        val newPhoneHeartbeat = PhoneWearBridge(app).heartbeatPayload()
+        assertTrue(WearSync.supportsCardioMeasured(newPhoneHeartbeat))
+        val packet3 = CardioMeasurement("s-new-phone-new-watch", "cardio-1", att3, rec3, measuredMs = measuredMs)
+        val wireForNewPhone = if (WearSync.supportsCardioMeasured(newPhoneHeartbeat)) packet3.encode() else packet3.encodeV1()
+        assertTrue(wireForNewPhone.startsWith("2|"))
+        val broadcastsBefore3 = recoveredBroadcasts().size
+        deliverRaw(wireForNewPhone)
+        val saved3 = FinishedWorkoutStore(app).evidenceForSessions(setOf("s-new-phone-new-watch")).single()
+            .snapshot.plannedSets.single().cardioRecord!!
+        assertEquals(expectedV2Kcal, saved3.kcal)
+        assertEquals(watchSteps, saved3.steps)
+        assertEquals(listOf(att3), acks().map { it.third })
+        assertEquals(broadcastsBefore3 + 1, recoveredBroadcasts().size)
+    }
 }

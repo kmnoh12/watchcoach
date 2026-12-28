@@ -86,6 +86,7 @@ class PhoneWearBridge(
         detectors = dev.kyungmin.watchcoach.core.DetectorCompatibility.announced,
         languageTag = AppLanguage.effectiveTag(context),
         compactSet = true,
+        cardioMeasured = true,
     )
 
     private val planSender = WatchPlanSender(context)
