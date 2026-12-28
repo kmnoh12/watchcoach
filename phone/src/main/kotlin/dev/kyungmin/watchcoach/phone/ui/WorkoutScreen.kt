@@ -178,10 +178,18 @@ fun ActiveWorkoutScreen(
     // A running set owns the screen: paging is ignored so its count and the rest timer carry on untouched.
     val setRunning = !model.isPreview &&
         (model.setClockEndAtMs != null || model.pausedSetClockMs != null || model.holdElapsedMs != null)
+    /** Cardio values are saved once, when the keypad closes, so a half-typed speed never reaches the record. */
+    fun commitCardio() {
+        val target = editing?.takeIf { it.field.cardio } ?: return
+        val before = model.exercises.getOrNull(target.exerciseIndex)?.cardio ?: return
+        val after = before.typed(target.field == SetField.CARDIO_SECOND, editValue.text)
+        if (after != before) actions.onCardioChange(target.exerciseIndex, after)
+    }
     LaunchedEffect(pager.settledPage) {
         if (setRunning && pager.settledPage != model.exerciseIndex) {
             pager.animateScrollToPage(model.exerciseIndex, animationSpec = Motion.page())
         } else if (pager.settledPage != model.exerciseIndex) {
+            commitCardio()
             editing = null
             actions.onPageSettled(pager.settledPage)
         }
@@ -199,7 +207,9 @@ fun ActiveWorkoutScreen(
         editing = target
         lastEdit = target
         editValue = SetValueEdit.selectAll(
-            if (target.field == SetField.WEIGHT) set.weightText.takeIf { it != "-" }.orEmpty() else set.reps?.toString().orEmpty(),
+            if (target.field == SetField.CARDIO_MAIN) exercise.cardio?.primary.orEmpty()
+            else if (target.field == SetField.CARDIO_SECOND) exercise.cardio?.secondary.orEmpty()
+            else if (target.field == SetField.WEIGHT) set.weightText.takeIf { it != "-" }.orEmpty() else set.reps?.toString().orEmpty(),
         )
     }
 
@@ -207,12 +217,20 @@ fun ActiveWorkoutScreen(
         val target = editing ?: return
         val changed = value.text != editValue.text
         editValue = value
-        if (changed) actions.onEditValue(target.exerciseIndex, target.setIndex, target.field, value.text)
+        if (changed && !target.field.cardio) actions.onEditValue(target.exerciseIndex, target.setIndex, target.field, value.text)
+    }
+
+    fun takesDecimals(target: EditTarget?): Boolean = when {
+        target == null -> false
+        target.field.cardio -> model.exercises.getOrNull(target.exerciseIndex)?.cardio?.takesDecimals(target.field == SetField.CARDIO_SECOND) == true
+        else -> target.field == SetField.WEIGHT
     }
 
     fun closeEditor(): Boolean {
-        if (editing == null) return true
+        val target = editing ?: return true
+        commitCardio()
         editing = null
+        if (target.field.cardio) return true
         return actions.onEditFinished()
     }
 
@@ -385,13 +403,14 @@ fun ActiveWorkoutScreen(
                 compact = compactPad,
                 low = lowPad,
                 keyHeight = if (lowPad) 40.dp else if (areaHeight < 620.dp) 48.dp else 58.dp,
-                setName = set?.label?.let { if (it == "W") stringResource(R.string.set_type_warmup) else stringResource(R.string.set_number_label, it) }.orEmpty(),
+                cardio = target?.field?.takeIf { it.cardio }?.let { exercise?.cardio?.keypad(it) },
+                setName = if (target?.field?.cardio == true) exercise?.name.orEmpty() else set?.label?.let { if (it == "W") stringResource(R.string.set_type_warmup) else stringResource(R.string.set_number_label, it) }.orEmpty(),
                 field = target?.field ?: SetField.REPS,
                 seconds = exercise?.hold == true,
                 usePounds = exercise?.usePounds == true,
                 alreadyDone = set?.completed == true,
                 value = editValue,
-                onValueChange = { incoming -> push(SetValueEdit.accept(editValue, incoming, decimals = target?.field == SetField.WEIGHT)) },
+                onValueChange = { incoming -> push(SetValueEdit.accept(editValue, incoming, decimals = takesDecimals(target))) },
                 onRulerPick = { push(SetValueEdit.selectAll(it)) },
                 onDigit = { c -> push(SetValueEdit.type(editValue, c)) },
                 onBackspace = { push(SetValueEdit.backspace(editValue)) },
@@ -400,7 +419,9 @@ fun ActiveWorkoutScreen(
                 onGo = go@{
                     val t = editing ?: return@go
                     if (!closeEditor()) return@go
-                    if (t.field == SetField.WEIGHT) {
+                    if (t.field.cardio) {
+                        if (t.field == SetField.CARDIO_MAIN && exercise?.cardio?.secondary != null) openEditor(t.copy(field = SetField.CARDIO_SECOND))
+                    } else if (t.field == SetField.WEIGHT) {
                         openEditor(t.copy(field = SetField.REPS))
                     } else if (set != null && !set.completed) {
                         actions.onToggleSet(t.exerciseIndex, t.setIndex)
@@ -432,12 +453,17 @@ fun ActiveWorkoutScreen(
                     resting = (rest.resting && rest.leftMs > 0) || rest.pausedRest,
                     editValue = editValue,
                     onEditValueChange = { incoming ->
-                        push(SetValueEdit.accept(editValue, incoming, decimals = editing?.field == SetField.WEIGHT))
+                        push(SetValueEdit.accept(editValue, incoming, decimals = takesDecimals(editing)))
                     },
                     keypadOpen = editing != null,
                     live = liveTitle,
                     actions = actions,
                     onOpenEditor = { target -> if (closeEditor()) openEditor(target) },
+                    onCloseEditor = { closeEditor() },
+                    onAdjustCardio = { settings ->
+                        editing = null // the stepped value already starts from what was typed
+                        actions.onCardioChange(page, settings)
+                    },
                     onRemoveSet = { setIndex ->
                         if (closeEditor()) actions.onRemoveSet(page, setIndex)
                     },
@@ -906,6 +932,8 @@ private fun ExercisePage(
     live: LiveLine,
     actions: WorkoutActions,
     onOpenEditor: (EditTarget) -> Unit,
+    onCloseEditor: () -> Unit,
+    onAdjustCardio: (dev.kyungmin.watchcoach.core.CardioSettings) -> Unit,
     onRemoveSet: (Int) -> Unit,
     onNextExercise: () -> Unit,
     landscape: Boolean = false,
@@ -970,11 +998,14 @@ private fun ExercisePage(
 
     val table: @Composable (Boolean) -> Unit = { withHeader ->
         if (exercise.cardio != null && currentSet != null) {
-            CardioControls(exercise.cardio, currentSet, model.isPreview, model.paused, resting,
+            val typing = editing?.field?.takeIf { it.cardio }
+            CardioControls(typing?.let { exercise.cardio.typed(it == SetField.CARDIO_SECOND, editValue.text) } ?: exercise.cardio, currentSet, model.isPreview, model.paused, resting,
                 exerciseIndex == model.exerciseIndex,
-                onAdjust = { actions.onCardioChange(exerciseIndex, it) },
-                onPause = actions::onTogglePause,
-                onDone = { actions.onToggleSet(exerciseIndex, 0) })
+                onAdjust = onAdjustCardio,
+                onPause = { onCloseEditor(); actions.onTogglePause() },
+                onDone = { onCloseEditor(); actions.onToggleSet(exerciseIndex, 0) },
+                editing = typing,
+                onType = { onOpenEditor(EditTarget(exerciseIndex, 0, it)) })
         } else {
         if (withHeader && !trimAboveForKeypad) tableHeading()
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -1287,7 +1318,7 @@ private fun SetStepper(count: Int, removeLabel: String?, modifier: Modifier, onR
 
 @Composable
 internal fun NumberStepper(value: String, minus: String, plus: String, modifier: Modifier, canRemove: Boolean,
-                           onRemove: () -> Unit, onAdd: () -> Unit) {
+                           onRemove: () -> Unit, onAdd: () -> Unit, onValue: (() -> Unit)? = null, editing: Boolean = false) {
     BoxWithConstraints(modifier.heightIn(min = 46.dp)) {
         val side = if (maxWidth < 160.dp) 40.dp else 52.dp
         Row(Modifier.fillMaxWidth().height(46.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1295,8 +1326,11 @@ internal fun NumberStepper(value: String, minus: String, plus: String, modifier:
                 KIcon(KIcon.Minus, if (canRemove) KColors.White else KColors.Faint, size = 20.dp,
                     contentDescription = minus)
             }
-            FitText(value, KColors.White, 15.sp, Modifier.weight(1f), FontWeight.Medium, maxLines = 1,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Box(Modifier.weight(1f).fillMaxHeight().then(if (onValue == null) Modifier else Modifier.tapClickable { onValue() }),
+                contentAlignment = Alignment.Center) {
+                FitText(value, if (editing) KColors.Accent else KColors.White, 15.sp, Modifier.fillMaxWidth(), FontWeight.Medium, maxLines = 1,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
             Box(Modifier.width(side).fillMaxHeight().tapClickable { onAdd() }, contentAlignment = Alignment.Center) {
                 KIcon(KIcon.Plus, KColors.Accent, size = 20.dp, contentDescription = plus)
             }

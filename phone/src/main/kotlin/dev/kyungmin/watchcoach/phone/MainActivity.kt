@@ -2016,6 +2016,7 @@ class MainActivity : ComponentActivity() {
 
         override fun onEditValue(exerciseIndex: Int, setIndex: Int, field: SetField, value: String) {
             val workout = workout() ?: return
+            if (field.cardio) return // saved whole through onCardioChange
             val routineExercise = exercise(exerciseIndex) ?: return
             val targets = listOfNotNull(routineExercise.sets.getOrNull(setIndex))
             val weight = if (field == SetField.WEIGHT) {
@@ -2045,6 +2046,7 @@ class MainActivity : ComponentActivity() {
                             set.unilateral = set.unilateral?.withWatchReps(reps, SetRepSource.MANUAL)
                         } else set.targetReps = reps
                     }
+                    SetField.CARDIO_MAIN, SetField.CARDIO_SECOND -> Unit
                 }
             }
             workout.selectedEditSetIndex = setIndex

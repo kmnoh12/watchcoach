@@ -4,6 +4,20 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class CardioTest {
+    @Test fun typedValuesStayWithinWhatTheMachineCanDo() {
+        val treadmill = CardioSettings(CardioMachine.TREADMILL)
+        assertEquals(55, treadmill.typed(false, "5.5").speedTenths)
+        assertEquals(55, treadmill.typed(false, "5,5").speedTenths)
+        assertEquals(200, treadmill.typed(false, "99").speedTenths)
+        assertEquals(3, treadmill.typed(false, "0").speedTenths)
+        assertEquals(treadmill, treadmill.typed(false, ""))
+        assertEquals(treadmill, treadmill.typed(false, "."))
+        assertEquals(3, treadmill.typed(true, "1.5").gradeHalves)
+        assertEquals(28, CardioSettings(CardioMachine.INCLINE).typed(true, "14").gradeHalves)
+        assertEquals(20, CardioSettings(CardioMachine.STAIRS).typed(false, "45").level)
+        assertEquals(120, CardioSettings(CardioMachine.BIKE).typed(true, "120").watts)
+    }
+
     @kotlin.test.Test fun measurementIsBoundToOneAttempt() {
         val id = java.util.UUID.randomUUID().toString()
         val row = CardioRecord(id, 1000, 90000, CardioSettings(CardioMachine.STAIRS), 90, 12, 120)

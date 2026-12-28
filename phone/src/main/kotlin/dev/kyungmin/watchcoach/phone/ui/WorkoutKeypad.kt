@@ -52,6 +52,9 @@ import kotlinx.coroutines.launch
 
 data class EditTarget(val exerciseIndex: Int, val setIndex: Int, val field: SetField)
 
+/** What the keypad says while a cardio machine's value is typed; [next] is the field that follows, if any. */
+data class CardioKeypad(val label: String, val unit: String?, val decimals: Boolean, val next: String?)
+
 private const val PRESS_MIN_MS = 90L
 private const val PRESSED_SCALE = 0.86f
 
@@ -77,6 +80,7 @@ fun WorkoutKeypad(
     /** A window too low for the whole pad: keys and foot buttons come first, the ruler scrolls below them. */
     low: Boolean = false,
     keyHeight: Dp = 58.dp,
+    cardio: CardioKeypad? = null,
 ) {
     val weight = field == SetField.WEIGHT
     BoxWithConstraints(modifier.fillMaxWidth()) {
@@ -97,26 +101,27 @@ fun WorkoutKeypad(
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     FitText(setName, KColors.Bone, 15.sp, fontWeight = FontWeight.Medium)
-                    FitText(if (weight) stringResource(R.string.keypad_weight) else if (seconds) stringResource(R.string.col_time) else stringResource(R.string.keypad_reps), KColors.Soft, 14.sp)
+                    FitText(cardio?.label ?: if (weight) stringResource(R.string.keypad_weight) else if (seconds) stringResource(R.string.col_time) else stringResource(R.string.keypad_reps), KColors.Soft, 14.sp)
                 }
                 // The switch already shows the unit. Keep its space clear even for a six-digit entry.
-                Hero(value, if (weight) null else if (seconds) stringResource(R.string.unit_sec_short) else countLabel(R.plurals.unit_reps_short, value.text.toIntOrNull() ?: 0), onValueChange, Modifier.weight(1.6f))
+                Hero(value, if (cardio != null) cardio.unit else if (weight) null else if (seconds) stringResource(R.string.unit_sec_short) else countLabel(R.plurals.unit_reps_short, value.text.toIntOrNull() ?: 0), onValueChange, Modifier.weight(1.6f))
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                     if (weight) UnitSwitch(usePounds, onUnit, Modifier)
                 }
             }
-            if (!effectiveLow) SetValueRuler(value.text, weight, onRulerPick)
-            NumberKeys(weight, onDigit, onBackspace, fillKeys, effectiveKeyHeight, if (fillKeys) Modifier.weight(1f) else Modifier)
+            if (!effectiveLow && cardio == null) SetValueRuler(value.text, weight, onRulerPick)
+            NumberKeys(cardio?.decimals ?: weight, onDigit, onBackspace, fillKeys, effectiveKeyHeight, if (fillKeys) Modifier.weight(1f) else Modifier)
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FootButton(stringResource(R.string.action_close), KColors.SurfaceRaised, KColors.Bone, Modifier.weight(1f), onClose, compact)
                 val go = when {
+                    cardio != null -> cardio.next?.let { stringResource(R.string.keypad_next_field, it) } ?: stringResource(R.string.action_done)
                     weight -> stringResource(R.string.keypad_next_field, stringResource(if (seconds) R.string.col_time else R.string.keypad_reps))
                     alreadyDone -> stringResource(R.string.action_done)
                     else -> stringResource(R.string.keypad_finish_set, setName)
                 }
                 FootButton(go, KColors.AccentFill, KColors.OnAccent, Modifier.weight(2.4f), onGo, compact)
             }
-            if (effectiveLow) SetValueRuler(value.text, weight, onRulerPick)
+            if (effectiveLow && cardio == null) SetValueRuler(value.text, weight, onRulerPick)
         }
     }
 }

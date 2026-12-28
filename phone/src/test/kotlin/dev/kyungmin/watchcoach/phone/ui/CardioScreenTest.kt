@@ -6,7 +6,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.kyungmin.watchcoach.core.CardioMachine
 import dev.kyungmin.watchcoach.core.CardioSettings
@@ -49,7 +51,7 @@ class CardioScreenTest {
         compose.onNodeWithContentDescription("경사 −").performClick()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/cardio_setup.png")
         compose.onNodeWithText("시작 속도").assertExists()
-        compose.onNodeWithText("기구와 똑같이 맞춰주세요").assertExists()
+        compose.onNodeWithText("기구 속도와 똑같이").assertExists()
         compose.onNodeWithText("시작").performClick()
         assertEquals(CardioSettings(CardioMachine.INCLINE, speedTenths = 41, gradeHalves = 28), started)
     }
@@ -65,7 +67,7 @@ class CardioScreenTest {
         before.value = true
         compose.onNodeWithText("시작 속도").assertExists()
         machine.value = CardioMachine.BIKE
-        compose.onNodeWithText("기구와 똑같이 맞춰주세요").assertDoesNotExist()
+        compose.onNodeWithText("기구 속도와 똑같이").assertDoesNotExist()
     }
 
     @Test fun theCardShowsTheCardioTimeInsteadOfATypedOne() {
@@ -94,6 +96,44 @@ class CardioScreenTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/cardio_running.png")
         shown.value = model(false)
         compose.onNodeWithText("26:46").assertExists()
+    }
+
+    @Test fun tappingTheSpeedTypesItAndSavesOnlyTheFinishedNumber() {
+        val now = System.currentTimeMillis()
+        val cardio = mutableStateOf(CardioSettings(CardioMachine.TREADMILL))
+        val saved = mutableListOf<CardioSettings>()
+        val actions = java.lang.reflect.Proxy.newProxyInstance(WorkoutActions::class.java.classLoader,
+            arrayOf(WorkoutActions::class.java)) { proxy, method, args ->
+            when (method.name) {
+                "equals" -> proxy === args?.get(0)
+                "hashCode" -> System.identityHashCode(proxy)
+                "toString" -> "Actions"
+                "onEditFinished" -> true
+                "onCardioChange" -> { cardio.value = args[1] as CardioSettings; saved += cardio.value; null }
+                else -> null
+            }
+        } as WorkoutActions
+        compose.setContent {
+            val model = WorkoutUiModel("자유운동", true, false, now, 0, 0, 0, listOf(ExerciseUi("treadmill", "러닝머신", "", false, 90, 0, 0, 0, 1, 0,
+                listOf(SetUi(1, "1", "", null, false, false, "", 90, false)), 0, 0, null, cardio = cardio.value)), 0, 0, 0, null)
+            ActiveWorkoutScreen(model, actions, LiveLine("", "t"), LiveLine("", "t")) { android.view.View(appContext()) }
+        }
+        fun key(text: String) = compose.onNodeWithText(text).performTouchInput { click() }
+        compose.onNodeWithText("4.0 km/h").performClick()
+        compose.waitForIdle()
+        key("5"); key("."); key("5")
+        compose.onNodeWithText("5.5 km/h").assertExists()
+        assertEquals(emptyList<CardioSettings>(), saved)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/cardio_keypad.png")
+        compose.onNodeWithText("다음", substring = true).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(55), saved.map { it.speedTenths })
+        key("2")
+        compose.onNodeWithText("완료").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(55 to 0, 55 to 4), saved.map { it.speedTenths to it.gradeHalves })
+        compose.onNodeWithText("5.5 km/h").assertExists()
+        compose.onNodeWithText("2%").assertExists()
     }
 
     private fun appContext() = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()

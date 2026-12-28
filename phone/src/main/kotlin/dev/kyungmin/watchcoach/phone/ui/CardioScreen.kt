@@ -27,6 +27,8 @@ internal fun CardioControls(
     onAdjust: (CardioSettings) -> Unit,
     onPause: () -> Unit,
     onDone: () -> Unit,
+    editing: SetField? = null,
+    onType: (SetField) -> Unit = {},
 ) {
     val context = LocalContext.current
     val canEdit = !set.completed
@@ -36,11 +38,13 @@ internal fun CardioControls(
         val setsStart = values.treadmill && !set.completed && (preview || resting || !current)
         CardioField(stringResource(primary), if (values.treadmill) stringResource(R.string.cardio_speed_value, values.primary) else values.primary,
             canEdit && values != values.adjust(false, -1),
-            if (setsStart) stringResource(R.string.cardio_start_speed) to stringResource(R.string.cardio_match_machine) else null) { if (canEdit) onAdjust(values.adjust(false, it)) }
+            if (setsStart) stringResource(R.string.cardio_start_speed) to stringResource(R.string.cardio_match_machine) else null,
+            editing == SetField.CARDIO_MAIN, if (canEdit) ({ onType(SetField.CARDIO_MAIN) }) else null) { if (canEdit) onAdjust(values.adjust(false, it)) }
         values.secondary?.let {
             CardioField(stringResource(if (values.treadmill) R.string.cardio_grade else R.string.cardio_watts),
                 if (values.treadmill) stringResource(R.string.cardio_grade_value, it) else it,
-                canEdit && values != values.adjust(true, -1)) { delta ->
+                canEdit && values != values.adjust(true, -1), null,
+                editing == SetField.CARDIO_SECOND, if (canEdit) ({ onType(SetField.CARDIO_SECOND) }) else null) { delta ->
                 if (canEdit) onAdjust(values.adjust(true, delta))
             }
         }
@@ -59,6 +63,19 @@ internal fun CardioControls(
     }
 }
 
+/** Words and rules for typing one of the machine's values. */
+@Composable
+internal fun CardioSettings.keypad(field: SetField): CardioKeypad {
+    val second = field == SetField.CARDIO_SECOND
+    val secondLabel = if (secondary == null) null else stringResource(if (treadmill) R.string.cardio_grade else R.string.cardio_watts)
+    return CardioKeypad(
+        label = if (second) secondLabel.orEmpty() else stringResource(primaryLabel()),
+        unit = if (!treadmill) null else if (second) "%" else "km/h",
+        decimals = takesDecimals(second),
+        next = secondLabel.takeIf { !second },
+    )
+}
+
 /** How long this cardio has run, over the 3D card where a lift shows its rep count. */
 @Composable
 internal fun CardioClock(elapsedMs: () -> Long, modifier: Modifier = Modifier) {
@@ -67,14 +84,15 @@ internal fun CardioClock(elapsedMs: () -> Long, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun CardioField(label: String, value: String, canRemove: Boolean, emphasis: Pair<String, String>? = null, change: (Int) -> Unit) {
+private fun CardioField(label: String, value: String, canRemove: Boolean, emphasis: Pair<String, String>?,
+                        editing: Boolean, onType: (() -> Unit)?, change: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 68.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 8.dp)) {
             Text(emphasis?.first ?: label, fontSize = 16.sp, color = KColors.White)
             emphasis?.let { Text(it.second, fontSize = 12.sp, lineHeight = 16.sp, color = KColors.Accent) }
         }
         NumberStepper(value, "$label −", "$label +",
-            Modifier.weight(1.4f), canRemove, { change(-1) }, { change(1) })
+            Modifier.weight(1.4f), canRemove, { change(-1) }, { change(1) }, onType, editing)
     }
     Box(Modifier.fillMaxWidth().height(1.dp).background(KColors.Hairline))
 }

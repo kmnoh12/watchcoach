@@ -89,7 +89,13 @@ data class SetUi(
     val hold: Boolean = false,
 )
 
-enum class SetField { WEIGHT, REPS }
+enum class SetField {
+    WEIGHT, REPS,
+    /** Speed or level, and grade or watts, of a cardio machine. */
+    CARDIO_MAIN, CARDIO_SECOND;
+
+    val cardio get() = this == CARDIO_MAIN || this == CARDIO_SECOND
+}
 
 interface WorkoutActions {
     fun onBack()

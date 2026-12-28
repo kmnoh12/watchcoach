@@ -6883,7 +6883,7 @@
       "maxChars": 24
     },
     "cardio_match_machine": {
-      "text": "기구와 똑같이 맞춰주세요",
+      "text": "기구 속도와 똑같이",
       "scope": "phone",
       "context": "Short line under the start speed: set the same speed as the treadmill",
       "maxChars": 32

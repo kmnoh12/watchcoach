@@ -47,6 +47,21 @@ data class CardioSettings(
         else -> this
     }
 
+    fun takesDecimals(second: Boolean) = machine == CardioMachine.TREADMILL || machine == CardioMachine.INCLINE && !second
+
+    /** The value typed on the keypad, held to what the machine can do; nothing usable leaves the setting alone. */
+    fun typed(second: Boolean, text: String): CardioSettings {
+        val number = text.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() } ?: return this
+        return when {
+            !second && treadmill -> copy(speedTenths = (number * 10).roundToInt().coerceIn(3, 200))
+            !second -> copy(level = number.roundToInt().coerceIn(1, 20))
+            machine == CardioMachine.INCLINE -> copy(gradeHalves = (number.roundToInt() * 2).coerceIn(0, 100))
+            treadmill -> copy(gradeHalves = (number * 2).roundToInt().coerceIn(0, 100))
+            machine == CardioMachine.BIKE -> copy(watts = number.roundToInt().coerceIn(0, 999))
+            else -> this
+        }
+    }
+
     fun encode() = listOf(machine.name, speedTenths, gradeHalves, level, watts).joinToString(",")
 
     companion object {
