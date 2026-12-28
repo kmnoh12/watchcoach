@@ -941,7 +941,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 val pause = intent.getStringExtra(EXTRA_COMMAND) == "COUNTING_PAUSE"
                 if (countingPaused != pause) {
                     val flushedHeldBack = pause && heldBackReps > 0
-                    if (pause) cancelRepCues()
+                    if (pause) {
+                        cancelRepCues()
+                        handler.removeCallbacks(setEndTicker)
+                    }
                     freezeFirstSideClock()
                     if (pause) setEndHeld = setEndHeld || setEndGate.armed || recoveryQuiet != null
                     resetCountingWindow()

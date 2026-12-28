@@ -38,6 +38,25 @@ class WatchBatteryServiceTest {
         service.javaClass.getDeclaredMethod(name).apply { isAccessible = true }.invoke(service)
     }
 
+    @Test fun editingAnArmedSetStopsIdleEndChecksUntilCountingResumes() {
+        val owner = Robolectric.buildService(WearWorkoutService::class.java).create()
+        try {
+            val service = owner.get()
+            service.onStartCommand(cmd("START", 1), 0, 1)
+            invoke(service, "beginMeasurementCounting")
+            invoke(service, "recordDetectedRep")
+            val handler = field(service, "handler") as Handler
+            val tick = field(service, "setEndTicker") as Runnable
+            assertTrue(handler.hasCallbacks(tick))
+            service.onStartCommand(cmd("COUNTING_PAUSE"), 0, 2)
+            assertTrue(field(service, "countingPaused") as Boolean)
+            assertFalse(handler.hasCallbacks(tick))
+            tick.run()
+            assertFalse(handler.hasCallbacks(tick))
+            service.onStartCommand(cmd("COUNTING_RESUME"), 0, 3)
+            assertTrue(handler.hasCallbacks(tick))
+        } finally { owner.destroy() }
+    }
     @Test fun noRecurringEndChecksUntilFirstRep() {
         val owner = Robolectric.buildService(WearWorkoutService::class.java).create()
         try {
