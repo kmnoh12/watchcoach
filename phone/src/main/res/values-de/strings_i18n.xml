@@ -503,11 +503,9 @@
     <string name="profile_male">Männlich</string>
     <string name="profile_muscle">Skelettmuskelmasse (kg, optional)</string>
     <string name="profile_optional">Alles freiwillig. Leere Felder werden nicht geschätzt.</string>
-    <string name="profile_other">Divers</string>
     <string name="profile_sex">Geschlecht</string>
     <string name="profile_storage_note">Profil bleibt auf dem Handy. Frühere Trainings ändern sich nicht.</string>
     <string name="profile_title">Mein Profil</string>
-    <string name="profile_unspecified">Offen</string>
     <string name="profile_watch_default_note">Standard für neue Trainings. Laufendes bleibt gleich.</string>
     <string name="profile_watch_outside">Uhr auf dem Handrücken tragen.</string>
     <string name="profile_watch_unset">Trageweise offen</string>

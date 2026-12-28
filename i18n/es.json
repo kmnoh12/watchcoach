@@ -3983,10 +3983,6 @@
    "text": "Sexo",
    "srcHash": "b6eec494"
   },
-  "profile_unspecified": {
-   "text": "Sin dato",
-   "srcHash": "fcea7da6"
-  },
   "profile_male": {
    "text": "Hombre",
    "srcHash": "5b225182"
@@ -3994,10 +3990,6 @@
   "profile_female": {
    "text": "Mujer",
    "srcHash": "f414772f"
-  },
-  "profile_other": {
-   "text": "Otro",
-   "srcHash": "2991f61c"
   },
   "profile_energy": {
    "text": "Estimar calorías activas de fuerza con varios ejercicios de 8–15 reps",

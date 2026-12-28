@@ -70,25 +70,31 @@ class ExerciseDefaultsTest {
     }
 
     @Test fun estimatesDependOnEquipmentPatternAndAvailableProfileFields() {
-        assertEquals(60.0, ExerciseDefaults.startingWeight(exercise("leg_press"))!!, 0.0)
-        assertEquals(30.0, ExerciseDefaults.startingWeight(exercise("row", "바벨"))!!, 0.0)
-        assertEquals(4.0, ExerciseDefaults.startingWeight(exercise("lateral_raise", "덤벨"))!!, 0.0)
+        assertEquals(60.0, ExerciseDefaults.startingWeight(exercise("leg_press"), WorkoutProfile(gender = "MALE"))!!, 0.0)
+        assertEquals(30.0, ExerciseDefaults.startingWeight(exercise("row", "바벨"), WorkoutProfile(gender = "MALE"))!!, 0.0)
+        assertEquals(4.0, ExerciseDefaults.startingWeight(exercise("lateral_raise", "덤벨"), WorkoutProfile(gender = "MALE"))!!, 0.0)
         assertEquals(10.0, ExerciseDefaults.startingWeight(exercise("row"), WorkoutProfile(gender = "FEMALE"))!!, 0.0)
-        assertEquals(15.0, ExerciseDefaults.startingWeight(exercise("row"), WorkoutProfile(ageYears = 65))!!, 0.0)
-        assertEquals(15.0, ExerciseDefaults.startingWeight(exercise("row"), WorkoutProfile(weightKg = 50.0, weightMeasuredOn = "2026-10-30"))!!, 0.0)
-        assertEquals(20.0, ExerciseDefaults.startingWeight(exercise("row"), WorkoutProfile())!!, 0.0)
+        assertEquals(15.0, ExerciseDefaults.startingWeight(exercise("row"), WorkoutProfile(gender = "MALE", ageYears = 65))!!, 0.0)
+        assertEquals(15.0, ExerciseDefaults.startingWeight(exercise("row"), WorkoutProfile(gender = "MALE", weightKg = 50.0, weightMeasuredOn = "2026-10-30"))!!, 0.0)
+        assertEquals(20.0, ExerciseDefaults.startingWeight(exercise("row"), WorkoutProfile(gender = "MALE"))!!, 0.0)
+    }
+
+    @Test fun anUnchosenSexStartsBetweenTheTwo() {
+        fun kg(gender: String?) = ExerciseDefaults.startingWeight(exercise("row"), gender?.let { WorkoutProfile(gender = it) })!!
+        assertEquals(listOf(20.0, 10.0), listOf(kg("MALE"), kg("FEMALE")))
+        assertEquals(listOf(15.0, 15.0, 15.0), listOf(kg(null), kg(""), kg("OTHER")))
     }
 
     @Test fun cableStartsLightForSmallMusclesAndLateralRaiseIsAlwaysFiveKilos() {
         val female = WorkoutProfile(gender = "FEMALE")
-        val heavyMan = WorkoutProfile(weightKg = 100.0, weightMeasuredOn = "2026-10-30")
-        assertEquals(5.0, ExerciseDefaults.startingWeight(exercise("lateral_raise", "케이블"))!!, 0.0)
+        val heavyMan = WorkoutProfile(gender = "MALE", weightKg = 100.0, weightMeasuredOn = "2026-10-30")
+        assertEquals(5.0, ExerciseDefaults.startingWeight(exercise("lateral_raise", "케이블"), WorkoutProfile(gender = "MALE"))!!, 0.0)
         assertEquals(5.0, ExerciseDefaults.startingWeight(exercise("lateral_raise", "케이블"), female)!!, 0.0)
         assertEquals(5.0, ExerciseDefaults.startingWeight(exercise("lateral_raise", "케이블"), heavyMan)!!, 0.0)
-        assertEquals(10.0, ExerciseDefaults.startingWeight(exercise("curl", "케이블"))!!, 0.0)
+        assertEquals(10.0, ExerciseDefaults.startingWeight(exercise("curl", "케이블"), WorkoutProfile(gender = "MALE"))!!, 0.0)
         assertEquals(5.0, ExerciseDefaults.startingWeight(exercise("curl", "케이블"), female)!!, 0.0)
-        assertEquals(10.0, ExerciseDefaults.startingWeight(exercise("triceps_pushdown", "케이블"))!!, 0.0)
-        assertEquals(60.0, ExerciseDefaults.startingWeight(exercise("leg_press"))!!, 0.0)
+        assertEquals(10.0, ExerciseDefaults.startingWeight(exercise("triceps_pushdown", "케이블"), WorkoutProfile(gender = "MALE"))!!, 0.0)
+        assertEquals(60.0, ExerciseDefaults.startingWeight(exercise("leg_press"), WorkoutProfile(gender = "MALE"))!!, 0.0)
     }
 
     @Test fun onlyBodyweightStartsWithoutExternalWeightAndWeightedDipIsFixed() {
@@ -98,7 +104,7 @@ class ExerciseDefaultsTest {
         assertEquals(listOf(15, 12, 10, 8), bodyweight.map { it.targetReps })
         val dip = WorkoutData.catalog.single { it.id == "weighted_dip" }
         assertNotEquals("맨몸", dip.equipment)
-        assertEquals(5.0, ExerciseDefaults.newExercise(dip).sets.last().weightKg!!, 0.0)
+        assertEquals(5.0, ExerciseDefaults.newExercise(dip, WorkoutProfile(gender = "MALE")).sets.last().weightKg!!, 0.0)
         for (e in WorkoutData.catalog.filter { it.equipment != "맨몸" }) {
             val kg = ExerciseDefaults.startingWeight(e, WorkoutProfile(gender = "FEMALE", ageYears = 65, weightKg = 50.0, weightMeasuredOn = "2026-10-30"))!!
             val step = if (e.equipment in setOf("머신", "케이블", "핀 머신")) 5.0
@@ -187,7 +193,7 @@ class ExerciseDefaultsTest {
         assertEquals(7.5, own.weightKg!!, 0.0)
         for (pattern in listOf("", "unknown")) {
             val definition = target.copy(pattern = pattern)
-            val fallback = ExerciseDefaults.newExercise(definition, history = listOf(similar))
+            val fallback = ExerciseDefaults.newExercise(definition, WorkoutProfile(gender = "MALE"), listOf(similar))
             assertEquals(listOf(15, 12, 10, 8), fallback.sets.map { it.targetReps })
             assertEquals(listOf(4.0, 6.0, 7.0, 8.0), fallback.sets.map { it.weightKg })
             assertEquals(SetType.WARMUP, fallback.sets.first().setType)
@@ -267,7 +273,7 @@ class ExerciseDefaultsTest {
             exercise("leg_press", "머신") to listOf(30.0, 40.0, 50.0, 60.0),
             exercise("chest_press", "덤벨") to listOf(4.0, 6.0, 7.0, 8.0))
         for ((target, weights) in cases) {
-            val item = ExerciseDefaults.newExercise(target)
+            val item = ExerciseDefaults.newExercise(target, WorkoutProfile(gender = "MALE"))
             assertEquals(weights, item.sets.map { it.weightKg })
             assertEquals(listOf(15, 12, 10, 8), item.sets.map { it.targetReps })
             assertEquals(listOf(SetType.WARMUP, SetType.NORMAL, SetType.NORMAL, SetType.NORMAL), item.sets.map { it.setType })

@@ -26,7 +26,7 @@ internal data class WorkoutProfile(
     init {
         require(ageYears == null || ageYears in 1..120)
         require(calorieBasis in setOf("", "RESISTANCE_MULTIPLE_8_15"))
-        require(gender in setOf("", "MALE", "FEMALE", "OTHER"))
+        require(gender in setOf("", "MALE", "FEMALE", "OTHER")) // OTHER is no longer offered; older profiles still hold it.
         require(skeletalMuscleKg == null || (skeletalMuscleKg.isFinite() && skeletalMuscleKg > 0 && skeletalMuscleKg <= 300))
         require(skeletalMuscleKg == null || weightKg == null || skeletalMuscleKg <= weightKg)
         require(id.isNotBlank() && revision >= 0)

@@ -3948,10 +3948,6 @@
    "text": "性別",
    "srcHash": "b6eec494"
   },
-  "profile_unspecified": {
-   "text": "未入力",
-   "srcHash": "fcea7da6"
-  },
   "profile_male": {
    "text": "男性",
    "srcHash": "5b225182"
@@ -3959,10 +3955,6 @@
   "profile_female": {
    "text": "女性",
    "srcHash": "f414772f"
-  },
-  "profile_other": {
-   "text": "その他",
-   "srcHash": "2991f61c"
   },
   "profile_energy": {
    "text": "多種目8～15回の一般的な筋トレ基準で活動消費カロリーを推定",

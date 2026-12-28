@@ -503,11 +503,9 @@
     <string name="profile_male">男</string>
     <string name="profile_muscle">骨骼肌量（kg，選填）</string>
     <string name="profile_optional">所有項目均為選填，未填寫的資訊不會推測補全。</string>
-    <string name="profile_other">其他</string>
     <string name="profile_sex">性別</string>
     <string name="profile_storage_note">個人資料儲存在手機上，以往訓練中記錄的身體資訊不會改變。</string>
     <string name="profile_title">個人資料</string>
-    <string name="profile_unspecified">未填寫</string>
     <string name="profile_watch_default_note">這是新訓練的預設值，進行中訓練的佩戴條件不變。</string>
     <string name="profile_watch_outside">請將手錶戴在手背一側。</string>
     <string name="profile_watch_unset">未設定佩戴狀態</string>

@@ -55,6 +55,18 @@ internal object ExerciseDefaults {
         "core_flexion", "core_stability", "core_rotation")
     private val lowerCompoundPatterns = setOf("leg_press", "squat", "hinge", "hip", "lunge")
 
+    /** What a sex changes in a starting weight. [weightKg] is the reference lifter, the shares are of body weight. */
+    private class Build(val upperMachine: Double, val other: Double, val weightKg: Double, val muscleShare: Double,
+        val leanShare: Double, val healthyBmi: Double, val assistance: List<Double>)
+
+    private val man = Build(1.0, 1.0, 75.0, 0.45, 0.83, 25.0, listOf(0.6, 0.5, 0.3, 0.2))
+    /** Upper-body machine and cable work starts at about half the men's weight for women (20 kg -> 10, 10 kg -> 5). */
+    private val woman = Build(0.5, 0.65, 60.0, 0.39, 0.72, 23.0, listOf(0.7, 0.6, 0.45, 0.3))
+    private val between = Build(0.75, 0.825, 67.5, 0.42, 0.775, 24.0, listOf(0.65, 0.55, 0.375, 0.25))
+
+    /** Not chosen (or "other", which older versions offered) starts halfway, not at the men's weight. */
+    private fun build(profile: WorkoutProfile?) = when (profile?.gender) { "MALE" -> man; "FEMALE" -> woman; else -> between }
+
     /**
      * Estimated weight for about ten controlled repetitions, deliberately on the light side. The base numbers are a
      * first-month 75 kg lifter; the level multipliers follow the spread between the beginner, novice and intermediate
@@ -63,13 +75,13 @@ internal object ExerciseDefaults {
      */
     fun startingWeight(exercise: ExerciseDefinition, profile: WorkoutProfile? = null): Double? {
         if (exercise.equipment == "맨몸" && exercise.id !in setOf("weighted_dip", "weighted_pull_up")) return null
-        val female = profile?.gender == "FEMALE"
+        val build = build(profile)
         val level = TrainingLevel.entries.firstOrNull { it.name == profile?.experience } ?: TrainingLevel.NEW
         if (AssistedExercise.matches(exercise.id, exercise.name)) {
-            val share = (if (female) listOf(0.7, 0.6, 0.45, 0.3) else listOf(0.6, 0.5, 0.3, 0.2))[level.ordinal] +
+            val share = build.assistance[level.ordinal] +
                 (if ((profile?.ageYears ?: 0) >= 60) 0.05 else 0.0)
             return generatedWeight(ProgressionDefaults.roundWeight(
-                (profile?.weightKg ?: if (female) 60.0 else 75.0) * share, exercise.equipment,
+                (profile?.weightKg ?: build.weightKg) * share, exercise.equipment,
             ))
         }
         val base = when {
@@ -96,10 +108,9 @@ internal object ExerciseDefaults {
             }
             else -> 10.0
         }
-        // Upper-body machine and cable work starts at about half the men's weight for women (20 kg -> 10, 10 kg -> 5).
         val upperMachine = exercise.equipment in setOf("머신", "핀 머신", "케이블") &&
             exercise.pattern !in lowerCompoundPatterns && exercise.pattern !in setOf("leg_extension", "leg_curl", "calf")
-        val gender = if (female) (if (upperMachine) 0.5 else 0.65) else 1.0
+        val gender = if (upperMachine) build.upperMachine else build.other
         val age = when (profile?.ageYears) { in 1..17 -> 0.75; in 40..59 -> 0.9; in 60..120 -> 0.8; else -> 1.0 }
         // Overhead and incline pressing is weaker than flat pressing.
         val angle = when {
@@ -118,22 +129,22 @@ internal object ExerciseDefaults {
     }
 
     /**
-     * Body size relative to the reference lifter (75 kg man, 60 kg woman). Muscle mass is the best clue, then body
+     * Body size relative to the reference lifter (75 kg man, 60 kg woman, or halfway). Muscle mass is the best clue, then body
      * fat, then body weight; with a height, weight above a healthy BMI does not count as strength.
      */
     private fun bodyFactor(profile: WorkoutProfile?): Double {
         if (profile == null) return 1.0
-        val female = profile.gender == "FEMALE"
-        val reference = if (female) 60.0 else 75.0
+        val build = build(profile)
+        val reference = build.weightKg
         val weight = profile.weightKg
         val muscle = profile.skeletalMuscleKg
         val fat = profile.bodyFatPercent
         val height = profile.heightCm?.div(100)
         val equivalent = when {
-            muscle != null -> muscle / if (female) 0.39 else 0.45
+            muscle != null -> muscle / build.muscleShare
             weight == null -> reference
-            fat != null -> weight * (1 - fat / 100) / if (female) 0.72 else 0.83
-            height != null -> minOf(weight, (if (female) 23.0 else 25.0) * height * height)
+            fat != null -> weight * (1 - fat / 100) / build.leanShare
+            height != null -> minOf(weight, build.healthyBmi * height * height)
             else -> weight
         }
         return (equivalent / reference).coerceIn(0.6, 1.4)

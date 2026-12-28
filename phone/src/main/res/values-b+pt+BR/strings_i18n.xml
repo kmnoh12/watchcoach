@@ -503,11 +503,9 @@
     <string name="profile_male">Homem</string>
     <string name="profile_muscle">Massa muscular esquelética (kg, opc.)</string>
     <string name="profile_optional">Tudo opcional. Campos vazios não são estimados.</string>
-    <string name="profile_other">Outro</string>
     <string name="profile_sex">Sexo</string>
     <string name="profile_storage_note">O perfil fica no celular. Treinos antigos não mudam.</string>
     <string name="profile_title">Meu perfil</string>
-    <string name="profile_unspecified">Não informar</string>
     <string name="profile_watch_default_note">Padrão para novos treinos. O atual não muda.</string>
     <string name="profile_watch_outside">Use o relógio no dorso do pulso.</string>
     <string name="profile_watch_unset">Posição do relógio não definida</string>

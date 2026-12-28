@@ -3983,10 +3983,6 @@
    "text": "Sexo",
    "srcHash": "b6eec494"
   },
-  "profile_unspecified": {
-   "text": "Não informar",
-   "srcHash": "fcea7da6"
-  },
   "profile_male": {
    "text": "Homem",
    "srcHash": "5b225182"
@@ -3994,10 +3990,6 @@
   "profile_female": {
    "text": "Mulher",
    "srcHash": "f414772f"
-  },
-  "profile_other": {
-   "text": "Outro",
-   "srcHash": "2991f61c"
   },
   "profile_energy": {
    "text": "Estimar calorias ativas de musculação com vários exercícios de 8–15 reps",

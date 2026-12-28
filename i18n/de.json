@@ -3983,10 +3983,6 @@
    "text": "Geschlecht",
    "srcHash": "b6eec494"
   },
-  "profile_unspecified": {
-   "text": "Offen",
-   "srcHash": "fcea7da6"
-  },
   "profile_male": {
    "text": "Männlich",
    "srcHash": "5b225182"
@@ -3994,10 +3990,6 @@
   "profile_female": {
    "text": "Weiblich",
    "srcHash": "f414772f"
-  },
-  "profile_other": {
-   "text": "Divers",
-   "srcHash": "2991f61c"
   },
   "profile_energy": {
    "text": "Aktivkalorien für Krafttraining mit mehreren Übungen à 8–15 Wdh. schätzen",

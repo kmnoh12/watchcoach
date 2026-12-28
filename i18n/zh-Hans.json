@@ -3948,10 +3948,6 @@
    "text": "性别",
    "srcHash": "b6eec494"
   },
-  "profile_unspecified": {
-   "text": "未填写",
-   "srcHash": "fcea7da6"
-  },
   "profile_male": {
    "text": "男",
    "srcHash": "5b225182"
@@ -3959,10 +3955,6 @@
   "profile_female": {
    "text": "女",
    "srcHash": "f414772f"
-  },
-  "profile_other": {
-   "text": "其他",
-   "srcHash": "2991f61c"
   },
   "profile_energy": {
    "text": "按多动作、8～15次的一般力量训练估算活动消耗",

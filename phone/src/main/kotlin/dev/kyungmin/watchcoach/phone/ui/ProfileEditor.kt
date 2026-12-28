@@ -43,8 +43,8 @@ internal fun ProfileEditor(profile: WorkoutProfile, onDismiss: () -> Unit,
             ProfileField(stringResource(R.string.profile_age), age, true) { age = it }
             Text(stringResource(R.string.profile_sex), color = KColors.Soft, fontSize = 13.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                listOf("" to stringResource(R.string.profile_unspecified), "MALE" to stringResource(R.string.profile_male), "FEMALE" to stringResource(R.string.profile_female), "OTHER" to stringResource(R.string.profile_other)).forEach { (value, label) ->
-                    ProfileChoice(label, gender == value, Modifier.weight(1f)) { gender = value }
+                listOf("MALE" to stringResource(R.string.profile_male), "FEMALE" to stringResource(R.string.profile_female)).forEach { (value, label) ->
+                    ProfileChoice(label, gender == value, Modifier.weight(1f)) { gender = if (gender == value) "" else value }
                 }
             }
             Text(stringResource(R.string.profile_experience), color = KColors.Soft, fontSize = 13.sp)

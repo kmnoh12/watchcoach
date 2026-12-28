@@ -3983,10 +3983,6 @@
    "text": "Sex",
    "srcHash": "b6eec494"
   },
-  "profile_unspecified": {
-   "text": "Not set",
-   "srcHash": "fcea7da6"
-  },
   "profile_male": {
    "text": "Male",
    "srcHash": "5b225182"
@@ -3994,10 +3990,6 @@
   "profile_female": {
    "text": "Female",
    "srcHash": "f414772f"
-  },
-  "profile_other": {
-   "text": "Other",
-   "srcHash": "2991f61c"
   },
   "profile_energy": {
    "text": "Estimate active calories for multi-exercise 8–15 rep strength training",

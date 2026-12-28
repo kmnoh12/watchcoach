@@ -138,7 +138,7 @@ private fun LevelCard(title: String, note: String, chosen: Boolean, choose: () -
 @Composable
 private fun GenderSegments(gender: String, choose: (String) -> Unit) {
     Row(Modifier.fillMaxWidth().clip(KShape.Panel).background(KColors.SurfaceRaised).padding(4.dp)) {
-        listOf("MALE" to R.string.profile_male, "FEMALE" to R.string.profile_female, "OTHER" to R.string.profile_other)
+        listOf("MALE" to R.string.profile_male, "FEMALE" to R.string.profile_female)
             .forEach { (value, label) ->
                 val chosen = gender == value
                 Box(Modifier.weight(1f).clip(KShape.Control).background(if (chosen) KColors.AccentFill else KColors.SurfaceRaised)

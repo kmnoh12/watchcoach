@@ -503,11 +503,9 @@
     <string name="profile_male">Male</string>
     <string name="profile_muscle">Skeletal muscle mass (kg, optional)</string>
     <string name="profile_optional">Everything is optional. Blank fields are never guessed.</string>
-    <string name="profile_other">Other</string>
     <string name="profile_sex">Sex</string>
     <string name="profile_storage_note">The profile stays on this phone. Past workouts keep their body data.</string>
     <string name="profile_title">My profile</string>
-    <string name="profile_unspecified">Not set</string>
     <string name="profile_watch_default_note">Default for new workouts. A running workout keeps its setting.</string>
     <string name="profile_watch_outside">Wear the watch on the back of the wrist.</string>
     <string name="profile_watch_unset">Watch placement unset</string>

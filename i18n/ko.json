@@ -5592,11 +5592,6 @@
       "scope": "phone",
       "context": "Settings, menu and sheets"
     },
-    "profile_unspecified": {
-      "text": "미입력",
-      "scope": "phone",
-      "context": "Settings, menu and sheets"
-    },
     "profile_male": {
       "text": "남성",
       "scope": "phone",
@@ -5604,11 +5599,6 @@
     },
     "profile_female": {
       "text": "여성",
-      "scope": "phone",
-      "context": "Settings, menu and sheets"
-    },
-    "profile_other": {
-      "text": "기타",
       "scope": "phone",
       "context": "Settings, menu and sheets"
     },

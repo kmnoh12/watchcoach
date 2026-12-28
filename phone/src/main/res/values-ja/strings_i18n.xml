@@ -503,11 +503,9 @@
     <string name="profile_male">男性</string>
     <string name="profile_muscle">骨格筋量 (kg、任意)</string>
     <string name="profile_optional">全項目任意です。未入力は推測で埋めません。</string>
-    <string name="profile_other">その他</string>
     <string name="profile_sex">性別</string>
     <string name="profile_storage_note">プロフィールはスマホに保存。過去の記録の身体情報は変わりません。</string>
     <string name="profile_title">マイプロフィール</string>
-    <string name="profile_unspecified">未入力</string>
     <string name="profile_watch_default_note">新しい運動の初期値です。実行中の運動は変わりません。</string>
     <string name="profile_watch_outside">ウォッチは手の甲側に装着してください。</string>
     <string name="profile_watch_unset">装着状態未設定</string>
