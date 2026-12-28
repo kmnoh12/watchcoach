@@ -67,7 +67,6 @@ internal class WearHeartRateTracker {
     var lastHeartRateNs: Long? = null
         private set
     private var lastValidHeartRateNs: Long? = null
-    private var lastFreshEventNs: Long? = null
     private val heartGuard = HeartRateGuard()
     val setDiag = Diagnostics()
     val sessionDiag = Diagnostics()
@@ -105,19 +104,20 @@ internal class WearHeartRateTracker {
     }
 
     fun expireIfSilent(nowNs: Long): Boolean {
-        val last = lastFreshEventNs ?: return false
+        val last = lastValidHeartRateNs ?: return false
         if (nowNs - last < HEART_STALE_CLEAR_NS) return false
-        lastFreshEventNs = null
+        clearAcceptedReading()
+        return true
+    }
+
+    private fun clearAcceptedReading() {
         lastHeartRateNs = null
         lastValidHeartRateNs = null
-        return true
     }
 
     fun resetReading() {
         restSamples.clear()
-        lastFreshEventNs = null
-        lastHeartRateNs = null
-        lastValidHeartRateNs = null
+        clearAcceptedReading()
         heartGuard.reset()
         lastHeartSentNs = 0L
     }
@@ -142,7 +142,7 @@ internal class WearHeartRateTracker {
         sessionId: String,
         phaseLabel: String,
     ): Outcome {
-        var heartRate = currentBpm
+        var heartRate = if (expireIfSilent(nowNs)) 0 else currentBpm
         val raw = reading?.takeIf { it.isFinite() && it in 20f..240f }?.toInt() ?: 0
         val ageMs = (nowNs - timestampNs) / 1_000_000L
         val staleEvent = timestampNs > 0L && (ageMs > HEART_MAX_EVENT_AGE_MS || ageMs < -1_000L)
@@ -150,34 +150,33 @@ internal class WearHeartRateTracker {
         var accepted = false
         var restartRaw: Int? = null
         when {
+            staleEvent -> {
+                setDiag.noteStale(raw)
+                sessionDiag.noteStale(raw)
+            }
             raw == 0 -> {
                 val noContact = accuracy == SensorManager.SENSOR_STATUS_NO_CONTACT
                 setDiag.noteZero(noContact)
                 sessionDiag.noteZero(noContact)
-                heartRate = 0; lastHeartRateNs = null; lastValidHeartRateNs = null
-            }
-            staleEvent -> {
-                setDiag.noteStale(raw)
-                sessionDiag.noteStale(raw)
+                heartRate = 0
+                clearAcceptedReading()
             }
             !reliableAccuracy -> {
                 val noContact = accuracy == SensorManager.SENSOR_STATUS_NO_CONTACT
                 setDiag.noteUnreliable(raw, noContact)
                 sessionDiag.noteUnreliable(raw, noContact)
-                val lastGood = lastValidHeartRateNs
-                val expired = noContact || lastGood == null ||
-                    (timestampNs > 0L && timestampNs - lastGood >= HEART_STALE_CLEAR_NS)
-                if (expired) {
-                    heartRate = 0; lastHeartRateNs = null; lastValidHeartRateNs = null
+                if (noContact || lastValidHeartRateNs == null) {
+                    heartRate = 0
+                    clearAcceptedReading()
                 }
             }
             else -> {
                 // The optical sensor sometimes locks onto half the real rate; hold the last good value and, if it persists,
                 // restart the sensor (what pause/resume does).
                 val guarded = heartGuard.offer(timestampNs, raw)
-                heartRate = guarded.stableBpm
                 when (guarded.verdict) {
                     HeartRateGuard.Verdict.ACCEPTED -> {
+                        heartRate = guarded.stableBpm
                         setDiag.noteAccepted(raw)
                         sessionDiag.noteAccepted(raw)
                         lastHeartRateNs = timestampNs; lastValidHeartRateNs = timestampNs; accepted = true
@@ -194,7 +193,6 @@ internal class WearHeartRateTracker {
                 }
             }
         }
-        if (!staleEvent) lastFreshEventNs = timestampNs.takeIf { heartRate > 0 }
         if (phaseLabel == "RESTING") {
             while (restSamples.isNotEmpty() && (nowNs - restSamples.first().timeNs >= 6 * TEN_SECONDS_NS || restSamples.size >= 300)) {
                 restSamples.removeFirst()
