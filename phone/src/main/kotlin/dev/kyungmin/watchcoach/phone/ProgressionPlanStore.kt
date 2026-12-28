@@ -136,8 +136,14 @@ internal class ProgressionPlanStore(private val context: Context) {
         check(prefs.edit().putString("session:$sessionId", JSONArray(rows).toString()).commit())
     } }
 
+    internal fun sessionMetadata(sessionId: String): String? = prefs.getString("session:$sessionId", null)
+
     fun logs(snapshot: WorkoutSnapshot, day: Long, analyses: Map<String, SetAnalysisUi> = emptyMap()): List<ExerciseLog> = synchronized(lock) {
-        val metadata = prefs.getString("session:${snapshot.sessionId}", null)?.let(::JSONArray)
+        projectLogs(snapshot, day, sessionMetadata(snapshot.sessionId), analyses)
+    }
+
+    internal fun projectLogs(snapshot: WorkoutSnapshot, day: Long, rawMetadata: String?, analyses: Map<String, SetAnalysisUi> = emptyMap()): List<ExerciseLog> {
+        val metadata = rawMetadata?.let(::JSONArray)
         // Sets added during the workout have no row of their own; the body weighed the same for them.
         val bodyWeight = metadata?.let { array -> (0 until array.length()).map { array.getJSONObject(it) }
             .firstOrNull { !it.isNull("bodyWeight") }?.getDouble("bodyWeight") }
@@ -149,7 +155,7 @@ internal class ProgressionPlanStore(private val context: Context) {
                 }
             }
         }
-        snapshot.plannedSets.filter { it.exerciseKind.cardioMachine == null }.groupBy { it.exerciseIndex }.map { (index, sets) ->
+        return snapshot.plannedSets.filter { it.exerciseKind.cardioMachine == null }.groupBy { it.exerciseIndex }.map { (index, sets) ->
             ExerciseLog(sets.first().exerciseId, day, sets.sortedBy { it.setIndex }.map { set ->
                 val row = rowsBySet[set.setId]
                 val analysis = analyses[SetIdentity.key(set.exerciseId, set.setIndex, set.setId, set.attemptId)]

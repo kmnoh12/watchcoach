@@ -15,7 +15,14 @@ class WorkoutLogStore(private val context: Context) {
     }
 
     private fun read(): List<WorkoutLog> = synchronized(lock) {
-        runCatching { WorkoutLogCodec.decode(prefs.getString(KEY, "").orEmpty()) }.getOrDefault(emptyList())
+        runCatching {
+            val text = prefs.getString(KEY, "").orEmpty()
+            val cached = decoded.get()
+            if (cached != null && cached.first == text) cached.second.toList()
+            else WorkoutLogCodec.decode(text).also {
+                decoded = java.lang.ref.SoftReference(text to it)
+            }.toList()
+        }.getOrDefault(emptyList())
     }
 
     fun add(log: WorkoutLog): List<WorkoutLog> = synchronized(lock) {
@@ -51,6 +58,7 @@ class WorkoutLogStore(private val context: Context) {
 
     private companion object {
         val lock = Any()
+        var decoded = java.lang.ref.SoftReference<Pair<String, List<WorkoutLog>>>(null)
         const val KEY = "logs"
         const val VOLUME_RULE = "volume-rule-v2"
     }

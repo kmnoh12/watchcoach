@@ -517,9 +517,17 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
     fun historyForRecords(): ExerciseHistory = synchronized(lock) {
         // Finished evidence is unbounded; the fast history cache keeps a bounded comparison window.
         val legacy = ExerciseHistoryStore(context).load().all
+        val plans = ProgressionPlanStore(context)
+        // Keep the soft cache reachable for this pass. A changed session replaces its Decoded entry.
+        val decoded = decodedRecords()
         val full = readEvidence(null).flatMap { evidence ->
-            val day = evidence.epochDay ?: startDay(evidence.snapshot)
-            ProgressionPlanStore(context).logs(evidence.snapshot, day)
+            val snapshot = evidence.snapshot
+            val day = evidence.epochDay ?: startDay(snapshot)
+            val metadata = plans.sessionMetadata(snapshot.sessionId)
+            val entry = decoded.getValue("session:${snapshot.sessionId}")
+            val cached = entry.projection
+            if (cached != null && cached.day == day && cached.metadata == metadata) cached.logs
+            else plans.projectLogs(snapshot, day, metadata).also { entry.projection = Projection(day, metadata, it) }
         }
         // Prefer complete owned sessions over their cached projections, once per exercise.
         val owned = full.map { it.sessionId to it.exerciseId }.toSet()
@@ -653,7 +661,10 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
          * Decoding is nearly the whole cost of a full read, and finished workouts rarely change. An entry holds everything
          * it was decoded from, so it is valid only while the stored text is the same; nothing has to invalidate it. Guarded by [lock].
          */
-        private class Decoded(val text: String, val unifiedUntil: Long?, val evidence: Evidence)
+        private class Projection(val day: Long, val metadata: String?, val logs: List<ExerciseLog>)
+        private class Decoded(val text: String, val unifiedUntil: Long?, val evidence: Evidence) {
+            var projection: Projection? = null
+        }
         /** About 17 KB per workout, so it is softly held: the system may drop it and the next read decodes again. */
         private var decodedRef = java.lang.ref.SoftReference<HashMap<String, Decoded>>(null)
         private fun decodedRecords() = decodedRef.get() ?: HashMap<String, Decoded>().also { decodedRef = java.lang.ref.SoftReference(it) }

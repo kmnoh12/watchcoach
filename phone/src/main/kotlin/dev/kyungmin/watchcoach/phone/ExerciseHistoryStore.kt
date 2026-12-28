@@ -11,8 +11,14 @@ class ExerciseHistoryStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("exercise-history", Context.MODE_PRIVATE)
 
     fun load(): ExerciseHistory = synchronized(lock) {
-        val stored = runCatching { ExerciseHistory(ExerciseHistoryCodec.decode(prefs.getString(KEY, "").orEmpty())) }
-            .getOrElse { return@synchronized ExerciseHistory() }
+        val stored = runCatching {
+            val text = prefs.getString(KEY, "").orEmpty()
+            val cached = decoded.get()
+            if (cached != null && cached.first == text) cached.second
+            else ExerciseHistory(ExerciseHistoryCodec.decode(text)).also {
+                decoded = java.lang.ref.SoftReference(text to it)
+            }
+        }.getOrElse { return@synchronized ExerciseHistory() }
         if (prefs.getBoolean(UNIFIED_5KG, false)) stored
         // Result.map does not catch: a failed rewrite (full disk) used to throw out of every history read.
         // Keep the stored records; the rewrite runs again on the next read.
@@ -79,6 +85,7 @@ class ExerciseHistoryStore(private val context: Context) {
 
     private companion object {
         val lock = Any()
+        var decoded = java.lang.ref.SoftReference<Pair<String, ExerciseHistory>>(null)
         const val KEY = "logs"
         const val UNIFIED_5KG = "unified-5kg-v1"
         const val UNIFIED_5KG_AT = "unified-5kg-v1-at"
