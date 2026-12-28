@@ -14,3 +14,8 @@ internal fun Context.labels(settings: CardioSettings): Pair<String, String?> {
     }
     return "$first ${settings.primary}" to second
 }
+
+/** What the watch measured so far; the heart rate has its own place on the face. */
+internal fun Context.measured(record: CardioRecord): String = listOfNotNull("${record.kcal}kcal", record.steps?.let {
+    getString(if (record.settings.machine == CardioMachine.STAIRS) R.string.cardio_flights else R.string.cardio_steps, it.toString())
+}).joinToString(" · ")

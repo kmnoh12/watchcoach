@@ -6838,36 +6838,6 @@
       "scope": "phone",
       "context": "Cardio setting with unit"
     },
-    "cardio_home": {
-      "text": "유산소",
-      "scope": "common",
-      "context": "Cardio home",
-      "maxChars": 30
-    },
-    "cardio_treadmill": {
-      "text": "러닝머신",
-      "scope": "common",
-      "context": "Cardio treadmill",
-      "maxChars": 30
-    },
-    "cardio_incline": {
-      "text": "인클라인 러닝머신",
-      "scope": "common",
-      "context": "Cardio incline",
-      "maxChars": 30
-    },
-    "cardio_stairs": {
-      "text": "천국의 계단",
-      "scope": "common",
-      "context": "Cardio stairs",
-      "maxChars": 30
-    },
-    "cardio_bike": {
-      "text": "실내 자전거",
-      "scope": "common",
-      "context": "Cardio bike",
-      "maxChars": 30
-    },
     "cardio_speed": {
       "text": "속도",
       "scope": "common",
@@ -6900,20 +6870,14 @@
     },
     "cardio_start": {
       "text": "시작",
-      "scope": "common",
+      "scope": "phone",
       "context": "Cardio start",
       "maxChars": 30
     },
     "cardio_end": {
       "text": "종료",
-      "scope": "common",
+      "scope": "phone",
       "context": "Cardio end",
-      "maxChars": 30
-    },
-    "cardio_save": {
-      "text": "저장",
-      "scope": "common",
-      "context": "Cardio save",
       "maxChars": 30
     },
     "cardio_steps": {
@@ -6926,18 +6890,6 @@
       "text": "%1$s계단",
       "scope": "common",
       "context": "Cardio flights",
-      "maxChars": 30
-    },
-    "cardio_rate": {
-      "text": "분당 %1$d계단",
-      "scope": "common",
-      "context": "Cardio rate",
-      "maxChars": 30
-    },
-    "cardio_estimate": {
-      "text": "칼로리 추정",
-      "scope": "common",
-      "context": "Cardio estimate",
       "maxChars": 30
     },
     "onboarding_experience_title": {

@@ -66,14 +66,9 @@ internal fun CardioRecord.asSnapshot(): WorkoutSnapshot {
         lastCompletedSetKey = null, captureStates = emptyMap())
 }
 
-internal fun CardioRecord.title(context: Context) = settings.machine.title(context)
-
-internal fun CardioMachine.title(context: Context) = context.getString(when (this) {
-    CardioMachine.TREADMILL -> R.string.cardio_treadmill
-    CardioMachine.INCLINE -> R.string.cardio_incline
-    CardioMachine.STAIRS -> R.string.cardio_stairs
-    CardioMachine.BIKE -> R.string.cardio_bike
-})
+internal fun CardioRecord.title(context: Context) = settings.machine.exerciseId.let { id ->
+    DisplayLabels.exerciseName(context, WorkoutData.catalog.single { it.id == id })
+}
 
 internal fun cardioTime(elapsedMs: Long): String {
     val seconds = elapsedMs / 1000

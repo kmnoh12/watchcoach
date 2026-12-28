@@ -148,7 +148,7 @@ class MainActivity : Activity() {
             uiBoundary("runtime receiver") {
                 if (intent.action == WatchLanguage.ACTION_LANGUAGE_CHANGED) { recreate(); return@uiBoundary }
                 if (intent.action == WearWorkoutService.ACTION_STATE) applyRuntimeState(intent)
-                                else if (intent.action == WatchHomeStore.ACTION_OVERVIEW) updateUi()
+                else if (intent.action == WatchHomeStore.ACTION_OVERVIEW) updateUi()
                 else if (intent.action == WearWorkoutService.ACTION_WORKOUT_CONTROL) {
                     updateUi()
                     val message = when (intent.getStringExtra("status")) {
@@ -305,8 +305,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        val cardio = CardioStore(this)
-        cardio.retry()
+        CardioStore(this).retry()
         // Creation already queried the owner. Only a return from pause needs another snapshot.
         val returning = !uiVisible
         uiVisible = true
@@ -1056,15 +1055,7 @@ class MainActivity : Activity() {
                 face.goal.text = setValues(); face.goal.visibility = View.VISIBLE
                 face.goal.setTextColor(if (pausedSide) WatchWorkoutFace.WHITE else if (otherStage) WatchWorkoutFace.YELLOW else WatchWorkoutFace.WHITE)
                 face.target.visibility = View.GONE
-                if (cardioSettings != null) {
-                    val summary = cardioRecord?.let { record ->
-                        listOfNotNull("${record.kcal}kcal", record.steps?.let { count ->
-                            getString(if (record.settings.machine == dev.kyungmin.watchcoach.core.CardioMachine.STAIRS)
-                                R.string.cardio_flights else R.string.cardio_steps, count.toString())
-                        }).joinToString(" · ")
-                    }
-                    face.setSubtitle(summary.orEmpty(), WatchWorkoutFace.MUTED, medium = true)
-                } else if (otherStage) face.setSubtitle(otherSide, WatchWorkoutFace.MUTED, medium = true)
+                if (otherStage) face.setSubtitle(otherSide, WatchWorkoutFace.MUTED, medium = true)
                 else face.setSubtitle(getString(R.string.watch_set_number, setIndex + 1), WatchWorkoutFace.MUTED, medium = true)
                 val controls = timedSetControls()
                 // A stopwatch has nothing to take ten seconds from.
@@ -1077,7 +1068,9 @@ class MainActivity : Activity() {
                     face.restSkip.isEnabled = controls; face.restSkip.alpha = if (controls) 1f else .4f
                 }
                 face.hint.text = ""
-                if (cardioSettings == null) {
+                if (cardioSettings != null) {
+                    face.target.showPlainText(cardioRecord?.let(::measured).orEmpty()); face.target.visibility = View.VISIBLE
+                } else {
                     face.heart.show(0); face.heartRate.visibility = View.GONE; face.bpm.visibility = View.GONE
                 }
             }
@@ -1201,9 +1194,8 @@ class MainActivity : Activity() {
             if (settings != null && !resting) {
                 editPage.applyMode(EditPageView.Mode.MEASURE)
                 val (first, second) = labels(settings)
-                editPage.bindCardio(clockText, exerciseName, first, second, settings.primary, settings.secondary,
-                    getString(R.string.watch_done))
-                editPage.finish.isEnabled = timedSetControls()
+                editPage.bindCardio(exerciseName, setIndex + 1, first, second, settings.primary, settings.secondary,
+                    getString(R.string.watch_done), timedSetControls())
             } else if (resting) {
                 editPage.applyMode(EditPageView.Mode.REST)
                 val previous = restEditSegment == 0

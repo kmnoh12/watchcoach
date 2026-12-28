@@ -38,6 +38,10 @@
     <string name="ex_name_cable_seated_row">Remo en polea sentado</string>
     <string name="ex_name_cable_standing_crunch">Crunch de pie en polea</string>
     <string name="ex_name_cable_upright_row">Remo al mentón en polea</string>
+    <string name="ex_name_cardio_bike">Bici estática</string>
+    <string name="ex_name_cardio_incline">Cinta inclinada</string>
+    <string name="ex_name_cardio_stairs">Escaladora</string>
+    <string name="ex_name_cardio_treadmill">Cinta de correr</string>
     <string name="ex_name_chest_dip">Fondos en paralelas</string>
     <string name="ex_name_chest_press">Press pecho máq. (placas)</string>
     <string name="ex_name_chest_supported_dumbbell_row">Remo con apoyo (mancuernas)</string>

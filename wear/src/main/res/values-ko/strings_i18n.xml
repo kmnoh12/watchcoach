@@ -3,22 +3,12 @@
 <resources>
     <string name="i18n_active_lang" translatable="false">ko</string>
     <string name="app_name">워치코치</string>
-    <string name="cardio_bike">실내 자전거</string>
-    <string name="cardio_end">종료</string>
-    <string name="cardio_estimate">칼로리 추정</string>
     <string name="cardio_flights">%1$s계단</string>
     <string name="cardio_grade">경사</string>
-    <string name="cardio_home">유산소</string>
-    <string name="cardio_incline">인클라인 러닝머신</string>
     <string name="cardio_intensity">강도</string>
     <string name="cardio_level">속도 단계</string>
-    <string name="cardio_rate">분당 %1$d계단</string>
-    <string name="cardio_save">저장</string>
     <string name="cardio_speed">속도</string>
-    <string name="cardio_stairs">천국의 계단</string>
-    <string name="cardio_start">시작</string>
     <string name="cardio_steps">%1$s걸음</string>
-    <string name="cardio_treadmill">러닝머신</string>
     <string name="cardio_watts">평균 W</string>
     <string name="watch_apply">적용</string>
     <string name="watch_auto_count">자동 측정</string>

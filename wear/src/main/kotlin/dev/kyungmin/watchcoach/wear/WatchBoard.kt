@@ -45,10 +45,13 @@ internal fun WatchWorkoutFace.layoutBoard() {
     }
 
     // The name, the set and one state line on top, - / number / + in the middle, the actions below.
+    val cardio = board == WatchBoard.TIMED && heartRate.visibility == View.VISIBLE
     val word = value.text.firstOrNull()?.isDigit() != true // no timer: the side's name in its place
     listOf(value, valueGhost).forEach {
         it.letterSpacing = 0f; it.typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
-        units(it, if (word) 68f else 112f); place(it, 124, 182, 308, 278); baseline(it, 270f)
+        // Cardio can run past an hour and has no − and + beside it, so its time gets the whole row.
+        val inset = if (cardio) 52 else 124
+        units(it, if (word) 68f else 112f); place(it, inset, 182, 432 - inset, 278); baseline(it, 270f)
     }
     place(title, 60, 70, 372, 108); baseline(title, 102f); title.setTextColor(WatchWorkoutFace.BOARD_WHITE)
     units(subtitle, 25f); subtitleFloor = 18f
@@ -64,14 +67,15 @@ internal fun WatchWorkoutFace.layoutBoard() {
         goal.visibility = View.INVISIBLE
         units(hint, 21f); place(hint, 56, 150, 376, 178); baseline(hint, 172f)
     }
-    if (board == WatchBoard.MANUAL) {
-        if (notice) listOf(target, heartRate, bpm, heart).forEach { it.visibility = View.INVISIBLE }
+    if (board == WatchBoard.MANUAL || cardio) {
+        val stateShown = goal.visibility == View.VISIBLE && goal.text.isNotEmpty()
+        if (notice || stateShown) listOf(target, heartRate, bpm, heart).forEach { it.visibility = View.INVISIBLE }
         else layoutBoardHeart(176f)
     }
     applyRestMorph()
 }
 
-/** "/ 12회" and the heart rate on one line of a manual set. */
+/** "/ 12회" (for cardio its calories and steps) and the heart rate on one line. */
 private fun WatchWorkoutFace.layoutBoardHeart(line: Float) {
     size(target, 12f); size(heartRate, 13f); size(bpm, 9f)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)

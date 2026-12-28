@@ -38,6 +38,10 @@
     <string name="ex_name_cable_seated_row">Remada baixa na polia</string>
     <string name="ex_name_cable_standing_crunch">Abdominal em pé na polia</string>
     <string name="ex_name_cable_upright_row">Remada alta na polia</string>
+    <string name="ex_name_cardio_bike">Bike ergométrica</string>
+    <string name="ex_name_cardio_incline">Esteira inclinada</string>
+    <string name="ex_name_cardio_stairs">Simulador de escada</string>
+    <string name="ex_name_cardio_treadmill">Esteira</string>
     <string name="ex_name_chest_dip">Paralelas</string>
     <string name="ex_name_chest_press">Supino máquina (placas)</string>
     <string name="ex_name_chest_supported_dumbbell_row">Remada apoiada com halteres</string>
