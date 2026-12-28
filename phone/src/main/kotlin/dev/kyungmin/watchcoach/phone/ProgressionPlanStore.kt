@@ -9,8 +9,9 @@ import org.json.JSONObject
 internal class ProgressionPlanStore(private val context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("progression-plans", Context.MODE_PRIVATE)
 
-    fun prefill(routine: WorkoutRoutine): Result<Unit> = synchronized(lock) { runCatching {
+    fun prefill(routine: WorkoutRoutine, poundExercises: Set<String>? = null): Result<Unit> = synchronized(lock) { runCatching {
         val settings = ProgressionSettingsStore(context).load().getOrThrow()
+        val defaultPounds = poundExercises == null && WorkoutUnitStore(context).defaultUnitIsPounds()
         val history = ExerciseHistoryStore(context).loadForCarry().all
         val edit = prefs.edit()
         val changes = mutableListOf<() -> Unit>()
@@ -73,10 +74,12 @@ internal class ProgressionPlanStore(private val context: Context) {
                 ProgressionSetTarget(set.positionKey(), set.weightKg, set.targetReps, set.setType == SetType.WARMUP, upper)
             }
             val plan = ProgressionPlan(planKey, sets, item.exercise.pattern, load(item))
+            val unit = if (defaultPounds || definition.id in poundExercises.orEmpty()) WeightUnit.LB else WeightUnit.KG
             val increment = ProgressionIncrementStore(context).candidate(item.exercise.id, item.exercise.equipment,
-                ownHistory.flatMap { it.sets }.mapNotNull { it.weightKg }).getOrThrow()
+                ownHistory.flatMap { it.sets }.mapNotNull { it.weightKg }, unit).getOrThrow()
             // ENGINE_RULES changes whenever engine rules change, so targets saved by an older rule are recomputed once.
-            val token = "$ENGINE_RULES/$evidenceToken/${settings.speed.name}/${increment.kg}/${increment.needsConfirmation}/${increment.observedSteps}/${increment.confirmed}"
+            val token = "$ENGINE_RULES/$evidenceToken/${settings.speed.name}/${increment.kg}/${increment.needsConfirmation}/${increment.observedSteps}/${increment.confirmed}" +
+                if (unit == WeightUnit.LB) "/lb" else ""
             val output = if (repaired != null || !settings.enabled ||
                 (sameLayout && saved?.optString("source") == token)
             ) null else engine.nextTargets(plan, ownHistory, settings, increment)

@@ -1877,7 +1877,8 @@ class MainActivity : ComponentActivity() {
 
     private fun prefillProgression(routine: WorkoutRoutine) {
         carryChoiceSessionId = null   // targets are about to be built from history, so the carry choice is final
-        ProgressionPlanStore(this).prefill(routine)
+        val previewUnits = previewWorkout?.takeIf { it.routine === routine }?.poundExercises
+        ProgressionPlanStore(this).prefill(routine, previewUnits)
             .onSuccess { if (routines.any { it === routine }) saveRoutineLibrary() }
             .onFailure { Log.e(EVENT_TAG, "progression prefill failed", it) }
     }

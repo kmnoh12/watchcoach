@@ -166,6 +166,24 @@ class ResultChangeSummaryPresentationTest {
     }
 
     @Test
+    fun mixedUnitsUseEachExercisesOwnStepForNextGoals() {
+        val sets = listOf(
+            set(0, "lat_pull_down", 0, WeightUnit.LB.toKg(135.0), 10),
+            set(1, "seated_row", 0, 55.0, 10),
+            set(2, "assisted_pull_up", 0, WeightUnit.LB.toKg(80.0), 10, equipment = "머신", pattern = "vertical_pull"),
+        )
+        finish("s1", 1_000_000L, sets)
+        WorkoutUnitStore(context).save("s2", setOf("lat_pull_down", "assisted_pull_up"))
+        finish("s2", 2_000_000L, sets, usePounds = true)
+        val goals = loadResultPresentation(context, "s2").nextGoals.associateBy { it.exerciseId }
+        assertEquals("+10lb", goals.getValue("lat_pull_down").delta)
+        assertTrue(goals.getValue("lat_pull_down").target.startsWith("145lb × "))
+        assertEquals("+5kg", goals.getValue("seated_row").delta)
+        assertEquals("−10lb", goals.getValue("assisted_pull_up").delta)
+        assertTrue(goals.getValue("assisted_pull_up").target.startsWith("70lb × "))
+    }
+
+    @Test
     fun weightIncreaseNextGoalAppearsAfterConfirmationStreak() {
         val sets = listOf(
             set(0, "lat_pull_down", 0, 55.0, reps = 10, targetReps = 10, name = "랫풀다운"),

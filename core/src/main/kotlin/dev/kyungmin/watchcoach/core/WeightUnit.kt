@@ -2,6 +2,9 @@ package dev.kyungmin.watchcoach.core
 
 const val POUNDS_PER_KG = 2.20462
 
+/** Snap generated loads to a 5 lb plate or pin, including zero assistance. */
+fun roundPounds(pounds: Double): Double = kotlin.math.floor(pounds / 5.0 + 0.5) * 5.0
+
 enum class WeightUnit(val label: String, private val unitsPerKg: Double) {
     KG("kg", 1.0),
     LB("lb", POUNDS_PER_KG);

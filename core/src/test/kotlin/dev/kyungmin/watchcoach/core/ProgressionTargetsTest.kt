@@ -12,6 +12,29 @@ class ProgressionTargetsTest {
     private fun next(plan: ProgressionPlan, vararg logs: ExerciseLog, speed: ProgressionSpeed = ProgressionSpeed.NORMAL, increment: IncrementCandidate = IncrementCandidate(5.0, false)) =
         engine.nextTargets(plan, logs.toList(), ProgressionSettings(speed = speed), increment)
 
+    @Test fun poundStepsRespectEquipmentAndAssistance() {
+        val lb = WeightUnit.LB
+        for (equipment in listOf("바벨", "머신", "케이블", "핀 머신", "덤벨")) {
+            val step = ProgressionDefaults.increment(equipment, unit = lb)
+            val change = if (equipment == "덤벨") 5.0 else 10.0
+            assertEquals(lb.toKg(135.0 + change), ProgressionDefaults.nextWeight(lb.toKg(135.0), step, false))
+            assertEquals(lb.toKg(135.0 - change), ProgressionDefaults.nextWeight(lb.toKg(135.0), step, true))
+            assertEquals(0.0, ProgressionDefaults.nextWeight(lb.toKg(5.0), step, true))
+        }
+        val confirmed = ProgressionDefaults.increment("머신", confirmedKg = 2.5, unit = lb)
+        assertEquals(lb.toKg(50.0), ProgressionDefaults.nextWeight(20.0, confirmed, false))
+    }
+
+    @Test fun poundRaiseMovesOneSetThenCatchesUp() {
+        val lb = WeightUnit.LB
+        val p = plan(lb.toKg(135.0) to 10, lb.toKg(135.0) to 10)
+        val step = ProgressionDefaults.increment("바벨", unit = lb)
+        val raised = p.copy(sets = next(p, log(p), log(p, 2), increment = step)!!)
+        assertEquals(listOf(lb.toKg(145.0), lb.toKg(135.0)), raised.sets.map { it.weightKg })
+        val moved = next(raised, log(p), log(p, 2), log(raised, 3), increment = step)!!
+        assertEquals(listOf(lb.toKg(145.0), lb.toKg(145.0)), moved.map { it.weightKg })
+    }
+
     @Test fun ropeCurlRaisesOneSetFirstThenTheRest() {
         val base = plan(25.0 to 15, 25.0 to 15, 35.0 to 12, 35.0 to 12, pattern = "curl")
         val p = base.copy(key = base.key.copy(equipment = "케이블"))

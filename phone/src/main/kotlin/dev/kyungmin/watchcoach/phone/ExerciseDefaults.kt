@@ -5,6 +5,7 @@ import dev.kyungmin.watchcoach.core.AssistedExercise
 import dev.kyungmin.watchcoach.core.ExerciseHistoryCodec
 import dev.kyungmin.watchcoach.core.ExerciseLog
 import dev.kyungmin.watchcoach.core.ProgressionDefaults
+import dev.kyungmin.watchcoach.core.roundPounds
 
 /** Product starting estimates, not measured strength norms. Dumbbells use one dumbbell's mass. */
 internal object ExerciseDefaults {
@@ -67,7 +68,9 @@ internal object ExerciseDefaults {
         if (AssistedExercise.matches(exercise.id, exercise.name)) {
             val share = (if (female) listOf(0.7, 0.6, 0.45, 0.3) else listOf(0.6, 0.5, 0.3, 0.2))[level.ordinal] +
                 (if ((profile?.ageYears ?: 0) >= 60) 0.05 else 0.0)
-            return ProgressionDefaults.roundWeight((profile?.weightKg ?: if (female) 60.0 else 75.0) * share, exercise.equipment)
+            return generatedWeight(ProgressionDefaults.roundWeight(
+                (profile?.weightKg ?: if (female) 60.0 else 75.0) * share, exercise.equipment,
+            ))
         }
         val base = when {
             exercise.id in setOf("weighted_dip", "weighted_pull_up") -> 5.0
@@ -83,7 +86,7 @@ internal object ExerciseDefaults {
                 else -> 20.0
             }
             // Cable lateral raises and external rotations start at 5 kg for everyone; scaling would only make them heavier.
-            exercise.equipment == "케이블" && exercise.pattern in setOf("lateral_raise", "rotation") -> return 5.0
+            exercise.equipment == "케이블" && exercise.pattern in setOf("lateral_raise", "rotation") -> return generatedWeight(5.0)
             exercise.equipment == "케이블" && exercise.pattern in cableSmallMuscle -> 10.0
             exercise.equipment in setOf("머신", "핀 머신", "케이블") -> when (exercise.pattern) {
                 "leg_press" -> 60.0
@@ -141,11 +144,13 @@ internal object ExerciseDefaults {
         if (exercise.pattern in setOf("curl", "triceps_extension", "rotation", "forearm")) 10.0 else 20.0
 
     /** Rounds to a weight that is easy to load: barbells in 10 kg steps (arm work 5 kg) and never below the bar. */
-    private fun roundGeneratedWeight(weightKg: Double, exercise: ExerciseDefinition, dumbbellStep: Boolean = false): Double {
-        val rounded = kilogramStep(weightKg, exercise, dumbbellStep)
+    private fun roundGeneratedWeight(weightKg: Double, exercise: ExerciseDefinition, dumbbellStep: Boolean = false): Double =
+        generatedWeight(kilogramStep(weightKg, exercise, dumbbellStep))
+
+    private fun generatedWeight(rounded: Double): Double {
         if (!poundSteps || rounded <= 0) return rounded
         // A plate or pin in a pound gym: whole 5 lb, so 20 kg shows as 45 and not 44.1.
-        return WeightUnit.LB.toKg((kotlin.math.floor(WeightUnit.LB.fromKg(rounded) / 5 + 0.5) * 5).coerceAtLeast(5.0))
+        return WeightUnit.LB.toKg(roundPounds(WeightUnit.LB.fromKg(rounded)).coerceAtLeast(5.0))
     }
 
     /** Set from the unit picked in Settings when the app starts and when it changes. */
@@ -162,7 +167,8 @@ internal object ExerciseDefaults {
 
     /** Warm-up load before [working]; an assisted machine warms up with one step more help, not less weight. */
     fun warmupWeight(exercise: ExerciseDefinition, working: Double?, fraction: Double = 0.5): Double? = working?.let {
-        if (AssistedExercise.matches(exercise.id, exercise.name)) it + 10.0 else roundGeneratedWeight(it * fraction, exercise)
+        if (AssistedExercise.matches(exercise.id, exercise.name)) generatedWeight(it + 10.0)
+        else roundGeneratedWeight(it * fraction, exercise)
     }
 
     fun newExercise(exercise: ExerciseDefinition, profile: WorkoutProfile? = null,
@@ -215,7 +221,7 @@ internal object ExerciseDefaults {
         val converted = when {
             sourceEquipment == exercise.equipment -> weightKg
             exercise.equipment == "덤벨" -> roundGeneratedWeight(weightKg / 3, exercise)
-            sourceEquipment == "덤벨" -> ProgressionDefaults.roundWeight(weightKg * 3, exercise.equipment)
+            sourceEquipment == "덤벨" -> generatedWeight(ProgressionDefaults.roundWeight(weightKg * 3, exercise.equipment))
             else -> weightKg
         }
         // Related shoulder work must not seed a cable lateral raise above its fixed starting load.

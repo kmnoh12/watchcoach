@@ -211,8 +211,8 @@ internal fun resultNextGoals(
                 }
                 .filter { it.equipment == equipment } + normalizedCurrent
             val increment = incrementStore.candidate(
-                first.exerciseId, equipment, ownHistory.flatMap { it.sets }.mapNotNull { it.weightKg },
-            ).getOrDefault(ProgressionDefaults.increment(equipment))
+                first.exerciseId, equipment, ownHistory.flatMap { it.sets }.mapNotNull { it.weightKg }, unit,
+            ).getOrDefault(ProgressionDefaults.increment(equipment, unit = unit))
             val plan = ProgressionPlan(
                 ProgressionKey(current.routineId, first.exerciseId, first.exerciseIndex, equipment),
                 planSets, pattern, load,
@@ -232,7 +232,9 @@ internal fun resultNextGoals(
                 val (old, nxt) = weightChanged
                 val diffKg = if (old.weightKg != null && nxt.weightKg != null) nxt.weightKg!! - old.weightKg!! else null
                 val delta = diffKg?.takeIf { kotlin.math.abs(it) >= 0.05 }?.let {
-                    (if (it > 0) "+" else "−") + resultNumber(unit.fromKg(kotlin.math.abs(it)), locale) + unit.label
+                    val amount = unit.fromKg(kotlin.math.abs(it))
+                    val displayed = if (unit == WeightUnit.LB) roundPounds(amount) else amount
+                    (if (it > 0) "+" else "−") + resultNumber(displayed, locale) + unit.label
                 }
                 return@mapNotNull ResultNextGoal(
                     first.exerciseId, name, formatTarget(nxt.weightKg, nxt.targetReps, load), delta, steppedUp = true,

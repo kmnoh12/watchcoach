@@ -31,7 +31,10 @@ data class ProgressionPlan(
     val key: ProgressionKey, val sets: List<ProgressionSetTarget>, val pattern: String,
     val load: ProgressionLoad = ProgressionLoad.EXTERNAL,
 )
-data class IncrementCandidate(val kg: Double?, val needsConfirmation: Boolean, val observedSteps: List<Double> = emptyList(), val confirmed: Boolean = false) {
+data class IncrementCandidate(
+    val kg: Double?, val needsConfirmation: Boolean, val observedSteps: List<Double> = emptyList(),
+    val confirmed: Boolean = false, val unit: WeightUnit = WeightUnit.KG,
+) {
     init {
         require(kg == null || (kg.isFinite() && kg > 0))
         require(observedSteps.isEmpty() || (observedSteps.size >= 2 &&
@@ -47,18 +50,21 @@ object ProgressionDefaults {
     val cautiousPatterns = setOf("lateral_raise", "rear_delt", "rotation")
     fun upper(pattern: String): Int? = when (pattern) { in compound -> 10; in isolation -> 12; else -> null }
     fun lower(pattern: String, upper: Int): Int = (upper - if (pattern in compound) 4 else 6).coerceAtLeast(1)
-    fun increment(equipment: String, observedWeights: List<Double> = emptyList(), confirmedKg: Double? = null): IncrementCandidate {
+    fun increment(
+        equipment: String, observedWeights: List<Double> = emptyList(), confirmedKg: Double? = null,
+        unit: WeightUnit = WeightUnit.KG,
+    ): IncrementCandidate {
         if (confirmedKg != null) {
             require(confirmedKg.isFinite() && confirmedKg > 0)
-            return IncrementCandidate(confirmedKg, false, confirmed = true)
         }
-        // One rule for every gym: barbell, machine and cable go up 5 kg, dumbbells by the next pair (2 kg).
-        // Pound stacks are recorded on the nearest 5 kg number (see unifiedRecordWeight), so +5 kg = one pin.
-        return when (equipment) {
-            "바벨", "머신", "케이블", "핀 머신" -> IncrementCandidate(5.0, false)
-            "덤벨" -> IncrementCandidate(2.0, false)
-            else -> IncrementCandidate(null, true)
+        val stepKg = confirmedKg ?: when (equipment) {
+            "바벨", "머신", "케이블", "핀 머신" -> 5.0
+            "덤벨" -> 2.0
+            else -> return IncrementCandidate(null, true)
         }
+        // In a pound gym the same steps are 10 lb and 5 lb respectively.
+        val step = if (unit == WeightUnit.LB) unit.toKg(roundPounds(unit.fromKg(stepKg)).coerceAtLeast(5.0)) else stepKg
+        return IncrementCandidate(step, false, confirmed = confirmedKg != null, unit = unit)
     }
 
     /** Only generated weights are snapped; actual records and explicit edits keep their precision. */
@@ -85,6 +91,13 @@ object ProgressionDefaults {
             return steps.firstOrNull { it > weightKg } ?: weightKg
         }
         val step = increment.kg ?: return weightKg
+        if (increment.unit == WeightUnit.LB) {
+            // Snap to the plate grid, not the increment: 135 + 10 must land on 145.
+            val pounds = roundPounds(WeightUnit.LB.fromKg(weightKg))
+            val change = roundPounds(WeightUnit.LB.fromKg(step))
+            val next = if (assistance) (pounds - change).coerceAtLeast(0.0) else pounds + change
+            return WeightUnit.LB.toKg(next)
+        }
         val raw = if (assistance) (weightKg - step).coerceAtLeast(0.0) else weightKg + step
         if (increment.confirmed) return raw
         val rounded = kotlin.math.floor(raw / step + 0.5) * step

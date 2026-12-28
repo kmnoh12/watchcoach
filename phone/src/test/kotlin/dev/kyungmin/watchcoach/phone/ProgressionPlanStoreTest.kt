@@ -39,6 +39,32 @@ class ProgressionPlanStoreTest {
         store.logs(snapshot, day).forEach { ExerciseHistoryStore(context).add(it) }
         return snapshot
     }
+    @Test fun switchingUnitsRecalculatesOnlyTheGeneratedGoal() {
+        val units = WorkoutUnitStore(context)
+        val r = routine()
+        val work = r.exercises.single().sets.last()
+        work.targetReps = 10
+        val store = ProgressionPlanStore(context)
+        try {
+            units.saveDefaultUnitIsPounds(false)
+            record(r, "first", 1)
+            record(r, "second", 2)
+            val history = ExerciseHistoryStore(context)
+            val original = history.load().all
+            store.prefill(r).getOrThrow()
+            assertEquals(75.0, work.weightKg)
+            units.saveDefaultUnitIsPounds(true)
+            store.prefill(r).getOrThrow()
+            assertEquals(WeightUnit.LB.toKg(165.0), work.weightKg)
+            store.prefill(r, emptySet()).getOrThrow()
+            assertEquals(75.0, work.weightKg)
+            assertEquals(original, history.load().all)
+        } finally {
+            units.prefs.edit().clear().commit()
+            ExerciseDefaults.poundSteps = false
+        }
+    }
+
     @Test fun repeatedOpenAndStoreRecreationNeverApplyTwiceAndManualEditsWin() {
         val r = routine()
         record(r)

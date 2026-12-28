@@ -17,8 +17,11 @@ class ProgressionSettingsStore(context: Context) {
 
 class ProgressionIncrementStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("progression-increments", Context.MODE_PRIVATE)
-    fun candidate(exerciseId: String, equipment: String, observedWeights: List<Double> = emptyList()): Result<IncrementCandidate> = synchronized(lock) { runCatching {
-        ProgressionDefaults.increment(equipment, observedWeights, prefs.getString(exerciseId, null)?.toDouble())
+    fun candidate(
+        exerciseId: String, equipment: String, observedWeights: List<Double> = emptyList(),
+        unit: WeightUnit = WeightUnit.KG,
+    ): Result<IncrementCandidate> = synchronized(lock) { runCatching {
+        ProgressionDefaults.increment(equipment, observedWeights, prefs.getString(exerciseId, null)?.toDouble(), unit)
     } }
     fun save(exerciseId: String, kg: Double): Result<Unit> = synchronized(lock) { runCatching {
         require(exerciseId.isNotBlank() && kg.isFinite() && kg > 0)
