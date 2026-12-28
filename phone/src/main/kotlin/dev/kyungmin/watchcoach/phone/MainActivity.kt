@@ -114,7 +114,7 @@ import java.time.YearMonth
 import kotlin.math.max
 
 class MainActivity : ComponentActivity() {
-    private enum class Screen { CARDIO, ROOT, ROUTINE, FREE, LIBRARY, EXERCISE_INFO, EXERCISE_RECORD, ACTIVE, REST }
+    private enum class Screen { ROOT, ROUTINE, FREE, LIBRARY, EXERCISE_INFO, EXERCISE_RECORD, ACTIVE, REST }
 
     private var visibleWorkoutResultSessionId: String? = null
     private var sensorExportSessionId: String? = null
@@ -586,7 +586,6 @@ class MainActivity : ComponentActivity() {
                 else if (activeWorkout != null) confirmStopWorkout()
                 else systemBack()
             }
-            Screen.CARDIO -> systemBack()
             Screen.ROUTINE, Screen.FREE -> showHome()
             Screen.LIBRARY -> returnFromLibrary?.invoke() ?: showHome()
             Screen.EXERCISE_INFO -> returnFromExerciseInfo?.invoke() ?: showHome()
