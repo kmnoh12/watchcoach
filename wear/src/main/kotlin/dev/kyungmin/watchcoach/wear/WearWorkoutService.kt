@@ -537,6 +537,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 type in setOf("START", "SET", "SYNC") && changing) {
                 cardio.finish(sessionId, setId, attemptId, type != "STOP" && type != "END")
             }
+            if (type in setOf("STOP", "END", "COMPLETE")) cardioSettings = null
             if (type in setOf("START", "SET", "SYNC", "REST")) {
                 cardioSettings = next
                 if (next != null) cardio.update(next)

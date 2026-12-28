@@ -1429,7 +1429,10 @@ internal class ResultCameraView(context: Context, private val owner: LifecycleOw
 
         private fun photoLines(data: ResultPresentation): List<String> =
             data.cardio?.settings?.metrics(context)?.map { (label, value) -> "$label $value" }
-                ?: data.exercises.map { context.countText(R.plurals.result_photo_exercise_sets, it.sets.size, it.name, it.sets.size) }
+                ?: data.exercises.map {
+                    if (it.cardio != null) "${it.name} · ${cardioTime(it.cardio.elapsedMs)}"
+                    else context.countText(R.plurals.result_photo_exercise_sets, it.sets.size, it.name, it.sets.size)
+                }
 
         fun regions(safe: RectF, data: ResultPresentation): List<RectF> {
             val u = safe.width() / 100

@@ -220,8 +220,13 @@ internal object WorkoutRecordCoordinator {
             ?: candidates.singleOrNull()
     }
 
-    fun sessionSensorCaptureCount(context: Context, sessionId: String?): Int =
-        sessionId?.let { CaptureInbox(context.applicationContext, context.getSharedPreferences(WEAR_SYNC_PREFS, Context.MODE_PRIVATE)).captureIds(it).size } ?: 0
+    fun sessionSensorCaptureCount(context: Context, sessionId: String?): Int {
+        if (sessionId == null) return 0
+        val captures = CaptureInbox(context.applicationContext, context.getSharedPreferences(WEAR_SYNC_PREFS, Context.MODE_PRIVATE)).captureIds(sessionId).size
+        val attempts = FinishedWorkoutStore(context).evidenceForSessions(setOf(sessionId)).singleOrNull()?.snapshot?.plannedSets.orEmpty()
+        return captures + attempts.count { it.cardioRecord != null &&
+            java.io.File(context.filesDir, "cardio-traces/${it.cardioRecord!!.id}.csv.gz").isFile }
+    }
 
     fun sensorExportFileName(title: String, nowMs: Long = System.currentTimeMillis()): String {
         val name = title.replace(Regex("[^0-9A-Za-z가-힣._-]+"), "_").trim('_').ifBlank { "workout" }

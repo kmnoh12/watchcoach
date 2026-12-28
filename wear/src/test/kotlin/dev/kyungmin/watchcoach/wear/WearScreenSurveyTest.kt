@@ -102,8 +102,6 @@ class WearScreenSurveyTest(private val variant: String, private val dp: Int, pri
         RuntimeEnvironment.setQualifiers("ko-rKR-w${dp}dp-h${dp}dp-round-xhdpi")
         RuntimeEnvironment.setFontScale(font)
         val context = WatchLanguage.wrap(app)
-        val editor = EditPageView(context)
-        val board = CardioBoard(context)
         val home = WatchWorkoutFace(context).apply {
             primary(1)
             homeLayout(true)
@@ -117,20 +115,26 @@ class WearScreenSurveyTest(private val variant: String, private val dp: Int, pri
         shot(home, "cardio_home")
         val (controller, root) = launch()
         shot(root, "watch_home")
-        controller.pause().stop().destroy()
+        WatchWorkoutOutbox(app).receivePhoneHello(listOf("1", "phone", "0", "WORKOUT_CONTROL_V1"))
+        val pager = views(root).filterIsInstance<WatchPager>().single()
         for (machine in dev.kyungmin.watchcoach.core.CardioMachine.entries) {
             val settings = dev.kyungmin.watchcoach.core.CardioSettings(machine, speedTenths = 45,
                 gradeHalves = 30, watts = if (machine.name == "BIKE") 120 else 0)
             val session = CardioSession(settings, 70.0, 100, 0, steps = if (machine.name == "BIKE") null else 1240)
-            board.bind("14:00", session, 754000, 128)
-            shot(board, "cardio_active_" + machine.name)
-            board.bind("14:00", session.pause(754000), 800000, 0)
-            shot(board, "cardio_pause_" + machine.name)
-            editor.weightValue.performClick()
-            editor.cardio("14:30", settings, session.record(1800000))
-            shot(editor, "cardio_finish_" + machine.name)
-            editor.repsValue.performClick()
+            state(running = true, name = machine.exerciseId, reps = 0, target = 0) {
+                putExtra("exerciseId", machine.exerciseId)
+                putExtra("holdExercise", true)
+                putExtra("holdElapsedMs", 754000L)
+                putExtra("cardioSettings", settings.encode())
+                putExtra("cardioRecord", session.record(754000).encode())
+            }
+            idle(500)
+            shot(root, "cardio_active_" + machine.name)
+            pager.show(-1)
+            shot(root, "cardio_edit_" + machine.name)
+            pager.show(0)
         }
+        controller.pause().stop().destroy()
     }
 
     @Test fun workoutPages() {

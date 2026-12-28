@@ -64,7 +64,7 @@ internal fun WorkoutSummaryContent(read: WorkoutSummaryRead) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (showDetails) {
             val warmup = done.count { it.setType == "WARMUP" }
-            Text(context.countText(R.plurals.summary_sets_breakdown, warmup, done.count { it.setType == "NORMAL" }, warmup), color = KColors.Muted, fontSize = 12.sp)
+            Text(context.countText(R.plurals.summary_sets_breakdown, warmup, done.count { it.setType == "NORMAL" && it.cardioSettings == null }, warmup), color = KColors.Muted, fontSize = 12.sp)
         }
         if (showDetails) read.times?.let { time ->
             val partial = if (time.getBoolean("partial")) context.getString(R.string.summary_partial_suffix) else ""
@@ -99,7 +99,11 @@ internal fun WorkoutSummaryContent(read: WorkoutSummaryRead) {
                     }
                     val volume = WorkoutComparison.totals(sets).volumeKgReps
                     val setsLabel = context.countText(R.plurals.count_sets, sets.size)
-                    if (sets.first().exerciseKind == dev.kyungmin.watchcoach.core.ExerciseKind.HOLD) {
+                    if (sets.first().cardioSettings != null) {
+                        sets.mapNotNull { it.cardioRecord }.forEach { row ->
+                            Text(row.summary(context, true), color = KColors.Muted, fontSize = 13.sp)
+                        }
+                    } else if (sets.first().exerciseKind == dev.kyungmin.watchcoach.core.ExerciseKind.HOLD) {
                         Text("$setsLabel · ${dev.kyungmin.watchcoach.core.HoldExercise.time(sets.sumOf { it.durationSeconds ?: 0 })}", color = KColors.Muted, fontSize = 13.sp)
                     } else Text("$setsLabel · ${volume?.let { weight(it, unit) } ?: context.getString(R.string.summary_volume_unknown)}", color = KColors.Muted, fontSize = 13.sp)
                     if (expanded == id) {
@@ -120,7 +124,7 @@ internal fun WorkoutSummaryContent(read: WorkoutSummaryRead) {
                     }
                 }
             }
-            sets.forEach { set ->
+            sets.filter { it.cardioSettings == null }.forEach { set ->
                 val warmupPrefix = if (set.setType == "WARMUP") context.getString(R.string.summary_warmup_prefix) else ""
                 Text(context.getString(R.string.summary_set_line, set.setIndex + 1, warmupPrefix, CoreLocalizedLabels.holdRecord(context, set, unit)), color = KColors.Soft, fontSize = 14.sp)
             }

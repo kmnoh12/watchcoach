@@ -624,8 +624,8 @@ class MainActivity : ComponentActivity() {
         val running = activeWorkout
         val runningUi = running?.let { workout ->
             val current = workout.routine.exercises.getOrNull(workout.exerciseIndex)
-            val detail = current?.let { countText(R.plurals.routine_running_detail, it.sets.workSetCount(), DisplayLabels.exerciseName(this, it.exercise), it.sets.completedWorkSetCount(), it.sets.workSetCount()) }.orEmpty()
-            val now = current?.let { RunningNow(DisplayLabels.exerciseName(this, it.exercise), (it.sets.completedWorkSetCount() + 1).coerceAtMost(it.sets.workSetCount()),
+            val detail = current?.let { if (it.exercise.cardioMachine != null) routineSubtitle(it) else countText(R.plurals.routine_running_detail, it.sets.workSetCount(), DisplayLabels.exerciseName(this, it.exercise), it.sets.completedWorkSetCount(), it.sets.workSetCount()) }.orEmpty()
+            val now = current?.takeIf { it.exercise.cardioMachine == null }?.let { RunningNow(DisplayLabels.exerciseName(this, it.exercise), (it.sets.completedWorkSetCount() + 1).coerceAtMost(it.sets.workSetCount()),
                 workout.exerciseIndex + 1, workout.routine.exercises.size) }
             RunningUi(DisplayLabels.title(this, workout.routine.name), detail, workout.paused, now) { workoutElapsedSeconds(workout) }
         }
@@ -699,9 +699,9 @@ class MainActivity : ComponentActivity() {
             RoutineRowUi(
                 key = index,
                 name = DisplayLabels.exerciseName(this, item.exercise),
-                subtitle = countText(R.plurals.routine_exercise_subtitle, item.sets.workSetCount(), DisplayLabels.muscleLine(this, item.exercise.muscles), item.sets.workSetCount()),
+                subtitle = routineSubtitle(item),
                 thumbnail = { viewerPool.exerciseAnimationView(item.exercise, 58, compact = true) },
-                doneSets = active?.takeIf { it.routine === routine }?.let { item.sets.completedWorkSetCount() },
+                doneSets = active?.takeIf { it.routine === routine && item.exercise.cardioMachine == null }?.let { item.sets.completedWorkSetCount() },
                 plannedSets = item.sets.workSetCount(),
             )
         }
@@ -808,6 +808,18 @@ class MainActivity : ComponentActivity() {
 
     private fun freeRoutine() = WorkoutRoutine("free", "자유운동", "선택 운동", "오늘", freeExercises)
 
+    private fun routineSubtitle(item: RoutineExercise): String {
+        val set = item.sets.singleOrNull()
+        val settings = set?.cardioSettings
+        if (settings != null) {
+            val seconds = if (set.completed) set.durationSeconds else set.targetDurationSeconds
+            return listOfNotNull(seconds?.let { cardioTime(it * 1000L) },
+                settings.metrics(this, true).joinToString(" · ") { it.second }).joinToString(" · ")
+        }
+        return countText(R.plurals.routine_exercise_subtitle, item.sets.workSetCount(),
+            DisplayLabels.muscleLine(this, item.exercise.muscles), item.sets.workSetCount())
+    }
+
     private fun showFreeWorkout() {
         stopTicker()
         currentScreen = Screen.FREE
@@ -818,7 +830,7 @@ class MainActivity : ComponentActivity() {
             RoutineRowUi(
                 key = index,
                 name = DisplayLabels.exerciseName(this, item.exercise),
-                subtitle = countText(R.plurals.routine_exercise_subtitle, item.sets.workSetCount(), DisplayLabels.muscleLine(this, item.exercise.muscles), item.sets.workSetCount()),
+                subtitle = routineSubtitle(item),
                 thumbnail = { viewerPool.exerciseAnimationView(item.exercise, 58, compact = true) },
             )
         }
@@ -2686,7 +2698,13 @@ class MainActivity : ComponentActivity() {
                     var favoriteIds by remember { mutableStateOf(favoriteStore.all()) }
                     val actual by androidx.compose.runtime.produceState<ExerciseRecordOverview?>(null, exercise.id) {
                         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                            runCatching { ExerciseRecordOverview.from(this@MainActivity, FinishedWorkoutStore(this@MainActivity).historyForRecords(), exercise.id, exercise.kind == ExerciseKind.HOLD) }
+                            runCatching {
+                                if (exercise.cardioMachine != null) {
+                                    val rows = CardioHistory(this@MainActivity).load().filter { it.settings.machine == exercise.cardioMachine }
+                                    ExerciseRecordOverview(rows.take(4).map { row ->
+                                        row.day.toString() to row.summary(this@MainActivity, true)
+                                    }, emptyList())
+                                } else ExerciseRecordOverview.from(this@MainActivity, FinishedWorkoutStore(this@MainActivity).historyForRecords(), exercise.id, exercise.kind == ExerciseKind.HOLD) }
                                 .getOrElse {
                                     Log.e(EVENT_TAG, "exercise history read failed", it)
                                     ExerciseRecordOverview(listOf(getString(R.string.record_load_failed) to getString(R.string.record_reload_later)), emptyList())
@@ -2697,7 +2715,7 @@ class MainActivity : ComponentActivity() {
                     val info = ExerciseInfoUi(
                         name = DisplayLabels.exerciseName(this@MainActivity, exercise), muscles = DisplayLabels.muscleLine(this@MainActivity, exercise.muscles), description = description,
                         myRecord = actual?.records ?: listOf(getString(R.string.record_loading) to ""), stats = actual?.stats.orEmpty(),
-                        analysisNote = if (ExerciseTrackingProfiles.resolve(exercise.id, exercise.name).mode == TrackingMode.MANUAL_REQUIRED)
+                        analysisNote = if (exercise.cardioMachine == null && ExerciseTrackingProfiles.resolve(exercise.id, exercise.name).mode == TrackingMode.MANUAL_REQUIRED)
                             getString(R.string.exercise_manual_count_note) else "",
                     )
                     ExerciseInfoScreen(

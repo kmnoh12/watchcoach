@@ -972,7 +972,7 @@ class MainActivity : Activity() {
         /** This set's (on a rest: the next set's) weight and reps or hold time; no weight for body weight. */
         fun setValues() = cardioSettings?.let { settings ->
             val (first, second) = labels(settings)
-            listOfNotNull(if (settings.machine == dev.kyungmin.watchcoach.core.CardioMachine.STAIRS) "$first ${settings.primary}" else first, second).joinToString(" · ")
+            listOfNotNull(first, second).joinToString(" · ")
         } ?: (weightKg?.takeIf { it > 0 }?.let { "${watchWeightText(it, weightUnit)}${weightUnit.label} × " } ?: "") +
             if (holdExercise) dev.kyungmin.watchcoach.core.HoldExercise.time(holdTargetSeconds)
             else countText(R.plurals.count_reps, targetReps)
