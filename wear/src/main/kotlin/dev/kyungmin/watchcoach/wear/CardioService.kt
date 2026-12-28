@@ -28,6 +28,7 @@ class CardioService : Service(), SensorEventListener {
     private var lastSaved = 0L
     private val checkpoint = Runnable { persist(); trace?.flush() }
     private var trace: CardioTrace? = null
+    private var countingByTotal = false
 
     override fun onBind(intent: Intent?) = null
 
@@ -75,10 +76,13 @@ class CardioService : Service(), SensorEventListener {
         }
         if (session?.settings?.machine != CardioMachine.BIKE &&
             checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED) {
-            val step = sensors.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR, true)
-                ?: sensors.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR)
-                ?: sensors.getDefaultSensor(Sensor.TYPE_STEP_COUNTER, true)
+            // The counter is a hardware running total, so late or skipped events lose nothing.
+            // The per-step detector drops steps on the wrist and is only the fallback.
+            val step = sensors.getDefaultSensor(Sensor.TYPE_STEP_COUNTER, true)
                 ?: sensors.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
+                ?: sensors.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR, true)
+                ?: sensors.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR)
+            countingByTotal = step?.type == Sensor.TYPE_STEP_COUNTER
             if (step != null && sensors.registerListener(this, step, SensorManager.SENSOR_DELAY_NORMAL)) {
                 needsWakeLock = needsWakeLock || !step.isWakeUpSensor
                 session = session?.let { it.copy(steps = it.steps ?: 0) }
@@ -90,6 +94,9 @@ class CardioService : Service(), SensorEventListener {
             trace = CardioTrace(this, running.id)
             val motion = sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
             if (motion != null && sensors.registerListener(this, motion, 40_000)) needsWakeLock = true
+            // The interval estimate still wants the time of each step.
+            if (countingByTotal) sensors.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR)
+                ?.let { sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
         }
         if (needsWakeLock) {
             val power = getSystemService(android.os.PowerManager::class.java)
@@ -125,7 +132,7 @@ class CardioService : Service(), SensorEventListener {
         when (event.sensor.type) {
             Sensor.TYPE_STEP_DETECTOR -> {
                 trace?.step(at)
-                session = current.sample(true, null)
+                if (!countingByTotal) session = current.sample(true, null)
             }
             Sensor.TYPE_STEP_COUNTER -> {
                 val count = event.values[0].toInt()
