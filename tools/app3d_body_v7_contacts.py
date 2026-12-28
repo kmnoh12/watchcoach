@@ -782,7 +782,7 @@ def fit_arms(rig, told, tnew, P, S, info, log, limit=10, free=.008):
 # The source motion pulls the elbows in as the arms bend (5-13 cm inside the shoulders, partly inside the trunk).
 BESIDE, OVERHEAD, ON_PREACHER = .03, -.015, -.045     # hanging arms; over the head or lying, a little inside the shoulders; on a preacher pad
 ELBOWS = {
-    **dict.fromkeys(("cable_tower~h=high~g=rope~p=down", "cable_tower~h=high~g=straight~p=down", "cable_curl_ez", "cable_tower~h=low~g=rope~p=up",
+    **dict.fromkeys(("cable_curl_ez", "cable_tower~h=low~g=rope~p=up",
                      "cable_curl_single", "barbell_biceps_curl", "ez_biceps_curl", "reverse_curl", "zottman_curl", "drag_curl", "cable_drag_curl",
                      "dumbbell_drag_curl", "hammer_curl", "alternating_hammer_curl", "single_arm_hammer_curl", "dumbbell_curl",
                      "alternating_dumbbell_curl", "single_arm_dumbbell_curl", "dumbbell_reverse_curl", "reverse_grip_pushdown",

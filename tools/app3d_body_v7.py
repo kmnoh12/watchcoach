@@ -99,6 +99,7 @@ class Rig:
         d = np.linalg.norm(self.O[None] - self.V[:, None], axis=2)
         self.near = d.argmin(1)
         self.same = d.min(1) < 1e-6
+        self.source_triangles = np.asarray(base["triangles"]).reshape(-1, 3)
         self.hand = [j for j, n in enumerate(self.names) if n[:5] in FINGERS or n.startswith("hand_")]
         self.arm = self.OW[:, [self.ni[k + "_" + s] for s in SIDES for k in ("upperarm", "lowerarm")] + self.hand].sum(1) > 1e-8
         self.ignore = np.array(b["source_ignore"], int)            # V5 points the glute rounding moved: not bone-driven

@@ -1266,6 +1266,211 @@ def cable_front_raise_away(cx=0., cy=-.54, widen=.08, hand_dx=0., hand_dy=0.):
     return fix
 
 
+def grasp(rig, P, S, info, side, wrist, fingers, palm, radius, offset, curl=False):
+    """Fit one closed hand to the shaft in wrist coordinates and carry that grip through the rep."""
+    from types import SimpleNamespace
+    from build_v5_hand_viewer_copy import fit_hand
+
+    sign = 1 if side == "l" else -1
+    h, mid, index, pinky = (rig.P[rig.ni[n + side]] for n in ("hand_", "middle_01_", "index_01_", "pinky_01_"))
+    forward = nrm(mid - h)
+    normal = nrm(np.cross(forward, pinky - index))
+    normal *= -np.sign(normal[0] * sign)
+    axis = np.cross(forward, normal)
+    centre = h + offset[0] * forward + offset[1] * normal + .010 * sign * axis
+    bone = info["hand0"][0, "lr".index(side)]
+    rotation = bone[None, :3, :3].transpose(0, 2, 1)
+    translation = bone[None, :3, 3]
+    q = dict.fromkeys(rig.names, rotation)
+    t = dict.fromkeys(rig.names, translation)
+    handle = ("grip", centre @ rotation + translation, axis @ rotation,
+              [radius], [-.15], [.15])
+    hand = SimpleNamespace(u=rig.OW, n=rig.O, names=rig.names, heads=dict(zip(rig.names, rig.P)),
+                           tris=rig.source_triangles)
+    if curl:
+        pts = rig.O.copy()
+        for digit in ("index", "middle", "ring", "pinky"):
+            for k_idx, deg in ((2, 65), (3, 45)):
+                piv = rig.P[rig.ni[f"{digit}_0{k_idx}_{side}"]]
+                w = rig.OW[:, [rig.ni[f"{digit}_0{j}_{side}"] for j in range(k_idx, 4)]].sum(1)
+                rc = rodrigues(np.radians(deg) * axis)
+                pts = pts + w[:, None] * ((pts - piv) @ rc.T - (pts - piv))
+        fitted = (pts @ rotation[0] + translation[0])[None].copy()
+    else:
+        fitted = P[:1].copy()
+    fit_hand(hand, fitted, q, t, side, handle)
+    ids = rig.OW[:, [j for j in rig.hand if rig.names[j].endswith(side)]].sum(1) > .3
+    local = (fitted[0, ids] - bone[:3, 3]) @ bone[:3, :3]
+    original = info["hand0"][:, "lr".index(side)]
+    P[:, ids] = local @ original[:, :3, :3].transpose(0, 2, 1) + original[:, None, :3, 3]
+    R = np.stack([fingers, palm, np.cross(fingers, palm)], -1) @ np.stack([forward, normal, axis])
+    S[:, rig.ni["hand_" + side], :3, :3] = R
+    S[:, rig.ni["hand_" + side], :3, 3] = wrist - R @ h
+    place_arm(rig, S, info, side, wrist=wrist)
+    return wrist + R @ (centre - h)
+
+
+def cable_span(c, name, start, end, axis=2):
+    """Keep the two packed surfaces and the source mesh on the same moving end planes."""
+    from retarget_app3d_cable_hands import span
+    for i in c.pick(name):
+        c.hold(i)
+        a = c.ends(i)[0]
+        c.rigid([i], [], np.eye(3), start[0] - a)
+        c.aim(i, start[0] + end - start, near=start[0])
+        c.rigid([i], [], np.eye(3), start - start[0])
+    for i in c.objects(name):
+        obj, verts, matrices = c.objs[i]
+        span(obj, start, end, axis=axis, radial=np.linalg.norm(matrices[0, 0, :3]))
+        c.objs[i] = (obj, verts, np.asarray(obj["m"]).reshape(-1, 4, 4))
+
+
+def pushdown(rig, c, acts, P, S, info):
+    """Bend about the elbows, keeping the overhand grip on the bar."""
+    P = np.repeat(P[:1], len(acts), 0) + [0, -.07, 0]
+    S, info = rig.skeleton(P)
+    angle = np.radians(32 - 109 * acts)
+    fingers = np.stack([np.zeros_like(acts), np.cos(angle), np.sin(angle)], 1)
+    palm = np.stack([np.zeros_like(acts), np.sin(angle), -np.cos(angle)], 1)
+    grips = []
+    for side, sign in zip("lr", (-1, 1)):
+        shoulder = joint(rig, S, "upperarm_" + side)
+        upper, lower, hand = (rig.P[rig.ni[n + side]] for n in ("upperarm_", "lowerarm_", "hand_"))
+        elbow = shoulder + nrm(np.array([.17 * sign, .25, -1])) * np.linalg.norm(lower - upper)
+        wrist = elbow + fingers * np.linalg.norm(hand - lower)
+        info[side]["elbow"] = elbow
+        grips.append(grasp(rig, P, S, info, side, wrist, fingers, palm, .020, (.070, .031)))
+    centre = play(((grips[0] + grips[1]) / 2)[:, None], acts, c.acts)[:, 0]
+    cable = "cable.025"
+    pulley = max(c.ends(c.pick(cable)[0]), key=lambda p: p[2])
+    eye = centre + .090 * nrm(pulley - centre)
+    cable_span(c, "bar.005", centre - [.27, 0, 0], centre + [.27, 0, 0])
+    cable_span(c, "handle_stem", centre, eye)
+    cable_span(c, cable, np.broadcast_to(pulley, eye.shape), eye, axis=1)
+    stack_follows(c, np.linalg.norm(pulley - eye, axis=1))
+    return P, S, info
+
+
+def pull_rope(c, acts, grips, directions, lead, bend_len=.085, stop_len=.036):
+    """The rope sides meet at a swivel. The stops sit against the little fingers."""
+    cable = "cable.025"
+    pulley = max(c.ends(c.pick(cable)[0]), key=lambda p: p[2])
+    track = lambda points: play(points[:, None], acts, c.acts)[:, 0]
+    starts = [track(g - .066 * d) for g, d in zip(grips, directions)]
+    tips = [track(g + .045 * d) for g, d in zip(grips, directions)]
+    middle = np.mean(starts, axis=0)
+    across = nrm(starts[1] - starts[0])
+    toward = nrm(pulley - middle)
+    has_upper = bool(c.pick("upper_rope_lead_l") and c.pick("upper_rope_bend_l"))
+    if has_upper:
+        # Estimate swivel height from total upper cord length, then ease the
+        # bend segment from the thumb exit toward the swivel root.
+        half = np.linalg.norm(starts[1] - starts[0], axis=1) / 2 - .016
+        approx = middle + toward * np.sqrt(np.maximum(.01, (lead + bend_len) ** 2 - half ** 2))[:, None]
+        bends = []
+        for i in range(2):
+            root0 = approx + (2 * i - 1) * .016 * across
+            to_root = nrm(root0 - starts[i])
+            out_dir = -nrm(tips[i] - starts[i])
+            bends.append(starts[i] + bend_len * nrm(1.6 * to_root + 1.0 * out_dir))
+        offset = bends[0] + .016 * across - middle
+        along = (offset * toward).sum(1)
+        width = np.linalg.norm(offset - along[:, None] * toward, axis=1)
+        shoulder = middle + toward * (along + np.sqrt(np.maximum(.01, lead ** 2 - width ** 2)))[:, None]
+    else:
+        grips_c = [track(g) for g in grips]
+        middle = np.mean(grips_c, axis=0)
+        across = nrm(grips_c[1] - grips_c[0])
+        toward = nrm(pulley - middle)
+        half = np.linalg.norm(grips_c[1] - grips_c[0], axis=1) / 2 - .016
+        shoulder = middle + toward * np.sqrt(np.maximum(.01, lead ** 2 - half ** 2))[:, None]
+    eye = shoulder + .060 * toward
+    cable_span(c, "rope_block", shoulder, eye)
+    for i, side in enumerate("lr"):
+        root = shoulder + (2 * i - 1) * .016 * across
+        if has_upper:
+            start, tip, bend = starts[i], tips[i], bends[i]
+            cable_span(c, "upper_rope_lead_" + side, root, bend)
+            cable_span(c, "upper_rope_bend_" + side, bend, start)
+            cable_span(c, "rope.00" + str(i + 2), start, tip)
+            stop_dir = nrm(tip - start)
+        else:
+            stop_dir = nrm(grips_c[i] - root)
+            tip = grips_c[i] + .045 * stop_dir
+            cable_span(c, "rope.00" + str(i + 2), root, tip)
+        cable_span(c, ("rope_stop", "rope_stop.001")[i], tip, tip + stop_len * stop_dir)
+    cable_span(c, cable, np.broadcast_to(pulley, eye.shape), eye, axis=1)
+    stack_follows(c, np.linalg.norm(pulley - eye, axis=1))
+
+
+def face_pull(rig, c, acts, P, S, info):
+    """Pull the rope toward the forehead while flaring elbows high and hands wide."""
+    pulley = max(c.ends(c.pick("cable.025")[0]), key=lambda p: p[2])
+    lead = .42
+    t = acts
+    wrists, forearms, grips0 = {}, {}, {}
+    for side, sign in zip("lr", (-1, 1)):
+        shoulder = joint(rig, S, "upperarm_" + side)
+        upper, lower, hand = (rig.P[rig.ni[n + side]] for n in ("upperarm_", "lowerarm_", "hand_"))
+        elbow_dir = nrm(np.stack([sign * (.24 + .74 * t), .95 - 1.05 * t, .18 - .20 * t], 1))
+        elbow = shoulder + elbow_dir * np.linalg.norm(lower - upper)
+        forearm = nrm(np.stack([sign * (-.28 - .14 * t), .95 - .45 * t, .14 + .52 * t], 1))
+        wrist = elbow + forearm * np.linalg.norm(hand - lower)
+        info[side]["elbow"] = elbow
+        wrists[side], forearms[side] = wrist, forearm
+        grips0[side] = wrist + .070 * forearm
+
+    def rope_axes(g_pair):
+        middle = (g_pair[0] + g_pair[1]) / 2
+        across = nrm(g_pair[1] - g_pair[0])
+        toward = nrm(pulley - middle)
+        half = np.linalg.norm(g_pair[1] - g_pair[0], axis=1) / 2 - .016
+        swivel = middle + toward * np.sqrt(np.maximum(.01, lead ** 2 - half ** 2))[:, None]
+        return [nrm(g_pair[i] - (swivel + (2 * i - 1) * .016 * across)) for i in range(2)]
+
+    # Fixed-point refinement aligns the fitted grip centres directly on the straight rope segments.
+    g_est = [grips0["l"], grips0["r"]]
+    for _ in range(4):
+        dirs = rope_axes(g_est)
+        next_g = []
+        for i, (side, sign) in enumerate(zip("lr", (-1, 1))):
+            d = dirs[i]
+            f = nrm(forearms[side] - (forearms[side] * d).sum(1)[:, None] * d)
+            p = nrm(sign * np.cross(f, d))
+            next_g.append(wrists[side] + .069 * f + .031 * p + .010 * d)
+        g_est = next_g
+
+    dirs = rope_axes(g_est)
+    grips = []
+    for i, (side, sign) in enumerate(zip("lr", (-1, 1))):
+        d = dirs[i]
+        fingers = nrm(forearms[side] - (forearms[side] * d).sum(1)[:, None] * d)
+        palm = nrm(sign * np.cross(fingers, d))
+        grips.append(grasp(rig, P, S, info, side, wrists[side], fingers, palm, .017, (.069, .031)))
+    pull_rope(c, acts, grips, rope_axes(grips), lead, stop_len=.058)
+    return P, S, info
+
+
+def rope_extension(rig, c, acts, P, S, info):
+    """Keep the elbows beside the torso and turn the rope ends out at extension."""
+    P = np.repeat(P[:1], len(acts), 0) + [0, -.18, 0]
+    S, info = rig.skeleton(P)
+    angle = np.radians(24 - 101 * acts)
+    grips, directions = [], []
+    for side, sign in zip("lr", (-1, 1)):
+        shoulder = joint(rig, S, "upperarm_" + side)
+        upper, lower, hand = (rig.P[rig.ni[n + side]] for n in ("upperarm_", "lowerarm_", "hand_"))
+        elbow = shoulder + nrm(np.array([.17 * sign, .25, -1])) * np.linalg.norm(lower - upper)
+        fingers = nrm(np.stack([sign * (-.22 + .46 * acts), np.cos(angle), np.sin(angle)], 1))
+        wrist = elbow + fingers * np.linalg.norm(hand - lower)
+        palm = nrm([-sign, 0, 0] + sign * fingers[:, :1] * fingers)
+        info[side]["elbow"] = elbow
+        grips.append(grasp(rig, P, S, info, side, wrist, fingers, palm, .014, (.069, .028)))
+        directions.append(-sign * np.cross(fingers, palm))
+    pull_rope(c, acts, grips, directions, .30)
+    return P, S, info
+
+
 def straight_arm_pulldown(rig, c, acts, P, S, info):
     """Carry the fitted starting grip on an arc around the shoulders."""
     # Reuse the initial grasp so the fingers never slide around the shaft.
@@ -1349,7 +1554,205 @@ def hip_thrust_barbell(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def ez_lying_extension(rig, c, acts, P, S, info):
+    """Wrap both hands around the angled EZ-bar grips and rotate the bar with the forearms."""
+    t = acts
+    angle = np.radians(-12 + 95 * t)  # 0: behind head (-12 deg from +Y), 1: locked out (+83 deg)
+    bar_rot = rodrigues(np.outer(angle - np.radians(90), [1, 0, 0]))
+    axis_l_local = nrm(np.array([.130, -.130, 0.0]))
+    axis_r_local = nrm(np.array([.130, .130, 0.0]))
+
+    grips = []
+    for side, sign, ax_loc in zip("lr", (1, -1), (axis_l_local, axis_r_local)):
+        shoulder = joint(rig, S, "upperarm_" + side)
+        upper, lower, hand = (rig.P[rig.ni[n + side]] for n in ("upperarm_", "lowerarm_", "hand_"))
+        Lu, Lf = np.linalg.norm(lower - upper), np.linalg.norm(hand - lower)
+        elbow = shoulder + nrm(np.array([-.02 * sign, .12, 1.0])) * Lu
+        ax = bar_rot @ ax_loc
+        base_f = np.stack([np.zeros_like(t), np.cos(angle), np.sin(angle)], 1)
+        fingers = nrm(base_f - (base_f * ax).sum(1)[:, None] * ax)
+        palm = nrm(np.cross(ax, fingers))
+        # Solve forearm lateral tilt so the fitted grip centre lands exactly on x = ±0.215.
+        wx = sign * .215 - (.070 * fingers[:, 0] + .031 * palm[:, 0] + .010 * sign * ax[:, 0])
+        fx = np.clip((wx - elbow[:, 0]) / Lf, -.9, .9)
+        fyz = np.sqrt(1 - fx ** 2)
+        forearm = np.stack([fx, fyz * np.cos(angle), fyz * np.sin(angle)], 1)
+        wrist = elbow + forearm * Lf
+        info[side]["elbow"] = elbow
+        grips.append(grasp(rig, P, S, info, side, wrist, fingers, palm, .016, (.070, .031), curl=True))
+
+    centre = (grips[0] + grips[1]) / 2
+    centre_c = play(centre[:, None], acts, c.acts)[:, 0]
+    R_c = rodrigues(np.outer(np.interp(c.acts, acts, angle) - np.radians(90), [1, 0, 0]))
+    shaft_i = c.objects("continuous_bent_shaft")[0]
+    orig_loc = c.objs[shaft_i][2][:, 3, :3]
+    pivot_local = np.array([0.0, 0.0, .040])
+    moving_recs = [i for i, r in enumerate(c.recs) if len(r["pos"]) > 1]
+    moving_objs = [i for i, (_, _, m) in enumerate(c.objs) if len(m) > 1]
+    target_loc = centre_c - np.einsum("fij,j->fi", R_c, pivot_local)
+    t_delta = target_loc - np.einsum("fij,fj->fi", R_c, orig_loc)
+    c.rigid(moving_recs, moving_objs, R_c, t_delta)
+    return P, S, info
+
+
+def plate_front_raise(rig, c, acts, P, S, info):
+    """Raise the plate on a front-raise arc with nearly straight arms instead of curling the elbows."""
+    t = acts
+    theta = np.radians(34 + 58 * t)  # 0: clear of thighs (34 deg forward), 1: shoulder height (92 deg)
+    # Direction along the arm raise arc in YZ (character faces -Y).
+    arm_dir = np.stack([np.zeros_like(t), -np.sin(theta), -np.cos(theta)], 1)
+    # Normal to the arc pointing downward/forward-outward for a subtle ~15 deg soft elbow bend.
+    bend_dir = np.stack([np.zeros_like(t), np.cos(theta), -np.sin(theta)], 1)
+
+    grips = []
+    for side, sign in zip("lr", (1, -1)):
+        shoulder = joint(rig, S, "upperarm_" + side)
+        upper, lower, hand = (rig.P[rig.ni[n + side]] for n in ("upperarm_", "lowerarm_", "hand_"))
+        Lu, Lf = np.linalg.norm(lower - upper), np.linalg.norm(hand - lower)
+        # Keep a slight soft bend (~16 deg) so arms look natural and straight rather than curled.
+        reach = .98 * (Lu + Lf)
+        wx = sign * (.205 + .031)
+        dx = wx - shoulder[:, 0]
+        yz_reach = np.sqrt(np.maximum(.04, reach ** 2 - dx ** 2))
+        wrist = shoulder + np.stack([dx, np.zeros_like(t), np.zeros_like(t)], 1) + yz_reach[:, None] * arm_dir
+        # Solve exact elbow position with subtle outward+downward bend.
+        chord = wrist - shoulder
+        d = np.linalg.norm(chord, axis=1)
+        u = chord / d[:, None]
+        along = (Lu ** 2 + d ** 2 - Lf ** 2) / (2 * d)
+        out = np.sqrt(np.maximum(0.0, Lu ** 2 - along ** 2))
+        hint = nrm(np.stack([sign * .55 * np.ones_like(t), np.zeros_like(t), np.zeros_like(t)], 1) + .85 * bend_dir)
+        perp = nrm(hint - (hint * u).sum(1)[:, None] * u)
+        elbow = shoulder + along[:, None] * u + out[:, None] * perp
+        info[side]["elbow"] = elbow
+        fingers = arm_dir
+        palm = np.broadcast_to(np.array([-sign, 0.0, 0.0]), arm_dir.shape).copy()
+        grips.append(grasp(rig, P, S, info, side, wrist, fingers, palm, .019, (.070, .031), curl=True))
+
+    centre = (grips[0] + grips[1]) / 2
+    centre_c = play(centre[:, None], acts, c.acts)[:, 0]
+    alpha_c = np.radians(90) - np.interp(c.acts, acts, theta)
+    R_c = rodrigues(np.outer(alpha_c, [1, 0, 0]))
+    face_i = c.objects("plate_face")[0]
+    orig_loc = c.objs[face_i][2][:, 3, :3]
+    moving_recs = [i for i, r in enumerate(c.recs) if len(r["pos"]) > 1]
+    moving_objs = [i for i, (_, _, m) in enumerate(c.objs) if len(m) > 1]
+    t_delta = centre_c - np.einsum("fij,fj->fi", R_c, orig_loc)
+    c.rigid(moving_recs, moving_objs, R_c, t_delta)
+    return P, S, info
+
+
+def kickback_cable(rig, c, acts, P, S, info):
+    """Fix the working upper arm beside the torso, hinge at the elbow, and close the hand on the D-handle."""
+    t = acts
+    side = "r"
+    shoulder = joint(rig, S, "upperarm_" + side)
+    upper, lower, hand = (rig.P[rig.ni[n + side]] for n in ("upperarm_", "lowerarm_", "hand_"))
+    Lu, Lf = np.linalg.norm(lower - upper), np.linalg.norm(hand - lower)
+    # Keep the upper arm locked parallel to the bent-over torso and clear of the hip.
+    u_arm = nrm(np.array([.20, -.88, -.42]))
+    down_perp = nrm(np.array([0.0, .42, -.88]))
+    down_perp = nrm(down_perp - (down_perp @ u_arm) * u_arm)
+    elbow = shoulder + u_arm * Lu
+    phi = np.radians(92 - 86 * t)  # 92 deg bent start -> 6 deg full tricep lockout
+    forearm = np.cos(phi)[:, None] * u_arm + np.sin(phi)[:, None] * down_perp
+    palm = np.sin(phi)[:, None] * u_arm - np.cos(phi)[:, None] * down_perp
+    wrist = elbow + forearm * Lf
+    info[side]["elbow"] = elbow
+    grip = grasp(rig, P, S, info, side, wrist, forearm, palm, .022, (.070, .033), curl=True)
+    grip_ax = nrm(np.cross(forearm, palm))
+
+    # Align the D-handle (grip + two links) and cable cleanly to the low pulley.
+    G = play(grip[:, None], acts, c.acts)[:, 0]
+    ax = nrm(play(grip_ax[:, None], acts, c.acts)[:, 0])
+    pulley = np.array([0.0, -.17, .40])
+    to_pulley = pulley - G
+    ring_dir = nrm(to_pulley - (to_pulley * ax).sum(1)[:, None] * ax)
+    g0, g1 = G - .083 * ax, G + .083 * ax
+    ring = G + .180 * ring_dir
+    cable_span(c, "grip.011", g0, g1)
+    cable_span(c, "handle_link.004", ring, g0)
+    cable_span(c, "handle_link.005", ring, g1)
+    # The active cable segment runs from the low pulley to the D-handle ring.
+    cable_recs = c.pick("cable.025") or [
+        i for i, r in enumerate(c.recs) if len(r["pos"]) > 1
+        and np.linalg.norm(c.ends(i)[0] - pulley) < .02
+        and np.linalg.norm(c.ends(i)[1] - c.ends(i)[0]) > .2
+    ]
+    for ci in cable_recs:
+        c.hold(ci)
+        c.aim(ci, ring, near=pulley)
+    from retarget_app3d_cable_hands import span
+    for i in c.objects("cable.025"):
+        obj, verts, matrices = c.objs[i]
+        span(obj, np.broadcast_to(pulley, ring.shape), ring, axis=1, radial=np.linalg.norm(matrices[0, 0, :3]))
+        c.objs[i] = (obj, verts, np.asarray(obj["m"]).reshape(-1, 4, 4))
+    pull = np.linalg.norm(ring - pulley, axis=1)
+    try:
+        stack_follows(c, pull)
+    except AssertionError:
+        pass
+    return P, S, info
+
+
+def concentration_curl(rig, c, acts, P, S, info):
+    """Brace the working upper arm against the inner right thigh and curl purely at the elbow."""
+    F = len(S)
+    t = acts
+    sh = joint(rig, S, "upperarm_r")
+    upper, lower, hand = (rig.P[rig.ni[n + "r"]] for n in ("upperarm_", "lowerarm_", "hand_"))
+    Lu, Lf = np.linalg.norm(lower - upper), np.linalg.norm(hand - lower)
+    # Brace the elbow steadily against the inner surface of the right thigh near the knee.
+    u_arm = nrm(np.array([-.04, -.52, -.85]))
+    elbow = sh + u_arm * Lu
+    # Curl smoothly from hanging down between the shins to full flexion toward the right shoulder.
+    phi = np.radians(-82 + 150 * t)  # -82 deg (down between shins) -> +68 deg (curled up to shoulder)
+    fore = nrm(np.stack([.22 - .22 * t, -.24 * np.cos(phi) - .26 * (1 - t), np.sin(phi)], 1))
+    wrist = elbow + fore * Lf
+
+    # Carry the mid-rep fitted hand + dumbbell rigidly with the forearm rotation.
+    ref = F // 2
+    w_ref = joint(rig, S, "hand_r")[ref]
+    el_ref = info["r"]["elbow"][ref]
+    f_ref = nrm(w_ref - el_ref)
+    T = swing(np.repeat(f_ref[None], F, 0), fore, np.broadcast_to([1., 0., 0.], fore.shape))
+    D = about(T, np.repeat(w_ref[None], F, 0))
+    D[:, :3, 3] += wrist - w_ref
+    hand_bones = [j for j in rig.hand if rig.names[j].endswith("_r")]
+    H_ref = S[ref:ref + 1, hand_bones].copy()
+    for i, j in enumerate(hand_bones):
+        S[:, j] = D @ H_ref[:, i]
+    ids = rig.OW[:, hand_bones].sum(1) > .3
+    P[:, ids] = P[ref:ref + 1, ids]
+    info["hand0"][:, 1] = info["hand0"][ref:ref + 1, 1]
+    info["r"]["elbow"] = elbow
+    place_arm(rig, S, info, "r", wrist=wrist)
+
+    # Apply the same rigid hand transform to the moving dumbbell parts.
+    ref_c = int(round(np.interp(acts[ref], c.acts, np.arange(c.n))))
+    idx = np.interp(c.acts, acts, np.arange(F)).round().astype(int)
+    Dc = D[idx]
+    moving_recs = [i for i, r in enumerate(c.recs) if len(r["pos"]) > 1]
+    moving_objs = [i for i, (_, _, m) in enumerate(c.objs) if len(m) > 1]
+    for i in moving_recs:
+        c.recs[i]["pos"] = np.repeat(c.recs[i]["pos"][ref_c:ref_c + 1], c.n, 0)
+        c.recs[i]["q"] = np.repeat(c.recs[i]["q"][ref_c:ref_c + 1], c.n, 0)
+        c.recs[i]["s"] = np.repeat(c.recs[i]["s"][ref_c:ref_c + 1], c.n, 0)
+        c.recs[i]["edited"] = True
+    for i in moving_objs:
+        o, v, m = c.objs[i]
+        c.objs[i] = (o, v, np.repeat(m[ref_c:ref_c + 1], c.n, 0))
+    c.rigid(moving_recs, moving_objs, Dc[:, :3, :3], Dc[:, :3, 3])
+    return P, S, info
+
+
 MOTIONS = {
+    "concentration_curl": concentration_curl,
+    "plate_front_raise": plate_front_raise,
+    "ez_lying_extension": ez_lying_extension,
+    "cable_tower~h=high~g=rope~p=face_pull": face_pull,
+    "cable_tower~h=high~g=rope~p=down": rope_extension,
+    "cable_tower~h=high~g=straight~p=down": pushdown,
     "hip_thrust_barbell": hip_thrust_barbell,
     "cable_tower~h=high~g=straight~p=straight_arm": straight_arm_pulldown,
     "cable_tower~h=low~g=straight~p=up": cable_front_raise_away(cy=-.54, widen=.08),
@@ -1368,7 +1771,7 @@ MOTIONS = {
     "spider_curl": spider_legs,
     "single_arm_dumbbell_kickback": both(kneeling_foot, neutral_grip("r"), arm_clear_of_flank("r", .08),
                                          bench_rear_foot),
-    "cable_tower~h=low~g=d~p=kick": both(cable_kickback, free_hand_on_thigh),
+    "cable_tower~h=low~g=d~p=kick": both(kickback_cable, free_hand_on_thigh),
     "inverted_row": end_early(.78),
     "cable_standing_crunch": both(end_early(.94), crunch_rope_clear(-.118, .088)),
     "cable_seated_crunch": crunch_rope_clear(-.095, .070),
