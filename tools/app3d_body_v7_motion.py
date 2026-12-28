@@ -1266,7 +1266,7 @@ def cable_front_raise_away(cx=0., cy=-.54, widen=.08, hand_dx=0., hand_dy=0.):
     return fix
 
 
-def grasp(rig, P, S, info, side, wrist, fingers, palm, radius, offset):
+def grasp(rig, P, S, info, side, wrist, fingers, palm, radius, offset, curl=False):
     """Fit one closed hand to the shaft in wrist coordinates and carry that grip through the rep."""
     from types import SimpleNamespace
     from build_v5_hand_viewer_copy import fit_hand
@@ -1287,7 +1287,17 @@ def grasp(rig, P, S, info, side, wrist, fingers, palm, radius, offset):
               [radius], [-.15], [.15])
     hand = SimpleNamespace(u=rig.OW, n=rig.O, names=rig.names, heads=dict(zip(rig.names, rig.P)),
                            tris=rig.source_triangles)
-    fitted = P[:1].copy()
+    if curl:
+        pts = rig.O.copy()
+        for digit in ("index", "middle", "ring", "pinky"):
+            for k_idx, deg in ((2, 65), (3, 45)):
+                piv = rig.P[rig.ni[f"{digit}_0{k_idx}_{side}"]]
+                w = rig.OW[:, [rig.ni[f"{digit}_0{j}_{side}"] for j in range(k_idx, 4)]].sum(1)
+                rc = rodrigues(np.radians(deg) * axis)
+                pts = pts + w[:, None] * ((pts - piv) @ rc.T - (pts - piv))
+        fitted = (pts @ rotation[0] + translation[0])[None].copy()
+    else:
+        fitted = P[:1].copy()
     fit_hand(hand, fitted, q, t, side, handle)
     ids = rig.OW[:, [j for j in rig.hand if rig.names[j].endswith(side)]].sum(1) > .3
     local = (fitted[0, ids] - bone[:3, 3]) @ bone[:3, :3]
@@ -1544,7 +1554,49 @@ def hip_thrust_barbell(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def ez_lying_extension(rig, c, acts, P, S, info):
+    """Wrap both hands around the angled EZ-bar grips and rotate the bar with the forearms."""
+    t = acts
+    angle = np.radians(-12 + 95 * t)  # 0: behind head (-12 deg from +Y), 1: locked out (+83 deg)
+    bar_rot = rodrigues(np.outer(angle - np.radians(90), [1, 0, 0]))
+    axis_l_local = nrm(np.array([.130, -.130, 0.0]))
+    axis_r_local = nrm(np.array([.130, .130, 0.0]))
+
+    grips = []
+    for side, sign, ax_loc in zip("lr", (1, -1), (axis_l_local, axis_r_local)):
+        shoulder = joint(rig, S, "upperarm_" + side)
+        upper, lower, hand = (rig.P[rig.ni[n + side]] for n in ("upperarm_", "lowerarm_", "hand_"))
+        Lu, Lf = np.linalg.norm(lower - upper), np.linalg.norm(hand - lower)
+        elbow = shoulder + nrm(np.array([-.02 * sign, .12, 1.0])) * Lu
+        ax = bar_rot @ ax_loc
+        base_f = np.stack([np.zeros_like(t), np.cos(angle), np.sin(angle)], 1)
+        fingers = nrm(base_f - (base_f * ax).sum(1)[:, None] * ax)
+        palm = nrm(np.cross(ax, fingers))
+        # Solve forearm lateral tilt so the fitted grip centre lands exactly on x = ±0.215.
+        wx = sign * .215 - (.070 * fingers[:, 0] + .031 * palm[:, 0] + .010 * sign * ax[:, 0])
+        fx = np.clip((wx - elbow[:, 0]) / Lf, -.9, .9)
+        fyz = np.sqrt(1 - fx ** 2)
+        forearm = np.stack([fx, fyz * np.cos(angle), fyz * np.sin(angle)], 1)
+        wrist = elbow + forearm * Lf
+        info[side]["elbow"] = elbow
+        grips.append(grasp(rig, P, S, info, side, wrist, fingers, palm, .016, (.070, .031), curl=True))
+
+    centre = (grips[0] + grips[1]) / 2
+    centre_c = play(centre[:, None], acts, c.acts)[:, 0]
+    R_c = rodrigues(np.outer(np.interp(c.acts, acts, angle) - np.radians(90), [1, 0, 0]))
+    shaft_i = c.objects("continuous_bent_shaft")[0]
+    orig_loc = c.objs[shaft_i][2][:, 3, :3]
+    pivot_local = np.array([0.0, 0.0, .040])
+    moving_recs = [i for i, r in enumerate(c.recs) if len(r["pos"]) > 1]
+    moving_objs = [i for i, (_, _, m) in enumerate(c.objs) if len(m) > 1]
+    target_loc = centre_c - np.einsum("fij,j->fi", R_c, pivot_local)
+    t_delta = target_loc - np.einsum("fij,fj->fi", R_c, orig_loc)
+    c.rigid(moving_recs, moving_objs, R_c, t_delta)
+    return P, S, info
+
+
 MOTIONS = {
+    "ez_lying_extension": ez_lying_extension,
     "cable_tower~h=high~g=rope~p=face_pull": face_pull,
     "cable_tower~h=high~g=rope~p=down": rope_extension,
     "cable_tower~h=high~g=straight~p=down": pushdown,
