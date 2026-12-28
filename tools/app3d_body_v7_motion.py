@@ -786,6 +786,147 @@ def forearms_stay(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def single_arm_preacher_curl(rig, c, acts, P, S, info):
+    """Seat the torso close and angled onto the preacher pad so the entire right upper arm rests flush down to near the bottom edge."""
+    F = len(S)
+    t = np.asarray(acts, float)
+    P = P.copy()
+
+    # Save reference right-hand + forearm pose from the unfitted clip so the hand-dumbbell grip stays 100% rigid.
+    ref = F // 2
+    w_ref = joint(rig, S, "hand_r")[ref].copy()
+    el_ref = info["r"]["elbow"][ref].copy()
+    f_ref = nrm(w_ref - el_ref)
+    hand_r_bones = [j for j in rig.hand if rig.names[j].endswith("_r")]
+    H_ref = S[ref:ref + 1, hand_r_bones].copy()
+    ids_r = rig.OW[:, hand_r_bones].sum(1) > .3
+    P_r_ref = P[ref:ref + 1, ids_r].copy()
+    hand0_r_ref = info["hand0"][ref:ref + 1, 1].copy()
+
+    # 1. Nudge arm_pad forward/slightly up (-3.6 cm Y, +0.8 cm Z) so chest, thighs, and upper-triceps clear
+    #    cleanly while the entire right upper arm lies flush along the pad down toward its lower half;
+    #    move pad_post along base and extend it up to stay solidly bolted to arm_pad.
+    pad_shift = np.array([0.0, -.036, .008])
+    c.rigid(c.pick("arm_pad"), c.objects("arm_pad"), np.eye(3), pad_shift)
+    post_recs = c.pick("pad_post")
+    post_objs = c.objects("pad_post")
+    c.rigid(post_recs, post_objs, np.eye(3), np.array([0.0, pad_shift[1], 0.0]))
+    for pi in post_recs:
+        a, b = c.ends(pi)
+        top, bot = (b, a) if b[2] > a[2] else (a, b)
+        c.aim(pi, top + np.array([0.0, 0.0, pad_shift[2]]), near=bot)
+    for idx in post_objs:
+        o, v, M = c.objs[idx]
+        M = M.copy()
+        cur_h = np.ptp(v[:, 2]) * np.linalg.norm(M[:, 2, :3], axis=1)
+        M[:, 2, :3] *= ((cur_h + pad_shift[2]) / np.maximum(cur_h, 1e-6))[:, None]
+        c.objs[idx] = (o, v, M)
+
+    # Read updated arm_pad top-surface plane (normal pointing up-forward, slope pointing down-forward).
+    from app3d_body_v7_contacts import pad_groups
+    pad_g = next(g for g in pad_groups(c) if g["name"] == "arm_pad")
+    pad_w = pad_g["w"]
+    n_up = -pad_g["n0"] if pad_g["n0"][2] < 0 else pad_g["n0"]
+    t_dn = nrm(np.cross(np.array([1.0, 0.0, 0.0]), n_up))
+    if t_dn[2] > 0:
+        t_dn = -t_dn
+    top_d = float((pad_w @ n_up).max())
+
+    # 2. Scoot pelvis slightly forward on the seat (-4.4 cm in Y, feet staying planted on the floor) and angle
+    #    the upper body gently forward + turned toward the working right side so the right armpit hooks over
+    #    the pad ridge while the chest stays cleanly behind the pad.
+    ank_keep = {s: joint(rig, S, "foot_" + s).copy() for s in "lr"}
+    hip_shift = np.array([0.0, -.044, 0.0])
+    S[:, :, :3, 3] += hip_shift
+    for s in "lr":
+        info[s]["elbow"] = info[s]["elbow"] + hip_shift
+        leg_to(rig, S, s, ank_keep[s])
+
+    def rotate_chain(pivot_name, axis_vec, deg, bone_names):
+        piv = joint(rig, S, pivot_name)
+        R = rodrigues(np.broadcast_to(np.radians(deg) * np.asarray(axis_vec, float), (F, 3)))
+        D = about(R, piv)
+        for bn in bone_names:
+            j = rig.ni[bn]
+            S[:, j] = D @ S[:, j]
+
+    upper_all = ["spine_01", "spine_02", "spine_03", "neck_01", "head",
+                 "clavicle_l", "clavicle_r", "upperarm_l", "upperarm_r", "lowerarm_l", "lowerarm_r"]
+    rotate_chain("pelvis", [1, 0, 0], 1.5, upper_all)
+    rotate_chain("spine_01", [1, 0, 0], 1.5, upper_all[1:])
+    rotate_chain("spine_02", [1, 0, 0], 2.0, upper_all[2:])
+    rotate_chain("spine_01", [0, 0, 1], 8.0, upper_all[1:])
+    rotate_chain("spine_02", [0, 0, 1], 8.0, upper_all[2:])
+    rotate_chain("spine_03", [0, 0, 1], 8.0, upper_all[3:])
+    rotate_chain("neck_01", [1, 0, 0], -3.0, ["neck_01", "head"])
+    rotate_chain("neck_01", [0, 0, 1], -16.0, ["neck_01", "head"])
+    rotate_chain("clavicle_r", [0, 0, 1], 20.0, ["clavicle_r", "upperarm_r"])
+
+    # 3. Place working right upper arm flush along the sloped arm_pad from armpit down toward the lower edge.
+    # Lock upperarm_r base rotation to frame 0 so the upper arm never twists around its bone axis during the curl.
+    S[:, rig.ni["upperarm_r"]] = S[:1, rig.ni["upperarm_r"]]
+    sh_r = joint(rig, S, "upperarm_r")
+    upper_r, lower_r, hand_r = (rig.P[rig.ni[n + "r"]] for n in ("upperarm_", "lowerarm_", "hand_"))
+    Lu, Lf = np.linalg.norm(lower_r - upper_r), np.linalg.norm(hand_r - lower_r)
+    elbow_clear = .052
+    sh_h = (sh_r @ n_up) - top_d
+    dn_comp = np.clip((elbow_clear - sh_h) / Lu, -.35, .35)
+    sl_comp = np.sqrt(np.maximum(1e-6, 1.0 - dn_comp ** 2))
+    u_dir = sl_comp[:, None] * t_dn[None, :] + dn_comp[:, None] * n_up[None, :]
+    elbow_r = sh_r + Lu * u_dir
+
+    # Forearm curls smoothly in the YZ plane around the planted elbow:
+    # start at -20 deg (soft protective bend above the 38 deg pad slope, clear of rack/cradle) -> end at +74 deg.
+    phi = np.radians(-20.0 + 94.0 * t)
+    fore_r = np.stack([np.zeros(F), -np.cos(phi), np.sin(phi)], 1)
+    wrist_r = elbow_r + Lf * fore_r
+
+    # Carry the pre-fitted supinated right hand + dumbbell rigidly from the unfitted reference pose.
+    T = swing(np.repeat(f_ref[None], F, 0), fore_r, np.broadcast_to([1.0, 0.0, 0.0], fore_r.shape))
+    D_r = about(T, np.repeat(w_ref[None], F, 0))
+    D_r[:, :3, 3] += wrist_r - w_ref
+    for i, j in enumerate(hand_r_bones):
+        S[:, j] = D_r @ H_ref[:, i]
+    P[:, ids_r] = P_r_ref
+    info["hand0"][:, 1] = hand0_r_ref
+    info["r"]["elbow"] = elbow_r
+    place_arm(rig, S, info, "r", shoulder=sh_r, wrist=wrist_r)
+    # Keep upperarm_r completely stationary (zero axial roll drift across the curl).
+    S[:, rig.ni["upperarm_r"]] = S[:1, rig.ni["upperarm_r"]]
+
+    # Apply the exact same rigid transform to the moving dumbbell parts.
+    ref_c = int(round(np.interp(acts[ref], c.acts, np.arange(c.n))))
+    idx = np.interp(c.acts, acts, np.arange(F)).round().astype(int)
+    Dc = D_r[idx]
+    moving_recs = [i for i, r in enumerate(c.recs) if len(r["pos"]) > 1]
+    moving_objs = [i for i, (_, _, m) in enumerate(c.objs) if len(m) > 1]
+    for i in moving_recs:
+        c.recs[i]["pos"] = np.repeat(c.recs[i]["pos"][ref_c:ref_c + 1], c.n, 0)
+        c.recs[i]["q"] = np.repeat(c.recs[i]["q"][ref_c:ref_c + 1], c.n, 0)
+        c.recs[i]["s"] = np.repeat(c.recs[i]["s"][ref_c:ref_c + 1], c.n, 0)
+        c.recs[i]["edited"] = True
+    for i in moving_objs:
+        o, v, m = c.objs[i]
+        c.objs[i] = (o, v, np.repeat(m[ref_c:ref_c + 1], c.n, 0))
+    c.rigid(moving_recs, moving_objs, Dc[:, :3, :3], Dc[:, :3, 3])
+
+    # 4. Resting left arm: open hand resting lightly on the upper-left surface of arm_pad, forearm clearing the pad corner.
+    hand_l_bones = [j for j in rig.hand if rig.names[j].endswith("_l")]
+    ids_l = rig.OW[:, hand_l_bones].sum(1) > .3
+    orig_l = info["hand0"][:, 0]
+    P[:, ids_l] = np.einsum("fij,vj->fvi", orig_l[:, :3, :3], rig.O[ids_l]) + orig_l[:, None, :3, 3]
+    top_face = (pad_w @ n_up) > (top_d - .005)
+    p_ref = pad_w[top_face][np.argmin(pad_w[top_face] @ t_dn)].copy()
+    p_ref[0] = .19
+    wrist_l = np.broadcast_to(p_ref + .05 * t_dn + .034 * n_up, (F, 3)).copy()
+    sh_l = joint(rig, S, "upperarm_l")
+    elbow_l_hint = sh_l + np.array([.18, -.12, -.02])
+    fingers_l = np.broadcast_to(nrm(t_dn + np.array([-.35, 0.0, 0.0])), (F, 3))
+    palm_l = np.broadcast_to(-n_up, (F, 3))
+    set_hand(rig, S, info, "l", wrist_l, elbow_l_hint, fingers_l, palm_l)
+    return P, S, info
+
+
 def preacher_arms(rig, c, acts, P, S, info):
     """the upper arms stay on the pad through the whole curl; they used to start above it and sink into it at the top"""
     step = {}
@@ -1873,6 +2014,7 @@ MOTIONS = {
     "wrist_curl": forearms_stay,
     "reverse_wrist_curl": forearms_stay,
     "preacher_curl_dumbbell": preacher_arms,
+    "single_arm_dumbbell_preacher_curl": single_arm_preacher_curl,
     "rolling_triceps_extension": bench_under_hips,
     "hyperextension": arms_crossed,
     "lat_pulldown~g=d": grip_to_shoulder,
