@@ -425,7 +425,7 @@ class ProfiledMotionRepDetector(
     private val poseCounter = if (profile.family == MotionFamily.FLEXION_EXTENSION)
         ReturnToPoseRepDetector(
             profile.minimumRepMs,
-            maximumRepMs = if (boundedPushdown) profile.maximumRepMs else Long.MAX_VALUE,
+            maximumRepMs = if (boundedPushdown) profile.maximumRepMs * 2 else Long.MAX_VALUE,
             pronationInvariant = profile.exerciseId in PRONATION_INVARIANT_POSES,
             recoverBottom = countedStartPose || algorithmId == "flexion-extension-pose-v8",
             // The ninth rep on 2026-12-28 returned to about 22° before the next swing.
