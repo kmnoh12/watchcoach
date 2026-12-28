@@ -11,6 +11,8 @@ import dev.kyungmin.watchcoach.core.CardioMachine
 import dev.kyungmin.watchcoach.core.CardioMeasurement
 import dev.kyungmin.watchcoach.core.CardioSettings
 import dev.kyungmin.watchcoach.core.ClimbMeter
+import dev.kyungmin.watchcoach.core.LiveStairs
+import dev.kyungmin.watchcoach.core.StairPath
 
 /** Step and development trace inputs for the current timed exercise. Heart rate stays with the workout owner. */
 internal class CardioSensors(private val owner: WearWorkoutService, private val sensors: SensorManager) {
@@ -22,6 +24,9 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
     private var wakeLock: PowerManager.WakeLock? = null
     private var checkpointAt = 0L
     private var climb = ClimbMeter()
+    private var path = StairPath()
+    private var sentStairs = 0
+    private var stairsSentAt = 0L
 
     fun restore(encoded: String) {
         session = CardioSession.decode(encoded).copy(runningSince = null)
@@ -55,12 +60,17 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
             val counter = register(preferred(Sensor.TYPE_STEP_COUNTER), SensorManager.SENSOR_DELAY_NORMAL)
             if (counter || register(preferred(Sensor.TYPE_STEP_DETECTOR), SensorManager.SENSOR_DELAY_NORMAL))
                 session = session?.let { it.copy(steps = it.steps ?: 0) }
-            if (counter && !BuildConfig.STORE_BUILD)
+            // the counter reports late and in lumps; the detector gives each step its own time
+            if (counter && (!BuildConfig.STORE_BUILD || settings.machine == CardioMachine.STAIRWELL))
                 register(preferred(Sensor.TYPE_STEP_DETECTOR), SensorManager.SENSOR_DELAY_NORMAL)
         }
         climb = ClimbMeter() // height changed during a pause is not part of it
-        if (settings.machine == CardioMachine.STAIRWELL && register(preferred(Sensor.TYPE_PRESSURE), SensorManager.SENSOR_DELAY_NORMAL))
+        if (settings.machine == CardioMachine.STAIRWELL && register(preferred(Sensor.TYPE_PRESSURE), SensorManager.SENSOR_DELAY_NORMAL)) {
             session = session?.climb(0.0)
+            path = StairPath()
+            if (session?.steps != null) session = session?.let { it.copy(stairs = it.stairs ?: LiveStairs(it.id)) }
+            sendStairs()
+        }
         if (!BuildConfig.STORE_BUILD) {
             trace = CardioTrace(owner, attemptId).also { it.settings(elapsedMs, settings) }
             register(sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER), 40_000)
@@ -74,7 +84,25 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
         }
     }
 
+    /** The steps so far, whole: also sent when the phone asks where the workout is. */
+    fun sendStairs() {
+        val stairs = session?.stairs ?: return
+        sentStairs = stairs.total
+        stairsSentAt = SystemClock.elapsedRealtime()
+        owner.sendStairs(stairs)
+    }
+
+    private fun stairs(ways: List<Int>) {
+        session = session?.let { it.copy(stairs = it.stairs?.plus(ways)) }
+        val total = session?.stairs?.total ?: return
+        if (total > sentStairs && SystemClock.elapsedRealtime() - stairsSentAt >= STAIRS_EVERY_MS) sendStairs()
+    }
+
     fun pause() {
+        if (session?.runningSince != null && session?.stairs != null) {
+            stairs(path.finish())
+            if ((session?.stairs?.total ?: 0) > sentStairs) sendStairs()
+        }
         registered.forEach { sensors.unregisterListener(owner, it) }
         registered.clear()
         trace?.close()
@@ -121,17 +149,22 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
             Sensor.TYPE_PRESSURE -> event.values.firstOrNull()?.let {
                 trace?.pressure(current.elapsed(at), it)
                 session = current.climb(climb.feed(at, it))
+                if (current.stairs != null) stairs(path.pressure(at, it))
             }
             Sensor.TYPE_STEP_DETECTOR -> {
                 trace?.step(current.elapsed(at))
                 if (registered.none { it.type == Sensor.TYPE_STEP_COUNTER }) session = current.sample(true, null)
+                if (current.stairs != null) stairs(path.steps(at))
             }
             Sensor.TYPE_STEP_COUNTER -> {
                 val count = event.values.firstOrNull()?.takeIf { it.isFinite() && it >= 0f }?.toInt() ?: return
                 val previous = counterBase
                 counterBase = count
-                if (previous != null && count >= previous)
+                if (previous != null && count >= previous) {
                     session = current.copy(steps = (current.steps ?: 0) + count - previous)
+                    if (current.stairs != null && registered.none { it.type == Sensor.TYPE_STEP_DETECTOR })
+                        stairs(path.steps(at, count - previous))
+                }
             }
         }
         if (at - checkpointAt >= 10_000L) {
@@ -140,4 +173,6 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
             owner.checkpointCardio()
         }
     }
+
+    private companion object { const val STAIRS_EVERY_MS = 1_000L }
 }

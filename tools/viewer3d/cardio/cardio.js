@@ -229,25 +229,21 @@ export async function createCardio(kind, figure, bindHeads, watch, first, second
     });
     const leg = at('thigh_l').distanceTo(at('calf_l')) + at('calf_l').distanceTo(at('foot_l'));
     const smooth = t => t * t * (3 - 2 * t), mix = (a, b, t) => a + (b - a) * t;
-    return cycles => {
-      const x = cycles * 2 + 2, ground = line(x), slope = line(x + .5) - line(x - .5);
-      const up = Math.max(0, slope), down = Math.max(0, -slope);
+    // `x` counts steps; `still` is 1 for a person standing. `ground` and `slope` are the line the body follows.
+    function pose(x, height, ground, slope, still = 0, soft = .02) {
+      const cycles = (x - 2) / 2, up = Math.max(0, slope), down = Math.max(0, -slope), moving = 1 - still;
       const spot = (n, h = height(n)) => V(0, (h - ground) * rise, (n - x) * run);
-      steps.forEach(({ step, nose }, i) => {
-        const n = Math.floor(x) - 11 + i, before = height(n - 1) < height(n), after = height(n + 1) < height(n);
-        step.position.copy(spot(n));
-        nose.visible = before || after; nose.position.set(0, -.009, (before ? -1 : 1) * (run / 2 - .015));
-      });
       const feet = {};
       for (const [s, offset, first] of [['l', 0, 3], ['r', .5, 2]]) {
         const v = cycles + offset, u = v - Math.floor(v), n = first + 2 * Math.floor(v);
         let sole = spot(n), pitch = 0;
         // going down the front of the foot meets the step first and the heel follows
-        if (u < STANCE) pitch = down * .4 * Math.max(0, 1 - u / .12) + .25 * smooth(Math.max(0, (u - .45) / (STANCE - .45)));
+        if (u < STANCE) pitch = (down * .4 * Math.max(0, 1 - u / .12) + .25 * smooth(Math.max(0, (u - .45) / (STANCE - .45)))) * moving;
         else {
           const t = (u - STANCE) / (1 - STANCE);
           sole = sole.lerp(spot(n + 2), smooth(t));
-          sole.y += (.17 - .03 * down) * Math.sin(Math.PI * t);
+          const over = Math.max(0, height(n + 1) - Math.max(height(n), height(n + 2))) * rise; // a lone higher step between
+          sole.y += (.17 - .03 * down + over) * Math.sin(Math.PI * t);
           pitch = mix(.25, down * .4, t) + .2 * Math.sin(Math.PI * t);
         }
         const t = Math.max(0, (u - STANCE) / (1 - STANCE));
@@ -255,7 +251,7 @@ export async function createCardio(kind, figure, bindHeads, watch, first, second
         const held = u < STANCE ? { sole, pitch } : t < .5 ? { sole: spot(n), pitch: .25 } : { sole: spot(n + 2), pitch: down * .4 };
         feet[s] = { sole, pitch, held, slack: Math.min(t, 1 - t) ** 2 * 1.4 };
       }
-      const wave = Math.cos(cycles * TAU * 2), shift = Math.sin(cycles * TAU);
+      const wave = Math.cos(cycles * TAU * 2) * moving, shift = Math.sin(cycles * TAU) * moving;
       const forward = .085 * down;
       const limits = [.93 - .05 * down + .014 * wave];
       // never higher than a leg on a step reaches; the hip starts down before the next foot lands
@@ -263,11 +259,77 @@ export async function createCardio(kind, figure, bindHeads, watch, first, second
         const { sole, pitch } = feet[s].held, ankle = sole.y + .028 + .13 * Math.sin(pitch + .45), back = sole.z - .11 - forward;
         limits.push(ankle + Math.sqrt(Math.max(.1, (leg * .985) ** 2 - back * back)) + feet[s].slack);
       }
-      const hip = -.02 * Math.log(limits.reduce((sum, limit) => sum + Math.exp(-limit / .02), 0)); // the lowest, without a corner
-      body(V(.02 * shift, hip, forward), .06 + .2 * up - .02 * down, .06 - .3 * down);
+      const hip = -soft * Math.log(limits.reduce((sum, limit) => sum + Math.exp(-limit / soft), 0)); // the lowest, without a corner
+      body(V(.02 * shift, hip, forward), .06 + (.2 * up - .02 * down) * (1 - .6 * still), .06 - .3 * down * moving);
       for (const [s, sign] of [['l', 1], ['r', -1]]) step(s, feet[s].sole.clone().add(V(sign * .11, 0, 0)), feet[s].pitch);
-      for (const [s, sign] of [['l', 1], ['r', -1]]) swing(s, sign, -Math.cos(cycles * TAU) * sign * (1 - .35 * down));
+      for (const [s, sign] of [['l', 1], ['r', -1]]) swing(s, sign, mix(-Math.cos(cycles * TAU) * sign * (1 - .35 * down), -.25, still));
+      return spot;
+    }
+    const endless = cycles => {
+      const x = cycles * 2 + 2, ground = line(x), slope = line(x + .5) - line(x - .5);
+      const spot = pose(x, height, ground, slope);
+      steps.forEach(({ step, nose }, i) => {
+        const n = Math.floor(x) - 11 + i, before = height(n - 1) < height(n), after = height(n + 1) < height(n);
+        step.visible = true; step.scale.setScalar(1); step.position.copy(spot(n));
+        nose.visible = before || after; nose.position.set(0, -.009, (before ? -1 : 1) * (run / 2 - .015));
+      });
     };
+
+    // --- live: the way ahead is not known, so there is no step there. Each one comes up under the foot that takes it.
+    // Foot n lands at x = n - 1; standing is REST later, with both feet down.
+    const REST = .1, FASTEST = 2.8, FAR = 20;
+    let walk = null;
+    const heightAt = n => walk.heights[Math.min(Math.max(n - walk.first, 0), walk.heights.length - 1)];
+    const told = () => walk.first + walk.heights.length - 1; // the last step known
+    function follow(x) { // a straight line through the steps around x, none of them still to come
+      const between = at => { const n = Math.floor(at); return mix(heightAt(n), heightAt(n + 1), at - n); };
+      const spread = [-1.5, -1.2, -.9, -.6, -.3, 0, .3, .6, .9], w = spread.map(d => 1 - Math.abs(d + .3) / 1.8);
+      let W = 0, D = 0, H = 0, DD = 0, DH = 0;
+      spread.forEach((d, i) => { const h = between(x + d); W += w[i]; D += w[i] * d; H += w[i] * h; DD += w[i] * d * d; DH += w[i] * d * h; });
+      const slope = (W * DH - D * H) / (W * DD - D * D);
+      return [(H - slope * D) / W, Math.max(-1, Math.min(1, slope))];
+    }
+    function live(total, tail, restart) {
+      if (total === null) { walk = null; return; }
+      const known = walk && !restart && total >= told() ? total - told() : Infinity;
+      if (known > tail.length || (walk && told() - walk.x > FAR)) { // the first look, or too far gone to walk after
+        const heights = [0];
+        for (const way of tail) heights.push(heights.at(-1) + (way === 'u' ? 1 : way === 'd' ? -1 : 0));
+        walk = { heights, first: total - tail.length, x: total - 1 + REST, pace: 1.7, speed: 0, still: 1, quiet: 0 };
+        [walk.ground, walk.slope] = follow(walk.x);
+        return;
+      }
+      if (!known) return;
+      for (const way of tail.slice(-known)) walk.heights.push(walk.heights.at(-1) + (way === 'u' ? 1 : way === 'd' ? -1 : 0));
+      if (walk.quiet > .2 && walk.quiet < 3) walk.pace = mix(walk.pace, Math.min(2.6, Math.max(1.1, known / walk.quiet)), .3);
+      walk.quiet = 0;
+      const drop = walk.heights.length - 80;
+      if (drop > 0) { walk.heights.splice(0, drop); walk.first += drop; }
+    }
+    function liveFrame(dt) {
+      walk.quiet += dt;
+      const goal = told() - 1 + REST, left = goal - walk.x;
+      if (left > 1e-6) {
+        // about two steps stay in hand, so he walks on evenly although the steps come in lumps
+        const want = Math.min(FASTEST, walk.pace * (1 + Math.max(-.35, (left - 2) * .22)));
+        walk.speed += (want - walk.speed) * Math.min(1, dt * 5);
+        walk.x = Math.min(goal, walk.x + walk.speed * dt);
+      } else walk.speed = 0;
+      walk.still = walk.x < goal ? Math.max(0, walk.still - dt * 4) : Math.min(1, walk.still + dt * 3);
+      const [ground, slope] = follow(walk.x);
+      const spot = pose(walk.x, heightAt, ground, slope, smooth(walk.still), .045); // his speed changes: a softer hip
+      const start = Math.max(walk.first, -1); // he starts on level ground
+      steps.forEach(({ step, nose }, i) => {
+        const n = Math.floor(walk.x) + 2 - i, out = Math.min(1, Math.max(0, (walk.x - (n - 1)) / .3 + 1));
+        step.visible = n <= told() && n >= start - 2 && out > 0;
+        if (!step.visible) return;
+        const come = smooth(out), next = n < told() && walk.x > n - .3;
+        const before = heightAt(n - 1) < heightAt(n), after = next && heightAt(n + 1) < heightAt(n);
+        step.position.copy(spot(n)); step.position.y -= (1 - come) * .12; step.scale.set(mix(.55, 1, come), 1, mix(.55, 1, come));
+        nose.visible = before || after; nose.position.set(0, -.009, (before ? -1 : 1) * (run / 2 - .015));
+      });
+    }
+    return Object.assign(cycles => endless(cycles), { live, frame: dt => { if (!walk) return false; liveFrame(dt); return true; }, state: () => walk });
   }
   function stairScene() {
     // --- stair climber: seven treads on a closed chain (same path as the reel machine)
@@ -321,7 +383,7 @@ export async function createCardio(kind, figure, bindHeads, watch, first, second
   function update(dt) {
     group.rotation.x = 0; group.updateMatrixWorld(true); // the solvers work Y-up
     if (treadmill) { state = advance(state, first, second, dt); run(state.pose, state.distance); }
-    else { phase += dt * rate(); run(phase); }
+    else if (!run.frame?.(dt)) { phase += dt * rate(); run(phase); }
     group.rotation.x = Math.PI / 2; group.updateMatrixWorld(true);
   }
   update(0);
@@ -339,5 +401,6 @@ export async function createCardio(kind, figure, bindHeads, watch, first, second
     // view direction in the viewer's Z-up world: the person faces -y
     direction: treadmill ? [-1, -0.45, 0.22] : kind === 'stairwell' ? [0.95, 0.3, 0.32] : [0.95, -0.6, 0.3],
     set(a, b) { first = a; second = b; },
+    live(total, tail, restart) { run.live?.(total, tail, restart); },
   };
 }

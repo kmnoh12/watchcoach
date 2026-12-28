@@ -57,6 +57,8 @@ data class ExerciseUi(
     /** The watch cannot count this exercise, so its sets are recorded by hand. */
     val manual: Boolean = false,
     val cardio: dev.kyungmin.watchcoach.core.CardioSettings? = null,
+    /** The attempt at the current set: live cardio values belong to it alone. */
+    val attemptId: String = "",
 )
 
 /** What last time looked like and what to try next, for one exercise. */

@@ -149,6 +149,21 @@ class Exercise3DView(
         paintCardio()
     }
 
+    private var stairs: dev.kyungmin.watchcoach.core.LiveStairs? = null
+
+    /** The real stairs walked so far; null shows the endless ones again. */
+    fun setStairs(live: dev.kyungmin.watchcoach.core.LiveStairs?) {
+        if (stairs == live) return
+        val restart = live == null || stairs?.attemptId != live.attemptId
+        stairs = live
+        paintStairs(restart)
+    }
+
+    private fun paintStairs(restart: Boolean) {
+        if (pageReady && !destroyed) web?.evaluateJavascript(
+            "window.setStairs && window.setStairs(${stairs?.let { "${it.total}, '${it.tail}', $restart" } ?: "null"})", null)
+    }
+
     private fun paintCardio() {
         if (pageReady && !destroyed) cardio?.let { web?.evaluateJavascript("window.setCardio && window.setCardio(${it.first}, ${it.second})", null) }
     }
@@ -341,6 +356,7 @@ class Exercise3DView(
                 paintPause(paused || !isAttachedToWindow)
                 sendBackdrop() // the theme may have changed while the page was loading
                 paintCardio()
+                if (stairs != null) paintStairs(restart = true)
                 paintFatigue()
                 if (currentExerciseId != pageExerciseId) paintTransition()
                 else paintLoad(animate = false)

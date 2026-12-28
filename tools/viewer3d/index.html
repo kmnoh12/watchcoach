@@ -2941,11 +2941,18 @@ renderer.setAnimationLoop(now => {
 const CARDIO = /^cardio_(treadmill|incline|stairs|stairwell|bike)$/.exec(EX || "")?.[1];
 let cardio = null, cardioLast = null, cardioValues = [Number(params.get("a")) || 4, Number(params.get("b")) || 0];
 window.setCardio = (a, b) => { cardioValues = [a, b]; cardio?.set(a, b); };
+// Real stairs as the watch tells them: steps in all, the latest ones as u/f/d, and whether to start afresh. null: the endless ones.
+let liveStairs = null;
+window.setStairs = (total, tail, restart) => {
+  liveStairs = total === null ? null : [total, tail, restart];
+  cardio?.live(...(liveStairs ?? [null]));
+};
 async function startCardio() {
   const [{ createCardio, CARDIO_MUSCLES }, base, watch, muscles] = await Promise.all([
     import("./cardio/cardio.js"), fetchHumanBase(), fetchWatch(), MUSCLES ? fetchMuscles() : null]);
   const scene3d = await createCardio(CARDIO, base, transitionBind, watch, ...cardioValues);
   scene3d.set(...cardioValues);
+  if (liveStairs) scene3d.live(liveStairs[0], liveStairs[1], true);
   if (muscles) { muscles.targets[EX] = CARDIO_MUSCLES[CARDIO]; paintMuscles(scene3d.model, EX, muscles); }
   world.add(scene3d.group);
   cardio = scene3d;

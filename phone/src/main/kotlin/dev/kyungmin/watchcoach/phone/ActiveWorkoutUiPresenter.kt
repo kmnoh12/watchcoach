@@ -200,6 +200,7 @@ internal object ActiveWorkoutUiPresenter {
                     name = DisplayLabels.exerciseName(context, routineExercise.exercise),
                     muscles = DisplayLabels.muscleLine(context, routineExercise.exercise.muscles),
                     cardio = routineExercise.sets.firstOrNull()?.cardioSettings,
+                    attemptId = routineExercise.sets.getOrNull(currentSet)?.attemptId.orEmpty(),
                     weighted = routineExercise.exercise.cardioMachine == null && routineExercise.exercise.equipment != "맨몸",
                     restSeconds = routineExercise.restSeconds,
                     superset = routineExercise.sets.lastOrNull()?.superset != null,

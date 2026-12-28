@@ -7,6 +7,7 @@ import android.hardware.SensorEvent
 import android.hardware.SensorManager
 import android.os.SystemClock
 import dev.kyungmin.watchcoach.core.*
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
@@ -116,6 +117,41 @@ class CardioServiceTest {
         assertEquals(18.0, record.climbedM!!.toDouble(), 2.0)
         assertEquals(0, record.descendedM)
         assertTrue(java.io.File(app.filesDir, "cardio-trace/$attempt.csv").let { !it.exists() || it.readText().contains("p,") })
+    }
+
+    @Test fun realStairsKeepTheWayOfEveryStepForThePhone() {
+        val app = RuntimeEnvironment.getApplication()
+        Shadows.shadowOf(app).grantPermissions(Manifest.permission.ACTIVITY_RECOGNITION)
+        val manager = Shadows.shadowOf(app.getSystemService(SensorManager::class.java))
+        val barometer = ShadowSensor.newInstance(Sensor.TYPE_PRESSURE).also(manager::addSensor)
+        val counter = ShadowSensor.newInstance(Sensor.TYPE_STEP_COUNTER).also(manager::addSensor)
+        val detector = ShadowSensor.newInstance(Sensor.TYPE_STEP_DETECTOR).also(manager::addSensor)
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofSeconds(120))
+        val stairs = CardioSettings(CardioMachine.STAIRWELL)
+        send("START") { putExtra("exerciseId", stairs.machine.exerciseId); putExtra("cardioSettings", stairs.encode()) }
+        fun feed(sensor: Sensor, atMs: Long, value: Float) {
+            val event = SensorEvent::class.java.getDeclaredConstructor(Int::class.javaPrimitiveType).apply { isAccessible = true }.newInstance(1)
+            event.sensor = sensor; event.timestamp = atMs * 1_000_000L; event.values[0] = value
+            controller.get().onSensorChanged(event)
+        }
+        val base = SystemClock.elapsedRealtime() + 200
+        feed(counter, base - 5_000, 100f)
+        var walked = 0
+        for (tick in 0..200) { // ten stairs up, six level, ten down, then standing
+            val at = base + tick * 200L
+            if (tick >= 20 && tick % 3 == 2 && walked < 26) { walked++; feed(detector, at, 1f); feed(counter, at, 100f + walked) }
+            val height = minOf(walked, 10) - maxOf(walked - 16, 0)
+            feed(barometer, at, 1000f - .12f * .17f * height)
+        }
+        val field = WearWorkoutService::class.java.getDeclaredMethod("getCardio").apply { isAccessible = true }
+        val saved = JSONObject((field.invoke(controller.get()) as CardioSensors).saved()!!)
+        val live = LiveStairs.decode(saved.getString("stairs"))!!
+        assertEquals(attempt, live.attemptId)
+        assertEquals(26, live.total)
+        assertTrue(live.tail, Regex("u{9,11}f{4,7}d{9,11}").matches(live.tail))
+        assertEquals(live, CardioSession.decode(saved.toString()).stairs)
+        send("COMPLETE") { putExtra("exerciseId", ""); putExtra("setId", ""); putExtra("attemptId", ""); putExtra("doneAttempts", arrayOf(attempt)) }
+        assertEquals(26, queued().single().record.steps)
     }
 
     @Test fun stepCounterUsesPreStartCachedBaselineAndSkipsPausedSteps() {

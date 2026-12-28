@@ -21,6 +21,8 @@ internal data class CardioSession(
     val pulseCount: Int = 0,
     val climbedM: Double? = null,
     val descendedM: Double? = null,
+    /** The way each step went, for the phone's 3D; null without a barometer. */
+    val stairs: LiveStairs? = null,
 ) {
     fun elapsed(now: Long) = elapsedMs + (runningSince?.let { (now - it).coerceAtLeast(0) } ?: 0)
     val average get() = if (pulseCount == 0) null else (pulseSum.toDouble() / pulseCount).roundToInt()
@@ -44,7 +46,7 @@ internal data class CardioSession(
 
     fun encode() = JSONObject().put("record", record(runningSince ?: 0).encode())
         .put("since", runningSince ?: -1).put("kg", weightKg).put("sum", pulseSum)
-        .put("count", pulseCount).putOpt("up", climbedM).putOpt("down", descendedM).toString()
+        .put("count", pulseCount).putOpt("up", climbedM).putOpt("down", descendedM).putOpt("stairs", stairs?.encode()).toString()
 
     companion object {
         fun decode(raw: String): CardioSession {
@@ -53,7 +55,8 @@ internal data class CardioSession(
             return CardioSession(row.settings, json.getDouble("kg"), row.startedMs,
                 json.getLong("since").takeIf { it >= 0 }, row.id, row.elapsedMs, row.steps,
                 json.getLong("sum"), json.getInt("count"), 
-                json.optDouble("up").takeIf { it.isFinite() }, json.optDouble("down").takeIf { it.isFinite() })
+                json.optDouble("up").takeIf { it.isFinite() }, json.optDouble("down").takeIf { it.isFinite() },
+                json.optString("stairs").let(LiveStairs::decode))
         }
     }
 }

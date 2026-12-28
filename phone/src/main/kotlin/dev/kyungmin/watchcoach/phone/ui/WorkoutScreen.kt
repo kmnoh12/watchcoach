@@ -297,6 +297,8 @@ fun ActiveWorkoutScreen(
 
     val sharedViewer: @Composable (Modifier) -> Unit = { viewerModifier ->
         val exercise = current
+        val stairs = dev.kyungmin.watchcoach.phone.LiveStairsState.latest
+            ?.takeIf { exercise?.cardio?.machine == dev.kyungmin.watchcoach.core.CardioMachine.STAIRWELL && !model.isPreview && it.attemptId == exercise.attemptId }
         if (exercise != null && has3DModel(exercise.id)) {
             AndroidView(
                 factory = {
@@ -316,7 +318,9 @@ fun ActiveWorkoutScreen(
                         view.contentDescription = view.context.getString(R.string.cd_exercise_3d, exercise.name)
                         view.showExercise(exercise.id, exercise.viewerLoadKg)
                         exercise.cardio?.let(view::setCardio)
-                        view.setPaused(model.paused && !model.isPreview)
+                        view.setStairs(stairs)
+                        // on live stairs he comes to a stand by himself: no steps arrive in a pause
+                        view.setPaused(model.paused && !model.isPreview && stairs == null)
                     }
                 },
             )
@@ -330,7 +334,9 @@ fun ActiveWorkoutScreen(
                         if (view is Exercise3DView) {
                             view.showExercise(exercise.id, exercise.viewerLoadKg)
                             exercise.cardio?.let(view::setCardio)
-                            view.setPaused(model.paused && !model.isPreview)
+                            view.setStairs(stairs)
+                            // on live stairs he comes to a stand by himself: no steps arrive in a pause
+                            view.setPaused(model.paused && !model.isPreview && stairs == null)
                         }
                     },
                 )
