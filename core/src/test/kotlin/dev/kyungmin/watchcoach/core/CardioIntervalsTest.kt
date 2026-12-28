@@ -37,6 +37,25 @@ class CardioIntervalsTest {
         assertTrue(segments[0].endMs in 70_000..92_000)
     }
 
+    @Test fun aStrongerSwingSupportsASmallChangeInRunningCadence() {
+        val segments = CardioIntervals.analyze(trace(Triple(80, 160, 18.0), Triple(80, 166, 23.0)), 9.0)
+        assertEquals(2, segments.size)
+        assertEquals(9.0, segments.first().speedKmh)
+        assertTrue(segments.last().rawKmh!! > 10.0)
+    }
+
+    @Test fun aWalkingStartDoesNotCalibrateTheRun() {
+        val segments = CardioIntervals.analyze(trace(Triple(80, 110, 2.5), Triple(80, 165, 22.0)), 4.5)
+        assertEquals(4.5, segments.first().speedKmh)
+        assertTrue(segments.last().rawKmh!! in 10.0..10.5)
+    }
+
+    @Test fun extremeSwingDoesNotSendRunningSpeedSoaring() {
+        val segments = CardioIntervals.analyze(trace(Triple(80, 165, 10.0), Triple(80, 175, 1000.0)), 10.0)
+        assertEquals(2, segments.size)
+        assertTrue(segments.last().rawKmh!! in 11.0..12.5)
+    }
+
     @Test fun machineValuesAreReadAndOtherLinesDoNotDisturbTheMotion() {
         val first = CardioSettings(CardioMachine.INCLINE)
         val second = first.adjust(true, -5)

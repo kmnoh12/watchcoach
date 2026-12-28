@@ -1,6 +1,8 @@
 package dev.kyungmin.watchcoach.core
 
 import kotlin.math.abs
+import kotlin.math.ln
+import kotlin.math.pow
 import kotlin.math.sqrt
 
 /** Walk/run intervals of a treadmill session, estimated from the wrist alone. Incline cannot be told from this:
@@ -60,7 +62,7 @@ object CardioIntervals {
     private class Second(val gait: Gait, val cadence: Int, val intensity: Double, val clear: Boolean)
 
     /** The step rate this person had at the speed set on the machine. */
-    private class Anchor(val kmh: Double, val cadence: Int, val gait: Gait, val at: Int)
+    private class Anchor(val kmh: Double, val cadence: Int, val gait: Gait, val at: Int, val intensity: Double)
 
     private class Stretch(val from: Int, val to: Int, val gait: Gait, val raw: Double?, val kmh: Double?)
 
@@ -74,7 +76,8 @@ object CardioIntervals {
                 seconds.subList(from, to).count { it.clear } < ANCHOR_SECONDS * 4 / 5) continue
             val usual = median(rates)
             val drift = abs(median(rates.take(ANCHOR_SECONDS / 2)) - median(rates.takeLast(ANCHOR_SECONDS / 2)))
-            if (drift <= 2 && rates.count { abs(it - usual) <= 4 } >= ANCHOR_SECONDS * 4 / 5) return Anchor(kmh, usual, gait, from)
+            if (drift <= 2 && rates.count { abs(it - usual) <= 4 } >= ANCHOR_SECONDS * 4 / 5)
+                return Anchor(kmh, usual, gait, from, strength(seconds, from, to))
         }
         return null
     }
@@ -103,7 +106,9 @@ object CardioIntervals {
         val stretches = settle(cuts.toList().zipWithNext().map { (from, to) ->
             val gait = gaits[from]
             val rate = cadence(from, to)
-            Stretch(from, to, gait, if (gait == Gait.STILL || rate == 0) null else speed(rate, gait, anchor), null)
+            val raw = if (gait == Gait.STILL || rate == 0) null else
+                speed(rate, gait, anchor, strength(seconds, from, to))
+            Stretch(from, to, gait, raw, null)
         }, anchor)
         return stretches.map {
             val start = time(it.from)
@@ -115,10 +120,21 @@ object CardioIntervals {
         }
     }
 
-    /** Steps get longer as they get quicker, so speed follows the square of the step rate. */
-    private fun speed(cadence: Int, gait: Gait, anchor: Anchor?): Double {
+    private fun strength(seconds: List<Second>, from: Int, to: Int): Double =
+        seconds.subList(from, to).map { it.intensity }.sorted()[(to - from) / 2].coerceIn(3.5, 35.0)
+
+    /** A running start calibrates both rate and swing. A walking start only calibrates walking. */
+    private fun speed(cadence: Int, gait: Gait, anchor: Anchor?, intensity: Double): Double {
+        if (gait == Gait.RUN) {
+            if (anchor?.gait == Gait.RUN) {
+                val swing = (intensity / anchor.intensity).coerceIn(0.8, 1.25)
+                return anchor.kmh * (cadence.toDouble() / anchor.cadence).pow(1.7) * swing.pow(0.3)
+            }
+            return 10.2 * (cadence / 165.0).pow(1.7) * (intensity.coerceIn(8.0, 18.0) / 17).pow(0.3)
+        }
+        // Walking speed follows the square of the step rate.
         if (anchor?.gait == gait) return anchor.kmh * cadence * cadence / (anchor.cadence * anchor.cadence)
-        val stride = if (gait == Gait.RUN) 1.0 * cadence / 165 else 0.72 * cadence / 110
+        val stride = 0.72 * cadence / 110
         return cadence / 60.0 * stride * 3.6
     }
 
@@ -229,13 +245,22 @@ object CardioIntervals {
     private fun splitByCadence(seconds: List<Second>, from: Int, to: Int, split: Int, cuts: MutableSet<Int>) {
         val side = 20
         var at = -1
-        var most = split - 1
+        var most = split.toDouble()
+        fun change(i: Int, width: Int): Double {
+            val rate = median(seconds.subList(i, i + width).map { it.cadence }) -
+                median(seconds.subList(i - width, i).map { it.cadence })
+            if (split == WALK_SPLIT || width == 5) return abs(rate).toDouble()
+            // A stronger swing supports a faster rate, but cannot create a cut on its own.
+            val swing = ln(strength(seconds, i, i + width) / strength(seconds, i - width, i))
+            return abs(rate + 30 * swing)
+        }
         for (i in from + side..to - side) {
-            val difference = abs(median(seconds.subList(i, i + side).map { it.cadence }) -
-                median(seconds.subList(i - side, i).map { it.cadence }))
-            // ties go to the middle of the step change
-            val sharp = abs(median(seconds.subList(i, i + 5).map { it.cadence }) - median(seconds.subList(i - 5, i).map { it.cadence }))
-            if (difference > most && sharp >= split / 2) { most = difference; at = i }
+            val difference = change(i, side)
+            val sharp = change(i, 5)
+            if (difference < most || difference == most && at >= 0) continue
+            // A small running change needs a clearer step in cadence to rule out gradual drift.
+            val minimum = if (split == RUN_SPLIT && difference < 10) 6 else split / 2
+            if (sharp >= minimum) { most = difference; at = i }
         }
         if (at < 0) return
         cuts += at
