@@ -219,6 +219,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private var lastPeakAtMs = 0L
     private var lastStateAtMs = 0L
     private var lastUiBroadcastElapsedMs = 0L
+    private var lastRestSnapshot: android.os.Bundle? = null
     private var sensorEventCount = 0
     private var uiBroadcastCount = 0
     private var liveStateCount = 0
@@ -2832,9 +2833,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         recordState.currentRecord()?.let { WatchSessionTally.get(this).noteSetRecord(it.sessionId, it.setId) }
         val phase = currentPhase()
         LocalExitDiagnostics.workoutPhase(phase, sessionId, lastCaptureTimestampNs)
-        uiBroadcastCount += 1
         val homeStore = WatchHomeStore(this)
-        sendBroadcast(
+        val intent =
             WearBroadcastIntentBuilder.buildStateIntent(
                 packageName = packageName,
                 state = WearBroadcastState(
@@ -2900,8 +2900,21 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             ).apply {
                 cardioSettings?.let { putExtra("cardioSettings", it.encode()) }
                 cardio.live()?.let { putExtra("cardioRecord", it.encode()) }
-            },
-        )
+            }
+        // The visible activity already advances the rest clock from the absolute deadline.
+        // Keep tally and diagnostics above, and always deliver changes, requests and cue ticks.
+        if (resting && cardioSettings == null) {
+            val snapshot = intent.extras
+            val previous = lastRestSnapshot
+            @Suppress("DEPRECATION")
+            if (!force && snapshot != null && previous != null && snapshot.keySet() == previous.keySet() &&
+                snapshot.keySet().all { snapshot.get(it) == previous.get(it) }) return
+            lastRestSnapshot = snapshot
+        } else {
+            lastRestSnapshot = null
+        }
+        uiBroadcastCount += 1
+        sendBroadcast(intent)
     }
 
     private fun currentPhase(): String {

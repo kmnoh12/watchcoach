@@ -89,6 +89,22 @@ class WatchBatteryUiTest {
         } finally { controller.pause().stop().destroy() }
     }
 
+    @Test fun restClockShowsEverySecondWithoutFurtherServiceSnapshots() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            val face = field(activity, "face") as WatchWorkoutFace
+            val tick = field(activity, "restUiTicker") as Runnable
+            val end = MainActivity::class.java.getDeclaredField("restEndAtMs").apply { isAccessible = true }
+            state(activity, rest(System.currentTimeMillis() + 60_000L))
+            assertEquals("1:00", face.value.text.toString())
+            for (second in 59 downTo 1) {
+                end.setLong(activity, System.currentTimeMillis() + second * 1_000L)
+                tick.run()
+                assertEquals("0:%02d".format(second), face.value.text.toString())
+            }
+        } finally { controller.pause().stop().destroy() }
+    }
     @Test fun restRingTracksSecondsAndImmediatelyReflectsAdjustPauseResumeAndSkip() {
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         try {

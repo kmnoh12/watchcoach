@@ -131,6 +131,80 @@ class WatchBatteryServiceTest {
         } finally { second.destroy() }
     }
 
+    @Test fun hourOfSetAndRestSnapshotsSavesTheSummaryAtBoundariesAndEverySixteenSeconds() {
+        val tally = WatchSessionTally.get(RuntimeEnvironment.getApplication())
+        val savedAt = WatchSessionTally::class.java.getDeclaredField("savedAtMs").apply { isAccessible = true }
+        var saves = 0
+        repeat(3600) { second ->
+            val working = second % 120 < 60
+            val now = 1_000L + second * 1_000L
+            tally.observe("hour", "set-${second / 120}", "attempt", working, !working, false,
+                8, 20.0, 95, now)
+            if (savedAt.getLong(tally) == now) saves++
+        }
+        // Three interval saves per set, one at its end, and three during rest.
+        // The first session save and one extra interval save in each later set make eight per pair.
+        assertEquals(240, saves)
+        val summary = requireNotNull(tally.finish("hour", 3_601_000L))
+        assertEquals(30, summary.sets)
+        assertEquals(95, summary.averageHeartRate)
+    }
+    @Test fun hourOfStableSetAndRestTrafficKeepsTheCompactPhoneCadence() {
+        val telemetry = RestTelemetry()
+        val heartbeat = WearSync.heartbeat("phone", compactRest = true, compactSet = true)
+        var setMessages = 0
+        var restMessages = 0
+        repeat(3600) { second ->
+            val now = second * 1_000L
+            if (second % 3 == 0) telemetry.onHeartbeat("phone", heartbeat, now)
+            val inPair = second % 120
+            if (inPair < 60) setMessages += telemetry.setPaths("phone", now).size
+            else restMessages += telemetry.paths("phone", now, immediate = inPair == 60).size
+        }
+        assertEquals(1800, setMessages)
+        assertEquals(360, restMessages)
+    }
+
+    @Test fun stableRestUsesTheScreenClockWithoutSendingIdenticalSnapshots() {
+        val owner = Robolectric.buildService(WearWorkoutService::class.java).create()
+        try {
+            val service = owner.get()
+            service.onStartCommand(cmd("START", 1), 0, 1)
+            val end = System.currentTimeMillis() + 60_000L
+            service.onStartCommand(cmd("REST", 2).putExtra("restEndAtMs", end), 0, 2)
+            val tick = field(service, "restTicker") as Runnable
+            val handler = field(service, "handler") as Handler
+            val event = service.javaClass.getDeclaredMethod("processSensorEvent", Integer.TYPE, java.lang.Long.TYPE,
+                Integer.TYPE, FloatArray::class.java).apply { isAccessible = true }
+            val before = field(service, "uiBroadcastCount") as Int
+            val live = field(service, "liveStateCount") as Int
+            // The JVM's wall clock can differ from the simulated sensor clock. Keep the rest
+            // deadline fixed while measuring unchanged readings, then drive the cue boundaries.
+            repeat(300) {
+                org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMillis(200))
+                event.invoke(service, android.hardware.Sensor.TYPE_HEART_RATE,
+                    android.os.SystemClock.elapsedRealtimeNanos(), 3, floatArrayOf(0f))
+            }
+            assertEquals("Unchanged readings should not redraw the rest screen", 0,
+                (field(service, "uiBroadcastCount") as Int) - before)
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMillis(200))
+            event.invoke(service, android.hardware.Sensor.TYPE_HEART_RATE,
+                android.os.SystemClock.elapsedRealtimeNanos(), 3, floatArrayOf(95f))
+            assertEquals(95, state().getIntExtra("heartRate", 0))
+            assertEquals(before + 1, field(service, "uiBroadcastCount"))
+            for (second in 3L downTo 0L) {
+                setTime(service, "restEndAtMs", System.currentTimeMillis() + second * 1_000L)
+                handler.removeCallbacks(tick)
+                tick.run()
+                assertEquals(second, field(service, "lastRestCueSecond"))
+            }
+            assertEquals(4, (field(service, "liveStateCount") as Int) - live)
+            assertFalse(state().getBooleanExtra("resting", true))
+            assertEquals("One changed reading, three cues and the end", 5,
+                (field(service, "uiBroadcastCount") as Int) - before)
+        } finally { owner.destroy() }
+    }
+
     @Test fun shorteningRestIntoLastSecondsVibratesImmediatelyAndKeepsTheSharedDeadline() {
         val owner = Robolectric.buildService(WearWorkoutService::class.java).create()
         try {
