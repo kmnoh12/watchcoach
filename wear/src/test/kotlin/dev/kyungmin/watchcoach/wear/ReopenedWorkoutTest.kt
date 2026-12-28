@@ -60,13 +60,20 @@ class ReopenedWorkoutTest {
     }
     private fun result() = WatchHomeStore(app).completion()!!.summary!!.let { it.sets to it.volumeKg }
 
-    private fun set(type: String, restRev: Long, attempt: String = "attempt-$restRev"): String {
-        val fields = WearSync.parse(WearSync.withRestVersion(WearSync.richCommand(type, "phone-session", "barbell_biceps_curl", "컬",
+    private fun set(type: String, restRev: Long, attempt: String = "attempt-$restRev", session: String = "phone-session"): String {
+        val fields = WearSync.parse(WearSync.withRestVersion(WearSync.richCommand(type, session, "barbell_biceps_curl", "컬",
             2, 10, 20.0, 90, 0, "set-2", attempt), restRev, 0)).toMutableList()
         fields[11] = "WORKING"
         return fields.joinToString("|")
     }
     private val finished get() = complete(false)
+
+    @Test fun aDelayedSyncFromAnUnseenWorkoutDoesNotReplaceTheNewWorkout() {
+        deliver(set("SYNC", 1), 10)
+        deliver(set("SYNC", 8, session = "previous-workout"), 9)
+        assertEquals("phone-session", get("sessionId"))
+        assertEquals("attempt-1", get("attemptId"))
+    }
 
     @Test fun aSetBroughtBackAfterThePlanRanOutIsMeasuredAgain() {
         deliver(set("SET", 5), 1)

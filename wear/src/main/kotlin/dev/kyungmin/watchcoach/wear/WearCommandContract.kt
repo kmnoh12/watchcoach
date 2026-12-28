@@ -117,13 +117,14 @@ internal object WearCommandContract {
         hasPendingManualSet: () -> Boolean,
     ): String? {
         val revision = intent.getLongExtra("commandRevision", 0)
-        val newerRest = intent.hasExtra("restRev") && intent.getStringExtra(WearWorkoutService.EXTRA_COMMAND) in setOf("REST", "SYNC") &&
+        val incoming = intent.getStringExtra("session").orEmpty()
+        val type = intent.getStringExtra(WearWorkoutService.EXTRA_COMMAND).orEmpty()
+        // Rest revisions restart for each workout. Only the owning session can use one to supersede a command.
+        val newerRest = incoming == state.sessionId && intent.hasExtra("restRev") && type in setOf("REST", "SYNC") &&
             intent.getLongExtra("restRev", 0) > state.phoneRev
         if (!newerRest && revision > 0 && revision <= state.lastCommandRevision) {
             return if (revision == state.lastCommandRevision && state.lastAppliedCommand.isNotBlank() && state.lastAppliedCommand == commandFingerprint(intent)) "DUPLICATE" else "STALE"
         }
-        val incoming = intent.getStringExtra("session").orEmpty()
-        val type = intent.getStringExtra(WearWorkoutService.EXTRA_COMMAND).orEmpty()
         if (incoming.isBlank()) return "INVALID"
         // Still owning a closed session means the process died while closing it: the phone's newest command decides.
         if (incoming != state.sessionId && runtimePrefs.getString("closedSessions", "").orEmpty().lines().contains(incoming)) {
