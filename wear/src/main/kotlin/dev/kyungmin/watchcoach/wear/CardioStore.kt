@@ -19,11 +19,17 @@ internal data class CardioSession(
     val steps: Int? = null,
     val pulseSum: Long = 0,
     val pulseCount: Int = 0,
+    val climbedM: Double? = null,
+    val descendedM: Double? = null,
 ) {
     fun elapsed(now: Long) = elapsedMs + (runningSince?.let { (now - it).coerceAtLeast(0) } ?: 0)
     val average get() = if (pulseCount == 0) null else (pulseSum.toDouble() / pulseCount).roundToInt()
-    fun record(now: Long) = CardioRecord(id, startedMs, elapsed(now), settings, steps,
-        settings.calories(elapsed(now), weightKg, steps, average), average)
+    fun record(now: Long): CardioRecord {
+        val height = climbedM?.let { ClimbMeter.checked(it, descendedM ?: 0.0, steps) }
+        return CardioRecord(id, startedMs, elapsed(now), settings, steps,
+            settings.calories(elapsed(now), weightKg, steps, average, height?.first, height?.second), average,
+            height?.first?.roundToInt(), height?.second?.roundToInt())
+    }
 
     fun pause(now: Long) = copy(elapsedMs = elapsed(now), runningSince = null)
 
@@ -33,9 +39,12 @@ internal data class CardioSession(
         pulseCount = pulseCount + if (bpm == null) 0 else 1,
     )
 
+    fun climb(meters: Double) = if (runningSince == null) this else copy(
+        climbedM = (climbedM ?: 0.0) + meters.coerceAtLeast(0.0), descendedM = (descendedM ?: 0.0) + (-meters).coerceAtLeast(0.0))
+
     fun encode() = JSONObject().put("record", record(runningSince ?: 0).encode())
         .put("since", runningSince ?: -1).put("kg", weightKg).put("sum", pulseSum)
-        .put("count", pulseCount).toString()
+        .put("count", pulseCount).putOpt("up", climbedM).putOpt("down", descendedM).toString()
 
     companion object {
         fun decode(raw: String): CardioSession {
@@ -43,7 +52,8 @@ internal data class CardioSession(
             val row = CardioRecord.decode(json.getString("record"))
             return CardioSession(row.settings, json.getDouble("kg"), row.startedMs,
                 json.getLong("since").takeIf { it >= 0 }, row.id, row.elapsedMs, row.steps,
-                json.getLong("sum"), json.getInt("count"))
+                json.getLong("sum"), json.getInt("count"), 
+                json.optDouble("up").takeIf { it.isFinite() }, json.optDouble("down").takeIf { it.isFinite() })
         }
     }
 }

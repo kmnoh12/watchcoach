@@ -4,6 +4,7 @@
     <string name="i18n_active_lang" translatable="false">en</string>
     <string name="app_name">WatchCoach</string>
     <string name="cardio_flights">%1$s stairs</string>
+    <string name="cardio_floors">↑ %1$s · ↓ %2$s floors</string>
     <string name="cardio_grade">Incline</string>
     <string name="cardio_intensity">Level</string>
     <string name="cardio_level">Level</string>

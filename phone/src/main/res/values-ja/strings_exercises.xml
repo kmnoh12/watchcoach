@@ -41,6 +41,7 @@
     <string name="ex_name_cardio_bike">室内バイク</string>
     <string name="ex_name_cardio_incline">傾斜ランニングマシン</string>
     <string name="ex_name_cardio_stairs">階段マシン</string>
+    <string name="ex_name_cardio_stairwell">階段の上り下り</string>
     <string name="ex_name_cardio_treadmill">ランニングマシン</string>
     <string name="ex_name_chest_dip">ディップス</string>
     <string name="ex_name_chest_press">チェストプレス(ピン)</string>

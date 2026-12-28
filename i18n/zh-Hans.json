@@ -4952,6 +4952,10 @@
    "text": "%1$s阶",
    "srcHash": "8b715905"
   },
+  "cardio_floors": {
+   "text": "↑ %1$s层 · ↓ %2$s层",
+   "srcHash": "0a1a3bfa"
+  },
   "onboarding_experience_title": {
    "text": "你健身\n多久了？",
    "srcHash": "6ff87c8d"

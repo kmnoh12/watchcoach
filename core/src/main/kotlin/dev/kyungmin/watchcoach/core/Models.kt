@@ -6,7 +6,8 @@ enum class ExerciseKind {
     HOLD,
     TREADMILL,
     STAIRS,
-    BIKE;
+    BIKE,
+    STAIRWELL;
 
     val cardioMachine get() = CardioMachine.entries.firstOrNull { it.kind == this }
 }

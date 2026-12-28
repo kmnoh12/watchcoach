@@ -4,6 +4,7 @@
     <string name="i18n_active_lang" translatable="false">zh-Hant</string>
     <string name="app_name">WatchCoach</string>
     <string name="cardio_flights">%1$s階</string>
+    <string name="cardio_floors">↑ %1$s層 · ↓ %2$s層</string>
     <string name="cardio_grade">坡度</string>
     <string name="cardio_intensity">強度</string>
     <string name="cardio_level">速度檔位</string>

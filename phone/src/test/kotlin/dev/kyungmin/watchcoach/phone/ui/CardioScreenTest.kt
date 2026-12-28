@@ -136,6 +136,15 @@ class CardioScreenTest {
         compose.onNodeWithText("2%").assertExists()
     }
 
+    @Test fun realStairsOnlyNeedAStart() {
+        compose.setContent {
+            CardioControls(CardioSettings(CardioMachine.STAIRWELL), SetUi(1, "", "", null, false, false, "", 90, false),
+                true, false, false, true, {}, {}, {})
+        }
+        compose.onNodeWithText("시작").assertExists()
+        compose.onNodeWithText("속도 단계").assertDoesNotExist()
+    }
+
     private fun appContext() = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
 
     @Test fun runningAndFinishedCardioUseTheSameSession() {
@@ -152,11 +161,17 @@ class CardioScreenTest {
             dev.kyungmin.watchcoach.phone.WorkoutVitalsStore(context)
                 .receive("1|${start.id}|${i + 1}000|${105 + i * 2 % 40}|0|3|WORKING", start.startedMs + i * 60_000L)
         }
+        val stairs = CardioRecord(java.util.UUID.randomUUID().toString(), System.currentTimeMillis(), 900_000,
+            CardioSettings(CardioMachine.STAIRWELL), 1100, 120, 138, 61, 60)
+        assertEquals(true, dev.kyungmin.watchcoach.phone.FinishedWorkoutStore(context).importCardio(stairs, false))
+        val open = mutableStateOf(start.id)
         compose.setContent {
-            DesignedWorkoutResult(
-                ResultUi("인클라인 러닝머신", "", emptyList(), "", sessionId = start.id),
-                back = {}, done = {}, onMenu = {},
-            )
+            androidx.compose.runtime.key(open.value) {
+                DesignedWorkoutResult(
+                    ResultUi(if (open.value == start.id) "인클라인 러닝머신" else "계단 오르내리기", "", emptyList(), "", sessionId = open.value),
+                    back = {}, done = {}, onMenu = {},
+                )
+            }
         }
         compose.waitUntil(15000) { compose.onAllNodesWithText("183걸음").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("26:46").assertExists()
@@ -170,5 +185,9 @@ class CardioScreenTest {
         compose.onNodeWithText("요약형").assertExists()
         compose.onNodeWithText("상세형").performClick()
         compose.onNodeWithText("공유").assertExists()
+        // The next result opened in the same app: real stairs have no machine values, but steps and floors.
+        open.value = stairs.id
+        compose.waitUntil(15000) { compose.onAllNodesWithText("1,100걸음 · ↑ 20층 · ↓ 20층").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("속도 단계", substring = true).assertDoesNotExist()
     }
 }

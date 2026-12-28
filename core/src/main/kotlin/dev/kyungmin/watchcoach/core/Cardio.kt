@@ -6,7 +6,9 @@ enum class CardioMachine(val kind: ExerciseKind) {
     TREADMILL(ExerciseKind.TREADMILL),
     INCLINE(ExerciseKind.INCLINE_TREADMILL),
     STAIRS(ExerciseKind.STAIRS),
-    BIKE(ExerciseKind.BIKE);
+    BIKE(ExerciseKind.BIKE),
+    /** Ordinary stairs, up and down. */
+    STAIRWELL(ExerciseKind.STAIRWELL);
 
     val exerciseId = "cardio_" + name.lowercase()
 
@@ -28,6 +30,8 @@ data class CardioSettings(
         require(level in 1..20 && watts in 0..999)
     }
 
+    /** Real stairs have nothing to set. */
+    val adjustable get() = machine != CardioMachine.STAIRWELL
     val treadmill get() = machine == CardioMachine.TREADMILL || machine == CardioMachine.INCLINE
     val primary get() = if (treadmill) (speedTenths / 10.0).toString() else level.toString()
     val secondary get() = when {
@@ -37,6 +41,7 @@ data class CardioSettings(
     }
 
     fun adjust(second: Boolean, delta: Int): CardioSettings = when {
+        !adjustable -> this
         !second && treadmill -> copy(speedTenths = (speedTenths + delta).coerceIn(3, 200))
         !second -> copy(level = (level + delta).coerceIn(1, 20))
         treadmill -> {
@@ -53,6 +58,7 @@ data class CardioSettings(
     fun typed(second: Boolean, text: String): CardioSettings {
         val number = text.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() } ?: return this
         return when {
+            !adjustable -> this
             !second && treadmill -> copy(speedTenths = (number * 10).roundToInt().coerceIn(3, 200))
             !second -> copy(level = number.roundToInt().coerceIn(1, 20))
             machine == CardioMachine.INCLINE -> copy(gradeHalves = (number.roundToInt() * 2).coerceIn(0, 100))
@@ -80,7 +86,12 @@ private val stairRates = intArrayOf(32, 37, 42, 47, 52, 57, 62, 67, 72, 77, 82, 
 fun CardioSettings.stairRate(minutes: Double, steps: Int?): Double =
     if (minutes > 0 && steps != null && steps > 0) steps / minutes else stairRates[level - 1].toDouble()
 
-fun CardioSettings.calories(elapsedMs: Long, weightKg: Double?, steps: Int?, averageBpm: Int?): Int {
+/** Metres of one floor and of one step, for stairs whose own sizes nobody knows. */
+const val FLOOR_METERS = 3.0
+internal const val STEP_METERS = 0.17
+
+fun CardioSettings.calories(elapsedMs: Long, weightKg: Double?, steps: Int?, averageBpm: Int?,
+                            climbedM: Double? = null, descendedM: Double? = null): Int {
     val kg = weightKg?.takeIf { it.isFinite() && it > 0 } ?: 70.0
     val minutes = elapsedMs.coerceAtLeast(0) / 60_000.0
     val oxygen = when (machine) {
@@ -94,6 +105,14 @@ fun CardioSettings.calories(elapsedMs: Long, weightKg: Double?, steps: Int?, ave
             walk + (run - walk) * fraction
         }
         CardioMachine.STAIRS -> (0.2 + 1.33 * 1.8 * 0.2) * stairRate(minutes, steps) + 3.5
+        CardioMachine.STAIRWELL -> {
+            // ACSM stepping, with going down at a third of the cost of going up. Without a barometer: half of each.
+            val rate = if (minutes > 0 && steps != null && steps > 0) steps / minutes else 60.0
+            val even = rate * STEP_METERS / 2
+            val up = if (minutes > 0 && climbedM != null) climbedM / minutes else even
+            val down = if (minutes > 0 && descendedM != null) descendedM / minutes else even
+            0.2 * rate + 1.8 * up + 0.6 * down + 3.5
+        }
         CardioMachine.BIKE -> if (watts > 0) 10.8 * watts / kg + 7 else 3.5 * when (level) {
             in 1..7 -> 3.5
             in 8..14 -> 6.0
@@ -112,15 +131,21 @@ data class CardioRecord(
     val steps: Int?,
     val kcal: Int,
     val averageBpm: Int?,
+    /** Whole metres gone up and down on real stairs, when the watch has a barometer. */
+    val climbedM: Int? = null,
+    val descendedM: Int? = null,
 ) {
     init {
         require(id == java.util.UUID.fromString(id).toString())
         require(startedMs in 1..253402300799999L && elapsedMs >= 0)
         require(steps == null || steps >= 0 && settings.machine != CardioMachine.BIKE)
+        require((climbedM == null) == (descendedM == null))
+        require(climbedM == null || climbedM >= 0 && descendedM!! >= 0 && settings.machine == CardioMachine.STAIRWELL)
         require(kcal >= 0 && (averageBpm == null || averageBpm in 20..240))
     }
 
-    fun encode() = listOf(id, startedMs, elapsedMs, settings.encode(), steps ?: -1, kcal, averageBpm ?: 0).joinToString("|")
+    fun encode() = (listOf(id, startedMs, elapsedMs, settings.encode(), steps ?: -1, kcal, averageBpm ?: 0) +
+        listOfNotNull(climbedM, descendedM)).joinToString("|")
 
     companion object {
         const val PATH = "/watchcoach/cardio"
@@ -129,9 +154,10 @@ data class CardioRecord(
         fun decode(raw: String): CardioRecord {
             require(raw.length <= 256)
             val fields = raw.split('|')
-            require(fields.size == 7)
+            require(fields.size == 7 || fields.size == 9)
             return CardioRecord(fields[0], fields[1].toLong(), fields[2].toLong(), CardioSettings.decode(fields[3]),
-                fields[4].toInt().takeUnless { it == -1 }, fields[5].toInt(), fields[6].toInt().takeUnless { it == 0 })
+                fields[4].toInt().takeUnless { it == -1 }, fields[5].toInt(), fields[6].toInt().takeUnless { it == 0 },
+                fields.getOrNull(7)?.toInt(), fields.getOrNull(8)?.toInt())
         }
     }
 }
@@ -166,6 +192,7 @@ fun WorkoutSnapshot.withMeasurement(measurement: CardioMeasurement): WorkoutSnap
     val measured = measurement.record
     if (saved.settings.machine != measured.settings.machine) return null
     // The phone clock and the user's latest settings are authoritative.
-    val merged = saved.copy(steps = measured.steps, averageBpm = measured.averageBpm, kcal = measured.kcal)
+    val merged = saved.copy(steps = measured.steps, averageBpm = measured.averageBpm, kcal = measured.kcal,
+        climbedM = measured.climbedM, descendedM = measured.descendedM)
     return copy(plannedSets = plannedSets.map { if (it === set) it.copy(cardioRecord = merged) else it })
 }

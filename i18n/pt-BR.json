@@ -4997,6 +4997,10 @@
    "text": "%1$s degraus",
    "srcHash": "8b715905"
   },
+  "cardio_floors": {
+   "text": "↑ %1$s · ↓ %2$s andares",
+   "srcHash": "0a1a3bfa"
+  },
   "onboarding_experience_title": {
    "text": "Há quanto tempo\nvocê treina?",
    "srcHash": "6ff87c8d"

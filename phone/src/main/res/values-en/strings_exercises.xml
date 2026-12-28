@@ -41,6 +41,7 @@
     <string name="ex_name_cardio_bike">Indoor Bike</string>
     <string name="ex_name_cardio_incline">Incline Treadmill</string>
     <string name="ex_name_cardio_stairs">Stair Climber</string>
+    <string name="ex_name_cardio_stairwell">Stairs Up and Down</string>
     <string name="ex_name_cardio_treadmill">Treadmill</string>
     <string name="ex_name_chest_dip">Chest Dip</string>
     <string name="ex_name_chest_press">Machine Chest Press (Pin)</string>

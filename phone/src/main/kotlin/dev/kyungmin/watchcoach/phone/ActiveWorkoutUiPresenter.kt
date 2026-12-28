@@ -108,8 +108,8 @@ internal object ActiveWorkoutUiPresenter {
         val next = if (isActive) nextTarget else null
         val nextText = next?.takeIf { it.exerciseId.isNotEmpty() }?.let { target ->
             if (target.cardioSettings != null) {
-                return@let DisplayLabels.exerciseName(context, target.exerciseId, target.exerciseName) + " · " +
-                    target.cardioSettings!!.metrics(context, true).joinToString(" · ") { it.second }
+                return@let (listOf(DisplayLabels.exerciseName(context, target.exerciseId, target.exerciseName)) +
+                    target.cardioSettings!!.metrics(context, true).map { it.second }).joinToString(" · ")
             }
             val exercise = workout.routine.exercises.getOrNull(target.exerciseIndex)
             val setLabel = exercise?.sets?.workSetLabel(target.setIndex)?.let {

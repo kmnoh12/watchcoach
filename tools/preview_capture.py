@@ -34,7 +34,8 @@ window.__cardio = dt => {
 };'''
 # a and b as the viewer takes them (speed/incline or level/watts), then cycles per second as cardio.js and walk.js count them
 CARDIO = {'cardio_treadmill': (4, 0, .55 + .07 * 4), 'cardio_incline': (4, 15, .55 + .07 * 4),
-          'cardio_stairs': (7, 0, (20 + 7 * 7) / 120), 'cardio_bike': (7, 0, (60 + 7 * 2) / 60)}
+          'cardio_stairs': (7, 0, (20 + 7 * 7) / 120), 'cardio_stairwell': (7, 1, (20 + 7 * 7) / 120),
+          'cardio_bike': (7, 0, (60 + 7 * 2) / 60)}
 PAGE = '''<!doctype html><meta charset=utf-8><title>capture</title>
 <body style="background:#111;color:#ccc;font:14px sans-serif"><p id=s>starting</p>
 <iframe id=f style="width:256px;height:256px;border:0"></iframe>

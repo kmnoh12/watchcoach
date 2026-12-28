@@ -2938,7 +2938,7 @@ renderer.setAnimationLoop(now => {
 });
 
 // cardio_<machine> exercises: posed live from the two numbers in the app (speed/incline, or level/watts).
-const CARDIO = /^cardio_(treadmill|incline|stairs|bike)$/.exec(EX || "")?.[1];
+const CARDIO = /^cardio_(treadmill|incline|stairs|stairwell|bike)$/.exec(EX || "")?.[1];
 let cardio = null, cardioLast = null, cardioValues = [Number(params.get("a")) || 4, Number(params.get("b")) || 0];
 window.setCardio = (a, b) => { cardioValues = [a, b]; cardio?.set(a, b); };
 async function startCardio() {

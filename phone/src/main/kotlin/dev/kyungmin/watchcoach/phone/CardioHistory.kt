@@ -100,6 +100,7 @@ internal fun CardioSettings.primaryLabel() = when {
 }
 
 internal fun CardioSettings.metrics(context: Context, withUnits: Boolean = true): List<Pair<String, String>> = buildList {
+    if (!adjustable) return@buildList
     val speed = if (treadmill && withUnits) context.getString(R.string.cardio_speed_value, primary) else primary
     add(context.getString(primaryLabel()) to speed)
     if (treadmill) {
@@ -109,10 +110,16 @@ internal fun CardioSettings.metrics(context: Context, withUnits: Boolean = true)
     if (machine == CardioMachine.BIKE && watts > 0) add(context.getString(R.string.cardio_watts) to watts.toString())
 }
 
-internal fun CardioRecord.stepText(context: Context): String? = steps?.let {
-    val label = if (settings.machine == CardioMachine.STAIRS) R.string.cardio_flights else R.string.cardio_steps
-    context.getString(label, NumberFormat.getIntegerInstance().format(it))
-}
+/** Steps, and on real stairs the floors gone up and down. */
+internal fun CardioRecord.stepText(context: Context): String? = listOfNotNull(
+    steps?.let {
+        val label = if (settings.machine == CardioMachine.STAIRS) R.string.cardio_flights else R.string.cardio_steps
+        context.getString(label, NumberFormat.getIntegerInstance().format(it))
+    },
+    climbedM?.let { context.getString(R.string.cardio_floors, floors(it), floors(descendedM ?: 0)) },
+).joinToString(" · ").ifEmpty { null }
+
+private fun floors(meters: Int) = NumberFormat.getIntegerInstance().format(Math.round(meters / dev.kyungmin.watchcoach.core.FLOOR_METERS))
 
 internal fun CardioRecord.summary(context: Context, withUnits: Boolean = false): String {
     val fields = settings.metrics(context, withUnits).map { (label, value) -> "$label $value" }
@@ -121,7 +128,7 @@ internal fun CardioRecord.summary(context: Context, withUnits: Boolean = false):
         averageBpm?.let { add("♥ $it") }
         stepText(context)?.let(::add)
     }
-    return listOf(cardioTime(elapsedMs), fields.joinToString(" · "), measures.joinToString(" · ")).joinToString("\n")
+    return listOf(cardioTime(elapsedMs), fields.joinToString(" · "), measures.joinToString(" · ")).filter { it.isNotEmpty() }.joinToString("\n")
 }
 
 /** A phone completion is durable even when the watch is offline. The attempt UUID also identifies its trace. */

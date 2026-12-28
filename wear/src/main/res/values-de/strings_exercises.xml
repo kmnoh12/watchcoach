@@ -41,6 +41,7 @@
     <string name="ex_name_cardio_bike">Heimtrainer</string>
     <string name="ex_name_cardio_incline">Steigungslaufband</string>
     <string name="ex_name_cardio_stairs">Treppensteiger</string>
+    <string name="ex_name_cardio_stairwell">Treppen auf und ab</string>
     <string name="ex_name_cardio_treadmill">Laufband</string>
     <string name="ex_name_chest_dip">Dips</string>
     <string name="ex_name_chest_press">Brustpresse (Steckgewicht)</string>

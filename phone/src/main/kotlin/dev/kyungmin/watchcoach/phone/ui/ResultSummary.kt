@@ -38,7 +38,9 @@ internal fun ResultBody(data: ResultPresentation, growth: Boolean = true) {
         data.cardio?.let { record ->
             val context = LocalContext.current
             Column(Modifier.fillMaxWidth().kPanel(KShape.Panel).padding(horizontal = 16.dp)) {
-                MetricGrid(record.settings.metrics(context).map { (label, value) -> value to label })
+                val metrics = record.settings.metrics(context)
+                if (metrics.isNotEmpty()) MetricGrid(metrics.map { (label, value) -> value to label })
+                else Spacer(Modifier.height(16.dp))
                 record.stepText(context)?.let {
                     Text(it, color = ResultBone, fontSize = 18.sp, modifier = Modifier.padding(bottom = 16.dp))
                 }

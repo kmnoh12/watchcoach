@@ -36,7 +36,7 @@ class WorkoutDataTest {
     @Test
     fun `exercise catalog is normalized and category ready`() {
         val ids = WorkoutData.catalog.map { it.id }
-        assertEquals(255, ids.size)
+        assertEquals(256, ids.size)
         for (machine in dev.kyungmin.watchcoach.core.CardioMachine.entries) {
             val cardio = WorkoutData.catalog.single { it.id == machine.exerciseId }
             assertEquals(machine, cardio.cardioMachine)

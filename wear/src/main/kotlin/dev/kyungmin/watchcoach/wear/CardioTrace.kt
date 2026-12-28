@@ -24,6 +24,7 @@ internal class CardioTrace(context: Context, id: String) {
     fun settings(atMs: Long, settings: CardioSettings) = line("c,$atMs,${settings.encode()}")
     fun heart(atMs: Long, bpm: Int) = line("h,$atMs,$bpm")
     fun step(atMs: Long) = line("s,$atMs")
+    fun pressure(atMs: Long, hPa: Float) = line("p,$atMs,$hPa")
     fun flush() { runCatching { writer.flush() } }
     fun close() { runCatching { writer.close() } }
 

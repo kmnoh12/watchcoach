@@ -4997,6 +4997,10 @@
    "text": "%1$s escalones",
    "srcHash": "8b715905"
   },
+  "cardio_floors": {
+   "text": "↑ %1$s · ↓ %2$s pisos",
+   "srcHash": "0a1a3bfa"
+  },
   "onboarding_experience_title": {
    "text": "¿Cuánto tiempo\nllevas entrenando?",
    "srcHash": "6ff87c8d"

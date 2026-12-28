@@ -41,6 +41,7 @@
     <string name="ex_name_cardio_bike">Bici estática</string>
     <string name="ex_name_cardio_incline">Cinta inclinada</string>
     <string name="ex_name_cardio_stairs">Escaladora</string>
+    <string name="ex_name_cardio_stairwell">Subir y bajar escaleras</string>
     <string name="ex_name_cardio_treadmill">Cinta de correr</string>
     <string name="ex_name_chest_dip">Fondos en paralelas</string>
     <string name="ex_name_chest_press">Press pecho máq. (placas)</string>

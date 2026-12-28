@@ -67,6 +67,7 @@ internal data class WorkoutControlState(
 
     private fun countText(ctx: Context, set: PlannedSetSnapshot, completed: Boolean): String =
         if (set.cardioSettings != null) set.cardioSettings!!.metrics(ctx, true).joinToString(" · ") { it.second }
+            .ifEmpty { if (completed) cardioTime((set.durationSeconds ?: 0) * 1000L) else "" }
         else if (set.exerciseKind == ExerciseKind.HOLD) {
             HoldExercise.time(if (completed) set.durationSeconds ?: 0 else set.targetDurationSeconds ?: 30)
         } else if (completed) set.performedReps?.let { ctx.countText(R.plurals.count_reps, it) } ?: ctx.getString(R.string.notif_reps_unentered)
@@ -91,13 +92,13 @@ internal data class WorkoutControlState(
         // Paused before the first rep: still getting ready, not "0/10".
         val repChip = if (workout.paused && !resting && count == 0 && !SetClock.isHold(set)) ctx.getString(R.string.notif_break_prep)
         else if (SetClock.isHold(set)) countText(ctx, set, false) else ctx.countText(R.plurals.notif_title_set_reps, set.targetReps, count, set.targetReps)
-        val setTitle = if (set.cardioSettings != null) "$name · $repChip" else ctx.getString(R.string.notif_title_set, name, number, repChip)
+        val setTitle = if (set.cardioSettings != null) listOf(name, repChip).filter { it.isNotEmpty() }.joinToString(" · ") else ctx.getString(R.string.notif_title_set, name, number, repChip)
         val breakText = breakLabel(ctx)
         val restTitle = previous?.let { ctx.getString(R.string.notif_title_rest_done, name, number, countText(ctx, it, true)) }
             ?: ctx.getString(R.string.notif_title_rest_break, name, number, breakText)
         val restText = current?.let {
             val nextExercise = if (it.exerciseIndex == set.exerciseIndex) "" else DisplayLabels.exerciseName(ctx, it.exerciseId, it.exerciseName.ifBlank { it.exerciseId }) + " "
-            ctx.getString(R.string.notif_next_set, nextExercise, it.setIndex + 1, nextDescription(ctx, it))
+            ctx.getString(R.string.notif_next_set, nextExercise, it.setIndex + 1, nextDescription(ctx, it)).trimEnd()
         } ?: ctx.getString(R.string.notif_rest_end_finishes)
         val workText = when {
             workout.paused -> ctx.getString(R.string.notif_state_paused)

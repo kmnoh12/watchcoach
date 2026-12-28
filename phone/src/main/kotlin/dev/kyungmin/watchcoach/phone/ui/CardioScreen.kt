@@ -36,7 +36,7 @@ internal fun CardioControls(
         val primary = values.primaryLabel()
         // Later speeds are worked out from the one set here, so it has to be the machine's own.
         val setsStart = values.treadmill && !set.completed && (preview || resting || !current)
-        CardioField(stringResource(primary), if (values.treadmill) stringResource(R.string.cardio_speed_value, values.primary) else values.primary,
+        if (values.adjustable) CardioField(stringResource(primary), if (values.treadmill) stringResource(R.string.cardio_speed_value, values.primary) else values.primary,
             canEdit && values != values.adjust(false, -1),
             if (setsStart) stringResource(R.string.cardio_start_speed) to stringResource(R.string.cardio_match_machine) else null,
             editing == SetField.CARDIO_MAIN, if (canEdit) ({ onType(SetField.CARDIO_MAIN) }) else null) { if (canEdit) onAdjust(values.adjust(false, it)) }

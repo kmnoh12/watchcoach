@@ -116,6 +116,7 @@
     <string name="capture_status_received">可查看已接收数据的详细分析</string>
     <string name="cardio_end">结束</string>
     <string name="cardio_flights">%1$s阶</string>
+    <string name="cardio_floors">↑ %1$s层 · ↓ %2$s层</string>
     <string name="cardio_grade">坡度</string>
     <string name="cardio_grade_value">%1$s%%</string>
     <string name="cardio_home">有氧</string>

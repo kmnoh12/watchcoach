@@ -116,6 +116,7 @@
     <string name="capture_status_received">Detailanalyse verfügbar</string>
     <string name="cardio_end">Beenden</string>
     <string name="cardio_flights">%1$s Stufen</string>
+    <string name="cardio_floors">↑ %1$s · ↓ %2$s Etagen</string>
     <string name="cardio_grade">Steigung</string>
     <string name="cardio_grade_value">%1$s %%</string>
     <string name="cardio_home">Cardio</string>

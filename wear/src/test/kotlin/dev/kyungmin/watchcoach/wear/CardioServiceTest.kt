@@ -95,6 +95,29 @@ class CardioServiceTest {
         }
     }
 
+    @Test fun realStairsMeasureTheHeightWithTheBarometer() {
+        val app = RuntimeEnvironment.getApplication()
+        val barometer = ShadowSensor.newInstance(Sensor.TYPE_PRESSURE)
+        Shadows.shadowOf(app.getSystemService(SensorManager::class.java)).addSensor(barometer)
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofSeconds(120))
+        val stairs = CardioSettings(CardioMachine.STAIRWELL)
+        val values: Intent.() -> Unit = { putExtra("exerciseId", stairs.machine.exerciseId); putExtra("cardioSettings", stairs.encode()) }
+        send("START", values)
+        val base = SystemClock.elapsedRealtime() + 100
+        // 60 s up at 0.3 m/s: about 0.12 hPa for each metre
+        for (second in 0..70) {
+            val event = SensorEvent::class.java.getDeclaredConstructor(Int::class.javaPrimitiveType).apply { isAccessible = true }.newInstance(1)
+            event.sensor = barometer; event.timestamp = (base + second * 1000L) * 1_000_000L
+            event.values[0] = 1000f - 0.12f * 0.3f * minOf(second, 60)
+            controller.get().onSensorChanged(event)
+        }
+        send("COMPLETE") { putExtra("exerciseId", ""); putExtra("setId", ""); putExtra("attemptId", ""); putExtra("doneAttempts", arrayOf(attempt)) }
+        val record = queued().single().record
+        assertEquals(18.0, record.climbedM!!.toDouble(), 2.0)
+        assertEquals(0, record.descendedM)
+        assertTrue(java.io.File(app.filesDir, "cardio-trace/$attempt.csv").let { !it.exists() || it.readText().contains("p,") })
+    }
+
     @Test fun stepCounterUsesPreStartCachedBaselineAndSkipsPausedSteps() {
         val app = RuntimeEnvironment.getApplication()
         Shadows.shadowOf(app).grantPermissions(Manifest.permission.ACTIVITY_RECOGNITION)

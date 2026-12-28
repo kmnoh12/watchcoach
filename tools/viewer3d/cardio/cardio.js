@@ -1,4 +1,4 @@
-// The four cardio exercises inside the exercise viewer: the same body, watch, lights, backdrop and camera as
+// The cardio exercises inside the exercise viewer: the same body, watch, lights, backdrop and camera as
 // every other exercise. Poses are computed live because speed and incline are free values.
 import * as THREE from "three";
 import { GLTFLoader } from './loaders/GLTFLoader.js';
@@ -14,6 +14,7 @@ export const CARDIO_MUSCLES = {
   treadmill: { "대퇴사두": 1, "둔근": 0.9, "햄스트링": 0.9, "종아리": 0.9 },
   incline: { "둔근": 1, "햄스트링": 0.9, "종아리": 0.9, "대퇴사두": 0.6 },
   stairs: { "둔근": 1, "대퇴사두": 1, "종아리": 0.6, "햄스트링": 0.5 },
+  stairwell: { "둔근": 1, "대퇴사두": 1, "종아리": 0.6, "햄스트링": 0.5 },
   bike: { "대퇴사두": 1, "둔근": 0.6, "햄스트링": 0.5, "종아리": 0.5 },
 };
 
@@ -63,7 +64,7 @@ export async function createCardio(kind, figure, bindHeads, watch, first, second
   const walker = rig(hero, bind, person);
   const home = bones.pelvis.position.clone();
   const ROOT = { treadmill: 'P_treadmill', incline: 'P_treadmill', stairs: 'Rotating stair climber', bike: 'Upright exercise cycle' };
-  const equipment = gym.scene.getObjectByProperty('name', THREE.PropertyBinding.sanitizeNodeName(ROOT[kind]));
+  const equipment = kind === 'stairwell' ? new THREE.Group() : gym.scene.getObjectByProperty('name', THREE.PropertyBinding.sanitizeNodeName(ROOT[kind]));
   equipment.position.set(0, 0, 0); equipment.quaternion.identity(); group.add(equipment);
   equipment.traverse(n => { if (n.isMesh) n.frustumCulled = false; });
   group.updateMatrixWorld(true);
@@ -205,6 +206,69 @@ export async function createCardio(kind, figure, bindHeads, watch, first, second
     }
     return cycle;
   }
+  // Real stairs without an end: a flight up, a landing, a flight down, a landing. The person stays in the middle of the
+  // picture and the stairs pass by; `second` = 1 goes up only (the list picture, which loops after two steps).
+  function stairwellScene() {
+    const rise = .18, run = .28, FLIGHT = 8, LANDING = 2, PERIOD = 2 * (FLIGHT + LANDING), STANCE = .6;
+    const height = n => {
+      if (second === 1) return n;
+      const m = ((n % PERIOD) + PERIOD) % PERIOD;
+      return m <= FLIGHT ? m : m <= FLIGHT + LANDING ? FLIGHT : Math.max(0, 2 * FLIGHT + LANDING - m);
+    };
+    const between = x => { const n = Math.floor(x); return height(n) + (height(n + 1) - height(n)) * (x - n); };
+    // the line the body follows: the steps averaged over a stride, so flights and landings run into each other
+    const line = x => { let sum = 0; for (let k = -4; k <= 4; k++) sum += between(x + k * .4); return sum / 9; };
+    const stone = new THREE.MeshLambertMaterial({ color: 0x8d9298, flatShading: true });
+    const edge = new THREE.MeshLambertMaterial({ color: 0xc3c8cd, flatShading: true });
+    const steps = Array.from({ length: 26 }, () => {
+      const step = new THREE.Group(), block = new THREE.Mesh(new THREE.BoxGeometry(1.1, rise * 2, run * 1.01), stone);
+      const nose = new THREE.Mesh(new THREE.BoxGeometry(1.1, .022, .035), edge);
+      block.position.y = -rise; block.frustumCulled = nose.frustumCulled = false;
+      step.add(block, nose); equipment.add(step);
+      return { step, nose };
+    });
+    const leg = at('thigh_l').distanceTo(at('calf_l')) + at('calf_l').distanceTo(at('foot_l'));
+    const smooth = t => t * t * (3 - 2 * t), mix = (a, b, t) => a + (b - a) * t;
+    return cycles => {
+      const x = cycles * 2 + 2, ground = line(x), slope = line(x + .5) - line(x - .5);
+      const up = Math.max(0, slope), down = Math.max(0, -slope);
+      const spot = (n, h = height(n)) => V(0, (h - ground) * rise, (n - x) * run);
+      steps.forEach(({ step, nose }, i) => {
+        const n = Math.floor(x) - 11 + i, before = height(n - 1) < height(n), after = height(n + 1) < height(n);
+        step.position.copy(spot(n));
+        nose.visible = before || after; nose.position.set(0, -.009, (before ? -1 : 1) * (run / 2 - .015));
+      });
+      const feet = {};
+      for (const [s, offset, first] of [['l', 0, 3], ['r', .5, 2]]) {
+        const v = cycles + offset, u = v - Math.floor(v), n = first + 2 * Math.floor(v);
+        let sole = spot(n), pitch = 0;
+        // going down the front of the foot meets the step first and the heel follows
+        if (u < STANCE) pitch = down * .4 * Math.max(0, 1 - u / .12) + .25 * smooth(Math.max(0, (u - .45) / (STANCE - .45)));
+        else {
+          const t = (u - STANCE) / (1 - STANCE);
+          sole = sole.lerp(spot(n + 2), smooth(t));
+          sole.y += (.17 - .03 * down) * Math.sin(Math.PI * t);
+          pitch = mix(.25, down * .4, t) + .2 * Math.sin(Math.PI * t);
+        }
+        const t = Math.max(0, (u - STANCE) / (1 - STANCE));
+        // what the hip has to reach: the step being left, then the one coming
+        const held = u < STANCE ? { sole, pitch } : t < .5 ? { sole: spot(n), pitch: .25 } : { sole: spot(n + 2), pitch: down * .4 };
+        feet[s] = { sole, pitch, held, slack: Math.min(t, 1 - t) ** 2 * 1.4 };
+      }
+      const wave = Math.cos(cycles * TAU * 2), shift = Math.sin(cycles * TAU);
+      const forward = .085 * down;
+      const limits = [.93 - .05 * down + .014 * wave];
+      // never higher than a leg on a step reaches; the hip starts down before the next foot lands
+      for (const s of ['l', 'r']) {
+        const { sole, pitch } = feet[s].held, ankle = sole.y + .028 + .13 * Math.sin(pitch + .45), back = sole.z - .11 - forward;
+        limits.push(ankle + Math.sqrt(Math.max(.1, (leg * .985) ** 2 - back * back)) + feet[s].slack);
+      }
+      const hip = -.02 * Math.log(limits.reduce((sum, limit) => sum + Math.exp(-limit / .02), 0)); // the lowest, without a corner
+      body(V(.02 * shift, hip, forward), .06 + .2 * up - .02 * down, .06 - .3 * down);
+      for (const [s, sign] of [['l', 1], ['r', -1]]) step(s, feet[s].sole.clone().add(V(sign * .11, 0, 0)), feet[s].pitch);
+      for (const [s, sign] of [['l', 1], ['r', -1]]) swing(s, sign, -Math.cos(cycles * TAU) * sign * (1 - .35 * down));
+    };
+  }
   function stairScene() {
     // --- stair climber: seven treads on a closed chain (same path as the reel machine)
     const track = [[.52, .267], [.245, .463], [-.03, .659], [-.305, .855], [-.57, 1.045], [-.53, .76], [.29, .18]];
@@ -251,7 +315,7 @@ export async function createCardio(kind, figure, bindHeads, watch, first, second
   }
 
   const treadmill = kind === 'treadmill' || kind === 'incline';
-  const run = treadmill ? treadmillScene() : kind === 'bike' ? bikeScene() : stairScene();
+  const run = treadmill ? treadmillScene() : kind === 'bike' ? bikeScene() : kind === 'stairwell' ? stairwellScene() : stairScene();
   const rate = () => kind === 'bike' ? (60 + first * 2) / 60 : (20 + first * 7) / 120; // turns or step pairs per second
   let phase = 0, state = { speed: first, grade: second, phase: 0, distance: 0 };
   function update(dt) {
@@ -263,16 +327,17 @@ export async function createCardio(kind, figure, bindHeads, watch, first, second
   update(0);
   // corners to frame: the machine and a standing person on it, wherever the incline puts them
   const corners = () => {
-    const box = new THREE.Box3().setFromObject(equipment), top = new THREE.Box3();
+    // endless stairs would push the person into the distance: frame the person alone, with a few steps around
+    const box = kind === 'stairwell' ? new THREE.Box3() : new THREE.Box3().setFromObject(equipment), top = new THREE.Box3();
     for (const n of ['head', 'foot_l', 'foot_r', 'hand_l', 'hand_r']) top.expandByPoint(bones[n].getWorldPosition(V(0, 0, 0)));
-    box.union(top.expandByScalar(.16));
+    box.union(top.expandByScalar(kind === 'stairwell' ? .3 : .16));
     return [0, 1, 2, 3, 4, 5, 6, 7].map(i => V(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z));
   };
   const human = { base: { tris: figure.tris, points: figure.points } };
   return {
     group, update, corners, model: { name: `cardio_${kind}`, group, humanMesh: mesh, human },
     // view direction in the viewer's Z-up world: the person faces -y
-    direction: treadmill ? [-1, -0.45, 0.22] : [0.95, -0.6, 0.3],
+    direction: treadmill ? [-1, -0.45, 0.22] : kind === 'stairwell' ? [0.95, 0.3, 0.32] : [0.95, -0.6, 0.3],
     set(a, b) { first = a; second = b; },
   };
 }

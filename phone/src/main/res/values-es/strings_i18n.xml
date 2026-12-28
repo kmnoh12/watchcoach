@@ -116,6 +116,7 @@
     <string name="capture_status_received">Análisis detallado disponible</string>
     <string name="cardio_end">Terminar</string>
     <string name="cardio_flights">%1$s escalones</string>
+    <string name="cardio_floors">↑ %1$s · ↓ %2$s pisos</string>
     <string name="cardio_grade">Pendiente</string>
     <string name="cardio_grade_value">%1$s%%</string>
     <string name="cardio_home">Cardio</string>

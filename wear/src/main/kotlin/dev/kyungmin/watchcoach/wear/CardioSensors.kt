@@ -10,6 +10,7 @@ import android.os.SystemClock
 import dev.kyungmin.watchcoach.core.CardioMachine
 import dev.kyungmin.watchcoach.core.CardioMeasurement
 import dev.kyungmin.watchcoach.core.CardioSettings
+import dev.kyungmin.watchcoach.core.ClimbMeter
 
 /** Step and development trace inputs for the current timed exercise. Heart rate stays with the workout owner. */
 internal class CardioSensors(private val owner: WearWorkoutService, private val sensors: SensorManager) {
@@ -20,6 +21,7 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
     private var trace: CardioTrace? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var checkpointAt = 0L
+    private var climb = ClimbMeter()
 
     fun restore(encoded: String) {
         session = CardioSession.decode(encoded).copy(runningSince = null)
@@ -56,6 +58,9 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
             if (counter && !BuildConfig.STORE_BUILD)
                 register(preferred(Sensor.TYPE_STEP_DETECTOR), SensorManager.SENSOR_DELAY_NORMAL)
         }
+        climb = ClimbMeter() // height changed during a pause is not part of it
+        if (settings.machine == CardioMachine.STAIRWELL && register(preferred(Sensor.TYPE_PRESSURE), SensorManager.SENSOR_DELAY_NORMAL))
+            session = session?.climb(0.0)
         if (!BuildConfig.STORE_BUILD) {
             trace = CardioTrace(owner, attemptId).also { it.settings(elapsedMs, settings) }
             register(sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER), 40_000)
@@ -113,6 +118,10 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
         when (event.sensor.type) {
             Sensor.TYPE_ACCELEROMETER -> trace?.motion(current.elapsed(at), event.values)
             Sensor.TYPE_GYROSCOPE -> trace?.rotation(current.elapsed(at), event.values)
+            Sensor.TYPE_PRESSURE -> event.values.firstOrNull()?.let {
+                trace?.pressure(current.elapsed(at), it)
+                session = current.climb(climb.feed(at, it))
+            }
             Sensor.TYPE_STEP_DETECTOR -> {
                 trace?.step(current.elapsed(at))
                 if (registered.none { it.type == Sensor.TYPE_STEP_COUNTER }) session = current.sample(true, null)

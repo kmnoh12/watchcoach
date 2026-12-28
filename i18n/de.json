@@ -4997,6 +4997,10 @@
    "text": "%1$s Stufen",
    "srcHash": "8b715905"
   },
+  "cardio_floors": {
+   "text": "↑ %1$s · ↓ %2$s Etagen",
+   "srcHash": "0a1a3bfa"
+  },
   "onboarding_experience_title": {
    "text": "Wie lange\ntrainierst du schon?",
    "srcHash": "6ff87c8d"

@@ -4,6 +4,49 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class CardioTest {
+    private fun pressure(altitude: Double) = (1013.25 * Math.pow(1 - altitude / 44_330.0, 5.255)).toFloat()
+
+    /** Feeds height over time in [legs] of (seconds, metres per second); returns metres up and down. */
+    private fun walk(vararg legs: Pair<Int, Double>): Pair<Double, Double> {
+        val meter = ClimbMeter()
+        var altitude = 50.0; var at = 0L; var up = 0.0; var down = 0.0
+        for ((seconds, speed) in legs) repeat(seconds * 5) {
+            altitude += speed / 5; at += 200
+            val noise = if (it % 2 == 0) 0.3 else -0.3
+            val moved = meter.feed(at, pressure(altitude + noise))
+            if (moved > 0) up += moved else down -= moved
+        }
+        return up to down
+    }
+
+    @Test fun realStairsCountMetresUpAndDownButNotALift() {
+        val (up, down) = walk(20 to 0.0, 100 to 0.3, 20 to 0.0, 75 to -0.4, 20 to 0.0)
+        assertEquals(30.0, up, 1.5)
+        assertEquals(30.0, down, 1.5)
+        assertEquals(0.0 to 0.0, walk(600 to 0.0))
+        val lift = walk(20 to 0.0, 20 to 1.5, 20 to 0.0)
+        assertEquals(true, lift.first < 3.0 && lift.second == 0.0)
+    }
+
+    @Test fun stepsLimitTheHeightTheyCanExplain() {
+        assertEquals(17.0 to 17.0, ClimbMeter.checked(17.0, 17.0, 200))
+        val (up, down) = ClimbMeter.checked(30.0, 10.0, 50)
+        assertEquals(17.0, up + down, 0.001)
+        assertEquals(3.0, up / down, 0.001)
+        assertEquals(30.0 to 10.0, ClimbMeter.checked(30.0, 10.0, null))
+    }
+
+    @Test fun realStairsHaveNothingToSetAndKeepTheirHeight() {
+        val stairs = CardioSettings(CardioMachine.STAIRWELL)
+        assertEquals(stairs, stairs.adjust(false, 1)); assertEquals(stairs, stairs.typed(false, "9"))
+        val id = java.util.UUID.randomUUID().toString()
+        val row = CardioRecord(id, 1000, 600_000, stairs, 700, 80, 130, 60, 57)
+        assertEquals(row, CardioRecord.decode(row.encode()))
+        val up = stairs.calories(600_000, 70.0, 600, null, 100.0, 0.0)
+        val down = stairs.calories(600_000, 70.0, 600, null, 0.0, 100.0)
+        assertEquals(true, up > down)
+    }
+
     @Test fun typedValuesStayWithinWhatTheMachineCanDo() {
         val treadmill = CardioSettings(CardioMachine.TREADMILL)
         assertEquals(55, treadmill.typed(false, "5.5").speedTenths)

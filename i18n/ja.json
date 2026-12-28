@@ -4952,6 +4952,10 @@
    "text": "%1$s段",
    "srcHash": "8b715905"
   },
+  "cardio_floors": {
+   "text": "↑ %1$s階 · ↓ %2$s階",
+   "srcHash": "0a1a3bfa"
+  },
   "onboarding_experience_title": {
    "text": "トレーニング歴は\nどれくらいですか？",
    "srcHash": "6ff87c8d"

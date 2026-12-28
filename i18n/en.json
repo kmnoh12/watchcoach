@@ -4997,6 +4997,10 @@
    "text": "%1$s stairs",
    "srcHash": "8b715905"
   },
+  "cardio_floors": {
+   "text": "↑ %1$s · ↓ %2$s floors",
+   "srcHash": "0a1a3bfa"
+  },
   "onboarding_experience_title": {
    "text": "How long have you\nbeen lifting?",
    "srcHash": "6ff87c8d"

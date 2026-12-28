@@ -971,7 +971,7 @@ class MainActivity : Activity() {
         /** This set's (on a rest: the next set's) weight and reps or hold time; no weight for body weight. */
         fun setValues() = cardioSettings?.let { settings ->
             val (first, second) = labels(settings)
-            listOfNotNull(first, second).joinToString(" · ")
+            listOfNotNull(first.ifEmpty { null }, second).joinToString(" · ")
         } ?: (weightKg?.takeIf { it > 0 }?.let { "${watchWeightText(it, weightUnit)}${weightUnit.label} × " } ?: "") +
             if (holdExercise) dev.kyungmin.watchcoach.core.HoldExercise.time(holdTargetSeconds)
             else countText(R.plurals.count_reps, targetReps)
@@ -1181,7 +1181,7 @@ class MainActivity : Activity() {
         shadowText.text = countText(R.plurals.watch_calib_compare, shadowCount); recordShadowFrameCommit()
 
         // Pages: the editor above and the heart-rate page below, while measuring and during a rest that is not paused.
-        val editable = active && (!holdExercise || cardioSettings != null && running && paired) && !paused && !sessionId.startsWith("calibration-") && setId.isNotBlank() && attemptId.isNotBlank() && runtimePhase != "CAPTURE_RECOVERY_REQUIRED"
+        val editable = active && (!holdExercise || cardioSettings?.adjustable == true && running && paired) && !paused && !sessionId.startsWith("calibration-") && setId.isNotBlank() && attemptId.isNotBlank() && runtimePhase != "CAPTURE_RECOVERY_REQUIRED"
         pager.topEnabled = editable
         pager.bottomEnabled = active && !paused && !sessionId.startsWith("calibration-")
         face.chevronUp.visibility = if (pager.topEnabled) View.VISIBLE else View.GONE

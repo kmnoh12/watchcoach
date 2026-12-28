@@ -6906,6 +6906,12 @@
       "context": "Cardio flights",
       "maxChars": 30
     },
+    "cardio_floors": {
+      "text": "↑ %1$s층 · ↓ %2$s층",
+      "scope": "common",
+      "context": "Floors gone up and down on real stairs",
+      "maxChars": 30
+    },
     "onboarding_experience_title": {
       "text": "운동을 얼마나\n해보셨어요?",
       "scope": "phone",

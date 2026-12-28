@@ -828,6 +828,7 @@ object WorkoutData {
         ExerciseDefinition("cardio_treadmill", "러닝머신", "", "유산소", "머신", pattern = "cardio", kind = dev.kyungmin.watchcoach.core.ExerciseKind.TREADMILL),
         ExerciseDefinition("cardio_incline", "인클라인 러닝머신", "", "유산소", "머신", pattern = "cardio", kind = dev.kyungmin.watchcoach.core.ExerciseKind.INCLINE_TREADMILL),
         ExerciseDefinition("cardio_stairs", "천국의 계단", "", "유산소", "머신", pattern = "cardio", kind = dev.kyungmin.watchcoach.core.ExerciseKind.STAIRS),
+        ExerciseDefinition("cardio_stairwell", "계단 오르내리기", "", "유산소", "맨몸", pattern = "cardio", kind = dev.kyungmin.watchcoach.core.ExerciseKind.STAIRWELL),
         ExerciseDefinition("cardio_bike", "실내 자전거", "", "유산소", "머신", pattern = "cardio", kind = dev.kyungmin.watchcoach.core.ExerciseKind.BIKE),
     )
 

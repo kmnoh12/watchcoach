@@ -105,7 +105,7 @@ class WearScreenSurveyTest(private val variant: String, private val dp: Int, pri
         shot(root, "watch_home")
         WatchWorkoutOutbox(app).receivePhoneHello(listOf("1", "phone", "0", "WORKOUT_CONTROL_V1"))
         val pager = views(root).filterIsInstance<WatchPager>().single()
-        val names = dev.kyungmin.watchcoach.core.CardioMachine.entries.zip(listOf("러닝머신", "인클라인 러닝머신", "천국의 계단", "실내 자전거")).toMap()
+        val names = dev.kyungmin.watchcoach.core.CardioMachine.entries.zip(listOf("러닝머신", "인클라인 러닝머신", "천국의 계단", "실내 자전거", "계단 오르내리기")).toMap()
         for (machine in dev.kyungmin.watchcoach.core.CardioMachine.entries) {
             val settings = dev.kyungmin.watchcoach.core.CardioSettings(machine, speedTenths = 45,
                 gradeHalves = 30, watts = if (machine.name == "BIKE") 120 else 0)

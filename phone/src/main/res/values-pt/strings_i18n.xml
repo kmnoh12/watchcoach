@@ -116,6 +116,7 @@
     <string name="capture_status_received">Análise detalhada disponível</string>
     <string name="cardio_end">Encerrar</string>
     <string name="cardio_flights">%1$s degraus</string>
+    <string name="cardio_floors">↑ %1$s · ↓ %2$s andares</string>
     <string name="cardio_grade">Inclinação</string>
     <string name="cardio_grade_value">%1$s%%</string>
     <string name="cardio_home">Cardio</string>
