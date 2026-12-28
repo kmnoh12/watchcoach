@@ -387,7 +387,6 @@ internal class WorkoutSheetCoordinator(
             SheetOptions(
                 DisplayLabels.exerciseName(context, exercise),
                 listOfNotNull(
-                    SheetItem(KIcon.Play, context.getString(R.string.exercise_animation)) { dismiss(); host.showExerciseInfo(exercise, onReturn) },
                     SheetItem(KIcon.Info, context.getString(R.string.exercise_info), featured = true) { dismiss(); host.showExerciseInfo(exercise, onReturn) },
                     SheetItem(KIcon.Trash, context.getString(R.string.action_delete_exercise), destructive = true) {
                         dismiss()
