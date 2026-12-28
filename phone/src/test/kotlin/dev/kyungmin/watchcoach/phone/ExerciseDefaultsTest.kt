@@ -195,7 +195,7 @@ class ExerciseDefaultsTest {
             val definition = target.copy(pattern = pattern)
             val fallback = ExerciseDefaults.newExercise(definition, WorkoutProfile(gender = "MALE"), listOf(similar))
             assertEquals(listOf(15, 12, 10, 8), fallback.sets.map { it.targetReps })
-            assertEquals(listOf(4.0, 6.0, 7.0, 8.0), fallback.sets.map { it.weightKg })
+            assertEquals(listOf(4.0, 6.0, 6.0, 8.0), fallback.sets.map { it.weightKg })
             assertEquals(SetType.WARMUP, fallback.sets.first().setType)
         }
         val unusable = exact.copy(sets = listOf(LoggedSet(10.0, 0, repsEntered = false)))
@@ -212,7 +212,7 @@ class ExerciseDefaultsTest {
         assertEquals(16.0, borrowed.weightKg!!, 0.0)
         assertEquals(12, borrowed.targetReps)
         val fallback = ExerciseDefaults.newExercise(target, history = listOf(wrongEquipment, similar, unusableOwn))
-        assertEquals(listOf(2.0, 3.0, 3.0, 4.0), fallback.sets.map { it.weightKg })
+        assertEquals(listOf(2.0, 2.0, 4.0, 4.0), fallback.sets.map { it.weightKg })
         assertEquals(listOf(15, 12, 10, 8), fallback.sets.map { it.targetReps })
     }
 
@@ -271,7 +271,7 @@ class ExerciseDefaultsTest {
             // Nothing loads below the 20 kg bar.
             exercise("chest_press", "바벨") to listOf(20.0, 20.0, 20.0, 20.0),
             exercise("leg_press", "머신") to listOf(30.0, 40.0, 50.0, 60.0),
-            exercise("chest_press", "덤벨") to listOf(4.0, 6.0, 7.0, 8.0))
+            exercise("chest_press", "덤벨") to listOf(4.0, 6.0, 6.0, 8.0))
         for ((target, weights) in cases) {
             val item = ExerciseDefaults.newExercise(target, WorkoutProfile(gender = "MALE"))
             assertEquals(weights, item.sets.map { it.weightKg })
@@ -279,7 +279,18 @@ class ExerciseDefaultsTest {
             assertEquals(listOf(SetType.WARMUP, SetType.NORMAL, SetType.NORMAL, SetType.NORMAL), item.sets.map { it.setType })
         }
         val female = ExerciseDefaults.newExercise(exercise("chest_press", "덤벨"), WorkoutProfile(gender = "FEMALE"))
-        assertEquals(listOf(3.0, 4.0, 5.0, 6.0), female.sets.map { it.weightKg })
+        assertEquals(listOf(4.0, 4.0, 6.0, 6.0), female.sets.map { it.weightKg })
+    }
+
+    @Test fun firstDumbbellSuggestionsUseTwoKiloStepsIncludingWarmups() {
+        for (e in WorkoutData.catalog.filter { it.equipment == "덤벨" && it.kind == dev.kyungmin.watchcoach.core.ExerciseKind.RESISTANCE }) {
+            for (gender in listOf("MALE", "FEMALE", "")) {
+                val profile = WorkoutProfile(gender = gender)
+                val weights = ExerciseDefaults.newExercise(e, profile).sets.map { it.weightKg!! } +
+                    ExerciseDefaults.warmupWeight(e, ExerciseDefaults.startingWeight(e, profile))!!
+                assertTrue("${e.id} $gender $weights", weights.all { it >= 2.0 && it % 2.0 == 0.0 })
+            }
+        }
     }
 
     @Test fun cableLateralClampKeepsLowerOrBlankWeightsAndOwnHistoryStillWins() {

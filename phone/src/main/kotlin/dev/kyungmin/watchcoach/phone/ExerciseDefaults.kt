@@ -125,7 +125,7 @@ internal object ExerciseDefaults {
             else -> listOf(1.0, 1.5, 2.25, 3.0) // 75 kg man, bench: 20, 30, 45, 60
         }[level.ordinal]
         val kg = base * gender * age * angle * experience * bodyFactor(profile)
-        return roundGeneratedWeight(kg, exercise, dumbbellStep = true)
+        return roundGeneratedWeight(kg, exercise)
     }
 
     /**
@@ -155,7 +155,7 @@ internal object ExerciseDefaults {
         if (exercise.pattern in setOf("curl", "triceps_extension", "rotation", "forearm")) 10.0 else 20.0
 
     /** Rounds to a weight that is easy to load: barbells in 10 kg steps (arm work 5 kg) and never below the bar. */
-    private fun roundGeneratedWeight(weightKg: Double, exercise: ExerciseDefinition, dumbbellStep: Boolean = false): Double =
+    private fun roundGeneratedWeight(weightKg: Double, exercise: ExerciseDefinition, dumbbellStep: Boolean = true): Double =
         generatedWeight(kilogramStep(weightKg, exercise, dumbbellStep))
 
     private fun generatedWeight(rounded: Double): Double {
