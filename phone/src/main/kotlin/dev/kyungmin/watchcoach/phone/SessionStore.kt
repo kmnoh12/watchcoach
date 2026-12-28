@@ -135,6 +135,7 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
                     val edited = done ?: (if (command.which == "PREVIOUS") previous else target)
                         ?: return@runCatching rejected(WatchWorkoutControlStatus.REJECTED)
                     // Every tap on + or − is its own message; one that was lost arrives again after the later ones.
+                    if (edited.cardioSettings != null) return@runCatching rejected(WatchWorkoutControlStatus.REJECTED)
                     val order = editOrder(current.sessionId)
                     fun newer(field: String) = command.seq == 0L || command.seq > order.optLong("${edited.setId}:${edited.attemptId}:$field")
                     val reps = command.reps.takeIf { it >= 0 && done == null && newer("reps") }
@@ -154,7 +155,7 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
                             unilateral = if (set.completed && reps != null) set.unilateral?.withWatchReps(reps, SetRepSource.MANUAL) else set.unilateral)
                     }
                     current.copy(plannedSets = sets, performedReps = if (!edited.completed || reps == null) current.performedReps else
-                        sets.filter { it.completed }.groupBy { it.exerciseId }
+                        sets.filter { it.completed && it.cardioSettings == null }.groupBy { it.exerciseId }
                             .mapValues { (_, values) -> values.sumOf { it.performedReps ?: 0 } })
                 }
                 WatchWorkoutAction.REST_ADJUST, WatchWorkoutAction.REST_PAUSE, WatchWorkoutAction.REST_RESUME -> {
@@ -333,6 +334,7 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
             }
             if (current == null || current.sessionId != command.sessionId) return@runCatching answer(ManualSetStatus.NO_SESSION)
             if (set == null) return@runCatching answer(ManualSetStatus.STALE)
+            if (set.cardioSettings != null && (set.completed || current.paused || command.operation != ManualSetOperation.COMPLETE)) return@runCatching answer(ManualSetStatus.REJECTED)
             val revision = manualRevision(set)
             if (command.expectedRevision != revision) return@runCatching answer(ManualSetStatus.CONFLICT)
             val next: WorkoutSnapshot
@@ -433,7 +435,7 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
         val done = set.copy(completed = true, performedReps = event.reps, repSource = SetRepSource.WATCH,
             completedActiveMs = WorkoutElapsed.activeMsAt(current, countedAtMs ?: leftAt))
         val sets = current.plannedSets.map { if (it === set) done else it }
-        val filled = current.copy(plannedSets = sets, performedReps = sets.filter { it.completed }.groupBy { it.exerciseId }
+        val filled = current.copy(plannedSets = sets, performedReps = sets.filter { it.completed && it.cardioSettings == null }.groupBy { it.exerciseId }
             .mapValues { (_, values) -> values.sumOf { it.performedReps ?: 0 } })
         check(commit(filled, completionId)) { "Failed to add the count of the set left behind" }
         return SetCompletionResult.Duplicate(requireNotNull(read()))
@@ -543,13 +545,14 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
             else WorkoutLiveCount(context).completionOffset(current, set, entry.reps!!)?.takeUnless { it == 0 }
         val reps = typedArm ?: entry.reps?.let { (it + (correction ?: 0)).coerceIn(0, 9_999) }
         val source = if (typedArm != null || correction != null) SetRepSource.MANUAL else entry.source
-        val done = set.copy(completed = true, performedReps = reps, repSource = source,
+        val done = set.copy(completed = true, performedReps = reps.takeIf { set.cardioSettings == null },
+            repSource = source.takeIf { set.cardioSettings == null },
             unilateral = entry.unilateral?.let { if (reps == null || source == null || reps == entry.reps) it else it.withWatchReps(reps, source) } ?: set.unilateral,
             durationSeconds = entry.durationSeconds ?: set.durationSeconds, completedDurationMs = entry.completedDurationMs ?: set.completedDurationMs,
             completedActiveMs = if (set.completed) set.completedActiveMs else WorkoutElapsed.activeMsAt(current, entry.atMs))
         val scheduled = !finished && !set.completed && WorkoutSessionReducer.nextPendingSet(current)?.setId == set.setId
         val sets = current.plannedSets.map { if (it === set) done else it }
-        val filled = current.copy(plannedSets = sets, performedReps = sets.filter { it.completed }.groupBy { it.exerciseId }
+        val filled = current.copy(plannedSets = sets, performedReps = sets.filter { it.completed && it.cardioSettings == null }.groupBy { it.exerciseId }
             .mapValues { (_, values) -> values.sumOf { it.performedReps ?: 0 } })
         if (!scheduled) return filled // Another set was chosen here meanwhile: that choice stays.
         return filled.copy(exerciseIndex = set.exerciseIndex,
@@ -562,6 +565,7 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
 
     private fun withAwayEdit(current: WorkoutSnapshot, entry: AwayEntry.Edit, nowMs: Long): WorkoutSnapshot {
         val set = current.plannedSets.singleOrNull { it.setId == entry.setId && (it.attemptId == entry.attemptId || !entry.previous) } ?: return current
+        if (set.cardioSettings != null) return current
         val reps = entry.reps?.takeIf { entry.previous == set.completed && !SetClock.isHold(set) }
         val weightKg = entry.weightKg?.takeUnless { phoneWeightIsNewer(current.sessionId, set, (nowMs - entry.atMs).coerceAtLeast(0), set.completed) }
         val sets = current.plannedSets.map {
@@ -570,7 +574,7 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
                 repSource = if (it.completed && reps != null) SetRepSource.MANUAL else it.repSource,
                 unilateral = if (it.completed && reps != null) it.unilateral?.withWatchReps(reps, SetRepSource.MANUAL) else it.unilateral)
         }
-        return current.copy(plannedSets = sets, performedReps = sets.filter { it.completed }.groupBy { it.exerciseId }
+        return current.copy(plannedSets = sets, performedReps = sets.filter { it.completed && it.cardioSettings == null }.groupBy { it.exerciseId }
             .mapValues { (_, values) -> values.sumOf { it.performedReps ?: 0 } })
     }
 
@@ -770,7 +774,7 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
         val history = ExerciseHistoryStore(context)
         // Preserve the one-time weight migration even when this set needs no timing history.
         val pendingMigration = if (history.isUnified()) null else history.load()
-        val candidate = SetClock.prepare(incoming, old, System.currentTimeMillis(), ManualAutoFinishSetting.isEnabled(context)) {
+        val candidate = SetClock.prepare(incoming.withCardioResults(context), old, System.currentTimeMillis(), ManualAutoFinishSetting.isEnabled(context)) {
             pendingMigration ?: history.load()
         }
         val changed = old?.let { it.restEndAtMs != candidate.restEndAtMs || it.paused != candidate.paused ||
@@ -781,6 +785,7 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
             WorkoutSessionReducer.nextPendingSet(old)?.let { Triple(it.exerciseId, it.setId, it.attemptId) } !=
             WorkoutSessionReducer.nextPendingSet(candidate)?.let { Triple(it.exerciseId, it.setId, it.attemptId) }
         val unilateralChanged = old != null && (old.plannedSets.map { it.unilateral } != candidate.plannedSets.map { it.unilateral } ||
+            old.plannedSets.map { it.cardioSettings } != candidate.plannedSets.map { it.cardioSettings } ||
             old.plannedSets.map { it.setTimerAdjustmentMs to it.setTimerLimitMs } != candidate.plannedSets.map { it.setTimerAdjustmentMs to it.setTimerLimitMs })
         val snapshot = candidate.copy(restRev = (old?.restRev ?: 0) + if (changed || nextSetChanged || unilateralChanged) 1 else 0,
             watchRestSeq = maxOf(old?.watchRestSeq ?: 0, candidate.watchRestSeq))

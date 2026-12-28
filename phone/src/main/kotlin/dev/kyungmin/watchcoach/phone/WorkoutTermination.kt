@@ -133,6 +133,7 @@ internal fun reapplyUnsavedSetEdits(stored: WorkoutSnapshot, base: WorkoutSnapsh
             performedReps = if (typed) e.performedReps else pick { it.performedReps }, repSource = pick { it.repSource }, setType = pick { it.setType },
             restSeconds = pick { it.restSeconds }, restOverrideSeconds = pick { it.restOverrideSeconds },
             gripType = pick { it.gripType }, rpe = pick { it.rpe }, unilateral = if (typed) e.unilateral else pick { it.unilateral },
+            cardioSettings = pick { it.cardioSettings },
             targetDurationSeconds = pick { it.targetDurationSeconds }, durationSeconds = pick { it.durationSeconds },
         )
     }

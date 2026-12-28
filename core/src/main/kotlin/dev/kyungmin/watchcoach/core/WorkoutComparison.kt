@@ -33,10 +33,10 @@ data class WorkoutConditionComparison(val condition: WorkoutCondition, val previ
 
 object WorkoutComparison {
     fun normalGroups(snapshot: WorkoutSnapshot): Map<WorkoutCondition, List<PlannedSetSnapshot>> =
-        snapshot.plannedSets.filter { it.completed && it.setType == "NORMAL" }.groupBy(WorkoutCondition::of)
+        snapshot.plannedSets.filter { it.completed && it.cardioSettings == null && it.setType == "NORMAL" }.groupBy(WorkoutCondition::of)
 
     fun totals(sets: List<PlannedSetSnapshot>): WorkoutSetTotals = WorkoutSetTotals(sets.size,
-        sets.filter { it.exerciseKind != ExerciseKind.HOLD }.let { reps -> reps.takeIf { it.all { set -> set.performedReps != null } }?.sumOf { it.performedReps!!.toLong() } },
+        sets.filterNot(SetClock::isHold).let { reps -> reps.takeIf { it.all { set -> set.performedReps != null } }?.sumOf { it.performedReps!!.toLong() } },
         WorkoutVolume.of(sets).totalKg,
     )
 
@@ -76,7 +76,7 @@ object WorkoutComparison {
     /** Working sets of one exercise variant. The grip changes the movement; stored equipment and family
      *  are catalog labels that differ between a saved routine and today's catalog, so they don't count. */
     fun matching(snapshot: WorkoutSnapshot, exerciseId: String, grip: String): List<PlannedSetSnapshot> =
-        snapshot.plannedSets.filter { it.completed && it.setType == "NORMAL" && it.exerciseId == exerciseId && it.gripType == grip }
+        snapshot.plannedSets.filter { it.completed && it.cardioSettings == null && it.setType == "NORMAL" && it.exerciseId == exerciseId && it.gripType == grip }
 
     /** Resolved per exercise: the source record, then the same routine, then anywhere. */
     fun baseline(current: WorkoutSnapshot, records: List<WorkoutSnapshot>, exerciseId: String, grip: String): ComparisonBaseline? {

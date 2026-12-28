@@ -65,7 +65,11 @@ internal object ActiveWorkoutSnapshotMapper {
                         weightKg = set.weightKg,
                         completed = set.completed,
                         exerciseKind = exercise.exercise.kind,
-                        targetDurationSeconds = if (exercise.exercise.kind == ExerciseKind.HOLD) set.targetDurationSeconds ?: 30 else null,
+                        cardioSettings = set.cardioSettings ?: exercise.exercise.cardioMachine?.let { dev.kyungmin.watchcoach.core.CardioSettings(it) },
+                        cardioRecord = previous?.plannedSets?.firstOrNull {
+                            set.completed && it.setId == set.setId && it.attemptId == set.attemptId
+                        }?.cardioRecord,
+                        targetDurationSeconds = if (exercise.exercise.kind == ExerciseKind.HOLD) set.targetDurationSeconds ?: 30 else set.targetDurationSeconds.takeIf { exercise.exercise.cardioMachine != null },
                         durationSeconds = set.durationSeconds,
                         setType = set.setType.storageValue,
                         exerciseName = exercise.exercise.name,
@@ -122,7 +126,7 @@ internal object ActiveWorkoutSnapshotMapper {
             workout.routine.exercises.forEach { item -> item.sets.forEach { it.identityRequired = true } }
         }
         workout.performedRepsByExercise.clear()
-        workout.routine.exercises.groupBy { it.exercise.id }.forEach { (id, items) ->
+        workout.routine.exercises.filter { it.exercise.cardioMachine == null }.groupBy { it.exercise.id }.forEach { (id, items) ->
             workout.performedRepsByExercise[id] = items.sumOf { item ->
                 item.sets.filter { it.completed }.sumOf { it.performedReps ?: 0 }
             }
@@ -222,6 +226,7 @@ internal object ActiveWorkoutSnapshotMapper {
             if (exercise.exercise.id != savedSet.exerciseId) return@forEach
             if (savedSet.exerciseName.isNotBlank()) exercise.restSeconds = savedSet.exerciseRestSeconds
             exercise.sets.getOrNull(savedSet.setIndex)?.apply {
+                cardioSettings = savedSet.cardioSettings
                 targetDurationSeconds = savedSet.targetDurationSeconds
                 durationSeconds = savedSet.durationSeconds
                 targetReps = savedSet.targetReps

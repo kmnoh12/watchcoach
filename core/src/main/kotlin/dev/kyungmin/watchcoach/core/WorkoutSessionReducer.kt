@@ -102,11 +102,13 @@ object WorkoutSessionReducer {
         val updatedSets = snapshot.plannedSets.map { set ->
             if (set === completedSet) {
                 set.copy(
-                    performedReps = if (SetClock.isHold(set)) 0 else event.reps.takeIf { event.repsKnown },
-                    repSource = if (SetClock.isHold(set)) SetRepSource.MANUAL else event.repSource.takeIf { event.repsKnown },
+                    performedReps = if (set.cardioSettings != null) null else if (SetClock.isHold(set)) 0 else event.reps.takeIf { event.repsKnown },
+                    repSource = if (set.cardioSettings != null) null else if (SetClock.isHold(set)) SetRepSource.MANUAL else event.repSource.takeIf { event.repsKnown },
                     // A check in the same second the set clock started (it started the workout, or cut the countdown
                     // short), or a hold finished before its clock started, records the target rather than 0 / empty.
-                    durationSeconds = if (SetClock.isHold(set)) {
+                    durationSeconds = if (set.cardioSettings != null) {
+                        (SetClock.elapsed(snapshot, set, completionAtMs) / 1000).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+                    } else if (SetClock.isHold(set)) {
                         (if (set.workingStartedAtMs > 0) (SetClock.elapsed(snapshot, set, completionAtMs) / 1000).toInt() else 0)
                             .takeIf { it > 0 } ?: set.durationSeconds ?: set.targetDurationSeconds
                     } else set.durationSeconds,
@@ -121,7 +123,7 @@ object WorkoutSessionReducer {
         }
         val maxSetIndex = matchingSets.maxOf { it.setIndex }
         val updatedReps = snapshot.performedReps.toMutableMap().apply {
-            this[event.exerciseId] = (this[event.exerciseId] ?: 0) + if (SetClock.isHold(completedSet) || !event.repsKnown) 0 else event.reps
+            if (completedSet.cardioSettings == null) this[event.exerciseId] = (this[event.exerciseId] ?: 0) + if (SetClock.isHold(completedSet) || !event.repsKnown) 0 else event.reps
         }
         return SetCompletionResult.Applied(
             snapshot.copy(
@@ -141,6 +143,7 @@ object WorkoutSessionReducer {
     /** Confirmed native analysis replaces a watch estimate, never an explicit manual entry. */
     fun confirmReps(snapshot: WorkoutSnapshot, exerciseId: String, setIndex: Int, reps: Int?, setId: String = "", attemptId: String = ""): WorkoutSnapshot {
         if (reps == null || reps !in 0..9_999) return snapshot
+        if (CardioMachine.fromId(exerciseId) != null) return snapshot
         val set = SetIdentity.resolve(snapshot, exerciseId, setIndex, setId, attemptId)?.takeIf { it.completed || it.unilateral?.holdsRest == true }
             ?: return snapshot
         if (set.repSource == SetRepSource.ESTIMATED || set.repSource == SetRepSource.MANUAL || set.unilateral?.watchRepSource == SetRepSource.MANUAL) return snapshot
@@ -161,7 +164,7 @@ object WorkoutSessionReducer {
             if (it === set) it.copy(performedReps = if (it.completed) reps else null, repSource = if (it.completed) source else null,
                 unilateral = it.unilateral?.withWatchReps(reps, source)) else it
         }
-        return snapshot.copy(plannedSets = updated, performedReps = updated.filter { it.completed }
+        return snapshot.copy(plannedSets = updated, performedReps = updated.filter { it.completed && it.cardioSettings == null }
             .groupBy { it.exerciseId }.mapValues { (_, sets) -> sets.sumOf { it.performedReps ?: 0 } })
     }
 

@@ -2,6 +2,8 @@ package dev.kyungmin.watchcoach.phone
 
 import android.content.Context
 import dev.kyungmin.watchcoach.core.CardioMachine
+import dev.kyungmin.watchcoach.core.WorkoutSnapshot
+import dev.kyungmin.watchcoach.core.calories
 import dev.kyungmin.watchcoach.core.CardioRecord
 import dev.kyungmin.watchcoach.core.CardioSettings
 import java.time.Instant
@@ -98,4 +100,21 @@ internal fun CardioRecord.summary(context: Context, withUnits: Boolean = false):
         stepText(context)?.let(::add)
     }
     return listOf(cardioTime(elapsedMs), fields.joinToString(" · "), measures.joinToString(" · ")).joinToString("\n")
+}
+
+/** A phone completion is durable even when the watch is offline. The attempt UUID also identifies its trace. */
+internal fun WorkoutSnapshot.withCardioResults(context: Context): WorkoutSnapshot {
+    if (plannedSets.none { it.completed && it.cardioSettings != null && it.cardioRecord == null }) return this
+    val weight = UserProfileStore(context).deviceProfile()?.profile?.weightKg
+    return copy(plannedSets = plannedSets.map { set ->
+        val settings = set.cardioSettings
+        if (settings == null || !set.completed || set.cardioRecord != null) return@map set
+        val elapsed = set.completedDurationMs ?: (set.durationSeconds ?: 0) * 1000L
+        val id = runCatching { java.util.UUID.fromString(set.attemptId).toString() }.getOrElse {
+            java.util.UUID.nameUUIDFromBytes("$sessionId:${set.setId}:${set.attemptId}".toByteArray()).toString()
+        }
+        val started = set.workingStartedAtMs.takeIf { it > 0 } ?: startedAtMs
+        set.copy(cardioRecord = CardioRecord(id, started.coerceAtLeast(1), elapsed, settings, null,
+            settings.calories(elapsed, weight, null, null), null))
+    })
 }

@@ -75,7 +75,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
     }
 
     fun finish(active: WorkoutSnapshot, title: String, minutes: Int, usePounds: Boolean = false) = synchronized(lock) {
-        val snapshot = withFinishedArm(active)
+        val snapshot = withFinishedArm(active).withCardioResults(context)
         val key = "session:${snapshot.sessionId}"
         if (snapshot.plannedSets.none { it.completed }) {
             keepUnrecorded(snapshot, title, minutes, usePounds)
@@ -559,7 +559,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         // out of the bounded history window.
         ExerciseHistoryStore(context).addAll(ProgressionPlanStore(context).logs(snapshot, day, analyses).filter(::hasDoneSet))
         val volume = finishedVolume(snapshot)
-        WorkoutLogStore(context).add(WorkoutLog(day, record.getString("title"), record.getInt("minutes"), done.size,
+        WorkoutLogStore(context).add(WorkoutLog(day, record.getString("title"), record.getInt("minutes"), done.count { it.cardioSettings == null },
             volume.knownKg, snapshot.sessionId, volume.totalKg != null))
         record.put("projected", true)
         check(prefs.edit().putString(key, record.toString()).commit()) { "Failed to confirm workout projections" }

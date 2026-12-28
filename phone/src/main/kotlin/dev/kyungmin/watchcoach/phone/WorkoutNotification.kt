@@ -66,7 +66,8 @@ internal data class WorkoutControlState(
     }
 
     private fun countText(ctx: Context, set: PlannedSetSnapshot, completed: Boolean): String =
-        if (set.exerciseKind == ExerciseKind.HOLD) {
+        if (set.cardioSettings != null) set.cardioSettings!!.metrics(ctx, true).joinToString(" · ") { it.second }
+        else if (set.exerciseKind == ExerciseKind.HOLD) {
             HoldExercise.time(if (completed) set.durationSeconds ?: 0 else set.targetDurationSeconds ?: 30)
         } else if (completed) set.performedReps?.let { ctx.countText(R.plurals.count_reps, it) } ?: ctx.getString(R.string.notif_reps_unentered)
         else ctx.countText(R.plurals.count_reps, set.targetReps)
@@ -90,7 +91,7 @@ internal data class WorkoutControlState(
         // Paused before the first rep: still getting ready, not "0/10".
         val repChip = if (workout.paused && !resting && count == 0 && !SetClock.isHold(set)) ctx.getString(R.string.notif_break_prep)
         else if (SetClock.isHold(set)) countText(ctx, set, false) else ctx.countText(R.plurals.notif_title_set_reps, set.targetReps, count, set.targetReps)
-        val setTitle = ctx.getString(R.string.notif_title_set, name, number, repChip)
+        val setTitle = if (set.cardioSettings != null) "$name · $repChip" else ctx.getString(R.string.notif_title_set, name, number, repChip)
         val breakText = breakLabel(ctx)
         val restTitle = previous?.let { ctx.getString(R.string.notif_title_rest_done, name, number, countText(ctx, it, true)) }
             ?: ctx.getString(R.string.notif_title_rest_break, name, number, breakText)
@@ -109,6 +110,7 @@ internal data class WorkoutControlState(
         } else listOfNotNull(weight(ctx, set), workText).joinToString(" · ")
         val actions = when {
             // No finished set whose count could be changed.
+            set.cardioSettings != null && !resting -> listOf(if (workout.paused) WorkoutNotificationAction.RESUME else WorkoutNotificationAction.PAUSE)
             workout.paused && resting && previous == null -> listOf(WorkoutNotificationAction.RESUME)
             workout.paused -> listOf(WorkoutNotificationAction.RESUME, WorkoutNotificationAction.REP_MORE, WorkoutNotificationAction.REP_LESS)
             resting -> listOf(WorkoutNotificationAction.REST_LESS, WorkoutNotificationAction.REST_MORE, WorkoutNotificationAction.START)

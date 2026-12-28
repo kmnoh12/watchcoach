@@ -55,7 +55,8 @@ data class WatchPlan(
                         exerciseRestSeconds = set.exerciseRestSeconds, setId = set.setId, attemptId = set.attemptId, identityRequired = set.identityRequired,
                         unilateral = if (set.completed || set.unilateral == null) null else UnilateralProgress(),
                         completedDurationMs = set.completedDurationMs.takeIf { set.completed },
-                        exerciseKind = set.exerciseKind, targetDurationSeconds = set.targetDurationSeconds, superset = set.superset)
+                        exerciseKind = if (set.cardioSettings != null) ExerciseKind.HOLD else set.exerciseKind,
+                        targetDurationSeconds = set.targetDurationSeconds, superset = set.superset)
                 },
                 performedReps = emptyMap(), phase = WorkoutPhase.WORKING, restEndAtMs = 0, pausedRestRemainingMs = 0, paused = false,
                 startedAtMs = 1, pausedSinceMs = 0, totalPausedMs = 0, lastSequence = 0, lastCompletedSetKey = null, captureStates = emptyMap()),

@@ -168,7 +168,7 @@ internal object WorkoutRecordCoordinator {
             sessionId,
             saved.title,
             saved.minutes,
-            saved.snapshot.plannedSets.count { it.completed },
+            saved.snapshot.plannedSets.count { it.completed && it.cardioSettings == null },
             SetAnalysisStore(context).loadForSession(sessionId).toMutableMap(),
         )
     }
@@ -239,7 +239,7 @@ internal object WorkoutRecordCoordinator {
     fun buildRecordEditDraft(context: Context, evidence: FinishedWorkoutStore.Evidence): RecordEditDraft? {
         val done = evidence.snapshot.plannedSets.filter { it.completed }
         // Timed sets carry extra state, so they stay as recorded.
-        val editable = done.filter { it.exerciseKind != ExerciseKind.HOLD }
+        val editable = done.filterNot(dev.kyungmin.watchcoach.core.SetClock::isHold)
             .sortedWith(compareBy({ it.exerciseIndex }, { it.setIndex }))
         if (editable.isEmpty()) return null
         // The latest workout keeps its per-exercise lb choice; older workouts fall back to the session flag.
