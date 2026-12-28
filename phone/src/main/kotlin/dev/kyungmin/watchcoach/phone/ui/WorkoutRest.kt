@@ -245,7 +245,7 @@ private fun RunningRestControls(rest: RestClock, next: String?, oneRow: Boolean,
 
 /** Icon and label; [accent] is the lead action (outlined on dark, mint on light). Without a [label] only the icon shows, still spoken as [description]. */
 @Composable
-private fun RestAction(label: String?, description: String, icon: KIcon, accent: Boolean, modifier: Modifier, onClick: () -> Unit) {
+internal fun RestAction(label: String?, description: String, icon: KIcon, accent: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val ink = if (accent) KColors.OnChosen else KColors.White
     Row(modifier.heightIn(min = 48.dp).clip(KShape.Control).background(if (accent) KColors.Chosen else KColors.Selected)
         .then(if (accent && KTheme.palette.isDark) Modifier.border(1.dp, KColors.Accent, KShape.Control) else Modifier)

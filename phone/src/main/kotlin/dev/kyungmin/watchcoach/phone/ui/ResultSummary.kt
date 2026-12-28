@@ -1,5 +1,8 @@
 package dev.kyungmin.watchcoach.phone.ui
 
+import dev.kyungmin.watchcoach.phone.metrics
+import dev.kyungmin.watchcoach.phone.stepText
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -32,6 +35,15 @@ import dev.kyungmin.watchcoach.phone.R
 @Composable
 internal fun ResultBody(data: ResultPresentation, growth: Boolean = true) {
     Column(Modifier.fillMaxWidth()) {
+        data.cardio?.let { record ->
+            val context = LocalContext.current
+            Column(Modifier.fillMaxWidth().kPanel(KShape.Panel).padding(horizontal = 16.dp)) {
+                MetricGrid(record.settings.metrics(context).map { (label, value) -> value to label })
+                record.stepText(context)?.let {
+                    Text(it, color = ResultBone, fontSize = 18.sp, modifier = Modifier.padding(bottom = 16.dp))
+                }
+            }
+        }
         if (data.muscleLevels.isNotEmpty()) BodyMapCard(data.muscleLevels)
         if (growth && data.muscleLines.isNotEmpty()) MuscleProgressCard(data)
     }

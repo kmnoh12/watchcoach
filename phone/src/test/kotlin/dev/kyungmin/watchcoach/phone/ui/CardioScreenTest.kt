@@ -9,6 +9,11 @@ import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.kyungmin.watchcoach.core.CardioMachine
 import dev.kyungmin.watchcoach.core.CardioSettings
+import dev.kyungmin.watchcoach.core.CardioPhase
+import dev.kyungmin.watchcoach.core.CardioRecord
+import dev.kyungmin.watchcoach.phone.CardioHistory
+import dev.kyungmin.watchcoach.phone.PhoneCardio
+import org.robolectric.RuntimeEnvironment
 import dev.kyungmin.watchcoach.phone.WorkoutData
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -44,5 +49,49 @@ class CardioScreenTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/cardio_setup.png")
         compose.onNodeWithText("시작").performClick()
         assertEquals(CardioSettings(CardioMachine.INCLINE, speedTenths = 41, gradeHalves = 28), started)
+    }
+
+    @Test fun runningAndFinishedCardioUseTheSameSession() {
+        val context = RuntimeEnvironment.getApplication()
+        val store = PhoneCardio(context)
+        val history = CardioHistory(context)
+        val settings = CardioSettings(CardioMachine.INCLINE)
+        store.start(settings)
+        val start = store.pending().single()
+        store.receive(start.copy(elapsedMs = 1_606_000, phase = CardioPhase.PAUSED, watchSequence = 1))
+        val result = mutableStateOf<CardioRecord?>(null)
+        compose.setContent {
+            val row = result.value
+            if (row == null) {
+                CardioRunning(store, start.id, true, {}, { id, phase ->
+                    store.change(id, phase)
+                    result.value = history.load().single()
+                }, {}, {})
+            } else {
+                DesignedWorkoutResult(
+                    ResultUi("인클라인 러닝머신", "", emptyList(), "", sessionId = row.id),
+                    back = {}, done = {}, onMenu = {}, cardio = row,
+                )
+            }
+        }
+        compose.onNodeWithText("26:46").assertExists()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/cardioui-running.png")
+        compose.onNodeWithText("종료").performClick()
+        compose.onNodeWithText("26:46").assertExists()
+        val edited = CardioRecord(start.id, start.startedMs, 1_606_000, settings, 183, 216, 125)
+        history.receive(edited)
+        result.value = history.load().single()
+        assertEquals(edited, result.value)
+        compose.onNodeWithText("183걸음").assertExists()
+        compose.onNodeWithText("26:46").assertExists()
+        compose.onNodeWithText("4.0 km/h").assertExists()
+        compose.onNodeWithText("15%").assertExists()
+        compose.onNodeWithText("125", substring = true).assertExists()
+        compose.onNodeWithText("216", substring = true).assertExists()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/cardioui-result.png")
+        compose.onNodeWithText("내보내기").performClick()
+        compose.onNodeWithText("요약형").assertExists()
+        compose.onNodeWithText("상세형").performClick()
+        compose.onNodeWithText("공유").assertExists()
     }
 }

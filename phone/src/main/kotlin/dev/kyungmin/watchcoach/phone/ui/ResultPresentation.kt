@@ -314,9 +314,43 @@ internal data class ResultPresentation(val title: String, val date: String, val 
     val records: List<ResultRecord> = emptyList(),
     val sessionDelta: ResultSessionDelta? = null,
     val nextGoals: List<ResultNextGoal> = emptyList(),
-    val volumeUnit: String = "kg") {
+    val volumeUnit: String = "kg",
+    val cardio: CardioRecord? = null,
+) {
     val volumeWithUnit get() = volume + volumeUnit
     val setCount get() = exercises.sumOf { it.sets.size }
+}
+
+internal fun cardioPresentation(context: Context, record: CardioRecord): ResultPresentation {
+    val locale = LocaleFormat.activeLocale(context)
+    val date = Instant.ofEpochMilli(record.startedMs).atZone(ZoneId.systemDefault())
+    return ResultPresentation(
+        title = record.title(context),
+        date = LocaleFormat.formatFullDateTime(date, locale),
+        photoDate = date.format(DateTimeFormatter.ofPattern("MM.dd EEE", locale)).uppercase(locale),
+        shortDate = LocaleFormat.formatShortDateTime(date, locale),
+        minutes = (record.elapsedMs / 60000).toInt(),
+        volume = "", exercises = emptyList(), recordCount = 0,
+        vitals = record.summary(context, withUnits = true),
+        avgHeart = record.averageBpm?.toString() ?: "—",
+        kcal = record.kcal.toString(),
+        cardio = record,
+    )
+}
+
+internal fun ResultPresentation.headline(context: Context): List<Triple<String, String, String>> {
+    val duration = context.getString(R.string.result_duration)
+    val cardio = cardio
+    if (cardio != null) return buildList {
+        add(Triple(cardioTime(cardio.elapsedMs), "", duration))
+        add(Triple(kcal, "kcal", context.getString(R.string.result_calories)))
+        if (cardio.averageBpm != null) add(Triple(avgHeart, "bpm", context.getString(R.string.result_avg_hr)))
+    }
+    return listOf(
+        Triple("$minutes", context.getString(R.string.unit_min_short), duration),
+        Triple(volume, volumeUnit, context.getString(R.string.stats_total_volume)),
+        Triple("$setCount", "", context.getString(R.string.result_sets)),
+    )
 }
 
 /** Presentation only: finished snapshots and the existing comparison/record rules remain authoritative. */

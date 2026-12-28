@@ -47,19 +47,20 @@ internal class PhoneCardio(private val context: Context) {
             revision = run.command.revision + 1, watchSequence = 0)
         val edit = prefs.edit()
         if (phase == CardioPhase.FINISHED) {
-            // A missing receipt may mean a disconnected or older watch. Keep the phone's timed
-            // record until the watch returns the edited result with the same ID.
-            if (run.acknowledgedAt == 0L || now - run.acknowledgedAt >= 10_000) {
-                val weight = UserProfileStore(context).deviceProfile()?.profile?.weightKg
-                val kcal = command.settings.calories(command.elapsedMs, weight, null, null)
-                CardioHistory(context).provisional(CardioRecord(id, command.startedMs, command.elapsedMs,
-                    command.settings, null, kcal, null))
-            }
+            saveProvisional(command)
             edit.remove("active").putString("finish:$id", command.encode())
         } else {
             edit.putString("active", PhoneCardioRun(command, now).encode())
         }
         check(edit.commit())
+    }
+
+    // Show the timed result immediately. The watch's edited row replaces it by ID.
+    private fun saveProvisional(command: CardioCommand) {
+        val weight = UserProfileStore(context).deviceProfile()?.profile?.weightKg
+        val kcal = command.settings.calories(command.elapsedMs, weight, null, null)
+        CardioHistory(context).provisional(CardioRecord(command.id, command.startedMs, command.elapsedMs,
+            command.settings, null, kcal, null))
     }
 
     private fun PhoneCardioRun.outbound() = command.copy(elapsedMs = elapsed(System.currentTimeMillis()))
@@ -80,7 +81,10 @@ internal class PhoneCardio(private val context: Context) {
         val run = current()
         if (state.phase == CardioPhase.FINISHED) {
             val edit = prefs.edit().remove("finish:${state.id}")
-            if (run?.command?.id == state.id) edit.remove("active")
+            if (run?.command?.id == state.id) {
+                saveProvisional(state)
+                edit.remove("active")
+            }
             check(edit.commit())
             return@synchronized
         }

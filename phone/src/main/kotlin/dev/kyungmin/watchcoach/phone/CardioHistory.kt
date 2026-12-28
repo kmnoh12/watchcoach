@@ -3,6 +3,7 @@ package dev.kyungmin.watchcoach.phone
 import android.content.Context
 import dev.kyungmin.watchcoach.core.CardioMachine
 import dev.kyungmin.watchcoach.core.CardioRecord
+import dev.kyungmin.watchcoach.core.CardioSettings
 import java.time.Instant
 import java.time.ZoneId
 import java.text.NumberFormat
@@ -62,27 +63,39 @@ internal fun CardioMachine.title(context: Context) = context.getString(when (thi
     CardioMachine.BIKE -> R.string.cardio_bike
 })
 
-internal fun CardioRecord.summary(context: Context): String {
+internal fun cardioTime(elapsedMs: Long): String {
     val seconds = elapsedMs / 1000
-    val time = if (seconds >= 3600) "%d:%02d:%02d".format(seconds / 3600, seconds / 60 % 60, seconds % 60)
+    return if (seconds >= 3600) "%d:%02d:%02d".format(seconds / 3600, seconds / 60 % 60, seconds % 60)
         else "%02d:%02d".format(seconds / 60, seconds % 60)
-    val first = context.getString(when {
-        settings.treadmill -> R.string.cardio_speed
-        settings.machine == CardioMachine.BIKE -> R.string.cardio_intensity
-        else -> R.string.cardio_level
-    })
-    val fields = buildList {
-        add("$first ${settings.primary}")
-        if (settings.treadmill) add(context.getString(R.string.cardio_grade) + " " + settings.secondary)
-        if (settings.machine == CardioMachine.BIKE && settings.watts > 0) add(context.getString(R.string.cardio_watts) + " " + settings.watts)
+}
+
+internal fun CardioSettings.primaryLabel() = when {
+    treadmill -> R.string.cardio_speed
+    machine == CardioMachine.BIKE -> R.string.cardio_intensity
+    else -> R.string.cardio_level
+}
+
+internal fun CardioSettings.metrics(context: Context, withUnits: Boolean = true): List<Pair<String, String>> = buildList {
+    val speed = if (treadmill && withUnits) context.getString(R.string.cardio_speed_value, primary) else primary
+    add(context.getString(primaryLabel()) to speed)
+    if (treadmill) {
+        val grade = if (withUnits) context.getString(R.string.cardio_grade_value, secondary) else secondary.orEmpty()
+        add(context.getString(R.string.cardio_grade) to grade)
     }
+    if (machine == CardioMachine.BIKE && watts > 0) add(context.getString(R.string.cardio_watts) to watts.toString())
+}
+
+internal fun CardioRecord.stepText(context: Context): String? = steps?.let {
+    val label = if (settings.machine == CardioMachine.STAIRS) R.string.cardio_flights else R.string.cardio_steps
+    context.getString(label, NumberFormat.getIntegerInstance().format(it))
+}
+
+internal fun CardioRecord.summary(context: Context, withUnits: Boolean = false): String {
+    val fields = settings.metrics(context, withUnits).map { (label, value) -> "$label $value" }
     val measures = buildList {
         add("${kcal}kcal")
         averageBpm?.let { add("♥ $it") }
-        steps?.let {
-            val label = if (settings.machine == CardioMachine.STAIRS) R.string.cardio_flights else R.string.cardio_steps
-            add(context.getString(label, NumberFormat.getIntegerInstance().format(it)))
-        }
+        stepText(context)?.let(::add)
     }
-    return listOf(time, fields.joinToString(" · "), measures.joinToString(" · ")).joinToString("\n")
+    return listOf(cardioTime(elapsedMs), fields.joinToString(" · "), measures.joinToString(" · ")).joinToString("\n")
 }

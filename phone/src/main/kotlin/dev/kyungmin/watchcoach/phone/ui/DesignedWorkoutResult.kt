@@ -81,7 +81,9 @@ internal const val ResultCameraControls = 120
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () -> Unit,
-    onMenu: (() -> Unit)? = null) {
+    onMenu: (() -> Unit)? = null,
+    cardio: dev.kyungmin.watchcoach.core.CardioRecord? = null,
+) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
@@ -90,7 +92,11 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
     var read by remember(result.sessionId) { mutableStateOf<ResultPresentation?>(null) }
     var readFailed by remember(result.sessionId) { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
-    LaunchedEffect(result.sessionId, retry) {
+    LaunchedEffect(result.sessionId, retry, cardio) {
+        if (cardio != null) {
+            read = cardioPresentation(context, cardio)
+            return@LaunchedEffect
+        }
         readFailed = false
         val loaded = withContext(Dispatchers.IO) { runCatching { loadResultPresentation(context.applicationContext, requireNotNull(result.sessionId)) } }
         read = loaded.getOrNull(); readFailed = loaded.isFailure
@@ -205,7 +211,7 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
                         Spacer(Modifier.height(6.dp))
                         data.exercises.forEach { ExerciseResultCard(it) }
                         // No watch heart data, no heart card.
-                        if (data.heartPoints.isNotEmpty() || data.avgHeart != "—") { Spacer(Modifier.height(10.dp)); ResultHeartCard(data) }
+                        if (data.cardio == null && (data.heartPoints.isNotEmpty() || data.avgHeart != "—")) { Spacer(Modifier.height(10.dp)); ResultHeartCard(data) }
                         Spacer(Modifier.height(12.dp))
                     } ?: Text(if (readFailed) stringResource(R.string.result_load_failed) else stringResource(R.string.result_loading), color = ResultMuted)
                     if (readFailed) TextButton(onClick = tapAction { retry++ }) { Text(stringResource(R.string.action_retry), color = ResultMint) }
@@ -251,8 +257,10 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
                     Text(dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, data.title), color = ResultBone, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(12.dp)); ResultNumbers(data, true)
                     data.exercises.forEach { ExerciseResultCard(it, export = true) }
+                    if (data.cardio != null) ResultBody(data)
                     Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(data.vitals, color = ResultMuted, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                        if (data.cardio == null) Text(data.vitals, color = ResultMuted, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                        else Spacer(Modifier.weight(1f))
                         Text("WatchCoach", color = ResultBone, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
@@ -263,7 +271,8 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
                 ResultButton(stringResource(R.string.result_save_photo), false, Modifier.weight(1f), 13, sheetSecondarySurface) { export(false) }
                 ResultButton(stringResource(R.string.result_copy_text), false, Modifier.weight(1f), 13, sheetSecondarySurface) {
                     read?.let { data -> (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(data.title,
-                        "${data.date}\n${data.title}\n${context.countText(R.plurals.result_export_overview, data.setCount, data.minutes, data.volumeWithUnit, data.setCount)}\n" + data.exercises.joinToString("\n") { e -> e.name + " · " + if (detailed) e.sets.joinToString(" / ") { it.today } else e.best })) }
+                        if (data.cardio != null) "${data.date}\n${data.title}\n${data.vitals}"
+                        else "${data.date}\n${data.title}\n${context.countText(R.plurals.result_export_overview, data.setCount, data.minutes, data.volumeWithUnit, data.setCount)}\n" + data.exercises.joinToString("\n") { e -> e.name + " · " + if (detailed) e.sets.joinToString(" / ") { it.today } else e.best })) }
                 }
             }
             ResultButton(stringResource(R.string.result_take_share), true, Modifier.fillMaxWidth()) { openCamera() }
@@ -465,12 +474,12 @@ internal fun ResultHeadlineStats(data: ResultPresentation) {
         val valueSp = (30f * minOf(1f, 1.25f / fontScale) * widthCap).sp
         val unitSp = (14f * minOf(1f, 1.25f / fontScale) * widthCap).sp
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(Triple("${data.minutes}", stringResource(R.string.unit_min_short), stringResource(R.string.result_duration)), Triple(data.volume, data.volumeUnit, stringResource(R.string.stats_total_volume)), Triple("${data.setCount}", "", stringResource(R.string.result_sets))).forEachIndexed { i, (value, unit, label) ->
-                Column(Modifier.weight(if (i == 1) 1.4f else 1f)) {
+            data.headline(LocalContext.current).forEachIndexed { i, (value, unit, label) ->
+                Column(Modifier.weight(if (data.cardio != null) 1f else if (i == 1) 1.4f else 1f)) {
                     Text(androidx.compose.ui.text.buildAnnotatedString {
                         append(value)
                         if (unit.isNotEmpty()) { pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = unitSp, color = ResultMuted, fontWeight = FontWeight.Normal)); append(" $unit"); pop() }
-                    }, color = ResultMint, fontSize = valueSp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    }, color = ResultMint, fontSize = if (data.cardio != null) valueSp * .8f else valueSp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     FitText(label, ResultMuted, 12.sp, maxLines = 2)
                 }
             }
@@ -583,15 +592,11 @@ private fun ResultHeartCard(data: ResultPresentation) {
 @Composable
 internal fun ResultNumbers(data: ResultPresentation, compact: Boolean = false) {
     if (!compact) {
-        Column { ResultHeadlineStats(data); if (data.heartPoints.isNotEmpty() || data.avgHeart != "—") ResultHeartCard(data) }   // no watch heart data, no heart card
+        Column { ResultHeadlineStats(data); if (data.cardio == null && (data.heartPoints.isNotEmpty() || data.avgHeart != "—")) ResultHeartCard(data) }   // no watch heart data, no heart card
         return
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        listOf(
-            Triple("${data.minutes}", stringResource(R.string.unit_min_short), stringResource(R.string.result_duration)),
-            Triple(data.volume, data.volumeUnit, stringResource(R.string.stats_total_volume)),
-            Triple("${data.setCount}", "", stringResource(R.string.result_sets)),
-        ).forEach { (number, unit, label) ->
+        data.headline(LocalContext.current).forEach { (number, unit, label) ->
             Column(Modifier.weight(1f).clip(RoundedCornerShape(if (compact) 8.dp else 10.dp)).background(ResultRaised).padding(if (compact) 10.dp else 11.dp)) {
                 Text(androidx.compose.ui.text.buildAnnotatedString {
                     append(number)

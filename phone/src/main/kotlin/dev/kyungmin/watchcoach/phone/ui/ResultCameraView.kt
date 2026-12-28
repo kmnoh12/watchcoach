@@ -1,5 +1,9 @@
 package dev.kyungmin.watchcoach.phone.ui
 
+import dev.kyungmin.watchcoach.phone.cardioTime
+import dev.kyungmin.watchcoach.phone.metrics
+import dev.kyungmin.watchcoach.phone.stepText
+
 import dev.kyungmin.watchcoach.phone.R
 import dev.kyungmin.watchcoach.phone.countText
 import android.animation.Animator
@@ -1415,25 +1419,38 @@ internal class ResultCameraView(context: Context, private val owner: LifecycleOw
         private val typefaceBold: Typeface,
     ) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private fun photoStats(data: ResultPresentation): String {
+            val cardio = data.cardio ?: return context.countText(
+                R.plurals.result_photo_volume_sets, data.setCount, data.volumeWithUnit, data.setCount,
+            )
+            return listOfNotNull("${cardio.kcal} kcal", cardio.averageBpm?.let { "$it bpm" }, cardio.stepText(context))
+                .joinToString(" · ")
+        }
+
+        private fun photoLines(data: ResultPresentation): List<String> =
+            data.cardio?.settings?.metrics(context)?.map { (label, value) -> "$label $value" }
+                ?: data.exercises.map { context.countText(R.plurals.result_photo_exercise_sets, it.sets.size, it.name, it.sets.size) }
+
         fun regions(safe: RectF, data: ResultPresentation): List<RectF> {
             val u = safe.width() / 100
             fun width(value: String, size: Float): Float {
                 paint.textSize = size * u; paint.typeface = typefaceBold
                 return paint.measureText(value)
             }
+            val duration = data.cardio?.let { cardioTime(it.elapsedMs) } ?: data.minutes.toString()
+            val unit = if (data.cardio == null) context.getString(R.string.unit_min_short) else ""
             val headWidth = maxOf(
                 width("${data.photoDate} · ${data.title}", 2.8f),
-                width("${data.minutes}", 11.8f) + width(context.getString(R.string.unit_min_short), 4.6f) + .5f * u,
-                width(context.countText(R.plurals.result_photo_volume_sets, data.setCount, data.volumeWithUnit, data.setCount), 3.1f),
+                width(duration, 11.8f) + width(unit, 4.6f) + .5f * u,
+                width(photoStats(data), 3.1f),
             )
             val markWidth = width("WATCHCOACH", 2.6f)
-            val listWidth = data.exercises.maxOfOrNull {
-                width(context.countText(R.plurals.result_photo_exercise_sets, it.sets.size, it.name, it.sets.size), 3.1f)
-            } ?: 0f
+            val lines = photoLines(data)
+            val listWidth = lines.maxOfOrNull { width(it, 3.1f) } ?: 0f
             return listOf(
                 RectF(safe.left + 4.2f * u, safe.top + 4 * u, safe.left + 4.2f * u + headWidth, safe.top + 24.6f * u),
                 RectF(safe.right - 3.6f * u - markWidth, safe.top + 4.2f * u, safe.right - 3.6f * u, safe.top + 7.84f * u),
-                RectF(safe.right - 4.2f * u - listWidth, safe.bottom - 3.6f * u - data.exercises.size * 4.805f * u, safe.right - 4.2f * u, safe.bottom - 3.6f * u),
+                RectF(safe.right - 4.2f * u - listWidth, safe.bottom - 3.6f * u - lines.size * 4.805f * u, safe.right - 4.2f * u, safe.bottom - 3.6f * u),
             )
         }
 
@@ -1457,15 +1474,18 @@ internal class ResultCameraView(context: Context, private val owner: LifecycleOw
             val u = safe.width() / 100
             val x = safe.left + 4.2f * u; val y = safe.top + 4 * u
             text(c, "${data.photoDate} · ${data.title}", x, y, 2.8f * u, ink(colors[0]), true, opacity = opacity)
-            text(c, "${data.minutes}", x, y + 4.92f * u, 11.8f * u, ink(colors[0]), true, opacity = opacity)
+            val duration = data.cardio?.let { cardioTime(it.elapsedMs) } ?: data.minutes.toString()
+            val unit = if (data.cardio == null) context.getString(R.string.unit_min_short) else ""
+            text(c, duration, x, y + 4.92f * u, 11.8f * u, ink(colors[0]), true, opacity = opacity)
             paint.textSize = 11.8f * u; paint.typeface = typefaceBold
-            val numWidth = paint.measureText("${data.minutes}")
-            text(c, context.getString(R.string.unit_min_short), x + numWidth + .5f * u, y + 10.8f * u, 4.6f * u, ink(colors[0]), true, opacity = opacity)
-            text(c, context.countText(R.plurals.result_photo_volume_sets, data.setCount, data.volumeWithUnit, data.setCount), x, y + 17.72f * u, 3.1f * u, ink(colors[0]), true, opacity = opacity)
+            val numWidth = paint.measureText(duration)
+            text(c, unit, x + numWidth + .5f * u, y + 10.8f * u, 4.6f * u, ink(colors[0]), true, opacity = opacity)
+            text(c, photoStats(data), x, y + 17.72f * u, 3.1f * u, ink(colors[0]), true, opacity = opacity)
             text(c, "WATCHCOACH", safe.right - 3.6f * u, y + .2f * u, 2.6f * u, ink(colors[1]), true, true, opacity * .85f)
             val line = 3.1f * u * 1.55f
-            data.exercises.forEachIndexed { i, e ->
-                text(c, context.countText(R.plurals.result_photo_exercise_sets, e.sets.size, e.name, e.sets.size), safe.right - 4.2f * u, safe.bottom - 3.6f * u - line * (data.exercises.size - i), 3.1f * u, ink(colors[2]), true, true, opacity)
+            val lines = photoLines(data)
+            lines.forEachIndexed { i, label ->
+                text(c, label, safe.right - 4.2f * u, safe.bottom - 3.6f * u - line * (lines.size - i), 3.1f * u, ink(colors[2]), true, true, opacity)
             }
         }
     }

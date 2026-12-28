@@ -16,7 +16,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.kyungmin.watchcoach.phone.Exercise3DView
-import dev.kyungmin.watchcoach.core.CardioMachine
+import dev.kyungmin.watchcoach.core.calories
+import dev.kyungmin.watchcoach.phone.UserProfileStore
+import dev.kyungmin.watchcoach.phone.cardioTime
+import dev.kyungmin.watchcoach.phone.primaryLabel
+import dev.kyungmin.watchcoach.phone.metrics
+import androidx.compose.ui.draw.clip
 import dev.kyungmin.watchcoach.core.CardioPhase
 import dev.kyungmin.watchcoach.core.CardioSettings
 import dev.kyungmin.watchcoach.phone.PhoneCardio
@@ -38,11 +43,7 @@ internal fun CardioSetup(initial: CardioSettings, back: () -> Unit, start: (Card
         }
         CardioViewer(values, playing = true, Modifier.weight(1f).fillMaxWidth())
         Column(Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState())) {
-            val primary = when {
-                values.treadmill -> R.string.cardio_speed
-                values.machine == CardioMachine.BIKE -> R.string.cardio_intensity
-                else -> R.string.cardio_level
-            }
+            val primary = values.primaryLabel()
             CardioField(stringResource(primary), if (values.treadmill) stringResource(R.string.cardio_speed_value, values.primary) else values.primary,
                 values != values.adjust(false, -1)) { encoded = values.adjust(false, it).encode() }
             values.secondary?.let {
@@ -85,20 +86,23 @@ private fun CardioField(label: String, value: String, canRemove: Boolean, change
 @Composable
 internal fun CardioRunning(
     store: PhoneCardio,
+    sessionId: String,
     connected: Boolean?,
     refreshConnection: () -> Unit,
     control: (String, CardioPhase) -> Unit,
-    closed: () -> Unit,
+    closed: (String) -> Unit,
+    back: () -> Unit,
 ) {
-    var run by remember { mutableStateOf(store.current()) }
+    var run by remember(sessionId) { mutableStateOf(store.current()) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(store) {
         while (true) {
-            run = store.current()
-            if (run == null) {
-                closed()
+            val next = store.current()
+            if (next?.command?.id != sessionId) {
+                closed(sessionId)
                 break
             }
+            run = next
             now = System.currentTimeMillis()
             delay(500)
         }
@@ -112,30 +116,63 @@ internal fun CardioRunning(
     val current = run ?: return
     val command = current.command
     val paused = command.phase == CardioPhase.PAUSED
-    val seconds = current.elapsed(now) / 1000
+    val elapsed = current.elapsed(now)
     val status = when {
         current.acknowledgedAt > 0 && now - current.acknowledgedAt < 10_000 -> R.string.workout_watch_connected
         connected == false -> R.string.workout_watch_disconnected_auto
         connected == true && now - current.since > 10_000 -> R.string.workout_check_watch
         else -> R.string.workout_watch_connecting
     }
-    Column(Modifier.fillMaxSize().background(KColors.Bg).centeredContent().padding(18.dp),
-        horizontalAlignment = Alignment.CenterHorizontally) {
-        CardioViewer(command.settings, playing = !paused, Modifier.weight(1f).fillMaxWidth())
-        Column(Modifier.padding(bottom = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(command.settings.machine.title(LocalContext.current), color = KColors.White, fontSize = 22.sp)
-            Text(if (seconds >= 3600) "%d:%02d:%02d".format(seconds / 3600, seconds / 60 % 60, seconds % 60)
-                else "%02d:%02d".format(seconds / 60, seconds % 60), color = KColors.Accent,
-                fontSize = 48.sp, fontWeight = FontWeight.Bold)
-            Text(stringResource(status), color = KColors.Muted, fontSize = 14.sp)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            RoutineButton(stringResource(if (paused) R.string.notif_action_resume else R.string.notif_action_pause),
-                if (paused) KIcon.Play else KIcon.Pause, KColors.SurfaceRaised, KColors.White, Modifier.weight(1f)) {
-                control(command.id, if (paused) CardioPhase.RUNNING else CardioPhase.PAUSED)
+    val context = LocalContext.current
+    val settings = command.settings
+    val title = settings.machine.title(context)
+    val metrics = settings.metrics(context)
+    val weight = remember(command.id) { UserProfileStore(context).deviceProfile()?.profile?.weightKg }
+    val kcal = settings.calories(elapsed, weight, null, null)
+    val toggle = { control(command.id, if (paused) CardioPhase.RUNNING else CardioPhase.PAUSED) }
+    val viewer: @Composable (Modifier) -> Unit = { modifier ->
+        Box(modifier.clip(KShape.Panel)) {
+            CardioViewer(settings, playing = !paused, Modifier.fillMaxSize())
+            WorkoutViewerOverlay(title, metrics.joinToString(" · ") { it.second },
+                collapse = { 0f }, showLive = { short, large -> !(short && large) }) {
+                LivePanel(LiveLine(stringResource(status), null), LiveLine("", null))
             }
-            RoutineButton(stringResource(R.string.cardio_end), KIcon.Stop, KColors.AccentFill, KColors.OnAccent,
-                Modifier.weight(1f)) { control(command.id, CardioPhase.FINISHED) }
+        }
+    }
+    val controls: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier) {
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                Column(Modifier.fillMaxWidth().kPanel(KShape.Panel).padding(horizontal = 16.dp)) {
+                    MetricGrid(metrics.map { (label, value) -> value to label } +
+                        ("$kcal kcal" to stringResource(R.string.cardio_estimate)))
+                }
+            }
+            Row(Modifier.fillMaxWidth().clip(KShape.Sheet).background(KColors.Surface).padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val pauseLabel = stringResource(if (paused) R.string.notif_action_resume else R.string.notif_action_pause)
+                val end = stringResource(R.string.cardio_end)
+                RestAction(pauseLabel, pauseLabel, if (paused) KIcon.Play else KIcon.Pause, false, Modifier.weight(1f), toggle)
+                RestAction(end, end, KIcon.Stop, true, Modifier.weight(1.3f)) {
+                    control(command.id, CardioPhase.FINISHED)
+                }
+            }
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().background(KColors.Bg).centeredContent(1200.dp)) {
+        val wide = isLandscapeWorkout(maxWidth, maxHeight)
+        val viewerHeight = minOf(190.dp, maxHeight * 0.4f)
+        Column(Modifier.fillMaxSize().centeredContent(if (wide) 1200.dp else 600.dp)) {
+            WorkoutTopBar(stringResource(R.string.cardio_home), cardioTime(elapsed), paused, back, toggle)
+            Spacer(Modifier.height(8.dp))
+            if (wide) {
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    viewer(Modifier.weight(1f).fillMaxHeight())
+                    controls(Modifier.weight(1f).fillMaxHeight())
+                }
+            } else {
+                viewer(Modifier.fillMaxWidth().height(viewerHeight))
+                controls(Modifier.weight(1f).fillMaxWidth())
+            }
         }
     }
 }
