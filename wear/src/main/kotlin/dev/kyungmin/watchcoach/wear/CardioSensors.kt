@@ -98,7 +98,15 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
         val current = session ?: return
         val since = current.runningSince ?: return
         val at = event.timestamp / 1_000_000L
-        if (at < since) return
+        if (at < since) {
+            // TYPE_STEP_COUNTER delivers its cached total on registration with the timestamp of
+            // the last step before start/resume; record it as the baseline without adding steps.
+            if (event.sensor.type == Sensor.TYPE_STEP_COUNTER) {
+                val count = event.values.firstOrNull()?.takeIf { it.isFinite() && it >= 0f }?.toInt() ?: return
+                if (counterBase == null || count > counterBase!!) counterBase = count
+            }
+            return
+        }
         when (event.sensor.type) {
             Sensor.TYPE_ACCELEROMETER -> trace?.motion(current.elapsed(at), event.values)
             Sensor.TYPE_STEP_DETECTOR -> {
@@ -106,7 +114,7 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
                 if (registered.none { it.type == Sensor.TYPE_STEP_COUNTER }) session = current.sample(true, null)
             }
             Sensor.TYPE_STEP_COUNTER -> {
-                val count = event.values[0].toInt()
+                val count = event.values.firstOrNull()?.takeIf { it.isFinite() && it >= 0f }?.toInt() ?: return
                 val previous = counterBase
                 counterBase = count
                 if (previous != null && count >= previous)

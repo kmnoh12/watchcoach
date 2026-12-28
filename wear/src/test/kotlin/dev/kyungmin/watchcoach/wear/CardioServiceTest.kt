@@ -1,6 +1,11 @@
 package dev.kyungmin.watchcoach.wear
 
+import android.Manifest
 import android.content.Intent
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorManager
+import android.os.SystemClock
 import dev.kyungmin.watchcoach.core.*
 import org.junit.After
 import org.junit.Assert.*
@@ -9,7 +14,10 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSensor
+import java.time.Duration
 
 /** A saved workout keeps what the watch measured for the cardio that was running; a dropped one does not. */
 @RunWith(RobolectricTestRunner::class)
@@ -59,5 +67,40 @@ class CardioServiceTest {
         send("START") { putExtra("session", "second") }
         send("STOP") { putExtra("session", "second") }
         assertTrue(queued().isEmpty())
+    }
+
+    @Test fun stepCounterUsesPreStartCachedBaselineAndSkipsPausedSteps() {
+        val app = RuntimeEnvironment.getApplication()
+        Shadows.shadowOf(app).grantPermissions(Manifest.permission.ACTIVITY_RECOGNITION)
+        val sensorManager = app.getSystemService(SensorManager::class.java)
+        val counter = ShadowSensor.newInstance(Sensor.TYPE_STEP_COUNTER)
+        Shadows.shadowOf(sensorManager).addSensor(counter)
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofSeconds(120))
+        val service = controller.get()
+        fun stepCounter(total: Int, atMs: Long) {
+            val event = SensorEvent::class.java.getDeclaredConstructor(Int::class.javaPrimitiveType)
+                .apply { isAccessible = true }.newInstance(1)
+            event.sensor = counter
+            event.timestamp = atMs * 1_000_000L
+            event.values[0] = total.toFloat()
+            service.onSensorChanged(event)
+        }
+        send("START")
+        val startedAt = SystemClock.elapsedRealtime()
+        // Android delivers the cached step counter value on registration with the timestamp of the prior step (< since).
+        stepCounter(1000, startedAt - 30_000)
+        // First batched step report after cardio starts: all 25 steps must count, not be consumed as the baseline.
+        stepCounter(1025, startedAt + 5_000)
+
+        // Pause, walk 50 steps while paused, then resume and walk 15 more steps.
+        send("SYNC") { putExtra("syncPhase", "PAUSED"); putExtra("commandRevision", 2L); putExtra("restRev", 1L) }
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofSeconds(30))
+        send("SYNC") { putExtra("syncPhase", "WORKING"); putExtra("commandRevision", 3L); putExtra("restRev", 2L) }
+        val resumedAt = SystemClock.elapsedRealtime()
+        stepCounter(1075, resumedAt - 5_000)
+        stepCounter(1090, resumedAt + 5_000)
+
+        send("COMPLETE") { putExtra("exerciseId", ""); putExtra("setId", ""); putExtra("attemptId", ""); putExtra("doneAttempts", arrayOf(attempt)) }
+        assertEquals(40, queued().single().record.steps)
     }
 }
