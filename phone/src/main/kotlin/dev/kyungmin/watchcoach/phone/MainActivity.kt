@@ -391,7 +391,6 @@ class MainActivity : ComponentActivity() {
         otaCoordinator = dev.kyungmin.watchcoach.updates.OtaCoordinator.get(this)
         sessionStore = SessionStore(this)
         CardioHistory(this).migrate()
-        PhoneCardio(this).migrateActive()
         restoreRoutineLibrary()
         lastWorkoutResult = restoreLastWorkoutResult()
         activeWorkout = restoreActiveWorkout()

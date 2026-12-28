@@ -39,6 +39,28 @@ class CardioHistoryTest {
         assertEquals(mapOf("broken" to "not a record"), old.all)
     }
 
+    @Test fun theCardioAnOlderVersionWasRunningIsSavedAndTheWatchResultReplacesIt() {
+        val context = RuntimeEnvironment.getApplication()
+        val id = UUID.randomUUID().toString()
+        val started = System.currentTimeMillis() - 700000
+        val settings = CardioSettings(CardioMachine.BIKE)
+        fun old(phase: String) = context.getSharedPreferences("phone-cardio", 0).edit()
+            .putString("active", "${System.currentTimeMillis() - 60000}/0/$id|$started|${settings.encode()}|$phase|600000|4|0").commit()
+        old("RUNNING")
+        val history = CardioHistory(context)
+        history.migrate()
+        assertTrue(history.load().single().elapsedMs in 660000L..670000L)
+        assertTrue(context.getSharedPreferences("phone-cardio", 0).all.isEmpty())
+        val measured = CardioRecord(id, started, 655000, settings.copy(watts = 110), null, 70, 124)
+        assertTrue(history.receive(measured))
+        assertFalse(history.receive(measured))
+        assertEquals(listOf(measured), history.load())
+        old("PAUSED")
+        history.migrate()
+        assertEquals(listOf(measured), history.load())
+        assertEquals(id, WorkoutLogStore(context).load().single().sessionId)
+    }
+
     @Test fun replayAndDeletionKeepStrengthAndPulseSeparate() {
         val context = RuntimeEnvironment.getApplication()
         val history = CardioHistory(context)

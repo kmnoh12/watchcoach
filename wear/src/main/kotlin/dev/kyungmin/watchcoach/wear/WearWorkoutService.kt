@@ -555,16 +555,6 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             }
         }
         if (intent != null && type in setOf("START", "SET", "REST", "SYNC")) applyWorkoutDisplay(intent)
-        intent?.getStringExtra("legacyCardio")?.let { encoded ->
-            val command = dev.kyungmin.watchcoach.core.CardioCommand.decode(encoded)
-            val store = CardioStore(this)
-            store.current()?.takeIf { it.id == command.id }?.let {
-                val state = it.apply(command, android.os.SystemClock.elapsedRealtime())
-                check(store.persist(state))
-                store.sendState(state)
-                if (state.editing) { check(store.save(state.settings)); store.retry() }
-            }
-        }
         when (type) {
             "SET_RECORD" -> {
                 recordState.receive(intent?.getStringExtra("payload").orEmpty())?.let {

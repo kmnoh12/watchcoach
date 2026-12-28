@@ -57,7 +57,7 @@ class CardioScreenTest {
         val history = CardioHistory(context)
         val settings = CardioSettings(CardioMachine.INCLINE)
         val start = CardioRecord(java.util.UUID.randomUUID().toString(), System.currentTimeMillis(), 1_606_000, settings, null, 100, null)
-        history.provisional(start)
+        assertEquals(true, dev.kyungmin.watchcoach.phone.FinishedWorkoutStore(context).importCardio(start, true))
         assertEquals(start, loadResultPresentation(context, start.id).cardio)
         val edited = CardioRecord(start.id, start.startedMs, 1_606_000, settings, 183, 216, 125)
         history.receive(edited)

@@ -37,8 +37,7 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
         if (runCatching { java.util.UUID.fromString(attemptId).toString() }.getOrNull() != attemptId) return
         val now = SystemClock.elapsedRealtime()
         val weight = WatchHomeStore(owner).overview()?.optDouble("weightKg")?.takeIf { it in 1.0..300.0 } ?: 70.0
-        val previous = session?.takeIf { it.id == attemptId } ?: store.current()?.takeIf { it.id == attemptId }
-        session = (previous ?: CardioSession(settings, weight, (System.currentTimeMillis() - elapsedMs).coerceAtLeast(1),
+        session = (session?.takeIf { it.id == attemptId } ?: CardioSession(settings, weight, (System.currentTimeMillis() - elapsedMs).coerceAtLeast(1),
             null, attemptId)).copy(settings = settings, elapsedMs = elapsedMs, runningSince = now)
         checkpointAt = now
         fun register(sensor: Sensor?, period: Int): Boolean {
@@ -81,13 +80,8 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
     fun finish(sessionId: String, setId: String, attemptId: String, completed: Boolean) {
         val current = session ?: return
         pause()
-        if (current.id == attemptId && sessionId.isNotEmpty() && setId.isNotEmpty()) {
-            if (store.current()?.id == attemptId) {
-                check(store.persist(requireNotNull(session)))
-            } else if (completed) {
-                store.queue(CardioMeasurement(sessionId, setId, attemptId, requireNotNull(session).record(0)))
-            }
-        }
+        if (completed && current.id == attemptId && sessionId.isNotEmpty() && setId.isNotEmpty())
+            store.queue(CardioMeasurement(sessionId, setId, attemptId, requireNotNull(session).record(0)))
         session = null
     }
 

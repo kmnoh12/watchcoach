@@ -121,40 +121,6 @@ data class CardioRecord(
     }
 }
 
-enum class CardioPhase { RUNNING, PAUSED, FINISHED }
-
-/** The phone increments revision for each control. The watch sequences local changes within it. */
-data class CardioCommand(
-    val id: String,
-    val startedMs: Long,
-    val settings: CardioSettings,
-    val phase: CardioPhase = CardioPhase.RUNNING,
-    val elapsedMs: Long = 0,
-    val revision: Long = 1,
-    val watchSequence: Long = 0,
-) {
-    init {
-        require(id == java.util.UUID.fromString(id).toString())
-        require(startedMs in 1..253402300799999L && elapsedMs in 0..253402300799999L)
-        require(revision > 0 && watchSequence >= 0)
-    }
-
-    fun encode() = listOf(id, startedMs, settings.encode(), phase, elapsedMs, revision, watchSequence).joinToString("|")
-
-    companion object {
-        const val CONTROL = "/watchcoach/cardio/control"
-        const val STATE = "/watchcoach/cardio/state"
-
-        fun decode(raw: String): CardioCommand {
-            require(raw.length <= 256)
-            val parts = raw.split('|')
-            require(parts.size == 7)
-            return CardioCommand(parts[0], parts[1].toLong(), CardioSettings.decode(parts[2]),
-                CardioPhase.valueOf(parts[3]), parts[4].toLong(), parts[5].toLong(), parts[6].toLong())
-        }
-    }
-}
-
 /** A measurement belongs to one attempt, even when the phone is already on another exercise. */
 data class CardioMeasurement(val sessionId: String, val setId: String, val attemptId: String, val record: CardioRecord) {
     init {

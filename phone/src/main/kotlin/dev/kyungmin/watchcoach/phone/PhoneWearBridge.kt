@@ -102,9 +102,6 @@ class PhoneWearBridge(
     }
 
     fun retryPendingCommand() {
-        PhoneCardio(context).pending().forEach { command ->
-            dispatch(dev.kyungmin.watchcoach.core.CardioCommand.CONTROL, command.encode())
-        }
         runCatching { recordOutbox.pending()?.let { dispatch(WearSync.PATH_SET_RECORD, it) } }
             .onFailure { Log.w("WatchCoachEvent", "record retry retained", it) }
         runCatching { commandOutbox.pendingForDelivery()?.let { dispatch(WearSync.PATH_COMMAND, it) } }
@@ -163,7 +160,6 @@ class PhoneWearBridge(
     private fun dispatch(path: String, payload: String) {
         val key = runCatching {
             when {
-                path == dev.kyungmin.watchcoach.core.CardioCommand.CONTROL -> "$path:${payload.substringBefore('|')}"
                 path == WearSync.PATH_COMMAND && WearSync.parse(payload).getOrNull(1) == "QUERY" -> "$path:query"
                 path == WearSync.PATH_PATTERN_PROFILE -> {
                     val profile = dev.kyungmin.watchcoach.core.PatternProfileCommand.decode(payload)
@@ -198,9 +194,7 @@ class PhoneWearBridge(
             }
             val path = message.first
             val commandType = runCatching { WearSync.parse(message.second).getOrNull(1) }.getOrNull()
-            val payload = if (path == dev.kyungmin.watchcoach.core.CardioCommand.CONTROL) {
-                PhoneCardio(context).pendingFor(message.second.substringBefore('|'))?.encode() ?: continue
-            } else if (path == WearSync.PATH_COMMAND && commandType != "QUERY") {
+            val payload = if (path == WearSync.PATH_COMMAND && commandType != "QUERY") {
                 commandOutbox.pendingForDelivery() ?: continue
             } else if (path == WearSync.PATH_PATTERN_PROFILE) {
                 val decoded = runCatching { dev.kyungmin.watchcoach.core.PatternProfileCommand.decode(message.second) }

@@ -109,7 +109,7 @@ class WearScreenSurveyTest(private val variant: String, private val dp: Int, pri
         for (machine in dev.kyungmin.watchcoach.core.CardioMachine.entries) {
             val settings = dev.kyungmin.watchcoach.core.CardioSettings(machine, speedTenths = 45,
                 gradeHalves = 30, watts = if (machine.name == "BIKE") 120 else 0)
-            val session = CardioSession(settings, 70.0, 100, 0, steps = if (machine.name == "BIKE") null else 1240)
+            val session = CardioSession(settings, 70.0, 100, 0, java.util.UUID.randomUUID().toString(), steps = if (machine.name == "BIKE") null else 1240)
             state(running = true, name = names.getValue(machine), reps = 0, target = 0) {
                 putExtra("exerciseId", machine.exerciseId)
                 putExtra("holdExercise", true)
@@ -129,7 +129,7 @@ class WearScreenSurveyTest(private val variant: String, private val dp: Int, pri
                 putExtra("exerciseId", settings.machine.exerciseId); putExtra("paired", connected)
                 putExtra("holdExercise", true); putExtra("holdElapsedMs", 6_254_000L)
                 putExtra("cardioSettings", settings.encode())
-                putExtra("cardioRecord", CardioSession(settings, 70.0, 100, 0, steps = 11_240).record(6_254_000).encode())
+                putExtra("cardioRecord", CardioSession(settings, 70.0, 100, 0, java.util.UUID.randomUUID().toString(), steps = 11_240).record(6_254_000).encode())
             }
             idle(500)
             shot(root, "cardio_" + name)

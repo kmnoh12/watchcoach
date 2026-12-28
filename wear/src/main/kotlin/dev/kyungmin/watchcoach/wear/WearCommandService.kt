@@ -5,8 +5,6 @@ import android.os.Build
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.WearableListenerService
 import androidx.core.content.ContextCompat
-import dev.kyungmin.watchcoach.core.CardioCommand
-import dev.kyungmin.watchcoach.core.CardioPhase
 import dev.kyungmin.watchcoach.core.EmulatorBridgeClient
 import dev.kyungmin.watchcoach.core.WearSync
 import dev.kyungmin.watchcoach.core.WireCodec
@@ -52,7 +50,7 @@ class WearCommandService : WearableListenerService() {
             return
         }
         if (event.path == dev.kyungmin.watchcoach.core.CardioRecord.ACK) {
-            CardioStore(this).acknowledge(String(event.data))
+            CardioStore(this).acknowledgeOld(String(event.data))
             return
         }
         val payload = String(event.data)
@@ -91,42 +89,6 @@ class WearCommandService : WearableListenerService() {
 
     private fun handlePayload(path: String, payload: String) {
         val receivedNs = android.os.SystemClock.elapsedRealtimeNanos()
-        if (path == CardioCommand.CONTROL) {
-            val command = runCatching { CardioCommand.decode(payload) }.getOrNull() ?: return
-            val store = CardioStore(this)
-            val current = store.current()
-            if (current == null) {
-                val strengthSession = getSharedPreferences("workout-runtime", MODE_PRIVATE).getString("state", null)
-                    ?.let { runCatching { JSONObject(it).optString("session") }.getOrNull() }.orEmpty()
-                if (strengthSession.isNotBlank() || !store.start(command)) {
-                    if (store.closed(command.id)) store.sendState(command.copy(phase = CardioPhase.FINISHED))
-                    return
-                }
-            } else if (current.id != command.id) return
-            else if (current.editing) {
-                check(store.save(current.settings))
-                store.retry()
-                store.sendState(current.copy(revision = maxOf(current.revision, command.revision)))
-                return
-            }
-            val type = when (command.phase) {
-                CardioPhase.RUNNING -> "SET"
-                CardioPhase.PAUSED -> "SYNC"
-                CardioPhase.FINISHED -> "COMPLETE"
-            }
-            val name = command.settings.machine.exerciseId
-            val fields = WearSync.parse(WearSync.richCommand(type, command.id, name, name, 0, 0, null, 0,
-                setId = command.id, attemptId = command.id)).toMutableList()
-            while (fields.size <= 40) fields.add("")
-            fields[11] = if (command.phase == CardioPhase.PAUSED) "PAUSED" else "WORKING"
-            fields[27] = (command.phase == CardioPhase.PAUSED).toString()
-            fields[28] = "HOLD"
-            fields[30] = (if (command.phase == CardioPhase.PAUSED) command.elapsedMs else System.currentTimeMillis() - command.elapsedMs).toString()
-            fields[40] = command.settings.encode()
-            startWorkoutOwner(commandIntent(this, type, fields).putExtra("legacyCardio", payload)
-                .putExtra("commandRevision", 0L))
-            return
-        }
         if (path == WatchHomeStore.PATH_OVERVIEW) {
             CardioStore(this).retry()
             if (WatchHomeStore(this).receiveOverview(payload))

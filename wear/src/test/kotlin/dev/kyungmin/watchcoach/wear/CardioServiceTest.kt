@@ -36,6 +36,22 @@ class CardioServiceTest {
         assertTrue(sent.record.elapsedMs >= 600_000)
     }
 
+    @Test fun theValuesChosenOnThePhoneAreShownOnTheWatch() {
+        val chosen = CardioSettings(CardioMachine.INCLINE, speedTenths = 52, gradeHalves = 24)
+        val now = System.currentTimeMillis()
+        val set = PlannedSetSnapshot(0, chosen.machine.exerciseId, 0, 0, null, false, exerciseKind = chosen.machine.kind,
+            cardioSettings = chosen, setId = "cardio", attemptId = attempt, identityRequired = true, workingStartedAtMs = now)
+        val snapshot = WorkoutSnapshot(sessionId = "run", routineId = "free", exerciseIndex = 0, setIndex = 0, plannedSets = listOf(set),
+            performedReps = emptyMap(), phase = WorkoutPhase.WORKING, restEndAtMs = 0, pausedRestRemainingMs = 0, paused = false,
+            startedAtMs = now, pausedSinceMs = 0, totalPausedMs = 0, lastSequence = 0, lastCompletedSetKey = null, captureStates = emptyMap())
+        val wire = WearSync.parse(WearSync.withSetClock(WearSync.workoutCommand(snapshot, "SET", null, now), snapshot, now))
+        val app = RuntimeEnvironment.getApplication()
+        controller.get().onStartCommand(WearCommandService.commandIntent(app, "SET", wire), 0, ++startId)
+        val state = org.robolectric.Shadows.shadowOf(app).broadcastIntents.last { it.action == WearWorkoutService.ACTION_STATE }
+        assertEquals(chosen, CardioSettings.decode(state.getStringExtra("cardioSettings")!!))
+        assertEquals(chosen, CardioRecord.decode(state.getStringExtra("cardioRecord")!!).settings)
+    }
+
     @Test fun aDroppedWorkoutOrAnOpenCardioDeliversNothing() {
         send("START")
         send("COMPLETE") { putExtra("doneAttempts", arrayOf("another")) }

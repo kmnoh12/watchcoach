@@ -19,6 +19,7 @@ internal class CardioHistory(private val context: Context) {
     private val pulse = context.getSharedPreferences("cardio-pulse", Context.MODE_PRIVATE)
 
     fun migrate() = synchronized(lock) {
+        runCatching { importUnfinished() }.onFailure { Log.w("WatchCoachCardio", "old running cardio kept for a later try", it) }
         for ((id, value) in history.all) {
             val text = value as? String ?: continue
             if (text.isEmpty()) continue // Keep old deletion receipts.
@@ -34,15 +35,27 @@ internal class CardioHistory(private val context: Context) {
         }
     }
 
+    /**
+     * The one cardio an older app version was still running. It is saved with the time so far; the watch's own result
+     * replaces it by ID when it arrives. Stored as "since/acknowledged/id|started|settings|phase|elapsed|...".
+     */
+    private fun importUnfinished() {
+        val old = context.getSharedPreferences("phone-cardio", Context.MODE_PRIVATE)
+        val (since, _, command) = old.getString("active", null)?.split('/', limit = 3) ?: return
+        val fields = command.split('|')
+        val settings = CardioSettings.decode(fields[2])
+        val running = if (fields[3] == "RUNNING") (System.currentTimeMillis() - since.toLong()).coerceAtLeast(0) else 0L
+        val elapsed = fields[4].toLong() + running
+        val weight = UserProfileStore(context).deviceProfile()?.profile?.weightKg
+        FinishedWorkoutStore(context).importCardio(CardioRecord(fields[0], fields[1].toLong(), elapsed, settings, null,
+            settings.calories(elapsed, weight, null, null), null), true)
+        check(old.edit().clear().commit())
+    }
+
     fun receive(record: CardioRecord): Boolean = synchronized(lock) {
         migrate()
         if (history.getString(record.id, null) == "") return@synchronized false
         FinishedWorkoutStore(context).importCardio(record, false)
-    }
-
-    fun provisional(record: CardioRecord) = synchronized(lock) {
-        migrate()
-        if (history.getString(record.id, null) != "") FinishedWorkoutStore(context).importCardio(record, true)
     }
 
     fun load(): List<CardioRecord> {
