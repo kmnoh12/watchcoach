@@ -108,8 +108,11 @@ class ProgressionEngine {
         // A raise moves one set first. History tells it apart from a planned ramp: these sets last shared the lighter weight.
         fun splitFrom(heavy: Map.Entry<Double?, List<Int>>, light: Map.Entry<Double?, List<Int>>): Boolean {
             if (heavy.key == null || light.key == null || heavy.key == light.key || stepped(light.key) != heavy.key) return false
-            val before = comparable.firstOrNull { log -> heavy.value.any { log.sets[it].weightKg != heavy.key } } ?: return false
-            return (heavy.value + light.value).all { before.sets[it].weightKg == light.key }
+            // Sets can follow on different days, so each heavier one is traced to its own last session before the raise.
+            return heavy.value.all { i ->
+                val before = comparable.firstOrNull { it.sets[i].weightKg != heavy.key } ?: return false
+                before.sets[i].weightKg == light.key && light.value.all { before.sets[it].weightKg == light.key }
+            }
         }
         for (group in groups) {
             val (weight, indices) = group
@@ -118,7 +121,11 @@ class ProgressionEngine {
             val waiting = groups.filter { splitFrom(group, it) }.flatMap { it.value }
             if (waiting.isNotEmpty()) {
                 val reps = indices.minOf { targets[it].targetReps }
-                waiting.forEach { targets[it] = targets[it].copy(weightKg = weight, targetReps = reps) }
+                val goal = indices.minOf { latest.sets[it].targetReps!! }
+                // A set that failed at the lighter weight does not follow yet, and nobody gains weight and reps at once.
+                val ready = waiting.filter { latest.sets[it].reps >= maxOf(goal, latest.sets[it].targetReps!!) }
+                ready.forEach { targets[it] = targets[it].copy(weightKg = weight, targetReps = minOf(reps, latest.sets[it].reps)) }
+                if (ready.isEmpty()) waiting.first().let { targets[it] = targets[it].copy(targetReps = latest.sets[it].reps + 1) }
                 return targets
             }
             val below = indices.firstOrNull { targets[it].targetReps < targets[it].upperReps!! }

@@ -241,7 +241,8 @@ internal class ProgressionPlanStore(private val context: Context) {
          * 8: retry a missed top set still in the routine after a one-off change in set count.
          * 9: also retry a missed top set shifted by a replacement at the same count.
          */
-        private const val ENGINE_RULES = "rules9"
+         * 10: a set that failed at the old weight no longer follows a raise; a skipped repeat keeps its own record.
+        private const val ENGINE_RULES = "rules10"
     }
 }
 
