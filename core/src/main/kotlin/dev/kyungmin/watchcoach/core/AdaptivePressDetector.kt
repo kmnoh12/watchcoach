@@ -30,6 +30,7 @@ internal class AdaptivePressDetector(
      */
     private val openingPushX: Int = 0,
     waitForBenchReturn: Boolean = false,
+    private val heldDescent: Boolean = false,
 ) {
     enum class GravityMode { NONE, QUIET_START, PREPARED }
     enum class OpeningDirection { ANY, UP, DOWN }
@@ -89,6 +90,7 @@ internal class AdaptivePressDetector(
         checkBenchOpeningReturn = checkBenchOpeningReturn,
         openingDirection = openingDirection,
         openingPushX = openingPushX,
+        heldDescent = heldDescent,
     )
     // Only a quiet start can establish gravity and gyro bias. A recording opened mid-stroke
     // keeps the original travel estimate rather than treating its first acceleration as gravity.
@@ -178,6 +180,8 @@ internal class AdaptivePressDetector(
     private var doubleContact = false
     private var shockNs = -1L
     private var quietSince = -1L
+    private var holdStart = -1L
+    private var holdEnd = -1L
     private var typicalJerk = 1.0
     private var repCount = 0
     private val coherent = DoubleArray(3)
@@ -550,6 +554,8 @@ internal class AdaptivePressDetector(
         doubleContact = false
         shockNs = -1
         quietSince = -1
+        holdStart = -1L
+        holdEnd = -1L
         typicalJerk = 1.0
         repCount = 0
         poses.clear()
@@ -868,6 +874,23 @@ internal class AdaptivePressDetector(
         val v = normalVelocity + transitionBlend * (highRatio - 0.16).coerceIn(0.0, 0.5) * (rapidVelocity - normalVelocity)
         val residual = sqrt(hi2)
         val moving = residual > 0.32 || g > 0.24
+        // During a supported hold the translation estimate must settle at zero.
+        // Keep the learned direction and the last measured descent, and keep
+        // observing every sample on the watch clock.
+        if (heldDescent && repCount > 0) {
+            if (g < 0.15 && residual < 0.25) {
+                if (holdStart < 0) holdStart = t
+                if (t - holdStart >= MAX_FIRST_LOBE_LAG_NS) {
+                    holdEnd = t
+                    a.copyInto(base)
+                    vel.fill(0.0)
+                    mean.fill(0.0)
+                    filter.fill(0.0)
+                    smooth.fill(0.0)
+                    quickVelocity.fill(0.0)
+                }
+            } else holdStart = -1L
+        }
         // A weight contacting a stop produces a brief large residual. Isolated spikes, pauses,
         // and motion at the bottom cannot end a set on their own.
         if (repCount >= 2 && residual > max(8.0, typicalJerk * 6.0)) {
@@ -968,7 +991,9 @@ internal class AdaptivePressDetector(
                     repCount == 0 && !confirmedOpening -> INITIAL_BALANCE
                     else -> 0.13
                 }
-                if (p != null && !partialReturn && !tooSmall && p.sign != l.sign && l.start - p.end < MAX_FIRST_LOBE_LAG_NS &&
+                val held = heldDescent && p != null && holdEnd > p.end && holdEnd <= l.start &&
+                    l.start - holdEnd < MAX_FIRST_LOBE_LAG_NS && p.area >= typical * 0.5 && l.area >= typical * 0.5
+                if (p != null && !partialReturn && !tooSmall && p.sign != l.sign && (held || l.start - p.end < MAX_FIRST_LOBE_LAG_NS) &&
                     l.end - p.start in 650_000_000L..8_000_000_000L &&
                     (verifiedDescent || min(l.area, p.area) >= balance * max(l.area, p.area)) &&
                     l.area + p.area >= 0.13 && (direction == 0 || direction == p.sign) &&

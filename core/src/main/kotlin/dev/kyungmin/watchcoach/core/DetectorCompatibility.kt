@@ -31,6 +31,8 @@ object DetectorCompatibility {
 
     internal val CHANGES = listOf(
         latReturnTilt,
+        Change("held-bench-descent", "translation-press-return-family-v10", "translation-press-return-family-v7",
+            setOf("flat_bench")),
         Change("reverse-fly-pause-return", "multi-axis-return-family-v8", "multi-axis-return-family-v7",
             setOf("machine_reverse_fly", "single_arm_cable_reverse_fly")),
     ) + gripGuards + listOf(
