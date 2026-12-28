@@ -195,6 +195,7 @@ class ProfiledMotionRepDetector(
         internal const val STABLE_DUMBBELL_RAISE = "cycle-axis-return-family-v41"
         internal const val SPLIT_RAISE_RETURN = "cycle-axis-return-family-v43"
         internal const val RECENTER_DUMBBELL_ROW = "cycle-axis-return-family-v36"
+        private val RECENTERED_DUMBBELL_ROWS = DYN_ONLY_ROWS + "bent_over_dumbbell_row"
         private val OVERHAND_PULL_UPS = setOf("pull_up", "weighted_pull_up", "assisted_pull_up")
         internal val ALL_HANG_PULL_UPS = OVERHAND_PULL_UPS + setOf("chin_up", "assisted_chin_up", "neutral_grip_pull_up")
 
@@ -224,7 +225,7 @@ class ProfiledMotionRepDetector(
         private fun baseAlgorithmId(exerciseId: String, family: MotionFamily): String = when {
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in ALL_HANG_PULL_UPS -> RECOVER_PREPARED_HANG
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId == "dumbbell_triceps_extension" -> DUMBBELL_EXTENSION_RETURN
-            family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId == "one_arm_dumbbell_row" -> RECENTER_DUMBBELL_ROW
+            family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in RECENTERED_DUMBBELL_ROWS -> RECENTER_DUMBBELL_ROW
             family == MotionFamily.FLEXION_EXTENSION && exerciseId == "cable_pushdown" -> "flexion-extension-pose-v11"
             family == MotionFamily.FLEXION_EXTENSION && exerciseId == "ez_lying_extension" -> "flexion-extension-pose-v10"
             family == MotionFamily.FLEXION_EXTENSION &&
@@ -514,12 +515,13 @@ class ProfiledMotionRepDetector(
         else if (cycleVersion >= 3 && profile.exerciseId in BAR_PULL_UPS)
         BarGripReturnDetector(profile, useNeutralTilt = cycleVersion >= 5 && profile.exerciseId == "neutral_grip_pull_up",
             recoverTiltPhase = cycleVersion >= 7, learnPreparedHang = cycleVersion >= 12, reportMissedReturn = shadowBarPullUp) else null
+    private val recenterDumbbellRow = algorithmId == RECENTER_DUMBBELL_ROW && profile.exerciseId in RECENTERED_DUMBBELL_ROWS
     private val rowReturnStopCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN &&
         hingeCounter == null &&
         profile.exerciseId in ROW_RETURN_STOP_EXERCISES
     ) RowReturnStopDetector(
-        dynOnly = profile.exerciseId in DYN_ONLY_ROWS,
-        recenterVelocity = algorithmId == RECENTER_DUMBBELL_ROW && profile.exerciseId == "one_arm_dumbbell_row",
+        dynOnly = recenterDumbbellRow || profile.exerciseId in DYN_ONLY_ROWS,
+        recenterVelocity = recenterDumbbellRow,
         requireMeasuredStroke = cycleVersion >= 4 &&
             (profile.exerciseId == "seated_row" || profile.exerciseId == "cable_seated_row" ||
                 cycleVersion >= 21 && profile.exerciseId in GUARDED_CABLE_ROWS),
