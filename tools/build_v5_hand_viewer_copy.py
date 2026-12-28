@@ -165,6 +165,7 @@ def grip_objects(objs, key=None):
     # Match the actual grip only, excluding the stem, rope block and end stops.
     attachments = {
         "cable_tower~h=high~g=straight~p=straight_arm": {"bar.005"},
+        "cable_curl_ez": {"ez_bar.002", "ez_bar.004"},
     }
     if key in attachments:
         return [o for o in objs if o["name"] in attachments[key]]
