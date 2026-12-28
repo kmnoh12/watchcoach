@@ -237,6 +237,7 @@ fun RecordsScreen(
             }
         }
     }
+    val dated = remember(records) { datedRecords(records) }
     val calendar: @Composable (dayHeight: Dp) -> Unit = { dayHeight ->
         val swipeStep = with(androidx.compose.ui.platform.LocalDensity.current) { 56.dp.toPx() }
         Column(Modifier.fillMaxWidth().testTag("records-calendar")
@@ -276,7 +277,7 @@ fun RecordsScreen(
                     fadeIn(tween(Motion.UI_MS, easing = Motion.UiEasing))) togetherWith
                     (slideOutHorizontally(tween(Motion.UI_MS, easing = Motion.UiEasing)) { -it / 3 * dir } +
                         fadeOut(tween(Motion.UI_MS / 2, easing = Motion.UiEasing)))
-            }, label = "calendar") { m -> CalendarGrid(m, records, dayHeight) }
+            }, label = "calendar") { m -> CalendarGrid(m, dated, dayHeight) }
         }
     }
     val monthLine: @Composable (Modifier) -> Unit = { monthLineModifier ->
@@ -389,15 +390,19 @@ private data class DatedRecord(
     val record: WorkoutRecord,
 )
 
+private fun datedRecords(records: List<WorkoutRecord>) = records.mapNotNull { record ->
+    runCatching { LocalDate.parse(record.date) }.getOrNull()?.let { DatedRecord(it, record) }
+}
+
+internal fun calendarMonthRingProgress(month: YearMonth, records: List<WorkoutRecord>): Map<Int, Float> =
+    monthProgress(month, datedRecords(records))
+
 /**
  * Computes per-day ring progress (`0.4f..1.0f`) for [month] by comparing each workout against
  * same-routine sessions within its trailing 30-day window (`D - 30 days .. D`).
  */
-internal fun calendarMonthRingProgress(month: YearMonth, records: List<WorkoutRecord>): Map<Int, Float> {
-    if (records.isEmpty()) return emptyMap()
-    val dated = records.mapNotNull { record ->
-        runCatching { LocalDate.parse(record.date) }.getOrNull()?.let { DatedRecord(it, record) }
-    }
+private fun monthProgress(month: YearMonth, dated: List<DatedRecord>): Map<Int, Float> {
+    if (dated.isEmpty()) return emptyMap()
     val byTitle = dated.filter { !it.record.cardioOnly }.groupBy { it.record.title }
     val dayProgress = mutableMapOf<Int, Float>()
     for (entry in dated) {
@@ -445,8 +450,8 @@ private fun recordRingProgress(target: DatedRecord, sameRoutineRecords: List<Dat
 }
 
 @Composable
-private fun CalendarGrid(month: YearMonth, records: List<WorkoutRecord>, dayHeight: Dp = 40.dp) {
-    val dayProgress = remember(month, records) { calendarMonthRingProgress(month, records) }
+private fun CalendarGrid(month: YearMonth, dated: List<DatedRecord>, dayHeight: Dp = 40.dp) {
+    val dayProgress = remember(month, dated) { monthProgress(month, dated) }
     val today = LocalDate.now()
     val cells: List<Int?> = List(month.atDay(1).dayOfWeek.value % 7) { null } + (1..month.lengthOfMonth()).toList()
     val circleSize = minOf(36.dp, (dayHeight - 2.dp).coerceAtLeast(24.dp))
