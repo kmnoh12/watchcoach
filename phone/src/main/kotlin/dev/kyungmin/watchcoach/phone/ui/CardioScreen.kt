@@ -8,6 +8,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kyungmin.watchcoach.core.CardioSettings
@@ -23,9 +24,7 @@ internal fun CardioControls(
     paused: Boolean,
     resting: Boolean,
     current: Boolean,
-    editing: Boolean,
     onAdjust: (CardioSettings) -> Unit,
-    onTime: () -> Unit,
     onPause: () -> Unit,
     onDone: () -> Unit,
 ) {
@@ -45,14 +44,8 @@ internal fun CardioControls(
                 if (canEdit) onAdjust(values.adjust(true, delta))
             }
         }
-        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.col_time_sec), color = KColors.White, modifier = Modifier.weight(1f))
-            val time = set.reps?.let { cardioTime(it * 1000L) } ?: "—"
-            Text(time, color = if (editing) KColors.Accent else KColors.White, fontSize = 20.sp,
-                modifier = Modifier.tapClickable(enabled = canEdit, onClick = onTime).padding(8.dp))
-        }
         if (preview || current && !resting || set.completed) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!preview && !set.completed) {
                     val label = context.getString(if (paused) R.string.notif_action_resume else R.string.notif_action_pause)
                     RestAction(label, label, if (paused) KIcon.Play else KIcon.Pause, false, Modifier.weight(1f), onPause)
@@ -64,6 +57,13 @@ internal fun CardioControls(
             }
         }
     }
+}
+
+/** How long this cardio has run, over the 3D card where a lift shows its rep count. */
+@Composable
+internal fun CardioClock(elapsedMs: () -> Long, modifier: Modifier = Modifier) {
+    Text(cardioTime(elapsedMs()), modifier, color = KColors.OnViewerAccent, fontSize = 35.sp, lineHeight = 37.sp,
+        fontWeight = FontWeight.Bold, maxLines = 1)
 }
 
 @Composable

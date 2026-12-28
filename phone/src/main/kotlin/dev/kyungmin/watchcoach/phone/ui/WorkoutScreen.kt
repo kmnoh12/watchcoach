@@ -246,15 +246,20 @@ fun ActiveWorkoutScreen(
     // Name, muscles, info button and the live watch panel drawn over the shared viewer.
     val viewerOverlay: @Composable BoxScope.(collapse: () -> Float) -> Unit = { collapse ->
         current?.let { exercise ->
+            val cardioRunning = exercise.cardio != null && !model.isPreview && model.holdElapsedMs != null
+            val cardioDone = if (exercise.cardio == null || cardioRunning) null
+                else exercise.sets.firstOrNull()?.takeIf { it.completed }?.reps
             WorkoutViewerOverlay(
                 name = exercise.name,
                 subtitle = exercise.muscles,
                 superset = exercise.superset,
                 collapse = collapse,
-                showLive = { short, large -> exercise.cardio == null && !model.isPreview && !(editing != null && (large || short)) && !(short && large) },
+                showLive = { short, large -> if (exercise.cardio != null) cardioRunning || cardioDone != null else !model.isPreview && !(editing != null && (large || short)) && !(short && large) },
                 onInfo = { actions.onExerciseInfo(activeIndex) },
             ) {
-                LivePanel(
+                if (exercise.cardio != null) CardioClock({
+                    cardioDone?.times(1000L) ?: ((model.holdElapsedMs ?: 0L) + if (model.paused) 0L else (now - model.holdReadAtMs).coerceAtLeast(0L))
+                }, Modifier.testTag("cardioClock")) else LivePanel(
                     liveTitle, liveTelemetry,
                     otherSide = exercise.sets.getOrNull(exercise.currentSetIndex)
                         ?.takeIf { it.otherSideWorking && !model.isPreview }
@@ -342,7 +347,8 @@ fun ActiveWorkoutScreen(
         val bars: @Composable (Boolean, Boolean, Dp) -> Unit = { sideKeypadOpen, forceOneRow, areaHeight ->
             RecordBanner(model.recordBanner)
             val setClockLeft = model.pausedSetClockMs ?: model.setClockEndAtMs?.let { (it - now).coerceAtLeast(0) }
-            model.holdElapsedMs?.let { elapsed ->
+            // Cardio shows its time on the 3D card.
+            model.holdElapsedMs?.takeIf { current?.cardio == null }?.let { elapsed ->
                 SetClockBar(elapsed + if (model.paused) 0 else (now - model.holdReadAtMs).coerceAtLeast(0), model.paused, {}, stopwatch = true)
             }
             if (setClockLeft != null) {
@@ -965,9 +971,8 @@ private fun ExercisePage(
     val table: @Composable (Boolean) -> Unit = { withHeader ->
         if (exercise.cardio != null && currentSet != null) {
             CardioControls(exercise.cardio, currentSet, model.isPreview, model.paused, resting,
-                exerciseIndex == model.exerciseIndex, editing?.exerciseIndex == exerciseIndex,
+                exerciseIndex == model.exerciseIndex,
                 onAdjust = { actions.onCardioChange(exerciseIndex, it) },
-                onTime = { onOpenEditor(EditTarget(exerciseIndex, 0, SetField.REPS)) },
                 onPause = actions::onTogglePause,
                 onDone = { actions.onToggleSet(exerciseIndex, 0) })
         } else {

@@ -2035,10 +2035,7 @@ class MainActivity : ComponentActivity() {
                         set.weightKg = weight
                     }
                     SetField.REPS -> {
-                        if (routineExercise.exercise.cardioMachine != null) {
-                            if (!set.completed) set.targetDurationSeconds = value.toIntOrNull()?.takeIf { it in 1..9_999 }
-                            return@forEach
-                        }
+                        if (routineExercise.exercise.cardioMachine != null) return@forEach // timed, never typed in
                         val reps = value.toIntOrNull()?.takeIf { it in 0..9_999 } ?: return@forEach
                         if (routineExercise.exercise.kind == ExerciseKind.HOLD) {
                             if (set.completed) set.durationSeconds = reps else set.targetDurationSeconds = reps

@@ -200,7 +200,7 @@ class PhoneWorkoutService : Service() {
                     val set = dev.kyungmin.watchcoach.core.WorkoutSessionReducer.nextPendingSet(snapshot)!!
                     val key = "${snapshot.sessionId}:${set.setId}:${set.attemptId}"
                     val buzz = getSharedPreferences("hold-target-haptic", MODE_PRIVATE)
-                    if ((set.cardioSettings == null || set.targetDurationSeconds != null) && buzz.getString("attempt", "") != key) {
+                    if (set.cardioSettings == null && buzz.getString("attempt", "") != key) {
                         holdWaiting = elapsed < (set.targetDurationSeconds ?: 30) * 1000L
                         if (!holdWaiting) {
                             buzz.edit().putString("attempt", key).apply()

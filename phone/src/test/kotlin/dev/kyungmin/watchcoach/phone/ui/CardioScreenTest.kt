@@ -39,7 +39,7 @@ class CardioScreenTest {
                     android.view.View(androidx.test.core.app.ApplicationProvider.getApplicationContext())
                 }
             } else CardioControls(settings.value ?: CardioSettings(machine), SetUi(1, "", "", null, false, false, "", 90, false),
-                true, false, false, true, false, { settings.value = it }, {}, {}, { started = settings.value })
+                true, false, false, true, { settings.value = it }, {}, { started = settings.value })
         }
         compose.onNodeWithText("유산소").performClick()
         compose.waitForIdle()
@@ -59,7 +59,7 @@ class CardioScreenTest {
         val before = mutableStateOf(false)
         compose.setContent {
             CardioControls(CardioSettings(machine.value), SetUi(1, "", "", null, false, false, "", 90, false),
-                before.value, false, false, true, false, {}, {}, {}, {})
+                before.value, false, false, true, {}, {}, {})
         }
         compose.onNodeWithText("시작 속도").assertDoesNotExist()
         before.value = true
@@ -67,6 +67,36 @@ class CardioScreenTest {
         machine.value = CardioMachine.BIKE
         compose.onNodeWithText("기구와 똑같이 맞춰주세요").assertDoesNotExist()
     }
+
+    @Test fun theCardShowsTheCardioTimeInsteadOfATypedOne() {
+        val now = System.currentTimeMillis()
+        fun model(running: Boolean) = WorkoutUiModel("자유운동", false, running, now - 3_661_000, 0, if (running) now else 0,
+            0, listOf(ExerciseUi("treadmill", "러닝머신", "", false, 90, 0, 0, 0, 1, 0,
+                listOf(SetUi(1, "1", "", if (running) null else 1606, !running, false, "", 90, false)), 0, 0, null,
+                cardio = CardioSettings(CardioMachine.TREADMILL))), 0, 0, 0, null,
+            holdElapsedMs = if (running) 63_000 else null, holdReadAtMs = now)
+        val shown = mutableStateOf(model(true))
+        val actions = java.lang.reflect.Proxy.newProxyInstance(WorkoutActions::class.java.classLoader,
+            arrayOf(WorkoutActions::class.java)) { proxy, method, args ->
+            when (method.name) {
+                "equals" -> proxy === args?.get(0)
+                "hashCode" -> System.identityHashCode(proxy)
+                "toString" -> "NoActions"
+                else -> null
+            }
+        } as WorkoutActions
+        compose.setContent {
+            ActiveWorkoutScreen(shown.value, actions, LiveLine("", "t"), LiveLine("", "t")) { android.view.View(appContext()) }
+        }
+        compose.onNodeWithText("01:03").assertExists()
+        compose.onNodeWithText("시간(초)").assertDoesNotExist()
+        compose.onNodeWithText("세트 진행 중", substring = true).assertDoesNotExist()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/cardio_running.png")
+        shown.value = model(false)
+        compose.onNodeWithText("26:46").assertExists()
+    }
+
+    private fun appContext() = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
 
     @Test fun runningAndFinishedCardioUseTheSameSession() {
         val context = RuntimeEnvironment.getApplication()
