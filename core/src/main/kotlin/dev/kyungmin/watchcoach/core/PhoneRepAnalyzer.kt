@@ -225,19 +225,26 @@ object PhoneRepAnalyzer {
         return Output(events, CapabilityOutputPolicy.sanitize(result))
     }
 
+    /**
+     * Mean turn (rad/s) or mean acceleration change (m/s^2) of a cycle that may override a watch zero. The watch's activity
+     * floor (0.25) only tells moving from still, and settling the hands on a dip machine passed it (0.27). In 672 recorded
+     * sets whose count matched, the strongest cycle was never below 0.64 and all but 4 of 8,694 reps were above 0.40.
+     */
+    private const val ZERO_OVERRIDE_MOTION = 0.40
+
     // A relative excursion can look periodic even at rest. To override zero, require at least
-    // one cycle with sustained motion above the watch's activity floor. A straight press can
-    // move the wrist without rotating it, so also check acceleration around its local baseline.
+    // one cycle that moves like a rep. A straight press can move the wrist without rotating it,
+    // so also check acceleration around its local baseline.
     private fun hasMotionEvidence(records: List<SensorCaptureRecord>, events: List<RepEvent>): Boolean =
         events.any { event ->
             val samples = records.asSequence().map { it.sample }
                 .filter { it.timestampNs in event.startTimestampNs..event.endTimestampNs }
-            if (samples.map { it.gyroMagnitude }.average() >= ProfiledMotionRepDetector.MOTION_GYRO_FLOOR) {
+            if (samples.map { it.gyroMagnitude }.average() >= ZERO_OVERRIDE_MOTION) {
                 return@any true
             }
             val acceleration = samples.map { it.accelerationMagnitude }.toList()
             val baseline = acceleration.average()
-            acceleration.map { kotlin.math.abs(it - baseline) }.average() >= ProfiledMotionRepDetector.MOTION_ACCELERATION_FLOOR
+            acceleration.map { kotlin.math.abs(it - baseline) }.average() >= ZERO_OVERRIDE_MOTION
         }
 
     private fun joined(segments: List<List<SensorCaptureRecord>>, document: SensorCaptureDocument) =

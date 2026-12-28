@@ -51,6 +51,10 @@ class PhoneRepAnalyzerTest {
         val quiet = replay(0.2f, 0)
         assertEquals(1, quiet.phoneReanalyzedReps)
         assertEquals(null, quiet.confirmedReps)
+        // Settling the hands on the grips is above the activity floor but weaker than any recorded set.
+        val settling = replay(0.5f, 0)
+        assertEquals(1, settling.phoneReanalyzedReps)
+        assertEquals(null, settling.confirmedReps)
         assertEquals(1, replay(1.2f, 0).confirmedReps)
         assertEquals(1, replay(0.2f, 0, acceleration = 1f).confirmedReps)
         assertEquals(1, replay(0.2f, 1).confirmedReps)

@@ -117,7 +117,7 @@ class ProfiledMotionRepDetector(
     companion object {
         private const val GRAVITY_FILTER_ALPHA = 0.10
         private const val MAX_SAMPLE_GAP_MS = 450L
-        internal const val MOTION_GYRO_FLOOR = 0.25
+        private const val MOTION_GYRO_FLOOR = 0.25
         internal const val MOTION_ACCELERATION_FLOOR = 0.25
         private const val FINISHED_STILL_NS = 2_500_000_000L
         private const val HELD_REP_STILL_NS = 4_000_000_000L
