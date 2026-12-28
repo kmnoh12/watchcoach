@@ -65,7 +65,7 @@ class DetectorCompatibilityTest {
     }
 
     @Test fun recoveryFallsBackToThePreviousPoseRulesForEachExercise() {
-        val beforeCountedStart = versionChanges - "counted-start-pose" - "additional-counted-start-poses"
+        val beforeCountedStart = versionChanges - "pushdown-rep-duration" - "counted-start-pose" - "additional-counted-start-poses"
         val older = beforeCountedStart.filterNot { it.startsWith("recover-") }.toSet()
         for ((exercise, version) in mapOf("barbell_biceps_curl" to 5, "cable_overhead_extension" to 5,
             "cable_pushdown" to 6, "machine_triceps_extension" to 6, "rope_extension" to 6, "rope_hammer_curl" to 7)) {

@@ -221,13 +221,15 @@ class ShortReturnRepTest {
         val samples = Motion().apply {
             hold(0.6)
             move(90.0, 1.0); move(0.0, 1.0)
-            move(90.0, 3.0); move(0.0, 3.0)
+            move(90.0, 4.0); move(0.0, 4.0)
             move(90.0, 1.0); move(0.0, 1.0)
             hold(1.0)
         }.samples
         val before = events(samples, old.id, exercise)
         assertEquals(3, before.size)
-        assertEquals(listOf(before.first(), before.last()), events(samples, profile.id, exercise))
+        val after = events(samples, profile.id, exercise)
+        assertEquals(listOf(before.first().endTimestampNs, before.last().endTimestampNs), after.map { it.endTimestampNs })
+        assertTrue(after.last().cueDelayMs <= before.last().cueDelayMs)
     }
 
     @Test fun lyingExtensionCountsANearReturnButNotAnUnfinishedSwing() {
