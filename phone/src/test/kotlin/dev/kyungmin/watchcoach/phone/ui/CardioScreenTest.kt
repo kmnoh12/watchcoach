@@ -62,6 +62,10 @@ class CardioScreenTest {
         val edited = CardioRecord(start.id, start.startedMs, 1_606_000, settings, 183, 216, 125)
         history.receive(edited)
         assertEquals(edited, loadResultPresentation(context, start.id).cardio)
+        repeat(26) { i ->
+            dev.kyungmin.watchcoach.phone.WorkoutVitalsStore(context)
+                .receive("1|${start.id}|${i + 1}000|${105 + i * 2 % 40}|0|3|WORKING", start.startedMs + i * 60_000L)
+        }
         compose.setContent {
             DesignedWorkoutResult(
                 ResultUi("인클라인 러닝머신", "", emptyList(), "", sessionId = start.id),
@@ -70,6 +74,7 @@ class CardioScreenTest {
         }
         compose.waitUntil(15000) { compose.onAllNodesWithText("183걸음").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("26:46").assertExists()
+        compose.onNodeWithText("143", substring = true).assertExists()
         compose.onNodeWithText("4.0 km/h").assertExists()
         compose.onNodeWithText("15%").assertExists()
         compose.onNodeWithText("125", substring = true).assertExists()

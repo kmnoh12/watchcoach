@@ -319,9 +319,12 @@ internal data class ResultPresentation(val title: String, val date: String, val 
 ) {
     val volumeWithUnit get() = volume + volumeUnit
     val setCount get() = exercises.filter { it.cardio == null }.sumOf { it.sets.size }
+    val hasHeart get() = heartPoints.isNotEmpty() || avgHeart != "—"
+    /** Every record of a workout that was only cardio; empty once it has a strength set. */
+    val cardioOnly: List<CardioRecord> get() = cardio?.let(::listOf) ?: exercises.takeIf { setCount == 0 }.orEmpty().mapNotNull { it.cardio }
 }
 
-internal fun cardioPresentation(context: Context, record: CardioRecord): ResultPresentation {
+private fun cardioPresentation(context: Context, record: CardioRecord, heart: WorkoutHeartSummary): ResultPresentation {
     val locale = LocaleFormat.activeLocale(context)
     val date = Instant.ofEpochMilli(record.startedMs).atZone(ZoneId.systemDefault())
     return ResultPresentation(
@@ -332,7 +335,9 @@ internal fun cardioPresentation(context: Context, record: CardioRecord): ResultP
         minutes = (record.elapsedMs / 60000).toInt(),
         volume = "", exercises = emptyList(), recordCount = 0,
         vitals = record.summary(context, withUnits = true),
-        avgHeart = record.averageBpm?.toString() ?: "—",
+        avgHeart = (record.averageBpm ?: heart.average?.toInt())?.toString() ?: "—",
+        maxHeart = heart.maximum?.toString() ?: "—",
+        heartPoints = heart.points.map { it.receivedAtMs to it.bpm },
         kcal = record.kcal.toString(),
         cardio = record,
     )
@@ -340,11 +345,11 @@ internal fun cardioPresentation(context: Context, record: CardioRecord): ResultP
 
 internal fun ResultPresentation.headline(context: Context): List<Triple<String, String, String>> {
     val duration = context.getString(R.string.result_duration)
-    val cardio = cardio
-    if (cardio != null) return buildList {
-        add(Triple(cardioTime(cardio.elapsedMs), "", duration))
-        add(Triple(kcal, "kcal", context.getString(R.string.result_calories)))
-        if (cardio.averageBpm != null) add(Triple(avgHeart, "bpm", context.getString(R.string.result_avg_hr)))
+    val rows = cardioOnly
+    if (rows.isNotEmpty()) return buildList {
+        add(Triple(cardioTime(rows.sumOf { it.elapsedMs }), "", duration))
+        add(Triple("${rows.sumOf { it.kcal }}", "kcal", context.getString(R.string.result_calories)))
+        if (avgHeart != "—") add(Triple(avgHeart, "bpm", context.getString(R.string.result_avg_hr)))
     }
     return listOf(
         Triple("$minutes", context.getString(R.string.unit_min_short), duration),
@@ -361,7 +366,8 @@ internal fun loadResultPresentation(context: Context, sessionId: String): Result
     val evidence = all.single { it.snapshot.sessionId == sessionId }
     val current = evidence.snapshot
     val done = current.plannedSets.filter { it.completed }
-    if (done.size == 1) done.single().cardioRecord?.let { return cardioPresentation(context, it) }
+    val heart = WorkoutVitalsStore(context).summary(sessionId, current.startedAtMs, evidence.finishedAtMs)
+    if (done.size == 1) done.single().cardioRecord?.let { return cardioPresentation(context, it, heart) }
     val records = all.map { it.snapshot }
     val comparisons = WorkoutComparison.compare(current, records)
     val rawHits = store.recordHits(sessionId)
@@ -485,7 +491,6 @@ internal fun loadResultPresentation(context: Context, sessionId: String): Result
             baselines.any { it.third.otherRoutine }, plain || percent)
     }
     val date = Instant.ofEpochMilli(current.startedAtMs).atZone(ZoneId.systemDefault())
-    val heart = WorkoutVitalsStore(context).summary(sessionId, current.startedAtMs, evidence.finishedAtMs)
     val kcal = runCatching {
         val fallback = UserProfileStore(context).profileForSession(sessionId)
         val profile = WorkoutWearingStore(context).frozenBodyProfile(sessionId, fallback).getOrThrow()

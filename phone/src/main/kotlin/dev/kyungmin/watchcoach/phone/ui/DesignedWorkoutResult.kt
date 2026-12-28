@@ -206,7 +206,7 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
                         Spacer(Modifier.height(6.dp))
                         data.exercises.forEach { ExerciseResultCard(it) }
                         // No watch heart data, no heart card.
-                        if (data.cardio == null && (data.heartPoints.isNotEmpty() || data.avgHeart != "—")) { Spacer(Modifier.height(10.dp)); ResultHeartCard(data) }
+                        if (data.hasHeart) { Spacer(Modifier.height(10.dp)); ResultHeartCard(data) }
                         Spacer(Modifier.height(12.dp))
                     } ?: Text(if (readFailed) stringResource(R.string.result_load_failed) else stringResource(R.string.result_loading), color = ResultMuted)
                     if (readFailed) TextButton(onClick = tapAction { retry++ }) { Text(stringResource(R.string.action_retry), color = ResultMint) }
@@ -266,7 +266,7 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
                 ResultButton(stringResource(R.string.result_save_photo), false, Modifier.weight(1f), 13, sheetSecondarySurface) { export(false) }
                 ResultButton(stringResource(R.string.result_copy_text), false, Modifier.weight(1f), 13, sheetSecondarySurface) {
                     read?.let { data -> (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(data.title,
-                        if (data.cardio != null) "${data.date}\n${data.title}\n${data.vitals}"
+                        if (data.cardioOnly.isNotEmpty()) "${data.date}\n${data.title}\n" + (data.cardio?.let { data.vitals } ?: data.exercises.joinToString("\n\n") { "${it.name}\n${it.best}" })
                         else "${data.date}\n${data.title}\n${context.countText(R.plurals.result_export_overview, data.setCount, data.minutes, data.volumeWithUnit, data.setCount)}\n" + data.exercises.joinToString("\n") { e -> e.name + " · " + if (detailed && e.cardio == null) e.sets.joinToString(" / ") { it.today } else e.best })) }
                 }
             }
@@ -469,12 +469,14 @@ internal fun ResultHeadlineStats(data: ResultPresentation) {
         val valueSp = (30f * minOf(1f, 1.25f / fontScale) * widthCap).sp
         val unitSp = (14f * minOf(1f, 1.25f / fontScale) * widthCap).sp
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            data.headline(LocalContext.current).forEachIndexed { i, (value, unit, label) ->
-                Column(Modifier.weight(if (data.cardio != null) 1f else if (i == 1) 1.4f else 1f)) {
+            // The heart card below already has the calories and heart rate.
+            val stats = data.headline(LocalContext.current).let { if (data.cardioOnly.isNotEmpty() && data.hasHeart) it.take(1) else it }
+            stats.forEachIndexed { i, (value, unit, label) ->
+                Column(Modifier.weight(if (data.cardioOnly.isNotEmpty()) 1f else if (i == 1) 1.4f else 1f)) {
                     Text(androidx.compose.ui.text.buildAnnotatedString {
                         append(value)
                         if (unit.isNotEmpty()) { pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = unitSp, color = ResultMuted, fontWeight = FontWeight.Normal)); append(" $unit"); pop() }
-                    }, color = ResultMint, fontSize = if (data.cardio != null) valueSp * .8f else valueSp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    }, color = ResultMint, fontSize = if (data.cardioOnly.isNotEmpty()) valueSp * .8f else valueSp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     FitText(label, ResultMuted, 12.sp, maxLines = 2)
                 }
             }
@@ -587,7 +589,7 @@ private fun ResultHeartCard(data: ResultPresentation) {
 @Composable
 internal fun ResultNumbers(data: ResultPresentation, compact: Boolean = false) {
     if (!compact) {
-        Column { ResultHeadlineStats(data); if (data.cardio == null && (data.heartPoints.isNotEmpty() || data.avgHeart != "—")) ResultHeartCard(data) }   // no watch heart data, no heart card
+        Column { ResultHeadlineStats(data); if (data.hasHeart) ResultHeartCard(data) }   // no watch heart data, no heart card
         return
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -607,11 +609,22 @@ internal fun ResultNumbers(data: ResultPresentation, compact: Boolean = false) {
 }
 
 @Composable
+private fun ResultExercisePreview(id: String) {
+    if (id.isNotEmpty() && ExercisePreviews.has(LocalContext.current, id)) androidx.compose.ui.viewinterop.AndroidView(
+        factory = { ExercisePreviewView(it, id) },
+        modifier = Modifier.padding(end = 12.dp).size(52.dp).clip(RoundedCornerShape(ResultCameraRadius.dp)),
+    )
+}
+
+@Composable
 internal fun ExerciseResultCard(exercise: ResultExercise, export: Boolean = false, initiallyExpanded: Boolean = false) {
     if (exercise.cardio != null) {
-        Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-            Text(exercise.name, color = ResultBone, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Text(exercise.best, color = ResultMuted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!export) ResultExercisePreview(exercise.exerciseId)
+            Column(Modifier.weight(1f)) {
+                Text(exercise.name, color = ResultBone, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Text(exercise.best, color = ResultMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+            }
         }
         return
     }
@@ -629,13 +642,7 @@ internal fun ExerciseResultCard(exercise: ResultExercise, export: Boolean = fals
                 }
             }
             Row(Modifier.fillMaxWidth().padding(start = side, end = side, top = if (export) 9.dp else 10.dp, bottom = if (export) 3.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                val previewContext = LocalContext.current
-                if (!export && exercise.exerciseId.isNotEmpty() && ExercisePreviews.has(previewContext, exercise.exerciseId)) {
-                    androidx.compose.ui.viewinterop.AndroidView(
-                        factory = { ExercisePreviewView(it, exercise.exerciseId) },
-                        modifier = Modifier.padding(end = 12.dp).size(52.dp).clip(RoundedCornerShape(ResultCameraRadius.dp)),
-                    )
-                }
+                if (!export) ResultExercisePreview(exercise.exerciseId)
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(exercise.name, color = ResultBone, fontSize = (if (export) 14 else 15).sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f, fill = false))

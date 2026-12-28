@@ -1,6 +1,8 @@
 package dev.kyungmin.watchcoach.phone
 
 import dev.kyungmin.watchcoach.core.*
+import dev.kyungmin.watchcoach.phone.ui.headline
+import dev.kyungmin.watchcoach.phone.ui.loadResultPresentation
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -46,6 +48,34 @@ class CardioHistoryTest {
         val file = java.io.ByteArrayOutputStream().also { UserBackup(context).export(it) }.toByteArray()
         UserBackup(context).restore(UserBackup(context).read(java.io.ByteArrayInputStream(file)))
         assertEquals("not a record", context.getSharedPreferences("cardio-history", 0).getString("broken", null))
+    }
+
+    @Test fun cardioResultReadsTheSessionHeartRateLikeStrength() {
+        val context = RuntimeEnvironment.getApplication()
+        val started = System.currentTimeMillis() - 600000
+        val row = CardioRecord(UUID.randomUUID().toString(), started, 600000, CardioSettings(CardioMachine.INCLINE), 1200, 99, null)
+        CardioHistory(context).receive(row)
+        listOf(120, 130, 150).forEachIndexed { i, bpm ->
+            WorkoutVitalsStore(context).receive("1|${row.id}|${i + 1}000|$bpm|0|3|WORKING", started + 10000 + i * 5000)
+        }
+        val result = loadResultPresentation(context, row.id)
+        assertEquals(listOf(120, 130, 150), result.heartPoints.map { it.second })
+        assertEquals("150", result.maxHeart)
+        assertEquals("125", result.avgHeart)
+    }
+
+    @Test fun twoCardioExercisesShowTimeAndCaloriesInsteadOfVolumeAndSets() {
+        val context = RuntimeEnvironment.getApplication()
+        val rows = listOf(CardioMachine.INCLINE to 600000L, CardioMachine.STAIRS to 300000L).mapIndexed { i, (machine, ms) ->
+            CardioRecord(UUID.randomUUID().toString(), 1700000000000 + i * 600000, ms, CardioSettings(machine), 100, 50 + i, null)
+        }
+        val first = rows[0].asSnapshot()
+        val both = first.copy(sessionId = "two", plannedSets = rows.mapIndexed { i, row ->
+            row.asSnapshot().plannedSets.single().copy(exerciseIndex = i)
+        })
+        FinishedWorkoutStore(context).finish(both, "유산소", 15)
+        val result = loadResultPresentation(context, "two")
+        assertEquals(listOf("15:00", "101"), result.headline(context).map { it.first })
     }
 
     @Test fun theCardioAnOlderVersionWasRunningIsSavedAndTheWatchResultReplacesIt() {

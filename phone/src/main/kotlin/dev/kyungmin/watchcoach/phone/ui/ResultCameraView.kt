@@ -1420,10 +1420,11 @@ internal class ResultCameraView(context: Context, private val owner: LifecycleOw
     ) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private fun photoStats(data: ResultPresentation): String {
-            val cardio = data.cardio ?: return context.countText(
+            val rows = data.cardioOnly
+            if (rows.isEmpty()) return context.countText(
                 R.plurals.result_photo_volume_sets, data.setCount, data.volumeWithUnit, data.setCount,
             )
-            return listOfNotNull("${cardio.kcal} kcal", cardio.averageBpm?.let { "$it bpm" }, cardio.stepText(context))
+            return listOfNotNull("${rows.sumOf { it.kcal }} kcal", data.avgHeart.takeIf { it != "—" }?.let { "$it bpm" }, data.cardio?.stepText(context))
                 .joinToString(" · ")
         }
 
