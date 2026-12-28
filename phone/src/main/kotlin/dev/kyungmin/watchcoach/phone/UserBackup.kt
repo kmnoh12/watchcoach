@@ -3,7 +3,6 @@ package dev.kyungmin.watchcoach.phone
 import android.content.Context
 import android.util.AtomicFile
 import android.util.Log
-import dev.kyungmin.watchcoach.core.CardioRecord
 import dev.kyungmin.watchcoach.core.ExerciseHistoryCodec
 import dev.kyungmin.watchcoach.core.WorkoutLogCodec
 import org.json.JSONArray
@@ -237,10 +236,7 @@ internal class UserBackup(private val context: Context, private val beforeStep: 
         require(contents.prefs.keys.containsAll(WHOLE)) { "Backup is incomplete" }
         contents.prefs.getValue("workout-log")["logs"]?.let { WorkoutLogCodec.decode(it as String) }
         contents.prefs.getValue("exercise-history")["logs"]?.let { ExerciseHistoryCodec.decode(it as String) }
-        contents.prefs.getValue("cardio-history").values.forEach { if (it as String != "") CardioRecord.decode(it) }
-        contents.prefs.getValue("cardio-pulse").forEach { (key, value) ->
-            require(value is Int || key.startsWith("provisional:") && value is Boolean)
-        }
+        // Not the old cardio rows: CardioHistory.migrate() reads them one by one and keeps the ones it cannot read.
         contents.prefs.getValue("finished-workouts").forEach { (key, value) -> if (key.startsWith("session:")) require(value is String) }
         contents.files[ROUTINES]?.let { bytes ->
             val file = File.createTempFile("backup-check", ".json", context.cacheDir)

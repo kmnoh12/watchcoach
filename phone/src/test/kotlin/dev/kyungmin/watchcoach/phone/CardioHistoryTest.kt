@@ -39,6 +39,15 @@ class CardioHistoryTest {
         assertEquals(mapOf("broken" to "not a record"), old.all)
     }
 
+    @Test fun anUnreadableOldRowDoesNotBlockRestoringABackup() {
+        val context = RuntimeEnvironment.getApplication()
+        RoutineLibraryStore(context).load().getOrThrow()
+        context.getSharedPreferences("cardio-history", 0).edit().putString("broken", "not a record").commit()
+        val file = java.io.ByteArrayOutputStream().also { UserBackup(context).export(it) }.toByteArray()
+        UserBackup(context).restore(UserBackup(context).read(java.io.ByteArrayInputStream(file)))
+        assertEquals("not a record", context.getSharedPreferences("cardio-history", 0).getString("broken", null))
+    }
+
     @Test fun theCardioAnOlderVersionWasRunningIsSavedAndTheWatchResultReplacesIt() {
         val context = RuntimeEnvironment.getApplication()
         val id = UUID.randomUUID().toString()
