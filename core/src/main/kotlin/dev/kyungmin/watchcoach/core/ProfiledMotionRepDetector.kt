@@ -59,7 +59,7 @@ enum class MotionFamily {
             ProfiledMotionRepDetector.RECOVER_PREPARED_HANG,
             ProfiledMotionRepDetector.RECENTER_DUMBBELL_ROW,
             ProfiledMotionRepDetector.REFRESH_PUSH_UP_REFERENCE,
-            ProfiledMotionRepDetector.EXTENSION_OPENING_REVERSAL, "cycle-axis-return-family-v39",
+            ProfiledMotionRepDetector.DUMBBELL_EXTENSION_RETURN, ProfiledMotionRepDetector.EXTENSION_OPENING_REVERSAL, "cycle-axis-return-family-v39",
             ProfiledMotionRepDetector.STABLE_CABLE_RAISE, ProfiledMotionRepDetector.STABLE_DUMBBELL_RAISE,
             "cycle-axis-return-family-v2", "cycle-axis-return-family-v3", "cycle-axis-return-family-v4",
             "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7",
@@ -186,6 +186,7 @@ class ProfiledMotionRepDetector(
         internal const val RECOVER_INITIAL_HANG = "cycle-axis-return-family-v29"
         internal const val SWING_RETURN = "cycle-axis-return-family-v31"
         internal const val RECOVER_PREPARED_HANG = "cycle-axis-return-family-v35"
+        internal const val DUMBBELL_EXTENSION_RETURN = "cycle-axis-return-family-v42"
         internal const val EXTENSION_OPENING_REVERSAL = "cycle-axis-return-family-v38"
         internal const val STABLE_CABLE_RAISE = "cycle-axis-return-family-v40"
         internal const val STABLE_DUMBBELL_RAISE = "cycle-axis-return-family-v41"
@@ -218,7 +219,7 @@ class ProfiledMotionRepDetector(
 
         private fun baseAlgorithmId(exerciseId: String, family: MotionFamily): String = when {
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in ALL_HANG_PULL_UPS -> RECOVER_PREPARED_HANG
-            family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId == "dumbbell_triceps_extension" -> EXTENSION_OPENING_REVERSAL
+            family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId == "dumbbell_triceps_extension" -> DUMBBELL_EXTENSION_RETURN
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId == "one_arm_dumbbell_row" -> RECENTER_DUMBBELL_ROW
             family == MotionFamily.FLEXION_EXTENSION &&
                 (exerciseId in COUNTED_START_POSES || exerciseId in ADDITIONAL_COUNTED_START_POSES) -> "flexion-extension-pose-v9"
@@ -508,7 +509,10 @@ class ProfiledMotionRepDetector(
         measurementRecipe in setOf(MeasurementRecipe.LATERAL_RAISE, MeasurementRecipe.ROW) ||
             profile.exerciseId in SEATED_ROWS || profile.exerciseId in RETURN_COUNTED
     )
-    private val cycleCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN &&
+    private val dumbbellExtension = if (algorithmId == DUMBBELL_EXTENSION_RETURN &&
+        profile.exerciseId == "dumbbell_triceps_extension"
+    ) DumbbellExtensionReturn() else null
+    private val cycleCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN && dumbbellExtension == null &&
         plank == null && hangReturn == null && hingeCounter == null && rowReturnStopCounter == null && chinCounter == null && gobletCounter == null
     ) CycleAxisRepDetector(
         countOnReturn = cycleCountOnReturn,
@@ -665,6 +669,7 @@ class ProfiledMotionRepDetector(
             if (swingReturn) motionNs = it.lastMotionNs
             return event
         }
+        dumbbellExtension?.let { return it.add(sample) }
         gobletCounter?.let { return it.add(sample) } // Standing is already observed. No predictive cue delay.
         chinCounter?.let { return it.add(sample) } // Already at the observed return; no predictive cue delay.
         if (pullUpHandedBack) return shadowPullUp(sample)
@@ -857,6 +862,7 @@ class ProfiledMotionRepDetector(
     fun finish(): ProfiledMotionRepEvent? = finishShifted()?.inRealTime()
 
     private fun finishShifted(): ProfiledMotionRepEvent? {
+        dumbbellExtension?.let { return it.finish() }
         if (plank != null || hangReturn != null) return null
         arcCounter?.let { return it.finish()?.asProfiledEvent() }
         excursionCounter?.let { return it.finishOpenReturn() } // null unless a v5 pulldown return was cut off
@@ -891,6 +897,7 @@ class ProfiledMotionRepDetector(
     }
 
     fun beginCounting() {
+        dumbbellExtension?.reset()
         press?.reset()
         pressStopCue?.reset()
         tempoCue?.reset()

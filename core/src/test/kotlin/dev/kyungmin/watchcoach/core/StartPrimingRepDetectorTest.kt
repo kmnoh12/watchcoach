@@ -423,7 +423,9 @@ class StartPrimingRepDetectorTest {
         }
 
         // 2) Asymmetric peaks with countOnReturn=false (dumbbell_triceps_extension): still prime plateau after mean subtraction must not emit a rep.
+        // The gyro-only fixture exercises the original cycle detector, without an overhead pose.
         val triProfile = ExerciseTrackingProfiles.resolve("dumbbell_triceps_extension")
+            .copy(id = ProfiledMotionRepDetector.EXTENSION_OPENING_REVERSAL)
         val triDetector = ProfiledMotionRepDetector(triProfile)
         val triPrime = stillSamples(60, startNs = 1_000_000_000L)
         val triStartNs = triPrime.last().timestampNs + stepNs

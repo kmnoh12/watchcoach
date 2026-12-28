@@ -42,6 +42,8 @@ object DetectorCompatibility {
             setOf("dumbbell_lateral_raise")),
         Change("flat-machine-bench-return", MachineBenchPressPath.ID, MachineBenchPressPath.V3_ID,
             setOf("flat_machine_bench_press")),
+        Change("dumbbell-extension-return", ProfiledMotionRepDetector.DUMBBELL_EXTENSION_RETURN,
+            ProfiledMotionRepDetector.EXTENSION_OPENING_REVERSAL, setOf("dumbbell_triceps_extension")),
         Change("extension-opening-reversal", ProfiledMotionRepDetector.EXTENSION_OPENING_REVERSAL, "cycle-axis-return-family-v15",
             setOf("dumbbell_triceps_extension")),
         Change("push-up-refresh-reference", ProfiledMotionRepDetector.REFRESH_PUSH_UP_REFERENCE, "cycle-axis-return-family-v34",

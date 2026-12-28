@@ -30,6 +30,13 @@ class DetectorCompatibilityTest {
         }
     }
 
+    @Test fun olderPhonesKeepTheExtensionOpeningReversal() {
+        val profile = ExerciseTrackingProfiles.resolve("dumbbell_triceps_extension")
+        val previous = DetectorCompatibility.forPhone(profile, versionChanges - "dumbbell-extension-return")
+        assertEquals("cycle-axis-return-family-v38", previous.id)
+        assertEquals("cycle-axis-return-family-v15", DetectorCompatibility.forPhone(profile, emptySet()).id)
+    }
+
     @Test fun changesAreNamedOnceAndSafeOnTheWire() {
         val changes = DetectorCompatibility.CHANGES
         assertEquals(changes.size, versionChanges.size)

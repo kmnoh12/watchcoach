@@ -3,6 +3,7 @@ package dev.kyungmin.watchcoach.core
 import java.io.File
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -94,23 +95,61 @@ class CycleAxisRepDetectorTest {
         assertTrue(delays.all { it in 0.0..0.7 }, "each rep is reported within 0.7 s of its peak: $delays")
     }
 
+    // Rotate gravity with the wrist about the same Y/Z axis as the gyro.
+    private fun overheadSwing(reps: Int): List<SensorSample> = (0..reps * 70).map { i ->
+        val phase = i * 2 * PI / 70
+        val angle = 0.55 * (1 - cos(phase))
+        val rate = 0.55 * 2 * PI / 1.4 * sin(phase)
+        SensorSample(1_000_000_000L + i * 20_000_000L,
+            (6.93 * sin(angle)).toFloat(), (4.9 * (1 + cos(angle))).toFloat(), (4.9 * (1 - cos(angle))).toFloat(),
+            0f, (rate * 0.707).toFloat(), (rate * 0.707).toFloat(), 3)
+    }
+
     @Test
     fun fastExtensionsReportTheFirstReversalBeforeTheNextRep() {
         val profile = ExerciseTrackingProfiles.resolve("dumbbell_triceps_extension")
-        val samples = obliqueSet(5, 1.4, 2.5)
+        val samples = overheadSwing(5)
         val detector = ProfiledMotionRepDetector(profile)
         detector.beginCounting()
-        val reports = samples.filter { detector.add(it) != null }.map { it.timestampNs - samples.first().timestampNs }
+        val reports = samples.mapNotNull { sample ->
+            detector.add(sample)?.let {
+                assertEquals(0L, it.cueDelayMs)
+                sample.timestampNs - samples.first().timestampNs
+            }
+        }
         assertEquals(5, reports.size)
-        assertTrue(reports.first() < 1_400_000_000L, reports.toString())
-        assertTrue(reports.zipWithNext().all { (a, b) -> b - a > 1_000_000_000L }, reports.toString())
+        reports.forEachIndexed { index, time ->
+            val top = (index + 1) * 1_400_000_000L
+            assertTrue(time in (top - 100_000_000L)..top, reports.toString())
+        }
 
+        // A stand-alone lift has no preceding descent and starts outside the bent pose.
         val lift = ProfiledMotionRepDetector(profile)
         lift.beginCounting()
-        val oneWay = samples.take(35) + samples.drop(35).take(38).map {
-            it.copy(gyroscopeX = 0f, gyroscopeY = 0f, gyroscopeZ = 0f)
-        }
+        val oneWay = samples.subList(35, 71).map { it.copy(accelerationZ = 4f) }
         assertTrue(oneWay.none { lift.add(it) != null })
+        assertEquals(null, lift.finish())
+
+        // Moving forward from the top can repeat the gyro swing without returning overhead.
+        val putDown = overheadSwing(1).drop(1).map {
+            it.copy(timestampNs = it.timestampNs + 7_000_000_000L, accelerationY = 2f)
+        }
+        assertTrue(putDown.none { detector.add(it) != null })
+        assertEquals(null, detector.finish())
+    }
+
+    @Test
+    fun extensionFinishOnlyClosesACompletedReturnOnce() {
+        val profile = ExerciseTrackingProfiles.resolve("dumbbell_triceps_extension")
+        val detector = ProfiledMotionRepDetector(profile)
+        val samples = overheadSwing(1)
+        detector.beginCounting()
+        assertTrue(samples.take(50).none { detector.add(it) != null })
+        assertEquals(null, detector.finish())
+        detector.beginCounting()
+        assertTrue(samples.take(65).none { detector.add(it) != null })
+        assertEquals(samples[64].timestampNs, detector.finish()?.endTimestampNs)
+        assertEquals(null, detector.finish())
     }
 
     @Test
@@ -181,7 +220,7 @@ class CycleAxisRepDetectorTest {
                 "machine_lateral_raise" -> 33
                 "seated_row", "cable_seated_row" -> 27
                 "one_arm_dumbbell_row" -> 36
-                "dumbbell_triceps_extension" -> 38
+                "dumbbell_triceps_extension" -> 42
                 else -> 15
             }
             assertEquals("cycle-axis-return-family-v$version", profile.id, id)
