@@ -55,8 +55,15 @@ internal fun CardioControls(
                     RestAction(label, label, if (paused) KIcon.Play else KIcon.Pause, false, Modifier.weight(1f), onPause)
                 }
                 if (preview || !paused || set.completed) {
-                    val label = context.getString(if (preview) R.string.cardio_start else R.string.cardio_end)
-                    RestAction(label, label, if (preview) KIcon.Play else KIcon.Check, true, Modifier.weight(1f), onDone)
+                    val label = context.getString(when {
+                        preview -> R.string.cardio_start
+                        set.completed -> R.string.col_done
+                        else -> R.string.cardio_end
+                    })
+                    val description = if (set.completed) {
+                        context.getString(R.string.cd_set_completed, context.getString(R.string.cardio_home))
+                    } else label
+                    RestAction(label, description, if (preview) KIcon.Play else KIcon.Check, accent = !set.completed, Modifier.weight(1f), onDone)
                 }
             }
         }

@@ -145,6 +145,27 @@ class CardioScreenTest {
         compose.onNodeWithText("속도 단계").assertDoesNotExist()
     }
 
+    @Test fun completedCardioShowsDoneLikeStrengthAndTogglesCompletionOnTap() {
+        var toggled = 0
+        compose.setContent {
+            CardioControls(
+                CardioSettings(CardioMachine.TREADMILL),
+                SetUi(1, "1", "", 600, true, false, "", 90, false),
+                preview = false,
+                paused = false,
+                resting = false,
+                current = false,
+                onAdjust = {},
+                onPause = {},
+                onDone = { toggled++ },
+            )
+        }
+        compose.onNodeWithText("종료").assertDoesNotExist()
+        compose.onNodeWithText("완료").assertExists()
+        compose.onNodeWithContentDescription("유산소 완료됨").performClick()
+        assertEquals(1, toggled)
+    }
+
     private fun appContext() = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
 
     @Test fun runningAndFinishedCardioUseTheSameSession() {
