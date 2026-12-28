@@ -2201,6 +2201,7 @@ MOTIONS = {
     "zercher_squat": zercher_barbell_clear,
     "front_squat": barbell_clear_front(-.068, .000),
     "hang_clean": clean_front_rack((.15, .25), (.83, .92), (0.0, -.030, -.045)),
+    "power_clean": clean_front_rack((.54, .68), None, (0.0, -.040, -.074)),
     "upright_row_dumbbell": upright_row_db_clear,
     "leg_press_calf": leg_press_calf_clear,
     "russian_twist": russian_twist_arms_clear,
