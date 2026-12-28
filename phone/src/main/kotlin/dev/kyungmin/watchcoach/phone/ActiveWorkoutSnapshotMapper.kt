@@ -47,8 +47,8 @@ internal object ActiveWorkoutSnapshotMapper {
         workout: MainActivity.ActiveWorkout,
         activeRestEndAtMs: Long,
         pausedRestRemainingMs: Long,
+        previous: WorkoutSnapshot? = SessionStore(context).loadActive().getOrNull()?.takeIf { it.sessionId == workout.sessionId },
     ): WorkoutSnapshot {
-        val previous = SessionStore(context).loadActive().getOrNull()?.takeIf { it.sessionId == workout.sessionId }
         return WorkoutSnapshot(
             sessionId = workout.sessionId,
             routineId = workout.routine.id,

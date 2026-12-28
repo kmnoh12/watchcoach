@@ -1844,16 +1844,21 @@ class MainActivity : ComponentActivity() {
         RoutineListEditor.loadLastSets(item, last)
 
     /** The rest after a grouped set and whether a running one is only a move; null leaves it to the exercise's own rest. */
-    private fun supersetRest(workout: ActiveWorkout): Pair<Int, Boolean>? {
-        if (workout.routine.exercises.none { item -> item.sets.any { it.superset != null } }) return null
-        val snapshot = workoutSnapshot(workout)
+    private fun supersetRest(snapshot: WorkoutSnapshot, next: PlannedSetSnapshot?): Pair<Int, Boolean>? {
+        if (snapshot.plannedSets.none { it.superset != null }) return null
         val resting = activeRestEndAtMs > 0L || pausedRestRemainingMs > 0L
-        val set = if (resting) Supersets.restingSet(snapshot) else WorkoutSessionReducer.nextPendingSet(snapshot)
+        val set = if (resting) Supersets.restingSet(snapshot) else next
         return set?.takeIf { it.superset != null }?.let { Supersets.restSeconds(snapshot, it) to (resting && Supersets.isMove(snapshot, it)) }
     }
 
     private fun buildWorkoutModel(workout: ActiveWorkout): WorkoutUiModel {
         val isActive = activeWorkout === workout
+        // Drawing must not advance the editing store's revision and silently accept a stale edit.
+        val saved = if (isActive) SessionStore(this).loadActive().getOrNull()?.takeIf { it.sessionId == workout.sessionId } else null
+        val snapshot = if (isActive) ActiveWorkoutSnapshotMapper.toSnapshot(
+            this, workout, activeRestEndAtMs, pausedRestRemainingMs, saved,
+        ) else null
+        val next = snapshot?.let(WorkoutSessionReducer::nextPendingSet)
         return ActiveWorkoutUiPresenter.buildWorkoutModel(
             context = this,
             workout = workout,
@@ -1862,8 +1867,9 @@ class MainActivity : ComponentActivity() {
             activeRestEndAtMs = activeRestEndAtMs,
             pausedRestRemainingMs = pausedRestRemainingMs,
             carryHistory = carryHistory,
-            nextTarget = if (isActive) nextWorkoutTarget(workout) else null,
-            supersetRest = if (isActive) supersetRest(workout) else null,
+            nextTarget = next,
+            supersetRest = snapshot?.let { supersetRest(it, next) },
+            clockSnapshot = saved,
             recordBanner = recordBannerFor(workout),
         )
     }

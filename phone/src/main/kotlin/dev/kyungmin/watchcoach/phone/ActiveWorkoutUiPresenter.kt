@@ -21,6 +21,7 @@ import dev.kyungmin.watchcoach.core.SetRepSource
 import dev.kyungmin.watchcoach.core.TrackingMode
 import dev.kyungmin.watchcoach.core.UnilateralStage
 import dev.kyungmin.watchcoach.core.WeightUnit
+import dev.kyungmin.watchcoach.core.WorkoutSnapshot
 import dev.kyungmin.watchcoach.core.WorkoutVolume
 import dev.kyungmin.watchcoach.core.cleanWeightText
 import dev.kyungmin.watchcoach.core.needsPositionMatching
@@ -101,6 +102,7 @@ internal object ActiveWorkoutUiPresenter {
         nextTarget: PlannedSetSnapshot?,
         supersetRest: Pair<Int, Boolean>?,
         recordBanner: RecordBannerUi?,
+        clockSnapshot: WorkoutSnapshot? = if (isActive) SessionStore(context).loadActive().getOrNull()?.takeIf { it.sessionId == workout.sessionId } else null,
     ): WorkoutUiModel {
         fun usesPounds(exerciseId: String) = exerciseId in workout.poundExercises
         fun volumeUnit(exerciseId: String) = if (usesPounds(exerciseId)) POUNDS_PER_KG else 1.0
@@ -139,9 +141,7 @@ internal object ActiveWorkoutUiPresenter {
             }.singleOrNull()
         } else null
         val clockNow = System.currentTimeMillis()
-        // Read through a separate store: drawing must not mark a service's commit as seen by this screen, or the next
-        // edit would save the older screen state over it instead of being refused.
-        val clockSnapshot = if (isActive) SessionStore(context).loadActive().getOrNull()?.takeIf { it.sessionId == workout.sessionId } else null
+        // Use the persisted clock, even when the in-memory plan has unsaved edits.
         val clockRemaining = clockSnapshot?.let { SetClock.remainingMs(it, clockNow, ManualAutoFinishSetting.isEnabled(context)) }
         return WorkoutUiModel(
             routineName = workout.routine.name,
