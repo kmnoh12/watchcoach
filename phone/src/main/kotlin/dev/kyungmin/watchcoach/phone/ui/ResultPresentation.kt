@@ -186,7 +186,7 @@ internal fun resultNextGoals(
             val allSetsForExercise = current.plannedSets.filter { it.exerciseIndex == first.exerciseIndex }.sortedBy { it.setIndex }
             val planSets = currentLog.sets.mapIndexed { i, s ->
                 val targetReps = s.targetReps?.takeIf { it > 0 } ?: s.reps.takeIf { it > 0 } ?: defaultUpper
-                val upper = maxOf(s.upperReps ?: 0, defaultUpper, targetReps)
+                val upper = s.upperReps ?: maxOf(defaultUpper, targetReps)
                 val pos = s.positionKey.ifEmpty {
                     val raw = allSetsForExercise.getOrNull(i)
                     "${raw?.setId ?: i}:${if (s.isWarmup) "WARMUP" else "NORMAL"}:${raw?.gripType.orEmpty()}"

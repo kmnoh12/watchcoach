@@ -154,7 +154,8 @@ internal class ProgressionPlanStore(private val context: Context) {
                     (set.repSource == SetRepSource.MANUAL || analysis?.repConfidence?.let { it.isFinite() && it >= 0.72 } != false)
                 LoggedSet(set.weightKg, set.performedReps ?: 0, set.targetReps, set.setType == "WARMUP", set.completed,
                     set.performedReps != null, row?.getString("position")?.substringBefore(":")?.let { "$it:${set.setType}:${set.gripType}" }.orEmpty(),
-                    maxOf(row?.optInt("upper") ?: 0, ProgressionDefaults.upper(set.pattern) ?: 10, set.targetReps),
+                    // The ceiling the plan had. Reps already above it must not lift it, or the result shows another goal.
+                    row?.optInt("upper")?.takeIf { it > 0 } ?: maxOf(ProgressionDefaults.upper(set.pattern) ?: 10, set.targetReps),
                     row?.takeUnless { it.isNull("bodyWeight") }?.getDouble("bodyWeight") ?: bodyWeight,
                     progressionLoad(set.exerciseId, set.exerciseName, set.pattern, set.equipment, sets.map { it.weightKg }),
                     eligible, set.completedDurationMs, set.durationSeconds, set.targetDurationSeconds,
