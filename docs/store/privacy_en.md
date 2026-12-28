@@ -9,11 +9,11 @@ WatchCoach records and analyzes workouts without an account. It does not send wo
 
 ## Workouts and profile
 
-Your phone stores routines, workout dates and times, weights, reps, rest periods, analysis results, preferences and device and workout identifiers. Optional profile details include height, weight and measurement date, age, gender, body fat, skeletal muscle mass, goals, experience, limitations, equipment and watch placement. These help configure workouts and estimate calories.
+Your phone stores routines, workout dates and times, weights, reps, rest periods, analysis results, preferences and device and workout identifiers. Optional profile details include height, weight and measurement date, age, gender, body fat, skeletal muscle mass, goals, experience, limitations, equipment and watch placement. These help configure workouts and estimate calories. For cardio the app stores time, the speed, incline or intensity you enter, estimated calories, and the average heart rate, step count and floors climbed measured by the watch. Steps are counted if you allow the physical activity permission. Floors on real stairs are calculated with the watch's barometer.
 
 ## Watch connection
 
-Paired devices exchange plans, settings, progress and results through the Wear OS Data Layer in Google Play services. During workouts the watch measures motion and, with permission, heart rate. The phone stores raw sensor data and heart rate records to count reps and analyze workouts. Pending transfers may remain on the watch.
+Paired devices exchange plans, settings, progress and results through the Wear OS Data Layer in Google Play services. During workouts the watch measures motion and, with permission, heart rate. The phone stores raw sensor data and heart rate records to count reps and analyze workouts. Pending transfers may remain on the watch. Without a Bluetooth connection, data may pass through Google servers over Wi-Fi or a mobile network. That transfer is end-to-end encrypted.
 
 ## Camera and diagnostics
 
@@ -21,7 +21,7 @@ When you count reps with the camera, MediaPipe analyzes poses on your device. Th
 
 ## Backup and sharing
 
-Depending on Android settings, workout history and preferences may be backed up automatically or transferred between devices. Raw heart rate data, sensor files and device profile files on the phone are excluded from automatic cloud backup but may be included in direct device transfers. Your manual ZIP backup includes workouts, heart rate, profile and settings. You choose where to save it, including cloud storage. Saving or sharing result images or photos or copying text may leave copies in your gallery, selected app or clipboard.
+Depending on Android settings, workout history and preferences may be backed up automatically or transferred between devices. Raw heart rate data, sensor files and device profile files on the phone are excluded from automatic cloud backup but may be included in direct device transfers. Automatic backup includes average cardio heart rate, estimated calories, the weight and measurement date used for calorie estimates, and the last live heart rate value received from the watch. Your manual ZIP backup includes workouts, heart rate, profile and settings. You choose where to save it, including cloud storage. The exported backup file is not encrypted. Anyone who has the file can read it. Saving or sharing result images or photos or copying text may leave copies in your gallery, selected app or clipboard.
 
 ## Retention and deletion
 
