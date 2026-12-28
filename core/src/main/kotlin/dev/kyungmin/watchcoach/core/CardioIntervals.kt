@@ -10,9 +10,9 @@ object CardioIntervals {
 
     enum class Gait { STILL, WALK, RUN }
 
-    /** [speedKmh] is a rough figure from step rate; null when still. */
+    /** [speedKmh] is the estimate in halves, [rawKmh] the figure before it was settled; null when still. */
     data class Segment(val startMs: Long, val endMs: Long, val gait: Gait, val cadence: Int, val intensity: Double,
-        val speedKmh: Double?, val averageBpm: Int?)
+        val speedKmh: Double?, val averageBpm: Int?, val rawKmh: Double? = null)
 
     class Trace(val times: LongArray, val axes: List<DoubleArray>, val heart: List<Pair<Long, Int>>,
         val settings: List<Pair<Long, CardioSettings>> = emptyList())
@@ -52,12 +52,17 @@ object CardioIntervals {
     private const val RUN_SPLIT = 8
     private const val SETTLE_SECONDS = 10    // the belt speeds up and the hands leave the buttons
     private const val ANCHOR_SECONDS = 25
+    private const val SAME_KMH = 0.35
+    private const val BRIEF_SECONDS = 60
+    private const val BRIEF_KMH = 0.75
 
     /** [clear]: this second had a swing of its own to read. */
     private class Second(val gait: Gait, val cadence: Int, val intensity: Double, val clear: Boolean)
 
     /** The step rate this person had at the speed set on the machine. */
-    private class Anchor(val kmh: Double, val cadence: Int, val gait: Gait)
+    private class Anchor(val kmh: Double, val cadence: Int, val gait: Gait, val at: Int)
+
+    private class Stretch(val from: Int, val to: Int, val gait: Gait, val raw: Double?, val kmh: Double?)
 
     /** The first steady stretch after the start. A rate that still climbs belongs to a belt still speeding up. */
     private fun anchor(seconds: List<Second>, gaits: List<Gait>, kmh: Double): Anchor? {
@@ -69,7 +74,7 @@ object CardioIntervals {
                 seconds.subList(from, to).count { it.clear } < ANCHOR_SECONDS * 4 / 5) continue
             val usual = median(rates)
             val drift = abs(median(rates.take(ANCHOR_SECONDS / 2)) - median(rates.takeLast(ANCHOR_SECONDS / 2)))
-            if (drift <= 2 && rates.count { abs(it - usual) <= 4 } >= ANCHOR_SECONDS * 4 / 5) return Anchor(kmh, usual, gait)
+            if (drift <= 2 && rates.count { abs(it - usual) <= 4 } >= ANCHOR_SECONDS * 4 / 5) return Anchor(kmh, usual, gait, from)
         }
         return null
     }
@@ -94,24 +99,58 @@ object CardioIntervals {
             seconds.size -> trace.times.last()
             else -> origin + (index * HOP + WINDOW / 2) * STEP_MS
         }
-        return cuts.toList().zipWithNext().map { (from, to) ->
+        fun cadence(from: Int, to: Int) = median(seconds.subList(from, to).map { it.cadence }.filter { it > 0 }.ifEmpty { listOf(0) })
+        val stretches = settle(cuts.toList().zipWithNext().map { (from, to) ->
             val gait = gaits[from]
-            val part = seconds.subList(from, to)
-            val cadence = if (gait == Gait.STILL) 0 else median(part.map { it.cadence }.filter { it > 0 }.ifEmpty { listOf(0) })
-            var speed: Double? = null
-            if (gait != Gait.STILL && cadence > 0) {
-                // Steps get longer as they get quicker, so speed follows the square of the step rate.
-                val usualStride = if (gait == Gait.RUN) 1.0 * cadence / 165 else 0.72 * cadence / 110
-                val kmh = anchor?.takeIf { it.gait == gait }?.let { it.kmh * cadence * cadence / (it.cadence * it.cadence) }
-                    ?: (cadence / 60.0 * usualStride * 3.6)
-                speed = Math.round(kmh * 10) / 10.0
-            }
-            val start = time(from)
-            val end = time(to)
-            val bpm = trace.heart.filter { it.first in start..end }.map { it.second }
-            Segment(start - origin, end - origin, gait, cadence, part.map { it.intensity }.average(), speed,
-                if (bpm.isEmpty()) null else bpm.average().toInt())
+            val rate = cadence(from, to)
+            Stretch(from, to, gait, if (gait == Gait.STILL || rate == 0) null else speed(rate, gait, anchor), null)
+        }, anchor)
+        return stretches.map {
+            val start = time(it.from)
+            val end = time(it.to)
+            val bpm = trace.heart.filter { (at, _) -> at in start..end }.map { (_, value) -> value }
+            Segment(start - origin, end - origin, it.gait, if (it.gait == Gait.STILL) 0 else cadence(it.from, it.to),
+                seconds.subList(it.from, it.to).map { second -> second.intensity }.average(), it.kmh,
+                if (bpm.isEmpty()) null else bpm.average().toInt(), it.raw)
         }
+    }
+
+    /** Steps get longer as they get quicker, so speed follows the square of the step rate. */
+    private fun speed(cadence: Int, gait: Gait, anchor: Anchor?): Double {
+        if (anchor?.gait == gait) return anchor.kmh * cadence * cadence / (anchor.cadence * anchor.cadence)
+        val stride = if (gait == Gait.RUN) 1.0 * cadence / 165 else 0.72 * cadence / 110
+        return cadence / 60.0 * stride * 3.6
+    }
+
+    /**
+     * An estimate, so it is given in halves. A new incline changes the step a little at the same speed: a short, small
+     * difference is not a new speed, and a figure close to a speed already walked is that speed again. Until the rate
+     * is steady the speed set at the start holds.
+     */
+    private fun settle(stretches: List<Stretch>, anchor: Anchor?): List<Stretch> {
+        val known = mutableListOf<Pair<Gait, Double>>()
+        if (anchor != null) known += anchor.gait to anchor.kmh
+        val result = mutableListOf<Stretch>()
+        for (next in stretches) {
+            val before = result.lastOrNull()
+            val raw = next.raw
+            val kmh = when {
+                raw == null -> null
+                anchor != null && next.gait == anchor.gait && next.from < anchor.at -> anchor.kmh
+                before?.kmh != null && before.gait == next.gait && next.to - next.from < BRIEF_SECONDS && abs(raw - before.kmh) < BRIEF_KMH -> before.kmh
+                else -> known.filter { it.first == next.gait && abs(it.second - raw) <= SAME_KMH }.minByOrNull { abs(it.second - raw) }?.second
+                    ?: (Math.round(raw * 2) / 2.0)
+            }
+            if (kmh != null && (next.gait to kmh) !in known) known += next.gait to kmh
+            if (before != null && before.gait == next.gait && before.kmh == kmh) {
+                result.removeAt(result.lastIndex)
+                val length = (before.to - before.from).toDouble()
+                val more = next.to - next.from
+                val mixed = if (before.raw == null || raw == null) null else (before.raw * length + raw * more) / (length + more)
+                result += Stretch(before.from, next.to, next.gait, mixed, kmh)
+            } else result += Stretch(next.from, next.to, next.gait, raw, kmh)
+        }
+        return result
     }
 
     private fun resample(trace: Trace): List<DoubleArray> {

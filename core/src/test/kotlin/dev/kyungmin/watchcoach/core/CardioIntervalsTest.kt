@@ -60,6 +60,12 @@ class CardioIntervalsTest {
         assertEquals(4.5, segments[1].speedKmh!!, 0.2)
     }
 
+    @Test fun speedsComeInHalvesAndAnInclineWobbleIsNotANewSpeed() {
+        // 5.0, a brief 5.4 while the incline changes, 3.0, and back at a slightly quicker step than before.
+        val segments = CardioIntervals.analyze(trace(Triple(120, 117, 2.5), Triple(40, 122, 2.6), Triple(120, 90, 1.8), Triple(120, 120, 2.6)), 5.0)
+        assertEquals(listOf(5.0, 3.0, 5.0), segments.map { it.speedKmh })
+    }
+
     @Test fun stillAndTooShort() {
         assertEquals(listOf(CardioIntervals.Gait.STILL), CardioIntervals.analyze(trace(Triple(40, 100, 0.1))).map { it.gait })
         assertTrue(CardioIntervals.analyze(trace(Triple(3, 110, 2.5))).isEmpty())

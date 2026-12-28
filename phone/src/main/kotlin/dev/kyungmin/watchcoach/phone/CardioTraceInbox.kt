@@ -39,7 +39,7 @@ internal object CardioTraceInbox {
         if (start?.treadmill != false) CardioIntervals.analyze(trace, start?.let { it.speedTenths / 10.0 }).forEach {
             segments.put(JSONObject().put("fromSeconds", it.startMs / 1000).put("toSeconds", it.endMs / 1000)
                 .put("gait", it.gait.name).put("stepsPerMinute", it.cadence).put("intensity", it.intensity)
-                .put("estimatedKmh", it.speedKmh ?: JSONObject.NULL).put("averageBpm", it.averageBpm ?: JSONObject.NULL))
+                .put("estimatedKmh", it.speedKmh ?: JSONObject.NULL).put("rawKmh", it.rawKmh ?: JSONObject.NULL).put("averageBpm", it.averageBpm ?: JSONObject.NULL))
         }
         return JSONObject().put("id", id).put("record", record?.encode() ?: JSONObject.NULL)
             // What the user set and when: the answers the segments are compared with.
