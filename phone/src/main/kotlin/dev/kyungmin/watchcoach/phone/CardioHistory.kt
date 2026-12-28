@@ -1,6 +1,7 @@
 package dev.kyungmin.watchcoach.phone
 
 import android.content.Context
+import android.util.Log
 import dev.kyungmin.watchcoach.core.CardioMachine
 import dev.kyungmin.watchcoach.core.WorkoutSnapshot
 import dev.kyungmin.watchcoach.core.calories
@@ -21,12 +22,15 @@ internal class CardioHistory(private val context: Context) {
         for ((id, value) in history.all) {
             val text = value as? String ?: continue
             if (text.isEmpty()) continue // Keep old deletion receipts.
-            val row = CardioRecord.decode(text)
-            require(row.id == id)
-            val bpm = pulse.getInt(id, 0).takeIf { it > 0 } ?: row.averageBpm
-            FinishedWorkoutStore(context).importCardio(row.copy(averageBpm = bpm), pulse.getBoolean("provisional:$id", false))
-            check(history.edit().remove(id).commit())
-            check(pulse.edit().remove(id).remove("provisional:$id").commit())
+            // This runs at every start: one bad row stays where it is and must not stop the app or the other rows.
+            runCatching {
+                val row = CardioRecord.decode(text)
+                require(row.id == id)
+                val bpm = pulse.getInt(id, 0).takeIf { it > 0 } ?: row.averageBpm
+                FinishedWorkoutStore(context).importCardio(row.copy(averageBpm = bpm), pulse.getBoolean("provisional:$id", false))
+                check(history.edit().remove(id).commit())
+                check(pulse.edit().remove(id).remove("provisional:$id").commit())
+            }.onFailure { Log.w("WatchCoachCardio", "old cardio record kept for a later try id=$id", it) }
         }
     }
 

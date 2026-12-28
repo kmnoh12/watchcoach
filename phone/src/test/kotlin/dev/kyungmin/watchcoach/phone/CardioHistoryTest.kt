@@ -28,6 +28,17 @@ class CardioHistoryTest {
         assertEquals(1, WorkoutLogStore(context).load().size)
     }
 
+    @Test fun anUnreadableOldRowIsKeptAndDoesNotStopTheAppOrTheOtherRows() {
+        val context = RuntimeEnvironment.getApplication()
+        val row = CardioRecord(UUID.randomUUID().toString(), 1700000000000, 42000,
+            CardioSettings(CardioMachine.STAIRS), 75, 15, 121)
+        val old = context.getSharedPreferences("cardio-history", 0)
+        old.edit().putString("broken", "not a record").putString(row.id, row.encode()).commit()
+        org.robolectric.Robolectric.buildActivity(MainActivity::class.java).setup()
+        assertEquals(listOf(row), CardioHistory(context).load())
+        assertEquals(mapOf("broken" to "not a record"), old.all)
+    }
+
     @Test fun replayAndDeletionKeepStrengthAndPulseSeparate() {
         val context = RuntimeEnvironment.getApplication()
         val history = CardioHistory(context)

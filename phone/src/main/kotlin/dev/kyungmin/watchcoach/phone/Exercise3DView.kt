@@ -141,9 +141,11 @@ class Exercise3DView(
     }
 
     /** A cardio machine's pace changed; the page keeps moving at the new one. */
-    fun setCardio(first: Double, second: Double) {
-        if (cardio == first to second) return
-        cardio = first to second
+    fun setCardio(settings: dev.kyungmin.watchcoach.core.CardioSettings) {
+        val values = if (settings.treadmill) settings.speedTenths / 10.0 to settings.gradeHalves / 2.0
+            else settings.level.toDouble() to settings.watts.toDouble()
+        if (cardio == values) return
+        cardio = values
         paintCardio()
     }
 

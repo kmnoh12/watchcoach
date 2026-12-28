@@ -292,11 +292,7 @@ fun ActiveWorkoutScreen(
                     if (view is Exercise3DView) {
                         view.contentDescription = view.context.getString(R.string.cd_exercise_3d, exercise.name)
                         view.showExercise(exercise.id, exercise.viewerLoadKg)
-                        exercise.cardio?.let { settings ->
-                            val first = if (settings.treadmill) settings.speedTenths / 10.0 else settings.level.toDouble()
-                            val second = if (settings.treadmill) settings.gradeHalves / 2.0 else settings.watts.toDouble()
-                            view.setCardio(first, second)
-                        }
+                        exercise.cardio?.let(view::setCardio)
                         view.setPaused(model.paused && !model.isPreview)
                     }
                 },
@@ -310,12 +306,8 @@ fun ActiveWorkoutScreen(
                     update = { view ->
                         if (view is Exercise3DView) {
                             view.showExercise(exercise.id, exercise.viewerLoadKg)
-                        exercise.cardio?.let { settings ->
-                            val first = if (settings.treadmill) settings.speedTenths / 10.0 else settings.level.toDouble()
-                            val second = if (settings.treadmill) settings.gradeHalves / 2.0 else settings.watts.toDouble()
-                            view.setCardio(first, second)
-                        }
-                        view.setPaused(model.paused && !model.isPreview)
+                            exercise.cardio?.let(view::setCardio)
+                            view.setPaused(model.paused && !model.isPreview)
                         }
                     },
                 )
