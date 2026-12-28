@@ -1087,7 +1087,7 @@ def preacher_arms(rig, c, acts, P, S, info):
         info[s]["elbow"] = new
         place_arm(rig, S, info, s, wrist=w + step[s])
     carry(c, acts, step)
-    seat_shift = np.array([0.0, 0.0, .0105])
+    seat_shift = np.array([0.0, 0.0, .0118])
     c.rigid(c.pick("seat"), c.objects("seat"), np.eye(3), seat_shift)
     sp_recs = c.pick("seat_post")
     sp_objs = c.objects("seat_post")
