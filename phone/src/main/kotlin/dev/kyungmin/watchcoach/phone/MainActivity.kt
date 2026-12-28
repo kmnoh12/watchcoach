@@ -603,9 +603,15 @@ class MainActivity : ComponentActivity() {
 
     private val workoutLogStore by lazy { WorkoutLogStore(applicationContext) }
 
-    private fun workoutRecords(): List<WorkoutRecord> {
+    private fun workoutRecords(forHome: Boolean = false): List<WorkoutRecord> {
         val rows = workoutLogStore.load()
-        val cardio = FinishedWorkoutStore(this).allEvidence().associate { evidence ->
+        val store = FinishedWorkoutStore(this)
+        // The week strip only needs cardio details to distinguish cardio-only days from zero-set records.
+        val evidence = if (forHome) {
+            val ids = rows.filter { it.sets == 0 }.mapNotNullTo(mutableSetOf()) { it.sessionId }
+            if (ids.isEmpty()) emptyList() else store.evidenceForSessions(ids)
+        } else store.allEvidence()
+        val cardio = evidence.associate { evidence ->
             evidence.snapshot.sessionId to evidence.snapshot.plannedSets.mapNotNull { it.cardioRecord }
         }
         return rows.map {
@@ -631,7 +637,7 @@ class MainActivity : ComponentActivity() {
         val today = LocalDate.now()
         val rows = routines.map { RoutineRowUi2(it, it.daysSincePerformed(today)) }
         // The log is read once; earlier weeks are built from it only when the strip is swiped to them.
-        val weeks = HomeWeeks(workoutRecords(), today, LocaleFormat.activeLocale(this))
+        val weeks = HomeWeeks(workoutRecords(forHome = true), today, LocaleFormat.activeLocale(this))
         val thisWeek = weeks.week(0)
         val homeUi = HomeUi(
             week = thisWeek.days,
