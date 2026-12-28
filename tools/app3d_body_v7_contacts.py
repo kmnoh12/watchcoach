@@ -788,7 +788,7 @@ ELBOWS = {
                      "alternating_dumbbell_curl", "single_arm_dumbbell_curl", "dumbbell_reverse_curl", "reverse_grip_pushdown",
                      "close_grip_bench_press", "smith_close_grip_bench_press",
                      "single_arm_dumbbell_kickback", "kickback_dumbbell", "dumbbell_seated_kickback", "incline_hammer_curl"), BESIDE),
-    **dict.fromkeys(("cable_overhead_extension", "rope_overhead_extension", "dumbbell_triceps_extension", "ez_lying_extension",
+    **dict.fromkeys(("cable_overhead_extension", "rope_overhead_extension", "ez_lying_extension",
                      "skullcrusher_barbell", "skullcrusher_dumbbell", "jm_press"), OVERHEAD),
     "preacher_machine": ON_PREACHER,
     # presses, pulls and rows whose elbows cut into the ribs

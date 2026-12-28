@@ -1004,38 +1004,107 @@ def crunch_rope_clear(dy, dz):
     return fix
 
 
-def dumbbell_triceps_clear(rig, c, acts, P, S, info):
-    """widen the overhead dumbbell heads outward along the handle axis so hands and forearms stay clear of the rubber heads"""
+def dumbbell_triceps_extension(rig, c, acts, P, S, info):
+    """Hold one rigid vertical dumbbell behind the head with both palms cupping the underside of the top hex plate."""
+    from scipy.spatial.transform import Rotation
+
+    F = len(S)
+    t = np.asarray(acts, float)
+    P = P.copy()
+
+    # Rigid dumbbell dimensions (frame-0 handle & hex heads, constant across all frames).
+    handle_len, handle_dia = .185, .040
+    head_dia, head_th, head_off = .1632, .080, .1175
+    face_z_off = head_off - head_th / 2.0  # +0.0775 m above dumbbell center (underside of top plate)
+
+    # Elbows stay tucked beside the head; forearms swing from behind the head (-36 deg) to overhead (+76 deg).
+    upper_l, lower_l, hand_l = (rig.P[rig.ni[n + "l"]] for n in ("upperarm_", "lowerarm_", "hand_"))
+    Lu, Lf = np.linalg.norm(lower_l - upper_l), np.linalg.norm(hand_l - lower_l)
+    elbow_x = .150
+    wrist_x = .088
+    u_pitch = np.radians(6.0)
+    phi = np.radians(-36.0 + 112.0 * t)  # -36 deg (deep stretch behind head) -> +76 deg (soft overhead lockout)
+    inward_yaw = np.radians(18.0)
+
+    wrists = {}
+    for side, sign in (("l", 1.0), ("r", -1.0)):
+        sh = joint(rig, S, "upperarm_" + side)
+        dx_u = sign * elbow_x - sh[:, 0]
+        u_yz = np.sqrt(np.maximum(1e-6, Lu ** 2 - dx_u ** 2))
+        elbow = sh + np.stack([dx_u, -u_yz * np.sin(u_pitch), u_yz * np.cos(u_pitch)], 1)
+
+        dx_f = sign * wrist_x - elbow[:, 0]
+        f_yz = np.sqrt(np.maximum(1e-6, Lf ** 2 - dx_f ** 2))
+        wrist = elbow + np.stack([dx_f, f_yz * np.cos(phi), f_yz * np.sin(phi)], 1)
+        wrists[side] = wrist
+
+        # Sculpt open rest hand: flat palm under top plate, thumb tucked slightly forward-inward in front of the
+        # handle without crossing midline, distal fingertips gently cupping up toward the top hex plate rim.
+        h, mid, index, pinky = (rig.P[rig.ni[n + side]] for n in ("hand_", "middle_01_", "index_01_", "pinky_01_"))
+        fwd0 = nrm(mid - h)
+        palm0 = nrm(np.cross(fwd0, pinky - index))
+        if palm0[0] * sign > 0:
+            palm0 = -palm0
+        ax0 = np.cross(fwd0, palm0)  # ax0 x fwd0 == +palm0 on both sides
+
+        pts = rig.O.copy()
+        # Keep thumbs cleanly in front of the handle (y < -0.020) and clear of the midline (x_l > 0, x_r < 0).
+        th_piv = rig.P[rig.ni["thumb_01_" + side]]
+        th_w = rig.OW[:, [rig.ni[f"thumb_0{k}_{side}"] for k in (1, 2, 3)]].sum(1)
+        r_th = rodrigues(np.radians(-20.0) * sign * palm0) @ rodrigues(np.radians(-8.0) * ax0)
+        pts = pts + th_w[:, None] * ((pts - th_piv) @ r_th.T - (pts - th_piv))
+        # Keep proximal phalanges flat beneath the top plate; gently cup distal fingertips (+ax0 -> +palm0) around the rim.
+        for digit in ("index", "middle", "ring", "pinky"):
+            for k_idx, deg in ((2, 10.0), (3, 18.0)):
+                piv = rig.P[rig.ni[f"{digit}_0{k_idx}_{side}"]]
+                w = rig.OW[:, [rig.ni[f"{digit}_0{j}_{side}"] for j in range(k_idx, 4)]].sum(1)
+                rc = rodrigues(np.radians(deg) * ax0)
+                pts = pts + w[:, None] * ((pts - piv) @ rc.T - (pts - piv))
+
+        hand_bones = [j for j in rig.hand if rig.names[j].endswith("_" + side)]
+        ids = rig.OW[:, hand_bones].sum(1) > .3
+        orig = info["hand0"][:, 0 if side == "l" else 1]
+        P[:, ids] = np.einsum("fij,vj->fvi", orig[:, :3, :3], pts[ids]) + orig[:, None, :3, 3]
+
+        # Orient palm upward (+Z) with fingers pointing back (+Y) and slightly inward toward the midline.
+        fingers = np.broadcast_to(np.array([-sign * np.sin(inward_yaw), np.cos(inward_yaw), 0.0]), (F, 3))
+        palm = np.broadcast_to(np.array([0.0, 0.0, 1.0]), (F, 3))
+        ax_w = np.cross(fingers, palm)
+        R_hand = np.stack([fingers, palm, ax_w], -1) @ np.stack([fwd0, palm0, ax0])
+        D_hand = np.tile(np.eye(4), (F, 1, 1))
+        D_hand[:, :3, :3] = R_hand
+        D_hand[:, :3, 3] = wrist - np.einsum("fij,j->fi", R_hand, h)
+        for j in hand_bones:
+            S[:, j] = D_hand
+        info[side]["elbow"] = elbow
+        place_arm(rig, S, info, side, wrist=wrist)
+
+    # Rigid vertical dumbbell carried directly on top of the palms.
+    w_mid = (wrists["l"] + wrists["r"]) / 2.0
+    w_mid_c = play(w_mid[:, None], acts, c.acts)[:, 0]
+    db_center = np.stack([np.zeros(c.n), w_mid_c[:, 1] + .108, w_mid_c[:, 2] + .0185 - face_z_off], 1)
+    q_vert = np.tile(Rotation.identity().as_quat(), (c.n, 1))
+
+    part_specs = {
+        "handle": (db_center, np.tile([handle_dia, handle_dia, handle_len], (c.n, 1)), .020, handle_len),
+        "dumbbell_head_-1": (db_center + [0.0, 0.0, -head_off], np.tile([head_dia, head_dia, head_th], (c.n, 1)), .095, head_th),
+        "dumbbell_head_1": (db_center + [0.0, 0.0, +head_off], np.tile([head_dia, head_dia, head_th], (c.n, 1)), .095, head_th),
+    }
     named = c.named()
-    h_pos = [i for i, n in named.items() if n == "dumbbell_head_1"]
-    h_neg = [i for i, n in named.items() if n == "dumbbell_head_-1"]
-    h_bar = [i for i, n in named.items() if n == "handle"]
-    if not (h_pos and h_neg and h_bar):
-        return P, S, info
-    o_pos = c.objects("dumbbell_head_1")
-    o_neg = c.objects("dumbbell_head_-1")
-    o_bar = c.objects("handle")
-    axis = nrm(c.recs[h_pos[0]]["pos"] - c.recs[h_neg[0]]["pos"])
-    pad = .044
-    c.rigid(h_pos, o_pos, np.eye(3), axis * pad)
-    c.rigid(h_neg, o_neg, np.eye(3), -axis * pad)
-    # Stretch the handle bar along its long local axis so it bridges the widened heads seamlessly.
-    for i in h_bar:
-        r = c.recs[i]
-        v = c.cat[r["pid"]][0]
-        ex = np.ptp(v, 0) * np.abs(r["s"][0])
-        k = int(ex.argmax())
-        cur_len = np.ptp(v[:, k]) * np.abs(r["s"][:, k])
-        r["s"] = r["s"].copy()
-        r["s"][:, k] *= (cur_len + 2 * pad) / np.maximum(cur_len, 1e-6)
-        r["edited"] = True
-    for i in o_bar:
-        o, v, M = c.objs[i]
-        M = M.copy()
-        cur_len = np.ptp(v[:, 0]) * np.linalg.norm(M[:, 0, :3], axis=1)
-        scale = (cur_len + 2 * pad) / np.maximum(cur_len, 1e-6)
-        M[:, 0, :3] *= scale[:, None]
-        c.objs[i] = (o, v, M)
+    for i, name in named.items():
+        if name in part_specs:
+            pos, scale, _, _ = part_specs[name]
+            c.recs[i].update(pos=pos.copy(), q=q_vert.copy(), s=scale.copy(), edited=True)
+    for idx, (o, v, M) in enumerate(c.objs):
+        name = o["name"]
+        if name in part_specs:
+            pos, _, rad, hz = part_specs[name]
+            Mn = np.tile(np.eye(4), (c.n, 1, 1))
+            Mn[:, 0, 0] = rad
+            Mn[:, 1, 1] = rad
+            Mn[:, 2, 2] = hz
+            Mn[:, 3, :3] = pos - np.array([0.0, 0.0, hz / 2.0])
+            c.objs[idx] = (o, v, Mn)
     c.dirty = True
     return P, S, info
 
@@ -1775,7 +1844,7 @@ MOTIONS = {
     "inverted_row": end_early(.78),
     "cable_standing_crunch": both(end_early(.94), crunch_rope_clear(-.118, .088)),
     "cable_seated_crunch": crunch_rope_clear(-.095, .070),
-    "dumbbell_triceps_extension": dumbbell_triceps_clear,
+    "dumbbell_triceps_extension": dumbbell_triceps_extension,
     "good_morning": barbell_clear_back(.032),
     "box_squat": both(end_early(.92), barbell_clear_back(.032)),
     "dumbbell_goblet_squat": goblet_clear_chest,
