@@ -23,17 +23,21 @@ internal data class CardioSession(
     val descendedM: Double? = null,
     /** The way each step went, for the phone's 3D; null without a barometer. */
     val stairs: LiveStairs? = null,
+    /** Time the watch actually had sensors running for this attempt (<= elapsedMs when connected late). */
+    val measuredMs: Long = elapsedMs,
 ) {
     fun elapsed(now: Long) = elapsedMs + (runningSince?.let { (now - it).coerceAtLeast(0) } ?: 0)
+    fun measured(now: Long) = measuredMs + (runningSince?.let { (now - it).coerceAtLeast(0) } ?: 0)
     val average get() = if (pulseCount == 0) null else (pulseSum.toDouble() / pulseCount).roundToInt()
     fun record(now: Long): CardioRecord {
         val height = climbedM?.let { ClimbMeter.checked(it, descendedM ?: 0.0, steps) }
-        return CardioRecord(id, startedMs, elapsed(now), settings, steps,
-            settings.calories(elapsed(now), weightKg, steps, average, height?.first, height?.second), average,
+        val total = elapsed(now)
+        return CardioRecord(id, startedMs, total, settings, steps,
+            settings.calories(total, weightKg, steps, average, height?.first, height?.second, measuredMs = measured(now)), average,
             height?.first?.roundToInt(), height?.second?.roundToInt())
     }
 
-    fun pause(now: Long) = copy(elapsedMs = elapsed(now), runningSince = null)
+    fun pause(now: Long) = copy(elapsedMs = elapsed(now), measuredMs = measured(now), runningSince = null)
 
     fun sample(step: Boolean, bpm: Int?) = if (runningSince == null) this else copy(
         steps = if (step) (steps ?: 0) + 1 else steps,
@@ -46,7 +50,8 @@ internal data class CardioSession(
 
     fun encode() = JSONObject().put("record", record(runningSince ?: 0).encode())
         .put("since", runningSince ?: -1).put("kg", weightKg).put("sum", pulseSum)
-        .put("count", pulseCount).putOpt("up", climbedM).putOpt("down", descendedM).putOpt("stairs", stairs?.encode()).toString()
+        .put("count", pulseCount).putOpt("up", climbedM).putOpt("down", descendedM)
+        .put("measured", measuredMs).putOpt("stairs", stairs?.encode()).toString()
 
     companion object {
         fun decode(raw: String): CardioSession {
@@ -56,7 +61,8 @@ internal data class CardioSession(
                 json.getLong("since").takeIf { it >= 0 }, row.id, row.elapsedMs, row.steps,
                 json.getLong("sum"), json.getInt("count"), 
                 json.optDouble("up").takeIf { it.isFinite() }, json.optDouble("down").takeIf { it.isFinite() },
-                json.optString("stairs").let(LiveStairs::decode))
+                json.optString("stairs").let(LiveStairs::decode),
+                json.optLong("measured", row.elapsedMs))
         }
     }
 }

@@ -138,4 +138,49 @@ class CardioTest {
         assertEquals(0, completed.durationSeconds)
         assertEquals(null, completed.completedDurationMs)
     }
+
+    @Test fun lateWatchCardioMeasurementRecomputesCaloriesForFullPhoneTimeWithoutFabricatingSteps() {
+        val attempt = java.util.UUID.randomUUID().toString()
+        val now = 1_798_450_000_000L
+        val totalMs = 25 * 60_000L
+        val watchMs = 5 * 60_000L
+
+        fun checkMachine(settings: CardioSettings, watchSteps: Int?, climbedM: Int? = null, descendedM: Int? = null) {
+            val saved = CardioRecord(attempt, now - totalMs, totalMs, settings, null,
+                settings.calories(totalMs, 70.0, null, null), null)
+            val set = PlannedSetSnapshot(
+                exerciseIndex = 0, exerciseId = settings.machine.exerciseId, setIndex = 0,
+                targetReps = 0, weightKg = null, completed = true,
+                exerciseKind = settings.machine.kind, cardioSettings = settings, cardioRecord = saved,
+                setId = "cardio", attemptId = attempt, identityRequired = true,
+                workingStartedAtMs = now - totalMs, completedDurationMs = totalMs, durationSeconds = 1500,
+            )
+            val snapshot = WorkoutSnapshot(
+                sessionId = "late-cardio", routineId = "free", exerciseIndex = 0, setIndex = 0,
+                plannedSets = listOf(set), performedReps = emptyMap(), phase = WorkoutPhase.WORKING,
+                restEndAtMs = 0, pausedRestRemainingMs = 0, paused = false,
+                startedAtMs = now - totalMs, pausedSinceMs = 0, totalPausedMs = 0,
+                lastSequence = 0, lastCompletedSetKey = null, captureStates = emptyMap(),
+            )
+            val watchOnly = CardioRecord(attempt, now - watchMs, watchMs, settings, watchSteps,
+                settings.calories(watchMs, 70.0, watchSteps, 130, climbedM?.toDouble(), descendedM?.toDouble()), 130,
+                climbedM, descendedM)
+            val merged = snapshot.withMeasurement(CardioMeasurement("late-cardio", "cardio", attempt, watchOnly))!!
+                .plannedSets.single().cardioRecord!!
+            assertEquals(totalMs, merged.elapsedMs)
+            assertEquals(watchSteps, merged.steps)
+            assertEquals(climbedM, merged.climbedM)
+            assertEquals(descendedM, merged.descendedM)
+            assertEquals(130, merged.averageBpm)
+            // Calories must reflect the full 25 minutes (20 min unmeasured + 5 min watch-measured), not only the 5 min watch window.
+            val expected = settings.calories(totalMs - watchMs, 70.0, null, 130) +
+                settings.calories(watchMs, 70.0, watchSteps, 130, climbedM?.toDouble(), descendedM?.toDouble())
+            assertEquals(expected.toDouble(), merged.kcal.toDouble(), 2.0, settings.machine.name)
+        }
+
+        checkMachine(CardioSettings(CardioMachine.INCLINE), watchSteps = 450)
+        checkMachine(CardioSettings(CardioMachine.BIKE, watts = 120), watchSteps = null)
+        checkMachine(CardioSettings(CardioMachine.STAIRS, level = 7), watchSteps = 310)
+        checkMachine(CardioSettings(CardioMachine.STAIRWELL), watchSteps = 300, climbedM = 25, descendedM = 25)
+    }
 }

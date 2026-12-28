@@ -91,10 +91,12 @@ const val FLOOR_METERS = 3.0
 internal const val STEP_METERS = 0.17
 
 fun CardioSettings.calories(elapsedMs: Long, weightKg: Double?, steps: Int?, averageBpm: Int?,
-                            climbedM: Double? = null, descendedM: Double? = null): Int {
+                            climbedM: Double? = null, descendedM: Double? = null, measuredMs: Long = elapsedMs): Int {
     val kg = weightKg?.takeIf { it.isFinite() && it > 0 } ?: 70.0
-    val minutes = elapsedMs.coerceAtLeast(0) / 60_000.0
-    val oxygen = when (machine) {
+    val totalMs = elapsedMs.coerceAtLeast(0)
+    val observedMs = measuredMs.coerceIn(0, totalMs)
+    val unmeasuredMs = totalMs - observedMs
+    fun oxygen(minutes: Double, countedSteps: Int?, upM: Double?, downM: Double?): Double = when (machine) {
         CardioMachine.TREADMILL, CardioMachine.INCLINE -> {
             val speed = speedTenths / 10.0
             val metersPerMinute = speed * 1000 / 60
@@ -104,13 +106,13 @@ fun CardioSettings.calories(elapsedMs: Long, weightKg: Double?, steps: Int?, ave
             val fraction = ((speed - 6.4) / 1.6).coerceIn(0.0, 1.0)
             walk + (run - walk) * fraction
         }
-        CardioMachine.STAIRS -> (0.2 + 1.33 * 1.8 * 0.2) * stairRate(minutes, steps) + 3.5
+        CardioMachine.STAIRS -> (0.2 + 1.33 * 1.8 * 0.2) * stairRate(minutes, countedSteps) + 3.5
         CardioMachine.STAIRWELL -> {
             // ACSM stepping, with going down at a third of the cost of going up. Without a barometer: half of each.
-            val rate = if (minutes > 0 && steps != null && steps > 0) steps / minutes else 60.0
+            val rate = if (minutes > 0 && countedSteps != null && countedSteps > 0) countedSteps / minutes else 60.0
             val even = rate * STEP_METERS / 2
-            val up = if (minutes > 0 && climbedM != null) climbedM / minutes else even
-            val down = if (minutes > 0 && descendedM != null) descendedM / minutes else even
+            val up = if (minutes > 0 && upM != null) upM / minutes else even
+            val down = if (minutes > 0 && downM != null) downM / minutes else even
             0.2 * rate + 1.8 * up + 0.6 * down + 3.5
         }
         CardioMachine.BIKE -> if (watts > 0) 10.8 * watts / kg + 7 else 3.5 * when (level) {
@@ -119,8 +121,13 @@ fun CardioSettings.calories(elapsedMs: Long, weightKg: Double?, steps: Int?, ave
             else -> 8.5
         }
     }
+    val unmeasuredMinutes = unmeasuredMs / 60_000.0
+    val observedMinutes = observedMs / 60_000.0
+    val oxygenMinutes =
+        (if (unmeasuredMinutes > 0) oxygen(unmeasuredMinutes, null, null, null) * unmeasuredMinutes else 0.0) +
+        (if (observedMinutes > 0) oxygen(observedMinutes, steps, climbedM, descendedM) * observedMinutes else 0.0)
     val correction = averageBpm?.takeIf { it > 0 }?.let { ((it - 130) / 500.0).coerceIn(-0.1, 0.1) } ?: 0.0
-    return (oxygen * kg / 1000 * 5 * minutes * (1 + correction)).roundToInt()
+    return (oxygenMinutes * kg / 1000 * 5 * (1 + correction)).roundToInt()
 }
 
 data class CardioRecord(
@@ -184,15 +191,30 @@ data class CardioMeasurement(val sessionId: String, val setId: String, val attem
     }
 }
 
-fun WorkoutSnapshot.withMeasurement(measurement: CardioMeasurement): WorkoutSnapshot? {
+fun WorkoutSnapshot.withMeasurement(measurement: CardioMeasurement, weightKg: Double? = null): WorkoutSnapshot? {
     if (sessionId != measurement.sessionId) return null
     val set = plannedSets.singleOrNull { it.setId == measurement.setId && it.attemptId == measurement.attemptId }
         ?: return null
     val saved = set.cardioRecord ?: return null
     val measured = measurement.record
     if (saved.settings.machine != measured.settings.machine) return null
-    // The phone clock and the user's latest settings are authoritative.
-    val merged = saved.copy(steps = measured.steps, averageBpm = measured.averageBpm, kcal = measured.kcal,
+    // The phone clock and the user's latest settings are authoritative. When the watch only observed
+    // a different span or older settings, recompute calories for the phone's full exercise time
+    // without fabricating steps or climbed/descended metres for the unmeasured part.
+    val kcal = if (kotlin.math.abs(saved.elapsedMs - measured.elapsedMs) >= 5_000L || saved.settings != measured.settings) {
+        saved.settings.calories(
+            saved.elapsedMs,
+            weightKg,
+            measured.steps,
+            measured.averageBpm,
+            measured.climbedM?.toDouble(),
+            measured.descendedM?.toDouble(),
+            measuredMs = minOf(measured.elapsedMs, saved.elapsedMs),
+        )
+    } else {
+        measured.kcal
+    }
+    val merged = saved.copy(steps = measured.steps, averageBpm = measured.averageBpm, kcal = kcal,
         climbedM = measured.climbedM, descendedM = measured.descendedM)
     return copy(plannedSets = plannedSets.map { if (it === set) it.copy(cardioRecord = merged) else it })
 }

@@ -1684,6 +1684,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 resumeSession()
                 return
             }
+            if (cardioSettings != null) setClock.holdElapsed().takeIf { it >= 0L }?.let(cardio::syncElapsed)
             Log.i(TAG, "ignored duplicate active-set command session=$sessionId exercise=$exerciseId set=$setIndex")
             sendLiveState(currentWorkingPhase(), true, force = true)
             broadcastState(force = true)

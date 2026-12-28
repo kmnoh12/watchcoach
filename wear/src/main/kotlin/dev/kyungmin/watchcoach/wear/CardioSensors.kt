@@ -41,13 +41,26 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
         session = current?.copy(settings = settings)
     }
 
+    fun syncElapsed(elapsedMs: Long) {
+        val current = session ?: return
+        val now = SystemClock.elapsedRealtime()
+        session = current.copy(
+            elapsedMs = elapsedMs.coerceAtLeast(0L),
+            measuredMs = current.measured(now),
+            runningSince = if (current.runningSince != null) now else null,
+        )
+    }
+
     fun start(settings: CardioSettings, attemptId: String, elapsedMs: Long) {
-        if (session?.runningSince != null && session?.id == attemptId) return
+        if (session?.runningSince != null && session?.id == attemptId) {
+            syncElapsed(elapsedMs)
+            return
+        }
         if (runCatching { java.util.UUID.fromString(attemptId).toString() }.getOrNull() != attemptId) return
         val now = SystemClock.elapsedRealtime()
         val weight = WatchHomeStore(owner).overview()?.optDouble("weightKg")?.takeIf { it in 1.0..300.0 } ?: 70.0
         session = (session?.takeIf { it.id == attemptId } ?: CardioSession(settings, weight, (System.currentTimeMillis() - elapsedMs).coerceAtLeast(1),
-            null, attemptId)).copy(settings = settings, elapsedMs = elapsedMs, runningSince = now)
+            null, attemptId, elapsedMs = elapsedMs, measuredMs = 0L)).copy(settings = settings, elapsedMs = elapsedMs, runningSince = now)
         checkpointAt = now
         fun register(sensor: Sensor?, period: Int): Boolean {
             if (sensor == null || !sensors.registerListener(owner, sensor, period)) return false

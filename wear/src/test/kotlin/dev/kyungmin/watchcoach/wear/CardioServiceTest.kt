@@ -188,4 +188,53 @@ class CardioServiceTest {
         send("COMPLETE") { putExtra("exerciseId", ""); putExtra("setId", ""); putExtra("attemptId", ""); putExtra("doneAttempts", arrayOf(attempt)) }
         assertEquals(40, queued().single().record.steps)
     }
+
+    @Test fun lateConnectedWatchKeepsFullTimeCaloriesOnScreenAndSavedRecordWithoutFabricatingSteps() {
+        val app = RuntimeEnvironment.getApplication()
+        Shadows.shadowOf(app).grantPermissions(Manifest.permission.ACTIVITY_RECOGNITION)
+        val sensorManager = app.getSystemService(SensorManager::class.java)
+        val counter = ShadowSensor.newInstance(Sensor.TYPE_STEP_COUNTER)
+        Shadows.shadowOf(sensorManager).addSensor(counter)
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofSeconds(120))
+        val service = controller.get()
+        val stairs = CardioSettings(CardioMachine.STAIRS, level = 7)
+        val phoneElapsedMs = 20 * 60_000L
+        val watchRunMs = 5 * 60_000L
+        val watchSteps = 310 // 62 steps/min for 5 min (exact level-7 rate)
+
+        // Watch connects 20 minutes into a StairMaster workout.
+        send("SYNC") {
+            putExtra("syncPhase", "WORKING")
+            putExtra("exerciseId", stairs.machine.exerciseId)
+            putExtra("cardioSettings", stairs.encode())
+            putExtra("holdClockValue", System.currentTimeMillis() - phoneElapsedMs)
+        }
+        val startedAt = SystemClock.elapsedRealtime()
+        fun stepCounter(total: Int, atMs: Long) {
+            val event = SensorEvent::class.java.getDeclaredConstructor(Int::class.javaPrimitiveType)
+                .apply { isAccessible = true }.newInstance(1)
+            event.sensor = counter
+            event.timestamp = atMs * 1_000_000L
+            event.values[0] = total.toFloat()
+            service.onSensorChanged(event)
+        }
+        stepCounter(500, startedAt - 10_000L)
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMillis(watchRunMs))
+        stepCounter(500 + watchSteps, startedAt + watchRunMs)
+
+        // Trigger a state broadcast as the watch screen sees it, then complete.
+        send("QUERY")
+        val shown = CardioRecord.decode(
+            Shadows.shadowOf(app).broadcastIntents.last { it.action == WearWorkoutService.ACTION_STATE }
+                .getStringExtra("cardioRecord")!!,
+        )
+        send("COMPLETE") { putExtra("exerciseId", ""); putExtra("setId", ""); putExtra("attemptId", ""); putExtra("doneAttempts", arrayOf(attempt)) }
+        val saved = queued().single().record
+
+        val expected = stairs.calories(phoneElapsedMs + watchRunMs, 70.0, null, null)
+        assertEquals(watchSteps, shown.steps)
+        assertEquals(watchSteps, saved.steps)
+        assertEquals(expected.toDouble(), shown.kcal.toDouble(), 2.0)
+        assertEquals(expected.toDouble(), saved.kcal.toDouble(), 2.0)
+    }
 }
