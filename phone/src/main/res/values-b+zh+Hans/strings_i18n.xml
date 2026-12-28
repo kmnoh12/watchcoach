@@ -118,10 +118,11 @@
     <string name="cardio_flights">%1$s阶</string>
     <string name="cardio_grade">坡度</string>
     <string name="cardio_grade_value">%1$s%%</string>
+    <string name="cardio_home">有氧</string>
     <string name="cardio_intensity">强度</string>
     <string name="cardio_level">速度档位</string>
     <string name="cardio_speed">速度</string>
-    <string name="cardio_speed_value">%1$s 公里/小时</string>
+    <string name="cardio_speed_value">%1$s km/h</string>
     <string name="cardio_start">开始</string>
     <string name="cardio_steps">%1$s步</string>
     <string name="cardio_watts">平均 W</string>

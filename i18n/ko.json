@@ -6838,6 +6838,12 @@
       "scope": "phone",
       "context": "Cardio setting with unit"
     },
+    "cardio_home": {
+      "text": "유산소",
+      "scope": "phone",
+      "context": "Body part / cardio category",
+      "maxChars": 16
+    },
     "cardio_speed": {
       "text": "속도",
       "scope": "common",

@@ -53,6 +53,7 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	얼터네
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	업라이트 로우
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	오버핸드
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	와이드
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	유산소
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	2	이두
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	익스텐션
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/DisplayLabels.kt	1	자유운동
@@ -363,6 +364,7 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	랜드마�
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	랜드마인 티바 로우
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	랜드마인 프레스
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	10	랫풀다운
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	러닝머신
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	러시안 트위스트
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	6	런지·스텝업
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	레그 익스텐션
@@ -383,9 +385,10 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	리버스 �
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	리버스 컬
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	7	리버스 플라이
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	리스트 컬
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	마이마운틴
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	맥 그립 랫풀다운
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	28	맨몸
-phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	71	머신
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	75	머신
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	머신 글루트 킥백
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	머신 디클라인 벤치 프레스
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	머신 딥스
@@ -480,6 +483,7 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	시티드 �
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	시티드 레그 컬
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	시티드 바벨 오버헤드 프레스
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	시티드 카프레이즈
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	실내 자전거
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	실패
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	싯업
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	싱글 레그프레스
@@ -537,6 +541,7 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	원암 케�
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	원암 해머 컬
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	원판 프론트 레이즈
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	웜업
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	5	유산소
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	47	이두
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	이두, 삼두, 하체
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	9	이두, 전완
@@ -546,6 +551,7 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	인버티�
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	인클라인 덤벨 리어델트 플라이
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	인클라인 덤벨 벤치프레스
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	인클라인 덤벨 플라이
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	인클라인 러닝머신
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	인클라인 체스트 프레스(플레이트식)
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	인클라인 체스트 프레스(핀식)
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	2	인클라인 컬
@@ -558,6 +564,7 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	전완, 전
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	조트맨 컬
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	중량 딥스
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	중량 풀업
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	천국의 계단
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	체스트 서포티드 덤벨 로우
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	5	체스트 프레스
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/WorkoutData.kt	1	체스트 프레스(플레이트식)
@@ -676,6 +683,7 @@ phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	덤벨
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	맨몸
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	머신
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	바벨
+phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	유산소
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	자주
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	전체
 phone/src/main/kotlin/dev/kyungmin/watchcoach/phone/ui/LibraryScreen.kt	1	좋아하는

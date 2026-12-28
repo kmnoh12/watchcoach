@@ -118,6 +118,7 @@
     <string name="cardio_flights">%1$s계단</string>
     <string name="cardio_grade">경사</string>
     <string name="cardio_grade_value">%1$s%%</string>
+    <string name="cardio_home">유산소</string>
     <string name="cardio_intensity">강도</string>
     <string name="cardio_level">속도 단계</string>
     <string name="cardio_speed">속도</string>

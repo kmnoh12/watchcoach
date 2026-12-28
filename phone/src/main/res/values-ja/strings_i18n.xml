@@ -118,6 +118,7 @@
     <string name="cardio_flights">%1$s段</string>
     <string name="cardio_grade">傾斜</string>
     <string name="cardio_grade_value">%1$s%%</string>
+    <string name="cardio_home">有酸素</string>
     <string name="cardio_intensity">強度</string>
     <string name="cardio_level">速度段階</string>
     <string name="cardio_speed">速度</string>

@@ -114,10 +114,11 @@
     <string name="capture_status_failed">Einige Sätze nicht analysiert</string>
     <string name="capture_status_pending">Empfange Uhrdaten · %1$d/%2$d</string>
     <string name="capture_status_received">Detailanalyse verfügbar</string>
-    <string name="cardio_end">Ende</string>
+    <string name="cardio_end">Beenden</string>
     <string name="cardio_flights">%1$s Stufen</string>
     <string name="cardio_grade">Steigung</string>
     <string name="cardio_grade_value">%1$s %%</string>
+    <string name="cardio_home">Cardio</string>
     <string name="cardio_intensity">Stufe</string>
     <string name="cardio_level">Stufe</string>
     <string name="cardio_speed">Tempo</string>
