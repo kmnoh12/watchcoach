@@ -273,18 +273,21 @@ class ProgressionPlanStoreTest {
 
     @Test fun generatedRampKeepsWarmupAndProgressesOnlyTheHeaviestWorkingSetOnce() {
         val definition = WorkoutData.catalog.single { it.id == "flat_bench" }
-        val item = ExerciseDefaults.newExercise(definition)
+        // At the default 20 kg, the empty bar floor makes every set equally heavy.
+        val profile = WorkoutProfile(gender = "MALE", experience = "ADVANCED", weightKg = 75.0, weightMeasuredOn = "2026-12-27")
+        val item = ExerciseDefaults.newExercise(definition, profile)
+        val ramp = listOf(30.0, 40.0, 50.0, 60.0)
         val r = WorkoutRoutine("ramp", "루틴", "", "", mutableListOf(item))
         val store = ProgressionPlanStore(context)
         store.prefill(r).getOrThrow()
         assertEquals(listOf(15, 12, 10, 8), item.sets.map { it.targetReps })
-        assertEquals(listOf(10.0, 14.0, 18.0, 20.0), item.sets.map { it.weightKg })
+        assertEquals(ramp, item.sets.map { it.weightKg })
         record(r)
         val logged = ExerciseHistoryStore(context).load().all.single().sets
         assertEquals(listOf(true, false, false, false), logged.map { it.isWarmup })
         store.prefill(r).getOrThrow()
         assertEquals(listOf(15, 12, 10, 9), item.sets.map { it.targetReps })
-        assertEquals(listOf(10.0, 14.0, 18.0, 20.0), item.sets.map { it.weightKg })
+        assertEquals(ramp, item.sets.map { it.weightKg })
         store.prefill(r).getOrThrow()
         assertEquals(listOf(15, 12, 10, 9), item.sets.map { it.targetReps })
     }
