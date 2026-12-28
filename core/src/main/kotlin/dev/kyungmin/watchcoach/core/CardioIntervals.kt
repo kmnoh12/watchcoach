@@ -51,7 +51,7 @@ object CardioIntervals {
     private const val RUN_CADENCE = 135
     private const val MIN_SECONDS = 15
     private const val WALK_SPLIT = 5         // steps per minute that make a new interval inside a walk (about 0.5 km/h at 5)
-    private const val RUN_SPLIT = 8
+    private const val RUN_SPLIT = 10
     private const val SETTLE_SECONDS = 10    // the belt speeds up and the hands leave the buttons
     private const val ANCHOR_SECONDS = 25
     private const val SAME_KMH = 0.35
@@ -127,10 +127,10 @@ object CardioIntervals {
     private fun speed(cadence: Int, gait: Gait, anchor: Anchor?, intensity: Double): Double {
         if (gait == Gait.RUN) {
             if (anchor?.gait == Gait.RUN) {
-                val swing = (intensity / anchor.intensity).coerceIn(0.8, 1.25)
-                return anchor.kmh * (cadence.toDouble() / anchor.cadence).pow(1.7) * swing.pow(0.3)
+                val swing = (intensity / anchor.intensity).coerceIn(1.0 / 1.5, 1.5)
+                return anchor.kmh * (cadence.toDouble() / anchor.cadence).pow(2.5) * swing.pow(0.5)
             }
-            return 10.2 * (cadence / 165.0).pow(1.7) * (intensity.coerceIn(8.0, 18.0) / 17).pow(0.3)
+            return 10.5 * (cadence / 165.0).pow(1.5) * (intensity.coerceIn(8.0, 35.0) / 17).pow(0.5)
         }
         // Walking speed follows the square of the step rate.
         if (anchor?.gait == gait) return anchor.kmh * cadence * cadence / (anchor.cadence * anchor.cadence)
@@ -243,23 +243,24 @@ object CardioIntervals {
 
     /** A faster or slower stretch inside one gait: cut where the step rate before and after differ the most. */
     private fun splitByCadence(seconds: List<Second>, from: Int, to: Int, split: Int, cuts: MutableSet<Int>) {
-        val side = 20
+        val running = split == RUN_SPLIT
+        val side = if (running) 25 else 20
         var at = -1
         var most = split.toDouble()
         fun change(i: Int, width: Int): Double {
             val rate = median(seconds.subList(i, i + width).map { it.cadence }) -
                 median(seconds.subList(i - width, i).map { it.cadence })
-            if (split == WALK_SPLIT || width == 5) return abs(rate).toDouble()
-            // A stronger swing supports a faster rate, but cannot create a cut on its own.
+            if (!running) return abs(rate).toDouble()
+            // Compare sustained changes and the shorter transition in the same units.
             val swing = ln(strength(seconds, i, i + width) / strength(seconds, i - width, i))
-            return abs(rate + 30 * swing)
+            return abs(rate + 40 * swing)
         }
         for (i in from + side..to - side) {
             val difference = change(i, side)
-            val sharp = change(i, 5)
+            val sharp = change(i, if (running) 10 else 5)
             if (difference < most || difference == most && at >= 0) continue
-            // A small running change needs a clearer step in cadence to rule out gradual drift.
-            val minimum = if (split == RUN_SPLIT && difference < 10) 6 else split / 2
+            // A change must also be visible across the shorter transition.
+            val minimum = if (running) 7 else split / 2
             if (sharp >= minimum) { most = difference; at = i }
         }
         if (at < 0) return

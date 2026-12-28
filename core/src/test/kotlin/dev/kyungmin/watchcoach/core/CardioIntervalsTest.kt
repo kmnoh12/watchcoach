@@ -47,13 +47,13 @@ class CardioIntervalsTest {
     @Test fun aWalkingStartDoesNotCalibrateTheRun() {
         val segments = CardioIntervals.analyze(trace(Triple(80, 110, 2.5), Triple(80, 165, 22.0)), 4.5)
         assertEquals(4.5, segments.first().speedKmh)
-        assertTrue(segments.last().rawKmh!! in 10.0..10.5)
+        assertTrue(segments.last().rawKmh!! in 10.5..10.8)
     }
 
     @Test fun extremeSwingDoesNotSendRunningSpeedSoaring() {
         val segments = CardioIntervals.analyze(trace(Triple(80, 165, 10.0), Triple(80, 175, 1000.0)), 10.0)
         assertEquals(2, segments.size)
-        assertTrue(segments.last().rawKmh!! in 11.0..12.5)
+        assertTrue(segments.last().rawKmh!! in 14.0..14.5)
     }
 
     @Test fun machineValuesAreReadAndOtherLinesDoNotDisturbTheMotion() {
