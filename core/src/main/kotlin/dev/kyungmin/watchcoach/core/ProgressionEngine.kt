@@ -43,38 +43,42 @@ class ProgressionEngine {
         }
         val latestWork = sessions.firstOrNull()?.sets?.filterNot { it.isWarmup } ?: return null
         val assisted = plan.load == ProgressionLoad.ASSISTANCE
-        val matchPositions = latestWork.needsPositionMatching(keys, assisted)
-        if (matchPositions) {
-            // A one-off set can shift the order. Only retry a missed top set that still exists
-            // in the routine, and only transfer results to its original slots.
+        // On a day with another number of sets, only the slots that were done carry results, found by their saved position.
+        val present = if (!latestWork.needsPositionMatching(keys, assisted)) keys.indices.toList() else {
             if (latestWork.size == work.size && !compatibleOrder(latestWork)) return null
+            // The failed top set of that day is not in this routine: nothing here to retry or to raise.
             val missed = latestWork.missedTopSets(assisted)
-            val byPosition = latestWork.filter { it.positionKey.isNotEmpty() }.associateBy { it.positionKey }
-            if (missed.none { row -> row.positionKey.isNotEmpty() && work.any { it.positionKey == row.positionKey } }) return null
-            return plan.sets.map { target ->
-                val row = byPosition[target.positionKey]
-                if (target.isWarmup || row == null || !row.completed || !row.repsEntered ||
-                    !row.progressionEligible || row.reps <= 0
-                ) target else target.copy(weightKg = row.weightKg, targetReps = row.reps + if (row in missed) 1 else 0)
-            }
+            if (missed.isNotEmpty() && missed.none { it.positionKey in keys }) return null
+            keys.indices.filter { i -> latestWork.any { it.positionKey == keys[i] } }.ifEmpty { return null }
         }
-        fun align(log: ExerciseLog): ExerciseLog? {
+        val comparable = mutableListOf<ExerciseLog>()
+        for (log in sessions) {
             val rows = log.sets.filterNot { it.isWarmup }
-            if (rows.needsPositionMatching(keys, assisted) || !compatibleOrder(rows)) return null
-            return log.copy(sets = rows)
+            if (!rows.needsPositionMatching(keys, assisted)) {
+                if (!compatibleOrder(rows)) break
+                comparable += log.copy(sets = present.map { rows[it] })
+                continue
+            }
+            val byPosition = rows.associateBy { it.positionKey }
+            val own = present.mapNotNull { byPosition[keys[it]] }
+            if (own.size == present.size) comparable += log.copy(sets = own)
+            // A shorter day says nothing about the sets it left out, so it is passed over unless something was missed.
+            else if (own.isEmpty() || own.any { it.confirmed() && it.reps < it.targetReps!! }) break
         }
-        val comparable = sessions.map(::align).takeWhile { it != null }.filterNotNull()
         if (comparable.isEmpty()) return null
-        val next = nextWorkTargets(plan.copy(sets = work), comparable, settings, increment, defaultUpper).iterator()
+        // As with a skipped top set, lighter sets do not advance on a day without the heaviest one.
+        val top = AssistedExercise.bestWeight(assisted, work.map { it.weightKg })
+        val hold = present.none { work[it].weightKg == top }
+        val next = present.zip(nextWorkTargets(plan.copy(sets = present.map { work[it] }), comparable, settings, increment, defaultUpper, hold)).toMap()
+        var slot = 0
         return plan.sets.map { set ->
-            if (set.isWarmup) set.copy(upperReps = set.upperReps ?: maxOf(defaultUpper, set.targetReps))
-            else next.next()
+            (if (set.isWarmup) null else next[slot++]) ?: set.copy(upperReps = set.upperReps ?: maxOf(defaultUpper, set.targetReps))
         }
     }
 
     private fun nextWorkTargets(
         plan: ProgressionPlan, comparable: List<ExerciseLog>, settings: ProgressionSettings,
-        increment: IncrementCandidate, defaultUpper: Int,
+        increment: IncrementCandidate, defaultUpper: Int, hold: Boolean,
     ): List<ProgressionSetTarget> {
         val latest = comparable.first()
         val targets = plan.sets.mapIndexed { i, set ->
@@ -105,7 +109,7 @@ class ProgressionEngine {
             return targets
         }
         // An unfinished or uncertain set cannot confirm a progression or count as a miss.
-        if (latest.sets.any { !it.confirmed() }) return targets
+        if (hold || latest.sets.any { !it.confirmed() }) return targets
         fun stepped(weight: Double?) = weight?.let { ProgressionDefaults.nextWeight(it, increment, plan.load == ProgressionLoad.ASSISTANCE) }
         // A raise moves one set first. History tells it apart from a planned ramp: these sets last shared the lighter weight.
         fun splitFrom(heavy: Map.Entry<Double?, List<Int>>, light: Map.Entry<Double?, List<Int>>): Boolean {

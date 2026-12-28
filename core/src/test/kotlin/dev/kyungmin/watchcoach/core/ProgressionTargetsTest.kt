@@ -229,7 +229,8 @@ class ProgressionTargetsTest {
         val p = plan(70.0 to 10, 70.0 to 10)
         val old = log(p)
         assertNull(next(p.copy(sets = p.sets.reversed()), old))
-        assertNull(next(p.copy(sets = p.sets + p.sets[0].copy(positionKey = "new")), old))
+        // A set added to the routine since keeps its own plan; the others go on.
+        assertEquals(List(3) { 70.0 to 10 }, next(p.copy(sets = p.sets + p.sets[0].copy(positionKey = "new")), old)!!.map { it.weightKg to it.targetReps })
         assertNull(next(p.copy(key = p.key.copy(equipment = "덤벨")), old))
         val changed = log(p, 2).copy(sets = old.sets.reversed())
         assertEquals(70.0, next(p, old, changed, log(p, 3))!!.first().weightKg)
@@ -419,7 +420,9 @@ class ProgressionTargetsTest {
         assertEquals(listOf(9, 7), next(p, withDrop)!!.map { it.targetReps })
         assertNull(next(p, withDrop.copy(sets = withDrop.sets.map { it.copy(positionKey = "") })))
         assertNull(next(p.copy(sets = p.sets.take(1)), day))
-        assertNull(next(p, withDrop.copy(sets = day.sets + extra.copy(weightKg = 55.0))))
+        assertEquals(listOf(9, 7), next(p, withDrop.copy(sets = day.sets + extra.copy(weightKg = 55.0)))!!.map { it.targetReps })
+        // The heaviest set of the day failed and is not part of the routine: hold.
+        assertNull(next(p, withDrop.copy(sets = day.sets + extra.copy(weightKg = 55.0, reps = 5))))
     }
 
     @Test fun hingesProgressLikeBigLiftsAndLoadedSmallMovesLikeIsolation() {
@@ -450,6 +453,23 @@ class ProgressionTargetsTest {
         assertNull(next(carry, log(carry)))
         val clean = plan(60.0 to 5, pattern = "full_body")
         assertNull(next(clean, log(clean)))
+    }
+
+    @Test fun aOneOffSetCountStillConfirmsThePlannedSets() {
+        val p = plan(70.0 to 10, 70.0 to 10)
+        fun more(day: Long) = log(p, day).let { it.copy(sets = it.sets + LoggedSet(70.0, 10, 10)) }
+        assertEquals(listOf(75.0 to 8, 70.0 to 10), next(p, more(1), more(2))!!.map { it.weightKg to it.targetReps })
+        assertEquals(listOf(75.0 to 8, 70.0 to 10), next(p, more(1), log(p, 2))!!.map { it.weightKg to it.targetReps })
+        fun fewer(day: Long, reps: Int = 10) = log(p, day).let { it.copy(sets = listOf(it.sets[0].copy(reps = reps))) }
+        assertEquals(listOf(75.0 to 8, 70.0 to 10), next(p, fewer(1), fewer(2))!!.map { it.weightKg to it.targetReps })
+        // A shorter day neither confirms nor breaks the full ones, unless something was missed on it.
+        assertEquals(75.0, next(p, log(p, 1), fewer(2), log(p, 3))!!.first().weightKg)
+        assertEquals(70.0, next(p, log(p, 1), fewer(2, 8), log(p, 3))!!.first().weightKg)
+    }
+    @Test fun leavingOutTheHeaviestSetDoesNotAdvanceTheLighterOnes() {
+        val p = plan(60.0 to 8, 70.0 to 8)
+        val short = log(p).let { it.copy(sets = it.sets.take(1)) }
+        assertEquals(listOf(60.0 to 8, 70.0 to 8), next(p, short)!!.map { it.weightKg to it.targetReps })
     }
 
     @Test fun repsAtOrOverTheCeilingConfirmARaiseAfterOneBigDay() {

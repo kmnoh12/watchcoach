@@ -183,12 +183,12 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
                 if (pullShown > 0f) Box(Modifier.fillMaxWidth().height((pullShown / density).dp), contentAlignment = Alignment.Center) {
                     PullHint(Modifier, (pullShown / (30f * density)).coerceIn(0f, 1f), ResultMuted)
                 }
+                var carry by remember(result.sessionId) { mutableStateOf(result.carryOver ?: true) }
                 Column(Modifier.fillMaxWidth().background(KColors.Bg).padding(horizontal = 16.dp)) {
                     Spacer(Modifier.height(12.dp))
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.result_title_done, dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, result.title)), color = ResultBone, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        result.carryOver?.let { initial ->
-                            var carry by remember(result.sessionId) { mutableStateOf(initial) }
+                        if (result.carryOver != null) {
                             Column(Modifier.padding(start = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(stringResource(R.string.result_carry_routine), color = KColors.Soft, fontSize = 12.sp)
                                 Spacer(Modifier.height(4.dp))
@@ -200,7 +200,7 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
                     }
                     Spacer(Modifier.height(12.dp))
                     read?.let { data ->
-                        ResultChangeSummaryCard(data)
+                        ResultChangeSummaryCard(if (carry) data else data.copy(nextGoals = emptyList()))
                         ResultHeadlineStats(data)
                         ResultBody(data)
                         Spacer(Modifier.height(6.dp))

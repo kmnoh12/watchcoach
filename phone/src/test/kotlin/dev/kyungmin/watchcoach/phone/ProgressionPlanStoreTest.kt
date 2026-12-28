@@ -580,4 +580,39 @@ class ProgressionPlanStoreTest {
         ProgressionPlanStore(context).prefill(r).getOrThrow()
         assertEquals(45.0 to 14, row.weightKg to row.targetReps)
     }
+
+    @Test fun aOneOffSetCountGivesTheSameGoalOnTheResultAndInTheNextPlan() {
+        fun check(day: (List<PlannedSetSnapshot>) -> List<PlannedSetSnapshot>) {
+            clear()
+            val r = routine()
+            r.exercises[0].sets[0] = PlannedSet(70.0, 8, setId = "first")
+            r.exercises[0].sets.add(PlannedSet(70.0, 8, setId = "third"))
+            RoutineLibraryStore(context).also { it.load() }.save(RoutineLibrary(listOf(r), emptyList())).getOrThrow()
+            val store = ProgressionPlanStore(context)
+            store.prefill(r).getOrThrow()
+            val start = completed(r, "day")
+            store.register("day", r, start.plannedSets.map { it.setId }).getOrThrow()
+            // Ended from the watch: the record is kept, the routine keeps its own sets.
+            FinishedWorkoutStore(context).finish(start.copy(plannedSets = day(start.plannedSets)), "루틴", 1)
+            store.prefill(r).getOrThrow()
+            assertEquals(listOf(9, 8, 8), r.exercises[0].sets.map { it.targetReps })
+            val goal = dev.kyungmin.watchcoach.phone.ui.loadResultPresentation(context, "day").nextGoals.single()
+            assertEquals(context.getString(R.string.result_weight_reps, "70kg", "9"), goal.target)
+        }
+        check { it + it.last().copy(setIndex = 3, setId = "extra") }
+        check { it.dropLast(1) }
+        check { it }
+    }
+
+    @Test fun aResultLeftOutOfTheRoutineShowsNoNextGoal() {
+        val r = routine()
+        val snapshot = record(r)
+        FinishedWorkoutStore(context).finish(snapshot, "루틴", 1)
+        fun goals() = dev.kyungmin.watchcoach.phone.ui.loadResultPresentation(context, snapshot.sessionId).nextGoals
+        assertEquals(1, goals().size)
+        try {
+            CarryOverStore(context).setCarry(snapshot.sessionId, false)
+            assertTrue(goals().isEmpty())
+        } finally { CarryOverStore(context).setCarry(snapshot.sessionId, true) }
+    }
 }

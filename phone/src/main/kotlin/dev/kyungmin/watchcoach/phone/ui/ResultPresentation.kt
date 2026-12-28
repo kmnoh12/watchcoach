@@ -135,6 +135,7 @@ internal fun resultNextGoals(
     locale: Locale = LocaleFormat.activeLocale(context),
     pounds: Boolean = false,
     poundExercises: Set<String> = emptySet(),
+    routine: WorkoutRoutine? = null,
 ): List<ResultNextGoal> {
     if (!settings.enabled) return emptyList()
     val incrementStore = ProgressionIncrementStore(context)
@@ -184,7 +185,7 @@ internal fun resultNextGoals(
                 pattern, equipment, sets.map { it.weightKg },
             )
             val allSetsForExercise = current.plannedSets.filter { it.exerciseIndex == first.exerciseIndex }.sortedBy { it.setIndex }
-            val planSets = currentLog.sets.mapIndexed { i, s ->
+            val daySets = currentLog.sets.mapIndexed { i, s ->
                 val targetReps = s.targetReps?.takeIf { it > 0 } ?: s.reps.takeIf { it > 0 } ?: defaultUpper
                 val upper = s.upperReps ?: maxOf(defaultUpper, targetReps)
                 val pos = s.positionKey.ifEmpty {
@@ -195,7 +196,7 @@ internal fun resultNextGoals(
             }
             val normalizedCurrent = currentLog.copy(
                 equipment = equipment,
-                sets = currentLog.sets.zip(planSets).map { (s, p) ->
+                sets = currentLog.sets.zip(daySets).map { (s, p) ->
                     s.copy(
                         positionKey = p.positionKey,
                         targetReps = s.targetReps?.takeIf { it > 0 } ?: p.targetReps,
@@ -216,14 +217,24 @@ internal fun resultNextGoals(
             val plan = ProgressionPlan(
                 ProgressionKey(current.routineId, first.exerciseId, first.exerciseIndex, equipment,
                     current.plannedSets.filter { it.exerciseId == first.exerciseId && it.exerciseIndex != first.exerciseIndex }.mapTo(mutableSetOf()) { it.exerciseIndex }),
-                planSets, pattern, load,
+                daySets, pattern, load,
             )
-            val next = engine.nextTargets(plan, ownHistory, settings, increment) ?: return@mapNotNull null
+            // Sets added or left out only that day are not in the saved routine, and the next plan is made from the routine.
+            val saved = routine?.exercises?.getOrNull(first.exerciseIndex)
+                ?.takeIf { it.exercise.id == first.exerciseId && it.exercise.equipment == equipment }?.sets
+                ?.takeIf { sets -> sets.count { it.setType != SetType.WARMUP } != daySets.count { !it.isWarmup } }
+                ?.map { set ->
+                    ProgressionSetTarget(set.positionKey(), set.weightKg, set.targetReps, set.setType == SetType.WARMUP,
+                        daySets.firstOrNull { it.positionKey == set.positionKey() }?.upperReps)
+                }
+            val next = saved?.let { engine.nextTargets(plan.copy(sets = it), ownHistory, settings, increment) }
+                ?: engine.nextTargets(plan, ownHistory, settings, increment) ?: return@mapNotNull null
+            val nextByPosition = next.associateBy { it.positionKey }
             // The next goal's delta is relative to the completed set, including a retry after a miss.
-            val workPairs = planSets.indices.mapNotNull { i ->
+            val workPairs = daySets.indices.mapNotNull { i ->
                 val row = normalizedCurrent.sets[i]
                 if (row.isWarmup || !row.completed || !row.repsEntered || !row.progressionEligible || row.reps <= 0) null
-                else planSets[i].copy(targetReps = row.reps) to next[i]
+                else nextByPosition[daySets[i].positionKey]?.let { daySets[i].copy(targetReps = row.reps) to it }
             }
             if (workPairs.isEmpty()) return@mapNotNull null
             val assisted = AssistedExercise.isAssisted(load)
@@ -503,13 +514,15 @@ internal fun loadResultPresentation(context: Context, sessionId: String): Result
         frozenWeightOf = { wearing.frozenBodyProfile(it, null).getOrNull()?.weightKg })
     val muscleLines = progress.filter { it.hasGrowth() }.map { it.summaryLine(context) }
     val progressionSettings = ProgressionSettingsStore(context).load().getOrDefault(ProgressionSettings())
-    val nextGoals = if (progressionSettings.enabled) {
+    // A day the user keeps out of the routine changes no next target.
+    val nextGoals = if (progressionSettings.enabled && CarryOverStore(context).carries(sessionId)) {
         val currentDay = evidence.epochDay ?: date.toLocalDate().toEpochDay()
         val currentLogs = ProgressionPlanStore(context).logs(current, currentDay, analyses)
         val earlierHistory = store.historyForRecords().all.filter {
             it.sessionId != current.sessionId && (it.startedAtMs == 0L || it.startedAtMs < current.startedAtMs)
         }
-        resultNextGoals(context, current, currentLogs, earlierHistory, progressionSettings, catalog, locale, pounds, poundExercises)
+        resultNextGoals(context, current, currentLogs, earlierHistory, progressionSettings, catalog, locale, pounds, poundExercises,
+            RoutineLibraryStore(context).load().getOrNull()?.routines?.firstOrNull { it.id == current.routineId })
     } else emptyList()
     return ResultPresentation(DisplayLabels.title(context, evidence.title), LocaleFormat.formatFullDateTime(date, locale),
         date.format(DateTimeFormatter.ofPattern("MM.dd EEE", locale)).uppercase(locale), evidence.minutes,
