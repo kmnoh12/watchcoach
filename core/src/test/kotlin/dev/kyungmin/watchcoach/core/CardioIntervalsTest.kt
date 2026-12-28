@@ -37,6 +37,14 @@ class CardioIntervalsTest {
         assertTrue(segments[0].endMs in 70_000..92_000)
     }
 
+    @Test fun machineValuesAreReadAndOtherLinesDoNotDisturbTheMotion() {
+        val first = CardioSettings(CardioMachine.INCLINE)
+        val second = first.adjust(true, -5)
+        val parsed = CardioIntervals.parse(sequenceOf("c,0,${first.encode()}", "a,40,0,0,9.8", "g,40,1,2,3", "s,50", "c,60,broken", "c,90000,${second.encode()}"))
+        assertEquals(listOf(0L to first, 90_000L to second), parsed.settings)
+        assertEquals(1, parsed.times.size)
+    }
+
     @Test fun stillAndTooShort() {
         assertEquals(listOf(CardioIntervals.Gait.STILL), CardioIntervals.analyze(trace(Triple(40, 100, 0.1))).map { it.gait })
         assertTrue(CardioIntervals.analyze(trace(Triple(3, 110, 2.5))).isEmpty())

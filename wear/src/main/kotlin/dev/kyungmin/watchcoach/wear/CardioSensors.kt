@@ -29,7 +29,9 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
     fun live() = session?.record(SystemClock.elapsedRealtime())
 
     fun update(settings: CardioSettings) {
-        session = session?.takeIf { it.settings.machine == settings.machine }?.copy(settings = settings)
+        val current = session?.takeIf { it.settings.machine == settings.machine }
+        if (current != null && current.settings != settings) trace?.settings(current.elapsed(SystemClock.elapsedRealtime()), settings)
+        session = current?.copy(settings = settings)
     }
 
     fun start(settings: CardioSettings, attemptId: String, elapsedMs: Long) {
@@ -51,12 +53,13 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
             val counter = register(preferred(Sensor.TYPE_STEP_COUNTER), SensorManager.SENSOR_DELAY_NORMAL)
             if (counter || register(preferred(Sensor.TYPE_STEP_DETECTOR), SensorManager.SENSOR_DELAY_NORMAL))
                 session = session?.let { it.copy(steps = it.steps ?: 0) }
-            if (counter && !BuildConfig.STORE_BUILD && settings.treadmill)
+            if (counter && !BuildConfig.STORE_BUILD)
                 register(preferred(Sensor.TYPE_STEP_DETECTOR), SensorManager.SENSOR_DELAY_NORMAL)
         }
-        if (!BuildConfig.STORE_BUILD && settings.treadmill) {
-            trace = CardioTrace(owner, attemptId)
+        if (!BuildConfig.STORE_BUILD) {
+            trace = CardioTrace(owner, attemptId).also { it.settings(elapsedMs, settings) }
             register(sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER), 40_000)
+            register(sensors.getDefaultSensor(Sensor.TYPE_GYROSCOPE), 40_000)
         }
         if (registered.any { !it.isWakeUpSensor }) {
             wakeLock = owner.getSystemService(PowerManager::class.java)
@@ -109,6 +112,7 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
         }
         when (event.sensor.type) {
             Sensor.TYPE_ACCELEROMETER -> trace?.motion(current.elapsed(at), event.values)
+            Sensor.TYPE_GYROSCOPE -> trace?.rotation(current.elapsed(at), event.values)
             Sensor.TYPE_STEP_DETECTOR -> {
                 trace?.step(current.elapsed(at))
                 if (registered.none { it.type == Sensor.TYPE_STEP_COUNTER }) session = current.sample(true, null)

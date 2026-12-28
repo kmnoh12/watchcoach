@@ -13,18 +13,21 @@ object CardioIntervals {
     data class Segment(val startMs: Long, val endMs: Long, val gait: Gait, val cadence: Int, val intensity: Double,
         val speedKmh: Double?, val averageBpm: Int?)
 
-    class Trace(val times: LongArray, val magnitudes: DoubleArray, val heart: List<Pair<Long, Int>>)
+    class Trace(val times: LongArray, val magnitudes: DoubleArray, val heart: List<Pair<Long, Int>>,
+        val settings: List<Pair<Long, CardioSettings>> = emptyList())
 
-    /** Lines are `a,ms,x,y,z` (accelerometer), `h,ms,bpm` and `s,ms` (step). */
+    /** Lines are `a,ms,x,y,z` (accelerometer), `g,ms,x,y,z` (gyroscope), `h,ms,bpm`, `s,ms` (step) and `c,ms,settings` (machine values from then on). */
     fun parse(lines: Sequence<String>): Trace {
         var size = 0
         var times = LongArray(1024)
         var values = DoubleArray(1024)
         val heart = ArrayList<Pair<Long, Int>>()
+        val settings = ArrayList<Pair<Long, CardioSettings>>()
         for (line in lines) {
             val f = line.split(',')
             val at = f.getOrNull(1)?.toLongOrNull() ?: continue
             if (f[0] == "h") f.getOrNull(2)?.toIntOrNull()?.let { heart += at to it }
+            if (f[0] == "c") runCatching { CardioSettings.decode(f.drop(2).joinToString(",")) }.getOrNull()?.let { settings += at to it }
             if (f[0] != "a" || f.size < 5) continue
             val x = f[2].toDoubleOrNull() ?: continue
             val y = f[3].toDoubleOrNull() ?: continue
@@ -32,7 +35,7 @@ object CardioIntervals {
             if (size == times.size) { times = times.copyOf(size * 2); values = values.copyOf(size * 2) }
             times[size] = at; values[size] = sqrt(x * x + y * y + z * z); size++
         }
-        return Trace(times.copyOf(size), values.copyOf(size), heart)
+        return Trace(times.copyOf(size), values.copyOf(size), heart, settings)
     }
 
     private const val STEP_MS = 40L          // 25 Hz grid

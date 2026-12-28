@@ -69,6 +69,32 @@ class CardioServiceTest {
         assertTrue(queued().isEmpty())
     }
 
+    @Test fun stairsAndBikesAreRecordedWithTheirMachineValuesToo() {
+        val app = RuntimeEnvironment.getApplication()
+        val manager = app.getSystemService(SensorManager::class.java)
+        val motion = listOf(Sensor.TYPE_ACCELEROMETER, Sensor.TYPE_GYROSCOPE).map { ShadowSensor.newInstance(it).also(Shadows.shadowOf(manager)::addSensor) }
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofSeconds(120))
+        for (machine in listOf(CardioMachine.STAIRS, CardioMachine.BIKE)) {
+            val id = java.util.UUID.randomUUID().toString()
+            val first = CardioSettings(machine)
+            val second = first.adjust(false, 3)
+            fun values(settings: CardioSettings): Intent.() -> Unit = {
+                putExtra("session", machine.name); putExtra("attemptId", id); putExtra("exerciseId", machine.exerciseId); putExtra("cardioSettings", settings.encode())
+            }
+            send("START", values(first))
+            motion.forEach { sensor ->
+                val event = SensorEvent::class.java.getDeclaredConstructor(Int::class.javaPrimitiveType).apply { isAccessible = true }.newInstance(3)
+                event.sensor = sensor; event.timestamp = (SystemClock.elapsedRealtime() + 100) * 1_000_000L
+                controller.get().onSensorChanged(event)
+            }
+            send("SYNC") { values(second)(); putExtra("syncPhase", "WORKING"); putExtra("commandRevision", 2L + machine.ordinal) }
+            send("STOP") { putExtra("session", machine.name) }
+            val lines = java.io.File(app.filesDir, "cardio-trace/$id.csv").readLines()
+            assertEquals(machine.name, listOf("a", "c", "g"), lines.map { it.substringBefore(',') }.distinct().sorted())
+            assertEquals(listOf(first, second), CardioIntervals.parse(lines.asSequence()).settings.map { it.second }.distinct())
+        }
+    }
+
     @Test fun stepCounterUsesPreStartCachedBaselineAndSkipsPausedSteps() {
         val app = RuntimeEnvironment.getApplication()
         Shadows.shadowOf(app).grantPermissions(Manifest.permission.ACTIVITY_RECOGNITION)

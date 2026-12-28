@@ -14,7 +14,7 @@ import java.util.zip.GZIPInputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-/** Treadmill motion traces from the watch and what the interval estimate made of them. */
+/** Cardio motion traces from the watch and what the interval estimate made of them. */
 internal object CardioTraceInbox {
     private fun folder(context: Context) = File(context.filesDir, "cardio-traces")
 
@@ -29,14 +29,14 @@ internal object CardioTraceInbox {
         Tasks.await(client.deleteDataItems(item.uri), 30, TimeUnit.SECONDS)
     }
 
-    /** The set speed of the saved session calibrates the stride; run again at export so it uses the newest engine. */
+    /** Only treadmills have an estimate. The speed set at the start calibrates the stride; older traces only have the saved one. Run again at export so it uses the newest engine. */
     private fun estimate(context: Context, id: String): JSONObject {
         val record = CardioHistory(context).load().firstOrNull { it.id == id }
         val trace = GZIPInputStream(File(folder(context), "$id.csv.gz").inputStream()).bufferedReader()
             .useLines { CardioIntervals.parse(it) }
-        val speed = record?.settings?.takeIf { it.treadmill }?.let { it.speedTenths / 10.0 }
+        val start = trace.settings.firstOrNull()?.second ?: record?.settings
         val segments = JSONArray()
-        CardioIntervals.analyze(trace, speed).forEach {
+        if (start?.treadmill != false) CardioIntervals.analyze(trace, start?.let { it.speedTenths / 10.0 }).forEach {
             segments.put(JSONObject().put("fromSeconds", it.startMs / 1000).put("toSeconds", it.endMs / 1000)
                 .put("gait", it.gait.name).put("stepsPerMinute", it.cadence).put("intensity", it.intensity)
                 .put("estimatedKmh", it.speedKmh ?: JSONObject.NULL).put("averageBpm", it.averageBpm ?: JSONObject.NULL))
