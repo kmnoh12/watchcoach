@@ -101,6 +101,17 @@ class StairPathTest {
         assertTrue(given.isNotEmpty() && given.all { it == 0 }, given.toString())
     }
 
+    @Test fun sustainedLiftMotionDoesNotTurnSparseStepsIntoStairs() {
+        val path = StairPath()
+        val given = mutableListOf<Int>()
+        for (at in 0L..10_000L step 200) {
+            given += path.pressure(at, hPa(at * .0009))
+            if (at in 4_000..8_000 && at % 400 == 0L) given += path.steps(at)
+        }
+        given += path.finish()
+        assertTrue(given.all { it == 0 })
+    }
+
     @Test fun aMessageThatIsLostRepeatedOrLateDoesNoHarm() {
         val first = LiveStairs("a").plus(listOf(1, 1, 0))
         val second = first.plus(listOf(-1))

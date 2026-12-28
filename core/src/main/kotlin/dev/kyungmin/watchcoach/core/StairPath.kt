@@ -67,7 +67,11 @@ class StairPath(private val settle: Int = 4, private val sure: Double = 6.0) {
             val from = maxOf(before ?: 0, at - WINDOW_MS)
             val around = air.filter { it.atMs in from..next }.ifEmpty { listOf(air.minBy { abs(it.atMs - at) }) }
             waiting.removeFirst(); before = at
-            val carried = around.size > 3 && around.last().atMs - around.first().atMs >= 800 && abs(speed(around)) > CARRIED_SPEED
+            // A ride is sustained, unlike a single noisy swing. Use only readings already available.
+            val recent = air.filter { it.atMs in at - 3_500..next }
+            val carried = (recent.size > 5 && recent.last().atMs - recent.first().atMs >= 3_000 &&
+                abs(speed(recent)) > .7) || (around.size > 3 && around.last().atMs - around.first().atMs >= 800 &&
+                abs(speed(around)) > CARRIED_SPEED)
             given += place(Air(at, around.sumOf { it.altitude } / around.size), carried)
         }
         return given
@@ -121,7 +125,7 @@ class StairPath(private val settle: Int = 4, private val sure: Double = 6.0) {
         const val WINDOW_MS = 1_000L
         const val IDLE_MS = 2_500L
         const val KEPT_MS = 30_000L
-        const val NOISE = .08 // metres left in a reading
+        const val NOISE = .11 // metres left in a reading
         const val TURN = 2.5
         const val BACK = 6.0 // up straight into down hardly happens: there is a landing between
         const val DRIFT = .12
