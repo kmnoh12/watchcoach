@@ -9,7 +9,7 @@ WatchCoach records and analyzes workouts without an account. It does not send wo
 
 ## Workouts and profile
 
-Your phone stores routines, workout dates and times, weights, reps, rest periods, analysis results, preferences and device and workout identifiers. Optional profile details include height, weight and measurement date, age, gender, body fat, skeletal muscle mass, goals, experience, limitations, equipment and watch placement. These help configure workouts and estimate calories. For cardio the app stores time, the speed, incline or intensity you enter, estimated calories, and the average heart rate, step count and floors climbed measured by the watch. Steps are counted if you allow the physical activity permission. Floors on real stairs are calculated with the watch's barometer.
+Your phone stores routines, workout dates and times, weights, reps, rest periods, analysis results, preferences and device and workout identifiers. Optional profile details include height, weight and measurement date, age, gender, body fat, skeletal muscle mass, goals, experience, limitations, equipment and watch placement. These help configure workouts and estimate calories. For cardio the app stores time, the starting speed, incline or intensity you enter, calculated distance, average speed, average level and calories, and the average heart rate, steps and floors up and down measured by the watch. The watch uses wrist motion to estimate treadmill speed and stairmill level. Steps are counted if you allow the physical activity permission. Floors on real stairs are calculated with the watch's barometer.
 
 ## Watch connection
 
