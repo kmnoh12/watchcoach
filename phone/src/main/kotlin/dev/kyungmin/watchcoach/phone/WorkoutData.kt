@@ -130,8 +130,10 @@ data class WorkoutRecord(
     /** The finished session behind this row; null on logs written before sessions were stored. */
     val sessionId: String? = null,
     val volumeKnown: Boolean = true,
-    val cardio: dev.kyungmin.watchcoach.core.CardioRecord? = null,
-)
+    val cardio: List<dev.kyungmin.watchcoach.core.CardioRecord> = emptyList(),
+) {
+    val cardioOnly get() = sets == 0 && cardio.isNotEmpty()
+}
 
 object WorkoutData {
     private fun exercise(

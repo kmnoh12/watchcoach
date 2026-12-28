@@ -66,9 +66,31 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
             if (it === set) if (it.unilateral?.stage == UnilateralStage.BOTH_COMPLETE) it.copy(unilateral = requireNotNull(it.unilateral).confirmOther(reps))
             else it.copy(performedReps = reps, repSource = SetRepSource.MANUAL) else it
         })
-        val totals = corrected.copy(performedReps = corrected.plannedSets.filter { it.completed }.groupBy { it.exerciseId }
+        val totals = corrected.copy(performedReps = corrected.plannedSets.filter { it.completed && it.cardioSettings == null }.groupBy { it.exerciseId }
             .mapValues { (_, sets) -> sets.sumOf { it.performedReps ?: 0 } })
         record.put("snapshot", WorkoutSnapshotCodec.encode(totals)).put("projected", false)
+        check(prefs.edit().putString(key, record.toString()).commit())
+        project(key, record)
+        true
+    }
+
+    /** Old watch retries and backups use the original UUID as their session identity. */
+    fun importCardio(row: CardioRecord, provisional: Boolean): Boolean = synchronized(lock) {
+        val key = "session:${row.id}"
+        if (prefs.contains("cardio-deleted:${row.id}") || wasDeleted(row.id)) return@synchronized false
+        val existing = prefs.getString(key, null)?.let(::JSONObject)
+        if (existing != null) {
+            if (!existing.optBoolean("cardioProvisional") || provisional) {
+                project(key, existing)
+                return@synchronized false
+            }
+            check(decode(existing).plannedSets.single().cardioRecord?.id == row.id)
+        }
+        val snapshot = row.asSnapshot()
+        val record = JSONObject().put("snapshot", WorkoutSnapshotCodec.encode(snapshot))
+            .put("title", row.title(context)).put("minutes", (row.elapsedMs / 60000).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+            .put("epochDay", row.day.toEpochDay()).put("finishedAtMs", row.startedMs + row.elapsedMs)
+            .put("weightsUnified", true).put("cardioProvisional", provisional)
         check(prefs.edit().putString(key, record.toString()).commit())
         project(key, record)
         true
@@ -177,7 +199,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         if (receipts.length() != receiptCount) {
             record.put("awayReceipts", receipts)
             if (current != before) {
-                val confirmed = applyAnalyses(current, SetAnalysisStore(context).readForSession(sessionId, allowLegacyScan = false).rows)
+                val confirmed = applyAnalyses(current.withCardioResults(context), SetAnalysisStore(context).readForSession(sessionId, allowLegacyScan = false).rows)
                 WorkoutElapsed.lastCompletedActiveMs(confirmed)?.let {
                     record.put("minutes", maxOf(record.getInt("minutes"), (it / 60_000L).toInt()))
                 }
@@ -215,7 +237,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
                 completedActiveMs = doneActiveMs ?: it.completedActiveMs,
                 unilateral = it.unilateral?.let { side -> if (set.completed) side.withWatchReps(event.reps, event.repSource) else side.recorded(event.reps, event.repSource, null) })
         }
-        val updated = snapshot.copy(plannedSets = sets, performedReps = sets.filter { it.completed }.groupBy { it.exerciseId }
+        val updated = snapshot.copy(plannedSets = sets, performedReps = sets.filter { it.completed && it.cardioSettings == null }.groupBy { it.exerciseId }
             .mapValues { (_, done) -> done.sumOf { it.performedReps ?: 0 } })
         // The analysis of this set may have arrived first, while the set was still open in the record.
         val confirmed = applyAnalyses(updated, SetAnalysisStore(context).readForSession(event.sessionId, allowLegacyScan = false).rows)
@@ -247,6 +269,8 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         val before = prefs.all
         val edit = prefs.edit()
         sessions.forEach { (id, withData) ->
+            if (before["session:$id"]?.let { decode(JSONObject(it as String)).plannedSets.any { set -> set.cardioRecord?.id == id } } == true)
+                edit.putBoolean("cardio-deleted:$id", true)
             edit.remove("session:$id").putBoolean(PROJECTION_DELETED + id, true)
             if (withData) {
                 edit.putBoolean(deletedKey(id), false)

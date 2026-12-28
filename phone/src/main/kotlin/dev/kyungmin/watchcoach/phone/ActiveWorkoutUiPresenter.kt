@@ -273,7 +273,6 @@ internal object ActiveWorkoutUiPresenter {
         return StatsUi(
             monthLabel = LocaleFormat.formatMonthShort(month.monthValue, LocaleFormat.activeLocale(context)),
             workouts = logs,
-            cardio = CardioHistory(context).load(),
             // Whole owned history: the fast cache keeps 20 sessions per routine slot, so 90-day/all-time volume came out
             // short and an evicted best let a lower lift show as a new record.
             history = runCatching { FinishedWorkoutStore(context).historyForRecords().all }.getOrElse {

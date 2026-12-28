@@ -12,48 +12,58 @@ import java.text.NumberFormat
 
 internal val CardioRecord.day get() = Instant.ofEpochMilli(startedMs).atZone(ZoneId.systemDefault()).toLocalDate()
 
+/** Read-only compatibility for the old preferences. Remove each row only after the finished session is durable. */
 internal class CardioHistory(private val context: Context) {
     private val history = context.getSharedPreferences("cardio-history", Context.MODE_PRIVATE)
     private val pulse = context.getSharedPreferences("cardio-pulse", Context.MODE_PRIVATE)
 
-    fun provisional(record: CardioRecord) = synchronized(lock) {
-        if (history.contains(record.id)) return@synchronized
-        check(pulse.edit().putBoolean("provisional:${record.id}", true).commit())
-        check(history.edit().putString(record.id, record.encode()).commit())
-    }
-
-    // A deleted ID still acknowledges a retry when the first receipt was lost.
-    fun receive(record: CardioRecord): Boolean = synchronized(lock) {
-        val provisional = "provisional:${record.id}"
-        if (history.contains(record.id) && !pulse.getBoolean(provisional, false)) return@synchronized false
-        val bpm = record.averageBpm
-        if (bpm != null) check(pulse.edit().putInt(record.id, bpm).commit())
-        check(history.edit().putString(record.id, record.copy(averageBpm = null).encode()).commit())
-        check(pulse.edit().remove(provisional).commit())
-        true
-    }
-
-    fun load(): List<CardioRecord> = synchronized(lock) {
-        history.all.values.mapNotNull { value ->
-            val raw = value as? String ?: return@mapNotNull null
-            if (raw.isEmpty()) return@mapNotNull null
-            val record = CardioRecord.decode(raw)
-            record.copy(averageBpm = pulse.getInt(record.id, 0).takeIf { it > 0 })
-        }.sortedByDescending { it.startedMs }
-    }
-
-    fun delete(ids: List<String>) = synchronized(lock) {
-        val removePulse = pulse.edit()
-        val removeRows = history.edit()
-        for (id in ids) {
-            removePulse.remove(id).remove("provisional:$id")
-            removeRows.putString(id, "")
+    fun migrate() = synchronized(lock) {
+        for ((id, value) in history.all) {
+            val text = value as? String ?: continue
+            if (text.isEmpty()) continue // Keep old deletion receipts.
+            val row = CardioRecord.decode(text)
+            require(row.id == id)
+            val bpm = pulse.getInt(id, 0).takeIf { it > 0 } ?: row.averageBpm
+            FinishedWorkoutStore(context).importCardio(row.copy(averageBpm = bpm), pulse.getBoolean("provisional:$id", false))
+            check(history.edit().remove(id).commit())
+            check(pulse.edit().remove(id).remove("provisional:$id").commit())
         }
-        check(removePulse.commit())
-        check(removeRows.commit())
+    }
+
+    fun receive(record: CardioRecord): Boolean = synchronized(lock) {
+        migrate()
+        if (history.getString(record.id, null) == "") return@synchronized false
+        FinishedWorkoutStore(context).importCardio(record, false)
+    }
+
+    fun provisional(record: CardioRecord) = synchronized(lock) {
+        migrate()
+        if (history.getString(record.id, null) != "") FinishedWorkoutStore(context).importCardio(record, true)
+    }
+
+    fun load(): List<CardioRecord> {
+        migrate()
+        return FinishedWorkoutStore(context).allEvidence().flatMap { evidence ->
+            evidence.snapshot.plannedSets.mapNotNull { it.cardioRecord }
+        }
     }
 
     companion object { private val lock = Any() }
+}
+
+internal fun CardioRecord.asSnapshot(): WorkoutSnapshot {
+    val exercise = WorkoutData.catalog.single { it.id == settings.machine.exerciseId }
+    val set = dev.kyungmin.watchcoach.core.PlannedSetSnapshot(0, exercise.id, 0, 0, null, true,
+        exerciseName = exercise.name, exerciseKind = exercise.kind, bodyCategory = exercise.bodyCategory,
+        equipment = exercise.equipment, pattern = exercise.pattern, setId = id, attemptId = id, identityRequired = true,
+        workingStartedAtMs = startedMs, completedDurationMs = elapsedMs, completedActiveMs = elapsedMs,
+        durationSeconds = (elapsedMs / 1000).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+        cardioSettings = settings, cardioRecord = this)
+    return WorkoutSnapshot(sessionId = id, routineId = "free", routineName = exercise.name, exerciseIndex = 0,
+        setIndex = 0, plannedSets = listOf(set), performedReps = emptyMap(),
+        phase = dev.kyungmin.watchcoach.core.WorkoutPhase.WORKING, restEndAtMs = 0, pausedRestRemainingMs = 0,
+        paused = false, startedAtMs = startedMs, pausedSinceMs = 0, totalPausedMs = 0, lastSequence = 0,
+        lastCompletedSetKey = null, captureStates = emptyMap())
 }
 
 internal fun CardioRecord.title(context: Context) = settings.machine.title(context)

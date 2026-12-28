@@ -12,6 +12,22 @@ import java.util.UUID
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class CardioHistoryTest {
+    @Test fun oldPulseAndDeletionReceiptsSurviveMigration() {
+        val context = RuntimeEnvironment.getApplication()
+        val row = CardioRecord(UUID.randomUUID().toString(), 1700000000000, 42000,
+            CardioSettings(CardioMachine.STAIRS), 75, 15, 121)
+        val deleted = UUID.randomUUID().toString()
+        context.getSharedPreferences("cardio-history", 0).edit()
+            .putString(row.id, row.copy(averageBpm = null).encode()).putString(deleted, "").commit()
+        context.getSharedPreferences("cardio-pulse", 0).edit().putInt(row.id, 121).commit()
+        val store = CardioHistory(context)
+        store.migrate()
+        store.migrate()
+        assertEquals(listOf(row), store.load())
+        assertFalse(store.receive(row.copy(id = deleted)))
+        assertEquals(1, WorkoutLogStore(context).load().size)
+    }
+
     @Test fun replayAndDeletionKeepStrengthAndPulseSeparate() {
         val context = RuntimeEnvironment.getApplication()
         val history = CardioHistory(context)
@@ -25,11 +41,9 @@ class CardioHistoryTest {
         assertFalse(summary.contains("km/h"))
         assertFalse(summary.contains("%"))
         assertEquals(1, WatchOverviewPublisher.snapshot(context).getInt("weekWorkoutCount"))
-        assertTrue(WorkoutLogStore(context).load().isEmpty())
-        val saved = context.getSharedPreferences("cardio-history", 0).getString(row.id, null)!!
-        assertNull(CardioRecord.decode(saved).averageBpm)
-        history.delete(listOf(row.id))
-        assertFalse(context.getSharedPreferences("cardio-pulse", 0).contains(row.id))
+        assertEquals(row.id, WorkoutLogStore(context).load().single().sessionId)
+        assertEquals(row, FinishedWorkoutStore(context).allEvidence().single().snapshot.plannedSets.single().cardioRecord)
+        FinishedWorkoutStore(context).delete(row.id)
         assertFalse(history.receive(row))
         assertTrue(history.load().isEmpty())
     }

@@ -43,11 +43,16 @@ internal object ResultTextExport {
         appendLine(DisplayLabels.title(context, record.title))
         appendLine(Instant.ofEpochMilli(record.snapshot.startedAtMs).atZone(ZoneId.systemDefault())
             .format(DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm")))
-        appendLine(context.countText(R.plurals.records_duration_sets, done.size, record.minutes, done.size))
+        val count = done.count { it.cardioSettings == null }
+        if (count > 0) appendLine(context.countText(R.plurals.records_duration_sets, count, record.minutes, count))
         done.groupBy { it.exerciseIndex }.values.forEach { sets ->
             appendLine()
             appendLine(DisplayLabels.exerciseName(context, sets.first().exerciseId, sets.first().exerciseName.ifBlank { context.getString(R.string.stats_workouts) }))
             sets.sortedBy { it.setIndex }.forEachIndexed { index, set ->
+                set.cardioRecord?.let {
+                    appendLine(it.summary(context, withUnits = true))
+                    return@forEachIndexed
+                }
                 val type = SetType.entries.firstOrNull { it.storageValue == set.setType }
                 val label = if (set.setType == "NORMAL") context.getString(R.string.set_number_label, (index + 1).toString()) else context.getString(R.string.record_set_with_type, index + 1, type?.let { DisplayLabels.setType(context, it) } ?: set.setType)
                 val load = set.weightKg?.let { "${weight(it)} $unit" } ?: context.getString(R.string.record_weight_missing)

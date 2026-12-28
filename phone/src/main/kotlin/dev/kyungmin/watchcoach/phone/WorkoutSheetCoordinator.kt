@@ -459,12 +459,10 @@ internal class WorkoutSheetCoordinator(
     fun showRecordMenu(record: WorkoutRecord, afterChange: () -> Unit) {
         showSheet { dismiss ->
             val items = buildList {
-                if (record.cardio == null) {
-                    add(RecordMenuItem(context.getString(R.string.record_start)))
-                    add(RecordMenuItem(context.getString(R.string.record_make_routine)))
-                    add(RecordMenuItem(context.getString(R.string.record_edit)))
-                    if (!BuildConfig.STORE_BUILD) add(RecordMenuItem(context.getString(R.string.record_export_sensors)))
-                }
+                add(RecordMenuItem(context.getString(R.string.record_start)))
+                add(RecordMenuItem(context.getString(R.string.record_make_routine)))
+                if (!record.cardioOnly) add(RecordMenuItem(context.getString(R.string.record_edit)))
+                if (!BuildConfig.STORE_BUILD) add(RecordMenuItem(context.getString(R.string.record_export_sensors)))
                 add(RecordMenuItem(context.getString(R.string.record_delete), destructive = true))
             }
             RecordMenuSheet(
@@ -479,7 +477,7 @@ internal class WorkoutSheetCoordinator(
                 when (index) {
                     0 -> host.startWorkoutFromRecord(record)
                     1 -> host.createRoutineFromRecord(record)
-                    2 -> showRecordEditor(record, afterChange)
+                    2 -> if (record.cardioOnly) host.exportSessionSensorLogs(record.sessionId, record.title) else showRecordEditor(record, afterChange)
                     else -> host.exportSessionSensorLogs(host.recordEvidence(record)?.snapshot?.sessionId, record.title)
                 }
             }

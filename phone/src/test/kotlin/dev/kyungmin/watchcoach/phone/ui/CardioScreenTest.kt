@@ -3,6 +3,7 @@ package dev.kyungmin.watchcoach.phone.ui
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -67,22 +68,23 @@ class CardioScreenTest {
                     store.change(id, phase)
                     result.value = history.load().single()
                 }, {}, {})
-            } else {
+            } else androidx.compose.runtime.key(row) {
                 DesignedWorkoutResult(
                     ResultUi("인클라인 러닝머신", "", emptyList(), "", sessionId = row.id),
-                    back = {}, done = {}, onMenu = {}, cardio = row,
+                    back = {}, done = {}, onMenu = {},
                 )
             }
         }
         compose.onNodeWithText("26:46").assertExists()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/cardioui-running.png")
         compose.onNodeWithText("종료").performClick()
+        compose.waitUntil(5000) { compose.onAllNodesWithText("26:46").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("26:46").assertExists()
         val edited = CardioRecord(start.id, start.startedMs, 1_606_000, settings, 183, 216, 125)
         history.receive(edited)
         result.value = history.load().single()
         assertEquals(edited, result.value)
-        compose.onNodeWithText("183걸음").assertExists()
+        compose.waitUntil(5000) { compose.onAllNodesWithText("183걸음").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("26:46").assertExists()
         compose.onNodeWithText("4.0 km/h").assertExists()
         compose.onNodeWithText("15%").assertExists()

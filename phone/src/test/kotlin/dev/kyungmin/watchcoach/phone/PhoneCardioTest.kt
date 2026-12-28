@@ -54,6 +54,6 @@ class PhoneCardioTest {
         assertEquals(listOf(result), history.load())
         assertNull(store.pendingFor(start.id))
         assertTrue(store.pending().isEmpty())
-        assertTrue(WorkoutLogStore(context).load().isEmpty())
+        assertEquals(start.id, WorkoutLogStore(context).load().single().sessionId)
     }
 }
