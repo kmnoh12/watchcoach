@@ -16,7 +16,7 @@ private fun Context.machineName(machine: CardioMachine) = getString(when (machin
     CardioMachine.BIKE -> R.string.cardio_bike
 })
 
-private fun Context.labels(settings: CardioSettings): Pair<String, String?> {
+internal fun Context.labels(settings: CardioSettings): Pair<String, String?> {
     val first = getString(when {
         settings.treadmill -> R.string.cardio_speed
         settings.machine == CardioMachine.BIKE -> R.string.cardio_intensity

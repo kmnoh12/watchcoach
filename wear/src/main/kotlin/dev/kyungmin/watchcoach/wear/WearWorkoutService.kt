@@ -53,6 +53,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private var gyroscope: Sensor? = null
     private var heartRateSensor: Sensor? = null
     private var registeredHeartPeriod: Int? = null
+    private val cardio by lazy { CardioSensors(this, sensorManager) }
+    private var cardioSettings: dev.kyungmin.watchcoach.core.CardioSettings? = null
 
     private var batchMotion = false
     private var motionRegistrationNs = 0L
@@ -528,6 +530,18 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             }
         }
         val applied = runCatching {
+        if (intent != null && type in MUTATING_COMMANDS) {
+            val next = intent.getStringExtra("cardioSettings")?.let(dev.kyungmin.watchcoach.core.CardioSettings::decode)
+            val changing = intent.getStringExtra("session") != sessionId || !sameSet(intent)
+            if (type in setOf("COMPLETE", "END", "STOP", "REST") || type == "SYNC" && intent.getStringExtra("syncPhase") == "RESTING" ||
+                type in setOf("START", "SET", "SYNC") && changing) {
+                cardio.finish(sessionId, setId, attemptId, type != "STOP" && type != "END")
+            }
+            if (type in setOf("START", "SET", "SYNC", "REST")) {
+                cardioSettings = next
+                if (next != null) cardio.update(next)
+            }
+        }
         if (intent != null) setClock.applyCommand(intent, type.orEmpty(), MUTATING_COMMANDS)
         if (type in MUTATING_COMMANDS && intent != null) {
             if (intent.getStringExtra("session") != sessionId) { phoneRev = 0; mySeq = 0; reopenSessionId(intent.getStringExtra("session").orEmpty()) }
@@ -537,6 +551,16 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             }
         }
         if (intent != null && type in setOf("START", "SET", "REST", "SYNC")) applyWorkoutDisplay(intent)
+        intent?.getStringExtra("legacyCardio")?.let { encoded ->
+            val command = dev.kyungmin.watchcoach.core.CardioCommand.decode(encoded)
+            val store = CardioStore(this)
+            store.current()?.takeIf { it.id == command.id }?.let {
+                val state = it.apply(command, android.os.SystemClock.elapsedRealtime())
+                check(store.persist(state))
+                store.sendState(state)
+                if (state.editing) { check(store.save(state.settings)); store.retry() }
+            }
+        }
         when (type) {
             "SET_RECORD" -> {
                 recordState.receive(intent?.getStringExtra("payload").orEmpty())?.let {
@@ -1257,7 +1281,12 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             activeInterrupted = patterns.activeInterrupted,
             activeSampleCalls = patterns.activeSampleCalls,
         ),
-    )
+    ).apply {
+        cardioSettings?.let { put("cardioSettings", it.encode()) }
+        cardio.saved()?.let { put("cardioSamples", it) }
+    }
+
+    internal fun checkpointCardio() = enqueueCheckpoint()
 
     private fun enqueueCheckpoint(): Unit = persistence.enqueueCheckpoint()
 
@@ -1290,6 +1319,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             running = decoded.running; resting = decoded.resting; paused = decoded.paused
             unilateralProgress = decoded.unilateralProgress
             setClock.restore(decoded)
+            val state = JSONObject(encoded)
+            cardioSettings = state.optString("cardioSettings").takeIf { it.isNotEmpty() }?.let(dev.kyungmin.watchcoach.core.CardioSettings::decode)
+            state.optString("cardioSamples").takeIf { it.isNotEmpty() }?.let(cardio::restore)
             repAdjustment = decoded.repAdjustment; lastSetReps = decoded.lastSetReps
             doneReps = decoded.doneReps; doneWeightKnown = decoded.doneWeightKnown; doneWeightKg = decoded.doneWeightKg
             doneSession = decoded.doneSession; doneNext = decoded.doneNext
@@ -1737,6 +1769,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         WearCommandContract.incomingPatternBinding(intent) { WearClockEpoch.current(this).deviceId }
 
     private fun configureActive() {
+        if (cardioSettings != null) return
         val waitNs = patterns.configureActive(
             sessionId = sessionId,
             setId = setId,
@@ -2062,11 +2095,17 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     }
 
     private fun unregisterAllSensors() {
+        cardio.pause()
         registeredHeartPeriod = null
         sensorManager.unregisterListener(this)
     }
 
     private fun registerSensors() {
+        cardioSettings?.let { settings ->
+            registerHeartSensor()
+            cardio.start(settings, attemptId, setClock.holdElapsed().coerceAtLeast(0L))
+            return
+        }
         if (hasBodySensorPermission()) {
             val auto = trackingProfile.mode != TrackingMode.MANUAL_REQUIRED && calibrationStage == null &&
                 dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId) == dev.kyungmin.watchcoach.core.CapturePurpose.WORKOUT
@@ -2094,6 +2133,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     }
 
     private fun unregisterMotionSensors() {
+        cardio.pause()
         clearMotionDelivery()
         accelerometer?.let { sensorManager.unregisterListener(this, it) }
         gyroscope?.let { sensorManager.unregisterListener(this, it) }
@@ -2102,6 +2142,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     override fun onSensorChanged(event: SensorEvent) {
         try {
             val type = event.sensor.type
+            if (cardioSettings != null && type != Sensor.TYPE_HEART_RATE) {
+                if (running) cardio.sample(event)
+                return
+            }
             if (batchMotion && (type == Sensor.TYPE_ACCELEROMETER || type == Sensor.TYPE_GYROSCOPE)) {
                 when (motionPipeline.ingestBatchEvent(type, event.timestamp, event.accuracy, event.values, motionRegistrationNs)) {
                     BatchIngestOutcome.DROPPED_PRE_REGISTRATION -> return
@@ -2302,7 +2346,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                         sessionId, currentPhase(), lastCaptureTimestampNs)
                     restartHeartSensor()
                 }
-                outcome.phonePayload?.let { sendToPhone(WearSync.PATH_HEART_RATE_SAMPLE, it) }
+                outcome.phonePayload?.let {
+                    if (running && cardioSettings != null) cardio.heart(timestampNs, heartRate)
+                    sendToPhone(WearSync.PATH_HEART_RATE_SAMPLE, it)
+                }
             }
         }
         if (running) sendLiveState(currentWorkingPhase(), true)
@@ -2840,7 +2887,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 calibrationCameraState = calibrationCameraState,
                 workoutControls = workoutControls,
                 manualOutbox = manualOutbox,
-            ),
+            ).apply {
+                cardioSettings?.let { putExtra("cardioSettings", it.encode()) }
+                cardio.live()?.let { putExtra("cardioRecord", it.encode()) }
+            },
         )
     }
 

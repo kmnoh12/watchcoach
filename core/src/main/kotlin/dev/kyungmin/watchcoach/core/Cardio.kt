@@ -154,3 +154,37 @@ data class CardioCommand(
         }
     }
 }
+
+/** A measurement belongs to one attempt, even when the phone is already on another exercise. */
+data class CardioMeasurement(val sessionId: String, val setId: String, val attemptId: String, val record: CardioRecord) {
+    init {
+        require(listOf(sessionId, setId, attemptId).all { it.matches(Regex("[A-Za-z0-9._-]{1,160}")) })
+        require(record.id == attemptId)
+    }
+
+    fun encode() = "1|$sessionId|$setId|$attemptId|${record.encode()}"
+
+    companion object {
+        const val PATH = "/watchcoach/workout/cardio-measurement"
+        const val ACK = "/watchcoach/workout/cardio-measurement/ack"
+
+        fun decode(payload: String): CardioMeasurement {
+            require(payload.length <= 800)
+            val fields = payload.split('|', limit = 5)
+            require(fields.size == 5 && fields[0] == "1")
+            return CardioMeasurement(fields[1], fields[2], fields[3], CardioRecord.decode(fields[4]))
+        }
+    }
+}
+
+fun WorkoutSnapshot.withMeasurement(measurement: CardioMeasurement): WorkoutSnapshot? {
+    if (sessionId != measurement.sessionId) return null
+    val set = plannedSets.singleOrNull { it.setId == measurement.setId && it.attemptId == measurement.attemptId }
+        ?: return null
+    val saved = set.cardioRecord ?: return null
+    val measured = measurement.record
+    if (saved.settings.machine != measured.settings.machine) return null
+    // The phone clock and the user's latest settings are authoritative.
+    val merged = saved.copy(steps = measured.steps, averageBpm = measured.averageBpm, kcal = measured.kcal)
+    return copy(plannedSets = plannedSets.map { if (it === set) it.copy(cardioRecord = merged) else it })
+}

@@ -123,17 +123,32 @@ internal class CardioStore(private val context: Context) {
             .putString("queue:" + row.id, row.encode()).commit()
     }
 
+    fun queue(measurement: CardioMeasurement) = synchronized(lock) {
+        val id = measurement.attemptId
+        if (!closed(id)) check(prefs.edit().putString("measurement:$id", measurement.encode())
+            .putBoolean("closed:$id", true).commit())
+        retry()
+    }
+
+    fun acknowledgeMeasurement(id: String) = synchronized(lock) {
+        prefs.edit().remove("measurement:$id").commit()
+    }
+
     fun pending() = prefs.all.filterKeys { it.startsWith("queue:") }.values.map { CardioRecord.decode(it as String) }
     fun acknowledge(id: String) = synchronized(lock) { prefs.edit().remove("queue:" + id).commit() }
 
     fun retry() {
         CardioTrace.send(context, ::closed)
         val rows = pending()
-        if (rows.isEmpty()) return
+        val measurements = prefs.all.filterKeys { it.startsWith("measurement:") }.values.map { it as String }
+        if (rows.isEmpty() && measurements.isEmpty()) return
         if (android.os.SystemClock.elapsedRealtime() - lastAttempt < 10_000 && lastAttempt > 0) return
         lastAttempt = android.os.SystemClock.elapsedRealtime()
         Wearable.getNodeClient(context).connectedNodes.addOnSuccessListener { nodes ->
             nodes.forEach { node ->
+                measurements.forEach { message ->
+                    Wearable.getMessageClient(context).sendMessage(node.id, CardioMeasurement.PATH, message.toByteArray())
+                }
                 rows.forEach { row ->
                     Wearable.getMessageClient(context).sendMessage(node.id, CardioRecord.PATH, row.encode().toByteArray())
                 }

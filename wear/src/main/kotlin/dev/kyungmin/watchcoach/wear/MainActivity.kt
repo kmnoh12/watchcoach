@@ -92,6 +92,8 @@ class MainActivity : Activity() {
     private var shownHeart = 0
     private var runtimePhase = "IDLE"
     private var holdExercise = false
+    private var cardioSettings: dev.kyungmin.watchcoach.core.CardioSettings? = null
+    private var cardioRecord: dev.kyungmin.watchcoach.core.CardioRecord? = null
     private var holdTargetSeconds = 30
     private var holdElapsedMs = -1L
     private fun holdTime(now: Long) = (holdElapsedMs + if (paused) 0 else (now - setClockReceivedAt).coerceAtLeast(0)).coerceAtLeast(0)
@@ -146,9 +148,7 @@ class MainActivity : Activity() {
             uiBoundary("runtime receiver") {
                 if (intent.action == WatchLanguage.ACTION_LANGUAGE_CHANGED) { recreate(); return@uiBoundary }
                 if (intent.action == WearWorkoutService.ACTION_STATE) applyRuntimeState(intent)
-                else if (intent.action == CardioService.STATE && uiVisible && CardioStore(this@MainActivity).current() != null) {
-                    startActivity(Intent(this@MainActivity, CardioActivity::class.java))
-                } else if (intent.action == WatchHomeStore.ACTION_OVERVIEW) updateUi()
+                                else if (intent.action == WatchHomeStore.ACTION_OVERVIEW) updateUi()
                 else if (intent.action == WearWorkoutService.ACTION_WORKOUT_CONTROL) {
                     updateUi()
                     val message = when (intent.getStringExtra("status")) {
@@ -198,7 +198,6 @@ class MainActivity : Activity() {
         setContentView(buildUi())
         startServiceSafely(Intent(this, WearCommandService::class.java))
         registerReceiver(runtimeStateReceiver, IntentFilter(WearWorkoutService.ACTION_STATE).apply {
-            addAction(CardioService.STATE)
             addAction(WearWorkoutService.ACTION_WORKOUT_CONTROL)
             addAction(WatchHomeStore.ACTION_OVERVIEW)
             addAction(WatchLanguage.ACTION_LANGUAGE_CHANGED)
@@ -258,6 +257,8 @@ class MainActivity : Activity() {
         manualRequired = intent.getBooleanExtra("manualRequired", false)
         sensorLost = intent.getBooleanExtra("sensorLost", false)
         holdExercise = intent.getBooleanExtra("holdExercise", false)
+        cardioSettings = intent.getStringExtra("cardioSettings")?.let(dev.kyungmin.watchcoach.core.CardioSettings::decode)
+        cardioRecord = intent.getStringExtra("cardioRecord")?.let(dev.kyungmin.watchcoach.core.CardioRecord::decode)
         holdTargetSeconds = intent.getIntExtra("holdTargetSeconds", 30)
         holdElapsedMs = intent.getLongExtra("holdElapsedMs", -1L)
         setClockRemaining = intent.getLongExtra("setClockRemaining", -1L)
@@ -306,7 +307,6 @@ class MainActivity : Activity() {
         super.onResume()
         val cardio = CardioStore(this)
         cardio.retry()
-        if (cardio.current() != null) startActivity(Intent(this, CardioActivity::class.java))
         // Creation already queried the owner. Only a return from pause needs another snapshot.
         val returning = !uiVisible
         uiVisible = true
@@ -810,7 +810,7 @@ class MainActivity : Activity() {
     private fun restEnd(now: Long) = if (restPaused) now + pausedRestRemainingMs else restEndAtMs
 
     private fun requestPermissionsIfNeeded() {
-        val permissions = listOf(Manifest.permission.BODY_SENSORS) +
+        val permissions = listOf(Manifest.permission.BODY_SENSORS, Manifest.permission.ACTIVITY_RECOGNITION) +
             if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList()
         val missing = permissions
             .filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
@@ -956,7 +956,10 @@ class MainActivity : Activity() {
             button.visibility = View.VISIBLE; button.isEnabled = enabled; button.alpha = if (enabled) 1f else .4f
         }
         /** This set's (on a rest: the next set's) weight and reps or hold time; no weight for body weight. */
-        fun setValues() = (weightKg?.takeIf { it > 0 }?.let { "${watchWeightText(it, weightUnit)}${weightUnit.label} × " } ?: "") +
+        fun setValues() = cardioSettings?.let { settings ->
+            val (first, second) = labels(settings)
+            listOfNotNull(if (settings.machine == dev.kyungmin.watchcoach.core.CardioMachine.STAIRS) "$first ${settings.primary}" else first, second).joinToString(" · ")
+        } ?: (weightKg?.takeIf { it > 0 }?.let { "${watchWeightText(it, weightUnit)}${weightUnit.label} × " } ?: "") +
             if (holdExercise) dev.kyungmin.watchcoach.core.HoldExercise.time(holdTargetSeconds)
             else countText(R.plurals.count_reps, targetReps)
         // The rest buttons need the phone to apply them, also while the rest is paused.
@@ -1039,7 +1042,15 @@ class MainActivity : Activity() {
                 face.goal.text = setValues(); face.goal.visibility = View.VISIBLE
                 face.goal.setTextColor(if (pausedSide) WatchWorkoutFace.WHITE else if (otherStage) WatchWorkoutFace.YELLOW else WatchWorkoutFace.WHITE)
                 face.target.visibility = View.GONE
-                if (otherStage) face.setSubtitle(otherSide, WatchWorkoutFace.MUTED, medium = true)
+                if (cardioSettings != null) {
+                    val summary = cardioRecord?.let { record ->
+                        listOfNotNull("${record.kcal}kcal", record.steps?.let { count ->
+                            getString(if (record.settings.machine == dev.kyungmin.watchcoach.core.CardioMachine.STAIRS)
+                                R.string.cardio_flights else R.string.cardio_steps, count.toString())
+                        }).joinToString(" · ")
+                    }
+                    face.setSubtitle(summary.orEmpty(), WatchWorkoutFace.MUTED, medium = true)
+                } else if (otherStage) face.setSubtitle(otherSide, WatchWorkoutFace.MUTED, medium = true)
                 else face.setSubtitle(getString(R.string.watch_set_number, setIndex + 1), WatchWorkoutFace.MUTED, medium = true)
                 val controls = timedSetControls()
                 // A stopwatch has nothing to take ten seconds from.

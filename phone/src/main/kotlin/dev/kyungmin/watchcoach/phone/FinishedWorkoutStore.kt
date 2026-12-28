@@ -74,6 +74,20 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         true
     }
 
+    fun receiveCardio(measurement: CardioMeasurement): Boolean = synchronized(lock) {
+        val id = measurement.sessionId
+        val key = "session:$id"
+        if (prefs.contains(PROJECTION_DELETED + id) || prefs.contains("cardio-deleted:$id")) return@synchronized true
+        val record = prefs.getString(key, null)?.let(::JSONObject) ?: return@synchronized false
+        val stored = decode(record)
+        val updated = stored.withMeasurement(measurement) ?: return@synchronized false
+        if (stored != updated) {
+            record.put("snapshot", WorkoutSnapshotCodec.encode(updated))
+            check(prefs.edit().putString(key, record.toString()).commit())
+        }
+        true
+    }
+
     /** Old watch retries and backups use the original UUID as their session identity. */
     fun importCardio(row: CardioRecord, provisional: Boolean): Boolean = synchronized(lock) {
         val key = "session:${row.id}"

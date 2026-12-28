@@ -47,6 +47,10 @@ class WearCommandService : WearableListenerService() {
             receivePatternProfile(String(event.data), event.sourceNodeId)
             return
         }
+        if (event.path == dev.kyungmin.watchcoach.core.CardioMeasurement.ACK) {
+            CardioStore(this).acknowledgeMeasurement(String(event.data))
+            return
+        }
         if (event.path == dev.kyungmin.watchcoach.core.CardioRecord.ACK) {
             CardioStore(this).acknowledge(String(event.data))
             return
@@ -100,20 +104,27 @@ class WearCommandService : WearableListenerService() {
                 }
             } else if (current.id != command.id) return
             else if (current.editing) {
+                check(store.save(current.settings))
+                store.retry()
                 store.sendState(current.copy(revision = maxOf(current.revision, command.revision)))
                 return
             }
-            val live = CardioService.live
-            if (live != null && live.id == command.id && live.revision >= command.revision) {
-                store.sendState(live)
-                return
+            val type = when (command.phase) {
+                CardioPhase.RUNNING -> "SET"
+                CardioPhase.PAUSED -> "SYNC"
+                CardioPhase.FINISHED -> "COMPLETE"
             }
-            try {
-                ContextCompat.startForegroundService(this, Intent(this, CardioService::class.java)
-                    .putExtra("control", payload))
-            } catch (error: RuntimeException) {
-                android.util.Log.w("WatchCoachWear", "Cardio delivery deferred until retry", error)
-            }
+            val name = command.settings.machine.exerciseId
+            val fields = WearSync.parse(WearSync.richCommand(type, command.id, name, name, 0, 0, null, 0,
+                setId = command.id, attemptId = command.id)).toMutableList()
+            while (fields.size <= 40) fields.add("")
+            fields[11] = if (command.phase == CardioPhase.PAUSED) "PAUSED" else "WORKING"
+            fields[27] = (command.phase == CardioPhase.PAUSED).toString()
+            fields[28] = "HOLD"
+            fields[30] = (if (command.phase == CardioPhase.PAUSED) command.elapsedMs else System.currentTimeMillis() - command.elapsedMs).toString()
+            fields[40] = command.settings.encode()
+            startWorkoutOwner(commandIntent(this, type, fields).putExtra("legacyCardio", payload)
+                .putExtra("commandRevision", 0L))
             return
         }
         if (path == WatchHomeStore.PATH_OVERVIEW) {
@@ -339,7 +350,15 @@ class WearCommandService : WearableListenerService() {
                     putExtra("setClockTotal", fields.getOrNull(26)?.toLongOrNull() ?: 1L)
                     putExtra("setClockPaused", fields.getOrNull(27) == "true")
                     putExtra("holdExercise", fields.getOrNull(28) == "HOLD")
-                    putExtra("holdTargetSeconds", fields.getOrNull(29)?.toIntOrNull() ?: 30)
+                    val machine = dev.kyungmin.watchcoach.core.CardioMachine.fromId(fields.getOrNull(3).orEmpty())
+                    if (machine != null) {
+                        val settings = fields.getOrNull(40)?.takeIf { it.isNotEmpty() }?.let {
+                            dev.kyungmin.watchcoach.core.CardioSettings.decode(it)
+                        } ?: dev.kyungmin.watchcoach.core.CardioSettings(machine)
+                        require(settings.machine == machine)
+                        putExtra("cardioSettings", settings.encode())
+                    }
+                    putExtra("holdTargetSeconds", fields.getOrNull(29)?.toIntOrNull() ?: if (machine != null) Int.MAX_VALUE else 30)
                     val holdClock = fields.getOrNull(30)?.toLongOrNull() ?: -1L
                     putExtra("holdClockValue", if (running) clock.toWatch(holdClock) else holdClock)
                     WearSync.repAdjustment(fields)?.let { putExtra("repAdjustment", it) }

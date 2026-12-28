@@ -4,6 +4,14 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class CardioTest {
+    @kotlin.test.Test fun measurementIsBoundToOneAttempt() {
+        val id = java.util.UUID.randomUUID().toString()
+        val row = CardioRecord(id, 1000, 90000, CardioSettings(CardioMachine.STAIRS), 90, 12, 120)
+        val packet = CardioMeasurement("session", "set", id, row)
+        kotlin.test.assertEquals(packet, CardioMeasurement.decode(packet.encode()))
+        kotlin.test.assertFails { packet.copy(attemptId = "other") }
+    }
+
     private fun CardioSettings.estimate(bpm: Int? = null, steps: Int? = null) =
         calories(600_000, null, steps, bpm)
 

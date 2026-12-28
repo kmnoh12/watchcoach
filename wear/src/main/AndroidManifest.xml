@@ -60,19 +60,11 @@
             </intent-filter>
         </service>
         <activity
-            android:name=".CardioActivity"
-            android:exported="false"
-            android:launchMode="singleTop" />
-        <activity
             android:name=".ProbeActivity"
             android:exported="false"
             android:taskAffinity="" />
         <service
             android:name=".ProbeService"
-            android:exported="false"
-            android:foregroundServiceType="health" />
-        <service
-            android:name=".CardioService"
             android:exported="false"
             android:foregroundServiceType="health" />
         <service

@@ -51,6 +51,7 @@ internal object WearCommandContract {
             intent.getStringExtra("unilateralProgress").orEmpty(),
             intent.getLongExtra("setClockValue", -1L).toString(), intent.getLongExtra("setClockTotal", 1L).toString(),
             intent.getBooleanExtra("setClockPaused", false).toString(),
+            intent.getStringExtra("cardioSettings").orEmpty(),
             intent.getBooleanExtra("holdExercise", false).toString(), intent.getIntExtra("holdTargetSeconds", 30).toString(), intent.getLongExtra("holdClockValue", -1L).toString(),
         )
         var boundFields = intent.getStringExtra("patternBinding")?.takeIf { it.isNotEmpty() }?.let { fields + it } ?: fields

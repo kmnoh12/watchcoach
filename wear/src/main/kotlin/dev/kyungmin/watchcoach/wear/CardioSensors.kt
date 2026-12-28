@@ -1,0 +1,128 @@
+package dev.kyungmin.watchcoach.wear
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorManager
+import android.os.PowerManager
+import android.os.SystemClock
+import dev.kyungmin.watchcoach.core.CardioMachine
+import dev.kyungmin.watchcoach.core.CardioMeasurement
+import dev.kyungmin.watchcoach.core.CardioSettings
+
+/** Step and development trace inputs for the current timed exercise. Heart rate stays with the workout owner. */
+internal class CardioSensors(private val owner: WearWorkoutService, private val sensors: SensorManager) {
+    private val store = CardioStore(owner)
+    private val registered = mutableListOf<Sensor>()
+    private var session: CardioSession? = null
+    private var counterBase: Int? = null
+    private var trace: CardioTrace? = null
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var checkpointAt = 0L
+
+    fun restore(encoded: String) {
+        session = CardioSession.decode(encoded).copy(runningSince = null)
+    }
+
+    fun saved(): String? = session?.encode()
+    fun live() = session?.record(SystemClock.elapsedRealtime())
+
+    fun update(settings: CardioSettings) {
+        session = session?.takeIf { it.settings.machine == settings.machine }?.copy(settings = settings)
+    }
+
+    fun start(settings: CardioSettings, attemptId: String, elapsedMs: Long) {
+        if (session?.runningSince != null && session?.id == attemptId) return
+        if (runCatching { java.util.UUID.fromString(attemptId).toString() }.getOrNull() != attemptId) return
+        val now = SystemClock.elapsedRealtime()
+        val weight = WatchHomeStore(owner).overview()?.optDouble("weightKg")?.takeIf { it in 1.0..300.0 } ?: 70.0
+        val previous = session?.takeIf { it.id == attemptId } ?: store.current()?.takeIf { it.id == attemptId }
+        session = (previous ?: CardioSession(settings, weight, (System.currentTimeMillis() - elapsedMs).coerceAtLeast(1),
+            null, attemptId)).copy(settings = settings, elapsedMs = elapsedMs, runningSince = now)
+        checkpointAt = now
+        fun register(sensor: Sensor?, period: Int): Boolean {
+            if (sensor == null || !sensors.registerListener(owner, sensor, period)) return false
+            registered.add(sensor)
+            return true
+        }
+        fun preferred(type: Int) = sensors.getDefaultSensor(type, true) ?: sensors.getDefaultSensor(type)
+        if (settings.machine != CardioMachine.BIKE &&
+            owner.checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED) {
+            val counter = register(preferred(Sensor.TYPE_STEP_COUNTER), SensorManager.SENSOR_DELAY_NORMAL)
+            if (counter || register(preferred(Sensor.TYPE_STEP_DETECTOR), SensorManager.SENSOR_DELAY_NORMAL))
+                session = session?.let { it.copy(steps = it.steps ?: 0) }
+            if (counter && !BuildConfig.STORE_BUILD && settings.treadmill)
+                register(preferred(Sensor.TYPE_STEP_DETECTOR), SensorManager.SENSOR_DELAY_NORMAL)
+        }
+        if (!BuildConfig.STORE_BUILD && settings.treadmill) {
+            trace = CardioTrace(owner, attemptId)
+            register(sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER), 40_000)
+        }
+        if (registered.any { !it.isWakeUpSensor }) {
+            wakeLock = owner.getSystemService(PowerManager::class.java)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "watchcoach:cardio").apply {
+                    acquire(6 * 60 * 60 * 1000L)
+                }
+        }
+    }
+
+    fun pause() {
+        registered.forEach { sensors.unregisterListener(owner, it) }
+        registered.clear()
+        trace?.close()
+        trace = null
+        counterBase = null
+        wakeLock?.takeIf { it.isHeld }?.release()
+        wakeLock = null
+        session = session?.pause(SystemClock.elapsedRealtime())
+    }
+
+    fun finish(sessionId: String, setId: String, attemptId: String, completed: Boolean) {
+        val current = session ?: return
+        pause()
+        if (current.id == attemptId && sessionId.isNotEmpty() && setId.isNotEmpty()) {
+            if (store.current()?.id == attemptId) {
+                check(store.persist(requireNotNull(session)))
+            } else if (completed) {
+                store.queue(CardioMeasurement(sessionId, setId, attemptId, requireNotNull(session).record(0)))
+            }
+        }
+        session = null
+    }
+
+    fun heart(timestampNs: Long, bpm: Int) {
+        val current = session ?: return
+        val since = current.runningSince ?: return
+        val at = timestampNs / 1_000_000L
+        if (at < since || bpm !in 20..240) return
+        trace?.heart(current.elapsed(at), bpm)
+        session = current.sample(false, bpm)
+    }
+
+    fun sample(event: SensorEvent) {
+        val current = session ?: return
+        val since = current.runningSince ?: return
+        val at = event.timestamp / 1_000_000L
+        if (at < since) return
+        when (event.sensor.type) {
+            Sensor.TYPE_ACCELEROMETER -> trace?.motion(current.elapsed(at), event.values)
+            Sensor.TYPE_STEP_DETECTOR -> {
+                trace?.step(current.elapsed(at))
+                if (registered.none { it.type == Sensor.TYPE_STEP_COUNTER }) session = current.sample(true, null)
+            }
+            Sensor.TYPE_STEP_COUNTER -> {
+                val count = event.values[0].toInt()
+                val previous = counterBase
+                counterBase = count
+                if (previous != null && count >= previous)
+                    session = current.copy(steps = (current.steps ?: 0) + count - previous)
+            }
+        }
+        if (at - checkpointAt >= 10_000L) {
+            checkpointAt = at
+            trace?.flush()
+            owner.checkpointCardio()
+        }
+    }
+}

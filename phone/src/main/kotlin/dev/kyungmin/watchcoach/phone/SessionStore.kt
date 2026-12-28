@@ -494,6 +494,13 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
     }
 
     /** Changes with every saved step of the workout. */
+    fun receiveCardio(measurement: CardioMeasurement): Boolean = synchronized(lock) {
+        val active = read()
+        if (active?.sessionId != measurement.sessionId) return@synchronized FinishedWorkoutStore(context).receiveCardio(measurement)
+        val updated = active.withMeasurement(measurement) ?: return@synchronized false
+        updated == active || commit(updated)
+    }
+
     fun revision(): Long = prefs.getLong(KEY_REVISION, 0)
 
     /**

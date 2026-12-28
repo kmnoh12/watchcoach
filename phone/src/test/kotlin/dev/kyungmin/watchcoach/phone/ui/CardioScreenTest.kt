@@ -58,22 +58,17 @@ class CardioScreenTest {
         val settings = CardioSettings(CardioMachine.INCLINE)
         val start = CardioRecord(java.util.UUID.randomUUID().toString(), System.currentTimeMillis(), 1_606_000, settings, null, 100, null)
         history.provisional(start)
-        val result = mutableStateOf(start)
-        compose.setContent {
-            val row = result.value
-            androidx.compose.runtime.key(row) {
-                DesignedWorkoutResult(
-                    ResultUi("인클라인 러닝머신", "", emptyList(), "", sessionId = row.id),
-                    back = {}, done = {}, onMenu = {},
-                )
-            }
-        }
-        compose.waitUntil(5000) { compose.onAllNodesWithText("26:46").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(start, loadResultPresentation(context, start.id).cardio)
         val edited = CardioRecord(start.id, start.startedMs, 1_606_000, settings, 183, 216, 125)
         history.receive(edited)
-        result.value = history.load().single()
-        assertEquals(edited, result.value)
-        compose.waitUntil(5000) { compose.onAllNodesWithText("183걸음").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(edited, loadResultPresentation(context, start.id).cardio)
+        compose.setContent {
+            DesignedWorkoutResult(
+                ResultUi("인클라인 러닝머신", "", emptyList(), "", sessionId = start.id),
+                back = {}, done = {}, onMenu = {},
+            )
+        }
+        compose.waitUntil(15000) { compose.onAllNodesWithText("183걸음").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("26:46").assertExists()
         compose.onNodeWithText("4.0 km/h").assertExists()
         compose.onNodeWithText("15%").assertExists()

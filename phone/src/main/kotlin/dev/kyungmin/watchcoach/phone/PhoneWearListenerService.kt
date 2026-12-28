@@ -664,6 +664,16 @@ class PhoneWearListenerService : WearableListenerService() {
                     PhoneWorkoutService.publishSessionChanged(this)
                 }
             }
+            dev.kyungmin.watchcoach.core.CardioMeasurement.PATH -> {
+                val measured = dev.kyungmin.watchcoach.core.CardioMeasurement.decode(payload)
+                val saved = synchronized(WorkoutRuntimeLock.monitor) { SessionStore(this).receiveCardio(measured) }
+                if (saved) {
+                    if (sourceNodeId != null) Wearable.getMessageClient(this).sendMessage(sourceNodeId,
+                        dev.kyungmin.watchcoach.core.CardioMeasurement.ACK, measured.attemptId.toByteArray())
+                    sendBroadcast(Intent(PhoneWorkoutService.ACTION_SESSION_CHANGED).setPackage(packageName)
+                        .putExtra("recordsRecovered", true))
+                }
+            }
             dev.kyungmin.watchcoach.core.CardioRecord.PATH -> {
                 val row = dev.kyungmin.watchcoach.core.CardioRecord.decode(payload)
                 val inserted = CardioHistory(this).receive(row)
