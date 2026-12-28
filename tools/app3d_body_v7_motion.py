@@ -1341,7 +1341,7 @@ def pushdown(rig, c, acts, P, S, info):
     return P, S, info
 
 
-def pull_rope(c, acts, grips, directions, lead, bend_len=.085):
+def pull_rope(c, acts, grips, directions, lead, bend_len=.085, stop_len=.036):
     """The rope sides meet at a swivel. The stops sit against the little fingers."""
     cable = "cable.025"
     pulley = max(c.ends(c.pick(cable)[0]), key=lambda p: p[2])
@@ -1368,23 +1368,77 @@ def pull_rope(c, acts, grips, directions, lead, bend_len=.085):
         width = np.linalg.norm(offset - along[:, None] * toward, axis=1)
         shoulder = middle + toward * (along + np.sqrt(np.maximum(.01, lead ** 2 - width ** 2)))[:, None]
     else:
-        half = np.linalg.norm(tips[1] - tips[0], axis=1) / 2 - .016
-        shoulder = np.mean(tips, axis=0) + toward * np.sqrt(np.maximum(.01, lead ** 2 - half ** 2))[:, None]
+        grips_c = [track(g) for g in grips]
+        middle = np.mean(grips_c, axis=0)
+        across = nrm(grips_c[1] - grips_c[0])
+        toward = nrm(pulley - middle)
+        half = np.linalg.norm(grips_c[1] - grips_c[0], axis=1) / 2 - .016
+        shoulder = middle + toward * np.sqrt(np.maximum(.01, lead ** 2 - half ** 2))[:, None]
     eye = shoulder + .060 * toward
     cable_span(c, "rope_block", shoulder, eye)
     for i, side in enumerate("lr"):
         root = shoulder + (2 * i - 1) * .016 * across
-        start, tip = starts[i], tips[i]
         if has_upper:
-            bend = bends[i]
+            start, tip, bend = starts[i], tips[i], bends[i]
             cable_span(c, "upper_rope_lead_" + side, root, bend)
             cable_span(c, "upper_rope_bend_" + side, bend, start)
             cable_span(c, "rope.00" + str(i + 2), start, tip)
+            stop_dir = nrm(tip - start)
         else:
+            stop_dir = nrm(grips_c[i] - root)
+            tip = grips_c[i] + .045 * stop_dir
             cable_span(c, "rope.00" + str(i + 2), root, tip)
-        cable_span(c, ("rope_stop", "rope_stop.001")[i], tip, tip + .036 * nrm(tip - start))
+        cable_span(c, ("rope_stop", "rope_stop.001")[i], tip, tip + stop_len * stop_dir)
     cable_span(c, cable, np.broadcast_to(pulley, eye.shape), eye, axis=1)
     stack_follows(c, np.linalg.norm(pulley - eye, axis=1))
+
+
+def face_pull(rig, c, acts, P, S, info):
+    """Pull the rope toward the forehead while flaring elbows high and hands wide."""
+    pulley = max(c.ends(c.pick("cable.025")[0]), key=lambda p: p[2])
+    lead = .42
+    t = acts
+    wrists, forearms, grips0 = {}, {}, {}
+    for side, sign in zip("lr", (-1, 1)):
+        shoulder = joint(rig, S, "upperarm_" + side)
+        upper, lower, hand = (rig.P[rig.ni[n + side]] for n in ("upperarm_", "lowerarm_", "hand_"))
+        elbow_dir = nrm(np.stack([sign * (.24 + .74 * t), .95 - 1.05 * t, .18 - .20 * t], 1))
+        elbow = shoulder + elbow_dir * np.linalg.norm(lower - upper)
+        forearm = nrm(np.stack([sign * (-.28 - .14 * t), .95 - .45 * t, .14 + .52 * t], 1))
+        wrist = elbow + forearm * np.linalg.norm(hand - lower)
+        info[side]["elbow"] = elbow
+        wrists[side], forearms[side] = wrist, forearm
+        grips0[side] = wrist + .070 * forearm
+
+    def rope_axes(g_pair):
+        middle = (g_pair[0] + g_pair[1]) / 2
+        across = nrm(g_pair[1] - g_pair[0])
+        toward = nrm(pulley - middle)
+        half = np.linalg.norm(g_pair[1] - g_pair[0], axis=1) / 2 - .016
+        swivel = middle + toward * np.sqrt(np.maximum(.01, lead ** 2 - half ** 2))[:, None]
+        return [nrm(g_pair[i] - (swivel + (2 * i - 1) * .016 * across)) for i in range(2)]
+
+    # Fixed-point refinement aligns the fitted grip centres directly on the straight rope segments.
+    g_est = [grips0["l"], grips0["r"]]
+    for _ in range(4):
+        dirs = rope_axes(g_est)
+        next_g = []
+        for i, (side, sign) in enumerate(zip("lr", (-1, 1))):
+            d = dirs[i]
+            f = nrm(forearms[side] - (forearms[side] * d).sum(1)[:, None] * d)
+            p = nrm(sign * np.cross(f, d))
+            next_g.append(wrists[side] + .069 * f + .031 * p + .010 * d)
+        g_est = next_g
+
+    dirs = rope_axes(g_est)
+    grips = []
+    for i, (side, sign) in enumerate(zip("lr", (-1, 1))):
+        d = dirs[i]
+        fingers = nrm(forearms[side] - (forearms[side] * d).sum(1)[:, None] * d)
+        palm = nrm(sign * np.cross(fingers, d))
+        grips.append(grasp(rig, P, S, info, side, wrists[side], fingers, palm, .017, (.069, .031)))
+    pull_rope(c, acts, grips, rope_axes(grips), lead, stop_len=.058)
+    return P, S, info
 
 
 def rope_extension(rig, c, acts, P, S, info):
@@ -1491,6 +1545,7 @@ def hip_thrust_barbell(rig, c, acts, P, S, info):
 
 
 MOTIONS = {
+    "cable_tower~h=high~g=rope~p=face_pull": face_pull,
     "cable_tower~h=high~g=rope~p=down": rope_extension,
     "cable_tower~h=high~g=straight~p=down": pushdown,
     "hip_thrust_barbell": hip_thrust_barbell,
