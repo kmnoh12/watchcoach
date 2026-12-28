@@ -438,8 +438,8 @@ class ProgressionTargetsTest {
         val front = base.copy(key = base.key.copy(equipment = "케이블"))
         assertEquals(10.0 to 20, next(front, log(front, 1), log(front, 2))!!.single().let { it.weightKg to it.targetReps })
     }
-    @Test fun bodyweightPushUpsDipsAndCoreKeepGainingRepsWithoutWeight() {
-        for (pattern in listOf("push_up", "dip", "core_flexion", "core_stability", "core_rotation")) {
+    @Test fun bodyweightPushUpsDipsPullUpsSquatsAndCoreKeepGainingRepsWithoutWeight() {
+        for (pattern in listOf("push_up", "dip", "vertical_pull", "squat", "core_flexion", "core_stability", "core_rotation")) {
             val p = plan(null to 15, null to 15, pattern = pattern, load = ProgressionLoad.BODYWEIGHT)
             assertEquals(listOf(15, 15), next(p, log(p))!!.map { it.targetReps }, pattern)
             val first = p.copy(sets = next(p, log(p, 1), log(p, 2))!!)
