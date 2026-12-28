@@ -82,11 +82,11 @@ class PhoneDetectorSupportTest {
         heartbeat(newPhone)
         assertEquals("flexion-extension-pose-v8", detectorOfANewSet("machine_triceps_extension"))
         assertEquals("flexion-extension-pose-v9", detectorOfANewSet("rope_extension"))
-        assertEquals("flexion-extension-pose-v9", detectorOfANewSet("cable_pushdown"))
+        assertEquals("flexion-extension-pose-v11", detectorOfANewSet("cable_pushdown"))
         assertEquals(ExerciseTrackingProfiles.resolve("machine_fly").id, detectorOfANewSet("machine_fly"))
         assertTrue("a phone that reads rest removal gets the mark", "+rest1" in lastId)
         heartbeat(WearSync.heartbeat("watch"))
-        assertEquals("only a phone decides", "flexion-extension-pose-v9", detectorOfANewSet("cable_pushdown"))
+        assertEquals("only a phone decides", "flexion-extension-pose-v11", detectorOfANewSet("cable_pushdown"))
         heartbeat(oldPhone)
         assertEquals("an older phone withdraws it", "flexion-extension-pose-v5", detectorOfANewSet("cable_pushdown"))
     }
