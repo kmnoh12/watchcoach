@@ -167,10 +167,12 @@ class ProgressionEngine {
                 weight > 0.0 && kotlin.math.abs(nextWeight - weight) > weight * 0.15) return targets
             val first = indices.first()
             val upper = targets[first].upperReps!!
+            // Estimated from the reps really done, so leaving a raised ceiling costs reps only as the weight goes up.
+            val done = minOf(targets[first].targetReps, 36)
             val floor = targets[first].lowerReps ?: ProgressionDefaults.lower(plan.pattern, minOf(upper, defaultUpper))
             // Added or assisting weight is only part of the load, so there is no estimate to make from it.
             val reps = if (plan.load == ProgressionLoad.EXTERNAL) {
-                EstimatedOneRepMax.repsAt(weight, upper, nextWeight)?.coerceIn(floor, maxOf(floor, upper)) ?: floor
+                EstimatedOneRepMax.repsAt(weight, done, nextWeight)?.coerceAtLeast(floor) ?: floor
             } else floor
             targets[first] = targets[first].copy(weightKg = nextWeight, targetReps = reps)
             return targets

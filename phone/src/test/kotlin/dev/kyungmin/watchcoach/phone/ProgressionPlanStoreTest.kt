@@ -498,8 +498,8 @@ class ProgressionPlanStoreTest {
         }
         store.prefill(r).getOrThrow()
         val next = r.exercises[0].sets.single()
-        assertEquals(75.0 to 8, next.weightKg to next.targetReps)
-        assertEquals(context.getString(R.string.result_weight_reps, "75kg", "8"), goal)
+        assertEquals(75.0 to 11, next.weightKg to next.targetReps)
+        assertEquals(context.getString(R.string.result_weight_reps, "75kg", "11"), goal)
     }
 
     @Test fun skippingTheSecondEntryOfARepeatedExerciseDoesNotCopyTheFirstEntrysWeight() {
@@ -546,5 +546,38 @@ class ProgressionPlanStoreTest {
             units.prefs.edit().clear().commit()
             ExerciseDefaults.poundSteps = false
         }
+    }
+
+    private fun machine(weight: Double, reps: Int) = routine().also { r ->
+        r.exercises[0] = RoutineExercise(WorkoutData.catalog.single { it.id == "flat_machine_bench_press" }, mutableListOf(PlannedSet(weight, reps, setId = "work")))
+    }
+
+    @Test fun theTwentyRepCeilingEndsWithTheBigStepAndRepsNeverDropWithoutMoreWeight() {
+        val r = machine(20.0, 10)
+        val path = mutableListOf<Pair<Double, Int>>()
+        for (day in 1L..40L) {
+            record(r, "s$day", day)
+            ProgressionPlanStore(context).prefill(r).getOrThrow()
+            path += r.exercises[0].sets.single().let { it.weightKg!! to it.targetReps }
+        }
+        path.zipWithNext().forEach { (a, b) -> assertTrue("$a -> $b", b.first > a.first || (b.first == a.first && b.second >= a.second)) }
+        assertTrue(path.filter { it.first >= 50.0 }.toString(), path.filter { it.first >= 50.0 }.let { rows -> rows.isNotEmpty() && rows.all { it.second <= 10 } })
+        // 35 kg takes a 5 kg step within 15%: two sessions there are enough.
+        assertEquals(listOf(35.0 to 17, 35.0 to 17, 40.0 to 14), path.dropWhile { it.first < 35.0 }.take(3))
+    }
+
+    @Test fun aSavedTwentyRepCeilingFromAnOlderRuleIsDropped() {
+        val r = machine(40.0, 10)
+        record(r, "one", 1)
+        val row = r.exercises[0].sets.single()
+        row.targetReps = 17
+        record(r, "two", 2)
+        val prefs = context.getSharedPreferences("progression-plans", 0)
+        val saved = org.json.JSONObject(prefs.getString("plan:r:0:flat_machine_bench_press", null)!!)
+        saved.put("source", "rules10/" + saved.getString("source").substringAfter('/'))
+            .put("upper", org.json.JSONArray(listOf(20))).put("manual", org.json.JSONArray(listOf(false)))
+        prefs.edit().putString("plan:r:0:flat_machine_bench_press", saved.toString()).commit()
+        ProgressionPlanStore(context).prefill(r).getOrThrow()
+        assertEquals(45.0 to 14, row.weightKg to row.targetReps)
     }
 }

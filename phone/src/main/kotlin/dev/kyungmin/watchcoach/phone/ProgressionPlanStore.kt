@@ -24,7 +24,8 @@ internal class ProgressionPlanStore(private val context: Context) {
                 ?.takeIf { it.optString("equipment", definition.equipment) == definition.equipment }
             val beforeRepair = original.sets.joinToString("|") { "${it.weightKg}:${it.targetReps}:${it.setType}" }
             // Plans saved before rules4 predate the copied-target repair; later rule bumps only recompute targets.
-            val legacyPlan = (saved?.optString("source").orEmpty().substringBefore('/').removePrefix("rules").toIntOrNull() ?: 0) < 4
+            val savedRules = saved?.optString("source").orEmpty().substringBefore('/').removePrefix("rules").toIntOrNull() ?: 0
+            val legacyPlan = savedRules < 4
             // Only trust retries recorded by the current repair, which requires preexisting own history.
             val retryRepair = !legacyPlan && beforeRepair.isNotEmpty() && saved?.optString("repairFrom") == beforeRepair
             val repairNeeded = when {
@@ -70,8 +71,11 @@ internal class ProgressionPlanStore(private val context: Context) {
             val sets = item.sets.mapIndexed { i, set ->
                 val previous = oldTargets?.optJSONObject(savedIndices[i])
                 val editedReps = previous != null && previous.getInt("reps") != set.targetReps
-                val upper = if (editedReps) maxOf(ProgressionDefaults.upper(item.exercise.pattern) ?: 10, set.targetReps)
-                    else oldUpper?.optInt(savedIndices[i])?.takeIf { it > 0 } ?: maxOf(ProgressionDefaults.upper(item.exercise.pattern) ?: 10, set.targetReps)
+                val default = ProgressionDefaults.upper(item.exercise.pattern) ?: 10
+                // Before rules11 the ceiling saved here could be the temporary 20 of a big step; it must not stick.
+                val savedUpper = oldUpper?.optInt(savedIndices[i])?.takeIf { it > 0 }
+                    ?.let { if (savedRules < 11 && it == 20) default else maxOf(default, it) }
+                val upper = if (editedReps) maxOf(default, set.targetReps) else savedUpper ?: maxOf(default, set.targetReps)
                 ProgressionSetTarget(set.positionKey(), set.weightKg, set.targetReps, set.setType == SetType.WARMUP, upper)
             }
             val plan = ProgressionPlan(planKey, sets, item.exercise.pattern, load(item))
@@ -96,7 +100,7 @@ internal class ProgressionPlanStore(private val context: Context) {
                 if (!manual[i] && !groupEdited) output?.getOrNull(i) ?: target else target
             }
             val record = JSONObject().put("equipment", definition.equipment).put("layout", signature).put("source", token).put("evidence", evidenceToken).put("sessionSource", sessionSource).put("manual", JSONArray(manual))
-                .put("upper", JSONArray(next.map { it.upperReps }))
+                .put("upper", JSONArray(sets.map { it.upperReps }))
                 .put("targets", JSONArray(next.map { JSONObject().put("weight", it.weightKg ?: JSONObject.NULL).put("reps", it.targetReps) }))
             if (repaired != null) record.put("repairFrom", beforeRepair)
             edit.putString(key, record.toString())
