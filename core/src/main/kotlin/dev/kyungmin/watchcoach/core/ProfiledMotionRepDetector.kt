@@ -45,7 +45,7 @@ enum class MotionFamily {
 
     fun supportsAlgorithm(id: String): Boolean = id == sharedAlgorithmId || id == legacyAlgorithmId ||
         (this == VERTICAL_PRESS_RETURN && id in setOf("vertical-press-return-family-v1", "vertical-press-return-family-v3", "vertical-press-return-family-v4", "vertical-press-return-family-v5")) ||
-        (this == FLEXION_EXTENSION && id in setOf("flexion-extension-pose-v4", "flexion-extension-pose-v6", "flexion-extension-pose-v7", "flexion-extension-pose-v8", "flexion-extension-pose-v9")) ||
+        (this == FLEXION_EXTENSION && id in setOf("flexion-extension-pose-v4", "flexion-extension-pose-v6", "flexion-extension-pose-v7", "flexion-extension-pose-v8", "flexion-extension-pose-v9", "flexion-extension-pose-v10")) ||
         (this == PRESS_RETURN && id in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6",
             "press-return-family-v7", "press-return-family-v9", "press-return-family-v10", "press-return-family-v11")) ||
         (this == PULL_RETURN && id in setOf("pull-return-family-v4", "pull-return-family-v6", "pull-return-family-v7", "pull-return-family-v8", "pull-return-family-v9", "pull-return-family-v10", "pull-return-family-v11", "pull-return-family-v12")) ||
@@ -221,6 +221,7 @@ class ProfiledMotionRepDetector(
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in ALL_HANG_PULL_UPS -> RECOVER_PREPARED_HANG
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId == "dumbbell_triceps_extension" -> DUMBBELL_EXTENSION_RETURN
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId == "one_arm_dumbbell_row" -> RECENTER_DUMBBELL_ROW
+            family == MotionFamily.FLEXION_EXTENSION && exerciseId == "ez_lying_extension" -> "flexion-extension-pose-v10"
             family == MotionFamily.FLEXION_EXTENSION &&
                 (exerciseId in COUNTED_START_POSES || exerciseId in ADDITIONAL_COUNTED_START_POSES) -> "flexion-extension-pose-v9"
             family == MotionFamily.FLEXION_EXTENSION && exerciseId in RECOVERABLE_POSES -> "flexion-extension-pose-v8"
@@ -408,11 +409,15 @@ class ProfiledMotionRepDetector(
     private val tempoCue = if (press != null && pressStopCue == null) seatedChestTempoCue ?: machineBench?.tempoCue() else null
     private val recordedSetCue = RecordedSetCues.forExercise(profile.exerciseId)
 
+    private val lyingExtensionReturn = algorithmId == "flexion-extension-pose-v10" && profile.exerciseId == "ez_lying_extension"
+    private val countedStartPose = algorithmId == "flexion-extension-pose-v9" || lyingExtensionReturn
     private val poseCounter = if (profile.family == MotionFamily.FLEXION_EXTENSION)
         ReturnToPoseRepDetector(
             profile.minimumRepMs,
             pronationInvariant = profile.exerciseId in PRONATION_INVARIANT_POSES,
-            recoverBottom = algorithmId in setOf("flexion-extension-pose-v8", "flexion-extension-pose-v9"),
+            recoverBottom = countedStartPose || algorithmId == "flexion-extension-pose-v8",
+            // The ninth rep on 2026-12-28 returned to about 22° before the next swing.
+            returnTilt = if (lyingExtensionReturn) 23 * PI / 180 else PI / 9,
             countShortReturns = algorithmId in setOf("flexion-extension-pose-v6", "flexion-extension-pose-v8", "flexion-extension-pose-v9") &&
                 profile.exerciseId in SHORT_RETURN_EXTENSIONS,
             relativeRopeCurl = algorithmId in setOf("flexion-extension-pose-v7", "flexion-extension-pose-v8", "flexion-extension-pose-v9") &&
@@ -974,9 +979,9 @@ class ProfiledMotionRepDetector(
             }
             rowReturnStopCounter != null -> rowReturnStopCounter.prime(samples)
             cycleCounter != null -> cycleCounter.prime(samples)
-            // Overhead extensions and v9 learn the working pose from the first counted samples after the buzz.
+            // Overhead extensions and counted-start profiles learn the working pose from the first counted samples after the buzz.
             poseCounter != null -> {
-                if (profile.exerciseId in OVERHEAD_EXTENSIONS || algorithmId == "flexion-extension-pose-v9") return
+                if (profile.exerciseId in OVERHEAD_EXTENSIONS || countedStartPose) return
                 while (iterator.hasNext()) poseCounter.add(iterator.next())
             }
             excursionCounter != null -> excursionCounter.prime(samples)

@@ -27,6 +27,7 @@ internal class ReturnToPoseRepDetector(
     private val recoverBottom: Boolean = false,
     /** How far from the starting tilt a rep has to go. */
     private val departureTilt: Double = DEPARTURE_TILT,
+    private val returnTilt: Double = RETURN_TILT,
 ) {
     private val filtered = DoubleArray(3)
     private val baselineSum = DoubleArray(3)
@@ -187,13 +188,13 @@ internal class ReturnToPoseRepDetector(
             resetCycle()
             return null
         }
-        if (tilt > restTilt + RETURN_TILT && startNs == 0L) startNs = t
+        if (tilt > restTilt + returnTilt && startNs == 0L) startNs = t
         if (tilt > peakTilt) { peakTilt = tilt; peakNs = t; troughTilt = tilt; troughNs = t }
         if (tilt < troughTilt - SHORT_RETURN_STILL) { troughTilt = tilt; troughNs = t }
         peakGyro = max(peakGyro, norm(gyro))
         if (startNs != 0L) offPlane = max(offPlane, stray)
         if (tilt >= max(departureTilt, restTilt + departureTilt - RETURN_TILT)) departed = true
-        if (tilt > RETURN_TILT) return if (countShortReturns) closeShortReturn(t) else null
+        if (tilt > returnTilt) return if (countShortReturns) closeShortReturn(t) else null
 
         val durationMs = if (startNs == 0L) 0L else (t - startNs) / 1_000_000L
         // v7: a small rope arc must still resemble the previous completed rep.

@@ -52,6 +52,8 @@ object DetectorCompatibility {
             setOf("push_up")),
         Change("recover-prepared-hang", ProfiledMotionRepDetector.RECOVER_PREPARED_HANG, ProfiledMotionRepDetector.SWING_RETURN,
             ProfiledMotionRepDetector.ALL_HANG_PULL_UPS),
+        Change("lying-extension-return", "flexion-extension-pose-v10", "flexion-extension-pose-v9",
+            setOf("ez_lying_extension")),
         Change("counted-start-pose", "flexion-extension-pose-v9", "flexion-extension-pose-v8",
             ProfiledMotionRepDetector.COUNTED_START_POSES),
         Change("additional-counted-start-poses", "flexion-extension-pose-v9", "flexion-extension-pose-v8",
@@ -134,7 +136,7 @@ object DetectorCompatibility {
      * Engines checked as a group. Some shared versions need a narrower exercise check below.
      */
     private val REST_ENGINES: Set<String> = setOf(
-        "flexion-extension-pose-v8", "flexion-extension-pose-v9",
+        "flexion-extension-pose-v8", "flexion-extension-pose-v9", "flexion-extension-pose-v10",
         "press-return-family-v10", "press-return-family-v11", "machine-bench-press-v4",
         "translation-press-return-family-v9",
         "vertical-press-return-family-v2", "vertical-press-return-family-v4", "vertical-press-return-family-v5",

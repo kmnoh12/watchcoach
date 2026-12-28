@@ -51,7 +51,7 @@ class ExerciseRoutingConsistencyTest {
     @Test fun seatedMachineArmExtensionReusesElbowExtensionCounting() {
         val id = "machine_triceps_extension"
         val machine = ExerciseTrackingProfiles.resolve(id)
-        val reference = ExerciseTrackingProfiles.resolve("ez_lying_extension")
+        val reference = ExerciseTrackingProfiles.resolve("cable_overhead_extension")
         assertEquals(MotionFamily.FLEXION_EXTENSION, machine.family)
         assertEquals(CountMode.AUTO_LIMITED_METRICS, machine.countMode)
         // The pin machine retains the short-return rule within the shared pose version.

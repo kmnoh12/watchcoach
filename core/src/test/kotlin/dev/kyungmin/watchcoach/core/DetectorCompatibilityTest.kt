@@ -30,6 +30,13 @@ class DetectorCompatibilityTest {
         }
     }
 
+    @Test fun olderPhonesKeepTheLyingExtensionReturn() {
+        val profile = ExerciseTrackingProfiles.resolve("ez_lying_extension")
+        val previous = DetectorCompatibility.forPhone(profile, DetectorCompatibility.announced - "lying-extension-return")
+        assertEquals("flexion-extension-pose-v9+rest1", previous.id)
+        assertEquals("flexion-extension-pose-v10+rest1", DetectorCompatibility.forPhone(profile, DetectorCompatibility.announced).id)
+    }
+
     @Test fun olderPhonesKeepTheExtensionOpeningReversal() {
         val profile = ExerciseTrackingProfiles.resolve("dumbbell_triceps_extension")
         val previous = DetectorCompatibility.forPhone(profile, versionChanges - "dumbbell-extension-return")
@@ -53,7 +60,7 @@ class DetectorCompatibilityTest {
             "dumbbell_shoulder_press", "smith_shoulder_press", "chest_press", "machine_chest_press_plate",
             "machine_lateral_raise", "one_arm_cable_lateral", "straight_arm_pulldown",
             "crossover_reverse_fly", "single_arm_cable_reverse_fly", "machine_reverse_fly", "machine_dip", "one_arm_lat_pull_down") +
-            profiles.filter { it.id in setOf("flexion-extension-pose-v8", "flexion-extension-pose-v9") }.map { it.exerciseId },
+            profiles.filter { it.id in setOf("flexion-extension-pose-v8", "flexion-extension-pose-v9", "flexion-extension-pose-v10") }.map { it.exerciseId },
             profiles.filter { DetectorCompatibility.forPhone(it, setOf("something-newer")).id != it.id }.map { it.exerciseId }.toSet())
     }
 
@@ -69,7 +76,7 @@ class DetectorCompatibilityTest {
     }
 
     @Test fun theFirstCountedStartPhoneOnlyKnowsTheOriginalExercises() {
-        val phone = versionChanges - "additional-counted-start-poses"
+        val phone = versionChanges - "additional-counted-start-poses" - "lying-extension-return"
         for (exercise in listOf("barbell_biceps_curl", "preacher_curl", "incline_curl", "dumbbell_curl", "rope_extension", "ez_lying_extension")) {
             val profile = ExerciseTrackingProfiles.resolve(exercise)
             assertEquals("flexion-extension-pose-v8", DetectorCompatibility.forPhone(profile, phone).id, exercise)

@@ -206,9 +206,24 @@ class ShortReturnRepTest {
     @Test fun otherFlexionExtensionsKeepTheOrdinaryReturn() {
         for (exercise in listOf("cable_overhead_extension", "machine_triceps_extension"))
             assertEquals("flexion-extension-pose-v8", ExerciseTrackingProfiles.resolve(exercise).id, exercise)
-        for (exercise in countedStartExercises)
+        assertEquals("flexion-extension-pose-v10", ExerciseTrackingProfiles.resolve("ez_lying_extension").id)
+        for (exercise in countedStartExercises - "ez_lying_extension")
             assertEquals("flexion-extension-pose-v9", ExerciseTrackingProfiles.resolve(exercise).id, exercise)
         assertEquals("flexion-extension-pose-v5", ExerciseTrackingProfiles.resolve("zottman_curl").id)
+    }
+
+    @Test fun lyingExtensionCountsANearReturnButNotAnUnfinishedSwing() {
+        val exercise = "ez_lying_extension"
+        val samples = Motion().apply {
+            hold(0.6)
+            move(85.0, 1.15); move(5.0, 1.6)
+            move(79.0, 1.15); move(22.0, 1.6); hold(0.4)
+            move(85.0, 1.15); move(5.0, 1.6)
+            move(50.0, 1.15); move(5.0, 1.6)
+            move(85.0, 1.15); move(30.0, 1.6); hold(1.0)
+        }.samples
+        assertEquals(2, events(samples, "flexion-extension-pose-v9", exercise).size)
+        assertEquals(3, events(samples, ExerciseTrackingProfiles.resolve(exercise).id, exercise).size)
     }
 
     /** After a short return a small wobble around its resting angle must not read as the next departure. */
