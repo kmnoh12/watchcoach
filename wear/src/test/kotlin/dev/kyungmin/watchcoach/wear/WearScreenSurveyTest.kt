@@ -33,7 +33,7 @@ class WearScreenSurveyTest(private val variant: String, private val dp: Int, pri
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
-        fun variants(): List<Array<Any>> = listOf(192, 216, 227).flatMap { dp ->
+        fun variants(): List<Array<Any>> = listOf(192, 216, 227, 240).flatMap { dp ->
             listOf(1.0f, 1.3f).map { font -> arrayOf<Any>("watch${dp}_f${(font * 10).toInt()}", dp, font) }
         }
     }
@@ -134,6 +134,24 @@ class WearScreenSurveyTest(private val variant: String, private val dp: Int, pri
             idle(500)
             shot(root, "cardio_" + name)
         }
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun linkedSets() {
+        WatchWorkoutOutbox(app).receivePhoneHello(listOf("1", "phone", "0", "WORKOUT_CONTROL_V1"))
+        val (controller, root) = launch()
+        state(running = true, name = "케이블 익스터널 로테이션")
+        idle(500)
+        shot(root, "first")
+        state(resting = true, setId = "set-2", phase = "RESTING", name = "덤벨 컬") {
+            putExtra("restSeconds", 15)
+            putExtra("restEndAtMs", System.currentTimeMillis() + 15_000)
+        }
+        idle(2_000)
+        shot(root, "move")
+        state(running = true, setId = "set-2", name = "덤벨 컬", reps = 0)
+        idle(500)
+        shot(root, "second")
         controller.pause().stop().destroy()
     }
 
