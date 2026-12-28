@@ -22,6 +22,28 @@ class CardioIntervalsTest {
         return CardioIntervals.parse(lines.asSequence())
     }
 
+    @Test fun stairMachineReadsSlowAndFastStepsAndKeepsTheLevelSeparate() {
+        for (rate in listOf(24, 36, 54, 66, 72, 100, 130, 160)) {
+            val segments = CardioIntervals.analyzeStairs(trace(Triple(90, rate, 2.5)), 7)
+            assertTrue(segments.all { it.cadence != null && kotlin.math.abs(it.cadence - rate) <= 3 }, "$rate: $segments")
+            assertEquals(7.0, segments.first().unverifiedLevelCandidate!!, 0.5)
+        }
+        val change = CardioIntervals.analyzeStairs(trace(Triple(90, 36, 2.5), Triple(90, 72, 2.5)), 5)
+        assertEquals(5.0, change.first().unverifiedLevelCandidate!!)
+        assertEquals(10.0, change.last().unverifiedLevelCandidate!!, 0.5)
+        assertEquals(0L, change.first().startMs)
+        assertEquals(179_960L, change.last().endMs)
+        assertTrue(change.zipWithNext().all { (a, b) -> a.endMs == b.startMs })
+    }
+
+    @Test fun stairMachineDoesNotInventAnUnreadableStartOrFillAGap() {
+        val segments = CardioIntervals.analyzeStairs(trace(Triple(60, 36, 0.0), Triple(90, 42, 2.5)), 7)
+        assertEquals(null, segments.first().cadence)
+        assertEquals(42, segments.last().cadence)
+        assertTrue(segments.all { it.unverifiedLevelCandidate == null })
+        assertTrue(CardioIntervals.analyzeStairs(trace(Triple(29, 36, 2.5)), 7).isEmpty())
+    }
+
     @Test fun walkRunWalk() {
         val segments = CardioIntervals.analyze(trace(Triple(90, 110, 2.5), Triple(60, 165, 7.0), Triple(90, 110, 2.5)), 4.5)
         assertEquals(listOf(CardioIntervals.Gait.WALK, CardioIntervals.Gait.RUN, CardioIntervals.Gait.WALK), segments.map { it.gait })

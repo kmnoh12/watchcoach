@@ -1,5 +1,7 @@
 package dev.kyungmin.watchcoach.core
 
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.pow
@@ -119,6 +121,98 @@ object CardioIntervals {
                 if (bpm.isEmpty()) null else bpm.average().toInt(), it.raw)
         }
     }
+
+    /** A stair machine has no measured belt speed. A missing rate is different from zero steps. */
+    data class StairSegment(val startMs: Long, val endMs: Long, val cadence: Int?, val unverifiedLevelCandidate: Double?)
+
+    private class StairReading(val rate: Int?, val alternate: Int? = null)
+
+    /** Three 10 s windows, advanced one at a time. Only a reliable start can calibrate the level. */
+    fun analyzeStairs(trace: Trace, startLevel: Int?): List<StairSegment> {
+        if (trace.times.size < 3 * WINDOW) return emptyList()
+        val grid = resample(trace)
+        val size = grid.first().size
+        if (size < 3 * WINDOW) return emptyList()
+        val fast = (0 until size / WINDOW).map { measure(grid, it * WINDOW).cadence }
+        val gaps = (1 until trace.times.size).filter { trace.times[it] - trace.times[it - 1] > 1_000 }
+        val origin = trace.times.first()
+        val readings = (0..fast.size - 3).map { i ->
+            val from = origin + i * WINDOW * STEP_MS
+            val until = from + 3 * WINDOW * STEP_MS
+            if (gaps.any { trace.times[it - 1] < until && trace.times[it] > from }) StairReading(null)
+            else stairReading(grid, i * WINDOW, fast.subList(i, i + 3))
+        }
+        val rates = readings.mapIndexed { i, reading ->
+            val rate = reading.rate ?: return@mapIndexed null
+            val other = reading.alternate ?: return@mapIndexed rate
+            val nearby = listOfNotNull(readings.getOrNull(i - 1)?.rate, readings.getOrNull(i + 1)?.rate)
+            val reference = nearby + listOfNotNull(readings.first().rate)
+            if (reference.any { abs(it - other) <= 5 } && nearby.none { abs(it - rate) <= 5 }) other else rate
+        }
+        val start = rates.first()?.takeIf { rate ->
+            rates.size == 1 || rates[1]?.let { abs(it - rate) <= 5 } == true
+        }
+        val result = mutableListOf<StairSegment>()
+        var from = 0
+        while (from < rates.size) {
+            val first = rates[from]
+            var to = from + 1
+            while (to < rates.size && (rates[to] == first ||
+                    first != null && rates[to]?.let { abs(it - first) <= 4 } == true)) to++
+            val rate = first?.let { median(rates.subList(from, to).filterNotNull()) }
+            val candidate = if (rate != null && start != null && startLevel != null)
+                startLevel * rate.toDouble() / start else null
+            val begin = if (from == 0) 0L else (from + 1) * WINDOW * STEP_MS
+            val end = if (to == rates.size) trace.times.last() - trace.times.first() else (to + 1) * WINDOW * STEP_MS
+            result += StairSegment(begin, end, rate, candidate)
+            from = to
+        }
+        return result
+    }
+
+    private fun stairReading(grid: List<DoubleArray>, from: Int, fast: List<Int>): StairReading {
+        val size = 3 * WINDOW
+        val axes = grid.map { axis ->
+            val mean = (from until from + size).sumOf { axis[it] } / size
+            DoubleArray(size) { (axis[from + it] - mean) * (0.5 - 0.5 * cos(2 * PI * it / (size - 1))) }
+        }
+        val energy = axes.sumOf { axis -> axis.sumOf { it * it } }
+        if (!energy.isFinite() || energy < size * 0.01) return StairReading(null)
+        // A whole wrist cycle is two steps. At 25 Hz, a 40 s frequency grid gives 3 steps/min per bin.
+        val power = DoubleArray(54)
+        for (bin in 8..53) {
+            val angle = 2 * PI * bin / 1000
+            val coefficient = 2 * cos(angle)
+            for (axis in axes) {
+                var before = 0.0
+                var older = 0.0
+                for (value in axis) {
+                    val next = value + coefficient * before - older
+                    older = before
+                    before = next
+                }
+                power[bin] += before * before + older * older - coefficient * before * older
+            }
+        }
+        val peak = (8..53).maxBy { power[it] }
+        val slow = (8..22).maxBy { power[it] }
+        val quick = fast.filter { it in 67..160 }.sorted()
+        val rate = quick.takeIf { it.size >= 2 }?.let { median(it) }
+            ?.takeIf { middle -> quick.count { abs(it - middle) <= 5 } >= 2 }
+        if (rate != null && peak > 22 && abs(rate - peak * 3) <= 5 &&
+            (abs(rate - slow * 6) > 5 || power[slow] < power[peak] * 0.25)) return StairReading(rate)
+        if (power[slow] < energy * size * 0.012 || power[slow] < power[peak] * 0.1) return StairReading(null)
+        if (peak > 22 && power[slow] < power[peak] * 0.25 && abs(peak - 2 * slow) > 2 &&
+            abs(peak - 3 * slow) > 2) return StairReading(null)
+        // A strong second harmonic can hide the slower swing. Only use a half-rate with its own peak.
+        val half = if (slow >= 16) (slow / 2..(slow + 1) / 2).maxBy { power[it] } else null
+        if (half != null && power[half] >= power[slow] * 0.25) return StairReading(half * 3, slow * 3)
+        if (slow <= 11 && power[2 * slow] >= power[slow] * 0.25) return StairReading(slow * 3, slow * 6)
+        if (rate != null && abs(rate - slow * 3) > 5 && abs(rate - slow * 6) > 5 &&
+            power[slow] < power[peak] * 0.5) return StairReading(null)
+        return StairReading(slow * 3)
+    }
+
 
     private fun strength(seconds: List<Second>, from: Int, to: Int): Double =
         seconds.subList(from, to).map { it.intensity }.sorted()[(to - from) / 2].coerceIn(3.5, 35.0)

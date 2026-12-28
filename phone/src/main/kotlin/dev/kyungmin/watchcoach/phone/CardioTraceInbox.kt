@@ -6,6 +6,7 @@ import com.google.android.gms.wearable.DataItem
 import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.Wearable
 import dev.kyungmin.watchcoach.core.CardioIntervals
+import dev.kyungmin.watchcoach.core.CardioMachine
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -29,13 +30,21 @@ internal object CardioTraceInbox {
         Tasks.await(client.deleteDataItems(item.uri), 30, TimeUnit.SECONDS)
     }
 
-    /** Only treadmills have an estimate. The speed set at the start calibrates the stride; older traces only have the saved one. Run again at export so it uses the newest engine. */
+    /** Recalculate at export. Older traces only have the saved settings. */
     private fun estimate(context: Context, id: String): JSONObject {
         val record = CardioHistory(context).load().firstOrNull { it.id == id }
         val trace = GZIPInputStream(File(folder(context), "$id.csv.gz").inputStream()).bufferedReader()
             .useLines { CardioIntervals.parse(it) }
         val start = trace.settings.firstOrNull()?.second ?: record?.settings
         val segments = JSONArray()
+        if (start?.machine == CardioMachine.STAIRS) {
+            val startLevel = trace.settings.firstOrNull()?.takeIf { it.first == 0L }?.second?.level
+            CardioIntervals.analyzeStairs(trace, startLevel).forEach {
+                segments.put(JSONObject().put("fromSeconds", it.startMs / 1000).put("toSeconds", it.endMs / 1000)
+                    .put("stepsPerMinute", it.cadence ?: JSONObject.NULL)
+                    .put("unverifiedLevelCandidate", it.unverifiedLevelCandidate ?: JSONObject.NULL))
+            }
+        }
         if (start?.treadmill != false) CardioIntervals.analyze(trace, start?.let { it.speedTenths / 10.0 }).forEach {
             segments.put(JSONObject().put("fromSeconds", it.startMs / 1000).put("toSeconds", it.endMs / 1000)
                 .put("gait", it.gait.name).put("stepsPerMinute", it.cadence).put("intensity", it.intensity)
