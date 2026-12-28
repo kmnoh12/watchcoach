@@ -84,8 +84,8 @@
             </intent-filter>
         </service>
         <receiver android:name=".WorkoutNotificationReceiver" android:exported="false" />
-        <!-- Active workout rest timer, ongoing notification, and Wear Data Layer bridge; implements onTimeout
-             for Android 15+'s dataSync 6h cap. Re-evaluate type (specialUse or health) at Play Store launch. -->
+        <!-- The specialUse foreground service keeps the rest timer, notification and Wear Data Layer
+             bridge active for a user-started workout. -->
         <service
             android:name=".PhoneWorkoutService"
             android:stopWithTask="false"
