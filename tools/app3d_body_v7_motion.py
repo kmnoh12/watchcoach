@@ -1191,13 +1191,13 @@ def dumbbell_triceps_extension(rig, c, acts, P, S, info):
     head_dia, head_th, head_off = .1632, .080, .1175
     face_z_off = head_off - head_th / 2.0  # +0.0775 m above dumbbell center (underside of top plate)
 
-    # Elbows stay tucked beside the head; forearms swing from behind the head (-36 deg) to overhead (+76 deg).
+    # Elbows stay tucked beside the head; forearms swing deep behind the neck/upper back (-64 deg) to overhead (+76 deg).
     upper_l, lower_l, hand_l = (rig.P[rig.ni[n + "l"]] for n in ("upperarm_", "lowerarm_", "hand_"))
     Lu, Lf = np.linalg.norm(lower_l - upper_l), np.linalg.norm(hand_l - lower_l)
-    elbow_x = .150
+    elbow_x = .158
     wrist_x = .088
-    u_pitch = np.radians(6.0)
-    phi = np.radians(-36.0 + 112.0 * t)  # -36 deg (deep stretch behind head) -> +76 deg (soft overhead lockout)
+    u_pitch = np.radians(1.0)
+    phi = np.radians(-64.0 + 140.0 * t)  # -64 deg (deep behind neck/upper back) -> +76 deg (soft overhead lockout)
     inward_yaw = np.radians(18.0)
 
     wrists = {}
