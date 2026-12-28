@@ -1695,7 +1695,59 @@ def kickback_cable(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def concentration_curl(rig, c, acts, P, S, info):
+    """Brace the working upper arm against the inner right thigh and curl purely at the elbow."""
+    F = len(S)
+    t = acts
+    sh = joint(rig, S, "upperarm_r")
+    upper, lower, hand = (rig.P[rig.ni[n + "r"]] for n in ("upperarm_", "lowerarm_", "hand_"))
+    Lu, Lf = np.linalg.norm(lower - upper), np.linalg.norm(hand - lower)
+    # Brace the elbow steadily against the inner surface of the right thigh near the knee.
+    u_arm = nrm(np.array([-.04, -.52, -.85]))
+    elbow = sh + u_arm * Lu
+    # Curl smoothly from hanging down between the shins to full flexion toward the right shoulder.
+    phi = np.radians(-82 + 150 * t)  # -82 deg (down between shins) -> +68 deg (curled up to shoulder)
+    fore = nrm(np.stack([.22 - .22 * t, -.24 * np.cos(phi) - .26 * (1 - t), np.sin(phi)], 1))
+    wrist = elbow + fore * Lf
+
+    # Carry the mid-rep fitted hand + dumbbell rigidly with the forearm rotation.
+    ref = F // 2
+    w_ref = joint(rig, S, "hand_r")[ref]
+    el_ref = info["r"]["elbow"][ref]
+    f_ref = nrm(w_ref - el_ref)
+    T = swing(np.repeat(f_ref[None], F, 0), fore, np.broadcast_to([1., 0., 0.], fore.shape))
+    D = about(T, np.repeat(w_ref[None], F, 0))
+    D[:, :3, 3] += wrist - w_ref
+    hand_bones = [j for j in rig.hand if rig.names[j].endswith("_r")]
+    H_ref = S[ref:ref + 1, hand_bones].copy()
+    for i, j in enumerate(hand_bones):
+        S[:, j] = D @ H_ref[:, i]
+    ids = rig.OW[:, hand_bones].sum(1) > .3
+    P[:, ids] = P[ref:ref + 1, ids]
+    info["hand0"][:, 1] = info["hand0"][ref:ref + 1, 1]
+    info["r"]["elbow"] = elbow
+    place_arm(rig, S, info, "r", wrist=wrist)
+
+    # Apply the same rigid hand transform to the moving dumbbell parts.
+    ref_c = int(round(np.interp(acts[ref], c.acts, np.arange(c.n))))
+    idx = np.interp(c.acts, acts, np.arange(F)).round().astype(int)
+    Dc = D[idx]
+    moving_recs = [i for i, r in enumerate(c.recs) if len(r["pos"]) > 1]
+    moving_objs = [i for i, (_, _, m) in enumerate(c.objs) if len(m) > 1]
+    for i in moving_recs:
+        c.recs[i]["pos"] = np.repeat(c.recs[i]["pos"][ref_c:ref_c + 1], c.n, 0)
+        c.recs[i]["q"] = np.repeat(c.recs[i]["q"][ref_c:ref_c + 1], c.n, 0)
+        c.recs[i]["s"] = np.repeat(c.recs[i]["s"][ref_c:ref_c + 1], c.n, 0)
+        c.recs[i]["edited"] = True
+    for i in moving_objs:
+        o, v, m = c.objs[i]
+        c.objs[i] = (o, v, np.repeat(m[ref_c:ref_c + 1], c.n, 0))
+    c.rigid(moving_recs, moving_objs, Dc[:, :3, :3], Dc[:, :3, 3])
+    return P, S, info
+
+
 MOTIONS = {
+    "concentration_curl": concentration_curl,
     "plate_front_raise": plate_front_raise,
     "ez_lying_extension": ez_lying_extension,
     "cable_tower~h=high~g=rope~p=face_pull": face_pull,
