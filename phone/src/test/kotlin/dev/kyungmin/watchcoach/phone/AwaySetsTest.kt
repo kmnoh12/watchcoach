@@ -86,6 +86,47 @@ class AwaySetsTest {
         assertEquals(mapOf("s00" to 8), reps()); assertEquals("new", next()); assertFalse(answer().here)
     }
 
+    @Test fun reorderedReconnectReportsKeepTheSupersetAtTheSameRoundAfterPlanEdits() {
+        val edits = listOf(null, PhonePlanEdit.AddSet(0), PhonePlanEdit.RemoveSet(1, 1))
+        val deliveries = listOf(listOf(0, 1), listOf(1, 0), listOf(1), listOf(0, 1, 1, 0))
+        for ((editIndex, edit) in edits.withIndex()) for ((order, delivery) in deliveries.withIndex()) {
+            for (recreate in listOf(false, true)) {
+                val session = "superset-$editIndex-$order-$recreate"
+                begin(listOf(
+                    set(0, "dumbbell_curl", 0), set(0, "dumbbell_curl", 1),
+                    set(1, "cable_pushdown", 0), set(1, "cable_pushdown", 1),
+                ).map { it.copy(superset = "pair") }) { it.copy(sessionId = session) }
+
+                // These are cumulative reports from the watch. The last report also contains the wrist correction.
+                val round = listOf(done("s00", 8), done("s10", 7, exercise = "cable_pushdown"))
+                val reports = listOf(
+                    AwayReport(session, 10, "s01", "a01", AwayPhase.RESTING, now - 1, entries = round),
+                    AwayReport(session, 11, "s01", "a01", AwayPhase.WORKING, reps = 1,
+                        entries = round + AwayEntry.Edit("edit-$session", "s10", "a10", now - 500, true, 9, 25.0)),
+                )
+                if (edit != null) controller.editPlan(::saved, edit).getOrThrow()
+                sent.clear()
+                var receiver = controller
+                delivery.forEach { index ->
+                    if (recreate) receiver = PhoneSessionController(SessionStore(app)) { path, body -> sent += path to body }
+                    receiver.receiveAway(reports[index].encode(), now).getOrThrow()
+                }
+
+                val after = saved()
+                assertEquals(session, mapOf("s00" to 8, "s10" to 9), reps())
+                assertEquals(session, 25.0, after.plannedSets.single { it.setId == "s10" }.weightKg!!, 0.0)
+                assertEquals(session, WorkoutPhase.WORKING, after.phase)
+                assertEquals(session, 0L, after.restEndAtMs)
+                assertEquals(session, if (editIndex == 1) 5 else if (editIndex == 2) 3 else 4, after.plannedSets.size)
+                assertEquals(session, "s01", next())
+                val sync = WearSync.parse(sent.last { it.first == WearSync.PATH_COMMAND }.second)
+                assertEquals(session, "s01", sync[13])
+                assertEquals(session, "WORKING", sync[11])
+                assertTrue(store.clearActive(session))
+            }
+        }
+    }
+
     @Test fun aLateCorrectionIsSavedOnceEvenIfTheAcknowledgementIsLost() {
         begin()
         val finished = FinishedWorkoutStore(app)
