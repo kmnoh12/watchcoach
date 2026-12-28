@@ -33,6 +33,8 @@ import dev.kyungmin.watchcoach.core.LoggedSet
 import dev.kyungmin.watchcoach.core.WorkoutLog
 import dev.kyungmin.watchcoach.phone.WorkoutData
 import dev.kyungmin.watchcoach.phone.WorkoutRecord
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -413,6 +415,31 @@ class FoldableAndSplitResizeTest {
             size = step
             compose.waitForIdle()
             compose.onNodeWithText("3:00").assertExists()
+        }
+    }
+
+    @Test
+    fun shortSplitWindowWithLargeTextKeepsTheRestBarToOneRow() {
+        var resting by mutableStateOf(false)
+        compose.setContent {
+            val context = LocalContext.current
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, 2f),
+            ) {
+                Box(Modifier.requiredSize(360.dp, 390.dp).testTag("window")) {
+                    ActiveWorkoutScreen(workoutModel(resting), noActions(), LiveLine("Watch8 연결됨", "t"),
+                        LiveLine("심박 100bpm", "t"), has3DModel = { false }) { View(context) }
+                }
+            }
+        }
+        for (state in listOf(false, true)) {
+            resting = state
+            compose.waitForIdle()
+            val window = compose.onNodeWithTag("window").getUnclippedBoundsInRoot()
+            val handle = compose.onNodeWithContentDescription("휴식 펼치기").getUnclippedBoundsInRoot()
+            val barHeight = window.bottom - handle.top
+            org.junit.Assert.assertTrue("resting=$state rest bar $barHeight", barHeight <= 130.dp)
         }
     }
 }

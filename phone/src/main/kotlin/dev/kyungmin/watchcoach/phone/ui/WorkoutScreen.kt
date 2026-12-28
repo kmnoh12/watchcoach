@@ -396,7 +396,8 @@ fun ActiveWorkoutScreen(
                     onTogglePause = actions::onTogglePause,
                     onSkip = actions::onSkipRest,
                     // A phone on its side or a low window has no height for a second row over the set list.
-                    oneRow = areaHeight < 480.dp && (forceOneRow || androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.15f),
+                    // Under 440dp a two-row bar with large text leaves no room for the sets, so it is one row there too.
+                    oneRow = areaHeight < 440.dp || areaHeight < 480.dp && (forceOneRow || androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.15f),
                 )
             }
         }
