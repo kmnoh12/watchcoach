@@ -33,8 +33,11 @@ internal fun CardioControls(
     val canEdit = !set.completed
     Column(Modifier.fillMaxWidth().kPanel(KShape.Panel).padding(horizontal = 12.dp, vertical = 6.dp)) {
         val primary = values.primaryLabel()
+        // Later speeds are worked out from the one set here, so it has to be the machine's own.
+        val setsStart = values.treadmill && !set.completed && (preview || resting || !current)
         CardioField(stringResource(primary), if (values.treadmill) stringResource(R.string.cardio_speed_value, values.primary) else values.primary,
-            canEdit && values != values.adjust(false, -1)) { if (canEdit) onAdjust(values.adjust(false, it)) }
+            canEdit && values != values.adjust(false, -1),
+            if (setsStart) stringResource(R.string.cardio_start_speed) to stringResource(R.string.cardio_match_machine) else null) { if (canEdit) onAdjust(values.adjust(false, it)) }
         values.secondary?.let {
             CardioField(stringResource(if (values.treadmill) R.string.cardio_grade else R.string.cardio_watts),
                 if (values.treadmill) stringResource(R.string.cardio_grade_value, it) else it,
@@ -64,9 +67,12 @@ internal fun CardioControls(
 }
 
 @Composable
-private fun CardioField(label: String, value: String, canRemove: Boolean, change: (Int) -> Unit) {
+private fun CardioField(label: String, value: String, canRemove: Boolean, emphasis: Pair<String, String>? = null, change: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 68.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, fontSize = 16.sp, color = KColors.White, modifier = Modifier.weight(1f))
+        Column(Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(emphasis?.first ?: label, fontSize = 16.sp, color = KColors.White)
+            emphasis?.let { Text(it.second, fontSize = 12.sp, lineHeight = 16.sp, color = KColors.Accent) }
+        }
         NumberStepper(value, "$label −", "$label +",
             Modifier.weight(1.4f), canRemove, { change(-1) }, { change(1) })
     }

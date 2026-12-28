@@ -48,8 +48,24 @@ class CardioScreenTest {
         compose.onNodeWithContentDescription("속도 +").performClick()
         compose.onNodeWithContentDescription("경사 −").performClick()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/cardio_setup.png")
+        compose.onNodeWithText("시작 속도").assertExists()
+        compose.onNodeWithText("기구와 똑같이 맞춰주세요").assertExists()
         compose.onNodeWithText("시작").performClick()
         assertEquals(CardioSettings(CardioMachine.INCLINE, speedTenths = 41, gradeHalves = 28), started)
+    }
+
+    @Test fun theStartSpeedNoteIsGoneOnceTheTreadmillRunsAndNeverOnABike() {
+        val machine = mutableStateOf(CardioMachine.TREADMILL)
+        val before = mutableStateOf(false)
+        compose.setContent {
+            CardioControls(CardioSettings(machine.value), SetUi(1, "", "", null, false, false, "", 90, false),
+                before.value, false, false, true, false, {}, {}, {}, {})
+        }
+        compose.onNodeWithText("시작 속도").assertDoesNotExist()
+        before.value = true
+        compose.onNodeWithText("시작 속도").assertExists()
+        machine.value = CardioMachine.BIKE
+        compose.onNodeWithText("기구와 똑같이 맞춰주세요").assertDoesNotExist()
     }
 
     @Test fun runningAndFinishedCardioUseTheSameSession() {

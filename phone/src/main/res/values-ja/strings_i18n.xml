@@ -121,9 +121,11 @@
     <string name="cardio_home">有酸素</string>
     <string name="cardio_intensity">強度</string>
     <string name="cardio_level">速度段階</string>
+    <string name="cardio_match_machine">マシンと同じに</string>
     <string name="cardio_speed">速度</string>
     <string name="cardio_speed_value">%1$s km/h</string>
     <string name="cardio_start">開始</string>
+    <string name="cardio_start_speed">開始速度</string>
     <string name="cardio_steps">%1$s歩</string>
     <string name="cardio_watts">平均 W</string>
     <string name="cd_add_custom_exercise">カスタム種目を追加</string>

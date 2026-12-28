@@ -121,9 +121,11 @@
     <string name="cardio_home">유산소</string>
     <string name="cardio_intensity">강도</string>
     <string name="cardio_level">속도 단계</string>
+    <string name="cardio_match_machine">기구와 똑같이 맞춰주세요</string>
     <string name="cardio_speed">속도</string>
     <string name="cardio_speed_value">%1$s km/h</string>
     <string name="cardio_start">시작</string>
+    <string name="cardio_start_speed">시작 속도</string>
     <string name="cardio_steps">%1$s걸음</string>
     <string name="cardio_watts">평균 W</string>
     <string name="cd_add_custom_exercise">커스텀 운동 추가</string>

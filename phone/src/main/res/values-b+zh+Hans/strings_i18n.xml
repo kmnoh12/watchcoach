@@ -121,9 +121,11 @@
     <string name="cardio_home">有氧</string>
     <string name="cardio_intensity">强度</string>
     <string name="cardio_level">速度档位</string>
+    <string name="cardio_match_machine">与器械保持一致</string>
     <string name="cardio_speed">速度</string>
     <string name="cardio_speed_value">%1$s km/h</string>
     <string name="cardio_start">开始</string>
+    <string name="cardio_start_speed">起始速度</string>
     <string name="cardio_steps">%1$s步</string>
     <string name="cardio_watts">平均 W</string>
     <string name="cd_add_custom_exercise">添加自定义动作</string>

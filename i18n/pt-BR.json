@@ -4977,6 +4977,14 @@
    "text": "Iniciar",
    "srcHash": "b1f28cd2"
   },
+  "cardio_start_speed": {
+   "text": "Velocidade inicial",
+   "srcHash": "a328cd01"
+  },
+  "cardio_match_machine": {
+   "text": "Igual à do aparelho",
+   "srcHash": "571b2cc3"
+  },
   "cardio_end": {
    "text": "Encerrar",
    "srcHash": "086bb533"

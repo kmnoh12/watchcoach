@@ -6876,6 +6876,18 @@
       "context": "Cardio start",
       "maxChars": 30
     },
+    "cardio_start_speed": {
+      "text": "시작 속도",
+      "scope": "phone",
+      "context": "Treadmill speed row before the start",
+      "maxChars": 24
+    },
+    "cardio_match_machine": {
+      "text": "기구와 똑같이 맞춰주세요",
+      "scope": "phone",
+      "context": "Short line under the start speed: set the same speed as the treadmill",
+      "maxChars": 32
+    },
     "cardio_end": {
       "text": "종료",
       "scope": "phone",

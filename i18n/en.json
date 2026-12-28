@@ -4977,6 +4977,14 @@
    "text": "Start",
    "srcHash": "b1f28cd2"
   },
+  "cardio_start_speed": {
+   "text": "Start speed",
+   "srcHash": "a328cd01"
+  },
+  "cardio_match_machine": {
+   "text": "Match the machine",
+   "srcHash": "571b2cc3"
+  },
   "cardio_end": {
    "text": "End",
    "srcHash": "086bb533"

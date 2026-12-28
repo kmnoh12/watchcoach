@@ -4932,6 +4932,14 @@
    "text": "開始",
    "srcHash": "b1f28cd2"
   },
+  "cardio_start_speed": {
+   "text": "開始速度",
+   "srcHash": "a328cd01"
+  },
+  "cardio_match_machine": {
+   "text": "マシンと同じに",
+   "srcHash": "571b2cc3"
+  },
   "cardio_end": {
    "text": "終了",
    "srcHash": "086bb533"

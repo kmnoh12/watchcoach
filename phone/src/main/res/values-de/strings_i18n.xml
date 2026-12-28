@@ -121,9 +121,11 @@
     <string name="cardio_home">Cardio</string>
     <string name="cardio_intensity">Stufe</string>
     <string name="cardio_level">Stufe</string>
+    <string name="cardio_match_machine">Wie am Gerät einstellen</string>
     <string name="cardio_speed">Tempo</string>
     <string name="cardio_speed_value">%1$s km/h</string>
     <string name="cardio_start">Start</string>
+    <string name="cardio_start_speed">Startgeschwindigkeit</string>
     <string name="cardio_steps">%1$s Schritte</string>
     <string name="cardio_watts">Ø W</string>
     <string name="cd_add_custom_exercise">Eigene Übung hinzufügen</string>
