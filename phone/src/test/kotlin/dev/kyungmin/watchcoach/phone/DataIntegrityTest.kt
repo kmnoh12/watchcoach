@@ -49,7 +49,7 @@ class DataIntegrityTest {
 
         assertNull(SessionStore(app).loadActive().getOrThrow())
         assertEquals(listOf("s"), WorkoutLogStore(app).load().map { it.sessionId })
-        assertEquals("STOP", WearSync.parse(PhoneCommandOutbox(app).pending()!!)[1])
+        assertEquals("COMPLETE", WearSync.parse(PhoneCommandOutbox(app).pending()!!)[1])
     }
 
     @Test fun aUserSwipeAfterTheFinishKeepsTheFinishedRecord() {
