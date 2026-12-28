@@ -65,14 +65,14 @@ class ProgressionTargetsTest {
         val sixAgain = log(moved, 4)
         assertEquals(listOf(75.0 to 8, 75.0 to 8, 70.0 to 7), next(moved, *history, split, sixAgain)!!.map { it.weightKg to it.targetReps })
         val ready = log(moved, 4, listOf(8, 8, 8))
-        assertEquals(listOf(75.0 to 8, 75.0 to 8, 75.0 to 8), next(moved, *history, split, ready)!!.map { it.weightKg to it.targetReps })
+        assertEquals(listOf(75.0 to 8, 75.0 to 8, 75.0 to 6), next(moved, *history, split, ready)!!.map { it.weightKg to it.targetReps })
     }
     @Test fun followingTheRaiseNeverAsksForMoreRepsThanTheLighterWeightGot() {
         val p = plan(70.0 to 10, 70.0 to 10)
         val history = arrayOf(log(p, 1), log(p, 2))
         val raised = p.copy(sets = next(p, *history)!!)
         val moved = next(raised, *history, log(raised, 3, listOf(12, 10)))!!
-        assertEquals(listOf(75.0 to 12, 75.0 to 10), moved.map { it.weightKg to it.targetReps })
+        assertEquals(listOf(75.0 to 12, 75.0 to 8), moved.map { it.weightKg to it.targetReps })
     }
     @Test fun aPlannedRampIsNotPulledUpToTheTopSet() {
         val p = plan(30.0 to 12, 35.0 to 12, pattern = "curl")

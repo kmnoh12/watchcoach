@@ -120,6 +120,11 @@ class ProgressionEngine {
                 before.sets[i].weightKg == light.key && light.value.all { before.sets[it].weightKg == light.key }
             }
         }
+        fun floor(i: Int) = targets[i].lowerReps ?: ProgressionDefaults.lower(plan.pattern, minOf(targets[i].upperReps!!, defaultUpper))
+        // Estimated from the reps really done, so leaving a raised ceiling costs reps only as the weight goes up.
+        // Added or assisting weight is only part of the load, so there is no estimate to make from it.
+        fun raisedReps(i: Int, to: Double): Int = targets[i].weightKg
+            ?.let { EstimatedOneRepMax.repsAt(it, minOf(targets[i].targetReps, 36), to) }?.coerceAtLeast(floor(i)) ?: floor(i)
         for (group in groups) {
             val (weight, indices) = group
             // Waits until the heavier set it was split from reaches its target.
@@ -131,7 +136,11 @@ class ProgressionEngine {
                 val goal = indices.minOf(::needed)
                 // A set that failed at the lighter weight does not follow yet, and nobody gains weight and reps at once.
                 val ready = waiting.filter { latest.sets[it].reps >= maxOf(goal, needed(it)) }
-                ready.forEach { targets[it] = targets[it].copy(weightKg = weight, targetReps = minOf(reps, latest.sets[it].reps)) }
+                ready.forEach {
+                    val own = latest.sets[it].reps
+                    val estimate = if (plan.load == ProgressionLoad.EXTERNAL) raisedReps(it, weight!!) else own
+                    targets[it] = targets[it].copy(weightKg = weight, targetReps = minOf(reps, own, estimate))
+                }
                 if (ready.isEmpty()) waiting.first().let { targets[it] = targets[it].copy(targetReps = latest.sets[it].reps + 1) }
                 return targets
             }
@@ -171,14 +180,7 @@ class ProgressionEngine {
             if (plan.pattern in ProgressionDefaults.cautiousPatterns && plan.key.equipment != "덤벨" && plan.load != ProgressionLoad.BODYWEIGHT &&
                 weight > 0.0 && kotlin.math.abs(nextWeight - weight) > weight * 0.15) return targets
             val first = indices.first()
-            val upper = targets[first].upperReps!!
-            // Estimated from the reps really done, so leaving a raised ceiling costs reps only as the weight goes up.
-            val done = minOf(targets[first].targetReps, 36)
-            val floor = targets[first].lowerReps ?: ProgressionDefaults.lower(plan.pattern, minOf(upper, defaultUpper))
-            // Added or assisting weight is only part of the load, so there is no estimate to make from it.
-            val reps = if (plan.load == ProgressionLoad.EXTERNAL) {
-                EstimatedOneRepMax.repsAt(weight, done, nextWeight)?.coerceAtLeast(floor) ?: floor
-            } else floor
+            val reps = if (plan.load == ProgressionLoad.EXTERNAL) raisedReps(first, nextWeight) else floor(first)
             targets[first] = targets[first].copy(weightKg = nextWeight, targetReps = reps)
             return targets
         }
