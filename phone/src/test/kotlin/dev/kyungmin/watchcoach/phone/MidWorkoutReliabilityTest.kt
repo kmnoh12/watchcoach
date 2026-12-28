@@ -27,8 +27,8 @@ class MidWorkoutReliabilityTest {
     private fun controller(sent: MutableList<Pair<String, String>> = mutableListOf()) = PhoneSessionController(store) { path, payload -> sent += path to payload }
     private fun counted(set: Int, reps: Int, exercise: String = "leg_press", id: String = "done-$set") = WearSync.liveState(session, exercise, exercise, set, reps, 12, 30.0, 100,
         "SET_COMPLETE", false, completionId = id, setId = "set-$set", attemptId = "try-$set")
-    private fun typed(set: Int, reps: Int, revision: Long, operation: ManualSetOperation = ManualSetOperation.EDIT, exercise: String = "leg_press", index: Int = set, id: String = java.util.UUID.randomUUID().toString()) =
-        ManualSetCommand(id, session, exercise, index, "set-$set", "try-$set", reps, revision, operation)
+    private fun typed(set: Int, reps: Int, revision: Long, operation: ManualSetOperation = ManualSetOperation.EDIT, exercise: String = "leg_press", id: String = java.util.UUID.randomUUID().toString()) =
+        ManualSetCommand(id, session, exercise, set, "set-$set", "try-$set", reps, revision, operation)
     private fun edit(which: String, next: Int?, reps: Int = -1, weight: Double? = null) = WatchWorkoutControl(java.util.UUID.randomUUID().toString(), WatchWorkoutAction.EDIT_SET,
         session, next?.let { "set-$it" }.orEmpty(), next?.let { "try-$it" }.orEmpty(), which = which, reps = reps, weightKg = weight)
     private fun apply(control: WatchWorkoutControl, at: Long) = store.applyWatchControl(control, at).getOrThrow().ack.status
@@ -42,9 +42,26 @@ class MidWorkoutReliabilityTest {
         store.applyManualSet(typed(1, 8, 0, ManualSetOperation.COMPLETE), 4_000).getOrThrow()   // revision 1, known to the watch
         assertEquals(ManualSetStatus.APPLIED, store.applyManualSet(typed(1, 10, 1), 5_000).getOrThrow().ack.status)
         controller().editPlan({ saved() }, PhonePlanEdit.RemoveSet(0, 0)).getOrThrow()
-        val late = store.applyManualSet(typed(1, 12, 1, index = 0), 6_000).getOrThrow()   // sent before the correction to 10
+        val queued = WireCodec.encode(typed(1, 12, 1).toEnvelope(4_500, 4_500))
+        val late = controller().receiveManual(queued, 6_000).getOrThrow()
         assertEquals(ManualSetStatus.CONFLICT, late.ack.status)
         assertEquals(10, saved().plannedSets.single { it.setId == "set-1" }.performedReps)
+    }
+
+    @Test fun aWristCompletionTypedBeforeAnEarlierSetWasRemovedStillCompletesTheSameSetOnce() {
+        begin()
+        controller().receiveCompletion(counted(0, 9), 2_000).getOrThrow()
+        store.advanceAfterRest(3_000, skip = true).getOrThrow()
+        val queued = WireCodec.encode(typed(1, 8, 0, ManualSetOperation.COMPLETE).toEnvelope(4_000, 4_000))
+        controller().editPlan({ saved() }, PhonePlanEdit.RemoveSet(0, 0)).getOrThrow()
+        assertEquals("set-1", saved().plannedSets[0].setId)
+
+        assertEquals(ManualSetStatus.APPLIED, controller().receiveManual(queued, 5_000).getOrThrow().ack.status)
+        val resting = saved()
+        assertEquals(8, resting.plannedSets[0].performedReps)
+        assertFalse(resting.plannedSets[1].completed)
+        assertEquals(ManualSetStatus.DUPLICATE, controller().receiveManual(queued, 8_000).getOrThrow().ack.status)
+        assertEquals(resting, saved())
     }
 
     @Test fun aCountCorrectedOnTheWristWhileTheRestRunsOutIsKept() {

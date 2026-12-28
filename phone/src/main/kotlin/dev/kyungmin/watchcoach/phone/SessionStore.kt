@@ -324,17 +324,17 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
 
     /**
      * The actual count, revision and receipt are one durable transaction. [source] is who counted an open set;
-     * ESTIMATED means nobody did, so the set is completed without a count. [duringRest] takes a count of the next set
-     * while this phone still rests: out of touch, the watch's rest can end first. The automatic count is taken too.
+     * ESTIMATED means nobody did, so the set is completed without a count. [fromWatch] allows a strength set to have
+     * moved in the plan in transit, or the watch to have started the next set while this phone still rests.
      */
     fun applyManualSet(command: ManualSetCommand, nowMs: Long, source: SetRepSource = SetRepSource.MANUAL,
-                       duringRest: Boolean = false): Result<ManualSetApplication> = synchronized(lock) {
+                       fromWatch: Boolean = false): Result<ManualSetApplication> = synchronized(lock) {
         runCatching {
             require(nowMs >= 0)
             val current = read()
             val set = current?.takeIf { it.sessionId == command.sessionId }?.let {
                 SetIdentity.resolve(it, command.exerciseId, command.setIndex, command.setId, command.attemptId)
-                    ?.takeIf { resolved -> resolved.setIndex == command.setIndex }
+                    ?.takeIf { resolved -> resolved.setIndex == command.setIndex || fromWatch && resolved.cardioSettings == null }
             }
             fun answer(status: ManualSetStatus, revision: Long = set?.let(::manualRevision) ?: 0,
                        reps: Int? = set?.performedReps) = ManualSetApplication(
@@ -368,14 +368,14 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
             } else {
                 val resting = current.phase == WorkoutPhase.RESTING || current.pausedRestRemainingMs > 0
                 if (command.operation != ManualSetOperation.COMPLETE ||
-                    resting && !(duringRest && WorkoutSessionReducer.nextPendingSet(current)?.setId == set.setId))
+                    resting && !(fromWatch && WorkoutSessionReducer.nextPendingSet(current)?.setId == set.setId))
                     return@runCatching answer(ManualSetStatus.REJECTED)
                 val restMs = Math.multiplyExact(Supersets.restSeconds(current, set).toLong(), 1_000L)
                 val result = if (set.unilateral?.stage == UnilateralStage.OTHER_SIDE_WORKING)
                     UnilateralSetReducer.apply(current, command.sessionId, command.setId, command.attemptId,
                         UnilateralAction.COMPLETE_OTHER_SIDE, nowMs, command.performedReps)
                 else WorkoutSessionReducer.completeSet(current, SetCompletionEvent(command.sessionId,
-                    command.exerciseId, command.setIndex, command.performedReps, Math.addExact(nowMs, restMs), 0,
+                    command.exerciseId, set.setIndex, command.performedReps, Math.addExact(nowMs, restMs), 0,
                     source, command.setId, command.attemptId,
                         firstSideDurationMs = set.takeIf { it.workingStartedAtMs > 0 }?.let { SetClock.elapsed(current, it, nowMs) },
                         completedAtMs = nowMs, repsKnown = source != SetRepSource.ESTIMATED), OneArmSetting.policy(context))
