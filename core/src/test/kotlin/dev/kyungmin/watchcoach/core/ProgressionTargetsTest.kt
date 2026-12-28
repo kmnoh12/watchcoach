@@ -451,4 +451,18 @@ class ProgressionTargetsTest {
         val clean = plan(60.0 to 5, pattern = "full_body")
         assertNull(next(clean, log(clean)))
     }
+
+    @Test fun repsAtOrOverTheCeilingConfirmARaiseAfterOneBigDay() {
+        val p = plan(70.0 to 10, upper = 10)
+        val big = log(p, 1, listOf(13))
+        val after = p.copy(sets = next(p, big)!!)
+        assertEquals(70.0 to 13, after.sets.single().let { it.weightKg to it.targetReps })
+        val second = log(after, 2, listOf(12))
+        assertEquals(75.0 to 10, next(after, big, second)!!.single().let { it.weightKg to it.targetReps })
+        assertEquals(70.0 to 12, next(after, big, second, speed = ProgressionSpeed.SLOW)!!.single().let { it.weightKg to it.targetReps })
+        // Below the ceiling it is still a miss, and a goal the routine set higher stays the ceiling.
+        assertEquals(70.0 to 10, next(after, big, log(after, 2, listOf(9)))!!.single().let { it.weightKg to it.targetReps })
+        val goal = plan(70.0 to 14, upper = 14)
+        assertEquals(70.0 to 13, next(goal, log(goal, 1, listOf(12)), log(goal, 2, listOf(12)))!!.single().let { it.weightKg to it.targetReps })
+    }
 }

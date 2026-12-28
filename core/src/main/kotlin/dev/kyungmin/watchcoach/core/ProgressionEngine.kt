@@ -97,11 +97,11 @@ class ProgressionEngine {
         val groups = targets.indices.groupBy { targets[it].weightKg }
             .entries.sortedByDescending { if (plan.load == ProgressionLoad.ASSISTANCE) -(it.key ?: 0.0) else it.key ?: 0.0 }
         // Rebuild each missed top set from the reps actually done. Keep every other set at its last performance.
-        val missed = latest.sets.missedTopSets(plan.load == ProgressionLoad.ASSISTANCE)
+        // Reps at the ceiling are enough for a raise, so one unusually big day does not turn them into misses.
+        val top = latest.sets.missedTopSets(plan.load == ProgressionLoad.ASSISTANCE)
+        val missed = latest.sets.indices.filter { latest.sets[it] in top && latest.sets[it].reps < targets[it].upperReps!! }
         if (missed.isNotEmpty()) {
-            latest.sets.forEachIndexed { i, row ->
-                if (row in missed) targets[i] = targets[i].copy(targetReps = row.reps + 1)
-            }
+            missed.forEach { targets[it] = targets[it].copy(targetReps = latest.sets[it].reps + 1) }
             return targets
         }
         // An unfinished or uncertain set cannot confirm a progression or count as a miss.
@@ -123,9 +123,10 @@ class ProgressionEngine {
             val waiting = groups.filter { splitFrom(group, it) }.flatMap { it.value }
             if (waiting.isNotEmpty()) {
                 val reps = indices.minOf { targets[it].targetReps }
-                val goal = indices.minOf { latest.sets[it].targetReps!! }
+                fun needed(i: Int) = minOf(latest.sets[i].targetReps!!, targets[i].upperReps!!)
+                val goal = indices.minOf(::needed)
                 // A set that failed at the lighter weight does not follow yet, and nobody gains weight and reps at once.
-                val ready = waiting.filter { latest.sets[it].reps >= maxOf(goal, latest.sets[it].targetReps!!) }
+                val ready = waiting.filter { latest.sets[it].reps >= maxOf(goal, needed(it)) }
                 ready.forEach { targets[it] = targets[it].copy(weightKg = weight, targetReps = minOf(reps, latest.sets[it].reps)) }
                 if (ready.isEmpty()) waiting.first().let { targets[it] = targets[it].copy(targetReps = latest.sets[it].reps + 1) }
                 return targets
@@ -149,7 +150,7 @@ class ProgressionEngine {
                 }
                 val rows = historicalIndices.map { log.sets[it] }
                 if (rows.any { !it.confirmed() }) continue
-                if (historicalIndices.any { log.sets[it].reps < targets[it].upperReps!! || log.sets[it].reps < log.sets[it].targetReps!! }) break
+                if (historicalIndices.any { log.sets[it].reps < targets[it].upperReps!! }) break
                 streak++
             }
             // Waiting at the heaviest successful group blocks progression of lighter groups.
