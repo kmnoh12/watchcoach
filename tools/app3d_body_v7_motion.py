@@ -1489,6 +1489,71 @@ def zercher_barbell_clear(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def clean_front_rack(ramp_in, ramp_out, d_rack):
+    """Lift both elbows high and forward into a front-squat rack during the clean catch while keeping hands locked on the bar."""
+    def smoothstep(x):
+        x = np.clip(x, 0.0, 1.0)
+        return x * x * (3.0 - 2.0 * x)
+
+    def env(u):
+        w = smoothstep((u - ramp_in[0]) / max(ramp_in[1] - ramp_in[0], 1e-6))
+        if ramp_out is not None:
+            w = w * (1.0 - smoothstep((u - ramp_out[0]) / max(ramp_out[1] - ramp_out[0], 1e-6)))
+        return w
+
+    def fix(rig, c, acts, P, S, info):
+        F = len(S)
+        w = env(np.asarray(acts, float))
+        step_body = np.outer(w, d_rack)
+
+        # Move the barbell rigidly with the wrists during the catch so the grip stays locked and clears the chest/neck.
+        wc = env(np.asarray(c.acts, float))
+        step_c = np.outer(wc, d_rack)
+        moving_recs = [i for i, r in enumerate(c.recs) if len(r["pos"]) > 1]
+        moving_objs = [i for i, (_, _, m) in enumerate(c.objs) if len(m) > 1]
+        c.rigid(moving_recs, moving_objs, np.eye(3), step_c)
+
+        Lu = np.linalg.norm(rig.P[rig.ni["lowerarm_l"]] - rig.P[rig.ni["upperarm_l"]])
+        Lf = np.linalg.norm(rig.P[rig.ni["hand_l"]] - rig.P[rig.ni["lowerarm_l"]])
+
+        for side, sign in (("l", 1.0), ("r", -1.0)):
+            sh = joint(rig, S, "upperarm_" + side)
+            wr = joint(rig, S, "hand_" + side) + step_body
+            old_el = info[side]["elbow"].copy()
+
+            # Compute target high front-rack elbow on the exact 2-bone IK circle (elbows high and straight forward).
+            chord = wr - sh
+            d = np.linalg.norm(chord, axis=1)
+            u = chord / np.maximum(d, 1e-6)[:, None]
+            dd = np.clip(d, abs(Lu - Lf) + 1e-4, Lu + Lf - 1e-4)
+            along = (Lu ** 2 + dd ** 2 - Lf ** 2) / (2.0 * dd)
+            r_ring = np.sqrt(np.maximum(0.0, Lu ** 2 - along ** 2))
+            c_ring = sh + along[:, None] * u
+
+            # Unit perpendicular directions on the elbow circle: match front_squat's high-forward rack elbow direction.
+            p_old = old_el - sh
+            p_old = nrm(p_old - (p_old * u).sum(1)[:, None] * u)
+            hint = np.broadcast_to(nrm(np.array([sign * .38, -.85, .36])), (F, 3))
+            p_goal = nrm(hint - (hint * u).sum(1)[:, None] * u)
+
+            # Rotate smoothly along the circle (going outward through +sign*X rather than inward through the chest).
+            q_old = np.cross(u, p_old)
+            ang = np.arctan2((q_old * p_goal).sum(1), (p_old * p_goal).sum(1))
+            # Check midpoint at ang/2; if it swings inward across x=0 toward the chest, take the outward arc.
+            mid_dir = np.cos(ang / 2)[:, None] * p_old + np.sin(ang / 2)[:, None] * q_old
+            flip = (mid_dir[:, 0] * sign) < -.25
+            ang = np.where(flip, ang - np.sign(ang) * 2.0 * np.pi, ang)
+
+            p_blend = np.cos(w * ang)[:, None] * p_old + np.sin(w * ang)[:, None] * q_old
+            info[side]["elbow"] = c_ring + r_ring[:, None] * p_blend
+            place_arm(rig, S, info, side, wrist=wr)
+
+            # Ensure wrist stays naturally extended under the bar in front rack without forearm twist spike.
+            # (Hands were moved rigidly with wr via place_arm; keep hand orientation matching the catch grip.)
+        return P, S, info
+    return fix
+
+
 def barbell_clear_front(dy=-.042, dz=.042):
     """shift a front-racked barbell forward/up onto the anterior delts while wrists stay tucked underneath so shaft clears torso, delts, and forearms"""
     def fix(rig, c, acts, P, S, info):
@@ -2135,6 +2200,7 @@ MOTIONS = {
     "pallof_press_std": pallof_align_and_face(-1.15),
     "zercher_squat": zercher_barbell_clear,
     "front_squat": barbell_clear_front(-.068, .000),
+    "hang_clean": clean_front_rack((.15, .25), (.83, .92), (0.0, -.030, -.045)),
     "upright_row_dumbbell": upright_row_db_clear,
     "leg_press_calf": leg_press_calf_clear,
     "russian_twist": russian_twist_arms_clear,
