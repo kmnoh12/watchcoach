@@ -1,5 +1,7 @@
 package dev.kyungmin.watchcoach.phone.ui
 
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyColumn
 import dev.kyungmin.watchcoach.phone.summary
 import dev.kyungmin.watchcoach.phone.day
 import androidx.activity.compose.BackHandler
@@ -98,7 +100,7 @@ private fun TabPage(
     right: String,
     rightIcon: KIcon? = null,
     rightAction: (() -> Unit)? = null,
-    scroll: ScrollState = rememberScrollState(),
+    scroll: ScrollState? = rememberScrollState(), // null: the content scrolls itself
     panes: Boolean = false,
     back: (() -> Unit)? = null,
     content: @Composable () -> Unit,
@@ -108,7 +110,7 @@ private fun TabPage(
             .fillMaxSize()
             .background(KColors.Bg)
             .centeredContent(if (panes) 1200.dp else 600.dp)
-            .verticalScroll(scroll)
+            .then(if (scroll == null) Modifier else Modifier.verticalScroll(scroll))
             .padding(horizontal = if (panes) PaneEdge else 20.dp, vertical = 20.dp),
     ) {
         // In two columns the title and the month belong to the left column.
@@ -780,13 +782,21 @@ fun MenuScreen(version: String, actions: MenuActions, notice: OtaNotice? = null,
 @Composable
 internal fun StoreDocument(title: Int, close: () -> Unit) {
     val resources = LocalContext.current.resources
-    val body = when (title) {
-        R.string.store_privacy -> stringResource(R.string.store_privacy_text)
-        R.string.store_health -> stringResource(R.string.store_health_text)
-        else -> remember(resources) {
-            resources.openRawResource(R.raw.store_licenses).bufferedReader().use { it.readText() }
+    if (title == R.string.store_licenses) {
+        // Far too long for one Text: only the paragraphs on screen are laid out.
+        val paragraphs = remember(resources) {
+            listOf(R.raw.store_licenses, R.raw.play_services_licenses).flatMap { file ->
+                resources.openRawResource(file).bufferedReader().use { it.readText() }.trimEnd().split("\n\n")
+            }
         }
+        TabPage(stringResource(title), "", scroll = null, back = close) {
+            LazyColumn(Modifier.fillMaxSize().padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                items(paragraphs) { Text(it, color = KColors.Soft, fontSize = 16.sp, lineHeight = 25.sp) }
+            }
+        }
+        return
     }
+    val body = stringResource(if (title == R.string.store_privacy) R.string.store_privacy_text else R.string.store_health_text)
     TabPage(stringResource(title), "", back = close) {
         Spacer(Modifier.height(20.dp))
         Text(body, color = KColors.Soft, fontSize = 16.sp, lineHeight = 25.sp)
