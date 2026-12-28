@@ -111,6 +111,8 @@ class ProfiledMotionRepDetector(
     private val handwardX: Int = ForearmAxis.DEFAULT_HANDWARD_X,
     /** Return timing from an earlier set of this exercise: rep 1's buzz uses it instead of a family guess. */
     private val cueSeed: CueTiming? = null,
+    /** Watch Y axis sign toward the top of the upright display ([ForearmAxis.displayUpY]). */
+    private val displayUpY: Int = 1,
 ) {
     companion object {
         private const val GRAVITY_FILTER_ALPHA = 0.10
@@ -516,7 +518,7 @@ class ProfiledMotionRepDetector(
     )
     private val dumbbellExtension = if (algorithmId == DUMBBELL_EXTENSION_RETURN &&
         profile.exerciseId == "dumbbell_triceps_extension"
-    ) DumbbellExtensionReturn(handwardX) else null
+    ) DumbbellExtensionReturn(handwardX, displayUpY) else null
     private val cycleCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN && dumbbellExtension == null &&
         plank == null && hangReturn == null && hingeCounter == null && rowReturnStopCounter == null && chinCounter == null && gobletCounter == null
     ) CycleAxisRepDetector(

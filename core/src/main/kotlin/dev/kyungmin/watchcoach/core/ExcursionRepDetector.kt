@@ -680,6 +680,15 @@ object ForearmAxis {
         return if (displayRotatedHalfTurn) -bySide else bySide
     }
 
+    /**
+     * Watch Y axis relative to the upright display: -1 when the watch is worn half a turn around. Recovered from the two
+     * values every set already carries, so a restored set and the phone's replay see the same mounting as the live count.
+     */
+    fun displayUpY(patternWearing: String?, handwardX: Int): Int {
+        val side = runCatching { PatternWearingContext.decode(patternWearing.orEmpty()).side }.getOrNull()
+        return if (handwardX == handwardX(side, displayRotatedHalfTurn = false)) 1 else -1
+    }
+
     fun decode(value: String?): Int = when (value?.trim()) {
         "-1" -> -1
         else -> DEFAULT_HANDWARD_X

@@ -9,9 +9,13 @@ import kotlin.math.min
  * signals: a wrist turn alone can also be the dumbbell passing in front of the head.
  *
  * The right wrist makes the mirrored movement: watch X points to the elbow there ([handwardX] is -1), so X
- * gravity and the Y/Z turn change sign while Y gravity stays the same.
+ * gravity and the Y/Z turn change sign while Y gravity stays the same. A watch worn half a turn around
+ * ([displayUpY] is -1) also reverses its Y axis, for gravity and for the turn.
  */
-internal class DumbbellExtensionReturn(private val handwardX: Int = ForearmAxis.DEFAULT_HANDWARD_X) {
+internal class DumbbellExtensionReturn(
+    private val handwardX: Int = ForearmAxis.DEFAULT_HANDWARD_X,
+    private val displayUpY: Int = 1,
+) {
     private var lastNs = 0L
     private var firstSample = true
     private var startNs = 0L
@@ -43,9 +47,9 @@ internal class DumbbellExtensionReturn(private val handwardX: Int = ForearmAxis.
     fun add(sample: SensorSample): ProfiledMotionRepEvent? {
         val now = sample.timestampNs
         val x = sample.accelerationX.toDouble() * handwardX
-        val y = sample.accelerationY.toDouble()
+        val y = sample.accelerationY.toDouble() * displayUpY
         val z = sample.accelerationZ.toDouble()
-        val swing = (sample.gyroscopeY + sample.gyroscopeZ) * 0.70710678 * handwardX
+        val swing = (sample.gyroscopeY + sample.gyroscopeZ * displayUpY) * 0.70710678 * handwardX
         if (sample.sensorAccuracy == 0 || !x.isFinite() || !y.isFinite() || !z.isFinite() || !swing.isFinite()) {
             clearStroke()
             lastNs = 0L

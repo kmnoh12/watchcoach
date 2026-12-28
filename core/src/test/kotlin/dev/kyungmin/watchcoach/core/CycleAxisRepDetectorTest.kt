@@ -153,6 +153,32 @@ class CycleAxisRepDetectorTest {
     }
 
     @Test
+    fun extensionsCountTheSameWithTheWatchWornHalfATurnAround() {
+        val profile = ExerciseTrackingProfiles.resolve("dumbbell_triceps_extension")
+        val left = overheadSwing(5)
+        val right = left.map { it.copy(accelerationX = -it.accelerationX, gyroscopeY = -it.gyroscopeY, gyroscopeZ = -it.gyroscopeZ) }
+        for ((side, samples) in listOf("LEFT" to left, "RIGHT" to right)) {
+            val wearing = "owner:$side:OUTSIDE"
+            fun ends(worn: List<SensorSample>, halfTurn: Boolean): List<Long> {
+                val handwardX = ForearmAxis.handwardX(side, halfTurn)
+                val upY = ForearmAxis.displayUpY(wearing, handwardX)
+                assertEquals(if (halfTurn) -1 else 1, upY)
+                val detector = ProfiledMotionRepDetector(profile, handwardX, displayUpY = upY)
+                detector.beginCounting()
+                val live = worn.mapNotNull { detector.add(it)?.endTimestampNs }
+                val document = SensorCaptureDocument(2, 50.0, worn.map(::SensorCaptureRecord))
+                assertEquals(live, PhoneRepAnalyzer.analyze(document, profile, live.size, handwardX, displayUpY = upY).events.map { it.endTimestampNs })
+                return live
+            }
+            val turned = samples.map { it.copy(accelerationX = -it.accelerationX, accelerationY = -it.accelerationY,
+                gyroscopeX = -it.gyroscopeX, gyroscopeY = -it.gyroscopeY) }
+            assertEquals(5, ends(samples, false).size)
+            assertEquals(ends(samples, false), ends(turned, true))
+        }
+        assertEquals(1, ForearmAxis.displayUpY(null, ForearmAxis.DEFAULT_HANDWARD_X))
+    }
+
+    @Test
     fun extensionFinishOnlyClosesACompletedReturnOnce() {
         val profile = ExerciseTrackingProfiles.resolve("dumbbell_triceps_extension")
         val detector = ProfiledMotionRepDetector(profile)

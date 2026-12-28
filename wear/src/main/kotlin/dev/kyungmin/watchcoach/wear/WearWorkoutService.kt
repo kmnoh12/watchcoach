@@ -1061,11 +1061,14 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         if (untilNs >= from) countingExclusions += dev.kyungmin.watchcoach.core.CountingExclusion(from, untilNs)
     }
 
+    private fun newMotionDetector() = ProfiledMotionRepDetector(trackingProfile, forearmHandwardX, cueSeed(),
+        dev.kyungmin.watchcoach.core.ForearmAxis.displayUpY(patterns.patternWearing, forearmHandwardX))
+
     // Recreate only the unfinished detector windows; keep reps, frozen profiles and receipts.
     private fun resetCountingWindow() {
         setEndGate.reset(); postTargetGuard.reset()
         forearmRotationDetector = forearmRotationDetector?.let { ForearmRotationRepDetector(trackingProfile).also { it.beginCounting() } }
-        profiledMotionDetector = profiledMotionDetector?.let { ProfiledMotionRepDetector(trackingProfile, forearmHandwardX, cueSeed()).also { it.beginCounting() } }
+        profiledMotionDetector = profiledMotionDetector?.let { newMotionDetector().also { it.beginCounting() } }
         patterns.resetDetectorsForCountingWindow(exerciseId)
         startPoseGate?.reset()
         preparationPrimeSamples.clear()
@@ -1833,7 +1836,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             trackingProfile.mode != TrackingMode.MANUAL_REQUIRED &&
             trackingProfile.signal != TrackingSignal.FOREARM_ROTATION
         ) {
-            ProfiledMotionRepDetector(trackingProfile, forearmHandwardX, cueSeed())
+            newMotionDetector()
         } else {
             null
         }
