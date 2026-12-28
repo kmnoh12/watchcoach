@@ -29,6 +29,25 @@ class CardioStoreTest {
         assertEquals(130, done.average)
     }
 
+    @Test fun paceSurvivesPauseAndIsSentOnlyToPhonesThatCanReadIt() {
+        val settings = CardioSettings(CardioMachine.TREADMILL)
+        val running = CardioSession(settings, 70.0, 100, 1_000, id, pace = CardioPace())
+        val faster = running.accruePace(31_000).copy(paceValue = 100)
+        val paused = faster.pause(61_000)
+        val restored = CardioSession.decode(paused.encode())
+        assertEquals(paused, restored)
+        assertEquals(70.0, restored.record(100_000).averagePace, 0.001)
+
+        val store = CardioStore(context)
+        val result = CardioMeasurement("session", "set", id, restored.record(100_000), measuredMs = 42_000)
+        store.onPhoneHeartbeat(WearSync.heartbeat("phone", cardioMeasured = true))
+        val oldPhone = CardioMeasurement.decode(store.outgoingPayload(result.encode()))
+        assertEquals(42_000L, oldPhone.measuredMs)
+        assertNull(oldPhone.record.pace)
+        store.onPhoneHeartbeat(WearSync.heartbeat("phone", cardioMeasured = true, cardioPace = true))
+        assertEquals(result, CardioMeasurement.decode(store.outgoingPayload(result.encode())))
+    }
+
     @Test fun aMeasurementWaitsForItsOwnAck() {
         val store = CardioStore(context)
         val sent = CardioMeasurement("session", "set", id, CardioRecord(id, 100, 60000, CardioSettings(CardioMachine.BIKE), null, 9, 120))

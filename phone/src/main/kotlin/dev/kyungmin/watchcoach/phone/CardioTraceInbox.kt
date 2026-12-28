@@ -21,6 +21,7 @@ internal object CardioTraceInbox {
 
     /** Blocks on the data layer: call off the main thread. */
     fun receive(context: Context, item: DataItem) {
+        if (BuildConfig.STORE_BUILD) return
         val id = item.uri.lastPathSegment?.takeIf { it.matches(Regex("[0-9a-f-]{36}")) } ?: return
         val asset = DataMapItem.fromDataItem(item).dataMap.getAsset("trace") ?: return
         val client = Wearable.getDataClient(context)
@@ -58,6 +59,7 @@ internal object CardioTraceInbox {
 
     /** Adds every trace with its interval estimate, made now with the current engine. Returns how many. */
     fun export(context: Context, zip: ZipOutputStream, attempts: Set<String>? = null): Int {
+        if (BuildConfig.STORE_BUILD) return 0
         val files = folder(context).listFiles()?.filter { it.name.endsWith(".csv.gz") && (attempts == null || it.name.removeSuffix(".csv.gz") in attempts) }?.sortedBy { it.lastModified() }.orEmpty()
         files.forEach { file ->
             val id = file.name.removeSuffix(".csv.gz")

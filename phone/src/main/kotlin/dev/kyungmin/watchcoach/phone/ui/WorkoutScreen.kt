@@ -299,6 +299,17 @@ fun ActiveWorkoutScreen(
     // Per page, how far below the top of the set table's page its volume bar ends.
     val volumeEnds = remember { mutableStateMapOf<Int, Int>() }
 
+    val viewerCardio = current?.cardio?.let { settings ->
+        if (model.isPreview || model.holdElapsedMs == null || !settings.livePace) settings else {
+            val value = dev.kyungmin.watchcoach.phone.LiveCardioPaceState.value(current.attemptId, settings)
+            when {
+                value == null -> settings
+                settings.treadmill -> settings.copy(speedTenths = value)
+                else -> settings.copy(level = value)
+            }
+        }
+    }
+
     // Name, muscles, info button and the live watch panel drawn over the shared viewer.
     val viewerOverlay: @Composable BoxScope.(collapse: () -> Float) -> Unit = { collapse ->
         current?.let { exercise ->
@@ -313,9 +324,19 @@ fun ActiveWorkoutScreen(
                 showLive = { short, large -> if (exercise.cardio != null) cardioRunning || cardioDone != null else !model.isPreview && !(editing != null && (large || short)) && !(short && large) },
                 onInfo = { if (closeEditor()) actions.onExerciseInfo(activeIndex) },
             ) {
-                if (exercise.cardio != null) CardioClock({
-                    cardioDone?.times(1000L) ?: ((model.holdElapsedMs ?: 0L) + if (model.paused) 0L else (now - model.holdReadAtMs).coerceAtLeast(0L))
-                }, Modifier.testTag("cardioClock")) else LivePanel(
+                if (exercise.cardio != null) {
+                    Column(horizontalAlignment = Alignment.End) {
+                        CardioClock({
+                            cardioDone?.times(1000L) ?: ((model.holdElapsedMs ?: 0L) + if (model.paused) 0L else (now - model.holdReadAtMs).coerceAtLeast(0L))
+                        }, Modifier.testTag("cardioClock"))
+                        if (cardioRunning && viewerCardio?.livePace == true) {
+                            val pace = if (viewerCardio.treadmill) stringResource(R.string.cardio_speed_value, viewerCardio.primary)
+                                else stringResource(R.string.cardio_live_level, viewerCardio.primary)
+                            Text(pace, Modifier.testTag("cardioPace"), color = KColors.OnViewerAccent,
+                                fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                        }
+                    }
+                } else LivePanel(
                     liveTitle, liveTelemetry,
                     otherSide = exercise.sets.getOrNull(exercise.currentSetIndex)
                         ?.takeIf { it.otherSideWorking && !model.isPreview }
@@ -355,7 +376,7 @@ fun ActiveWorkoutScreen(
                     if (view is Exercise3DView) {
                         view.contentDescription = view.context.getString(R.string.cd_exercise_3d, exercise.name)
                         view.showExercise(exercise.id, exercise.viewerLoadKg)
-                        exercise.cardio?.let(view::setCardio)
+                        viewerCardio?.let(view::setCardio)
                         view.setStairs(stairs)
                         // on live stairs he comes to a stand by himself: no steps arrive in a pause
                         view.setPaused(model.paused && !model.isPreview && stairs == null)
@@ -371,7 +392,7 @@ fun ActiveWorkoutScreen(
                     update = { view ->
                         if (view is Exercise3DView) {
                             view.showExercise(exercise.id, exercise.viewerLoadKg)
-                            exercise.cardio?.let(view::setCardio)
+                            viewerCardio?.let(view::setCardio)
                             view.setStairs(stairs)
                             // on live stairs he comes to a stand by himself: no steps arrive in a pause
                             view.setPaused(model.paused && !model.isPreview && stairs == null)

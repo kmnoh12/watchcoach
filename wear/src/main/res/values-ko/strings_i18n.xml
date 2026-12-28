@@ -7,10 +7,10 @@
     <string name="cardio_floors">↑ %1$s층 · ↓ %2$s층</string>
     <string name="cardio_grade">경사</string>
     <string name="cardio_intensity">강도</string>
-    <string name="cardio_level">속도 단계</string>
+    <string name="cardio_level">단계</string>
     <string name="cardio_speed">속도</string>
     <string name="cardio_steps">%1$s걸음</string>
-    <string name="cardio_watts">평균 W</string>
+    <string name="cardio_watts">출력</string>
     <string name="watch_apply">적용</string>
     <string name="watch_auto_count">자동 측정</string>
     <string name="watch_calib_check_phone">폰에서 결과를 확인합니다</string>

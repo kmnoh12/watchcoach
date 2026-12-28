@@ -7,6 +7,9 @@ import android.hardware.SensorEvent
 import android.hardware.SensorManager
 import android.os.PowerManager
 import android.os.SystemClock
+import dev.kyungmin.watchcoach.core.CardioIntervals
+import dev.kyungmin.watchcoach.core.CardioPace
+import dev.kyungmin.watchcoach.core.LiveCardioPace
 import dev.kyungmin.watchcoach.core.CardioMachine
 import dev.kyungmin.watchcoach.core.CardioMeasurement
 import dev.kyungmin.watchcoach.core.CardioSettings
@@ -14,7 +17,7 @@ import dev.kyungmin.watchcoach.core.ClimbMeter
 import dev.kyungmin.watchcoach.core.LiveStairs
 import dev.kyungmin.watchcoach.core.StairPath
 
-/** Step and development trace inputs for the current timed exercise. Heart rate stays with the workout owner. */
+/** Live cardio sensors and development trace inputs for the current timed exercise. Heart rate stays with the workout owner. */
 internal class CardioSensors(private val owner: WearWorkoutService, private val sensors: SensorManager) {
     private val store = CardioStore(owner)
     private val registered = mutableListOf<Sensor>()
@@ -25,20 +28,33 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
     private var checkpointAt = 0L
     private var climb = ClimbMeter()
     private var path = StairPath()
+    private var pace: CardioIntervals.Live? = null
+    private var paceSentAt = -1L
     private var sentStairs = 0
     private var stairsSentAt = 0L
 
     fun restore(encoded: String) {
-        session = CardioSession.decode(encoded).copy(runningSince = null)
+        session = CardioSession.decode(encoded).copy(runningSince = null, paceSince = null)
     }
 
-    fun saved(): String? = session?.encode()
+    fun saved(): String? = session?.let {
+        if (it.pace != null) it.pause(SystemClock.elapsedRealtime()).encode() else it.encode()
+    }
     fun live() = session?.record(SystemClock.elapsedRealtime())
 
     fun update(settings: CardioSettings) {
-        val current = session?.takeIf { it.settings.machine == settings.machine }
-        if (current != null && current.settings != settings) trace?.settings(current.elapsed(SystemClock.elapsedRealtime()), settings)
-        session = current?.copy(settings = settings)
+        val current = session?.takeIf { it.settings.machine == settings.machine } ?: return
+        if (current.settings == settings) return
+        val now = SystemClock.elapsedRealtime()
+        trace?.settings(current.elapsed(now), settings)
+        val changedPace = settings.paceValue != current.settings.paceValue
+        session = current.accruePace(now).copy(settings = settings,
+            paceValue = if (changedPace) settings.paceValue else current.paceValue,
+            paceCadence = if (changedPace) null else current.paceCadence)
+        if (changedPace && settings.livePace) {
+            pace = CardioIntervals.Live(settings)
+            sendPace(now)
+        }
     }
 
     fun syncElapsed(elapsedMs: Long) {
@@ -59,11 +75,18 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
         if (runCatching { java.util.UUID.fromString(attemptId).toString() }.getOrNull() != attemptId) return
         val now = SystemClock.elapsedRealtime()
         val weight = WatchHomeStore(owner).overview()?.optDouble("weightKg")?.takeIf { it in 1.0..300.0 } ?: 70.0
+        val prior = session?.takeIf { it.id == attemptId }
+        if (prior == null) {
+            pace = null
+            paceSentAt = -1L
+        } else {
+            update(settings)
+        }
         session = (session?.takeIf { it.id == attemptId } ?: CardioSession(settings, weight, (System.currentTimeMillis() - elapsedMs).coerceAtLeast(1),
-            null, attemptId, elapsedMs = elapsedMs, measuredMs = 0L)).copy(settings = settings, elapsedMs = elapsedMs, runningSince = now)
+            null, attemptId, elapsedMs = elapsedMs, measuredMs = 0L)).copy(settings = settings, elapsedMs = elapsedMs, runningSince = now, paceSince = now)
         checkpointAt = now
-        fun register(sensor: Sensor?, period: Int): Boolean {
-            if (sensor == null || !sensors.registerListener(owner, sensor, period)) return false
+        fun register(sensor: Sensor?, period: Int, latency: Int = 0): Boolean {
+            if (sensor == null || !sensors.registerListener(owner, sensor, period, latency)) return false
             registered.add(sensor)
             return true
         }
@@ -84,9 +107,16 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
             if (session?.steps != null) session = session?.let { it.copy(stairs = it.stairs ?: LiveStairs(it.id)) }
             sendStairs()
         }
+        if (settings.livePace && register(preferred(Sensor.TYPE_ACCELEROMETER), 40_000, 1_000_000)) {
+            val current = requireNotNull(session)
+            pace = pace ?: CardioIntervals.Live(settings, current.paceValue)
+            session = current.copy(pace = current.pace ?: CardioPace())
+            sendPace(now)
+        }
         if (!BuildConfig.STORE_BUILD) {
             trace = CardioTrace(owner, attemptId).also { it.settings(elapsedMs, settings) }
-            register(sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER), 40_000)
+            if (registered.none { it.type == Sensor.TYPE_ACCELEROMETER })
+                register(sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER), 40_000)
             register(sensors.getDefaultSensor(Sensor.TYPE_GYROSCOPE), 40_000)
         }
         if (registered.any { !it.isWakeUpSensor }) {
@@ -95,6 +125,27 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
                     acquire(6 * 60 * 60 * 1000L)
                 }
         }
+    }
+
+    private fun sendPace(now: Long) {
+        val current = session?.takeIf { it.pace != null } ?: return
+        paceSentAt = now
+        if (!store.supportsPace()) return
+        owner.sendPace(LiveCardioPace(current.id, current.settings.machine, current.settings.paceValue,
+            current.paceValue, System.currentTimeMillis()))
+    }
+
+    private fun motion(current: CardioSession, at: Long, values: FloatArray) {
+        trace?.motion(current.elapsed(at), values)
+        val live = pace ?: return
+        if (current.pace == null) return
+        val now = SystemClock.elapsedRealtime()
+        if (live.sample(at, values[0], values[1], values[2])) {
+            session = current.accruePace(now).copy(paceValue = live.value, paceCadence = live.cadence)
+            if (current.paceValue != live.value) sendPace(now)
+        }
+        // An unchanged reading recovers from a lost live message or a late heartbeat without a new timer.
+        if (paceSentAt < 0 || now - paceSentAt >= PACE_REFRESH_MS) sendPace(now)
     }
 
     /** The steps so far, whole: also sent when the phone asks where the workout is. */
@@ -121,6 +172,7 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
         trace?.close()
         trace = null
         counterBase = null
+        pace?.gap()
         wakeLock?.takeIf { it.isHeld }?.release()
         wakeLock = null
         session = session?.pause(SystemClock.elapsedRealtime())
@@ -135,6 +187,7 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
             store.queue(CardioMeasurement(sessionId, setId, attemptId, record, measuredMs = paused.measuredMs.coerceIn(0, record.elapsedMs)))
         }
         session = null
+        pace = null
     }
 
     fun heart(timestampNs: Long, bpm: Int) {
@@ -160,7 +213,7 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
             return
         }
         when (event.sensor.type) {
-            Sensor.TYPE_ACCELEROMETER -> trace?.motion(current.elapsed(at), event.values)
+            Sensor.TYPE_ACCELEROMETER -> motion(current, at, event.values)
             Sensor.TYPE_GYROSCOPE -> trace?.rotation(current.elapsed(at), event.values)
             Sensor.TYPE_PRESSURE -> event.values.firstOrNull()?.let {
                 trace?.pressure(current.elapsed(at), it)
@@ -190,5 +243,8 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
         }
     }
 
-    private companion object { const val STAIRS_EVERY_MS = 1_000L }
+    private companion object {
+        const val STAIRS_EVERY_MS = 1_000L
+        const val PACE_REFRESH_MS = 15_000L
+    }
 }

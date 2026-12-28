@@ -1429,7 +1429,7 @@ internal class ResultCameraView(context: Context, private val owner: LifecycleOw
         }
 
         private fun photoLines(data: ResultPresentation): List<String> =
-            data.cardio?.settings?.metrics(context)?.map { (label, value) -> "$label $value" }
+            data.cardio?.metrics(context)?.map { (label, value) -> "$label $value" }
                 ?.ifEmpty { listOf(data.title) }
                 ?: data.exercises.map {
                     if (it.cardio != null) "${it.name} · ${cardioTime(it.cardio.elapsedMs)}"

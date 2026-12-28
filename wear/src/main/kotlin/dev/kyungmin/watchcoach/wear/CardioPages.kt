@@ -11,9 +11,9 @@ internal fun Context.labels(settings: CardioSettings): Pair<String, String?> {
         else -> R.string.cardio_level
     })
     val second = settings.secondary?.let {
-        getString(if (settings.treadmill) R.string.cardio_grade else R.string.cardio_watts) + " " + it
+        if (settings.treadmill) "${getString(R.string.cardio_grade)} $it%" else "${getString(R.string.cardio_watts)} $it W"
     }
-    return "$first ${settings.primary}" to second
+    return (if (settings.treadmill) "$first ${settings.primary} km/h" else "$first ${settings.primary}") to second
 }
 
 /** What the watch measured so far; the heart rate has its own place on the face. */

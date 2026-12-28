@@ -2637,6 +2637,9 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     internal fun sendStairs(stairs: dev.kyungmin.watchcoach.core.LiveStairs) =
         sendToPhone(dev.kyungmin.watchcoach.core.LiveStairs.PATH, stairs.encode())
 
+    internal fun sendPace(pace: dev.kyungmin.watchcoach.core.LiveCardioPace) =
+        sendToPhone(dev.kyungmin.watchcoach.core.LiveCardioPace.PATH, pace.encode())
+
     private fun outboundPriority(path: String, coalescible: Boolean, repAnnouncement: Boolean = false): Int =
         outbound.outboundPriority(path, coalescible, repAnnouncement)
 

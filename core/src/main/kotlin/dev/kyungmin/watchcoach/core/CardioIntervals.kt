@@ -69,8 +69,8 @@ object CardioIntervals {
     private class Stretch(val from: Int, val to: Int, val gait: Gait, val raw: Double?, val kmh: Double?)
 
     /** The first steady stretch after the start. A rate that still climbs belongs to a belt still speeding up. */
-    private fun anchor(seconds: List<Second>, gaits: List<Gait>, kmh: Double): Anchor? {
-        for (from in SETTLE_SECONDS..seconds.size - ANCHOR_SECONDS) {
+    private fun anchor(seconds: List<Second>, gaits: List<Gait>, kmh: Double, settleSeconds: Int = SETTLE_SECONDS): Anchor? {
+        for (from in settleSeconds..seconds.size - ANCHOR_SECONDS) {
             val to = from + ANCHOR_SECONDS
             val gait = gaits[from]
             val rates = seconds.subList(from, to).map { it.cadence }
@@ -119,6 +119,107 @@ object CardioIntervals {
             Segment(start - origin, end - origin, it.gait, if (it.gait == Gait.STILL) 0 else cadence(it.from, it.to),
                 seconds.subList(it.from, it.to).map { second -> second.intensity }.average(), it.kmh,
                 if (bpm.isEmpty()) null else bpm.average().toInt(), it.raw)
+        }
+    }
+
+    /**
+     * The watch's causal counterpart to the trace analysis. Only completed windows can change the displayed pace.
+     * A manual edit starts another calibration. A pause or a sensor gap discards the overlapping windows.
+     */
+    class Live(settings: CardioSettings, private val initialValue: Int = settings.paceValue) {
+        private class Sample(val at: Long, val x: Float, val y: Float, val z: Float)
+        private val treadmill = settings.treadmill
+        private val samples = ArrayDeque<Sample>()
+        private val seconds = ArrayDeque<Second>()
+        private val windowMs = if (treadmill) 10_000L else 30_000L
+        private val hopMs = if (treadmill) 1_000L else 5_000L
+        private var readAt = -1L
+        private var anchor: Anchor? = null
+        private var stairAnchor: Int? = null
+        private var lastRate: Int? = null
+        private var pending: Int? = null
+        private var pendingCount = 0
+        var value: Int = initialValue
+            private set
+        var cadence: Int? = null
+            private set
+
+        fun gap() {
+            samples.clear()
+            seconds.clear()
+            readAt = -1L
+            lastRate = null
+            pending = null
+            pendingCount = 0
+        }
+
+        /** True when the reading used by the card or the result changes. */
+        fun sample(at: Long, x: Float, y: Float, z: Float): Boolean {
+            if (samples.lastOrNull()?.at?.let { at <= it } == true || !x.isFinite() || !y.isFinite() || !z.isFinite()) return false
+            if (samples.lastOrNull()?.at?.let { at - it > 1_000L } == true) gap()
+            samples.addLast(Sample(at, x, y, z))
+            while (samples.size > 1 && at - samples[1].at >= windowMs) samples.removeFirst()
+            if (at - samples.first().at < windowMs - STEP_MS || (readAt >= 0 && at - readAt < hopMs)) return false
+            readAt = at
+            val grid = resample(Trace(LongArray(samples.size) { samples[it].at },
+                listOf(DoubleArray(samples.size) { samples[it].x.toDouble() },
+                    DoubleArray(samples.size) { samples[it].y.toDouble() },
+                    DoubleArray(samples.size) { samples[it].z.toDouble() }), emptyList()))
+            if (grid.first().size < windowMs / STEP_MS) return false
+            val before = value
+            val beforeCadence = cadence
+            if (treadmill) {
+                val measured = measure(grid, grid.first().size - WINDOW)
+                val gait = if (measured.intensity >= RUN_INTENSITY && measured.cadence >= RUN_CADENCE) Gait.RUN else measured.gait
+                seconds.addLast(Second(gait, measured.cadence, measured.intensity, measured.clear))
+                if (seconds.size > ANCHOR_SECONDS) seconds.removeFirst()
+                val reference = anchor
+                if (reference == null) {
+                    if (seconds.size == ANCHOR_SECONDS) {
+                        val calibration = seconds.toList()
+                        anchor = anchor(calibration, calibration.map { it.gait }, initialValue / 10.0, settleSeconds = 0)
+                    }
+                } else {
+                    val recent = seconds.takeLast(5).filter { it.clear && it.gait == gait }
+                    if (measured.clear && recent.size >= 4) {
+                        val rate = median(recent.map { it.cadence })
+                        val raw = speed(rate, gait, reference, strength(recent, 0, recent.size))
+                        val next = when {
+                            abs(raw - reference.kmh) <= SAME_KMH -> initialValue
+                            abs(raw - value / 10.0) < 0.60 -> value
+                            else -> (Math.round(raw * 2).toInt() * 5).coerceIn(5, 200)
+                        }
+                        // Small changes need longer confirmation than a clear shift in pace.
+                        accept(next, required = if (abs(next - value) <= 5) 8 else 4)
+                    } else {
+                        pending = null
+                        pendingCount = 0
+                    }
+                }
+            } else {
+                val from = grid.first().size - 3 * WINDOW
+                val reading = stairReading(grid, from, List(3) { measure(grid, from + it * WINDOW).cadence })
+                val rate = reading.rate
+                val previous = lastRate
+                if (rate != null && previous != null && abs(rate - previous) <= 5) {
+                    val stable = (rate + previous + 1) / 2
+                    val reference = stairAnchor ?: stable.also { stairAnchor = it }
+                    if (cadence?.let { abs(stable - it) > 4 } != false) {
+                        cadence = stable
+                        value = Math.round(initialValue * stable.toDouble() / reference).toInt().coerceIn(1, 20)
+                    }
+                }
+                lastRate = rate
+            }
+            return before != value || beforeCadence != cadence
+        }
+
+        private fun accept(next: Int, required: Int) {
+            if (pending == next) pendingCount++ else {
+                pending = next
+                pendingCount = 1
+            }
+            if (pendingCount >= required) value = next
         }
     }
 

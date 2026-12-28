@@ -4,6 +4,25 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class CardioTest {
+    @Test fun paceIntegratesTheTwoDisplayedSpeedsAndPreservesTheLegacyPacket() {
+        val settings = CardioSettings(CardioMachine.TREADMILL, speedTenths = 40)
+        val elapsed = 600_000L
+        val pace = CardioPace().add(elapsed / 2, settings, 40, null).add(elapsed / 2, settings, 100, null)
+        val id = java.util.UUID.randomUUID().toString()
+        val record = CardioRecord(id, 1, elapsed, settings, null, pace.calories(elapsed, settings, 70.0, null), null, pace = pace)
+        assertEquals(70.0, record.averagePace, 0.0001)
+        assertEquals(7.0 / 6, requireNotNull(record.distanceKm), 0.0001)
+        val expected = settings.calories(elapsed / 2, 70.0, null, null) +
+            settings.copy(speedTenths = 100).calories(elapsed / 2, 70.0, null, null)
+        assertEquals(expected.toDouble(), record.kcal.toDouble(), 1.0)
+        val packet = CardioMeasurement("session", "set", id, record, measuredMs = elapsed / 2)
+        assertEquals(packet, CardioMeasurement.decode(packet.encode()))
+        assertEquals(packet.copy(record = record.copy(pace = null)), CardioMeasurement.decode(packet.encode(includePace = false)))
+        assertEquals(packet.copy(record = record.copy(pace = null), measuredMs = null), CardioMeasurement.decode(packet.encodeV1()))
+        assertEquals(true, WearSync.supportsCardioPace(WearSync.heartbeat("phone", cardioMeasured = true, cardioPace = true)))
+        assertEquals(false, WearSync.supportsCardioPace(WearSync.heartbeat("phone", cardioMeasured = true)))
+    }
+
     private fun pressure(altitude: Double) = (1013.25 * Math.pow(1 - altitude / 44_330.0, 5.255)).toFloat()
 
     /** Feeds height over time in [legs] of (seconds, metres per second); returns metres up and down. */

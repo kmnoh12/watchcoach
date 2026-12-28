@@ -10,7 +10,7 @@
     <string name="cardio_level">Stufe</string>
     <string name="cardio_speed">Tempo</string>
     <string name="cardio_steps">%1$s Schritte</string>
-    <string name="cardio_watts">Ø W</string>
+    <string name="cardio_watts">Leistung</string>
     <string name="watch_apply">OK</string>
     <string name="watch_auto_count">Automatisch</string>
     <string name="watch_calib_check_phone">Ergebnis am Handy</string>

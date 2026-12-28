@@ -2707,7 +2707,7 @@ class MainActivity : ComponentActivity() {
                 val record = candidate.cardioRecord?.let { saved ->
                     saved.copy(
                         settings = settings,
-                        kcal = settings.calories(
+                        kcal = saved.pace?.calories(saved.elapsedMs, settings, weight, saved.averageBpm) ?: settings.calories(
                             saved.elapsedMs,
                             weight,
                             saved.steps,

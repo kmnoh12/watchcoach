@@ -7,10 +7,10 @@
     <string name="cardio_floors">↑ %1$s層 · ↓ %2$s層</string>
     <string name="cardio_grade">坡度</string>
     <string name="cardio_intensity">強度</string>
-    <string name="cardio_level">速度檔位</string>
+    <string name="cardio_level">檔位</string>
     <string name="cardio_speed">速度</string>
     <string name="cardio_steps">%1$s步</string>
-    <string name="cardio_watts">平均 W</string>
+    <string name="cardio_watts">功率</string>
     <string name="watch_apply">套用</string>
     <string name="watch_auto_count">自動計數</string>
     <string name="watch_calib_check_phone">請在手機上查看結果</string>

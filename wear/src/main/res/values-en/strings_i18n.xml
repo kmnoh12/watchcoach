@@ -10,7 +10,7 @@
     <string name="cardio_level">Level</string>
     <string name="cardio_speed">Speed</string>
     <string name="cardio_steps">%1$s steps</string>
-    <string name="cardio_watts">Avg W</string>
+    <string name="cardio_watts">Power</string>
     <string name="watch_apply">Apply</string>
     <string name="watch_auto_count">Auto count</string>
     <string name="watch_calib_check_phone">See the result on your phone</string>

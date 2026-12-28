@@ -812,6 +812,7 @@ class PhoneWearListenerService : WearableListenerService() {
                 }
             }
             dev.kyungmin.watchcoach.core.LiveStairs.PATH -> LiveStairsState.receive(payload)
+            dev.kyungmin.watchcoach.core.LiveCardioPace.PATH -> LiveCardioPaceState.receive(payload)
             WearSync.PATH_HEART_RATE_SAMPLE -> {
                 runCatching { WorkoutVitalsStore(this).receive(payload, System.currentTimeMillis()) }
                     .onFailure { Log.w(TAG, "fresh heart sample rejected") }

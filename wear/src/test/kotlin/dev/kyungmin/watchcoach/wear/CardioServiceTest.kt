@@ -70,6 +70,45 @@ class CardioServiceTest {
         assertTrue(queued().isEmpty())
     }
 
+    @Test fun treadmillUsesTheAccelerometerInBothBuildsAndRebasesAManualEdit() {
+        val app = RuntimeEnvironment.getApplication()
+        val manager = app.getSystemService(SensorManager::class.java)
+        val accelerometer = ShadowSensor.newInstance(Sensor.TYPE_ACCELEROMETER)
+        Shadows.shadowOf(manager).addSensor(accelerometer)
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofSeconds(120))
+        val settings = CardioSettings(CardioMachine.INCLINE, speedTenths = 48)
+        send("START") { putExtra("cardioSettings", settings.encode()) }
+
+        val sensorEvent = SensorEvent::class.java.getDeclaredConstructor(Int::class.javaPrimitiveType)
+            .apply { isAccessible = true }.newInstance(3)
+        sensorEvent.sensor = accelerometer
+        var phase = 0.0
+        repeat(3_001) { sample ->
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMillis(40))
+            phase += 2 * kotlin.math.PI * (if (sample < 1_500) 110 else 130) / 120 * 0.04
+            sensorEvent.timestamp = SystemClock.elapsedRealtimeNanos()
+            sensorEvent.values[0] = (4 * kotlin.math.sin(phase)).toFloat()
+            sensorEvent.values[1] = (2 * kotlin.math.cos(phase)).toFloat()
+            sensorEvent.values[2] = 9.8f
+            controller.get().onSensorChanged(sensorEvent)
+        }
+        val field = WearWorkoutService::class.java.getDeclaredMethod("getCardio").apply { isAccessible = true }
+        val sensors = field.invoke(controller.get()) as CardioSensors
+        val beforeEdit = CardioSession.decode(requireNotNull(sensors.saved()))
+        assertEquals(65, beforeEdit.paceValue)
+        send("SYNC") {
+            putExtra("cardioSettings", settings.copy(speedTenths = 55).encode())
+            putExtra("syncPhase", "WORKING")
+            putExtra("commandRevision", 2L)
+        }
+        val afterEdit = CardioSession.decode(requireNotNull(sensors.saved()))
+        assertEquals(55, afterEdit.paceValue)
+        assertEquals(beforeEdit.pace, afterEdit.pace)
+        assertEquals(!BuildConfig.STORE_BUILD, java.io.File(app.filesDir, "cardio-trace/$attempt.csv").isFile)
+        send("COMPLETE") { putExtra("doneAttempts", arrayOf(attempt)) }
+        assertNotNull(queued().single().record.pace)
+    }
+
     @Test fun stairsAndBikesAreRecordedWithTheirMachineValuesToo() {
         val app = RuntimeEnvironment.getApplication()
         val manager = app.getSystemService(SensorManager::class.java)
@@ -267,6 +306,10 @@ class CardioServiceTest {
                 WearOutboundDispatcher.PRIORITY_LIVE,
                 dispatcher.outboundPriority(LiveStairs.PATH, coalescible = true),
             )
+            assertEquals(
+                WearOutboundDispatcher.PRIORITY_LIVE,
+                dispatcher.outboundPriority(LiveCardioPace.PATH, coalescible = true),
+            )
             // Block the single worker thread so queued messages pile up as on a weak link.
             executor.execute { started.countDown(); gate.await(5, java.util.concurrent.TimeUnit.SECONDS) }
             assertTrue(started.await(5, java.util.concurrent.TimeUnit.SECONDS))
@@ -275,9 +318,9 @@ class CardioServiceTest {
             repeat(WearOutboundDispatcher.MAX_OUTBOUND_QUEUE + 5) { i ->
                 val p = dispatcher.outboundPriority(LiveStairs.PATH, coalescible = true)
                 dispatcher.enqueueOutbound(LiveStairs.PATH, p, coalescible = true) { ran += "stairs-$i" }
+                dispatcher.enqueueOutbound(LiveCardioPace.PATH, p, coalescible = true) { ran += "pace-$i" }
             }
-            // All live stairs messages coalesce into a single latest entry.
-            assertEquals(1, queue.size)
+            assertEquals(2, queue.size)
             val controlAccepted = dispatcher.enqueueOutbound(
                 WearSync.PATH_WORKOUT_CONTROL,
                 dispatcher.outboundPriority(WearSync.PATH_WORKOUT_CONTROL, coalescible = false),
@@ -287,8 +330,9 @@ class CardioServiceTest {
             gate.countDown()
             executor.shutdown()
             assertTrue(executor.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS))
-            // Control runs before live stairs, and only the newest stairs message runs.
-            assertEquals(listOf("control", "stairs-${WearOutboundDispatcher.MAX_OUTBOUND_QUEUE + 4}"), ran)
+            val last = WearOutboundDispatcher.MAX_OUTBOUND_QUEUE + 4
+            assertEquals("control", ran.first())
+            assertEquals(setOf("stairs-$last", "pace-$last"), ran.drop(1).toSet())
         } finally {
             gate.countDown()
             executor.shutdownNow()

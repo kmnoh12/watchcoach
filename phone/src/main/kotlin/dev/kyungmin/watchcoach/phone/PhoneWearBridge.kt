@@ -87,6 +87,7 @@ class PhoneWearBridge(
         languageTag = AppLanguage.effectiveTag(context),
         compactSet = true,
         cardioMeasured = true,
+        cardioPace = true,
     )
 
     private val planSender = WatchPlanSender(context)

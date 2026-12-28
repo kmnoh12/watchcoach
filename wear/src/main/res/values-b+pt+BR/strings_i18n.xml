@@ -10,7 +10,7 @@
     <string name="cardio_level">Nível</string>
     <string name="cardio_speed">Velocidade</string>
     <string name="cardio_steps">%1$s passos</string>
-    <string name="cardio_watts">W méd.</string>
+    <string name="cardio_watts">Potência</string>
     <string name="watch_apply">Aplicar</string>
     <string name="watch_auto_count">Contagem auto</string>
     <string name="watch_calib_check_phone">Resultado no celular</string>

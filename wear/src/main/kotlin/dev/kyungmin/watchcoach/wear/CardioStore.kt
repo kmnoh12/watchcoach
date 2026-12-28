@@ -25,6 +25,10 @@ internal data class CardioSession(
     val stairs: LiveStairs? = null,
     /** Time the watch actually had sensors running for this attempt (<= elapsedMs when connected late). */
     val measuredMs: Long = elapsedMs,
+    val pace: CardioPace? = null,
+    val paceValue: Int = settings.paceValue,
+    val paceCadence: Int? = null,
+    val paceSince: Long? = runningSince,
 ) {
     fun elapsed(now: Long) = elapsedMs + (runningSince?.let { (now - it).coerceAtLeast(0) } ?: 0)
     fun measured(now: Long) = measuredMs + (runningSince?.let { (now - it).coerceAtLeast(0) } ?: 0)
@@ -32,12 +36,19 @@ internal data class CardioSession(
     fun record(now: Long): CardioRecord {
         val height = climbedM?.let { ClimbMeter.checked(it, descendedM ?: 0.0, steps) }
         val total = elapsed(now)
+        val paceAtEnd = accruePace(now).pace?.takeIf { it.coveredMs > 0 }
         return CardioRecord(id, startedMs, total, settings, steps,
-            settings.calories(total, weightKg, steps, average, height?.first, height?.second, measuredMs = measured(now)), average,
-            height?.first?.roundToInt(), height?.second?.roundToInt())
+            paceAtEnd?.calories(total, settings, weightKg, average)
+                ?: settings.calories(total, weightKg, steps, average, height?.first, height?.second, measuredMs = measured(now)), average,
+            height?.first?.roundToInt(), height?.second?.roundToInt(), paceAtEnd)
     }
 
-    fun pause(now: Long) = copy(elapsedMs = elapsed(now), measuredMs = measured(now), runningSince = null)
+    fun accruePace(now: Long): CardioSession {
+        val since = paceSince ?: return this
+        return copy(pace = pace?.add((now - since).coerceAtLeast(0L), settings, paceValue, paceCadence), paceSince = maxOf(now, since))
+    }
+
+    fun pause(now: Long) = accruePace(now).copy(elapsedMs = elapsed(now), measuredMs = measured(now), runningSince = null, paceSince = null)
 
     fun sample(step: Boolean, bpm: Int?) = if (runningSince == null) this else copy(
         steps = if (step) (steps ?: 0) + 1 else steps,
@@ -51,7 +62,9 @@ internal data class CardioSession(
     fun encode() = JSONObject().put("record", record(runningSince ?: 0).encode())
         .put("since", runningSince ?: -1).put("kg", weightKg).put("sum", pulseSum)
         .put("count", pulseCount).putOpt("up", climbedM).putOpt("down", descendedM)
-        .put("measured", measuredMs).putOpt("stairs", stairs?.encode()).toString()
+        .put("measured", measuredMs).putOpt("stairs", stairs?.encode())
+        .putOpt("paceState", pace?.encode()).put("paceValue", paceValue).putOpt("paceCadence", paceCadence)
+        .putOpt("paceSince", paceSince).toString()
 
     companion object {
         fun decode(raw: String): CardioSession {
@@ -62,7 +75,11 @@ internal data class CardioSession(
                 json.getLong("sum"), json.getInt("count"), 
                 json.optDouble("up").takeIf { it.isFinite() }, json.optDouble("down").takeIf { it.isFinite() },
                 json.optString("stairs").let(LiveStairs::decode),
-                json.optLong("measured", row.elapsedMs))
+                json.optLong("measured", row.elapsedMs),
+                json.optString("paceState").takeIf { it.isNotEmpty() }?.let(CardioPace::decode),
+                json.optInt("paceValue", row.settings.paceValue),
+                json.optInt("paceCadence").takeIf { it > 0 },
+                json.optLong("paceSince", -1).takeIf { it >= 0 })
         }
     }
 }
@@ -86,15 +103,23 @@ internal class CardioStore(private val context: Context) {
     fun onPhoneHeartbeat(payload: String) = synchronized(lock) {
         val fields = WearSync.parse(payload)
         if (fields.getOrNull(0) != "1" || fields.getOrNull(1) != "phone") return@synchronized
-        val supported = WearSync.supportsCardioMeasured(payload)
-        if (prefs.getBoolean(KEY_PHONE_MEASURED, false) != supported) {
-            prefs.edit().putBoolean(KEY_PHONE_MEASURED, supported).apply()
+        val measured = WearSync.supportsCardioMeasured(payload)
+        val pace = WearSync.supportsCardioPace(payload)
+        if (prefs.getBoolean(KEY_PHONE_MEASURED, false) != measured || supportsPace() != pace) {
+            prefs.edit().putBoolean(KEY_PHONE_MEASURED, measured).putBoolean(KEY_PHONE_PACE, pace).apply()
         }
     }
 
+    fun supportsPace() = prefs.getBoolean(KEY_PHONE_PACE, false)
+
     internal fun outgoingPayload(stored: String): String {
-        if (prefs.getBoolean(KEY_PHONE_MEASURED, false)) return stored
-        return runCatching { CardioMeasurement.decode(stored).encodeV1() }.getOrDefault(stored)
+        val measured = prefs.getBoolean(KEY_PHONE_MEASURED, false)
+        val pace = supportsPace()
+        if (measured && pace) return stored
+        return runCatching {
+            val result = CardioMeasurement.decode(stored)
+            if (measured) result.encode(includePace = pace) else result.encodeV1(includePace = pace)
+        }.getOrDefault(stored)
     }
 
     /** "queue:" rows and "active" were written by the separate cardio screen of older versions; nothing adds new ones. */
@@ -115,7 +140,7 @@ internal class CardioStore(private val context: Context) {
     fun retry() {
         runCatching { finishOldActive() }
             .onFailure { android.util.Log.w("WatchCoachCardio", "old running cardio kept for a later try", it) }
-        CardioTrace.send(context, ::closed)
+        if (!BuildConfig.STORE_BUILD) CardioTrace.send(context, ::closed)
         val messages = prefs.all.filterKeys { it.startsWith("measurement:") }.values.map { raw ->
             CardioMeasurement.PATH to outgoingPayload(raw as String)
         } + oldResults().map { CardioRecord.PATH to it.encode() }
@@ -133,6 +158,7 @@ internal class CardioStore(private val context: Context) {
 
     companion object {
         private val lock = Any()
+        private const val KEY_PHONE_PACE = "phoneSupportsPace"
         private const val KEY_PHONE_MEASURED = "phoneSupportsMeasured"
         @Volatile private var lastAttempt = 0L
     }

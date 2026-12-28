@@ -7,6 +7,39 @@ import kotlin.test.assertTrue
 import kotlin.test.Test
 
 class CardioIntervalsTest {
+    @Test fun liveTreadmillKeepsInputUntilItLearnsThenUsesHalfKmh() {
+        val settings = CardioSettings(CardioMachine.INCLINE, speedTenths = 48, gradeHalves = 30)
+        val live = CardioIntervals.Live(settings)
+        var phase = 0.0
+        for (i in 0..3000) {
+            val at = i * 40L
+            val rate = if (at < 60_000L) 110 else 130
+            phase += 2 * kotlin.math.PI * rate / 120 * 0.04
+            live.sample(at, (4 * kotlin.math.sin(phase)).toFloat(), (2 * kotlin.math.cos(phase)).toFloat(), 9.8f)
+            if (at < 60_000L) assertEquals(48, live.value)
+        }
+        assertEquals(65, live.value)
+        live.gap()
+        assertEquals(65, live.value)
+        val edit = CardioIntervals.Live(settings.copy(speedTenths = 55))
+        assertEquals(55, edit.value)
+        assertEquals(30, settings.gradeHalves)
+    }
+
+    @Test fun liveStairmillKeepsInputUntilCadenceIsSteady() {
+        val live = CardioIntervals.Live(CardioSettings(CardioMachine.STAIRS, level = 6))
+        var phase = 0.0
+        for (i in 0..3000) {
+            val at = i * 40L
+            val rate = if (at < 60_000L) 30 else 45
+            phase += 2 * kotlin.math.PI * rate / 120 * 0.04
+            live.sample(at, (3 * kotlin.math.sin(phase)).toFloat(), (2 * kotlin.math.cos(phase)).toFloat(), 9.8f)
+            if (at < 60_000L) assertEquals(6, live.value)
+        }
+        assertEquals(9, live.value)
+        kotlin.test.assertTrue(requireNotNull(live.cadence) in 42..48)
+    }
+
     /** Made-up wrist signal: (seconds, steps per minute, swing strength). It only checks the arithmetic, not real runs. */
     private fun trace(vararg parts: Triple<Int, Int, Double>): CardioIntervals.Trace {
         val lines = ArrayList<String>()

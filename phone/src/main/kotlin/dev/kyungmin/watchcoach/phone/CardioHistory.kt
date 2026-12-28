@@ -107,7 +107,25 @@ internal fun CardioSettings.metrics(context: Context, withUnits: Boolean = true)
         val grade = if (withUnits) context.getString(R.string.cardio_grade_value, secondary) else secondary.orEmpty()
         add(context.getString(R.string.cardio_grade) to grade)
     }
-    if (machine == CardioMachine.BIKE && watts > 0) add(context.getString(R.string.cardio_watts) to watts.toString())
+    if (machine == CardioMachine.BIKE && watts > 0) add(context.getString(R.string.cardio_watts) to if (withUnits) "$watts W" else watts.toString())
+}
+
+internal fun CardioRecord.metrics(context: Context, withUnits: Boolean = true): List<Pair<String, String>> {
+    val inputs = settings.metrics(context, withUnits)
+    val locale = context.resources.configuration.locales[0]
+    val decimal = NumberFormat.getNumberInstance(locale).apply { maximumFractionDigits = 2 }
+    if (settings.treadmill) {
+        val speed = (decimal.clone() as NumberFormat).apply { minimumFractionDigits = 1 }.format(averagePace / 10)
+        val distance = decimal.format(requireNotNull(distanceKm))
+        return listOf(
+            context.getString(R.string.cardio_avg_speed) to if (withUnits) context.getString(R.string.cardio_speed_value, speed) else speed,
+            context.getString(R.string.cardio_distance) to if (withUnits) "$distance km" else distance,
+        ) + inputs.drop(1)
+    }
+    if (settings.machine == CardioMachine.STAIRS && pace != null) {
+        return listOf(context.getString(R.string.cardio_avg_level) to decimal.format(averagePace))
+    }
+    return inputs
 }
 
 /** Steps, and on real stairs the floors gone up and down. */
@@ -122,7 +140,7 @@ internal fun CardioRecord.stepText(context: Context): String? = listOfNotNull(
 private fun floors(meters: Int) = NumberFormat.getIntegerInstance().format(Math.round(meters / dev.kyungmin.watchcoach.core.FLOOR_METERS))
 
 internal fun CardioRecord.summary(context: Context, withUnits: Boolean = false): String {
-    val fields = settings.metrics(context, withUnits).map { (label, value) -> "$label $value" }
+    val fields = metrics(context, withUnits).map { (label, value) -> "$label $value" }
     val measures = buildList {
         add("${kcal}kcal")
         averageBpm?.let { add("♥ $it") }
