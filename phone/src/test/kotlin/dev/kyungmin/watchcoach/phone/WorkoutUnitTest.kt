@@ -63,6 +63,23 @@ class WorkoutUnitTest {
         try { assertEquals(emptySet<String>(), pounds(again.get())) } finally { again.pause().stop().destroy() }
     }
 
+    @Test fun customExerciseMadeDuringAPoundWorkoutStartsInPounds() {
+        WorkoutUnitStore(app).saveDefaultUnitIsPounds(true)
+        seed()
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            val create = MainActivity::class.java.declaredMethods.single { it.name == "createCustomExercise" }.apply { isAccessible = true }
+            var made: ExerciseDefinition? = null
+            create.invoke(activity, ExerciseKind.RESISTANCE, "내 운동", { it: ExerciseDefinition -> made = it; true }, {})
+            assertTrue(made!!.id, made!!.id in pounds(activity))
+            WorkoutData.catalog.remove(made)
+        } finally {
+            controller.pause().stop().destroy()
+            WorkoutUnitStore(app).saveDefaultUnitIsPounds(false)
+        }
+    }
+
     @Test fun anotherSessionDoesNotInheritThePoundChoice() {
         WorkoutUnitStore(app).save("old-session", setOf("lat_pulldown"))
         seed()

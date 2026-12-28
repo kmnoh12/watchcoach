@@ -2924,6 +2924,15 @@ class MainActivity : ComponentActivity() {
         )
         if (!saveRoutineLibrary(customExercises = customExercises() + custom)) return
         WorkoutData.catalog += custom
+        // The pound list of an open workout was filled before this exercise existed.
+        if (WorkoutUnitStore(this).defaultUnitIsPounds()) {
+            previewWorkout?.poundExercises?.add(custom.id)
+            activeWorkout?.let {
+                it.poundExercises += custom.id
+                runCatching { WorkoutUnitStore(this).save(it.sessionId, it.poundExercises) }
+                    .onFailure { error -> Log.w(EVENT_TAG, "unit choice not saved", error) }
+            }
+        }
         onSelect(custom)
         onReturn()
     }
