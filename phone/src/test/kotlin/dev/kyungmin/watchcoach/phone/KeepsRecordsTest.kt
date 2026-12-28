@@ -4,6 +4,7 @@ import dev.kyungmin.watchcoach.core.*
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -24,6 +25,24 @@ class KeepsRecordsTest {
         pausedSinceMs = 0, totalPausedMs = 0, lastSequence = 0, lastCompletedSetKey = null, captureStates = emptyMap())
 
     private val stores = listOf("finished-workouts", "workout-log", "exercise-history")
+
+    @Test fun anInvalidDateDoesNotBlockOpeningTheAppOrHideTheOtherRecords() {
+        val firstDay = LocalDate.parse("2021-12-29").toEpochDay()
+        val lastDay = LocalDate.parse("2026-12-29").toEpochDay()
+        val good = (firstDay..lastDay).map { day -> WorkoutLog(day, "운동", 45, 12, 1_800.0) }
+        val damaged = WorkoutLog(999_999_999_999, "날짜가 망가진 기록", 45, 12, 1_800.0)
+        val all = good.take(1) + damaged + good.drop(1)
+        assertTrue(app.getSharedPreferences("workout-log", 0).edit()
+            .putString("logs", WorkoutLogCodec.encode(all)).commit())
+
+        val activity = Robolectric.buildActivity(MainActivity::class.java).create()
+        try {
+            assertEquals(good, WorkoutLogStore(app).load())
+        } finally {
+            activity.destroy()
+        }
+    }
+
     @Suppress("UNCHECKED_CAST")
     private fun restore(saved: Map<String, Map<String, *>>) = saved.forEach { (name, values) ->
         app.getSharedPreferences(name, 0).edit().clear().apply { values.forEach { (key, value) -> when (value) {

@@ -1,5 +1,7 @@
 package dev.kyungmin.watchcoach.core
 
+import java.time.LocalDate
+
 /** One finished workout. [volumeKg] counts weighted sets only; it is the known part when [volumeKnown] is false. */
 data class WorkoutLog(
     val epochDay: Long,
@@ -18,12 +20,13 @@ object WorkoutLogCodec {
             (if (it.volumeKnown) it.sessionId?.let { id -> "\t$id" }.orEmpty() else "\t${it.sessionId.orEmpty()}\t$UNKNOWN") }
 
     private const val UNKNOWN = "volume-unknown"
+    private val validEpochDays = LocalDate.MIN.toEpochDay()..LocalDate.MAX.toEpochDay()
 
     fun decode(text: String): List<WorkoutLog> = text.lines().mapNotNull { line ->
         val f = line.split('\t')
         if (f.size !in 5..7) return@mapNotNull null
         WorkoutLog(
-            f[0].toLongOrNull() ?: return@mapNotNull null,
+            f[0].toLongOrNull()?.takeIf { it in validEpochDays } ?: return@mapNotNull null,
             f[1],
             f[2].toIntOrNull() ?: return@mapNotNull null,
             f[3].toIntOrNull() ?: return@mapNotNull null,
