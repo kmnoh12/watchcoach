@@ -36,6 +36,8 @@ internal class AdaptivePressDetector(
      * halves that are both too small, nor counts as rep time in the cadence check.
      */
     private val bridgeRests: Boolean = false,
+    private val recoverSlowReturn: Boolean = false,
+    private val baselineTau: Double = BASE_TAU,
 ) {
     enum class GravityMode { NONE, QUIET_START, PREPARED }
     enum class OpeningDirection { ANY, UP, DOWN }
@@ -43,6 +45,11 @@ internal class AdaptivePressDetector(
     companion object {
         const val ID = "adaptive-press-return-v1"
         private const val BASE_TAU = 0.52
+        private const val SLOW_BASE_TAU = 1.5
+        private const val SLOW_MIN_CYCLE_NS = 3_300_000_000L
+        private const val SLOW_MIN_HALF_NS = 1_150_000_000L
+        private const val SLOW_CONFIRM_NS = 250_000_000L
+        private const val SLOW_OVERLAP_NS = 300_000_000L
         private const val DECAY_TAU = 0.70
         private const val CENTER_TAU = 0.65
         private const val SMOOTHING_TAU = 0.12
@@ -100,6 +107,24 @@ internal class AdaptivePressDetector(
         heldDescent = heldDescent,
         bridgeRests = bridgeRests,
     )
+    // The regular baseline absorbs some of the acceleration of a long press. A slower
+    // baseline retains it, but changing the primary filter also shifts normal-tempo cues.
+    private val slow = if (!recoverSlowReturn) null else AdaptivePressDetector(
+        bench = bench,
+        recoverRapid = false,
+        rejectMidStrokePlacement = rejectMidStrokePlacement,
+        gravityMode = gravityMode,
+        streamGravity = streamGravity,
+        openingDirection = openingDirection,
+        // The regular held-descent test also fires on the weak acceleration of a
+        // moving bar. Let the independent slow path validate its complete return.
+        bridgeRests = bridgeRests,
+        baselineTau = SLOW_BASE_TAU,
+    )
+    private var pendingSlowReturn: ProfiledMotionRepEvent? = null
+    private var lastReturnEnd = -1L
+    private var lastSlowReturnEnd = -1L
+
     // Only a quiet start can establish gravity and gyro bias. A recording opened mid-stroke
     // keeps the original travel estimate rather than treating its first acceleration as gravity.
     private val rest = if (gravityMode != GravityMode.NONE) StartPoseStabilityGate(StartPoseGateConfig(
@@ -569,6 +594,10 @@ internal class AdaptivePressDetector(
     private fun resetSignal() {
         rest?.reset(); restSamples = 0; hasGravity = false; opening = gravityMode == GravityMode.QUIET_START
         resetShapes()
+        slow?.reset()
+        pendingSlowReturn = null
+        lastReturnEnd = -1L
+        lastSlowReturnEnd = -1L
         latestQuick = null
         latestReported = -1L
         latestNormalExtent = 0.0
@@ -625,6 +654,7 @@ internal class AdaptivePressDetector(
 
     fun prime(samples: Iterable<SensorSample>) {
         if (streamGravity) return
+        slow?.prime(samples)
         quick?.prime(samples)
         val s = samples.lastOrNull() ?: return
         if (gravityMode == GravityMode.PREPARED && !usable(s)) return
@@ -750,6 +780,35 @@ internal class AdaptivePressDetector(
     }
 
     private fun detect(s: SensorSample): ProfiledMotionRepEvent? {
+        val regular = detectRegular(s)
+        val secondary = slow ?: return regular
+        val candidate = secondary.observe(s)
+        if (regular != null && (lastSlowReturnEnd < 0 ||
+                regular.turnaroundTimestampNs > lastSlowReturnEnd + SLOW_OVERLAP_NS)) {
+            lastReturnEnd = regular.endTimestampNs
+            pendingSlowReturn = null
+            return regular
+        }
+        if (rackSettled) {
+            pendingSlowReturn = null
+            return null
+        }
+        if (candidate != null && candidate.endTimestampNs - candidate.startTimestampNs >= SLOW_MIN_CYCLE_NS &&
+            candidate.turnaroundTimestampNs - candidate.startTimestampNs >= SLOW_MIN_HALF_NS &&
+            candidate.endTimestampNs - candidate.turnaroundTimestampNs >= SLOW_MIN_HALF_NS &&
+            lastReturnEnd < candidate.startTimestampNs + SLOW_OVERLAP_NS
+        ) pendingSlowReturn = candidate
+
+        val pending = pendingSlowReturn ?: return null
+        // Give the primary filter time to confirm the same return with its original cue.
+        if (s.timestampNs - pending.endTimestampNs < SLOW_CONFIRM_NS) return null
+        pendingSlowReturn = null
+        lastSlowReturnEnd = pending.endTimestampNs
+        lastReturnEnd = pending.endTimestampNs
+        return pending
+    }
+
+    private fun detectRegular(s: SensorSample): ProfiledMotionRepEvent? {
         val previousQuick = latestQuick
         val rapid = quick?.add(s)
         if (rapid != null) latestQuick = rapid
@@ -829,7 +888,7 @@ internal class AdaptivePressDetector(
         tLast = t
         fun alpha(tau: Double) = 1 - exp(-dt / tau)
         var hi2 = 0.0
-        val b = alpha(BASE_TAU)
+        val b = alpha(baselineTau)
         val f = alpha(0.13)
         val decay = exp(-dt / DECAY_TAU)
         val m = alpha(CENTER_TAU)

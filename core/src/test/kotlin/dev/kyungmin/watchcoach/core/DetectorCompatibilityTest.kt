@@ -56,7 +56,8 @@ class DetectorCompatibilityTest {
             "pull_up", "weighted_pull_up", "assisted_pull_up", "chin_up", "assisted_chin_up", "neutral_grip_pull_up",
             "seated_row", "cable_seated_row", "machine_row_plate", "high_row_machine", "one_arm_dumbbell_row", "bent_over_dumbbell_row", "rack_pull",
             "rope_hammer_curl", "single_arm_cable_seated_row", "seated_cable_row_close", "single_arm_dumbbell_lateral_raise",
-            "dumbbell_lateral_raise", "incline_bench", "lat_pull_down", "machine_pulldown_plate", "machine_fly", "machine_shoulder_press", "machine_shoulder_press_plate",
+            "dumbbell_lateral_raise", "incline_bench", "decline_barbell_bench_press", "lat_pull_down",
+            "machine_pulldown_plate", "machine_fly", "machine_shoulder_press", "machine_shoulder_press_plate",
             "dumbbell_shoulder_press", "smith_shoulder_press", "chest_press", "machine_chest_press_plate",
             "machine_lateral_raise", "one_arm_cable_lateral", "straight_arm_pulldown",
             "crossover_reverse_fly", "single_arm_cable_reverse_fly", "machine_reverse_fly", "machine_dip", "one_arm_lat_pull_down") +

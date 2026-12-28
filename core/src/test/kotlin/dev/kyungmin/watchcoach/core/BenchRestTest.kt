@@ -3,13 +3,15 @@ package dev.kyungmin.watchcoach.core
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class BenchRestTest {
     private val benches = listOf("flat_bench", "smith_flat_bench_press", "smith_incline_bench_press")
-    private val before = DetectorCompatibility.announced - "flat-bench-rest" - "smith-bench-rest"
+    private val beforeSlow = DetectorCompatibility.announced - "slow-bench-return" - "slow-decline-bench"
+    private val before = beforeSlow - "flat-bench-rest" - "smith-bench-rest"
 
     private fun profile(exercise: String, knows: Set<String>) =
         DetectorCompatibility.forPhone(ExerciseTrackingProfiles.resolve(exercise), knows)
@@ -57,6 +59,33 @@ class BenchRestTest {
         assertEquals("translation-press-return-family-v10", profile("flat_bench", before).id)
         assertEquals("translation-press-return-family-v7+rest1", profile("smith_flat_bench_press", before).id)
         assertEquals("translation-press-return-family-v7", profile("smith_incline_bench_press", before).id)
-        assertEquals("translation-press-return-family-v11+rest1", profile("smith_flat_bench_press", DetectorCompatibility.announced).id)
+        assertEquals("translation-press-return-family-v11+rest1", profile("smith_flat_bench_press", beforeSlow).id)
+        assertEquals("translation-press-return-family-v7", profile("decline_barbell_bench_press", beforeSlow).id)
+        assertEquals("translation-press-return-family-v12+rest1", profile("smith_flat_bench_press", DetectorCompatibility.announced).id)
+    }
+
+    @Test fun longWeakPressesStillNeedAFullReturn() {
+        fun replay(profile: ExerciseTrackingProfile, moving: Boolean): Int {
+            val detector = ProfiledMotionRepDetector(profile).also { it.beginCounting() }
+            val angularFrequency = 2 * PI / 5.0
+            val samples = (0..2225).map { index ->
+                val phase = index * 0.02 - 1.5
+                val up = if (moving && phase >= 0 && phase < 40.0)
+                    -0.17 * angularFrequency * angularFrequency * cos(angularFrequency * phase) else 0.0
+                val a = 9.80665 + up
+                SensorSample(1_000_000_000L + index * 20_000_000L, (0.2 * a).toFloat(), (0.1 * a).toFloat(),
+                    (sqrt(0.95) * a).toFloat(), 0f, 0f, 0f, 3)
+            }
+            detector.prime(samples.take(60))
+            return samples.drop(60).count { detector.add(it) != null }
+        }
+
+        for (exercise in listOf("flat_bench", "smith_incline_bench_press", "decline_barbell_bench_press")) {
+            val current = profile(exercise, DetectorCompatibility.announced)
+            val previous = profile(exercise, beforeSlow)
+            assertEquals(0, replay(previous, moving = true), exercise)
+            assertTrue(replay(current, moving = true) in 7..8, exercise)
+            assertEquals(0, replay(current, moving = false), exercise)
+        }
     }
 }

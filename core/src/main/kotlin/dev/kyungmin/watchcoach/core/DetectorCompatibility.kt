@@ -31,6 +31,10 @@ object DetectorCompatibility {
 
     internal val CHANGES = listOf(
         latReturnTilt,
+        Change("slow-bench-return", ProfiledMotionRepDetector.SLOW_BENCH_RETURN, "translation-press-return-family-v11",
+            setOf("flat_bench", "smith_flat_bench_press", "smith_incline_bench_press")),
+        Change("slow-decline-bench", ProfiledMotionRepDetector.SLOW_BENCH_RETURN, "translation-press-return-family-v7",
+            setOf("decline_barbell_bench_press")),
         Change("flat-bench-rest", "translation-press-return-family-v11", "translation-press-return-family-v10",
             setOf("flat_bench")),
         Change("smith-bench-rest", "translation-press-return-family-v11", "translation-press-return-family-v7",
@@ -160,7 +164,8 @@ object DetectorCompatibility {
     // The same clock change added a rep on flat bench, lost reps on Smith incline
     // and introduced misses on seated row. Keep those paths on their original clock.
     private val REST_EXERCISES = mapOf(
-        "smith_flat_bench_press" to setOf("translation-press-return-family-v7", "translation-press-return-family-v11"),
+        "smith_flat_bench_press" to setOf("translation-press-return-family-v7", "translation-press-return-family-v11",
+            ProfiledMotionRepDetector.SLOW_BENCH_RETURN),
         "cable_seated_row" to setOf("cycle-axis-return-family-v27"),
         "rack_pull" to setOf(ProfiledMotionRepDetector.RACK_PULL_HEIGHT_RETURN),
     )
