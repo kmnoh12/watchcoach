@@ -31,6 +31,10 @@ object DetectorCompatibility {
 
     internal val CHANGES = listOf(
         latReturnTilt,
+        Change("flat-bench-rest", "translation-press-return-family-v11", "translation-press-return-family-v10",
+            setOf("flat_bench")),
+        Change("smith-bench-rest", "translation-press-return-family-v11", "translation-press-return-family-v7",
+            setOf("smith_flat_bench_press", "smith_incline_bench_press")),
         Change("held-bench-descent", "translation-press-return-family-v10", "translation-press-return-family-v7",
             setOf("flat_bench")),
         Change("reverse-fly-pause-return", "multi-axis-return-family-v8", "multi-axis-return-family-v7",
@@ -151,8 +155,8 @@ object DetectorCompatibility {
     // The same clock change added a rep on flat bench, lost reps on Smith incline
     // and introduced misses on seated row. Keep those paths on their original clock.
     private val REST_EXERCISES = mapOf(
-        "smith_flat_bench_press" to "translation-press-return-family-v7",
-        "cable_seated_row" to "cycle-axis-return-family-v27",
+        "smith_flat_bench_press" to setOf("translation-press-return-family-v7", "translation-press-return-family-v11"),
+        "cable_seated_row" to setOf("cycle-axis-return-family-v27"),
     )
 
     internal fun restCompressed(profile: ExerciseTrackingProfile): Boolean =
@@ -172,7 +176,7 @@ object DetectorCompatibility {
             if (change.name !in phoneKnows) id = change.replaces
         }
         val base = id.substringBefore('+')
-        val checked = base in REST_ENGINES || REST_EXERCISES[profile.exerciseId] == base
+        val checked = base in REST_ENGINES || base in REST_EXERCISES[profile.exerciseId].orEmpty()
         if (REST_CHANGE in phoneKnows && checked && !restCompressed(profile)) {
             id = base + "+" + REST_MARK + id.substring(base.length)
         }

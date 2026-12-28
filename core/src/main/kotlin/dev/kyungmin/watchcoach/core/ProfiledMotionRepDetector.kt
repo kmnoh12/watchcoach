@@ -53,7 +53,7 @@ enum class MotionFamily {
         (this == ARC_RETURN && id == "arc-return-family-v1") ||
         (this == TRANSLATION_PRESS_RETURN && id in setOf(MachineBenchPressPath.ID, MachineBenchPressPath.V3_ID, MachineBenchPressPath.V2_ID, MachineBenchPressPath.LEGACY_ID, "translation-press-return-family-v1",
             "translation-press-return-family-v2", "translation-press-return-family-v3", "translation-press-return-family-v4",
-            "translation-press-return-family-v5", "translation-press-return-family-v6", "translation-press-return-family-v8", "translation-press-return-family-v9", "translation-press-return-family-v10")) ||
+            "translation-press-return-family-v5", "translation-press-return-family-v6", "translation-press-return-family-v8", "translation-press-return-family-v9", "translation-press-return-family-v10", "translation-press-return-family-v11")) ||
         (this == CYCLE_AXIS_RETURN && id in setOf(
             ProfiledMotionRepDetector.RECOVER_INITIAL_HANG, ProfiledMotionRepDetector.SWING_RETURN,
             ProfiledMotionRepDetector.RECOVER_PREPARED_HANG,
@@ -245,8 +245,8 @@ class ProfiledMotionRepDetector(
             family == MotionFamily.PULL_RETURN && exerciseId == "lat_pull_down" -> "pull-return-family-v10"
             family == MotionFamily.PULL_RETURN && exerciseId in OPENING_TWITCH_PULLDOWNS -> "pull-return-family-v9"
             family == MotionFamily.PULL_RETURN && exerciseId in RETURN_POSE_PULLDOWNS -> "pull-return-family-v7"
-            family == MotionFamily.TRANSLATION_PRESS_RETURN && exerciseId == "flat_bench" ->
-                "translation-press-return-family-v10"
+            family == MotionFamily.TRANSLATION_PRESS_RETURN && exerciseId in RESTED_BENCHES ->
+                "translation-press-return-family-v11"
             family == MotionFamily.TRANSLATION_PRESS_RETURN && exerciseId == "incline_bench" -> "translation-press-return-family-v9"
             family == MotionFamily.VERTICAL_PRESS_RETURN && exerciseId == "machine_shoulder_press_plate" ->
                 "vertical-press-return-family-v4"
@@ -262,6 +262,9 @@ class ProfiledMotionRepDetector(
                 "press-return-family-v9"
             else -> family.sharedAlgorithmId
         }
+
+        /** Translation press v11 ([AdaptivePressDetector]): the benches replayed with rests at eight phases of a rep. */
+        private val RESTED_BENCHES = setOf("flat_bench", "smith_flat_bench_press", "smith_incline_bench_press")
 
         /** Press v10 ([AdaptivePressDetector]): the seated chest presses with recorded sets open with a push toward the hand. */
         private val FOREARM_CHEST_PRESSES = setOf("chest_press", "machine_chest_press_plate")
@@ -384,7 +387,7 @@ class ProfiledMotionRepDetector(
     private val machineBench = MachineBenchPressPath.forProfile(profile, algorithmId)
     private val barbellTopStartBench = profile.family == MotionFamily.TRANSLATION_PRESS_RETURN &&
         algorithmId in setOf("translation-press-return-family-v7", "translation-press-return-family-v8",
-            "translation-press-return-family-v9", "translation-press-return-family-v10") && profile.exerciseId in BARBELL_TOP_START_BENCHES
+            "translation-press-return-family-v9", "translation-press-return-family-v10", "translation-press-return-family-v11") && profile.exerciseId in BARBELL_TOP_START_BENCHES
     private val press = if (!legacyLobes &&
         profile.family in setOf(MotionFamily.PRESS_RETURN, MotionFamily.TRANSLATION_PRESS_RETURN) &&
         measurementRecipe == MeasurementRecipe.CHEST_PRESS
@@ -393,7 +396,7 @@ class ProfiledMotionRepDetector(
         gravityMode = when {
             barbellTopStartBench -> AdaptivePressDetector.GravityMode.NONE
             algorithmId in setOf("translation-press-return-family-v4", "translation-press-return-family-v5",
-                "translation-press-return-family-v6", "translation-press-return-family-v7") && profile.exerciseId in PREPARED_BENCH_PRESSES ->
+                "translation-press-return-family-v6", "translation-press-return-family-v7", "translation-press-return-family-v11") && profile.exerciseId in PREPARED_BENCH_PRESSES ->
                 AdaptivePressDetector.GravityMode.PREPARED
             algorithmId in setOf("press-return-family-v5", "press-return-family-v6", "press-return-family-v7", "press-return-family-v8", "press-return-family-v10") &&
                 profile.exerciseId in MACHINE_CHEST_PRESSES ->
@@ -401,7 +404,9 @@ class ProfiledMotionRepDetector(
             else -> AdaptivePressDetector.GravityMode.NONE
         },
         streamGravity = barbellTopStartBench,
-        heldDescent = algorithmId == "translation-press-return-family-v10",
+        heldDescent = algorithmId == "translation-press-return-family-v10" ||
+            algorithmId == "translation-press-return-family-v11" && profile.exerciseId == "flat_bench",
+        bridgeRests = algorithmId == "translation-press-return-family-v11",
         allowSoftLowering = barbellTopStartBench && algorithmId in setOf("translation-press-return-family-v8", "translation-press-return-family-v9"),
         verifyFirstDescent = barbellTopStartBench && algorithmId == "translation-press-return-family-v9",
         openingDirection = if (barbellTopStartBench) AdaptivePressDetector.OpeningDirection.DOWN

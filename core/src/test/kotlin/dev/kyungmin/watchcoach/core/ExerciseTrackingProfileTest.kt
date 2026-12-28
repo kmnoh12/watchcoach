@@ -46,7 +46,7 @@ class ExerciseTrackingProfileTest {
         "pull-return-family-v12" to setOf("lat_pull_down"),
         "pull-return-family-v11" to setOf("one_arm_lat_pull_down", "machine_pulldown_plate"),
         "translation-press-return-family-v9" to setOf("incline_bench"),
-        "translation-press-return-family-v10" to setOf("flat_bench"),
+        "translation-press-return-family-v11" to setOf("flat_bench", "smith_flat_bench_press", "smith_incline_bench_press"),
         "vertical-press-return-family-v4" to setOf("machine_shoulder_press_plate"),
         "vertical-press-return-family-v5" to setOf("machine_shoulder_press",
             "dumbbell_shoulder_press", "smith_shoulder_press"),

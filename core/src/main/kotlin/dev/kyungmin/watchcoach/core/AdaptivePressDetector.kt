@@ -31,6 +31,11 @@ internal class AdaptivePressDetector(
     private val openingPushX: Int = 0,
     waitForBenchReturn: Boolean = false,
     private val heldDescent: Boolean = false,
+    /**
+     * v11: a rest in the middle of a set neither turns the learned travel axis around, nor splits a return into two
+     * halves that are both too small, nor counts as rep time in the cadence check.
+     */
+    private val bridgeRests: Boolean = false,
 ) {
     enum class GravityMode { NONE, QUIET_START, PREPARED }
     enum class OpeningDirection { ANY, UP, DOWN }
@@ -46,6 +51,8 @@ internal class AdaptivePressDetector(
         private const val INITIAL_BALANCE = 0.18
         private const val RELATIVE_LOBE = 0.16
         private const val MAX_FIRST_LOBE_LAG_NS = 1_500_000_000L
+        /** Just under what [RestCompressor] leaves of a rest. */
+        private const val REST_NS = 1_000_000_000L
         private const val REST_GAP_MS = 150L
         private const val RETURN_ACCEL_CAP = 0.10
         private const val RETURN_ACCEL_FRACTION = 0.25
@@ -91,6 +98,7 @@ internal class AdaptivePressDetector(
         openingDirection = openingDirection,
         openingPushX = openingPushX,
         heldDescent = heldDescent,
+        bridgeRests = bridgeRests,
     )
     // Only a quiet start can establish gravity and gyro bias. A recording opened mid-stroke
     // keeps the original travel estimate rather than treating its first acceleration as gravity.
@@ -182,6 +190,15 @@ internal class AdaptivePressDetector(
     private var quietSince = -1L
     private var holdStart = -1L
     private var holdEnd = -1L
+    /** Still stretches of at least [REST_NS] since the last counted rep, and when the latest one ended. */
+    private var restNs = 0L
+    private var restEnd = -1L
+    private var stillFrom = -1L
+    /** Where the travel axis pointed against gravity at the last counted rep. */
+    private var countedUp = 0.0
+    /** The part of a return made before a rest cut it off. */
+    private var cutReturn: Lobe? = null
+    private var noReturnMotion = false
     private var typicalJerk = 1.0
     private var repCount = 0
     private val coherent = DoubleArray(3)
@@ -297,6 +314,7 @@ internal class AdaptivePressDetector(
     private fun consistent(out: Lobe, back: Lobe): Boolean {
         val bins = 8
         val shape = DoubleArray(bins * 6)
+        noReturnMotion = false
         val frames = history.toList()
         if (frames.isEmpty()) return false
         val arc = frames.filter { it.t >= out.start }
@@ -310,14 +328,20 @@ internal class AdaptivePressDetector(
         val pose = DoubleArray(3) { c -> arc.sumOf { it.acc[c] } / arc.size }
         val rms = sqrt(arc.sumOf { f -> (0..2).sumOf { (f.acc[it] - pose[it]).pow(2) } } / arc.size)
         val returnFloor = min(RETURN_ACCEL_CAP, RETURN_ACCEL_FRACTION * rms).pow(2)
-        if (tail.sumOf { f -> (0..2).sumOf { (f.acc[it] - avg[it]).pow(2) } } / tail.size < returnFloor) return false
+        if (tail.sumOf { f -> (0..2).sumOf { (f.acc[it] - avg[it]).pow(2) } } / tail.size < returnFloor) {
+            noReturnMotion = true
+            return false
+        }
         // Once tilt is compensated the velocity may ring after the last return. Random raw noise
         // is not an independent return: the same motion floor must survive short acceleration averaging.
         if (hasGravity) {
             val measured = tail.mapNotNull { it.smoothAcc }
             if (measured.size < 2) return false
             val center = DoubleArray(3) { c -> measured.sumOf { it[c] } / measured.size }
-            if (measured.sumOf { a -> (0..2).sumOf { (a[it] - center[it]).pow(2) } } / measured.size < returnFloor) return false
+            if (measured.sumOf { a -> (0..2).sumOf { (a[it] - center[it]).pow(2) } } / measured.size < returnFloor) {
+                noReturnMotion = true
+                return false
+            }
         }
         fun median(xs: Collection<Double>) = xs.sorted()[xs.size / 2]
         val dist = if (poses.isEmpty()) 0.0 else sqrt((0..2).sumOf { c -> (pose[c] - poses.map { it[c] }.average()).pow(2) })
@@ -378,7 +402,7 @@ internal class AdaptivePressDetector(
             }
             locked = true
         }
-        val interval = back.end - lastRep
+        val interval = back.end - lastRep - restNs
         val usual = if (intervals.size >= 2) intervals.sorted()[intervals.size / 2].toDouble() else 0.0
         // A tired but on-cadence rep may differ in shape. Cadence alone never creates an event.
         // On an atypical return, elapsed time alone cannot vindicate a ringing filter after a stop.
@@ -556,6 +580,11 @@ internal class AdaptivePressDetector(
         quietSince = -1
         holdStart = -1L
         holdEnd = -1L
+        restNs = 0L
+        restEnd = -1L
+        stillFrom = -1L
+        countedUp = 0.0
+        cutReturn = null
         typicalJerk = 1.0
         repCount = 0
         poses.clear()
@@ -866,6 +895,14 @@ internal class AdaptivePressDetector(
         if (openingPushX != 0 && repCount > 0 && sign == 0 && t - lastRep < KEEP_SIGN_NS && axis[0] * countedPushX < 0 &&
             abs(axis[0]) > FOREARM_PUSH && abs(countedPushX) > FOREARM_PUSH
         ) for (i in 0..2) axis[i] = -axis[i]
+        // The axis is relearned from filter ringing while the bar stands still. If it comes back pointing the other way,
+        // every later rep is compared with the learned shape upside down and the rest of the set is lost.
+        if (bridgeRests && hasGravity && sign == 0 && restEnd >= 0 && t - restEnd < KEEP_SIGN_NS && t - lastRep < KEEP_SIGN_NS &&
+            abs(countedUp) > UPWARD_PRESS
+        ) {
+            val up = upness()
+            if (up * countedUp < 0 && abs(up) > UPWARD_PRESS) for (i in 0..2) axis[i] = -axis[i]
+        }
         val normalVelocity = (0..2).sumOf { smooth[it] * axis[it] }
         val rapidVelocity = (0..2).sumOf { quickVelocity[it] * axis[it] }
         val residualVelocity = abs(rapidVelocity - normalVelocity)
@@ -874,6 +911,15 @@ internal class AdaptivePressDetector(
         val v = normalVelocity + transitionBlend * (highRatio - 0.16).coerceIn(0.0, 0.5) * (rapidVelocity - normalVelocity)
         val residual = sqrt(hi2)
         val moving = residual > 0.32 || g > 0.24
+        if (bridgeRests && repCount > 0) {
+            if (g < RestCompressor.STILL_GYRO && residual < RestCompressor.STILL_ACCEL) {
+                if (stillFrom < 0) stillFrom = t
+                if (t - stillFrom >= REST_NS) {
+                    restNs += t - max(restEnd, stillFrom)
+                    restEnd = t
+                }
+            } else stillFrom = -1L
+        }
         // During a supported hold the translation estimate must settle at zero.
         // Keep the learned direction and the last measured descent, and keep
         // observing every sample on the watch clock.
@@ -927,7 +973,7 @@ internal class AdaptivePressDetector(
         }
         var ev: ProfiledMotionRepEvent? = null
         if (sign != 0 && (next == -sign || next == 0 && abs(v) < STOP)) {
-            val l = Lobe(sign, start, t, area, peak)
+            var l = Lobe(sign, start, t, area, peak)
             sign = 0
             // From rest the high-pass filter can attenuate a slow first descent. Keep a
             // gravity-confirmed one separately so a small dip cannot erase a full stroke.
@@ -943,6 +989,11 @@ internal class AdaptivePressDetector(
             val push = openingPushX != 0 && repCount == 0 && validDuration && l.area >= SOFT_PUSH_AREA &&
                 l.sign * axis[0] * openingPushX > FAINT_PUSH
             if (validDuration && l.area >= max(0.032, RELATIVE_LOBE * typical)) {
+                val before = cutReturn?.takeIf {
+                    first != null && it.sign == l.sign && restEnd > it.start && restEnd <= l.start && l.start - restEnd < MAX_FIRST_LOBE_LAG_NS
+                }
+                cutReturn = null
+                if (before != null) l = l.copy(start = before.start, area = before.area + l.area, peak = max(before.peak, l.peak))
                 val descent = softDescent?.takeIf {
                     it.sign != l.sign && it.sign * upness() < -UPWARD_PRESS && it.area + l.area >= 0.13
                 }
@@ -991,10 +1042,12 @@ internal class AdaptivePressDetector(
                     repCount == 0 && !confirmedOpening -> INITIAL_BALANCE
                     else -> 0.13
                 }
-                val held = heldDescent && p != null && holdEnd > p.end && holdEnd <= l.start &&
+                if (bridgeRests && partialReturn) cutReturn = l
+                val pause = if (p != null && restEnd > p.end) restNs else 0L
+                val held = pause > 0 && before == null && l.start - restEnd < MAX_FIRST_LOBE_LAG_NS || heldDescent && p != null && holdEnd > p.end && holdEnd <= l.start &&
                     l.start - holdEnd < MAX_FIRST_LOBE_LAG_NS && p.area >= typical * 0.5 && l.area >= typical * 0.5
                 if (p != null && !partialReturn && !tooSmall && p.sign != l.sign && (held || l.start - p.end < MAX_FIRST_LOBE_LAG_NS) &&
-                    l.end - p.start in 650_000_000L..8_000_000_000L &&
+                    l.end - p.start in 650_000_000L..8_000_000_000L + pause &&
                     (verifiedDescent || min(l.area, p.area) >= balance * max(l.area, p.area)) &&
                     l.area + p.area >= 0.13 && (direction == 0 || direction == p.sign) &&
                     (!wrongOpeningDirection || verifiedDescent)
@@ -1024,7 +1077,14 @@ internal class AdaptivePressDetector(
                     if (setupMotion ||
                         (!(streamGravity && machineOpening) && !ordinaryRep && shockNs >= 0 && p.start < shockNs && shockNs < l.start && lastRep < shockNs && shockNs - lastRep < 650_000_000L) ||
                         recoilBlocked || !consistent(p, l)
-                    ) return null
+                    ) {
+                        // The "return" was the filter settling after the bar stopped: the real one is still to come.
+                        if (noReturnMotion && restEnd > l.start && direction == p.sign) {
+                            first = p
+                            cutReturn = l
+                        }
+                        return null
+                    }
                     direction = p.sign
                     val extent = l.area + p.area
                     val half = extent * 0.5
@@ -1035,6 +1095,9 @@ internal class AdaptivePressDetector(
                     }
                     repCount++
                     countedPushX = axis[0]
+                    countedUp = upness()
+                    restNs = 0L
+                    cutReturn = null
                     lastRep = t
                     burst = -1
                     pulseEnd = -1
