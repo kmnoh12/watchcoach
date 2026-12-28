@@ -242,8 +242,10 @@ internal class ProgressionPlanStore(private val context: Context) {
          * 8: retry a missed top set still in the routine after a one-off change in set count.
          * 9: also retry a missed top set shifted by a replacement at the same count.
          * 10: a set that failed at the old weight no longer follows a raise; a skipped repeat keeps its own record.
+         * 11: hinges, loaded small moves and bodyweight reps progress; kettlebells and plates have a step; the 20-rep ceiling
+         *     ends with the big step; sets at or over the ceiling confirm a raise; a one-off set count still counts.
          */
-        private const val ENGINE_RULES = "rules10"
+        private const val ENGINE_RULES = "rules11"
     }
 }
 

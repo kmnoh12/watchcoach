@@ -23,7 +23,7 @@ class ProgressionEngine {
         plan: ProgressionPlan, history: List<ExerciseLog>,
         settings: ProgressionSettings = ProgressionSettings(), increment: IncrementCandidate = ProgressionDefaults.increment(plan.key.equipment),
     ): List<ProgressionSetTarget>? {
-        if (!settings.enabled || plan.load == ProgressionLoad.TIME) return null
+        if (!settings.enabled || plan.load == ProgressionLoad.TIME || plan.key.exerciseId in ProgressionDefaults.excludedIds) return null
         val defaultUpper = ProgressionDefaults.upper(plan.pattern) ?: return null
         val sessions = sessions(plan.key, history)
         val work = plan.sets.filterNot { it.isWarmup }
@@ -153,6 +153,11 @@ class ProgressionEngine {
             }
             // Waiting at the heaviest successful group blocks progression of lighter groups.
             if (streak < settings.speed.confirmations) return targets
+            if (plan.load == ProgressionLoad.BODYWEIGHT && plan.pattern in ProgressionDefaults.repsOnlyPatterns) {
+                val lowest = indices.minBy { targets[it].targetReps }
+                targets[lowest] = targets[lowest].copy(targetReps = targets[lowest].targetReps + 1)
+                return targets
+            }
             if (plan.load == ProgressionLoad.BODYWEIGHT || increment.needsConfirmation || increment.kg == null || weight == null) return targets
             val nextWeight = ProgressionDefaults.nextWeight(weight, increment, plan.load == ProgressionLoad.ASSISTANCE)
             if (nextWeight == weight) return targets

@@ -421,4 +421,34 @@ class ProgressionTargetsTest {
         assertNull(next(p.copy(sets = p.sets.take(1)), day))
         assertNull(next(p, withDrop.copy(sets = day.sets + extra.copy(weightKg = 55.0))))
     }
+
+    @Test fun hingesProgressLikeBigLiftsAndLoadedSmallMovesLikeIsolation() {
+        val hinge = plan(100.0 to 8, pattern = "hinge")
+        assertEquals(9, next(hinge, log(hinge))!!.single().targetReps)
+        val top = plan(100.0 to 10, pattern = "hinge")
+        assertEquals(105.0 to 8, next(top, log(top, 1), log(top, 2))!!.single().let { it.weightKg to it.targetReps })
+        for (pattern in listOf("shrug", "calf", "forearm", "core_flexion", "core_stability", "core_rotation")) {
+            val p = plan(50.0 to 12, pattern = pattern)
+            assertEquals(55.0 to 9, next(p, log(p, 1), log(p, 2))!!.single().let { it.weightKg to it.targetReps }, pattern)
+        }
+        val base = plan(10.0 to 20, pattern = "front_raise")
+        val front = base.copy(key = base.key.copy(equipment = "케이블"))
+        assertEquals(10.0 to 20, next(front, log(front, 1), log(front, 2))!!.single().let { it.weightKg to it.targetReps })
+    }
+    @Test fun bodyweightPushUpsDipsAndCoreKeepGainingRepsWithoutWeight() {
+        for (pattern in listOf("push_up", "dip", "core_flexion", "core_stability", "core_rotation")) {
+            val p = plan(null to 15, null to 15, pattern = pattern, load = ProgressionLoad.BODYWEIGHT)
+            assertEquals(listOf(15, 15), next(p, log(p))!!.map { it.targetReps }, pattern)
+            val first = p.copy(sets = next(p, log(p, 1), log(p, 2))!!)
+            assertEquals(listOf(null to 16, null to 15), first.sets.map { it.weightKg to it.targetReps }, pattern)
+            assertEquals(listOf(16, 16), next(first, log(p, 1), log(p, 2), log(first, 3))!!.map { it.targetReps }, pattern)
+        }
+    }
+    @Test fun carriesAndOlympicLiftsStayOutOfProgression() {
+        val base = plan(20.0 to 10, pattern = "forearm")
+        val carry = base.copy(key = base.key.copy(exerciseId = "farmers_carry"))
+        assertNull(next(carry, log(carry)))
+        val clean = plan(60.0 to 5, pattern = "full_body")
+        assertNull(next(clean, log(clean)))
+    }
 }
