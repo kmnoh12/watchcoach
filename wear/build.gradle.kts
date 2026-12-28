@@ -66,8 +66,8 @@ android {
         manifestPlaceholders["appLabel"] = if (storeBuild) "@string/app_name" else "워치코치 개발판"
         minSdk = 30
         targetSdk = 35
-        versionCode = 83
-        versionName = "0.2.47"
+        versionCode = 84
+        versionName = "0.2.48"
         // Play shares one version space across both devices: the store build uses its own band per device
         // (phone 1xx, watch 2xx - a watch is served the highest code it can run). The OTA counter is untouched.
         if (storeBuild) versionCode = 200_000_000 + versionCode!!

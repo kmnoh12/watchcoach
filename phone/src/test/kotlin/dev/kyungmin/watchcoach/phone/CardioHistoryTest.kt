@@ -30,6 +30,25 @@ class CardioHistoryTest {
         assertEquals(1, WorkoutLogStore(context).load().size)
     }
 
+    @Test fun aTraceRecordedByAnOlderVersionIsExportedWithItsOwnRecordOnly() {
+        val context = RuntimeEnvironment.getApplication()
+        val row = CardioRecord(UUID.randomUUID().toString(), 1700000000000, 1_606_000,
+            CardioSettings(CardioMachine.INCLINE), 183, 280, 138)
+        context.getSharedPreferences("cardio-history", 0).edit().putString(row.id, row.encode()).commit()
+        val folder = java.io.File(context.filesDir, "cardio-traces").apply { mkdirs() }
+        for (id in listOf(row.id, UUID.randomUUID().toString()))
+            java.util.zip.GZIPOutputStream(java.io.File(folder, "$id.csv.gz").outputStream()).use { it.write("a,0,0,0,9.8\nh,10,138\n".toByteArray()) }
+        CardioHistory(context).migrate()
+        val session = WorkoutLogStore(context).load().single().sessionId!!
+        assertEquals(1, WorkoutRecordCoordinator.sessionSensorCaptureCount(context, session))
+        val file = java.io.File(context.cacheDir, "one.zip")
+        val written = CaptureInbox(context, context.getSharedPreferences("wear-sync", 0)).exportAll(file.outputStream(), session)
+        assertEquals(1, written)
+        val names = java.util.zip.ZipFile(file).use { zip -> zip.entries().toList().map { it.name } }
+        assertEquals(1, names.count { it.endsWith("trace.csv.gz") })
+        assertTrue(names.any { it.endsWith("_${row.id.takeLast(8)}/trace.csv.gz") })
+    }
+
     @Test fun anUnreadableOldRowIsKeptAndDoesNotStopTheAppOrTheOtherRows() {
         val context = RuntimeEnvironment.getApplication()
         val row = CardioRecord(UUID.randomUUID().toString(), 1700000000000, 42000,
