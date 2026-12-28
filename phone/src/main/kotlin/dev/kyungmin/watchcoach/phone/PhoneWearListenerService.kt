@@ -407,16 +407,17 @@ class PhoneWearListenerService : WearableListenerService() {
         if (dev.kyungmin.watchcoach.core.CapturePurpose.forSession(manifest.sessionId) == dev.kyungmin.watchcoach.core.CapturePurpose.LEGACY_CALIBRATION) {
             persistCalibrationResult(manifest, rawDocument, exerciseId, exerciseName)
         }
-        val personal = prefs.getString("personalProfile:$exerciseId", null)
-            ?.takeIf { PersonalizationSetting.isEnabled(this) }
-            ?.let { runCatching { PersonalCalibrationProfileCodec.decode(it) }.getOrNull() }
+        val personal = if (ExerciseTrackingProfiles.USE_PERSONAL_WORKOUT_COUNTER && PersonalizationSetting.isEnabled(this)) {
+            prefs.getString("personalProfile:$exerciseId", null)
+                ?.let { runCatching { PersonalCalibrationProfileCodec.decode(it) }.getOrNull() }
+        } else null
         val generic = ExerciseTrackingProfiles.resolve(exerciseId, exerciseName)
         val recordedSnapshot = manifest.payload[WirePayloadKeys.TRACKING_PROFILE_SNAPSHOT]
         val recordedId = manifest.payload[WirePayloadKeys.TRACKING_PROFILE_ID]
         val trackingProfile = if (recordedSnapshot != null) {
             dev.kyungmin.watchcoach.core.TrackingProfileSnapshot.decode(recordedSnapshot).also {
                 require(it.exerciseId == generic.exerciseId && it.id == recordedId) { "capture profile identity mismatch" }
-            }
+            }.takeIf { ExerciseTrackingProfiles.USE_PERSONAL_WORKOUT_COUNTER || it.calibrationProfileVersion == null } ?: generic
         } else if (recordedId == generic.id || personal == null) {
             generic
         } else {
@@ -437,19 +438,23 @@ class PhoneWearListenerService : WearableListenerService() {
                 boundary.takeIf { status in setOf("CONFIRMED", "BYPASSED") })
         }
         val exclusions = dev.kyungmin.watchcoach.core.CountingExclusion.decode(manifest.payload[dev.kyungmin.watchcoach.core.CountingExclusion.PAYLOAD_KEY])
-        val analysis = if (document == null) {
-            PhoneRepAnalyzer.analyze(rawDocument.copy(records = emptyList()), trackingProfile, null).result.copy(
-                trackingStatus = getString(R.string.capture_only_prep_recorded))
-        } else if (activeSnapshot != null) {
-            val runtime = dev.kyungmin.watchcoach.core.PatternRuntimeCodec.decode(java.util.Base64.getDecoder().decode(activeSnapshot))
+        val activeRuntime = activeSnapshot?.let {
+            val runtime = dev.kyungmin.watchcoach.core.PatternRuntimeCodec.decode(java.util.Base64.getDecoder().decode(it))
             val binding = dev.kyungmin.watchcoach.core.PatternCompatibilityCodec.decode(manifest.payload.getValue("patternBinding"))
             require(runtime.compatibility == binding && runtime.candidateHash == manifest.payload["patternActiveCandidateHash"] &&
                 binding.deviceId == manifest.payload["watchDeviceId"]) { "capture personal pattern identity mismatch" }
-            PhoneRepAnalyzer.analyzePersonal(document, exerciseId, binding, runtime, watchReps,
+            runtime
+        }
+        val analysis = if (document == null) {
+            PhoneRepAnalyzer.analyze(rawDocument.copy(records = emptyList()), trackingProfile, null).result.copy(
+                trackingStatus = getString(R.string.capture_only_prep_recorded))
+        } else if (activeRuntime != null && ExerciseTrackingProfiles.USE_PERSONAL_WORKOUT_COUNTER) {
+            PhoneRepAnalyzer.analyzePersonal(document, exerciseId, activeRuntime.compatibility, activeRuntime, watchReps,
                 used = manifest.payload["patternActiveUsed"] == "true", interrupted = manifest.payload["patternActiveInterrupted"] != "false",
-                wristMotionBaseline = ReviewedMotionBaselineStore(this).derive(runtime).getOrNull(), exclusions = exclusions).result
+                wristMotionBaseline = ReviewedMotionBaselineStore(this).derive(activeRuntime).getOrNull(), exclusions = exclusions).result
         } else {
-            require(manifest.payload["patternActiveCandidateHash"].isNullOrEmpty() && manifest.payload["patternActiveUsed"] != "true") {
+            require(activeRuntime != null || (manifest.payload["patternActiveCandidateHash"].isNullOrEmpty() &&
+                manifest.payload["patternActiveUsed"] != "true")) {
                 "capture active pattern snapshot missing"
             }
             val handwardX = dev.kyungmin.watchcoach.core.ForearmAxis.decode(manifest.payload[dev.kyungmin.watchcoach.core.ForearmAxis.PAYLOAD_KEY])

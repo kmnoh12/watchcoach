@@ -58,7 +58,7 @@ class StartWristContextServiceTest {
             .copy(requireSetupMotion = false, maxSampleGapMs = 60, maxAccelerationAgeMs = 40,
                 expectedGravity = StartWristGravityTarget(0.0, 0.0, -1.0, .1)))
 
-    @Test fun aSelectedPersonalCounterDoesNotSkipItsSeparateStartDirectionHold() {
+    @Test fun aStoredPersonalPatternDoesNotSkipTheStartDirectionHoldOrActivateAfterIt() {
         val app = RuntimeEnvironment.getApplication()
         val direction = target()
         val key = PatternCompatibility("owner", ExerciseMeasurementContracts.resolve(declared.exerciseId).recipe,
@@ -78,7 +78,7 @@ class StartWristContextServiceTest {
             assertEquals(PatternProfileStatus.STAGED, profiles.stage(operation).getOrThrow().status)
             repeat(105) { sample(service.get(), z = -9.8f) }
             assertEquals("WORKING_START_CONFIRMED", state().getStringExtra("phase"))
-            assertEquals(PatternProfileStatus.APPLIED, profiles.stage(operation).getOrThrow().status)
+            assertEquals(PatternProfileStatus.STAGED, profiles.stage(operation).getOrThrow().status)
         } finally { service.destroy() }
     }
 

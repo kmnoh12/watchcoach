@@ -182,6 +182,8 @@ internal class WearPatternSessionController(
             attemptId,
             WearClockEpoch.current(context).id,
             active = true,
+            allowPersonal = dev.kyungmin.watchcoach.core.ExerciseTrackingProfiles.USE_PERSONAL_WORKOUT_COUNTER ||
+                dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId) == dev.kyungmin.watchcoach.core.CapturePurpose.PAIRED_REFERENCE,
         ).getOrThrow() ?: return null
         activeDetector = ReviewedPatternDetector(exerciseId, key, selected.runtime)
         frozenActive = selected

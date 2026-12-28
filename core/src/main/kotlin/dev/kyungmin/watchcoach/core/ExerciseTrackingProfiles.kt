@@ -49,6 +49,9 @@ internal val ExerciseTrackingProfile.isSeatedChestPress: Boolean
  * identity/capability only; detector thresholds live in MotionFamilyTemplates.
  */
 object ExerciseTrackingProfiles {
+    // Keep personal profiles for calibration evidence only, on both devices.
+    const val USE_PERSONAL_WORKOUT_COUNTER = false
+
     fun resolve(exerciseId: String, exerciseName: String = ""): ExerciseTrackingProfile =
         resolveVariant(exerciseId, exerciseName)
 

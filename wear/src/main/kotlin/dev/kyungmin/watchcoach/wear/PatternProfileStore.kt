@@ -69,7 +69,7 @@ class PatternProfileStore(private val context: Context,
     }
 
     fun beginSet(key: PatternCompatibility, sessionId: String, setId: String, attemptId: String, watchClockId: String,
-        active: Boolean = false): Result<FrozenPatternProfile?> = synchronized(lock) {
+        active: Boolean = false, allowPersonal: Boolean = true): Result<FrozenPatternProfile?> = synchronized(lock) {
         runCatching {
             require(key.deviceId == deviceId && listOf(sessionId, setId, attemptId, watchClockId).all { it.isNotBlank() })
             val state = read()
@@ -79,6 +79,8 @@ class PatternProfileStore(private val context: Context,
             if (active) {
                 val effective = slot.optString("pendingActive").ifEmpty { slot.optString("currentActive") }
                     .takeIf { it.isNotEmpty() }?.let(PatternProfileCommand::decode)
+                // Skip even a previously frozen detector, but still honor explicit disable receipts.
+                if (!allowPersonal && effective?.operation != PatternProfileOperation.DISABLE) return@runCatching null
                 if (effective != null && effective.operation != PatternProfileOperation.DISABLE && effective.evidence?.safetyVersion != 1) {
                     // Preserve receipts/revision for an explicit DISABLE or verified replacement, but use generic.
                     slot.remove("frozenActive")

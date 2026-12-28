@@ -95,11 +95,11 @@ class PatternActiveServiceTest {
         controller.destroy()
     }
 
-    @Test fun normalWearingContextKeepsAnInitiallyAbsentProfileAcrossRestartAndUsesItOnlyInTheNextAttempt() {
+    @Test fun normalWorkoutIgnoresAStoredPatternAcrossRestartAndInTheNextAttempt() {
         val app = RuntimeEnvironment.getApplication()
         val key = PatternCompatibility("owner", MeasurementRecipe.CURL, "LEFT", "OUTSIDE", WearClockEpoch.current(app).deviceId, "watch-native-si-v1")
         val context = PatternWearingContext("owner", "LEFT", "OUTSIDE").encode()
-        fun start(set: String, attempt: String) = Intent().putExtra("command", "START").putExtra("session", "paired-context")
+        fun start(set: String, attempt: String) = Intent().putExtra("command", "START").putExtra("session", "workout-context")
             .putExtra("exerciseId", "dumbbell_curl").putExtra("setId", set).putExtra("attemptId", attempt).putExtra("patternWearing", context)
         fun sample(service: WearWorkoutService) {
             ShadowSystemClock.advanceBy(Duration.ofMillis(20))
@@ -117,19 +117,22 @@ class PatternActiveServiceTest {
         val command = PatternProfileCommand("activate", PatternProfileOperation.ACTIVATE, runtime, 0,
             PatternValidationEvidence("c".repeat(64), "d".repeat(64)))
         profiles.stage(command).getOrThrow()
+        val previous = profiles.beginSet(key, "previous", "old-set", "old-attempt", WearClockEpoch.current(app).id, true).getOrThrow()!!
+        profiles.confirmUsed(previous, 10, 11).getOrThrow()
         first.destroy()
         val restored = Robolectric.buildService(WearWorkoutService::class.java).create()
         restored.get().onStartCommand(start("set-1", "attempt-1"), 0, 2)
         sample(restored.get())
-        assertEquals(PatternProfileStatus.STAGED, profiles.stage(command).getOrThrow().status)
+        assertEquals("old-attempt", profiles.stage(command).getOrThrow().application!!.attemptId)
         restored.get().onStartCommand(start("set-2", "attempt-2"), 0, 3)
+        val patterns = WearWorkoutService::class.java.getDeclaredField("patterns").apply { isAccessible = true }
+            .get(restored.get()) as WearPatternSessionController
+        assertFalse(patterns.hasActiveDetector)
+        assertNull(patterns.frozenActive)
         sample(restored.get())
         assertEquals(PatternProfileStatus.APPLIED, profiles.stage(command).getOrThrow().status)
-        assertEquals("attempt-2", profiles.stage(command).getOrThrow().application!!.attemptId)
-        restored.get().onStartCommand(Intent().putExtra("command", "STOP").putExtra("session", "paired-context"), 0, 4)
-        val manifests = app.filesDir.listFiles()!!.filter { it.name.endsWith(".manifest") }.map { WireCodec.decode(it.readText()) }
-        assertEquals("", manifests.single { it.setId == "set-1" }.payload["patternActiveSnapshot"])
-        assertEquals(runtime.candidateHash, manifests.single { it.setId == "set-2" }.payload["patternActiveCandidateHash"])
+        assertEquals("old-attempt", profiles.stage(command).getOrThrow().application!!.attemptId)
+        restored.get().onStartCommand(Intent().putExtra("command", "STOP").putExtra("session", "workout-context"), 0, 4)
         restored.destroy()
     }
 
@@ -182,7 +185,7 @@ class PatternActiveServiceTest {
         controller.destroy()
     }
 
-    @Test fun thePrimaryCounterUsesTheBoundActiveSnapshotAndSavesThatSnapshotWithItsRawData() = activeCapture(false)
+    @Test fun workoutUsesTheGenericCounterEvenWithAStagedPattern() = activeCapture(false)
 
     @Test fun pairedCalibrationObservesTheCurrentPersonalBaselineFromTheFirstPreparationSample() = activeCapture(true)
 
@@ -233,16 +236,22 @@ class PatternActiveServiceTest {
             send(Sensor.TYPE_GYROSCOPE, floatArrayOf((1.2 * sin(2 * PI * p)).toFloat(), 0f, 0f))
         }
         val applied = profiles.stage(command).getOrThrow()
-        assertEquals(PatternProfileStatus.APPLIED, applied.status)
-        assertEquals("attempt", applied.application!!.attemptId)
         service.onStartCommand(Intent().putExtra("command", "STOP").putExtra("session", session), 0, 2)
         val manifest = WireCodec.decode(app.filesDir.listFiles()!!.single { it.name.endsWith(".manifest") }.readText())
-        if (!paired) assertEquals("1", manifest.payload[WirePayloadKeys.WATCH_REPS])
-        assertEquals("1", manifest.payload["patternBaselineCount"])
-        assertEquals("171", manifest.payload["patternBaselineSampleCalls"])
-        assertEquals(runtime.candidateHash, manifest.payload["patternActiveCandidateHash"])
-        assertEquals(runtime, PatternRuntimeCodec.decode(java.util.Base64.getDecoder().decode(manifest.payload.getValue("patternActiveSnapshot"))))
-        assertEquals("true", manifest.payload["patternActiveUsed"])
+        if (paired) {
+            assertEquals(PatternProfileStatus.APPLIED, applied.status)
+            assertEquals("attempt", applied.application!!.attemptId)
+            assertEquals("1", manifest.payload["patternBaselineCount"])
+            assertEquals("171", manifest.payload["patternBaselineSampleCalls"])
+            assertEquals(runtime.candidateHash, manifest.payload["patternActiveCandidateHash"])
+            assertEquals(runtime, PatternRuntimeCodec.decode(java.util.Base64.getDecoder().decode(manifest.payload.getValue("patternActiveSnapshot"))))
+            assertEquals("true", manifest.payload["patternActiveUsed"])
+        } else {
+            assertEquals(PatternProfileStatus.STAGED, applied.status)
+            assertEquals("", manifest.payload["patternActiveSnapshot"])
+            assertEquals("false", manifest.payload["patternActiveUsed"])
+            assertEquals("0", manifest.payload["patternBaselineSampleCalls"])
+        }
         val raw = app.filesDir.listFiles()!!.single { it.name.endsWith(".kcs") }
         val document = SensorCaptureFormat.read(raw.inputStream())
         assertEquals(171, document.sampleCount)

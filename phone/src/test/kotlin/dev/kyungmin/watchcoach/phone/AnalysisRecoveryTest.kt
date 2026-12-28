@@ -106,7 +106,37 @@ class AnalysisRecoveryTest {
         assertEquals("Reanalysis must use the profile used when the set was captured", generic.id, result.trackingProfileId)
     }
 
-    @Test fun capturedPersonalSettingsRemainStableAfterRecalibration() {
+    @Test fun missingSnapshotDoesNotApplyStoredPersonalCalibration() {
+        val profile = PersonalCalibrationProfile("old-profile", 1, "external_rotation", "standard", "LEFT",
+            "WRIST_BONE", "Galaxy Watch8", 1, 1, 0.1, 0.1, 0.8, 1.2, 1.0, 1500, 0.0, 5, 111)
+        val prefs = app.getSharedPreferences("wear-sync", Context.MODE_PRIVATE)
+        val encoded = PersonalCalibrationProfileCodec.encode(profile)
+        prefs.edit().putString("personalProfile:external_rotation", encoded).commit()
+        val original = fixture().first
+        val legacy = original.copy(payload = original.payload - WirePayloadKeys.TRACKING_PROFILE_ID)
+        assertEquals(ExerciseTrackingProfiles.resolve("external_rotation", "외회전").id, analyze(legacy).trackingProfileId)
+        assertEquals(encoded, prefs.getString("personalProfile:external_rotation", null))
+    }
+
+    @Test fun reviewedPatternSnapshotDoesNotReplaceTheGenericCounter() {
+        val original = fixture().first
+        val generic = ExerciseTrackingProfiles.resolve("external_rotation", "외회전")
+        val key = PatternCompatibility("owner", ExerciseMeasurementContracts.resolve(generic.exerciseId).recipe,
+            "LEFT", "OUTSIDE", "watch", "watch-native-si-v1")
+        val runtime = PatternRuntimeProfile("candidate", 1, "a".repeat(64), key, List(33) { List(6) { 0.0 } },
+            List(6) { 1.0 }, listOf(0), 3_000_000_000, 1_800_000_000, 4_800_000_000, .2)
+        val captured = original.copy(payload = original.payload + mapOf(
+            "watchDeviceId" to key.deviceId,
+            "patternBinding" to PatternCompatibilityCodec.encode(key),
+            "patternActiveCandidateHash" to runtime.candidateHash,
+            "patternActiveSnapshot" to java.util.Base64.getEncoder().encodeToString(PatternRuntimeCodec.encode(runtime)),
+            "patternActiveUsed" to "true",
+            "patternActiveInterrupted" to "false",
+        ))
+        assertEquals(generic.id, analyze(captured).trackingProfileId)
+    }
+
+    @Test fun capturedPersonalSettingsAreIgnoredAfterRecalibration() {
         val old = PersonalCalibrationProfile("old-profile", 1, "external_rotation", "standard", "LEFT",
             "WRIST_BONE", "Galaxy Watch8", 1, 1, 0.1, 0.1, 0.8, 1.2, 1.0, 1500, 0.0, 5, 111)
         val later = old.copy(profileId = "later-profile", medianRepDurationMs = 7000, createdAtMs = 999)
@@ -119,7 +149,7 @@ class AnalysisRecoveryTest {
             WirePayloadKeys.TRACKING_PROFILE_ID to capturedProfile.id,
             WirePayloadKeys.TRACKING_PROFILE_SNAPSHOT to TrackingProfileSnapshot.encode(capturedProfile),
         ))
-        assertEquals(capturedProfile.id, analyze(captured).trackingProfileId)
+        assertEquals(ExerciseTrackingProfiles.resolve("external_rotation", "외회전").id, analyze(captured).trackingProfileId)
     }
 
     private fun analyze(manifest: WireEnvelope = fixture().first): SetAnalysisUi {
