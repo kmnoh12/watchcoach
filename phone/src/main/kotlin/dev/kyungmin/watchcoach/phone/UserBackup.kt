@@ -140,6 +140,8 @@ internal class UserBackup(private val context: Context, private val beforeStep: 
             check(file.parentFile?.let { it.isDirectory || it.mkdirs() } == true)
             writeSynced(file, bytes)
         }
+        // Held in memory since the app started; the restored unit decides how suggested weights are rounded.
+        ExerciseDefaults.poundSteps = WorkoutUnitStore(context).defaultUnitIsPounds()
     }
 
     private fun writeSynced(file: File, bytes: ByteArray) {

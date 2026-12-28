@@ -86,6 +86,20 @@ class UserBackupTest {
         assertTrue(RoutineLibraryStore(app).load().getOrThrow()!!.customExercises.any { it.id == custom.id })
     }
 
+    // The 5 lb snapping of suggested weights is held in memory, so a restore has to set it again.
+    @Test fun restoredUnitAlsoDecidesHowSuggestedWeightsAreRounded() {
+        val bench = WorkoutData.catalog.first { it.id == "flat_bench" }
+        fun pounds() = ExerciseDefaults.startingWeight(bench)!! * POUNDS_PER_KG
+        val pound = exported()
+        WorkoutUnitStore(app).saveDefaultUnitIsPounds(false)
+        val kilogram = exported()
+        val kilogramStart = pounds()
+        UserBackup(app).restore(read(pound))
+        assertEquals(roundPounds(pounds()), pounds(), 1e-6)
+        UserBackup(app).restore(read(kilogram))
+        assertEquals(kilogramStart, pounds(), 1e-6)
+    }
+
     @Test fun restoreReplacesLaterDataAndKeepsDeviceState() {
         val file = exported()
         val before = state()
