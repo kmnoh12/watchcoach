@@ -347,6 +347,8 @@ internal class EditPageView(context: Context) : Grid432(context) {
         // Baselines from the design sheet (top + 0.841 x size).
         placeText(clock, 116, 316, WatchWorkoutFace.CLOCK_BASELINE); placeText(name, 63, 369, 88f, fit = true)
         placeText(sub, 52, 380, if (measure) 116.5f else 90f)
+        number.isClickable = true
+        weightChip.visibility = VISIBLE
         sub.typeface = if (measure) Typeface.DEFAULT else Typeface.create("sans-serif-medium", Typeface.NORMAL)
         val segTop = 102
         place(segTrack, 50, segTop, 382, segTop + 44); place(segPrevious, 54, segTop + 4, 214, segTop + 40); place(segNext, 218, segTop + 4, 378, segTop + 40)
@@ -382,6 +384,7 @@ internal class EditPageView(context: Context) : Grid432(context) {
         }
         number.isClickable = false
         finish.text = action
+        finish.alpha = 1f
         showSelection()
         requestLayout()
     }

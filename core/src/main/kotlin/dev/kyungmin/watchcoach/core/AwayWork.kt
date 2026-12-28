@@ -60,7 +60,9 @@ data class WatchPlan(
                 },
                 performedReps = emptyMap(), phase = WorkoutPhase.WORKING, restEndAtMs = 0, pausedRestRemainingMs = 0, paused = false,
                 startedAtMs = 1, pausedSinceMs = 0, totalPausedMs = 0, lastSequence = 0, lastCompletedSetKey = null, captureStates = emptyMap()),
-            policy, manualAutoFinish, poundExercises, bindings)
+            policy, manualAutoFinish, poundExercises, bindings + snapshot.plannedSets.mapNotNull { set ->
+                set.cardioSettings?.let { set.setId to it.encode() }
+            })
 
         fun decode(payload: String): WatchPlan {
             val fields = payload.split('|')

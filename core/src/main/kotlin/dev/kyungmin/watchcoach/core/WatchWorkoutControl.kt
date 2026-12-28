@@ -31,8 +31,10 @@ data class WatchWorkoutControl(val commandId: String, val action: WatchWorkoutAc
     val setId: String, val attemptId: String, val planHash: String? = null, val side: String? = null, val placement: String? = null,
     val deltaSeconds: Int? = null, val restSeconds: Int? = null, val restEndAtMs: Long? = null,
     val which: String? = null, val reps: Int = -1, val weightKg: Double? = null, val seq: Long = 0, val pausedRestRemainingMs: Long? = null,
-    val editSetId: String? = null, val editAttemptId: String? = null) {
+    val editSetId: String? = null, val editAttemptId: String? = null,
+    val cardioSettings: CardioSettings? = null) {
     init {
+        require(cardioSettings == null || action == WatchWorkoutAction.EDIT_SET && which == "CURRENT" && reps == -1 && weightKg == null)
         require(seq >= 0 && (pausedRestRemainingMs == null || pausedRestRemainingMs >= 0))
         require(editSetId == null && editAttemptId == null || action == WatchWorkoutAction.EDIT_SET)
         require((editSetId == null) == (editAttemptId == null))
@@ -51,7 +53,7 @@ data class WatchWorkoutControl(val commandId: String, val action: WatchWorkoutAc
         require(pausedRestRemainingMs == null || action in setOf(WatchWorkoutAction.REST_ADJUST, WatchWorkoutAction.REST_PAUSE))
         require(if (action == WatchWorkoutAction.EDIT_SET)
             which in setOf("PREVIOUS", "NEXT", "CURRENT") && reps in -1..9999 && (weightKg == null || weightKg.isFinite() && weightKg >= 0) &&
-                (reps >= 0 || weightKg != null) && (which != "CURRENT" || (reps == -1 && weightKg != null))
+                (reps >= 0 || weightKg != null || cardioSettings != null) && (which != "CURRENT" || (reps == -1 && (weightKg != null || cardioSettings != null)))
             else which == null && (if (action == WatchWorkoutAction.COMPLETE_OTHER_SIDE) reps in -1..9999 else reps == -1) && weightKg == null)
         require(planHash == null || planHash.matches(CONTROL_HASH))
         require((side == null && placement == null) ||
@@ -66,7 +68,8 @@ data class WatchWorkoutControl(val commandId: String, val action: WatchWorkoutAc
             "deltaSeconds" to (deltaSeconds?.toString() ?: ""), "restSeconds" to (restSeconds?.toString() ?: ""),
             "restEndAtMs" to (restEndAtMs?.toString() ?: ""), "which" to which.orEmpty(), "reps" to reps.toString(),
             "weightKg" to (weightKg?.toString() ?: "")) else emptyMap()) + (if (editSetId != null)
-            mapOf("editSetId" to editSetId, "editAttemptId" to editAttemptId.orEmpty()) else emptyMap())))
+            mapOf("editSetId" to editSetId, "editAttemptId" to editAttemptId.orEmpty()) else emptyMap()) +
+            (cardioSettings?.let { mapOf("cardio" to it.encode()) } ?: emptyMap())))
     companion object {
         /** How long ago the watch made this command, added as it is sent. An extra field, so older phones ignore it and it is
          * not part of the command's identity. Phone and watch clocks are never compared. */
@@ -87,7 +90,8 @@ data class WatchWorkoutControl(val commandId: String, val action: WatchWorkoutAc
                 e.payload["which"]?.takeIf { it.isNotEmpty() }, e.payload["reps"]?.toInt() ?: -1,
                 e.payload["weightKg"]?.takeIf { it.isNotEmpty() }?.toDouble(),
                 e.payload["seq"]?.toLong() ?: 0, e.payload["pausedRestRemainingMs"]?.takeIf { it.isNotEmpty() }?.toLong(),
-                e.payload["editSetId"]?.takeIf { it.isNotEmpty() }, e.payload["editAttemptId"]?.takeIf { it.isNotEmpty() })
+                e.payload["editSetId"]?.takeIf { it.isNotEmpty() }, e.payload["editAttemptId"]?.takeIf { it.isNotEmpty() },
+                e.payload["cardio"]?.let(CardioSettings::decode))
         }
     }
 }

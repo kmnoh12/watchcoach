@@ -125,8 +125,8 @@ internal class WorkoutSheetCoordinator(
         showSheet { dismiss ->
             SheetOptions(
                 DisplayLabels.exerciseName(context, routineExercise.exercise),
-                listOf(
-                    SheetItem(
+                listOfNotNull(
+                    if (routineExercise.exercise.cardioMachine == null) SheetItem(
                         KIcon.Sliders,
                         if (host.usesPounds(workout, routineExercise.exercise.id)) {
                             context.getString(R.string.workout_unit_kg)
@@ -137,7 +137,7 @@ internal class WorkoutSheetCoordinator(
                         host.toggleExerciseUnit(workout, routineExercise.exercise.id)
                         dismiss()
                         host.showActiveWorkout()
-                    },
+                    } else null,
                     SheetItem(
                         KIcon.Clock,
                         context.getString(R.string.label_rest_time),
@@ -166,12 +166,12 @@ internal class WorkoutSheetCoordinator(
                             }
                         }
                     },
-                    SheetItem(KIcon.Swap, context.getString(R.string.action_replace_exercise), featured = true) {
+                    if (routineExercise.exercise.cardioMachine == null) SheetItem(KIcon.Swap, context.getString(R.string.action_replace_exercise), featured = true) {
                         dismiss()
                         showExerciseAlternatives(workout.routine, pageIndex) {
                             host.returnToBrowsedWorkoutPage(workout, pageIndex)
                         }
-                    },
+                    } else null,
                     SheetItem(KIcon.Plus, context.getString(R.string.routine_add_exercise), featured = true) {
                         dismiss()
                         host.openWorkoutAddLibrary(workout, pageIndex)
@@ -386,17 +386,17 @@ internal class WorkoutSheetCoordinator(
         showSheet { dismiss ->
             SheetOptions(
                 DisplayLabels.exerciseName(context, exercise),
-                listOf(
+                listOfNotNull(
                     SheetItem(KIcon.Play, context.getString(R.string.exercise_animation)) { dismiss(); host.showExerciseInfo(exercise, onReturn) },
                     SheetItem(KIcon.Info, context.getString(R.string.exercise_info), featured = true) { dismiss(); host.showExerciseInfo(exercise, onReturn) },
                     SheetItem(KIcon.Trash, context.getString(R.string.action_delete_exercise), destructive = true) {
                         dismiss()
                         host.removeExerciseWithUndo(routine, index, active, onReturn)
                     },
-                    SheetItem(KIcon.Swap, context.getString(R.string.action_replace_exercise), featured = true) {
+                    if (exercise.cardioMachine == null) SheetItem(KIcon.Swap, context.getString(R.string.action_replace_exercise), featured = true) {
                         dismiss()
                         showExerciseAlternatives(routine, index, onReturn)
-                    },
+                    } else null,
                 ),
             )
         }

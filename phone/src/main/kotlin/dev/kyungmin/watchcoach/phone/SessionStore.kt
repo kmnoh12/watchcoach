@@ -135,7 +135,22 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
                     val edited = done ?: (if (command.which == "PREVIOUS") previous else target)
                         ?: return@runCatching rejected(WatchWorkoutControlStatus.REJECTED)
                     // Every tap on + or − is its own message; one that was lost arrives again after the later ones.
-                    if (edited.cardioSettings != null) return@runCatching rejected(WatchWorkoutControlStatus.REJECTED)
+                    val cardio = command.cardioSettings
+                    if (cardio != null || edited.cardioSettings != null) {
+                        if (cardio == null || edited.cardioSettings?.machine != cardio.machine || edited.completed || current.paused)
+                            return@runCatching rejected(WatchWorkoutControlStatus.REJECTED)
+                        val order = editOrder(current.sessionId)
+                        val key = "${edited.setId}:${edited.attemptId}:cardio"
+                        if (command.seq > 0 && command.seq <= order.optLong(key))
+                            return@runCatching rejected(WatchWorkoutControlStatus.DUPLICATE)
+                        if (command.seq > 0) editOrder = order.put(key, command.seq).toString()
+                        val updated = current.copy(plannedSets = current.plannedSets.map {
+                            if (it === edited) it.copy(cardioSettings = cardio) else it
+                        })
+                        val result = answer(WatchWorkoutControlStatus.APPLIED, updated)
+                        check(commit(updated, watchCommand = command, watchAck = result.ack, editOrder = editOrder))
+                        return@runCatching result.copy(snapshot = read())
+                    }
                     val order = editOrder(current.sessionId)
                     fun newer(field: String) = command.seq == 0L || command.seq > order.optLong("${edited.setId}:${edited.attemptId}:$field")
                     val reps = command.reps.takeIf { it >= 0 && done == null && newer("reps") }

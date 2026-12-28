@@ -1171,6 +1171,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             override fun resumeSession() = this@WearWorkoutService.resumeSession()
             override fun adjustSetClock(deltaSeconds: Int) = setClock.adjust(deltaSeconds)
             override fun applyOwnStep(type: String, intent: Intent) {
+                if (type == "REST" || type == "SET") {
+                    cardio.finish(sessionId, setId, attemptId, true)
+                    cardioSettings = intent.getStringExtra("cardioSettings")?.let(dev.kyungmin.watchcoach.core.CardioSettings::decode)
+                }
                 setClock.applyCommand(intent, type, MUTATING_COMMANDS)
                 applyWorkoutDisplay(intent)
                 when (type) {

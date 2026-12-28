@@ -2000,10 +2000,7 @@ class MainActivity : ComponentActivity() {
             val set = item.sets.singleOrNull()?.takeIf { !it.completed && item.exercise.cardioMachine == settings.machine } ?: return
             beginWorkoutEdit(workout)
             set.cardioSettings = settings
-            if (activeWorkout === workout) {
-                if (persistActiveWorkout(workout)) resyncActiveWorkoutToWatch(workout)
-            } else savePendingWorkoutEdit(workout)
-            bumpWorkoutUi()
+            saveWorkoutChanges(workout)
         }
 
         override fun onEditValue(exerciseIndex: Int, setIndex: Int, field: SetField, value: String) {

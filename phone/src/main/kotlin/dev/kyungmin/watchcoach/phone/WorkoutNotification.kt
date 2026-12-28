@@ -73,7 +73,7 @@ internal data class WorkoutControlState(
         else ctx.countText(R.plurals.count_reps, set.targetReps)
 
     private fun nextDescription(ctx: Context, set: PlannedSetSnapshot): String {
-        val target = if (set.exerciseKind == ExerciseKind.HOLD) countText(ctx, set, false) else set.targetReps.toString()
+        val target = if (SetClock.isHold(set)) countText(ctx, set, false) else set.targetReps.toString()
         return listOfNotNull(weight(ctx, set), target).joinToString(" × ")
     }
 

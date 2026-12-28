@@ -548,8 +548,20 @@ internal class WearAwayCoordinator(
     private fun autoFinish(sessionId: String): Boolean = host.away.plan(sessionId)?.manualAutoFinish ?: true
 
     private fun bound(sessionId: String, command: String, setId: String): String {
-        val binding = host.away.plan(sessionId)?.bindings?.get(setId)?.split('|')?.takeIf { it.size == 5 } ?: return command
-        return WearSync.parse(command).toMutableList().also { fields -> binding.forEachIndexed { i, value -> fields[17 + i] = value } }.joinToString("|")
+        val encoded = host.away.plan(sessionId)?.bindings?.get(setId) ?: return command
+        val fields = WearSync.parse(command).toMutableList()
+        val machine = dev.kyungmin.watchcoach.core.CardioMachine.fromId(fields.getOrNull(3).orEmpty())
+        if (machine != null) {
+            val settings = runCatching { dev.kyungmin.watchcoach.core.CardioSettings.decode(encoded) }.getOrNull()
+            if (settings?.machine == machine) {
+                while (fields.size <= 40) fields.add("")
+                fields[40] = encoded
+                return fields.joinToString("|")
+            }
+        }
+        val binding = encoded.split('|').takeIf { it.size == 5 } ?: return command
+        binding.forEachIndexed { i, value -> fields[17 + i] = value }
+        return fields.joinToString("|")
     }
 
     private fun withUnits(sessionId: String, command: String, previousExercise: String?): String {
