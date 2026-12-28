@@ -73,8 +73,6 @@ class SettingsActions(val back: () -> Unit, val profile: () -> Unit = {}, val te
 internal fun SettingsScreen(
     actions: SettingsActions,
     progression: ProgressionSettings = ProgressionSettings(),
-    personalization: Boolean = true,
-    onPersonalizationChange: (Boolean) -> Boolean = { true },
     oneArmOnly: Boolean = false,
     onOneArmOnlyChange: (Boolean) -> Boolean = { true },
     manualAutoFinish: Boolean = true,
@@ -253,21 +251,6 @@ private fun DefaultRestSection(seconds: Map<RestMuscleGroup, Int>, onClick: (Res
                 Text(stringResource(R.string.unit_sec_format, seconds[group] ?: group.defaultSeconds), color = KColors.Accent)
             }
         }
-    }
-}
-
-@Composable
-private fun PersonalizationSection(enabled: Boolean, onChange: (Boolean) -> Boolean) {
-    var on by remember { mutableStateOf(enabled) }
-    Row(Modifier.fillMaxWidth().kOutlinedCard(KShape.Panel, KColors.Outline).padding(horizontal = 16.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.settings_calibration), color = KColors.White, fontSize = 16.sp)
-            Spacer(Modifier.height(3.dp))
-            Text(stringResource(R.string.settings_calibration_hint), color = KColors.Soft, fontSize = 12.sp)
-        }
-        Spacer(Modifier.width(12.dp))
-        SquareSwitch(on, stringResource(R.string.settings_calibration)) { if (onChange(it)) on = it }
     }
 }
 

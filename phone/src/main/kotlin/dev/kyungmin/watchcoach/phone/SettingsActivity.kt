@@ -178,12 +178,6 @@ class SettingsActivity : ComponentActivity() {
                             }
                         })
                     },
-                    personalization = PersonalizationSetting.isEnabled(this@SettingsActivity),
-                    onPersonalizationChange = { on ->
-                        PersonalizationSetting.setEnabled(this@SettingsActivity, on).also { saved ->
-                            if (saved) PersonalizationSetting.pushToWatch(this@SettingsActivity) else saveFailed()
-                        }
-                    },
                     oneArmOnly = OneArmSetting.isEnabled(this@SettingsActivity),
                     onOneArmOnlyChange = { on -> OneArmSetting.setEnabled(this@SettingsActivity, on).also { if (!it) saveFailed() } },
                     manualAutoFinish = ManualAutoFinishSetting.isEnabled(this@SettingsActivity),
