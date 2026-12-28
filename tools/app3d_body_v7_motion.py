@@ -1266,6 +1266,81 @@ def cable_front_raise_away(cx=0., cy=-.54, widen=.08, hand_dx=0., hand_dy=0.):
     return fix
 
 
+def grasp(rig, P, S, info, side, wrist, fingers, palm, radius, offset):
+    """Fit one closed hand to the shaft in wrist coordinates and carry that grip through the rep."""
+    from types import SimpleNamespace
+    from build_v5_hand_viewer_copy import fit_hand
+
+    sign = 1 if side == "l" else -1
+    h, mid, index, pinky = (rig.P[rig.ni[n + side]] for n in ("hand_", "middle_01_", "index_01_", "pinky_01_"))
+    forward = nrm(mid - h)
+    normal = nrm(np.cross(forward, pinky - index))
+    normal *= -np.sign(normal[0] * sign)
+    axis = np.cross(forward, normal)
+    centre = h + offset[0] * forward + offset[1] * normal + .010 * sign * axis
+    bone = info["hand0"][0, "lr".index(side)]
+    rotation = bone[None, :3, :3].transpose(0, 2, 1)
+    translation = bone[None, :3, 3]
+    q = dict.fromkeys(rig.names, rotation)
+    t = dict.fromkeys(rig.names, translation)
+    handle = ("grip", centre @ rotation + translation, axis @ rotation,
+              [radius], [-.15], [.15])
+    hand = SimpleNamespace(u=rig.OW, n=rig.O, names=rig.names, heads=dict(zip(rig.names, rig.P)),
+                           tris=rig.source_triangles)
+    fitted = P[:1].copy()
+    fit_hand(hand, fitted, q, t, side, handle)
+    ids = rig.OW[:, [j for j in rig.hand if rig.names[j].endswith(side)]].sum(1) > .3
+    local = (fitted[0, ids] - bone[:3, 3]) @ bone[:3, :3]
+    original = info["hand0"][:, "lr".index(side)]
+    P[:, ids] = local @ original[:, :3, :3].transpose(0, 2, 1) + original[:, None, :3, 3]
+    R = np.stack([fingers, palm, np.cross(fingers, palm)], -1) @ np.stack([forward, normal, axis])
+    S[:, rig.ni["hand_" + side], :3, :3] = R
+    S[:, rig.ni["hand_" + side], :3, 3] = wrist - R @ h
+    place_arm(rig, S, info, side, wrist=wrist)
+    return wrist + R @ (centre - h)
+
+
+def cable_span(c, name, start, end, axis=2):
+    """Keep the two packed surfaces and the source mesh on the same moving end planes."""
+    from retarget_app3d_cable_hands import span
+    for i in c.pick(name):
+        c.hold(i)
+        a = c.ends(i)[0]
+        c.rigid([i], [], np.eye(3), start[0] - a)
+        c.aim(i, start[0] + end - start, near=start[0])
+        c.rigid([i], [], np.eye(3), start - start[0])
+    for i in c.objects(name):
+        obj, verts, matrices = c.objs[i]
+        span(obj, start, end, axis=axis, radial=np.linalg.norm(matrices[0, 0, :3]))
+        c.objs[i] = (obj, verts, np.asarray(obj["m"]).reshape(-1, 4, 4))
+
+
+def pushdown(rig, c, acts, P, S, info):
+    """Bend about the elbows, keeping the overhand grip on the bar."""
+    P = np.repeat(P[:1], len(acts), 0) + [0, -.07, 0]
+    S, info = rig.skeleton(P)
+    angle = np.radians(32 - 109 * acts)
+    fingers = np.stack([np.zeros_like(acts), np.cos(angle), np.sin(angle)], 1)
+    palm = np.stack([np.zeros_like(acts), np.sin(angle), -np.cos(angle)], 1)
+    grips = []
+    for side, sign in zip("lr", (-1, 1)):
+        shoulder = joint(rig, S, "upperarm_" + side)
+        upper, lower, hand = (rig.P[rig.ni[n + side]] for n in ("upperarm_", "lowerarm_", "hand_"))
+        elbow = shoulder + nrm(np.array([.17 * sign, .25, -1])) * np.linalg.norm(lower - upper)
+        wrist = elbow + fingers * np.linalg.norm(hand - lower)
+        info[side]["elbow"] = elbow
+        grips.append(grasp(rig, P, S, info, side, wrist, fingers, palm, .020, (.070, .031)))
+    centre = play(((grips[0] + grips[1]) / 2)[:, None], acts, c.acts)[:, 0]
+    cable = "cable.025"
+    pulley = max(c.ends(c.pick(cable)[0]), key=lambda p: p[2])
+    eye = centre + .090 * nrm(pulley - centre)
+    cable_span(c, "bar.005", centre - [.27, 0, 0], centre + [.27, 0, 0])
+    cable_span(c, "handle_stem", centre, eye)
+    cable_span(c, cable, np.broadcast_to(pulley, eye.shape), eye, axis=1)
+    stack_follows(c, np.linalg.norm(pulley - eye, axis=1))
+    return P, S, info
+
+
 def straight_arm_pulldown(rig, c, acts, P, S, info):
     """Carry the fitted starting grip on an arc around the shoulders."""
     # Reuse the initial grasp so the fingers never slide around the shaft.
@@ -1350,6 +1425,7 @@ def hip_thrust_barbell(rig, c, acts, P, S, info):
 
 
 MOTIONS = {
+    "cable_tower~h=high~g=straight~p=down": pushdown,
     "hip_thrust_barbell": hip_thrust_barbell,
     "cable_tower~h=high~g=straight~p=straight_arm": straight_arm_pulldown,
     "cable_tower~h=low~g=straight~p=up": cable_front_raise_away(cy=-.54, widen=.08),
