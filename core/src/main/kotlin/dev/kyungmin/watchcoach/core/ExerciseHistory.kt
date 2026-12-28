@@ -1,5 +1,7 @@
 package dev.kyungmin.watchcoach.core
 
+import java.time.temporal.ChronoField.EPOCH_DAY
+
 data class LoggedSet(
     val weightKg: Double?, val reps: Int,
     val targetReps: Int? = null, val isWarmup: Boolean = false,
@@ -40,7 +42,7 @@ object ExerciseHistoryCodec {
     fun decode(text: String): List<ExerciseLog> = text.lineSequence().mapNotNull { line -> runCatching {
         val parts = line.split('\t')
         if (parts.size !in 3..8) return@mapNotNull null
-        val day = parts[1].toLongOrNull() ?: return@mapNotNull null
+        val day = parts[1].toLongOrNull()?.takeIf { EPOCH_DAY.range().isValidValue(it) } ?: return@mapNotNull null
         val sets = parts[2].split(',').mapNotNull { cell ->
             val c = cell.split(':')
             if (c.size < 2) return@mapNotNull null

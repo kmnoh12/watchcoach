@@ -6,6 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
 import java.time.ZoneId
+import java.time.temporal.ChronoField.EPOCH_DAY
 
 /** What the user changed in one recorded set; null leaves that field, and who counted it, as stored. */
 internal data class RecordSetEdit(val weightKg: Double? = null, val reps: Int? = null, val otherReps: Int? = null)
@@ -49,7 +50,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
                 require(key == "session:${snapshot.sessionId}")
                 Evidence(snapshot, record.getString("title"),
                     record.getInt("minutes"), record.optLong("analysisRevision", 0L), record.optLong("finishedAtMs", snapshot.startedAtMs + record.getInt("minutes") * 60_000L + snapshot.totalPausedMs),
-                    record.optLong("epochDay", Long.MIN_VALUE).takeIf { it != Long.MIN_VALUE })
+                    filedDay(record))
                     .also { decoded[key] = Decoded(value, until, it) }
             }.getOrNull()
         }.sortedWith(compareByDescending<Evidence> { it.snapshot.startedAtMs }.thenBy { it.snapshot.sessionId })
@@ -148,7 +149,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         val record = prefs.getString(key, null)?.let(::JSONObject) ?: JSONObject()
             .put("snapshot", WorkoutSnapshotCodec.encode(snapshot))
             .put("title", title).put("minutes", minutes).put("usePounds", usePounds)
-            .put("epochDay", Instant.ofEpochMilli(snapshot.startedAtMs).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay())
+            .put("epochDay", startDay(snapshot))
             .put("projected", false).put("finishedAtMs", nowMs()).put("weightsUnified", true)
         // The running workout's unit slot is reused by the next session.
         if (usePounds && !record.has("poundExercises")) {
@@ -176,7 +177,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         if (prefs.contains(key)) return
         val record = JSONObject().put("snapshot", WorkoutSnapshotCodec.encode(snapshot))
             .put("title", title).put("minutes", minutes).put("usePounds", usePounds)
-            .put("epochDay", Instant.ofEpochMilli(snapshot.startedAtMs).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay())
+            .put("epochDay", startDay(snapshot))
             .put("projected", false).put("finishedAtMs", nowMs()).put("weightsUnified", true)
         if (usePounds) {
             val pounds = WorkoutUnitStore(context).poundExercises(snapshot.sessionId)
@@ -500,7 +501,8 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
             val record = prefs.getString("session:$sessionId", null)?.let(::JSONObject) ?: return@synchronized emptyList()
             val snapshot = decode(record)
             val history = historyForRecords()
-            ProgressionPlanStore(context).logs(snapshot, record.getLong("epochDay")).flatMap { log ->
+            val day = filedDay(record) ?: startDay(snapshot)
+            ProgressionPlanStore(context).logs(snapshot, day).flatMap { log ->
                 val name = snapshot.plannedSets.firstOrNull { it.exerciseIndex == log.exerciseIndex }?.exerciseName?.ifBlank { log.exerciseId }
                     ?: return@flatMap emptyList()
                 PersonalRecords.detect(history, log).map { name to it }
@@ -516,13 +518,19 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         // Finished evidence is unbounded; the fast history cache keeps a bounded comparison window.
         val legacy = ExerciseHistoryStore(context).load().all
         val full = readEvidence(null).flatMap { evidence ->
-            val day = evidence.epochDay ?: Instant.ofEpochMilli(evidence.snapshot.startedAtMs).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
+            val day = evidence.epochDay ?: startDay(evidence.snapshot)
             ProgressionPlanStore(context).logs(evidence.snapshot, day)
         }
         // Prefer complete owned sessions over their cached projections, once per exercise.
         val owned = full.map { it.sessionId to it.exerciseId }.toSet()
         ExerciseHistory((legacy.filterNot { it.sessionId != null && (it.sessionId to it.exerciseId) in owned } + full).filter(::hasDoneSet))
     }
+
+    private fun filedDay(record: JSONObject): Long? =
+        record.optLong("epochDay", Long.MIN_VALUE).takeIf { EPOCH_DAY.range().isValidValue(it) }
+
+    private fun startDay(snapshot: WorkoutSnapshot): Long =
+        Instant.ofEpochMilli(snapshot.startedAtMs).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
 
     /**
      * The one-time 5 kg move (ExerciseHistoryStore) rewrote only the history cache. Sessions finished before it are read
@@ -619,7 +627,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         if (record.optBoolean("projected")) return
         val snapshot = decode(record)
         val done = snapshot.plannedSets.filter { it.completed }
-        val day = record.getLong("epochDay")
+        val day = filedDay(record) ?: startDay(snapshot)
         val analyses = SetAnalysisStore(context).readForSession(snapshot.sessionId, allowLegacyScan = false, savedSnapshot = snapshot).rows
         // An exercise the session skipped is not history: it would show as a "0회" day and push real sessions
         // out of the bounded history window.
@@ -627,7 +635,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         val volume = finishedVolume(snapshot)
         WorkoutLogStore(context).add(WorkoutLog(day, record.getString("title"), record.getInt("minutes"), done.count { it.cardioSettings == null },
             volume.knownKg, snapshot.sessionId, volume.totalKg != null))
-        record.put("projected", true)
+        record.put("epochDay", day).put("projected", true)
         check(prefs.edit().putString(key, record.toString()).commit()) { "Failed to confirm workout projections" }
     }
 

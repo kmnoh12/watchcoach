@@ -1,16 +1,53 @@
 package dev.kyungmin.watchcoach.phone
 
 import dev.kyungmin.watchcoach.core.*
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.LocalDate
+import java.time.ZoneId
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class ExerciseRecordOverviewTest {
+    @Test fun aBrokenDateInOldExerciseHistoryDoesNotHideTheValidRecords() {
+        val app = RuntimeEnvironment.getApplication()
+        val good = ExerciseLog("curl", 19_000, listOf(LoggedSet(20.0, 8)))
+        val damaged = good.copy(epochDay = 999_999_999_999)
+        assertTrue(app.getSharedPreferences("exercise-history", 0).edit()
+            .putString("logs", ExerciseHistoryCodec.encode(listOf(good, damaged))).commit())
+
+        val records = ExerciseRecordOverview.from(app, FinishedWorkoutStore(app).historyForRecords(), "curl", false)
+        assertEquals(listOf("2022-01-08"), records.records.map { it.first })
+    }
+
+    @Test fun aBrokenArchiveDateCanBeReadFromTheWorkoutStart() {
+        val app = RuntimeEnvironment.getApplication()
+        val store = FinishedWorkoutStore(app)
+        val day = LocalDate.parse("2026-12-01")
+        val time = day.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val snapshot = WorkoutSnapshot(sessionId = "archived", routineId = "routine", exerciseIndex = 0, setIndex = 0,
+            plannedSets = listOf(PlannedSetSnapshot(0, "curl", 0, 10, 20.0, true, performedReps = 8, repSource = SetRepSource.MANUAL)),
+            performedReps = mapOf("curl" to 8), phase = WorkoutPhase.WORKING, restEndAtMs = 0, pausedRestRemainingMs = 0,
+            paused = false, startedAtMs = time, pausedSinceMs = 0, totalPausedMs = 0, lastSequence = 0,
+            lastCompletedSetKey = null, captureStates = emptyMap())
+        store.finish(snapshot, "운동", 3)
+        val prefs = app.getSharedPreferences("finished-workouts", 0)
+        val record = JSONObject(prefs.getString("session:archived", null)!!)
+            .put("epochDay", 999_999_999_999).put("projected", false)
+        assertTrue(prefs.edit().putString("session:archived", record.toString()).commit())
+
+        val records = ExerciseRecordOverview.from(app, store.historyForRecords(), "curl", false)
+        assertEquals(listOf("2026-12-01"), records.records.map { it.first })
+        assertEquals(1, store.replay())
+        assertFalse(store.hasInterrupted())
+        assertEquals(day.toEpochDay(), WorkoutLogStore(app).load().single().epochDay)
+    }
+
     @Test fun countsActualCompletedValuesAndKeepsTimeSeparate() {
         val history = ExerciseHistory(listOf(
             ExerciseLog("curl", 3, listOf(LoggedSet(20.0, 8, targetReps = 10), LoggedSet(20.0, 10, completed = false), LoggedSet(20.0, 10, repsEntered = false))),
