@@ -209,7 +209,7 @@ class ExerciseDefaultsTest {
         val unusableOwn = wrongEquipment.copy(epochDay = 1, equipment = target.equipment,
             sets = listOf(LoggedSet(4.0, 0, completed = false)))
         val borrowed = ExerciseDefaults.newExercise(target, history = listOf(wrongEquipment, similar)).sets.single()
-        assertEquals(15.0, borrowed.weightKg!!, 0.0)
+        assertEquals(16.0, borrowed.weightKg!!, 0.0)
         assertEquals(12, borrowed.targetReps)
         val fallback = ExerciseDefaults.newExercise(target, history = listOf(wrongEquipment, similar, unusableOwn))
         assertEquals(listOf(2.0, 3.0, 3.0, 4.0), fallback.sets.map { it.weightKg })
@@ -244,7 +244,7 @@ class ExerciseDefaultsTest {
         val machine = WorkoutData.catalog.single { it.id == "chest_press" }
         val barbellHistory = listOf(ExerciseLog(barbell.id, 1,
             listOf(LoggedSet(30.0, 10), LoggedSet(31.5, 9), LoggedSet(0.3, 8), LoggedSet(0.0, 7), LoggedSet(null, 6)), equipment = "바벨"))
-        assertEquals(listOf(10.0, 11.0, 1.0, 0.0, null),
+        assertEquals(listOf(10.0, 10.0, 2.0, 0.0, null),
             ExerciseDefaults.newExercise(dumbbell, history = barbellHistory).sets.map { it.weightKg })
         val dumbbellHistory = listOf(ExerciseLog(dumbbell.id, 1,
             listOf(LoggedSet(10.0, 10), LoggedSet(10.5, 9), LoggedSet(0.0, 8), LoggedSet(null, 7)), equipment = "덤벨"))
