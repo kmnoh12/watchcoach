@@ -29,6 +29,7 @@ class StartDirectionReviewActivity : ComponentActivity() {
             val padding = (20 * resources.displayMetrics.density).toInt()
             setPadding(padding, padding, padding, padding); setBackgroundColor(Color.rgb(9, 12, 11))
         }
+        content.padForSystemBars()
         setContentView(ScrollView(this).apply { addView(content) })
         content.addView(text(title, 24f))
     }

@@ -85,10 +85,7 @@ class CalibrationReviewActivity : ComponentActivity() {
         image?.setImageBitmap(null); imageBitmap?.recycle(); imageBitmap = null; image = null
         markerButtons = emptyList()
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 24, 24, 32); setBackgroundColor(Color.rgb(9, 12, 11)) }
-        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
-            val bars = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars())
-            view.setPadding(24 + bars.left, 24 + bars.top, 24 + bars.right, 32 + bars.bottom); insets
-        }
+        content.padForSystemBars()
         setContentView(ScrollView(this).apply { addView(content) })
     }
     private fun text(value: String, size: Float = 14f) = TextView(this).apply { text = labCore(value); textSize = size; setTextColor(Color.LTGRAY); setPadding(0, 6, 0, 6) }
@@ -526,5 +523,19 @@ class CalibrationReviewActivity : ComponentActivity() {
             val x = ((selectedNs - from).toDouble() / (until - from) * width).toFloat()
             canvas.drawLine(x, 0f, x, height.toFloat(), paint)
         }
+    }
+}
+
+/** Android 15+ draws these plain View screens edge to edge: add the bars and the cutout to their own padding. */
+internal fun android.view.View.padForSystemBars() {
+    val left = paddingLeft
+    val top = paddingTop
+    val right = paddingRight
+    val bottom = paddingBottom
+    androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(this) { view, insets ->
+        val bars = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+            androidx.core.view.WindowInsetsCompat.Type.displayCutout())
+        view.setPadding(left + bars.left, top + bars.top, right + bars.right, bottom + bars.bottom)
+        insets
     }
 }

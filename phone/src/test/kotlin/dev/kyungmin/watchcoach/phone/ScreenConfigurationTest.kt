@@ -63,21 +63,47 @@ class ScreenConfigurationTest {
         }
     }
     @Test
+    @Config(sdk = [35], qualifiers = "ko-rKR-w800dp-h360dp-land-xhdpi")
     fun landscapeSideBarsAndCutoutsStayOutsideContent() {
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup().visible()
         try {
             val root = MainActivity::class.java.getDeclaredField("root").apply { isAccessible = true }
                 .get(controller.get()) as android.view.View
             val insets = androidx.core.view.WindowInsetsCompat.Builder()
-                .setInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars(), androidx.core.graphics.Insets.of(0, 24, 48, 0))
+                .setInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars(), androidx.core.graphics.Insets.of(0, 24, 48, 24))
                 .setInsets(androidx.core.view.WindowInsetsCompat.Type.displayCutout(), androidx.core.graphics.Insets.of(40, 0, 0, 0))
                 .build()
             androidx.core.view.ViewCompat.dispatchApplyWindowInsets(root, insets)
             assertEquals(40, root.paddingLeft)
             assertEquals(24, root.paddingTop)
             assertEquals(48, root.paddingRight)
+            assertEquals(24, root.paddingBottom)
         } finally {
             controller.pause().stop().destroy()
+        }
+    }
+
+    @Test
+    @Config(sdk = [35])
+    fun reviewToolScreensStayClearOfSystemBars() {
+        for (type in listOf(CalibrationReviewActivity::class.java, PatternCandidatesActivity::class.java,
+            StartDirectionReviewActivity::class.java)) {
+            val controller = Robolectric.buildActivity(type).setup().visible()
+            try {
+                val scroll = controller.get().findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0)
+                val content = (scroll as android.widget.ScrollView).getChildAt(0)
+                val left = content.paddingLeft
+                val top = content.paddingTop
+                val bottom = content.paddingBottom
+                androidx.core.view.ViewCompat.dispatchApplyWindowInsets(content, androidx.core.view.WindowInsetsCompat.Builder()
+                    .setInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars(), androidx.core.graphics.Insets.of(0, 24, 0, 48))
+                    .setInsets(androidx.core.view.WindowInsetsCompat.Type.displayCutout(), androidx.core.graphics.Insets.of(40, 0, 0, 0))
+                    .build())
+                assertEquals(type.simpleName, listOf(left + 40, top + 24, bottom + 48),
+                    listOf(content.paddingLeft, content.paddingTop, content.paddingBottom))
+            } finally {
+                controller.pause().stop().destroy()
+            }
         }
     }
 }

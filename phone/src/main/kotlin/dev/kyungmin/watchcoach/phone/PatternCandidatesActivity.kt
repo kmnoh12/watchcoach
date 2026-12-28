@@ -36,6 +36,7 @@ class PatternCandidatesActivity : ComponentActivity() {
         viewRevision++
         candidateListVisible = false
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 24, 24, 32); setBackgroundColor(Color.rgb(9, 12, 11)) }
+        content.padForSystemBars()
         setContentView(ScrollView(this).apply { addView(content) }); content.addView(text(title, 24f))
     }
     private fun text(value: String, size: Float = 14f) = TextView(this).apply { text = labCore(value); textSize = size; setTextColor(Color.LTGRAY); setPadding(0, 10, 0, 10) }
