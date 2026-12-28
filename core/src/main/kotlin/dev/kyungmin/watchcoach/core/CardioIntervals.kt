@@ -14,14 +14,14 @@ object CardioIntervals {
     data class Segment(val startMs: Long, val endMs: Long, val gait: Gait, val cadence: Int, val intensity: Double,
         val speedKmh: Double?, val averageBpm: Int?)
 
-    class Trace(val times: LongArray, val magnitudes: DoubleArray, val heart: List<Pair<Long, Int>>,
+    class Trace(val times: LongArray, val axes: List<DoubleArray>, val heart: List<Pair<Long, Int>>,
         val settings: List<Pair<Long, CardioSettings>> = emptyList())
 
     /** Lines are `a,ms,x,y,z` (accelerometer), `g,ms,x,y,z` (gyroscope), `h,ms,bpm`, `s,ms` (step) and `c,ms,settings` (machine values from then on). */
     fun parse(lines: Sequence<String>): Trace {
         var size = 0
         var times = LongArray(1024)
-        var values = DoubleArray(1024)
+        val axes = Array(3) { DoubleArray(1024) }
         val heart = ArrayList<Pair<Long, Int>>()
         val settings = ArrayList<Pair<Long, CardioSettings>>()
         for (line in lines) {
@@ -33,14 +33,16 @@ object CardioIntervals {
             val x = f[2].toDoubleOrNull() ?: continue
             val y = f[3].toDoubleOrNull() ?: continue
             val z = f[4].toDoubleOrNull() ?: continue
-            if (size == times.size) { times = times.copyOf(size * 2); values = values.copyOf(size * 2) }
-            times[size] = at; values[size] = sqrt(x * x + y * y + z * z); size++
+            if (size == times.size) { times = times.copyOf(size * 2); for (c in 0..2) axes[c] = axes[c].copyOf(size * 2) }
+            times[size] = at; axes[0][size] = x; axes[1][size] = y; axes[2][size] = z; size++
         }
-        return Trace(times.copyOf(size), values.copyOf(size), heart, settings)
+        return Trace(times.copyOf(size), axes.map { it.copyOf(size) }, heart, settings)
     }
 
     private const val STEP_MS = 40L          // 25 Hz grid
-    private const val WINDOW = 150           // 6 s
+    private const val WINDOW = 250           // 10 s
+    private val SWING_LAGS = 14..45          // one whole arm swing: 67 to 214 steps per minute
+    private const val CLEAR_SWING = 0.55
     private const val HOP = 25               // 1 s
     private const val STILL_BELOW = 0.6      // m/s^2: standing, or holding the handrail
     private const val RUN_INTENSITY = 3.5
@@ -51,7 +53,8 @@ object CardioIntervals {
     private const val SETTLE_SECONDS = 10    // the belt speeds up and the hands leave the buttons
     private const val ANCHOR_SECONDS = 25
 
-    private class Second(val gait: Gait, val cadence: Int, val intensity: Double)
+    /** [clear]: this second had a swing of its own to read. */
+    private class Second(val gait: Gait, val cadence: Int, val intensity: Double, val clear: Boolean)
 
     /** The step rate this person had at the speed set on the machine. */
     private class Anchor(val kmh: Double, val cadence: Int, val gait: Gait)
@@ -62,7 +65,8 @@ object CardioIntervals {
             val to = from + ANCHOR_SECONDS
             val gait = gaits[from]
             val rates = seconds.subList(from, to).map { it.cadence }
-            if (gait == Gait.STILL || gaits.subList(from, to).any { it != gait } || rates.any { it == 0 }) continue
+            if (gait == Gait.STILL || gaits.subList(from, to).any { it != gait } || rates.any { it == 0 } ||
+                seconds.subList(from, to).count { it.clear } < ANCHOR_SECONDS * 4 / 5) continue
             val usual = median(rates)
             val drift = abs(median(rates.take(ANCHOR_SECONDS / 2)) - median(rates.takeLast(ANCHOR_SECONDS / 2)))
             if (drift <= 2 && rates.count { abs(it - usual) <= 4 } >= ANCHOR_SECONDS * 4 / 5) return Anchor(kmh, usual, gait)
@@ -70,23 +74,16 @@ object CardioIntervals {
         return null
     }
 
-    /** One arm swing is two steps; a second read at half or double the usual rate took the wrong one of the two. */
-    private fun Second.near(usual: Int): Second = when (cadence.toDouble() / usual) {
-        in 0.45..0.55 -> Second(gait, cadence * 2, intensity)
-        in 1.8..2.2 -> Second(gait, cadence / 2, intensity)
-        else -> this
-    }
-
     /** [startKmh] is the speed set on the machine at the start; the step rate once it is steady is what later rates are held against. */
     fun analyze(trace: Trace, startKmh: Double? = null): List<Segment> {
         if (trace.times.size < WINDOW) return emptyList()
         val grid = resample(trace)
-        if (grid.size < WINDOW) return emptyList()
-        var seconds = (0..(grid.size - WINDOW) / HOP).map { measure(grid, it * HOP) }
+        val length = grid.first().size
+        if (length < WINDOW) return emptyList()
+        val seconds = steady((0..(length - WINDOW) / HOP).map { measure(grid, it * HOP) })
         val gaits = smooth(seconds.map { it.gait.ordinal }).map { Gait.values()[it] }.toMutableList()
         absorbShort(gaits)
         val anchor = startKmh?.let { anchor(seconds, gaits, it) }
-        if (anchor?.gait == Gait.WALK) seconds = seconds.mapIndexed { i, second -> if (gaits[i] == Gait.WALK) second.near(anchor.cadence) else second }
         val cuts = sortedSetOf(0, gaits.size)
         for (i in 1 until gaits.size) if (gaits[i] != gaits[i - 1]) cuts += i
         for ((from, to) in cuts.toList().zipWithNext()) if (gaits[from] != Gait.STILL) splitByCadence(seconds, from, to, if (gaits[from] == Gait.RUN) RUN_SPLIT else WALK_SPLIT, cuts)
@@ -117,37 +114,57 @@ object CardioIntervals {
         }
     }
 
-    private fun resample(trace: Trace): DoubleArray {
+    private fun resample(trace: Trace): List<DoubleArray> {
         val origin = trace.times.first()
         val length = ((trace.times.last() - origin) / STEP_MS + 1).toInt()
-        val sum = DoubleArray(length)
         val count = IntArray(length)
-        for (i in trace.times.indices) {
-            val slot = ((trace.times[i] - origin) / STEP_MS).toInt()
-            if (slot in 0 until length) { sum[slot] += trace.magnitudes[i]; count[slot]++ }
+        val slots = IntArray(trace.times.size) { ((trace.times[it] - origin) / STEP_MS).toInt() }
+        for (slot in slots) if (slot in 0 until length) count[slot]++
+        return trace.axes.map { values ->
+            val sum = DoubleArray(length)
+            for (i in slots.indices) if (slots[i] in 0 until length) sum[slots[i]] += values[i]
+            var last = values.first()
+            DoubleArray(length) { if (count[it] > 0) (sum[it] / count[it]).also { v -> last = v } else last }
         }
-        var last = 9.81
-        return DoubleArray(length) { if (count[it] > 0) (sum[it] / count[it]).also { v -> last = v } else last }
     }
 
-    private fun measure(grid: DoubleArray, from: Int): Second {
-        val mean = (from until from + WINDOW).sumOf { grid[it] } / WINDOW
-        val x = DoubleArray(WINDOW) { grid[from + it] - mean }
-        val energy = x.sumOf { it * it } / WINDOW
+    /**
+     * The arm swing repeats every two steps, in the same direction each time. The three axes together tell a whole
+     * swing from half of one; the length of the acceleration alone does not (it read 58 for 117 on a real walk).
+     */
+    private fun measure(grid: List<DoubleArray>, from: Int): Second {
+        val x = grid.map { axis ->
+            val mean = (from until from + WINDOW).sumOf { axis[it] } / WINDOW
+            DoubleArray(WINDOW) { axis[from + it] - mean }
+        }
+        val energy = x.sumOf { axis -> axis.sumOf { it * it } } / WINDOW
         val intensity = sqrt(energy)
-        if (intensity < STILL_BELOW) return Second(Gait.STILL, 0, intensity)
-        // Autocorrelation; the shortest strong period is one step (the arm swing repeats every two).
-        val lags = 6..30 // 0.24 s .. 1.2 s
-        val r = DoubleArray(32)
-        for (lag in 5..31) r[lag] = (0 until WINDOW - lag).sumOf { x[it] * x[it + lag] } / (WINDOW - lag)
-        val best = lags.maxOf { r[it] }
-        val lag = lags.firstOrNull { r[it] >= best * 0.6 && r[it] >= r[it - 1] && r[it] >= r[it + 1] && r[it] > 0 }
-            ?: return Second(if (intensity >= RUN_INTENSITY) Gait.RUN else Gait.WALK, 0, intensity)
+        if (intensity < STILL_BELOW) return Second(Gait.STILL, 0, intensity, false)
+        val r = DoubleArray(SWING_LAGS.last + 2)
+        for (lag in SWING_LAGS.first - 1..SWING_LAGS.last + 1)
+            r[lag] = x.sumOf { axis -> (0 until WINDOW - lag).sumOf { axis[it] * axis[it + lag] } } / (WINDOW - lag) / energy
+        val peaks = SWING_LAGS.filter { r[it] >= r[it - 1] && r[it] >= r[it + 1] && r[it] >= CLEAR_SWING }
+        // Two swings also repeat; take the shorter unless the longer is clearly better.
+        val lag = peaks.firstOrNull { r[it] >= 0.9 * peaks.maxOf { peak -> r[peak] } }
+            ?: return Second(Gait.WALK, 0, intensity, false)
         val bend = r[lag - 1] - 2 * r[lag] + r[lag + 1]
         val exact = if (abs(bend) < 1e-12) lag.toDouble() else lag + 0.5 * (r[lag - 1] - r[lag + 1]) / bend
-        val cadence = (60_000 / (exact * STEP_MS)).toInt()
-        val gait = if (intensity >= RUN_INTENSITY && cadence >= RUN_CADENCE) Gait.RUN else Gait.WALK
-        return Second(gait, cadence, intensity)
+        val cadence = Math.round(2 * 60_000 / (exact * STEP_MS)).toInt()
+        return Second(Gait.WALK, cadence, intensity, true)
+    }
+
+    /** Tells walking from running by the settled rate. Seconds without a clear swing (a towel, the phone, a button) take the rate of the clear ones around them. */
+    private fun steady(seconds: List<Second>): List<Second> {
+        val around = seconds.indices.map { i ->
+            seconds.subList((i - 7).coerceAtLeast(0), (i + 8).coerceAtMost(seconds.size)).map { it.cadence }.filter { it > 0 }
+                .takeIf { it.size >= 5 }?.let(::median)
+        }
+        var last = around.firstOrNull { it != null } ?: 0
+        return seconds.mapIndexed { i, second ->
+            around[i]?.let { last = it }
+            val gait = if (second.intensity >= RUN_INTENSITY && last >= RUN_CADENCE) Gait.RUN else Gait.WALK
+            if (second.gait == Gait.STILL) second else Second(gait, last, second.intensity, second.clear)
+        }
     }
 
     private fun median(values: List<Int>) = values.sorted()[values.size / 2]

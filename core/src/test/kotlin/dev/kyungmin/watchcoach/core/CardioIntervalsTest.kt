@@ -14,8 +14,8 @@ class CardioIntervalsTest {
         var phase = 0.0
         for ((seconds, cadence, strength) in parts) repeat(seconds * 25) {
             phase += 2 * PI * cadence / 60.0 / 25
-            val z = 9.81 + strength * sin(phase) + strength * 0.3 * sin(phase / 2)
-            lines += "a,$t,0,0,$z"
+            val z = 9.81 + strength * 0.5 * sin(phase)
+            lines += "a,$t,${strength * sin(phase / 2)},0,$z"
             t += 40
         }
         lines += "h,1000,101"
