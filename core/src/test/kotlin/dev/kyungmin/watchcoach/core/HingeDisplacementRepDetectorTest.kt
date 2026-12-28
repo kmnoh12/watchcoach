@@ -78,6 +78,36 @@ class HingeDisplacementRepDetectorTest {
         }
     }
 
+    @Test fun rackPullDoesNotFinalizeAStationaryWristRelease() {
+        val profile = DetectorCompatibility.forPhone(
+            ExerciseTrackingProfiles.resolve("rack_pull"), DetectorCompatibility.announced,
+        )
+        val detector = ProfiledMotionRepDetector(profile)
+        detector.beginCounting()
+        fun roll(timeS: Double): Double {
+            val phase = ((timeS - 2.2) / 0.65).coerceIn(0.0, 1.0)
+            return 0.75 * sin(phase * PI / 2) * sin(phase * PI / 2)
+        }
+        // A held bar and then a wrist turn in place, with a small change in the accelerometer baseline.
+        val samples = (0..850).map { index ->
+            val timeS = index * 0.02
+            val angle = roll(timeS)
+            val gyroY = (roll(timeS + 0.01) - roll(timeS - 0.01)) / 0.02
+            val held = timeS <= 2.0
+            val z = if (held) 4.89 else 4.75
+            val x = 0.12
+            SensorSample(
+                1_000_000_000L + index * stepNs,
+                (x * cos(angle) - z * sin(angle)).toFloat(),
+                if (held) 8.74f else 8.58f,
+                (x * sin(angle) + z * cos(angle)).toFloat(),
+                0f, gyroY.toFloat(), 0f, 3,
+            )
+        }
+        assertEquals(0, samples.count { detector.add(it) != null })
+        assertTrue(detector.finishAll().isEmpty())
+    }
+
     @Test fun aMissingTurnaroundDoesNotKeepThePreGapHingeCandidate() {
         val (prep, work) = stream(periodS = 2.6, reps = 10, travelM = 0.4)
         val firstAfterGap = work[77].timestampNs

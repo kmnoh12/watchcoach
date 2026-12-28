@@ -89,6 +89,7 @@ object DetectorCompatibility {
             setOf("one_arm_dumbbell_row")),
         Change("bilateral-dumbbell-row-velocity", ProfiledMotionRepDetector.RECENTER_DUMBBELL_ROW, "cycle-axis-return-family-v15",
             setOf("bent_over_dumbbell_row")),
+        Change("rack-pull-height", ProfiledMotionRepDetector.RACK_PULL_HEIGHT_RETURN, "cycle-axis-return-family-v15", setOf("rack_pull")),
         Change("row-missed-returns", "cycle-axis-return-family-v27", "cycle-axis-return-family-v15",
             setOf("seated_row", "cable_seated_row", "machine_row_plate", "high_row_machine")),
         Change("resumed-lateral-raise", "cycle-axis-return-family-v26", "cycle-axis-return-family-v19",
@@ -161,6 +162,7 @@ object DetectorCompatibility {
     private val REST_EXERCISES = mapOf(
         "smith_flat_bench_press" to setOf("translation-press-return-family-v7", "translation-press-return-family-v11"),
         "cable_seated_row" to setOf("cycle-axis-return-family-v27"),
+        "rack_pull" to setOf(ProfiledMotionRepDetector.RACK_PULL_HEIGHT_RETURN),
     )
 
     internal fun restCompressed(profile: ExerciseTrackingProfile): Boolean =

@@ -63,6 +63,7 @@ enum class MotionFamily {
             ProfiledMotionRepDetector.DUMBBELL_EXTENSION_RETURN, ProfiledMotionRepDetector.EXTENSION_OPENING_REVERSAL, "cycle-axis-return-family-v39",
             ProfiledMotionRepDetector.STABLE_CABLE_RAISE, ProfiledMotionRepDetector.STABLE_DUMBBELL_RAISE,
             ProfiledMotionRepDetector.SPLIT_RAISE_RETURN,
+            ProfiledMotionRepDetector.RACK_PULL_HEIGHT_RETURN,
             "cycle-axis-return-family-v2", "cycle-axis-return-family-v3", "cycle-axis-return-family-v4",
             "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7",
             "cycle-axis-return-family-v8", "cycle-axis-return-family-v9", "cycle-axis-return-family-v10",
@@ -197,6 +198,7 @@ class ProfiledMotionRepDetector(
         internal const val SPLIT_RAISE_RETURN = "cycle-axis-return-family-v43"
         internal const val RECENTER_DUMBBELL_ROW = "cycle-axis-return-family-v36"
         internal const val TATE_PRESS_POSE = "flexion-extension-pose-v12"
+        internal const val RACK_PULL_HEIGHT_RETURN = "cycle-axis-return-family-v44"
         private val RECENTERED_DUMBBELL_ROWS = DYN_ONLY_ROWS + "bent_over_dumbbell_row"
         private val OVERHAND_PULL_UPS = setOf("pull_up", "weighted_pull_up", "assisted_pull_up")
         internal val ALL_HANG_PULL_UPS = OVERHAND_PULL_UPS + setOf("chin_up", "assisted_chin_up", "neutral_grip_pull_up")
@@ -226,6 +228,7 @@ class ProfiledMotionRepDetector(
 
         private fun baseAlgorithmId(exerciseId: String, family: MotionFamily): String = when {
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in ALL_HANG_PULL_UPS -> RECOVER_PREPARED_HANG
+            family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId == "rack_pull" -> RACK_PULL_HEIGHT_RETURN
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId == "dumbbell_triceps_extension" -> DUMBBELL_EXTENSION_RETURN
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in RECENTERED_DUMBBELL_ROWS -> RECENTER_DUMBBELL_ROW
             family == MotionFamily.FLEXION_EXTENSION && exerciseId == "cable_pushdown" -> "flexion-extension-pose-v11"
@@ -456,7 +459,9 @@ class ProfiledMotionRepDetector(
         (profile.exerciseId in SHOULDER_PRESSES || profile.exerciseId == "machine_shoulder_press_plate")
     private val translationCounter = if (press == null && profile.family == MotionFamily.TRANSLATION_PRESS_RETURN)
         TranslationPressRepDetector(profile, rotateGravityByGyro = profile.exerciseId in GYRO_GRAVITY_PUSHDOWNS) else null
-    private val hingeCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN && profile.exerciseId in HINGE_DISPLACEMENT)
+    private val rackPullHeightReturn = profile.exerciseId == "rack_pull" && algorithmId == RACK_PULL_HEIGHT_RETURN
+    private val hingeCounter = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN &&
+        (profile.exerciseId in HINGE_DISPLACEMENT || rackPullHeightReturn))
         HingeDisplacementRepDetector() else null
     private val gobletCounter = if (cycleVersion >= 6 && profile.exerciseId == "goblet_squat" ||
         cycleVersion >= 13 && profile.exerciseId in TORSO_LOADED_SQUATS) GobletSquatReturnDetector(profile,
@@ -922,6 +927,8 @@ class ProfiledMotionRepDetector(
         if (barCounter?.ownsSignal == true && !fallbackCommitted) return emptyList()
         val queued = if (fallbackCommitted) wristFallbackEvents.map { it.first.copy(cueDelayMs = 0L) } else emptyList()
         wristFallbackEvents.clear()
+        // On the rack pull the offline settle could turn wrist release and integrator drift into an extra rep.
+        if (rackPullHeightReturn) return queued
         return queued + (translationCounter?.finishAll() ?: hingeCounter?.finishAll() ?: rowReturnStopCounter?.finishAll()
             ?: cycleCounter?.finishAll() ?: listOfNotNull(finishShifted()))
     }
