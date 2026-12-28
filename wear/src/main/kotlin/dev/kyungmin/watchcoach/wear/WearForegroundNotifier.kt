@@ -29,7 +29,7 @@ internal class WearForegroundNotifier(private val service: Service, private val 
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val builder = NotificationCompat.Builder(service, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setSmallIcon(R.drawable.ic_workout_notification)
             .setContentTitle(service.getString(R.string.app_name))
             .setContentText(service.getString(R.string.watch_notif_working))
             .setOngoing(true)
@@ -37,7 +37,7 @@ internal class WearForegroundNotifier(private val service: Service, private val 
             .setContentIntent(open)
         runCatching {
             OngoingActivity.Builder(service.applicationContext, notificationId, builder)
-                .setStaticIcon(android.R.drawable.ic_media_play)
+                .setStaticIcon(R.drawable.ic_workout_notification)
                 .setTouchIntent(open)
                 .setStatus(Status.Builder().addTemplate(service.getString(R.string.watch_ongoing_status)).build())
                 .build()
