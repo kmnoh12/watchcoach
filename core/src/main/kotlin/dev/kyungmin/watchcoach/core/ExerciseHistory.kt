@@ -80,9 +80,9 @@ class ExerciseHistory(logs: List<ExerciseLog> = emptyList()) {
      * in whichever routine. [last] with a routine position skips a session once the exercise moved, and then shows an old one.
      * When that session did the exercise more than once, the entry at this position wins.
      */
-    fun lastDone(exerciseId: String, routineId: String, exerciseIndex: Int, equipment: String): ExerciseLog? {
+    fun lastDone(exerciseId: String, routineId: String, exerciseIndex: Int, equipment: String, otherSlots: Set<Int> = emptySet()): ExerciseLog? {
         val done = byExercise[exerciseId].orEmpty().filter { log ->
-            (log.equipment == equipment || log.equipment.isEmpty()) && log.sets.any { it.completed && it.repsEntered }
+            !(log.routineId == routineId && log.exerciseIndex in otherSlots) && (log.equipment == equipment || log.equipment.isEmpty()) && log.sets.any { it.completed && it.repsEntered }
         }
         val newest = done.firstOrNull() ?: return null
         val sameSession = done.filter { it.sessionId == newest.sessionId && it.epochDay == newest.epochDay }

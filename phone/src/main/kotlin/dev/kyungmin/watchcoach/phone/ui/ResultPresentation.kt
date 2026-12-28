@@ -214,7 +214,8 @@ internal fun resultNextGoals(
                 first.exerciseId, equipment, ownHistory.flatMap { it.sets }.mapNotNull { it.weightKg }, unit,
             ).getOrDefault(ProgressionDefaults.increment(equipment, unit = unit))
             val plan = ProgressionPlan(
-                ProgressionKey(current.routineId, first.exerciseId, first.exerciseIndex, equipment),
+                ProgressionKey(current.routineId, first.exerciseId, first.exerciseIndex, equipment,
+                    current.plannedSets.filter { it.exerciseId == first.exerciseId && it.exerciseIndex != first.exerciseIndex }.mapTo(mutableSetOf()) { it.exerciseIndex }),
                 planSets, pattern, load,
             )
             val next = engine.nextTargets(plan, ownHistory, settings, increment) ?: return@mapNotNull null

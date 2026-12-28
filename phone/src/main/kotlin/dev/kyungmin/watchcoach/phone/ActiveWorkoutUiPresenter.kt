@@ -184,7 +184,8 @@ internal object ActiveWorkoutUiPresenter {
                 val currentSet = if (exerciseIndex == workout.exerciseIndex) workout.setIndex
                 else routineExercise.groupedOpenSet() ?: workout.setIndexByExercise[ActiveWorkoutSnapshotMapper.workoutExerciseKey(routineExercise)]
                     ?: routineExercise.sets.indexOfFirst { !it.completed }.coerceAtLeast(0)
-                val last = carryHistory.lastDone(routineExercise.exercise.id, workout.routine.id, exerciseIndex, routineExercise.exercise.equipment)
+                val last = carryHistory.lastDone(routineExercise.exercise.id, workout.routine.id, exerciseIndex, routineExercise.exercise.equipment,
+                    workout.routine.otherSlots(exerciseIndex))
                 // A temporary drop or an inserted set can shift the work order. Match the same
                 // saved positions as progression when the work order changed and IDs survived.
                 val previousByType = last?.sets.orEmpty().groupBy { it.isWarmup }

@@ -54,7 +54,7 @@ internal class ProgressionPlanStore(private val context: Context) {
             }
             val signature = layout(item)
             val engine = ProgressionEngine()
-            val planKey = ProgressionKey(routine.id, item.exercise.id, index, item.exercise.equipment)
+            val planKey = ProgressionKey(routine.id, item.exercise.id, index, item.exercise.equipment, routine.otherSlots(index))
             val source = engine.sessions(planKey, ownHistory).firstOrNull()
             // Include corrected evidence so a late manual correction is recalculated once.
             val sessionSource = source?.let { "${it.sessionId}:${it.epochDay}:${it.startedAtMs}" }.orEmpty()
@@ -241,10 +241,16 @@ internal class ProgressionPlanStore(private val context: Context) {
          * 7: rebuild from actual working sets, including missed top sets, independently of warmups.
          * 8: retry a missed top set still in the routine after a one-off change in set count.
          * 9: also retry a missed top set shifted by a replacement at the same count.
-         */
          * 10: a set that failed at the old weight no longer follows a raise; a skipped repeat keeps its own record.
+         */
         private const val ENGINE_RULES = "rules10"
     }
+}
+
+/** Other positions holding the same exercise on the same equipment. */
+internal fun WorkoutRoutine.otherSlots(index: Int): Set<Int> = exercises.indices.filterTo(mutableSetOf()) {
+    it != index && exercises[it].exercise.id == exercises[index].exercise.id &&
+        exercises[it].exercise.equipment == exercises[index].exercise.equipment
 }
 
 internal fun PlannedSet.positionKey() = "$setId:$setType:$gripType"

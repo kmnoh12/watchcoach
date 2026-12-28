@@ -10,7 +10,8 @@ sealed interface ProgressionDecision {
 class ProgressionEngine {
     /** One confirmation per session. For repeated exercises prefer the same slot, as in lastDone. */
     fun sessions(key: ProgressionKey, history: List<ExerciseLog>): List<ExerciseLog> =
-        history.filter { it.exerciseId == key.exerciseId && it.equipment == key.equipment }
+        history.filter { it.exerciseId == key.exerciseId && it.equipment == key.equipment &&
+            !(it.routineId == key.routineId && it.exerciseIndex in key.otherSlots) }
             .sortedWith(compareByDescending<ExerciseLog> { it.epochDay }.thenByDescending { it.startedAtMs }
                 .thenByDescending { it.sessionId.orEmpty() }
                 .thenByDescending { it.routineId == key.routineId && it.exerciseIndex == key.exerciseIndex }

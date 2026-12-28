@@ -3,7 +3,9 @@ package dev.kyungmin.watchcoach.core
 enum class ProgressionSpeed(val confirmations: Int) { SLOW(3), NORMAL(2), FAST(1) }
 data class ProgressionSettings(val enabled: Boolean = true, val speed: ProgressionSpeed = ProgressionSpeed.NORMAL)
 enum class ProgressionLoad { EXTERNAL, BODYWEIGHT, WEIGHTED_BODYWEIGHT, ASSISTANCE, TIME }
-data class ProgressionKey(val routineId: String, val exerciseId: String, val exerciseIndex: Int, val equipment: String)
+/** [otherSlots]: positions in this routine holding the same exercise again; what was done there is not this entry's record. */
+data class ProgressionKey(val routineId: String, val exerciseId: String, val exerciseIndex: Int, val equipment: String,
+    val otherSlots: Set<Int> = emptySet())
 
 /** Keep the usual work order unless the count changed or a missed top set moved to another slot. */
 fun List<LoggedSet>.needsPositionMatching(positions: List<String>, assisted: Boolean): Boolean {

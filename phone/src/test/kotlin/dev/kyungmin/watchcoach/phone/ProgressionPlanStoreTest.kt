@@ -479,4 +479,48 @@ class ProgressionPlanStoreTest {
         })
         assertEquals(listOf(7, 5), r.exercises.map { it.sets.last().targetReps })
     }
+
+    @Test fun resultGoalMatchesTheNextPlanAfterExceedingTheRepCeiling() {
+        val r = routine()
+        r.exercises[0].sets.removeAt(0)
+        val store = ProgressionPlanStore(context)
+        val history = ExerciseHistoryStore(context)
+        var goal = ""
+        for (day in 1L..2L) {
+            store.prefill(r).getOrThrow()
+            val start = completed(r, "s$day", day * 1000)
+            store.register("s$day", r, start.plannedSets.map { it.setId }).getOrThrow()
+            val snapshot = start.copy(plannedSets = start.plannedSets.map { it.copy(performedReps = 13) })
+            val logs = store.logs(snapshot, day)
+            goal = dev.kyungmin.watchcoach.phone.ui.resultNextGoals(context, snapshot, logs, history.load().all,
+                ProgressionSettings(), emptyMap()).single().target
+            history.addAll(logs)
+        }
+        store.prefill(r).getOrThrow()
+        val next = r.exercises[0].sets.single()
+        assertEquals(75.0 to 8, next.weightKg to next.targetReps)
+        assertEquals(context.getString(R.string.result_weight_reps, "75kg", "8"), goal)
+    }
+
+    @Test fun skippingTheSecondEntryOfARepeatedExerciseDoesNotCopyTheFirstEntrysWeight() {
+        val r = routine()
+        r.exercises[0].sets.removeAt(0)
+        r.exercises.add(r.exercises[0].copy(sets = mutableListOf(PlannedSet(50.0, 8, setId = "light"))))
+        record(r, "both", 1)
+        val store = ProgressionPlanStore(context)
+        store.prefill(r).getOrThrow()
+        val start = completed(r, "one", 2000)
+        store.register("one", r, start.plannedSets.map { it.setId }).getOrThrow()
+        val snapshot = start.copy(plannedSets = start.plannedSets.map {
+            if (it.exerciseIndex == 1) it.copy(completed = false, performedReps = null) else it })
+        val history = ExerciseHistoryStore(context)
+        history.addAll(store.logs(snapshot, 2).filter { log -> log.sets.any { it.completed } })
+        repeat(2) { store.prefill(r).getOrThrow() }
+        assertEquals(listOf(70.0 to 10, 50.0 to 9), r.exercises.map { it.sets.single().let { set -> set.weightKg to set.targetReps } })
+        val preview = ActiveWorkoutUiPresenter.buildWorkoutModel(
+            context, MainActivity.ActiveWorkout(routine = r, exerciseIndex = 0), false, 0, 0, 0,
+            history.loadForCarry(), null, null, null,
+        )
+        assertEquals(listOf("70×9", "50×8"), preview.exercises.map { it.sets.single().previous })
+    }
 }
