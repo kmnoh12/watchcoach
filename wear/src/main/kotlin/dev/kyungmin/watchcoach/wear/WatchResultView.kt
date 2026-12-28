@@ -18,7 +18,7 @@ internal class WorkoutResultView(context: Context) : Grid432(context) {
     val heading = text(14f, WatchWorkoutFace.WHITE, bold = true)
     val time = text(44f, WatchWorkoutFace.WHITE, medium = true).apply { letterSpacing = -4f / 88f }
     val timeLabel = text(9f, WatchWorkoutFace.MUTED)
-    val stats = StatRow(this, 34f, 16f, 234f, 6f, 22f, 42f, 300f)
+    val stats = StatRow(this, 34f, 16f, 234f, 6f, 22f, 42f, 320f)
     val note = text(10.5f, WatchWorkoutFace.SAGE, medium = true)
     /** The tappable area is taller than the drawn 42-unit button so it is easy to hit. */
     val open = text(9.5f, Moment.ON_BONE, bold = true).apply { isClickable = true; isFocusable = true; tag = "phone-result" }

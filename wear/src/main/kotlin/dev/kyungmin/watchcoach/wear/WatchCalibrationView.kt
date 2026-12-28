@@ -26,7 +26,14 @@ internal class StatRow(private val host: Grid432, private val valueUnits: Float,
         val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); textSize = valueUnits }
         val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = labelUnits }
         val widths = items.take(3).map { (v, k) -> maxOf(valuePaint.measureText(v), labelPaint.measureText(k)) }
-        val total = widths.sum() + (shown - 1).coerceAtLeast(0) * (2 * gap + 1.5f)
+        // Use the space around the dividers before shrinking the numbers and their labels.
+        val dividers = (shown - 1).coerceAtLeast(0)
+        val contentWidth = widths.sum()
+        val spacing = if (dividers == 0) gap else {
+            val available = (maxWidth - contentWidth) / dividers
+            ((available - 1.5f) / 2f).coerceIn(12f, gap)
+        }
+        val total = contentWidth + dividers * (2 * spacing + 1.5f)
         val shrink = if (total > maxWidth) maxWidth / total else 1f
         var x = 216f - total * shrink / 2f
         val ruleXs = mutableListOf<Float>()
@@ -43,7 +50,7 @@ internal class StatRow(private val host: Grid432, private val valueUnits: Float,
             host.placeText(values[i], centre.toInt() - half, centre.toInt() + half, top + .841f * valueUnits)
             host.placeText(labels[i], centre.toInt() - half, centre.toInt() + half, top + valueUnits + labelGap + .841f * labelUnits)
             x += w
-            if (i < shown - 1) { x += gap * shrink; ruleXs += x + .75f * shrink; x += (1.5f + gap) * shrink }
+            if (i < shown - 1) { x += spacing * shrink; ruleXs += x + .75f * shrink; x += (1.5f + spacing) * shrink }
         }
         rules = ruleXs.toFloatArray()
         host.invalidate()
@@ -77,7 +84,7 @@ internal class CalibrationView(context: Context) : Grid432(context) {
     val footer = text(9.5f, WatchWorkoutFace.MUTED)
     val check = DrawnCheckView(context)
     val heading = text(18f, WatchWorkoutFace.WHITE, bold = true)
-    val stats = StatRow(this, 38f, 18f, 262f, 8f, 26f, 46f, 240f)
+    val stats = StatRow(this, 38f, 18f, 262f, 8f, 26f, 46f, 288f)
     val verdict = text(10.5f, WatchWorkoutFace.SAGE, bold = true)
     val hint = text(9.5f, WatchWorkoutFace.MUTED)
     /** Rim (count) or orb (countdown) fill, animated alongside the number. */
