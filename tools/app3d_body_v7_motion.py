@@ -952,9 +952,9 @@ def single_arm_preacher_curl(rig, c, acts, P, S, info):
         M[:, 2, :3] *= ((cur_h + pad_shift[2]) / np.maximum(cur_h, 1e-6))[:, None]
         c.objs[idx] = (o, v, M)
 
-    # 1b. Raise seat (+1.10 cm) so glutes and thighs rest flush on the cushion (gap ~0.4..2.2 mm, zero
+    # 1b. Raise seat (+1.22 cm) so glutes and upper thighs sit flush on the cushion (gap +0.75 mm, zero
     #     penetration so finish_pads keeps full thickness); extend seat_post straight up from base to seat.
-    seat_shift = np.array([0.0, 0.0, .0110])
+    seat_shift = np.array([0.0, 0.0, .0122])
     c.rigid(c.pick("seat"), c.objects("seat"), np.eye(3), seat_shift)
     sp_recs = c.pick("seat_post")
     sp_objs = c.objects("seat_post")
