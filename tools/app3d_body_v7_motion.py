@@ -652,6 +652,136 @@ def cable_stays_on_handle(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def one_arm_cable_lateral(rig, c, acts, P, S, info):
+    """Start the working right hand cleanly in front of the body and raise to shoulder height with taut pulley-to-handle cable."""
+    from retarget_app3d_cable_hands import span
+
+    F = len(S)
+    t = np.asarray(acts, float)
+    P = P.copy()
+
+    # Save reference pre-fitted right hand and D-handle from mid-rep (f=32) so grip contact stays 100% rigid.
+    ref = F // 2
+    ref_c = int(round(np.interp(acts[ref], c.acts, np.arange(c.n))))
+    w_ref = joint(rig, S, "hand_r")[ref].copy()
+    el_ref = info["r"]["elbow"][ref].copy()
+    f_ref = nrm(w_ref - el_ref)
+    h0, mid0, idx0, pky0 = (rig.P[rig.ni[n + "r"]] for n in ("hand_", "middle_01_", "index_01_", "pinky_01_"))
+    fwd_loc = nrm(mid0 - h0)
+    palm_loc = nrm(np.cross(fwd_loc, pky0 - idx0))
+    if palm_loc[0] * (-1.0) > 0:
+        palm_loc = -palm_loc
+    Rh_ref = S[ref, rig.ni["hand_r"], :3, :3].copy()
+    palm_ref = Rh_ref @ palm_loc
+
+    hand_bones = [j for j in rig.hand if rig.names[j].endswith("_r")]
+    H_ref = S[ref:ref + 1, hand_bones].copy()
+    ids_r = rig.OW[:, hand_bones].sum(1) > .3
+    P_r_ref = P[ref:ref + 1, ids_r].copy()
+    hand0_r_ref = info["hand0"][ref:ref + 1, 1].copy()
+
+    # Working right-arm arc: start in front of pelvis midline (+16 deg across), end at shoulder height (-90 deg) in scapular plane.
+    sh_r = joint(rig, S, "upperarm_r")
+    upper_r, lower_r, hand_r = (rig.P[rig.ni[n + "r"]] for n in ("upperarm_", "lowerarm_", "hand_"))
+    Lu, Lf = np.linalg.norm(lower_r - upper_r), np.linalg.norm(hand_r - lower_r)
+    reach = .972 * (Lu + Lf)  # natural ~15 deg soft elbow bend throughout the raise
+
+    ang = np.radians(12.0 - 104.0 * t)  # +12 deg (in front of body midline) -> -92 deg (hand at shoulder height)
+    wy = -.310 + .030 * t               # 10.2..7.2 cm in front of thighs (y_min=-0.208), slight scapular plane
+    dy = wy - sh_r[:, 1]
+    xz_reach = np.sqrt(np.maximum(1e-6, reach ** 2 - dy ** 2))
+    wrist = sh_r + np.stack([xz_reach * np.sin(ang), dy, -xz_reach * np.cos(ang)], 1)
+
+    # Exact 2-bone elbow: clears ribs outward-forward at start, transitions smoothly to slight back-upward bend at top.
+    chord = wrist - sh_r
+    d = np.linalg.norm(chord, axis=1)
+    u = chord / np.maximum(d, 1e-6)[:, None]
+    along = (Lu ** 2 + d ** 2 - Lf ** 2) / (2.0 * d)
+    out = np.sqrt(np.maximum(0.0, Lu ** 2 - along ** 2))
+    hint_start = np.array([-.85, -.50, -.15])
+    hint_end = np.array([-.15, .85, .50])
+    hint = nrm((1.0 - t)[:, None] * hint_start + t[:, None] * hint_end)
+    perp = nrm(hint - (hint * u).sum(1)[:, None] * u)
+    elbow = sh_r + along[:, None] * u + out[:, None] * perp
+    fore = nrm(wrist - elbow)
+
+    # Build continuous hand frame: forearm follows fore, palm faces inward/downward perpendicular to the raise plane.
+    def frame(a, b):
+        a = nrm(a)
+        b = nrm(b - a * (b * a).sum(-1, keepdims=True))
+        return np.stack([a, b, np.cross(a, b)], -1)
+
+    palm_goal = np.stack([np.cos(ang), np.zeros(F), np.sin(ang)], 1)  # +X at start -> -Z at shoulder height
+    R_hand = frame(fore, palm_goal) @ frame(f_ref, palm_ref).T
+    D = about(R_hand, np.repeat(w_ref[None], F, 0))
+    D[:, :3, 3] += wrist - w_ref
+
+    for i, j in enumerate(hand_bones):
+        S[:, j] = D @ H_ref[:, i]
+    P[:, ids_r] = P_r_ref
+    info["hand0"][:, 1] = hand0_r_ref
+    info["r"]["elbow"] = elbow
+    place_arm(rig, S, info, "r", shoulder=sh_r, wrist=wrist)
+
+    # Carry the D-handle + carabiner rigidly from ref_c and swivel about the grip bar so the ring aims at the pulley.
+    named = c.named()
+    grip_recs = [i for i, n in named.items() if n == "grip_main"]
+    cable_recs = [i for i, n in named.items() if n == "cable_out_main"]
+    handle_prefixes = ("grip_main", "handle_main_", "carabiner_main_")
+    handle_recs = [
+        i for i, r in enumerate(c.recs)
+        if len(r["pos"]) > 1 and i not in cable_recs
+        and (named.get(i, "").startswith(handle_prefixes) or (i < 42 and r["pos"][0, 0] < -.5))
+    ]
+    handle_objs = [i for i, (o, _, M) in enumerate(c.objs) if len(M) > 1 and o["name"].startswith(handle_prefixes)]
+
+    grip_e0 = ends_over_time(c, grip_recs[0])[ref_c]
+    grip_ctr0 = grip_e0.mean(0)
+    grip_ax0 = nrm(grip_e0[1] - grip_e0[0])
+    cable_e0 = ends_over_time(c, cable_recs[0])[ref_c]
+    tip0 = cable_e0[1] if np.linalg.norm(cable_e0[1] - grip_ctr0) < np.linalg.norm(cable_e0[0] - grip_ctr0) else cable_e0[0]
+
+    # Actual low-pulley front groove exit ([0, -0.17, 0.60] wheel, radius 0.065 -> front edge y=-0.228).
+    pulley = np.array([0.0, -.228, .600])
+
+    idx_c = np.interp(c.acts, acts, np.arange(F)).round().astype(int)
+    Dc = D[idx_c]
+    G = np.einsum("fij,j->fi", Dc[:, :3, :3], grip_ctr0) + Dc[:, :3, 3]
+    gax = nrm(np.einsum("fij,j->fi", Dc[:, :3, :3], grip_ax0))
+    tip_carried = np.einsum("fij,j->fi", Dc[:, :3, :3], tip0) + Dc[:, :3, 3]
+
+    # Swivel the handle rigidly around gax so its carabiner tip points straight toward the low pulley.
+    old_dir = nrm((tip_carried - G) - gax * ((tip_carried - G) * gax).sum(1)[:, None])
+    new_dir = nrm((pulley - G) - gax * ((pulley - G) * gax).sum(1)[:, None])
+    swivel = np.unwrap(np.arctan2((gax * np.cross(old_dir, new_dir)).sum(1), (old_dir * new_dir).sum(1)))
+    R_swiv = rodrigues(gax * swivel[:, None])
+    R_tot = R_swiv @ Dc[:, :3, :3]
+    t_tot = G - np.einsum("fij,j->fi", R_tot, grip_ctr0)
+
+    # Freeze handle records and JSON matrices to ref_c before applying the exact rigid transform.
+    for i in handle_recs:
+        c.recs[i]["pos"] = np.repeat(c.recs[i]["pos"][ref_c:ref_c + 1], c.n, 0)
+        c.recs[i]["q"] = np.repeat(c.recs[i]["q"][ref_c:ref_c + 1], c.n, 0)
+        c.recs[i]["s"] = np.repeat(c.recs[i]["s"][ref_c:ref_c + 1], c.n, 0)
+        c.recs[i]["edited"] = True
+    for i in handle_objs:
+        o, v, m = c.objs[i]
+        c.objs[i] = (o, v, np.repeat(m[ref_c:ref_c + 1], c.n, 0))
+    c.rigid(handle_recs, handle_objs, R_tot, t_tot)
+
+    # Aim outgoing cable cleanly from the low pulley groove to the carabiner tip in both WGM and JSON.
+    tip_final = np.einsum("fij,j->fi", R_tot, tip0) + t_tot
+    for ci in cable_recs:
+        c.stand(ci, pulley, tip_final)
+    for oi in c.objects("cable_out_main"):
+        obj, verts, matrices = c.objs[oi]
+        span(obj, np.broadcast_to(pulley, tip_final.shape), tip_final, axis=1, radial=np.linalg.norm(matrices[0, 0, :3]))
+        c.objs[oi] = (obj, verts, np.asarray(obj["m"]).reshape(-1, 4, 4))
+
+    stack_follows(c, np.linalg.norm(tip_final - pulley, axis=1))
+    return P, S, info
+
+
 def shin_brace_low(rig, c, acts, P, S, info):
     """the preacher frame's cross brace ran through both shins: it goes lower, still between the two uprights"""
     brace = next(i for i, n in c.named().items() if n == "bearing_cross_brace")
@@ -2141,7 +2271,7 @@ MOTIONS = {
     "high_row_plate": front_cross_past_toes,
     "high_row_plate~m=single": front_cross_past_toes,
     "pulldown_machine~m=pin": both(front_cross_past_toes, end_early(.74)),
-    "cable_tower~h=knee~g=d~p=lateral": cable_stays_on_handle,
+    "cable_tower~h=knee~g=d~p=lateral": one_arm_cable_lateral,
     "kickback_dumbbell": dumbbells_clear_of_thighs,
     "pec_deck~m=reverse": start_late(.08),                                 # the arms start just clear of the chest pad
     "snatch": snatch_past_knees,
