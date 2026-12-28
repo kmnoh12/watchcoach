@@ -231,7 +231,7 @@ internal object ActiveWorkoutUiPresenter {
                             weightText = formatActiveWeight(context, set.weightKg, exercisePounds),
                             hold = routineExercise.exercise.kind == ExerciseKind.HOLD,
                             reps = if (routineExercise.exercise.cardioMachine != null) {
-                                if (set.completed) set.durationSeconds else set.targetDurationSeconds
+                                if (set.completed) set.durationSeconds else null
                             } else if (routineExercise.exercise.kind == ExerciseKind.HOLD) {
                                 if (set.completed) set.durationSeconds else set.targetDurationSeconds ?: 30
                             } else if (set.completed) set.performedReps else set.targetReps,

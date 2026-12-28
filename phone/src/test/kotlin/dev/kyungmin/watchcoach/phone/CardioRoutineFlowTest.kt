@@ -46,4 +46,36 @@ class CardioRoutineFlowTest {
         assertEquals("cardio_incline", command[3])
         assertEquals(chosen, CardioSettings.decode(command[40]))
     }
+
+    @Test fun legacyCardioTargetDurationIsNotSentToWatchOrShownBeforeCompletionWhileHoldKeepsItsTarget() {
+        val app = RuntimeEnvironment.getApplication()
+        val cardio = ExerciseDefaults.newExercise(WorkoutData.catalog.single { it.id == "cardio_incline" }, null, emptyList(), 60).apply {
+            sets.single().targetDurationSeconds = 1200 // legacy 0.2.62 target time left in routine
+        }
+        val plank = ExerciseDefaults.newExercise(WorkoutData.catalog.first { it.kind == ExerciseKind.HOLD }, null, emptyList(), 60).apply {
+            sets.first().targetDurationSeconds = 45
+        }
+        val routine = WorkoutRoutine("legacy_cardio", "유산소+버티기", "전신", "오늘", mutableListOf(cardio, plank))
+        val workout = MainActivity.ActiveWorkout(routine = routine, startedAtMs = System.currentTimeMillis() - 5_000L)
+
+        val snapshot = ActiveWorkoutSnapshotMapper.toSnapshot(app, workout, 0L, 0L)
+        val cardioSnap = snapshot.plannedSets.first { it.exerciseId == "cardio_incline" }
+        val holdSnap = snapshot.plannedSets.first { it.exerciseKind == ExerciseKind.HOLD }
+        assertNull("cardio must not carry legacy targetDurationSeconds", cardioSnap.targetDurationSeconds)
+        assertEquals(45, holdSnap.targetDurationSeconds)
+
+        val wire = WearSync.parse(WearSync.workoutCommand(snapshot, "SET", null, System.currentTimeMillis()))
+        assertEquals("", wire[29])
+
+        // Routine list subtitle hides legacy target time for incomplete cardio, and shows actual time once completed.
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val subtitleMethod = MainActivity::class.java.getDeclaredMethod("routineSubtitle", RoutineExercise::class.java).apply { isAccessible = true }
+        val beforeSubtitle = subtitleMethod.invoke(activity, cardio) as String
+        assertFalse("legacy 20:00 target leaked into routine list: $beforeSubtitle", beforeSubtitle.contains("20:00"))
+
+        cardio.sets.single().completed = true
+        cardio.sets.single().durationSeconds = 900
+        val afterSubtitle = subtitleMethod.invoke(activity, cardio) as String
+        assertTrue("completed actual time 15:00 should appear: $afterSubtitle", afterSubtitle.contains("15:00"))
+    }
 }

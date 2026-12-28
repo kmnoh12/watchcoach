@@ -827,7 +827,7 @@ class MainActivity : ComponentActivity() {
         val set = item.sets.singleOrNull()
         val settings = set?.cardioSettings
         if (settings != null) {
-            val seconds = if (set.completed) set.durationSeconds else set.targetDurationSeconds
+            val seconds = if (set.completed) set.durationSeconds else null
             return listOfNotNull(seconds?.let { cardioTime(it * 1000L) },
                 settings.metrics(this, true).joinToString(" · ") { it.second }).joinToString(" · ")
         }

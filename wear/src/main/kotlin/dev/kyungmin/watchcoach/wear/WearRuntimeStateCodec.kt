@@ -318,7 +318,10 @@ internal object WearRuntimeStateCodec {
             paused = paused,
             unilateralProgress = UnilateralProgress.decode(state.optString("unilateralProgress")),
             holdExercise = state.optBoolean("holdExercise"),
-            holdTargetSeconds = state.optInt("holdTargetSeconds", 30),
+            holdTargetSeconds = state.optInt(
+                "holdTargetSeconds",
+                if (state.optString("cardioSettings").isNotEmpty()) Int.MAX_VALUE else 30,
+            ),
             holdClockValue = state.optLong("holdClockValue", -1L),
             setClockValue = state.optLong("setClockValue", -1L),
             setClockTotal = state.optLong("setClockTotal", 1L),

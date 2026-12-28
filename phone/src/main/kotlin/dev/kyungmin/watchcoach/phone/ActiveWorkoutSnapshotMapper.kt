@@ -69,7 +69,7 @@ internal object ActiveWorkoutSnapshotMapper {
                         cardioRecord = previous?.plannedSets?.firstOrNull {
                             set.completed && it.setId == set.setId && it.attemptId == set.attemptId
                         }?.cardioRecord,
-                        targetDurationSeconds = if (exercise.exercise.kind == ExerciseKind.HOLD) set.targetDurationSeconds ?: 30 else set.targetDurationSeconds.takeIf { exercise.exercise.cardioMachine != null },
+                        targetDurationSeconds = if (exercise.exercise.kind == ExerciseKind.HOLD) set.targetDurationSeconds ?: 30 else null,
                         durationSeconds = set.durationSeconds,
                         setType = set.setType.storageValue,
                         exerciseName = exercise.exercise.name,

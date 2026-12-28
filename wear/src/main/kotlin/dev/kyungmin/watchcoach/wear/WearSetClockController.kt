@@ -45,7 +45,7 @@ internal class WearSetClockController(
         if (isActive() && !host.setClockFinished) {
             val left = remaining()
             if (holdExercise) {
-                if (holdElapsed() >= holdTargetSeconds * 1_000L) {
+                if (holdTargetSeconds != Int.MAX_VALUE && holdElapsed() >= holdTargetSeconds * 1_000L) {
                     host.setClockFinished = true
                     host.onSetClockCue()
                     host.onSetClockCheckpoint()
@@ -65,7 +65,7 @@ internal class WearSetClockController(
         handler.removeCallbacks(host.setClockTicker)
         if (!isActive() || host.setClockFinished) return
         val delay = when {
-            holdExercise && host.holdClockValue >= 0L -> holdTargetSeconds * 1_000L - holdElapsed()
+            holdExercise && host.holdClockValue >= 0L -> if (holdTargetSeconds == Int.MAX_VALUE) return else holdTargetSeconds * 1_000L - holdElapsed()
             !holdExercise && host.setClockValue >= 0L -> remaining() - if (host.setClockWarned) 0L else 5_000L
             else -> return
         }
@@ -114,7 +114,10 @@ internal class WearSetClockController(
             host.setClockFinished = false
         }
         holdExercise = intent.getBooleanExtra("holdExercise", false)
-        holdTargetSeconds = intent.getIntExtra("holdTargetSeconds", 30)
+        holdTargetSeconds = intent.getIntExtra(
+            "holdTargetSeconds",
+            if (intent.getStringExtra("cardioSettings") != null) Int.MAX_VALUE else 30,
+        )
         host.holdClockValue = intent.getLongExtra("holdClockValue", -1L)
         host.setClockValue = intent.getLongExtra("setClockValue", -1L)
         setClockTotal = intent.getLongExtra("setClockTotal", 1L).coerceAtLeast(1)

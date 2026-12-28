@@ -286,4 +286,32 @@ class CardioServiceTest {
             executor.shutdownNow()
         }
     }
+
+    @Test fun cardioWithoutTargetDurationDoesNotDefaultToThirtySecondsOrBuzz() {
+        val now = System.currentTimeMillis()
+        val chosen = CardioSettings(CardioMachine.INCLINE)
+        val set = PlannedSetSnapshot(
+            0, chosen.machine.exerciseId, 0, 0, null, false,
+            exerciseKind = chosen.machine.kind, cardioSettings = chosen,
+            targetDurationSeconds = null, setId = "cardio", attemptId = attempt,
+            identityRequired = true, workingStartedAtMs = now - 60_000L,
+        )
+        val snapshot = WorkoutSnapshot(
+            sessionId = "run", routineId = "free", exerciseIndex = 0, setIndex = 0,
+            plannedSets = listOf(set), performedReps = emptyMap(), phase = WorkoutPhase.WORKING,
+            restEndAtMs = 0, pausedRestRemainingMs = 0, paused = false,
+            startedAtMs = now - 60_000L, pausedSinceMs = 0, totalPausedMs = 0,
+            lastSequence = 0, lastCompletedSetKey = null, captureStates = emptyMap(),
+        )
+        val wire = WearSync.parse(WearSync.withSetClock(WearSync.workoutCommand(snapshot, "SET", null, now), snapshot, now))
+        assertEquals("", wire[29])
+        val app = RuntimeEnvironment.getApplication()
+        controller.get().onStartCommand(WearCommandService.commandIntent(app, "SET", wire), 0, ++startId)
+        // Also test a direct intent without holdTargetSeconds extra (must not fall back to 30s for cardio).
+        send("SET") { putExtra("holdClockValue", now - 60_000L) }
+        val state = Shadows.shadowOf(app).broadcastIntents.last { it.action == WearWorkoutService.ACTION_STATE }
+        assertEquals(Int.MAX_VALUE, state.getIntExtra("holdTargetSeconds", -1))
+        val finished = WearWorkoutService::class.java.getDeclaredField("setClockFinished").apply { isAccessible = true }.getBoolean(controller.get())
+        assertFalse(finished)
+    }
 }
