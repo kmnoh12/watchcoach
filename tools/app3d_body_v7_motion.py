@@ -1642,6 +1642,59 @@ def plate_front_raise(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def kickback_cable(rig, c, acts, P, S, info):
+    """Fix the working upper arm beside the torso, hinge at the elbow, and close the hand on the D-handle."""
+    t = acts
+    side = "r"
+    shoulder = joint(rig, S, "upperarm_" + side)
+    upper, lower, hand = (rig.P[rig.ni[n + side]] for n in ("upperarm_", "lowerarm_", "hand_"))
+    Lu, Lf = np.linalg.norm(lower - upper), np.linalg.norm(hand - lower)
+    # Keep the upper arm locked parallel to the bent-over torso and clear of the hip.
+    u_arm = nrm(np.array([.20, -.88, -.42]))
+    down_perp = nrm(np.array([0.0, .42, -.88]))
+    down_perp = nrm(down_perp - (down_perp @ u_arm) * u_arm)
+    elbow = shoulder + u_arm * Lu
+    phi = np.radians(92 - 86 * t)  # 92 deg bent start -> 6 deg full tricep lockout
+    forearm = np.cos(phi)[:, None] * u_arm + np.sin(phi)[:, None] * down_perp
+    palm = np.sin(phi)[:, None] * u_arm - np.cos(phi)[:, None] * down_perp
+    wrist = elbow + forearm * Lf
+    info[side]["elbow"] = elbow
+    grip = grasp(rig, P, S, info, side, wrist, forearm, palm, .022, (.070, .033), curl=True)
+    grip_ax = nrm(np.cross(forearm, palm))
+
+    # Align the D-handle (grip + two links) and cable cleanly to the low pulley.
+    G = play(grip[:, None], acts, c.acts)[:, 0]
+    ax = nrm(play(grip_ax[:, None], acts, c.acts)[:, 0])
+    pulley = np.array([0.0, -.17, .40])
+    to_pulley = pulley - G
+    ring_dir = nrm(to_pulley - (to_pulley * ax).sum(1)[:, None] * ax)
+    g0, g1 = G - .083 * ax, G + .083 * ax
+    ring = G + .180 * ring_dir
+    cable_span(c, "grip.011", g0, g1)
+    cable_span(c, "handle_link.004", ring, g0)
+    cable_span(c, "handle_link.005", ring, g1)
+    # The active cable segment runs from the low pulley to the D-handle ring.
+    cable_recs = c.pick("cable.025") or [
+        i for i, r in enumerate(c.recs) if len(r["pos"]) > 1
+        and np.linalg.norm(c.ends(i)[0] - pulley) < .02
+        and np.linalg.norm(c.ends(i)[1] - c.ends(i)[0]) > .2
+    ]
+    for ci in cable_recs:
+        c.hold(ci)
+        c.aim(ci, ring, near=pulley)
+    from retarget_app3d_cable_hands import span
+    for i in c.objects("cable.025"):
+        obj, verts, matrices = c.objs[i]
+        span(obj, np.broadcast_to(pulley, ring.shape), ring, axis=1, radial=np.linalg.norm(matrices[0, 0, :3]))
+        c.objs[i] = (obj, verts, np.asarray(obj["m"]).reshape(-1, 4, 4))
+    pull = np.linalg.norm(ring - pulley, axis=1)
+    try:
+        stack_follows(c, pull)
+    except AssertionError:
+        pass
+    return P, S, info
+
+
 MOTIONS = {
     "plate_front_raise": plate_front_raise,
     "ez_lying_extension": ez_lying_extension,
@@ -1666,7 +1719,7 @@ MOTIONS = {
     "spider_curl": spider_legs,
     "single_arm_dumbbell_kickback": both(kneeling_foot, neutral_grip("r"), arm_clear_of_flank("r", .08),
                                          bench_rear_foot),
-    "cable_tower~h=low~g=d~p=kick": both(cable_kickback, free_hand_on_thigh),
+    "cable_tower~h=low~g=d~p=kick": both(kickback_cable, free_hand_on_thigh),
     "inverted_row": end_early(.78),
     "cable_standing_crunch": both(end_early(.94), crunch_rope_clear(-.118, .088)),
     "cable_seated_crunch": crunch_rope_clear(-.095, .070),
