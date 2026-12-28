@@ -108,13 +108,14 @@ internal fun SettingsScreen(
             Spacer(Modifier.height(28.dp))
             ThemeSection(theme, onThemeChange)
             Spacer(Modifier.height(16.dp))
-            WeightUnitSection(pounds, onPoundsChange)
+            var poundUnit by rememberSaveable { mutableStateOf(pounds) }
+            WeightUnitSection(poundUnit) { poundUnit = it; onPoundsChange(it) }
             if (languageLabel != null && onLanguageClick != null) {
                 Spacer(Modifier.height(16.dp))
                 LanguageRow(languageLabel, onLanguageClick)
             }
             Spacer(Modifier.height(16.dp))
-            ProgressionSection(progression, onProgressionChange)
+            ProgressionSection(progression, poundUnit, onProgressionChange)
             Spacer(Modifier.height(16.dp))
             DefaultRestSection(restSeconds, onRestClick)
             Spacer(Modifier.height(16.dp))
@@ -159,8 +160,7 @@ internal fun SettingsScreen(
 
 /** The unit a workout starts in; each exercise can still be switched while training. */
 @Composable
-private fun WeightUnitSection(pounds: Boolean, onChange: (Boolean) -> Unit) {
-    var current by rememberSaveable { mutableStateOf(pounds) }
+private fun WeightUnitSection(current: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().kOutlinedCard(KShape.Panel, KColors.Outline).padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -171,7 +171,7 @@ private fun WeightUnitSection(pounds: Boolean, onChange: (Boolean) -> Unit) {
                 Box(
                     Modifier.size(64.dp, 42.dp).clip(KShape.Control)
                         .then(if (current == value) Modifier.background(if (KTheme.palette.isDark) KColors.Outline else KColors.Bg) else Modifier)
-                        .tapClickable(role = Role.RadioButton) { current = value; onChange(value) },
+                        .tapClickable(role = Role.RadioButton) { onChange(value) },
                     contentAlignment = Alignment.Center,
                 ) { Text(label, color = if (current == value) KColors.White else KColors.Muted, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
             }
@@ -303,7 +303,7 @@ private fun ManualAutoFinishSection(enabled: Boolean, onChange: (Boolean) -> Boo
 
 /** One switch for the whole app; the speed controls underneath dim while it is off. */
 @Composable
-private fun ProgressionSection(settings: ProgressionSettings, onChange: (ProgressionSettings) -> Boolean) {
+private fun ProgressionSection(settings: ProgressionSettings, pounds: Boolean, onChange: (ProgressionSettings) -> Boolean) {
     var current by remember { mutableStateOf(settings) }
     val haptic = LocalHapticFeedback.current
     fun update(next: ProgressionSettings) {
@@ -335,7 +335,7 @@ private fun ProgressionSection(settings: ProgressionSettings, onChange: (Progres
             Spacer(Modifier.height(10.dp))
             Text(current.speed.description(), color = KColors.Soft, fontSize = 12.sp, lineHeight = 18.sp)
             Spacer(Modifier.height(14.dp))
-            ProgressionExample(current.speed)
+            ProgressionExample(current.speed, pounds)
         }
     }
 }
@@ -415,7 +415,7 @@ private fun SpeedSlider(speed: ProgressionSpeed, enabled: Boolean, onSpeed: (Pro
 
 /** A labelled sample of what the chosen speed does, so the numbers are not mistaken for the user's own. */
 @Composable
-private fun ProgressionExample(speed: ProgressionSpeed) {
+private fun ProgressionExample(speed: ProgressionSpeed, pounds: Boolean) {
     Column(Modifier.fillMaxWidth().clip(KShape.Control).background(KColors.Surface).padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.settings_example), color = KColors.Soft, fontSize = 11.sp,
@@ -428,8 +428,8 @@ private fun ProgressionExample(speed: ProgressionSpeed) {
             Text(stringResource(R.string.settings_example_situation), color = KColors.Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
             Text(stringResource(R.string.settings_next_target), color = KColors.Muted, fontSize = 11.sp)
         }
-        ExampleRow(stringResource(R.string.settings_example_first), speed.exampleFirst())
-        ExampleRow(stringResource(R.string.settings_example_second), speed.exampleSecond())
+        ExampleRow(stringResource(R.string.settings_example_first), speed.exampleFirst(pounds))
+        ExampleRow(stringResource(R.string.settings_example_second), speed.exampleSecond(pounds))
     }
 }
 
@@ -457,6 +457,12 @@ private fun ProgressionSpeed.description() = when (this) {
 }
 
 @Composable
-private fun ProgressionSpeed.exampleFirst() = if (this == ProgressionSpeed.FAST) stringResource(R.string.speed_example_raise) else stringResource(R.string.speed_example_keep)
+private fun ProgressionSpeed.exampleFirst(pounds: Boolean) = if (this == ProgressionSpeed.FAST) exampleRaise(pounds) else exampleKeep(pounds)
 @Composable
-private fun ProgressionSpeed.exampleSecond() = if (this == ProgressionSpeed.SLOW) stringResource(R.string.speed_example_keep) else stringResource(R.string.speed_example_raise)
+private fun ProgressionSpeed.exampleSecond(pounds: Boolean) = if (this == ProgressionSpeed.SLOW) exampleKeep(pounds) else exampleRaise(pounds)
+
+/** A pound bar moves in its own plates (175 → 185 lb), not in converted kilograms. */
+@Composable
+private fun exampleKeep(pounds: Boolean) = stringResource(if (pounds) R.string.speed_example_keep_lb else R.string.speed_example_keep)
+@Composable
+private fun exampleRaise(pounds: Boolean) = stringResource(if (pounds) R.string.speed_example_raise_lb else R.string.speed_example_raise)

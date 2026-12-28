@@ -3908,6 +3908,14 @@
    "text": "80kg 10次",
    "srcHash": "27a80d84"
   },
+  "speed_example_raise_lb": {
+   "text": "185lb 6次",
+   "srcHash": "79d7fa18"
+  },
+  "speed_example_keep_lb": {
+   "text": "175lb 10次",
+   "srcHash": "f309db87"
+  },
   "settings_error_saved": {
    "text": "錯誤日誌已儲存，請在聊天中附上 ZIP 檔案。",
    "srcHash": "cf6b043c"

@@ -3942,6 +3942,14 @@
    "text": "80kg × 10",
    "srcHash": "27a80d84"
   },
+  "speed_example_raise_lb": {
+   "text": "185lb × 6",
+   "srcHash": "79d7fa18"
+  },
+  "speed_example_keep_lb": {
+   "text": "175lb × 10",
+   "srcHash": "f309db87"
+  },
   "settings_error_saved": {
    "text": "Registro salvo. Anexe o ZIP no chat.",
    "srcHash": "cf6b043c"

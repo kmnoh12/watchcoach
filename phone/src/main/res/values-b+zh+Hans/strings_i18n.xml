@@ -778,7 +778,9 @@
     <string name="settings_theme">界面主题</string>
     <string name="settings_weight_unit">重量单位</string>
     <string name="speed_example_keep">80kg 10次</string>
+    <string name="speed_example_keep_lb">175lb 10次</string>
     <string name="speed_example_raise">85kg 6次</string>
+    <string name="speed_example_raise_lb">185lb 6次</string>
     <string name="speed_fast">快</string>
     <string name="speed_fast_hint">一达到目标次数就加重量。</string>
     <string name="speed_normal">适中</string>

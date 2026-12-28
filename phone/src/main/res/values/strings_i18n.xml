@@ -778,7 +778,9 @@
     <string name="settings_theme">Theme</string>
     <string name="settings_weight_unit">Weight unit</string>
     <string name="speed_example_keep">80kg × 10</string>
+    <string name="speed_example_keep_lb">175lb × 10</string>
     <string name="speed_example_raise">85kg × 6</string>
+    <string name="speed_example_raise_lb">185lb × 6</string>
     <string name="speed_fast">Fast</string>
     <string name="speed_fast_hint">Weight goes up as soon as you hit the target.</string>
     <string name="speed_normal">Normal</string>

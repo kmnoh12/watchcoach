@@ -778,7 +778,9 @@
     <string name="settings_theme">画面テーマ</string>
     <string name="settings_weight_unit">重量の単位</string>
     <string name="speed_example_keep">80kg 10回</string>
+    <string name="speed_example_keep_lb">175lb 10回</string>
     <string name="speed_example_raise">85kg 6回</string>
+    <string name="speed_example_raise_lb">185lb 6回</string>
     <string name="speed_fast">速く</string>
     <string name="speed_fast_hint">目標を達成したらすぐ重量を上げます。</string>
     <string name="speed_normal">普通</string>

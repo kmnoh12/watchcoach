@@ -778,7 +778,9 @@
     <string name="settings_theme">화면 테마</string>
     <string name="settings_weight_unit">무게 단위</string>
     <string name="speed_example_keep">80kg 10회</string>
+    <string name="speed_example_keep_lb">175lb 10회</string>
     <string name="speed_example_raise">85kg 6회</string>
+    <string name="speed_example_raise_lb">185lb 6회</string>
     <string name="speed_fast">빠르게</string>
     <string name="speed_fast_hint">목표 횟수를 다 채운 날, 바로 무게를 올립니다.</string>
     <string name="speed_normal">보통</string>

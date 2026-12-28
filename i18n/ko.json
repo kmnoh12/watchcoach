@@ -5542,6 +5542,16 @@
       "scope": "phone",
       "context": "Settings, menu and sheets"
     },
+    "speed_example_raise_lb": {
+      "text": "185lb 6회",
+      "scope": "phone",
+      "context": "Settings, menu and sheets"
+    },
+    "speed_example_keep_lb": {
+      "text": "175lb 10회",
+      "scope": "phone",
+      "context": "Settings, menu and sheets"
+    },
     "settings_error_saved": {
       "text": "오류 기록 저장 완료. 저장한 ZIP 파일을 채팅에 첨부해 주세요.",
       "scope": "phone",

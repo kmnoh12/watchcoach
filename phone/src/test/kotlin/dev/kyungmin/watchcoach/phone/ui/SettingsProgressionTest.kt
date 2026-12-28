@@ -71,4 +71,15 @@ class SettingsProgressionTest {
         show(ProgressionSettings(enabled = true, speed = ProgressionSpeed.FAST))
         compose.onNodeWithText("목표 횟수를 다 채운 날, 바로 무게를 올립니다.").assertExists()
     }
+
+    @Test fun theExampleWeightsFollowTheChosenUnit() {
+        compose.setContent { SettingsScreen(SettingsActions(back = {}), ProgressionSettings(), pounds = true) { true } }
+        compose.onNodeWithText("175lb 10회").assertExists()
+        compose.onNodeWithText("185lb 6회").assertExists()
+        compose.onNodeWithText("80kg 10회").assertDoesNotExist()
+        // The unit switch is on the same page: the example follows it right away.
+        compose.onNodeWithText("kg").performScrollTo().performClick()
+        compose.onNodeWithText("80kg 10회").assertExists()
+        compose.onNodeWithText("85kg 6회").assertExists()
+    }
 }

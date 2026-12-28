@@ -3908,6 +3908,14 @@
    "text": "80kg 10回",
    "srcHash": "27a80d84"
   },
+  "speed_example_raise_lb": {
+   "text": "185lb 6回",
+   "srcHash": "79d7fa18"
+  },
+  "speed_example_keep_lb": {
+   "text": "175lb 10回",
+   "srcHash": "f309db87"
+  },
   "settings_error_saved": {
    "text": "エラー記録を保存しました。ZIPをチャットに添付してください。",
    "srcHash": "cf6b043c"
