@@ -17,6 +17,7 @@ internal class ProgressionPlanStore(private val context: Context) {
         val changes = mutableListOf<() -> Unit>()
         routine.exercises.forEachIndexed { index, original ->
             val definition = original.exercise
+            if (definition.cardioMachine != null) return@forEachIndexed
             val ownHistory = history.filter { it.exerciseId == definition.id && it.equipment == definition.equipment }
             val key = "plan:${routine.id}:$index:${definition.id}"
             val saved = prefs.getString(key, null)?.let(::JSONObject)
@@ -144,7 +145,7 @@ internal class ProgressionPlanStore(private val context: Context) {
                 }
             }
         }
-        snapshot.plannedSets.groupBy { it.exerciseIndex }.map { (index, sets) ->
+        snapshot.plannedSets.filter { it.exerciseKind.cardioMachine == null }.groupBy { it.exerciseIndex }.map { (index, sets) ->
             ExerciseLog(sets.first().exerciseId, day, sets.sortedBy { it.setIndex }.map { set ->
                 val row = rowsBySet[set.setId]
                 val analysis = analyses[SetIdentity.key(set.exerciseId, set.setIndex, set.setId, set.attemptId)]

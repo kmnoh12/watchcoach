@@ -42,6 +42,10 @@ internal fun exerciseDescription(context: Context, exercise: ExerciseDefinition)
 /** Pull-ups, then the fallback for custom exercises. Timed holds and bodyweight work get their own wording: no repetitions, no weights. */
 internal fun genericDescription(context: Context, exercise: ExerciseDefinition): String {
     val ctx = AppLanguage.wrap(context)
+    exercise.cardioMachine?.let { machine ->
+        return dev.kyungmin.watchcoach.core.CardioSettings(machine).metrics(ctx, true)
+            .joinToString(" · ") { (label, value) -> "$label $value" }
+    }
     if (exercise.id == "pull_up") return ctx.getString(R.string.desc_pull_up)
     val displayName = DisplayLabels.exerciseName(ctx, exercise)
     val subject = if (DisplayLabels.isKorean(ctx)) withTopicParticle(displayName) else displayName

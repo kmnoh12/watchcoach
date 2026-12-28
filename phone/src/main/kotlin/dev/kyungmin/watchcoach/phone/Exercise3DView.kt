@@ -141,9 +141,11 @@ class Exercise3DView(
     }
 
     /** A cardio machine's pace changed; the page keeps moving at the new one. */
-    fun setCardio(first: Double, second: Double) {
-        if (cardio == first to second) return
-        cardio = first to second
+    fun setCardio(settings: dev.kyungmin.watchcoach.core.CardioSettings) {
+        val values = if (settings.treadmill) settings.speedTenths / 10.0 to settings.gradeHalves / 2.0
+            else settings.level.toDouble() to settings.watts.toDouble()
+        if (cardio == values) return
+        cardio = values
         paintCardio()
     }
 
@@ -183,7 +185,11 @@ class Exercise3DView(
             if (!Exercise3DView.has(context, exerciseId)) { onCannotTransition(); return }
             // The visible machine still owns its current load until the morph starts.
             loadKg = validLoad(kg)
-            transitionTo(exerciseId)
+            if (dev.kyungmin.watchcoach.core.CardioMachine.fromId(currentExerciseId) != null ||
+                dev.kyungmin.watchcoach.core.CardioMachine.fromId(exerciseId) != null) {
+                cardio = null
+                reload(exerciseId)
+            } else transitionTo(exerciseId)
         } else {
             setLoad(kg)
         }
@@ -536,7 +542,7 @@ class Exercise3DView(
                 JSONObject(context.assets.open("viewer3d/exercise_models.json").bufferedReader().use { it.readText() })
                     .keys().asSequence().toSet()
             }.getOrDefault(emptySet()).also { ids = it }
-            return exerciseId in known
+            return exerciseId in known || dev.kyungmin.watchcoach.core.CardioMachine.fromId(exerciseId) != null
         }
     }
 }

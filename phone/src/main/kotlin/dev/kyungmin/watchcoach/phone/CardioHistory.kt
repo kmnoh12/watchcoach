@@ -1,7 +1,10 @@
 package dev.kyungmin.watchcoach.phone
 
 import android.content.Context
+import android.util.Log
 import dev.kyungmin.watchcoach.core.CardioMachine
+import dev.kyungmin.watchcoach.core.WorkoutSnapshot
+import dev.kyungmin.watchcoach.core.calories
 import dev.kyungmin.watchcoach.core.CardioRecord
 import dev.kyungmin.watchcoach.core.CardioSettings
 import java.time.Instant
@@ -10,58 +13,79 @@ import java.text.NumberFormat
 
 internal val CardioRecord.day get() = Instant.ofEpochMilli(startedMs).atZone(ZoneId.systemDefault()).toLocalDate()
 
+/** Read-only compatibility for the old preferences. Remove each row only after the finished session is durable. */
 internal class CardioHistory(private val context: Context) {
     private val history = context.getSharedPreferences("cardio-history", Context.MODE_PRIVATE)
     private val pulse = context.getSharedPreferences("cardio-pulse", Context.MODE_PRIVATE)
 
-    fun provisional(record: CardioRecord) = synchronized(lock) {
-        if (history.contains(record.id)) return@synchronized
-        check(pulse.edit().putBoolean("provisional:${record.id}", true).commit())
-        check(history.edit().putString(record.id, record.encode()).commit())
-    }
-
-    // A deleted ID still acknowledges a retry when the first receipt was lost.
-    fun receive(record: CardioRecord): Boolean = synchronized(lock) {
-        val provisional = "provisional:${record.id}"
-        if (history.contains(record.id) && !pulse.getBoolean(provisional, false)) return@synchronized false
-        val bpm = record.averageBpm
-        if (bpm != null) check(pulse.edit().putInt(record.id, bpm).commit())
-        check(history.edit().putString(record.id, record.copy(averageBpm = null).encode()).commit())
-        check(pulse.edit().remove(provisional).commit())
-        true
-    }
-
-    fun load(): List<CardioRecord> = synchronized(lock) {
-        history.all.values.mapNotNull { value ->
-            val raw = value as? String ?: return@mapNotNull null
-            if (raw.isEmpty()) return@mapNotNull null
-            val record = CardioRecord.decode(raw)
-            record.copy(averageBpm = pulse.getInt(record.id, 0).takeIf { it > 0 })
-        }.sortedByDescending { it.startedMs }
-    }
-
-    fun delete(ids: List<String>) = synchronized(lock) {
-        val removePulse = pulse.edit()
-        val removeRows = history.edit()
-        for (id in ids) {
-            removePulse.remove(id).remove("provisional:$id")
-            removeRows.putString(id, "")
+    fun migrate() = synchronized(lock) {
+        runCatching { importUnfinished() }.onFailure { Log.w("WatchCoachCardio", "old running cardio kept for a later try", it) }
+        for ((id, value) in history.all) {
+            val text = value as? String ?: continue
+            if (text.isEmpty()) continue // Keep old deletion receipts.
+            // This runs at every start: one bad row stays where it is and must not stop the app or the other rows.
+            runCatching {
+                val row = CardioRecord.decode(text)
+                require(row.id == id)
+                val bpm = pulse.getInt(id, 0).takeIf { it > 0 } ?: row.averageBpm
+                FinishedWorkoutStore(context).importCardio(row.copy(averageBpm = bpm), pulse.getBoolean("provisional:$id", false))
+                check(history.edit().remove(id).commit())
+                check(pulse.edit().remove(id).remove("provisional:$id").commit())
+            }.onFailure { Log.w("WatchCoachCardio", "old cardio record kept for a later try id=$id", it) }
         }
-        check(removePulse.commit())
-        check(removeRows.commit())
+    }
+
+    /**
+     * The one cardio an older app version was still running. It is saved with the time so far; the watch's own result
+     * replaces it by ID when it arrives. Stored as "since/acknowledged/id|started|settings|phase|elapsed|...".
+     */
+    private fun importUnfinished() {
+        val old = context.getSharedPreferences("phone-cardio", Context.MODE_PRIVATE)
+        val (since, _, command) = old.getString("active", null)?.split('/', limit = 3) ?: return
+        val fields = command.split('|')
+        val settings = CardioSettings.decode(fields[2])
+        val running = if (fields[3] == "RUNNING") (System.currentTimeMillis() - since.toLong()).coerceAtLeast(0) else 0L
+        val elapsed = fields[4].toLong() + running
+        val weight = UserProfileStore(context).deviceProfile()?.profile?.weightKg
+        FinishedWorkoutStore(context).importCardio(CardioRecord(fields[0], fields[1].toLong(), elapsed, settings, null,
+            settings.calories(elapsed, weight, null, null), null), true)
+        check(old.edit().clear().commit())
+    }
+
+    fun receive(record: CardioRecord): Boolean = synchronized(lock) {
+        migrate()
+        if (history.getString(record.id, null) == "") return@synchronized false
+        FinishedWorkoutStore(context).importCardio(record, false)
+    }
+
+    fun load(): List<CardioRecord> {
+        migrate()
+        return FinishedWorkoutStore(context).allEvidence().flatMap { evidence ->
+            evidence.snapshot.plannedSets.mapNotNull { it.cardioRecord }
+        }
     }
 
     companion object { private val lock = Any() }
 }
 
-internal fun CardioRecord.title(context: Context) = settings.machine.title(context)
+internal fun CardioRecord.asSnapshot(): WorkoutSnapshot {
+    val exercise = WorkoutData.catalog.single { it.id == settings.machine.exerciseId }
+    val set = dev.kyungmin.watchcoach.core.PlannedSetSnapshot(0, exercise.id, 0, 0, null, true,
+        exerciseName = exercise.name, exerciseKind = exercise.kind, bodyCategory = exercise.bodyCategory,
+        equipment = exercise.equipment, pattern = exercise.pattern, setId = id, attemptId = id, identityRequired = true,
+        workingStartedAtMs = startedMs, completedDurationMs = elapsedMs, completedActiveMs = elapsedMs,
+        durationSeconds = (elapsedMs / 1000).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+        cardioSettings = settings, cardioRecord = this)
+    return WorkoutSnapshot(sessionId = id, routineId = "free", routineName = exercise.name, exerciseIndex = 0,
+        setIndex = 0, plannedSets = listOf(set), performedReps = emptyMap(),
+        phase = dev.kyungmin.watchcoach.core.WorkoutPhase.WORKING, restEndAtMs = 0, pausedRestRemainingMs = 0,
+        paused = false, startedAtMs = startedMs, pausedSinceMs = 0, totalPausedMs = 0, lastSequence = 0,
+        lastCompletedSetKey = null, captureStates = emptyMap())
+}
 
-internal fun CardioMachine.title(context: Context) = context.getString(when (this) {
-    CardioMachine.TREADMILL -> R.string.cardio_treadmill
-    CardioMachine.INCLINE -> R.string.cardio_incline
-    CardioMachine.STAIRS -> R.string.cardio_stairs
-    CardioMachine.BIKE -> R.string.cardio_bike
-})
+internal fun CardioRecord.title(context: Context) = settings.machine.exerciseId.let { id ->
+    DisplayLabels.exerciseName(context, WorkoutData.catalog.single { it.id == id })
+}
 
 internal fun cardioTime(elapsedMs: Long): String {
     val seconds = elapsedMs / 1000
@@ -98,4 +122,21 @@ internal fun CardioRecord.summary(context: Context, withUnits: Boolean = false):
         stepText(context)?.let(::add)
     }
     return listOf(cardioTime(elapsedMs), fields.joinToString(" · "), measures.joinToString(" · ")).joinToString("\n")
+}
+
+/** A phone completion is durable even when the watch is offline. The attempt UUID also identifies its trace. */
+internal fun WorkoutSnapshot.withCardioResults(context: Context): WorkoutSnapshot {
+    if (plannedSets.none { it.completed && it.cardioSettings != null && it.cardioRecord == null }) return this
+    val weight = UserProfileStore(context).deviceProfile()?.profile?.weightKg
+    return copy(plannedSets = plannedSets.map { set ->
+        val settings = set.cardioSettings
+        if (settings == null || !set.completed || set.cardioRecord != null) return@map set
+        val elapsed = set.completedDurationMs ?: (set.durationSeconds ?: 0) * 1000L
+        val id = runCatching { java.util.UUID.fromString(set.attemptId).toString() }.getOrElse {
+            java.util.UUID.nameUUIDFromBytes("$sessionId:${set.setId}:${set.attemptId}".toByteArray()).toString()
+        }
+        val started = set.workingStartedAtMs.takeIf { it > 0 } ?: startedAtMs
+        set.copy(cardioRecord = CardioRecord(id, started.coerceAtLeast(1), elapsed, settings, null,
+            settings.calories(elapsed, weight, null, null), null))
+    })
 }

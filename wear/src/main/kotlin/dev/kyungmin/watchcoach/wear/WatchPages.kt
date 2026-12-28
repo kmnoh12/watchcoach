@@ -269,7 +269,7 @@ internal class EditPageView(context: Context) : Grid432(context) {
         }
         number.text = if (reps) repsNumber else weightNumber
         listOf(minus, plus).forEach {
-            it.contentDescription = if (clock.visibility == VISIBLE && mode == Mode.MEASURE) {
+            it.contentDescription = if (!number.isClickable) {
                 (if (reps) repsChip else weightChip).text.toString() + " " + it.text
             } else context.getString(
                 if (reps) R.string.watch_edit_reps_prefix else R.string.watch_edit_weight_prefix, it.text.toString())
@@ -347,6 +347,8 @@ internal class EditPageView(context: Context) : Grid432(context) {
         // Baselines from the design sheet (top + 0.841 x size).
         placeText(clock, 116, 316, WatchWorkoutFace.CLOCK_BASELINE); placeText(name, 63, 369, 88f, fit = true)
         placeText(sub, 52, 380, if (measure) 116.5f else 90f)
+        number.isClickable = true
+        weightChip.visibility = VISIBLE
         sub.typeface = if (measure) Typeface.DEFAULT else Typeface.create("sans-serif-medium", Typeface.NORMAL)
         val segTop = 102
         place(segTrack, 50, segTop, 382, segTop + 44); place(segPrevious, 54, segTop + 4, 214, segTop + 40); place(segNext, 218, segTop + 4, 378, segTop + 40)
@@ -361,29 +363,19 @@ internal class EditPageView(context: Context) : Grid432(context) {
         place(chevronDown, 199, WatchWorkoutFace.CHEVRON_DOWN_TOP, 233, WatchWorkoutFace.CHEVRON_DOWN_TOP + WatchWorkoutFace.CHEVRON_HEIGHT)
     }
 
-    fun bindCardio(clockText: String, title: String, first: String, second: String?, primary: String,
-                   secondary: String?, action: String) {
-        clock.visibility = VISIBLE
-        clock.text = clockText
-        name.text = title
-        placeText(name, 60, 372, 102f, fit = true)
-        sub.visibility = GONE
-        chevronDown.visibility = GONE
-        repsNumber = primary
-        weightNumber = secondary.orEmpty()
-        repsChip.text = first
-        weightChip.text = second.orEmpty()
-        weightChip.visibility = if (second == null) GONE else VISIBLE
+    /** Speed and grade (or level and watts) in the places of reps and weight; a single value stands alone in the middle. */
+    fun bindCardio(exercise: String, setNumber: Int, first: String, second: String?, firstNumber: String, secondNumber: String?,
+                   finishText: String, canFinish: Boolean) {
+        bindSet(exercise, setNumber, finishText, canFinish)
+        number.isClickable = false // Changed in steps; there is no keypad for it.
+        repsNumber = firstNumber; weightNumber = secondNumber.orEmpty()
+        repsChip.text = first; weightChip.text = second.orEmpty()
         if (second == null) {
             selected = Field.REPS
-            place(repsChip, 132, 108, 300, 188)
-        } else {
-            place(repsChip, 93, 108, 213, 188)
+            weightChip.visibility = GONE
+            place(repsChip, 156, 108, 276, 188)
         }
-        number.isClickable = false
-        finish.text = action
         showSelection()
-        requestLayout()
     }
 
     private fun show(reps: String, weight: String, weightUnit: String) {
@@ -395,9 +387,13 @@ internal class EditPageView(context: Context) : Grid432(context) {
 
     fun bindMeasure(exercise: String, setNumber: Int, reps: String, weight: String, finishText: String, canFinish: Boolean, weightUnit: String = "kg", countingPaused: Boolean = false) {
         this.countingPaused = countingPaused
+        bindSet(exercise, setNumber, finishText, canFinish)
+        show(reps, weight, weightUnit)
+    }
+
+    private fun bindSet(exercise: String, setNumber: Int, finishText: String, canFinish: Boolean) {
         if (setNumber != shownSet) { shownSet = setNumber; selected = Field.REPS }
         name.text = exercise; sub.text = context.getString(R.string.watch_edit_set_sub, setNumber); sub.setTextColor(WatchWorkoutFace.MUTED)
-        show(reps, weight, weightUnit)
         finish.text = finishText; requestLayout(); finish.alpha = if (canFinish) 1f else .4f; finish.isEnabled = canFinish
     }
 

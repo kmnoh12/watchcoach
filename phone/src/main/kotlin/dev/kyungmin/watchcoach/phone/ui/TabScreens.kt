@@ -396,11 +396,11 @@ internal fun calendarMonthRingProgress(month: YearMonth, records: List<WorkoutRe
     val dated = records.mapNotNull { record ->
         runCatching { LocalDate.parse(record.date) }.getOrNull()?.let { DatedRecord(it, record) }
     }
-    val byTitle = dated.filter { it.record.cardio == null }.groupBy { it.record.title }
+    val byTitle = dated.filter { !it.record.cardioOnly }.groupBy { it.record.title }
     val dayProgress = mutableMapOf<Int, Float>()
     for (entry in dated) {
         if (entry.date.year != month.year || entry.date.monthValue != month.monthValue) continue
-        val progress = if (entry.record.cardio != null) 1f else recordRingProgress(entry, byTitle[entry.record.title].orEmpty())
+        val progress = if (entry.record.cardioOnly) 1f else recordRingProgress(entry, byTitle[entry.record.title].orEmpty())
         val day = entry.date.dayOfMonth
         val existing = dayProgress[day]
         if (existing == null || progress > existing) {
@@ -411,10 +411,10 @@ internal fun calendarMonthRingProgress(month: YearMonth, records: List<WorkoutRe
 }
 
 internal fun recordRingProgress(target: WorkoutRecord, allRecords: List<WorkoutRecord>): Float {
-    if (target.cardio != null) return 1f
+    if (target.cardioOnly) return 1f
     val targetDate = runCatching { LocalDate.parse(target.date) }.getOrNull() ?: return 1.0f
     val sameRoutine = allRecords.mapNotNull { record ->
-        if (record.cardio != null || record.title != target.title) return@mapNotNull null
+        if (record.cardioOnly || record.title != target.title) return@mapNotNull null
         runCatching { LocalDate.parse(record.date) }.getOrNull()?.let { DatedRecord(it, record) }
     }
     return recordRingProgress(DatedRecord(targetDate, target), sameRoutine)
@@ -573,14 +573,15 @@ private fun RecordCard(record: WorkoutRecord, selecting: Boolean, checked: Boole
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, record.title), color = KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp,
                 maxLines = if (stackVolume) 3 else longTextLines(), overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            if (record.cardio != null) {
-                Text(record.cardio.summary(LocalContext.current), color = KColors.Soft, fontSize = 13.sp, style = RecordNumerals)
-            } else {
+            if (!record.cardioOnly) {
                 Text(countLabel(R.plurals.records_duration_sets, record.sets, record.minutes, record.sets), color = KColors.Soft, fontSize = 13.sp, maxLines = if (veryLarge) 3 else 2, style = RecordNumerals)
                 if (stackVolume) volume(Alignment.Start)
             }
+            record.cardio.forEach { row ->
+                Text(row.summary(LocalContext.current), color = KColors.Soft, fontSize = 13.sp, style = RecordNumerals)
+            }
         }
-        if (!stackVolume && record.cardio == null) volume(Alignment.End)
+        if (!stackVolume && !record.cardioOnly) volume(Alignment.End)
         if (!selecting) Box(Modifier.size(30.dp, 40.dp).semantics { contentDescription = menuDescription }.pressable(onMenu),
             contentAlignment = Alignment.Center) { KIcon(KIcon.Dots, KColors.Muted, size = 20.dp) }
     }
@@ -599,7 +600,6 @@ class StatsUi(
      * without one (previews, tests) the figure area stays empty rather than loading a second copy of the page.
      */
     val figure: ((android.content.Context) -> dev.kyungmin.watchcoach.phone.Exercise3DView)? = null,
-    val cardio: List<dev.kyungmin.watchcoach.core.CardioRecord> = emptyList(),
 )
 
 @Composable
@@ -657,11 +657,10 @@ fun StatsScreen(ui: StatsUi) {
                 },
                 {
                     StatsHeading(stringResource(R.string.stats_cumulative), cumulativeDays, { cumulativeDays = it })
-                    val cardio = ui.cardio.filter { dev.kyungmin.watchcoach.core.StatsAnalytics.inPeriod(it.day.toEpochDay(), today, cumulativeDays) }
-                    val minutes = selected.sumOf { it.minutes.toLong() } + cardio.sumOf { it.elapsedMs } / 60000
+                    val minutes = selected.sumOf { it.minutes.toLong() }
                     val totals = run {
                         listOf(
-                            stringResource(R.string.stats_count_workouts, statsNumber((selected.size + cardio.size).toDouble(), locale)) to stringResource(R.string.stats_workouts),
+                            stringResource(R.string.stats_count_workouts, statsNumber(selected.size.toDouble(), locale)) to stringResource(R.string.stats_workouts),
                             stringResource(R.string.stats_count_minutes, statsNumber(minutes.toDouble(), locale)) to stringResource(R.string.stats_total_time),
                             countLabel(R.plurals.stats_count_sets, if (selected.sumOf { it.sets.toLong() } == 1L) 1 else 2, statsNumber(selected.sumOf { it.sets.toLong() }.toDouble(), locale)) to stringResource(R.string.stats_total_sets),
                             statsUnit().let { "${statsNumber(kotlin.math.round(it.fromKg(selected.sumOf { row -> row.volumeKg })), locale)}${it.label}" } to stringResource(R.string.stats_total_volume),

@@ -23,7 +23,7 @@ internal data class ResultSet(val number: Int, val today: String, val previous: 
 /** Average seconds per repetition and how the pace moved through the sets: -1 quickening, 0 steady, 1 slowing, null unknown. */
 internal data class ResultTempo(val average: String, val trend: Int?, val change: String?)
 internal data class ResultExercise(val name: String, val best: String, val delta: String, val direction: Int?, val sets: List<ResultSet>, val tempo: ResultTempo? = null, val growth: String? = null, val exerciseId: String = "",
-    val otherRoutine: Boolean = false, val changed: Boolean = false)
+    val otherRoutine: Boolean = false, val changed: Boolean = false, val cardio: CardioRecord? = null)
 internal data class ResultRecord(val exerciseId: String, val name: String, val tier: RecordTier, val headline: String, val detail: String)
 internal data class ResultSessionDelta(
     val volumeDelta: String?,
@@ -141,7 +141,7 @@ internal fun resultNextGoals(
     val engine = ProgressionEngine()
     val logsByIndex = currentLogs.associateBy { it.exerciseIndex }
 
-    val candidates = current.plannedSets.filter { it.completed }
+    val candidates = current.plannedSets.filter { it.completed && it.cardioSettings == null }
         .groupBy { it.exerciseIndex }
         .values
         .mapNotNull { group ->
@@ -276,7 +276,7 @@ internal fun resultTempo(context: Context, metrics: List<ObservedMotionMetrics>)
 /** How strongly each muscle is painted for one session: the statistics body's scale, before any recovery. */
 internal fun muscleLevels(snapshot: WorkoutSnapshot, catalog: Map<String, ExerciseDefinition>): Map<String, Double> {
     val units = HashMap<String, Double>()
-    snapshot.plannedSets.filter { it.completed && it.setType != "WARMUP" &&
+    snapshot.plannedSets.filter { it.completed && it.cardioSettings == null && it.setType != "WARMUP" &&
         (if (it.exerciseKind == ExerciseKind.HOLD) it.durationSeconds != 0 else it.performedReps != 0) }.forEach { set ->
         val fallback = catalog[set.exerciseId]
         val body = set.bodyCategory.ifBlank { fallback?.bodyCategory.orEmpty() }
@@ -318,7 +318,7 @@ internal data class ResultPresentation(val title: String, val date: String, val 
     val cardio: CardioRecord? = null,
 ) {
     val volumeWithUnit get() = volume + volumeUnit
-    val setCount get() = exercises.sumOf { it.sets.size }
+    val setCount get() = exercises.filter { it.cardio == null }.sumOf { it.sets.size }
 }
 
 internal fun cardioPresentation(context: Context, record: CardioRecord): ResultPresentation {
@@ -360,6 +360,8 @@ internal fun loadResultPresentation(context: Context, sessionId: String): Result
     val all = store.allEvidence()
     val evidence = all.single { it.snapshot.sessionId == sessionId }
     val current = evidence.snapshot
+    val done = current.plannedSets.filter { it.completed }
+    if (done.size == 1) done.single().cardioRecord?.let { return cardioPresentation(context, it) }
     val records = all.map { it.snapshot }
     val comparisons = WorkoutComparison.compare(current, records)
     val rawHits = store.recordHits(sessionId)
@@ -374,6 +376,10 @@ internal fun loadResultPresentation(context: Context, sessionId: String): Result
     val exercises = current.plannedSets.filter { it.completed }.groupBy { it.exerciseIndex }.values.map { group ->
         val sets = group.sortedBy { it.setIndex }
         val first = sets.first()
+        first.cardioRecord?.let { record ->
+            return@map ResultExercise(record.title(context), record.summary(context, true), "", null, emptyList(),
+                exerciseId = first.exerciseId, cardio = record)
+        }
         val unit = resultWeightUnit(first.exerciseId, pounds, poundExercises)
         fun weight(kg: Double) = resultNumber(unit.fromKg(kg), locale)
         fun value(s: PlannedSetSnapshot): String {

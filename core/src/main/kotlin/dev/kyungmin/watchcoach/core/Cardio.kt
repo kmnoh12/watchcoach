@@ -2,7 +2,18 @@ package dev.kyungmin.watchcoach.core
 
 import kotlin.math.roundToInt
 
-enum class CardioMachine { TREADMILL, INCLINE, STAIRS, BIKE }
+enum class CardioMachine(val kind: ExerciseKind) {
+    TREADMILL(ExerciseKind.TREADMILL),
+    INCLINE(ExerciseKind.INCLINE_TREADMILL),
+    STAIRS(ExerciseKind.STAIRS),
+    BIKE(ExerciseKind.BIKE);
+
+    val exerciseId = "cardio_" + name.lowercase()
+
+    companion object {
+        fun fromId(id: String) = entries.firstOrNull { it.exerciseId == id }
+    }
+}
 
 data class CardioSettings(
     val machine: CardioMachine,
@@ -110,36 +121,36 @@ data class CardioRecord(
     }
 }
 
-enum class CardioPhase { RUNNING, PAUSED, FINISHED }
-
-/** The phone increments revision for each control. The watch sequences local changes within it. */
-data class CardioCommand(
-    val id: String,
-    val startedMs: Long,
-    val settings: CardioSettings,
-    val phase: CardioPhase = CardioPhase.RUNNING,
-    val elapsedMs: Long = 0,
-    val revision: Long = 1,
-    val watchSequence: Long = 0,
-) {
+/** A measurement belongs to one attempt, even when the phone is already on another exercise. */
+data class CardioMeasurement(val sessionId: String, val setId: String, val attemptId: String, val record: CardioRecord) {
     init {
-        require(id == java.util.UUID.fromString(id).toString())
-        require(startedMs in 1..253402300799999L && elapsedMs in 0..253402300799999L)
-        require(revision > 0 && watchSequence >= 0)
+        require(listOf(sessionId, setId, attemptId).all { it.matches(Regex("[A-Za-z0-9._-]{1,160}")) })
+        require(record.id == attemptId)
     }
 
-    fun encode() = listOf(id, startedMs, settings.encode(), phase, elapsedMs, revision, watchSequence).joinToString("|")
+    fun encode() = "1|$sessionId|$setId|$attemptId|${record.encode()}"
 
     companion object {
-        const val CONTROL = "/watchcoach/cardio/control"
-        const val STATE = "/watchcoach/cardio/state"
+        const val PATH = "/watchcoach/workout/cardio-measurement"
+        const val ACK = "/watchcoach/workout/cardio-measurement/ack"
 
-        fun decode(raw: String): CardioCommand {
-            require(raw.length <= 256)
-            val parts = raw.split('|')
-            require(parts.size == 7)
-            return CardioCommand(parts[0], parts[1].toLong(), CardioSettings.decode(parts[2]),
-                CardioPhase.valueOf(parts[3]), parts[4].toLong(), parts[5].toLong(), parts[6].toLong())
+        fun decode(payload: String): CardioMeasurement {
+            require(payload.length <= 800)
+            val fields = payload.split('|', limit = 5)
+            require(fields.size == 5 && fields[0] == "1")
+            return CardioMeasurement(fields[1], fields[2], fields[3], CardioRecord.decode(fields[4]))
         }
     }
+}
+
+fun WorkoutSnapshot.withMeasurement(measurement: CardioMeasurement): WorkoutSnapshot? {
+    if (sessionId != measurement.sessionId) return null
+    val set = plannedSets.singleOrNull { it.setId == measurement.setId && it.attemptId == measurement.attemptId }
+        ?: return null
+    val saved = set.cardioRecord ?: return null
+    val measured = measurement.record
+    if (saved.settings.machine != measured.settings.machine) return null
+    // The phone clock and the user's latest settings are authoritative.
+    val merged = saved.copy(steps = measured.steps, averageBpm = measured.averageBpm, kcal = measured.kcal)
+    return copy(plannedSets = plannedSets.map { if (it === set) it.copy(cardioRecord = merged) else it })
 }

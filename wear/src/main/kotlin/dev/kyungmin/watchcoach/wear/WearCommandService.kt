@@ -5,8 +5,6 @@ import android.os.Build
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.WearableListenerService
 import androidx.core.content.ContextCompat
-import dev.kyungmin.watchcoach.core.CardioCommand
-import dev.kyungmin.watchcoach.core.CardioPhase
 import dev.kyungmin.watchcoach.core.EmulatorBridgeClient
 import dev.kyungmin.watchcoach.core.WearSync
 import dev.kyungmin.watchcoach.core.WireCodec
@@ -47,8 +45,12 @@ class WearCommandService : WearableListenerService() {
             receivePatternProfile(String(event.data), event.sourceNodeId)
             return
         }
+        if (event.path == dev.kyungmin.watchcoach.core.CardioMeasurement.ACK) {
+            CardioStore(this).acknowledgeMeasurement(String(event.data))
+            return
+        }
         if (event.path == dev.kyungmin.watchcoach.core.CardioRecord.ACK) {
-            CardioStore(this).acknowledge(String(event.data))
+            CardioStore(this).acknowledgeOld(String(event.data))
             return
         }
         val payload = String(event.data)
@@ -87,35 +89,6 @@ class WearCommandService : WearableListenerService() {
 
     private fun handlePayload(path: String, payload: String) {
         val receivedNs = android.os.SystemClock.elapsedRealtimeNanos()
-        if (path == CardioCommand.CONTROL) {
-            val command = runCatching { CardioCommand.decode(payload) }.getOrNull() ?: return
-            val store = CardioStore(this)
-            val current = store.current()
-            if (current == null) {
-                val strengthSession = getSharedPreferences("workout-runtime", MODE_PRIVATE).getString("state", null)
-                    ?.let { runCatching { JSONObject(it).optString("session") }.getOrNull() }.orEmpty()
-                if (strengthSession.isNotBlank() || !store.start(command)) {
-                    if (store.closed(command.id)) store.sendState(command.copy(phase = CardioPhase.FINISHED))
-                    return
-                }
-            } else if (current.id != command.id) return
-            else if (current.editing) {
-                store.sendState(current.copy(revision = maxOf(current.revision, command.revision)))
-                return
-            }
-            val live = CardioService.live
-            if (live != null && live.id == command.id && live.revision >= command.revision) {
-                store.sendState(live)
-                return
-            }
-            try {
-                ContextCompat.startForegroundService(this, Intent(this, CardioService::class.java)
-                    .putExtra("control", payload))
-            } catch (error: RuntimeException) {
-                android.util.Log.w("WatchCoachWear", "Cardio delivery deferred until retry", error)
-            }
-            return
-        }
         if (path == WatchHomeStore.PATH_OVERVIEW) {
             CardioStore(this).retry()
             if (WatchHomeStore(this).receiveOverview(payload))
@@ -339,7 +312,15 @@ class WearCommandService : WearableListenerService() {
                     putExtra("setClockTotal", fields.getOrNull(26)?.toLongOrNull() ?: 1L)
                     putExtra("setClockPaused", fields.getOrNull(27) == "true")
                     putExtra("holdExercise", fields.getOrNull(28) == "HOLD")
-                    putExtra("holdTargetSeconds", fields.getOrNull(29)?.toIntOrNull() ?: 30)
+                    val machine = dev.kyungmin.watchcoach.core.CardioMachine.fromId(fields.getOrNull(3).orEmpty())
+                    if (machine != null) {
+                        val settings = fields.getOrNull(40)?.takeIf { it.isNotEmpty() }?.let {
+                            dev.kyungmin.watchcoach.core.CardioSettings.decode(it)
+                        } ?: dev.kyungmin.watchcoach.core.CardioSettings(machine)
+                        require(settings.machine == machine)
+                        putExtra("cardioSettings", settings.encode())
+                    }
+                    putExtra("holdTargetSeconds", fields.getOrNull(29)?.toIntOrNull() ?: if (machine != null) Int.MAX_VALUE else 30)
                     val holdClock = fields.getOrNull(30)?.toLongOrNull() ?: -1L
                     putExtra("holdClockValue", if (running) clock.toWatch(holdClock) else holdClock)
                     WearSync.repAdjustment(fields)?.let { putExtra("repAdjustment", it) }

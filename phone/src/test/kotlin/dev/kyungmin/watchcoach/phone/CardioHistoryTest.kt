@@ -12,6 +12,55 @@ import java.util.UUID
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class CardioHistoryTest {
+    @Test fun oldPulseAndDeletionReceiptsSurviveMigration() {
+        val context = RuntimeEnvironment.getApplication()
+        val row = CardioRecord(UUID.randomUUID().toString(), 1700000000000, 42000,
+            CardioSettings(CardioMachine.STAIRS), 75, 15, 121)
+        val deleted = UUID.randomUUID().toString()
+        context.getSharedPreferences("cardio-history", 0).edit()
+            .putString(row.id, row.copy(averageBpm = null).encode()).putString(deleted, "").commit()
+        context.getSharedPreferences("cardio-pulse", 0).edit().putInt(row.id, 121).commit()
+        val store = CardioHistory(context)
+        store.migrate()
+        store.migrate()
+        assertEquals(listOf(row), store.load())
+        assertFalse(store.receive(row.copy(id = deleted)))
+        assertEquals(1, WorkoutLogStore(context).load().size)
+    }
+
+    @Test fun anUnreadableOldRowIsKeptAndDoesNotStopTheAppOrTheOtherRows() {
+        val context = RuntimeEnvironment.getApplication()
+        val row = CardioRecord(UUID.randomUUID().toString(), 1700000000000, 42000,
+            CardioSettings(CardioMachine.STAIRS), 75, 15, 121)
+        val old = context.getSharedPreferences("cardio-history", 0)
+        old.edit().putString("broken", "not a record").putString(row.id, row.encode()).commit()
+        org.robolectric.Robolectric.buildActivity(MainActivity::class.java).setup()
+        assertEquals(listOf(row), CardioHistory(context).load())
+        assertEquals(mapOf("broken" to "not a record"), old.all)
+    }
+
+    @Test fun theCardioAnOlderVersionWasRunningIsSavedAndTheWatchResultReplacesIt() {
+        val context = RuntimeEnvironment.getApplication()
+        val id = UUID.randomUUID().toString()
+        val started = System.currentTimeMillis() - 700000
+        val settings = CardioSettings(CardioMachine.BIKE)
+        fun old(phase: String) = context.getSharedPreferences("phone-cardio", 0).edit()
+            .putString("active", "${System.currentTimeMillis() - 60000}/0/$id|$started|${settings.encode()}|$phase|600000|4|0").commit()
+        old("RUNNING")
+        val history = CardioHistory(context)
+        history.migrate()
+        assertTrue(history.load().single().elapsedMs in 660000L..670000L)
+        assertTrue(context.getSharedPreferences("phone-cardio", 0).all.isEmpty())
+        val measured = CardioRecord(id, started, 655000, settings.copy(watts = 110), null, 70, 124)
+        assertTrue(history.receive(measured))
+        assertFalse(history.receive(measured))
+        assertEquals(listOf(measured), history.load())
+        old("PAUSED")
+        history.migrate()
+        assertEquals(listOf(measured), history.load())
+        assertEquals(id, WorkoutLogStore(context).load().single().sessionId)
+    }
+
     @Test fun replayAndDeletionKeepStrengthAndPulseSeparate() {
         val context = RuntimeEnvironment.getApplication()
         val history = CardioHistory(context)
@@ -25,11 +74,9 @@ class CardioHistoryTest {
         assertFalse(summary.contains("km/h"))
         assertFalse(summary.contains("%"))
         assertEquals(1, WatchOverviewPublisher.snapshot(context).getInt("weekWorkoutCount"))
-        assertTrue(WorkoutLogStore(context).load().isEmpty())
-        val saved = context.getSharedPreferences("cardio-history", 0).getString(row.id, null)!!
-        assertNull(CardioRecord.decode(saved).averageBpm)
-        history.delete(listOf(row.id))
-        assertFalse(context.getSharedPreferences("cardio-pulse", 0).contains(row.id))
+        assertEquals(row.id, WorkoutLogStore(context).load().single().sessionId)
+        assertEquals(row, FinishedWorkoutStore(context).allEvidence().single().snapshot.plannedSets.single().cardioRecord)
+        FinishedWorkoutStore(context).delete(row.id)
         assertFalse(history.receive(row))
         assertTrue(history.load().isEmpty())
     }

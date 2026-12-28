@@ -4953,26 +4953,6 @@
    "text": "%1$s%%",
    "srcHash": "b6bb55a3"
   },
-  "cardio_home": {
-   "text": "Cardio",
-   "srcHash": "a62f2f1d"
-  },
-  "cardio_treadmill": {
-   "text": "Cinta de correr",
-   "srcHash": "5eebede9"
-  },
-  "cardio_incline": {
-   "text": "Cinta inclinada",
-   "srcHash": "3c8a58a2"
-  },
-  "cardio_stairs": {
-   "text": "Escaladora",
-   "srcHash": "f1d1bb67"
-  },
-  "cardio_bike": {
-   "text": "Bici estática",
-   "srcHash": "12fe19a1"
-  },
   "cardio_speed": {
    "text": "Velocidad",
    "srcHash": "c03f7e87"
@@ -5001,10 +4981,6 @@
    "text": "Fin",
    "srcHash": "086bb533"
   },
-  "cardio_save": {
-   "text": "Guardar",
-   "srcHash": "5fb92622"
-  },
   "cardio_steps": {
    "text": "%1$s pasos",
    "srcHash": "2224c1a5"
@@ -5012,14 +4988,6 @@
   "cardio_flights": {
    "text": "%1$s escalones",
    "srcHash": "8b715905"
-  },
-  "cardio_rate": {
-   "text": "%1$d escalones/min",
-   "srcHash": "b109beb7"
-  },
-  "cardio_estimate": {
-   "text": "Calorías estimadas",
-   "srcHash": "9a0334d2"
   },
   "onboarding_experience_title": {
    "text": "¿Cuánto tiempo\nllevas entrenando?",

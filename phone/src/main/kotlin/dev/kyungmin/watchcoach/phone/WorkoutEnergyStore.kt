@@ -13,6 +13,8 @@ internal class WorkoutEnergyStore(context: Context) {
     fun estimate(evidence: FinishedWorkoutStore.Evidence, profile: WorkoutProfile?): JSONObject {
         val date = Instant.ofEpochMilli(evidence.snapshot.startedAtMs).atZone(ZoneId.systemDefault()).toLocalDate()
         val days = profile?.weightMeasuredOn?.takeIf { it.isNotBlank() }?.let { ChronoUnit.DAYS.between(LocalDate.parse(it), date) }
+        val cardio = evidence.snapshot.plannedSets.mapNotNull { it.cardioRecord }
+        val strengthMinutes = (evidence.minutes - cardio.sumOf { it.elapsedMs } / 60_000.0).coerceAtLeast(0.0)
         val valid = profile?.ageYears in 19..59 && profile?.weightKg != null && days != null && days in 0..90 &&
             profile.calorieBasis == "RESISTANCE_MULTIPLE_8_15" && evidence.minutes > 0
         val (reasonCode, reason) = when {
@@ -27,9 +29,14 @@ internal class WorkoutEnergyStore(context: Context) {
             .put("profile_id", profile?.id ?: JSONObject.NULL).put("profile_revision", profile?.revision ?: JSONObject.NULL)
             .put("weight_kg", profile?.weightKg ?: JSONObject.NULL).put("weight_measured_on", profile?.weightMeasuredOn ?: "")
             .put("minutes", evidence.minutes).put("basis", profile?.calorieBasis ?: "").put("met", if (valid) 3.5 else JSONObject.NULL)
-            .put("active_kcal", if (valid) (3.5 - 1.0) * 3.5 * profile!!.weightKg!! / 200.0 * evidence.minutes else JSONObject.NULL)
+            .put("active_kcal", if (valid) (3.5 - 1.0) * 3.5 * profile!!.weightKg!! / 200.0 * strengthMinutes + cardio.sumOf { it.kcal } else JSONObject.NULL)
             .put("source", "2024 Adult Compendium 02054").put("source_url", "https://pacompendium.com/conditioning-exercise/")
             .put("reason", reason).put("method", "사용자가 선택한 다종목 8~15회 근력운동의 3.5 MET 세션 평균. 일시정지 제외·휴식 포함 경과 시간, 1 MET 기초 소모 차감. 개인 실측 아님.")
+        if (cardio.isNotEmpty()) {
+            row.put("cardio_kcal", cardio.sumOf { it.kcal }).put("strength_minutes", strengthMinutes)
+            if (evidence.snapshot.plannedSets.none { it.completed && it.cardioSettings == null })
+                row.put("active_kcal", cardio.sumOf { it.kcal })
+        }
         val previous = prefs.getString(evidence.snapshot.sessionId, null)?.let(::JSONObject)
         val comparable = JSONObject(row.toString()).toString()
         val before = previous?.let { JSONObject(it.toString()).apply { remove("revision"); remove("updated_reason") }.toString() }

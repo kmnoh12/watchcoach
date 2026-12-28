@@ -46,8 +46,8 @@ internal object CardioTraceInbox {
     }
 
     /** Adds every trace with its interval estimate, made now with the current engine. Returns how many. */
-    fun export(context: Context, zip: ZipOutputStream): Int {
-        val files = folder(context).listFiles()?.filter { it.name.endsWith(".csv.gz") }?.sortedBy { it.lastModified() }.orEmpty()
+    fun export(context: Context, zip: ZipOutputStream, attempts: Set<String>? = null): Int {
+        val files = folder(context).listFiles()?.filter { it.name.endsWith(".csv.gz") && (attempts == null || it.name.removeSuffix(".csv.gz") in attempts) }?.sortedBy { it.lastModified() }.orEmpty()
         files.forEach { file ->
             val id = file.name.removeSuffix(".csv.gz")
             val name = "cardio/${java.time.Instant.ofEpochMilli(file.lastModified()).atZone(java.time.ZoneId.systemDefault()).toLocalDate()}_${id.takeLast(8)}"

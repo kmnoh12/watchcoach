@@ -36,7 +36,16 @@ class WorkoutDataTest {
     @Test
     fun `exercise catalog is normalized and category ready`() {
         val ids = WorkoutData.catalog.map { it.id }
-        assertEquals(251, ids.size)
+        assertEquals(255, ids.size)
+        for (machine in dev.kyungmin.watchcoach.core.CardioMachine.entries) {
+            val cardio = WorkoutData.catalog.single { it.id == machine.exerciseId }
+            assertEquals(machine, cardio.cardioMachine)
+            assertEquals("유산소", cardio.bodyCategory)
+            val plan = ExerciseDefaults.newExercise(cardio).sets.single()
+            assertEquals(machine, plan.cardioSettings?.machine)
+            assertEquals(null, plan.weightKg)
+            assertEquals(0, plan.targetReps)
+        }
         assertFalse(ids.contains("cable_rear_delt_fly"))
         assertEquals(ids.size, ids.distinct().size)
         WorkoutData.catalog.forEach { exercise ->

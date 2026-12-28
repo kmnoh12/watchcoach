@@ -107,6 +107,10 @@ internal object ActiveWorkoutUiPresenter {
 
         val next = if (isActive) nextTarget else null
         val nextText = next?.takeIf { it.exerciseId.isNotEmpty() }?.let { target ->
+            if (target.cardioSettings != null) {
+                return@let DisplayLabels.exerciseName(context, target.exerciseId, target.exerciseName) + " · " +
+                    target.cardioSettings!!.metrics(context, true).joinToString(" · ") { it.second }
+            }
             val exercise = workout.routine.exercises.getOrNull(target.exerciseIndex)
             val setLabel = exercise?.sets?.workSetLabel(target.setIndex)?.let {
                 if (it == "W") context.getString(R.string.set_type_warmup)
@@ -195,11 +199,12 @@ internal object ActiveWorkoutUiPresenter {
                     id = routineExercise.exercise.id,
                     name = DisplayLabels.exerciseName(context, routineExercise.exercise),
                     muscles = DisplayLabels.muscleLine(context, routineExercise.exercise.muscles),
-                    weighted = routineExercise.exercise.equipment != "맨몸",
+                    cardio = routineExercise.sets.firstOrNull()?.cardioSettings,
+                    weighted = routineExercise.exercise.cardioMachine == null && routineExercise.exercise.equipment != "맨몸",
                     restSeconds = routineExercise.restSeconds,
                     superset = routineExercise.sets.lastOrNull()?.superset != null,
                     hold = routineExercise.exercise.kind == ExerciseKind.HOLD,
-                    manual = routineExercise.exercise.kind != ExerciseKind.HOLD &&
+                    manual = routineExercise.exercise.cardioMachine == null && routineExercise.exercise.kind != ExerciseKind.HOLD &&
                         ExerciseTrackingProfiles.resolve(routineExercise.exercise.id, routineExercise.exercise.name).mode == TrackingMode.MANUAL_REQUIRED,
                     usePounds = exercisePounds,
                     viewerLoadKg = routineExercise.sets.getOrNull(currentSet)?.weightKg,
@@ -223,7 +228,9 @@ internal object ActiveWorkoutUiPresenter {
                             label = routineExercise.sets.workSetLabel(setIndex),
                             weightText = formatActiveWeight(context, set.weightKg, exercisePounds),
                             hold = routineExercise.exercise.kind == ExerciseKind.HOLD,
-                            reps = if (routineExercise.exercise.kind == ExerciseKind.HOLD) {
+                            reps = if (routineExercise.exercise.cardioMachine != null) {
+                                if (set.completed) set.durationSeconds else set.targetDurationSeconds
+                            } else if (routineExercise.exercise.kind == ExerciseKind.HOLD) {
                                 if (set.completed) set.durationSeconds else set.targetDurationSeconds ?: 30
                             } else if (set.completed) set.performedReps else set.targetReps,
                             completed = set.completed,
@@ -273,7 +280,6 @@ internal object ActiveWorkoutUiPresenter {
         return StatsUi(
             monthLabel = LocaleFormat.formatMonthShort(month.monthValue, LocaleFormat.activeLocale(context)),
             workouts = logs,
-            cardio = CardioHistory(context).load(),
             // Whole owned history: the fast cache keeps 20 sessions per routine slot, so 90-day/all-time volume came out
             // short and an evicted best let a lower lift show as a new record.
             history = runCatching { FinishedWorkoutStore(context).historyForRecords().all }.getOrElse {
@@ -342,7 +348,7 @@ internal object ActiveWorkoutUiPresenter {
         )
     }
 
-    fun calibrationExercises(): List<ExerciseDefinition> = WorkoutData.catalog
+    fun calibrationExercises(): List<ExerciseDefinition> = WorkoutData.catalog.filter { it.cardioMachine == null }
 
     fun hasPersonalProfile(context: Context, exerciseId: String): Boolean =
         context.getSharedPreferences(WEAR_SYNC_PREFS, Context.MODE_PRIVATE)

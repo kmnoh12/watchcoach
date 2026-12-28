@@ -41,6 +41,7 @@ data class PlannedSet(
     var superset: String? = null,
     /** Active workout time at completion, preserved through edits and screen rebuilds; -1 when unknown. */
     var completedActiveMs: Long = -1L,
+    var cardioSettings: dev.kyungmin.watchcoach.core.CardioSettings? = null,
 )
 
 fun List<PlannedSet>.workSetLabel(index: Int): String {
@@ -73,6 +74,7 @@ fun MutableList<PlannedSet>.duplicateAfter(index: Int): PlannedSet? {
         restSeconds = source.restSeconds,
         targetDurationSeconds = if (source.completed) source.durationSeconds ?: source.targetDurationSeconds else source.targetDurationSeconds,
         superset = source.superset,
+        cardioSettings = source.cardioSettings,
     )
     add(index + 1, copy)
     return copy
@@ -91,8 +93,12 @@ data class ExerciseDefinition(
     val family: String = "",
     val kind: dev.kyungmin.watchcoach.core.ExerciseKind = dev.kyungmin.watchcoach.core.HoldExercise.kind(id),
 ) {
+    val cardioMachine get() = kind.cardioMachine
+
     fun matchesSearch(query: String): Boolean = query.isBlank() || name.contains(query, ignoreCase = true) ||
         ExerciseSearch.matches(id, query) ||
+        (cardioMachine != null && ("유산소".contains(query) || id.contains(query, ignoreCase = true) ||
+            id == "cardio_incline" && "마이마운틴".contains(query))) ||
         (id == "machine_triceps_extension" && armExtensionAliases.any { it.contains(query, ignoreCase = true) })
 
     private companion object {
@@ -124,8 +130,10 @@ data class WorkoutRecord(
     /** The finished session behind this row; null on logs written before sessions were stored. */
     val sessionId: String? = null,
     val volumeKnown: Boolean = true,
-    val cardio: dev.kyungmin.watchcoach.core.CardioRecord? = null,
-)
+    val cardio: List<dev.kyungmin.watchcoach.core.CardioRecord> = emptyList(),
+) {
+    val cardioOnly get() = sets == 0 && cardio.isNotEmpty()
+}
 
 object WorkoutData {
     private fun exercise(
@@ -817,6 +825,10 @@ object WorkoutData {
         exercise("thruster", "쓰러스터", "전신", "전신", "바벨"),
         exercise("kettlebell_swing", "케틀벨 스윙", "전신", "전신", "기타"),
         exercise("rope_lat_pulldown", "로프 랫풀다운", "등", "등", "케이블"),
+        ExerciseDefinition("cardio_treadmill", "러닝머신", "", "유산소", "머신", pattern = "cardio", kind = dev.kyungmin.watchcoach.core.ExerciseKind.TREADMILL),
+        ExerciseDefinition("cardio_incline", "인클라인 러닝머신", "", "유산소", "머신", pattern = "cardio", kind = dev.kyungmin.watchcoach.core.ExerciseKind.INCLINE_TREADMILL),
+        ExerciseDefinition("cardio_stairs", "천국의 계단", "", "유산소", "머신", pattern = "cardio", kind = dev.kyungmin.watchcoach.core.ExerciseKind.STAIRS),
+        ExerciseDefinition("cardio_bike", "실내 자전거", "", "유산소", "머신", pattern = "cardio", kind = dev.kyungmin.watchcoach.core.ExerciseKind.BIKE),
     )
 
     val builtInExerciseIds: Set<String> = catalog.map { it.id }.toSet()

@@ -96,6 +96,7 @@ object DisplayLabels {
         "코어" to "body_core",
         "전완" to "body_forearms",
         "전신" to "body_full_body",
+        "유산소" to "cardio_home",
         "팔" to "body_arms",
         "전체" to "filter_all",
     )

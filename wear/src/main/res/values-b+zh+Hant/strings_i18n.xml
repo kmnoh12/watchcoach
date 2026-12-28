@@ -3,22 +3,12 @@
 <resources>
     <string name="i18n_active_lang" translatable="false">zh-Hant</string>
     <string name="app_name">WatchCoach</string>
-    <string name="cardio_bike">室內單車</string>
-    <string name="cardio_end">結束</string>
-    <string name="cardio_estimate">估算熱量</string>
     <string name="cardio_flights">%1$s階</string>
     <string name="cardio_grade">坡度</string>
-    <string name="cardio_home">有氧運動</string>
-    <string name="cardio_incline">坡度跑步機</string>
     <string name="cardio_intensity">強度</string>
     <string name="cardio_level">速度檔位</string>
-    <string name="cardio_rate">每分鐘%1$d階</string>
-    <string name="cardio_save">儲存</string>
     <string name="cardio_speed">速度</string>
-    <string name="cardio_stairs">登階機</string>
-    <string name="cardio_start">開始</string>
     <string name="cardio_steps">%1$s步</string>
-    <string name="cardio_treadmill">跑步機</string>
     <string name="cardio_watts">平均 W</string>
     <string name="watch_apply">套用</string>
     <string name="watch_auto_count">自動計數</string>

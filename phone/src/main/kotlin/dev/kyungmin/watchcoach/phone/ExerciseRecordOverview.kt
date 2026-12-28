@@ -45,7 +45,7 @@ internal fun routineExercisesFromSnapshot(
             PlannedSet(
                 it.weightKg, it.performedReps ?: it.targetReps,
                 setType = SetType.entries.firstOrNull { type -> type.storageValue == it.setType || type.name == it.setType } ?: SetType.NORMAL,
-                gripType = it.gripType, targetDurationSeconds = it.targetDurationSeconds, superset = it.superset,
+                gripType = it.gripType, targetDurationSeconds = it.targetDurationSeconds, superset = it.superset, cardioSettings = it.cardioSettings,
             )
         }.toMutableList(),
         sets.first().exerciseRestSeconds,

@@ -82,7 +82,6 @@ internal const val ResultCameraControls = 120
 @Composable
 internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () -> Unit,
     onMenu: (() -> Unit)? = null,
-    cardio: dev.kyungmin.watchcoach.core.CardioRecord? = null,
 ) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
@@ -92,11 +91,7 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
     var read by remember(result.sessionId) { mutableStateOf<ResultPresentation?>(null) }
     var readFailed by remember(result.sessionId) { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
-    LaunchedEffect(result.sessionId, retry, cardio) {
-        if (cardio != null) {
-            read = cardioPresentation(context, cardio)
-            return@LaunchedEffect
-        }
+    LaunchedEffect(result.sessionId, retry) {
         readFailed = false
         val loaded = withContext(Dispatchers.IO) { runCatching { loadResultPresentation(context.applicationContext, requireNotNull(result.sessionId)) } }
         read = loaded.getOrNull(); readFailed = loaded.isFailure
@@ -272,7 +267,7 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
                 ResultButton(stringResource(R.string.result_copy_text), false, Modifier.weight(1f), 13, sheetSecondarySurface) {
                     read?.let { data -> (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(data.title,
                         if (data.cardio != null) "${data.date}\n${data.title}\n${data.vitals}"
-                        else "${data.date}\n${data.title}\n${context.countText(R.plurals.result_export_overview, data.setCount, data.minutes, data.volumeWithUnit, data.setCount)}\n" + data.exercises.joinToString("\n") { e -> e.name + " · " + if (detailed) e.sets.joinToString(" / ") { it.today } else e.best })) }
+                        else "${data.date}\n${data.title}\n${context.countText(R.plurals.result_export_overview, data.setCount, data.minutes, data.volumeWithUnit, data.setCount)}\n" + data.exercises.joinToString("\n") { e -> e.name + " · " + if (detailed && e.cardio == null) e.sets.joinToString(" / ") { it.today } else e.best })) }
                 }
             }
             ResultButton(stringResource(R.string.result_take_share), true, Modifier.fillMaxWidth()) { openCamera() }
@@ -613,6 +608,13 @@ internal fun ResultNumbers(data: ResultPresentation, compact: Boolean = false) {
 
 @Composable
 internal fun ExerciseResultCard(exercise: ResultExercise, export: Boolean = false, initiallyExpanded: Boolean = false) {
+    if (exercise.cardio != null) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+            Text(exercise.name, color = ResultBone, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(exercise.best, color = ResultMuted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+        }
+        return
+    }
     var expanded by remember(exercise) { mutableStateOf(initiallyExpanded) }
     Column(Modifier.fillMaxWidth().then(if (export) Modifier.padding(top = 6.dp).clip(RoundedCornerShape(8.dp)).background(ResultRaised) else Modifier)) {
         val side = if (export) 11.dp else 0.dp

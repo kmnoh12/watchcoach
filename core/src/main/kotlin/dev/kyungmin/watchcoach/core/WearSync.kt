@@ -178,7 +178,12 @@ object WearSync {
         fields[26] = (target?.unilateral?.firstSideDurationMs?.plus(15_000L)
             ?: target?.setTimerLimitMs ?: 0L).plus(target?.setTimerAdjustmentMs ?: 0).coerceAtLeast(1).toString()
         fields[27] = snapshot.paused.toString()
-        fields[28] = target?.exerciseKind?.name.orEmpty()
+        // Older watches already support timed manual completion with the hold clock.
+        fields[28] = if (target?.cardioSettings != null) "HOLD" else target?.exerciseKind?.name.orEmpty()
+        if (target?.cardioSettings != null) {
+            while (fields.size <= 40) fields.add("")
+            fields[40] = target.cardioSettings.encode()
+        }
         fields[29] = target?.targetDurationSeconds?.toString().orEmpty()
         val elapsed = SetClock.holdElapsedMs(snapshot, nowMs)
         fields[30] = elapsed?.let { if (snapshot.paused) it else nowMs - it }?.toString().orEmpty()

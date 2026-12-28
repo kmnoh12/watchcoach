@@ -65,6 +65,7 @@ internal class UserBackup(private val context: Context, private val beforeStep: 
         check(context.getSharedPreferences("starter-routines", Context.MODE_PRIVATE).edit()
             .putBoolean("profile-pending", false).putBoolean("reload", true).commit())
         context.getSharedPreferences("workout_results", Context.MODE_PRIVATE).edit().clear().commit()
+        CardioHistory(context).migrate()
     }
 
     /** A restore the process did not survive: put back what was there. Call before anything reads app data. */
@@ -237,7 +238,9 @@ internal class UserBackup(private val context: Context, private val beforeStep: 
         contents.prefs.getValue("workout-log")["logs"]?.let { WorkoutLogCodec.decode(it as String) }
         contents.prefs.getValue("exercise-history")["logs"]?.let { ExerciseHistoryCodec.decode(it as String) }
         contents.prefs.getValue("cardio-history").values.forEach { if (it as String != "") CardioRecord.decode(it) }
-        contents.prefs.getValue("cardio-pulse").values.forEach { require(it is Int) }
+        contents.prefs.getValue("cardio-pulse").forEach { (key, value) ->
+            require(value is Int || key.startsWith("provisional:") && value is Boolean)
+        }
         contents.prefs.getValue("finished-workouts").forEach { (key, value) -> if (key.startsWith("session:")) require(value is String) }
         contents.files[ROUTINES]?.let { bytes ->
             val file = File.createTempFile("backup-check", ".json", context.cacheDir)

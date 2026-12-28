@@ -54,6 +54,7 @@ internal object WearCommandContract {
             intent.getBooleanExtra("holdExercise", false).toString(), intent.getIntExtra("holdTargetSeconds", 30).toString(), intent.getLongExtra("holdClockValue", -1L).toString(),
         )
         var boundFields = intent.getStringExtra("patternBinding")?.takeIf { it.isNotEmpty() }?.let { fields + it } ?: fields
+        intent.getStringExtra("cardioSettings")?.let { boundFields = boundFields + it }
         intent.getStringExtra("patternWearing")?.takeIf { it.isNotEmpty() }?.let { boundFields = boundFields + it }
         intent.getStringExtra("patternSelectionMode")?.takeIf { it.isNotEmpty() }?.let { boundFields = boundFields + it }
         intent.getStringExtra("startWristContext")?.takeIf { it.isNotEmpty() }?.let { boundFields = boundFields + it }

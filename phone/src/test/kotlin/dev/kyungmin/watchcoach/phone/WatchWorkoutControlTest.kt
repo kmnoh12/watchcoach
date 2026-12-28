@@ -18,6 +18,46 @@ class WatchWorkoutControlTest {
         paused = false, startedAtMs = 0, pausedSinceMs = 0, totalPausedMs = 0, lastSequence = 0,
         lastCompletedSetKey = null, captureStates = emptyMap())
 
+    @Test fun cardioBetweenStrengthSetsKeepsOneSessionAndAcceptsLateMeasurement() {
+        val app = RuntimeEnvironment.getApplication()
+        val store = SessionStore(app)
+        val now = System.currentTimeMillis()
+        val settings = CardioSettings(CardioMachine.INCLINE)
+        val attempt = java.util.UUID.randomUUID().toString()
+        val cardio = PlannedSetSnapshot(1, settings.machine.exerciseId, 0, 0, null, false,
+            exerciseKind = settings.machine.kind, cardioSettings = settings, setId = "cardio", attemptId = attempt,
+            identityRequired = true, workingStartedAtMs = now)
+        val strength = snapshot().plannedSets.first().copy(completed = true, performedReps = 10)
+        val next = snapshot().plannedSets.last().copy(exerciseIndex = 2, setIndex = 0)
+        val mixed = snapshot().copy(startedAtMs = now - 90000, exerciseIndex = 1, plannedSets = listOf(strength, cardio, next))
+        check(store.saveActive(mixed))
+        val command = WatchWorkoutControl("speed", WatchWorkoutAction.EDIT_SET, mixed.sessionId,
+            cardio.setId, attempt, which = "CURRENT", seq = 2, cardioSettings = settings.adjust(false, 1))
+        val edited = store.applyWatchControl(WatchWorkoutControl.decode(command.encode()), now + 1000).getOrThrow()
+        assertEquals(WatchWorkoutControlStatus.APPLIED, edited.ack.status)
+        assertEquals(command.cardioSettings, edited.snapshot!!.plannedSets[1].cardioSettings)
+        val complete = command.copy(commandId = "done", action = WatchWorkoutAction.COMPLETE_MANUAL_SET, which = null, cardioSettings = null)
+        val done = store.applyWatchControl(complete, now + 30000).getOrThrow().snapshot!!
+        assertEquals(WorkoutPhase.RESTING, done.phase)
+        assertEquals(30000L, done.plannedSets[1].cardioRecord!!.elapsedMs)
+        val resumed = store.advanceAfterRest(now + 31000, skip = true).getOrThrow()!!
+        assertEquals(2, WorkoutSessionReducer.nextPendingSet(resumed)!!.exerciseIndex)
+        val finished = FinishedWorkoutStore(app)
+        finished.finish(resumed, "혼합", 2)
+        check(store.clearActive(mixed.sessionId))
+        val packet = CardioMeasurement(mixed.sessionId, cardio.setId, attempt,
+            done.plannedSets[1].cardioRecord!!.copy(steps = 87, averageBpm = 129))
+        assertTrue(store.receiveCardio(packet))
+        assertTrue(store.receiveCardio(packet))
+        val record = finished.allEvidence().single()
+        assertEquals(packet.record, record.snapshot.plannedSets[1].cardioRecord)
+        val log = WorkoutLogStore(app).load().single()
+        assertEquals(1, log.sets)
+        assertEquals(300.0, log.volumeKg, 0.0)
+        assertTrue(ResultTextExport.format(app, record, false).contains("87"))
+        assertTrue(dev.kyungmin.watchcoach.phone.ui.loadResultPresentation(app, mixed.sessionId).exercises.any { it.cardio == packet.record })
+    }
+
     private fun WatchWorkoutController.skipCountdown(offer: WatchWorkoutOffer, nowMs: Long) = assertEquals(WatchWorkoutControlStatus.APPLIED,
         receive(WatchWorkoutControl("skip-countdown", WatchWorkoutAction.NEXT_SET, offer.sessionId, offer.setId, offer.attemptId).encode(), nowMs)
             .getOrThrow().ack.status)

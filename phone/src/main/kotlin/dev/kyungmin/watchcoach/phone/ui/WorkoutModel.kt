@@ -56,6 +56,7 @@ data class ExerciseUi(
     val superset: Boolean = false,
     /** The watch cannot count this exercise, so its sets are recorded by hand. */
     val manual: Boolean = false,
+    val cardio: dev.kyungmin.watchcoach.core.CardioSettings? = null,
 )
 
 /** What last time looked like and what to try next, for one exercise. */
@@ -96,6 +97,7 @@ interface WorkoutActions {
     fun onExerciseInfo(exerciseIndex: Int)
     fun onPageSettled(exerciseIndex: Int)
     fun onEditValue(exerciseIndex: Int, setIndex: Int, field: SetField, value: String)
+    fun onCardioChange(exerciseIndex: Int, settings: dev.kyungmin.watchcoach.core.CardioSettings) {}
     fun onEditFinished(): Boolean
     fun onToggleSet(exerciseIndex: Int, setIndex: Int)
     fun onFinishWatchSideOnly(exerciseIndex: Int, setIndex: Int) {}

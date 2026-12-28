@@ -9,6 +9,7 @@ class WorkoutLogStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("workout-log", Context.MODE_PRIVATE)
 
     fun load(): List<WorkoutLog> {
+        CardioHistory(context).migrate()
         if (!prefs.getBoolean(VOLUME_RULE, false)) runCatching { recalculateVolumes() }
         return read()
     }

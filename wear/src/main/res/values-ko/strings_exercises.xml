@@ -38,6 +38,10 @@
     <string name="ex_name_cable_seated_row">케이블 시티드 로우</string>
     <string name="ex_name_cable_standing_crunch">케이블 스탠딩 크런치</string>
     <string name="ex_name_cable_upright_row">케이블 업라이트 로우</string>
+    <string name="ex_name_cardio_bike">실내 자전거</string>
+    <string name="ex_name_cardio_incline">인클라인 러닝머신</string>
+    <string name="ex_name_cardio_stairs">천국의 계단</string>
+    <string name="ex_name_cardio_treadmill">러닝머신</string>
     <string name="ex_name_chest_dip">딥스</string>
     <string name="ex_name_chest_press">체스트 프레스(핀식)</string>
     <string name="ex_name_chest_supported_dumbbell_row">체스트 서포티드 덤벨 로우</string>

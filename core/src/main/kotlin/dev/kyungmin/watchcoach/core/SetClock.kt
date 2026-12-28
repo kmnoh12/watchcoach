@@ -3,7 +3,7 @@ package dev.kyungmin.watchcoach.core
 /** Active-time clock shared by manual sets and the unobserved arm. Phone alone claims completion. */
 object SetClock {
     const val MAX_LIMIT_MS = 300_000L
-    fun isHold(set: PlannedSetSnapshot) = set.exerciseKind == ExerciseKind.HOLD
+    fun isHold(set: PlannedSetSnapshot) = set.exerciseKind == ExerciseKind.HOLD || set.cardioSettings != null
     fun holdElapsedMs(snapshot: WorkoutSnapshot, nowMs: Long): Long? {
         if (snapshot.restEndAtMs > 0 || snapshot.pausedRestRemainingMs > 0) return null
         if (snapshot.phase != WorkoutPhase.WORKING && !snapshot.paused) return null

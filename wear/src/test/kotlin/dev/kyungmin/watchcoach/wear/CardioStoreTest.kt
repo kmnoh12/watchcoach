@@ -1,63 +1,72 @@
 package dev.kyungmin.watchcoach.wear
 
 import dev.kyungmin.watchcoach.core.*
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class CardioStoreTest {
-    @Test fun pauseRestoreAndEdit() {
-        val settings = CardioSettings(CardioMachine.INCLINE)
-        val start = CardioSession(settings, 70.0, 100, 1000)
-        val paused = start.sample(true, 120).pause(61000)
+    private val context get() = RuntimeEnvironment.getApplication()
+    private val prefs get() = context.getSharedPreferences("cardio", 0)
+    private val id = UUID.randomUUID().toString()
+
+    @Test fun aPausedMeasurementSurvivesARestart() {
+        val paused = CardioSession(CardioSettings(CardioMachine.INCLINE), 70.0, 100, 1000, id).sample(true, 120).pause(61000)
         val restored = CardioSession.decode(paused.encode())
+        assertEquals(paused, restored)
         assertEquals(60000L, restored.elapsed(100000))
-        val done = restored.sample(true, 200).resume(100000).sample(true, 140).finish(160000)
+        assertEquals(paused, paused.sample(true, 200))
+        val done = restored.copy(runningSince = 100000).sample(true, 140).pause(160000)
         assertEquals(120000L, done.elapsed(300000))
         assertEquals(2, done.steps)
         assertEquals(130, done.average)
-        assertEquals(done, CardioSession.decode(done.encode()))
     }
 
-    @Test fun duplicateCommandsCannotUndoWatchPauseOrRestartFinishedWorkout() {
-        val start = CardioCommand(java.util.UUID.randomUUID().toString(), 100, CardioSettings(CardioMachine.STAIRS))
-        val current = CardioSession(start.settings, 70.0, start.startedMs, 1000, start.id, revision = start.revision)
-        val paused = current.pause(4000).copy(watchSequence = 1)
-        assertEquals(paused, paused.apply(start, 5000))
-        val resumed = paused.apply(start.copy(revision = 2), 6000)
-        assertEquals(0L, resumed.watchSequence)
-        assertEquals(4000L, resumed.elapsed(7000))
-        val finished = resumed.apply(start.copy(phase = CardioPhase.FINISHED, revision = 3), 8000)
-        assertTrue(finished.editing)
-        assertEquals(finished, finished.apply(start.copy(revision = 4), 9000))
-        assertEquals(finished, CardioSession.decode(finished.encode()))
-    }
-
-    @Test fun offlineQueueSurvivesUntilMatchingAck() {
-        val context = RuntimeEnvironment.getApplication()
+    @Test fun aMeasurementWaitsForItsOwnAck() {
         val store = CardioStore(context)
-        val values = CardioSettings(CardioMachine.BIKE)
-        val command = CardioCommand(java.util.UUID.randomUUID().toString(), 100, values)
-        assertTrue(store.start(command))
-        assertFalse(store.start(command))
-        assertTrue(store.persist(store.current()!!.finish(60000)))
-        val edited = values.copy(watts = 120)
-        assertTrue(store.save(edited))
-        assertFalse(store.save(edited))
-        val restarted = CardioStore(context)
-        assertNull(restarted.current())
-        assertFalse(restarted.start(command))
-        val row = restarted.pending().single()
-        assertEquals(edited, row.settings)
-        assertNull(row.steps)
-        restarted.acknowledge("other")
-        assertEquals(row, restarted.pending().single())
-        restarted.acknowledge(row.id)
-        assertTrue(store.pending().isEmpty())
+        val sent = CardioMeasurement("session", "set", id, CardioRecord(id, 100, 60000, CardioSettings(CardioMachine.BIKE), null, 9, 120))
+        store.queue(sent)
+        store.acknowledgeMeasurement("other")
+        assertEquals(sent.encode(), prefs.getString("measurement:$id", null))
+        store.acknowledgeMeasurement(id)
+        store.queue(sent)
+        assertFalse(prefs.contains("measurement:$id"))
+    }
+
+    @Test fun aResultAnOlderVersionHadNotDeliveredStaysUntilTheAck() {
+        val row = CardioRecord(id, 100, 60000, CardioSettings(CardioMachine.BIKE, watts = 120), null, 9, 120)
+        prefs.edit().putString("queue:$id", row.encode()).commit()
+        val store = CardioStore(context)
+        store.retry()
+        store.acknowledgeOld("other")
+        assertEquals(row, store.oldResults().single())
+        store.acknowledgeOld(id)
+        assertTrue(store.oldResults().isEmpty())
+    }
+
+    @Test fun theCardioAnOlderVersionLeftOpenBecomesAResultOnce() {
+        val row = CardioRecord(id, 1700000000000, 600000, CardioSettings(CardioMachine.INCLINE), 900, 80, null)
+        // Written before a reboot: the running part since then is unknown, the saved part is not.
+        prefs.edit().putString("active", JSONObject().put("record", row.encode()).put("since", 5000).put("kg", 70.0)
+            .put("sum", 260).put("count", 2).put("editing", false).put("boot", 99).put("revision", 3).put("sequence", 1).toString()).commit()
+        val store = CardioStore(context)
+        store.retry(); store.retry()
+        val saved = store.oldResults().single()
+        assertEquals(listOf<Any?>(id, 600000L, 900, 130), listOf(saved.id, saved.elapsedMs, saved.steps, saved.averageBpm))
+        assertFalse(prefs.contains("active"))
+        assertTrue(store.closed(id))
+    }
+
+    @Test fun anUnreadableOldEntryDoesNotStopTheWatch() {
+        prefs.edit().putString("active", "broken").commit()
+        CardioStore(context).retry()
+        assertEquals("broken", prefs.getString("active", null))
     }
 }

@@ -30,7 +30,7 @@ internal class HomeWeeks(
             val date = start.plusDays(index.toLong())
             val records = byDate[date]
             count += records?.size ?: 0
-            val load = records?.sumOf { if (it.cardio != null) 0.0 else TrainingLoad.score(it.minutes, it.sets) }?.coerceAtMost(TrainingLoad.MAX_SCORE)
+            val load = records?.sumOf { if (it.cardioOnly) 0.0 else TrainingLoad.score(it.minutes, it.sets) }?.coerceAtMost(TrainingLoad.MAX_SCORE)
             WeekDayUi(label, load, date == today, date.isAfter(today))
         }
         val label = when (weeksAgo) {

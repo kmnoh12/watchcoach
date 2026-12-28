@@ -3,22 +3,12 @@
 <resources>
     <string name="i18n_active_lang" translatable="false">ja</string>
     <string name="app_name">WatchCoach</string>
-    <string name="cardio_bike">室内バイク</string>
-    <string name="cardio_end">終了</string>
-    <string name="cardio_estimate">推定カロリー</string>
     <string name="cardio_flights">%1$s段</string>
     <string name="cardio_grade">傾斜</string>
-    <string name="cardio_home">有酸素運動</string>
-    <string name="cardio_incline">傾斜ランニングマシン</string>
     <string name="cardio_intensity">強度</string>
     <string name="cardio_level">速度段階</string>
-    <string name="cardio_rate">毎分%1$d段</string>
-    <string name="cardio_save">保存</string>
     <string name="cardio_speed">速度</string>
-    <string name="cardio_stairs">階段マシン</string>
-    <string name="cardio_start">開始</string>
     <string name="cardio_steps">%1$s歩</string>
-    <string name="cardio_treadmill">ランニングマシン</string>
     <string name="cardio_watts">平均 W</string>
     <string name="watch_apply">適用</string>
     <string name="watch_auto_count">自動カウント</string>

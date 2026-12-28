@@ -228,8 +228,10 @@ class CaptureInbox(
                 }.onFailure { item.put("error", it.message ?: it.javaClass.simpleName) }
                 index.put(item)
             }
-            // Cardio records have no export of their own, so their traces travel with any sensor export.
-            written += CardioTraceInbox.export(context, zip)
+            val attempts = sessionId?.let { id ->
+                sessions[id]?.snapshot?.plannedSets.orEmpty().mapNotNull { it.cardioRecord?.id }.toSet()
+            }
+            written += CardioTraceInbox.export(context, zip, attempts)
             zip.putNextEntry(java.util.zip.ZipEntry("index.json"))
             zip.write(JSONObject().put("exportedAtMs", System.currentTimeMillis()).put("total", ids.size).put("exported", written)
                 .put("captures", index).toString(2).toByteArray(Charsets.UTF_8))

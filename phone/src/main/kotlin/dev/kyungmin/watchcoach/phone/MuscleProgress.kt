@@ -21,7 +21,7 @@ internal fun muscleProgress(current: WorkoutSnapshot, records: List<WorkoutSnaps
 ): List<MuscleProgressRow> {
     fun summarize(snapshot: WorkoutSnapshot): SessionWork {
         val bodyWeight by lazy { frozenWeightOf(snapshot.sessionId) }
-        val exercises = snapshot.plannedSets.filter { it.completed && it.setType != "WARMUP" &&
+        val exercises = snapshot.plannedSets.filter { it.completed && it.cardioSettings == null && it.setType != "WARMUP" &&
             (if (it.exerciseKind == ExerciseKind.HOLD) it.durationSeconds != 0 else it.performedReps != 0) }
             .groupBy { it.exerciseId }.mapNotNull { (id, sets) ->
                 val first = sets.first()

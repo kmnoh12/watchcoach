@@ -168,7 +168,7 @@ internal object WorkoutRecordCoordinator {
             sessionId,
             saved.title,
             saved.minutes,
-            saved.snapshot.plannedSets.count { it.completed },
+            saved.snapshot.plannedSets.count { it.completed && it.cardioSettings == null },
             SetAnalysisStore(context).loadForSession(sessionId).toMutableMap(),
         )
     }
@@ -220,8 +220,13 @@ internal object WorkoutRecordCoordinator {
             ?: candidates.singleOrNull()
     }
 
-    fun sessionSensorCaptureCount(context: Context, sessionId: String?): Int =
-        sessionId?.let { CaptureInbox(context.applicationContext, context.getSharedPreferences(WEAR_SYNC_PREFS, Context.MODE_PRIVATE)).captureIds(it).size } ?: 0
+    fun sessionSensorCaptureCount(context: Context, sessionId: String?): Int {
+        if (sessionId == null) return 0
+        val captures = CaptureInbox(context.applicationContext, context.getSharedPreferences(WEAR_SYNC_PREFS, Context.MODE_PRIVATE)).captureIds(sessionId).size
+        val attempts = FinishedWorkoutStore(context).evidenceForSessions(setOf(sessionId)).singleOrNull()?.snapshot?.plannedSets.orEmpty()
+        return captures + attempts.count { it.cardioRecord != null &&
+            java.io.File(context.filesDir, "cardio-traces/${it.cardioRecord!!.id}.csv.gz").isFile }
+    }
 
     fun sensorExportFileName(title: String, nowMs: Long = System.currentTimeMillis()): String {
         val name = title.replace(Regex("[^0-9A-Za-z가-힣._-]+"), "_").trim('_').ifBlank { "workout" }
@@ -239,7 +244,7 @@ internal object WorkoutRecordCoordinator {
     fun buildRecordEditDraft(context: Context, evidence: FinishedWorkoutStore.Evidence): RecordEditDraft? {
         val done = evidence.snapshot.plannedSets.filter { it.completed }
         // Timed sets carry extra state, so they stay as recorded.
-        val editable = done.filter { it.exerciseKind != ExerciseKind.HOLD }
+        val editable = done.filterNot(dev.kyungmin.watchcoach.core.SetClock::isHold)
             .sortedWith(compareBy({ it.exerciseIndex }, { it.setIndex }))
         if (editable.isEmpty()) return null
         // The latest workout keeps its per-exercise lb choice; older workouts fall back to the session flag.

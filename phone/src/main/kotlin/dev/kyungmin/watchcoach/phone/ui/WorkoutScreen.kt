@@ -251,7 +251,7 @@ fun ActiveWorkoutScreen(
                 subtitle = exercise.muscles,
                 superset = exercise.superset,
                 collapse = collapse,
-                showLive = { short, large -> !model.isPreview && !(editing != null && (large || short)) && !(short && large) },
+                showLive = { short, large -> exercise.cardio == null && !model.isPreview && !(editing != null && (large || short)) && !(short && large) },
                 onInfo = { actions.onExerciseInfo(activeIndex) },
             ) {
                 LivePanel(
@@ -292,6 +292,8 @@ fun ActiveWorkoutScreen(
                     if (view is Exercise3DView) {
                         view.contentDescription = view.context.getString(R.string.cd_exercise_3d, exercise.name)
                         view.showExercise(exercise.id, exercise.viewerLoadKg)
+                        exercise.cardio?.let(view::setCardio)
+                        view.setPaused(model.paused && !model.isPreview)
                     }
                 },
             )
@@ -304,6 +306,8 @@ fun ActiveWorkoutScreen(
                     update = { view ->
                         if (view is Exercise3DView) {
                             view.showExercise(exercise.id, exercise.viewerLoadKg)
+                            exercise.cardio?.let(view::setCardio)
+                            view.setPaused(model.paused && !model.isPreview)
                         }
                     },
                 )
@@ -852,6 +856,7 @@ internal fun isLandscapeWorkout(width: Dp, height: Dp): Boolean = width >= 600.d
 private fun ExerciseStats(exercise: ExerciseUi, exerciseIndex: Int, actions: WorkoutActions,
     onVolumePlaced: (androidx.compose.ui.layout.LayoutCoordinates) -> Unit = {}) {
     val korean = dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(androidx.compose.ui.platform.LocalContext.current)
+    if (exercise.cardio != null) return
     val seconds = if (exercise.hold) stringResource(R.string.unit_sec_short) else null
     val targetUnit = seconds ?: countLabel(R.plurals.unit_reps_short, exercise.targetReps)
     val doneUnit = seconds ?: countLabel(R.plurals.unit_reps_short, exercise.performedReps)
@@ -958,6 +963,14 @@ private fun ExercisePage(
     var shownRow by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
     val table: @Composable (Boolean) -> Unit = { withHeader ->
+        if (exercise.cardio != null && currentSet != null) {
+            CardioControls(exercise.cardio, currentSet, model.isPreview, model.paused, resting,
+                exerciseIndex == model.exerciseIndex, editing?.exerciseIndex == exerciseIndex,
+                onAdjust = { actions.onCardioChange(exerciseIndex, it) },
+                onTime = { onOpenEditor(EditTarget(exerciseIndex, 0, SetField.REPS)) },
+                onPause = actions::onTogglePause,
+                onDone = { actions.onToggleSet(exerciseIndex, 0) })
+        } else {
         if (withHeader && !trimAboveForKeypad) tableHeading()
         BoxWithConstraints(Modifier.fillMaxWidth()) {
         val columns = setColumns(exercise.sets, maxWidth, androidx.compose.ui.platform.LocalDensity.current.fontScale)
@@ -1027,11 +1040,14 @@ private fun ExercisePage(
                 pageTop?.takeIf { it.isAttached && volume.isAttached }?.let { onVolumeEnd(it.localPositionOf(volume, androidx.compose.ui.geometry.Offset.Zero).y.toInt() + volume.size.height) }
             }
         }
+        }
         Spacer(Modifier.height(if (keypadOpen) 24.dp else if (pane) 12.dp else 40.dp))
     }
 
     if (landscape) {
         Column(Modifier.fillMaxSize()) {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            if (exercise.cardio == null) {
             tableHeading()
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val columns = setColumns(exercise.sets, maxWidth, androidx.compose.ui.platform.LocalDensity.current.fontScale)
@@ -1039,7 +1055,7 @@ private fun ExercisePage(
                     SetHeader(columns, exercise.weighted, exercise.usePounds, exercise.hold)
                 }
             }
-            val density = androidx.compose.ui.platform.LocalDensity.current
+            }
             val workingIndex = if (model.isPreview) 0 else exercise.currentSetIndex.coerceAtLeast(0)
             LaunchedEffect(workingIndex, exerciseIndex == model.exerciseIndex) {
                 // One finished set stays above the working set for context; only custom details add a rest line.

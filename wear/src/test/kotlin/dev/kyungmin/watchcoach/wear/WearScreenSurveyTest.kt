@@ -101,36 +101,40 @@ class WearScreenSurveyTest(private val variant: String, private val dp: Int, pri
         assumeTrue(System.getenv("SCREEN_SURVEY_ONLY")?.let { Regex(it).containsMatchIn(variant) } ?: true)
         RuntimeEnvironment.setQualifiers("ko-rKR-w${dp}dp-h${dp}dp-round-xhdpi")
         RuntimeEnvironment.setFontScale(font)
-        val context = WatchLanguage.wrap(app)
-        val editor = EditPageView(context)
-        val board = CardioBoard(context)
-        val home = WatchWorkoutFace(context).apply {
-            primary(1)
-            homeLayout(true)
-            title.text = context.getString(R.string.watch_this_week)
-            value.text = "3"
-            size(value, 40f)
-            hint.text = context.getString(R.string.watch_no_recent)
-            listOf(target, heart, heartRate, bpm, action, down).forEach { it.visibility = View.GONE }
-            showDivider = false
-        }
-        shot(home, "cardio_home")
         val (controller, root) = launch()
         shot(root, "watch_home")
-        controller.pause().stop().destroy()
+        WatchWorkoutOutbox(app).receivePhoneHello(listOf("1", "phone", "0", "WORKOUT_CONTROL_V1"))
+        val pager = views(root).filterIsInstance<WatchPager>().single()
+        val names = dev.kyungmin.watchcoach.core.CardioMachine.entries.zip(listOf("러닝머신", "인클라인 러닝머신", "천국의 계단", "실내 자전거")).toMap()
         for (machine in dev.kyungmin.watchcoach.core.CardioMachine.entries) {
             val settings = dev.kyungmin.watchcoach.core.CardioSettings(machine, speedTenths = 45,
                 gradeHalves = 30, watts = if (machine.name == "BIKE") 120 else 0)
-            val session = CardioSession(settings, 70.0, 100, 0, steps = if (machine.name == "BIKE") null else 1240)
-            board.bind("14:00", session, 754000, 128)
-            shot(board, "cardio_active_" + machine.name)
-            board.bind("14:00", session.pause(754000), 800000, 0)
-            shot(board, "cardio_pause_" + machine.name)
-            editor.weightValue.performClick()
-            editor.cardio("14:30", settings, session.record(1800000))
-            shot(editor, "cardio_finish_" + machine.name)
-            editor.repsValue.performClick()
+            val session = CardioSession(settings, 70.0, 100, 0, java.util.UUID.randomUUID().toString(), steps = if (machine.name == "BIKE") null else 1240)
+            state(running = true, name = names.getValue(machine), reps = 0, target = 0) {
+                putExtra("exerciseId", machine.exerciseId)
+                putExtra("holdExercise", true)
+                putExtra("holdElapsedMs", 754000L)
+                putExtra("cardioSettings", settings.encode())
+                putExtra("cardioRecord", session.record(754000).encode())
+            }
+            idle(500)
+            shot(root, "cardio_active_" + machine.name)
+            pager.show(-1)
+            shot(root, "cardio_edit_" + machine.name)
+            pager.show(0)
         }
+        for ((name, paused, connected) in listOf(Triple("paused", true, true), Triple("disconnected", false, false))) {
+            val settings = dev.kyungmin.watchcoach.core.CardioSettings(dev.kyungmin.watchcoach.core.CardioMachine.INCLINE)
+            state(running = !paused, paused = paused, name = "인클라인 러닝머신", reps = 0, target = 0, phase = if (paused) "PAUSED" else "WORKING") {
+                putExtra("exerciseId", settings.machine.exerciseId); putExtra("paired", connected)
+                putExtra("holdExercise", true); putExtra("holdElapsedMs", 6_254_000L)
+                putExtra("cardioSettings", settings.encode())
+                putExtra("cardioRecord", CardioSession(settings, 70.0, 100, 0, java.util.UUID.randomUUID().toString(), steps = 11_240).record(6_254_000).encode())
+            }
+            idle(500)
+            shot(root, "cardio_" + name)
+        }
+        controller.pause().stop().destroy()
     }
 
     @Test fun workoutPages() {

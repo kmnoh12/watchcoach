@@ -92,6 +92,8 @@ class MainActivity : Activity() {
     private var shownHeart = 0
     private var runtimePhase = "IDLE"
     private var holdExercise = false
+    private var cardioSettings: dev.kyungmin.watchcoach.core.CardioSettings? = null
+    private var cardioRecord: dev.kyungmin.watchcoach.core.CardioRecord? = null
     private var holdTargetSeconds = 30
     private var holdElapsedMs = -1L
     private fun holdTime(now: Long) = (holdElapsedMs + if (paused) 0 else (now - setClockReceivedAt).coerceAtLeast(0)).coerceAtLeast(0)
@@ -146,9 +148,7 @@ class MainActivity : Activity() {
             uiBoundary("runtime receiver") {
                 if (intent.action == WatchLanguage.ACTION_LANGUAGE_CHANGED) { recreate(); return@uiBoundary }
                 if (intent.action == WearWorkoutService.ACTION_STATE) applyRuntimeState(intent)
-                else if (intent.action == CardioService.STATE && uiVisible && CardioStore(this@MainActivity).current() != null) {
-                    startActivity(Intent(this@MainActivity, CardioActivity::class.java))
-                } else if (intent.action == WatchHomeStore.ACTION_OVERVIEW) updateUi()
+                else if (intent.action == WatchHomeStore.ACTION_OVERVIEW) updateUi()
                 else if (intent.action == WearWorkoutService.ACTION_WORKOUT_CONTROL) {
                     updateUi()
                     val message = when (intent.getStringExtra("status")) {
@@ -198,7 +198,6 @@ class MainActivity : Activity() {
         setContentView(buildUi())
         startServiceSafely(Intent(this, WearCommandService::class.java))
         registerReceiver(runtimeStateReceiver, IntentFilter(WearWorkoutService.ACTION_STATE).apply {
-            addAction(CardioService.STATE)
             addAction(WearWorkoutService.ACTION_WORKOUT_CONTROL)
             addAction(WatchHomeStore.ACTION_OVERVIEW)
             addAction(WatchLanguage.ACTION_LANGUAGE_CHANGED)
@@ -258,6 +257,8 @@ class MainActivity : Activity() {
         manualRequired = intent.getBooleanExtra("manualRequired", false)
         sensorLost = intent.getBooleanExtra("sensorLost", false)
         holdExercise = intent.getBooleanExtra("holdExercise", false)
+        cardioSettings = intent.getStringExtra("cardioSettings")?.let(dev.kyungmin.watchcoach.core.CardioSettings::decode)
+        cardioRecord = intent.getStringExtra("cardioRecord")?.let(dev.kyungmin.watchcoach.core.CardioRecord::decode)
         holdTargetSeconds = intent.getIntExtra("holdTargetSeconds", 30)
         holdElapsedMs = intent.getLongExtra("holdElapsedMs", -1L)
         setClockRemaining = intent.getLongExtra("setClockRemaining", -1L)
@@ -304,9 +305,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        val cardio = CardioStore(this)
-        cardio.retry()
-        if (cardio.current() != null) startActivity(Intent(this, CardioActivity::class.java))
+        CardioStore(this).retry()
         // Creation already queried the owner. Only a return from pause needs another snapshot.
         val returning = !uiVisible
         uiVisible = true
@@ -386,7 +385,7 @@ class MainActivity : Activity() {
         editPage = EditPageView(this).apply {
             onDelta = { field, delta -> editValue(field, delta) }
             onKeypad = { field -> keypadFor(field) }
-            onFinish = { finishCurrentSet() }
+            onFinish = { if (cardioSettings != null) completeTimedSet() else finishCurrentSet() }
             onSegment = { restEditSegment = it; updateUi() }
         }
         auxPage = AuxPageView(this)
@@ -601,7 +600,7 @@ class MainActivity : Activity() {
 
     /** Entering the editor stops counting so lifting the wrist to look at the watch is not counted as a rep. */
     private fun onPageChanged(page: Int) = uiBoundary("page change") {
-        val editing = page == -1 && running && !resting && !paused
+        val editing = page == -1 && running && !resting && !paused && cardioSettings == null
         if (editing != countingPausedForEdit) {
             if (sendWorkoutCommand(if (editing) "COUNTING_PAUSE" else "COUNTING_RESUME")) countingPausedForEdit = editing
         }
@@ -700,7 +699,7 @@ class MainActivity : Activity() {
      * paused set (never a rest, which has its own buttons, nor the timed-set and opposite-arm screens).
      */
     private fun workoutPauseAction(): dev.kyungmin.watchcoach.core.WatchWorkoutAction? {
-        if (pager.page != 0 || resting || restPaused || face.setTiming || otherSideShown || runtimePhase == SIDE_PHASE) return null
+        if (pager.page != 0 || resting || restPaused || face.setTiming && cardioSettings == null || otherSideShown || runtimePhase == SIDE_PHASE) return null
         if (!paired && !goesOnAlone || sessionId.isBlank() || setId.isBlank() || attemptId.isBlank() ||
             !workoutControls.supportsControls() || workoutControls.pending().isNotEmpty()) return null
         return when {
@@ -729,6 +728,20 @@ class MainActivity : Activity() {
     }
 
     private fun editValue(field: EditPageView.Field, delta: Int) {
+        val settings = cardioSettings
+        if (settings != null) {
+            if (!running || paused || resting || !paired || !workoutControls.supportsControls()) return
+            val updated = settings.adjust(field == EditPageView.Field.WEIGHT, delta)
+            if (updated == settings) return
+            val command = dev.kyungmin.watchcoach.core.WatchWorkoutControl(
+                java.util.UUID.randomUUID().toString(), dev.kyungmin.watchcoach.core.WatchWorkoutAction.EDIT_SET,
+                sessionId, setId, attemptId, which = "CURRENT", seq = System.currentTimeMillis(), cardioSettings = updated)
+            if (sendWorkoutCommand("WORKOUT_CONTROL_SUBMIT") { putExtra("payload", command.encode()) }) {
+                cardioSettings = updated
+                updateUi()
+            }
+            return
+        }
         if (resting) {
             val which = if (restEditSegment == 0) "PREVIOUS" else "NEXT"
             if (restEditSegment == 0 && unknownPrevious(field)) return
@@ -810,7 +823,7 @@ class MainActivity : Activity() {
     private fun restEnd(now: Long) = if (restPaused) now + pausedRestRemainingMs else restEndAtMs
 
     private fun requestPermissionsIfNeeded() {
-        val permissions = listOf(Manifest.permission.BODY_SENSORS) +
+        val permissions = listOf(Manifest.permission.BODY_SENSORS, Manifest.permission.ACTIVITY_RECOGNITION) +
             if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList()
         val missing = permissions
             .filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
@@ -956,7 +969,10 @@ class MainActivity : Activity() {
             button.visibility = View.VISIBLE; button.isEnabled = enabled; button.alpha = if (enabled) 1f else .4f
         }
         /** This set's (on a rest: the next set's) weight and reps or hold time; no weight for body weight. */
-        fun setValues() = (weightKg?.takeIf { it > 0 }?.let { "${watchWeightText(it, weightUnit)}${weightUnit.label} × " } ?: "") +
+        fun setValues() = cardioSettings?.let { settings ->
+            val (first, second) = labels(settings)
+            listOfNotNull(first, second).joinToString(" · ")
+        } ?: (weightKg?.takeIf { it > 0 }?.let { "${watchWeightText(it, weightUnit)}${weightUnit.label} × " } ?: "") +
             if (holdExercise) dev.kyungmin.watchcoach.core.HoldExercise.time(holdTargetSeconds)
             else countText(R.plurals.count_reps, targetReps)
         // The rest buttons need the phone to apply them, also while the rest is paused.
@@ -1052,7 +1068,11 @@ class MainActivity : Activity() {
                     face.restSkip.isEnabled = controls; face.restSkip.alpha = if (controls) 1f else .4f
                 }
                 face.hint.text = ""
-                face.heart.show(0); face.heartRate.visibility = View.GONE; face.bpm.visibility = View.GONE
+                if (cardioSettings != null) {
+                    face.target.showPlainText(cardioRecord?.let(::measured).orEmpty()); face.target.visibility = View.VISIBLE
+                } else {
+                    face.heart.show(0); face.heartRate.visibility = View.GONE; face.bpm.visibility = View.GONE
+                }
             }
             if (manualSet) {
                 val pending = manualStatus in setOf("PENDING", "STALE", "NO_SESSION", "REJECTED")
@@ -1161,7 +1181,7 @@ class MainActivity : Activity() {
         shadowText.text = countText(R.plurals.watch_calib_compare, shadowCount); recordShadowFrameCommit()
 
         // Pages: the editor above and the heart-rate page below, while measuring and during a rest that is not paused.
-        val editable = active && !holdExercise && !paused && !sessionId.startsWith("calibration-") && setId.isNotBlank() && attemptId.isNotBlank() && runtimePhase != "CAPTURE_RECOVERY_REQUIRED"
+        val editable = active && (!holdExercise || cardioSettings != null && running && paired) && !paused && !sessionId.startsWith("calibration-") && setId.isNotBlank() && attemptId.isNotBlank() && runtimePhase != "CAPTURE_RECOVERY_REQUIRED"
         pager.topEnabled = editable
         pager.bottomEnabled = active && !paused && !sessionId.startsWith("calibration-")
         face.chevronUp.visibility = if (pager.topEnabled) View.VISIBLE else View.GONE
@@ -1170,7 +1190,13 @@ class MainActivity : Activity() {
         if (pager.page == -1 && !pager.topEnabled || pager.page == 1 && !pager.bottomEnabled) pager.show(0)
         if (active) {
             val pending = manualStatus in setOf("PENDING", "STALE", "NO_SESSION", "REJECTED")
-            if (resting) {
+            val settings = cardioSettings
+            if (settings != null && !resting) {
+                editPage.applyMode(EditPageView.Mode.MEASURE)
+                val (first, second) = labels(settings)
+                editPage.bindCardio(exerciseName, setIndex + 1, first, second, settings.primary, settings.secondary,
+                    getString(R.string.watch_done), timedSetControls())
+            } else if (resting) {
                 editPage.applyMode(EditPageView.Mode.REST)
                 val previous = restEditSegment == 0
                 val repsShown = if (previous) lastWorkingReps else targetReps

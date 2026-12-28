@@ -200,7 +200,7 @@ class PhoneWorkoutService : Service() {
                     val set = dev.kyungmin.watchcoach.core.WorkoutSessionReducer.nextPendingSet(snapshot)!!
                     val key = "${snapshot.sessionId}:${set.setId}:${set.attemptId}"
                     val buzz = getSharedPreferences("hold-target-haptic", MODE_PRIVATE)
-                    if (buzz.getString("attempt", "") != key) {
+                    if ((set.cardioSettings == null || set.targetDurationSeconds != null) && buzz.getString("attempt", "") != key) {
                         holdWaiting = elapsed < (set.targetDurationSeconds ?: 30) * 1000L
                         if (!holdWaiting) {
                             buzz.edit().putString("attempt", key).apply()
@@ -218,7 +218,6 @@ class PhoneWorkoutService : Service() {
 
     private fun hasActiveRuntime(): Boolean {
         if (taskRemoved || WorkoutTermination(this).pending()) return false
-        if (PhoneCardio(this).current() != null) return true
         if (CalibrationCaptureStore(this).active().getOrElse { return true } != null) return true
         val snapshot = sessionStore.loadActive().getOrElse { return true } ?: return false
         LocalExitDiagnostics.workoutPhase(snapshot.phase.name)
@@ -327,12 +326,9 @@ class PhoneWorkoutService : Service() {
         private const val IDLE_DELIVERY_GRACE_MS = 30_000L
 
         fun retryPending(context: android.content.Context) {
-            val cardioPending = PhoneCardio(context).pending().isNotEmpty()
-            if (!cardioPending) {
-                if (SessionStore(context).loadActive().getOrNull() != null) return
-                if (PhoneCommandOutbox(context).pendingForDelivery() == null &&
-                    PatternTransferOutbox(context).pending().getOrElse { emptyList() }.isEmpty()) return
-            }
+            if (SessionStore(context).loadActive().getOrNull() != null) return
+            if (PhoneCommandOutbox(context).pendingForDelivery() == null &&
+                PatternTransferOutbox(context).pending().getOrElse { emptyList() }.isEmpty()) return
             runCatching {
                 androidx.core.content.ContextCompat.startForegroundService(context,
                     Intent(context, PhoneWorkoutService::class.java).putExtra(EXTRA_ACTION, ACTION_RETRY))

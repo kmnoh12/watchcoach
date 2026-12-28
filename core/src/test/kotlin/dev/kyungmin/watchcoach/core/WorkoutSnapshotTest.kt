@@ -38,6 +38,25 @@ class WorkoutSnapshotTest {
     }
 
     /** Writes the layout that schema 6 used: no per-set one-arm state and no rest versions. */
+    @Test
+    fun cardioUsesActiveTimeWithoutRepetitionsOrVolume() {
+        val settings = CardioSettings(CardioMachine.INCLINE, speedTenths = 55)
+        val set = PlannedSetSnapshot(0, settings.machine.exerciseId, 0, 0, null, false,
+            exerciseKind = settings.machine.kind, cardioSettings = settings, workingStartedAtMs = 1000)
+        val active = snapshot.copy(phase = WorkoutPhase.WORKING, restEndAtMs = 0, plannedSets = listOf(set),
+            exerciseIndex = 0, setIndex = 0, performedReps = emptyMap(), totalPausedMs = 2000)
+        val done = WorkoutSessionReducer.completeSet(active,
+            SetCompletionEvent(active.sessionId, set.exerciseId, 0, 0, 90000, 0, completedAtMs = 13000)).snapshot
+        val saved = WorkoutSnapshotCodec.decode(WorkoutSnapshotCodec.encode(done))
+        assertEquals(done, saved)
+        assertEquals(10, saved.plannedSets.single().durationSeconds)
+        assertEquals(null, saved.plannedSets.single().performedReps)
+        assertEquals(emptyMap(), saved.performedReps)
+        assertEquals(null, WorkoutVolume.of(saved.plannedSets).totalKg)
+        assertEquals(emptyMap(), WorkoutComparison.normalGroups(saved))
+        assertEquals("HOLD", WearSync.parse(WearSync.workoutCommand(active, "START", null, 13000))[28])
+    }
+
     private fun versionSixBytes(value: WorkoutSnapshot): ByteArray {
         val output = ByteArrayOutputStream()
         fun DataOutputStream.str(text: String) { val b = text.toByteArray(Charsets.UTF_8); writeInt(b.size); write(b) }

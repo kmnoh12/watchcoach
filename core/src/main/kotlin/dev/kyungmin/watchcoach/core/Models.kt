@@ -4,6 +4,11 @@ enum class ExerciseKind {
     RESISTANCE,
     INCLINE_TREADMILL,
     HOLD,
+    TREADMILL,
+    STAIRS,
+    BIKE;
+
+    val cardioMachine get() = CardioMachine.entries.firstOrNull { it.kind == this }
 }
 
 enum class RepSource {

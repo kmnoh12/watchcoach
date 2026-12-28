@@ -61,6 +61,8 @@ data class PlannedSetSnapshot(
     val superset: String? = null,
     /** Active workout time (pauses excluded) when this set was really completed; -1 when unknown. */
     val completedActiveMs: Long = -1L,
+    val cardioSettings: CardioSettings? = exerciseKind.cardioMachine?.let { CardioSettings(it) },
+    val cardioRecord: CardioRecord? = null,
 )
 
 data class WorkoutSnapshot(
@@ -108,6 +110,11 @@ data class WorkoutSnapshot(
             }
             require((it.setId.isBlank() && it.attemptId.isBlank() && !it.identityRequired) ||
                 (it.setId.matches(Regex("[A-Za-z0-9._-]{1,160}")) && it.attemptId.matches(Regex("[A-Za-z0-9._-]{1,160}")))) { "Invalid set identity" }
+            if (it.cardioSettings != null) {
+                require(it.cardioSettings.machine == it.exerciseKind.cardioMachine && it.exerciseId == it.cardioSettings.machine.exerciseId)
+                require(it.weightKg == null && it.targetReps == 0 && it.performedReps == null)
+            }
+            require(it.cardioRecord == null || it.completed && it.cardioRecord.settings == it.cardioSettings)
             require(it.targetDurationSeconds == null || it.targetDurationSeconds in 0..9_999) { "Invalid hold target" }
             require(it.durationSeconds == null || it.durationSeconds >= 0) { "Negative hold duration" }
             require(it.performedReps == null || it.performedReps >= 0) { "Negative set reps" }
@@ -121,7 +128,7 @@ data class WorkoutSnapshot(
     }
 
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 12
+        const val CURRENT_SCHEMA_VERSION = 13
         internal const val MAX_COLLECTION_SIZE = 10_000
     }
 }
@@ -135,7 +142,11 @@ object WorkoutSnapshotCodec {
     fun encode(snapshot: WorkoutSnapshot): String {
         val grouped = snapshot.plannedSets.any { it.superset != null }
         val hasCompletion = snapshot.plannedSets.any { it.completedActiveMs >= 0 }
-        val writeVersion = if (grouped || hasCompletion) snapshot.schemaVersion else UNGROUPED_SCHEMA_VERSION
+        val writeVersion = when {
+            snapshot.plannedSets.any { it.cardioSettings != null } -> snapshot.schemaVersion
+            grouped || hasCompletion -> 12
+            else -> UNGROUPED_SCHEMA_VERSION
+        }
         val output = ByteArrayOutputStream()
         DataOutputStream(output).use { data ->
             data.writeInt(MAGIC)
@@ -174,6 +185,10 @@ object WorkoutSnapshotCodec {
                 data.writeInt(set.targetDurationSeconds ?: -1); data.writeInt(set.durationSeconds ?: -1)
                 if (writeVersion >= 11) data.writeString(set.superset.orEmpty())
                 if (writeVersion >= 12) data.writeLong(set.completedActiveMs)
+                if (writeVersion >= 13) {
+                    data.writeString(set.cardioSettings?.encode().orEmpty())
+                    data.writeString(set.cardioRecord?.encode().orEmpty())
+                }
             }
             data.writeInt(snapshot.performedReps.size)
             snapshot.performedReps.toSortedMap().forEach { (exerciseId, reps) ->
@@ -249,6 +264,9 @@ object WorkoutSnapshotCodec {
                         targetDurationSeconds = data.readInt().takeIf { it >= 0 }, durationSeconds = data.readInt().takeIf { it >= 0 }) else set.copy(exerciseKind = ExerciseKind.RESISTANCE, targetDurationSeconds = null) }
                     .let { set -> if (schemaVersion >= 11) set.copy(superset = Supersets.readId(data.readString())) else set }
                     .let { set -> if (schemaVersion >= 12) set.copy(completedActiveMs = data.readLong()) else set }
+                    .let { set -> if (schemaVersion >= 13) set.copy(
+                        cardioSettings = data.readString().takeIf { it.isNotEmpty() }?.let(CardioSettings::decode),
+                        cardioRecord = data.readString().takeIf { it.isNotEmpty() }?.let(CardioRecord::decode)) else set }
             }
             val performedReps = buildMap {
                 repeat(data.readCount("performed reps")) {
