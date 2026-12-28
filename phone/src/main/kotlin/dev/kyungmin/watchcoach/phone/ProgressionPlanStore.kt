@@ -189,7 +189,8 @@ internal class ProgressionPlanStore(private val context: Context) {
             val related = item.exercise.pattern.isNotBlank() &&
                 WorkoutData.catalog.any { it.id == log.exerciseId && it.pattern == item.exercise.pattern }
             val copied = shared || (related && (raw || matches(ExerciseDefaults.workingSets(log)) {
-                ExerciseDefaults.relatedWeight(it, log.equipment, item.exercise)
+                // Old copies were rounded to 1 kg.
+                ExerciseDefaults.relatedWeight(it, log.equipment, item.exercise, dumbbellStep = false)
             }))
             (log to shared).takeIf { copied }
         }

@@ -40,7 +40,7 @@ class CrossExerciseTargetsTest {
 
         val actual = ExerciseDefaults.newExercise(dumbbell, history = history.loadForCarry().all)
 
-        assertEquals(listOf(15.0 to 12, 10.0 to 20, 7.0 to 25, 3.0 to 30, 2.0 to 30), targets(actual))
+        assertEquals(listOf(16.0 to 12, 10.0 to 20, 6.0 to 25, 4.0 to 30, 2.0 to 30), targets(actual))
         assertTrue(actual.sets.all { it.setType == SetType.NORMAL })
     }
 
@@ -124,7 +124,7 @@ class CrossExerciseTargetsTest {
         try {
             assertTrue(controller.get().substituteRoutineExercise(routine, 0, dumbbell))
 
-            assertEquals(listOf(15.0 to 12, 10.0 to 20, 7.0 to 25, 3.0 to 30, 2.0 to 30), targets(routine.exercises.single()))
+            assertEquals(listOf(16.0 to 12, 10.0 to 20, 6.0 to 25, 4.0 to 30, 2.0 to 30), targets(routine.exercises.single()))
         } finally {
             controller.destroy()
         }

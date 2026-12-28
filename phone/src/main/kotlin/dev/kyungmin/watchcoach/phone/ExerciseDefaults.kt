@@ -231,11 +231,11 @@ internal object ExerciseDefaults {
     }
 
     /** Starting estimate for a different exercise in the same movement pattern. */
-    internal fun relatedWeight(weightKg: Double?, sourceEquipment: String, exercise: ExerciseDefinition): Double? {
+    internal fun relatedWeight(weightKg: Double?, sourceEquipment: String, exercise: ExerciseDefinition, dumbbellStep: Boolean = true): Double? {
         if (weightKg == null || weightKg == 0.0) return weightKg
         val converted = when {
             sourceEquipment == exercise.equipment -> weightKg
-            exercise.equipment == "덤벨" -> roundGeneratedWeight(weightKg / 3, exercise)
+            exercise.equipment == "덤벨" -> roundGeneratedWeight(weightKg / 3, exercise, dumbbellStep)
             sourceEquipment == "덤벨" -> generatedWeight(ProgressionDefaults.roundWeight(weightKg * 3, exercise.equipment))
             else -> weightKg
         }
