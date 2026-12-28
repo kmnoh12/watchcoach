@@ -43,6 +43,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -109,10 +110,38 @@ fun ActiveWorkoutScreen(
     var lastEdit by remember { mutableStateOf<EditTarget?>(null) }
     var restExpanded by remember { mutableStateOf(false) }
 
+    fun reportCardioDraft(target: EditTarget?, text: String) {
+        val cardioTarget = target?.takeIf { it.field.cardio }
+        if (cardioTarget == null) {
+            actions.onCardioDraft(-1, null)
+            return
+        }
+        val before = model.exercises.getOrNull(cardioTarget.exerciseIndex)?.cardio
+        val after = before?.typed(cardioTarget.field == SetField.CARDIO_SECOND, text)
+        actions.onCardioDraft(cardioTarget.exerciseIndex, after?.takeIf { it != before })
+    }
+
+    /** Cardio values are saved once, when the keypad closes, so a half-typed speed never reaches the record. */
+    fun commitCardio() {
+        val target = editing?.takeIf { it.field.cardio } ?: return
+        val before = model.exercises.getOrNull(target.exerciseIndex)?.cardio ?: return
+        val after = before.typed(target.field == SetField.CARDIO_SECOND, editValue.text)
+        actions.onCardioDraft(target.exerciseIndex, null)
+        if (after != before) actions.onCardioChange(target.exerciseIndex, after)
+    }
+
+    val latestCommitCardioOnLeave by rememberUpdatedState {
+        if (editing?.field?.cardio == true) {
+            commitCardio()
+            editing = null
+        }
+    }
+
     // One shared 3D WebView for the entire workout screen; destroyed once when leaving the screen.
     var shared3D by remember { mutableStateOf<Exercise3DView?>(null) }
     DisposableEffect(Unit) {
         onDispose {
+            latestCommitCardioOnLeave()
             shared3D?.destroyNow()
             shared3D = null
         }
@@ -121,7 +150,10 @@ fun ActiveWorkoutScreen(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_PAUSE -> shared3D?.setPaused(true)
+                Lifecycle.Event.ON_PAUSE -> {
+                    latestCommitCardioOnLeave()
+                    shared3D?.setPaused(true)
+                }
                 Lifecycle.Event.ON_RESUME -> shared3D?.setPaused(false)
                 else -> Unit
             }
@@ -178,13 +210,6 @@ fun ActiveWorkoutScreen(
     // A running set owns the screen: paging is ignored so its count and the rest timer carry on untouched.
     val setRunning = !model.isPreview &&
         (model.setClockEndAtMs != null || model.pausedSetClockMs != null || model.holdElapsedMs != null)
-    /** Cardio values are saved once, when the keypad closes, so a half-typed speed never reaches the record. */
-    fun commitCardio() {
-        val target = editing?.takeIf { it.field.cardio } ?: return
-        val before = model.exercises.getOrNull(target.exerciseIndex)?.cardio ?: return
-        val after = before.typed(target.field == SetField.CARDIO_SECOND, editValue.text)
-        if (after != before) actions.onCardioChange(target.exerciseIndex, after)
-    }
     LaunchedEffect(pager.settledPage) {
         if (setRunning && pager.settledPage != model.exerciseIndex) {
             pager.animateScrollToPage(model.exerciseIndex, animationSpec = Motion.page())
@@ -211,13 +236,18 @@ fun ActiveWorkoutScreen(
             else if (target.field == SetField.CARDIO_SECOND) exercise.cardio?.secondary.orEmpty()
             else if (target.field == SetField.WEIGHT) set.weightText.takeIf { it != "-" }.orEmpty() else set.reps?.toString().orEmpty(),
         )
+        reportCardioDraft(target, editValue.text)
     }
 
     fun push(value: TextFieldValue) {
         val target = editing ?: return
         val changed = value.text != editValue.text
         editValue = value
-        if (changed && !target.field.cardio) actions.onEditValue(target.exerciseIndex, target.setIndex, target.field, value.text)
+        if (target.field.cardio) {
+            if (changed) reportCardioDraft(target, value.text)
+        } else if (changed) {
+            actions.onEditValue(target.exerciseIndex, target.setIndex, target.field, value.text)
+        }
     }
 
     fun takesDecimals(target: EditTarget?): Boolean = when {
@@ -230,8 +260,16 @@ fun ActiveWorkoutScreen(
         val target = editing ?: return true
         commitCardio()
         editing = null
+        actions.onCardioDraft(-1, null)
         if (target.field.cardio) return true
         return actions.onEditFinished()
+    }
+
+    val editedCardioDone = editing?.takeIf { it.field.cardio }?.let {
+        model.exercises.getOrNull(it.exerciseIndex)?.sets?.getOrNull(it.setIndex)?.completed == true
+    } == true
+    LaunchedEffect(editedCardioDone) {
+        if (editedCardioDone) closeEditor()
     }
 
     // Switching kg and lb rewrites the digits being edited, so the value follows the model.
@@ -273,7 +311,7 @@ fun ActiveWorkoutScreen(
                 superset = exercise.superset,
                 collapse = collapse,
                 showLive = { short, large -> if (exercise.cardio != null) cardioRunning || cardioDone != null else !model.isPreview && !(editing != null && (large || short)) && !(short && large) },
-                onInfo = { actions.onExerciseInfo(activeIndex) },
+                onInfo = { if (closeEditor()) actions.onExerciseInfo(activeIndex) },
             ) {
                 if (exercise.cardio != null) CardioClock({
                     cardioDone?.times(1000L) ?: ((model.holdElapsedMs ?: 0L) + if (model.paused) 0L else (now - model.holdReadAtMs).coerceAtLeast(0L))
@@ -469,6 +507,7 @@ fun ActiveWorkoutScreen(
                     onCloseEditor = { closeEditor() },
                     onAdjustCardio = { settings ->
                         editing = null // the stepped value already starts from what was typed
+                        actions.onCardioDraft(-1, null)
                         actions.onCardioChange(page, settings)
                     },
                     onRemoveSet = { setIndex ->
@@ -582,7 +621,7 @@ fun ActiveWorkoutScreen(
         if (tabletop) {
             WorkoutTabletop(
                 editingOpen = editing != null,
-                topBar = { TopBar(model, elapsed, actions, ::goToExercise) },
+                topBar = { TopBar(model, elapsed, onBack = { if (closeEditor()) actions.onBack() }, onTogglePause = { closeEditor(); actions.onTogglePause() }, onMenu = { if (closeEditor()) actions.onMenu() }, onSelectExercise = ::goToExercise) },
                 viewer = { _ ->
                     sharedViewer(Modifier.fillMaxSize())
                     viewerOverlay { 0f }
@@ -612,7 +651,7 @@ fun ActiveWorkoutScreen(
             )
         } else if (panes) {
             Column(Modifier.fillMaxSize()) {
-                TopBar(model, elapsed, actions, ::goToExercise)
+                TopBar(model, elapsed, onBack = { if (closeEditor()) actions.onBack() }, onTogglePause = { closeEditor(); actions.onTogglePause() }, onMenu = { if (closeEditor()) actions.onMenu() }, onSelectExercise = ::goToExercise)
                 WorkoutPanes(
                     viewer = { _ ->
                         sharedViewer(Modifier.fillMaxSize())
@@ -642,7 +681,7 @@ fun ActiveWorkoutScreen(
             // Wide and short: shared viewer and stats on the left, swipable set list and rest bar on the right, keypad as a side panel.
             Row(Modifier.fillMaxSize()) {
                 Column(Modifier.weight(1f).fillMaxHeight()) {
-                    TopBar(model, elapsed, actions, ::goToExercise)
+                    TopBar(model, elapsed, onBack = { if (closeEditor()) actions.onBack() }, onTogglePause = { closeEditor(); actions.onTogglePause() }, onMenu = { if (closeEditor()) actions.onMenu() }, onSelectExercise = ::goToExercise)
                     Row(
                         Modifier.weight(1f).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -671,7 +710,7 @@ fun ActiveWorkoutScreen(
         } else {
             Column(Modifier.fillMaxSize().onGloballyPositioned { portraitTopPx = it.positionInRoot().y }) {
                 if (!keypadTakesAll) {
-                    TopBar(model, elapsed, actions, ::goToExercise)
+                    TopBar(model, elapsed, onBack = { if (closeEditor()) actions.onBack() }, onTogglePause = { closeEditor(); actions.onTogglePause() }, onMenu = { if (closeEditor()) actions.onMenu() }, onSelectExercise = ::goToExercise)
                     Spacer(Modifier.height(8.dp))
                 }
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -843,15 +882,22 @@ internal fun WorkoutViewerOverlay(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TopBar(model: WorkoutUiModel, elapsed: Long, actions: WorkoutActions, onSelectExercise: (Int) -> Unit) {
+private fun TopBar(
+    model: WorkoutUiModel,
+    elapsed: Long,
+    onBack: () -> Unit,
+    onTogglePause: () -> Unit,
+    onMenu: () -> Unit,
+    onSelectExercise: (Int) -> Unit,
+) {
     WorkoutTopBar(
         title = dev.kyungmin.watchcoach.phone.DisplayLabels.title(LocalContext.current, model.routineName),
         clock = String.format("%02d:%02d", elapsed / 60, elapsed % 60),
         paused = model.paused,
         preview = model.isPreview,
-        onBack = actions::onBack,
-        onTogglePause = actions::onTogglePause,
-        onMenu = actions::onMenu,
+        onBack = onBack,
+        onTogglePause = onTogglePause,
+        onMenu = onMenu,
     ) {
         PageDots(model.exercises.map { it.name }, model.exerciseIndex, onSelect = onSelectExercise)
     }

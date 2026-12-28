@@ -123,4 +123,34 @@ class CardioEndTest {
         assertFalse(mergedUnchecked.plannedSets.single().completed)
         assertNull(mergedUnchecked.plannedSets.single().cardioRecord)
     }
+
+    @Test fun openCardioKeypadValueIsSavedWhenWatchCompletesFirst() {
+        val store = SessionStore(app)
+        check(store.saveActive(workout(cardio())))
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val actions = MainActivity::class.java.getDeclaredField("workoutActions").apply { isAccessible = true }.get(activity) as dev.kyungmin.watchcoach.phone.ui.WorkoutActions
+        val typed = settings.typed(false, "5.5")
+        // User typed 5.5 on the open phone keypad without closing it: store still has the initial 4.0 speed.
+        actions.onCardioDraft(0, typed)
+        assertEquals(settings, store.loadActive().getOrThrow()!!.plannedSets.single().cardioSettings)
+
+        // Watch completes the cardio while the phone keypad is still open.
+        val complete = WatchWorkoutControl(
+            "watch-done", WatchWorkoutAction.COMPLETE_MANUAL_SET, "cardio-end", "cardio", attempt, seq = 2,
+        )
+        assertEquals(
+            WatchWorkoutControlStatus.APPLIED,
+            store.applyWatchControl(complete, start + 610_000L).getOrThrow().ack.status,
+        )
+        MainActivity::class.java.getDeclaredMethod("refreshActiveSession").apply { isAccessible = true }.invoke(activity)
+
+        val activeRecord = store.loadActive().getOrThrow()!!.plannedSets.single().cardioRecord!!
+        assertEquals(typed, activeRecord.settings)
+        assertEquals(typed.calories(activeRecord.elapsedMs, null, null, null), activeRecord.kcal)
+
+        MainActivity::class.java.getDeclaredMethod("finishWorkout").apply { isAccessible = true }.invoke(activity)
+        val record = requireNotNull(saved()) { "finished record missing" }.plannedSets.single().cardioRecord!!
+        assertEquals(typed, record.settings)
+        assertEquals(typed.calories(record.elapsedMs, null, null, null), record.kcal)
+    }
 }

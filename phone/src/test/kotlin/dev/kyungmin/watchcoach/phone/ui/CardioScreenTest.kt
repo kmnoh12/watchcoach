@@ -136,6 +136,65 @@ class CardioScreenTest {
         compose.onNodeWithText("2%").assertExists()
     }
 
+    @Test fun typedCardioSavesOnBackInfoAndScreenDisposal() {
+        val now = System.currentTimeMillis()
+        val cardio = mutableStateOf(CardioSettings(CardioMachine.TREADMILL))
+        val saved = mutableListOf<CardioSettings>()
+        var backs = 0
+        var infos = 0
+        val shown = mutableStateOf(true)
+        val actions = java.lang.reflect.Proxy.newProxyInstance(WorkoutActions::class.java.classLoader,
+            arrayOf(WorkoutActions::class.java)) { proxy, method, args ->
+            when (method.name) {
+                "equals" -> proxy === args?.get(0)
+                "hashCode" -> System.identityHashCode(proxy)
+                "toString" -> "Actions"
+                "onEditFinished" -> true
+                "onBack" -> { backs++; null }
+                "onExerciseInfo" -> { infos++; null }
+                "onCardioChange" -> { cardio.value = args[1] as CardioSettings; saved += cardio.value; null }
+                else -> null
+            }
+        } as WorkoutActions
+        compose.setContent {
+            if (shown.value) {
+                val model = WorkoutUiModel("자유운동", true, false, now, 0, 0, 0, listOf(ExerciseUi("treadmill", "러닝머신", "", false, 90, 0, 0, 0, 1, 0,
+                    listOf(SetUi(1, "1", "", null, false, false, "", 90, false)), 0, 0, null, cardio = cardio.value)), 0, 0, 0, null)
+                ActiveWorkoutScreen(model, actions, LiveLine("", "t"), LiveLine("", "t")) { android.view.View(appContext()) }
+            }
+        }
+        fun key(text: String) = compose.onNodeWithText(text).performTouchInput { click() }
+
+        // 1) Top back arrow commits typed cardio once.
+        compose.onNodeWithText("4.0 km/h").performClick()
+        compose.waitForIdle()
+        key("5"); key("."); key("5")
+        assertEquals(emptyList<CardioSettings>(), saved)
+        compose.onNodeWithContentDescription("뒤로").performClick()
+        compose.waitForIdle()
+        assertEquals(1, backs)
+        assertEquals(listOf(55), saved.map { it.speedTenths })
+
+        // 2) Exercise info button commits typed cardio once.
+        compose.onNodeWithText("0%").performClick()
+        compose.waitForIdle()
+        key("2")
+        assertEquals(1, saved.size)
+        compose.onNodeWithContentDescription("러닝머신 정보").performClick()
+        compose.waitForIdle()
+        assertEquals(1, infos)
+        assertEquals(listOf(55 to 0, 55 to 4), saved.map { it.speedTenths to it.gradeHalves })
+
+        // 3) Screen recreation / disposal while keypad is open commits typed cardio once.
+        compose.onNodeWithText("5.5 km/h").performClick()
+        compose.waitForIdle()
+        key("6"); key("."); key("5")
+        assertEquals(2, saved.size)
+        shown.value = false
+        compose.waitForIdle()
+        assertEquals(listOf(55, 55, 65), saved.map { it.speedTenths })
+    }
+
     @Test fun realStairsOnlyNeedAStart() {
         compose.setContent {
             CardioControls(CardioSettings(CardioMachine.STAIRWELL), SetUi(1, "", "", null, false, false, "", 90, false),

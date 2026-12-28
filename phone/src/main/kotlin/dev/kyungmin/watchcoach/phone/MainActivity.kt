@@ -104,6 +104,7 @@ import dev.kyungmin.watchcoach.core.WorkoutPhase
 import dev.kyungmin.watchcoach.core.WorkoutSnapshot
 import dev.kyungmin.watchcoach.core.WorkoutSessionReducer
 import dev.kyungmin.watchcoach.core.SetClock
+import dev.kyungmin.watchcoach.core.calories
 import dev.kyungmin.watchcoach.core.SetIdentity
 import dev.kyungmin.watchcoach.core.SetRepSource
 import dev.kyungmin.watchcoach.core.ExerciseTrackingProfiles
@@ -340,6 +341,7 @@ class MainActivity : ComponentActivity() {
     private var restorablePlace: String? = null
     private var selectedRoutine: WorkoutRoutine? = null
     private var activeWorkout: ActiveWorkout? = null
+    private var pendingCardioDraft: Triple<String, Int, dev.kyungmin.watchcoach.core.CardioSettings>? = null
     private var previewWorkout: ActiveWorkout? = null
     private var lastWorkoutResult: WorkoutResultUi? = null
     private var recordMonth: YearMonth = YearMonth.now()
@@ -512,6 +514,14 @@ class MainActivity : ComponentActivity() {
         // a theme or font-size change that rebuilds the screen, the system reclaiming the app) saves it here.
         pendingWorkoutRollback?.first?.takeIf { it === activeWorkout || it === previewWorkout }
             ?.let(::savePendingWorkoutEdit)
+        pendingCardioDraft?.let { (sessionId, exerciseIndex, settings) ->
+            val current = activeWorkout ?: previewWorkout
+            if (current != null && current.sessionId == sessionId) {
+                workoutActions.onCardioChange(exerciseIndex, settings)
+            } else {
+                pendingCardioDraft = null
+            }
+        }
         stopTicker()
         unregisterReceiver(wearReceiver)
         super.onStop()
@@ -1608,11 +1618,18 @@ class MainActivity : ComponentActivity() {
             beginWorkoutEdit(workout)
             applySnapshotToWorkout(workout, reapplyUnsavedSetEdits(snapshot, base, edited))
         }
+        val draft = pendingCardioDraft?.takeIf { it.first == workout.sessionId }
+        val effectiveSnapshot = if (draft != null && snapshot.plannedSets.any {
+                it.exerciseIndex == draft.second && it.completed && it.cardioSettings?.machine == draft.third.machine
+            }) {
+            pendingCardioDraft = null
+            applyCompletedCardioSettings(workout, draft.second, draft.third) ?: snapshot
+        } else snapshot
         workout.analyses.clear()
         workout.analyses.putAll(SetAnalysisStore(this).loadForSession(workout.sessionId))
-        lastCompletedLiveKey = snapshot.lastCompletedSetKey
-        resolveOtherSide(snapshot)
-        if ((snapshot.exerciseIndex >= workout.routine.exercises.size || noSetLeft(snapshot)) &&
+        lastCompletedLiveKey = effectiveSnapshot.lastCompletedSetKey
+        resolveOtherSide(effectiveSnapshot)
+        if ((effectiveSnapshot.exerciseIndex >= workout.routine.exercises.size || noSetLeft(effectiveSnapshot)) &&
             (currentScreen in setOf(Screen.ACTIVE, Screen.REST) || currentScreen == Screen.ROOT && currentTab == RootTab.HOME)) {
             finishWorkout()
             return
@@ -2017,13 +2034,24 @@ class MainActivity : ComponentActivity() {
             if (exerciseIndex != (workout.restingPageIndex ?: workout.exerciseIndex)) showWorkoutExercise(workout, exerciseIndex)
         }
 
+        override fun onCardioDraft(exerciseIndex: Int, settings: dev.kyungmin.watchcoach.core.CardioSettings?) {
+            val workout = workout()
+            pendingCardioDraft = if (workout != null && settings != null) Triple(workout.sessionId, exerciseIndex, settings) else null
+        }
+
         override fun onCardioChange(exerciseIndex: Int, settings: dev.kyungmin.watchcoach.core.CardioSettings) {
+            pendingCardioDraft = null
             val workout = workout() ?: return
             val item = exercise(exerciseIndex) ?: return
-            val set = item.sets.singleOrNull()?.takeIf { !it.completed && item.exercise.cardioMachine == settings.machine } ?: return
-            beginWorkoutEdit(workout)
-            set.cardioSettings = settings
-            saveWorkoutChanges(workout)
+            val set = item.sets.singleOrNull()?.takeIf { item.exercise.cardioMachine == settings.machine } ?: return
+            if (!set.completed) {
+                beginWorkoutEdit(workout)
+                set.cardioSettings = settings
+                saveWorkoutChanges(workout)
+            } else if (activeWorkout === workout && set.cardioSettings != settings) {
+                applyCompletedCardioSettings(workout, exerciseIndex, settings)
+                bumpWorkoutUi()
+            }
         }
 
         override fun onEditValue(exerciseIndex: Int, setIndex: Int, field: SetField, value: String) {
@@ -2654,12 +2682,50 @@ class MainActivity : ComponentActivity() {
         lastWorkoutResult?.let(::persistLastWorkoutResult)
         if (enqueuedComplete) PhoneWorkoutService.flushPending(this)
         activeWorkout = null
+        pendingCardioDraft = null
         activeRestStartAtMs = 0L
         activeRestEndAtMs = 0L
         pausedRestRemainingMs = 0L
         restCueTracker.reset()
         carryChoiceSessionId = completedWorkout?.sessionId   // the switch is offered only on this fresh result
         showWorkoutResult(lastWorkoutResult)
+    }
+
+    private fun applyCompletedCardioSettings(
+        workout: ActiveWorkout,
+        exerciseIndex: Int,
+        settings: dev.kyungmin.watchcoach.core.CardioSettings,
+    ): WorkoutSnapshot? {
+        val item = workout.routine.exercises.getOrNull(exerciseIndex) ?: return null
+        val set = item.sets.singleOrNull()?.takeIf { it.completed && item.exercise.cardioMachine == settings.machine } ?: return null
+        val stored = sessionStore.loadActive().getOrNull()?.takeIf { it.sessionId == workout.sessionId } ?: return null
+        val weight = UserProfileStore(this).deviceProfile()?.profile?.weightKg
+        var changed = false
+        val updatedSets = stored.plannedSets.map { candidate ->
+            if (candidate.setId == set.setId && candidate.attemptId == set.attemptId &&
+                candidate.completed && candidate.cardioSettings?.machine == settings.machine) {
+                val record = candidate.cardioRecord?.let { saved ->
+                    saved.copy(
+                        settings = settings,
+                        kcal = settings.calories(
+                            saved.elapsedMs,
+                            weight,
+                            saved.steps,
+                            saved.averageBpm,
+                            saved.climbedM?.toDouble(),
+                            saved.descendedM?.toDouble(),
+                        ),
+                    )
+                }
+                changed = true
+                candidate.copy(cardioSettings = settings, cardioRecord = record)
+            } else candidate
+        }
+        if (!changed) return null
+        val updated = stored.copy(plannedSets = updatedSets)
+        if (!sessionStore.saveActive(updated)) return null
+        applySnapshotToWorkout(workout, updated)
+        return updated
     }
 
     /** Finishing in the middle of a cardio exercise completes it, in the store and on the result that follows. */
@@ -3008,6 +3074,7 @@ class MainActivity : ComponentActivity() {
             if (save) markPerformed(stoppedWorkout)
         }
         activeWorkout = null
+        pendingCardioDraft = null
         activeRestStartAtMs = 0L
         activeRestEndAtMs = 0L
         pausedRestRemainingMs = 0L
