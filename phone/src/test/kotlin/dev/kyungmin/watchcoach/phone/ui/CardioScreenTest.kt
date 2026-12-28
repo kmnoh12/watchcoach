@@ -10,10 +10,8 @@ import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.kyungmin.watchcoach.core.CardioMachine
 import dev.kyungmin.watchcoach.core.CardioSettings
-import dev.kyungmin.watchcoach.core.CardioPhase
 import dev.kyungmin.watchcoach.core.CardioRecord
 import dev.kyungmin.watchcoach.phone.CardioHistory
-import dev.kyungmin.watchcoach.phone.PhoneCardio
 import org.robolectric.RuntimeEnvironment
 import dev.kyungmin.watchcoach.phone.WorkoutData
 import org.junit.Assert.assertEquals
@@ -32,6 +30,7 @@ class CardioScreenTest {
 
     @Test fun selectAndStart() {
         val selected = mutableStateOf<CardioMachine?>(null)
+        val settings = mutableStateOf<CardioSettings?>(null)
         var started: CardioSettings? = null
         compose.setContent {
             val machine = selected.value
@@ -39,7 +38,8 @@ class CardioScreenTest {
                 LibraryScreen(WorkoutData.catalog, LibraryActions({}, {}, { selected.value = it.cardioMachine })) {
                     android.view.View(androidx.test.core.app.ApplicationProvider.getApplicationContext())
                 }
-            } else CardioSetup(CardioSettings(machine), { selected.value = null }) { started = it }
+            } else CardioControls(settings.value ?: CardioSettings(machine), SetUi(1, "", "", null, false, false, "", 90, false),
+                true, false, false, true, false, { settings.value = it }, {}, {}, { started = settings.value })
         }
         compose.onNodeWithText("유산소").performClick()
         compose.waitForIdle()
@@ -54,32 +54,21 @@ class CardioScreenTest {
 
     @Test fun runningAndFinishedCardioUseTheSameSession() {
         val context = RuntimeEnvironment.getApplication()
-        val store = PhoneCardio(context)
         val history = CardioHistory(context)
         val settings = CardioSettings(CardioMachine.INCLINE)
-        store.start(settings)
-        val start = store.pending().single()
-        store.receive(start.copy(elapsedMs = 1_606_000, phase = CardioPhase.PAUSED, watchSequence = 1))
-        val result = mutableStateOf<CardioRecord?>(null)
+        val start = CardioRecord(java.util.UUID.randomUUID().toString(), System.currentTimeMillis(), 1_606_000, settings, null, 100, null)
+        history.provisional(start)
+        val result = mutableStateOf(start)
         compose.setContent {
             val row = result.value
-            if (row == null) {
-                CardioRunning(store, start.id, true, {}, { id, phase ->
-                    store.change(id, phase)
-                    result.value = history.load().single()
-                }, {}, {})
-            } else androidx.compose.runtime.key(row) {
+            androidx.compose.runtime.key(row) {
                 DesignedWorkoutResult(
                     ResultUi("인클라인 러닝머신", "", emptyList(), "", sessionId = row.id),
                     back = {}, done = {}, onMenu = {},
                 )
             }
         }
-        compose.onNodeWithText("26:46").assertExists()
-        compose.onRoot().captureRoboImage("build/outputs/roborazzi/cardioui-running.png")
-        compose.onNodeWithText("종료").performClick()
         compose.waitUntil(5000) { compose.onAllNodesWithText("26:46").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("26:46").assertExists()
         val edited = CardioRecord(start.id, start.startedMs, 1_606_000, settings, 183, 216, 125)
         history.receive(edited)
         result.value = history.load().single()

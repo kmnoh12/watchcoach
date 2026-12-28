@@ -183,7 +183,11 @@ class Exercise3DView(
             if (!Exercise3DView.has(context, exerciseId)) { onCannotTransition(); return }
             // The visible machine still owns its current load until the morph starts.
             loadKg = validLoad(kg)
-            transitionTo(exerciseId)
+            if (dev.kyungmin.watchcoach.core.CardioMachine.fromId(currentExerciseId) != null ||
+                dev.kyungmin.watchcoach.core.CardioMachine.fromId(exerciseId) != null) {
+                cardio = null
+                reload(exerciseId)
+            } else transitionTo(exerciseId)
         } else {
             setLoad(kg)
         }
@@ -536,7 +540,7 @@ class Exercise3DView(
                 JSONObject(context.assets.open("viewer3d/exercise_models.json").bufferedReader().use { it.readText() })
                     .keys().asSequence().toSet()
             }.getOrDefault(emptySet()).also { ids = it }
-            return exerciseId in known
+            return exerciseId in known || dev.kyungmin.watchcoach.core.CardioMachine.fromId(exerciseId) != null
         }
     }
 }

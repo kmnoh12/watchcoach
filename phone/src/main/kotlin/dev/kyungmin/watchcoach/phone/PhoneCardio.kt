@@ -2,12 +2,9 @@ package dev.kyungmin.watchcoach.phone
 
 import android.content.Context
 import dev.kyungmin.watchcoach.core.CardioCommand
-import dev.kyungmin.watchcoach.core.CardioMachine
 import dev.kyungmin.watchcoach.core.CardioPhase
 import dev.kyungmin.watchcoach.core.CardioRecord
-import dev.kyungmin.watchcoach.core.CardioSettings
 import dev.kyungmin.watchcoach.core.calories
-import java.util.UUID
 
 internal data class PhoneCardioRun(
     val command: CardioCommand,
@@ -29,30 +26,27 @@ internal class PhoneCardio(private val context: Context) {
         PhoneCardioRun(CardioCommand.decode(parts[2]), parts[0].toLong(), parts[1].toLong())
     }
 
-    fun previous(machine: CardioMachine) = CardioHistory(context).load()
-        .firstOrNull { it.settings.machine == machine }?.settings ?: CardioSettings(machine)
-
-    fun start(settings: CardioSettings): Boolean = synchronized(lock) {
-        if (current() != null || SessionStore(context).loadActive().getOrThrow() != null) return@synchronized false
+    // Only pre-upgrade runs have an active entry. A durable general session owns the clock after import.
+    fun migrateActive() = synchronized(lock) {
+        val run = current() ?: return@synchronized
+        val command = run.command
+        val store = SessionStore(context)
+        val active = store.loadActive().getOrThrow()
+        if (active != null && active.sessionId != command.id) return@synchronized
         val now = System.currentTimeMillis()
-        val command = CardioCommand(UUID.randomUUID().toString(), now, settings)
-        check(prefs.edit().putString("active", PhoneCardioRun(command, now).encode()).commit())
-        true
-    }
-
-    fun change(id: String, phase: CardioPhase) = synchronized(lock) {
-        val run = current()?.takeIf { it.command.id == id } ?: return@synchronized
-        val now = System.currentTimeMillis()
-        val command = run.command.copy(phase = phase, elapsedMs = run.elapsed(now),
-            revision = run.command.revision + 1, watchSequence = 0)
-        val edit = prefs.edit()
-        if (phase == CardioPhase.FINISHED) {
-            saveProvisional(command)
-            edit.remove("active").putString("finish:$id", command.encode())
-        } else {
-            edit.putString("active", PhoneCardioRun(command, now).encode())
+        val elapsed = run.elapsed(now)
+        if (active == null && !FinishedWorkoutStore(context).has(command.id)) {
+            val paused = command.phase == CardioPhase.PAUSED
+            val row = CardioRecord(command.id, command.startedMs, elapsed, command.settings, null, 0, null)
+            val snapshot = row.asSnapshot()
+            val set = snapshot.plannedSets.single().copy(completed = false, completedActiveMs = -1,
+                durationSeconds = null, completedDurationMs = null, cardioRecord = null)
+            check(store.saveActive(snapshot.copy(plannedSets = listOf(set), paused = paused,
+                pausedSinceMs = if (paused) now else 0L, phase = if (paused) dev.kyungmin.watchcoach.core.WorkoutPhase.PAUSED else snapshot.phase,
+                totalPausedMs = (now - command.startedMs - elapsed).coerceAtLeast(0))))
         }
-        check(edit.commit())
+        val finish = command.copy(phase = CardioPhase.FINISHED, elapsedMs = elapsed, revision = command.revision + 1)
+        check(prefs.edit().remove("active").putString("finish:${command.id}", finish.encode()).commit())
     }
 
     // Show the timed result immediately. The watch's edited row replaces it by ID.

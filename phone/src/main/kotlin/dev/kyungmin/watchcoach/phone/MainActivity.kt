@@ -34,10 +34,6 @@ import dev.kyungmin.watchcoach.phone.ui.ExerciseInfoUi
 import dev.kyungmin.watchcoach.phone.ui.ExerciseRecordScreen
 import dev.kyungmin.watchcoach.phone.ui.KColors
 import dev.kyungmin.watchcoach.phone.ui.KIcon
-import dev.kyungmin.watchcoach.phone.ui.CardioSetup
-import dev.kyungmin.watchcoach.phone.ui.CardioRunning
-import dev.kyungmin.watchcoach.core.CardioMachine
-import dev.kyungmin.watchcoach.core.CardioPhase
 import dev.kyungmin.watchcoach.phone.ui.LibraryActions
 import dev.kyungmin.watchcoach.phone.ui.FavoriteUi
 import dev.kyungmin.watchcoach.phone.ui.LibraryScreen
@@ -394,6 +390,7 @@ class MainActivity : ComponentActivity() {
         otaCoordinator = dev.kyungmin.watchcoach.updates.OtaCoordinator.get(this)
         sessionStore = SessionStore(this)
         CardioHistory(this).migrate()
+        PhoneCardio(this).migrateActive()
         restoreRoutineLibrary()
         lastWorkoutResult = restoreLastWorkoutResult()
         activeWorkout = restoreActiveWorkout()
@@ -618,48 +615,7 @@ class MainActivity : ComponentActivity() {
         }.sortedByDescending { it.date }
     }
 
-    private val cardio by lazy { PhoneCardio(applicationContext) }
-
-    private fun showCardioSetup(machine: CardioMachine, back: () -> Unit) {
-        val initial = cardio.previous(machine)
-        returnFromLibrary = back
-        showStandalone(ComposeView(this).apply {
-            setContent {
-                CardioSetup(initial, back) { values ->
-                    if (activeWorkout == null && calibrationSessionId == null && cardio.start(values)) {
-                        PhoneWorkoutService.retryPending(this@MainActivity)
-                        showCardio()
-                    }
-                }
-            }
-        })
-    }
-
-    private fun showCardio() {
-        val id = cardio.current()?.command?.id ?: return showHome()
-        stopTicker()
-        currentScreen = Screen.CARDIO
-        showStandalone(ComposeView(this).apply {
-            setContent {
-                CardioRunning(cardio, id, homeWatch, ::refreshHomeWatch, control = { id, phase ->
-                    cardio.change(id, phase)
-                    PhoneWorkoutService.retryPending(this@MainActivity)
-                    if (phase == CardioPhase.FINISHED) {
-                        WatchOverviewPublisher.publish(this@MainActivity)
-                        finishCardioScreen(id)
-                    }
-                }, closed = ::finishCardioScreen, back = ::systemBack)
-            }
-        })
-    }
-
-    private fun finishCardioScreen(id: String) {
-        if (currentScreen != Screen.CARDIO) return
-        loadFinishedWorkoutResult(id)?.let(::showWorkoutResult) ?: showHome()
-    }
-
     private fun showHome() {
-        if (activeWorkout == null && cardio.current() != null) return showCardio()
         stopTicker()
         if (activeWorkout == null) previewWorkout = null
         currentTab = RootTab.HOME
@@ -1363,7 +1319,6 @@ class MainActivity : ComponentActivity() {
         startSetIndex: Int = 0,
         onStarted: ((ActiveWorkout) -> Unit)? = null,
     ) {
-        if (cardio.current() != null) return showCardio()
         if (calibrationSessionId != null) {
             Toast.makeText(this, getString(R.string.workout_stop_calibration_first), Toast.LENGTH_LONG).show()
             return
@@ -1854,7 +1809,13 @@ class MainActivity : ComponentActivity() {
     private fun newRoutineExercise(exercise: ExerciseDefinition): RoutineExercise =
         ExerciseDefaults.newExercise(exercise, UserProfileStore(this).deviceProfile()?.profile,
             ExerciseHistoryStore(this).loadForCarry().all,
-            DefaultRestSetting.seconds(this, ExerciseDefaults.restGroup(exercise)))
+            DefaultRestSetting.seconds(this, ExerciseDefaults.restGroup(exercise))).also { item ->
+            exercise.cardioMachine?.let { machine ->
+                CardioHistory(this).load().firstOrNull { it.settings.machine == machine }?.let {
+                    item.sets.single().cardioSettings = it.settings
+                }
+            }
+        }
 
     private fun prefillProgression(routine: WorkoutRoutine) {
         carryChoiceSessionId = null   // targets are about to be built from history, so the carry choice is final
@@ -2033,6 +1994,18 @@ class MainActivity : ComponentActivity() {
             if (exerciseIndex != (workout.restingPageIndex ?: workout.exerciseIndex)) showWorkoutExercise(workout, exerciseIndex)
         }
 
+        override fun onCardioChange(exerciseIndex: Int, settings: dev.kyungmin.watchcoach.core.CardioSettings) {
+            val workout = workout() ?: return
+            val item = exercise(exerciseIndex) ?: return
+            val set = item.sets.singleOrNull()?.takeIf { !it.completed && item.exercise.cardioMachine == settings.machine } ?: return
+            beginWorkoutEdit(workout)
+            set.cardioSettings = settings
+            if (activeWorkout === workout) {
+                if (persistActiveWorkout(workout)) resyncActiveWorkoutToWatch(workout)
+            } else savePendingWorkoutEdit(workout)
+            bumpWorkoutUi()
+        }
+
         override fun onEditValue(exerciseIndex: Int, setIndex: Int, field: SetField, value: String) {
             val workout = workout() ?: return
             val routineExercise = exercise(exerciseIndex) ?: return
@@ -2054,6 +2027,10 @@ class MainActivity : ComponentActivity() {
                         set.weightKg = weight
                     }
                     SetField.REPS -> {
+                        if (routineExercise.exercise.cardioMachine != null) {
+                            if (!set.completed) set.targetDurationSeconds = value.toIntOrNull()?.takeIf { it in 1..9_999 }
+                            return@forEach
+                        }
                         val reps = value.toIntOrNull()?.takeIf { it in 0..9_999 } ?: return@forEach
                         if (routineExercise.exercise.kind == ExerciseKind.HOLD) {
                             if (set.completed) set.durationSeconds = reps else set.targetDurationSeconds = reps
@@ -2090,6 +2067,10 @@ class MainActivity : ComponentActivity() {
             val plannedSet = routineExercise.sets.getOrNull(setIndex) ?: return
             if (!plannedSet.completed) {
                 if (activeWorkout !== workout) {
+                    if (routineExercise.exercise.cardioMachine != null) {
+                        startWorkout(workout.routine, exerciseIndex, setIndex)
+                        return
+                    }
                     startWorkout(
                         routine = workout.routine,
                         startExerciseIndex = exerciseIndex,
@@ -2334,7 +2315,7 @@ class MainActivity : ComponentActivity() {
         ActiveWorkoutUiPresenter.formatActiveWeight(this, weightKg, usePounds)
 
     private fun requestSetCompletion(workout: ActiveWorkout, exercise: RoutineExercise, setIndex: Int, set: PlannedSet) {
-        if (exercise.exercise.kind == ExerciseKind.HOLD && workout.paused) return
+        if ((exercise.exercise.kind == ExerciseKind.HOLD || exercise.exercise.cardioMachine != null) && workout.paused) return
         val otherSide = dev.kyungmin.watchcoach.core.UnilateralStage.OTHER_SIDE_WORKING
         // The watch may have just finished the first arm behind this screen: a check meant for that arm must not finish the other one too.
         val saved = SessionStore(this).loadActive().getOrNull()?.takeIf { it.sessionId == workout.sessionId }
@@ -2348,6 +2329,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestAllSetsCompletion(workout: ActiveWorkout, exercise: RoutineExercise) {
+        if (exercise.exercise.cardioMachine != null) return
         if (exercise.exercise.kind == ExerciseKind.HOLD) {
             Toast.makeText(this, getString(R.string.workout_hold_complete_one), Toast.LENGTH_SHORT).show()
             return

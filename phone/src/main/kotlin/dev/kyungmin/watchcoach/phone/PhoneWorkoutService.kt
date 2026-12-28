@@ -218,7 +218,6 @@ class PhoneWorkoutService : Service() {
 
     private fun hasActiveRuntime(): Boolean {
         if (taskRemoved || WorkoutTermination(this).pending()) return false
-        if (PhoneCardio(this).current() != null) return true
         if (CalibrationCaptureStore(this).active().getOrElse { return true } != null) return true
         val snapshot = sessionStore.loadActive().getOrElse { return true } ?: return false
         LocalExitDiagnostics.workoutPhase(snapshot.phase.name)
