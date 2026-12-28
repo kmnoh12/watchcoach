@@ -38,6 +38,8 @@ object DetectorCompatibility {
     ) + gripGuards + listOf(
         Change("stable-cable-lateral-axis", ProfiledMotionRepDetector.STABLE_CABLE_RAISE, "cycle-axis-return-family-v33",
             setOf("one_arm_cable_lateral")),
+        Change("split-raise-return", ProfiledMotionRepDetector.SPLIT_RAISE_RETURN,
+            ProfiledMotionRepDetector.STABLE_DUMBBELL_RAISE, setOf("dumbbell_lateral_raise")),
         Change("stable-dumbbell-lateral-axis", ProfiledMotionRepDetector.STABLE_DUMBBELL_RAISE, "cycle-axis-return-family-v32",
             setOf("dumbbell_lateral_raise")),
         Change("flat-machine-bench-return", MachineBenchPressPath.ID, MachineBenchPressPath.V3_ID,

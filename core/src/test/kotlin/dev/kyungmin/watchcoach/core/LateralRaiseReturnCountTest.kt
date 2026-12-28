@@ -62,7 +62,7 @@ class LateralRaiseReturnCountTest {
     @Test fun aTurnedGripAfterAPauseKeepsCounting() {
         val profile = ExerciseTrackingProfiles.resolve("dumbbell_lateral_raise")
         val v30 = DetectorCompatibility.forPhone(profile,
-            DetectorCompatibility.announced - "stable-dumbbell-lateral-axis" - "turned-grip-raise")
+            DetectorCompatibility.announced - "split-raise-return" - "stable-dumbbell-lateral-axis" - "turned-grip-raise")
         assertEquals("cycle-axis-return-family-v30", v30.id)
         fun run(p: ExerciseTrackingProfile, turn: Double, after: Int, wrist: Int, pause: Int = 330): Int {
             val detector = ProfiledMotionRepDetector(p, wrist)
@@ -89,6 +89,39 @@ class LateralRaiseReturnCountTest {
         for (wrist in listOf(1, -1)) for (turn in listOf(60.0, 90.0)) assertTrue(run(profile, turn, 7, wrist, 50) >= 12, "turned $turn at once")
         // One or two swings of something else are still not reps.
         assertEquals(6, run(profile, 60.0, 1, 1))
+    }
+
+    @Test fun aHoldDuringTheReturnDoesNotCountTheRemainderAsAnotherRaise() {
+        val profile = ExerciseTrackingProfiles.resolve("dumbbell_lateral_raise")
+        val previous = DetectorCompatibility.forPhone(profile, DetectorCompatibility.announced - "split-raise-return")
+        assertEquals("cycle-axis-return-family-v41", previous.id)
+
+        fun returns(p: ExerciseTrackingProfile): List<Long> {
+            val detector = ProfiledMotionRepDetector(p)
+            detector.beginCounting()
+            val peaks = mutableListOf<Long>()
+            var t = 1_000_000_000L
+            fun feed(rate: Float) {
+                detector.add(SensorSample(t, 0f, 0f, 9.80665f, rate, 0f, 0f, 3))?.let {
+                    peaks += it.endTimestampNs
+                }
+                t += stepNs
+            }
+            repeat(50) { feed(0f) }
+            repeat(10) { rep ->
+                repeat(100) { i ->
+                    if (rep == 5 && i == 76) repeat(150) { feed(0f) }
+                    feed((2 * sin(2 * PI * i / 100)).toFloat())
+                }
+            }
+            repeat(100) { feed(0f) }
+            peaks += detector.finishAll().map { it.endTimestampNs }
+            return peaks
+        }
+
+        val old = returns(previous)
+        assertEquals(11, old.size)
+        assertEquals(old.filterIndexed { index, _ -> index != 6 }, returns(profile))
     }
 
     @Test fun seatedRowsAreReportedOnTheReturnSoThePullAloneDoesNotCount() {

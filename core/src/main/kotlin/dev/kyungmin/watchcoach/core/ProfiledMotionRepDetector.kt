@@ -61,6 +61,7 @@ enum class MotionFamily {
             ProfiledMotionRepDetector.REFRESH_PUSH_UP_REFERENCE,
             ProfiledMotionRepDetector.DUMBBELL_EXTENSION_RETURN, ProfiledMotionRepDetector.EXTENSION_OPENING_REVERSAL, "cycle-axis-return-family-v39",
             ProfiledMotionRepDetector.STABLE_CABLE_RAISE, ProfiledMotionRepDetector.STABLE_DUMBBELL_RAISE,
+            ProfiledMotionRepDetector.SPLIT_RAISE_RETURN,
             "cycle-axis-return-family-v2", "cycle-axis-return-family-v3", "cycle-axis-return-family-v4",
             "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7",
             "cycle-axis-return-family-v8", "cycle-axis-return-family-v9", "cycle-axis-return-family-v10",
@@ -192,6 +193,7 @@ class ProfiledMotionRepDetector(
         internal const val EXTENSION_OPENING_REVERSAL = "cycle-axis-return-family-v38"
         internal const val STABLE_CABLE_RAISE = "cycle-axis-return-family-v40"
         internal const val STABLE_DUMBBELL_RAISE = "cycle-axis-return-family-v41"
+        internal const val SPLIT_RAISE_RETURN = "cycle-axis-return-family-v43"
         internal const val RECENTER_DUMBBELL_ROW = "cycle-axis-return-family-v36"
         private val OVERHAND_PULL_UPS = setOf("pull_up", "weighted_pull_up", "assisted_pull_up")
         internal val ALL_HANG_PULL_UPS = OVERHAND_PULL_UPS + setOf("chin_up", "assisted_chin_up", "neutral_grip_pull_up")
@@ -230,7 +232,7 @@ class ProfiledMotionRepDetector(
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in GUARDED_CABLE_ROWS -> "cycle-axis-return-family-v21"
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in SETTLED_ROWS -> "cycle-axis-return-family-v27"
             family == MotionFamily.CYCLE_AXIS_RETURN &&
-                exerciseId == "dumbbell_lateral_raise" -> STABLE_DUMBBELL_RAISE
+                exerciseId == "dumbbell_lateral_raise" -> SPLIT_RAISE_RETURN
             family == MotionFamily.CYCLE_AXIS_RETURN &&
                 exerciseId == "one_arm_cable_lateral" -> STABLE_CABLE_RAISE
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in LATE_PEAK_CYCLES -> "cycle-axis-return-family-v33"
@@ -366,7 +368,8 @@ class ProfiledMotionRepDetector(
     private val gripGuard = DetectorCompatibility.gripGuards.firstOrNull {
         it.id == guardedId && profile.exerciseId in it.exercises
     }
-    private val algorithmId = gripGuard?.replaces ?: wireId
+    private val splitRaiseReturn = wireId == SPLIT_RAISE_RETURN && profile.exerciseId == "dumbbell_lateral_raise"
+    private val algorithmId = gripGuard?.replaces ?: if (splitRaiseReturn) STABLE_DUMBBELL_RAISE else wireId
     // Saved snapshots select the behavior that existed at that revision, including the v4 row guard.
     private val cycleVersion = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN && profile.family.supportsAlgorithm(algorithmId))
         algorithmId.substringAfterLast('v').toInt() else 0
@@ -532,6 +535,7 @@ class ProfiledMotionRepDetector(
         recoverTurnedGrip = cycleVersion in setOf(32, 41),
         confirmOpeningReversal = algorithmId == EXTENSION_OPENING_REVERSAL,
         stableAxisSign = algorithmId in setOf(STABLE_CABLE_RAISE, STABLE_DUMBBELL_RAISE),
+        rejectSplitReturn = splitRaiseReturn,
     ).also { if (gripGuard != null) it.guardOpening() } else null
     private val arcCounter = if (profile.family == MotionFamily.ARC_RETURN) ForearmRotationRepDetector(profile, compressRest = false) else null
     private val excursionCounter = if (press == null && !legacyLobes &&

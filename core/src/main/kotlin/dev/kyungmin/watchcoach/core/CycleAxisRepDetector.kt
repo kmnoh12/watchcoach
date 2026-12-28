@@ -53,6 +53,7 @@ class CycleAxisRepDetector(
     private val confirmOpeningReversal: Boolean = false,
     /** Keep PCA eigenvector sign continuous across sliding windows so a near-orthogonal wrist axis cannot flip 180° mid-set. */
     private val stableAxisSign: Boolean = false,
+    private val rejectSplitReturn: Boolean = false,
 ) {
     companion object {
         private const val MIN_SAMPLE_GAP_NS = 38_000_000L
@@ -80,6 +81,7 @@ class CycleAxisRepDetector(
 
         private const val MIN_OPENING_ROTATION_RAD = 0.20
         private const val MAX_ROTATION_SAMPLE_GAP_NS = 100_000_000L
+        private const val RETURN_HOLD_NS = 1_200_000_000L
 
         /** How long the first report waits for the return lobe before falling back to the lift peak. */
         private const val RETURN_WAIT_NS = 3_000_000_000L
@@ -241,6 +243,7 @@ class CycleAxisRepDetector(
             if (validateResumedRaise && prevPeak != null && consensusIntervals.size >= 3) {
                 val period = consensusIntervals.sorted()[consensusIntervals.size / 2]
                 val kernel = phases[matched[matched.size / 2].first]
+                if (rejectSplitReturn && kernel.splitReturn(prevPeak, selectedPeakNs, period)) continue
                 val afterPause = selectedPeakNs - prevPeak >= 3 * period
                 val expected = if (afterPause) kernel.repeatsRaise(prevPeak, selectedPeakNs, period)
                     else !validateLatePeak || nowNs - selectedPeakNs <= LATE_REPORT_NS || kernel.swingsLike(prevPeak, selectedPeakNs, period)
@@ -492,6 +495,31 @@ class CycleAxisRepDetector(
             if ((0..2).sumOf { gyro[it].data[i] * gyro[it].data[i] } >= GYRO_AMPLITUDE_FLOOR * GYRO_AMPLITUDE_FLOOR) return false
         }
         return true
+    }
+
+    /** A return peak split by a hold can be selected twice, once on each side of
+     * the still interval. The remainder of that same turn is too short to be a
+     * new lift and return. Compare travel with the previous completed cycle. */
+    private fun splitReturn(previous: Long, peak: Long, period: Long): Boolean {
+        var quietNs = 0L
+        var held = false
+        var travel = 0.0
+        var reference = 0.0
+        for (i in count - 1 downTo 1) {
+            if (times[i] > peak) continue
+            if (times[i] <= previous - period) break
+            val gap = times[i] - times[i - 1]
+            if (gap > MAX_ROTATION_SAMPLE_GAP_NS) return false
+            val speed = sqrt((0..2).sumOf { gyro[it].data[i] * gyro[it].data[i] })
+            if (times[i] <= previous) {
+                reference += speed * gap / 1e9
+            } else {
+                travel += speed * gap / 1e9
+                quietNs = if (speed < RestCompressor.STILL_GYRO) quietNs + gap else 0L
+                if (quietNs >= RETURN_HOLD_NS) held = true
+            }
+        }
+        return held && travel < reference / 2
     }
 
     private fun repeatsRaise(previous: Long, peak: Long, period: Long): Boolean {

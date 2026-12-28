@@ -23,7 +23,7 @@ class ExerciseTrackingProfileTest {
         // One relative hang-return engine for all bar grips (overhand, chin-up, neutral-grip).
         "cycle-axis-return-family-v35" to setOf("pull_up", "weighted_pull_up", "assisted_pull_up",
             "chin_up", "assisted_chin_up", "neutral_grip_pull_up"),
-        "cycle-axis-return-family-v41" to setOf("dumbbell_lateral_raise"),
+        "cycle-axis-return-family-v43" to setOf("dumbbell_lateral_raise"),
         "cycle-axis-return-family-v40" to setOf("one_arm_cable_lateral"),
         "cycle-axis-return-family-v33" to setOf("machine_lateral_raise"),
         "cycle-axis-return-family-v39" to setOf("straight_arm_pulldown"),
