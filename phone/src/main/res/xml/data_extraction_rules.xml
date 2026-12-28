@@ -12,5 +12,8 @@
         <!-- Names the recording in progress; without its folder it would block the next workout. -->
         <exclude domain="sharedpref" path="calibration-captures.xml" />
         <exclude domain="file" path="probe" />
+        <!-- Last live watch messages (heart rate included) and the development build's raw cardio traces; nothing restores from them. -->
+        <exclude domain="sharedpref" path="wear-live.xml" />
+        <exclude domain="file" path="cardio-traces" />
     </cloud-backup>
 </data-extraction-rules>

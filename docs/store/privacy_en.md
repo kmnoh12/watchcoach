@@ -21,7 +21,7 @@ When you count reps with the camera, MediaPipe analyzes poses on your device. Th
 
 ## Backup and sharing
 
-Depending on Android settings, workout history and preferences may be backed up automatically or transferred between devices. Raw heart rate data, sensor files and device profile files on the phone are excluded from automatic cloud backup but may be included in direct device transfers. Automatic backup includes average cardio heart rate, estimated calories, the weight and measurement date used for calorie estimates, and the last live heart rate value received from the watch. Your manual ZIP backup includes workouts, heart rate, profile and settings. You choose where to save it, including cloud storage. The exported backup file is not encrypted. Anyone who has the file can read it. Saving or sharing result images or photos or copying text may leave copies in your gallery, selected app or clipboard.
+Depending on Android settings, workout history and preferences may be backed up automatically or transferred between devices. Raw heart rate data, sensor files and device profile files on the phone are excluded from automatic cloud backup but may be included in direct device transfers. Automatic backup includes average cardio heart rate, estimated calories, and the weight and measurement date used for calorie estimates. Your manual ZIP backup includes workouts, heart rate, profile and settings. You choose where to save it, including cloud storage. The exported backup file is not encrypted. Anyone who has the file can read it. Saving or sharing result images or photos or copying text may leave copies in your gallery, selected app or clipboard.
 
 ## Retention and deletion
 
