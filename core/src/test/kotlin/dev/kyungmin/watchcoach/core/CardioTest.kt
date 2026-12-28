@@ -53,4 +53,32 @@ class CardioTest {
         val row = CardioRecord(java.util.UUID.randomUUID().toString(), 100, 60000, incline, null, 10, null)
         assertEquals(row, CardioRecord.decode(row.encode()))
     }
+
+    @Test fun completingCardioBeforeSetClockStartsDoesNotRecordEpochSeconds() {
+        val now = 1_798_450_000_000L
+        val attempt = java.util.UUID.randomUUID().toString()
+        val settings = CardioSettings(CardioMachine.TREADMILL)
+        val set = PlannedSetSnapshot(
+            exerciseIndex = 0, exerciseId = settings.machine.exerciseId, setIndex = 0,
+            targetReps = 0, weightKg = null, completed = false,
+            exerciseKind = settings.machine.kind, cardioSettings = settings,
+            setId = "cardio", attemptId = attempt, identityRequired = true,
+            workingStartedAtMs = 0L,
+        )
+        val snapshot = WorkoutSnapshot(
+            sessionId = "cardio-unstarted", routineId = "free", exerciseIndex = 0, setIndex = 0,
+            plannedSets = listOf(set), performedReps = emptyMap(), phase = WorkoutPhase.RESTING,
+            restEndAtMs = now + 10_000L, pausedRestRemainingMs = 0, paused = false,
+            startedAtMs = now - 5_000L, pausedSinceMs = 0, totalPausedMs = 0,
+            lastSequence = 0, lastCompletedSetKey = null, captureStates = emptyMap(),
+        )
+        val result = WorkoutSessionReducer.completeSet(
+            snapshot,
+            SetCompletionEvent("cardio-unstarted", settings.machine.exerciseId, 0, 0, now + 60_000L, 0,
+                SetRepSource.MANUAL, "cardio", attempt, completedAtMs = now),
+        ) as SetCompletionResult.Applied
+        val completed = result.snapshot.plannedSets.single()
+        assertEquals(0, completed.durationSeconds)
+        assertEquals(null, completed.completedDurationMs)
+    }
 }

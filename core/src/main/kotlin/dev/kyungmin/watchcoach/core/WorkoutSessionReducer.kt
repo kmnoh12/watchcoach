@@ -107,7 +107,8 @@ object WorkoutSessionReducer {
                     // A check in the same second the set clock started (it started the workout, or cut the countdown
                     // short), or a hold finished before its clock started, records the target rather than 0 / empty.
                     durationSeconds = if (set.cardioSettings != null) {
-                        (SetClock.elapsed(snapshot, set, completionAtMs) / 1000).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+                        if (set.workingStartedAtMs > 0) (SetClock.elapsed(snapshot, set, completionAtMs) / 1000).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+                        else set.durationSeconds ?: 0
                     } else if (SetClock.isHold(set)) {
                         (if (set.workingStartedAtMs > 0) (SetClock.elapsed(snapshot, set, completionAtMs) / 1000).toInt() else 0)
                             .takeIf { it > 0 } ?: set.durationSeconds ?: set.targetDurationSeconds
