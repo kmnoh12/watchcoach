@@ -1299,14 +1299,84 @@ def barbell_clear_back(dist=.032):
 
 
 def goblet_clear_chest(rig, c, acts, P, S, info):
-    """shift the goblet dumbbell forward clear of the chest and slightly up so fingers cup beneath the top hex head"""
-    d_hand = np.array([0., -.038, 0.])
-    d_db = np.array([0., -.038, .026])
-    for s in "lr":
-        place_arm(rig, S, info, s, wrist=joint(rig, S, "hand_" + s) + d_hand)
+    """Hold the vertical dumbbell close in front of the chest with both palms cupping the underside of the top hex head and elbows tucked."""
+    F = len(S)
+    P = P.copy()
+
+    # Keep the 5-part vertical dumbbell rigid and shift it cleanly close in front of the upper chest (no chest clash).
+    d_db = np.array([0.0, -.048, -.085])
     moving = [i for i, r in enumerate(c.recs) if len(r["pos"]) > 1]
     mobjs = [i for i, x in enumerate(c.objs) if len(x[2]) > 1]
     c.rigid(moving, mobjs, np.eye(3), d_db)
+
+    # Read moved top-head underside center per body frame.
+    named = c.named()
+    top_i = max([i for i, n in named.items() if n == "rubber_hex_head"], key=lambda i: c.recs[i]["pos"][0, 2])
+    top_pos_c = c.recs[top_i]["pos"]
+    top_pos = play(top_pos_c[:, None], acts, acts)[:, 0] if len(top_pos_c) == F else np.stack(
+        [np.interp(acts, c.acts, top_pos_c[:, k]) for k in range(3)], 1
+    )
+    # Underside of top hex head (thickness 0.096 m -> half = 0.048 m).
+    face_c = top_pos - np.array([0.0, 0.0, .048])
+
+    upper_l, lower_l, hand_l = (rig.P[rig.ni[n + "l"]] for n in ("upperarm_", "lowerarm_", "hand_"))
+    Lu, Lf = np.linalg.norm(lower_l - upper_l), np.linalg.norm(hand_l - lower_l)
+
+    for side, sign in (("l", 1.0), ("r", -1.0)):
+        sh = joint(rig, S, "upperarm_" + side)
+        # Wrists sit symmetrically beside/behind the handle just below the underside of the top hex head.
+        wrist = face_c + np.array([sign * .083, .058, -.027])
+
+        # Solve exact 2-bone elbow pointing straight down and tucked near the ribs (not flared out to the sides).
+        chord = wrist - sh
+        d = np.linalg.norm(chord, axis=1)
+        u = chord / np.maximum(d, 1e-6)[:, None]
+        dd = np.clip(d, abs(Lu - Lf) + 1e-4, Lu + Lf - 1e-4)
+        along = (Lu ** 2 + dd ** 2 - Lf ** 2) / (2.0 * dd)
+        out = np.sqrt(np.maximum(0.0, Lu ** 2 - along ** 2))
+        hint = np.broadcast_to(nrm(np.array([sign * .14, -.12, -1.0])), (F, 3))
+        perp = nrm(hint - (hint * u).sum(1)[:, None] * u)
+        elbow = sh + along[:, None] * u + out[:, None] * perp
+
+        # Sculpt open rest hand cupping gently upward around the top hex head bevel.
+        h, mid, index, pinky = (rig.P[rig.ni[n + side]] for n in ("hand_", "middle_01_", "index_01_", "pinky_01_"))
+        fwd0 = nrm(mid - h)
+        palm0 = nrm(np.cross(fwd0, pinky - index))
+        if palm0[0] * sign > 0:
+            palm0 = -palm0
+        ax0 = np.cross(fwd0, palm0)  # ax0 x fwd0 == +palm0 on both sides
+
+        pts = rig.O.copy()
+        for digit in ("index", "middle", "ring", "pinky"):
+            for k_idx, deg in ((2, 16.0), (3, 24.0)):
+                piv = rig.P[rig.ni[f"{digit}_0{k_idx}_{side}"]]
+                w = rig.OW[:, [rig.ni[f"{digit}_0{j}_{side}"] for j in range(k_idx, 4)]].sum(1)
+                rc = rodrigues(np.radians(deg) * ax0)
+                pts = pts + w[:, None] * ((pts - piv) @ rc.T - (pts - piv))
+        th_piv = rig.P[rig.ni["thumb_01_" + side]]
+        th_w = rig.OW[:, [rig.ni[f"thumb_0{k}_{side}"] for k in (1, 2, 3)]].sum(1)
+        r_th = rodrigues(np.radians(-14.0) * sign * palm0) @ rodrigues(np.radians(10.0) * ax0)
+        pts = pts + th_w[:, None] * ((pts - th_piv) @ r_th.T - (pts - th_piv))
+
+        hand_bones = [j for j in rig.hand if rig.names[j].endswith("_" + side)]
+        ids = rig.OW[:, hand_bones].sum(1) > .3
+        orig = info["hand0"][:, 0 if side == "l" else 1]
+        P[:, ids] = np.einsum("fij,vj->fvi", orig[:, :3, :3], pts[ids]) + orig[:, None, :3, 3]
+
+        # Palms cup upward and slightly inward against the underside/side of the top hex head; fingers point forward.
+        fingers = np.broadcast_to(nrm(np.array([-sign * .04, -.96, .26])), (F, 3))
+        palm_raw = np.broadcast_to(nrm(np.array([-sign * .46, 0.0, .89])), (F, 3))
+        palm = nrm(palm_raw - (palm_raw * fingers).sum(1)[:, None] * fingers)
+        ax_w = np.cross(fingers, palm)
+        R_hand = np.stack([fingers, palm, ax_w], -1) @ np.stack([fwd0, palm0, ax0])
+        D_hand = np.tile(np.eye(4), (F, 1, 1))
+        D_hand[:, :3, :3] = R_hand
+        D_hand[:, :3, 3] = wrist - np.einsum("fij,j->fi", R_hand, h)
+        for j in hand_bones:
+            S[:, j] = D_hand
+        info[side]["elbow"] = elbow
+        place_arm(rig, S, info, side, wrist=wrist)
+
     return P, S, info
 
 
