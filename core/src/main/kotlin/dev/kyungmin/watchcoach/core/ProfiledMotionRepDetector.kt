@@ -45,7 +45,8 @@ enum class MotionFamily {
 
     fun supportsAlgorithm(id: String): Boolean = id == sharedAlgorithmId || id == legacyAlgorithmId ||
         (this == VERTICAL_PRESS_RETURN && id in setOf("vertical-press-return-family-v1", "vertical-press-return-family-v3", "vertical-press-return-family-v4", "vertical-press-return-family-v5")) ||
-        (this == FLEXION_EXTENSION && id in setOf("flexion-extension-pose-v4", "flexion-extension-pose-v6", "flexion-extension-pose-v7", "flexion-extension-pose-v8", "flexion-extension-pose-v9", "flexion-extension-pose-v10", "flexion-extension-pose-v11")) ||
+        (this == FLEXION_EXTENSION && id in setOf("flexion-extension-pose-v4", "flexion-extension-pose-v6", "flexion-extension-pose-v7", "flexion-extension-pose-v8", "flexion-extension-pose-v9", "flexion-extension-pose-v10", "flexion-extension-pose-v11",
+            ProfiledMotionRepDetector.TATE_PRESS_POSE)) ||
         (this == PRESS_RETURN && id in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6",
             "press-return-family-v7", "press-return-family-v9", "press-return-family-v10", "press-return-family-v11")) ||
         (this == PULL_RETURN && id in setOf("pull-return-family-v4", "pull-return-family-v6", "pull-return-family-v7", "pull-return-family-v8", "pull-return-family-v9", "pull-return-family-v10", "pull-return-family-v11", "pull-return-family-v12")) ||
@@ -195,6 +196,7 @@ class ProfiledMotionRepDetector(
         internal const val STABLE_DUMBBELL_RAISE = "cycle-axis-return-family-v41"
         internal const val SPLIT_RAISE_RETURN = "cycle-axis-return-family-v43"
         internal const val RECENTER_DUMBBELL_ROW = "cycle-axis-return-family-v36"
+        internal const val TATE_PRESS_POSE = "flexion-extension-pose-v12"
         private val RECENTERED_DUMBBELL_ROWS = DYN_ONLY_ROWS + "bent_over_dumbbell_row"
         private val OVERHAND_PULL_UPS = setOf("pull_up", "weighted_pull_up", "assisted_pull_up")
         internal val ALL_HANG_PULL_UPS = OVERHAND_PULL_UPS + setOf("chin_up", "assisted_chin_up", "neutral_grip_pull_up")
@@ -227,6 +229,7 @@ class ProfiledMotionRepDetector(
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId == "dumbbell_triceps_extension" -> DUMBBELL_EXTENSION_RETURN
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in RECENTERED_DUMBBELL_ROWS -> RECENTER_DUMBBELL_ROW
             family == MotionFamily.FLEXION_EXTENSION && exerciseId == "cable_pushdown" -> "flexion-extension-pose-v11"
+            family == MotionFamily.FLEXION_EXTENSION && exerciseId == "tate_press" -> TATE_PRESS_POSE
             family == MotionFamily.FLEXION_EXTENSION && exerciseId == "ez_lying_extension" -> "flexion-extension-pose-v10"
             family == MotionFamily.FLEXION_EXTENSION &&
                 (exerciseId in COUNTED_START_POSES || exerciseId in ADDITIONAL_COUNTED_START_POSES) -> "flexion-extension-pose-v9"
@@ -427,13 +430,15 @@ class ProfiledMotionRepDetector(
     private val recordedSetCue = RecordedSetCues.forExercise(profile.exerciseId)
 
     private val lyingExtensionReturn = algorithmId == "flexion-extension-pose-v10" && profile.exerciseId == "ez_lying_extension"
+    private val tatePressPose = algorithmId == TATE_PRESS_POSE && profile.exerciseId == "tate_press"
+    private val shallowExtensionPose = profile.exerciseId in OVERHEAD_EXTENSIONS || tatePressPose
     private val countedStartPose = algorithmId == "flexion-extension-pose-v9" || lyingExtensionReturn
     private val poseCounter = if (profile.family == MotionFamily.FLEXION_EXTENSION)
         ReturnToPoseRepDetector(
             profile.minimumRepMs,
             maximumRepMs = if (boundedPushdown) profile.maximumRepMs * 2 else Long.MAX_VALUE,
             pronationInvariant = profile.exerciseId in PRONATION_INVARIANT_POSES,
-            recoverBottom = countedStartPose || algorithmId == "flexion-extension-pose-v8",
+            recoverBottom = countedStartPose || tatePressPose || algorithmId == "flexion-extension-pose-v8",
             // The ninth rep on 2026-12-28 returned to about 22° before the next swing.
             returnTilt = if (lyingExtensionReturn) 23 * PI / 180 else PI / 9,
             countShortReturns = algorithmId in setOf("flexion-extension-pose-v6", "flexion-extension-pose-v8", "flexion-extension-pose-v9") &&
@@ -443,7 +448,7 @@ class ProfiledMotionRepDetector(
             allowShallowRopeCurl = algorithmId == "flexion-extension-pose-v6" && profile.exerciseId == "rope_hammer_curl",
             // Overhead, the wrist tilts less per rep: full reps of 56-59 degrees went uncounted, and the first of a set
             // only 45 (2026-12-26: 10 counted as 8 and 3).
-            departureTilt = if (profile.exerciseId in OVERHEAD_EXTENSIONS) 2 * PI / 9 else PI / 3,
+            departureTilt = if (shallowExtensionPose) 2 * PI / 9 else PI / 3,
         ) else null
     private val verticalCounter = if (profile.family == MotionFamily.VERTICAL_PRESS_RETURN) VerticalPressRepDetector(profile) else null
     // Recorded shoulder presses, whose wrist turns in every rep: see [setEndCandidateNs].
@@ -1001,7 +1006,7 @@ class ProfiledMotionRepDetector(
             cycleCounter != null -> cycleCounter.prime(samples)
             // Overhead extensions and counted-start profiles learn the working pose from the first counted samples after the buzz.
             poseCounter != null -> {
-                if (profile.exerciseId in OVERHEAD_EXTENSIONS || countedStartPose) return
+                if (shallowExtensionPose || countedStartPose) return
                 while (iterator.hasNext()) poseCounter.add(iterator.next())
             }
             excursionCounter != null -> excursionCounter.prime(samples)

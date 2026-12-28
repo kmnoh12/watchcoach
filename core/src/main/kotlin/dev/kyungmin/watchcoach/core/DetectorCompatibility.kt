@@ -60,6 +60,7 @@ object DetectorCompatibility {
             ProfiledMotionRepDetector.ALL_HANG_PULL_UPS),
         Change("pushdown-rep-duration", "flexion-extension-pose-v11", "flexion-extension-pose-v9",
             setOf("cable_pushdown")),
+        Change("tate-press-pose", ProfiledMotionRepDetector.TATE_PRESS_POSE, "flexion-extension-pose-v5", setOf("tate_press")),
         Change("lying-extension-return", "flexion-extension-pose-v10", "flexion-extension-pose-v9",
             setOf("ez_lying_extension")),
         Change("counted-start-pose", "flexion-extension-pose-v9", "flexion-extension-pose-v8",
@@ -147,6 +148,7 @@ object DetectorCompatibility {
      */
     private val REST_ENGINES: Set<String> = setOf(
         "flexion-extension-pose-v8", "flexion-extension-pose-v9", "flexion-extension-pose-v10", "flexion-extension-pose-v11",
+        ProfiledMotionRepDetector.TATE_PRESS_POSE,
         "press-return-family-v10", "press-return-family-v11", "machine-bench-press-v4",
         "translation-press-return-family-v9",
         "vertical-press-return-family-v2", "vertical-press-return-family-v4", "vertical-press-return-family-v5",
