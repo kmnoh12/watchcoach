@@ -1341,6 +1341,72 @@ def pushdown(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def pull_rope(c, acts, grips, directions, lead, bend_len=.085):
+    """The rope sides meet at a swivel. The stops sit against the little fingers."""
+    cable = "cable.025"
+    pulley = max(c.ends(c.pick(cable)[0]), key=lambda p: p[2])
+    track = lambda points: play(points[:, None], acts, c.acts)[:, 0]
+    starts = [track(g - .066 * d) for g, d in zip(grips, directions)]
+    tips = [track(g + .045 * d) for g, d in zip(grips, directions)]
+    middle = np.mean(starts, axis=0)
+    across = nrm(starts[1] - starts[0])
+    toward = nrm(pulley - middle)
+    has_upper = bool(c.pick("upper_rope_lead_l") and c.pick("upper_rope_bend_l"))
+    if has_upper:
+        # Estimate swivel height from total upper cord length, then ease the
+        # bend segment from the thumb exit toward the swivel root.
+        half = np.linalg.norm(starts[1] - starts[0], axis=1) / 2 - .016
+        approx = middle + toward * np.sqrt(np.maximum(.01, (lead + bend_len) ** 2 - half ** 2))[:, None]
+        bends = []
+        for i in range(2):
+            root0 = approx + (2 * i - 1) * .016 * across
+            to_root = nrm(root0 - starts[i])
+            out_dir = -nrm(tips[i] - starts[i])
+            bends.append(starts[i] + bend_len * nrm(1.6 * to_root + 1.0 * out_dir))
+        offset = bends[0] + .016 * across - middle
+        along = (offset * toward).sum(1)
+        width = np.linalg.norm(offset - along[:, None] * toward, axis=1)
+        shoulder = middle + toward * (along + np.sqrt(np.maximum(.01, lead ** 2 - width ** 2)))[:, None]
+    else:
+        half = np.linalg.norm(tips[1] - tips[0], axis=1) / 2 - .016
+        shoulder = np.mean(tips, axis=0) + toward * np.sqrt(np.maximum(.01, lead ** 2 - half ** 2))[:, None]
+    eye = shoulder + .060 * toward
+    cable_span(c, "rope_block", shoulder, eye)
+    for i, side in enumerate("lr"):
+        root = shoulder + (2 * i - 1) * .016 * across
+        start, tip = starts[i], tips[i]
+        if has_upper:
+            bend = bends[i]
+            cable_span(c, "upper_rope_lead_" + side, root, bend)
+            cable_span(c, "upper_rope_bend_" + side, bend, start)
+            cable_span(c, "rope.00" + str(i + 2), start, tip)
+        else:
+            cable_span(c, "rope.00" + str(i + 2), root, tip)
+        cable_span(c, ("rope_stop", "rope_stop.001")[i], tip, tip + .036 * nrm(tip - start))
+    cable_span(c, cable, np.broadcast_to(pulley, eye.shape), eye, axis=1)
+    stack_follows(c, np.linalg.norm(pulley - eye, axis=1))
+
+
+def rope_extension(rig, c, acts, P, S, info):
+    """Keep the elbows beside the torso and turn the rope ends out at extension."""
+    P = np.repeat(P[:1], len(acts), 0) + [0, -.18, 0]
+    S, info = rig.skeleton(P)
+    angle = np.radians(24 - 101 * acts)
+    grips, directions = [], []
+    for side, sign in zip("lr", (-1, 1)):
+        shoulder = joint(rig, S, "upperarm_" + side)
+        upper, lower, hand = (rig.P[rig.ni[n + side]] for n in ("upperarm_", "lowerarm_", "hand_"))
+        elbow = shoulder + nrm(np.array([.17 * sign, .25, -1])) * np.linalg.norm(lower - upper)
+        fingers = nrm(np.stack([sign * (-.22 + .46 * acts), np.cos(angle), np.sin(angle)], 1))
+        wrist = elbow + fingers * np.linalg.norm(hand - lower)
+        palm = nrm([-sign, 0, 0] + sign * fingers[:, :1] * fingers)
+        info[side]["elbow"] = elbow
+        grips.append(grasp(rig, P, S, info, side, wrist, fingers, palm, .014, (.069, .028)))
+        directions.append(-sign * np.cross(fingers, palm))
+    pull_rope(c, acts, grips, directions, .30)
+    return P, S, info
+
+
 def straight_arm_pulldown(rig, c, acts, P, S, info):
     """Carry the fitted starting grip on an arc around the shoulders."""
     # Reuse the initial grasp so the fingers never slide around the shaft.
@@ -1425,6 +1491,7 @@ def hip_thrust_barbell(rig, c, acts, P, S, info):
 
 
 MOTIONS = {
+    "cable_tower~h=high~g=rope~p=down": rope_extension,
     "cable_tower~h=high~g=straight~p=down": pushdown,
     "hip_thrust_barbell": hip_thrust_barbell,
     "cable_tower~h=high~g=straight~p=straight_arm": straight_arm_pulldown,
