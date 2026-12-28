@@ -228,7 +228,8 @@ class CaptureInbox(
                 }.onFailure { item.put("error", it.message ?: it.javaClass.simpleName) }
                 index.put(item)
             }
-            if (sessionId == null) written += CardioTraceInbox.export(context, zip)
+            // Cardio records have no export of their own, so their traces travel with any sensor export.
+            written += CardioTraceInbox.export(context, zip)
             zip.putNextEntry(java.util.zip.ZipEntry("index.json"))
             zip.write(JSONObject().put("exportedAtMs", System.currentTimeMillis()).put("total", ids.size).put("exported", written)
                 .put("captures", index).toString(2).toByteArray(Charsets.UTF_8))
