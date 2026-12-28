@@ -1314,6 +1314,19 @@ def straight_arm_pulldown(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def standing_leg_curl(rig, c, acts, P, S, info):
+    """Seat the roller against the back of the ankle throughout the curl."""
+    P, S, info = feet_on_platform(.193, sides="r")(rig, c, acts, P, S, info)
+    # The roller, axle and pin rotate together around the knee. Move them
+    # along the lever's local frame, keeping the lever's pivot in place.
+    pivot = c.ends(c.pick("shin_lever")[0])[0]
+    # A 6.3 degree adjustment on the 37 cm lever closes the 41 mm gap.
+    rotation = rodrigues(np.array([-np.radians(6.3), 0, 0]))
+    names = ("ankle_roller", "roller_axle", "roller_pin", "shin_lever")
+    c.rigid(c.pick(*names), c.objects(*names), rotation, pivot - rotation @ pivot)
+    return P, S, info
+
+
 MOTIONS = {
     "cable_tower~h=high~g=straight~p=straight_arm": straight_arm_pulldown,
     "cable_tower~h=low~g=straight~p=up": cable_front_raise_away(cy=-.54, widen=.08),
@@ -1344,7 +1357,7 @@ MOTIONS = {
     "incline_dumbbell_fly": bench_hinge_clear,
     "step_up": step_up_clear_box,
     "rdf_seated": feet_clear_crossfoot,
-    "standing_leg_curl": feet_on_platform(.193, sides="r"),
+    "standing_leg_curl": standing_leg_curl,
     "bicycle_crunch": bicycle,
     "chest_supported_tbar": lying_tbar,
     "seated_calf": seated_calf,
