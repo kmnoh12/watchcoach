@@ -535,7 +535,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             val changing = intent.getStringExtra("session") != sessionId || !sameSet(intent)
             if (type in setOf("COMPLETE", "END", "STOP", "REST") || type == "SYNC" && intent.getStringExtra("syncPhase") == "RESTING" ||
                 type in setOf("START", "SET", "SYNC") && changing) {
-                cardio.finish(sessionId, setId, attemptId, type != "STOP" && type != "END")
+                // STOP and END drop the workout; COMPLETE saves it and names the sets that were kept.
+                val kept = type != "STOP" && type != "END" &&
+                    (type != "COMPLETE" || intent.getStringArrayExtra("doneAttempts")?.contains(attemptId) != false)
+                cardio.finish(sessionId, setId, attemptId, kept)
             }
             if (type in setOf("STOP", "END", "COMPLETE")) cardioSettings = null
             if (type in setOf("START", "SET", "SYNC", "REST")) {

@@ -103,6 +103,7 @@ import dev.kyungmin.watchcoach.core.PlannedSetSnapshot
 import dev.kyungmin.watchcoach.core.WorkoutPhase
 import dev.kyungmin.watchcoach.core.WorkoutSnapshot
 import dev.kyungmin.watchcoach.core.WorkoutSessionReducer
+import dev.kyungmin.watchcoach.core.SetClock
 import dev.kyungmin.watchcoach.core.SetIdentity
 import dev.kyungmin.watchcoach.core.SetRepSource
 import dev.kyungmin.watchcoach.core.ExerciseTrackingProfiles
@@ -2612,6 +2613,7 @@ class MainActivity : ComponentActivity() {
                 if (!persistFinalWorkout(completedWorkout)) {
                     Log.w(EVENT_TAG, "finish: snapshot save failed twice; recording the screen state with the last edit")
                 }
+                endRunningCardio(completedWorkout)
                 completedWorkout.analyses.putAll(SetAnalysisStore(this).loadForSession(completedWorkout.sessionId))
                 // Recording is idempotent per session, so a second attempt cannot duplicate logs.
                 val record = { runCatching { recordWorkoutLog(completedWorkout) } }
@@ -2649,6 +2651,17 @@ class MainActivity : ComponentActivity() {
         restCueTracker.reset()
         carryChoiceSessionId = completedWorkout?.sessionId   // the switch is offered only on this fresh result
         showWorkoutResult(lastWorkoutResult)
+    }
+
+    /** Finishing in the middle of a cardio exercise completes it, in the store and on the result that follows. */
+    private fun endRunningCardio(workout: ActiveWorkout) {
+        val stored = sessionStore.loadActive().getOrNull()?.takeIf { it.sessionId == workout.sessionId } ?: return
+        val now = System.currentTimeMillis()
+        val last = SetClock.prepare(workoutSnapshot(workout), stored, now, enabled = false)
+        val ended = WorkoutSessionReducer.endRunningCardio(last, now)
+        if (ended === last) return
+        if (!sessionStore.saveActive(ended)) Log.w(EVENT_TAG, "finish: ended cardio not saved to the session; recording it from the screen")
+        applySnapshotToWorkout(workout, ended)
     }
 
     private fun showExerciseRecord(
@@ -2941,8 +2954,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun confirmStopWorkout() {
+        sheetCoordinator.confirmStopWorkout(savableSets())
+    }
+
+    private fun savableSets(): Int {
         val completed = activeWorkout?.routine?.exercises?.sumOf { it.sets.completedWorkSetCount() } ?: 0
-        sheetCoordinator.confirmStopWorkout(completed)
+        val stored = sessionStore.loadActive().getOrNull() ?: return completed
+        val cardioRunning = WorkoutSessionReducer.endRunningCardio(stored, System.currentTimeMillis()) !== stored
+        return completed + if (cardioRunning) 1 else 0
     }
 
     /** Ends the running workout from inside the app; [save] keeps the finished sets, otherwise everything is dropped. */

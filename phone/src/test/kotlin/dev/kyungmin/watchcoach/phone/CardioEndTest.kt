@@ -1,0 +1,106 @@
+package dev.kyungmin.watchcoach.phone
+
+import dev.kyungmin.watchcoach.core.*
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+/** Ending a workout with save keeps the cardio that is running: that one stretch is the whole exercise. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class CardioEndTest {
+    private val app get() = RuntimeEnvironment.getApplication()
+    private val attempt = java.util.UUID.randomUUID().toString()
+    private val start = System.currentTimeMillis() - 1_900_000
+    private val settings = CardioSettings(CardioMachine.INCLINE)
+    private fun cardio(index: Int = 0) = PlannedSetSnapshot(index, settings.machine.exerciseId, 0, 0, null, false,
+        exerciseName = "인클라인", exerciseKind = settings.machine.kind, cardioSettings = settings, setId = "cardio",
+        attemptId = attempt, identityRequired = true, workingStartedAtMs = start + 10_000)
+    private fun strength(index: Int, done: Boolean) = PlannedSetSnapshot(index, "leg_press", 0, 12, 30.0, done,
+        exerciseName = "레그 프레스", exerciseKind = ExerciseKind.RESISTANCE, setId = "leg-$index", attemptId = "leg-try-$index", identityRequired = true,
+        performedReps = 12.takeIf { done }, repSource = SetRepSource.WATCH.takeIf { done }, completedActiveMs = if (done) 5_000 else -1)
+    private fun workout(vararg sets: PlannedSetSnapshot, cursor: Int = 0) = WorkoutSnapshot(sessionId = "cardio-end", routineId = "free",
+        routineName = "유산소", exerciseIndex = cursor, setIndex = 0, plannedSets = sets.toList(), performedReps = emptyMap(),
+        phase = WorkoutPhase.WORKING, restEndAtMs = 0, pausedRestRemainingMs = 0, paused = false, startedAtMs = start,
+        pausedSinceMs = 0, totalPausedMs = 0, lastSequence = 0, lastCompletedSetKey = null, captureStates = emptyMap())
+    private fun saved() = FinishedWorkoutStore(app).allEvidence().singleOrNull()?.snapshot
+    private fun command() = PhoneCommandOutbox(app).pending()?.let(WearSync::parse)
+
+    @Test fun savedStopKeepsTheRunningCardioAndTheWatchMeasurementJoinsIt() {
+        check(SessionStore(app).saveActive(workout(cardio())))
+        WorkoutTermination(app).stop(nowMs = start + 1_810_000).getOrThrow()
+        val set = requireNotNull(saved()) { "the running cardio was dropped" }.plannedSets.single()
+        assertEquals(1_800_000L, set.cardioRecord!!.elapsedMs)
+        assertEquals(30, WorkoutLogStore(app).load().single().minutes)
+        assertEquals("COMPLETE", command()!![1])
+        assertEquals(setOf(attempt), WearSync.doneAttempts(command()!!))
+        val measured = CardioMeasurement("cardio-end", "cardio", attempt, set.cardioRecord!!.copy(steps = 3100, averageBpm = 141))
+        assertTrue(SessionStore(app).receiveCardio(measured))
+        assertEquals(measured.record, saved()!!.plannedSets.single().cardioRecord)
+    }
+
+    @Test fun pausedCardioEndsAtThePauseAndTheOpenStrengthSetStaysOpen() {
+        val paused = workout(strength(0, true), cardio(1), strength(2, false), cursor = 1)
+            .copy(phase = WorkoutPhase.PAUSED, paused = true, pausedSinceMs = start + 610_000)
+        check(SessionStore(app).saveActive(paused))
+        WorkoutTermination(app).stop(nowMs = start + 1_810_000).getOrThrow()
+        assertEquals(listOf(true, true, false), saved()!!.plannedSets.map { it.completed })
+        assertEquals(600_000L, saved()!!.plannedSets[1].cardioRecord!!.elapsedMs)
+        assertEquals(10, WorkoutLogStore(app).load().single().minutes)
+    }
+
+    @Test fun cardioWaitingBehindARestAndADiscardedOneAreNotSaved() {
+        val resting = workout(strength(0, true), cardio(1).copy(workingStartedAtMs = 0), cursor = 0)
+            .copy(phase = WorkoutPhase.RESTING, restEndAtMs = System.currentTimeMillis() + 60_000)
+        check(SessionStore(app).saveActive(resting))
+        WorkoutTermination(app).stop().getOrThrow()
+        assertEquals(listOf(true, false), saved()!!.plannedSets.map { it.completed })
+        check(SessionStore(app).saveActive(workout(cardio()).copy(sessionId = "discarded")))
+        WorkoutTermination(app).stop(saveCompleted = false).getOrThrow()
+        assertEquals(1, FinishedWorkoutStore(app).allEvidence().size)
+        assertEquals("STOP", command()!![1])
+    }
+
+    @Test fun aRetriedStopKeepsTheTimeOfTheFirst() {
+        check(SessionStore(app).saveActive(workout(cardio())))
+        val finished = app.getSharedPreferences("finished-workouts", 0)
+        finished.edit().putString("session:cardio-end", "broken").commit()
+        assertTrue(WorkoutTermination(app).stop(nowMs = start + 610_000).isFailure)
+        finished.edit().remove("session:cardio-end").commit()
+        WorkoutTermination(app).recover(nowMs = start + 1_810_000).getOrThrow()
+        assertEquals(600_000L, saved()!!.plannedSets.single().cardioRecord!!.elapsedMs)
+    }
+
+    @Test fun aRefusedLastSaveStillEndsTheClockTheStoreKnows() {
+        check(SessionStore(app).saveActive(workout(cardio())))
+        val screen = workout(cardio().copy(workingStartedAtMs = 0, cardioSettings = settings.adjust(false, 5)))
+        WorkoutTermination(app).stop(nowMs = start + 610_000, finalSnapshot = screen).getOrThrow()
+        val record = saved()!!.plannedSets.single().cardioRecord!!
+        assertEquals(600_000L, record.elapsedMs)
+        assertEquals(settings.adjust(false, 5), record.settings)
+    }
+
+    @Test fun theFinishButtonShowsAndSavesTheRunningCardio() {
+        check(SessionStore(app).saveActive(workout(cardio(), strength(1, false))))
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        MainActivity::class.java.getDeclaredMethod("finishWorkout").apply { isAccessible = true }.invoke(activity)
+        val sets = requireNotNull(saved()) { "the running cardio was dropped" }.plannedSets
+        assertEquals(listOf(true, false), sets.map { it.completed })
+        assertTrue(sets[0].cardioRecord!!.elapsedMs in 1_885_000..1_950_000)
+        assertEquals("COMPLETE", command()!![1])
+        assertEquals(setOf(attempt), WearSync.doneAttempts(command()!!))
+        assertNull(SessionStore(app).loadActive().getOrThrow())
+        val result = MainActivity::class.java.getDeclaredField("lastWorkoutResult").apply { isAccessible = true }.get(activity) as MainActivity.WorkoutResultUi
+        assertEquals(31, result.durationMinutes)
+    }
+
+    @Test fun theStopSheetOffersToSaveARunningCardio() {
+        check(SessionStore(app).saveActive(workout(cardio())))
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        assertEquals(1, MainActivity::class.java.getDeclaredMethod("savableSets").apply { isAccessible = true }.invoke(activity))
+    }
+}

@@ -140,6 +140,20 @@ object WorkoutSessionReducer {
             ),
         )
     }
+
+    /**
+     * Ends the cardio that is running or paused with the time done so far: its one stretch is the whole exercise, so
+     * saving a workout in the middle of it keeps it. The same snapshot when there is none. An open strength set stays open.
+     */
+    fun endRunningCardio(snapshot: WorkoutSnapshot, nowMs: Long): WorkoutSnapshot {
+        val set = nextPendingSet(snapshot)?.takeIf { it.cardioSettings != null } ?: return snapshot
+        if ((SetClock.holdElapsedMs(snapshot, nowMs) ?: 0L) < 1_000L) return snapshot
+        val event = SetCompletionEvent(snapshot.sessionId, set.exerciseId, set.setIndex, 0, 0, 0, setId = set.setId,
+            attemptId = set.attemptId, completedAtMs = nowMs)
+        val ended = (completeSet(snapshot, event) as? SetCompletionResult.Applied)?.snapshot ?: return snapshot
+        return ended.copy(pausedSinceMs = 0, totalPausedMs = snapshot.totalPausedMs + WorkoutElapsed.excludedPauseMs(snapshot, nowMs))
+    }
+
     /** Confirmed native analysis replaces a watch estimate, never an explicit manual entry. */
     fun confirmReps(snapshot: WorkoutSnapshot, exerciseId: String, setIndex: Int, reps: Int?, setId: String = "", attemptId: String = ""): WorkoutSnapshot {
         if (reps == null || reps !in 0..9_999) return snapshot
