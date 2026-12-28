@@ -142,6 +142,8 @@ object PhoneRepAnalyzer {
             buildList {
                 for (record in segment) {
                     val event = detector.add(SensorRecordQuality.forCounting(record)) ?: continue
+                    // The watch rejects short vertical strokes before counting or issuing a cue.
+                    if (profile.family == MotionFamily.VERTICAL_PRESS_RETURN && !VerticalRepAmplitude.accepts(event)) continue
                     addAll(detector.recoveredPushUps)
                     add(event)
                 }

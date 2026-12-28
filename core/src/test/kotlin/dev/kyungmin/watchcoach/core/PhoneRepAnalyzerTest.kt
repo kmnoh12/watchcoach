@@ -6,6 +6,33 @@ import kotlin.test.assertTrue
 
 class PhoneRepAnalyzerTest {
     @Test
+    fun verticalPressReplayExcludesSmallStrokesFromCountsAndMetrics() {
+        val profile = ExerciseTrackingProfiles.resolve("dumbbell_shoulder_press")
+            .copy(id = "vertical-press-return-family-v1")
+        val records = buildList {
+            fun stroke(distance: Double) {
+                repeat(55) { i ->
+                    val acceleration = distance * 2 * kotlin.math.PI / (1.1 * 1.1) * kotlin.math.sin(2 * kotlin.math.PI * i / 55)
+                    add(SensorCaptureRecord(SensorSample(size * 20_000_000L, 0f, 0f, (9.80665 + acceleration).toFloat(), 0f, 0f, 0f, 3)))
+                }
+            }
+            stroke(0.0)
+            stroke(0.12)
+            stroke(-0.12)
+            stroke(0.0)
+            stroke(0.40)
+            stroke(-0.40)
+            stroke(0.0)
+        }
+        val detector = ProfiledMotionRepDetector(profile)
+        val candidates = records.mapNotNull { detector.add(it.sample) }
+        assertEquals(listOf(false, true), candidates.map(VerticalRepAmplitude::accepts))
+        val replay = PhoneRepAnalyzer.analyze(SensorCaptureDocument(2, 50.0, records), profile, 1)
+        assertEquals(1, replay.result.phoneReanalyzedReps)
+        assertEquals(candidates.last().endTimestampNs, replay.events.single().endTimestampNs)
+    }
+
+    @Test
     fun zeroWatchCountNeedsMotionInsideTheDetectedCycle() {
         val profile = ExerciseTrackingProfiles.resolve("crossover_reverse_fly")
         fun replay(rate: Float, watch: Int, acceleration: Float = 0f): SetAnalysisResult {
