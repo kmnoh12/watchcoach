@@ -45,6 +45,21 @@ class CardioIntervalsTest {
         assertEquals(1, parsed.times.size)
     }
 
+    @Test fun theSteadyRateAfterTheStartIsHeldAgainstTheSetSpeed() {
+        // The belt needs 20 s to reach 5.0; then 5.0, 3.0 and 4.5 km/h by the square of the step rate.
+        val segments = CardioIntervals.analyze(trace(Triple(10, 80, 2.0), Triple(10, 98, 2.2), Triple(120, 115, 2.5), Triple(120, 89, 1.8), Triple(120, 109, 2.3)), 5.0)
+        fun speedAt(second: Int) = segments.first { second * 1000L in it.startMs until it.endMs }.speedKmh!!
+        assertEquals(5.0, speedAt(80), 0.2)
+        assertEquals(3.0, speedAt(200), 0.2)
+        assertEquals(4.5, speedAt(320), 0.2)
+    }
+
+    @Test fun halfAKilometreSlowerIsItsOwnInterval() {
+        val segments = CardioIntervals.analyze(trace(Triple(100, 115, 2.5), Triple(100, 109, 2.4)), 5.0)
+        assertEquals(2, segments.size)
+        assertEquals(4.5, segments[1].speedKmh!!, 0.2)
+    }
+
     @Test fun stillAndTooShort() {
         assertEquals(listOf(CardioIntervals.Gait.STILL), CardioIntervals.analyze(trace(Triple(40, 100, 0.1))).map { it.gait })
         assertTrue(CardioIntervals.analyze(trace(Triple(3, 110, 2.5))).isEmpty())

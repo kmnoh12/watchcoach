@@ -42,6 +42,8 @@ internal object CardioTraceInbox {
                 .put("estimatedKmh", it.speedKmh ?: JSONObject.NULL).put("averageBpm", it.averageBpm ?: JSONObject.NULL))
         }
         return JSONObject().put("id", id).put("record", record?.encode() ?: JSONObject.NULL)
+            // What the user set and when: the answers the segments are compared with.
+            .put("settings", JSONArray(trace.settings.map { (at, set) -> JSONObject().put("atSeconds", at / 1000).put("values", set.encode()) }))
             .put("samples", trace.times.size).put("segments", segments)
     }
 

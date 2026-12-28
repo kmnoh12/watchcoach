@@ -3,7 +3,8 @@ package dev.kyungmin.watchcoach.core
 import kotlin.math.abs
 import kotlin.math.sqrt
 
-/** Walk/run intervals of a treadmill session, estimated from the wrist alone. Incline cannot be told from this. */
+/** Walk/run intervals of a treadmill session, estimated from the wrist alone. Incline cannot be told from this:
+ * the user's value stands. */
 object CardioIntervals {
     const val PATH_TRACE = "/watchcoach/cardio/trace"
 
@@ -45,21 +46,50 @@ object CardioIntervals {
     private const val RUN_INTENSITY = 3.5
     private const val RUN_CADENCE = 135
     private const val MIN_SECONDS = 15
-    private const val CADENCE_SPLIT = 8      // steps per minute that make a new interval inside a run or a walk
+    private const val WALK_SPLIT = 5         // steps per minute that make a new interval inside a walk (about 0.5 km/h at 5)
+    private const val RUN_SPLIT = 8
+    private const val SETTLE_SECONDS = 10    // the belt speeds up and the hands leave the buttons
+    private const val ANCHOR_SECONDS = 25
 
     private class Second(val gait: Gait, val cadence: Int, val intensity: Double)
 
-    /** [startKmh] is the speed set on the machine at the start; it calibrates this person's stride. */
+    /** The step rate this person had at the speed set on the machine. */
+    private class Anchor(val kmh: Double, val cadence: Int, val gait: Gait)
+
+    /** The first steady stretch after the start. A rate that still climbs belongs to a belt still speeding up. */
+    private fun anchor(seconds: List<Second>, gaits: List<Gait>, kmh: Double): Anchor? {
+        for (from in SETTLE_SECONDS..seconds.size - ANCHOR_SECONDS) {
+            val to = from + ANCHOR_SECONDS
+            val gait = gaits[from]
+            val rates = seconds.subList(from, to).map { it.cadence }
+            if (gait == Gait.STILL || gaits.subList(from, to).any { it != gait } || rates.any { it == 0 }) continue
+            val usual = median(rates)
+            val drift = abs(median(rates.take(ANCHOR_SECONDS / 2)) - median(rates.takeLast(ANCHOR_SECONDS / 2)))
+            if (drift <= 2 && rates.count { abs(it - usual) <= 4 } >= ANCHOR_SECONDS * 4 / 5) return Anchor(kmh, usual, gait)
+        }
+        return null
+    }
+
+    /** One arm swing is two steps; a second read at half or double the usual rate took the wrong one of the two. */
+    private fun Second.near(usual: Int): Second = when (cadence.toDouble() / usual) {
+        in 0.45..0.55 -> Second(gait, cadence * 2, intensity)
+        in 1.8..2.2 -> Second(gait, cadence / 2, intensity)
+        else -> this
+    }
+
+    /** [startKmh] is the speed set on the machine at the start; the step rate once it is steady is what later rates are held against. */
     fun analyze(trace: Trace, startKmh: Double? = null): List<Segment> {
         if (trace.times.size < WINDOW) return emptyList()
         val grid = resample(trace)
         if (grid.size < WINDOW) return emptyList()
-        val seconds = (0..(grid.size - WINDOW) / HOP).map { measure(grid, it * HOP) }
+        var seconds = (0..(grid.size - WINDOW) / HOP).map { measure(grid, it * HOP) }
         val gaits = smooth(seconds.map { it.gait.ordinal }).map { Gait.values()[it] }.toMutableList()
         absorbShort(gaits)
+        val anchor = startKmh?.let { anchor(seconds, gaits, it) }
+        if (anchor?.gait == Gait.WALK) seconds = seconds.mapIndexed { i, second -> if (gaits[i] == Gait.WALK) second.near(anchor.cadence) else second }
         val cuts = sortedSetOf(0, gaits.size)
         for (i in 1 until gaits.size) if (gaits[i] != gaits[i - 1]) cuts += i
-        for ((from, to) in cuts.toList().zipWithNext()) if (gaits[from] != Gait.STILL) splitByCadence(seconds, from, to, cuts)
+        for ((from, to) in cuts.toList().zipWithNext()) if (gaits[from] != Gait.STILL) splitByCadence(seconds, from, to, if (gaits[from] == Gait.RUN) RUN_SPLIT else WALK_SPLIT, cuts)
         val origin = trace.times.first()
         // Each window speaks for its middle second.
         fun time(index: Int) = when (index) {
@@ -67,18 +97,17 @@ object CardioIntervals {
             seconds.size -> trace.times.last()
             else -> origin + (index * HOP + WINDOW / 2) * STEP_MS
         }
-        var stride: Double? = null
-        var strideGait: Gait? = null
         return cuts.toList().zipWithNext().map { (from, to) ->
             val gait = gaits[from]
             val part = seconds.subList(from, to)
             val cadence = if (gait == Gait.STILL) 0 else median(part.map { it.cadence }.filter { it > 0 }.ifEmpty { listOf(0) })
             var speed: Double? = null
             if (gait != Gait.STILL && cadence > 0) {
-                if (stride == null && startKmh != null) { stride = startKmh / 3.6 / (cadence / 60.0); strideGait = gait }
-                val usual = if (gait == Gait.RUN) 1.0 * cadence / 165 else 0.72 * cadence / 110
-                val own = stride?.takeIf { strideGait == gait }?.let { it * cadence / median(part.map { s -> s.cadence }).coerceAtLeast(1) }
-                speed = (cadence / 60.0 * (own ?: usual) * 3.6 * 10).toInt() / 10.0
+                // Steps get longer as they get quicker, so speed follows the square of the step rate.
+                val usualStride = if (gait == Gait.RUN) 1.0 * cadence / 165 else 0.72 * cadence / 110
+                val kmh = anchor?.takeIf { it.gait == gait }?.let { it.kmh * cadence * cadence / (it.cadence * it.cadence) }
+                    ?: (cadence / 60.0 * usualStride * 3.6)
+                speed = Math.round(kmh * 10) / 10.0
             }
             val start = time(from)
             val end = time(to)
@@ -141,20 +170,20 @@ object CardioIntervals {
     }
 
     /** A faster or slower stretch inside one gait: cut where the step rate before and after differ the most. */
-    private fun splitByCadence(seconds: List<Second>, from: Int, to: Int, cuts: MutableSet<Int>) {
+    private fun splitByCadence(seconds: List<Second>, from: Int, to: Int, split: Int, cuts: MutableSet<Int>) {
         val side = 20
         var at = -1
-        var most = CADENCE_SPLIT - 1
+        var most = split - 1
         for (i in from + side..to - side) {
             val difference = abs(median(seconds.subList(i, i + side).map { it.cadence }) -
                 median(seconds.subList(i - side, i).map { it.cadence }))
             // ties go to the middle of the step change
             val sharp = abs(median(seconds.subList(i, i + 5).map { it.cadence }) - median(seconds.subList(i - 5, i).map { it.cadence }))
-            if (difference > most && sharp >= CADENCE_SPLIT / 2) { most = difference; at = i }
+            if (difference > most && sharp >= split / 2) { most = difference; at = i }
         }
         if (at < 0) return
         cuts += at
-        splitByCadence(seconds, from, at, cuts)
-        splitByCadence(seconds, at, to, cuts)
+        splitByCadence(seconds, from, at, split, cuts)
+        splitByCadence(seconds, at, to, split, cuts)
     }
 }
