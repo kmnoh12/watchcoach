@@ -31,7 +31,7 @@ class WatchBackupRulesTest {
     @Test fun onlyListedFilesLeaveTheWatchAndHeartRateIsNotAmongThem() {
         // An include makes everything unlisted stay, which is how the changing capture file names are covered.
         val expected = setOf("include:sharedpref/.", "include:file/pattern-runtime", "exclude:sharedpref/capture-outbox.xml",
-            "exclude:sharedpref/watch-home.xml", "exclude:sharedpref/watch-session-tally.xml", "exclude:sharedpref/workout-runtime.xml")
+            "exclude:sharedpref/watch-home.xml", "exclude:sharedpref/cardio.xml", "exclude:sharedpref/watch-session-tally.xml", "exclude:sharedpref/workout-runtime.xml")
         assertEquals(expected.map { "cloud-backup/$it" }.toSet(), rules(R.xml.data_extraction_rules))
         assertEquals(expected.map { "full-backup-content/$it" }.toSet(), rules(R.xml.backup_rules))
     }

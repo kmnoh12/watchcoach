@@ -91,6 +91,32 @@ class CaptureStorageTest {
         assertNotNull(a)
     }
 
+    private fun gzip(text: String) = ByteArrayOutputStream().also { out -> java.util.zip.GZIPOutputStream(out).use { it.write(text.toByteArray()) } }.toByteArray()
+
+    @Test fun heartEventsAreStoredBesideTheCaptureAndExportedWithIt() {
+        val inbox = CaptureInbox(app, prefs); receive("with-heart"); receive("older-watch")
+        assertTrue(DeletedWorkoutData(app).receiveHeartLog(inbox, "with-heart", gzip("set events")))
+        val controller = org.robolectric.Robolectric.buildService(PhoneWearListenerService::class.java).create()
+        try {
+            PhoneWearListenerService::class.java.declaredMethods.single { it.name == "handlePayload" && it.parameterCount == 3 }
+                .apply { isAccessible = true }.invoke(controller.get(), WearSync.PATH_HEART_LOG_TAIL,
+                    "1|with-heart|" + java.util.Base64.getEncoder().encodeToString(gzip("rest events")), null)
+        } finally { controller.destroy() }
+        assertFalse("Nothing to file it under", DeletedWorkoutData(app).receiveHeartLog(inbox, "unknown", gzip("x")))
+        assertFalse(DeletedWorkoutData(app).receiveHeartLog(inbox, "with-heart", ByteArray(WearSync.MAX_HEART_LOG_BYTES + 1)))
+        // Only the folder that stays off cloud backup holds it; settings, which are backed up, do not.
+        assertEquals(setOf("with-heart.kcs", "with-heart.heart.gz", "with-heart.heart-after.gz", "older-watch.kcs"),
+            java.io.File(app.filesDir, "captures").list().orEmpty().toSet())
+        assertFalse(prefs.all.keys.any { "heart" in it.removePrefix("capture:with-heart") })
+        assertEquals(0L, inbox.storageReport().getLong("orphanBytes"))
+        val out = ByteArrayOutputStream()
+        assertEquals(2, inbox.exportAll(out))
+        val entries = java.util.zip.ZipInputStream(out.toByteArray().inputStream()).use { zip ->
+            generateSequence { zip.nextEntry }.associate { it.name.substringAfterLast('/') to String(zip.readBytes()) }
+        }
+        assertEquals("set events", entries["heart.csv"]); assertEquals("rest events", entries["heart-after.csv"])
+    }
+
     @Test fun reusedCaptureIdCannotDestroyAValidOriginal() {
         val raw = receive("immutable"); val original = raw.rawFile.readBytes()
         val altered = raw.manifest.copy(sessionId = "different")

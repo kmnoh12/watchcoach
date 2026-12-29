@@ -274,6 +274,11 @@ class PhoneWearListenerService : WearableListenerService() {
                         response.release()
                         logEvent(WatchCoachEventMarker.CAPTURE_ASSET_RECEIVED, manifest)
                         enqueueCapture(manifest, bytes) {
+                            // The capture is stored by now, and the watch drops its copy after the ACK.
+                            map.getByteArray(WearSync.KEY_HEART_LOG)?.let { log ->
+                                runCatching { DeletedWorkoutData(this).receiveHeartLog(captureInbox, captureId, log) }
+                                    .onFailure { Log.w(TAG, "heart log not stored id=$captureId", it) }
+                            }
                             sendCaptureAck(sourceNodeId, manifest.sessionId, manifest.messageId, captureId)
                                 .addOnSuccessListener {
                                     finishAck(manifest)
@@ -817,6 +822,10 @@ class PhoneWearListenerService : WearableListenerService() {
                 runCatching { WorkoutVitalsStore(this).receive(payload, System.currentTimeMillis()) }
                     .onFailure { Log.w(TAG, "fresh heart sample rejected") }
             }
+            WearSync.PATH_HEART_LOG_TAIL -> runCatching {
+                val (version, captureId, log) = payload.split("|", limit = 3)
+                if (version == "1") DeletedWorkoutData(this).receiveHeartLog(captureInbox, captureId, Base64.getDecoder().decode(log), afterLastSet = true)
+            }.onFailure { Log.w(TAG, "heart log tail rejected", it) }
             WearSync.PATH_SAMPLE -> {
                 liveCache.keepLast("lastSample", null, payload)
                 sendBroadcast(Intent(ACTION_SAMPLE).setPackage(packageName).putExtra("payload", payload))

@@ -112,6 +112,12 @@ internal class DeletedWorkoutData(private val context: Context) {
     fun receive(inbox: CaptureInbox, manifest: WireEnvelope, bytes: ByteArray): Result<ReceivedCapture> =
         receiveIncoming(inbox, manifest, bytes).map { it ?: error("capture discarded for deleted workout") }
 
+    /** Heart events that came with, or after, a stored capture. A deleted workout takes none back. */
+    fun receiveHeartLog(inbox: CaptureInbox, captureId: String, bytes: ByteArray, afterLastSet: Boolean = false): Boolean = synchronized(lock) {
+        val session = inbox.sessionOf(captureId) ?: return@synchronized false
+        !finished.wasDeleted(session) && inbox.storeHeartLog(captureId, bytes, afterLastSet)
+    }
+
     companion object {
         private val lock = Any()
 

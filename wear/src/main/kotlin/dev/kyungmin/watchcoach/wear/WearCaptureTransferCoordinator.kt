@@ -79,6 +79,8 @@ internal class WearCaptureTransferCoordinator(
                     val request = PutDataMapRequest.create(WearSync.captureAssetPath(captureId))
                     request.dataMap.putString("wireManifest", capture.manifest)
                     request.dataMap.putAsset("captureAsset", Asset.createFromBytes(capture.bytes))
+                    // An older phone reads only the two entries above. The log never pushes the item over the 100 KB Data Layer limit.
+                    capture.heartLog?.takeIf { it.size <= WearSync.MAX_HEART_LOG_BYTES && it.size + capture.manifest.length < 90_000 }?.let { request.dataMap.putByteArray(WearSync.KEY_HEART_LOG, it) }
                     request.dataMap.putLong("updatedAt", System.currentTimeMillis())
                     Tasks.await(
                         Wearable.getDataClient(context).putDataItem(request.asPutDataRequest().setUrgent()),
@@ -142,6 +144,7 @@ internal class WearCaptureTransferCoordinator(
         ) { "Failed to persist capture acknowledgement" }
         context.deleteFile("$captureId.kcs")
         context.deleteFile("$captureId.manifest")
+        context.deleteFile("$captureId.heart")
         captureSendInFlight.remove(captureId)
         retryDataCleanup()
         writeStorageReport()
@@ -180,7 +183,8 @@ internal class WearCaptureTransferCoordinator(
                     if (task.isSuccessful) {
                         val raw = File(context.filesDir, "$id.kcs")
                         val manifest = File(context.filesDir, "$id.manifest")
-                        if ((raw.isFile && !raw.delete()) || (manifest.isFile && !manifest.delete())) return@addOnCompleteListener
+                        val heart = WearCaptureStorage.heartLogFile(context.filesDir, id)
+                        if ((heart.isFile && !heart.delete()) || (raw.isFile && !raw.delete()) || (manifest.isFile && !manifest.delete())) return@addOnCompleteListener
                         val latest = capturePrefsProvider().getStringSet(KEY_PENDING_DATA_CLEANUP, emptySet()).orEmpty().toMutableSet()
                         latest.remove(id)
                         if (capturePrefsProvider().edit().putStringSet(KEY_PENDING_DATA_CLEANUP, latest).commit()) {

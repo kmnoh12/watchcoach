@@ -15,8 +15,8 @@ class WearHeartRateTrackerTest {
         accuracy: Int = SensorManager.SENSOR_STATUS_ACCURACY_HIGH,
         measuredAtSeconds: Long = seconds,
     ): WearHeartRateTracker.Outcome =
-        tracker.processSample(bpm, reading, accuracy, measuredAtSeconds * 1_000_000_000L,
-            seconds * 1_000_000_000L, "workout", "WORKING")
+        tracker.processSample(bpm, HeartReading.android(reading, accuracy, measuredAtSeconds * 1_000_000_000L,
+            seconds * 1_000_000_000L), "workout", "WORKING")
             .also { bpm = it.heartRate }
 
     @Test fun rejectedReadingsDoNotExtendTheLastValidReading() {

@@ -1,6 +1,5 @@
 package dev.kyungmin.watchcoach.wear
 
-import android.hardware.SensorManager
 import dev.kyungmin.watchcoach.core.HeartRateGuard
 
 /**
@@ -70,6 +69,7 @@ internal class WearHeartRateTracker {
     private val heartGuard = HeartRateGuard()
     val setDiag = Diagnostics()
     val sessionDiag = Diagnostics()
+    val log = HeartRateLog()
     private var lastHeartSentNs = 0L
     private var lastHeartSentPhase = ""
 
@@ -81,6 +81,7 @@ internal class WearHeartRateTracker {
 
     fun beginSet(nowNs: Long) {
         setDiag.reset()
+        log.mark(HeartRateLog.Mark.SET_START, nowNs)
         // Oldest first. "-" means no callback, 0 an invalid reading, "!" at least one rejection.
         beforeSet = (6 downTo 1).joinToString(",") { bucket ->
             val samples = restSamples.filter { nowNs - it.timeNs in (bucket - 1) * TEN_SECONDS_NS until bucket * TEN_SECONDS_NS }
@@ -106,6 +107,7 @@ internal class WearHeartRateTracker {
     fun expireIfSilent(nowNs: Long): Boolean {
         val last = lastValidHeartRateNs ?: return false
         if (nowNs - last < HEART_STALE_CLEAR_NS) return false
+        log.mark(HeartRateLog.Mark.READING_EXPIRED, nowNs)
         clearAcceptedReading()
         return true
     }
@@ -124,6 +126,7 @@ internal class WearHeartRateTracker {
 
     fun resetSession() {
         resetReading()
+        log.clear()
         beforeSet = ""
         sessionDiag.reset()
     }
@@ -135,34 +138,35 @@ internal class WearHeartRateTracker {
 
     fun processSample(
         currentBpm: Int,
-        reading: Float?,
-        accuracy: Int,
-        timestampNs: Long,
-        nowNs: Long,
+        reading: HeartReading,
         sessionId: String,
         phaseLabel: String,
     ): Outcome {
+        val timestampNs = reading.measuredNs
+        val nowNs = reading.arrivedNs
         var heartRate = if (expireIfSilent(nowNs)) 0 else currentBpm
-        val raw = reading?.takeIf { it.isFinite() && it in 20f..240f }?.toInt() ?: 0
+        val raw = reading.bpm?.takeIf { it.isFinite() && it in 20f..240f }?.toInt() ?: 0
         val ageMs = (nowNs - timestampNs) / 1_000_000L
         val staleEvent = timestampNs > 0L && (ageMs > HEART_MAX_EVENT_AGE_MS || ageMs < -1_000L)
-        val reliableAccuracy = accuracy in 1..3
-        var accepted = false
+        val reliable = reading.trust == HeartTrust.OK
+        val noContact = reading.trust == HeartTrust.NO_CONTACT
+        val verdict: HeartRateLog.Verdict
         var restartRaw: Int? = null
         when {
             staleEvent -> {
+                verdict = HeartRateLog.Verdict.STALE
                 setDiag.noteStale(raw)
                 sessionDiag.noteStale(raw)
             }
             raw == 0 -> {
-                val noContact = accuracy == SensorManager.SENSOR_STATUS_NO_CONTACT
+                verdict = HeartRateLog.Verdict.NO_VALUE
                 setDiag.noteZero(noContact)
                 sessionDiag.noteZero(noContact)
                 heartRate = 0
                 clearAcceptedReading()
             }
-            !reliableAccuracy -> {
-                val noContact = accuracy == SensorManager.SENSOR_STATUS_NO_CONTACT
+            !reliable -> {
+                verdict = HeartRateLog.Verdict.UNTRUSTED
                 setDiag.noteUnreliable(raw, noContact)
                 sessionDiag.noteUnreliable(raw, noContact)
                 if (noContact || lastValidHeartRateNs == null) {
@@ -174,25 +178,30 @@ internal class WearHeartRateTracker {
                 // The optical sensor sometimes locks onto half the real rate; hold the last good value and, if it persists,
                 // restart the sensor (what pause/resume does).
                 val guarded = heartGuard.offer(timestampNs, raw)
-                when (guarded.verdict) {
+                verdict = when (guarded.verdict) {
                     HeartRateGuard.Verdict.ACCEPTED -> {
                         heartRate = guarded.stableBpm
                         setDiag.noteAccepted(raw)
                         sessionDiag.noteAccepted(raw)
-                        lastHeartRateNs = timestampNs; lastValidHeartRateNs = timestampNs; accepted = true
+                        lastHeartRateNs = timestampNs; lastValidHeartRateNs = timestampNs
+                        HeartRateLog.Verdict.ACCEPTED
                     }
                     HeartRateGuard.Verdict.SUSPECT -> {
                         setDiag.noteSuspect(raw)
                         sessionDiag.noteSuspect(raw)
+                        HeartRateLog.Verdict.SUSPECT
                     }
                     HeartRateGuard.Verdict.RESTART_SENSOR -> {
                         setDiag.noteRestart(raw)
                         sessionDiag.noteRestart(raw)
                         restartRaw = raw
+                        HeartRateLog.Verdict.RESTART
                     }
                 }
             }
         }
+        val accepted = verdict == HeartRateLog.Verdict.ACCEPTED
+        log.add(reading, verdict, heartRate, phaseLabel)
         if (phaseLabel == "RESTING") {
             while (restSamples.isNotEmpty() && (nowNs - restSamples.first().timeNs >= 6 * TEN_SECONDS_NS || restSamples.size >= 300)) {
                 restSamples.removeFirst()
@@ -201,10 +210,10 @@ internal class WearHeartRateTracker {
         }
         // One sample every few seconds is plenty for the phone's summary (it tolerates gaps up to 15 s) and saves the radio.
         val due = timestampNs - lastHeartSentNs >= HEART_SAMPLE_SEND_INTERVAL_NS || phaseLabel != lastHeartSentPhase
-        val phonePayload = if (accepted && heartRate > 0 && reliableAccuracy && ageMs in 0..HEART_MAX_EVENT_AGE_MS && sessionId.isNotBlank() && due) {
+        val phonePayload = if (accepted && heartRate > 0 && ageMs in 0..HEART_MAX_EVENT_AGE_MS && sessionId.isNotBlank() && due) {
             lastHeartSentNs = timestampNs
             lastHeartSentPhase = phaseLabel
-            listOf("1", sessionId, timestampNs, heartRate, ageMs, accuracy, phaseLabel).joinToString("|")
+            listOf("1", sessionId, timestampNs, heartRate, ageMs, reading.status, phaseLabel).joinToString("|")
         } else null
         return Outcome(heartRate = heartRate, restartRaw = restartRaw, phonePayload = phonePayload)
     }

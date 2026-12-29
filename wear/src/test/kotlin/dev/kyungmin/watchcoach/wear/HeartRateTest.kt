@@ -114,6 +114,49 @@ class HeartRateTest {
         assertTrue(runtime.contains("acc=1 raw=62..114 un=1 nc=0 z=0 st=1 sus=0 rst=0"))
         assertFalse(runtime.contains("external_rotation"))
     }
+    @Test fun eachCaptureCarriesItsHeartEventsBesideTheManifestAndTheLastRestFollows() {
+        val app = RuntimeEnvironment.getApplication()
+        val s = service(); start(s)
+        fun advance() = org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(1))
+        fun sample(i: Int) = org.robolectric.util.ReflectionHelpers.callInstanceMethod<Any>(s, "captureSensorSample",
+            org.robolectric.util.ReflectionHelpers.ClassParameter.from(dev.kyungmin.watchcoach.core.SensorSample::class.java,
+                dev.kyungmin.watchcoach.core.SensorSample(1_000_000_000L + i * 20_000_000L, 0f, 0f, 9.8f, 0f, 0f, 0f, 3)))
+        fun complete() = org.robolectric.util.ReflectionHelpers.callInstanceMethod<Any>(s, "completeSet",
+            org.robolectric.util.ReflectionHelpers.ClassParameter.from(Boolean::class.javaPrimitiveType, true))
+        val log = (get(s, "heartRateTracker") as WearHeartRateTracker).log
+        advance(); sendHeartEvent(s, 118f); advance(); sendHeartEvent(s, 70f, SensorManager.SENSOR_STATUS_UNRELIABLE)
+        repeat(5) { sample(it) }
+        complete()
+
+        val heart = app.filesDir.listFiles()!!.single { it.name.endsWith(".heart") }
+        val text = java.util.zip.GZIPInputStream(heart.inputStream()).use { String(it.readBytes()) }
+        assertTrue(text, text.contains("app=${BuildConfig.VERSION_NAME}("))
+        assertTrue(text, text.contains("SET_START") && text.contains("SET_END"))
+        assertTrue(text, text.contains("ACCEPTED,118,OK,2,118") && text.contains("UNTRUSTED,70,UNRELIABLE,0,118"))
+        val id = heart.name.removeSuffix(".heart")
+        // An older phone keeps the manifest in backed-up settings, so no heart event may be in it.
+        val manifest = java.io.File(app.filesDir, "$id.manifest").readText()
+        assertFalse(manifest.contains("heart", ignoreCase = true) || manifest.contains("UNTRUSTED"))
+        assertArrayEquals(heart.readBytes(), WearCaptureStorage.loadPendingCapture(app.filesDir, id).heartLog)
+
+        // What follows waits in memory for the next capture or the end of the workout.
+        assertTrue(log.isEmpty); assertEquals(id, log.lastCaptureId)
+        s.onStartCommand(command("REST", revision = 2), 0, 2)
+        advance(); sendHeartEvent(s, 105f)
+        assertTrue(log.text("").contains("REST_START")); assertTrue(log.hasReadings)
+        assertEquals(1, app.filesDir.listFiles()!!.count { it.name.endsWith(".heart") })
+
+        (get(s, "captureTransfer") as WearCaptureTransferCoordinator).acknowledgeCapture(id)
+        assertFalse(heart.exists())
+        val sent = mutableListOf<String>()
+        set(s, "outboundExecutor", object : ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, LinkedBlockingQueue<Runnable>()) {
+            override fun execute(command: Runnable) { sent += (command as WearOutboundDispatcher.OutboundTask).path }
+        })
+        s.onStartCommand(command("COMPLETE", revision = 3), 0, 3)
+        assertEquals(1, sent.count { it == dev.kyungmin.watchcoach.core.WearSync.PATH_HEART_LOG_TAIL })
+        assertTrue(log.isEmpty); assertEquals("", log.lastCaptureId)
+    }
+
     @Test fun lowSetRecordsPrecedingRawRangesAndAcceptedValuesEvenWithGoodAccuracy() {
         val app = RuntimeEnvironment.getApplication()
         LocalExitDiagnostics.install(app)

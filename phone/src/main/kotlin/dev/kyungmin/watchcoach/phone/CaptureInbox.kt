@@ -212,6 +212,12 @@ class CaptureInbox(
                     val folder = "${time.toLocalDate()}/${"%02d%02d%02d".format(time.hour, time.minute, time.second)}_${exercise}_set${manifest.payload[WirePayloadKeys.SET_INDEX].orEmpty()}_${id.takeLast(8)}"
                     val bytes = readCaptureBytes(captureFile(id))
                     zip.putNextEntry(java.util.zip.ZipEntry("$folder/capture.kcs")); zip.write(bytes); zip.closeEntry()
+                    heartLogFiles(id).filter(File::isFile).forEach { file ->
+                        runCatching { GZIPInputStream(file.inputStream()).use { it.readBytes() } }.onSuccess { text ->
+                            zip.putNextEntry(java.util.zip.ZipEntry("$folder/${if (file.name.endsWith(TAIL_SUFFIX)) "heart-after" else "heart"}.csv"))
+                            zip.write(text); zip.closeEntry()
+                        }
+                    }
                     val attempt = manifest.payload[WirePayloadKeys.ATTEMPT_ID].orEmpty()
                     val saved = sessions[manifest.sessionId]?.snapshot?.plannedSets?.firstOrNull {
                         it.setId == manifest.setId && (attempt.isEmpty() || it.attemptId.isEmpty() || it.attemptId == attempt)
@@ -297,6 +303,7 @@ class CaptureInbox(
             if (manifest.sessionId !in sessionIds) return@forEach
             if (id in protectedIds || isCalibrationManifest(manifest)) keptProtected += id else deletable += id
         }
+        deleteHeartLogs(keptProtected) // Kept for their motion only.
         if (deletable.isEmpty()) return@synchronized CapturePurgeResult(emptySet(), keptProtected)
         val dir = File(context.filesDir, "captures")
         deletable.forEach { id ->
@@ -306,6 +313,7 @@ class CaptureInbox(
                 add(File(dir, "$id.kcs.gz"))
                 add(File(dir, "$id.kcs.incoming"))
                 add(File(dir, "$id.kcs.gz.incoming"))
+                addAll(heartLogFiles(id))
             }.distinctBy { it.path }
             files.forEach(File::delete)
             check(files.none(File::exists)) { "raw capture file could not be removed id=$id" }
@@ -341,7 +349,9 @@ class CaptureInbox(
             val originalManifest: WireEnvelope,
         )
         val prepared = mutableListOf<PreparedSwap>()
-        ((precomputedIds ?: idsOf(sessionIds)) - evidence).forEach { id ->
+        val ids = precomputedIds ?: idsOf(sessionIds)
+        deleteHeartLogs(ids) // Also of evidence: only its capture bytes are pinned.
+        (ids - evidence).forEach { id ->
             val current = runCatching { captureFile(id) }.getOrNull() ?: return@forEach
             val spare = File(current.parentFile, if (current.name.endsWith(".gz")) "$id.kcs" else "$id.kcs.gz")
             if (!prefs.getBoolean(heartRateRemovedKey(id), false)) {
@@ -389,7 +399,26 @@ class CaptureInbox(
 
     private fun captureDiskBytes(id: String): Long {
         val dir = File(context.filesDir, "captures")
-        return listOf(File(dir, "$id.kcs"), File(dir, "$id.kcs.gz")).sumOf { if (it.isFile) it.length() else 0L }
+        return (listOf(File(dir, "$id.kcs"), File(dir, "$id.kcs.gz")) + heartLogFiles(id)).sumOf { if (it.isFile) it.length() else 0L }
+    }
+
+    /** Beside the capture, so the folder's backup exclusion covers them: the log up to the set's end, and the rest after a last set. */
+    private fun heartLogFiles(id: String): List<File> = File(context.filesDir, "captures").let { listOf(File(it, "$id.heart.gz"), File(it, "$id$TAIL_SUFFIX")) }
+
+    private fun deleteHeartLogs(ids: Set<String>) = ids.flatMap(::heartLogFiles).forEach { file ->
+        check(file.delete() || !file.exists()) { "heart log could not be removed" }
+    }
+
+    /** Keeps the watch's gzipped heart events for a stored capture whose heart rate was not removed. */
+    internal fun storeHeartLog(captureId: String, bytes: ByteArray, afterLastSet: Boolean): Boolean = synchronized(lock) {
+        if (!prefs.contains(pathKey(captureId)) || prefs.getBoolean(heartRateRemovedKey(captureId), false)) return@synchronized false
+        if (bytes.isEmpty() || bytes.size > dev.kyungmin.watchcoach.core.WearSync.MAX_HEART_LOG_BYTES) return@synchronized false
+        atomicWrite(heartLogFiles(captureId)[if (afterLastSet) 1 else 0], bytes)
+        true
+    }
+
+    internal fun sessionOf(captureId: String): String? = synchronized(lock) {
+        prefs.getString(manifestKey(captureId), null)?.let { runCatching { WireCodec.decode(it).sessionId }.getOrNull() }
     }
 
     private fun withoutHeartRate(capture: ValidatedCapture): ByteArray = ByteArrayOutputStream().also { output ->
@@ -427,7 +456,7 @@ class CaptureInbox(
         val ids = prefs.all.keys.filter { it.startsWith("capture:") && it.endsWith(":path") }
             .map { it.removePrefix("capture:").removeSuffix(":path") }
         val files = File(context.filesDir, "captures").listFiles().orEmpty().filter { it.isFile }
-        val referenced = ids.mapNotNull { runCatching { captureFile(it).name }.getOrNull() }.toSet()
+        val referenced = ids.flatMap { id -> listOfNotNull(runCatching { captureFile(id).name }.getOrNull()) + heartLogFiles(id).map { it.name } }.toSet()
         val snapshots = context.getSharedPreferences("finished-workouts", Context.MODE_PRIVATE).all.values
             .sumOf { it.toString().toByteArray(Charsets.UTF_8).size.toLong() }
         val report = JSONObject().put("generatedAtMs", System.currentTimeMillis()).put("captures", ids.size)
@@ -451,6 +480,7 @@ class CaptureInbox(
 
     companion object {
         private val lock = Any()
+        private const val TAIL_SUFFIX = ".heart-after.gz"
         fun pathKey(id: String) = "capture:$id:path"
         fun manifestKey(id: String) = "capture:$id:manifest"
         fun originalManifestKey(id: String) = "capture:$id:originalManifest"

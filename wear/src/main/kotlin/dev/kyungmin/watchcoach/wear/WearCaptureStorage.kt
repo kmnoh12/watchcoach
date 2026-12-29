@@ -45,6 +45,8 @@ internal data class SavedCapture(
     val fileName: String,
     val bytes: ByteArray,
     val manifest: String,
+    /** Gzipped [HeartRateLog]; kept out of the manifest, which an older phone would back up. */
+    val heartLog: ByteArray? = null,
 )
 
 internal data class CaptureManifestInput(
@@ -110,6 +112,8 @@ internal object WearCaptureStorage {
         val identity = UUID.nameUUIDFromBytes(identityKey.toByteArray(Charsets.UTF_8))
         return File(filesDir, ".capture-$safeSession-$identity-$chunkIndex.kcs.part")
     }
+
+    fun heartLogFile(filesDir: File, captureId: String): File = File(filesDir, "$captureId.heart")
 
     fun nextChunkIndex(chunkFiles: List<File>): Int =
         (chunkFiles.mapNotNull { it.name.removeSuffix(".kcs.part").substringAfterLast('-').toIntOrNull() }.maxOrNull() ?: -1) + 1
@@ -220,6 +224,7 @@ internal object WearCaptureStorage {
         filesDir: File,
         allRecords: List<SensorCaptureRecord>,
         input: CaptureManifestInput,
+        heartLog: ByteArray? = null,
     ): Pair<SavedCapture, Int> {
         require(isValidCaptureId(input.captureId))
         val fileName = "${input.captureId}.kcs"
@@ -300,8 +305,11 @@ internal object WearCaptureStorage {
                 WirePayloadKeys.TRACKING_PROFILE_SNAPSHOT to TrackingProfileSnapshot.encode(input.trackingProfile),
             ))
         }.let(WireCodec::encode)
+        // Evidence only: failing to keep it must not cost the set.
+        if (heartLog != null) runCatching { atomicWrite(heartLogFile(filesDir, input.captureId), heartLog) }
+            .onFailure { Log.w(TAG, "heart log not saved id=${input.captureId}", it) }
         atomicWrite(File(filesDir, "${input.captureId}.manifest"), manifest.toByteArray(Charsets.UTF_8))
-        return SavedCapture(input.captureId, fileName, bytes, manifest) to document.sampleCount
+        return SavedCapture(input.captureId, fileName, bytes, manifest, heartLog) to document.sampleCount
     }
 
     fun writeStorageReport(
@@ -311,8 +319,8 @@ internal object WearCaptureStorage {
         chunkFiles: List<File>,
         captureRecoveryError: String?,
     ) {
-        val files = filesDir.listFiles().orEmpty().filter { it.isFile && (it.name.endsWith(".kcs") || it.name.endsWith(".manifest") || it.name.endsWith(".kcs.part")) }
-        val referenced = chunkFiles.map { it.name }.toSet() + (pending + cleanup).flatMap { listOf("$it.kcs", "$it.manifest") }
+        val files = filesDir.listFiles().orEmpty().filter { it.isFile && (it.name.endsWith(".kcs") || it.name.endsWith(".manifest") || it.name.endsWith(".heart") || it.name.endsWith(".kcs.part")) }
+        val referenced = chunkFiles.map { it.name }.toSet() + (pending + cleanup).flatMap { listOf("$it.kcs", "$it.manifest", "$it.heart") }
         val incomplete = filesDir.listFiles().orEmpty().filter { it.name.startsWith("capture-incomplete-") && it.name.endsWith(".json") }
         val report = JSONObject().put("generatedAtMs", System.currentTimeMillis()).put("queuedCaptures", pending.size)
             .put("incompleteCaptures", incomplete.size).put("captureRecoveryRequired", captureRecoveryError != null)
@@ -328,6 +336,7 @@ internal object WearCaptureStorage {
         val manifestFile = File(filesDir, "$captureId.manifest")
         if (!captureFile.isFile || !manifestFile.isFile)
             throw FileNotFoundException("Pending capture has missing files; delivery is not acknowledged")
-        return SavedCapture(captureId, captureFile.name, captureFile.readBytes(), manifestFile.readText())
+        return SavedCapture(captureId, captureFile.name, captureFile.readBytes(), manifestFile.readText(),
+            runCatching { heartLogFile(filesDir, captureId).takeIf(File::isFile)?.readBytes() }.getOrNull())
     }
 }

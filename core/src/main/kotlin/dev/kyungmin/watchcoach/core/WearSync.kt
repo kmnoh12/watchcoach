@@ -35,6 +35,11 @@ object WearSync {
     const val PATH_SAMPLE = "/watchcoach/sample"
     const val PATH_PAIR = "/watchcoach/pair"
     const val PATH_HEART_RATE_SAMPLE = "/watchcoach/heart-rate-sample"
+    /** Heart events after a workout's last capture: version, capture id, gzip in Base64. An older phone ignores it. */
+    const val PATH_HEART_LOG_TAIL = "/watchcoach/heart-log-tail"
+    /** Entry beside a capture asset: gzipped heart events since the previous capture. */
+    const val KEY_HEART_LOG = "heartLog"
+    const val MAX_HEART_LOG_BYTES = 32 * 1024
     const val PATH_HEARTBEAT = "/watchcoach/heartbeat"
     const val PATH_WATCH_UI_READY = "/watchcoach/watch-ui-ready"
     const val PATH_COMPLETE = "/watchcoach/complete"

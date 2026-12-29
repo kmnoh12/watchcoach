@@ -328,6 +328,23 @@ class DeletedWorkoutDataTest {
         assertTrue(captureFiles().isEmpty())
     }
 
+    @Test fun heartEventLogsLeaveWithTheWorkoutWhetherOrNotItsMotionStays() {
+        val log = byteArrayOf(1, 2, 3)
+        for ((session, raw) in listOf("motion" to false, "all" to true, "kept" to false)) {
+            workout(session); capture("cap-$session", session)
+            assertTrue(DeletedWorkoutData(app).receiveHeartLog(inbox, "cap-$session", log))
+            assertTrue(DeletedWorkoutData(app).receiveHeartLog(inbox, "cap-$session", log, afterLastSet = true))
+            if (session != "kept") assertTrue(finished.delete(session, withData = true, deleteRaw = raw))
+        }
+        assertEquals(2, DeletedWorkoutData(app).removePending())
+        assertEquals(setOf("cap-kept.heart.gz", "cap-kept.heart-after.gz"), captureFiles().filter { "heart" in it }.toSet())
+        assertTrue(captureFiles().any { it.startsWith("cap-motion.kcs") }); assertFalse(captureFiles().any { it.startsWith("cap-all") })
+        // A late or repeated delivery does not bring it back.
+        assertFalse(DeletedWorkoutData(app).receiveHeartLog(inbox, "cap-motion", log))
+        assertFalse(DeletedWorkoutData(app).receiveHeartLog(inbox, "cap-all", log, afterLastSet = true))
+        assertEquals(2, captureFiles().count { "heart" in it })
+    }
+
     @Test fun lateCaptureForRawDeletedWorkoutIsDiscardedAndAcknowledged() {
         workout("gone")
         assertTrue(finished.delete("gone", withData = true, deleteRaw = true))

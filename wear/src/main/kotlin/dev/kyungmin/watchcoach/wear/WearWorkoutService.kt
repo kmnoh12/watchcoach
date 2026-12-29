@@ -1644,6 +1644,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         val sensor = heartRateSensor ?: return
         runCatching { sensorManager.unregisterListener(this, sensor) }
         registeredHeartPeriod = null
+        markHeart(HeartRateLog.Mark.SENSOR_OFF)
         heartRate = 0; heartRateTracker.resetReading()
         broadcastState(force = true)
     }
@@ -1889,6 +1890,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         }
         running = false
         cancelRepCues()
+        if (!wasResting) markHeart(HeartRateLog.Mark.REST_START)
         resting = true
         paused = false
         pausedRestRemainingMs = 0L
@@ -1984,6 +1986,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         stopRestTicker()
         cancelMeasurementPreparation()
         clearMotionDelivery()
+        markHeart(HeartRateLog.Mark.PAUSE)
         unregisterAllSensors()
         heartRate = 0; heartRateTracker.resetReading()
         sendLiveState("PAUSED", false, force = true, restTelemetry = wasResting)
@@ -2058,6 +2061,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         val savedCapture = saveCapture()
         check(captureSampleCount == 0 || savedCapture != null) { "Session end deferred; original capture retained" }
         savedCapture?.let(captureTransfer::sendCaptureToPhone)
+        sendHeartTail()
         calibrationCameraState.finish(sessionId, reps)
         sendLiveState(phase, false, force = true, restTelemetry = wasResting)
         sendToPhone(
@@ -2087,7 +2091,27 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         Log.i(TAG, "heart-rate sensor restart: implausibly low readings persisted")
         runCatching { sensorManager.unregisterListener(this, sensor) }
         registeredHeartPeriod = null
+        markHeart(HeartRateLog.Mark.SENSOR_RESTART)
         registerHeartSensor()
+    }
+
+    private fun markHeart(mark: HeartRateLog.Mark) = heartRateTracker.log.mark(mark, android.os.SystemClock.elapsedRealtimeNanos())
+
+    private fun encodeHeartLog(): ByteArray? = heartRateTracker.log
+        .takeIf { !it.isEmpty && dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId) == dev.kyungmin.watchcoach.core.CapturePurpose.WORKOUT }
+        ?.let { log ->
+            runCatching {
+                log.encode("app=${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE}) sdk=${android.os.Build.VERSION.SDK_INT} " +
+                    "sensor=${heartRateSensor?.let { "${it.name} v${it.version}" } ?: "none"}")
+            }.onFailure { Log.w(TAG, "heart log not encoded", it) }.getOrNull()
+        }
+
+    /** The rest after the last set has no later capture to travel with, so it goes out once when the workout ends. */
+    private fun sendHeartTail() {
+        val log = heartRateTracker.log
+        if (log.lastCaptureId.isBlank() || !log.hasReadings) return
+        val bytes = encodeHeartLog()?.takeIf { it.size <= WearSync.MAX_HEART_LOG_BYTES } ?: return
+        sendToPhone(WearSync.PATH_HEART_LOG_TAIL, listOf("1", log.lastCaptureId, java.util.Base64.getEncoder().encodeToString(bytes)).joinToString("|"))
     }
 
     private fun registerHeartSensor() {
@@ -2097,11 +2121,13 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         if (!hasBodySensorPermission() || registeredHeartPeriod != null) return
         if (registerSensor(sensor, SensorManager.SENSOR_DELAY_NORMAL)) {
             registeredHeartPeriod = ACTIVE_HEART_PERIOD_US
+            markHeart(HeartRateLog.Mark.SENSOR_ON)
         }
     }
 
     private fun unregisterAllSensors() {
         cardio.pause()
+        if (registeredHeartPeriod != null) markHeart(HeartRateLog.Mark.SENSOR_OFF)
         registeredHeartPeriod = null
         sensorManager.unregisterListener(this)
     }
@@ -2339,10 +2365,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 val phaseLabel = if (paused) "PAUSED" else if (resting) "RESTING" else "WORKING"
                 val outcome = heartRateTracker.processSample(
                     currentBpm = heartRate,
-                    reading = values.firstOrNull(),
-                    accuracy = accuracy,
-                    timestampNs = timestampNs,
-                    nowNs = android.os.SystemClock.elapsedRealtimeNanos(),
+                    reading = HeartReading.android(values.firstOrNull(), accuracy, timestampNs, android.os.SystemClock.elapsedRealtimeNanos()),
                     sessionId = sessionId,
                     phaseLabel = phaseLabel,
                 )
@@ -2423,6 +2446,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         val rotationDiagnostics = forearmRotationDetector?.diagnostics()
         val wasCalibration = calibrationStage != null || sessionId.startsWith("calibration-")
         expireSilentHeart()
+        markHeart(HeartRateLog.Mark.SET_END)
         if (!wasCalibration) {
             heartRateTracker.lowSetDetail(setIndex)?.let {
                 LocalExitDiagnostics.runtimeNote("heart-rate-low", it, sessionId, "SET_COMPLETE", lastCaptureTimestampNs)
@@ -2710,6 +2734,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                     activeInterrupted = patterns.activeInterrupted,
                     trackingProfile = trackingProfile,
                 ),
+                heartLog = encodeHeartLog(),
             )
             captureTransfer.rememberPendingCapture(captureId)
             captureTransfer.writeStorageReport()
@@ -2721,6 +2746,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 throw java.io.IOException("Finalized capture checkpoint failed")
             }
             finalizedChunks.forEach(File::delete)
+            heartRateTracker.log.savedWith(captureId)
             sendToPhone(WearSync.PATH_CAPTURE_MANIFEST_V3, saved.manifest)
             saved
         }.onFailure {
