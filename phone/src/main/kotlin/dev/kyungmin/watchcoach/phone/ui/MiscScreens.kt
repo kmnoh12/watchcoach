@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -63,14 +64,15 @@ internal fun WideButton(text: String, background: Color, content: Color, height:
     Box(
         Modifier
             .fillMaxWidth()
-            .height(height.dp)
+            .heightIn(min = height.dp)
             .alpha(if (enabled) 1f else 0.6f)
             .clip(KShape.Control)
             .background(background)
-            .then(if (enabled) Modifier.pressable(onClick) else Modifier),
+            .then(if (enabled) Modifier.pressable(onClick) else Modifier)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = content, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+        Text(text, color = content, fontSize = 18.sp, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 

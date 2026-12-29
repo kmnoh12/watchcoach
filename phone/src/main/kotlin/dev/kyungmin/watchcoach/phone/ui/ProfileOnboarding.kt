@@ -71,13 +71,14 @@ internal fun ProfileOnboarding(profile: WorkoutProfile, onSkip: () -> Unit, save
                     .background(if (index <= step) KColors.AccentFill else KColors.Hairline))
             }
             Spacer(Modifier.weight(1f))
-            Text(stringResource(R.string.action_skip), color = KColors.Muted, fontSize = 14.sp,
-                modifier = Modifier.pressable(onClick = onSkip).padding(vertical = 10.dp))
+            FitText(stringResource(R.string.action_skip), KColors.Muted, 14.sp,
+                modifier = Modifier.pressable(onClick = onSkip).padding(vertical = 10.dp), maxLines = 1)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Text(stringResource(when (step) { 0 -> R.string.onboarding_experience_title; 1 -> R.string.onboarding_body_title
                 else -> R.string.onboarding_composition_title }),
                 color = KColors.White, fontSize = 30.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold,
+                style = hyphenatedStyle(),
                 modifier = Modifier.padding(top = 24.dp, bottom = 24.dp))
             when (step) {
                 0 -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
