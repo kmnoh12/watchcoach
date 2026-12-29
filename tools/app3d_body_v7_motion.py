@@ -3197,6 +3197,20 @@ def hanging_windshield_wiper(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def decline_dumbbell_pad_level(rig, c, acts, P, S, info):
+    """lower the decline dumbbell back pad assembly 25 mm to match decline barbell so the back rests on the pad instead of sinking 22-26 mm"""
+    drop = np.array([0.0, 0.0, -.025])
+    pad_names = ("back_pad", "back_pad_rail", "back_pad_mount", "back_pad_mount.001")
+    # Include the unnamed backing plate (rec 2) tucked directly under back_pad.
+    recs = sorted({*c.pick(*pad_names), *c.pick(lo=(-.14, -.45, .08), hi=(.14, .59, .51))} - set(c.pick("support", "support.001", "base")))
+    c.rigid(recs, c.objects(*pad_names), np.eye(3), drop)
+    for si in c.pick("support"):
+        a, b = c.ends(si)
+        if max(a[2], b[2]) > .20:
+            c.aim(si, (b if b[2] > a[2] else a) + drop)
+    return P, S, info
+
+
 MOTIONS = {
     "hanging_windshield_wiper": hanging_windshield_wiper,
     "cable_er_single": single_arm_cable_external_rotation,
@@ -3206,7 +3220,7 @@ MOTIONS = {
     "pullup_dip_tower": dip_motion(weighted=False),
     "cuban_press": cuban_press,
     "decline_barbell_bench_press": decline_bench_rollers,
-    "decline_dumbbell_bench_press": decline_bench_rollers,
+    "decline_dumbbell_bench_press": both(decline_dumbbell_pad_level, decline_bench_rollers),
     "cable_overhead_extension": cable_overhead_extension,
     "shrug_machine": shrug_machine,
     "sissy_squat": sissy_squat,
