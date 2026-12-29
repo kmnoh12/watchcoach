@@ -3441,7 +3441,60 @@ def machine_dip_upright(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def conventional_deadlift_setup(rig, c, acts, P, S, info):
+    """Wedge the hips slightly lower, extend the upper thoracic spine, and lift the drooping head at the start of conventional deadlift (fading smoothly to 0 at lockout) while keeping feet planted and hands locked on the bar."""
+    F = len(S)
+    t = np.asarray(acts, float)
+    # Smoothly fade the setup adjustment from 1.0 at bottom (f=0) to 0.0 at lockout (f=64).
+    w = (1.0 - t) ** 1.6
+    wr_keep = {s: joint(rig, S, "hand_" + s).copy() for s in "lr"}
+    hand_bones = {s: [j for j in rig.hand if rig.names[j].endswith("_" + s)] for s in "lr"}
+    H_keep = {s: S[:, hand_bones[s]].copy() for s in "lr"}
+    ft_keep = {s: joint(rig, S, "foot_" + s).copy() for s in "lr"}
+    ft_bones = {s: (S[:, rig.ni["foot_" + s]].copy(), S[:, rig.ni["ball_" + s]].copy()) for s in "lr"}
+
+    # Pivot pelvis..head around the shoulder midpoint by -10 deg (-X) at bottom so hips wedge down ~65 mm and back rises from 64 deg to ~54 deg while shoulders stay directly above the bar.
+    sh_mid = (joint(rig, S, "upperarm_l") + joint(rig, S, "upperarm_r")) / 2
+    R_wedge = rodrigues(np.outer(np.radians(-10.0) * w, [1.0, 0.0, 0.0]))
+    D_wedge = about(R_wedge, sh_mid)
+    body_bones = [
+        "pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head",
+        "clavicle_l", "clavicle_r", "upperarm_l", "upperarm_r", "thigh_l", "thigh_r",
+    ]
+    for nm in body_bones:
+        j = rig.ni[nm]
+        S[:, j] = D_wedge @ S[:, j]
+
+    # Open the chest (thoracic extension) and bring the drooping head to neutral in line with the spine.
+    def rot_chain(bones, piv_name, deg):
+        piv = joint(rig, S, piv_name)
+        R = rodrigues(np.outer(np.radians(deg) * w, [1.0, 0.0, 0.0]))
+        D = about(R, piv)
+        for nm in bones:
+            j = rig.ni[nm]
+            S[:, j] = D @ S[:, j]
+
+    rot_chain(["spine_03", "neck_01", "head", "clavicle_l", "clavicle_r", "upperarm_l", "upperarm_r"], "spine_02", -5.5)
+    rot_chain(["neck_01", "head"], "spine_03", -6.0)
+    rot_chain(["head"], "neck_01", -14.0)
+
+    # Re-plant both legs cleanly onto the original floor-fixed feet and keep hands locked on the barbell with straight arms.
+    for s in "lr":
+        leg_to(rig, S, s, ft_keep[s])
+        S[:, rig.ni["foot_" + s]] = ft_bones[s][0]
+        S[:, rig.ni["ball_" + s]] = ft_bones[s][1]
+        for i, j in enumerate(hand_bones[s]):
+            S[:, j] = H_keep[s][:, i]
+        sh = joint(rig, S, "upperarm_" + s)
+        wr = wr_keep[s]
+        # Keep arms straight/slightly soft behind the bar line.
+        info[s]["elbow"] = (sh + wr) / 2 + np.array([.02 if s == "l" else -.02, .025, 0.0])
+        place_arm(rig, S, info, s, shoulder=sh, wrist=wr)
+    return P, S, info
+
+
 MOTIONS = {
+    "conventional_deadlift": conventional_deadlift_setup,
     "dip_machine": machine_dip_upright,
     "incline_curl": incline_curl,
     "hanging_windshield_wiper": hanging_windshield_wiper,
