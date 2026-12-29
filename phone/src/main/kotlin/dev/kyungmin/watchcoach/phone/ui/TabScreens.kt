@@ -199,40 +199,68 @@ fun RecordsScreen(
     }
     androidx.activity.compose.BackHandler(selecting) { selecting = false; selected = emptySet() }
     val header: @Composable () -> Unit = {
-        Row(Modifier.fillMaxWidth().height(76.dp).padding(top = 14.dp).testTag("records-header"),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (selecting) {
-                val allChosen = monthRecords.isNotEmpty() && selected.containsAll(monthRecords)
-                Column(Modifier.width(40.dp).testTag("select-all")
-                    .semantics { this.selected = allChosen }
-                    .tapClickable { selected = if (allChosen) emptySet() else monthRecords.toSet() },
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    RecordSelectionCircle(allChosen)
-                    Text(stringResource(R.string.filter_all), color = KColors.Soft, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+        if (selecting) {
+            val allChosen = monthRecords.isNotEmpty() && selected.containsAll(monthRecords)
+            val selectionCount = selected.size.toString()
+            val selectionLabel = stringResource(R.string.records_selected, selectionCount)
+            val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+            var countShrink by remember(selectionLabel, fontScale) { mutableStateOf(1f) }
+            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+            androidx.compose.foundation.layout.FlowRow(
+                Modifier.fillMaxWidth().heightIn(min = 76.dp).padding(top = 14.dp, bottom = 6.dp).testTag("records-header"),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+            ) {
+                Row(
+                    Modifier.align(Alignment.CenterVertically).padding(end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Column(Modifier.heightIn(min = 40.dp).testTag("select-all")
+                        .semantics { this.selected = allChosen }
+                        .tapClickable { selected = if (allChosen) emptySet() else monthRecords.toSet() },
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        RecordSelectionCircle(allChosen)
+                        FitText(stringResource(R.string.filter_all), KColors.Soft, 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    }
+                    Text(androidx.compose.ui.text.buildAnnotatedString {
+                        append(selectionLabel)
+                        val at = selectionLabel.indexOf(selectionCount)
+                        if (at >= 0) addStyle(androidx.compose.ui.text.SpanStyle(color = KColors.Accent, fontWeight = FontWeight.Medium), at, at + selectionCount.length)
+                    }, color = KColors.White, fontSize = 21.sp * countShrink, fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.4).sp, maxLines = 1, softWrap = false,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = RecordNumerals,
+                        onTextLayout = { layout ->
+                            val floor = 1f / fontScale
+                            if (fontScale > 1.15f && countShrink > floor && (layout.hasVisualOverflow || layout.didOverflowWidth)) {
+                                countShrink = maxOf(floor, countShrink - 0.05f)
+                            }
+                        })
                 }
-                val selectionCount = selected.size.toString()
-                val selectionLabel = stringResource(R.string.records_selected, selectionCount)
-                Text(androidx.compose.ui.text.buildAnnotatedString {
-                    append(selectionLabel)
-                    val at = selectionLabel.indexOf(selectionCount)
-                    if (at >= 0) addStyle(androidx.compose.ui.text.SpanStyle(color = KColors.Accent, fontWeight = FontWeight.Medium), at, at + selectionCount.length)
-                }, color = KColors.White, fontSize = 21.sp, fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.4).sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = RecordNumerals, modifier = Modifier.weight(1f))
-                Box(Modifier.height(40.dp).tapClickable { selecting = false; selected = emptySet() }
-                    .padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.action_cancel), color = KColors.Soft, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Row(
+                    Modifier.align(Alignment.CenterVertically),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(Modifier.heightIn(min = 40.dp).tapClickable { selecting = false; selected = emptySet() }
+                        .padding(horizontal = 4.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+                        FitText(stringResource(R.string.action_cancel), KColors.Soft, 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    }
+                    val canDelete = selected.isNotEmpty()
+                    Row(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(10.dp))
+                        .background(KColors.DangerFill.copy(alpha = if (canDelete) 1f else 0.3f))
+                        .tapClickable(enabled = canDelete) { actions.deleteRecords(selected.toList(), false) }
+                        .padding(horizontal = 11.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        val ink = if (!KTheme.palette.isDark && !canDelete) KColors.Bone else KColors.OnDangerDark.copy(alpha = if (canDelete) 1f else 0.5f)
+                        KIcon(KIcon.Trash, ink, size = 18.dp)
+                        FitText(stringResource(R.string.action_delete), ink, 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    }
                 }
-                val canDelete = selected.isNotEmpty()
-                Row(Modifier.height(40.dp).clip(RoundedCornerShape(10.dp))
-                    .background(KColors.DangerFill.copy(alpha = if (canDelete) 1f else 0.3f))
-                    .tapClickable(enabled = canDelete) { actions.deleteRecords(selected.toList(), false) }
-                    .padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    val ink = if (!KTheme.palette.isDark && !canDelete) KColors.Bone else KColors.OnDangerDark.copy(alpha = if (canDelete) 1f else 0.5f)
-                    KIcon(KIcon.Trash, ink, size = 18.dp)
-                    Text(stringResource(R.string.action_delete), color = ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                }
-            } else {
+            }
+        } else {
+            Row(Modifier.fillMaxWidth().heightIn(min = 76.dp).padding(top = 14.dp).testTag("records-header"),
+                verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.records_title), color = KColors.White, fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp)
             }
         }
