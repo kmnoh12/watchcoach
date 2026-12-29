@@ -127,7 +127,7 @@ fun LivePanel(
             Text(stringResource(R.string.workout_manual_log), color = KColors.OnViewerSoft, fontSize = 11.sp, lineHeight = 14.sp)
             Text(countLabel(R.plurals.count_reps, manualReps), color = KColors.OnViewer, fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold)
         } else if (counting && showCount) Text("● " + stringResource(R.string.workout_auto_counting), color = KColors.OnViewerSoft, fontSize = 11.sp, lineHeight = 14.sp)
-        if (!counting || showCount) Row(verticalAlignment = Alignment.Bottom) {
+        if (title.text.isNotEmpty() && (!counting || showCount)) Row(verticalAlignment = Alignment.Bottom) {
             val veryLarge = veryLargeText()
             Text(
                 // At the largest fonts the status wraps only after a "·", never inside "세트 3".

@@ -110,7 +110,6 @@ import dev.kyungmin.watchcoach.core.SetIdentity
 import dev.kyungmin.watchcoach.core.SetRepSource
 import dev.kyungmin.watchcoach.core.ExerciseTrackingProfiles
 import dev.kyungmin.watchcoach.core.TrackingMode
-import com.google.android.gms.wearable.Wearable
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.math.max
@@ -230,11 +229,15 @@ class MainActivity : ComponentActivity() {
             override fun refreshActiveSession() = this@MainActivity.refreshActiveSession()
             override fun persistActiveWorkout(workout: ActiveWorkout) { this@MainActivity.persistActiveWorkout(workout) }
             override fun persistLastWorkoutResult(result: WorkoutResultUi) = this@MainActivity.persistLastWorkoutResult(result)
-            override fun resyncActiveWorkoutToWatch(workout: ActiveWorkout) = this@MainActivity.resyncActiveWorkoutToWatch(workout)
+            override fun resyncActiveWorkoutToWatch() = this@MainActivity.resyncActiveWorkoutToWatch()
             override fun onWatchUiReady() { watchUiReady = true }
             override fun workoutSnapshot(workout: ActiveWorkout): WorkoutSnapshot = this@MainActivity.workoutSnapshot(workout)
             override fun nextWorkoutTarget(workout: ActiveWorkout): PlannedSetSnapshot? = this@MainActivity.nextWorkoutTarget(workout)
-            override fun onPreparationConnectionChanged(status: String) { preparationConnection = status }
+            override fun onWatchConnectionChanged(connected: Boolean?) {
+                val prefs = getSharedPreferences("wear-sync", MODE_PRIVATE)
+                val hasUsedWatchApp = prefs.contains("pairedAt") || prefs.contains("watchUiReadyAt")
+                homeWatch = connected?.takeIf { it || hasUsedWatchApp }
+            }
             override fun updateCalibrationButton(override: CalibrationButtonUi) { calibrationButtonOverride.value = override }
             override fun cancelCalibrationSaveTimeout() = this@MainActivity.cancelCalibrationSaveTimeout()
 
@@ -350,7 +353,6 @@ class MainActivity : ComponentActivity() {
     private var watchUiReady = false
     private var defaultWorkoutWearing by mutableStateOf<WorkoutWearingSelection?>(null)
     private var workoutWearingReadFailed by mutableStateOf(false)
-    private var preparationConnection by mutableStateOf("")
     private var calibrationSessionId: String? = null
     private var activeCalibrationExerciseId: String? = null
     private var selectedCalibrationExerciseId: String? = null
@@ -368,7 +370,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val createdAtMs = android.os.SystemClock.elapsedRealtime()
         super.onCreate(savedInstanceState)
-        preparationConnection = getString(R.string.workout_watch_checking)
         onBackPressedDispatcher.addCallback(screenBack)
         lifecycleScope.launch { followFold(this@MainActivity) }
         // Give the first start after an update a longer icon splash, then show the completion notice in the menu.
@@ -555,7 +556,7 @@ class MainActivity : ComponentActivity() {
             restoreRoutineLibrary()
             showHome()
         }
-        refreshHomeWatch()
+        updateWearConnectionStatus()
     }
 
     override fun onTrimMemory(level: Int) {
@@ -683,7 +684,7 @@ class MainActivity : ComponentActivity() {
         val home = ComposeView(this).apply {
             setContent { HomeScreen(homeUi, runningUi, actions, homeWatch) }
         }
-        refreshHomeWatch()
+        updateWearConnectionStatus()
         showScaffold(home, null, RootTab.HOME)
     }
 
@@ -747,7 +748,7 @@ class MainActivity : ComponentActivity() {
                     primaryIcon = if (active != null) KIcon.Flag else KIcon.Play,
                     showHandle = reorderMode,
                     actions = actions,
-                    preparationContent = if (active == null) ({ RoutinePreparation(routine) }) else null,
+                    preparationContent = if (active == null) ({ RoutinePreparation() }) else null,
                     addFilled = active == null && routine.exercises.isEmpty(),
                     onRename = { sheetCoordinator.showRenameRoutineDialog(routine, reload) },
                     elapsedSeconds = active?.let { running -> { workoutElapsedSeconds(running) } },
@@ -873,7 +874,7 @@ class MainActivity : ComponentActivity() {
                     primaryIcon = KIcon.Play,
                     showHandle = false,
                     actions = actions,
-                    preparationContent = { RoutinePreparation(freeRoutine()) },
+                    preparationContent = { RoutinePreparation() },
                     addFilled = freeExercises.isEmpty(),
                 )
             }
@@ -1336,10 +1337,12 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun RoutinePreparation(routine: WorkoutRoutine) {
+    private fun RoutinePreparation() {
+        val connected = homeWatch ?: return
         WorkoutPreparationPanel(
             wearing = defaultWorkoutWearing,
-            connection = preparationConnection, wearingReadFailed = workoutWearingReadFailed,
+            connection = getString(if (connected) R.string.workout_watch_connected else R.string.workout_watch8_disconnected),
+            wearingReadFailed = workoutWearingReadFailed,
             openProfile = { startActivity(Intent(this, WorkoutProfileActivity::class.java)) },
         )
     }
@@ -1417,8 +1420,7 @@ class MainActivity : ComponentActivity() {
         }
         if (countdown) {
             restCueTracker.onRestState(workout.sessionId, null, workout.phase, false, activeRestEndAtMs, activeRestStartAtMs)
-            resyncActiveWorkoutToWatch(workout)
-            activeLiveStatus?.text = if (watchUiReady) getString(R.string.workout_watch_app_ready) else getString(R.string.workout_open_watch_app)
+            resyncActiveWorkoutToWatch()
             showActiveWorkout()
             return
         }
@@ -1426,13 +1428,7 @@ class MainActivity : ComponentActivity() {
         if (first != null) {
             if (watchUiReady) {
                 sendWear(WearSync.PATH_COMMAND, PhoneSessionController.command(workoutSnapshot(workout), "START"))
-                activeLiveStatus?.text = getString(R.string.workout_watch_app_ready)
             } else {
-                activeLiveStatus?.text = getString(R.string.workout_open_watch_app)
-                wearLiveStatus?.apply {
-                    text = getString(R.string.workout_watch_connecting)
-                    setTextColor(amber)
-                }
                 syncWorkingSet(workout)
             }
         }
@@ -1464,14 +1460,10 @@ class MainActivity : ComponentActivity() {
         bumpWorkoutUi()
     }
 
-    private fun resyncActiveWorkoutToWatch(workout: ActiveWorkout) {
+    private fun resyncActiveWorkoutToWatch() {
         // Resynchronize from the committed session, including paused rest.
         PhoneSessionController(SessionStore(this), ::sendWear).resync()
             .onFailure { Log.e(EVENT_TAG, "active watch resync failed", it) }
-        activeLiveStatus?.apply {
-            text = getString(R.string.workout_watch_resyncing)
-            tag = MainWearEventHandler.WATCH_PANEL_CONNECTION
-        }
     }
 
     private fun showActiveWorkout(preview: ActiveWorkout? = null, forceRebuild: Boolean = false) {
@@ -1578,7 +1570,7 @@ class MainActivity : ComponentActivity() {
     private fun syncWorkingSet(workout: ActiveWorkout) {
         if (activeWorkout === workout && !workout.paused && workout.phase == WorkoutPhase.WORKING && activeRestEndAtMs <= 0L) {
             if (workout.routine.exercises.getOrNull(workout.exerciseIndex)?.sets?.getOrNull(workout.setIndex)?.unilateral?.holdsRest == true) {
-                resyncActiveWorkoutToWatch(workout)
+                resyncActiveWorkoutToWatch()
                 return
             }
             // The screen omits the running clock. A settings edit must send the
@@ -1588,7 +1580,7 @@ class MainActivity : ComponentActivity() {
             } else workoutSnapshot(workout)
             sendWear(WearSync.PATH_COMMAND, PhoneSessionController.command(snapshot, "SET"))
         } else if (activeWorkout === workout && workout.paused && pausedRestRemainingMs <= 0L) {
-            resyncActiveWorkoutToWatch(workout) // A paused set can be swapped for another one too.
+            resyncActiveWorkoutToWatch() // A paused set can be swapped for another one too.
         }
     }
 
@@ -1737,7 +1729,7 @@ class MainActivity : ComponentActivity() {
         if (!workout.poundExercises.remove(exerciseId)) workout.poundExercises += exerciseId
         // Survives a recreated screen; otherwise a theme change or the system reclaiming the app flips it back to kg.
         runCatching { WorkoutUnitStore(this).save(workout.sessionId, workout.poundExercises) }
-            .onSuccess { if (activeWorkout === workout) resyncActiveWorkoutToWatch(workout) }
+            .onSuccess { if (activeWorkout === workout) resyncActiveWorkoutToWatch() }
             .onFailure { Log.w(EVENT_TAG, "unit choice not saved", it) }
     }
 
@@ -2194,7 +2186,7 @@ class MainActivity : ComponentActivity() {
                     lastCompletedLiveKey = null
                 }
                 if (!persistActiveWorkout(workout)) return
-                if (activeWorkout === workout) resyncActiveWorkoutToWatch(workout)
+                if (activeWorkout === workout) resyncActiveWorkoutToWatch()
                 bumpWorkoutUi()
             }
         }
@@ -2225,7 +2217,7 @@ class MainActivity : ComponentActivity() {
             val source = routineExercise.sets.lastOrNull() ?: newRoutineExercise(routineExercise.exercise).sets.first()
             routineExercise.sets += PlannedSet(source.weightKg, source.targetReps, gripType = source.gripType, restSeconds = source.restSeconds, targetDurationSeconds = source.targetDurationSeconds, superset = source.superset)
             if (!persistActiveWorkout(workout)) return
-            if (activeWorkout === workout) resyncActiveWorkoutToWatch(workout)
+            if (activeWorkout === workout) resyncActiveWorkoutToWatch()
             bumpWorkoutUi()
         }
 
@@ -2264,7 +2256,7 @@ class MainActivity : ComponentActivity() {
                 workout.setIndex = routineExercise.sets.indexOf(measuring).takeIf { it >= 0 } ?: workout.setIndex.coerceAtMost(routineExercise.sets.lastIndex)
             }
             if (!persistActiveWorkout(workout)) return
-            if (activeWorkout === workout) resyncActiveWorkoutToWatch(workout)
+            if (activeWorkout === workout) resyncActiveWorkoutToWatch()
             bumpWorkoutUi()
             offerSetUndo(removedLabel)
         }
@@ -2291,7 +2283,7 @@ class MainActivity : ComponentActivity() {
                 workout.setIndex = routineExercise.sets.indexOf(measuring).takeIf { it >= 0 } ?: index
             }
             if (!persistActiveWorkout(workout)) return
-            if (activeWorkout === workout) resyncActiveWorkoutToWatch(workout)
+            if (activeWorkout === workout) resyncActiveWorkoutToWatch()
             bumpWorkoutUi()
         }
 
@@ -2324,7 +2316,7 @@ class MainActivity : ComponentActivity() {
             val workout = workout() ?: return
             val next = sessionStore.adjustSetClock(workout.sessionId, deltaSeconds, System.currentTimeMillis()).getOrNull() ?: return
             applyCommitted(workout, next)
-            resyncActiveWorkoutToWatch(workout)
+            resyncActiveWorkoutToWatch()
             bumpWorkoutUi()
         }
 
@@ -2366,16 +2358,8 @@ class MainActivity : ComponentActivity() {
 
     private fun handleLivePayload(payload: String) = wearEventHandler.handleLivePayload(payload)
 
-    /** Whether a watch is reachable, for the home title; null until the phone has answered, or if it cannot. */
+    /** Null when there is no watch status to show on home or in preparation. */
     private var homeWatch by mutableStateOf<Boolean?>(null)
-
-    private fun refreshHomeWatch() {
-        runCatching {
-            Wearable.getNodeClient(this).connectedNodes
-                .addOnSuccessListener { nodes -> homeWatch = nodes.isNotEmpty() }
-                .addOnFailureListener { homeWatch = null }
-        }
-    }
 
     private fun updateWearConnectionStatus() = wearEventHandler.updateConnectionStatus()
 
@@ -2440,7 +2424,7 @@ class MainActivity : ComponentActivity() {
                     finishWorkout()
                     return@ManualCountSheet
                 }
-                resyncActiveWorkoutToWatch(workout)
+                resyncActiveWorkoutToWatch()
                 bumpWorkoutUi()
             }
         }
@@ -2488,7 +2472,7 @@ class MainActivity : ComponentActivity() {
             )
         }
         if (transaction.restStarted && !saved.paused) showRest(restSeconds, saved.restEndAtMs)
-        else { resyncActiveWorkoutToWatch(workout); showActiveWorkout(forceRebuild = true) }
+        else { resyncActiveWorkoutToWatch(); showActiveWorkout(forceRebuild = true) }
     }
 
     private fun workoutExerciseKey(exercise: RoutineExercise): String =
@@ -2599,7 +2583,7 @@ class MainActivity : ComponentActivity() {
             sendWear(WearSync.PATH_COMMAND, PhoneSessionController.command(saved, "REST", restSeconds))
             showRest(restSeconds, saved.restEndAtMs)
         } else {
-            resyncActiveWorkoutToWatch(workout)
+            resyncActiveWorkoutToWatch()
             showActiveWorkout(forceRebuild = true)
         }
     }
@@ -2911,7 +2895,7 @@ class MainActivity : ComponentActivity() {
         // Editing the list during rest keeps the page and rest timer on screen; only a deleted page falls back to the executing exercise.
         workout.restingPageIndex = workout.restingPageIndex?.takeIf { it in routine.exercises.indices }
         val saved = persistActiveWorkout(workout)
-        if (saved) resyncActiveWorkoutToWatch(workout)
+        if (saved) resyncActiveWorkoutToWatch()
         return saved
     }
 

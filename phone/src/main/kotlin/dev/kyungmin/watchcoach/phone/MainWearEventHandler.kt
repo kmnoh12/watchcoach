@@ -45,11 +45,11 @@ internal class MainWearEventHandler(
         fun refreshActiveSession()
         fun persistActiveWorkout(workout: MainActivity.ActiveWorkout)
         fun persistLastWorkoutResult(result: MainActivity.WorkoutResultUi)
-        fun resyncActiveWorkoutToWatch(workout: MainActivity.ActiveWorkout)
+        fun resyncActiveWorkoutToWatch()
         fun onWatchUiReady()
         fun workoutSnapshot(workout: MainActivity.ActiveWorkout): dev.kyungmin.watchcoach.core.WorkoutSnapshot
         fun nextWorkoutTarget(workout: MainActivity.ActiveWorkout): PlannedSetSnapshot?
-        fun onPreparationConnectionChanged(status: String)
+        fun onWatchConnectionChanged(connected: Boolean?)
         fun updateCalibrationButton(override: CalibrationButtonUi)
         fun cancelCalibrationSaveTimeout()
         fun onCalibrationFinished()
@@ -85,9 +85,9 @@ internal class MainWearEventHandler(
     fun buildLivePanel(sessionId: String): Pair<LiveLine, LiveLine> {
         val cached = lastWearLive.takeIf { lastWearLiveSessionId == sessionId }
         val tag = if (cached != null) WATCH_PANEL_TELEMETRY else WATCH_PANEL_CONNECTION
-        val title = LiveLine(activity.getString(R.string.workout_watch8_checking), tag)
+        val title = LiveLine("", tag)
         cached?.let(title::show)
-        val telemetry = LiveLine(cached?.detail ?: activity.getString(R.string.workout_watch_waiting), tag)
+        val telemetry = LiveLine(cached?.detail.orEmpty(), tag)
         if (cached == null) telemetry.setTextColor(mutedColor)
         return title to telemetry
     }
@@ -132,7 +132,7 @@ internal class MainWearEventHandler(
                         }
                     }
                     // The set checked off to start the workout is over by now, so send where the workout stands.
-                    host.activeWorkout?.let(host::resyncActiveWorkoutToWatch)
+                    if (host.activeWorkout != null) host.resyncActiveWorkoutToWatch()
                 }
                 PhoneWearListenerService.ACTION_LIVE -> {
                     val fields = WearSync.parse(payload)
@@ -358,31 +358,18 @@ internal class MainWearEventHandler(
     }
 
     fun updateConnectionStatus() {
-        Wearable.getNodeClient(activity).connectedNodes
-            .addOnSuccessListener { nodes ->
-                host.onPreparationConnectionChanged(
-                    if (nodes.isNotEmpty()) {
-                        activity.getString(R.string.workout_watch_connected)
-                    } else {
-                        activity.getString(R.string.workout_watch_disconnected_auto)
-                    },
-                )
-                host.wearLiveStatus?.takeIf { it.tag == WATCH_PANEL_CONNECTION }?.apply {
-                    text = if (nodes.isNotEmpty()) {
-                        activity.getString(R.string.workout_watch8_ready)
-                    } else {
-                        activity.getString(R.string.workout_watch8_disconnected)
-                    }
-                    setTextColor(if (nodes.isNotEmpty()) greenColor else mutedColor)
-                }
-            }
-            .addOnFailureListener {
-                host.onPreparationConnectionChanged(activity.getString(R.string.workout_watch_check_failed))
-                host.wearLiveStatus?.takeIf { it.tag == WATCH_PANEL_CONNECTION }?.apply {
-                    text = activity.getString(R.string.workout_watch8_disconnected)
-                    setTextColor(mutedColor)
-                }
-            }
+        runCatching {
+            Wearable.getNodeClient(activity).connectedNodes
+                .addOnSuccessListener { nodes -> showConnection(nodes.isNotEmpty()) }
+                .addOnFailureListener { showConnection(null) }
+        }.onFailure { showConnection(null) }
+    }
+
+    private fun showConnection(connected: Boolean?) {
+        host.onWatchConnectionChanged(connected)
+        if (connected != true) {
+            host.wearLiveStatus?.takeIf { it.tag == WATCH_PANEL_CONNECTION }?.text = ""
+        }
     }
 
     companion object {
