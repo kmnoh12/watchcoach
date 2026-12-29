@@ -575,8 +575,8 @@ internal fun WeekCount(ui: HomeUi, weeks: PagerState) {
     val page = weeks.currentPage
     val week = remember(ui, page) { ui.week(page) }
     val label = resolveWeekLabel(week.label)
-    Text("$label ", color = KColors.Muted, fontSize = 13.sp)
-    Text(countLabel(R.plurals.home_week_count, week.count), color = KColors.Bone, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    Text("$label ", color = KColors.Muted, fontSize = 13.sp, maxLines = 1, softWrap = false)
+    Text(countLabel(R.plurals.home_week_count, week.count), color = KColors.Bone, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
 }
 
 /** Swipe right for earlier weeks, left to come back; every week uses the same bar scale. */

@@ -1,6 +1,7 @@
 package dev.kyungmin.watchcoach.phone.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -9,11 +10,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -33,18 +37,39 @@ import kotlinx.coroutines.delay
 class RunningNow(val exercise: String, val set: Int, val exerciseNumber: Int, val exerciseCount: Int)
 
 /** "Home", the watch beside it, and how often this week. The watch is shown only once the phone has answered. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun HomeHeader(ui: HomeUi, weeks: PagerState, watch: Boolean?, running: Boolean,
     startPadding: Dp = 16.dp, endPadding: Dp = 16.dp,
     watchAppMissing: Boolean = false, openWatchStore: (() -> Unit)? = null) {
-    FlowRow(Modifier.fillMaxWidth().padding(start = startPadding, end = endPadding), horizontalArrangement = Arrangement.SpaceBetween) {
-        Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.tab_home), color = KColors.White, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Medium)
-            if (watch != null || watchAppMissing) WatchState(watch == true, running, watchAppMissing, openWatchStore)
+    val gapPx = with(LocalDensity.current) { 8.dp.roundToPx() }
+    val wrapGapPx = with(LocalDensity.current) { (if (openWatchStore != null) 0.dp else 4.dp).roundToPx() }
+    Layout(
+        modifier = Modifier.fillMaxWidth().padding(start = startPadding, end = endPadding),
+        content = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.tab_home), color = KColors.White, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+                if (watch != null || watchAppMissing) WatchState(watch == true, running, watchAppMissing, openWatchStore)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) { WeekCount(ui, weeks) }
+        },
+    ) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val left = measurables[0].measure(loose)
+        val right = measurables[1].measure(loose)
+        val width = constraints.maxWidth
+        if (left.width + gapPx + right.width <= width) {
+            val height = maxOf(left.height, right.height)
+            layout(width, height) {
+                left.placeRelative(0, (height - left.height) / 2)
+                right.placeRelative(width - right.width, height - right.height)
+            }
+        } else {
+            val height = left.height + wrapGapPx + right.height
+            layout(width, height) {
+                left.placeRelative(0, 0)
+                right.placeRelative((width - right.width).coerceAtLeast(0), left.height + wrapGapPx)
+            }
         }
-        // Takes the rest of the line, or a line of its own at large text.
-        Row(Modifier.weight(1f).align(Alignment.Bottom).padding(start = 8.dp), horizontalArrangement = Arrangement.End) { WeekCount(ui, weeks) }
     }
 }
 
@@ -57,14 +82,43 @@ private fun WatchState(connected: Boolean, running: Boolean, appMissing: Boolean
         else -> R.string.home_watch_on
     })
     val spoken = if (appMissing) label else stringResource(R.string.home_watch_cd, label)
-    val action = if (openWatchStore != null) Modifier.pressable(openWatchStore) else Modifier
-    Row(Modifier.padding(start = 14.dp).then(action)
-        .semantics(mergeDescendants = true) { contentDescription = spoken },
-        verticalAlignment = Alignment.CenterVertically) {
-        KIcon(KIcon.Watch, KColors.Muted, size = 16.dp)
-        Spacer(Modifier.width(4.dp))
-        Text(label, color = if (openWatchStore != null) KColors.Accent else KColors.Muted, fontSize = 12.sp)
-        if (connected) Box(Modifier.padding(start = 5.dp).size(6.dp).clip(CircleShape).background(KColors.Accent))
+    if (openWatchStore != null) {
+        val borderAlpha = if (KTheme.palette.isDark) 0.35f else 0.25f
+        Box(
+            Modifier
+                .padding(start = 10.dp)
+                .heightIn(min = 48.dp)
+                .pressable(openWatchStore)
+                .semantics(mergeDescendants = true) {
+                    role = Role.Button
+                    contentDescription = spoken
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(
+                Modifier
+                    .clip(KShape.Control)
+                    .background(KColors.AccentWash)
+                    .border(0.5.dp, KColors.Accent.copy(alpha = borderAlpha), KShape.Control)
+                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                KIcon(KIcon.Watch, KColors.Accent, size = 14.dp)
+                Spacer(Modifier.width(4.dp))
+                Text(label, color = KColors.Accent, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.width(2.dp))
+                KIcon(KIcon.Forward, KColors.Accent, size = 13.dp)
+            }
+        }
+    } else {
+        Row(Modifier.padding(start = 14.dp)
+            .semantics(mergeDescendants = true) { contentDescription = spoken },
+            verticalAlignment = Alignment.CenterVertically) {
+            KIcon(KIcon.Watch, KColors.Muted, size = 16.dp)
+            Spacer(Modifier.width(4.dp))
+            Text(label, color = KColors.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (connected) Box(Modifier.padding(start = 5.dp).size(6.dp).clip(CircleShape).background(KColors.Accent))
+        }
     }
 }
 

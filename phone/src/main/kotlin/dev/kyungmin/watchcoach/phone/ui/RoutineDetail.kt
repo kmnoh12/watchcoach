@@ -190,9 +190,8 @@ fun RoutineDetailScreen(
                             }
                         }
                     }
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(8.dp))
                     preparationContent?.invoke()
-                    Spacer(Modifier.height(10.dp))
                 }
             }
             if (list.isEmpty()) {

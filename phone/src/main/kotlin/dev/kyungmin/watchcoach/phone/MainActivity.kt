@@ -756,7 +756,7 @@ class MainActivity : ComponentActivity() {
                     primaryIcon = if (active != null) KIcon.Flag else KIcon.Play,
                     showHandle = reorderMode,
                     actions = actions,
-                    preparationContent = if (active == null) ({ RoutinePreparation() }) else null,
+                    preparationContent = if (active == null && homeWatch != null) ({ RoutinePreparation() }) else null,
                     addFilled = active == null && routine.exercises.isEmpty(),
                     onRename = { sheetCoordinator.showRenameRoutineDialog(routine, reload) },
                     elapsedSeconds = active?.let { running -> { workoutElapsedSeconds(running) } },
@@ -881,7 +881,7 @@ class MainActivity : ComponentActivity() {
                     primaryIcon = KIcon.Play,
                     showHandle = false,
                     actions = actions,
-                    preparationContent = { RoutinePreparation() },
+                    preparationContent = if (homeWatch != null) ({ RoutinePreparation() }) else null,
                     addFilled = freeExercises.isEmpty(),
                 )
             }
