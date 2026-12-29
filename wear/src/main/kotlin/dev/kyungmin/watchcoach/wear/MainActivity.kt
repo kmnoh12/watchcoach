@@ -414,7 +414,9 @@ class MainActivity : Activity() {
             addView(calibrationView, FrameLayout.LayoutParams(-1, -1))
             addView(resultView, FrameLayout.LayoutParams(-1, -1))
             addView(setDoneLayer, FrameLayout.LayoutParams(-1, -1))
-            failureNotice = label(getString(R.string.watch_state_unavailable), 15f, Color.WHITE).apply {
+            // Korean wraps between any two letters; the joiner keeps each word whole on a small screen.
+            val unavailable = getString(R.string.watch_state_unavailable).replace(Regex("(?<=[가-힣])(?=[가-힣])"), "\u2060")
+            failureNotice = label(unavailable, 15f, Color.WHITE).apply {
                 gravity = Gravity.CENTER
                 setPadding(dp(24), dp(24), dp(24), dp(24))
                 setBackgroundColor(Color.BLACK)
@@ -812,7 +814,20 @@ class MainActivity : Activity() {
                     sendWorkoutCommand("EDIT_SET") { putExtra("which", which); putExtra("reps", -1); putExtra("weightKg", value) }
                     updateUi()
                 }
-            }.show()
+            }.show().fitSmallScreen()
+    }
+
+    /** On a small face or with large type the buttons would stack and push "cancel" and the number off the screen. */
+    private fun AlertDialog.fitSmallScreen() {
+        val configuration = this@MainActivity.resources.configuration
+        if (configuration.screenWidthDp / configuration.fontScale >= 216f) return
+        listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE).mapNotNull { getButton(it) }.forEach {
+            it.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 11f)
+            it.minWidth = 0; it.minimumWidth = 0
+            it.setPadding(dp(3), 0, dp(3), 0)
+        }
+        findViewById<android.widget.TextView>(context.resources.getIdentifier("alertTitle", "id", "android"))
+            ?.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 16f)
     }
 
     private fun editWeightText(weightKg: Double, unit: WeightUnit): String {
@@ -1194,6 +1209,7 @@ class MainActivity : Activity() {
         }
         if (board != WatchBoard.NONE) face.layoutBoard() // after the notices: they take a board line
         else if (active) face.layoutMetrics() // after the notices: the heart row makes room for them
+        face.requestLayout() // a shrinking line keeps the size of its previous text until it is measured again
         face.hint.isClickable = face.noticeAction != null || runtimePhase == "START_DIRECTION_WAITING"
         shadowText.visibility = if (running && shadowCommandId.isNotBlank()) View.VISIBLE else View.GONE
         shadowText.text = countText(R.plurals.watch_calib_compare, shadowCount); recordShadowFrameCommit()
@@ -1513,6 +1529,7 @@ class MainActivity : Activity() {
                 }
             }
             dialog.show()
+            dialog.fitSmallScreen()
         }
         if (!editOnly && existing?.ack?.status == ManualSetStatus.CONFLICT) {
             val phoneCount = existing.ack.currentReps
@@ -1523,7 +1540,7 @@ class MainActivity : Activity() {
                     getString(R.string.watch_conflict_edit),
                 )) { _, which ->
                     when (which) { 0 -> phoneCount?.let(::submit); 1 -> submit(existing.command.performedReps); else -> editor() }
-                }.show()
+                }.show().fitSmallScreen()
         } else editor()
     }
 

@@ -69,6 +69,7 @@ internal class WorkoutResultView(context: Context) : Grid432(context) {
             else -> note.visibility = GONE
         }
         open.isEnabled = !pending; open.alpha = if (pending) .5f else 1f
+        requestLayout() // re-fits a new status to its line instead of cutting it off
         invalidate()
     }
 

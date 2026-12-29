@@ -32,17 +32,21 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
         if (scale <= 0f) { view.textSize = sp; return }
         var px = sp * 2f * scale
         // On a board the fit keeps 2 px to spare: the laid-out box is whole pixels, up to 1 px narrower than the design one.
-        val box = positions[view]?.width()?.times(scale)?.minus(if (board == WatchBoard.NONE) 0f else 2f)
+        // The line is as wide as its whole-pixel edges, which can be under the design width times the scale.
+        val box = positions[view]?.let { (it.right * scale).toInt() - (it.left * scale).toInt() }?.toFloat()
+            ?.minus(if (board == WatchBoard.NONE) 0f else 2f)
         if (view in fitting && box != null && box > 0f) {
-            view.paint.textSize = px
-            val wanted = android.text.Layout.getDesiredWidth(view.text, view.paint)
-            if (wanted > box) px *= box / wanted * .98f
+            // Measured with a copy: a size written to the view's own paint keeps setTextSize from redoing its line.
+            val probe = android.text.TextPaint(view.paint).apply { textSize = px }
+            val wanted = android.text.Layout.getDesiredWidth(view.text, probe)
+            if (wanted > box) {
+                px *= box / wanted * .98f
+                // Text does not scale exactly (hinting, the fixed-size status dot), so check the result once more.
+                probe.textSize = px
+                val actual = android.text.Layout.getDesiredWidth(view.text, probe)
+                if (actual > box) px *= box / actual * .98f
+            }
             if (view === subtitle) {
-                if (resources.configuration.locales[0].language in setOf("es", "pt")) {
-                    view.paint.textSize = px
-                    val actual = android.text.Layout.getDesiredWidth(view.text, view.paint)
-                    if (actual > box) px *= box / actual * .98f
-                }
                 px = maxOf(px, subtitleFloor * scale)
             }
         }
