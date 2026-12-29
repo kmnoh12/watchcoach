@@ -3322,7 +3322,83 @@ def single_arm_bayesian_curl(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def incline_curl(rig, c, acts, P, S, info):
+    """Hang both upper arms vertically beside the incline bench (no W-curl flare or forward elbow drift) and curl smoothly with natural bottom-neutral to top-supinated rotation."""
+    F = len(S)
+    t = np.asarray(acts, float)
+    # Keep the clean seated frame-0 trunk/legs; rebuild both arms and rigidly carry both pre-fitted dumbbells from frame 0.
+    P = np.repeat(P[:1], F, 0)
+    S, info = rig.skeleton(P)
+    w_ref = {s: joint(rig, S, "hand_" + s)[0].copy() for s in "lr"}
+    el_ref = {s: info[s]["elbow"][0].copy() for s in "lr"}
+    f_ref = {s: nrm(w_ref[s] - el_ref[s]) for s in "lr"}
+    hand_bones = {s: [j for j in rig.hand if rig.names[j].endswith("_" + s)] for s in "lr"}
+    H_ref = {s: S[:1, hand_bones[s]].copy() for s in "lr"}
+
+    named = c.named()
+    bx = c.boxes()
+    idx_c = np.interp(c.acts, acts, np.arange(F)).round().astype(int)
+    e = t * t * (3.0 - 2.0 * t)
+    # Stay neutral beside the seat/thighs until the forearm rises clearly above thigh height (e~0.64), then supinate cleanly into palm-up.
+    sup = (lambda x: x * x * (3.0 - 2.0 * x))(np.clip((e - 0.64) / 0.30, 0.0, 1.0))
+
+    def orth_frame(a, b):
+        a = nrm(a)
+        b = nrm(b - a * (b * a).sum(-1, keepdims=True))
+        return np.stack([a, b, np.cross(a, b)], -1)
+
+    for s, sg in (("l", 1.0), ("r", -1.0)):
+        sh = joint(rig, S, "upperarm_" + s)
+        u, l, h = (rig.ni[n + s] for n in ("upperarm_", "lowerarm_", "hand_"))
+        Lu = np.linalg.norm(rig.P[l] - rig.P[u])
+        Lf = np.linalg.norm(rig.P[h] - rig.P[l])
+
+        # Vertical hanging upper arm pinned beside the torso/bench (~15 deg natural outward clearance, virtually zero forward drift).
+        u_dir = nrm(np.stack([np.full(F, .26 * sg), -.02 - .04 * e, np.full(F, -.965)], 1))
+        elbow = sh + u_dir * Lu
+
+        # Forearm sweeps cleanly in the sagittal plane from -76 deg (hanging down with soft elbow) to +54 deg (peak supinated curl).
+        theta = np.radians(-76.0 + 130.0 * e)
+        fx = sg * (.16 + .06 * sup)
+        fyz = np.sqrt(1.0 - fx ** 2)
+        fore = np.stack([fx, -fyz * np.cos(theta), fyz * np.sin(theta)], 1)
+        wrist = elbow + fore * Lf
+
+        # Reference frame-0 dumbbell shaft axis oriented toward +X (left) / -X (right) -> thumb-to-pinky alignment.
+        side_recs = [i for i, r in enumerate(c.recs) if len(r["pos"]) > 1 and ((bx[i][0][0] + bx[i][1][0]) * sg > 0)]
+        side_objs = [i for i, (_, v, m) in enumerate(c.objs) if len(m) > 1 and
+                     ((v @ m[0, :3, :3] + m[0, 3, :3])[:, 0].mean() * sg > 0)]
+        h_rec = next(i for i in side_recs if named.get(i) == "handle")
+        he0 = c.ends(h_rec)
+        ax_ref = nrm(he0[1] - he0[0])
+        if ax_ref[0] * sg < 0:
+            ax_ref = -ax_ref
+
+        p_up = np.stack([np.zeros(F), np.sin(theta), np.cos(theta)], 1)
+        x_out = np.broadcast_to(np.array([sg, 0.0, 0.0]), (F, 3))
+        roll = np.radians(80.0) * sup[:, None]
+        ax_goal = nrm(np.cos(roll) * p_up + np.sin(roll) * x_out)
+
+        R_hand = orth_frame(fore, ax_goal) @ orth_frame(f_ref[s][None], ax_ref[None])[0].T
+        D = about(R_hand, np.repeat(w_ref[s][None], F, 0))
+        D[:, :3, 3] += wrist - w_ref[s]
+
+        for i, j in enumerate(hand_bones[s]):
+            S[:, j] = D @ H_ref[s][:, i]
+        info[s]["elbow"] = elbow
+        place_arm(rig, S, info, s, shoulder=sh, wrist=wrist)
+
+        for i in side_recs:
+            c.hold(i)
+        for i in side_objs:
+            c.objs[i] = (*c.objs[i][:2], c.objs[i][2][:1])
+        Dc = D[idx_c]
+        c.rigid(side_recs, side_objs, Dc[:, :3, :3], Dc[:, :3, 3])
+    return P, S, info
+
+
 MOTIONS = {
+    "incline_curl": incline_curl,
     "hanging_windshield_wiper": hanging_windshield_wiper,
     "cable_er_single": single_arm_cable_external_rotation,
     "rope_overhead_extension": rope_overhead_extension,
