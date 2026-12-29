@@ -153,6 +153,28 @@ class CycleAxisRepDetectorTest {
     }
 
     @Test
+    fun extensionsKeepTheOverheadReturnWhenTheWristIsUnset() {
+        val profile = ExerciseTrackingProfiles.resolve("dumbbell_triceps_extension")
+        val left = overheadSwing(5)
+        val right = left.map { it.copy(accelerationX = -it.accelerationX, gyroscopeY = -it.gyroscopeY, gyroscopeZ = -it.gyroscopeZ) }
+
+        fun events(samples: List<SensorSample>, sideKnown: Boolean): List<ProfiledMotionRepEvent> {
+            val detector = ProfiledMotionRepDetector(profile, forearmSideKnown = sideKnown)
+            detector.beginCounting()
+            return samples.mapNotNull(detector::add)
+        }
+
+        val expected = events(left, sideKnown = true)
+        assertEquals(5, expected.size)
+        for (samples in listOf(left, right)) {
+            assertEquals(expected, events(samples, sideKnown = false))
+            val document = SensorCaptureDocument(2, 50.0, samples.map(::SensorCaptureRecord))
+            assertEquals(expected.map { it.endTimestampNs },
+                PhoneRepAnalyzer.analyze(document, profile, forearmSideKnown = false).events.map { it.endTimestampNs })
+        }
+    }
+
+    @Test
     fun extensionsCountTheSameWithTheWatchWornHalfATurnAround() {
         val profile = ExerciseTrackingProfiles.resolve("dumbbell_triceps_extension")
         val left = overheadSwing(5)

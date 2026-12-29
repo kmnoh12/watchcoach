@@ -463,9 +463,10 @@ class PhoneWearListenerService : WearableListenerService() {
                 "capture active pattern snapshot missing"
             }
             val handwardX = dev.kyungmin.watchcoach.core.ForearmAxis.decode(manifest.payload[dev.kyungmin.watchcoach.core.ForearmAxis.PAYLOAD_KEY])
+            val wearing = manifest.payload["patternWearing"]
             PhoneRepAnalyzer.analyze(document, trackingProfile, watchReps, handwardX, exclusions,
                 dev.kyungmin.watchcoach.core.HangReference.decode(manifest.payload[dev.kyungmin.watchcoach.core.HangReference.KEY]),
-                dev.kyungmin.watchcoach.core.ForearmAxis.displayUpY(manifest.payload["patternWearing"], handwardX)).result
+                dev.kyungmin.watchcoach.core.ForearmAxis.displayUpY(wearing, handwardX), forearmSideKnown = !wearing.isNullOrBlank()).result
         }
         logEvent(WatchCoachEventMarker.ANALYSIS_FINISHED, manifest)
         SetAnalysisStore(this).persistAnalysis(manifest, encodeAnalysis(analysis))

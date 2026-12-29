@@ -1109,7 +1109,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     }
 
     private fun newMotionDetector() = ProfiledMotionRepDetector(trackingProfile, forearmHandwardX, cueSeed(),
-        dev.kyungmin.watchcoach.core.ForearmAxis.displayUpY(patterns.patternWearing, forearmHandwardX))
+        dev.kyungmin.watchcoach.core.ForearmAxis.displayUpY(patterns.patternWearing, forearmHandwardX),
+        forearmSideKnown = patterns.patternWearing.isNotBlank())
 
     // Recreate only the unfinished detector windows; keep reps, frozen profiles and receipts.
     private fun resetCountingWindow() {

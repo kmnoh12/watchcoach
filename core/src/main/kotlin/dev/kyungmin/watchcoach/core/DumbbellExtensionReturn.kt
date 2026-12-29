@@ -3,6 +3,39 @@ package dev.kyungmin.watchcoach.core
 import kotlin.math.max
 import kotlin.math.min
 
+internal class DumbbellExtensionReturn(handwardX: Int, displayUpY: Int, sideKnown: Boolean) {
+    private val preferred = DumbbellExtensionStroke(handwardX, displayUpY)
+    private val mirrored = if (sideKnown) null else DumbbellExtensionStroke(-handwardX, displayUpY)
+    private var selected: DumbbellExtensionStroke? = null
+
+    fun reset() {
+        preferred.reset()
+        mirrored?.reset()
+        selected = null
+    }
+
+    fun add(sample: SensorSample): ProfiledMotionRepEvent? {
+        selected?.let { return it.add(sample) }
+        return choose(preferred.add(sample), mirrored?.add(sample))
+    }
+
+    fun finish(): ProfiledMotionRepEvent? {
+        selected?.let { return it.finish() }
+        return choose(preferred.finish(), mirrored?.finish())
+    }
+
+    // With no wrist setting, use the first observed full overhead return. Keep
+    // that direction for the set so the other half of the stroke cannot count.
+    private fun choose(preferredEvent: ProfiledMotionRepEvent?, mirroredEvent: ProfiledMotionRepEvent?): ProfiledMotionRepEvent? {
+        if (preferredEvent != null) {
+            selected = preferred
+            return preferredEvent
+        }
+        if (mirroredEvent != null) selected = mirrored
+        return mirroredEvent
+    }
+}
+
 /**
  * On the left wrist the overhead swing rotates mainly around Y and Z. Gravity moves
  * toward +X as the elbow bends and back toward +Y as it straightens. Require both
@@ -12,9 +45,9 @@ import kotlin.math.min
  * gravity and the Y/Z turn change sign while Y gravity stays the same. A watch worn half a turn around
  * ([displayUpY] is -1) also reverses its Y axis, for gravity and for the turn.
  */
-internal class DumbbellExtensionReturn(
-    private val handwardX: Int = ForearmAxis.DEFAULT_HANDWARD_X,
-    private val displayUpY: Int = 1,
+private class DumbbellExtensionStroke(
+    private val handwardX: Int,
+    private val displayUpY: Int,
 ) {
     private var lastNs = 0L
     private var firstSample = true

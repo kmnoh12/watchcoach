@@ -120,6 +120,7 @@ object PhoneRepAnalyzer {
         exclusions: List<CountingExclusion> = emptyList(),
         hangReference: HangReference? = null,
         displayUpY: Int = 1,
+        forearmSideKnown: Boolean = true,
     ): Output {
         if (profile.mode == TrackingMode.MANUAL_REQUIRED) return sanitizeOutput(emptyOutput(watchDetectedReps, profile))
         if (!document.sampleRateRequestedHz.isFinite() || document.sampleRateRequestedHz <= 0.0 ||
@@ -138,7 +139,7 @@ object PhoneRepAnalyzer {
         // The watch drops an unfinished rep when an edit begins, so only a stretch that ran to the end may finish one.
         val finishes = CountingExclusion.endsCounting(records, exclusions)
         val motionEvents = segments.flatMapIndexed { index, segment ->
-            val detector = ProfiledMotionRepDetector(profile, handwardX, displayUpY = displayUpY)
+            val detector = ProfiledMotionRepDetector(profile, handwardX, displayUpY = displayUpY, forearmSideKnown = forearmSideKnown)
             if (index == 0 && hangReference != null) detector.primeHang(hangReference)
             buildList {
                 for (record in segment) {
