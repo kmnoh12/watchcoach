@@ -44,7 +44,7 @@ enum class MotionFamily {
         }
 
     fun supportsAlgorithm(id: String): Boolean = id == sharedAlgorithmId || id == legacyAlgorithmId ||
-        (this == VERTICAL_PRESS_RETURN && id in setOf("vertical-press-return-family-v1", "vertical-press-return-family-v3", "vertical-press-return-family-v4", "vertical-press-return-family-v5", LungeTravel.ID)) ||
+        (this == VERTICAL_PRESS_RETURN && id in setOf("vertical-press-return-family-v1", "vertical-press-return-family-v3", "vertical-press-return-family-v4", "vertical-press-return-family-v5", LungeTravel.WALK_FILTER, LungeTravel.ID)) ||
         (this == FLEXION_EXTENSION && id in setOf("flexion-extension-pose-v4", "flexion-extension-pose-v6", "flexion-extension-pose-v7", "flexion-extension-pose-v8", "flexion-extension-pose-v9", "flexion-extension-pose-v10", "flexion-extension-pose-v11",
             ProfiledMotionRepDetector.TATE_PRESS_POSE)) ||
         (this == PRESS_RETURN && id in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6",
@@ -700,7 +700,9 @@ class ProfiledMotionRepDetector(
 
     fun add(sample: SensorSample): ProfiledMotionRepEvent? {
         if (rest == null) return addShifted(sample)
-        val shifted = rest.map(sample) ?: return null
+        // Slow lunges can stay below the ordinary stillness threshold for most of the stroke.
+        val stillAccel = if (verticalCounter?.slowLunge == true) .06 else RestCompressor.STILL_ACCEL
+        val shifted = rest.map(sample, stillAccel) ?: return null
         val event = addShifted(shifted)
         if (event != null) rest.armed = true
         return event?.inRealTime()

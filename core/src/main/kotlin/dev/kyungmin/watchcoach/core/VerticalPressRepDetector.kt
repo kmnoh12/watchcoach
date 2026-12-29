@@ -19,8 +19,10 @@ class VerticalPressRepDetector(
 ) {
     val maximumCycleNs: Long get() = profile.maximumRepMs * 1_000_000L
 
-    private val lunge = if (profile.id.substringBefore('+') == LungeTravel.ID &&
-        profile.exerciseId in LungeTravel.exercises) LungeTravel() else null
+    private val version = profile.id.substringBefore('+')
+    private val lunge = if (version in setOf(LungeTravel.WALK_FILTER, LungeTravel.ID) &&
+        profile.exerciseId in LungeTravel.exercises) LungeTravel(version == LungeTravel.ID) else null
+    val slowLunge: Boolean get() = lunge?.slowStroke == true
     private val descending = lunge != null || profile.id.substringBefore('+') == "vertical-press-return-family-v2" &&
         profile.exerciseId in setOf("bulgarian_split_squat", "walking_lunge_dumbbell", "walking_lunge_barbell",
             "reverse_lunge", "lateral_lunge", "curtsy_lunge")
@@ -190,7 +192,9 @@ class VerticalPressRepDetector(
         turnedOver() && (shortRise(up) || longestCalmNs >= HELD_BEFORE_PUT_DOWN_NS)
 
     private fun close(t: Long): ProfiledMotionRepEvent? {
-        if (descending && direction == -1 && brakingImpulse < maxOf(profile.minimumFeatureRate, peak * .35)) {
+        val brakingFloor = lunge?.brakingFloor(profile.minimumFeatureRate, t - (ascent?.start ?: startNs))
+            ?: profile.minimumFeatureRate
+        if (descending && direction == -1 && brakingImpulse < maxOf(brakingFloor, peak * .35)) {
             // A bottom hold may split the return into a filter tail and a later, genuine ascent.
             // Retain the measured descent; its normal cycle deadline still applies.
             direction = 0; quietNs = null; return null
@@ -209,7 +213,8 @@ class VerticalPressRepDetector(
             // lift alone with this set's completed presses, independent of the target or load.
             val shortPress = rejectShortPress && shortRise(up) || putDown(up)
             if (!shortPress && t - up.start in profile.minimumRepMs * 1_000_000L..maximumCycleNs && translationSpan >= .35 && separated &&
-                !(rejectStillReturn && t - lastMovingNs >= STILL_BEFORE_CLOSE_NS) && lunge?.accepts(up.area + area) != false) {
+                !(rejectStillReturn && t - lastMovingNs >= STILL_BEFORE_CLOSE_NS) &&
+                lunge?.accepts(up.area + area, t - up.start, brakingImpulse < profile.minimumFeatureRate) != false) {
                 result = ProfiledMotionRepEvent(up.start, up.turn, t, (t - up.start) / 1_000_000,
                     max(up.peak, peak), up.area + area, 0.0, .65)
                 if (rejectShortPress || cleanFinish) { ascents += up.area; ascentPeaks += up.peak }

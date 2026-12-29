@@ -57,7 +57,7 @@ internal class RestCompressor(
     }
 
     /** The sample as the detector should see it, or null while it sits inside a left-out rest. */
-    fun map(sample: SensorSample): SensorSample? {
+    fun map(sample: SensorSample, stillAccel: Double = STILL_ACCEL): SensorSample? {
         val t = sample.timestampNs
         val ax = sample.accelerationX.toDouble()
         val ay = sample.accelerationY.toDouble()
@@ -87,7 +87,7 @@ internal class RestCompressor(
         val dz = az - fastAccel[2]
         val accelDeviation = sqrt(dx * dx + dy * dy + dz * dz)
         fastAccel[0] += dx * alpha; fastAccel[1] += dy * alpha; fastAccel[2] += dz * alpha
-        val still = dtNs <= MAX_SAMPLE_GAP_NS && sqrt(gx * gx + gy * gy + gz * gz) < STILL_GYRO && accelDeviation < STILL_ACCEL
+        val still = dtNs <= MAX_SAMPLE_GAP_NS && sqrt(gx * gx + gy * gy + gz * gz) < STILL_GYRO && accelDeviation < stillAccel
         if (!still) {
             if (dropping) commit(previousNs, t)
             stillStartNs = Long.MIN_VALUE

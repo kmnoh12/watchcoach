@@ -30,6 +30,14 @@ class DetectorCompatibilityTest {
         }
     }
 
+    @Test fun olderPhonesKeepTheirLungeRules() {
+        val profile = ExerciseTrackingProfiles.resolve("reverse_lunge")
+        val phone = DetectorCompatibility.announced - "slow-lunge-return"
+        assertEquals("vertical-press-return-family-v6+rest1", DetectorCompatibility.forPhone(profile, phone).id)
+        assertEquals("vertical-press-return-family-v2+rest1",
+            DetectorCompatibility.forPhone(profile, phone - "lunge-walking-filter").id)
+    }
+
     @Test fun olderPhonesKeepTheLyingExtensionReturn() {
         val profile = ExerciseTrackingProfiles.resolve("ez_lying_extension")
         val previous = DetectorCompatibility.forPhone(profile, DetectorCompatibility.announced - "lying-extension-return")
