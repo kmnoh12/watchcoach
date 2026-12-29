@@ -54,6 +54,8 @@ class CycleAxisRepDetector(
     /** Keep PCA eigenvector sign continuous across sliding windows so a near-orthogonal wrist axis cannot flip 180° mid-set. */
     private val stableAxisSign: Boolean = false,
     private val rejectSplitReturn: Boolean = false,
+    private val handwardX: Int = ForearmAxis.DEFAULT_HANDWARD_X,
+    private val displayUpY: Int = 1,
 ) {
     companion object {
         private const val MIN_SAMPLE_GAP_NS = 38_000_000L
@@ -129,7 +131,8 @@ class CycleAxisRepDetector(
     private data class PhaseEvent(val event: ProfiledMotionRepEvent, val emittedNs: Long, val lock: KernelLock?)
     private val phases = if (phaseKernel) emptyList() else List(4) {
         CycleAxisRepDetector(countOnReturn, true, dynOnly, requireOpeningRotation, validateOpeningLift,
-            confirmOpeningReversal = confirmOpeningReversal, stableAxisSign = stableAxisSign)
+            confirmOpeningReversal = confirmOpeningReversal, stableAxisSign = stableAxisSign,
+            handwardX = handwardX, displayUpY = displayUpY)
     }
     private val phaseEvents = Array(4) { ArrayDeque<PhaseEvent>() }
     private val phaseLocks = arrayOfNulls<KernelLock>(4)
@@ -745,7 +748,15 @@ class CycleAxisRepDetector(
             for (i in 0 until n) s += (series[a].data[from + i] - mean[a]) * (series[b].data[from + i] - mean[b])
             cov[a][b] = s / n; cov[b][a] = s / n
         }
-        var v = doubleArrayOf(1.0, 0.7, 0.3)
+        // The same seed must follow the mounting in every window. A fixed device seed can
+        // start on the opposite side of the dominant motion when the wrist is mirrored.
+        val gyroSource = series === gyro
+        var v = if (gyroSource) {
+            // Angular velocity is axial: in addition to the acceleration signs, multiply by their determinant.
+            doubleArrayOf(displayUpY.toDouble(), 0.7 * handwardX, 0.3 * handwardX * displayUpY)
+        } else {
+            doubleArrayOf(handwardX.toDouble(), 0.7 * displayUpY, 0.3)
+        }
         repeat(40) {
             val w = DoubleArray(3) { a -> cov[a][0] * v[0] + cov[a][1] * v[1] + cov[a][2] * v[2] }
             val norm = sqrt(w.sumOf { it * it }).let { if (it == 0.0) 1.0 else it }

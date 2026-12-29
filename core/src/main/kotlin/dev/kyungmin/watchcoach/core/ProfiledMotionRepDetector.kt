@@ -576,6 +576,8 @@ class ProfiledMotionRepDetector(
         confirmOpeningReversal = algorithmId == EXTENSION_OPENING_REVERSAL,
         stableAxisSign = algorithmId in setOf(STABLE_CABLE_RAISE, STABLE_DUMBBELL_RAISE),
         rejectSplitReturn = splitRaiseReturn,
+        handwardX = handwardX,
+        displayUpY = displayUpY,
     ).also { if (gripGuard != null) it.guardOpening() } else null
     private val arcCounter = if (profile.family == MotionFamily.ARC_RETURN) ForearmRotationRepDetector(profile, compressRest = false) else null
     private val excursionCounter = if (press == null && !legacyLobes &&
