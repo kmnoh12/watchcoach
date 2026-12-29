@@ -70,7 +70,8 @@ object DisplayLabels {
     }
 
     fun libraryGroup(context: Context, key: String, fallback: String = key): String =
-        lookupString(context, "lib_group_$key") ?: fallback
+        if (key == "cardio") context.getString(R.string.cardio_home)
+        else lookupString(context, "lib_group_$key") ?: fallback
 
     fun taxonomySection(context: Context, key: String, fallback: String = key): String {
         val resKey = TAXONOMY_SECTION_KEYS[key] ?: "tax_section_$key"

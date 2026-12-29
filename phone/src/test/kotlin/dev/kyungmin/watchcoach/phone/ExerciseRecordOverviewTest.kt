@@ -14,6 +14,22 @@ import java.time.ZoneId
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class ExerciseRecordOverviewTest {
+    @Test
+    @Config(qualifiers = "en-rUS")
+    fun exerciseHistoryConvertsStoredWeightsToTheSelectedUnit() {
+        val app = RuntimeEnvironment.getApplication()
+        val history = ExerciseHistory(listOf(ExerciseLog("bench", 19000, listOf(
+            LoggedSet(60.0, 10), LoggedSet(WeightUnit.LB.toKg(135.0), 8),
+        ))))
+        val units = WorkoutUnitStore(app)
+        units.saveDefaultUnitIsPounds(true)
+        val pounds = ExerciseRecordOverview.from(app, history, "bench", false)
+        assertEquals("132.3lb × 10 reps\n135lb × 8 reps", pounds.records.single().second)
+        units.saveDefaultUnitIsPounds(false)
+        val kilograms = ExerciseRecordOverview.from(app, history, "bench", false)
+        assertTrue(kilograms.records.single().second.startsWith("60kg × 10 reps"))
+    }
+
     @Test fun aBrokenDateInOldExerciseHistoryDoesNotHideTheValidRecords() {
         val app = RuntimeEnvironment.getApplication()
         val good = ExerciseLog("curl", 19_000, listOf(LoggedSet(20.0, 8)))

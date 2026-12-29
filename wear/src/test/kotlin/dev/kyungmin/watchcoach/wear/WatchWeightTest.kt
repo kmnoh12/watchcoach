@@ -9,6 +9,8 @@ class WatchWeightTest {
     @Test fun poundsDisplayUsesPhoneRounding() {
         assertEquals("50", watchWeightText(50.0 / 2.20462, WeightUnit.LB))
         assertEquals("27.6", watchWeightText(12.5, WeightUnit.LB))
+        assertEquals("226", watchWeightText(102.5, WeightUnit.LB))
+        assertEquals("226", watchWeightInputText(102.5, WeightUnit.LB))
         assertEquals("12.56", watchWeightText(12.56, WeightUnit.KG))
     }
 

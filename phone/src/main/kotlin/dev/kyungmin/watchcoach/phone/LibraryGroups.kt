@@ -15,7 +15,11 @@ class LibraryHistory(val last: Map<String, String> = emptyMap(), val recent: Lis
         /** One session is a try, not a habit. */
         private const val HABIT_SESSIONS = 2
 
-        fun from(history: ExerciseHistory, today: Long, unit: dev.kyungmin.watchcoach.core.WeightUnit = dev.kyungmin.watchcoach.core.WeightUnit.KG): LibraryHistory {
+        fun from(
+            history: ExerciseHistory, today: Long,
+            unit: dev.kyungmin.watchcoach.core.WeightUnit = dev.kyungmin.watchcoach.core.WeightUnit.KG,
+            repsLabel: (Int) -> String = { "${it}회" },
+        ): LibraryHistory {
             fun done(set: LoggedSet) = set.completed && !set.isWarmup && if (set.durationSeconds != null) set.durationSeconds!! > 0 else set.repsEntered && set.reps > 0
             val logs = history.all.filter { log -> log.epochDay <= today && log.sets.any(::done) }.groupBy { it.exerciseId }
             val newest = logs.mapValues { (_, list) -> list.maxWith(compareBy({ it.epochDay }, { it.startedAtMs })) }
@@ -28,7 +32,7 @@ class LibraryHistory(val last: Map<String, String> = emptyMap(), val recent: Lis
                     else log.sets.filter(::done).maxWith(compareBy({ it.weightKg ?: 0.0 }, { it.durationSeconds ?: it.reps }))
                     val amount = best.durationSeconds?.let(HoldExercise::time)
                     val weight = best.weightKg?.takeIf { it > 0 }?.let { unit.text(it) + unit.label }
-                    if (weight != null) "$weight × ${amount ?: best.reps}" else amount ?: "${best.reps}회"
+                    if (weight != null) "$weight × ${amount ?: best.reps}" else amount ?: repsLabel(best.reps)
                 },
                 newest.entries.sortedWith(compareByDescending<Map.Entry<String, dev.kyungmin.watchcoach.core.ExerciseLog>> { it.value.epochDay }
                     .thenByDescending { it.value.startedAtMs }.thenByDescending { it.value.exerciseIndex }).map { it.key }.take(MAX_LISTED),
@@ -53,6 +57,7 @@ object LibraryGroups {
 
     /** Stable ASCII code keys for every built-in library group and taxonomy section title. */
     internal val TITLE_KEYS: Map<String, String> = mapOf(
+        "유산소" to "cardio",
         "고블릿 스쿼트" to "goblet_squat",
         "그 외" to KEY_OTHERS,
         "글루트 킥백" to "glute_kickback",

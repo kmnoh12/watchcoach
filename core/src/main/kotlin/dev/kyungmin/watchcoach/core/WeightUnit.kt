@@ -11,7 +11,10 @@ enum class WeightUnit(val label: String, private val unitsPerKg: Double) {
 
     fun fromKg(weightKg: Double): Double = weightKg * unitsPerKg
     fun toKg(weight: Double): Double = weight / unitsPerKg
-    fun text(weightKg: Double): String = cleanWeightText(fromKg(weightKg))
+    fun text(weightKg: Double): String {
+        val display = cleanWeightText(fromKg(weightKg))
+        return if (this == LB) display.removeSuffix(".0") else display
+    }
 
     companion object {
         fun fromLabel(label: String?): WeightUnit = if (label == LB.label) LB else KG

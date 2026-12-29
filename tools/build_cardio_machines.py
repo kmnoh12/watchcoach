@@ -3,7 +3,7 @@
 
   python3 tools/build_cardio_machines.py
 
-Writes tools/viewer3d/cardio/machines.glb. Also there, edited by hand: the viewer's cardio scripts and hands.json
+Writes tools/viewer3d/cardio/machines.glb and machines_en.glb. Also there, edited by hand: the viewer's cardio scripts and hands.json
 (the body's points with closed hands, same order as human_v5/base.json).
 """
 import json, struct
@@ -13,10 +13,15 @@ REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "tools/viewer3d/cardio"
 # The gym scene's treadmill screen shows a real maker's name; the app gets the same screen without it.
 SCREENS = {"new_redon_led": REPO / "promo/parts/gym_print/treadmill_console_plain.png"}
+ENGLISH_SCREENS = {
+    **SCREENS,
+    "step_console": REPO / "promo/parts/gym_print/step_console_en.png",
+    "bike_console": REPO / "promo/parts/gym_print/bike_console_en.png",
+}
 MACHINES = ["P_treadmill", "Rotating stair climber", "Upright exercise cycle"]
 
 
-def extract(source: Path, names: list[str], target: Path) -> None:
+def extract(source: Path, names: list[str], target: Path, screens: dict[str, Path]) -> None:
     raw = source.read_bytes()
     size = struct.unpack_from("<I", raw, 12)[0]
     gltf = json.loads(raw[20:20 + size])
@@ -54,7 +59,7 @@ def extract(source: Path, names: list[str], target: Path) -> None:
             if "sampler" in t:
                 t["sampler"] = keep("samplers", t["sampler"], lambda s: s)
             def image(i):
-                swap = SCREENS.get(i.get("name"))
+                swap = screens.get(i.get("name"))
                 if swap is None:
                     i["bufferView"] = view(i["bufferView"])
                     return i
@@ -108,5 +113,6 @@ def extract(source: Path, names: list[str], target: Path) -> None:
 
 
 OUT.mkdir(parents=True, exist_ok=True)
-extract(REPO / "promo/sim/public/assets/gym_world.glb", MACHINES, OUT / "machines.glb")
-print("machines.glb", (OUT / "machines.glb").stat().st_size // 1024, "KB")
+for filename, screens in [("machines.glb", SCREENS), ("machines_en.glb", ENGLISH_SCREENS)]:
+    extract(REPO / "promo/sim/public/assets/gym_world.glb", MACHINES, OUT / filename, screens)
+    print(filename, (OUT / filename).stat().st_size // 1024, "KB")

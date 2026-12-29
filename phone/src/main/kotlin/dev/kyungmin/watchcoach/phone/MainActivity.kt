@@ -892,7 +892,8 @@ class MainActivity : ComponentActivity() {
         restorablePlace = place
         returnFromLibrary = onReturn
         val done = LibraryHistory.from(history, java.time.LocalDate.now().toEpochDay(),
-            if (WorkoutUnitStore(this).defaultUnitIsPounds()) dev.kyungmin.watchcoach.core.WeightUnit.LB else dev.kyungmin.watchcoach.core.WeightUnit.KG)
+            if (WorkoutUnitStore(this).defaultUnitIsPounds()) dev.kyungmin.watchcoach.core.WeightUnit.LB else dev.kyungmin.watchcoach.core.WeightUnit.KG
+        ) { countText(R.plurals.count_reps, it) }
         val picks = LibraryPicks(inWorkout, onSelect, onRemove, visit).also { libraryPicks = it }
         showStandalone(ComposeView(this).apply {
             setContent {

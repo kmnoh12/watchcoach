@@ -1035,7 +1035,7 @@
    "srcHash": "63cf450c"
   },
   "watch_stat_volume_lb": {
-   "text": "Volume lb",
+   "text": "Volume (lb)",
    "srcHash": "e5931725"
   },
   "watch_stat_avg_hr": {
@@ -3279,7 +3279,7 @@
    "srcHash": "b291a522"
   },
   "stats_week_compare": {
-   "text": "vs. last week by %1$s  %2$s",
+   "text": "Through %1$s · %2$s vs. last week",
    "srcHash": "906bebd0"
   },
   "cd_stats_week": {
@@ -3943,11 +3943,11 @@
    "srcHash": "27a80d84"
   },
   "speed_example_raise_lb": {
-   "text": "185lb × 6",
+   "text": "185 lb × 6",
    "srcHash": "79d7fa18"
   },
   "speed_example_keep_lb": {
-   "text": "175lb × 10",
+   "text": "175 lb × 10",
    "srcHash": "f309db87"
   },
   "settings_error_saved": {
@@ -5074,7 +5074,7 @@
    "srcHash": "2224c1a5"
   },
   "cardio_flights": {
-   "text": "%1$s stairs",
+   "text": "%1$s steps",
    "srcHash": "8b715905"
   },
   "cardio_stair_count": {

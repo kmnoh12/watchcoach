@@ -37,6 +37,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
+import dev.kyungmin.watchcoach.phone.DisplayLabels
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -100,7 +102,8 @@ fun WorkoutKeypad(
             Box(Modifier.fillMaxWidth().height(1.dp).background(KColors.Hairline))
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    FitText(setName, KColors.Bone, 15.sp, fontWeight = FontWeight.Medium)
+                    val lines = if (cardio != null && !DisplayLabels.isKorean(LocalContext.current)) 2 else 1
+                    FitText(setName, KColors.Bone, 15.sp, fontWeight = FontWeight.Medium, maxLines = lines)
                     FitText(cardio?.label ?: if (weight) stringResource(R.string.keypad_weight) else if (seconds) stringResource(R.string.col_time) else stringResource(R.string.keypad_reps), KColors.Soft, 14.sp)
                 }
                 // The switch already shows the unit. Keep its space clear even for a six-digit entry.

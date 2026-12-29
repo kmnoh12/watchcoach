@@ -80,11 +80,18 @@ private fun WatchWorkoutFace.layoutBoardHeart(line: Float) {
     size(target, 12f); size(heartRate, 13f); size(bpm, 9f)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     fun measure(text: CharSequence, units: Float) = paint.apply { textSize = units }.measureText(text.toString())
-    val of = measure(target.text, 24f)
     val rate = measure(heartRate.text, 26f) * 1.05f
     val unit = measure(bpm.text, 18f)
     val beat = if (heart.visibility == View.VISIBLE) 26f else 0f
-    var x = 216f - (of + 18f + beat + (if (beat > 0f) 5f else 0f) + rate + 5f + unit) / 2f
+    val heartWidth = 18f + beat + (if (beat > 0f) 5f else 0f) + rate + 5f + unit
+    val measured = measure(target.text, 24f)
+    // The stairs summary can reach the round bezel before the heart-rate unit fits.
+    val available = 380f - heartWidth
+    val of = if (board == WatchBoard.TIMED && resources.configuration.locales[0].language == "en" && measured > available) {
+        size(target, 12f * available / measured)
+        available
+    } else measured
+    var x = 216f - (of + heartWidth) / 2f
     fun put(view: View, from: Float, width: Float) {
         place(view, (from - 4).roundToInt(), (line - 30).toInt(), (from + width + 4).roundToInt(), (line + 10).toInt())
         if (view is android.widget.TextView) baseline(view, line)

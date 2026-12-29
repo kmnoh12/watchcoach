@@ -12,7 +12,10 @@ internal data class ExerciseRecordOverview(val records: List<Pair<String, String
                 .filter { it.second.isNotEmpty() }
                 .sortedWith(compareByDescending<Pair<ExerciseLog, List<LoggedSet>>> { it.first.epochDay }.thenByDescending { it.first.startedAtMs })
             val sets = rows.flatMap { it.second }
-            fun result(set: LoggedSet) = set.weightKg?.let { it.toString().removeSuffix(".0") + "kg × " }.orEmpty() +
+            val pounds = WorkoutUnitStore(context).defaultUnitIsPounds()
+            fun result(set: LoggedSet) = set.weightKg?.let {
+                if (pounds) WeightUnit.LB.text(it) + "lb × " else it.toString().removeSuffix(".0") + "kg × "
+            }.orEmpty() +
                 (if (hold) HoldExercise.time(requireNotNull(set.durationSeconds)) else context.countText(R.plurals.count_reps, set.reps)) + (if (set.isWarmup) context.getString(R.string.rec_warmup_suffix) else "")
             return ExerciseRecordOverview(
                 rows.take(3).map { (log, done) -> LocalDate.ofEpochDay(log.epochDay).toString() to

@@ -118,7 +118,7 @@
     <string name="cardio_avg_speed">Average speed</string>
     <string name="cardio_distance">Distance</string>
     <string name="cardio_end">End</string>
-    <string name="cardio_flights">%1$s stairs</string>
+    <string name="cardio_flights">%1$s steps</string>
     <string name="cardio_floor_unit">floors</string>
     <string name="cardio_floors">↑ %1$s · ↓ %2$s floors</string>
     <string name="cardio_floors_down">Floors down</string>
@@ -801,9 +801,9 @@
     <string name="settings_theme">Theme</string>
     <string name="settings_weight_unit">Weight unit</string>
     <string name="speed_example_keep">80kg × 10</string>
-    <string name="speed_example_keep_lb">175lb × 10</string>
+    <string name="speed_example_keep_lb">175 lb × 10</string>
     <string name="speed_example_raise">85kg × 6</string>
-    <string name="speed_example_raise_lb">185lb × 6</string>
+    <string name="speed_example_raise_lb">185 lb × 6</string>
     <string name="speed_fast">Fast</string>
     <string name="speed_fast_hint">Weight goes up as soon as you hit the target.</string>
     <string name="speed_normal">Normal</string>
@@ -850,7 +850,7 @@
     <string name="stats_total_time">Total time</string>
     <string name="stats_total_volume">Total volume</string>
     <string name="stats_volume">Volume</string>
-    <string name="stats_week_compare">"vs. last week by %1$s  %2$s"</string>
+    <string name="stats_week_compare">Through %1$s · %2$s vs. last week</string>
     <string name="stats_week_volume">Volume this week</string>
     <string name="stats_workouts">Workouts</string>
     <string name="store_camera_error">Camera tracking failed. Reopen the camera and try again.</string>

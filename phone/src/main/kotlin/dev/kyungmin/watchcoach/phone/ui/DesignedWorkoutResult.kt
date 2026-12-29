@@ -48,7 +48,10 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import dev.kyungmin.watchcoach.phone.DisplayLabels
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Velocity
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -349,7 +352,8 @@ internal fun ResultChangeSummaryCard(data: ResultPresentation) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 record.name, color = KColors.Bone, fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                maxLines = if (DisplayLabels.isKorean(LocalContext.current)) 1 else 2,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f).padding(end = 10.dp),
                             )
                             Column(horizontalAlignment = Alignment.End) {
@@ -472,15 +476,32 @@ internal fun ResultHeadlineStats(data: ResultPresentation) {
         val widthCap = (maxWidth.value / 328f).coerceIn(0.82f, 1f)
         val valueSp = (30f * minOf(1f, 1.25f / fontScale) * widthCap).sp
         val unitSp = (14f * minOf(1f, 1.25f / fontScale) * widthCap).sp
+        val measurer = rememberTextMeasurer()
+        val volumeWidth = with(LocalDensity.current) { (maxWidth - 12.dp).toPx() * 1.4f / 3.4f }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             val stats = data.headline(LocalContext.current)
             val cardio = data.cardioOnly.isNotEmpty()
             stats.forEachIndexed { i, (value, unit, label) ->
                 Column(Modifier.weight(if (cardio) 1f else if (i == 1) 1.4f else 1f)) {
-                    Text(androidx.compose.ui.text.buildAnnotatedString {
+                    val scale = when {
+                        unit == "lb" && !cardio -> {
+                            // Reserve space for the unit even on the narrower share preview.
+                            val width = measurer.measure("$value $unit", TextStyle(fontSize = valueSp, fontWeight = FontWeight.SemiBold)).size.width
+                            minOf(1f, volumeWidth / width.coerceAtLeast(1))
+                        }
+                        cardio && value.length + unit.length > 7 -> .8f
+                        else -> 1f
+                    }
+                    val text = androidx.compose.ui.text.buildAnnotatedString {
                         append(value)
-                        if (unit.isNotEmpty()) { pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = unitSp, color = ResultMuted, fontWeight = FontWeight.Normal)); append(" $unit"); pop() }
-                    }, color = ResultMint, fontSize = if (cardio && value.length + unit.length > 7) valueSp * .8f else valueSp, fontWeight = FontWeight.SemiBold, maxLines = if (cardio) 2 else 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        if (unit.isNotEmpty()) {
+                            pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = unitSp * scale, color = ResultMuted, fontWeight = FontWeight.Normal))
+                            append(" $unit")
+                            pop()
+                        }
+                    }
+                    Text(text, color = ResultMint, fontSize = valueSp * scale, fontWeight = FontWeight.SemiBold,
+                        maxLines = if (cardio) 2 else 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     FitText(label, ResultMuted, 12.sp, maxLines = if (cardio) 3 else 2)
                 }
             }
@@ -609,7 +630,7 @@ internal fun ResultNumbers(data: ResultPresentation, compact: Boolean = false) {
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         data.headline(LocalContext.current).forEach { (number, unit, label) ->
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(if (compact) 8.dp else 10.dp)).background(ResultRaised).padding(if (compact) 10.dp else 11.dp)) {
+            Column(Modifier.weight(if (unit == "lb") 1.4f else 1f).clip(RoundedCornerShape(if (compact) 8.dp else 10.dp)).background(ResultRaised).padding(if (compact) 10.dp else 11.dp)) {
                 Text(androidx.compose.ui.text.buildAnnotatedString {
                     append(number)
                     if (unit.isNotEmpty()) {
