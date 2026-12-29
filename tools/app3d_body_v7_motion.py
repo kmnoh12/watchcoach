@@ -2488,7 +2488,117 @@ def shrug_machine(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def cable_overhead_extension(rig, c, acts, P, S, info):
+    """split stance leaning forward away from the low cable tower so the cable clears the head and back cleanly"""
+    F = len(S)
+    t = acts
+    # Start from the neutral standing frame 0 for the whole body, then build the split-stance forward lean cleanly.
+    P = np.repeat(P[:1], F, 0)
+    S, info = rig.skeleton(P)
+
+    # Shift pelvis slightly forward (-Y) and down (-Z) for an athletic split stance.
+    pelv0 = joint(rig, S, "pelvis")[0]
+    pelv_shift = np.array([0.0, -.12, -.045])
+    pelv1 = pelv0 + pelv_shift
+    # Rotate upper body (pelvis + spine + neck + head + clavicles + arms) forward by +25 deg around +X at pelvis1.
+    lean = np.radians(25.0)
+    R_lean = rodrigues(np.array([lean, 0.0, 0.0]))
+    D_upper = np.tile(np.eye(4), (F, 1, 1))
+    D_upper[:, :3, :3] = R_lean
+    D_upper[:, :3, 3] = pelv1 - R_lean @ pelv0
+
+    leg_bones = {rig.ni[n + s] for s in "lr" for n in ("thigh_", "calf_", "foot_", "ball_")}
+    for j in range(len(rig.names)):
+        if j in leg_bones:
+            S[:, j, :3, 3] += pelv_shift
+        else:
+            S[:, j] = D_upper @ S[:, j]
+    for s in "lr":
+        info[s]["elbow"] = (D_upper[:, :3, :3] @ info[s]["elbow"][..., None])[..., 0] + D_upper[:, :3, 3]
+
+    # Place split stance feet flat on the floor: left foot forward, right foot back.
+    ft_l0 = joint(rig, S, "foot_l")[0]
+    ft_r0 = joint(rig, S, "foot_r")[0]
+    # Keep foot z at original floor height (~0.092) while shifting pelvis down by 0.045 gave ft z = 0.047 -> restore to 0.092.
+    foot_z = ft_l0[2] - pelv_shift[2]
+    ft_l_target = np.broadcast_to(np.array([.17, pelv1[1] - .21, foot_z]), (F, 3))
+    ft_r_target = np.broadcast_to(np.array([-.17, pelv1[1] + .23, foot_z]), (F, 3))
+    leg_to(rig, S, "l", ft_l_target)
+    leg_to(rig, S, "r", ft_r_target)
+
+    # Fix upper arms pointing forward-and-upward, elbows right beside the head, extending the bar up & forward.
+    u, l, h = (rig.ni[n + "l"] for n in ("upperarm_", "lowerarm_", "hand_"))
+    Lu = np.linalg.norm(rig.P[l] - rig.P[u])
+    Lf = np.linalg.norm(rig.P[h] - rig.P[l])
+    # Upper arms angled 16 deg forward of vertical, slightly narrower than shoulders for classic overhead triceps form.
+    u_dir_l = nrm(np.array([-.02, -np.sin(np.radians(16.0)), np.cos(np.radians(16.0))]))
+    u_dir_r = nrm(np.array([.02, -np.sin(np.radians(16.0)), np.cos(np.radians(16.0))]))
+    # Forearm sweeps from behind head (+16 deg above +Y, elb ~58 deg) to overhead forward lockout (108 deg, elb ~168 deg).
+    phi = np.radians(16.0 + 92.0 * t)
+    fore = np.stack([np.zeros(F), np.cos(phi), np.sin(phi)], 1)
+    # Use grasp() so both closed hands wrap cleanly around the horizontal bar shaft throughout the arc.
+    grips = []
+    for s, sg, u_dir in (("l", 1, u_dir_l), ("r", -1, u_dir_r)):
+        sh = joint(rig, S, "upperarm_" + s)
+        el = sh + u_dir * Lu
+        wr = el + fore * Lf
+        # Palm faces away from head/up-forward (cross of bar axis +X and forearm).
+        fingers = fore
+        palm = np.stack([np.zeros(F), -np.sin(phi), np.cos(phi)], 1)
+        info[s]["elbow"] = el
+        grips.append(grasp(rig, P, S, info, s, wr, fingers, palm, .022, (.070, .033), curl=True))
+
+    # Position the straight bar, swivel collar/stem, carabiner, active cable and weight stack cleanly.
+    bar_c = play(((grips[0] + grips[1]) / 2)[:, None], acts, c.acts)[:, 0]
+    named = c.named()
+    cables = [i for i, n in named.items() if n == "cable_out_main"]
+    pulley = min(c.ends(cables[0]), key=lambda p: p[2])
+    to_pulley = nrm(pulley - bar_c)
+
+    # Rigidly move bar_main + swivel_main_collar (centered on bar_c).
+    bar_recs = [i for i, n in named.items() if n in ("bar_main", "swivel_main_collar")]
+    bar_objs = [i for i, (o, _, _) in enumerate(c.objs) if o["name"] in ("bar_main", "swivel_main_collar")]
+    b0 = c.part(bar_recs[0]).box(0)
+    bar_orig = (b0[0] + b0[1]) / 2
+    for i in bar_recs:
+        c.hold(i)
+    for i in bar_objs:
+        c.objs[i] = (*c.objs[i][:2], c.objs[i][2][:1])
+    c.rigid(bar_recs, bar_objs, np.eye(3), bar_c - bar_orig)
+
+    # Swivel stem + carabiner hang from bar_c toward the low pulley.
+    swivel_recs = [i for i in range(len(c.recs)) if len(c.recs[i]["pos"]) > 1
+                   and i not in bar_recs and i not in cables
+                   and (named.get(i, "").startswith(("swivel_main_stem", "carabiner")) or i in (28, 29))]
+    swivel_objs = [i for i, (o, _, _) in enumerate(c.objs)
+                   if o["name"] == "swivel_main_stem" or o["name"].startswith("carabiner_main_")]
+    # Frame-0 direction from bar_orig to frame-0 active cable upper end.
+    eye0 = max(c.ends(cables[0]), key=lambda p: p[2])
+    dir0 = nrm(eye0 - bar_orig)
+    R_sw = swing(np.broadcast_to(dir0, to_pulley.shape), to_pulley, np.broadcast_to([1.0, 0.0, 0.0], to_pulley.shape))
+    t_sw = bar_c - np.einsum("fij,j->fi", R_sw, bar_orig)
+    for i in swivel_recs:
+        c.hold(i)
+    for i in swivel_objs:
+        c.objs[i] = (*c.objs[i][:2], c.objs[i][2][:1])
+    c.rigid(swivel_recs, swivel_objs, R_sw, t_sw)
+
+    # Active cable from low pulley to rotated carabiner eye, and weight stack follows cable payout.
+    eye = np.einsum("fij,j->fi", R_sw, eye0) + t_sw
+    for ci in cables:
+        c.hold(ci)
+        c.aim(ci, eye, near=pulley)
+    from retarget_app3d_cable_hands import span
+    for i in c.objects("cable_out_main"):
+        obj, verts, matrices = c.objs[i]
+        span(obj, np.broadcast_to(pulley, eye.shape), eye, axis=1, radial=np.linalg.norm(matrices[0, 0, :3]))
+        c.objs[i] = (obj, verts, np.asarray(obj["m"]).reshape(-1, 4, 4))
+    stack_follows(c, np.linalg.norm(eye - pulley, axis=1))
+    return P, S, info
+
+
 MOTIONS = {
+    "cable_overhead_extension": cable_overhead_extension,
     "shrug_machine": shrug_machine,
     "sissy_squat": sissy_squat,
     "concentration_curl": concentration_curl,
