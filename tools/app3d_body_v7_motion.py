@@ -2279,7 +2279,41 @@ def concentration_curl(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def sissy_squat(rig, c, acts, P, S, info):
+    """keep the balls of the feet flat on the floor while heels lift, and rest both hands naturally on the hips"""
+    # Keep the toe/ball bones flat on the floor (frame-0 orientation) while heels lift and knees drive forward.
+    for s in "lr":
+        b = rig.ni["ball_" + s]
+        ball = joint(rig, S, "ball_" + s)
+        R0 = S[0, b, :3, :3]
+        S[:, b, :3, :3] = R0
+        S[:, b, :3, 3] = ball - R0 @ rig.P[b]
+        dz = ball[0, 2] - ball[:, 2]
+        if np.abs(dz).max() > 1e-4:
+            S[:, b, 2, 3] += dz
+    # Lift the posed skeleton slightly where the foot-to-ball skin blend dips below the frame-0 floor level.
+    Q0 = rig.pose(P, S, info)
+    floor_z = Q0[0, :, 2].min()
+    lift = np.maximum(0.0, floor_z - Q0[:, :, 2].min(1))
+    if lift.max() > 1e-4:
+        S[:, :, 2, 3] += lift[:, None]
+        for s in "lr":
+            info[s]["elbow"][:, 2] += lift
+    # Place both hands naturally on the waist/hips in the pelvis/spine_01 frame (replacing the floating arms).
+    M = S[:, rig.ni["spine_01"]]
+    at = lambda p: M[:, :3, :3] @ np.asarray(p, float) + M[:, :3, 3]
+    way = lambda v: M[:, :3, :3] @ np.asarray(v, float)
+    for s, sg in (("l", 1), ("r", -1)):
+        set_hand(rig, S, info, s,
+                 at([.196 * sg, -.020, 1.015]),
+                 at([.360 * sg, .070, 1.125]),
+                 way([-.22 * sg, -.91, -.35]),
+                 way([-.93 * sg, .24, -.26]))
+    return P, S, info
+
+
 MOTIONS = {
+    "sissy_squat": sissy_squat,
     "concentration_curl": concentration_curl,
     "plate_front_raise": plate_front_raise,
     "ez_lying_extension": ez_lying_extension,
