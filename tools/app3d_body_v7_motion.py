@@ -2796,6 +2796,7 @@ def dip_motion(weighted=False):
 
 
 MOTIONS = {
+    "weighted_dip_tower": dip_motion(weighted=True),
     "pullup_dip_tower": dip_motion(weighted=False),
     "cuban_press": cuban_press,
     "decline_barbell_bench_press": decline_bench_rollers,
