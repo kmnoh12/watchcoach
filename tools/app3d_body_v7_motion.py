@@ -325,16 +325,21 @@ def cable_kickback(rig, c, acts, P, S, info):
     return P, S, info
 
 
-def stack_follows(c, run):
-    """the selected plates and their down cable rise by what the cable pays out, run = pulley-to-handle length per clip frame"""
+def stack_follows(c, run, side=None):
+    """the selected plates and their down cable rise by what the cable pays out, run = pulley-to-handle length per clip frame;
+    side (+1/-1) picks the tower at +x or -x where both towers work"""
     rise = np.outer(run - run[0], [0, 0, 1])
-    lift = c.recs[c.pick("selected_plate_0")[0]]["pos"]
+    bx = c.boxes()
+    here = lambda x: side is None or x * side > 0
+    on = {i for i, (lo, hi) in enumerate(bx) if here(lo[0] + hi[0])}
+    lift = c.recs[next(i for i in c.pick("selected_plate_0") if i in on)]["pos"]
     lift = lift - lift[0]
-    stack = [i for i, r in enumerate(c.recs) if len(r["pos"]) == len(lift) and np.abs(r["pos"] - r["pos"][0] - lift).max() < 2e-3]
-    down = [i for i, r in enumerate(c.recs) if len(r["pos"]) == len(lift) and i not in stack and np.abs(r["pos"] - r["pos"][0] - lift / 2).max() < 2e-3 and np.ptp(r["s"], 0).max() > .1]
+    stack = [i for i, r in enumerate(c.recs) if i in on and len(r["pos"]) == len(lift) and np.abs(r["pos"] - r["pos"][0] - lift).max() < 2e-3]
+    down = [i for i, r in enumerate(c.recs) if i in on and len(r["pos"]) == len(lift) and i not in stack and np.abs(r["pos"] - r["pos"][0] - lift / 2).max() < 2e-3 and np.ptp(r["s"], 0).max() > .1]
     for i in stack:
         c.hold(i)
-    plates = [i for i, (o, _, M) in enumerate(c.objs) if o["name"].startswith(("selected_plate", "selector_pin")) and len(M) > 1]
+    plates = [i for i, (o, v, M) in enumerate(c.objs) if o["name"].startswith(("selected_plate", "selector_pin")) and len(M) > 1
+              and here((v @ M[0, :3, :3] + M[0, 3, :3])[:, 0].mean())]
     for i in plates:
         c.objs[i] = (*c.objs[i][:2], c.objs[i][2][:1])
     c.rigid(stack, plates, np.eye(3), rise)
@@ -3757,8 +3762,74 @@ def dumbbell_deadlift_hinge(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def cable_external_rotation(rig, c, acts, P, S, info):
+    """Both arms: each fist closes on a D-handle hooked to the opposite tower, elbows at 90 deg beside the ribs, forearms sweeping out together."""
+    from app3d_body_v7_contacts import Clip
+    from retarget_app3d_cable_hands import span
+
+    F = len(S)
+    t = np.asarray(acts, float)
+    P = np.repeat(P[:1], F, 0)
+    S, info = rig.skeleton(P)
+    step = np.array([0, -.10, 0])                                          # nearer the pulleys: the cables pull more across
+    S[:, :, :3, 3] += step
+    c.hide(c.pick("ER_end_ferrule", "ER_end_ferrule.001"), c.objects("ER_end_ferrule", "ER_end_ferrule.001"))
+    donor = Clip(c.jp.parent, "crossover_reverse_fly", c.cat)
+    donor.resample(1 - donor.acts)                                         # arms open first: the two handles lie far apart
+    near = lambda i, x: min(donor.ends(i), key=lambda p: np.linalg.norm(p - x))
+    ang = np.radians(-58.0 * t * t * (3.0 - 2.0 * t))                      # straight ahead -> 58 deg out
+    frame = lambda a, d: np.stack([a, d, np.cross(a, d)], -1)
+    square = lambda a, d: nrm(d - a * (d * a).sum(-1, keepdims=True))
+    for s, m in (("l", 1), ("r", -1)):
+        u, l, h = (rig.P[rig.ni[n + s]] for n in ("upperarm_", "lowerarm_", "hand_"))
+        elbow = joint(rig, S, "upperarm_" + s) + np.linalg.norm(l - u) * nrm(np.array([.24 * m, -.03, -.97]))
+        # the left hand stays a little higher, so the crossing cables pass each other
+        fore = nrm(np.stack([-m * np.sin(ang), -np.cos(ang), np.full(F, .06 * m)], 1))
+        palm = np.stack([-m * np.cos(ang), np.sin(ang), np.zeros(F)], 1)
+        info[s]["elbow"] = elbow
+        grip = grasp(rig, P, S, info, s, elbow + fore * np.linalg.norm(h - l), fore, palm, .022, (.070, .035), curl=True)
+        axis = np.cross(fore, palm) * -m                                   # thumb side up
+
+        # the kit D-handle of the reverse fly, with the carabiner ring that only its .wgm draws
+        first = len(c.recs), len(c.objs)
+        c.copy_parts_from(donor, [f"grip_{s}", *(f"handle_{s}_{k}" for k in ("-1a", "-1b", "1a", "1b", "bridge")),
+                                  *(f"carabiner_{s}_{k}" for k in range(12))])
+        bar = donor.ends(donor.pick(f"grip_{s}")[0])
+        centre, along = bar.mean(0), nrm(bar[1] - bar[0])
+        along = along * np.sign(along[2])
+        tip = near(donor.pick(f"cable_out_{s}")[0], centre)
+        named = donor.pick(f"cable_out_{s}", f"handle_{s}_bridge", f"carabiner_{s}_5")
+        ring = min((np.linalg.norm((lo + hi) / 2 - tip), i) for i, (lo, hi) in enumerate(donor.boxes()) if i not in named)[1]
+        r = donor.recs[ring]
+        c.recs.append(dict(r, edited=True, added=True))
+        recs, objs = range(first[0], len(c.recs)), range(first[1], len(c.objs))
+        for i in recs:
+            c.hold(i)
+        for i in objs:
+            c.objs[i] = (*c.objs[i][:2], c.objs[i][2][:1])
+
+        name = {"l": "cable.005", "r": "cable"}[s]
+        rope = c.pick(name)
+        pulley = max(c.ends(rope[0]), key=lambda p: abs(p[0]))
+        G, up = (play(x[:, None], acts, c.acts)[:, 0] for x in (grip, axis))
+        up = nrm(up)
+        R = frame(up, square(up, pulley - G)) @ frame(along, square(along, tip - centre)).T
+        at = G - np.einsum("fij,j->fi", R, centre)
+        c.rigid(recs, objs, R, at)
+        end = np.einsum("fij,j->fi", R, tip) + at
+        for i in rope:
+            c.stand(i, pulley, end)
+        for i in c.objects(name):
+            obj, verts, M = c.objs[i]
+            span(obj, np.broadcast_to(pulley, end.shape), end, axis=1, radial=np.linalg.norm(M[0, 0, :3]))
+            c.objs[i] = (obj, verts, np.asarray(obj["m"]).reshape(-1, 4, 4))
+        stack_follows(c, np.linalg.norm(end - pulley, axis=1), side=-m)
+    return P, S, info
+
+
 MOTIONS = {
     "assisted_dip": assisted_dip_motion,
+    "cable_er_both": cable_external_rotation,
     "dumbbell_deadlift": dumbbell_deadlift_hinge,
     "single_arm_landmine_press": single_arm_landmine_grip,
     "sumo_deadlift": sumo_deadlift_stance,
