@@ -118,6 +118,30 @@ class CardioEndTest {
         assertEquals(running.plannedSets.single().workingStartedAtMs.toString(), sent[30])
     }
 
+    @Test fun switchingFromCardioToTimedStrengthAndEditingWeightKeepWatchSetClock() {
+        check(SessionStore(app).saveActive(workout(cardio(), strength(1, false))))
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val activity = controller.get()
+        try {
+            val actions = MainActivity::class.java.getDeclaredField("workoutActions").apply { isAccessible = true }
+                .get(activity) as dev.kyungmin.watchcoach.phone.ui.WorkoutActions
+            actions.onPageSettled(1)
+            val switched = requireNotNull(command())
+            assertEquals("SET", switched[1])
+            assertEquals("leg_press", switched[3])
+            assertTrue("switched strength SET must carry committed set clock", switched.getOrNull(25)?.toLongOrNull() != null)
+
+            actions.onEditValue(1, 0, dev.kyungmin.watchcoach.phone.ui.SetField.WEIGHT, "40")
+            assertTrue(actions.onEditFinished())
+            val edited = requireNotNull(command())
+            assertEquals("SET", edited[1])
+            assertEquals("leg_press", edited[3])
+            assertTrue("weight edit SET must keep committed set clock", edited.getOrNull(25)?.toLongOrNull() != null)
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
     @Test fun theFinishButtonShowsAndSavesTheRunningCardio() {
         check(SessionStore(app).saveActive(workout(cardio(), strength(1, false))))
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
