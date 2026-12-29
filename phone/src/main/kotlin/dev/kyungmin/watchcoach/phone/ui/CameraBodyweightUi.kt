@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -360,11 +361,7 @@ private fun CameraBetaControlPanel(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (ui.supported) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
+            val counterBlock: @Composable () -> Unit = {
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         text = ui.reps.toString(),
@@ -390,23 +387,39 @@ private fun CameraBetaControlPanel(
                             .padding(bottom = 8.dp),
                     )
                 }
-
-                Column(
-                    modifier = Modifier.weight(1f).padding(start = 14.dp, bottom = 6.dp),
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    FitText(ui.autoEndText ?: ui.statusText.ifEmpty { stringResource(R.string.camera_beta_starting) },
-                        if (ui.ready || ui.autoEndText != null) KColors.Accent else KColors.White,
-                        15.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+            }
+            val statusText = ui.autoEndText ?: ui.statusText.ifEmpty { stringResource(R.string.camera_beta_starting) }
+            val statusColor = if (ui.ready || ui.autoEndText != null) KColors.Accent else KColors.White
+            if (veryLargeText()) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    counterBlock()
+                    Text(statusText, color = statusColor, fontSize = 15.sp, fontWeight = FontWeight.Bold, style = hyphenatedStyle())
                     if (ui.guidanceHint.isNotBlank()) {
-                        Text(
-                            text = ui.guidanceHint,
-                            color = KColors.Muted,
-                            fontSize = 12.sp,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        Text(ui.guidanceHint, color = KColors.Muted, fontSize = 12.sp, style = hyphenatedStyle())
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    counterBlock()
+                    Column(
+                        modifier = Modifier.weight(1f).padding(start = 14.dp, bottom = 6.dp),
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        FitText(statusText, statusColor, 15.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                        if (ui.guidanceHint.isNotBlank()) {
+                            Text(
+                                text = ui.guidanceHint,
+                                color = KColors.Muted,
+                                fontSize = 12.sp,
+                                maxLines = if (dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(LocalContext.current)) 2 else 3,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }
@@ -507,10 +520,11 @@ private fun CameraBetaButton(
 ) {
     Box(
         modifier = modifier
-            .height(50.dp)
+            .heightIn(min = 50.dp)
             .clip(KShape.Control)
             .background(if (enabled) bg else KColors.SurfaceRaised)
-            .tapClickable(enabled = enabled, onClick = onClick),
+            .tapClickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
         FitText(label, if (enabled) fg else KColors.Muted, 15.sp, fontWeight = FontWeight.Bold, maxLines = 2,
