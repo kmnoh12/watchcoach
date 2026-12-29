@@ -307,6 +307,35 @@ class CardioServiceTest {
         assertEquals(20 * 60_000L, restored.measuredMs)
     }
 
+    @Test fun realStairsSavedByWatch0249KeepTheirMeasuredTimeAfterTheUpdate() {
+        val app = RuntimeEnvironment.getApplication()
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMinutes(30))
+        val stairs = CardioSettings(CardioMachine.STAIRWELL)
+        val total = 20 * 60_000L
+        send("START") {
+            putExtra("exerciseId", stairs.machine.exerciseId); putExtra("cardioSettings", stairs.encode())
+            putExtra("holdClockValue", System.currentTimeMillis() - total)
+        }
+        controller.get().onDestroy()
+        val prefs = app.getSharedPreferences("workout-runtime", 0)
+        val state = JSONObject(prefs.getString("state", null)!!)
+        // 0.2.49 saved a running attempt without a pace as it was: its steps, but the time only up to the last pause.
+        val since = state.getLong("runtimeElapsedMs") - total
+        val old = CardioSession(stairs, 70.0, System.currentTimeMillis() - total, since, attempt, steps = 1_200, measuredMs = 0)
+        assertTrue(prefs.edit().putString("state", state.put("cardioSamples", old.encode()).toString()).commit())
+
+        val updated = Robolectric.buildService(WearWorkoutService::class.java).create()
+        try {
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMinutes(1))
+            updated.get().onStartCommand(Intent().putExtra("command", "COMPLETE").putExtra("session", "run")
+                .putExtra("doneAttempts", arrayOf(attempt)), 0, 1)
+            val sent = queued().single()
+            assertEquals(1_200, sent.record.steps)
+            assertEquals(21 * 60_000.0, (sent.measuredMs ?: sent.record.elapsedMs).toDouble(), 2_000.0)
+            assertEquals(stairs.calories(sent.record.elapsedMs, 70.0, 1_200, null).toDouble(), sent.record.kcal.toDouble(), 1.0)
+        } finally { updated.destroy() }
+    }
+
     @Test fun liveStairsMessagesUseLivePriorityCoalesceAndNeverBlockControlCommands() {
         val app = RuntimeEnvironment.getApplication()
         val queue = java.util.concurrent.PriorityBlockingQueue<Runnable>()

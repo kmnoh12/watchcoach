@@ -33,8 +33,10 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
     private var sentStairs = 0
     private var stairsSentAt = 0L
 
-    fun restore(encoded: String) {
-        session = CardioSession.decode(encoded).copy(runningSince = null, paceSince = null)
+    /** Watch 0.2.49 and older saved a running attempt with its steps but without the time since it started; [savedAtMs] closes it. */
+    fun restore(encoded: String, savedAtMs: Long?) {
+        val saved = CardioSession.decode(encoded)
+        session = saved.pause(savedAtMs ?: saved.runningSince ?: 0L)
     }
 
     /** The times go with the steps counted up to now, or a restart would spread those steps over a shorter time. */

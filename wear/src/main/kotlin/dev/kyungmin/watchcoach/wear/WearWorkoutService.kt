@@ -1359,7 +1359,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             val state = JSONObject(encoded)
             cardioSettings = state.optString("cardioSettings").takeIf { it.isNotEmpty() }?.let(dev.kyungmin.watchcoach.core.CardioSettings::decode)
             if (cardioSettings?.treadmill == true && !state.optBoolean("cardioMiles")) weightUnit = WeightUnit.KG
-            state.optString("cardioSamples").takeIf { it.isNotEmpty() }?.let(cardio::restore)
+            state.optString("cardioSamples").takeIf { it.isNotEmpty() }?.let { cardio.restore(it, decoded.runtimeElapsedMs) }
             repAdjustment = decoded.repAdjustment; lastSetReps = decoded.lastSetReps
             doneReps = decoded.doneReps; doneWeightKnown = decoded.doneWeightKnown; doneWeightKg = decoded.doneWeightKg
             doneSession = decoded.doneSession; doneNext = decoded.doneNext
