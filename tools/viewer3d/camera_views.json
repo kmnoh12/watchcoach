@@ -397,7 +397,7 @@
   "lockYaw": true
  },
  "dumbbell_deadlift": {
-  "yaw": 135,
+  "yaw": 0,
   "elev": 5,
   "side": -1,
   "lockYaw": true
