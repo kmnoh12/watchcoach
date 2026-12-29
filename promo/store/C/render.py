@@ -72,6 +72,8 @@ class Stage:
         self.rubber = principled("rubber", c, .5, spec=.45)
         self.metal = principled("metal", c, .34, metal=.55)
         self.black = principled("black", (.004, .005, .006, 1), .3, spec=.08)
+        self.ink = principled("ink", linear("080c0e"), .42, spec=.4)
+        self.deep = principled("deep", linear(job.get("deep", job["color"])), .8, spec=.1)
         s.render.engine = "CYCLES"
         prefs = bpy.context.preferences.addons["cycles"].preferences
         prefs.compute_device_type = "METAL"
@@ -212,6 +214,43 @@ class Stage:
         bm.to_mesh(me)
         o = self.link(bpy.data.objects.new("slab", me))
         o.matrix_world = self.place(item)
+
+    def tone(self, item):
+        """ink는 제목과 같은 검정, deep은 바닥색의 짙은 단계, 나머지는 바닥과 같은 색."""
+        return {"ink": self.ink, "deep": self.deep}.get(item.get("tone"), self.paint)
+
+    def tube(self, item):
+        """바닥에 놓인 둥근 줄. pts는 at을 기준으로 한 [x, y]."""
+        cu = bpy.data.curves.new("tube", "CURVE")
+        cu.dimensions, cu.bevel_depth, cu.bevel_resolution, cu.use_fill_caps = "3D", item["radius"] * MM, 10, True
+        sp = cu.splines.new("POLY")
+        sp.points.add(len(item["pts"]) - 1)
+        for p, (x, y) in zip(sp.points, item["pts"]):
+            p.co = (x * MM, y * MM, 0, 1)
+        o = self.link(bpy.data.objects.new("tube", cu), self.tone(item))
+        o.location = Vector(item["at"]) * MM
+        for x, y in (item["pts"][0], item["pts"][-1]):       # 둥근 끝
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=item["radius"] * MM,
+                                                 location=(Vector(item["at"]) + Vector((x, y, 0))) * MM)
+            ball = bpy.context.object
+            ball.data.materials.append(self.tone(item))
+            bpy.ops.object.shade_smooth()
+
+    def pie(self, item):
+        """두께가 있는 부채꼴 판. from/to는 12시에서 시계 방향으로 잰 각도."""
+        r, d = item["r"], item["depth"]
+        a0, a1 = item["from"], item["to"]
+        n = max(8, round(abs(a1 - a0)))
+        pts = [(0, 0)] + [(r * math.sin(math.radians(a0 + (a1 - a0) * i / n)), r * math.cos(math.radians(a0 + (a1 - a0) * i / n))) for i in range(n + 1)]
+        m = len(pts)
+        verts = [(x * MM, y * MM, z * MM) for z in (0, d) for x, y in pts]
+        faces = [tuple(range(m, 2 * m))[::-1]] + [(i, (i + 1) % m, m + (i + 1) % m, m + i) for i in range(m)]
+        me = bpy.data.meshes.new("pie")
+        me.from_pydata(verts, [], faces)
+        o = self.link(bpy.data.objects.new("pie", me), self.tone(item))
+        o.location = Vector(item["at"]) * MM
+        b = o.modifiers.new("edge", "BEVEL")
+        b.width, b.segments, b.limit_method, b.angle_limit = item.get("edge", .8) * MM, 5, "ANGLE", math.radians(40)
 
 
 def main():

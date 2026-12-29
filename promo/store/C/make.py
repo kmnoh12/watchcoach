@@ -9,6 +9,7 @@
 """
 import argparse
 import json
+import math
 import subprocess
 from pathlib import Path
 
@@ -25,8 +26,7 @@ AQUA, YELLOW, INK = "63d6de", "ffd75f", (8, 12, 14)
 MARGIN, TITLE, LEAD = 84, 160, 1.12          # 모든 폰 장이 같은 여백·글자 크기·줄 간격
 
 COUNT, REST = RAW / "wear/wear_ko_01_counting_hi.png", RAW / "wear/wear_ko_02_rest_hi.png"
-SLAB = (63, 1777, 1377, 2002)
-RESTING = RAW / "phone/store_ko_03_sets_rest.png"
+TABLE = (63, 1284, 1377, 2200)          # 세트 표 전체
 SETS = RAW / "phone/store_ko_06_watch_phone.png"
 
 
@@ -57,9 +57,28 @@ class Page:
         self.items.append(dict(kind=kind, at=[(cx - self.size[0] / 2) / k, (self.size[1] / 2 - cy) / k, z], rot=UP, **scale(k), **more))
         return self
 
-    def watch(self, cx, cy, width, screen):
+    def flat(self, kind, cx, cy, z, make):
+        """바닥에 놓는 도형. make(k)는 px를 mm로 바꾸는 k를 받아 치수를 돌려준다."""
+        k = self.ppm * DIST / (DIST - z)
+        self.items.append(dict(kind=kind, at=[(cx - self.size[0] / 2) / k, (self.size[1] / 2 - cy) / k, z], **make(k)))
+        return self
+
+    def reps(self, cy, width, height, done, total):
+        """막대 하나가 한 번. 센 만큼은 제목과 같은 검정, 남은 만큼은 바닥색. 제목과 같은 여백 안을 고르게 채운다."""
+        step = (self.size[0] - 2 * MARGIN - width) / (total - 1)
+        half = (height - width) / 2
+        for i in range(total):
+            self.flat("tube", MARGIN + width / 2 + step * i, cy, width / 2 / self.ppm, lambda k: dict(
+                pts=[[0, half / k], [0, -half / k]], radius=width / 2 / k, tone="ink" if i < done else "paint"))
+        return self
+
+    def dial(self, cx, cy, radius, left):
+        """남은 시간만큼 남아 있는 원판. left는 0~1."""
+        return self.flat("pie", cx, cy, 0, lambda k: {"r": radius / k, "depth": 5, "from": 0, "to": 360 * left, "tone": "deep"})
+
+    def watch(self, cx, cy, width, screen, sink=.92):
         s = width / 43.7 / self.ppm
-        return self.put("watch", cx, cy, 73.6 * s * .92, lambda k: dict(scale=width / 43.7 / k), screen=str(screen))
+        return self.put("watch", cx, cy, 73.6 * s * sink, lambda k: dict(scale=width / 43.7 / k), screen=str(screen))
 
     def phone(self, cx, top, width, screen):
         return self.put("phone", cx, top + 81.4 * width / 77.6, 4.3 * width / 77.6 / self.ppm, lambda k: dict(scale=width / 77.6 / k), screen=str(screen))
@@ -78,28 +97,25 @@ def on_phone(top, width, y):
 
 
 def shots():
-    row, volume = piece("row", SETS, SLAB), piece("volume", SETS, (0, 2500, 1440, 2748), (34, 30))
-    rest = piece("rest", RESTING, (0, 2520, 1440, 3058), (26, 10))
-    card = piece("card", SETS, (63, 402, 1377, 1034))
+    table = piece("table", SETS, TABLE)
     page = [1080, 1920]
     p2, w2 = 440, 690
     return {
         "phone_01_ko": Page(page, AQUA, title="자동 횟수 측정", sub="손목 움직임 인식 · 실시간 심박")
-            .watch(540, 880, 600, COUNT).slab(540, 1602, 912, card, 10, 46).done(),
+            .reps(1694, 54, 180, 7, 10).watch(540, 960, 750, COUNT, .6).done(),
         "phone_02_ko": Page(page, AQUA, title="세트 기록", sub="무게 · 횟수 · 지난 기록 · 볼륨")
             .phone(540, p2, w2, SETS)
-            .slab(540, on_phone(p2, w2, 1889), 800, row, 18, 34)
-            .slab(540, on_phone(p2, w2, 2640), 800, volume, 18, 34).done(),
-        "phone_04_ko": Page(page, YELLOW, title="휴식 타이머", sub="남은 시간 · 다음 세트 · 10초 조절", ambient=.52, exposure=-.96)
-            .watch(540, 930, 640, REST).slab(540, 1630, 912, rest, 10, 44).done(),
+            .slab(540, on_phone(p2, w2, 1790), 884, table, 18, 40).done(),
+        "phone_04_ko": Page(page, YELLOW, title="휴식 타이머", sub="남은 시간 · 다음 세트 · 10초 조절", ambient=.52, exposure=-.96, deep="f0a928")
+            .dial(540, 1150, 600, 70 / 90).watch(540, 1150, 740, REST, .6).done(),
         "feature_ko": Page([1024, 500], AQUA, ppm=5, draw=feature_text)
-            .phone(820, 56, 297, SETS).watch(545, 250, 226, COUNT).done(),
+            .phone(858, 44, 280, SETS).watch(572, 250, 250, COUNT, .6).done(),
     }
 
 
 def feature_text(img):
-    title(img, "워치코치", 56, 150, 84)
-    title(img, "자동 횟수 측정\n세트 기록\n휴식 타이머", 57, 262, 34, 700, -.02)
+    title(img, "워치코치", 56, 166, 96)
+    title(img, "워치가 세고\n폰에 기록", 59, 290, 40, 700, -.02)
 
 
 def tracked(draw, xy, text, font, fill, tracking):
