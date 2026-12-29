@@ -54,6 +54,7 @@ class ExerciseTrackingProfileTest {
         "vertical-press-return-family-v4" to setOf("machine_shoulder_press_plate"),
         "vertical-press-return-family-v5" to setOf("machine_shoulder_press",
             "dumbbell_shoulder_press", "smith_shoulder_press"),
+        "vertical-press-return-family-v6" to setOf("thruster"),
     )
 
     @Test

@@ -33,6 +33,7 @@ object DetectorCompatibility {
         latReturnTilt,
         Change("slow-lunge-return", LungeTravel.ID, LungeTravel.WALK_FILTER, LungeTravel.exercises),
         Change("lunge-walking-filter", LungeTravel.WALK_FILTER, "vertical-press-return-family-v2", LungeTravel.exercises),
+        Change("thruster-squat-press-return", ThrusterReturnDetector.ID, "vertical-press-return-family-v2", setOf("thruster")),
         Change("slow-bench-return", ProfiledMotionRepDetector.SLOW_BENCH_RETURN, "translation-press-return-family-v11",
             setOf("flat_bench", "smith_flat_bench_press", "smith_incline_bench_press")),
         Change("slow-decline-bench", ProfiledMotionRepDetector.SLOW_BENCH_RETURN, "translation-press-return-family-v7",

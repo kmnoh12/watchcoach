@@ -44,7 +44,7 @@ enum class MotionFamily {
         }
 
     fun supportsAlgorithm(id: String): Boolean = id == sharedAlgorithmId || id == legacyAlgorithmId ||
-        (this == VERTICAL_PRESS_RETURN && id in setOf("vertical-press-return-family-v1", "vertical-press-return-family-v3", "vertical-press-return-family-v4", "vertical-press-return-family-v5", LungeTravel.WALK_FILTER, LungeTravel.ID)) ||
+        (this == VERTICAL_PRESS_RETURN && id in setOf("vertical-press-return-family-v1", "vertical-press-return-family-v3", "vertical-press-return-family-v4", "vertical-press-return-family-v5", LungeTravel.WALK_FILTER, LungeTravel.ID, ThrusterReturnDetector.ID)) ||
         (this == FLEXION_EXTENSION && id in setOf("flexion-extension-pose-v4", "flexion-extension-pose-v6", "flexion-extension-pose-v7", "flexion-extension-pose-v8", "flexion-extension-pose-v9", "flexion-extension-pose-v10", "flexion-extension-pose-v11",
             ProfiledMotionRepDetector.TATE_PRESS_POSE)) ||
         (this == PRESS_RETURN && id in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6",
@@ -254,6 +254,7 @@ class ProfiledMotionRepDetector(
             family == MotionFamily.PULL_RETURN && exerciseId in RETURN_POSE_PULLDOWNS -> "pull-return-family-v7"
             family == MotionFamily.TRANSLATION_PRESS_RETURN && exerciseId in SLOW_BENCHES -> SLOW_BENCH_RETURN
             family == MotionFamily.VERTICAL_PRESS_RETURN && exerciseId in LungeTravel.exercises -> LungeTravel.ID
+            family == MotionFamily.VERTICAL_PRESS_RETURN && exerciseId == "thruster" -> ThrusterReturnDetector.ID
             family == MotionFamily.VERTICAL_PRESS_RETURN && exerciseId == "machine_shoulder_press_plate" ->
                 "vertical-press-return-family-v4"
             family == MotionFamily.VERTICAL_PRESS_RETURN && exerciseId in SHOULDER_PRESSES -> "vertical-press-return-family-v5"
@@ -463,7 +464,10 @@ class ProfiledMotionRepDetector(
             // only 45 (2026-12-26: 10 counted as 8 and 3).
             departureTilt = if (shallowExtensionPose) 2 * PI / 9 else PI / 3,
         ) else null
-    private val verticalCounter = if (profile.family == MotionFamily.VERTICAL_PRESS_RETURN) VerticalPressRepDetector(profile) else null
+    private val thrusterCounter = if (profile.family == MotionFamily.VERTICAL_PRESS_RETURN &&
+        profile.exerciseId == "thruster" && algorithmId == ThrusterReturnDetector.ID) ThrusterReturnDetector(profile) else null
+    private val verticalCounter = if (profile.family == MotionFamily.VERTICAL_PRESS_RETURN && thrusterCounter == null)
+        VerticalPressRepDetector(profile) else null
     // Recorded shoulder presses, whose wrist turns in every rep: see [setEndCandidateNs].
     private val turningPress = verticalCounter != null &&
         (profile.exerciseId in SHOULDER_PRESSES || profile.exerciseId == "machine_shoulder_press_plate")
@@ -636,7 +640,7 @@ class ProfiledMotionRepDetector(
 
     // Pose counting previously allowed long top holds without a maximum duration.
     // Bound set-end grace at 12s, preserving slow returns; this policy still needs Watch8 validation.
-    val maximumCycleNs: Long get() = if (plank != null) PushUpReturn.MAX_CYCLE_NS else if (hangReturn != null && usesUnifiedHangReturn(profile)) PullUpHangReturn.UNIFIED_MAX_CYCLE_NS else if (preparedWristReturn) profile.maximumRepMs * 1_000_000L else gobletCounter?.maximumCycleNs ?: translationCounter?.maximumCycleNs ?: verticalCounter?.maximumCycleNs ?: hingeCounter?.maximumCycleNs ?: rowReturnStopCounter?.maximumCycleNs ?: cycleCounter?.maximumCycleNs ?: if (poseCounter != null) poseCandidateBoundNs() else profile.maximumRepMs * 1_000_000L
+    val maximumCycleNs: Long get() = if (plank != null) PushUpReturn.MAX_CYCLE_NS else if (hangReturn != null && usesUnifiedHangReturn(profile)) PullUpHangReturn.UNIFIED_MAX_CYCLE_NS else if (preparedWristReturn) profile.maximumRepMs * 1_000_000L else thrusterCounter?.maximumCycleNs ?: gobletCounter?.maximumCycleNs ?: translationCounter?.maximumCycleNs ?: verticalCounter?.maximumCycleNs ?: hingeCounter?.maximumCycleNs ?: rowReturnStopCounter?.maximumCycleNs ?: cycleCounter?.maximumCycleNs ?: if (poseCounter != null) poseCandidateBoundNs() else profile.maximumRepMs * 1_000_000L
 
     // flexion-extension v5, overhead extensions only: an open departure holds the set open for 2.5 of this set's own
     // reps (3-12 s) instead of always 12 s. Lowering the bar after the last rep is such a departure, so with the 12 s
@@ -673,7 +677,7 @@ class ProfiledMotionRepDetector(
     /** Start of the departure the counters are still waiting on to return, if any. */
     val candidateStartNs: Long? get() = candidateStartShiftedNs?.let(::real)
 
-    private val candidateStartShiftedNs: Long? get() = if (plank != null) plank.candidateStartNs else if (hangReturn != null) hangReturn.candidateStartNs else if (gobletCounter != null) gobletCounter.candidateStartNs else if (barCounter?.ownsSignal == true && !pullUpHandedBack && !fallbackCommitted) barCounter.candidateStartNs else if (chinCounter != null) chinCounter.candidateStartNs else arcCounter?.candidateStartNs ?: if (press != null || rowReturnStopCounter != null || cycleCounter != null || hingeCounter != null || excursionCounter != null) null else translationCounter?.candidateStartNs ?: verticalCounter?.candidateStartNs ?: poseCounter?.candidateStartNs ?: pendingStartNs.takeIf { it > 0L }
+    private val candidateStartShiftedNs: Long? get() = if (thrusterCounter != null) thrusterCounter.candidateStartNs else if (plank != null) plank.candidateStartNs else if (hangReturn != null) hangReturn.candidateStartNs else if (gobletCounter != null) gobletCounter.candidateStartNs else if (barCounter?.ownsSignal == true && !pullUpHandedBack && !fallbackCommitted) barCounter.candidateStartNs else if (chinCounter != null) chinCounter.candidateStartNs else arcCounter?.candidateStartNs ?: if (press != null || rowReturnStopCounter != null || cycleCounter != null || hingeCounter != null || excursionCounter != null) null else translationCounter?.candidateStartNs ?: verticalCounter?.candidateStartNs ?: poseCounter?.candidateStartNs ?: pendingStartNs.takeIf { it > 0L }
         ?: lobeStartNs.takeIf { it > 0L && lobeDisplacement >= profile.minimumLobeDisplacement }
 
     /** Latest sample in which the wrist really turned. */
@@ -689,10 +693,13 @@ class ProfiledMotionRepDetector(
      * other overhead presses) keep the full wait.
      * Before the target nothing changes.
      */
-    fun setEndCandidateNs(nowNs: Long, targetReached: Boolean): Long? = candidateStartShiftedNs?.takeUnless {
-        targetReached && (poseCounter != null || turningPress || plank != null) && lastTurnNs > 0L &&
-            (rest?.toShifted(nowNs) ?: nowNs) - lastTurnNs >= if (poseCounter?.departed == false || plank != null) FINISHED_STILL_NS else HELD_REP_STILL_NS
-    }?.let(::real)
+    fun setEndCandidateNs(nowNs: Long, targetReached: Boolean): Long? {
+        thrusterCounter?.let { return it.setEndCandidateNs(targetReached)?.let(::real) }
+        return candidateStartShiftedNs?.takeUnless {
+            targetReached && (poseCounter != null || turningPress || plank != null) && lastTurnNs > 0L &&
+                (rest?.toShifted(nowNs) ?: nowNs) - lastTurnNs >= if (poseCounter?.departed == false || plank != null) FINISHED_STILL_NS else HELD_REP_STILL_NS
+        }?.let(::real)
+    }
 
     /** The jolt of the last return can read as motion for seconds on a wrist that no longer turns; it counts only briefly. */
     fun setEndMotionNs(targetReached: Boolean): Long =
@@ -709,6 +716,11 @@ class ProfiledMotionRepDetector(
     }
 
     private fun addShifted(sample: SensorSample): ProfiledMotionRepEvent? {
+        thrusterCounter?.let {
+            val event = it.add(sample)
+            motionNs = it.lastMotionNs
+            return event
+        }
         if (press == null && !swingReturn) trackMotion(sample)
         plank?.let { return it.add(sample) }
         hangReturn?.let {
@@ -910,7 +922,7 @@ class ProfiledMotionRepDetector(
 
     private fun finishShifted(): ProfiledMotionRepEvent? {
         dumbbellExtension?.let { return it.finish() }
-        if (plank != null || hangReturn != null) return null
+        if (plank != null || hangReturn != null || thrusterCounter != null) return null
         arcCounter?.let { return it.finish()?.asProfiledEvent() }
         excursionCounter?.let { return it.finishOpenReturn() } // null unless a v5 pulldown return was cut off
         press?.let { return it.finish() }
@@ -954,6 +966,7 @@ class ProfiledMotionRepDetector(
         poseRepMs.clear(); poseRepPeakGyro.clear(); raisePeakGyro = 0.0; raisePeakSinceNs = 0L; lastTurnNs = 0L
         arcCounter?.beginCounting()
         translationCounter?.beginCounting()
+        thrusterCounter?.reset()
         verticalCounter?.beginCounting()
         hingeCounter?.beginCounting()
         plank?.reset()
@@ -994,6 +1007,7 @@ class ProfiledMotionRepDetector(
      * motion-idle tracking or emitting repetitions.
      */
     fun prime(samples: Iterable<SensorSample>) {
+        thrusterCounter?.let { it.prime(samples); return }
         plank?.let { it.prime(samples); return }
         hangReturn?.let { it.prime(samples); return }
         val iterator = samples.iterator()
