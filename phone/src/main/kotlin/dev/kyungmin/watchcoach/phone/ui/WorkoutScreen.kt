@@ -870,7 +870,7 @@ internal fun WorkoutViewerOverlay(
                         if (cardioTitle) FitText(name, KColors.OnViewer, 17.sp, Modifier.weight(1f, fill = false),
                             fontWeight = FontWeight.Medium, maxLines = titleLines, lineHeight = 21.sp)
                         else Text(name, color = KColors.OnViewer, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = titleLines,
-                            style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(
+                            style = androidx.compose.ui.text.TextStyle(lineBreak = WholeWords, shadow = androidx.compose.ui.graphics.Shadow(
                                 color = androidx.compose.ui.graphics.Color.Black, blurRadius = 6f,
                             )),
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))

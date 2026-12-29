@@ -22,6 +22,9 @@ import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import dev.kyungmin.watchcoach.phone.DisplayLabels
 
+/** Korean names wrap between words, not inside one ("풀 / 업"). Needs Android 13; older phones wrap as before. */
+internal val WholeWords = LineBreak(LineBreak.Strategy.HighQuality, LineBreak.Strictness.Normal, LineBreak.WordBreak.Phrase)
+
 /** The largest system fonts (above 1.5): rows grow and reflow instead of cutting text off. Smaller settings keep their layout. */
 @Composable
 internal fun veryLargeText(): Boolean = LocalDensity.current.fontScale > 1.5f
