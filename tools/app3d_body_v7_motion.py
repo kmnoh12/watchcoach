@@ -3044,7 +3044,109 @@ def rope_overhead_extension(rig, c, acts, P, S, info):
     return P, S, info
 
 
+D_HANDLE_PARTS = (
+    "grip_main", "handle_main_-1a", "handle_main_-1b",
+    "handle_main_1a", "handle_main_1b", "handle_main_bridge",
+    *(f"carabiner_main_{k}" for k in range(12)),
+)
+
+
+def single_arm_cable_external_rotation(rig, c, acts, P, S, info):
+    """Stand sideways beside the +X tower so the cable pulls perpendicularly across in front of the abdomen, gripping a D-handle."""
+    from app3d_body_v7_contacts import Clip
+    from retarget_app3d_cable_hands import span
+
+    F = len(S)
+    t = np.asarray(acts, float)
+    # Start from neutral standing frame 0 and move the body beside the +X tower (pulley at [1.40, -0.85, 1.029]).
+    P = np.repeat(P[:1], F, 0)
+    S, info = rig.skeleton(P)
+    body_shift = np.array([.40, -1.00, 0.0])
+    S[:, :, :3, 3] += body_shift
+    for s in "lr":
+        info[s]["elbow"] = info[s]["elbow"] + body_shift
+
+    # Left resting arm hangs naturally at the left side, well behind the cable plane.
+    u_l, l_l, h_l = (rig.ni[n + "l"] for n in ("upperarm_", "lowerarm_", "hand_"))
+    Lu_l = np.linalg.norm(rig.P[l_l] - rig.P[u_l])
+    Lf_l = np.linalg.norm(rig.P[h_l] - rig.P[l_l])
+    sh_l = joint(rig, S, "upperarm_l")
+    el_l = sh_l + Lu_l * nrm(np.array([.18, .05, -.982]))
+    wr_l = el_l + Lf_l * nrm(np.array([.04, -.10, -.994]))
+    set_hand(rig, S, info, "l", wr_l, el_l,
+             np.broadcast_to(nrm(np.array([.04, -.10, -.994])), (F, 3)),
+             np.broadcast_to(nrm(np.array([-.98, -.10, -.12])), (F, 3)))
+
+    # Working right arm: upper arm tucked by the right ribs, elbow at ~90 deg, forearm sweeps horizontally +38 -> -58 deg.
+    u_r, l_r, h_r = (rig.ni[n + "r"] for n in ("upperarm_", "lowerarm_", "hand_"))
+    Lu_r = np.linalg.norm(rig.P[l_r] - rig.P[u_r])
+    Lf_r = np.linalg.norm(rig.P[h_r] - rig.P[l_r])
+    sh_r = joint(rig, S, "upperarm_r")
+    # Place elbow slightly outward (-X) so it clears the ribs AND satisfies ELBOWS_STILL (0.05).
+    el_r = sh_r + Lu_r * nrm(np.array([-.20, -.04, -.979]))
+    e = t * t * (3.0 - 2.0 * t)
+    ang = np.radians(38.0 - 96.0 * e)   # +38 deg across belly -> -58 deg externally rotated out to the right
+    fore_r = np.stack([np.sin(ang), -np.cos(ang), np.zeros(F)], 1)
+    wr_r = el_r + fore_r * Lf_r
+    # Neutral grip: thumb up (+Z), palm faces inward toward belly/left = cross(+Z, fore_r) = [cos(ang), sin(ang), 0].
+    palm_r = np.stack([np.cos(ang), np.sin(ang), np.zeros(F)], 1)
+    info["r"]["elbow"] = el_r
+    grip_r = grasp(rig, P, S, info, "r", wr_r, fore_r, palm_r, .018, (.070, .031), curl=True)
+
+    # Copy the kit D-handle from the low-cable D-handle donor clip and hide the orphaned ER_end_ferrule.
+    donor = Clip(c.jp.parent, "cable_tower~h=low~g=d~p=overhead_ext", c.cat)
+    n_recs_before = len(c.recs)
+    n_objs_before = len(c.objs)
+    c.copy_parts_from(donor, D_HANDLE_PARTS)
+    handle_recs = list(range(n_recs_before, len(c.recs)))
+    handle_objs = list(range(n_objs_before, len(c.objs)))
+
+    named = c.named()
+    ferrule_recs = [i for i, n in named.items() if n == "ER_end_ferrule"]
+    c.hide(ferrule_recs, c.objects("ER_end_ferrule"))
+
+    # Donor frame-0 grip bar center/axis and bridge/carabiner tip direction.
+    d_named = donor.named()
+    d_grip_i = next(i for i, n in d_named.items() if n == "grip_main")
+    d_cab_i = next(i for i, n in d_named.items() if n == "cable_out_main")
+    grip_e0 = donor.ends(d_grip_i)
+    grip_ctr0 = grip_e0.mean(0)
+    grip_ax0 = nrm(grip_e0[1] - grip_e0[0])
+    tip0 = max(donor.ends(d_cab_i), key=lambda p: p[2])
+
+    # Align grip bar vertically (+Z) in the fist, swiveling the stirrup+carabiner straight toward the +X pulley.
+    pulley = np.array([1.400, -.850, 1.0288])
+    G = play(grip_r[:, None], acts, c.acts)[:, 0]
+    gax = np.broadcast_to(np.array([0.0, 0.0, 1.0]), G.shape)
+
+    def orth_frame(a, d):
+        a = nrm(a)
+        d = nrm(d - a * (d * a).sum(-1, keepdims=True))
+        return np.stack([a, d, np.cross(a, d)], -1)
+
+    R_tot = orth_frame(gax, pulley - G) @ orth_frame(grip_ax0, tip0 - grip_ctr0).T
+    t_tot = G - np.einsum("fij,j->fi", R_tot, grip_ctr0)
+    for i in handle_recs:
+        c.hold(i)
+    for i in handle_objs:
+        c.objs[i] = (*c.objs[i][:2], c.objs[i][2][:1])
+    c.rigid(handle_recs, handle_objs, R_tot, t_tot)
+
+    # Span active outgoing cable cleanly from +X pulley to carabiner tip, and lift the +X weight stack to match.
+    tip_final = np.einsum("fij,j->fi", R_tot, tip0) + t_tot
+    cables = [i for i, n in named.items() if n == "cable" and len(c.recs[i]["pos"]) > 1]
+    for ci in cables:
+        c.stand(ci, pulley, tip_final)
+    for oi in c.objects("cable"):
+        obj, verts, matrices = c.objs[oi]
+        span(obj, np.broadcast_to(pulley, tip_final.shape), tip_final, axis=1, radial=np.linalg.norm(matrices[0, 0, :3]))
+        c.objs[oi] = (obj, verts, np.asarray(obj["m"]).reshape(-1, 4, 4))
+    stack_follows(c, np.linalg.norm(tip_final - pulley, axis=1))
+    return P, S, info
+
+
 MOTIONS = {
+    "cable_er_single": single_arm_cable_external_rotation,
     "rope_overhead_extension": rope_overhead_extension,
     "cable_tower~h=low~g=d~p=overhead_ext": single_arm_cable_overhead_extension,
     "weighted_dip_tower": dip_motion(weighted=True),
