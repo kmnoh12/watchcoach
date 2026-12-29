@@ -282,6 +282,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         // The original write may have saved the count but failed before updating the summary.
         if (prefs.contains(key)) projectLateRecord(key, record)
         if (set.completed && set.performedReps == event.reps && set.repSource == event.repSource) return@synchronized true
+        if (manual && !editOnly && set.completed) return@synchronized false
         if (set.completed && set.performedReps != null && (!manual || set.repSource == SetRepSource.MANUAL)) return@synchronized false
         // A set done before the finish that the phone only hears of now moves the end of the workout to it.
         val doneActiveMs = countedAtMs?.takeIf { !set.completed && it >= snapshot.startedAtMs }?.let { WorkoutElapsed.activeMsAt(snapshot, it) }

@@ -84,6 +84,19 @@ class ReconnectionTest {
         s.onStartCommand(command("SYNC", revision = 2).putExtra("syncPhase", "PAUSED").putExtra("pausedRestRemainingMs", 25_000L), 0, 2)
         assertEquals(true, get(s, "paused")); assertEquals(25_000L, get(s, "pausedRestRemainingMs"))
     }
+    @Test fun aPausedWorkingSyncCannotDisplaceAnUnacknowledgedSensorCount() {
+        val s = service()
+        start(s)
+        set(s, "reps", 7)
+        call(s, "completeCountedSet")
+        val pending = get(s, "pendingCompletion")
+        assertNotNull(pending)
+        s.onStartCommand(command("SYNC", revision = 2).putExtra("syncPhase", "PAUSED").putExtra("restRev", 1L), 0, 2)
+        assertEquals(pending, get(s, "pendingCompletion"))
+        assertEquals(7, get(s, "reps"))
+        assertEquals(false, get(s, "running"))
+    }
+
     @Test fun mismatchedCompletionAckCannotDeleteThePendingEventAndSyncCannotRestartIt() {
         val s = service(); start(s); set(s, "reps", 10)
         WearWorkoutService::class.java.getDeclaredMethod("completeSet", Boolean::class.javaPrimitiveType).apply { isAccessible = true }.invoke(s, true)

@@ -332,10 +332,15 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
         runCatching {
             require(nowMs >= 0)
             val current = read()
-            val set = current?.takeIf { it.sessionId == command.sessionId }?.let {
+            val session = current?.takeIf { it.sessionId == command.sessionId }
+            val resolvedSet = session?.let {
                 SetIdentity.resolve(it, command.exerciseId, command.setIndex, command.setId, command.attemptId)
                     ?.takeIf { resolved -> resolved.setIndex == command.setIndex || fromWatch && resolved.cardioSettings == null }
             }
+            val watchCompletion = fromWatch && command.operation == ManualSetOperation.COMPLETE
+            val left = if (watchCompletion && session != null)
+                leftSet(session, command.exerciseId, command.setId, command.attemptId) else null
+            val set = left?.first ?: resolvedSet
             fun answer(status: ManualSetStatus, revision: Long = set?.let(::manualRevision) ?: 0,
                        reps: Int? = set?.performedReps) = ManualSetApplication(
                 ManualSetAck(command.commandId, command.sessionId, command.setId, command.attemptId,
@@ -347,7 +352,7 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
                 if (receipt.getString("id") != command.commandId) continue
                 if (receipt.getString("fingerprint") != fingerprint) return@runCatching answer(ManualSetStatus.REJECTED)
                 val saved = ManualSetAck.decode(receipt.getString("ack"))
-                return@runCatching if (set != null) answer(ManualSetStatus.DUPLICATE)
+                return@runCatching if (resolvedSet != null) answer(ManualSetStatus.DUPLICATE)
                     else ManualSetApplication(saved.copy(status = ManualSetStatus.DUPLICATE), current)
             }
             if (current == null || current.sessionId != command.sessionId) return@runCatching answer(ManualSetStatus.NO_SESSION)
@@ -357,7 +362,11 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
             if (command.expectedRevision != revision) return@runCatching answer(ManualSetStatus.CONFLICT)
             val next: WorkoutSnapshot
             val restStarted: Boolean
-            if (set.completed) {
+            if (watchCompletion && set.completed) return@runCatching answer(ManualSetStatus.CONFLICT)
+            if (left != null) {
+                next = fillLeftSet(current, set, command.performedReps, source, left.second)
+                restStarted = false
+            } else if (set.completed) {
                 val sets = current.plannedSets.map {
                     if (it === set) it.copy(performedReps = command.performedReps, repSource = SetRepSource.MANUAL,
                         unilateral = it.unilateral?.withWatchReps(command.performedReps, SetRepSource.MANUAL)) else it
@@ -385,7 +394,7 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
                 restStarted = result.snapshot.phase == WorkoutPhase.RESTING
             }
             check(commit(next, manualCommand = command)) { "Failed to commit manual set" }
-            val updated = SetIdentity.resolve(next, command.exerciseId, command.setIndex, command.setId, command.attemptId)!!
+            val updated = SetIdentity.resolve(next, command.exerciseId, command.setIndex, set.setId, set.attemptId)!!
             ManualSetApplication(ManualSetAck(command.commandId, command.sessionId, command.setId, command.attemptId,
                 ManualSetStatus.APPLIED, manualRevision(updated), updated.performedReps), read(), restStarted)
         }
@@ -444,19 +453,29 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
      */
     private fun completeLeftSet(current: WorkoutSnapshot, event: SetCompletionEvent, countedAtMs: Long?, completionId: String?): SetCompletionResult? {
         if (event.reps !in 1..9_999 || event.setId.isBlank() || event.attemptId.isBlank()) return null
-        val set = current.plannedSets.singleOrNull { it.setId == event.setId && it.exerciseId == event.exerciseId }
-            ?.takeUnless { it.completed || it === WorkoutSessionReducer.nextPendingSet(current) && it.attemptId == event.attemptId || it.unilateral != null || SetClock.isHold(it) } ?: return null
-        val leftAt = prefs.getString(KEY_LEFT, "").orEmpty().lineSequence()
-            .lastOrNull { it.startsWith("${current.sessionId},${set.setId},${event.attemptId},") }
-            ?.substringAfterLast(',')?.toLongOrNull() ?: return null
+        val (set, leftAt) = leftSet(current, event.exerciseId, event.setId, event.attemptId) ?: return null
         if (countedAtMs != null && countedAtMs > leftAt + LEFT_COUNT_SLACK_MS) return null
-        val done = set.copy(completed = true, performedReps = event.reps, repSource = SetRepSource.WATCH,
-            completedActiveMs = WorkoutElapsed.activeMsAt(current, countedAtMs ?: leftAt))
-        val sets = current.plannedSets.map { if (it === set) done else it }
-        val filled = current.copy(plannedSets = sets, performedReps = sets.filter { it.completed && it.cardioSettings == null }.groupBy { it.exerciseId }
-            .mapValues { (_, values) -> values.sumOf { it.performedReps ?: 0 } })
+        val filled = fillLeftSet(current, set, event.reps, SetRepSource.WATCH, countedAtMs ?: leftAt)
         check(commit(filled, completionId)) { "Failed to add the count of the set left behind" }
         return SetCompletionResult.Duplicate(requireNotNull(read()))
+    }
+
+    private fun leftSet(current: WorkoutSnapshot, exerciseId: String, setId: String, attemptId: String): Pair<PlannedSetSnapshot, Long>? {
+        val set = current.plannedSets.singleOrNull { it.setId == setId && it.exerciseId == exerciseId }
+            ?.takeUnless { it.completed || it === WorkoutSessionReducer.nextPendingSet(current) && it.attemptId == attemptId ||
+                it.unilateral != null || it.cardioSettings != null || SetClock.isHold(it) } ?: return null
+        val leftAt = prefs.getString(KEY_LEFT, "").orEmpty().lineSequence()
+            .lastOrNull { it.startsWith("${current.sessionId},${set.setId},$attemptId,") }
+            ?.substringAfterLast(',')?.toLongOrNull() ?: return null
+        return set to leftAt
+    }
+
+    private fun fillLeftSet(current: WorkoutSnapshot, set: PlannedSetSnapshot, reps: Int, source: SetRepSource, atMs: Long): WorkoutSnapshot {
+        val done = set.copy(completed = true, performedReps = reps, repSource = source,
+            completedActiveMs = WorkoutElapsed.activeMsAt(current, atMs))
+        val sets = current.plannedSets.map { if (it === set) done else it }
+        return current.copy(plannedSets = sets, performedReps = sets.filter { it.completed && it.cardioSettings == null }.groupBy { it.exerciseId }
+            .mapValues { (_, values) -> values.sumOf { it.performedReps ?: 0 } })
     }
 
     /** Remember the attempt an open set had when it was left, so a count still on its way can find the set. */
@@ -872,8 +891,10 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
             if (typed) edit.putString(KEY_WEIGHT_EDITS, edits.toString())
         }
         if (manualCommand != null) {
-            val set = SetIdentity.resolve(snapshot, manualCommand.exerciseId, manualCommand.setIndex, manualCommand.setId, manualCommand.attemptId)!!
-            val ack = ManualSetAck(manualCommand.commandId, snapshot.sessionId, set.setId, set.attemptId,
+            // A late completion can belong to the attempt before the phone renewed this set.
+            val set = SetIdentity.resolve(snapshot, manualCommand.exerciseId, manualCommand.setIndex, manualCommand.setId, manualCommand.attemptId)
+                ?: snapshot.plannedSets.single { it.setId == manualCommand.setId && it.exerciseId == manualCommand.exerciseId }
+            val ack = ManualSetAck(manualCommand.commandId, snapshot.sessionId, set.setId, manualCommand.attemptId,
                 ManualSetStatus.APPLIED, revisions.getLong(revisionKey(set)), set.performedReps)
             val oldReceipts = JSONArray(prefs.getString(KEY_MANUAL_RECEIPTS, "[]")!!)
             val receipts = JSONArray()

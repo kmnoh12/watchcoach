@@ -194,9 +194,10 @@ internal object WearCommandContract {
                 return "PATTERN_NOT_READY"
         }
         val pendingSession = state.pendingCompletion?.let(WearSync::parse)?.getOrNull(1).orEmpty()
-        if (!sideHold && state.pendingCompletion != null && pendingSession == state.sessionId && incoming == state.sessionId && (type in setOf("START", "SET") || (type == "SYNC" && intent.getStringExtra("syncPhase") == "WORKING"))) return "WAITING_COMPLETION"
+        // A paused working sync can also start the set again before pausing it.
+        if (!sideHold && state.pendingCompletion != null && pendingSession == state.sessionId && incoming == state.sessionId && workingRequest) return "WAITING_COMPLETION"
         if (!sideHold && hasPendingManualSet() && incoming == state.sessionId && sameSet(intent) &&
-            (type in setOf("START", "SET", "RESUME") || (type == "SYNC" && intent.getStringExtra("syncPhase") == "WORKING"))) return "WAITING_COMPLETION"
+            (workingRequest || type == "RESUME")) return "WAITING_COMPLETION"
         return null
     }
 }

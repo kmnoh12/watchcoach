@@ -37,6 +37,21 @@ class ManualWatchFlowTest {
     private fun request(type: String) = Intent().putExtra("command", type).putExtra("session", "session")
         .putExtra("setId", "next").putExtra("attemptId", "attempt")
     private fun state() = shadowOf(RuntimeEnvironment.getApplication()).broadcastIntents.last { it.action == WearWorkoutService.ACTION_STATE }
+    @Test fun aPausedSyncCannotRestartASetWithATypedCountInFlight() {
+        val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+        try {
+            val service = controller.get()
+            service.onStartCommand(request("START").putExtra("exerciseId", "leg_press"), 0, 1)
+            val typed = ManualSetCommand("typed", "session", "leg_press", 0, "next", "attempt", 7, 0, ManualSetOperation.COMPLETE)
+            service.onStartCommand(request("MANUAL_SUBMIT").putExtra("payload", WireCodec.encode(typed.toEnvelope(0, 0))), 0, 2)
+            service.onStartCommand(request("SYNC").putExtra("exerciseId", "leg_press")
+                .putExtra("syncPhase", "PAUSED").putExtra("restRev", 1L), 0, 3)
+            assertEquals(7, state().getIntExtra("reps", -1))
+            assertEquals("MANUAL_PENDING", state().getStringExtra("phase"))
+            assertEquals(listOf(typed), ManualSetOutbox(RuntimeEnvironment.getApplication()).pending())
+        } finally { controller.destroy() }
+    }
+
     private fun rest(service: WearWorkoutService) {
         service.onStartCommand(request("START").putExtra("exerciseId", "leg_press"), 0, 1)
         service.onStartCommand(request("REST").putExtra("restSeconds", 60)

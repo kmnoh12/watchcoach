@@ -281,6 +281,40 @@ class InterruptedSetTest {
     }
 
     /** The curls are finished and still on screen, so the watch is counting the press when another exercise is opened. */
+    @Test fun aTypedCountFollowsTheOriginalSetAfterAnExerciseSwitch() {
+        seed(press to 1, curl to 1)
+        val original = next()!!
+        val typed = ManualSetCommand("typed", "phone-interrupted", press, 0, original.setId,
+            original.attemptId, 7, 0, ManualSetOperation.COMPLETE)
+        onScreen { actions(it).onPageSettled(1) }
+        val current = next()!!
+        assertEquals(curl, current.exerciseId)
+        fun receive(command: ManualSetCommand) = SessionStore(app)
+            .applyManualSet(command, System.currentTimeMillis(), fromWatch = true).getOrThrow().ack.status
+        assertEquals(ManualSetStatus.APPLIED, receive(typed))
+        assertEquals(ManualSetStatus.DUPLICATE, receive(typed))
+        assertEquals(7, stored().performedReps[press])
+        assertEquals(1, stored().plannedSets.count { it.completed })
+        assertEquals(current.attemptId, next()!!.attemptId)
+        assertEquals(WorkoutPhase.WORKING, stored().phase)
+    }
+
+    @Test fun aTypedCountStillOnItsWayCannotOverwriteACompletedOrDeletedSet() {
+        seed(press to 2, curl to 1)
+        val original = next()!!
+        val typed = ManualSetCommand("typed", "phone-interrupted", press, 0, original.setId,
+            original.attemptId, 7, 0, ManualSetOperation.COMPLETE)
+        val store = SessionStore(app)
+        fun receive() = store.applyManualSet(typed, System.currentTimeMillis(), fromWatch = true).getOrThrow().ack.status
+        store.completeWatchSet(SetCompletionEvent(typed.sessionId, press, 0, 9, 0, 1, SetRepSource.WATCH,
+            original.setId, original.attemptId), System.currentTimeMillis()).getOrThrow()
+        assertEquals(ManualSetStatus.CONFLICT, receive())
+        assertEquals(9, stored().performedReps[press])
+        onScreen { actions(it).onPageSettled(1) }
+        check(store.saveActive(stored().copy(plannedSets = stored().plannedSets.drop(1))))
+        assertEquals(ManualSetStatus.STALE, receive())
+    }
+
     @Test fun aCountStillOnItsWayFindsItsSetWhenAFinishedExerciseWasOnScreen() {
         seed(curl to 1, press to 1, "lat_pull_down" to 1, done = 1)
         onScreen { activity ->

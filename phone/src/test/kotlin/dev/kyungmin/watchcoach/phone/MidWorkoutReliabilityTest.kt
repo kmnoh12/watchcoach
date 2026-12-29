@@ -211,6 +211,16 @@ class MidWorkoutReliabilityTest {
         assertEquals(1, WorkoutLogStore(app).load().single().sets)
     }
 
+    @Test fun aLateCompletionCannotReplaceAMeasuredSetAfterTheWorkoutEnds() {
+        begin()
+        controller().receiveCompletion(counted(0, 9), 2_000).getOrThrow()
+        finish()
+        val late = WireCodec.encode(typed(0, 7, 0, ManualSetOperation.COMPLETE).toEnvelope(1, 1))
+        controller().receiveManual(late, 9_000).getOrThrow()
+        assertEquals(9, record().plannedSets[0].performedReps)
+        assertEquals(1, WorkoutLogStore(app).load().single().sets)
+    }
+
     @Test fun aLateEditCanStillCorrectACompletedMeasuredSet() {
         begin()
         controller().receiveCompletion(counted(0, 9), 2_000).getOrThrow()
