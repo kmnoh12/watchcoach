@@ -93,12 +93,12 @@ class Stage:
         s.cycles.filter_width = 1.2
         r.image_settings.file_format, r.image_settings.color_mode = "PNG", "RGB"
         s.view_settings.view_transform = "Standard"
-        s.view_settings.exposure = job.get("exposure", -.84)
+        s.view_settings.exposure = job.get("exposure", -.72)
         w = bpy.data.worlds.new("w")
         w.use_nodes = True
         bg = next(n for n in w.node_tree.nodes if n.type == "BACKGROUND")
         bg.inputs["Color"].default_value = (1, 1, 1, 1)
-        bg.inputs["Strength"].default_value = job.get("ambient", .34)
+        bg.inputs["Strength"].default_value = job.get("ambient", .58)
         s.world = w
         self.lights()
         self.floor()
@@ -113,7 +113,8 @@ class Stage:
 
     def lights(self):
         # 왼쪽 위의 큰 창 하나. 모든 장의 그림자가 오른쪽 아래로 진다.
-        for name, loc, size, power in self.job.get("lights", [["key", [-260, 330, 900], 420, 15.5]]):
+        job_key = self.job.get("key", 11.5)
+        for name, loc, size, power in self.job.get("lights", [["key", [-260, 330, 900], 420, job_key]]):
             d = bpy.data.lights.new(name, "AREA")
             d.shape, d.size, d.energy = "SQUARE", size * MM, power
             o = self.link(bpy.data.objects.new(name, d))
@@ -244,7 +245,7 @@ class Stage:
         pts = [(0, 0)] + [(r * math.sin(math.radians(a0 + (a1 - a0) * i / n)), r * math.cos(math.radians(a0 + (a1 - a0) * i / n))) for i in range(n + 1)]
         m = len(pts)
         verts = [(x * MM, y * MM, z * MM) for z in (0, d) for x, y in pts]
-        faces = [tuple(range(m, 2 * m))[::-1]] + [(i, (i + 1) % m, m + (i + 1) % m, m + i) for i in range(m)]
+        faces = [tuple(range(m, 2 * m))[::-1]] + [(i, m + i, m + (i + 1) % m, (i + 1) % m) for i in range(m)]
         me = bpy.data.meshes.new("pie")
         me.from_pydata(verts, [], faces)
         o = self.link(bpy.data.objects.new("pie", me), self.tone(item))

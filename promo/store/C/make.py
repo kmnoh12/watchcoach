@@ -106,7 +106,7 @@ def shots():
         "phone_02_ko": Page(page, AQUA, title="세트 기록", sub="무게 · 횟수 · 지난 기록 · 볼륨")
             .phone(540, p2, w2, SETS)
             .slab(540, on_phone(p2, w2, 1790), 884, table, 18, 40).done(),
-        "phone_04_ko": Page(page, YELLOW, title="휴식 타이머", sub="남은 시간 · 다음 세트 · 10초 조절", ambient=.52, exposure=-.96, deep="f0a928")
+        "phone_04_ko": Page(page, YELLOW, title="휴식 타이머", sub="남은 시간 · 다음 세트 · 10초 조절", ambient=.8, key=11, exposure=-.87, deep="f0a928")
             .dial(540, 1150, 600, 70 / 90).watch(540, 1150, 740, REST, .6).done(),
         "feature_ko": Page([1024, 500], AQUA, ppm=5, draw=feature_text)
             .phone(858, 44, 280, SETS).watch(572, 250, 250, COUNT, .6).done(),
