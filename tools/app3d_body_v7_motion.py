@@ -2902,7 +2902,150 @@ def single_arm_cable_overhead_extension(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def rope_overhead_extension(rig, c, acts, P, S, info):
+    """Match cable_overhead_extension split-stance + 25 deg lean with neutral-grip rope extension clearing head and back."""
+    from retarget_app3d_cable_hands import span
+
+    F = len(S)
+    t = np.asarray(acts, float)
+    P, S, info = _overhead_split_stance(rig, P, S, info)
+
+    u_l, l_l, h_l = (rig.ni[n + "l"] for n in ("upperarm_", "lowerarm_", "hand_"))
+    Lu = np.linalg.norm(rig.P[l_l] - rig.P[u_l])
+    Lf = np.linalg.norm(rig.P[h_l] - rig.P[l_l])
+
+    # Forearms sweep from behind head (24 deg) to overhead lockout (98 deg), spreading slightly apart at top.
+    phi = np.radians(24.0 + 74.0 * t)
+    grips = []
+    hand_axes = []
+    for s, sg in (("l", 1.0), ("r", -1.0)):
+        sh = joint(rig, S, "upperarm_" + s)
+        u_dir = nrm(np.array([.04 * sg, -np.sin(np.radians(18.0)), np.cos(np.radians(18.0))]))
+        el = sh + u_dir * Lu
+        fx = sg * (-.26 + .20 * t)   # hands start close behind head, flare slightly outward at lockout
+        fyz = np.sqrt(1.0 - fx ** 2)
+        fore = np.stack([fx, fyz * np.cos(phi), fyz * np.sin(phi)], 1)
+        wr = el + fore * Lf
+        # Neutral rope grip: palms face inward toward each other and slightly forward/upward; axis runs thumb->pinky along rope.
+        palm = nrm(np.stack([-sg * np.full(F, .92), -.22 * np.sin(phi), .22 * np.cos(phi)], 1))
+        palm = nrm(palm - fore * (palm * fore).sum(1)[:, None])
+        info[s]["elbow"] = el
+        g = grasp(rig, P, S, info, s, wr, fore, palm, .016, (.070, .030), curl=True)
+        grips.append(g)
+        # Rope runs along the hand's thumb->pinky axis (axis = cross(fingers, palm) * sg points from saddle toward stopper).
+        hand_axes.append(nrm(np.cross(fore, palm) * (-sg)))
+
+    named = c.named()
+    cables = [i for i, n in named.items() if n == "cable_out_main"]
+    pulley = np.array([0.0, -.222, .386])
+    g_c = [play(g[:, None], acts, c.acts)[:, 0] for g in grips]
+    mid_g = (g_c[0] + g_c[1]) / 2
+    toward = nrm(pulley - mid_g)
+    half_span = np.linalg.norm(g_c[0] - g_c[1], axis=1) / 2
+    strand_len = 0.365
+    d_sad = np.sqrt(np.maximum(0.05, strand_len ** 2 - np.maximum(0.0, half_span - 0.022) ** 2))
+    saddle_c = mid_g + toward * d_sad[:, None]
+
+    # Hardware hub (rope_saddle, rope_neck, rope_clip) oriented so saddle bar is along +X and neck->clip aims at pulley.
+    hub_names = ("rope_saddle", "rope_neck", "rope_clip")
+    hub_recs = [i for i, n in named.items() if n in hub_names]
+    hub_objs = [i for i, (o, _, _) in enumerate(c.objs) if o["name"] in hub_names]
+    sad0_b = c.part(next(i for i, n in named.items() if n == "rope_saddle")).box(0)
+    sad0 = (sad0_b[0] + sad0_b[1]) / 2
+    clip_tip0 = min(c.ends(next(i for i, n in named.items() if n == "rope_clip")), key=lambda p: p[2])
+    hub_dir0 = nrm(clip_tip0 - sad0)
+
+    def orth_frame(x_in, y_in):
+        x = nrm(x_in)
+        y = nrm(y_in - x * (y_in * x).sum(-1, keepdims=True))
+        return np.stack([x, y, np.cross(x, y)], -1)
+
+    x_world = np.broadcast_to(np.array([1.0, 0.0, 0.0]), toward.shape)
+    R_hub = orth_frame(x_world, toward) @ orth_frame(np.array([1.0, 0.0, 0.0]), hub_dir0).T
+    t_hub = saddle_c - np.einsum("fij,j->fi", R_hub, sad0)
+    for i in hub_recs:
+        c.hold(i)
+    for i in hub_objs:
+        c.objs[i] = (*c.objs[i][:2], c.objs[i][2][:1])
+    c.rigid(hub_recs, hub_objs, R_hub, t_hub)
+
+    # Active cable from low pulley to rotated clip tip.
+    clip_tip = np.einsum("fij,j->fi", R_hub, clip_tip0) + t_hub
+    for ci in cables:
+        c.stand(ci, pulley, clip_tip)
+    for oi in c.objects("cable_out_main"):
+        obj, verts, matrices = c.objs[oi]
+        span(obj, np.broadcast_to(pulley, clip_tip.shape), clip_tip, axis=1, radial=np.linalg.norm(matrices[0, 0, :3]))
+        c.objs[oi] = (obj, verts, np.asarray(obj["m"]).reshape(-1, 4, 4))
+
+    # Place each side's rope ferrule, 9 links, grip, tails and stopper tautly along root -> grip_c[k] without scaling.
+    for k, (s, sg) in enumerate((("l", 1.0), ("r", -1.0))):
+        root = saddle_c + np.array([.022 * sg, 0.0, 0.0])
+        gpos = g_c[k]
+        d_s = nrm(gpos - root)
+        # Grip + tail0 + tail1 + stop move as one rigid unit aligned with d_s centered on gpos.
+        grip_group = (f"rope_grip_{s}", f"rope_tail0_{s}", f"rope_tail1_{s}", f"rope_stop_{s}")
+        g_recs = [i for i, n in named.items() if n in grip_group]
+        g_objs = [i for i, (o, _, _) in enumerate(c.objs) if o["name"] in grip_group]
+        gi0 = next(i for i, n in named.items() if n == f"rope_grip_{s}")
+        e_g0 = c.ends(gi0)
+        if e_g0[1, 2] < e_g0[0, 2]:
+            e_g0 = e_g0[::-1]
+        g_mid0 = e_g0.mean(0)
+        g_dir0 = nrm(e_g0[1] - e_g0[0])
+        R_g = swing(np.broadcast_to(g_dir0, d_s.shape), d_s, np.broadcast_to([1.0, 0.0, 0.0], d_s.shape))
+        t_g = gpos - np.einsum("fij,j->fi", R_g, g_mid0)
+        for i in g_recs:
+            c.hold(i)
+        for i in g_objs:
+            c.objs[i] = (*c.objs[i][:2], c.objs[i][2][:1])
+        c.rigid(g_recs, g_objs, R_g, t_g)
+
+        # Ferrule at root pointing along d_s.
+        fer_name = f"rope_ferrule_{s}"
+        fer_recs = [i for i, n in named.items() if n == fer_name]
+        fer_objs = [i for i, (o, _, _) in enumerate(c.objs) if o["name"] == fer_name]
+        e_f0 = c.ends(fer_recs[0])
+        if e_f0[1, 2] < e_f0[0, 2]:
+            e_f0 = e_f0[::-1]
+        f_mid0 = e_f0.mean(0)
+        f_dir0 = nrm(e_f0[1] - e_f0[0])
+        R_f = swing(np.broadcast_to(f_dir0, d_s.shape), d_s, np.broadcast_to([1.0, 0.0, 0.0], d_s.shape))
+        t_f = (root + .022 * d_s) - np.einsum("fij,j->fi", R_f, f_mid0)
+        for i in fer_recs:
+            c.hold(i)
+        for i in fer_objs:
+            c.objs[i] = (*c.objs[i][:2], c.objs[i][2][:1])
+        c.rigid(fer_recs, fer_objs, R_f, t_f)
+
+        # 9 braided rope links evenly distributed along the taut strand from root + 0.036 to gpos - 0.072.
+        p_start = root + .036 * d_s
+        p_end = gpos - .072 * d_s
+        for idx_l in range(9):
+            ln = f"rope_link{idx_l}_{s}"
+            l_recs = [i for i, n in named.items() if n == ln]
+            l_objs = [i for i, (o, _, _) in enumerate(c.objs) if o["name"] == ln]
+            e_l0 = c.ends(l_recs[0])
+            if e_l0[1, 2] < e_l0[0, 2]:
+                e_l0 = e_l0[::-1]
+            l_mid0 = e_l0.mean(0)
+            l_dir0 = nrm(e_l0[1] - e_l0[0])
+            frac = idx_l / 8.0
+            l_pos = (1.0 - frac) * p_start + frac * p_end
+            R_l = swing(np.broadcast_to(l_dir0, d_s.shape), d_s, np.broadcast_to([1.0, 0.0, 0.0], d_s.shape))
+            t_l = l_pos - np.einsum("fij,j->fi", R_l, l_mid0)
+            for i in l_recs:
+                c.hold(i)
+            for i in l_objs:
+                c.objs[i] = (*c.objs[i][:2], c.objs[i][2][:1])
+            c.rigid(l_recs, l_objs, R_l, t_l)
+
+    stack_follows(c, np.linalg.norm(clip_tip - pulley, axis=1))
+    return P, S, info
+
+
 MOTIONS = {
+    "rope_overhead_extension": rope_overhead_extension,
     "cable_tower~h=low~g=d~p=overhead_ext": single_arm_cable_overhead_extension,
     "weighted_dip_tower": dip_motion(weighted=True),
     "pullup_dip_tower": dip_motion(weighted=False),
