@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.mutableIntStateOf
@@ -1747,7 +1748,7 @@ class MainActivity : ComponentActivity() {
     private var recordBannerState: RecordBannerUi? = null
     private var recordBannerAtMs = 0L
     private var recordBannerSeq = 0L
-    private var recordBase: dev.kyungmin.watchcoach.core.ExerciseHistory? = null
+    private var recordCheck: Job? = null
     private val recordTracker = RecordBannerTracker()
 
     private fun recordBannerFor(workout: ActiveWorkout): RecordBannerUi? {
@@ -1756,13 +1757,14 @@ class MainActivity : ComponentActivity() {
             recordBannerSession = workout.sessionId
             recordBannerKey = workout.lastCompletedSetKey // already done before this screen existed: nothing to announce
             recordBannerState = null
-            recordBase = null
+            recordCheck?.cancel()
             recordTracker.reset()
             return null
         }
         val key = workout.lastCompletedSetKey
         if (key != recordBannerKey) {
             recordBannerKey = key
+            recordCheck?.cancel()
             if (key != null) runCatching { detectRecordAfterSet(workout, key) }
                 .onFailure { Log.w(EVENT_TAG, "record check after set failed", it) }
         }
@@ -1779,8 +1781,21 @@ class MainActivity : ComponentActivity() {
         val log = ProgressionPlanStore(this).logs(workoutSnapshot(workout), today, workout.analyses)
             .firstOrNull { it.exerciseIndex == exerciseIndex } ?: return
         if (log.sets.none { it.completed && it.repsEntered }) return
-        val base = recordBase ?: FinishedWorkoutStore(this).historyForRecords().also { recordBase = it }
-        val hit = recordTracker.pick(PersonalRecords.detect(base, log)) ?: return
+        recordCheck = lifecycleScope.launch {
+            val hits = withContext(Dispatchers.IO) {
+                runCatching { PersonalRecords.detect(FinishedWorkoutStore(applicationContext).historyForRecords(), log) }
+                    .onFailure { Log.w(EVENT_TAG, "record check after set failed", it) }
+                    .getOrNull()
+            } ?: return@launch
+            if (activeWorkout !== workout || workout.lastCompletedSetKey != key || recordBannerKey != key) return@launch
+            val hit = recordTracker.pick(hits) ?: return@launch
+            runCatching { showRecordBanner(workout, exerciseIndex, key, hit) }
+                .onFailure { Log.w(EVENT_TAG, "record notification failed", it) }
+            bumpWorkoutUi()
+        }
+    }
+
+    private fun showRecordBanner(workout: ActiveWorkout, exerciseIndex: Int, key: String, hit: dev.kyungmin.watchcoach.core.RecordHit) {
         recordBannerState = RecordBannerUi(++recordBannerSeq,
             RecordPresentation.record(this, DisplayLabels.exerciseName(this, workout.routine.exercises[exerciseIndex].exercise), hit,
                 usesPounds(workout, workout.routine.exercises[exerciseIndex].exercise.id)))

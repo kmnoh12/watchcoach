@@ -50,16 +50,20 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         val decoded = decodedRecords()
         if (sessionIds == null) decoded.keys.retainAll(records.keys)
         return records.mapNotNull { (key, value) ->
-            decoded[key]?.takeIf { it.text == value && it.unifiedUntil == until }?.evidence ?: runCatching {
-                val record = JSONObject(value as String)
-                val snapshot = decode(record, until)
-                require(key == "session:${snapshot.sessionId}")
-                Evidence(snapshot, record.getString("title"),
-                    record.getInt("minutes"), record.optLong("analysisRevision", 0L), record.optLong("finishedAtMs", snapshot.startedAtMs + record.getInt("minutes") * 60_000L + snapshot.totalPausedMs),
-                    filedDay(record))
-                    .also { decoded[key] = Decoded(value, until, it) }
-            }.getOrNull()
+            decodeEntry(key, value, until, decoded)?.evidence
         }.sortedWith(compareByDescending<Evidence> { it.snapshot.startedAtMs }.thenBy { it.snapshot.sessionId })
+    }
+
+    private fun decodeEntry(key: String, value: Any?, until: Long?, decoded: MutableMap<String, Decoded>): Decoded? {
+        return decoded[key]?.takeIf { it.text == value && it.unifiedUntil == until } ?: runCatching {
+            val record = JSONObject(value as String)
+            val snapshot = decode(record, until)
+            require(key == "session:${snapshot.sessionId}")
+            val evidence = Evidence(snapshot, record.getString("title"),
+                record.getInt("minutes"), record.optLong("analysisRevision", 0L), record.optLong("finishedAtMs", snapshot.startedAtMs + record.getInt("minutes") * 60_000L + snapshot.totalPausedMs),
+                filedDay(record))
+            Decoded(value, until, evidence).also { decoded[key] = it }
+        }.getOrNull()
     }
 
     fun confirmOther(sessionId: String, setId: String, attemptId: String, reps: Int): Boolean = synchronized(lock) {
@@ -524,24 +528,35 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
     }
 
     /** Complete owned evidence for PR comparisons; independent of the bounded progression cache. */
-    fun historyForRecords(): ExerciseHistory = synchronized(lock) {
-        // Finished evidence is unbounded; the fast history cache keeps a bounded comparison window.
-        val legacy = ExerciseHistoryStore(context).load().all
+    fun historyForRecords(): ExerciseHistory {
         val plans = ProgressionPlanStore(context)
-        // Keep the soft cache reachable for this pass. A changed session replaces its Decoded entry.
-        val decoded = decodedRecords()
-        val full = readEvidence(null).flatMap { evidence ->
+        val legacy: List<ExerciseLog>
+        val until: Long?
+        val decoded: MutableMap<String, Decoded>
+        // Capture the inputs together, then release the store between workouts so a set save can proceed.
+        val records = synchronized(lock) {
+            legacy = ExerciseHistoryStore(context).load().all
+            until = unifiedUntilMs()
+            decoded = decodedRecords()
+            val rows = prefs.all.filterKeys { it.startsWith("session:") }
+            decoded.keys.retainAll(rows.keys)
+            rows.map { (key, value) -> Triple(key, value, plans.sessionMetadata(key.removePrefix("session:"))) }
+        }
+        val entries = records.mapNotNull { (key, value, metadata) ->
+            synchronized(lock) { decodeEntry(key, value, until, decoded) }?.let { it to metadata }
+        }.sortedWith(compareByDescending<Pair<Decoded, String?>> { it.first.evidence.snapshot.startedAtMs }
+            .thenBy { it.first.evidence.snapshot.sessionId })
+        val full = entries.flatMap { (entry, metadata) ->
+            val evidence = entry.evidence
             val snapshot = evidence.snapshot
             val day = evidence.epochDay ?: startDay(snapshot)
-            val metadata = plans.sessionMetadata(snapshot.sessionId)
-            val entry = decoded.getValue("session:${snapshot.sessionId}")
             val cached = entry.projection
             if (cached != null && cached.day == day && cached.metadata == metadata) cached.logs
             else plans.projectLogs(snapshot, day, metadata).also { entry.projection = Projection(day, metadata, it) }
         }
         // Prefer complete owned sessions over their cached projections, once per exercise.
         val owned = full.map { it.sessionId to it.exerciseId }.toSet()
-        ExerciseHistory((legacy.filterNot { it.sessionId != null && (it.sessionId to it.exerciseId) in owned } + full).filter(::hasDoneSet))
+        return ExerciseHistory((legacy.filterNot { it.sessionId != null && (it.sessionId to it.exerciseId) in owned } + full).filter(::hasDoneSet))
     }
 
     private fun filedDay(record: JSONObject): Long? =
@@ -673,7 +688,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
          */
         private class Projection(val day: Long, val metadata: String?, val logs: List<ExerciseLog>)
         private class Decoded(val text: String, val unifiedUntil: Long?, val evidence: Evidence) {
-            var projection: Projection? = null
+            @Volatile var projection: Projection? = null
         }
         /** About 17 KB per workout, so it is softly held: the system may drop it and the next read decodes again. */
         private var decodedRef = java.lang.ref.SoftReference<HashMap<String, Decoded>>(null)
