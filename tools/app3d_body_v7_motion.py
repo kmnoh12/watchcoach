@@ -3397,7 +3397,52 @@ def incline_curl(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def machine_dip_upright(rig, c, acts, P, S, info):
+    """Straighten the slumped thoracic spine and drooping head segment-by-segment so the whole back rests flush against the vertical backrest pad, keeping hands locked on the dip handles."""
+    F = len(S)
+    wr_keep = {s: joint(rig, S, "hand_" + s).copy() for s in "lr"}
+    el_orig = {s: info[s]["elbow"].copy() for s in "lr"}
+    hand_bones = {s: [j for j in rig.hand if rig.names[j].endswith("_" + s)] for s in "lr"}
+    H_keep = {s: S[:, hand_bones[s]].copy() for s in "lr"}
+
+    def rot_chain(bones, piv_name, deg):
+        piv = joint(rig, S, piv_name)
+        R = np.broadcast_to(rodrigues(np.array([np.radians(deg), 0.0, 0.0])), (F, 3, 3))
+        D = about(R, piv)
+        for nm in bones:
+            j = rig.ni[nm]
+            S[:, j] = D @ S[:, j]
+
+    upper = ["spine_03", "neck_01", "head", "clavicle_l", "clavicle_r", "upperarm_l", "upperarm_r"]
+    # Straighten progressively up the spine so pelvis..spine_03 all sit flush along the original vertical back_pad (y=0.165) without over-compressing the cushion.
+    rot_chain(["spine_02", *upper], "spine_01", -1.5)
+    rot_chain(upper, "spine_02", -6.0)
+    rot_chain(["neck_01", "head"], "spine_03", -6.0)
+    rot_chain(["head"], "neck_01", -17.0)
+
+    # Keep hands locked on the machine dip handles and keep elbows slightly higher/outside so forearms stay 0 mm clear of dip_arm_front.
+    u, l, h = (rig.ni[n + "l"] for n in ("upperarm_", "lowerarm_", "hand_"))
+    Lu = np.linalg.norm(rig.P[l] - rig.P[u])
+    Lf = np.linalg.norm(rig.P[h] - rig.P[l])
+    for s, sg in (("l", 1.0), ("r", -1.0)):
+        for i, j in enumerate(hand_bones[s]):
+            S[:, j] = H_keep[s][:, i]
+        sh = joint(rig, S, "upperarm_" + s)
+        wr = wr_keep[s]
+        chord = wr - sh
+        d = np.linalg.norm(chord, axis=1)
+        ux = chord / np.maximum(d, 1e-6)[:, None]
+        along = np.clip((Lu ** 2 + d ** 2 - Lf ** 2) / (2.0 * d), -Lu, Lu)
+        out = np.sqrt(np.maximum(0.0, Lu ** 2 - along ** 2))
+        hint = nrm(el_orig[s] - sh + np.array([.06 * sg, -.04, .12]))
+        perp = nrm(hint - (hint * ux).sum(1)[:, None] * ux)
+        info[s]["elbow"] = sh + along[:, None] * ux + out[:, None] * perp
+        place_arm(rig, S, info, s, shoulder=sh, wrist=wr)
+    return P, S, info
+
+
 MOTIONS = {
+    "dip_machine": machine_dip_upright,
     "incline_curl": incline_curl,
     "hanging_windshield_wiper": hanging_windshield_wiper,
     "cable_er_single": single_arm_cable_external_rotation,
