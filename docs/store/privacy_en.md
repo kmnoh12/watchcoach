@@ -2,7 +2,7 @@
 
 - Developer name __________
 - Address __________
-- Email __________
+- Email watchcoach.dev@gmail.com
 - Effective date __________
 
 WatchCoach records and analyzes workouts without an account. It does not send workout records to a developer server.
