@@ -3686,8 +3686,80 @@ def assisted_dip_motion(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def neutral_body(rig, S, R, pelvis):
+    """stand the trunk, head and shoulder girdle in their rest alignment (straight back), turned by R (f,3,3) with the pelvis joint at `pelvis` (f,3)"""
+    D = np.tile(np.eye(4), (len(S), 1, 1))
+    D[:, :3, :3], D[:, :3, 3] = R, pelvis - R @ rig.P[rig.ni["pelvis"]]
+    for n in ("pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head", *(k + s for s in "lr" for k in ("clavicle_", "thigh_", "calf_", "foot_", "ball_"))):
+        S[:, rig.ni[n]] = D
+    return D
+
+
+def straight_limb(rig, names, a, b, hint):
+    """middle joint of a two-bone limb from a to b (f,3), bending towards hint (f,3)"""
+    L1, L2 = (np.linalg.norm(rig.P[rig.ni[y]] - rig.P[rig.ni[x]]) for x, y in zip(names, names[1:]))
+    d = np.linalg.norm(b - a, axis=1)
+    x = (b - a) / d[:, None]
+    d = np.minimum(d, L1 + L2 - 1e-6)
+    along = (L1 ** 2 + d ** 2 - L2 ** 2) / (2 * d)
+    p = nrm(hint - (hint * x).sum(1)[:, None] * x)
+    return a + along[:, None] * x + np.sqrt(np.maximum(0, L1 ** 2 - along ** 2))[:, None] * p
+
+
+def solve_arm(rig, S, info, s, D, wrist, hint):
+    """hang one arm on the turned trunk D: shoulder from the rest girdle, hand carried to `wrist` as it is"""
+    sh = np.einsum("fij,j->fi", D[:, :3, :3], rig.P[rig.ni["upperarm_" + s]]) + D[:, :3, 3]
+    info[s]["elbow"] = joint(rig, S, "lowerarm_" + s)
+    place_arm(rig, S, info, s, shoulder=sh, wrist=wrist)
+    now = straight_limb(rig, [n + s for n in ("upperarm_", "lowerarm_", "hand_")], sh, wrist, np.broadcast_to(hint, wrist.shape))
+    x = nrm(wrist - sh)
+    a, b = (nrm(e - sh - ((e - sh) * x).sum(1)[:, None] * x) for e in (info[s]["elbow"], now))
+    place_arm(rig, S, info, s, turn=np.arctan2((x * np.cross(a, b)).sum(1), (a * b).sum(1)))
+
+
+def dumbbell_deadlift_hinge(rig, c, acts, P, S, info):
+    """Hinge at the hips with a straight back from mid-shin to lockout; it used to start as a full squat with the dumbbells on the floor."""
+    F = len(S)
+    P = np.repeat(P[:1], F, 0)                                             # the grip and the planted feet of frame 0
+    S, info = rig.skeleton(P)
+    feet = {s: S[:, [rig.ni["foot_" + s], rig.ni["ball_" + s]]].copy() for s in "lr"}
+    ankle = {s: joint(rig, S, "foot_" + s) for s in "lr"}
+    wrist0 = {s: joint(rig, S, "hand_" + s) for s in "lr"}
+    down = 1 - np.asarray(acts, float)
+    lean = np.radians(2 + 68 * (1 - (1 - down) ** 1.85))                    # knees open first, the trunk rises last
+    R = rodrigues(np.outer(lean, [1., 0, 0]))
+    girdle = (rig.P[rig.ni["upperarm_l"]] + rig.P[rig.ni["upperarm_r"]]) / 2 - rig.P[rig.ni["pelvis"]]
+    shoulder = np.stack([np.zeros(F), -.050 - .070 * down, 1.392 - .512 * down], 1)
+    D = neutral_body(rig, S, R, shoulder - R @ girdle)
+    for names, at, share in ((("neck_01", "head"), "neck_01", .20), (("head",), "head", .20)):
+        turn = about(rodrigues(np.outer(-share * lean, [1., 0, 0])), joint(rig, S, at))    # the eyes look ahead of the feet
+        for n in names:
+            S[:, rig.ni[n]] = turn @ S[:, rig.ni[n]]
+    step = {}
+    for s, m in (("l", 1), ("r", -1)):
+        h = joint(rig, S, "thigh_" + s)
+        k = straight_limb(rig, [n + s for n in ("thigh_", "calf_", "foot_")], h, ankle[s], np.tile([.20 * m, -1., 0], (F, 1)))
+        aim_leg(rig, S, s, k - h, ankle[s] - k)
+        S[:, [rig.ni["foot_" + s], rig.ni["ball_" + s]]] = feet[s]
+        wrist = np.stack([np.full(F, wrist0[s][0, 0] + .008 * m), shoulder[:, 1] - .010, shoulder[:, 2] - .586], 1)
+        solve_arm(rig, S, info, s, D, wrist, np.array([.40 * m, .90, 0]))
+        step[s] = wrist - wrist0[s]
+    for i in range(len(c.recs)):
+        c.hold(i)
+    bx = c.boxes()
+    at = {s: np.stack([np.interp(c.acts, acts, v[:, k]) for k in range(3)], 1) for s, v in step.items()}
+    for s, m in (("l", 1), ("r", -1)):
+        recs = [i for i, (lo, hi) in enumerate(bx) if (lo[0] + hi[0]) * m > 0]
+        objs = [i for i, (_, v, M) in enumerate(c.objs) if (v @ M[0, :3, :3] + M[0, 3, :3])[:, 0].mean() * m > 0]
+        for i in objs:
+            c.objs[i] = (*c.objs[i][:2], c.objs[i][2][:1])
+        c.rigid(recs, objs, np.eye(3), at[s])
+    return P, S, info
+
+
 MOTIONS = {
     "assisted_dip": assisted_dip_motion,
+    "dumbbell_deadlift": dumbbell_deadlift_hinge,
     "single_arm_landmine_press": single_arm_landmine_grip,
     "sumo_deadlift": sumo_deadlift_stance,
     "conventional_deadlift": conventional_deadlift_setup,
