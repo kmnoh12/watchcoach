@@ -52,7 +52,7 @@ enum class MotionFamily {
         (this == PULL_RETURN && id in setOf("pull-return-family-v4", "pull-return-family-v6", "pull-return-family-v7", "pull-return-family-v8", "pull-return-family-v9", "pull-return-family-v10", "pull-return-family-v11", "pull-return-family-v12")) ||
         (this == MULTI_AXIS_RETURN && id in setOf("multi-axis-return-family-v5", "multi-axis-return-family-v6", "multi-axis-return-family-v7", "multi-axis-return-family-v8")) ||
         (this == ARC_RETURN && id == "arc-return-family-v1") ||
-        (this == TRANSLATION_PRESS_RETURN && id in setOf(MachineBenchPressPath.ID, MachineBenchPressPath.V3_ID, MachineBenchPressPath.V2_ID, MachineBenchPressPath.LEGACY_ID, "translation-press-return-family-v1",
+        (this == TRANSLATION_PRESS_RETURN && id in setOf(MachineBenchPressPath.ID, MachineBenchPressPath.V4_ID, MachineBenchPressPath.V3_ID, MachineBenchPressPath.V2_ID, MachineBenchPressPath.LEGACY_ID, "translation-press-return-family-v1",
             "translation-press-return-family-v2", "translation-press-return-family-v3", "translation-press-return-family-v4",
             "translation-press-return-family-v5", "translation-press-return-family-v6", "translation-press-return-family-v8", "translation-press-return-family-v9", "translation-press-return-family-v10", "translation-press-return-family-v11", ProfiledMotionRepDetector.SLOW_BENCH_RETURN)) ||
         (this == CYCLE_AXIS_RETURN && id in setOf(

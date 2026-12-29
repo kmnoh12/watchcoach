@@ -33,6 +33,7 @@ import kotlin.math.exp
  * wrist turns that can distort that evidence while the lifter is getting set up.
  * v3 (flat only) can recheck the opening vertical travel using the validated fast filter boundaries.
  * v4 keeps those pairs and waits for the lowering to slow to a stop before announcing them.
+ * v5 supplements missed slow pairs before the same stop check.
  */
 internal class MachineBenchPressPath private constructor(private val algorithmId: String, private val exerciseId: String) {
     companion object {
@@ -41,7 +42,8 @@ internal class MachineBenchPressPath private constructor(private val algorithmId
         const val LEGACY_ID = "machine-bench-press-v1"
         const val V2_ID = "machine-bench-press-v2"
         const val V3_ID = "machine-bench-press-v3"
-        const val ID = "machine-bench-press-v4"
+        const val V4_ID = "machine-bench-press-v4"
+        const val ID = "machine-bench-press-v5"
 
         /** Current detector id of a machine bench; other exercises keep their family's shared id. */
         fun currentAlgorithmId(exerciseId: String, family: MotionFamily): String? =
@@ -64,7 +66,7 @@ internal class MachineBenchPressPath private constructor(private val algorithmId
         private const val V6 = "translation-press-return-family-v6"
     }
 
-    private val usesStreamGravity = algorithmId in setOf(LEGACY_ID, V2_ID, V3_ID, ID)
+    private val usesStreamGravity = algorithmId in setOf(LEGACY_ID, V2_ID, V3_ID, V4_ID, ID)
 
     fun pressDetector(): AdaptivePressDetector = AdaptivePressDetector(
         bench = true,
@@ -74,9 +76,10 @@ internal class MachineBenchPressPath private constructor(private val algorithmId
         // Handles start at the chest, so a set opens with a press and ends after a lowering.
         watchPrime = algorithmId in WATCH_PRIME,
         streamGravity = usesStreamGravity,
-        checkBenchOpeningReturn = algorithmId in setOf(V2_ID, V3_ID, ID),
-        recoverBenchOpeningBoundary = algorithmId == V3_ID || algorithmId == ID,
-        waitForBenchReturn = algorithmId == ID,
+        checkBenchOpeningReturn = algorithmId in setOf(V2_ID, V3_ID, V4_ID, ID),
+        recoverBenchOpeningBoundary = algorithmId in setOf(V3_ID, V4_ID, ID),
+        waitForBenchReturn = algorithmId == V4_ID || algorithmId == ID,
+        recoverSlowReturn = algorithmId == ID,
     )
 
     /**
@@ -96,7 +99,7 @@ internal class MachineBenchPressPath private constructor(private val algorithmId
      * so rep 1 alone still buzzed early on 34 of 36 sets (2026-12-23). It now waits what a 2.4 s rep would.
      */
     fun tempoCue(): RepTempoCue? = when {
-        !usesStreamGravity || algorithmId == ID -> null
+        !usesStreamGravity || algorithmId == V4_ID || algorithmId == ID -> null
         algorithmId in setOf(V2_ID, V3_ID) && exerciseId == FLAT -> RepTempoCue(0.19, firstDelayMs = 450L, maxDelayMs = 500L)
         else -> RepTempoCue(0.16)
     }

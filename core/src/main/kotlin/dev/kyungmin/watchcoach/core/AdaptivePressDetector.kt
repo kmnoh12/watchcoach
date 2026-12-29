@@ -115,6 +115,7 @@ internal class AdaptivePressDetector(
         rejectMidStrokePlacement = rejectMidStrokePlacement,
         gravityMode = gravityMode,
         streamGravity = streamGravity,
+        checkBenchOpeningReturn = checkBenchOpeningReturn,
         openingDirection = openingDirection,
         // The regular held-descent test also fires on the weak acceleration of a
         // moving bar. Let the independent slow path validate its complete return.

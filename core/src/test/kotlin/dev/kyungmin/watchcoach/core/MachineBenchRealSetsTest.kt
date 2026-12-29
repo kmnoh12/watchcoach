@@ -130,6 +130,7 @@ class MachineBenchRealSetsTest {
             val prime = primes.getValue("none")
             val old = replay(set, prime, "machine-bench-press-v3")
             val current = replay(set, prime)
+            assertEquals(replay(set, prime, "machine-bench-press-v4"), current, set.resource)
             assertEquals(old.size, current.size, set.resource)
             val previousError = oldErrors.size
             current.forEachIndexed { i, cue ->
@@ -195,7 +196,7 @@ class MachineBenchRealSetsTest {
 
     @Test fun machineBenchHasItsOwnIdAndOtherPressesKeepTheSharedIds() {
         val machine = ExerciseTrackingProfiles.resolve("flat_machine_bench_press")
-        assertEquals("machine-bench-press-v4", machine.id)
+        assertEquals("machine-bench-press-v5", machine.id)
         assertEquals(machine, TrackingProfileSnapshot.decode(TrackingProfileSnapshot.encode(machine)))
         for (id in listOf("flat_bench", "smith_flat_bench_press", "dumbbell_bench")) {
             assertEquals(MotionFamily.TRANSLATION_PRESS_RETURN.sharedAlgorithmId, ExerciseTrackingProfiles.resolve(id).id, id)
