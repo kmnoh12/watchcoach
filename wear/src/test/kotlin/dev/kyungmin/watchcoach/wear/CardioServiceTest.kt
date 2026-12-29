@@ -193,6 +193,31 @@ class CardioServiceTest {
         assertEquals(26, queued().single().record.steps)
     }
 
+    @Test fun aClockSyncDoesNotDiscardSamplesAlreadyTakenDuringThisRun() {
+        val app = RuntimeEnvironment.getApplication()
+        val manager = app.getSystemService(SensorManager::class.java)
+        val detector = ShadowSensor.newInstance(Sensor.TYPE_STEP_DETECTOR)
+        Shadows.shadowOf(manager).addSensor(detector)
+        Shadows.shadowOf(app).grantPermissions(Manifest.permission.ACTIVITY_RECOGNITION)
+        val sensors = CardioSensors(controller.get(), manager)
+        sensors.start(CardioSettings(CardioMachine.TREADMILL), attempt, 0)
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofSeconds(1))
+        val taken = SystemClock.elapsedRealtimeNanos()
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofSeconds(1))
+        sensors.syncElapsed(2_000)
+        sensors.sample(SensorEvent::class.java.getDeclaredConstructor(Int::class.javaPrimitiveType)
+            .apply { isAccessible = true }.newInstance(1).apply {
+                sensor = detector
+                timestamp = taken
+            })
+        sensors.heart(taken, 132)
+        val record = requireNotNull(sensors.live())
+        sensors.pause()
+        assertEquals(1, record.steps)
+        assertEquals(132, record.averageBpm)
+        assertEquals(2_000L, record.elapsedMs)
+    }
+
     @Test fun stepCounterUsesPreStartCachedBaselineAndSkipsPausedSteps() {
         val app = RuntimeEnvironment.getApplication()
         Shadows.shadowOf(app).grantPermissions(Manifest.permission.ACTIVITY_RECOGNITION)

@@ -5,6 +5,9 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.SharedPreferences
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorManager
 import android.os.Handler
 import android.os.Looper
 import com.google.android.gms.wearable.Wearable
@@ -28,6 +31,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowBuild
+import org.robolectric.shadows.ShadowSensor
 import org.robolectric.shadows.ShadowSystemClock
 import java.io.File
 import java.time.Duration
@@ -50,7 +54,16 @@ class LinkedBridge {
 @Implements(Wearable::class)
 class NoWearable {
     companion object {
-        @JvmStatic @Implementation fun getNodeClient(context: Context): com.google.android.gms.wearable.NodeClient = error("no data layer")
+        var offlineNodes = false
+        @JvmStatic @Implementation fun getNodeClient(context: Context): com.google.android.gms.wearable.NodeClient {
+            check(offlineNodes) { "no data layer" }
+            return object : com.google.android.gms.wearable.NodeClient(context, com.google.android.gms.common.api.GoogleApi.Settings.DEFAULT_SETTINGS) {
+                override fun getConnectedNodes() = com.google.android.gms.tasks.Tasks.forResult(emptyList<com.google.android.gms.wearable.Node>())
+                override fun getLocalNode() = error("offline")
+                override fun getCompanionPackageForNode(nodeId: String) = error("offline")
+                override fun getNodeId(nodeId: String) = error("offline")
+            }
+        }
         @JvmStatic @Implementation fun getMessageClient(context: Context): com.google.android.gms.wearable.MessageClient = error("no data layer")
         @JvmStatic @Implementation fun getDataClient(context: Context): com.google.android.gms.wearable.DataClient = error("no data layer")
     }
@@ -144,6 +157,20 @@ class TwoDeviceSimulationTest {
         }
     }
 
+    @Test fun cardioMix() {
+        val seeds = System.getenv("CARDIO_MIX_SEEDS")?.split('-')?.map(String::toInt) ?: listOf(17)
+        for (seed in seeds.first()..seeds.last()) {
+            val devices = TwoDevices(seed, cardioMix = true)
+            try {
+                devices.runCardio()
+            } catch (error: Throwable) {
+                throw AssertionError("seed $seed\n${devices.log.takeLast(25).joinToString("\n")}", error)
+            } finally {
+                devices.close()
+            }
+        }
+    }
+
     private companion object { val SEEDS = (1..24) + listOf(98, 101, 205, 233, 2730, 2765) }
 }
 
@@ -154,7 +181,7 @@ private class WatchContext(base: Context) : ContextWrapper(base) {
     override fun getApplicationContext(): Context = this
 }
 
-private class TwoDevices(private val seed: Int, private val watchMix: Boolean = false) {
+private class TwoDevices(private val seed: Int, private val watchMix: Boolean = false, private val cardioMix: Boolean = false) {
     private val app get() = RuntimeEnvironment.getApplication()
     private val watchContext = WatchContext(app)
     private val random = Random(seed * 31 + 7)
@@ -254,7 +281,7 @@ private class TwoDevices(private val seed: Int, private val watchMix: Boolean = 
         }
         service.onStartCommand(intent, 0, ++startIds)
         if (shadowOf(service).isStoppedBySelf) {
-            if (watchMix) checkReleased(service)
+            if (watchMix || cardioMix) checkReleased(service)
             service.onDestroy()
             silence(service)
             watch = null
@@ -298,6 +325,7 @@ private class TwoDevices(private val seed: Int, private val watchMix: Boolean = 
         screen = null
     }
     fun close() {
+        NoWearable.offlineNodes = false
         LinkedBridge.sink = null
         killWatch(); killPhone()
         shadowOf(app).clearBroadcastIntents()
@@ -318,13 +346,18 @@ private class TwoDevices(private val seed: Int, private val watchMix: Boolean = 
     }
 
     private fun pass(ms: Long) {
+        if (cardioMix) {
+            shadowOf(Looper.getMainLooper()).idle()
+            startServices()
+        }
         val until = now + ms
         while (now < until) {
-            val step = (inFlight.minOfOrNull { it.at } ?: Long.MAX_VALUE).coerceIn(now + 10, now + 100).coerceAtMost(until) - now
+            val interval = if (cardioMix) 200 else 100
+            val step = (inFlight.minOfOrNull { it.at } ?: Long.MAX_VALUE).coerceIn(now + 10, now + interval).coerceAtMost(until) - now
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(step))
             while (true) fromThreads.poll()?.let { (path, payload) -> send(path, payload) } ?: break
             startServices(); reapPhoneService(); deliver()
-            follow(byUser = null)
+            if (!cardioMix) follow(byUser = null)
         }
     }
 
@@ -510,6 +543,231 @@ private class TwoDevices(private val seed: Int, private val watchMix: Boolean = 
         }
     }
     private fun startWatchScreen() = send(WearSync.PATH_WATCH_UI_READY, WearSync.watchUiReady(watch?.let { field(it, "sessionId") as String }.orEmpty()))
+
+    // CardioStore uses the data layer directly. Drain its real durable queue into the
+    // same link as the commands, with a second, late delivery of each measurement.
+    private fun deliverCardio(attempt: String): CardioRecord {
+        val queue = watchContext.getSharedPreferences("cardio", 0)
+        val raw = requireNotNull(queue.getString("measurement:$attempt", null))
+        send(CardioMeasurement.PATH, raw)
+        inFlight += Message(now + 500, order++, CardioMeasurement.PATH, raw, false)
+        pass(600)
+        return CardioMeasurement.decode(raw).record
+    }
+
+    private fun liveCardio(): CardioRecord {
+        val sensors = WearWorkoutService::class.java.getDeclaredMethod("getCardio").apply { isAccessible = true }.invoke(watch)
+        return sensors.javaClass.getDeclaredMethod("live").apply { isAccessible = true }.invoke(sensors) as CardioRecord
+    }
+
+    private fun feed(sensor: Sensor, value: Float) {
+        val event = SensorEvent::class.java.getDeclaredConstructor(Int::class.javaPrimitiveType)
+            .apply { isAccessible = true }.newInstance(1)
+        event.sensor = sensor
+        event.accuracy = SensorManager.SENSOR_STATUS_ACCURACY_HIGH
+        event.timestamp = android.os.SystemClock.elapsedRealtimeNanos()
+        event.values[0] = value
+        requireNotNull(watch).onSensorChanged(event)
+    }
+
+    fun runCardio() {
+        NoWearable.offlineNodes = true
+        val permissions = arrayOf(android.Manifest.permission.ACTIVITY_RECOGNITION, android.Manifest.permission.BODY_SENSORS)
+        shadowOf(app).denyPermissions(*permissions)
+        val manager = shadowOf(app.getSystemService(SensorManager::class.java))
+        fun sensor(type: Int) = ShadowSensor.newInstance(type).also(manager::addSensor)
+        val step = sensor(Sensor.TYPE_STEP_DETECTOR)
+        val pulse = sensor(Sensor.TYPE_HEART_RATE)
+        val pressure = sensor(Sensor.TYPE_PRESSURE)
+        sensor(Sensor.TYPE_ACCELEROMETER)
+        val zone = java.time.ZoneId.systemDefault()
+        val day = java.time.Instant.ofEpochMilli(System.currentTimeMillis()).atZone(zone).toLocalDate()
+        val midnight = day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        ShadowSystemClock.advanceBy(Duration.ofMillis(midnight - System.currentTimeMillis() - 15_000))
+        openPhone()
+        good = true
+        startWatch(Intent())
+        startWatchScreen()
+        pass(200)
+        log.clear()
+        val machines = listOf(CardioMachine.TREADMILL, CardioMachine.STAIRS, CardioMachine.STAIRWELL, CardioMachine.BIKE).shuffled(random)
+        fun cardio(machine: CardioMachine) = ExerciseDefaults.newExercise(WorkoutData.catalog.single { it.id == machine.exerciseId })
+        val strength = RoutineExercise(WorkoutData.catalog.single { it.id == "leg_press" }, mutableListOf(PlannedSet(20.0, 8)), 30)
+        val plan = WorkoutRoutine("sim", "혼합", "", "", machines.map(::cardio).toMutableList().apply { add(1, strength) })
+        call("startWorkout", plan, 0, 0, null)
+        actions.onSkipRest()
+        pass(300)
+        val session = requireNotNull(saved()).sessionId
+        val expected = mutableMapOf<String, CardioRecord>()
+        for (index in plan.exercises.indices) {
+            val machine = plan.exercises[index].exercise.cardioMachine
+            if (machine == null) {
+                actions.onToggleSet(index, 0)
+                pass(200)
+                actions.onSkipRest()
+                pass(300)
+                continue
+            }
+            note("[$machine]")
+            val start = requireNotNull(saved()).plannedSets[index].workingStartedAtMs
+            assertTrue(start > 0)
+            var paused = 0L
+            var steps = 0
+            val beats = mutableListOf<Int>()
+            var earlier = liveCardio()
+            assertEquals(machine, earlier.settings.machine)
+            if (index == 0) {
+                assertNull(earlier.steps)
+                assertNull(field(watch!!, "registeredHeartPeriod"))
+                shadowOf(app).grantPermissions(*permissions)
+                watchCommand("PERMISSIONS")
+                assertNotNull(field(watch!!, "registeredHeartPeriod"))
+            }
+            fun verify() {
+                val current = liveCardio()
+                val elapsed = System.currentTimeMillis() - start - paused
+                assertEquals(elapsed, SetClock.holdElapsedMs(saved()!!, System.currentTimeMillis()))
+                assertEquals(elapsed.toDouble(), current.elapsedMs.toDouble(), 100.0)
+                assertTrue("clock absent on $machine", field(watch!!, "holdClockValue") as Long >= 0)
+                assertEquals(saved()!!.plannedSets[index].cardioSettings, current.settings)
+                assertEquals(steps.takeUnless { machine == CardioMachine.BIKE }, current.steps)
+                assertEquals(beats.takeIf { it.isNotEmpty() }?.average()?.let { Math.round(it).toInt() }, current.averageBpm)
+                assertTrue(current.elapsedMs >= earlier.elapsedMs)
+                assertTrue((current.climbedM ?: 0) >= (earlier.climbedM ?: 0))
+                assertTrue((current.distanceKm ?: 0.0) >= (earlier.distanceKm ?: 0.0))
+                assertTrue("$machine calories ${earlier.kcal} to ${current.kcal} at ${current.elapsedMs}", current.kcal >= earlier.kcal)
+                earlier = current
+            }
+            fun sample(bpm: Int) {
+                pass(5_200)
+                if (machine != CardioMachine.BIKE) repeat(8) { feed(step, 1f); steps++ }
+                feed(pulse, bpm.toFloat())
+                beats += bpm
+                verify()
+            }
+            sample(120)
+            val changes = listOf("setting", "pause", "link", "phone", "watch", "undo").shuffled(random)
+            for (change in changes) {
+                note(change)
+                when (change) {
+                    "setting" -> {
+                        val settings = earlier.settings.adjust(false, 2).adjust(true, if (machine == CardioMachine.BIKE) 100 else 2)
+                        actions.onCardioChange(index, settings)
+                        pass(300)
+                    }
+                    "pause" -> {
+                        val onWatch = index % 2 == 0
+                        if (onWatch) control(WatchWorkoutAction.WORKOUT_PAUSE) else actions.onTogglePause()
+                        pass(2_000)
+                        assertTrue(saved()!!.paused)
+                        assertEquals(true, field(watch!!, "paused"))
+                        val at = saved()!!.pausedSinceMs
+                        assertEquals((at - start - paused).toDouble(), liveCardio().elapsedMs.toDouble(), 100.0)
+                        assertNull(field(watch!!, "registeredHeartPeriod"))
+                        if (onWatch) control(WatchWorkoutAction.WORKOUT_RESUME) else actions.onTogglePause()
+                        pass(300)
+                        assertFalse(saved()!!.paused)
+                        paused = saved()!!.totalPausedMs - saved()!!.plannedSets[index].workingPausedAtStartMs
+                    }
+                    "link" -> {
+                        val delayed = PhoneCommandOutbox(app).enqueue(PhoneSessionController.command(saved()!!, "SET"))
+                        linked = false
+                        startWatchScreen()
+                        pass(600)
+                        if (machine != CardioMachine.BIKE) {
+                            feed(step, 1f)
+                            steps++
+                        }
+                        linked = true
+                        startWatchScreen()
+                        inFlight += Message(now + 250, order++, WearSync.PATH_COMMAND, delayed, true)
+                        pass(400)
+                    }
+                    "undo" -> if (index < plan.exercises.lastIndex) {
+                        val next = index + 1
+                        val id = saved()!!.plannedSets[next].setId
+                        call("removeExerciseWithUndo", routine, next, workout, {})
+                        assertFalse(saved()!!.plannedSets.any { it.setId == id })
+                        val overlays = field(activity, "overlays") as dev.kyungmin.watchcoach.phone.ui.OverlayState
+                        requireNotNull(overlays.undo).onUndo.invoke()
+                        assertEquals(id, saved()!!.plannedSets[next].setId)
+                        pass(300)
+                    }
+                    "phone" -> { killPhone(); openPhone(); pass(300) }
+                    "watch" -> {
+                        watch!!.onDestroy()
+                        silence(watch!!)
+                        watch = null
+                        startWatch(null)
+                        assertEquals("restart $machine", earlier.elapsedMs, liveCardio().elapsedMs)
+                        startWatchScreen()
+                        pass(300)
+                    }
+                }
+                verify()
+            }
+            if (machine == CardioMachine.STAIRWELL) {
+                repeat(16) { second ->
+                    feed(pressure, 1000f - 0.036f * second)
+                    pass(1_000)
+                }
+                assertTrue(liveCardio().climbedM!! >= FLOOR_METERS)
+            }
+            sample(140)
+            val end = System.currentTimeMillis()
+            if (index == plan.exercises.lastIndex) finish() else actions.onToggleSet(index, 0)
+            pass(300)
+            val store = FinishedWorkoutStore(app)
+            fun record() = (saved() ?: store.allEvidence().single().snapshot).plannedSets[index].cardioRecord!!
+            assertEquals(end - start - paused, record().elapsedMs)
+            val measured = deliverCardio(earlier.id)
+            val row = record()
+            assertEquals(measured.copy(startedMs = row.startedMs, elapsedMs = row.elapsedMs), row)
+            assertEquals(earlier.elapsedMs.toDouble(), measured.elapsedMs.toDouble(), 100.0)
+            assertEquals(earlier.steps, row.steps)
+            assertEquals(earlier.averageBpm, row.averageBpm)
+            assertEquals(earlier.climbedM, row.climbedM)
+            assertEquals(earlier.kcal, row.kcal)
+            // The watch receives the stop 40 ms later. The phone uses its own stop time.
+            assertEquals(earlier.distanceKm ?: 0.0, row.distanceKm ?: 0.0, 0.0002)
+            expected[row.id] = row
+            if (saved() != null) {
+                if (machine == CardioMachine.TREADMILL) {
+                    val edited = row.settings.adjust(true, 2)
+                    actions.onCardioChange(index, edited)
+                    assertEquals(edited, record().settings)
+                    deliverCardio(earlier.id)
+                    assertEquals(edited, record().settings)
+                    assertEquals(row.steps, record().steps)
+                    assertEquals(row.averageBpm, record().averageBpm)
+                    expected[row.id] = record()
+                }
+                actions.onSkipRest()
+                pass(300)
+            }
+        }
+        assertNull(saved())
+        assertNull(disagreement())
+        watch?.let(::checkReleased)
+        assertTrue(phoneService == null || shadowOf(phoneService!!).isForegroundStopped)
+        val store = FinishedWorkoutStore(app)
+        val evidence = store.allEvidence().single()
+        assertEquals(session, evidence.snapshot.sessionId)
+        assertTrue(evidence.snapshot.plannedSets[1].completed)
+        assertEquals(expected, CardioHistory(app).load().associateBy { it.id })
+        assertTrue(evidence.finishedAtMs >= midnight && evidence.snapshot.startedAtMs < midnight)
+        assertTrue(store.editSets(session, mapOf((1 to 0) to RecordSetEdit(reps = 10))))
+        assertEquals(10, store.allEvidence().single().snapshot.plannedSets[1].performedReps)
+        assertEquals(expected, CardioHistory(app).load().associateBy { it.id })
+        assertEquals(session, WorkoutLogStore(app).load().single().sessionId)
+        val extra = expected.values.first().copy(id = java.util.UUID.randomUUID().toString(), startedMs = evidence.snapshot.startedAtMs)
+        assertTrue(CardioHistory(app).receive(extra))
+        assertEquals(2, WorkoutLogStore(app).load().size)
+        assertTrue(store.delete(extra.id))
+        assertFalse(CardioHistory(app).receive(extra))
+        assertEquals(expected, CardioHistory(app).load().associateBy { it.id })
+        assertEquals(session, WorkoutLogStore(app).load().single().sessionId)
+    }
 
     /** Whether it was an action on the phone's workout. */
     private fun act(step: Step): Boolean {

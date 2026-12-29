@@ -84,6 +84,20 @@ class CardioEndTest {
         assertEquals(settings.adjust(false, 5), record.settings)
     }
 
+    @Test fun changingSpeedKeepsTheRunningClockInTheCommandForTheWatch() {
+        val running = workout(cardio())
+        check(SessionStore(app).saveActive(running))
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val actions = MainActivity::class.java.getDeclaredField("workoutActions").apply { isAccessible = true }
+            .get(activity) as dev.kyungmin.watchcoach.phone.ui.WorkoutActions
+        val changed = settings.adjust(false, 5)
+        actions.onCardioChange(0, changed)
+        val sent = requireNotNull(command())
+        assertEquals("SET", sent[1])
+        assertEquals(changed, CardioSettings.decode(sent[40]))
+        assertEquals(running.plannedSets.single().workingStartedAtMs.toString(), sent[30])
+    }
+
     @Test fun theFinishButtonShowsAndSavesTheRunningCardio() {
         check(SessionStore(app).saveActive(workout(cardio(), strength(1, false))))
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()

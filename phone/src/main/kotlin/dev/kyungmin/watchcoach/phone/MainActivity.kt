@@ -1579,7 +1579,12 @@ class MainActivity : ComponentActivity() {
                 resyncActiveWorkoutToWatch(workout)
                 return
             }
-            sendWear(WearSync.PATH_COMMAND, PhoneSessionController.command(workoutSnapshot(workout), "SET"))
+            // The screen omits the running clock. A settings edit must send the
+            // committed cardio start so the watch can also restore it after a restart.
+            val snapshot = if (workout.routine.exercises.getOrNull(workout.exerciseIndex)?.exercise?.cardioMachine != null) {
+                sessionStore.loadActive().getOrNull()?.takeIf { it.sessionId == workout.sessionId } ?: return
+            } else workoutSnapshot(workout)
+            sendWear(WearSync.PATH_COMMAND, PhoneSessionController.command(snapshot, "SET"))
         } else if (activeWorkout === workout && workout.paused && pausedRestRemainingMs <= 0L) {
             resyncActiveWorkoutToWatch(workout) // A paused set can be swapped for another one too.
         }

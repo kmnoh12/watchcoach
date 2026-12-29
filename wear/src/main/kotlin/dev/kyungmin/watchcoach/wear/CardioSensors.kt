@@ -60,12 +60,10 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
 
     fun syncElapsed(elapsedMs: Long) {
         val current = session ?: return
-        val now = SystemClock.elapsedRealtime()
-        session = current.copy(
-            elapsedMs = elapsedMs.coerceAtLeast(0L),
-            measuredMs = current.measured(now),
-            runningSince = if (current.runningSince != null) now else null,
-        )
+        // A clock correction is not a new sensor registration. Samples taken before
+        // the correction can still arrive in a batch, and measured time stays local.
+        val runningMs = current.elapsed(SystemClock.elapsedRealtime()) - current.elapsedMs
+        session = current.copy(elapsedMs = elapsedMs.coerceAtLeast(0L) - runningMs)
     }
 
     fun start(settings: CardioSettings, attemptId: String, elapsedMs: Long) {
