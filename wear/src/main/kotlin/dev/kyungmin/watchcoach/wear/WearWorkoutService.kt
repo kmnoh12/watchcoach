@@ -1835,13 +1835,14 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         val genericProfile = ExerciseTrackingProfiles.resolve(exerciseId, exerciseName).let {
             if (setClock.holdExercise || motionSensorMissing()) it.copy(mode = TrackingMode.MANUAL_REQUIRED, signal = TrackingSignal.UNOBSERVABLE_FROM_WRIST, countMode = dev.kyungmin.watchcoach.core.CountMode.MANUAL_REQUIRED) else it
         }
-        // Legacy self-labeled threshold profiles have no reviewed non-regression evidence.
-        // A restored in-progress attempt keeps its snapshot; a new attempt starts generic.
-        trackingProfile = if (savedSnapshot != null) {
-            dev.kyungmin.watchcoach.core.TrackingProfileSnapshot.decode(savedSnapshot).also {
+        // Keep the set's detector version unless it includes a disabled personal calibration.
+        val restored = savedSnapshot?.let(dev.kyungmin.watchcoach.core.TrackingProfileSnapshot::decode)
+            ?.also {
                 require(it.exerciseId == genericProfile.exerciseId) { "recorded profile belongs to another exercise" }
             }
-        } else PhoneDetectorSupport.profile(this, genericProfile)
+        trackingProfile = restored?.takeIf {
+            ExerciseTrackingProfiles.USE_PERSONAL_WORKOUT_COUNTER || it.calibrationProfileVersion == null
+        } ?: PhoneDetectorSupport.profile(this, genericProfile)
         if (setClock.holdExercise || motionSensorMissing()) trackingProfile = genericProfile
         forearmRotationDetector = if (trackingProfile.signal == TrackingSignal.FOREARM_ROTATION) {
             ForearmRotationRepDetector(trackingProfile)

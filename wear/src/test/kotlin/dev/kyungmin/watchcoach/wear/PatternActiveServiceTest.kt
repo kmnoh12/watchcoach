@@ -95,6 +95,49 @@ class PatternActiveServiceTest {
         controller.destroy()
     }
 
+    @Test fun restartUsesTheCurrentPhoneCompatibleProfileInsteadOfAnOldPersonalCalibration() {
+        checkCurlRestart(personalSnapshot = true)
+    }
+
+    @Test fun restartKeepsTheOriginalDetectorForAnUncalibratedSet() {
+        checkCurlRestart(personalSnapshot = false)
+    }
+
+    private fun checkCurlRestart(personalSnapshot: Boolean) {
+        val app = RuntimeEnvironment.getApplication()
+        val original = Robolectric.buildService(WearWorkoutService::class.java).create()
+        original.get().onStartCommand(Intent().putExtra("command", "START").putExtra("session", "workout")
+            .putExtra("exerciseId", "dumbbell_curl").putExtra("setId", "set").putExtra("attemptId", "attempt")
+            .putExtra("targetReps", 10), 0, 1)
+        original.destroy()
+
+        val prefs = app.getSharedPreferences("workout-runtime", 0)
+        val state = org.json.JSONObject(prefs.getString("state", null)!!)
+        val old = TrackingProfileSnapshot.decode(state.getString("trackingProfileSnapshot"))
+        val personal = PersonalCalibrationProfile("old-profile", 1, old.exerciseId, "standard", "LEFT", "WRIST_BONE",
+            "watch", 0, 1, .01, .1, .5, 2.0, 1.2, 2_000, .1, 5, 1)
+        if (personalSnapshot) {
+            val saved = PersonalCalibrationBuilder.personalizedTrackingProfile(personal, old)
+            state.put("trackingProfileSnapshot", TrackingProfileSnapshot.encode(saved))
+            assertTrue(prefs.edit().putString("state", state.toString()).commit())
+        }
+        val profiles = app.getSharedPreferences("personal-profiles", 0)
+        val encoded = PersonalCalibrationProfileCodec.encode(personal)
+        assertTrue(profiles.edit().putString(old.exerciseId, encoded).commit())
+
+        PhoneDetectorSupport.onHeartbeat(app, WearSync.heartbeat("phone", detectors = DetectorCompatibility.announced))
+        val current = PhoneDetectorSupport.profile(app, ExerciseTrackingProfiles.resolve(old.exerciseId))
+        assertNotEquals(old.id, current.id)
+        val restored = Robolectric.buildService(WearWorkoutService::class.java).create()
+        try {
+            val field = WearWorkoutService::class.java.getDeclaredField("trackingProfile").apply { isAccessible = true }
+            assertEquals(if (personalSnapshot) current else old, field.get(restored.get()))
+            assertEquals(encoded, profiles.getString(old.exerciseId, null))
+        } finally {
+            restored.destroy()
+        }
+    }
+
     @Test fun normalWorkoutIgnoresAStoredPatternAcrossRestartAndInTheNextAttempt() {
         val app = RuntimeEnvironment.getApplication()
         val key = PatternCompatibility("owner", MeasurementRecipe.CURL, "LEFT", "OUTSIDE", WearClockEpoch.current(app).deviceId, "watch-native-si-v1")
