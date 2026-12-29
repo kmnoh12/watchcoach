@@ -2719,7 +2719,84 @@ def cuban_press(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def dip_motion(weighted=False):
+    """Controlled chest dip (~26 deg forward lean at bottom, ~88 deg elbow flexion) keeping shoulders/elbows clear of VKR pads."""
+    def fix(rig, c, acts, P, S, info):
+        F = len(S)
+        t = np.asarray(acts, float)
+        # Start from the clean straight-body frame 0 so the spine never collapses into a horizontal hunch.
+        P = np.repeat(P[:1], F, 0)
+        S, info = rig.skeleton(P)
+        pel0 = joint(rig, S, "pelvis")[0].copy()
+        sh0 = {s: joint(rig, S, "upperarm_" + s)[0].copy() for s in "lr"}
+        wr0 = {s: joint(rig, S, "hand_" + s)[0].copy() for s in "lr"}
+        hand_bones = {s: [j for j in rig.hand if rig.names[j].endswith("_" + s)] for s in "lr"}
+        H0 = {s: S[:, hand_bones[s]].copy() for s in "lr"}
+
+        # Smooth ease-in-out curve for the descent (0 = lockout top, 1 = deep dip bottom).
+        e = t * t * (3.0 - 2.0 * t)
+        # Forward lean toward +Y (rotation around -X): 6 deg (original top) + 20 deg = 26 deg athletic chest-dip lean.
+        lean_add = np.radians(20.0) * e
+        R_body = rodrigues(np.outer(-lean_add, [1.0, 0.0, 0.0]))
+        # Pelvis descends 255 mm and shifts slightly back (-Y) so shoulders stay well clear of VKR grips/forearm pads.
+        pel_new = pel0 + np.stack([np.zeros(F), -.045 * e, -.255 * e], 1)
+        D_body = np.tile(np.eye(4), (F, 1, 1))
+        D_body[:, :3, :3] = R_body
+        D_body[:, :3, 3] = pel_new - np.einsum("fij,j->fi", R_body, pel0)
+
+        hand_set = set(rig.hand)
+        for j in range(len(rig.names)):
+            if j not in hand_set:
+                S[:, j] = D_body @ S[:, j]
+        # Keep hands locked on the dip handles and steer elbows cleanly back-outward above/behind the handles.
+        u, l, h = (rig.ni[n + "l"] for n in ("upperarm_", "lowerarm_", "hand_"))
+        Lu = np.linalg.norm(rig.P[l] - rig.P[u])
+        Lf = np.linalg.norm(rig.P[h] - rig.P[l])
+        for s, sg in (("l", -1.0), ("r", 1.0)):   # facing +Y -> left is -X, right is +X
+            for i, j in enumerate(hand_bones[s]):
+                S[:, j] = H0[s][:, i]
+            sh = joint(rig, S, "upperarm_" + s)
+            wr = np.repeat(wr0[s][None], F, 0)
+            chord = wr - sh
+            d = np.linalg.norm(chord, axis=1)
+            ux = chord / np.maximum(d, 1e-6)[:, None]
+            along = (Lu ** 2 + d ** 2 - Lf ** 2) / (2.0 * d)
+            out = np.sqrt(np.maximum(0.0, Lu ** 2 - along ** 2))
+            # Natural dip elbow flare: pointing back (-Y) and slightly outward along handle line, away from VKR pads.
+            hint = nrm(np.broadcast_to(np.array([.45 * sg, -.89, .05]), (F, 3)))
+            perp = nrm(hint - (hint * ux).sum(1)[:, None] * ux)
+            info[s]["elbow"] = sh + along[:, None] * ux + out[:, None] * perp
+            place_arm(rig, S, info, s, shoulder=sh, wrist=wr)
+
+        if weighted:
+            named = c.named()
+            idx_c = np.interp(c.acts, acts, np.arange(F)).round().astype(int)
+            Dc = D_body[idx_c]
+            belt_names = ("dip_belt_band", "dip_belt_strap", "dip_buckle", "dip_attachment")
+            hang_names = ("dip_chain", "dip_plate_hub", "dip_20kg_plate")
+            belt_recs = [i for i, n in named.items() if n in belt_names]
+            belt_objs = [i for i, (o, _, _) in enumerate(c.objs) if o["name"].split(".")[0] in belt_names]
+            hang_recs = [i for i, r in enumerate(c.recs) if len(r["pos"]) > 1 and i not in belt_recs]
+            hang_objs = [i for i, (o, _, _) in enumerate(c.objs) if o["name"].split(".")[0] in hang_names]
+
+            att_i = next(i for i, n in named.items() if n == "dip_attachment")
+            att0 = c.part(att_i).box(0)
+            att_pt0 = (att0[0] + att0[1]) / 2
+            att_new = np.einsum("fij,j->fi", Dc[:, :3, :3], att_pt0) + Dc[:, :3, 3]
+            hang_shift = att_new - att_pt0
+
+            for i in belt_recs + hang_recs:
+                c.hold(i)
+            for i in belt_objs + hang_objs:
+                c.objs[i] = (*c.objs[i][:2], c.objs[i][2][:1])
+            c.rigid(belt_recs, belt_objs, Dc[:, :3, :3], Dc[:, :3, 3])
+            c.rigid(hang_recs, hang_objs, np.eye(3), hang_shift)
+        return P, S, info
+    return fix
+
+
 MOTIONS = {
+    "pullup_dip_tower": dip_motion(weighted=False),
     "cuban_press": cuban_press,
     "decline_barbell_bench_press": decline_bench_rollers,
     "decline_dumbbell_bench_press": decline_bench_rollers,
