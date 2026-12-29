@@ -813,7 +813,7 @@ class MenuActions(
 fun MenuScreen(version: String, actions: MenuActions, notice: OtaNotice? = null,
     onNoticeShown: () -> Unit = {}) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var state by remember { mutableStateOf(UpdateUi(context.getString(R.string.menu_check_latest), false)) }
+    var state by remember { mutableStateOf(UpdateUi("", false)) }
     DisposableEffect(actions.observeUpdate) {
         val unsubscribe = actions.observeUpdate?.invoke { state = it }
         onDispose { unsubscribe?.invoke() }
@@ -904,6 +904,10 @@ private fun UpdatedBanner(notice: OtaNotice?, onShown: () -> Unit) {
 /** Two fixed rows (phone, watch) and one button whose label and colour change in place, so nothing moves while updating. */
 @Composable
 private fun UpdateCard(card: OtaCard, onClick: () -> Unit) {
+    val idleBeforeCheck = card.action == OtaAction.CHECK &&
+        card.phone.kind == OtaRowKind.IDLE &&
+        (card.watch == null || card.watch?.kind == OtaRowKind.IDLE)
+    val headline = if (idleBeforeCheck) "" else card.headline
     Column(Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.menu_update), color = KColors.Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
         HairlineRule()
@@ -911,13 +915,17 @@ private fun UpdateCard(card: OtaCard, onClick: () -> Unit) {
         HairlineRule()
         UpdateRow(card.watch ?: OtaRow(stringResource(R.string.menu_watch), stringResource(R.string.menu_disconnected), OtaRowKind.IDLE))
         HairlineRule()
-        Spacer(Modifier.height(14.dp))
-        Box(Modifier.fillMaxWidth().heightIn(min = 22.dp)) {
-            Crossfade(card.headline, animationSpec = tween(200), label = "updateHeadline") {
-                Text(it, color = KColors.Muted, fontSize = 14.sp, maxLines = if (veryLargeText()) 2 else 1)
+        if (headline.isNotBlank()) {
+            Spacer(Modifier.height(14.dp))
+            Box(Modifier.fillMaxWidth().heightIn(min = 22.dp)) {
+                Crossfade(headline, animationSpec = tween(200), label = "updateHeadline") {
+                    Text(it, color = KColors.Muted, fontSize = 14.sp, maxLines = if (veryLargeText()) 2 else 1)
+                }
             }
+            Spacer(Modifier.height(10.dp))
+        } else {
+            Spacer(Modifier.height(16.dp))
         }
-        Spacer(Modifier.height(10.dp))
         UpdateButton(card.action, card.actionLabel, onClick)
     }
 }
