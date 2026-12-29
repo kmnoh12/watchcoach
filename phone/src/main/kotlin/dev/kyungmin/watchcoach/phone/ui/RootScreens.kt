@@ -336,7 +336,7 @@ private fun TabBarBody(selected: Int, onSelect: (Int) -> Unit) {
                     val titleRes = tab.title
                     val title = stringResource(titleRes)
                     val titleWidth = measurer.measure(title, TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold)).size.width
-                    val labelScale = minOf(1f, (thumbWidth - with(density) { 36.dp.toPx() }) / titleWidth.coerceAtLeast(1))
+                    val labelScale = minOf(1f, (thumbWidth - with(density) { 44.dp.toPx() }) / titleWidth.coerceAtLeast(1))
                     val chosen = if (expansion != 0f) ((weight(index) - 1f) / expansion).coerceIn(0f, 1f) else if (index == target) 1f else 0f
                     val tint = lerp(KColors.Bone, KColors.OnAccent, chosen)
                     Row(
@@ -639,11 +639,13 @@ private fun WeekBars(week: List<WeekDayUi>, entered: Boolean, startPadding: Dp =
                 }
                 Box(Modifier.fillMaxWidth().height(barHeight).clip(androidx.compose.foundation.shape.RoundedCornerShape(3.dp)).background(color))
                 Spacer(Modifier.height(3.dp))
-                Text(
+                FitText(
                     day.label,
                     color = if (day.isToday) KColors.White else KColors.Muted,
                     fontSize = 10.sp,
                     fontWeight = if (day.isToday) FontWeight.Medium else FontWeight.Normal,
+                    maxLines = 1,
+                    textAlign = TextAlign.Center,
                 )
             }
         }
