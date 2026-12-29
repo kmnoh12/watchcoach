@@ -3585,7 +3585,7 @@
    "srcHash": "5b6a7910"
   },
   "result_approx_kcal": {
-   "text": "≈%1$dkcal",
+   "text": "≈%1$d kcal",
    "srcHash": "daf84ec0"
   },
   "result_vitals": {

@@ -645,7 +645,7 @@
     <string name="rest_total_sec">%1$d s no total</string>
     <string name="result_1rm">1RM est. %1$s</string>
     <string name="result_1rm_change">1RM est. %1$s → %2$s</string>
-    <string name="result_approx_kcal">≈%1$dkcal</string>
+    <string name="result_approx_kcal">≈%1$d kcal</string>
     <string name="result_average_rep">Tempo médio por rep</string>
     <string name="result_avg_hr">FC média</string>
     <string name="result_best_set">Melhor série</string>

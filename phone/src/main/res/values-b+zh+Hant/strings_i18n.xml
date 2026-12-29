@@ -204,7 +204,7 @@
     <string name="equip_machine">器械</string>
     <string name="equip_other">其他</string>
     <string name="equip_pin_machine">插銷式器械</string>
-    <string name="ex_info_analysis_note">分析備注</string>
+    <string name="ex_info_analysis_note">分析備註</string>
     <string name="ex_info_tab_desc">動作講解</string>
     <string name="ex_info_tab_record">我的記錄</string>
     <string name="ex_info_tab_stats">統計</string>
@@ -268,7 +268,7 @@
     <string name="keypad_next_field">下一個 · %1$s</string>
     <string name="keypad_reps">次數</string>
     <string name="keypad_weight">重量</string>
-    <string name="label_memo">備注</string>
+    <string name="label_memo">備註</string>
     <string name="label_record">記錄</string>
     <string name="label_rest_time">休息時間</string>
     <string name="lang_chinese_simplified">简体中文</string>
@@ -381,7 +381,7 @@
     <string name="live_check_direction">確認手腕朝向</string>
     <string name="live_hold_or_start">保持2秒，或直接在手錶上開始</string>
     <string name="live_hold_steady">保持不動1.2秒</string>
-    <string name="live_hr_bpm">心率 %1$dbpm</string>
+    <string name="live_hr_bpm">心率 %1$d bpm</string>
     <string name="live_hr_waiting">等待心率測量</string>
     <string name="live_preparing">正在準備測量</string>
     <string name="live_reps_done_suffix">次完成</string>

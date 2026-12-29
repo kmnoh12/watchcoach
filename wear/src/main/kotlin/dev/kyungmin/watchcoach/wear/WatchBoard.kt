@@ -55,8 +55,12 @@ internal fun WatchWorkoutFace.layoutBoard() {
     }
     place(title, 60, 70, 372, 108); baseline(title, 102f); title.setTextColor(WatchWorkoutFace.BOARD_WHITE)
     val language = resources.configuration.locales[0].language
+    subtitleFloor = when {
+        cardio && language in setOf("es", "pt") -> 13f
+        cardio && language !in setOf("ko", "en") -> 16f
+        else -> 18f
+    }
     units(subtitle, 25f)
-    subtitleFloor = if (cardio && language !in setOf("ko", "en")) 16f else 18f
     // Tapping the set and weight of a manual set opens the editor, so that line gets a tall box.
     if (board == WatchBoard.MANUAL) { baseline(subtitle, null); place(subtitle, 48, 108, 384, 156) }
     else { place(subtitle, 48, 114, 384, 148); baseline(subtitle, 140f) }

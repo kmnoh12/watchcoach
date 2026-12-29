@@ -37,7 +37,14 @@ internal class WatchWorkoutFace(context: Context) : FrameLayout(context) {
             view.paint.textSize = px
             val wanted = android.text.Layout.getDesiredWidth(view.text, view.paint)
             if (wanted > box) px *= box / wanted * .98f
-            if (view === subtitle) px = maxOf(px, subtitleFloor * scale)
+            if (view === subtitle) {
+                if (resources.configuration.locales[0].language in setOf("es", "pt")) {
+                    view.paint.textSize = px
+                    val actual = android.text.Layout.getDesiredWidth(view.text, view.paint)
+                    if (actual > box) px *= box / actual * .98f
+                }
+                px = maxOf(px, subtitleFloor * scale)
+            }
         }
         view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px)
     }

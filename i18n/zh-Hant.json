@@ -2069,7 +2069,7 @@
    "srcHash": "a3352d32"
   },
   "ex_info_analysis_note": {
-   "text": "分析備注",
+   "text": "分析備註",
    "srcHash": "58045138"
   },
   "ex_record_target_sec": {
@@ -2089,7 +2089,7 @@
    "srcHash": "c3a32dff"
   },
   "label_memo": {
-   "text": "備注",
+   "text": "備註",
    "srcHash": "c8a14bcd"
   },
   "label_record": {
@@ -4665,7 +4665,7 @@
    "srcHash": "96c016b6"
   },
   "live_hr_bpm": {
-   "text": "心率 %1$dbpm",
+   "text": "心率 %1$d bpm",
    "srcHash": "b29e10ea"
   },
   "live_hr_waiting": {

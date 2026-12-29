@@ -381,7 +381,7 @@
     <string name="live_check_direction">确认手腕朝向</string>
     <string name="live_hold_or_start">保持2秒，或直接在手表上开始</string>
     <string name="live_hold_steady">保持不动1.2秒</string>
-    <string name="live_hr_bpm">心率 %1$dbpm</string>
+    <string name="live_hr_bpm">心率 %1$d bpm</string>
     <string name="live_hr_waiting">等待心率测量</string>
     <string name="live_preparing">正在准备测量</string>
     <string name="live_reps_done_suffix">次完成</string>

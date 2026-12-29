@@ -4665,7 +4665,7 @@
    "srcHash": "96c016b6"
   },
   "live_hr_bpm": {
-   "text": "心率 %1$dbpm",
+   "text": "心率 %1$d bpm",
    "srcHash": "b29e10ea"
   },
   "live_hr_waiting": {
