@@ -340,7 +340,8 @@ class PhoneWorkoutService : Service() {
         const val ACTION_SESSION_CHANGED = "dev.kyungmin.watchcoach.phone.SESSION_CHANGED"
         internal const val CHANNEL_ID = "watchcoach_workout"
         private const val NOTIFICATION_ID = 4101
-        private const val REST_CUE_MAX_DELAY_MS = 1_500L
+        /** Power saving can deliver the deadline late; a cue some seconds late still tells a resting user to start. */
+        private const val REST_CUE_MAX_DELAY_MS = 15_000L
         internal const val HEARTBEAT_INTERVAL_MS = 3_000L
         private const val IDLE_DELIVERY_GRACE_MS = 30_000L
 

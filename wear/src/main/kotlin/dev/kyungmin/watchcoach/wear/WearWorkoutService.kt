@@ -3047,7 +3047,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         }
         /** If the phone's SET arrives this close to the watch's deadline, still play the 0 s rest-end buzz. */
         private const val REST_END_ARRIVAL_TOLERANCE_MS = 750L
-        private const val REST_END_CUE_MAX_DELAY_MS = 1_500L
+        private const val REST_END_CUE_MAX_DELAY_MS = 5_000L
         private const val ACTIVE_HEART_PERIOD_US = 200_000
         private const val PHONE_HEARTBEAT_TIMEOUT_MS = 12_000L
         private const val PHONE_WATCHDOG_INTERVAL_MS = 3_000L
