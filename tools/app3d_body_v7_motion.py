@@ -2623,7 +2623,104 @@ def decline_bench_rollers(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def cuban_press(rig, c, acts, P, S, info):
+    """Full 3-phase Cuban press: start with arms hanging down -> upright row -> 180 deg external rotation -> overhead press."""
+    F = len(S)
+    t = np.asarray(acts, float)
+    P = P.copy()
+    # Freeze the torso/legs at the neutral standing frame 0 so the press stays grounded and symmetric.
+    P[:] = P[:1]
+    S, info = rig.skeleton(P)
+    # Grab reference fitted hand + dumbbell from frame 0 of the original pre-V7 clip (forearm ~horizontal forward).
+    _, P_orig = None, None
+    w_ref = {s: joint(rig, S, "hand_" + s)[0].copy() for s in "lr"}
+    el_ref = {s: info[s]["elbow"][0].copy() for s in "lr"}
+    f_ref = {s: nrm(w_ref[s] - el_ref[s]) for s in "lr"}
+    hand_bones = {s: [j for j in rig.hand if rig.names[j].endswith("_" + s)] for s in "lr"}
+    H_ref = {s: S[:1, hand_bones[s]].copy() for s in "lr"}
+
+    smooth = lambda u: (lambda x: x * x * (3.0 - 2.0 * x))(np.clip(u, 0.0, 1.0))
+    u1 = smooth(t / 0.30)                  # 0.00 -> 0.30: upright row (arms down -> elbows at shoulder height, forearms down)
+    u2 = smooth((t - 0.30) / 0.35)         # 0.30 -> 0.65: external rotation (forearms down -> up, elbows fixed at shoulder height)
+    u3 = smooth((t - 0.65) / 0.35)         # 0.65 -> 1.00: overhead press (goalpost -> overhead lockout)
+
+    bx = c.boxes()
+    idx_c = np.interp(c.acts, acts, np.arange(F)).round().astype(int)
+
+    for s, sg in (("l", 1.0), ("r", -1.0)):
+        sh = joint(rig, S, "upperarm_" + s)
+        u, l, h = (rig.ni[n + s] for n in ("upperarm_", "lowerarm_", "hand_"))
+        Lu = np.linalg.norm(rig.P[l] - rig.P[u])
+        Lf = np.linalg.norm(rig.P[h] - rig.P[l])
+
+        # Upper-arm unit direction across the 3 phases.
+        d_start = nrm(np.array([.28 * sg, -.42, -.86]))      # hanging down & slightly forward/out so dumbbells clear thighs
+        d_row = nrm(np.array([.96 * sg, -.20, -.06]))        # abducted to shoulder height, forearms hanging down
+        d_goal = nrm(np.array([.94 * sg, -.32, .03]))        # abducted at shoulder height, top of external rotation
+        d_top = nrm(np.array([.24 * sg, -.10, .965]))        # overhead press lockout
+
+        u_dir = np.empty((F, 3))
+        for f in range(F):
+            if t[f] <= 0.30:
+                v = (1.0 - u1[f]) * d_start + u1[f] * d_row
+            elif t[f] <= 0.65:
+                v = (1.0 - u2[f]) * d_row + u2[f] * d_goal
+            else:
+                v = (1.0 - u3[f]) * d_goal + u3[f] * d_top
+            u_dir[f] = nrm(v)
+
+        elbow = sh + u_dir * Lu
+
+        # Forearm pitch angle theta in YZ plane: -90 deg = straight down (-Z), 0 deg = forward (-Y), +90 deg = straight up (+Z).
+        theta = np.empty(F)
+        fx = np.empty(F)
+        for f in range(F):
+            if t[f] <= 0.30:
+                theta[f] = np.radians(-78.0 - 4.0 * u1[f])
+                fx[f] = sg * (0.04 * (1.0 - u1[f]) + 0.06 * u1[f])
+            elif t[f] <= 0.65:
+                theta[f] = np.radians(-82.0 + 174.0 * u2[f])
+                fx[f] = sg * (0.06 + 0.04 * u2[f])
+            else:
+                theta[f] = np.radians(92.0 - 2.0 * u3[f])
+                fx[f] = sg * (0.10 * (1.0 - u3[f]) - 0.04 * u3[f])
+
+        fyz = np.sqrt(np.maximum(1e-6, 1.0 - fx ** 2))
+        fore = np.stack([fx, -fyz * np.cos(theta), fyz * np.sin(theta)], 1)
+        wrist = elbow + fore * Lf
+
+        # Rigid hand + dumbbell orientation: pure pitch around X to match theta (reference f=0 has fore ~ -Y, theta ~ +15 deg).
+        # Build exact orthonormal frame with X kept horizontal (dumbbell shaft along X) and forearm axis aligned to `fore`.
+        def hand_frame(f_vec):
+            x_ax = np.broadcast_to(np.array([1.0, 0.0, 0.0]), f_vec.shape)
+            f_orth = nrm(f_vec - x_ax * (f_vec * x_ax).sum(-1, keepdims=True))
+            p_ax = np.cross(x_ax, f_orth)
+            return np.stack([x_ax, f_orth, p_ax], -1)
+
+        R_hand = hand_frame(fore) @ hand_frame(f_ref[s][None])[0].T
+        D = about(R_hand, np.repeat(w_ref[s][None], F, 0))
+        D[:, :3, 3] += wrist - w_ref[s]
+
+        for i, j in enumerate(hand_bones[s]):
+            S[:, j] = D @ H_ref[s][:, i]
+        info[s]["elbow"] = elbow
+        place_arm(rig, S, info, s, shoulder=sh, wrist=wrist)
+
+        # Carry this side's dumbbell parts rigidly from frame 0 with D.
+        side_recs = [i for i, r in enumerate(c.recs) if len(r["pos"]) > 1 and ((bx[i][0][0] + bx[i][1][0]) * sg > 0)]
+        side_objs = [i for i, (_, v, m) in enumerate(c.objs) if len(m) > 1 and
+                     ((v @ m[0, :3, :3] + m[0, 3, :3])[:, 0].mean() * sg > 0)]
+        for i in side_recs:
+            c.hold(i)
+        for i in side_objs:
+            c.objs[i] = (*c.objs[i][:2], c.objs[i][2][:1])
+        Dc = D[idx_c]
+        c.rigid(side_recs, side_objs, Dc[:, :3, :3], Dc[:, :3, 3])
+    return P, S, info
+
+
 MOTIONS = {
+    "cuban_press": cuban_press,
     "decline_barbell_bench_press": decline_bench_rollers,
     "decline_dumbbell_bench_press": decline_bench_rollers,
     "cable_overhead_extension": cable_overhead_extension,
