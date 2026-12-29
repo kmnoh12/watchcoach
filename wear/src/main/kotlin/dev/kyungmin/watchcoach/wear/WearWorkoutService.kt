@@ -263,6 +263,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private var finalizingCaptureId: String? = null
     private var captureLimitLogged = false
     private var restTicker: Runnable? = null
+    private val restClock by lazy { PhoneClock(this) }
+    private var pendingRestAlignment = false
     private val restWake by lazy {
         RestDeadlineWake(getSystemService(android.app.AlarmManager::class.java),
             getSystemService(android.os.PowerManager::class.java), handler)
@@ -1972,6 +1974,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     }
 
     private fun startRestClock() {
+        pendingRestAlignment = restClock.needsRestAlignment(restEndAtMs)
         restTicker = Runnable { updateRestClock(immediate = false) }
         armRestWake()
         updateRestClock(immediate = true)
@@ -1987,7 +1990,19 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private fun updateRestClock(immediate: Boolean) {
         if (!resting) return
         try {
-            val remaining = restEndAtMs - System.currentTimeMillis()
+            val now = System.currentTimeMillis()
+            if (pendingRestAlignment) {
+                restClock.alignRest(restEndAtMs, now)?.let { aligned ->
+                    pendingRestAlignment = false
+                    if (aligned != restEndAtMs) {
+                        restEndAtMs = aligned
+                        armRestWake()
+                        check(checkpoint())
+                        broadcastState(force = true)
+                    }
+                }
+            }
+            val remaining = restEndAtMs - now
             val left = ((remaining + 999L) / 1_000L).coerceAtLeast(0L)
             val secondChanged = left != lastRestCueSecond
             if (secondChanged) {

@@ -38,6 +38,32 @@ internal class PhoneClock(context: Context) {
 
     fun toWatch(phoneMs: Long): Long = convert(phoneMs, from = 0) { it + offsetMs() }
 
+    // A rest can arrive before the first clock reply. Only that provisional deadline can move.
+    fun restToWatch(phoneMs: Long): Long = synchronized(lock) {
+        if (phoneMs <= 0) return@synchronized phoneMs
+        val sample = current()
+        convert(phoneMs, from = 0) {
+            if (sample == null) prefs.edit().putLong("unmeasuredRest", phoneMs).apply()
+            it + (sample?.offsetMs ?: 0L)
+        }
+    }
+
+    fun needsRestAlignment(endMs: Long): Boolean =
+        endMs > 0L && prefs.getLong("unmeasuredRest", 0L) == endMs
+
+    fun alignRest(endMs: Long, nowMs: Long): Long? = synchronized(lock) {
+        if (!needsRestAlignment(endMs)) return@synchronized endMs
+        val sample = current() ?: return@synchronized null
+        val corrected = endMs + sample.offsetMs
+        // Once the countdown has begun, keep the same deadline to avoid skipping or replaying a cue.
+        val aligned = if (minOf(endMs, corrected) - nowMs > 3_000L) corrected else endMs
+        val pairs = prefs.getString("pairs", "").orEmpty().split(',').map {
+            if (it == "$endMs:$endMs") "$endMs:$aligned" else it
+        }
+        prefs.edit().remove("unmeasuredRest").putString("pairs", pairs.joinToString(",")).apply()
+        aligned
+    }
+
     fun toPhone(watchMs: Long): Long = convert(watchMs, from = 1) { it - offsetMs() }
 
     private fun convert(value: Long, from: Int, fresh: (Long) -> Long): Long = synchronized(lock) {

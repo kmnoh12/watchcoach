@@ -294,7 +294,7 @@ class WearCommandService : WearableListenerService() {
                     putExtra("targetReps", fields.getOrNull(6)?.toIntOrNull() ?: 10)
                     putExtra("weightKg", fields.getOrNull(7)?.toDoubleOrNull() ?: Double.NaN)
                     putExtra("restSeconds", fields.getOrNull(8)?.toIntOrNull() ?: 60)
-                    putExtra("restEndAtMs", clock.toWatch(fields.getOrNull(9)?.toLongOrNull() ?: 0L))
+                    putExtra("restEndAtMs", clock.restToWatch(fields.getOrNull(9)?.toLongOrNull() ?: 0L))
                     putExtra("commandRevision", fields.getOrNull(10)?.toLongOrNull() ?: 0L)
                     putExtra("syncPhase", fields.getOrNull(11).orEmpty())
                     putExtra("pausedRestRemainingMs", fields.getOrNull(12)?.toLongOrNull() ?: 0L)

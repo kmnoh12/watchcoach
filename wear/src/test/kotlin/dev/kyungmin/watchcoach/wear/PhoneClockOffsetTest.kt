@@ -89,7 +89,37 @@ class PhoneClockOffsetTest {
         assertEquals("the phone's echo is the wrist's own end", command.restEndAtMs!!, rest(sent))
     }
 
-    @Test fun aMeasurementDuringARestDoesNotMoveThatRest() {
+    @Test fun aLateFirstReplyAlignsTheRunningRestAndItsEchoOnlyOnce() {
+        val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+        try {
+            val phoneEnd = phoneNow() + 30_000
+            val command = sync(paused = false, clock = 0, hold = 0)
+                .putExtra("syncPhase", "RESTING")
+                .putExtra("restEndAtMs", rest(phoneEnd))
+            val service = controller.get()
+            service.onStartCommand(command, 0, 1)
+            measure()
+            val tick = WearWorkoutService::class.java.getDeclaredField("restTicker").apply { isAccessible = true }
+            (tick.get(service) as Runnable).run()
+            val state = shadowOf(app).broadcastIntents.last { it.action == WearWorkoutService.ACTION_STATE }
+            val watchEnd = state.getLongExtra("restEndAtMs", 0L)
+            assertNear(phoneEnd + ahead, watchEnd)
+            assertEquals(watchEnd, rest(phoneEnd))
+            assertEquals(phoneEnd, PhoneClock(app).toPhone(watchEnd))
+            deliver("/watchcoach/time-reply", "1|${SystemClock.elapsedRealtime()}|${phoneNow() - 500}")
+            assertEquals(watchEnd, rest(phoneEnd))
+        } finally { controller.destroy() }
+    }
+
+    @Test fun aFirstReplyDuringTheFinalCuesKeepsTheDeadline() {
+        val end = phoneNow() + 2_000
+        assertEquals(end, rest(end))
+        measure()
+        assertEquals(end, PhoneClock(app).alignRest(end, watchNow()))
+        assertEquals(end, rest(end))
+    }
+
+    @Test fun aMeasurementAloneDoesNotMoveAnExistingPair() {
         val phoneEnd = phoneNow() + 30_000
         val first = rest(phoneEnd)
         assertEquals("unmeasured: as before", phoneEnd, first)
