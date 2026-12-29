@@ -37,9 +37,8 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
         session = CardioSession.decode(encoded).copy(runningSince = null, paceSince = null)
     }
 
-    fun saved(): String? = session?.let {
-        if (it.pace != null) it.pause(SystemClock.elapsedRealtime()).encode() else it.encode()
-    }
+    /** The times go with the steps counted up to now, or a restart would spread those steps over a shorter time. */
+    fun saved(): String? = session?.pause(SystemClock.elapsedRealtime())?.encode()
     fun live() = session?.record(SystemClock.elapsedRealtime())
 
     fun update(settings: CardioSettings) {

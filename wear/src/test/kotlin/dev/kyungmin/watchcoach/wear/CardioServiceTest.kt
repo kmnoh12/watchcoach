@@ -285,6 +285,28 @@ class CardioServiceTest {
         assertTrue(queuedPacket.encodeV1().startsWith("1|"))
     }
 
+    @Test fun aRestartInTheMiddleOfRealStairsKeepsTheMeasuredTimeWithItsSteps() {
+        val app = RuntimeEnvironment.getApplication()
+        Shadows.shadowOf(app).grantPermissions(Manifest.permission.ACTIVITY_RECOGNITION)
+        val counter = ShadowSensor.newInstance(Sensor.TYPE_STEP_COUNTER)
+        Shadows.shadowOf(app.getSystemService(SensorManager::class.java)).addSensor(counter)
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofSeconds(120))
+        val sensors = CardioSensors(controller.get(), app.getSystemService(SensorManager::class.java))
+        val stairs = CardioSettings(CardioMachine.STAIRWELL)
+        fun steps(total: Int) = sensors.sample(SensorEvent::class.java.getDeclaredConstructor(Int::class.javaPrimitiveType)
+            .apply { isAccessible = true }.newInstance(1).apply {
+                sensor = counter; timestamp = SystemClock.elapsedRealtimeNanos(); values[0] = total.toFloat()
+            })
+        sensors.start(stairs, attempt, 0L)
+        steps(100)
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMinutes(20))
+        steps(1_300)
+        val restored = CardioSession.decode(requireNotNull(sensors.saved()))
+        sensors.pause()
+        assertEquals(1_200, restored.steps)
+        assertEquals(20 * 60_000L, restored.measuredMs)
+    }
+
     @Test fun liveStairsMessagesUseLivePriorityCoalesceAndNeverBlockControlCommands() {
         val app = RuntimeEnvironment.getApplication()
         val queue = java.util.concurrent.PriorityBlockingQueue<Runnable>()
