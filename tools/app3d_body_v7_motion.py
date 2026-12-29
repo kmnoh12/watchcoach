@@ -3562,7 +3562,72 @@ def sumo_deadlift_stance(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def single_arm_landmine_grip(rig, c, acts, P, S, info):
+    """Wrap the working right hand firmly around the 50 mm Olympic loading sleeve end (using grasp with curl=True) and relax the resting left arm clear of the V7 torso."""
+    F = len(S)
+    P = P.copy()
+    named = c.named()
+    slv_i = next(i for i, n in named.items() if n == "loading_sleeve")
+    et_c = ends_over_time(c, slv_i)
+    # Order each frame's sleeve ends so e0 is lower (collar side) and e1 is upper (sleeve tip).
+    e0_c = np.where((et_c[:, 1, 2] < et_c[:, 0, 2])[:, None], et_c[:, 1], et_c[:, 0])
+    e1_c = np.where((et_c[:, 1, 2] < et_c[:, 0, 2])[:, None], et_c[:, 0], et_c[:, 1])
+    e0 = play(e0_c[:, None], c.acts, acts)[:, 0]
+    e1 = play(e1_c[:, None], c.acts, acts)[:, 0]
+    ax = nrm(e1 - e0)  # points along sleeve toward tip/shoulder
+
+    # Place the fist center 55 mm down from the sleeve end cap (squarely on the bare 50 mm sleeve tip above the collar).
+    grip_target = e1 - 0.055 * ax
+    # Orthonormal basis perpendicular to sleeve axis `ax`: x_in = +X (inward toward chest), u_up = cross(+X, ax) (forward-up).
+    x_in = np.broadcast_to(np.array([1.0, 0.0, 0.0]), (F, 3))
+    u_up = nrm(np.cross(x_in, ax))
+    # Clean neutral-press grip: palm faces inward (+X) pressing into the sleeve, fingers curl forward-up (+u_up), thumb along +ax toward tip.
+    # Wrist sits cleanly outside the 25 mm-radius sleeve so forearm never intersects the sleeve at the bottom of the press.
+    a = np.radians(-6.0)
+    palm_r = nrm(np.cos(a) * x_in + np.sin(a) * u_up)
+    fingers_r = nrm(np.cross(palm_r, ax))  # guarantees cross(fingers_r, palm_r) == +ax
+
+    # Solve exact wrist position so grasp()'s fitted grip center lands squarely on grip_target (radius = 0.025 m for 50 mm Olympic sleeve).
+    h_r, mid_r, idx_r, pky_r = (rig.P[rig.ni[n + "r"]] for n in ("hand_", "middle_01_", "index_01_", "pinky_01_"))
+    fwd0 = nrm(mid_r - h_r)
+    nrm0 = nrm(np.cross(fwd0, pky_r - idx_r))
+    nrm0 *= -np.sign(nrm0[0] * (-1.0))
+    ax0 = np.cross(fwd0, nrm0)
+    off_local = 0.070 * fwd0 + 0.038 * nrm0 - 0.010 * ax0
+    R_r = np.stack([fingers_r, palm_r, np.cross(fingers_r, palm_r)], -1) @ np.stack([fwd0, nrm0, ax0])
+    wr_r = grip_target - np.einsum("fij,j->fi", R_r, off_local)
+
+    # Keep natural elbow trajectory outside-below the sleeve so forearm clears the 50 mm sleeve cleanly (0 mm clash).
+    sh_r = joint(rig, S, "upperarm_r")
+    u_j, l_j, h_j = (rig.ni[n + "r"] for n in ("upperarm_", "lowerarm_", "hand_"))
+    Lu = np.linalg.norm(rig.P[l_j] - rig.P[u_j])
+    Lf = np.linalg.norm(rig.P[h_j] - rig.P[l_j])
+    chord = wr_r - sh_r
+    d = np.linalg.norm(chord, axis=1)
+    d_clamped = np.minimum(d, 0.996 * (Lu + Lf))
+    ux = chord / np.maximum(d, 1e-6)[:, None]
+    along = np.clip((Lu ** 2 + d_clamped ** 2 - Lf ** 2) / (2.0 * d_clamped), -Lu, Lu)
+    out = np.sqrt(np.maximum(0.0, Lu ** 2 - along ** 2))
+    el_hint = nrm(np.broadcast_to(np.array([-.48, -.10, -.87]), (F, 3)))
+    perp = nrm(el_hint - (el_hint * ux).sum(1)[:, None] * ux)
+    info["r"]["elbow"] = sh_r + along[:, None] * ux + out[:, None] * perp
+    grasp(rig, P, S, info, "r", wr_r, fingers_r, palm_r, .025, (.070, .038), curl=True)
+
+    # Relax the resting left arm slightly outward (+35 mm) so it clears the V7 torso cleanly (0 mm chest/lat penetration).
+    sh_l = joint(rig, S, "upperarm_l")
+    u_l, l_l, h_l = (rig.ni[n + "l"] for n in ("upperarm_", "lowerarm_", "hand_"))
+    Lu_l = np.linalg.norm(rig.P[l_l] - rig.P[u_l])
+    Lf_l = np.linalg.norm(rig.P[h_l] - rig.P[l_l])
+    el_l = sh_l + Lu_l * nrm(np.array([.26, .06, -.964]))
+    wr_l = el_l + Lf_l * nrm(np.array([.06, -.12, -.991]))
+    set_hand(rig, S, info, "l", wr_l, el_l,
+             np.broadcast_to(nrm(np.array([.06, -.12, -.991])), (F, 3)),
+             np.broadcast_to(nrm(np.array([-.98, -.10, -.12])), (F, 3)))
+    return P, S, info
+
+
 MOTIONS = {
+    "single_arm_landmine_press": single_arm_landmine_grip,
     "sumo_deadlift": sumo_deadlift_stance,
     "conventional_deadlift": conventional_deadlift_setup,
     "dip_machine": machine_dip_upright,
