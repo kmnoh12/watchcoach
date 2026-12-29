@@ -74,6 +74,16 @@ class WorkoutResultIntentTest {
         assertEquals("requested", WorkoutResultIntent.sessionId(delivered.putExtra(extra, "latest")))
     }
 
+    @Test fun aRemoteRequestForTheOtherBuildDoesNotResolveOrOpenHere() {
+        val remote = WorkoutResultIntent.createRemoteView("requested")
+        val expectedHost = if (BuildConfig.STORE_BUILD) "app.watchcoach.android" else "workout"
+        val otherHost = if (BuildConfig.STORE_BUILD) "workout" else "app.watchcoach.android"
+        assertEquals(expectedHost, remote.data!!.host)
+        val other = Intent(remote).setData(remote.data!!.buildUpon().authority(otherHost).build())
+        assertNull(app.packageManager.resolveActivity(other, PackageManager.MATCH_DEFAULT_ONLY))
+        assertFalse(WorkoutResultIntent.isRequest(other))
+    }
+
     @Test fun coldLaunchOpensTheRequestedSavedSessionWithoutReplacingTheLatestRecord() {
         fixture()
         val latest = savedLatest()
@@ -159,12 +169,13 @@ class WorkoutResultIntentTest {
             call(controller.get(), "showMenu")
             val root = field(controller.get(), "root") as FrameLayout
             val displayed = root.getChildAt(0)
+            val remote = WorkoutResultIntent.createRemoteView("requested")
             for (intent in listOf(request("missing"), request("../invalid"), request(""),
                 Intent(app, MainActivity::class.java).setAction(action).putExtra(extra, 7),
-                Intent(Intent.ACTION_VIEW, Uri.parse("watchcoach://workout/result?session_id=requested&session_id=latest")),
+                Intent(remote).setData(remote.data!!.buildUpon().appendQueryParameter("session_id", "latest").build()),
                 Intent(Intent.ACTION_VIEW, Uri.parse("watchcoach://chatgpt/return?session_id=requested")),
                 Intent(Intent.ACTION_VIEW, Uri.parse("https://workout/result?session_id=requested")),
-                Intent(Intent.ACTION_VIEW, Uri.parse("watchcoach://workout/result/extra?session_id=requested")))) {
+                Intent(remote).setData(remote.data!!.buildUpon().appendPath("extra").build()))) {
                 controller.newIntent(intent)
                 assertEquals("MENU", field(controller.get(), "currentTab").toString())
                 assertSame(displayed, root.getChildAt(0))

@@ -29,7 +29,12 @@ android {
         // Must stay the package the installed apps already have; a different id is a separate app with no data and no OTA path.
         applicationId = "dev.kyungmin.kcoach"
         // The store listing has its own permanent id, so it installs beside the OTA build.
-        if (storeBuild) applicationId = "app.watchcoach.android"
+        if (storeBuild) {
+            applicationId = "app.watchcoach.android"
+            // MediaPipe has no armeabi-v7a JNI library. Every delivered ABI must support the camera.
+            ndk { abiFilters += setOf("arm64-v8a", "x86", "x86_64") }
+        }
+        manifestPlaceholders["workoutResultHost"] = if (storeBuild) applicationId!! else "workout"
         // The everyday OTA build sits beside the store build: inverted icon and its own name tell them apart.
         val launcherIcon = if (storeBuild) "@mipmap/ic_launcher" else "@mipmap/ic_launcher_dev"
         manifestPlaceholders["appIcon"] = launcherIcon
@@ -58,6 +63,10 @@ android {
     androidResources {
         noCompress += "task"
         generateLocaleConfig = true
+    }
+    if (storeBuild) bundle {
+        // The in-app picker on older Android needs locales that differ from the device's languages.
+        language { enableSplit = false }
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true

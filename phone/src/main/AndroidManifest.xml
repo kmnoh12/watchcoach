@@ -48,7 +48,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="watchcoach" android:host="workout" android:path="/result" />
+                <data android:scheme="watchcoach" android:host="${workoutResultHost}" android:path="/result" />
             </intent-filter>
         </activity>
         <activity

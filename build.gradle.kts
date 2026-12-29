@@ -10,17 +10,21 @@ plugins {
 // 스토어판 업로드 키: 저장소 밖 설정 파일이나 환경변수에서만 읽는다. 형식은 docs/STORE_BUILD.md.
 val uploadSigningFile = file(System.getenv("WATCHCOACH_SIGNING_PROPERTIES")
     ?: "${System.getProperty("user.home")}/.watchcoach/upload-signing.properties")
-val uploadSigningSaved = java.util.Properties().apply {
-    if (uploadSigningFile.isFile) uploadSigningFile.reader().use { load(it) }
-}
-val uploadSigning: Map<String, String> = mapOf(
-    "storeFile" to "WATCHCOACH_UPLOAD_STORE_FILE",
-    "storePassword" to "WATCHCOACH_UPLOAD_STORE_PASSWORD",
-    "keyAlias" to "WATCHCOACH_UPLOAD_KEY_ALIAS",
-    "keyPassword" to "WATCHCOACH_UPLOAD_KEY_PASSWORD",
-).mapNotNull { (name, variable) ->
-    (System.getenv(variable) ?: uploadSigningSaved.getProperty(name))?.takeIf { it.isNotBlank() }?.let { name to it }
-}.toMap()
+val readUploadSigning = providers.gradleProperty("storeBuild").orNull == "true" &&
+    providers.gradleProperty("unsignedStoreBuild").orNull != "true"
+val uploadSigning: Map<String, String> = if (readUploadSigning) {
+    val saved = java.util.Properties().apply {
+        if (uploadSigningFile.isFile) uploadSigningFile.reader().use { load(it) }
+    }
+    mapOf(
+        "storeFile" to "WATCHCOACH_UPLOAD_STORE_FILE",
+        "storePassword" to "WATCHCOACH_UPLOAD_STORE_PASSWORD",
+        "keyAlias" to "WATCHCOACH_UPLOAD_KEY_ALIAS",
+        "keyPassword" to "WATCHCOACH_UPLOAD_KEY_PASSWORD",
+    ).mapNotNull { (name, variable) ->
+        (System.getenv(variable) ?: saved.getProperty(name))?.takeIf { it.isNotBlank() }?.let { name to it }
+    }.toMap()
+} else emptyMap()
 extra["uploadSigning"] = uploadSigning
 
 // 키 없이 스토어 release를 만들면 서명 안 된 파일이 조용히 나온다. 확인용 빌드는 -PunsignedStoreBuild=true.

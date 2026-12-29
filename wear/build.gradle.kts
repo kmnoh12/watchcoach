@@ -11,6 +11,10 @@ android {
     lint { checkReleaseBuilds = false }
     namespace = "dev.kyungmin.watchcoach.wear"
     compileSdk = 35
+    if (storeBuild) bundle {
+        // The phone can select a language that differs from the watch's system language.
+        language { enableSplit = false }
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

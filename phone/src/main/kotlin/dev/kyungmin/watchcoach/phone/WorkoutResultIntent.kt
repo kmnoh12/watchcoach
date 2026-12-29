@@ -11,6 +11,7 @@ internal object WorkoutResultIntent {
     const val EXTRA_SESSION_ID = "workoutResultSessionId"
     private const val EXTRA_REQUEST_ID = "workoutResultRequestId"
     private val ID = Regex("[A-Za-z0-9._-]{1,160}")
+    private val remoteHost = if (BuildConfig.STORE_BUILD) BuildConfig.APPLICATION_ID else "workout"
 
     fun create(context: Context, sessionId: String): Intent {
         require(ID.matches(sessionId))
@@ -22,14 +23,14 @@ internal object WorkoutResultIntent {
     /** RemoteActivityHelper forwards only VIEW/categories/data, so the IDs must be in the URI. */
     fun createRemoteView(sessionId: String): Intent {
         require(ID.matches(sessionId))
-        val uri = Uri.Builder().scheme("watchcoach").authority("workout").path("/result")
+        val uri = Uri.Builder().scheme("watchcoach").authority(remoteHost).path("/result")
             .appendQueryParameter("session_id", sessionId)
             .appendQueryParameter("request_id", UUID.randomUUID().toString()).build()
         return Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
     }
 
     private fun remoteUri(intent: Intent): Uri? = intent.data?.takeIf {
-        intent.action == Intent.ACTION_VIEW && it.scheme == "watchcoach" && it.host == "workout" && it.path == "/result"
+        intent.action == Intent.ACTION_VIEW && it.scheme == "watchcoach" && it.host == remoteHost && it.path == "/result"
     }
 
     fun isRequest(intent: Intent): Boolean = intent.action == ACTION || remoteUri(intent) != null
