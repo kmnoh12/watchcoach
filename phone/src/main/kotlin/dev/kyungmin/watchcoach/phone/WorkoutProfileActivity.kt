@@ -47,7 +47,10 @@ class WorkoutProfileActivity : ComponentActivity() {
                     WorkoutProfileEditor(profile, wearing.getOrNull(), ::leave, firstRun = firstRun, save = { value ->
                         val saved = store.saveDeviceProfile(value)
                         WatchOverviewPublisher.publish(applicationContext)
-                        if (firstRun) StarterRoutines.finishProfileStep(applicationContext, saved.profile)
+                        if (firstRun && !StarterRoutines.finishProfileStep(applicationContext, saved.profile)) {
+                            android.widget.Toast.makeText(this@WorkoutProfileActivity, R.string.routine_save_failed,
+                                android.widget.Toast.LENGTH_SHORT).show()
+                        }
                         finish()
                     })
                 }

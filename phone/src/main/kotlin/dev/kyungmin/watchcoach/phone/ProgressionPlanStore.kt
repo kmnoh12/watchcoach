@@ -121,7 +121,7 @@ internal class ProgressionPlanStore(private val context: Context) {
 
     /** Called before a session/offer is persisted; snapshot IDs may differ from routine IDs. */
     fun register(sessionId: String, routine: WorkoutRoutine, sessionSets: List<String>): Result<Unit> = synchronized(lock) { runCatching {
-        val bodyWeight = UserProfileStore(context).deviceProfile()?.profile?.weightKg
+        val bodyWeight = UserProfileStore(context).workoutProfile()?.weightKg
         var offset = 0
         val rows = routine.exercises.flatMapIndexed { index, item ->
             val saved = prefs.getString("plan:${routine.id}:$index:${item.exercise.id}", null)?.let(::JSONObject)
@@ -234,7 +234,7 @@ internal class ProgressionPlanStore(private val context: Context) {
         item.sets.joinToString("|") { it.positionKey() }
 
     private fun repairedSets(item: RoutineExercise, history: List<ExerciseLog>): MutableList<PlannedSet> {
-        val fresh = ExerciseDefaults.newExercise(item.exercise, UserProfileStore(context).deviceProfile()?.profile, history)
+        val fresh = ExerciseDefaults.newExercise(item.exercise, UserProfileStore(context).workoutProfile(), history)
         if (fresh.sets.map { it.setType } != item.sets.map { it.setType }) return fresh.takingSupersetOf(item).sets
         return fresh.sets.zip(item.sets).mapTo(mutableListOf()) { (target, old) ->
             old.copy(weightKg = target.weightKg, targetReps = target.targetReps)

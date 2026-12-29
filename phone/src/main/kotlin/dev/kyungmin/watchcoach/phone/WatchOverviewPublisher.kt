@@ -39,7 +39,7 @@ internal object WatchOverviewPublisher {
             .filter { sessionId.matches(it.snapshot.sessionId) && it.finishedAtMs in 1..nowMs }
             .maxByOrNull { it.finishedAtMs }
         return JSONObject().put("schemaVersion", 1).put("generatedAtMs", nowMs)
-            .put("weightKg", UserProfileStore(context).deviceProfile()?.profile?.weightKg)
+            .put("weightKg", UserProfileStore(context).workoutProfile()?.weightKg)
             .put("weekStartDate", monday.toString())
             .put("weekWorkoutCount", count.coerceAtMost(10_000))
             .put("recent", recent?.let {

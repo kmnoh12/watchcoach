@@ -79,20 +79,22 @@ internal object StarterRoutines {
     /** True until the first-launch profile step is saved or skipped. */
     fun profileStepPending(context: Context): Boolean = prefs(context).getBoolean(PROFILE_PENDING, false)
 
-    /** Ends the first-launch step; with a [profile], untouched starter routines get its weights. */
-    fun finishProfileStep(context: Context, profile: WorkoutProfile?) {
-        if (!profileStepPending(context)) return
-        if (profile != null) {
+    /** The profile is already saved. A failed weight update must not leave the editor on its old revision. */
+    fun finishProfileStep(context: Context, profile: WorkoutProfile?): Boolean {
+        if (!profileStepPending(context)) return true
+        val update = runCatching {
+            if (profile == null) return@runCatching
             val store = RoutineLibraryStore(context)
             val saved = store.load().getOrThrow()
             if (saved != null && numbers(saved.routines) == numbers(routines()) &&
                 ExerciseHistoryStore(context).load().all.isEmpty()
             ) {
                 store.save(saved.copy(routines = routines(profile))).getOrThrow()
-                prefs(context).edit().putBoolean(RELOAD, true).commit()
+                check(prefs(context).edit().putBoolean(RELOAD, true).commit())
             }
         }
-        prefs(context).edit().putBoolean(PROFILE_PENDING, false).commit()
+        val finished = prefs(context).edit().putBoolean(PROFILE_PENDING, false).commit()
+        return update.isSuccess && finished
     }
 
     /** True once after [finishProfileStep] replaced the routines on disk. */

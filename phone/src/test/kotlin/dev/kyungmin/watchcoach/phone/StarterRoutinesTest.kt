@@ -83,6 +83,21 @@ class StarterRoutinesTest {
         assertEquals(weights(edited.routines), weights(library!!.routines))
     }
 
+    @Test fun damagedStarterFileDoesNotTrapAnAlreadySavedProfileInOnboarding() {
+        for (contents in listOf("", "{")) {
+            installed(first = 1_000, updated = 1_000)
+            StarterRoutines.seedIfFreshInstall(app)
+            val file = File(app.filesDir, "routine-library.json").apply { writeText(contents) }
+            val profiles = UserProfileStore(app)
+            val saved = profiles.saveDeviceProfile(DeviceWorkoutProfile(WorkoutProfile(), null))
+            assertFalse(StarterRoutines.finishProfileStep(app, saved.profile))
+            assertFalse(StarterRoutines.profileStepPending(app))
+            assertFalse(StarterRoutines.consumeReload(app))
+            assertEquals(saved, profiles.deviceProfile())
+            assertEquals(contents, file.readText())
+        }
+    }
+
     @Test fun recommendedWeightsFollowTheProfileAndStayOnRealSteps() {
         fun kg(id: String, profile: WorkoutProfile?) =
             ExerciseDefaults.startingWeight(WorkoutData.catalog.first { it.id == id }, profile)!!

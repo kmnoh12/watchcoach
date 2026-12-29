@@ -3,6 +3,7 @@ package dev.kyungmin.watchcoach.phone
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -54,6 +55,33 @@ class MainTabRestorationTest {
     private fun call(activity: MainActivity, name: String, vararg args: Any?) =
         MainActivity::class.java.declaredMethods.first { it.name == name && it.parameterCount == args.size }
             .apply { isAccessible = true }.invoke(activity, *args)
+
+    @Test fun aDamagedProfileDoesNotPreventAPhoneOnlyWorkoutOrEraseTheFile() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val file = java.io.File(app.filesDir, "device-profile/workout-profile.json").apply {
+            parentFile!!.mkdirs()
+            writeText("{")
+        }
+        val controller = Robolectric.buildActivity(MainActivity::class.java).create().start().resume().visible()
+        try {
+            val activity = controller.get()
+            val exercise = WorkoutData.catalog.first { it.id == "dumbbell_curl" }
+            val item = call(activity, "newRoutineExercise", exercise) as RoutineExercise
+            val routine = call(activity, "freeRoutine") as WorkoutRoutine
+            routine.exercises.add(item)
+            call(activity, "startWorkout", routine, 0, 0, null)
+            val session = SessionStore(app).loadActive().getOrThrow()!!
+            val actions = field(activity, "workoutActions") as dev.kyungmin.watchcoach.phone.ui.WorkoutActions
+            actions.onToggleSet(0, 0)
+            controller.recreate()
+            assertTrue(SessionStore(app).loadActive().getOrThrow()!!.plannedSets.first().completed)
+            call(controller.get(), "endWorkout", true)
+            assertNull(SessionStore(app).loadActive().getOrThrow())
+            assertEquals(session.sessionId, WorkoutLogStore(app).load().single().sessionId)
+            assertEquals(item.sets.first().targetReps, FinishedWorkoutStore(app).allEvidence().single().snapshot.plannedSets.first().performedReps)
+            assertEquals("{", file.readText())
+        } finally { controller.pause().stop().destroy() }
+    }
 
     @Test fun linksMadeInAFreeWorkoutSurviveRecreationAndProcessDeath() {
         val ids = listOf("dumbbell_curl", "cable_pushdown", "lat_pull_down")

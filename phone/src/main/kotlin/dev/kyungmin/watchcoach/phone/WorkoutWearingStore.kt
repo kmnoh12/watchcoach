@@ -33,7 +33,7 @@ class WorkoutWearingStore(private val context: Context) {
                 .put("deviceTop", selection?.deviceTop ?: JSONObject.NULL)
                 .put("startVariants", JSONObject(selection?.startVariants.orEmpty()))
                 .put("bindings", JSONObject())
-            UserProfileStore(context).deviceProfile()?.profile?.let { json.put("deviceBodyProfile", it.json()) }
+            UserProfileStore(context).workoutProfile()?.let { json.put("deviceBodyProfile", it.json()) }
             val edit = prefs.edit().putString(key, json.toString())
             if (selection != null) {
                 edit.putString("last-side", selection.side).putString("last-placement", selection.placement)
@@ -56,7 +56,8 @@ class WorkoutWearingStore(private val context: Context) {
 
     /** An explicit unset default stays unset; legacy confirmations only seed unsaved defaults. */
     fun defaultSelection(): Result<WorkoutWearingSelection?> = runCatching {
-        val defaults = UserProfileStore(context).deviceProfile()
+        // An unreadable profile cannot authorize reusing an older wrist choice.
+        val defaults = runCatching { UserProfileStore(context).deviceProfile() }.getOrElse { return@runCatching null }
         if (defaults != null) defaults.wearing else lastSelection().getOrThrow()?.copy(deviceTop = null, startVariants = emptyMap())
     }
 

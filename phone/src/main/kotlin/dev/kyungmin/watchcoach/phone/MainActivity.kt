@@ -1841,7 +1841,7 @@ class MainActivity : ComponentActivity() {
         ActiveWorkoutUiPresenter.buildStatsUi(this, workoutLogStore, { history }, viewerPool::statsFigure)
 
     private fun newRoutineExercise(exercise: ExerciseDefinition): RoutineExercise =
-        ExerciseDefaults.newExercise(exercise, UserProfileStore(this).deviceProfile()?.profile,
+        ExerciseDefaults.newExercise(exercise, UserProfileStore(this).workoutProfile(),
             ExerciseHistoryStore(this).loadForCarry().all,
             DefaultRestSetting.seconds(this, ExerciseDefaults.restGroup(exercise))).also { item ->
             exercise.cardioMachine?.let { machine ->
@@ -2699,7 +2699,7 @@ class MainActivity : ComponentActivity() {
         val item = workout.routine.exercises.getOrNull(exerciseIndex) ?: return null
         val set = item.sets.singleOrNull()?.takeIf { it.completed && item.exercise.cardioMachine == settings.machine } ?: return null
         val stored = sessionStore.loadActive().getOrNull()?.takeIf { it.sessionId == workout.sessionId } ?: return null
-        val weight = UserProfileStore(this).deviceProfile()?.profile?.weightKg
+        val weight = UserProfileStore(this).workoutProfile()?.weightKg
         var changed = false
         val updatedSets = stored.plannedSets.map { candidate ->
             if (candidate.setId == set.setId && candidate.attemptId == set.attemptId &&

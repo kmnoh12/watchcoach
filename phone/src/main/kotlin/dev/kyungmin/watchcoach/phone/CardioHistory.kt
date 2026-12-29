@@ -47,7 +47,7 @@ internal class CardioHistory(private val context: Context) {
         val settings = CardioSettings.decode(fields[2])
         val running = if (fields[3] == "RUNNING") (System.currentTimeMillis() - since.toLong()).coerceAtLeast(0) else 0L
         val elapsed = fields[4].toLong() + running
-        val weight = UserProfileStore(context).deviceProfile()?.profile?.weightKg
+        val weight = UserProfileStore(context).workoutProfile()?.weightKg
         FinishedWorkoutStore(context).importCardio(CardioRecord(fields[0], fields[1].toLong(), elapsed, settings, null,
             settings.calories(elapsed, weight, null, null), null), true)
         check(old.edit().clear().commit())
@@ -235,7 +235,7 @@ internal fun CardioRecord.summary(context: Context): String {
 /** A phone completion is durable even when the watch is offline. The attempt UUID also identifies its trace. */
 internal fun WorkoutSnapshot.withCardioResults(context: Context): WorkoutSnapshot {
     if (plannedSets.none { it.completed && it.cardioSettings != null && it.cardioRecord == null }) return this
-    val weight = UserProfileStore(context).deviceProfile()?.profile?.weightKg
+    val weight = UserProfileStore(context).workoutProfile()?.weightKg
     return copy(plannedSets = plannedSets.map { set ->
         val settings = set.cardioSettings
         if (settings == null || !set.completed || set.cardioRecord != null) return@map set

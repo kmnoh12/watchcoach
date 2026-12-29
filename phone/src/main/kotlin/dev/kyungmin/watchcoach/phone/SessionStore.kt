@@ -523,7 +523,7 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
             if (set.cardioSettings?.machine != machine) return@synchronized CardioReceiveOutcome.DISCARDED
             val saved = set.cardioRecord ?: return@synchronized CardioReceiveOutcome.RETRY
             if (saved.settings.machine != machine) return@synchronized CardioReceiveOutcome.DISCARDED
-            val weight = UserProfileStore(context).deviceProfile()?.profile?.weightKg
+            val weight = UserProfileStore(context).workoutProfile()?.weightKg
             val updated = active.withMeasurement(measurement, weight) ?: return@synchronized CardioReceiveOutcome.DISCARDED
             return@synchronized if (updated == active || commit(updated)) CardioReceiveOutcome.SAVED else CardioReceiveOutcome.RETRY
         }

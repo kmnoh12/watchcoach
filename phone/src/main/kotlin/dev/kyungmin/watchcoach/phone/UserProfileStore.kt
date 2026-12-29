@@ -146,6 +146,9 @@ internal class UserProfileStore(private val context: Context) {
             WorkoutProfile.fromJson(json.getJSONObject("profile")), json.optJSONObject("wearing")?.let {
                 WorkoutWearingSelection(it.getString("side"), it.getString("placement")) }) }
     }
+    /** Personalization is optional. Keep strict reads for profile editing and backup. */
+    fun workoutProfile(): WorkoutProfile? = runCatching { deviceProfile()?.profile }.getOrNull()
+
     fun profileForSession(sessionId: String): WorkoutProfile? = synchronized(lock) {
         val root = read()
         val owner = root.getJSONObject("session_owners").optString(sessionId)

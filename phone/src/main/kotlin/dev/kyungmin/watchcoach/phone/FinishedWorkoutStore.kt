@@ -94,7 +94,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
             if (set.cardioSettings?.machine != machine) return@synchronized CardioReceiveOutcome.DISCARDED
             val saved = set.cardioRecord ?: return@synchronized CardioReceiveOutcome.RETRY
             if (saved.settings.machine != machine) return@synchronized CardioReceiveOutcome.DISCARDED
-            val weight = UserProfileStore(context).deviceProfile()?.profile?.weightKg
+            val weight = UserProfileStore(context).workoutProfile()?.weightKg
             val updated = stored.withMeasurement(measurement, weight) ?: return@synchronized CardioReceiveOutcome.DISCARDED
             if (stored != updated) {
                 record.put("snapshot", WorkoutSnapshotCodec.encode(updated))
