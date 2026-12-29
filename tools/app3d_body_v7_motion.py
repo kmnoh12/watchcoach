@@ -2312,6 +2312,66 @@ def sissy_squat(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def inverted_row(rig, c, acts, P, S, info):
+    """start from straight hanging arms at the bottom while keeping hands on the bar and heels on the floor"""
+    P, S, info = end_early(.78)(rig, c, acts, P, S, info)
+    F = len(S)
+    u, l, h = (rig.ni[n + "l"] for n in ("upperarm_", "lowerarm_", "hand_"))
+    Lu = np.linalg.norm(rig.P[l] - rig.P[u])
+    Lf = np.linalg.norm(rig.P[h] - rig.P[l])
+    target_d = .996 * (Lu + Lf)  # ~170-173 deg straight hanging arms at act=0
+
+    # Pivot the whole plank (body + legs) downward around the heel contact at act=0, fading to 0 at act=1.
+    heel = (joint(rig, S, "foot_l")[0] + joint(rig, S, "foot_r")[0]) / 2
+    heel = np.array([0.0, heel[1], heel[2]])
+    sh0 = joint(rig, S, "upperarm_l")[0]
+    wr0 = joint(rig, S, "hand_l")[0]
+
+    # Solve exact X-axis pitch angle alpha0 so shoulder-to-wrist distance at f=0 reaches target_d.
+    lo_a, hi_a = 0.0, np.radians(15.0)
+    for _ in range(30):
+        mid = 0.5 * (lo_a + hi_a)
+        R = rodrigues(np.array([mid, 0.0, 0.0]))
+        sh_new = R @ (sh0 - heel) + heel
+        if np.linalg.norm(wr0 - sh_new) < target_d:
+            lo_a = mid
+        else:
+            hi_a = mid
+    alpha = 0.5 * (lo_a + hi_a) * (1.0 - acts)
+
+    # Rotate core/leg bones around the heel line while keeping both hands locked on the bar.
+    R = rodrigues(np.outer(alpha, [1.0, 0.0, 0.0]))
+    D = about(R, np.broadcast_to(heel, (F, 3)))
+    hand_set = set(rig.hand)
+    wr_keep = {s: joint(rig, S, "hand_" + s).copy() for s in "lr"}
+    el_keep = {s: info[s]["elbow"].copy() for s in "lr"}
+    for j in range(len(rig.names)):
+        if j not in hand_set:
+            S[:, j] = D @ S[:, j]
+    # Rotate each hand slightly around the bar center so the wrist aligns smoothly with the straighter forearm.
+    bar_c = c.ends(c.pick("row_bar")[0]).mean(0)
+    bar_yz = np.array([0.0, bar_c[1], bar_c[2]])
+    for s in "lr":
+        sh_new = joint(rig, S, "upperarm_" + s)
+        # Keep hands wrapped around the bar at the exact same radius; slight roll around bar X-axis follows forearm.
+        old_vec = wr_keep[s] - el_keep[s]
+        new_vec = wr_keep[s] - sh_new
+        a_old = np.arctan2(old_vec[:, 2], old_vec[:, 1])
+        a_new = np.arctan2(new_vec[:, 2], new_vec[:, 1])
+        # Apply a gentle fraction of the angle change at the bottom so wrists stay neutral without over-twisting.
+        beta = (a_new - a_old) * (1.0 - acts) * 0.55
+        Rh = rodrigues(np.outer(-beta, [1.0, 0.0, 0.0]))
+        piv = np.stack([wr_keep[s][:, 0], np.full(F, bar_yz[1]), np.full(F, bar_yz[2])], 1)
+        Dh = about(Rh, piv)
+        for j in rig.hand:
+            if rig.names[j].endswith("_" + s):
+                S[:, j] = Dh @ S[:, j]
+        wr_new = joint(rig, S, "hand_" + s)
+        info[s]["elbow"] = (D[:, :3, :3] @ el_keep[s][..., None])[..., 0] + D[:, :3, 3]
+        place_arm(rig, S, info, s, shoulder=sh_new, wrist=wr_new)
+    return P, S, info
+
+
 MOTIONS = {
     "sissy_squat": sissy_squat,
     "concentration_curl": concentration_curl,
@@ -2339,7 +2399,7 @@ MOTIONS = {
     "single_arm_dumbbell_kickback": both(kneeling_foot, neutral_grip("r"), arm_clear_of_flank("r", .08),
                                          bench_rear_foot),
     "cable_tower~h=low~g=d~p=kick": both(kickback_cable, free_hand_on_thigh),
-    "inverted_row": end_early(.78),
+    "inverted_row": inverted_row,
     "cable_standing_crunch": both(end_early(.94), crunch_rope_clear(-.118, .088)),
     "cable_seated_crunch": crunch_rope_clear(-.095, .070),
     "dumbbell_triceps_extension": dumbbell_triceps_extension,
