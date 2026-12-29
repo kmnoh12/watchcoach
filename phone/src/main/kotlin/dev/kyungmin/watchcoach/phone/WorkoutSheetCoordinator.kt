@@ -486,7 +486,7 @@ internal class WorkoutSheetCoordinator(
     fun showResultMenu(title: String, onEdit: () -> Unit, onExportSensors: () -> Unit) {
         showSheet { dismiss ->
             RecordMenuSheet(
-                title,
+                DisplayLabels.title(context, title),
                 buildList {
                     add(RecordMenuItem(context.getString(R.string.record_edit_action)))
                     if (!BuildConfig.STORE_BUILD) add(RecordMenuItem(context.getString(R.string.record_export_sensors)))
@@ -549,7 +549,7 @@ internal class WorkoutSheetCoordinator(
                 context.getString(R.string.routine_rename),
                 context.getString(R.string.routine_name),
                 dismiss,
-                initial = routine.name,
+                initial = DisplayLabels.title(context, routine.name),
                 confirm = context.getString(R.string.action_save),
             ) { typed ->
                 host.renameRoutine(routine, typed, onDone)

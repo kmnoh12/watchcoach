@@ -2954,7 +2954,7 @@ class MainActivity : ComponentActivity() {
 
     private fun renameRoutine(routine: WorkoutRoutine, typed: String, onDone: () -> Unit) {
         val name = typed.trim()
-        if (name.isEmpty() || name == routine.name) return
+        if (name.isEmpty() || name == routine.name || name == DisplayLabels.title(this, routine.name)) return
         // The running workout works on a copy of the saved routine; keep both names in step.
         val saved = routines.filter { it.id == routine.id }
         val previous = routine.name

@@ -1430,7 +1430,7 @@ internal class ResultCameraView(context: Context, private val owner: LifecycleOw
 
         private fun photoLines(data: ResultPresentation): List<String> =
             data.cardio?.metrics(context)?.map { (label, value) -> "$label $value" }
-                ?.ifEmpty { listOf(data.title) }
+                ?.ifEmpty { listOf(dev.kyungmin.watchcoach.phone.DisplayLabels.title(context, data.title)) }
                 ?: data.exercises.map {
                     if (it.cardio != null) "${it.name} · ${cardioTime(it.cardio.elapsedMs)}"
                     else context.countText(R.plurals.result_photo_exercise_sets, it.sets.size, it.name, it.sets.size)
@@ -1444,8 +1444,9 @@ internal class ResultCameraView(context: Context, private val owner: LifecycleOw
             }
             val duration = data.cardio?.let { cardioTime(it.elapsedMs) } ?: data.minutes.toString()
             val unit = if (data.cardio == null) context.getString(R.string.unit_min_short) else ""
+            val title = dev.kyungmin.watchcoach.phone.DisplayLabels.title(context, data.title)
             val headWidth = maxOf(
-                width("${data.photoDate} · ${data.title}", 2.8f),
+                width("${data.photoDate} · $title", 2.8f),
                 width(duration, 11.8f) + width(unit, 4.6f) + .5f * u,
                 width(photoStats(data), 3.1f),
             )
@@ -1478,7 +1479,8 @@ internal class ResultCameraView(context: Context, private val owner: LifecycleOw
             if (data == null) return
             val u = safe.width() / 100
             val x = safe.left + 4.2f * u; val y = safe.top + 4 * u
-            text(c, "${data.photoDate} · ${data.title}", x, y, 2.8f * u, ink(colors[0]), true, opacity = opacity)
+            val title = dev.kyungmin.watchcoach.phone.DisplayLabels.title(context, data.title)
+            text(c, "${data.photoDate} · $title", x, y, 2.8f * u, ink(colors[0]), true, opacity = opacity)
             val duration = data.cardio?.let { cardioTime(it.elapsedMs) } ?: data.minutes.toString()
             val unit = if (data.cardio == null) context.getString(R.string.unit_min_short) else ""
             text(c, duration, x, y + 4.92f * u, 11.8f * u, ink(colors[0]), true, opacity = opacity)

@@ -21,6 +21,7 @@ object DisplayLabels {
     /** The app's own routines are stored under Korean names; any other title is the user's own. */
     fun title(context: Context, stored: String): String = when (stored) {
         "자유운동" -> context.getString(R.string.home_free_workout)
+        "유산소" -> context.getString(R.string.cardio_home)
         "어깨전문" -> context.getString(R.string.routine_default_shoulders)
         "등·이두" -> context.getString(R.string.routine_default_back_biceps)
         "가슴·삼두" -> context.getString(R.string.routine_default_chest_triceps)

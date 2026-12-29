@@ -14,7 +14,7 @@ internal object ResultTextExport {
         val store = FinishedWorkoutStore(context)
         val record = store.evidenceForSessions(setOf(sessionId)).single()
         val text = format(context, record, store.usePounds(sessionId))
-        val title = record.title.trim().replace(Regex("[\\\\/:*?\"<>|\\s]+"), "-").take(24).ifBlank { context.getString(R.string.save_workout_fallback) }
+        val title = DisplayLabels.title(context, record.title).trim().replace(Regex("[\\\\/:*?\"<>|\\s]+"), "-").take(24).ifBlank { context.getString(R.string.save_workout_fallback) }
         val values = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, "${context.getString(R.string.save_folder)}-$title-${System.currentTimeMillis()}.txt")
             put(MediaStore.Downloads.MIME_TYPE, "text/plain")

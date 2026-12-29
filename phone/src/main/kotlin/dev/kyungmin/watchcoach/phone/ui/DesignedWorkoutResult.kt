@@ -265,9 +265,12 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
                 ResultButton(if (exporting) stringResource(R.string.result_export_processing) else stringResource(R.string.result_share), true, Modifier.weight(1f), 13) { export(true) }
                 ResultButton(stringResource(R.string.result_save_photo), false, Modifier.weight(1f), 13, sheetSecondarySurface) { export(false) }
                 ResultButton(stringResource(R.string.result_copy_text), false, Modifier.weight(1f), 13, sheetSecondarySurface) {
-                    read?.let { data -> (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(data.title,
-                        if (data.cardioOnly.isNotEmpty()) "${data.date}\n${data.title}\n" + (data.cardio?.let { data.vitals } ?: data.exercises.joinToString("\n\n") { "${it.name}\n${it.best}" })
-                        else "${data.date}\n${data.title}\n${context.countText(R.plurals.result_export_overview, data.setCount, data.minutes, data.volumeWithUnit, data.setCount)}\n" + data.exercises.joinToString("\n") { e -> e.name + " · " + if (detailed && e.cardio == null) e.sets.joinToString(" / ") { it.today } else e.best })) }
+                    read?.let { data ->
+                        val title = dev.kyungmin.watchcoach.phone.DisplayLabels.title(context, data.title)
+                        (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(title,
+                            if (data.cardioOnly.isNotEmpty()) "${data.date}\n$title\n" + (data.cardio?.let { data.vitals } ?: data.exercises.joinToString("\n\n") { "${it.name}\n${it.best}" })
+                            else "${data.date}\n$title\n${context.countText(R.plurals.result_export_overview, data.setCount, data.minutes, data.volumeWithUnit, data.setCount)}\n" + data.exercises.joinToString("\n") { e -> e.name + " · " + if (detailed && e.cardio == null) e.sets.joinToString(" / ") { it.today } else e.best }))
+                    }
                 }
             }
             ResultButton(stringResource(R.string.result_take_share), true, Modifier.fillMaxWidth()) { openCamera() }
