@@ -585,8 +585,10 @@ private fun ResultHeartCard(data: ResultPresentation) {
     val avgSp = (28f * minOf(1f, 1.25f / fontScale)).sp
     val compact = veryLargeText()
     val detailScale = minOf(1f, 1.2f / fontScale)
-    Row(Modifier.fillMaxWidth().heightIn(min = 128.dp).height(IntrinsicSize.Min).then(if (resultPalette.isDark) Modifier.clip(RoundedCornerShape(10.dp)).background(ResultRaised) else Modifier.kPanel(KShape.Panel)).padding(14.dp)) {
-        Column(Modifier.weight(if (compact) 2f else 1.15f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val narrow = !compact && maxWidth < 312.dp
+        Row(Modifier.fillMaxWidth().heightIn(min = 128.dp).height(IntrinsicSize.Min).then(if (resultPalette.isDark) Modifier.clip(RoundedCornerShape(10.dp)).background(ResultRaised) else Modifier.kPanel(KShape.Panel)).padding(14.dp)) {
+            Column(Modifier.weight(if (compact) 2f else if (narrow) 1.55f else 1.3f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
             Column {
                 Text(stringResource(R.string.result_avg_hr), color = ResultMuted, fontSize = 11.sp)
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -618,8 +620,8 @@ private fun ResultHeartCard(data: ResultPresentation) {
                 }
             }
         }
-        Spacer(Modifier.width(14.dp))
-        Box(Modifier.weight(if (compact) 1f else 1.35f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+        Spacer(Modifier.width(if (narrow) 10.dp else 14.dp))
+        Box(Modifier.weight(if (compact) 1f else if (narrow) 0.95f else 1.2f).fillMaxHeight(), contentAlignment = Alignment.Center) {
             if (data.heartPoints.size < 2) Text(stringResource(R.string.result_no_hr_graph), color = ResultMuted, fontSize = 11.sp)
             else { val peakColor = ResultBone; val barColor = ResultMint.copy(alpha = .75f); Canvas(Modifier.fillMaxSize()) {
                 val pts = data.heartPoints
@@ -642,6 +644,7 @@ private fun ResultHeartCard(data: ResultPresentation) {
                     drawLine(if (i == peak) peakColor else barColor, Offset(x, top), Offset(x, bottom), strokeWidth = barW, cap = StrokeCap.Round)
                 }
             } }
+        }
         }
     }
 }
