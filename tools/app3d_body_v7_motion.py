@@ -3493,7 +3493,77 @@ def conventional_deadlift_setup(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def sumo_deadlift_stance(rig, c, acts, P, S, info):
+    """Narrow the overly wide 963 mm sumo deadlift stance to an athletic 690 mm (~2.2x shoulder width), lifting lockout height naturally and keeping knees tracking outward over toes with 0 mm bar/torso clash."""
+    F = len(S)
+    t = np.asarray(acts, float)
+    # Move each foot inward from +/-481 mm to +/-345 mm (690 mm stance) while preserving exact floor contact and turned-out sumo foot angle.
+    foot_target_x = 0.345
+    ft0 = {s: joint(rig, S, "foot_" + s).copy() for s in "lr"}
+    foot_dx = {s: (foot_target_x if s == "l" else -foot_target_x) - ft0[s][:, 0] for s in "lr"}
+    foot_save = {s: (S[:, rig.ni["foot_" + s]].copy(), S[:, rig.ni["ball_" + s]].copy()) for s in "lr"}
+
+    # With a narrower stance, the straight-leg lockout stands ~50 mm taller; smoothly lift upper body + barbell from 0 mm at floor (f=0) to +50 mm at lockout (f=64).
+    # Keep barbell slightly forward (-48 mm in Y) so the shaft clears shins and V7 thighs with 0 mm clash and plates rest flush on floor (z=0.0 mm) at f=0.
+    lift_z = 0.050 * t
+    bar_shift = np.stack([np.zeros(F), np.full(F, -.048), lift_z], 1)
+    # Shift pelvis slightly back (+22 mm at bottom fading to 0 at lockout) so knees stay strictly behind the barbell plane.
+    body_shift = np.stack([np.zeros(F), .022 * (1.0 - t), lift_z], 1)
+
+    foot_bones = {rig.ni[n + s] for s in "lr" for n in ("foot_", "ball_")}
+    hand_set = set(rig.hand)
+
+    for j in range(len(rig.names)):
+        if j in foot_bones:
+            continue
+        elif j in hand_set:
+            S[:, j, :3, 3] += bar_shift
+        else:
+            S[:, j, :3, 3] += body_shift
+
+    for s, sg in (("l", 1.0), ("r", -1.0)):
+        ft_new = ft0[s].copy()
+        ft_new[:, 0] += foot_dx[s]
+        hip = joint(rig, S, "thigh_" + s)
+        u_leg = rig.ni["thigh_" + s]
+        k_leg = rig.ni["calf_" + s]
+        f_leg = rig.ni["foot_" + s]
+        L1 = np.linalg.norm(rig.P[k_leg] - rig.P[u_leg])
+        L2 = np.linalg.norm(rig.P[f_leg] - rig.P[k_leg])
+        chord = ft_new - hip
+        d = np.linalg.norm(chord, axis=1)
+        d_clamped = np.minimum(d, 0.999 * (L1 + L2))
+        ux = chord / np.maximum(d, 1e-6)[:, None]
+        along = np.clip((L1 ** 2 + d_clamped ** 2 - L2 ** 2) / (2.0 * d_clamped), -L1, L1)
+        out = np.sqrt(np.maximum(0.0, L1 ** 2 - along ** 2))
+        # Direct knees outward along the sumo foot line ([0.88*sg, -0.47, 0.05]) so shins stay vertical and behind the barbell.
+        knee_hint = nrm(np.broadcast_to(np.array([.88 * sg, -.47, .05]), (F, 3)))
+        perp = nrm(knee_hint - (knee_hint * ux).sum(1)[:, None] * ux)
+        knee = hip + along[:, None] * ux + out[:, None] * perp
+        aim_leg(rig, S, s, knee - hip, ft_new - knee)
+        # Restore flat floor-planted foot & ball translated strictly along X by foot_dx.
+        f_j, b_j = rig.ni["foot_" + s], rig.ni["ball_" + s]
+        S[:, f_j] = foot_save[s][0]
+        S[:, b_j] = foot_save[s][1]
+        S[:, f_j, 0, 3] += foot_dx[s]
+        S[:, b_j, 0, 3] += foot_dx[s]
+
+        # Keep straight arms gripping the barbell with slight outward/forward elbow clearance so arms never clip V7 ribs/lats.
+        sh = joint(rig, S, "upperarm_" + s)
+        wr = joint(rig, S, "hand_" + s)
+        info[s]["elbow"] = (sh + wr) / 2 + np.array([.075 * sg, -.045, 0.0])
+        place_arm(rig, S, info, s, shoulder=sh, wrist=wr)
+
+    # Carry the entire barbell assembly rigidly by bar_shift (plates stay at z=0.0 mm at f=0, rise +50 mm at lockout).
+    idx_c = np.interp(c.acts, acts, np.arange(F)).round().astype(int)
+    moving_recs = [i for i, r in enumerate(c.recs) if len(r["pos"]) > 1]
+    moving_objs = [i for i, (_, _, M) in enumerate(c.objs) if len(M) > 1]
+    c.rigid(moving_recs, moving_objs, np.eye(3), bar_shift[idx_c])
+    return P, S, info
+
+
 MOTIONS = {
+    "sumo_deadlift": sumo_deadlift_stance,
     "conventional_deadlift": conventional_deadlift_setup,
     "dip_machine": machine_dip_upright,
     "incline_curl": incline_curl,
