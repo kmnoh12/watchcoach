@@ -136,6 +136,15 @@ class PatternActiveServiceTest {
         restored.destroy()
     }
 
+    @Test fun aSetCountedWithAPatternByTheOlderAppStaysReadableAfterTheUpdate() {
+        val app = RuntimeEnvironment.getApplication()
+        val patterns = WearPatternSessionController(app)
+        // The older app saved "a pattern counted this set"; this version restores the set without that pattern.
+        patterns.restoreActiveState(true, false, 5, null, false, 0L, "", null)
+        assertNull(patterns.frozenActive)
+        assertFalse("the phone refuses a set marked as used without its pattern", patterns.activeUseConfirmed)
+    }
+
     @Test fun restartingDuringRestDoesNotApplyThePreviousExercisesBindingToTheNextExercise() {
         val app = RuntimeEnvironment.getApplication()
         val key = PatternCompatibility("owner", MeasurementRecipe.CURL, "LEFT", "OUTSIDE",

@@ -202,7 +202,8 @@ internal class WearPatternSessionController(
         startDirectionSnapshot: String,
         countingStartNs: Long?,
     ) {
-        activeUseConfirmed = useConfirmed
+        // The pattern may no longer apply (an app update in mid-set). The phone cannot read a set marked as used without it.
+        activeUseConfirmed = useConfirmed && frozenActive != null
         activeInterrupted = interrupted
         activeSampleCalls = sampleCalls
         val detector = activeDetector ?: return
