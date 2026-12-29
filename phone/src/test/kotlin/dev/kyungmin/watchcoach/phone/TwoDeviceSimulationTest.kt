@@ -17,6 +17,7 @@ import dev.kyungmin.watchcoach.phone.TwoDeviceSimulationTest.Do
 import dev.kyungmin.watchcoach.phone.TwoDeviceSimulationTest.Step
 import dev.kyungmin.watchcoach.phone.ui.SetField
 import dev.kyungmin.watchcoach.phone.ui.WorkoutActions
+import dev.kyungmin.watchcoach.phone.ui.loadResultPresentation
 import dev.kyungmin.watchcoach.wear.WearCommandService
 import dev.kyungmin.watchcoach.wear.WearWorkoutService
 import org.junit.Assert.*
@@ -177,6 +178,15 @@ class TwoDeviceSimulationTest {
             devices.runCardio(returnToCardio = true)
         } catch (error: Throwable) {
             throw AssertionError(devices.log.takeLast(25).joinToString("\n"), error)
+        } finally {
+            devices.close()
+        }
+    }
+
+    @Test fun finishingAfterSwitchingKeepsCardioAndItsLateWatchMeasurement() {
+        val devices = TwoDevices(17, cardioMix = true)
+        try {
+            devices.finishAfterSwitchingFromCardio()
         } finally {
             devices.close()
         }
@@ -580,6 +590,53 @@ private class TwoDevices(private val seed: Int, private val watchMix: Boolean = 
         event.timestamp = android.os.SystemClock.elapsedRealtimeNanos()
         event.values[0] = value
         requireNotNull(watch).onSensorChanged(event)
+    }
+
+    fun finishAfterSwitchingFromCardio() {
+        NoWearable.offlineNodes = true
+        shadowOf(app).grantPermissions(android.Manifest.permission.ACTIVITY_RECOGNITION, android.Manifest.permission.BODY_SENSORS)
+        val manager = shadowOf(app.getSystemService(SensorManager::class.java))
+        val step = ShadowSensor.newInstance(Sensor.TYPE_STEP_DETECTOR).also(manager::addSensor)
+        val pulse = ShadowSensor.newInstance(Sensor.TYPE_HEART_RATE).also(manager::addSensor)
+        openPhone()
+        good = true
+        startWatch(Intent())
+        startWatchScreen()
+        val plan = WorkoutRoutine("sim", "혼합", "", "", mutableListOf(
+            ExerciseDefaults.newExercise(WorkoutData.catalog.single { it.id == CardioMachine.TREADMILL.exerciseId }),
+            RoutineExercise(WorkoutData.catalog.single { it.id == "leg_press" }, mutableListOf(PlannedSet(20.0, 8)), 30),
+        ))
+        call("startWorkout", plan, 0, 0, null)
+        actions.onSkipRest()
+        pass(60_000)
+        repeat(8) { feed(step, 1f) }
+        feed(pulse, 140f)
+        val measuredBeforeSwitch = liveCardio()
+        actions.onPageSettled(1)
+        pass(5_000)
+        val switched = requireNotNull(saved())
+        val frozen = switched.plannedSets[0]
+        val elapsed = requireNotNull(frozen.completedDurationMs)
+        assertTrue(elapsed >= 60_000)
+        assertEquals("leg_press", field(requireNotNull(watch), "exerciseId"))
+        assertEquals(1, call("savableSets"))
+        actions.onToggleSet(1, 0)
+        pass(300)
+        assertTrue(requireNotNull(saved()).plannedSets[1].completed)
+        finish()
+        pass(300)
+
+        val store = FinishedWorkoutStore(app)
+        fun record() = store.allEvidence().single().snapshot.plannedSets[0].cardioRecord!!
+        assertEquals(elapsed, record().elapsedMs)
+        val measured = deliverCardio(frozen.attemptId)
+        assertEquals(measuredBeforeSwitch.steps, measured.steps)
+        assertEquals(measuredBeforeSwitch.averageBpm, measured.averageBpm)
+        assertEquals(8, record().steps)
+        assertEquals(140, record().averageBpm)
+        assertEquals(elapsed, record().elapsedMs)
+        assertEquals(record(), CardioHistory(app).load().single())
+        assertEquals(record(), loadResultPresentation(app, switched.sessionId).cardioRows.single())
     }
 
     fun runCardio(returnToCardio: Boolean = false) {

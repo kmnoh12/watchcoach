@@ -142,12 +142,27 @@ object WorkoutSessionReducer {
         )
     }
 
-    /**
-     * Ends the cardio that is running or paused with the time done so far: its one stretch is the whole exercise, so
-     * saving a workout in the middle of it keeps it. The same snapshot when there is none. An open strength set stays open.
-     */
-    fun endRunningCardio(snapshot: WorkoutSnapshot, nowMs: Long): WorkoutSnapshot {
-        val set = nextPendingSet(snapshot)?.takeIf { it.cardioSettings != null } ?: return snapshot
+    /** Finishing with save keeps current cardio and suspended attempts with at least a minute of exercise. */
+    fun completeCardioForSave(snapshot: WorkoutSnapshot, nowMs: Long): WorkoutSnapshot {
+        val ended = endRunningCardio(snapshot, nowMs)
+        val sets = ended.plannedSets.map { set ->
+            val elapsed = set.completedDurationMs
+            if (set.completed || set.cardioSettings == null || set.workingStartedAtMs <= 0L ||
+                elapsed == null || elapsed < 60_000L) return@map set
+            // The clock offset includes the pauses and time spent on other exercises before resuming.
+            val activeAtSwitch = set.workingStartedAtMs - snapshot.startedAtMs - set.workingPausedAtStartMs + elapsed
+            set.copy(
+                completed = true,
+                durationSeconds = (elapsed / 1_000L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+                completedActiveMs = activeAtSwitch.coerceAtLeast(0L),
+            )
+        }
+        return if (sets == ended.plannedSets) ended else ended.copy(plannedSets = sets)
+    }
+
+    private fun endRunningCardio(snapshot: WorkoutSnapshot, nowMs: Long): WorkoutSnapshot {
+        val set = nextPendingSet(snapshot)?.takeIf { it.cardioSettings != null && it.completedDurationMs == null }
+            ?: return snapshot
         if ((SetClock.holdElapsedMs(snapshot, nowMs) ?: 0L) < 1_000L) return snapshot
         val event = SetCompletionEvent(snapshot.sessionId, set.exerciseId, set.setIndex, 0, 0, 0, setId = set.setId,
             attemptId = set.attemptId, completedAtMs = nowMs)

@@ -53,6 +53,26 @@ class CardioEndTest {
         assertEquals(10, WorkoutLogStore(app).load().single().minutes)
     }
 
+    @Test fun savedStopKeepsSwitchedAwayCardioAtItsFrozenTimeAndDiscardDropsIt() {
+        val running = workout(cardio(), strength(1, false))
+        val switchedAt = start + 1_210_125
+        val switched = SetClock.prepare(running.copy(exerciseIndex = 1), running, switchedAt, enabled = false)
+        check(SessionStore(app).saveActive(switched))
+
+        WorkoutTermination(app).stop(nowMs = switchedAt + 300_000).getOrThrow()
+
+        val sets = requireNotNull(saved()) { "the switched-away cardio was dropped" }.plannedSets
+        assertEquals(listOf(true, false), sets.map { it.completed })
+        assertEquals(1_200_125L, sets[0].cardioRecord!!.elapsedMs)
+        assertEquals(20, WorkoutLogStore(app).load().single().minutes)
+        assertEquals(setOf(attempt), WearSync.doneAttempts(command()!!))
+
+        check(SessionStore(app).saveActive(switched.copy(sessionId = "discarded")))
+        WorkoutTermination(app).stop(saveCompleted = false).getOrThrow()
+        assertEquals(1, FinishedWorkoutStore(app).allEvidence().size)
+        assertEquals("STOP", command()!![1])
+    }
+
     @Test fun cardioWaitingBehindARestAndADiscardedOneAreNotSaved() {
         val resting = workout(strength(0, true), cardio(1).copy(workingStartedAtMs = 0), cursor = 0)
             .copy(phase = WorkoutPhase.RESTING, restEndAtMs = System.currentTimeMillis() + 60_000)

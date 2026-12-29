@@ -1808,8 +1808,8 @@ class MainActivity : ComponentActivity() {
     }
 
     /** The finished store writes the record list and the exercise history; the result screen reads the new bests from it. */
-    private fun recordWorkoutLog(workout: ActiveWorkout) {
-        val snapshot = workoutSnapshot(workout)
+    @JvmOverloads
+    private fun recordWorkoutLog(workout: ActiveWorkout, snapshot: WorkoutSnapshot = workoutSnapshot(workout)) {
         FinishedWorkoutStore(this).finish(snapshot, workout.routine.name,
             WorkoutElapsed.finishMinutes(snapshot, workoutElapsedSeconds(workout) * 1000L), workout.usePounds)
         if (routines.any { it.id == workout.routine.id }) {
@@ -2670,15 +2670,15 @@ class MainActivity : ComponentActivity() {
                 if (!persistFinalWorkout(completedWorkout)) {
                     Log.w(EVENT_TAG, "finish: snapshot save failed twice; recording the screen state with the last edit")
                 }
-                endRunningCardio(completedWorkout)
+                val finishedSnapshot = snapshotForFinish(completedWorkout)
                 completedWorkout.analyses.putAll(SetAnalysisStore(this).loadForSession(completedWorkout.sessionId))
                 // Recording is idempotent per session, so a second attempt cannot duplicate logs.
-                val record = { runCatching { recordWorkoutLog(completedWorkout) } }
+                val record = { runCatching { recordWorkoutLog(completedWorkout, finishedSnapshot) } }
                 if (!record().recoverCatching { record().getOrThrow() }.onFailure {
                         Log.e(EVENT_TAG, "workout recording failed; active session retained", it)
                         Toast.makeText(this, getString(R.string.workout_result_save_failed), Toast.LENGTH_LONG).show()
                     }.isSuccess) return
-                val completePayload = WearSync.complete(workoutSnapshot(completedWorkout), mayGoOn = false)
+                val completePayload = WearSync.complete(finishedSnapshot, mayGoOn = false)
                 enqueuedComplete = runCatching { PhoneCommandOutbox(this).enqueue(completePayload) }.onFailure {
                     Log.w("WatchCoachEvent", "watch complete command could not be persisted; app kept running", it)
                     Toast.makeText(this, getString(R.string.workout_sync_failed_reopen), Toast.LENGTH_SHORT).show()
@@ -2748,15 +2748,16 @@ class MainActivity : ComponentActivity() {
         return updated
     }
 
-    /** Finishing in the middle of a cardio exercise completes it, in the store and on the result that follows. */
-    private fun endRunningCardio(workout: ActiveWorkout) {
-        val stored = sessionStore.loadActive().getOrNull()?.takeIf { it.sessionId == workout.sessionId } ?: return
+    private fun snapshotForFinish(workout: ActiveWorkout): WorkoutSnapshot {
+        val screen = workoutSnapshot(workout)
+        val stored = sessionStore.loadActive().getOrNull()?.takeIf { it.sessionId == workout.sessionId } ?: return screen
         val now = System.currentTimeMillis()
-        val last = SetClock.prepare(workoutSnapshot(workout), stored, now, enabled = false)
-        val ended = WorkoutSessionReducer.endRunningCardio(last, now)
-        if (ended === last) return
+        val last = SetClock.prepare(screen, stored, now, enabled = false)
+        val ended = WorkoutSessionReducer.completeCardioForSave(last, now)
+        if (ended === last) return screen
         if (!sessionStore.saveActive(ended)) Log.w(EVENT_TAG, "finish: ended cardio not saved to the session; recording it from the screen")
         applySnapshotToWorkout(workout, ended)
+        return ended
     }
 
     private fun showExerciseRecord(
@@ -3064,8 +3065,8 @@ class MainActivity : ComponentActivity() {
     private fun savableSets(): Int {
         val completed = activeWorkout?.routine?.exercises?.sumOf { it.sets.completedWorkSetCount() } ?: 0
         val stored = sessionStore.loadActive().getOrNull() ?: return completed
-        val cardioRunning = WorkoutSessionReducer.endRunningCardio(stored, System.currentTimeMillis()) !== stored
-        return completed + if (cardioRunning) 1 else 0
+        val ended = WorkoutSessionReducer.completeCardioForSave(stored, System.currentTimeMillis())
+        return completed + ended.plannedSets.count { it.completed } - stored.plannedSets.count { it.completed }
     }
 
     /** Ends the running workout from inside the app; [save] keeps the finished sets, otherwise everything is dropped. */

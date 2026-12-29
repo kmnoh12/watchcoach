@@ -41,7 +41,7 @@ internal class WorkoutTermination(private val context: Context) {
                     val last = finalSnapshot?.takeIf { it.sessionId == snapshot.sessionId }
                         ?.let { SetClock.prepare(it, snapshot, nowMs, enabled = false) } ?: snapshot
                     // Journalled with its time, so a later retry does not lengthen the cardio.
-                    val ended = WorkoutSessionReducer.endRunningCardio(last, nowMs)
+                    val ended = WorkoutSessionReducer.completeCardioForSave(last, nowMs)
                     if (ended !== snapshot) edit.putString("snapshot", WorkoutSnapshotCodec.encode(ended))
                 }
                 check(edit.commit())
