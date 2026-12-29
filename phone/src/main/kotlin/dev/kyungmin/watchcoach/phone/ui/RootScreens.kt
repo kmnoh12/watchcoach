@@ -464,15 +464,9 @@ fun HomeScreen(ui: HomeUi, running: RunningUi?, actions: HomeActions, watch: Boo
         ) { current ->
             // Before any routine has been trained these two sit large at the top instead.
             if (current == null && ui.longestRest != null) {
-                Row(Modifier.padding(start = startPad, end = endPad, top = 10.dp, bottom = 12.dp)) {
-                    // Each button is 10% smaller but keeps the centre of its original 52dp-high slot.
-                    Box(Modifier.weight(1f).height(52.dp), contentAlignment = Alignment.Center) {
-                        ActionButton(stringResource(R.string.home_free_workout), KColors.SurfaceRaised, KColors.White, outlined = false, modifier = Modifier.fillMaxWidth(0.9f).height(47.dp), onClick = actions.freeWorkout)
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Box(Modifier.weight(1f).height(52.dp), contentAlignment = Alignment.Center) {
-                        ActionButton(stringResource(R.string.home_new_routine), KColors.SurfaceRaised, KColors.White, outlined = false, modifier = Modifier.fillMaxWidth(0.9f).height(47.dp), onClick = actions.add, icon = KIcon.Plus)
-                    }
+                Box(Modifier.fillMaxWidth().padding(start = startPad, end = endPad, top = 10.dp, bottom = 12.dp), contentAlignment = Alignment.Center) {
+                    ActionButton(stringResource(R.string.home_free_workout), KColors.SurfaceRaised, KColors.White, outlined = false,
+                        modifier = Modifier.width(200.dp).height(47.dp), onClick = actions.freeWorkout)
                 }
             } else if (current != null) {
                 RunningBar(current, actions, startPad, endPad)
@@ -514,6 +508,7 @@ fun HomeScreen(ui: HomeUi, running: RunningUi?, actions: HomeActions, watch: Boo
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(stringResource(R.string.home_my_routines), color = KColors.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                            if (running == null && ui.longestRest != null) NewRoutineButton(actions.add)
                         }
                         Box(Modifier.fillMaxWidth().padding(start = PaneInner, end = PaneEdge).height(1.5.dp).background(KColors.Divider))
                         ui.rows.forEach { row ->
@@ -543,9 +538,10 @@ fun HomeScreen(ui: HomeUi, running: RunningUi?, actions: HomeActions, watch: Boo
                     WeekStrip(ui, weeks)
                     Spacer(Modifier.height(14.dp))
                     leadCard(16.dp, 16.dp)
-                    Spacer(Modifier.height(14.dp))
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.height(if (running == null && ui.longestRest != null) 6.dp else 14.dp))
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (running == null && ui.longestRest != null) 0.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.home_my_routines), color = KColors.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        if (running == null && ui.longestRest != null) NewRoutineButton(actions.add)
                     }
                     Box(Modifier.fillMaxWidth().height(1.5.dp).background(KColors.Divider))
                     ui.rows.forEach { row ->
@@ -557,6 +553,16 @@ fun HomeScreen(ui: HomeUi, running: RunningUi?, actions: HomeActions, watch: Boo
                 bottomBar(16.dp, 16.dp)
             }
         }
+    }
+}
+
+/** Adds a routine right where the routines are listed. */
+@Composable
+private fun NewRoutineButton(onClick: () -> Unit) {
+    Row(Modifier.heightIn(min = 44.dp).pressable(onClick).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        KIcon(KIcon.Plus, KColors.Accent, size = 16.dp)
+        Spacer(Modifier.width(4.dp))
+        Text(stringResource(R.string.home_new_routine), color = KColors.Accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
     }
 }
 

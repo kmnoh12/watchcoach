@@ -654,13 +654,13 @@ fun StatsScreen(ui: StatsUi) {
                     StatsPanel(stringResource(R.string.stats_fatigue), { FatigueHeading(it) }) { StatsFatigue(ui) }
                 },
                 {
+                    StatsHeading(stringResource(R.string.stats_new_records))
+                    StatsRecords(records, ui.names, today)
+                },
+                {
                     StatsHeading(stringResource(R.string.stats_body_volume), radarDays, { radarDays = it })
                     StatsRadarChart(current, previous, radarDays != 0)
                     StatsLegend(if (radarDays == 0) stringResource(R.string.stats_all_period) else stringResource(R.string.stats_current_period), if (radarDays == 0) null else stringResource(R.string.stats_previous_period))
-                },
-                {
-                    StatsHeading(stringResource(R.string.stats_new_records))
-                    StatsRecords(records, ui.names, today)
                 },
                 {
                     StatsHeading(stringResource(R.string.stats_cumulative), cumulativeDays, { cumulativeDays = it })
