@@ -40,6 +40,8 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
     /** The times go with the steps counted up to now, or a restart would spread those steps over a shorter time. */
     fun saved(): String? = session?.pause(SystemClock.elapsedRealtime())?.encode()
     fun live() = session?.record(SystemClock.elapsedRealtime())
+    fun livePace(settings: CardioSettings, attemptId: String): Int? =
+        session?.takeIf { it.id == attemptId && it.settings == settings }?.paceValue
 
     fun update(settings: CardioSettings) {
         val current = session?.takeIf { it.settings.machine == settings.machine } ?: return
@@ -141,7 +143,10 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
         val now = SystemClock.elapsedRealtime()
         if (live.sample(at, values[0], values[1], values[2])) {
             session = current.accruePace(now).copy(paceValue = live.value, paceCadence = live.cadence)
-            if (current.paceValue != live.value) sendPace(now)
+            if (current.paceValue != live.value) {
+                sendPace(now)
+                owner.refreshTreadmillDisplay()
+            }
         }
         // An unchanged reading recovers from a lost live message or a late heartbeat without a new timer.
         if (paceSentAt < 0 || now - paceSentAt >= PACE_REFRESH_MS) sendPace(now)
@@ -239,6 +244,7 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
             checkpointAt = at
             trace?.flush()
             owner.checkpointCardio()
+            owner.refreshTreadmillDisplay()
         }
     }
 

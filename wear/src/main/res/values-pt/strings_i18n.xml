@@ -8,6 +8,9 @@
     <string name="cardio_grade">Inclinação</string>
     <string name="cardio_intensity">Nível</string>
     <string name="cardio_level">Nível</string>
+    <string name="cardio_mile_unit">mi</string>
+    <string name="cardio_mph_unit">mph</string>
+    <string name="cardio_mph_value">%1$s mph</string>
     <string name="cardio_speed">Velocidade</string>
     <string name="cardio_steps">%1$s passos</string>
     <string name="cardio_watts">Potência</string>

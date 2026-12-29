@@ -2,6 +2,14 @@ package dev.kyungmin.watchcoach.core
 
 import kotlin.math.roundToInt
 
+private const val KM_PER_MILE = 1.609344
+private val speedRange = 3..200
+private val mphTenthsRange = (speedRange.first / KM_PER_MILE).roundToInt()..
+    (speedRange.last / KM_PER_MILE).roundToInt()
+
+/** Display conversion for both distance in km and speed in km/h (including speeds scaled by ten). */
+fun Double.cardioDisplayMeasure(miles: Boolean): Double = if (miles) this / KM_PER_MILE else this
+
 enum class CardioMachine(val kind: ExerciseKind) {
     TREADMILL(ExerciseKind.TREADMILL),
     INCLINE(ExerciseKind.INCLINE_TREADMILL),
@@ -11,6 +19,7 @@ enum class CardioMachine(val kind: ExerciseKind) {
     STAIRWELL(ExerciseKind.STAIRWELL);
 
     val exerciseId = "cardio_" + name.lowercase()
+    val treadmill get() = this == TREADMILL || this == INCLINE
 
     companion object {
         fun fromId(id: String) = entries.firstOrNull { it.exerciseId == id }
@@ -25,7 +34,7 @@ data class CardioSettings(
     val watts: Int = 0,
 ) {
     init {
-        require(speedTenths in 3..200 && gradeHalves in 0..100)
+        require(speedTenths in speedRange && gradeHalves in 0..100)
         require(machine != CardioMachine.INCLINE || gradeHalves % 2 == 0)
         require(level in 1..20 && watts in 0..999)
     }
@@ -34,17 +43,37 @@ data class CardioSettings(
     val livePace get() = treadmill || machine == CardioMachine.STAIRS
     val paceValue get() = if (treadmill) speedTenths else level
     val adjustable get() = machine != CardioMachine.STAIRWELL
-    val treadmill get() = machine == CardioMachine.TREADMILL || machine == CardioMachine.INCLINE
-    val primary get() = if (treadmill) (speedTenths / 10.0).toString() else level.toString()
+    val treadmill get() = machine.treadmill
+    val primary get() = primaryIn(false)
+
+    private val mphTenths get() = speedTenths.toDouble().cardioDisplayMeasure(true).roundToInt()
+
+    fun primaryIn(miles: Boolean, pace: Int = paceValue): String {
+        if (!treadmill) return pace.toString()
+        if (!miles) return (pace / 10.0).toString()
+        // The estimator moves in 0.5 km/h increments. Show its readings on a similar 0.3 mph grid,
+        // while the user's own calibration keeps its exact tenth of a mile per hour.
+        val tenths = if (pace == speedTenths) mphTenths
+            else (pace.toDouble().cardioDisplayMeasure(true) / 3).roundToInt() * 3
+        return (tenths / 10.0).toString()
+    }
+
+    private fun withMphTenths(tenths: Int): CardioSettings {
+        val displayed = tenths.coerceIn(mphTenthsRange)
+        if (displayed == mphTenths) return this
+        return copy(speedTenths = (displayed * KM_PER_MILE).roundToInt().coerceIn(speedRange))
+    }
+
     val secondary get() = when {
         treadmill -> if (gradeHalves % 2 == 0) (gradeHalves / 2).toString() else (gradeHalves / 2.0).toString()
         machine == CardioMachine.BIKE -> watts.toString()
         else -> null
     }
 
-    fun adjust(second: Boolean, delta: Int): CardioSettings = when {
+    fun adjust(second: Boolean, delta: Int, miles: Boolean = false): CardioSettings = when {
         !adjustable -> this
-        !second && treadmill -> copy(speedTenths = (speedTenths + delta).coerceIn(3, 200))
+        !second && treadmill && miles -> withMphTenths(mphTenths + delta)
+        !second && treadmill -> copy(speedTenths = (speedTenths + delta).coerceIn(speedRange))
         !second -> copy(level = (level + delta).coerceIn(1, 20))
         treadmill -> {
             val step = if (machine == CardioMachine.INCLINE) 2 else 1
@@ -57,11 +86,12 @@ data class CardioSettings(
     fun takesDecimals(second: Boolean) = machine == CardioMachine.TREADMILL || machine == CardioMachine.INCLINE && !second
 
     /** The value typed on the keypad, held to what the machine can do; nothing usable leaves the setting alone. */
-    fun typed(second: Boolean, text: String): CardioSettings {
+    fun typed(second: Boolean, text: String, miles: Boolean = false): CardioSettings {
         val number = text.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() } ?: return this
         return when {
             !adjustable -> this
-            !second && treadmill -> copy(speedTenths = (number * 10).roundToInt().coerceIn(3, 200))
+            !second && treadmill && miles -> withMphTenths((number * 10).roundToInt())
+            !second && treadmill -> copy(speedTenths = (number * 10).roundToInt().coerceIn(speedRange))
             !second -> copy(level = number.roundToInt().coerceIn(1, 20))
             machine == CardioMachine.INCLINE -> copy(gradeHalves = (number.roundToInt() * 2).coerceIn(0, 100))
             treadmill -> copy(gradeHalves = (number * 2).roundToInt().coerceIn(0, 100))

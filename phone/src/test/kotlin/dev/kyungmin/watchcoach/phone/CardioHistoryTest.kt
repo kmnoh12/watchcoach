@@ -14,6 +14,51 @@ import java.util.UUID
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class CardioHistoryTest {
+    @Test
+    @Config(qualifiers = "en-rUS")
+    fun milesAreUsedForCardioOnlyCommandsAndTheMixedWorkoutResult() {
+        val context = RuntimeEnvironment.getApplication()
+        val units = WorkoutUnitStore(context)
+        assertTrue(units.defaultUnitIsPounds())
+        val treadmill = CardioSettings(CardioMachine.TREADMILL)
+        val row = CardioRecord(UUID.randomUUID().toString(), 1_700_000_000_000, 600_000, treadmill, null, 50, null)
+        val snapshot = row.asSnapshot()
+        units.save(snapshot.sessionId, emptySet())
+        fun command(id: String) = WearSync.parse(PhoneCommandOutbox(context).enqueue(
+            WearSync.richCommand("START", snapshot.sessionId, id, id, 0, 0, null, 0)))
+        assertEquals(WeightUnit.LB, WearSync.weightUnits(command(treadmill.machine.exerciseId)).first)
+        assertTrue(WearSync.treadmillMiles(command(treadmill.machine.exerciseId)))
+        assertEquals(WeightUnit.LB, WearSync.weightUnits(command(CardioMachine.INCLINE.exerciseId)).first)
+        assertEquals(WeightUnit.KG, WearSync.weightUnits(command("lat_pull_down")).first)
+        val strength = PlannedSetSnapshot(1, "lat_pull_down", 0, 10, 50.0, true, performedReps = 10)
+        val mixed = snapshot.copy(plannedSets = snapshot.plannedSets + strength)
+        val store = FinishedWorkoutStore(context)
+        store.finish(mixed, "Mixed", 12)
+        val result = loadResultPresentation(context, snapshot.sessionId)
+        assertEquals(1, result.setCount)
+        assertTrue(result.exercises.first { it.cardio != null }.best.contains("0.41 mi"))
+        val text = ResultTextExport.format(context, store.evidenceForSessions(setOf(snapshot.sessionId)).single(), false)
+        assertTrue(text.contains("2.5 mph") && text.contains("0.41 mi") && text.contains("50 kg"))
+        val active = snapshot.plannedSets.single().copy(completed = false, cardioRecord = null)
+        assertTrue(WorkoutControlState(snapshot, active, null, emptySet(), null).notification(context)!!.title.contains("2.5 mph"))
+        units.saveDefaultUnitIsPounds(false)
+        assertEquals(WeightUnit.KG, WearSync.weightUnits(command(treadmill.machine.exerciseId)).first)
+        assertFalse(WearSync.treadmillMiles(command(treadmill.machine.exerciseId)))
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS")
+    fun twoTreadmillsRoundTheDistanceOnlyAfterSummingBothRecords() {
+        val context = RuntimeEnvironment.getApplication()
+        val rows = listOf(CardioMachine.TREADMILL, CardioMachine.INCLINE).map {
+            CardioRecord(UUID.randomUUID().toString(), 1, 360_000, CardioSettings(it, speedTenths = 6), null, 0, null)
+        }
+        assertEquals(listOf("0.04", "0.04"), rows.map { listOf(it).cardioStats(context).first().value })
+        assertEquals(listOf("0.07" to "mi", "0.4" to "mph"), rows.cardioStats(context).map { it.value to it.unit })
+        WorkoutUnitStore(context).saveDefaultUnitIsPounds(false)
+        assertEquals(listOf("0.12" to "km", "0.6" to "km/h"), rows.cardioStats(context).map { it.value to it.unit })
+    }
+
     @Test fun oldPulseAndDeletionReceiptsSurviveMigration() {
         val context = RuntimeEnvironment.getApplication()
         val row = CardioRecord(UUID.randomUUID().toString(), 1700000000000, 42000,

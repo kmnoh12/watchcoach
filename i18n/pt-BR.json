@@ -29,8 +29,8 @@
    "srcHash": "74079a26"
   },
   "store_privacy_text": {
-   "text": "O WatchCoach registra e analisa treinos sem conta. Os registros de treino não são enviados a um servidor do desenvolvedor.\n\nTreinos e perfil\nO celular salva rotinas, datas e horários, pesos, repetições, descansos, análises, configurações e identificadores do aparelho e do treino. Os dados opcionais incluem altura, peso e data da medição, idade, gênero, gordura corporal, massa muscular esquelética, metas, experiência, limitações, equipamentos e posição do relógio. Eles ajudam a configurar treinos e estimar calorias. No cardio, o app salva o tempo, a velocidade, inclinação ou intensidade que você informa, as calorias estimadas e a frequência cardíaca média, os passos e os andares medidos pelo relógio. Os passos são contados se você permitir o acesso à atividade física. Os andares em escadas reais são calculados com o barômetro do relógio.\n\nConexão com o relógio\nDispositivos pareados trocam planos, configurações, progresso e resultados pela camada de dados do Wear OS nos Google Play Services. Durante o treino, o relógio mede movimentos e, com permissão, a frequência cardíaca. O celular guarda dados brutos dos sensores e registros cardíacos para contar repetições e analisar treinos. Dados pendentes de envio podem ficar no relógio. Sem conexão Bluetooth, os dados podem passar por servidores do Google via Wi-Fi ou rede móvel. Esse envio é criptografado de ponta a ponta.\n\nCâmera e diagnóstico\nAo contar repetições com a câmera, o MediaPipe analisa a postura no aparelho. Esse recurso não salva vídeos nem os envia ao Google. O MediaPipe envia ao Google métricas de uso e desempenho, como nome e versão do app, modelo do aparelho, idioma, país, código de país da operadora e tempo de processamento. O Google usa esses dados para medir desempenho, corrigir erros e melhorar o MediaPipe. O app registra erros e encerramentos no aparelho.\n\nBackup e compartilhamento\nConforme as configurações do Android, o histórico e as preferências podem ser salvos automaticamente ou transferidos entre aparelhos. Dados brutos de frequência cardíaca, arquivos de sensores e de perfil do celular ficam fora do backup automático na nuvem, mas podem ser transferidos diretamente. O backup automático inclui a frequência cardíaca média do cardio, as calorias estimadas e o peso e a data da medição usados no cálculo. O backup manual em ZIP contém treinos, frequência cardíaca, perfil e configurações. Você escolhe onde salvar, inclusive na nuvem. O arquivo de backup exportado não é criptografado. Quem tiver o arquivo pode ler o conteúdo. Ao salvar ou compartilhar imagens de resultados ou fotos, ou copiar texto, podem restar cópias na galeria, no app escolhido ou na área de transferência.\n\nRetenção e exclusão\nOs registros locais ficam até você excluí-los ou limpar os dados do app. Ao excluir um treino, você pode apagar também os dados brutos dos sensores. Arquivos protegidos podem permanecer. Limpe os dados de cada aparelho e apague cópias externas e backups separadamente. O Google trata e retém as métricas conforme sua política de privacidade.",
-   "srcHash": "01e766bc"
+   "text": "O WatchCoach registra e analisa treinos sem conta. Os registros de treino não são enviados a um servidor do desenvolvedor.\n\nTreinos e perfil\nO celular salva rotinas, datas e horários, pesos, repetições, descansos, análises, configurações e identificadores do aparelho e do treino. Os dados opcionais incluem altura, peso e data da medição, idade, gênero, gordura corporal, massa muscular esquelética, metas, experiência, limitações, equipamentos e posição do relógio. Eles ajudam a configurar treinos e estimar calorias. No cardio, o app salva a duração, a velocidade inicial, a inclinação ou a intensidade informadas, a distância, a velocidade e o nível médios e as calorias calculadas, além da frequência cardíaca média, dos passos e dos andares subidos e descidos medidos pelo relógio. O relógio estima a velocidade da esteira e o nível do simulador de escada pelo movimento do punho. Os passos são contados se você permitir o acesso à atividade física. Os andares em escadas reais são calculados com o barômetro do relógio.\n\nConexão com o relógio\nDispositivos pareados trocam planos, configurações, progresso e resultados pela camada de dados do Wear OS nos Google Play Services. Durante o treino, o relógio mede movimentos e, com permissão, a frequência cardíaca. O celular guarda dados brutos dos sensores e registros cardíacos para contar repetições e analisar treinos. Dados pendentes de envio podem ficar no relógio. Sem conexão Bluetooth, os dados podem passar por servidores do Google via Wi-Fi ou rede móvel. Esse envio é criptografado de ponta a ponta.\n\nCâmera e diagnóstico\nAo contar repetições com a câmera, o MediaPipe analisa a postura no aparelho. Esse recurso não salva vídeos nem os envia ao Google. O MediaPipe envia ao Google métricas de uso e desempenho, como nome e versão do app, modelo do aparelho, idioma, país, código de país da operadora e tempo de processamento. O Google usa esses dados para medir desempenho, corrigir erros e melhorar o MediaPipe. O app registra erros e encerramentos no aparelho.\n\nBackup e compartilhamento\nConforme as configurações do Android, o histórico e as preferências podem ser salvos automaticamente ou transferidos entre aparelhos. Dados brutos de frequência cardíaca, arquivos de sensores e de perfil do celular ficam fora do backup automático na nuvem, mas podem ser transferidos diretamente. O backup automático inclui a frequência cardíaca média do cardio, as calorias estimadas e o peso e a data da medição usados no cálculo. O backup manual em ZIP contém treinos, frequência cardíaca, perfil e configurações. Você escolhe onde salvar, inclusive na nuvem. O arquivo de backup exportado não é criptografado. Quem tiver o arquivo pode ler o conteúdo. Ao salvar ou compartilhar imagens de resultados ou fotos, ou copiar texto, podem restar cópias na galeria, no app escolhido ou na área de transferência.\n\nRetenção e exclusão\nOs registros locais ficam até você excluí-los ou limpar os dados do app. Ao excluir um treino, você pode apagar também os dados brutos dos sensores. Arquivos protegidos podem permanecer. Limpe os dados de cada aparelho e apague cópias externas e backups separadamente. O Google trata e retém as métricas conforme sua política de privacidade.",
+   "srcHash": "5c9c6c3a"
   },
   "app_name": {
    "text": "WatchCoach",
@@ -4007,6 +4007,50 @@
    "text": "Para 19–59 anos com peso dos últimos 90 dias, pelo gasto médio. Não é medição sua.",
    "srcHash": "c069e322"
   },
+  "profile_height_ft": {
+   "text": "Altura (ft)",
+   "srcHash": "1ea731f9"
+  },
+  "profile_height_in": {
+   "text": "Polegadas (in)",
+   "srcHash": "0f7a2f8a"
+  },
+  "profile_weight_lb": {
+   "text": "Peso (lb)",
+   "srcHash": "f57a474a"
+  },
+  "profile_muscle_lb": {
+   "text": "Massa muscular esquelética (lb, opc.)",
+   "srcHash": "cfdb3087"
+  },
+  "profile_height_ft_range": {
+   "text": "Informe uma altura entre 1′8″ e 8′6″.",
+   "srcHash": "ae9852c8"
+  },
+  "profile_height_in_range": {
+   "text": "Informe um número inteiro de polegadas de 0 a 11.",
+   "srcHash": "5a1daa99"
+  },
+  "profile_weight_lb_range": {
+   "text": "Informe um peso entre 22,1 e 1102,3 lb.",
+   "srcHash": "388968bf"
+  },
+  "profile_muscle_lb_range": {
+   "text": "Informe uma massa muscular maior que 0 e de até 661,3 lb.",
+   "srcHash": "ccfa29f2"
+  },
+  "profile_muscle_lb_above_weight": {
+   "text": "A massa muscular não pode ultrapassar o peso corporal.",
+   "srcHash": "a9fb4ace"
+  },
+  "profile_weight_decrease": {
+   "text": "Diminuir o peso",
+   "srcHash": "328bc104"
+  },
+  "profile_weight_increase": {
+   "text": "Aumentar o peso",
+   "srcHash": "37eab21f"
+  },
   "profile_height": {
    "text": "Altura (cm)",
    "srcHash": "1eaafbe0"
@@ -4949,6 +4993,34 @@
    "text": "Idade",
    "srcHash": "9584bdb8"
   },
+  "cardio_mph_value": {
+   "text": "%1$s mph",
+   "srcHash": "fc92026c"
+  },
+  "cardio_mph_unit": {
+   "text": "mph",
+   "srcHash": "efcc8599"
+  },
+  "cardio_mile_unit": {
+   "text": "mi",
+   "srcHash": "eee1c1ad"
+  },
+  "cardio_live_level": {
+   "text": "Nível %1$s",
+   "srcHash": "e8f83a38"
+  },
+  "cardio_avg_speed": {
+   "text": "Velocidade média",
+   "srcHash": "9b1a1adc"
+  },
+  "cardio_distance": {
+   "text": "Distância",
+   "srcHash": "51e49276"
+  },
+  "cardio_avg_level": {
+   "text": "Nível médio",
+   "srcHash": "aa398178"
+  },
   "cardio_speed_value": {
    "text": "%1$s km/h",
    "srcHash": "c3833786"
@@ -4971,15 +5043,15 @@
   },
   "cardio_level": {
    "text": "Nível",
-   "srcHash": "82a11e60"
+   "srcHash": "29ee1bb7"
   },
   "cardio_intensity": {
    "text": "Nível",
    "srcHash": "7866fc07"
   },
   "cardio_watts": {
-   "text": "W méd.",
-   "srcHash": "4523da0f"
+   "text": "Potência",
+   "srcHash": "13c53880"
   },
   "cardio_start": {
    "text": "Iniciar",

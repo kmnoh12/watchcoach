@@ -1,6 +1,7 @@
 package dev.kyungmin.watchcoach.phone
 
 import android.content.Context
+import dev.kyungmin.watchcoach.core.CardioMachine
 import dev.kyungmin.watchcoach.core.WatchPlan
 import dev.kyungmin.watchcoach.core.WearSync
 
@@ -16,7 +17,9 @@ internal class WatchPlanSender(private val context: Context) {
         val snapshot = store.loadActive().getOrNull() ?: return null
         val policy = OneArmSetting.policy(context)
         val autoFinish = ManualAutoFinishSetting.isEnabled(context)
-        val pounds = WorkoutUnitStore(context).poundExercises(snapshot.sessionId)
+        val exactUnits = WorkoutUnitStore(context).watchPoundExercises(snapshot.sessionId)
+        val pounds = if (snapshot.plannedSets.any { it.exerciseId in exactUnits && CardioMachine.fromId(it.exerciseId)?.treadmill == true })
+            exactUnits + WatchPlan.TREADMILL_MILES else exactUnits
         val from = listOf(snapshot.sessionId, rev, policy, autoFinish, pounds)
         if (from != builtFrom) {
             val wearing = WorkoutWearingStore(context)

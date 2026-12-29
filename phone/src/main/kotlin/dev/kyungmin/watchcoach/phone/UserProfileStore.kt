@@ -22,6 +22,9 @@ internal data class WorkoutProfile(
     val calorieBasis: String = "",
     val gender: String = "",
     val skeletalMuscleKg: Double? = null,
+    val heightEnteredInFeet: Boolean? = null,
+    val weightEnteredInPounds: Boolean? = null,
+    val muscleEnteredInPounds: Boolean? = null,
 ) {
     init {
         require(ageYears == null || ageYears in 1..120)
@@ -43,12 +46,19 @@ internal data class WorkoutProfile(
         .put("age_years", ageYears ?: JSONObject.NULL).put("calorie_basis", calorieBasis)
         .put("gender", gender).put("skeletal_muscle_kg", skeletalMuscleKg ?: JSONObject.NULL)
         .put("goal", goal).put("experience", experience).put("constraints", constraints).put("equipment", equipment)
+        .apply {
+            heightEnteredInFeet?.let { put("height_entered_in_feet", it) }
+            weightEnteredInPounds?.let { put("weight_entered_in_pounds", it) }
+            muscleEnteredInPounds?.let { put("muscle_entered_in_pounds", it) }
+        }
     companion object {
         fun fromJson(json: JSONObject) = WorkoutProfile(json.getString("id"), json.getLong("revision"),
             json.optionalDouble("height_cm"), json.optionalDouble("weight_kg"), json.optString("weight_measured_on"),
             json.optionalDouble("body_fat_percent"), json.optString("goal"), json.optString("experience"),
             json.optString("constraints"), json.optString("equipment"), if (json.isNull("age_years")) null else json.getInt("age_years"), json.optString("calorie_basis"),
-            json.optString("gender"), json.optionalDouble("skeletal_muscle_kg"))
+            json.optString("gender"), json.optionalDouble("skeletal_muscle_kg"),
+            json.optionalBoolean("height_entered_in_feet"), json.optionalBoolean("weight_entered_in_pounds"),
+            json.optionalBoolean("muscle_entered_in_pounds"))
     }
 }
 
@@ -170,3 +180,4 @@ internal class UserProfileStore(private val context: Context) {
 }
 
 private fun JSONObject.optionalDouble(key: String): Double? = if (isNull(key)) null else getDouble(key)
+private fun JSONObject.optionalBoolean(key: String): Boolean? = if (isNull(key)) null else optBoolean(key)

@@ -336,7 +336,7 @@ class WearCommandService : WearableListenerService() {
                     if (WearSync.mayGoOn(fields)) putExtra("mayGoOn", true)
                     WearSync.doneAttempts(fields)?.let { putExtra("doneAttempts", it.toTypedArray()) }
                     val (targetUnit, previousUnit) = WearSync.weightUnits(fields)
-                    putExtra("weightUnit", targetUnit.label)
+                    putExtra("weightUnit", if (machine?.treadmill == true && !WearSync.treadmillMiles(fields)) "kg" else targetUnit.label)
                     putExtra("previousWeightUnit", previousUnit.label)
                     if (fields.getOrNull(22)?.toLongOrNull() != null) putExtra("restRev", fields[22].toLong())
                     putExtra("watchRestSeq", fields.getOrNull(23)?.toLongOrNull() ?: 0L)

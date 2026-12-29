@@ -1,6 +1,7 @@
 package dev.kyungmin.watchcoach.phone
 
 import android.content.Context
+import dev.kyungmin.watchcoach.core.CardioMachine
 
 /**
  * Which exercises of the running workout show weights in pounds. Storage stays in kilograms; this is only the
@@ -20,6 +21,13 @@ internal class WorkoutUnitStore(context: Context) {
 
     fun defaultPoundExercises(): Set<String> =
         if (defaultUnitIsPounds()) WorkoutData.catalog.mapTo(HashSet()) { it.id } else emptySet()
+
+    /** Treadmill units come from the app setting, even when no lifting exercise uses pounds. */
+    fun watchPoundExercises(sessionId: String): Set<String> {
+        val pounds = poundExercises(sessionId)
+        val treadmills = setOf(CardioMachine.TREADMILL.exerciseId, CardioMachine.INCLINE.exerciseId)
+        return if (defaultUnitIsPounds()) pounds + treadmills else pounds - treadmills
+    }
 
     fun save(sessionId: String, poundExercises: Set<String>) {
         prefs.edit().putString(KEY_SESSION, sessionId).putStringSet(KEY_POUNDS, HashSet(poundExercises)).apply()

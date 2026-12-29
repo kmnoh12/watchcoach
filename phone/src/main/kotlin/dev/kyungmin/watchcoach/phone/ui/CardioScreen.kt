@@ -13,8 +13,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kyungmin.watchcoach.core.CardioSettings
 import dev.kyungmin.watchcoach.phone.R
+import dev.kyungmin.watchcoach.phone.cardioSpeedText
+import dev.kyungmin.watchcoach.phone.cardioSpeedUnit
+import dev.kyungmin.watchcoach.phone.cardioUsesMiles
 import dev.kyungmin.watchcoach.phone.cardioTime
 import dev.kyungmin.watchcoach.phone.primaryLabel
+import dev.kyungmin.watchcoach.phone.primaryText
 
 @Composable
 internal fun CardioControls(
@@ -29,6 +33,7 @@ internal fun CardioControls(
     onDone: () -> Unit,
     editing: SetField? = null,
     onType: (SetField) -> Unit = {},
+    miles: Boolean = LocalContext.current.cardioUsesMiles(),
 ) {
     val context = LocalContext.current
     val canEdit = !set.completed
@@ -36,10 +41,14 @@ internal fun CardioControls(
         val primary = values.primaryLabel()
         // Later speeds are worked out from the one set here, so it has to be the machine's own.
         val setsStart = values.treadmill && !set.completed && (preview || resting || !current)
-        if (values.adjustable) CardioField(stringResource(primary), if (values.treadmill) stringResource(R.string.cardio_speed_value, values.primary) else values.primary,
-            canEdit && values != values.adjust(false, -1),
-            if (setsStart) stringResource(R.string.cardio_start_speed) to stringResource(R.string.cardio_match_machine) else null,
-            editing == SetField.CARDIO_MAIN, if (canEdit) ({ onType(SetField.CARDIO_MAIN) }) else null) { if (canEdit) onAdjust(values.adjust(false, it)) }
+        if (values.adjustable) {
+            val number = values.primaryText(context, miles)
+            CardioField(stringResource(primary), if (values.treadmill) context.cardioSpeedText(number, miles) else number,
+                canEdit && values != values.adjust(false, -1, miles),
+                if (setsStart) stringResource(R.string.cardio_start_speed) to stringResource(R.string.cardio_match_machine) else null,
+                editing == SetField.CARDIO_MAIN, if (canEdit) ({ onType(SetField.CARDIO_MAIN) }) else null,
+                repeat = miles && values.treadmill && canEdit) { if (canEdit) onAdjust(values.adjust(false, it, miles)) }
+        }
         values.secondary?.let {
             CardioField(stringResource(if (values.treadmill) R.string.cardio_grade else R.string.cardio_watts),
                 if (values.treadmill) stringResource(R.string.cardio_grade_value, it) else "$it W",
@@ -72,14 +81,14 @@ internal fun CardioControls(
 
 /** Words and rules for typing one of the machine's values. */
 @Composable
-internal fun CardioSettings.keypad(field: SetField): CardioKeypad {
+internal fun CardioSettings.keypad(field: SetField, miles: Boolean): CardioKeypad {
     val second = field == SetField.CARDIO_SECOND
     val secondLabel = if (secondary == null) null else stringResource(if (treadmill) R.string.cardio_grade else R.string.cardio_watts)
     return CardioKeypad(
         label = if (second) secondLabel.orEmpty() else stringResource(primaryLabel()),
         unit = when {
             treadmill && second -> "%"
-            treadmill -> "km/h"
+            treadmill -> LocalContext.current.cardioSpeedUnit(miles)
             second && secondary != null -> "W"
             else -> null
         },
@@ -97,7 +106,7 @@ internal fun CardioClock(elapsedMs: () -> Long, modifier: Modifier = Modifier) {
 
 @Composable
 private fun CardioField(label: String, value: String, canRemove: Boolean, emphasis: Pair<String, String>?,
-                        editing: Boolean, onType: (() -> Unit)?, change: (Int) -> Unit) {
+                        editing: Boolean, onType: (() -> Unit)?, repeat: Boolean = false, change: (Int) -> Unit) {
     val korean = dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(LocalContext.current)
     Row(Modifier.fillMaxWidth().heightIn(min = 68.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 8.dp)) {
@@ -106,7 +115,7 @@ private fun CardioField(label: String, value: String, canRemove: Boolean, emphas
             emphasis?.let { FitText(it.second, KColors.Accent, 12.sp, maxLines = 2, lineHeight = 16.sp) }
         }
         NumberStepper(value, "$label −", "$label +",
-            Modifier.weight(1.4f), canRemove, { change(-1) }, { change(1) }, onType, editing)
+            Modifier.weight(1.4f), canRemove, { change(-1) }, { change(1) }, onType, editing, repeat)
     }
     Box(Modifier.fillMaxWidth().height(1.dp).background(KColors.Hairline))
 }

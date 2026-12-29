@@ -1293,7 +1293,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             activeSampleCalls = patterns.activeSampleCalls,
         ),
     ).apply {
-        cardioSettings?.let { put("cardioSettings", it.encode()) }
+        cardioSettings?.let {
+            put("cardioSettings", it.encode())
+            if (it.treadmill && weightUnit == WeightUnit.LB) put("cardioMiles", true)
+        }
         cardio.saved()?.let { put("cardioSamples", it) }
     }
 
@@ -1332,6 +1335,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             setClock.restore(decoded)
             val state = JSONObject(encoded)
             cardioSettings = state.optString("cardioSettings").takeIf { it.isNotEmpty() }?.let(dev.kyungmin.watchcoach.core.CardioSettings::decode)
+            if (cardioSettings?.treadmill == true && !state.optBoolean("cardioMiles")) weightUnit = WeightUnit.KG
             state.optString("cardioSamples").takeIf { it.isNotEmpty() }?.let(cardio::restore)
             repAdjustment = decoded.repAdjustment; lastSetReps = decoded.lastSetReps
             doneReps = decoded.doneReps; doneWeightKnown = decoded.doneWeightKnown; doneWeightKg = decoded.doneWeightKg
@@ -2670,6 +2674,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     internal fun sendPace(pace: dev.kyungmin.watchcoach.core.LiveCardioPace) =
         sendToPhone(dev.kyungmin.watchcoach.core.LiveCardioPace.PATH, pace.encode())
 
+    internal fun refreshTreadmillDisplay() {
+        if (weightUnit == WeightUnit.LB && cardioSettings?.treadmill == true) broadcastState(force = true)
+    }
+
     private fun outboundPriority(path: String, coalescible: Boolean, repAnnouncement: Boolean = false): Int =
         outbound.outboundPriority(path, coalescible, repAnnouncement)
 
@@ -2933,7 +2941,12 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 workoutControls = workoutControls,
                 manualOutbox = manualOutbox,
             ).apply {
-                cardioSettings?.let { putExtra("cardioSettings", it.encode()) }
+                cardioSettings?.let { settings ->
+                    putExtra("cardioSettings", settings.encode())
+                    if (weightUnit == WeightUnit.LB && settings.treadmill) {
+                        cardio.livePace(settings, attemptId)?.let { putExtra("cardioPaceTenths", it) }
+                    }
+                }
                 cardio.live()?.let { putExtra("cardioRecord", it.encode()) }
             }
         // The visible activity already advances the rest clock from the absolute deadline.

@@ -3,13 +3,14 @@ package dev.kyungmin.watchcoach.phone
 import android.content.Context
 import android.util.Log
 import dev.kyungmin.watchcoach.core.CardioMachine
-import dev.kyungmin.watchcoach.core.WorkoutSnapshot
-import dev.kyungmin.watchcoach.core.calories
 import dev.kyungmin.watchcoach.core.CardioRecord
 import dev.kyungmin.watchcoach.core.CardioSettings
+import dev.kyungmin.watchcoach.core.WorkoutSnapshot
+import dev.kyungmin.watchcoach.core.calories
+import dev.kyungmin.watchcoach.core.cardioDisplayMeasure
+import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZoneId
-import java.text.NumberFormat
 
 internal val CardioRecord.day get() = Instant.ofEpochMilli(startedMs).atZone(ZoneId.systemDefault()).toLocalDate()
 
@@ -99,9 +100,23 @@ internal fun CardioSettings.primaryLabel() = when {
     else -> R.string.cardio_level
 }
 
+internal fun Context.cardioUsesMiles() = WorkoutUnitStore(this).defaultUnitIsPounds()
+
+internal fun Context.cardioSpeedUnit(miles: Boolean) = if (miles) getString(R.string.cardio_mph_unit) else "km/h"
+
+private fun Context.cardioDistanceUnit(miles: Boolean) = if (miles) getString(R.string.cardio_mile_unit) else "km"
+
+internal fun Context.cardioSpeedText(speed: String, miles: Boolean) =
+    getString(if (miles) R.string.cardio_mph_value else R.string.cardio_speed_value, speed)
+
+internal fun CardioSettings.primaryText(context: Context, miles: Boolean, pace: Int = paceValue): String =
+    primaryIn(miles, pace).let { if (miles && treadmill) LocaleFormat.localizeDecimalString(it, LocaleFormat.activeLocale(context)) else it }
+
 internal fun CardioSettings.metrics(context: Context, withUnits: Boolean = true): List<Pair<String, String>> = buildList {
     if (!adjustable) return@buildList
-    val speed = if (treadmill && withUnits) context.getString(R.string.cardio_speed_value, primary) else primary
+    val miles = treadmill && context.cardioUsesMiles()
+    val number = primaryText(context, miles)
+    val speed = if (treadmill && withUnits) context.cardioSpeedText(number, miles) else number
     add(context.getString(primaryLabel()) to speed)
     if (treadmill) {
         val grade = if (withUnits) context.getString(R.string.cardio_grade_value, secondary) else secondary.orEmpty()
@@ -115,17 +130,24 @@ private fun CardioRecord.metrics(context: Context): List<Pair<String, String>> {
     val locale = context.resources.configuration.locales[0]
     val decimal = NumberFormat.getNumberInstance(locale).apply { maximumFractionDigits = 2 }
     if (settings.treadmill) {
-        val speed = (decimal.clone() as NumberFormat).apply { minimumFractionDigits = 1 }.format(averagePace / 10)
-        val distance = decimal.format(requireNotNull(distanceKm))
+        val miles = context.cardioUsesMiles()
+        val distance = decimal.format(requireNotNull(distanceKm).cardioDisplayMeasure(miles))
+        val speed = decimal.cardioAverageSpeed(averagePace / 10, miles)
         return listOf(
-            context.getString(R.string.cardio_avg_speed) to context.getString(R.string.cardio_speed_value, speed),
-            context.getString(R.string.cardio_distance) to "$distance km",
+            context.getString(R.string.cardio_avg_speed) to context.cardioSpeedText(speed, miles),
+            context.getString(R.string.cardio_distance) to "$distance ${context.cardioDistanceUnit(miles)}",
         ) + inputs.drop(1)
     }
     if (settings.machine == CardioMachine.STAIRS && pace != null) {
         return listOf(context.getString(R.string.cardio_avg_level) to decimal.format(averagePace))
     }
     return inputs
+}
+
+private fun NumberFormat.cardioAverageSpeed(kmh: Double, miles: Boolean): String {
+    minimumFractionDigits = 1
+    if (miles) maximumFractionDigits = 1
+    return format(kmh.cardioDisplayMeasure(miles))
 }
 
 /** Steps, and on real stairs the floors gone up and down. */
@@ -159,10 +181,10 @@ internal fun List<CardioRecord>.cardioStats(context: Context): List<CardioStat> 
     return buildList {
         when {
             rows.all { it.settings.treadmill } && elapsed > 0 -> {
+                val miles = context.cardioUsesMiles()
                 val distance = rows.sumOf { it.distanceKm!! }
-                add(stat(decimal.format(distance), "km", R.string.cardio_distance))
-                decimal.minimumFractionDigits = 1
-                add(stat(decimal.format(distance * 3_600_000 / elapsed), "km/h", R.string.cardio_avg_speed))
+                add(stat(decimal.format(distance.cardioDisplayMeasure(miles)), context.cardioDistanceUnit(miles), R.string.cardio_distance))
+                add(stat(decimal.cardioAverageSpeed(distance * 3_600_000 / elapsed, miles), context.cardioSpeedUnit(miles), R.string.cardio_avg_speed))
             }
             same && machine == CardioMachine.STAIRS -> {
                 if (rows.all { it.steps != null }) rows.sumOf { it.steps!!.toLong() }.takeIf { it > 0 }?.let {
@@ -191,7 +213,10 @@ internal fun List<CardioRecord>.cardioStats(context: Context): List<CardioStat> 
 internal fun CardioRecord.details(context: Context): String = buildList {
     if (elapsedMs > 0) add(context.cardioDuration(cardioMinutes(elapsedMs)))
     if (settings.treadmill) {
-        if (elapsedMs > 0) add("${listOf(this@details).cardioStats(context).first().value} km")
+        if (elapsedMs > 0) {
+            val distance = listOf(this@details).cardioStats(context).first()
+            add("${distance.value} ${distance.unit}")
+        }
         if (settings.gradeHalves > 0) add("${context.getString(R.string.cardio_grade)} ${context.getString(R.string.cardio_grade_value, settings.secondary)}")
     } else metrics(context).forEach { (name, value) -> add("$name $value") }
     stepText(context)?.let(::add)

@@ -37,7 +37,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kyungmin.watchcoach.phone.*
 import dev.kyungmin.watchcoach.phone.R
-import java.time.LocalDate
 
 private const val STEPS = 3
 
@@ -46,7 +45,7 @@ private const val STEPS = 3
 internal fun ProfileOnboarding(profile: WorkoutProfile, onSkip: () -> Unit, save: (WorkoutProfile) -> Unit) {
     val context = LocalContext.current
     val locale = LocaleFormat.activeLocale(context)
-    val measurements = rememberProfileMeasurements(locale)
+    val measurements = rememberProfileMeasurements(locale, profile)
     val pounds = measurements.pounds
     val focus = LocalFocusManager.current
     var step by rememberSaveable { mutableStateOf(0) }
@@ -76,17 +75,13 @@ internal fun ProfileOnboarding(profile: WorkoutProfile, onSkip: () -> Unit, save
     fun finish(composition: Boolean) {
         try {
             val weightKg = measurements.weightKg(weight, profile.weightKg)
-            save(profile.copy(
+            val heightCm = measurements.heightCm(height, inches, profile.heightCm)
+            val muscleKg = if (composition) measurements.muscleKg(muscle, profile.skeletalMuscleKg, weightKg)
+                else profile.skeletalMuscleKg
+            save(measurements.updateProfile(profile, heightCm, weightKg, muscleKg).copy(
                 experience = experience, gender = gender,
-                weightKg = weightKg, weightMeasuredOn = when {
-                    weightKg == null -> ""
-                    weightKg == profile.weightKg -> profile.weightMeasuredOn
-                    else -> LocalDate.now().toString()
-                },
-                heightCm = measurements.heightCm(height, inches, profile.heightCm), ageYears = if (age.isBlank()) null else age.trim().toInt(),
+                ageYears = if (age.isBlank()) null else age.trim().toInt(),
                 bodyFatPercent = if (composition) parseProfileDecimal(fat) else profile.bodyFatPercent,
-                skeletalMuscleKg = if (composition) measurements.muscleKg(muscle, profile.skeletalMuscleKg, weightKg)
-                    else profile.skeletalMuscleKg,
             ))
         } catch (invalid: ProfileMeasurementError) { error = context.getString(invalid.messageId)
         } catch (_: Exception) { error = context.getString(R.string.profile_invalid) }

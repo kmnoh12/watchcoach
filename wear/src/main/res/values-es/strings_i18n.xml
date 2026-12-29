@@ -8,6 +8,9 @@
     <string name="cardio_grade">Pendiente</string>
     <string name="cardio_intensity">Nivel</string>
     <string name="cardio_level">Nivel</string>
+    <string name="cardio_mile_unit">mi</string>
+    <string name="cardio_mph_unit">mph</string>
+    <string name="cardio_mph_value">%1$s mph</string>
     <string name="cardio_speed">Velocidad</string>
     <string name="cardio_steps">%1$s pasos</string>
     <string name="cardio_watts">Potencia</string>

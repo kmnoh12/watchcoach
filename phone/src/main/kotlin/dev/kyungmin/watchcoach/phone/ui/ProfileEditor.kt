@@ -28,7 +28,7 @@ internal fun ProfileEditor(profile: WorkoutProfile, onDismiss: () -> Unit,
     extraContent: @Composable () -> Unit = {}, save: (WorkoutProfile) -> Unit) {
     val context = LocalContext.current
     val locale = LocaleFormat.activeLocale(context)
-    val measurements = rememberProfileMeasurements(locale)
+    val measurements = rememberProfileMeasurements(locale, profile)
     val pounds = measurements.pounds
     var age by rememberSaveable { mutableStateOf(profile.ageYears?.toString().orEmpty()) }
     var energy by rememberSaveable { mutableStateOf(profile.calorieBasis.isNotBlank()) }
@@ -100,10 +100,11 @@ internal fun ProfileEditor(profile: WorkoutProfile, onDismiss: () -> Unit,
                 try {
                     val heightCm = measurements.heightCm(height, inches, profile.heightCm)
                     val weightKg = measurements.weightKg(weight, profile.weightKg)
-                    val draft = profile.copy(ageYears = if (age.isBlank()) null else age.trim().toInt(), calorieBasis = if (energy) "RESISTANCE_MULTIPLE_8_15" else "", heightCm = heightCm, weightKg = weightKg,
+                    val muscleKg = measurements.muscleKg(muscle, profile.skeletalMuscleKg, weightKg)
+                    val draft = measurements.updateProfile(profile, heightCm, weightKg, muscleKg).copy(
+                        ageYears = if (age.isBlank()) null else age.trim().toInt(), calorieBasis = if (energy) "RESISTANCE_MULTIPLE_8_15" else "",
                         weightMeasuredOn = if (weight.isBlank()) "" else measured.trim(), bodyFatPercent = parseProfileDecimal(fat),
-                        experience = experience.trim(),
-                        gender = gender, skeletalMuscleKg = measurements.muscleKg(muscle, profile.skeletalMuscleKg, weightKg))
+                        experience = experience.trim(), gender = gender)
                     save(draft)
                 } catch (invalid: ProfileMeasurementError) { error = context.getString(invalid.messageId)
                 } catch (_: Exception) { error = context.getString(R.string.profile_invalid) }

@@ -7,6 +7,7 @@ import android.util.Log
 import dev.kyungmin.watchcoach.core.AwayEntry
 import dev.kyungmin.watchcoach.core.AwayPhase
 import dev.kyungmin.watchcoach.core.AwayReport
+import dev.kyungmin.watchcoach.core.CardioMachine
 import dev.kyungmin.watchcoach.core.ManualSetCommand
 import dev.kyungmin.watchcoach.core.ManualSetOperation
 import dev.kyungmin.watchcoach.core.PlannedSetSnapshot
@@ -22,6 +23,7 @@ import dev.kyungmin.watchcoach.core.UnilateralFirstSidePolicy
 import dev.kyungmin.watchcoach.core.UnilateralProgress
 import dev.kyungmin.watchcoach.core.UnilateralSetReducer
 import dev.kyungmin.watchcoach.core.UnilateralStage
+import dev.kyungmin.watchcoach.core.WatchPlan
 import dev.kyungmin.watchcoach.core.WatchWorkoutAction
 import dev.kyungmin.watchcoach.core.WatchWorkoutControl
 import dev.kyungmin.watchcoach.core.WearSync
@@ -567,7 +569,12 @@ internal class WearAwayCoordinator(
     private fun withUnits(sessionId: String, command: String, previousExercise: String?): String {
         val pounds = host.away.plan(sessionId)?.poundExercises.orEmpty()
         fun unit(exercise: String?) = if (exercise in pounds) WeightUnit.LB else WeightUnit.KG
-        return WearSync.withWeightUnits(command, unit(WearSync.parse(command)[3]), unit(previousExercise))
+        val target = WearSync.parse(command)[3]
+        val targetUnit = unit(target)
+        val weighted = WearSync.withWeightUnits(command, targetUnit, unit(previousExercise))
+        return if (WatchPlan.TREADMILL_MILES in pounds && targetUnit == WeightUnit.LB &&
+            CardioMachine.fromId(target)?.treadmill == true)
+            WearSync.withTreadmillMiles(weighted) else weighted
     }
 
     /** The same command the phone would have sent, applied without its number or an answer. */

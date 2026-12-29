@@ -15,6 +15,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -59,8 +60,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
@@ -85,6 +88,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.kyungmin.watchcoach.phone.CoreLocalizedLabels
 import dev.kyungmin.watchcoach.phone.Exercise3DView
 import dev.kyungmin.watchcoach.phone.R
+import dev.kyungmin.watchcoach.phone.cardioSpeedText
+import dev.kyungmin.watchcoach.phone.cardioUsesMiles
+import dev.kyungmin.watchcoach.phone.primaryText
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -105,6 +111,8 @@ fun ActiveWorkoutScreen(
     animationView: (exerciseIndex: Int) -> View,
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val cardioMiles = context.cardioUsesMiles()
     var editing by remember { mutableStateOf<EditTarget?>(null) }
     var editValue by remember { mutableStateOf(TextFieldValue()) }
     var lastEdit by remember { mutableStateOf<EditTarget?>(null) }
@@ -117,7 +125,7 @@ fun ActiveWorkoutScreen(
             return
         }
         val before = model.exercises.getOrNull(cardioTarget.exerciseIndex)?.cardio
-        val after = before?.typed(cardioTarget.field == SetField.CARDIO_SECOND, text)
+        val after = before?.typed(cardioTarget.field == SetField.CARDIO_SECOND, text, cardioMiles)
         actions.onCardioDraft(cardioTarget.exerciseIndex, after?.takeIf { it != before })
     }
 
@@ -125,7 +133,7 @@ fun ActiveWorkoutScreen(
     fun commitCardio() {
         val target = editing?.takeIf { it.field.cardio } ?: return
         val before = model.exercises.getOrNull(target.exerciseIndex)?.cardio ?: return
-        val after = before.typed(target.field == SetField.CARDIO_SECOND, editValue.text)
+        val after = before.typed(target.field == SetField.CARDIO_SECOND, editValue.text, cardioMiles)
         actions.onCardioDraft(target.exerciseIndex, null)
         if (after != before) actions.onCardioChange(target.exerciseIndex, after)
     }
@@ -233,7 +241,7 @@ fun ActiveWorkoutScreen(
         editing = target
         lastEdit = target
         editValue = SetValueEdit.selectAll(
-            if (target.field == SetField.CARDIO_MAIN) exercise.cardio?.primary.orEmpty()
+            if (target.field == SetField.CARDIO_MAIN) exercise.cardio?.primaryText(context, cardioMiles).orEmpty()
             else if (target.field == SetField.CARDIO_SECOND) exercise.cardio?.secondary.orEmpty()
             else if (target.field == SetField.WEIGHT) set.weightText.takeIf { it != "-" }.orEmpty() else set.reps?.toString().orEmpty(),
         )
@@ -332,7 +340,8 @@ fun ActiveWorkoutScreen(
                             cardioDone?.times(1000L) ?: ((model.holdElapsedMs ?: 0L) + if (model.paused) 0L else (now - model.holdReadAtMs).coerceAtLeast(0L))
                         }, Modifier.testTag("cardioClock"))
                         if (cardioRunning && viewerCardio?.livePace == true) {
-                            val pace = if (viewerCardio.treadmill) stringResource(R.string.cardio_speed_value, viewerCardio.primary)
+                            val pace = if (viewerCardio.treadmill) context.cardioSpeedText(
+                                exercise.cardio.primaryText(context, cardioMiles, viewerCardio.paceValue), cardioMiles)
                                 else stringResource(R.string.cardio_live_level, viewerCardio.primary)
                             Text(pace, Modifier.testTag("cardioPace"), color = KColors.OnViewerAccent,
                                 fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
@@ -471,7 +480,7 @@ fun ActiveWorkoutScreen(
                 compact = compactPad,
                 low = lowPad,
                 keyHeight = if (lowPad) 40.dp else if (areaHeight < 620.dp) 48.dp else 58.dp,
-                cardio = target?.field?.takeIf { it.cardio }?.let { exercise?.cardio?.keypad(it) },
+                cardio = target?.field?.takeIf { it.cardio }?.let { exercise?.cardio?.keypad(it, cardioMiles) },
                 setName = if (target?.field?.cardio == true) exercise?.name.orEmpty() else set?.label?.let { if (it == "W") stringResource(R.string.set_type_warmup) else stringResource(R.string.set_number_label, it) }.orEmpty(),
                 field = target?.field ?: SetField.REPS,
                 seconds = exercise?.hold == true,
@@ -516,6 +525,7 @@ fun ActiveWorkoutScreen(
             ) { page ->
                 ExercisePage(
                     model = model,
+                    cardioMiles = cardioMiles,
                     exerciseIndex = page,
                     editing = editing?.takeIf { it.exerciseIndex == page },
                     resting = (rest.resting && rest.leftMs > 0) || rest.pausedRest,
@@ -1002,6 +1012,7 @@ private fun ExerciseStats(exercise: ExerciseUi, exerciseIndex: Int, actions: Wor
 @Composable
 private fun ExercisePage(
     model: WorkoutUiModel,
+    cardioMiles: Boolean,
     exerciseIndex: Int,
     editing: EditTarget?,
     resting: Boolean,
@@ -1079,13 +1090,14 @@ private fun ExercisePage(
     val table: @Composable (Boolean) -> Unit = { withHeader ->
         if (exercise.cardio != null && currentSet != null) {
             val typing = editing?.field?.takeIf { it.cardio }
-            CardioControls(typing?.let { exercise.cardio.typed(it == SetField.CARDIO_SECOND, editValue.text) } ?: exercise.cardio, currentSet, model.isPreview, model.paused, resting,
+            CardioControls(typing?.let { exercise.cardio.typed(it == SetField.CARDIO_SECOND, editValue.text, cardioMiles) } ?: exercise.cardio, currentSet, model.isPreview, model.paused, resting,
                 exerciseIndex == model.exerciseIndex,
                 onAdjust = onAdjustCardio,
                 onPause = { onCloseEditor(); actions.onTogglePause() },
                 onDone = { onCloseEditor(); actions.onToggleSet(exerciseIndex, 0) },
                 editing = typing,
-                onType = { onOpenEditor(EditTarget(exerciseIndex, 0, it)) })
+                onType = { onOpenEditor(EditTarget(exerciseIndex, 0, it)) },
+                miles = cardioMiles)
         } else {
         if (withHeader && !trimAboveForKeypad) tableHeading()
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -1398,11 +1410,12 @@ private fun SetStepper(count: Int, removeLabel: String?, modifier: Modifier, onR
 
 @Composable
 internal fun NumberStepper(value: String, minus: String, plus: String, modifier: Modifier, canRemove: Boolean,
-                           onRemove: () -> Unit, onAdd: () -> Unit, onValue: (() -> Unit)? = null, editing: Boolean = false) {
+                           onRemove: () -> Unit, onAdd: () -> Unit, onValue: (() -> Unit)? = null, editing: Boolean = false,
+                           repeat: Boolean = false) {
     BoxWithConstraints(modifier.heightIn(min = 46.dp)) {
         val side = if (maxWidth < 160.dp) 40.dp else 52.dp
         Row(Modifier.fillMaxWidth().height(46.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(side).fillMaxHeight().tapClickable(enabled = canRemove) { onRemove() }, contentAlignment = Alignment.Center) {
+            Box(Modifier.width(side).fillMaxHeight().stepperPress(canRemove, repeat, onRemove), contentAlignment = Alignment.Center) {
                 KIcon(KIcon.Minus, if (canRemove) KColors.White else KColors.Faint, size = 20.dp,
                     contentDescription = minus)
             }
@@ -1411,10 +1424,35 @@ internal fun NumberStepper(value: String, minus: String, plus: String, modifier:
                 FitText(value, if (editing) KColors.Accent else KColors.White, 15.sp, Modifier.fillMaxWidth(), FontWeight.Medium, maxLines = 1,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
-            Box(Modifier.width(side).fillMaxHeight().tapClickable { onAdd() }, contentAlignment = Alignment.Center) {
+            Box(Modifier.width(side).fillMaxHeight().stepperPress(true, repeat, onAdd), contentAlignment = Alignment.Center) {
                 KIcon(KIcon.Plus, KColors.Accent, size = 20.dp, contentDescription = plus)
             }
         }
+    }
+}
+
+@Composable
+private fun Modifier.stepperPress(enabled: Boolean, repeat: Boolean, onStep: () -> Unit): Modifier {
+    if (!repeat || !enabled) return tapClickable(enabled = enabled, onClick = onStep)
+    val scope = rememberCoroutineScope()
+    val step by rememberUpdatedState(tapAction(onStep))
+    return semantics { onClick { step(); true } }.pointerInput(Unit) {
+        detectTapGestures(onPress = {
+            var repeated = false
+            val hold = scope.launch {
+                delay(450)
+                while (true) {
+                    repeated = true
+                    step()
+                    delay(90)
+                }
+            }
+            try {
+                if (tryAwaitRelease() && !repeated) step()
+            } finally {
+                hold.cancel()
+            }
+        })
     }
 }
 

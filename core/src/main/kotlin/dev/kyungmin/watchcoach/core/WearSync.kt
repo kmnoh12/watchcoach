@@ -302,6 +302,18 @@ object WearSync {
         return WeightUnit.fromLabel(units?.getOrNull(0)) to WeightUnit.fromLabel(units?.getOrNull(1))
     }
 
+    private const val TREADMILL_MILES_INDEX = 41
+
+    /** Older US phones already sent lb for treadmill targets. Only a phone with mph support sets this flag. */
+    fun withTreadmillMiles(payload: String): String {
+        val fields = parse(payload).toMutableList()
+        while (fields.size <= TREADMILL_MILES_INDEX) fields.add(when (fields.size) { 10, 12 -> "0"; else -> "" })
+        fields[TREADMILL_MILES_INDEX] = "mph"
+        return fields.joinToString("|")
+    }
+
+    fun treadmillMiles(fields: List<String>): Boolean = fields.getOrNull(TREADMILL_MILES_INDEX) == "mph"
+
     /** The command for where [snapshot] stands. The phone sends it, and a watch out of reach gives itself the same one. */
     fun workoutCommand(snapshot: WorkoutSnapshot, type: String, restSeconds: Int?, nowMs: Long, manualAutoFinish: Boolean = true): String {
         val target = WorkoutSessionReducer.nextPendingSet(snapshot)

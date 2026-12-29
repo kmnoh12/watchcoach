@@ -2,6 +2,7 @@ package dev.kyungmin.watchcoach.phone
 
 import android.content.Context
 import android.os.SystemClock
+import dev.kyungmin.watchcoach.core.CardioMachine
 import dev.kyungmin.watchcoach.core.SetIdentity
 import dev.kyungmin.watchcoach.core.WatchAckDisposition
 import dev.kyungmin.watchcoach.core.WatchOwnershipRank
@@ -52,7 +53,7 @@ class PhoneCommandOutbox(private val context: Context) {
         val payload = fields.joinToString("|")
         if (fields[1] !in setOf("START", "SET", "REST", "SYNC")) return payload
         val sessionId = fields[2]
-        val poundExercises = WorkoutUnitStore(context).poundExercises(sessionId)
+        val poundExercises = WorkoutUnitStore(context).watchPoundExercises(sessionId)
         val resting = fields[1] == "REST" || fields.getOrNull(11) == "RESTING" ||
             (fields.getOrNull(12)?.toLongOrNull() ?: 0L) > 0L
         val previous = if (resting) {
@@ -63,7 +64,10 @@ class PhoneCommandOutbox(private val context: Context) {
             }
         } else null
         fun unit(exerciseId: String?) = if (exerciseId in poundExercises) WeightUnit.LB else WeightUnit.KG
-        val weighted = if (poundExercises.isEmpty()) payload else WearSync.withWeightUnits(payload, unit(fields[3]), unit(previous?.exerciseId))
+        val targetUnit = unit(fields[3])
+        val withUnits = WearSync.withWeightUnits(payload, targetUnit, unit(previous?.exerciseId))
+        val weighted = if (targetUnit == WeightUnit.LB && CardioMachine.fromId(fields[3])?.treadmill == true)
+            WearSync.withTreadmillMiles(withUnits) else withUnits
         // What is saved for the finished set, however it was counted: the wrist edits it from these.
         val completed = previous?.takeIf { it.completed } ?: return weighted
         val identified = WearSync.withLastSetIdentity(weighted, completed.setId, completed.attemptId)

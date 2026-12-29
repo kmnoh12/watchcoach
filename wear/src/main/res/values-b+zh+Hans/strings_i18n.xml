@@ -8,6 +8,9 @@
     <string name="cardio_grade">坡度</string>
     <string name="cardio_intensity">强度</string>
     <string name="cardio_level">档位</string>
+    <string name="cardio_mile_unit">mi</string>
+    <string name="cardio_mph_unit">mph</string>
+    <string name="cardio_mph_value">%1$s mph</string>
     <string name="cardio_speed">速度</string>
     <string name="cardio_steps">%1$s步</string>
     <string name="cardio_watts">功率</string>

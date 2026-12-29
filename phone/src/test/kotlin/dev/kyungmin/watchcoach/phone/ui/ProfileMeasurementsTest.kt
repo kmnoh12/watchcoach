@@ -84,6 +84,29 @@ class ProfileMeasurementsTest {
         assertEquals(profile, saved)
     }
 
+    @Test fun shortConvertedMetricInputsKeepTheirOriginalValuesAndDirectMetricPrecision() {
+        val pounds = ProfileMeasurements(true, Locale.US)
+        val original = WorkoutProfile()
+        val weight = pounds.weightKg("170", null)
+        val muscle = pounds.muscleKg("74", null, weight)
+        val height = pounds.heightCm("5", "11", null)
+        val stored = pounds.updateProfile(original, height, weight, muscle)
+        val decoded = WorkoutProfile.fromJson(stored.json())
+        val kg = ProfileMeasurements(false, Locale.KOREA, decoded)
+        assertEquals("180.3", kg.heightText(height))
+        assertEquals("77.1", kg.weightText(weight))
+        assertEquals("33.6", kg.muscleText(muscle))
+        assertEquals(height, kg.heightCm("180.30", "", height))
+        assertEquals(weight, kg.weightKg("77.10", weight))
+        assertEquals(muscle, kg.muscleKg("33.6", muscle, weight))
+        val typed = kg.updateProfile(original, 180.34, 77.1107029, 33.567)
+        val reopened = ProfileMeasurements(false, Locale.KOREA, WorkoutProfile.fromJson(typed.json()))
+        assertEquals("180.34", reopened.heightText(typed.heightCm))
+        assertEquals("77.1107029", reopened.weightText(typed.weightKg))
+        assertEquals("33.567", reopened.muscleText(typed.skeletalMuscleKg))
+        assertEquals("77.1", ProfileMeasurements(false, Locale.KOREA).weightText(weight))
+    }
+
     @Test @Config(qualifiers = "ko-rKR-w360dp-h800dp-xhdpi")
     fun koreanCanChoosePoundsAndRoundTripWithoutDrift() {
         val units = WorkoutUnitStore(app)

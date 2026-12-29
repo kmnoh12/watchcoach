@@ -4,6 +4,41 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class CardioTest {
+    @Test fun everyTenthOfMphRoundTripsThroughTheMetricWireValue() {
+        for (machine in listOf(CardioMachine.TREADMILL, CardioMachine.INCLINE)) {
+            val initial = CardioSettings(machine)
+            assertEquals("2.5", initial.primaryIn(true))
+            for (tenths in 2..124) {
+                val input = (tenths / 10.0).toString()
+                val entered = initial.typed(false, input, miles = true)
+                val stored = CardioSettings.decode(entered.encode())
+                assertEquals(input, stored.primaryIn(true))
+                assertEquals(((tenths + 1).coerceAtMost(124) / 10.0).toString(),
+                    stored.adjust(false, 1, miles = true).primaryIn(true))
+                assertEquals(((tenths - 1).coerceAtLeast(2) / 10.0).toString(),
+                    stored.adjust(false, -1, miles = true).primaryIn(true))
+            }
+            for (metric in 3..200) {
+                val stored = initial.copy(speedTenths = metric)
+                val shown = stored.primaryIn(true).toDouble()
+                assertEquals(stored, stored.typed(false, stored.primaryIn(true), miles = true))
+                assertEquals((shown + 0.1).coerceAtMost(12.4), stored.adjust(false, 1, true).primaryIn(true).toDouble(), 1e-9)
+                assertEquals((shown - 0.1).coerceAtLeast(0.2), stored.adjust(false, -1, true).primaryIn(true).toDouble(), 1e-9)
+                assertEquals(metric.coerceAtMost(199) + 1, stored.adjust(false, 1).speedTenths)
+            }
+        }
+    }
+
+    @Test fun measuredPaceUsesTheDisplayGridWhileManualCalibrationKeepsItsExactTenth() {
+        val settings = CardioSettings(CardioMachine.TREADMILL).typed(false, "2,6", miles = true)
+        assertEquals("2.6", settings.primaryIn(true))
+        assertEquals("3.9", settings.primaryIn(true, pace = 65))
+        assertEquals("4.2", settings.primaryIn(true, pace = 70))
+        assertEquals("6.5", settings.primaryIn(false, pace = 65))
+        assertEquals("7", CardioSettings(CardioMachine.STAIRS).primaryIn(true))
+        assertEquals(45, settings.adjust(false, 2, miles = true).speedTenths)
+    }
+
     @Test fun paceIntegratesTheTwoDisplayedSpeedsAndPreservesTheLegacyPacket() {
         val settings = CardioSettings(CardioMachine.TREADMILL, speedTenths = 40)
         val elapsed = 600_000L

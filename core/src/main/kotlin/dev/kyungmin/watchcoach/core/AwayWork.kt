@@ -45,6 +45,8 @@ data class WatchPlan(
     companion object {
         /** One message of the data layer holds about 100 kB. */
         const val MAX_MESSAGE = 90_000
+        /** An entry outside the exercise id namespace. Old readers only look up individual exercise IDs. */
+        const val TREADMILL_MILES = "@cardio-mph"
 
         fun of(snapshot: WorkoutSnapshot, rev: Long, policy: UnilateralFirstSidePolicy, manualAutoFinish: Boolean,
                poundExercises: Set<String>, bindings: Map<String, String>) = WatchPlan(snapshot.sessionId, rev,

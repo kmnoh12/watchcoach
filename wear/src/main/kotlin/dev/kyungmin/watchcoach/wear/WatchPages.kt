@@ -242,6 +242,8 @@ internal class EditPageView(context: Context) : Grid432(context) {
     private val minus = stepButton("−", -1)
     private val plus = stepButton("+", 1)
 
+    fun stepSelected(delta: Int) = onDelta(selected, delta)
+
     private fun chip(field: Field) = text(14f, WatchWorkoutFace.BOARD_MUTED, bold = true).apply {
         isClickable = true; isFocusable = true
         // The first tap chooses the value, a tap on the chosen one opens the keypad.

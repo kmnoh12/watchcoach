@@ -3,6 +3,9 @@ package dev.kyungmin.watchcoach.phone.ui
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -10,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.kyungmin.watchcoach.core.CardioMachine
@@ -19,9 +23,15 @@ import dev.kyungmin.watchcoach.phone.LiveCardioPaceState
 import dev.kyungmin.watchcoach.core.CardioSettings
 import dev.kyungmin.watchcoach.core.CardioRecord
 import dev.kyungmin.watchcoach.phone.CardioHistory
+import dev.kyungmin.watchcoach.phone.DisplayLabels
+import dev.kyungmin.watchcoach.phone.ExercisePreviews
+import dev.kyungmin.watchcoach.phone.R
 import dev.kyungmin.watchcoach.phone.details
 import org.robolectric.RuntimeEnvironment
 import dev.kyungmin.watchcoach.phone.WorkoutData
+import dev.kyungmin.watchcoach.phone.WorkoutRecord
+import dev.kyungmin.watchcoach.phone.WorkoutUnitStore
+import dev.kyungmin.watchcoach.phone.title
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -29,6 +39,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
+import java.time.YearMonth
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -107,7 +119,7 @@ class CardioScreenTest {
     private fun runningCardio(settings: CardioSettings, attempt: String, now: Long): WorkoutUiModel {
         val item = WorkoutData.catalog.single { it.id == settings.machine.exerciseId }
         return WorkoutUiModel("자유운동", false, false, now - 63_000, 0, 0, 0,
-            listOf(ExerciseUi(item.id, item.name, "", false, 90, 0, 0, 0, 1, 0,
+            listOf(ExerciseUi(item.id, DisplayLabels.exerciseName(appContext(), item), "", false, 90, 0, 0, 0, 1, 0,
                 listOf(SetUi(1, "1", "", null, false, false, "", 90, false)), 0, 0, null,
                 hold = true, cardio = settings, attemptId = attempt)), 0, 0, 0, null,
             holdElapsedMs = 63_000, holdReadAtMs = now)
@@ -123,6 +135,107 @@ class CardioScreenTest {
             else -> null
         }
     } as WorkoutActions
+
+    @Test
+    @Config(qualifiers = "en-rUS-w360dp-h800dp-xhdpi")
+    fun usFirstRunRendersMilesOnThePhone() = renderTreadmillScreens("us", true)
+
+    @Test
+    @Config(qualifiers = "en-rUS-w360dp-h800dp-xhdpi")
+    fun holdingTheSpeedStepMovesThroughConsecutiveTenths() {
+        val settings = mutableStateOf(CardioSettings(CardioMachine.TREADMILL))
+        val steps = mutableListOf<String>()
+        compose.setContent {
+            CardioControls(settings.value, SetUi(1, "", "", null, false, false, "", 90, false),
+                true, false, false, true, { settings.value = it; steps.add(it.primaryIn(true)) }, {}, {})
+        }
+        val plus = compose.onNodeWithContentDescription("Speed +")
+        compose.mainClock.autoAdvance = false
+        plus.performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(760)
+        plus.performTouchInput { up() }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        org.junit.Assert.assertTrue(steps.size >= 3)
+        assertEquals(List(steps.size) { ((26 + it) / 10.0).toString() }, steps)
+    }
+
+    @Test
+    @Config(qualifiers = "ko-rKR-w360dp-h800dp-xhdpi")
+    fun koreanFirstRunRendersKilometersOnThePhone() = renderTreadmillScreens("ko", false)
+
+    private fun renderTreadmillScreens(region: String, miles: Boolean) {
+        val app = appContext()
+        assertEquals(miles, WorkoutUnitStore(app).defaultUnitIsPounds())
+        val now = System.currentTimeMillis()
+        val attempt = java.util.UUID.randomUUID().toString()
+        val initial = CardioSettings(CardioMachine.INCLINE)
+        val settings = mutableStateOf(initial)
+        val stage = mutableStateOf("input")
+        val date = LocalDate.now().toString()
+        val row = CardioRecord(attempt, now - 600_000, 600_000, initial, 650, 120, 135)
+        CardioHistory(app).receive(row)
+        val title = row.title(app)
+        val actions = java.lang.reflect.Proxy.newProxyInstance(WorkoutActions::class.java.classLoader,
+            arrayOf(WorkoutActions::class.java)) { proxy, method, args ->
+            when (method.name) {
+                "equals" -> proxy === args?.get(0)
+                "hashCode" -> System.identityHashCode(proxy)
+                "toString" -> "CardioActions"
+                "onCardioChange" -> { settings.value = args!![1] as CardioSettings; null }
+                "onEditFinished" -> true
+                else -> null
+            }
+        } as WorkoutActions
+        val unit = if (miles) "mph" else "km/h"
+        compose.setContent {
+            when (stage.value) {
+                "result" -> DesignedWorkoutResult(ResultUi(title, "", emptyList(), "", sessionId = row.id), {}, {})
+                "records" -> RecordsScreen(listOf(WorkoutRecord(date, title, 10, 0, 0.0, row.id, cardio = listOf(row))),
+                    YearMonth.now(), null, RecordsActions({}, {}, {}))
+                else -> {
+                    val running = stage.value == "progress"
+                    val model = runningCardio(settings.value, attempt, now)
+                    ActiveWorkoutScreen(if (running) model else model.copy(isPreview = true, holdElapsedMs = null),
+                        actions, LiveLine("", "t"), LiveLine("", "t")) {
+                        android.widget.ImageView(app).apply {
+                            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+                            setImageBitmap(ExercisePreviews.firstFrame(app, initial.machine.exerciseId))
+                        }
+                    }
+                }
+            }
+        }
+        fun capture(name: String) {
+            System.getenv("CARDIO_MILES_SCREENSHOTS")?.let { compose.onRoot().captureRoboImage("$it/$region-$name.png") }
+        }
+        val starting = if (miles) "2.5 mph" else "4.0 km/h"
+        compose.onNodeWithText(starting).assertIsDisplayed()
+        val speed = app.getString(R.string.cardio_speed)
+        compose.onNodeWithContentDescription("$speed +").performClick()
+        val stepped = if (miles) "2.6 mph" else "4.1 km/h"
+        compose.onNodeWithText(stepped).assertIsDisplayed()
+        compose.onNodeWithText(stepped).performClick()
+        compose.onNodeWithText(unit).assertIsDisplayed()
+        capture("input")
+        compose.onNodeWithTag("setValueHero").performTextReplacement(if (miles) "3.7" else "6.0")
+        compose.onNodeWithText(app.getString(R.string.action_close)).performClick()
+        assertEquals(60, settings.value.speedTenths)
+        stage.value = "progress"
+        LiveCardioPaceState.receive(LiveCardioPace(attempt, initial.machine, 60, 70, now).encode())
+        compose.onNodeWithText(if (miles) "4.2 mph" else "7.0 km/h").assertIsDisplayed()
+        capture("progress")
+        stage.value = "result"
+        val distance = if (miles) "0.41 mi" else "0.67 km"
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(distance, substring = true).fetchSemanticsNodes().isNotEmpty() }
+        capture("result")
+        compose.onNodeWithText(app.getString(R.string.result_export)).performClick()
+        compose.onNodeWithTag("exportPicture").assertExists()
+        compose.onNode(hasAnyAncestor(hasTestTag("exportPicture")) and hasText(starting)).assertExists()
+        stage.value = "records"
+        compose.onNodeWithText(distance).assertIsDisplayed()
+        capture("records")
+    }
 
     @Test fun everyCardioMachineHasItsOwnLiveCardAndResult() {
         val now = System.currentTimeMillis()

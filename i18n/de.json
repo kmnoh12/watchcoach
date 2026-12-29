@@ -29,8 +29,8 @@
    "srcHash": "74079a26"
   },
   "store_privacy_text": {
-   "text": "WatchCoach zeichnet Trainings ohne Konto auf und analysiert sie. Trainingsdaten werden nicht an einen Server des Entwicklers gesendet.\n\nTraining und Profil\nDas Smartphone speichert Routinen, Datum und Uhrzeit, Gewichte, Wiederholungen, Pausen, Analysen, Einstellungen sowie Geräte- und Trainingskennungen. Freiwillige Angaben zu Größe, Gewicht und Messtag, Alter, Geschlecht, Körperfett, Skelettmuskelmasse, Zielen, Erfahrung, Einschränkungen, Ausstattung und Trageposition dienen der Trainingsplanung und Kalorienschätzung. Beim Ausdauertraining werden Zeit, die eingegebene Geschwindigkeit, Steigung oder Intensität, geschätzte Kalorien sowie die von der Uhr gemessene durchschnittliche Herzfrequenz, Schritte und Stockwerke gespeichert. Schritte werden gezählt, wenn du die Berechtigung für körperliche Aktivität erteilst. Stockwerke auf echten Treppen werden mit dem Barometer der Uhr berechnet.\n\nVerbindung zur Uhr\nGekoppelte Geräte tauschen Pläne, Einstellungen, Fortschritt und Ergebnisse über die Wear OS-Datenschicht der Google Play-Dienste aus. Die Uhr misst beim Training Bewegungen und mit Erlaubnis die Herzfrequenz. Das Smartphone speichert Sensorrohdaten und Herzfrequenzwerte zum Zählen und Analysieren. Noch nicht übertragene Daten können auf der Uhr bleiben. Ohne Bluetooth-Verbindung können die Daten über WLAN oder Mobilfunk durch Google-Server laufen. Diese Übertragung ist Ende-zu-Ende-verschlüsselt.\n\nKamera und Diagnose\nBeim Zählen mit der Kamera analysiert MediaPipe die Körperhaltung auf dem Gerät. Diese Funktion speichert keine Videos und sendet sie nicht an Google. MediaPipe sendet Nutzungs- und Leistungsdaten an Google, darunter App-Name und Version, Gerätemodell, Sprache, Land, Ländercode des Mobilfunkanbieters und Verarbeitungszeit. Google nutzt sie zur Leistungsmessung, Fehlerbehebung und Verbesserung von MediaPipe. Die App protokolliert Fehler und Beendigungen auf dem Gerät.\n\nSicherung und Teilen\nJe nach Android-Einstellungen können Verlauf und Einstellungen automatisch gesichert oder zwischen Geräten übertragen werden. Herzfrequenzrohdaten, Sensordateien und Geräteprofildateien des Smartphones sind von der automatischen Cloud-Sicherung ausgenommen, können aber direkt übertragen werden. Die automatische Sicherung enthält die durchschnittliche Ausdauer-Herzfrequenz, geschätzte Kalorien und das dafür verwendete Gewicht mit Messtag. Manuelle ZIP-Sicherungen enthalten Trainings, Herzfrequenz, Profil und Einstellungen. Du wählst den Speicherort, auch in der Cloud. Die exportierte Sicherungsdatei ist nicht verschlüsselt. Wer die Datei hat, kann sie lesen. Beim Speichern oder Teilen von Ergebnisbildern und Fotos oder Kopieren von Text können Kopien in der Galerie, der gewählten App oder der Zwischenablage bleiben.\n\nAufbewahrung und Löschung\nLokale Daten bleiben bis zur Löschung oder zum Löschen der App-Daten erhalten. Beim Löschen eines Trainings kannst du auch Sensorrohdaten löschen. Geschützte Dateien können erhalten bleiben. Lösche App-Daten auf jedem Gerät sowie externe Kopien und Sicherungen separat. Google verarbeitet und speichert Messdaten gemäß seiner Datenschutzerklärung.",
-   "srcHash": "01e766bc"
+   "text": "WatchCoach zeichnet Trainings ohne Konto auf und analysiert sie. Trainingsdaten werden nicht an einen Server des Entwicklers gesendet.\n\nTraining und Profil\nDas Smartphone speichert Routinen, Datum und Uhrzeit, Gewichte, Wiederholungen, Pausen, Analysen, Einstellungen sowie Geräte- und Trainingskennungen. Freiwillige Angaben zu Größe, Gewicht und Messtag, Alter, Geschlecht, Körperfett, Skelettmuskelmasse, Zielen, Erfahrung, Einschränkungen, Ausstattung und Trageposition dienen der Trainingsplanung und Kalorienschätzung. Beim Ausdauertraining speichert die App Dauer, eingegebenes Starttempo, Steigung oder Intensität, berechnete Distanz, Durchschnittstempo, Durchschnittsstufe und Kalorien sowie die von der Uhr gemessene mittlere Herzfrequenz, Schritte und Stockwerke auf- und abwärts. Die Uhr schätzt das Laufbandtempo und die Stufe des Treppensteigers anhand der Handgelenkbewegung. Schritte werden gezählt, wenn du die Berechtigung für körperliche Aktivität erteilst. Stockwerke auf echten Treppen werden mit dem Barometer der Uhr berechnet.\n\nVerbindung zur Uhr\nGekoppelte Geräte tauschen Pläne, Einstellungen, Fortschritt und Ergebnisse über die Wear OS-Datenschicht der Google Play-Dienste aus. Die Uhr misst beim Training Bewegungen und mit Erlaubnis die Herzfrequenz. Das Smartphone speichert Sensorrohdaten und Herzfrequenzwerte zum Zählen und Analysieren. Noch nicht übertragene Daten können auf der Uhr bleiben. Ohne Bluetooth-Verbindung können die Daten über WLAN oder Mobilfunk durch Google-Server laufen. Diese Übertragung ist Ende-zu-Ende-verschlüsselt.\n\nKamera und Diagnose\nBeim Zählen mit der Kamera analysiert MediaPipe die Körperhaltung auf dem Gerät. Diese Funktion speichert keine Videos und sendet sie nicht an Google. MediaPipe sendet Nutzungs- und Leistungsdaten an Google, darunter App-Name und Version, Gerätemodell, Sprache, Land, Ländercode des Mobilfunkanbieters und Verarbeitungszeit. Google nutzt sie zur Leistungsmessung, Fehlerbehebung und Verbesserung von MediaPipe. Die App protokolliert Fehler und Beendigungen auf dem Gerät.\n\nSicherung und Teilen\nJe nach Android-Einstellungen können Verlauf und Einstellungen automatisch gesichert oder zwischen Geräten übertragen werden. Herzfrequenzrohdaten, Sensordateien und Geräteprofildateien des Smartphones sind von der automatischen Cloud-Sicherung ausgenommen, können aber direkt übertragen werden. Die automatische Sicherung enthält die durchschnittliche Ausdauer-Herzfrequenz, geschätzte Kalorien und das dafür verwendete Gewicht mit Messtag. Manuelle ZIP-Sicherungen enthalten Trainings, Herzfrequenz, Profil und Einstellungen. Du wählst den Speicherort, auch in der Cloud. Die exportierte Sicherungsdatei ist nicht verschlüsselt. Wer die Datei hat, kann sie lesen. Beim Speichern oder Teilen von Ergebnisbildern und Fotos oder Kopieren von Text können Kopien in der Galerie, der gewählten App oder der Zwischenablage bleiben.\n\nAufbewahrung und Löschung\nLokale Daten bleiben bis zur Löschung oder zum Löschen der App-Daten erhalten. Beim Löschen eines Trainings kannst du auch Sensorrohdaten löschen. Geschützte Dateien können erhalten bleiben. Lösche App-Daten auf jedem Gerät sowie externe Kopien und Sicherungen separat. Google verarbeitet und speichert Messdaten gemäß seiner Datenschutzerklärung.",
+   "srcHash": "5c9c6c3a"
   },
   "app_name": {
    "text": "WatchCoach",
@@ -4007,6 +4007,50 @@
    "text": "Für 19–59 Jahre mit Gewicht der letzten 90 Tage, nach Durchschnittswerten. Keine Messung deiner Kalorien.",
    "srcHash": "c069e322"
   },
+  "profile_height_ft": {
+   "text": "Größe (ft)",
+   "srcHash": "1ea731f9"
+  },
+  "profile_height_in": {
+   "text": "Zoll (in)",
+   "srcHash": "0f7a2f8a"
+  },
+  "profile_weight_lb": {
+   "text": "Gewicht (lb)",
+   "srcHash": "f57a474a"
+  },
+  "profile_muscle_lb": {
+   "text": "Skelettmuskelmasse (lb, optional)",
+   "srcHash": "cfdb3087"
+  },
+  "profile_height_ft_range": {
+   "text": "Gib eine Größe zwischen 1′8″ und 8′6″ ein.",
+   "srcHash": "ae9852c8"
+  },
+  "profile_height_in_range": {
+   "text": "Gib eine ganze Zollzahl von 0 bis 11 ein.",
+   "srcHash": "5a1daa99"
+  },
+  "profile_weight_lb_range": {
+   "text": "Gib ein Gewicht zwischen 22,1 und 1102,3 lb ein.",
+   "srcHash": "388968bf"
+  },
+  "profile_muscle_lb_range": {
+   "text": "Gib eine Muskelmasse über 0 und bis 661,3 lb ein.",
+   "srcHash": "ccfa29f2"
+  },
+  "profile_muscle_lb_above_weight": {
+   "text": "Die Muskelmasse darf das Körpergewicht nicht überschreiten.",
+   "srcHash": "a9fb4ace"
+  },
+  "profile_weight_decrease": {
+   "text": "Gewicht verringern",
+   "srcHash": "328bc104"
+  },
+  "profile_weight_increase": {
+   "text": "Gewicht erhöhen",
+   "srcHash": "37eab21f"
+  },
   "profile_height": {
    "text": "Größe (cm)",
    "srcHash": "1eaafbe0"
@@ -4949,6 +4993,34 @@
    "text": "Alter",
    "srcHash": "9584bdb8"
   },
+  "cardio_mph_value": {
+   "text": "%1$s mph",
+   "srcHash": "fc92026c"
+  },
+  "cardio_mph_unit": {
+   "text": "mph",
+   "srcHash": "efcc8599"
+  },
+  "cardio_mile_unit": {
+   "text": "mi",
+   "srcHash": "eee1c1ad"
+  },
+  "cardio_live_level": {
+   "text": "Stufe %1$s",
+   "srcHash": "e8f83a38"
+  },
+  "cardio_avg_speed": {
+   "text": "Ø Tempo",
+   "srcHash": "9b1a1adc"
+  },
+  "cardio_distance": {
+   "text": "Distanz",
+   "srcHash": "51e49276"
+  },
+  "cardio_avg_level": {
+   "text": "Ø Stufe",
+   "srcHash": "aa398178"
+  },
   "cardio_speed_value": {
    "text": "%1$s km/h",
    "srcHash": "c3833786"
@@ -4971,15 +5043,15 @@
   },
   "cardio_level": {
    "text": "Stufe",
-   "srcHash": "82a11e60"
+   "srcHash": "29ee1bb7"
   },
   "cardio_intensity": {
    "text": "Stufe",
    "srcHash": "7866fc07"
   },
   "cardio_watts": {
-   "text": "Ø W",
-   "srcHash": "4523da0f"
+   "text": "Leistung",
+   "srcHash": "13c53880"
   },
   "cardio_start": {
    "text": "Start",
