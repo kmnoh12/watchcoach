@@ -11,6 +11,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "tools/viewer3d/cardio"
+# The gym scene's treadmill screen shows a real maker's name; the app gets the same screen without it.
+SCREENS = {"new_redon_led": REPO / "promo/parts/gym_print/treadmill_console_plain.png"}
 MACHINES = ["P_treadmill", "Rotating stair climber", "Upright exercise cycle"]
 
 
@@ -52,7 +54,15 @@ def extract(source: Path, names: list[str], target: Path) -> None:
             if "sampler" in t:
                 t["sampler"] = keep("samplers", t["sampler"], lambda s: s)
             def image(i):
-                i["bufferView"] = view(i["bufferView"])
+                swap = SCREENS.get(i.get("name"))
+                if swap is None:
+                    i["bufferView"] = view(i["bufferView"])
+                    return i
+                data.extend(b"\0" * (-len(data) % 4))
+                png = swap.read_bytes()
+                out["bufferViews"].append({"buffer": 0, "byteOffset": len(data), "byteLength": len(png)})
+                data.extend(png)
+                i.update(name=swap.stem, bufferView=len(out["bufferViews"]) - 1)
                 return i
             t["source"] = keep("images", t["source"], image)
             return t
