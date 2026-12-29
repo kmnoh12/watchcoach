@@ -233,7 +233,7 @@ internal fun CardioRecord.details(context: Context): String = buildList {
 internal fun CardioRecord.summary(context: Context): String {
     val fields = metrics(context).map { (label, value) -> "$label $value" }
     val measures = buildList {
-        add("${kcal}kcal")
+        if (kcal > 0) add("${kcal}kcal")
         averageBpm?.let { add("${context.getString(R.string.result_avg_hr)} $it bpm") }
         stepText(context)?.let(::add)
     }

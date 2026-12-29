@@ -495,11 +495,11 @@ internal fun loadResultPresentation(context: Context, sessionId: String): Result
             baselines.any { it.third.otherRoutine }, plain || percent))
     }
     val date = evidence.displayStart()
-    val kcal = runCatching {
+    val kcal = (runCatching {
         val fallback = UserProfileStore(context).profileForSession(sessionId)
         val profile = WorkoutWearingStore(context).frozenBodyProfile(sessionId, fallback).getOrThrow()
         (WorkoutEnergyStore(context).estimate(evidence, profile).opt("active_kcal") as? Number)?.toInt()
-    }.getOrNull() ?: cardio.takeIf { it.isNotEmpty() }?.sumOf { it.kcal }
+    }.getOrNull() ?: cardio.takeIf { it.isNotEmpty() }?.sumOf { it.kcal })?.takeIf { it > 0 }
     val recordedHeart = cardio.filter { it.averageBpm != null && it.elapsedMs > 0 }
     val recordedAverage = if (recordedHeart.isEmpty()) null else
         (recordedHeart.sumOf { it.averageBpm!! * it.elapsedMs.toDouble() } / recordedHeart.sumOf { it.elapsedMs }).toInt()

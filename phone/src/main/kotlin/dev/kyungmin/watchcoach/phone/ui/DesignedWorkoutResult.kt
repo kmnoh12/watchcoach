@@ -574,6 +574,7 @@ internal fun ResultVitals(data: ResultPresentation) {
         Spacer(Modifier.height(10.dp))
         ResultHeartCard(data)
     } else if (data.cardioRows.isNotEmpty() && data.headline(LocalContext.current).none { it.second == "kcal" } && data.kcal != "—") {
+        Spacer(Modifier.height(10.dp))
         Text("${stringResource(R.string.result_calories)} ${data.kcal} kcal", color = ResultMuted, fontSize = 13.sp)
     }
 }
