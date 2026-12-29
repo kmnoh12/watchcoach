@@ -9,6 +9,7 @@ import java.nio.ByteBuffer
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.zip.CRC32
+import java.util.zip.GZIPInputStream
 import org.json.JSONObject
 
 internal data class WorkoutHeartPoint(val receivedAtMs: Long, val bpm: Int, val phase: String)
@@ -54,20 +55,24 @@ internal class WorkoutVitalsStore(private val context: Context) {
 
     fun summary(sessionId: String, startAtMs: Long, endAtMs: Long): WorkoutHeartSummary = synchronized(lock) {
         val file = sessionId.takeIf(sessionPattern::matches)?.let(::fileFor)
-        val points = when {
-            file == null || FinishedWorkoutStore(context).wasDeleted(sessionId) -> emptyList()
-            file.exists() -> RandomAccessFile(file, "r").use { input ->
-                val end = completeEnd(input)
-                input.seek(0)
-                buildList {
-                    while (input.filePointer < end) {
-                        val point = readSample(input)?.point
-                        if (point != null && point.receivedAtMs in startAtMs..endAtMs) add(point)
+        val finished = FinishedWorkoutStore(context)
+        val points = if (file == null || finished.wasDeleted(sessionId)) emptyList() else {
+            val saved = file.exists()
+            val old = if (saved) null else legacy.getString(sessionId, null)
+            when {
+                old != null -> legacyPoints(JSONObject(old)).filter { it.receivedAtMs in startAtMs..endAtMs }
+                saved || importCardioTrace(file, sessionId, startAtMs, finished) -> RandomAccessFile(file, "r").use { input ->
+                    val end = completeEnd(input)
+                    input.seek(0)
+                    buildList {
+                        while (input.filePointer < end) {
+                            val point = readSample(input)?.point
+                            if (point != null && point.receivedAtMs in startAtMs..endAtMs) add(point)
+                        }
                     }
                 }
+                else -> emptyList()
             }
-            else -> legacy.getString(sessionId, null)?.let { legacyPoints(JSONObject(it)) }
-                .orEmpty().filter { it.receivedAtMs in startAtMs..endAtMs }
         }
         var weighted = 0.0; var duration = 0L
         points.zipWithNext().forEach { (a, b) ->
@@ -121,8 +126,34 @@ internal class WorkoutVitalsStore(private val context: Context) {
 
     private fun importLegacy(file: File, text: String) {
         val row = JSONObject(text)
-        val points = legacyPoints(row)
-        val lastSource = row.getLong("last_source_ns")
+        writeImported(file, legacyPoints(row), row.getLong("last_source_ns"))
+    }
+
+    private fun importCardioTrace(file: File, sessionId: String, startAtMs: Long, finished: FinishedWorkoutStore): Boolean {
+        val trace = File(context.filesDir, "cardio-traces/$sessionId.csv.gz")
+        if (!trace.isFile) return false
+        return runCatching {
+            if (finished.wasCardioDeleted(sessionId)) return@runCatching false
+            // Read through the gzip trailer before saving, so a damaged trace cannot leave partial points.
+            val points = trace.inputStream().use { source ->
+                GZIPInputStream(source).bufferedReader().useLines { lines ->
+                    lines.filter { it.startsWith("h,") }.mapNotNull { line ->
+                        val fields = line.split(',', limit = 4)
+                        if (fields.size != 3) return@mapNotNull null
+                        val elapsedMs = fields[1].toLongOrNull() ?: return@mapNotNull null
+                        val bpm = fields[2].toIntOrNull() ?: return@mapNotNull null
+                        if (elapsedMs < 0 || startAtMs > Long.MAX_VALUE - elapsedMs || bpm !in 20..240) return@mapNotNull null
+                        WorkoutHeartPoint(startAtMs + elapsedMs, bpm, "WORKING")
+                    }.toList()
+                }
+            }
+            if (points.isEmpty() || finished.wasCardioDeleted(sessionId)) return@runCatching false
+            writeImported(file, points, lastSource = 0L)
+            true
+        }.onFailure { Log.w("WatchCoachEvent", "Cardio trace heart-rate import will retry", it) }.getOrDefault(false)
+    }
+
+    private fun writeImported(file: File, points: List<WorkoutHeartPoint>, lastSource: Long) {
         // Android 10's AtomicFile writes the real file in place, so a crash there would leave a short file that
         // looks imported and cost the original. The final name appears only once every point is on disk.
         check(file.parentFile?.let { it.isDirectory || it.mkdirs() } == true)
@@ -133,7 +164,9 @@ internal class WorkoutVitalsStore(private val context: Context) {
             }
             output.fd.sync()
         }
-        check(part.length() == points.size.toLong() * RECORD_BYTES && part.renameTo(file)) { "Failed to import heart-rate file" }
+        check(part.length() == points.size.toLong() * RECORD_BYTES && !file.exists() && part.renameTo(file)) {
+            "Failed to import heart-rate file"
+        }
     }
 
     private fun legacyPoints(row: JSONObject): List<WorkoutHeartPoint> {

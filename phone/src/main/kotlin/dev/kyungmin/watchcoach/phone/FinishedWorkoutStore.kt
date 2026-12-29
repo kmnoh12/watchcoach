@@ -364,6 +364,10 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
     /** Deleted with its health data; the id stays so that heart rate the watch still sends for it is not kept. */
     fun wasDeleted(sessionId: String): Boolean = prefs.contains(deletedKey(sessionId))
 
+    /** Cardio deletion receipts also cover deletions that kept their sensor data. */
+    fun wasCardioDeleted(sessionId: String): Boolean = wasDeleted(sessionId) || prefs.contains("cardio-deleted:$sessionId") ||
+        context.getSharedPreferences("cardio-history", Context.MODE_PRIVATE).getString(sessionId, null) == ""
+
     /** True when the user also asked to remove non-calibration raw sensor captures for this deleted session. */
     fun deletesRaw(sessionId: String): Boolean = prefs.getBoolean(deleteRawKey(sessionId), false)
 
