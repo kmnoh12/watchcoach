@@ -66,7 +66,7 @@ fun WorkoutTempoScreen(id: String?, previous: WorkoutTempoSettings?, select: (St
                 SecondsField(interval, { interval = it }, stringResource(R.string.tempo_interval))
                 Text(stringResource(R.string.tempo_unconfirmed), color = KColors.Muted, fontSize = 13.sp)
                 if (error) Text(stringResource(R.string.tempo_invalid), color = KColors.Red)
-                Box(Modifier.fillMaxWidth().height(52.dp).clip(KShape.Control).background(KColors.AccentFill).pressable {
+                Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(KShape.Control).background(KColors.AccentFill).pressable {
                     error = runCatching {
                         val targets = ranges.mapNotNull { (metric, pair) ->
                             val from = pair.first.trim(); val until = pair.second.trim()
@@ -81,7 +81,7 @@ fun WorkoutTempoScreen(id: String?, previous: WorkoutTempoSettings?, select: (St
                         val seconds = requireNotNull(LocaleFormat.parseDecimal(interval)); require(seconds.isFinite() && seconds in 1.0..120.0)
                         check(save(WorkoutTempoSettings(id, enabled, targets, consecutive.toInt(), Math.round(seconds*1000))))
                     }.isFailure
-                }, contentAlignment = Alignment.Center) { Text(stringResource(R.string.tempo_save), color = KColors.OnAccent) }
+                }.padding(horizontal = 12.dp, vertical = 10.dp), contentAlignment = Alignment.Center) { Text(stringResource(R.string.tempo_save), color = KColors.OnAccent, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
             }
             Text(if (id == null) stringResource(R.string.tempo_back_settings) else stringResource(R.string.tempo_exercises), color = KColors.Soft,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).pressable(back).padding(vertical = 12.dp))
